@@ -61,6 +61,7 @@ es sie gibt). Wo eine Fähigkeit in `_meta` `false` ist, existiert die Funktion 
 | `<p>_rollback_target <id>` | Optional, nur lesend: der Deploy, auf den `_rollback` zurückginge, `{id, sha, createdAt (Epoch-Sekunden), wasLive, liveId}`; `deploys rollback <p> --dry-run` zeigt ihn. Lass `_rollback` sie aufrufen, damit beide nie verschiedene Deploys wählen. Ohne sie zeigt der Probelauf stattdessen die letzten Deploys. Vercel, Render, Netlify, Cloudflare Pages, Amplify, Coolify, Heroku, Railway und Firebase Hosting haben sie (Amplify und Coolify bauen den Commit dieses Deploys neu oder deployen ihn neu). |
 | `<p>_rollback <id>` | Produktion zurück auf den Deploy, der vorher live war; `{id, state}` ausgeben (und `phase`, `message`). Die App liest es aus `deploys <p> rollback <id>`, darum kein `_cli_rollback` mit Fließtext. |
 | `<p>_logs <id> <lines> [deployId]` | Das Ende eines Build-Logs, als reiner Text. Alle drei positional: `deploys logs` übergibt für den neuesten eine leere `deployId`. Ein Provider, dessen `_meta` `"runtimeLogs":true` sagt (Render, Coolify), nimmt an dritter Stelle `--runtime` für das eigene Log der laufenden App. |
+| `<p>_env_names <id>` | Optional, nur lesend: `[{key, targets}]` der Namen der Umgebungsvariablen des Projekts, nie ein Wert (nur den Schlüssel in derselben jq-Pipe wie die Anfrage nehmen). `env-check` nutzt es (Vercel, Render). Ein Host mit einer Umgebung ohne Preview definiert zusätzlich `<p>_env_single`, damit `env-diff` sie nicht mit einer Preview vergleicht, die es nicht gibt. |
 | `<p>_url <id> [--dashboard]` | Die Adresse der Seite oder die Projektseite bei der Plattform. |
 | `<p>_set_key` | Einen Schlüssel von stdin lesen, ausprobieren, im Schlüsselbund als `deploy-center-<p>` speichern. |
 | `<p>_doctor` | Ein JSON-Objekt mit Prüfungen (`{"<p>Key":true, …}`). Seine Felder kommen zu `deploys doctor`. `printf` bevorzugen; ein Provider, dessen Prüfungen freien Text tragen (eine Fehlerzeile), darf es für das Escaping mit `jq -n` bauen (Netlify, Cloudflare, Amplify, Coolify, DigitalOcean tun das), und dann verliert `doctor` ohne jq nur seine Felder. Provider mit `"provider"` darin liefern auch `expiresAt` (Unix-Sekunden, wann der Schlüssel endet) und `rateLimit` (`{remaining, resetAt}`, Unix-Sekunden) aus dem Aufruf, den der Doctor sowieso macht, `null`, wo die Plattform es nicht sagt (unten). |
@@ -68,7 +69,8 @@ es sie gibt). Wo eine Fähigkeit in `_meta` `false` ist, existiert die Funktion 
 Optionales Flag `--no-cache` bei `<p>_deploy_json`: ohne den Cache des Hosts bauen (Render `clearCache`, Netlify `clear_cache=true` am Hook, DigitalOcean `force_build`, Coolify `force=true`). Ein Host, der das nicht kann, lehnt es mit `die` ab, bevor etwas gesendet wird; nie stillschweigend ignorieren.
 
 Optional: `<p>_where` (Zeilen für `deploys where`), `<p>_history <id> <n>` (eine Tabelle für
-`deploys history`), `<p>_usage <argc> <verb>` (Hilfezeilen für Verben mit mehr Argumenten) und
+`deploys history`, Kopfzeile `WHEN (UTC)  STATE  COMMIT  TRIGGER  TOOK` und `-` für das, was der Host nicht sagt; jeder
+Provider außer Fly.io und dem Hook hat eine), `<p>_usage <argc> <verb>` (Hilfezeilen für Verben mit mehr Argumenten) und
 `<p>_cli_<verb>` für einen Befehl, den Leute tippen und dessen Ausgabe nicht die des Vertrags ist. Zum Beispiel
 behält `vercel_cli_status` das JSON, das `deploys vercel status <id>` immer ausgegeben hat, und
 `<p>_cli_status` / `<p>_cli_latest` tun dasselbe für Netlify, Cloudflare, Amplify, DigitalOcean
@@ -81,7 +83,7 @@ sie lesen nur und geben aus, was sie wieder einschalten würden, je eine Zeile, 
 `"onDryRun":true`; ein Aufrufer prüft das zuerst, denn ein älterer Provider ignoriert `--dry-run` und
 schaltet wirklich alles ein.
 `<p>_cli_previews <id>` (Vercel, Netlify, Cloudflare, Firebase-Vorschaukanäle; optional) gibt `[{id, pr, branch, url, phase, at, …}]` aus: das neueste Preview-Deployment je Pull Request, oder je Branch, wo der Host keinen PR nennt. Es liest nur, und der Host sagt nicht, ob ein PR noch offen ist.
-Plattform-Extras, die nicht zum Vertrag gehören, bleiben, wo sie sind: `vercel map`,
+Plattform-Extras, die nicht zum Vertrag gehören, bleiben, wo sie sind: `vercel unpause` (ein pausiertes Projekt wieder aufnehmen; fragt vorher), `vercel promote` (einen fertigen Build, der noch nicht live ist, `readySubstate` STAGED, live stellen; fragt vorher), `vercel map`,
 `vercel team`, `costs`, `triggers`.
 
 ### Schlüsselende und Ratenlimit im Doctor
@@ -113,10 +115,14 @@ einen Ersatz hinter `declare -F die >/dev/null || die() { … }`, damit die Funk
 Ein Provider, der mit einer HTTP-API per Bearer-Schlüssel spricht, nutzt `http_call` aus `lib/http.sh`, wenn
 `deploys` es geladen hat (`declare -F http_call`), mit `HTTP_AUTH` und `HTTP_FIX` als lokalen Variablen,
 sonst seinen eigenen curl-Code (die Datei allein ausgeführt). Der Schlüssel geht in beiden Fällen auf stdin an curl.
-Heute tun das Coolify, DigitalOcean (Aufrufe ohne Body) und Cloudflare (JSON-Aufrufe).
+Heute tun das Coolify, DigitalOcean (Aufrufe ohne Body), Cloudflare (JSON-Aufrufe), Fly.io, Deno Deploy, Koyeb,
+Northflank, Firebase Hosting und GitHub Pages. Heroku, Railway, Netlify und Render haben für jeden Aufruf eigenen
+curl-Code, DigitalOcean (Aufrufe mit Body) und Cloudflare (Formular-Uploads) für diese (unten). Alle verlangen nur
+`https` (`--proto =https --proto-redir =https`; außer Coolify, das absichtlich auch über http laufen darf), senden
+`deploy-center-cli` als Namen und entfernen ihre temporären Dateien, wenn Strg-C oder `kill` einen Aufruf beendet.
 Sie behalten ihren eigenen Code, wo `http_call` etwas verlieren würde:
 
-- ein Request-Body, der Env-Werte enthalten kann (DigitalOcean-Specs): `http_call` legt ihn in argv;
+- ein Request-Body, der Env-Werte enthalten kann (DigitalOcean-Specs; beide Wege schreiben ihn in eine 0600-Datei, nie in ein Argument);
 - ein Formular-Upload (Cloudflare `--form-string`);
 - `Retry-After` und andere Antwort-Header (Render, Netlify und die Ratenlimits der Doctors);
 - ein Aufruf ohne den Schlüssel (Netlify-Build-Hooks).
@@ -135,8 +141,9 @@ Welcher Header einen Lauf zum Warten auffordert, wo ein Provider einen liest:
 
 | Provider | Header |
 | --- | --- |
-| alles auf `http_call` (Aufrufe von Coolify, DigitalOcean, Cloudflare) | `Retry-After`, eine Zahl in Sekunden, höchstens 60 (`http_retry_after` in `lib/http.sh`); ein HTTP-Datum wird nicht gelesen |
-| Render | `Retry-After` |
+| alles auf `http_call` (Aufrufe von Coolify, DigitalOcean, Cloudflare) | `Retry-After`, eine Zahl in Sekunden, höchstens 60, oder ein HTTP-Datum (`http_retry_after` in `lib/http.sh`) |
+| Render | `Retry-After`, eine Zahl in Sekunden: bis 60 wird gewartet, mehr wird sofort gemeldet (wie `http_call`) |
+| Railway (Abfragen) | `Retry-After`, dieselbe Regel |
 | Netlify | `Retry-After` und `X-RateLimit-Reset` |
 | Cloudflare (Doctor, verbleibende Aufrufe) | `Ratelimit` (der strukturierte Header, `r=` und `t=`) |
 | Coolify (Doctor, verbleibende Aufrufe) | `X-RateLimit-Remaining`, `X-RateLimit-Reset` (auch ohne `X-`) |
@@ -172,11 +179,19 @@ lastSha, lastMsg, fetchError, phase}`. Jeder Schlüssel ist vorhanden; unbekannt
   `rootDir`, Netlifys Base Directory). Wo die verglichenen Commits ihre Pfade nennen, zählt ein Projekt damit nur
   als geändert, wenn ein Pfad unter seinem Ordner liegt oder unter keinem Projektordner dieses Repos (gemeinsamer
   Code, die Lockdatei); sonst bekommt es `rootUntouched:true` und wartet auf nichts. `null` für ein Projekt oben im Repo.
-- `lastAt` (Unix-Sekunden), `lastSha`, `lastMsg`: was live ist. `lastState`: das eigene
+- `lastSha`, `lastMsg`: was live ist. `lastAt` (Unix-Sekunden): wann der Live-Deploy auf Vercel erstellt wurde; bei den
+  anderen Hosts, wann der neueste Versuch war, was die App neben seinem Status zeigt. `liveAt` (optional,
+  Unix-Sekunden): wann das Live-Stehende erstellt wurde, wo der Host es sagt (Render, Netlify, Cloudflare, Amplify,
+  Coolify, DigitalOcean); `changed` und `idle` lesen `liveAt` vor `lastAt`. `lastState`: das eigene
   Wort der Plattform für den neuesten Versuch, roh für die Anzeige behalten.
 - `fetchError`: warum der Live-Deploy nicht gelesen werden konnte. Ein Projekt mit einem wird nie als
   geändert und nie als aktuell gezählt.
-- `phase`: siehe unten. Zusätzliche Felder (`latestState`, `latestId`, `latestSha`, `type`) sind willkommen.
+- `phase`: siehe unten. Zusätzliche Felder (`latestState`, `latestSha`, `type`) sind willkommen.
+- `latestId`: die ID des neuesten Versuchs (was `_status` und `_logs` nehmen), `latestSha` sein Commit, wo der Host ihn
+  nennt. Eine Zeile mit `phase` hat eine `latestId` (`contract.sh` prüft das; der Hook hat keine IDs): App und Autofix
+  lesen sie.
+- `lastBy`, `lastSource` (optional; Vercel): wer den Live-Deploy gestartet hat (der Vercel-Benutzer, sonst der
+  Commit-Autor) und wie (`git`, `cli`, Hook). Die App zeigt das als „Last deployed by“.
 - `fetchWarn` (optional): etwas, das nicht gelesen werden konnte, die Zeile aber nicht so falsch macht,
   dass es ein `fetchError` wäre, zum Beispiel die eigenen Domains bei Amplify (die gezeigte Adresse kann die
   Standardadresse sein). Die App zeigt es dezent an der Zeile.
@@ -209,8 +224,9 @@ Für Tests und ungewöhnliche Aufbauten; im normalen Gebrauch ist keine nötig.
 | `DEPLOYS_VERCEL_TEAM` | Die Vercel-Team-ID, statt der gemerkten |
 | `DEPLOYS_VERCEL_TIMEOUT` | Sekunden, die ein `vercel`-Aufruf dauern darf (60) |
 | `DEPLOYS_VERCEL_ANY_SHA` | `1`: ein Produktions-`--sha`, von dem GitHub sagt, er liege nicht auf dem gemerkten Branch (ein Fork, ein anderer Branch), wird trotzdem deployt; ohne das abgelehnt (FEA-042) |
-| `NETLIFY_API`, `CLOUDFLARE_API_BASE`, `DIGITALOCEAN_API` | Eine andere API-Adresse (Testserver) |
+| `NETLIFY_API`, `CLOUDFLARE_API_BASE`, `DIGITALOCEAN_API` | Eine andere API-Adresse (Testserver); nur `https://`: alles andere wird abgelehnt, und die Aufrufe schlagen fehl, ohne den Schlüssel zu senden |
 | `DEPLOYS_NETLIFY_POLLS` | Wie oft ein Netlify-Start nach seinem neuen Deploy sucht |
+| `DEPLOYS_NETLIFY_ACCOUNT` | Der Slug des Netlify-Kontos (Team): nur seine Sites listen, nicht die aller Teams, die das Token sieht |
 | `DEPLOYS_CLOUDFLARE_SELFTEST_TRIES` | Runden des Cloudflare-Selbsttests (je 5 s) |
 | `DEPLOYS_CLOUDFLARE_TOGGLE` | Cloudflare: Push-Builds nur für einen Start einschalten |
 | `DEPLOYS_CLOUDFLARE_SELFTEST_TTL` | Sekunden, die ein Cloudflare-Selbsttest für sein Projekt zählt (30 Tage) |
@@ -221,7 +237,7 @@ Für Tests und ungewöhnliche Aufbauten; im normalen Gebrauch ist keine nötig.
 | `DEPLOYS_AMPLIFY_PARALLEL` | Amplify-Apps, die in einer Liste gleichzeitig gelesen werden (4) |
 | `DEPLOYS_AMPLIFY_LOG_BYTES` | Bytes, die vom Ende jedes Amplify-Log-Schritts gelesen werden (262144) |
 | `DEPLOYS_HOOK_STORE` | `keychain` oder `file`: wo Hook-URLs gehalten werden (file: Tests, Linux) |
-| `FLY_API`, `RAILWAY_API`, `HEROKU_API`, `FIREBASE_API`, `GHPAGES_API`, `DENO_API`, `KOYEB_API`, `NORTHFLANK_API` | Eine andere API-Adresse (Testserver) |
+| `FLY_API`, `RAILWAY_API`, `HEROKU_API`, `FIREBASE_API`, `GHPAGES_API`, `DENO_API`, `KOYEB_API`, `NORTHFLANK_API` | Eine andere API-Adresse (Testserver); nur `https://`, wie die drei oben |
 | `DENO_DEPLOY_ORG` | Die Deno-Deploy-Organisations-ID (oder `{"org":"<id>"}` in `deno.json` im Konfigurationsordner) |
 | `FLY_ORG`, `FIREBASE_PROJECT` | Die Fly.io-Organisation (Standard `personal`) und das Firebase-Projekt, dessen Sites gelistet werden |
 | `DEPLOYS_GHPAGES_SITES` | GitHub-Pages-Sites, `owner/repo[:workflow.yml[@branch]]`, durch Leerzeichen getrennt (oder `deploys ghpages add`) |
@@ -270,7 +286,10 @@ Die einfache Datei `names` (ein Name pro Zeile) bleibt für die Tab-Vervollstän
 ## Funktionen unter xargs
 
 `bash -c` unter `xargs -P` sieht nur exportierte Funktionen. Ein Provider, der parallel liest,
-exportiert seinen Worker: `export -f render_last_of`.
+exportiert seinen Worker: `export -f render_last_of`. Einfacher, und so machen es Amplify, Heroku, Fly.io, Deno Deploy, Firebase
+Hosting und GitHub Pages: eine Hintergrund-Subshell je Eintrag (sie sieht jede Funktion), `parallel_limit 4` davon
+gleichzeitig (`DEPLOYS_PARALLEL`), je eine Datei, am Ende einmal gelesen. `contract.sh` prüft, dass
+`DEPLOYS_PARALLEL=1` dieselbe Liste ergibt.
 
 ## Tests
 

@@ -82,8 +82,8 @@ mit Klasse, Laufzeit, Speicher und „Beenden“. Claude, dein Chrome, Datenbank
 oder Debugger werden nie angefasst.
 
 Playwright-Browser, Chrome for Testing und die Headless-Shell gelten als Testbrowser. Verwaiste werden nach 30 Minuten
-beendet. Ohne CPU-Fortschritt gelten sie nach einer Stunde als liegengeblieben, außer sie wurden mit `--headed` oder `--ui`
-gestartet; diese beiden werden verschont.
+beendet. Als liegengeblieben gelten sie, wenn sie älter als 1 Stunde sind, seit 15 Minuten keine CPU-Zeit verbraucht haben und
+über 500 MB belegen; mit `--headed`, `--ui` oder `PWDEBUG` gestartete werden verschont.
 
 ## Docker und andere Verbraucher
 
@@ -107,10 +107,12 @@ gemeldet, nie gelöscht.
 `deploys disk` zeigt, wohin der Platz geht: Build-Ordner alter Worktrees, Docker, Paket-Caches (npm, pnpm, Yarn,
 bun, pip, Homebrew), Xcode, `~/Library/Caches`, Papierkorb, Claude-Code-Verläufe und die Ordner der Claude-App.
 Gemessen wird parallel und mit Zeitlimit, das Ergebnis bleibt 6 Stunden gespeichert. `deploys disk free --yes`
-räumt nur, was von selbst wiederkommt (`deploys clean --docker`, npm-, pnpm-, Yarn- und Homebrew-Cache, Xcode
-DerivedData älter als 7 Tage, nicht mehr verfügbare Simulatoren); ohne `--yes` wird nichts gelöscht. Papierkorb,
-Docker-Volumes und -Container, Claude-Verläufe (dafür `cleanupPeriodDays` in `~/.claude/settings.json`), die Ordner
-der Claude-App und `~/.cache/huggingface` werden nur angezeigt. `deploys disk schedule on --yes` lässt den
+räumt unter anderem Build-Ordner und gemergte, unveränderte Worktrees (`deploys clean --docker --worktrees`), npm-,
+pnpm-, Yarn- und Homebrew-Cache, alte Xcode DerivedData und temporäre Dateien, nicht mehr verfügbare Simulatoren und
+fertige Claude-Worktrees. Von Hand gestartet auch `node_modules` und Build-Ausgaben ruhender Projekte, alte
+Claude-Worktrees und Scratch-Ordner sowie alte Claude-Code-Verläufe (gepackt, 7 Tage in `disk/backup/transcripts`);
+ohne `--yes` wird nichts gelöscht. Papierkorb, Docker-Volumes und -Container, die Ordner der Claude-App und
+`~/.cache/huggingface` bleiben unangetastet. `deploys disk schedule on --yes` lässt den
 Lastwächter das automatisch tun, wenn weniger als 100 GB frei sind (`minFreeGB` in `~/.config/deploys/disk.json`).
 In der Mac-App: Deploy → Speicher freigeben.
 
@@ -134,8 +136,9 @@ Jeder dieser Befehle zeigt ohne `--yes` nur seinen Plan (`--json` listet die Ein
 | `deploys disk clear ai-models` | Nur angezeigt: Ollama-, LM-Studio-, Torch-, Whisper- und Hugging-Face-Modelle, jeweils mit dem Befehl ihres eigenen Werkzeugs. `--yes` wird abgelehnt. |
 
 Was in den Papierkorb geht, macht erst Platz, wenn er geleert wird (`deploys disk clear trash --yes`); das Ergebnis sagt,
-wie viel dorthin ging (`trashedKB`). Mit `deploys disk auto-all on` nimmt der tägliche automatische Lauf auch `installers`,
-`mail-downloads` und `logs` mit; alle anderen gehen nur per Klick oder `--yes`. Die App zeigt sie unter „Entscheidest du“;
+wie viel dorthin ging (`trashedKB`). Mit `deploys disk auto-all on` läuft die Automatik mindestens einmal am Tag und nimmt alles, was `disk free` von Hand
+nimmt, dazu `installers`, `mail-downloads`, `logs`, ruhende und gemergte Claude-Worktrees, `repo-copies`, `app-copies`
+und wöchentlich `dedupe`; alles andere hier geht nur per Klick oder `--yes`. Die App zeigt sie unter „Entscheidest du“;
 Backups und KI-Modelle öffnen eine Liste („… zeigen“), und jedes Backup fragt vor dem Löschen noch einmal.
 [PERF.md](PERF.md#installers-app-leftovers-mail-ios-logs-ai-models) hat die Einzelheiten.
 

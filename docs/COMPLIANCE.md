@@ -28,7 +28,7 @@ and runs no identity management. Observer mode stops slips; it is not access con
 | CC6.2 granting and removing access | `deploys keys` (which key, where from, how old, last review); key age on the iPhone with a reminder after 90 days; observers in `deploy-center.json` |
 | CC6.3 least privilege | the role matrix of [TEAM.md](TEAM.md); keys made only for the phone; the phone cannot change env variables, domains, members or keys ([IPHONE-DATA.md](IPHONE-DATA.md#api-calls)) |
 | CC6.6 external threats | the app talks only to the listed API hosts (checked in CI); App Transport Security without exceptions; deep links start nothing |
-| CC6.7 data in transit | TLS only, to three hosts from the phone; keys only in the `Authorization` header |
+| CC6.7 data in transit | TLS only, to three hosts from the phone (plus `github.com` for the sign-in with a code); keys only in the `Authorization` header |
 | CC6.8 unauthorized software | `deploys branch-protection` (required reviews and checks, no force push), `deploys org-hygiene`, `deploys repo-access`, `deploys actions-audit`, `deploys vulns`, `deploys scan-alerts` |
 | CC7.1 detecting configuration changes | the [guard](GUARD.md) notices auto-deploy switched back on and turns it off again; `deploys env-check` and `deploys env-age` for env changes |
 | CC7.2 monitoring | notifications of failed builds, the journal, the audit log of the phone, `deploys error-watch` |
@@ -95,8 +95,9 @@ CEF or LEEF are not written: modern SIEMs read JSON lines directly. iPhone audit
 
 ### The iPhone's audit log on the Mac
 
-1. Get the log file from the iPhone to the Mac: AirDrop, or the Files app into an iCloud Drive folder such as
-   `Deploy Center/Audit`. The app writes nothing to iCloud on its own; the copy is your step.
+1. Get the log file from the iPhone to the Mac. This version of the app has no export screen and the Files app cannot
+   see the log, so this is not possible yet; the app writes nothing to iCloud on its own. The next two steps work on a
+   log file once you have one.
 2. `deploys audit import <file>` checks the chain and copies the file to `~/.config/deploys/audit`. The same log
    again is skipped; a log that has grown since adds only its new entries.
 3. `deploys audit imports` lists the imported logs and, per log, the devices. A device is a 12-digit hash of the app's
@@ -138,7 +139,7 @@ reviewed. Deploy Center keeps the journal, the team journal and the iPhone audit
 - the phone's log stays in the app's own container; this version has no screen yet that exports it;
 - on the Mac, refusals (a missing approval, a freeze, an observer) and forced deploys are journal lines, so attempts are
   visible as well as actions. The iPhone log defines the same entries and more (key changes, failed unlocks, MDM
-  changes), but this version writes only incidents; the "Written now" column of [AUDIT.md](AUDIT.md) says which;
+  changes), but this version writes only incidents, refusals and the approvals a production deploy was checked with; the "Written now" column of [AUDIT.md](AUDIT.md) says which;
 - `deploys audit list --ecs` gives one JSON line per entry for a SIEM, `deploys audit summary` a monthly count.
 
 ## Retention and time

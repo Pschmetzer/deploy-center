@@ -395,7 +395,7 @@ Ein Review zählt nur, wenn GitHub den Commit nennt, den es gesehen hat, und das
 ein Review ohne Commit weiter). Ein Label `deploy-approved-by:` an einem Pull Request zählt nur, wenn es nach dem
 Commit an der Spitze gesetzt wurde: Wer nach einer Freigabe pusht, braucht eine neue. Ein Label an einem Issue, das den
 Commit nennt, bleibt, denn es nennt genau diesen Commit. `overrides.json` auf deinem Mac kann es einschalten, nie aus.
-Die iPhone-App liest es noch nicht.
+Die iPhone-App zählt genauso.
 
 ### Freigaben von Menschen, und nur aus deiner Organisation
 

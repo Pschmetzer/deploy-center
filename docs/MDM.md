@@ -73,7 +73,7 @@ Menu names change between versions of the consoles; the key is always the manage
 | `jailbreakPolicy` | text | warn (a banner) or block (no deploys) when the phone shows signs of a jailbreak. |
 | `minimumOSVersion` | text | Like 17.5. An older iOS does not deploy and says to update. |
 | `screenshotProtection` | true/false | On: names and logs are covered while the screen is recorded or mirrored. |
-| `managedPasteboard` | true/false | On: copies stay on this phone and expire after 2 minutes; set the iOS restriction for managed paste too. |
+| `managedPasteboard` | true/false | On: copies from the app expire after 2 minutes instead of up to 10 (not those made in the build log view: 10 minutes); set the iOS restriction for managed paste too. |
 | `feedbackDisabled` | true/false | On: the app shows no link to send feedback to the project. |
 | `allowedDeployTargets` | list | preview, production. Only preview: production deploys stay on the Mac. |
 | `readOnlyProjects` | list | Names or patterns (shop-*, *-prod): shown, never deployed or rolled back from the phone. |
@@ -146,11 +146,13 @@ The app talks to three hosts only, all over HTTPS (TLS 1.2 or newer, no App Tran
 - `api.render.com`
 - `api.github.com`
 
+With `githubOAuthClientId` set, the sign-in with a code also talks to `github.com` (`/login/device/code`, `/login/oauth/access_token`).
+
 Allow these in a firewall or proxy. The iCloud link to a Mac uses the iCloud Keychain, which your Apple settings govern; turn it off with `allowMacLink`. A per-app VPN is not needed (the APIs are public), but works if your policy routes all managed apps through one. A TLS inspection proxy with its own certificate works when the device trusts that certificate; the app does not pin certificates, because the hosts change theirs without notice.
 
 ## Sharing and copying
 
-With `allowShareSheet` off nothing is shared from the app. When sharing is on, set "Managed Open In" in your MDM so logs and lists can only be opened in managed apps. Copies from the app stay on this phone (no Universal Clipboard) and expire after two minutes; `managedPasteboard` makes that the rule for every copy, and the iOS restriction `requireManagedPasteboard` (with "Allow documents from managed sources in unmanaged destinations" off) keeps pastes inside managed apps.
+With `allowShareSheet` off nothing is shared from the app. When sharing is on, set "Managed Open In" in your MDM so logs and lists can only be opened in managed apps. Copies from the app stay on this phone (no Universal Clipboard) and expire: logs, diagnostics and lists after 2 minutes; names, domains, SHAs and copies from the build log view after 10. `managedPasteboard` shortens them to 2 minutes (not those from the build log view), and the iOS restriction `requireManagedPasteboard` (with "Allow documents from managed sources in unmanaged destinations" off) keeps pastes inside managed apps.
 
 ## Distribution
 

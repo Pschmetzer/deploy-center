@@ -59,9 +59,12 @@ red one does not (exit 75) unless `--fail-open` is given. Any error of the guard
 ### Claude Code hook
 
 `integrations/claude-code/hooks/perf-gate.sh` is a `PreToolUse` hook for the Bash tool. It recognises heavy commands
-(`tsc`, `vitest`, `jest`, `eslint`, `playwright`, `next build`, `npm|pnpm|yarn|bun run verify|test|build|typecheck|lint`,
-`xcodebuild`, `swift build`, `docker build`, `./build.sh`) only as commands of their own, so `grep tsc` passes. Light
-commands pass at once without starting anything. A heavy one waits through `deploys perf wait` (up to 10 minutes);
+(`tsc`, `vitest`, `jest`, `eslint`, `playwright`, `pytest`, `next build`, `vite build`, `turbo build|test|lint`,
+`npm|pnpm|yarn|bun run verify|test|build|typecheck|type-check|lint|e2e`, `npm test`, `npm ci`, `pnpm|yarn|bun install`,
+`xcodebuild`, `swift build|test`, `cargo build|test|check|clippy`, `go build|test|vet`, `make`, `gradle build|test`,
+`mvn package|test|install|verify`, `docker build`, `docker compose build|up --build`, `./build.sh`) only as commands of
+their own, so `grep tsc` passes. Your own patterns go into `DEPLOYS_PERF_HEAVY_EXTRA` or `heavy.txt` in the config
+folder (one extended regular expression per line). Light commands pass at once without starting anything. A heavy one waits through `deploys perf wait` (up to 10 minutes);
 when the Mac stays red the command is not started, and Claude is told to wait or use a cloud session.
 `DEPLOYS_PERF_GATE=0` turns it off for one session.
 
@@ -106,7 +109,7 @@ Orphaned means, for processes of your user only:
 - **B**: a node process, check or dev server whose working folder is inside a `.claude/worktrees/<name>` folder that no
   longer exists, older than 10 minutes, with no live Claude Code session above it.
 
-Never stopped: processes launchd runs as a job, anything listening on a TCP port, Claude, Docker, databases, Chrome
+Never stopped: processes launchd runs as a job, anything listening on a TCP port (except rule C below), Claude, Docker, databases, Chrome
 and Xcode. Before the KILL the start time and command line are checked again, so a reused process id is left alone.
 
 The agent writes `~/.config/deploys/perf/status.json` (the app and the menu bar read it), keeps samples for the
@@ -128,7 +131,7 @@ part every 5 minutes, with a notification ("stopped 3 process trees, about 2.1 G
 | Class | What | Stopped on its own (after `install --reap`) | Only reported (stop by click or `--pid`) |
 | --- | --- | --- | --- |
 | check | `npm run lint/typecheck/test/verify/build`, `npm exec tsc`, `eslint`, `tsc`, `vitest run`, `jest`, `playwright test`, `next build` | **hang**: older than 45 min without CPU progress for 15 min (and over 500 MB), or older than 90 min; **orphan**: its session is gone (parent launchd) for 10 min | |
-| testbrowser | Playwright's browsers, Chrome for Testing, headless shell | **orphan** after 30 min | no CPU progress for an hour (not `--headed`, `--ui`) |
+| testbrowser | Playwright's browsers, Chrome for Testing, headless shell | **orphan** after 30 min | older than 1 h, no CPU progress for 15 min and over 500 MB (not `--headed`, `--ui`) |
 | mcp | MCP servers | **orphan** after 10 min | |
 | npmexec | other `npm exec` / `npx` runs | **orphan** after 30 min | |
 | devserver | `next dev`, `vite`, `webpack-dev`, `nodemon`, checks in watch mode | | **useless**: no terminal, no Claude Code session above it or in its folder for 2 h |
@@ -168,7 +171,7 @@ priority and only reported, never deleted. To free disk space, see the next sect
 
 ```bash
 deploys disk [--refresh] [--json]       # where the space goes, per category (cached 6 hours)
-deploys disk free [--yes] [--json]      # what comes back by itself; without --yes nothing is deleted
+deploys disk free [--yes] [--json]      # cleanup (listed below); without --yes nothing is deleted
 deploys disk schedule on|off|status [--min-free 100] [--yes]   # the perf agent frees space below <GB>
 ```
 
@@ -181,16 +184,23 @@ Code transcripts (`~/.claude/projects`), the Claude app's folders, temporary fil
 installing or cancelling a pending macOS update frees an update snapshot; only shown). When the disk's used space is
 well above what was measured, the report names the rest as not assigned (other users, system data, snapshots).
 
-`deploys disk free --yes` runs only what comes back on the next install or build: `deploys clean --yes --docker`
-(build folders of old worktrees, Docker's build cache older than 3 days, dangling images), `npm cache clean --force`,
-`pnpm store prune`, `yarn cache clean` (Yarn 2+: its global cache folder, never a project's own `.yarn/cache`), `brew cleanup -s`, Xcode DerivedData older than 7 days (not while Xcode runs)
-`xcrun simctl delete unavailable`, Xcode's test devices in `~/Library/Developer/XCTestDevices` (`xcrun simctl --set testing delete all`, not while Xcode or xcodebuild runs) and entries in your own `$TMPDIR` older than 3 days that no running process has
-open (`lsof`; never `com.apple.*`). It never touches the Trash, Docker volumes or containers, Claude Code's
-transcripts (Claude Code deletes them after 30 days; `cleanupPeriodDays` in `~/.claude/settings.json` sets fewer),
-the Claude app's own folders, downloaded models in `~/.cache/huggingface`, bun and pip caches, or anything git tracks.
+`deploys disk free --yes` runs `deploys clean --yes --docker --worktrees` (build folders of old worktrees, merged
+worktrees without changes, Docker's build cache older than 3 days, dangling images), `npm cache clean --force`,
+`pnpm store prune`, `yarn cache clean` (Yarn 2+: its global cache folder, never a project's own `.yarn/cache`),
+`brew cleanup -s`, Xcode DerivedData older than 7 days (not while Xcode runs), `xcrun simctl delete unavailable`,
+Xcode's test devices in `~/Library/Developer/XCTestDevices` (`xcrun simctl --set testing delete all`, not while Xcode
+or xcodebuild runs), entries in your own `$TMPDIR` older than 3 days that no running process has open (`lsof`; never
+`com.apple.*`), Deploy Center's own leftovers and Node's compile cache, and finished Claude worktrees (pull request
+merged, no changes). Run by hand it also takes `node_modules` and build output of projects unchanged for 14 days
+(`DEPLOYS_DEPS_DAYS`), Claude worktrees and `scratchDirs` folders unused for the transcript days, and Claude Code
+transcripts older than that (`disk transcript-days`, else `cleanupPeriodDays` in `~/.claude/settings.json`, else 14),
+packed into `disk/backup/transcripts` for 7 days. It never touches the Trash, Docker volumes or containers, the Claude
+app's own folders, downloaded models in `~/.cache/huggingface`, or bun and pip caches.
+[CLI.md](CLI.md#disk-what-is-gone-for-good-what-can-come-back) says what can be brought back.
 
 `deploys disk schedule on --yes` writes `"auto": true` to `disk.json` in the config folder. The perf agent then looks
-every 10 minutes; below `minFreeGB` (100) free it runs `disk free --yes` in the background, at most every `everyHours`
+every 10 minutes; below `minFreeGB` (100) free it runs `disk free --yes` in the background (without `auto-all` it leaves out the idle
+projects' dependencies, transcripts, old worktrees and scratch folders), at most every `everyHours`
 (6) hours, with a notification of the GB freed and a journal entry. Once a day it measures the report again for the
 app (`DEPLOYS_DISK_TICK_TIMEOUT`, 2400 seconds: a big `~/.cache` takes 20 minutes). It needs the perf agent (`deploys perf install --yes`).
 `DEPLOYS_DISK_NOW` fixes the clock in tests and `DEPLOYS_DISK_TEST_AFTER_LOCK` runs a command right after the lock is taken (tests only); `DEPLOYS_DISK_APPS` and `DEPLOYS_DISK_LIBRARY` point the two shown-only
@@ -228,8 +238,9 @@ Each of these shows its plan without `--yes` (`--json` lists the items with thei
 | `deploys disk clear ai-models` | Only shown: Ollama models (`ollama rm <name>`), LM Studio models, `~/.cache/torch`, Whisper models in `~/.cache/whisper` and the Hugging Face hub cache (`huggingface-cli delete-cache`, or `disk clear hf-old`), each with how its own tool removes it. `--yes` is refused. |
 
 What goes to the Trash frees space only when the Trash is emptied (`deploys disk clear trash --yes`); the result says
-how much went there (`trashedKB`). With `deploys disk auto-all on` the daily automatic run also takes `installers`,
-`mail-downloads` and `logs`; the others go only by click or `--yes`. The app shows them under "You decide"; backups and
+how much went there (`trashedKB`). `deploys disk auto-all on` turns the automatic run on and runs it at least once a day. It then takes everything
+`disk free` does by hand, plus `installers`, `mail-downloads`, `logs`, idle and merged Claude worktrees,
+`repo-copies`, `app-copies` and, weekly, `dedupe`; the other commands here go only by click or `--yes`. The app shows them under "You decide"; backups and
 AI models open a list ("Show …"), and each backup asks again before it goes.
 
 `disk free` also has a `wt-deps` step on macOS: a Claude worktree under the clean roots whose `node_modules` is a
@@ -265,6 +276,9 @@ priority (`taskpolicy -b`, else `nice 19`). Only what comes back by itself:
 - Xcode DerivedData unchanged for 7 days and `xcrun simctl delete unavailable`, not while Xcode, a build or the
   Simulator runs.
 - `pnpm store prune`, `npm cache verify` (garbage collection; the cache stays), `brew cleanup --prune=30`.
+- Git: a repository whose git objects are over `gitTuneMB` (200) MB gets `core.untrackedCache=true` and
+  `index.version=4` in its own config (only values not set yet, not with `feature.manyFiles`; `deploys git-tune` does
+  the same by hand).
 - Claude Code's own leftovers older than `claudeDays` (30, at least 7): `~/.claude/debug` logs, `shell-snapshots`,
   `todos` and `file-history` (the `/rewind` checkpoints) of sessions that ended long ago. Nothing whose name holds the
   id of a running session, and shell snapshots only from before the oldest running session. Transcripts stay with
@@ -318,7 +332,7 @@ deploys perf install --clean --shed --stop-finished --yes   # the agent does it 
 
 At any load, not only under pressure: a dev server (the same ones as rule S) whose folder belongs to a desktop session
 that is archived or done (and to no open one), or, without a session, whose branch's pull request is merged or closed
-(`gh`, at most 5 look-ups a pass, cached for an hour), is stopped once it stayed so for `stopFinished.graceMin` (10)
+(`gh`, cached for an hour), is stopped once it stayed so for `stopFinished.graceMin` (10)
 minutes. TERM, KILL after 10 s, a notification and a journal entry; one that comes back is left alone for 24 hours.
 
 ### MCP servers

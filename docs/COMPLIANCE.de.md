@@ -29,7 +29,7 @@ keine Zugriffskontrolle.
 | CC6.2 Zugänge anlegen und entfernen | `deploys keys` (welcher Schlüssel, woher, wie alt, letzte Prüfung); Schlüsselalter auf dem iPhone mit Erinnerung nach 90 Tagen; Beobachter in `deploy-center.json` |
 | CC6.3 geringste Rechte | die Rollenmatrix in [TEAM.de.md](TEAM.de.md); Schlüssel nur fürs iPhone; das iPhone kann keine Umgebungsvariablen, Domains, Mitglieder oder Schlüssel ändern ([IPHONE-DATA.de.md](IPHONE-DATA.de.md#api-aufrufe)) |
 | CC6.6 Schutz vor externen Bedrohungen | die App spricht nur mit den gelisteten API-Hosts (in CI geprüft); App Transport Security ohne Ausnahmen; Deep Links starten nichts |
-| CC6.7 Datenübertragung | nur TLS, vom iPhone an drei Hosts; Schlüssel nur im `Authorization`-Header |
+| CC6.7 Datenübertragung | nur TLS, vom iPhone an drei Hosts (plus `github.com` für die Anmeldung mit Code); Schlüssel nur im `Authorization`-Header |
 | CC6.8 nicht autorisierte Software | `deploys branch-protection` (Reviews und Checks Pflicht, kein Force-Push), `deploys org-hygiene`, `deploys repo-access`, `deploys actions-audit`, `deploys vulns`, `deploys scan-alerts` |
 | CC7.1 Konfigurationsänderungen erkennen | der [Guard](GUARD.de.md) bemerkt wieder eingeschaltetes Auto-Deploy und schaltet es aus; `deploys env-check` und `deploys env-age` für Änderungen an Umgebungsvariablen |
 | CC7.2 Überwachung | Mitteilungen bei fehlgeschlagenen Builds, das Journal, das Audit-Log des iPhones, `deploys error-watch` |
@@ -98,8 +98,9 @@ CEF oder LEEF werden nicht geschrieben: moderne SIEM lesen JSON-Zeilen direkt. A
 
 ### Das Audit-Log des iPhones am Mac
 
-1. Die Log-Datei vom iPhone auf den Mac bringen: AirDrop, oder mit der Dateien-App in einen iCloud-Drive-Ordner wie
-   `Deploy Center/Audit`. Die App schreibt nichts von selbst in iCloud; die Kopie ist Ihr Schritt.
+1. Die Log-Datei vom iPhone auf den Mac bringen. Diese Version der App hat keinen Export-Bildschirm, und die
+   Dateien-App sieht das Log nicht, deshalb geht das noch nicht; die App schreibt nichts von selbst in iCloud. Die
+   nächsten zwei Schritte funktionieren mit einer Log-Datei, sobald Sie eine haben.
 2. `deploys audit import <Datei>` prüft die Kette und kopiert die Datei nach `~/.config/deploys/audit`. Dasselbe Log
    noch einmal wird übersprungen; ein seitdem gewachsenes Log bringt nur seine neuen Einträge.
 3. `deploys audit imports` listet die importierten Logs und je Log die Geräte. Ein Gerät ist ein 12-stelliger Hash der
@@ -144,7 +145,7 @@ iPhones ([AUDIT.de.md](AUDIT.de.md)):
 - das Log des iPhones bleibt im eigenen Container der App; diese Version hat noch keinen Bildschirm, der es exportiert;
 - auf dem Mac sind Ablehnungen (fehlende Freigabe, Freeze, Beobachter) und erzwungene Deploys Journal-Zeilen, damit
   Versuche ebenso sichtbar sind wie Aktionen. Das iPhone-Log kennt dieselben Einträge und mehr (Schlüsseländerungen,
-  fehlgeschlagene Entsperrungen, MDM-Änderungen), schreibt in dieser Version aber nur Vorfälle; die Spalte „Schon
+  fehlgeschlagene Entsperrungen, MDM-Änderungen), schreibt in dieser Version aber nur Vorfälle, Ablehnungen und die Freigaben, mit denen ein Produktions-Deploy geprüft wurde; die Spalte „Schon
   geschrieben“ in [AUDIT.de.md](AUDIT.de.md) nennt welche;
 - `deploys audit list --ecs` gibt eine JSON-Zeile je Eintrag für ein SIEM, `deploys audit summary` eine Monatszählung.
 

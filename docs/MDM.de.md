@@ -73,7 +73,7 @@ Menünamen ändern sich zwischen Versionen der Konsolen; gemeint ist immer die v
 | `jailbreakPolicy` | Text | warn (Hinweis) oder block (keine Deploys), wenn das iPhone Anzeichen eines Jailbreaks zeigt. |
 | `minimumOSVersion` | Text | Wie 17.5. Ein älteres iOS deployt nicht und sagt, dass ein Update nötig ist. |
 | `screenshotProtection` | true/false | An: Namen und Logs werden verdeckt, solange der Bildschirm aufgenommen oder gespiegelt wird. |
-| `managedPasteboard` | true/false | An: Kopien bleiben auf diesem iPhone und laufen nach 2 Minuten ab; zusätzlich die iOS-Einschränkung für verwaltetes Einfügen setzen. |
+| `managedPasteboard` | true/false | An: Kopien aus der App laufen nach 2 statt bis zu 10 Minuten ab (nicht die aus der Build-Log-Ansicht: 10 Minuten); zusätzlich die iOS-Einschränkung für verwaltetes Einfügen setzen. |
 | `feedbackDisabled` | true/false | An: die App zeigt keinen Link für Feedback an das Projekt. |
 | `allowedDeployTargets` | Liste | preview, production. Nur preview: Produktions-Deploys bleiben auf dem Mac. |
 | `readOnlyProjects` | Liste | Namen oder Muster (shop-*, *-prod): sichtbar, nie vom iPhone deployt oder zurückgerollt. |
@@ -146,11 +146,13 @@ Die App spricht nur mit drei Hosts, alle über HTTPS (TLS 1.2 oder neuer, keine 
 - `api.render.com`
 - `api.github.com`
 
+Ist `githubOAuthClientId` gesetzt, spricht die Anmeldung mit Code zusätzlich mit `github.com` (`/login/device/code`, `/login/oauth/access_token`).
+
 Diese in Firewall oder Proxy freigeben. Die iCloud-Verbindung zum Mac nutzt den iCloud-Schlüsselbund, den eure Apple-Einstellungen regeln; mit `allowMacLink` schaltet ihr sie ab. Ein Per-App-VPN ist nicht nötig (die APIs sind öffentlich), funktioniert aber, wenn eure Richtlinie alle verwalteten Apps hindurchleitet. Ein TLS-Inspektions-Proxy mit eigenem Zertifikat funktioniert, wenn das Gerät diesem Zertifikat vertraut; die App pinnt keine Zertifikate, weil die Anbieter ihre ohne Ankündigung wechseln.
 
 ## Teilen und Kopieren
 
-Mit `allowShareSheet` aus wird nichts aus der App geteilt. Wenn Teilen an ist, im MDM „Managed Open In“ setzen, damit Logs und Listen nur in verwalteten Apps geöffnet werden. Kopien aus der App bleiben auf diesem iPhone (kein Universal Clipboard) und laufen nach zwei Minuten ab; `managedPasteboard` macht das zur Regel für jede Kopie, und die iOS-Einschränkung `requireManagedPasteboard` (mit „Dokumente aus verwalteten Quellen in nicht verwalteten Zielen erlauben“ aus) hält Eingefügtes in verwalteten Apps.
+Mit `allowShareSheet` aus wird nichts aus der App geteilt. Wenn Teilen an ist, im MDM „Managed Open In“ setzen, damit Logs und Listen nur in verwalteten Apps geöffnet werden. Kopien aus der App bleiben auf diesem iPhone (kein Universal Clipboard) und laufen ab: Logs, Diagnosen und Listen nach 2 Minuten; Namen, Domains, SHAs und Kopien aus der Build-Log-Ansicht nach 10. `managedPasteboard` verkürzt sie auf 2 Minuten (nicht die aus der Build-Log-Ansicht), und die iOS-Einschränkung `requireManagedPasteboard` (mit „Dokumente aus verwalteten Quellen in nicht verwalteten Zielen erlauben“ aus) hält Eingefügtes in verwalteten Apps.
 
 ## Verteilung
 

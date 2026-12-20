@@ -5,7 +5,8 @@ to whom, what it keeps on the device, how long, and what a company network has t
 whole product is [SECURITY-MODEL.md](SECURITY-MODEL.md); a template for the GDPR records is
 [PRIVACY-ENTERPRISE.md](PRIVACY-ENTERPRISE.md).
 
-Short version: the app talks to three API hosts with the keys you typed in, and to nothing else. There is no server of
+Short version: the app talks to three API hosts with the keys you typed in, and, only with the optional
+[Mac remote control](REMOTE.md), to your own Mac (iCloud Keychain and your own network or Tailscale). There is no server of
 ours, no account, no analytics, no crash reporter and no push service. `ios/Tests/check-hosts.py` and
 `ios/Tests/check-gates.py` hold that in the code: a new host or an API call missing from the tables below fails the checks.
 
@@ -18,6 +19,8 @@ ours, no account, no analytics, no crash reporter and no push service. `ios/Test
 | iPhone app | GitHub API (`api.github.com`) | your GitHub token; commit, compare, pull request and check requests | what is waiting, CI state | as above |
 | Mac (Deploy Center) | iPhone, through iCloud Keychain or a QR code | the keys you chose to hand over | setting up the phone | iCloud Keychain end-to-end encryption; the QR code is not encrypted ([SECURITY.md](../SECURITY.md#iphone-link)) |
 | Mac | iPhone, through iCloud Keychain (the link item) | a small snapshot: projects, states, team rules | the Mac's view on the phone | as above; only known fields are decoded (`shared/PhoneLink.swift`) |
+| iPhone app | your Mac, through iCloud Keychain (remote control) | commands signed by the phone's device key, and the Mac's answers | [remote control](REMOTE.md), optional | iCloud Keychain end-to-end encryption; signed |
+| iPhone app | your Mac, over your own network or Tailscale | the Mac's screen as pictures, taps and typed text back; the Wake-on-LAN packet (UDP 9 and 7) | seeing the Mac screen, waking the Mac | screen: TLS 1.3 to exactly the Mac's certificate; the wake packet carries no command |
 | iPhone app | widgets, Live Activities (App Group) | a snapshot of project names and states | Home and Lock Screen | on the device only, `snapshot.json` in the App Group, left out of backups |
 | iPhone app | iOS (local notifications, Spotlight, Siri, Handoff) | project names, states, the project key | notifications, search, shortcuts | on the device; see below |
 | iPhone app | Safari / your browser, or a Safari view inside the app (previews, pull requests) | a link you tapped (dashboard, domain, preview, status page, help) | opening a page | the app does not fetch these pages itself; the Safari view has its own data, apart from the app's |
@@ -70,7 +73,7 @@ after a tap and Face ID (or the device code); `ios/Tests/check-security.py` chec
 | `GET` | api.github.com | `/repos/{}/collaborators/{}/permission` | whether an approver may push (only they count) | - |
 | `GET` | api.github.com | `/orgs/{}/members/{}` | whether a label's approver is a member (only with membersOnly) | - |
 
-So the full answer to "what can the app change": start, cancel and roll back a deploy, suspend, resume and restart a
+So the full answer to "what can the app change at the hosts": start, cancel and roll back a deploy, suspend, resume and restart a
 Render service, and switch Render's auto-deploy. It cannot create or delete projects, change env variables, domains,
 members or keys, and it never creates a Vercel share link or a protection bypass.
 
@@ -104,12 +107,12 @@ How the app talks to them:
 | Client label per project (only on this iPhone) | `clientLabels` | app preferences | by you; "Remove all keys" |
 | Clients that ask for Face ID first | `clientsFaceID` | app preferences | by you; "Remove all keys" |
 | Wall display: screen stays on, and whether the offer was answered | `wallMode`, `wallModeOffered` | app preferences | until changed |
-| Audit log of this iPhone (incidents started and ended), hash-chained, masked | `audit.jsonl` | Application Support, not in backups | last 5,000 lines |
+| Audit log of this iPhone (what was done here, incidents), hash-chained, masked | `audit-YYYY-MM.jsonl` (older versions: `audit.jsonl`) | Application Support, not in backups | kept; with 90 or 365 days chosen (or set by MDM), older monthly files go |
 | Notes per project and their dates | `projectNotes`, `projectNotesAt` | app preferences | by you; "Remove all keys" |
 | Mac remote control: the outbox and the commands you ran, favourites | `remoteLog`, `remoteShellHistory`, `remoteFavs` | app preferences | deleting the app |
 | Followed builds | `followedRuns` | app preferences | when the build ends |
 | Recent searches | `recentSearches` | app preferences | by you |
-| Lock and privacy settings | `lockGraceMinutes`, `lockOnOpen`, `biometricsOnly`, `strictKeys`, `maskNames`, `noSpotlight`, `maskIPs`, `historyRetentionDays`, `hideAuthors`, `alwaysCover`, `roleLocal`, `undoSeconds`, `idleLockMinutes`, `biometryStateHash` | app preferences | deleting the app |
+| Lock and privacy settings | `lockGraceMinutes`, `lockOnOpen`, `biometricsOnly`, `strictKeys`, `maskNames`, `noSpotlight`, `maskIPs`, `historyRetentionDays`, `hideAuthors`, `alwaysCover`, `roleLocal`, `undoSeconds`, `idleLockMinutes`, `biometryStateHash`, `auditLogCommitTitles`, `auditRetentionDays`, `screenshotHintAt` | app preferences | deleting the app |
 | Notification settings | `notify`, `backgroundWifiOnly`, `notifyFailuresOnly`, `notifyMutedProjects`, `notesMutedUntil`, `quietOn`, `quietFrom`, `quietTo`, `quietWeekend`, `summaryOn`, `summaryTime`, `eveningOn`, `eveningTime`, `focusFailuresOnlySince`, `liveForForeignBuilds`, `badgeFailed`, `notesAskDeclined`, `enterpriseNotesOff` | app preferences | deleting the app |
 | What was already notified (so nothing comes twice) | `failureReminded`, `staleNoted`, `queueNoted`, `feedNoted`, `causeMemo`, `lastChangeAt`, `lastSeenAt`, `healthSeenOutages`, `healthTrend` | app preferences | overwritten; "Remove all keys" |
 | List settings | `listSort`, `recentDays`, `envSort`, `envGrouping`, `logWrap`, `logLineNumbers`, `logFontStep`, `logJumpToError`, `hintFeedback`, `badgeOff`, `resetTipsOnLaunch`, `groupByRepo`, `onlyChanged`, `collapsedRepos`, `rowDensity`, `pinnedProjects`, `snoozedProjects`, `todayCardDark`, `hapticsOff`, `showTips`, `showHealthCard`, `liveSectionCollapsed`, `autopilotCollapsed`, `insightsTipHidden`, `pullsHideBots`, `pullsOrder`, `autoHintDismissedCount` | app preferences | deleting the app |
