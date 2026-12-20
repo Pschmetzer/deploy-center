@@ -60,6 +60,7 @@ conflicts
 control
 cookie-check
 legal-check
+unused-subs
 quota-pace
 i18n-check
 copies
