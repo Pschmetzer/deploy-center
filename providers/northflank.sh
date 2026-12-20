@@ -170,7 +170,7 @@ northflank_json() {
         lv="$b"; le=""
         [ "$b" = null ] || [ "$(printf '%s' "$b" | jq -r '.status // ""' 2>/dev/null)" = SUCCESS ] || lv="$(northflank_live_build "$id" 2>/dev/null)" || { lv=null; le="could not read which build is live"; }
         printf '%s' "$s" | jq -c --arg id "$id" --argjson b "$b" --argjson lv "${lv:-null}" --arg le "$le" "$NORTHFLANK_JQ"'
-          {name:(.name // .id), id:$id, auto:(.disabledCI == false), deployable:true, paused:(.status.deployment.status == "PAUSED"),
+          {name:(.name // .id), id:$id, auto:(if has("disabledCI") then .disabledCI == false else null end), deployable:true, paused:(.status.deployment.status == "PAUSED"),
            repo:null, ref:($b.branch // null), domain:null, url:null, dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
            lastAt:(($b.buildConcludedAt // $b.createdAt // null) | at), lastState:($b.status // null), lastSha:($lv.sha // null), lastMsg:($lv.message // null),
            fetchError:(if $le == "" then null else $le end), phase:(($b.status // null) | phase), latestId:($b.id // null)}'

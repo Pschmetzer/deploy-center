@@ -297,4 +297,33 @@ expect "gh deploys pr: an odd repo is refused" "$(DEPLOYS_BIN="$tmp/ghbin/fake-d
 mkdir -p "$tmp/ghrepo"; git -C "$tmp/ghrepo" init -q; git -C "$tmp/ghrepo" remote add origin git@github.com:example-org/example-api.git
 expect "gh deploys pr: without gh, the origin remote names the repo" "$(cd "$tmp/ghrepo" && PATH="/usr/bin:/bin" DEPLOYS_BIN="$tmp/ghbin/fake-deploys" bash "$OLDPWD/integrations/gh-extension/gh-deploys" pr 7)" "[gh] pr-lead example-org/example-api#7"
 
+# 11. bot-only.sh, plan-comment.sh and claude-session-start.sh, with a fake `deploys`
+mkdir -p "$tmp/fx11"
+cat > "$tmp/fx11/deploys" <<'FAKE'
+#!/bin/bash
+case "$1" in
+  changed) echo '[{"name":"example-api","repo":"example-org/api","lastSha":"a1","ref":"main"},{"name":"example-web","repo":"example-org/web","lastSha":"b2","ref":"main"},{"name":"example-odd","repo":"","lastSha":"","ref":"main"}]' ;;
+  details) case "$2" in example-org/api) echo '{"commits":[{"bot":true},{"bot":true}]}' ;; example-org/web) echo '{"commits":[{"bot":true},{"bot":false}]}' ;; *) exit 1 ;; esac ;;
+  perf) echo "level green"; echo "load 1.0" ;;
+esac
+FAKE
+chmod +x "$tmp/fx11/deploys"
+expect "bot-only: bot-only, mixed and unreadable are told apart" "$(DEPLOYS="$tmp/fx11/deploys" bash examples/bot-only.sh)" '{"botOnly":["example-api"],"other":["example-web"],"unknown":["example-odd"]}'
+mkdir -p "$tmp/fx11/cfg"
+DEPLOYS="$tmp/fx11/deploys" DEPLOYS_CONFIG="$tmp/fx11/cfg" bash examples/bot-only.sh --hold >/dev/null
+expect "bot-only --hold: only the bot-only one is held back" "$(jq -c . "$tmp/fx11/cfg/ignored.json")" '["example-api"]'
+rm -f "$tmp/fx11/cfg/ignored.json"; DEPLOYS="$tmp/fx11/deploys" DEPLOYS_CONFIG="$tmp/fx11/cfg" bash examples/bot-only.sh --only >/dev/null
+expect "bot-only --only: everything else is held back, an unreadable one too" "$(jq -c . "$tmp/fx11/cfg/ignored.json")" '["example-odd","example-web"]'
+expect "bot-only: an odd option is refused" "$(DEPLOYS="$tmp/fx11/deploys" bash examples/bot-only.sh --x >/dev/null 2>&1; echo $?)" 1
+plan='{"projects":[{"name":"ex|ample_api","platform":"vercel","action":"deploy","usd":0.5},{"name":"example-web","platform":"render","action":"would-skip","usd":0}],"total":{"builds":1,"usd":0.5},"window":{"denied":false}}'
+pc="$(bash examples/plan-comment.sh <<<"$plan")"
+expect "plan-comment: the marker is the first line" "$(printf '%s\n' "$pc" | head -n 1)" "<!-- deploy-center-plan -->"
+expect "plan-comment: a name cannot break the table" "$(printf '%s\n' "$pc" | grep -c 'ex\\|ample\\_api')" 1
+expect "plan-comment: one build and its price" "$(printf '%s\n' "$pc" | grep -c '\*\*1 build\*\*, about \*\*\$0.50\*\*')" 1
+expect "plan-comment: a skipped project shows no price" "$(printf '%s\n' "$pc" | grep -c 'left out (would-skip) | – |')" 1
+expect "plan-comment: input that is no plan is refused" "$(echo '{}' | bash examples/plan-comment.sh >/dev/null 2>&1; echo $?)" 1
+ss="$(cd "$tmp" && DEPLOYS="$tmp/fx11/deploys" bash "$OLDPWD/examples/claude-session-start.sh" </dev/null)"
+expect "session-start: the Mac level comes from deploys perf status" "$(printf '%s\n' "$ss" | grep -c 'level green')" 1
+expect "session-start: without git or deploys it prints nothing and exits 0" "$(cd "$tmp" && PATH=/usr/bin:/bin DEPLOYS=none-here bash "$OLDPWD/examples/claude-session-start.sh" </dev/null; echo "rc=$?")" "rc=0"
+
 [ "$fails" = 0 ] && { echo "all example tests passed"; exit 0; } || { echo "$fails failed"; exit 1; }

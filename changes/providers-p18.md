@@ -1,0 +1,1 @@
+- Northflank: a service whose list entry has no disabledCI now shows auto-deploy as unknown instead of off.
