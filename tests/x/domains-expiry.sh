@@ -52,4 +52,12 @@ run 0 --warn 0 >/dev/null 2>&1; expect "--warn 0 is refused" "$?" "2"
 run 0 --bogus >/dev/null 2>&1; expect "unknown option" "$?" "2"
 run 1 --exit-zero >/dev/null; expect "--exit-zero: 0 all the same" "$?" "0"
 has "more lists it" "$(cli more)" "domains-expiry"
+run2() {
+  PATH="$tmp/bin:$PATH" DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e
+    all_json() { echo "[{\"platform\":\"vercel\",\"name\":\"odd\",\"domain\":\"nobody-knows.example\",\"url\":null},{\"platform\":\"vercel\",\"name\":\"run\",\"domain\":\"x.code.run\",\"url\":null}]"; }
+    json="$1"; shift; x_domains_expiry_main "$@"' _ "$@"
+}
+expect "nothing readable is not an all-clear; .code.run is nobody's domain" "$(run2 1 >/dev/null; echo $?)" "1"
+expect "only the custom one" "$(run2 1 | jq -c '[.domains[].domain]')" '["nobody-knows.example"]'
+expect "com.ua has two levels" "$(reg www.example.com.ua)" "example.com.ua"
 exit "$fails"

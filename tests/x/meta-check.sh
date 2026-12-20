@@ -17,6 +17,7 @@ case "$u" in
   https://img.example.net/docs.png) printf 206 ;;
   https://blog.example.com/) b '<html lang="en"><head><title>Blog</title><meta name="viewport" content="width=device-width"><meta name="description" content="x"><meta property="og:title" content="Blog"><meta property="og:image" content="https://blog.example.com/og.png"></head></html>' ;;
   https://blog.example.com/og.png) printf 200 ;;
+  https://apex.example.com/) printf '<html><head><title>A</title><meta property="og:image" content="/o.png"></head></html>' > "$o"; printf '200 https://www.apex.example.com/' ;;
   *) printf 000; exit 6 ;;
 esac
 C
@@ -49,4 +50,12 @@ has "text: problem" "$o" "PROBLEM  canonical link to another host: https://shop.
 has "text: down" "$o" "vercel:down  https://down.example.com  no answer"
 run 1 nosuch >/dev/null 2>&1; expect "an unknown project" "$?" "1"
 run 1 --nope >/dev/null 2>&1; expect "an unknown option" "$?" "2"
+run2() {
+  PATH="$tmp/bin:$PATH" DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e
+    all_json() { echo "[{\"platform\":\"vercel\",\"name\":\"apex\",\"domain\":\"apex.example.com\",\"url\":null}]"; }
+    json="$1"; shift; x_meta_check_main "$@"' _ "$@"
+}
+run2 1 --exit-zero >/dev/null
+expect "og:image against the origin after the redirect" "$(grep -c '^https://www.apex.example.com/o.png$' "$CURL_LOG")" "1"
+expect "a page that does not answer: exit 1" "$(run 1 down >/dev/null; echo $?)" "1"
 exit "$fails"

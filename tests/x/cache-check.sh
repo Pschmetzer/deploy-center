@@ -20,6 +20,10 @@ case "$u" in
   https://docs.example.com/) h 'cache-control: public, max-age=0, must-revalidate' '<html><script src="/app.4c1e9a7b.js"></script></html>' ;;
   https://docs.example.com/app.4c1e9a7b.js) h 'cache-control: public, max-age=31536000, immutable' ;;
   https://blog.example.com/) h 'content-type: text/html' '<html></html>' ;;
+  https://apex.example.com/) printf 'HTTP/2 200\r\n\r\n' > "$d"; printf '%s' '<html><script src="https://www.apex.example.com/a.9f8e7d6c.js"></script><script src="/gone.js"></script></html>' > "$o"; printf '200 https://www.apex.example.com/' ;;
+  https://www.apex.example.com/a.9f8e7d6c.js) h 'cache-control: public, max-age=31536000, immutable' ;;
+  https://www.apex.example.com/gone.js) printf 'HTTP/2 404\r\ncache-control: max-age=31536000\r\n\r\n' > "$d"; printf 404 ;;
+  https://err.example.com/) printf 503 ;;
   *) printf 000; exit 6 ;;
 esac
 C
@@ -53,4 +57,14 @@ has "text: asset" "$o" "/assets/app.css  public, max-age=31536000, immutable"
 has "text: down" "$o" "vercel:down  https://down.example.com  no answer"
 run 1 nosuch >/dev/null 2>&1; expect "an unknown project" "$?" "1"
 run 1 --nope >/dev/null 2>&1; expect "an unknown option" "$?" "2"
+# after a redirect the assets of the new origin; a 404 asset is not judged by its headers; an error page names its code
+run2() {
+  PATH="$tmp/bin:$PATH" DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e
+    all_json() { echo "[{\"platform\":\"vercel\",\"name\":\"apex\",\"domain\":\"apex.example.com\",\"url\":null},{\"platform\":\"vercel\",\"name\":\"err\",\"domain\":\"err.example.com\",\"url\":null}]"; }
+    json="$1"; shift; x_cache_check_main "$@"' _ "$@"
+}
+j="$(run2 1)"
+expect "origin after the redirect" "$(jq -c '[.sites[0].assets[].url]' <<<"$j")" '["https://www.apex.example.com/a.9f8e7d6c.js","https://www.apex.example.com/gone.js"]'
+expect "a 404 asset" "$(jq -c '.sites[0].assets[1] | [.problems, .notes]' <<<"$j")" '[[],["answers 404: its cache headers were not read"]]'
+has "text: status code" "$(run2 0 --exit-zero)" "https://err.example.com  answers 503"
 exit "$fails"

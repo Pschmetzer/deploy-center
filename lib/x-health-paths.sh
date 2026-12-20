@@ -27,7 +27,7 @@ hp_judge() {
 # hp_probe <url>: one line "status\x1fcontent type\x1fbytes\x1fhead of body"; status 000 when it does not answer.
 hp_probe() {
   local t out body
-  t="$(mktemp)"
+  t="$(mktemp)"; trap_fn exit_rm "$t"
   # curl's -w knows \n, \r and \t only: the \x1f byte itself is passed.
   out="$(curl -sS --max-time 10 -A 'deploys-health-paths' -o "$t" -w "%{http_code}"$'\x1f'"%{content_type}"$'\x1f'"%{size_download}" "$1" 2>/dev/null)" || out="000"$'\x1f\x1f0'
   body="$(head -c 200 "$t" | tr -d '\000\r\n\037')"; rm -f "$t"
@@ -43,8 +43,20 @@ hp_save() {
   printf '%s\n' "$new" > "$f.tmp" && mv "$f.tmp" "$f" && echo "Saved in $f: deploys verify asks these paths now." >&2
 }
 
+# hp_site <platform\x1fname\x1furl>: one row per path of $HP_ASK (set by x_health_paths_main).
+hp_site() {
+  local pl nm u p st ct n b j
+  IFS=$'\x1f' read -r pl nm u <<<"$1"
+  for p in $HP_ASK; do
+    IFS=$'\x1f' read -r st ct n b <<<"$(hp_probe "$u$p")"
+    j="$(hp_judge "$st" "$ct" "$n" "$b")"
+    jq -nc --arg pl "$pl" --arg nm "$nm" --arg u "$u" --arg p "$p" --arg st "$st" --argjson j "$j" \
+      '{platform:$pl, name:$nm, url:$u, path:$p, status:($st | tonumber? // 0), ok:$j.ok, why:$j.why}'
+  done
+}
+
 x_health_paths_main() {
-  local names=() paths="$HP_PATHS" save=0 all list rows="[]" pl nm u p st ct n b j usage="Usage: deploys health-paths [<project>...] [--path /x]... [--save] [--json]"
+  local names=() paths="$HP_PATHS" save=0 all list rows usage="Usage: deploys health-paths [<project>...] [--path /x]... [--save] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --path) case "${2:-}" in /*) ;; *) die_usage "--path takes a path that starts with /" ;; esac
@@ -60,21 +72,10 @@ x_health_paths_main() {
   command -v curl >/dev/null 2>&1 || die "deploys health-paths needs curl"
   all="$(all_json 2>/dev/null)" || true
   jq -e 'type == "array"' <<<"$all" >/dev/null 2>&1 || die "Could not read the projects (deploys list)"
-  list="$(jq -r --argjson n "$(printf '%s\n' "${names[@]+"${names[@]}"}" | jq -Rnc '[inputs | select(length > 0)]')" '
-      .[] | select(($n | length) == 0 or (.name as $x | .platform as $p | $n | index($x) or index("\($p):\($x)")))
-      | ((.domain // "") | if . != "" then (if test("^https?://") then . else "https://" + . end) else null end) as $d
-      | ($d // .url // "") as $u | select($u != "" and ($u | test("^https?://[A-Za-z0-9.-]+")))
-      | [.platform, .name, ($u | sub("/+$"; ""))] | join("\u001f")' <<<"$all")"
+  list="$(probe_sites "$all" 0 ${names[@]+"${names[@]}"})"
   if [ "${#names[@]}" -gt 0 ] && [ -z "$list" ]; then die "No production address for ${names[*]}. The projects: deploys list"; fi
-  while IFS=$'\x1f' read -r pl nm u; do
-    [ -n "$u" ] || continue
-    for p in $paths; do
-      IFS=$'\x1f' read -r st ct n b <<<"$(hp_probe "$u$p")"
-      j="$(hp_judge "$st" "$ct" "$n" "$b")"
-      rows="$(jq -c --arg pl "$pl" --arg nm "$nm" --arg u "$u" --arg p "$p" --arg st "$st" --argjson j "$j" \
-        '. + [{platform:$pl, name:$nm, url:$u, path:$p, status:($st | tonumber? // 0), ok:$j.ok, why:$j.why}]' <<<"$rows")"
-    done
-  done <<<"$list"
+  HP_ASK="$paths"
+  rows="$(probe_par 6 hp_site <<<"$list" | jq -sc .)"
   rows="$(jq -c 'group_by([.platform, .name]) | map({platform:.[0].platform, name:.[0].name, url:.[0].url,
       found:[.[] | select(.ok) | {path, why}], tried:[.[] | {path, status, ok, why}],
       suggest:(first(.[] | select(.ok) | .url + .path) // null)}) | {sites:., without:([.[] | select(.suggest == null)] | length)}' <<<"$rows")"

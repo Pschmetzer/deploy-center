@@ -42,13 +42,14 @@ cc_from() {
         else ([($c | capture("s-maxage=(?<n>[0-9]+)")? | .n), ($c | capture("(^|[^-])max-age=(?<n>[0-9]+)")? | .n)] | map(tonumber) | max) end;
     def revalidates: ascii_downcase | test("no-store|no-cache|must-revalidate|max-age=0([^0-9]|$)");
     def hashed: test("[.-](?=[A-Za-z0-9_-]*[0-9])[A-Za-z0-9_-]{8,}\\.(js|mjs|css)(\\?|$)");
-    [ .[] | {project: "\(.platform):\(.name)", url, reached,
+    [ .[] | {project: "\(.platform):\(.name)", url, reached, status: (.status // 0),
         html: (.html as $h | {cacheControl: $h, maxAge: (if $h == "" then null else ($h | age) end)}
           | . + {problems: [if .maxAge != null and .maxAge > 300 and ($h | revalidates | not) then "HTML kept \(.maxAge)s: visitors see the old version after a deploy" else empty end],
                  notes: [if $h == "" then "no Cache-Control on the HTML (the CDN and browsers guess)" else empty end]}),
-        assets: [.assets[] | {url, cacheControl: .cc, maxAge: (if .cc == "" then null else (.cc | age) end), hashed: (.url | hashed)}
-          | . + {problems: [if (.hashed | not) and (.maxAge // 0) >= 86400 and (.cacheControl | revalidates | not) then "no hash in the name but kept \(.maxAge)s: a deploy may not reach browsers" else empty end],
-                 notes: [if .hashed and (.maxAge // 0) < 86400 then "hashed but kept only \(.maxAge // 0)s (could be immutable, a year)" else empty end]}]}
+        assets: [.assets[] | (.status // 200) as $st | {url, cacheControl: .cc, maxAge: (if .cc == "" then null else (.cc | age) end), hashed: (.url | hashed)}
+          | if $st >= 300 or $st < 200 then . + {maxAge: null, problems: [], notes: ["answers \($st): its cache headers were not read"]} else
+            . + {problems: [if (.hashed | not) and (.maxAge // 0) >= 86400 and (.cacheControl | revalidates | not) then "no hash in the name but kept \(.maxAge)s: a deploy may not reach browsers" else empty end],
+                 notes: [if .hashed and (.maxAge // 0) < 86400 then "hashed but kept only \(.maxAge // 0)s (could be immutable, a year)" else empty end]} end]}
       | . + {problems: ((.html.problems | length) + ([.assets[].problems | length] | add // 0))} ]
     | sort_by([-.problems, .project])
     | {sites: ., problems: ([.[].problems] | add // 0)}' <<<"$1"
@@ -57,7 +58,7 @@ cc_from() {
 cc_print() {
   jq -r 'if (.sites | length) == 0 then "No production address to check." else
     "Caching of the production sites, most problems first:",
-    (.sites[] | if .reached | not then "  \(.project)  \(.url)  no answer" else
+    (.sites[] | if .reached | not then "  \(.project)  \(.url)  \(if .status > 0 then "answers \(.status)" else "no answer" end)" else
       "  \(.project)  HTML: \(if .html.cacheControl == "" then "no Cache-Control" else .html.cacheControl end)",
       (.html.problems[] | "    PROBLEM  \(.)"), (.html.notes[] | "    note     \(.)"),
       (.assets[] | select((.problems + .notes | length) > 0) | "    \(.url | sub("^https?://[^/]+"; ""))  \(if .cacheControl == "" then "no Cache-Control" else .cacheControl end)",
@@ -65,8 +66,30 @@ cc_print() {
     (if .problems > 0 then "Let HTML revalidate (Cache-Control: no-cache, or a short max-age) and give long cache times only to files with a hash in the name. Nothing was changed here." else empty end) end' <<<"$1"
 }
 
+# cc_site <platform\x1fname\x1furl>: one row for cc_from. The origin is the one after redirects (apex to www).
+cc_site() (
+  IFS=$'\x1f' read -r pl nm u <<<"$1"
+  t="$(mktemp)"; b="$(mktemp)"; trap_fn exit_rm "$t" "$b"
+  r="$(curl -sSL --max-time 20 -A 'deploys-cache-check' -D "$t" -o "$b" -w '%{http_code} %{url_effective}' "$u/" 2>/dev/null)" || r=000
+  read -r code eff <<<"$r"
+  origin="$(printf '%s' "${eff:-$u}" | grep -oE '^https?://[^/]+')"
+  reached=false; case "$code" in 2*|3*) reached=true ;; esac
+  html="$(cc_header "$(cat "$t")")"
+  assets="[]"
+  if [ "$reached" = true ]; then
+    while IFS= read -r a; do
+      [ -n "$a" ] || continue
+      : > "$t"
+      st="$(curl -sSL --max-time 15 -A 'deploys-cache-check' -D "$t" -o /dev/null -w '%{http_code}' "$a" 2>/dev/null)" || continue
+      case "$st" in ''|*[!0-9]*) st=200 ;; esac
+      assets="$(jq -c --arg u "$a" --arg c "$(cc_header "$(cat "$t")")" --argjson s "$((10#$st))" '. + [{url: $u, cc: $c, status: $s}]' <<<"$assets")"
+    done <<<"$(cc_assets "$origin" "$(head -c 800000 "$b")")"
+  fi
+  jq -nc --arg p "$pl" --arg n "$nm" --arg u "$u" --argjson r "$reached" --argjson s "$((10#${code:-0}))" --arg h "$html" --argjson a "$assets" '{platform: $p, name: $n, url: $u, reached: $r, status: $s, html: $h, assets: $a}'
+)
+
 x_cache_check_main() {
-  local zero=0 names=() all list rows="[]" pl nm u origin t b code reached html assets a out usage="Usage: deploys cache-check [<project>...] [--exit-zero] [--json]"
+  local zero=0 names=() all list rows out usage="Usage: deploys cache-check [<project>...] [--exit-zero] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --exit-zero) zero=1 ;;
@@ -79,32 +102,9 @@ x_cache_check_main() {
   command -v curl >/dev/null 2>&1 || die "deploys cache-check needs curl"
   all="$(all_json 2>/dev/null)" || true
   jq -e 'type == "array"' <<<"$all" >/dev/null 2>&1 || die "Could not read the projects (deploys list)"
-  list="$(jq -r --argjson n "$(printf '%s\n' "${names[@]+"${names[@]}"}" | jq -Rnc '[inputs | select(length > 0)]')" '
-      .[] | select(($n | length) == 0 or (.name as $x | .platform as $p | $n | index($x) or index("\($p):\($x)")))
-      | ((.domain // "") | if . != "" then (if test("^https?://") then . else "https://" + . end) else null end) as $d
-      | ($d // .url // "") as $u | select($u != "" and ($u | test("^https?://[A-Za-z0-9.-]+")))
-      | [.platform, .name, ($u | sub("/+$"; "") | sub("^http://"; "https://"))] | join("\u001f")' <<<"$all")"
+  list="$(probe_sites "$all" 1 ${names[@]+"${names[@]}"})"
   if [ "${#names[@]}" -gt 0 ] && [ -z "$list" ]; then die "No production address for ${names[*]}. The projects: deploys list"; fi
-  t="$(mktemp)"; b="$(mktemp)"
-  while IFS=$'\x1f' read -r pl nm u; do
-    [ -n "$u" ] || continue
-    origin="$(printf '%s' "$u" | grep -oE '^https?://[^/]+')"
-    : > "$t"; : > "$b"
-    code="$(curl -sSL --max-time 20 -A 'deploys-cache-check' -D "$t" -o "$b" -w '%{http_code}' "$u/" 2>/dev/null)" || code=000
-    reached=false; case "$code" in 2*|3*) reached=true ;; esac
-    html="$(cc_header "$(cat "$t")")"
-    assets="[]"
-    if [ "$reached" = true ]; then
-      while IFS= read -r a; do
-        [ -n "$a" ] || continue
-        : > "$t"
-        curl -sSL --max-time 15 -A 'deploys-cache-check' -D "$t" -o /dev/null "$a" >/dev/null 2>&1 || continue
-        assets="$(jq -c --arg u "$a" --arg c "$(cc_header "$(cat "$t")")" '. + [{url: $u, cc: $c}]' <<<"$assets")"
-      done <<<"$(cc_assets "$origin" "$(head -c 800000 "$b")")"
-    fi
-    rows="$(jq -c --arg p "$pl" --arg n "$nm" --arg u "$u" --argjson r "$reached" --arg h "$html" --argjson a "$assets" '. + [{platform: $p, name: $n, url: $u, reached: $r, html: $h, assets: $a}]' <<<"$rows")"
-  done <<<"$list"
-  rm -f "$t" "$b"
+  rows="$(probe_par 6 cc_site <<<"$list" | jq -sc .)"
   out="$(cc_from "$rows")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; else cc_print "$out"; fi
   [ "$zero" = 1 ] || [ "$(jq .problems <<<"$out")" = 0 ] || return 1
