@@ -3256,10 +3256,10 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 
 - "273 deploys today (210 failed)": 77 % Fehler ist ein Alarm, steht aber als graue Nebenzeile.
 - Platten-Pille nur bei wenig freiem Platz zeigen (unter 50 GB).
-- "Awake: Unlimited" nur bei Abweichung vom Standard anzeigen.
+- "Awake: Unlimited" nur bei Abweichung vom Standard anzeigen. [erledigt: `HeaderRules.awakePillVisible`, Pille nur bei aktivem Wachhalten]
 - "Claude: 21 done, ready to archive" braucht den Knopf "Alle 21 archivieren" (mit Rückfrage).
 - Mac-Pille zusätzlich mit Last und RAM-Druck.
-- "Builds, 7 days $7.11" ist abgeschnitten. Betrag fest anzeigen, Text kürzen.
+- "Builds, 7 days $7.11" ist abgeschnitten. Betrag fest anzeigen, Text kürzen. [erledigt: Betrag `fixedSize`, Text `lineLimit(1)` in `MainWindow.swift`]
 - Fußzeile (Wochenlimit, Opus-Sparmodus, Anzahl Rückfragen) auf zwei Zeilen verteilen oder in ein Detail-Popover legen.
 - "More · 3 errors": beim Hover die drei Fehler als Liste zeigen.
 - Abstand zwischen "Tick the projects …" und "as of 10:42 PM" fehlt.
@@ -3271,7 +3271,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - "migration"-Warnung: Tooltip nennt Datei und Tabelle.
 - Migrations-Reihenfolge erzwingen: erst das Backend mit Migration, dann das Web.
 - Ab etwa 10 wartenden PRs oder 20 Commits Hinweis "in Teilen deployen".
-- "Bis hierher deployen": in der Commit-Liste einen Commit wählen und genau diesen Stand live stellen.
+- "Bis hierher deployen": in der Commit-Liste einen Commit wählen und genau diesen Stand live stellen. [erledigt: Knopf und Kontextmenü in `DetailViews.swift`, mit Rückfrage]
 - Gruppenkopf ohne Warte-Zahl bekommt dieselbe Kopfzeile wie die anderen.
 - "Tick N waiting" in der Gruppe als Knopf mit Rahmen und Tooltip.
 - Zeilen ohne Warteschlange: zusätzlich letzter Status (grün/rot) als Punkt.
