@@ -20,7 +20,7 @@
 #                                                   ready session brief; starts nothing (lib/dispatchplan.sh)
 #
 # Where an item comes from: in each repo of `deploys repos` (or dispatch.json "repos": [dirs]) the files IDEEN*.md,
-# IDEAS*.md, BACKLOG*.md and TODO*.md at the top and in docs/, read from origin's default branch (fetched first), so
+# IDEAS*.md, BACKLOG*.md, TODO*.md and ROADMAP*.md at the top and in docs/, read from origin's default branch (fetched first), so
 # what is marked done on main is never handed out. An item is a list line ("- …", "* …", "1. …") that is not done:
 # "- [ ]" and "Status: offen|open|todo|new" are open; "- [x]", ~~struck~~, ✅ and "Status: PR|done|erledigt|umgesetzt"
 # are done. Each item gets an id from its repo and text; a session is asked to put "[dc-task:<id>]" into its commits and
@@ -92,7 +92,7 @@ dispatch_base() {
 dispatch_items() {
   local d="$1" ref="$2" slug="$3" files f out='' key
   key="${slug:-$d}"
-  files="$(git -C "$d" ls-tree --name-only "$ref" -- . docs/ 2>/dev/null | grep -iE '^(docs/)?(ideen|ideas|backlog|todo)[^/]*\.md$')" || true
+  files="$(git -C "$d" ls-tree --name-only "$ref" -- . docs/ 2>/dev/null | grep -iE '^(docs/)?(ideen|ideas|backlog|todo|roadmap)[^/]*\.md$')" || true
   for f in $files; do
     out="$out$(git -C "$d" show "$ref:$f" 2>/dev/null | jq -Rc --arg f "$f" '
       select(test("^\\s{0,3}([-*]|[0-9]+[.)])\\s+\\S"))
@@ -351,7 +351,7 @@ x_dispatch_main() {
       while [ "$#" -gt 0 ]; do case "$1" in --repo) repo="${2:-}"; [ -n "$repo" ] || die_usage "--repo needs a folder or owner/name."; shift ;; *) die_usage "Usage: deploys dispatch list [--json] [--repo <dir|owner/name>]" ;; esac; shift; done
       q="$(dispatch_queue "$repo")"
       if [ "${json:-0}" = 1 ]; then printf '%s\n' "$q"; return 0; fi
-      if [ "$(jq length <<<"$q")" = 0 ]; then echo "No open backlog item (IDEEN*.md, IDEAS*.md, BACKLOG*.md, TODO*.md) in the repos of deploys repos."; return 0; fi
+      if [ "$(jq length <<<"$q")" = 0 ]; then echo "No open backlog item (IDEEN*.md, IDEAS*.md, BACKLOG*.md, TODO*.md, ROADMAP*.md) in the repos of deploys repos."; return 0; fi
       jq -r '"\(map(select(.status == "queued")) | length) queued (\(map(select(.status == "queued" and .place == "local")) | length) on this Mac, \(map(select(.status == "queued" and .place == "cloud")) | length) in the cloud), \(map(select(.status != "queued")) | length) left out",
         (group_by(.dir)[] | "\(.[0].repo // (.[0].dir | split("/") | last))",
           (.[] | "  \(if .status == "queued" then (if .place == "local" then "mac  " else "cloud" end) else .status + (" " * (5 - (.status | length))) end)  \(.id)  \(.text[0:90])\(if .why != "" then "  (\(.why))" else "" end)"))' <<<"$q"
