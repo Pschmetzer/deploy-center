@@ -60,6 +60,7 @@ conflicts
 control
 cookie-check
 legal-check
+i18n-check
 copies
 cost
 cost-centers
