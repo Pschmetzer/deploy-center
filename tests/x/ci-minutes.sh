@@ -44,7 +44,7 @@ expect "unreadable" "$(jq -c .unreadable <<<"$j")" '["acme/closed"]'
 expect "pages: a full page asks for the next" "$(grep -c 'acme/api/actions/runs' "$GH_LOG")" "2"
 expect "the window is in the query" "$(grep -c 'created=%3E%3D2026-10-31' "$GH_LOG")" "5"
 expect "--price" "$(run 1 --price 0.008 | jq -c '[.usd, .repos[0].usd, .pricePerMinute]')" '[4.63,2.08,0.008]'
-expect "--price: factors by runner label (macOS x10, Linux x1, unknown as Linux)" "$(run 1 --price 0.008 | jq -c '[.repos[1].workflows[] | [.name, .factor, .billedMinutes]], .osLooked, .osNot' | paste -sd' ' -)" '[["E2E",10,300],["CI",1,18],["Lint",null,1]] 2 1'
+expect "--price: factors by runner label (macOS x10, Linux x1, unknown as Linux)" "$(run 1 --price 0.008 | jq -c '[.repos[1].workflows[] | [.name, .factor, .billedMinutes]], .osLooked, .osNot' | paste -sd' ' -)" '[["E2E",10,300],["CI",1,18],["Lint",null,1]] 2 2'
 expect "no --price: no jobs asked" "$(: > "$GH_LOG"; run 1 >/dev/null; grep -c '/jobs' "$GH_LOG")" "0"
 expect "--price: one jobs call per workflow with a run id, at most" "$(: > "$GH_LOG"; run 1 --price 0.008 >/dev/null; grep -c '/jobs' "$GH_LOG")" "3"
 expect "--repo instead of the projects" "$(: > "$GH_LOG"; run 1 --repo acme/shop --repo acme/shop | jq -c '[.repos[].repo]'; grep -c . "$GH_LOG")" $'["acme/shop"]\n1'
@@ -54,7 +54,7 @@ has "text: total" "$o" "GitHub Actions, last 30 days: 309 min in 105 runs  \$4.6
 has "text: workflow" "$o" "    CI  18 min, 2 runs, 9 min each, 1 failed"
 has "text: estimate" "$o" "an estimate"
 has "text: the factors" "$o" "macOS 10"
-has "text: a workflow not looked at" "$o" "1 workflow(s) could not be looked at and count as Linux"
+has "text: a workflow not looked at" "$o" "2 workflow(s) could not be looked at and count as Linux"
 run 1 --days 0 >/dev/null 2>&1; expect "--days 0" "$?" "2"
 run 1 --repo nope >/dev/null 2>&1; expect "a bad --repo" "$?" "2"
 run 1 --price cheap >/dev/null 2>&1; expect "a bad --price" "$?" "2"
