@@ -1,0 +1,46 @@
+#!/bin/bash
+# deploys legal-check (lib/x-legal-check.sh): imprint, privacy page and trackers, with a stand-in curl and a stand-in
+# project list (all_json). No real request.
+. "$(dirname "$0")/lib.sh"
+set +e
+mkdir -p "$tmp/bin"
+cat > "$tmp/bin/curl" <<'C'
+#!/bin/bash
+o=/dev/null; u=""
+while [ "$#" -gt 0 ]; do case "$1" in -o) o="$2"; shift ;; -A|--max-time|-w|--max-filesize) shift ;; -*) ;; *) u="$1" ;; esac; shift; done
+echo "$u" >> "$CURL_LOG"
+case "$u" in
+  https://shop.example.com/) printf '<script src="https://www.googletagmanager.com/gtm.js"></script><script src="https://connect.facebook.net/x.js"></script>' > "$o"; printf 200 ;;
+  https://shop.example.com/impressum) printf 200 ;;
+  https://shop.example.com/privacy) printf 200 ;;
+  https://docs.example.com/) printf '<p>hello</p>' > "$o"; printf 200 ;;
+  https://docs.example.com/imprint) printf 200 ;;
+  https://docs.example.com/*) printf 404 ;;
+  *) printf 000; exit 6 ;;
+esac
+C
+chmod +x "$tmp/bin/curl"
+export CURL_LOG="$tmp/curl.log"
+run() {
+  PATH="$tmp/bin:$PATH" DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e
+    all_json() { echo "[{\"platform\":\"vercel\",\"name\":\"shop\",\"domain\":\"shop.example.com\",\"url\":\"https://shop.vercel.app\"},
+      {\"platform\":\"netlify\",\"name\":\"docs\",\"domain\":\"http://docs.example.com\",\"url\":null},
+      {\"platform\":\"vercel\",\"name\":\"down\",\"domain\":\"down.example.com\",\"url\":null}]"; }
+    json="$1"; shift; x_legal_check_main "$@"' _ "$@"
+}
+j="$(run 1)"; rc=$?
+expect "pages found" "$(jq -c '[.sites[] | [.project, .imprint, .privacy]]' <<<"$j")" '[["netlify:docs","/imprint",""],["vercel:down","",""],["vercel:shop","/impressum","/privacy"]]'
+expect "trackers" "$(jq -c '.sites[] | select(.project == "vercel:shop") | .trackers' <<<"$j")" '["Google Tag Manager","Meta Pixel"]'
+expect "a missing privacy page" "$(jq -c '.sites[0].problems' <<<"$j")" '["no privacy page found (tried /datenschutz, /privacy, /privacy-policy, /datenschutzerklaerung)"]'
+expect "a site that does not answer has no problems" "$(jq -c '.sites[1].problems' <<<"$j")" '[]'
+expect "the total" "$(jq .missing <<<"$j")" "1"
+expect "exit 1 when a page is missing" "$rc" "1"
+expect "--exit-zero" "$(run 1 --exit-zero >/dev/null; echo $?)" "0"
+expect "the tracker is a note" "$(jq -c '.sites[] | select(.project == "vercel:shop") | .notes' <<<"$j")" '["loads Google Tag Manager, Meta Pixel: check that it waits for consent"]'
+o="$(run 0 --exit-zero)"
+has "text: shop" "$o" "vercel:shop  imprint /impressum, privacy /privacy"
+has "text: problem" "$o" "PROBLEM  no privacy page found"
+has "text: down" "$o" "vercel:down  https://down.example.com  no answer"
+run 1 nosuch >/dev/null 2>&1; expect "an unknown project" "$?" "1"
+run 1 --nope >/dev/null 2>&1; expect "an unknown option" "$?" "2"
+exit "$fails"
