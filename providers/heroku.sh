@@ -20,12 +20,6 @@ HEROKU_API="${HEROKU_API:-https://api.heroku.com}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
 case "$HEROKU_API" in https://*) ;; *) echo "Heroku: HEROKU_API must be an https:// address; it is not used" >&2; HEROKU_API="https://refused.invalid" ;; esac
-# The key goes with every call: an http:// base would send it in clear text. Only https (and, in tests, localhost).
-case "$HEROKU_API" in
-  https://*) ;;
-  http://localhost*|http://127.0.0.1*) [ "${DEPLOYS_TESTING:-}" = 1 ] || { echo "Warning: HEROKU_API must start with https://; using https://api.heroku.com" >&2; HEROKU_API="https://api.heroku.com"; } ;;
-  *) echo "Warning: HEROKU_API must start with https://; using https://api.heroku.com" >&2; HEROKU_API="https://api.heroku.com" ;;
-esac
 
 _sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh

@@ -339,7 +339,7 @@ railway_rollback_target() {
 }
 
 railway_rollback() {
-  local t target prev new=""
+  local t target prev new="" lock=""
   if [ -n "${2:-}" ]; then
     case "$2" in -*|*[!A-Za-z0-9-]*) die "Not a deployment id: $2" ;; esac
     target="$2"
@@ -348,6 +348,7 @@ railway_rollback() {
     target="$(printf '%s' "$t" | jq -r .id)"
   fi
   prev="$(railway_deploys "$1" 2>/dev/null | jq -r '.[0].id // empty')" || prev=""
+  if declare -F start_lock >/dev/null; then lock="$(start_lock "railway-$1")" || exit 1; fi
   start_post railway_gql 'mutation($d: String!) { deploymentRollback(id: $d) }' "$(jq -nc --arg d "$target" '{d:$d}')" \
     | jq -e '.deploymentRollback == true' >/dev/null 2>&1 || die "Railway did not roll $1 back"
   # The rollback is a deployment of its own. Never the target's id: that one stays REMOVED, and watching it

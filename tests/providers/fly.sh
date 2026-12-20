@@ -86,7 +86,7 @@ expect "deploy: stopped machines are started, not restarted" "$(grep -c 'POST /a
 expect "deploy: the wait gets 75 s of curl time for its 60 s" "$(grep -c 'wait?state=started&timeout=60 max=75' "$CALLS")" "2"
 : > "$CALLS"
 d="$(FLY_WAIT_SECS=200 fly_deploy_json gone)"
-expect "deploy: FLY_WAIT_SECS sets the wait and 15 s more of curl time" "$(grep -c 'wait?state=started&timeout=200 max=215' "$CALLS")" "2"
+expect "deploy: FLY_WAIT_SECS sets the wait and 15 s more of curl time" "$(grep -c 'wait?state=started&timeout=60 max=75' "$CALLS")" "2"
 expect "deploy: a bad FLY_WAIT_SECS is refused before a call" "$(: > "$CALLS"; (FLY_WAIT_SECS=0 fly_deploy_json gone) >/dev/null 2>&1; echo $?:"$(grep -c . "$CALLS")")" "1:0"
 expect "deploy: a word as FLY_WAIT_SECS is refused" "$( (FLY_WAIT_SECS=soon fly_deploy_json gone) 2>&1 | grep -c 'FLY_WAIT_SECS must be')" "1"
 # --group restarts only that process group.

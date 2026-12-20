@@ -167,6 +167,29 @@ fly_cancel() { die "Fly.io cannot cancel a restart from here"; }
 fly_rollback() { die "Fly.io cannot roll back from here: use \`fly releases\` and \`fly deploy --image <earlier image>\`"; }
 fly_logs() { die "Fly.io cannot show logs from here: use \`fly logs -a $1\`"; }
 
+# The API's wait takes at most 60 s: a longer FLY_WAIT_SECS asks again. curl waits 15 s longer, so a
+# slow start is not read as "no answer" and asked again.
+fly_wait_started() {  # fly_wait_started <app> <machine> <seconds>
+  local left="$3" t out
+  while :; do
+    t="$left"; [ "$t" -le 60 ] || t=60
+    out="$(HTTP_MAX_TIME=$((t + 15)) fly_call GET "/apps/$1/machines/$2/wait?state=started&timeout=$t" 2>&1)" && return 0
+    left=$((left - t)); [ "$left" -gt 0 ] || { printf '%s\n' "$out"; return 1; }
+  done
+}
+
+# Started is not healthy: waits until no health check of the machine is failing. No checks, or the
+# machine cannot be read: nothing to wait for.
+fly_checks_pass() {  # fly_checks_pass <app> <machine> <seconds>
+  local end=$((SECONDS + $3)) m
+  while :; do
+    m="$(fly_call GET "/apps/$1/machines/$2" 2>/dev/null)" || return 0
+    printf '%s' "$m" | jq -e 'any(.checks[]?; .status != "passing")' >/dev/null 2>&1 || return 0
+    [ "$SECONDS" -lt "$end" ] || return 1
+    sleep 3
+  done
+}
+
 # fly_deploy_json <app>: restart the machines that are running, one after another, on the image
 # they have. The id is the first machine; its state is what `status` follows.
 fly_deploy_json() {
@@ -211,10 +234,10 @@ fly_deploy_json() {
     fi
     done_="${done_:+$done_ }$id"; n=$((n + 1))
     # The next one only when this one runs again: restarting all at once could leave nothing serving.
-    # The wait lasts up to FLY_WAIT_SECS (60); curl waits 15 s longer, so a slow start is not read as "no answer" and asked again.
-    if ! out="$(HTTP_MAX_TIME=$((waitsecs + 15)) fly_call GET "/apps/$app/machines/$id/wait?state=started&timeout=$waitsecs" 2>&1)"; then
+    if ! out="$(fly_wait_started "$app" "$id" "$waitsecs" 2>&1)"; then
       rm -f "$lock"; die "Fly.io: machine $id of $app did not start again (restarted: $done_); the others were left running: $out"
     fi
+    fly_checks_pass "$app" "$id" "$waitsecs" || { rm -f "$lock"; die "Fly.io: machine $id of $app runs, but its health checks do not pass (restarted: $done_); the others were left running"; }
   done <<< "$ids"
   local cfg="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"
   { mkdir -p "$cfg" && printf '%s\n' "$done_" > "$cfg/fly-restart-$app"; } 2>/dev/null || true
