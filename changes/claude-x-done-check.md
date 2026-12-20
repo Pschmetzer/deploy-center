@@ -1,0 +1,1 @@
+- `deploys done-check` finds Claude sessions that say they are done while files are not committed, not pushed or have no pull request.
