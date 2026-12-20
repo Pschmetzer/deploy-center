@@ -32,8 +32,18 @@ start_post() {
   local e rc=0; e="$(mktemp)"
   ( "$@" ) 2>"$e" || rc=$?
   cat "$e" >&2
-  [ "$rc" = 0 ] || start_note "$(cat "$e")" >&2
+  if [ "$rc" != 0 ]; then
+    start_note "$(cat "$e")" >&2
+    # Unclear: the lock stays (start_unlock) until it ages out, so a second click cannot start it twice.
+    [ -z "$(start_note "$(cat "$e")")" ] || : > "${TMPDIR:-/tmp}/deploys-unclear.$$"
+  fi
   rm -f "$e"; return "$rc"
+}
+# start_unlock <lock>: drop the lock of a failed start, unless start_post could not tell whether it started.
+start_unlock() {
+  local f="${TMPDIR:-/tmp}/deploys-unclear.$$"
+  if [ -e "$f" ]; then rm -f "$f"; return 0; fi
+  rm -f "${1:-}"
 }
 
 # par_room <limit>: wait until fewer than <limit> of the caller's `pids` run. A sliding window: one slow

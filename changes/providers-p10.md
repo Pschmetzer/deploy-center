@@ -1,0 +1,1 @@
+- Providers: a start that may have gone through (time-out, 5xx) keeps its lock until it ages out, Vercel env lists no longer read an error answer as "no variables", `vercel map` checks the project name, a staged build that cannot be read stays marked, and Render shows why an update failed in the list.

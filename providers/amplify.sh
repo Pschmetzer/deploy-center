@@ -376,7 +376,7 @@ amplify_deploy_json() {
   local args=(--app-id "$AMP_APP" --branch-name "$branch" --job-type RELEASE --job-reason "Deploy Center")
   [ -z "$sha" ] || args+=(--commit-id "$sha" --commit-message "${msg:-Deploy $sha}")
   lock="$(start_lock "amplify-$AMP_APP-$branch")" || exit 1
-  out="$(start_post amp_aws amplify start-job "${args[@]}")" || { rm -f "$lock"; exit 1; }
+  out="$(start_post amp_aws amplify start-job "${args[@]}")" || { start_unlock "$lock"; exit 1; }
   url="$(amp_domain_of "$branch")"
   echo "$out" | jq --arg b "$branch" --arg u "$url" "$AMP_JQ"' .jobSummary | amp_job($b)
     | {id, url:(if $u == "" then null else "https://\($u)" end), state:(.status // .phase), phase, branch, sha}'

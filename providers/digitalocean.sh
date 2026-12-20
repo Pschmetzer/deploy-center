@@ -405,7 +405,7 @@ digitalocean_deploy_json() {
     && die "DigitalOcean: $app is pinned to a rollback. Commit or revert it in the dashboard first: $DIGITALOCEAN_DASHBOARD/$id"
   if declare -F start_lock >/dev/null; then lock="$(start_lock "digitalocean-$id")" || exit 1; fi
   out="$(start_post digitalocean_call POST "/v2/apps/$id/deployments" "{\"force_build\":$force}")" \
-    || { rm -f "$lock"; die "DigitalOcean: could not start a deployment of $app"; }
+    || { start_unlock "$lock"; die "DigitalOcean: could not start a deployment of $app"; }
   echo "$out" | jq -e '.deployment.id' >/dev/null 2>&1 || { rm -f "$lock"; die "DigitalOcean: $(echo "$out" | head -c 400)"; }
   { echo "$info" | jq -c .app; echo "$out"; } | jq -s '.[0] as $a | .[1] | '"$DIGITALOCEAN_JQ"'
     .deployment | {id, url:($a | url_of), state:(.phase // null), phase:(.phase | phase)}'
@@ -514,7 +514,7 @@ digitalocean_rollback() {
   [ -n "$target" ] || { rm -f "$lock"; die "DigitalOcean: $app has no earlier deployment that can be rolled back to (looked at the 5 newest candidates among the last 100 deployments; name a deployment id to go further back)"; }
   local out
   out="$(start_post digitalocean_call POST "/v2/apps/$id/rollback" "$(jq -nc --arg d "$target" '{deployment_id:$d, skip_pin:true}')")" \
-    || { rm -f "$lock"; die "DigitalOcean: could not roll back to $target"; }
+    || { start_unlock "$lock"; die "DigitalOcean: could not roll back to $target"; }
   # The rollback is a deployment of its own when App Platform names one; else no id (the target is an old,
   # superseded deployment: watching it would report the rollback as canceled).
   printf '%s' "$out" | jq -c --arg t "$target" --arg a "$app" "$DIGITALOCEAN_JQ"'(try .deployment catch null) as $d

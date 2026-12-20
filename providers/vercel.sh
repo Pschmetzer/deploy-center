@@ -436,7 +436,9 @@ vercel_start() {
   done
   if [ "$rc" != 0 ]; then
     # The CLI's own hint lines (<claude-code-hint .../>) are not the reason.
-    local e; e="$(grep -v 'claude-code-hint' "$errf" | tail -c 400)"; rm -f "$errf" "$lock" "$body"
+    local e; e="$(grep -v 'claude-code-hint' "$errf" | tail -c 400)"; rm -f "$errf" "$body"
+    # No answer: a build may be under way, so the lock stays until it ages out.
+    [ "$rc" = 142 ] || rm -f "$lock"
     [ "$rc" != 142 ] || die "Vercel: no answer within ${VERCEL_TIMEOUT} s. A build may have started anyway: look at the list before starting another"
     die "Vercel: $e $(echo "$out" | jq -r '.error.message // empty' 2>/dev/null)"
   fi
@@ -535,7 +537,8 @@ vercel_json() {
   local n d
   while IFS= read -r n; do
     [ -n "$n" ] || continue
-    d="$(vercel_staged_of "$n" 2>/dev/null)" || d=""
+    # Unreadable: the "?" stays (not live yet, id unknown), never a build that looks live.
+    d="$(vercel_staged_of "$n" 2>/dev/null)" || { echo "Vercel: could not tell which build of $n is staged" >&2; continue; }
     rows="$(jq --arg n "$n" --arg d "$d" 'map(if .name != $n then . elif $d == "" then del(.staged) else .staged = $d end)' <<<"$rows")"
   done < <(jq -r '.[] | select(.staged == "?") | .name' <<<"$rows")
   printf '%s\n' "$rows"
@@ -558,7 +561,7 @@ vercel_project_ok() { case "${1:-}" in ''|*[!A-Za-z0-9._-]*) die "Vercel: \"${1:
 # target are taken, in the same pipe, so nothing else is kept (lib/envdiff.sh). Optional function of the provider contract.
 vercel_env_names() {
   vercel_project_ok "${1:-}"
-  vercel_call "/v10/projects/$1/env" | jq -c '[(.envs // [])[] | {key:.key, targets:((.target // []) | if type == "array" then . else [.] end)}]' \
+  vercel_call "/v10/projects/$1/env" | jq -ce '(.envs | if type == "array" then . else error("no envs") end) | [.[] | {key:.key, targets:((.target // []) | if type == "array" then . else [.] end)}]' \
     || return 1
 }
 
@@ -566,7 +569,7 @@ vercel_env_names() {
 # for `deploys env-age`. Like vercel_env_names, only these fields are taken in the same pipe: a value is never kept.
 vercel_env_ages() {
   vercel_project_ok "${1:-}"
-  vercel_call "/v10/projects/$1/env" | jq -c '[(.envs // [])[] | {key:.key, targets:((.target // []) | if type == "array" then . else [.] end),
+  vercel_call "/v10/projects/$1/env" | jq -ce '(.envs | if type == "array" then . else error("no envs") end) | [.[] | {key:.key, targets:((.target // []) | if type == "array" then . else [.] end),
       type:(.type // null), updatedAt:(((.updatedAt // .createdAt // 0) / 1000) | floor), createdAt:(((.createdAt // 0) / 1000) | floor)}]' \
     || return 1
 }
@@ -829,6 +832,7 @@ vercel_cli_map() {
   for a in "$@"; do case "$a" in --no-check) chk="" ;; *) rest+=("$a") ;; esac; done
   set -- ${rest[@]+"${rest[@]}"}
   local p="${1:?project}" r="${2:?owner/repo}" ref="${3:-main}" rid=""
+  vercel_project_ok "$p"
   if [ -n "$chk" ]; then vercel_call "/v9/projects/$p" >/dev/null 2>&1 || die "Vercel has no project $p in this team (or could not be asked). Check the name (deploys vercel list), or keep it unchecked: deploys vercel map $p $r $ref --no-check"; fi
   case "$r" in */*) ;; *) die "Give the repo as owner/name";; esac
   if [ "$(githost_of "$r")" = gitlab ]; then

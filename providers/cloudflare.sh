@@ -430,7 +430,7 @@ cloudflare_deploy_json() {
     did="$(echo "$last" | jq -r '.[0].id // empty')"
     [ -n "$did" ] || die "Cloudflare: $p has no $env deployment to run again; upload it with wrangler first"
     lock="$(start_lock "cloudflare-$p")" || exit 1
-    out="$(start_post cf_call POST "$(cf_proj "$p")/deployments/$did/retry")" || { rm -f "$lock"; exit 1; }
+    out="$(start_post cf_call POST "$(cf_proj "$p")/deployments/$did/retry")" || { start_unlock "$lock"; exit 1; }
     echo "$out" | jq "$CF_PHASE"' cf_dep | {id, url, state:cf_raw, phase, branch, toggled:false, retriedFrom:"'"$did"'"}'
     return 0
   fi
@@ -445,7 +445,7 @@ cloudflare_deploy_json() {
     die "Unverified: Cloudflare may skip a build while push-deploys are off. Run once: deploys cloudflare selftest $p --yes (or pass --toggle, see https://deploycenter.app/docs/cloudflare-pages/)"
   fi
   lock="$(start_lock "cloudflare-$p")" || exit 1
-  out="$(start_post cf_post_deploy "$p" "$branch")" || { rm -f "$lock"; exit 1; }
+  out="$(start_post cf_post_deploy "$p" "$branch")" || { start_unlock "$lock"; exit 1; }
   local toggled=false saved_traps; saved_traps="$(trap -p INT TERM HUP)"
   if [ "$(echo "$out" | jq "$CF_PHASE"' cf_dep | .skipped')" = true ]; then
     if [ "$toggle" = 0 ]; then
@@ -664,7 +664,7 @@ cloudflare_selftest() {
   fi
   local lock=""
   if declare -F start_lock >/dev/null; then lock="$(start_lock "cloudflare-$p")" || exit 1; fi
-  if declare -F start_post >/dev/null; then out="$(start_post cf_post_deploy "$p" "$prod")" || { rm -f "$lock"; exit 1; }
+  if declare -F start_post >/dev/null; then out="$(start_post cf_post_deploy "$p" "$prod")" || { start_unlock "$lock"; exit 1; }
   else out="$(cf_post_deploy "$p" "$prod")" || { rm -f "$lock"; exit 1; }; fi
   rm -f "$lock"
   st="$(echo "$out" | jq -c "$CF_PHASE"' cf_dep')"

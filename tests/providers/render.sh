@@ -202,5 +202,9 @@ expect "forget-key: says it was removed, and that the variable is still set" "$(
 printf '#!/bin/bash\necho "security $*" >> "$CALLS"\nexit 44\n' > "$tmp/bin/security"
 expect "forget-key: nothing in the keychain" "$(RENDER_API_KEY='' lib 'render_cli_forget_key')" "No Render key was in the keychain."
 
+# failReason of an update_failed service is read in the parent (the children of the list have no events call).
+out="$(lib 'render_call() { echo "[{\"event\":{\"type\":\"deploy_ended\",\"details\":{\"deployId\":\"dep-9\",\"reason\":{\"failure\":{\"nonZeroExit\":137}}}}}]"; }
+render_fail_reasons "{\"srv-a\":{\"lastState\":\"update_failed\",\"latestId\":\"dep-9\"},\"srv-b\":{\"lastState\":\"live\",\"latestId\":\"dep-8\"}}"')"
+expect "list: failReason of the update_failed service only" "$(echo "$out" | jq -c '[.["srv-a"].failReason, .["srv-b"].failReason]')" '["oom (exit 137)",null]'
 echo
 [ "$fails" = 0 ] && echo "All Render tests passed." || { echo "$fails Render test(s) failed."; exit 1; }
