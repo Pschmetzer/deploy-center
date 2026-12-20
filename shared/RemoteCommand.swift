@@ -6,10 +6,10 @@ import CryptoKit
 
 /// A class of verbs; the Mac switches each on or off. `live` is off until the person switches it on.
 public enum RemoteClass: String, CaseIterable, Codable, Sendable {
-    case read, session, ops, live, shell, screen, control
+    case read, session, ops, live, shell, screen, control, mac, power
     /// From `session` on the phone asks for Face ID before it signs.
     public var needsFaceID: Bool { self != .read }
-    public var onByDefault: Bool { ![.live, .shell, .screen, .control].contains(self) }
+    public var onByDefault: Bool { ![.live, .shell, .screen, .control, .mac, .power].contains(self) }
 }
 
 /// One verb: the class, the arguments by name. The table is the Mac's (`deploys remote verbs --json`, fixture remote-verbs-v1.json).
@@ -31,6 +31,10 @@ public struct RemoteVerb: Equatable, Sendable {
         ("shell.run", .shell, ["command"]),
         ("screen.open", .screen, []), ("screen.close", .screen, []),
         ("deploy", .live, ["project", "sha"]), ("rollback", .live, ["project", "id"]),
+        ("app.list", .mac, []), ("app.open", .mac, ["app"]), ("app.front", .mac, ["app"]), ("app.quit", .mac, ["app"]),
+        ("volume.set", .mac, ["level"]), ("brightness.set", .mac, ["level"]), ("dnd.set", .mac, ["state"]), ("awake.set", .mac, ["state"]),
+        ("awake.status", .mac, []),
+        ("mac.lock", .power, []), ("mac.sleep", .power, []), ("mac.restart", .power, []), ("mac.shutdown", .power, []),
     ] as [(String, RemoteClass, [String])]).map { RemoteVerb(name: $0.0, cls: $0.1, args: $0.2) }
     public static func named(_ n: String) -> RemoteVerb? { all.first { $0.name == n } }
     /// Jobs `jobs.set` may switch: never an auto-deploy job.
@@ -91,6 +95,8 @@ public struct RemoteCommand: Equatable, Sendable {
         case "project", "platform": return matches(value, "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,99}$")
         case "sha": return matches(value, "^[0-9a-f]{7,40}$")
         case "id": return matches(value, "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
+        case "app": return matches(value, "^[A-Za-z0-9][A-Za-z0-9 ._+&-]{0,59}$")
+        case "level": return matches(value, "^(100|[1-9]?[0-9])$")
         case "name": return RemoteVerb.jobs.contains(value)
         case "command": return !value.isEmpty && value.unicodeScalars.count <= 500
         case "lines": return ["50", "100", "200"].contains(value)

@@ -28,7 +28,7 @@ expect "nothing paired yet" "$(cli remote devices --json)" "[]"
 cli remote pair phone-a --name "Test phone" --fingerprint "$fp" < "$k/pub.pem" >/dev/null
 expect "paired" "$(cli remote devices --json | jq -c '[.[] | [.id, .name, .seq]]')" '[["phone-a","Test phone",0]]'
 # --- classes: read, session, ops on; live off ---
-expect "default classes" "$(cli remote classes --json)" '{"read":true,"session":true,"ops":true,"live":false,"shell":false,"screen":false,"control":false}'
+expect "default classes" "$(cli remote classes --json)" '{"read":true,"session":true,"ops":true,"live":false,"shell":false,"screen":false,"control":false,"mac":false,"power":false}'
 # mk <id> <seq> <verb> <args> [pin] [iat] [exp] [dev]: the envelope, signed with the phone's key
 mk() {
   local c sg key="$k/priv.pem"
@@ -143,6 +143,21 @@ has "the journal names a shell command" "$(cli remote journal --last 50)" "shell
 cli remote classes set shell off >/dev/null
 expect "shell off again: refused" "$(mk id-000209 $((now+19)) shell.run "$(sh_cmd 'echo hi')" | run | st)" "rejected:the class shell is switched off on this Mac"
 cli remote unpair phone-a >/dev/null
+# --- the Mac itself: apps, volume, power (classes mac and power, off until switched on) ---
+cli remote pair phone-a --name "Test phone" --fingerprint "$fp" < "$k/pub.pem" >/dev/null
+expect "mac is off by default" "$(mk id-000901 $((now+20)) app.open '{"app":"Notes"}' | run | st)" "rejected:class mac is off"
+expect "power is off by default" "$(mk id-000902 $((now+21)) mac.lock '{}' | run | st)" "rejected:class power is off"
+cli remote classes set mac on >/dev/null; cli remote classes set power on >/dev/null
+expect "app.open takes a name with a space" "$(mk id-000903 $((now+22)) app.open '{"app":"Google Chrome"}' | run --dry-run | jq -c .argv)" '["mac","open","Google Chrome"]'
+expect "an app name holds no quote" "$(mk id-000904 $((now+23)) app.quit '{"app":"x\"; rm"}' | run | st)" "rejected:argument app has no valid value"
+expect "an app name does not start with a dash" "$(mk id-000905 $((now+24)) app.front '{"app":"-a"}' | run | st)" "rejected:argument app has no valid value"
+expect "volume is 0 to 100" "$(mk id-000906 $((now+25)) volume.set '{"level":"101"}' | run | st)" "rejected:argument level has no valid value"
+expect "volume.set" "$(mk id-000907 $((now+26)) volume.set '{"level":"40"}' | run --dry-run | jq -c .argv)" '["mac","volume","40"]'
+expect "mac.restart goes with --yes" "$(mk id-000908 $((now+27)) mac.restart '{}' | run --dry-run | jq -c .argv)" '["mac","restart","--yes"]'
+o="$(DEPLOYS_MAC_DRY=1 cli mac restart --yes)"; has "mac restart (dry) runs one fixed command" "$o" "would run: osascript"
+has "mac restart needs --yes" "$(DEPLOYS_MAC_DRY=1 cli mac restart 2>&1)" "needs --yes"
+has "mac refuses an app name with a shell character" "$(DEPLOYS_MAC_DRY=1 cli mac open 'a;b' 2>&1)" "letters, digits"
+cli remote classes set mac off >/dev/null; cli remote classes set power off >/dev/null
 # --- the contract with the iPhone: the same fixtures ios/test.sh checks ---
 expect "the verbs are those of the phone (ios/Tests/fixtures/remote-verbs-v1.json)" "$(cli remote verbs --json | jq -S -c .)" "$(jq -S -c . ios/Tests/fixtures/remote-verbs-v1.json)"
 jq -r .publicKeyPEM ios/Tests/fixtures/remote-v1.json > "$k/fx.pem"

@@ -133,7 +133,7 @@ final class RemoteModel: ObservableObject {
 
 struct RemoteSettings: View {
     @ObservedObject private var m = RemoteModel.shared
-    private let order = ["read", "session", "ops", "live", "shell", "screen", "control"]
+    private let order = ["read", "session", "ops", "live", "shell", "screen", "control", "mac", "power"]
     @State private var askShell = false
 
     var body: some View {
@@ -162,7 +162,7 @@ struct RemoteSettings: View {
                 }
                 Text(L("What the iPhone may do", "Was das iPhone darf")).font(.subheadline.bold())
                 ForEach(order, id: \.self) { c in
-                    Toggle(isOn: Binding(get: { m.classes[c] ?? !["live", "shell", "screen", "control"].contains(c) }, set: { v in if c == "shell" && v { askShell = true } else { Task { await m.setClass(c, on: v) } } })) {
+                    Toggle(isOn: Binding(get: { m.classes[c] ?? !["live", "shell", "screen", "control", "mac", "power"].contains(c) }, set: { v in if c == "shell" && v { askShell = true } else { Task { await m.setClass(c, on: v) } } })) {
                         VStack(alignment: .leading) { Text(Self.title(c)); Text(Self.detail(c)).font(.caption).foregroundStyle(.secondary) }
                     }
                 }
@@ -182,6 +182,8 @@ struct RemoteSettings: View {
         case "ops": return L("Operations (merge PRs, speed mode, autofix)", "Betrieb (PRs mergen, Speed-Modus, Autofix)")
         case "shell": return L("Free commands (a terminal on the iPhone)", "Freie Befehle (ein Terminal am iPhone)")
         case "screen": return L("Share the screen (the iPhone watches this Mac)", "Bildschirm teilen (das iPhone sieht diesen Mac)")
+        case "mac": return L("Apps, volume, brightness, Do Not Disturb, keep awake", "Apps, Lautstärke, Helligkeit, Nicht stören, Wach bleiben")
+        case "power": return L("Lock, sleep, restart, shut down (the iPhone asks first)", "Sperren, Ruhezustand, Neustart, Ausschalten (das iPhone fragt vorher)")
         case "control": return L("Control the screen from the iPhone (mouse, keys)", "Bildschirm vom iPhone steuern (Maus, Tasten)")
         default: return L("Live (deploy and roll back)", "Live (deployen und zurückrollen)")
         }

@@ -210,5 +210,84 @@
       "project",
       "id"
     ]
+  },
+  {
+    "verb": "app.list",
+    "class": "mac",
+    "args": []
+  },
+  {
+    "verb": "app.open",
+    "class": "mac",
+    "args": [
+      "app"
+    ]
+  },
+  {
+    "verb": "app.front",
+    "class": "mac",
+    "args": [
+      "app"
+    ]
+  },
+  {
+    "verb": "app.quit",
+    "class": "mac",
+    "args": [
+      "app"
+    ]
+  },
+  {
+    "verb": "volume.set",
+    "class": "mac",
+    "args": [
+      "level"
+    ]
+  },
+  {
+    "verb": "brightness.set",
+    "class": "mac",
+    "args": [
+      "level"
+    ]
+  },
+  {
+    "verb": "dnd.set",
+    "class": "mac",
+    "args": [
+      "state"
+    ]
+  },
+  {
+    "verb": "awake.set",
+    "class": "mac",
+    "args": [
+      "state"
+    ]
+  },
+  {
+    "verb": "awake.status",
+    "class": "mac",
+    "args": []
+  },
+  {
+    "verb": "mac.lock",
+    "class": "power",
+    "args": []
+  },
+  {
+    "verb": "mac.sleep",
+    "class": "power",
+    "args": []
+  },
+  {
+    "verb": "mac.restart",
+    "class": "power",
+    "args": []
+  },
+  {
+    "verb": "mac.shutdown",
+    "class": "power",
+    "args": []
   }
 ]
