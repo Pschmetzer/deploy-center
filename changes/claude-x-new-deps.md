@@ -1,0 +1,1 @@
+- `deploys new-deps <project>` lists the npm packages the waiting code adds and flags very new releases and risky or missing licences.
