@@ -333,6 +333,7 @@ struct ActiveFilterChips: View {
 
     var body: some View {
         let list = ActiveFilters.row(search, onlyChanged: onlyChanged, platformChip: platformChip)
+        VStack(alignment: .leading, spacing: 2) {
         if !list.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
@@ -360,6 +361,8 @@ struct ActiveFilterChips: View {
                 .padding(.horizontal, 12)
             }
             .padding(.bottom, 4)
+        }
+        HStack(spacing: 10) { SettingsHits(query: search) }.padding(.horizontal, 12)
         }
     }
 }

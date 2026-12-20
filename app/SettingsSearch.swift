@@ -89,13 +89,17 @@ struct SettingsSearchBar: View {
 /// even though no project is called that. Filters (is:, platform:) are for the list, not for settings.
 struct SettingsHits: View {
     let query: String
-    let open: (SettingsSearch.Entry) -> Void
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         let hits = query.contains(":") ? [] : Array(SettingsSearch.matches(query).prefix(2))
         ForEach(hits) { e in
-            Button { open(e) } label: { Label(e.title, systemImage: "gearshape") }
-                .buttonStyle(.link).font(.caption).lineLimit(1)
+            Button {
+                SettingsNav.prepare(e.tab, anchor: e.anchor)
+                NSApp.activate(ignoringOtherApps: true)
+                openSettings()
+            } label: { Label(L("Setting: \(e.title)", "Einstellung: \(e.title)"), systemImage: "gearshape") }
+                .buttonStyle(.link).font(.caption).lineLimit(1).fixedSize()
                 .help(L("Opens this in Settings", "Öffnet das in den Einstellungen"))
         }
     }
