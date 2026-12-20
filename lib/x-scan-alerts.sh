@@ -29,11 +29,14 @@ sa_from() {
        secrets: ([$repos[].secrets | length] | add // 0), active: ([$repos[].secrets[] | select(.validity == "active")] | length),
        code: ([$repos[].code | length] | add // 0), high: ([$repos[].high] | add // 0),
        secretsOff: [$all[] | select(.secretsReadable | not) | .repo], codeOff: [$all[] | select(.codeReadable | not) | .repo],
+       readable: ([$all[] | select(.secretsReadable or .codeReadable)] | length),
        noRepo: ([.[] | select((.repo // "") == "")] | length)}' <<<"$1"
 }
 
 sa_print() {
-  if [ "$(jq '.secrets + .code' <<<"$1")" = 0 ]; then
+  if jq -e '((.secretsOff | length) > 0 or (.codeOff | length) > 0) and .readable == 0' <<<"$1" >/dev/null; then
+    echo "No repo's alerts could be read: this is not an all-clear. Check gh auth status and the access to the repos."
+  elif [ "$(jq '.secrets + .code' <<<"$1")" = 0 ]; then
     echo "No open secret-scanning or code-scanning alert in the projects' repos."
   else
     jq -r '
@@ -87,5 +90,5 @@ x_scan_alerts_main() {
   done < <(jq -r '.[] | [.repo, (.projects | tojson)] | join("\u001f")' <<<"$repos")
   out="$(sa_from "$rows" "$now")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; else sa_print "$out"; fi
-  [ "$zero" = 1 ] || [ "$(jq '.secrets + .high' <<<"$out")" = 0 ] || return 1
+  [ "$zero" = 1 ] || jq -e '.secrets + .high == 0 and (.readable > 0 or ((.secretsOff + .codeOff) | length) == 0)' <<<"$out" >/dev/null || return 1
 }

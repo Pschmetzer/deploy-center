@@ -46,7 +46,7 @@ expect "unreadable" "$(jq -c .unreadable <<<"$j")" '["acme/gone"]'
 expect "the branch name is escaped in the compare" "$(grep -c 'compare/main...fix%2Fa%20b' "$GH_LOG")" "1"
 : > "$GH_LOG"; run 1 >/dev/null
 expect "a comparison is kept while the branch stays" "$(grep -c compare "$GH_LOG")" "0"
-expect "the cache holds only branches still there" "$(jq -c 'keys' "$DEPLOYS_CONFIG/stale-branches-cache.json")" '["acme/api@w1","acme/shop@d1","acme/shop@n1","acme/shop@o1","acme/shop@s1"]'
+expect "the cache holds only branches still there" "$(jq -c 'keys' "$DEPLOYS_CONFIG/stale-branches-cache.json")" '["acme/api@w1@t1","acme/shop@d1@m1","acme/shop@n1@m1","acme/shop@o1@m1","acme/shop@s1@m1"]'
 expect "--days 1: the api branch is stale too" "$(run 1 --days 1 | jq -c '[.repos[].repo]')" '["acme/shop","acme/api"]'
 expect "--repo instead of the projects" "$(run 1 --repo acme/api --days 1 | jq -c '[.repos[].repo, .unreadable]')" '["acme/api",[]]'
 o="$(run 0)"

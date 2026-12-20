@@ -29,15 +29,21 @@ rt_pins() {
 
 # rt_fetch <owner/repo>: {node:{spec, source}|null, python:{spec, source}|null} from the repo's files (gh).
 rt_fetch() {
-  local r="$1" f body line rt spec out='{"node":null,"python":null}'
+  local r="$1" f body line rt spec errf out='{"node":null,"python":null}'
+  errf="$(mktemp "${TMPDIR:-/tmp}/deploys-rt.XXXXXX")" || return 1
   for f in .nvmrc .node-version package.json .tool-versions .python-version runtime.txt; do
-    body="$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$r/contents/$f" 2>/dev/null)" || continue
+    # A missing file is fine (404); anything else (network, rate limit, no access) is not "no version pinned".
+    if ! body="$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$r/contents/$f" 2>"$errf")"; then
+      grep -q 'HTTP 404' "$errf" && continue
+      rm -f "$errf"; return 1
+    fi
     while IFS= read -r line; do
       [ -n "$line" ] || continue
       rt="${line%%$'\t'*}"; spec="${line#*$'\t'}"
       out="$(jq -c --arg rt "$rt" --arg s "$spec" --arg f "$f" 'if .[$rt] == null then .[$rt] = {spec:$s, source:$f} else . end' <<<"$out")"
     done < <(rt_pins "$f" "$body")
   done
+  rm -f "$errf"
   echo "$out"
 }
 
@@ -45,20 +51,31 @@ rt_fetch() {
 rt_from() {
   jq -c --argjson now "$2" --argjson w "$3" --argjson en "$RT_EOL_NODE" --argjson ep "$RT_EOL_PYTHON" '
     def lts: {argon:"4", boron:"6", carbon:"8", dubnium:"10", erbium:"12", fermium:"14", gallium:"16", hydrogen:"18", iron:"20", jod:"22", krypton:"24"};
+    # One alternative of a range: {max: highest major it allows} or {open: lowest major} when there is no upper bound.
+    def alt:
+      if test("[0-9x*]\\s+-\\s+v?[0-9]") then {max: (capture("\\s-\\s+v?(?<m>[0-9]+)").m | tonumber)}
+      elif test("<") then (capture("<(?<eq>=?)\\s*v?(?<m>[0-9]+)(?<rest>(\\.[0-9x*]+)*)")
+        | {max: ((.m | tonumber) - (if .eq == "" and (.rest | test("[1-9]") | not) then 1 else 0 end))})
+      else ([match("[0-9]+"; "g").string][0] // null) as $n
+        | if $n == null then empty elif test(">") then {open: ($n | tonumber)} else {max: ($n | tonumber)} end end;
+    # The newest major the spec allows ("18+" when it has no upper bound): a host picks the newest one that matches.
     def nodemajor: ascii_downcase | ltrimstr("v")
       | if startswith("lts/") then (ltrimstr("lts/") as $n | lts[$n] // null)
-        else ([match("[0-9]+"; "g").string][0] // null) end;
+        else [split("||")[] | alt] as $a
+        | if any($a[]; .open) then "\([$a[] | .open // empty] | min)+"
+          else ([$a[].max] | max | if . == null then null else tostring end) end end;
     def pymajor: ([match("3\\.[0-9]+"; "g").string][0] // null);
     def check($rt; $pin):
       if $pin == null then empty else
       (if $rt == "node" then ($pin.spec | nodemajor) else ($pin.spec | pymajor) end) as $v
-      | (if $v == null then null elif $rt == "node" then $en[$v] else $ep[$v] end) as $eol
+      | ($v != null and ($v | endswith("+"))) as $open
+      | (if $v == null or $open then null elif $rt == "node" then $en[$v] else $ep[$v] end) as $eol
       | (if $rt == "node" then ($en | keys | map(tonumber) | min | tostring) else "3.6" end) as $oldest
       | (if $eol == null then null else (($eol + "T00:00:00Z" | fromdateiso8601) - $now) / 86400 end) as $raw
       # whole days ago once it has ended; a part day still ahead counts as one ("in 0 days" never)
       | (if $raw == null then null elif $raw < 0 then -(-$raw | floor) else ($raw | ceil) end) as $days
       | {runtime: $rt, version: $v, spec: $pin.spec, source: $pin.source, eol: $eol, daysLeft: $days,
-         state: (if $v == null then "unknown"
+         state: (if $v == null then "unknown" elif $open then "ok"
                  elif $eol == null then (if $rt == "node" and ($v | tonumber) < ($oldest | tonumber) then "ended" else "ok" end)
                  elif $raw < 0 then "ended" elif $days < $w then "warn" else "ok" end)} end;
     ([.[] | select((.repo // "") == "")] | length) as $norepo
@@ -71,7 +88,7 @@ rt_from() {
 }
 
 rt_print() {
-  if [ "$(jq '.projects | length' <<<"$1")" = 0 ]; then
+  if [ "$(jq '(.projects | length) + ((.unreadable // []) | length)' <<<"$1")" = 0 ]; then
     echo "No project with a GitHub repo$(jq -r 'if .noRepo > 0 then " (\(.noRepo) without one: deploys repo-match --all)" else "" end' <<<"$1")."
     return 0
   fi
@@ -80,12 +97,13 @@ rt_print() {
     .projects[] | "  \(.platform):\(.name)  " + (if .runtime == null then "no version pinned in \(.repo)"
       elif .version == null then "\(.runtime) \"\(.spec)\" (\(.source)): version not read"
       else "\(rtlabel) (\(.source): \(.spec))  " + (if .state == "ended" then "SUPPORT ENDED\(if .eol then " \(.eol), \(if .daysLeft == 0 then "today" else "\(-.daysLeft) day\(if .daysLeft == -1 then "" else "s" end) ago" end)" else "" end)"
-        elif .state == "warn" then "support ends \(.eol), in \(.daysLeft) day\(if .daysLeft == 1 then "" else "s" end)" elif .eol then "until \(.eol)" else "newer than the table" end) end)' <<<"$1"
+        elif .state == "warn" then "support ends \(.eol), in \(.daysLeft) day\(if .daysLeft == 1 then "" else "s" end)" elif .eol then "until \(.eol)" elif (.version | endswith("+")) then "open range, newer versions allowed" else "newer than the table" end) end)' <<<"$1"
+  jq -r 'if ((.unreadable // []) | length) > 0 then "Not readable: \(.unreadable | join(", "))" else empty end' <<<"$1"
   [ "$(jq .problems <<<"$1")" = 0 ] || echo "Move to a supported version in the repo (and the host's setting); nothing was changed here."
 }
 
 x_runtimes_main() {
-  local again warn=90 refresh=0 zero=0 fetched=" " all rows="[]" cache cf now r pl nm pins out usage="Usage: deploys runtimes [--warn 90] [--refresh] [--exit-zero] [--json]"
+  local unread="" again warn=90 refresh=0 zero=0 fetched=" " all rows="[]" cache cf now r pl nm pins out usage="Usage: deploys runtimes [--warn 90] [--refresh] [--exit-zero] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --warn) warn="${2:-}"; [[ "$warn" =~ ^[0-9]+$ ]] && [ "$warn" -ge 1 ] || die_usage "--warn takes a number of days, 1 or more"; shift ;;
@@ -113,8 +131,14 @@ x_runtimes_main() {
       again="$refresh"; case "$fetched" in *" $r "*) again=0 ;; esac
       pins="$(jq -c --arg r "$r" --argjson now "$now" --arg re "$again" '.[$r] | select(. != null and $re == "0" and ($now - (.at // 0)) < 86400) | {node, python}' <<<"$cache")"
       if [ -z "$pins" ]; then
-        pins="$(rt_fetch "$r")"; fetched="$fetched$r "
-        cache="$(jq -c --arg r "$r" --argjson p "$pins" --argjson now "$now" '. + {($r): ($p + {at: $now})}' <<<"$cache")"
+        fetched="$fetched$r "
+        if pins="$(rt_fetch "$r")"; then
+          cache="$(jq -c --arg r "$r" --argjson p "$pins" --argjson now "$now" '. + {($r): ($p + {at: $now})}' <<<"$cache")"
+        else
+          # What was read before is better than nothing; else the repo is named as not readable.
+          pins="$(jq -c --arg r "$r" '.[$r] | select(. != null) | {node, python}' <<<"$cache")"
+          [ -n "$pins" ] || { unread="$unread$r "; continue; }
+        fi
       fi
     else r=""
     fi
@@ -122,6 +146,7 @@ x_runtimes_main() {
   done < <(jq -r '.[] | [.platform // "", .name // "", .repo // ""] | join("\u001f")' <<<"$all")
   mkdir -p "$CONFIG_DIR" 2>/dev/null && printf '%s\n' "$cache" | atomic_write "$cf" 2>/dev/null || true
   out="$(rt_from "$rows" "$now" "$warn")"
+  out="$(jq -c --arg u "$unread" '. + {unreadable: ($u | split(" ") | map(select(. != "")) | unique)}' <<<"$out")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; else rt_print "$out"; fi
-  [ "$zero" = 1 ] || [ "$(jq .problems <<<"$out")" = 0 ] || return 1
+  [ "$zero" = 1 ] || [ "$(jq '.problems + (.unreadable | length)' <<<"$out")" = 0 ] || return 1
 }

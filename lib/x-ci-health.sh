@@ -6,7 +6,8 @@
 # For each project's GitHub repo (or each --repo), the workflow runs on the default branch of the last --days days are
 # read with gh (at most 300). Per workflow: its state now (the last finished run), since when it is red, the share of
 # finished runs that passed, and flaky runs (a failure on a commit that later passed on the same commit, a re-run).
-# Red workflows first, then the lowest pass rate. Exit 1 when one is red now (--exit-zero: 0 all the same).
+# Red workflows first, then the lowest pass rate. Exit 1 when one is red now or a repo cannot be read
+# (--exit-zero: 0 all the same).
 # Reads only: nothing is re-run or cancelled. `deploys ci` gives the verdict of one commit, `ci-minutes` the time.
 # Sourced by deploys; uses all_json, die, die_usage, json, DEPLOYS_NOW (tests).
 # x-command: ci-health | the GitHub Actions workflows on each repo's default branch: red now, pass rate, flaky re-runs | deploys ci-health [--days 14] [--repo <owner/repo>]... [--markdown] [--exit-zero] [--json]
@@ -56,8 +57,9 @@ cih_from() {
 
 cih_print() {
   jq -r 'def ago: if . == null then "" elif . < 48 then "\(.)h" else "\(. / 24 | floor)d" end;
-    if (.repos | length) == 0 then "No workflow runs on the default branches in the last \(.days) days."
-    else "CI on the default branches, last \(.days) days: \(if .red > 0 then "\(.red) red now" else "all green" end)\(if .flaky > 0 then ", \(.flaky) flaky runs" else "" end)",
+    if (.repos | length) == 0 and (.unreadable | length) > 0 then "No repo could be read: this is not an all-clear."
+    elif (.repos | length) == 0 then "No workflow runs on the default branches in the last \(.days) days."
+    else "CI on the default branches, last \(.days) days: \(if .red > 0 then "\(.red) red now" elif (.unreadable | length) > 0 then "no red one in the repos that could be read" else "all green" end)\(if .flaky > 0 then ", \(.flaky) flaky runs" else "" end)",
       (.repos[] | "  \(.repo) (\(.default))",
         (.workflows[] | "    \(if .state == "red" then "RED  " else "green" end)  \(.name)  \(.passRate)% of \(.runs) passed\(if .flaky > 0 then ", \(.flaky) flaky" else "" end)\(if .state == "red" then ", red for \(.redHours | ago): \(.lastUrl // "")" else "" end)"))
     end,
@@ -103,5 +105,5 @@ x_ci_health_main() {
   done < <(jq -r '.[] | [.repo, (.projects | tojson)] | join("\u001f")' <<<"$list")
   out="$(cih_from "$rows" "$now" "$days")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; elif [ "$md" = 1 ]; then cih_markdown "$out"; else cih_print "$out"; fi
-  [ "$zero" = 1 ] || [ "$(jq .red <<<"$out")" = 0 ] || return 1
+  [ "$zero" = 1 ] || [ "$(jq '.red + (.unreadable | length)' <<<"$out")" = 0 ] || return 1
 }

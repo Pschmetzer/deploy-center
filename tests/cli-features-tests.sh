@@ -16,19 +16,20 @@ export DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_TESTING=
 mkdir -p "$HOME" "$DEPLOYS_CONFIG/etag"
 
 # cache: list, would-remove, remove, refuse what is no cache.
-echo '{"a":1}' > "$DEPLOYS_CONFIG/etag/x.body"; echo '[]' > "$DEPLOYS_CONFIG/build-cache.json"; echo '["alpha"]' > "$DEPLOYS_CONFIG/stars.json"
-expect "cache --json: both caches, no star list" "$(bash deploys cache --json | jq -c 'map(.name) | sort')" '["build","etag"]'
+echo '{"a":1}' > "$DEPLOYS_CONFIG/etag/x.body"; echo '[]' > "$DEPLOYS_CONFIG/deps-cache.json"; echo '["alpha"]' > "$DEPLOYS_CONFIG/stars.json"
+expect "cache --json: both caches, no star list" "$(bash deploys cache --json | jq -c 'map(.name) | sort')" '["deps","etag"]'
 expect "cache --json: bytes and files" "$(bash deploys cache ls --json | jq -r '.[] | select(.name == "etag") | "\(.bytes):\(.files)"')" "8:1"
 has "cache: the table names the cache" "$(bash deploys cache)" "etag"
-has "cache clear: without --yes only says" "$(bash deploys cache clear build)" "Would remove build"
-expect "cache clear: without --yes nothing is gone" "$(find "$DEPLOYS_CONFIG" -mindepth 1 -maxdepth 1 -exec basename {} \; 2>/dev/null | grep -c build-cache)" 1
-bash deploys cache clear build etag --yes >/dev/null
-expect "cache clear --yes: the caches are gone" "$(find "$DEPLOYS_CONFIG" -mindepth 1 -maxdepth 1 -exec basename {} \; 2>/dev/null | grep -c 'build-cache\|^etag$')" 0
+has "cache clear: without --yes only says" "$(bash deploys cache clear deps)" "Would remove deps"
+expect "cache clear: without --yes nothing is gone" "$(find "$DEPLOYS_CONFIG" -mindepth 1 -maxdepth 1 -exec basename {} \; 2>/dev/null | grep -c deps-cache)" 1
+bash deploys cache clear deps etag --yes >/dev/null
+expect "cache clear --yes: the caches are gone" "$(find "$DEPLOYS_CONFIG" -mindepth 1 -maxdepth 1 -exec basename {} \; 2>/dev/null | grep -c 'deps-cache\|^etag$')" 0
 expect "cache clear: the settings stay" "$(cat "$DEPLOYS_CONFIG/stars.json")" '["alpha"]'
 bash deploys cache clear stars >/dev/null 2>&1; expect "cache clear: a name that is no cache is exit 2" "$?" 2
 bash deploys cache clear >/dev/null 2>&1; expect "cache clear: no name is exit 2" "$?" 2
 expect "cache clear: ../ is no name" "$(bash deploys cache clear ../x --yes >/dev/null 2>&1; echo $?)" 2
-mkdir -p "$DEPLOYS_CONFIG/team-cache"; echo x > "$DEPLOYS_CONFIG/team-cache/a"; bash deploys cache clear --all --yes >/dev/null
+mkdir -p "$DEPLOYS_CONFIG/team-cache"; echo x > "$DEPLOYS_CONFIG/team-cache/a"; echo '{"kind":"vercel"}' > "$DEPLOYS_CONFIG/build-cache.json"; bash deploys cache clear --all --yes >/dev/null
+expect "cache clear --all: the build-cache setup is no cache" "$(cat "$DEPLOYS_CONFIG/build-cache.json")" '{"kind":"vercel"}'
 expect "cache clear --all --yes: team cache gone, stars stay" "$([ -e "$DEPLOYS_CONFIG/team-cache" ] && echo there || echo gone):$(cat "$DEPLOYS_CONFIG/stars.json")" 'gone:["alpha"]'
 
 # prompt --format
