@@ -1,0 +1,1 @@
+- `deploys subs` keeps the services you pay for, with the sum per month and the next renewal.
