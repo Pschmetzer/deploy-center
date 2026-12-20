@@ -341,7 +341,9 @@ stranded_rescue() {
   pr="$(cd "$t" && gh pr create --draft --head "$branch" --base "$base" --title "Rescue: $(basename "$t")" \
         --body "Changes left in a local folder ($(basename "$t"), branch $(git -C "$t" symbolic-ref -q --short HEAD 2>/dev/null || echo detached)), pushed by \`deploys repos rescue\`. The folder was not changed. Check before merging." 2>/dev/null | tail -n 1 || true)"
   mkdir -p "$CONFIG_DIR"
-  jq -n --argjson cur "$( [ -f "$rec" ] && cat "$rec" || echo '{}')" --arg p "$t" --arg k "$tree:$head" --arg b "$branch" --arg pr "$pr" \
+  # A record that cannot be read is kept as .bad and started again: else no entry is ever written and the same state is rescued at every run.
+  if [ -s "$rec" ] && ! jq -e 'type == "object"' "$rec" >/dev/null 2>&1; then cp -f "$rec" "$rec.bad" 2>/dev/null || true; echo "Warning: $rec cannot be read; kept as $rec.bad and started again." >&2; echo '{}' > "$rec"; fi
+  jq -n --argjson cur "$( [ -s "$rec" ] && cat "$rec" || echo '{}')" --arg p "$t" --arg k "$tree:$head" --arg b "$branch" --arg pr "$pr" \
     '$cur + {($p): {key: $k, branch: $b, pr: $pr}}' > "$rec.tmp" 2>/dev/null && mv -f "$rec.tmp" "$rec"
   journal_add cli repos live "rescued $(basename "$t") to $branch${pr:+ ($pr)}" 2>/dev/null || true
   local tail="; draft pull request: $pr"; [ -n "$pr" ] || tail=" (no pull request: gh failed; open one for $branch by hand)"

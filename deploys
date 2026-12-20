@@ -4139,16 +4139,18 @@ case "${1:-} ${2:-}" in
     done | xargs_par -r -P 4 -n 2 bash -c 'cost_day "$2" "$3" "$0" "$1"' "$team" "$tmp"
     # Builds per project over the last 7 days, to put a price on one build.
     since=$(( ($(date +%s) - 7*86400) * 1000 ))
-    names="" next=""
+    names="" next="" pgfail=""
     for _ in 1 2 3 4 5; do   # five pages of 100 at most
-      page="$(vercel_call "/v6/deployments?limit=100&since=$since${next:+&until=$next}")" || break
+      page="$(vercel_call "/v6/deployments?limit=100&since=$since${next:+&until=$next}")" || { pgfail=1; break; }
       names="$names$(echo "$page" | jq -r '.deployments[].name')"$'\n'
       next="$(echo "$page" | jq -r '.pagination.next // empty')"; [ -n "$next" ] || break
     done
     # Past five pages the counts are short, and a price per build would be too high.
-    complete=true; [ -n "$next" ] && complete=false
+    # A page that could not be read leaves the counts short as well (no list at all is not "no builds").
+    complete=true; if [ -n "$next" ] || [ -n "$pgfail" ]; then complete=false; fi
     builds="$(printf '%s' "$names" | jq -R -s 'split("\n") | map(select(. != "")) | group_by(.) | map({key:.[0], value:length}) | from_entries')"
     # The day auto-deploy was first turned off here: the line between "before" and "since".
+    [ ! -s "$CONFIG_DIR/render-off.json" ] || jq -e . "$CONFIG_DIR/render-off.json" >/dev/null 2>&1 || echo "Warning: $CONFIG_DIR/render-off.json cannot be read; the day auto-deploy went off for Render is not counted." >&2
     offday="$( { jq '[.[] | .offAt? // empty]' "$REPOS"; jq '[.[]]' "$CONFIG_DIR/render-off.json" 2>/dev/null || echo '[]'; } \
       | jq -rs 'add | map(select(type=="number")) | min // empty | strftime("%Y-%m-%d")' 2>/dev/null)"
     [ -n "$builds" ] || builds='{}'
@@ -4183,6 +4185,10 @@ case "${1:-} ${2:-}" in
         running=0
         if ! svcs="$(render_services 2>/dev/null)"; then
           svcs='[]'; echo '{"kind":"unchecked","where":"render","detail":"not checkable: the service list could not be read"}'
+        fi
+        # A damaged file would drop every Render build without a word (the filter below reads it): say so, read none.
+        if ! jq -e 'type == "object"' "$roff" >/dev/null 2>&1; then
+          svcs='[]'; echo '{"kind":"unchecked","where":"render","detail":"not checkable: render-off.json cannot be read"}'
         fi
         for id in $(echo "$svcs" | jq -r '.[] | select(.suspended!="suspended") | .id'); do
           if [ "$running" -ge 8 ]; then wait; running=0; fi; running=$((running + 1))

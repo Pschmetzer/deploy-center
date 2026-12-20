@@ -158,7 +158,10 @@ freeze_ics_localize() {
       [ -z "$e" ] || e2="$(freeze_ics_conv "$e" "${ez:-$sz}" "$2")"
     fi
     if [ -n "$s2" ] && { [ -z "$e" ] || [ -n "$e2" ]; }; then s="$s2"; e="$e2"
-    else [ "$sz" != UTC ] || s="${s}Z"; [ "$ez" != UTC ] || e="${e}Z"; fi   # not converted: as before
+    else
+      # A zone this Mac does not know (an Outlook name) stays as written and would close the wrong hours: say so.
+      [ -z "$sz" ] || [ "$sz" = UTC ] || [ "$sz" = "$2" ] || echo "Warning: the calendar zone \"$sz\" is not known here; \"$t\" is read in the window's own zone." >&2
+      [ "$sz" != UTC ] || s="${s}Z"; [ "$ez" != UTC ] || e="${e}Z"; fi   # not converted: as before
     printf '%s\t%s\t%s\t%s\n' "$s" "$e" "$t" "$r"
   done < <(tr '\t' '\037' <<<"$1")
 }
