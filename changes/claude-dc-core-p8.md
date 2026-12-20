@@ -1,0 +1,1 @@
+- `deploys providers enable|disable` holds a lock while it reads and writes the list, so two switches at once no longer undo each other.
