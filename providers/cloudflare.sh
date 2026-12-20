@@ -174,7 +174,7 @@ cf_call() {
   if [[ "$code" != 2* ]] || [ "$ok" != true ]; then
     local hint="" fix="deploys cloudflare set-key" msg
     [ -n "${CLOUDFLARE_API_TOKEN:-}" ] && fix="check CLOUDFLARE_API_TOKEN in the environment"
-    msg="$(printf '%s' "$out" | jq -r '[.errors[]? | "\(.code): \(.message)"] | join("; ") | select(. != "")' 2>/dev/null)"
+    msg="$(printf '%s' "$out" | jq -r '[.errors[]? | "\(.code): \(.message)"] | join("; ") | select(. != "")' 2>/dev/null)" || msg=""
     case "$code" in
       000) hint=" (no answer: network or timeout)";;
       401|403) hint=" (the Cloudflare token is wrong, expired or lacks Pages: Edit: $fix)";;
@@ -662,7 +662,11 @@ cloudflare_selftest() {
     echo "and counts against the build quota. Run again with --yes to do it."
     return 0
   fi
-  out="$(cf_post_deploy "$p" "$prod")" || exit 1
+  local lock=""
+  if declare -F start_lock >/dev/null; then lock="$(start_lock "cloudflare-$p")" || exit 1; fi
+  if declare -F start_post >/dev/null; then out="$(start_post cf_post_deploy "$p" "$prod")" || { rm -f "$lock"; exit 1; }
+  else out="$(cf_post_deploy "$p" "$prod")" || { rm -f "$lock"; exit 1; }; fi
+  rm -f "$lock"
   st="$(echo "$out" | jq -c "$CF_PHASE"' cf_dep')"
   if [ "$(echo "$st" | jq '.skipped')" = true ]; then
     cf_state_set '.selftest = {result:"failed", at:(now|floor), project:$p, reason:($s.skipReason // "skipped")} | .selftests[$p] = .selftest' --arg p "$p" --argjson s "$st"

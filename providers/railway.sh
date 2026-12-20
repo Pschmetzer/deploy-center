@@ -235,6 +235,7 @@ railway_deploys() {  # railway_deploys <id>
 railway_history() {
   local n="${2:-20}" d
   [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
+  n=$((10#$n))
   [ "$n" -le 100 ] || n=100
   railway_ids "${1:-}" || die "Railway: \"${1:-}\" is not a service id (<service id>:<environment id>)"
   # The query of railway_deploys, asking for n instead of 20 (n is a number: checked above).
@@ -357,7 +358,7 @@ railway_rollback() {
   prev="$(railway_deploys "$1" 2>/dev/null | jq -r '.[0].id // empty')" || prev=""
   if declare -F start_lock >/dev/null; then lock="$(start_lock "railway-$1")" || exit 1; fi
   start_post railway_gql 'mutation($d: String!) { deploymentRollback(id: $d) }' "$(jq -nc --arg d "$target" '{d:$d}')" \
-    | jq -e '.deploymentRollback == true' >/dev/null 2>&1 || die "Railway did not roll $1 back"
+    | jq -e '.deploymentRollback == true' >/dev/null 2>&1 || { rm -f "${lock:-}"; die "Railway did not roll $1 back"; }
   # The rollback is a deployment of its own. Never the target's id: that one stays REMOVED, and watching it
   # would report the rollback as canceled. Without a list from before, a new one cannot be told apart.
   [ -z "$prev" ] || new="$(railway_newer "$1" "$prev")"

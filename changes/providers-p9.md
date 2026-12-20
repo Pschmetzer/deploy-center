@@ -1,0 +1,1 @@
+- Providers: Render rollback is locked against a double click, `off` leaves a service you turned off by hand alone, Railway frees its rollback lock on failure and accepts `history <id> 08`, DigitalOcean logs report an unknown `--component` and unreadable log files, Cloudflare/Netlify no longer stop silently on odd answers.
