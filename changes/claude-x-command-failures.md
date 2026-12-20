@@ -1,0 +1,1 @@
+- `deploys command-failures` shows commands that fail again and again across sessions.
