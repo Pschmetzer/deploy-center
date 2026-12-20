@@ -321,4 +321,10 @@ printf '{bad' > "$DEPLOYS_CONFIG/autofix-stopped.json"
 expect "autofix dismiss: a damaged stop file is refused and left as it was" "$( (cli autofix dismiss vercel web >/dev/null 2>&1; echo "rc=$?"; cat "$DEPLOYS_CONFIG/autofix-stopped.json") | tr -d '\n')" "rc=1{bad"
 rm -f "$DEPLOYS_CONFIG/autofix-stopped.json"
 
+# prs set keeps keys of a newer version
+printf '{"autoMerge":false,"futureKey":{"a":1}}' > "$DEPLOYS_CONFIG/prs.json"
+cli prs set autoMerge on >/dev/null 2>&1
+expect "prs set: an unknown key stays, the new value is written" "$(jq -c '[.futureKey.a, .autoMerge]' "$DEPLOYS_CONFIG/prs.json")" "[1,true]"
+rm -f "$DEPLOYS_CONFIG/prs.json"
+
 [ "$fails" = 0 ] && echo "All tests passed." || { echo "$fails failed."; exit 1; }
