@@ -77,6 +77,20 @@ final class LiveDeploy {
         }
     }
 
+    /// When the app comes forward: activities nobody updates any more end ("Status unknown"), see `ActivitySweep`.
+    static func sweep(following: Set<String>, building: Set<String>) {
+        for a in Activity<DeployActivity>.activities where ActivitySweep.shouldEnd(key: a.attributes.key, updated: a.content.state.updated, following: following, building: building) {
+            Task { await a.end(content(.unknown, L("Status unknown", "Stand unbekannt"), final: true), dismissalPolicy: .immediate) }
+        }
+    }
+
+    /// "Close" on the lock screen: that one activity.
+    static func end(activityID: String) {
+        for a in Activity<DeployActivity>.activities where a.id == activityID {
+            Task { await a.end(nil, dismissalPolicy: .immediate) }
+        }
+    }
+
     /// Ends the activity of one run that is no longer followed.
     static func end(key: String) {
         for a in Activity<DeployActivity>.activities where a.attributes.key == key {

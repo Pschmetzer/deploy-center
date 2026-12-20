@@ -102,6 +102,23 @@ enum NoteCause {
 }
 
 /// Words of a Live Activity.
+/// Which Live Activities of running builds are over although nobody ended them: the app was suspended or killed
+/// meanwhile (no push), so "queued" would stay on the lock screen for hours.
+enum ActivitySweep {
+    /// No update for this long and nobody follows the build: the state is not known any more.
+    static let silent: TimeInterval = 5 * 60
+
+    /// `key`: the project of the activity (nil: "Deploy all"). `following`: projects this app polls right now.
+    /// `building`: projects whose provider still reports a build. Ends it when nobody follows it and either
+    /// the provider knows no build any more (it finished, or a newer deploy is live) or nothing came for `silent`.
+    static func shouldEnd(key: String?, updated: Date, following: Set<String>, building: Set<String>, now: Date = Date()) -> Bool {
+        if let key, following.contains(key) { return false }
+        let quiet = now.timeIntervalSince(updated) >= silent
+        guard let key else { return quiet }
+        return !building.contains(key) || quiet
+    }
+}
+
 enum ActivityWords {
     /// " · usually 40 s": the median build time of this project; empty when it is not known.
     static func usual(_ typical: TimeInterval?) -> String {

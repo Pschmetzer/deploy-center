@@ -23,4 +23,23 @@ struct CancelBuildIntent: LiveActivityIntent {
         return .result()
     }
 }
+
+/// "Close" on a Live Activity whose state is not known any more (the app was not running to update it). Runs in the
+/// app's process without opening it; ends that one activity.
+struct DismissActivityIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Close the activity"
+    static let description = IntentDescription("Removes a deploy from the lock screen. Changes nothing at the host.")
+    static let isDiscoverable = false
+    @Parameter(title: "Activity") var activityID: String
+
+    init() {}
+    init(activityID: String) { self.activityID = activityID }
+
+    @MainActor static var handler: ((String) -> Void)?
+
+    @MainActor func perform() async throws -> some IntentResult {
+        Self.handler?(activityID)
+        return .result()
+    }
+}
 #endif

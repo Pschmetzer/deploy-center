@@ -769,6 +769,14 @@ let causeLine = NoteCause.line(lines: ["a", "Error: Cannot find module x " + Str
 check(causeLine?.hasPrefix("Error: Cannot find module x") == true && causeLine?.contains("…\n") == true, "failure note: error line cut, then the cause")
 check(NoteCause.line(lines: ["all fine"], errorAt: nil, german: false) == nil, "failure note: nothing to say")
 check(ActivityWords.usual(nil) == "" && ActivityWords.usual(41).hasSuffix("40 s") && ActivityWords.usual(200).hasSuffix("3 min"), "usual build time")
+do {
+    let now = Date(), fresh = now.addingTimeInterval(-30), old = now.addingTimeInterval(-3600)
+    check(!ActivitySweep.shouldEnd(key: "a", updated: old, following: ["a"], building: [], now: now), "sweep: a followed build stays")
+    check(ActivitySweep.shouldEnd(key: "a", updated: fresh, following: [], building: [], now: now), "sweep: the host knows no build any more: ended")
+    check(!ActivitySweep.shouldEnd(key: "a", updated: fresh, following: [], building: ["a"], now: now), "sweep: a build the host still reports and a fresh update stays")
+    check(ActivitySweep.shouldEnd(key: "a", updated: old, following: [], building: ["a"], now: now), "sweep: nothing for an hour and nobody follows: ended")
+    check(ActivitySweep.shouldEnd(key: nil, updated: old, following: [], building: [], now: now) && !ActivitySweep.shouldEnd(key: nil, updated: fresh, following: [], building: [], now: now), "sweep: Deploy all ends only when quiet")
+}
 check(ActivityWords.rolledBack(to: "abcdef1234").hasSuffix("abcdef1") && !ActivityWords.rolledBack(to: nil).hasSuffix(" "), "rolled back to the commit")
 // Build log parts (IDEEN-73 49): Vercel and Render lines, each part once, up to the next one.
 let vLog = ["Cloning github.com/example/app (branch main)", "Cloning completed: 412ms", "Running \"install\" command: `npm install`...",

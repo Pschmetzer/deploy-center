@@ -1,0 +1,1 @@
+- iPhone: a build notice (Live Activity) that nobody updates any more no longer hangs on "queued" with a Cancel button. When the app opens, notices whose build the host no longer reports, or that stayed silent for 5 minutes, are closed. On the lock screen a stale one reads "Status unknown" with a Close button.

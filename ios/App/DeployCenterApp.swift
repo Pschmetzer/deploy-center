@@ -28,7 +28,11 @@ struct DeployCenterApp: App {
             }
             .onChange(of: phase) { _, p in
                 if p == .background { Background.schedule(); delegate.store.cancelUndoOnLeave(); delegate.store.lockIfWanted() }
-                if p == .active { Donations.waiting() }
+                if p == .active {
+                    Donations.waiting()
+                    let st = delegate.store
+                    LiveDeploy.sweep(following: Set(st.running.keys), building: Set(st.projects.filter(\.building).map(\.key)))
+                }
             }
             // iPad with a keyboard: ⌘R reads everything again, ⌘D deploys the selected project, ⌘, opens Settings;
             // ⌘1–6 filter, ⌘[ goes back, ⇧⌘P pins (Shortcuts.swift).
@@ -58,6 +62,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                                                 managed: ManagedConfig.current.retentionDays))
         // "Cancel" on the Live Activity: the same path as the app's button, with its Face ID question.
         CancelBuildIntent.handler = { key in await PhoneStore.shared.cancelFromActivity(key) }
+        DismissActivityIntent.handler = { LiveDeploy.end(activityID: $0) }
         return true
     }
 
