@@ -180,7 +180,7 @@ Kein Login, kein Schlüsselbund: Schlüssel kommen aus der Umgebung und werden n
 | `DEPLOYS_NOTIFY_CMD` | dein eigener Benachrichtigungsbefehl (ntfy, Slack über `curl`); der Text steht in `DEPLOYS_MESSAGE` und auf stdin |
 | `DEPLOYS_SCAN_FOREGROUND` | `1`: `scan` und `check` sind fertig, bevor der Befehl zurückkehrt, damit ein CI-Job nicht vorher endet |
 | `DEPLOYS_VERCEL_TEAM` | die Vercel-Team-ID, wenn das Token mehrere Teams sieht |
-| `DEPLOYS_CLI_TIMEOUT` | Sekunden, die ein Aufruf von `gh`, `glab` oder `vercel` dauern darf (Standard 90; `0` ohne Grenze) |
+| `DEPLOYS_CLI_TIMEOUT` | Sekunden, die ein Aufruf von `gh` oder `vercel api` dauern darf (Standard 90; `0` ohne Grenze). Die `vercel`-CLI nimmt zuerst `DEPLOYS_VERCEL_TIMEOUT` (Standard 60); `glab` folgt `DEPLOYS_GITLAB_TIMEOUT` |
 | `DEPLOYS_NO_GITHUB` | `1`: keinen Git-Host fragen (dann zählt nichts als geändert) |
 | `DEPLOYS_CONFIG` | Konfigurationsordner (Standard `~/.config/deploys`); behalte `vercel-repos.json` dort zwischen den Läufen |
 

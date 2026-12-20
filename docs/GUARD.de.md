@@ -29,7 +29,7 @@ deploys guard schedule on|off                 # alle 30 Minuten über launchd
 deploys guard status [--json]                 # an/aus, letzter Lauf, was er tat, Freigaben
 ```
 
-In der App hat **Einstellungen → Deploy → Auto-Deploy-Wächter** dasselbe: den Schalter, den letzten Lauf, laufende Freigaben mit Restzeit und **Jetzt zurücknehmen** sowie **Auto-Deploy erlauben …** für ein Projekt oder alle, für 1, 4 oder 24 Stunden.
+In der App hat **Einstellungen → Deploy → Auto-Deploy-Wächter** dasselbe: den Schalter, den letzten Lauf, laufende Freigaben mit Restzeit und **Jetzt widerrufen** sowie **Auto-Deploy erlauben …** für ein Projekt oder alle, für 1, 4 oder 24 Stunden.
 
 ## So funktioniert es
 

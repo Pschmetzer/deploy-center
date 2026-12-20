@@ -20,7 +20,7 @@ Settings → Claude → **Claude in the app** → *Ask Claude with my own API ke
 (it looks up the model with the key; that costs nothing). The *Ask Claude* menu shows up only when
 the switch is on and a key is saved.
 
-- **Model:** Claude Opus 5.5 by default; Claude Sonnet 5.5 and Claude Haiku 5.5 are cheaper.
+- **Model:** Claude Haiku 5.5 by default; Claude Sonnet 5.5 and Claude Opus 5.5 can be picked and cost more.
 - **Monthly cap:** 300,000 tokens by default. It is checked before every request; once reached,
   nothing is sent until the next month or until you raise it. The tally is kept on this Mac
   (`~/.config/deploys/ai-usage.json`), so the Anthropic Console stays the source of truth for billing.
