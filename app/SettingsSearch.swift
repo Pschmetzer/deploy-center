@@ -38,6 +38,7 @@ enum SettingsSearch {
         Entry(en: "Codex bug scan", de: "Codex-Bugsuche", tab: .claude, anchor: "codex", words: "codex openai bugs scan prüfen"),
         Entry(en: "Scheduled tasks", de: "Geplante Aufgaben", tab: .tasks, words: "tasks aufgaben presets"),
         Entry(en: "iPhone link", de: "iPhone-Kopplung", tab: .iphone, words: "phone handy pair koppeln"),
+        Entry(en: "Remote control from the iPhone", de: "Fernsteuerung vom iPhone", tab: .iphone, words: "remote fernsteuern steuern control screen bildschirm terminal phone handy"),
         Entry(en: "Team", de: "Team", tab: .team, words: "shared repo gemeinsam"),
         Entry(en: "Help and shortcuts", de: "Hilfe und Kurzbefehle", tab: .help, words: "keyboard tastatur shortcut diagnostics diagnose"),
     ]
@@ -81,5 +82,21 @@ struct SettingsSearchBar: View {
     private func open(_ e: SettingsSearch.Entry) {
         SettingsNav.prepare(e.tab, anchor: e.anchor)
         query = ""
+    }
+}
+
+/// Next to the main window's search: settings whose name fits the words, so "Fernsteuerung" finds the switch
+/// even though no project is called that. Filters (is:, platform:) are for the list, not for settings.
+struct SettingsHits: View {
+    let query: String
+    let open: (SettingsSearch.Entry) -> Void
+
+    var body: some View {
+        let hits = query.contains(":") ? [] : Array(SettingsSearch.matches(query).prefix(2))
+        ForEach(hits) { e in
+            Button { open(e) } label: { Label(e.title, systemImage: "gearshape") }
+                .buttonStyle(.link).font(.caption).lineLimit(1)
+                .help(L("Opens this in Settings", "Öffnet das in den Einstellungen"))
+        }
     }
 }

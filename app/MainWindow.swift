@@ -907,7 +907,7 @@ struct ContentView: View {
                 }
                 .buttonStyle(.link).font(.caption)
             }
-
+            SettingsHits(query: appliedSearch) { store.openSettings($0.tab, anchor: $0.anchor) }
             if !appliedSearch.isEmpty {
                 let total = listable.count, found = visible.count
                 Text("\(found)/\(total)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
