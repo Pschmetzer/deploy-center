@@ -5,6 +5,7 @@ import Foundation
 import CryptoKit
 import LocalAuthentication
 import Security
+import Network
 
 /// The device's signing key: made in the Secure Enclave when there is one (a simulator has none: a software key, for tests).
 enum RemoteIdentity {
@@ -65,6 +66,8 @@ final class RemoteOutbox: ObservableObject {
     @Published private(set) var log: RemoteLog
     @Published private(set) var macSeen: Date?
     @Published private(set) var macClasses: [String: Bool] = [:]
+    /// What the Mac told us to wake it with (Wake-on-LAN); nil until it said.
+    @Published private(set) var wakeTarget: RemoteWake.Target?
     @Published var problem: String?
     @Published private(set) var pairingFingerprint: String?
     private static let storeKey = "remoteLog"
@@ -118,6 +121,21 @@ final class RemoteOutbox: ObservableObject {
         }
         persist()
         if let seen = RemoteLog.macSeen(PhoneLink.readItem("remote.state")) { macSeen = seen.at; macClasses = seen.classes }
+        wakeTarget = RemoteWake.target(PhoneLink.readItem("remote.state")) ?? wakeTarget
+    }
+    /// Wake-on-LAN: the magic packet to the network's broadcast address, port 9 (and 7). Works on the same network as the Mac;
+    /// over Tailscale a sleeping Mac cannot be woken this way (docs/REMOTE.md). No Face ID: the packet carries no command.
+    @discardableResult
+    func wake() -> Bool {
+        guard let t = wakeTarget else { problem = L("The Mac has not told its address yet; it does once Deploy Center ran there.", "Der Mac hat seine Adresse noch nicht gemeldet; das tut er, sobald Deploy Center dort lief."); return false }
+        let data = RemoteWake.packet(t.mac)
+        for port: UInt16 in [9, 7] {
+            let c = NWConnection(host: NWEndpoint.Host(t.broadcast), port: NWEndpoint.Port(rawValue: port)!, using: .udp)
+            c.start(queue: .main)
+            c.send(content: data, completion: .contentProcessed { _ in c.cancel() })
+        }
+        problem = nil
+        return true
     }
     func watch() {
         guard watching == nil else { return }

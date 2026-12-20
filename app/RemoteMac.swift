@@ -15,6 +15,8 @@ final class RemoteModel: ObservableObject {
     @Published var pending: [Pair] = []
     @Published var devices: [Device] = []
     @Published var classes: [String: Bool] = [:]
+    /// {mac, bcast}: what the phone needs to wake this Mac (Wake-on-LAN), from `deploys mac wolinfo`.
+    private var wol: [String: String] = [:]
     @Published var lastPoll: Date?
     @Published var problem: String?
 
@@ -93,11 +95,12 @@ final class RemoteModel: ObservableObject {
     /// The phone shows "Mac last seen" from this item; it also says which classes are on.
     private func writeState() {
         stateWritten = Date()
-        let o: [String: Any] = ["v": 1, "at": Int(Date().timeIntervalSince1970), "classes": classes]
+        let o: [String: Any] = ["v": 1, "at": Int(Date().timeIntervalSince1970), "classes": classes, "wol": wol]
         if let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys]) { PhoneLink.writeItem("remote.state", d, label: "Deploy Center: Mac state for the iPhone") }
     }
 
     func refresh() async {
+        if wol.isEmpty, let d = try? await Tool.run(["mac", "wolinfo"], timeout: 20), let r = try? JSONDecoder().decode([String: String].self, from: d) { wol = r }
         if let d = try? await Tool.run(["remote", "devices", "--json"], timeout: 20), let r = try? JSONDecoder().decode([Device].self, from: d) { devices = r }
         if let d = try? await Tool.run(["remote", "classes", "--json"], timeout: 20), let r = try? JSONDecoder().decode([String: Bool].self, from: d) { classes = r }
     }
@@ -133,7 +136,7 @@ final class RemoteModel: ObservableObject {
 
 struct RemoteSettings: View {
     @ObservedObject private var m = RemoteModel.shared
-    private let order = ["read", "session", "ops", "live", "shell", "screen", "control", "mac", "power"]
+    private let order = ["read", "session", "ops", "live", "shell", "screen", "control", "mac", "power", "files", "panic"]
     @State private var askShell = false
 
     var body: some View {
@@ -162,7 +165,7 @@ struct RemoteSettings: View {
                 }
                 Text(L("What the iPhone may do", "Was das iPhone darf")).font(.subheadline.bold())
                 ForEach(order, id: \.self) { c in
-                    Toggle(isOn: Binding(get: { m.classes[c] ?? !["live", "shell", "screen", "control", "mac", "power"].contains(c) }, set: { v in if c == "shell" && v { askShell = true } else { Task { await m.setClass(c, on: v) } } })) {
+                    Toggle(isOn: Binding(get: { m.classes[c] ?? !["live", "shell", "screen", "control", "mac", "power", "files"].contains(c) }, set: { v in if c == "shell" && v { askShell = true } else { Task { await m.setClass(c, on: v) } } })) {
                         VStack(alignment: .leading) { Text(Self.title(c)); Text(Self.detail(c)).font(.caption).foregroundStyle(.secondary) }
                     }
                 }
@@ -184,6 +187,8 @@ struct RemoteSettings: View {
         case "screen": return L("Share the screen (the iPhone watches this Mac)", "Bildschirm teilen (das iPhone sieht diesen Mac)")
         case "mac": return L("Apps, volume, brightness, Do Not Disturb, keep awake", "Apps, Lautstärke, Helligkeit, Nicht stören, Wach bleiben")
         case "power": return L("Lock, sleep, restart, shut down (the iPhone asks first)", "Sperren, Ruhezustand, Neustart, Ausschalten (das iPhone fragt vorher)")
+        case "files": return L("Find files, fetch them to the iPhone, send files to the Mac (only shared folders, small files)", "Dateien suchen, aufs iPhone holen, auf den Mac legen (nur freigegebene Ordner, kleine Dateien)")
+        case "panic": return L("Emergency button: lock, stop all sessions, remote control off", "Notfall-Knopf: sperren, alle Sessions stoppen, Fernsteuerung aus")
         case "control": return L("Control the screen from the iPhone (mouse, keys)", "Bildschirm vom iPhone steuern (Maus, Tasten)")
         default: return L("Live (deploy and roll back)", "Live (deployen und zurückrollen)")
         }

@@ -289,5 +289,78 @@
     "verb": "mac.shutdown",
     "class": "power",
     "args": []
+  },
+  {
+    "verb": "clip.get",
+    "class": "mac",
+    "args": []
+  },
+  {
+    "verb": "clip.set",
+    "class": "mac",
+    "args": [
+      "text"
+    ]
+  },
+  {
+    "verb": "sys.stats",
+    "class": "mac",
+    "args": []
+  },
+  {
+    "verb": "proc.kill",
+    "class": "mac",
+    "args": [
+      "pid"
+    ]
+  },
+  {
+    "verb": "shortcut.list",
+    "class": "mac",
+    "args": []
+  },
+  {
+    "verb": "shortcut.run",
+    "class": "mac",
+    "args": [
+      "shortcut"
+    ]
+  },
+  {
+    "verb": "file.find",
+    "class": "files",
+    "args": [
+      "query"
+    ]
+  },
+  {
+    "verb": "file.get",
+    "class": "files",
+    "args": [
+      "path"
+    ]
+  },
+  {
+    "verb": "file.put",
+    "class": "files",
+    "args": [
+      "path",
+      "data"
+    ]
+  },
+  {
+    "verb": "screenshot",
+    "class": "screen",
+    "args": []
+  },
+  {
+    "verb": "panic",
+    "class": "panic",
+    "args": []
+  },
+  {
+    "verb": "session.stopall",
+    "class": "session",
+    "args": []
   }
 ]

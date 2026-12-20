@@ -1,0 +1,1 @@
+- iPhone remote: Siri phrases for the Mac ("How is the Mac", "Stop all sessions", "Lock the Mac"), a "Wake the Mac" button (Wake-on-LAN on the same network) and a new verb `session.stopall`.

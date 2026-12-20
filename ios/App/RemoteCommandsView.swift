@@ -29,6 +29,13 @@ enum RemoteCatalog {
         "volume.set": ("Volume (0-100)", "Lautstärke (0-100)"), "brightness.set": ("Brightness (0-100)", "Helligkeit (0-100)"),
         "dnd.set": ("Do Not Disturb on/off", "Nicht stören an/aus"), "awake.set": ("Keep the Mac awake on/off", "Mac wach halten an/aus"),
         "awake.status": ("Is the Mac kept awake", "Wird der Mac wach gehalten"),
+        "clip.get": ("Read the Mac's clipboard", "Zwischenablage des Mac lesen"), "clip.set": ("Put text on the Mac's clipboard", "Text in die Zwischenablage des Mac legen"),
+        "sys.stats": ("CPU, memory, swap, disk, battery, top processes", "CPU, RAM, Swap, Platte, Akku, Top-Prozesse"), "proc.kill": ("End one of your processes", "Einen deiner Prozesse beenden"),
+        "shortcut.list": ("Shortcuts you may start", "Freigegebene Kurzbefehle"), "shortcut.run": ("Start a shared shortcut", "Einen freigegebenen Kurzbefehl starten"),
+        "file.find": ("Find files in a shared folder", "Dateien in einem freigegebenen Ordner suchen"), "file.get": ("Fetch a small file (up to 12 KB)", "Eine kleine Datei holen (bis 12 KB)"),
+        "file.put": ("Put a small new file on the Mac (up to 6 KB)", "Eine kleine neue Datei auf den Mac legen (bis 6 KB)"),
+        "session.stopall": ("Ask every session to stop", "Alle Sessions bitten zu stoppen"),
+        "screenshot": ("Screenshot of the Mac", "Bildschirmfoto vom Mac"), "panic": ("Emergency: lock, stop all sessions, remote off", "Notfall: sperren, alle Sessions stoppen, Fernsteuerung aus"),
         "mac.lock": ("Lock the Mac", "Mac sperren"), "mac.sleep": ("Put the Mac to sleep", "Mac in den Ruhezustand"),
         "mac.restart": ("Restart the Mac", "Mac neu starten"), "mac.shutdown": ("Shut the Mac down", "Mac ausschalten"),
     ]
@@ -101,12 +108,14 @@ struct RemoteCommandsView: View {
         case .screen: return L("Mac screen (off on the Mac unless switched on)", "Mac-Bildschirm (am Mac aus, bis eingeschaltet)")
         case .control: return L("Screen control (off on the Mac unless switched on)", "Bildschirm steuern (am Mac aus, bis eingeschaltet)")
         case .mac: return L("Mac: apps, volume, brightness (off on the Mac unless switched on)", "Mac: Apps, Lautstärke, Helligkeit (am Mac aus, bis eingeschaltet)")
+        case .files: return L("Files (off on the Mac unless switched on)", "Dateien (am Mac aus, bis eingeschaltet)")
+        case .panic: return L("Emergency", "Notfall")
         case .power: return L("Lock, sleep, restart, shut down (off on the Mac unless switched on)", "Sperren, Ruhezustand, Neustart, Ausschalten (am Mac aus, bis eingeschaltet)")
         }
     }
 
     private func row(_ v: RemoteVerb) -> some View {
-        Button { if v.cls == .power { confirmPower = v } else if v.args.isEmpty { Task { await box.send(v.name, title: RemoteCatalog.title(v)) } } else { values = [:]; form = v } } label: {
+        Button { if v.cls == .power || v.cls == .panic { confirmPower = v } else if v.args.isEmpty { Task { await box.send(v.name, title: RemoteCatalog.title(v)) } } else { values = [:]; form = v } } label: {
             VStack(alignment: .leading) { Text(RemoteCatalog.title(v)); Text(v.name + (v.args.isEmpty ? "" : " " + v.args.map { "<\($0)>" }.joined(separator: " "))).font(.caption).foregroundStyle(.secondary) }
         }
         .swipeActions { Button(favs.contains(v.name) ? L("Unstar", "Entsternen") : L("Star", "Stern")) { toggle(v.name) }.tint(.yellow) }

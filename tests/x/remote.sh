@@ -28,7 +28,7 @@ expect "nothing paired yet" "$(cli remote devices --json)" "[]"
 cli remote pair phone-a --name "Test phone" --fingerprint "$fp" < "$k/pub.pem" >/dev/null
 expect "paired" "$(cli remote devices --json | jq -c '[.[] | [.id, .name, .seq]]')" '[["phone-a","Test phone",0]]'
 # --- classes: read, session, ops on; live off ---
-expect "default classes" "$(cli remote classes --json)" '{"read":true,"session":true,"ops":true,"live":false,"shell":false,"screen":false,"control":false,"mac":false,"power":false}'
+expect "default classes" "$(cli remote classes --json)" '{"read":true,"session":true,"ops":true,"live":false,"shell":false,"screen":false,"control":false,"mac":false,"power":false,"files":false,"panic":true}'
 # mk <id> <seq> <verb> <args> [pin] [iat] [exp] [dev]: the envelope, signed with the phone's key
 mk() {
   local c sg key="$k/priv.pem"
@@ -145,8 +145,8 @@ expect "shell off again: refused" "$(mk id-000209 $((now+19)) shell.run "$(sh_cm
 cli remote unpair phone-a >/dev/null
 # --- the Mac itself: apps, volume, power (classes mac and power, off until switched on) ---
 cli remote pair phone-a --name "Test phone" --fingerprint "$fp" < "$k/pub.pem" >/dev/null
-expect "mac is off by default" "$(mk id-000901 $((now+20)) app.open '{"app":"Notes"}' | run | st)" "rejected:class mac is off"
-expect "power is off by default" "$(mk id-000902 $((now+21)) mac.lock '{}' | run | st)" "rejected:class power is off"
+expect "mac is off by default" "$(mk id-000901 $((now+20)) app.open '{"app":"Notes"}' | run | st)" "rejected:the class mac is switched off on this Mac"
+expect "power is off by default" "$(mk id-000902 $((now+21)) mac.lock '{}' | run | st)" "rejected:the class power is switched off on this Mac"
 cli remote classes set mac on >/dev/null; cli remote classes set power on >/dev/null
 expect "app.open takes a name with a space" "$(mk id-000903 $((now+22)) app.open '{"app":"Google Chrome"}' | run --dry-run | jq -c .argv)" '["mac","open","Google Chrome"]'
 expect "an app name holds no quote" "$(mk id-000904 $((now+23)) app.quit '{"app":"x\"; rm"}' | run | st)" "rejected:argument app has no valid value"
@@ -157,6 +157,32 @@ expect "mac.restart goes with --yes" "$(mk id-000908 $((now+27)) mac.restart '{}
 o="$(DEPLOYS_MAC_DRY=1 cli mac restart --yes)"; has "mac restart (dry) runs one fixed command" "$o" "would run: osascript"
 has "mac restart needs --yes" "$(DEPLOYS_MAC_DRY=1 cli mac restart 2>&1)" "needs --yes"
 has "mac refuses an app name with a shell character" "$(DEPLOYS_MAC_DRY=1 cli mac open 'a;b' 2>&1)" "letters, digits"
+# --- clipboard, files, screenshot, system, shortcuts, panic ---
+cli remote classes set files on >/dev/null; cli remote classes set screen on >/dev/null
+sh="$tmp/shared"; mkdir -p "$sh"; printf 'hello' > "$sh/a.txt"; ln -s /etc/hosts "$sh/link.txt"; head -c 20000 /dev/zero > "$sh/big.bin"
+cli mac folders add docs "$sh" >/dev/null
+expect "fileget reads a shared file as base64" "$(DEPLOYS_MAC_DRY=1 cli mac fileget docs/a.txt)" "aGVsbG8="
+has "fileget refuses a big file" "$(cli mac fileget docs/big.bin 2>&1)" "over 12 KB"
+has "fileget refuses a link" "$(cli mac fileget docs/link.txt 2>&1)" "not in a shared folder"
+has "fileget refuses a path outside" "$(cli mac fileget docs/../x 2>&1)" "not in a shared folder"
+has "fileget refuses an unknown folder" "$(cli mac fileget other/a.txt 2>&1)" "not in a shared folder"
+printf 'aGk=' | cli mac fileput docs/new.txt >/dev/null; expect "fileput writes a new file" "$(cat "$sh/new.txt")" "hi"
+has "fileput never overwrites" "$(printf 'aGk=' | cli mac fileput docs/a.txt 2>&1)" "exists already"
+expect "file.get through the channel" "$(mk id-000921 $((now+40)) file.get '{"path":"docs/a.txt"}' | run --dry-run | jq -c .argv)" '["mac","fileget","docs/a.txt"]'
+expect "file.put refuses a path with .." "$(mk id-000922 $((now+41)) file.put '{"path":"docs/../x","data":"aGk="}' | run | st)" "rejected:argument path has no valid value"
+expect "files is off again" "$(cli remote classes set files off --json | jq -r .files)" "false"
+expect "no shortcut is allowed at first" "$(cli mac shortcut-list)" ""
+cli mac shortcuts add "Say Hi" >/dev/null
+has "a shortcut on the list runs" "$(DEPLOYS_MAC_DRY=1 cli mac shortcut-run "Say Hi")" "shortcuts run Say Hi"
+has "a shortcut off the list is refused" "$(cli mac shortcut-run Other 2>&1)" "not on the list"
+expect "clip.set reaches stdin of the Mac action" "$(mk id-000923 $((now+42)) clip.set '{"text":"x"}' | run --dry-run | jq -c .argv)" '["mac","clip","set"]'
+expect "proc.kill refuses a low pid" "$(mk id-000924 $((now+43)) proc.kill '{"pid":"1"}' | run | st)" "rejected:argument pid has no valid value"
+expect "screenshot is class screen" "$(cli remote verbs --json | jq -r '[.[] | select(.verb == "screenshot") | .class] | .[0]')" "screen"
+expect "panic needs no other class" "$(mk id-000925 $((now+44)) panic '{}' | run --dry-run | jq -c .argv)" '["mac","panic","--yes"]'
+has "sys.stats has the fields" "$(cli mac stats | jq -r 'keys | join(",")')" "cpuPercent"
+expect "session.stopall is one fixed command" "$(mk id-000926 $((now+45)) session.stopall '{}' | run --dry-run | jq -c .argv)" '["mac","stopall"]'
+expect "wolinfo is JSON" "$(DEPLOYS_MAC_DRY=1 cli mac wolinfo | jq -r .mac)" "aa:bb:cc:dd:ee:ff"
+cli remote classes set screen off >/dev/null
 cli remote classes set mac off >/dev/null; cli remote classes set power off >/dev/null
 # --- the contract with the iPhone: the same fixtures ios/test.sh checks ---
 expect "the verbs are those of the phone (ios/Tests/fixtures/remote-verbs-v1.json)" "$(cli remote verbs --json | jq -S -c .)" "$(jq -S -c . ios/Tests/fixtures/remote-verbs-v1.json)"

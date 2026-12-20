@@ -66,6 +66,20 @@ struct RemoteLog: Codable, Equatable {
     }
 }
 
+/// Wake-on-LAN: the Mac puts its card's address and its network's broadcast address into `remote.state`; the phone sends the magic packet
+/// (6 x 0xFF, then the address 16 times) as a UDP datagram to port 9 on the local network.
+enum RemoteWake {
+    struct Target: Equatable { let mac: [UInt8]; let broadcast: String }
+    static func target(_ item: Data?) -> Target? {
+        guard let d = item, let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let w = o["wol"] as? [String: String],
+              let m = w["mac"], let b = w["bcast"] else { return nil }
+        let parts = m.split(separator: ":").compactMap { UInt8($0, radix: 16) }
+        guard parts.count == 6, b.split(separator: ".").count == 4, b.split(separator: ".").allSatisfy({ UInt8($0) != nil }) else { return nil }
+        return Target(mac: parts, broadcast: b)
+    }
+    static func packet(_ mac: [UInt8]) -> Data { Data(Array(repeating: 0xFF, count: 6) + Array((0..<16).map { _ in mac }.joined())) }
+}
+
 /// The rows of a JSON answer (a list of sessions, projects ...): an array, or an object holding one; each element with an id.
 enum RemoteRows {
     struct Row: Equatable, Identifiable { let id: String; let title: String; let detail: String }

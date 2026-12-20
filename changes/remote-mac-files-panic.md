@@ -1,0 +1,1 @@
+- iPhone remote: clipboard, shared folders (find, fetch up to 12 KB, put up to 6 KB), screenshot, system state with ending a process, shared Shortcuts, and an emergency button that locks the Mac, stops every session and switches the remote classes off. New classes `files` (off) and `panic` (on). `deploys mac` has the matching actions.
