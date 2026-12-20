@@ -37,15 +37,16 @@ x_command_failures_main() {
   done <<<"$(tx_files "$days")"
   seen='[]'
   [ "$new" = 0 ] || [ ! -f "$CONFIG_DIR/command-failures.seen" ] || seen="$(jq -Rsc 'split("\n")' "$CONFIG_DIR/command-failures.seen")"
-  out="$(printf '%s' "$list" | jq -sc --argjson min "$min" --argjson seen "$seen" '
+  out="$(printf '%s' "$list" | jq -sc --argjson min "$min" '
     {commands: ([group_by(.key)[] | {key: .[0].key, command: (last.command), error: (last.error), failures: length, sessions: (map(.session) | unique | length)}
-      | select(.sessions >= $min) | select(.key as $k | $seen | index([$k]) | not)] | sort_by(-.sessions, -.failures))}')"
+      | select(.sessions >= $min)] | sort_by(-.sessions, -.failures))}' | tx_mask)" || die "Could not build the list"
+  # filtered after masking, so a remembered key (masked, never the raw text) matches the next time
+  out="$(jq -c --argjson seen "$seen" '.commands |= map(select(.key as $k | $seen | index([$k]) | not))' <<<"$out")"
   if [ "$new" = 1 ]; then
     mkdir -p "$CONFIG_DIR"
-    jq -r '.commands[].key' <<<"$out" | af_mask >> "$CONFIG_DIR/command-failures.seen"
-    # the stored keys are masked, so a key with a secret in it is compared masked next time
+    jq -r '.commands[].key' <<<"$out" >> "$CONFIG_DIR/command-failures.seen"
   fi
-  out="$(jq -c '.commands |= map(del(.key))' <<<"$out" | tx_mask)" || die "Could not build the list"
+  out="$(jq -c '.commands |= map(del(.key))' <<<"$out")"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"
   else
     jq -r 'if (.commands | length) == 0 then "No command fails in several sessions."

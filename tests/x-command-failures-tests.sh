@@ -23,4 +23,7 @@ out="$(run x_command_failures_main --json)"
 expect "one command in two sessions" "$(jq -c '.commands | map([.command, .sessions, .failures, .error])' <<<"$out")" '[["make build-7",2,2,"no rule to make target"]]'
 expect "--new once" "$(run x_command_failures_main --new --json | jq '.commands|length')" 1
 expect "--new then quiet" "$(run x_command_failures_main --new --json | jq '.commands|length')" 0
+for s in ccc ddd; do { user "Task"; bashc "p$s" "login password=hunter2hunter2"; result "p$s" "nope" true; } > "$tmp/projects/p/$s.jsonl"; done
+expect "a masked command is new once" "$(run x_command_failures_main --new --json | jq -c '.commands|map(.command)')" '["login password=[masked]"]'
+expect "and then remembered" "$(run x_command_failures_main --new --json | jq '.commands|length')" 0
 exit "$fails"
