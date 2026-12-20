@@ -1,11 +1,11 @@
-// Deploy Center — Companion check (`deploys chroma-sync`, lib/x-chroma-sync.sh): pull requests of a main repo that have
-// neither a companion pull request nor a "Chroma" section in their description. Pairs come from the config on this Mac.
+// Deploy Center — Companion check (`deploys companion-sync`, lib/x-companion-sync.sh): pull requests of a main repo that have
+// neither a companion pull request nor a "Companion" section in their description. Pairs come from the config on this Mac.
 // Only a display: nothing is changed.
 
 import SwiftUI
 import AppKit
 
-struct ChromaMissing: Decodable, Equatable, Identifiable {
+struct CompanionMissing: Decodable, Equatable, Identifiable {
     let repo: String
     let number: Int
     let title: String
@@ -14,11 +14,11 @@ struct ChromaMissing: Decodable, Equatable, Identifiable {
     var id: String { "\(repo)#\(number)" }
 }
 
-enum ChromaSync {
-    /// The list `deploys chroma-sync --json` prints; nil for anything else (also the "nothing configured" text). Pure.
-    static func parse(_ data: Data?) -> [ChromaMissing]? {
+enum CompanionSync {
+    /// The list `deploys companion-sync --json` prints; nil for anything else (also the "nothing configured" text). Pure.
+    static func parse(_ data: Data?) -> [CompanionMissing]? {
         guard let data else { return nil }
-        return try? JSONDecoder().decode([ChromaMissing].self, from: data)
+        return try? JSONDecoder().decode([CompanionMissing].self, from: data)
     }
 
     /// The headline after a check. Pure.
@@ -31,24 +31,24 @@ enum ChromaSync {
     }
 }
 
-struct ChromaSyncCard: View {
-    @State private var list: [ChromaMissing]?
+struct CompanionSyncCard: View {
+    @State private var list: [CompanionMissing]?
     @State private var checking = false
     @State private var failed = false
 
     var body: some View {
         Section(L("Companion pull requests", "Gegenstück-Pull-Requests")) {
             HStack {
-                Text(list.map { ChromaSync.summary($0.count) }
-                     ?? L("Pull requests without a companion pull request or a section in the description. Repos: chroma-sync.json in the config folder.",
-                          "Pull Requests ohne Gegenstück oder Abschnitt in der Beschreibung. Repos: chroma-sync.json im Konfigurationsordner."))
+                Text(list.map { CompanionSync.summary($0.count) }
+                     ?? L("Pull requests without a companion pull request or a section in the description. Repos: companion-sync.json in the config folder.",
+                          "Pull Requests ohne Gegenstück oder Abschnitt in der Beschreibung. Repos: companion-sync.json im Konfigurationsordner."))
                     .font(.callout).foregroundStyle(list == nil ? .secondary : .primary)
                 Spacer()
                 if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
             }
             if failed {
-                Text(L("Nothing to show: not configured, or gh does not answer. In the terminal: deploys chroma-sync", "Nichts zu zeigen: nicht eingerichtet, oder gh antwortet nicht. Im Terminal: deploys chroma-sync"))
+                Text(L("Nothing to show: not configured, or gh does not answer. In the terminal: deploys companion-sync", "Nichts zu zeigen: nicht eingerichtet, oder gh antwortet nicht. Im Terminal: deploys companion-sync"))
                     .font(.caption).foregroundStyle(Color.warningText)
             }
             ForEach(list ?? []) { m in
@@ -64,7 +64,7 @@ struct ChromaSyncCard: View {
 
     private func check() async {
         checking = true; failed = false
-        let parsed = ChromaSync.parse(try? await Tool.run(["chroma-sync", "--json"], timeout: 120))
+        let parsed = CompanionSync.parse(try? await Tool.run(["companion-sync", "--json"], timeout: 120))
         list = parsed; failed = parsed == nil; checking = false
     }
 }

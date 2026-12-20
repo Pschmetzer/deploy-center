@@ -1,0 +1,1 @@
+- The companion check is now `deploys companion-sync` (`chroma-sync` still works, as does its config file) and no longer reports "all there" when a repo cannot be read.

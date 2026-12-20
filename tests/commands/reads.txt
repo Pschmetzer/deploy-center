@@ -1,3 +1,4 @@
+>claude-usage
 access-check
 ack
 actions-audit
@@ -26,18 +27,17 @@ changed
 changelog
 changes
 checklist
-chroma-sync
 ci
 ci-health
 ci-minutes
 claim
-claude-report
 claude-quality
->claude-usage
+claude-report
 clean
 cloud-fit
 cloud-move
 comments
+companion-sync
 compare
 completion
 compress-check
