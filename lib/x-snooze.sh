@@ -92,6 +92,7 @@ x_snooze_main() {
     [ -z "$dur" ] || die_usage "Give a duration or --until, not both"
     until="$(snooze_epoch "$at")" || die_usage "\"$at\" is no time. Use YYYY-MM-DD (00:00) or YYYY-MM-DDTHH:MM, local time."
     secs=$(( until - now ))
+    [ "$secs" -gt 0 ] || die_usage "\"$at\" is in the past."
   else
     [ -n "$dur" ] || die_usage "Usage: deploys snooze <project> <30m|6h|2d> | --until <YYYY-MM-DD[THH:MM]> (how long, or until when)"
     secs="$(duration_s "$dur")" || die_usage "\"$dur\" is no duration. Use 30m, 6h or 2d."

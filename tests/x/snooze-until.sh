@@ -18,4 +18,5 @@ cli snooze web --until "${d}T25:00" >/dev/null 2>&1; expect "no such hour: exit 
 cli snooze web 2d --until "$d" >/dev/null 2>&1; expect "both: exit 2" "$?" "2"
 cli snooze web --until >/dev/null 2>&1; expect "no time: exit 2" "$?" "2"
 expect "web was never snoozed" "$(jq -r '.web // "none"' "$DEPLOYS_CONFIG/snoozed.json")" "none"
+has "a past time says so" "$(cli snooze web --until 2020-01-01 2>&1)" "is in the past"
 exit "$fails"

@@ -60,4 +60,8 @@ has "markdown" "$(run 0 --markdown)" "| acme/shop | CI | 🔴 red for 24h | 40% 
 run 1 --days 91 >/dev/null 2>&1; expect "--days 91" "$?" "2"
 run 1 --repo x >/dev/null 2>&1; expect "a bad --repo" "$?" "2"
 expect "no write call" "$(grep -ci 'rerun\|cancel' "$GH_LOG")" "0"
+p="$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e
+  gh() { case "$*" in *.default_branch*) echo main ;; *) jq -nc "{workflow_runs: [range(100) | {name:\"CI\", status:\"completed\", conclusion:\"success\"}]}" ;; esac; }
+  cih_runs a/b 2026-01-01 | jq .partial')"
+expect "three full pages are called partial" "$p" "true"
 exit "$fails"

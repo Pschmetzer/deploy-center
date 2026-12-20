@@ -167,7 +167,7 @@ x_sys_watch_main() {
     def sug: [
       (if $disk != null and ($disk.pct >= $c.diskWarnPct or $disk.freeMB < $c.diskMinFreeGB * 1024)
         then {kind:"disk", text:"The disk is \($disk.pct) % full (\($disk.freeMB / 1024 | floor) GB free). See the folders listed here, and `deploys disk` for what else takes room."} else empty end),
-      ($fold[:5][] | {kind:"folder", path:.path, text:"\(.kind) in \(.path) takes \(.mb) MB. It can be made again (npm install, the next build). To remove it yourself: rm -rf -- \"\(.path)\""}),
+      ($fold[:5][] | {kind:"folder", path:.path, text:"\(.kind) in \(.path) takes \(.mb) MB. It can be made again (npm install, the next build). To remove it yourself: rm -rf -- \(.path | @sh)"}),
       (if $mem != null and $mem.swapUsedMB >= $c.swapWarnMB
         then {kind:"swap", text:"Swap is \($mem.swapUsedMB) MB in use. Close what you do not need; `deploys perf status` shows the biggest users."} else empty end),
       (if ($cont | length) > 0 and ($mem != null and $mem.usedPct >= 85 or $disk != null and $disk.pct >= $c.diskWarnPct)

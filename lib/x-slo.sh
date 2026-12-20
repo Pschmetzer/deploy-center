@@ -9,12 +9,12 @@
 # Success = starts / (starts + failures) of a project in the period, counted as `deploys digest` counts. A project with
 # no start and no failure is not rated. `--goal` checks against a number of its own without writing it (a CI step).
 # --by-month exits 1 when a project is below the goal in the newest month (the month that is still running).
-# Without any goal the command prints the rates and says no goal is set (exit 0). `set` and `off` are refused in
+# --exit-zero: 0 all the same. Without any goal the command prints the rates and says no goal is set (exit 0). `set` and `off` are refused in
 # observer mode. Sourced by deploys; uses journal_file, INSIGHTS_JQ (lib/insights.sh), CONFIG_DIR, atomic_write,
 # require_write, die and die_usage.
-# x-command: slo | a goal for how many deploys work (say 95%), checked per project against the journal, exit 1 below it | deploys slo [--days 30 | --by-month [--months 6]] [--goal 95] [--project <p>] [--json] | set <percent> | off
+# x-command: slo | a goal for how many deploys work (say 95%), checked per project against the journal, exit 1 below it | deploys slo [--days 30 | --by-month [--months 6]] [--goal 95] [--project <p>] [--exit-zero] [--json] | set <percent> | off
 
-SLO_USAGE="Usage: deploys slo [--days 30 | --by-month [--months 6]] [--goal 95] [--project <p>] [--json] | slo set <percent> | slo off"
+SLO_USAGE="Usage: deploys slo [--days 30 | --by-month [--months 6]] [--goal 95] [--project <p>] [--exit-zero] [--json] | slo set <percent> | slo off"
 
 # slo_percent <text>: prints the number when it is a goal (more than 0, at most 100, two decimals at most); else fails.
 slo_percent() {
@@ -78,7 +78,7 @@ slo_print() {
 }
 
 x_slo_main() {
-  local days=30 jf now goal=null project="" f="$CONFIG_DIR/slo.json" out p months=0
+  local days=30 jf now goal=null project="" f="$CONFIG_DIR/slo.json" out p months=0 zero=0
   case "${1:-}" in
     set)
       [ "$#" -eq 2 ] || die_usage "Usage: deploys slo set <percent, more than 0 and up to 100>"
@@ -95,6 +95,7 @@ x_slo_main() {
       --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; [ -n "${2//0/}" ] || die_usage "--days takes a number of days, 1 or more"; days="$2"; shift ;;
       --goal) goal="$(slo_percent "${2:-}")" || die_usage "--goal takes a percent, more than 0 and up to 100 (95, 99.5)"; shift ;;
       --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
+      --exit-zero) zero=1 ;;
       --by-month) [ "$months" != 0 ] || months=6 ;;
       --months) case "${2:-}" in ''|*[!0-9]*|0|???*) die_usage "--months takes a number of months, 1 to 24" ;; esac
         [ "$2" -le 24 ] || die_usage "--months: 24 at most"; months="$2"; shift ;;
@@ -111,9 +112,9 @@ x_slo_main() {
   if [ "$months" != 0 ]; then
     out="$(slo_months_from "$now" "$months" "$goal" "$project" < "$jf")" || die "Could not read the journal"
     if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else printf '%s\n' "$out" | slo_months_print; fi
-    [ "$(jq -r .belowNow <<<"$out")" = 0 ]; return
+    [ "$zero" = 1 ] || [ "$(jq -r .belowNow <<<"$out")" = 0 ]; return
   fi
   out="$(slo_from "$now" "$days" "$goal" "$project" < "$jf")" || die "Could not read the journal"
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else slo_print <<<"$out"; fi
-  [ "$(jq -r .below <<<"$out")" = 0 ]
+  [ "$zero" = 1 ] || [ "$(jq -r .below <<<"$out")" = 0 ]
 }
