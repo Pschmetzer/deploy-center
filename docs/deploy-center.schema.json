@@ -450,6 +450,20 @@
     },
     "sbomUrl": {
       "$ref": "#/$defs/p_sbomUrl"
+    },
+    "hotfixApprovals": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10,
+      "description": "The approvals a hotfix needs instead: a pull request of the commit labelled hotfix or emergency. Only ever fewer than approvals; approvalsByDay still holds. Journaled as kind hotfix. Read from the file in the repo only; whoever may set labels may use it."
+    },
+    "requireCodeOwner": {
+      "type": "boolean",
+      "description": "true: only approvals of an owner of a changed path count (CODEOWNERS, the last matching line wins; by name or as a member of an @org/team). Without a CODEOWNERS file, or with files that cannot be read, no approval counts. overrides.json can only turn it on."
+    },
+    "production": {
+      "type": "boolean",
+      "description": "true on a project: it is production. Render has no such flag of its own; the iPhone app asks for approvals only for production. Read from the file in the repo only."
     }
   },
   "$defs": {
@@ -655,6 +669,20 @@
         },
         "sbomUrl": {
           "$ref": "#/$defs/p_sbomUrl"
+        },
+        "hotfixApprovals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "The approvals a hotfix needs instead: a pull request of the commit labelled hotfix or emergency. Only ever fewer than approvals; approvalsByDay still holds. Journaled as kind hotfix. Read from the file in the repo only; whoever may set labels may use it."
+        },
+        "requireCodeOwner": {
+          "type": "boolean",
+          "description": "true: only approvals of an owner of a changed path count (CODEOWNERS, the last matching line wins; by name or as a member of an @org/team). Without a CODEOWNERS file, or with files that cannot be read, no approval counts. overrides.json can only turn it on."
+        },
+        "production": {
+          "type": "boolean",
+          "description": "true on a project: it is production. Render has no such flag of its own; the iPhone app asks for approvals only for production. Read from the file in the repo only."
         }
       }
     },

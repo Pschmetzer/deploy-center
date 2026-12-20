@@ -363,7 +363,8 @@ def resolve($n):
         | .freeze = {value:((.freeze.value // []) + [($e.value | if type == "array" then .[] else empty end) | select(type == "string")
                       | {from:., to:., reason:"quiet day", source:$l.from}]),
                      from:(if .freeze then "\(.freeze.from), \($l.from)" else $l.from end)}
-      elif ($e.key | IN("blockOnCriticalAlerts","requireGreenMain","requireNoOpenIncident","lockWhileBuilding","requireStaging")) and ($l.from | userfile) then
+      elif ($e.key | IN("hotfixApprovals","production")) and ($l.from | userfile) then .
+      elif ($e.key | IN("blockOnCriticalAlerts","requireGreenMain","requireNoOpenIncident","lockWhileBuilding","requireStaging","requireCodeOwner")) and ($l.from | userfile) then
         # This Mac can only turn these on, never off.
         (if $e.value != false and $e.value != null then .[$e.key] = {value:$e.value, from:$l.from} else . end)
       elif $e.key == "blockOnChangesRequested" and ($l.from | userfile) then
@@ -564,6 +565,7 @@ team_ask() {
   [ -z "$(jq -r '.error // empty' <<< "$a")" ] || die "GitHub could not be read to check the approvals of $p ($(jq -r .error <<< "$a"))"
   a="$(team_expire "$eff" "$p" "$a")" || exit 1
   a="$(team_groups "$eff" "$p" "$a")" || exit 1
+  [ "$(jq -r --arg p "$p" '.projects[$p].requireCodeOwner.value // false' <<< "$eff")" != true ] || a="$(team_codeowner_only "$repo" "$sha" "$a")"
   # blockOnChangesRequested: who asked for changes is named, and the commit is not ready until that is resolved.
   local blk=false
   [ "$(jq -r --arg p "$p" '.projects[$p].blockOnChangesRequested.value // false' <<< "$eff")" = true ] && blk=true
@@ -648,7 +650,7 @@ team_gate() {
   need="$(jq -r --arg p "$p" '.projects[$p].approvals.value // 0' <<< "$eff")"
   local from; from="$(jq -r --arg p "$p" '.projects[$p].approvals.from' <<< "$eff")"
   if [ -n "$TEAM_POLICY_NEED" ]; then
-    case "$need" in ''|*[!0-9]*) ;; *) need="$TEAM_POLICY_NEED"; from="$from, $([ "$need" = 0 ] && echo revertsNeedApproval || echo sensitivePaths)" ;; esac
+    case "$need" in ''|*[!0-9]*) ;; *) need="$TEAM_POLICY_NEED"; from="$from, ${TEAM_POLICY_WHY:-sensitivePaths}" ;; esac
   fi
   # Only a whole number counts. "two", true or 1.5 must not read as "no approval needed": the rule
   # stays shut until the file says what it means (--force does not get past a broken file either).
@@ -680,6 +682,7 @@ team_gate() {
   # approvalsValidHours: an approval older than that no longer counts (an approval without a time counts, as before).
   a="$(team_expire "$eff" "$p" "$a")" || exit 1
   a="$(team_groups "$eff" "$p" "$a")" || exit 1
+  [ "$(jq -r --arg p "$p" '.projects[$p].requireCodeOwner.value // false' <<< "$eff")" != true ] || a="$(team_codeowner_only "$repo" "$sha" "$a")"
   n="$(jq '.have | length' <<< "$a")"
   local gok grp=""; gok="$(jq -r '((.groupsHave // []) | length) >= (.groupsNeed // 0)' <<< "$a")"
   [ "$((10#$fg))" -eq 0 ] || grp=", from $(jq -r '.groupsHave | length' <<< "$a") of $((10#$fg)) groups"
@@ -718,6 +721,7 @@ team_gate() {
   # The verdict comes last: the app shows the end of a message (the whole of it is in its log).
   {
     echo "Approvals for $p at ${sha:0:7} ($from):"
+    jq -r 'if ((.notOwner // []) | length) > 0 then "  Not an owner of a changed path (requireCodeOwner): " + ([.notOwner[].user] | join(", ")) else empty end' <<< "$a"
     if [ "$n" -gt 0 ]; then echo "  Found $n: $(jq -r '[.have[] | "\(.user) (\(.via))"] | join(", ")' <<< "$a")"; else echo "  Found none. Your own reviews and labels do not count."; fi
     jq -r 'if ((.expired // []) | length) > 0 then "  Expired (approvals count for \(.validHours) h): " + ([.expired[] | "\(.user) (\(.via), \(.ageHours) h ago)"] | join(", ")) + ". Ask again." else empty end' <<< "$a"
     jq -r 'if ((.unexplained // []) | length) > 0 then "  Without a reason (approvalComment): " + ([.unexplained[] | "\(.user) (\(.via))"] | join(", ")) + ". An approval counts with a written reason: the text of the review, or a comment by them next to the label." else empty end' <<< "$a"

@@ -108,4 +108,13 @@ expect "retention: pure, an old one" "$(DEPLOYS_LIB=1 bash -c '. ./deploys; audi
 cli audit retention --prune >/dev/null 2>&1; expect "retention: --prune without --yes: exit 2" "$?" "2"
 has "retention: a long period keeps it" "$(cli audit retention --days 36500 --prune --yes)" "Deleted 0"
 has "retention: --prune keeps a log whose newest entry is young" "$(cli audit retention --days 1 --prune --yes; cli audit imports)" ".jsonl  5 entries"
+# IDEEN-74 287: an export for an auditor, with a head that names the period.
+o="$(cli audit export --from 2026-12-01 --to 2026-12-31)"
+expect "export: three # lines, then the CSV header" "$(printf '%s\n' "$o" | sed -n 4p)" "at,source,by,project,platform,action,outcome,event,detail,origin"
+has "export: the head names the period" "$(printf '%s\n' "$o" | head -n 1)" "2026-12-01 to 2026-12-31"
+expect "export: the count in the head is the number of rows" "$(printf '%s\n' "$o" | sed -n 2p | cut -d' ' -f2)" "$(( $(printf '%s\n' "$o" | grep -c '') - 4 ))"
+expect "export: --project narrows it" "$(cli audit export --from 2026-12-01 --to 2026-12-31 --project nothing-here | sed -n 2p | cut -d' ' -f2)" "0"
+cli audit export --from 2026-12-31 --to 2026-12-01 >/dev/null 2>&1; expect "export: from after to is a usage error" "$?" "2"
+cli audit export --from 2026-12-01 >/dev/null 2>&1; expect "export: both dates are needed" "$?" "2"
+exit "$fails"
 exit "$fails"

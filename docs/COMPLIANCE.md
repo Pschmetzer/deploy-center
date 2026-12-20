@@ -102,6 +102,36 @@ CEF or LEEF are not written: modern SIEMs read JSON lines directly. iPhone audit
 3. `deploys audit imports` lists the imported logs and, per log, the devices. A device is a 12-digit hash of the app's
    install ID, never a name or a serial number, so two iPhones of one person show as two devices.
 
+## Approvals and SOC 2 CC8.1
+
+CC8.1 asks that changes to production are authorized, tested and approved before they go live. With a
+`deploy-center.json` that sets `approvals`:
+
+- a production deploy needs approvals by people other than the deployer, who may push, on the commit that goes live
+  (reviews on GitHub, or a label set by the approver), on the Mac and on the iPhone alike ([TEAM.md](TEAM.md#3-two-person-rule));
+- the approved commit is the one deployed (pinned), approvals can expire (`approvalsValidHours`), count only for the
+  newest commit (`dismissStale`), need a reason (`approvalComment`), green checks on the branch (`requireGreenMain`), an owner of the
+  changed code (`requireCodeOwner`) or one more for sensitive paths and more on some days (`sensitivePaths`, `approvalsByDay`);
+- bots never approve, and `membersOnly` keeps out people outside the organization;
+- a deploy past a missing approval needs `--force` with a reason and is written to the team journal;
+- `deploys compliance` and `deploys audit gaps` list production deploys that had no approval near them, such as one
+  started in the host's dashboard.
+
+Evidence: the team journal (`approved`, `forced`, `asked`), `deploys audit export`, `deploys compliance evidence`.
+
+## The audit log, SOC 2 CC7.2 and ISO 27001 A.8.15
+
+CC7.2 asks that the system is monitored for anomalies; A.8.15 that activities are logged, the logs protected and
+reviewed. Deploy Center keeps the journal, the team journal and the iPhone audit log ([AUDIT.md](AUDIT.md)):
+
+- each line of the journal and of the iPhone log carries the SHA-256 of the line before; `deploys audit verify` names
+  the line where a change or a removal broke the chain;
+- texts are masked before they are written: no key, token or password reaches a log, and nothing biometric is stored;
+- the phone's log stays in the app's own container and leaves it only through an export after Face ID, which is itself logged;
+- refusals (a missing approval, a freeze, an observer), key changes, failed unlocks and MDM changes are entries, so
+  attempts are visible as well as actions;
+- `deploys audit list --ecs` gives one JSON line per entry for a SIEM, `deploys audit summary` a monthly count.
+
 ## Retention and time
 
 SOC 2 auditors commonly look at a 12-month period; keep the journal and the team journal at least that long. The journal

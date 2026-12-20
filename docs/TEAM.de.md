@@ -250,7 +250,18 @@ zeigt, was die Änderung für welches Projekt bedeutet.
 | `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | `deploys policy explain` | ja ([POLICY.de.md](POLICY.de.md)) |
 | `--force "Grund"` an fehlender Freigabe oder Fenster vorbei | ja, im Team-Journal | nein: das iPhone übergeht nie |
 | `health`, `checks`, `groups`, `releaseTrain` | ja | angezeigt, wo die App sie zeigt |
+| `hotfixApprovals`, `requireCodeOwner`, `production` | `hotfixApprovals`, `requireCodeOwner`: ja | noch nicht |
 | MDM-Einstellungen der Firma | nein | ja, und sie verschärfen nur |
+
+### Vom iPhone freigeben
+
+Der GitHub-Schlüssel der iPhone-App liest nur. Freigeben ist ein Review auf GitHub: „Freigabe anfragen“ öffnet dort den
+Pull Request oder teilt den Text von `deploys team ask` (nie mit einem Schlüssel darin). Wer vom iPhone freigeben will,
+gibt ihm einen eigenen fein granularen Schlüssel mit `Pull requests: Read and write` nur für diese Repositories
+([KEYS.de.md](KEYS.de.md)) und gibt in GitHubs eigener App oder Seite frei; die App schreibt nie selbst ein Review. Eine
+Ablehnung auf dem iPhone sagt dasselbe wie auf dem Mac (`scripts/check-approval-texts.py`). Einen laufenden Build
+abzubrechen braucht nie eine Freigabe: So wird ein falsches Deploy gestoppt. Ein Rollback braucht eine nur, wenn
+`rollbackPolicy` sie verlangt.
 
 ## 2. Beobachter-Modus
 
@@ -540,7 +551,7 @@ einschalten, nie aus.
 Vercel und Render schreiben für ein verbundenes Repo GitHub-Deployments (Production, Preview und eigene Umgebungen wie
 Staging); die liest `requireStaging` und `lockWhileBuilding`, deshalb gelten sie für beide.
 
-Drei Schlüssel ändern stattdessen die Freigaben:
+Diese Schlüssel ändern stattdessen die Freigaben:
 
 - `sensitivePaths: ["migrations/**", "/infra/", ".github/workflows/"]`: eine Änderung an einem dieser Pfade (wie in
   CODEOWNERS: `/x` ab der Repo-Wurzel, `ordner/` alles darunter, `**` über Ordner hinweg) braucht eine Freigabe mehr.
@@ -548,6 +559,14 @@ Drei Schlüssel ändern stattdessen die Freigaben:
 - `revertsNeedApproval: false`: ein Revert-Commit (`Revert "…"`, `This reverts commit …`) braucht keine Freigabe, der
   schnelle Weg zurück. `"incident"`: nur solange ein Vorfall mit Label `sev1` offen ist. Ein Rollback auf der Plattform
   braucht nie eine.
+- `hotfixApprovals: 1`: Ein Commit, dessen Pull Request das Label `hotfix` oder `emergency` trägt, braucht stattdessen
+  so viele Freigaben (nur je weniger; `approvalsByDay` gilt weiter). Im Journal als Art `hotfix`. Wer Labels setzen
+  darf, kann es nutzen; also nur Leuten geben, denen ihr einen Notfall anvertraut.
+- `requireCodeOwner: true`: Nur Freigaben eines Besitzers eines geänderten Pfads zählen (`CODEOWNERS`, die letzte
+  passende Zeile gewinnt, mit Namen oder als aktives Mitglied eines `@org/team`). Ohne `CODEOWNERS`-Datei, oder wenn die
+  geänderten Dateien nicht lesbar sind, zählt keine Freigabe. Die Ablehnung nennt, wer ohne Besitz freigegeben hat.
+- `production: true` (je Projekt): Dieser Service ist Produktion. Render kennt kein solches Merkmal; die iPhone-App
+  fragt nur für Produktion nach Freigaben.
 - `version`: das Format der Datei. Eine Datei mit höherer Version, als dieses `deploys` kennt, wird abgelehnt, auch mit
   `--force`, bis du aktualisierst (sie kann Regeln enthalten, die dieses Skript nicht prüfen kann). Die iPhone-App tut
   dasselbe.

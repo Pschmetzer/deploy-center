@@ -239,6 +239,22 @@ fresh
     echo '[]' > "$FIX/api/repos_acme_shop_commits_ffff000ffff000ffff000ffff000ffff000ffff_pulls.json"
     expect "edge: a commit in no pull request (pushed past it) has no review approvals" "$(team_approvals acme/shop ffff000ffff000ffff000ffff000ffff000ffff dev-one | jq -c '[.have, .prs]')" "[[],[]]"
     exit "$fails" ); fails=$?
+  # IDEEN-74 185/186: requireCodeOwner. PR #30 of abab777 changes README.md (*.md @acme/writers) and a migration (no owner).
+  S=abab777abab777abab777abab777abab777abab
+  expect "185: requireCodeOwner: an owner through an active team membership counts, others move to notOwner" \
+    "$(team_codeowner_only acme/shop $S '{"have":[{"user":"dev-two"},{"user":"dev-three"}]}' | jq -c '[[.have[].user], [.notOwner[].user]]')" '[["dev-two"],["dev-three"]]'
+  expect "185: changed files that cannot be read: no approval counts" \
+    "$(team_codeowner_only acme/shop eeee555 '{"have":[{"user":"dev-two"}]}' | jq -c '[(.have | length), (.notOwner | length)]')" '[0,1]'
+  expect "186: the last matching CODEOWNERS line wins" \
+    "$(printf '*.md @acme/writers\ndocs/ @dev-x\n' | jq -Rsc --argjson files '["docs/a.md","b.md"]' "$TEAM_GLOB_JQ$TEAM_CODEOWNERS_JQ")" '["@acme/writers","@dev-x"]'
+  # IDEEN-74 235: hotfixApprovals. PR #30 carries the label Hotfix.
+  hf='{"version":{"value":1},"projects":{"web":{"approvals":{"value":2},"hotfixApprovals":{"value":1}}}}'
+  team_policy_gate vercel web acme/shop main $S "$hf" 2>/dev/null
+  expect "235: a pull request labelled hotfix needs hotfixApprovals" "$TEAM_POLICY_NEED $TEAM_POLICY_WHY" "1 hotfixApprovals"
+  team_policy_gate vercel web acme/shop main aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "$hf" 2>/dev/null
+  expect "235: without the label the number stays" "[$TEAM_POLICY_NEED]" "[]"
+  team_policy_gate vercel web acme/shop main $S '{"version":{"value":1},"projects":{"web":{"approvals":{"value":1},"hotfixApprovals":{"value":3}}}}' 2>/dev/null
+  expect "235: hotfixApprovals never raises" "[$TEAM_POLICY_NEED]" "[]"
   out="$(team_gate render api acme/shop main aaaa111aaaa111aaaa111aaaa111aaaa111aaaa 2>&1)"; rc=$?
   expect "two needed, one there: refused" "$rc:$(echo "$out" | grep -c 'needs 2 approval')" "1:1"
   # 290: GitHub not readable is not "no approvals" (there is no fixture for this commit: a 404).
@@ -635,6 +651,8 @@ expect "open runbook --print: the project's runbook" "$("${D[@]}" open web runbo
 has "open contact: only https is opened" "$("${D[@]}" open web contact --print 2>&1)" "is not https://"
 has "open monitoring: none set says so" "$("${D[@]}" open web monitoring --print 2>&1)" "No monitoringUrl for web"
 if [ -f "$tmp/ov.keep" ]; then cp "$tmp/ov.keep" "$DEPLOYS_CONFIG/overrides.json"; else rm -f "$DEPLOYS_CONFIG/overrides.json"; fi
+printf '{"hotfixApprovals":11,"requireCodeOwner":"yes","projects":{"web":{"production":1}}}' > "$tmp/bad-rules.json"
+expect "validate: hotfixApprovals, requireCodeOwner and production are checked" "$("${D[@]}" team validate "$tmp/bad-rules.json" 2>&1 | grep -c 'hotfixApprovals: must be a whole number\|requireCodeOwner: true or false\|projects.web.production: true or false')" "3"
 printf '{"a":' > "$tmp/broken.json"
 has "validate: broken JSON is said" "$("${D[@]}" team validate "$tmp/broken.json" 2>&1)" "is not valid JSON"
 # The keys the check knows are the schema's (lib/teampolicy.sh adds its keys to both lists).

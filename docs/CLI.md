@@ -434,6 +434,7 @@ deploys audit summary [--month YYYY-MM] [--json]   # the month: entries per acti
 deploys audit gaps [--days 30 | --since <date>] [--until <date>] [--project <p>] [--json] [--exit-zero]   # production deploys of projects that need approvals with no approval within 15 min before or 5 min after in the team journal (a --force is listed apart, with its reason); exit 1 on a gap
 deploys audit approvals [--days 90] [--names] [--json|--csv]   # approvals from the team journal: per project how many and the median and longest wait (from the first "Waiting for approval" of a commit to its approval), how many each person gave (numbered unless --names); --csv lists each approval
 deploys audit retention [--days 365] [--json] [--prune --yes]   # the imported iPhone logs by the age of their newest entry; --prune --yes deletes those older than --days
+deploys audit export --from <date> --to <date> [--project <p>]   # the audit list as CSV for an auditor, after three # lines that name the period, the count and how to check the chains
 deploys change verify [--json]          # the hash chain of the team journal (each line carries prevHash, as the deploy journal); exit 1 on a broken link
 deploys change breakglass [--hours 48] [--all] [--json]   # --force deploys without a follow-up note; exit 1 when one is older than --hours (the emergency policy in COMPLIANCE.md)
 deploys change ack <id> "what was checked"   # the follow-up note of a --force deploy (the id from breakglass), in the team journal

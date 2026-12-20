@@ -131,6 +131,12 @@ def render():
     prov = next((v for k, v in s.items() if k.startswith("Provider commands")), "")
     if prov:
         out += [".SH PROVIDER COMMANDS\n", block(prov)]
+    # The audit commands (lib/x-audit.sh, docs/AUDIT.md): an extra command, but the one an auditor reads the page for.
+    audit = [l[1:].rstrip() for l in open(os.path.join(ROOT, "lib", "x-audit.sh"), encoding="utf-8")
+             if l.startswith("#   deploys audit") or (l.startswith("#    ") and not l.startswith("#   deploys"))][:20]
+    if audit:
+        out += [".SH AUDIT\n", "Who did what, from this Mac's journal, the team journal and imported iPhone audit logs "
+                "(docs/AUDIT.md):\n", block("\n".join(audit))]
     rows = env_rows()
     if rows:
         out.append(".SH ENVIRONMENT\n")

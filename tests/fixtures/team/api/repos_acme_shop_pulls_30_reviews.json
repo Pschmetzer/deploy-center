@@ -1,0 +1,4 @@
+[{"user":{"login":"dev-two","type":"User"},"author_association":"MEMBER","state":"APPROVED","commit_id":"abab777abab777abab777abab777abab777abab","submitted_at":"2026-11-10T08:00:00Z","html_url":"https://github.com/acme/shop/pull/30#r1"},
+ {"user":{"login":"renovate[bot]","type":"Bot"},"author_association":"NONE","state":"APPROVED","commit_id":"abab777abab777abab777abab777abab777abab","submitted_at":"2026-11-10T08:10:00Z","html_url":"https://github.com/acme/shop/pull/30#r2"},
+ {"user":{"login":"ci-helper","type":"Bot"},"author_association":"MEMBER","state":"APPROVED","commit_id":"abab777abab777abab777abab777abab777abab","submitted_at":"2026-11-10T08:20:00Z","html_url":"https://github.com/acme/shop/pull/30#r3"},
+ {"user":{"login":"dev-three","type":"User"},"author_association":"CONTRIBUTOR","state":"APPROVED","commit_id":"abab777abab777abab777abab777abab777abab","submitted_at":"2026-11-10T08:30:00Z","html_url":"https://github.com/acme/shop/pull/30#r4"}]
