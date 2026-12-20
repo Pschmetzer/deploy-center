@@ -233,6 +233,7 @@ deploys depmap <folder> <folder>... [--json]   # which of your projects calls wh
 deploys recall <word>... [--days 90] [--top 5] [--json]   # search your Claude Code sessions for how something was solved: a message with all the words, newest and most hits first, masked
 deploys decisions [<word>] [--project <p>] [--days 30] [--top 30] [--json]   # the lines of your sessions that name a decision and its reason, per project
 deploys command-failures [--days 14] [--sessions 2] [--new] [--json]   # Bash commands that failed in several sessions, with the last error line; --new shows each one only once
+deploys transcript-secrets [--days 14] [--json]   # keys that were printed into a session: kind, count and session, never the value; exit 1 when found
 deploys start-day [--json]                            # the first look of the day: sign-ins, failed builds, fix pull requests, account with room (reads only)
 deploys fix-job <platform> <project> [--json]         # a failed build as one job for Claude: log link, error text, project and account (starts nothing)
 deploys opus-saver [--yes] [--json] | on|off|status   # on by default: while the week's usage is over the elapsed share + 10 points (or 70 %), ask idle Opus sessions to use Sonnet, and back afterwards
