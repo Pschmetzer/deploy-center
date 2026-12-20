@@ -22,11 +22,16 @@ x_retention_main() {
     case "$1" in
       -h|--help) echo "$usage"; return 0 ;;
       -*) die_usage "Unknown option $1. $usage" ;;
-      *) names+=("$1") ;;
+      *) names+=("${1#vercel:}") ;;
     esac
     shift
   done
   all="$(vercel_projects)" || return 1
+  # A typo is named, not answered with "no project".
+  local n
+  for n in ${names[@]+"${names[@]}"}; do
+    jq -e --arg n "$n" 'any(.[]; .name == $n)' <<<"$all" >/dev/null || die "No Vercel project named $n. The projects: deploys list"
+  done
   out="$(ret_from "$(jq -c '.' <<<"$all")" "$(printf '%s\n' "${names[@]+"${names[@]}"}" | jq -Rnc '[inputs | select(length > 0)]')")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; return 0; fi
   jq -r 'def d: if . == null then "-" else "\(.) d" end;

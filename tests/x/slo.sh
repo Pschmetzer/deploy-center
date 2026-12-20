@@ -41,4 +41,5 @@ cli slo off >/dev/null; [ ! -f "$DEPLOYS_CONFIG/slo.json" ] && ok "cli: slo off 
 has "cli: no goal" "$(cli slo --days 3650)" "no goal set"
 cli slo --bad >/dev/null 2>&1; expect "cli: unknown option, usage" "$?" "2"
 has "more lists it" "$(cli more)" "slo"
+cli slo --days 3650 --goal 100 --exit-zero >/dev/null; expect "cli: --exit-zero" "$?" "0"
 exit "$fails"

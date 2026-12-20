@@ -28,7 +28,7 @@ hygiene_from() {
          items:(if $v then [$v[]? | "\(.project): \(if .why == "merged" or .why == "closed" then "PR #\(.pr) \(.why)" else "untouched for 30 days" end)"] else [] end)} ]
     | map(. + {findings:(.items | length)}) as $s
     | ($s | map(select(.looked))) as $l
-    | {score:(if ($l | length) == 0 then 100 else (($l | map(select(.findings == 0)) | length) * 100 / ($l | length) | floor) end), sections:$s}'
+    | {score:(if ($l | length) == 0 then null else (($l | map(select(.findings == 0)) | length) * 100 / ($l | length) | floor) end), sections:$s}'
 }
 
 x_hygiene_main() {
@@ -51,10 +51,10 @@ x_hygiene_main() {
   r="$(hygiene_from "$p" "$k" "$b" "$v")"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$r"
   else
-    jq -r --arg online "$online" '"Hygiene: score \(.score) (the share of tidy sections)",
+    jq -r --arg online "$online" '(if .score == null then "Hygiene: no score (no section could be looked at)" else "Hygiene: score \(.score) (the share of tidy sections)" end),
       (.sections[] | if .looked | not then "  \(.id): not looked at\(if .id == "branches" or .id == "previews" then " (--online asks GitHub and the hosts)" else "" end)"
         elif .findings == 0 then "  \(.id): tidy" else "  \(.id): \(.findings)", (.items[0:10][] | "    " + .), (if .findings > 10 then "    …" else empty end) end),
       "Reads only: nothing was changed."' <<<"$r"
   fi
-  [ -z "$min" ] || [ "$(jq -r .score <<<"$r")" -ge "$min" ] || return 1
+  [ -z "$min" ] || jq -e --argjson m "$min" '.score != null and .score >= $m' <<<"$r" >/dev/null || return 1
 }

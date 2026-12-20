@@ -15,6 +15,7 @@ case "$u" in
   repos/acme/shop/branches*) echo '[{"name":"main","commit":{"sha":"m1"},"protected":true},{"name":"release","commit":{"sha":"r1"},"protected":true},
      {"name":"feat/done","commit":{"sha":"d1"}},{"name":"feat/old","commit":{"sha":"o1"}},{"name":"feat/new","commit":{"sha":"n1"}},
      {"name":"feat/open","commit":{"sha":"p1"}},{"name":"fix/a b","commit":{"sha":"s1"}},{"name":"gh-readonly-queue/main/pr-7-abc","commit":{"sha":"q1"}}]' ;;
+  repos/acme/shop/pulls\?state=closed*) if [ -n "${SQUASHED:-}" ]; then echo '[{"merged_at":"2026-09-02T00:00:00Z","head":{"sha":"o1"}},{"merged_at":null,"head":{"sha":"n1"}}]'; else echo '[]'; fi ;;
   repos/acme/shop/pulls*) echo feat/open ;;   # one branch name a line, as `--jq .[].head.ref` prints
   repos/acme/shop/compare/main...feat%2Fdone) echo '{"ahead":0,"behind":12,"date":"2026-09-01T10:00:00Z"}' ;;
   repos/acme/shop/compare/main...feat%2Fold) echo '{"ahead":3,"behind":40,"date":"2026-06-01T10:00:00Z"}' ;;
@@ -59,4 +60,5 @@ run 1 --days x >/dev/null 2>&1; expect "a bad --days" "$?" "2"
 run 1 --repo x >/dev/null 2>&1; expect "a bad --repo" "$?" "2"
 expect "no deleting call was made" "$(grep -ci 'delete\|refs' "$GH_LOG")" "0"
 grep -q 'compare/main...gh-readonly-queue' "$GH_LOG" && fail "merge queue branches are left out" "compared" || ok "merge queue branches are left out"
+expect "a squash-merged branch is merged" "$(SQUASHED=1 run 1 --repo acme/shop | jq -c '[.repos[0].branches[] | select(.name == "feat/old") | .state]')" '["merged"]'
 exit "$fails"

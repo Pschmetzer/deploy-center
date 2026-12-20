@@ -14,18 +14,19 @@
 
 # cih_runs <owner/repo> <since YYYY-MM-DD>: {default, runs:[…]}; nothing when the repo cannot be read.
 cih_runs() {
-  local def page=1 out="[]" got e
+  local def page=1 out="[]" got e partial=false
   def="$(gh api "repos/$1" --jq .default_branch 2>/dev/null)" || return 0
   [ -n "$def" ] || return 0
   e="$(jq -rn --arg s "$def" '$s | @uri')"
   while [ "$page" -le 3 ]; do
-    got="$(gh api "repos/$1/actions/runs?branch=$e&created=%3E%3D$2&per_page=100&page=$page" 2>/dev/null)" || { [ "$page" -gt 1 ] && break; return 0; }
-    got="$(jq -c '[.workflow_runs[]? | {name: (.name // "?"), status, conclusion, sha: .head_sha, at: (.run_started_at // .created_at), url: .html_url}]' <<<"$got" 2>/dev/null)" || break
+    got="$(gh api "repos/$1/actions/runs?branch=$e&created=%3E%3D$2&per_page=100&page=$page" 2>/dev/null)" || { [ "$page" -gt 1 ] || return 0; partial=true; break; }
+    got="$(jq -c '[.workflow_runs[]? | {name: (.name // "?"), status, conclusion, sha: .head_sha, at: (.run_started_at // .created_at), url: .html_url}]' <<<"$got" 2>/dev/null)" || { [ "$page" -gt 1 ] || return 0; partial=true; break; }
     out="$(jq -c --argjson g "$got" '. + $g' <<<"$out")"
     [ "$(jq length <<<"$got")" -eq 100 ] || break
     page=$((page + 1))
+    [ "$page" -le 3 ] || partial=true
   done
-  jq -c --arg d "$def" '{default: $d, runs: .}' <<<"$out"
+  jq -c --arg d "$def" --argjson p "$partial" '{default: $d, partial: $p, runs: .}' <<<"$out"
 }
 
 # cih_from <rows: [{repo, projects, default, runs}|{repo, projects, unreadable:true}]> <now> <days>: the report. Pure.
@@ -51,7 +52,7 @@ cih_from() {
          workflows: sort_by([(if .state == "red" then 0 else 1 end), .passRate, .name])} ] as $repos
     | {days: $days, repos: ($repos | sort_by([-.red, (.workflows[0].passRate), .repo])),
        red: ([$repos[].red] | add // 0), flaky: ([$repos[].workflows[].flaky] | add // 0),
-       unreadable: [.[] | select(.unreadable) | .repo]}' <<<"$1"
+       unreadable: [.[] | select(.unreadable) | .repo], partial: [.[] | select(.partial) | .repo]}' <<<"$1"
 }
 
 
@@ -63,7 +64,8 @@ cih_print() {
       (.repos[] | "  \(.repo) (\(.default))",
         (.workflows[] | "    \(if .state == "red" then "RED  " else "green" end)  \(.name)  \(.passRate)% of \(.runs) passed\(if .flaky > 0 then ", \(.flaky) flaky" else "" end)\(if .state == "red" then ", red for \(.redHours | ago): \(.lastUrl // "")" else "" end)"))
     end,
-    (if (.unreadable | length) > 0 then "Not readable: \(.unreadable | join(", "))" else empty end)' <<<"$1"
+    (if (.unreadable | length) > 0 then "Not readable: \(.unreadable | join(", "))" else empty end),
+    (if (.partial | length) > 0 then "Not every run was read (the newest 300 at most): \(.partial | join(", "))" else empty end)' <<<"$1"
 }
 
 cih_markdown() {

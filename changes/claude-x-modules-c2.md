@@ -1,0 +1,1 @@
+- Fixes: calendar DST, line folding and stable UIDs; stale-branches sees squash merges; ci-health and stale-branches name partial reads; hygiene gives no score without data; retention names a typo; snooze says "in the past"; slo gets --exit-zero.

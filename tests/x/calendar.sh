@@ -27,7 +27,7 @@ has "cli: the file is a calendar" "$(head -c 15 "$tmp/c.ics")" "BEGIN:VCALENDAR"
 expect "cli: with a zone every time is UTC, the night that began yesterday too" "$(cli calendar --days 3 --freezes-only | tr -d '\r' | grep '^DT' | grep -vc 'Z$')" "0"
 # the planned runs of deploys agenda are events too (a deploy-at plan in an hour), unless --freezes-only
 r='[{"at":1790000000,"kind":"daily","what":"deploy-changed --yes","deploys":true,"skipped":false,"windowClosed":"Friday"},{"at":1790086400,"kind":"daily","skipped":true}]'
-ics="$(calendar_from "$now" 5 "" "$r" </dev/null | tr -d '\r')"
+ics="$(calendar_from "$now" 5 "" "$r" </dev/null | tr -d '\r' | awk 'NR>1 && !/^ / {print l; l=$0; next} NR==1 {l=$0; next} {l=l substr($0,2)} END {print l}')"
 expect "ics: a run, a skipped day left out" "$(grep -c '^SUMMARY:Deploy Center: daily' <<<"$ics")" "1"
 has "ics: the run in UTC, 15 minutes" "$(grep -E '^DT(START|END):2026' <<<"$ics" | paste -sd, -)" "DTSTART:20260921T141320Z,DTEND:20260921T142820Z"
 has "ics: a run the window would refuse says so" "$ics" "the deploy window would refuse it: Friday"
@@ -37,4 +37,18 @@ case "$(cli calendar --days 3 --freezes-only)" in *"Deploy Center:"*) fail "cli:
 has "cli: --out says the runs are in it" "$(cli calendar --days 3 --out "$tmp/r.ics")" "and the planned runs"
 rm -f "$DEPLOYS_CONFIG/deploy-at.json"
 printf 'not json' > "$DEPLOYS_CONFIG/window.json"; cli calendar >/dev/null 2>&1; expect "cli: a broken window.json is named" "$?" "1"
+# summer time ends on 2026-10-25 at 03:00 in Berlin: 00:00 is still +2, 04:00 is +1
+off="$(calendar_offsets 1792800000 5 Europe/Berlin)"
+dst="$(calendar_from 1792800000 5 Europe/Berlin "[]" "$off" "$(calendar_switches Europe/Berlin "$off")" <<<'{"deny":[{"dates":["2026-10-25"],"from":"00:00","to":"04:00"}]}' | tr -d '\r' | grep -E '^DT(START|END)' | paste -sd, -)"
+expect "ics: the night of the change" "$dst" "DTSTART:20261024T220000Z,DTEND:20261025T030000Z"
+long="$(calendar_from "$now" 14 "" <<<'{"deny":[{"days":["fri"],"reason":"ää ääää ääää ääää ääää ääää ääää ääää ääää ääää ääää ääää ääää"}]}' | tr -d '\r')"
+expect "ics: no line over 75 bytes" "$(LC_ALL=C awk 'length($0) > 75' <<<"$long" | wc -l | tr -d ' ')" "0"
+uid() { calendar_from "$now" 5 "" <<<"$1" | grep '^UID' | head -1; }
+a='{"days":["fri"],"from":"15:00"}'; b='{"days":["mon"]}'
+ab="{\"deny\":[$a,$b]}"; ba="{\"deny\":[$b,$a]}"; one="{\"deny\":[$a]}"
+u1="$(uid "$one" | tr -d '\r')"; u2="$(calendar_from "$now" 5 "" <<<"$ba" | tr -d '\r' | grep -Fx "$u1")"
+expect "ics: the uid does not depend on the place of the rule" "$u1" "$u2"
+printf '%s' "$w" > "$DEPLOYS_CONFIG/window.json"
+o="$(cli calendar --days 60 --out "$tmp/l.ics" 2>&1)"
+has "cli: more than 31 days says so" "$o" "of the next 60 days"
 exit "$fails"

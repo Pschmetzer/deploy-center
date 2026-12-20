@@ -4,7 +4,8 @@
 #   deploys stale-branches [--days 90] [--repo <owner/repo>]... [--markdown] [--json]
 #
 # For each project's GitHub repo (or each --repo), the branches are read with gh (at most 300), and each one is
-# compared with the default branch: "merged" when it has no commit the default branch lacks, "stale" when its last
+# compared with the default branch: "merged" when it has no commit the default branch lacks or its tip is the head of
+# a merged pull request (squash merges; the last 300 closed ones are looked at), "stale" when its last
 # commit is older than --days days (90). The default branch, protected branches and branches with an open pull request
 # are left out, and so are the merge queue's own branches (gh-readonly-queue/…: GitHub removes them; IDEEN-12 E #49).
 # A comparison is kept in stale-branches-cache.json for as long as the branch and the default branch point at the same commits.
@@ -15,14 +16,26 @@
 # sbr_repo <owner/repo> <cache JSON>: {repo, default, branches:[{name, sha, ahead, behind, date}]} and the cache, as
 # two lines; nothing when the repo cannot be read.
 sbr_repo() {
-  local r="$1" cache="$2" dsha def list open page=1 got name sha c k out="[]" e
+  local r="$1" cache="$2" dsha def list open page=1 got name sha c k out="[]" e partial=false merged="[]" m
   def="$(gh api "repos/$r" --jq .default_branch 2>/dev/null)" || return 0
   [ -n "$def" ] || return 0
   list="[]"
   while [ "$page" -le 3 ]; do
-    got="$(gh api "repos/$r/branches?per_page=100&page=$page" 2>/dev/null)" || break
-    got="$(jq -c '[.[]? | {name, sha: .commit.sha, protected: (.protected // false)}]' <<<"$got" 2>/dev/null)" || break
+    # Without the first page nothing is known: not readable, not "nothing to clean up".
+    got="$(gh api "repos/$r/branches?per_page=100&page=$page" 2>/dev/null)" \
+      && got="$(jq -c '[.[]? | {name, sha: .commit.sha, protected: (.protected // false)}]' <<<"$got" 2>/dev/null)" && [ -n "$got" ] \
+      || { [ "$page" -gt 1 ] || return 0; partial=true; break; }
     list="$(jq -c --argjson g "$got" '. + $g' <<<"$list")"
+    [ "$(jq length <<<"$got")" -eq 100 ] || break
+    page=$((page + 1))
+    [ "$page" -le 3 ] || partial=true
+  done
+  # The head commits of merged pull requests: after a squash merge the branch still counts as ahead.
+  page=1
+  while [ "$page" -le 3 ]; do
+    got="$(gh api "repos/$r/pulls?state=closed&sort=updated&direction=desc&per_page=100&page=$page" 2>/dev/null)" || break
+    m="$(jq -c '[.[] | select(.merged_at != null) | .head.sha]' <<<"$got" 2>/dev/null)" && [ -n "$m" ] || break
+    merged="$(jq -c --argjson g "$m" '. + $g' <<<"$merged")"
     [ "$(jq length <<<"$got")" -eq 100 ] || break
     page=$((page + 1))
   done
@@ -37,12 +50,12 @@ sbr_repo() {
     if [ -z "$c" ]; then
       e="$(jq -rn --arg s "$name" '$s | @uri')"
       c="$(gh api "repos/$r/compare/$def...$e" --jq '{ahead: .ahead_by, behind: .behind_by, date: ((.commits | last | .commit.committer.date) // .merge_base_commit.commit.committer.date)}' 2>/dev/null)" || c=""
-      [ -n "$c" ] || continue
+      [ -n "$c" ] || { partial=true; continue; }
       [ -z "$dsha" ] || cache="$(jq -c --arg k "$k" --argjson c "$c" '. + {($k): $c}' <<<"$cache")"
     fi
-    out="$(jq -c --arg n "$name" --arg s "$sha" --argjson c "$c" '. + [{name: $n, sha: $s} + $c]' <<<"$out")"
+    out="$(jq -c --arg n "$name" --arg s "$sha" --argjson c "$c" --argjson m "$merged" '. + [{name: $n, sha: $s, mergedPR: any($m[]; . == $s)} + $c]' <<<"$out")"
   done < <(jq -r --arg def "$def" --argjson open "$open" '.[] | select(.name != $def and (.protected | not) and (.name | startswith("gh-readonly-queue/") | not) and (.name as $n | $open | index($n) | not)) | [.name, .sha] | join("\u001f")' <<<"$list")
-  jq -c --arg r "$r" --arg def "$def" '{repo: $r, default: $def, branches: .}' <<<"$out"
+  jq -c --arg r "$r" --arg def "$def" --argjson p "$partial" '{repo: $r, default: $def, partial: $p, branches: .}' <<<"$out"
   echo "$cache"
 }
 
@@ -52,14 +65,14 @@ sbr_from() {
     def t: (. // "" | sub("\\.[0-9]+"; "") | try fromdateiso8601 catch null);
     [ .[] | select(.unreadable | not) | . as $r
       | [ .branches[] | ((.date | t) as $d | . + {ageDays: (if $d == null then null else (($now - $d) / 86400 | floor) end)})
-          | . + {state: (if .ahead == 0 then "merged" elif (.ageDays // 0) >= $days then "stale" else null end)}
+          | . + {state: (if .ahead == 0 or .mergedPR then "merged" elif (.ageDays // 0) >= $days then "stale" else null end)}
           | select(.state != null) | {name, state, ahead, behind, ageDays, date} ] as $b
       | select(($b | length) > 0)
       | {repo, projects, default, branches: ($b | sort_by([(if .state == "merged" then 0 else 1 end), -(.ageDays // 0), .name])),
          merged: ([$b[] | select(.state == "merged")] | length), stale: ([$b[] | select(.state == "stale")] | length)} ] as $repos
     | {days: $days, repos: ($repos | sort_by([-(.merged + .stale), .repo])),
        merged: ([$repos[].merged] | add // 0), stale: ([$repos[].stale] | add // 0),
-       unreadable: [.[] | select(.unreadable) | .repo]}' <<<"$1"
+       unreadable: [.[] | select(.unreadable) | .repo], partial: [.[] | select(.partial) | .repo]}' <<<"$1"
 }
 
 sbr_print() {
@@ -70,6 +83,7 @@ sbr_print() {
         "    https://github.com/\(.repo)/branches/stale")
     end,
     (if (.unreadable | length) > 0 then "Not readable: \(.unreadable | join(", "))" else empty end),
+    (if (.partial | length) > 0 then "Only some of the branches were read (at most 300, or GitHub did not answer): \(.partial | join(", "))" else empty end),
     (if (.repos | length) > 0 then "Nothing was deleted; delete on GitHub or with git push origin --delete <branch>." else empty end)' <<<"$1"
 }
 
