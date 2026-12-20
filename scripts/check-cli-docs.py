@@ -105,7 +105,7 @@ _scripts = [os.path.join(root, "deploys")] + [os.path.join(root, d, f) for d in 
 _docs = [os.path.join(root, f) for f in ("README.md", "README-CLI.md")]
 for _d in ("docs", os.path.join("docs", "providers")):
     _docs += [os.path.join(root, _d, f) for f in sorted(os.listdir(os.path.join(root, _d)))
-              if f.endswith(".md") and not f.startswith("IDEEN")]
+              if f.endswith(".md") and f != "ROADMAP.md"]
 _doc_text = _read_all(_docs)
 for _v in sorted(set(re.findall(r"\b(DEPLOYS_[A-Z0-9_]+)\b", _read_all(_scripts))) - INTERNAL):
     if not re.search(r"\b" + _v + r"\b", _doc_text):

@@ -58,7 +58,7 @@ for lang in ("en", "de"):
                 problems.append(f"{lang}.md: {head} has an empty keyword")
             if len({w.lower() for w in words}) != len(words):
                 problems.append(f"{lang}.md: {head} repeats a keyword")
-    # IT teams search for this (IDEEN-74 Q 1122): the description says the app takes Managed App Configuration.
+    # IT teams search for this: the description says the app takes Managed App Configuration.
     desc = next((t for h, (lim, t) in found.items() if lim == 4000), "")
     if "Managed App Configuration" not in desc:
         problems.append(f"{lang}.md: the description does not say \"Managed App Configuration\"")

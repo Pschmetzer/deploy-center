@@ -14,27 +14,27 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `bump.sh` | Starts a release: sets VERSION and turns "## Unreleased" in CHANGELOG.md into "## <version>", with a new empty "## Unreleased" above it. |
 | `changelog.py` | Moves the changelog fragments (changes/*.md, without README.md) under "## Unreleased" and removes the files. |
 | `check-a11y.py` | Accessibility checks for the static website in site/ (WCAG 2.2 AA), no network, standard library only: - colors: every text/background pair of the tokens in css/tokens.css (dark, light) keeps its contrast (4.5:1 for text, 3:1... |
-| `check-approval-texts.py` | The CLI and the iPhone app say the same things about approvals (IDEEN-74 item 214). |
+| `check-approval-texts.py` | The CLI and the iPhone app say the same things about approvals. |
 | `check-appstore.py` | The App Store texts of the iPhone app (ios/AppStore/en.md and de.md) fit Apple's limits: every section headed "## <field> (<limit>)" holds at most that many characters (name 30, subtitle 30, promotional text 170, keywords 100,... |
-| `check-audit-events.py` | The events of the iPhone audit log are named the same everywhere (IDEEN-74 items 288-290): |
+| `check-audit-events.py` | The events of the iPhone audit log are named the same everywhere: |
 | `check-bash32.py` | Bash 3.2 compatibility: the CLI runs on the bash macOS ships (3.2), so deploys, lib/, providers/ and the integration scripts must not use bash 4+ features. |
 | `check-bash32.sh` | The CLI must run on the bash that macOS ships (3.2). |
 | `check-build.py` | Package.swift (the editor's view) and build.sh / scripts/sparkle.sh (the release build) must agree: the same minimum macOS and the same pinned Sparkle. |
 | `check-cli-docs.py` | Checks that docs/CLI.md and `deploys help` name the same commands. |
-| `check-defaults.py` | The table "iPhone defaults" in docs/SECURITY-MODEL.md (and its German twin) against the app's code (IDEEN-74 1497). |
-| `check-device-data.py` | Every place the iPhone app keeps data is in the table "Data on the iPhone" of docs/IPHONE-DATA.md (and its German twin), so a data protection impact assessment built on that table misses nothing. |
+| `check-defaults.py` | The table "iPhone defaults" in docs/SECURITY-MODEL.md (and its German twin) against the app's code. |
+| `check-device-data.py` | Every place the iPhone app keeps data is in the table "Data on the iPhone" of docs/IPHONE-DATA.md (and its German twin), so a data protection impact assessment built on that table misses nothing |
 | `check-disables.sh` | A `# shellcheck disable=` silences a warning for good. |
-| `check-docs.py` | Checks that the docs agree with each other, without a network: - every docs/*.md (not IDEEN*, not maintainer notes) is linked from docs/README.md, and linked once - README.md and README.de.md have the same number of "##"... |
+| `check-docs.py` | Checks that the docs agree with each other, without a network: - every docs/*.md (not maintainer notes) is linked from docs/README.md, and linked once - README.md and README.de.md have the same number of "##" sections and the... |
 | `check-fixture-age.py` | Names the recorded host answers (tests/fixtures/<provider>/) that are older than six months. |
 | `check-ios-pure.py` | A file in ios/App that imports only Foundation holds logic ios/test.sh can run on a Mac: it must be in the list there, so new pure code is not left untested. |
 | `check-links.py` | Check every link in site/: pages, files and #anchors. |
 | `check-phone-feed.py` | The phone feed's Swift model (shared/PhoneFeed.swift) reads only fields `deploys phone-feed --json` sends. |
 | `check-policy-codes.py` | The reason codes of the policy (docs/POLICY.md) are the same in the iPhone app (ios/App/Policy.swift, Policy.codes), the CLI (lib/x-policy.sh, POLICY_CODES) and both docs pages: the same codes, stages and sources, the same... |
-| `check-privacy-page.py` | The privacy pages name every kind of data the iPhone app keeps (IDEEN-74 J763), and the app's inventory lists every file the code writes (J781). |
+| `check-privacy-page.py` | The privacy pages name every kind of data the iPhone app keeps, and the app's inventory lists every file the code writes (J781). |
 | `check-public.sh` | This repo is public. |
 | `check-release.py` | Release gate: VERSION, the website and the Sparkle appcast name the same release. |
-| `check-report-sections.py` | The weekly report of the iPhone app has the sections of `deploys report`, in the same order (IDEEN-74 N 1017, 1018). |
-| `check-roles.py` | The role matrix (who may do what) is the same in docs/TEAM.md, docs/TEAM.de.md and ios/App/Roles.swift (IDEEN-74 H 645). |
+| `check-report-sections.py` | The weekly report of the iPhone app has the sections of `deploys report`, in the same order. |
+| `check-roles.py` | The role matrix (who may do what) is the same in docs/TEAM.md, docs/TEAM.de.md and ios/App/Roles.swift. |
 | `check-schema.py` | Checks JSON files against docs/deploy-center.schema.json with the standard library only (no jsonschema needed). |
 | `check-script-flags.py` | Every scripts/*.sh sets `set -e` or `set -u` (any flag group containing e or u, or -o errexit/nounset), so a typo or a failed step cannot slip through silently. |
 | `check-secrets.py` | Secrets stay off command lines and out of traces. |
@@ -43,8 +43,8 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `check-size.sh` | Keeps the big files from growing without anyone noticing: `deploys` and the Swift files have a line ceiling. |
 | `check-strings.py` | Checks every L("English", "Deutsch") pair in the Swift sources: - neither text is empty - both interpolate the same values: \(n) in one needs \(n) in the other (string literals inside an interpolation, such as n == 1 ? |
 | `check-team-schema.py` | docs/TEAM.md and its German twin keep up with docs/deploy-center.schema.json: every key of the file (top level and a project's entry) is named there in backticks, and every JSON block that is a whole file (it has "$schema",... |
-| `check-tests.py` | The tests of the enterprise logic stay honest (IDEEN-74 U): |
-| `check-token-scopes.py` | The permissions to give a token, in the docs and in the iPhone app, are the same (IDEEN-74 G 518). |
+| `check-tests.py` | The tests of the enterprise logic stay honest: |
+| `check-token-scopes.py` | The permissions to give a token, in the docs and in the iPhone app, are the same. |
 | `check-workflows.py` | Policy for .github/workflows/*.yml, so the hardening cannot be undone by a later edit: every `uses:` of an outside action is pinned to a 40-character commit SHA, every job has timeout-minutes, every actions/checkout sets... |
 | `ci-local.sh` | The gate before a merge, on your own Mac: CI does not run for every pull request. |
 | `ci-mac-needed.sh` | Does a pull request need the macOS jobs? |
@@ -57,7 +57,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `homebrew-cask.sh` | Prints the Homebrew cask for a release, or writes it into a clone of the tap repo (github.com/Pschmetzer/homebrew-tap, file Casks/deploy-center.rb). |
 | `homebrew-formula.sh` | Prints the Homebrew formula for the CLI (macOS and Linux), or writes it into a clone of the tap repo (github.com/Pschmetzer/homebrew-tap, file Formula/deploys.rb). |
 | `image-meta.py` | The text an image carries besides its pixels, one item per line (for scripts/check-public.sh). |
-| `import-strings.py` | Puts edited German texts back into the Swift sources: the way back of scripts/export-strings.py (IDEEN-14 #13). |
+| `import-strings.py` | Puts edited German texts back into the Swift sources: the way back of scripts/export-strings.py. |
 | `indexnow-urls.py` | Which URLs to tell IndexNow about: only the pages a push changed, as a JSON array. |
 | `install-hooks.sh` | Turns on the hooks in .githooks/ for this clone and its worktrees (git config core.hooksPath). |
 | `intents-metadata.sh` | Writes Metadata.appintents into a bundle's Resources. |

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The permissions to give a token, in the docs and in the iPhone app, are the same (IDEEN-74 G 518).
+"""The permissions to give a token, in the docs and in the iPhone app, are the same.
 
 docs/KEYS.md and docs/KEYS.de.md have a table `| Host | Permission |` (German: `| Host | Recht |`) with one row per
 permission; ios/App/KeyPolicy.swift has `recommendedScopes`. Both must list the same permissions per host, in the same

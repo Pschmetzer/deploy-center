@@ -61,7 +61,7 @@ sind mit *(englisch)* markiert.
 | [LISTED-IN.md](LISTED-IN.md) | Awesome-Listen und Verzeichnisse, in denen Deploy Center steht (nur Englisch) |
 | [../examples/README.de.md](../examples/README.de.md) | Deployen ohne Mac (CI) |
 | [../integrations/README.de.md](../integrations/README.de.md) | Die Erweiterungen: Prompt, Raycast, Alfred, SwiftBar, Editoren, Benachrichtigungen und mehr |
-| [IDEAS.md](IDEAS.md) *(englisch)* | Fixes und Ideen aus dem Lesen des ganzen Repos, mit Aufwand, Nutzen und dem Pull Request dazu |
+| [ROADMAP.md](ROADMAP.md) | Offene Ideen und bekannte Lücken, je eine Zeile, nach Bereich |
 | [RELEASING.md](RELEASING.md) *(englisch)* | Mac-App und CLI veröffentlichen: Zertifikat, Notarisierung, Sparkle, Homebrew, was tun, wenn ein Schritt scheitert (für Maintainer) |
 | [APP-STORE.de.md](APP-STORE.de.md) | Die iPhone-App veröffentlichen (für Maintainer) |
 

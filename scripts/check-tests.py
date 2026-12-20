@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The tests of the enterprise logic stay honest (IDEEN-74 U):
+"""The tests of the enterprise logic stay honest:
 
 - every fixture in tests/fixtures/shared/, tests/fixtures/team/ and ios/Tests/fixtures/ is used by a test: its path, its
   file name or its folder is named in tests/, ios/Tests/ or scripts/ (a test that reads a whole folder names the folder)

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Every place the iPhone app keeps data is in the table "Data on the iPhone" of docs/IPHONE-DATA.md (and its German
-twin), so a data protection impact assessment built on that table misses nothing. IDEEN-74-ios-enterprise I721, I722.
+twin), so a data protection impact assessment built on that table misses nothing
 
 Collected from ios/App, shared and widgets (full-line comments left out):
 - UserDefaults keys: `forKey: "x"`, `@AppStorage("x")` and string constants named …Key or key (`static let onKey = "x", toKey = "y"`);

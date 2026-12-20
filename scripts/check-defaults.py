@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The table "iPhone defaults" in docs/SECURITY-MODEL.md (and its German twin) against the app's code (IDEEN-74 1497).
+"""The table "iPhone defaults" in docs/SECURITY-MODEL.md (and its German twin) against the app's code.
 
 Each row names an @AppStorage key and on/off; the code must declare that key with the same default everywhere, or
 (for keys read with UserDefaults.bool) not declare it at all, which is off. Exit 1 on a mismatch.

@@ -80,7 +80,7 @@ Notifications name the project and what happened, unless "Lock the app" is on (o
 Updates while the app is closed need push notifications from a server, and Deploy Center has none: the app talks to the hosts directly with your keys. The Live Activity is updated while the app runs; after 90 seconds without an update it says how old it is.
 
 ## Is there an Apple Watch app?
-No. A watch app is a separate target that needs its own signing; notifications of the iPhone app reach the watch as usual. It is on the list in [IDEEN-73-ios.md](IDEEN-73-ios.md).
+No. A watch app is a separate target that needs its own signing; notifications of the iPhone app reach the watch as usual. It is on the list in [ROADMAP.md](ROADMAP.md).
 
 ## Is there an iPhone app?
 It is built for the App Store: what waits, deploy and rollback with Face ID, and widgets. It shows Vercel and Render projects only (the other hosts are not in the iPhone app or the widgets). The guide: [IPHONE.md](IPHONE.md); how it is built: [WIDGETS-IOS.md](WIDGETS-IOS.md).

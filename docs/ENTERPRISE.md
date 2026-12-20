@@ -74,5 +74,5 @@ in a freeze or without approvals) and change the team file. Observers are viewer
 ## What comes next
 
 The open ideas for teams and companies, with what is built and what was left out and why, are in
-[IDEEN-74-ios-enterprise.md](IDEEN-74-ios-enterprise.md) (German working notes). Release notes for admins: lines that start
+[ROADMAP.md](ROADMAP.md) (mostly German). Release notes for admins: lines that start
 with `Admin:` or `Security:` in the [changelog](../CHANGELOG.md); the website's changelog page can show only those.
