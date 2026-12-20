@@ -288,9 +288,9 @@ res="$( (
   cf_proj() { echo "/pages/projects/site"; }
   cf_call() {
     case "$2" in
-      *"page=1") jq -nc '[{id:"d-live",latest_stage:{name:"deploy",status:"success"}}] + [range(0;24) | {id:("bad\(.)"),latest_stage:{name:"build",status:"failure"}}]' ;;
-      *"page=2") jq -nc '[{id:"d-deep",url:"https://d-deep.site.pages.dev",latest_stage:{name:"deploy",status:"success"}}]' ;;
-      *) jq -nc '{canonical_deployment:{id:"d-live",created_on:"2026-01-02T00:00:00Z"}}' ;;
+      (*"page=1") jq -nc '[{id:"d-live",latest_stage:{name:"deploy",status:"success"}}] + [range(0;24) | {id:("bad\(.)"),latest_stage:{name:"build",status:"failure"}}]' ;;
+      (*"page=2") jq -nc '[{id:"d-deep",url:"https://d-deep.site.pages.dev",latest_stage:{name:"deploy",status:"success"}}]' ;;
+      (*) jq -nc '{canonical_deployment:{id:"d-live",created_on:"2026-01-02T00:00:00Z"}}' ;;
     esac; }
   cloudflare_rollback_target site | jq -c '[.id, .liveId]'
 ) 2>&1 )"

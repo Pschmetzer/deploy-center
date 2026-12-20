@@ -155,10 +155,19 @@ railway_items() {
   local cut; cut="$(printf '%s' "$all" | jq -r '[(.projects.edges // [])[].node | select(.environments.pageInfo.hasNextPage == true or .services.pageInfo.hasNextPage == true
       or any((.services.edges // [])[]; .node.serviceInstances.pageInfo.hasNextPage == true)) | .name] | join(", ")' 2>/dev/null)" || cut=""
   [ -z "$cut" ] || echo "Railway: the services or environments of $cut are not listed completely" >&2
-  printf '%s' "$all" | jq -c --arg want "${RAILWAY_ENVIRONMENT:-production}" '
+  if [ -n "${RAILWAY_ENVIRONMENT:-}" ] && printf '%s' "$all" | jq -e --arg want "$RAILWAY_ENVIRONMENT" \
+      '(.projects.edges // []) | length > 0 and all(.[]; [.node.environments.edges[].node.name] | index($want) == null)' >/dev/null 2>&1; then
+    echo "Railway: no project has an environment \"$RAILWAY_ENVIRONMENT\" (RAILWAY_ENVIRONMENT)" >&2; return 1
+  fi
+  local skip; skip="$(printf '%s' "$all" | jq -r --arg want "${RAILWAY_ENVIRONMENT:-production}" --arg strict "${RAILWAY_ENVIRONMENT:-}" '
+    [ (.projects.edges // [])[].node | [.environments.edges[].node.name] as $n
+      | select(($n | index($want)) == null and ($strict != "" or ($n | length) > 1)) | .name ] | join(", ")' 2>/dev/null)" || skip=""
+  [ -z "$skip" ] || echo "Railway: no environment \"${RAILWAY_ENVIRONMENT:-production}\" in $skip, so it is left out (RAILWAY_ENVIRONMENT picks another)" >&2
+  printf '%s' "$all" | jq -c --arg want "${RAILWAY_ENVIRONMENT:-production}" --arg strict "${RAILWAY_ENVIRONMENT:-}" '
     [ (.projects.edges // [])[].node as $p
       | ($p.environments.edges | map(.node)) as $envs
-      | ((($envs | map(select(.name == $want)) | .[0]) // $envs[0])) as $env
+      # Another environment only when none was asked for and the project has just one.
+      | (($envs | map(select(.name == $want)) | .[0]) // (if $strict == "" and ($envs | length) == 1 then $envs[0] else null end)) as $env
       | select($env != null)
       | $p.services.edges[].node as $s
       | {project:$p.name, projectId:$p.id, sname:$s.name, sid:$s.id, eid:$env.id, env:$env.name,
@@ -261,7 +270,7 @@ railway_deploy_json() {
   if declare -F start_lock >/dev/null; then lock="$(start_lock "railway-$id")" || exit 1; fi
   d="$(railway_deploys "$id")" || { rm -f "$lock"; die "Railway: could not read the deployments of $id"; }
   prev="$(printf '%s' "$d" | jq -r '.[0].id // ""')"
-  railway_gql 'mutation($s: String!, $e: String!) { serviceInstanceRedeploy(serviceId: $s, environmentId: $e) }' \
+  start_post railway_gql 'mutation($s: String!, $e: String!) { serviceInstanceRedeploy(serviceId: $s, environmentId: $e) }' \
     "$(jq -nc --arg s "$RW_S" --arg e "$RW_E" '{s:$s, e:$e}')" | jq -e '.serviceInstanceRedeploy == true' >/dev/null 2>&1 \
     || { rm -f "$lock"; die "Railway did not start the redeploy of $id"; }
   new="$(railway_newer "$id" "$prev")"
@@ -338,7 +347,7 @@ railway_rollback() {
     target="$(printf '%s' "$t" | jq -r .id)"
   fi
   prev="$(railway_deploys "$1" 2>/dev/null | jq -r '.[0].id // empty')" || prev=""
-  railway_gql 'mutation($d: String!) { deploymentRollback(id: $d) }' "$(jq -nc --arg d "$target" '{d:$d}')" \
+  start_post railway_gql 'mutation($d: String!) { deploymentRollback(id: $d) }' "$(jq -nc --arg d "$target" '{d:$d}')" \
     | jq -e '.deploymentRollback == true' >/dev/null 2>&1 || die "Railway did not roll $1 back"
   # The rollback is a deployment of its own. Never the target's id: that one stays REMOVED, and watching it
   # would report the rollback as canceled. Without a list from before, a new one cannot be told apart.

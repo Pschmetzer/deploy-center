@@ -132,8 +132,8 @@ res="$(
 northflank_call() {
   echo "call $2" >> "$CALLS"
   case "$2" in
-    *cursor=ab%2Bc%2Fd%3D*) echo '{"data":{"items":[{"id":"two"}]}}' ;;
-    *) echo '{"data":{"items":[{"id":"one"}],"pagination":{"hasNextPage":true,"cursor":"'"${NFCUR:-ab+c/d=}"'"}}}' ;;
+    (*cursor=ab%2Bc%2Fd%3D*) echo '{"data":{"items":[{"id":"two"}]}}' ;;
+    (*) echo '{"data":{"items":[{"id":"one"}],"pagination":{"hasNextPage":true,"cursor":"'"${NFCUR:-ab+c/d=}"'"}}}' ;;
   esac
 }
 : > "$CALLS"

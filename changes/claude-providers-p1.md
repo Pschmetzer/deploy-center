@@ -1,0 +1,1 @@
+- A deploy or rollback whose request gets no clear answer now says it may have started anyway. Coolify keeps the `--sha` pin in that case and while the deploy is still queued (`deploys coolify unpin` removes it). Railway no longer falls back to another environment than `RAILWAY_ENVIRONMENT`. `deploys <provider> logs` filters control characters.

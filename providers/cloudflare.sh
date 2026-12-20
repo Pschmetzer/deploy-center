@@ -429,7 +429,7 @@ cloudflare_deploy_json() {
     did="$(echo "$last" | jq -r '.[0].id // empty')"
     [ -n "$did" ] || die "Cloudflare: $p has no $env deployment to run again; upload it with wrangler first"
     lock="$(start_lock "cloudflare-$p")" || exit 1
-    out="$(cf_call POST "$(cf_proj "$p")/deployments/$did/retry")" || { rm -f "$lock"; exit 1; }
+    out="$(start_post cf_call POST "$(cf_proj "$p")/deployments/$did/retry")" || { rm -f "$lock"; exit 1; }
     echo "$out" | jq "$CF_PHASE"' cf_dep | {id, url, state:cf_raw, phase, branch, toggled:false, retriedFrom:"'"$did"'"}'
     return 0
   fi
@@ -444,7 +444,7 @@ cloudflare_deploy_json() {
     die "Unverified: Cloudflare may skip a build while push-deploys are off. Run once: deploys cloudflare selftest $p --yes (or pass --toggle, see https://deploycenter.app/docs/cloudflare-pages/)"
   fi
   lock="$(start_lock "cloudflare-$p")" || exit 1
-  out="$(cf_post_deploy "$p" "$branch")" || { rm -f "$lock"; exit 1; }
+  out="$(start_post cf_post_deploy "$p" "$branch")" || { rm -f "$lock"; exit 1; }
   local toggled=false saved_traps; saved_traps="$(trap -p INT TERM)"
   if [ "$(echo "$out" | jq "$CF_PHASE"' cf_dep | .skipped')" = true ]; then
     if [ "$toggle" = 0 ]; then
@@ -575,7 +575,7 @@ cloudflare_rollback() {
   case "$id" in *[!A-Za-z0-9_-]*) die "\"$id\" is not a Cloudflare deployment id";; esac
   # In a variable: `deploys` calls this behind `||` (no set -e), where a refused name must still end it here.
   proj="$(cf_proj "$p")" || exit 1
-  cf_call POST "$proj/deployments/$id/rollback" | jq "$CF_PHASE"' cf_dep | {id, url, state:cf_raw, phase}'
+  start_post cf_call POST "$proj/deployments/$id/rollback" | jq "$CF_PHASE"' cf_dep | {id, url, state:cf_raw, phase}'
 }
 
 # cloudflare_logs <project> [lines] [<id>]

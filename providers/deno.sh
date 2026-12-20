@@ -273,7 +273,7 @@ deno_deploy_json() {
   fi
   deno_valid_id "$newest" || { rm -f "$lock"; die "Deno Deploy: odd deployment id \"$newest\""; }
   if ! out="$(deno_call POST "/deployments/$newest/redeploy" '{"production":true}' 2>&1)"; then
-    rm -f "$lock"; die "Deno Deploy: redeploying $p failed: $out"
+    rm -f "$lock"; die "Deno Deploy: redeploying $p failed: $out $(start_note "$out")"
   fi
   printf '%s' "$out" | jq -e 'type == "object" and has("id")' >/dev/null 2>&1 || { rm -f "$lock"; die "Deno Deploy answered without a deployment for the redeploy of $p"; }
   printf '%s' "$out" | jq -c --arg u "https://$p.deno.dev" "$DENO_JQ"'{id:.id, url:$u, state:(.status // "pending"), phase:((.status // "pending") | phase)}'

@@ -3330,6 +3330,8 @@ provider_cmd() {
       if [ "$prc" = 0 ]; then journal_cli "$p" "${DEPLOYS_JOURNAL_NAME:-$name}" "$jr" "$jd from the terminal${2:+ ($2)}"
       else journal_cli "$p" "${DEPLOYS_JOURNAL_NAME:-$name}" failed "$verb failed from the terminal"; fi
       return "$prc" ;;
+    logs) # the terminal filter of `deploys logs`: a build log must not send escape codes
+      local lf lrc=0; lf="$(mktemp)"; "$fn" "$@" > "$lf" || lrc=$?; log_clean "$lf"; cat "$lf"; rm -f "$lf"; return "$lrc" ;;
   esac
   "$fn" "$@"
 }
