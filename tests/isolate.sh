@@ -23,6 +23,9 @@ unset _v
 : "${DEPLOYS_TEST_REAL_HOME:=$HOME}"; export DEPLOYS_TEST_REAL_HOME
 HOME="$(mktemp -d "${TMPDIR:-/tmp}/dc-test-home.XXXXXX")" || exit 1
 export HOME
+# The folder goes with the suite: a suite sets its own EXIT trap, so a trap here would be replaced; a small watcher outlives
+# the shell and removes the folder once it is gone (1600 of them piled up in $TMPDIR).
+case "$HOME" in */dc-test-home.*) ( _h="$HOME"; _p=$$; while kill -0 "$_p" 2>/dev/null; do sleep 1; done; rm -rf "$_h" ) >/dev/null 2>&1 </dev/null & disown 2>/dev/null ;; esac
 printf '[user]\n\tname = Test\n\temail = test@example.invalid\n[init]\n\tdefaultBranch = main\n' > "$HOME/.gitconfig"
 unset XDG_CONFIG_HOME CLAUDE_CONFIG_DIR
 # Harmless stand-ins for CLIs that would touch the account (vercel, gh, security, launchctl), also for a suite
