@@ -58,7 +58,7 @@ struct ConnectMacView: View {
             .navigationTitle(L("Connect to the Mac", "Mit dem Mac verbinden"))
             .navigationBarTitleDisplayMode(.inline)
             // iPad with a keyboard: ⌘V takes the code as the paste button does.
-            .pasteDestination(for: String.self) { texts in handle(texts.first ?? "", pasted: true) }
+            .modifier(PasteCode { handle($0, pasted: true) })
             .onDisappear { if foundByPaste { UIPasteboard.general.items = []; foundByPaste = false } }
             // In the app switcher the preview would sit on screen with keys in memory: drop it.
             .onChange(of: scenePhase) { _, phase in if phase == .background && found != nil { discard() } }
@@ -480,5 +480,17 @@ struct ConnectMacView: View {
     private func relative(_ d: Date) -> String {
         let f = RelativeDateTimeFormatter(); f.locale = appLocale; f.unitsStyle = .full
         return f.localizedString(for: d, relativeTo: Date())
+    }
+}
+
+/// ⌘V on an iPad keyboard: `pasteDestination` exists from iOS 27 on; before, the paste button stays the way in.
+private struct PasteCode: ViewModifier {
+    let paste: (String) -> Void
+    func body(content: Content) -> some View {
+        if #available(iOS 27.0, *) {
+            content.pasteDestination(for: String.self) { texts in paste(texts.first ?? "") }
+        } else {
+            content
+        }
     }
 }
