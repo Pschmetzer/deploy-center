@@ -446,6 +446,7 @@ struct ContentView: View {
             operatorSuggestions
             Divider()
             DoneTodayBar()   // Claude sessions finished today (DoneToday.swift)
+            ControlRoom(store: store, changedProjects: allItems.filter { $0.changed == true }.count)   // ControlRoom.swift
             noticeArea
             if let err = store.doctorError, !scopes.allSatisfy({ (store.items[$0] ?? []).isEmpty }) {
                 HStack(spacing: 8) {
