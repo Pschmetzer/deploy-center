@@ -5,7 +5,7 @@
 #   deploys autofix limits [--json]                                        the caps in force and where each comes from
 #   deploys autofix limits perProject|perDay <n>                           written to autofix-limits.json (0 = no cap)
 #   deploys autofix persist on|off|status [--json]                         hand a build over again, as often as it takes,
-#                                                                          while its session opened no fix PR in 90 minutes (off by default)
+#                                                                          while its session opened no fix PR in 90 minutes (always on: on|off is accepted, the setting is not read)
 #
 # The interval lives in autofix-schedule.json ({"minutes":10}), the caps in autofix-limits.json ({"perProject":2,"perDay":6});
 # the environment variables DEPLOYS_AUTOFIX_PER_PROJECT and DEPLOYS_AUTOFIX_PER_DAY still win over the file (af_limit).

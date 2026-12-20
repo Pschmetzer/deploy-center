@@ -434,7 +434,7 @@ die() {
 # A wrong call (a missing argument, a word that is no command): exit 2, so a script can tell it from an error (1).
 # --debug: what was decided, on stderr, masked like a log (the calls themselves are traced by lib/http.sh).
 dbg() { [ -z "${DEPLOYS_DEBUG:-}" ] || { printf 'debug: %s\n' "$*" | af_mask >&2 2>/dev/null || true; }; }
-die_usage() { local _dm="$*"; ! declare -F err_text >/dev/null || err_text _dm "$*"; echo "${ERED:-}Error:${EPLAIN:-} $_dm" >&2; exit 2; }
+die_usage() { local _dm="$*"; ! declare -F err_text >/dev/null || err_text _dm "$*"; echo "${ERED:-}Error:${EPLAIN:-} $_dm" >&2; ! declare -F die_json >/dev/null || die_json "$_dm"; exit 2; }
 # atomic_write <file>: stdin becomes the whole file or nothing (a temp file next to it, then mv), mode 600.
 atomic_write() {
   local t; mkdir -p "$(dirname "$1")" 2>/dev/null; t="$(mktemp "$1.XXXXXX")" || return 1
@@ -2275,7 +2275,7 @@ SCAN_MODEL="${DEPLOYS_SCAN_MODEL:-$(claude_model scan claude-haiku-5-5 2>/dev/nu
 # Saved Claude accounts (deploys prs claude accounts|add|use): each its own CLI folder, signed in once. The one in use
 # is exported here, so every Claude call of Deploy Center (conflicts, fixes, the limit probe) runs with it.
 CLAUDE_PROFILES_DIR="$CONFIG_DIR/claude-profiles"
-if [ -z "${DEPLOYS_KEEP_CLAUDE_CONFIG:-}" ]; then
+if [ "${DEPLOYS_KEEP_CLAUDE_CONFIG:-}" != 1 ]; then
   _dc_profile="$(jq -r '.active // ""' "$CONFIG_DIR/claude.json" 2>/dev/null || true)"
   if [ -n "$_dc_profile" ] && [ "$_dc_profile" != default ] && [ -d "$CLAUDE_PROFILES_DIR/$_dc_profile" ]; then
     export CLAUDE_CONFIG_DIR="$CLAUDE_PROFILES_DIR/$_dc_profile"

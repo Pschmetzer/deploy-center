@@ -27,7 +27,7 @@
 # What `prs run` allows still holds: autoResolve and autoMerge (prs.json) decide what a worker may do at all.
 # Settings: speed.json, state: speed-state.json in the config folder. Sourced by deploys; uses CONFIG_DIR, SELF, job_on,
 # job_off, job_plist, prs_report, prs_brake, prs_conf, job_lock, job_unlock (lib/x-joblock.sh), af_routine, af_engine, atomic_write, die, die_usage, json.
-# x-command: speed | the speed mode for a PR backlog: parallel merges without a pause, then deploy and autofix | deploys speed on|off|status [--json] | auto on [--threshold N]|auto off | set deploy|autofix|loadguard on|off | set threshold|workers <n> | set priority <owner/name,…>|none | focus on [--yes]|off|status | log [-n N] [--follow] [--json]
+# x-command: speed | the speed mode for a PR backlog: parallel merges without a pause, then autofix (a deploy only after set deploy on) | deploys speed on|off|status [--json] | auto on [--threshold N]|auto off | set deploy|autofix|loadguard on|off | set threshold|workers <n> | set priority <owner/name,…>|none | focus on [--yes]|off|status | log [-n N] [--follow] [--json]
 
 SPEED_LABEL="app.deploycenter.speed"
 speed_file() { echo "$CONFIG_DIR/speed.json"; }
