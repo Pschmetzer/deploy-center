@@ -231,6 +231,7 @@ For tests and unusual setups; none is needed in normal use.
 | `DEPLOYS_GITLAB_TIMEOUT` | Seconds one `glab api` call may take (60) |
 | `DEPLOYS_GITLAB_CURL` | Ask GitLab with curl even when `glab` is there |
 | `DEPLOYS_RENDER_NAME_TTL` | Seconds Render keeps service names for lookups (60; 0 = never) |
+| `DEPLOYS_RENDER_ANY_SHA` | `1`: `--sha` may name a commit that is not on the service's branch (default: refused) |
 | `DEPLOYS_NETLIFY_RULE_TTL` | Seconds between GitHub checks of an unconfirmed Netlify rule (600) |
 | `DEPLOYS_AMPLIFY_PARALLEL` | Amplify apps read at once in a list (4) |
 | `DEPLOYS_AMPLIFY_LOG_BYTES` | Bytes read from the end of each Amplify log step (262144) |

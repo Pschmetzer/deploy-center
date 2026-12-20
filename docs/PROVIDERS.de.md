@@ -233,6 +233,7 @@ Für Tests und ungewöhnliche Aufbauten; im normalen Gebrauch ist keine nötig.
 | `DEPLOYS_GITLAB_TIMEOUT` | Sekunden, die ein `glab api`-Aufruf dauern darf (60) |
 | `DEPLOYS_GITLAB_CURL` | GitLab auch dann mit curl fragen, wenn `glab` da ist |
 | `DEPLOYS_RENDER_NAME_TTL` | Sekunden, die Render Dienstnamen für Suchen behält (60; 0 = nie) |
+| `DEPLOYS_RENDER_ANY_SHA` | `1`: `--sha` darf einen Commit nennen, der nicht auf dem Branch des Dienstes liegt (sonst abgelehnt) |
 | `DEPLOYS_NETLIFY_RULE_TTL` | Sekunden zwischen GitHub-Prüfungen einer unbestätigten Netlify-Regel (600) |
 | `DEPLOYS_AMPLIFY_PARALLEL` | Amplify-Apps, die in einer Liste gleichzeitig gelesen werden (4) |
 | `DEPLOYS_AMPLIFY_LOG_BYTES` | Bytes, die vom Ende jedes Amplify-Log-Schritts gelesen werden (262144) |
