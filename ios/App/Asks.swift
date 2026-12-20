@@ -46,6 +46,16 @@ final class Asks: ObservableObject {
     }
     /// Offline: off, and the list says why (a banner), instead of a deploy that fails after the question.
     /// Locked: off too, so no VoiceOver action or key reaches a deploy behind the lock screen.
+    /// The role changed while a question is open (Settings, MDM): a question the role no longer allows is closed (IDEEN-74 enterprise 650).
+    func dropRefused(_ store: PhoneStore) {
+        let e = Roles.current()
+        let closed = (deploy != nil && !e.may(.deploy)) || (deployAll != nil && !e.may(.bulkDeploy)) || (rollback != nil && !e.may(.rollback))
+        guard closed else { return }
+        if deploy != nil && !e.may(.deploy) { deploy = nil }
+        if deployAll != nil && !e.may(.bulkDeploy) { deployAll = nil }
+        if rollback != nil && !e.may(.rollback) { rollback = nil }
+        store.say(L("Your role changed: the question was closed.", "Deine Rolle hat sich geändert: Die Frage wurde geschlossen."), error: true)
+    }
     func canDeploy(_ p: PhoneProject, _ store: PhoneStore) -> Bool { p.deployable && !p.building && store.running[p.key] == nil && !store.offline && !store.locked }
     func canRollBack(_ p: PhoneProject, _ store: PhoneStore) -> Bool {
         finding == nil && !p.paused && !p.building && !p.neverDeployed && store.running[p.key] == nil && !store.offline && !store.locked

@@ -703,13 +703,13 @@ Stand: ✅ heißt hier „Eintrag und Logik gebaut und getestet“. Die App schr
 647. Swift-Test liest `docs/roles.json` und vergleicht mit `Roles.swift`. — `ios/Tests` — Konsistenz — S — Cloud
 648. Bash liest `docs/roles.json` mit jq für `deploys team whoami`. — `lib/team.sh` — Konsistenz — S — Cloud
 649. Hinweis an Nutzer, wenn Rolle sich ändert („Du bist jetzt Beobachter für shop“). — `NotePlan.swift` — keine Verwirrung — S — Cloud
-650. Rollenwechsel bei laufender Bestätigung (Deploy-Dialog offen) → Dialog schließen. — `Asks.swift` — keine Altrechte — S — Mac
+650. ✅ Rollenwechsel bei laufender Bestätigung (Deploy-Dialog offen) → Dialog schließen. — `Asks.swift` — keine Altrechte — S — Mac
 651. Reine Logik Rechteprüfung unmittelbar vor dem POST (nicht nur beim Anzeigen). — `Roles.swift`/`LiveDeploy` — TOCTOU — S — Cloud
 652. Test: Rechte entzogen zwischen Anzeige und Bestätigung → kein POST. — Tests — korrekt — S — Cloud
 653. Doku `SECURITY-MODEL.md`: Rolle ist UI-Schranke, echte Grenze ist der Anbieter. — Doku — Ehrlichkeit — S — Cloud
 654. Firmen-Kennzeichnung im App-Icon? ⏭ alternatives Icon für verwaltete Geräte (rotes Band) — kleine Hilfe, Mac. — Views — Unterscheidung privat/Firma — S — Mac
 655. Verwaltete Geräte: Demo-Modus aus und Hinweis. — `ManagedConfig.swift` — Klarheit — S — Cloud
-656. Konto-Beschränkung `githubOrgs`: Repos anderer Orgs werden nicht abgefragt (nicht nur ausgeblendet). — `ClientGitHub.swift` — weniger Daten — S — Mac
+656. ✅ Konto-Beschränkung `githubOrgs`: Repos anderer Orgs werden nicht abgefragt (nicht nur ausgeblendet). — `ClientGitHub.swift` — weniger Daten — S — Mac
 657. Reine Logik Repo-Filter nach Org (Groß/Klein egal). — `AccountScope.swift` — testbar — S — Cloud
 658. Teamdatei in privatem Repo zentral (`teamFileRepo`) mit Fallback auf Repo-Datei? Regel: zentral gewinnt, Repo darf nur verschärfen. — `TeamFile.swift`, `lib/team.sh` — Firmenpolicy — M — Cloud
 659. CLI-Unterstützung für `DEPLOYS_TEAM_FILE_REPO` (gleiches Prinzip). — `lib/team.sh` — Gleichstand — M — Cloud

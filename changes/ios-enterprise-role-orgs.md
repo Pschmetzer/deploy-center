@@ -1,0 +1,1 @@
+- iPhone: a deploy or rollback question that is open when the role changes is closed; repos outside the managed GitHub orgs are no longer read at all.
