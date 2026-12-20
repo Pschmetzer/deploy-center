@@ -7,7 +7,7 @@
 # From the end of each resting Claude desktop session's transcript: an AskUserQuestion with its choices, or a last
 # paragraph that asks. Secrets are masked. Without --yes nothing is sent. Sourced by deploys; uses dsess_snapshot,
 # dsess_projects (lib/desktopsessions.sh), CONTROL_ASKS_RE, control_send (lib/x-control.sh), wsess_beats
-# (lib/x-waiting-sessions.sh), af_mask, die, die_usage, json.
+# (lib/x-waiting-sessions.sh), sleep_session_map (lib/x-sleep-session.sh), af_mask, die, die_usage, json.
 # x-command: questions | all open questions of your sessions as one stack, longest wait first; answer with --answer <id> "text" --yes | deploys questions [--json] [--answer <id> "text" --yes]
 
 # questions_of <cli session id>: {kind: "choice"|"text", text, options: []}, or nothing when the session asks nothing.
@@ -56,7 +56,7 @@ x_questions_main() {
     q="$(questions_of "$(jq -r .cli <<<"$row")")"; [ -n "$q" ] || continue
     rows="$rows$(jq -c --argjson q "$q" 'del(.cli) + $q' <<<"$row")
 "
-  done < <(jq -c '.accounts[].sessions[] | select(.state != "running" and .state != "done")
+  done < <(jq -c --argjson z "$(sleep_session_map)" '.accounts[].sessions[] | select(.state != "running" and .state != "done" and $z[.id] == null)
       | {id, title: (.title // "" | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:80]), folder, waitingMin: .idleMin, cli: (.cli | last // "")}' <<<"$snap")
   out="$(printf '%s' "$rows" | jq -sc 'sort_by(-(.waitingMin // 0)) | {questions: ., waitingHours: (([.[].waitingMin // 0] | add // 0) / 6 | floor / 10)}' | af_mask)" || die "Could not build the list"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"
