@@ -75,6 +75,8 @@ enum Policy {
              todoEn: "Resolve the review first.", todoDe: "Erst das Review klären."),
         Code(code: "approval.missing", stage: "approval", source: "team", en: "Not enough approvals.", de: "Zu wenige Freigaben.",
              todoEn: "Ask a teammate to approve.", todoDe: "Jemanden im Team um Freigabe bitten."),
+        Code(code: "approval.groups", stage: "approval", source: "team", en: "The approvals do not come from enough groups.", de: "Die Freigaben kommen nicht aus genug Gruppen.",
+             todoEn: "Ask someone from another group of approverGroups to approve.", todoDe: "Jemanden aus einer anderen Gruppe von approverGroups um Freigabe bitten."),
         Code(code: "ticket.missing", stage: "ticket", source: "team", en: "No ticket named in the change.", de: "Keine Ticketnummer in der Änderung.",
              todoEn: "Name the ticket (like OPS-123) in the commit or pull request.", todoDe: "Das Ticket (z. B. OPS-123) im Commit oder Pull Request nennen."),
         Code(code: "check.failed", stage: "", source: "app", en: "A check could not be made, so nothing goes ahead.", de: "Eine Prüfung ließ sich nicht durchführen, deshalb geht nichts weiter.",
@@ -106,6 +108,9 @@ enum Policy {
         var windowOpen = true, hoursOpen = true, previewWindow = false
         var need = 0, previewNeed = 0, rollbackNeed = 0, bulkNeed = 0
         var have = 0
+        /// approvalsFromGroups: approvals from this many different groups of approverGroups (production deploys), and how
+        /// many groups the approvals that count cover.
+        var groupsNeed = 0, groupsHave = 0
         var approvalsUnreadable = false, approvalsBlocked = false
         var ticketRequired = false, ticketPresent = false
         /// Rules lifted by an exception that is valid now (window, hours, ticket).
@@ -173,8 +178,8 @@ enum Policy {
             case "approval":
                 let need: Int
                 switch k {
-                case .deploy: need = f.need
-                case .bulk: need = max(f.need, f.bulkNeed)
+                case .deploy: need = max(f.need, f.groupsNeed)
+                case .bulk: need = max(f.need, f.bulkNeed, f.groupsNeed)
                 case .preview: need = f.previewNeed
                 case .rollback: need = f.rollbackNeed
                 case .cancel: need = 0
@@ -183,6 +188,7 @@ enum Policy {
                 if f.approvalsUnreadable { add("approval.unreadable") }
                 else if f.approvalsBlocked { add("approval.blocked") }
                 else if f.have < need { add("approval.missing") }
+                else if ships, f.groupsHave < f.groupsNeed { add("approval.groups") }
             case "ticket":
                 if ships, f.ticketRequired, !f.ticketPresent, !f.excepted.contains("ticket") { add("ticket.missing") }
             default: break
@@ -334,11 +340,16 @@ enum Policy {
             if TeamRules.activeFreeze(r.freeze, now: c.now) != nil { f.freeze = true }
             if let w = r.window, !w.isEmpty { f.windowOpen = TeamRules.windowOpen(w, now: c.now, local: c.local) }
             if let h = r.phoneHours, !h.isEmpty, !TeamRules.windowOpen(h, now: c.now, local: c.local) { f.hoursOpen = false }
-            f.need = m.approvals(team: r.approvals)
+            // As the CLI (team_gate): approvalsByDay and iphone.approvals raise it, and each group of approvalsFromGroups
+            // needs one approval, so it needs at least that many.
+            f.need = m.approvals(team: max(TeamRules.approvalsNeeded(r, now: c.now, onPhone: true), r.approvalsFromGroups))
+            f.groupsNeed = r.approvalsFromGroups
             switch c.approvals {
             case nil, .unreadable?: f.approvalsUnreadable = true
             case .found(let all)?:
-                f.have = TeamRules.expire(all, validHours: r.approvalsValidHours, now: c.now).have.count
+                let have = TeamRules.expire(all, validHours: r.approvalsValidHours, now: c.now).have
+                f.have = have.count
+                if r.approvalsFromGroups > 0 { f.groupsHave = TeamRules.groupsCovered(have, groups: r.approverGroups).count }
                 f.approvalsBlocked = r.blockOnChangesRequested && !c.changesRequested.isEmpty
             }
         }
@@ -371,7 +382,8 @@ enum Policy {
             ("hoursOpen", f.hoursOpen, true), ("previewWindow", f.previewWindow, false), ("approvalsUnreadable", f.approvalsUnreadable, false),
             ("approvalsBlocked", f.approvalsBlocked, false), ("ticketRequired", f.ticketRequired, false), ("ticketPresent", f.ticketPresent, false)]
         for (k, v, def) in flags where v != def { o[k] = v }
-        let nums: [(String, Int)] = [("need", f.need), ("previewNeed", f.previewNeed), ("rollbackNeed", f.rollbackNeed), ("bulkNeed", f.bulkNeed), ("have", f.have)]
+        let nums: [(String, Int)] = [("need", f.need), ("previewNeed", f.previewNeed), ("rollbackNeed", f.rollbackNeed), ("bulkNeed", f.bulkNeed), ("have", f.have),
+                                     ("groupsNeed", f.groupsNeed), ("groupsHave", f.groupsHave)]
         for (k, v) in nums where v != 0 { o[k] = v }
         if let m = f.mdmBulkMax { o["mdmBulkMax"] = m }
         if let m = f.bulkMax { o["bulkMax"] = m }
@@ -385,7 +397,7 @@ enum Policy {
         var f = Facts()
         let known: Set<String> = ["kind", "count", "passcode", "auditUnwritable", "mdmViewer", "mdmDeployOff", "mdmRollbackOff", "mdmBlocked", "mdmBulkMax",
                                   "observer", "loginUnknown", "fileProblems", "teamStale", "phoneOff", "rollbackAllowed", "bulkMax", "freeze",
-                                  "windowOpen", "hoursOpen", "previewWindow", "need", "previewNeed", "rollbackNeed", "bulkNeed", "have",
+                                  "windowOpen", "hoursOpen", "previewWindow", "need", "previewNeed", "rollbackNeed", "bulkNeed", "have", "groupsNeed", "groupsHave",
                                   "approvalsUnreadable", "approvalsBlocked", "ticketRequired", "ticketPresent", "excepted", "failed"]
         guard Set(o.keys).isSubset(of: known), let k = (o["kind"] as? String).flatMap(Kind.init) else { return nil }
         f.kind = k
@@ -401,6 +413,7 @@ enum Policy {
         f.rollbackAllowed = b("rollbackAllowed", true); f.bulkMax = o["bulkMax"] as? Int
         f.freeze = b("freeze", false); f.windowOpen = b("windowOpen", true); f.hoursOpen = b("hoursOpen", true); f.previewWindow = b("previewWindow", false)
         f.need = n("need"); f.previewNeed = n("previewNeed"); f.rollbackNeed = n("rollbackNeed"); f.bulkNeed = n("bulkNeed"); f.have = n("have")
+        f.groupsNeed = n("groupsNeed"); f.groupsHave = n("groupsHave")
         f.approvalsUnreadable = b("approvalsUnreadable", false); f.approvalsBlocked = b("approvalsBlocked", false)
         f.ticketRequired = b("ticketRequired", false); f.ticketPresent = b("ticketPresent", false)
         f.excepted = o["excepted"] as? [String] ?? []; f.failed = o["failed"] as? [String] ?? []
@@ -439,6 +452,7 @@ enum Policy {
         }
         if let r {
             add("team", "approvals: \(r.approvals)", "Freigaben: \(r.approvals)")
+            if r.approvalsFromGroups > 0 { add("team", "approvals from \(r.approvalsFromGroups) groups", "Freigaben aus \(r.approvalsFromGroups) Gruppen") }
             if let h = r.approvalsValidHours { add("team", "approvals count for \(h) h", "Freigaben gelten \(h) h") }
             if !r.freeze.isEmpty { add("team", "freezes: \(r.freeze.map { "\($0.from)–\($0.to)" }.joined(separator: ", "))", "Freezes: \(r.freeze.map { "\($0.from)–\($0.to)" }.joined(separator: ", "))") }
             if let w = r.window, !w.isEmpty { let s = w.map(TeamRules.says).joined(separator: "; "); add("team", "window: \(s)", "Fenster: \(s)") }

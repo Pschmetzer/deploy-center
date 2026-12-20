@@ -39,6 +39,7 @@ hours.outside|window|team|Outside the hours for deploys from the iPhone.|Wait fo
 approval.unreadable|approval|team|The approvals could not be checked.|Check the connection and the GitHub token, then try again.
 approval.blocked|approval|team|Changes were requested.|Resolve the review first.
 approval.missing|approval|team|Not enough approvals.|Ask a teammate to approve.
+approval.groups|approval|team|The approvals do not come from enough groups.|Ask someone from another group of approverGroups to approve.
 ticket.missing|ticket|team|No ticket named in the change.|Name the ticket (like OPS-123) in the commit or pull request.
 check.failed||app|A check could not be made, so nothing goes ahead.|Try again; if it stays, send the diagnostics to your admin.'
 
@@ -50,7 +51,7 @@ policy_codes_json() {
 POLICY_DECIDE_JQ='
 def known: ["kind","count","passcode","auditUnwritable","mdmViewer","mdmDeployOff","mdmRollbackOff","mdmBlocked","mdmBulkMax","observer","loginUnknown",
   "fileProblems","teamStale","phoneOff","rollbackAllowed","bulkMax","freeze","windowOpen","hoursOpen","previewWindow","need","previewNeed",
-  "rollbackNeed","bulkNeed","have","approvalsUnreadable","approvalsBlocked","ticketRequired","ticketPresent","excepted","failed"];
+  "rollbackNeed","bulkNeed","have","groupsNeed","groupsHave","approvalsUnreadable","approvalsBlocked","ticketRequired","ticketPresent","excepted","failed"];
 def decide:
   if (type != "object") or ((keys - known) | length > 0) or ((.kind // "") | IN("deploy","preview","rollback","cancel","bulk") | not)
   then error("facts: unknown key or kind") else . end
@@ -78,10 +79,11 @@ def decide:
           (if ($ships or ($k == "preview" and $f.previewWindow)) and $f.windowOpen == false and ($ex | index("window") | not) then "window.closed" else empty end),
           (if $ships and $f.hoursOpen == false and ($ex | index("hours") | not) then "hours.outside" else empty end)
         elif $s == "approval" then
-          ({deploy:($f.need // 0), bulk:([($f.need // 0), ($f.bulkNeed // 0)] | max), preview:($f.previewNeed // 0),
-            rollback:($f.rollbackNeed // 0), cancel:0}[$k]) as $need
+          ({deploy:([($f.need // 0), ($f.groupsNeed // 0)] | max), bulk:([($f.need // 0), ($f.bulkNeed // 0), ($f.groupsNeed // 0)] | max),
+            preview:($f.previewNeed // 0), rollback:($f.rollbackNeed // 0), cancel:0}[$k]) as $need
           | if $need <= 0 then empty elif $f.approvalsUnreadable then "approval.unreadable" elif $f.approvalsBlocked then "approval.blocked"
-            elif ($f.have // 0) < $need then "approval.missing" else empty end
+            elif ($f.have // 0) < $need then "approval.missing"
+            elif $ships and ($f.groupsHave // 0) < ($f.groupsNeed // 0) then "approval.groups" else empty end
         elif $s == "ticket" then (if $ships and $f.ticketRequired and ($f.ticketPresent | not) and ($ex | index("ticket") | not) then "ticket.missing" else empty end)
         else empty end ]
   | reduce .[] as $c ([]; if index($c) then . else . + [$c] end)
@@ -164,6 +166,7 @@ policy_explain() {
        observer:((.readonly.source // "") == "team" and ((.readonly.from // "") | startswith("observers in"))),
        loginUnknown:((.readonly.source // "") == "team" and ((.readonly.from // "") | startswith("observers listed"))),
        need:(.projects[$p].approvals.value // 0 | if type == "number" then . else 0 end),
+       groupsNeed:(.projects[$p].approvalsFromGroups.value // 0 | if type == "number" then . else 0 end),
        fileProblems:((.projects[$p].approvals.value // 0 | type) != "number"),
        previewNeed:$x.previewApprovals, previewWindow:$x.previewWindow, rollbackAllowed:$x.rollbackAllow, rollbackNeed:$x.rollbackApprovals,
        bulkNeed:$x.bulkApprovals, ticketRequired:$x.requireTicket, excepted:$x.excepted}
@@ -186,9 +189,10 @@ policy_explain() {
   ticket="${ticket:-${DEPLOYS_TICKET:-}}"   # deploys reads --ticket itself (lib/x-change.sh) and hands it over
   [ -z "$ticket" ] || facts="$(jq -c --argjson t "$(policy_has_ticket "$ticket")" '.ticketPresent = $t' <<< "$facts")"
   # Approvals: asked of GitHub as `deploys team ask` does, unless --offline (then they count as not checked).
-  if [ "$(jq -r --arg k "$kind" '{deploy:.need, bulk:([.need, .bulkNeed] | max), preview:.previewNeed, rollback:.rollbackNeed, cancel:0}[$k]' <<< "$facts")" -gt 0 ]; then
+  if [ "$(jq -r --arg k "$kind" '{deploy:([.need, .groupsNeed] | max), bulk:([.need, .bulkNeed, .groupsNeed] | max), preview:.previewNeed, rollback:.rollbackNeed, cancel:0}[$k]' <<< "$facts")" -gt 0 ]; then
     if [ -z "$offline" ] && a="$(team_ask "$p" 1 2>/dev/null)" && [ -n "$a" ]; then
-      facts="$(jq -c --argjson a "$a" '.have = ($a.have // [] | length) | .approvalsBlocked = (($a.changesRequested // []) | length > 0)' <<< "$facts")"
+      facts="$(jq -c --argjson a "$a" '.have = ($a.have // [] | length) | .approvalsBlocked = (($a.changesRequested // []) | length > 0)
+        | .groupsHave = ($a.groups.have // [] | length)' <<< "$facts")"
     else facts="$(jq -c '.approvalsUnreadable = true' <<< "$facts")"; fi
   fi
   local d; d="$(policy_decide_facts <<< "$facts")" || die "The decision could not be made for $p"

@@ -84,6 +84,7 @@ Die Codes bleiben stabil: Audit-Log, Support und Skripte nutzen sie. `deploys po
 | `approval.unreadable` | approval | team | Die Freigaben ließen sich nicht prüfen. | Verbindung und GitHub-Token prüfen, dann erneut versuchen. |
 | `approval.blocked` | approval | team | Es wurden Änderungen angefordert. | Erst das Review klären. |
 | `approval.missing` | approval | team | Zu wenige Freigaben. | Jemanden im Team um Freigabe bitten. |
+| `approval.groups` | approval | team | Die Freigaben kommen nicht aus genug Gruppen. | Jemanden aus einer anderen Gruppe von approverGroups um Freigabe bitten. |
 | `ticket.missing` | ticket | team | Keine Ticketnummer in der Änderung. | Das Ticket (z. B. OPS-123) im Commit oder Pull Request nennen. |
 | `check.failed` | (jede) | app | Eine Prüfung ließ sich nicht durchführen, deshalb geht nichts weiter. | Erneut versuchen; bleibt es, die Diagnose an den Admin schicken. |
 

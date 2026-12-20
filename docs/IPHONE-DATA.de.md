@@ -62,9 +62,14 @@ nur nach einem Tipp und Face ID (oder dem Gerätecode); `ios/Tests/check-securit
 | `GET` | api.github.com | `/repos/{}/compare/{}...{}` | die Commits, die seit dem Live-Stand warten | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/pulls` | der Pull Request eines Commits | - |
 | `GET` | api.github.com | `/repos/{}/pulls` | offene Pull Requests des Branches | - |
-| `GET` | api.github.com | `/repos/{}/contents/{}` | die deploy-center.json des Repos: Runbook-, Monitoring- und Vorfall-Links, Schweregrade | - |
+| `GET` | api.github.com | `/repos/{}/contents/{}` | die deploy-center.json des Repos: Teamregeln, vor einem Deploy geprüft, Runbook-, Monitoring- und Vorfall-Links, Schweregrade | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/check-runs` | CI-Checks | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/status` | Commit-Status | - |
+| `GET` | api.github.com | `/repos/{}/pulls/{}/reviews` | die Reviews der Pull Requests des Commits, vor einem Produktions-Deploy (Freigaben, verlangte Änderungen) | - |
+| `GET` | api.github.com | `/repos/{}/issues` | offene Issues, die den Commit nennen, wegen ihrer deploy-approved-by:-Labels | - |
+| `GET` | api.github.com | `/repos/{}/issues/{}/events` | wer ein deploy-approved-by:-Label gesetzt hat | - |
+| `GET` | api.github.com | `/repos/{}/collaborators/{}/permission` | ob jemand, der freigibt, pushen darf (nur dann zählt es) | - |
+| `GET` | api.github.com | `/orgs/{}/members/{}` | ob die Person eines Labels Mitglied ist (nur mit membersOnly) | - |
 
 Die vollständige Antwort auf „was kann die App ändern“: einen Deploy starten, abbrechen und zurückrollen, einen
 Render-Dienst pausieren, fortsetzen und neu starten, und Renders Auto-Deploy schalten. Sie kann keine Projekte anlegen

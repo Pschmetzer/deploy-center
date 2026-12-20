@@ -128,8 +128,13 @@ struct DeployQuestions: ViewModifier {
         let p = asks.deploy
         // Already on the newest commit: say so, as the Mac app does; a build changes nothing and costs minutes.
         let nothingNew = p?.upToDate ?? false
-        let lines = p.map { Self.noted($0.deploySummary).components(separatedBy: "\n") } ?? []
-        let longDeploy = !nothingNew && lines.count > Self.dialogLines
+        // The deploy gate's lock (team rules, approvals), shown before the tap: a deploy it refuses has no button to Face ID.
+        let locked = p.flatMap { store.gateLocks[$0.key] }
+        let lockLines = locked?.lines ?? []
+        let summary = p.map { Self.noted($0.deploySummary).components(separatedBy: "\n") } ?? []
+        // Dialog or sheet by the summary alone: a lock that arrives while the question is open must not switch (and close) it.
+        let longDeploy = !nothingNew && summary.count > Self.dialogLines
+        let lines = summary + lockLines
         let all = asks.deployAll ?? []
         // Projects already on their newest commit are skipped: a build would change nothing.
         let fresh = all.filter { !$0.upToDate }, skipped = all.count - fresh.count
@@ -137,19 +142,26 @@ struct DeployQuestions: ViewModifier {
         content
             .ask(nothingNew ? L("Nothing new to deploy", "Nichts Neues zu deployen") : L("Deploy \(p?.shownName ?? "")?", "\(p?.shownName ?? "") deployen?"),
                  isPresented: Binding(get: { asks.deploy != nil && !longDeploy }, set: { if !$0 { asks.deploy = nil } }), presenting: p) { p in
-                Button(nothingNew ? L("Build anyway with \(store.unlockName)", "Mit \(store.unlockName) trotzdem bauen") : L("Deploy with \(store.unlockName)", "Mit \(store.unlockName) deployen")) { Task { await store.deploy(p) } }
+                if locked == nil {
+                    Button(nothingNew ? L("Build anyway with \(store.unlockName)", "Mit \(store.unlockName) trotzdem bauen") : L("Deploy with \(store.unlockName)", "Mit \(store.unlockName) deployen")) { Task { await store.deploy(p) } }
+                }
                 // The usual reason for building the same commit again on Render: a stale build cache.
-                if nothingNew && p.provider == .render {
+                if nothingNew && p.provider == .render && locked == nil {
                     Button(L("Build without cache with \(store.unlockName)", "Mit \(store.unlockName) ohne Build-Cache bauen")) { Task { await store.deploy(p, clearCache: true) } }
                 }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             } message: { p in
                 if nothingNew {
-                    Text(L("\(p.shownName) is already on the newest commit. A new build uses build minutes and changes nothing that is live.",
-                           "\(p.shownName) ist schon auf dem neuesten Stand. Ein neuer Build verbraucht Build-Minuten und ändert nichts am Live-Stand."))
+                    Text(([L("\(p.shownName) is already on the newest commit. A new build uses build minutes and changes nothing that is live.",
+                             "\(p.shownName) ist schon auf dem neuesten Stand. Ein neuer Build verbraucht Build-Minuten und ändert nichts am Live-Stand.")]
+                          + lockLines).joined(separator: "\n"))
                 } else {
-                    Text(Self.noted(p.deploySummary))
+                    Text(([Self.noted(p.deploySummary)] + lockLines).joined(separator: "\n"))
                 }
+            }
+            // The gate asked when the question opens (reads only): the lock shows before the tap.
+            .onChange(of: asks.deploy?.key) { _, key in
+                if key != nil, let p = asks.deploy { Task { await store.precheckDeploy(p) } }
             }
             // Many hints: every one readable before Face ID, in a sheet that scrolls.
             .sheet(isPresented: Binding(get: { asks.deploy != nil && longDeploy }, set: { if !$0 { asks.deploy = nil } })) {

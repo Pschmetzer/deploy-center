@@ -134,8 +134,8 @@ false` or missing approvals. A project's keys replace the top's one by one. A te
 }
 ```
 
-The iPhone app decides with these rules (`ios/App/TeamRules.swift`, the same test cases as the CLI) once it reads the file
-from GitHub, which it does not do yet; its role and the MDM's limits apply already.
+The iPhone app decides with these rules (`ios/App/TeamRules.swift`, the same test cases as the CLI): it reads the file from
+GitHub before every production deploy, bulk deploy and rollback (`ios/App/DeployGate.swift`); its role and the MDM's limits apply too.
 Deploys on a Mac do not read the key; `deploys team validate` and the schema check it, and `deploys team ask` shows it.
 In `overrides.json` this Mac can only tighten it: turn phone deploys or rollbacks off and ask for biometrics, never the
 reverse, and it cannot change the hours, `maxBulk` or `breakGlassPerDay`.
@@ -237,7 +237,7 @@ shows what the change does for which project.
 
 | Rule | Mac (`deploys`, app) | iPhone app |
 | --- | --- | --- |
-| `approvals`, `approvalsValidHours`, `blockOnChangesRequested` | yes | yes |
+| `approvals`, `approvalsValidHours`, `blockOnChangesRequested`, `approvalsFromGroups`, `dismissStale`, `membersOnly` | yes | yes |
 | `freeze`, `window` | yes | yes |
 | `observers` | yes | yes (needs a GitHub token to know the login) |
 | `iphone.allowDeploy`, `iphone.hours` | no | yes |
@@ -252,8 +252,8 @@ shows what the change does for which project.
 
 The iPhone app's GitHub key only reads, and the app never writes a review. Approving is a review on GitHub, in GitHub's
 own app or page. `deploys team ask` gives the text to ask with (never with a key in it); the app has no button for it
-yet. `deploys deploy` checks the approvals; the iPhone app's Deploy button does not apply them yet (see
-[COMPLIANCE.md](COMPLIANCE.md)). Cancelling a running build never needs an approval: it is how a wrong deploy is
+yet. `deploys deploy` checks the approvals, and so does the iPhone app before Face ID: the reviews and labels of the
+commit that would go live, and only that commit is deployed (see [COMPLIANCE.md](COMPLIANCE.md)). Cancelling a running build never needs an approval: it is how a wrong deploy is
 stopped. A rollback needs one only when `rollbackPolicy` asks for it.
 
 ## 2. Observer mode
@@ -370,7 +370,7 @@ alone) is an error in the file. Logins match in any case; a GitHub team (`@org/t
 `overrides.json` on your Mac can raise `approvalsFromGroups`, never lower it, and cannot bring its own groups. A file
 that asks for more groups than it names can never be met: the deploy stays shut until the file is fixed, and
 `--force` does not get past a broken file. Otherwise `--force "reason"` goes past a missing group; the team journal names the groups that approved. `deploys team ask --json` has
-`groups` (`need`, `have`, `missing`), and the iPhone app refuses the same deploy (`approvals.groups`).
+`groups` (`need`, `have`, `missing`), and the iPhone app refuses the same deploy (`approval.groups`, [POLICY.md](POLICY.md)).
 
 ### Changes requested hold a deploy back
 
@@ -680,7 +680,7 @@ and ISO 27001:2022 controls it helps with. It is a help for an audit, not a cert
 | Production deploys with a recorded approval | every production deploy of a project that needs approvals has an approval or a `--force` in the team journal near it (15 minutes before to 5 after) |
 
 The last one finds deploys that went around the rule: from a Mac without the team config, from the host's dashboard,
-or from the iPhone app (which does not check approvals yet). It exits `1` when a control fails, so a CI job can hold on
+or from an iPhone app older than the one that checks approvals. It exits `1` when a control fails, so a CI job can hold on
 it; `--exit-zero` reports only. Nothing is asked of GitHub: the team config is read from its cache.
 
 `deploys compliance evidence --dir <new folder>` writes what an auditor asks for into a new folder (0700, files 0600):

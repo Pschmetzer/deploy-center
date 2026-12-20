@@ -121,9 +121,13 @@ Mit einer `deploy-center.json`, die `approvals` setzt:
 - listen `deploys compliance` und `deploys audit gaps` Produktions-Deploys ohne Freigabe in ihrer Nähe, etwa eines aus
   dem Dashboard des Hosts.
 
-Die iPhone-App hat dieselben Regeln als getesteten Code, ihr Deploy-Knopf wendet sie aber noch nicht an und nagelt den
-freigegebenen Commit nicht fest. Wo Freigaben Pflicht sind, Produktion vom Mac oder aus CI deployen oder Deploys vom Handy per verwalteter
-Konfiguration abschalten (`allowDeployFromPhone: false`) ([MDM.de.md](MDM.de.md)).
+Die iPhone-App wendet dieselben Regeln vor Face ID an (`approvals`, `approvalsValidHours`, `blockOnChangesRequested`,
+`approvalsFromGroups`, `approvalsByDay`, `iphone.approvals`): Sie liest die Reviews und Labels des Commits, der live
+gehen würde, und deployt genau diesen Commit. Ist GitHub nicht lesbar, lehnt sie ab, nie „freigegeben“; jede Ablehnung
+steht mit ihrem Code im Audit-Log des iPhones ([POLICY.de.md](POLICY.de.md)). Ein `--force` hat sie nicht.
+`requireCodeOwner`, `hotfixApprovals`, `approvalComment`, `sensitivePaths`, `requireSignedCommits` und `cooldownMinutes`
+wendet sie noch nicht an: Wo ein Team sich darauf stützt, Produktion vom Mac oder aus CI deployen oder Deploys vom Handy
+per verwalteter Konfiguration abschalten (`allowDeployFromPhone: false`) ([MDM.de.md](MDM.de.md)).
 
 Nachweise: das Team-Journal (`approved`, `forced`, `asked`), `deploys audit export`, `deploys compliance evidence`.
 

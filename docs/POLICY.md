@@ -84,6 +84,7 @@ The codes are stable: the audit log, support and scripts use them. `deploys poli
 | `approval.unreadable` | approval | team | The approvals could not be checked. | Check the connection and the GitHub token, then try again. |
 | `approval.blocked` | approval | team | Changes were requested. | Resolve the review first. |
 | `approval.missing` | approval | team | Not enough approvals. | Ask a teammate to approve. |
+| `approval.groups` | approval | team | The approvals do not come from enough groups. | Ask someone from another group of approverGroups to approve. |
 | `ticket.missing` | ticket | team | No ticket named in the change. | Name the ticket (like OPS-123) in the commit or pull request. |
 | `check.failed` | (any) | app | A check could not be made, so nothing goes ahead. | Try again; if it stays, send the diagnostics to your admin. |
 

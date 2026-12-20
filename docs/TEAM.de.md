@@ -139,8 +139,8 @@ Schlüssel eines Projekts ersetzen die der obersten Ebene einzeln. Ein Team mit 
 }
 ```
 
-Die iPhone-App entscheidet nach diesen Regeln (`ios/App/TeamRules.swift`, dieselben Testfälle wie die CLI), sobald sie die
-Datei von GitHub liest, was sie noch nicht tut; ihre Rolle und die Grenzen des MDM gelten schon.
+Die iPhone-App entscheidet nach diesen Regeln (`ios/App/TeamRules.swift`, dieselben Testfälle wie die CLI): Sie liest die
+Datei vor jedem Produktions-Deploy, Sammel-Deploy und Rollback von GitHub (`ios/App/DeployGate.swift`); ihre Rolle und die Grenzen des MDM gelten auch.
 Deploys am Mac lesen den Schlüssel nicht; `deploys team validate` und das Schema prüfen ihn, und `deploys team ask` zeigt
 ihn. In `overrides.json` kann dieser Mac nur verschärfen: Deploys oder Rollbacks vom Handy abschalten und Biometrie
 verlangen, nie umgekehrt, und Zeiten, `maxBulk` oder `breakGlassPerDay` nicht ändern.
@@ -242,7 +242,7 @@ zeigt, was die Änderung für welches Projekt bedeutet.
 
 | Regel | Mac (`deploys`, App) | iPhone-App |
 | --- | --- | --- |
-| `approvals`, `approvalsValidHours`, `blockOnChangesRequested` | ja | ja |
+| `approvals`, `approvalsValidHours`, `blockOnChangesRequested`, `approvalsFromGroups`, `dismissStale`, `membersOnly` | ja | ja |
 | `freeze`, `window` | ja | ja |
 | `observers` | ja | ja (braucht einen GitHub-Token für den Login) |
 | `iphone.allowDeploy`, `iphone.hours` | nein | ja |
@@ -257,8 +257,8 @@ zeigt, was die Änderung für welches Projekt bedeutet.
 
 Der GitHub-Schlüssel der iPhone-App liest nur, und die App schreibt nie ein Review. Freigeben ist ein Review auf GitHub:
 in GitHubs eigener App oder Seite. Den Text zum Anfragen gibt `deploys team ask` (nie mit einem Schlüssel darin); die
-App hat dafür noch keinen Knopf. Die Freigaben prüft `deploys deploy`; der Deploy-Knopf der iPhone-App wendet sie noch
-nicht an (siehe [COMPLIANCE.de.md](COMPLIANCE.de.md)). Einen laufenden Build abzubrechen braucht nie eine Freigabe: So
+App hat dafür noch keinen Knopf. Die Freigaben prüft `deploys deploy`, und die iPhone-App vor Face ID ebenso: die Reviews
+und Labels des Commits, der live gehen würde, und nur dieser Commit wird deployt (siehe [COMPLIANCE.de.md](COMPLIANCE.de.md)). Einen laufenden Build abzubrechen braucht nie eine Freigabe: So
 wird ein falsches Deploy gestoppt. Ein Rollback braucht eine nur, wenn `rollbackPolicy` sie verlangt.
 
 ## 2. Beobachter-Modus
@@ -377,7 +377,7 @@ und keine eigenen Gruppen mitbringen. Eine Datei, die mehr Gruppen verlangt, als
 Deploy bleibt zu, bis die Datei behoben ist, und `--force` kommt an einer kaputten Datei nicht vorbei. Sonst geht
 `--force "Grund"` über eine fehlende Gruppe hinweg; das Team-Journal nennt die Gruppen,
 die freigegeben haben. `deploys team ask --json` hat `groups` (`need`, `have`, `missing`), und die iPhone-App lehnt
-dasselbe Deploy ab (`approvals.groups`).
+dasselbe Deploy ab (`approval.groups`, [POLICY.de.md](POLICY.de.md)).
 
 ### Angeforderte Änderungen halten ein Deploy auf
 
@@ -701,7 +701,7 @@ mit den SOC-2- und ISO-27001:2022-Kontrollen, bei denen sie hilft. Eine Hilfe f�
 | Produktions-Deploys mit Freigabe-Nachweis | jeder Produktions-Deploy eines Projekts mit Freigabepflicht hat eine Freigabe oder ein `--force` im Team-Journal in seiner Nähe (15 Minuten davor bis 5 danach) |
 
 Die letzte findet Deploys an der Regel vorbei: von einem Mac ohne Team-Konfiguration, aus dem Dashboard des Anbieters
-oder aus der iPhone-App (die Freigaben noch nicht prüft). Exit `1`, wenn eine Kontrolle fehlschlägt, damit ein CI-Job
+oder aus einer iPhone-App, die älter ist als die, die Freigaben prüft. Exit `1`, wenn eine Kontrolle fehlschlägt, damit ein CI-Job
 darauf halten kann; `--exit-zero` meldet nur. GitHub wird nicht gefragt: die Team-Konfiguration kommt aus dem Cache.
 
 `deploys compliance evidence --dir <neuer Ordner>` schreibt, was Prüfer fragen, in einen neuen Ordner (0700, Dateien

@@ -561,6 +561,9 @@ final class PhoneStore: ObservableObject {
     /// True while a Face ID question of a deploy is open: the app is inactive then, but nothing needs covering.
     @Published var authenticating = false
 
+    /// The last refusal of the deploy gate per project key (PhoneStoreGate.swift): the deploy question shows its lock.
+    @Published var gateLocks: [String: DeployGate.Outcome] = [:]
+
     var lockout = AuthLockout()
 
     func authenticate(_ reason: String) async -> Bool {
@@ -640,8 +643,22 @@ final class PhoneStore: ObservableObject {
         let todo = ps.filter { running[$0.key] == nil }
         guard !todo.isEmpty else { return }
         guard !refusedByRole(.bulkDeploy, bulk: todo.count) else { return }
+        var gates: [String: DeployGate.Outcome] = [:]
         if !demo {
             guard requireOnline() else { return }
+            // Each project's team rules and approvals (deploy-center.json), before the one Face ID question. One refused:
+            // none starts, so one tap never starts fewer projects than were confirmed.
+            var refused: [String] = []
+            for p in todo {
+                if let o = await passGate(p, .bulk, sha: p.foreignRepo ? nil : p.headSha, count: todo.count, quiet: true) { gates[p.key] = o }
+                else if let o = gateLocks[p.key] { refused.append(([p.shownName + ":"] + o.lines).joined(separator: "\n")) }
+            }
+            if !refused.isEmpty {
+                say(([L("Nothing was started: \(plural(refused.count, ("project", "Projekt"), ("projects", "Projekte"))) may not be deployed now.",
+                         "Es wurde nichts gestartet: \(plural(refused.count, ("project", "Projekt"), ("projects", "Projekte"))) dürfen gerade nicht deployt werden.")]
+                     + refused).joined(separator: "\n"), error: true)
+                return
+            }
             guard await authenticate(L("Deploy \(plural(todo.count, ("project", "Projekt"), ("projects", "Projekte")))", "\(plural(todo.count, ("project", "Projekt"), ("projects", "Projekte"))) deployen")) else { return }
             // Many at once: a second question, so that one tap and one glance cannot start a whole fleet.
             if BatchGuard.needsSecondConfirm(count: todo.count) {
@@ -651,8 +668,9 @@ final class PhoneStore: ObservableObject {
         // One Live Activity for the batch; each project still follows its own build.
         if todo.count > 1 { bundle(Set(todo.map(\.key)), title: L("Deploy all", "Alle deployen")) }
         batchHaptic = false; defer { batchHaptic = nil }
+        let gated = gates
         await withTaskGroup(of: Void.self) { g in
-            for p in todo { g.addTask { await self.deploy(p, authenticated: true) } }
+            for p in todo { g.addTask { await self.deploy(p, authenticated: true, gated: gated[p.key]) } }
         }
         // A deploy that never got as far as being followed counts as failed.
         for p in todo where batch?.result[p.key] == nil { batchEnded(p.key, ok: false) }
@@ -720,8 +738,9 @@ final class PhoneStore: ObservableObject {
         }
     }
 
-    /// `clearCache` (Render only): the build skips the build cache.
-    func deploy(_ p: PhoneProject, authenticated: Bool = false, clearCache: Bool = false) async {
+    /// `clearCache` (Render only): the build skips the build cache. `gated`: the gate's outcome when a bulk deploy already
+    /// asked it for this project (else it is asked here, before Face ID).
+    func deploy(_ p: PhoneProject, authenticated: Bool = false, clearCache: Bool = false, gated: DeployGate.Outcome? = nil) async {
         // Taken before Face ID: a second tap meanwhile must not start a second build.
         guard running[p.key] == nil else { return }
         guard !refusedByRole(.deploy, p) else { return }
@@ -733,6 +752,15 @@ final class PhoneStore: ObservableObject {
             await simulate(p, L("Deploy started (demo).", "Deploy gestartet (Demo)."), L("\(p.shownName) is live (demo).", "\(p.shownName) ist live (Demo).")); return
         }
         guard requireOnline() else { return }
+        // The team rules and approvals of deploy-center.json, before Face ID: a deploy that will be refused asks for nothing.
+        let pass: DeployGate.Outcome
+        if let gated { pass = gated } else {
+            guard let o = await passGate(p, .deploy, sha: p.foreignRepo ? nil : p.headSha) else { return }
+            pass = o
+        }
+        // Pinned: exactly the commit the gate checked (and that was approved) goes live, not a newer head.
+        var target = p
+        if let sha = pass.sha { target.headSha = sha }
         if !authenticated { guard await authenticate(L("Deploy \(p.shownName)", "\(p.shownName) deployen")) else { return } }
         guard await waitOutUndo(p) else { return }
         // "Deploy all" vibrates once for the batch, not once per project.
@@ -743,8 +771,8 @@ final class PhoneStore: ObservableObject {
         do {
             let id: String
             switch p.provider {
-            case .vercel: id = try await vercel().deploy(p)
-            case .render: id = try await Render(key: token(.render) ?? "").deploy(p, clearCache: clearCache)
+            case .vercel: id = try await vercel().deploy(target)
+            case .render: id = try await Render(key: token(.render) ?? "").deploy(target, clearCache: clearCache)
             }
             say(L("Deploy of \(p.shownName) started.", "Deploy von \(p.shownName) gestartet."))
             IncidentStore.record(.redeploy, project: p.key, text: L("Started from the iPhone", "Vom iPhone gestartet"))
@@ -812,6 +840,8 @@ final class PhoneStore: ObservableObject {
         guard !refusedByRole(.cancel, p) else { return }
         if demo { say(L("Build of \(p.shownName) canceled (demo).", "Build von \(p.shownName) abgebrochen (Demo).")); return }
         guard requireOnline() else { return }
+        // Policy: a cancel only stops something, so only the device, the role and observers can hold it back (no request).
+        guard await passGate(p, .cancel, sha: nil) != nil else { return }
         guard await authenticate(L("Cancel the build of \(p.shownName)", "Build von \(p.shownName) abbrechen")) else { return }
         // Marked before the cancel goes out: the followed deploy may see "canceled" before this call returns.
         let followed = running[p.key] != nil
@@ -848,6 +878,8 @@ final class PhoneStore: ObservableObject {
             await simulate(p, L("Rolling back (demo).", "Wird zurückgerollt (Demo)."), L("Rolled back (demo).", "Zurückgerollt (Demo).")); return
         }
         guard requireOnline() else { return }
+        // rollbackPolicy of deploy-center.json (off, or approvals of the commit it goes back to), before Face ID.
+        guard await passGate(p, .rollback, sha: target.sha, message: target.title) != nil else { return }
         guard await authenticate(L("Roll back \(p.shownName)", "\(p.shownName) zurückrollen")) else { return }
         guard await waitOutUndo(p) else { return }
         Haptics.play(.rollback)
