@@ -10,11 +10,14 @@ struct AskSheet: View {
     /// The projects, all of them (no "and 7 more").
     let names: [String]
     let confirm: String
+    /// false: the question only explains (a lock holds the action back): no button to Face ID.
+    let canConfirm: Bool
     let onConfirm: () -> Void
     let onCancel: () -> Void
 
-    init(title: String, lines: [String], names: [String], confirm: String, onConfirm: @escaping () -> Void, cancel: @escaping () -> Void) {
-        self.title = title; self.lines = lines; self.names = names; self.confirm = confirm
+    init(title: String, lines: [String], names: [String], confirm: String, canConfirm: Bool = true,
+         onConfirm: @escaping () -> Void, cancel: @escaping () -> Void) {
+        self.title = title; self.lines = lines; self.names = names; self.confirm = confirm; self.canConfirm = canConfirm
         self.onConfirm = onConfirm; self.onCancel = cancel
     }
 
@@ -40,9 +43,11 @@ struct AskSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Cancel", "Abbrechen"), action: onCancel) } }
             .safeAreaInset(edge: .bottom) {
-                Button(action: onConfirm) { Text(confirm).frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
-                    .padding().background(.bar)
+                if canConfirm {
+                    Button(action: onConfirm) { Text(confirm).frame(maxWidth: .infinity) }
+                        .buttonStyle(.borderedProminent).controlSize(.large)
+                        .padding().background(.bar)
+                }
             }
         }
         .presentationDetents([.medium, .large])

@@ -44,7 +44,7 @@ mutant 'if k == .bulk, let m = f.mdmBulkMax, f.count > m' 'if k == .bulk, let m 
 mutant 'if f.observer { add("role.observer") }' 'if f.observer, ships { add("role.observer") }'
 mutant 'if ships, f.freeze { add("freeze.active") }' 'if k == .deploy, f.freeze { add("freeze.active") }'
 mutant '!f.windowOpen, !f.excepted.contains("window")' '!f.windowOpen, !f.excepted.contains("hours")'
-mutant 'case .bulk: need = max(f.need, f.bulkNeed)' 'case .bulk: need = f.need'
+mutant 'case .bulk: need = max(f.need, f.bulkNeed, f.groupsNeed)' 'case .bulk: need = max(f.need, f.groupsNeed)'
 mutant 'else if f.have < need { add("approval.missing") }' 'else if f.have + 1 < need { add("approval.missing") }'
 mutant 'if ships, f.ticketRequired, !f.ticketPresent' 'if k == .deploy, f.ticketRequired, !f.ticketPresent'
 if [ "$survived" -gt 0 ]; then echo "$survived mutant(s) survived or did not apply."; exit 1; fi

@@ -62,6 +62,7 @@ nur nach einem Tipp und Face ID (oder dem Gerätecode); `ios/Tests/check-securit
 | `GET` | api.github.com | `/repos/{}/compare/{}...{}` | die Commits, die seit dem Live-Stand warten | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/pulls` | der Pull Request eines Commits | - |
 | `GET` | api.github.com | `/repos/{}/pulls` | offene Pull Requests des Branches | - |
+| `GET` | api.github.com | `/repos/{}` | ob das Repository lesbar ist, wenn es keine deploy-center.json hat (sonst wäre ein privates „ohne Teamregeln“) | - |
 | `GET` | api.github.com | `/repos/{}/contents/{}` | die deploy-center.json des Repos: Teamregeln, vor einem Deploy geprüft, Runbook-, Monitoring- und Vorfall-Links, Schweregrade | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/check-runs` | CI-Checks | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/status` | Commit-Status | - |

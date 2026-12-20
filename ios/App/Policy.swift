@@ -358,6 +358,12 @@ enum Policy {
         f.previewNeed = x.previewApprovals; f.previewWindow = x.previewWindow
         f.rollbackAllowed = x.rollbackAllow; f.rollbackNeed = x.rollbackApprovals
         f.bulkMax = x.bulkMax; f.bulkNeed = x.bulkApprovals
+        // The file's "iphone" block (only this app reads it): allowRollback false and maxBulk tighten the same checks,
+        // never loosen them.
+        if let r = c.rules {
+            if !r.phoneRollback { f.rollbackAllowed = false }
+            if let m = r.phoneMaxBulk { f.bulkMax = min(m, f.bulkMax ?? m) }
+        }
         f.ticketRequired = x.requireTicket; f.ticketPresent = hasTicket(c.ticketText)
         f.excepted = excepted(x.exceptions, project: project, now: c.now)
         return f

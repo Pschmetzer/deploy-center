@@ -23,6 +23,12 @@ final class FakeGitHub: ApprovalSource, @unchecked Sendable {
         return answers[key] ?? .status(404)
     }
     func login() async -> GitHubAnswer { reply("user") }
+    /// Readable unless a test says otherwise.
+    func repository(repo: String) async -> GitHubAnswer {
+        let a = reply("repo \(repo)")
+        if case .status(404) = a, answers["repo \(repo)"] == nil { return .ok(["full_name": repo]) }
+        return a
+    }
     func contents(repo: String, name: String) async -> GitHubAnswer { reply("contents \(repo) \(name)") }
     func commitPulls(repo: String, sha: String) async -> GitHubAnswer { reply("pulls \(repo) \(sha)") }
     func reviews(repo: String, number: Int, page: Int) async -> GitHubAnswer { reply("reviews \(repo) \(number) \(page)") }
@@ -107,6 +113,8 @@ private func runApprovalFetchParseTests() {
                                      "author_association": "MEMBER"], ["state": "APPROVED"]] as [Any])
     check(rv == [TeamRules.Review(login: "dev-two", state: "APPROVED", commitID: "abc", submittedAt: "2026-12-18T08:00:00Z", url: nil, association: "MEMBER")],
           "gate parse: reviews, one without a user left out")
+    check(ApprovalFetch.reviews([["user": ["login": "dev-two"], "state": "APPROVED"], ["user": ["login": "dev-two"]]] as [Any]) == nil,
+          "gate parse: a review without a state is not left out (it could hide a newer change request)")
     let ev = ApprovalFetch.labelEvents([["event": "labeled", "label": ["name": "deploy-approved-by:dev-two"], "actor": ["login": "dev-two"], "created_at": "2026-12-18T09:00:00Z"],
                                         ["event": "commented", "actor": ["login": "dev-three"]]] as [Any])
     check(ev == [TeamRules.LabelEvent(label: "deploy-approved-by:dev-two", actor: "dev-two", createdAt: "2026-12-18T09:00:00Z")], "gate parse: only labeled events")
@@ -158,6 +166,8 @@ private func runApprovalFetchFailTests() {
     else { check(false, "gate fetch: an answer that is no list cannot be counted") }
     gh = github([("dev-two", "APPROVED", 1)], now: now); gh.answers["permission \(repo) dev-two"] = .status(500)
     check(read(gh).problem == .unreadable("permission of dev-two: HTTP 500"), "gate fetch: a permission that cannot be read is not \"may not push\"")
+    gh = github([("dev-two", "APPROVED", 1)], now: now); gh.answers["permission \(repo) dev-two"] = .status(403)
+    check(read(gh).problem == .unreadable("permission of dev-two: HTTP 403"), "gate fetch: 403 on the permission is not \"may not push\"")
     gh = github([("dev-two", "APPROVED", 1)], now: now); gh.answers["permission \(repo) dev-two"] = .status(404)
     got = read(gh)
     check(got.problem == nil && got.have.isEmpty, "gate fetch: 404 on the permission: no rights, no approval")
@@ -179,7 +189,10 @@ private func runApprovalFetchFailTests() {
     gh = FakeGitHub(); gh.teamFile(repo, #"{"approvals": 1}"#)
     check(file(gh) == .found(Data(#"{"approvals": 1}"#.utf8)), "gate team file: found")
     gh = FakeGitHub()
-    check(file(gh) == .none && gh.calls.count == 2, "gate team file: 404 for both names is none")
+    check(file(gh) == .none && gh.calls == ["contents \(repo) deploy-center.json", "contents \(repo) .deploy-center.json", "repo \(repo)"],
+          "gate team file: 404 for both names in a readable repository is none")
+    gh = FakeGitHub(); gh.answers["repo \(repo)"] = .status(404)
+    check(file(gh) == .unreadable("repository \(repo): HTTP 404"), "gate team file: a repository the token cannot see is not \"no file\"")
     gh = FakeGitHub(); gh.answers["contents \(repo) deploy-center.json"] = .offline
     check(file(gh) == .unreadable("offline"), "gate team file: offline is not \"no file\"")
     gh = FakeGitHub(); gh.answers["contents \(repo) .deploy-center.json"] = .status(403)
@@ -320,4 +333,19 @@ private func runDeployGateDecisionTests() {
     i.message = ""; i.team = .found(Data(#"{"requireTicket": true, "approvals": 1}"#.utf8))
     i.approvals = ApprovalFetch.Result(have: [TeamRules.Approval(user: "dev-two", via: "review on PR #7", url: nil, at: nil)], titles: ["Checkout (OPS-7)"])
     check(DeployGate.decide(i).allowed, "gate: the ticket in the pull request's title")
+    // requireTicket alone (no approvals): the titles are still read, and only then.
+    gh = github([], now: now, file: #"{"requireTicket": true}"#)
+    gh.answers["pulls \(repo) \(sha)"] = .ok([["number": 7, "title": "Checkout (OPS-7)", "head": ["sha": sha], "labels": [Any]()]] as [Any])
+    o = gate(gh)
+    check(o.allowed && !gh.calls.contains { $0.hasPrefix("reviews") }, "gate: requireTicket without approvals reads the pull request titles (\(o.decision.codes))")
+    gh.answers["pulls \(repo) \(sha)"] = .offline
+    check(gate(gh).decision.codes == ["ticket.missing"], "gate: titles not readable: the commit message alone decides")
+
+    // The file's "iphone" block tightens rollbacks and bulk deploys.
+    gh = github([], now: now, file: #"{"iphone": {"allowRollback": false}}"#)
+    check(gate(gh, .rollback).decision.codes == ["rollback.off"], "gate: iphone.allowRollback false refuses a rollback")
+    gh = github([], now: now, file: #"{"iphone": {"maxBulk": 1}, "bulkPolicy": {"max": 5}}"#)
+    check(gate(gh, .bulk, count: 2).decision.codes == ["bulk.max"] && gate(gh, .bulk, count: 1).allowed, "gate: iphone.maxBulk caps a bulk deploy")
+    gh = github([], now: now, file: #"{"iphone": {"maxBulk": 5}, "bulkPolicy": {"max": 2}}"#)
+    check(gate(gh, .bulk, count: 3).decision.codes == ["bulk.max"], "gate: iphone.maxBulk never loosens bulkPolicy max")
 }

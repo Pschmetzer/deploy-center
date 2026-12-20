@@ -12,6 +12,15 @@ enum GateCache {
     nonisolated(unsafe) static var login: (token: String, login: String)?
     /// A cached reading counts this long for a cancel; a deploy or rollback always reads again.
     static let maxAge: TimeInterval = 3600
+    /// The last write to the audit log failed: every change is refused (device.audit) until a write succeeds again.
+    nonisolated(unsafe) static var auditFailed = false
+    /// Writes <e>; remembers whether it worked.
+    @discardableResult
+    static func record(_ e: AuditLog.Entry) -> Bool {
+        let ok = AuditTrail.record(e)
+        auditFailed = !ok
+        return ok
+    }
 }
 
 extension PhoneStore {
@@ -22,6 +31,7 @@ extension PhoneStore {
         i.count = count
         i.passcode = LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)
         i.macKey = p.key
+        i.auditUnwritable = GateCache.auditFailed
         let token = token(.github) ?? ""
         if let l = GateCache.login, l.token == token, !token.isEmpty { i.login = l.login }
         return i
@@ -64,10 +74,20 @@ extension PhoneStore {
         let at = Date(), by = GateCache.login?.login
         gateLocks[p.key] = o.allowed ? nil : o
         if o.allowed {
-            if let e = DeployGate.approvalEntry(o, project: p.shownName, platform: p.provider.rawValue, by: by, at: at) { AuditTrail.record(e) }
+            // An approval that cannot be written down does not let the change start (POLICY.md: device.audit); a cancel
+            // only stops something and goes ahead.
+            if let e = DeployGate.approvalEntry(o, project: p.shownName, platform: p.provider.rawValue, by: by, at: at),
+               !GateCache.record(e), kind != .cancel {
+                if !quiet {
+                    say(L("The audit log cannot be written on this iPhone, so \(p.shownName) is not changed. Nothing was started.",
+                          "Das Audit-Log lässt sich auf diesem iPhone nicht schreiben, deshalb wird \(p.shownName) nicht geändert. Es wurde nichts gestartet."),
+                        error: true, project: p.key)
+                }
+                return nil
+            }
             return o
         }
-        if let e = DeployGate.auditEntry(o, kind: kind, project: p.shownName, platform: p.provider.rawValue, by: by, at: at) { AuditTrail.record(e) }
+        if let e = DeployGate.auditEntry(o, kind: kind, project: p.shownName, platform: p.provider.rawValue, by: by, at: at) { GateCache.record(e) }
         if !quiet { say(DeployGate.message(o, name: p.shownName, kind: kind), error: true, project: p.key) }
         return nil
     }

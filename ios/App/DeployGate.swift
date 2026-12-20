@@ -38,8 +38,10 @@ enum DeployGate {
         var login: String? = nil
         /// What GitHub said about the approvals; nil: not asked (none needed).
         var approvals: ApprovalFetch.Result? = nil
-        /// The commit message, for requireTicket (the pull request titles come with `approvals`).
+        /// The commit message, for requireTicket (the pull request titles come with `approvals`, or alone in `titles`).
         var message = ""
+        /// The titles of the commit's pull requests when only the ticket check needed them (no approvals were read).
+        var titles: [String] = []
         var count = 1
         var passcode: Bool? = nil
         var auditUnwritable = false
@@ -91,9 +93,16 @@ enum DeployGate {
         c.approvals = i.approvals?.answer
         c.changesRequested = i.approvals?.changesRequested ?? []
         c.passcode = i.passcode; c.auditUnwritable = i.auditUnwritable
-        c.ticketText = ([i.message] + (i.approvals?.titles ?? [])).joined(separator: "\n")
+        c.ticketText = ([i.message] + (i.approvals?.titles ?? i.titles)).joined(separator: "\n")
         c.count = i.count; c.now = i.now; c.local = i.local; c.failed = failed
         return c
+    }
+
+    /// Whether the ticket check (requireTicket) would refuse on the commit message alone, so the pull request titles matter.
+    static func needsTitles(_ i: Input) -> Bool {
+        guard i.kind == .deploy || i.kind == .bulk else { return false }
+        let f = Policy.facts(i.kind, project: i.project, context(i))
+        return f.ticketRequired && !f.ticketPresent && !f.excepted.contains("ticket")
     }
 
     /// The approvals <i.kind> needs, before GitHub is asked: 0 means the approvals are not read at all.
@@ -177,6 +186,7 @@ enum DeployGate {
     /// The same with the team file already read (the store keeps the last reading, so a cancel asks for nothing).
     /// <input.login> set: not asked again.
     static func run(_ s: ApprovalSource, team: TeamRead, repo: String?, input: Input) async -> Outcome {
+        let started = Date()
         var i = input
         i.team = team
         if i.login == nil, needsLogin(i), s.hasToken { i.login = await ApprovalFetch.me(s).0 }
@@ -186,7 +196,14 @@ enum DeployGate {
             } else {
                 i.approvals = .failed(s.hasToken ? .unreadable("no GitHub repository is known for \(i.project)") : .noToken)
             }
+        } else if needsTitles(i), let repo, let sha = i.sha, !sha.isEmpty, s.hasToken,
+                  case .ok(let any) = await s.commitPulls(repo: repo, sha: sha), let found = ApprovalFetch.pulls(any) {
+            // requireTicket without approvals: a pull request title may carry the ticket. Not readable: the commit
+            // message alone decides, which refuses rather than allows.
+            i.titles = found.map(\.title).filter { !$0.isEmpty }
         }
+        // The decision at the time it is made: an approval that ran out while GitHub was asked does not count.
+        i.now = i.now.addingTimeInterval(max(0, Date().timeIntervalSince(started)))
         return decide(i)
     }
 

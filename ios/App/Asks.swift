@@ -177,7 +177,7 @@ struct DeployQuestions: ViewModifier {
             .sheet(isPresented: Binding(get: { asks.deploy != nil && longDeploy }, set: { if !$0 { asks.deploy = nil } })) {
                 if let p {
                     AskSheet(title: L("Deploy \(p.shownName)?", "\(p.shownName) deployen?"), lines: lines, names: [],
-                             confirm: L("Deploy with \(store.unlockName)", "Mit \(store.unlockName) deployen")) {
+                             confirm: L("Deploy with \(store.unlockName)", "Mit \(store.unlockName) deployen"), canConfirm: locked == nil) {
                         asks.deploy = nil; Task { await store.deploy(p) }
                     } cancel: { asks.deploy = nil }
                 }

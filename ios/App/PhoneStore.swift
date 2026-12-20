@@ -567,7 +567,9 @@ final class PhoneStore: ObservableObject {
 
     var lockout = AuthLockout()
 
-    func authenticate(_ reason: String) async -> Bool {
+    /// <team>: deploy-center.json asks for Face ID or Touch ID ("iphone": biometricsOnly) for this change. Unlike the
+    /// setting on this phone, it has no way around it: without biometrics set up, nothing starts.
+    func authenticate(_ reason: String, biometricsOnly team: Bool = false) async -> Bool {
         if let s = lockout.remaining() {
             say(L("Too many tries. Deploying is paused for \(s) s.", "Zu viele Versuche. Deployen ist noch \(s) s pausiert."), error: true)
             return false
@@ -578,7 +580,12 @@ final class PhoneStore: ObservableObject {
         var err: NSError?
         // Face ID or Touch ID, with the passcode as a fallback; "Biometrics only" in Settings drops the
         // fallback (someone who watched the passcode could otherwise deploy to production).
-        var policy: LAPolicy = Self.biometricsOnly ? .deviceOwnerAuthenticationWithBiometrics : .deviceOwnerAuthentication
+        var policy: LAPolicy = Self.biometricsOnly || team ? .deviceOwnerAuthenticationWithBiometrics : .deviceOwnerAuthentication
+        if team, !ctx.canEvaluatePolicy(policy, error: nil) {
+            fail(L("deploy-center.json asks for Face ID or Touch ID here, and it is not set up or is locked. Nothing was started.",
+                   "deploy-center.json verlangt hier Face ID oder Touch ID, und das ist nicht eingerichtet oder gesperrt. Es wurde nichts gestartet."))
+            return false
+        }
         // No Face ID set up (or locked out): "biometrics only" cannot be met, so the passcode stays the way in
         // instead of a message about a passcode that exists.
         if policy == .deviceOwnerAuthenticationWithBiometrics, !ctx.canEvaluatePolicy(policy, error: nil) { policy = .deviceOwnerAuthentication }
@@ -652,7 +659,11 @@ final class PhoneStore: ObservableObject {
             var refused: [String] = []
             for p in todo {
                 if let o = await passGate(p, .bulk, sha: p.foreignRepo ? nil : p.headSha, count: todo.count, quiet: true) { gates[p.key] = o }
-                else if let o = gateLocks[p.key] { refused.append(([p.shownName + ":"] + o.lines).joined(separator: "\n")) }
+                else {
+                    // No lock: the approval could not be written to the audit log.
+                    let why = gateLocks[p.key]?.lines ?? [L("The audit log cannot be written on this iPhone.", "Das Audit-Log lässt sich auf diesem iPhone nicht schreiben.")]
+                    refused.append(([p.shownName + ":"] + why).joined(separator: "\n"))
+                }
             }
             if !refused.isEmpty {
                 say(([L("Nothing was started: \(plural(refused.count, ("project", "Projekt"), ("projects", "Projekte"))) may not be deployed now.",
@@ -660,10 +671,12 @@ final class PhoneStore: ObservableObject {
                      + refused).joined(separator: "\n"), error: true)
                 return
             }
-            guard await authenticate(L("Deploy \(plural(todo.count, ("project", "Projekt"), ("projects", "Projekte")))", "\(plural(todo.count, ("project", "Projekt"), ("projects", "Projekte"))) deployen")) else { return }
+            // iphone.biometricsOnly of any project in the batch: Face ID or Touch ID for all of them.
+            let bio = gates.values.contains { $0.rules?.phoneBiometricsOnly == true }
+            guard await authenticate(L("Deploy \(plural(todo.count, ("project", "Projekt"), ("projects", "Projekte")))", "\(plural(todo.count, ("project", "Projekt"), ("projects", "Projekte"))) deployen"), biometricsOnly: bio) else { return }
             // Many at once: a second question, so that one tap and one glance cannot start a whole fleet.
             if BatchGuard.needsSecondConfirm(count: todo.count) {
-                guard await authenticate(L("Really deploy \(todo.count) projects?", "Wirklich \(todo.count) Projekte deployen?")) else { return }
+                guard await authenticate(L("Really deploy \(todo.count) projects?", "Wirklich \(todo.count) Projekte deployen?"), biometricsOnly: bio) else { return }
             }
         }
         // One Live Activity for the batch; each project still follows its own build.
@@ -762,7 +775,9 @@ final class PhoneStore: ObservableObject {
         // Pinned: exactly the commit the gate checked (and that was approved) goes live, not a newer head.
         var target = p
         if let sha = pass.sha { target.headSha = sha }
-        if !authenticated { guard await authenticate(L("Deploy \(p.shownName)", "\(p.shownName) deployen")) else { return } }
+        if !authenticated {
+            guard await authenticate(L("Deploy \(p.shownName)", "\(p.shownName) deployen"), biometricsOnly: pass.rules?.phoneBiometricsOnly == true) else { return }
+        }
         guard await waitOutUndo(p) else { return }
         // "Deploy all" vibrates once for the batch, not once per project.
         if batchHaptic != true { Haptics.play(.deploy); if batchHaptic == false { batchHaptic = true } }
@@ -842,8 +857,9 @@ final class PhoneStore: ObservableObject {
         if demo { say(L("Build of \(p.shownName) canceled (demo).", "Build von \(p.shownName) abgebrochen (Demo).")); return }
         guard requireOnline() else { return }
         // Policy: a cancel only stops something, so only the device, the role and observers can hold it back (no request).
-        guard await passGate(p, .cancel, sha: nil) != nil else { return }
-        guard await authenticate(L("Cancel the build of \(p.shownName)", "Build von \(p.shownName) abbrechen")) else { return }
+        guard let pass = await passGate(p, .cancel, sha: nil) else { return }
+        guard await authenticate(L("Cancel the build of \(p.shownName)", "Build von \(p.shownName) abbrechen"),
+                                 biometricsOnly: pass.rules?.phoneBiometricsOnly == true) else { return }
         // Marked before the cancel goes out: the followed deploy may see "canceled" before this call returns.
         let followed = running[p.key] != nil
         if followed { userCanceled.insert(p.key) }
@@ -880,8 +896,9 @@ final class PhoneStore: ObservableObject {
         }
         guard requireOnline() else { return }
         // rollbackPolicy of deploy-center.json (off, or approvals of the commit it goes back to), before Face ID.
-        guard await passGate(p, .rollback, sha: target.sha, message: target.title) != nil else { return }
-        guard await authenticate(L("Roll back \(p.shownName)", "\(p.shownName) zurückrollen")) else { return }
+        guard let pass = await passGate(p, .rollback, sha: target.sha, message: target.title) else { return }
+        guard await authenticate(L("Roll back \(p.shownName)", "\(p.shownName) zurückrollen"),
+                                 biometricsOnly: pass.rules?.phoneBiometricsOnly == true) else { return }
         guard await waitOutUndo(p) else { return }
         Haptics.play(.rollback)
         IncidentStore.record(.rollback, project: p.key, text: L("To \(target.sha.map { String($0.prefix(7)) } ?? target.id)", "Auf \(target.sha.map { String($0.prefix(7)) } ?? target.id)"))

@@ -27,6 +27,8 @@ protocol ApprovalSource {
     var hasToken: Bool { get }
     /// GET /user: who the token belongs to.
     func login() async -> GitHubAnswer
+    /// GET /repos/<r>: whether the repository can be read at all (a 404 of a file means nothing without it).
+    func repository(repo: String) async -> GitHubAnswer
     /// GET /repos/<r>/contents/<name>
     func contents(repo: String, name: String) async -> GitHubAnswer
     /// GET /repos/<r>/commits/<sha>/pulls
@@ -128,14 +130,18 @@ enum ApprovalFetch {
         return out
     }
 
-    /// GET /repos/<r>/pulls/<n>/reviews. nil: not a list.
+    /// GET /repos/<r>/pulls/<n>/reviews. nil: not a list, or a review without a readable state (dropping it could leave
+    /// an older approval of the same person standing). A review of a deleted account (no user) is skipped: nobody can push as it.
     static func reviews(_ any: Any) -> [TeamRules.Review]? {
         guard let list = any as? [Any] else { return nil }
-        return list.compactMap { item in
-            guard let o = item as? [String: Any], let login = str(o, "user.login"), let state = o["state"] as? String else { return nil }
-            return TeamRules.Review(login: login, state: state, commitID: o["commit_id"] as? String, submittedAt: o["submitted_at"] as? String,
-                                    url: o["html_url"] as? String, association: o["author_association"] as? String)
+        var out: [TeamRules.Review] = []
+        for item in list {
+            guard let o = item as? [String: Any], let state = o["state"] as? String, !state.isEmpty else { return nil }
+            guard let login = str(o, "user.login") else { continue }
+            out.append(TeamRules.Review(login: login, state: state, commitID: o["commit_id"] as? String, submittedAt: o["submitted_at"] as? String,
+                                        url: o["html_url"] as? String, association: o["author_association"] as? String))
         }
+        return out
     }
 
     /// GET /repos/<r>/issues?state=open: open issues and pull requests (GitHub lists both), as the CLI reads them; one
@@ -186,7 +192,9 @@ enum ApprovalFetch {
         return (nil, .unreadable("\(what): more than \(maxPages * 100) entries"))
     }
 
-    /// deploy-center.json (or .deploy-center.json) of <repo>: found, none (GitHub said 404 for both), or not readable.
+    /// deploy-center.json (or .deploy-center.json) of <repo>: found, none (GitHub said 404 for both and the repository
+    /// itself can be read), or not readable. GitHub also says 404 for a private repository the token cannot see: then
+    /// it is "not readable", never "no team file".
     static func teamFile(_ s: ApprovalSource, repo: String) async -> DeployGate.TeamRead {
         for name in TeamRules.fileNames {
             let a = await s.contents(repo: repo, name: name)
@@ -198,6 +206,8 @@ enum ApprovalFetch {
             default: return .unreadable(why(problem(a, name)))
             }
         }
+        let a = await s.repository(repo: repo)
+        guard case .ok = a else { return .unreadable(why(problem(a, "repository \(repo)"))) }
         return .none
     }
 
@@ -276,13 +286,14 @@ enum ApprovalFetch {
             + TeamRules.fromLabels(pulls: prs, issues: named, events: events, me: me, dismissStale: r.dismissStale,
                                    membersOnly: r.membersOnly, members: members)
         let blocked = TeamRules.changesRequested(prs, me: me)
-        // Only people who may push count, and only they can block (team_can_write). 403 or 404: no rights.
+        // Only people who may push count, and only they can block (team_can_write). 404: not a collaborator, no rights.
+        // 403 (the token may not ask) is not "no rights": it would drop a blocking review, so it is a problem.
         var canPush = Set<String>()
         for login in Set((all + blocked).map(\.user)).sorted() {
             let a = await s.permission(repo: repo, login: login)
             switch a {
             case .ok(let any): if mayPush(any) { canPush.insert(login) }
-            case .status(403), .status(404): break
+            case .status(404): break
             default: out.problem = problem(a, "permission of \(login)"); return out
             }
         }

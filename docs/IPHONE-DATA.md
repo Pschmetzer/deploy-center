@@ -61,6 +61,7 @@ after a tap and Face ID (or the device code); `ios/Tests/check-security.py` chec
 | `GET` | api.github.com | `/repos/{}/compare/{}...{}` | the commits waiting since the live one | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/pulls` | the pull request of a commit | - |
 | `GET` | api.github.com | `/repos/{}/pulls` | open pull requests of the branch | - |
+| `GET` | api.github.com | `/repos/{}` | whether the repository can be read, when it has no deploy-center.json (else a private one is "no team rules") | - |
 | `GET` | api.github.com | `/repos/{}/contents/{}` | the repo's deploy-center.json: team rules checked before a deploy, runbook, monitoring and incident links, severities | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/check-runs` | CI checks | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/status` | commit statuses | - |
