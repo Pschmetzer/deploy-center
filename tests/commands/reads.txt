@@ -6,6 +6,7 @@ actions-secrets
 after-hours
 agenda
 ai
+answers
 approvals
 asof
 audit
@@ -38,6 +39,7 @@ ci
 ci-health
 ci-minutes
 claim
+claude-md
 claude-quality
 claude-report
 claude-usage
@@ -130,6 +132,7 @@ journal-check
 journal-tail
 leak-check
 ledger
+line-cost
 link-check
 lint
 list
@@ -181,6 +184,7 @@ phone-setup-link
 pin
 plan
 policy
+ports
 pr-lead
 pr-size
 prepare
@@ -191,6 +195,7 @@ project-budget
 project-hygiene
 promise
 prompt
+prompt-stats
 provider-check
 provider-status
 providers
@@ -243,6 +248,7 @@ since
 since-incident
 site-check
 sitemap-check
+sleep-session
 slo
 slowbuilds
 snooze

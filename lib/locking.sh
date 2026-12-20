@@ -1,8 +1,9 @@
 # shellcheck shell=bash
 # lib/locking.sh: file locks and process checks, sourced by deploys (first of the libs; par_fn comes from deploys).
-# macOS and BSD: stat -f only (a stat -c there fails first, a second process for every call; file_lock asks for each lock).
-case "${OSTYPE:-}" in
-  darwin*|freebsd*|openbsd*) mtime() { stat -f %m "$1"; } ;;
+# The system's stat on macOS and BSD: -f only (a stat -c there fails first, a second process for every call; file_lock asks
+# for each lock). Another stat first in PATH (GNU coreutils) means the file system by -f, so it is asked with -c.
+case "${OSTYPE:-}:$(command -v stat)" in
+  darwin*:/usr/bin/stat|freebsd*:/usr/bin/stat|openbsd*:/usr/bin/stat) mtime() { stat -f %m "$1"; } ;;
   *) mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"; } ;;
 esac
 # A process id that lives: kill -0 answers "not permitted" (EPERM) for another user's process, which is alive all the same.

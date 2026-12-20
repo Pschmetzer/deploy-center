@@ -19,6 +19,18 @@ d="$OLDPWD/deploys"
 names="$(bash "$d" more --json | jq -r '.[].name')"
 [ "$(printf '%s\n' "$names" | wc -l | tr -d ' ')" -gt 100 ] && ok "more --json lists the extra commands" || fail "more --json lists the extra commands" "too few"
 
+# macOS has no `timeout`: the same in perl (the whole process group goes, exit 124).
+if ! command -v timeout >/dev/null 2>&1; then
+  timeout() {
+    perl -e '$t = shift; $p = fork; die unless defined $p; if (!$p) { setpgrp; exec @ARGV; exit 127 }
+      $SIG{ALRM} = sub { kill "KILL", -$p; waitpid $p, 0; exit 124 }; alarm $t; waitpid $p, 0; exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' "$@"
+  }
+  export -f timeout
+fi
+# A Deploy Center app running on this Mac is not the test's: `claude` would wait a minute for its answer.
+mkdir -p "$tmp/bin"; printf '#!/bin/sh\ncase "$*" in *"Deploy Center.app"*) exit 1 ;; esac\nPATH="${PATH#*:}" exec pgrep "$@"\n' > "$tmp/bin/pgrep"
+chmod +x "$tmp/bin/pgrep"; export PATH="$tmp/bin:$PATH"
+
 # One command: a wrong option, --help and no argument. Run eight at a time; each prints what is wrong, one line.
 export d tmp
 sweep_one() {
@@ -27,7 +39,11 @@ sweep_one() {
   { [ "$rc" = 2 ] && [ -n "$out" ]; } || echo "bogus $c(exit $rc)"
   out="$(timeout 30 bash "$d" "$c" --help 2>&1)"; rc=$?
   { [ "$rc" = 0 ] && case "$out" in *"deploys $c"*) true ;; *) false ;; esac; } || echo "help $c(exit $rc)"
-  out="$(timeout 30 bash "$d" "$c" 2>&1)"; rc=$?
+  # journal-tail follows until it is stopped: without an argument means --no-follow here.
+  local bare=""; [ "$c" != journal-tail ] || bare=--no-follow
+  # whatsnew prints the CHANGELOG, which quotes old bash errors in its text: only its errors count.
+  if [ "$c" = whatsnew ]; then out="$(timeout 30 bash "$d" "$c" 2>&1 >/dev/null)"; rc=$?
+  else out="$(timeout 30 bash "$d" "$c" $bare 2>&1)"; rc=$?; fi
   case "$out" in *": line "[0-9]*": "*|*"unbound variable"*|*"syntax error"*|*"command not found"*) echo "bashmsg $c" ;; esac
   [ "$rc" -le 3 ] || echo "noarg $c(exit $rc)"
 }
