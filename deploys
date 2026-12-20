@@ -88,6 +88,7 @@
 #   deploys zones [--zones <a,b>] [--days 7] the closed times of the window in several time zones side by side
 #   deploys window next [--json]              when it closes or opens next (within 8 days)
 #   deploys window test "fri 16:00" [--json]  would it be open then, and which rule closes it
+#   deploys compact [status|set <tokens>|off|apply] [--json]   one auto-compact limit for every saved Claude account
 #   deploys freeze [status] [--json]          the closed times of window.json and whether deploys are closed now
 #   deploys freeze add <days|date> <from> [<to>] [--reason "why"] | remove <n> | clear   e.g. freeze add fri 15:00
 #   deploys lock <p> "why" [--for 2h] | lock [list]   close one project for starts until it is unlocked (--for: it opens by itself)
@@ -589,7 +590,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh" || . "$LIB_DIR/http.sh" 
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in locking names cliout ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prstypecheck prscheck claudeprofiles confirm vercellive autofixcfg autofixstats autofixhang autofixmain autofixbisect autofixroot autofixlocal autofixdedup schedule shafail morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
+for _l in locking names cliout ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prstypecheck prscheck claudeprofiles autocompact confirm vercellive autofixcfg autofixstats autofixhang autofixmain autofixbisect autofixroot autofixlocal autofixdedup schedule shafail morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -4245,6 +4246,9 @@ case "${1:-} ${2:-}" in
     else echo "${GREEN}Open${PLAIN}: no rule in $WINDOW applies now."; fi
     [ "$(echo "$w" | jq -r .denied)" != true ] ;;
 
+  "compact"|"compact "*)
+    declare -F compact_main >/dev/null || die "lib/autocompact.sh is not next to deploys."
+    compact_main "${@:2}" ;;
   "freeze "*)
     declare -F freeze_main >/dev/null || die "lib/freeze.sh is not next to deploys."
     freeze_main "${@:2}" ;;

@@ -140,6 +140,7 @@ ignore:--list --undo --json
 readonly:on off
 config:--refresh export import
 doctor:--text --fix --json
+compact:status set off apply --json
 freeze:status add import remove clear ics --json
 lock:list --json
 digest:--days --json --no-savings --format

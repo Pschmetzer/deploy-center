@@ -140,6 +140,7 @@ cp_switch() {
 
 # From perf tick, every 15 minutes, in the background (the probe is one tiny Claude call).
 cp_auto_tick() {
+  declare -F compact_tick >/dev/null && compact_tick
   cp_auto_on || return 0
   local stamp="$PERF_DIR/claude-auto.stamp" now last
   now="$(date +%s)"; last="$(cat "$stamp" 2>/dev/null)" || last=0; [[ "$last" =~ ^[0-9]+$ ]] || last=0

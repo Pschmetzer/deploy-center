@@ -138,6 +138,7 @@ struct SettingsView: View {
                 ClaudeSettings { withCalmAnimation { proxy.scrollTo("autofix", anchor: .top) } }
                 DesktopSessionsSettings()
                 SessionCleanupCard()
+                AutoCompactCard()
                 OverlapCard()
                 ClaudeAISettings(items: allItems).id("claudeAI")
                 PromptTemplateSettings()
