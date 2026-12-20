@@ -408,7 +408,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Vercel-Token auf dem Mac vor dem Sichern prüfen. "Sichern" speichert ungeprüft; einmal `/v2/user` aufrufen und "Angemeldet als …" oder den Fehler zeigen, bevor es aufs …
 - Jeder neue Ersparnis-Wert startet drei Prozesse. [Rest offen]
 - `MacSecret.get` bei jedem Neuaufbau der Einstellungs-View.
-- "Alle Geräte trennen" erzeugt neue Tokens. Ausschalten entfernt nur das iCloud-Element; per QR übernommene Schlüssel bleiben gültig.
+- "Alle Geräte trennen" erzeugt neue Tokens. Ausschalten entfernt nur das iCloud-Element; per QR übernommene Schlüssel bleiben gültig. Status: PR (Hinweis in der Fußzeile unter Einstellungen → iPhone) [dc-task:3953237095]
 - Mac zeigt nicht, ob das iPhone gelesen hat. Der iCloud-Weg gibt keine Rückmeldung; Mac-Seite sieht nur "Übergeben vor 3 Min." Optional: das iPhone schreibt einen …
 - Live Activity auf der Apple Watch. Mit iOS 18/watchOS 11 erscheint sie im Smart Stack, wenn `supplementalActivityFamilies([.small])` und `@Environment(\.activityFamily)` …
 - Widgetzeilen mit Wartezeit. Die Zeile zeigt Commits und PRs, nicht "wartet seit 2 Tagen" (`since` ist im Snapshot): `Text(date, style: .relative)` ohne …
@@ -3288,7 +3288,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - "Speed N open · N merged/h": zeigen, wie viele an Konflikten oder Fehlern hängen.
 - Klick auf "N open" öffnet die PR-Liste mit Alter, Konflikt-Status und "Jetzt mergen".
 - Merge-Rate je Stunde als Sparkline, Warnung unter 3/h.
-- "AI windows" und "Code checks" mit Zähler.
+- "AI windows" und "Code checks" mit Zähler. Status: erledigt (schon auf main: Zähler in `MainWindow.swift` und `CodexScan.swift`) [dc-task:0268334903]
 - Wochenlimit-Prognose: reicht der Verbrauch bis zum Reset?
 - Opus-Sparmodus mit Ausschalter und Anzeige der bisherigen Ersparnis.
 - Erledigte Claude-Sitzungen nach Projekt gruppieren und gruppenweise archivieren.

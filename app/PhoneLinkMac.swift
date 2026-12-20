@@ -287,8 +287,8 @@ struct PhoneLinkSettings: View {
                 }
             }
         } header: { Text("iPhone") } footer: {
-            Text(L("The iPhone app gets the keys of this Mac: the Vercel token above, the Render key and a GitHub token: the read-only one saved above or, if you turn it on, the gh CLI's (its scopes are wide). With iCloud Keychain they reach every device signed in with your Apple ID, end-to-end encrypted; there is no server of ours. Turning it off removes them there too.",
-                   "Die iPhone-App bekommt die Schlüssel dieses Macs: das Vercel-Token oben, den Render-Key und ein GitHub-Token: das oben gesicherte Nur-Lese-Token oder, wenn eingeschaltet, das der gh-CLI (es darf viel). Mit dem iCloud-Schlüsselbund kommen sie auf jedes Gerät mit deiner Apple-ID, Ende-zu-Ende-verschlüsselt; es gibt keinen Server von uns. Ausschalten entfernt sie dort auch."))
+            Text(L("The iPhone app gets the keys of this Mac: the Vercel token above, the Render key and a GitHub token: the read-only one saved above or, if you turn it on, the gh CLI's (its scopes are wide). With iCloud Keychain they reach every device signed in with your Apple ID, end-to-end encrypted; there is no server of ours. Turning it off removes them there too, but not keys taken over by QR code: those stay valid until you replace the token itself (new Vercel token, new Render key).",
+                   "Die iPhone-App bekommt die Schlüssel dieses Macs: das Vercel-Token oben, den Render-Key und ein GitHub-Token: das oben gesicherte Nur-Lese-Token oder, wenn eingeschaltet, das der gh-CLI (es darf viel). Mit dem iCloud-Schlüsselbund kommen sie auf jedes Gerät mit deiner Apple-ID, Ende-zu-Ende-verschlüsselt; es gibt keinen Server von uns. Ausschalten entfernt sie dort auch, nicht aber per QR-Code übernommene Schlüssel: die bleiben gültig, bis du das Token selbst ersetzt (neues Vercel-Token, neuer Render-Key)."))
         }
         .sheet(isPresented: $qr) { PhoneQRSheet() }
     }
