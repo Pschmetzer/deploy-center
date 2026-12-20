@@ -25,7 +25,8 @@ Schritte im Apple-Developer-Konto des Inhabers stehen am Ende und in `docs/APP-S
 | Signieren | in unserem Skript, sichtbar | Xcodes automatische Signatur | die von Xcode |
 | Risiko | Schritte, die später nur Xcode kann (App-Intents-Metadaten für konfigurierbare oder interaktive Widgets) | ein zweites Build-System | die größte Änderung |
 
-- `./build.sh` ohne das Flag baut, was es vorher gebaut hat. Es gibt keinen `PlugIns`-Ordner.
+- `./build.sh` ohne das Flag baut, was es vorher gebaut hat. Es gibt keinen `PlugIns`-Ordner. Ausnahme: `--install` mit
+  Signatur-Identität baut die Widgets immer mit.
 - `./build.sh --widgets` kompiliert `widgets/*.swift` und `shared/*.swift` zu
   `Contents/PlugIns/DeployCenterWidgets.appex`. Signiert wird in dieser Reihenfolge:
   1. die Erweiterung, mit Sandbox und App Group;
@@ -136,9 +137,10 @@ Ohne Server geht das nur nach bestem Bemühen.
 
 **Gewählt: ein kleines, von Hand geschriebenes Xcode-Projekt, `ios/DeployCenter.xcodeproj`. Kein XcodeGen.**
 
-- Es nutzt ordnersynchronisierte Gruppen ab Xcode 16. Die Projektdatei nennt drei Ordner und keine
+- Es nutzt ordnersynchronisierte Gruppen ab Xcode 16. Die Projektdatei nennt vier Ordner und keine
   einzelne Datei:
   - `ios/App`;
+  - `ios/Common` (in App und Erweiterung gebaut);
   - `widgets` (derselbe Widget-Code wie am Mac);
   - `shared`.
 - Ein App-Store-Build braucht ohnehin ein Projekt: Archiv, Export, Provisioning.
@@ -156,7 +158,8 @@ ios/build.sh --archive
 ```
 
 Was `--archive` tut:
-- es nimmt die Team-ID beim Bauen aus der Signatur-Identität;
+- es nimmt die Team-ID beim Bauen aus `TEAM_ID`, sonst die mit `deploys apple` gespeicherte, sonst aus der
+  Signatur-Identität;
 - es exportiert eine `.ipa` und lädt nichts hoch;
 - es nutzt `-allowProvisioningUpdates`, was die App-IDs und Profile im Konto registrieren kann.
   Darum läuft es erst, wenn der Inhaber zustimmt.
@@ -246,11 +249,14 @@ von „Daten werden nicht erhoben“.
 - **Siri und Kurzbefehle (IOS-123).** „Was wartet in Deploy Center“, „Fehlgeschlagene Deploys in Deploy Center“:
   beantwortet aus dem zuletzt gespeicherten Stand der App, mit seinem Alter. Kein Deploy per Sprache: ein Deploy fragt
   in der App nach Face ID.
-- **Schnellaktionen, Spotlight, Handoff (IOS-133, IOS-129).** Das Menü des App-Symbols hat Aktualisieren und die
+- **Schnellaktionen, Spotlight, Handoff (IOS-133, IOS-129).** Das Menü des App-Symbols hat „Neu laden“ und die
   Projekte, die einen Blick brauchen. Projekte erscheinen in Spotlight (nicht im Demo-Modus). Ein offenes Projekt geht auf
   einem anderen iPhone oder iPad weiter; die Mac-App übernimmt es noch nicht.
-- **Mitteilungsaktionen (IOS-124).** Öffnen und Heute stumm (nur Neuigkeiten der Hintergrundaktualisierung;
-  das Ende eines in der App gestarteten Deploys kommt weiterhin).
+- **Mitteilungsaktionen (IOS-124).** Sie hängen von der Mitteilung ab: Öffnen; „Mit Face ID deployen“
+  (wartet); „Log ansehen“, „Zurückrollen …“ und „Erneut mit Face ID deployen“ (fehlgeschlagen);
+  „Einstellungen öffnen“ (Schlüssel abgelehnt); und Stummschalten: für heute, für eine Stunde oder nur
+  dieses Projekt (nur Neuigkeiten der Hintergrundaktualisierung; das Ende eines in der App gestarteten
+  Deploys kommt weiterhin).
 - **Nächster geplanter Deploy.** Ein drittes Widget zeigt das Projekt, das ein Zeitplan als Nächstes deployt, und einen live laufenden Countdown (`Text(date, style: .relative)`); klein und mittel, nur am Mac (der Zeitplan lebt am Mac; der iPhone-Snapshot enthält ihn nie, ein Widget dort würde also immer „Kein Deploy geplant“ sagen). Es liest das optionale `nextScheduled` des Snapshots; ohne es, oder wenn die Zeit vorbei ist, sagt es „Kein Deploy geplant“ (oder „Veraltet“ bei einem alten Snapshot). Die Mac-App füllt das Feld aus `deploys schedule daily`; es ist nur lesend und startet nie einen Deploy.
 - **Heute.** Ein Widget nur für den Mac (klein, mittel, groß) mit dem Tag auf einen Blick: Claude-Code-Sessions (laufen, warten auf dich, fertig aber offen, stehen geblieben; summiert über alle Konten, dazu die Cloud-Sessions), Deploys, die heute live gingen oder fehlschlugen, und die gerade bauen, Pull Requests, die heute gemergt wurden oder mit Konflikt offen sind, und das Last-Level des Macs mit dem freien Speicher in GB. Die große Variante listet, was zuerst einen Blick braucht. Es liest das optionale `today` des Snapshots, das die App aus dem füllt, was sie ohnehin liest (`desktop-sessions`, `sessions`, `prs`, Lastwächter und Journal); eine Quelle, die aus ist oder nicht antwortet, zeigt „–“, nie 0, und die Zahlen von gestern gelten nach Mitternacht als unbekannt. Antippen öffnet die App.
 - **Mac-Last.** Ein Widget nur für den Mac (klein, mittel) für den Lastwächter: sein Level, der freie Speicher und Plattenplatz in GB, wie warm der Mac läuft (der Wärmezustand des Systems), die schweren Checks, die gerade laufen, gegen ihre Obergrenze, und ob die Lastbremse pausiert ist und bis wann (`deploys perf brake`). Es liest denselben Teil `today.mac` des Snapshots und wird mit „Heute“ neu geladen; eine Pause zeigt es nur bis zu ihrem Ende, auch wenn die App zu ist. Ohne frische Messung bittet es, die App zu öffnen. Es zeigt nur: Von hier wird nichts gestoppt, gestartet oder pausiert. Antippen öffnet die App.
@@ -325,7 +331,7 @@ Nicht geprüft:
   `e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"app.deploycenter.ios.refresh"]`
   ausführen, dann fortsetzen. VoiceOver wurde ebenfalls nicht ausprobiert. Große Schrift (Bedienungshilfen-Größen) wurde
   geprüft: die Zusammenfassung wechselt auf zwei Zeilen.
-- **Gerät und Store:** kein Geräte-Build von hier. Archive werden ad hoc signiert (siehe `ios/build.sh`) und hochgeladen; Stand: `docs/APP-STORE.md`.
+- **Gerät und Store:** kein Geräte-Build von hier. Das Archiv wird unsigniert gebaut, ad hoc signiert und beim Export neu signiert (siehe `ios/build.sh`); Stand: `docs/APP-STORE.md`.
 
 ### Testliste vor der nächsten Version
 

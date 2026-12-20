@@ -5,7 +5,8 @@ Center sendet, an wen, was sie auf dem Gerät behält, wie lange, und was ein Fi
 ganzen Produkts in einfacher Sprache steht in [SECURITY-MODEL.de.md](SECURITY-MODEL.de.md); eine Vorlage für die
 DSGVO-Unterlagen in [PRIVACY-ENTERPRISE.de.md](PRIVACY-ENTERPRISE.de.md).
 
-Kurz: Die App spricht mit drei API-Hosts, mit den Schlüsseln, die du eingetragen hast, und mit nichts anderem. Es gibt
+Kurz: Die App spricht mit drei API-Hosts, mit den Schlüsseln, die du eingetragen hast, und, nur mit der optionalen
+[Mac-Fernsteuerung](REMOTE.de.md), mit deinem eigenen Mac (iCloud-Schlüsselbund und eigenes Netz oder Tailscale). Es gibt
 keinen Server von uns, kein Konto, keine Analyse, keinen Absturzmelder und keinen Push-Dienst. `ios/Tests/check-hosts.py`
 und `ios/Tests/check-gates.py` halten das im Code fest: ein neuer Host oder ein API-Aufruf, der in den Tabellen unten
 fehlt, lässt die Prüfungen scheitern.
@@ -19,6 +20,8 @@ fehlt, lässt die Prüfungen scheitern.
 | iPhone-App | GitHub-API (`api.github.com`) | dein GitHub-Token; Abfragen zu Commits, Vergleichen, Pull Requests und Checks | was wartet, CI-Stand | wie oben |
 | Mac (Deploy Center) | iPhone, über den iCloud-Schlüsselbund oder einen QR-Code | die Schlüssel, die du übergeben willst | Einrichtung des iPhones | Ende-zu-Ende-Verschlüsselung des iCloud-Schlüsselbunds; der QR-Code ist nicht verschlüsselt ([SECURITY.md](../SECURITY.md#iphone-link)) |
 | Mac | iPhone, über den iCloud-Schlüsselbund (Kopplungs-Eintrag) | ein kleiner Stand: Projekte, Zustände, Team-Regeln | die Sicht des Macs auf dem iPhone | wie oben; nur bekannte Felder werden gelesen (`shared/PhoneLink.swift`) |
+| iPhone-App | dein Mac, über den iCloud-Schlüsselbund (Fernsteuerung) | vom Geräteschlüssel des iPhones signierte Befehle und die Antworten des Macs | [Fernsteuerung](REMOTE.de.md), optional | Ende-zu-Ende-Verschlüsselung des iCloud-Schlüsselbunds; signiert |
+| iPhone-App | dein Mac, über das eigene Netz oder Tailscale | der Mac-Bildschirm als Bilder, zurück Tippen und Text; das Wake-on-LAN-Paket (UDP 9 und 7) | den Mac-Bildschirm sehen, den Mac wecken | Bildschirm: TLS 1.3 nur mit genau dem Zertifikat des Macs; das Weckpaket trägt keinen Befehl |
 | iPhone-App | Widgets, Live Activities (App Group) | ein Stand mit Projektnamen und Zuständen | Home- und Sperrbildschirm | nur auf dem Gerät, `snapshot.json` in der App Group, nicht im Backup |
 | iPhone-App | iOS (lokale Mitteilungen, Spotlight, Siri, Handoff) | Projektnamen, Zustände, der Projektschlüssel | Mitteilungen, Suche, Kurzbefehle | auf dem Gerät; siehe unten |
 | iPhone-App | Safari / dein Browser oder eine Safari-Ansicht in der App (Vorschauen, Pull Requests) | ein Link, den du angetippt hast (Dashboard, Domain, Vorschau, Statusseite, Hilfe) | Seite öffnen | die App ruft diese Seiten nicht selbst ab; die Safari-Ansicht hat eigene Daten, getrennt von denen der App |
@@ -71,7 +74,7 @@ nur nach einem Tipp und Face ID (oder dem Gerätecode); `ios/Tests/check-securit
 | `GET` | api.github.com | `/repos/{}/collaborators/{}/permission` | ob jemand, der freigibt, pushen darf (nur dann zählt es) | - |
 | `GET` | api.github.com | `/orgs/{}/members/{}` | ob die Person eines Labels Mitglied ist (nur mit membersOnly) | - |
 
-Die vollständige Antwort auf „was kann die App ändern“: einen Deploy starten, abbrechen und zurückrollen, einen
+Die vollständige Antwort auf „was kann die App bei den Hostern ändern“: einen Deploy starten, abbrechen und zurückrollen, einen
 Render-Dienst pausieren, fortsetzen und neu starten, und Renders Auto-Deploy schalten. Sie kann keine Projekte anlegen
 oder löschen, keine Umgebungsvariablen, Domains, Mitglieder oder Schlüssel ändern, und sie erzeugt nie einen
 Vercel-Share-Link oder einen Protection-Bypass.
@@ -108,12 +111,12 @@ Wie die App mit ihnen spricht:
 | Kunden-Etikett je Projekt (nur auf diesem iPhone) | `clientLabels` | App-Einstellungen | durch dich; „Alle Schlüssel entfernen“ |
 | Kunden, die erst nach Face ID erscheinen | `clientsFaceID` | App-Einstellungen | durch dich; „Alle Schlüssel entfernen“ |
 | Wandanzeige: Bildschirm bleibt an, und ob das Angebot beantwortet ist | `wallMode`, `wallModeOffered` | App-Einstellungen | bis geändert |
-| Audit-Log dieses iPhones (Vorfälle gestartet und beendet), mit Hash-Kette, maskiert | `audit.jsonl` | Application Support, nicht im Backup | letzte 5.000 Zeilen |
+| Audit-Log dieses iPhones (was hier getan wurde, Vorfälle), mit Hash-Kette, maskiert | `audit-YYYY-MM.jsonl` (ältere Versionen: `audit.jsonl`) | Application Support, nicht im Backup | bleibt; bei gewählten 90 oder 365 Tagen (oder per MDM) gehen ältere Monatsdateien |
 | Notizen je Projekt und ihre Daten | `projectNotes`, `projectNotesAt` | App-Einstellungen | durch dich; „Alle Schlüssel entfernen“ |
 | Mac-Fernsteuerung: Ausgang, ausgeführte Befehle, Favoriten | `remoteLog`, `remoteShellHistory`, `remoteFavs` | App-Einstellungen | App löschen |
 | Verfolgte Builds | `followedRuns` | App-Einstellungen | wenn der Build endet |
 | Letzte Suchen | `recentSearches` | App-Einstellungen | durch dich |
-| Sperre und Datenschutz | `lockGraceMinutes`, `lockOnOpen`, `biometricsOnly`, `strictKeys`, `maskNames`, `noSpotlight`, `maskIPs`, `historyRetentionDays`, `hideAuthors`, `alwaysCover`, `roleLocal`, `undoSeconds`, `idleLockMinutes`, `biometryStateHash` | App-Einstellungen | App löschen |
+| Sperre und Datenschutz | `lockGraceMinutes`, `lockOnOpen`, `biometricsOnly`, `strictKeys`, `maskNames`, `noSpotlight`, `maskIPs`, `historyRetentionDays`, `hideAuthors`, `alwaysCover`, `roleLocal`, `undoSeconds`, `idleLockMinutes`, `biometryStateHash`, `auditLogCommitTitles`, `auditRetentionDays`, `screenshotHintAt` | App-Einstellungen | App löschen |
 | Mitteilungen | `notify`, `backgroundWifiOnly`, `notifyFailuresOnly`, `notifyMutedProjects`, `notesMutedUntil`, `quietOn`, `quietFrom`, `quietTo`, `quietWeekend`, `summaryOn`, `summaryTime`, `eveningOn`, `eveningTime`, `focusFailuresOnlySince`, `liveForForeignBuilds`, `badgeFailed`, `notesAskDeclined`, `enterpriseNotesOff` | App-Einstellungen | App löschen |
 | Was schon gemeldet wurde (damit nichts doppelt kommt) | `failureReminded`, `staleNoted`, `queueNoted`, `feedNoted`, `causeMemo`, `lastChangeAt`, `lastSeenAt`, `healthSeenOutages`, `healthTrend` | App-Einstellungen | überschrieben; „Alle Schlüssel entfernen“ |
 | Listen-Einstellungen | `listSort`, `recentDays`, `envSort`, `envGrouping`, `logWrap`, `logLineNumbers`, `logFontStep`, `logJumpToError`, `hintFeedback`, `badgeOff`, `resetTipsOnLaunch`, `groupByRepo`, `onlyChanged`, `collapsedRepos`, `rowDensity`, `pinnedProjects`, `snoozedProjects`, `todayCardDark`, `hapticsOff`, `showTips`, `showHealthCard`, `liveSectionCollapsed`, `autopilotCollapsed`, `insightsTipHidden`, `pullsHideBots`, `pullsOrder`, `autoHintDismissedCount` | App-Einstellungen | App löschen |

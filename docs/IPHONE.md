@@ -31,12 +31,12 @@ nothing itself.
 
 To pin a project to the top, swipe it to the right (or long-press it, or use VoiceOver's actions) and choose "Pin to top"; pinned projects sit in a "Pinned" section above the groups.
 
-"Recent deploys" (the clock at the top) is the timeline of all projects. It starts with "Today at a glance": how many
+"Recent deploys" (the clock at the top) is the timeline of all projects. It starts with "Today": how many
 deploys went live and failed today, and which projects wait.
 
 Under the summary, a card shows the health score of the projects already read ("Health 86 of 100 (good)") and the
 open outages: projects whose newest deploy failed, and since when. A tap opens the project. For each host with an
-outage there is a link to its status page ("Status page of Vercel"), to see at once whether it is the host. The card
+outage there is a link to its status page ("Is Vercel down? Status page"), to see at once whether it is the host. The card
 uses only the histories already loaded; open a project to read its history.
 
 With the Mac connected through iCloud Keychain, an "Autopilot" card on the list shows what the Mac last reported:
@@ -126,7 +126,7 @@ expired token shows there and not as an empty list. The app follows the iPhone's
 iOS Settings, where Deploy Center → Language picks another one for this app only.
 
 "Lock the app" asks for Face ID when the app comes back to the front. "Lock after" sets how long it may be away
-before it asks again: immediately, 1 or 5 minutes. A longer wait protects less, so changing to it asks for Face ID too.
+before it asks again: immediately, 5 or 10 minutes. A longer wait protects less, so changing to it asks for Face ID too.
 
 "Hide project names", for showing the phone to others, puts stand-ins in place of the names everywhere: in the list,
 in widgets, notifications, the lock screen, Siri answers, quick actions and Spotlight (which then holds nothing). With
@@ -250,7 +250,7 @@ diagnostics and the audit log. For companies: [ENTERPRISE.md](ENTERPRISE.md) and
 | Nothing arrives from the Mac | iCloud Keychain (Passwords) is off, or the Mac and the iPhone use different Apple Accounts | turn on Passwords in iCloud on both, or use the QR code |
 | "The key from the Mac was refused" | the Mac's Vercel token for the phone was deleted or expired | make a new one in the Mac app (Settings → iPhone) |
 | The QR code is refused | it was made more than 90 seconds ago | show a new one on the Mac |
-| No notifications | they are off for Deploy Center | the app says "Notifications are off for Deploy Center. Open Settings …" |
+| No notifications | they are off for Deploy Center | the app says "Notifications are off for Deploy Center." with "Open iOS Settings …" below it |
 | Notes come late or not at all | Background App Refresh is off for Deploy Center, or Low Power Mode is on; there is no server, so only iOS decides when the app may check | turn Background App Refresh on and Low Power Mode off; Settings in the app says which one it is |
 | No Live Activity for a deploy | "Live Activities are off for Deploy Center in iOS" (Settings in the app shows this) | switch them on in the iOS Settings for Deploy Center; the end of the deploy still comes as a notification |
 | A widget shows nothing or old figures | widgets show the last saved state, with its age, and iOS decides how often they reload | open the app, or tap "Refresh now" in the Control Center control |

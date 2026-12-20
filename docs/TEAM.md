@@ -387,7 +387,7 @@ same way.
 A review counts only when GitHub names the commit it saw and that is the head (without the switch, a review that names
 no commit still counts). A `deploy-approved-by:` label on a pull request counts only when it was added after the head
 commit was made, so pushing after an approval needs a new one. A label on an issue that names the commit stays, as it
-names that commit. `overrides.json` on your Mac can turn it on, never off. The iPhone app does not read it yet.
+names that commit. `overrides.json` on your Mac can turn it on, never off. The iPhone app counts it the same way.
 
 ### Approvals from people, and only from your organization
 

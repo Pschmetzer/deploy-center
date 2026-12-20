@@ -59,7 +59,7 @@ tools it used, the files it edited and its failed tool calls. That gives a size:
 | small | at most `smallMaxFiles` (2) files and `smallMaxAnswers` (25) answers, and a word of `smallWords` or no edit at all | Haiku |
 | normal | anything else | Sonnet |
 
-Opus on small, normal or large work and Haiku on large or hard work are a **hint** (`use sonnet`); Sonnet on small
+Opus on small, normal or large work and Haiku on large or hard work are a **hint** (`use …`, with the model the size fits); Sonnet on small
 work (`maybe haiku`) and on hard work (`maybe opus`) only a note. Change any key in `~/.config/deploys/model-rule.json`;
 the others keep their default:
 

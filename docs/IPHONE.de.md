@@ -30,12 +30,12 @@ ersten Fehlerzeile; „Fehler teilen“ teilt das Projekt, die wahrscheinliche U
 maskierte Log, nie einen Schlüssel). Die Links öffnen die Seite, das Dashboard des Hosts, das Repository und „Neues
 GitHub-Issue“, das GitHubs eigenes Formular ist: Die App selbst sendet nichts.
 
-„Letzte Deploys“ (die Uhr oben) ist die Zeitleiste aller Projekte. Sie beginnt mit „Heute im Überblick“: wie viele
+„Letzte Deploys“ (die Uhr oben) ist die Zeitleiste aller Projekte. Sie beginnt mit „Heute“: wie viele
 Deploys heute live gingen und fehlschlugen und welche Projekte warten.
 
 Unter der Übersicht zeigt eine Karte den Zustand der schon gelesenen Projekte („Zustand 86 von 100 (gut)“) und die
 offenen Ausfälle: Projekte, deren neuester Deploy fehlschlug, und seit wann. Ein Tipp öffnet das Projekt. Für jeden
-Host mit einem Ausfall gibt es einen Link zu seiner Statusseite („Statusseite von Vercel“), um gleich zu sehen, ob es
+Host mit einem Ausfall gibt es einen Link zu seiner Statusseite („Ist Vercel gestört? Statusseite“), um gleich zu sehen, ob es
 am Host liegt. Die Karte nutzt nur die schon geladenen Verläufe; öffne ein Projekt, um seinen Verlauf zu lesen.
 
 Ist der Mac über den iCloud-Schlüsselbund verbunden, zeigt eine Karte „Autopilot“ in der Liste, was der Mac zuletzt
@@ -131,7 +131,7 @@ ein Tippfehler oder ein abgelaufenes Token dort zeigt und nicht als leere Liste.
 „Sprache …“ öffnet die iOS-Einstellungen, wo Deploy Center → Sprache eine andere nur für diese App wählt.
 
 „App sperren“ fragt nach Face ID, wenn die App wieder nach vorn kommt. „Sperren nach“ legt fest, wie lange sie
-weg sein darf, bevor sie wieder fragt: sofort, nach 1 oder 5 Minuten. Eine längere Wartezeit schützt weniger, darum fragt
+weg sein darf, bevor sie wieder fragt: sofort, nach 5 oder 10 Minuten. Eine längere Wartezeit schützt weniger, darum fragt
 auch das Umstellen darauf nach Face ID.
 
 „Projektnamen verbergen“, um das Telefon anderen zu zeigen, setzt überall Platzhalter statt der Namen: in der Liste,
@@ -264,7 +264,7 @@ Grund in Worten statt Codes; Codes stehen in der Diagnose und im Audit-Log. Für
 | Vom Mac kommt nichts an | iCloud-Schlüsselbund (Passwörter) ist aus, oder Mac und iPhone nutzen verschiedene Apple Accounts | Passwörter in iCloud auf beiden einschalten, oder den QR-Code nehmen |
 | „Der Schlüssel vom Mac wurde abgelehnt“ | das Vercel-Token des Macs fürs Telefon wurde gelöscht oder ist abgelaufen | in der Mac-App ein neues machen (Einstellungen → iPhone) |
 | Der QR-Code wird abgelehnt | er ist älter als 90 Sekunden | am Mac einen neuen zeigen |
-| Keine Mitteilungen | sie sind für Deploy Center aus | die App sagt „Mitteilungen sind für Deploy Center aus. Einstellungen öffnen …“ |
+| Keine Mitteilungen | sie sind für Deploy Center aus | die App sagt „Mitteilungen sind für Deploy Center aus.“, darunter „iOS-Einstellungen öffnen …“ |
 | Hinweise kommen spät oder gar nicht | Hintergrundaktualisierung ist für Deploy Center aus, oder der Stromsparmodus ist an; es gibt keinen Server, nur iOS entscheidet, wann die App prüfen darf | Hintergrundaktualisierung ein- und Stromsparmodus ausschalten; die Einstellungen der App sagen, was es ist |
 | Keine Live-Aktivität für einen Deploy | „Live-Aktivitäten sind in iOS für Deploy Center ausgeschaltet“ (die Einstellungen der App zeigen das) | in den iOS-Einstellungen für Deploy Center einschalten; das Ende des Deploys kommt trotzdem als Mitteilung |
 | Ein Widget zeigt nichts oder alte Zahlen | Widgets zeigen den zuletzt gespeicherten Stand mit seinem Alter, und iOS entscheidet, wie oft sie neu laden | die App öffnen oder im Kontrollzentrum „Jetzt aktualisieren“ tippen |

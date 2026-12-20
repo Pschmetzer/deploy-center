@@ -23,7 +23,8 @@ Steps in the owner's Apple Developer account are listed at the end and in `docs/
 | Signing | in our script, visible | Xcode's automatic signing | Xcode's |
 | Risk | Xcode-only steps later (App Intents metadata for configurable or interactive widgets) | a second build system | the biggest change |
 
-- `./build.sh` without the flag builds what it built before. There is no `PlugIns` folder.
+- `./build.sh` without the flag builds what it built before. There is no `PlugIns` folder. The exception: `--install` with a
+  signing identity always builds the widgets too.
 - `./build.sh --widgets` compiles `widgets/*.swift` and `shared/*.swift` into
   `Contents/PlugIns/DeployCenterWidgets.appex`. It signs in this order:
   1. the extension, with the sandbox and the App Group;
@@ -134,9 +135,10 @@ Without a server this is best effort.
 
 **Chosen: a small hand-written Xcode project, `ios/DeployCenter.xcodeproj`. No XcodeGen.**
 
-- It uses Xcode 16+ folder-synchronized groups. The project file names three folders and no
+- It uses Xcode 16+ folder-synchronized groups. The project file names four folders and no
   single file:
   - `ios/App`;
+  - `ios/Common` (built into the app and the extension);
   - `widgets` (the same widget code as the Mac);
   - `shared`.
 - An App Store build needs a project anyway: archive, export, provisioning.
@@ -154,7 +156,8 @@ ios/build.sh --archive
 ```
 
 What `--archive` does:
-- it takes the team id from the signing identity at build time;
+- it takes the team id at build time from `TEAM_ID`, else the one saved with `deploys apple`, else the
+  signing identity;
 - it exports an `.ipa` and uploads nothing;
 - it uses `-allowProvisioningUpdates`, which may register the App IDs and profiles in the account.
   So it only runs after the owner agrees.
@@ -244,11 +247,13 @@ of "Data Not Collected".
 - **Siri and Shortcuts (IOS-123).** "What waits in Deploy Center", "Failed deploys in Deploy Center":
   answered from the state the app saved last, with its age. No deploy by voice: a deploy asks for
   Face ID in the app.
-- **Quick actions, Spotlight, Handoff (IOS-133, IOS-129).** The app icon's menu has Refresh and the
+- **Quick actions, Spotlight, Handoff (IOS-133, IOS-129).** The app icon's menu has Reload and the
   projects that need a look. Projects are in Spotlight (not in demo mode). An open project continues on
   another iPhone or iPad; the Mac app does not take it yet.
-- **Notification actions (IOS-124).** Open, and Mute for today (news from the background refresh only;
-  the end of a deploy started in the app still comes).
+- **Notification actions (IOS-124).** They depend on the note: Open; "Deploy with Face ID" (waiting);
+  "View log", "Roll back …" and "Deploy again with Face ID" (failed); "Open Settings" (refused key); and
+  mutes: for today, for an hour, or this project (news from the background refresh only; the end of a
+  deploy started in the app still comes).
 - **Next scheduled deploy.** A third widget shows the project a schedule deploys next and a live countdown (`Text(date, style: .relative)`); small and medium, Mac only (the schedule lives on the Mac; the iPhone snapshot never carries it, so a widget there would always say "No deploy planned"). It reads the optional `nextScheduled` of the snapshot; without it, or when the time has passed, it says "No deploy planned" (or "Out of date" for an old snapshot). The Mac app fills the field from `deploys schedule daily`; it is read only and never starts a deploy.
 - **Today.** A Mac-only widget (small, medium, large) with the day at a glance: Claude Code sessions (running, waiting on you, done but open, stopped; summed over every account, plus the cloud ones), deploys that went live or failed today and the ones building now, pull requests merged today and open with a conflict, and the Mac's load level with the free memory in GB. The large size lists what needs a look first. It reads the optional `today` of the snapshot, which the app fills from what it already reads (`desktop-sessions`, `sessions`, `prs`, the perf guard and the journal); a source that is off or did not answer shows "–", never 0, and yesterday's numbers show as unknown after midnight. A tap opens the app.
 - **Mac load.** A Mac-only widget (small, medium) for the load guard: its level, the free memory and disk in GB, how warm the Mac runs (the system's thermal state), the heavy checks running against their cap, and whether the load brake is paused and until when (`deploys perf brake`). It reads the same `today.mac` part of the snapshot and is reloaded with "Today"; a pause shows only until its end, even when the app is closed. Without a fresh reading it asks to open the app. It only shows: nothing is stopped, started or paused from it. A tap opens the app.
@@ -324,7 +329,7 @@ Not verified:
   `e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"app.deploycenter.ios.refresh"]`,
   then continue. VoiceOver was not tried either. Large text (accessibility sizes) was
   checked: the summary switches to two rows.
-- **Device and store:** no device build from here. Archives are signed ad hoc (see `ios/build.sh`) and uploaded; status: `docs/APP-STORE.md`.
+- **Device and store:** no device build from here. The archive is built unsigned, gets an ad hoc signature and is re-signed by the export (see `ios/build.sh`); status: `docs/APP-STORE.md`.
 
 ### Test list before the next version
 

@@ -8,7 +8,7 @@ Deploy Center für iPhone und iPad ist kostenlos, ohne In-App-Käufe. Die Liste 
 
 | Punkt | Wo |
 |---|---|
-| Xcode-Projekt (App + Widget-Erweiterung) | `ios/DeployCenter.xcodeproj` (Ordner `ios/App`, `widgets`, `shared`) |
+| Xcode-Projekt (App + Widget-Erweiterung) | `ios/DeployCenter.xcodeproj` (Ordner `ios/App`, `ios/Common`, `widgets`, `shared`) |
 | Simulator-Build, Archiv und Export | `ios/build.sh`, `ios/build.sh --archive` (Build-Nummer aus der UTC-Zeit) |
 | Logikprüfungen ohne Gerät | `ios/test.sh`: die „wartet“-Regel, Rollback-Ziele, GitHub-Abfragen, gegen erfundene Antworten |
 | Nicht auf Mac oder Apple Vision Pro angeboten | `SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO`, `SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO`; der Schalter im Store ist getrennt, siehe unten |
@@ -108,7 +108,7 @@ Die Schritte 1 bis 3 sind für diese App erledigt (siehe Stand oben). Sie bleibe
    ios/build.sh --archive
    ```
 
-   Hochladen mit der in Xcode angemeldeten Apple-ID:
+   Hochladen mit dem gespeicherten App-Store-Connect-Schlüssel (`deploys apple`), sonst mit der in Xcode angemeldeten Apple-ID:
 
    ```bash
    ios/build.sh --upload
