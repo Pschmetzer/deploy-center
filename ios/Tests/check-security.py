@@ -203,6 +203,14 @@ def check(root):
                 bad.append(f"keys: ios/Config/Info.plist: {k} lets a file come in; keys are typed, linked or signed in, never imported")
         if ats.get("NSAllowsArbitraryLoads") or ats.get("NSExceptionDomains") or ats.get("NSAllowsArbitraryLoadsInWebContent"):
             bad.append("plist: ios/Config/Info.plist: App Transport Security exceptions")
+    # IDEEN-74 247: a notification action that deploys, rolls back or approves opens the app and needs the device unlocked
+    # (.foreground and .authenticationRequired), so Face ID is asked in the app; never an action that acts from the note.
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        for m in re.finditer(r'UNNotificationAction\(identifier:\s*(\w+),\s*title:\s*L\("([^"]*)".*?options:\s*\[([^\]]*)\]', text, re.S):
+            ident, title, opts = m.group(1), m.group(2), m.group(3)
+            if re.search(r"deploy|rollback|roll back|approv", ident + " " + title, re.I) and not (".foreground" in opts and ".authenticationRequired" in opts):
+                bad.append(f"notes: {rel(path)}: the action {ident} ({title}) acts without opening the app and unlocking the device")
     project = root / "ios/DeployCenter.xcodeproj/project.pbxproj"
     if project.exists() and "INFOPLIST_KEY_NSFaceIDUsageDescription" not in project.read_text(encoding="utf-8"):
         bad.append("plist: the Face ID purpose text (NSFaceIDUsageDescription) is missing")

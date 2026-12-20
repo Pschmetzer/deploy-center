@@ -105,6 +105,40 @@ CEF oder LEEF werden nicht geschrieben: moderne SIEM lesen JSON-Zeilen direkt. A
 3. `deploys audit imports` listet die importierten Logs und je Log die Geräte. Ein Gerät ist ein 12-stelliger Hash der
    Installations-ID der App, nie ein Name oder eine Seriennummer; zwei iPhones einer Person erscheinen als zwei Geräte.
 
+## Freigaben und SOC 2 CC8.1
+
+CC8.1 verlangt, dass Änderungen an der Produktion autorisiert, getestet und freigegeben sind, bevor sie live gehen.
+Mit einer `deploy-center.json`, die `approvals` setzt:
+
+- braucht ein Produktions-Deploy Freigaben von Personen außer dem Deployer, die pushen dürfen, für den Commit, der live
+  geht (Reviews auf GitHub oder ein Label der freigebenden Person), auf dem Mac wie auf dem iPhone ([TEAM.de.md](TEAM.de.md));
+- ist der freigegebene Commit der deployte (festgenagelt); Freigaben können ablaufen (`approvalsValidHours`), nur für
+  den neuesten Commit zählen (`dismissStale`), eine Begründung brauchen (`approvalComment`), grüne Checks auf dem Branch
+  (`requireGreenMain`), einen Besitzer des geänderten Codes (`requireCodeOwner`) oder eine mehr für heikle Pfade und mehr an
+  bestimmten Tagen (`sensitivePaths`, `approvalsByDay`);
+- geben Bots nie frei, und `membersOnly` hält Personen außerhalb der Organisation heraus;
+- braucht ein Deploy trotz fehlender Freigabe `--force` mit Grund und steht im Team-Journal;
+- listen `deploys compliance` und `deploys audit gaps` Produktions-Deploys ohne Freigabe in ihrer Nähe, etwa eines aus
+  dem Dashboard des Hosts.
+
+Nachweise: das Team-Journal (`approved`, `forced`, `asked`), `deploys audit export`, `deploys compliance evidence`.
+
+## Das Audit-Log, SOC 2 CC7.2 und ISO 27001 A.8.15
+
+CC7.2 verlangt, dass das System auf Auffälligkeiten überwacht wird; A.8.15, dass Tätigkeiten protokolliert, die
+Protokolle geschützt und ausgewertet werden. Deploy Center führt das Journal, das Team-Journal und das Audit-Log des
+iPhones ([AUDIT.de.md](AUDIT.de.md)):
+
+- jede Zeile des Journals und des iPhone-Logs trägt den SHA-256 der Zeile davor; `deploys audit verify` nennt die Zeile,
+  an der eine Änderung oder Löschung die Kette gebrochen hat;
+- Texte werden vor dem Schreiben maskiert: Kein Schlüssel, Token oder Passwort erreicht ein Log, und nichts
+  Biometrisches wird gespeichert;
+- das Log des iPhones bleibt im eigenen Container der App und verlässt ihn nur über einen Export nach Face ID, der
+  selbst protokolliert wird;
+- Ablehnungen (fehlende Freigabe, Freeze, Beobachter), Schlüsseländerungen, fehlgeschlagene Entsperrungen und
+  MDM-Änderungen sind Einträge, damit Versuche ebenso sichtbar sind wie Aktionen;
+- `deploys audit list --ecs` gibt eine JSON-Zeile je Eintrag für ein SIEM, `deploys audit summary` eine Monatszählung.
+
 ## Aufbewahrung und Uhrzeit
 
 Prüfer schauen bei SOC 2 meist auf einen Zeitraum von 12 Monaten; Journal und Team-Journal mindestens so lange behalten.

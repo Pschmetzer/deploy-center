@@ -292,6 +292,30 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
   render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on forget\-key restart resume run\-cron
   vercel       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on map previews promote team unpause
 .fi
+.SH AUDIT
+Who did what, from this Mac's journal, the team journal and imported iPhone audit logs (docs/AUDIT.md):
+.nf
+   deploys audit verify <file> [\-\-json]       the hash chain of a journal or an iPhone audit log (as `journal verify`)
+   deploys audit import <file>                 keep an iPhone audit log here (its chain must hold; a file seen before is
+                                               not added twice, a longer copy of it replaces the shorter one)
+   deploys audit imports [\-\-json]              the imported logs
+   deploys audit list [\-\-days 30 | \-\-since <date>] [\-\-until <date>] [\-\-by <login>] [\-\-project <p>] [\-\-action a,b]
+                      [\-\-source mac|iphone|team|ci|...] [\-\-json|\-\-csv|\-\-ecs]
+   deploys audit summary [\-\-month YYYY\-MM] [\-\-json]   counts per action and source, refusals and \-\-force deploys
+   deploys audit gaps [\-\-days 30 | \-\-since <date>] [\-\-until <date>] [\-\-project <p>] [\-\-json] [\-\-exit\-zero]
+                                               production deploys of projects that need approvals (deploy\-center.json
+                                               "approvals") with no approval near them in the team journal: started in
+                                               the host dashboard, on another Mac or from an iPhone. A \-\-force is listed
+                                               apart (deliberate, with its reason). Exit 1 when there is a gap.
+   deploys audit approvals [\-\-days 90] [\-\-names] [\-\-json|\-\-csv]
+                                               approvals from the team journal: per project how many and how long the
+                                               wait was (from the first "Waiting for approval" of a commit in the journal
+                                               to its approval), and how many each person gave (numbered unless \-\-names);
+                                               \-\-csv lists each approval, for an auditor
+   deploys audit retention [\-\-days 365] [\-\-json] [\-\-prune \-\-yes]
+   deploys audit export \-\-from <date> \-\-to <date> [\-\-project <p>]   CSV for an auditor, after # lines naming the period
+                                               the imported logs by the age of their newest entry; \-\-prune \-\-yes deletes
+.fi
 .SH ENVIRONMENT
 .TP
 .B DEPLOYS_CONFIG

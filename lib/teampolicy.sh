@@ -14,12 +14,16 @@
 #   maxDeploysPerDay, minMinutesBetweenDeploys, noDeployAfterFailureMinutes: counted in this Mac's journal
 #   sensitivePaths               globs (CODEOWNERS style): a change to one needs one approval more
 #   revertsNeedApproval          false: a revert commit needs no approval; "incident": only while an incident is open
+#   hotfixApprovals              the approvals a hotfix needs instead (a pull request of the commit labelled hotfix or
+#                                emergency); it only lowers, and approvalsByDay still holds
+#   requireCodeOwner             true: only approvals of an owner (CODEOWNERS) of a changed path count
+#   production                   true on a Render service: it is production (the iPhone app asks for approvals only there)
 #   quietDays                    dates that are frozen whole (a short form of freeze; merged in lib/team.sh)
 #   escalation, sbomUrl          text for people (deploys policy explain, team ask); no rule
 # Uses team_now, team_journal, journal_add, journal_file, die from lib/team.sh and deploys.
 
 # The keys, as a jq list: lib/team.sh adds them to the known keys and carries them through the merge.
-TEAM_POLICY_KEYS='["blockOnCriticalAlerts","requireGreenMain","requireNoOpenIncident","lockWhileBuilding","requireStaging","bakeMinutes","maxDeploysPerDay","minMinutesBetweenDeploys","noDeployAfterFailureMinutes","sensitivePaths","revertsNeedApproval","quietDays","escalation","sbomUrl"]'
+TEAM_POLICY_KEYS='["blockOnCriticalAlerts","requireGreenMain","requireNoOpenIncident","lockWhileBuilding","requireStaging","bakeMinutes","maxDeploysPerDay","minMinutesBetweenDeploys","noDeployAfterFailureMinutes","sensitivePaths","revertsNeedApproval","quietDays","escalation","sbomUrl","hotfixApprovals","requireCodeOwner","production"]'
 # The highest `version` of deploy-center.json this script knows.
 TEAM_POLICY_VERSION=1
 
@@ -35,6 +39,8 @@ def pol($at):
   (select(has("noDeployAfterFailureMinutes")) | .noDeployAfterFailureMinutes | int(1; 1440; "\($at)noDeployAfterFailureMinutes")),
   (select(has("sensitivePaths")) | .sensitivePaths | list("\($at)sensitivePaths"; str("\($at)sensitivePaths"))),
   (select(has("revertsNeedApproval")) | select(.revertsNeedApproval | IN(true, false, "incident") | not) | "\($at)revertsNeedApproval: true, false or \"incident\""),
+  (select(has("hotfixApprovals")) | .hotfixApprovals | int(0; 10; "\($at)hotfixApprovals")),
+  (("requireCodeOwner","production") as $k | select(has($k)) | select(.[$k] | type != "boolean") | "\($at)\($k): true or false"),
   (select(has("quietDays")) | .quietDays | list("\($at)quietDays"; select((type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")) | not) | "\($at)quietDays: \(tojson) is not YYYY-MM-DD")),
   (select(has("escalation")) | .escalation | list("\($at)escalation"; str("\($at)escalation"))),
   (select(has("sbomUrl")) | select((.sbomUrl | type == "string" and startswith("https://")) | not) | "\($at)sbomUrl: an https:// address");'
@@ -134,7 +140,7 @@ team_policy_refuse() {
 # TEAM_POLICY_NEED (the approvals to ask for instead of the file's number, or empty: unchanged). Prints nothing on stdout.
 team_policy_gate() {
   local plat="$1" p="$2" repo="$3" ref="${4:-main}" sha="$5" eff="$6" r v now
-  TEAM_POLICY_SHA="" TEAM_POLICY_NEED=""
+  TEAM_POLICY_SHA="" TEAM_POLICY_NEED="" TEAM_POLICY_WHY=""
   TEAM_POLICY_ME="$(jq -r '.me // ""' <<< "$eff")"
   r="$(jq -c --arg p "$p" '(.projects[$p] // {}) | with_entries(.value |= .value) | {version:$v} + .' --argjson v "$(jq -c '.version.value // 1' <<< "$eff")" <<< "$eff")"
   v="$(jq -r '.version' <<< "$r")"
@@ -144,7 +150,8 @@ team_policy_gate() {
   local gh_rules; gh_rules="$(jq -r '[ (select(.blockOnCriticalAlerts == true) | "blockOnCriticalAlerts"), (select(.requireGreenMain == true) | "requireGreenMain"),
       (select(.requireNoOpenIncident == true) | "requireNoOpenIncident"), (select((.lockWhileBuilding // false) != false) | "lockWhileBuilding"),
       (select((.requireStaging // false) != false) | "requireStaging"), (select((.sensitivePaths // []) != []) | "sensitivePaths"),
-      (select(.revertsNeedApproval == false or .revertsNeedApproval == "incident") | "revertsNeedApproval")] | join(" ")' <<< "$r")"
+      (select(.revertsNeedApproval == false or .revertsNeedApproval == "incident") | "revertsNeedApproval"),
+      (select(.hotfixApprovals != null) | "hotfixApprovals")] | join(" ")' <<< "$r")"
   now="$(team_now)"
   # The journal rules first: they need no network.
   local c lim
@@ -169,7 +176,7 @@ team_policy_gate() {
   local rule
   if ! type -P gh >/dev/null 2>&1 || [ -z "$repo" ]; then
     for rule in $gh_rules; do
-      case "$rule" in revertsNeedApproval|sensitivePaths) continue ;; esac   # these only change the approvals
+      case "$rule" in revertsNeedApproval|sensitivePaths|hotfixApprovals) continue ;; esac   # these only change the approvals
       team_policy_refuse "$plat" "$p" "$rule" "$([ -z "$repo" ] && echo "no GitHub repo is known for it" || echo "checking it needs the gh CLI")"
     done
     return 0
@@ -209,7 +216,7 @@ team_policy_gate() {
     fi
   fi
   # The rules that look at one commit: the head of the branch unless one was given.
-  if [[ " $gh_rules " == *" requireStaging "* || " $gh_rules " == *" sensitivePaths "* || " $gh_rules " == *" revertsNeedApproval "* ]]; then
+  if [[ " $gh_rules " == *" requireStaging "* || " $gh_rules " == *" sensitivePaths "* || " $gh_rules " == *" revertsNeedApproval "* || " $gh_rules " == *" hotfixApprovals "* ]]; then
     if [ -z "$sha" ]; then
       sha="$(gh api "repos/$repo/commits/$ref" --jq .sha 2>/dev/null | head -n 1)"
       [ -n "$sha" ] || team_policy_refuse "$plat" "$p" "$(echo "$gh_rules" | tr ' ' '\n' | grep -E 'requireStaging|sensitivePaths|revertsNeedApproval' | head -n 1)" "the head of $repo $ref could not be read"
@@ -235,8 +242,16 @@ team_policy_gate() {
     if team_is_revert "$msg" && { [ "$rv" = false ] || jq -e '[.[] | select((.sev // 9) <= 1)] | length > 0' <<< "${inc:-[]}" >/dev/null 2>&1; }; then
       echo "$p: ${sha:0:7} is a revert; it needs no approval (revertsNeedApproval: $rv)." >&2
       team_journal "$(jq -nc --arg p "$p" --arg pl "$plat" --arg sha "$sha" --arg me "$TEAM_POLICY_ME" --argjson need "$need" '{kind:"revert", project:$p, platform:$pl, sha:$sha, by:$me, need:$need}')"
-      TEAM_POLICY_NEED=0; return 0
+      TEAM_POLICY_NEED=0; TEAM_POLICY_WHY=revertsNeedApproval; return 0
     fi
+  fi
+  # hotfixApprovals (IDEEN-74 235): a pull request of the commit labelled hotfix or emergency needs that many instead.
+  # Only ever fewer: a higher number is approvals' job. Journaled as kind "hotfix", so the shortcut is on record.
+  local hf; hf="$(jq -r '.hotfixApprovals // empty' <<< "$r")"
+  if [ -n "$hf" ] && [ -n "$sha" ] && [ "$hf" -lt "$need" ] && gh api "repos/$repo/commits/$sha/pulls" --jq '[.[].labels[]?.name | ascii_downcase] | index("hotfix") or index("emergency")' 2>/dev/null | grep -qx true; then
+    echo "$p: ${sha:0:7} is a hotfix (label on its pull request); it needs $hf approval(s) (hotfixApprovals)." >&2
+    team_journal "$(jq -nc --arg p "$p" --arg pl "$plat" --arg sha "$sha" --arg me "$TEAM_POLICY_ME" --argjson need "$hf" '{kind:"hotfix", project:$p, platform:$pl, sha:$sha, by:$me, need:$need}')"
+    TEAM_POLICY_NEED="$hf"; TEAM_POLICY_WHY=hotfixApprovals; return 0
   fi
   if [[ " $gh_rules " == *" sensitivePaths "* ]] && [ -n "$sha" ]; then
     local files hit
@@ -247,7 +262,7 @@ team_policy_gate() {
     [ -n "$files" ] || files='[]'
     hit="$(team_paths_match "$(jq -c '.sensitivePaths' <<< "$r")" "$files")"
     if [ "$hit" != '[]' ]; then
-      TEAM_POLICY_NEED=$((need + 1))
+      TEAM_POLICY_NEED=$((need + 1)); TEAM_POLICY_WHY=sensitivePaths
       echo "$p: ${sha:0:7} changes sensitive paths ($(jq -r '.[0:3] | join(", ")' <<< "$hit")$([ "$(jq length <<< "$hit")" -le 3 ] || echo " …")): one approval more ($TEAM_POLICY_NEED)." >&2
     fi
   fi
@@ -293,3 +308,35 @@ team_ack() {
 # policy_hash <rules JSON>: the first 16 hex characters of the SHA-256 of a project's rules, as team_journal_extra writes
 # them into each journal line (`policy`); deploys changes shows the hash of the rules now.
 policy_hash() { jq -cS . <<<"$1" | sha256_stdin 2>/dev/null | cut -c1-16; }
+
+# requireCodeOwner (IDEEN-74 185, 186): team_codeowner_only <repo> <sha> <approvals JSON of team_approvals> keeps the approvals
+# whose person owns a changed path by CODEOWNERS (the last matching line wins, as on GitHub; by name, or as an active
+# member of an @org/team); the others move to .notOwner. No CODEOWNERS file, or files that cannot be read: none counts.
+TEAM_CODEOWNERS_JQ='[split("\n")[] | sub("#.*$"; "") | gsub("^\\s+|\\s+$"; "") | select(length > 0) | split(" ") | map(select(length > 0))
+  | {pat:.[0], owners:.[1:]}] as $rules
+  | [$files[] as $f | ([$rules[] | select(. as $r | $f | test($r.pat | glob_re))] | last // {owners:[]}).owners[]] | unique'
+team_codeowner_only() {
+  local repo="$1" sha="$2" a="$3" code="" f files owners='[]' u t ok keep='[]'
+  for f in .github/CODEOWNERS CODEOWNERS docs/CODEOWNERS; do
+    code="$(gh api "repos/$repo/contents/$f" --jq '.content // empty' 2>/dev/null | tr -d '\n' | base64 -d 2>/dev/null)" || code=""
+    [ -z "$code" ] || break
+  done
+  files="$(gh api "repos/$repo/commits/$sha/pulls" --jq '[.[].number] | .[0:5] | .[]' 2>/dev/null | while IFS= read -r n; do
+    gh api "repos/$repo/pulls/$n/files?per_page=100" --jq '.[].filename' 2>/dev/null; done | jq -R . | jq -sc 'unique')"
+  [ "$files" != '[]' ] && [ -n "$files" ] || files="$(gh api "repos/$repo/commits/$sha" --jq '[.files[]?.filename]' 2>/dev/null)"
+  if [ -n "$code" ] && [ -n "$files" ] && [ "$files" != '[]' ]; then
+    owners="$(printf '%s' "$code" | jq -Rsc --argjson files "$files" "$TEAM_GLOB_JQ$TEAM_CODEOWNERS_JQ" 2>/dev/null)" || owners='[]'
+  fi
+  for u in $(jq -r '.have[].user' <<< "$a"); do
+    ok=false
+    for t in $(jq -r '.[]' <<< "$owners"); do
+      case "$t" in
+        @*/*) t="${t#@}"; [ "$(gh api "orgs/${t%%/*}/teams/${t#*/}/memberships/$u" --jq '.state // ""' 2>/dev/null)" != active ] || ok=true ;;
+        @*) [ "$(printf '%s' "${t#@}" | tr '[:upper:]' '[:lower:]')" != "$(printf '%s' "$u" | tr '[:upper:]' '[:lower:]')" ] || ok=true ;;
+      esac
+      [ "$ok" = false ] || break
+    done
+    [ "$ok" = false ] || keep="$(jq -c --arg u "$u" '. + [$u]' <<< "$keep")"
+  done
+  jq -c --argjson k "$keep" '.notOwner = [.have[] | select(.user as $u | $k | index($u) | not)] | .have = [.have[] | select(.user as $u | $k | index($u))]' <<< "$a"
+}

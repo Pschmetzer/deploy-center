@@ -20,6 +20,7 @@
 #                                               to its approval), and how many each person gave (numbered unless --names);
 #                                               --csv lists each approval, for an auditor
 #   deploys audit retention [--days 365] [--json] [--prune --yes]
+#   deploys audit export --from <date> --to <date> [--project <p>]   CSV for an auditor, after # lines naming the period
 #                                               the imported logs by the age of their newest entry; --prune --yes deletes
 #                                               the ones older than --days (the same period as the team's journal policy)
 #
@@ -29,7 +30,7 @@
 # Imported logs live in <config>/audit (folder 0700, files 0600). Nothing is deployed and the journal is not changed.
 # Sourced by deploys; uses CONFIG_DIR, TEAM_JOURNAL, journal_file, journal_verify_main, af_mask, atomic_write, die,
 # die_usage, json, file_lock, file_unlock, team_effective.
-# x-command: audit | one view of who did what: this Mac's journal, the team journal and imported iPhone audit logs; verify, import, list (filters, CSV, ECS), summary | deploys audit verify <file> | import <file> | imports | list [--days 30] [--since <date>] [--by <login>] [--project <p>] [--action a,b] [--source <s>] [--json|--csv|--ecs] | summary [--month YYYY-MM] | gaps [--days 30] [--project <p>] [--exit-zero] | approvals [--days 90] [--names] [--csv] | retention [--days 365] [--prune --yes]
+# x-command: audit | one view of who did what: this Mac's journal, the team journal and imported iPhone audit logs; verify, import, list (filters, CSV, ECS), summary | deploys audit verify <file> | import <file> | imports | list [--days 30] [--since <date>] [--by <login>] [--project <p>] [--action a,b] [--source <s>] [--json|--csv|--ecs] | summary [--month YYYY-MM] | gaps [--days 30] [--project <p>] [--exit-zero] | approvals [--days 90] [--names] [--csv] | retention [--days 365] [--prune --yes] | export --from <date> --to <date> [--project <p>]
 
 audit_dir() { echo "$CONFIG_DIR/audit"; }
 audit_lines() { grep -c '' "$1" 2>/dev/null || echo 0; }   # also counts a last line without a newline
@@ -365,6 +366,28 @@ audit_approvals() {
       "By person: \(.approvers | map("\(.login) \(.count)") | join(", "))" end' <<<"$out"
 }
 
+# IDEEN-74 287: an export for an auditor: the CSV of `audit list`, after three # lines that say what it holds.
+audit_export() {
+  local from="" to="" project="" body n
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --from) from="${2:-}"; shift ;;
+      --to) to="${2:-}"; shift ;;
+      --project) project="${2:-}"; shift ;;
+      *) die_usage "Usage: deploys audit export --from <YYYY-MM-DD> --to <YYYY-MM-DD> [--project <p>]" ;;
+    esac
+    shift
+  done
+  [[ "$from" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] && [[ "$to" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || die_usage "Usage: deploys audit export --from <YYYY-MM-DD> --to <YYYY-MM-DD> [--project <p>]"
+  [[ ! "$from" > "$to" ]] || die_usage "--from is after --to"
+  body="$(json=0 audit_list --since "$from" --until "$to" ${project:+--project "$project"} --csv)" || exit 1
+  n=$(( $(printf '%s\n' "$body" | grep -c '') - 1 ))
+  printf '# Deploy Center audit export: %s to %s (UTC days, both included)%s\n' "$from" "$to" "${project:+, project $project}"
+  printf '# %s entr%s from this Mac'"'"'s journal, the team journal and imported iPhone logs; made %s\n' "$n" "$([ "$n" = 1 ] && echo y || echo ies)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  printf '# Check the chains with: deploys audit verify <file> (the journal and each iPhone log)\n'
+  printf '%s\n' "$body"
+}
+
 x_audit_main() {
   local sub="${1:-list}"; [ "$#" = 0 ] || shift
   case "$sub" in
@@ -374,9 +397,10 @@ x_audit_main() {
     list) audit_list "$@" ;;
     summary) audit_summary "$@" ;;
     gaps) audit_gaps "$@" ;;
+    export) audit_export "$@" ;;
     approvals) audit_approvals "$@" ;;
     retention) audit_retention "$@" ;;
     -*) audit_list "$sub" "$@" ;;
-    *) die_usage "Usage: deploys audit verify <file> | import <file> | imports | list [filters] [--json|--csv|--ecs] | summary [--month YYYY-MM] | gaps [--days 30] [--project <p>] | approvals [--days 90] [--names] [--csv] | retention [--days 365] [--prune --yes]" ;;
+    *) die_usage "Usage: deploys audit verify <file> | import <file> | imports | list [filters] [--json|--csv|--ecs] | summary [--month YYYY-MM] | gaps [--days 30] [--project <p>] | approvals [--days 90] [--names] [--csv] | retention [--days 365] [--prune --yes] | export --from <date> --to <date> [--project <p>]" ;;
   esac
 }

@@ -245,7 +245,17 @@ shows what the change does for which project.
 | `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | `deploys policy explain` | yes ([POLICY.md](POLICY.md)) |
 | `--force "reason"` past a missing approval or the window | yes, in the team journal | no: the iPhone never overrides |
 | `health`, `checks`, `groups`, `releaseTrain` | yes | shown, where the app shows them |
+| `hotfixApprovals`, `requireCodeOwner`, `production` | `hotfixApprovals`, `requireCodeOwner`: yes | not yet |
 | The company's MDM settings | no | yes, and they only tighten |
+
+### Approving from the iPhone
+
+The iPhone app's GitHub key only reads. Approving is a review on GitHub: "Ask for an approval" opens the pull request
+there, or shares the text of `deploys team ask` (never with a key in it). To approve from the phone, give it a separate
+fine-grained key with `Pull requests: Read and write` for those repositories only ([KEYS.md](KEYS.md)) and approve in
+GitHub's own app or page; the app never writes a review by itself. A refusal on the phone says the same as on the Mac
+(`scripts/check-approval-texts.py`). Cancelling a running build never needs an approval: it is how a wrong deploy is
+stopped. A rollback needs one only when `rollbackPolicy` asks for it.
 
 ## 2. Observer mode
 
@@ -526,13 +536,21 @@ met: it fails closed. This Mac's `overrides.json` can turn the `true`/`false` on
 Vercel and Render write GitHub deployments for a connected repo (Production, Preview, and your own environments such
 as Staging); that is what `requireStaging` and `lockWhileBuilding` read, so they work for both.
 
-Three keys change the approvals instead:
+These keys change the approvals instead:
 
 - `sensitivePaths: ["migrations/**", "/infra/", ".github/workflows/"]`: a change to one of these paths (CODEOWNERS
   style: `/x` from the repo root, `dir/` everything below, `**` across folders) needs one approval more. The paths are
   those of the pull requests the commit belongs to, else of the commit itself.
 - `revertsNeedApproval: false`: a revert commit (`Revert "…"`, `This reverts commit …`) needs no approval, the fast way
   back. `"incident"`: only while an incident labelled `sev1` is open. A rollback on the platform never needs one.
+- `hotfixApprovals: 1`: a commit whose pull request carries the label `hotfix` or `emergency` needs that many
+  approvals instead (only ever fewer; `approvalsByDay` still holds). Journaled as kind `hotfix`. Whoever may set labels
+  may use it, so keep it to people you trust with an emergency.
+- `requireCodeOwner: true`: only approvals of an owner of a changed path count (`CODEOWNERS`, the last matching line
+  wins, by name or as an active member of an `@org/team`). Without a `CODEOWNERS` file, or when the changed files
+  cannot be read, no approval counts. The refusal names who approved without owning a changed path.
+- `production: true` (per project): this service is production. Render has no such flag; the iPhone app asks for
+  approvals only for production.
 - `version`: the format of the file. A file with a higher version than this `deploys` knows is refused, also with
   `--force`, until you update (it may hold rules this script cannot check). The iPhone app does the same.
 
