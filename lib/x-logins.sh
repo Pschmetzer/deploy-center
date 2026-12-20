@@ -51,7 +51,7 @@ logins_chrome() {  # <entries JSON>
   local dir="${DEPLOYS_CHROME_DIR:-$HOME/Library/Application Support/Google/Chrome}" t f n=0 out
   command -v sqlite3 >/dev/null 2>&1 || { echo '{}'; return 0; }
   t="$(mktemp -d)" || { echo '{}'; return 0; }
-  for f in "$dir"/Default/Network/Cookies "$dir"/Profile*/Network/Cookies; do
+  for f in "$dir"/Default/Network/Cookies "$dir"/Profile*/Network/Cookies "$dir"/Default/Cookies "$dir"/Profile*/Cookies; do
     [ -f "$f" ] || continue
     n=$((n + 1)); cp "$f" "$t/c$n.db" 2>/dev/null && sqlite3 "$t/c$n.db" "select host_key, name, expires_utc from cookies" 2>/dev/null | tr '|' '\t' >> "$t/all.tsv"
   done
