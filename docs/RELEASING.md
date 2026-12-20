@@ -30,12 +30,28 @@ and what to do when a step fails. Checking a release as a user: [integrations/VE
    public. Apple's notarization log is kept as `dist/notarization-<version>.json`, also when it accepted.
 5. **Appcast.** `release.sh` signs the zip for Sparkle and writes `site/appcast.xml` (the minimum macOS comes from
    the app in the zip). It prints the commands for an `appcast-<version>` pull request; installed copies see the update
-   once that is merged and the website is published (`./release.sh --publish --open-prs` opens that pull request and the tap's
+   once that is merged and the website is published (see below; `./release.sh --publish --open-prs` opens that pull request and the tap's
    itself; it merges nothing). The feed carries the `### Highlights` of the notes and a link to the full notes, not the whole list.
 6. **Homebrew.** It writes `Casks/deploy-center.rb` and `Formula/deploys.rb` into a clone of the tap and prints the
    commands for the pull request there. Nothing is pushed by itself.
 7. **Check.** `python3 -I scripts/check-release.py` (VERSION, website and appcast agree), then the three checks of
    [VERIFY.md](../integrations/VERIFY.md) on the downloaded zip.
+
+## Publishing the website without GitHub Actions
+
+`.github/workflows/pages.yml` runs only after the CI workflow, so with Actions off nothing publishes `site/`, the
+appcast or the docs. `scripts/publish-site.sh` is the local way:
+
+```bash
+scripts/publish-site.sh          # build and check a fresh copy of origin/main; publishes nothing
+scripts/publish-site.sh --yes    # the same, then push the built site/ to the gh-pages branch
+```
+
+It refuses while `v$(cat VERSION)` is not released (the home page would announce a version nobody can download) and
+while any site check fails. Once, before the first `--yes`, set Settings, Pages, Build and deployment to
+"Deploy from a branch", `gh-pages`, `/`. GitHub says branch publishing also runs on Actions, so whether it publishes
+with Actions disabled is **untested**; if it does not, the built folder can go to any static host. IndexNow is not
+pinged this way.
 
 ## Privacy check before an iPhone release
 
