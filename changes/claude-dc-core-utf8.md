@@ -1,0 +1,1 @@
+- `deploys` starts fast again in a UTF-8 terminal on macOS: `--help` took about 40 s, now under a second.

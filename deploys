@@ -265,6 +265,9 @@
 #   readonly           present: observer mode (as DEPLOYS_READONLY=1)
 
 set -euo pipefail
+# bash 3.2 (macOS) takes about 40 s of CPU to read this file under a UTF-8 locale: it is read with
+# C, and the caller's locale is back before anything runs (below, before the DEPLOYS_LIB return).
+_lc="${LC_ALL:-}"; LC_ALL=C
 # What this script writes (journal with --force reasons, names, temp files with masked logs) is for
 # this user only. Files that must be readable by others are not made here.
 umask 077
@@ -3119,6 +3122,7 @@ check_args() {  # check_args [--platform <p>] <args...>: every value that is not
   done
 }
 
+LC_ALL="$_lc"; [ -n "$_lc" ] || unset LC_ALL; unset _lc
 if [ "${DEPLOYS_LIB:-}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
 
 # The version: VERSION next to the script (a checkout), or the app's Info.plist around it.
