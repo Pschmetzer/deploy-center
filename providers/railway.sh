@@ -245,8 +245,9 @@ railway_history() {
 # railway_newer <id> <previous newest>: a new deployment shows up a moment after the mutation; prints the
 # newest one once it is not the previous one, nothing when none appears.
 railway_newer() {
-  local n=0 one
-  while [ "$n" -lt "${DEPLOYS_RAILWAY_POLLS:-5}" ]; do
+  local n=0 one max="${DEPLOYS_RAILWAY_POLLS:-5}"
+  case "$max" in ''|*[!0-9]*) max=5 ;; esac
+  while [ "$n" -lt "$max" ]; do
     one="$(railway_deploys "$1" 2>/dev/null | jq -c --arg p "$2" '.[0] | select(. != null and .id != $p)')" || one=""
     if [ -n "$one" ]; then printf '%s' "$one"; return 0; fi
     n=$((n + 1)); sleep 2

@@ -69,6 +69,8 @@ with_team() {
 # CLI then ends with 142 (SIGALRM). Without perl it runs as it is. Update notices stay off
 # stderr: they would be the line a failure is reported with.
 VERCEL_TIMEOUT="${DEPLOYS_VERCEL_TIMEOUT:-${DEPLOYS_CLI_TIMEOUT:-60}}"
+# Not a whole number above 0 would switch the limit off (alarm 0): the default then.
+case "$VERCEL_TIMEOUT" in ''|*[!0-9]*|0) VERCEL_TIMEOUT=60 ;; esac
 VERCEL_KEYCHAIN="deploy-center-vercel"
 # The token for the CLI: VERCEL_TOKEN, else the keychain item, else nothing (then the CLI login).
 # Never an argument (--token would show in ps); the caller hands it on in the environment.
@@ -732,7 +734,7 @@ vercel_where() {
 # The last n deploys: when, target, state, commit, source, build time.
 vercel_history() {
   vercel_call "/v6/deployments?app=$(vuri "$1")&limit=$2" | jq -r "$VERCEL_META"'.deployments[]
-    | [(.created/1000 | strftime("%Y-%m-%d %H:%M")), (.target // "preview"), .state,
+    | [(if .created then .created/1000 | strftime("%Y-%m-%d %H:%M") else null end), (.target // "preview"), .state,
        (((.meta // {} | vsha) // "")[0:7]), (.source // ""),
        (if .ready and .buildingAt then "\(((.ready - .buildingAt)/1000) | floor)s" else "" end),
        # Who started it: the Vercel user, else the commit author GitHub names (a push deploys as its author).

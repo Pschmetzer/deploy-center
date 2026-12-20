@@ -1,0 +1,1 @@
+- Fewer wrong results on Netlify, Coolify, Cloudflare, DigitalOcean and Koyeb: PR previews no longer hide the live Coolify deploy, `netlify on` works when the hook is already gone, a second `digitalocean off` keeps the saved spec, unreadable answers are errors instead of an empty list, and Retry-After is honoured.

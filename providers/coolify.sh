@@ -147,24 +147,29 @@ coolify_call() {
   # The body goes in through a file of our own, not as --data in the process list.
   local bodyf=""
   if [ -n "$body" ]; then bodyf="$(umask 077; mktemp)"; printf '%s' "$body" > "$bodyf"; args+=(-H "Content-Type: application/json" --data-binary "@$bodyf"); fi
-  [ -z "${COOLIFY_HEADERS:-}" ] || args+=(-D "$COOLIFY_HEADERS")
   err="$(mktemp)"
   # Ctrl-C or kill: the temp files (a body can hold an environment value) go too, then the signal's exit status.
   local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
   # (single quotes: the handler runs inside this function, where the locals are still set)
   trap 'rm -f "$err" "$bodyf"; exit 130' INT
   trap 'rm -f "$err" "$bodyf"; exit 143' TERM
+  local hdr own="" w
+  hdr="${COOLIFY_HEADERS:-}"; [ -n "$hdr" ] || { hdr="$(mktemp)"; own=1; }
+  args+=(-D "$hdr")
   for try in 1 2 3; do
     out="$(printf 'header = "Authorization: Bearer %s"\n' "$key" | curl "${args[@]}" -w '\n%{http_code}' "$base/api/v1$path" 2>"$err")" || out=$'\n000'
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
     # Only reads are repeated: a POST that timed out may have queued a build already.
     case "$code" in
-      429) [ "$try" -lt 3 ] && { sleep $((try * 3)); continue; } ;;
+      429) w="$(! declare -F http_retry_after >/dev/null || http_retry_after "$hdr" 2>/dev/null)" || w=""
+           # Retry-After is waited out up to 60 s; a longer one is reported at once.
+           [ "$try" -lt 3 ] && [ "${w:-0}" -le 60 ] && { sleep "${w:-$((try * 3))}"; continue; } ;;
       5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2 + RANDOM % 3)); continue; } ;;
     esac
     break
   done
   [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
+  [ -z "$own" ] || rm -f "$hdr"
   rm -f "$err" ${bodyf:+"$bodyf"}
   trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"
   if [[ "$code" != 2* ]]; then
@@ -252,15 +257,30 @@ coolify_ready() {
 
 coolify_has() { coolify_id_of "$1" 2>/dev/null; }
 
+# coolify_deployments <uuid>: {deployments} newest first. PR previews count against take=50, so further
+# pages are read until production has two finished deploys, the history ends, or 5 pages are read.
+coolify_deployments() {
+  local all='[]' page skip=0
+  while :; do
+    if [ "$skip" = 0 ]; then page="$(coolify_call GET "/deployments/applications/$1?take=50")" || return 1
+    else page="$(coolify_call GET "/deployments/applications/$1?skip=$skip&take=50")" || return 1; fi
+    page="$(printf '%s' "$page" | jq -c 'if type == "object" then .deployments // [] else error("no list") end' 2>/dev/null)" \
+      || { echo "Coolify answered without a deployment list" >&2; return 1; }
+    all="$(printf '%s\n%s\n' "$all" "$page" | jq -sc 'add')"
+    skip=$((skip + 50))
+    [ "$skip" -lt 250 ] && [ "$(printf '%s' "$page" | jq length)" -ge 50 ] \
+      && [ "$(printf '%s' "$all" | jq '[.[] | select((.pull_request_id // 0) == 0 and .status == "finished")] | length')" -lt 2 ] || break
+  done
+  printf '%s' "$all" | jq -c '{deployments:.}'
+}
+
 # One app read in full with its deployments as {..app, _d:{deployments} | {fetchError}}, for
 # coolify_json. <apps> is the list, for the app's name when it cannot be read.
 coolify_app_full() {
   local uuid="$1" apps="$2" one d
   if one="$(coolify_call GET "/applications/$uuid" 2>&1)"; then
-    if d="$(coolify_call GET "/deployments/applications/$uuid?take=50" 2>&1)"; then
-      # A 200 that is not JSON is this app's error, not an empty --argjson.
-      d="$(echo "$d" | jq -c 'if type == "object" then {deployments:(.deployments // [])} else error("no list") end' 2>/dev/null)" \
-        || d="$(jq -nc '{fetchError:"Coolify answered without a deployment list"}')"
+    if d="$(coolify_deployments "$uuid" 2>&1)"; then
+      :
     else
       d="$(jq -nc --arg e "$d" '{fetchError:$e}')"
     fi
@@ -294,7 +314,8 @@ coolify_json() {
   done < <(echo "$apps" | jq -r '.[].uuid')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
-  out="$(cat "$tmpd"/*.json 2>/dev/null | jq -s '.')" || out="[]"
+  # (no file at all is an empty list; an answer jq cannot read is an error, not "no deploys")
+  out="$({ cat "$tmpd"/*.json 2>/dev/null || true; } | jq -s '.')" || { rm -rf "$tmpd"; die "Coolify: could not read the answers"; }
   rm -rf "$tmpd"
   echo "$out" | jq --arg base "$base" "$COOLIFY_JQ"'
     [ .[] | ((._d.deployments // []) | prod) as $ds
@@ -507,7 +528,7 @@ coolify_latest_json() {
   local id out base
   base="$(coolify_base)" || die "Coolify: no instance configured"
   id="$(coolify_id_of "$1")" || die "Coolify application $1 not found"
-  out="$(coolify_call GET "/deployments/applications/$id?take=50")" || die "Coolify: could not read the deployments of $1"
+  out="$(coolify_deployments "$id")" || die "Coolify: could not read the deployments of $1"
   echo "$out" | jq --arg base "$base" "$COOLIFY_JQ"'(.deployments // []) | prod | .[0] // null | if . then deploy_out else null end'
 }
 
@@ -557,7 +578,7 @@ coolify_cancel() {
 coolify_rollback_target() {
   local id list t
   id="$(coolify_id_of "$1")" || die "Coolify application $1 not found"
-  list="$(coolify_call GET "/deployments/applications/$id?take=50")" || die "Coolify: could not read the deployments of $1"
+  list="$(coolify_deployments "$id")" || die "Coolify: could not read the deployments of $1"
   t="$(echo "$list" | jq -c "$COOLIFY_JQ"'[(.deployments // []) | prod | .[] | select(.status == "finished")] as $f
     | ($f[0] // {}) as $l | ($l.commit // null) as $live
     # after a rollback: search behind the deployment that first built the live commit, not behind the rollback

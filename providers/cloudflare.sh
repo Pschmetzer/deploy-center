@@ -156,16 +156,22 @@ cf_call() {
   # (single quotes: the handler runs inside this function, where the locals are still set)
   trap 'rm -f "$err" "$bodyf"; exit 130' INT
   trap 'rm -f "$err" "$bodyf"; exit 143' TERM
+  local hdr own="" w
+  hdr="${CLOUDFLARE_HEADERS:-}"; [ -n "$hdr" ] || { hdr="$(mktemp)"; own=1; }
+  args+=(-D "$hdr")
   for try in 1 2 3; do
     out="$(printf 'header = "Authorization: Bearer %s"\n' "$key" | curl "${args[@]}" -w '\n%{http_code}' "$CLOUDFLARE_API$path" 2>"$err")" || out=$'\n000'
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
     case "$code" in
-      429) [ "$try" -lt 3 ] && { sleep $((try * 3)); continue; } ;;
+      429) w="$(! declare -F http_retry_after >/dev/null || http_retry_after "$hdr" 2>/dev/null)" || w=""
+           # Retry-After is waited out up to 60 s; a longer one is reported at once.
+           [ "$try" -lt 3 ] && [ "${w:-0}" -le 60 ] && { sleep "${w:-$((try * 3))}"; continue; } ;;
       5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2 + RANDOM % 3)); continue; } ;;
     esac
     break
   done
   [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
+  [ -z "$own" ] || rm -f "$hdr"
   rm -f "$err" ${bodyf:+"$bodyf"}
   trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"
   # `|| ok=""`: an answer that is not JSON (an HTML 502, a curl error) must reach the message
@@ -408,7 +414,7 @@ cloudflare_deploy_json() {
   while [ $# -gt 0 ]; do
     case "$1" in
       --preview|preview) preview=1 ;;
-      --branch) branch="${2:-}"; shift ;;
+      --branch) branch="${2:-}"; [ -n "$branch" ] || die "Usage: deploy-json <project> --branch <b>"; shift ;;
       --toggle) toggle=1 ;;
       --no-cache) die "Cloudflare Pages cannot deploy without the build cache from here (it has no such option in the API)" ;;
       --sha) die "Cloudflare Pages cannot deploy a given commit, only the newest one of a branch (--branch)" ;;
@@ -445,7 +451,7 @@ cloudflare_deploy_json() {
   fi
   lock="$(start_lock "cloudflare-$p")" || exit 1
   out="$(start_post cf_post_deploy "$p" "$branch")" || { rm -f "$lock"; exit 1; }
-  local toggled=false saved_traps; saved_traps="$(trap -p INT TERM)"
+  local toggled=false saved_traps; saved_traps="$(trap -p INT TERM HUP)"
   if [ "$(echo "$out" | jq "$CF_PHASE"' cf_dep | .skipped')" = true ]; then
     if [ "$toggle" = 0 ]; then
       rm -f "$lock"
@@ -458,13 +464,13 @@ cloudflare_deploy_json() {
     # Written down first, and switched back on Ctrl-C too: push builds left on cost builds.
     # `doctor` names any that stayed open (togglesOpen).
     cf_state_set '.toggling[$p] = {before:$b, at:(now|floor)}' --arg p "$p" --argjson b "$before"
-    trap 'cf_toggle_back "$p" "$before" "$sw"; rm -f "$lock"; eval "trap - INT TERM; $saved_traps"; exit 130' INT TERM
+    trap 'cf_toggle_back "$p" "$before" "$sw"; rm -f "$lock"; eval "trap - INT TERM HUP; $saved_traps"; exit 130' INT TERM HUP
     # In a subshell: cf_call dies on an error, which would skip this cleanup (lock, toggling record, trap). A PATCH
     # that timed out may have gone through all the same, so the old value is put back, not only the record dropped.
-    ( cf_patch_config "$p" "{\"$sw\":$onval}" ) || { cf_toggle_back "$p" "$before" "$sw"; eval "trap - INT TERM; $saved_traps"; rm -f "$lock"; exit 1; }
+    ( cf_patch_config "$p" "{\"$sw\":$onval}" ) || { cf_toggle_back "$p" "$before" "$sw"; eval "trap - INT TERM HUP; $saved_traps"; rm -f "$lock"; exit 1; }
     local rc=0; out="$(cf_post_deploy "$p" "$branch")" || rc=$?
     cf_toggle_back "$p" "$before" "$sw"
-    eval "trap - INT TERM; $saved_traps"
+    eval "trap - INT TERM HUP; $saved_traps"
     [ "$rc" = 0 ] || { rm -f "$lock"; exit 1; }
     toggled=true
     [ "$(echo "$out" | jq "$CF_PHASE"' cf_dep | .skipped')" = true ] && { rm -f "$lock"; die "Cloudflare skipped the build even with $sw on"; }
@@ -581,6 +587,7 @@ cloudflare_rollback() {
 # cloudflare_logs <project> [lines] [<id>]
 cloudflare_logs() {
   local p="$1" n="${2:-60}" id="${3:-}"
+  case "$n" in ''|*[!0-9]*) die "Cloudflare: the number of log lines must be a number, not \"$n\"" ;; esac
   [ -n "$id" ] || id="$(cloudflare_latest_json "$p" | jq -r '.id // empty')" || exit 1
   [ -n "$id" ] || die "Cloudflare: $p has no deployments"
   case "$id" in *[!A-Za-z0-9-]*) die "Cloudflare: \"$id\" is not a deployment id" ;; esac
@@ -591,6 +598,7 @@ cloudflare_logs() {
 cloudflare_url() {
   local p="$1" info acct
   acct="$(cloudflare_account)" || exit 1
+  cf_proj "$p" >/dev/null || exit 1   # the name goes into both addresses
   if [ "${2:-}" = --dashboard ]; then echo "https://dash.cloudflare.com/$acct/pages/view/$p"; return; fi
   info="$(cf_call GET "$(cf_proj "$p")")" || exit 1
   echo "$info" | jq -r '((.domains // []) | map(select(endswith(".pages.dev") | not)) | .[0]) // .subdomain // empty | "https://\(.)"'

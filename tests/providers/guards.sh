@@ -1,0 +1,30 @@
+#!/bin/bash
+# Small guards of the providers, the API calls replaced by shell functions.
+cd "$(dirname "$0")/../.." || exit 1
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+export HOME="$tmp" CONFIG_DIR="$tmp/config" XDG_CONFIG_HOME="$tmp/config"
+mkdir -p "$CONFIG_DIR"
+fails=0
+expect() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected [$3], got [$2]"; fails=$((fails + 1)); fi; }
+die() { echo "Error: $*" >&2; exit 1; }
+. lib/standalone.sh
+. providers/coolify.sh; . providers/netlify.sh; . providers/cloudflare.sh
+
+# 60 previews fill the first page: the production deploy on the second page is found.
+out="$( coolify_call() { case "$2" in
+    (*skip=50*) echo '{"deployments":[{"status":"finished","pull_request_id":0,"deployment_uuid":"prod"}]}' ;;
+    (*) jq -nc '{deployments:[range(50) | {status:"finished",pull_request_id:1}]}' ;; esac; }
+  coolify_deployments app | jq -r '[.deployments[] | select(.pull_request_id == 0) | .deployment_uuid] | join(",")' )"
+expect "coolify: previews do not hide production" "$out" "prod"
+
+netlify_id_of() { echo site1; }
+echo '{"site1":{"hookId":"abc"}}' > "$(netlify_hooks_file)"
+( netlify_call() { echo "Netlify DELETE /x -> HTTP 404 (not found)" >&2; return 1; }; netlify_on shop ) >/dev/null 2>&1
+expect "netlify on: a hook that is already gone does not stop it" "$?:$(jq -c 'length' "$(netlify_hooks_file)")" "0:0"
+( netlify_call() { echo '{"state":"ready"}'; }; netlify_cancel d1 ) >/dev/null 2>&1
+expect "netlify cancel: a finished deploy is not reported as canceled" "$?" 1
+
+( cloudflare_logs site abc d1 ) >"$tmp/out" 2>&1
+expect "cloudflare logs: the line count must be a number" "$?:$(grep -c 'must be a number' "$tmp/out")" "1:1"
+
+[ "$fails" = 0 ] && echo "All guard tests passed." || { echo "$fails failed."; exit 1; }
