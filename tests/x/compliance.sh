@@ -76,7 +76,7 @@ cli compliance evidence --dir "$tmp/ev" --seed 7 >/dev/null; expect "evidence: e
 for f in README.txt journal.csv journal-verify.json team-journal.jsonl team-config.json controls.json sample.csv; do
   [ -s "$tmp/ev/$f" ] && ok "evidence: $f" || fail "evidence: $f" "missing or empty"
 done
-expect "evidence: README hashes match" "$(cd "$tmp/ev" && sed -n 's/^\([0-9a-f]\{64\}\)  \(.*\)$/\1  \2/p' README.txt | { if command -v sha256sum >/dev/null 2>&1; then sha256sum -c --quiet; else shasum -a 256 -c --quiet; fi; } >/dev/null 2>&1; echo $?)" "0"
+expect "evidence: README hashes match" "$(cd "$tmp/ev" && sed -n 's/^\([0-9a-f]\{64\}\)  \(.*\)$/\1  \2/p' README.txt | { if command -v shasum >/dev/null 2>&1; then shasum -a 256 -c --quiet; else sha256sum -c --quiet; fi; } >/dev/null 2>&1; echo $?)" "0"
 expect "evidence: files are 0600" "$(find "$tmp/ev" -type f ! -perm 600 | wc -l | tr -d ' ')" "0"
 expect "evidence: sample has the header and 3 deploys" "$(wc -l < "$tmp/ev/sample.csv" | tr -d ' ')" "4"
 has "evidence: a sampled shop deploy is approved by dev-two" "$(cat "$tmp/ev/sample.csv")" '"shop","dev-one","yes","yes","dev-two"'
@@ -96,7 +96,7 @@ for f in team-journal-verify.json breakglass.json tickets.json; do
   [ -s "$tmp/ev3/$f" ] && ok "evidence: $f" || fail "evidence: $f" "missing or empty"
 done
 has "evidence: the extra files are in README.txt" "$(cat "$tmp/ev3/README.txt")" "breakglass.json"
-expect "evidence: README hashes match with the extra files" "$(cd "$tmp/ev3" && sed -n 's/^\([0-9a-f]\{64\}\)  \(.*\)$/\1  \2/p' README.txt | { if command -v sha256sum >/dev/null 2>&1; then sha256sum -c --quiet; else shasum -a 256 -c --quiet; fi; } >/dev/null 2>&1; echo $?)" "0"
+expect "evidence: README hashes match with the extra files" "$(cd "$tmp/ev3" && sed -n 's/^\([0-9a-f]\{64\}\)  \(.*\)$/\1  \2/p' README.txt | { if command -v shasum >/dev/null 2>&1; then shasum -a 256 -c --quiet; else sha256sum -c --quiet; fi; } >/dev/null 2>&1; echo $?)" "0"
 cli compliance evidence --dir "$tmp/ev4" --tar >/dev/null; expect "evidence --tar: one file" "$(tar -tzf "$tmp/ev4.tar.gz" | grep -c 'ev4/README.txt')" "1"
 has "listed in more" "$(cli more)" "compliance"
 exit "$fails"
