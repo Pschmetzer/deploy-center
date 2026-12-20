@@ -62,6 +62,7 @@ Homebrew 6 fragt einmal, ob du einem fremden Tap vertraust (`brew trust`). Ohne 
 | Vercel CLI, braucht Node.js | Vercel | `npm i -g vercel`, dann `vercel login` |
 | Render-API-Key | Render | dashboard.render.com → Account Settings → API Keys |
 | GitHub CLI `gh` | optional: was wartet (*Neue Änderungen*, Commits und PRs) | `brew install gh`, dann `gh auth login` |
+| GitLab CLI `glab` | optional: dasselbe für Repos auf GitLab | `brew install glab`, dann `glab auth login` |
 
 Die App findet `vercel` aus nvm, volta oder fnm nur, wenn deine Login-Shell sie einrichtet (`~/.zprofile`, nicht nur `~/.zshrc`).
 Siehe [Fehlerbehebung](docs/TROUBLESHOOTING.de.md#vercel-ist-installiert-nvm-volta-fnm-aber-die-app-findet-es-nicht).
@@ -85,29 +86,16 @@ Viele Pushes auf einmal (KI-Agenten)? [Sichere Deploys](docs/SAFE-DEPLOY.de.md):
 
 ## Funktionen
 
-- Schaltet Auto-Deploy für alle Vercel-Projekte und Render-Services auf einmal ab, und mit `deploys vercel|render autodeploy-on` wieder ein. [Was sich ändert](docs/AUTO-DEPLOY.de.md)
-- Weitere Hosts zum Einschalten: Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy und jeder Deploy-Hook (`deploys providers enable <name>`). [Provider](docs/PROVIDERS.de.md)
-- Liest, was wartet, von GitHub oder GitLab (gitlab.com oder eigene Instanz). [GitLab](docs/GITLAB.de.md)
-- Deployt den neuesten Commit, für ein Projekt oder viele, und verfolgt jedes Deploy, bis es live oder fehlgeschlagen ist
-- Zeigt, was wartet: Commits und gemergte PRs, die noch nicht live sind, pro Projekt und insgesamt. [Wie gezählt wird](docs/ZAHLEN.md)
-- Zeigt deine Vercel-Buildkosten
-- Schätzt, was Auto-Deploy im Monat kosten würde und was das Abschalten seitdem gespart hat. [Wie geschätzt wird](docs/ERSPARNIS.md)
-- Menüleisten-Symbol mit der Zahl wartender PRs, eine Mitteilung, wenn ein Deploy fertig ist, Mac-Widgets, eine Befehlspalette (⌘K, oder ⌥⌘K aus jeder App) und Projekte in Spotlight
-- Eine App für iPhone und iPad: was wartet, baut und fehlschlug, und ein Projekt nach Face ID deployen oder zurückrollen, mit deinen eigenen Schlüsseln und ohne Server von uns. Gebaut aus `ios/` mit Xcode, bis sie im App Store ist. [iPhone-App](docs/IPHONE.de.md)
-- Preview-Deploys und Rollback auf das vorige Live-Deploy, bei den Hosts, die das können
-- PR-Pflege (`deploys prs`, standardmäßig aus): hält deine offenen PRs frei von Merge-Konflikten und merged die grünen, wenn du es einschaltest; der Speed-Modus arbeitet einen Rückstau parallel ab. [PRS](docs/PRS.de.md)
-- Repo-Pflege: hält Checkouts auf dem neuesten `origin/main` und rettet liegengebliebene Arbeit in Draft-PRs. [Repos](docs/REPOS.de.md)
-- Sitzungszähler: listet die Claude-Code-Sitzungen auf diesem Mac und markiert Aufgaben, die hätten gebündelt werden sollen, und untätige Sitzungen. [Sitzungen](docs/LOCAL-SESSIONS.de.md)
-- Eine Bash-CLI, `deploys`, die all das ohne die App kann, auch unter Linux und in CI. [CLI-Referenz](docs/CLI.de.md)
-- Erweiterungen: eine GitHub Action, Badges, eine tägliche Zusammenfassung an einen Webhook, ein Pre-Push-Hook, ein Docker-Image, ein MCP-Server, ein Claude-Code-Plugin, Erweiterungen für VS Code und Raycast, ein Neovim-Plugin, ein Emacs-Paket, External Tools für JetBrains-IDEs, Tasks für Zed und ein Build-System für Sublime Text, eine fzf-Auswahl, ein rofi/dmenu-Menü, ein Alfred-Workflow, ein SwiftBar-Plugin, ein Segment für den Shell-Prompt, eine Statusseite, ein Agent-Digest, ein `vercel`-Shim. [Integrationen](integrations/README.de.md)
-- Autofix: Ein fehlgeschlagener Build geht an eine Claude-Code-Routine, die einen Fix-PR öffnet. [Autofix](docs/AUTOFIX.de.md)
-- Claude fragen, mit deinem eigenen Anthropic-Key: warum ein Build scheiterte, Release-Notes, ist das sicher zu deployen. [Claude in der App](docs/CLAUDE-IN-APP.de.md)
-- Sichere Deploys (CLI: nur bei grüner CI mit `--when-green`, Health-Check mit Rollback, Deploy-Fenster), ein Wächter, der Auto-Deploy wieder abschaltet, und ein Team-Modus ohne Server. [Sichere Deploys](docs/SAFE-DEPLOY.de.md) · [Wächter](docs/GUARD.de.md) · [Team](docs/TEAM.de.md)
-- Leistungswächter: wie voll der Mac ist (grün, gelb, rot in der Menüleiste), schwere Checks wie `tsc` oder `next build` warten auf Platz, statt alle gleichzeitig zu starten, hängende Prüfläufe werden nach ihrem Zeitlimit beendet, Docker-Stacks lassen sich per Klick stoppen und wecken, und verwaiste Dev-Prozesse werden gefunden. [Leistungswächter](docs/PERF.de.md)
-- Bug-Scan: Claude Code auf deinem Mac sucht im Repo nach Bugs und öffnet einen Fix-PR. [Bug-Scan](docs/SCAN.de.md)
-- Sicherheits-Check: OSV-Scanner, gitleaks und Semgrep (kostenlos; gitleaks arbeitet offline, OSV-Scanner und Semgrep fragen `api.osv.dev` und `semgrep.dev`; kein Code verlässt Ihren Mac); Funde können an den Bug-Scan gehen. [Sicherheits-Check](docs/SCAN.de.md#sicherheits-check-osv-scanner-gitleaks-und-semgrep)
-- Seiten- und Repo-Checks: `deploys site-check` prüft jede Produktionsseite auf fünfzehn Arten (DNS, Sicherheits-Header, Weiterleitungen, TLS, die Sitemap, fehlende Seiten, Bilder, Barrierefreiheit …), `deploys repo-check` die GitHub-Repos (Sicherheitswarnungen, Branch-Schutz, Actions …). Beide lesen nur. [Seiten-Checks](https://deploycenter.app/de/anleitungen/#sites) · [Repo-Checks](https://deploycenter.app/de/anleitungen/github-repos-absichern-workflows-und-branch-schutz/)
-- Englisch und Deutsch: die Sprache des Macs, oder wähle eine unter Einstellungen → Allgemein → Sprache
+- Schaltet Auto-Deploy für alle Vercel-Projekte und Render-Services auf einmal ab, und wieder ein. [Was sich ändert](docs/AUTO-DEPLOY.de.md) · weitere Hosts zum Einschalten (Netlify, Cloudflare Pages, AWS Amplify, Fly.io, Railway, Heroku und andere): [Provider](docs/PROVIDERS.de.md)
+- Zeigt, was auf GitHub oder GitLab wartet (Commits und gemergte PRs, die noch nicht live sind), deployt den neuesten Commit für ein Projekt oder viele und verfolgt jedes Deploy. [Wie gezählt wird](docs/NUMBERS.de.md) · [GitLab](docs/GITLAB.de.md)
+- Preview-Deploys, Rollback, [sichere Deploys](docs/SAFE-DEPLOY.de.md) (grüne CI, Health-Check, Deploy-Fenster), ein [Wächter](docs/GUARD.de.md), der Auto-Deploy wieder abschaltet, und ein [Team-Modus](docs/TEAM.de.md) ohne Server
+- Buildkosten und eine Schätzung, was Auto-Deploy im Monat kosten würde und was das Abschalten gespart hat. [Wie geschätzt wird](docs/SAVINGS.de.md)
+- In der Mac-App: Menüleisten-Symbol, Mitteilungen, Widgets, Befehlspalette und Spotlight; Deutsch und Englisch. Eine [App für iPhone und iPad](docs/IPHONE.de.md) wird aus `ios/` gebaut
+- Eine Bash-CLI, `deploys`, die das ohne die App kann, auch unter Linux und in CI. [CLI-Referenz](docs/CLI.de.md)
+- Fehlgeschlagene Builds: [Autofix](docs/AUTOFIX.de.md) öffnet einen Fix-PR, [Claude fragen](docs/CLAUDE-IN-APP.de.md) erklärt sie
+- Pflege, aus bis du sie einschaltest: [Pull Requests](docs/PRS.de.md), [Repos](docs/REPOS.de.md), [lokale Sitzungen](docs/LOCAL-SESSIONS.de.md), ein [Bug-Scan](docs/SCAN.de.md) und ein [Leistungswächter](docs/PERF.de.md)
+- Checks, die nur lesen: [Sicherheit](docs/SCAN.de.md#sicherheits-check-osv-scanner-gitleaks-und-semgrep), [Produktionsseiten](https://deploycenter.app/de/anleitungen/#sites) und [GitHub-Repos](https://deploycenter.app/de/anleitungen/github-repos-absichern-workflows-und-branch-schutz/)
+- Erweiterungen: GitHub Action, MCP-Server, Editor- und Launcher-Erweiterungen und mehr. [Integrationen](integrations/README.de.md)
 
 ## Deploy Center + Claude Code
 
@@ -135,6 +123,22 @@ Deinstallieren schaltet es nicht wieder ein. Deploy-Hooks und GitHub-Workflows, 
 `deploys triggers` listet sie auf. Bei Render kann ein Blueprint mit Auto-Sync Auto-Deploy wieder einschalten:
 Trag `autoDeployTrigger: off` bei deinen Services in `render.yaml` ein.
 Details: [Auto-Deploy aus und wieder an](docs/AUTO-DEPLOY.de.md) · [Deinstallieren](docs/UNINSTALL.de.md).
+
+Wieder entfernen:
+
+```bash
+deploys vercel autodeploy-on --all    # nur, wenn Auto-Deploy zurück soll
+```
+
+```bash
+deploys render autodeploy-on --all
+```
+
+```bash
+brew uninstall --cask deploy-center
+```
+
+Hintergrundjobs und Einstellungsdateien: [Deinstallieren](docs/UNINSTALL.de.md).
 
 ## Kommandozeile
 

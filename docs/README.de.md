@@ -25,8 +25,8 @@ sind mit *(englisch)* markiert.
 | [CLI.de.md](CLI.de.md) | Eine kurze Übersicht der `deploys`-Befehle; die vollständige Referenz ist [CLI.md](CLI.md) *(englisch)* |
 | [FAQ.de.md](FAQ.de.md) | Kurze Antworten |
 | [GLOSSARY.de.md](GLOSSARY.de.md) | Ignored Build Step, Preview, Blueprint und andere Begriffe |
-| [ZAHLEN.md](ZAHLEN.md) | Wie wartende Commits und PRs gezählt werden |
-| [ERSPARNIS.md](ERSPARNIS.md) | `deploys simulate` und `deploys ledger`: was Auto-Deploy kostet, was das Abschalten gespart hat (Schätzungen) |
+| [NUMBERS.de.md](NUMBERS.de.md) | Wie wartende Commits und PRs gezählt werden |
+| [SAVINGS.de.md](SAVINGS.de.md) | `deploys simulate` und `deploys ledger`: was Auto-Deploy kostet, was das Abschalten gespart hat (Schätzungen) |
 | [TEAM.de.md](TEAM.de.md) | Team-Modus: eine gemeinsame `deploy-center.json`, Beobachter, das Vier-Augen-Prinzip |
 | [CHANGE-MANAGEMENT.de.md](CHANGE-MANAGEMENT.de.md) | Change-Management: Changes an der Produktion einordnen, freigeben, planen, zurückrollen und belegen |
 | [KEYS.de.md](KEYS.de.md) | Schlüssel und Tokens: Rechte, ein Schlüssel je Gerät, Abläufe, Wechsel, Single Sign-on, MDM-Schlüssel |

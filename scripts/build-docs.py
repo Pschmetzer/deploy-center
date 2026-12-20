@@ -532,7 +532,7 @@ def page_list():
 
 
 # German twins that do not follow the <NAME>.de.md rule: the German original of NUMBERS.md and the German SAVINGS.md.
-DE_TWIN = {"docs/NUMBERS.md": "docs/ZAHLEN.md", "docs/SAVINGS.md": "docs/ERSPARNIS.md"}
+DE_TWIN = {"docs/NUMBERS.md": "docs/NUMBERS.de.md", "docs/SAVINGS.md": "docs/SAVINGS.de.md"}
 
 
 def german_pages(pages):

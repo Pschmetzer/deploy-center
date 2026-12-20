@@ -4,7 +4,7 @@ Die deutsche Fassung von [FAQ.md](FAQ.md). Verlinkte Seiten ohne eigene deutsche
 
 ## Was kostet es?
 Nichts. Deploy Center ist kostenlos und Open Source (MIT). Du zahlst deinen Hosts (Vercel, Render und die zuschaltbaren: Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy) für die Builds, die du startest, und es werden weniger.
-`deploys simulate` schätzt, was Auto-Deploy dich im Monat kostet, `deploys ledger`, was das Abschalten gespart hat: [ERSPARNIS.md](ERSPARNIS.md).
+`deploys simulate` schätzt, was Auto-Deploy dich im Monat kostet, `deploys ledger`, was das Abschalten gespart hat: [SAVINGS.de.md](SAVINGS.de.md).
 
 ## Deployt es von allein etwas?
 Nein, nicht solange du keine Automatik einschaltest. Es deployt, wenn du **Deploy** drückst oder einen `deploys`-Befehl ausführst. Drei Dinge deployen von selbst, jedes ist aus, bis du es einschaltest: geplante Deploys (`deploys schedule`, `deploys deploy-at`, oder [`scripts/daily-deploy.plist.example`](../scripts/daily-deploy.plist.example) auf dem Mac bzw. [examples/](../examples/) für CI), der Speed-Modus (er deployt die Änderungen nach jeder Runde, [PRS.de.md](PRS.de.md)) und Autoship (`deploys autoship`, für Projekte und Commit-Muster, die du einstellst). Die tägliche Erinnerung in den Einstellungen ist nur eine Mitteilung, und nur wenn etwas wartet. Die Liste aller Hintergrundjobs steht in [SECURITY.md](../SECURITY.md#what-starts-a-build-and-what-runs-on-its-own).
@@ -49,7 +49,7 @@ Nimm Vercels Ignored Build Step, siehe [GLOSSARY.de.md](GLOSSARY.de.md#ignored-b
 Führe `deploys triggers` aus. Es listet Builds der letzten 24 Stunden, die niemand von hier gestartet hat, GitHub-Workflows, die deployen, und Render-Blueprints mit Auto-Sync.
 
 ## Wie werden „wartende Commits“ und „wartende PRs“ gezählt?
-Siehe [ZAHLEN.md](ZAHLEN.md).
+Siehe [NUMBERS.de.md](NUMBERS.de.md).
 
 ## Wo sehe ich, was deployt wurde, und kann ich es exportieren?
 Das Deploy-Journal auf deinem Mac listet jeden Deploy. `deploys journal export` schreibt es als CSV, `deploys journal report` als Monatsbericht in Markdown. Siehe [JOURNAL.de.md](JOURNAL.de.md).
@@ -148,7 +148,7 @@ GitHub schaltet einen `schedule:`-Workflow ab, wenn das Repo 60 Tage lang keine 
 `deploys deploy-changed --when-green --yes` deployt den Commit, dessen Checks bestanden haben. Auf ausstehende Checks wird gewartet (bis `--wait`, Standard 30 Minuten), rote werden übersprungen und die fehlgeschlagenen Checks genannt, und ein Commit ganz ohne Checks geht durch. In der App zeigt ein rotes CI „CI is red“, hält einen Deploy aber nicht zurück. Siehe [SAFE-DEPLOY.de.md](SAFE-DEPLOY.de.md).
 
 ## Wie sehe ich, was Auto-Deploy kosten würde, bevor ich es abschalte?
-`deploys simulate` schätzt einen Monat Auto-Deploy neben einem Deploy pro Tag, aus den Pushes auf GitHub und dem durchschnittlichen Build jedes Projekts; `deploys ledger` zeigt, was das Abschalten bisher gespart hat. Jede Zahl ist eine Schätzung und sagt das. Siehe [ERSPARNIS.md](ERSPARNIS.md).
+`deploys simulate` schätzt einen Monat Auto-Deploy neben einem Deploy pro Tag, aus den Pushes auf GitHub und dem durchschnittlichen Build jedes Projekts; `deploys ledger` zeigt, was das Abschalten bisher gespart hat. Jede Zahl ist eine Schätzung und sagt das. Siehe [SAVINGS.de.md](SAVINGS.de.md).
 
 ## Kann ein KI-Agent für mich deployen?
 Nur wenn du es erlaubst. Der MCP-Server liest standardmäßig nur; die Werkzeuge für Deploy und Rollback gibt es nur, wenn er mit `DEPLOYS_MCP_ALLOW_DEPLOY=1` gestartet wird, und selbst dann fragt er dich vor jedem. Deny-Regeln in den Einstellungen von Claude Code können sie ganz verbieten. Siehe [CLAUDE-CODE.de.md](CLAUDE-CODE.de.md).

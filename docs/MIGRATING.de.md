@@ -52,7 +52,7 @@ deploys schedule daily 17:30 --weekdays --when-green
 
 ## 6. Nach einer Woche
 
-`deploys ledger` zeigt eine Schätzung der übersprungenen Builds und des gesparten Geldes seit dem Ausschalten ([ERSPARNIS.md](ERSPARNIS.md)). Muss ein Projekt schneller als einmal am Tag live, deploye es per Hand (`deploys deploy my-project`) oder erlaube ihm Auto-Deploy; du musst nicht ganz zurück.
+`deploys ledger` zeigt eine Schätzung der übersprungenen Builds und des gesparten Geldes seit dem Ausschalten ([SAVINGS.de.md](SAVINGS.de.md)). Muss ein Projekt schneller als einmal am Tag live, deploye es per Hand (`deploys deploy my-project`) oder erlaube ihm Auto-Deploy; du musst nicht ganz zurück.
 
 ## Zurück
 

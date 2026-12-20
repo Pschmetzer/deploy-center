@@ -65,7 +65,7 @@ en, de = read("README.md"), read("README.de.md")
 if sections(en) != sections(de):
     problems.append(f'README.de.md has {sections(de)} "##" sections, README.md {sections(en)}')
 # the German pages that stand in for an English one
-ALIAS = {"docs/NUMBERS.md": "docs/ZAHLEN.md", "docs/SAVINGS.md": "docs/ERSPARNIS.md",
+ALIAS = {"docs/NUMBERS.md": "docs/NUMBERS.de.md", "docs/SAVINGS.md": "docs/SAVINGS.de.md",
          "docs/FAQ.md": "docs/FAQ.de.md", "docs/SAFE-START.md": "docs/SAFE-START.de.md",
          "docs/TROUBLESHOOTING.md": "docs/TROUBLESHOOTING.de.md", "docs/CLI.md": "docs/CLI.de.md",
          "docs/FIRST-START.md": "docs/FIRST-START.de.md", "docs/SETTINGS.md": "docs/SETTINGS.de.md",

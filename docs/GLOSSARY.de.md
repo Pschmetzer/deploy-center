@@ -99,10 +99,10 @@ Der Commit des Deploys, der jetzt live ist.
 Der neueste Commit des Produktions-Branches auf GitHub, gelesen mit der GitHub-CLI (`gh`).
 
 ## Geändert / Neue Änderungen
-Ein Projekt, dessen Live-Commit nicht die Branch-Spitze ist. Die genaue Regel steht in [ZAHLEN.md](ZAHLEN.md).
+Ein Projekt, dessen Live-Commit nicht die Branch-Spitze ist. Die genaue Regel steht in [NUMBERS.de.md](NUMBERS.de.md).
 
 ## Wartende Commits, wartende PRs
-Wie viele Commits und gemergte Pull Requests auf dem Branch liegen, aber nicht live sind. Siehe [ZAHLEN.md](ZAHLEN.md).
+Wie viele Commits und gemergte Pull Requests auf dem Branch liegen, aber nicht live sind. Siehe [NUMBERS.de.md](NUMBERS.de.md).
 
 ## Täglicher Deploy
 Alles mit Änderungen einmal am Tag deployen: **Alle mit Änderungen anhaken** und **Deploy** in der App oder `deploys deploy-changed --yes`.
@@ -144,7 +144,7 @@ Eine Claude-Code-Routine, die du einmal einrichtest. Schlägt ein Build fehl, sc
 Der `deploys`-Server, mit dem ein KI-Agent in Claude Code, Cursor oder Codex liest, was wartet, und nach deiner Bestätigung deployt. Siehe [integrations/mcp](../integrations/mcp/).
 
 ## Simulate und Ledger
-`deploys simulate` schätzt, was Auto-Deploy einen Monat gekostet hätte, bevor du es abschaltest; `deploys ledger` schätzt, was das Abschalten gespart hat. Beides ist als Schätzung gekennzeichnet. Siehe [ERSPARNIS.md](ERSPARNIS.md).
+`deploys simulate` schätzt, was Auto-Deploy einen Monat gekostet hätte, bevor du es abschaltest; `deploys ledger` schätzt, was das Abschalten gespart hat. Beides ist als Schätzung gekennzeichnet. Siehe [SAVINGS.de.md](SAVINGS.de.md).
 
 ## CI-Schranke (`--when-green`)
 Eine Prüfung vor dem Deploy: Nur der Commit, dessen CI-Checks bestanden haben, geht live. Auf ausstehende Checks wird gewartet, rote werden übersprungen, und gar keine Checks gelten als Freigabe. Siehe [SAFE-DEPLOY.de.md](SAFE-DEPLOY.de.md).
@@ -156,7 +156,7 @@ Ein grüner, gelber oder roter Punkt für das, was zum Deploy wartet: Migratione
 Die lokale Aufzeichnung jedes Deploys, Fehlschlags, Rollbacks, erzwungenen Starts und jeder Notiz auf deinem Mac, als Hash-Kette geführt. `deploys digest`, `timeline`, `weeks` und `journal report` lesen sie. Siehe [JOURNAL.de.md](JOURNAL.de.md).
 
 ## Schätzung (≈)
-Jede Kosten- und Ersparnis-Zahl in Deploy Center ist eine Schätzung und trägt ein „≈“. Die JSON-Ausgabe nennt, wie sie entstand (`method`). Siehe [ERSPARNIS.md](ERSPARNIS.md).
+Jede Kosten- und Ersparnis-Zahl in Deploy Center ist eine Schätzung und trägt ein „≈“. Die JSON-Ausgabe nennt, wie sie entstand (`method`). Siehe [SAVINGS.de.md](SAVINGS.de.md).
 
 ## App sperren
 Eine Einstellung der iPhone-App: Die App fragt bei jedem Öffnen nach Face ID, Touch ID oder dem Gerätecode, und kein Projektname erreicht Mitteilungen, Siri, Spotlight oder die Live-Aktivität („Ein Deploy“). Siehe [IPHONE.de.md](IPHONE.de.md).

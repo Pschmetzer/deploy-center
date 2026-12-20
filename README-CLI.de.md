@@ -103,7 +103,7 @@ Handbuchseite wird mit dem Skript und mit Homebrew installiert (`man deploys`).
 | `guard`, `autodeploy allow\|allowed\|revoke` | [docs/GUARD.de.md](docs/GUARD.de.md) |
 | `autofix`, `ai` | [docs/AUTOFIX.de.md](docs/AUTOFIX.de.md), [docs/CLAUDE-IN-APP.de.md](docs/CLAUDE-IN-APP.de.md) |
 | `scan`, `check` | [docs/SCAN.de.md](docs/SCAN.de.md) |
-| `costs`, `ledger`, `price`, `budget` | [docs/ERSPARNIS.md](docs/ERSPARNIS.md), [docs/CLI.md](docs/CLI.md) |
+| `costs`, `ledger`, `price`, `budget` | [docs/SAVINGS.de.md](docs/SAVINGS.de.md), [docs/CLI.md](docs/CLI.md) |
 | `journal`, `triggers`, `certs`, `metrics`, `creds`, `schedule`, `watch` | [docs/CLI.md](docs/CLI.md), [docs/JOURNAL.de.md](docs/JOURNAL.de.md) |
 | `team`, `config` | [docs/TEAM.de.md](docs/TEAM.de.md) |
 | `providers`, `netlify`, `cloudflare`, `amplify`, `coolify`, `fly`, `railway`, `heroku`, `firebase`, `ghpages`, `koyeb`, `northflank`, `deno`, `hook` | [docs/PROVIDERS.de.md](docs/PROVIDERS.de.md), [docs/providers/](docs/providers/README.de.md) |
