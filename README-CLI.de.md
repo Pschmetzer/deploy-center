@@ -26,6 +26,7 @@ curl -fsSL https://deploycenter.app/install.sh | sh -s -- --uninstall           
 ```
 
 Das Skript erst lesen: `curl -fsSLO https://deploycenter.app/install.sh`, dann `sh install.sh --help`.
+Zwei Umgebungsvariablen für CI: `DEPLOYS_INSTALL_BASE` lädt von einem Spiegel statt von den GitHub-Releases, `DEPLOYS_REQUIRE_DEPS=1` lässt die Installation bei einem fehlenden Pflichtwerkzeug scheitern (Exit 3).
 In CI hol dir eine Kopie, die an ein Release gebunden ist und standardmäßig dieses Release installiert:
 `curl -fsSL https://deploycenter.app/install/<x.y.z>.sh | sh` (die Kopie eines Releases ist das Skript zum Stand
 seines Tags; `--version latest` fragt weiterhin nach dem neuesten). Mit `--sha256 <hash>` ist auch das Tarball

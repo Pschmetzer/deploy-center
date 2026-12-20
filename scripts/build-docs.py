@@ -945,7 +945,7 @@ def render(page, pages, assets):
 <meta name="twitter:image:alt" content="{OG_ALT}">
 <link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
-<link rel="manifest" href="/site.webmanifest">
+<link rel="manifest" href="/site{".de" if page.lang == "de" else ""}.webmanifest">
 <link rel="stylesheet" href="/docs/assets/docs.css?v={assets["docs.css"]}">
 <script>document.documentElement.classList.add('js');try{{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}}catch(e){{}}</script>
 <script type="application/ld+json">{jsonld(page, crumbs)}</script>
@@ -1627,7 +1627,8 @@ def sync_blog_feed(sub="blog", title="Deploy Center blog", lang=None):
         text = open(path, encoding="utf-8").read()
         if 'type="application/atom+xml"' in text:
             continue
-        new = text.replace('<link rel="manifest" href="/site.webmanifest">\n', '<link rel="manifest" href="/site.webmanifest">\n' + link, 1)
+        manifest = '<link rel="manifest" href="/site.de.webmanifest">\n' if '/site.de.webmanifest' in text else '<link rel="manifest" href="/site.webmanifest">\n'
+        new = text.replace(manifest, manifest + link, 1)
         if new != text:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(new)

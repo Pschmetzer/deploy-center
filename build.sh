@@ -7,7 +7,7 @@
 #   ./build.sh --widgets  also build the widget extension (widgets/) into the app, see docs/WIDGETS-IOS.md
 #   ./build.sh --strict   Swift warnings are errors (to see new warnings before they pile up; not on in a release)
 #   ./build.sh --typecheck  only swiftc -typecheck over app/ and shared/ for this Mac's architecture: seconds, no link, no
-#                         intents, no signature, nothing written to build/
+#                         intents, no signature, nothing written to build/ (the first run fetches Sparkle into vendor/)
 #   ./build.sh --prune    after the build, keep only the two newest zips in build/ (older DeployCenter-*-universal.zip go)
 # Only the app and its zip in build/ are replaced; other files there stay (--prune thins out the old zips).
 #
@@ -19,6 +19,7 @@
 #                        (default: ~/.config/deploys/mac-developer-id.provisionprofile)
 #   SPARKLE_FEED_URL     update feed, and SPARKLE_PUBLIC_KEY its key: for local update tests only
 #                        (release.sh ignores both)
+#   DC_MODULE_CACHE      folder for the compiled Swift modules (default: ~/Library/Caches/deploy-center-build)
 #   DEPLOYS_REQUIRE_MCP=1  a release build: refuses to build without the MCP server and stops when a Mach-O file in the app
 #                        links a library of this Mac's tool chain or of Homebrew (it would not start on another Mac)
 set -euo pipefail

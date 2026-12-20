@@ -152,6 +152,7 @@ publishing() { [ "$mode" != build ]; }
 
 # NOTARY_DEADLINE: the longest the whole wait for Apple may take (the loop below is 30 rounds of up to 30 minutes).
 deadline_secs() {  # 3h, 90m, 7200s or plain seconds
+  [[ "${1:-6h}" =~ ^[1-9][0-9]*[hms]?$ ]] || return 0   # empty: refused below, before any arithmetic
   case "${1:-6h}" in
     *h) echo $(( ${1%h} * 3600 )) ;;
     *m) echo $(( ${1%m} * 60 )) ;;
@@ -186,7 +187,6 @@ if [ "$(uname -s)" = Darwin ]; then
   fi
 fi
 if publishing; then
-  command -v gh >/dev/null || die "gh is missing (brew install gh)"
   REPO="${RELEASE_REPO:-$(gh repo view "$(git remote get-url origin)" --json nameWithOwner -q .nameWithOwner)}"
   [ -n "$REPO" ] || die "could not tell the GitHub repo; set RELEASE_REPO=owner/name"
   grep -q '^- ' <<<"$(notes_of)" \
@@ -204,7 +204,6 @@ if publishing; then
       || die "no Sparkle key \"$SPARKLE_ACCOUNT\" in the keychain (see the top of this file)"
     [ "$have" = "$want_key" ] || die "the Sparkle key in the keychain ($have) is not the one in build.sh ($want_key)"
   else key_note="not checked (the Sparkle tools are not fetched in a dry run)"; fi
-  command -v python3 >/dev/null || die "python3 is missing (xcode-select --install)"
 fi
 if [ "$mode" = build ]; then
   awk '/^## Unreleased/{f=1;next} /^## /{f=0} f&&/^- /{n++} END{exit n?0:1}' CHANGELOG.md \
@@ -212,6 +211,9 @@ if [ "$mode" = build ]; then
 fi
 
 if ! builds; then
+  # The two files a release writes itself may differ (a --finish that is run again); nothing else may.
+  other="$(git status --porcelain -- . ':!site/appcast.xml' ':!site/index.html')"
+  [ -z "$other" ] || die "the working tree has uncommitted or untracked files: $(printf '%s' "$other" | head -5 | tr '\n' ' ')"
   [ -f "$ZIP" ] && [ -f "$MARK" ] || die "no $ZIP with its $MARK; run ./release.sh first"
   SHA="$(shasum -a 256 "$ZIP" | cut -d' ' -f1)"
   [ "$SHA" = "$(awk '$1=="sha256"{print $2}' "$MARK")" ] || die "$ZIP changed since it was notarized"
