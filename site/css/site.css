@@ -199,7 +199,7 @@ article h1.top-gap{margin-top:56px}
 .gallery figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px}
 .gallery img{display:block;margin:0 auto 8px;max-height:320px;width:auto;max-width:100%}
 .gallery figcaption{font-size:.9em;color:var(--muted)}
-/* A soft cross-fade between pages of the site, without script; off for reduced motion. */
+/* A soft cross-fade between pages of the site, without script; off for reduced motion (IDEEN-15 D96). */
 @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
 .langhint{margin:0;padding:8px 14px;text-align:center;font-size:.9rem;background:var(--card);color:var(--text);border-bottom:1px solid var(--line)}.langhint a{color:inherit;text-decoration:underline;font-weight:600}.langhint button{margin-left:12px;min-width:32px;min-height:32px;background:none;border:0;color:inherit;font:inherit;cursor:pointer}@media print{.langhint{display:none}}
 /* shut-off script generator (js/shutdown-script.js) */
