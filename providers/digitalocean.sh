@@ -553,9 +553,11 @@ digitalocean_logs() {
   comps="$(echo "$dep" | jq -r "$DIGITALOCEAN_JQ"'.spec // {} | components[] | .name')"
   [ -n "$comps" ] || comps="$(digitalocean_app "$id" | jq -r "$DIGITALOCEAN_JQ"'.app.spec // {} | components[] | .name')"
   [ -n "$comps" ] || die "DigitalOcean: $app has no components with a build log"
+  local got=0 failed=0
   for c in $comps; do
     [ -z "$only" ] || [ "$c" = "$only" ] || continue
-    res="$(digitalocean_call GET "/v2/apps/$id/deployments/$d/components/$c/logs?type=$ltype&follow=false")" || continue
+    res="$(digitalocean_call GET "/v2/apps/$id/deployments/$d/components/$c/logs?type=$ltype&follow=false")" || { echo "DigitalOcean: could not read the log of $c" >&2; failed=1; continue; }
+    got=1
     urls="$(echo "$res" | jq -r '.historic_urls[]? // empty')"
     echo "== $c (deployment $d) =="
     if [ -z "$urls" ]; then
@@ -568,6 +570,8 @@ digitalocean_logs() {
       else digitalocean_fetch "$u" || echo "(could not read $c's log: $DIGITALOCEAN_DASHBOARD/$id/deployments/$d)"; fi
     done
   done
+  # One component without this log (a static site has no run log) is a notice; none read at all is an error.
+  [ "$got" = 1 ] || [ "$failed" = 0 ]
 }
 
 # digitalocean_url <app> [--dashboard]

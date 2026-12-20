@@ -135,7 +135,7 @@ render_call() {
   echo "call $1 $2 ${3:-}" >> "$CALLS"
   case "$1 $2" in
     "GET /services?limit=100") sed '$d' "$FIXTURES/render/GET_v1_services_limit_100.json" ;;
-    "GET /services/srv-a/deploys?limit=20") cat "$RDEPLOYS" ;;
+    "GET /services/srv-a/deploys?limit=100") cat "$RDEPLOYS" ;;
     "POST /services/srv-a/rollback") echo '{"id":"dep-rb","status":"created"}' ;;
     "POST /services/srv-a/deploys/dep-new/cancel") echo '{"id":"dep-new","status":"canceled"}' ;;
     "GET /services/srv-a/deploys/dep-new") echo '{"id":"dep-new","status":"build_in_progress"}' ;;
@@ -167,13 +167,13 @@ expect "rollback: nothing earlier of another commit is an error, nothing is post
   "$(grep -c 'No earlier live deploy' "$tmp/err"):$(grep -c '^call POST' "$CALLS"):$(echo "$out" | tail -n 1)" "1:0:rc=1"
 echo '[{"deploy":{"id":"dep-broken","status":"deactivated","commit":{"id":"ddd4444"}}},{"deploy":{"id":"dep-old","status":"deactivated","commit":{"id":"aaa1111"}}}]' > "$RDEPLOYS"
 out="$(rlib '(render_rollback web); echo rc=$?')"
-expect "rollback: no live deploy among the newest 20 is refused, nothing is posted" \
-  "$(grep -c 'not among the newest 20' "$tmp/err"):$(grep -c '^call POST' "$CALLS"):$(echo "$out" | tail -n 1)" "1:0:rc=1"
+expect "rollback: no live deploy among the newest 100 is refused, nothing is posted" \
+  "$(grep -c 'not among the newest 100' "$tmp/err"):$(grep -c '^call POST' "$CALLS"):$(echo "$out" | tail -n 1)" "1:0:rc=1"
 expect "latest: a service id with a slash never reaches the API" "$(rlib '(render_latest "../x"); echo rc=$?' | tail -n 1):$(grep -c '\.\./x' "$CALLS")" "rc=1:0"
 out="$(rlib '(render_rollback nope); echo rc=$?')"
 expect "rollback: an unknown service says so and asks nothing else" \
-  "$(grep -c 'No Render service named "nope"' "$tmp/err"):$(grep -c 'deploys?limit=20\|^call POST' "$CALLS"):$(echo "$out" | tail -n 1)" "1:0:rc=1"
-expect "rollback target: an unknown service too" "$(rlib '(render_rollback_target nope); echo rc=$?' | tail -n 1):$(grep -c 'deploys?limit=20' "$CALLS")" "rc=1:0"
+  "$(grep -c 'No Render service named "nope"' "$tmp/err"):$(grep -c 'deploys?limit=100\|^call POST' "$CALLS"):$(echo "$out" | tail -n 1)" "1:0:rc=1"
+expect "rollback target: an unknown service too" "$(rlib '(render_rollback_target nope); echo rc=$?' | tail -n 1):$(grep -c 'deploys?limit=100' "$CALLS")" "rc=1:0"
 expect "deploy: an unknown service starts nothing and says why" "$(rlib '(render_deploy_json nope); echo rc=$?' | tail -n 1):$(grep -c 'No Render service named "nope"' "$tmp/err"):$(grep -c '^call \(POST\|GET /services/ \)' "$CALLS")" "rc=1:1:0"
 expect "status: an unknown service too" "$(rlib '(render_cli_status nope dep-new); echo rc=$?' | tail -n 1):$(grep -c '/deploys/' "$CALLS")" "rc=1:0"
 out="$(rlib 'render_cancel srv-a dep-new')"

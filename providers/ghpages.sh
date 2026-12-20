@@ -204,13 +204,20 @@ ghpages_json() {
 
 ghpages_off() { die "GitHub Pages cannot turn auto-deploy off from here: remove the push trigger from the workflow file"; }
 # ghpages_rollback_target <site>: the run a rollback runs again (reads only), {id, sha, createdAt (epoch s), wasLive, liveId}:
-# the newest successful run before the newest successful one (the live one). Out of the last 100 runs on the branch.
+# the successful run before the live one (see below). Out of the last 100 runs on the branch.
 ghpages_rollback_target() {
   local site runs t
   site="$(ghpages_site "$1")" || die "GitHub Pages: \"$1\" is not one of your sites"
   runs="$(ghpages_runs "$site" 100)" || die "GitHub: could not read the runs of $1"
-  t="$(printf '%s' "$runs" | jq -c "$GHPAGES_JQ"'[.[] | select(.conclusion == "success")] as $ok
-    | if ($ok | length) < 2 then empty else $ok[1] | {id:(.id | tostring), sha:(.head_sha // null), createdAt:(.created_at | t), wasLive:true, liveId:($ok[0].id | tostring)} end')" || t=""
+  # What is live: the Pages deployment's commit (a rerun keeps its old date), else the newest successful run's.
+  local live
+  live="$(ghpages_live "$(printf '%s' "$site" | jq -r .repo)" 2>/dev/null | jq -r 'select(.state == "success") | .sha // empty' 2>/dev/null)" || live=""
+  # The target is behind the oldest run of the live commit: after a rollback the newer, faulty one is not a way back.
+  t="$(printf '%s' "$runs" | jq -c --arg l "$live" "$GHPAGES_JQ"'[.[] | select(.conclusion == "success")] as $ok
+    | (if $l != "" and any($ok[]; .head_sha == $l) then $l else ($ok[0].head_sha // null) end) as $h
+    | [range($ok | length) | select($h != null and $ok[.].head_sha == $h)] as $at
+    | (($at | last) // 0) as $i
+    | if ($ok | length) < $i + 2 then empty else $ok[$i + 1] | {id:(.id | tostring), sha:(.head_sha // null), createdAt:(.created_at | t), wasLive:true, liveId:($ok[($at | first) // 0].id | tostring)} end')" || t=""
   [ -n "$t" ] || die "GitHub Pages: $1 has no earlier successful run to go back to (the last 100 runs on its branch were read)"
   printf '%s\n' "$t"
 }
@@ -352,7 +359,7 @@ ghpages_cancel() {
   site="$(ghpages_site "$name")" || die "GitHub Pages: \"$name\" is not one of your sites"
   repo="$(printf '%s' "$site" | jq -r .repo)"
   ghpages_call POST "/repos/$repo/actions/runs/$d/cancel" >/dev/null || die "GitHub: could not cancel run $d"
-  jq -nc --arg d "$d" '{id:$d, state:"cancelling", phase:"canceled", message:"GitHub: run \($d) is being canceled"}'
+  jq -nc --arg d "$d" '{id:$d, state:"cancelling", phase:"building", message:"GitHub: run \($d) is being canceled"}'
 }
 
 ghpages_url() {

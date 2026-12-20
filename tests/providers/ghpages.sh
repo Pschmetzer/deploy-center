@@ -104,7 +104,7 @@ expect "deploy: a refused dispatch says what to check" "$( (ghpages_deploy_json 
 
 # cancel
 : > "$CALLS"
-expect "cancel" "$(ghpages_cancel beta 5000000010 | jq -c '[.id, .phase]')" '["5000000010","canceled"]'
+expect "cancel" "$(ghpages_cancel beta 5000000010 | jq -c '[.id, .phase]')" '["5000000010","building"]'
 expect "cancel: a POST on the run" "$(grep -c '^curl POST .*/actions/runs/5000000010/cancel' "$CALLS")" "1"
 expect "cancel: an odd run id is refused" "$( (ghpages_cancel beta 'x;y') >/dev/null 2>&1; echo $?)" "1"
 f="ghpages_off alpha"; {

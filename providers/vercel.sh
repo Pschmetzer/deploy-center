@@ -153,8 +153,14 @@ vercel_rest() {
   if [ "$rc" = 0 ] && [ "${code:0:1}" = 2 ]; then cat "$out"; rm -f "$out" "$out.err"; return 0; fi
   local r; r="$(jq -r '.error.message // empty' "$out" 2>/dev/null | head -n 1 | cut -c1-300)"
   [ -n "$r" ] || r="$(head -n 1 "$out.err" 2>/dev/null | cut -c1-300)"
-  echo "vercel: ${r:-HTTP ${code:-?} (curl exit $rc)}" >&2
+  echo "vercel: ${r:-curl exit $rc} (HTTP ${code:-000})" >&2
   rm -f "$out" "$out.err"; return 1
+}
+
+# A write (POST) over REST when that is chosen, else over the CLI; without the retry of vercel_api_raw.
+vercel_api_write() {
+  if [ "${DEPLOYS_VERCEL_REST:-}" = 1 ] && command -v curl >/dev/null 2>&1 && [ -n "$(vercel_token)" ]; then vercel_rest "$@"
+  else vercel_run api "$@"; fi
 }
 
 # vercel_api_raw <path> [args]: `vercel api` without the team. Reads (no --method, or GET) are
@@ -280,7 +286,7 @@ vercel_on_one() {
   [ -n "$r" ] || die "Vercel: the repo of $p is not known, so it cannot be connected again. Say where it deploys from: deploys vercel map $p <owner/repo> [branch]"
   u="$(with_team "/v9/projects/$p/link")" || exit 1
   body="$(mktemp)"; err="$(mktemp)"; jq -n --arg t "$t" --arg r "$r" '{type:$t, repo:$r}' > "$body"
-  if ! vercel_run api "$u" --method POST --input "$body" --dangerously-skip-permissions >/dev/null 2>"$err"; then
+  if ! vercel_api_write "$u" --method POST --input "$body" --dangerously-skip-permissions >/dev/null 2>"$err"; then
     e="$(vercel_reason 1 "$err")"; rm -f "$body" "$err"
     die "Vercel: could not connect $p to $r again${e:+: $e}"
   fi
@@ -340,7 +346,8 @@ vercel_on_dry() {  # <project>|--all [--json]
   if [ "$target" = --all ]; then
     list="$(vercel_projects | jq -c '[.[] | {name, link:(.link != null)}]')" || exit 1
   else
-    list="$(vercel_call "/v9/projects/$target" | jq -c '[{name, link:(.link != null)}]')" || die "Vercel project $target not found"
+    vercel_project_ok "$target"
+    list="$(vercel_call "/v9/projects/$target" | jq -c '[{name, link:(.link != null)}]')" || die "Vercel: could not read project $target (the reason is above)"
   fi
   while IFS=$'\t' read -r p linked; do
     [ -n "$p" ] || continue
@@ -419,7 +426,7 @@ vercel_start() {
   # Ids, not times: this Mac's clock and Vercel's need not agree.
   local try newest before; before="$(vercel_newest_id "$target")"
   for try in 1 2 3; do
-    rc=0; out="$(vercel_run api "$u" --method POST --input "$body" 2>"$errf")" || rc=$?
+    rc=0; out="$(vercel_api_write "$u" --method POST --input "$body" 2>"$errf")" || rc=$?
     [ "$rc" != 0 ] || break
     [ "$try" -lt 3 ] && vercel_transient "$rc" "$errf" || break
     newest="$(vercel_newest_id "$target")"
@@ -543,17 +550,21 @@ vercel_has() {
   cat "$e" >&2; rm -f "$e"; return 2
 }
 
+vercel_project_ok() { case "${1:-}" in ''|*[!A-Za-z0-9._-]*) die "Vercel: \"${1:-}\" is not a project name or id" ;; esac; }
+
 # vercel_env_names <project id>: [{key, targets}] of the project's variables. The answer may carry values: only key and
 # target are taken, in the same pipe, so nothing else is kept (lib/envdiff.sh). Optional function of the provider contract.
 vercel_env_names() {
-  vercel_call "/v10/projects/${1:?project}/env" | jq -c '[(.envs // [])[] | {key:.key, targets:((.target // []) | if type == "array" then . else [.] end)}]' \
+  vercel_project_ok "${1:-}"
+  vercel_call "/v10/projects/$1/env" | jq -c '[(.envs // [])[] | {key:.key, targets:((.target // []) | if type == "array" then . else [.] end)}]' \
     || return 1
 }
 
 # vercel_env_ages <project id>: [{key, targets, type, updatedAt, createdAt}] (Unix seconds) of the project's variables,
 # for `deploys env-age`. Like vercel_env_names, only these fields are taken in the same pipe: a value is never kept.
 vercel_env_ages() {
-  vercel_call "/v10/projects/${1:?project}/env" | jq -c '[(.envs // [])[] | {key:.key, targets:((.target // []) | if type == "array" then . else [.] end),
+  vercel_project_ok "${1:-}"
+  vercel_call "/v10/projects/$1/env" | jq -c '[(.envs // [])[] | {key:.key, targets:((.target // []) | if type == "array" then . else [.] end),
       type:(.type // null), updatedAt:(((.updatedAt // .createdAt // 0) / 1000) | floor), createdAt:(((.createdAt // 0) / 1000) | floor)}]' \
     || return 1
 }
@@ -588,7 +599,11 @@ vercel_cli_previews() {
 vercel_cancel() {
   local out st
   case "${2:-}" in ''|*[!A-Za-z0-9_-]*) die "Vercel: \"${2:-}\" is not a deployment id" ;; esac
-  out="$(vercel_call "/v12/deployments/${2}/cancel" --method PATCH)" || die "Vercel: could not cancel ${2}"
+  if ! out="$(vercel_call "/v12/deployments/${2}/cancel" --method PATCH)"; then
+    st="$( (vercel_status "" "$2") 2>/dev/null | cut -f3)"
+    case "$st" in READY|ERROR|CANCELED) die "Vercel: ${2} is already $st, there is nothing to cancel" ;; esac
+    die "Vercel: could not cancel ${2}"
+  fi
   # The answer is the deployment: one that had already finished was not canceled, whatever the PATCH said.
   st="$(echo "$out" | jq -r '.readyState // .status // empty' 2>/dev/null)"
   case "$st" in
@@ -699,7 +714,7 @@ vercel_set_key() {
   key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
   [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys vercel set-key"
   key_shape_ok "$key" || die "That does not look like a Vercel token"
-  ( VERCEL_TOKEN="$key" NO_UPDATE_NOTIFIER=1 vercel whoami </dev/null >/dev/null 2>&1 ) || die "Vercel did not accept that token; nothing was saved"
+  ( VERCEL_TOKEN="$key" vercel_run whoami </dev/null >/dev/null 2>&1 ) || die "Vercel did not accept that token; nothing was saved"
   printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "${USER:-$(id -un)}" "$VERCEL_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
   # The remembered team belongs to the old token's account: it is looked up again on the next call.
@@ -727,7 +742,7 @@ vercel_doctor() {
 
 # Lines for `deploys where`.
 vercel_where() {
-  local vu; vu="$(vercel_cli whoami </dev/null 2>/dev/null | tail -n 1 || true)"
+  local vu; vu="$(vercel_run whoami </dev/null 2>/dev/null | tail -n 1 || true)"
   printf '%-13s%s\n' "vercel team" "$(cat "$CONFIG_DIR/vercel-team" 2>/dev/null || echo "not chosen yet")" "vercel user" "${vu:-not logged in}"
 }
 

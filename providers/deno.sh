@@ -206,7 +206,10 @@ deno_rollback_target() {
   ds="$(deno_deployments_prod "$p")" || die "Deno Deploy: could not read the deployments of $p"
   t="$(printf '%s' "$ds" | jq -c --argjson br "$(deno_branches)" --arg p "$p" "$DENO_JQ"'
       [prod($br[$p])[] | select(.status == "success")] as $ok
-      | if ($ok | length) < 2 then empty else $ok[1] as $x
+      # behind the oldest deployment of the live commit: after a rollback the newer, faulty one is not a way back
+      | ($ok[0].relatedCommit.hash // null) as $h
+      | (if $h == null then 0 else ([range($ok | length) | select($ok[.].relatedCommit.hash == $h)] | last // 0) end) as $i
+      | if ($ok | length) < $i + 2 then empty else $ok[$i + 1] as $x
         | {id:$x.id, sha:($x.relatedCommit.hash // null), createdAt:($x.createdAt | t), wasLive:true, liveId:$ok[0].id} end')"
   [ -n "$t" ] || die "Deno Deploy: $p has no earlier successful deployment to go back to"
   printf '%s\n' "$t"
