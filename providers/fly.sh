@@ -42,7 +42,7 @@ fly_key() {
 # The organization whose apps are listed.
 fly_org() {
   local o="${FLY_ORG:-}" f
-  if [ -z "$o" ]; then f="$(fly_config_dir)/fly.json"; [ ! -f "$f" ] || o="$(jq -r '.org // empty' "$f" 2>/dev/null)"; fi
+  if [ -z "$o" ]; then f="$(fly_config_dir)/fly.json"; [ ! -f "$f" ] || o="$(jq -r '.org // empty' "$f" 2>/dev/null)" || { echo "Fly.io: $f is not valid JSON" >&2; return 1; }; fi
   o="${o:-personal}"
   case "$o" in *[!A-Za-z0-9_-]*) echo "Fly.io: \"$o\" is not an organization slug" >&2; return 1 ;; esac
   printf '%s' "$o"

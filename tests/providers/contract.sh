@@ -200,12 +200,14 @@ for f in providers/*.sh; do
     expect "$p: without $cap, \"$label cannot …\" and nothing sent" \
       "$rc:$(grep -c "$label cannot" "$tmp/err"):$(grep -cE ' (POST|PATCH|DELETE) ' "$CALLS")" "1:1:0"
   done
+  echo DONE
   ) > "$pcw/$(basename "$f" .sh).out" 2>&1 &
   ppids+=($!)
 done
 wait "${ppids[@]}"
 for f in providers/*.sh; do
-  cat "$pcw/$(basename "$f" .sh).out"
+  grep -v '^DONE$' "$pcw/$(basename "$f" .sh).out"
+  grep -qx DONE "$pcw/$(basename "$f" .sh).out" || { echo "FAIL $(basename "$f" .sh): the checks stopped early"; fails=$((fails + 1)); }
   fails=$((fails + $(grep -c "^FAIL " "$pcw/$(basename "$f" .sh).out")))
 done
 

@@ -51,6 +51,11 @@ expect "watch_kill_tree: the whole tree is gone" "$(cut -d: -f2 "$tmp/tree")" 0
 tr1="$( ( . lib/http.sh 2>/dev/null; DEPLOYS_HTTP_TRACE=1 http_trace GET 'https://a.test/v1/x?token=zzz' 200 0.1234 2 ) 2>&1 )"
 expect "http_trace: milliseconds from time_total, no query" "$tr1" "http: GET /v1/x -> 200 (123 ms, try 2)"
 tr2="$( ( . lib/http.sh 2>/dev/null; DEPLOYS_HTTP_TRACE=1 http_trace GET 'https://a.test/' 200 3 ) 2>&1 )"
+tr3="$( (export DEPLOYS_HTTP_TRACE=1; . lib/http.sh; x="$(http_trace GET https://a.test/ 200 1 2>&1)"; printf %s "$x") 2>/dev/null )"
+expect "http_trace: a caller capturing 2>&1 gets no trace line" "$tr3" ""
+bd="$(mktemp -d)"; echo '{"org":' > "$bd/fly.json"; echo '{"branches":{"p":"x",}}' > "$bd/deno.json"
+expect "fly_org: a broken fly.json is an error, not the personal org" "$( (export DEPLOYS_CONFIG="$bd"; . providers/fly.sh 2>/dev/null; fly_org >/dev/null 2>&1; echo $?) )" "1"
+rm -rf "$bd"
 expect "http_trace: whole seconds" "$tr2" "http: GET / -> 200 (3000 ms)"
 
 # 335: the value of --match (or any option with a value) is not read as a flag.

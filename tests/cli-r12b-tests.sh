@@ -59,7 +59,7 @@ expect "http_call: a deadline of 0 allows no second try" "$(HTTP_DEADLINE=0 hcal
 expect "http_call: 404 names the kind of thing" "$(hcall nf GET https://a.test/v1/services/srv-1 | head -n 1)" 'Error: X GET /v1/services/srv-1 -> HTTP 404 (not found: no service "srv-1"; renamed or deleted?): no'
 expect "http_call: an error body is masked like a log" "$(af_mask() { sed 's/ghp_[A-Za-z0-9]*/[masked]/g'; }; export -f af_mask; hcall leak GET | grep -c 'ghp_')" "0"
 expect "http_call: DEPLOYS_HTTP_TRACE prints method, path, code; no query, no key" \
-  "$(DEPLOYS_HTTP_TRACE=1 hcall ok GET 'https://a.test/v1/x?token=zzz' | grep -c '^http: GET /v1/x -> 200'):$(DEPLOYS_HTTP_TRACE=1 hcall ok GET 'https://a.test/v1/x?token=zzz' | grep -c 'zzz\|sekret')" "1:0"
+  "$(DEPLOYS_HTTP_TRACE=1 hcall ok GET 'https://a.test/v1/x?token=zzz' 2>&1 | grep -c '^http: GET /v1/x -> 200'):$(DEPLOYS_HTTP_TRACE=1 hcall ok GET 'https://a.test/v1/x?token=zzz' 2>&1 | grep -c 'zzz\|sekret')" "1:0"
 # A temp file made for the call is gone when the call ends.
 mkdir -p "$tmp/tt"; TMPDIR="$tmp/tt" hcall ok POST '' '{"x":"secret-body"}' >/dev/null; TMPDIR="$tmp/tt" hcall html GET >/dev/null
 expect "http_call: no temp file is left behind" "$(ls "$tmp/tt" | wc -l | tr -d ' ')" "0"
