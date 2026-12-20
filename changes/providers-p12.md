@@ -1,0 +1,1 @@
+- Fixes: a damaged Coolify pins file is moved aside with a warning, and `coolify unpin` exits 1 while an application is still pinned; a Deno rollback to a given id checks that the deployment belongs to the project; Koyeb lists an odd service id as an error row; three `${x:-{\}}` defaults (new errors, phone feed, why) no longer break under bash 3.2.

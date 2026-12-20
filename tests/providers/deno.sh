@@ -101,6 +101,10 @@ expect "rollback target: the one before the live deployment" "$(deno_rollback_ta
 expect "rollback: redeploys the earlier one as production" "$(echo "$r" | jq -r '.id'):$(grep -c '^curl POST .*/deployments/dpl-alpha-2/redeploy' "$CALLS")" "dpl-alpha-5:1"
 : > "$CALLS"; ( deno_rollback alpha dpl-alpha-2 ) >/dev/null 2>&1
 expect "rollback: a given id is read first, then promoted" "$(grep -c '^curl GET .*/deployments/dpl-alpha-2$' "$CALLS"):$(grep -c '^curl POST .*/deployments/dpl-alpha-2/redeploy' "$CALLS")" "1:1"
+: > "$CALLS"; msg="$( (deno_rollback alpha dpl-alpha-4) 2>&1 )"; rc=$?
+expect "rollback: a deployment that is not successful is refused, no POST" "$rc:$(grep -c '^curl POST' "$CALLS")" "1:0"
+: > "$CALLS"; msg="$( (deno_rollback alpha dpl-x-1) 2>&1 )"; rc=$?
+expect "rollback: an id of another project is refused, no POST" "$rc:$(grep -c '^curl POST' "$CALLS"):$(grep -c 'does not belong to alpha' <<< "$msg")" "1:0:1"
 : > "$CALLS"; ( deno_rollback alpha 'a/b' ) >/dev/null 2>&1
 expect "rollback: an odd id sends nothing" "$(grep -c '^curl' "$CALLS")" "0"
 : > "$CALLS"; msg="$( (deno_rollback delta) 2>&1 )"; rc=$?

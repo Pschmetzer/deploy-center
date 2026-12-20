@@ -113,8 +113,10 @@ koyeb_json() {
   tmpd="$(mktemp -d)"
   if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
   while IFS= read -r id; do
-    [ -n "$id" ] && koyeb_valid "$id" || continue
+    [ -n "$id" ] || continue
     n=$((n + 1))
+    # An odd id is not sent to the API; the row says so instead of looking like a service that was never asked.
+    koyeb_valid "$id" || { jq -nc --arg i "$id" '{id:$i, dep:null, err:"odd service id; not asked"}' > "$tmpd/$n"; continue; }
     (
       if d="$(koyeb_call GET "/deployments?service_id=$id&limit=1" 2>&1)" \
         && printf '%s' "$d" | jq -e '.deployments | type == "array"' >/dev/null 2>&1; then
