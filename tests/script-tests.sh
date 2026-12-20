@@ -943,7 +943,7 @@ expect "autofix: docs/AUTOFIX.md shows the prompt af_prompt prints" \
   "$(awk '/^```text$/{f=1;next} /^```$/{if(f)exit} f' docs/AUTOFIX.md)" "$(af_prompt)"
 
 # schedule on writes a launchd job that runs this script; off removes it; status never shows the token.
-printf '#!/bin/bash\necho "launchctl $*" >> "$CALLS"\n[ "$1" = print ] && grep -q "launchctl bootout" "$CALLS" && exit 1\nexit 0\n' > "$af/bin/launchctl"; chmod +x "$af/bin/launchctl"
+printf '#!/bin/bash\necho "launchctl $*" >> "$CALLS"\ncase "$1" in bootout) : > "$0.off";; bootstrap) rm -f "$0.off";; print) [ ! -e "$0.off" ] || exit 1;; esac\nexit 0\n' > "$af/bin/launchctl"; chmod +x "$af/bin/launchctl"
 : > "$CALLS"
 ( PATH="$af/bin:$PATH" DEPLOYS_LAUNCH_DIR="$af/agents" af_schedule_on )
 expect "autofix: schedule on writes the job and loads it" \
@@ -1165,7 +1165,7 @@ expect "guard: the unreadable platform is in the actions" "$(gacts | jq -c '[.[]
 VLIST='[]'
 
 # First run after turning it on: only a dry run. The next one acts.
-printf '#!/bin/bash\necho "launchctl $*" >> "$CALLS"\n[ "$1" = print ] && grep -q "launchctl bootout" "$CALLS" && exit 1\nexit 0\n' > "$tmp/bin/launchctl"; chmod +x "$tmp/bin/launchctl"
+printf '#!/bin/bash\necho "launchctl $*" >> "$CALLS"\ncase "$1" in bootout) : > "$0.off";; bootstrap) rm -f "$0.off";; print) [ ! -e "$0.off" ] || exit 1;; esac\nexit 0\n' > "$tmp/bin/launchctl"; chmod +x "$tmp/bin/launchctl"
 export DEPLOYS_LAUNCH_DIR="$gd/agents"; rm -f "$GUARD_STATE" "$ALLOW_FILE"
 : > "$CALLS"; guard_schedule_on
 expect "guard schedule on: writes and loads a job that runs guard every 30 minutes" \
