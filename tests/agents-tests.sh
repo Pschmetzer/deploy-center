@@ -139,4 +139,13 @@ has "eval --live: a wrong answer fails with the reason" "$out" "FAIL build-learn
 [ "$rc" = 1 ] && ok "eval --live: exit 1 on a failure" || fail "eval live rc" "$rc"
 rm -f "$tmp/bin/claude"
 
+# A repo that ignores .claude/ still gets the file; nothing to commit is said plainly and leaves no branch.
+printf '.claude/agents/route-check.md\n' > "$tmp/code/shop/.gitignore"
+git -C "$tmp/code/shop" add .gitignore && git -C "$tmp/code/shop" commit -qm ignore && git -C "$tmp/code/shop" push -q origin main 2>/dev/null
+out="$(./deploys agents install shop route-check --yes)"
+has "ignored path: PR anyway" "$out" "acme/shop: https://github.com/acme/shop/pull/"
+git -C "$tmp/origin.git" for-each-ref --format='%(refname:short)' 'refs/heads/claude/agents-add-route-check-*' | head -1 | xargs -I{} git -C "$tmp/origin.git" ls-tree -r --name-only {} | grep -q route-check.md \
+  && ok "ignored path: file on the branch" || fail "ignored path" "file not committed"
+[ -z "$(git -C "$tmp/code/shop" branch --list 'claude/agents-*')" ] && ok "no local branch left" || fail "local branch" "$(git -C "$tmp/code/shop" branch --list 'claude/agents-*')"
+
 echo; [ "$fails" = 0 ] && echo "all ok" || { echo "$fails failed"; exit 1; }

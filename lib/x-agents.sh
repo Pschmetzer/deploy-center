@@ -127,12 +127,14 @@ agents_pr() {  # agents_pr <slug> <dir> <branch tag> <title> <op>...: one PR; an
   for op in "$@"; do
     path="${op#*:}"; path="${path%%:*}"; src="${op#*:*:}"
     case "$op" in
-      rm:*) repos_git -C "$wt" rm -q "$path" ;;
-      put:*) mkdir -p "$wt/$(dirname "$path")" && cp "$src" "$wt/$path" && repos_git -C "$wt" add "$path" ;;
+      # --sparse: the path may lie outside a sparse checkout's cone; -f: the repo may ignore .claude/rules or .claude/agents.
+      rm:*) repos_git -C "$wt" rm -q --sparse "$path" >/dev/null 2>&1 || true ;;
+      put:*) { mkdir -p "$wt/$(dirname "$path")" && cp "$src" "$wt/$path" && repos_git -C "$wt" add -f --sparse "$path"; } >/dev/null 2>&1 || true ;;
     esac
     files+="- \`$path\`"$'\n'
   done
-  if repos_git -C "$wt" commit -q -m "$title" && repos_git -C "$wt" push -q -u origin "$br" >/dev/null 2>&1; then
+  if repos_git -C "$wt" diff --cached --quiet; then url="nothing to commit: git did not take $(printf '%s' "$files" | tr -d '`' | sed 's/^- //' | paste -sd, -) (see git check-ignore -v in the repo)"
+  elif repos_git -C "$wt" commit -q -m "$title" && repos_git -C "$wt" push -q -u origin "$br" >/dev/null 2>&1; then
     url="$(cd "$wt" && gh pr create --repo "$slug" --base "$base" --head "$br" --title "$title" \
       --body "$title"$'\n\n'"$files"$'\n'"Opened by \`deploys agents\` (Claude Code subagents). Nothing is merged or deployed by it." 2>&1 | tail -1)"
   else url="commit or push failed"; fi
