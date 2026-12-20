@@ -27,4 +27,16 @@ expect "netlify cancel: a finished deploy is not reported as canceled" "$?" 1
 ( cloudflare_logs site abc d1 ) >"$tmp/out" 2>&1
 expect "cloudflare logs: the line count must be a number" "$?:$(grep -c 'must be a number' "$tmp/out")" "1:1"
 
+. providers/deno.sh; . providers/ghpages.sh
+# After a rollback to B (a copy of it is live), the next one goes to A, not back to the faulty C.
+out="$( deno_deployments_prod() { jq -nc '[["b2","B"],["c","C"],["b","B"],["a","A"]] | map({id:.[0], status:"success", createdAt:"2026-01-01T00:00:00Z", relatedCommit:{hash:.[1]}})'; }
+  deno_branches() { echo '{}'; }
+  deno_rollback_target app | jq -r .id )"
+expect "deno: a second rollback goes further back" "$out" "a"
+out="$( ghpages_site() { echo '{"repo":"me/site"}'; }
+  ghpages_runs() { jq -nc '[[3,"C"],[2,"B"],[1,"A"]] | map({id:.[0], conclusion:"success", head_sha:.[1], created_at:"2026-01-01T00:00:00Z"})'; }
+  ghpages_live() { echo '{"sha":"B","state":"success"}'; }
+  ghpages_rollback_target site | jq -r '"\(.id) \(.liveId)"' )"
+expect "pages: the target is behind the live deployment" "$out" "1 2"
+
 [ "$fails" = 0 ] && echo "All guard tests passed." || { echo "$fails failed."; exit 1; }

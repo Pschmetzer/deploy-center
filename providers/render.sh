@@ -434,10 +434,10 @@ render_cancel() {
 render_rollback_target() {
   local id t
   id="$(render_id_of "${1:?service}")" || exit 1
-  local list; list="$(render_call GET "/services/$id/deploys?limit=20")" || exit 1
-  # No live deploy among the newest 20: the newest deactivated one may be what an earlier rollback left; refuse.
+  local list; list="$(render_call GET "/services/$id/deploys?limit=100")" || exit 1
+  # No live deploy among the newest 100: the newest deactivated one may be what an earlier rollback left; refuse.
   printf '%s' "$list" | jq -e 'any(.[]?; .deploy.status == "live")' >/dev/null 2>&1 \
-    || die "Render: the live deploy of ${1} is not among the newest 20; nothing was rolled back (name the deploy to go back to)"
+    || die "Render: the live deploy of ${1} is not among the newest 100; nothing was rolled back (name the deploy to go back to)"
   t="$(printf '%s' "$list" | jq -c "${JQ_T-}"'[.[].deploy | select(.status=="live")][0] as $live | ($live.commit.id // "") as $cur
       # behind the oldest deploy of the live commit: after a rollback the newer, broken one is not a way back
       | [.[].deploy] as $all
@@ -567,7 +567,9 @@ render_env_single() { :; }
 render_env_names() {
   local id="${1:?service id}" cursor="" page names="[]" n=0 last
   case "$id" in *[!A-Za-z0-9_-]*) die "Render: \"$id\" is not a service id" ;; esac
-  while [ "$n" -lt 5 ]; do
+  while :; do
+    # A cut list would be reported as missing variables: fail instead.
+    [ "$n" -lt 20 ] || { echo "Render: $id has more than 2000 variables; not read in full" >&2; return 1; }
     page="$(render_call GET "/services/$id/env-vars?limit=100${cursor:+&cursor=$(jq -rn --arg c "$cursor" '$c|@uri')}" \
       | jq -c 'if type == "array" then {k:[.[] | .envVar.key // .key | select(type == "string")], c:(last.cursor // "")} else error("not a list") end')" || return 1
     names="$(jq -c --argjson p "$page" '. + ($p.k | map({key:., targets:["production"]}))' <<<"$names")"

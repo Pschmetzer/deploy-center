@@ -19,3 +19,4 @@ POST  */v2/apps/app-shop/deployments                             deployment-crea
 POST  */v2/apps/app-shop/deployments/d-shop-3/cancel             deployment-canceled.json
 POST  */v2/apps/app-shop/rollback/validate                       rollback-valid.json
 POST  */v2/apps/app-shop/rollback                                deployment-rollback.json
+GET   */v2/apps/app-shop/deployments/d-shop-3/components/web/logs?type=RUN&follow=false     logs-pending.json

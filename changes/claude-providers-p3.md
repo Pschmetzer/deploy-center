@@ -1,0 +1,1 @@
+- Providers: rollback on Deno, GitHub Pages and Render finds the right earlier version; Vercel REST mode retries 500s and connects and deploys without the CLI; hook status follows the status address, `hook add` can remove headers, body and status URL; cut-off lists and failed log reads now say so.

@@ -328,6 +328,13 @@ hook_json() {
       # is likely still running, so the list says queued, then ready (PRV-125).
       phase:(if $s.at == null then null elif $s.ok then (if ($now - $s.at) < $qs then "queued" else "ready" end) else "failed" end)}]
     | sort_by((.name // "") | ascii_downcase)')"
+  # With a status address, its answer is what the list says (ph empty: no answer, the guess above stays).
+  local su ph
+  for n in $(hook_list_raw | jq -r '.[] | select(.statusUrl) | .name'); do
+    [ "$(echo "$list" | jq -r --arg n "$n" '.[] | select(.name == $n) | .phase // ""')" != "" ] || continue
+    ph="$(hook_status "$n" 2>/dev/null | cut -f2,3)"
+    case "$ph" in *"status address"*) list="$(echo "$list" | jq --arg n "$n" --arg p "${ph%%$'\t'*}" 'map(if .name == $n and .lastState == "triggered" then .phase = $p else . end)')" ;; esac
+  done
   # No GitHub calls here: `deploys hook json` adds the branch heads (provider_json).
   echo "$list"
 }
@@ -430,6 +437,7 @@ hook_deploy_json() {
   rec="$(hook_state | jq -c --arg n "$n" --argjson at "$now" --arg e "$err" --arg c "${code:-0}" '(.[$n] // {}) + {ok:false, http:($c|tonumber? // 0), at:$at, error:$e}')"
   hook_record "$n" "$rec"
   # No answer (curl failed, a timeout): the host may have started a build anyway.
+  case "$rc" in 6|7) die "Hook $n did not start a build: $err" ;; esac
   [ "$rc" = 0 ] || die "Hook $n: $err. Whether a build started is unknown: look at the host before triggering again"
   die "Hook $n did not start a build: $err"
 }
@@ -439,6 +447,9 @@ hook_deploy_json() {
 # `deploys watch` waits on this line, and no later answer will ever tell it more.
 # With a statusUrl: the phase it reports now (ready, building, failed), or nothing when it does not
 # answer or says something else. The URL goes to curl on stdin, the address is the one that was checked.
+hook_status_grace() {
+  case "${HOOK_STATUS_GRACE:-}" in ''|*[!0-9]*) echo 30 ;; *) echo "$HOOK_STATUS_GRACE" ;; esac
+}
 hook_remote_phase() {  # hook_remote_phase <statusUrl>
   local u="$1" pin body v
   pin="$(hook_pin "$u" 2>/dev/null)" || return 0
@@ -446,7 +457,7 @@ hook_remote_phase() {  # hook_remote_phase <statusUrl>
     printf 'silent\nfail\nmax-time = 20\nproto = "=https,http"\nheader = "Accept: application/json"\n'; } | curl -K - 2>/dev/null)" || return 0
   v="$(printf '%s' "$body" | jq -r '(.phase // .status // .state // .deployment.status // "") | tostring | ascii_downcase' 2>/dev/null)" || return 0
   case "$v" in
-    ready|success|succeeded|live|deployed|completed|passed|ok) echo ready ;;
+    ready|success|succeeded|live|deployed|completed|passed) echo ready ;;
     building|in_progress|running|deploying|started|initializing) echo building ;;
     queued|pending) echo queued ;;
     failed|failure|error|errored) echo failed ;;
@@ -458,6 +469,8 @@ hook_status() {
   su="$(hook_entry "$n" | jq -r '.statusUrl // empty')"
   [ "$(hook_entry "$n" | jq -r '.allowPrivate // false')" != true ] || local HOOK_ALLOW_PRIVATE=1
   if [ -n "$su" ] && ph="$(hook_remote_phase "$su")" && [ -n "$ph" ]; then
+    # Right after a trigger the address may still report the build before it.
+    case "$ph" in ready|failed|canceled) [ "$(hook_state | jq -r --arg n "$n" --argjson now "$(date +%s)" --argjson g "$(hook_status_grace)" '(.[$n] // null) | . != null and .ok == true and ($now - .at) < $g')" != true ] || ph=queued ;; esac
     hook_state | jq -r --arg n "$n" --arg p "$ph" '(.[$n] // null) as $s | ["\($n)@\($s.at // 0)", $p, "reported by the status address"] | @tsv'
     return 0
   fi
@@ -515,10 +528,14 @@ hook_doctor() {
 
 hook_add() {
   local n="${1:-}" u="${2:-}" repo="" ref="" site="" status_url="" method="" body="" headers='{}' h k v
-  [ -n "$n" ] && [ -n "$u" ] || die "Usage: deploys hook add <name> <url|-> [--repo owner/name] [--ref main] [--site https://…] [--status-url https://…] [--method POST] [--header 'Name: value'] [--body '{…}'] [--allow-private]"
+  [ -n "$n" ] && [ -n "$u" ] || die "Usage: deploys hook add <name> <url|-> [--repo owner/name] [--ref main] [--site https://…] [--status-url https://…] [--method POST] [--header 'Name: value'] [--body '{…}'] [--no-header Name] [--no-body] [--no-status-url] [--allow-private]"
   hook_valid_name "$n"; shift 2
+  local drop='[]' nobody="" nostatus=""
   while [ $# -gt 0 ]; do
     case "$1" in
+      --no-header) drop="$(echo "$drop" | jq -c --arg k "${2:?--no-header <name>}" '. + [$k]')"; shift;;
+      --no-body) nobody=1;;
+      --no-status-url) nostatus=1;;
       --repo) repo="${2:?--repo owner/name}"; shift;;
       --ref) ref="${2:?--ref <branch>}"; shift;;
       --site) site="${2:?--site https://…}"; shift;;
@@ -556,6 +573,9 @@ hook_add() {
   # to the ones there.
   local old existed=0 kept
   old="$(hook_entry "$n")"; [ -n "$old" ] && existed=1; [ -n "$old" ] || old='{}'
+  old="$(echo "$old" | jq -c --argjson d "$drop" --arg nb "$nobody" --arg ns "$nostatus" '
+    (if .headers then .headers |= with_entries(select(.key as $k | $d | any(ascii_downcase == ($k | ascii_downcase)) | not)) else . end)
+    | (if $nb != "" then del(.body) else . end) | (if $ns != "" then del(.statusUrl) else . end)')"
   hook_url_save "$n" "$u"
   local ap=""; [ -z "${HOOK_ALLOW_PRIVATE:-}" ] || ap=1
   hook_list_raw | jq --arg n "$n" --arg m "$method" --argjson h "$headers" --arg b "$body" --arg r "$repo" --arg f "$ref" --arg s "$site" --arg su "$status_url" --arg ap "$ap" --argjson o "$old" '
