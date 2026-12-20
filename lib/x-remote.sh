@@ -8,7 +8,7 @@
 #   deploys remote fingerprint                         a public key (PEM) on stdin → its fingerprint (SHA-256 of the DER, hex, groups of 4)
 #   deploys remote pair <device> --name <name> --fingerprint <fp>   the public key (PEM) on stdin; only with the fingerprint the user confirmed
 #   deploys remote devices [--json] | unpair <device>  the paired phones (key kept on this Mac only), remove one
-#   deploys remote classes [--json] | set <class> on|off   read, session, ops (default on); live, shell, screen, control (default off)
+#   deploys remote classes [--json] | set <class> on|off   read, session, ops (default on); live, shell, screen, control, mac, power (default off)
 #   deploys remote screen grant|revoke|status|note     the Mac screen on the iPhone: a 60 s request (class screen), end it, a journal line
 #   deploys remote journal [--last N] [--json]         what was asked and what happened
 #
@@ -24,7 +24,7 @@
 # Sourced by deploys; uses SELF, CONFIG_DIR, die, die_usage, atomic_write, err_mask, file_lock, file_unlock, json.
 # x-command: remote | what the iPhone app may ask this Mac to do: signed commands, fixed verbs, classes you switch on or off | deploys remote verbs|exec [--dry-run]|pair|devices|unpair|classes|journal [--json]
 
-RM_CLASSES="read session ops live shell screen control"
+RM_CLASSES="read session ops live shell screen control mac power files panic"
 RM_MAX_AGE=300
 RM_SKEW=60
 RM_JOBS="prs prs-cloud autofix autofix-persist guard loadguard tasks nightly morning evening"
@@ -51,12 +51,27 @@ rm_verb_info() {
     jobs.set) echo "ops name,state" ;;
     shell.run) echo "shell command" ;;
     screen.open|screen.close) echo "screen -" ;;
+    app.list|awake.status) echo "mac -" ;;
+    app.open|app.front|app.quit) echo "mac app" ;;
+    volume.set|brightness.set) echo "mac level" ;;
+    dnd.set|awake.set) echo "mac state" ;;
+    mac.lock|mac.sleep|mac.restart|mac.shutdown) echo "power -" ;;
+    clip.get|sys.stats|shortcut.list) echo "mac -" ;;
+    clip.set) echo "mac text" ;;
+    proc.kill) echo "mac pid" ;;
+    shortcut.run) echo "mac shortcut" ;;
+    file.find) echo "files query" ;;
+    file.get) echo "files path" ;;
+    file.put) echo "files path,data" ;;
+    screenshot) echo "screen -" ;;
+    panic) echo "panic -" ;;
+    session.stopall) echo "session -" ;;
     deploy) echo "live project,sha" ;;
     rollback) echo "live project,id" ;;
     *) return 1 ;;
   esac
 }
-RM_VERBS="status list changed prs speed.status freeze.status phone-feed jobs doctor perf.status failing sim.status local-sessions remote.journal diagnose why explain error-kind logs session.list session.show session.send session.stop prs.run speed.on speed.off sim.test feed.refresh control.abort autofix.dismiss jobs.set shell.run screen.open screen.close deploy rollback"
+RM_VERBS="status list changed prs speed.status freeze.status phone-feed jobs doctor perf.status failing sim.status local-sessions remote.journal diagnose why explain error-kind logs session.list session.show session.send session.stop session.stopall prs.run speed.on speed.off sim.test feed.refresh control.abort autofix.dismiss jobs.set shell.run screen.open screen.close deploy rollback app.list app.open app.front app.quit volume.set brightness.set dnd.set awake.set awake.status clip.get clip.set sys.stats proc.kill shortcut.list shortcut.run file.find file.get file.put screenshot panic mac.lock mac.sleep mac.restart mac.shutdown"
 
 # rm_argv <verb> <args JSON>: the fixed argv (one word a line, after "deploys"); the text of a message is not in it (stdin).
 rm_argv() {
@@ -94,6 +109,24 @@ rm_argv() {
     sim.test) printf '%s\n' sim test --yes ;;
     autofix.dismiss) printf '%s\n' autofix dismiss "$(jq -r '.platform' <<<"$a")" "$p" ;;
     jobs.set) printf '%s\n' jobs "$(jq -r '.name' <<<"$a")" "$(jq -r '.state' <<<"$a")" ;;
+    app.list) printf '%s\n' mac apps ;;
+    app.open|app.front|app.quit) printf '%s\n' mac "${1#app.}" "$(jq -r '.app' <<<"$a")" ;;
+    volume.set|brightness.set) printf '%s\n' mac "${1%.set}" "$(jq -r '.level' <<<"$a")" ;;
+    dnd.set|awake.set) printf '%s\n' mac "${1%.set}" "$(jq -r '.state' <<<"$a")" ;;
+    awake.status) printf '%s\n' mac awake status ;;
+    mac.lock|mac.sleep|mac.restart|mac.shutdown) printf '%s\n' mac "${1#mac.}" --yes ;;
+    clip.get) printf '%s\n' mac clip get ;;
+    clip.set) printf '%s\n' mac clip set ;;
+    sys.stats) printf '%s\n' mac stats ;;
+    proc.kill) printf '%s\n' mac kill "$(jq -r '.pid' <<<"$a")" ;;
+    shortcut.list) printf '%s\n' mac shortcut-list ;;
+    shortcut.run) printf '%s\n' mac shortcut-run "$(jq -r '.shortcut' <<<"$a")" ;;
+    file.find) printf '%s\n' mac find "$(jq -r '.query' <<<"$a")" ;;
+    file.get) printf '%s\n' mac fileget "$(jq -r '.path' <<<"$a")" ;;
+    file.put) printf '%s\n' mac fileput "$(jq -r '.path' <<<"$a")" ;;
+    screenshot) printf '%s\n' mac screenshot ;;
+    panic) printf '%s\n' mac panic --yes ;;
+    session.stopall) printf '%s\n' mac stopall ;;
     screen.open) printf '%s\n' remote screen grant ;;
     screen.close) printf '%s\n' remote screen revoke ;;
     shell.run) printf '%s\n' /bin/bash -c "$(jq -r '.command' <<<"$a")" ;;
@@ -109,6 +142,13 @@ rm_arg_ok() {
     project|platform) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,99}$ ]] ;;
     sha) [[ "$2" =~ ^[0-9a-f]{7,40}$ ]] ;;
     id) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$ ]] ;;
+    app) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9\ ._+\&-]{0,59}$ ]] ;;
+    query) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9\ ._-]{0,59}$ ]] ;;
+    path) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9\ ._-]{0,59}(/[A-Za-z0-9][A-Za-z0-9\ ._-]{0,59}){0,8}$ ]] ;;
+    data) [[ "$2" =~ ^[A-Za-z0-9+/=]+$ ]] && [ "${#2}" -le 8000 ] ;;
+    pid) [[ "$2" =~ ^[1-9][0-9]{2,6}$ ]] ;;
+    shortcut) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9\ ._-]{0,59}$ ]] ;;
+    level) [[ "$2" =~ ^(100|[1-9]?[0-9])$ ]] ;;
     name) case " $RM_JOBS " in *" $2 "*) true ;; *) false ;; esac ;;
     lines) [ "$2" = 50 ] || [ "$2" = 100 ] || [ "$2" = 200 ] ;;
     state) [ "$2" = on ] || [ "$2" = off ] ;;
@@ -121,7 +161,7 @@ rm_arg_ok() {
 # --- classes, devices, journal -------------------------------------------------------------------------------------
 rm_class_on() {  # rm_class_on <class>
   local v; v="$(jq -r --arg c "$1" '.[$c] | if . == null then empty else tostring end' "$(rm_dir)/classes.json" 2>/dev/null)"
-  if [ -n "$v" ]; then [ "$v" = true ]; else [ "$1" != live ] && [ "$1" != shell ] && [ "$1" != screen ] && [ "$1" != control ]; fi
+  if [ -n "$v" ]; then [ "$v" = true ]; else case "$1" in live|shell|screen|control|mac|power|files) false ;; *) true ;; esac; fi
 }
 rm_classes_json() {
   local c o="{}"
@@ -327,7 +367,7 @@ x_remote_exec() {
   argv="$(rm_argv "$verb" "$args" | jq -R . | jq -sc .)"
   [ "$verb" != shell.run ] || argv='["/bin/bash","-c","(the command)"]'
   if [ "$dry" = 1 ]; then rm_result "$id" dry-run "" null "$argv"; return 0; fi
-  case "$verb" in session.send) text="$(jq -r '.text' <<<"$args")" ;; session.stop) text="Please stop and report." ;; esac
+  case "$verb" in session.send|clip.set) text="$(jq -r '.text' <<<"$args")" ;; file.put) text="$(jq -r '.data' <<<"$args")" ;; session.stop) text="Please stop and report." ;; esac
   if [ "$verb" = shell.run ]; then
     out="$(rm_shell_run "$(jq -r '.command' <<<"$args")")" || rc=$?
     # the journal of this class names the command (masked): that is the point of a journal here
@@ -340,6 +380,7 @@ x_remote_exec() {
   if [ "$verb" = diagnose ]; then
     out="$(rm_bundle)"; rm_journal "$id" "$dev" "$verb" "done" ""; RM_OUT_MAX=24000 rm_result "$id" "done" "" 0 "$argv" "$out"; return 0
   fi
+  case "$verb" in file.get|screenshot) RM_OUT_MAX=24000 ;; esac
   out="$(printf '%s' "$text" | DEPLOYS_CALLER=remote DEPLOYS_REMOTE_DEV="$dev" "$(rm_self)" "${av[@]}" 2>&1)" || rc=$?
   if [ "$rc" = 0 ]; then rm_journal "$id" "$dev" "$verb" "done" ""; rm_result "$id" "done" "" 0 "$argv" "$out"
   else rm_journal "$id" "$dev" "$verb" failed "exit $rc"; rm_result "$id" failed "exit $rc" "$rc" "$argv" "$out"; return 0; fi

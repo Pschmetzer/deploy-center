@@ -1,0 +1,1 @@
+- iPhone remote: start, quit and bring apps to the front, set volume and brightness, Do Not Disturb, keep the Mac awake, lock, sleep, restart and shut down (new classes `mac` and `power`, both off until you switch them on; the phone asks before power actions). New command `deploys mac`.

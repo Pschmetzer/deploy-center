@@ -126,6 +126,12 @@ struct DeployCenterShortcuts: AppShortcutsProvider {
                     shortTitle: "Read now", systemImageName: "arrow.clockwise")
         AppShortcut(intent: IsLiveIntent(), phrases: ["Is \(\.$project) live in \(.applicationName)"],
                     shortTitle: "Is it live?", systemImageName: "dot.radiowaves.left.and.right")
+        AppShortcut(intent: MacStatusIntent(), phrases: ["How is the Mac in \(.applicationName)", "How is my Mac in \(.applicationName)"],
+                    shortTitle: "How is the Mac", systemImageName: "desktopcomputer")
+        AppShortcut(intent: StopAllSessionsIntent(), phrases: ["Stop all sessions in \(.applicationName)"],
+                    shortTitle: "Stop all sessions", systemImageName: "stop.circle")
+        AppShortcut(intent: LockMacIntent(), phrases: ["Lock the Mac with \(.applicationName)"],
+                    shortTitle: "Lock the Mac", systemImageName: "lock")
         // With a project: "Open Atlas in Deploy Center" (also in Spotlight and the Shortcuts gallery). Nothing starts by itself.
         AppShortcut(intent: OpenProjectIntent(), phrases: ["Open \(\.$target) in \(.applicationName)", "Show \(\.$target) in \(.applicationName)"],
                     shortTitle: "Open a project", systemImageName: "folder")

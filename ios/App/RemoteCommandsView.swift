@@ -24,6 +24,20 @@ enum RemoteCatalog {
         "shell.run": ("Run a command on the Mac", "Einen Befehl am Mac ausführen"),
         "screen.open": ("Open the Mac screen (see Mac screen)", "Mac-Bildschirm öffnen (siehe Mac-Bildschirm)"), "screen.close": ("Close the Mac screen", "Mac-Bildschirm schließen"),
         "rollback": ("Roll back (live)", "Zurückrollen (live)"),
+        "app.list": ("Apps running on the Mac", "Laufende Apps am Mac"), "app.open": ("Start an app", "Eine App starten"),
+        "app.front": ("Bring an app to the front", "Eine App nach vorne holen"), "app.quit": ("Quit an app", "Eine App beenden"),
+        "volume.set": ("Volume (0-100)", "Lautstärke (0-100)"), "brightness.set": ("Brightness (0-100)", "Helligkeit (0-100)"),
+        "dnd.set": ("Do Not Disturb on/off", "Nicht stören an/aus"), "awake.set": ("Keep the Mac awake on/off", "Mac wach halten an/aus"),
+        "awake.status": ("Is the Mac kept awake", "Wird der Mac wach gehalten"),
+        "clip.get": ("Read the Mac's clipboard", "Zwischenablage des Mac lesen"), "clip.set": ("Put text on the Mac's clipboard", "Text in die Zwischenablage des Mac legen"),
+        "sys.stats": ("CPU, memory, swap, disk, battery, top processes", "CPU, RAM, Swap, Platte, Akku, Top-Prozesse"), "proc.kill": ("End one of your processes", "Einen deiner Prozesse beenden"),
+        "shortcut.list": ("Shortcuts you may start", "Freigegebene Kurzbefehle"), "shortcut.run": ("Start a shared shortcut", "Einen freigegebenen Kurzbefehl starten"),
+        "file.find": ("Find files in a shared folder", "Dateien in einem freigegebenen Ordner suchen"), "file.get": ("Fetch a small file (up to 12 KB)", "Eine kleine Datei holen (bis 12 KB)"),
+        "file.put": ("Put a small new file on the Mac (up to 6 KB)", "Eine kleine neue Datei auf den Mac legen (bis 6 KB)"),
+        "session.stopall": ("Ask every session to stop", "Alle Sessions bitten zu stoppen"),
+        "screenshot": ("Screenshot of the Mac", "Bildschirmfoto vom Mac"), "panic": ("Emergency: lock, stop all sessions, remote off", "Notfall: sperren, alle Sessions stoppen, Fernsteuerung aus"),
+        "mac.lock": ("Lock the Mac", "Mac sperren"), "mac.sleep": ("Put the Mac to sleep", "Mac in den Ruhezustand"),
+        "mac.restart": ("Restart the Mac", "Mac neu starten"), "mac.shutdown": ("Shut the Mac down", "Mac ausschalten"),
     ]
     static func title(_ v: RemoteVerb) -> String { words[v.name].map { L($0.0, $0.1) } ?? v.name }
     /// Verbs that match the search text in name or title.
@@ -40,6 +54,7 @@ struct RemoteCommandsView: View {
     @State private var form: RemoteVerb?
     @State private var values: [String: String] = [:]
     @State private var confirmLive: (RemoteVerb, [String: String])?
+    @State private var confirmPower: RemoteVerb?
     private var favs: Set<String> { Set(favRaw.split(separator: ",").map(String.init)) }
     private var recent: [String] { var seen = Set<String>(); return box.log.entries.map(\.verb).filter { seen.insert($0).inserted }.prefix(5).map { $0 } }
 
@@ -66,6 +81,13 @@ struct RemoteCommandsView: View {
         .searchable(text: $query)
         .navigationTitle(L("All commands", "Alle Befehle"))
         .sheet(item: Binding(get: { form.map { Wrapper(verb: $0) } }, set: { if $0 == nil { form = nil } })) { w in argsForm(w.verb) }
+        .confirmationDialog(L("Do this on the Mac now?", "Das jetzt am Mac tun?"),
+                            isPresented: Binding(get: { confirmPower != nil }, set: { if !$0 { confirmPower = nil } }), titleVisibility: .visible) {
+            Button(RemoteCatalog.title(confirmPower ?? RemoteVerb.all[0]) + " (Face ID)", role: .destructive) {
+                if let v = confirmPower { Task { await box.send(v.name, title: RemoteCatalog.title(v)) } }
+                confirmPower = nil
+            }
+        }
         .confirmationDialog(L("This changes a live site. Send it to the Mac?", "Das ändert eine Live-Seite. An den Mac senden?"),
                             isPresented: Binding(get: { confirmLive != nil }, set: { if !$0 { confirmLive = nil } }), titleVisibility: .visible) {
             Button(L("Send (Face ID)", "Senden (Face ID)"), role: .destructive) {
@@ -85,11 +107,15 @@ struct RemoteCommandsView: View {
         case .shell: return L("Free commands (off on the Mac unless switched on)", "Freie Befehle (am Mac aus, bis eingeschaltet)")
         case .screen: return L("Mac screen (off on the Mac unless switched on)", "Mac-Bildschirm (am Mac aus, bis eingeschaltet)")
         case .control: return L("Screen control (off on the Mac unless switched on)", "Bildschirm steuern (am Mac aus, bis eingeschaltet)")
+        case .mac: return L("Mac: apps, volume, brightness (off on the Mac unless switched on)", "Mac: Apps, Lautstärke, Helligkeit (am Mac aus, bis eingeschaltet)")
+        case .files: return L("Files (off on the Mac unless switched on)", "Dateien (am Mac aus, bis eingeschaltet)")
+        case .panic: return L("Emergency", "Notfall")
+        case .power: return L("Lock, sleep, restart, shut down (off on the Mac unless switched on)", "Sperren, Ruhezustand, Neustart, Ausschalten (am Mac aus, bis eingeschaltet)")
         }
     }
 
     private func row(_ v: RemoteVerb) -> some View {
-        Button { if v.args.isEmpty { Task { await box.send(v.name, title: RemoteCatalog.title(v)) } } else { values = [:]; form = v } } label: {
+        Button { if v.cls == .power || v.cls == .panic { confirmPower = v } else if v.args.isEmpty { Task { await box.send(v.name, title: RemoteCatalog.title(v)) } } else { values = [:]; form = v } } label: {
             VStack(alignment: .leading) { Text(RemoteCatalog.title(v)); Text(v.name + (v.args.isEmpty ? "" : " " + v.args.map { "<\($0)>" }.joined(separator: " "))).font(.caption).foregroundStyle(.secondary) }
         }
         .swipeActions { Button(favs.contains(v.name) ? L("Unstar", "Entsternen") : L("Star", "Stern")) { toggle(v.name) }.tint(.yellow) }

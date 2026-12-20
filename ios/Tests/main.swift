@@ -1413,7 +1413,7 @@ do {
     let verbs = try! JSONSerialization.jsonObject(with: Data(contentsOf: fixture("remote-verbs-v1.json"))) as! [[String: Any]]
     check(verbs.map { $0["verb"] as! String } == RemoteVerb.all.map(\.name) && verbs.map { $0["class"] as! String } == RemoteVerb.all.map(\.cls.rawValue)
           && verbs.map { $0["args"] as! [String] } == RemoteVerb.all.map(\.args), "remote: the verbs, classes and arguments are the Mac's (deploys remote verbs --json)")
-    check(RemoteClass.allCases.filter(\.onByDefault) == [.read, .session, .ops] && RemoteClass.shell.needsFaceID, "remote: live and shell are off by default, shell asks for Face ID")
+    check(RemoteClass.allCases.filter(\.onByDefault) == [.read, .session, .ops, .panic] && RemoteClass.shell.needsFaceID, "remote: live, shell, mac, power and files are off by default, shell asks for Face ID")
     let ack = try! JSONDecoder().decode(RemoteAck.self, from: Data(#"{"id":"x","state":"rejected","reason":"the class live is switched off on this Mac","exit":null,"argv":null,"output":null}"#.utf8))
     check(ack.remoteState == .rejected("the class live is switched off on this Mac") && ack.remoteState.finished && !RemoteState.sent.finished, "remote: an ack shows as rejected with its reason")
     func JSON(_ d: Data) throws -> [String: Any] { try JSONSerialization.jsonObject(with: d) as! [String: Any] }
@@ -1439,6 +1439,9 @@ do {
     check(RemoteLog.nextSeq(last: 5, now: t0) == 1_797_606_000 && RemoteLog.nextSeq(last: 1_797_606_000, now: t0) == 1_797_606_001, "remote log: the number counts up and never falls below the clock")
     var many = RemoteLog(); for i in 0..<80 { many.add(RemoteEntry(id: "i\(i)", verb: "status", title: "", sentAt: t0)) }
     check(many.entries.count == RemoteLog.keep && many.entries[0].id == "i79", "remote log: the last 60 are kept")
+    let wt = RemoteWake.target(Data(#"{"wol":{"mac":"aa:bb:cc:dd:ee:0f","bcast":"192.168.1.255"}}"#.utf8))
+    check(wt?.mac == [0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0x0f] && wt?.broadcast == "192.168.1.255" && RemoteWake.packet(wt!.mac).count == 102
+          && RemoteWake.packet(wt!.mac).prefix(6).allSatisfy { $0 == 0xFF } && RemoteWake.target(Data(#"{"wol":{"mac":"zz","bcast":"1.2.3.4"}}"#.utf8)) == nil, "remote wake: magic packet")
     let seen = RemoteLog.macSeen(Data(#"{"v":1,"at":1797606000,"classes":{"read":true,"live":false}}"#.utf8))
     check(seen?.at == t0 && seen?.classes["live"] == false && RemoteLog.macSeen(nil) == nil, "remote log: Mac last seen and its classes")
     let rows = RemoteRows.parse(#"{"sessions":[{"id":"s1","folder":"atlas","state":"working"},{"id":"s2","title":"api-demo"},{"x":1}]}"#)

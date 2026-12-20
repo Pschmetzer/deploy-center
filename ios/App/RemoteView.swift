@@ -14,6 +14,9 @@ struct RemoteView: View {
             Section {
                 if let t = box.macSeen {
                     LabeledContent(L("Mac last seen", "Mac zuletzt gesehen")) { Text(t, style: .relative) }
+                    if box.wakeTarget != nil {
+                        Button(L("Wake the Mac (same network)", "Mac aufwecken (gleiches Netz)")) { box.wake() }
+                    }
                     ForEach(["read", "session", "ops", "live", "shell"], id: \.self) { c in
                         LabeledContent(c) { Text((box.macClasses[c] ?? false) ? L("on", "an") : L("off", "aus")).foregroundStyle(.secondary) }
                     }
