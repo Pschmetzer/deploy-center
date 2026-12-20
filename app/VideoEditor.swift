@@ -250,7 +250,7 @@ struct VideoEditorView: View {
 
     private var editor: some View {
         VStack(spacing: 0) {
-            VideoPlayer(player: p.player).frame(minHeight: 320)
+            PlayerView(player: p.player).frame(minHeight: 320)
             timeline.frame(height: 36).padding(.horizontal, 8).padding(.vertical, 6)
             HStack {
                 Button(L("Split at playhead", "Am Abspielkopf teilen")) { p.splitAtPlayhead(); version += 1 }
@@ -318,4 +318,11 @@ struct VideoEditorView: View {
                 .onSubmit { p.changed(); version += 1 }
         }
     }
+}
+
+/// AppKit's player view. SwiftUI's VideoPlayer (the _AVKit_SwiftUI overlay) aborts at launch in this build.
+private struct PlayerView: NSViewRepresentable {
+    let player: AVPlayer
+    func makeNSView(context: Context) -> AVPlayerView { let v = AVPlayerView(); v.player = player; v.controlsStyle = .floating; return v }
+    func updateNSView(_ v: AVPlayerView, context: Context) { v.player = player }
 }
