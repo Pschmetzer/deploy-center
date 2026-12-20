@@ -1,1 +1,0 @@
-- iPhone build log: the commit above the log (copy, share, open on GitHub), the possible-cause card opens the guide in the app, leads to the variables and can be hidden; recent deploys open as a growing sheet.

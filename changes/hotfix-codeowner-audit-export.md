@@ -1,1 +1,0 @@
-- Team file: `hotfixApprovals` (a pull request labelled hotfix or emergency needs fewer approvals, journaled), `requireCodeOwner` (only owners of a changed path by CODEOWNERS count) and `production` for Render services. `deploys audit export --from --to` writes a CSV for auditors with a head naming the period.

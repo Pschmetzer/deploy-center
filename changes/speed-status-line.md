@@ -1,1 +1,0 @@
-- The speed mode window now shows one plain line on what it does right now: working, slowed down because the Mac is overloaded, stuck, or waiting.

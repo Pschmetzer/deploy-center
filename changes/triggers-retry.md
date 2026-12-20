@@ -1,1 +1,0 @@
-- `deploys triggers`: when nearly every read fails (network down, Mac busy) it tries again after a pause and then shows one grey line "can't check right now" instead of a red line per repo; a single repo that cannot be read shows only once it fails two runs in a row.

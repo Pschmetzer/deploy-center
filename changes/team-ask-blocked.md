@@ -1,1 +1,0 @@
-- `deploys team ask` names who asked for changes when `blockOnChangesRequested` is on (`changesRequested` in `--json`), and the commit is not ready until that is resolved; `notify.sh --ask` adds that line to the chat message.

@@ -1,1 +1,0 @@
-- `deploys claude-usage [--today|--days 7] [--json]`: tokens (input, output, cache) and an estimated cost at API list prices for each Claude Code session, project, model and day, read from the local transcripts. The Mac app can show today's sum next to the menu bar icon, and the MCP server has `deploys_claude_usage`. Reads only.

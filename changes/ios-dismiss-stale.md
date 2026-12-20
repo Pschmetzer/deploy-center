@@ -1,1 +1,0 @@
-- iPhone app (rule logic): `dismissStale` from `deploy-center.json` is read and counted like the CLI (reviews must name the head commit, PR labels must be newer than it), checked against shared cases; the app does not fetch the head commit time yet.

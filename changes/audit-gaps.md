@@ -1,1 +1,0 @@
-- `deploys audit gaps` lists production deploys of projects that need approvals with no approval near them in the team journal (started in the host dashboard, on another Mac or from an iPhone), a `--force` apart with its reason; exit 1 on a gap. The iPhone app has the same rule for its coming report.

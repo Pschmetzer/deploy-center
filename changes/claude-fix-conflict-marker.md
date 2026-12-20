@@ -1,1 +1,0 @@
-- Fixes the menu bar: a merge had left a conflict marker in the app source, so the app did not build.

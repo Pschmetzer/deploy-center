@@ -1,1 +1,0 @@
-- Docs: `docs/IDEEN-74-ios-enterprise.md`, part 2: keys and tokens in a company, identity and SSO, network and data flow, data protection (GDPR), compliance mapping (SOC 2, ISO 27001, NIS2, EU-DORA) and change management with freezes and windows.

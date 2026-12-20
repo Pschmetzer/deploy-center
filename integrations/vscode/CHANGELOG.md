@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-20
+
 - **Check the Repos**: security alerts, secret and code scanning, branch protection, risky workflows, runtimes, repo hygiene and bot pull requests of the projects' repos in one run (`deploys repo-check`). Reads only; Copy copies the Markdown list.
 - **Why Is It Not Live?**: for a waiting or failed project, what holds it back and the command that clears each (`deploys why`); in the project menu, the tree's context menu and the command palette. Reads only; "Copy commands" copies them.
 - **Check the Production Sites**: DNS, search engines, security headers, redirects, mixed content, cookies, caching, compression, head tags, TLS versions, missing pages, security.txt, images, the sitemap and accessibility in one run, each with what needs a look (`deploys site-check`). Reads only; Copy copies the text.

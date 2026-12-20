@@ -1,1 +1,0 @@
-- Removed a stray Python wheel (a shellcheck download) that a pull request had added to the repository root; `*.whl` is now ignored.

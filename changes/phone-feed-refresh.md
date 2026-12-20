@@ -1,1 +1,0 @@
-- The Mac app now asks for the phone feed with `--refresh`, so budget, savings, domains, Claude and secrets reach the iPhone without a manual call; in demo mode no feed is sent.

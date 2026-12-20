@@ -1,2 +1,0 @@
-- Row menu: "Turn auto-deploy on again" connects the remembered repo again (Vercel) or sets Render back to "On Commit", after your click. Every push builds then.
-- `deploys autofix stats [--days N] [--json]` shows the balance of Autofix: hand-overs per project, how many ended in a merged fix, the median time to the merge, and the same per kind of error.

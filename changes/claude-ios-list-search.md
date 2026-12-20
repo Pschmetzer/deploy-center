@@ -1,1 +1,0 @@
-- iPhone: the list search understands `is:failed`, `platform:render`, `repo:name` with suggestions while typing; two new sort orders (oldest change, last deployed), an "Only changed" switch, a headline above the numbers and a "Reset filter" button in the empty state.

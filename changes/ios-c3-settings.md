@@ -1,1 +1,0 @@
-- iPhone settings: icons on the help links, a badge for unread notes, a "Save" button with Cmd-S, arrows on links that open Safari, the language shown, remove-keys disabled when there is nothing to remove, with a spoken result.

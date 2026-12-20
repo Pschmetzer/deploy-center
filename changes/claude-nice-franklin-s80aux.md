@@ -1,1 +1,0 @@
-- `deploys checklist kind` names the kind of a task (migration, auth, ui, build-fix, api, docs or small) from its text and changed files and gives a short checklist for it; the lists are Markdown files you can replace in `~/.config/deploys/checklists/`. The autofix prompt and the `dispatch` briefs end with the matching list: help, never a gate.

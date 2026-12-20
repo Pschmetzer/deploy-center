@@ -1,1 +1,0 @@
-- The iPhone check now takes screenshots of Settings, Insights and the notification history (launch arguments in debug builds).

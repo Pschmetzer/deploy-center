@@ -1,1 +1,0 @@
-- CLI: with `DEPLOYS_VERCEL_REST=1` and a Vercel token, the Vercel calls go straight to the REST API (no Node start per call). Off by default; the `vercel` CLI stays the fallback.

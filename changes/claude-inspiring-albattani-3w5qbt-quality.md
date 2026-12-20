@@ -1,1 +1,0 @@
-- New `deploys claude-quality`: how the pull requests of Claude Code sessions fared in the last 30 days, by model (from the Co-Authored-By line) and by kind of task (fix, feature, docs, ...): merged, red build after the merge, reverted, Autofix needed and follow-up commits. Reads only.

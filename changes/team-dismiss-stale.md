@@ -1,1 +1,0 @@
-- Team rule `dismissStale`: an approval counts only for the newest commit of its pull request (a review must name the head commit, a `deploy-approved-by:` label on the PR must be newer than it). `overrides.json` can only turn it on.

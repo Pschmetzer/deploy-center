@@ -1,1 +1,0 @@
-- A database failure (Prisma P3009 and the like, `deploys error-kind` database-state) needs a person: autofix checks it before anything else, starts no Claude run for it, and its commit is not built again by itself. `deploys failing --json` marks such a project with `needsHuman: true` and the fix hint, so the app can show "needs you".

@@ -1,1 +1,0 @@
-- iPhone: about 200 texts are shorter and clearer, in English and German: the offline banner, the empty states, the deploy, rollback and pause questions, the build log, the settings, the Mac pairing, the setup guide and the tips. The docs quote the new labels.

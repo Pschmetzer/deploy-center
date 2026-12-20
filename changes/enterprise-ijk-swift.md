@@ -1,1 +1,0 @@
-- Security: the iPhone app follows a redirect only to the same host, reads no answer over 8 MB, retries only reads (with backoff), names a Wi-Fi login page and a company TLS proxy, keeps a network log for the diagnosis, can mask IP addresses in shared logs, and deletes deploy histories after 7/30/90 days; MDM keys retentionDays, requestTimeoutSeconds, minRefreshMinutes, maskIPs.

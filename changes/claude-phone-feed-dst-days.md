@@ -1,1 +1,0 @@
-- `deploys phone-feed`: deploys just after midnight are counted on the right day even across a change of summer time (each time now gets the offset of its own date).

@@ -1,1 +1,0 @@
-- iPhone: the app measures the time from start to the list (signpost "launch-to-list", target under 400 ms).

@@ -1,1 +1,0 @@
-- "<project> is being started already (try again in N s)" is no longer written to the history as a failed deploy: the start that holds the lock is under way, so the refused one is journaled as skipped (not in `deploys failing`, no on-failure hook) and `deploy-changed` counts it as skipped.

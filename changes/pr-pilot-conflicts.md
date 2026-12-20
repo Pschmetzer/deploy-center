@@ -1,1 +1,0 @@
-- `deploys conflicts` and a card in Settings → Deploy list open pull requests that change the same files and suggest a merge order (smallest, oldest first). Display only: nothing is held back or merged.

@@ -1,1 +1,0 @@
-- `deploys audit approvals` shows per project how many deploys were approved and how long commits waited for it, and how many approvals each person gave (numbered unless `--names`); `--csv` lists each approval. The iPhone app has the same figures for Insights.

@@ -1,1 +1,0 @@
-- iPhone: an Insights page (Settings): a traffic light for "can I deploy today?", health grade A to F, a deploy calendar by month, a yearly review, a hand-over note to share and a tip of the day.

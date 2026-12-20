@@ -1,1 +1,0 @@
-- Remote control, class "free commands": a terminal on the iPhone that runs a command on the Mac as you (60 seconds at most, Face ID on the phone for each, the output masked, every command in the journal). Off by default; switched on on the Mac with a warning (`deploys remote classes set shell on --yes`). A command that turns on automatic deploys is refused.

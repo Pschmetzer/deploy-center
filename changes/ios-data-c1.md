@@ -1,1 +1,0 @@
-- iPhone "Data of this app": counts with words, list age at a glance, saved failure logs, muted projects and notes, pinned projects to manage, "show all again", clear recent searches, dated backup files, results with symbols that undo an import, the import question lists what the file holds, "Reset settings", copy diagnostics with more switches in it.

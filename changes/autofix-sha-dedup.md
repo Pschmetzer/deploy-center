@@ -1,1 +1,0 @@
-- Autofix counts a failure by project and commit, not by deploy id: the same commit built again is not handed to Claude a second time. When the same kind of failure (`deploys error-kind`) comes a third time in one red streak, autofix pauses and tells you instead of starting another Claude run, PR or redeploy; `deploys autofix --only` hands it over anyway.

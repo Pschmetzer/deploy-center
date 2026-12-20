@@ -1,1 +1,0 @@
-- New window „Agents" (menu bar → Agents …): give a task to a Claude agent (your mod agents like team:recherche, or the CLI's own) in a folder and chat with it; running Claude Code sessions show up there as chats too, with the label as the assignment.

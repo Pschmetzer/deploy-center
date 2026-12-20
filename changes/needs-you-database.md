@@ -1,1 +1,0 @@
-- A build that failed on the database itself (a failed Prisma migration such as P3009, or a database the build cannot reach) shows "Needs you" with the fix in its row instead of "Fix with Claude": code cannot fix it, and `deploys autofix` refuses it anyway. A hand-over the script refused for this reason no longer reads "Autofix: GitHub repos only".
