@@ -139,7 +139,9 @@ untätig) zeigt der Befehl als `stopped` mit einem Link `claude://claude.ai/epit
 öffnet. Selbst fortgesetzt wird nichts: von außen gibt es dafür keinen sauberen Weg (unten unter „Warum es kein
 automatisches Fortsetzen gibt“).
 
-Fertige Sitzungen beenden (nur mit deinem Ja): Als Kandidat gilt eine Sitzung, die seit `idleHours` (Standard 4, auch
+### Fertige Sitzungen beenden (nur mit deinem Ja)
+
+Als Kandidat gilt eine Sitzung, die seit `idleHours` (Standard 4, auch
 `--idle-hours N`) untätig ist und entweder fertig ist (alle Pull Requests gemergt oder geschlossen) oder keinen Pull
 Request und keinen laufenden Prozess hat; nie laufend, wartend, angepinnt, mit offenem PR oder stehen geblieben.
 `deploys desktop-sessions close [--idle-hours N] [--yes]` beendet deren Prozess (spart RAM; ohne `--yes` nur Liste), im
@@ -147,7 +149,9 @@ Menü „Fertige Sitzungen beenden“ (fragt erst), per MCP `deploys_desktop_ses
 (der Server fragt selbst). Die Stundenschwelle lässt sich auch in den Einstellungen einstellen (1 bis 48 Stunden); sie liest und schreibt `idleHours` in `desktop-sessions.json`, CLI, MCP und Menü nutzen denselben Wert, die übrigen Schlüssel bleiben. Die App-Dateien werden nie angefasst und nichts wird archiviert: das Archivieren in der
 Seitenleiste ist nicht Sache des Beendens. Keine Automatik, kein Timer.
 
-Archivieren (Warteschlange, dann die Claude-App): Deploy Center schreibt nicht in die Dateien der Claude-App. Die Kapsel
+#### Archivieren (Warteschlange, dann die Claude-App)
+
+Deploy Center schreibt nicht in die Dateien der Claude-App. Die Kapsel
 „Claude: N fertig zum Archivieren“ im Hauptfenster (und `deploys desktop-sessions archive <local_id…>|--finished`, MCP
 `deploys_desktop_archive`) schreibt nur eine Warteschlange (`archive-queue.json` im Konfigurationsordner), nur für
 fertige Sitzungen (nie laufend, wartend, angepinnt, stehen geblieben oder mit offenem PR). `archive --prompt` gibt den
@@ -156,10 +160,13 @@ Claude-App archiviert; die Kapsel öffnet ihn als neuen Claude-Entwurf (`claude:
 Claude fragt dich vor dem Archivieren. Sitzungen eines nicht angemeldeten Kontos bleiben vorgemerkt. `archive --status`
 zeigt je Eintrag „pending“ oder „archived“. Rückgängig: Archiv-Liste in Claude → Wiederherstellen.
 
-Schalter „Untätige Sitzungen weiterlaufen lassen“: `deploys desktop-sessions nudge on|off|status` (und ein Schalter im
-Menü) schreibt `{"enabled": true|false}` nach `~/.config/deploys/nudge.json`, an, wenn die Datei fehlt. Deploy Center
-stößt selbst nichts an; was untätige Sitzungen anstößt (etwa eine geplante Aufgabe in der Claude-App), liest die Datei
-und tut nichts, solange sie aus ist.
+**Untätige Sitzungen weiterlaufen lassen: ein Schalter, ein Abstand und ein Zeitfenster.** `deploys desktop-sessions nudge on|off|status`,
+`nudge every <Minuten>` (10–1440) und `nudge window HH:MM HH:MM|always` (ein Fenster darf über Mitternacht gehen), auch im
+Menü unter dem Schalter („Alle“, „Wann“), speichern `{"enabled", "everyMin", "from", "to"}` in `~/.config/deploys/nudge.json`:
+an, alle 30 Minuten und immer, wenn die Datei fehlt. Deploy Center merkt sich nur die Einstellungen und stößt selbst
+nichts an: Was untätigen Sitzungen „mach weiter“ schickt (etwa eine geplante Aufgabe in der Claude-App, die alle
+15 Minuten läuft), führt zuerst `deploys desktop-sessions nudge due` aus und macht nur weiter, wenn es `due` ausgibt (Exit 0).
+`due` merkt sich die Zeit (`lastRun`), damit der hier gesetzte Abstand gilt, egal wie der Zeitplan der Aufgabe ist.
 
 ### Gestoppte Sitzungen
 
@@ -192,9 +199,7 @@ hast („[Request interrupted by user“), gilt nie als gestoppt und wird also n
 (`wake-state.json`); ein neuer Stopp, nachdem sie wieder lief, zählt neu. `wake run` ohne `--yes` listet, was fällig ist und wann.
 Von der Claude-App wird nichts geschrieben.
 
-### Warnen, wenn Auto-Archivieren aus ist
-
-`deploys desktop-sessions warn on|off|status` (auch `deploys jobs warn-archive on` und der Schalter „Warnen, wenn Auto-Archivieren
+**Warnen, wenn Auto-Archivieren aus ist.** `deploys desktop-sessions warn on|off|status` (auch `deploys jobs warn-archive on` und der Schalter „Warnen, wenn Auto-Archivieren
 in einem Claude-Konto aus ist“ unter den Hintergrundjobs in den Einstellungen) speichert `warnAutoArchive` in
 `desktop-sessions.json`, aus, bis du es einschaltest. Ist er an, schickt jeder Blick auf die Sitzungen (die App schaut alle
 fünf Minuten, oder dieser Befehl) je Claude-Konto eine Mitteilung, dessen gemerkte Einstellung „Auto-archive sessions when

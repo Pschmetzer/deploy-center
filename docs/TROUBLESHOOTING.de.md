@@ -16,9 +16,27 @@ Erste Schritte bei jedem Problem:
 - In der App zeigt **Einstellungen → Plattformen → Zustand** dasselbe je Plattform als Checkliste, mit dem, was bei jedem Problem zu tun ist.
 - In der App kopiert **Einstellungen → Hilfe → Diagnose kopieren** Versionen und den Stand der Verbindungen, ohne Projektnamen und Schlüssel. Füge es in ein Issue ein.
 - **Einstellungen → Hilfe → Fehlerprotokoll öffnen** öffnet `~/Library/Logs/DeployCenter.log`: jeder fehlgeschlagene Aufruf von `deploys` und was er sagte.
-- Eine Umgebungsvariable kann ändern, was `deploys` tut (`DEPLOYS_READONLY`, `DEPLOYS_NO_GITHUB`, `DEPLOYS_CONFIG`, …). [CLI.de.md](CLI.de.md) listet sie alle auf.
+- Eine Umgebungsvariable kann ändern, was `deploys` tut (`DEPLOYS_READONLY`, `DEPLOYS_NO_GITHUB`, `DEPLOYS_CONFIG`, …). [CLI.md](CLI.md#environment-variables) (englisch) listet sie alle auf.
 
 Die App führt das Skript `deploys` aus, das in ihr steckt (`Deploy Center.app/Contents/Resources/deploys`). Jeder Fehler unten lässt sich also im Terminal mit demselben Befehl nachstellen.
+
+## Kurzfassung: Meldung, Ursache, Abhilfe
+
+Die Meldungen, die alle Hosts gemeinsam haben, kommen aus einer Stelle (`lib/http.sh`), daher reicht eine Tabelle. Der Rest dieser Seite hat die Einzelheiten je Host.
+
+| Du siehst | Ursache | Abhilfe |
+|---|---|---|
+| `-> HTTP 401 (the key is wrong or expired …)` | Der Schlüssel wurde widerrufen, ist abgelaufen oder falsch kopiert. | Neuen Schlüssel speichern (`pbpaste \| deploys <host> set-key`); `deploys creds` zeigt, woher jeder Schlüssel kommt und ob er angenommen wird. |
+| `-> HTTP 403 (the key is wrong or expired …)` | Dem Schlüssel fehlt das Recht für diesen Aufruf (ein Nur-Lese-Token, ein Team oder Scope, den er nicht abdeckt). | Einen Schlüssel mit den Rechten anlegen, die die Seite des Hosts in [docs/providers](providers/README.de.md) nennt, und neu speichern. |
+| `-> HTTP 403 (rate limit: … try again later)` | GitHub beantwortet sein Rate-Limit mit 403. | Die genannten Sekunden warten. `DEPLOYS_NO_GITHUB=1` lässt die GitHub-Aufrufe aus. |
+| `-> HTTP 404 (not found: renamed or deleted?)` | Projekt oder Service ist weg, wurde umbenannt, oder das Konto des Schlüssels sieht es nicht. | `deploys list` für die aktuellen Namen; ein umbenanntes Projekt neu zuordnen. |
+| `-> HTTP 429 (rate limit: …)` | Das API-Budget des Hosts ist verbraucht; mehrere Apps und Skripte teilen es sich womöglich. | Warten. Aufrufe mit `Retry-After` werden von selbst wiederholt, bis zu einer Minute. Weniger parallele Leser, ein längeres Aktualisierungsintervall. |
+| `-> HTTP 5xx (… had a problem: try again later)` | Die API des Hosts ist ausgefallen oder überlastet. | Die Statusseite des Hosts prüfen; später noch einmal. Ein Lesen wird wiederholt, ein Start nicht. |
+| `-> HTTP 000 (no answer: network or timeout)` | Kein Netz, ein Proxy oder VPN im Weg, oder eine Zeitüberschreitung. | Verbindung prüfen; hinter einem Proxy `HTTPS_PROXY` setzen. |
+| Fly.io: `HTTP 401` mit einem Token aus `fly tokens create` | Ein Token, das mit `FlyV1 ` beginnt, muss so gesendet werden, nicht als Bearer-Token; eine alte Kopie wurde ohne das Präfix gespeichert. | Das ganze Token samt `FlyV1 ` neu speichern: `deploys fly set-key`. |
+| Amplify: `credentials expired: aws sso login` | Die AWS-SSO-Sitzung ist abgelaufen. | `aws sso login` (mit `--profile`, falls die Meldung eines nennt), dann noch einmal. |
+| `… repeats a cursor; not all … were read` (Northflank), `the service list repeats a page` (Render) | Das Blättern des Hosts antwortete zweimal mit derselben Seite; das Lesen bricht ab, statt in einer Schleife zu laufen. | Später noch einmal. Bleibt es, ein Issue mit dem Host und seiner `--debug`-Ausgabe öffnen (ohne Schlüssel darin). |
+| `hooks.d: <file> … was not run` | Das Skript ist für Gruppe oder andere beschreibbar oder gehört nicht dir. | `chmod 700`; siehe oben. |
 
 ## Installieren
 

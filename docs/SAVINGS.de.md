@@ -119,3 +119,21 @@ ledger (oben `since`, `days` seit dem ersten abgeschalteten Projekt):
 - **„?“ ist nicht 0.** Ohne bekannten Durchschnitts-Build (kein fertiger Build unter den letzten 100) oder ohne Preis (Render ohne `DEPLOYS_RENDER_USD_PER_MIN`) ist die Zahl unbekannt und zeigt „?“. Die Summe hat dann `usdComplete: false`.
 
 Umgekehrt: Gelesen werden nur die letzten 100 Deployments eines Projekts. Bei einem Projekt mit vielen Deploys kann ein älterer, gebauter Push ungebaut aussehen und zählt dann als gespart.
+
+## Kostenstellen, Budgets und das iPhone
+
+- `deploys cost-centers set 'shop-*' marketing` ordnet Projekte einer Kostenstelle zu (ein Team, ein Kunde). `deploys cost-centers`
+  teilt die Build-Kosten von Vercel nach Stellen auf, mit dem Anteil jeder Stelle in Prozent (`--csv` für eine Tabelle; eine Stelle je
+  Kunde dient als Export je Kunde für eine Agentur). `--by deploys` teilt stattdessen nach den Deploys im Journal auf, für
+  Render oder überall ohne Preis.
+- `deploys budget`, `deploys project-budget` und `deploys team-budget` setzen monatliche Grenzen; `deploys forecast` rechnet bis
+  zum Monatsende hoch. Die iPhone-App nutzt dieselbe Formel, geprüft an denselben Fällen
+  (`ios/Tests/fixtures/cost-forecast`).
+- Das iPhone bekommt die Kosten über den Phone-Feed des Macs (`deploys phone-feed`): 7 und 30 Tage Build-Minuten und ihr
+  Preis, ein Preis pro Tag für 14 Tage, der Anteil der fehlgeschlagenen Builds, die fünf teuersten Projekte mit ihrer Kostenstelle und die
+  Projekt- und Team-Grenzen nahe oder über dem Budget. Auf dem Telefon werden daraus die Kosten der Woche mit dem Trend
+  zur Vorwoche, der teuerste Fehlschlag, `center:` in der Suche, ein Hinweis bei 50, 80 und 100 % des Budgets (jeder einmal im
+  Monat), ein Hinweis an einem Tag, der das Dreifache des Medians der Vortage kostet, und die Kosten von gestern in der
+  Morgenmeldung. Admins werden am letzten Tag des Monats erinnert, die Rechnungen zu prüfen.
+- Alles ist eine Schätzung aus Build-Minuten und dem Preis pro Minute, den du setzt (`deploys price`). Eine Summe über eine Plattform
+  ohne Preis ist unbekannt, nie 0 $. Eine Firma kann all das auf ihren Telefonen mit dem MDM-Schlüssel `showCosts = false` ausblenden.
