@@ -241,6 +241,7 @@ deploys session-budget [set <tokens|2m|off>] [--hours 24] [--json] [--nudge --ye
 deploys task-estimate "<task>" [--days 30] [--json]   # guess minutes and tokens of a task from the 5 most similar sessions before
 deploys prompt-stats [--days 30] [--top 5] [--save] [--json]   # your task prompts: how often each way of writing them ended in a commit; --save keeps them
 deploys sleep-session <id> --until 09:00 | --for 2h | --wake <id> [--json]   # put a waiting session aside: it is left out of `deploys questions` until then
+deploys answers [suggest] [add "<words>" "<answer>"] [--days 30] [--min 2] [--json]   # questions your sessions ask again and what you answered; `suggest` proposes an answer for each open one
 deploys start-day [--json]                            # the first look of the day: sign-ins, failed builds, fix pull requests, account with room (reads only)
 deploys fix-job <platform> <project> [--json]         # a failed build as one job for Claude: log link, error text, project and account (starts nothing)
 deploys opus-saver [--yes] [--json] | on|off|status   # on by default: while the week's usage is over the elapsed share + 10 points (or 70 %), ask idle Opus sessions to use Sonnet, and back afterwards
