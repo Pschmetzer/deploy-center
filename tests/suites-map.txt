@@ -509,3 +509,4 @@ tests/x-task-estimate-tests.sh lib/x-task-estimate.sh
 tests/x-transcript-secrets-tests.sh lib/x-transcript-secrets.sh
 tests/x-twin-check-tests.sh lib/x-twin-check.sh
 tests/x-whose-tests.sh lib/x-whose.sh
+tests/cli/autocompact.sh lib/autocompact.sh
