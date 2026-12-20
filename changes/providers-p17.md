@@ -1,0 +1,1 @@
+- Railway: cancelling a deployment that already finished (live, failed or removed) is now refused and sends nothing, instead of asking Railway to cancel it.

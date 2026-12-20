@@ -320,8 +320,13 @@ railway_cli_latest() {
 }
 
 railway_cancel() {
-  local dep="${2:-}"
+  local dep="${2:-}" d
   case "$dep" in ''|*[!A-Za-z0-9-]*) die "Railway: \"$dep\" is not a deployment id" ;; esac
+  # A deployment that already finished (live, failed or canceled) is not cancelled: Railway would stop the running one.
+  d="$(railway_deploys "${1:-}")" || die "Railway: could not read the deployments of ${1:-}"
+  case "$(printf '%s' "$d" | jq -r --arg d "$dep" "$RAILWAY_JQ"'(map(select(.id == $d)) | .[0]) // null | dep_line' | cut -f2)" in
+    ready|failed|canceled) die "Railway: deployment $dep is not running; nothing to cancel" ;;
+  esac
   railway_gql 'mutation($d: String!) { deploymentCancel(id: $d) }' "$(jq -nc --arg d "$dep" '{d:$d}')" \
     | jq -e '.deploymentCancel == true' >/dev/null 2>&1 || die "Railway did not cancel deployment $dep"
   jq -nc --arg d "$dep" '{id:$d, state:"canceled", phase:"canceled", message:"Railway: deployment \($d) canceled"}'
