@@ -536,6 +536,7 @@ deploys details <owner/repo> [<live sha>] [<branch>]  # one repo in depth: commi
 deploys github-budget                   # the GitHub API calls left this hour (JSON)
 deploys where                           # config folder, version, key source, logins (--json: version, paths, providers, logins as one object)
 deploys where --support                 # a Markdown block for an issue: versions, system, which logins work; no names or keys
+deploys compact [status|set <tokens>|off|apply] [--json]   # one auto-compact limit for every saved Claude account (written to each account folder's settings.json)
 deploys autofix [--dry-run]             # see AUTOFIX.md
 deploys autofix engine [local|cloud]    # where the fix runs: this Mac (default) or the cloud routine
 deploys autofix --only vercel my-project  # this one failure now
@@ -615,6 +616,8 @@ deploys self-update --check              # is a newer release out? (DEPLOYS_UPDA
 eval "$(deploys completion zsh)"        # tab completion (also: bash; fish: deploys completion fish | source); `deploys completion install [zsh|bash|fish] [--yes]` adds that line to ~/.zshrc or ~/.bashrc (without --yes: only shows it); `deploys completion uninstall [--yes]` takes it out again
 deploys deploy --help                   # the help lines of one command
 ```
+`DEPLOYS_CLAUDE_HOME` (default `~/.claude`): the Claude Code folder `deploys compact` writes to besides the saved accounts.
+
 `DEPLOYS_LOGIN_DAYS` (default 14): how many days a sign-in counts as current in `deploys logins`.
 
 
