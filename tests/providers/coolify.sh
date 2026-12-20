@@ -227,8 +227,10 @@ expect "pins: a damaged file is kept aside and an empty list started" "$(ls "$(c
 rm -f "$(coolify_config_dir)"/coolify-pins.json.broken.*
 # The pin's own traps give the caller's back: INT, TERM and HUP are what they were before the call.
 trap 'echo caller-term' TERM; trap 'echo caller-hup' HUP   # not INT: a suite started with & has INT ignored, which cannot be trapped
+want="$(x="$(trap -p TERM HUP)"; echo "${x//$'\n'/ }")"   # HUP too can be ignored from the start (nohup): then it is not trapped, and must not be afterwards either
 coolify_deploy_json shop --sha abc1234 >/dev/null 2>&1 </dev/null
-expect "deploy --sha: the caller's TERM and HUP traps are still there" "$(x="$(trap -p TERM HUP)"; echo "${x//$'\n'/ }")" "trap -- 'echo caller-term' SIGTERM trap -- 'echo caller-hup' SIGHUP"
+expect "deploy --sha: the caller's TERM and HUP traps are still there" "$(x="$(trap -p TERM HUP)"; echo "${x//$'\n'/ }")" "$want"
+case "$want" in *caller-term*) ;; *) echo "FAIL the TERM trap was not set"; fails=$((fails+1));; esac
 trap - TERM HUP
 out="$(coolify_deploy_json shop --sha 'abc;rm' 2>&1)"; rc=$?
 expect "deploy --sha: not a sha refused" "$rc" 1
