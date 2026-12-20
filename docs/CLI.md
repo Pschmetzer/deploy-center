@@ -234,6 +234,7 @@ deploys recall <word>... [--days 90] [--top 5] [--json]   # search your Claude C
 deploys decisions [<word>] [--project <p>] [--days 30] [--top 30] [--json]   # the lines of your sessions that name a decision and its reason, per project
 deploys command-failures [--days 14] [--sessions 2] [--new] [--json]   # Bash commands that failed in several sessions, with the last error line; --new shows each one only once
 deploys transcript-secrets [--days 14] [--json]   # keys that were printed into a session: kind, count and session, never the value; exit 1 when found
+deploys session-actions [--days 7] [--kind push] [--session <id>] [--top 50] [--json]   # what sessions deleted, pushed, merged, deployed, published or reset, and whether it ran, failed or was denied
 deploys start-day [--json]                            # the first look of the day: sign-ins, failed builds, fix pull requests, account with room (reads only)
 deploys fix-job <platform> <project> [--json]         # a failed build as one job for Claude: log link, error text, project and account (starts nothing)
 deploys opus-saver [--yes] [--json] | on|off|status   # on by default: while the week's usage is over the elapsed share + 10 points (or 70 %), ask idle Opus sessions to use Sonnet, and back afterwards
