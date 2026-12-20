@@ -1,0 +1,1 @@
+- Handoff from the iPhone now reaches the Mac app (it shows the project). The audit log docs say that refusals and approvals are recorded, and the CLI reference is corrected.

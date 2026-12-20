@@ -41,14 +41,32 @@ def main():
     for e in sorted(set(actions) - events):
         problems.append(f"lib/x-audit.sh: {e} is no event of ios/App/AuditLog.swift")
 
-    written = set()
-    for f in sorted((ROOT / "ios/App").glob("*.swift")):
-        text = f.read_text(encoding="utf-8")
-        # The first event: of each call, also when the call spans lines.
+    # Entries are also built elsewhere and passed to record as a variable: `if let e = Type.build(...) { record(e) }`.
+    sources = {f: f.read_text(encoding="utf-8") for f in sorted((ROOT / "ios/App").glob("*.swift"))}
+    names, todo = set(), []
+    for text in sources.values():
         for call in re.finditer(r"AuditTrail\.record\(", text):
-            name = re.search(r"event: \.(\w+)", text[call.end():call.end() + 400])
-            if name and name.group(1) in cases:
-                written.add(cases[name.group(1)])
+            var = re.match(r"(\w+)\)", text[call.end():])
+            if var:
+                line = text[text.rfind("\n", 0, call.start()) + 1:call.start()]
+                todo += re.findall(r"\blet " + var.group(1) + r" = [A-Z]\w*\.(\w+)\(", line)
+            else:
+                # The first event: of the call, also when it spans lines.
+                first = re.search(r"event: \.(\w+)", text[call.end():call.end() + 400])
+                if first:
+                    names.add(first.group(1))
+    seen_funcs = set()
+    while todo:
+        func = todo.pop()
+        if func in seen_funcs:
+            continue
+        seen_funcs.add(func)
+        # The builder's body (every static func of that name), and the builders it calls.
+        for text in sources.values():
+            for body in re.findall(r"^    static func " + func + r"\(.*?^    \}", text, re.S | re.M):
+                names.update(re.findall(r"event: \.(\w+)", body))
+                todo += re.findall(r"\b[A-Z]\w*\.(\w+)\(", body)
+    written = {cases[n] for n in names if n in cases}
 
     for doc, yes in (("docs/AUDIT.md", "yes"), ("docs/AUDIT.de.md", "ja")):
         rows = re.findall(r"^\| `([a-z.]+)` \| `([a-z]+)` \| ([^|]+?) \|", read(doc), re.M)

@@ -104,7 +104,7 @@ noch nicht.
 | `rollback.started` | `rollback` | noch nicht | Ein Rollback wurde vom Handy gestartet. |
 | `deploy.cancelled` | `cancel` | noch nicht | Ein laufender Build wurde vom Handy abgebrochen. |
 | `deploy.verified` | `verify` | noch nicht | Die Prüfung nach dem Live-Gang wurde bestätigt (`requireVerify`). |
-| `policy.refused` | `refused` | noch nicht | Ein Deploy oder Rollback wurde abgelehnt: Freigabe fehlt, Freeze, geschlossenes Fenster, Rolle. Mit Grund. |
+| `policy.refused` | `refused` | ja | Ein Deploy oder Rollback wurde abgelehnt: Freigabe fehlt, Freeze, geschlossenes Fenster, Rolle. Mit Grund. |
 | `deploy.breakglass` | `force` | noch nicht | Ein Production-Deploy durch einen Freeze oder ein geschlossenes Fenster, mit schriftlichem Grund (Break Glass). |
 | `deploy.followup` | `followup` | noch nicht | Die Nachbereitung eines Break-Glass-Deploys (wie `deploys change ack`). |
 | `key.added` | `key` | noch nicht | Ein Schlüssel wurde hinzugefügt: Anbieter und Fingerabdruck, nie der Schlüssel. |
@@ -133,7 +133,7 @@ noch nicht.
 | `app.updated` | `update` | noch nicht | Die App wurde aktualisiert: die Version davor und jetzt. |
 | `team.loaded` | `settings` | noch nicht | Die Teamdatei wurde gelesen: ihr Repository und der Commit der Datei, damit klar ist, welche Regeln galten. |
 | `observer.changed` | `settings` | noch nicht | Der Beobachter-Modus wurde ein- oder ausgeschaltet, und von wo. |
-| `approval.seen` | `approval` | noch nicht | Die Freigaben, mit denen ein Produktions-Deploy geprüft wurde: wer, wie (Review oder Label), wann, und der Commit. |
+| `approval.seen` | `approval` | ja | Die Freigaben, mit denen ein Produktions-Deploy geprüft wurde: wer, wie (Review oder Label), wann, und der Commit. |
 | `mac.paired` | `settings` | noch nicht | Dieses iPhone wurde mit einem Mac gekoppelt (iCloud oder QR-Code); der Hash des Macs, nie sein Name. |
 | `diagnostics.exported` | `export` | noch nicht | Die Diagnose wurde geteilt: wie viele Zeilen, nie ihr Text. |
 | `note` | `note` | noch nicht | Jede andere Notiz. |
