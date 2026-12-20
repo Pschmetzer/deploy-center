@@ -25,7 +25,7 @@ x_stale_flags_main() {
   now="$(date +%s)"
   local val_re='["'\'']?[[:space:]]*[:=][[:space:]]*["'\'']?(true|false|on|off|1|0)["'\'']?[[:space:]]*[,;]?[[:space:]]*$'
   hits="$( { git -C "$dir" -c core.quotePath=false grep -nIE "(FEATURE|FLAG|ENABLE)_[A-Z0-9_]+$val_re" || true
-             git -C "$dir" -c core.quotePath=false grep -nIE "[A-Za-z][A-Za-z0-9_.-]+$val_re" -- ':(icase)*flag*' ':(icase)*feature*' || true; } | sort -u)"
+             git -C "$dir" -c core.quotePath=false grep -nIE "[A-Za-z][A-Za-z0-9_.-]+$val_re" -- ':(icase)*flag*' ':(icase)*feature*' ':(exclude).github' || true; } | sort -u)"
   while IFS= read -r line; do
     [ -n "$line" ] || continue
     file="${line%%:*}"; line="${line#*:}"; n="${line%%:*}"; text="${line#*:}"

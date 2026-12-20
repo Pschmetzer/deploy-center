@@ -1,0 +1,1 @@
+- `deploys stale-flags` no longer lists settings from GitHub issue templates.
