@@ -974,6 +974,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - widgets/DeployWidget.swift — Widget zeigt nur an
 - widgets/ProblemWidgets.swift — Problem ohne Verantwortliche-Info
 - app/HealthScore.swift — Score ohne Weg nach oben
+- app/WeekGoals.swift — Ziele nur „höchstens“
 - app/RepoLink.swift — Projekt und Repo-Teilordner nicht zugeordnet
 - app/Accounts.swift — Projekte mehrerer Konten nicht unterscheidbar
 - app/DeepLink.swift — Links nur für Projekt und Log
@@ -1916,6 +1917,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - integrations/alfred — Alfred ohne Alter → Untertitel „wartet seit …“ und nach Alter sortiert
 - integrations/digest/classify.sh — Benachrichtigung ohne Ruhe für Wiederholungen
 - integrations/statuspage — Kunden sehen Status, keine Änderungen
+- integrations/badge/badge.sh — Badge nur Status
 - Alfred: `integrations/alfred/build-workflow.sh` baut ein `.alfredworkflow` (Rest von IDEEN-12 E #8). (offen: ohne Alfred hier nicht prüfbar)
 - MCP-Pfad zeigt aus dem Plugin heraus. `deploys.mcp.json` nennt `/path/to/...`, und `server.mjs` liegt außerhalb von `integrations/claude-code`. [Rest offen]
 - Sammel-Deploy ohne Reihenfolge. Raycast „Deploy All“ und VS Code „Deploy … of this repo“ starten der Reihe nach, ohne „Backend vor Frontend“, ohne Gruppen und ohne … [Rest offen: ohne Reihenfolge]
@@ -2135,6 +2137,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - ios/App/Overlays.swift — die Erfolgsmeldung verschwindet nach 5 s und führt nirgendwohin
 - ios/App/Intents.swift — Siri und Kurzbefehle kennen keine Frage nach Ausfällen oder Fehlschlägen
 - ios/App/ProjectList.swift — iPhone zeigt keinen Speed-/PR-Stand
+- ios/App/ConnectMac.swift — Speed vom Sofa nicht schaltbar
 - ios/App/ProjectDetail.swift — Risiko nur am Mac
 - ios/App/ProjectDetail.swift — Fehler unterwegs nicht behebbar
 - ios/App/DeployTimeline.swift — Kein Tagesüberblick
@@ -3100,7 +3103,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Keine DE-Fassung von `claude-code/index.html` und keine DE-Version des Blogposts `ai-coding-agents-build-bill` (die anderen drei Blogposts sind übersetzt).
 - 404-Seite führt EN-Links (Zeilen 60-70) aber keine Suche für DE und keinen Link auf `/de/`; DE-Besucher mit toter URL landen in der englischen Hilfe.
 - `marketing/` ist komplett deutsch/englisch gemischt ohne Kennzeichnung (Launch-Plan deutsch, Reddit-Texte englisch); eine Spalte "Sprache der Zielcommunity" im …
-- Keine deutschsprachigen Marketingtexte für heise.de-Forum, t3n, Golem, entwickler.de oder Reddit r/de_EDV; `marketing/newsletters.md` nennt keinen deutschen …
+- Keine deutschsprachigen Marketingtexte für deutsche Tech-Medien und Foren; `marketing/newsletters.md` nennt keinen deutschen …
 - Theme-, Copy-Button- und Suchlogik existieren doppelt in `home.js` und `site.js` (rund 40 Zeilen identisch); ein gemeinsames `core.js` spart Wartung und ein …
 - `docs/search-index.json` (≈316 KB, 640 Einträge) wird beim ersten Fokus komplett geladen (`site.js`); die Guides-Suche braucht keine Docs-Volltexte.
 - Speculation Rules (`<script type="speculationrules">`) für Guides-Verlinkung fehlen; mit CSP `script-src 'self'` bräuchte es einen externen Regelsatz (`.json` mit …
@@ -3115,7 +3118,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Antwortvorlagen für die offiziellen Foren (Vercel Community, Render Community, Netlify Forums) mit Hinweis auf deren Regeln; 0 Treffer in Ideen.
 - Ein Beitrag im Format "Ask HN/Tell HN" statt nur Show HN (`marketing/show-hn.md`): "Ask HN: Wie begrenzt ihr Build-Kosten bei KI-Agenten?" mit Link nur in Kommentaren.
 - Cross-Post-Vorlagen für dev.to und Hashnode mit `canonical_url` auf den Guide (Backlinks ohne Duplicate-Content-Risiko); kein Eintrag in `backlinks.md`.
-- Listings: AlternativeTo, Slant, StackShare, Console.dev, Changelog.com News; 0 Treffer in Ideen zu AlternativeTo, die `awesome-lists.md` führt nur GitHub-Listen.
+- Listings in Software-Verzeichnissen; 0 Treffer in Ideen dazu, die `awesome-lists.md` führt nur GitHub-Listen.
 - Kurzvideo-Formate: `video-scripts.md` hat drei Skripte (15-25 s) ohne Hochformat-Spezifikation für Reels, TikTok und YouTube Shorts (0 Treffer in Ideen) …
 - Ein Skript "Cloud Sessions im Blick" und eines "Performance-Guard in 20 Sekunden" für die neuen 0.14-Funktionen; `video-scripts.md` bezieht sich noch auf 0.7.0.
 - `marketing/newsletters.md` "Checked on 2026-11-10": Alle Pitch-Adressen sind über zwei Wochen alt; ein Datumsfeld je Zeile und ein Skript, das Einträge über 30 Tage …
