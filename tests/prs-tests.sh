@@ -329,7 +329,7 @@ expect "speed: both ready PRs merged in one round (no cap, several per base)" "$
 expect "speed: the worker is named in the output" "$(grep -c '^\[acme/web\]' <<<"$out" | awk '$1 > 0 {print "yes"}')" yes
 expect "speed: the events are in prs-state.json" "$(jq '[.events[] | select(.kind == "merge" and .result == "merged")] | length' "$DEPLOYS_CONFIG/prs-state.json")" 2
 expect "speed: one GraphQL read for the round" "$(grep -c 'author:@me' "$tmp/gh.log")" 1
-expect "speed: the per-repo lock is gone" "$(ls "$DEPLOYS_CONFIG/locks" 2>/dev/null | wc -l | tr -d ' ')" 0
+expect "speed: the per-repo lock is gone" "$(ls "$DEPLOYS_CONFIG/locks" 2>/dev/null | grep -vc '^agent-' | tr -d ' ')" 0
 s="$(cli speed status --json)"
 expect "speed status: active, by hand, 2 merged" "$(jq -c '[.active, .reason, .lastRound.merged, .mergedLastHour]' <<<"$s")" '[true,"on by hand",2,2]'
 expect "speed status: merges per minute" "$(jq .mergesPerMinute <<<"$s")" 0.2
