@@ -1,0 +1,1 @@
+- `deploys calendar`: the last closed night of the window now gets its UTC time as well when the calendar ends at the edge of a day (the zone offsets were read one day short).
