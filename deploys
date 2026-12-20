@@ -737,7 +737,7 @@ enabled_providers() {
   if [ -s "$PROVIDERS_FILE" ]; then IFS= read -r -d '' raw < "$PROVIDERS_FILE" 2>/dev/null || true; fi
   key="$PROVIDERS_FILE:$raw"
   if [ -n "$ENABLED_KEY" ] && [ "$ENABLED_KEY" = "$key" ]; then [ -z "$ENABLED_VAL" ] || printf '%s\n' "$ENABLED_VAL"; return 0; fi
-  if [ -n "$raw" ] && on="$(jq -r '.enabled // empty | .[]' <<<"$raw" 2>/dev/null)"; then
+  if [ -n "$raw" ] && on="$(jq -r 'if (.enabled | type) == "array" then .enabled[] else error("no enabled list") end' <<<"$raw" 2>/dev/null)"; then
     for p in "${PROVIDERS[@]}"; do in_lines "$p" "$on" && out="${out:+$out$'\n'}$p"; done
   else
     # A broken file means the defaults (as without one), but never in silence: a provider that was
@@ -1307,6 +1307,7 @@ ci_of() {  # ci_of <owner/repo> <sha or branch>: the verdict as one line of JSON
     jq -sc '(.[0] // {}) + {statuses:[.[] | (.statuses // [])[]]}' "$t/s" > "$t/s.t" 2>/dev/null && mv "$t/s.t" "$t/s" || : > "$t/s"
     jq -sc '{check_runs:[.[] | (.check_runs // [])[]]}' "$t/r" > "$t/r.t" 2>/dev/null && mv "$t/r.t" "$t/r" || : > "$t/r"
     local v grace="${DEPLOYS_CI_GRACE:-90}" cdate age
+    [ -z "${DEPLOYS_CI_IGNORE:-}" ] || jq -n 'try ("" | test($ENV.DEPLOYS_CI_IGNORE)) catch error("bad")' >/dev/null 2>&1 || die "DEPLOYS_CI_IGNORE is not a valid regular expression: $DEPLOYS_CI_IGNORE"
     v="$(jq -nc --slurpfile s "$t/s" --slurpfile r "$t/r" "$CI_RULE")"
     # "No checks" a few seconds after a push is CI not having started yet, not a repo without CI:
     # for a young commit that reads as pending (the waits ask again), for DEPLOYS_CI_GRACE seconds (90).
@@ -1667,7 +1668,7 @@ routine_api_check() { api_url_ok "$AUTOFIX_API" || die "DEPLOYS_ROUTINE_API must
 af_limit() { # <env value> <json key> <default>
   local v="$1"
   # No file (the usual case): no jq at every start.
-  [ -n "$v" ] || [ ! -f "$CONFIG_DIR/autofix-limits.json" ] || v="$(jq -r --arg k "$2" '.[$k] // empty' "$CONFIG_DIR/autofix-limits.json" 2>/dev/null || true)"
+  [ -n "$v" ] || [ ! -f "$CONFIG_DIR/autofix-limits.json" ] || { v="$(jq -r --arg k "$2" '.[$k] // empty' "$CONFIG_DIR/autofix-limits.json" 2>/dev/null)" || { v=""; echo "Warning: $CONFIG_DIR/autofix-limits.json cannot be read; the default limits apply until it is fixed." >&2; }; }
   case "$v" in ''|*[!0-9]*) v="$3" ;; esac
   echo "$v"
 }
@@ -1805,8 +1806,9 @@ af_payload() {  # af_payload <candidate row json>
   log="$(af_logs "$p" "$did" 2>/dev/null </dev/null | af_mask | grep -Eiv 'npm warn ' | awk '!seen[$0]++' | tail -c 30000)" || return 1
   err="$(printf '%s\n' "$log" | af_errline)"
   state="$(echo "$c" | jq -r '.lastState // ""')"; case "$state" in pre_deploy_failed) head="Pre-deploy log" ;; update_failed) head="Deploy log" ;; *) state="" ;; esac
+  local fid="${sha:0:7}"; [ -n "$fid" ] || fid="${did:0:7}"   # no commit known: the deploy id keeps the branch name apart
   printf 'project: %s\nplatform: %s\nrepo: %s\nbranch: %s\ncommit: %s\ndeploy: %s\nfix branch: claude/autofix-%s-%s\n' \
-    "$p" "$plat" "$(echo "$c" | jq -r .repo)" "$(echo "$c" | jq -r '.ref // "main"')" "$sha" "$did" "$p" "${sha:0:7}"
+    "$p" "$plat" "$(echo "$c" | jq -r .repo)" "$(echo "$c" | jq -r '.ref // "main"')" "$sha" "$did" "$p" "$fid"
   [ -z "$state" ] || { printf 'failure: %s (the build itself succeeded)\n' "$state"; printf '%s\n' "$log" | grep -m 1 '^runtime failure: ' || true; }
   [ -z "$err" ] || printf 'error line: %s\n' "$err"
   [ -z "$err" ] || ! declare -F recur_brief >/dev/null || recur_brief "$p" "$err" 2>/dev/null || true   # the earlier fix of the same error (lib/x-recurring.sh)
@@ -2027,6 +2029,8 @@ log_rotate() {  # log_rotate <log name, e.g. DeployCenter-guard>
 job_off() {
   command -v launchctl >/dev/null 2>&1 || { echo "No launchd here: remove the deploys line with crontab -e, if you added one."; return 0; }
   launchctl bootout "gui/$(id -u)/$1" >/dev/null 2>&1 || true
+  # Still loaded: keep the file, or the job runs on with nothing to turn it off by.
+  if launchctl print "gui/$(id -u)/$1" >/dev/null 2>&1; then echo "Could not unload $1; its job file stays so you can try again." >&2; return 1; fi
   rm -f "$(job_plist "$1")"
 }
 af_plist() { job_plist "$AUTOFIX_LABEL"; }
@@ -4803,10 +4807,12 @@ case "${1:-} ${2:-}" in
     done; scan_start "$srepo" "$sbr" "$sfid" ;;
   "scan run")
     # Internal: the detached half of `scan start`.
+    [ $# -ge 5 ] || die "Usage: deploys scan run <id> <repo> <branch> (started by scan start itself)"
     scan_run "$3" "$4" "$5" "${6:-}" ;;
   "check start")
     check_start "${3:-}" "${4:-}" ;;
   "check run")
+    [ $# -ge 5 ] || die "Usage: deploys check run <id> <repo> <branch> (started by check start itself)"
     check_run "$3" "$4" "$5" ;;
   "nightly "*)
     # The nightly check: lib/nightly.sh, docs/SCAN.md.

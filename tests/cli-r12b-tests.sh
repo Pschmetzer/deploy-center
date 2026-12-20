@@ -294,4 +294,20 @@ expect "release.sh notes_of: '## v0.7.0' is found" "$( cd "$tmp" && VERSION=0.7.
 expect "http_call: the caller's INT and TERM traps are restored" "$( ( export HTTP_LOG="$hlog" HTTP_MODE=ok; : > "$hlog"; . ./lib/http.sh; HTTP_AUTH="Authorization: Bearer k"
   trap 'echo mine' INT; trap 'echo yours' TERM; b="$(trap -p INT; trap -p TERM)"; http_call X GET https://a.test/ >/dev/null 2>&1; a="$(trap -p INT; trap -p TERM)"; [ "$a" = "$b" ] && echo same || echo "differ: $a" ) )" same
 
+# --- core fixes (round 3 list) ---
+printf '{"x":1}' > "$DEPLOYS_CONFIG/providers.json"; ENABLED_KEY=""
+expect "providers.json without an enabled list: the defaults stay on, with a warning" "$(enabled_providers 2>&1 >/dev/null | grep -c 'cannot be read')" 1
+expect "providers.json without an enabled list: not every provider off" "$([ -n "$(enabled_providers 2>/dev/null)" ] && echo some || echo none)" some
+rm -f "$DEPLOYS_CONFIG/providers.json"; ENABLED_KEY=""
+printf '{bad' > "$DEPLOYS_CONFIG/autofix-limits.json"
+expect "af_limit: a damaged autofix-limits.json warns and uses the default" "$(af_limit "" perDay 6 2>"$tmp/w")|$(grep -c 'autofix-limits.json cannot be read' "$tmp/w")" "6|1"
+rm -f "$DEPLOYS_CONFIG/autofix-limits.json"
+expect "scan run without arguments: a usage line, not unbound variable" "$(cli scan run 2>&1 | grep -c 'Usage: deploys scan run')" 1
+expect "check run without arguments: a usage line, not unbound variable" "$(cli check run 2>&1 | grep -c 'Usage: deploys check run')" 1
+printf '{"budget.json":{}}' >/dev/null
+echo '{"monthlyUsd":7}' > "$DEPLOYS_CONFIG/budget.json"; echo old > "$tmp/exp.json"
+cli config export "$tmp/exp.json" >/dev/null
+expect "config export: no temp file is left next to the target" "$(ls "$tmp" | grep -c 'exp.json.tmp')" 0
+expect "config export: the target is complete JSON" "$(jq -r .kind "$tmp/exp.json")" deploys-config
+
 [ "$fails" = 0 ] && echo "All tests passed." || { echo "$fails failed."; exit 1; }

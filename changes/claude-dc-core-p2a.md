@@ -1,0 +1,1 @@
+- `deploys`: a damaged `autofix-limits.json` or a `providers.json` without an `enabled` list now warns and uses the defaults, `config export` writes atomically, `repos clean` logs a branch before deleting it, and `scan run` / `check run` without arguments print a usage line.
