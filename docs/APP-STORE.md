@@ -1,5 +1,7 @@
 # The iOS app on the App Store: checklist
 
+[English](APP-STORE.md) · [Deutsch](APP-STORE.de.md)
+
 Deploy Center for iPhone and iPad is free, with no in-app purchases. This list has two parts: what
 is ready in the repo, and what only the owner can do in the Apple Developer account. The decisions
 behind the app are in `docs/WIDGETS-IOS.md`.

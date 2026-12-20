@@ -78,7 +78,9 @@ werden nur einmal gerettet, und jede Rettung steht im Journal. In der Menüleist
 geprüft), ein Klick zeigt, was gepusht würde, und fragt vorher. Ein neuer Ordner aus einer archivierten Sitzung meldet
 sich per Mitteilung; der erste Scan bleibt still.
 
-Automatisch: `deploys repos rescue schedule on` schaltet es ein (stündlich, ein LaunchAgent), `deploys repos rescue --auto`
+### Automatisch
+
+`deploys repos rescue schedule on` schaltet es ein (stündlich, ein LaunchAgent), `deploys repos rescue --auto`
 zeigt vorher, was passieren würde. Gerettet werden ohne Rückfrage nur Ordner aus archivierten Sitzungen oder solche, die
 24 Stunden unberührt sind; nie ein Ordner, in dem eine laufende Sitzung arbeitet (auch `claude agents --json`), nie ein
 öffentliches Repo (das hieße veröffentlichen: von Hand retten oder `"public": true`), höchstens 3 pro Lauf und 10 pro
