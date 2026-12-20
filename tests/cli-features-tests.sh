@@ -41,7 +41,9 @@ has "prompt --format starship: the snippet" "$(bash deploys prompt --format star
 bash deploys prompt --format bogus >/dev/null 2>&1; expect "prompt --format bogus is exit 2" "$?" 2
 
 # doctor --fix: lock files left behind, named, nothing removed
-touch -d '3 hours ago' "$DEPLOYS_CONFIG/stars.json.lock" "$DEPLOYS_CONFIG/it's.json.lock"; touch "$DEPLOYS_CONFIG/new.json.lock"
+# (perl, not `touch -d '3 hours ago'`: BSD touch on macOS has no relative dates)
+touch "$DEPLOYS_CONFIG/stars.json.lock" "$DEPLOYS_CONFIG/it's.json.lock" "$DEPLOYS_CONFIG/new.json.lock"
+perl -e '$t = time - 10800; utime $t, $t, @ARGV' "$DEPLOYS_CONFIG/stars.json.lock" "$DEPLOYS_CONFIG/it's.json.lock"
 out="$(bash deploys doctor --fix 2>&1)"
 has "doctor --fix: names an old lock file" "$out" "stars.json.lock"
 case "$out" in *new.json.lock*) fail "doctor --fix: a young lock is not named" "named" ;; *) ok "doctor --fix: a young lock is not named" ;; esac
@@ -49,10 +51,11 @@ has "doctor --fix: the command is quoted" "$out" "rm -rf '"
 expect "doctor --fix: nothing was removed" "$(find "$DEPLOYS_CONFIG" -mindepth 1 -maxdepth 1 -exec basename {} \; 2>/dev/null | grep -c 'lock')" 3
 expect "doctor --fix --json: changed false, lock fixes in the list" "$(bash deploys doctor --fix --json | jq -r '[.changed, ([.fixes[] | select(.problem | test("lock file"))] | length)] | @csv')" "false,2"
 
-# deploy-at cancel stays open to an observer (it only takes a plan back), planning does not
+# deploy-at cancel is refused to an observer too: the planned deploy stays
 echo '[{"platform":"vercel","name":"some-app","at":4102444800,"sha":null,"grace":1800,"agreedAt":1}]' > "$DEPLOYS_CONFIG/deploy-at.json"
 out="$(DEPLOYS_READONLY=1 bash deploys deploy-at cancel some-app 2>&1)"; rc=$?
-expect "deploy-at cancel as an observer: allowed" "$rc" 0
-expect "deploy-at cancel as an observer: the plan is gone" "$(jq length "$DEPLOYS_CONFIG/deploy-at.json")" 0
+expect "deploy-at cancel as an observer: exit 1" "$rc" 1
+has "deploy-at cancel as an observer: refused" "$out" "Observer mode"
+expect "deploy-at cancel as an observer: the plan stays" "$(jq length "$DEPLOYS_CONFIG/deploy-at.json")" 1
 
 echo; [ "$fails" = 0 ] && echo "cli feature tests: all ok" || { echo "cli feature tests: $fails failed"; exit 1; }

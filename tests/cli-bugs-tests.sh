@@ -43,9 +43,9 @@ expect "gh_etag: answer and etag are kept in one file" "$(find "$et" -mindepth 1
 
 # 331: watch_kill_tree ends three levels.
 ( . lib/verify.sh; bash -c 'bash -c "sleep 30 & wait" & wait' & top=$!; sleep 0.5
-  n_before="$(pgrep -P "$top" | wc -l)"; watch_kill_tree "$top"; sleep 0.5
-  left="$(pgrep -f 'sleep 30' | wc -l)"; echo "$n_before:$left" > "$tmp/tree" )
-expect "watch_kill_tree: the whole tree is gone" "$(cut -d: -f2 "$tmp/tree")" 0
+  tree="$(proc_descendants "$top") $top"; watch_kill_tree "$top"; sleep 0.5
+  left=0; n=0; for p in $tree; do n=$((n+1)); ! kill -0 "$p" 2>/dev/null || left=$((left+1)); done; echo "$n:$left" > "$tmp/tree" )
+expect "watch_kill_tree: the whole tree is gone" "$(cat "$tmp/tree")" 3:0
 
 # 334: the trace shows curl's own time in milliseconds, and one line per try.
 tr1="$( ( . lib/http.sh 2>/dev/null; DEPLOYS_HTTP_TRACE=1 http_trace GET 'https://a.test/v1/x?token=zzz' 200 0.1234 2 ) 2>&1 )"
@@ -70,7 +70,7 @@ expect "die_json: Usage says usage" "$(dj die "Usage: deploys x")" usage
 echo '{"statuses":[]}' > "$tmp/s.json"
 echo '{"check_runs":[{"name":"Header rules - x","status":"completed","conclusion":"failure","app":{"slug":"netlify"}},{"name":"test","status":"completed","conclusion":"success","app":{"slug":"github-actions"}}]}' > "$tmp/r.json"
 expect "CI: a red Netlify check run does not make CI red" "$( (DEPLOYS_LIB=1 . ./deploys; jq -nc --slurpfile s "$tmp/s.json" --slurpfile r "$tmp/r.json" "$CI_RULE" | jq -r .state) )" green
-sed -i 's/"slug":"github-actions"/"slug":"github-actions"/; s/"conclusion":"success"/"conclusion":"failure"/' "$tmp/r.json"
+sed 's/"conclusion":"success"/"conclusion":"failure"/' "$tmp/r.json" > "$tmp/r2.json" && mv "$tmp/r2.json" "$tmp/r.json"   # no sed -i: BSD differs
 expect "CI: a red check of the repo itself is red" "$( (DEPLOYS_LIB=1 . ./deploys; jq -nc --slurpfile s "$tmp/s.json" --slurpfile r "$tmp/r.json" "$CI_RULE" | jq -r .state) )" red
 
 # 328, 339: a config file that another run holds is not written over; ignore makes its file whole and leaves no temp file.
@@ -126,7 +126,7 @@ sleep 1; touch lib/x-star.sh   # a newer lib file: made again
 expect "completion: a newer lib file makes it again" "$([ "$(bash deploys completion zsh)" = "$a" ] && echo same)" same
 
 # http_call: a redirect never goes down to plain http
-expect "http_call: redirects only to https" "$(grep -c -e '--proto-redir =https' lib/http.sh)" 1
+expect "http_call: redirects only to https" "$(grep -c -e '--proto-redir "=https"' lib/http.sh)" 1
 
 # deploy-at: an observer cannot plan a deploy; nothing is asked of a host and nothing is written (the preview stays open).
 out="$(DEPLOYS_READONLY=1 bash deploys deploy-at some-app 23:59 --yes 2>&1)"; rc=$?

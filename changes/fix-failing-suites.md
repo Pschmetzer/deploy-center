@@ -1,0 +1,1 @@
+- File ages are read correctly on macOS when GNU coreutils come before the system `stat` in PATH.
