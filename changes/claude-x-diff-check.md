@@ -1,0 +1,1 @@
+- `deploys diff-check <project>` lists debug leftovers, new external hosts, test keys and changed cron schedules in the waiting code.
