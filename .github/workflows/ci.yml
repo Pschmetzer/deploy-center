@@ -212,6 +212,7 @@ jobs:
         run: /bin/bash tests/cli-bugs-tests.sh
       - name: Session, report and extra command tests
         run: |
+          /bin/bash tests/cli/autocompact.sh
           /bin/bash tests/agents-tests.sh
           /bin/bash tests/pure-reports-tests.sh
           /bin/bash tests/sessionflow-tests.sh
