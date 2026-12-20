@@ -71,6 +71,18 @@ contains "gate: says it is missing" "$out" 'no "Version x.y.z ·" line'
 d="$(release_repo 1.2.0 1.2.0 1.1.0)"; echo '<rss><channel>' > "$d/site/appcast.xml"
 out="$(gate "$d")"; expect "gate: a broken appcast fails" "$?" 1
 
+# The JSON-LD download link names a release that exists.
+dl_repo() {  # dl_repo <VERSION 1.2.0 site> <version in downloadUrl>
+  local d; d="$(release_repo 1.2.0 1.2.0 1.1.0)"
+  printf '{"downloadUrl": "https://example.com/releases/download/v%s/DeployCenter-%s-universal.zip"}\n' "$1" "$1" >> "$d/site/index.html"
+  g "$d" tag v1.1.0; echo "$d"
+}
+d="$(dl_repo 1.1.0)"; out="$(gate "$d")"; expect "gate: before publishing, the download link names the release before" "$?" 0
+d="$(dl_repo 1.2.0)"; out="$(gate "$d")"; expect "gate: a download link without a tag fails" "$?" 1
+contains "gate: says the tag is missing" "$out" "no such tag"
+d="$(dl_repo 1.1.0)"; g "$d" tag v1.2.0; out="$(gate "$d")"
+contains "gate: once tagged the download link must move on" "$out" 'still names v1.1.0'
+
 # The pins Package.swift repeats, and the version in CITATION.cff.
 pins_repo() {  # pins_repo <macOS in Package.swift> <Sparkle in Package.swift> <version in CITATION.cff>
   local d; d="$(release_repo 1.2.0 1.2.0 1.2.0 1.1.0)"

@@ -55,7 +55,7 @@ echo "$new" > VERSION
 # softwareVersion of the app and of the CLI, on one line, hence the g, and downloadUrl; fileSize is written by
 # ./release.sh --publish). site/llms.txt names it once.
 if [ -f site/index.html ]; then
-  sed -i.bak -e "s/Version $cur_re ·/Version $new ·/" -e "s/\"softwareVersion\": \"$cur_re\"/\"softwareVersion\": \"$new\"/g" -e "s#/download/v$cur_re/DeployCenter-$cur_re-#/download/v$new/DeployCenter-$new-#" site/index.html
+  sed -i.bak -e "s/Version $cur_re ·/Version $new ·/" -e "s/\"softwareVersion\": \"$cur_re\"/\"softwareVersion\": \"$new\"/g" site/index.html
   rm -f site/index.html.bak
 fi
 if [ -f site/llms.txt ]; then
