@@ -110,9 +110,9 @@ CEF oder LEEF werden nicht geschrieben: moderne SIEM lesen JSON-Zeilen direkt. A
 CC8.1 verlangt, dass Änderungen an der Produktion autorisiert, getestet und freigegeben sind, bevor sie live gehen.
 Mit einer `deploy-center.json`, die `approvals` setzt:
 
-- braucht ein Produktions-Deploy Freigaben von Personen außer dem Deployer, die pushen dürfen, für den Commit, der live
-  geht (Reviews auf GitHub oder ein Label der freigebenden Person), auf dem Mac wie auf dem iPhone ([TEAM.de.md](TEAM.de.md));
-- ist der freigegebene Commit der deployte (festgenagelt); Freigaben können ablaufen (`approvalsValidHours`), nur für
+- braucht ein Produktions-Deploy mit `deploys deploy` (Mac, CI) Freigaben von Personen außer dem Deployer, die pushen
+  dürfen, für den Commit, der live geht (Reviews auf GitHub oder ein Label der freigebenden Person) ([TEAM.de.md](TEAM.de.md));
+- ist der freigegebene Commit der, den die CLI deployt (festgenagelt); Freigaben können ablaufen (`approvalsValidHours`), nur für
   den neuesten Commit zählen (`dismissStale`), eine Begründung brauchen (`approvalComment`), grüne Checks auf dem Branch
   (`requireGreenMain`), einen Besitzer des geänderten Codes (`requireCodeOwner`) oder eine mehr für heikle Pfade und mehr an
   bestimmten Tagen (`sensitivePaths`, `approvalsByDay`);
@@ -120,6 +120,10 @@ Mit einer `deploy-center.json`, die `approvals` setzt:
 - braucht ein Deploy trotz fehlender Freigabe `--force` mit Grund und steht im Team-Journal;
 - listen `deploys compliance` und `deploys audit gaps` Produktions-Deploys ohne Freigabe in ihrer Nähe, etwa eines aus
   dem Dashboard des Hosts.
+
+Die iPhone-App hat dieselben Regeln als getesteten Code, ihr Deploy-Knopf wendet sie aber noch nicht an und nagelt den
+freigegebenen Commit nicht fest. Wo Freigaben Pflicht sind, Produktion vom Mac oder aus CI deployen oder Deploys vom Handy per verwalteter
+Konfiguration abschalten (`allowDeployFromPhone: false`) ([MDM.de.md](MDM.de.md)).
 
 Nachweise: das Team-Journal (`approved`, `forced`, `asked`), `deploys audit export`, `deploys compliance evidence`.
 
@@ -133,10 +137,11 @@ iPhones ([AUDIT.de.md](AUDIT.de.md)):
   an der eine Änderung oder Löschung die Kette gebrochen hat;
 - Texte werden vor dem Schreiben maskiert: Kein Schlüssel, Token oder Passwort erreicht ein Log, und nichts
   Biometrisches wird gespeichert;
-- das Log des iPhones bleibt im eigenen Container der App und verlässt ihn nur über einen Export nach Face ID, der
-  selbst protokolliert wird;
-- Ablehnungen (fehlende Freigabe, Freeze, Beobachter), Schlüsseländerungen, fehlgeschlagene Entsperrungen und
-  MDM-Änderungen sind Einträge, damit Versuche ebenso sichtbar sind wie Aktionen;
+- das Log des iPhones bleibt im eigenen Container der App; diese Version hat noch keinen Bildschirm, der es exportiert;
+- auf dem Mac sind Ablehnungen (fehlende Freigabe, Freeze, Beobachter) und erzwungene Deploys Journal-Zeilen, damit
+  Versuche ebenso sichtbar sind wie Aktionen. Das iPhone-Log kennt dieselben Einträge und mehr (Schlüsseländerungen,
+  fehlgeschlagene Entsperrungen, MDM-Änderungen), schreibt in dieser Version aber nur Vorfälle; die Spalte „Schon
+  geschrieben“ in [AUDIT.de.md](AUDIT.de.md) nennt welche;
 - `deploys audit list --ecs` gibt eine JSON-Zeile je Eintrag für ein SIEM, `deploys audit summary` eine Monatszählung.
 
 ## Aufbewahrung und Uhrzeit

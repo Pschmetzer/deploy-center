@@ -564,8 +564,9 @@ team_ask() {
     "$(jq -r --arg p "$p" '.projects[$p].membersOnly.value == true' <<< "$eff")")"
   [ -z "$(jq -r '.error // empty' <<< "$a")" ] || die "GitHub could not be read to check the approvals of $p ($(jq -r .error <<< "$a"))"
   a="$(team_expire "$eff" "$p" "$a")" || exit 1
-  a="$(team_groups "$eff" "$p" "$a")" || exit 1
+  # requireCodeOwner first: the groups count only the approvals that still count.
   [ "$(jq -r --arg p "$p" '.projects[$p].requireCodeOwner.value // false' <<< "$eff")" != true ] || a="$(team_codeowner_only "$repo" "$sha" "$a")"
+  a="$(team_groups "$eff" "$p" "$a")" || exit 1
   # blockOnChangesRequested: who asked for changes is named, and the commit is not ready until that is resolved.
   local blk=false
   [ "$(jq -r --arg p "$p" '.projects[$p].blockOnChangesRequested.value // false' <<< "$eff")" = true ] && blk=true
@@ -681,8 +682,9 @@ team_gate() {
   fi
   # approvalsValidHours: an approval older than that no longer counts (an approval without a time counts, as before).
   a="$(team_expire "$eff" "$p" "$a")" || exit 1
-  a="$(team_groups "$eff" "$p" "$a")" || exit 1
+  # requireCodeOwner first: the groups count only the approvals that still count.
   [ "$(jq -r --arg p "$p" '.projects[$p].requireCodeOwner.value // false' <<< "$eff")" != true ] || a="$(team_codeowner_only "$repo" "$sha" "$a")"
+  a="$(team_groups "$eff" "$p" "$a")" || exit 1
   n="$(jq '.have | length' <<< "$a")"
   local gok grp=""; gok="$(jq -r '((.groupsHave // []) | length) >= (.groupsNeed // 0)' <<< "$a")"
   [ "$((10#$fg))" -eq 0 ] || grp=", from $(jq -r '.groupsHave | length' <<< "$a") of $((10#$fg)) groups"

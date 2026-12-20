@@ -116,5 +116,6 @@ expect "export: the count in the head is the number of rows" "$(printf '%s\n' "$
 expect "export: --project narrows it" "$(cli audit export --from 2026-12-01 --to 2026-12-31 --project nothing-here | sed -n 2p | cut -d' ' -f2)" "0"
 cli audit export --from 2026-12-31 --to 2026-12-01 >/dev/null 2>&1; expect "export: from after to is a usage error" "$?" "2"
 cli audit export --from 2026-12-01 >/dev/null 2>&1; expect "export: both dates are needed" "$?" "2"
-exit "$fails"
+cli audit export --from 2026-02-30 --to 2026-03-01 >/dev/null 2>&1; expect "export: a day that is no calendar day is a usage error" "$?" "2"
+cli audit export --from 2026-12-01 --to >/dev/null 2>&1; expect "export: an option without its value is a usage error" "$?" "2"
 exit "$fails"

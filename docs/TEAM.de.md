@@ -255,13 +255,11 @@ zeigt, was die Änderung für welches Projekt bedeutet.
 
 ### Vom iPhone freigeben
 
-Der GitHub-Schlüssel der iPhone-App liest nur. Freigeben ist ein Review auf GitHub: „Freigabe anfragen“ öffnet dort den
-Pull Request oder teilt den Text von `deploys team ask` (nie mit einem Schlüssel darin). Wer vom iPhone freigeben will,
-gibt ihm einen eigenen fein granularen Schlüssel mit `Pull requests: Read and write` nur für diese Repositories
-([KEYS.de.md](KEYS.de.md)) und gibt in GitHubs eigener App oder Seite frei; die App schreibt nie selbst ein Review. Eine
-Ablehnung auf dem iPhone sagt dasselbe wie auf dem Mac (`scripts/check-approval-texts.py`). Einen laufenden Build
-abzubrechen braucht nie eine Freigabe: So wird ein falsches Deploy gestoppt. Ein Rollback braucht eine nur, wenn
-`rollbackPolicy` sie verlangt.
+Der GitHub-Schlüssel der iPhone-App liest nur, und die App schreibt nie ein Review. Freigeben ist ein Review auf GitHub:
+in GitHubs eigener App oder Seite. Den Text zum Anfragen gibt `deploys team ask` (nie mit einem Schlüssel darin); die
+App hat dafür noch keinen Knopf. Die Freigaben prüft `deploys deploy`; der Deploy-Knopf der iPhone-App wendet sie noch
+nicht an (siehe [COMPLIANCE.de.md](COMPLIANCE.de.md)). Einen laufenden Build abzubrechen braucht nie eine Freigabe: So
+wird ein falsches Deploy gestoppt. Ein Rollback braucht eine nur, wenn `rollbackPolicy` sie verlangt.
 
 ## 2. Beobachter-Modus
 

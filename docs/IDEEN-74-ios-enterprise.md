@@ -195,7 +195,9 @@ diese Lücke zuerst.
 
 ## C. Freigaben und Vier-Augen-Prinzip auf dem iPhone
 
-161. Vor jedem Produktions-Deploy vom iPhone dieselbe Freigabeprüfung wie `deploys deploy` (approvals). — neu `Approvals.swift` — schließt die größte Lücke — L — Cloud — ✅ `TeamRules.decide`, `ApprovalLock`
+Stand: ✅ heißt hier „Logik gebaut und getestet“ (CLI wirkt). In der iPhone-App wendet der Deploy-Knopf die Freigaben noch nicht an (161); das Einbinden in die Ansichten ist Mac-Arbeit.
+
+161. Vor jedem Produktions-Deploy vom iPhone dieselbe Freigabeprüfung wie `deploys deploy` (approvals). — neu `Approvals.swift` — schließt die größte Lücke — L — Cloud — ⏭ Mac: die Prüfung ist fertig und getestet (`TeamRules.decide`, `ApprovalLock`, `ApprovalRules`), aber `PhoneStore.deploy` ruft sie noch nicht auf; das Einbinden braucht Xcode und ein Gerät. Bis dahin: `allowDeployFromPhone: false` (MDM), siehe `docs/COMPLIANCE.md`
 162. Reine Logik: Freigaben zählen aus PR-Reviews (neueste je Person, APPROVED, nicht der Deployer). — `Approvals.swift` — gleiche Regel wie CLI — M — Cloud — ✅ `TeamRules.fromReviews`
 163. Reine Logik: Label `deploy-approved-by:<login>` zählt nur, wenn `<login>` es selbst gesetzt hat (Issue-Events). — `Approvals.swift` — fälschungssicher wie CLI — M — Cloud — ✅ `TeamRules.fromLabels` (nur selbst gesetzte Labels)
 164. Reine Logik: `approvalsValidHours` (abgelaufene nennen, nicht zählen). — `Approvals.swift` — gleiche Regel — S — Cloud — ✅ `TeamRules` mit `approvalsValidHours`
@@ -287,6 +289,8 @@ diese Lücke zuerst.
 250. Doku: Ablaufdiagramm Freigabe → Deploy (Mermaid-frei, Text). — `docs/TEAM.md` — Verständnis — S — Cloud — ✅ `docs/TEAM.md` Ablauf in Text
 
 ## D. Audit-Log auf dem Gerät
+
+Stand: ✅ heißt hier „Eintrag und Logik gebaut und getestet“. Die App schreibt bisher nur Vorfälle und die Rotation; welche Ereignisse schon geschrieben werden, sagt die Spalte „Written now“ in `docs/AUDIT.md`. Die Aufrufe aus den Ansichten sind Mac-Arbeit.
 
 251. Lokales Audit-Log: jede Aktion (Deploy, Rollback, Abbruch, Freigabe, Rolle, Schlüssel geändert, Export). — neu `ios/App/AuditLog.swift` — Nachweis vom Handy — M — Cloud — ✅ `AuditLog.swift`
 252. Format JSON Lines, Felder wie Team-Journal der CLI (`at`, `by`, `action`, `project`, `sha`, `result`, `source: "iphone"`). — `AuditLog.swift` — CLI kann es lesen — S — Cloud — ✅ `AuditLog` (JSON Lines, `source`)

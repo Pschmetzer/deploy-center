@@ -107,15 +107,19 @@ CEF or LEEF are not written: modern SIEMs read JSON lines directly. iPhone audit
 CC8.1 asks that changes to production are authorized, tested and approved before they go live. With a
 `deploy-center.json` that sets `approvals`:
 
-- a production deploy needs approvals by people other than the deployer, who may push, on the commit that goes live
-  (reviews on GitHub, or a label set by the approver), on the Mac and on the iPhone alike ([TEAM.md](TEAM.md#3-two-person-rule));
-- the approved commit is the one deployed (pinned), approvals can expire (`approvalsValidHours`), count only for the
+- a production deploy with `deploys deploy` (the Mac, CI) needs approvals by people other than the deployer, who may
+  push, on the commit that goes live (reviews on GitHub, or a label set by the approver) ([TEAM.md](TEAM.md#3-two-person-rule));
+- the approved commit is the one the CLI deploys (pinned), approvals can expire (`approvalsValidHours`), count only for the
   newest commit (`dismissStale`), need a reason (`approvalComment`), green checks on the branch (`requireGreenMain`), an owner of the
   changed code (`requireCodeOwner`) or one more for sensitive paths and more on some days (`sensitivePaths`, `approvalsByDay`);
 - bots never approve, and `membersOnly` keeps out people outside the organization;
 - a deploy past a missing approval needs `--force` with a reason and is written to the team journal;
 - `deploys compliance` and `deploys audit gaps` list production deploys that had no approval near them, such as one
   started in the host's dashboard.
+
+The iPhone app has the same rules as tested code, but its Deploy button does not apply them yet, and it does not pin the
+approved commit. Where approvals are required, deploy production from the Mac or CI, or switch off deploys from the phone
+with a managed configuration (`allowDeployFromPhone: false`) ([MDM.md](MDM.md)).
 
 Evidence: the team journal (`approved`, `forced`, `asked`), `deploys audit export`, `deploys compliance evidence`.
 
@@ -127,9 +131,10 @@ reviewed. Deploy Center keeps the journal, the team journal and the iPhone audit
 - each line of the journal and of the iPhone log carries the SHA-256 of the line before; `deploys audit verify` names
   the line where a change or a removal broke the chain;
 - texts are masked before they are written: no key, token or password reaches a log, and nothing biometric is stored;
-- the phone's log stays in the app's own container and leaves it only through an export after Face ID, which is itself logged;
-- refusals (a missing approval, a freeze, an observer), key changes, failed unlocks and MDM changes are entries, so
-  attempts are visible as well as actions;
+- the phone's log stays in the app's own container; this version has no screen yet that exports it;
+- on the Mac, refusals (a missing approval, a freeze, an observer) and forced deploys are journal lines, so attempts are
+  visible as well as actions. The iPhone log defines the same entries and more (key changes, failed unlocks, MDM
+  changes), but this version writes only incidents; the "Written now" column of [AUDIT.md](AUDIT.md) says which;
 - `deploys audit list --ecs` gives one JSON line per entry for a SIEM, `deploys audit summary` a monthly count.
 
 ## Retention and time

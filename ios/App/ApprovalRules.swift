@@ -67,10 +67,18 @@ extension TeamPolicy {
         }
     }
 
+    /// A CODEOWNERS pattern as a regex: as globPattern, except that a last part with * or ? (not "**") matches only
+    /// files right there, as GitHub reads it: "docs/*" owns docs/a.md, not docs/a/b.md; "docs/" owns all below.
+    static func ownerPattern(_ p: String) -> String {
+        let re = globPattern(p), last = p.split(separator: "/").last.map(String.init) ?? p
+        guard !p.hasSuffix("/"), !p.hasSuffix("**"), last.contains("*") || last.contains("?"), re.hasSuffix("(/.*)?$") else { return re }
+        return String(re.dropLast(7)) + "$"
+    }
+
     /// The owners of one path: the last line that matches wins, as on GitHub.
     static func owners(of path: String, _ lines: [OwnerLine]) -> [String] {
         for l in lines.reversed() {
-            guard let re = try? NSRegularExpression(pattern: globPattern(l.pattern)) else { continue }
+            guard let re = try? NSRegularExpression(pattern: ownerPattern(l.pattern)) else { continue }
             if re.firstMatch(in: path, range: NSRange(path.startIndex..., in: path)) != nil { return l.owners }
         }
         return []

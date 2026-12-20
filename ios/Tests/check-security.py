@@ -207,10 +207,20 @@ def check(root):
     # (.foreground and .authenticationRequired), so Face ID is asked in the app; never an action that acts from the note.
     for path in files:
         text = path.read_text(encoding="utf-8")
-        for m in re.finditer(r'UNNotificationAction\(identifier:\s*(\w+),\s*title:\s*L\("([^"]*)".*?options:\s*\[([^\]]*)\]', text, re.S):
-            ident, title, opts = m.group(1), m.group(2), m.group(3)
+        # Each call whole (to its closing parenthesis), whatever its line breaks, its identifier a name or a string;
+        # options left out are [] (no unlock asked).
+        for m in re.finditer(r"UNNotificationAction\s*\(", text):
+            depth, i = 1, m.end()
+            while i < len(text) and depth:
+                depth += {"(": 1, ")": -1}.get(text[i], 0)
+                i += 1
+            call = text[m.end():i - 1]
+            ident = re.search(r"identifier:\s*([^,]+)", call)
+            title = re.search(r"title:\s*(.+?)(?:,\s*options:|$)", call, re.S)
+            opts = re.search(r"options:\s*\[([^\]]*)\]", call)
+            ident, title, opts = (ident.group(1).strip() if ident else ""), (title.group(1).strip() if title else ""), (opts.group(1) if opts else "")
             if re.search(r"deploy|rollback|roll back|approv", ident + " " + title, re.I) and not (".foreground" in opts and ".authenticationRequired" in opts):
-                bad.append(f"notes: {rel(path)}: the action {ident} ({title}) acts without opening the app and unlocking the device")
+                bad.append(f"notes: {rel(path)}: the action {ident} ({title[:40]}) acts without opening the app and unlocking the device")
     project = root / "ios/DeployCenter.xcodeproj/project.pbxproj"
     if project.exists() and "INFOPLIST_KEY_NSFaceIDUsageDescription" not in project.read_text(encoding="utf-8"):
         bad.append("plist: the Face ID purpose text (NSFaceIDUsageDescription) is missing")

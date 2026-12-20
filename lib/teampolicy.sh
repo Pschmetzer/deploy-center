@@ -251,15 +251,13 @@ team_policy_gate() {
   if [ -n "$hf" ] && [ -n "$sha" ] && [ "$hf" -lt "$need" ] && gh api "repos/$repo/commits/$sha/pulls" --jq '[.[].labels[]?.name | ascii_downcase] | index("hotfix") or index("emergency")' 2>/dev/null | grep -qx true; then
     echo "$p: ${sha:0:7} is a hotfix (label on its pull request); it needs $hf approval(s) (hotfixApprovals)." >&2
     team_journal "$(jq -nc --arg p "$p" --arg pl "$plat" --arg sha "$sha" --arg me "$TEAM_POLICY_ME" --argjson need "$hf" '{kind:"hotfix", project:$p, platform:$pl, sha:$sha, by:$me, need:$need}')"
-    TEAM_POLICY_NEED="$hf"; TEAM_POLICY_WHY=hotfixApprovals; return 0
+    # No return: sensitivePaths still adds its one approval to the hotfix number.
+    need="$hf"; TEAM_POLICY_NEED="$hf"; TEAM_POLICY_WHY=hotfixApprovals
   fi
   if [[ " $gh_rules " == *" sensitivePaths "* ]] && [ -n "$sha" ]; then
     local files hit
     # The files of the pull requests the commit belongs to, else of the commit itself.
-    files="$(gh api "repos/$repo/commits/$sha/pulls" --jq '[.[].number] | .[0:5] | .[]' 2>/dev/null | while IFS= read -r n; do
-      gh api "repos/$repo/pulls/$n/files?per_page=100" --jq '.[].filename' 2>/dev/null; done | jq -R . | jq -sc 'unique')"
-    [ "$files" != '[]' ] && [ -n "$files" ] || files="$(gh api "repos/$repo/commits/$sha" --jq '[.files[]?.filename]' 2>/dev/null)"
-    [ -n "$files" ] || files='[]'
+    files="$(team_changed_files "$repo" "$sha")"
     hit="$(team_paths_match "$(jq -c '.sensitivePaths' <<< "$r")" "$files")"
     if [ "$hit" != '[]' ]; then
       TEAM_POLICY_NEED=$((need + 1)); TEAM_POLICY_WHY=sensitivePaths
@@ -312,18 +310,39 @@ policy_hash() { jq -cS . <<<"$1" | sha256_stdin 2>/dev/null | cut -c1-16; }
 # requireCodeOwner (IDEEN-74 185, 186): team_codeowner_only <repo> <sha> <approvals JSON of team_approvals> keeps the approvals
 # whose person owns a changed path by CODEOWNERS (the last matching line wins, as on GitHub; by name, or as an active
 # member of an @org/team); the others move to .notOwner. No CODEOWNERS file, or files that cannot be read: none counts.
-TEAM_CODEOWNERS_JQ='[split("\n")[] | sub("#.*$"; "") | gsub("^\\s+|\\s+$"; "") | select(length > 0) | split(" ") | map(select(length > 0))
+TEAM_CODEOWNERS_JQ='def co_re: . as $p | glob_re
+    | if ($p | endswith("/") | not) and ($p | endswith("**") | not) and ($p | split("/") | last | test("[*?]")) then sub("\\(/\\.\\*\\)\\?\\$$"; "$") else . end;
+  [split("\n")[] | sub("#.*$"; "") | gsub("^\\s+|\\s+$"; "") | select(length > 0) | split(" ") | map(select(length > 0))
   | {pat:.[0], owners:.[1:]}] as $rules
-  | [$files[] as $f | ([$rules[] | select(. as $r | $f | test($r.pat | glob_re))] | last // {owners:[]}).owners[]] | unique'
+  | [$files[] as $f | ([$rules[] | select(. as $r | $f | test($r.pat | co_re))] | last // {owners:[]}).owners[]] | unique'
+# team_changed_files <repo> <sha>: the files of the pull requests the commit belongs to (every page, at most 3,000 a pull
+# request, as GitHub lists them), else of the commit itself, as a JSON list; [] when nothing could be read.
+team_changed_files() {
+  local repo="$1" sha="$2" files n pg out
+  files="$(gh api "repos/$repo/commits/$sha/pulls" --jq '[.[].number] | .[0:5] | .[]' 2>/dev/null | while IFS= read -r n; do
+    pg=1
+    while [ "$pg" -le 30 ]; do
+      out="$(gh api "repos/$repo/pulls/$n/files?per_page=100&page=$pg" --jq '.[].filename' 2>/dev/null)" || break
+      [ -n "$out" ] || break
+      printf '%s\n' "$out"
+      [ "$(printf '%s\n' "$out" | wc -l)" -ge 100 ] || break
+      pg=$((pg + 1))
+    done; done | jq -R . | jq -sc 'unique')"
+  [ "$files" != '[]' ] && [ -n "$files" ] || files="$(gh api "repos/$repo/commits/$sha" --jq '[.files[]?.filename]' 2>/dev/null)"
+  printf '%s' "${files:-[]}"
+}
 team_codeowner_only() {
   local repo="$1" sha="$2" a="$3" code="" f files owners='[]' u t ok keep='[]'
+  # The first of these files that exists is the one GitHub uses, even when it is empty (then nobody owns anything).
+  # Read from the default branch, not from the commit: a change must not be able to make its own author an owner.
+  local raw
   for f in .github/CODEOWNERS CODEOWNERS docs/CODEOWNERS; do
-    code="$(gh api "repos/$repo/contents/$f" --jq '.content // empty' 2>/dev/null | tr -d '\n' | base64 -d 2>/dev/null)" || code=""
-    [ -z "$code" ] || break
+    if raw="$(gh api "repos/$repo/contents/$f" --jq '.content // ""' 2>/dev/null)"; then
+      code="$(printf '%s' "$raw" | tr -d '\n' | base64 -d 2>/dev/null)" || code=""
+      break
+    fi
   done
-  files="$(gh api "repos/$repo/commits/$sha/pulls" --jq '[.[].number] | .[0:5] | .[]' 2>/dev/null | while IFS= read -r n; do
-    gh api "repos/$repo/pulls/$n/files?per_page=100" --jq '.[].filename' 2>/dev/null; done | jq -R . | jq -sc 'unique')"
-  [ "$files" != '[]' ] && [ -n "$files" ] || files="$(gh api "repos/$repo/commits/$sha" --jq '[.files[]?.filename]' 2>/dev/null)"
+  files="$(team_changed_files "$repo" "$sha")"
   if [ -n "$code" ] && [ -n "$files" ] && [ "$files" != '[]' ]; then
     owners="$(printf '%s' "$code" | jq -Rsc --argjson files "$files" "$TEAM_GLOB_JQ$TEAM_CODEOWNERS_JQ" 2>/dev/null)" || owners='[]'
   fi
