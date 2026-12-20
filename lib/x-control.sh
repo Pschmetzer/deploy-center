@@ -454,7 +454,7 @@ x_control_main() {
     list|ls)
       while [ "$#" -gt 0 ]; do
         case "$1" in
-          --stuck-min) min="${2:-}"; shift ;;
+          --stuck-min) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; min="$2"; shift ;;
           --stuck) stop=1 ;;
           --waiting) yes=1 ;;
           --failed) only=failed ;;
@@ -463,7 +463,7 @@ x_control_main() {
           *) die_usage "Usage: deploys control list [--json] [--stuck-min N] [--stuck] [--waiting] [--failed] [--loops] [--folder name]" ;;
         esac; shift
       done
-      case "$min" in ''|*[!0-9]*) min="" ;; esac
+      case "$min" in *[!0-9]*) die_usage "--stuck-min takes a number of minutes." ;; esac
       row="$(control_rows "$min")"; ! declare -F control_with_loops >/dev/null || row="$(control_with_loops "$row")"
       local all; all="$(jq length <<<"$row")"
       if [ "$stop" = 1 ] || [ "$yes" = 1 ] || [ -n "$note" ]; then
@@ -505,7 +505,7 @@ x_control_main() {
       return "$n"
       ;;
     count)
-      while [ "$#" -gt 0 ]; do case "$1" in --stuck-min) min="${2:-}"; shift ;; *) die_usage "Usage: deploys control count [--json] [--stuck-min N]" ;; esac; shift; done
+      while [ "$#" -gt 0 ]; do case "$1" in --stuck-min) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; min="$2"; shift ;; *) die_usage "Usage: deploys control count [--json] [--stuck-min N]" ;; esac; shift; done
       case "$min" in ''|*[!0-9]*) min="" ;; esac
       row="$(control_counts "$(control_rows "$min")")"
       if [ "${json:-0}" = 1 ]; then printf '%s\n' "$row"; return 0; fi
@@ -583,8 +583,8 @@ x_control_main() {
       while [ "$#" -gt 0 ]; do
         case "$1" in
           --yes|-y) yes=1 ;;
-          --min-age) minage="${2:-}"; shift ;;
-          --note) note="${2:-}"; shift ;;
+          --min-age) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; minage="$2"; shift ;;
+          --note) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; note="$2"; shift ;;
           # only these calls (the ones a confirmation listed): a call that started meanwhile is left alone
           --pid) case "${2:-}" in ''|*[!0-9]*) die_usage "--pid takes a process id." ;; esac; only="$only $2"; shift ;;
           *) die_usage "Usage: deploys control abort <session> [--yes] [--min-age S] [--pid N ...] [--note text]" ;;
@@ -614,7 +614,7 @@ x_control_main() {
       else echo "Ended $(jq length <<<"$calls") call(s) in ${id:0:8}; the session is told why at its next step."; fi
       ;;
     clean)
-      while [ "$#" -gt 0 ]; do case "$1" in --days) days="${2:-}"; shift ;; *) die_usage "Usage: deploys control clean [--days N]" ;; esac; shift; done
+      while [ "$#" -gt 0 ]; do case "$1" in --days) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; days="$2"; shift ;; *) die_usage "Usage: deploys control clean [--days N]" ;; esac; shift; done
       case "$days" in ''|*[!0-9]*) die_usage "--days takes a number." ;; esac
       n=0 row="$(control_rows)"
       for id in $(jq -r --argjson d "$days" '.[] | select((.state == "ended" or .state == "gone") and .idleS >= $d * 86400) | .session' <<<"$row"); do
@@ -627,7 +627,7 @@ x_control_main() {
       n="" since="" csv=0
       while [ "$#" -gt 0 ]; do
         case "$1" in
-          --last) n="${2:-}"; shift ;;
+          --last) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; n="$2"; shift ;;
           --folder) note="${2:-}"; [ -n "$note" ] || die_usage "--folder needs a folder name."; shift ;;
           --summary) yes=1 ;;
           --days) since="${2:-}"; case "$since" in ''|*[!0-9]*|0) die_usage "--days takes a number (1 or more)." ;; esac; since=$((10#$since)); shift ;;
@@ -683,11 +683,11 @@ x_control_main() {
       local every=5 count=0 round=0 pass=()
       while [ "$#" -gt 0 ]; do
         case "$1" in
-          --every) every="${2:-}"; shift ;;
-          --count) count="${2:-}"; shift ;;
-          --stuck-min) pass+=(--stuck-min "${2:-}"); min="${2:-}"; shift ;;
+          --every) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; every="$2"; shift ;;
+          --count) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; count="$2"; shift ;;
+          --stuck-min) pass+=(--stuck-min "${2:-}"); [ "$#" -ge 2 ] || die_usage "$1 needs a value"; min="$2"; shift ;;
           --stuck|--waiting) pass+=("$1") ;;
-          --folder) pass+=(--folder "${2:-}"); shift ;;
+          --folder) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; pass+=(--folder "$2"); shift ;;
           --notify) yes=1 ;;
           --nudge) only=nudge ;;
           *) die_usage "Usage: deploys control watch [--every S] [--count N] [--stuck-min N] [--stuck] [--waiting] [--folder name] [--notify] [--nudge]" ;;
@@ -715,8 +715,8 @@ x_control_main() {
       local budget=""
       while [ "$#" -gt 0 ]; do
         case "$1" in
-          --stuck-min) min="${2:-}"; shift ;;
-          --asking-min) n="${2:-}"; shift ;;
+          --stuck-min) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; min="$2"; shift ;;
+          --asking-min) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; n="$2"; shift ;;
           --waiting-min) note="${2:-}"; case "$note" in ''|*[!0-9]*) die_usage "--waiting-min takes minutes." ;; esac; shift ;;
           --budget-min) budget="${2:-}"; case "$budget" in ''|*[!0-9]*) die_usage "--budget-min takes minutes." ;; esac; shift ;;
           *) die_usage "Usage: deploys control alert [--stuck-min N] [--asking-min N] [--waiting-min N] [--budget-min N]" ;;
@@ -734,7 +734,7 @@ x_control_main() {
     log)
       id="$(control_resolve "${1:-}")"; shift || true
       n=20
-      while [ "$#" -gt 0 ]; do case "$1" in --last) n="${2:-}"; shift ;; *) die_usage "Usage: deploys control log <session> [--last N]" ;; esac; shift; done
+      while [ "$#" -gt 0 ]; do case "$1" in --last) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; n="$2"; shift ;; *) die_usage "Usage: deploys control log <session> [--last N]" ;; esac; shift; done
       case "$n" in ''|*[!0-9]*|0) die_usage "--last takes a number (1 or more)." ;; esac
       row="$CONTROL_DIR/delivered-$id.log"
       text="$( { if [ -f "$row" ]; then tail -n "$n" "$row"; fi; } | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t")
@@ -769,6 +769,7 @@ x_control_main() {
       case "$text" in ""|*[!A-Za-z0-9\ ._/-]*) die_usage "Name a command word: letters, digits, space, . _ / - (e.g. xcodebuild, \"docker build\")." ;; esac
       [ "${#text}" -ge 2 ] && [ "${#text}" -le 40 ] || die_usage "The command word takes 2 to 40 characters."
       ( umask 077; mkdir -p "$CONTROL_DIR" ) || die "Cannot write $CONTROL_DIR"
+      json_keep "$CONTROL_DIR/stuck.json"
       row='{}'; [ -s "$CONTROL_DIR/stuck.json" ] && jq -e 'type == "object"' "$CONTROL_DIR/stuck.json" >/dev/null 2>&1 && row="$(cat "$CONTROL_DIR/stuck.json")"
       case "$n" in
         --unset) row="$(jq -c --arg k "$text" 'del(.[$k])' <<<"$row")" ;;
@@ -786,10 +787,10 @@ x_control_main() {
       while [ "$#" -gt 0 ]; do
         case "$1" in
           --yes|-y) yes=1 ;;
-          --idle-min) idle="${2:-}"; shift ;;
-          --loop) loopn="${2:-}"; shift ;;
-          --dead-min) dead="${2:-}"; shift ;;
-          --stuck-min) min="${2:-}"; shift ;;
+          --idle-min) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; idle="$2"; shift ;;
+          --loop) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; loopn="$2"; shift ;;
+          --dead-min) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; dead="$2"; shift ;;
+          --stuck-min) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; min="$2"; shift ;;
           --on-stop)
             case "${2:-}" in on|off) ;; *) die_usage "--on-stop takes on or off." ;; esac
             ( umask 077; mkdir -p "$CONTROL_DIR" && jq -cn --argjson on "$([ "$2" = on ] && echo true || echo false)" '{onStop: $on}' > "$CONTROL_DIR/nudge.json" ) \

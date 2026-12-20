@@ -106,7 +106,8 @@ x_report_main() {
   if [ -s "$jf" ]; then out="$(report_from "$now" "$days" < "$jf")"; else out="$(report_from "$now" "$days" < /dev/null)"; fi
   # The CSV is per project; it needs no savings, so it never asks the network.
   if [ "$savings" = 1 ] && [ "$fmt" != csv ] && declare -F digest_savings >/dev/null; then
-    sv="$(digest_savings "$("$SELF" ledger --json 2>/dev/null || echo null)")"
+    local led; led="$("$SELF" ledger --json 2>/dev/null)" || { led="${led:-null}"; echo "deploys report: deploys ledger failed, so the savings may be missing." >&2; }
+    sv="$(digest_savings "$led")"
   fi
   out="$(jq -c --argjson s "${sv:-null}" --argjson a "$([ "$savings" = 1 ] && echo true || echo false)" '. + {savings:$s, savingsAsked:$a}' <<<"$out")"
   case "$fmt" in

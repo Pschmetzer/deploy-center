@@ -56,9 +56,24 @@ speed_log() {
   [ "${json:-0}" != 1 ] || asjson=1   # deploys takes --json off the command line itself
   [[ "$n" =~ ^[0-9]+$ ]] || die_usage "deploys speed log -n <number>"
   f="$(speed_jdir)/${day:-$(date +%F)}.jsonl"
-  [ -f "$f" ] || { [ -n "$asjson" ] || echo "speed log: nothing yet for ${day:-today} ($f)"; return 0; }
+  [ -f "$f" ] || { [ -n "$asjson" ] || echo "speed log: nothing yet for ${day:-today} ($f)"; [ -n "$follow" ] && [ -z "$day" ] || return 0; }
   local fmt='(.at | localtime | strftime("%H:%M:%S")) + "  " + (.kind | . + "        " | .[0:8]) + (if .repo then .repo + (if .pr then "#\(.pr)" else "" end) + "  " else "" end) + .text + (if .url then "  " + .url else "" end)'
-  if [ -n "$asjson" ]; then tail -n "$n" "$f"; else tail -n "$n" "$f" | jq -r "$fmt" 2>/dev/null; fi
+  local seen=0 total today
+  [ ! -f "$f" ] || seen=$(($(wc -l < "$f")))
+  if [ "$seen" -gt 0 ]; then
+    if [ -n "$asjson" ]; then head -n "$seen" "$f" | tail -n "$n"; else head -n "$seen" "$f" | tail -n "$n" | jq -r "$fmt" 2>/dev/null; fi
+  fi
+  # Without --day: follow the journal of the day it is, polled, so midnight (and a first entry of today) is picked up.
+  while [ -n "$follow" ] && [ -z "$day" ]; do
+    sleep 1
+    today="$(speed_jdir)/$(date +%F).jsonl"
+    total=0; [ ! -f "$f" ] || total=$(($(wc -l < "$f")))
+    if [ "$total" -gt "$seen" ]; then
+      if [ -n "$asjson" ]; then sed -n "$((seen + 1)),${total}p" "$f"; else sed -n "$((seen + 1)),${total}p" "$f" | jq -r "$fmt" 2>/dev/null || true; fi
+      seen="$total"
+    fi
+    [ "$today" = "$f" ] || { f="$today"; seen=0; }
+  done
   [ -z "$follow" ] || if [ -n "$asjson" ]; then tail -n 0 -F "$f"; else tail -n 0 -F "$f" | jq --unbuffered -r "$fmt"; fi
 }
 

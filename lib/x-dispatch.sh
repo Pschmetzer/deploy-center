@@ -268,6 +268,19 @@ dispatch_local() {
   printf '%s\n' "$st"
 }
 
+# dispatch_clean <state>: drops the worktrees of local bundles whose session has ended, only when nothing in them would be
+# lost: no uncommitted or untracked file and every commit on a remote. The branch stays.
+dispatch_clean() {
+  local d wt pid
+  while IFS=$'\t' read -r d wt pid; do
+    case "$wt" in "$CONFIG_DIR/dispatch/work/"?*) ;; *) continue ;; esac
+    [ -d "$wt" ] && ! kill -0 "$pid" 2>/dev/null || continue
+    [ -z "$(git -c core.fsmonitor=false -C "$wt" status --porcelain 2>/dev/null || echo unreadable)" ] || continue
+    [ -z "$(git -C "$wt" log --oneline -1 HEAD --not --remotes -- 2>/dev/null || echo unreadable)" ] || continue
+    git -c core.hooksPath=/dev/null -c core.fsmonitor=false -C "$d" worktree remove "$wt" </dev/null >/dev/null 2>&1 || true
+  done < <(jq -r '.bundles // [] | .[] | select(.place == "local" and .status == "started" and (.pid // 0) > 1) | [.dir, .worktree, .pid] | @tsv' <<<"$1")
+}
+
 # dispatch_tick <dry>: hands out bundles while there is room. Prints JSON {started: [...], waiting: n, room: {...}}.
 dispatch_tick() {
   local dry="$1" conf st now q run per cmax lmax lfree cfree green gwhy bundles b out='[]' place n=0 lock
@@ -275,6 +288,7 @@ dispatch_tick() {
   mkdir -p "$CONFIG_DIR/locks"; lock="$CONFIG_DIR/locks/dispatch"
   if [ -z "$dry" ]; then job_lock "$lock" || { jq -cn '{started: [], note: "a tick is running already"}'; return 0; }; trap_fn job_unlock "$lock"; fi
   st="$(dispatch_state)"
+  [ -n "$dry" ] || dispatch_clean "$st"
   q="$(dispatch_queue)"
   run="$(dispatch_running "$st" "$now" "$(jq -r .ttlHours <<<"$conf")")"
   per="$(jq -r .perSession <<<"$conf")"; cmax="$(jq -r .cloudMax <<<"$conf")"; lmax="$(jq -r .localMax <<<"$conf")"

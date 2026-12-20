@@ -46,8 +46,9 @@ cu_family() {
 
 # cu_since <days>: local midnight <days - 1> days back, in epoch seconds (1 = since midnight today).
 cu_since() {
-  jq -n --argjson n "$(cu_now)" --argjson d "${1:-1}" '($n | strflocaltime("%Y-%m-%dT00:00:00") | strptime("%Y-%m-%dT%H:%M:%S") | mktime) as $u
-    | ($n | localtime | mktime) as $l | ($n - $l + $u) - (($d - 1) * 86400)'
+  # The calendar day first, then the offset in force at that midnight: a clock change in between does not shift it.
+  jq -n --argjson n "$(cu_now)" --argjson d "${1:-1}" 'def off: (localtime | mktime) - .;
+    (($n | strflocaltime("%Y-%m-%dT00:00:00Z") | fromdateiso8601) - (($d - 1) * 86400)) as $u | $u - (($u - ($u | off)) | off)'
 }
 
 # cu_records <days> [<until epoch>]: one compact line per answer of the last <days> days (1 = since local midnight),

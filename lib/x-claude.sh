@@ -27,7 +27,7 @@ x_claude_main() {
     case "$1" in
       --json) j=1 ;;
       --test) test=true ;;
-      --account) account="${2:-}"; shift ;;
+      --account) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; account="$2"; shift ;;
       --account=*) account="${1#*=}" ;;
       -h|--help) xclaude_usage; return 0 ;;
       -*) xclaude_usage >&2; return 2 ;;
@@ -61,16 +61,19 @@ x_claude_main() {
   jq -nc --arg c "$cmd" --arg s "$session" --arg a "$account" --argjson t "$test" \
     '{cmd: $c, test: $t} + (if $s != "" then {session: $s} else {} end) + (if $a != "" then {account: $a} else {} end)' \
     > "$dir/inbox/.$id.tmp" || return 1
+  # Ctrl-C takes the request back: the app must not archive after the command was given up.
+  trap "rm -f $(printf '%q' "$dir/inbox/$id.json"); exit 130" INT TERM HUP
   mv "$dir/inbox/.$id.tmp" "$dir/inbox/$id.json"
   f="$dir/outbox/$id.json"; i=0
   while [ ! -f "$f" ]; do
     i=$((i + 1))
     if [ "$i" -gt "$wait" ]; then
-      rm -f "$dir/inbox/$id.json"
+      rm -f "$dir/inbox/$id.json"; trap - INT TERM HUP
       echo "Deploy Center did not answer within ${wait}s" >&2; return 1
     fi
     sleep 1
   done
+  trap - INT TERM HUP
   out="$(cat "$f")"; rm -f "$f"
   if [ "$j" = 1 ]; then printf '%s\n' "$out"; jq -e '.ok' >/dev/null <<<"$out"; return $?; fi
   if ! jq -e '.ok' >/dev/null <<<"$out"; then

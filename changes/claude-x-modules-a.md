@@ -1,0 +1,1 @@
+- Fixes in the extra commands: no more silent exits on an option without a value, no false "all fine" when something could not be read (approvals, start-day, claude-quality, cloud-move), no second agent PRs, SSH host aliases, `speed log --follow` past midnight, ended dispatch worktrees are removed when nothing would be lost.

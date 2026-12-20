@@ -204,13 +204,13 @@ audit_list() {
   local days=30 since="" until_="" by="" project="" action="" source="" fmt=text from to r
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) days="${2:-}"; shift ;;
-      --since) since="${2:-}"; shift ;;
-      --until) until_="${2:-}"; shift ;;
-      --by) by="${2:-}"; shift ;;
-      --project) project="${2:-}"; shift ;;
-      --action) action="${2:-}"; shift ;;
-      --source) source="${2:-}"; shift ;;
+      --days) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; days="$2"; shift ;;
+      --since) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; since="$2"; shift ;;
+      --until) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; until_="$2"; shift ;;
+      --by) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; by="$2"; shift ;;
+      --project) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; project="$2"; shift ;;
+      --action) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; action="$2"; shift ;;
+      --source) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; source="$2"; shift ;;
       --csv) fmt=csv ;;
       --ecs) fmt=ecs ;;
       *) die_usage "Usage: deploys audit list [--days 30 | --since <date>] [--until <date>] [--by <login>] [--project <p>] [--action a,b] [--source <s>] [--json|--csv|--ecs]" ;;
@@ -243,7 +243,7 @@ audit_summary() {
   local month="" from to
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --month) month="${2:-}"; shift ;;
+      --month) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; month="$2"; shift ;;
       *) die_usage "Usage: deploys audit summary [--month YYYY-MM] [--json]" ;;
     esac
     shift
@@ -274,10 +274,10 @@ audit_gaps() {
   local days=30 since="" until_="" project="" zero=0 from to r eff need out
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) days="${2:-}"; shift ;;
-      --since) since="${2:-}"; shift ;;
-      --until) until_="${2:-}"; shift ;;
-      --project) project="${2:-}"; shift ;;
+      --days) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; days="$2"; shift ;;
+      --since) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; since="$2"; shift ;;
+      --until) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; until_="$2"; shift ;;
+      --project) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; project="$2"; shift ;;
       --exit-zero) zero=1 ;;
       *) die_usage "Usage: deploys audit gaps [--days 30 | --since <date>] [--until <date>] [--project <p>] [--json] [--exit-zero]" ;;
     esac
@@ -321,7 +321,7 @@ audit_approvals() {
   local days=90 names=0 fmt=text now jf tj out
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) days="${2:-}"; shift ;;
+      --days) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; days="$2"; shift ;;
       --names) names=1 ;;
       --csv) fmt=csv ;;
       *) die_usage "Usage: deploys audit approvals [--days 90] [--names] [--json|--csv]" ;;
