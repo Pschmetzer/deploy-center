@@ -314,4 +314,11 @@ printf '{"tz":"Nowhere/Land","deny":[]}\n' > "$WINDOW"
 expect "window: an unknown time zone is refused, not read in UTC" "$(cli window 2>&1 | grep -c 'is not known on this machine')" 1
 printf '{"tz":"Europe/Berlin","deny":[]}\n' > "$WINDOW"
 
+printf '{bad' > "$DEPLOYS_CONFIG/prs.json"
+expect "prs_conf: a damaged prs.json warns and keeps everything off" "$(prs_conf 2>"$tmp/w" | jq -r .autoMerge)|$(grep -c 'prs.json cannot be read' "$tmp/w")" "false|1"
+rm -f "$DEPLOYS_CONFIG/prs.json"
+printf '{bad' > "$DEPLOYS_CONFIG/autofix-stopped.json"
+expect "autofix dismiss: a damaged stop file is refused and left as it was" "$( (cli autofix dismiss vercel web >/dev/null 2>&1; echo "rc=$?"; cat "$DEPLOYS_CONFIG/autofix-stopped.json") | tr -d '\n')" "rc=1{bad"
+rm -f "$DEPLOYS_CONFIG/autofix-stopped.json"
+
 [ "$fails" = 0 ] && echo "All tests passed." || { echo "$fails failed."; exit 1; }

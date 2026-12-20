@@ -124,7 +124,9 @@ af_stop_file() { echo "$CONFIG_DIR/autofix-stopped.json"; }
 af_stopped() { [ -f "$(af_stop_file)" ] && jq -e --arg k "$1/$2" 'has($k)' "$(af_stop_file)" >/dev/null 2>&1; }  # <platform> <project>
 af_stop_edit() {  # <jq filter> <jq args…>
   local f cur="{}"; f="$(af_stop_file)"; mkdir -p "$CONFIG_DIR"
-  [ ! -s "$f" ] || cur="$(jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null || echo '{}')"
+  # A file that cannot be read is not "no stops": writing only the new entry over it would free every stopped project.
+  [ ! -s "$f" ] || cur="$(jq -c 'if type == "object" then . else error("not an object") end' "$f" 2>/dev/null)" \
+    || { echo "autofix: $f cannot be read (not valid JSON); fix or remove it, nothing was changed." >&2; return 1; }
   jq -c "${@:2}" "$1" <<<"$cur" | atomic_write "$f"
 }
 af_cfg_dismiss() {  # af_cfg_dismiss <platform> <project>

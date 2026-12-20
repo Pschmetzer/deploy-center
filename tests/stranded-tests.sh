@@ -196,7 +196,7 @@ expect "auto: the lock of a killed run is taken at once" "$(D repos rescue --aut
   plist="$tmp/la/com.deploycenter.rescue.plist"
   expect "schedule on: hourly, --auto --yes" "$(grep -c '<integer>3600</integer>' "$plist"):$(grep -c '<string>--auto</string>' "$plist")" "1:1"
   expect "schedule on: opt-in kept with the settings" "$(jq -c . "$tmp/config2/rescue.json")" '{"perRun":2,"auto":true}'
-  ( export DEPLOYS_LAUNCH_DIR="$tmp/la"; launchctl() { :; }; export -f launchctl; D repos rescue schedule off >/dev/null 2>&1 || true )
+  ( export DEPLOYS_LAUNCH_DIR="$tmp/la"; launchctl() { [ "$1" != print ]; }; export -f launchctl; D repos rescue schedule off >/dev/null 2>&1 || true )
   expect "schedule off" "$([ -f "$plist" ] && echo there || echo gone):$(jq -r .auto "$tmp/config2/rescue.json")" "gone:false"
   echo 'not json' > "$tmp/config2/rescue.json"
   ( export DEPLOYS_LAUNCH_DIR="$tmp/la"; launchctl() { [ "$1" != print ]; }; export -f launchctl; D repos rescue schedule on >/dev/null 2>&1 || true )
