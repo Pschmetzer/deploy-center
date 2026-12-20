@@ -33,7 +33,8 @@ expect "json: phases, across two pages of projects" "$(northflank_json | jq -c '
 expect "json: a failed newest build is not what is live (IDEEN-54)" "$(northflank_json | jq -r '.[] | select(.name == "gamma") | "\(.latestId) \(.phase) \(.lastSha) \(.lastMsg)"')" "bld-gamma-3 failed ccccccc0000000 earlier"
 expect "json: id is project/service, build id and sha" "$(northflank_json | jq -r '.[] | select(.name == "alpha") | "\(.id) \(.latestId) \(.lastSha)"')" "demo/alpha bld-alpha-3 aaaaaaa1111111"
 expect "json: lastAt is buildConcludedAt, not the true/false \"concluded\"" "$(northflank_json | jq '.[] | select(.name == "alpha") | .lastAt')" "1772445900"
-expect "json: auto follows disabledCI" "$(northflank_json | jq -c 'map({(.name): .auto}) | add')" '{"alpha":true,"beta":true,"delta":false,"epsilon":false,"gamma":false}'
+# delta has no disabledCI in its list entry: unknown (null), not "off".
+expect "json: auto follows disabledCI" "$(northflank_json | jq -c 'map({(.name): .auto}) | add')" '{"alpha":true,"beta":true,"delta":null,"epsilon":false,"gamma":false}'
 expect "json: an image service is shown, not deployable" "$(northflank_json | jq -c '.[] | select(.name == "epsilon") | [.deployable, .phase]')" "[false,null]"
 expect "json: a service with no build has no phase" "$(northflank_json | jq -c '.[] | select(.name == "delta") | [.phase, .fetchError]')" "[null,null]"
 expect "json: every row has a latestId key (IDEAS 34)" "$(northflank_json | jq -c 'map(has("latestId")) | unique')" "[true]"
