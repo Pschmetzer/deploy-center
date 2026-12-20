@@ -3234,6 +3234,7 @@ case "${1:-} ${2:-}" in
   "check start"|"check run") require_write "check" ;;
   "nightly run"|"nightly start"|"nightly ") require_write "nightly" ;;   # may open fix PRs; its settings only read
   "autoship on") require_write "autoship on" ;;
+  "worklog "*) ! { args_has post "${@:2}" && args_has --yes "${@:2}"; } || require_write "worklog post --yes" ;;   # a comment on the pull request
   "autoship run") ! args_has "--yes" "${@:3}" || args_has "--dry-run -n" "${@:3}" || require_write "autoship run --yes" ;;
   "autofix "|"autofix --"*|"guard "|"guard --"*)
     args_has "--dry-run --preview -n" "${@:2}" || require_write "$1" ;;

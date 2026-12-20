@@ -1,3 +1,4 @@
+agents
 apple
 attack-mode
 autodeploy
@@ -22,6 +23,7 @@ guard
 hook
 incident
 jobs
+keys
 limit
 login-items
 logins
@@ -41,3 +43,4 @@ unlock
 vercel
 vercel-budget
 verify
+worklog
