@@ -1,1 +1,0 @@
-- New `deploys state <project>`: a memory per project on this Mac (decisions, known errors and their fix, rules, a short log) in ~/.config/deploys/state, never in a repository. A deploy from the terminal and a merged autofix PR add a line by themselves; the Claude Code plugin hands it to a session at its start; MCP tools `deploys_state` and `deploys_state_add`.

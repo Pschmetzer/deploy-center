@@ -1,1 +1,0 @@
-- `deploys dispatch plan` turns a list of tasks (a file, stdin or `--task`) into 1 to 3 bundles of related tasks, each with a suggested model (haiku, sonnet, opus) and a ready session brief: markers, start from origin/main, full type check before each push, a pull request, the checklist of each kind. It starts nothing. MCP: `deploys_dispatch` and `deploys_checklist_kind`.

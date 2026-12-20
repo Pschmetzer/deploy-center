@@ -1,1 +1,0 @@
-- Docs: `docs/TEAM.md` shows, step by step, what `deploys deploy` checks before a production deploy (from observer to approvals). New tests: a contributor outside the organisation, two reviews by one person, a dismissed approval and an approval of an older head do not count twice or at all.

@@ -1,1 +1,0 @@
-- iPhone: the Mac hands over its phone feed (iCloud Keychain, own item); the list shows a card with the deploy freeze, deploys today, who is on call, budget, expiring certificates, secrets in waiting changes and Claude sessions that wait.

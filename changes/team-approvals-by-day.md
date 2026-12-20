@@ -1,1 +1,0 @@
-- Team file: `approvalsByDay` asks for more approvals on some weekdays (in its own time zone, never fewer), and `iphone.approvals` asks for more on deploys from the iPhone app. `deploys team ask`, the deploy gate and the iPhone logic count them; overrides.json can only raise them.

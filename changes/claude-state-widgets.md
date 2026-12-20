@@ -1,1 +1,0 @@
-- New "Claude state" widget (limit and reset per account, sessions waiting and running); the "Mac load" widget is now "Mac state" and shows swap; the menu bar menu starts with one line (Mac light, Claude limit, waiting sessions, red builds) that opens the first problem; new read-only "How is it going?" shortcut.

@@ -1,1 +1,0 @@
-- Tests: a Python mirror of the iPhone's QR-code rules (`ios/Tests/check-qr-rules.py`, in `tests/ios-rule-tests.sh`) checks without a Mac which codes the phone takes (age, clock ahead, format version, empty) and that the Mac shows a code for less time than the phone accepts it.

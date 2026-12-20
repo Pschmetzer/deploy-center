@@ -1,1 +1,0 @@
-- iPhone: tests for 200 projects with unknown states; App Store news text lists the new pages.

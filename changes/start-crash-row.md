@@ -1,1 +1,0 @@
-- A Render deploy that built but crashed at start now shows the reason in its row ("Start-Crash: Heap OOM") instead of only "update failed".

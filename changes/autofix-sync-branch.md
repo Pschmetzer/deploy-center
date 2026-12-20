@@ -1,1 +1,0 @@
-- Autofix sync takes only a fire's own pull request: the one on its branch (or recorded for it), the newest merge of those. A pull request on another branch that only names the project in its title no longer ends a fire or triggers a redeploy.

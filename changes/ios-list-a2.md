@@ -1,1 +1,0 @@
-- iPhone list: more VoiceOver rotors (failed, waiting, pinned, in display order), a pull to refresh confirms with a tap and an announcement, the sort menu shows the current choice, group collapsing keeps failed groups open, "Share visible as Markdown", the host scopes show only with two hosts, and the swipe actions are safer (no full swipe to deploy) and readable.

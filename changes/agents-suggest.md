@@ -1,1 +1,0 @@
-- `deploys agents suggest`: per repo the templates its files call for (a schema or migrations: migration-check; translation files: copy-check; a web app with routes: route-check; a type check: prepush-coach; a build: build-learner), and three new shipped templates for them. The app's Agents card lists the suggestions first under **Open PR**.

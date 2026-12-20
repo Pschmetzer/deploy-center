@@ -1,1 +1,0 @@
-- iPhone: a notification history (read / unread) in Settings, an optional evening summary (live today, waiting, failed), a note when a project has waited for over a day, and "Deploy again with Face ID" on a failure note.

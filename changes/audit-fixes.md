@@ -1,1 +1,0 @@
-- `deploys audit`: `--days 08` works, `--ecs` writes `event.outcome` as success or failure (the raw result in `labels.result`), keys typed into a `--force` reason are masked in lists and exports, and `audit import` refuses an empty file, names the right bad line and holds a lock while it writes.

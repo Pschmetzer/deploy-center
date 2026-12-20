@@ -1,1 +1,0 @@
-- Website: the docs pages Agent rules, Architecture, New Mac and Stream Deck (English and German) are in sitemap.xml, so search engines find them.

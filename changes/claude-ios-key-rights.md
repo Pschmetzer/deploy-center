@@ -1,2 +1,0 @@
-- The iPhone guide lists which key each action uses and what it calls, and which GitHub token rights are enough (reading only).
-- The iPhone settings also warn about a classic GitHub token with `public_repo`, which can write public repositories.

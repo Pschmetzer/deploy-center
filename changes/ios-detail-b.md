@@ -1,1 +1,0 @@
-- iPhone: the project detail's status block is clearer: build progress bar and time left that counts down, icons beside colours, repository, branch and domain as links, open pull requests link to their list, waiting and live times as durations, and the layout stacks at large text sizes.

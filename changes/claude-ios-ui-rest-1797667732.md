@@ -1,1 +1,0 @@
-- iPhone: buttons name the check that follows ("Deploy with Face ID", "Unlock with Face ID"); "Urgent first" sorting; "Until tomorrow morning" ends at 7:00; the key fields spot a key in the wrong field, a pasted "Bearer " or a pairing code; weekends can be quiet; Insights is "Einblicke" in German; the lock switch is "Lock the app"; three more tips.

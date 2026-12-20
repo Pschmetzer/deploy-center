@@ -1,1 +1,0 @@
-- iPhone: the Today card shows the time it was read, keeps zeros quiet and failures red, has "Copy text" and a dark picture, and draws the same picture at any text size; Build time shows hours and minutes, failed builds, last month, each project's share (tap opens it), the month's name, a share button and pull to refresh, and keeps its answer for 10 minutes.

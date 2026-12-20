@@ -1,1 +1,0 @@
-- iPhone app logic: the audit log writes a commit's SHA but not its title unless "Log commit titles" is on, and a deploy's source (push, command line, API, dashboard) is recognised for Vercel and Render, with the production deploys started past Deploy Center picked out. The screens follow.

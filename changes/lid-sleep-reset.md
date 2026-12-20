@@ -1,1 +1,0 @@
-- "Stay awake with the lid closed" no longer leaves sleep off for good: when the app turned it off (pmset disablesleep), it turns it back on when keeping awake ends and when you quit the app (macOS asks for the password). If it was turned off elsewhere or cannot be turned back on, the app warns clearly, also at the next launch.

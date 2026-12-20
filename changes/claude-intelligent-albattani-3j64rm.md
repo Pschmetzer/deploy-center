@@ -1,1 +1,0 @@
-- iPhone app: a static check of its security and privacy rules (Face ID before every change, links that start nothing, keys on this device only, no names on the lock screen, masked sharing, no ATS exceptions), with mutants that prove each rule fails when broken. `tests/ios-rule-tests.sh` is green again.

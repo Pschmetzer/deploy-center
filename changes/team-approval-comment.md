@@ -1,1 +1,0 @@
-- Team file: `"approvalComment": true` counts an approval only with a written reason (the text of the review, or a comment next to the `deploy-approved-by:` label). `deploys deploy` and `deploys team ask` name approvals without one.
