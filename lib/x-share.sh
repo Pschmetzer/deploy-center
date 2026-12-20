@@ -41,12 +41,12 @@ share_print() {  # stdin: share_from's JSON
     "",
     (if (.failing | length) == 0 then "- Red: none" else "- Red (\(.failing | length)): " + (.failing | map("`\(.name)`\(.sinceHours | hrs)") | join(", ")) end),
     (if .waiting == null then "- Waiting: \(if .waitingUnread then "could not be read" else "not read (--offline)" end)"
-     elif (.waiting | length) == 0 then "- Waiting: nothing, all live"
-     else "- Waiting (\(.waiting | length)): " + (.waiting | map("`\(.name)`" + (if .commits == null then "" else " (\(.commits) commit\(if .commits == 1 then "" else "s" end))" end)) | join(", ")) end)'
+     elif (.waiting | length) == 0 then (if .waitingUnread then "- Waiting: could not be read" else "- Waiting: nothing, all live" end)
+     else "- Waiting (\(.waiting | length)): " + (.waiting | map("`\(.name)`" + (if .commits == null then "" else " (\(.commits) commit\(if .commits == 1 then "" else "s" end))" end)) | join(", ")) + (if .waitingUnread then " (not all could be read)" else "" end) end)'
 }
 
 x_share_main() {
-  local only='[]' demo=false offline=0 copy=0 f c now out text
+  local only='[]' demo=false offline=0 copy=0 f c now out text partial=0
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; only="$(jq -c --arg p "$2" '. + [$p]' <<<"$only")"; shift ;;
@@ -62,12 +62,13 @@ x_share_main() {
   c=null
   if [ "$offline" = 0 ]; then
     # changed_json fails when one project could not be read but still prints the others: they are kept.
-    c="$(changed_json 2>/dev/null)" || true
+    c="$(changed_json 2>/dev/null)" || partial=1
     jq -e 'type == "array"' <<<"${c:-x}" >/dev/null 2>&1 || c=null
   fi
   now="$(date +%s)"
   out="$(share_from "$f" "$c" "$only" "$demo" "$now")" || die "Could not build the status"
   [ "$c" != null ] || [ "$offline" = 1 ] || out="$(jq -c '. + {waitingUnread: true}' <<<"$out")"
+  [ "$partial" = 0 ] || out="$(jq -c '. + {complete: false, waitingUnread: true}' <<<"$out")"
   if [ "${json:-0}" = 1 ]; then text="$(printf '%s\n' "$out" | af_mask)"; else text="$(share_print <<<"$out" | af_mask)"; fi
   [ -n "$text" ] || die "Could not mask the status"
   printf '%s\n' "$text"

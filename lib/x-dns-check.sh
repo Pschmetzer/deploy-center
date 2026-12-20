@@ -110,7 +110,7 @@ x_dns_check_main() {
     shift
   done
   command -v dig >/dev/null 2>&1 || command -v host >/dev/null 2>&1 || die "deploys dns-check needs dig or host (both come with macOS)"
-  all="$(all_json 2>/dev/null)" || true
+  all="$(x_all_json)" || true
   jq -e 'type == "array"' <<<"$all" >/dev/null 2>&1 || die "Could not read the projects (deploys list)"
   hosts="$(probe_custom_hosts "$all")"
   rows="$(probe_par 6 dnsc_site <<<"$hosts" | jq -sc .)"

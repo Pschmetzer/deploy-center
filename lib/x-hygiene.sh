@@ -45,7 +45,11 @@ x_hygiene_main() {
   p="$("$SELF" project-hygiene --json </dev/null 2>/dev/null)" || p=""
   k="$("$SELF" keys review --json --exit-zero </dev/null 2>/dev/null)" || k=""
   if [ -n "$online" ]; then
-    b="$("$SELF" branch-protection --json --exit-zero </dev/null 2>/dev/null)" || b=""
+    # A platform it could not read: its repos are missing, so the section was not looked at.
+    local err; err="$(mktemp)"
+    b="$("$SELF" branch-protection --json --exit-zero </dev/null 2>"$err")" || b=""
+    if grep '^Error: could not read' "$err" >&2; then b=""; fi
+    rm -f "$err"
     v="$("$SELF" stale-previews --days 30 --json </dev/null 2>/dev/null)" || v=""
   fi
   r="$(hygiene_from "$p" "$k" "$b" "$v")"

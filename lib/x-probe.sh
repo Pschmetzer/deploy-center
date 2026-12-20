@@ -2,6 +2,12 @@
 # lib/x-probe.sh — what the production checks share (no command of its own): the production addresses, the custom
 # domains, and running a probe per line a few at a time. Sourced by deploys; uses trap_fn, mktemp.
 
+# Something a check should have looked at was not read: the extra command then ends 1 (--exit-zero: 0 all the same),
+# so a clean result is never an all-clear over it (the dispatcher in deploys reads the mark).
+x_partial() { [ -z "${X_PARTIAL:-}" ] || : > "$X_PARTIAL"; }
+# x_all_json: all_json for the extra checks; a platform that cannot be read is named on stderr (all_json) and marked.
+x_all_json() { all_json || { x_partial; return 1; }; }
+
 # The platforms' own addresses: nobody's custom domain.
 PROBE_OWN_HOSTS='(\.vercel\.app|\.onrender\.com|\.netlify\.app|\.pages\.dev|\.workers\.dev|\.fly\.dev|\.herokuapp\.com|\.railway\.app|\.amplifyapp\.com|\.web\.app|\.firebaseapp\.com|\.deno\.dev|\.koyeb\.app|\.ondigitalocean\.app|\.github\.io|\.code\.run|\.northflank\.app|localhost)$'
 

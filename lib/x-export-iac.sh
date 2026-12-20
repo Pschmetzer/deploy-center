@@ -30,7 +30,7 @@ x_export_iac_main() {
     esac
     shift
   done
-  all="$(all_json 2>/dev/null)" || true
+  all="$(x_all_json)" || true
   jq -e 'type == "array"' <<<"$all" >/dev/null 2>&1 || die "Could not read the projects (deploys list)"
   rows="$(iac_rows "${names[@]+"${names[@]}"}" <<<"$all")"
   if [ "${#names[@]}" -gt 0 ] && [ "$(jq length <<<"$rows")" = 0 ]; then die "No such project: ${names[*]}. The projects: deploys list"; fi

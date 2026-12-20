@@ -70,7 +70,7 @@ x_health_paths_main() {
     shift
   done
   command -v curl >/dev/null 2>&1 || die "deploys health-paths needs curl"
-  all="$(all_json 2>/dev/null)" || true
+  all="$(x_all_json)" || true
   jq -e 'type == "array"' <<<"$all" >/dev/null 2>&1 || die "Could not read the projects (deploys list)"
   list="$(probe_sites "$all" 0 ${names[@]+"${names[@]}"})"
   if [ "${#names[@]}" -gt 0 ] && [ -z "$list" ]; then die "No production address for ${names[*]}. The projects: deploys list"; fi
