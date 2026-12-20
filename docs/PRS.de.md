@@ -134,10 +134,10 @@ Repo, mit eigener Sperre `locks/prs.<owner>__<name>`), so viele gleichzeitig, wi
 und dürfen mehrere Pull Requests in dieselbe Basis mergen; ein gescheiterter Merge wird in der nächsten Runde wieder
 versucht. Was `prs set autoMerge|autoResolve` erlaubt, entscheidet weiterhin, was ein Worker überhaupt darf.
 
-Nach einer Runde, die etwas gemergt hat, bringt `deploy-changed --yes --skip-failed` alles Geänderte live
-(`speed set deploy off` überlässt das dir), und Autofix übergibt gescheiterte Builds ohne Grenzen
-(`speed set autofix off`). Eine Runde wartet, solange Speicher oder Swap knapp sind oder die Last über 90 % der Kerne
-liegt, damit der Mac nicht hängt.
+Nach einer Runde, die etwas gemergt hat, übergibt Autofix gescheiterte Builds ohne Grenzen (`speed set autofix off`).
+Live stellen bleibt bei dir: nur mit `speed set deploy on` (standardmäßig aus) bringt
+`deploy-changed --yes --skip-failed` alles Geänderte live. Eine Runde wartet nur, solange Speicher oder Swap knapp sind,
+damit der Mac nicht hängt; eine hohe CPU-Last hält das Mergen nie auf.
 
 `deploys speed auto on --threshold 50` schaltet ihn von selbst ein, wenn mindestens 50 Pull Requests gemergt oder
 aktualisiert werden können, und unter der Hälfte davon wieder aus; `deploys speed status` sagt, warum er an ist, und

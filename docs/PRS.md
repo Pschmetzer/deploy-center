@@ -126,9 +126,10 @@ at once as the Mac has CPU cores (`speed set workers <n>`). A repo with many con
 Workers have no caps and may merge several pull requests into the same base; a failed merge is tried again in the next
 round. What `prs set autoMerge|autoResolve` allows still decides what a worker may do at all.
 
-After a round that merged something, `deploy-changed --yes --skip-failed` puts everything changed live (`speed set deploy
-off` leaves that to you) and autofix hands failed builds over without caps (`speed set autofix off`). A round waits while
-memory or swap is tight, or while the load is above 90 % of the cores, so the Mac does not hang.
+After a round that merged something, autofix hands failed builds over without caps (`speed set autofix off`). Going
+live stays with you: only with `speed set deploy on` (off by default) does `deploy-changed --yes --skip-failed` put
+everything changed live. A round waits only while memory or swap is tight, so the Mac does not hang; a high CPU load
+never stops merging.
 
 `deploys speed auto on --threshold 50` turns it on by itself when at least 50 pull requests can be merged or brought up to
 date, and off again below half of that; `deploys speed status` says why it is on and shows merges per minute, deploys and
