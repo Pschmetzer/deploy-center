@@ -495,7 +495,8 @@ final class PhoneStore: ObservableObject {
     /// the repo's, so they are read once). At most four at a time.
     func fillFromGitHub(_ all: inout [PhoneProject]) async {
         let gh = GitHub(token: token(.github))
-        func rb(_ p: PhoneProject) -> String? { guard let r = p.repo, let b = p.branch else { return nil }; return r + "@" + b }
+        // A repo outside the MDM's githubOrgs is not asked about at all, not only hidden (IDEEN-74 enterprise 656).
+        func rb(_ p: PhoneProject) -> String? { guard let r = p.repo, let b = p.branch, ManagedConfig.current.repoAllowed(r) else { return nil }; return r + "@" + b }
         var first: [String: PhoneProject] = [:]
         for p in all { if let k = rb(p), first[k] == nil { first[k] = p } }
         let filled = await Self.fillAll(gh, first.map { ($0.key, $0.value, nil) })

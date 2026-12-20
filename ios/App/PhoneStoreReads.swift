@@ -5,7 +5,7 @@ import Foundation
 extension PhoneStore {
     func openPulls(_ p: PhoneProject) async throws -> [OpenPull] {
         if demo { return DemoData.pulls(p) }
-        guard let repo = p.repo, let branch = p.branch else { return [] }
+        guard let repo = p.repo, let branch = p.branch, ManagedConfig.current.repoAllowed(repo) else { return [] }
         return try await GitHub(token: token(.github)).openPulls(repo: repo, branch: branch)
     }
     func previews(_ p: PhoneProject) async throws -> [PreviewDeploy] {
@@ -15,7 +15,7 @@ extension PhoneStore {
     /// The links of the project's deploy-center.json (runbook, monitoring, incident tool, contact), checked against the MDM's
     /// allowedLinkHosts. Read once per repo and app run; nil without a repo or a file.
     func teamLinks(_ p: PhoneProject) async -> (links: TeamLinks.Links, file: TeamLinks.File)? {
-        guard !demo, let repo = p.repo else { return nil }
+        guard !demo, let repo = p.repo, ManagedConfig.current.repoAllowed(repo) else { return nil }
         if let f = TeamLinkCache.files[repo] { return f.map { ($0.links(for: p.name), $0) } }
         let data = await GitHub(token: token(.github)).teamFile(repo: repo)
         let f = data.map { TeamLinks.parse($0, allowedHosts: ManagedConfig.current.allowedLinkHosts) }

@@ -32,6 +32,7 @@ struct RootView: View {
     @SceneStorage("setupGuideOpen") private var guide = false
     @State private var shortcutsPage = false
     @AppStorage(SetupStep.pendingKey) private var setupPending = false
+    @AppStorage(Roles.localKey) private var roleLocal = ""
     /// A widget link that came before the list was read: name and platform.
     @State private var pendingOpen: [String]?
     /// When it was set: a link the first list does not hold is dropped after DeepLink.patience.
@@ -182,6 +183,7 @@ struct RootView: View {
         }
         .deployQuestions(store: store, asks: asks)
         // The tap after Face ID comes at once (Siri's suggestion is given after the deploy is confirmed, in PhoneStore.deploy).
+        .onChange(of: roleLocal) { _, _ in asks.dropRefused(store) }
         .onChange(of: asks.deploy?.key) { _, k in if k != nil { Haptics.prepare(.deploy) } }
         .onChange(of: asks.rollback?.project.key) { _, k in if k != nil { Haptics.prepare(.rollback) } }
         // "View log" from a note: a sheet already open would swallow it, so it closes first and the log follows.
@@ -230,7 +232,7 @@ struct RootView: View {
         .onChange(of: phase) { _, p in
             guard p == .active else { return }
             unread = NoteInbox.load().unread
-            store.lockIfAway()
+            store.lockIfAway(); asks.dropRefused(store)
             Task {
                 if store.locked { await store.unlock(); return }   // unlocking reads again (below)
                 await refreshOnReturn()
