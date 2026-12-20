@@ -15,7 +15,7 @@ b="$(besttime_from "$now" 90 5 <<<"$j")"
 expect "Monday 10:00 and Wednesday 11:00 never failed" "$(jq -c '[.best[].label]' <<<"$b")" '["Mon 10:00","Wed 11:00"]'
 expect "Friday 10:00 failed most" "$(jq -c '.worst[0] | [.label,.failures,.deploys]' <<<"$b")" '["Fri 10:00",2,7]'
 expect "Monday 10:00 is past at 14:13, so the next good slot is Wednesday 11:00" "$(jq -c '[.next.label, .next.at, .closedSkipped, .window]' <<<"$b")" '["Wed 11:00","2026-09-23T11:00:00Z",0,false]'
-txt="$(besttime_print <<<"$b")"
+txt="$(export TZ=UTC; besttime_print <<<"$b")"
 has "text: best" "$txt" "Mon 10:00  5 deploys, none failed"
 has "text: no window" "$txt" "No deploy window is set"
 expect "--min 99 leaves no slot" "$(besttime_from "$now" 90 99 <<<"$j" | jq -c '[.best,.worst,.next]')" "[[],[],null]"
