@@ -1,0 +1,1 @@
+- New: `deploys release-name` gives every deploy a short, stable name (made from its SHA, the same on every Mac), so you can talk about "Calm Heron" instead of abc1234.
