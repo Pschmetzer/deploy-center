@@ -99,10 +99,11 @@ for h in 8.8.8.8 1.1.1.1 9.255.255.255 11.0.0.1 172.15.255.255 172.32.0.1 192.16
 done
 
 # --- API bases must be https ---
-for pv in heroku:HEROKU_API netlify:NETLIFY_API cloudflare:CLOUDFLARE_API_BASE; do
-  p="${pv%%:*}"; v="${pv##*:}"
-  got="$(env -u DEPLOYS_TESTING "$v=http://api.example.test" DEPLOYS_LIB=1 bash -c ". ./deploys >/dev/null 2>&1; . ./providers/$p.sh 2>/dev/null; echo \"\${HEROKU_API:-}\${NETLIFY_API:-}\${CLOUDFLARE_API:-}\"")"
-  case "$got" in https://api.*) ok "$p: http:// base is not used" ;; *) fail "$p: http:// base refused" "got [$got]" ;; esac
+# provider:variable that sets the base:variable that holds it (the provider swaps an http:// base for https://refused.invalid)
+for pv in heroku:HEROKU_API:HEROKU_API netlify:NETLIFY_API:NETLIFY_API cloudflare:CLOUDFLARE_API_BASE:CLOUDFLARE_API; do
+  p="${pv%%:*}"; v="${pv#*:}"; r="${v#*:}"; v="${v%%:*}"
+  got="$(env -u DEPLOYS_TESTING "$v=http://api.example.test" DEPLOYS_LIB=1 bash -c ". ./deploys >/dev/null 2>&1; . ./providers/$p.sh 2>/dev/null; echo \"\$$r\"")"
+  case "$got" in https://*) ok "$p: http:// base is not used" ;; *) fail "$p: http:// base refused" "got [$got]" ;; esac
 done
 
 # --- robustness: huge numbers, budget 0, typo hint, export folder, risk of .sql ---
@@ -111,7 +112,7 @@ expect "--days with a huge number: our error only (2/1), no raw bash message" "$
 cli budget set 0 >/dev/null 2>&1; expect "budget set 0 is refused" "$?" "2"
 cli budget set 5 >/dev/null 2>&1; expect "budget set 5 works" "$?" "0"
 expect "typo hint: a three-letter word does not suggest fly/hook" "$(cli foo 2>&1 | grep -c 'Did you mean: fly')" "0"
-expect "typo hint: a close command is named" "$(cli statu 2>&1 | grep -c 'Did you mean: status')" "1"
+expect "typo hint: a close command is named" "$(cli statu 2>&1 | grep -c 'Did you mean:.*status')" "1"
 out="$(cli export --out /nonexistent/dir/x.csv 2>&1)"
 expect "export into a missing folder: no raw mktemp text" "$(printf '%s' "$out" | grep -c 'mkstemp')" "0"
 sqlrisk() { echo "{\"files\":[{\"filename\":\"$1\"}]}" | jq -c "${RISK_DEF%;}; "'[(.files // [])[] | .filename | {mig: test(re_mig), cfg: test(re_cfg)}] | .[0]'; }

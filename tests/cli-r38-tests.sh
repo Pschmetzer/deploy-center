@@ -45,7 +45,7 @@ printf '%s\n' '{"at":"2026-12-10T10:00:00Z","platform":"Fake","name":"shop","res
   '{"at":"2026-12-10T23:20:00Z","platform":"Fake","name":"shop","result":"live"}' \
   '{"at":"2026-12-11T00:20:00Z","platform":"Fake","name":"shop","result":"live"}' > "$DEPLOYS_JOURNAL"
 expect "digest: busiest day in local time" \
-  "$(TZ=Pacific/Auckland DEPLOYS_NOW=1797300000 d digest --json --no-savings 2>/dev/null | jq -r '.busiestDay.day')" "2026-12-11"
+  "$(TZ=Pacific/Auckland d digest --days 3650 --json --no-savings 2>/dev/null | jq -r '.busiestDay.day')" "2026-12-11"
 
 # Test overrides only in tests; odd values of settings fall back.
 echo 'echo SOURCED' > "$tmp/evil.sh"
