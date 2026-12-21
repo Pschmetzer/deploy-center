@@ -64,4 +64,19 @@ G
 o="$(run 0)"; rc=$?
 has "nothing open" "$o" "No open security alert in the projects' repos."
 expect "exit 0 when nothing is open" "$rc" "0"
+
+# The counts the iPhone's SupplyChain.count is checked with too (ios/Tests/fixtures/vulns/cases.json).
+vcases=ios/Tests/fixtures/vulns/cases.json
+expect "fixture: 4 cases" "$(jq length "$vcases")" "4"
+while IFS= read -r c; do
+  cat > "$tmp/bin/gh" <<G
+#!/bin/bash
+cat <<'J'
+$(jq -c .alerts <<<"$c")
+J
+G
+  got="$(PATH="$tmp/bin:$PATH" DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; . lib/x-vulns.sh
+    a="$(vulns_alerts acme/shop)"; vulns_from "[{\"repo\":\"acme/shop\",\"projects\":[],\"alerts\":$a}]" 1796000000 low' | jq -c '(.repos[0].counts // {critical: 0, high: 0, medium: 0, low: 0})')"
+  expect "same counts as the iPhone: $(jq -r .case <<<"$c")" "$got" "$(jq -c .want <<<"$c")"
+done < <(jq -c '.[]' "$vcases")
 exit "$fails"
