@@ -1,0 +1,1 @@
+- New: `deploys beta-invite` drafts a message per tester that gives them a preview link and asks for feedback. It only prints; nothing is sent.
