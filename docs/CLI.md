@@ -684,6 +684,8 @@ deploys deploy --help                   # the help lines of one command
 ```
 `DEPLOYS_CLAUDE_HOME` (default `~/.claude`): the Claude Code folder `deploys compact` writes to besides the saved accounts.
 
+`deploys balances`: the prepaid credit of every service account (Anthropic, OpenAI, Gemini, OpenRouter, DataForSEO), the projects that spend it and its state. `scan` finds the services by the variable names of your Vercel projects; `set <id> --amount <n> --account <name> --projects <a,b>` records what the billing page says (`open <id>`); `watch` looks for "out of credit" answers in the production logs and warns, `schedule on` does so every hour. `DEPLOYS_BALANCES_FIXTURE` (tests): a folder with variable names and log lines instead of Vercel.
+
 `DEPLOYS_LOGIN_DAYS` (default 14): how many days a sign-in counts as current in `deploys logins`.
 
 

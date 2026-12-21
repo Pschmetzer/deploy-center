@@ -1,0 +1,178 @@
+# shellcheck shell=bash
+# lib/x-balances.sh — `deploys balances`: the prepaid credit of every service account in one list (Anthropic, OpenAI, ...),
+# which projects spend it, and a warning before or as soon as one runs dry.
+#
+#   deploys balances [list] [--json]      every account: amount, as of when, expiry, projects, state
+#   deploys balances set <id> [...]       add or change one: --service --account --amount --currency --low --expires --url --projects
+#   deploys balances remove <id>          take one off the list (nothing changes at the service)
+#   deploys balances open <id>            its billing page in Chrome: YOU sign in and top up there
+#   deploys balances scan [--json]        finds the services your Vercel projects use (variable NAMES only), then checks the logs
+#   deploys balances watch                asks the production logs for "out of credit" answers; notifies when something is new (exit 1)
+#   deploys balances schedule on|off|status   runs watch every hour
+#
+# Most services offer no way to ask for the balance with a normal key, so an amount is what was entered, with its date. That
+# a service refuses for lack of credit is seen in the logs: this needs no key and names the project it happened in.
+# Files: ${CONFIG_DIR}/balances.json (the accounts), ${CONFIG_DIR}/balances-state.json (hits, last check, last warning).
+# No secret in either. States: empty, expired, low, expiring, unknown (no amount entered), old (entered over 14 days ago), ok.
+# Tests: DEPLOYS_BALANCES_FIXTURE (<project>.env variable names, <project>.log log lines). Sourced by deploys; uses CONFIG_DIR,
+# die, die_usage, atomic_write, json_keep, table, job_on, job_off, af_notify, vercel_env_names, vercel_run, vercel_team.
+# x-command: balances | prepaid credit per service account, the projects that spend it, a warning when it runs out | deploys balances [list|scan|watch] [--json] | set <id> [--service <s>] [--account <a>] [--amount <n>] [--currency <c>] [--low <n>] [--expires <date>] [--url <u>] [--projects <a,b>] | open|remove <id> | schedule on|off|status
+
+# service, label, variable names that mean "used here", what the service answers without credit, billing page
+BALANCES_SERVICES='[
+ {"id":"anthropic","label":"Anthropic (Claude API)","env":"^ANTHROPIC_(API_KEY|AUTH_TOKEN)$","says":"credit balance is too low","url":"https://platform.claude.com/spending/billing"},
+ {"id":"openai","label":"OpenAI","env":"^OPENAI_API_KEY$","says":"insufficient_quota","url":"https://platform.openai.com/settings/organization/billing/overview"},
+ {"id":"gemini","label":"Google Gemini","env":"^(GEMINI_API_KEY|GOOGLE_GENERATIVE_AI_API_KEY)$","says":"credits are depleted","url":"https://aistudio.google.com/billing"},
+ {"id":"openrouter","label":"OpenRouter","env":"^OPENROUTER_API_KEY$","says":"Insufficient credits","url":"https://openrouter.ai/settings/credits"},
+ {"id":"dataforseo","label":"DataForSEO","env":"^DATAFORSEO_(LOGIN|USERNAME)$","says":"Insufficient Funds","url":"https://app.dataforseo.com/"}
+]'
+
+balances_file() { echo "$CONFIG_DIR/balances.json"; }
+balances_state() { echo "$CONFIG_DIR/balances-state.json"; }
+balances_read() { if [ -s "$(balances_file)" ]; then json_keep "$(balances_file)" 'type == "array"'; cat "$(balances_file)"; else echo '[]'; fi; }
+balances_state_read() { if [ -s "$(balances_state)" ]; then json_keep "$(balances_state)"; cat "$(balances_state)"; else echo '{}'; fi; }
+
+balances_rows() {  # the accounts with .state, .hits (projects refused since the amount was entered: a new amount ends it) and .checked
+  local rows st; rows="$(balances_read)" || return 1; st="$(balances_state_read)" || return 1
+  jq -c --argjson st "$st" --argjson svc "$BALANCES_SERVICES" --argjson now "${DEPLOYS_NOW:-$(date +%s)}" '
+    ($now | strftime("%Y-%m-%d")) as $today | (($now + 7 * 86400) | strftime("%Y-%m-%d")) as $soon
+    | ["empty", "expired", "low", "expiring", "unknown", "old", "ok"] as $order
+    | map(. as $r | (.seen // 0) as $seen
+      | .label = (([$svc[] | select(.id == $r.service) | .label][0]) // .service)
+      | .projects = (.projects // []) | .currency = (.currency // "USD") | .low = (.low // 10) | .checked = ($st.checked // null)
+      | .hits = [.projects[] | . as $p | ($st.hits["\($p):\($r.service)"] // 0) as $h | select($h > $seen) | $p]
+      | .state = (if (.hits | length) > 0 or .amount == 0 then "empty"
+          elif .amount == null then "unknown"
+          elif .expires != null and .expires < $today then "expired"
+          elif .amount <= .low then "low"
+          elif .expires != null and .expires <= $soon then "expiring"
+          elif $seen < $now - 14 * 86400 then "old" else "ok" end))
+    | sort_by(.state as $s | ($order | index($s)), .label, .id)' <<<"$rows"
+}
+
+balances_print() {  # <json 0|1>, rows on stdin
+  local rows; rows="$(cat)"
+  if [ "$1" = 1 ]; then echo "$rows"; return 0; fi
+  if [ "$rows" = "[]" ]; then echo "No accounts yet. Find the services your projects use: deploys balances scan"; return 0; fi
+  jq -r '.[] | [.id, .label, (.account // "-"), (if .amount == null then "-" else "\(.amount) \(.currency)" end), (if .seen == null then "-" else (.seen | strftime("%Y-%m-%d")) end),
+      (.expires // "-"), .state, (.projects | join(", "))] | @tsv' <<<"$rows" | (printf 'ID\tSERVICE\tACCOUNT\tCREDIT\tAS OF\tEXPIRES\tSTATE\tPROJECTS\n'; cat) | table
+}
+
+balances_env() {  # <project>: [{key, targets}], names only
+  if [ -n "${DEPLOYS_BALANCES_FIXTURE:-}" ]; then cat "$DEPLOYS_BALANCES_FIXTURE/$1.env" 2>/dev/null; else ( vercel_env_names "$1" ) 2>/dev/null; fi
+}
+balances_log() {  # <project> <phrase> <since>: JSON lines of the matching production log entries; fails when the logs cannot be read
+  if [ -n "${DEPLOYS_BALANCES_FIXTURE:-}" ]; then [ -f "$DEPLOYS_BALANCES_FIXTURE/$1.log" ] || return 1; grep -F -- "$2" "$DEPLOYS_BALANCES_FIXTURE/$1.log" || true; return 0; fi
+  local team args=(logs --project "$1" --environment production --since "$3" --query "$2" --limit 1 --json) out
+  team="$(vercel_team 2>/dev/null)" || team=""; [ -z "$team" ] || args+=(--scope "$team")
+  out="$(vercel_run "${args[@]}" 2>/dev/null)" || return 1
+  jq -Rce 'fromjson? | select(.type == "summary")' <<<"$out" >/dev/null || return 1
+  jq -Rc 'fromjson? | select(.type == "log")' <<<"$out"
+}
+
+balances_scan() {  # adds each service a Vercel project uses and no account of that service has yet, as "<service>-unassigned"
+  local rows p envs found="[]" n=0 bad=0
+  rows="$(balances_read)" || return 1
+  for p in $(jq -r 'if type == "array" then .[] | select(.platform == "vercel") | .name else empty end' "$CONFIG_DIR/names.json" 2>/dev/null); do
+    n=$((n + 1))
+    if ! envs="$(balances_env "$p")" || [ -z "$envs" ]; then bad=$((bad + 1)); continue; fi
+    found="$(jq -c --arg p "$p" --argjson e "$envs" --argjson svc "$BALANCES_SERVICES" '. + [$svc[] | . as $s
+      | select(any($e[]; ((.targets // []) | length == 0 or index("production") != null) and (.key | test($s.env)))) | {service: .id, url, project: $p}]' <<<"$found")"
+  done
+  [ "$n" -gt 0 ] || die "No Vercel project is known yet. Run: deploys vercel list"
+  [ "$bad" -lt "$n" ] || die "The variable names of no project could be read. Check: deploys creds"
+  [ "$bad" = 0 ] || echo "Not readable, left out: $bad of $n projects." >&2
+  jq -c --argjson f "$found" 'reduce $f[] as $x (.; if any(.[]; .service == $x.service and ((.projects // []) | index($x.project))) then .
+      elif any(.[]; .id == $x.service + "-unassigned") then map(if .id == $x.service + "-unassigned" then .projects += [$x.project] else . end)
+      else . + [{id: ($x.service + "-unassigned"), service: $x.service, url: $x.url, projects: [$x.project]}] end)' <<<"$rows" | atomic_write "$(balances_file)"
+}
+
+balances_check() {  # <since>: asks the logs of every project on the list, keeps the time of the newest refusal per project and service
+  local rows st p s says line t asked=0 bad=0
+  rows="$(balances_read)" || return 1; st="$(balances_state_read)" || return 1
+  while IFS=$'\t' read -r p s says; do
+    [ -n "$p" ] || continue
+    asked=$((asked + 1))
+    if ! line="$(balances_log "$p" "$says" "$1")"; then bad=$((bad + 1)); echo "The logs of $p could not be read." >&2; continue; fi
+    [ -n "$line" ] || continue
+    t="$(jq -rs 'map(.data.timestamp | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) | max' <<<"$line" 2>/dev/null)" || continue
+    case "$t" in ''|*[!0-9]*) continue ;; esac
+    st="$(jq -c --arg k "$p:$s" --argjson t "$t" '.hits[$k] = ([.hits[$k] // 0, $t] | max)' <<<"$st")"
+  done < <(jq -r --argjson svc "$BALANCES_SERVICES" '[.[] | . as $r | $svc[] | select(.id == $r.service) as $s | ($r.projects // [])[] | [., $s.id, $s.says]] | unique[] | @tsv' <<<"$rows")
+  # Only a check that saw every project counts as one: "checked" must not calm anyone after a failure.
+  [ "$bad" != 0 ] || [ "$asked" = 0 ] || st="$(jq -c --argjson n "${DEPLOYS_NOW:-$(date +%s)}" '.checked = $n' <<<"$st")"
+  atomic_write "$(balances_state)" <<<"$st"
+  [ "$bad" = 0 ]
+}
+
+balances_set() {  # <id> <option> <value> ...
+  local id="$1" k v rows patch='{}'; shift
+  [[ "$id" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die_usage "An id has letters, digits, dots, dashes and underscores: $id"
+  while [ $# -gt 0 ]; do
+    k="${1#--}"; [ $# -ge 2 ] || die_usage "--$k needs a value"; v="$2"; shift 2
+    case "$k" in
+      amount|low) [[ "$v" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die_usage "--$k needs a number such as 12.50"
+        patch="$(jq -c --arg k "$k" --arg v "$v" --argjson n "${DEPLOYS_NOW:-$(date +%s)}" '.[$k] = ($v | tonumber) | if $k == "amount" then .seen = $n else . end' <<<"$patch")" ;;
+      expires) case "$v" in none) v="" ;; [0-9][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]) ;; *) die_usage "--expires needs a date such as 2027-01-31, or none" ;; esac
+        patch="$(jq -c --arg v "$v" '.expires = (if $v == "" then null else $v end)' <<<"$patch")" ;;
+      currency) [[ "$v" =~ ^[A-Z]{3}$ ]] || die_usage "--currency needs a code such as USD or EUR"; patch="$(jq -c --arg v "$v" '.currency = $v' <<<"$patch")" ;;
+      url) case "$v" in https://*) ;; *) die_usage "--url needs an https address" ;; esac; patch="$(jq -c --arg v "$v" '.url = $v' <<<"$patch")" ;;
+      service|account) patch="$(jq -c --arg k "$k" --arg v "$v" '.[$k] = $v' <<<"$patch")" ;;
+      projects) patch="$(jq -c --arg v "$v" '.projects = ($v | split(",") | map(gsub("^ +| +$"; "")) | map(select(. != "")) | unique)' <<<"$patch")" ;;
+      *) die_usage "Unknown option --$k. See: deploys help balances" ;;
+    esac
+  done
+  rows="$(balances_read)" || return 1
+  # A project spends from one account per service: named here, it leaves the others. An "-unassigned" row left without a project goes.
+  jq -c --arg id "$id" --argjson p "$patch" --argjson svc "$BALANCES_SERVICES" '. as $all
+    | ((([$all[] | select(.id == $id)][0]) // {id: $id, service: ($id | split("-")[0])}) + $p) as $n
+    | ($n | .url = (.url // ([$svc[] | select(.id == $n.service) | .url][0]))) as $new
+    | [$all[] | select(.id != $id) | if .service == $new.service then .projects = ((.projects // []) - ($new.projects // [])) else . end
+        | select((.id | endswith("-unassigned") | not) or (.projects | length) > 0)] + [$new]' <<<"$rows" | atomic_write "$(balances_file)"
+}
+
+x_balances_main() {
+  local sub=list js="${json:-0}" id="" a rows e url msg st args=()
+  for a in "$@"; do if [ "$a" = --json ]; then js=1; else args+=("$a"); fi; done
+  set -- ${args[@]+"${args[@]}"}
+  [ $# -eq 0 ] || { sub="$1"; shift; }
+  command -v jq >/dev/null 2>&1 || die "deploys balances needs jq"
+  case "$sub" in set|remove|open) id="${1:-}"; [ -n "$id" ] || die_usage "Usage: deploys balances $sub <id>"; shift ;; esac
+  case "$sub" in
+    list) rows="$(balances_rows)" || return 1; balances_print "$js" <<<"$rows" ;;
+    set) balances_set "$id" "$@" || return 1; rows="$(balances_rows)" || return 1; balances_print "$js" <<<"$rows" ;;
+    remove)
+      rows="$(balances_read)" || return 1
+      jq -e --arg i "$id" 'any(.[]; .id == $i)' <<<"$rows" >/dev/null || die "No account '$id'. See: deploys balances"
+      jq -c --arg i "$id" 'map(select(.id != $i))' <<<"$rows" | atomic_write "$(balances_file)"
+      rows="$(balances_rows)" || return 1; balances_print "$js" <<<"$rows" ;;
+    open)
+      e="$(balances_read | jq -c --arg i "$id" '.[] | select(.id == $i)')"; [ -n "$e" ] || die "No account '$id'. See: deploys balances"
+      url="$(jq -r '.url // ""' <<<"$e")"
+      case "$url" in https://*) ;; *) die "'$id' has no billing page. Set it: deploys balances set $id --url https://..." ;; esac
+      command -v open >/dev/null 2>&1 || die "deploys balances open needs macOS (open)"
+      open -a "Google Chrome" "$url" 2>/dev/null || open "$url" || die "The browser could not be opened. The page: $url"
+      echo "Opened $url. Sign in there yourself, then enter the credit: deploys balances set $id --amount <n>" ;;
+    scan) balances_scan || return 1; balances_check 20h || true; rows="$(balances_rows)" || return 1; balances_print "$js" <<<"$rows" ;;
+    watch)
+      balances_check 2h || true
+      rows="$(balances_rows)" || return 1
+      msg="$(jq -r '[.[] | select(.state == "empty" or .state == "expired" or .state == "low" or .state == "expiring")
+        | "\(.label)\(if .account then " (\(.account))" else "" end): \(.state)\(if (.hits | length) > 0 then ", refused in \(.hits | join(", "))" else "" end)"] | join("; ")' <<<"$rows")"
+      st="$(balances_state_read)" || return 1
+      # The same warning once, not every hour; when it is over, the next one counts as new.
+      if [ "$msg" != "$(jq -r '.warned // ""' <<<"$st")" ]; then
+        jq -c --arg m "$msg" '.warned = $m' <<<"$st" | atomic_write "$(balances_state)"
+        [ -z "$msg" ] || ! declare -F af_notify >/dev/null || af_notify "Credit: $msg" >/dev/null 2>&1
+      fi
+      [ -z "$msg" ] || { echo "$msg"; return 1; } ;;
+    schedule)
+      case "${1:-status}" in
+        on) job_on app.deploycenter.balances 3600 DeployCenter-balances balances watch && echo "balances watch: every hour." ;;
+        off) job_off app.deploycenter.balances; echo "balances watch: schedule off." ;;
+        status) if [ -f "$(job_plist app.deploycenter.balances)" ]; then echo "balances watch: scheduled."; else echo "balances watch: not scheduled."; fi ;;
+        *) die_usage "Usage: deploys balances schedule on|off|status" ;;
+      esac ;;
+    *) die_usage "Unknown subcommand $sub. See: deploys help balances" ;;
+  esac
+}
