@@ -1,0 +1,1 @@
+- `deploys prs set` now exits 1 when `prs.json` is damaged (it left the file alone and said so, but still ended with exit 0 and printed the default settings as if the change had worked).
