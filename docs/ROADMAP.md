@@ -1017,7 +1017,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - app/Row.swift — Deploys von Teamkollegen unsichtbar
 - app/Report.swift — Wochenbericht nur auf Abruf
 - app/Shipped.swift, lib/x-merges.sh — „Heute: N PRs gemergt“ zählt den UTC-Tag, „Heute erledigt“ den Ortstag
-- (Zeilen eines Repos stehen zusammen und sagen „wie oben“; Kopfzeile je Repo fehlt) Drei Projekte desselben Repos wiederholen dieselbe Zeile: „107 Commits · 107 PRs … [Rest offen: fehlt]
+- (Zeilen eines Repos stehen zusammen und sagen „wie oben“; Kopfzeile je Repo fehlt) Drei Projekte desselben Repos wiederholen dieselbe Zeile: „107 Commits · 107 PRs … [Rest offen: fehlt] Status: PR (schon umgesetzt: `Row.sharedChanges` sagt „Dieselben Änderungen wie oben“, `repoHeader` in `MainWindow.swift`) [dc-task:0541540100]
 - (bei gleichem Repo entfallen ältester Commit und offene PRs; Dichte-Regler fehlt) Zu viele Abzeichen pro Zeile: Letzter Deploy, Commits, PRs, ältester Commit, offene … [Rest offen: fehlt]
 - Nur ein Wert pro Zeile hervorheben: „wartet seit …“ oder „X PRs“, nicht beides gleich laut.
 - Cron-Jobs stehen in der Deploy-Liste wie Dienste („Zuletzt deployt vor 1 Tag · 107 PRs warten“).
@@ -2675,7 +2675,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Kopplungs-Item (LinkedKeys) trägt keine Teamdaten (nur Schlüssel); Teamdaten über Snapshot-Datei in iCloud? ⏭ braucht iCloud-Container; erst über App Group lokal …
 - Mac-App zeigt importierte iPhone-Audit-Einträge in der Team-Journal-Ansicht. (`app/`)
 - (Netzabruf im Client, nur mit Xcode testbar; Zählung `SupplyChain.count` liegt bereit) Dependabot-/Security-Alerts je Repo zählen … (`ClientGitHub.swift`)
-- (`deploys vulns` fragt GitHub schon nach Schwere gefiltert; gleiche Wörter wie `SupplyChain.count`) CLI `deploys vulns` (vorhanden) – gleiche Zählung, Fixture teilen.
+- (`deploys vulns` fragt GitHub schon nach Schwere gefiltert; gleiche Wörter wie `SupplyChain.count`) CLI `deploys vulns` (vorhanden) – gleiche Zählung, Fixture teilen. Status: PR (`ios/Tests/fixtures/vulns/cases.json`, geprüft von `tests/x/vulns.sh` und `SupplyChain.count`) [dc-task:3839973845]
 - (Netzabruf im Client, nur mit Xcode testbar; Feld `Alerts.secrets` liegt bereit) Secret-Scanning-Alerts zählen (`/secret-scanning/alerts`) – nur Zahl, nie Inhalt. (`ClientGitHub.swift`)
 - (Netzabruf im Client, nur mit Xcode testbar; Feld `Alerts.code` liegt bereit) Code-Scanning-Alerts zählen. (`ClientGitHub.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `SupplyChain.line`) Sicherheits-Zeile im Detail („2 kritisch, 1 Geheimnis offen“). (`ProjectDetail.swift`)

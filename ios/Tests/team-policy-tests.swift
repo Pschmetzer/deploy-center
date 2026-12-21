@@ -105,7 +105,18 @@ func runTeamPolicyTests(fixtures: String) {
     check(TeamFileText.touching(commits, folder: nil) { $0.1 }.count == 4, "team file: no folder, every commit")
 }
 
-func runSupplyChainTests() {
+func runSupplyChainTests(fixtures: String) {
+    // The counts `deploys vulns` gives for the same alerts (tests/x/vulns.sh reads this file too).
+    let url = URL(fileURLWithPath: fixtures).appendingPathComponent("vulns/cases.json")
+    if let data = try? Data(contentsOf: url), let cases = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]], !cases.isEmpty {
+        for c in cases {
+            let w = c["want"] as? [String: Int] ?? [:]
+            let a = SupplyChain.count(dependabot: c["alerts"] as? [[String: Any]] ?? [])
+            let same = a.critical == w["critical"] && a.high == w["high"] && a.medium == w["medium"] && a.low == w["low"]
+            check(same, "supply chain: same counts as `deploys vulns`: \(c["case"] as? String ?? "?")")
+        }
+    } else { check(false, "supply chain: the vulns fixture can be read") }
+
     let alerts: [[String: Any]] = [["state": "open", "security_vulnerability": ["severity": "critical"]], ["state": "open", "security_advisory": ["severity": "high"]],
                                    ["state": "open", "security_vulnerability": ["severity": "moderate"]], ["state": "fixed", "security_vulnerability": ["severity": "critical"]]]
     var a = SupplyChain.count(dependabot: alerts)

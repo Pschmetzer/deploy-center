@@ -1,0 +1,21 @@
+[
+  {"case": "none open", "alerts": [], "want": {"critical": 0, "high": 0, "medium": 0, "low": 0}},
+  {"case": "one of each severity, moderate counts as medium",
+   "alerts": [
+     {"security_advisory": {"severity": "critical", "summary": "a"}, "security_vulnerability": {"package": {"name": "p1"}}},
+     {"security_advisory": {"severity": "high", "summary": "b"}, "security_vulnerability": {"package": {"name": "p2"}}},
+     {"security_advisory": {"severity": "moderate", "summary": "c"}, "security_vulnerability": {"package": {"name": "p3"}}},
+     {"security_advisory": {"severity": "low", "summary": "d"}, "security_vulnerability": {"package": {"name": "p4"}}}],
+   "want": {"critical": 1, "high": 1, "medium": 1, "low": 1}},
+  {"case": "severity upper case, vulnerability only",
+   "alerts": [
+     {"security_vulnerability": {"severity": "HIGH", "package": {"name": "p1"}}},
+     {"security_vulnerability": {"severity": "High", "package": {"name": "p2"}}}],
+   "want": {"critical": 0, "high": 2, "medium": 0, "low": 0}},
+  {"case": "several alerts of one severity",
+   "alerts": [
+     {"security_advisory": {"severity": "critical"}, "security_vulnerability": {"package": {"name": "p1"}}},
+     {"security_advisory": {"severity": "critical"}, "security_vulnerability": {"package": {"name": "p2"}}},
+     {"security_advisory": {"severity": "low"}, "security_vulnerability": {"package": {"name": "p3"}}}],
+   "want": {"critical": 2, "high": 0, "medium": 0, "low": 1}}
+]
