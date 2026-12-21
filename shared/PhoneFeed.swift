@@ -73,6 +73,8 @@ struct PhoneFeed: Codable, Equatable {
         guard let t = deploys?.total else { return nil }
         return (t, deploys?.failed ?? 0)
     }
+    /// Half or more of today's deploys failed, from 4 on: an alarm, not a grey side note (the Mac's `HeaderRules.failureAlarm`).
+    var deploysAlarm: Bool { today.map { $0.total >= 4 && $0.failed * 2 >= $0.total } ?? false }
     /// Domains whose certificate or registration runs out within `days`, soonest first.
     func expiring(within days: Int = 14) -> [Domain] {
         (domains?.list ?? []).filter { ($0.daysLeft ?? Int.max) <= days }.sorted { ($0.daysLeft ?? 0) < ($1.daysLeft ?? 0) }

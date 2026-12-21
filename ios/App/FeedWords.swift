@@ -26,7 +26,7 @@ enum FeedWords {
                              text: L("Closed for deploys", "Für Deploys gesperrt") + (reason.map { ": " + $0 } ?? "")))
         }
         if let t = f.today, t.total > 0 || t.failed > 0 {
-            out.append(.init(tone: t.failed > 0 ? .warning : .info, symbol: "chart.bar",
+            out.append(.init(tone: f.deploysAlarm ? .alert : t.failed > 0 ? .warning : .info, symbol: f.deploysAlarm ? "exclamationmark.triangle.fill" : "chart.bar",
                              text: (t.total == 1 ? L("1 deploy today", "1 Deploy heute") : L("\(t.total) deploys today", "\(t.total) Deploys heute"))
                                   + (t.failed > 0 ? L(", \(t.failed) failed", ", \(t.failed) fehlgeschlagen") : "")))
         }
