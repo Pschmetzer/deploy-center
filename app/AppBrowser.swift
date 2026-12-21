@@ -81,10 +81,24 @@ import UniformTypeIdentifiers
         return all.first(where: { CloudCleaner.shared.signedIn($0.id) })?.id ?? all.first?.id
     }
 
+    static let agent = "Version/18.0 Safari/605.1.15"
+    /// Tabs of a connected credit account (BalanceConnect.swift): this and the account's id.
+    static let balanceKey = "balance:"
+
+    /// A tab with a cookie store of its own.
+    func newTab(_ url: URL, store: WKWebsiteDataStore, key: String) -> BrowserTab {
+        let c = WKWebViewConfiguration(); c.websiteDataStore = store
+        let t = BrowserTab(web: makeWeb(c, claude: false), account: nil)
+        t.storeKey = key
+        t.web.load(URLRequest(url: url))
+        tabs.append(t); current = t.id
+        return t
+    }
+
     private func makeWeb(_ configuration: WKWebViewConfiguration, claude: Bool) -> WKWebView {
         // Without a browser name in the user agent chatgpt.com can answer "unsupported browser". claude.ai tabs keep the
         // default one: they share their cookie store with the Claude browser and the cleaner, so they look like them.
-        if !claude { configuration.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15" }
+        if !claude { configuration.applicationNameForUserAgent = Self.agent }
         let v = WKWebView(frame: .zero, configuration: configuration)
         v.navigationDelegate = nav; v.uiDelegate = nav
         v.allowsBackForwardNavigationGestures = true
@@ -128,6 +142,8 @@ import UniformTypeIdentifiers
 
     func go(_ text: String) {
         guard let u = Self.address(text) else { return }
+        // A sign-in link from a mail, pasted into the tab of a credit account, belongs to that account.
+        if let t = tab, t.storeKey.hasPrefix(Self.balanceKey), !Self.isClaude(u) { t.web.load(URLRequest(url: u)); return }
         // A claude.ai address needs the account's store, another one must not get it.
         if let t = tab, (t.account != nil) == Self.isClaude(u), (HostBrowser.platform(t.url) != nil) == (HostBrowser.platform(u) != nil), t.account != nil || t.storeKey == Self.storeKey(u) { t.web.load(URLRequest(url: u)) } else { newTab(u) }
     }

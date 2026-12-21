@@ -38,6 +38,25 @@ expect "and do not count as checked" "$(jq .checked "$DEPLOYS_CONFIG/balances-st
 has "bad amount refused" "$(cli balances set anthropic-main --amount abc 2>&1)" "needs a number"
 has "http page refused" "$(cli balances set anthropic-main --url http://x.test 2>&1)" "https"
 has "unknown id refused" "$(cli balances remove nope 2>&1)" "No account 'nope'"
+# read by the app every hour: the same number is no top-up, a higher one is
+echo '{"type":"log","data":{"timestamp":"2027-01-15T10:00:00Z","message":"400 Your credit balance is too low to access"}}' > "$DEPLOYS_BALANCES_FIXTURE/shop.log"; : > "$DEPLOYS_BALANCES_FIXTURE/blog.log"
+export DEPLOYS_NOW=1800010000; cli balances watch >/dev/null 2>&1
+cli balances set anthropic-main --read 99.5 >/dev/null; expect "a read amount keeps the refusal" "$(st anthropic-main)" "empty"
+cli balances set anthropic-main --read 150 >/dev/null; expect "a higher one ends it" "$(st anthropic-main)" "ok"
+# the key of a project
+key() { printf '%s\r\n' "$1" | cli balances key "$2" "$3" 2>&1; }
+printf '400\t{"error":{"message":"Your credit balance is too low"}}' > "$DEPLOYS_BALANCES_FIXTURE/key.answer"
+has "a key without credit is refused" "$(key sk-ant-x1 anthropic-main blog)" "no credit"
+printf '401\t{}' > "$DEPLOYS_BALANCES_FIXTURE/key.answer"; has "a wrong key is refused" "$(key sk-ant-x1 anthropic-main blog)" "does not accept"
+expect "and nothing was stored" "$(ls "$DEPLOYS_BALANCES_FIXTURE" | grep -c 'blog.key')" "0"
+printf '200\t{}' > "$DEPLOYS_BALANCES_FIXTURE/key.answer"; out="$(key sk-ant-x1 anthropic-main blog)"
+expect "the key goes into the variable" "$(cat "$DEPLOYS_BALANCES_FIXTURE/blog.key")" "ANTHROPIC_API_KEY 1 sk-ant-x1"
+expect "never shown or kept" "$(printf '%s' "$out" | cat - "$DEPLOYS_CONFIG"/balances*.json | grep -c 'sk-ant-x1')" "0"
+expect "the project spends from that account" "$(cli balances --json | jq -c '.[]|select(.id=="anthropic-main")|.projects')" '["blog","shop"]'
+has "no deploy, only the command" "$out" "deploys deploy blog"
+has "unknown project" "$(key sk-ant-x1 anthropic-main nope)" "No Vercel project"
+has "bad characters" "$(key 'a;b' anthropic-main blog)" "does not look like a key"
+cli balances set anthropic-main --projects shop >/dev/null; cli balances scan >/dev/null 2>&1
 cli balances remove anthropic-main >/dev/null; expect "removed" "$(cli balances --json | jq -r 'map(.id)|join(",")')" "anthropic-unassigned"
 echo '{broken' > "$DEPLOYS_CONFIG/balances.json"
 has "a damaged file is not replaced" "$(cli balances set x --amount 1 2>&1)" "could not be read"
