@@ -73,6 +73,8 @@ tests/cli-r33-tests.sh providers/*
 tests/cli-r33-tests.sh tests/fixtures/*
 tests/cli-r35-tests.sh deploys
 tests/cli-r35-tests.sh lib/*
+tests/cli-audit-batch-tests.sh deploys
+tests/cli-audit-batch-tests.sh lib/*
 tests/cli-r50-tests.sh deploys
 tests/cli-r50-tests.sh lib/*
 tests/cli-r36-tests.sh deploys
@@ -490,6 +492,8 @@ tests/x-emergency-tests.sh lib/x-emergency.sh
 tests/x-backup-check-tests.sh lib/x-backup-check.sh
 tests/x-price-radar-tests.sh lib/x-price-radar.sh lib/savings.sh
 tests/x-leak-check-tests.sh lib/x-leak-check.sh
+tests/x-claude-md-tests.sh lib/x-claude-md.sh
+tests/x-ports-tests.sh lib/x-ports.sh
 tests/x-mail-check-tests.sh lib/x-mail-check.sh
 tests/x-memo-tests.sh lib/x-memo.sh
 tests/x-new-deps-tests.sh lib/x-new-deps.sh

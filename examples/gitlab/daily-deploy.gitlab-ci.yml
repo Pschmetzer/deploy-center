@@ -19,7 +19,7 @@ daily-deploy:
   variables:
     DEPLOYS_CONFIG: "$CI_PROJECT_DIR/deploys-config"
     DEPLOYS_SOURCE: "gitlab-ci"
-    DEPLOYS_VERSION: "0.17.1"        # pin a release; update it by hand
+    DEPLOYS_VERSION: "0.18.0"        # pin a release; update it by hand
     VERCEL_CLI_VERSION: "65.12.1"
   before_script:
     - apt-get update -qq && apt-get install -y -qq --no-install-recommends bash curl jq ca-certificates git nodejs npm >/dev/null
