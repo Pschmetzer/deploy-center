@@ -1,0 +1,1 @@
+- `disk free --auto` is no longer started again by the perf agent while an earlier run is still planning (this piled up runs when a cache folder was huge).
