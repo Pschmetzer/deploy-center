@@ -3,6 +3,8 @@
 # sign in to test. Sourced by lib/x-logins.sh.
 #
 #   deploys logins test show <project> [--json]  what the project says (command, address, user, a hash of that text); runs nothing
+#   deploys logins test suggest [<project>|--all] [--json]  what a repo could say, from its local files only (lib/logintests-suggest.sh)
+#   deploys logins test init <project>           writes that suggestion to <checkout>/.deploy-center/test-login.json (never over a file, no commit)
 #   deploys logins test list [--json]            per project: user name, address, state, date. Never a password.
 #   deploys logins test approve <project> [--yes] you read the command a repo wants run and confirm exactly that text, once
 #   deploys logins test create <project>|--all   user name + random password; the password goes into the keychain only, the
@@ -49,6 +51,9 @@ tl_address() {
   TL_WHY="$host is not a test address (localhost, *.test, or a name with staging, dev, test, qa, sandbox or preview as its own part)"
   return 1
 }
+
+# shellcheck source=lib/logintests-suggest.sh
+if [ -f "${LIB_DIR:-}/logintests-suggest.sh" ]; then . "$LIB_DIR/logintests-suggest.sh"; fi
 
 tl_slug() { printf '%s' "$1" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9\n' '-' | sed 's/--*/-/g; s/^-//; s/-$//'; }
 
@@ -227,7 +232,7 @@ tl_remove() {  # <project>
 }
 
 logins_test_main() {
-  local sub="${1:-list}" js="${json:-0}" yes=0 all=0 a name="" hash="" usage="Usage: deploys logins test list [--json] | show <project> [--json] | create <project>|--all | remove <project> | approve <project> [--yes]"
+  local sub="${1:-list}" js="${json:-0}" yes=0 all=0 a name="" hash="" usage="Usage: deploys logins test list [--json] | show <project> [--json] | suggest [<project>|--all] [--json] | init <project> | create <project>|--all | remove <project> | approve <project> [--yes]"
   [ "$#" -eq 0 ] || shift
   while [ "$#" -gt 0 ]; do
     a="$1"; shift
@@ -238,6 +243,8 @@ logins_test_main() {
     -h|--help|help) echo "$usage"; return 0 ;;
     list) tl_list "$js" ;;
     show) [ -n "$name" ] || die_usage "$usage"; tl_show "$name" "$js" ;;
+    suggest|init) declare -F ts_suggest_main >/dev/null || die "logins test $sub needs lib/logintests-suggest.sh next to deploys."
+      if [ "$sub" = init ]; then require_write "logins test init"; ts_init_main "$name"; else ts_suggest_main "$name" "$all" "$js"; fi ;;
     approve) [ -n "$name" ] || die_usage "$usage"; require_write "logins test approve"; tl_approve "$name" "$yes" "$hash" ;;
     create)
       require_write "logins test create"; tl_kc

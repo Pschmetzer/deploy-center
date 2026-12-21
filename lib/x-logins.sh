@@ -7,7 +7,7 @@
 #   deploys logins open <id>              opens the login page in the browser; YOU sign in there, nobody types it for you
 #   deploys logins schedule on [hours]|off|status   runs watch by itself (default every 4 hours)
 #   deploys logins watch                  for a schedule: early warning (notification, exit 1) when a login is about to run out
-#   deploys logins test list|show|create <project>|--all|remove <project>|approve <project>   a test account per project (lib/logintests.sh)
+#   deploys logins test list|show|suggest|init|create <project>|--all|remove <project>|approve <project>   a test account per project (lib/logintests.sh)
 #   deploys logins mark <id>              you say "I am signed in there" (apps in a browser cannot be asked); starts the clock
 #
 # Entries: GitHub, each platform that is on, one Vercel app per project of names.json (https://<name>.vercel.app), plus
@@ -23,7 +23,7 @@
 # request also takes an https address: a site not listed yet becomes an entry (proposed, by) without a login, which the person
 # stores in the window that opens; `discarded` there means never propose it again.
 # `logins test` makes and keeps a test account per project (lib/logintests.sh): the password only in the keychain, never shown.
-# x-command: logins | where you are signed in (platforms and apps), open a login page, let a session ask for a sign-in, test accounts per project; never shows a secret | deploys logins list|check|open|mark|watch|request|page|click|type [<id>|https://…] [--session NAME] [--json] | logins test list|show|create <project>|--all|remove <project>|approve <project>
+# x-command: logins | where you are signed in (platforms and apps), open a login page, let a session ask for a sign-in, test accounts per project; never shows a secret | deploys logins list|check|open|mark|watch|request|page|click|type [<id>|https://…] [--session NAME] [--json] | logins test list|show|suggest|init|create <project>|--all|remove <project>|approve <project>
 
 # shellcheck source=lib/logintests.sh
 if [ -f "${LIB_DIR:-}/logintests.sh" ]; then . "$LIB_DIR/logintests.sh"; fi
