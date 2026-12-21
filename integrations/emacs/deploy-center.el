@@ -156,7 +156,9 @@ The phase the CLI gives decides; else the raw state (CRASHED, UNHEALTHY, ABANDON
           (puthash name (1+ (gethash name names 0)) names)
           (push (list :name name :platform plat :ref name :kind kind
                       :commits (let ((n (and w (alist-get 'pendingCommits w)))) (and (numberp n) n))
-                      :known (and changed t))
+                      :known (and changed t)
+                      :sha (let ((s (and w (alist-get 'headSha w))))
+                             (and (stringp s) (string-match-p "\\`[0-9a-fA-F]\\{7,40\\}\\'" s) s)))
                 rows))))
     (dolist (r rows)
       (when (> (gethash (plist-get r :name) names) 1)
@@ -288,18 +290,33 @@ Empty: HEAD of the repo in `default-directory'."
                 deploy-center--projects)
       (seq-find (lambda (r) (equal (plist-get r :name) ref)) deploy-center--projects)))
 
+;; The waiting head of P, when its host can deploy a given commit (`deploys providers --json': caps.sha).
+(defun deploy-center--pin (p)
+  (let ((sha (plist-get p :sha)))
+    (and sha
+         (let ((hosts (deploy-center--json
+                       (with-output-to-string
+                         (with-current-buffer standard-output
+                           (ignore-errors (process-file (or (deploy-center-cli) "deploys") nil t nil "providers" "--json")))))))
+           (seq-find (lambda (h) (and (equal (or (alist-get 'id h) (alist-get 'name h)) (plist-get p :platform))
+                                      (eq (alist-get 'sha (alist-get 'caps h)) t)))
+                     hosts))
+         sha)))
+
 ;;;###autoload
 (defun deploy-center-deploy (ref)
   "Deploy REF to production, after asking: `deploys <host> deploy <name>'."
   (interactive (list (deploy-center--read-project (deploy-center--L "Deploy: " "Deployen: "))))
   (let ((go (lambda (p)
-              (if (not (yes-or-no-p (format (deploy-center--L "Deploy %s (%s) to production now? It builds what is on its branch. "
-                                                              "%s (%s) jetzt in Produktion deployen? Es baut, was auf seinem Branch liegt. ")
-                                            (plist-get p :name) (plist-get p :platform))))
+              (let ((sha (deploy-center--pin p)))
+              (if (not (yes-or-no-p (format (deploy-center--L "Deploy %s (%s) to production now? It builds what is on its branch.%s "
+                                                              "%s (%s) jetzt in Produktion deployen? Es baut, was auf seinem Branch liegt.%s ")
+                                            (plist-get p :name) (plist-get p :platform)
+                                            (if sha (concat (deploy-center--L " (commit " " (Commit ") (substring sha 0 7) ")") ""))))
                   (message "%s" (deploy-center--L "Nothing was started." "Nichts wurde gestartet."))
                 (message "%s%s …" (deploy-center--L "Starting " "Starte ") (plist-get p :name))
                 (deploy-center--run
-                 (list (plist-get p :platform) "deploy" (plist-get p :name))
+                 (append (list (plist-get p :platform) "deploy" (plist-get p :name)) (and sha (list "--sha" sha)))
                  (lambda (code out err)
                    (cond
                     ((= code 0) (message "%s%s" (deploy-center--L "Started: " "Gestartet: ") (plist-get p :name)))
@@ -314,7 +331,7 @@ Empty: HEAD of the repo in `default-directory'."
                        (message "%s: %s" (plist-get p :name)
                                 (or last (format (deploy-center--L "did not start (exit %d)" "nicht gestartet (Exit %d)") code))))))
                    (deploy-center-refresh #'deploy-center--redraw))
-                 300)))))
+                 300))))))
     (let ((p (deploy-center--find ref)))
       (if p (funcall go p)
         (deploy-center-refresh

@@ -24,7 +24,10 @@ cmd="$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null)"
 # it would lift a freeze as well as `deploys freeze clear` does.
 # Also the safety files: readonly (observer mode: removing it turns it off), providers.json (which hosts are on) and
 # mcp-starts.json (the MCP server's hourly deploy count: removing it resets the cap).
-guarded='deploys/((window|rules|ignored|overrides|vercel-repos|schedule|providers|mcp-starts)\.json|readonly([^A-Za-z0-9._-]|$))'
+dirs='(deploys|[$][{]?DEPLOYS_CONFIG[}]?"?)'
+# A config folder of one's own (DEPLOYS_CONFIG), written out in the command.
+[ -z "${DEPLOYS_CONFIG:-}" ] || dirs="($dirs|$(printf '%s' "${DEPLOYS_CONFIG%/}" | sed 's/[][\.*^$()+?{}|]/\\&/g')\"?)"
+guarded="$dirs/((window|rules|ignored|overrides|vercel-repos|schedule|providers|mcp-starts|mcp-policy)\.json|readonly([^A-Za-z0-9._-]|\$))"
 if printf '%s' "$cmd" | grep -Eq "$guarded" && printf '%s' "$cmd" | grep -Eq '(>|sed[[:space:]]+(-[a-z]*i)|tee|(^|[[:space:];&|(])(rm|mv|cp|truncate|install|ln|unlink)[[:space:]]|perl[[:space:]]+-[a-z]*i|jq[[:space:]].*-i)'; then
   jq -cn '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision: "ask",permissionDecisionReason:"Deploy Center: this changes the deploy window, rules or ignore list on disk, which can lift a freeze. Confirm only if the user asked for it."}}'
   exit 0

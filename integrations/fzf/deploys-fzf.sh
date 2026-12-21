@@ -69,13 +69,26 @@ list() {
     | "\(.r)\t\(.i) \(.n)  \(.p)  \(.s)"' <<<"$out"
 }
 
+# "sha<TAB>commits" of the waiting head of platform:name, where the host can deploy a given commit; else nothing.
+pin() {
+  local p="${1%%:*}" n="${1#*:}"
+  "$bin" providers --json </dev/null 2>/dev/null | jq -e --arg p "$p" 'any(.[]; (.id // .name) == $p and .caps.sha == true)' >/dev/null 2>&1 || return 0
+  "$bin" changed --json </dev/null 2>/dev/null | jq -r --arg p "$p" --arg n "$n" \
+    '[.[] | select(.platform == $p and .name == $n)][0] // empty | select((.headSha // "") | test("^[0-9a-fA-F]{7,40}$")) | "\(.headSha)\t\(.pendingCommits // "?")"' 2>/dev/null
+}
+
 deploy_one() {
-  local ref="$1" platform name answer
+  local ref="$1" platform name answer pinned sha="" en="" de_=""
   case "$ref" in *:*) platform="${ref%%:*}"; name="${ref#*:}" ;; *) echo "deploys-fzf: platform:name expected" >&2; return 2 ;; esac
-  say "Deploy $name ($platform) to production now? [y/N] " "$name ($platform) jetzt in Produktion deployen? [j/N] "
+  pinned="$(pin "$ref")"
+  if [ -n "$pinned" ]; then
+    sha="${pinned%%$'\t'*}"
+    en=", ${pinned#*$'\t'} commit(s) waiting, at ${sha:0:7}"; de_=", ${pinned#*$'\t'} Commit(s) warten, Stand ${sha:0:7}"
+  fi
+  say "Deploy $name ($platform$en) to production now? [y/N] " "$name ($platform$de_) jetzt in Produktion deployen? [j/N] "
   read -r answer <"$tty" || answer=""
   case "$answer" in
-    y|Y|yes|YES|j|J|ja|JA) "$bin" "$platform" deploy "$name" <"$tty" ;;
+    y|Y|yes|YES|j|J|ja|JA) "$bin" "$platform" deploy "$name" ${sha:+--sha "$sha"} <"$tty" ;;
     *) say "Nothing was started." "Nichts wurde gestartet."; echo ;;
   esac
   say "Press Enter to go back." "Enter führt zurück."; read -r _ <"$tty" || true
@@ -84,6 +97,7 @@ deploy_one() {
 case "${1:-}" in
   -h|--help) sed -n '2,/^set /p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
   --list) need_cli; list; exit $? ;;
+  --pin) need_cli; pin "${2:-}"; exit 0 ;;
   # Run from inside fzf, whose own output is the pick: these talk to the terminal through stderr.
   --deploy) exec 1>&2; need_cli; deploy_one "${2:-}"; exit $? ;;
   --logs) exec 1>&2; need_cli; "$bin" logs "${2:-}" </dev/null 2>&1 | ${PAGER:-less -R}; exit 0 ;;

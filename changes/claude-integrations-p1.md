@@ -1,0 +1,1 @@
+- Claude Code hooks ask before the MCP rule file is changed (also under your own DEPLOYS_CONFIG); Neovim, Emacs, fzf and rofi deploy exactly the commit they show (--sha); a stopped push no longer counts against the agent build budget.
