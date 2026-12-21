@@ -158,7 +158,7 @@ disk_copies_app_list() {
         apps="$apps${apps:+,}$n"
       done
       [ "$ok" = 1 ] && [ -n "$apps" ] || continue
-      [ -z "$(find "$d" -mtime "-$days" -print -quit 2>/dev/null)" ] || continue
+      disk_recent "$days" "$d" && continue
       printf '%s\t%s\t%s\n' "$(du -sk "$d" 2>/dev/null | cut -f1)" "$d" "$apps"
     done
   done < <(clean_cfg '.roots[]?')
@@ -193,7 +193,7 @@ disk_copies_run() {  # disk_copies_run <id>
       app-copies)  # checked again: nothing may have started or changed since the list
         procs="$(ps -axwwo args= 2>/dev/null)"   # in a variable: grep's own command line names the folder too
         if printf '%s\n' "$procs" | grep -qF "$p/" || printf '%s\n' "$procs" | grep -qF "$(cd "$p" && pwd -P)/"; then echo "kept $p: an app in it runs"; rc=1
-        elif [ -n "$(find "$p" -mtime "-$days" -print -quit 2>/dev/null)" ]; then echo "kept $p: changed recently"; rc=1
+        elif disk_recent "$days" "$p"; then echo "kept $p: changed recently"; rc=1
         else disk_copies_trash "$p" || rc=1; fi ;;
     esac
   done <<<"$l"

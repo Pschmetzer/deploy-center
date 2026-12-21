@@ -108,14 +108,14 @@ disk_media_paths() {  # disk_media_paths <library.fcpbundle | catalog.lrcat>
       [ -d "$f" ] && [ ! -L "$f" ] || return 0
       ! disk_media_app_runs fcp || return 0
       # A failed age check (an unreadable folder) leaves the library alone: only a clean "nothing recent" counts.
-      r="$(find "$f" -mtime "-$days" -print -quit 2>/dev/null)" && [ -z "$r" ] || return 0
+      r="$(disk_find_limited "${DEPLOYS_DISK_FIND_SECS:-20}" "$f" -mtime "-$days" -print -quit)" && [ -z "$r" ] || return 0
       find "$f" -mindepth 1 -maxdepth 3 \( -path "*$nl*" -o -path "*	*" \) -prune -o -mindepth 2 -type d \
         \( -name 'Render Files' -o -path '*/Transcoded Media/Proxy Media' \) -prune -print 2>/dev/null ;;
     *.lrcat)
       [ -f "$f" ] || return 0
       ! disk_media_app_runs lr || return 0
       [ ! -e "$f.lock" ] && [ ! -e "$f-wal" ] || return 0
-      r="$(find "$f" -mtime "-$days" -print 2>/dev/null)" && [ -z "$r" ] || return 0
+      r="$(disk_find_limited "${DEPLOYS_DISK_FIND_SECS:-20}" "$f" -mtime "-$days" -print -quit)" && [ -z "$r" ] || return 0
       for d in "${f%.lrcat} Previews.lrdata" "${f%.lrcat} Smart Previews.lrdata"; do
         [ -d "$d" ] && [ ! -L "$d" ] && printf '%s\n' "$d"
       done ;;

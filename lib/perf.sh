@@ -476,8 +476,14 @@ perf_gate_main() {  # perf gate [options] -- <command…>: wait, then run it wit
   "$@"
 }
 
+# `perf status --json` is asked by many hooks at once (a gate before every command): within DEPLOYS_PERF_CACHE_SECS (5, 0 in test runs; 0 =
+# off) they share the answer of the one that measured, instead of each reading sysctl, ps and the sessions.
 perf_status_main() {
-  local raw procs snap
+  local raw procs snap cf_file="$PERF_DIR/status-json.cache" ttl="${DEPLOYS_PERF_CACHE_SECS:-$([ -n "${DEPLOYS_TESTING:-}" ] && echo 0 || echo 5)}" mt
+  if [ "${json:-0}" = 1 ] && [[ "$ttl" =~ ^[1-9][0-9]*$ ]] && [ -s "$cf_file" ]; then
+    mt="$(stat -f %m "$cf_file" 2>/dev/null || stat -c %Y "$cf_file" 2>/dev/null || echo 0)"
+    if [ $(( $(date +%s) - mt )) -lt "$ttl" ]; then cat "$cf_file"; return 0; fi
+  fi
   raw="$(perf_raw)" || { echo "perf: could not read the system figures (sysctl)" >&2; return 1; }
   procs="$(perf_procs "$(echo "$raw" | awk '{print $5}')")" || return 1
   snap="$(perf_judge "$raw" "$procs" "$(perf_conf)" "$(perf_prev_sample "${raw%% *}" 30)")" || return 1
@@ -488,7 +494,10 @@ perf_status_main() {
   # Processes that keep a core busy for long, and the deploys runs going on (lib/x-cpuhog.sh).
   if declare -F cpuhog_json >/dev/null; then
     snap="$(jq -c --argjson h "$(cpuhog_json)" --argjson a "$(cpuhog_agents)" '. + {runaways: $h, agents: $a}' <<<"$snap" 2>/dev/null || echo "$snap")"; fi
-  if [ "${json:-0}" = 1 ]; then echo "$snap"; else perf_print <<<"$snap"; fi
+  if [ "${json:-0}" = 1 ]; then
+    echo "$snap"
+    if [[ "$ttl" =~ ^[1-9][0-9]*$ ]] && mkdir -p "$PERF_DIR" 2>/dev/null; then echo "$snap" > "$cf_file.$$" && mv -f "$cf_file.$$" "$cf_file" || rm -f "$cf_file.$$"; fi
+  else perf_print <<<"$snap"; fi
 }
 
 perf_main() {
