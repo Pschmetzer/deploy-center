@@ -414,6 +414,17 @@ expect "deploys perf status --json" "$(DEPLOYS_PERF_NORECORD=1 ./deploys perf st
 expect "perf install needs --yes" "$(./deploys perf install >/dev/null 2>&1; echo $?)" "2"
 expect "perf hook prints the settings entry" "$(./deploys perf hook | sed -n '3,$p' | jq -r '.hooks[0].timeout')" "660"
 
+# --- perf status --json: many callers within a few seconds share one measurement ---
+mkdir -p "$DEPLOYS_CONFIG/perf"; rm -f "$DEPLOYS_CONFIG/perf/status-json.cache"
+c1="$(DEPLOYS_PERF_CACHE_SECS=60 DEPLOYS_PERF_NORECORD=1 perf status --json | jq -c .time)"
+sleep 2
+c2="$(DEPLOYS_PERF_CACHE_SECS=60 DEPLOYS_PERF_NORECORD=1 perf status --json | jq -c .time)"
+expect "perf status --json: the second call within the cache time is the first answer" "$c2" "$c1"
+c3="$(DEPLOYS_PERF_CACHE_SECS=1 DEPLOYS_PERF_NORECORD=1 perf status --json | jq -c .time)"
+[ "$c3" != "$c1" ] && ok "perf status --json: an old answer is measured again" || fail "perf status --json: an old answer is measured again" "same time $c3"
+rm -f "$DEPLOYS_CONFIG/perf/status-json.cache"
+expect "perf status --json: no cache in a test run unless asked" "$(DEPLOYS_PERF_NORECORD=1 perf status --json >/dev/null; [ -e "$DEPLOYS_CONFIG/perf/status-json.cache" ] && echo cached || echo none)" none
+
 echo
 [ "$fails" = 0 ] && echo "perf-guard: all passed" || echo "perf-guard: $fails failed"
 [ "$fails" = 0 ]

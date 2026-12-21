@@ -118,10 +118,29 @@ disk_tmp_old() {
   case "$t" in *\\*|*[[:cntrl:]]*) echo "TMPDIR has a backslash or control character: temporary files left alone." >&2; return 1 ;; esac
   used="$(printf '%s\n' "$used" | DISK_P="n$t/" awk 'BEGIN { p = ENVIRON["DISK_P"] } index($0, p) == 1 { r = substr($0, length(p) + 1); sub(/\/.*/, "", r); if (r != "") print r }' | sort -u)"
   find "$t" -mindepth 1 -maxdepth 1 -mtime +3 -user "$(id -u)" ! -name 'com.apple.*' ! -type s ! -type l ! -name $'*\n*' 2>/dev/null | while IFS= read -r e; do
-    [ -z "$(find "$e" -mtime -3 -print -quit 2>/dev/null)" ] || continue
+    disk_recent 3 "$e" && continue
     printf '%s\n' "$used" | grep -qxF "$(basename "$e")" && continue
     printf '%s\n' "$e"
   done
+}
+
+# disk_find_limited <seconds> <find args...>: find's output; ends with status 124 when the time ran out (perl's alarm, or
+# timeout(1); without both it runs unbounded). A cache folder with millions of files must not hold a run for hours.
+disk_find_limited() {
+  local t="$1" rc=0; shift
+  if command -v perl >/dev/null 2>&1; then perl -e 'alarm shift; exec @ARGV' "$t" nice -n 19 find "$@" 2>/dev/null || rc=$?
+  elif command -v timeout >/dev/null 2>&1; then timeout "$t" nice -n 19 find "$@" 2>/dev/null || rc=$?
+  elif command -v gtimeout >/dev/null 2>&1; then gtimeout "$t" nice -n 19 find "$@" 2>/dev/null || rc=$?
+  else nice -n 19 find "$@" 2>/dev/null || rc=$?; fi
+  [ "$rc" -lt 128 ] || rc=124
+  return "$rc"
+}
+# disk_recent <days> <path>: 0 when something below <path> changed within <days> days, or when the search ran out of time
+# (DEPLOYS_DISK_FIND_SECS, 20): a folder that cannot be judged counts as in use and is not deleted.
+disk_recent() {
+  local out rc=0
+  out="$(disk_find_limited "${DEPLOYS_DISK_FIND_SECS:-20}" "$2" -mtime "-$1" -print -quit)" || rc=$?
+  [ -n "$out" ] || [ "$rc" = 124 ]
 }
 
 # disk_du <seconds> <path>...: "<kb> <timedOut 0|1>" — what du finished in time.
@@ -359,7 +378,7 @@ disk_own_list() {
         [ ! -d "${CONFIG_DIR:-$HOME/.config/deploys}/locks/repo-${d##*/}" ] || continue
         ! declare -F disk_gitshare_lent >/dev/null || ! disk_gitshare_lent "$d" || continue   # a check clone borrows from it
         local ref="$d/.git/FETCH_HEAD"; [ -f "$ref" ] || ref="$d/.git/HEAD"
-        [ -n "$(find "$ref" -mtime -14 -print -quit 2>/dev/null)" ] && continue
+        disk_recent 14 "$ref" && continue
         printf '%s\n' "$d"
       done ;;
   esac
@@ -478,7 +497,18 @@ disk_run_step() {  # disk_run_step <id>
   esac
 }
 
+# A second automatic run ends at once while one is running (the plan below can take long on big folders, before the run
+# lock further down exists). The lock of a dead process is taken over by job_lock.
 disk_free_main() {
+  local a auto=0 rc=0 l="$DISK_DIR/auto-run"
+  for a in "$@"; do [ "$a" != --auto ] || auto=1; done
+  [ "$auto" = 1 ] || { disk_free_run "$@"; return; }
+  mkdir -p "$DISK_DIR"
+  job_lock "$l" || { echo "disk free --auto runs already; this start is skipped." >&2; return 0; }
+  disk_free_run "$@" || rc=$?
+  job_unlock "$l"; return "$rc"
+}
+disk_free_run() {
   local yes=0 auto=0 dry=0 top=0 rep steps
   while [ $# -gt 0 ]; do case "$1" in --yes) yes=1 ;; --auto) auto=1 ;; --json) ;; --dry-run|-n) dry=1 ;;
     --top) [[ "${2:-}" =~ ^[1-9][0-9]?$ ]] || die_usage "--top takes a number from 1 to 99"; top="$2"; shift ;;
