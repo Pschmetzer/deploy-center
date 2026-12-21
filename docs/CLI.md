@@ -699,13 +699,13 @@ deploys deploy --help                   # the help lines of one command
 deploys logins test list [--json]          # project, user name, address, state, date; never a password
 deploys logins test show <project> [--json]  # what the project says: command, address, user and a hash of that text; runs nothing
 deploys logins test suggest [<project>|--all] [--json]  # what a repo could say, from its local files only; runs nothing, reads no .env
-deploys logins test init <project>         # writes that suggestion to <checkout>/.deploy-center/test-login.json (never over a file, no commit)
+deploys logins test init <project>|--all   # writes that suggestion to <checkout>/.deploy-center/test-login.json (never over a file, no commit)
 deploys logins test approve <project>      # read the repo's command once and confirm exactly that text (--yes without a terminal)
 deploys logins test create <project>|--all # user name + random password; the password goes into the keychain only
 deploys logins test remove <project>       # deletes this test account's keychain item and its line, nothing else
 ```
 
-`suggest` looks only at the checkout (file names, `package.json` scripts and dependency names, the port of the dev script, `prisma/schema.prisma`, `supabase/config.toml`) and proposes a description: a seed script (`seed:test-user`, `db:seed`, `create-user` …), `prisma db seed`, or the console of Django, Laravel or Rails. A repo with no login page, auth package, user model or seed script is reported as "no sign-in found" (a plain website). `init` shows the suggestion and writes it as `.deploy-center/test-login.json`; it never overwrites a file and never commits. The command still runs only after `approve`.
+`suggest` looks only at the checkout (file names, `package.json` scripts and dependency names, the port of the dev script, `prisma/schema.prisma`, `supabase/config.toml`) and proposes a description: a seed script (`seed:test-user`, `db:seed`, `create-user` …), `prisma db seed`, or the console of Django, Laravel or Rails. A repo with no login page, auth package, user model or seed script is reported as "no sign-in found" (a plain website). `init` shows the suggestion and writes it as `.deploy-center/test-login.json` (`init --all` does so for every project that has a command to suggest and names why it left the others alone); it never overwrites a file and never commits. The command still runs only after `approve`.
 
 A project says how its account is made in `<checkout>/.deploy-center/test-login.json` or in `~/.config/deploys/test-logins-config.json` (yours wins):
 

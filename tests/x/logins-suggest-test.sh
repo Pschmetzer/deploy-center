@@ -91,4 +91,14 @@ has "init on a website: refused" "$(cli logins test init site 2>&1)" "has no sig
 expect "init on a website: nothing written" "$([ -e "$c/site/.deploy-center" ] && echo dir)" ""
 has "init on a hint: refused" "$(cli logins test init nextauth 2>&1)" "no command to suggest"
 expect "init: nothing was approved or run" "$([ -e "$DEPLOYS_CONFIG/test-logins-approved.json" ] && echo approved)" ""
+# init --all: every project with a command gets its file, the rest is named with the reason; nothing is approved or run
+rm -rf "$c/seeded/.deploy-center"
+out="$(cli logins test init --all 2>&1)"
+has "init --all: counts" "$out" "Wrote 6 file(s); 5 project(s) left alone."
+has "init --all: a website is named" "$out" "site: not written; this repo has no sign-in"
+has "init --all: a hint is named" "$out" "nextauth: not written; there is no command to suggest yet"
+expect "init --all: the files are there" "$(for p in seeded pnpmseed prisma django laravel rails; do [ -f "$c/$p/.deploy-center/test-login.json" ] && printf y; done)" "yyyyyy"
+expect "init --all: nothing else written" "$(for p in site nextauth drizzle supa; do [ -e "$c/$p/.deploy-center" ] && printf y; done)" ""
+expect "init --all: nothing approved" "$([ -e "$DEPLOYS_CONFIG/test-logins-approved.json" ] && echo approved)" ""
+has "init --all again: nothing is overwritten" "$(cli logins test init --all 2>&1)" "Wrote 0 file(s); 11 project(s) left alone."
 [ "$fails" = 0 ]
