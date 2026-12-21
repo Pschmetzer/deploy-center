@@ -29,6 +29,13 @@ for good in 'declare -a m' 'local x=1' '# mapfile is fine in a comment' 'y="${x#
             'x=$(tr A-Z a-z <<<"$y")' 'case a in a) :;; esac' 'printf "%s\n" 100%' '[ -n "${x:-}" ]'; do
   expect "check-bash32: accepts $good" "$(chk check-bash32.py "$good")" 0
 done
+for bad in 'x="$(case "$a" in 1) echo a ;; esac)"' 'x="$(uname
+  case "$a" in (1) echo a ;; esac)"'; do
+  expect "check-bash32: refuses a case in \$( ): $bad" "$(chk check-bash32.py "$bad")" 1
+done
+for good in 'case "$(uname)" in Darwin) :;; esac' "echo \"\$(echo 'case x in')\"" 'x="$(echo case)"' 'x="$(case a in a) :;; esac)" # bash32-ok'; do
+  expect "check-bash32: accepts $good" "$(chk check-bash32.py "$good")" 0
+done
 printf 'cat <<EOF\ndeclare -A m\nEOF\necho done\n' > "$tmp/h.sh"
 expect "check-bash32: a heredoc body is text" "$(python3 -I scripts/check-bash32.py "$tmp/h.sh" >/dev/null 2>&1; echo $?)" 0
 

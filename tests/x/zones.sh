@@ -29,5 +29,7 @@ cli zones --zones ../etc/passwd >/dev/null 2>&1; expect "a path is no zone: exit
 cli zones --zones Mars/Olympus >/dev/null 2>&1; expect "an unknown zone: exit 2" "$?" "2"
 cli zones --days 0 >/dev/null 2>&1; expect "--days 0: exit 2" "$?" "2"
 cli zones --zones a,b,c,d,e,f,g >/dev/null 2>&1; expect "more than 6 zones: exit 2" "$?" "2"
+echo '[]' > "$DEPLOYS_CONFIG/window.json"; o="$(cli zones 2>&1)"; rc=$?
+expect "a window.json that is a list: a clear error, exit 1" "$rc" "1"; has "a window.json that is a list: named" "$o" "could not be read"
 has "listed in more" "$(cli more)" "zones"
 exit "$fails"

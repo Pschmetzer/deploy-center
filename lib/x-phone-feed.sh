@@ -39,7 +39,7 @@ pf_self() { if pf_testing && [ -n "${DEPLOYS_PHONE_FEED_SELF:-}" ]; then echo "$
 pf_offset() {
   local z s h m
   z="$( [ -z "${2:-}" ] || export TZ="$2"
-    case "$(uname)" in Darwin|*BSD) date -r "$1" +%z ;; *) date -d "@$1" +%z ;; esac 2>/dev/null)" || z=""
+    date -r "$1" +%z 2>/dev/null || date -d "@$1" +%z 2>/dev/null)" || z=""   # no case in $( ): bash 3.2 cannot parse it
   [[ "$z" =~ ^[+-][0-9]{4}$ ]] || { echo 0; return 0; }
   s="${z:0:1}"; h=$((10#${z:1:2})); m=$((10#${z:3:2}))
   if [ "$s" = - ]; then echo $(( -(h * 3600 + m * 60) )); else echo $(( h * 3600 + m * 60 )); fi

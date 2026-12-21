@@ -60,6 +60,11 @@ expect "costs: cost centers, exact name and prefix" "$(jq -c '[.costs.top[].cent
 o="$(TZ=Etc/GMT-2 cli phone-feed --json)"
 expect "local day: UTC+2" "$(jq -c '.deploys | [.day, .total, .perDay[-2:]]' <<<"$o")" '["2026-12-18",4,[0,4]]'
 
+# The offset of a time zone under the bash macOS ships: a case inside $( ) is a syntax error there, and the offset was 0.
+if [ -x /bin/bash ]; then
+  expect "offset of a zone, in bash 3.2" "$(/bin/bash -c 'DEPLOYS_LIB=1 . ./deploys 2>/dev/null; pf_offset 1797606000 Asia/Tokyo; pf_offset 1797606000 America/New_York' | paste -sd' ' -)" "32400 -18000"
+fi
+
 # --- the window and who is on call, from their own files ---
 printf '{"deny":[{"days":["fri"],"from":"14:00","to":"18:00","reason":"Friday afternoon"},{"dates":["2026-12-24"],"projects":["atlas"]}]}' > "$DEPLOYS_CONFIG/window.json"
 cli oncall set team-web --from 2026-12-01 >/dev/null 2>&1

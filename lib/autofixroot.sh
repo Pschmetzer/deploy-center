@@ -24,7 +24,7 @@ af_root_payload() {  # <platform> <project> <class> <now> <repo> <branch>
 }
 
 af_root_check() {
-  local plat p class n row repo br did day text resp code fire eng trig
+  local plat p class n row repo br did day text resp code fire eng trig fst
   eng="$(af_engine)"; trig="$(af_routine)"
   [ -z "${dry:-}" ] || { echo "$st" | af_root_due "${now:?}" | awk -F'\t' '{printf "autofix (dry run): would look for the cause of %s x %s in %s.\n", $4, $3, $2}'; return 0; }
   [ $(( now - $(cat "$(af_root_stamp)" 2>/dev/null || echo 0) )) -ge 86400 ] || return 0
@@ -47,7 +47,8 @@ af_root_check() {
     if [ "$eng" = local ]; then st="$(af_local_fire "$st" "$did" "$text" "$p" "$now")"
     else
       resp="$(af_fire "$trig" "$text")"; code="${resp%%$'\t'*}"
-      st="$(jq -c --arg d "$did" --arg s "$(case "$code" in 2*) echo fired ;; *) echo failed ;; esac)" \
+      fst=failed; case "$code" in 2*) fst=fired ;; esac   # not inside $( ): bash 3.2 cannot parse a case there
+      st="$(jq -c --arg d "$did" --arg s "$fst" \
         --arg u "$(jq -r '.claude_code_session_url // empty' <<<"${resp#*$'\t'}" 2>/dev/null)" '(.fires[] | select(.deployId == $d)) |= . + {status:$s, session:$u}' <<<"$st")"
     fi
     rm -f "$text"

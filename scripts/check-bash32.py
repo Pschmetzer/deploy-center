@@ -70,6 +70,113 @@ def code_of(line):
         i += 1
     return line
 
+WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+def case_in_subst(src):
+    """Offsets of a `case` inside $( ). bash -n does not see them: 3.2 parses a command substitution only when it runs, and
+    there the `)` of the first pattern ends it ("syntax error near unexpected token newline"). A small lexer: quotes, comments,
+    heredocs, $(( )) and nested $( ) are followed; `)` after a pattern of a case does not close the substitution."""
+    n = len(src)
+    hits = []
+
+    def skip_sq(i):
+        j = src.find("'", i + 1)
+        return n if j < 0 else j + 1
+
+    def skip_dq(i):
+        i += 1
+        while i < n:
+            c = src[i]
+            if c == "\\":
+                i += 2
+            elif c == '"':
+                return i + 1
+            elif src.startswith("$(", i) and not src.startswith("$((", i):
+                i = subst(i + 2)
+            elif c == "`":
+                j = src.find("`", i + 1)
+                i = n if j < 0 else j + 1
+            else:
+                i += 1
+        return n
+
+    def arith(i):
+        d, j = 0, i + 1
+        while j < n:
+            d += (src[j] == "(") - (src[j] == ")")
+            if d == 0:
+                break
+            j += 1
+        return j + 1
+
+    def subst(i):
+        cases = paren = 0
+        while i < n:
+            c = src[i]
+            if c == "\\":
+                i += 2
+            elif c == "'":
+                i = skip_sq(i)
+            elif c == '"':
+                i = skip_dq(i)
+            elif c == "`":
+                j = src.find("`", i + 1)
+                i = n if j < 0 else j + 1
+            elif c == "#" and src[i - 1] in " \t\n;":
+                j = src.find("\n", i)
+                i = n if j < 0 else j
+            elif src.startswith("$((", i):
+                i = arith(i + 1)
+            elif src.startswith("$(", i):
+                i = subst(i + 2)
+            elif WORD.match(src, i):
+                m = WORD.match(src, i)
+                if m.group(0) == "case" and src[m.end():m.end() + 1].isspace():
+                    hits.append(i)
+                    cases += 1
+                elif m.group(0) == "esac" and cases:
+                    cases -= 1
+                i = m.end()
+            else:
+                if c == "(":
+                    paren += 1
+                elif c == ")":
+                    if paren:
+                        paren -= 1
+                    elif not cases:
+                        return i + 1
+                i += 1
+        return n
+
+    i = 0
+    while i < n:
+        c = src[i]
+        if c == "\\":
+            i += 2
+        elif c == "'":
+            i = skip_sq(i)
+        elif c == '"':
+            i = skip_dq(i)
+        elif c == "#" and (i == 0 or src[i - 1] in " \t\n;|&("):
+            j = src.find("\n", i)
+            i = n if j < 0 else j
+        elif src.startswith("<<", i) and not src.startswith(("<<<", "<<(", "<<=")) and not src.startswith("<<", i + 1):
+            m = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1").match(src, i)
+            if not m:
+                i += 2
+                continue
+            e = src.find("\n", m.end())
+            end = re.compile(r"^\s*" + re.escape(m.group(2)) + r"$", re.M).search(src, e + 1) if e >= 0 else None
+            i = end.end() if end else n
+        elif src.startswith("$((", i):
+            i = arith(i + 1)
+        elif src.startswith("$(", i):
+            i = subst(i + 2)
+        else:
+            i += 1
+    return sorted(set(hits))
+
 
 def scan(path):
     bad = []
@@ -93,7 +200,14 @@ def scan(path):
             for rx, why in COMPILED:
                 if rx.search(code):
                     bad.append((n, why, line.strip()))
-    return bad
+    with open(path, encoding="utf-8", errors="replace") as f:
+        src = f.read()
+    lines = src.split("\n")
+    for off in case_in_subst(src):
+        n = src.count("\n", 0, off) + 1
+        if "bash32-ok" not in lines[n - 1]:
+            bad.append((n, "case inside $( ): bash 3.2 cannot parse it (set a variable before, or use if)", lines[n - 1].strip()))
+    return sorted(bad)
 
 
 def main(argv):
