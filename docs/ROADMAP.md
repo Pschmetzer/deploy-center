@@ -1964,7 +1964,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Hinweis nach Stromsparmodus/Hintergrund aus beim App-Start.
 - Hintergrundlauf als `BGProcessingTask` zusätzlich.
 - Offline: Verlauf und Logs zuletzt gesehener Projekte lokal halten. [Rest offen: ohne Backup]
-- "Ich bin wieder online"-Hinweis für Deploys, die wegen Offline nicht liefen.
+- "Ich bin wieder online"-Hinweis für Deploys, die wegen Offline nicht liefen. [erledigt: `OfflineMissed`, `PhoneStore.requireOnline(missed:)`; ein Deploy oder Sammel-Deploy offline wird gemerkt und beim Netz-Wechsel einmal genannt] [dc-task:0215321340]
 - Vor Face ID den Head-Commit neu lesen. Die Bestätigung zeigt einen bis zu 5 Minuten alten Stand; kam inzwischen ein Push, deployt die App den älteren, gepinnten Commit.
 - CI-Status des Head-Commits in der Bestätigung.
 - Bestätigung: Autor und letzte Deploy-Zeit. "Letzter Deploy vor 3 Minuten" (Mac-Idee IDEEN-10 #14 existiert nur für den Mac) und Autoren der wartenden Commits. … [Rest offen]
@@ -3268,7 +3268,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Zahlenformat (Tausenderpunkt) folgt der Oberflächensprache.
 - "build 288 % longer": Tooltip mit Vergleichswert (Median der letzten 10 Builds) und langsamstem Schritt. [teilweise: Vergleichswert (Median) und Cache-Hinweis stehen im Tooltip, `Row.swift`; der langsamste Schritt fehlt, das Journal speichert keine Schritt-Zeiten] [dc-task:3385892293]
 - Bei langsamen Builds die wahrscheinliche Ursache nennen: neue Abhängigkeit, größeres Bundle, Cache-Miss.
-- "migration"-Warnung: Tooltip nennt Datei und Tabelle. [teilweise: Tooltip nennt die Dateien (`Risk.text`); die Tabelle steht nur im SQL, `deploys risk` liest es nicht] [dc-task:1759208279]
+- "migration"-Warnung: Tooltip nennt Datei und Tabelle. [erledigt: Tooltip nennt Dateien und Tabellen (`Risk.text`; `deploys risk` liest sie aus den hinzugefügten SQL-Zeilen des Patches, `tables` im JSON)] [dc-task:1759208279]
 - Migrations-Reihenfolge erzwingen: erst das Backend mit Migration, dann das Web.
 - Ab etwa 10 wartenden PRs oder 20 Commits Hinweis "in Teilen deployen".
 - "Bis hierher deployen": in der Commit-Liste einen Commit wählen und genau diesen Stand live stellen. [erledigt: Knopf und Kontextmenü in `DetailViews.swift`, mit Rückfrage]

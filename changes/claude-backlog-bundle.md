@@ -1,0 +1,1 @@
+- iPhone: a deploy that did not start because you were offline is named once when the network is back. "Database migrations" in the risk text now also names the tables the migration touches.

@@ -74,6 +74,9 @@ k="$(kinds '{"files":[{"filename":"db/migrations/3_x.sql","patch":"@@\n+ALTER TA
 has "841: NOT NULL without a default is destructive" "$k" destructive
 k="$(kinds '{"files":[{"filename":"db/migrations/3_x.sql","patch":"@@\n+ALTER TABLE t ADD COLUMN c int NOT NULL DEFAULT 0;"}]}')"
 hasnt "841: NOT NULL with a default is not" "$k" destructive
+mt() { ( DEPLOYS_LIB=1 . ./deploys; jq -r "$RISK_DEF"' risk | .reasons[] | select(.kind == "migrations") | .text' ) <<<"$1"; }
+expect "migration text names the tables" "$(mt '{"files":[{"filename":"db/migrations/4_x.sql","patch":"@@\n+CREATE TABLE IF NOT EXISTS \"public\".\"orders\" (id int);\n+-- DROP TABLE hidden;\n+ALTER TABLE users ADD COLUMN c int;"}]}')" "database migrations: db/migrations/4_x.sql (tables: orders, users)"
+expect "migration text without a patch stays as it was" "$(mt '{"files":[{"filename":"db/migrations/4_x.sql"}]}')" "database migrations: db/migrations/4_x.sql"
 k="$(kinds '{"files":[{"filename":".github/workflows/ship.yml","patch":"@@\n+      - run: npx vercel deploy --prod"}]}')"
 has "844: a workflow step with vercel --prod" "$k" selfdeploy
 k="$(kinds '{"files":[{"filename":".github/workflows/ship.yml","patch":"@@\n+      - run: curl -X POST https://api.render.com/deploy/srv-x?key=y"}]}')"
