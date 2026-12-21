@@ -95,6 +95,22 @@ When the audit log cannot be written (a full disk, a broken file), changes stop 
 its record could not be shown later, so the app fails closed. Cancelling a build still works, since stopping is always
 safe. Device management cannot lift this, because a managed value only tightens.
 
+## Profiles (templates)
+
+`deploys policy template <name>` prints a `deploy-center.json` to start from; it writes nothing. Edit it for your team.
+
+| Profile | For | What it sets |
+| --- | --- | --- |
+| `small` | one person or a tiny team | no approvals, weekdays 08:00 to 18:00, rollback allowed |
+| `agency` | a studio with several clients | one approval valid 72 hours, weekdays 09:00 to 17:00, per-project overrides, a limit for bulk deploys, groups |
+| `regulated` | a team that has to show who approved what | one approval valid 24 hours, changes-requested blocks, stale approvals dismissed, a ticket required, Monday to Thursday 09:00 to 16:00, a year-end freeze, restricted iPhone hours |
+
+`deploys team init --strict` prints `regulated`. The values are examples: check the dates of the freeze and the time zone
+before you use one.
+
+Profiles are recommendations, not a certification. Using one does not make a team compliant with any standard, and
+Deploy Center does not certify anyone (see [COMPLIANCE.md](COMPLIANCE.md)).
+
 ## On the Mac
 
 ```bash

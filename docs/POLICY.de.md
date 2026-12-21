@@ -96,6 +96,22 @@ Deploy ohne seinen Eintrag ließe sich später nicht belegen, also schließt die
 geht weiterhin, denn Anhalten ist immer sicher. Die Geräteverwaltung kann das nicht aufheben, denn ein verwalteter Wert
 verschärft nur.
 
+## Profile (Vorlagen)
+
+`deploys policy template <name>` gibt eine `deploy-center.json` als Start aus; es schreibt nichts. Passe sie für dein Team an.
+
+| Profil | Für | Was es setzt |
+| --- | --- | --- |
+| `small` | eine Person oder ein kleines Team | keine Freigaben, Werktage 08:00 bis 18:00, Rollback erlaubt |
+| `agency` | ein Studio mit mehreren Kunden | eine Freigabe, 72 Stunden gültig, Werktage 09:00 bis 17:00, Ausnahmen je Projekt, Grenze für Sammel-Deploys, Gruppen |
+| `regulated` | ein Team, das zeigen muss, wer was freigegeben hat | eine Freigabe, 24 Stunden gültig, „Änderungen angefordert“ blockiert, veraltete Freigaben verfallen, Ticket nötig, Montag bis Donnerstag 09:00 bis 16:00, Freeze zum Jahreswechsel, eingeschränkte iPhone-Zeiten |
+
+`deploys team init --strict` gibt `regulated` aus. Die Werte sind Beispiele: Prüfe Freeze-Daten und Zeitzone, bevor du eine
+Vorlage benutzt.
+
+Profile sind Empfehlungen, keine Zertifizierung. Wer eines benutzt, wird dadurch nicht konform zu einer Norm, und Deploy
+Center zertifiziert niemanden (siehe [COMPLIANCE.de.md](COMPLIANCE.de.md)).
+
 ## Am Mac
 
 ```bash
