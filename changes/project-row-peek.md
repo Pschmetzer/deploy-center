@@ -1,0 +1,1 @@
+- iPhone: a long press on a project row now shows a short preview (branch, waiting commits) above the menu. [dc-task:1878539597]

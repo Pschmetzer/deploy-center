@@ -703,7 +703,7 @@ struct ProjectList: View {
         Row(p: p, running: store.running[p.key], sameAs: same[p.key], stale: store.stale.contains(p.provider),
             hiddenUntil: hidden[p.key], density: density, showHost: Set(store.projects.map(\.provider)).count > 1, pinned: pins.contains(p.key))
             .offset(x: nudged == p.key ? -44 : 0).tag(p.key)
-            .contextMenu { menu(p) }
+            .contextMenu { menu(p) } preview: { ProjectPeek(p: p) }
             .swipeActions(edge: .leading) {
                 Button { swipeUsed(); togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }
                     .tint(Color.warningText)
