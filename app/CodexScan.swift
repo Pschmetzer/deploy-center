@@ -134,8 +134,8 @@ struct CodexScanSettings: View {
 
     private var hint: String {
         installed
-            ? L("OpenAI Codex reads the commits since the last scan (the first time the whole repo) and lists bugs. Read-only: nothing is fixed, merged or deployed. In the terminal: deploys codex.",
-                "OpenAI Codex liest die Commits seit der letzten Prüfung (beim ersten Mal das ganze Repo) und listet Bugs. Nur lesend: nichts wird repariert, gemergt oder deployt. Im Terminal: deploys codex.")
+            ? L("OpenAI Codex reads the commits since the last scan (the first time the whole repo) and lists bugs. The scan only reads; Fix all in the Info Center fixes the findings. In the terminal: deploys codex.",
+                "OpenAI Codex liest die Commits seit der letzten Prüfung (beim ersten Mal das ganze Repo) und listet Bugs. Die Prüfung liest nur; „Alles beheben“ im Info-Center behebt die Funde. Im Terminal: deploys codex.")
             : L("Codex is not installed. In the terminal: npm i -g @openai/codex, then run codex once and sign in.",
                 "Codex ist nicht installiert. Im Terminal: npm i -g @openai/codex, dann einmal codex starten und anmelden.")
     }

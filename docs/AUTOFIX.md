@@ -144,6 +144,10 @@ branch is `claude/autofix-<repo>-<sha7>-codex<n>`, the PR is titled `autofix(<re
 Only repos whose `origin` is on GitHub. A finding counts against no cap of failed builds and is not held back by
 one: each call hands it over, and `codex-fixes.json` in the config folder keeps what went out.
 
+All open findings at once: `deploys codex fix-all`, or **Fix all** in the Info Center. It always runs on this Mac, one
+repo after the other, and opens one PR per repo; `deploys codex fix-all status` shows how each finding ended. Leaked
+keys are not part of it: a commit cannot take a key back, it has to be replaced where it was issued.
+
 ## One failure now: `--only`
 
 ```bash

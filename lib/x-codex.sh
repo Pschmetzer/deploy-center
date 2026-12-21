@@ -4,6 +4,7 @@
 #   deploys codex [--only <repo>] [--full] [--dry-run] [--json] [--no-notify]   scan the repos (new commits only)
 #   deploys codex last [--json] [--repo <name>] [--severity high|medium|low]    the newest saved result, findings numbered
 #   deploys codex fix <n> [--preview]                                           hand finding <n> to autofix (a fix PR)
+#   deploys codex fix-all ...                                                   all open findings (lib/x-codexfixall.sh)
 #   deploys codex schedule on [HH:MM] | off | status [--json]                   every day (launchd, 06:00 by default)
 #
 # Which repos: the same list as `deploys repos` (repos.json, see lib/repos.sh). Per repo: `git fetch origin`, then the
@@ -27,7 +28,7 @@
 # Sourced by deploys; uses CONFIG_DIR, die, die_usage, require_write, atomic_write, af_notify, af_routine, af_mask,
 # af_fire, af_engine, af_lock, af_state, af_save, af_local_start, af_local_update, job_unlock, job_on, job_off,
 # job_plist, repos_list, repos_git, repos_default, lg_check and with_timeout.
-# x-command: codex | OpenAI Codex reads the new commits of each repo and lists bugs (read-only; nothing is fixed) | deploys codex [--only <repo>] [--full] [--dry-run] [--json] | last [--repo <name>] [--severity <s>] | fix <n> [--preview] | schedule on [HH:MM]|off|status
+# x-command: codex | OpenAI Codex reads the new commits of each repo and lists bugs (read-only; nothing is fixed) | deploys codex [--only <repo>] [--full] [--dry-run] [--json] | last [--repo <name>] [--severity <s>] | fix <n> [--preview] | fix-all [--only <repo>]|status|stop|auto on|off | schedule on [HH:MM]|off|status
 
 CODEX_LABEL="app.deploycenter.codex"
 
@@ -353,6 +354,7 @@ x_codex_main() {
     schedule) shift; codex_scan_schedule "$@"; return ;;
     last) shift; codex_scan_last "$@"; return ;;
     fix) shift; codex_scan_fix "$@"; return ;;
+    fix-all) shift; codex_fix_all "$@"; return ;;
   esac
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -362,7 +364,7 @@ x_codex_main() {
       --json) json=1 ;;
       --no-notify) notify=0 ;;
       --scheduled) scheduled=1 ;;
-      *) die_usage "Unknown option $1. Usage: deploys codex [--only <repo>] [--full] [--dry-run] [--json] [--no-notify] | last [--json] | fix <n> [--preview] | schedule on [HH:MM]|off|status" ;;
+      *) die_usage "Unknown option $1. Usage: deploys codex [--only <repo>] [--full] [--dry-run] [--json] [--no-notify] | last [--json] | fix <n> [--preview] | fix-all | schedule on [HH:MM]|off|status" ;;
     esac
     shift
   done
@@ -408,4 +410,6 @@ x_codex_main() {
     fi
   fi
   if [ "${json:-0}" = 1 ]; then jq "$CODEX_JQ_NUMBER codex_number" <<<"$res"; else codex_scan_text <<<"$res"; fi
+  # `codex fix-all auto on`: what the scheduled scan found is fixed right away.
+  if [ "$scheduled" = 1 ] && [ "$dry" = 0 ] && cfa_auto && ! cfa_running; then cfa_start "" 1; fi
 }

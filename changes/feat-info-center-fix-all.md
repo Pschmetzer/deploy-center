@@ -1,0 +1,2 @@
+- `deploys codex fix-all` and **Fix all** in the Info Center: scans the new commits, then Claude on this Mac works through every open Codex finding, one fix PR per repo; optionally after every scheduled scan (off until you turn it on).
+- The Info Center and `deploys overview` show all Codex findings still open since a repo's last full scan, not only those of the newest scan, and leave out what a merged fix or a check by Claude settled.

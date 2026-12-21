@@ -1,6 +1,6 @@
 // Deploy Center — Info Center: per repo what the checks found (Codex, OSV-Scanner, gitleaks, Semgrep) and which fix
 // pull requests followed. All the joining is in `deploys overview --json` (lib/x-overview.sh); this window only shows
-// it, reads again every five minutes and starts nothing.
+// it and reads again every five minutes. The only thing it starts is the "Fix all" bar (CodexFixAll.swift).
 
 import SwiftUI
 
@@ -64,6 +64,8 @@ struct InfoCenterView: View {
     var body: some View {
         VStack(spacing: 0) {
             summary.padding(10)
+            CodexFixAllBar(open: (data?.repos ?? []).reduce(0) { $0 + ($1.codex?.findings?.count ?? 0) }) { await reload() }
+                .padding([.horizontal, .bottom], 10)
             Divider()
             HSplitView {
                 List(repos, selection: $selected) { row($0) }
