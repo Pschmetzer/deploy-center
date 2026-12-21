@@ -19,4 +19,9 @@ expect "sim --bogus-flag exits 2" "$(rc ./deploys sim --bogus-flag)" 2
 expect "sim status --bogus exits 2" "$(rc ./deploys sim status --bogus)" 2
 expect "sim bogus exits 2" "$(rc ./deploys sim bogus)" 2
 
+# disk map: the atime of a file over 2 GB comes from GNU stat first (GNU `stat -f` printed file-system lines and broke the rows)
+mkdir -p "$tmp/mh"; truncate -s 3G "$tmp/mh/big.bin" 2>/dev/null && touch -a -d @1700000000 "$tmp/mh/big.bin"
+big="$(HOME="$tmp/mh" DEPLOYS_DISK_MAP_ROOTS="$tmp/mh" DEPLOYS_LIB=1 bash -c '. ./deploys; . lib/diskmap.sh; disk_map_measure' 2>/dev/null | jq -c '[.bigFiles[] | {atime, p: (.path | split("/") | last)}]')"
+expect "disk map: a file over 2 GB is one row with its atime" "$big" '[{"atime":1700000000,"p":"big.bin"}]'
+
 echo; [ "$fails" = 0 ] && echo "cli r54 tests: all ok" || { echo "cli r54 tests: $fails failed"; exit 1; }
