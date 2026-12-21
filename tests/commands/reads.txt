@@ -229,6 +229,7 @@ review-queue
 revive
 risk
 rollback-prs
+route-check
 rules
 runtimes
 savings-card
