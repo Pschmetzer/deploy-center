@@ -438,6 +438,8 @@ tests/cli-r52-tests.sh deploys
 tests/cli-r52-tests.sh lib/*
 tests/cli-r53-tests.sh deploys
 tests/cli-r53-tests.sh lib/*
+tests/cli-r54-tests.sh deploys
+tests/cli-r54-tests.sh lib/*
 tests/state-tests.sh deploys
 tests/state-tests.sh lib/x-state.sh
 tests/state-tests.sh integrations/claude-code/*

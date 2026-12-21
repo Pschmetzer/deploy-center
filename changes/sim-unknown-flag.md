@@ -1,0 +1,1 @@
+- `deploys sim` with an unknown switch or subcommand now exits 2 (usage) even where Xcode is missing; before, it said "xcrun not found" with exit 1.

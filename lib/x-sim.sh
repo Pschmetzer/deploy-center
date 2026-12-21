@@ -142,6 +142,7 @@ x_sim_main() {
     esac
     shift
   done
+  case "$sub" in status|ensure|test) ;; *) die_usage "Usage: deploys sim status|ensure|test [--json] [--yes] [--ipad] [--repo <dir>]" ;; esac
   command -v xcrun >/dev/null 2>&1 || die "xcrun not found: this needs Xcode on a Mac."
   case "$sub" in
     status) if [ "${json:-0}" = 1 ]; then sim_read | jq .; else sim_read | sim_print; fi ;;
