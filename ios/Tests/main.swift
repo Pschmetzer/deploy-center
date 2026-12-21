@@ -1346,6 +1346,7 @@ do {
     let ls = FeedWords.lines(feed!, hideNames: false, now: now)
     check(ls.first?.tone == .alert && ls.first?.text.contains("Friday afternoon") == true, "feed: the freeze comes first")
     check(ls.contains { $0.text.contains("3 deploys today, 1 failed") } && ls.contains { $0.text.contains("team-web") } && ls.contains { $0.text.contains("shop.example.com") && $0.text.contains("12") }, "feed: deploys, on call, expiring domain")
+    check(!feed!.deploysAlarm && ls.first { $0.text.contains("deploys today") }?.tone == .warning, "feed: 1 of 3 failed stays a warning")
     check(ls.contains { $0.text.contains("2 possible secrets") } && ls.contains { $0.text.contains("1 Claude session waits") } && ls.contains { $0.text.contains("$36") }, "feed: secrets, Claude, savings")
     let hidden = FeedWords.lines(feed!, hideNames: true, now: now)
     check(!hidden.contains { $0.text.contains("team-web") || $0.text.contains("shop.example.com") } && hidden.contains { $0.text.contains("Certificate") }, "feed: names are left out when hidden")

@@ -1,0 +1,1 @@
+- The iPhone card now shows today's deploys as an alarm (red, warning icon) when half or more of at least 4 failed, as the Mac already did.

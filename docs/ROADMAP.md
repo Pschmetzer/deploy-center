@@ -3254,9 +3254,9 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 
 ## Sonstiges (Tests, CI, Skripte, Produkt)
 
-- "273 deploys today (210 failed)": 77 % Fehler ist ein Alarm, steht aber als graue Nebenzeile.
+- "273 deploys today (210 failed)": 77 % Fehler ist ein Alarm, steht aber als graue Nebenzeile. [erledigt: Mac `HeaderRules.failureAlarm`, iPhone `PhoneFeed.deploysAlarm` (Ton „alert“)] [dc-task:1700672106]
 - Platten-Pille nur bei wenig freiem Platz zeigen (unter 50 GB).
-- "Awake: Unlimited" nur bei Abweichung vom Standard anzeigen. [erledigt: `HeaderRules.awakePillVisible`, Pille nur bei aktivem Wachhalten]
+- "Awake: Unlimited" nur bei Abweichung vom Standard anzeigen. [erledigt: `HeaderRules.awakePillVisible`, Pille nur bei aktivem Wachhalten] [dc-task:2867859417]
 - "Claude: 21 done, ready to archive" braucht den Knopf "Alle 21 archivieren" (mit Rückfrage). [erledigt: Knopf "Alle N archivieren" mit Rückfrage, app/DesktopSessionsBadge.swift] [dc-task:4022530581]
 - Mac-Pille zusätzlich mit Last und RAM-Druck.
 - "Builds, 7 days $7.11" ist abgeschnitten. Betrag fest anzeigen, Text kürzen. [erledigt: Betrag `fixedSize`, Text `lineLimit(1)` in `MainWindow.swift`]
