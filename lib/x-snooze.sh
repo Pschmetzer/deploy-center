@@ -83,8 +83,10 @@ x_snooze_main() {
   if [ -z "$p" ]; then snooze_list; return 0; fi
   if [ "$undo" = 1 ]; then
     [ -z "$dur" ] || die_usage "Usage: deploys snooze <project> --undo"
+    local was=""; jq -e --arg p "$p" 'has($p)' <<<"$(snooze_live)" >/dev/null 2>&1 && was=1
     snooze_write "$p" "" || die "Could not write $(snooze_file)"
-    echo "$p is counted again"; return 0
+    if [ -n "$was" ]; then echo "$p is counted again"; else echo "$p was not snoozed."; fi
+    return 0
   fi
   now="$(snooze_now)"
   if [ -n "$at" ]; then
