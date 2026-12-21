@@ -820,6 +820,8 @@ Beispiele für Skripte: [deploys in Skripten benutzen: Exit-Codes und JSON](http
 | `DEPLOYS_NO_SHIP` | `1`: ein Start schreibt keine Pull-Request-Liste ins Journal (`deploys shipped`) |
 | `DEPLOYS_MERGES_TTL`, `DEPLOYS_MERGES_PAUSE`, `DEPLOYS_MERGES_NO_CHECKOUTS` | `deploys merges`: Sekunden, bevor die heutige Zahl neu gefragt wird (900), Sekunden zwischen zwei Aufrufen (2), `1`, um die lokalen Checkouts aus den Besitzern wegzulassen |
 | `DEPLOYS_MCP_ALLOW_DEPLOY`, `DEPLOYS_MCP_ALLOW_PROJECTS` | Der MCP-Server (`integrations/mcp`), nicht die CLI: was ein Agent deployen darf (siehe seine README). `deploys mcp-policy` engt es für jeden Client ein |
+| `DEPLOYS_DISK_FIND_SECS` | Sekunden, die die Disk-Befehle für die Prüfung eines Ordners haben (Standard 20): ein Ordner, der nicht rechtzeitig beurteilt werden kann, gilt als in Benutzung und wird nicht gelöscht |
+| `DEPLOYS_PERF_CACHE_SECS` | Sekunden, die `perf status --json` seine letzte Antwort wiederverwendet (Standard 5, 0 in Testläufen; 0 schaltet den Zwischenspeicher ab) |
 | `DEPLOYS_CHROME_DIR` | der Chrome-Ordner, aus dem `deploys logins` Namen und Ablaufzeiten der Cookies liest (Standard `~/Library/Application Support/Google/Chrome`). |
 | `DEPLOYS_JOURNAL` | die Journal-Datei der Deploys (Standard: die der App, unter Linux im Konfigordner) |
 | `DEPLOYS_NOTIFY` | `0`: keine macOS-Mitteilungen von Autofix und Guard |
