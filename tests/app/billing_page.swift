@@ -17,6 +17,13 @@ func suite_billing_page() {
     expect("two different amounts are no answer", BillingPage.credit("$177.51\nCredits\n$0.00\nInvoices", service: "anthropic") == nil, true)
     expect("a page without credit", BillingPage.credit("Sign in\nContinue with Google", service: "anthropic") == nil, true)
 
+    let key = "sk-ant-api03-" + String(repeating: "aB3_-", count: 19)
+    expect("a new key", BillingPage.newKey("Save your key\n\(key)\nCopy") == key, true)
+    expect("shown twice is one key", BillingPage.newKey("\(key)\n\(key)") == key, true)
+    expect("a shortened key", BillingPage.newKey("sk-ant-api03-abc...wxyz") == nil && BillingPage.newKey(key + "...") == nil, true)
+    expect("two keys are no answer", BillingPage.newKey("\(key)\n\(key)x") == nil, true)
+    expect("an admin key is not taken", BillingPage.newKey(key.replacingOccurrences(of: "api03", with: "admin01")) == nil, true)
+
     expect("label above", BillingPage.credit("Credit balance\n$12.30\nAdd credits", service: "openai") == m(12.3), true)
     expect("label in front", BillingPage.credit("Balance: $4.05", service: "dataforseo") == m(4.05), true)
     expect("a limit is no credit", BillingPage.credit("Credit limit\n$100.00\nCredits used\n$7.00", service: "openai") == nil, true)

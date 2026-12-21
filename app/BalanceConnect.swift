@@ -2,6 +2,8 @@
 // that the app opens that page hidden every hour and takes the amount from it. Every account has its own cookie store, so two
 // accounts of one service do not mix. Only the amount leaves the page (`deploys balances set <id> --read`); nothing is clicked,
 // typed or bought. An amount that is not beyond doubt is not taken over.
+// "Get a new key": you create the key on the Anthropic page yourself; the app sees it there once, asks, and hands it to
+// `deploys balances key` over stdin. It is never shown, logged or kept.
 
 import SwiftUI
 import WebKit
@@ -54,6 +56,16 @@ enum BillingPage {
         }
         guard let first = found.first, found.allSatisfy({ $0 == first }) else { return nil }
         return first
+    }
+
+    /// Where Anthropic keys are created.
+    static let keys = URL(string: "https://platform.claude.com/keys/api-keys")!
+
+    /// The complete API key a page shows right after it was created; nil for shortened ones, admin keys and more than one. Pure.
+    static func newKey(_ text: String) -> String? {
+        guard let re = try? NSRegularExpression(pattern: #"(?<![A-Za-z0-9_-])sk-ant-api[0-9]{2}-[A-Za-z0-9_-]{60,200}(?![A-Za-z0-9_.…*•-])"#) else { return nil }
+        let found = Set(re.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { Range($0.range, in: text).map { String(text[$0]) } })
+        return found.count == 1 ? found.first : nil
     }
 
     /// Whether an address is a sign-in page, not the service itself. Pure.
@@ -115,22 +127,15 @@ enum BillingPage {
     /// Opens the billing page with the account's own cookies and waits until it shows the credit; you sign in yourself.
     func connect(_ e: BalanceEntry) async {
         guard let url = e.billing, !waiting.contains(e.id) else { return }
-        if stores[e.id] == nil, pending[e.id] == nil { pending[e.id] = UUID().uuidString }
-        guard let store = store(e.id) else { return }
+        guard let tab = open(url, e.id) else { return }
         waiting.insert(e.id); defer { waiting.remove(e.id) }
         let browser = AppBrowser.shared
-        let key = AppBrowser.balanceKey + e.id
-        let tab = browser.newTab(url, store: store, key: key)
-        browser.open()
         var last: BillingPage.Money?, same = 0, elsewhere = 0
         for _ in 0..<600 {   // 20 minutes; closing the tab ends it
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             guard browser.tabs.contains(where: { $0.id == tab.id }) else { return }
             guard BillingPage.matches(tab.web.url, url, service: e.service) else {
-                // Signed in, but the service opened its start page: go to the billing page once.
-                let home = tab.web.url?.host == url.host && !BillingPage.isSignIn(tab.web.url?.path ?? "") && !tab.web.isLoading
-                elsewhere = home ? elsewhere + 1 : min(elsewhere, 4)
-                if elsewhere == 5 { tab.web.load(URLRequest(url: url)) }
+                Self.lead(tab.web, to: url, &elsewhere)
                 continue
             }
             let m = await Self.read(tab.web, e.service)
@@ -144,6 +149,58 @@ enum BillingPage {
             }
         }
         problems[e.id] = .unreadable
+    }
+
+    /// A tab with the account's own cookies.
+    private func open(_ url: URL, _ id: String) -> BrowserTab? {
+        if stores[id] == nil, pending[id] == nil { pending[id] = UUID().uuidString }
+        guard let store = store(id) else { return nil }
+        let tab = AppBrowser.shared.newTab(url, store: store, key: AppBrowser.balanceKey + id)
+        AppBrowser.shared.open()
+        return tab
+    }
+
+    /// Signed in, but the service opened its start page: go to the wanted page once.
+    private static func lead(_ web: WKWebView, to url: URL, _ elsewhere: inout Int) {
+        let home = web.url?.host == url.host && !BillingPage.isSignIn(web.url?.path ?? "") && !web.isLoading
+        elsewhere = home ? elsewhere + 1 : min(elsewhere, 4)
+        if elsewhere == 5 { web.load(URLRequest(url: url)) }
+    }
+
+    /// Opens the page for keys, waits until you created one there, asks, and saves it for the project at Vercel. What to tell; nil: called off.
+    func takeKey(_ e: BalanceEntry, project: String) async -> (text: String, bad: Bool)? {
+        guard e.service == "anthropic", !waiting.contains(e.id), let tab = open(BillingPage.keys, e.id) else { return nil }
+        waiting.insert(e.id); defer { waiting.remove(e.id) }
+        let js = "return [document.body ? document.body.innerText : '', ...Array.from(document.querySelectorAll('input, textarea'), x => x.value)].join('\\n').slice(0, 60000)"
+        var elsewhere = 0
+        for _ in 0..<600 {   // 20 minutes; closing the tab ends it
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard AppBrowser.shared.tabs.contains(where: { $0.id == tab.id }) else { return nil }
+            guard let at = tab.web.url, at.scheme == "https", at.host == BillingPage.keys.host, !BillingPage.isSignIn(at.path) else { continue }
+            if at.path != BillingPage.keys.path { Self.lead(tab.web, to: BillingPage.keys, &elsewhere) }
+            guard let text = (try? await tab.web.callAsyncJavaScript(js, contentWorld: .defaultClient)) as? String,
+                  let key = BillingPage.newKey(text) else { continue }
+            let a = NSAlert()
+            a.messageText = L("Save the new key for \(Demo.mask(project)) at Vercel?", "Den neuen Key für \(Demo.mask(project)) bei Vercel sichern?")
+            a.informativeText = L("It replaces the key the project uses now, from its next deploy on. You start the deploy.",
+                                  "Er ersetzt den Key, den das Projekt jetzt nutzt, ab dem nächsten Deploy. Den startest du.")
+            a.addButton(withTitle: L("Save", "Sichern")); a.addButton(withTitle: L("Cancel", "Abbrechen"))
+            guard a.runModal() == .alertFirstButtonReturn else { return nil }
+            do {
+                _ = try await Tool.run(["balances", "key", e.id, project, "--json"], stdin: key, timeout: 120)
+            } catch {
+                return (LogTools.maskSecrets(error.localizedDescription) + L(" The key is still on the page: copy it before you close it.", " Der Key steht noch auf der Seite: Kopiere ihn, bevor du sie schließt."), true)
+            }
+            saved += 1
+            AppBrowser.shared.close(tab.id)
+            if stores[e.id] == nil { Task { await connect(e) } }   // signed in already: the amount comes with it
+            return (Self.keySaved(project), false)
+        }
+        return (L("No new key was seen on the page. Copy it there and enter it here.", "Auf der Seite war kein neuer Key zu sehen. Kopiere ihn dort und trage ihn hier ein."), true)
+    }
+
+    static func keySaved(_ project: String) -> String {
+        L("The key is saved for \(Demo.mask(project)). It counts from the next deploy on, which you start.", "Der Key ist für \(Demo.mask(project)) gespeichert. Er gilt ab dem nächsten Deploy, den du startest.")
     }
 
     /// Forgets the sign-in: the account's cookies are deleted, the last amount stays.

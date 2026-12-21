@@ -139,7 +139,7 @@ struct BalancesCard: View {
     }
 
     private func connectionText(_ id: String) -> (text: String, bad: Bool)? {
-        if connect.waiting.contains(id) { return (L("Sign in in the browser window; the amount then appears here.", "Melde dich im Browser-Fenster an, dann erscheint der Betrag hier."), false) }
+        if connect.waiting.contains(id) { return (L("Waiting for you in the browser window", "Wartet auf dich im Browser-Fenster"), false) }
         switch connect.problems[id] {
         case .signedOut: return (L("Signed out: connect again", "Abgemeldet: neu verbinden"), true)
         case .unreadable: return (L("No clear amount found on the billing page: please enter it", "Auf der Abrechnungsseite war kein eindeutiger Betrag: bitte selbst eintragen"), true)
@@ -155,6 +155,13 @@ struct BalancesCard: View {
     private func keyRow(_ e: BalanceEntry) -> some View {
         HStack {
             Picker(L("Project", "Projekt"), selection: $project) { ForEach(projects(e), id: \.self) { Text(Demo.mask($0)).tag($0) } }.fixedSize()
+            if e.service == "anthropic" {
+                Button(L("Get a new key…", "Neuen Key holen…")) {
+                    let p = project
+                    Task { if let r = await connect.takeKey(e, project: p) { note = r; if !r.bad { keyFor = nil } } }
+                }.disabled(busy || project.isEmpty || connect.waiting.contains(e.id))
+                    .help(L("Opens the Anthropic page: create a key there and it is taken over", "Öffnet die Anthropic-Seite: Erstelle dort einen Key, er wird übernommen"))
+            }
             SecureField(L("New key", "Neuer Key"), text: $key, prompt: Text(L("New key", "Neuer Key"))).labelsHidden().textFieldStyle(.roundedBorder)
             Button(L("Save at Vercel", "Bei Vercel sichern")) { Task { await saveKey(e) } }.disabled(busy || key.isEmpty || project.isEmpty)
             Button(L("Cancel", "Abbrechen")) { key = ""; keyFor = nil }
@@ -166,7 +173,7 @@ struct BalancesCard: View {
         do {
             let d = try await Tool.run(["balances", "key", e.id, project, "--json"], stdin: key.trimmingCharacters(in: .whitespacesAndNewlines), timeout: 120)
             if let r = BalanceEntry.parse(d) { entries = r }
-            note = (L("The key is saved for \(Demo.mask(project)). It counts from the next deploy on, which you start.", "Der Key ist für \(Demo.mask(project)) gespeichert. Er gilt ab dem nächsten Deploy, den du startest."), false)
+            note = (BalanceConnect.keySaved(project), false)
             keyFor = nil
         } catch { note = (LogTools.maskSecrets(error.localizedDescription), true) }
         key = ""
