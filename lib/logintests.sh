@@ -52,11 +52,11 @@ tl_address() {
 
 tl_slug() { printf '%s' "$1" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9\n' '-' | sed 's/--*/-/g; s/^-//; s/-$//'; }
 
-tl_projects() {  # every project name the config knows, one per line
+tl_projects() {  # every project name the config knows, one per line: once each (also when two sources or platforms list it), none without a name
   {
-    if [ -s "$CONFIG_DIR/names.json" ]; then jq -r 'if type == "array" then .[] | .name // empty else empty end' "$CONFIG_DIR/names.json" 2>/dev/null || true; fi
-    if [ -s "$(tl_file)" ]; then jq -r '.[]? | .project // empty' "$(tl_file)" 2>/dev/null || true; fi
-  } | sort -u
+    if [ -s "$CONFIG_DIR/names.json" ]; then jq -r 'if type == "array" then .[] | (if type == "object" then .name else empty end) | strings else empty end' "$CONFIG_DIR/names.json" 2>/dev/null || true; fi
+    if [ -s "$(tl_file)" ]; then jq -r '.[]? | .project | strings' "$(tl_file)" 2>/dev/null || true; fi
+  } | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -E '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$' | awk '!seen[tolower($0)]++' | sort || true
 }
 
 tl_project_ok() { [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$ ]] && tl_projects | grep -qxF "$1"; }

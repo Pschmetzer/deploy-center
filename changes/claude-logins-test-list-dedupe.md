@@ -1,0 +1,1 @@
+- `deploys logins test list`: a project that two sources name shows once, and an entry without a name is left out.
