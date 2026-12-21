@@ -222,7 +222,7 @@ does not make a copied key useless.
 | `daily` | `deploy-changed --yes` once a day | `deploys schedule off` |
 | `prepare` | gets a deploy ready every morning; starts only when set up with `--yes` | `deploys prepare off` |
 | `autoship` | deploys the projects and commit patterns set in `autoship.json` | `deploys autoship off` |
-| `speed` | parallel PR rounds, then deploy and autofix | `deploys speed off` |
+| `speed` | parallel PR rounds, then autofix (a deploy only after set deploy on) | `deploys speed off` |
 | `prs` | resolves conflicts and merges your pull requests every 5 minutes | `deploys prs schedule off` |
 | `autofix` | hands failed builds to your Claude routine (fix PRs) | `deploys autofix schedule off` |
 | `tasks` | sends your scheduled prompts to a Claude routine | `deploys tasks schedule off` |

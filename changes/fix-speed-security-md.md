@@ -1,0 +1,1 @@
+- SECURITY.md: speed mode is described as merge and autofix; it deploys only after set deploy on.
