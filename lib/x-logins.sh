@@ -7,6 +7,7 @@
 #   deploys logins open <id>              opens the login page in the browser; YOU sign in there, nobody types it for you
 #   deploys logins schedule on [hours]|off|status   runs watch by itself (default every 4 hours)
 #   deploys logins watch                  for a schedule: early warning (notification, exit 1) when a login is about to run out
+#   deploys logins test list|create <project>|--all|remove <project>|approve <project>   a test account per project (lib/logintests.sh)
 #   deploys logins mark <id>              you say "I am signed in there" (apps in a browser cannot be asked); starts the clock
 #
 # Entries: GitHub, each platform that is on, one Vercel app per project of names.json (https://<name>.vercel.app), plus
@@ -21,7 +22,11 @@
 # whether it worked and the visible text. ACCESS in the list: is a login stored in the keychain (yes, no, unknown: app closed).
 # request also takes an https address: a site not listed yet becomes an entry (proposed, by) without a login, which the person
 # stores in the window that opens; `discarded` there means never propose it again.
-# x-command: logins | where you are signed in (platforms and apps), open a login page, let a session ask for a sign-in; never shows a secret | deploys logins list|check|open|mark|watch|request|page|click|type [<id>|https://…] [--session NAME] [--json]
+# `logins test` makes and keeps a test account per project (lib/logintests.sh): the password only in the keychain, never shown.
+# x-command: logins | where you are signed in (platforms and apps), open a login page, let a session ask for a sign-in, test accounts per project; never shows a secret | deploys logins list|check|open|mark|watch|request|page|click|type [<id>|https://…] [--session NAME] [--json] | logins test list|create <project>|--all|remove <project>|approve <project>
+
+# shellcheck source=lib/logintests.sh
+if [ -f "${LIB_DIR:-}/logintests.sh" ]; then . "$LIB_DIR/logintests.sh"; fi
 
 logins_entries() {  # the entries as a JSON array of {id, label, kind, url, role, profile}
   local base="[]" p extra="[]" names="[]"
@@ -167,6 +172,7 @@ logins_session() {  # <request|page|click|type> <json 0|1> <session name> <id> [
 x_logins_main() {
   local sub="${1:-list}" js=0 id="" a who="" usage="Usage: deploys logins list|check|open|mark|watch|request|page|click|type [<id>] [--session NAME] [--json]" rows e url prof
   [ "$#" -eq 0 ] || shift
+  if [ "$sub" = test ]; then declare -F logins_test_main >/dev/null || die "logins test needs lib/logintests.sh next to deploys."; logins_test_main "$@"; return $?; fi
   case "$sub" in request|page|click|type)
     local args; args=()
     while [ "$#" -gt 0 ]; do

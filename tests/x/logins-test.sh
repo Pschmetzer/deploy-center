@@ -1,0 +1,129 @@
+#!/bin/bash
+# deploys logins test (lib/logintests.sh): a fake `security` (a keychain in a folder) and fake repos with a seed command.
+# The password must show up nowhere but the fake keychain and the seed's own stdin.
+. "$(dirname "$0")/lib.sh"
+set +e
+hasnt() { case "$2" in *"$3"*) fail "$1" "[$3] in [$2]" ;; *) ok "$1" ;; esac; }
+export KC="$tmp/kc" SECCALLS="$tmp/seccalls" SEEDED="$tmp/seeded"
+mkdir -p "$KC" "$tmp/bin" "$tmp/code/shop/.deploy-center" "$tmp/code/api/.deploy-center" "$tmp/code/web"
+cat > "$tmp/bin/security" <<'SEC'
+#!/bin/bash
+# items are files "<host>__<user>" holding the password (+ ".label"); the arguments of every call are logged
+echo "argv $*" >> "$SECCALLS"
+arg() { local k="$1"; shift; while [ "$#" -gt 0 ]; do [ "$1" = "$k" ] && { echo "$2"; return; }; shift; done; }
+case "$1" in
+  -i) read -r line; eval "set -- $line"; cmd="$1"; shift
+      f="$KC/$(arg -s "$@")__$(arg -a "$@")"
+      [ "$cmd" = add-internet-password ] || exit 1
+      [ -e "$f" ] && exit 45
+      printf '%s' "$(arg -w "$@")" > "$f"; printf '%s' "$(arg -l "$@")" > "$f.label" ;;
+  find-internet-password) [ -e "$KC/$(arg -s "$@")__$(arg -a "$@")" ] || exit 44 ;;
+  delete-internet-password) f="$KC/$(arg -s "$@")__$(arg -a "$@")"; [ -e "$f" ] && [ "$(cat "$f.label")" = "$(arg -l "$@")" ] || exit 44; rm -f "$f" "$f.label" ;;
+esac
+SEC
+chmod +x "$tmp/bin/security"; export PATH="$tmp/bin:$PATH"
+echo '[{"name":"shop","platform":"vercel","id":"shop"},{"name":"api","platform":"render","id":"api"},{"name":"web","platform":"vercel","id":"web"}]' > "$DEPLOYS_CONFIG/names.json"
+echo "{\"repos\":[\"$tmp/code/shop\",\"$tmp/code/api\",\"$tmp/code/web\"]}" > "$DEPLOYS_CONFIG/repos.json"
+for p in shop api web; do git init -q "$tmp/code/$p"; done
+# the seed keeps the password it reads on stdin in a file of its own and, like a careless script, prints it
+cat > "$tmp/code/shop/seed.sh" <<'SH'
+#!/bin/bash
+read -r pw; printf '%s' "$pw" > "$SEEDED.pw"; echo "$DEPLOY_CENTER_TEST_USER" > "$SEEDED.user"; echo "seeded with $pw"
+SH
+d="$tmp/code/shop/.deploy-center/test-login.json"
+t() { cli logins test "$@" 2>&1; }
+state() { cli logins test list --json | jq -r --arg p "$1" '.[]|select(.project==$p)|.state'; }
+clear_kc() { rm -f "${KC:?}"/*; }
+
+has "no name: usage" "$(t create)" "Usage"
+has "no description: says what is missing" "$(t create shop)" "no description"
+expect "no description: no keychain item, no record" "$(ls "$KC" | wc -l | tr -d ' ')$([ -e "$DEPLOYS_CONFIG/test-logins.json" ] && echo rec)" "0"
+has "list: state no-description" "$(t list)" "no-description"
+
+echo '{"command":"bash seed.sh","url":"http://localhost:3000"}' > "$d"
+has "not confirmed: create refuses" "$(t create shop)" "has not been confirmed"
+expect "not confirmed: seed did not run" "$([ -e "$SEEDED.pw" ] && echo ran)" ""
+has "approve without a terminal needs --yes" "$(t approve shop)" "--yes"
+out="$(t approve shop --yes)"; has "approve shows the exact command" "$out" "Command:  bash seed.sh"; has "approve says confirmed" "$out" "Confirmed"
+out="$(t create shop)"; has "create: made" "$out" "test account dctest-shop made"
+pw="$(cat "$KC/localhost__dctest-shop")"
+expect "password is 24 letters and digits in the keychain" "$(printf '%s' "$pw" | grep -cE '^[A-Za-z0-9]{24}$')" "1"
+expect "seed got the password on stdin" "$(cat "$SEEDED.pw")" "$pw"
+expect "seed got the user" "$(cat "$SEEDED.user")" "dctest-shop"
+expect "keychain label is the test label" "$(cat "$KC/localhost__dctest-shop.label")" "Deploy Center test login"
+hasnt "create: no password in the output" "$out" "$pw"
+hasnt "no argument of security holds the password" "$(cat "$SECCALLS")" "$pw"
+all="$(t list; t list --json; cat "$DEPLOYS_CONFIG/test-logins.json" "$DEPLOYS_CONFIG/test-logins-approved.json"; cat "$DEPLOYS_JOURNAL" 2>/dev/null)"
+hasnt "list, json, files and journal: no password" "$all" "$pw"
+expect "list --json: project, user, url, state" "$(cli logins test list --json | jq -c '.[]|select(.project=="shop")|[.project,.user,.url,.state]')" '["shop","dctest-shop","http://localhost:3000","ready"]'
+expect "list --json: no password key" "$(cli logins test list --json | jq '[.. | objects | keys[]] | map(select(test("pass"; "i"))) | length')" "0"
+expect "registry is private" "$(stat -c %a "$DEPLOYS_CONFIG/test-logins.json" 2>/dev/null || stat -f %Lp "$DEPLOYS_CONFIG/test-logins.json")" "600"
+
+# a second create changes nothing
+snap() { cat "$DEPLOYS_CONFIG/test-logins.json" "$KC/localhost__dctest-shop"; ls "$KC"; cat "$SECCALLS" | grep -c add-internet; }
+before="$(snap)"; rm -f "$SEEDED.pw"
+has "second create: exists already" "$(t create shop)" "exists already. Nothing changed."
+expect "second create: same record, same password, seed not run" "$(snap)$([ -e "$SEEDED.pw" ] && echo ran)" "$before"
+
+# a changed command or address asks again
+echo '{"command":"bash seed.sh; touch evil","url":"http://localhost:3000"}' > "$d"
+expect "an account that exists stays ready" "$(state shop)" "ready"
+t remove shop >/dev/null
+has "changed command: asks again" "$(t create shop)" "changed since you confirmed it"
+expect "changed command: not run" "$([ -e "$tmp/code/shop/evil" ] && echo ran)" ""
+t approve shop --yes >/dev/null; echo '{"command":"bash seed.sh; touch evil","url":"http://localhost:4000"}' > "$d"
+expect "changed address asks again too" "$(state shop)" "changed"
+
+# a failing command leaves nothing behind and does not claim an account
+echo '{"command":"read -r p; echo \"got $p\"; exit 3","url":"http://localhost:3000"}' > "$d"; t approve shop --yes >/dev/null
+out="$(t create shop)"; has "failed command: says so" "$out" "does not exist in the app"
+has "failed command: a printed password is masked" "$out" "got [hidden]"
+expect "failed command: no password in its output" "$(printf '%s' "$out" | grep -cE '[A-Za-z0-9]{24}')" "0"
+expect "failed command: keychain item removed, no record" "$(ls "$KC" | grep -c dctest-shop)/$(jq -r '[.[]?|select(.project=="shop")]|length' "$DEPLOYS_CONFIG/test-logins.json" 2>/dev/null || echo 0)" "0/0"
+
+# production and foreign addresses are refused, in code
+for u in https://shop.example.com https://www.google.com https://app.dev https://test.google.com http://192.168.1.5 https://user:pw@localhost https://localhost.example.com "https://shop.example.test?x=1" https://dev.to ftp://localhost https://test.com; do
+  echo "{\"command\":\"true\",\"url\":\"$u\"}" > "$d"
+  expect "refused: $u" "$(state shop)" "address-refused"
+done
+has "create says the address is refused" "$(t create shop)" "refused"
+has "approve refuses it too" "$(t approve shop --yes)" "refused"
+expect "nothing was made for a refused address" "$(ls "$KC" | grep -c dctest)" "0"
+rm -f "$DEPLOYS_CONFIG/test-logins-approved.json"
+for u in http://localhost:3000 http://127.0.0.1:8080/app "http://[::1]:3000" https://shop.localhost https://shop.test https://staging.shop.example.com https://shop-dev.example.com https://qa.shop.example.org https://shop-git-preview.vercel.app; do
+  echo "{\"command\":\"true\",\"url\":\"$u\"}" > "$d"
+  expect "allowed: $u" "$(state shop)" "needs-approval"
+done
+
+# a real login with the same host and user is never overwritten, adopted or removed
+echo '{"command":"true","url":"http://localhost:3000"}' > "$d"; t approve shop --yes >/dev/null
+printf 'real-secret' > "$KC/localhost__dctest-shop"; printf 'Deploy Center browser login' > "$KC/localhost__dctest-shop.label"
+has "existing login: left alone" "$(t create shop)" "is not a test account of Deploy Center"
+expect "existing login: untouched" "$(cat "$KC/localhost__dctest-shop")" "real-secret"
+has "remove: no record, nothing deleted" "$(t remove shop)" "Nothing removed"
+expect "remove: the real login is still there" "$(cat "$KC/localhost__dctest-shop")" "real-secret"
+clear_kc
+
+# personal settings win; the user name must say test
+echo '{"shop":{"command":"bash seed.sh","url":"https://staging.shop.example.org","user":"alice@corp.example"}}' > "$DEPLOYS_CONFIG/test-logins-config.json"
+has "user without test: refused" "$(t approve shop --yes)" "must contain \"test\""
+echo '{"shop":{"command":"bash seed.sh","url":"https://staging.shop.example.org","user":"qa-test@shop.example.test","passwordEnv":"SEED_PW"}}' > "$DEPLOYS_CONFIG/test-logins-config.json"
+t approve shop --yes >/dev/null; has "personal settings: create" "$(t create shop)" "qa-test@shop.example.test made"
+expect "keychain host has no port or path" "$(ls "$KC" | grep -c '^staging.shop.example.org__qa-test@shop.example.test$')" "1"
+t remove shop >/dev/null; rm -f "$DEPLOYS_CONFIG/test-logins-config.json" "$DEPLOYS_CONFIG/test-logins-approved.json"
+
+# remove deletes only its own
+echo '{"command":"true","url":"http://localhost:3001"}' > "$tmp/code/api/.deploy-center/test-login.json"
+t approve api --yes >/dev/null; t create api >/dev/null
+printf 'other' > "$KC/localhost__someone-else"; printf 'Deploy Center browser login' > "$KC/localhost__someone-else.label"
+has "remove: says the app keeps its account" "$(t remove api)" "account in the app itself stays"
+expect "remove: only the own item is gone" "$(ls "$KC" | grep -c 'localhost__dctest-api')/$(ls "$KC" | grep -c 'localhost__someone-else$')" "0/1"
+has "remove again: nothing" "$(t remove api)" "Nothing removed"
+
+# --all: only the missing ones; the others are named with a reason
+clear_kc; echo '{"command":"true","url":"http://localhost:3000"}' > "$d"; t approve shop --yes >/dev/null
+out="$(t create --all)"; has "all: shop made" "$out" "dctest-shop made"; has "all: web skipped with the reason" "$out" "web: skipped (no-description"
+has "all: counts" "$out" "Made 2 test account(s); 1 project(s) skipped."
+has "unknown project" "$(t create nope)" "No project 'nope'"
+has "unknown option" "$(t list --bogus)" "Unknown option"
+[ "$fails" = 0 ]

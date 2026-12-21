@@ -691,6 +691,27 @@ deploys deploy --help                   # the help lines of one command
 
 `deploys logins request <id> [/path]` asks you, in Deploy Center, to let it fill in a sign-in; `page <id> [/path]` reads a page of that app in the built-in browser, `click <id> <text>` and `type <id> <field> <text>` use it. The app has to run and asks you first ([SECURITY-MODEL.md](SECURITY-MODEL.md#what-it-will-not-do-on-its-own)). `--session NAME` is the name shown to you (default: the folder). `request` also takes an address (`https://shop.example.com`): a site not listed yet becomes an entry and the app asks you for its login once; what you discard is not proposed again. On sites chosen for the automatic sign-in nothing is asked. The column ACCESS in `deploys logins list` says whether a login is stored in the keychain: yes, no, or unknown while the app is closed. The addresses of your apps go into `~/.config/deploys/logins.json`.
 
+### Test logins
+
+`deploys logins test` makes a test account for each of your projects and keeps its password in the keychain, so nobody has to sign in to test.
+
+```bash
+deploys logins test list [--json]          # project, user name, address, state, date; never a password
+deploys logins test approve <project>      # read the repo's command once and confirm exactly that text (--yes without a terminal)
+deploys logins test create <project>|--all # user name + random password; the password goes into the keychain only
+deploys logins test remove <project>       # deletes this test account's keychain item and its line, nothing else
+```
+
+A project says how its account is made in `<checkout>/.deploy-center/test-login.json` or in `~/.config/deploys/test-logins-config.json` (yours wins):
+
+```json
+{"command": "npm run seed:test-user", "url": "http://localhost:3000"}
+```
+
+`command` runs in the checkout (`bash -c`) with the password as its first line on stdin; `passwordEnv` also puts it into that variable of this one process. `DEPLOY_CENTER_TEST_USER` and `DEPLOY_CENTER_TEST_URL` are set. Optional: `user` (must contain `test`), `path` (the checkout, in the personal file). A command runs only after `approve` of exactly this text, address and user name; a change asks again. Without a description `create` says what is missing and makes nothing. If the command fails, the keychain item is removed again. A login that already exists for that host and user is never overwritten or taken. States: `ready`, `missing` (can be created), `needs-approval`, `changed`, `no-description`, `address-refused`, `lost`.
+
+The address must be a test address: `localhost`, `127.0.0.1`, `[::1]`, `*.localhost`, `*.test`, or a name with `staging`, `dev`, `test`, `qa`, `sandbox` or `preview` as a part of its own (the ending, like `.dev`, does not count). Production addresses and other services are refused in code. Details: [SECURITY-MODEL.md](SECURITY-MODEL.md#what-it-will-not-do-on-its-own).
+
 
 ## Autoship: who may approve
 

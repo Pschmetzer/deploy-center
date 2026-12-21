@@ -671,6 +671,27 @@ deploys deploy --help   # die Hilfezeilen eines Befehls
 
 `deploys logins request <id> [/pfad]` bittet dich in Deploy Center, eine Anmeldung ausfüllen zu lassen; `page <id> [/pfad]` liest eine Seite dieser App im eingebauten Browser, `click <id> <text>` und `type <id> <feld> <text>` bedienen sie. Die App muss laufen und fragt dich vorher ([SECURITY-MODEL.de.md](SECURITY-MODEL.de.md#was-es-nicht-von-selbst-tut)). `--session NAME` ist der Name, den du siehst (Standard: der Ordner). `request` nimmt auch eine Adresse (`https://shop.example.com`): Eine noch nicht gelistete Seite wird ein Eintrag, und die App fragt dich einmal nach dem Zugang; was du verwirfst, wird nicht wieder vorgeschlagen. Auf Seiten, die für das automatische Anmelden ausgewählt sind, wird nichts gefragt. Die Spalte ACCESS in `deploys logins list` sagt, ob ein Zugang im Schlüsselbund liegt: yes, no oder unknown, solange die App zu ist. Die Adressen deiner Apps stehen in `~/.config/deploys/logins.json`.
 
+### Test-Logins
+
+`deploys logins test` legt für jedes deiner Projekte ein Testkonto an und hält dessen Passwort im Schlüsselbund, damit sich zum Testen niemand anmelden muss.
+
+```bash
+deploys logins test list [--json]          # Projekt, Benutzername, Adresse, Stand, Datum; nie ein Passwort
+deploys logins test approve <projekt>      # den Befehl des Repos einmal lesen und genau diesen Text bestätigen (--yes ohne Terminal)
+deploys logins test create <projekt>|--all # Benutzername + zufälliges Passwort; das Passwort kommt nur in den Schlüsselbund
+deploys logins test remove <projekt>       # löscht den Schlüsselbund-Eintrag dieses Testkontos und seine Zeile, sonst nichts
+```
+
+Ein Projekt sagt in `<checkout>/.deploy-center/test-login.json` oder in `~/.config/deploys/test-logins-config.json`, wie sein Konto entsteht (deine Datei gilt zuerst):
+
+```json
+{"command": "npm run seed:test-user", "url": "http://localhost:3000"}
+```
+
+`command` läuft im Checkout (`bash -c`); das Passwort steht als erste Zeile auf stdin, `passwordEnv` legt es zusätzlich in diese Variable nur dieses einen Prozesses. `DEPLOY_CENTER_TEST_USER` und `DEPLOY_CENTER_TEST_URL` sind gesetzt. Optional: `user` (muss `test` enthalten), `path` (der Checkout, in der persönlichen Datei). Ein Befehl läuft erst nach `approve` genau dieses Textes, dieser Adresse und dieses Benutzernamens; eine Änderung fragt neu. Ohne Beschreibung sagt `create`, was fehlt, und legt nichts an. Schlägt der Befehl fehl, wird der Schlüsselbund-Eintrag wieder gelöscht. Ein Login, den es für diesen Host und Benutzer schon gibt, wird nie überschrieben oder übernommen. Stände: `ready`, `missing` (kann angelegt werden), `needs-approval`, `changed`, `no-description`, `address-refused`, `lost`.
+
+Die Adresse muss eine Testadresse sein: `localhost`, `127.0.0.1`, `[::1]`, `*.localhost`, `*.test` oder ein Name mit `staging`, `dev`, `test`, `qa`, `sandbox` oder `preview` als eigenem Teil (die Endung, etwa `.dev`, zählt nicht). Produktionsadressen und fremde Dienste lehnt der Code ab. Einzelheiten: [SECURITY-MODEL.de.md](SECURITY-MODEL.de.md#was-es-nicht-von-selbst-tut).
+
 
 ## Autoship: wer freigeben darf
 
