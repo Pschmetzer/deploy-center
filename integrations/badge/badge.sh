@@ -1,5 +1,5 @@
 #!/bin/bash
-# badge.sh — one SVG status badge per project, e.g. "deployed | 2026-12-01 · 4 commits waiting".
+# badge.sh — one SVG status badge per project, e.g. "deploy | 2026-12-01 · 4 commits waiting".
 #
 #   integrations/badge/badge.sh [out-dir]              read every project through `deploys`
 #   integrations/badge/badge.sh [out-dir] list.json    read a saved list instead (- for stdin)
@@ -76,7 +76,7 @@ lines="$(echo "$list" | jq -r --argjson de "$de" '
 n=0 written=$'\n' stems=""
 while IFS=$'\t' read -r name text colour platform; do
   [ -n "$name" ] || continue
-  left="deployed"; [ "$de" = false ] || left="live"
+  left="deploy"   # the same word in English and German: "deployed" and "live" said different things for one state
   stem="$(printf '%s' "$name" | tr -c 'A-Za-z0-9._-' '_')"
   # Two projects that come out as the same file (a/b and a_b, or one name on two platforms):
   # the second one gets its platform in front, instead of overwriting the first.

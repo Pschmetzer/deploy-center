@@ -58,8 +58,8 @@ Copy [sublime/deploy-center.sublime-build](sublime/deploy-center.sublime-build) 
 (**Preferences → Browse Packages…**; `~/Library/Application Support/Sublime Text/Packages/User/` on a Mac,
 `~/.config/sublime-text/Packages/User/` on Linux). Pick **Tools → Build System → deploy-center**; **Build** (⌘B or
 Ctrl+B) shows the status, and **Build With…** (⇧⌘B or Ctrl+Shift+B) offers why it is not live, the build log and is
-HEAD live. They run in the first folder of the window and call `~/.local/bin/deploys-ide.sh`; if you put the wrapper
-elsewhere, change the paths in the file.
+HEAD live. They run in the first folder of the window and call `deploys-ide.sh` by name (like the Zed tasks), so
+`~/.local/bin` has to be on the PATH of your shell; if the wrapper is elsewhere, put its full path in the file.
 
 ## Helix
 

@@ -1,18 +1,18 @@
 {
-  "shell_cmd": "~/.local/bin/deploys-ide.sh status",
+  "shell_cmd": "deploys-ide.sh status",
   "working_dir": "$folder",
   "variants": [
     {
       "name": "Why is it not live",
-      "shell_cmd": "~/.local/bin/deploys-ide.sh why"
+      "shell_cmd": "deploys-ide.sh why"
     },
     {
       "name": "Build log",
-      "shell_cmd": "~/.local/bin/deploys-ide.sh logs"
+      "shell_cmd": "deploys-ide.sh logs"
     },
     {
       "name": "Is HEAD live",
-      "shell_cmd": "~/.local/bin/deploys-ide.sh is-live"
+      "shell_cmd": "deploys-ide.sh is-live"
     }
   ]
 }
