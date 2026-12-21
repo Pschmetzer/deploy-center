@@ -1,0 +1,1 @@
+- New: Settings → Costs starts with the credit of every service account (`deploys balances`): amount, expiry, the projects that spend it, sign in / top up, and an hourly check of the production logs that warns when a service refuses for lack of credit.

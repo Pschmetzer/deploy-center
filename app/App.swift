@@ -133,7 +133,7 @@ struct SettingsView: View {
                 AutoshipSettings(store: store).id("autoship"); GuardSettings(store: store).id("guard"); PRsSettingsSection().id("prs")
                 ConflictPilotCard(); MainCheckCard(); CompanionSyncCard(); SpeedSettings().id("speed"); EveningReportSettings().id("evening"); BackgroundJobsSettings().id("jobs")
             }
-            page(.costs) { _ in costsSection }
+            page(.costs) { _ in BalancesCard(); costsSection }
             page(.claude) { proxy in
                 ClaudeSettings { withCalmAnimation { proxy.scrollTo("autofix", anchor: .top) } }
                 DesktopSessionsSettings()

@@ -664,6 +664,8 @@ deploys deploy --help   # die Hilfezeilen eines Befehls
 ```
 `DEPLOYS_CLAUDE_HOME` (Standard `~/.claude`): der Claude-Code-Ordner, in den `deploys compact` neben den gespeicherten Konten schreibt.
 
+`deploys balances`: das Guthaben jedes Dienst-Kontos (Anthropic, OpenAI, Gemini, OpenRouter, DataForSEO), die Projekte, die es verbrauchen, und der Zustand. `scan` findet die Dienste über die Variablennamen deiner Vercel-Projekte; `set <id> --amount <n> --account <Name> --projects <a,b>` hält fest, was auf der Abrechnungsseite steht (`open <id>`); `watch` sucht in den Produktions-Logs nach Ablehnungen wegen leerem Guthaben und warnt, `schedule on` macht das jede Stunde. `DEPLOYS_BALANCES_FIXTURE` (Tests): ein Ordner mit Variablennamen und Logzeilen statt Vercel.
+
 `DEPLOYS_LOGIN_DAYS` (Standard 14): wie viele Tage eine Anmeldung in `deploys logins` als aktuell gilt.
 
 
