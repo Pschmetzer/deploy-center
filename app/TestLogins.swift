@@ -6,6 +6,8 @@
 
 import SwiftUI
 import AppKit
+import Security
+import LocalAuthentication
 
 /// One line of `deploys logins test list --json`.
 struct TestAccount: Decodable, Equatable, Identifiable, Sendable {
@@ -37,6 +39,10 @@ struct TestAccount: Decodable, Equatable, Identifiable, Sendable {
     var needsConfirm: Bool { state == "needs-approval" || state == "changed" }
     var canCreate: Bool { state == "missing" || needsConfirm }
     var exists: Bool { state == "ready" || state == "lost" }
+
+    /// The host of the built-in browser's sign-in for this account: only an https test address on the standard port that a session
+    /// may use at all (SessionAccess.target). An http address such as http://localhost:3000 has none: the browser's rule stays https-only.
+    var browserHost: String? { SessionAccess.target(url)?.host }
 
     /// No project has said how its account is made: the section says where to start.
     static func nothingYet(_ rows: [TestAccount]) -> Bool { rows.allSatisfy { $0.state == "no-description" } }
@@ -91,8 +97,27 @@ enum TestAccountsFlow {
         catch { return said(error) }
     }
 
-    static func remove(_ a: TestAccount) async -> String {
-        do { return lastLine(try await Tool.run(["logins", "test", "remove", a.project], timeout: 30)) } catch { return said(error) }
+    /// Remove also takes back the copy that `adopt` stored as an ordinary login (same host and user name, which only this account has).
+    static func remove(_ a: TestAccount, store: LoginStore? = nil) async -> String {
+        do {
+            let line = lastLine(try await Tool.run(["logins", "test", "remove", a.project], timeout: 30))
+            if let host = a.browserHost, let user = a.user { (store ?? BrowserLogins.store).remove(SavedLogin(host: host, user: user)) }
+            return line
+        } catch { return said(error) }
+    }
+
+    /// Stores the test account as an ordinary login of the built-in browser (the password is read from its keychain item after
+    /// Touch ID and copied there), so it can be ticked under "Automatic sign-in …". That stays off until the person ticks it, with
+    /// its one Touch ID: nothing here turns it on.
+    static func adopt(_ a: TestAccount, store: LoginStore, password: (String, String) async -> String?) async -> String {
+        guard a.state == "ready", let host = a.browserHost, let user = a.user else {
+            return L("The built-in browser signs in on https test addresses only.", "Der eingebaute Browser meldet nur auf https-Testadressen an.")
+        }
+        if store.list().contains(SavedLogin(host: host, user: user)) { return L("\(host) is stored as a login already.", "\(host) ist schon als Zugang hinterlegt.") }
+        guard let pw = await password(host, user) else { return L("Cancelled or not found in the keychain.", "Abgebrochen oder nicht im Schlüsselbund gefunden.") }
+        if let error = store.save(host: host, user: user, password: pw) { return error }
+        return L("Stored as a login for \(host). To let Deploy Center sign in there by itself, tick it under Automatic sign-in …",
+                 "Als Zugang für \(host) hinterlegt. Damit Deploy Center dort selbst anmeldet, hake ihn unter Automatisch anmelden … an.")
     }
 
     @MainActor static func ask(_ p: TestAccountPlan) -> Bool {
@@ -102,6 +127,31 @@ enum TestAccountsFlow {
         alert.addButton(withTitle: L("Run it", "Ausführen"))
         alert.addButton(withTitle: L("Cancel", "Abbrechen"))
         return alert.runModal() == .alertFirstButtonReturn
+    }
+}
+
+/// The keychain item `deploys logins test create` wrote. Read only after Touch ID or the Mac's password, and only to copy it into the
+/// ordinary logins (TestAccountsFlow.adopt); the password goes nowhere else.
+enum TestLoginKeychain {
+    static let label = "Deploy Center test login"
+
+    static func password(host: String, user: String) async -> String? {
+        let reason = L("Use the test account \(user) for signing in on \(host)", "Das Testkonto \(user) zum Anmelden auf \(host) verwenden")
+        let ctx = LAContext()
+        ctx.localizedReason = reason
+        let ok: Bool = await withCheckedContinuation { c in
+            ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { good, _ in c.resume(returning: good) }
+        }
+        guard ok else { return nil }
+        var q: [String: Any] = [kSecClass as String: kSecClassInternetPassword, kSecAttrServer as String: host, kSecAttrAccount as String: user,
+                                kSecAttrLabel as String: label, kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne,
+                                kSecUseAuthenticationContext as String: ctx]
+        for dataProtection in [true, false] {
+            q[kSecUseDataProtectionKeychain as String] = dataProtection
+            var out: CFTypeRef?
+            if SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data { return String(data: d, encoding: .utf8) }
+        }
+        return nil
     }
 }
 
@@ -124,6 +174,9 @@ enum TestAccountsFlow {
     func create(_ a: TestAccount) async { await work { await TestAccountsFlow.create(a) { p in await MainActor.run { TestAccountsFlow.ask(p) } } } }
     func createMissing() async { await work { await TestAccountsFlow.createMissing() } }
     func remove(_ a: TestAccount) async { await work { await TestAccountsFlow.remove(a) } }
+    func adopt(_ a: TestAccount) async {
+        await work { await TestAccountsFlow.adopt(a, store: BrowserLogins.store) { h, u in await TestLoginKeychain.password(host: h, user: u) } }
+    }
 }
 
 /// The section in the window Logins.
@@ -149,6 +202,11 @@ struct TestAccountsSection: View {
                        "Noch nichts. Zum Anfang sagt ein Repo, wie sein Konto entsteht: eine Datei .deploy-center/test-login.json mit dem Befehl (zum Beispiel ein Seed-Skript) und der Testadresse. Dann hier auf Anlegen drücken. Einzelheiten: docs/CLI.md, Test logins."))
                     .font(.callout).fixedSize(horizontal: false, vertical: true)
             }
+            if model.rows.contains(where: { $0.state == "ready" && $0.browserHost == nil }) {
+                Text(L("An http test address (such as localhost) cannot be used by the built-in browser's sign-in: it works on https addresses only.",
+                       "Eine http-Testadresse (etwa localhost) kann die Anmeldung des eingebauten Browsers nicht nutzen: Sie funktioniert nur auf https-Adressen."))
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             if let n = model.note { Text(n).font(.caption).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
@@ -161,6 +219,11 @@ struct TestAccountsSection: View {
                             Spacer()
                             Text(r.stateText).font(.caption).foregroundStyle(r.state == "ready" ? Color.secondary : Color.warningText)
                             if r.canCreate { Button(L("Create", "Anlegen")) { Task { await model.create(r) } }.disabled(model.busy) }
+                            if r.state == "ready", r.browserHost != nil {
+                                Button(L("Use for sign-in …", "Zum Anmelden verwenden …")) { Task { await model.adopt(r) } }.disabled(model.busy)
+                                    .help(L("Stores it as a login of the built-in browser, so it can be ticked under Automatic sign-in. That stays off until you tick it.",
+                                            "Hinterlegt es als Zugang des eingebauten Browsers, damit es unter Automatisch anmelden angehakt werden kann. Das bleibt aus, bis du es anhakst."))
+                            }
                             if r.exists { Button(L("Remove", "Entfernen")) { Task { await model.remove(r) } }.disabled(model.busy) }
                         }
                         .controlSize(.small)
