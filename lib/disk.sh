@@ -637,7 +637,7 @@ disk_tick() {
   [ $(( now - last )) -ge 600 ] || return 0
   mkdir -p "$DISK_DIR"; echo "$now" > "$DISK_DIR/last-check"
   ! declare -F disk_history_record >/dev/null || { disk_history_record; disk_history_warn; } || true  # lib/diskhistory.sh
-  if ! job_locked "$DISK_DIR/lock" && disk_auto_due; then
+  if ! job_locked "$DISK_DIR/lock" && ! job_locked "$DISK_DIR/auto-run" && disk_auto_due; then
     disk_detach "$DISK_DIR/free.log" disk free --yes --auto
     return 0
   fi

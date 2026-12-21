@@ -1129,5 +1129,14 @@ out="$(cli disk free --auto --dry-run 2>&1)"
 expect "disk free --auto: the lock of a dead process does not block" "$(grep -c 'runs already' <<<"$out")" 0
 rm -rf "$DEPLOYS_CONFIG/disk/auto-run"
 
+# the perf tick starts no new --auto run while one is planning (its run lock only exists after the plan)
+tk() { ( CONFIG_DIR="$DEPLOYS_CONFIG"; . lib/x-joblock.sh; . lib/disk.sh 2>/dev/null; disk_auto_due() { return 0; }; disk_detach() { echo started; }
+  rm -f "$DISK_DIR/last-check"; disk_tick 2>/dev/null | head -1 ); }
+mkdir -p "$DEPLOYS_CONFIG/disk"; rm -rf "$DEPLOYS_CONFIG/disk/auto-run"
+expect "disk tick: starts an --auto run when none runs" "$(tk)" started
+mkdir -p "$DEPLOYS_CONFIG/disk/auto-run"; echo "$$" > "$DEPLOYS_CONFIG/disk/auto-run/pid"
+expect "disk tick: no second --auto run while one runs" "$(tk)" ""
+rm -rf "$DEPLOYS_CONFIG/disk/auto-run"
+
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"
