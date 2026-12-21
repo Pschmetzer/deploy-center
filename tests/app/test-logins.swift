@@ -63,7 +63,9 @@ func suite_test_logins() {
     let https = TestAccount(project: "shop", user: "dctest-shop", url: "https://staging.shop.example.com", state: "ready", created: nil)
     let local = TestAccount(project: "api", user: "dctest-api", url: "http://localhost:3000", state: "ready", created: nil)
     expect("test logins: an https test address has a browser host", https.browserHost ?? "nil", "staging.shop.example.com")
-    expect("test logins: http://localhost has none", local.browserHost ?? "nil", "nil")
+    expect("test logins: http://localhost has the local host", local.browserHost ?? "nil", "localhost")
+    expect("test logins: http to another host has none", TestAccount(project: "p", user: "u", url: "http://staging.shop.example.com", state: "ready", created: nil).browserHost ?? "nil", "nil")
+    expect("test logins: http://localhost.example.com has none", TestAccount(project: "p", user: "u", url: "http://localhost.example.com:3000", state: "ready", created: nil).browserHost ?? "nil", "nil")
     expect("test logins: another port has none", TestAccount(project: "p", user: "u", url: "https://staging.x.example.com:8443", state: "ready", created: nil).browserHost ?? "nil", "nil")
     let store = FakeLogins()
     let asked = Calls()
@@ -74,13 +76,60 @@ func suite_test_logins() {
     expect("test logins: the automatic choice is untouched", store.automatic().isEmpty, true)
     _ = waitFor { await TestAccountsFlow.adopt(https, store: store) { h, u in asked.add([h, u]); return "other" } }
     expect("test logins: a second adopt reads and changes nothing", "\(asked.all.count) \(store.items["staging.shop.example.com|dctest-shop"] ?? "nil")", "1 pw-from-keychain")
-    _ = waitFor { await TestAccountsFlow.adopt(local, store: store) { _, _ in "x" } }
-    expect("test logins: http://localhost is not copied", store.items.count, 1)
+    let httpOther = TestAccount(project: "p", user: "dctest-p", url: "http://staging.shop.example.com", state: "ready", created: nil)
+    _ = waitFor { await TestAccountsFlow.adopt(httpOther, store: store) { _, _ in "x" } }
+    expect("test logins: http to another host is not copied", store.items.count, 1)
     let pending = TestAccount(project: "w", user: "dctest-w", url: "https://staging.w.example.com", state: "missing", created: nil)
     _ = waitFor { await TestAccountsFlow.adopt(pending, store: store) { _, _ in "x" } }
     expect("test logins: an account that is not ready is not copied", store.items.count, 1)
     Tool.testRunner = { _ in Data("shop: the keychain item of dctest-shop is deleted.\n".utf8) }
-    _ = waitFor { await TestAccountsFlow.remove(https, store: store) }
+    _ = waitFor { await TestAccountsFlow.remove(https, store: store, defaults: UserDefaults(suiteName: "dc-test-remove-\(UUID().uuidString)")!) }
     expect("test logins: remove takes the copy back too", store.items.count, 0)
     Tool.testRunner = nil
+
+    localSignIn()
+}
+
+/// http on a local address for test accounts, in both directions: allowed for the registered account on its own local host, refused for
+/// everything else. An isolated defaults suite, no keychain.
+private func localSignIn() {
+    let name = "dc-test-local-\(UUID().uuidString)"
+    let d = UserDefaults(suiteName: name)!
+    defer { d.removePersistentDomain(forName: name) }
+    func page(_ s: String) -> URL? { URL(string: s) }
+    let test = SavedLogin(host: "localhost", user: "dctest-shop"), real = SavedLogin(host: "localhost", user: "me")
+    for h in ["localhost", "127.0.0.1", "shop.localhost", "app.shop.test", "LOCALHOST"] { expect("local host: \(h)", LocalTestSignIn.isLocalHost(h), true) }
+    for h in ["localhost.example.com", "example.com", "evil-localhost", "test", ".test", "shop.test.example.com", "192.168.1.5", "127.0.0.2", "::1", "[::1]", "a..test", "shop.tést", ""] {
+        expect("not a local host: \(h)", LocalTestSignIn.isLocalHost(h), false)
+    }
+    // before the account is registered, nothing changes: http stays refused everywhere
+    expect("no test account: http://localhost is refused as a target", SessionAccess.target("http://localhost:3000", defaults: d) == nil, true)
+    expect("no test account: the page does not match", BrowserCredentials.matches(page: page("http://localhost:3000/login"), entry: "localhost", defaults: d), false)
+    LocalTestSignIn.register(test, defaults: d)
+    // allowed: the registered account on its own local host, any port, http
+    expect("registered: http://localhost:3000 is a target", SessionAccess.target("http://localhost:3000/login", defaults: d)?.host ?? "nil", "localhost")
+    expect("registered: the page matches", BrowserCredentials.matches(page: page("http://localhost:5173/x"), login: test, defaults: d), true)
+    expect("registered: https on that host still matches", BrowserCredentials.matches(page: page("https://localhost/x"), login: test, defaults: d), true)
+    // refused: a login the person stored by hand, other hosts, names that only look local, a user or password in the address
+    expect("a hand-made login on localhost gets no http", BrowserCredentials.matches(page: page("http://localhost:3000"), login: real, defaults: d), false)
+    for u in ["http://shop.example.com", "http://localhost.example.com:3000", "http://127.0.0.1:3000", "http://evil.test", "http://[::1]:3000", "http://me:pw@localhost:3000", "ftp://localhost", "http://192.168.1.5"] {
+        expect("registered localhost only: refused \(u)", SessionAccess.target(u, defaults: d) == nil, true)
+        expect("registered localhost only: page refused \(u)", BrowserCredentials.matches(page: page(u), login: test, defaults: d), false)
+    }
+    expect("another local host needs its own test account", SessionAccess.target("http://shop.test", defaults: d) == nil, true)
+    LocalTestSignIn.register(SavedLogin(host: "shop.test", user: "dctest-x"), defaults: d)
+    expect("shop.test registered: allowed", SessionAccess.target("http://shop.test:8080", defaults: d)?.host ?? "nil", "shop.test")
+    expect("shop.test registered: the other host's account does not work there", BrowserCredentials.matches(page: page("http://shop.test"), login: test, defaults: d), false)
+    LocalTestSignIn.register(SavedLogin(host: "www.example.com", user: "dctest-y"), defaults: d)
+    expect("only local hosts can be registered", SessionAccess.target("http://www.example.com", defaults: d) == nil, true)
+    LocalTestSignIn.unregister(test, defaults: d)
+    expect("removed: http is refused again", SessionAccess.target("http://localhost:3000", defaults: d) == nil, true)
+    // the adopt call registers only after the login was stored
+    let store = FakeLogins()
+    let acct = TestAccount(project: "api", user: "dctest-api", url: "http://localhost:3000", state: "ready", created: nil)
+    _ = waitFor { await TestAccountsFlow.adopt(acct, store: store, defaults: d) { _, _ in nil } }
+    expect("adopt cancelled: nothing registered", LocalTestSignIn.isTestAccount(SavedLogin(host: "localhost", user: "dctest-api"), defaults: d), false)
+    _ = waitFor { await TestAccountsFlow.adopt(acct, store: store, defaults: d) { _, _ in "pw" } }
+    expect("adopt: the account is registered", LocalTestSignIn.isTestAccount(SavedLogin(host: "localhost", user: "dctest-api"), defaults: d), true)
+    expect("adopt: and not switched on automatic", store.automatic().isEmpty, true)
 }

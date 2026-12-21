@@ -41,9 +41,13 @@ struct TestAccount: Decodable, Equatable, Identifiable, Sendable {
     var canCreate: Bool { state == "missing" || needsConfirm }
     var exists: Bool { state == "ready" || state == "lost" }
 
-    /// The host of the built-in browser's sign-in for this account: only an https test address on the standard port that a session
-    /// may use at all (SessionAccess.target). An http address such as http://localhost:3000 has none: the browser's rule stays https-only.
-    var browserHost: String? { SessionAccess.target(url)?.host }
+    /// The host of the built-in browser's sign-in for this account: an https test address on the standard port that a session may
+    /// use at all (SessionAccess.target), or an http or https address on localhost, 127.0.0.1, *.localhost or *.test
+    /// (LocalTestSignIn). http to any other host has none.
+    var browserHost: String? {
+        if let h = SessionAccess.target(url)?.host { return h }
+        return LocalTestSignIn.localHost(of: url)
+    }
 
     /// Done (account exists), open (still to do) and without a sign-in (nothing to make: a plain website does not count as open).
     static func counts(_ rows: [TestAccount]) -> (ready: Int, open: Int, none: Int) {
@@ -157,10 +161,13 @@ enum TestAccountsFlow {
     }
 
     /// Remove also takes back the copy that `adopt` stored as an ordinary login (same host and user name, which only this account has).
-    static func remove(_ a: TestAccount, store: LoginStore? = nil) async -> String {
+    static func remove(_ a: TestAccount, store: LoginStore? = nil, defaults: UserDefaults = .standard) async -> String {
         do {
             let line = lastLine(try await Tool.run(["logins", "test", "remove", a.project], timeout: 30))
-            if let host = a.browserHost, let user = a.user { (store ?? BrowserLogins.store).remove(SavedLogin(host: host, user: user)) }
+            if let host = a.browserHost, let user = a.user {
+                (store ?? BrowserLogins.store).remove(SavedLogin(host: host, user: user))
+                LocalTestSignIn.unregister(SavedLogin(host: host, user: user), defaults: defaults)
+            }
             return line
         } catch { return said(error) }
     }
@@ -168,13 +175,15 @@ enum TestAccountsFlow {
     /// Stores the test account as an ordinary login of the built-in browser (the password is read from its keychain item after
     /// Touch ID and copied there), so it can be ticked under "Automatic sign-in …". That stays off until the person ticks it, with
     /// its one Touch ID: nothing here turns it on.
-    static func adopt(_ a: TestAccount, store: LoginStore, password: (String, String) async -> String?) async -> String {
+    static func adopt(_ a: TestAccount, store: LoginStore, defaults: UserDefaults = .standard, password: (String, String) async -> String?) async -> String {
         guard a.state == "ready", let host = a.browserHost, let user = a.user else {
-            return L("The built-in browser signs in on https test addresses only.", "Der eingebaute Browser meldet nur auf https-Testadressen an.")
+            return L("The built-in browser signs in on https test addresses and on localhost, 127.0.0.1, *.localhost and *.test only.",
+                     "Der eingebaute Browser meldet nur auf https-Testadressen sowie auf localhost, 127.0.0.1, *.localhost und *.test an.")
         }
         if store.list().contains(SavedLogin(host: host, user: user)) { return L("\(host) is stored as a login already.", "\(host) ist schon als Zugang hinterlegt.") }
         guard let pw = await password(host, user) else { return L("Cancelled or not found in the keychain.", "Abgebrochen oder nicht im Schlüsselbund gefunden.") }
         if let error = store.save(host: host, user: user, password: pw) { return error }
+        LocalTestSignIn.register(SavedLogin(host: host, user: user), defaults: defaults)   // only now may this login use http on its local address
         return L("Stored as a login for \(host). To let Deploy Center sign in there by itself, tick it under Automatic sign-in …",
                  "Als Zugang für \(host) hinterlegt. Damit Deploy Center dort selbst anmeldet, hake ihn unter Automatisch anmelden … an.")
     }
@@ -290,8 +299,8 @@ struct TestAccountsSection: View {
                     .font(.callout).fixedSize(horizontal: false, vertical: true)
             }
             if model.rows.contains(where: { $0.state == "ready" && $0.browserHost == nil }) {
-                Text(L("An http test address (such as localhost) cannot be used by the built-in browser's sign-in: it works on https addresses only.",
-                       "Eine http-Testadresse (etwa localhost) kann die Anmeldung des eingebauten Browsers nicht nutzen: Sie funktioniert nur auf https-Adressen."))
+                Text(L("The built-in browser's sign-in works on https test addresses and on localhost, 127.0.0.1, *.localhost and *.test (also http). Other http addresses cannot use it.",
+                       "Die Anmeldung des eingebauten Browsers funktioniert auf https-Testadressen und auf localhost, 127.0.0.1, *.localhost und *.test (auch http). Andere http-Adressen können sie nicht nutzen."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if let n = model.note { Text(n).font(.caption).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }

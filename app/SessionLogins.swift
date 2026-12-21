@@ -25,10 +25,12 @@ enum SessionAccess {
                          "gitlab.com", "bitbucket.org", "netlify.com", "cloudflare.com", "railway.com", "fly.io", "heroku.com", "aws.amazon.com"]
 
     /// The page and its exact host when a session may ask for it at all: https, standard port, no user in the address, not closed.
-    static func target(_ text: String?) -> (url: URL, host: String)? {
-        guard let text, let u = URL(string: text), u.scheme?.lowercased() == "https", u.user == nil, u.password == nil, u.port == nil || u.port == 443,
-              let h = BrowserCredentials.host(text), !closed.contains(where: { WebPolicy.under(h, $0) }) else { return nil }
-        return (u, h)
+    /// The one exception is http on a local host (localhost, 127.0.0.1, *.localhost, *.test) that has a test account stored for the
+    /// browser (LocalTestSignIn): http to any other host stays refused.
+    static func target(_ text: String?, defaults: UserDefaults = .standard) -> (url: URL, host: String)? {
+        if let text, let u = URL(string: text), u.scheme?.lowercased() == "https", u.user == nil, u.password == nil, u.port == nil || u.port == 443,
+           let h = BrowserCredentials.host(text), !closed.contains(where: { WebPolicy.under(h, $0) }) { return (u, h) }
+        return LocalTestSignIn.target(text, defaults: defaults)
     }
 
     /// What a session calls itself, safe to show: one short line without control or direction characters.
