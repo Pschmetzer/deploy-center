@@ -250,6 +250,7 @@ deploys answers [suggest] [add "<words>" "<answer>" | remove "<words>"] [--days 
 deploys line-cost [--days 14] [--top 10] [--json]   # tokens per merged line of each session, and the dearest ones with nothing merged (gh)
 deploys claude-md [<folder>] [--days 14] [--json]   # what your CLAUDE.md rules cost in tokens, lines written twice, possible contradictions, sections never used
 deploys ports [--json]   # which dev server of which session listens on which port; conflicts with .claude/launch.json and a free port
+deploys rate-check [--min-percent 10] [--json]   # how many GitHub calls are left per budget and which jobs can wait when one runs low (exit 1: low, 2: GitHub not answering); pauses nothing
 deploys start-day [--json]                            # the first look of the day: sign-ins, failed builds, fix pull requests, account with room (reads only)
 deploys fix-job <platform> <project> [--json]         # a failed build as one job for Claude: log link, error text, project and account (starts nothing)
 deploys opus-saver [--yes] [--json] | on|off|status   # on by default: while the week's usage is over the elapsed share + 10 points (or 70 %), ask idle Opus sessions to use Sonnet, and back afterwards
