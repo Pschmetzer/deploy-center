@@ -139,4 +139,8 @@ out="$(t create --all)"; has "all: shop made" "$out" "dctest-shop made"; has "al
 has "all: counts" "$out" "Made 2 test account(s); 1 project(s) skipped."
 has "unknown project" "$(t create nope)" "No project 'nope'"
 has "unknown option" "$(t list --bogus)" "Unknown option"
+# list: a project in two sources shows once, one without a name not at all
+echo '[{"name":"shop","platform":"vercel"},{"name":"shop","platform":"render"},{"name":"Shop","platform":"netlify"},{"name":""},{"platform":"vercel"},{"name":"api"},{"name":"web"}]' > "$DEPLOYS_CONFIG/names.json"
+expect "list: duplicates merged, nameless left out" "$(cli logins test list --json | jq -r '[.[].project]|join(",")')" "api,shop,web"
+expect "list: no dash as a project" "$(t list | awk 'NR>1{print $1}' | grep -cx -- '-')" "0"
 [ "$fails" = 0 ]
