@@ -34,4 +34,33 @@ Konto geprüft hat; die Seite jedes Hosts sagt, was davon. Ein Deploy-Hook start
 Die Seiten der Hosts folgen ungefähr derselben Reihenfolge: was es dir spart, Einrichten (mit den Rechten, die das Token braucht),
 Push-Deploys abschalten, Deployen, weitere Befehle, Rückgängig machen (Amplify nennt es Zurückrollen, Coolify listet seine Befehle in einem Abschnitt). Einen Host hinzufügen: siehe [PROVIDERS.de.md](../PROVIDERS.de.md).
 
-Die Vorlage für eine neue Host-Seite steht in der [englischen Fassung dieser Seite](README.md#page-template). Die englische Seite ist das Original; eine deutsche Seite übersetzt sie danach mit denselben Abschnitten.
+## Seitenvorlage
+
+Kopiere diese Gliederung für eine neue Host-Seite (die Überschriften in dieser Reihenfolge, Befehle `deploys <host> …` als Code):
+
+```markdown
+# <Host> in Deploy Center
+
+Ein oder zwei Sätze: was es dir spart und was Deploy Center für diesen Host nicht tut.
+
+## Was du brauchst
+Das Token oder die Anmeldung und die genauen Rechte oder Scopes, die es braucht (nenne "read" und "write" getrennt).
+
+## Einschalten
+`deploys providers enable <host>`, dann `pbpaste | deploys <host> set-key`.
+
+## Push-Deploys abschalten
+Was `autodeploy-off` beim Host ändert und was es unberührt lässt.
+
+## Von Hand deployen
+`deploys <host> deploy <project>`; was `--sha`, `--preview`, Abbrechen und Zurückrollen hier tun (oder "nicht verfügbar" und warum).
+
+## Weitere Befehle
+Logs, doctor, selftest, alles, was nur dieser Host hat.
+
+## Grenzen und Rate-Limits
+Was die API des Hosts heute erlaubt und was nicht an einem echten Konto geprüft wurde.
+
+## Rückgängig machen
+Wie die alte Einstellung zurückkommt (der Befehl, falls es einen gibt, sonst die Schritte im Dashboard des Hosts) und wo Deploy Center die alte Einstellung aufbewahrt.
+```

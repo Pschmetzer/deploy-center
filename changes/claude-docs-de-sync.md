@@ -1,0 +1,1 @@
+- Docs (Deutsch): CLI.de.md follows the comments of CLI.md again (about 130 command lines were out of date or copies of other lines), and the provider page now has its page template in German.
