@@ -79,6 +79,8 @@ PAGES = [
      "Batch many pushes into one deploy: deploy only when CI is green, a site check with automatic rollback, deploy windows and a risk score."),
     ("guard", "Auto-deploy guard", "Using it", "docs/GUARD.md",
      "deploys guard notices when auto-deploy comes back on by itself and turns it off again, and allows auto-deploy for a while on purpose."),
+    ("test-logins", "Test logins", "Using it", "docs/TEST-LOGINS.md",
+     "deploys logins test: a test account for each repo, made by a few lines of the repo itself, with the password only in the keychain; examples for Node with Prisma, Drizzle or Supabase, Django, Laravel and Rails."),
     ("perf", "Performance guard", "Using it", "docs/PERF.md",
      "deploys perf shows how full the Mac is, holds heavy checks like tsc or next build until there is room, and finds orphaned dev processes."),
     ("local-sessions", "Local session counter", "Using it", "docs/LOCAL-SESSIONS.md",

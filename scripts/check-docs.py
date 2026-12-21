@@ -69,7 +69,7 @@ ALIAS = {"docs/NUMBERS.md": "docs/NUMBERS.de.md", "docs/SAVINGS.md": "docs/SAVIN
          "docs/FAQ.md": "docs/FAQ.de.md", "docs/SAFE-START.md": "docs/SAFE-START.de.md",
          "docs/TROUBLESHOOTING.md": "docs/TROUBLESHOOTING.de.md", "docs/CLI.md": "docs/CLI.de.md",
          "docs/FIRST-START.md": "docs/FIRST-START.de.md", "docs/SETTINGS.md": "docs/SETTINGS.de.md",
-         "docs/SEARCH.md": "docs/SEARCH.de.md", "docs/AUTO-DEPLOY.md": "docs/AUTO-DEPLOY.de.md", "docs/GUARD.md": "docs/GUARD.de.md",
+         "docs/SEARCH.md": "docs/SEARCH.de.md", "docs/AUTO-DEPLOY.md": "docs/AUTO-DEPLOY.de.md", "docs/GUARD.md": "docs/GUARD.de.md", "docs/TEST-LOGINS.md": "docs/TEST-LOGINS.de.md",
          "docs/JOURNAL.md": "docs/JOURNAL.de.md", "docs/DEPLOY-FROM-APP.md": "docs/DEPLOY-FROM-APP.de.md"}
 # every other docs/X.md (also docs/providers/X.md) with a German twin next to it stands in for itself
 for _p in glob.glob(os.path.join(root, "docs", "*.de.md")) + glob.glob(os.path.join(root, "docs", "providers", "*.de.md")):

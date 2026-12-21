@@ -1,0 +1,1 @@
+- New guide `docs/TEST-LOGINS.md` (also in German): how a repo makes a test account in a few lines, with examples for Node with Prisma, Drizzle or Supabase, Django, Laravel and Rails.
