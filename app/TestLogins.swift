@@ -1,0 +1,175 @@
+// Deploy Center — test accounts (`deploys logins test`, lib/logintests.sh). The window Logins has a section with the state of
+// each project's test account and two buttons: make the account of one project, make every missing one. The CLI does the work:
+// it makes the random password, keeps it in the keychain only and runs the command the repo names. This file reads names,
+// addresses and states, shows the repo's command and asks once before it may run (the CLI checks the same text again by its
+// hash), and never sees a password. Nothing starts by itself: only a click here.
+
+import SwiftUI
+import AppKit
+
+/// One line of `deploys logins test list --json`.
+struct TestAccount: Decodable, Equatable, Identifiable, Sendable {
+    let project: String
+    let user: String?
+    let url: String?
+    let state: String   // ready | missing | needs-approval | changed | no-description | address-refused | lost
+    let created: Double?
+    var id: String { project }
+
+    static func parse(_ data: Data?) -> [TestAccount]? {
+        guard let data else { return nil }
+        return try? JSONDecoder().decode([TestAccount].self, from: data)
+    }
+
+    var stateText: String {
+        switch state {
+        case "ready": return L("ready", "bereit")
+        case "missing": return L("not made yet", "noch nicht angelegt")
+        case "needs-approval": return L("the command needs your OK", "der Befehl braucht dein OK")
+        case "changed": return L("the command changed: needs your OK", "der Befehl hat sich geändert: braucht dein OK")
+        case "no-description": return L("the repo does not say how", "das Repo sagt nicht, wie")
+        case "address-refused": return L("not a test address", "keine Testadresse")
+        case "lost": return L("password missing in the keychain", "Passwort fehlt im Schlüsselbund")
+        default: return state
+        }
+    }
+
+    var needsConfirm: Bool { state == "needs-approval" || state == "changed" }
+    var canCreate: Bool { state == "missing" || needsConfirm }
+    var exists: Bool { state == "ready" || state == "lost" }
+
+    /// No project has said how its account is made: the section says where to start.
+    static func nothingYet(_ rows: [TestAccount]) -> Bool { rows.allSatisfy { $0.state == "no-description" } }
+}
+
+/// `deploys logins test show --json`: what a project wants run, and a hash of exactly that text.
+struct TestAccountPlan: Decodable, Equatable, Sendable {
+    let command: String?
+    let url: String?
+    let user: String?
+    let dir: String?
+    let hash: String?
+
+    static func parse(_ data: Data?) -> TestAccountPlan? {
+        guard let data else { return nil }
+        return try? JSONDecoder().decode(TestAccountPlan.self, from: data)
+    }
+
+    /// What the person reads before the command may run.
+    var question: String {
+        L("Command: ", "Befehl: ") + (command ?? "") + "\n\n" + L("Runs in: ", "Läuft in: ") + (dir ?? "?") + "\n"
+            + L("Address: ", "Adresse: ") + (url ?? "?") + "\n" + L("User name: ", "Benutzername: ") + (user ?? "?") + "\n\n"
+            + L("The new password is given to it on stdin. It runs only now, and again only if you confirm a changed text.",
+                "Das neue Passwort bekommt er auf stdin. Er läuft nur jetzt und wieder nur, wenn du einen geänderten Text bestätigst.")
+    }
+}
+
+/// The calls to the CLI, without any view state (tested with a fake runner).
+enum TestAccountsFlow {
+    static func list() async -> [TestAccount]? { TestAccount.parse(try? await Tool.run(["logins", "test", "list", "--json"], timeout: 60)) }
+
+    private static func said(_ error: Error) -> String { (error as? ToolError)?.message ?? error.localizedDescription }
+    private static func lastLine(_ d: Data) -> String { String(decoding: d, as: UTF8.self).split(separator: "\n").last.map(String.init) ?? "" }
+
+    /// Makes the account of one project. A command that is new or changed is shown first; without a yes nothing runs.
+    static func create(_ a: TestAccount, confirm: @Sendable (TestAccountPlan) async -> Bool) async -> String {
+        if a.needsConfirm {
+            guard let plan = TestAccountPlan.parse(try? await Tool.run(["logins", "test", "show", a.project, "--json"], timeout: 30)),
+                  let hash = plan.hash, plan.command != nil else {
+                return L("The repo's description could not be read. In the terminal: deploys logins test show \(a.project)",
+                         "Die Beschreibung des Repos ließ sich nicht lesen. Im Terminal: deploys logins test show \(a.project)")
+            }
+            guard await confirm(plan) else { return L("Not confirmed. Nothing was made.", "Nicht bestätigt. Nichts wurde angelegt.") }
+            do { _ = try await Tool.run(["logins", "test", "approve", a.project, "--yes", "--hash", hash], timeout: 30) } catch { return said(error) }
+        }
+        do { return lastLine(try await Tool.run(["logins", "test", "create", a.project], timeout: 180)) } catch { return said(error) }
+    }
+
+    /// Makes every account that is ready to be made (the CLI skips the others and names why).
+    static func createMissing() async -> String {
+        do { return String(decoding: try await Tool.run(["logins", "test", "create", "--all"], timeout: 900), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) }
+        catch { return said(error) }
+    }
+
+    static func remove(_ a: TestAccount) async -> String {
+        do { return lastLine(try await Tool.run(["logins", "test", "remove", a.project], timeout: 30)) } catch { return said(error) }
+    }
+
+    @MainActor static func ask(_ p: TestAccountPlan) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = L("Run this command to make the test account?", "Diesen Befehl ausführen, um das Testkonto anzulegen?")
+        alert.informativeText = p.question
+        alert.addButton(withTitle: L("Run it", "Ausführen"))
+        alert.addButton(withTitle: L("Cancel", "Abbrechen"))
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+}
+
+@MainActor final class TestAccounts: ObservableObject {
+    static let shared = TestAccounts()
+    @Published private(set) var rows: [TestAccount] = []
+    @Published private(set) var busy = false
+    @Published var note: String?
+
+    var missing: Int { rows.filter { $0.state == "missing" }.count }
+
+    func load() async {
+        if let r = await TestAccountsFlow.list() { rows = r } else {
+            note = L("Could not read the test accounts. In the terminal: deploys logins test list", "Die Testkonten ließen sich nicht lesen. Im Terminal: deploys logins test list")
+        }
+    }
+
+    private func work(_ job: () async -> String) async { busy = true; note = await job(); busy = false; await load() }
+
+    func create(_ a: TestAccount) async { await work { await TestAccountsFlow.create(a) { p in await MainActor.run { TestAccountsFlow.ask(p) } } } }
+    func createMissing() async { await work { await TestAccountsFlow.createMissing() } }
+    func remove(_ a: TestAccount) async { await work { await TestAccountsFlow.remove(a) } }
+}
+
+/// The section in the window Logins.
+struct TestAccountsSection: View {
+    @ObservedObject var model = TestAccounts.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(L("Test accounts", "Testkonten")).font(.headline)
+                Spacer()
+                if model.busy { ProgressView().controlSize(.small).accessibilityLabel(L("Working", "Arbeitet")) }
+                Button(L("Create all missing", "Alle fehlenden anlegen")) { Task { await model.createMissing() } }
+                    .disabled(model.busy || model.missing == 0)
+                    .help(L("Makes the accounts whose command you already confirmed. The others need your OK one by one.",
+                            "Legt die Konten an, deren Befehl du schon bestätigt hast. Die anderen brauchen dein OK einzeln."))
+            }
+            Text(L("Each project can have a test account on its test address (localhost, *.test, staging …), so nobody has to sign in to test. The password is made at random and stays in the keychain.",
+                   "Jedes Projekt kann ein Testkonto auf seiner Testadresse haben (localhost, *.test, staging …), damit sich zum Testen niemand anmelden muss. Das Passwort wird zufällig erzeugt und bleibt im Schlüsselbund."))
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if model.rows.isEmpty || TestAccount.nothingYet(model.rows) {
+                Text(L("Nothing yet. To start, a repo says how its account is made: a file .deploy-center/test-login.json with the command (for example a seed script) and the test address. Then press Create here. Details: docs/CLI.md, Test logins.",
+                       "Noch nichts. Zum Anfang sagt ein Repo, wie sein Konto entsteht: eine Datei .deploy-center/test-login.json mit dem Befehl (zum Beispiel ein Seed-Skript) und der Testadresse. Dann hier auf Anlegen drücken. Einzelheiten: docs/CLI.md, Test logins."))
+                    .font(.callout).fixedSize(horizontal: false, vertical: true)
+            }
+            if let n = model.note { Text(n).font(.caption).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(model.rows) { r in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(verbatim: Demo.mask(r.project))
+                                if let u = r.user, let a = r.url { Text(verbatim: Demo.mask(u) + " · " + Demo.mask(a)).font(.caption).foregroundStyle(.secondary) }
+                            }
+                            Spacer()
+                            Text(r.stateText).font(.caption).foregroundStyle(r.state == "ready" ? Color.secondary : Color.warningText)
+                            if r.canCreate { Button(L("Create", "Anlegen")) { Task { await model.create(r) } }.disabled(model.busy) }
+                            if r.exists { Button(L("Remove", "Entfernen")) { Task { await model.remove(r) } }.disabled(model.busy) }
+                        }
+                        .controlSize(.small)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+            .frame(maxHeight: 150)
+        }
+        .task { await model.load() }
+    }
+}

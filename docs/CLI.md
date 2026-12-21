@@ -697,6 +697,7 @@ deploys deploy --help                   # the help lines of one command
 
 ```bash
 deploys logins test list [--json]          # project, user name, address, state, date; never a password
+deploys logins test show <project> [--json]  # what the project says: command, address, user and a hash of that text; runs nothing
 deploys logins test approve <project>      # read the repo's command once and confirm exactly that text (--yes without a terminal)
 deploys logins test create <project>|--all # user name + random password; the password goes into the keychain only
 deploys logins test remove <project>       # deletes this test account's keychain item and its line, nothing else
@@ -710,7 +711,7 @@ A project says how its account is made in `<checkout>/.deploy-center/test-login.
 
 `command` runs in the checkout (`bash -c`) with the password as its first line on stdin; `passwordEnv` also puts it into that variable of this one process. `DEPLOY_CENTER_TEST_USER` and `DEPLOY_CENTER_TEST_URL` are set. Optional: `user` (must contain `test`), `path` (the checkout, in the personal file). A command runs only after `approve` of exactly this text, address and user name; a change asks again. Without a description `create` says what is missing and makes nothing. If the command fails, the keychain item is removed again. A login that already exists for that host and user is never overwritten or taken. States: `ready`, `missing` (can be created), `needs-approval`, `changed`, `no-description`, `address-refused`, `lost`.
 
-The address must be a test address: `localhost`, `127.0.0.1`, `[::1]`, `*.localhost`, `*.test`, or a name with `staging`, `dev`, `test`, `qa`, `sandbox` or `preview` as a part of its own (the ending, like `.dev`, does not count). Production addresses and other services are refused in code. Details: [SECURITY-MODEL.md](SECURITY-MODEL.md#what-it-will-not-do-on-its-own).
+The address must be a test address: `localhost`, `127.0.0.1`, `[::1]`, `*.localhost`, `*.test`, or a name with `staging`, `dev`, `test`, `qa`, `sandbox` or `preview` as a part of its own (the ending, like `.dev`, does not count). Production addresses and other services are refused in code. In the app, the window Logins has a "Test accounts" section: the state of each project and two buttons, one to make a project's account (it shows the command first and asks once; `approve --hash` makes sure the text you saw is the text that runs) and one for all accounts that are ready to be made. Details: [SECURITY-MODEL.md](SECURITY-MODEL.md#what-it-will-not-do-on-its-own).
 
 
 ## Autoship: who may approve

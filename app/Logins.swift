@@ -212,7 +212,7 @@ struct StoreLoginButton: View {
         if window == nil {
             let w = NSWindow(contentViewController: NSHostingController(rootView: LoginsOverviewView()))
             w.styleMask = [.titled, .closable, .resizable]; w.title = L("Logins", "Anmeldungen"); w.isReleasedWhenClosed = false
-            w.setContentSize(NSSize(width: 800, height: brief ? 180 : 520)); w.center()
+            w.setContentSize(NSSize(width: 800, height: brief ? 180 : 660)); w.center()
             window = w
             closing = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { _ in
                 MainActor.assumeIsolated { LoginsOverview.shared.closed() }
@@ -300,6 +300,8 @@ struct LoginsOverviewView: View {
                 Button(L("Import CSV …", "CSV importieren …")) { if let said = BrowserLogins.pickCSV() { overview.note = said; Task { await overview.update() } } }
             }
             .controlSize(.small)
+            Divider()
+            TestAccountsSection()
         }
         .padding(14).frame(minWidth: 760, minHeight: 160)
         .sheet(isPresented: $setup) { AutoLoginSetup { if let said = $0 { overview.note = said }; setup = false } }

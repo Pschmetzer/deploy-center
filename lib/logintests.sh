@@ -2,6 +2,7 @@
 # lib/logintests.sh — `deploys logins test`: a test account for each project, made and kept by Deploy Center, so nobody has to
 # sign in to test. Sourced by lib/x-logins.sh.
 #
+#   deploys logins test show <project> [--json]  what the project says (command, address, user, a hash of that text); runs nothing
 #   deploys logins test list [--json]            per project: user name, address, state, date. Never a password.
 #   deploys logins test approve <project> [--yes] you read the command a repo wants run and confirm exactly that text, once
 #   deploys logins test create <project>|--all   user name + random password; the password goes into the keychain only, the
@@ -144,11 +145,30 @@ tl_list() {  # [json 0|1]
     | (printf 'PROJECT\tUSER\tADDRESS\tSTATE\tCREATED\n'; cat) | table
 }
 
-tl_approve() {  # <project> <yes 0|1>
+# <project> <json 0|1>: what a project says about its account, with a hash of exactly that text (for the app, which shows it
+# and then confirms with `approve --hash`). Nothing is run or stored.
+tl_show() {
+  local ok=1
+  tl_project_ok "$1" || die "No project '$1'. See: deploys list"
+  tl_describe "$1" || ok=0
+  if [ "$ok" = 1 ]; then tl_address "$TL_URL" >/dev/null || ok=0; fi
+  tl_state "$1"
+  if [ "$2" = 1 ]; then
+    jq -nc --arg p "$1" --arg s "$TL_STATE" --arg c "$TL_CMD" --arg u "$TL_URL" --arg n "$TL_USER" --arg d "$TL_DIR" --arg src "$TL_SRC" --arg h "$([ "$ok" = 1 ] && tl_hash || true)" --arg w "$TL_WHY" \
+      '{project: $p, state: $s, command: (if $c == "" then null else $c end), url: (if $u == "" then null else $u end), user: $n, dir: (if $d == "" then null else $d end), source: $src, hash: (if $h == "" then null else $h end), why: (if $w == "" then null else $w end)}'
+  else
+    echo "Project:  $1"; echo "State:    $TL_STATE"; [ -z "$TL_CMD" ] || { echo "Runs in:  ${TL_DIR:-(no checkout found)}"; echo "Address:  $TL_URL"; echo "User:     $TL_USER"; echo "Source:   $TL_SRC"; echo "Command:  $TL_CMD"; }
+    [ -z "$TL_WHY" ] || echo "Why:      $TL_WHY"
+  fi
+  return 0
+}
+
+tl_approve() {  # <project> <yes 0|1> [<hash of the text the person saw>]
   local a="" f="$CONFIG_DIR/test-logins-approved.json" cur="{}"
   tl_project_ok "$1" || die "No project '$1'. See: deploys list"
   tl_describe "$1" || die "$TL_WHY"
   tl_address "$TL_URL" >/dev/null || die "The address $TL_URL is refused: $TL_WHY"
+  [ -z "${3:-}" ] || [ "$3" = "$(tl_hash)" ] || die "The description of $1 changed while you looked at it. Nothing was confirmed; look again."
   echo "Project:  $1"; echo "Runs in:  ${TL_DIR:-(no checkout found)}"; echo "Address:  $TL_URL"; echo "User:     $TL_USER"; echo "Source:   $TL_SRC"
   echo "Command:  $TL_CMD"
   [ -n "$TL_DIR" ] && [ -d "$TL_DIR" ] || die "No checkout of $1 found to run it in. Name its folder in test-logins-config.json (\"path\") or add it to repos.json."
@@ -207,14 +227,18 @@ tl_remove() {  # <project>
 }
 
 logins_test_main() {
-  local sub="${1:-list}" js="${json:-0}" yes=0 all=0 a name="" usage="Usage: deploys logins test list [--json] | create <project>|--all | remove <project> | approve <project> [--yes]"
+  local sub="${1:-list}" js="${json:-0}" yes=0 all=0 a name="" hash="" usage="Usage: deploys logins test list [--json] | show <project> [--json] | create <project>|--all | remove <project> | approve <project> [--yes]"
   [ "$#" -eq 0 ] || shift
-  for a in "$@"; do case "$a" in --json) js=1 ;; --yes) yes=1 ;; --all) all=1 ;; -*) die_usage "Unknown option $a. $usage" ;; *) name="$a" ;; esac; done
+  while [ "$#" -gt 0 ]; do
+    a="$1"; shift
+    case "$a" in --json) js=1 ;; --yes) yes=1 ;; --all) all=1 ;; --hash) [ "$#" -ge 1 ] || die_usage "--hash needs a value"; hash="$1"; shift ;; -*) die_usage "Unknown option $a. $usage" ;; *) name="$a" ;; esac
+  done
   command -v jq >/dev/null 2>&1 || die "deploys logins test needs jq"
   case "$sub" in
     -h|--help|help) echo "$usage"; return 0 ;;
     list) tl_list "$js" ;;
-    approve) [ -n "$name" ] || die_usage "$usage"; require_write "logins test approve"; tl_approve "$name" "$yes" ;;
+    show) [ -n "$name" ] || die_usage "$usage"; tl_show "$name" "$js" ;;
+    approve) [ -n "$name" ] || die_usage "$usage"; require_write "logins test approve"; tl_approve "$name" "$yes" "$hash" ;;
     create)
       require_write "logins test create"; tl_kc
       if [ "$all" = 1 ]; then

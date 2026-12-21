@@ -59,6 +59,19 @@ expect "list --json: project, user, url, state" "$(cli logins test list --json |
 expect "list --json: no password key" "$(cli logins test list --json | jq '[.. | objects | keys[]] | map(select(test("pass"; "i"))) | length')" "0"
 expect "registry is private" "$(stat -c %a "$DEPLOYS_CONFIG/test-logins.json" 2>/dev/null || stat -f %Lp "$DEPLOYS_CONFIG/test-logins.json")" "600"
 
+# show: what the app displays before it asks; nothing runs, nothing is stored
+js="$(cli logins test show shop --json)"
+expect "show: command, address, user, state" "$(jq -c '[.command,.url,.user,.state]' <<<"$js")" '["bash seed.sh","http://localhost:3000","dctest-shop","ready"]'
+has "show: text form names the command" "$(t show web)" "State:    no-description"
+echo '{"command":"bash seed.sh; touch evil","url":"http://localhost:3000"}' > "$tmp/code/api/.deploy-center/test-login.json"
+h="$(cli logins test show api --json | jq -r .hash)"
+expect "show: a hash of 64 hex digits" "$(printf '%s' "$h" | grep -cE '^[0-9a-f]{64}$')" "1"
+has "approve --hash of another text: refused" "$(t approve api --yes --hash 0000)" "changed while you looked"
+expect "approve --hash refused: nothing confirmed" "$(cli logins test show api --json | jq -r .state)" "needs-approval"
+has "approve --hash of this text: confirmed" "$(t approve api --yes --hash "$h")" "Confirmed"
+expect "show: a refused address has no hash" "$(echo '{"command":"true","url":"https://shop.example.com"}' > "$tmp/code/web/.deploy-center-x"; mkdir -p "$tmp/code/web/.deploy-center"; echo '{"command":"true","url":"https://shop.example.com"}' > "$tmp/code/web/.deploy-center/test-login.json"; cli logins test show web --json | jq -c '[.state,.hash]')" '["address-refused",null]'
+rm -f "$tmp/code/web/.deploy-center/test-login.json" "$tmp/code/api/.deploy-center/test-login.json"; jq 'del(.api)' "$DEPLOYS_CONFIG/test-logins-approved.json" > "$tmp/ap.json" && mv "$tmp/ap.json" "$DEPLOYS_CONFIG/test-logins-approved.json"
+
 # a second create changes nothing
 snap() { cat "$DEPLOYS_CONFIG/test-logins.json" "$KC/localhost__dctest-shop"; ls "$KC"; cat "$SECCALLS" | grep -c add-internet; }
 before="$(snap)"; rm -f "$SEEDED.pw"
