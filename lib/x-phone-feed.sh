@@ -17,7 +17,9 @@
 # (`deploys domains --json`, `deploys domains-expiry --json`, daily) and the Claude session counts (`deploys
 # desktop-sessions --json`, every 10 min) and, for each waiting project (`deploys changed --json`, at most 20), how many added
 # lines look like a secret (`deploys secrets <project> --json`, hourly; the count and file names, never the line), and the health scores
-# of `deploys health --no-ci --json` (hourly: the average, the worst 20 projects, open failures). A part that was never read, failed or is too old (2 × its interval, at least
+# of `deploys health --no-ci --json` (hourly: the average, the worst 20 projects, open failures), and the Actions audit of
+# `deploys actions-audit --json --exit-zero` (daily: how many workflows have `permissions: write-all`, how many actions are not pinned
+# to a commit; counts and repo names, never a workflow's content). A part that was never read, failed or is too old (2 × its interval, at least
 # an hour) is null: unknown, never 0. Only counts, dates, names of projects and domains and the window's own reasons go
 # in: no key, no token, no env value, no commit text, no session title. Starts nothing. Every field: the golden file
 # ios/Tests/fixtures/phonefeed-v1.json (a newer version only adds fields; a change that breaks must raise "version").
@@ -27,7 +29,7 @@
 
 PF_FORMAT="deploy-center-phone-feed"
 PF_VERSION=1
-PF_PARTS="budget savings domains claude secrets health"
+PF_PARTS="budget savings domains claude secrets health actions"
 
 pf_dir() { echo "$CONFIG_DIR/phone-feed"; }
 pf_testing() { [ "${DEPLOYS_TESTING:-}" = 1 ]; }
@@ -197,6 +199,20 @@ pf_shape() {
          projects: [.projects[0:20][] | {platform: (.platform // "" | clean), name: (.name // "" | clean), score: (.score // null),
                                          rating: (.rating // null), openOutage: (.openOutage // false)}]}
       else error("no health") end' ;;
+    # `deploys actions-audit --json`: how many workflows grant `permissions: write-all` (a warning on the phone) and how many
+    # third-party actions are not pinned to a commit. Counts and repo names only; the worst 10 repos. Unreadable repos are
+    # counted, not guessed at: a feed without any readable repo is no reading.
+    actions) jq -c '
+      def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
+      if (.repos | type) == "array" and (.unreadable | type) == "array" and ((.repos | length) + (.unreadable | length)) > 0 then
+        [.repos[] | objects | {repo: (.repo // "" | clean),
+           workflows: ((.workflows // []) | length),
+           writeAll: ([(.workflows // [])[] | select(any(.problems[]?; . == "permissions: write-all"))] | length),
+           unpinned: ([(.workflows // [])[] | .warnings[]? | select(endswith("is not pinned to a commit"))] | length)}] as $r
+        | {repos: ($r | length), unreadable: (.unreadable | length), workflows: ([$r[].workflows] | add // 0),
+           writeAll: ([$r[].writeAll] | add // 0), unpinned: ([$r[].unpinned] | add // 0),
+           list: ([$r[] | select(.writeAll > 0 or .unpinned > 0) | {repo, writeAll, unpinned}] | sort_by([-.writeAll, -.unpinned, .repo]) | .[0:10])}
+      else error("no actions audit") end' ;;
   esac
 }
 
@@ -227,6 +243,7 @@ pf_fetch() {
     claude) bash "$s" desktop-sessions --json 2>/dev/null ;;
     secrets) pf_secrets_rows "$s" ;;
     health) bash "$s" health --no-ci --json 2>/dev/null ;;
+    actions) bash "$s" actions-audit --json --exit-zero 2>/dev/null ;;
   esac | pf_shape "$1" 2>/dev/null
 }
 
@@ -305,7 +322,8 @@ pf_print() {
     "  Domains: \(if .domains == null then "unknown" else "\(.domains.total) checked, \(.domains.problems) to renew soon" end)",
     "  Claude: \(if .claude == null then "unknown" else "\(.claude.running) running, \(.claude.waiting) waiting on you, \(.claude.done) done" end)",
     "  Secrets in waiting changes: \(if .secrets == null then "unknown" elif .secrets.found == 0 then "none found in \(.secrets.scanned) project(s)" else "\(.secrets.found) line(s) look like a secret: deploys secrets <project>" end)",
-    (if [.budget, .savings, .domains, .claude, .secrets] | any(. == null) then "  Unknown parts are read with: deploys phone-feed --refresh" else empty end)'
+    "  Workflow permissions: \(if .actions == null then "unknown" elif .actions.writeAll == 0 then "no write-all in \(.actions.workflows) workflow(s)" else "\(.actions.writeAll) workflow(s) with permissions: write-all: deploys actions-audit" end)\(if (.actions.unpinned // 0) > 0 then ", \(.actions.unpinned) action(s) not pinned to a commit" else "" end)",
+    (if [.budget, .savings, .domains, .claude, .secrets, .actions] | any(. == null) then "  Unknown parts are read with: deploys phone-feed --refresh" else empty end)'
 }
 
 # pf_status <now>: each kept part with its time, its interval and whether it is fresh, due, too old (shown as unknown),
