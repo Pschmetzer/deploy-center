@@ -41,6 +41,9 @@ RISK_DEF='def re_mig: "(^|/)(migrations?|migrate|prisma|drizzle|alembic|flyway|l
   ([(.files // [])[] | select(.filename | test(re_mig)) | select(added | nocomment | any(.[];
       test("\\b(DROP\\s+(TABLE|COLUMN|INDEX|SCHEMA|DATABASE|VIEW)|TRUNCATE(\\s+TABLE)?\\s+\\w|DELETE\\s+FROM\\s+\\w+\\s*;|remove_column|drop_table|dropColumn|dropTable|op\\.drop_(table|column))\\b"; "i")
       or (test("ADD\\s+(COLUMN\\s+)?\\S+\\s+.*NOT\\s+NULL"; "i") and (test("DEFAULT"; "i") | not)))) | .filename]) as $drop
+  # The tables the added SQL of a migration creates, alters, drops or empties (from the patch; none when GitHub sent no patch).
+  | ([(.files // [])[] | select(.filename | test(re_mig)) | added | nocomment | .[]
+      | scan("(?i)\\b(?:create|alter|drop|truncate)\\s+table\\s+(?:if\\s+(?:not\\s+)?exists\\s+)?(?:only\\s+)?(?:\"?\\w+\"?\\.)?\"?(\\w+)") | .[0]] | unique) as $tables
   # A workflow that deploys by itself: a deploy from CI goes past the app (and past its deploy window).
   | ([(.files // [])[] | select(.filename | test("^\\.github/workflows/|(^|/)\\.gitlab-ci\\.yml$")) | select(added | nocomment | any(.[];
       test("__DEPLOY_RE__"; "i"))) | .filename]) as $selfdeploy
@@ -53,7 +56,7 @@ RISK_DEF='def re_mig: "(^|/)(migrations?|migrate|prisma|drizzle|alembic|flyway|l
       | select((.deletions // 0) > 0) | .filename]) as $api
   | ((.base_commit.sha // "") as $live | if $live == "" then [] else
       [(.commits // [])[] | select((.commit.message // "") | test("This reverts commit " + $live[0:7])) | .sha[0:7]] end) as $revert
-  | [ (if ($mig | length) > 0 then {kind:"migrations", level:"red", files:$mig[0:10], text:"database migrations: \(some($mig))"} else empty end),
+  | [ (if ($mig | length) > 0 then {kind:"migrations", level:"red", files:$mig[0:10], tables:$tables[0:10], text:"database migrations: \(some($mig))\(if ($tables | length) > 0 then " (tables: \(some($tables)))" else "" end)"} else empty end),
       (if ($drop | length) > 0 then {kind:"destructive", level:"red", files:$drop[0:10], text:"destructive database change (drops or empties data): \(some($drop))"} else empty end),
       (if ($lock | length) > 0 then {kind:"lockfile", level:"yellow", files:$lock[0:10], text:"dependencies changed: \(some($lock))"} else empty end),
       (if ($rt | length) > 0 then {kind:"runtime", level:"yellow", files:$rt[0:10], text:"runtime version changed: \(some($rt))"} else empty end),

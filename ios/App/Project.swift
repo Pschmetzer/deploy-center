@@ -304,3 +304,21 @@ enum TokenShape {
         return nil
     }
 }
+
+/// Deploys that did not start because the phone was offline: kept by name, said once when the network is back.
+enum OfflineMissed {
+    /// The names so far plus the new ones, each once, in the order they were asked for.
+    static func add(_ have: [String], _ new: [String]) -> [String] {
+        var out = have
+        for n in new where !out.contains(n) { out.append(n) }
+        return out
+    }
+    /// The hint for the way back online; nil when nothing was missed. Long lists are cut after three names.
+    static func note(_ names: [String]) -> String? {
+        guard !names.isEmpty else { return nil }
+        let shown = names.prefix(3).joined(separator: ", ")
+        let more = names.count > 3 ? L(" and \(names.count - 3) more", " und \(names.count - 3) weitere") : ""
+        return L("Back online. Not started while offline: \(shown)\(more). Deploy again if you still want it.",
+                 "Wieder online. Nicht gestartet, weil du offline warst: \(shown)\(more). Deploye erneut, wenn du es noch willst.")
+    }
+}

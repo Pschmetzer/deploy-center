@@ -718,6 +718,8 @@ check(masked.shownName == "shop" && masked.shownDomain == "shop.example.com", "h
 // Why "Deploy" is off.
 var off = PhoneProject(provider: .render, id: "srv-9", name: "shop"); off.deployable = true
 check(off.deployBlocked(running: false, offline: false) == nil, "deploy: nothing in the way")
+check(OfflineMissed.note([]) == nil && OfflineMissed.add(["a"], ["a", "b"]) == ["a", "b"], "offline missed: nothing is no hint, names once")
+check(OfflineMissed.note(["a", "b", "c", "d", "e"])?.contains("a, b, c") == true && OfflineMissed.note(["a", "b", "c", "d", "e"])?.contains("2 more") == true, "offline missed: three names, then the rest counted")
 check(off.deployBlocked(running: false, offline: true) != nil && off.deployBlocked(running: true, offline: false) != nil, "deploy: offline or already running is said")
 off.deployable = false; off.paused = true
 let pausedWhy = off.deployBlocked(running: false, offline: false)

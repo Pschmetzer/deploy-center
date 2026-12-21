@@ -64,6 +64,8 @@ final class PhoneStore: ObservableObject {
     @Published var locked = false
     /// No network path: loads are skipped instead of waiting for three time-outs.
     @Published var offline = false
+    /// Names of projects whose deploy was refused because this phone was offline; emptied by the "back online" hint.
+    var missedOffline: [String] = []
     /// A key was refused (401/403) in the last load: the list offers the settings.
     @Published var keyRefused = false
     /// Counts "remove everything": each window forgets its selected project then (IDEEN-74 ui 1483).
@@ -131,6 +133,8 @@ final class PhoneStore: ObservableObject {
                 store.offline = off
                 // Back online after a skipped load: read again.
                 if !off && store.hasAccount && !store.demo { await store.reload() }
+                // The deploys that did not start while offline are named once, so nobody thinks they went out.
+                if !off, let text = OfflineMissed.note(store.missedOffline) { store.missedOffline = []; store.say(text) }
             }
         }
         path.start(queue: DispatchQueue(label: "app.deploycenter.ios.path"))
@@ -553,8 +557,10 @@ final class PhoneStore: ObservableObject {
     // MARK: Deploy, cancel and rollback (Face ID first)
 
     /// Before Face ID: with no network the request would wait for one, and could start the build much later.
-    func requireOnline() -> Bool {
+    /// `missed`: the projects a deploy was meant for; they are named in the hint when the network is back.
+    func requireOnline(missed: [String] = []) -> Bool {
         guard offline else { return true }
+        missedOffline = OfflineMissed.add(missedOffline, missed)
         fail(L("You are offline. Nothing was started.", "Du bist offline. Es wurde nichts gestartet."))
         return false
     }
@@ -646,7 +652,7 @@ final class PhoneStore: ObservableObject {
         guard !refusedByRole(.bulkDeploy, bulk: todo.count) else { return }
         var gates: [String: DeployGate.Outcome] = [:]
         if !demo {
-            guard requireOnline() else { return }
+            guard requireOnline(missed: todo.map(\.shownName)) else { return }
             // Each project's team rules and approvals (deploy-center.json), before the one Face ID question. One refused:
             // none starts, so one tap never starts fewer projects than were confirmed.
             var refused: [String] = []
@@ -752,7 +758,7 @@ final class PhoneStore: ObservableObject {
             guard await waitOutUndo(p) else { return }
             await simulate(p, L("Deploy started (demo).", "Deploy gestartet (Demo)."), L("\(p.shownName) is live (demo).", "\(p.shownName) ist live (Demo).")); return
         }
-        guard requireOnline() else { return }
+        guard requireOnline(missed: [p.shownName]) else { return }
         // The team rules and approvals of deploy-center.json, before Face ID: a deploy that will be refused asks for nothing.
         let pass: DeployGate.Outcome
         if let gated { pass = gated } else {
