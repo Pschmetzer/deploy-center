@@ -32,11 +32,12 @@ import AppKit
     expect("settings path: every tab has one", SettingsTab.allCases.allSatisfy { $0.path.contains(" → ") && !$0.title.isEmpty }, true)
     expect("settings tab: every tab survives its stored value", SettingsTab.allCases.allSatisfy { SettingsTab.resolve($0.rawValue) == $0 }, true)
     // Every settings link written anywhere in the sources names a tab that exists (a typo would open General).
+    // Not ios/: the iPhone app opens these links itself and has tabs of its own (ios/App/AppLink.swift).
     do {
         let re = try! NSRegularExpression(pattern: #"deploycenter://settings(?:/|\?tab=)([A-Za-z]+)"#)
         var bad: [String] = [], found = 0
         let fm = FileManager.default
-        for dir in ["app", "shared", "ios", "widgets", "lib", "integrations", "scripts"] {
+        for dir in ["app", "shared", "widgets", "lib", "integrations", "scripts"] {
             guard let e = fm.enumerator(atPath: dir) else { continue }
             for case let f as String in e where [".swift", ".sh", ".js", ".ts", ".py", ".md"].contains(where: { f.hasSuffix($0) }) {
                 guard let text = try? String(contentsOfFile: dir + "/" + f, encoding: .utf8) else { continue }
