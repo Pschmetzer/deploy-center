@@ -33,9 +33,17 @@ enum BrowserCredentials {
     }
 
     /// May the saved login of `entry` be put into a page of `page`? Exact host, https only. No parent or sibling domains.
-    static func matches(page: URL?, entry: String) -> Bool {
+    /// The one exception: http on a local host that has a registered test account (LocalTestSignIn).
+    static func matches(page: URL?, entry: String, defaults: UserDefaults = .standard) -> Bool {
+        if LocalTestSignIn.allowsPage(page, host: entry, defaults: defaults) { return true }
         guard let page, page.scheme?.lowercased() == "https", let h = URLComponents(url: page, resolvingAgainstBaseURL: false)?.encodedHost?.lowercased() else { return false }
         return h == entry.lowercased()
+    }
+
+    /// The same for one saved login: on an http page only a registered test account may be filled in.
+    static func matches(page: URL?, login: SavedLogin, defaults: UserDefaults = .standard) -> Bool {
+        if page?.scheme?.lowercased() == "http" { return LocalTestSignIn.allows(page: page, login: login, defaults: defaults) }
+        return matches(page: page, entry: login.host, defaults: defaults)
     }
 
     struct Row: Equatable { let host: String; let user: String; let password: String }
@@ -286,11 +294,11 @@ struct KeychainLogins: LoginStore {
     /// `automatic`: without Touch ID, only for a login the person made automatic.
     static func fillAnswer(_ login: SavedLogin, in web: WKWebView, automatic: Bool = false, store: LoginStore? = nil) async -> String {
         let store = store ?? BrowserLogins.store
-        guard BrowserCredentials.matches(page: web.url, entry: login.host) else { return "host" }
+        guard BrowserCredentials.matches(page: web.url, login: login) else { return "host" }
         let pw = automatic ? store.automaticPassword(for: login)
             : await store.password(for: login, reason: L("Fill in the sign-in for \(login.host)", "Anmeldung für \(login.host) ausfüllen"))
         guard let pw else { return "cancelled" }
-        guard BrowserCredentials.matches(page: web.url, entry: login.host),   // the page may have moved while Touch ID was open
+        guard BrowserCredentials.matches(page: web.url, login: login),   // the page may have moved while Touch ID was open
               let js = BrowserCredentials.fillScript(host: login.host, user: login.user, password: pw) else { return "host" }
         let answer = try? await web.evaluateJavaScript(js)
         return answer as? String ?? "none"

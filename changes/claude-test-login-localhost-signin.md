@@ -1,0 +1,1 @@
+- The automatic sign-in of the built-in browser works for a test account on http://localhost, http://127.0.0.1 and http://*.localhost / *.test (any port). Only for test accounts that "Use for sign-in" copied; http to any other host stays refused. App part not built.

@@ -471,7 +471,7 @@ struct BrowserToolbar: View {
             ChromeSignInTools()
             ChromeAccountMapMenu()
             Menu {
-                let here = logins.filter { BrowserCredentials.matches(page: tab.url, entry: $0.host) }
+                let here = logins.filter { BrowserCredentials.matches(page: tab.url, login: $0) }
                 ForEach(here) { l in
                     Button(L("Fill in: ", "Ausfüllen: ") + Demo.mask(l.user) + " @ " + Demo.mask(l.host)) { Task { loginNote = await BrowserLogins.fill(l, in: tab.web) } }
                 }
