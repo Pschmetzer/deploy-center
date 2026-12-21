@@ -117,7 +117,7 @@ x_zones_main() {
     if [ "${json:-0}" = 1 ]; then jq -nc --arg z "$zl" '{configured:false, zones:($z | split(",")), closed:[]}'; else echo "No deploy window set ($WINDOW). Deploys are allowed at any time."; fi
     return 0
   fi
-  jq -e . "$WINDOW" >/dev/null 2>&1 || die "$WINDOW could not be read (see docs/SAFE-DEPLOY.md for the format)"
+  jq -e 'type == "object"' "$WINDOW" >/dev/null 2>&1 || die "$WINDOW could not be read (see docs/SAFE-DEPLOY.md for the format)"
   wtz="$(jq -r '.tz // empty' "$WINDOW")"; [ -n "$wtz" ] || wtz="$local_tz"
   zones_valid "$wtz" || die "$WINDOW: \"tz\" must be a time zone like Europe/Berlin"
   first="$(now_parts "$wtz")"; first="${first##* }"

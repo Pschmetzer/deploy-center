@@ -1,0 +1,1 @@
+- On the bash macOS ships (3.2), the phone feed read every time zone as UTC, an autofix root-cause session was never marked fired or failed, and the Swift build cache key was empty; `zones` names a `window.json` that is a list instead of a jq error. `check-bash32` now refuses a `case` inside `$( )`.
