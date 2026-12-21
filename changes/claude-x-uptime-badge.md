@@ -1,0 +1,1 @@
+- New `deploys uptime-badge`: a project week as 99.98 % from the journal outages; the availability of deploys, not a probe of the site.
