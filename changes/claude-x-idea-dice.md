@@ -1,0 +1,1 @@
+- New: `deploys idea-dice` picks one small open idea from your idea files, with a "done when" line. It reads the files and starts nothing.
