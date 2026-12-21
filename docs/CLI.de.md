@@ -216,12 +216,12 @@ deploys new-errors <project> [--json]               # Laufzeitfehler, die vor de
 deploys twin-check <web> <api> [--json]             # nutzt das wartende Frontend Routen oder Felder, die dem Live-Backend fehlen (Exit 1: erst das Backend)
 deploys diff-check <project> [--json]                # Debug-Reste, neue externe Hosts, Test-Keys und Cron-Änderungen im wartenden Code (Exit 1)
 deploys leak-check <domain> [--json]                # sind .env, .git oder Source Maps öffentlich, oder Test-Keys in den Live-Skripten (Exit 1)
+deploys backup-check supabase|render <id> [--max-age <Stunden>] [--json]   # wie alt ist das neueste Datenbank-Backup (grün, gelb, rot; Exit 1, wenn nicht grün)
+deploys price-radar [--days 30] [--json]   # hat der Anbieter die Preise geändert? abgerechneter Preis je Build-Minute gegen den von dir gesetzten (Exit 1: weicht ab)
 deploys mail-check <domain> [--selector <name>] [--json]   # SPF, DKIM und DMARC einer Mail-Domain (Exit 1: fehlt oder schwach)
 deploys memo [<project>] ["text"|--clear] [--json]   # ein Klebezettel je Projekt („nicht deployen, bis der Kunde es sagt“)
 deploys new-deps <project> [--json]                  # neue npm-Pakete im wartenden Code, mit Lizenz und Alter (Exit 1: sehr neu oder riskante Lizenz)
 deploys subs [add <name> <amount> month|year [--renews <date>]|remove <name>] [--json]   # die Dienste, die du bezahlst, je Monat und nach Verlängerungsdatum
-deploys backup-check supabase|render <id> [--max-age <Stunden>] [--json]   # wie alt ist das neueste Datenbank-Backup (grün, gelb, rot; Exit 1, wenn nicht grün)
-deploys price-radar [--days 30] [--json]   # hat der Anbieter die Preise geändert? abgerechneter Preis je Build-Minute gegen den von dir gesetzten (Exit 1: weicht ab)
 deploys cache-cost [--days 7] [--minutes 60] [--json]   # Tokens, die beim erneuten Lesen langer Sitzungen ausgegeben wurden, nachdem der Prompt-Cache kalt war
 deploys card [<project>] [set <field> <value>|todo "text"|drop <n>|remove] [--json]   # ein Profil je Projekt: Zweck, Domain, Umsatz, Kontakt, Stufe (critical|normal|playground), Zieldatum und was noch offen ist; kritische zuerst
 deploys promise [add <project> <YYYY-MM-DD> "text"|kept <id>] [--json]   # was du je Projekt bis wann versprochen hast, das Nächste zuerst, mit den verbleibenden Tagen
