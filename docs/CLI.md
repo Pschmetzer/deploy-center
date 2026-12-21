@@ -269,6 +269,7 @@ deploys task-export "<line>" [--to text|reminders|things|linear] [--link <https 
 deploys beta-invite <project> --link <https url> [--to Ann,Ben] [--ask "..."] [--json]   # draft messages that give testers a preview link and ask for feedback; printed only, nothing is sent
 deploys idea-dice <file>... [--seed N] [--any] [--json]   # one small open idea from your idea files for a quiet day, with a "done when" (the day of the year rolls it unless --seed is given)
 deploys backlog-check <file> [--root <dir>] [--json]   # an idea list against the commands that exist: what looks done (a guess) and the rest sorted by priority and effort; the file is never edited
+deploys mute-error add|check|list|clear <project> "<error>" [--sha <commit>] [--json]   # mute one known error for a project until its next commit (check exits 0 when muted, 1 when not)
 deploys start-day [--json]                            # the first look of the day: sign-ins, failed builds, fix pull requests, account with room (reads only)
 deploys fix-job <platform> <project> [--json]         # a failed build as one job for Claude: log link, error text, project and account (starts nothing)
 deploys opus-saver [--yes] [--json] | on|off|status   # on by default: while the week's usage is over the elapsed share + 10 points (or 70 %), ask idle Opus sessions to use Sonnet, and back afterwards
