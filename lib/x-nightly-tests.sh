@@ -72,7 +72,7 @@ nt_plan() {
     [ -n "$repo" ] || continue
     m=$(( (a + i * len / n) % 1440 )); i=$((i + 1))
     tid="$(nt_id "$repo")"; if grep -qxF -- "$tid" <<<"$dups"; then tid="$(nt_id "$repo" sum)"; fi
-    rows="$rows$(jq -nc --arg id "$tid"--arg r "$repo" --arg b "${br:-main}" --arg at "$(printf '%02d:%02d' $((m / 60)) $((m % 60)))" '{id:$id, repo:$r, branch:$b, at:$at}')"$'\n'
+    rows="$rows$(jq -nc --arg id "$tid" --arg r "$repo" --arg b "${br:-main}" --arg at "$(printf '%02d:%02d' $((m / 60)) $((m % 60)))" '{id:$id, repo:$r, branch:$b, at:$at}')"$'\n'
   done <<< "$lines"
   printf '%s' "$rows" | jq -sc '.'
 }

@@ -86,7 +86,7 @@ expect "evening: the day starts at local midnight (Berlin)" "$(TZ=Europe/Berlin 
 
 # --- schedule: a launchd job at 20:00 that runs `evening`; off until turned on ---
 mkdir -p "$tmp/lc" "$tmp/agents"
-printf '#!/bin/bash\nexit 0\n' > "$tmp/lc/launchctl"; chmod +x "$tmp/lc/launchctl"
+printf '#!/bin/bash\n# after bootout, print finds nothing (job_off checks that the job is really unloaded)\ncase "$1" in bootstrap) rm -f "$(dirname "$0")/gone" ;; bootout) : > "$(dirname "$0")/gone" ;; print) [ ! -e "$(dirname "$0")/gone" ] || exit 1 ;; esac\nexit 0\n' > "$tmp/lc/launchctl"; chmod +x "$tmp/lc/launchctl"
 ev() { PATH="$tmp/lc:$PATH" DEPLOYS_LAUNCH_DIR="$tmp/agents" env -u DEPLOYS_LIB bash ./deploys evening schedule "$@"; }
 expect "schedule: off by default" "$(ev status 2>&1)" "off"
 ev on >/dev/null 2>&1
