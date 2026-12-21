@@ -14,7 +14,7 @@
 #     its turn (the turn goes on with the message; never twice in a row, so it cannot loop).
 #
 # It only adds context or denies a tool call. It never allows anything on its own and never runs text from the inbox.
-# Inbox files must belong to the user and must not be readable by others; anything else is ignored and removed.
+# Inbox files must belong to the user and must not be readable by others; anything else is moved aside as `.refused` and logged.
 # Every error of its own is exit 0 without output: it never blocks work on its own fault.
 #
 # Input: the hook JSON on stdin (session_id, cwd, transcript_path, hook_event_name, tool_name, tool_input, ...).

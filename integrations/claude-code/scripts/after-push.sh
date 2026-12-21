@@ -53,7 +53,7 @@ resolve() {  # resolve <base> <path>: the folder, or nothing when it does not ex
   case "$t" in \~) t="$HOME" ;; \~/*) t="$HOME/${t#\~/}" ;; /*) ;; *) t="$1/$t" ;; esac
   [ -d "$t" ] && (cd "$t" 2>/dev/null && pwd)
 }
-dir="$cwd" pushdir="" pushargs=()
+dir="$cwd" pushes=() pushdir="" pushargs=()
 segment() {
   local i=0 n=${#seg[@]} w d
   [ "$n" -gt 0 ] || return 0
@@ -73,7 +73,7 @@ segment() {
   [ "${seg[$i]:-}" = push ] || return 0
   local a args=("${seg[@]:$((i+1))}")
   for a in ${args[@]+"${args[@]}"}; do case "$a" in --dry-run|-n) return 0 ;; esac; done
-  pushdir="$d"; pushargs=(${args[@]+"${args[@]}"})
+  local IFS=$'\x1f'; pushes+=("$d$IFS${args[*]:-}")
 }
 words="$cmd"
 # `bash -c "git push"` (also sh, zsh, -lc): the quoted script is a command of its own.
@@ -94,11 +94,10 @@ if [ "${#toks[@]}" -eq 0 ]; then
 fi
 set -- ${toks[@]+"${toks[@]}"}
 for w in "$@"; do
-  if [ "$w" = ";" ]; then segment; seg=(); [ -n "$pushdir" ] && break; else seg+=("$w"); fi
+  if [ "$w" = ";" ]; then segment; seg=(); else seg+=("$w"); fi
 done
-[ -n "$pushdir" ] || { segment; }
-[ -n "$pushdir" ] || exit 0
-cwd="$pushdir"
+segment
+[ "${#pushes[@]}" -gt 0 ] || exit 0
 
 
 # The CLI: DEPLOYS if set (and nothing else), then the app bundle, then PATH (the order of the
@@ -117,7 +116,10 @@ fi
 # Which remote: the first word after "push" that is not an option and names a remote, else origin.
 # Which branch: the refspec after it ("main", "HEAD:main", "+x:main"), else the current branch.
 # Unknown (--all, --tags, a detached HEAD): every branch counts.
-git -C "$cwd" rev-parse --git-dir >/dev/null 2>&1 || exit 0
+targets=()
+for push in "${pushes[@]}"; do
+IFS=$'\x1f' read -r -a pushargs <<<"${push#*$'\x1f'}"; cwd="${push%%$'\x1f'*}"
+git -C "$cwd" rev-parse --git-dir >/dev/null 2>&1 || continue
 remote=origin branch="" spec="" nonopt=0 all=0 skip=0
 for w in ${pushargs[@]+"${pushargs[@]}"}; do
   # The value of `-o ci.skip`, `--repo x` and the like is no remote and no refspec.
@@ -135,19 +137,22 @@ if [ "$all" = 0 ]; then
     branch="$(git -C "$cwd" symbolic-ref --short -q HEAD 2>/dev/null)"
   fi
 fi
-url="$(git -C "$cwd" remote get-url "$remote" 2>/dev/null)" || exit 0
+url="$(git -C "$cwd" remote get-url "$remote" 2>/dev/null)" || continue
 # The repo as deploys names it: owner/name on GitHub, host/group[/sub]/name elsewhere (GitLab:
 # gitlab.com/group/name, see docs/GITLAB.md).
 hostpath="$(printf '%s' "$url" | sed -E 's#^(ssh://)?([^@/]*@)?##; s#^https?://([^@/]*@)?##; s#^([^:/]+):([0-9]+/)?#\1/#; s#\.git$##; s#/$##')"
 case "$hostpath" in
-  github.com/*/*) repo="${hostpath#github.com/}"; case "$repo" in */*/*) exit 0 ;; esac ;;
+  github.com/*/*) repo="${hostpath#github.com/}"; case "$repo" in */*/*) continue ;; esac ;;
   */*/*)
     repo="$hostpath"
     # An SSH host alias from ~/.ssh/config (git@github-work:me/app.git): a host without a dot is no host; owner/name is GitHub's.
-    case "${hostpath%%/*}" in *.*) ;; *) repo="${hostpath#*/}"; case "$repo" in */*/*) exit 0 ;; esac ;; esac ;;
-  *) exit 0 ;;
+    case "${hostpath%%/*}" in *.*) ;; *) repo="${hostpath#*/}"; case "$repo" in */*/*) continue ;; esac ;; esac ;;
+  *) continue ;;
 esac
-case "$repo" in *[!A-Za-z0-9._/-]*|'') exit 0 ;; esac
+case "$repo" in *[!A-Za-z0-9._/-]*|'') continue ;; esac
+targets+=("$repo$(printf '\x1f')$branch")
+done
+[ "${#targets[@]}" -gt 0 ] || exit 0
 
 # Ask the CLI, but never longer than DEPLOYS_HOOK_TIMEOUT seconds.
 tmp="$(mktemp -d 2>/dev/null)" || exit 0
@@ -169,7 +174,11 @@ done
 sel='map(select((.repo // "" | ascii_downcase | sub("^github\\.com/"; "")) == ($repo | ascii_downcase)))
   | map(select($br == "" or (.ref // "") == "" or .ref == $br))'
 # A project whose newest build failed gets the way to the fix skill next to its count.
-msg="$(jq -r --arg repo "$repo" --arg br "$branch" "
+msg="" auto=false seen=""
+for t in "${targets[@]}"; do
+  case "$seen" in *"|$t|"*) continue ;; esac; seen="$seen|$t|"
+  repo="${t%%$'\x1f'*}" branch="${t#*$'\x1f'}"
+one="$(jq -r --arg repo "$repo" --arg br "$branch" "
   if type != \"array\" then empty else
   $sel
   | map((if (.pendingCommits | type) == \"number\"
@@ -179,10 +188,13 @@ msg="$(jq -r --arg repo "$repo" --arg br "$branch" "
            then \" (its last build failed: /deploy-center:deploys-fix \\(.name))\" else \"\" end))
   | if length == 0 then empty else \"\\(join(\", \")): deploy when ready (deploys changed)\" end
   end" "$tmp/out" 2>/dev/null)"
-[ -n "$msg" ] || exit 0
 # Auto-deploy still on for one of them? Then the push may have started a build by itself, and the
 # note must not say "auto-deploy is off".
-auto="$(jq -r --arg repo "$repo" --arg br "$branch" "if type != \"array\" then false else $sel | any(.[]; .auto == true) end" "$tmp/out" 2>/dev/null)"
+a1="$(jq -r --arg repo "$repo" --arg br "$branch" "if type != \"array\" then false else $sel | any(.[]; .auto == true) end" "$tmp/out" 2>/dev/null)"
+  [ -z "$one" ] || msg="${msg:+$msg; }$one"
+  [ "$a1" != true ] || auto=true
+done
+[ -n "$msg" ] || exit 0
 if [ "$auto" = true ]; then off_note="Auto-deploy is still ON for at least one of these projects, so the push may have started a build by itself (deploys status shows it)."
 elif [ "$mode" = session ]; then off_note="Auto-deploy is off."
 else off_note="Auto-deploy is off, so this push did not go live."; fi
