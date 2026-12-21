@@ -10,7 +10,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 
 const MAX_BODY = 4_000_000;
 const IDLE_MS = 3 * 24 * 3600 * 1000; // a session nobody used for three days is closed
-const MAX_SESSIONS = Number.parseInt(process.env.DEPLOYS_MCP_MAX_SESSIONS ?? "64", 10); // open sessions at once
+const MAX_SESSIONS = (() => { const n = Number.parseInt(process.env.DEPLOYS_MCP_MAX_SESSIONS ?? "", 10); return Number.isFinite(n) && n > 0 ? n : 64; })(); // open sessions at once
 const MAX_FAILS = 20, FAIL_WINDOW_MS = 60_000, LOCK_MS = 30_000; // wrong tokens per minute before a short lock
 
 export async function serveHttp({ newState, makeServer, watch, stop }) {
@@ -72,7 +72,13 @@ export async function serveHttp({ newState, makeServer, watch, stop }) {
         // A session from before a restart: 404 tells the client to start a new one.
         if (id) return refuse(res, 404, "No such session.");
         if (req.method !== "POST" || parsed?.method !== "initialize") return refuse(res, 400, "Not initialized.");
-        if (open.size >= MAX_SESSIONS) return refuse(res, 429, "Too many open sessions.");
+        if (open.size >= MAX_SESSIONS) {
+          // Make room by closing the session idle the longest, instead of turning the new client away.
+          let oldest; for (const [k, v] of open) if (!oldest || v.seen < oldest[1].seen) oldest = [k, v];
+          if (!oldest) return refuse(res, 429, "Too many open sessions.");
+          open.delete(oldest[0]);
+          try { await oldest[1].transport.close(); } catch { /* already closed */ }
+        }
         const state = newState();
         const transport = new StreamableHTTPServerTransport({
           sessionIdGenerator: () => randomUUID(),
