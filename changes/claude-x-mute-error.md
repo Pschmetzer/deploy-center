@@ -1,0 +1,1 @@
+- New: `deploys mute-error` mutes one known error for a project until its next commit; `check` says whether a given error at a given commit is still muted. It hides nothing by itself.
