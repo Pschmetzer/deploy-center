@@ -233,7 +233,14 @@ prs_print() {  # stdin: the JSON of prs_report
     (.prs[] | "  \(.state | ("        " + .)[-8:])  \(.repo)#\(.pr)  \(.title // "" | .[0:56])  – \(.why)\(if (.risk.level // "green") != "green" then "  [\(.risk.level): \(.risk.reasons[0])]" else "" end)")'
 }
 
-prs_set() {  # prs_set <key> <value>
+prs_set() {  # prs_set <key> <value>: under a lock, so the app switch and the terminal do not overwrite each other
+  local pl="$CONFIG_DIR/locks/prs-settings" rc=0
+  mkdir -p "$CONFIG_DIR/locks"
+  job_lock_wait "$pl" 30 || die "prs.json is locked by a running process; nothing was changed."
+  prs_set_locked "$@" || rc=$?
+  job_unlock "$pl"; return $rc
+}
+prs_set_locked() {
   local v
   case "$1" in
     autoResolve|autoMerge|mergeWithoutChecks|ignoreChecks|readyDrafts|cloudResolve|cloudTypecheck|train)
