@@ -237,6 +237,9 @@ jobs:
           /bin/bash tests/x-backup-check-tests.sh
           /bin/bash tests/x-price-radar-tests.sh
           /bin/bash tests/x-leak-check-tests.sh
+          /bin/bash tests/x-claude-md-tests.sh
+          /bin/bash tests/x-ports-tests.sh
+          /bin/bash tests/cli-audit-batch-tests.sh
           /bin/bash tests/x-mail-check-tests.sh
           /bin/bash tests/x-memo-tests.sh
           /bin/bash tests/x-new-deps-tests.sh
