@@ -256,6 +256,7 @@ deploys route-check <domain> [--save] [--path /p]... [--json]   # status codes o
 deploys sibling-hold <backend> <web> [--json]   # whether the web stays out of the queue because the backend newest build failed (exit 1: hold, 2: unknown); starts and stops nothing
 deploys undo-window <project> [--seconds 60] [--json]   # whether the deploy just started can still be taken back, cancel while building or rollback within the window; prints the command, runs nothing (exit 1: closed, 2: unknown)
 deploys launch-check <domain> [--json]   # the traffic light before a new site goes live: imprint, privacy, favicon, a real 404, analytics, robots.txt, sitemap (exit 1: red)
+deploys dns-watch [<domain>...] [--save] [--json]   # DNS records (A, AAAA, CNAME, MX, TXT, NS) of every custom domain against the saved copy, before and after; --save accepts a change (exit 1: changed)
 deploys start-day [--json]                            # the first look of the day: sign-ins, failed builds, fix pull requests, account with room (reads only)
 deploys fix-job <platform> <project> [--json]         # a failed build as one job for Claude: log link, error text, project and account (starts nothing)
 deploys opus-saver [--yes] [--json] | on|off|status   # on by default: while the week's usage is over the elapsed share + 10 points (or 70 %), ask idle Opus sessions to use Sonnet, and back afterwards

@@ -1,0 +1,1 @@
+- New: `deploys dns-watch` saves the DNS records of every domain and reports each change with before and after.
