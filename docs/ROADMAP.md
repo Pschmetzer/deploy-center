@@ -2166,7 +2166,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - (die Render-API nennt keine Build-Schritte) Fortschrittsbalken „2/4“ für laufende Render-Builds.
 - (NavigationSplitView ist schon da; Gruppen-Seitenleiste braucht eine eigene Designrunde) iPad: Seitenleiste mit Gruppen, Dreispalten-Layout.
 - (mehrere Fenster brauchen UISceneSession-Support, riskant für den Deploy-Ablauf) iPad: Mehrere Fenster (Projekt in neuem Fenster öffnen).
-- (Kontextmenü mit Aktionen vorhanden; eine Vorschau-Ansicht fehlt, kleiner Nutzen) Kontextmenü mit Vorschau (Peek) auf eine Zeile.
+- (Kontextmenü mit Aktionen vorhanden; eine Vorschau-Ansicht fehlt, kleiner Nutzen) Kontextmenü mit Vorschau (Peek) auf eine Zeile. Status: PR (`ios/App/ProjectPeek.swift`, Vorschau über dem Kontextmenü) [dc-task:1878539597]
 - (kein Deploy-Verlauf für alle Projekte auf dem Gerät) Sparkline „Deploys pro Tag“ im Kopf.
 - (Ledger gibt es nur auf dem Mac) „Ersparnis seit …“-Zeile wie Mac (Ledger).
 - (Kosten liegen nur auf dem Mac) Kosten-Zeile „Builds 7 Tage $X“.
