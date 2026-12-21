@@ -36,10 +36,10 @@ x_journal_tail_main() {
   jf="$(journal_file)"
   if [ "$follow" = 0 ]; then
     [ -s "$jf" ] || { echo "No journal yet."; return 0; }
-    tail -n 2000 "$jf" | jtail_fmt "$proj" "$res" "$colour" | tail -n "$n"
+    jtail_fmt "$proj" "$res" "$colour" < "$jf" | tail -n "$n"
     return 0
   fi
   # The newest --lines of the filtered tail first, then everything that is appended (-F: follows a replaced file).
-  [ -s "$jf" ] && { tail -n 2000 "$jf" | jtail_fmt "$proj" "$res" "$colour" | tail -n "$n"; }
+  [ -s "$jf" ] && { jtail_fmt "$proj" "$res" "$colour" < "$jf" | tail -n "$n"; }
   tail -n 0 -F "$jf" 2>/dev/null | jtail_fmt "$proj" "$res" "$colour"
 }

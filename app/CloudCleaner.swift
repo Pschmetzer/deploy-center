@@ -139,8 +139,10 @@ struct CloudCleanerRow: Decodable, Equatable {
     }
     var archivedLastWeek: Int {
         let since = Date().timeIntervalSince1970 - 7 * 86_400
-        return journal.filter { $0.action == "archived" && $0.at >= since }.count
+        return archiveTimes.filter { $0 >= since }.count
     }
+    /// Times of every archive entry in the journal file (not only the last 500 entries, which test runs can fill).
+    private var archiveTimes: [TimeInterval] = []
 
     static func store(_ id: String) -> WKWebsiteDataStore? {
         guard let u = UUID(uuidString: id) else { return nil }
@@ -383,7 +385,10 @@ struct CloudCleanerRow: Decodable, Equatable {
     private func load() {
         if let d = try? Data(contentsOf: Self.stateFile), let s = try? JSONDecoder().decode(CloudCleanerState.self, from: d) { state = s }
         if let t = try? String(contentsOf: Self.journalFile, encoding: .utf8) {
-            journal = t.split(separator: "\n").suffix(500).compactMap { try? JSONDecoder().decode(CloudCleanerJournalEntry.self, from: Data($0.utf8)) }
+            let all = t.split(separator: "\n").compactMap { try? JSONDecoder().decode(CloudCleanerJournalEntry.self, from: Data($0.utf8)) }
+            journal = Array(all.suffix(500))
+            let since = Date().timeIntervalSince1970 - 7 * 86_400
+            archiveTimes = all.filter { $0.action == "archived" && $0.at >= since }.map { $0.at }
         }
     }
     private func save() {
@@ -395,6 +400,7 @@ struct CloudCleanerRow: Decodable, Equatable {
     private func append(_ e: [CloudCleanerJournalEntry]) {
         guard !e.isEmpty else { return }
         journal = Array((journal + e).suffix(500))
+        archiveTimes += e.filter { $0.action == "archived" }.map { $0.at }
         try? FileManager.default.createDirectory(at: Self.dir, withIntermediateDirectories: true)
         let lines = e.compactMap { try? JSONEncoder().encode($0) }.compactMap { String(data: $0, encoding: .utf8) }.joined(separator: "\n") + "\n"
         do {

@@ -21,7 +21,9 @@ enum ExpiryAlerts {
         var memory = said
         var out: [(DomainExpiryReport.Domain, Int)] = []
         for d in domains {
-            guard let s = step(daysLeft: d.daysLeft) else { memory[d.domain] = nil; continue }  // renewed: the next run speaks again
+            // Date unknown (a failed lookup): keep what was said. Known and far off: renewed, the next run speaks again.
+            guard d.daysLeft != nil else { continue }
+            guard let s = step(daysLeft: d.daysLeft) else { memory[d.domain] = nil; continue }
             if let last = memory[d.domain], last <= s { continue }
             memory[d.domain] = s
             out.append((d, s))
