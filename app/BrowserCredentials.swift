@@ -8,6 +8,8 @@ import Foundation
 import Security
 import LocalAuthentication
 import WebKit
+import AppKit
+import UniformTypeIdentifiers
 
 struct SavedLogin: Identifiable, Hashable {
     let host: String
@@ -105,6 +107,7 @@ enum BrowserCredentials {
         switch answer {
         case "both", "password": return L("Filled in. Check the page and sign in yourself.", "Ausgefüllt. Seite prüfen und selbst anmelden.")
         case "user": return L("Filled in the user name only; no password field on this page yet.", "Nur den Benutzernamen ausgefüllt; auf dieser Seite gibt es noch kein Passwortfeld.")
+        case "cancelled": return L("Cancelled or not found in the keychain.", "Abgebrochen oder nicht im Schlüsselbund gefunden.")
         case "host": return L("This page is not the saved site. Nothing was filled in.", "Diese Seite ist nicht die gespeicherte. Nichts ausgefüllt.")
         default: return L("No login form found on this page.", "Kein Anmeldeformular auf dieser Seite gefunden.")
         }
@@ -212,15 +215,29 @@ struct KeychainLogins: LoginStore {
 
     /// Fills the open page with `login`. Only on the person's click; checks the host here and again inside the page.
     static func fill(_ login: SavedLogin, in web: WKWebView, store: LoginStore? = nil) async -> String {
+        BrowserCredentials.fillMessage(await fillAnswer(login, in: web, store: store))
+    }
+
+    /// The same with the bare answer: both | password | user | host | none | cancelled.
+    static func fillAnswer(_ login: SavedLogin, in web: WKWebView, store: LoginStore? = nil) async -> String {
         let store = store ?? BrowserLogins.store
-        guard BrowserCredentials.matches(page: web.url, entry: login.host) else { return BrowserCredentials.fillMessage("host") }
+        guard BrowserCredentials.matches(page: web.url, entry: login.host) else { return "host" }
         guard let pw = await store.password(for: login, reason: L("Fill in the sign-in for \(login.host)", "Anmeldung für \(login.host) ausfüllen")) else {
-            return L("Cancelled or not found in the keychain.", "Abgebrochen oder nicht im Schlüsselbund gefunden.")
+            return "cancelled"
         }
         guard BrowserCredentials.matches(page: web.url, entry: login.host),   // the page may have moved while Touch ID was open
-              let js = BrowserCredentials.fillScript(host: login.host, user: login.user, password: pw) else { return BrowserCredentials.fillMessage("host") }
+              let js = BrowserCredentials.fillScript(host: login.host, user: login.user, password: pw) else { return "host" }
         let answer = try? await web.evaluateJavaScript(js)
-        return BrowserCredentials.fillMessage(answer as? String ?? "none")
+        return answer as? String ?? "none"
+    }
+
+    /// Lets the person choose an exported CSV and imports it. Returns the sentence to show, nil when they cancel.
+    static func pickCSV() -> String? {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.commaSeparatedText]
+        panel.message = L("Choose the CSV exported from Chrome or the Passwords app", "CSV wählen, die aus Chrome oder der Passwörter-App exportiert wurde")
+        guard panel.runModal() == .OK, let url = panel.url else { return nil }
+        return importCSV(url)
     }
 
     /// Imports an exported CSV into the store. Returns the sentence to show. The file itself is not touched.

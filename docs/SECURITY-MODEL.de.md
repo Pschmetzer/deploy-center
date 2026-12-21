@@ -24,6 +24,7 @@ Alles, was von außen kommt (Projektnamen, Commit-Nachrichten, Build-Logs, eine 
 | Was App und CLI gestartet, zurückgerollt oder abgebrochen haben | das Deploy-Journal, eine Zeile je Eintrag, per Hash verkettet | Verlässt den Mac nie; Fehlertexte sind maskiert ([JOURNAL.de.md](JOURNAL.de.md)). |
 | App-Einstellungen | die Einstellungen der App | [SETTINGS.de.md](SETTINGS.de.md) |
 | Keys für die iPhone-App | ein Eintrag im iCloud-Schlüsselbund oder ein QR-Code | Nur wenn du es einschaltest. Der QR-Code ist nicht verschlüsselt: Wer ihn fotografiert, hat die Keys. Nimm Keys nur für das Telefon ([SECURITY.md](../SECURITY.md#iphone-link)). |
+| Zugänge, die du für den eingebauten Browser gespeichert hast | der macOS-Schlüsselbund | Nur du tippst oder importierst sie. Ausgefüllt wird auf deinen Klick nach Touch ID, nur auf dem exakten https-Host. |
 
 `deploys where` zeigt, woher die Keys kommen; `deploys creds` zeigt, ob jeder funktioniert und wie alt er ist. Keiner von beiden gibt einen Key aus.
 
@@ -51,6 +52,9 @@ Dazu kommen die GitHub- und GitLab-Aufrufe von `deploys prs` und `deploys repos 
 - Etwas mergen, es sei denn, du schaltest das Mergen grüner Pull Requests ein (`deploys prs set autoMerge on`, standardmäßig aus) oder den Speed-Modus, der in Runden mergt. Autofix und Scans öffnen Pull Requests und mergen sie nie; siehe [PRS.de.md](PRS.de.md).
 - Von einem KI-Agenten aus deployen: Der MCP-Server ist nur lesend, es sei denn, du startest ihn mit `DEPLOYS_MCP_ALLOW_DEPLOY=1`, und selbst dann fragt er dich standardmäßig bei jedem (mit `DEPLOYS_MCP_CONFIRM=client` ist die Freigabe des Clients das einzige Ja) ([integrations/mcp](../integrations/mcp/README.md#safety)).
 - Auto-Deploy wieder einschalten: Das kannst nur du, und der [Wächter](GUARD.de.md) schaltet es wieder aus.
+- Sich anmelden oder ein Formular abschicken: Zugangsdaten werden nur nach deinem Klick und Touch ID ausgefüllt, den Anmelde-Knopf drückst du selbst. Eine Claude-Session kann um eine Anmeldung bitten (`deploys logins request`) und im eingebauten Browser Seiten deiner eigenen Apps lesen (`page`) oder dort klicken und tippen (`click`, `type`), aber erst, wenn du den Host freigibst: Lesen und Klicken getrennt, 8 Stunden oder bis Deploy Center beendet wird. Klicks, die nach Löschen, Bezahlen, Senden oder Veröffentlichen aussehen, werden jedes Mal gefragt.
+
+  Grenzen dabei: Solche Klicks werden am Text des Knopfs erkannt, also nicht lückenlos. Der Name der Session ist ihre eigene Angabe, und jeder Prozess deines Benutzers kann fragen; es zählt deine Freigabe. Eine Freigabe gilt für alle Sessions auf diesem Mac. Der gelesene Text geht an die Session und damit an den KI-Anbieter; Geheimnisse darin werden maskiert, soweit sie erkennbar sind. GitHub, die Hoster, Claude und ChatGPT sind für Sessions geschlossen. Passwörter, Cookies und Codes gehen nie an eine Session.
 
 ## Die iPhone-App und die Teamregeln
 

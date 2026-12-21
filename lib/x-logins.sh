@@ -16,7 +16,10 @@
 # State: ${CONFIG_DIR}/logins-state.json {id: epoch of the last time it was seen signed in}; an app counts as signed in for
 # DEPLOYS_LOGIN_DAYS days (default 14). Sourced by deploys; Sessions that test in Chrome (the Claude extension) share the signed-in Chrome of the user. The state is read from Chrome itself
 # (cookie names and expiry, nothing decrypted, nothing copied), else from `mark`. `schedule on` runs `watch` every few hours. Uses CONFIG_DIR, enabled_providers, die, die_usage, atomic_write, table.
-# x-command: logins | where you are signed in (platforms and apps), open a login page; never shows or types a secret | deploys logins list|check|open|mark|watch [<id>] [--json]
+# In Deploy Center's own browser a session can ask for a sign-in (request), read a page (page) and use it (click, type). The app
+# answers through the bridge of x-claude.sh and asks the person first (app/SessionLogins.swift); no secret comes back, only
+# whether it worked and the visible text. ACCESS in the list: is a login stored in the keychain (yes, no, unknown: app closed).
+# x-command: logins | where you are signed in (platforms and apps), open a login page, let a session ask for a sign-in; never shows a secret | deploys logins list|check|open|mark|watch|request|page|click|type [<id>] [--session NAME] [--json]
 
 logins_entries() {  # the entries as a JSON array of {id, label, kind, url, role, profile}
   local base="[]" p extra="[]" names="[]"
@@ -86,20 +89,77 @@ logins_stamp() {  # <id>: now as the last time it was seen signed in
 logins_print() {  # rows on stdin, json: 0|1
   local rows; rows="$(cat)"
   if [ "${1:-0}" = 1 ]; then echo "$rows"; return 0; fi
-  jq -r '.[] | [.label, .kind, (.role // "-"), .state, (if .seen == null then "-" else (.seen | strftime("%Y-%m-%d")) end)] | @tsv' <<<"$rows" \
-    | (printf 'NAME\tKIND\tACCOUNT\tSTATE\tLAST SEEN\n'; cat) | table
+  jq -r '.[] | [.label, .kind, (.role // "-"), .state, (if .seen == null then "-" else (.seen | strftime("%Y-%m-%d")) end), (.access // "-")] | @tsv' <<<"$rows" \
+    | (printf 'NAME\tKIND\tACCOUNT\tSTATE\tLAST SEEN\tACCESS\n'; cat) | table
+}
+
+logins_access() {  # sets rows: + .access (yes|no|unknown: login stored in the keychain) and .browser (state in the app's browser)
+  local a='{}'
+  # The app itself asks with DEPLOYS_CALLER=app and knows both.
+  if [ "${DEPLOYS_CALLER:-}" != app ] && [ -d "$(xclaude_dir)/inbox" ] && xclaude_app \
+     && xclaude_ask 5 "$(jq -c '{cmd: "login-stored", entries: [.[] | {id, url}]}' <<<"$rows")" 2>/dev/null; then
+    a="$(jq -c 'if .ok then . else {} end' <<<"$XCLAUDE_OUT" 2>/dev/null || echo '{}')"
+  fi
+  rows="$(jq -c --argjson a "$a" 'map(.id as $i | .access = (if .kind != "app" then null elif $a.stored[$i] == true then "yes" elif $a.stored[$i] == false then "no" else "unknown" end)
+    | .browser = ($a.browser[$i] // null))' <<<"$rows")"
+}
+
+logins_session() {  # <request|page|click|type> <json 0|1> <session name> <id> [args…]: one request to the app
+  local sub="$1" js="$2" who="$3" id="${4:-}" path="" field="" text="" url req u="Usage: deploys logins request <id> [/path] | page <id> [/path] | click <id> <text> | type <id> <field> <text>"
+  [ "$#" -ge 4 ] && [ -n "$id" ] || die_usage "$u"
+  shift 4
+  case "$sub" in
+    request|page) [ "$#" -le 1 ] || die_usage "$u"; path="${1:-}"; case "$path" in ''|/*) ;; *) die_usage "The path starts with /. $u" ;; esac ;;
+    click) [ "$#" -eq 1 ] && [ -n "$1" ] || die_usage "$u"; text="$1" ;;
+    type) [ "$#" -eq 2 ] && [ -n "$1" ] || die_usage "$u"; field="$1"; text="$2" ;;
+  esac
+  [ "$sub" = page ] || require_write "logins $sub"
+  url="$(logins_entries | jq -r --arg i "$id" '[.[] | select(.id == $i) | .url][0] // ""')"
+  [ -n "$url" ] || die "No login entry '$id'. See: deploys logins list"
+  [ -z "$path" ] || url="$(sed 's|^\([a-z]*://[^/?#]*\).*|\1|' <<<"$url")$path"
+  [ -n "$who" ] || who="$(basename "$PWD")"
+  req="$(jq -nc --arg c "login-$sub" --arg u "$url" --arg s "$who" --arg t "$text" --arg f "$field" --argjson r "$([ -n "$path" ] && echo true || echo false)" \
+    '{cmd: $c, url: $u, session: $s, text: $t, field: $f, reload: $r}')"
+  # The person has five minutes for each question; click may ask two.
+  xclaude_ask 720 "$req" || return 1
+  if [ "$js" = 1 ]; then printf '%s\n' "$XCLAUDE_OUT"; jq -e '.ok' >/dev/null <<<"$XCLAUDE_OUT"; return $?; fi
+  jq -e '.ok' >/dev/null <<<"$XCLAUDE_OUT" || { echo "logins $sub: $(jq -r '.error // "failed"' <<<"$XCLAUDE_OUT")" >&2; return 1; }
+  case "$sub" in
+    request) if [ "$(jq -r .result <<<"$XCLAUDE_OUT")" = filled-user ]; then echo "Filled in the user name; there is no password field on that page yet. The person goes on in Deploy Center."
+             else echo "Filled in. The person presses the sign-in button themselves."; fi ;;
+    page) jq -r '"\(.title)\n\(.url)\n\(if .signInForm then "(a password field is on this page: only the person acts here)\n" else "" end)\n\(.text)\(if .truncated then "\n(cut)" else "" end)\(if (.fields | length) > 0 then "\n\nFields: " + (.fields | join(" | ")) else "" end)"' <<<"$XCLAUDE_OUT" ;;
+    click) echo "Clicked. See the page: deploys logins page $id" ;;
+    type) echo "Typed. Nothing was submitted." ;;
+  esac
 }
 
 x_logins_main() {
-  local sub="${1:-list}" js=0 id="" a usage="Usage: deploys logins list|check|open|mark|watch [<id>] [--json]" rows e url prof
+  local sub="${1:-list}" js=0 id="" a who="" usage="Usage: deploys logins list|check|open|mark|watch|request|page|click|type [<id>] [--session NAME] [--json]" rows e url prof
   [ "$#" -eq 0 ] || shift
+  case "$sub" in request|page|click|type)
+    local args; args=()
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --json) js=1 ;;
+        --session) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; who="$2"; shift ;;
+        --session=*) who="${1#*=}" ;;
+        # deploys itself takes the "--" away and leaves endopts=1.
+        -*) [ "${endopts:-0}" = 1 ] || die_usage "Unknown option $1 (a text that starts with - goes after --). $usage"
+            args=(${args[@]+"${args[@]}"} "$1") ;;
+        *) args=(${args[@]+"${args[@]}"} "$1") ;;
+      esac
+      shift
+    done
+    [ "${json:-0}" != 1 ] || js=1
+    logins_session "$sub" "$js" "$who" ${args[@]+"${args[@]}"}; return $? ;;
+  esac
   for a in "$@"; do case "$a" in --json) js=1 ;; -*) die_usage "Unknown option $a. $usage" ;; *) id="$a" ;; esac; done
   [ "${json:-0}" != 1 ] || js=1
   command -v jq >/dev/null 2>&1 || die "deploys logins needs jq"
   rows="$(logins_rows)"
   case "$sub" in
     -h|--help|help) echo "$usage"; return 0 ;;
-    list) logins_print "$js" <<<"$rows" ;;
+    list) logins_access; logins_print "$js" <<<"$rows" ;;
     check)
       local ids; ids="$(jq -r '.[] | select(.kind == "platform") | .id' <<<"$rows")"
       [ -z "$id" ] || ids="$id"

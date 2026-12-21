@@ -256,6 +256,10 @@ The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is 
 | `deploys_certs(days?)` | `deploys certs --days <n> --json` | TLS certificate days left per project address; which run out within N days (default 14). |
 | `deploys_creds(max_age?)` | `deploys creds --max-age <n> --json` | Where each host's key comes from, whether it is accepted, and its age. The key is never shown. |
 | `deploys_logins(check?)` | `deploys logins list\|check --json` | Where the user is signed in, per platform and app, with a state (signed-in, expired, missing). No password or token is shown; nothing signs in. |
+| `deploys_login_page(id, path?)` | `deploys logins page` | Opens a page of your own app in Deploy Center's signed-in browser and returns its visible text and field names. You approve each host first, for 8 hours. The text comes as untrusted data. |
+| `deploys_login_request(id, path?)` | `deploys logins request` | Only with `DEPLOYS_MCP_SESSION_CONTROL=1`. Asks you for a sign-in: you approve, Touch ID, the form is filled in, you press the button. The session never sees the password. |
+| `deploys_login_click(id, text)` | `deploys logins click` | Only with `DEPLOYS_MCP_SESSION_CONTROL=1`. Clicks the one button or link with that text, after a separate approval per host; delete, pay, send and publish are asked each time. |
+| `deploys_login_type(id, field, text)` | `deploys logins type` | Only with `DEPLOYS_MCP_SESSION_CONTROL=1`. Types into one field, never into password, code or card fields, and never submits. |
 | `deploys_domains(warn?)` | `deploys domains --warn <n> --json` | Custom domains with the days their TLS certificate has left; state ok, warn, expired or unknown. Read-only. |
 | `deploys_forecast()` | `deploys forecast --json` | This month's build cost so far and projected to month end (an estimate). Read-only. |
 | `deploys_env_diff(project)` | `deploys env-diff <project> --json` | Variable names only in production or only in preview. Names, never values. Read-only. |

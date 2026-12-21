@@ -30,4 +30,29 @@ if command -v sqlite3 >/dev/null 2>&1; then
   expect "chrome cookie: signed in" "$(jq -r '.[]|select(.id=="crm")|.state+"/"+.source' <<<"$out")" "signed-in/chrome"
   expect "no cookie: falls back" "$(jq -r '.[]|select(.id=="other")|.source' <<<"$out")" "mark"
 fi
+# The bridge to the app: a made-up app answers and keeps what it was asked.
+unset DEPLOYS_CHROME_DIR
+echo '[{"id":"crm","url":"https://crm.example.test/start"}]' > "$DEPLOYS_CONFIG/logins.json"
+export DEPLOYS_TESTING=1 DEPLOYS_CLAUDE_BROWSER_DIR="$tmp/cb" DEPLOYS_CLAUDE_BROWSER_NOAPP=1
+expect "access: unknown without the app" "$(cli logins list --json | jq -r '.[]|select(.id=="crm")|.access')" "unknown"
+mkdir -p "$tmp/cb/inbox" "$tmp/cb/outbox"
+( for _ in $(seq 1 300); do for f in "$tmp"/cb/inbox/*.json; do [ -f "$f" ] || continue
+    id="$(basename "$f" .json)"; c="$(jq -r .cmd "$f")"; mv "$f" "$tmp/asked-$c.json"
+    case "$c" in
+      login-stored) a='{"ok":true,"stored":{"crm":true},"browser":{"crm":"connected"}}' ;;
+      login-request) a='{"ok":false,"result":"denied","error":"the person said no"}' ;;
+      login-page) a='{"ok":true,"result":"ok","url":"https://crm.example.test/x","title":"CRM","text":"Hello","truncated":false,"fields":["Search"],"signInForm":false}' ;;
+      *) a='{"ok":true,"result":"ok"}' ;;
+    esac
+    printf '%s' "$a" > "$tmp/cb/outbox/.$id"; mv "$tmp/cb/outbox/.$id" "$tmp/cb/outbox/$id.json"
+  done; sleep 0.1; done ) & app=$!
+expect "access: yes from the app" "$(cli logins list --json | jq -r '.[]|select(.id=="crm")|.access+"/"+.browser')" "yes/connected"
+out="$(cli logins request crm 2>&1)"; expect "request: a no fails" "$?" "1"; has "request: says why" "$out" "the person said no"
+out="$(cli logins page crm /x --session "My task" 2>&1)"; has "page: text" "$out" "Hello"; has "page: fields" "$out" "Fields: Search"
+expect "page: address and name sent" "$(jq -r '.url+" "+.session' "$tmp/asked-login-page.json")" "https://crm.example.test/x My task"
+cli logins type crm Search -- "-a b" >/dev/null 2>&1
+expect "type: field and text sent" "$(jq -r '.field+"|"+.text' "$tmp/asked-login-type.json")" "Search|-a b"
+has "path must be a path" "$(cli logins page crm evil.test 2>&1)" "starts with /"
+has "unknown entry refused" "$(cli logins click nope Next 2>&1)" "No login entry 'nope'"
+kill "$app" 2>/dev/null
 [ "$fails" = 0 ]

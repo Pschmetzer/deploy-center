@@ -421,11 +421,8 @@ struct BrowserToolbar: View {
     @State private var addingLogin = false
 
     private func pickCSV() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.commaSeparatedText]
-        panel.message = L("Choose the CSV exported from Chrome or the Passwords app", "CSV wählen, die aus Chrome oder der Passwörter-App exportiert wurde")
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        loginNote = BrowserLogins.importCSV(url)
+        guard let said = BrowserLogins.pickCSV() else { return }
+        loginNote = said
         logins = BrowserLogins.store.list()
     }
     @State private var importNote: String?
