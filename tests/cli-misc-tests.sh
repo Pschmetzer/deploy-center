@@ -164,7 +164,7 @@ for f in writes reads; do
 done
 expect "observer: no command is in both lists" "$(cat tests/commands/writes.txt tests/commands/reads.txt | sort | uniq -d | tr '\n' ' ')" ""
 # every label of a case line ("lock "*|"unlock "*), not only the first
-names="$( { grep -E '^  "[a-z]' deploys | sed 's/).*//' | grep -oE '"[a-z][a-z-]*[ "*]' | sed 's/^"//; s/.$//'; sed -n 's/^# x-command: \([a-z][a-z-]*\).*/\1/p' lib/x-*.sh; } | sort -u)"
+names="$( { grep -E '^  "[a-z]' deploys | sed 's/).*//' | grep -oE '"[a-z][a-z-]*[ "*]' | sed 's/^"//; s/.$//'; sed -n 's/^# x-command: \([a-z][a-z0-9-]*\).*/\1/p' lib/x-*.sh; } | sort -u)"
 unsorted=""
 for c in $names; do case " $(echo $writes $reads) " in *" $c "*) ;; *) unsorted="$unsorted $c" ;; esac; done
 expect "observer: every command is sorted into writes or reads" "$unsorted" ""
