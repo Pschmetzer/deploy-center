@@ -55,7 +55,9 @@ export DC_CONTRACT="$out/contract"
 langs="en de"
 pids=() n=0
 for lang in $langs; do
-  "$out/tests" -AppleLanguages "($lang)" > "$out/run-$lang.log" 2>&1 & pids+=("$!")
+  # A name of its own for each run: UserDefaults go by the program's name, so the two would share the demo mode.
+  cp "$out/tests" "$out/tests-$lang"
+  "$out/tests-$lang" -AppleLanguages "($lang)" > "$out/run-$lang.log" 2>&1 & pids+=("$!")
 done
 rc=0
 for lang in $langs; do

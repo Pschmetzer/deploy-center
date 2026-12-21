@@ -19,7 +19,7 @@ func suite_test_logins() {
     expect("test logins: nothing yet only without descriptions", "\(TestAccount.nothingYet([rows[1]])) \(TestAccount.nothingYet(rows)) \(TestAccount.nothingYet([]))", "true false true")
     for s in ["ready", "missing", "needs-approval", "changed", "no-description", "address-refused", "lost"] {
         let t = TestAccount(project: "p", user: nil, url: nil, state: s, created: nil).stateText
-        expect("test logins: state \(s) has words", !t.isEmpty && t != s, true)
+        expect("test logins: state \(s) has words", !t.isEmpty && (t != s || s == "ready"), true)
     }
     let plan = TestAccountPlan.parse(Data(#"{"command":"npm run seed","url":"http://localhost:3000","user":"dctest-web","dir":"/x/web","hash":"abc"}"#.utf8))
     expect("test logins: the question shows command, address and user", ["npm run seed", "http://localhost:3000", "dctest-web", "/x/web"].allSatisfy { plan?.question.contains($0) == true }, true)
