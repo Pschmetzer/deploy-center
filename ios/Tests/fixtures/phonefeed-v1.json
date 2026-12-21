@@ -257,5 +257,25 @@
         "openOutage": false
       }
     ]
+  },
+  "actions": {
+    "repos": 3,
+    "unreadable": 1,
+    "workflows": 4,
+    "writeAll": 1,
+    "unpinned": 3,
+    "list": [
+      {
+        "repo": "demo/atlas",
+        "writeAll": 1,
+        "unpinned": 2
+      },
+      {
+        "repo": "demo/api",
+        "writeAll": 0,
+        "unpinned": 1
+      }
+    ],
+    "asOf": "2026-12-18T15:00:00Z"
   }
 }

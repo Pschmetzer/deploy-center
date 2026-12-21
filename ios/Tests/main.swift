@@ -1335,6 +1335,7 @@ do {
     let feed = PhoneFeed.read(golden)
     check(feed != nil && feed?.deploys?.total == 3 && feed?.freeze?.closedNow == true && feed?.oncall?.name == "team-web", "feed: the golden file reads")
     check(feed?.health?.average == 71 && feed?.health?.projects?.first?.openOutage == true, "feed: the Mac's health scores read (IDEEN-74 1080)")
+    check(feed?.actions?.writeAll == 1 && feed?.actions?.unpinned == 3 && feed?.actions?.list?.first?.repo == "demo/atlas", "feed: the Actions audit reads (write-all, unpinned)")
     check(PhoneFeed.read(Data("{}".utf8)) == nil && PhoneFeed.read(Data("nonsense".utf8)) == nil && PhoneFeed.read(Data(#"{"format":"other"}"#.utf8)) == nil, "feed: not ours or damaged is nil")
     check(PhoneFeed.read(Data(#"{"format":"deploy-center-phone-feed","version":9,"newThing":{"a":1},"deploys":{"total":"x"}}"#.utf8)) == nil
           || PhoneFeed.read(Data(#"{"format":"deploy-center-phone-feed","version":9,"newThing":{"a":1}}"#.utf8))?.version == 9, "feed: a newer version still reads")

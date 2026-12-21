@@ -1020,7 +1020,7 @@ ein Override fügt nie eine Bedingung hinzu. `skip` nennt Regelnamen, die für d
 
 ## Neue JSON-Felder
 
-- `deploys domains --json`: `complete` (false, wenn ein Host nicht aufgelistet werden konnte: seine Domains fehlen in der Liste). `deploys phone-feed --refresh` behält dann den älteren Domain-Teil, und seine Einsparungen sind null (nicht 0 $), solange keine Einsparung einen Preis hat.
+- `deploys domains --json`: `complete` (false, wenn ein Host nicht aufgelistet werden konnte: seine Domains fehlen in der Liste). `deploys phone-feed --refresh` behält dann den älteren Domain-Teil, und seine Einsparungen sind null (nicht 0 $), solange keine Einsparung einen Preis hat. Der Teil `actions` (täglich, aus `deploys actions-audit --json --exit-zero`) trägt nur Zahlen und Repo-Namen: Workflows mit `permissions: write-all`, nicht an einen Commit gepinnte Actions, die schlimmsten 10 Repos; nicht lesbare Repos werden gezählt, nie geraten.
 - die `details` eines Projekts (ein interner Aufruf `<owner/repo> <live sha> [<branch>]`): `secrets` (`[{file, line, kind}]`, Zeilen,
   die im Diff dazukamen und wie ein Schlüssel oder eine Passwort-Zuweisung aussehen; der Wert wird nie ausgegeben),
   `lockfiles` (`[{file, additions, deletions}]`), `unverified` (Commits ohne verifizierte
