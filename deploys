@@ -4888,7 +4888,7 @@ case "${1:-} ${2:-}" in
       enable|disable)
         p="${3:-}"; is_provider "$p" || die "Usage: deploys providers $2 <provider>. Known: ${PROVIDERS[*]}"
         # Read, change, write under one lock: the app switch and a terminal call must not overwrite each other.
-        local pl="$CONFIG_DIR/locks/providers"; mkdir -p "$CONFIG_DIR/locks"
+        pl="$CONFIG_DIR/locks/providers"; mkdir -p "$CONFIG_DIR/locks"
         job_lock_wait "$pl" 30 || die "providers.json is locked by a running process; nothing was changed."
         on="$(enabled_providers)"
         if [ "$2" = enable ]; then on="$(printf '%s\n%s\n' "$on" "$p")"; else on="$(grep -vxF "$p" <<<"$on" || true)"; fi

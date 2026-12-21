@@ -188,6 +188,10 @@ expect "providers enable: a failed write is an error, no temp file left" "$rc:$(
 
 expect "providers enable: the lock is released after a failed write" "$([ -e "$DEPLOYS_CONFIG/locks/providers" ] && echo held || echo free)" free
 fake providers enable netlify >/dev/null 2>&1
+mkdir -p "$DEPLOYS_CONFIG/locks/providers"; echo "$$" > "$DEPLOYS_CONFIG/locks/providers/pid"
+out="$(fake providers enable netlify 2>&1 & p=$!; sleep 3; kill $p 2>/dev/null; wait $p 2>/dev/null)"
+expect "providers enable: a held lock keeps the switch waiting (nothing written)" "$(echo "$out" | grep -c 'is on')" 0
+rm -rf "$DEPLOYS_CONFIG/locks/providers"
 expect "providers enable: the lock is released after a write" "$([ -e "$DEPLOYS_CONFIG/locks/providers" ] && echo held || echo free)" free
 echo
 [ "$fails" = 0 ] && echo "ideas-cli2: all passed" || echo "ideas-cli2: $fails failed"
