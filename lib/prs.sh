@@ -245,16 +245,16 @@ prs_set_locked() {
   case "$1" in
     autoResolve|autoMerge|mergeWithoutChecks|ignoreChecks|readyDrafts|cloudResolve|cloudTypecheck|train)
       case "${2:-}" in on|true|1) v=true ;; off|false|0) v=false ;; *) die_usage "deploys prs set $1 on|off" ;; esac
-      prs_conf | jq --arg k "$1" --argjson v "$v" '.[$k] = $v' | prs_save ;;
+      prs_conf | jq --arg k "$1" --argjson v "$v" '.[$k] = $v' | prs_save || return 1 ;;
     model)  # the Claude model that resolves conflicts (haiku, sonnet, opus or a full id); "" = the default (sonnet)
       [ -z "${2:-}" ] || [[ "$2" =~ ^[A-Za-z0-9._-]+$ ]] || die_usage "deploys prs set model <haiku|sonnet|opus|model id>"
-      prs_conf | jq --arg v "${2:-}" '.model = $v' | prs_save ;;
+      prs_conf | jq --arg v "${2:-}" '.model = $v' | prs_save || return 1 ;;
     last)   # a pattern (regex, any case) for titles or branches tried only when nothing else is left; "" = none
       [ -z "${2:-}" ] || jq -n --arg v "$2" '"" | test($v)' >/dev/null 2>&1 || die_usage "deploys prs set last <regex>: not a valid pattern"
-      prs_conf | jq --arg v "${2:-}" '.last = $v' | prs_save ;;
+      prs_conf | jq --arg v "${2:-}" '.last = $v' | prs_save || return 1 ;;
     perRun|perDay|mergesPerRun)
       [[ "${2:-}" =~ ^[0-9]{1,4}$ ]] || die_usage "deploys prs set $1 <number, 0-9999 (0 = no cap)>"
-      prs_conf | jq --arg k "$1" --argjson v "$((10#$2))" '.[$k] = $v' | prs_save ;;
+      prs_conf | jq --arg k "$1" --argjson v "$((10#$2))" '.[$k] = $v' | prs_save || return 1 ;;
     *) die_usage "deploys prs set autoResolve|autoMerge|mergeWithoutChecks|ignoreChecks|readyDrafts|cloudResolve|cloudTypecheck|train on|off | perRun|perDay|mergesPerRun <n> | last <regex> | model <name>" ;;
   esac
   prs_conf | jq -r '"Resolve: \(if .autoResolve then "on" else "off" end)\(if .cloudResolve then " (what fails here goes to the Claude routine)" else "" end), merge: \(if .autoMerge then "on" else "off" end), without checks: \(if .mergeWithoutChecks then "yes" else "no" end), merge train: \(if .train then "on" else "off" end), preview check of resolved conflicts: \(if .cloudTypecheck then "on" else "off" end), caps: \(.perRun) per pass, \(.perDay) per day, \(.mergesPerRun) merges per pass"'
