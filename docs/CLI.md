@@ -263,6 +263,7 @@ deploys api-shape [<url>] [--save] [--json]   # does each saved JSON endpoint st
 deploys rollback-drill [<project>...] [--json]   # a dry run of the rollback of every project: is there a deploy to go back to? Rolls nothing back (exit 1: a project has nothing); run it monthly
 deploys uptime-badge <project> [--days 7] [--json]   # the share of the last days with no failed deploy open, as 99.98 %, from the journal (deploys, not a site probe); sends nothing
 deploys release-page <project> [--days 30] [--title "..."] [--out <file>] [--json]   # a static "what is new" HTML page for one project from the pull requests its deploys took live (titles only, escaped); written to a file here, never uploaded
+deploys build-in-public [<project>] [--days 7] [--json]   # a draft post about what went live this week, from the journal; printed only, nothing is posted
 deploys start-day [--json]                            # the first look of the day: sign-ins, failed builds, fix pull requests, account with room (reads only)
 deploys fix-job <platform> <project> [--json]         # a failed build as one job for Claude: log link, error text, project and account (starts nothing)
 deploys opus-saver [--yes] [--json] | on|off|status   # on by default: while the week's usage is over the elapsed share + 10 points (or 70 %), ask idle Opus sessions to use Sonnet, and back afterwards
