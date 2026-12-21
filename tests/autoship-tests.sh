@@ -148,7 +148,7 @@ expect "unknown project: error, nothing starts" "$rc:$(jq -r '.runs[0].code' "$(
 
 # --- the command and the launchd job ---
 mkdir -p "$tmp/lc" "$tmp/agents"
-printf '#!/bin/bash\nexit 0\n' > "$tmp/lc/launchctl"; chmod +x "$tmp/lc/launchctl"
+printf '#!/bin/bash\n# after bootout, print finds nothing (job_off checks that the job is really unloaded)\ncase "$1" in bootstrap) rm -f "$(dirname "$0")/gone" ;; bootout) : > "$(dirname "$0")/gone" ;; print) [ ! -e "$(dirname "$0")/gone" ] || exit 1 ;; esac\nexit 0\n' > "$tmp/lc/launchctl"; chmod +x "$tmp/lc/launchctl"
 d() { PATH="$tmp/lc:$PATH" DEPLOYS_LAUNCH_DIR="$tmp/agents" env -u DEPLOYS_LIB bash ./deploys autoship "$@"; }
 plist="$tmp/agents/app.deploycenter.autoship.plist"
 expect "status: off by default" "$(d status --json 2>/dev/null | jq -c .scheduled)" "false"
