@@ -7,6 +7,9 @@ final class FakeLogins: LoginStore, @unchecked Sendable {
     func save(host: String, user: String, password: String) -> String? { items[host + "|" + user] = password; return nil }
     func password(for login: SavedLogin, reason: String) async -> String? { items[login.host + "|" + login.user] }
     func remove(_ login: SavedLogin) { items[login.host + "|" + login.user] = nil }
+    func automatic() -> [SavedLogin] { [] }
+    func setAutomatic(_ logins: [SavedLogin], reason: String) async -> String? { nil }
+    func automaticPassword(for login: SavedLogin) -> String? { nil }
 }
 
 func suite_browser_credentials() {

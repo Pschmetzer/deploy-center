@@ -31,4 +31,21 @@ func suite_session_logins() {
     expect("worse: still missing is not news", SessionAccess.newlyBad(old: ["a": "missing"], new: ["a": "missing", "b": "missing"]), false)
     expect("scripts never submit", [SessionAccess.read, SessionAccess.click, SessionAccess.type].contains { $0.contains("submit(") }, false)
     expect("only the click script clicks", [SessionAccess.read, SessionAccess.type].contains { $0.contains(".click(") }, false)
+
+    // The automatic sign-in: what is ticked at first, one login a host, the log, the script.
+    let shop = SavedLogin(host: "shop.example.com", user: "a"), shop2 = SavedLogin(host: "shop.example.com", user: "b")
+    let all = [shop, shop2] + ["my-bank.example.com", "mail.example.com", "www.paypal.com", "github.com"].map { SavedLogin(host: $0, user: "a") }
+    expect("automatic: bank, mail, payment and closed hosts are not ticked", AutoLogins.preselection(all), [shop])
+    expect("automatic: a closed host cannot be chosen", AutoLogins.possible(all).contains { $0.host == "github.com" }, false)
+    expect("automatic: one login a host", AutoLogins.toggled(shop2, true, in: [shop]), [shop2])
+    expect("automatic: unticked", AutoLogins.toggled(shop, false, in: [shop]), [])
+    expect("automatic: a refused password is for the person", AutoLogins.todo("rejected") != nil && AutoLogins.todo("signed-in") == nil, true)
+    let log = FileManager.default.temporaryDirectory.appendingPathComponent("logins-\(UUID().uuidString)/logins.log")
+    AutoLogins.log("shop.example.com", "page: ok", session: "Task", file: log, now: now)
+    AutoLogins.log("shop.example.com", "click: ok", session: "Task", file: log, now: now)
+    expect("automatic: log lines", try? String(contentsOf: log, encoding: .utf8),
+           "1970-01-12T13:46:40Z\tshop.example.com\tpage: ok\tTask\n1970-01-12T13:46:40Z\tshop.example.com\tclick: ok\tTask\n")
+    expect("automatic: log is private", (try? FileManager.default.attributesOfItem(atPath: log.path))?[.posixPermissions] as? Int, 0o600)
+    try? FileManager.default.removeItem(at: log.deletingLastPathComponent())
+    expect("automatic: the script never reads a password", AutoLogins.submit.contains("pw[0].value"), false)
 }

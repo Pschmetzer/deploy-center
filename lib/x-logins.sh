@@ -19,7 +19,9 @@
 # In Deploy Center's own browser a session can ask for a sign-in (request), read a page (page) and use it (click, type). The app
 # answers through the bridge of x-claude.sh and asks the person first (app/SessionLogins.swift); no secret comes back, only
 # whether it worked and the visible text. ACCESS in the list: is a login stored in the keychain (yes, no, unknown: app closed).
-# x-command: logins | where you are signed in (platforms and apps), open a login page, let a session ask for a sign-in; never shows a secret | deploys logins list|check|open|mark|watch|request|page|click|type [<id>] [--session NAME] [--json]
+# request also takes an https address: a site not listed yet becomes an entry (proposed, by) without a login, which the person
+# stores in the window that opens; `discarded` there means never propose it again.
+# x-command: logins | where you are signed in (platforms and apps), open a login page, let a session ask for a sign-in; never shows a secret | deploys logins list|check|open|mark|watch|request|page|click|type [<id>|https://…] [--session NAME] [--json]
 
 logins_entries() {  # the entries as a JSON array of {id, label, kind, url, role, profile}
   local base="[]" p extra="[]" names="[]"
@@ -33,7 +35,7 @@ logins_entries() {  # the entries as a JSON array of {id, label, kind, url, role
   [ -s "$CONFIG_DIR/names.json" ] && names="$(jq -c 'if type == "array" then . else [] end' "$CONFIG_DIR/names.json" 2>/dev/null || echo '[]')"
   base="$(jq -c --argjson n "$names" '. + [$n[] | select(.platform == "vercel" and (.name // "") != "")
     | {id: "vercel:\(.name)", label: .name, kind: "app", url: "https://\(.name).vercel.app"}]' <<<"$base")"
-  [ -s "$CONFIG_DIR/logins.json" ] && extra="$(jq -c 'if type == "array" then [.[] | select((.id // "") != "" and (.url // "") != "") | .kind = (.kind // "app") | .label = (.label // .id)] else [] end' "$CONFIG_DIR/logins.json" 2>/dev/null || echo '[]')"
+  [ -s "$CONFIG_DIR/logins.json" ] && extra="$(jq -c 'if type == "array" then [.[] | select((.id // "") != "" and (.url // "") != "" and .discarded != true) | .kind = (.kind // "app") | .label = (.label // .id)] else [] end' "$CONFIG_DIR/logins.json" 2>/dev/null || echo '[]')"
   jq -nc --argjson b "$base" --argjson x "$extra" '($x | map(.id)) as $over | [$b[] | select(.id as $i | $over | index($i) | not)] + $x'
 }
 
@@ -104,8 +106,16 @@ logins_access() {  # sets rows: + .access (yes|no|unknown: login stored in the k
     | .browser = ($a.browser[$i] // null))' <<<"$rows")"
 }
 
+logins_propose() {  # <host> <url> <session> <discarded true|false>: a site a session asked for becomes an entry, never with a secret
+  local f="$CONFIG_DIR/logins.json" have="[]"
+  [ ! -s "$f" ] || have="$(cat "$f")"
+  jq --arg h "$1" --arg u "$2" --arg s "$3" --argjson d "$4" \
+    '. + [{id: $h, label: $h, url: $u, proposed: true, by: $s} + (if $d then {discarded: true} else {} end)]' <<<"$have" | atomic_write "$f"
+  chmod 600 "$f" 2>/dev/null || true
+}
+
 logins_session() {  # <request|page|click|type> <json 0|1> <session name> <id> [args…]: one request to the app
-  local sub="$1" js="$2" who="$3" id="${4:-}" path="" field="" text="" url req u="Usage: deploys logins request <id> [/path] | page <id> [/path] | click <id> <text> | type <id> <field> <text>"
+  local sub="$1" js="$2" who="$3" id="${4:-}" path="" field="" text="" url="" host="" new=false re req u="Usage: deploys logins request <id>|https://… [/path] | page <id> [/path] | click <id> <text> | type <id> <field> <text>"
   [ "$#" -ge 4 ] && [ -n "$id" ] || die_usage "$u"
   shift 4
   case "$sub" in
@@ -114,18 +124,39 @@ logins_session() {  # <request|page|click|type> <json 0|1> <session name> <id> [
     type) [ "$#" -eq 2 ] && [ -n "$1" ] || die_usage "$u"; field="$1"; text="$2" ;;
   esac
   [ "$sub" = page ] || require_write "logins $sub"
-  url="$(logins_entries | jq -r --arg i "$id" '[.[] | select(.id == $i) | .url][0] // ""')"
+  case "$sub:$id" in request:http://*|request:https://*)
+    url="${id%%[?#]*}"; re='^https://([A-Za-z0-9-]+\.)+[A-Za-z][A-Za-z0-9-]+(/[^[:space:]]*)?$'
+    [[ "$url" =~ $re ]] || die "Only a plain https address of a site can be asked for."
+    host="$(cut -d/ -f3 <<<"$url" | tr '[:upper:]' '[:lower:]')"
+    [ ! -s "$CONFIG_DIR/logins.json" ] || jq -e 'type == "array"' "$CONFIG_DIR/logins.json" >/dev/null 2>&1 \
+      || die "$CONFIG_DIR/logins.json could not be read (damaged JSON): fix it or move it away."
+    id="$(logins_entries | jq -r --arg h "$host" '[.[] | select((.url | split("/")[2] // "" | ascii_downcase) == $h) | .id][0] // ""')"
+    if [ -z "$id" ]; then
+      [ ! -s "$CONFIG_DIR/logins.json" ] || ! jq -e --arg h "$host" 'any(.[]; .id == $h and .discarded == true)' "$CONFIG_DIR/logins.json" >/dev/null \
+        || die "The person discarded $host: do not ask for it again."
+      new=true; id="$host"
+    fi ;;
+  esac
+  [ -n "$url" ] || url="$(logins_entries | jq -r --arg i "$id" '[.[] | select(.id == $i) | .url][0] // ""')"
   [ -n "$url" ] || die "No login entry '$id'. See: deploys logins list"
   [ -z "$path" ] || url="$(sed 's|^\([a-z]*://[^/?#]*\).*|\1|' <<<"$url")$path"
   [ -n "$who" ] || who="$(basename "$PWD")"
-  req="$(jq -nc --arg c "login-$sub" --arg u "$url" --arg s "$who" --arg t "$text" --arg f "$field" --argjson r "$([ -n "$path" ] && echo true || echo false)" \
-    '{cmd: $c, url: $u, session: $s, text: $t, field: $f, reload: $r}')"
+  req="$(jq -nc --arg c "login-$sub" --arg u "$url" --arg s "$who" --arg t "$text" --arg f "$field" --argjson r "$([ -n "$path" ] && echo true || echo false)" --argjson p "$new" \
+    '{cmd: $c, url: $u, session: $s, text: $t, field: $f, reload: $r, proposed: $p}')"
   # The person has five minutes for each question; click may ask two.
   xclaude_ask 720 "$req" || return 1
+  if [ "$new" = true ]; then
+    case "$(jq -r '.result // "refused"' <<<"$XCLAUDE_OUT")" in
+      refused) ;;
+      discarded) logins_propose "$host" "$url" "$who" true ;;
+      *) logins_propose "$host" "$url" "$who" false ;;
+    esac
+  fi
   if [ "$js" = 1 ]; then printf '%s\n' "$XCLAUDE_OUT"; jq -e '.ok' >/dev/null <<<"$XCLAUDE_OUT"; return $?; fi
   jq -e '.ok' >/dev/null <<<"$XCLAUDE_OUT" || { echo "logins $sub: $(jq -r '.error // "failed"' <<<"$XCLAUDE_OUT")" >&2; return 1; }
   case "$sub" in
-    request) if [ "$(jq -r .result <<<"$XCLAUDE_OUT")" = filled-user ]; then echo "Filled in the user name; there is no password field on that page yet. The person goes on in Deploy Center."
+    request) if [ "$(jq -r .result <<<"$XCLAUDE_OUT")" = signed-in ]; then echo "Signed in. See the page: deploys logins page $id"
+             elif [ "$(jq -r .result <<<"$XCLAUDE_OUT")" = filled-user ]; then echo "Filled in the user name; there is no password field on that page yet. The person goes on in Deploy Center."
              else echo "Filled in. The person presses the sign-in button themselves."; fi ;;
     page) jq -r '"\(.title)\n\(.url)\n\(if .signInForm then "(a password field is on this page: only the person acts here)\n" else "" end)\n\(.text)\(if .truncated then "\n(cut)" else "" end)\(if (.fields | length) > 0 then "\n\nFields: " + (.fields | join(" | ")) else "" end)"' <<<"$XCLAUDE_OUT" ;;
     click) echo "Clicked. See the page: deploys logins page $id" ;;

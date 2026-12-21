@@ -40,7 +40,12 @@ mkdir -p "$tmp/cb/inbox" "$tmp/cb/outbox"
     id="$(basename "$f" .json)"; c="$(jq -r .cmd "$f")"; mv "$f" "$tmp/asked-$c.json"
     case "$c" in
       login-stored) a='{"ok":true,"stored":{"crm":true},"browser":{"crm":"connected"}}' ;;
-      login-request) a='{"ok":false,"result":"denied","error":"the person said no"}' ;;
+      login-request) a='{"ok":false,"result":"denied","error":"the person said no"}'
+        case "$(jq -r .url "$tmp/asked-$c.json")" in
+          *[Nn]ew.example.test*) a='{"ok":true,"result":"signed-in"}' ;;
+          *junk.example.test*) a='{"ok":false,"result":"discarded","error":"not wanted"}' ;;
+          *closed.example.test*) a='{"ok":false,"result":"refused","error":"closed"}' ;;
+        esac ;;
       login-page) a='{"ok":true,"result":"ok","url":"https://crm.example.test/x","title":"CRM","text":"Hello","truncated":false,"fields":["Search"],"signInForm":false}' ;;
       *) a='{"ok":true,"result":"ok"}' ;;
     esac
@@ -54,5 +59,22 @@ cli logins type crm Search -- "-a b" >/dev/null 2>&1
 expect "type: field and text sent" "$(jq -r '.field+"|"+.text' "$tmp/asked-login-type.json")" "Search|-a b"
 has "path must be a path" "$(cli logins page crm evil.test 2>&1)" "starts with /"
 has "unknown entry refused" "$(cli logins click nope Next 2>&1)" "No login entry 'nope'"
+# A site that is not listed: an entry without a login, once; a discarded one is not proposed again.
+f="$DEPLOYS_CONFIG/logins.json"
+has "new site: signed in" "$(cli logins request "https://New.example.test/login?token=abc#x" --session "My task" 2>&1)" "Signed in. See the page: deploys logins page new.example.test"
+expect "new site: entry" "$(jq -c '.[-1]' "$f")" '{"id":"new.example.test","label":"new.example.test","url":"https://New.example.test/login","proposed":true,"by":"My task"}'
+expect "new site: said so to the app" "$(jq -r .proposed "$tmp/asked-login-request.json")" "true"
+cli logins request https://new.example.test/other >/dev/null 2>&1
+expect "known host: no second entry" "$(jq length "$f")/$(jq -r .proposed "$tmp/asked-login-request.json")" "2/false"
+cli logins request https://junk.example.test >/dev/null 2>&1; rm -f "$tmp/asked-login-request.json"
+has "discarded: not proposed again" "$(cli logins request https://junk.example.test/x 2>&1)" "do not ask for it again"
+expect "discarded: the app is not asked, the list leaves it out" "$([ -f "$tmp/asked-login-request.json" ] && echo asked)$(cli logins list --json | jq '[.[]|select(.id=="junk.example.test")]|length')" "0"
+cli logins request https://closed.example.test >/dev/null 2>&1
+expect "closed site: no entry" "$(jq '[.[]|select(.id=="closed.example.test")]|length' "$f")" "0"
+for u in http://new.example.test https://me:pw@new.example.test https://new.example.test:8443 https://localhost "https://a.example.test/x y" "https://"; do
+  has "address refused: $u" "$(cli logins request "$u" 2>&1)" "Only a plain https address"
+done
+expect "logins.json stays private" "$(stat -f %Lp "$f" 2>/dev/null || stat -c %a "$f")" "600"
+echo '{broken' > "$f"; has "damaged file: nothing written" "$(cli logins request https://new.example.test 2>&1)" "damaged JSON"; expect "damaged file kept" "$(cat "$f")" "{broken"
 kill "$app" 2>/dev/null
 [ "$fails" = 0 ]

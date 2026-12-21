@@ -134,6 +134,7 @@ struct StoreLoginButton: View {
             var last: [String: String]?
             while !Task.isCancelled {
                 if !Demo.on, await load() {
+                    await renew()
                     let now = Dictionary(rows.map { ($0.id, $0.state) }, uniquingKeysWith: { a, _ in a })
                     let atStart = last == nil && UserDefaults.standard.object(forKey: Self.startKey) as? Bool ?? true
                     if !rows.isEmpty, atStart || SessionAccess.newlyBad(old: last ?? [:], new: now) { present(brief: allConnected) }
@@ -142,6 +143,15 @@ struct StoreLoginButton: View {
                 try? await Task.sleep(nanoseconds: 3_600_000_000_000)
             }
         }
+    }
+
+    /// Signs in again where the person chose the automatic sign-in and it is missing or has run out.
+    private func renew() async {
+        let hosts = Set(BrowserLogins.store.automatic().map(\.host)), sessions = SessionLogins.shared
+        for r in rows where hosts.contains(r.host) && (r.state == "missing" || r.state == "expired") && sessions.stuck[r.host] == nil {
+            _ = await sessions.automatic(r.url, r.host, background: true)
+        }
+        await update()
     }
 
     func show() { present(brief: false); NSApp.activate(ignoringOtherApps: true); Task { await load() } }
@@ -178,6 +188,16 @@ struct StoreLoginButton: View {
 
     /// Opens the page in the built-in browser; a stored login is filled in after Touch ID. The person presses the button there.
     func signIn(_ r: Row) {
+        SessionLogins.shared.unstick(r.host)
+        if SessionLogins.isAutomatic(r.host) {
+            Task {
+                let said = await SessionLogins.shared.automatic(r.url, r.host)
+                note = "\(Demo.mask(r.host)): " + (said == "signed-in" ? L("signed in", "angemeldet")
+                    : AutoLogins.todo(SessionLogins.shared.stuck[r.host] ?? "") ?? L("no sign-in form there", "dort ist kein Anmeldeformular"))
+                await update()
+            }
+            return
+        }
         guard let login = BrowserLogins.store.list().first(where: { $0.host == r.host }) else { AppBrowser.shared.open(r.url); return }
         Task { note = BrowserCredentials.fillMessage(await SessionLogins.shared.fill(login, r.url, r.host)) }
     }
@@ -192,7 +212,7 @@ struct StoreLoginButton: View {
         if window == nil {
             let w = NSWindow(contentViewController: NSHostingController(rootView: LoginsOverviewView()))
             w.styleMask = [.titled, .closable, .resizable]; w.title = L("Logins", "Anmeldungen"); w.isReleasedWhenClosed = false
-            w.setContentSize(NSSize(width: 720, height: brief ? 180 : 520)); w.center()
+            w.setContentSize(NSSize(width: 800, height: brief ? 180 : 520)); w.center()
             window = w
             closing = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { _ in
                 MainActor.assumeIsolated { LoginsOverview.shared.closed() }
@@ -230,6 +250,7 @@ struct LoginsOverviewView: View {
     @ObservedObject var overview = LoginsOverview.shared
     @ObservedObject var sessions = SessionLogins.shared
     @AppStorage(LoginsOverview.startKey) private var atStart = true
+    @State private var setup = false
 
     private static func look(_ state: String) -> (text: String, icon: String, color: Color) {
         switch state {
@@ -255,6 +276,7 @@ struct LoginsOverviewView: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(Demo.mask(r.label))
                         Text(verbatim: Demo.mask(r.host)).font(.caption).foregroundStyle(.secondary)
+                        if let todo = sessions.stuck[r.host].flatMap(AutoLogins.todo) { Text(todo).font(.caption).foregroundStyle(Color.warningText) }
                     }
                     Spacer()
                     Label(look.text, systemImage: look.icon).font(.caption).foregroundStyle(look.color)
@@ -268,6 +290,10 @@ struct LoginsOverviewView: View {
             }
             HStack {
                 Toggle(L("Show at start", "Beim Start zeigen"), isOn: $atStart)
+                Button(L("Automatic sign-in …", "Automatisch anmelden …")) { setup = true }
+                if FileManager.default.fileExists(atPath: AutoLogins.logFile.path) {
+                    Button(L("Log", "Protokoll")) { NSWorkspace.shared.open(AutoLogins.logFile) }
+                }
                 Spacer()
                 if !sessions.grants.isEmpty { Button(L("End session access", "Session-Zugriff beenden")) { sessions.revoke() } }
                 if !overview.unneeded.isEmpty { Button(L("Show hidden apps", "Ausgeblendete Apps zeigen")) { overview.setUnneeded([]) } }
@@ -275,7 +301,8 @@ struct LoginsOverviewView: View {
             }
             .controlSize(.small)
         }
-        .padding(14).frame(minWidth: 640, minHeight: 160)
+        .padding(14).frame(minWidth: 760, minHeight: 160)
+        .sheet(isPresented: $setup) { AutoLoginSetup { if let said = $0 { overview.note = said }; setup = false } }
         .task { await overview.follow() }
     }
 }

@@ -3915,10 +3915,11 @@ if (["1", "on", "true", "yes"].includes(String(process.env.DEPLOYS_MCP_SESSION_C
     name: "deploys_login_request",
     description:
       "Ask the user to sign in to one of their own apps in Deploy Center's browser (deploys logins request). They see the host, say yes, confirm with Touch ID; " +
-      "Deploy Center fills in the login from the keychain and the user presses the sign-in button themselves. You only learn whether it was filled in. Never ask for the password.",
+      "Deploy Center fills in the login from the keychain and the user presses the sign-in button themselves. On sites the user chose for the automatic sign-in it signs in without asking. " +
+      "A site that is not in deploys_logins: pass its https address as id; the user stores the login once. You only learn whether it worked. Never ask for the password.",
     inputSchema: {
       type: "object",
-      properties: { id: { type: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$", description: "Entry id from deploys_logins." }, path: { type: "string", pattern: "^/", maxLength: 1000, description: "Path of the sign-in page, when it is not where the app opens." } },
+      properties: { id: { type: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$", description: "Entry id from deploys_logins, or the https address of a site not listed there." }, path: { type: "string", pattern: "^/", maxLength: 1000, description: "Path of the sign-in page, when it is not where the app opens." } },
       required: ["id"],
       additionalProperties: false,
     },
