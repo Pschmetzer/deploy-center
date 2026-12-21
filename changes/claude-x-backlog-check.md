@@ -1,0 +1,1 @@
+- New: `deploys backlog-check` compares an idea list with the commands this checkout already has: what looks done (a guess) and the rest by priority and effort. It never edits the file.
