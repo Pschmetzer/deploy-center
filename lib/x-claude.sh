@@ -19,8 +19,37 @@ xclaude_dir() {
 }
 xclaude_usage() { echo "Usage: deploys claude status | list [--account A] | archive <session_id> | open [<session_id>] | cleanup [--test] [--json]"; }
 
+xclaude_app() {  # is the Mac app running?
+  { [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_CLAUDE_BROWSER_NOAPP:-}" ]; } || pgrep -f 'Deploy Center.app/Contents/MacOS/' >/dev/null 2>&1
+}
+
+# Hands a request to the app and waits for its answer, which goes to XCLAUDE_OUT. Not for $( ): the trap below has to work.
+xclaude_ask() {  # <seconds> <request JSON>
+  local dir id f i=0
+  XCLAUDE_OUT=""
+  xclaude_app || { echo "Deploy Center is not running: open the app first" >&2; return 1; }
+  dir="$(xclaude_dir)"
+  ( umask 077; mkdir -p "$dir/inbox" "$dir/outbox" ) || return 1
+  id="$(date +%s)-$$-${RANDOM:-0}"
+  ( umask 077; printf '%s\n' "$2" > "$dir/inbox/.$id.tmp" ) || return 1
+  # Ctrl-C takes the request back: the app must not act after the command was given up.
+  trap "rm -f $(printf '%q' "$dir/inbox/$id.json"); exit 130" INT TERM HUP
+  mv "$dir/inbox/.$id.tmp" "$dir/inbox/$id.json"
+  f="$dir/outbox/$id.json"
+  while [ ! -f "$f" ]; do
+    i=$((i + 1))
+    if [ "$i" -gt "$1" ]; then
+      rm -f "$dir/inbox/$id.json"; trap - INT TERM HUP
+      echo "Deploy Center did not answer within ${1}s" >&2; return 1
+    fi
+    sleep 1
+  done
+  trap - INT TERM HUP
+  XCLAUDE_OUT="$(cat "$f")"; rm -f "$f"
+}
+
 x_claude_main() {
-  local cmd="${1:-status}" test=false account="" session="" wait=60 out j=0 dir id f i
+  local cmd="${1:-status}" test=false account="" session="" wait=60 out j=0
   [ "${json:-0}" = 1 ] && j=1
   [ "$#" -gt 0 ] && shift
   while [ "$#" -gt 0 ]; do
@@ -52,29 +81,9 @@ x_claude_main() {
     case "$session" in *[!A-Za-z0-9_]*) echo "not a cloud session id: $session" >&2; return 2 ;; esac
   fi
   case "$account" in *[!A-Za-z0-9@._+\ -]*) echo "not an account id or label: $account" >&2; return 2 ;; esac
-  if ! { [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_CLAUDE_BROWSER_NOAPP:-}" ]; } && ! pgrep -f 'Deploy Center.app/Contents/MacOS/' >/dev/null 2>&1; then
-    echo "Deploy Center is not running: open the app first" >&2; return 1
-  fi
-  dir="$(xclaude_dir)"
-  ( umask 077; mkdir -p "$dir/inbox" "$dir/outbox" ) || return 1
-  id="$(date +%s)-$$-${RANDOM:-0}"
-  jq -nc --arg c "$cmd" --arg s "$session" --arg a "$account" --argjson t "$test" \
-    '{cmd: $c, test: $t} + (if $s != "" then {session: $s} else {} end) + (if $a != "" then {account: $a} else {} end)' \
-    > "$dir/inbox/.$id.tmp" || return 1
-  # Ctrl-C takes the request back: the app must not archive after the command was given up.
-  trap "rm -f $(printf '%q' "$dir/inbox/$id.json"); exit 130" INT TERM HUP
-  mv "$dir/inbox/.$id.tmp" "$dir/inbox/$id.json"
-  f="$dir/outbox/$id.json"; i=0
-  while [ ! -f "$f" ]; do
-    i=$((i + 1))
-    if [ "$i" -gt "$wait" ]; then
-      rm -f "$dir/inbox/$id.json"; trap - INT TERM HUP
-      echo "Deploy Center did not answer within ${wait}s" >&2; return 1
-    fi
-    sleep 1
-  done
-  trap - INT TERM HUP
-  out="$(cat "$f")"; rm -f "$f"
+  xclaude_ask "$wait" "$(jq -nc --arg c "$cmd" --arg s "$session" --arg a "$account" --argjson t "$test" \
+    '{cmd: $c, test: $t} + (if $s != "" then {session: $s} else {} end) + (if $a != "" then {account: $a} else {} end)')" || return 1
+  out="$XCLAUDE_OUT"
   if [ "$j" = 1 ]; then printf '%s\n' "$out"; jq -e '.ok' >/dev/null <<<"$out"; return $?; fi
   if ! jq -e '.ok' >/dev/null <<<"$out"; then
     echo "claude $cmd: $(jq -r '.error // .result // "failed"' <<<"$out")" >&2; return 1

@@ -6,6 +6,7 @@
 // ClaudeBridge lets the CLI steer it: `deploys claude …` drops a request into ~/.config/deploys/claude-browser/inbox
 // (only processes of this user can write there) and reads the answer from outbox. Commands: status, list, archive <id>,
 // open [<id>], cleanup [--test]. Archive only ever clicks "Archive"; nothing is deleted, nothing is typed into a page.
+// The `login-…` commands of `deploys logins` come the same way and are answered by SessionLogins.swift, after the person's yes.
 // A Cloudflare or "verify you are human" page is reported, never answered.
 
 import SwiftUI
@@ -263,6 +264,7 @@ struct ClaudeBrowserView: View {
     }
 
     func handle(_ req: [String: Any]) async -> [String: Any] {
+        if let answer = await SessionLogins.shared.handle(req) { return answer }
         let cleaner = CloudCleaner.shared
         if cleaner.accounts.isEmpty { await DesktopSessionsMonitor.shared.refresh() }
         switch req["cmd"] as? String ?? "" {

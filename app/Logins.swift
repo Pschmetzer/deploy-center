@@ -1,16 +1,19 @@
 // Deploy Center — Logins hub (`deploys logins`, lib/x-logins.sh): where you are signed in, per platform and app. A card in
 // Settings → Platforms. "Sign in" opens the login page in the browser (you type the password there, never a session);
 // "Signed in" records that you did it; "Check" asks GitHub, Vercel and Render whether their key is accepted.
-// Names, URLs and dates only: no secret is read or shown.
+// LoginsOverview is the window with every app's sign-in state in the built-in browser: at the start and when one got worse.
+// Names, URLs and dates only: no secret is read or shown. Logins are saved in the keychain by the person (BrowserCredentials.swift).
 
 import SwiftUI
+import AppKit
 
 struct LoginEntry: Decodable, Equatable, Identifiable {
     let id: String
     let label: String
     let kind: String
     let role: String?
-    let state: String   // signed-in | expired | missing
+    let state: String   // signed-in | expiring | expired | missing
+    let url: String?
 
     /// What `deploys logins list --json` prints; nil for anything else. Pure.
     static func parse(_ data: Data?) -> [LoginEntry]? {
@@ -22,6 +25,7 @@ struct LoginEntry: Decodable, Equatable, Identifiable {
     var stateText: String {
         switch state {
         case "signed-in": return L("signed in", "angemeldet")
+        case "expiring": return L("expires soon", "läuft bald ab")
         case "expired": return L("expired", "abgelaufen")
         default: return L("missing", "fehlt")
         }
@@ -32,17 +36,22 @@ struct LoginsCard: View {
     @State private var entries: [LoginEntry] = []
     @State private var busy = false
     @State private var failed = false
+    @State private var stored: Set<String> = []
+    @State private var note: String?
 
     var body: some View {
         Section(L("Logins", "Anmeldungen")) {
             HStack {
-                Text(L("Sign in once to each platform and app, so a Claude session can test them. You type the password; nothing is stored here.",
-                       "Einmal bei jeder Plattform und App anmelden, damit eine Claude-Session sie testen kann. Das Passwort tippst du; hier wird nichts gespeichert."))
+                Text(L("Sign in once to each platform and app, so a Claude session can test them. You type the password; saved logins stay in the keychain.",
+                       "Einmal bei jeder Plattform und App anmelden, damit eine Claude-Session sie testen kann. Das Passwort tippst du; hinterlegte Zugänge bleiben im Schlüsselbund."))
                     .font(.callout).foregroundStyle(.secondary)
                 Spacer()
                 if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await load(["logins", "check", "--json"]) } }.disabled(busy)
+                Button(L("Overview …", "Übersicht …")) { LoginsOverview.shared.show() }
+                Button(L("Import CSV …", "CSV importieren …")) { if let said = BrowserLogins.pickCSV() { note = said; stored = LoginsOverview.storedHosts() } }
             }
+            if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
             if failed {
                 Text(L("Could not read the logins. In the terminal: deploys logins list", "Die Anmeldungen ließen sich nicht lesen. Im Terminal: deploys logins list"))
                     .font(.caption).foregroundStyle(Color.warningText)
@@ -57,6 +66,9 @@ struct LoginsCard: View {
                     Text(e.stateText).font(.caption).foregroundStyle(e.state == "signed-in" ? Color.secondary : Color.warningText)
                     Button(L("Sign in", "Anmelden")) { Task { _ = try? await Tool.run(["logins", "open", e.id], timeout: 30) } }.font(.caption)
                     if e.kind == "app" {
+                        if let (_, host) = SessionAccess.target(e.url), !stored.contains(host) {
+                            StoreLoginButton(host: host) { note = $0; stored = LoginsOverview.storedHosts() }.font(.caption)
+                        }
                         Button(L("Signed in", "Angemeldet")) { Task { await load(["logins", "mark", e.id, "--json"]) } }.font(.caption)
                     }
                 }
@@ -67,8 +79,182 @@ struct LoginsCard: View {
     }
 
     private func load(_ args: [String]) async {
-        busy = true; failed = false
+        busy = true; failed = false; stored = LoginsOverview.storedHosts()
         if let r = LoginEntry.parse(try? await Tool.run(args, timeout: 60)) { entries = r } else { failed = true }
         busy = false
+    }
+}
+
+/// "Store login": the person types user name and password, they go into the keychain and nowhere else.
+struct StoreLoginButton: View {
+    let host: String
+    let done: (String?) -> Void
+    @State private var open = false
+    var body: some View {
+        Button(L("Store login …", "Zugang hinterlegen …")) { open = true }
+            .popover(isPresented: $open) {
+                LoginAddForm(host: host) { h, u, p in done(BrowserLogins.store.save(host: h, user: u, password: p)); open = false }
+            }
+    }
+}
+
+// MARK: - the overview window
+
+@MainActor final class LoginsOverview: ObservableObject {
+    static let shared = LoginsOverview()
+    static let startKey = "loginsOverviewAtStart"
+    private static let seenKey = "loginsSeenHosts", unneededKey = "loginsNotNeeded"
+
+    struct Row: Identifiable, Equatable { let id: String; let label: String; let url: URL; let host: String; let state: String; let stored: Bool }
+
+    @Published private(set) var rows: [Row] = []
+    @Published var note: String?
+    private var entries: [LoginEntry] = []
+    private var window: NSWindow?
+    private var closing: NSObjectProtocol?
+    private var task: Task<Void, Never>?
+
+    /// Hosts this browser was signed in to before: gone cookies then mean "expired", not "missing".
+    static var seen: Set<String> { Set(UserDefaults.standard.stringArray(forKey: seenKey) ?? []) }
+    static func storedHosts() -> Set<String> { Set(BrowserLogins.store.list().map(\.host)) }
+    var unneeded: Set<String> { Set(UserDefaults.standard.stringArray(forKey: Self.unneededKey) ?? []) }
+    var allConnected: Bool { rows.allSatisfy { $0.state == "connected" } }
+
+    func setUnneeded(_ ids: Set<String>) {
+        UserDefaults.standard.set(ids.sorted(), forKey: Self.unneededKey)
+        Task { await update() }
+    }
+
+    /// At the start and then every hour: one window for all apps, again only when a sign-in got worse.
+    func start() {
+        guard task == nil else { return }
+        task = Task {
+            try? await Task.sleep(nanoseconds: 15_000_000_000)   // the start itself comes first
+            var last: [String: String]?
+            while !Task.isCancelled {
+                if !Demo.on, await load() {
+                    let now = Dictionary(rows.map { ($0.id, $0.state) }, uniquingKeysWith: { a, _ in a })
+                    let atStart = last == nil && UserDefaults.standard.object(forKey: Self.startKey) as? Bool ?? true
+                    if !rows.isEmpty, atStart || SessionAccess.newlyBad(old: last ?? [:], new: now) { present(brief: allConnected) }
+                    last = now
+                }
+                try? await Task.sleep(nanoseconds: 3_600_000_000_000)
+            }
+        }
+    }
+
+    func show() { present(brief: false); NSApp.activate(ignoringOtherApps: true); Task { await load() } }
+
+    /// The apps from `deploys logins list`; false when the list could not be read.
+    @discardableResult private func load() async -> Bool {
+        guard let all = LoginEntry.parse(try? await Tool.run(["logins", "list", "--json"], timeout: 60)) else { return false }
+        entries = all.filter { $0.kind == "app" }
+        await update()
+        return true
+    }
+
+    /// State and stored logins again, from this Mac alone.
+    func update() async {
+        let cookies = await SessionLogins.cookies(), stored = Self.storedHosts(), skip = unneeded
+        var seen = Self.seen
+        let new: [Row] = entries.compactMap { e in
+            guard !skip.contains(e.id), let (url, host) = SessionAccess.target(e.url) else { return nil }
+            let s = SessionAccess.state(host: host, cookies: cookies, seenBefore: seen.contains(host))
+            if s == "connected" || s == "expiring" { seen.insert(host) }
+            return Row(id: e.id, label: e.label, url: url, host: host, state: s, stored: stored.contains(host))
+        }
+        if seen != Self.seen { UserDefaults.standard.set(seen.sorted(), forKey: Self.seenKey) }
+        if new != rows { rows = new }
+    }
+
+    /// Keeps the open window current while the person signs in.
+    func follow() async {
+        while !Task.isCancelled, window != nil {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            if window?.isVisible == true { await update() }
+        }
+    }
+
+    /// Opens the page in the built-in browser; a stored login is filled in after Touch ID. The person presses the button there.
+    func signIn(_ r: Row) {
+        guard let login = BrowserLogins.store.list().first(where: { $0.host == r.host }) else { AppBrowser.shared.open(r.url); return }
+        Task { note = BrowserCredentials.fillMessage(await SessionLogins.shared.fill(login, r.url, r.host)) }
+    }
+
+    private func closed() {
+        if let t = closing { NotificationCenter.default.removeObserver(t); closing = nil }
+        window = nil; note = nil
+    }
+
+    /// In front without taking the keyboard; `brief`: everything is connected, so it closes by itself.
+    private func present(brief: Bool) {
+        if window == nil {
+            let w = NSWindow(contentViewController: NSHostingController(rootView: LoginsOverviewView()))
+            w.styleMask = [.titled, .closable, .resizable]; w.title = L("Logins", "Anmeldungen"); w.isReleasedWhenClosed = false
+            w.setContentSize(NSSize(width: 720, height: brief ? 180 : 520)); w.center()
+            window = w
+            closing = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { _ in
+                MainActor.assumeIsolated { LoginsOverview.shared.closed() }
+            }
+        }
+        window?.orderFrontRegardless()
+        if brief {
+            let w = window
+            Task { try? await Task.sleep(nanoseconds: 6_000_000_000); if allConnected { w?.close() } }
+        }
+    }
+}
+
+struct LoginsOverviewView: View {
+    @ObservedObject var overview = LoginsOverview.shared
+    @ObservedObject var sessions = SessionLogins.shared
+    @AppStorage(LoginsOverview.startKey) private var atStart = true
+
+    private static func look(_ state: String) -> (text: String, icon: String, color: Color) {
+        switch state {
+        case "connected": return (L("connected", "verbunden"), "checkmark.circle.fill", .secondary)
+        case "expiring": return (L("expires soon", "läuft bald ab"), "clock.badge.exclamationmark", .warningText)
+        case "expired": return (L("expired", "abgelaufen"), "exclamationmark.circle.fill", .warningText)
+        default: return (L("missing", "fehlt"), "circle.dashed", .warningText)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(overview.allConnected ? L("All apps are connected.", "Alle Apps sind verbunden.")
+                 : L("\(overview.rows.filter { $0.state != "connected" }.count) of \(overview.rows.count) apps need a sign-in",
+                     "\(overview.rows.filter { $0.state != "connected" }.count) von \(overview.rows.count) Apps brauchen eine Anmeldung")).font(.headline)
+            Text(L("Sign-ins of the built-in browser, read from the presence and expiry of its cookies. A site may have ended one earlier.",
+                   "Anmeldungen im eingebauten Browser, abgelesen an Vorhandensein und Ablauf seiner Cookies. Eine Seite kann sie schon früher beendet haben."))
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if let n = overview.note { Text(n).font(.callout) }
+            List(overview.rows) { r in
+                let look = Self.look(r.state)
+                HStack {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(Demo.mask(r.label))
+                        Text(verbatim: Demo.mask(r.host)).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Label(look.text, systemImage: look.icon).font(.caption).foregroundStyle(look.color)
+                    if r.state != "connected" { Button(L("Sign in", "Anmelden")) { overview.signIn(r) } }
+                    if !r.stored { StoreLoginButton(host: r.host) { overview.note = $0; Task { await overview.update() } } }
+                    if r.state != "connected" {
+                        Button(L("Needs no sign-in", "Braucht keine Anmeldung")) { overview.setUnneeded(overview.unneeded.union([r.id])) }
+                    }
+                }
+                .controlSize(.small)
+            }
+            HStack {
+                Toggle(L("Show at start", "Beim Start zeigen"), isOn: $atStart)
+                Spacer()
+                if !sessions.grants.isEmpty { Button(L("End session access", "Session-Zugriff beenden")) { sessions.revoke() } }
+                if !overview.unneeded.isEmpty { Button(L("Show hidden apps", "Ausgeblendete Apps zeigen")) { overview.setUnneeded([]) } }
+                Button(L("Import CSV …", "CSV importieren …")) { if let said = BrowserLogins.pickCSV() { overview.note = said; Task { await overview.update() } } }
+            }
+            .controlSize(.small)
+        }
+        .padding(14).frame(minWidth: 640, minHeight: 160)
+        .task { await overview.follow() }
     }
 }

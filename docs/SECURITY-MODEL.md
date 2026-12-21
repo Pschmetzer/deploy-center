@@ -22,6 +22,7 @@ Everything that comes from outside (project names, commit messages, build logs, 
 | What the app and CLI started, rolled back or canceled | the deploy journal, one line each, hash-chained | Never leaves the Mac; error texts are masked ([JOURNAL.md](JOURNAL.md)). |
 | App settings | the app's preferences | [SETTINGS.md](SETTINGS.md) |
 | Keys for the iPhone app | one item in your iCloud Keychain, or a QR code | Only when you turn it on. The QR code is not encrypted: anyone who photographs it has the keys. Use keys made for the phone ([SECURITY.md](../SECURITY.md#iphone-link)). |
+| Logins you saved for the built-in browser | the macOS keychain | Only you type or import them. Filled in on your click after Touch ID, only on the exact https host. |
 
 `deploys where` shows where the keys come from; `deploys creds` shows whether each one works and how old it is. Neither prints a key.
 
@@ -49,6 +50,9 @@ Also the GitHub and GitLab calls of `deploys prs` and `deploys repos rescue` (wh
 - Merge anything, unless you switch on the merge of green pull requests (`deploys prs set autoMerge on`, off by default) or the speed mode, which merges in rounds. Autofix and scans open pull requests and never merge them; see [PRS.md](PRS.md).
 - Deploy from an AI agent: the MCP server is read-only unless you start it with `DEPLOYS_MCP_ALLOW_DEPLOY=1`, and then it asks you for each one by default (with `DEPLOYS_MCP_CONFIRM=client` the client's own approval is the only yes) ([integrations/mcp](../integrations/mcp/README.md#safety)).
 - Switch auto-deploy back on: only you can, and the [guard](GUARD.md) turns it off again.
+- Sign in or submit a form: logins are filled in only after your click and Touch ID, and you press the sign-in button yourself. A Claude session can ask for a sign-in (`deploys logins request`) and read pages of your own apps in the built-in browser (`page`) or click and type there (`click`, `type`), but only once you approve the host: reading and clicking separately, for 8 hours or until Deploy Center quits. Clicks that look like delete, pay, send or publish are asked each time.
+
+  The limits: such clicks are recognised by the button's words, so not without gaps. The session's name is its own claim, and any process of your user can ask; your approval is what counts. An approval holds for every session on this Mac. The text that is read goes to the session, and so to the AI provider; secrets in it are masked as far as they are recognisable. GitHub, the hosts, Claude and ChatGPT are closed to sessions. Passwords, cookies and codes never go to a session.
 
 ## The iPhone app and team rules
 

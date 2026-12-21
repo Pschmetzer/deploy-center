@@ -668,6 +668,8 @@ deploys deploy --help   # die Hilfezeilen eines Befehls
 
 `DEPLOYS_LOGIN_DAYS` (Standard 14): wie viele Tage eine Anmeldung in `deploys logins` als aktuell gilt.
 
+`deploys logins request <id> [/pfad]` bittet dich in Deploy Center, eine Anmeldung ausfüllen zu lassen; `page <id> [/pfad]` liest eine Seite dieser App im eingebauten Browser, `click <id> <text>` und `type <id> <feld> <text>` bedienen sie. Die App muss laufen und fragt dich vorher ([SECURITY-MODEL.de.md](SECURITY-MODEL.de.md#was-es-nicht-von-selbst-tut)). `--session NAME` ist der Name, den du siehst (Standard: der Ordner). Die Spalte ACCESS in `deploys logins list` sagt, ob ein Zugang im Schlüsselbund liegt: yes, no oder unknown, solange die App zu ist. Die Adressen deiner Apps stehen in `~/.config/deploys/logins.json`.
+
 
 ## Autoship: wer freigeben darf
 

@@ -93,6 +93,7 @@ struct CloudCleanerRow: Decodable, Equatable {
     func start() {
         ClaudeBridge.shared.start()
         ChromeSignIn.shared.start()
+        LoginsOverview.shared.start()
         guard task == nil else { return }
         // The hour of sleep does not count the time the Mac slept: after the wake, an overdue run is made at once.
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
