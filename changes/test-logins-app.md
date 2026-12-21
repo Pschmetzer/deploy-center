@@ -1,0 +1,1 @@
+- The window Logins has a "Test accounts" section: the state of each project's test account and two buttons, one for one project and one for all that are ready to be made. A new or changed command of a repo is shown first and runs only after you confirm exactly that text. New: `deploys logins test show <project>`. (Not built on a Mac yet.)

@@ -677,6 +677,7 @@ deploys deploy --help   # die Hilfezeilen eines Befehls
 
 ```bash
 deploys logins test list [--json]          # Projekt, Benutzername, Adresse, Stand, Datum; nie ein Passwort
+deploys logins test show <projekt> [--json]  # was das Projekt sagt: Befehl, Adresse, Benutzer und ein Hash genau dieses Textes; führt nichts aus
 deploys logins test approve <projekt>      # den Befehl des Repos einmal lesen und genau diesen Text bestätigen (--yes ohne Terminal)
 deploys logins test create <projekt>|--all # Benutzername + zufälliges Passwort; das Passwort kommt nur in den Schlüsselbund
 deploys logins test remove <projekt>       # löscht den Schlüsselbund-Eintrag dieses Testkontos und seine Zeile, sonst nichts
@@ -690,7 +691,7 @@ Ein Projekt sagt in `<checkout>/.deploy-center/test-login.json` oder in `~/.conf
 
 `command` läuft im Checkout (`bash -c`); das Passwort steht als erste Zeile auf stdin, `passwordEnv` legt es zusätzlich in diese Variable nur dieses einen Prozesses. `DEPLOY_CENTER_TEST_USER` und `DEPLOY_CENTER_TEST_URL` sind gesetzt. Optional: `user` (muss `test` enthalten), `path` (der Checkout, in der persönlichen Datei). Ein Befehl läuft erst nach `approve` genau dieses Textes, dieser Adresse und dieses Benutzernamens; eine Änderung fragt neu. Ohne Beschreibung sagt `create`, was fehlt, und legt nichts an. Schlägt der Befehl fehl, wird der Schlüsselbund-Eintrag wieder gelöscht. Ein Login, den es für diesen Host und Benutzer schon gibt, wird nie überschrieben oder übernommen. Stände: `ready`, `missing` (kann angelegt werden), `needs-approval`, `changed`, `no-description`, `address-refused`, `lost`.
 
-Die Adresse muss eine Testadresse sein: `localhost`, `127.0.0.1`, `[::1]`, `*.localhost`, `*.test` oder ein Name mit `staging`, `dev`, `test`, `qa`, `sandbox` oder `preview` als eigenem Teil (die Endung, etwa `.dev`, zählt nicht). Produktionsadressen und fremde Dienste lehnt der Code ab. Einzelheiten: [SECURITY-MODEL.de.md](SECURITY-MODEL.de.md#was-es-nicht-von-selbst-tut).
+Die Adresse muss eine Testadresse sein: `localhost`, `127.0.0.1`, `[::1]`, `*.localhost`, `*.test` oder ein Name mit `staging`, `dev`, `test`, `qa`, `sandbox` oder `preview` als eigenem Teil (die Endung, etwa `.dev`, zählt nicht). Produktionsadressen und fremde Dienste lehnt der Code ab. In der App hat das Fenster Anmeldungen einen Abschnitt „Testkonten“: den Stand je Projekt und zwei Knöpfe, einen für das Konto eines Projekts (er zeigt zuerst den Befehl und fragt einmal; `approve --hash` stellt sicher, dass der Text, den du gesehen hast, auch der ist, der läuft) und einen für alle Konten, die bereit zum Anlegen sind. Einzelheiten: [SECURITY-MODEL.de.md](SECURITY-MODEL.de.md#was-es-nicht-von-selbst-tut).
 
 
 ## Autoship: wer freigeben darf
