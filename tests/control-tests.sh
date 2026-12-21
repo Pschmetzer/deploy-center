@@ -261,6 +261,7 @@ expect "bad session word" "$("$D" control send 'a;b' hi >/dev/null 2>&1; echo $?
 # doctor: session control in its text lines
 dr="$("$D" doctor --text 2>/dev/null)"
 expect "doctor: the newest heartbeat" "$(grep -c '^ok   session control (the newest heartbeat [0-9]* min ago)' <<<"$dr")" "1"
+rm -f "$box.refused"   # the refused inbox above is kept on purpose (#2509); only the heartbeat should count here
 chmod 644 "$hb"
 expect "doctor: a heartbeat others can read is a FIX" "$("$D" doctor --text 2>/dev/null | grep -c '^FIX  1 session control file(s) others can read')" "1"
 chmod 600 "$hb"

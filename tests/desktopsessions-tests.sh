@@ -193,7 +193,7 @@ expect "wake: after the reset the limit is due (and the fresh error by now)" "$(
 expect "wake: switch off by default" "$(d wake status)" "Wake stopped sessions: off"
 expect "wake: a wrong word is a usage error" "$(d wake maybe >/dev/null 2>&1; echo $?)" 2
 # the switch: a launchd job through deploys (a stand-in launchctl, a made-up LaunchAgents folder)
-mkdir -p "$tmp/lc" "$tmp/agents"; printf '#!/bin/bash\nexit 0\n' > "$tmp/lc/launchctl"; chmod +x "$tmp/lc/launchctl"
+mkdir -p "$tmp/lc" "$tmp/agents"; printf '#!/bin/bash\n# after bootout, print finds nothing (job_off checks that the job is really unloaded)\ncase "$1" in bootstrap) rm -f "$(dirname "$0")/gone" ;; bootout) : > "$(dirname "$0")/gone" ;; print) [ ! -e "$(dirname "$0")/gone" ] || exit 1 ;; esac\nexit 0\n' > "$tmp/lc/launchctl"; chmod +x "$tmp/lc/launchctl"
 wk() { PATH="$tmp/lc:$PATH" DEPLOYS_LAUNCH_DIR="$tmp/agents" ./deploys desktop-sessions wake "$@"; }
 wk on >/dev/null 2>&1
 expect "wake on: the job runs wake run --yes" "$(grep -c '<string>wake</string>' "$tmp/agents/app.deploycenter.wake.plist" 2>/dev/null):$(grep -c '<string>--yes</string>' "$tmp/agents/app.deploycenter.wake.plist" 2>/dev/null)" "1:1"
