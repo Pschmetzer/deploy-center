@@ -1,0 +1,1 @@
+- `deploys logins test init --all` writes `.deploy-center/test-login.json` for every project that has a command to suggest, leaves existing files alone and says why it skipped the others. Nothing is approved or run.

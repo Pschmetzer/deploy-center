@@ -679,13 +679,13 @@ deploys deploy --help   # die Hilfezeilen eines Befehls
 deploys logins test list [--json]          # Projekt, Benutzername, Adresse, Stand, Datum; nie ein Passwort
 deploys logins test show <projekt> [--json]  # was das Projekt sagt: Befehl, Adresse, Benutzer und ein Hash genau dieses Textes; führt nichts aus
 deploys logins test suggest [<projekt>|--all] [--json]  # was ein Repo sagen könnte, nur aus seinen lokalen Dateien; führt nichts aus, liest keine .env
-deploys logins test init <projekt>         # schreibt diesen Vorschlag nach <checkout>/.deploy-center/test-login.json (nie über eine Datei, kein Commit)
+deploys logins test init <projekt>|--all   # schreibt diesen Vorschlag nach <checkout>/.deploy-center/test-login.json (nie über eine Datei, kein Commit)
 deploys logins test approve <projekt>      # den Befehl des Repos einmal lesen und genau diesen Text bestätigen (--yes ohne Terminal)
 deploys logins test create <projekt>|--all # Benutzername + zufälliges Passwort; das Passwort kommt nur in den Schlüsselbund
 deploys logins test remove <projekt>       # löscht den Schlüsselbund-Eintrag dieses Testkontos und seine Zeile, sonst nichts
 ```
 
-`suggest` schaut nur in den Checkout (Dateinamen, `package.json`-Skripte und Abhängigkeitsnamen, den Port des dev-Skripts, `prisma/schema.prisma`, `supabase/config.toml`) und schlägt eine Beschreibung vor: ein Seed-Skript (`seed:test-user`, `db:seed`, `create-user` …), `prisma db seed` oder die Konsole von Django, Laravel oder Rails. Ein Repo ohne Login-Seite, Auth-Paket, Benutzermodell und Seed-Skript meldet „no sign-in found“ (eine reine Website). `init` zeigt den Vorschlag und schreibt ihn als `.deploy-center/test-login.json`; es überschreibt nie eine Datei und committet nie. Der Befehl läuft weiterhin erst nach `approve`.
+`suggest` schaut nur in den Checkout (Dateinamen, `package.json`-Skripte und Abhängigkeitsnamen, den Port des dev-Skripts, `prisma/schema.prisma`, `supabase/config.toml`) und schlägt eine Beschreibung vor: ein Seed-Skript (`seed:test-user`, `db:seed`, `create-user` …), `prisma db seed` oder die Konsole von Django, Laravel oder Rails. Ein Repo ohne Login-Seite, Auth-Paket, Benutzermodell und Seed-Skript meldet „no sign-in found“ (eine reine Website). `init` zeigt den Vorschlag und schreibt ihn als `.deploy-center/test-login.json` (`init --all` tut das für jedes Projekt mit einem Befehlsvorschlag und nennt den Grund für die übrigen); es überschreibt nie eine Datei und committet nie. Der Befehl läuft weiterhin erst nach `approve`.
 
 Ein Projekt sagt in `<checkout>/.deploy-center/test-login.json` oder in `~/.config/deploys/test-logins-config.json`, wie sein Konto entsteht (deine Datei gilt zuerst):
 

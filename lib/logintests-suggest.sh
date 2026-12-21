@@ -164,21 +164,38 @@ ts_suggest_main() {  # <name> <all 0|1> <json 0|1>
   if [ "$3" = 1 ]; then ts_json "$1"; else ts_text "$1"; fi
 }
 
-ts_init_main() {  # <name>
+# <project>: writes the suggestion for one project. 0 when written; 1 with the reason in TS_WHYNOT when not (nothing was changed then).
+ts_init_write() {
   local d f
-  [ -n "$1" ] || die_usage "Usage: deploys logins test init <project>"
+  TS_WHYNOT=""
+  ts_suggest "$1"
+  case "$TS_KIND" in
+    described|no-checkout) TS_WHYNOT="$TS_NOTES"; return 1 ;;
+    no-login) TS_WHYNOT="this repo has no sign-in, so there is no test account to make"; return 1 ;;
+    hint) TS_WHYNOT="there is no command to suggest yet (run: deploys logins test suggest $1)"; return 1 ;;
+  esac
+  d="$(tl_checkout "$1")"; f="$d/.deploy-center/test-login.json"
+  if [ -e "$f" ] || [ -L "$f" ]; then TS_WHYNOT="$f exists already and is never overwritten"; return 1; fi
+  mkdir -p "$d/.deploy-center" || { TS_WHYNOT="could not make $d/.deploy-center"; return 1; }
+  ( set -C; ts_file_json "$1" | jq . > "$f" ) 2>/dev/null || { TS_WHYNOT="could not create $f (it may exist now)"; return 1; }
+  TS_FILE="$f"
+  return 0
+}
+
+ts_init_main() {  # <name> [<all 0|1>]
+  local p w=0 n=0
+  if [ "${2:-0}" = 1 ]; then
+    for p in $(tl_projects); do
+      if ts_init_write "$p"; then w=$((w + 1)); echo "$p: written $TS_FILE (not committed). Command: $TS_CMD"
+      else n=$((n + 1)); echo "$p: not written; $TS_WHYNOT"; fi
+    done
+    echo "Wrote $w file(s); $n project(s) left alone. Nothing was approved or run: read each file, then deploys logins test approve <project>."
+    return 0
+  fi
+  [ -n "$1" ] || die_usage "Usage: deploys logins test init <project>|--all"
   tl_project_ok "$1" || die "No project '$1'. See: deploys list"
   ts_suggest "$1"
   ts_text "$1"
-  case "$TS_KIND" in
-    described) die "Nothing written: $TS_NOTES" ;;
-    no-checkout) die "Nothing written: $TS_NOTES" ;;
-    no-login) die "Nothing written: this repo has no sign-in, so there is no test account to make." ;;
-    hint) die "Nothing written: there is no command to suggest yet (see the notes above)." ;;
-  esac
-  d="$(tl_checkout "$1")"; f="$d/.deploy-center/test-login.json"
-  [ ! -e "$f" ] && [ ! -L "$f" ] || die "Nothing written: $f exists already and is never overwritten."
-  mkdir -p "$d/.deploy-center" || die "Could not make $d/.deploy-center"
-  ( set -C; ts_file_json "$1" | jq . > "$f" ) 2>/dev/null || die "Nothing written: could not create $f (it may exist now)."
-  echo "Written: $f (not committed). Read it, then: deploys logins test approve $1"
+  ts_init_write "$1" || die "Nothing written: $TS_WHYNOT"
+  echo "Written: $TS_FILE (not committed). Read it, then: deploys logins test approve $1"
 }
