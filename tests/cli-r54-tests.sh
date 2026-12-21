@@ -24,4 +24,11 @@ mkdir -p "$tmp/mh"; truncate -s 3G "$tmp/mh/big.bin" 2>/dev/null && touch -a -d 
 big="$(HOME="$tmp/mh" DEPLOYS_DISK_MAP_ROOTS="$tmp/mh" DEPLOYS_LIB=1 bash -c '. ./deploys; . lib/diskmap.sh; disk_map_measure' 2>/dev/null | jq -c '[.bigFiles[] | {atime, p: (.path | split("/") | last)}]')"
 expect "disk map: a file over 2 GB is one row with its atime" "$big" '[{"atime":1700000000,"p":"big.bin"}]'
 
+# lint: a project-budgets.json without "projects" is fine (no raw jq error)
+echo '{}' > "$DEPLOYS_CONFIG/project-budgets.json"
+lo="$(./deploys lint 2>&1)"
+expect "lint: project-budgets.json {} prints no jq error" "$(grep -c 'jq: error' <<<"$lo")" 0
+expect "lint: project-budgets.json {} is ok" "$(grep -c 'ok .*project-budgets.json' <<<"$lo")" 1
+rm -f "$DEPLOYS_CONFIG/project-budgets.json"
+
 echo; [ "$fails" = 0 ] && echo "cli r54 tests: all ok" || { echo "cli r54 tests: $fails failed"; exit 1; }
