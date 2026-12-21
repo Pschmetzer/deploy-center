@@ -1,0 +1,1 @@
+- iPhone: four Siri phrases ("How is the Mac in …", "Stop all sessions in …", "Lock the Mac with …") were missing from the phrase catalog in English and German; they are added.
