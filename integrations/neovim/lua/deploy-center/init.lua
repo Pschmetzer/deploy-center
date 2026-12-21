@@ -107,6 +107,8 @@ local function merge(status, changed)
       elseif w then
         p.kind, p.rank = "waiting", 3
         p.commits = type(w.pendingCommits) == "number" and w.pendingCommits or nil
+        local sha = type(w.headSha) == "string" and w.headSha or ""
+        p.sha = sha:match("^%x%x%x%x%x%x%x+$") and #sha <= 40 and sha or nil
       else p.kind, p.rank = "live", 4 end
       p.waitKnown = known
       seen[s.name] = (seen[s.name] or 0) + 1
@@ -223,16 +225,33 @@ local function find(ref)
   return nil
 end
 
+-- `sha` of the waiting head when the host can deploy a given commit, else nil.
+local function pinned(p, done)
+  if not p.sha then return done(nil) end
+  run({ "providers", "--json" }, function(_, out)
+    for _, h in ipairs(decode(out) or {}) do
+      if type(h) == "table" and (h.id or h.name) == p.platform and type(h.caps) == "table" and h.caps.sha == true then
+        return done(p.sha)
+      end
+    end
+    done(nil)
+  end)
+end
+
 -- Asks first, then `deploys <platform> deploy <name>`: production builds what is on the project's branch.
 function M.deploy(ref)
-  local function go(p)
+  local function ask(p, sha)
     local q = L(("Deploy %s (%s) to production now?\nIt builds what is on its branch."):format(p.name, p.platform),
       ("%s (%s) jetzt in Produktion deployen?\nEs baut, was auf seinem Branch liegt."):format(p.name, p.platform))
+    if sha then
+      q = L(("Deploy %s (%s) to production now?\nIt builds commit %s."):format(p.name, p.platform, sha:sub(1, 7)),
+        ("%s (%s) jetzt in Produktion deployen?\nEs baut Commit %s."):format(p.name, p.platform, sha:sub(1, 7)))
+    end
     if vim.fn.confirm(q, L("&Deploy\n&Cancel", "&Deployen\n&Abbrechen"), 2) ~= 1 then
       return notify(L("Nothing was started.", "Nichts wurde gestartet."))
     end
     notify(L("Starting ", "Starte ") .. p.name .. " …")
-    run({ p.platform, "deploy", p.name }, function(code, out, err)
+    run({ p.platform, "deploy", p.name, sha and "--sha" or nil, sha }, function(code, out, err)
       if code == 0 then
         notify(L("Started: ", "Gestartet: ") .. p.name .. ". " .. L("Refresh with r in :Deploys.", "Mit r in :Deploys neu laden."))
       elseif code == 124 then
@@ -249,8 +268,8 @@ function M.deploy(ref)
       M.refresh()
     end, 300)
   end
-  local p = find(ref)
-  if p then return go(p) end
+  local function go(p) pinned(p, function(sha) vim.schedule(function() ask(p, sha) end) end) end
+  -- Always read again: the commit that is asked about must be the one waiting now.
   M.refresh(function(ok)
     local q = ok and find(ref)
     if q then go(q) else notify(L("No project named ", "Kein Projekt namens ") .. ref, vim.log.levels.WARN) end

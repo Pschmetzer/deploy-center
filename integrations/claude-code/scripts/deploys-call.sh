@@ -85,6 +85,7 @@ deploys_write_cmd() {
   # promote puts a finished build live (its --yes skips the CLI's own question); a dry run starts nothing.
   [ "$w2" != promote ] || [ "$dry" = 1 ] || text="$w1 $w2"
   case "$w1" in
+    mcp-policy) case "$w2" in set|clear) kind=weaken; text="changes the rules of the MCP server (which projects, how many deploys, preview only)" ;; esac ;;
     autodeploy) case "$w2" in allow) kind=weaken; text="turns auto-deploy on for a while" ;; revoke) text="$w1 $w2" ;; esac ;;
     freeze) case "$w2" in clear|remove|rm) kind=weaken; text="removes a freeze" ;; esac ;;
     cancel) [ -z "$w2" ] || { kind=weaken; text="cancels a running build"; } ;;

@@ -62,7 +62,11 @@ actions() {
 }
 confirm_rows() {   # No first, so Enter alone starts nothing
   printf 'no\t%s\n'  "$(say "No, do not deploy" "Nein, nicht deployen")"
-  printf 'yes\t%s\n' "$(say "Yes, deploy $2 ($1) to production now" "Ja, $2 ($1) jetzt in Produktion deployen")"
+  # The commit on screen is the one that is deployed (--sha), where the host can.
+  local pinned sha="" at=""
+  pinned="$(DEPLOYS="$bin" "$lister" --pin "$1:$2")"
+  [ -z "$pinned" ] || { sha="${pinned%%$'\t'*}"; at=" · ${sha:0:7}, ${pinned#*$'\t'} commit(s)"; }
+  printf 'yes%s\t%s\n' "${sha:+:$sha}" "$(say "Yes, deploy $2 ($1) to production now" "Ja, $2 ($1) jetzt in Produktion deployen")$at"
 }
 
 split() { platform="${1%%:*}"; name="${1#*:}"; }
@@ -82,7 +86,7 @@ run_logs() {
 # Runs the deploy and tells how it ended. Only reached after the yes row was picked.
 run_deploy() {
   local out rc
-  out="$("$bin" "$1" deploy "$2" </dev/null 2>&1)"; rc=$?
+  out="$("$bin" "$1" deploy "$2" ${3:+--sha "$3"} </dev/null 2>&1)"; rc=$?
   if [ $rc -eq 0 ]; then problem "$(say "$2: the deploy was started." "$2: der Deploy wurde gestartet.")"
   else problem "$(say "$2: the deploy did not start. " "$2: der Deploy ist nicht gestartet. ")$(printf '%s' "$out" | tail -n 1)"; fi
   return $rc
@@ -90,7 +94,7 @@ run_deploy() {
 
 # --- rofi script mode -----------------------------------------------------------------------------------------
 # rofi calls the script with no argument for the first list, then with the picked row; ROFI_INFO carries what the row
-# means ("project<TAB>ref", "action<TAB>ref<TAB>action", "confirm<TAB>ref<TAB>yes|no"). Printing rows keeps rofi open.
+# means ("project<TAB>ref", "action<TAB>ref<TAB>action", "confirm<TAB>ref<TAB>yes[:sha]|no"). Printing rows keeps rofi open.
 esc() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
 opt() { printf '\0%s\037%s\n' "$1" "$2"; }
 row() { printf '%s\0info\037%s\n' "$1" "$2"; }
@@ -131,7 +135,7 @@ rofi_mode() {
     confirm)
       split "$ref"
       # In the background with its output closed, so rofi closes now; a notification tells how it went.
-      if [ "$what" = yes ]; then run_deploy "$platform" "$name" >/dev/null 2>&1 </dev/null & else rofi_actions "$ref"; fi ;;
+      if [ "${what%%:*}" = yes ]; then sha="${what#yes}"; run_deploy "$platform" "$name" "${sha#:}" >/dev/null 2>&1 </dev/null & else rofi_actions "$ref"; fi ;;
     *) rofi_projects ;;
   esac
 }
@@ -158,8 +162,9 @@ menu_mode() {
     open) detach "$bin" open "$ref" ;;
     logs) run_logs "$ref" ;;
     deploy)
-      [ "$(confirm_rows "$platform" "$name" | pick "$(say "Deploy?" "Deployen?")")" = yes ] || exit 0
-      run_deploy "$platform" "$name" ;;
+      what="$(confirm_rows "$platform" "$name" | pick "$(say "Deploy?" "Deployen?")")"
+      [ "${what%%:*}" = yes ] || exit 0
+      what="${what#yes}"; run_deploy "$platform" "$name" "${what#:}" ;;
     *) exit 0 ;;
   esac
 }

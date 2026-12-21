@@ -120,6 +120,10 @@ n="$(printf '%s\n' "$hits" | wc -l | tr -d ' ')"
 # each push is a paid build. With `git config deploys.prepush.agentBuildsPerDay 10` (or DEPLOYS_AGENT_BUILDS_PER_DAY) the
 # builds that pushes of agent branches start are counted per day, on this Mac (<config>/agent-builds.json), and a push over the
 # budget says so. Agent branches start with a prefix of DEPLOYS_AGENT_BRANCHES (default: claude/ cursor/ codex/ copilot/ devin/).
+if [ "$(git config --bool deploys.prepush.block 2>/dev/null)" = true ]; then
+  echo "  Push stopped (deploys.prepush.block). Push anyway: git push --no-verify" >&2
+  exit 1
+fi
 budget="${DEPLOYS_AGENT_BUILDS_PER_DAY:-$(git config --int deploys.prepush.agentBuildsPerDay 2>/dev/null)}"
 case "$budget" in ''|*[!0-9]*|0) budget="" ;; esac
 over=""
@@ -133,10 +137,16 @@ if [ -n "$budget" ]; then
   done <<<"$(printf '%s\n' "$hits" | cut -f1)"
   if [ "$agent" -gt 0 ]; then
     cfg="${DEPLOYS_CONFIG:-$HOME/.config/deploys}"; f="$cfg/agent-builds.json"; today="$(date +%Y-%m-%d)"
+    # One push at a time counts (parallel agents); a lock left by a killed push is taken over after 5 s.
+    lock="$f.lock"; mkdir -p "$cfg" 2>/dev/null; n=0
+    while ! mkdir "$lock" 2>/dev/null && [ "$n" -lt 50 ]; do n=$((n + 1)); sleep 0.1; done
     was="$(jq -r --arg d "$today" 'if .day == $d and (.builds | type) == "number" then .builds else 0 end' "$f" 2>/dev/null)" || was=0
     case "$was" in ''|*[!0-9]*) was=0 ;; esac
     now=$((was + agent))
-    mkdir -p "$cfg" 2>/dev/null && jq -nc --arg d "$today" --argjson b "$now" '{day:$d, builds:$b}' > "$f.$$" 2>/dev/null && mv "$f.$$" "$f" 2>/dev/null || rm -f "$f.$$"
+    # A push stopped for the budget starts no build, so it is not counted.
+    stop=""; [ "$now" -le "$budget" ] || [ "$(git config --bool deploys.prepush.blockOverBudget 2>/dev/null)" != true ] || stop=1
+    [ -n "$stop" ] || { jq -nc --arg d "$today" --argjson b "$now" '{day:$d, builds:$b}' > "$f.$$" 2>/dev/null && mv "$f.$$" "$f" 2>/dev/null || rm -f "$f.$$"; }
+    rmdir "$lock" 2>/dev/null
     if [ "$now" -gt "$budget" ]; then
       echo "deploys: agent branches have started $now build(s) today, over the budget of $budget (deploys.prepush.agentBuildsPerDay)." >&2
       over=1
@@ -144,10 +154,6 @@ if [ -n "$budget" ]; then
       echo "deploys: agent branches: $now of $budget build(s) today." >&2
     fi
   fi
-fi
-if [ "$(git config --bool deploys.prepush.block 2>/dev/null)" = true ]; then
-  echo "  Push stopped (deploys.prepush.block). Push anyway: git push --no-verify" >&2
-  exit 1
 fi
 if [ -n "$over" ] && [ "$(git config --bool deploys.prepush.blockOverBudget 2>/dev/null)" = true ]; then
   echo "  Push stopped (deploys.prepush.blockOverBudget). Push anyway: git push --no-verify" >&2
