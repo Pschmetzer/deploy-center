@@ -1,0 +1,1 @@
+- Fixed: the field for a new amount in Settings → Costs → Credit is visible (it had no border).

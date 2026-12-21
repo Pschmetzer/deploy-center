@@ -99,8 +99,8 @@ struct BalancesCard: View {
                 if let s = e.seen { Text(L("as of \(day(s))", "Stand \(day(s))")).font(.caption2).foregroundStyle(.secondary) }
                 if let x = e.expires { Text(L("until \(x)", "bis \(x)")).font(.caption2).foregroundStyle(.secondary) }
             }
-            TextField(L("New amount", "Neuer Betrag"), text: Binding(get: { drafts[e.id] ?? "" }, set: { drafts[e.id] = $0 }))
-                .labelsHidden().frame(width: 80).onSubmit { save(e) }
+            TextField(L("New amount", "Neuer Betrag"), text: Binding(get: { drafts[e.id] ?? "" }, set: { drafts[e.id] = $0 }), prompt: Text(L("Amount", "Betrag")))
+                .textFieldStyle(.roundedBorder).labelsHidden().frame(width: 80).onSubmit { save(e) }
                 .accessibilityLabel(L("New amount for \(e.label)", "Neuer Betrag für \(e.label)"))
             Button(L("Save", "Sichern")) { save(e) }.font(.caption).disabled(busy || (drafts[e.id] ?? "").isEmpty)
             Button(L("Sign in / top up", "Anmelden / aufladen")) { Task { failed = (try? await Tool.run(["balances", "open", e.id], timeout: 30)) == nil } }.font(.caption)
