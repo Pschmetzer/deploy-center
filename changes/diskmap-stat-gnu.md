@@ -1,0 +1,1 @@
+- `deploys disk map` on Linux: the access time of a file over 2 GB came from `stat -f` (the file system there) and broke the row; GNU `stat` is tried first now.

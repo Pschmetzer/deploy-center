@@ -58,7 +58,7 @@ disk_map_measure() {
     done | while IFS=$'\t' read -r kb p; do printf '%s\t%s\t%s\n' "$kb" "$p" "$(disk_map_kind "$p")"; done)"
   local big runtimes snaps vols
   big="$(find "$HOME" -xdev -type f -size +2G 2>/dev/null | while IFS= read -r f; do
-      printf '%s\t%s\t%s\n' "$(du -k "$f" 2>/dev/null | cut -f1)" "$(stat -f %a "$f" 2>/dev/null)" "$f"; done | sort -t "$(printf '\t')" -k1,1nr | awk 'NR <= 100')"
+      printf '%s\t%s\t%s\n' "$(du -k "$f" 2>/dev/null | cut -f1)" "$(stat -c %X "$f" 2>/dev/null || stat -f %a "$f" 2>/dev/null)" "$f"; done | sort -t "$(printf '\t')" -k1,1nr | awk 'NR <= 100')"
   runtimes="$(xcrun simctl runtime list -j 2>/dev/null | jq -c '[.[]? | {name:(.platformIdentifier // "" | split(".") | last) + " " + (.version // ""), kb:((.sizeBytes // 0) / 1024 | floor), id:.identifier}]' 2>/dev/null || echo '[]')"
   [ -n "$runtimes" ] || runtimes='[]'
   snaps="$(tmutil listlocalsnapshots / 2>/dev/null | grep -c '^com\.apple' || true)"
