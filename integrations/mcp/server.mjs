@@ -197,9 +197,9 @@ function childEnv(env = process.env) {
 // Every running `deploys`, by process group: when the client ends the server, they end too
 // (vercel, gh or curl would otherwise go on, a deploy-json perhaps half done).
 const running = new Set();
-function killAll() {
+function killAll(sig = "SIGTERM") {
   for (const pid of running) {
-    try { process.kill(-pid, "SIGTERM"); } catch {}
+    try { process.kill(-pid, sig); } catch {}
   }
   running.clear();
 }
@@ -207,11 +207,21 @@ let exiting = false;
 function shutdown(code = 0) {
   if (exiting) return;
   exiting = true;
+  // SIGTERM first; a group that ignores it is killed after a short grace period, then the server ends.
+  const pids = [...running];
   killAll();
-  process.exit(code);
+  const alive = (pid) => { try { process.kill(-pid, 0); return true; } catch { return false; } };
+  let waited = 0;
+  const tick = setInterval(() => {
+    waited += 100;
+    if (pids.some(alive) && waited < 2000) return;
+    clearInterval(tick);
+    for (const pid of pids) { try { process.kill(-pid, "SIGKILL"); } catch {} }
+    process.exit(code);
+  }, 100);
 }
 for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(sig, () => shutdown(0));
-process.on("exit", killAll);
+process.on("exit", () => killAll());
 // The client closing stdin is the usual way an MCP host ends a stdio server.
 // Not for the shared server: launchd gives it no stdin.
 if (!HTTP) {

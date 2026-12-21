@@ -102,6 +102,7 @@ export async function serveHttp({ newState, makeServer, watch, stop }) {
 
   // An update of the server or a changed policy file: end when no write runs; launchd starts the new one.
   const stamp = (f) => { try { return statSync(f).mtimeMs; } catch { return 0; } };
+  watch = [...watch, tokenFile]; // a rotated token ends the server too (launchd starts it again with the new one)
   const before = watch.map(stamp);
   setInterval(() => {
     for (const [sid, s] of open) if (!s.state.writing && Date.now() - s.seen > IDLE_MS) { open.delete(sid); s.transport.close().catch(() => {}); }

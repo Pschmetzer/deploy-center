@@ -1,0 +1,1 @@
+- MCP shared server: a rotated token file restarts the server like a changed policy (when no write runs), and at shutdown a deploys process that ignores SIGTERM is killed after two seconds.
