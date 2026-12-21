@@ -221,6 +221,7 @@ quiet-hours
 quota-pace
 rate-check
 readonly
+rebuilds
 recall
 recovery
 recurring
