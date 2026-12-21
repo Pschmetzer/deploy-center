@@ -119,6 +119,7 @@ struct StoreLoginButton: View {
     static func storedHosts() -> Set<String> { Set(BrowserLogins.store.list().map(\.host)) }
     var unneeded: Set<String> { Set(UserDefaults.standard.stringArray(forKey: Self.unneededKey) ?? []) }
     var allConnected: Bool { rows.allSatisfy { $0.state == "connected" } }
+    var needSignIn: Int { rows.filter { $0.state == "missing" || $0.state == "expired" }.count }
 
     func setUnneeded(_ ids: Set<String>) {
         UserDefaults.standard.set(ids.sorted(), forKey: Self.unneededKey)
@@ -202,6 +203,26 @@ struct StoreLoginButton: View {
             let w = window
             Task { try? await Task.sleep(nanoseconds: 6_000_000_000); if allConnected { w?.close() } }
         }
+    }
+}
+
+/// In the main window next to "AI windows": opens the overview, with the number of apps that need a sign-in.
+struct LoginsButton: View {
+    @ObservedObject private var overview = LoginsOverview.shared
+    var body: some View {
+        let n = overview.needSignIn
+        Button { overview.show() } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "key")
+                Text(L("Logins", "Anmeldungen") + (n == 0 ? "" : " (\(n))")).lineLimit(1)
+            }
+            .padding(.horizontal, 10).padding(.vertical, 4)
+            .background(Capsule().fill((n == 0 ? Color.accentColor : .orange).opacity(0.18)))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain).fixedSize()
+        .help(L("The sign-in state of all your apps. The number: apps that need a sign-in.", "Der Anmeldestand aller deiner Apps. Die Zahl: Apps, die eine Anmeldung brauchen."))
+        .accessibilityLabel(n == 0 ? L("Logins", "Anmeldungen") : L("Logins, apps that need a sign-in: \(n)", "Anmeldungen, Apps, die eine Anmeldung brauchen: \(n)"))
     }
 }
 
