@@ -64,4 +64,7 @@ expect "ensure: and nothing was created" "$(grep -c "simctl create" "$log")" "0"
 o="$(cli sim bogus 2>&1)"; rc=$?; expect "an unknown subcommand is a usage error" "$rc" "2"
 o="$(cli sim test --repo "$tmp/nowhere" 2>&1)"; rc=$?; expect "test: needs the iOS repository" "$rc" "1"
 has "test: says so" "$o" "ios/test.sh"
+mkdir -p "$tmp/iosrepo/ios"; : > "$tmp/iosrepo/ios/test.sh"; chmod +x "$tmp/iosrepo/ios/test.sh"
+o="$(cli sim test --repo "$tmp/iosrepo" 2>&1)"; rc=$?; expect "test: no build without --yes" "$rc" "1"
+has "test: asks for --yes" "$o" "--yes"
 [ "$fails" = 0 ]

@@ -132,7 +132,8 @@ struct CloudCleanerRow: Decodable, Equatable {
             guard !signedIn(id) || state.accounts[id]?.lastError != nil else { return }
             update(id) { $0.signedIn = true; $0.checkedAt = now; $0.lastError = nil; $0.seenAccount = nil }
         } else {
-            update(id) { $0.seenAccount = who; $0.checkedAt = now
+            // Another account in this browser: this one is no longer signed in there.
+            update(id) { $0.signedIn = false; $0.seenAccount = who; $0.checkedAt = now
                 $0.lastError = L("claude.ai reports a different account there", "claude.ai meldet dort ein anderes Konto") }
         }
     }
@@ -166,25 +167,41 @@ struct CloudCleanerRow: Decodable, Equatable {
 
     /// Signs the account's built-in browser out: removes its whole cookie store.
     func signOut(_ id: String) async {
-        await Self.forget(id)
+        // A run of this account stops first (it would use the store and could write signedIn again).
+        stopped.insert(id); defer { stopped.remove(id) }
+        while running == id { try? await Task.sleep(nanoseconds: 200_000_000) }
+        guard await Self.forget(id) else {
+            update(id) { $0.lastError = L("could not sign out: the browser data was not removed", "Abmelden fehlgeschlagen: die Browserdaten wurden nicht entfernt") }
+            return
+        }
         update(id) { $0.signedIn = false; $0.firstSeenDone = [:]; $0.waiting = 0 }
     }
-    private static func forget(_ id: String) async {
-        guard let u = UUID(uuidString: id) else { return }
-        try? await WKWebsiteDataStore.remove(forIdentifier: u)
+    private static func forget(_ id: String) async -> Bool {
+        guard let u = UUID(uuidString: id) else { return false }
+        do { try await WKWebsiteDataStore.remove(forIdentifier: u); return true } catch { return false }
     }
+    private var stopped: Set<String> = []
 
     // MARK: runs
 
     /// Every signed-in account, one after the other. `test`: report only, archive nothing.
-    func runAll(test: Bool) async {
-        guard running == nil else { return }
+    @discardableResult
+    func runAll(test: Bool) async -> [CloudCleanerJournalEntry] {
+        // The whole run is reserved before the first await: a second request cannot slip in while the lists are read.
+        guard !busy else { return [] }
+        runAllActive = true
+        defer { runAllActive = false }
         if accounts.isEmpty { await DesktopSessionsMonitor.shared.refresh() }
         let cli = await cliStates()
+        var all: [CloudCleanerJournalEntry] = []
         for a in accounts where signedIn(a.id) {
-            await run(a.id, test: test, cli: cli)
+            all += await run(a.id, test: test, cli: cli)
         }
+        return all
     }
+    private var runAllActive = false
+    /// A cleanup (all accounts, or one) is under way or reserved.
+    var busy: Bool { running != nil || runAllActive }
 
     /// session id → "open" | "done" | "nopr" from `deploys desktop-sessions cloud --json` (empty when it fails).
     /// Also refreshes the per-account counts the panel shows.
@@ -210,10 +227,10 @@ struct CloudCleanerRow: Decodable, Equatable {
     /// On request, after the person confirmed: archives every finished cloud session of this account now, without the
     /// 24-hour wait and even when an answer is unread. Pinned, running, waiting and open-PR sessions stay.
     func archiveNow(_ id: String) async {
-        guard running == nil else { return }
-        let cli = await cliStates()
+        guard !busy else { return }
         running = id
         defer { running = nil }
+        let cli = await cliStates()
         let res: (Int, Int, Int)? = await withPage(id) { page, scan in
             let due = scan.rows.filter { $0.finished(cli: cli[$0.id]) }
             var ok = 0, pinned = 0, failed = 0, entries: [CloudCleanerJournalEntry] = []
@@ -258,6 +275,10 @@ struct CloudCleanerRow: Decodable, Equatable {
             return nil
         }
         guard let who = scan.account else {
+            // A network error or a server error is no sign-out: the account stays signed in and is tried again next time.
+            if scan.transient == true {
+                update(id) { $0.lastError = L("claude.ai could not be reached: trying again later", "claude.ai nicht erreichbar: nächster Versuch später"); $0.lastRun = now }; return nil
+            }
             update(id) { $0.signedIn = false; $0.lastError = L("signed out: sign in once more", "abgemeldet: noch einmal anmelden"); $0.lastRun = now }; return nil
         }
         markSeen(id, account: who)
@@ -270,7 +291,7 @@ struct CloudCleanerRow: Decodable, Equatable {
 
     /// Archives one cloud session on request (`deploys claude archive`): "archived" or why not. Pinned ones stay.
     func archiveOne(_ id: String, session: String) async -> String {
-        guard running == nil else { return "busy" }
+        guard !busy else { return "busy" }
         running = id
         defer { running = nil }
         let res: String? = await withPage(id) { page, scan in
@@ -300,15 +321,18 @@ struct CloudCleanerRow: Decodable, Equatable {
     }
     static var scanFile: URL { dir.appendingPathComponent("cloud-cleaner-scan.json") }
 
-    func run(_ id: String, test: Bool, cli: [String: String]) async {
+    @discardableResult
+    func run(_ id: String, test: Bool, cli: [String: String]) async -> [CloudCleanerJournalEntry] {
+        guard !stopped.contains(id) else { return [] }
         running = id
         defer { running = nil }
-        let _: Bool? = await withPage(id) { page, scan in
-            await self.clean(id, page: page, scan: scan, test: test, cli: cli); return true
+        let r: [CloudCleanerJournalEntry]? = await withPage(id) { page, scan in
+            await self.clean(id, page: page, scan: scan, test: test, cli: cli)
         }
+        return r ?? []
     }
 
-    private func clean(_ id: String, page: HiddenPage, scan: HiddenPage.Scan, test: Bool, cli: [String: String]) async {
+    private func clean(_ id: String, page: HiddenPage, scan: HiddenPage.Scan, test: Bool, cli: [String: String]) async -> [CloudCleanerJournalEntry] {
         let now = Date().timeIntervalSince1970
         var acct = state.accounts[id] ?? .init()
         acct.signedIn = true; acct.checkedAt = now; acct.lastError = nil
@@ -322,6 +346,7 @@ struct CloudCleanerRow: Decodable, Equatable {
         acct.waiting = test ? acct.waiting : finished.count - due.count
         var entries: [CloudCleanerJournalEntry] = []
         for r in due {
+            if stopped.contains(id) { break }   // signing out: nothing more is archived
             if test { entries.append(.init(at: now, account: id, session: r.id, title: r.title, action: "would-archive")); continue }
             let res = await page.archive(r.id, title: r.title)
             if res == "archived" {
@@ -332,8 +357,10 @@ struct CloudCleanerRow: Decodable, Equatable {
             }
         }
         acct.lastRun = Date().timeIntervalSince1970
+        if stopped.contains(id) { acct.signedIn = false }
         update(id) { $0 = acct }
         append(entries)
+        return entries
     }
 
     // MARK: files
@@ -462,7 +489,7 @@ struct CloudCleanerRow: Decodable, Equatable {
 
 /// claude.ai/code in a web view far off screen (a web view in no window is throttled and draws nothing).
 @MainActor final class HiddenPage: NSObject, WKNavigationDelegate {
-    struct Scan: Decodable { let account: String?; let rows: [CloudCleanerRow]; let challenge: Bool?; let hints: String? }
+    struct Scan: Decodable { let account: String?; let rows: [CloudCleanerRow]; let challenge: Bool?; let hints: String?; let transient: Bool? }
     let web: WKWebView
     private let window: NSWindow
     private var done: CheckedContinuation<Bool, Never>?
@@ -514,9 +541,9 @@ struct CloudCleanerRow: Decodable, Equatable {
         // A Cloudflare or "verify you are human" page: report it, never answer it.
         if (/just a moment|einen moment|verify you are human|bestätigen sie, dass sie ein mensch sind/i.test(document.title + ' ' + (document.body ? document.body.innerText.slice(0, 400) : ''))
             || document.querySelector('#challenge-form, iframe[src*="challenges.cloudflare.com"]')) return JSON.stringify({account: null, rows: [], challenge: true});
-        let account = null;
-        try { const r = await fetch('/api/account', {credentials: 'include'}); if (r.ok) { const j = await r.json(); account = typeof j.uuid === 'string' ? j.uuid : null } } catch (e) {}
-        if (!account) return JSON.stringify({account: null, rows: []});
+        let account = null, transient = false;
+        try { const r = await fetch('/api/account', {credentials: 'include'}); if (r.ok) { const j = await r.json(); account = typeof j.uuid === 'string' ? j.uuid : null } else if (r.status !== 401 && r.status !== 403) transient = true } catch (e) { transient = true }
+        if (!account) return JSON.stringify({account: null, rows: [], transient});
         const rowLinks = () => [...document.querySelectorAll('li a[href^="/code/session_"]')];
         for (let i = 0; i < 40 && rowLinks().length === 0; i++) await sleep(500);
         await sleep(1500);

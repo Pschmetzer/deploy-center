@@ -1001,6 +1001,8 @@ final class Store: ObservableObject {
     /// Counts the reads of each list; only the newest one may change it, so an older, slower
     /// answer cannot overwrite a newer one.
     private var loadGeneration: [Platform: Int] = [:]
+    /// The same for the reload of one project ("<cli>/<id>").
+    private var oneGeneration: [String: Int] = [:]
     /// Reads under way, by platform: a second call waits for the running one instead of starting
     /// another heavy `deploys … json`. `fresh` waits for it and then reads again (after a change).
     private var inflight: [Platform: (gen: Int, task: Task<Void, Never>)] = [:]
@@ -1023,14 +1025,17 @@ final class Store: ObservableObject {
     func reloadOne(_ item: Item) async {
         let p = item.platform
         guard inflight[p] == nil, !loading.contains(p) else { return }
-        // A full read (or a newer reload) that starts meanwhile counts a new generation; this answer is then stale.
-        let gen = (loadGeneration[p] ?? 0) + 1
-        loadGeneration[p] = gen
+        // A full read that starts meanwhile counts a new platform generation; a newer reload of this same project counts its
+        // own. Reloads of other projects leave both alone, so they do not discard each other.
+        let gen = loadGeneration[p] ?? 0
+        let oneKey = p.cli + "/" + item.id
+        let mine = (oneGeneration[oneKey] ?? 0) + 1
+        oneGeneration[oneKey] = mine
         do {
             let data = try await Tool.run([p.cli, "json", "--one", item.id], timeout: 120, background: true)
             let rows = try await Task.detached(priority: .userInitiated) { try Self.decode(p, data) }.value
             // The list was read meanwhile, or the project is gone: nothing to put the row into.
-            guard loadGeneration[p] == gen, let n = rows.first(where: { $0.id == item.id }), var list = items[p],
+            guard loadGeneration[p] == gen, oneGeneration[oneKey] == mine, let n = rows.first(where: { $0.id == item.id }), var list = items[p],
                   let at = list.firstIndex(where: { $0.id == item.id }) else { return }
             var row = n
             let o = list[at]

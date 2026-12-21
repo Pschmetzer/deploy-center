@@ -165,9 +165,9 @@ struct ClaudeBrowserView: View {
                 Text(L("\(cleaner.archivedLastWeek) archived (7 days)", "\(cleaner.archivedLastWeek) archiviert (7 Tage)"))
                     .font(.caption).foregroundStyle(.secondary)
                 Button(L("Clean up now", "Jetzt aufräumen")) { Task { await cleaner.runAll(test: false) } }
-                    .disabled(cleaner.running != nil)
+                    .disabled(cleaner.busy)
                 Button(L("Test run", "Testlauf")) { Task { await cleaner.runAll(test: true) } }
-                    .disabled(cleaner.running != nil)
+                    .disabled(cleaner.busy)
             }
             .controlSize(.small)
             .padding(8)
@@ -278,13 +278,19 @@ struct ClaudeBrowserView: View {
             if let r = cleaner.running { o["running"] = r }
             return o
         case "open":
-            ClaudeBrowser.shared.open(account: req["account"] as? String, session: req["session"] as? String)
+            // A label or an id: resolved the way list and archive do; an unknown account is refused, not replaced by another.
+            var openID: String?
+            if let want = req["account"] as? String, !want.isEmpty {
+                guard let id = account(req) else { return ["ok": false, "error": "no such account: \(want)"] }
+                openID = id
+            }
+            ClaudeBrowser.shared.open(account: openID, session: req["session"] as? String)
             return ["ok": true]
         case "cleanup":
-            guard cleaner.running == nil else { return ["ok": false, "error": "a cleanup is running already"] }
-            let before = cleaner.journal.count
-            await cleaner.runAll(test: (req["test"] as? Bool) ?? false)
-            let new = cleaner.journal.suffix(max(0, cleaner.journal.count - before)).map { ["session": $0.session, "title": $0.title, "action": $0.action] }
+            guard !cleaner.busy else { return ["ok": false, "error": "a cleanup is running already"] }
+            // The entries of this run itself: the journal is capped, so its count does not grow once it is full.
+            let made = await cleaner.runAll(test: (req["test"] as? Bool) ?? false)
+            let new = made.map { ["session": $0.session, "title": $0.title, "action": $0.action] }
             return ["ok": true, "entries": new]
         case "list":
             guard let id = account(req), cleaner.signedIn(id) else { return ["ok": false, "error": "no signed-in account: deploys claude open, then sign in"] }

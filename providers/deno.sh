@@ -235,6 +235,10 @@ deno_rollback() {
     local pid; pid="$(deno_deployments "$p" | jq -r '.[0].projectId // empty')" || pid=""
     [ -n "$pid" ] || die "Deno Deploy: could not tell which project $p is, so deployment $id was not checked; nothing was started"
     [ "$(printf '%s' "$out" | jq -r '.projectId // empty')" = "$pid" ] || die "Deno Deploy: deployment $id does not belong to $p"
+    # And it must be one of the production branch's deployments, never a preview branch's.
+    local pds; pds="$(deno_deployments_prod "$p")" || die "Deno Deploy: could not read the deployments of $p"
+    [ "$(printf '%s' "$pds" | jq --argjson br "$(deno_branches)" --arg p "$p" --arg id "$id" "$DENO_JQ"'prod($br[$p]) | any(.id == $id)' 2>/dev/null)" = true ] \
+      || die "Deno Deploy: deployment $id is not a deployment of the production branch of $p (or is too old to check); nothing was started"
   fi
   deno_valid_id "$id" || die "Deno Deploy: odd deployment id \"$id\""
   if declare -F start_lock >/dev/null; then lock="$(start_lock "deno-$p")" || exit 1; fi

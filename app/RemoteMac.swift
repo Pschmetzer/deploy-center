@@ -44,8 +44,10 @@ final class RemoteModel: ObservableObject {
         for item in PhoneLink.channelItems(prefix: "cmd.") {
             let id = String(item.account.dropFirst(4))
             guard !handled.contains(id) else { continue }
+            // Handled only once the command was read, or an answer to it exists: a read that fails now is tried again.
+            if PhoneLink.readItem("ack." + id) != nil { handled.insert(id); continue }
+            guard let data = PhoneLink.readItem(item.account) else { continue }
             handled.insert(id)
-            guard PhoneLink.readItem("ack." + id) == nil, let data = PhoneLink.readItem(item.account) else { continue }
             await run(id: id, item: data)
         }
         pending = Self.pairs(PhoneLink.channelItems(prefix: "pair.").compactMap { PhoneLink.readItem($0.account) }, known: Set(devices.map(\.id)))

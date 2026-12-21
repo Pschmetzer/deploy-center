@@ -338,13 +338,23 @@ x_remote_exec() {
   [ "$exp" -gt "$now" ] || { rm_rej "the command has expired"; return 0; }
   [ $((exp - iat)) -le "$RM_MAX_AGE" ] && [ "$exp" -gt "$iat" ] || { rm_rej "exp is more than 5 minutes after iat"; return 0; }
   [ "$iat" -le $((now + RM_SKEW)) ] || { rm_rej "iat is in the future"; return 0; }
+  # the replay checks and the reservation of the sequence are one step: two deliveries of one command cannot both pass
+  local locked="" rej="" rl; rl="$(rm_dir)/replay"
+  if [ "$dry" != 1 ]; then
+    mkdir -p "$(rm_dir)" 2>/dev/null
+    file_lock "$rl" 30 && locked=1 || { rm_rej "cannot lock the replay check"; return 0; }
+  fi
   last="$(jq -r '.seq // 0' "$(rm_dev_file "$dev")" 2>/dev/null)"; [[ "$last" =~ ^[0-9]+$ ]] || last=0
-  [ "$seq" -gt "$last" ] || { rm_rej "seq is not above the last one of this device (replay)"; return 0; }
-  ! rm_seen "$id" || { rm_rej "this id was seen before (replay)"; return 0; }
-  info="$(rm_verb_info "$verb")" || { rm_rej "unknown verb"; return 0; }
-  cls="${info%% *}"; names="${info#* }"
-  # the command is fresh and genuine: from here on its seq and id are used up, whatever happens
-  [ "$dry" = 1 ] || { rm_seq_set "$dev" "$seq" || { rm_rej "cannot keep the sequence number"; return 0; }; }
+  if [ "$seq" -le "$last" ]; then rej="seq is not above the last one of this device (replay)"
+  elif rm_seen "$id"; then rej="this id was seen before (replay)"
+  elif ! info="$(rm_verb_info "$verb")"; then rej="unknown verb"
+  else
+    cls="${info%% *}"; names="${info#* }"
+    # the command is fresh and genuine: from here on its seq and id are used up, whatever happens
+    if [ "$dry" != 1 ]; then rm_seq_set "$dev" "$seq" || rej="cannot keep the sequence number"; fi
+  fi
+  [ -z "$locked" ] || file_unlock "$rl"
+  [ -z "$rej" ] || { rm_rej "$rej"; return 0; }
   rm_class_on "$cls" || { rm_rej "the class $cls is switched off on this Mac"; return 0; }
   # arguments: exactly the named ones, each of a fixed shape
   n="$(jq -r 'if type == "object" then keys | join(",") else "?" end' <<<"$args")"
