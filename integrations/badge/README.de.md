@@ -12,7 +12,7 @@ deploys vercel list --json > v.json && integrations/badge/badge.sh badges/ v.jso
 integrations/badge/badge.sh --lang de badges/        # deutsche Texte (auch DEPLOYS_LANG=de): live | 05.01.2027 · 4 Commits warten
 ```
 
-Ein Badge lautet zum Beispiel `deployed | 2027-01-05 · 4 commits waiting` (das Datum des Live-Deploys in UTC: Die Datei wird
+Ein Badge lautet zum Beispiel `deploy | 2027-01-05 · 4 commits waiting` (das Datum des Live-Deploys in UTC: Die Datei wird
 lange nach dem Schreiben gelesen). Es ist grün, wenn das Projekt aktuell ist, gelb, wenn Commits warten, rot, wenn der
 neueste Build fehlgeschlagen ist, blau, während einer baut, und grau, wenn das Projekt nie deployt wurde.
 Das Alter ist das des Commits, der live ist. Bei Render setzt ein neuerer fehlgeschlagener Versuch es nicht zurück.

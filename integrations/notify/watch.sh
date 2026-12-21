@@ -115,11 +115,23 @@ fi
 echo "$$" > "$lock/pid"
 trap '[ "$(cat "$lock/pid" 2>/dev/null)" != "$$" ] || rm -rf "$lock"' EXIT
 
-lines='[]'
-[ ! -s "$journal" ] || lines="$(tail -n 3000 "$journal" | jq -cRs '[split("\n")[] | select(length > 0) | . as $raw
+old='{}'
+if [ -s "$state" ]; then
+  old="$(jq -c 'if type == "object" then . else error("not an object") end' "$state" 2>/dev/null)" || {
+    echo "watch: $state is damaged and is read as empty (events since the last good run are not posted); it is written again now." >&2; old='{}'; }
+fi
+take=3000; lines='[]'
+# From where the last run ended: when the 3000 newest lines start after it (a busy journal), read further back.
+last="$(jq -r '.lastAt // 0' <<<"$old")"; case "$last" in ''|*[!0-9]*) last=0 ;; esac
+while [ -s "$journal" ] && [ "$take" -lt 96000 ] && [ "$(wc -l < "$journal" | tr -d ' ')" -gt "$take" ] && [ "$last" -gt 0 ]; do
+  first="$(tail -n "$take" "$journal" | head -n 1 | jq -r '.at // empty | try fromdateiso8601 catch 0' 2>/dev/null)"
+  case "$first" in ''|*[!0-9]*) break ;; esac
+  [ "$first" -gt $((last - 600)) ] || break
+  take=$((take * 2))
+done
+[ ! -s "$journal" ] || lines="$(tail -n "$take" "$journal" | jq -cRs '[split("\n")[] | select(length > 0) | . as $raw
   | (try fromjson catch null) | select(type == "object" and (.at | type) == "string")
   | {raw:$raw, at, t:(.at | try fromdateiso8601 catch null)} + . | select(.t != null)] | to_entries | map(.value + {i:.key})')"
-old='{}'; [ ! -s "$state" ] || old="$(jq -c 'if type == "object" then . else {} end' "$state" 2>/dev/null || echo '{}')"
 
 if [ "$(jq -r 'has("lastAt")' <<<"$old")" != true ]; then
   [ "$dry" = 1 ] || { jq -c '{lastAt:(map(.t) | max // 0), seen:((map(.t) | max // 0) as $m | map(select(.t > $m - 600) | .raw)), held:[]}' <<<"$lines" > "$state.$$" \

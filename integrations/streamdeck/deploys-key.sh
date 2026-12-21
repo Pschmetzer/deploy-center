@@ -24,7 +24,9 @@ case "$what" in
   -h|--help) sed -n '2,/^set /p' "$0" | sed -e '$d' -e 's/^# \{0,1\}//'; exit 0 ;;
   *) echo "deploys-key: failed, building, waiting, all or open" >&2; exit 2 ;;
 esac
-seg="$("$here/../prompt/deploys-prompt.sh" 2>/dev/null)" || seg=""
+# A prompt script that fails says nothing: "?" (unknown), not "✓" (all fine).
+if seg="$("$here/../prompt/deploys-prompt.sh" 2>/dev/null)"; then known=1; else seg=""; known=""; fi
+if [ -z "$known" ]; then printf '?\n'; exit 0; fi
 if [ "$what" = all ]; then printf '%s\n' "${seg:-✓}"; exit 0; fi
 case "$what" in failed) sym="✗" ;; building) sym="⚙" ;; waiting) sym="⏳" ;; esac
 # The segment holds "✗1 ⚙1 ⏳3"; a count that is 0 is left out.

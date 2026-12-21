@@ -50,8 +50,9 @@ list() {
         "Konnte die Projekte nicht lesen (deploys status im Terminal zeigt, warum)." >&2; echo >&2
     return 1; }
   waiting="$("$bin" changed --json </dev/null 2>/dev/null)"
-  jq -e 'type == "array"' >/dev/null 2>&1 <<<"$waiting" || waiting='[]'
-  jq -r --argjson waiting "$waiting" --argjson de "$de" '
+  # A failed read is "not known", not "nothing waiting": live rows then say so (as the SwiftBar plugin does).
+  known=true; jq -e 'type == "array"' >/dev/null 2>&1 <<<"$waiting" || { waiting='[]'; known=false; }
+  jq -r --argjson waiting "$waiting" --argjson known "$known" --argjson de "$de" '
     def w(en; de): if $de then de else en end;
     # The phase the CLI gives decides (CRASHED, UNHEALTHY, ABANDONED and rejected are failed too); else the raw state.
     def failed: if (.phase | type) == "string" then .phase == "failed" else (.state // .lastState // "") | test("fail|error|crash|unhealthy|degraded|abandon|reject"; "i") end;
@@ -63,7 +64,8 @@ list() {
           elif .building then {o: 1, i: "⚙", s: w("building"; "baut")}
           elif ($w | has($r)) then {o: 2, i: "⏳",
             s: (if ($w[$r] | type) == "number" then "\($w[$r]) " + (if $w[$r] == 1 then w("commit waiting"; "Commit wartet") else w("commits waiting"; "Commits warten") end) else w("changes waiting"; "Änderungen warten") end)}
-          else {o: 3, i: "✓", s: "live"} end
+          elif $known then {o: 3, i: "✓", s: "live"}
+          else {o: 3, i: "?", s: w("live? (waiting not read)"; "live? (Wartende nicht gelesen)")} end
         | . + {r: $r, n: $p.name, p: $p.platform})
     | sort_by(.o, .n) | .[]
     | "\(.r)\t\(.i) \(.n)  \(.p)  \(.s)"' <<<"$out"

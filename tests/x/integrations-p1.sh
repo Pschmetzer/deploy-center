@@ -40,6 +40,11 @@ case "$(grep deploy "$tmp/log")" in *--sha*) fail "fzf: no --sha without support
 o="$(DEPLOYS_LANG=en ROFI_RETV=1 ROFI_INFO="action	vercel:a	deploy" bash integrations/rofi/deploys-rofi.sh 2>&1 | tr '\0\037' '  ')"
 has "rofi: yes row carries the commit" "$o" "confirm	vercel:a	yes:abc1234def"
 
+# notify watcher: a damaged state file is reported, not silently read as empty.
+printf 'not json' > "$tmp/st.json"; : > "$tmp/j.jsonl"
+o="$(bash integrations/notify/watch.sh --dry-run --journal "$tmp/j.jsonl" --state "$tmp/st.json" 2>&1 >/dev/null)"
+case "$o" in *[Ss]tate*|*notify-watch*|*"$tmp/st.json"*|*damaged*|*beschädigt*) ok "watch: damaged state is reported" ;; *) fail "watch: damaged state is reported" "$o" ;; esac
+
 # pre-push: a push the block setting stops is not counted.
 r="$tmp/repo"; git init -q "$r"; cd "$r" || exit 1
 git -c user.email=a@b.c -c user.name=t commit -q --allow-empty -m x

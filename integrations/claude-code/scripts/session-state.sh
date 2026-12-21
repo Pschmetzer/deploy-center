@@ -37,6 +37,7 @@ fi
 
 lines="${DEPLOYS_STATE_LINES:-40}"; case "$lines" in ''|*[!0-9]*|0) lines=40 ;; esac
 secs="${DEPLOYS_HOOK_TIMEOUT:-5}"; case "$secs" in ''|*[!0-9]*|0) secs=5 ;; esac
+killtree() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do killtree "$c"; done; kill "$1" 2>/dev/null; }
 tmp="$(mktemp 2>/dev/null)" || exit 0
 trap 'rm -f "$tmp"' EXIT
 # The CLI in the background with a deadline: a hook must never hold the session up.
@@ -44,7 +45,7 @@ trap 'rm -f "$tmp"' EXIT
 pid=$!
 i=0
 while kill -0 "$pid" 2>/dev/null; do
-  [ "$i" -lt $((secs * 10)) ] || { kill "$pid" 2>/dev/null; exit 0; }
+  [ "$i" -lt $((secs * 10)) ] || { killtree "$pid"; exit 0; }
   sleep 0.1; i=$((i + 1))
 done
 wait "$pid" 2>/dev/null || exit 0

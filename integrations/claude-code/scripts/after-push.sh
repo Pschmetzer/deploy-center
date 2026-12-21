@@ -82,10 +82,17 @@ case "$words" in
 esac
 for sep in '&&' '||' ';' '|' $'\n'; do words="${words//"$sep"/ ; }"; done
 seg=()
-set -f   # split the command into words on purpose, without expanding globs
-# shellcheck disable=SC2086
-set -- $words
-set +f
+# Words as a shell reads them: a quoted path with a space (cd "My Project", git -C "a b") stays one word. xargs reads the
+# quotes (and fails on an unbalanced one: then the plain split below, as before).
+toks=()
+while IFS= read -r t; do toks+=("$t"); done < <(printf '%s\n' "$words" | xargs -n1 printf '%s\n' 2>/dev/null)
+if [ "${#toks[@]}" -eq 0 ]; then
+  set -f   # split the command into words on purpose, without expanding globs
+  # shellcheck disable=SC2086
+  toks=($words)
+  set +f
+fi
+set -- ${toks[@]+"${toks[@]}"}
 for w in "$@"; do
   if [ "$w" = ";" ]; then segment; seg=(); [ -n "$pushdir" ] && break; else seg+=("$w"); fi
 done
