@@ -231,6 +231,7 @@ retire
 review-queue
 revive
 risk
+rollback-drill
 rollback-prs
 route-check
 rules
