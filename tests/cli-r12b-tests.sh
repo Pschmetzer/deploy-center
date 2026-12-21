@@ -327,4 +327,11 @@ cli prs set autoMerge on >/dev/null 2>&1
 expect "prs set: an unknown key stays, the new value is written" "$(jq -c '[.futureKey.a, .autoMerge]' "$DEPLOYS_CONFIG/prs.json")" "[1,true]"
 rm -f "$DEPLOYS_CONFIG/prs.json"
 
+# prs set runs under a lock that is free again afterwards, also after a usage error
+cli prs set autoMerge on >/dev/null 2>&1
+cli prs set autoMerge maybe >/dev/null 2>&1
+cli prs set autoMerge off >/dev/null 2>&1
+expect "prs set: still works after a usage error (a dead holder's lock is taken over)" "$(jq .autoMerge "$DEPLOYS_CONFIG/prs.json")" false
+expect "prs set: the lock is gone after a normal run" "$([ -e "$DEPLOYS_CONFIG/locks/prs-settings" ] && echo held || echo free)" free
+
 [ "$fails" = 0 ] && echo "All tests passed." || { echo "$fails failed."; exit 1; }
