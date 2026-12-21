@@ -260,6 +260,7 @@ deploys dns-watch [<domain>...] [--save] [--json]   # DNS records (A, AAAA, CNAM
 deploys move-cost --minutes N --gb N --current-min R --current-gb R --target-min R --target-gb R [--json]   # the same month priced at another host from your own rates, difference and percent (exit 1: target costs more); no network
 deploys api-shape [<url>] [--save] [--json]   # does each saved JSON endpoint still answer with the same fields and types? --save remembers the shape (names and types, no values); a missing field or changed type is exit 1
 deploys rollback-drill [<project>...] [--json]   # a dry run of the rollback of every project: is there a deploy to go back to? Rolls nothing back (exit 1: a project has nothing); run it monthly
+deploys uptime-badge <project> [--days 7] [--json]   # the share of the last days with no failed deploy open, as 99.98 %, from the journal (deploys, not a site probe); sends nothing
 deploys start-day [--json]                            # the first look of the day: sign-ins, failed builds, fix pull requests, account with room (reads only)
 deploys fix-job <platform> <project> [--json]         # a failed build as one job for Claude: log link, error text, project and account (starts nothing)
 deploys opus-saver [--yes] [--json] | on|off|status   # on by default: while the week's usage is over the elapsed share + 10 points (or 70 %), ask idle Opus sessions to use Sonnet, and back afterwards
