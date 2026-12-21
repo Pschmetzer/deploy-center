@@ -481,7 +481,7 @@ perf_gate_main() {  # perf gate [options] -- <command…>: wait, then run it wit
 perf_status_main() {
   local raw procs snap cf_file="$PERF_DIR/status-json.cache" ttl="${DEPLOYS_PERF_CACHE_SECS:-$([ -n "${DEPLOYS_TESTING:-}" ] && echo 0 || echo 5)}" mt
   if [ "${json:-0}" = 1 ] && [[ "$ttl" =~ ^[1-9][0-9]*$ ]] && [ -s "$cf_file" ]; then
-    mt="$(stat -f %m "$cf_file" 2>/dev/null || stat -c %Y "$cf_file" 2>/dev/null || echo 0)"
+    mt="$(stat -c %Y "$cf_file" 2>/dev/null || stat -f %m "$cf_file" 2>/dev/null || echo 0)"
     if [ $(( $(date +%s) - mt )) -lt "$ttl" ]; then cat "$cf_file"; return 0; fi
   fi
   raw="$(perf_raw)" || { echo "perf: could not read the system figures (sysctl)" >&2; return 1; }

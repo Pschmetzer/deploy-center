@@ -1,0 +1,1 @@
+- `deploys perf status --json` shares its short-lived answer on Linux too (the cache age was read with the BSD `stat` first, which on GNU systems prints file-system data and broke the arithmetic).
