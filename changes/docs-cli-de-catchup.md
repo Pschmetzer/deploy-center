@@ -1,0 +1,1 @@
+- docs/CLI.de.md follows docs/CLI.md again: every command, section and table row now has a German counterpart (for example sleep-session, answers, line-cost, claude-md, prompt-stats, the full environment variable table, rules and settings), and the page is no longer a short version.
