@@ -261,6 +261,26 @@ jobs:
           /bin/bash tests/x-transcript-secrets-tests.sh
           /bin/bash tests/x-twin-check-tests.sh
           /bin/bash tests/x-whose-tests.sh
+          /bin/bash tests/x-api-shape-tests.sh
+          /bin/bash tests/x-backlog-check-tests.sh
+          /bin/bash tests/x-beta-invite-tests.sh
+          /bin/bash tests/x-build-in-public-tests.sh
+          /bin/bash tests/x-dns-watch-tests.sh
+          /bin/bash tests/x-idea-dice-tests.sh
+          /bin/bash tests/x-launch-check-tests.sh
+          /bin/bash tests/x-move-cost-tests.sh
+          /bin/bash tests/x-mute-error-tests.sh
+          /bin/bash tests/x-rate-check-tests.sh
+          /bin/bash tests/x-release-name-tests.sh
+          /bin/bash tests/x-release-page-tests.sh
+          /bin/bash tests/x-rollback-drill-tests.sh
+          /bin/bash tests/x-route-check-tests.sh
+          /bin/bash tests/x-sibling-hold-tests.sh
+          /bin/bash tests/x-task-export-tests.sh
+          /bin/bash tests/x-undo-window-tests.sh
+          /bin/bash tests/x-uptime-badge-tests.sh
+          /bin/bash tests/x-user-view-tests.sh
+          /bin/bash tests/x-webhook-check-tests.sh
       - name: CLI fixes from the repository review
         run: /bin/bash tests/ideas-cli-tests.sh
       - name: CLI round 33 (locks, previews, damaged files)
