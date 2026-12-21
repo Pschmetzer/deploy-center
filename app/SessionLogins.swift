@@ -3,6 +3,8 @@
 //   request  every time: a window names host and session, then Touch ID, then the form is filled in. Never submitted.
 //   page     reading: once per host, for 8 hours or until the app quits.
 //   click, type   a second approval per host, same time; a click that looks like delete, pay, send or publish is asked each time.
+// On the sites the person chose for the automatic sign-in (AutoLogins.swift) none of this is asked, except that last kind of click.
+// A site without a stored login: a window asks for it once; what a session proposed can be discarded for good.
 // A session only ever learns whether it worked and the visible text. No password, cookie or one-time code leaves the app. The
 // session's name is what it says about itself, so the windows show it as such. Hosts where a click could deploy or act as the
 // person (GitHub, Vercel, Render, Claude, ChatGPT and other hosters) are closed to sessions.
@@ -75,7 +77,7 @@ enum SessionAccess {
 
     // MARK: scripts. They run in a content world of their own (the page cannot change their functions), values come as arguments.
 
-    private static let common = """
+    static let common = """
     if (location.protocol !== 'https:' || location.port !== '' || location.hostname.toLowerCase() !== host) return {result: 'host'};
     const vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
     const norm = s => String(s || '').replace(/\\s+/g, ' ').trim();
@@ -130,6 +132,8 @@ enum SessionAccess {
     static func explain(_ result: String) -> String {
         switch result {
         case "denied": return "the person said no"
+        case "discarded": return "the person does not want this site here; do not ask again"
+        case "needs-person": return "the page needs the person (second factor, CAPTCHA or a refused password); it is open in Deploy Center"
         case "no-login": return "no login stored for this host; the person can add one in Deploy Center (Logins)"
         case "timed-out": return "nobody answered in time"
         case "no-form": return "no login form on that page (already signed in, or the form is at another path)"
@@ -149,7 +153,8 @@ enum SessionAccess {
 // MARK: - asking the person
 
 struct SessionAsk: Identifiable {
-    enum Kind: Equatable { case signIn, read, act, click(String) }
+    /// store: no login yet, the person types it; `proposed` when the site itself came from the session.
+    enum Kind: Equatable { case signIn, read, act, click(String), store(proposed: Bool) }
     enum Answer { case yes(SavedLogin?), no, timeout }
     let id = UUID()
     let kind: Kind
@@ -197,6 +202,12 @@ struct SessionAskView: View {
 struct SessionAskForm: View {
     let ask: SessionAsk
     @State private var login: SavedLogin?
+    @State private var user = ""
+    @State private var password = ""
+    @State private var automatic = false
+    @State private var error: String?
+
+    private var isStore: Bool { if case .store = ask.kind { return true } else { return false } }
 
     private var title: String {
         switch ask.kind {
@@ -204,6 +215,7 @@ struct SessionAskForm: View {
         case .read: return L("A session wants to read pages", "Eine Session möchte Seiten lesen")
         case .act: return L("A session wants to click and type", "Eine Session möchte klicken und tippen")
         case .click: return L("A session wants to click this", "Eine Session möchte das anklicken")
+        case .store: return L("A session needs a login for this site", "Eine Session braucht einen Zugang für diese Seite")
         }
     }
     private var detail: String {
@@ -214,6 +226,9 @@ struct SessionAskForm: View {
                              "8 Stunden lang oder bis Deploy Center beendet wird, dürfen Sessions auf diesem Mac Seiten dieses Hosts mit deiner Anmeldung öffnen und ihren Text lesen.")
         case .act: return L("For 8 hours or until Deploy Center quits. Never in password or code fields. Delete, pay, send and publish are asked each time, recognised by the button's words.",
                             "8 Stunden lang oder bis Deploy Center beendet wird. Nie in Passwort- oder Codefelder. Löschen, Bezahlen, Senden und Veröffentlichen wird jedes Mal gefragt, erkannt am Text des Knopfs.")
+        case .store(let proposed):
+            return (proposed ? L("Proposed by a session: check the address. ", "Von einer Session vorgeschlagen: prüfe die Adresse. ") : "")
+                + L("The login goes into the keychain; the session never sees it.", "Der Zugang kommt in den Schlüsselbund; die Session sieht ihn nie.")
         case .click(let label): return "„" + String(label.prefix(300)) + "“"
         }
     }
@@ -227,14 +242,40 @@ struct SessionAskForm: View {
             if ask.logins.count > 1 {
                 Picker(L("Login", "Zugang"), selection: $login) { ForEach(ask.logins) { Text(Demo.mask($0.user)).tag(Optional($0)) } }
             }
+            if isStore {
+                TextField(L("User name or email", "Benutzername oder E-Mail"), text: $user).textFieldStyle(.roundedBorder)
+                SecureField(L("Password", "Passwort"), text: $password).textFieldStyle(.roundedBorder)
+                Toggle(L("Sign in here by itself from now on; sessions may work here without asking", "Hier künftig selbst anmelden; Sessions dürfen hier ohne Rückfrage arbeiten"), isOn: $automatic)
+            }
+            if let error { Text(error).font(.callout).foregroundStyle(Color.warningText) }
             HStack {
                 Spacer()
-                Button(L("Deny", "Ablehnen")) { SessionAsks.shared.answer(ask.id, .no) }.keyboardShortcut(.cancelAction)
-                Button(ask.kind == .signIn ? L("Fill in", "Ausfüllen") : L("Allow", "Erlauben")) { SessionAsks.shared.answer(ask.id, .yes(login)) }
+                Button(ask.kind == .store(proposed: true) ? L("Discard", "Verwerfen") : L("Deny", "Ablehnen")) { SessionAsks.shared.answer(ask.id, .no) }.keyboardShortcut(.cancelAction)
+                if isStore {
+                    Button(L("Store login", "Zugang hinterlegen")) { Task { await store() } }.disabled(user.isEmpty || password.isEmpty)
+                } else {
+                    Button(ask.kind == .signIn ? L("Fill in", "Ausfüllen") : L("Allow", "Erlauben")) { SessionAsks.shared.answer(ask.id, .yes(login)) }
+                }
             }
         }
         .padding(16).frame(width: 440)
-        .onAppear { login = ask.logins.first }
+        .onAppear {
+            login = ask.logins.first
+            // Proposed only to someone who uses the automatic sign-in, and never for a bank or a mailbox.
+            automatic = isStore && !AutoLogins.isDelicate(ask.host) && !BrowserLogins.store.automatic().isEmpty
+        }
+    }
+
+    private func store() async {
+        let new = SavedLogin(host: ask.host, user: user), logins = BrowserLogins.store
+        error = logins.save(host: new.host, user: new.user, password: password)
+        guard error == nil else { return }
+        password = ""
+        if automatic {
+            let rest = logins.automatic().filter { $0.host != new.host }
+            error = await logins.setAutomatic(rest + [new], reason: L("Let Deploy Center sign in by itself on \(new.host)", "Deploy Center auf \(new.host) selbst anmelden lassen"))
+        }
+        SessionAsks.shared.answer(ask.id, .yes(new))
     }
 }
 
@@ -245,6 +286,9 @@ struct SessionAskForm: View {
     /// "read|host" or "act|host" → until when. Only in memory: gone when the app quits.
     @Published private(set) var grants: [String: Date] = [:]
     private var tabs: [String: UUID] = [:]
+    /// Automatic hosts where only the person gets further (AutoLogins.todo): not tried again by itself.
+    @Published private(set) var stuck: [String: String] = [:]
+    private var signingIn: [String: Task<String, Never>] = [:]
 
     func revoke() { grants = [:] }
 
@@ -253,18 +297,20 @@ struct SessionAskForm: View {
         guard let cmd = req["cmd"] as? String, cmd.hasPrefix("login-") else { return nil }
         if cmd == "login-stored" { return await stored(req["entries"] as? [[String: Any]] ?? []) }
         guard let (url, host) = SessionAccess.target(req["url"] as? String) else { return Self.result("refused") }
-        let session = SessionAccess.name(req["session"] as? String)
+        let session = SessionAccess.name(req["session"] as? String), answer: [String: Any]
         switch cmd {
-        case "login-request": return Self.result(await request(url, host, session))
-        case "login-page": return await page(url, host, session, reload: req["reload"] as? Bool ?? false)
-        case "login-click": return Self.result(await click(req["text"] as? String ?? "", host, session))
-        case "login-type": return Self.result(await type(req["text"] as? String ?? "", into: req["field"] as? String ?? "", host, session))
+        case "login-request": answer = Self.result(await request(url, host, session, proposed: req["proposed"] as? Bool ?? false))
+        case "login-page": answer = await page(url, host, session, reload: req["reload"] as? Bool ?? false)
+        case "login-click": answer = Self.result(await click(req["text"] as? String ?? "", host, session))
+        case "login-type": answer = Self.result(await type(req["text"] as? String ?? "", into: req["field"] as? String ?? "", host, session))
         default: return ["ok": false, "error": "unknown command"]
         }
+        AutoLogins.log(host, "\(cmd.dropFirst(6)): \(answer["result"] as? String ?? "failed")", session: session)
+        return answer
     }
 
     private static func result(_ r: String) -> [String: Any] {
-        ["ok", "filled", "filled-user"].contains(r) ? ["ok": true, "result": r] : ["ok": false, "result": r, "error": SessionAccess.explain(r)]
+        ["ok", "filled", "filled-user", "signed-in"].contains(r) ? ["ok": true, "result": r] : ["ok": false, "result": r, "error": SessionAccess.explain(r)]
     }
 
     /// Yes or no per entry, and the sign-in state of this browser. Never a user name or a value.
@@ -285,6 +331,7 @@ struct SessionAskForm: View {
     }
 
     private func granted(_ kind: SessionAsk.Kind, _ host: String, _ session: String) async -> String? {
+        if Self.isAutomatic(host) { return nil }
         let key = (kind == .read ? "read|" : "act|") + host
         if let until = grants[key], until > Date() { return nil }
         switch await SessionAsks.shared.ask(SessionAsk(kind: kind, host: host, session: session)) {
@@ -331,17 +378,85 @@ struct SessionAskForm: View {
 
     // MARK: commands
 
-    private func request(_ url: URL, _ host: String, _ session: String) async -> String {
+    static func isAutomatic(_ host: String) -> Bool { BrowserLogins.store.automatic().contains { $0.host == host } }
+
+    private func request(_ url: URL, _ host: String, _ session: String, proposed: Bool) async -> String {
+        if Self.isAutomatic(host), stuck[host] == nil { return await automatic(url, host) }
         let logins = BrowserLogins.store.list().filter { $0.host == host }
-        guard let first = logins.first else { return "no-login" }
+        guard let first = logins.first else {
+            switch await SessionAsks.shared.ask(SessionAsk(kind: .store(proposed: proposed), host: host, session: session)) {
+            case .yes(let new):
+                stuck[host] = nil
+                if Self.isAutomatic(host) { return await automatic(url, host) }
+                guard let new else { return "no-login" }
+                return Self.filled(await fill(new, url, host))
+            case .no: return proposed ? "discarded" : "denied"
+            case .timeout: return "no-login"
+            }
+        }
         switch await SessionAsks.shared.ask(SessionAsk(kind: .signIn, host: host, session: session, logins: logins)) {
         case .yes(let chosen):
-            let answer = await fill(chosen ?? first, url, host)
-            return ["both": "filled", "password": "filled", "user": "filled-user", "cancelled": "denied", "none": "no-form"][answer] ?? answer
+            return Self.filled(await fill(chosen ?? first, url, host))
         case .no: return "denied"
         case .timeout: return "timed-out"
         }
     }
+
+    private static func filled(_ answer: String) -> String {
+        ["both": "filled", "password": "filled", "user": "filled-user", "cancelled": "denied", "none": "no-form"][answer] ?? answer
+    }
+
+    // MARK: the automatic sign-in
+
+    /// Signs in at `url` with the login the person made automatic: signed-in | no-form | needs-person | host | failed. When only the
+    /// person gets further, the page comes to the front, unless this runs in the background.
+    func automatic(_ url: URL, _ host: String, background: Bool = false) async -> String {
+        if let running = signingIn[host] { return await running.value }
+        let task = Task { () -> String in
+            let had = tab(host, load: nil) != nil
+            guard let t = tab(host, load: url) else { return "failed" }
+            await settle(t.web)
+            let r = await signIn(host, t.web)
+            AutoLogins.log(host, "sign-in: \(r)", session: "Deploy Center")
+            if AutoLogins.todo(r) == nil {
+                if background, !had { AppBrowser.shared.close(t.id) }
+                return r == "none" ? "no-form" : r
+            }
+            stuck[host] = r
+            if !background { AppBrowser.shared.open(); AppBrowser.shared.current = t.id }
+            return "needs-person"
+        }
+        signingIn[host] = task
+        defer { signingIn[host] = nil }
+        return await task.value
+    }
+
+    /// Fills in and presses the button: the user name first where the page asks for it alone, then the password, each once.
+    private func signIn(_ host: String, _ web: WKWebView) async -> String {
+        guard let login = BrowserLogins.store.automatic().first(where: { $0.host == host }) else { return "failed" }
+        var pressed = ""
+        while true {
+            guard BrowserCredentials.matches(page: web.url, entry: host) else { return pressed == "password" ? "signed-in" : "host" }
+            let asks = await run(AutoLogins.submit, ["host": host, "go": false], in: web)["result"] as? String ?? "failed"
+            if asks == "none" { return pressed == "password" ? "signed-in" : "none" }
+            guard asks == "password" || (asks == "user" && pressed.isEmpty) else { return asks == "user" ? "rejected" : asks }
+            if pressed == "password" { return "rejected" }
+            let filled = await BrowserLogins.fillAnswer(login, in: web, automatic: true)
+            guard asks == "password" ? ["both", "password"].contains(filled) : filled == "user" else { return "failed" }
+            let went = await run(AutoLogins.submit, ["host": host, "go": true], in: web)["result"] as? String ?? "failed"
+            guard went == asks else { return went }
+            pressed = asks
+            // The page answers when it is ready: the form stays until then, up to 15 s.
+            for _ in 0..<15 {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                if !web.isLoading, await run(AutoLogins.submit, ["host": host, "go": false], in: web)["result"] as? String != asks { break }
+            }
+            await settle(web)
+        }
+    }
+
+    /// The person signs in there themselves, or changed the login: the automatic sign-in may try again.
+    func unstick(_ host: String) { stuck[host] = nil }
 
     /// Opens the page in front of the person and fills in its form after Touch ID. Only after their click. Answers like fillAnswer.
     func fill(_ login: SavedLogin, _ url: URL, _ host: String) async -> String {
@@ -362,7 +477,15 @@ struct SessionAskForm: View {
         guard let t = tab(host, load: stay ? nil : url) else { return Self.result("failed") }
         await settle(t.web)
         guard BrowserCredentials.matches(page: t.web.url, entry: host) else { return Self.result("host") }
-        let r = await run(SessionAccess.read, ["host": host], in: t.web)
+        var r = await run(SessionAccess.read, ["host": host], in: t.web)
+        // The sign-in has run out: once again by itself, then the page that was asked for.
+        if r["signIn"] as? Bool == true, Self.isAutomatic(host), stuck[host] == nil {
+            let again = await automatic(t.web.url ?? url, host)
+            guard again == "signed-in" else { return Self.result(again) }
+            t.web.load(URLRequest(url: url))
+            await settle(t.web)
+            r = await run(SessionAccess.read, ["host": host], in: t.web)
+        }
         guard r["result"] as? String == "ok" else { return Self.result(r["result"] as? String ?? "failed") }
         let text = r["text"] as? String ?? ""
         return ["ok": true, "result": "ok", "url": LogTools.maskSecrets(HostBrowser.plain(r["url"] as? String)), "title": LogTools.maskSecrets(r["title"] as? String ?? ""),

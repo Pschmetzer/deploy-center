@@ -1,7 +1,8 @@
 // Deploy Center — sign-in details for the built-in browser. They live only in the macOS keychain (an internet password
 // per host, read back only after Touch ID or the Mac's password); there is no vault, no file, nothing in a log, the
 // journal or on a command line. A click on "Fill in" puts them into the login form of the open page, and only when the
-// page's host is exactly the stored host; nothing is submitted. Importing a CSV that Chrome or the Passwords app exported
+// page's host is exactly the stored host; nothing is submitted. For the sites the person chose for the automatic sign-in
+// (AutoLogins.swift, one Touch ID for the whole choice) a second item exists that this app reads without asking. Importing a CSV that Chrome or the Passwords app exported
 // reads that file once and keeps nothing of it.
 
 import Foundation
@@ -11,7 +12,7 @@ import WebKit
 import AppKit
 import UniformTypeIdentifiers
 
-struct SavedLogin: Identifiable, Hashable {
+struct SavedLogin: Identifiable, Hashable, Sendable {
     let host: String
     let user: String
     var id: String { host + "\n" + user }
@@ -122,10 +123,17 @@ protocol LoginStore {
     func save(host: String, user: String, password: String) -> String?
     func password(for login: SavedLogin, reason: String) async -> String?
     func remove(_ login: SavedLogin)
+    /// The logins chosen for the automatic sign-in, at most one per host.
+    func automatic() -> [SavedLogin]
+    /// Makes exactly these automatic. A new one among them needs Touch ID, once for all. Returns an error text, or nil.
+    func setAutomatic(_ logins: [SavedLogin], reason: String) async -> String?
+    /// The password without asking; nil unless the login is automatic.
+    func automaticPassword(for login: SavedLogin) -> String?
 }
 
 struct KeychainLogins: LoginStore {
     private static let label = "Deploy Center browser login"
+    private static let automaticLabel = "Deploy Center automatic login"
 
     private func base(_ host: String, _ user: String? = nil) -> [String: Any] {
         var q: [String: Any] = [kSecClass as String: kSecClassInternetPassword, kSecAttrServer as String: host,
@@ -135,8 +143,10 @@ struct KeychainLogins: LoginStore {
     }
 
     /// Hosts and user names only. This never returns a password and never asks for Touch ID.
-    func list() -> [SavedLogin] {
-        var q: [String: Any] = [kSecClass as String: kSecClassInternetPassword, kSecAttrLabel as String: Self.label,
+    func list() -> [SavedLogin] { list(Self.label) }
+
+    private func list(_ label: String) -> [SavedLogin] {
+        var q: [String: Any] = [kSecClass as String: kSecClassInternetPassword, kSecAttrLabel as String: label,
                                 kSecReturnAttributes as String: true, kSecMatchLimit as String: kSecMatchLimitAll,
                                 kSecUseAuthenticationUI as String: kSecUseAuthenticationUISkip]
         var found: [SavedLogin] = []
@@ -155,12 +165,9 @@ struct KeychainLogins: LoginStore {
     /// Stores the password so that reading it needs Touch ID or the Mac's password. Returns an error text, or nil.
     func save(host: String, user: String, password: String) -> String? {
         guard let data = password.data(using: .utf8), !user.isEmpty, !host.isEmpty else { return L("Host, user and password are needed.", "Host, Benutzer und Passwort sind nötig.") }
+        update(automaticBase(host, user), data)   // a changed password counts for the automatic sign-in too
         // Replace in place: a failed add must never cost the password that is already stored.
-        for dataProtection in [true, false] {
-            var q = base(host, user)
-            q[kSecUseDataProtectionKeychain as String] = dataProtection
-            if SecItemUpdate(q as CFDictionary, [kSecValueData as String: data] as CFDictionary) == errSecSuccess { return nil }
-        }
+        if update(base(host, user), data) { return nil }
         var add = base(host, user)
         add[kSecValueData as String] = data
         var err: Unmanaged<CFError>?
@@ -186,8 +193,19 @@ struct KeychainLogins: LoginStore {
         let ok: Bool = await withCheckedContinuation { c in
             ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { good, _ in c.resume(returning: good) }
         }
-        guard ok else { return nil }
-        var q = base(login.host, login.user)
+        return ok ? read(base(login.host, login.user), ctx) : nil
+    }
+
+    @discardableResult private func update(_ query: [String: Any], _ data: Data) -> Bool {
+        [true, false].contains { dataProtection in
+            var q = query
+            q[kSecUseDataProtectionKeychain as String] = dataProtection
+            return SecItemUpdate(q as CFDictionary, [kSecValueData as String: data] as CFDictionary) == errSecSuccess
+        }
+    }
+
+    private func read(_ query: [String: Any], _ ctx: LAContext) -> String? {
+        var q = query
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         q[kSecUseAuthenticationContext as String] = ctx
@@ -200,11 +218,57 @@ struct KeychainLogins: LoginStore {
     }
 
     func remove(_ login: SavedLogin) {
+        delete(base(login.host, login.user)); delete(automaticBase(login.host, login.user))
+    }
+
+    private func delete(_ query: [String: Any]) {
         for dataProtection in [true, false] {
-            var q = base(login.host, login.user)
+            var q = query
             q[kSecUseDataProtectionKeychain as String] = dataProtection
             SecItemDelete(q as CFDictionary)
         }
+    }
+
+    // MARK: the automatic sign-in: a copy without the Touch ID lock. That the copy exists is the choice itself, so no settings
+    // file another program could write decides about it.
+
+    private func automaticBase(_ host: String, _ user: String) -> [String: Any] {
+        var q = base(host, user)
+        q[kSecAttrLabel as String] = Self.automaticLabel
+        q[kSecAttrPath as String] = "automatic"   // part of the item's identity, unlike the label
+        return q
+    }
+
+    func automatic() -> [SavedLogin] { list(Self.automaticLabel) }
+
+    func setAutomatic(_ logins: [SavedLogin], reason: String) async -> String? {
+        let old = Set(automatic()), new = Set(logins)
+        for l in old.subtracting(new) { delete(automaticBase(l.host, l.user)) }
+        let added = new.subtracting(old)
+        guard !added.isEmpty else { return nil }
+        let ctx = LAContext()
+        guard (try? await ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) == true else {
+            return L("Cancelled. No site was added.", "Abgebrochen. Keine Seite kam dazu.")
+        }
+        var failed: [String] = []
+        for l in added {
+            guard let data = read(base(l.host, l.user), ctx)?.data(using: .utf8) else { failed.append(l.host); continue }
+            var add = automaticBase(l.host, l.user)
+            add[kSecValueData as String] = data
+            var protected = add
+            protected[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            protected[kSecUseDataProtectionKeychain as String] = true
+            var s = SecItemAdd(protected as CFDictionary, nil)
+            if s == errSecMissingEntitlement { s = SecItemAdd(add as CFDictionary, nil) }   // as in save
+            if s != errSecSuccess { failed.append(l.host) }
+        }
+        return failed.isEmpty ? nil : L("Not possible for: ", "Nicht möglich für: ") + failed.sorted().joined(separator: ", ")
+    }
+
+    func automaticPassword(for login: SavedLogin) -> String? {
+        let ctx = LAContext()
+        ctx.interactionNotAllowed = true
+        return read(automaticBase(login.host, login.user), ctx)
     }
 }
 
@@ -219,12 +283,13 @@ struct KeychainLogins: LoginStore {
     }
 
     /// The same with the bare answer: both | password | user | host | none | cancelled.
-    static func fillAnswer(_ login: SavedLogin, in web: WKWebView, store: LoginStore? = nil) async -> String {
+    /// `automatic`: without Touch ID, only for a login the person made automatic.
+    static func fillAnswer(_ login: SavedLogin, in web: WKWebView, automatic: Bool = false, store: LoginStore? = nil) async -> String {
         let store = store ?? BrowserLogins.store
         guard BrowserCredentials.matches(page: web.url, entry: login.host) else { return "host" }
-        guard let pw = await store.password(for: login, reason: L("Fill in the sign-in for \(login.host)", "Anmeldung für \(login.host) ausfüllen")) else {
-            return "cancelled"
-        }
+        let pw = automatic ? store.automaticPassword(for: login)
+            : await store.password(for: login, reason: L("Fill in the sign-in for \(login.host)", "Anmeldung für \(login.host) ausfüllen"))
+        guard let pw else { return "cancelled" }
         guard BrowserCredentials.matches(page: web.url, entry: login.host),   // the page may have moved while Touch ID was open
               let js = BrowserCredentials.fillScript(host: login.host, user: login.user, password: pw) else { return "host" }
         let answer = try? await web.evaluateJavaScript(js)

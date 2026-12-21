@@ -688,7 +688,7 @@ deploys deploy --help                   # the help lines of one command
 
 `DEPLOYS_LOGIN_DAYS` (default 14): how many days a sign-in counts as current in `deploys logins`.
 
-`deploys logins request <id> [/path]` asks you, in Deploy Center, to let it fill in a sign-in; `page <id> [/path]` reads a page of that app in the built-in browser, `click <id> <text>` and `type <id> <field> <text>` use it. The app has to run and asks you first ([SECURITY-MODEL.md](SECURITY-MODEL.md#what-it-will-not-do-on-its-own)). `--session NAME` is the name shown to you (default: the folder). The column ACCESS in `deploys logins list` says whether a login is stored in the keychain: yes, no, or unknown while the app is closed. The addresses of your apps go into `~/.config/deploys/logins.json`.
+`deploys logins request <id> [/path]` asks you, in Deploy Center, to let it fill in a sign-in; `page <id> [/path]` reads a page of that app in the built-in browser, `click <id> <text>` and `type <id> <field> <text>` use it. The app has to run and asks you first ([SECURITY-MODEL.md](SECURITY-MODEL.md#what-it-will-not-do-on-its-own)). `--session NAME` is the name shown to you (default: the folder). `request` also takes an address (`https://shop.example.com`): a site not listed yet becomes an entry and the app asks you for its login once; what you discard is not proposed again. On sites chosen for the automatic sign-in nothing is asked. The column ACCESS in `deploys logins list` says whether a login is stored in the keychain: yes, no, or unknown while the app is closed. The addresses of your apps go into `~/.config/deploys/logins.json`.
 
 
 ## Autoship: who may approve

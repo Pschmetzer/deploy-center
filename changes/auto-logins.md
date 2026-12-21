@@ -1,0 +1,1 @@
+- Automatic sign-in, off by default: choose sites in the logins overview once with Touch ID, and Deploy Center signs in there by itself and again when it runs out, while Claude sessions work there without asking (delete, pay, send and publish are still asked). `deploys logins request https://…` adds a site that is not listed yet.
