@@ -3214,7 +3214,7 @@ if args_has "--help -h" "${@:2}"; then
   h="$(sed -n '2,/^$/p' "$SELF" | sed 's/^# \{0,1\}//' | awk -v c="$1" 'index($0, "  deploys " c " ") == 1 || $0 == "  deploys " c { on = 1; print; next } on && /^    / { print; next } { on = 0 }' || true)"
   if [ -z "$h" ] && is_provider "$1"; then h="$(sed -n '2,/^$/p' "$SELF" | sed 's/^# \{0,1\}//' | grep -E '^  deploys <p> ' || true)"; fi
   # An extra command without a line in the help above: the usage of its x-command comment (any lib/x-*.sh: x-gittune.sh is git-tune).
-  if [ -z "$h" ] && [[ "$1" =~ ^[a-z][a-z-]*$ ]]; then h="$(sed -n "s/^# x-command: $1 | [^|]* | /  /p" "$LIB_DIR"/x-*.sh 2>/dev/null | head -n 1)"; fi
+  if [ -z "$h" ] && [[ "$1" =~ ^[a-z][a-z0-9-]*$ ]]; then h="$(sed -n "s/^# x-command: $1 | [^|]* | /  /p" "$LIB_DIR"/x-*.sh 2>/dev/null | head -n 1)"; fi
   [ -n "$h" ] || die_usage "No help for \"$1\". All commands: deploys --help"
   echo "$h"; exit 0
 fi

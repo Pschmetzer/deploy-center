@@ -1,0 +1,1 @@
+- `deploys i18n-check --help` works: the help lookup for extra commands now accepts digits in a command name. Also fixed three tests that failed on a current checkout (a date-dependent digest test, the http:// base test, the typo-hint test).
