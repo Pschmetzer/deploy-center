@@ -93,6 +93,7 @@ struct CloudCleanerRow: Decodable, Equatable {
     func start() {
         ClaudeBridge.shared.start()
         ChromeSignIn.shared.start()
+        BalanceConnect.shared.start()
         LoginsOverview.shared.start()
         guard task == nil else { return }
         // The hour of sleep does not count the time the Mac slept: after the wake, an overdue run is made at once.
@@ -494,7 +495,7 @@ struct CloudCleanerRow: Decodable, Equatable {
     }
 }
 
-/// claude.ai/code in a web view far off screen (a web view in no window is throttled and draws nothing).
+/// A page (claude.ai/code unless told otherwise) in a web view far off screen (a web view in no window is throttled and draws nothing).
 @MainActor final class HiddenPage: NSObject, WKNavigationDelegate {
     struct Scan: Decodable { let account: String?; let rows: [CloudCleanerRow]; let challenge: Bool?; let hints: String?; let transient: Bool? }
     let web: WKWebView
@@ -503,8 +504,13 @@ struct CloudCleanerRow: Decodable, Equatable {
     /// Why the last `scan` returned nil.
     private(set) var scanError: String?
 
-    init(store: WKWebsiteDataStore) {
+    /// The only host the page may go to; nil: any https address (a service that renews its sign-in on another host).
+    private let host: String?
+
+    init(store: WKWebsiteDataStore, host: String? = "claude.ai", agent: String? = nil) {
+        self.host = host
         let c = WKWebViewConfiguration(); c.websiteDataStore = store
+        if let agent { c.applicationNameForUserAgent = agent }
         web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1280, height: 900), configuration: c)
         window = NSWindow(contentRect: NSRect(x: -30_000, y: -30_000, width: 1280, height: 900), styleMask: .borderless,
                           backing: .buffered, defer: false)
@@ -529,10 +535,11 @@ struct CloudCleanerRow: Decodable, Equatable {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finish(true) }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { finish(false) }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { finish(false) }
-    // Stay on claude.ai.
+    // Stay on the host.
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard action.targetFrame?.isMainFrame ?? true else { return .allow }
-        return action.request.url?.host == "claude.ai" ? .allow : .cancel
+        guard let host else { return action.request.url?.scheme == "https" ? .allow : .cancel }
+        return action.request.url?.host == host ? .allow : .cancel
     }
 
     /// The account the page is signed in to (its UUID), nil when signed out. Reads only that one field.

@@ -1,12 +1,14 @@
 // Deploy Center — Credit card (`deploys balances`, lib/x-balances.sh): the prepaid credit of every service account, the projects
-// that spend it, and whether one ran dry. First card in Settings → Costs. "Top up" opens the billing page in the browser (you sign
-// in there); the amount is typed in here, because most services do not tell it to a normal key. No secret is read or shown.
+// that spend it, and whether one ran dry. First card in Settings → Costs. "Connect" reads the amount from the billing page you
+// sign in to (BalanceConnect.swift); without it the amount is typed in. A new key for a project goes straight to Vercel.
 
 import SwiftUI
 
 struct BalanceEntry: Decodable, Equatable, Identifiable {
     let id: String
+    let service: String
     let label: String
+    let url: String?
     let account: String?
     let amount: Double?
     let currency: String
@@ -22,6 +24,8 @@ struct BalanceEntry: Decodable, Equatable, Identifiable {
         guard let data else { return nil }
         return try? JSONDecoder().decode([BalanceEntry].self, from: data)
     }
+
+    var billing: URL? { url.flatMap(URL.init(string:)).flatMap { $0.scheme == "https" && $0.host != nil ? $0 : nil } }
 
     /// The state in words. Pure.
     var stateText: String {
@@ -49,6 +53,11 @@ struct BalancesCard: View {
     @State private var watching = false
     @State private var busy = false
     @State private var failed = false
+    @State private var keyFor: String?
+    @State private var key = ""
+    @State private var project = ""
+    @State private var note: (text: String, bad: Bool)?
+    @ObservedObject private var connect = BalanceConnect.shared
 
     var body: some View {
         Section(L("Credit", "Guthaben")) {
@@ -61,7 +70,7 @@ struct BalancesCard: View {
                 }
                 Spacer()
                 if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
-                Button(L("Check now", "Jetzt prüfen")) { Task { await load(["balances", "scan", "--json"], timeout: 300) } }.disabled(busy)
+                Button(L("Check now", "Jetzt prüfen")) { Task { busy = true; await connect.refresh(); await load(["balances", "scan", "--json"], timeout: 300) } }.disabled(busy)
             }
             Toggle(L("Check every hour and warn me when credit runs out", "Jede Stunde prüfen und warnen, wenn Guthaben ausgeht"),
                    isOn: Binding(get: { watching }, set: { on in Task { await schedule(on ? "on" : "off") } })).disabled(busy)
@@ -69,12 +78,17 @@ struct BalancesCard: View {
                 Text(L("That did not work. In the terminal: deploys balances", "Das hat nicht geklappt. Im Terminal: deploys balances"))
                     .font(.caption).foregroundStyle(Color.warningText)
             }
-            ForEach(entries) { e in row(e) }
-            Text(L("Services do not report the amount, so you enter it after looking at the billing page. A refusal for lack of credit is found in the logs of your Vercel projects.",
-                   "Die Dienste melden den Betrag nicht selbst: Du trägst ihn nach einem Blick auf die Abrechnungsseite ein. Ob ein Dienst wegen leerem Guthaben ablehnt, steht in den Logs deiner Vercel-Projekte."))
+            if let note { Text(note.text).font(.caption).foregroundStyle(note.bad ? Color.warningText : Color.secondary).textSelection(.enabled) }
+            ForEach(entries) { e in
+                row(e)
+                if keyFor == e.id { keyRow(e) }
+            }
+            Text(L("Connect: sign in to the billing page once, then the amount is read from it every hour. Connect each account only once, or it counts twice. A refusal for lack of credit is found in the logs of your Vercel projects.",
+                   "Verbinden: Du meldest dich einmal auf der Abrechnungsseite an, danach wird der Betrag dort jede Stunde gelesen. Verbinde jedes Konto nur einmal, sonst zählt es doppelt. Ob ein Dienst wegen leerem Guthaben ablehnt, steht in den Logs deiner Vercel-Projekte."))
                 .font(.caption).foregroundStyle(.secondary)
         }
         .task { await load(["balances", "list", "--json"]); await schedule("status") }
+        .onChange(of: connect.saved) { Task { await load(["balances", "list", "--json"]) } }
     }
 
     private var total: String {
@@ -90,7 +104,12 @@ struct BalancesCard: View {
                     .font(.caption).foregroundStyle(.secondary)
                 if !e.hits.isEmpty {
                     Text(L("Refused in: ", "Abgelehnt bei: ") + e.hits.map(Demo.mask).joined(separator: ", ")).font(.caption).foregroundStyle(Color.warningText)
+                    if (e.amount ?? 0) > 0 {
+                        Text(L("There is credit here, so the key there is probably another account's.", "Hier ist Guthaben, der Key dort gehört also wohl zu einem anderen Konto."))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                 }
+                if let c = connectionText(e.id) { Text(c.text).font(.caption).foregroundStyle(c.bad ? Color.warningText : Color.secondary) }
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 1) {
@@ -99,12 +118,65 @@ struct BalancesCard: View {
                 if let s = e.seen { Text(L("as of \(day(s))", "Stand \(day(s))")).font(.caption2).foregroundStyle(.secondary) }
                 if let x = e.expires { Text(L("until \(x)", "bis \(x)")).font(.caption2).foregroundStyle(.secondary) }
             }
-            TextField(L("New amount", "Neuer Betrag"), text: Binding(get: { drafts[e.id] ?? "" }, set: { drafts[e.id] = $0 }))
-                .labelsHidden().frame(width: 80).onSubmit { save(e) }
-                .accessibilityLabel(L("New amount for \(e.label)", "Neuer Betrag für \(e.label)"))
-            Button(L("Save", "Sichern")) { save(e) }.font(.caption).disabled(busy || (drafts[e.id] ?? "").isEmpty)
-            Button(L("Sign in / top up", "Anmelden / aufladen")) { Task { failed = (try? await Tool.run(["balances", "open", e.id], timeout: 30)) == nil } }.font(.caption)
+            if connect.stores[e.id] == nil {
+                TextField(L("New amount", "Neuer Betrag"), text: Binding(get: { drafts[e.id] ?? "" }, set: { drafts[e.id] = $0 }), prompt: Text(L("Amount", "Betrag")))
+                    .textFieldStyle(.roundedBorder).labelsHidden().frame(width: 80).onSubmit { save(e) }
+                    .accessibilityLabel(L("New amount for \(e.label)", "Neuer Betrag für \(e.label)"))
+                if !(drafts[e.id] ?? "").isEmpty { Button(L("Save", "Sichern")) { save(e) }.font(.caption).disabled(busy) }
+            }
+            if e.billing != nil, connect.stores[e.id] == nil || connect.problems[e.id] != nil {
+                Button(L("Connect", "Verbinden")) { Task { await connect.connect(e) } }.font(.caption).disabled(connect.waiting.contains(e.id))
+            }
+            Menu {
+                Button(L("Open billing page in Chrome", "Abrechnungsseite in Chrome öffnen")) { Task { failed = (try? await Tool.run(["balances", "open", e.id], timeout: 30)) == nil } }
+                if e.service != "dataforseo" {
+                    Button(L("Enter a key for a project…", "Key für ein Projekt eintragen…")) { key = ""; note = nil; project = projects(e).first ?? ""; keyFor = e.id }
+                }
+                if connect.stores[e.id] != nil { Button(L("Disconnect", "Trennen"), role: .destructive) { Task { await connect.disconnect(e.id) } } }
+            } label: { Image(systemName: "ellipsis.circle").accessibilityLabel(L("More for \(e.label)", "Mehr für \(e.label)")) }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
         }
+    }
+
+    private func connectionText(_ id: String) -> (text: String, bad: Bool)? {
+        if connect.waiting.contains(id) { return (L("Waiting for you in the browser window", "Wartet auf dich im Browser-Fenster"), false) }
+        switch connect.problems[id] {
+        case .signedOut: return (L("Signed out: connect again", "Abgemeldet: neu verbinden"), true)
+        case .unreadable: return (L("No clear amount found on the billing page: please enter it", "Auf der Abrechnungsseite war kein eindeutiger Betrag: bitte selbst eintragen"), true)
+        case nil: return connect.stores[id] == nil ? nil : (L("Connected, read every hour", "Verbunden, wird jede Stunde gelesen"), false)
+        }
+    }
+
+    /// The projects that use the service of this account, its own first.
+    private func projects(_ e: BalanceEntry) -> [String] {
+        e.projects + Set(entries.filter { $0.service == e.service }.flatMap(\.projects)).subtracting(e.projects).sorted()
+    }
+
+    private func keyRow(_ e: BalanceEntry) -> some View {
+        HStack {
+            Picker(L("Project", "Projekt"), selection: $project) { ForEach(projects(e), id: \.self) { Text(Demo.mask($0)).tag($0) } }.fixedSize()
+            if e.service == "anthropic" {
+                Button(L("Get a new key…", "Neuen Key holen…")) {
+                    let p = project
+                    Task { if let r = await connect.takeKey(e, project: p) { note = r; if !r.bad { keyFor = nil } } }
+                }.disabled(busy || project.isEmpty || connect.waiting.contains(e.id))
+                    .help(L("Opens the Anthropic page: create a key there and it is taken over", "Öffnet die Anthropic-Seite: Erstelle dort einen Key, er wird übernommen"))
+            }
+            SecureField(L("New key", "Neuer Key"), text: $key, prompt: Text(L("New key", "Neuer Key"))).labelsHidden().textFieldStyle(.roundedBorder)
+            Button(L("Save at Vercel", "Bei Vercel sichern")) { Task { await saveKey(e) } }.disabled(busy || key.isEmpty || project.isEmpty)
+            Button(L("Cancel", "Abbrechen")) { key = ""; keyFor = nil }
+        }
+    }
+
+    private func saveKey(_ e: BalanceEntry) async {
+        busy = true; defer { busy = false }
+        do {
+            let d = try await Tool.run(["balances", "key", e.id, project, "--json"], stdin: key.trimmingCharacters(in: .whitespacesAndNewlines), timeout: 120)
+            if let r = BalanceEntry.parse(d) { entries = r }
+            note = (BalanceConnect.keySaved(project), false)
+            keyFor = nil
+        } catch { note = (LogTools.maskSecrets(error.localizedDescription), true) }
+        key = ""
     }
 
     private func day(_ t: Double, time: Bool = false) -> String {

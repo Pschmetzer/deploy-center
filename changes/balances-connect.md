@@ -1,0 +1,1 @@
+- New: Settings → Costs → Credit: "Connect" reads the amount from the billing page you sign in to once, then every hour, with separate cookies per account. A new key for a project can be entered there too (`deploys balances key`): checked, stored at Vercel, never kept; you start the deploy.

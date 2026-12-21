@@ -1,0 +1,1 @@
+- New: Settings → Costs → Credit → "Enter a key for a project": "Get a new key" opens the Anthropic page; the key you create there is taken over after you confirm, checked and stored at Vercel, without copying it.
