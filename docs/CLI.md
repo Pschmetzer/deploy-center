@@ -265,6 +265,7 @@ deploys uptime-badge <project> [--days 7] [--json]   # the share of the last day
 deploys release-page <project> [--days 30] [--title "..."] [--out <file>] [--json]   # a static "what is new" HTML page for one project from the pull requests its deploys took live (titles only, escaped); written to a file here, never uploaded
 deploys build-in-public [<project>] [--days 7] [--json]   # a draft post about what went live this week, from the journal; printed only, nothing is posted
 deploys user-view [--range <from>..<to>] [--json]   # waiting commits in at most three sentences of what the user notices; chore, docs, ci, tests and bumps are left out (subjects on stdin without --range)
+deploys task-export "<line>" [--to text|reminders|things|linear] [--link <https url>] [--json]   # a problem line as a task: a Markdown checkbox, an osascript command, a things:/// URL or a Linear new-issue URL; printed only, nothing is created
 deploys start-day [--json]                            # the first look of the day: sign-ins, failed builds, fix pull requests, account with room (reads only)
 deploys fix-job <platform> <project> [--json]         # a failed build as one job for Claude: log link, error text, project and account (starts nothing)
 deploys opus-saver [--yes] [--json] | on|off|status   # on by default: while the week's usage is over the elapsed share + 10 points (or 70 %), ask idle Opus sessions to use Sonnet, and back afterwards

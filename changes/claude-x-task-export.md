@@ -1,0 +1,1 @@
+- New: `deploys task-export` turns a problem line into a task for Reminders, Things, Linear or plain text, with a link back. It prints what to run or open and creates nothing.
