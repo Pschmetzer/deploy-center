@@ -25,8 +25,13 @@ x_api_shape_main() {
     ! grep -qiE '[?&][^=&]*(key|token|secret|password|auth|sig)[^=&]*=' <<<"$url" || die_usage "The address carries a key or token; it would be stored. Use an endpoint without one. $usage"
   fi
   f="$CONFIG_DIR/api-shape.json"
-  all="$(jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null)" || all=""
-  [ -n "$all" ] || all="{}"
+  # An absent file is an empty set; one that cannot be read or is no JSON object is never replaced by an empty one.
+  if [ -e "$f" ]; then
+    all="$(jq -ce 'if type == "object" then . else error("not an object") end' "$f" 2>/dev/null)" && [ -n "$all" ] \
+      || die "$f cannot be read as JSON (an object per URL). Fix or move it; nothing was changed."
+  else
+    all="{}"
+  fi
   [ "$save" = 0 ] || [ -n "$url" ] || die_usage "--save takes a URL. $usage"
   if [ -n "$url" ]; then
     [ "$save" = 1 ] || jq -e --arg u "$url" 'has($u)' <<<"$all" >/dev/null || die "Nothing saved for $url. First: deploys api-shape $url --save"
@@ -38,7 +43,8 @@ x_api_shape_main() {
   for u in "${urls[@]}"; do
     now=""
     body="$(curl -fsSL --max-time 15 --max-filesize 4000000 --proto '=https' "$u" 2>/dev/null)" && now="$(jq -c '
-      def shape($p): . as $v | type as $t | [$p, $t], (if $t == "object" then keys_unsorted[] as $k | $v[$k] | shape($p + "." + $k) elif $t == "array" then .[] | shape($p + "[]") else empty end);
+      def esc: gsub("(?<c>[\\\\.\\[\\]])"; "\\\(.c)");
+      def shape($p): . as $v | type as $t | [$p, $t], (if $t == "object" then keys_unsorted[] as $k | $v[$k] | shape($p + "." + ($k | esc)) elif $t == "array" then .[] | shape($p + "[]") else empty end);
       [shape("$")] | unique | group_by(.[0]) | map({(.[0][0]): map(.[1])}) | add' <<<"$body" 2>/dev/null)" || now=""
     if [ -z "$now" ]; then
       rows="$(jq -c --arg u "$u" '. + [{url: $u, ok: false, error: "no JSON answer", missing: [], changed: [], added: []}]' <<<"$rows")"

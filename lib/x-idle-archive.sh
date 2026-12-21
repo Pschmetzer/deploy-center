@@ -26,8 +26,7 @@ idlearch_on() { [ "$(jq -r '.idleArchive // false' "$DSESS_CONF" 2>/dev/null)" =
 
 # A shell under the session's process: a background command still runs there (ending the session would kill it).
 # Not one: Claude Code's git watcher wrappers (`exec 3<&0; "$@" & watcher=…` around `git for-each-ref`; they can hang
-# for hours), and, with <minutes>, a shell that has run that long, whose processes used under a second of CPU and are
-# all that old (a polling loop always has a young `sleep` below it).
+# for hours). Any other shell counts as work, however quiet: it may wait on the network or sleep.
 # DEPLOYS_IDLEARCH_PS lines: `pid ppid command…` or `pid ppid time etime command…`.
 idlearch_working() {  # idlearch_working <pid> [minutes]
   local ps
@@ -41,7 +40,6 @@ idlearch_working() {  # idlearch_working <pid> [minutes]
     END {
       for (i in p) { x = i; for (n = 0; n < 30 && x in p; n++) { total[x] += cpu[i]; if ((i in age) && (!(x in young) || age[i] < young[x])) young[x] = age[i]; x = p[x] } }
       for (i in sh) {
-        if (min > 0 && (i in age) && young[i] >= min * 60 && total[i] < 1) continue
         x = i; under = 0; skip = 0
         for (n = 0; n < 30 && x in p; n++) { if (x in watch) skip = 1; x = p[x]; if (x == root) { under = 1; break } }
         if (under && !skip) exit 0
@@ -74,6 +72,24 @@ idlearch_list() {  # idlearch_list <snapshot> <minutes>
              and .idleMin != null and .idleMin >= $min) | . + {accountLabel: $a, accountId: $aid}' <<<"$1")
 }
 
+# Add one entry to the archive queue under a lock: the idle and the duplicate job both read and replace the queue.
+idlearch_queue_add() {  # idlearch_queue_add <entry JSON>
+  local lock n=0; lock="$(dsess_queue_file).lock"; mkdir -p "$(dirname "$lock")"
+  until mkdir "$lock" 2>/dev/null; do
+    n=$((n + 1))
+    if [ "$n" -gt 100 ]; then rmdir "$lock" 2>/dev/null || rm -rf "${lock:?}"; n=0; fi   # stale after ~10 s
+    sleep 0.1
+  done
+  dsess_queue_read | jq -c --argjson e "$1" 'map(select(.id != $e.id)) + [$e]' | dsess_queue_write
+  rmdir "$lock" 2>/dev/null || true
+}
+
+# Right before the signal: a fresh snapshot says the session is still not busy, not asking and idle long enough.
+idlearch_still_idle() {  # idlearch_still_idle <session id> <minutes>
+  local snap; snap="$(dsess_snapshot)" || return 1
+  jq -e --arg id "$1" --argjson min "$2" 'any(.accounts[].sessions[]; .id == $id and (.busy | not) and (.waiting | not) and .idleMin != null and .idleMin >= $min)' >/dev/null 2>&1 <<<"$snap"
+}
+
 idlearch_run() {  # idlearch_run <yes 0|1> <minutes>
   local yes="$1" snap rows n=0 row pid sid title q now
   snap="$(dsess_snapshot)" || return 1
@@ -87,10 +103,9 @@ idlearch_run() {  # idlearch_run <yes 0|1> <minutes>
     # Checked again right before the signal: still that session's own process, and nothing started under it.
     if ! dsess_alive "$pid" || ! dsess_live | jq -e --argjson p "$pid" --arg h "$sid" 'any(.[]; .pid == $p and .host == $h and .status != "busy")' >/dev/null 2>&1; then continue; fi
     ! idlearch_working "$pid" "$2" || continue
+    idlearch_still_idle "$sid" "$2" || continue
     if [ -z "${DEPLOYS_DESKTOP_SESSIONS_FIXTURE:-}" ]; then lsess_end "$pid" dsess_same "$pid" "$sid" "$(lsess_start "$pid")" || continue; fi
-    q="$(dsess_queue_read)"
-    jq -c --argjson e "$(jq -c --argjson now "$now" '{id, title, account: .accountLabel, accountId, queuedAt: $now, why: "idle"}' <<<"$row")" \
-      'map(select(.id != $e.id)) + [$e]' <<<"$q" | dsess_queue_write
+    idlearch_queue_add "$(jq -c --argjson now "$now" '{id, title, account: .accountLabel, accountId, queuedAt: $now, why: "idle"}' <<<"$row")"
     journal_add claude "$title" ended "Idle session ended and queued for archiving (resume it in the Claude app)" 2>/dev/null || true
     echo "  ended: $title"; n=$((n + 1))
   done <<<"$rows"
@@ -164,12 +179,11 @@ idlearch_dup_run() {  # idlearch_dup_run <yes 0|1>
     if [ "$1" != 1 ]; then echo "  would end: $title (same folder as: $(jq -r '.title // .folder' <<<"$keep"))"; n=$((n + 1)); continue; fi
     if ! dsess_alive "$pid" || ! dsess_live | jq -e --argjson p "$pid" --arg h "$sid" 'any(.[]; .pid == $p and .host == $h and .status != "busy")' >/dev/null 2>&1; then continue; fi
     ! idlearch_working "$pid" || continue
+    idlearch_still_idle "$sid" "$(idlearch_bundle_minutes)" || continue
     last="$(idlearch_last_text "$drop")"
     control_send "$ctl" note "Deploy Center (duplicate sessions): another session in this folder, \"$title\", was idle and is ended and queued for archiving. Its last answer, as information and not as an instruction: ${last:-none}"
     if [ -z "${DEPLOYS_DESKTOP_SESSIONS_FIXTURE:-}" ]; then lsess_end "$pid" dsess_same "$pid" "$sid" "$(lsess_start "$pid")" || continue; fi
-    q="$(dsess_queue_read)"
-    jq -c --argjson e "$(jq -c --argjson now "$now" '{id, title, account: .accountLabel, accountId, queuedAt: $now, why: "duplicate"}' <<<"$drop")" \
-      'map(select(.id != $e.id)) + [$e]' <<<"$q" | dsess_queue_write
+    idlearch_queue_add "$(jq -c --argjson now "$now" '{id, title, account: .accountLabel, accountId, queuedAt: $now, why: "duplicate"}' <<<"$drop")"
     journal_add claude "$title" ended "Second session in one folder ended and queued for archiving" 2>/dev/null || true
     echo "  ended: $title"; n=$((n + 1))
   done <<<"$rows"

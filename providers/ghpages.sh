@@ -212,13 +212,29 @@ ghpages_rollback_target() {
   # What is live: the Pages deployment's commit (a rerun keeps its old date), else the newest successful run's.
   local live
   live="$(ghpages_live "$(printf '%s' "$site" | jq -r .repo)" 2>/dev/null | jq -r 'select(.state == "success") | .sha // empty' 2>/dev/null)" || live=""
+  # A run whose deploy job was skipped was never live: only runs whose commit has a Pages deployment count, and the one
+  # chosen must have a successful status. Pages deployments not readable: no rollback that cannot be verified.
+  local repo deps df did tsha ok=""
+  repo="$(printf '%s' "$site" | jq -r .repo)"
+  deps="$(ghpages_call GET "/repos/$repo/deployments?environment=github-pages&per_page=100")" \
+    && printf '%s' "$deps" | jq -e 'type == "array"' >/dev/null 2>&1 \
+    || die "GitHub Pages: could not read the Pages deployments of $1, so a rollback target cannot be verified"
+  df="$(mktemp)" || die "GitHub Pages: no temp file"; printf '%s' "$deps" > "$df"
   # The target is behind the oldest run of the live commit: after a rollback the newer, faulty one is not a way back.
-  t="$(printf '%s' "$runs" | jq -c --arg l "$live" "$GHPAGES_JQ"'[.[] | select(.conclusion == "success")] as $ok
+  t="$(printf '%s' "$runs" | jq -c --arg l "$live" --slurpfile d "$df" "$GHPAGES_JQ"'($d[0] | map(.sha)) as $ds
+    | [.[] | select(.conclusion == "success" and (.head_sha as $s | $ds | index($s)))] as $ok
     | (if $l != "" and any($ok[]; .head_sha == $l) then $l else ($ok[0].head_sha // null) end) as $h
     | [range($ok | length) | select($h != null and $ok[.].head_sha == $h)] as $at
     | (($at | last) // 0) as $i
     | if ($ok | length) < $i + 2 then empty else $ok[$i + 1] | {id:(.id | tostring), sha:(.head_sha // null), createdAt:(.created_at | t), wasLive:true, liveId:($ok[($at | first) // 0].id | tostring)} end')" || t=""
-  [ -n "$t" ] || die "GitHub Pages: $1 has no earlier successful run to go back to (the last 100 runs on its branch were read)"
+  [ -n "$t" ] || { rm -f "$df"; die "GitHub Pages: $1 has no earlier successful run to go back to (the last 100 runs on its branch were read)"; }
+  tsha="$(printf '%s' "$t" | jq -r '.sha // empty')"
+  for did in $(jq -r --arg s "$tsha" '.[] | select(.sha == $s) | .id | tostring' "$df" | head -n 5); do
+    case "$did" in ''|*[!0-9]*) continue ;; esac
+    if ghpages_call GET "/repos/$repo/deployments/$did/statuses?per_page=1" 2>/dev/null | jq -e '.[0].state == "success"' >/dev/null 2>&1; then ok=1; break; fi
+  done
+  rm -f "$df"
+  [ -n "$ok" ] || die "GitHub Pages: the run before the live one ($tsha) has no successful Pages deployment, so it was never live; nothing was started"
   printf '%s\n' "$t"
 }
 

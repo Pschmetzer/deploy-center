@@ -10,7 +10,7 @@ import AVFoundation
 import UniformTypeIdentifiers
 
 struct VideoCut: Identifiable {
-    let uid = UUID()
+    var uid = UUID()
     var id: String { raw["id"] as? String ?? "" }
     var raw: [String: Any]
     var source: String { raw["source"] as? String ?? "" }
@@ -35,6 +35,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     let player = AVPlayer()
     private var doc: [String: Any] = [:]
     private var assets: [String: String] = [:]
+    private var generation = 0
     private var built: (AVComposition, AVVideoComposition?, AVAudioMix?)?
 
     init(path: String) {
@@ -110,6 +111,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         let at = cuts[i].inS + (now - (st[cuts[i].uid] ?? 0)) * cuts[i].speed
         var a = cuts[i], b = cuts[i]
         a.outS = at; b.inS = at
+        b.uid = UUID()
         b.raw["id"] = a.id + "-b"
         cuts.replaceSubrange(i...i, with: [a, b])
         changed()
@@ -118,6 +120,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     /// The preview: primary cuts one after another (images and missing files as black), narration and
     /// music laid under them. Every clip is scaled to fill the frame of the first video.
     func rebuild() async {
+        generation += 1
+        let mine = generation
         let comp = AVMutableComposition()
         guard let vt = comp.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid),
               let at = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { return }
@@ -125,12 +129,13 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         var size = Self.frame(doc), t = CMTime.zero, missing: [String] = []
         for c in cuts where c.primary && c.outS > c.inS {
             let dur = sec(c.outS - c.inS)
-            guard let u = resolve(c.source) else { missing.append(c.source); vt.insertEmptyTimeRange(CMTimeRange(start: t, duration: dur)); t = t + dur; continue }
+            let shownDur = sec((c.outS - c.inS) / c.speed)
+            guard let u = resolve(c.source) else { missing.append(c.source); vt.insertEmptyTimeRange(CMTimeRange(start: t, duration: shownDur)); t = t + shownDur; continue }
             let asset = AVURLAsset(url: u)
             let range = CMTimeRange(start: sec(c.inS), duration: dur)
             guard let v = try? await asset.loadTracks(withMediaType: .video).first,
                   (try? vt.insertTimeRange(range, of: v, at: t)) != nil else {
-                missing.append(c.source); vt.insertEmptyTimeRange(CMTimeRange(start: t, duration: dur)); t = t + dur; continue
+                missing.append(c.source); vt.insertEmptyTimeRange(CMTimeRange(start: t, duration: shownDur)); t = t + shownDur; continue
             }
             if let a = try? await asset.loadTracks(withMediaType: .audio).first { try? at.insertTimeRange(range, of: a, at: t) }
             let natural = (try? await v.load(.naturalSize)) ?? .zero
@@ -182,6 +187,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             vc = v
         }
         let am: AVMutableAudioMix? = mix.isEmpty ? nil : { let m = AVMutableAudioMix(); m.inputParameters = mix; return m }()
+        guard mine == generation, !Task.isCancelled else { return }
         built = (comp, vc, am)
         let item = AVPlayerItem(asset: comp)
         item.videoComposition = vc
@@ -222,9 +228,14 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         exporting = true
         note = L("Exporting …", "Exportiere …")
         Task {
-            try? FileManager.default.removeItem(at: out)
-            do { try await s.export(to: out, as: .mp4); note = L("Exported: ", "Exportiert: ") + out.lastPathComponent; NSWorkspace.shared.activateFileViewerSelecting([out]) }
-            catch { note = error.localizedDescription }
+            let tmp = out.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString)-export.mp4")
+            do {
+                try await s.export(to: tmp, as: .mp4)
+                if FileManager.default.fileExists(atPath: out.path) { _ = try FileManager.default.replaceItemAt(out, withItemAt: tmp) }
+                else { try FileManager.default.moveItem(at: tmp, to: out) }
+                note = L("Exported: ", "Exportiert: ") + out.lastPathComponent
+                NSWorkspace.shared.activateFileViewerSelecting([out])
+            } catch { try? FileManager.default.removeItem(at: tmp); note = error.localizedDescription }
             exporting = false
         }
     }

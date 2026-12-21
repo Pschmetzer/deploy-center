@@ -33,6 +33,7 @@ run() { ( x_nightly_tests_main "$@" ) 2>&1; }
 expect "id: owner and repo in a-z, 0-9 and -" "$(nt_id Acme/My_Shop.web)" "nt-acme-my-shop-web"
 long="$(nt_id some-very-long-organisation-name/an-even-longer-repository-name)"
 expect "id: a long name stays a valid task id" "$( [[ "$long" =~ ^[a-z0-9][a-z0-9-]{0,39}$ ]] && echo ok)" "ok"
+expect "plan: acme/web-ui and acme/web_ui get different ids" "$(printf 'acme/web-ui\tmain\nacme/web_ui\tmain\nacme/x\tmain\n' | nt_plan 00:00-06:00 sonnet | jq -r '[.[].id] | (unique | length | tostring) + " " + (.[2])')" "3 nt-acme-x"
 expect "plan: four repos spread over 00:00-06:00" "$(printf 'a/a\tmain\nb/b\tmain\nc/c\tmain\nd/d\tmain\n' | nt_plan 00:00-06:00 sonnet | jq -c '[.[].at]')" '["00:00","01:30","03:00","04:30"]'
 expect "plan: a window over midnight wraps" "$(printf 'a/a\tmain\nb/b\tmain\n' | nt_plan 23:00-01:00 sonnet | jq -c '[.[].at]')" '["23:00","00:00"]'
 expect "plan: no repo, no task" "$(printf '' | nt_plan 00:00-06:00 sonnet)" "[]"

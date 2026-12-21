@@ -60,7 +60,9 @@ x_config_check_main() {
   fi
   out="$(cc_scan "$dir")"
   rows="$(printf '%s\n' "$out" | jq -Rnc '[inputs | select(length > 0) | split("\t") | {file: .[0], line: (.[1] | tonumber), message: .[2]}]')"
-  if [ "${json:-0}" = 1 ]; then jq -c '{findings: ., files: (map(.file) | unique | length)}' <<<"$rows"
+  local nfiles=0 hf
+  for hf in vercel.json render.yaml netlify.toml; do [ ! -f "$dir/$hf" ] || nfiles=$((nfiles + 1)); done
+  if [ "${json:-0}" = 1 ]; then jq -c --argjson n "$nfiles" '{findings: ., files: $n}' <<<"$rows"
   elif [ "$(jq length <<<"$rows")" = 0 ]; then echo "No cost trap found in the host config files. (Plain text checks: not a full review.)"
   else jq -r '.[] | "\(.file)\(if .line > 0 then ":\(.line)" else "" end)  \(.message)"' <<<"$rows"; echo "Nothing was changed."; fi
   [ "$(jq length <<<"$rows")" = 0 ]

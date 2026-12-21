@@ -518,6 +518,13 @@ netlify_deploy_json() {
     || die "$site has no build hook yet. Run: deploys netlify autodeploy-off $site"
   [ "$(echo "$hk" | jq '.rule == true')" = true ] \
     || die "$site is not deployable yet: the netlify.toml ignore rule was not found. Run: deploys netlify autodeploy-off $site"
+  # A preview of the production branch is a production build: the branch must be known and must differ from it.
+  if [ -n "$branch" ]; then
+    local prodbr
+    prodbr="$(netlify_call GET "/sites/$id" 2>/dev/null | jq -r '.build_settings.repo_branch // empty' 2>/dev/null)" || prodbr=""
+    [ -n "$prodbr" ] || die "Netlify: the production branch of $site could not be read, so a preview of \"$branch\" is not started"
+    [ "$prodbr" != "$branch" ] || die "Netlify: \"$branch\" is the production branch of $site: that is a production deploy, not a preview"
+  fi
   # "Lock publishing" in Netlify: the build runs, but the live site keeps the old one. Say so
   # before starting; a read that fails is no reason to stop the deploy.
   if netlify_call GET "/sites/$id" 2>/dev/null | jq -e '.published_deploy.locked == true' >/dev/null 2>&1; then
@@ -530,6 +537,7 @@ netlify_deploy_json() {
   before="$(echo "$before" | jq -ce '[.[].id]' 2>/dev/null)" || { rm -f "$lock"; die "Netlify: the deploys of $site came back without a list"; }
   hurl="$(echo "$hk" | jq -r '.url')"
   # clear_cache=true: the build hook starts the build without the cached dependencies.
+  case "$hurl" in *\?*) sep="&" ;; esac
   if [ -n "$nocache" ]; then hurl="$hurl${sep}clear_cache=true"; sep="&"; fi
   if [ -n "$enc" ]; then hurl="$hurl${sep}trigger_branch=$enc&trigger_title=deploy-center"; fi
   start_post netlify_call POST "$hurl" '{"source":"deploy-center"}' >/dev/null \

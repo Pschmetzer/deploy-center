@@ -15,7 +15,8 @@ iac_rows() {  # stdin: the project list JSON; $1..: names. {platform, name, auto
   jq -c --argjson n "$(printf '%s\n' "$@" | jq -Rnc '[inputs | select(length > 0)]')" '
     [ .[] | select(($n | length) == 0 or (.name as $x | .platform as $p | $n | index($x) or index("\($p):\($x)")))
       | {platform, name, auto: .auto}
-      | . + (if .platform == "vercel" then {file: "vercel.json", lines: ["{", "  \"git\": { \"deploymentEnabled\": false }", "}"]}
+      | . + (if .auto != false then {file: (if .platform == "vercel" then "vercel.json" elif .platform == "render" then "render.yaml" else null end), lines: []}
+             elif .platform == "vercel" then {file: "vercel.json", lines: ["{", "  \"git\": { \"deploymentEnabled\": false }", "}"]}
              elif .platform == "render" then {file: "render.yaml", lines: ["autoDeployTrigger: off"]}
              else {file: null, lines: []} end) ]'
 }

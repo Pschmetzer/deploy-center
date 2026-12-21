@@ -128,12 +128,12 @@ deno_deployments() {  # deno_deployments <project id> [n]: newest first (20 unle
   printf '%s' "$out" | jq -c 'sort_by(.createdAt // "") | reverse'
 }
 
-# deno_deployments_prod <project>: the newest 20, or the newest 100 when those 20 are all of other
-# branches (previews), so a busy preview branch does not hide production.
+# deno_deployments_prod <project>: the newest 20, or the newest 100 when those 20 hold fewer than two successful
+# deployments of the production branch (previews crowd it out), so a busy preview branch does not hide production.
 deno_deployments_prod() {
   local ds
   ds="$(deno_deployments "$1")" || return 1
-  if [ "$(printf '%s' "$ds" | jq --argjson br "$(deno_branches)" --arg p "$1" "$DENO_JQ"'length >= 20 and (prod($br[$p]) | length) == 0' 2>/dev/null)" = true ]; then
+  if [ "$(printf '%s' "$ds" | jq --argjson br "$(deno_branches)" --arg p "$1" "$DENO_JQ"'length >= 20 and ([prod($br[$p])[] | select(.status == "success")] | length) < 2' 2>/dev/null)" = true ]; then
     ds="$(deno_deployments "$1" 100)" || return 1
   fi
   printf '%s' "$ds"
@@ -235,6 +235,10 @@ deno_rollback() {
     local pid; pid="$(deno_deployments "$p" | jq -r '.[0].projectId // empty')" || pid=""
     [ -n "$pid" ] || die "Deno Deploy: could not tell which project $p is, so deployment $id was not checked; nothing was started"
     [ "$(printf '%s' "$out" | jq -r '.projectId // empty')" = "$pid" ] || die "Deno Deploy: deployment $id does not belong to $p"
+    # And it must be one of the production branch's deployments, never a preview branch's.
+    local pds; pds="$(deno_deployments_prod "$p")" || die "Deno Deploy: could not read the deployments of $p"
+    [ "$(printf '%s' "$pds" | jq --argjson br "$(deno_branches)" --arg p "$p" --arg id "$id" "$DENO_JQ"'prod($br[$p]) | any(.id == $id)' 2>/dev/null)" = true ] \
+      || die "Deno Deploy: deployment $id is not a deployment of the production branch of $p (or is too old to check); nothing was started"
   fi
   deno_valid_id "$id" || die "Deno Deploy: odd deployment id \"$id\""
   if declare -F start_lock >/dev/null; then lock="$(start_lock "deno-$p")" || exit 1; fi

@@ -61,7 +61,8 @@ extension PhoneStore {
     func passGate(_ p: PhoneProject, _ kind: Policy.Kind, sha: String?, count: Int = 1, message: String? = nil,
                   quiet: Bool = false) async -> DeployGate.Outcome? {
         let o = await gate(p, kind, sha: sha, count: count, message: message)
-        let at = Date(), by = GateCache.login?.login
+        let current = token(.github) ?? ""
+        let at = Date(), by = GateCache.login.flatMap { !current.isEmpty && $0.token == current ? $0.login : nil }
         gateLocks[p.key] = o.allowed ? nil : o
         if o.allowed {
             if let e = DeployGate.approvalEntry(o, project: p.shownName, platform: p.provider.rawValue, by: by, at: at) { AuditTrail.record(e) }

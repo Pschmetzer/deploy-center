@@ -17,12 +17,13 @@
 
 # cim_runs <owner/repo> <since YYYY-MM-DD>: the runs since then, shortened, as one JSON list; nothing when unreadable.
 cim_runs() {
-  local page=1 out="[]" got n cut=1
+  local page=1 out="[]" got n cut=1 cutoff="${3:-0}"
   while [ "$page" -le 10 ]; do   # GitHub lists at most 1000 runs of a filtered search
     got="$(gh api "repos/$1/actions/runs?created=%3E%3D$2&per_page=100&page=$page" 2>/dev/null)" || { [ "$page" -gt 1 ] && break; return 0; }
     got="$(jq -c '[.workflow_runs[]? | {id, name: (.name // "?"), conclusion, started: (.run_started_at // .created_at), updated: .updated_at, event}]' <<<"$got" 2>/dev/null)" || break
-    out="$(jq -c --argjson g "$got" '. + $g' <<<"$out")"
     n="$(jq length <<<"$got")"
+    got="$(jq -c --argjson c "$cutoff" '[.[] | select(((.started // "") | sub("\\.[0-9]+"; "") | try fromdateiso8601 catch 0) >= $c)]' <<<"$got")"
+    out="$(jq -c --argjson g "$got" '. + $g' <<<"$out")"
     [ "$n" -eq 100 ] || { cut=0; break; }
     page=$((page + 1))
   done
@@ -115,7 +116,7 @@ x_ci_minutes_main() {
   fi
   while IFS=$'\x1f' read -r r ps; do
     [ -n "$r" ] || continue
-    runs="$(cim_runs "$r" "$since")"; [ -n "$runs" ] || runs="null"
+    runs="$(cim_runs "$r" "$since" "$((now - days * 86400))")"; [ -n "$runs" ] || runs="null"
     rows="$(jq -c --arg r "$r" --argjson ps "$ps" --argjson runs "$runs" '. + [{repo: $r, projects: $ps, runs: $runs}]' <<<"$rows")"
   done < <(jq -r '.[] | [.repo, (.projects | tojson)] | join("\u001f")' <<<"$all")
   if [ -n "$price" ]; then   # the OS of each workflow: at most 30 calls, the most expensive workflows first

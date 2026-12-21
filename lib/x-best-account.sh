@@ -14,8 +14,9 @@ bestacct_pick() {
   jq -c '
     [.[] | {name, active: (.active == true), ready,
             freePct: (if .usage.week == null then null else ((1 - .usage.week) * 100 | floor | if . < 0 then 0 else . end) end),
+            freeRaw: (if .usage.week == null then null else ((1 - .usage.week) * 100 | if . < 0 then 0 else . end) end),
             resetsAt: (.usage.resetsAt // null)}] as $a
-    | ([$a[] | select(.ready)] | sort_by([-(.freePct // -1), (.resetsAt // 1e12)])) as $r
+    | ([$a[] | select(.ready)] | sort_by([-(.freeRaw // -1), (.resetsAt // 1e12)])) as $r
     | {best: ($r[0].name // null), accounts: ($a | sort_by([(.ready | not), -(.freePct // -1)]))}'
 }
 

@@ -212,6 +212,12 @@ enum ApprovalFetch {
 
     /// Who approved <sha> of <repo>, counted as the CLI counts (only people who may push, one each), and who asks for
     /// changes. <me>: the login of this phone's token; its own reviews and labels never count.
+    /// The titles of the pull requests of a commit, for the ticket check alone (empty when they cannot be read).
+    static func pullTitles(_ s: ApprovalSource, repo: String, sha: String) async -> [String] {
+        guard case .ok(let any) = await s.commitPulls(repo: repo, sha: sha), let found = pulls(any) else { return [] }
+        return found.map(\.title).filter { !$0.isEmpty }
+    }
+
     static func read(_ s: ApprovalSource, repo: String, sha: String?, me: String?, rules r: TeamRules.Rules) async -> Result {
         guard s.hasToken else { return .failed(.noToken) }
         guard let sha, !sha.isEmpty else { return .failed(.noCommit) }

@@ -15,4 +15,7 @@ o='{"project":"shop","outages":[{"seconds":60},{"seconds":60}]}'
 expect "120 s in a week is 99.98 %" "$(lib badge_from "$o" 7 | jq -c '[.percent, .outages, .label]')" '[99.98,2,"99.98 %"]'
 expect "no outage is 100 %" "$(lib badge_from '{"project":"shop","outages":[]}' 7 | jq -r .label)" '100 %'
 expect "longer down than the window stays at 0 %" "$(lib badge_from '{"project":"shop","outages":[{"seconds":99999999}]}' 1 | jq -r .percent)" 0
+j='{"at":"2026-01-01T00:00:00Z","platform":"vercel","name":"shop","result":"failed","detail":"x"}'
+expect "a failure before the window with no deploy since counts for the whole window" "$(lib badge_outages 1767916800 7 shop <<<"$j" | jq -c '[.outages[].seconds]')" '[604800]'
+expect "another project is not counted" "$(lib badge_outages 1767916800 7 other <<<"$j" | jq -c '.outages')" '[]'
 exit "$fails"

@@ -108,9 +108,10 @@ sim_ensure() {
 }
 
 sim_test() {
-  local repo="$1" st udid out app rc=0
+  local repo="$1" yes="${2:-0}" st udid out app rc=0
   [ -n "$repo" ] || repo="$(git rev-parse --show-toplevel 2>/dev/null)" || repo=""
   [ -n "$repo" ] && [ -x "$repo/ios/test.sh" ] || die "Not in the repository of the iOS app (ios/test.sh): run it there, or pass --repo <dir>."
+  [ "$yes" = 1 ] || die "deploys sim test builds the iOS app and runs it in the simulator: add --yes to confirm."
   "$SELF" perf status 2>/dev/null | head -n 1 | grep -q "GREEN" || die "The Mac is not green (deploys perf status): no iOS test run now."
   st="$(sim_read)"
   [ "$(jq -r .problem <<<"$st")" = none ] || die "$(sim_print <<<"$st" | tail -n 1)"
@@ -145,7 +146,7 @@ x_sim_main() {
   case "$sub" in
     status) if [ "${json:-0}" = 1 ]; then sim_read | jq .; else sim_read | sim_print; fi ;;
     ensure) sim_ensure "$yes" "$ipad" ;;
-    test) sim_test "$repo" ;;
+    test) sim_test "$repo" "$yes" ;;
     *) die_usage "Usage: deploys sim status|ensure|test [--json] [--yes] [--ipad] [--repo <dir>]" ;;
   esac
 }

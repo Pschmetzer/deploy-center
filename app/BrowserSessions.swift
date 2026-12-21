@@ -11,6 +11,7 @@ struct BrowserSessionsPanel: View {
     @ObservedObject var local = SessionControlStore.shared
     @State private var rows: [CloudCleanerRow] = []
     @State private var loading = false
+    @State private var loadToken = 0
     @State private var cloudNote: String?
     @State private var drafts: [String: String] = [:]
 
@@ -43,6 +44,8 @@ struct BrowserSessionsPanel: View {
             .padding(10)
         }
         .task { await local.refresh() }
+        // Another account is another list: nothing of the old one stays, and a scan still running for it is dropped.
+        .onChange(of: account) { _, _ in loadToken += 1; rows = []; cloudNote = nil; loading = false }
     }
 
     private func cloudRow(_ r: CloudCleanerRow) -> some View {
@@ -90,8 +93,13 @@ struct BrowserSessionsPanel: View {
         guard let account else {
             cloudNote = L("Sign in once: open “Claude Code” above.", "Einmal anmelden: oben „Claude Code“ öffnen."); return
         }
-        loading = true; defer { loading = false }
-        guard let scan = await cleaner.scanOnly(account) else {
+        loadToken += 1; let token = loadToken
+        rows = []
+        loading = true
+        let scan = await cleaner.scanOnly(account)
+        guard token == loadToken else { return }   // another account or a newer load took over
+        loading = false
+        guard let scan else {
             cloudNote = cleaner.state.accounts[account]?.lastError ?? L("The list could not be read.", "Die Liste ließ sich nicht lesen."); return
         }
         rows = scan.rows

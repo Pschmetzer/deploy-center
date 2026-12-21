@@ -247,6 +247,9 @@ reset
 out="$(netlify_deploy_json shop --preview --branch feature/new-nav 2>&1)"; rc=$?
 expect "deploy --preview --branch: exit 0" "$rc" 0
 expect "deploy --preview --branch: the hook gets trigger_branch" "$(calls 'curl POST https://api.netlify.com/build_hooks/hook-shop.trigger_branch=feature%2Fnew-nav&trigger_title=deploy-center')" 1
+out="$(netlify_deploy_json shop --preview --branch main 2>&1)"; rc=$?
+expect "deploy --preview --branch <production branch>: refused" "$rc" 1
+has "deploy --preview --branch <production branch>: says so" "$out" "production branch"
 out="$(netlify_deploy_json shop --preview --branch 'a&b' 2>&1)"; rc=$?
 expect "deploy --preview --branch: a branch with & is refused" "$rc" 1
 out="$(netlify_deploy_json shop --branch dev 2>&1)"; rc=$?

@@ -141,7 +141,11 @@ enum Accounts {
         guard renameProblem(host: host, from: from, to: to, d) == nil, let l = cleanLabel(to) else { return false }
         if l == from { return true }
         guard let k = secrets.read(service: service(host), account: from), secrets.write(k, service: service(host), account: l) else { return false }
-        secrets.delete(service: service(host), account: from)
+        // The old entry stays the account's key when it cannot be removed: the new copy goes again, the list is unchanged.
+        guard secrets.delete(service: service(host), account: from) else {
+            _ = secrets.delete(service: service(host), account: l)
+            return false
+        }
         d.set(names(host, d).map { $0 == from ? l : $0 }, forKey: namesKey(host))
         if active(host, d) == from { d.set(l, forKey: activeKey(host)) }
         if stale(host, d) == from { d.set(l, forKey: staleKey(host)) }

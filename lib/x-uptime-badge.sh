@@ -16,6 +16,21 @@ badge_from() {
     | {project, days: $d, outages: (.outages | length), downSeconds: ([$s, $w] | min), percent: $p, label: "\($p) %"})' <<<"$1"
 }
 
+# badge_outages <now> <days> <project>: stdin the whole journal. Like outages_from, but the spans are built from ALL the
+# entries (a failure before the window still holds the project down at its start) and clipped to the window.
+badge_outages() {
+  jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" "$INSIGHTS_JQ"'
+    ($now - $days * 86400) as $since
+    | [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t <= $now)
+        | select(started or .result == "failed") | select(((.name // "") | tostring) == $project) ]
+    | group_by([(.platform // ""), (.name // "")])
+    | map(sort_by(.t) | outage_spans as $r
+        | ($r.done + (if $r.open == null then [] else [{from: $r.open, to: null}] end))[]
+        | {from: ([.from, $since] | max), to: ([(.to // $now), $now] | min)}
+        | select(.to > .from) | {seconds: (.to - .from)})
+    | {project: $project, outages: .}'
+}
+
 x_uptime_badge_main() {
   local usage="Usage: deploys uptime-badge <project> [--days 7] [--json]" p="" days=7 jf now o out
   while [ "$#" -gt 0 ]; do
@@ -30,7 +45,7 @@ x_uptime_badge_main() {
   [ -n "$p" ] || die_usage "$usage"
   safe_name "$p"
   jf="$(journal_file)"; now="$(date +%s)"
-  if [ -s "$jf" ]; then o="$(outages_from "$now" "$days" "$p" 10000 < "$jf")"; else o="$(outages_from "$now" "$days" "$p" 10000 < /dev/null)"; fi
+  if [ -s "$jf" ]; then o="$(badge_outages "$now" "$days" "$p" < "$jf")"; else o="$(badge_outages "$now" "$days" "$p" < /dev/null)"; fi
   out="$(badge_from "$o" "$days")" || die "The journal could not be read."
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"
   else jq -r '"\(.project): \(.label) in \(.days) day(s), \(.outages) outage(s), \(.downSeconds) s with a failed deploy open (deploys, not a site probe)"' <<<"$out"; fi

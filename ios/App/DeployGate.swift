@@ -38,6 +38,8 @@ enum DeployGate {
         var login: String? = nil
         /// What GitHub said about the approvals; nil: not asked (none needed).
         var approvals: ApprovalFetch.Result? = nil
+        /// Pull request titles read for the ticket check alone, when no approvals are needed.
+        var titles: [String] = []
         /// The commit message, for requireTicket (the pull request titles come with `approvals`).
         var message = ""
         var count = 1
@@ -91,7 +93,7 @@ enum DeployGate {
         c.approvals = i.approvals?.answer
         c.changesRequested = i.approvals?.changesRequested ?? []
         c.passcode = i.passcode; c.auditUnwritable = i.auditUnwritable
-        c.ticketText = ([i.message] + (i.approvals?.titles ?? [])).joined(separator: "\n")
+        c.ticketText = ([i.message] + (i.approvals?.titles ?? i.titles)).joined(separator: "\n")
         c.count = i.count; c.now = i.now; c.local = i.local; c.failed = failed
         return c
     }
@@ -186,6 +188,8 @@ enum DeployGate {
             } else {
                 i.approvals = .failed(s.hasToken ? .unreadable("no GitHub repository is known for \(i.project)") : .noToken)
             }
+        } else if rules(i).extras.requireTicket, !Policy.hasTicket(i.message), s.hasToken, let repo, let sha = i.sha, !sha.isEmpty {
+            i.titles = await ApprovalFetch.pullTitles(s, repo: repo, sha: sha)
         }
         return decide(i)
     }

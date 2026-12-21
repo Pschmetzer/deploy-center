@@ -27,7 +27,7 @@ x_traffic_main() {
   team="$(vercel_team)" || return 1
   args=(vercel.analytics.page_view.count --project "$p" --environment production); [ -z "$team" ] || args+=(--scope "$team")
   now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
-  len=$((now - at)); [ "$len" -ge 3600 ] || len=3600
+  len=$((now - at)); [ "$len" -ge 1 ] || len=1   # the time before is exactly as long as the time since
   iso() { jq -rn --argjson t "$1" '$t | todate'; }
   echo "Page views of $p since the live deploy ($(jq -rn --argjson t "$at" '$t | strflocaltime("%Y-%m-%d %H:%M")')):"
   vercel_run metrics "${args[@]}" --since "$(iso "$at")" --until "$(iso "$now")" || die "Vercel: no page views for $p (is Web Analytics on?)"

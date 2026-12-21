@@ -24,8 +24,10 @@ x_route_check_main() {
   d="${d#https://}"; d="${d%/}"
   [[ "$d" =~ ^[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || die_usage "$usage"
   f="$CONFIG_DIR/route-check.json"
-  all="$(jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null)" || all=""
-  [ -n "$all" ] || all="{}"
+  # A missing or empty file is no baselines yet; one that cannot be read or is no JSON object stays untouched.
+  if [ -s "$f" ]; then
+    all="$(jq -ce 'select(type == "object")' "$f" 2>/dev/null)" && [ -n "$all" ] || die "Cannot read $f (unreadable or not valid JSON): fix or remove it first; nothing was changed."
+  else all="{}"; fi
   [ "$save" = 1 ] || jq -e --arg d "$d" 'has($d)' <<<"$all" >/dev/null || die "Nothing saved for $d. Before the deploy: deploys route-check $d --save"
   if [ "${#paths[@]}" = 0 ]; then
     while IFS= read -r p; do paths+=("$p"); done < <(jq -r --arg d "$d" '.[$d].routes // {"/":0,"/robots.txt":0,"/sitemap.xml":0} | keys_unsorted[]' <<<"$all")
