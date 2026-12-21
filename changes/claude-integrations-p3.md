@@ -1,0 +1,1 @@
+- MCP shared server: at the session limit the session idle the longest is closed instead of refusing the new client with 429, and an invalid `DEPLOYS_MCP_MAX_SESSIONS` falls back to 64.
