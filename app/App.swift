@@ -847,7 +847,7 @@ struct DeployCenterApp: App {
                 Button(L("Claude Browser", "Claude-Browser")) { ClaudeBrowser.shared.open() }
                 Button(L("Browser with Claude and ChatGPT", "Browser mit Claude und ChatGPT")) { AppBrowser.shared.open() }
                 Button(L("Open failed builds", "Fehlgeschlagene Builds öffnen")) { AppBrowser.shared.open(); Task { await AppBrowser.shared.openFailedBuilds() } }
-                Button(L("Video Editor …", "Video-Editor …")) { if let p = VideoProject.pick() { openWindow(id: "video", value: p) } }
+                Button(L("Video Editor …", "Video-Editor …")) { openWindow(id: "video") }.keyboardShortcut("v", modifiers: [.command, .control])
             }
             CommandGroup(after: .appInfo) {
                 if let since = updates.waitingSince {
@@ -1084,6 +1084,7 @@ struct MenuBarContent: View {
         if localSessionsIndicator { SessionFlowMenuSection() }
         if localSessionsIndicator { SessionControlMenuSection() }
         Button(L("Agents …", "Agents …")) { openWindow(id: "agents"); NSApp.activate(ignoringOtherApps: true) }
+        Button(L("Video Editor …", "Video-Editor …")) { openWindow(id: "video"); NSApp.activate(ignoringOtherApps: true) }
         StrandedMenuSection()
         PRsMenuSection()
         AppleSetupMenuSection()

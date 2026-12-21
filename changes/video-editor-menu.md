@@ -1,0 +1,1 @@
+- The video editor has a button of its own in the main window ("Video"), an entry in the menu bar and ⌃⌘V. Its start page begins a cut from your videos and pictures or goes on with a recent one. New in the editor: add clips (or drop them in), duplicate, "Start here" and "End here", format, music, pictures in the preview, undo, and a question before unsaved changes are lost.
