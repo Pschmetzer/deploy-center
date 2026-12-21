@@ -20,7 +20,7 @@ cih_runs() {
   e="$(jq -rn --arg s "$def" '$s | @uri')"
   while [ "$page" -le 3 ]; do
     got="$(gh api "repos/$1/actions/runs?branch=$e&created=%3E%3D$2&per_page=100&page=$page" 2>/dev/null)" || { [ "$page" -gt 1 ] || return 0; partial=true; break; }
-    got="$(jq -c '[.workflow_runs[]? | {name: (.name // "?"), status, conclusion, sha: .head_sha, at: (.run_started_at // .created_at), url: .html_url}]' <<<"$got" 2>/dev/null)" || { [ "$page" -gt 1 ] || return 0; partial=true; break; }
+    got="$(jq -c '[.workflow_runs[]? | {name: (.name // "?"), wid: .workflow_id, status, conclusion, sha: .head_sha, at: (.run_started_at // .created_at), url: .html_url}]' <<<"$got" 2>/dev/null)" || { [ "$page" -gt 1 ] || return 0; partial=true; break; }
     out="$(jq -c --argjson g "$got" '. + $g' <<<"$out")"
     [ "$(jq length <<<"$got")" -eq 100 ] || break
     page=$((page + 1))
@@ -36,7 +36,7 @@ cih_from() {
     def bad: .conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "startup_failure";
     def finished: .status == "completed" and (.conclusion == "success" or bad);
     [ .[] | select(.unreadable | not) | . as $r
-      | [ .runs | group_by(.name)[] | (map(select(finished)) | sort_by(.at)) as $f
+      | [ .runs | map(select(((.at | t) as $a | $a == null or $a >= $now - $days * 86400))) | group_by(.wid // .name)[] | (map(select(finished)) | sort_by(.at)) as $f
           | select(($f | length) > 0)
           | ($f | last) as $last
           | ([$f | to_entries[] | select(.value | bad | not) | .key] | last) as $lastok

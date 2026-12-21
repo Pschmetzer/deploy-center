@@ -77,7 +77,8 @@ perf_mcp_usage() {
     [ "$old" = 0 ] || proj="$(awk -F'\t' -v f="$f" '$1 == f { print $6; exit }' "$cache.old")"
     [ -n "$proj" ] || proj="$(grep -m1 -oE '"cwd":"[^"]*"' "$f" 2>/dev/null | sed -E 's/^"cwd":"//; s/"$//; s#/\.claude/worktrees/.*##; s#.*/##')"
     [ -n "$proj" ] || proj="?"
-    line="$( { if [ "$old" -gt 0 ]; then tail -c +"$((old + 1))" "$f"; else cat "$f"; fi; } 2>/dev/null \
+    # Only the bytes up to the size measured above (sz is what the cache records), so growth meanwhile is read next time.
+    line="$( { if [ "$old" -gt 0 ]; then tail -c +"$((old + 1))" "$f" | head -c "$((sz - old))"; else head -c "$sz" "$f"; fi; } 2>/dev/null \
       | nice -n 19 grep -oE '"type":"tool_use","id":"[^"]*","name":"mcp__[A-Za-z0-9_.-]+' | sed -E 's/.*"name":"mcp__//; s/__.*//' | sort | uniq -c)"
     # new counts plus the ones kept for this file (only when it was read from the old size on)
     { [ "$old" = 0 ] || awk -F'\t' -v f="$f" '$1 == f && $4 != "-" { print $5 " " $4 }' "$cache.old"
