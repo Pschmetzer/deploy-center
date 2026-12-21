@@ -3261,7 +3261,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Mac-Pille zusätzlich mit Last und RAM-Druck.
 - "Builds, 7 days $7.11" ist abgeschnitten. Betrag fest anzeigen, Text kürzen. [erledigt: Betrag `fixedSize`, Text `lineLimit(1)` in `MainWindow.swift`]
 - Fußzeile (Wochenlimit, Opus-Sparmodus, Anzahl Rückfragen) auf zwei Zeilen verteilen oder in ein Detail-Popover legen.
-- "More · 3 errors": beim Hover die drei Fehler als Liste zeigen.
+- "More · 3 errors": beim Hover die drei Fehler als Liste zeigen. Status: erledigt (schon auf main: `HeaderRules.failureList` im Tooltip von "More") [dc-task:0777732713]
 - Abstand zwischen "Tick the projects …" und "as of 10:42 PM" fehlt.
 - Stand-Zeit gelb färben, wenn sie älter als 5 Minuten ist.
 - Zwei Spar-Zahlen mit unterschiedlicher Definition untereinander (oben gesamt, unten "seit 9. Nov."): eine Definition, ein Ort.
@@ -3278,14 +3278,14 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Verwandte Projekte (Frontend und Backend desselben Produkts) verknüpfen und gemeinsam deployen.
 - Auswahl und Anhaken optisch trennen: Die blaue Auswahlzeile verdeckt das Kästchen.
 - Info-Knopf (i) bei Zeilen mit Warnung orange füllen.
-- "Live" mit Zeit: "Live seit 22:31".
+- "Live" mit Zeit: "Live seit 22:31". Status: erledigt (schon auf main: `RowHints.liveText` in `app/RowHints.swift`) [dc-task:0915030944]
 - Domain in der Zeile: Klick öffnet, Rechtsklick kopiert.
 - Filter-Chips mit Mehrfachauswahl und als Ansicht speicherbar.
 - Chip "Risiko": Migration plus große Warteschlange.
 - Suche mit Autovervollständigung für `is:`, `platform:`, `group:`.
 - Sortierung "Risiko" (Migration, Alter, PR-Zahl) neben "Waiting first".
 - Eigene Gruppen per Drag & Drop statt nur nach GitHub-Organisation.
-- "Speed N open · N merged/h": zeigen, wie viele an Konflikten oder Fehlern hängen.
+- "Speed N open · N merged/h": zeigen, wie viele an Konflikten oder Fehlern hängen. Status: erledigt (schon auf main: `SpeedText.badge`, "· N hängen") [dc-task:3956660558]
 - Klick auf "N open" öffnet die PR-Liste mit Alter, Konflikt-Status und "Jetzt mergen".
 - Merge-Rate je Stunde als Sparkline, Warnung unter 3/h.
 - "AI windows" und "Code checks" mit Zähler. Status: erledigt (schon auf main: Zähler in `MainWindow.swift` und `CodexScan.swift`) [dc-task:0268334903]
