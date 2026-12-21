@@ -79,6 +79,7 @@ diff-check
 digest
 disk
 dns-check
+dns-watch
 doctor
 domains
 domains-expiry
