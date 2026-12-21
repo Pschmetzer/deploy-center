@@ -3,20 +3,22 @@
 # which projects spend it, and a warning before or as soon as one runs dry.
 #
 #   deploys balances [list] [--json]      every account: amount, as of when, expiry, projects, state
-#   deploys balances set <id> [...]       add or change one: --service --account --amount --currency --low --expires --url --projects
+#   deploys balances set <id> [...]       add or change one: --service --account --amount --currency --low --expires --url --projects --read
 #   deploys balances remove <id>          take one off the list (nothing changes at the service)
 #   deploys balances open <id>            its billing page in Chrome: YOU sign in and top up there
 #   deploys balances scan [--json]        finds the services your Vercel projects use (variable NAMES only), then checks the logs
 #   deploys balances watch                asks the production logs for "out of credit" answers; notifies when something is new (exit 1)
 #   deploys balances schedule on|off|status   runs watch every hour
+#   deploys balances key <id> <project>   the key of that account, from stdin, into the project's production variable at Vercel
 #
-# Most services offer no way to ask for the balance with a normal key, so an amount is what was entered, with its date. That
+# Most services offer no way to ask for the balance with a normal key, so an amount is what was entered (--amount) or what the
+# app read on the billing page you are signed in to (--read, app/BalanceConnect.swift), with its date. That
 # a service refuses for lack of credit is seen in the logs: this needs no key and names the project it happened in.
 # Files: ${CONFIG_DIR}/balances.json (the accounts), ${CONFIG_DIR}/balances-state.json (hits, last check, last warning).
 # No secret in either. States: empty, expired, low, expiring, unknown (no amount entered), old (entered over 14 days ago), ok.
-# Tests: DEPLOYS_BALANCES_FIXTURE (<project>.env variable names, <project>.log log lines). Sourced by deploys; uses CONFIG_DIR,
-# die, die_usage, atomic_write, json_keep, table, job_on, job_off, af_notify, vercel_env_names, vercel_run, vercel_team.
-# x-command: balances | prepaid credit per service account, the projects that spend it, a warning when it runs out | deploys balances [list|scan|watch] [--json] | set <id> [--service <s>] [--account <a>] [--amount <n>] [--currency <c>] [--low <n>] [--expires <date>] [--url <u>] [--projects <a,b>] | open|remove <id> | schedule on|off|status
+# Tests: DEPLOYS_BALANCES_FIXTURE (<project>.env variable names, <project>.log log lines, key.answer, <project>.key what was stored). Sourced by deploys; uses CONFIG_DIR,
+# die, die_usage, atomic_write, json_keep, table, job_on, job_off, af_notify, vercel_env_names, vercel_run, vercel_team, ai_http, require_write.
+# x-command: balances | prepaid credit per service account, the projects that spend it, a warning when it runs out | deploys balances [list|scan|watch] [--json] | set <id> [--service <s>] [--account <a>] [--amount <n>] [--currency <c>] [--low <n>] [--expires <date>] [--url <u>] [--projects <a,b>] | open|remove <id> | key <id> <project> | schedule on|off|status
 
 # service, label, variable names that mean "used here", what the service answers without credit, billing page
 BALANCES_SERVICES='[
@@ -32,15 +34,15 @@ balances_state() { echo "$CONFIG_DIR/balances-state.json"; }
 balances_read() { if [ -s "$(balances_file)" ]; then json_keep "$(balances_file)" 'type == "array"'; cat "$(balances_file)"; else echo '[]'; fi; }
 balances_state_read() { if [ -s "$(balances_state)" ]; then json_keep "$(balances_state)"; cat "$(balances_state)"; else echo '{}'; fi; }
 
-balances_rows() {  # the accounts with .state, .hits (projects refused since the amount was entered: a new amount ends it) and .checked
+balances_rows() {  # the accounts with .state, .hits (projects refused since the amount was entered or rose, or the project got its key) and .checked
   local rows st; rows="$(balances_read)" || return 1; st="$(balances_state_read)" || return 1
   jq -c --argjson st "$st" --argjson svc "$BALANCES_SERVICES" --argjson now "${DEPLOYS_NOW:-$(date +%s)}" '
     ($now | strftime("%Y-%m-%d")) as $today | (($now + 7 * 86400) | strftime("%Y-%m-%d")) as $soon
     | ["empty", "expired", "low", "expiring", "unknown", "old", "ok"] as $order
-    | map(. as $r | (.seen // 0) as $seen
+    | map(. as $r | (.seen // 0) as $seen | (.entered // $seen) as $since
       | .label = (([$svc[] | select(.id == $r.service) | .label][0]) // .service)
       | .projects = (.projects // []) | .currency = (.currency // "USD") | .low = (.low // 10) | .checked = ($st.checked // null)
-      | .hits = [.projects[] | . as $p | ($st.hits["\($p):\($r.service)"] // 0) as $h | select($h > $seen) | $p]
+      | .hits = [.projects[] | . as $p | ($st.hits["\($p):\($r.service)"] // 0) as $h | select($h > ([$since, $st.keyed["\($p):\($r.service)"] // 0] | max)) | $p]
       | .state = (if (.hits | length) > 0 or .amount == 0 then "empty"
           elif .amount == null then "unknown"
           elif .expires != null and .expires < $today then "expired"
@@ -112,7 +114,9 @@ balances_set() {  # <id> <option> <value> ...
     k="${1#--}"; [ $# -ge 2 ] || die_usage "--$k needs a value"; v="$2"; shift 2
     case "$k" in
       amount|low) [[ "$v" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die_usage "--$k needs a number such as 12.50"
-        patch="$(jq -c --arg k "$k" --arg v "$v" --argjson n "${DEPLOYS_NOW:-$(date +%s)}" '.[$k] = ($v | tonumber) | if $k == "amount" then .seen = $n else . end' <<<"$patch")" ;;
+        patch="$(jq -c --arg k "$k" --arg v "$v" --argjson n "${DEPLOYS_NOW:-$(date +%s)}" '.[$k] = ($v | tonumber) | if $k == "amount" then .seen = $n | .entered = $n else . end' <<<"$patch")" ;;
+      read) [[ "$v" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die_usage "--read needs a number such as 12.50"
+        patch="$(jq -c --arg v "$v" --argjson n "${DEPLOYS_NOW:-$(date +%s)}" '.amount = ($v | tonumber) | .seen = $n | .read = true' <<<"$patch")" ;;
       expires) case "$v" in none) v="" ;; [0-9][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]) ;; *) die_usage "--expires needs a date such as 2027-01-31, or none" ;; esac
         patch="$(jq -c --arg v "$v" '.expires = (if $v == "" then null else $v end)' <<<"$patch")" ;;
       currency) [[ "$v" =~ ^[A-Z]{3}$ ]] || die_usage "--currency needs a code such as USD or EUR"; patch="$(jq -c --arg v "$v" '.currency = $v' <<<"$patch")" ;;
@@ -124,11 +128,57 @@ balances_set() {  # <id> <option> <value> ...
   done
   rows="$(balances_read)" || return 1
   # A project spends from one account per service: named here, it leaves the others. An "-unassigned" row left without a project goes.
+  # An amount read by the app ends a refusal only when it rose: the page is read every hour, and the same number is no top-up.
   jq -c --arg id "$id" --argjson p "$patch" --argjson svc "$BALANCES_SERVICES" '. as $all
-    | ((([$all[] | select(.id == $id)][0]) // {id: $id, service: ($id | split("-")[0])}) + $p) as $n
+    | (([$all[] | select(.id == $id)][0]) // {id: $id, service: ($id | split("-")[0])}) as $old
+    | ($old + ($p | del(.read)) | if $p.read then .entered = (if .amount > ($old.amount // 0) then .seen else ($old.entered // $old.seen // .seen) end) else . end) as $n
     | ($n | .url = (.url // ([$svc[] | select(.id == $n.service) | .url][0]))) as $new
     | [$all[] | select(.id != $id) | if .service == $new.service then .projects = ((.projects // []) - ($new.projects // [])) else . end
         | select((.id | endswith("-unassigned") | not) or (.projects | length) > 0)] + [$new]' <<<"$rows" | atomic_write "$(balances_file)"
+}
+
+balances_key_ask() {  # <key>: "<code>\t<body>" of the smallest question there is; only that shows whether the account has credit
+  if [ -n "${DEPLOYS_BALANCES_FIXTURE:-}" ]; then cat "$DEPLOYS_BALANCES_FIXTURE/key.answer"; return; fi
+  # shellcheck disable=SC2034  # read by ai_key
+  local DEPLOYS_ANTHROPIC_API_KEY="$1" body; body="$(mktemp)" || return 1
+  jq -nc --arg m "$AI_DEFAULT_MODEL" '{model: $m, max_tokens: 1, messages: [{role: "user", content: "Hi"}]}' > "$body"
+  ai_http POST /messages "$body"; rm -f "$body"
+}
+balances_key_put() {  # <project> <variable> <secret 0|1>, the key on stdin
+  if [ -n "${DEPLOYS_BALANCES_FIXTURE:-}" ]; then { printf '%s %s ' "$2" "$3"; cat; } > "$DEPLOYS_BALANCES_FIXTURE/$1.key"; return; fi
+  local team args=(env update "$2" --environment production --project "$1" --yes)
+  [ "$3" = 0 ] || args+=(--sensitive)
+  team="$(vercel_team 2>/dev/null)" || team=""; [ -z "$team" ] || args+=(--scope "$team")
+  vercel_run "${args[@]}" >/dev/null 2>&1
+}
+balances_key() {  # <id> <project>, the key on stdin: checked, put into the variable the project already has, never kept here
+  local id="$1" p="$2" rows svc envs var secret key ans st
+  rows="$(balances_read)" || return 1
+  svc="$(jq -r --arg i "$id" '.[] | select(.id == $i) | .service' <<<"$rows")"; [ -n "$svc" ] || die "No account '$id'. See: deploys balances"
+  [ "$svc" != dataforseo ] || die "DataForSEO takes a login and a password, not one key. Set both at Vercel."
+  jq -e --arg p "$p" 'type == "array" and any(.[]; .name == $p and .platform == "vercel")' "$CONFIG_DIR/names.json" >/dev/null 2>&1 || die "No Vercel project '$p'. See: deploys vercel list"
+  envs="$(balances_env "$p")" && [ -n "$envs" ] || die "The variable names of $p could not be read. Check: deploys creds"
+  IFS=$'\t' read -r var secret < <(jq -r --arg s "$svc" --argjson svc "$BALANCES_SERVICES" '($svc[] | select(.id == $s) | .env) as $re
+    | [.[] | select((.key | test($re)) and ((.targets // []) | index("production") != null))][0] // empty
+    | [.key, (if (.targets | index("development")) then 0 else 1 end)] | @tsv' <<<"$envs") || true
+  [ -n "${var:-}" ] || die "$p has no production variable for this service yet. Create it at Vercel once, then it can be changed here."
+  if [ -t 0 ]; then printf 'New key for %s: ' "$var" >&2; IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
+  key="$(printf '%s' "$key" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+  { [ -n "$key" ] && token_chars_ok "$key"; } || die "That does not look like a key. Pipe it in: pbpaste | deploys balances key $id $p"
+  if [ "$svc" = anthropic ]; then
+    ans="$(balances_key_ask "$key")" || ans=""
+    case "$ans" in
+      200*) ;;
+      *"credit balance is too low"*) die "The account of this key has no credit. Nothing was changed." ;;
+      401*|403*) die "Anthropic does not accept this key. Nothing was changed." ;;
+      *) die "The key could not be checked at Anthropic (answer ${ans%%[!0-9]*}). Nothing was changed." ;;
+    esac
+  fi
+  printf '%s' "$key" | balances_key_put "$p" "$var" "$secret" || die "Vercel did not take the key for $p. Nothing was changed."
+  st="$(balances_state_read)" || return 1
+  jq -c --arg k "$p:$svc" --argjson n "${DEPLOYS_NOW:-$(date +%s)}" '.keyed[$k] = $n' <<<"$st" | atomic_write "$(balances_state)"
+  balances_set "$id" --projects "$(jq -r --arg i "$id" --arg p "$p" '[.[] | select(.id == $i) | (.projects // [])[]] + [$p] | join(",")' <<<"$rows")" || return 1
+  echo "$var of $p is changed. It counts from the next production deploy on: deploys deploy $p" >&2
 }
 
 x_balances_main() {
@@ -137,10 +187,14 @@ x_balances_main() {
   set -- ${args[@]+"${args[@]}"}
   [ $# -eq 0 ] || { sub="$1"; shift; }
   command -v jq >/dev/null 2>&1 || die "deploys balances needs jq"
-  case "$sub" in set|remove|open) id="${1:-}"; [ -n "$id" ] || die_usage "Usage: deploys balances $sub <id>"; shift ;; esac
+  case "$sub" in set|remove|open|key) id="${1:-}"; [ -n "$id" ] || die_usage "Usage: deploys balances $sub <id>"; shift ;; esac
   case "$sub" in
     list) rows="$(balances_rows)" || return 1; balances_print "$js" <<<"$rows" ;;
     set) balances_set "$id" "$@" || return 1; rows="$(balances_rows)" || return 1; balances_print "$js" <<<"$rows" ;;
+    key)
+      [ $# -eq 1 ] || die_usage "Usage: deploys balances key <id> <project>   (the key on stdin)"
+      require_write "balances key"
+      balances_key "$id" "$1" || return 1; rows="$(balances_rows)" || return 1; balances_print "$js" <<<"$rows" ;;
     remove)
       rows="$(balances_read)" || return 1
       jq -e --arg i "$id" 'any(.[]; .id == $i)' <<<"$rows" >/dev/null || die "No account '$id'. See: deploys balances"
