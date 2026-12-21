@@ -1,0 +1,1 @@
+- Claude Code push hint: every `git push` of a compound command is reported (once per repository and branch), not only the first. New tests cover it, paths with spaces, the failure note staying silent for the word "deploy" in a command's text, Stream Deck and fzf showing `?`, and a refused inbox file.
