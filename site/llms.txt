@@ -230,6 +230,7 @@
 - [Policy: why a deploy goes ahead](https://deploycenter.app/docs/policy/)
 - [Savings](https://deploycenter.app/docs/savings/)
 - [Auto-deploy guard](https://deploycenter.app/docs/guard/)
+- [Test logins](https://deploycenter.app/docs/test-logins/): deploys logins test: a test account for each repo, made by a few lines of the repo itself, with the password only in the keychain; examples for Node with Prisma, Drizzle or Supabase, Django, Laravel and Rails.
 - [Pull request upkeep](https://deploycenter.app/docs/prs/)
 - [Performance guard](https://deploycenter.app/docs/perf/)
 - [Local session counter](https://deploycenter.app/docs/local-sessions/)
