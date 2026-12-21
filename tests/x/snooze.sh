@@ -26,6 +26,7 @@ has "and the list is empty" "$(c snooze)" "Nothing is snoozed."
 c snooze shop 6h >/dev/null
 expect "the old entry is dropped at the next write" "$(jq -c 'keys' "$DEPLOYS_CONFIG/snoozed.json")" '["shop"]'
 has "undo" "$(c snooze shop --undo)" "shop is counted again"
+has "undo of a name not snoozed says so" "$(c snooze shop --undo)" "shop was not snoozed."
 expect "undo empties it" "$(names)" '["blog","shop"]'
 c snooze blog soon >/dev/null; expect "no duration: exit 2" "$?" "2"
 c snooze blog 31d >/dev/null; expect "over 30 days: exit 2" "$?" "2"
