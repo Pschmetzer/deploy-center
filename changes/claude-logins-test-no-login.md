@@ -1,0 +1,1 @@
+- Test accounts: a project whose checkout has no sign-in at all (a plain website) now shows "no sign-in found" and no longer counts as open. The Test accounts section says how many are done, open and without sign-in, and "Suggestion …" shows how a repo could make its account (and can write `.deploy-center/test-login.json`). App part not built.

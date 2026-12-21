@@ -17,10 +17,20 @@ func suite_test_logins() {
     expect("test logins: a changed command needs a yes", "\(rows[2].needsConfirm) \(rows[2].canCreate)", "true true")
     expect("test logins: no description cannot be made", rows[1].canCreate, false)
     expect("test logins: nothing yet only without descriptions", "\(TestAccount.nothingYet([rows[1]])) \(TestAccount.nothingYet(rows)) \(TestAccount.nothingYet([]))", "true false true")
-    for s in ["ready", "missing", "needs-approval", "changed", "no-description", "address-refused", "lost"] {
+    for s in ["ready", "missing", "needs-approval", "changed", "no-description", "no-login", "address-refused", "lost"] {
         let t = TestAccount(project: "p", user: nil, url: nil, state: s, created: nil).stateText
         expect("test logins: state \(s) has words", !t.isEmpty && (t != s || s == "ready"), true)
     }
+    let none = TestAccount(project: "site", user: nil, url: nil, state: "no-login", created: nil)
+    expect("test logins: no sign-in is neither open nor makeable", "\(none.canCreate) \(none.exists) \(none.canSuggest)", "false false false")
+    expect("test logins: counts done, open, without sign-in", "\(TestAccount.counts(rows + [none]))", "(ready: 1, open: 2, none: 1)")
+    expect("test logins: the summary line", TestAccount.summary(rows + [none]), L("1 done · 2 open · 1 without sign-in", "1 fertig · 2 offen · 1 ohne Anmeldung"))
+    expect("test logins: only a missing description gets a suggestion button", rows.map(\.canSuggest), [false, true, false])
+    let sug = TestAccountSuggestion.parse(Data(#"{"kind":"command","framework":"django","command":"python manage.py shell -c x","url":"http://localhost:8000","signals":[],"notes":["n"]}"#.utf8))
+    expect("test logins: a command suggestion can be written", sug?.canWrite ?? false, true)
+    expect("test logins: the suggestion text shows the command", sug?.text.contains("python manage.py shell -c x") ?? false, true)
+    expect("test logins: a hint cannot be written", TestAccountSuggestion.parse(Data(#"{"kind":"hint","framework":null,"command":null,"url":null,"signals":[],"notes":["add a seed"]}"#.utf8))?.canWrite ?? true, false)
+    expect("test logins: no sign-in is said honestly", TestAccountSuggestion.parse(Data(#"{"kind":"no-login","signals":[],"notes":[]}"#.utf8))?.text.contains(L("plain website", "reine Website")) ?? false, true)
     let plan = TestAccountPlan.parse(Data(#"{"command":"npm run seed","url":"http://localhost:3000","user":"dctest-web","dir":"/x/web","hash":"abc"}"#.utf8))
     expect("test logins: the question shows command, address and user", ["npm run seed", "http://localhost:3000", "dctest-web", "/x/web"].allSatisfy { plan?.question.contains($0) == true }, true)
 

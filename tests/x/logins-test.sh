@@ -24,7 +24,7 @@ SEC
 chmod +x "$tmp/bin/security"; export PATH="$tmp/bin:$PATH"
 echo '[{"name":"shop","platform":"vercel","id":"shop"},{"name":"api","platform":"render","id":"api"},{"name":"web","platform":"vercel","id":"web"}]' > "$DEPLOYS_CONFIG/names.json"
 echo "{\"repos\":[\"$tmp/code/shop\",\"$tmp/code/api\",\"$tmp/code/web\"]}" > "$DEPLOYS_CONFIG/repos.json"
-for p in shop api web; do git init -q "$tmp/code/$p"; done
+for p in shop api web; do git init -q "$tmp/code/$p"; echo '{"dependencies":{"next-auth":"5"}}' > "$tmp/code/$p/package.json"; done   # each has a sign-in
 # the seed keeps the password it reads on stdin in a file of its own and, like a careless script, prints it
 cat > "$tmp/code/shop/seed.sh" <<'SH'
 #!/bin/bash
@@ -143,4 +143,12 @@ has "unknown option" "$(t list --bogus)" "Unknown option"
 echo '[{"name":"shop","platform":"vercel"},{"name":"shop","platform":"render"},{"name":"Shop","platform":"netlify"},{"name":""},{"platform":"vercel"},{"name":"api"},{"name":"web"}]' > "$DEPLOYS_CONFIG/names.json"
 expect "list: duplicates merged, nameless left out" "$(cli logins test list --json | jq -r '[.[].project]|join(",")')" "api,shop,web"
 expect "list: no dash as a project" "$(t list | awk 'NR>1{print $1}' | grep -cx -- '-')" "0"
+# a repo with no sign-in is "no-login", not open; it is not counted as open and nothing is made for it
+echo '{"dependencies":{"astro":"5"}}' > "$tmp/code/web/package.json"
+expect "plain website: state no-login" "$(state web)" "no-login"
+has "list: the summary counts ready, open and without sign-in" "$(t list)" "2 ready, 0 open, 1 without sign-in"
+has "create: nothing to make" "$(t create web)" "nothing to make"
+has "show: no-login" "$(t show web)" "State:    no-login"
+has "all: web skipped as no-login" "$(t create --all)" "web: skipped (no-login"
+expect "no-login: nothing made" "$(ls "$KC" | grep -c web)" "0"
 [ "$fails" = 0 ]

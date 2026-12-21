@@ -14,7 +14,7 @@ struct TestAccount: Decodable, Equatable, Identifiable, Sendable {
     let project: String
     let user: String?
     let url: String?
-    let state: String   // ready | missing | needs-approval | changed | no-description | address-refused | lost
+    let state: String   // ready | missing | needs-approval | changed | no-description | no-login | address-refused | lost
     let created: Double?
     var id: String { project }
 
@@ -30,6 +30,7 @@ struct TestAccount: Decodable, Equatable, Identifiable, Sendable {
         case "needs-approval": return L("the command needs your OK", "der Befehl braucht dein OK")
         case "changed": return L("the command changed: needs your OK", "der Befehl hat sich geändert: braucht dein OK")
         case "no-description": return L("the repo does not say how", "das Repo sagt nicht, wie")
+        case "no-login": return L("no sign-in found", "keine Anmeldung gefunden")
         case "address-refused": return L("not a test address", "keine Testadresse")
         case "lost": return L("password missing in the keychain", "Passwort fehlt im Schlüsselbund")
         default: return state
@@ -44,8 +45,55 @@ struct TestAccount: Decodable, Equatable, Identifiable, Sendable {
     /// may use at all (SessionAccess.target). An http address such as http://localhost:3000 has none: the browser's rule stays https-only.
     var browserHost: String? { SessionAccess.target(url)?.host }
 
+    /// Done (account exists), open (still to do) and without a sign-in (nothing to make: a plain website does not count as open).
+    static func counts(_ rows: [TestAccount]) -> (ready: Int, open: Int, none: Int) {
+        (rows.filter { $0.state == "ready" }.count, rows.filter { $0.state != "ready" && $0.state != "no-login" }.count, rows.filter { $0.state == "no-login" }.count)
+    }
+
+    static func summary(_ rows: [TestAccount]) -> String {
+        let c = counts(rows)
+        return L("\(c.ready) done · \(c.open) open · \(c.none) without sign-in", "\(c.ready) fertig · \(c.open) offen · \(c.none) ohne Anmeldung")
+    }
+
+    /// The row has no description yet and could get a suggestion from `deploys logins test suggest`.
+    var canSuggest: Bool { state == "no-description" }
+
     /// No project has said how its account is made: the section says where to start.
     static func nothingYet(_ rows: [TestAccount]) -> Bool { rows.allSatisfy { $0.state == "no-description" } }
+}
+
+/// `deploys logins test suggest <project> --json`: what the local checkout suggests. Nothing was run to get it.
+struct TestAccountSuggestion: Decodable, Equatable, Sendable {
+    let kind: String          // command | hint | no-login | described | no-checkout
+    let framework: String?
+    let command: String?
+    let url: String?
+    let signals: [String]?
+    let notes: [String]?
+
+    static func parse(_ data: Data?) -> TestAccountSuggestion? {
+        guard let data else { return nil }
+        return try? JSONDecoder().decode(TestAccountSuggestion.self, from: data)
+    }
+
+    /// Can be written to .deploy-center/test-login.json (`deploys logins test init`).
+    var canWrite: Bool { kind == "command" && command != nil }
+
+    var text: String {
+        switch kind {
+        case "no-login": return L("No sign-in found in this repo: no login page, auth package, user model or seed script. Probably a plain website, so there is nothing to make.",
+                                  "Keine Anmeldung in diesem Repo gefunden: keine Login-Seite, kein Auth-Paket, kein Benutzermodell, kein Seed-Skript. Vermutlich eine reine Website, also gibt es nichts anzulegen.")
+        case "no-checkout": return L("No checkout of this project was found on this Mac.", "Zu diesem Projekt wurde kein Checkout auf diesem Mac gefunden.")
+        case "described": return L("The project says already how its account is made.", "Das Projekt sagt schon, wie sein Konto entsteht.")
+        default:
+            var lines: [String] = []
+            if let f = framework { lines.append(L("Found: ", "Gefunden: ") + f) }
+            if let c = command { lines.append(L("Command: ", "Befehl: ") + c) }
+            if let u = url { lines.append(L("Address: ", "Adresse: ") + u) }
+            lines.append(contentsOf: notes ?? [])
+            return lines.joined(separator: "\n")
+        }
+    }
 }
 
 /// `deploys logins test show --json`: what a project wants run, and a hash of exactly that text.
@@ -91,6 +139,17 @@ enum TestAccountsFlow {
         do { return lastLine(try await Tool.run(["logins", "test", "create", a.project], timeout: 180)) } catch { return said(error) }
     }
 
+    /// The suggestion for one project, read from its local checkout only.
+    static func suggestion(_ a: TestAccount) async -> TestAccountSuggestion? {
+        TestAccountSuggestion.parse(try? await Tool.run(["logins", "test", "suggest", a.project, "--json"], timeout: 60))
+    }
+
+    /// Writes the suggestion as .deploy-center/test-login.json in the checkout (never over a file, no commit, nothing run).
+    /// The command still needs the confirmation of its exact text before its first run.
+    static func writeSuggestion(_ a: TestAccount) async -> String {
+        do { return lastLine(try await Tool.run(["logins", "test", "init", a.project], timeout: 60)) } catch { return said(error) }
+    }
+
     /// Makes every account that is ready to be made (the CLI skips the others and names why).
     static func createMissing() async -> String {
         do { return String(decoding: try await Tool.run(["logins", "test", "create", "--all"], timeout: 900), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -118,6 +177,21 @@ enum TestAccountsFlow {
         if let error = store.save(host: host, user: user, password: pw) { return error }
         return L("Stored as a login for \(host). To let Deploy Center sign in there by itself, tick it under Automatic sign-in …",
                  "Als Zugang für \(host) hinterlegt. Damit Deploy Center dort selbst anmeldet, hake ihn unter Automatisch anmelden … an.")
+    }
+
+    /// Shows the suggestion; true when the person wants it written to the checkout.
+    @MainActor static func show(_ s: TestAccountSuggestion) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = L("Suggestion for the test account", "Vorschlag für das Testkonto")
+        alert.informativeText = s.text
+        if s.canWrite {
+            alert.addButton(withTitle: L("Write .deploy-center/test-login.json", ".deploy-center/test-login.json schreiben"))
+            alert.addButton(withTitle: L("Close", "Schließen"))
+            return alert.runModal() == .alertFirstButtonReturn
+        }
+        alert.addButton(withTitle: L("Close", "Schließen"))
+        _ = alert.runModal()
+        return false
     }
 
     @MainActor static func ask(_ p: TestAccountPlan) -> Bool {
@@ -173,6 +247,16 @@ enum TestLoginKeychain {
 
     func create(_ a: TestAccount) async { await work { await TestAccountsFlow.create(a) { p in await MainActor.run { TestAccountsFlow.ask(p) } } } }
     func createMissing() async { await work { await TestAccountsFlow.createMissing() } }
+    func suggest(_ a: TestAccount) async {
+        busy = true
+        if let s = await TestAccountsFlow.suggestion(a) {
+            busy = false
+            if TestAccountsFlow.show(s) { await work { await TestAccountsFlow.writeSuggestion(a) } }
+        } else {
+            note = L("Could not read a suggestion. In the terminal: deploys logins test suggest \(a.project)", "Ein Vorschlag ließ sich nicht lesen. Im Terminal: deploys logins test suggest \(a.project)")
+            busy = false
+        }
+    }
     func remove(_ a: TestAccount) async { await work { await TestAccountsFlow.remove(a) } }
     func adopt(_ a: TestAccount) async {
         await work { await TestAccountsFlow.adopt(a, store: BrowserLogins.store) { h, u in await TestLoginKeychain.password(host: h, user: u) } }
@@ -197,6 +281,9 @@ struct TestAccountsSection: View {
             Text(L("Each project can have a test account on its test address (localhost, *.test, staging …), so nobody has to sign in to test. The password is made at random and stays in the keychain.",
                    "Jedes Projekt kann ein Testkonto auf seiner Testadresse haben (localhost, *.test, staging …), damit sich zum Testen niemand anmelden muss. Das Passwort wird zufällig erzeugt und bleibt im Schlüsselbund."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if !model.rows.isEmpty {
+                Text(TestAccount.summary(model.rows)).font(.caption).foregroundStyle(.secondary).accessibilityLabel(TestAccount.summary(model.rows))
+            }
             if model.rows.isEmpty || TestAccount.nothingYet(model.rows) {
                 Text(L("Nothing yet. To start, a repo says how its account is made: a file .deploy-center/test-login.json with the command (for example a seed script) and the test address. Then press Create here. Details: docs/CLI.md, Test logins.",
                        "Noch nichts. Zum Anfang sagt ein Repo, wie sein Konto entsteht: eine Datei .deploy-center/test-login.json mit dem Befehl (zum Beispiel ein Seed-Skript) und der Testadresse. Dann hier auf Anlegen drücken. Einzelheiten: docs/CLI.md, Test logins."))
@@ -218,6 +305,11 @@ struct TestAccountsSection: View {
                             }
                             Spacer()
                             Text(r.stateText).font(.caption).foregroundStyle(r.state == "ready" ? Color.secondary : Color.warningText)
+                            if r.canSuggest {
+                                Button(L("Suggestion …", "Vorschlag …")) { Task { await model.suggest(r) } }.disabled(model.busy)
+                                    .help(L("Looks at the local checkout only (nothing is run, no .env is read) and shows how this repo could make its test account.",
+                                            "Schaut nur in den lokalen Checkout (nichts wird ausgeführt, keine .env gelesen) und zeigt, wie dieses Repo sein Testkonto anlegen könnte."))
+                            }
                             if r.canCreate { Button(L("Create", "Anlegen")) { Task { await model.create(r) } }.disabled(model.busy) }
                             if r.state == "ready", r.browserHost != nil {
                                 Button(L("Use for sign-in …", "Zum Anmelden verwenden …")) { Task { await model.adopt(r) } }.disabled(model.busy)

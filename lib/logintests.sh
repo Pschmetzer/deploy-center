@@ -118,7 +118,7 @@ tl_rec() {  # the record of a project (one JSON line), or nothing
   return 0
 }
 
-# <project>: TL_STATE = ready|lost|missing|needs-approval|changed|no-description|address-refused (and the TL_* of tl_describe).
+# <project>: TL_STATE = ready|lost|missing|needs-approval|changed|no-description|no-login|address-refused (and the TL_* of tl_describe).
 tl_state() {
   local rec approved
   TL_STATE=""; TL_WHY=""; TL_HOST=""; TL_REC=""
@@ -128,7 +128,15 @@ tl_state() {
     if tl_kc_has "$TL_HOST" "$TL_USER"; then TL_STATE=ready; else TL_STATE=lost; TL_WHY="the password is no longer in the keychain; remove it and create it again"; fi
     return 0
   fi
-  tl_describe "$1" || { TL_STATE=no-description; return 0; }
+  if ! tl_describe "$1"; then
+    TL_STATE=no-description
+    # a repo that has no sign-in at all (a plain website) is not "open": there is nothing to make
+    if declare -F ts_suggest >/dev/null && [[ "$TL_WHY" == "no description"* ]]; then
+      local w="$TL_WHY"; ts_suggest "$1"
+      if [ "$TS_KIND" = no-login ]; then TL_STATE=no-login; TL_WHY="no sign-in found in the checkout, so there is no test account to make"; else TL_WHY="$w"; fi
+          fi
+    return 0
+  fi
   TL_HOST="$(tl_address "$TL_URL")" || { TL_STATE=address-refused; return 0; }
   approved=""; [ ! -s "$CONFIG_DIR/test-logins-approved.json" ] || approved="$(jq -r --arg p "$1" '.[$p].hash // empty' "$CONFIG_DIR/test-logins-approved.json" 2>/dev/null)"
   if [ -z "$approved" ]; then TL_STATE=needs-approval; TL_WHY="the command has not been confirmed: deploys logins test approve $1"
@@ -148,6 +156,7 @@ tl_list() {  # [json 0|1]
   if [ "$(jq length <<<"$rows")" = 0 ]; then echo "No projects yet. Run deploys list first, then: deploys logins test create <project>"; return 0; fi
   jq -r '.[] | [.project, (.user // "-"), (.url // "-"), .state, (if .created == null then "-" else (.created | strftime("%Y-%m-%d")) end)] | @tsv' <<<"$rows" \
     | (printf 'PROJECT\tUSER\tADDRESS\tSTATE\tCREATED\n'; cat) | table
+  jq -r 'map(.state) as $s | "\([$s[] | select(. == "ready")] | length) ready, \([$s[] | select(. != "ready" and . != "no-login")] | length) open, \([$s[] | select(. == "no-login")] | length) without sign-in"' <<<"$rows"
 }
 
 # <project> <json 0|1>: what a project says about its account, with a hash of exactly that text (for the app, which shows it
@@ -196,6 +205,7 @@ tl_create() {
     ready) echo "$p: the test account $TL_USER exists already. Nothing changed."; return 0 ;;
     lost) echo "$p: $TL_WHY" >&2; return 1 ;;
     no-description) echo "$p: no test account made. $TL_WHY" >&2; return 1 ;;
+    no-login) echo "$p: nothing to make: $TL_WHY" >&2; return 1 ;;
     address-refused) TL_WHY="the address $TL_URL is refused: $TL_WHY"; echo "$p: no test account made; $TL_WHY" >&2; return 1 ;;
     needs-approval|changed) echo "$p: no test account made; $TL_WHY" >&2; return 1 ;;
   esac
