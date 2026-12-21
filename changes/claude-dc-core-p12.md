@@ -1,0 +1,2 @@
+- `deploys disk free`: the check whether a cache folder is in use stops after 20 seconds (a folder it cannot judge in time is left alone), and a second `--auto` run ends at once while one is running.
+- `deploys perf status --json` called many times within 5 seconds (hooks before every command) shares one measurement (`DEPLOYS_PERF_CACHE_SECS`, 0 turns it off).

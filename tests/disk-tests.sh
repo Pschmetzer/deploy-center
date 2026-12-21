@@ -1110,5 +1110,24 @@ dd="$( (export CONFIG_DIR="$DEPLOYS_CONFIG" PRSCHECK_DIR="$DEPLOYS_CONFIG/prsche
 expect "dedupe: the check clones' node_modules are looked at, not while a check runs" "$dd" "acme-app/node_modules "
 rm -rf "$gs" "$DEPLOYS_CONFIG/scan" "$DEPLOYS_CONFIG/prscheck"
 
+# --- the age check of a folder is bounded; a second --auto run ends at once ---
+fnd="$tmp/slowfind"; mkdir -p "$fnd/bin" "$fnd/old" "$fnd/new"
+printf '#!/bin/bash\nexec sleep 30\n' > "$fnd/bin/find"; chmod +x "$fnd/bin/find"
+touch -t 202001010000 "$fnd/old/f" "$fnd/old"; touch "$fnd/new/f"
+rec() { env DEPLOYS_DISK_FIND_SECS=1 "$@" bash -c 'CONFIG_DIR="$DEPLOYS_CONFIG"; . lib/disk.sh 2>/dev/null; disk_recent 3 "$FD" && echo recent || echo idle'; }
+expect "disk_recent: an old folder is idle" "$(FD="$fnd/old" rec)" idle
+expect "disk_recent: a folder with a new file is recent" "$(FD="$fnd/new" rec)" recent
+t0=$SECONDS
+expect "disk_recent: a search that runs out of time counts as in use" "$(FD="$fnd/old" PATH="$fnd/bin:$PATH" rec)" recent
+[ $((SECONDS - t0)) -lt 15 ] && ok "disk_recent: gave up after about the limit" || fail "disk_recent: gave up after about the limit" "took $((SECONDS - t0)) s"
+mkdir -p "$DEPLOYS_CONFIG/disk/auto-run"; echo "$$" > "$DEPLOYS_CONFIG/disk/auto-run/pid"
+out="$(cli disk free --auto --yes 2>&1)"; rc=$?
+expect "disk free --auto: a second run ends at once while one runs" "$rc:$(grep -c 'runs already' <<<"$out")" "0:1"
+rm -rf "$DEPLOYS_CONFIG/disk/auto-run"
+mkdir -p "$DEPLOYS_CONFIG/disk/auto-run"; echo 999999 > "$DEPLOYS_CONFIG/disk/auto-run/pid"
+out="$(cli disk free --auto --dry-run 2>&1)"
+expect "disk free --auto: the lock of a dead process does not block" "$(grep -c 'runs already' <<<"$out")" 0
+rm -rf "$DEPLOYS_CONFIG/disk/auto-run"
+
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"

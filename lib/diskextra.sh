@@ -21,7 +21,7 @@ disk_xcode_old() {
   local dd="$HOME/Library/Developer/Xcode/DerivedData" d
   [ -d "$dd" ] || return 0
   find "$dd" -mindepth 1 -maxdepth 1 -type d -mtime +7 ! -name $'*\n*' 2>/dev/null | while IFS= read -r d; do
-    [ -n "$(find "$d" -mtime -7 -print -quit 2>/dev/null)" ] || printf '%s\n' "$d"
+    disk_recent 7 "$d" || printf '%s\n' "$d"
   done
   return 0
 }

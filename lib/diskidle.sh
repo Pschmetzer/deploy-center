@@ -32,7 +32,9 @@ disk_idle_trash() { printf '%s' "${DEPLOYS_TRASH_DIR:-$HOME/.Trash}"; }
 # Whether a file below <dir> changed within <days> days (.git and Finder's .DS_Store do not count).
 disk_idle_recent() {  # disk_idle_recent <dir> <days> [maxdepth]
   local md=(); [ -z "${3:-}" ] || md=(-maxdepth "$3")
-  [ -n "$(find "$1" ${md[@]+"${md[@]}"} -name .git -prune -o -type f ! -name .DS_Store -mtime "-$2" -print -quit 2>/dev/null)" ]
+  local out rc=0   # out of time: counts as changed, so nothing is retired on a guess
+  out="$(disk_find_limited "${DEPLOYS_DISK_FIND_SECS:-20}" "$1" ${md[@]+"${md[@]}"} -name .git -prune -o -type f ! -name .DS_Store -mtime "-$2" -print -quit)" || rc=$?
+  [ -n "$out" ] || [ "$rc" = 124 ]
 }
 
 # The folders to rate ("unit\t<path>") and the active places whose code may name them ("place\t<path>\t<maxdepth>").
