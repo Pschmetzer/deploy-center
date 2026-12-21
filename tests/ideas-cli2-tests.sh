@@ -186,6 +186,9 @@ out="$(PATH="$tmp/badjq:$PATH" fake providers enable netlify 2>&1)"; rc=$?
 pf=0; for f in "$DEPLOYS_CONFIG"/providers.*; do [ -e "$f" ] && pf=$((pf + 1)); done
 expect "providers enable: a failed write is an error, no temp file left" "$rc:$(echo "$out" | grep -c 'is on'):$pf" "1:0:1"
 
+expect "providers enable: the lock is released after a failed write" "$([ -e "$DEPLOYS_CONFIG/locks/providers" ] && echo held || echo free)" free
+fake providers enable netlify >/dev/null 2>&1
+expect "providers enable: the lock is released after a write" "$([ -e "$DEPLOYS_CONFIG/locks/providers" ] && echo held || echo free)" free
 echo
 [ "$fails" = 0 ] && echo "ideas-cli2: all passed" || echo "ideas-cli2: $fails failed"
 [ "$fails" = 0 ]
