@@ -97,6 +97,7 @@ completion_gen() {
 control:list count show send abort unsend log history clean watch alert limit
 window:next test
 settings:export import list
+logins:list check open mark watch schedule request page click type test
 guard:status schedule
 schedule:daily every off status skip skip-next skip-clear
 prs:run schedule set allow deny unlist claude check cloud
