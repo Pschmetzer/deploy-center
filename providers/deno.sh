@@ -128,12 +128,12 @@ deno_deployments() {  # deno_deployments <project id> [n]: newest first (20 unle
   printf '%s' "$out" | jq -c 'sort_by(.createdAt // "") | reverse'
 }
 
-# deno_deployments_prod <project>: the newest 20, or the newest 100 when those 20 are all of other
-# branches (previews), so a busy preview branch does not hide production.
+# deno_deployments_prod <project>: the newest 20, or the newest 100 when those 20 hold fewer than two successful
+# deployments of the production branch (previews crowd it out), so a busy preview branch does not hide production.
 deno_deployments_prod() {
   local ds
   ds="$(deno_deployments "$1")" || return 1
-  if [ "$(printf '%s' "$ds" | jq --argjson br "$(deno_branches)" --arg p "$1" "$DENO_JQ"'length >= 20 and (prod($br[$p]) | length) == 0' 2>/dev/null)" = true ]; then
+  if [ "$(printf '%s' "$ds" | jq --argjson br "$(deno_branches)" --arg p "$1" "$DENO_JQ"'length >= 20 and ([prod($br[$p])[] | select(.status == "success")] | length) < 2' 2>/dev/null)" = true ]; then
     ds="$(deno_deployments "$1" 100)" || return 1
   fi
   printf '%s' "$ds"

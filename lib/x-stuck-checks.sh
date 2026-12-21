@@ -104,13 +104,15 @@ x_stuck_checks_main() {
       memoryMB: (.[4] | tonumber), processes: (.[5] | tonumber), pids: (.[6] | split(",") | map(tonumber))}) | {limitMin: $min, stuck: .}')"
 
   if [ "$yes" = 1 ]; then
-    local pid ids n=0 id p
+    local pid ids n=0 id p sigs=""
     if [ "$(jq '.stuck | length' <<<"$out")" = 0 ] && [ -n "$only" ]; then
       echo "stuck-checks: $only is not a listed run (deploys stuck-checks shows them); nothing was stopped." >&2; return 1
     fi
     while IFS= read -r pid; do
       [ -n "$pid" ] || continue
       ids="$(jq -r --argjson p "$pid" '.stuck[] | select(.pid == $p) | .pids | reverse | map(tostring) | join(" ")' <<<"$out")"   # children first
+      # Who each one was (start time and command), so a child that outlives its parent is still found for KILL.
+      if [ -z "${DEPLOYS_STUCK_FIXTURE:-}" ]; then for id in $ids; do sigs+="$id|$(ps -o lstart=,command= -p "$id" 2>/dev/null)"$'\n'; done; fi
       for id in $ids; do stuck_signal TERM "$id"; done
       n=$((n + 1))
     done < <(jq -r '.stuck[].pid' <<<"$out")
@@ -124,6 +126,11 @@ x_stuck_checks_main() {
         ids="$(printf '%s\n' "$again" | awk -F '\t' -v p="$pid" '$1 == p { print $7 }' | tr ',' ' ')"
         for p in $ids; do stuck_signal KILL "$p"; done
       done < <(jq -r '.stuck[].pid' <<<"$out")
+      # The original processes that are still the same ones (same start and command), even when their parent is gone.
+      while IFS='|' read -r id p; do
+        [ -n "$id" ] && [ -n "$p" ] || continue
+        [ "$(ps -o lstart=,command= -p "$id" 2>/dev/null)" = "$p" ] && stuck_signal KILL "$id"
+      done <<<"$sigs" || true
     fi
     out="$(jq -c --argjson n "$n" '. + {stopped: $n}' <<<"$out")"
   fi

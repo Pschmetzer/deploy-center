@@ -39,8 +39,7 @@ x_preflight_main() {
   fi
   echo "Preflight in $dir: $c"
   start="$(date +%s)"
-  if command -v timeout >/dev/null 2>&1; then rc=0; ( cd "$dir" && timeout "$to" bash -c "$c" ) || rc=$?
-  else rc=0; ( cd "$dir" && bash -c "$c" ) || rc=$?; fi
+  rc=0; ( cd "$dir" && with_timeout "$to" bash -c "$c" ) || rc=$?
   if [ "$rc" = 0 ]; then echo "Preflight passed in $(( $(date +%s) - start )) s: the paid build has a better chance now."
   elif [ "$rc" = 124 ]; then echo "Preflight stopped after $to s."
   else echo "Preflight failed (exit $rc) after $(( $(date +%s) - start )) s: fix this before you pay for a build."; fi

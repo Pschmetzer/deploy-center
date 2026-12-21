@@ -72,15 +72,18 @@ nq_add() {
   dir="$(cd "$dir" && pwd -P)"
   [ -n "$name" ] || name="$(basename "$dir"): $(printf '%s ' "$@" | cut -c1-60 | sed 's/ $//')"
   name="$(printf '%s' "$name" | tr -d '\000-\037' | cut -c1-80)"
-  local cmd; cmd="$(printf '%s\n' "$@" | jq -R . | jq -sc .)"
-  # The same command in the same folder once: a second add while it waits changes nothing.
-  if nq_conf | jq -e --arg d "$dir" --argjson c "$cmd" '[.jobs[] | select(.status == "queued" and .dir == $d and .cmd == $c)] | length > 0' >/dev/null; then
-    echo "Already queued: $name"; return 0
-  fi
+  local cmd="[]" a   # one argument at a time: an argument may hold newlines
+  for a in "$@"; do cmd="$(jq -c --arg a "$a" '. + [$a]' <<<"$cmd")"; done
   id="q$(date +%s)$((RANDOM % 900 + 100))"
-  nq_edit '.jobs += [{id:$id, name:$n, dir:$d, cmd:$c, timeout:$t, added:now | floor, status:"queued"}]' \
+  # The same command in the same folder once: a second add while it waits changes nothing. Checked under the write lock.
+  nq_edit 'if any(.jobs[]; .status == "queued" and .dir == $d and .cmd == $c) then .
+    else .jobs += [{id:$id, name:$n, dir:$d, cmd:$c, timeout:$t, added:now | floor, status:"queued"}] end' \
     --arg id "$id" --arg n "$name" --arg d "$dir" --argjson c "$cmd" --argjson t "$tmo"
-  echo "Queued for the night ($(nq_conf | jq -r .window)): $name [$id]"
+  if nq_conf | jq -e --arg id "$id" 'any(.jobs[]; .id == $id)' >/dev/null; then
+    echo "Queued for the night ($(nq_conf | jq -r .window)): $name [$id]"
+  else
+    echo "Already queued: $name"
+  fi
 }
 
 nq_list() {
@@ -151,7 +154,7 @@ nq_run_one() {
   local job="$1" id dir tmo log start rc=0 repo="" pre=()
   id="$(jq -r .id <<<"$job")"; dir="$(jq -r .dir <<<"$job")"; tmo="$(jq -r '.timeoutSec // ((.timeout // 180) * 60) | floor' <<<"$job")"
   mkdir -p "$NQ_DIR/logs"; log="$NQ_DIR/logs/$id.log"
-  local argv=(); while IFS= read -r a; do argv+=("$a"); done < <(jq -r '.cmd[]' <<<"$job")
+  local argv=() a; while IFS= read -r -d '' a; do argv+=("$a"); done < <(jq -j '.cmd[] | ., "\u0000"' <<<"$job")
   command -v caffeinate >/dev/null 2>&1 && pre=(caffeinate -i)
   if declare -F bc_vars >/dev/null; then repo="$(nq_repo_of "$dir")"; fi
   start="$(date +%s)"
@@ -163,7 +166,13 @@ nq_run_one() {
         while IFS= read -r l; do [ -z "$l" ] || export "${l?}"; done < <(bc_vars "$repo")
         TURBO_TOKEN="$(bc_token)"; export TURBO_TOKEN
       fi
-      exec perl -e 'alarm shift; exec @ARGV or die "cannot run: $ARGV[0]\n"' "$tmo" ${pre[@]+"${pre[@]}"} "${argv[@]}"
+      # The job runs in its own process group; at the limit the whole group is ended (children too), exit 142.
+      exec perl -e 'my $t = shift; my $p = fork(); die "cannot run: $ARGV[0]\n" unless defined $p;
+        if (!$p) { setpgrp(0, 0); exec @ARGV or do { print STDERR "cannot run: $ARGV[0]\n"; exit 255 } }
+        $SIG{ALRM} = sub { kill "TERM", -$p; sleep 3; kill "KILL", -$p; waitpid($p, 0); exit 142 };
+        $SIG{TERM} = $SIG{INT} = sub { kill "TERM", -$p; waitpid($p, 0); exit 143 };
+        alarm $t; waitpid($p, 0); my $s = $?; kill "KILL", -$p;
+        exit($s & 127 ? 128 + ($s & 127) : $s >> 8)' "$tmo" ${pre[@]+"${pre[@]}"} "${argv[@]}"
     ) </dev/null > "$log" 2>&1 || rc=$?
   fi
   [ "$rc" != 142 ] || echo "night-queue: ended after its limit of $((tmo / 60)) minutes" >> "$log"

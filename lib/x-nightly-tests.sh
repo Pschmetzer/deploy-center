@@ -31,8 +31,10 @@ nt_window() {
 
 # nt_id <owner/repo>: the task id, "nt-" and the repo in a-z, 0-9 and -; a long name is cut and keeps a checksum.
 nt_id() {
+  # nt_id <owner/repo> [sum]: with "sum" the checksum of the original name is always added (nt_plan does it for repos
+  # whose names look the same in a-z, 0-9 and -, like acme/web-ui and acme/web_ui; the other ids stay as they were).
   local s; s="$(printf '%s' "$1" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9' '-' | tr -s '-')"; s="${s#-}"; s="${s%-}"
-  if [ "${#s}" -gt 37 ]; then s="${s:0:28}-$(printf '%s' "$1" | cksum | cut -d' ' -f1)"; s="${s:0:37}"; fi
+  if [ "${#s}" -gt 37 ] || [ "${2:-}" = sum ]; then s="${s:0:28}-$(printf '%s' "$1" | cksum | cut -d' ' -f1)"; s="${s:0:37}"; fi
   echo "nt-$s"
 }
 
@@ -64,10 +66,13 @@ nt_plan() {
   a="${w%-*}"; b="${w#*-}"; a=$((10#${a%:*} * 60 + 10#${a#*:})); b=$((10#${b%:*} * 60 + 10#${b#*:}))
   len=$(( (b - a + 1440) % 1440 )); [ "$len" -gt 0 ] || len=1440
   local lines; lines="$(cat)"; n="$(printf '%s\n' "$lines" | grep -c .)" || n=0
+  local dups="" tid
+  dups="$(while IFS=$'\t' read -r repo br; do [ -z "$repo" ] || nt_id "$repo"; done <<< "$lines" | LC_ALL=C sort | uniq -d)"
   while IFS=$'\t' read -r repo br; do
     [ -n "$repo" ] || continue
     m=$(( (a + i * len / n) % 1440 )); i=$((i + 1))
-    rows="$rows$(jq -nc --arg id "$(nt_id "$repo")" --arg r "$repo" --arg b "${br:-main}" --arg at "$(printf '%02d:%02d' $((m / 60)) $((m % 60)))" '{id:$id, repo:$r, branch:$b, at:$at}')"$'\n'
+    tid="$(nt_id "$repo")"; if grep -qxF -- "$tid" <<<"$dups"; then tid="$(nt_id "$repo" sum)"; fi
+    rows="$rows$(jq -nc --arg id "$tid"--arg r "$repo" --arg b "${br:-main}" --arg at "$(printf '%02d:%02d' $((m / 60)) $((m % 60)))" '{id:$id, repo:$r, branch:$b, at:$at}')"$'\n'
   done <<< "$lines"
   printf '%s' "$rows" | jq -sc '.'
 }
