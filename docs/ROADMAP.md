@@ -3266,14 +3266,14 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Stand-Zeit gelb färben, wenn sie älter als 5 Minuten ist.
 - Zwei Spar-Zahlen mit unterschiedlicher Definition untereinander (oben gesamt, unten "seit 9. Nov."): eine Definition, ein Ort.
 - Zahlenformat (Tausenderpunkt) folgt der Oberflächensprache.
-- "build 288 % longer": Tooltip mit Vergleichswert (Median der letzten 10 Builds) und langsamstem Schritt.
+- "build 288 % longer": Tooltip mit Vergleichswert (Median der letzten 10 Builds) und langsamstem Schritt. [teilweise: Vergleichswert (Median) und Cache-Hinweis stehen im Tooltip, `Row.swift`; der langsamste Schritt fehlt, das Journal speichert keine Schritt-Zeiten] [dc-task:3385892293]
 - Bei langsamen Builds die wahrscheinliche Ursache nennen: neue Abhängigkeit, größeres Bundle, Cache-Miss.
-- "migration"-Warnung: Tooltip nennt Datei und Tabelle.
+- "migration"-Warnung: Tooltip nennt Datei und Tabelle. [teilweise: Tooltip nennt die Dateien (`Risk.text`); die Tabelle steht nur im SQL, `deploys risk` liest es nicht] [dc-task:1759208279]
 - Migrations-Reihenfolge erzwingen: erst das Backend mit Migration, dann das Web.
 - Ab etwa 10 wartenden PRs oder 20 Commits Hinweis "in Teilen deployen".
 - "Bis hierher deployen": in der Commit-Liste einen Commit wählen und genau diesen Stand live stellen. [erledigt: Knopf und Kontextmenü in `DetailViews.swift`, mit Rückfrage]
 - Gruppenkopf ohne Warte-Zahl bekommt dieselbe Kopfzeile wie die anderen.
-- "Tick N waiting" in der Gruppe als Knopf mit Rahmen und Tooltip.
+- "Tick N waiting" in der Gruppe als Knopf mit Rahmen und Tooltip. [erledigt: Knopf `.bordered` mit Tooltip im Gruppenkopf, `MainWindow.swift`] [dc-task:0322291586]
 - Zeilen ohne Warteschlange: zusätzlich letzter Status (grün/rot) als Punkt.
 - Verwandte Projekte (Frontend und Backend desselben Produkts) verknüpfen und gemeinsam deployen.
 - Auswahl und Anhaken optisch trennen: Die blaue Auswahlzeile verdeckt das Kästchen.
