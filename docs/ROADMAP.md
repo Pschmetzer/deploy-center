@@ -2168,8 +2168,8 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - (mehrere Fenster brauchen UISceneSession-Support, riskant für den Deploy-Ablauf) iPad: Mehrere Fenster (Projekt in neuem Fenster öffnen).
 - (Kontextmenü mit Aktionen vorhanden; eine Vorschau-Ansicht fehlt, kleiner Nutzen) Kontextmenü mit Vorschau (Peek) auf eine Zeile.
 - (kein Deploy-Verlauf für alle Projekte auf dem Gerät) Sparkline „Deploys pro Tag“ im Kopf.
-- (Ledger gibt es nur auf dem Mac) „Ersparnis seit …“-Zeile wie Mac (Ledger).
-- (Kosten liegen nur auf dem Mac) Kosten-Zeile „Builds 7 Tage $X“.
+- ✅ (phone-feed `savings`, `FeedWords.lines`: „Saved about $X since auto-deploy went off“, nur bei vollständigem Stand) „Ersparnis seit …“-Zeile wie Mac (Ledger). Status: PR [dc-task:2241284736]
+- ✅ (phone-feed `costs`, `FeedWords.costLines`: „Builds, 7 days: $X“ mit Trend, nur bei vollständigem Stand) Kosten-Zeile „Builds 7 Tage $X“. Status: PR [dc-task:0775594570]
 - Domains, TLS-Ablauf, DNS-Status des Projekts.
 - Health-Check der Live-URL (Status, Antwortzeit) mit Verlauf.
 - Freeze-Fenster anzeigen und vor Deploy warnen.
