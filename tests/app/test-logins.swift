@@ -48,4 +48,29 @@ func suite_test_logins() {
     Tool.testRunner = { _ in throw ToolError(message: "the command failed (exit 3)") }
     expect("test logins: a failure is told as it is", waitFor { await TestAccountsFlow.create(made) { _ in true } }, "the command failed (exit 3)")
     Tool.testRunner = nil
+
+    // The connection to the automatic sign-in: only an https test address, a copy as an ordinary login, nothing switched on.
+    let https = TestAccount(project: "shop", user: "dctest-shop", url: "https://staging.shop.example.com", state: "ready", created: nil)
+    let local = TestAccount(project: "api", user: "dctest-api", url: "http://localhost:3000", state: "ready", created: nil)
+    expect("test logins: an https test address has a browser host", https.browserHost ?? "nil", "staging.shop.example.com")
+    expect("test logins: http://localhost has none", local.browserHost ?? "nil", "nil")
+    expect("test logins: another port has none", TestAccount(project: "p", user: "u", url: "https://staging.x.example.com:8443", state: "ready", created: nil).browserHost ?? "nil", "nil")
+    let store = FakeLogins()
+    let asked = Calls()
+    let said = waitFor { await TestAccountsFlow.adopt(https, store: store) { h, u in asked.add([h, u]); return "pw-from-keychain" } }
+    expect("test logins: adopt asks for this host and user", asked.all, ["staging.shop.example.com dctest-shop"])
+    expect("test logins: adopt stores an ordinary login", store.items["staging.shop.example.com|dctest-shop"] ?? "nil", "pw-from-keychain")
+    expect("test logins: adopt tells how to turn it on and does not turn it on", said.contains("Automatic") || said.contains("Automatisch"), true)
+    expect("test logins: the automatic choice is untouched", store.automatic().isEmpty, true)
+    _ = waitFor { await TestAccountsFlow.adopt(https, store: store) { h, u in asked.add([h, u]); return "other" } }
+    expect("test logins: a second adopt reads and changes nothing", "\(asked.all.count) \(store.items["staging.shop.example.com|dctest-shop"] ?? "nil")", "1 pw-from-keychain")
+    _ = waitFor { await TestAccountsFlow.adopt(local, store: store) { _, _ in "x" } }
+    expect("test logins: http://localhost is not copied", store.items.count, 1)
+    let pending = TestAccount(project: "w", user: "dctest-w", url: "https://staging.w.example.com", state: "missing", created: nil)
+    _ = waitFor { await TestAccountsFlow.adopt(pending, store: store) { _, _ in "x" } }
+    expect("test logins: an account that is not ready is not copied", store.items.count, 1)
+    Tool.testRunner = { _ in Data("shop: the keychain item of dctest-shop is deleted.\n".utf8) }
+    _ = waitFor { await TestAccountsFlow.remove(https, store: store) }
+    expect("test logins: remove takes the copy back too", store.items.count, 0)
+    Tool.testRunner = nil
 }
