@@ -132,6 +132,7 @@ issue-report
 journal
 journal-check
 journal-tail
+launch-check
 leak-check
 ledger
 legal-check

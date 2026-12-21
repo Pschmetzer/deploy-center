@@ -1,0 +1,1 @@
+- New: `deploys launch-check <domain>` gives a traffic light for imprint, favicon, 404, analytics, robots.txt and sitemap before a first launch.
