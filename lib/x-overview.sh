@@ -3,23 +3,14 @@
 #
 #   deploys overview [--no-prs] [--json]
 #
-# Joins what is already saved, and runs no scan: Codex (codex/*.json, per repo the newest file that really scanned it,
-# so a later run without new commits does not show 0), OSV-Scanner, gitleaks and Semgrep (the newest finished check in
+# Joins what is already saved, and runs no scan: Codex (codex/*.json, per repo the findings still open since its last full
+# scan, codex_open_findings in lib/x-codexfixall.sh), OSV-Scanner, gitleaks and Semgrep (the newest finished check in
 # scan.json), the nightly check (scan/nightly-state.json) and, from GitHub with gh, the fix pull requests
-# (branches claude/scan-* and claude/autofix-*). --no-prs: without GitHub. Reads only.
+# (branches claude/scan-*, claude/autofix-* and claude/codexfix-*). --no-prs: without GitHub. Changes nothing but the
+# note which fix-all PRs are merged (codex-fixall.json).
 # --json: {at, repos:[{repo, name, codex, check, nightly, prs}]}; repo is null when a checkout has no GitHub origin,
 # prs is null when they were not asked for or could not be read.
 # x-command: overview | What the checks found in each repo and which fix pull requests followed (reads only) | deploys overview [--no-prs] [--json]
-
-overview_codex() {  # one line per repo of the Codex results: {name, path, codex}
-  local f files=()
-  for f in "$CONFIG_DIR"/codex/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*.json; do [ -s "$f" ] && files+=("$f"); done
-  [ "${#files[@]}" -gt 0 ] || return 0
-  jq -s -c '[.[] | objects | select(.dryRun != true) | .at as $at | .repos[]? | . + {at: $at}] | group_by(.path // .repo)[]
-    | sort_by(.at) as $all | ($all | map(select(.status == "scanned")) | last) as $s | ($all | last) as $l
-    | {name: $l.repo, path: $l.path, codex: {at: ($s.at // null), findings: ($s.findings // []),
-        error: (if $l.status == "error" then $l.error else null end)}}' "${files[@]}"
-}
 
 overview_github() {  # overview_github <checkout>: owner/name of its GitHub origin, or nothing
   local u; u="$(git -C "$1" remote get-url origin 2>/dev/null)" || return 0
@@ -29,7 +20,7 @@ overview_github() {  # overview_github <checkout>: owner/name of its GitHub orig
 
 overview_prs() {  # overview_prs <owner/name> <out file>: its fix pull requests; no file when gh fails
   gh pr list --repo "$1" --state all --limit 50 --json number,title,state,url,headRefName,createdAt,mergedAt,changedFiles,additions,deletions 2>/dev/null \
-    | jq -c '[.[] | select(.headRefName | test("^claude/(scan|autofix)-"))] | .[0:10]' > "$2.part" 2>/dev/null \
+    | jq -c '[.[] | select(.headRefName | test("^claude/(scan|autofix|codexfix)-"))] | .[0:10]' > "$2.part" 2>/dev/null \
     && [ -s "$2.part" ] && mv "$2.part" "$2"
 }
 
@@ -38,12 +29,14 @@ x_overview_main() {
   for a in "$@"; do case "$a" in --no-prs) prs=0 ;; --json) json=1 ;; *) die_usage "deploys overview [--no-prs] [--json]" ;; esac; done
   local tmp line name path gh n=0
   tmp="$(mktemp -d "$(tmp_base)/deploys-overview.XXXXXX")" || die "no temporary folder"
+  # Fix PRs merged since the last look settle their findings.
+  if [ "$prs" = 1 ] && command -v gh >/dev/null 2>&1; then cfa_sync; fi
   : > "$tmp/codex"
   while IFS= read -r line; do
     path="$(jq -r '.path // ""' <<<"$line")"; gh=""
     [ -z "$path" ] || gh="$(overview_github "$path")"
     jq -c --arg g "$gh" '. + {repo: (if $g == "" then null else $g end)}' <<<"$line" >> "$tmp/codex"
-  done < <(overview_codex)
+  done < <(codex_open_findings)
   { [ -s "$CONFIG_DIR/scan.json" ] && jq -c '[.checks[]? | select(.status == "done")] | group_by(.repo | ascii_downcase)
       | map(max_by(.at) | {repo, id, at, osv, gitleaks, semgrep, tools})' "$CONFIG_DIR/scan.json" 2>/dev/null; } > "$tmp/checks" || true
   [ -s "$tmp/checks" ] || echo '[]' > "$tmp/checks"

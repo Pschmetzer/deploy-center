@@ -148,6 +148,11 @@ Fix-Branch `claude/autofix-<repo>-<sha7>-codex<n>`, der PR `autofix(<repo>): …
 Repos, deren `origin` auf GitHub liegt. Ein Fund zählt gegen keine Obergrenze der fehlgeschlagenen Builds und wird
 von keiner aufgehalten: Jeder Aufruf übergibt ihn, `codex-fixes.json` im Konfigurationsordner hält fest, was hinausging.
 
+Alle offenen Funde auf einmal: `deploys codex fix-all` oder **Alles beheben** im Info-Center. Das läuft immer auf
+diesem Mac, ein Repo nach dem anderen, und öffnet je Repo einen PR; `deploys codex fix-all status` zeigt, wie jeder
+Fund ausging. Geleakte Schlüssel gehören nicht dazu: Ein Commit holt keinen Schlüssel zurück, er muss dort ersetzt
+werden, wo er ausgestellt wurde.
+
 ## Ein Fehler jetzt: `--only`
 
 ```bash
