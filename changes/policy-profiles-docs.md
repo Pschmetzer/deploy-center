@@ -1,0 +1,1 @@
+- Docs: the policy profiles (`small`, `agency`, `regulated`) are described in POLICY.md, with the note that they are recommendations, not a certification.
