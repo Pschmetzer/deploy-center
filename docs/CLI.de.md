@@ -559,6 +559,7 @@ deploys share [--project shop] [--demo]  # was rot ist und was wartet als ein ma
 deploys quiet-hours [--days 60]          # die Stunden der Woche ohne Deploy, als `deploys freeze add`-Zeilen zum Kopieren (nur gezeigt, nichts wird geschrieben)
 deploys deploy-diff shop 2 1             # zwei Deploys eines Projekts aus dem Journal (1 = der neueste, oder ein Commit-Anfang): Abstand, Commits und Dateien, Migrationen und Lockfiles genannt; --markdown für ein Ticket oder einen Pull Request
 deploys double-builds [--days 30]        # derselbe Commit eines Repos auf zwei Plattformen oder von zwei Projekten gebaut; Exit 1, wenn es einen gibt
+deploys rebuilds [--days 30] [--min 2]     # die Commits, die ein Projekt mehrfach gebaut hat (jeder Wiederlauf kostet Build-Minuten), aus dem Journal; nur lesend
 deploys issue-report [--out report.md]  # Version, System, Werkzeuge, Plattformen und doctor als ein Markdown-Block für einen Fehlerbericht; Schlüssel maskiert, Home als ~, keine Projektnamen; sendet nichts
 deploys asof 7d [--project shop]         # was vor 7 Tagen (oder 36h, oder an einem Datum) live war und was seitdem live ging, je Projekt, aus dem Journal
 deploys error-kind shop                  # die Art eines Build-Fehlers nach festen Regeln (Speicher, Lockfile, fehlendes Modul, Typen, Variablen …) mit der üblichen Lösung; offline, auch `--stdin`; Exit 1, wenn nichts passt

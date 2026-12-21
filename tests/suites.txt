@@ -187,3 +187,4 @@ tests/x-answers-tests.sh tag:cli
 tests/x-line-cost-tests.sh tag:cli
 tests/x-prompt-stats-tests.sh tag:cli
 tests/x-sleep-session-tests.sh tag:cli
+tests/x-rebuilds-tests.sh tag:cli
