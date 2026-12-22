@@ -123,13 +123,15 @@ struct PerfTiles: View {
     private var tiles: [(title: String, value: String)] {
         let none = L("no data", "keine Daten"), pts = today.raw
         let min = { (n: Int) in "\(uiInt(n)) min" }
+        let start = today.from.timeIntervalSince1970
+        let relieved = relief.filter { $0.at >= start }.count
         return [
             (L("Yellow today", "Heute gelb"), pts.isEmpty ? none : min(PerfStats.minutes(pts, level: "yellow"))),
             (L("Red today", "Heute rot"), pts.isEmpty ? none : min(PerfStats.minutes(pts, level: "red"))),
             (L("Peak load per core", "Höchste Last pro Kern"), pts.compactMap(\.peakLoad).max().map { decimal($0) } ?? none),
             (L("Peak swap", "Höchster Swap"), pts.compactMap(\.peakSwapGB).max().map { decimal($0) + " GB" } ?? none),
             (L("Gate closed, longest", "Bremse zu, am längsten"), PerfStats.longestClosed(pts).map(min) ?? none),
-            (L("Relieved by you", "Von dir entlastet"), uiInt(relief.filter { $0.at >= today.from.timeIntervalSince1970 }.count) + "×"),
+            (L("Relieved by you", "Von dir entlastet"), uiInt(relieved) + "×"),
         ]
     }
 

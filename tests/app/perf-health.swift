@@ -46,7 +46,7 @@ func perfStatus(_ level: String = "yellow", time: Int, extra: String = "") -> Pe
     expect("perf names: untouched outside the demo", PerfNames.show("acme-api", demo: false), "acme-api")
 
     // --- the chart in words ---
-    let runs = PerfStats.runs([perfPoint(t0, load: 1), perfPoint(t0 + 60, load: 3), perfPoint(t0 + 6000, load: 2)]) { $0.lpc }
+    let runs = PerfStats.runs([perfPoint(t0, load: 1), perfPoint(t0 + 60, load: 3), perfPoint(t0 + 120, load: 1), perfPoint(t0 + 6000, load: 2)]) { $0.lpc }
     let words = PerfChartDescriptor.summary(runs, limit: 1, day: false)
     expect("perf chart words: highest, limit and one gap", words.contains(decimal(3)) && words.contains(decimal(1)) && words.contains(L("1 gap", "1 Lücke")), true)
     expect("perf chart words: nothing measured", PerfChartDescriptor.summary([], limit: nil, day: false), L("No figures.", "Keine Werte."))
