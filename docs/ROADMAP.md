@@ -2719,7 +2719,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - (vorhanden ähnlich: `policy template`) Profil-Definitionen als JSON im Repo. (`docs/`)
 - (Profil-Erfüllung braucht 1423 als Datei) App zeigt Profil-Erfüllung („erfüllt 7 von 9 Punkten von ‚reguliert‘“). (`PolicyCheck.swift`)
 - (Profil-Erfüllung braucht 1423 als Datei) Profil per MDM gesetzt (`complianceProfile`). (`ManagedConfig.swift`)
-- (PR: `docs/POLICY.md` Abschnitt „Profiles“) Doku der Profile.
+- (PR: `docs/POLICY.md` Abschnitt „Profiles“) Doku der Profile. Status: PR (schon vorhanden: Abschnitt „Profiles (templates)“ in `docs/POLICY.md` und `POLICY.de.md`, mit Tabelle und Hinweis „Empfehlung, keine Zertifizierung“) [dc-task:0045661698]
 - (PR: `docs/POLICY.md` Abschnitt „Profiles“) Hinweis: Profile sind Empfehlungen, keine Zertifizierung.
 - (Profil-Erfüllung braucht 1423 als Datei) Bericht „Profil-Erfüllung über Zeit“ (monatlich). (`WeeklyReport.swift`)
 - (vorhanden ähnlich: `deploys policy`) CLI `deploys compliance check --profile`.
