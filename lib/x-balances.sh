@@ -137,10 +137,15 @@ balances_set() {  # <id> <option> <value> ...
         | select((.id | endswith("-unassigned") | not) or (.projects | length) > 0)] + [$new]' <<<"$rows" | atomic_write "$(balances_file)"
 }
 
-balances_key_ask() {  # <key>: "<code>\t<body>" of the smallest question there is; only that shows whether the account has credit
-  if [ -n "${DEPLOYS_BALANCES_FIXTURE:-}" ]; then cat "$DEPLOYS_BALANCES_FIXTURE/key.answer"; return; fi
+balances_workspace() {  # <project>: the workspace it names with every request to Anthropic
+  if [ -n "${DEPLOYS_BALANCES_FIXTURE:-}" ]; then cat "$DEPLOYS_BALANCES_FIXTURE/$1.workspace" 2>/dev/null; else ( vercel_env_value "$1" ANTHROPIC_WORKSPACE_ID ) 2>/dev/null; fi
+}
+balances_key_ask() {  # <key> [workspace]: "<code>\t<body>" of the smallest question there is; only that shows whether the account has credit
+  if [ -n "${DEPLOYS_BALANCES_FIXTURE:-}" ]; then
+    if [ -n "${2:-}" ] && [ -f "$DEPLOYS_BALANCES_FIXTURE/key.answer.$2" ]; then cat "$DEPLOYS_BALANCES_FIXTURE/key.answer.$2"; else cat "$DEPLOYS_BALANCES_FIXTURE/key.answer"; fi; return
+  fi
   # shellcheck disable=SC2034  # read by ai_key
-  local DEPLOYS_ANTHROPIC_API_KEY="$1" body; body="$(mktemp)" || return 1
+  local DEPLOYS_ANTHROPIC_API_KEY="$1" AI_WORKSPACE="${2:-}" body; body="$(mktemp)" || return 1
   jq -nc --arg m "$AI_DEFAULT_MODEL" '{model: $m, max_tokens: 1, messages: [{role: "user", content: "Hi"}]}' > "$body"
   ai_http POST /messages "$body"; rm -f "$body"
 }
@@ -152,7 +157,7 @@ balances_key_put() {  # <project> <variable> <secret 0|1>, the key on stdin
   vercel_run "${args[@]}" >/dev/null 2>&1
 }
 balances_key() {  # <id> <project>, the key on stdin: checked, put into the variable the project already has, never kept here
-  local id="$1" p="$2" rows svc envs var secret key ans st
+  local id="$1" p="$2" rows svc envs var secret key ans st ws=""
   rows="$(balances_read)" || return 1
   svc="$(jq -r --arg i "$id" '.[] | select(.id == $i) | .service' <<<"$rows")"; [ -n "$svc" ] || die "No account '$id'. See: deploys balances"
   [ "$svc" != dataforseo ] || die "DataForSEO takes a login and a password, not one key. Set both at Vercel."
@@ -166,10 +171,16 @@ balances_key() {  # <id> <project>, the key on stdin: checked, put into the vari
   key="$(printf '%s' "$key" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
   { [ -n "$key" ] && token_chars_ok "$key"; } || die "That does not look like a key. Pipe it in: pbpaste | deploys balances key $id $p"
   if [ "$svc" = anthropic ]; then
-    ans="$(balances_key_ask "$key")" || ans=""
+    # Asked the way the project asks: a key from another workspace than the one it names is refused there.
+    if jq -e 'any(.[]; .key == "ANTHROPIC_WORKSPACE_ID" and ((.targets // []) | index("production") != null))' <<<"$envs" >/dev/null; then
+      ws="$(balances_workspace "$p" | tr -d '[:space:]')" && [ -n "$ws" ] && token_chars_ok "$ws" || die "ANTHROPIC_WORKSPACE_ID of $p could not be read, so the key cannot be checked the way $p uses it. Nothing was changed."
+    fi
+    ans="$(balances_key_ask "$key" "$ws")" || ans=""
     case "$ans" in
       200*) ;;
       *"credit balance is too low"*) die "The account of this key has no credit. Nothing was changed." ;;
+      404*[Ww]orkspace*) die "This key does not work in the workspace $p names (ANTHROPIC_WORKSPACE_ID). Nothing was changed. Create the key in that workspace, or remove ANTHROPIC_WORKSPACE_ID from $p at Vercel and save a key scoped to one workspace." ;;
+      400*anthropic-workspace-id*) die "This key needs a valid ANTHROPIC_WORKSPACE_ID in $p. Nothing was changed. Create a key scoped to one workspace instead, or set that variable at Vercel." ;;
       401*|403*) die "Anthropic does not accept this key. Nothing was changed." ;;
       *) die "The key could not be checked at Anthropic (answer ${ans%%[!0-9]*}). Nothing was changed." ;;
     esac
