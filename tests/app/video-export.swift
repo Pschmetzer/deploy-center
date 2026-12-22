@@ -74,5 +74,12 @@ import AVFoundation
     for f in files { sides.append((try? await AVURLAsset(url: f.out).loadTracks(withMediaType: .video).first?.load(.naturalSize)) ?? .zero) }
     expect("export: a file in each format", sides, [CGSize(width: 720, height: 1280), CGSize(width: 1280, height: 720), CGSize(width: 1080, height: 1080)])
     expect("export: the open cut stays as it was", [scored.version == before.0, scored.dirty == before.1, scored.resolution == before.2, scored.progress == nil], [true, true, true, true])
+    func rate(_ p: VideoProject) -> Int { Int(((p.built?.1?.frameDuration.seconds).map { 1 / $0 } ?? 0).rounded()) }
+    silent.fps = 50
+    await silent.rebuild()
+    expect("export: the chosen frame rate", rate(silent), 50)
+    expect("export: kept in metadata", (silent.doc["metadata"] as? [String: Any])?["fps"] as? Int ?? 0, 50)
+    silent.fps = nil
+    expect("export: like the first clip", [VideoProject.frameDuration([:], first: 29.97), VideoProject.frameDuration([:], first: 240), VideoProject.frameDuration([:], first: 0)].map { Int($0.value) * 30_000 / Int($0.timescale) }, [1001, 500, 1000])
     expect("export: a GIF has a longest length", GIFPlan.times(GIFPlan.longest + 1) == nil, true)
 }

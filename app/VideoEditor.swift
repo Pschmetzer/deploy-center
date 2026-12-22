@@ -455,7 +455,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         guard let vt = comp.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid),
               let at = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { return }
         let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: vt)
-        var size = Self.frame(doc), t = CMTime.zero, missing: [String] = []
+        var size = Self.frame(doc), rate: Float = 0, t = CMTime.zero, missing: [String] = []
         var files: [String: URL] = [:], seconds: [String: Double] = [:]
         // A track does not keep its asset: once that is let go, inserting fails and the sound is missing.
         var held: [AVURLAsset] = []
@@ -475,6 +475,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
                 missing.append(c.source); t = end; continue
             }
             if !still { seconds[c.source] = has.end.seconds }
+            if !still, rate == 0 { rate = (try? await v.load(.nominalFrameRate)) ?? 0 }
             // An out point behind the end of the clip: what is there plays at its speed, the rest stays black.
             range = range.intersection(has)
             let filled = still ? end : t + sec(range.duration.seconds / c.speed)
@@ -535,7 +536,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             ins.timeRange = CMTimeRange(start: .zero, duration: t)
             ins.layerInstructions = [layer]
             let v = AVMutableVideoComposition()
-            v.renderSize = size; v.frameDuration = CMTime(value: 1, timescale: 30); v.instructions = [ins]
+            v.renderSize = size; v.frameDuration = Self.frameDuration(doc, first: rate); v.instructions = [ins]
             vc = v
         }
         let am: AVMutableAudioMix? = mix.isEmpty ? nil : { let m = AVMutableAudioMix(); m.inputParameters = mix; return m }()

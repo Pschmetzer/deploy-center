@@ -88,6 +88,22 @@ extension VideoProject {
     typealias Built = (AVComposition, AVVideoComposition?, AVAudioMix?)
     var source: ExportSource { ExportSource(built: built, span: exportSpan, length: exportLength) }
 
+    static let rates: [Double] = [24, 25, 30, 50, 60]
+    /// `metadata.fps`; nil is the rate of the first clip.
+    var fps: Double? {
+        get { ((doc["metadata"] as? [String: Any])?["fps"] as? NSNumber)?.doubleValue }
+        set {
+            guard newValue != fps else { return }
+            edit { var m = doc["metadata"] as? [String: Any] ?? [:]; m["fps"] = newValue.map { Int($0) }; doc["metadata"] = m.isEmpty ? nil : m }
+        }
+    }
+    /// One picture's time. `first` is the first clip's rate, 0 without a video; what is no usable rate becomes 30.
+    nonisolated static func frameDuration(_ doc: [String: Any], first: Float) -> CMTime {
+        let set = ((doc["metadata"] as? [String: Any])?["fps"] as? NSNumber)?.doubleValue ?? 0
+        let rate = set > 0 ? set : first >= 10 ? min(Double(first), 60) : 30
+        return CMTime(seconds: 1 / rate, preferredTimescale: 30_000)   // 29.97 comes out as 1001/30000
+    }
+
     /// This cut in another frame, on its own, so the open one stays as it is.
     func copy(frame: String) -> VideoProject {
         let c = VideoProject(path: url.path)   // reads the manifests the sources may need
@@ -290,6 +306,12 @@ struct ExportMenu: View {
             ForEach(ExportKind.allCases) { k in Button(k.title) { p.export(k) } }
             Button(L("Several formats …", "Mehrere Formate …")) { p.exportFormats() }
             Menu(L("Video for", "Video für")) { ForEach(VideoPlace.allCases) { place in Button(place.name + " …") { p.export(for: place) } } }
+            Divider()
+            Picker(L("Frame rate", "Bildrate"), selection: Binding(get: { p.fps ?? 0 }, set: { p.fps = $0 == 0 ? nil : $0 })) {
+                Text(L("Like the first clip", "Wie der erste Clip")).tag(0.0)
+                ForEach(VideoProject.rates, id: \.self) { Text("\(Int($0)) fps").tag($0) }
+                if let own = p.fps, !VideoProject.rates.contains(own) { Text("\(own.formatted()) fps").tag(own) }
+            }.pickerStyle(.menu)
             if let s = p.span {
                 Divider()
                 Toggle(L("Only the range", "Nur den Bereich") + " (\(TimelineMath.label(s.lowerBound, digits: 1))–\(TimelineMath.label(s.upperBound, digits: 1)))", isOn: $p.range.only)
