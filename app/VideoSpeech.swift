@@ -2,6 +2,7 @@
 // and Apple's speech recognition that makes them. The parts without AVFoundation are in VideoSpeechLogic.swift.
 
 import SwiftUI
+import UniformTypeIdentifiers
 @preconcurrency import AVFoundation
 @preconcurrency import Speech
 
@@ -70,6 +71,72 @@ extension VideoProject {
         }
         edit { subtitleLines = lines }
         note = failed.isEmpty ? L("Subtitles made.", "Untertitel erstellt.") : L("Subtitles made. Without: ", "Untertitel erstellt. Ohne: ") + failed.joined(separator: ", ")
+    }
+}
+
+extension VideoProject {
+    static let srtKey = "videoExportSRT"
+
+    var subtitleChoices: (look: Binding<SubtitleLook>, burn: Binding<Bool>) {
+        (Binding(get: { self.subtitleLook }, set: { v in self.edit { self.subtitles["look"] = v.rawValue } }),
+         Binding(get: { self.subtitlesInPicture }, set: { v in self.edit { self.subtitles["burn"] = v } }))
+    }
+
+    private func change(_ line: Int, _ f: (SpeechLine) -> SpeechLine) {
+        var lines = subtitleLines
+        guard lines.indices.contains(line) else { return }
+        lines[line] = f(lines[line])
+        edit { subtitleLines = lines }
+    }
+    func setSubtitleText(_ s: ShownLine, _ text: String) {
+        guard text != s.text else { return }
+        // A line that a cut shortened is edited as it is seen: what was cut away goes.
+        change(s.line) { l in
+            var seen = l
+            if !s.has.isEmpty, s.has.count < l.words.count {
+                seen.words = s.has.sorted().map { l.words[$0] }
+                seen.inS = seen.words.first!.start; seen.outS = seen.words.last!.end
+            }
+            return SpeechText.retext(seen, text)
+        }
+    }
+    /// New start and end on the timeline.
+    func setSubtitleTimes(_ s: ShownLine, start: Double, end: Double) {
+        guard abs(start - s.start) > 0.004 || abs(end - s.end) > 0.004 else { return }
+        change(s.line) { l in
+            let from = abs(start - s.start) > 0.004 ? s.first.source(at: start) : l.inS
+            let to = abs(end - s.end) > 0.004 ? s.last.source(at: end) : l.outS
+            return SpeechText.retime(l, from, to)
+        }
+    }
+    func removeSubtitle(_ s: ShownLine) {
+        var lines = subtitleLines
+        guard lines.indices.contains(s.line) else { return }
+        lines.remove(at: s.line)
+        edit { subtitleLines = lines }
+    }
+
+    /// Before the file is written: where each line is on the timeline now.
+    func stampSubtitles() {
+        guard !subtitleLines.isEmpty else { return }
+        subtitleLines = SpeechText.stamped(subtitleLines, shownSubtitles)
+    }
+
+    /// `<export>.srt`, when the box in the save panel is ticked.
+    func writeSubtitleFile(beside video: URL) {
+        guard UserDefaults.standard.bool(forKey: Self.srtKey), !shownSubtitles.isEmpty else { return }
+        writeSRT(to: video.deletingPathExtension().appendingPathExtension("srt"))
+    }
+    func writeSRT(to out: URL) {
+        do { try SpeechText.srt(shownSubtitles).write(to: out, atomically: true, encoding: .utf8) }
+        catch { note = L("Could not write the subtitle file: ", "Die Untertiteldatei ließ sich nicht schreiben: ") + error.localizedDescription }
+    }
+    func saveSRT() {
+        let p = NSSavePanel()
+        p.allowedContentTypes = [UTType(filenameExtension: "srt") ?? .plainText]
+        p.directoryURL = url.deletingLastPathComponent()
+        p.nameFieldStringValue = url.deletingPathExtension().lastPathComponent + ".srt"
+        if p.runModal() == .OK, let out = p.url { writeSRT(to: out) }
     }
 }
 

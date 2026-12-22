@@ -510,6 +510,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             a.addButton(withTitle: L("Cancel", "Abbrechen")); a.addButton(withTitle: L("Replace", "Ersetzen"))
             guard a.runModal() == .alertSecondButtonReturn else { return }
         }
+        stampSubtitles()
         doc["cuts"] = cuts.map(\.raw)
         if var m = music { m["volume"] = musicVolume; setMusic(m) }
         let bak = url.appendingPathExtension("bak")

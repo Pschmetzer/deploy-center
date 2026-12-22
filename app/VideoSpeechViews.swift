@@ -69,15 +69,77 @@ private struct SpeechPanelView: View {
                 Button(p.subtitleLines.isEmpty ? L("Make subtitles", "Untertitel erstellen") : L("Make subtitles again", "Untertitel neu erstellen")) { job.start(p, language: language) }
                     .disabled(!p.ready || p.cuts.isEmpty)
             }
-            List(Array(p.shownSubtitles.enumerated()), id: \.offset) { _, s in
-                VStack(alignment: .leading) {
-                    Text(TimelineMath.label(s.start, digits: 1) + " – " + TimelineMath.label(s.end, digits: 1)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
-                    Text(s.text)
-                }
-                .contentShape(Rectangle()).onTapGesture { p.player.pause(); p.clock.scrub(to: s.start) }
+            if !p.subtitleLines.isEmpty {
+                SubtitleList(p: p)
+            } else {
+                Spacer()
             }
         }
         .padding(10)
         .task { languages = Set(SFSpeechRecognizer.supportedLocales().map { $0.identifier(.bcp47) } + [language]).sorted() }
     }
+}
+
+/// The subtitles to read and change: text, start and end on the timeline, and how they look.
+private struct SubtitleList: View {
+    @ObservedObject var p: VideoProject
+
+    var body: some View {
+        Picker(L("Style", "Stil"), selection: p.subtitleChoices.look) {
+            Text(L("Outlined", "Umrandet")).tag(SubtitleLook.plain)
+            Text(L("On a box", "Im Kasten")).tag(SubtitleLook.box)
+            Text(L("Word by word", "Wort für Wort")).tag(SubtitleLook.word)
+        }
+        HStack {
+            Toggle(L("Show in the video", "Im Video zeigen"), isOn: p.subtitleChoices.burn)
+            Spacer()
+            Button(L("Save .srt …", ".srt sichern …")) { p.saveSRT() }
+        }
+        List(p.shownSubtitles, id: \.key) { s in
+            SubtitleRow(p: p, s: s).id("\(s.key)|\(s.text)|\(s.start)|\(s.end)")
+        }
+    }
+}
+
+private struct SubtitleRow: View {
+    let p: VideoProject
+    let s: ShownLine
+    @State private var text: String
+    @State private var start: Double
+    @State private var end: Double
+    @FocusState private var typing: Bool
+
+    init(p: VideoProject, s: ShownLine) {
+        self.p = p; self.s = s
+        _text = State(initialValue: s.text); _start = State(initialValue: s.start); _end = State(initialValue: s.end)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 4) {
+                Button { p.player.pause(); p.clock.scrub(to: s.start) } label: { Image(systemName: "play.circle") }
+                    .buttonStyle(.plain).accessibilityLabel(L("Go to this line", "Zu dieser Zeile"))
+                time(L("Start in seconds", "Start in Sekunden"), $start)
+                Text("–")
+                time(L("End in seconds", "Ende in Sekunden"), $end)
+                Spacer()
+                Button { p.removeSubtitle(s) } label: { Image(systemName: "trash") }
+                    .buttonStyle(.plain).accessibilityLabel(L("Delete this subtitle", "Diesen Untertitel löschen"))
+            }
+            TextField(L("Text", "Text"), text: $text, axis: .vertical).focused($typing)
+                .onSubmit { p.setSubtitleText(s, text) }
+                .onChange(of: typing) { if !typing { p.setSubtitleText(s, text) } }
+        }
+    }
+
+    private func time(_ label: String, _ value: Binding<Double>) -> some View {
+        TextField(label, value: value, format: .number.precision(.fractionLength(0...2))).labelsHidden().frame(width: 58).multilineTextAlignment(.trailing)
+            .onChange(of: value.wrappedValue) { p.setSubtitleTimes(s, start: start, end: end) }
+    }
+}
+
+/// In the save panel of the export (VideoExport.swift).
+struct SubtitleFileToggle: View {
+    @AppStorage(VideoProject.srtKey) private var srt = false
+    var body: some View { Toggle(L("Also write subtitles (.srt)", "Auch Untertitel schreiben (.srt)"), isOn: $srt) }
 }

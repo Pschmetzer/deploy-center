@@ -51,6 +51,8 @@ struct ShownLine {
     var has: Set<Int>
     /// Only what a clip says can be cut out; narration starts where the JSON says and has no in and out.
     var cuttable: Bool { first.cut != nil }
+    /// Tells the rows of a list apart.
+    var key: String { "\(line)-\(first.cut ?? -1)-\(first.start)" }
 }
 
 enum SpeechText {
@@ -132,6 +134,62 @@ extension SpeechText {
             let a = i == 0 ? s.start : max(s.start, s.words[i].start)
             let b = i == s.words.count - 1 ? s.end : min(s.end, s.words[i + 1].start)
             return b > a ? (a, b, i) : nil
+        }
+    }
+}
+
+extension SpeechText {
+    /// A line with a new text. As many words as before keep their times; otherwise they share the line by their letters.
+    static func retext(_ l: SpeechLine, _ text: String) -> SpeechLine {
+        var out = l
+        out.text = text
+        let parts = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        var words = l.words
+        if parts.count == words.count {
+            for i in words.indices { words[i].text = parts[i] }
+        } else {
+            let letters = Double(max(1, parts.reduce(0) { $0 + $1.count }))
+            var t = l.inS
+            words = parts.map { part in
+                let end = t + (l.outS - l.inS) * Double(part.count) / letters
+                defer { t = end }
+                return SpeechWord(part, t, end)
+            }
+        }
+        out.words = words
+        return out
+    }
+
+    /// A line from `inS` to `outS` of its source; its words are stretched along.
+    static func retime(_ l: SpeechLine, _ inS: Double, _ outS: Double) -> SpeechLine {
+        var out = l
+        let a = max(0, inS), b = max(a + 0.1, outS), span = l.outS - l.inS
+        let k = span > 0 ? (b - a) / span : 0
+        out.words = l.words.map { w in var w = w; let from = a + (w.start - l.inS) * k, to = a + (w.end - l.inS) * k; w.start = from; w.end = to; return w }
+        out.inS = a; out.outS = b
+        return out
+    }
+
+    static func srtTime(_ s: Double) -> String {
+        let ms = Int((max(0, s) * 1000).rounded())
+        return String(format: "%02d:%02d:%02d,%03d", ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000)
+    }
+    static func srt(_ shown: [ShownLine]) -> String {
+        shown.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.enumerated().map { n, s in
+            // An empty line ends an entry, so a text has none.
+            let text = s.text.split(whereSeparator: \.isNewline).joined(separator: "\n")
+            return "\(n + 1)\n\(srtTime(s.start)) --> \(srtTime(s.end))\n\(text)\n"
+        }.joined(separator: "\n")
+    }
+
+    /// The lines with `start` and `end` on the timeline, for whoever else reads the JSON; a line that is not on it has none.
+    static func stamped(_ lines: [SpeechLine], _ shown: [ShownLine]) -> [SpeechLine] {
+        lines.enumerated().map { i, l in
+            var l = l
+            let mine = shown.filter { $0.line == i }
+            l.raw["start"] = mine.map(\.start).min().map(rounded)
+            l.raw["end"] = mine.map(\.end).max().map(rounded)
+            return l
         }
     }
 }

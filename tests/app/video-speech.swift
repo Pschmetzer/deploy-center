@@ -28,4 +28,15 @@ func suite_video_speech() {
     expect("speech: the word said now", SpeechText.word(at: 0.8, hello[0]) ?? -1, 1)
     expect("speech: one picture for a plain line", SpeechText.frames(hello[0], look: .plain).count, 1)
     expect("speech: one picture a word, without gaps", SpeechText.frames(hello[0], look: .word).map { [$0.start, $0.end] }, [[0.2, 0.7], [0.7, 1.0]])
+
+    let same = SpeechText.retext(lines[0], "Howdy there.")
+    expect("speech: as many words keep their times", same.words.map { [$0.start, $0.end] }, lines[0].words.map { [$0.start, $0.end] })
+    expect("speech: and take the new text", same.words.map(\.text), ["Howdy", "there."])
+    let more = SpeechText.retext(lines[0], "one two six")
+    expect("speech: other words share the time", [more.words.count == 3, more.words.first?.start == 0.2, more.words.last?.end == 1.0], [true, true, true])
+    let moved = SpeechText.retime(lines[0], 1, 2.6)
+    expect("speech: a new time takes the words along", [moved.words[0].start, moved.words[0].end, moved.words[1].end], [1.0, 1.8, 2.6])
+    expect("speech: srt time", SpeechText.srtTime(3723.4567), "01:02:03,457")
+    expect("speech: srt", SpeechText.srt(hello), "1\n00:00:00,200 --> 00:00:01,000\nHello there.\n")
+    expect("speech: saved lines say where they are", SpeechText.stamped(lines, hello).map { $0.raw["start"] as? Double ?? -1 }, [0.2, -1, -1])
 }

@@ -77,6 +77,7 @@ extension VideoProject {
             case .done:
                 note = L("Exported: ", "Exportiert: ") + out.lastPathComponent
                 exported = out
+                writeSubtitleFile(beside: out)
                 // Finder comes to the front only when the person is still here.
                 if NSApp.isActive { NSWorkspace.shared.activateFileViewerSelecting([out]) }
                 else { Notify.remind(L("Video is ready", "Video ist fertig"), out.lastPathComponent, id: "video-export") }
@@ -119,6 +120,7 @@ private struct ExportOptions: View {
             Picker(L("Quality", "Qualität"), selection: $quality) { ForEach(VideoQuality.allCases) { Text($0.name).tag($0.rawValue) } }.fixedSize()
             Text(VideoQuality(rawValue: quality).flatMap { most[$0] }.map { L("up to ", "bis zu ") + $0.formatted(.byteCount(style: .file)) } ?? " ")
                 .foregroundStyle(.secondary).monospacedDigit().frame(width: 130, alignment: .leading)
+            if !project.subtitleLines.isEmpty { SubtitleFileToggle() }
         }
         .padding(12)
         .task { for q in VideoQuality.allCases { most[q] = await project.mostBytes(q) } }
