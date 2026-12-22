@@ -63,5 +63,16 @@ import AVFoundation
     expect("export: as long as the range", (long * 10).rounded(), 5.0)
     expect("export: Shorts take three minutes", [VideoPlace.shorts.note(180) == nil, VideoPlace.shorts.note(181) == nil], [true, false])
     expect("export: no limit is made up", VideoPlace.tiktok.note(9999) == nil, true)
+    _ = NSApplication.shared
+    let files = CutShape.files(out("cut.mp4"), CutShape.allCases) { $0.lastPathComponent == "cut-16x9.mp4" }
+    expect("export: a name that is taken gets a number", files.map(\.out.lastPathComponent), ["cut-9x16.mp4", "cut-16x9-2.mp4", "cut-1x1.mp4"])
+    expect("export: one progress for several files", VideoProject.combined(0.5, done: 1, of: 3), 0.5)
+    let before = (scored.version, scored.dirty, scored.resolution)
+    scored.start(.video, files, at: 0, .small)
+    await scored.exportTask?.value
+    var sides: [CGSize] = []
+    for f in files { sides.append((try? await AVURLAsset(url: f.out).loadTracks(withMediaType: .video).first?.load(.naturalSize)) ?? .zero) }
+    expect("export: a file in each format", sides, [CGSize(width: 720, height: 1280), CGSize(width: 1280, height: 720), CGSize(width: 1080, height: 1080)])
+    expect("export: the open cut stays as it was", [scored.version == before.0, scored.dirty == before.1, scored.resolution == before.2, scored.progress == nil], [true, true, true, true])
     expect("export: a GIF has a longest length", GIFPlan.times(GIFPlan.longest + 1) == nil, true)
 }

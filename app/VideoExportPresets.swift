@@ -28,3 +28,40 @@ enum VideoPlace: CaseIterable, Identifiable {
         }
     }
 }
+
+/// The formats a cut can be written in at one go.
+enum CutShape: String, CaseIterable, Identifiable {
+    case portrait, landscape, square
+    var id: String { rawValue }
+    var key: String { "videoExportShape." + rawValue }
+    var frame: String {
+        switch self {
+        case .portrait: "1080x1920"
+        case .landscape: "1920x1080"
+        case .square: "1080x1080"
+        }
+    }
+    var suffix: String {
+        switch self {
+        case .portrait: "-9x16"
+        case .landscape: "-16x9"
+        case .square: "-1x1"
+        }
+    }
+    var name: String {
+        switch self {
+        case .portrait: L("Portrait 9:16", "Hochformat 9:16")
+        case .landscape: L("Landscape 16:9", "Querformat 16:9")
+        case .square: L("Square 1:1", "Quadrat 1:1")
+        }
+    }
+    /// One file a format beside `base`; the panel asked about `base` only, so a name already there gets a number.
+    static func files(_ base: URL, _ shapes: [CutShape], taken: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }) -> [(out: URL, frame: String?)] {
+        let dir = base.deletingLastPathComponent(), name = base.deletingPathExtension().lastPathComponent
+        return shapes.map { s in
+            var u = dir.appendingPathComponent(name + s.suffix + ".mp4"), n = 2
+            while taken(u) { u = dir.appendingPathComponent("\(name)\(s.suffix)-\(n).mp4"); n += 1 }
+            return (u, s.frame)
+        }
+    }
+}

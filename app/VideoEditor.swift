@@ -44,6 +44,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     /// The running export (VideoExport.swift): how far, since when, its task for Cancel; and the last file written.
     @Published var progress: Double?
     var exportStart = Date()
+    /// Which file of several is being written.
+    var exportPart = (done: 0, of: 1)
     var exportTask: Task<Void, Never>?
     var exported: URL?
     /// I and O (VideoExportRange.swift).

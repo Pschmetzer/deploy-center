@@ -1,1 +1,1 @@
-- The video editor has an Export menu: video, sound only (M4A), the current picture (PNG), a short GIF, and presets for Reels, TikTok, Shorts and YouTube. A range set with I and O limits exports and loops playing.
+- The video editor has an Export menu: video, sound only (M4A), the current picture (PNG), a short GIF, several formats at once and presets for Reels, TikTok, Shorts and YouTube. A range set with I and O limits exports and loops playing.
