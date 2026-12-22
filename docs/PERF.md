@@ -474,6 +474,22 @@ start, the number of Claude Code sessions, the peak load and swap since the last
 notes its figures in `perf/peak.tsv`), the biggest groups (`g`) and the biggest processes (`top`). Lines from before
 that have only the first seven keys; the charts handle both.
 
+7 and 30 days appear as soon as `perf/hourly.jsonl` holds an hour the app can read. Of each line it reads `t` (start of
+the hour), `n` (minutes measured), `y` and `r` (minutes yellow and red), all four needed, and `lpc` (mean load per
+core), `pk` (`l`, `s`: peak load per core and swap MB), `swap`, `free` (lowest), `checks` and `g` (mean MB per group).
+
+Where nothing was measured the charts, the strip and the sums have a hole, and a sensor that gave nothing is left out,
+never drawn as 0.
+
+### The performance window
+
+⌥⌘P (or the window button in the panel) opens the same charts in large, with: tiles for today (minutes yellow and red,
+peak load and swap, the longest time the gate was closed, how often you relieved the Mac), today as one line (level,
+deploys, session starts, a restart), the memory of the groups as a stacked area, the week as a heat map (weekday by hour,
+mean minutes yellow and red), and a table of every line with a filter. "Compare with" draws yesterday or the same
+weekday of last week as a pale line; it needs `perf/hourly.jsonl`. Export writes every line of the chosen range as CSV
+or JSON; a missing sensor is an empty field or a missing key.
+
 ### Relieve the Mac
 
 While the Mac is overloaded (load per core over `maxLoadPerCore`, memory pressure or swapping, or macOS's thermal
