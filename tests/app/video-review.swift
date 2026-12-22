@@ -72,4 +72,24 @@ import Foundation
             expectSame("and takes its own part of the copy", second?.part.start.seconds, 0.5)
         }
     }
+
+    // A slider moved with the arrow keys is never "held": the change is kept at once, as one step to undo.
+    do {
+        var s = Sliding()
+        expectSame("a key press is kept", s.set(0.4), 0.4)
+        expectSame("taking the slider keeps nothing", s.hold(true), nil)
+        expectSame("a drag waits", s.set(0.6), nil)
+        expectSame("and shows where it is", s.value, 0.6)
+        expectSame("until it is let go", s.hold(false), 0.6)
+
+        let p = project(["version": "1.0", "cuts": [[String: Any]](), "audio": ["music": ["asset_id": "m.mp3", "volume": 1.0]]], in: dir.appendingPathComponent("music"))
+        let undo = UndoManager()
+        undo.groupsByEvent = false; p.undo = undo
+        undo.beginUndoGrouping(); p.slideMusic(0.5, held: false); undo.endUndoGrouping()
+        expectSame("the volume by keyboard is unsaved", p.dirty, true)
+        undo.undo()
+        expectSame("and can be undone", p.musicVolume, 1)
+        p.slideMusic(0.3, held: true)
+        expectSame("a drag makes no step on its way", p.dirty, false)
+    }
 }

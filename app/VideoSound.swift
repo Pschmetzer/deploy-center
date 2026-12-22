@@ -212,12 +212,12 @@ struct LevelSlider: View {
     let range: ClosedRange<Double>
     var live: (Double) -> Void = { _ in }
     let done: (Double) -> Void
-    @State private var sliding: Double?
+    @State private var slide = Sliding()
     var body: some View {
-        let v = sliding ?? value
-        Slider(value: Binding(get: { v }, set: { sliding = $0; live($0) }), in: range) {
+        let v = slide.value ?? value
+        Slider(value: Binding(get: { v }, set: { if let now = slide.set($0) { done(now) }; live($0) }), in: range) {
             Text(name + " " + v.formatted(.number.precision(.fractionLength(range.upperBound > 1 ? 1 : 2))))
-        } onEditingChanged: { on in if !on, let s = sliding { sliding = nil; done(s) } }
+        } onEditingChanged: { on in if let now = slide.hold(on) { done(now) } }
     }
 }
 

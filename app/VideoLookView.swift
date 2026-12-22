@@ -130,13 +130,13 @@ struct LookSlider: View {
     let label: String
     let value: Double, range: ClosedRange<Double>
     let done: (Double) -> Void
-    @State private var sliding: Double?
+    @State private var slide = Sliding()
     var body: some View {
         HStack {
-            Slider(value: Binding(get: { sliding ?? value }, set: { sliding = $0 }), in: range) { Text(label) } onEditingChanged: { on in
-                if !on, let v = sliding { done(v); sliding = nil }
+            Slider(value: Binding(get: { slide.value ?? value }, set: { if let v = slide.set($0) { done(v) } }), in: range) { Text(label) } onEditingChanged: { on in
+                if let v = slide.hold(on) { done(v) }
             }
-            Text((sliding ?? value).formatted(.number.precision(.fractionLength(2)))).monospacedDigit().frame(width: 40, alignment: .trailing)
+            Text((slide.value ?? value).formatted(.number.precision(.fractionLength(2)))).monospacedDigit().frame(width: 40, alignment: .trailing)
         }
     }
 }

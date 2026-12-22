@@ -671,7 +671,7 @@ struct VideoEditorView: View {
             SafeAreaMenu()
             RangeControls(p: p)
             if p.music != nil {
-                HStack { Text(L("Music", "Musik")).font(.caption); Slider(value: $p.musicVolume, in: 0...1) { sliding in
+                HStack { Text(L("Music", "Musik")).font(.caption); Slider(value: Binding(get: { p.musicVolume }, set: { p.slideMusic($0, held: beforeSlide != nil) }), in: 0...1) { sliding in
                     if sliding { beforeSlide = p.snapshot } else if let b = beforeSlide { p.committed(from: b); beforeSlide = nil }
                 }
                 .frame(width: 100).accessibilityLabel(L("Music volume", "Lautstärke der Musik")) }
