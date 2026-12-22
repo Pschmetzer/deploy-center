@@ -696,7 +696,7 @@ deploys deploy --help                   # the help lines of one command
 `deploys logins test` makes a test account for each of your projects and keeps its password in the keychain, so nobody has to sign in to test.
 
 ```bash
-deploys logins test list [--json]          # project, user name, address, state, date; never a password
+deploys logins test list [--json]          # project, user name, address, state, date; never a password (--json adds "why" for a project that is not ready)
 deploys logins test show <project> [--json]  # what the project says: command, address, user and a hash of that text; runs nothing
 deploys logins test suggest [<project>|--all] [--json]  # what a repo could say, from its local files only; runs nothing, reads no .env
 deploys logins test init <project>|--all   # writes that suggestion to <checkout>/.deploy-center/test-login.json (never over a file, no commit)

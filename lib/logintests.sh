@@ -149,7 +149,7 @@ tl_list() {  # [json 0|1]
   for p in $(tl_projects); do
     tl_state "$p"
     r="$(jq -nc --arg p "$p" --arg u "$TL_USER" --arg a "$TL_URL" --arg s "$TL_STATE" --argjson c "$(jq -c '.created // null' <<<"${TL_REC:-null}" 2>/dev/null || echo null)" \
-      '{project: $p, user: (if $u == "" then null else $u end), url: (if $a == "" then null else $a end), state: $s, created: $c}')"
+      --arg w "$TL_WHY" '{project: $p, user: (if $u == "" then null else $u end), url: (if $a == "" then null else $a end), state: $s, created: $c, why: (if $w == "" then null else $w end)}')"
     rows="$(jq -c --argjson r "$r" '. + [$r]' <<<"$rows")"
   done
   if [ "${1:-0}" = 1 ]; then printf '%s\n' "$rows"; return 0; fi

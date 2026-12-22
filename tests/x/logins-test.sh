@@ -158,4 +158,6 @@ has "lost: create says what to do" "$(t create shop)" "remove it and create it a
 has "lost: --all skips it with the reason" "$(t create --all)" "shop: skipped (lost"
 has "lost: remove clears the record" "$(t remove shop)" "deleted"
 expect "lost: after remove the account is made again" "$(t create shop >/dev/null; state shop)" "ready"
+# list --json says why a project is not ready
+expect "list --json: why for an open project" "$(cli logins test list --json | jq -r '[.[]|select(.state!="ready" and .state!="no-login")|.why]|map(. != null)|all')" "true"
 [ "$fails" = 0 ]
