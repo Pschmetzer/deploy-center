@@ -56,7 +56,13 @@ extension VideoProject {
         p.directoryURL = url.deletingLastPathComponent()
         p.nameFieldStringValue = url.deletingPathExtension().lastPathComponent + "-edit.mp4"
         p.accessoryView = NSHostingView(rootView: ExportOptions(project: self))
-        guard p.runModal() == .OK, let out = p.url else { return }
+        // A sheet, not runModal: that one holds the main thread, and the size never arrives.
+        Task {
+            let answer = if let w = NSApp.keyWindow { await p.beginSheetModal(for: w) } else { await p.begin() }
+            if answer == .OK, let out = p.url { start(out) }
+        }
+    }
+    private func start(_ out: URL) {
         // Never over a clip or the music the cut is made of: they are read while it is written.
         let used = (cuts.map(\.source) + [music?["asset_id"] as? String ?? ""]).compactMap { resolve($0)?.resolvingSymlinksInPath().path }
         guard !used.contains(out.resolvingSymlinksInPath().path) else {

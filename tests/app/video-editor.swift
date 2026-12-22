@@ -81,9 +81,9 @@ import AVFoundation
     try! Data("old".utf8).write(to: mp4)
     let stopped = Task { @MainActor in await p.write(to: mp4, .best) }
     stopped.cancel()
-    expect("video: a cancelled export is no failure", await stopped.value, .cancelled)
+    expect("video: a cancelled export is no failure", await stopped.value, ExportEnd.cancelled)
     expect("video: and leaves the old file", (try? String(contentsOf: mp4, encoding: .utf8)) ?? "", "old")
-    expect("video: export", await p.write(to: mp4, .small), .done)
+    expect("video: export", await p.write(to: mp4, .small), ExportEnd.done)
     let side = try? await AVURLAsset(url: mp4).loadTracks(withMediaType: .video).first?.load(.naturalSize)
     expect("video: 720p keeps the portrait frame", side ?? .zero, CGSize(width: 720, height: 1280))
     expect("video: no export runs any more", p.progress == nil, true)
