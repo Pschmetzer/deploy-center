@@ -19,6 +19,8 @@ func suite_billing_page() {
 
     let key = "sk-ant-api03-" + String(repeating: "aB3_-", count: 19)
     expect("a new key", BillingPage.newKey("Save your key\n\(key)\nCopy") == key, true)
+    expect("a key of a person or a service account", ["usr", "svc"].allSatisfy { k in let n = key.replacingOccurrences(of: "api03", with: k); return BillingPage.newKey("Copy it now\n\(n)\n") == n }, true)
+    expect("the list of shortened keys", BillingPage.newKey("one\nsk-ant-usr-1AB...-QAA\ntwo\nsk-ant-usr-1h7...6QAA") == nil, true)
     expect("shown twice is one key", BillingPage.newKey("\(key)\n\(key)") == key, true)
     expect("a shortened key", BillingPage.newKey("sk-ant-api03-abc...wxyz") == nil && BillingPage.newKey(key + "...") == nil, true)
     expect("two keys are no answer", BillingPage.newKey("\(key)\n\(key)x") == nil, true)

@@ -1,0 +1,1 @@
+- Fixed: "Get a new key" also recognises the keys Anthropic creates today (`sk-ant-usr-…`), not only the older `sk-ant-api…` ones.

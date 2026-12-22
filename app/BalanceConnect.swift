@@ -63,7 +63,7 @@ enum BillingPage {
 
     /// The complete API key a page shows right after it was created; nil for shortened ones, admin keys and more than one. Pure.
     static func newKey(_ text: String) -> String? {
-        guard let re = try? NSRegularExpression(pattern: #"(?<![A-Za-z0-9_-])sk-ant-api[0-9]{2}-[A-Za-z0-9_-]{60,200}(?![A-Za-z0-9_.…*•-])"#) else { return nil }
+        guard let re = try? NSRegularExpression(pattern: #"(?<![A-Za-z0-9_-])sk-ant-(?:api[0-9]{2}|usr|svc)-[A-Za-z0-9_-]{40,200}(?![A-Za-z0-9_.…*•-])"#) else { return nil }
         let found = Set(re.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { Range($0.range, in: text).map { String(text[$0]) } })
         return found.count == 1 ? found.first : nil
     }
