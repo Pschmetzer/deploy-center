@@ -331,7 +331,7 @@ struct SessionAskForm: View {
 
     /// Names, domains and expiry dates of the browser's own store; the values stay where they are.
     static func cookies() async -> [(name: String, domain: String, expires: Date?)] {
-        await WKWebsiteDataStore(forIdentifier: AppBrowser.storeID).httpCookieStore.allCookies().map { ($0.name, $0.domain, $0.expiresDate) }
+        await AppBrowser.store.loadedCookies().map { ($0.name, $0.domain, $0.expiresDate) }
     }
 
     private func granted(_ kind: SessionAsk.Kind, _ host: String, _ session: String) async -> String? {

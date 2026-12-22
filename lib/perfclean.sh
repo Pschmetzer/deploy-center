@@ -311,6 +311,7 @@ perf_tick_main() {
   ! declare -F pgidle_tick >/dev/null || pgidle_tick || true   # lib/x-pgidle.sh
   ! declare -F cp_auto_tick >/dev/null || cp_auto_tick || true   # lib/claudeprofiles.sh
   ! declare -F memhog_tick >/dev/null || memhog_tick || true   # lib/x-memhog.sh: one notification per memory hog
+  ! declare -F perfuse_tick >/dev/null || perfuse_tick "$snap" || true   # lib/x-perf-usage.sh: CPU time per session, check runs, causes
   ! declare -F cpuhog_tick >/dev/null || cpuhog_tick || true   # lib/x-cpuhog.sh: a core busy for long
   ! declare -F clean_tick >/dev/null || clean_tick "$lvl" || true
   ! declare -F perf_maint_tick >/dev/null || perf_maint_tick || true   # lib/perfmaint.sh: weekly upkeep, lowest priority
@@ -443,7 +444,7 @@ perf_pause_checks() {
     while IFS="$(printf '\t')" read -r r ls; do [ "$(perf_relief_lstart "$r")" != "$ls" ] || printf '%s\t%s\n' "$r" "$ls"; done < "$PERF_DIR/checks-nopause.tsv" > "$PERF_DIR/checks-nopause.tsv.$$"
     mv -f "$PERF_DIR/checks-nopause.tsv.$$" "$PERF_DIR/checks-nopause.tsv"; [ -s "$PERF_DIR/checks-nopause.tsv" ] || rm -f "$PERF_DIR/checks-nopause.tsv"
   fi
-  oldest="$(for r in $(cut -f1 <<<"$roots" | sort -u); do printf '%s %s\n' "$(perf_pause_age "$r")" "$r"; done | sort -nr | head -n 1 | cut -d' ' -f2)"
+  oldest="$(perf_pause_oldest "$(cut -f1 <<<"$roots" | sort -un | paste -sd, -)")"
   mkdir -p "$PERF_DIR" 2>/dev/null || return 0
   for r in $(cut -f1 <<<"$roots" | sort -u); do
     [ "$r" != "$oldest" ] || continue
@@ -464,9 +465,11 @@ perf_pause_checks() {
   done
   return 0
 }
-perf_pause_age() { local e; e="$(ps -o etime= -p "$1" 2>/dev/null | tr -d ' ')"; awk -v e="$e" 'BEGIN { n = split(e, p, /[-:]/); s = 0
+# perf_pause_oldest <pid,pid,...>: the one that runs longest. All ages from one ps: read one after the other on a busy Mac,
+# a run that was looked at seconds later seemed older than it is.
+perf_pause_oldest() { ps -o pid=,etime= -p "$1" 2>/dev/null | sort -n | awk 'BEGIN { m = -1 } { n = split($2, p, /[-:]/); s = 0
   if (n == 4) s = p[1] * 86400 + p[2] * 3600 + p[3] * 60 + p[4]; else if (n == 3) s = p[1] * 3600 + p[2] * 60 + p[3]; else if (n == 2) s = p[1] * 60 + p[2]
-  print s + 0 }'; }
+  if (s > m) { m = s; o = $1 } } END { if (o != "") print o }'; }
 
 # What the app paused ("Relieve the Mac", app/Relief.swift): perf/relief-paused.json, [{target, name, deadline,
 # procs: [{pid, start, lstart}]}]. The cleanup passes leave those pids alone; the tick sends SIGCONT once a deadline

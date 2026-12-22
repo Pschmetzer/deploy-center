@@ -33,7 +33,8 @@ xclaude_ask() {  # <seconds> <request JSON>
   id="$(date +%s)-$$-${RANDOM:-0}"
   ( umask 077; printf '%s\n' "$2" > "$dir/inbox/.$id.tmp" ) || return 1
   # Ctrl-C takes the request back: the app must not act after the command was given up.
-  trap "rm -f $(printf '%q' "$dir/inbox/$id.json"); exit 130" INT TERM HUP
+  XCLAUDE_PENDING="$dir/inbox/$id.json"
+  trap 'rm -f "$XCLAUDE_PENDING"; exit 130' INT TERM HUP
   mv "$dir/inbox/.$id.tmp" "$dir/inbox/$id.json"
   f="$dir/outbox/$id.json"
   while [ ! -f "$f" ]; do

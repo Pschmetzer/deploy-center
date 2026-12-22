@@ -440,6 +440,18 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
   const tl = await s.call("deploys_timeline", { days: 5, project: "app-web", limit: 10 });
   check("timeline: arguments go to the CLI, as JSON", !tl.error && /timeline --days 5 --limit 10 --project app-web --json/.test(callLog()) && tl.structured?.total === 2, tl.text);
   check("timeline: bad days and a project that looks like an option are refused", (await s.call("deploys_timeline", { days: 400 })).error === true && (await s.call("deploys_timeline", { project: "--all" })).error === true);
+  writeFileSync(calls, "");
+  const pf = await s.call("deploys_perf", {});
+  await s.call("deploys_perf", { consumers: true });
+  const pa = await s.call("deploys_perf", { view: "advice" });
+  await s.call("deploys_perf", { view: "history" });
+  await s.call("deploys_perf", { view: "causes", hours: 48 });
+  check("perf: each view asks its own read-only command", !pf.error && callLog().trim() === "perf status --json\nperf consumers --json\nperf advice --json\nperf history --since 6h --json\nperf causes --since 48h --json", pf.text + callLog());
+  check("perf: advice comes as JSON", pa.structured?.fullTests === "later", pa.text);
+  writeFileSync(calls, "");
+  check("perf: an unknown view, hours out of range and two questions at once are refused, without a call",
+    (await s.call("deploys_perf", { view: "stop" })).error === true && (await s.call("deploys_perf", { view: "history", hours: 25 })).error === true
+      && (await s.call("deploys_perf", { view: "causes", hours: 0 })).error === true && (await s.call("deploys_perf", { view: "advice", consumers: true })).error === true && callLog() === "", callLog());
   const rc = await s.call("deploys_recovery", { days: 60 });
   check("recovery: days go to the CLI, as JSON", !rc.error && /recovery --days 60 --json/.test(callLog()) && rc.structured?.open === 1, rc.text);
   writeFileSync(calls, "");

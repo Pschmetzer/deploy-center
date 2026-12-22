@@ -1,0 +1,1 @@
+- `deploys perf history --since 6h` says how many minutes the Mac was green, yellow and red, its peaks and what filled it (`--json`, `--csv`, `--summary`); `deploys perf export` writes a day as a static HTML page without names or paths.

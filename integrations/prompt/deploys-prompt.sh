@@ -8,6 +8,7 @@
 #   integrations/prompt/deploys-prompt.sh --waybar    one JSON line for a Waybar custom module: text, tooltip, class
 #   integrations/prompt/deploys-prompt.sh --genmon    for the Xfce Generic Monitor: <txt> (red when failed) and <tool>
 #   integrations/prompt/deploys-prompt.sh --prometheus  the counts as Prometheus metrics (node_exporter's textfile collector)
+#   integrations/prompt/deploys-prompt.sh --mac       "Mac yellow, load 2.1" while this Mac is busy, from the perf agent (also with --tmux)
 #
 # A prompt runs this at every Enter, so it never waits for the network: it prints what the last refresh found and, when
 # that is older than DEPLOYS_PROMPT_TTL seconds (default 300), starts one refresh in the background. The refresh reads
@@ -16,12 +17,12 @@
 # Env: DEPLOYS             the CLI (default: the app bundle, then deploys on PATH)
 #      DEPLOYS_PROMPT_TTL  seconds before the cache counts as old (default 300)
 #      DEPLOYS_PROMPT_DIR  where the cache lives (default: ${XDG_CACHE_HOME:-~/.cache}/deploy-center)
-#      DEPLOYS_LANG        de: the --waybar and --genmon tooltip in German
+#      DEPLOYS_LANG        de: the --waybar and --genmon tooltip and --mac in German
 #      DEPLOYS_GENMON_CLICK  a command for --genmon to run on a click (<txtclick>), e.g. deploys-rofi.sh --menu
 set -uo pipefail
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 
-mode=plain refresh=false
+mode=plain refresh=false mac=false
 for a in "$@"; do
   case "$a" in
     --refresh) refresh=true ;;
@@ -29,7 +30,8 @@ for a in "$@"; do
     --waybar) mode=waybar ;;
     --genmon) mode=genmon ;;
     --prometheus) mode=prometheus ;;
-    -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --mac) mac=true ;;
+    -h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "deploys-prompt: unknown option $a" >&2; exit 2 ;;
   esac
 done
@@ -155,6 +157,18 @@ prometheus() {
     "# TYPE deploycenter_prompt_read_timestamp_seconds gauge",
     "deploycenter_prompt_read_timestamp_seconds \(.at // 0)"' "$cache" 2>/dev/null
 }
+
+# --mac: the load of this Mac, "Mac yellow, load 2.1", from the status the perf agent writes every minute (deploys perf install).
+# Nothing while it is green, and nothing from a status older than 5 minutes. With --tmux red or yellow in colour.
+if $mac; then
+  de=false; case "${DEPLOYS_LANG:-}" in de*) de=true ;; esac
+  jq -r --argjson de "$de" --arg mode "$mode" --argjson now "$(date +%s)" '
+    select(.time > $now - 300 and (.level == "yellow" or .level == "red"))
+    | (.load.perCore * 10 | round / 10 | tostring) as $l
+    | (if $de then "Mac \({yellow: "gelb", red: "rot"}[.level]), Last \($l | sub("[.]"; ","))" else "Mac \(.level), load \($l)" end) as $s
+    | if $mode == "tmux" then "#[fg=\(.level)]\($s)#[default]" else $s end' "${DEPLOYS_CONFIG:-$HOME/.config/deploys}/perf/status.json" 2>/dev/null
+  exit 0
+fi
 
 if $refresh; then
   do_refresh || { echo "deploys-prompt: could not read the projects (run deploys status in a terminal to see why)" >&2; exit 1; }

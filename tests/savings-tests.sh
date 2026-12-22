@@ -3,6 +3,7 @@
 # fixtures in tests/fixtures/savings, and gh, Vercel and Render are stand-ins. Run: tests/savings-tests.sh
 . "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
+export TZ=UTC   # the fixtures hold UTC days; the script prints local ones
 cd "$(dirname "$0")/.." || exit 1
 fails=0
 ok()   { echo "ok   $1"; }

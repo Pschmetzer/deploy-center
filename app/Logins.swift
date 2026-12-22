@@ -185,7 +185,7 @@ struct StoreLoginButton: View {
         guard !copying else { return }
         copying = true; defer { copying = false }
         let hosts = Array(Set(rows.filter { ($0.state == "missing" || $0.state == "expired") && $0.url.scheme == "https" }.map(\.host))).sorted()
-        let r = await ChromeCookieImport.takeOver(hosts: hosts, into: WKWebsiteDataStore(forIdentifier: AppBrowser.storeID))
+        let r = await ChromeCookieImport.takeOver(hosts: hosts, into: AppBrowser.store)
         await update()
         note = r.error ?? L("Taken over from Chrome: \(r.hosts.count) of \(hosts.count). You are not signed in to the others there.",
                             "Aus Chrome übernommen: \(r.hosts.count) von \(hosts.count). Bei den anderen bist du dort nicht angemeldet.")
@@ -277,8 +277,8 @@ struct LoginsOverviewView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(overview.allConnected ? L("All apps are connected.", "Alle Apps sind verbunden.")
-                 : L("\(overview.rows.filter { $0.state != "connected" }.count) of \(overview.rows.count) apps need a sign-in",
-                     "\(overview.rows.filter { $0.state != "connected" }.count) von \(overview.rows.count) Apps brauchen eine Anmeldung")).font(.headline)
+                 : L("\(overview.needSignIn) of \(overview.rows.count) apps need a sign-in",
+                     "\(overview.needSignIn) von \(overview.rows.count) Apps brauchen eine Anmeldung")).font(.headline)
             Text(L("Sign-ins of the built-in browser, read from the presence and expiry of its cookies. A site may have ended one earlier.",
                    "Anmeldungen im eingebauten Browser, abgelesen an Vorhandensein und Ablauf seiner Cookies. Eine Seite kann sie schon früher beendet haben."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

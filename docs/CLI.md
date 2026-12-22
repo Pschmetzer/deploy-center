@@ -126,7 +126,7 @@ deploys doctor --fix [--json]           # what to do about each problem, as comm
 deploys setup [--offline] [--json]      # a first-run checklist in seven steps: tools, a platform, auto-deploy off, the guard, a deploy by hand, and (up to you) a deploy window and a daily deploy; each open step with the command for it. Reads only; Settings → Help shows the same
 deploys morning [--hours 24] [--json] [--no-notify] [--no-file] [--offline] [--speak]   # overnight: what was deployed, failed, merged (deploys prs), handed to autofix and still waits, who is on call today, the open claims, the newest Codex bug scan (deploys codex) and open autofix PRs whose project is green again (deploys autofix-stale); writes ~/.config/deploys/morning/<date>.txt (the newest 30 stay) and sends one notification (also to DEPLOYS_NOTIFY_CMD). Starts nothing
 deploys morning schedule on [08:00] | off | status [--json]   # the same every morning (launchd; off until you turn it on)
-deploys evening [--hours N] [--json] [--no-notify] [--no-file] [--offline]   # the day since local midnight: PRs merged per GitHub owner (deploys merges, UTC day; offline: those merged by deploys prs), went live, failed, fixed by autofix (its fix PR merged), still open (deploys prs); writes ~/.config/deploys/evening/<date>.json and .txt (30 days stay) and sends one notification. Starts nothing
+deploys evening [--hours N] [--json] [--no-notify] [--no-file] [--offline]   # the day since local midnight: PRs merged per GitHub owner (deploys merges, UTC day; offline: those merged by deploys prs), went live, failed, fixed by autofix (its fix PR merged), still open (deploys prs), and three lines about the load of this Mac when the perf agent runs; writes ~/.config/deploys/evening/<date>.json and .txt (30 days stay) and sends one notification. Starts nothing
 deploys evening last [--json]           # the newest saved evening report (what the app shows)
 deploys evening schedule on [20:00] | off | status [--json]   # the same every evening at that time (launchd; off until you turn it on; also deploys jobs evening on)
 deploys codex [--only <repo>] [--full] [--dry-run] [--json] [--no-notify]   # OpenAI Codex (codex exec, read-only sandbox) reads the commits that landed on the default branch of each repo of deploys repos since its last scan (the first time the whole tree) and lists bugs: severity, file, line, what goes wrong. Runs on a temporary worktree, never in your checkout; writes ~/.config/deploys/codex/<date>-<time>.json and sends one notification. Fixes, merges and deploys nothing. Needs the Codex CLI signed in once; exit 3 without it
@@ -195,7 +195,7 @@ deploys journal-check [--limit 50] [--json]   # the journal checked line by line
 deploys claim shop "looking at the build" [--for 4h]   # "I am on it" for a failure, so nobody else starts on it: runs out by itself (5m to 24h), `claim --done shop` sooner, `claim` lists them; `outages` shows the note next to an open outage
 deploys quiet-days [--days 30] [--project <name>] [--json]   # days (UTC) without a deploy and without a failure, from the journal; reads only
 deploys slowbuilds [--days 30] [--recent 3] [--threshold 40] [--project <name>] [--json]   # projects whose newest builds are more than 40% slower than their usual build time (median of the older ones); exit 1 when one is (from the journal; reads only)
-deploys report [--week | --month | --quarter] [--json | --csv | --md] [--no-savings]   # the last 7 (30 or 90) days in one report: deploys, failures and rate, build minutes, the slowest builds, the projects, the period before, and the money saved by auto-deploy off (an estimate, needs the network; --csv is one line per project, --md Markdown for an issue or a wiki; reads only)
+deploys report [--week | --month | --quarter] [--json | --csv | --md] [--no-savings]   # the last 7 (30 or 90) days in one report: deploys, failures and rate, build minutes, the slowest builds, the projects, the period before, the load of this Mac over the last 7 days when the perf agent runs, and the money saved by auto-deploy off (an estimate, needs the network; --csv is one line per project, --md Markdown for an issue or a wiki; reads only)
 deploys settings export [--out <file>] | import <file> [--yes] | list   # this Mac's settings (rules, window, budget, groups, prices ...) as one JSON file for another Mac; never keys or webhook URLs; import shows what changes and writes only with --yes, keeping <name>.bak
 deploys settings backup [--keep 14] [--dir <folder>]   # the same export as a dated file in config/backups (0600), only when something changed; the oldest over --keep go. `settings backups [--json]` lists them, `settings import <file>` brings one back, `settings backup schedule on [03:30]|off` once a day
 deploys settings diff <file> [--json]    # field by field, what importing an export or a backup would change here: ~ changed, + comes, - goes (an import replaces a whole file); files the export lacks stay as they are
@@ -474,10 +474,12 @@ deploys vercel map my-project me/my-repo main   # where a project deploys from (
 deploys vercel team [<id>]              # show or set the Vercel team (checked with Vercel)
 deploys render status my-service <deploy id>
 deploys render restart my-service [--yes]   # the running service again without a build; `resume` a suspended one, `run-cron <cron job>` one run now; without --yes each only says what it would do
+deploys render suspend my-service [--yes]   # the service off the air (Render stops billing it) until `resume`
 deploys cloudflare selftest <project> --yes     # one real build: does deploying with push-builds off work?
 deploys cloudflare account [<id>]
 deploys coolify set-url https://coolify.example.com [--allow-http]
 deploys netlify autodeploy-off my-site [--rule-added]
+deploys netlify lock|unlock my-site [--yes]   # lock the published deploy (later builds do not go live) or unlock it; without --yes it only says what it would do
 deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove <name> | list   # add and list name each variable a hook's headers send, and to which host; $DEPLOYS_* settings are never sent
 ```
 
@@ -613,6 +615,18 @@ deploys autodeploy allow vercel my-project 4   # auto-deploy on for 4 hours (see
 deploys autodeploy allowed | revoke vercel my-project
 deploys guard [--dry-run] | status | schedule on|off   # auto-deploy off wherever it is on without an allowance
 deploys perf status [--json]            # how full the Mac is: green, yellow, red, and the biggest consumers (PERF.md)
+deploys perf history [--since 6h] [--json|--csv|--summary]   # minutes green, yellow and red, peaks and what filled the Mac (PERF.md)
+deploys perf export [--day YYYY-MM-DD] [--out <file>|-] [--lang en|de]   # one day as a static HTML page, without names or paths
+deploys perf usage [--today|--days 7] [--json]   # the Claude Code sessions, projects and apps with the most Mac time (CPU, GB hours, test runs)
+deploys perf commands [--days 7] [--json]   # tsc, vitest, next build …: median and P95 time, CPU, peak RAM, and the gate's weight against the measured one
+deploys perf causes [--since 24h] [--json]   # what caused the red minutes and load spikes
+deploys perf at 14:32 [--json]          # what ran then: check runs, causes, stops, journal (also "2027-01-31 14:32")
+deploys perf builds [--days 7] [--json]   # deploys and builds of the journal with the load of the Mac at their start
+deploys perf gate-stats [--days 7] [--json]   # the load brake: commands a day, how many waited and how long, time lost today, the line, a suggestion for maxChecks
+deploys perf balance [--days 7] [--json]   # what was stopped, paused and quit and what it brought, MCP servers nobody uses, busy cores, night share
+deploys perf calibrate [--days 14] [--json]   # were check runs really slower on a yellow or red Mac? limits that would fit
+deploys perf metrics                    # the load of the Mac in Prometheus' text format, no names in it
+deploys perf advice [--json]            # a full test run now or later, and why
 deploys perf gate -- npm run verify     # start a heavy command only when there is room (perf wait: without a command)
 deploys night-queue add -- xcodebuild -scheme MyApp test   # heavy local runs wait for the night window (01:00-06:00) and run one after the other at full load (`schedule on`, `run --yes`); results in the journal, a failure becomes a fix task (list, remove, clear, window, autofix; PERF.md)
 deploys perf brake pause 30m            # let heavy commands start at once for a while (perf brake on: now)
@@ -1074,7 +1088,7 @@ an override never adds a condition. `skip` lists rule names that do not apply to
   `lockfiles` (`[{file, additions, deletions}]`), `unverified` (commits without a verified
   signature) and per commit `verified` / `verification`.
 - `deploys autofix status --json`: `summary` `{handedOver, opened, merged, redeployed}`.
-- `deploys costs --json`: `missingDays`, `months`.
+- `deploys costs --json`: `missingDays`, `months`. `services` (cost per kind of service over the window) and `newServices` (billed, but not in the older half of the days read). Shown only; nothing is capped or blocked.
 - `deploys doctor`: `githubRateLimit` `{remaining, limit, resetAt}` (null without a GitHub login).
 - The journal: lines the CLI writes carry `prevHash`, the SHA-256 of the line before as it stands in the file, its newline included (a CR before the newline is part of the line, so a rewrite with other line endings shows as a change).
 - `deploys schedule status --json`: `{at, args, scheduled, pathMissing, skipped, every, named, last}` (`every` is the interval job, `named` the named daily jobs).

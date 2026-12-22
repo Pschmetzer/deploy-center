@@ -191,7 +191,8 @@ cache, so the line never waits; nothing when everything is live. Copy `deploys-p
 }
 ```
 
-It only reads. With a status line of your own, call the script from it and add its output.
+It only reads. With a status line of your own, call the script from it and add its output. `deploys-prompt.sh --mac` prints
+"Mac yellow, load 2.1" while the Mac is busy ([details](../prompt/README.md#the-load-of-the-mac)).
 
 ## MCP server
 

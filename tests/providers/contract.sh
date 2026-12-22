@@ -186,7 +186,7 @@ for f in providers/*.sh; do
   case "$p" in vercel|hook|railway) ;; *)
     : > "$CALLS"; rm -rf "$tmp/config-$p/locks"
     CURLFAIL_WRITES=502 AWSFAIL_WRITES=1 lib "$p" "${p}_deploy_json $CONTRACT_ID" >/dev/null 2>&1
-    expect "$p: a start that failed without a clear answer keeps its lock" "$(ls "$tmp/config-$p/locks" 2>/dev/null | grep -c .)" "1"
+    expect "$p: a start that failed without a clear answer keeps its lock" "$(find "$tmp/config-$p/locks" -mindepth 1 -maxdepth 1 ! -name '.*' 2>/dev/null | grep -c .)" "1"
     rm -rf "$tmp/config-$p/locks" ;;
   esac
   # A second start within a minute of a good one is refused, and writes nothing (reads before the lock are fine).
