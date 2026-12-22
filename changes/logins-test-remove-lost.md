@@ -1,0 +1,1 @@
+- `deploys logins test remove` now also clears a test account whose password is already gone from the keychain (before, it stopped without a word and the entry stayed "lost"). The help text and the man page list `suggest` and `init`.
