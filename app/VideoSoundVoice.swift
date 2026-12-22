@@ -71,7 +71,7 @@ extension VideoProject {
 }
 
 /// Typed text as a sound file, spoken by the system voice of the text's language.
-enum Speech {
+enum SystemVoice {
     /// Collects the buffers; the synthesizer calls on its own queue, one buffer after the other.
     private final class Sink: @unchecked Sendable {
         let synthesizer = AVSpeechSynthesizer()
@@ -102,7 +102,7 @@ extension VideoProject {
     /// Speaks `text` into a new file and lays it at `start`.
     func speak(_ text: String, at start: Double) async {
         let file = narrationFile("caf")
-        guard await Speech.write(text, to: file) else { note = L("The system voice could not speak this.", "Die Systemstimme konnte das nicht sprechen."); return }
+        guard await SystemVoice.write(text, to: file) else { note = L("The system voice could not speak this.", "Die Systemstimme konnte das nicht sprechen."); return }
         addNarration(file, at: start)
     }
 }

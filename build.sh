@@ -227,6 +227,8 @@ mkdir -p "$BUILD/Contents/Resources/de.lproj"
 cp app/Localizable/de.lproj/Localizable.strings "$BUILD/Contents/Resources/de.lproj/Localizable.strings"
 # The German Siri and Shortcuts phrases.
 cp app/Localizable/de.lproj/AppShortcuts.strings "$BUILD/Contents/Resources/de.lproj/AppShortcuts.strings"
+# The German microphone question (the English one is in Info.plist).
+cp app/Localizable/de.lproj/InfoPlist.strings "$BUILD/Contents/Resources/de.lproj/InfoPlist.strings"
 
 cp deploys "$BUILD/Contents/Resources/deploys"
 chmod +x "$BUILD/Contents/Resources/deploys"
@@ -424,7 +426,8 @@ if [ "$widgets" = 1 ]; then
 elif [ -n "${DEVELOPER_ID:-}" ]; then
   sign_sparkle "$DEVELOPER_ID" --options runtime --timestamp
   sign_resources "$DEVELOPER_ID" --options runtime --timestamp
-  [ -n "$LINK_ENT" ] || printf '%s\n' "<plist version=\"1.0\"><dict>${MIC_ENT}</dict></plist>" > build/app.entitlements
+  [ -n "$LINK_ENT" ] || printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
+    "<plist version=\"1.0\"><dict>${MIC_ENT}</dict></plist>" > build/app.entitlements
   codesign --force --options runtime --timestamp --entitlements build/app.entitlements -s "$DEVELOPER_ID" "$BUILD"
   codesign --verify --deep --strict "$BUILD"
   if [ -n "${NOTARY_PROFILE:-}" ]; then
