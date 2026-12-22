@@ -32,7 +32,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     @Published var cuts: [VideoCut] = []
     @Published var musicVolume: Double = 1
     @Published var dirty = false
-    @Published var note = "" { didSet { exported = nil } }
+    @Published var note = "" { didSet { exported = [] } }
     /// Sources the preview shows black, kept apart from `note` so a new preview does not wipe a message.
     @Published private(set) var missing: [String] = []
     /// The file as last read or written; Save asks when Claude or OpenMontage changed it since.
@@ -41,11 +41,15 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     @Published private(set) var readable = false
     /// Counts up with every change of the cut; the window rebuilds the preview for it.
     @Published private(set) var version = 0
-    /// The running export (VideoExport.swift): how far, since when, its task for Cancel; and the last file written.
+    /// The running export (VideoExport.swift): how far, since when, its task for Cancel; and the last files written.
     @Published var progress: Double?
     var exportStart = Date()
+    /// Which file of several is being written.
+    var exportPart = (done: 0, of: 1)
     var exportTask: Task<Void, Never>?
-    var exported: URL?
+    var exported: [URL] = []
+    /// I and O (VideoExportRange.swift).
+    @Published var range = CutRange()
     /// The editor's window, for the export panel.
     weak var window: NSWindow?
     let player: AVPlayer
@@ -68,7 +72,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     init(path: String) {
         url = URL(fileURLWithPath: path)
         player = AVPlayer(); clock = PlayClock(player)
-        watching = clock.$now.sink { [weak self] t in MainActor.assumeIsolated { self?.playhead(at: t) } }
+        watching = clock.$now.sink { [weak self] t in MainActor.assumeIsolated { self?.playhead(at: t); self?.loopStep(at: t) } }
         if !path.isEmpty { load() }
     }
 
@@ -277,6 +281,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             case "j": player.rate = player.rate < 0 ? max(-4, player.rate * 2) : -1
             case "k": player.pause()
             case "m": addMarker(at: clock.now)
+            case "i": mark(start: true)
+            case "o": mark(start: false)
             case "l": player.rate = player.rate > 0 ? min(4, player.rate * 2) : 1
             default: return false
             }
@@ -287,6 +293,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     func toggle() {
         if player.rate != 0 { player.pause(); return }
         if clock.now >= total - 0.05 { clock.scrub(to: 0) }
+        if let s = loopSpan, !s.contains(clock.now) || clock.now >= s.upperBound - 0.05 { clock.scrub(to: s.lowerBound) }
         player.play()
     }
 
@@ -439,7 +446,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         guard let vt = comp.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid),
               let at = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { return }
         let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: vt)
-        var size = Self.frame(doc), t = CMTime.zero, missing: [String] = []
+        var size = Self.frame(doc), rate: Float = 0, t = CMTime.zero, missing: [String] = []
         var files: [String: URL] = [:], seconds: [String: Double] = [:]
         // A track does not keep its asset: once that is let go, inserting fails and the sound is missing.
         var held: [AVURLAsset] = []
@@ -459,6 +466,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
                 missing.append(c.source); t = end; continue
             }
             if !still { seconds[c.source] = has.end.seconds }
+            if !still, rate == 0 { rate = (try? await v.load(.nominalFrameRate)) ?? 0 }
             // An out point behind the end of the clip: what is there plays at its speed, the rest stays black.
             range = range.intersection(has)
             let filled = still ? end : t + sec(range.duration.seconds / c.speed)
@@ -496,7 +504,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             ins.timeRange = CMTimeRange(start: .zero, duration: t)
             ins.layerInstructions = [layer]
             let v = AVMutableVideoComposition()
-            v.renderSize = size; v.frameDuration = CMTime(value: 1, timescale: 30); v.instructions = [ins]
+            v.renderSize = size; v.frameDuration = Self.frameDuration(doc, first: rate); v.instructions = [ins]
             vc = v
         }
         let am = soundMix(lay.plan)
@@ -575,7 +583,7 @@ struct VideoEditorView: View {
             Button(L("Reload", "Neu laden")) { p.reload() }
             VideoFilesMenu(p: p, sheet: $filesSheet)
             Button(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([p.url]) }
-            Button(L("Export MP4 …", "MP4 exportieren …")) { p.export() }.disabled(p.exportTask != nil || p.cuts.isEmpty || !p.ready)
+            ExportMenu(p: p)
             Button(L("Save", "Sichern")) { p.save() }.keyboardShortcut("s").disabled(!p.dirty || !p.readable)
         }
         .dropDestination(for: URL.self) { files, _ in
@@ -619,6 +627,7 @@ struct VideoEditorView: View {
                 Button(L("Cuts onto the beat", "Schnitte auf den Takt")) { Task { await p.cutToTheBeat() } }.disabled(p.music == nil)
             }.frame(maxWidth: 170)
             ShelfMenus(p: p, selected: selected)
+            RangeControls(p: p)
             if p.music != nil {
                 Slider(value: $p.musicVolume, in: 0...1) { sliding in
                     if sliding { beforeSlide = p.snapshot } else if let b = beforeSlide { p.committed(from: b); beforeSlide = nil }

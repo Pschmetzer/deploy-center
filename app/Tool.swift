@@ -72,6 +72,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 /// Asks before quitting (or restarting) while deploys run; true when the app may go. No question
 /// when nothing runs. The menu bar's Quit and `relaunchApp` share it.
 @MainActor func confirmQuit(running: Int, rollbacks: Int = 0, restart: Bool = false) -> Bool {
+    guard ExportQueue.shared.confirmQuit(restart: restart) else { return false }
     guard running > 0 || rollbacks > 0 else { return true }
     NSApp.activate(ignoringOtherApps: true)
     let a = NSAlert()

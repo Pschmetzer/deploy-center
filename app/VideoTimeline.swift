@@ -115,6 +115,7 @@ struct VideoTimeline: View {
         .frame(width: width, height: 18, alignment: .topLeading).clipped().contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 0).onChanged { v in p.player.pause(); p.clock.scrub(to: snapped(min(max(0, v.location.x / pps), p.total), pps)) })
         .accessibilityHidden(true)   // the clips are buttons, and the keys move the playhead
+        .overlay(alignment: .topLeading) { RangeMark(p: p, pps: pps) }
         .overlay(alignment: .topLeading) { ForEach(p.markers) { m in MarkerFlag(p: p, marker: m).offset(x: m.at * pps - 6) } }
     }
 
