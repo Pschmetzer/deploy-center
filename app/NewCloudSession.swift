@@ -1,6 +1,6 @@
-// Deploy Center — "New cloud session": project, Claude account and a bundle of tasks in one form. It opens claude.ai/code
-// in the Claude browser, on that account's tab, with the words filled in through the address. The person reads it and
-// sends it there: nothing is typed into the page or sent by itself.
+// Deploy Center — "New cloud session": project, saved Claude account and a bundle of tasks in one form. Terminal starts
+// `claude --cloud` with that account's own sign-in, so claude.ai needs no second one. Claude Code reads its sign-in
+// itself: no token is read here. It asks once per account and project whether the folder is trusted; the person answers.
 
 import SwiftUI
 import AppKit
@@ -21,39 +21,62 @@ enum NewCloudSession {
             + "\n\n" + list
     }
 
-    static func url(repo: String, prompt: String) -> URL? {
-        let safe = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")
-        guard !prompt.isEmpty, repo.range(of: "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", options: .regularExpression) != nil,
-              let p = prompt.addingPercentEncoding(withAllowedCharacters: safe), let r = repo.addingPercentEncoding(withAllowedCharacters: safe)
-        else { return nil }
-        return URL(string: "https://claude.ai/code?prompt=\(p)&repositories=\(r)")
+    static func validRepo(_ repo: String) -> Bool {
+        repo.range(of: "^[A-Za-z0-9_][A-Za-z0-9_-]*/(?!\\.{1,2}$)[A-Za-z0-9_.-]+$", options: .regularExpression) != nil
     }
 
-    /// The signed-in account that was opened here longest ago (never comes first).
+    /// The CLI folder of a saved account; nil for the CLI's own login.
+    static func folder(_ profile: String, config: URL = QuitApps.configDir) -> String? {
+        profile == "default" ? nil : config.appendingPathComponent("claude-profiles").appendingPathComponent(profile).path
+    }
+
+    /// The script Terminal runs. It starts from a small copy of the project of its own, so no branch or unsaved change
+    /// in the person's folders goes along. A sign-in can have been revoked although the CLI still lists it: then it signs
+    /// in again and tries once more.
+    static func script(repo: String, account: String?, promptFile: String, copies: String) -> String {
+        let q = ChatGPTHandover.quoted
+        let dir = q(copies + "/" + repo)
+        let env = account.map { "export CLAUDE_CONFIG_DIR=" + q($0) } ?? "unset CLAUDE_CONFIG_DIR"
+        return """
+        #!/bin/zsh -l
+        \(env)
+        if [ -d \(dir)/.git ]; then git -C \(dir) pull -q --ff-only
+        else gh repo clone \(q(repo)) \(dir) -- -q --depth 1 --sparse || exit 1; fi
+        cd \(dir) || exit 1
+        claude --cloud "$(cat \(q(promptFile)))" && exit 0
+        echo
+        echo \(q(L("Not started. Return: sign in again and retry. Or close this window.",
+                   "Nicht gestartet. Eingabetaste: neu anmelden und noch einmal versuchen. Oder Fenster schließen.")))
+        read -r && claude auth login && exec claude --cloud "$(cat \(q(promptFile)))"
+
+        """
+    }
+
+    /// The signed-in account that was used here longest ago (never comes first).
     static func suggested(_ signedIn: [String], lastUsed: [String: Double]) -> String? {
         signedIn.min { (lastUsed[$0] ?? 0) < (lastUsed[$1] ?? 0) }
     }
 }
 
 struct NewCloudSessionView: View {
-    @ObservedObject private var browser = ClaudeBrowser.shared
-    @ObservedObject private var cleaner = CloudCleaner.shared
     @Environment(\.dismiss) private var dismiss
     @AppStorage("newCloudSessionRepo") private var repo = ""
     @State private var repos: [String] = []
     @State private var account = ""
     @State private var text = ""
+    @State private var signedIn: [ClaudeProfile] = []
+    @State private var loaded = false
+    @State private var failure: String?
     private static let usedKey = "newCloudSessionUsed"
 
-    private var signedIn: [DesktopSessionsSnapshot.ClaudeAccount] { browser.accounts.filter { cleaner.signedIn($0.id) } }
-    private var target: URL? { NewCloudSession.url(repo: repo, prompt: NewCloudSession.prompt(NewCloudSession.tasks(text))) }
+    private var tasks: [String] { NewCloudSession.tasks(text) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L("New cloud session", "Neue Cloud-Sitzung")).font(.headline)
-            if signedIn.isEmpty {
-                Text(L("No account is signed in yet. Close this, pick an account at the top and sign in once.",
-                       "Noch kein Konto angemeldet. Schließ das hier, wähle oben ein Konto und melde dich einmal an."))
+            if loaded && signedIn.isEmpty {
+                Text(L("No saved account is signed in. Add one under Claude account > Saved accounts.",
+                       "Kein gespeichertes Konto ist angemeldet. Füge eins unter Claude-Konto > Gespeicherte Konten hinzu."))
                     .font(.callout).foregroundStyle(.secondary)
             }
             Picker(L("Project", "Projekt"), selection: $repo) {
@@ -61,7 +84,7 @@ struct NewCloudSessionView: View {
                 ForEach(repos, id: \.self) { Text(Demo.mask($0)).tag($0) }
             }
             Picker(L("Account", "Konto"), selection: $account) {
-                ForEach(signedIn) { Text(Demo.mask($0.label)).tag($0.id) }
+                ForEach(signedIn) { Text(Demo.mask($0.name)).tag($0.id) }
             }
             .disabled(signedIn.isEmpty)
             Text(L("Tasks, one per line. All of them run in one session.", "Aufgaben, eine pro Zeile. Alle laufen in einer Sitzung."))
@@ -69,40 +92,46 @@ struct NewCloudSessionView: View {
             TextEditor(text: $text).font(.body).frame(minHeight: 160)
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.3)))
                 .accessibilityLabel(L("Tasks", "Aufgaben"))
-            Text(L("Opens Claude with everything filled in; you send it there. The text is also on the clipboard.",
-                   "Öffnet Claude fertig ausgefüllt; abgeschickt wird dort von dir. Der Text liegt auch in der Zwischenablage."))
+            Text(L("Starts right away in Terminal with the saved sign-in. The first time per account and project, Claude asks there whether you trust the folder.",
+                   "Startet sofort im Terminal mit der gespeicherten Anmeldung. Beim ersten Mal je Konto und Projekt fragt Claude dort, ob du dem Ordner vertraust."))
                 .font(.caption).foregroundStyle(.secondary)
+            if let failure { Text(failure).font(.caption).foregroundStyle(.red) }
             HStack {
                 Spacer()
                 Button(L("Cancel", "Abbrechen")) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(L("Open in Claude", "In Claude öffnen")) { start() }
+                Button(L("Start", "Starten")) { start() }
                     .keyboardShortcut(.return, modifiers: .command)
-                    .disabled(target == nil || !signedIn.contains { $0.id == account })
+                    .disabled(tasks.isEmpty || !NewCloudSession.validRepo(repo) || !signedIn.contains { $0.id == account })
             }
         }
         .padding(20).frame(width: 520)
         .task {
-            pick()
-            repos = (try? await Tool.json(["tasks", "repos", "--json"], as: [String].self, timeout: 60)) ?? []
+            async let list = try? Tool.json(["tasks", "repos", "--json"], as: [String].self, timeout: 60)
+            async let saved = try? Tool.json(["prs", "claude", "accounts", "--json"], as: [ClaudeProfile].self, timeout: 60)
+            signedIn = (await saved ?? []).filter { $0.loggedIn == true }
+            loaded = true
+            account = NewCloudSession.suggested(signedIn.map(\.id), lastUsed: used) ?? ""
+            repos = await list ?? []
         }
-        .onChange(of: signedIn.map(\.id)) { _ in pick() }
     }
 
     private var used: [String: Double] { UserDefaults.standard.dictionary(forKey: Self.usedKey) as? [String: Double] ?? [:] }
 
-    private func pick() {
-        let ids = signedIn.map(\.id)
-        if !ids.contains(account) { account = NewCloudSession.suggested(ids, lastUsed: used) ?? "" }
-    }
-
     private func start() {
-        guard let target else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(NewCloudSession.prompt(NewCloudSession.tasks(text)), forType: .string)
-        var u = used; u[account] = Date().timeIntervalSince1970
-        UserDefaults.standard.set(u, forKey: Self.usedKey)
-        browser.open(account: account)
-        browser.view(account)?.load(URLRequest(url: target))
-        dismiss()
+        let dir = QuitApps.configDir.appendingPathComponent("cloud-start"), name = ChatGPTHandover.stamp()
+        do {
+            let prompt = try ChatGPTHandover.write(NewCloudSession.prompt(tasks), name: name + ".prompt", into: dir)
+            let script = try ChatGPTHandover.write(
+                NewCloudSession.script(repo: repo, account: NewCloudSession.folder(account), promptFile: prompt.path,
+                                       copies: dir.appendingPathComponent("repos").path),
+                name: name + ".command", into: dir, mode: 0o700)
+            NSWorkspace.shared.open([script], withApplicationAt: URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"),
+                                    configuration: NSWorkspace.OpenConfiguration())
+            var u = used; u[account] = Date().timeIntervalSince1970
+            UserDefaults.standard.set(u, forKey: Self.usedKey)
+            dismiss()
+        } catch {
+            failure = L("Could not start: ", "Start fehlgeschlagen: ") + error.localizedDescription
+        }
     }
 }
