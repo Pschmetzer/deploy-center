@@ -1,0 +1,1 @@
+- Video editor: a Claude menu and a field to tell Claude what to change. When the file changes on disk you see what is different and accept it or keep yours. Variants beside the cut can be compared and taken over, and a sign shows that Claude is working on it. Nothing is sent without your click.
