@@ -64,6 +64,7 @@ import AVFoundation
     expect("video: a long cut is never wider than can be drawn", TimelineMath.scale(total: 3600, width: 800, zoom: 20) * 3600 <= 16_000.5, true)
     expect("video: time with hundredths", TimelineMath.label(63.456, digits: 2), "1:03.46")
     step { p.resolution = "1080x1920" }
+    step { p.frameRate = 25 }
 
     await p.rebuild()
     expect("video: the preview starts at the beginning", p.playhead, 0.0)
@@ -116,6 +117,7 @@ import AVFoundation
     expect("video: the first original is kept", FileManager.default.fileExists(atPath: file.path + ".bak"), true)
 
     let target = (o["metadata"] as? [String: Any])?["compose_target"] as? [String: Any]
+    expect("video: the frame rate is kept", (o["metadata"] as? [String: Any])?["fps"] as? Int ?? 0, 25)
     expect("video: the format reaches the renderer", "\(target?["width"] ?? 0)x\(target?["height"] ?? 0) \(target?["fit"] ?? "")", "1080x1920 cover")
 
     let broken = dir.appendingPathComponent("broken.json")

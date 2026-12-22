@@ -191,6 +191,11 @@ struct ExportMenu: View {
         Menu(L("Export", "Exportieren")) {
             ForEach(ExportKind.allCases, id: \.self) { kind in Button(kind.menuName) { p.export(kind) }.disabled(p.exportTask != nil || !p.ready) }
             Divider()
+            Picker(L("Frame rate", "Bildrate"), selection: Binding(get: { p.frameRate ?? 0 }, set: { p.frameRate = $0 == 0 ? nil : $0 })) {
+                Text(L("Like the first clip", "Wie der erste Clip")).tag(0.0)
+                ForEach(FrameRate.choices, id: \.self) { Text("\(Int($0)) fps").tag($0) }
+                if let r = p.frameRate, !FrameRate.choices.contains(r) { Text("\(r.formatted()) fps").tag(r) }
+            }
             Button(L("Range starts here (I)", "Bereich beginnt hier (I)")) { p.mark(start: true) }
             Button(L("Range ends here (O)", "Bereich endet hier (O)")) { p.mark(start: false) }
         }

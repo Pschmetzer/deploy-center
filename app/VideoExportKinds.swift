@@ -27,7 +27,7 @@ extension VideoProject {
     func writePicture(to out: URL, at second: Double) async -> ExportEnd {
         await staged(out) { tmp in
             let (gen, end) = try self.pictures()
-            let at = CMTime(seconds: max(0, min(second, end - 1 / 30)), preferredTimescale: 600)
+            let at = CMTime(seconds: max(0, min(second, end - 1 / self.fps)), preferredTimescale: 600)
             let image = try await gen.image(at: at).image
             guard let d = CGImageDestinationCreateWithURL(tmp as CFURL, UTType.png.identifier as CFString, 1, nil) else { throw Self.noPicture }
             CGImageDestinationAddImage(d, image, nil)

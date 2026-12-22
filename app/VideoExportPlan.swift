@@ -152,3 +152,19 @@ enum ExportFiles {
         }
     }
 }
+
+/// How many pictures a second the cut has: `metadata.fps`, else that of its first video.
+enum FrameRate {
+    static let choices: [Double] = [24, 25, 30, 50, 60]
+    static let fallback = 30.0
+
+    static func effective(chosen: Double?, first: Double?) -> Double {
+        [chosen, first].compactMap { $0 }.first { $0 >= 1 && $0 <= 120 } ?? fallback
+    }
+    /// How long one picture lasts, as a fraction of a second: exact for 29.97 and its kind, else the nearest whole rate.
+    static func duration(_ fps: Double) -> (value: Int64, scale: Int32) {
+        let whole = max(1, fps.rounded())
+        if abs(fps - whole * 1000 / 1001) < 0.01 { return (1001, Int32(whole) * 1000) }
+        return (1, Int32(whole))
+    }
+}

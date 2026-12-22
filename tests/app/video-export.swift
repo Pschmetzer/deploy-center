@@ -39,4 +39,10 @@ import Foundation
     expect("formats: several are told apart", ExportFiles.videos(chosen, [.asCut, .portrait, .square]).map { $0.file.lastPathComponent },
            ["cut-edit.mp4", "cut-edit-portrait.mp4", "cut-edit-square.mp4"])
     expect("formats: none chosen is the cut's own", ExportFiles.videos(chosen, []).map { $0.format }, [.asCut])
+
+    expect("fps: the chosen one wins", FrameRate.effective(chosen: 50, first: 24), 50)
+    expect("fps: else the first clip's", FrameRate.effective(chosen: nil, first: 24), 24)
+    expect("fps: else 30", FrameRate.effective(chosen: nil, first: nil), 30)
+    expect("fps: nonsense in the file is skipped", FrameRate.effective(chosen: 0, first: 25), 25)
+    expect("fps: a picture's length", [24.0, 29.97, 23.976, 30].map { let d = FrameRate.duration($0); return "\(d.value)/\(d.scale)" }, ["1/24", "1001/30000", "1001/24000", "1/30"])
 }

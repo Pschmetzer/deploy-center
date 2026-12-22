@@ -30,6 +30,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     let url: URL
     @Published var cuts: [VideoCut] = []
     @Published var musicVolume: Double = 1
+    /// The frame rate of the preview and the export.
+    @Published private(set) var fps = FrameRate.fallback
     /// The part marked with I and O (VideoExportRange.swift).
     @Published var range = ExportRange()
     @Published var dirty = false
@@ -233,8 +235,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         func jump(_ s: Double) { player.pause(); clock.scrub(to: min(max(0, s), total)) }
         switch e.keyCode {
         case 49 where !NSApp.isFullKeyboardAccessEnabled: toggle()   // space; with full keyboard access it presses the focused button
-        case 123: jump(clock.now - 1 / 30)
-        case 124: jump(clock.now + 1 / 30)
+        case 123: jump(clock.now - 1 / fps)
+        case 124: jump(clock.now + 1 / fps)
         case 115: jump(0)
         case 119: jump(total)
         case 51: guard let selected else { return false }; remove(selected)
@@ -282,6 +284,15 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
                 let wh = newValue?.split(separator: "x").compactMap { Int($0) } ?? []
                 m["compose_target"] = wh.count == 2 ? ["width": wh[0], "height": wh[1], "fit": "cover"] as [String: Any] : nil
                 doc["metadata"] = m.isEmpty ? nil : m }
+        }
+    }
+
+    /// `metadata.fps`; nil is the frame rate of the first clip.
+    var frameRate: Double? {
+        get { ((doc["metadata"] as? [String: Any])?["fps"] as? NSNumber)?.doubleValue }
+        set {
+            guard newValue != frameRate else { return }
+            edit { var m = doc["metadata"] as? [String: Any] ?? [:]; m["fps"] = newValue; doc["metadata"] = m.isEmpty ? nil : m }
         }
     }
 
@@ -421,6 +432,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: vt)
         var size = Self.frame(doc), t = CMTime.zero, missing: [String] = []
         var files: [String: URL] = [:], seconds: [String: Double] = [:]
+        var first: Double?   // the frame rate of the first video; a still has none of its own
         // A track does not keep its asset: once that is let go, inserting fails and the sound is missing.
         var held: [AVURLAsset] = []
         defer { withExtendedLifetime(held) {} }
@@ -439,6 +451,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
                 missing.append(c.source); t = end; continue
             }
             if !still { seconds[c.source] = has.end.seconds }
+            if !still, first == nil, let r = try? await v.load(.nominalFrameRate), r > 0 { first = Double(r) }
             // An out point behind the end of the clip: what is there plays at its speed, the rest stays black.
             range = range.intersection(has)
             let filled = still ? end : t + sec(range.duration.seconds / c.speed)
@@ -495,18 +508,19 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         for tr in comp.tracks(withMediaType: .audio) where tr.segments.isEmpty { comp.removeTrack(tr) }
         // A missing clip at the end inserted nothing: black through the intended end, so preview and export are as long as the timeline.
         if comp.duration < t { comp.insertEmptyTimeRange(CMTimeRange(start: comp.duration, duration: t - comp.duration)) }
+        let rate = FrameRate.effective(chosen: frameRate, first: first), one = FrameRate.duration(rate)
         var vc: AVMutableVideoComposition?
         if let size, t > .zero {
             let ins = AVMutableVideoCompositionInstruction()
             ins.timeRange = CMTimeRange(start: .zero, duration: t)
             ins.layerInstructions = [layer]
             let v = AVMutableVideoComposition()
-            v.renderSize = size; v.frameDuration = CMTime(value: 1, timescale: 30); v.instructions = [ins]
+            v.renderSize = size; v.frameDuration = CMTime(value: one.value, timescale: one.scale); v.instructions = [ins]
             vc = v
         }
         let am: AVMutableAudioMix? = mix.isEmpty ? nil : { let m = AVMutableAudioMix(); m.inputParameters = mix; return m }()
         if Task.isCancelled { return }
-        self.seconds = seconds; self.files = files
+        self.seconds = seconds; self.files = files; fps = rate
         built = (comp, vc, am); builtVersion = making
         let item = AVPlayerItem(asset: comp)
         item.videoComposition = vc

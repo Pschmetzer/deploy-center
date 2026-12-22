@@ -2,3 +2,4 @@
 - Video editor: mark a range with I and O, see it on the timeline, play it in a loop and export only that part.
 - Video editor: export presets for Reels, TikTok, Shorts, YouTube and a website set frame and quality, and warn when the cut is too long for the place.
 - Video editor: export the same cut in portrait, landscape and square in one go, with one progress bar.
+- Video editor: the frame rate is that of the first clip, or 24, 25, 30, 50 or 60 (Export menu), instead of always 30.
