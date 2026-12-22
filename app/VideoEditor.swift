@@ -52,7 +52,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     /// The file behind each source and how many seconds it has, noted while the preview is built.
     @Published private(set) var files: [String: URL] = [:]
     private(set) var seconds: [String: Double] = [:]
-    private var doc: [String: Any] = [:]
+    var doc: [String: Any] = [:]
     private var assets: [String: String] = [:]
     private(set) var built: (AVComposition, AVVideoComposition?, AVAudioMix?)?
     /// The version `built` shows; an export waits until it is the current one.
@@ -555,6 +555,7 @@ struct VideoEditorView: View {
             ExportBar(p: p)
         }
         .frame(minWidth: 820, minHeight: 640)
+        .modifier(SpeechPanel(p: p))
         .navigationTitle(p.url.deletingLastPathComponent().lastPathComponent + " – " + p.url.lastPathComponent + (p.dirty ? " •" : ""))
         .toolbar {
             Button(L("Add clips …", "Clips hinzufügen …")) { let f = VideoProject.pickClips(); if !f.isEmpty { Task { await p.add(f, after: selected) } } }

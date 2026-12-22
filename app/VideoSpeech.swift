@@ -1,0 +1,132 @@
+// Deploy Center — speech and subtitles of the video editor (VideoEditor.swift): what the lines are in the project
+// and Apple's speech recognition that makes them. The parts without AVFoundation are in VideoSpeechLogic.swift.
+
+import SwiftUI
+@preconcurrency import AVFoundation
+@preconcurrency import Speech
+
+extension VideoProject {
+    var subtitles: [String: Any] {
+        get { doc["subtitles"] as? [String: Any] ?? [:] }
+        set {
+            // Something else under this name (not ours to read) is kept inside.
+            var s = newValue
+            if let other = doc["subtitles"], !(other is [String: Any]) { s["original"] = other }
+            doc["subtitles"] = s.isEmpty ? nil : s
+        }
+    }
+    var subtitleLines: [SpeechLine] {
+        get { (subtitles["lines"] as? [[String: Any]] ?? []).map { SpeechLine(raw: $0) } }
+        set { subtitles["lines"] = newValue.map(\.raw) }
+    }
+
+    /// Where each source plays: the clips one after another, the narration where it starts.
+    var speechPlacements: [SpeechPlacement] {
+        let st = starts()
+        var out = cuts.indices.compactMap { i -> SpeechPlacement? in
+            let c = cuts[i]
+            guard c.primary, c.outS > c.inS else { return nil }
+            return SpeechPlacement(source: c.source, inS: c.inS, outS: c.outS, speed: c.speed, start: st[c.uid] ?? 0, cut: i)
+        }
+        let said = ((doc["audio"] as? [String: Any])?["narration"] as? [String: Any])?["segments"] as? [[String: Any]] ?? []
+        for s in said {
+            guard let id = s["asset_id"] as? String else { continue }
+            let start = SpeechText.number(s["start_seconds"])
+            var len = seconds[id] ?? .infinity
+            if s["end_seconds"] != nil { len = min(len, SpeechText.number(s["end_seconds"]) - start) }
+            if len.isFinite, len > 0 { out.append(SpeechPlacement(source: id, inS: 0, outS: len, speed: 1, start: start, cut: nil)) }
+        }
+        return out
+    }
+    var shownSubtitles: [ShownLine] { SpeechText.shown(subtitleLines, speechPlacements) }
+
+    /// What has to be listened to: each source with sound, from its first used second to its last.
+    private var speechRanges: [(source: String, file: URL, from: Double, to: Double)] {
+        var out: [String: (Double, Double)] = [:], order: [String] = []
+        for p in speechPlacements {
+            if out[p.source] == nil { order.append(p.source) }
+            let old = out[p.source] ?? (p.inS, p.outS)
+            out[p.source] = (min(old.0, p.inS), max(old.1, p.outS))
+        }
+        return order.compactMap { s in resolve(s).flatMap { Self.isStill($0) ? nil : (s, $0, out[s]!.0, out[s]!.1) } }
+    }
+
+    /// Listens to every clip and narration and replaces the subtitles with what was said, as one step to undo.
+    func makeSubtitles(_ recognizer: SFSpeechRecognizer, onDevice: Bool, progress: (Double) -> Void) async {
+        let ranges = speechRanges
+        var lines: [SpeechLine] = [], failed: [String] = []
+        for (n, r) in ranges.enumerated() {
+            if Task.isCancelled { return }
+            progress(Double(n) / Double(ranges.count))
+            do {
+                let words = try await SpeechRecognition.words(in: r.file, from: r.from, to: r.to, with: recognizer, onDevice: onDevice)
+                lines += SpeechText.lines(source: r.source, words: words)
+            } catch { failed.append("\((r.source as NSString).lastPathComponent): \(error.localizedDescription)") }
+        }
+        if Task.isCancelled { return }
+        guard !lines.isEmpty else {
+            note = failed.first.map { L("Could not read the speech. ", "Die Sprache ließ sich nicht lesen. ") + $0 } ?? L("No speech was heard.", "Es war keine Sprache zu hören.")
+            return
+        }
+        edit { subtitleLines = lines }
+        note = failed.isEmpty ? L("Subtitles made.", "Untertitel erstellt.") : L("Subtitles made. Without: ", "Untertitel erstellt. Ohne: ") + failed.joined(separator: ", ")
+    }
+}
+
+/// Apple's recogniser over a part of a file.
+enum SpeechRecognition {
+    static func allowed() async -> Bool {
+        await withCheckedContinuation { c in SFSpeechRecognizer.requestAuthorization { c.resume(returning: $0 == .authorized) } }
+    }
+
+    /// Words with their seconds in the source file.
+    static func words(in file: URL, from: Double, to: Double, with recognizer: SFSpeechRecognizer, onDevice: Bool) async throws -> [SpeechWord] {
+        let asset = AVURLAsset(url: file)
+        guard try await !asset.loadTracks(withMediaType: .audio).isEmpty else { return [] }
+        let end = min(to, try await asset.load(.duration).seconds)
+        // Apple's servers take about a minute at a time; on the Mac there is no limit.
+        let step = onDevice ? max(1, end - from) : 55
+        var out: [SpeechWord] = [], at = from
+        while at < end - 0.1 {
+            try Task.checkCancellation()
+            let len = min(step, end - at)
+            let part = FileManager.default.temporaryDirectory.appendingPathComponent("dc-speech-\(UUID().uuidString).m4a")
+            defer { try? FileManager.default.removeItem(at: part) }
+            guard let s = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A) else { throw CocoaError(.fileWriteUnknown) }
+            s.timeRange = CMTimeRange(start: CMTime(seconds: at, preferredTimescale: 600), duration: CMTime(seconds: len, preferredTimescale: 600))
+            try await s.export(to: part, as: .m4a)
+            out += try await heard(part, recognizer, onDevice: onDevice).map { w in var w = w; w.start += at; w.end += at; return w }
+            at += len
+        }
+        return out
+    }
+
+    private static func heard(_ url: URL, _ recognizer: SFSpeechRecognizer, onDevice: Bool) async throws -> [SpeechWord] {
+        let request = SFSpeechURLRecognitionRequest(url: url)
+        request.requiresOnDeviceRecognition = onDevice
+        request.addsPunctuation = true
+        // On the Mac a pause ends an utterance and the final result may hold only the last one: collect each as it ends.
+        request.shouldReportPartialResults = true
+        let box = Heard()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { c in
+                box.task = recognizer.recognitionTask(with: request) { result, error in
+                    if let result, result.isFinal || result.speechRecognitionMetadata != nil {
+                        box.words = SpeechText.merge(box.words, result.bestTranscription.segments.map { SpeechWord($0.substring, $0.timestamp, $0.timestamp + $0.duration) })
+                    }
+                    guard !box.done, error != nil || result?.isFinal == true else { return }
+                    box.done = true
+                    // 1110: nothing that sounds like speech, which is no failure.
+                    if let error, box.words.isEmpty, (error as NSError).code != 1110 { c.resume(throwing: error) } else { c.resume(returning: box.words) }
+                }
+            }
+        } onCancel: { box.task?.cancel() }
+    }
+
+    /// Filled by the recogniser's callbacks, which come one after another on its queue.
+    private final class Heard: @unchecked Sendable {
+        var words: [SpeechWord] = []
+        var done = false
+        var task: SFSpeechRecognitionTask?
+    }
+}

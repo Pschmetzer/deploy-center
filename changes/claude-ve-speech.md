@@ -1,0 +1,1 @@
+- Video editor: subtitles made on the Mac from the speech in the cut ("Speech" in the toolbar).

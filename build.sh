@@ -59,7 +59,7 @@ if [ "$install" = 1 ]; then
   for tool in pgrep osascript; do command -v "$tool" >/dev/null || die "$tool is missing (needed by --install)"; done
 fi
 # A quote missing in a strings file is found in the running app otherwise, in the first window that shows the text.
-for f in app/Localizable/de.lproj/Localizable.strings app/Localizable/de.lproj/AppShortcuts.strings; do
+for f in app/Localizable/de.lproj/Localizable.strings app/Localizable/de.lproj/AppShortcuts.strings app/Localizable/de.lproj/InfoPlist.strings; do
   plutil -lint -s "$f" >/dev/null 2>&1 || die "$f is not a valid strings file (plutil -lint $f shows where)"
 done
 # An Xcode whose license was never accepted makes swiftc fail with a confusing message.
@@ -225,6 +225,8 @@ rm -rf "$FW/XPCServices" "$FW/Versions/B/XPCServices" "$FW/Headers" "$FW/Version
 # The German titles of the Shortcuts actions (LocalizedStringResource reads Localizable.strings).
 mkdir -p "$BUILD/Contents/Resources/de.lproj"
 cp app/Localizable/de.lproj/Localizable.strings "$BUILD/Contents/Resources/de.lproj/Localizable.strings"
+# The German text of the speech recognition question.
+cp app/Localizable/de.lproj/InfoPlist.strings "$BUILD/Contents/Resources/de.lproj/InfoPlist.strings"
 # The German Siri and Shortcuts phrases.
 cp app/Localizable/de.lproj/AppShortcuts.strings "$BUILD/Contents/Resources/de.lproj/AppShortcuts.strings"
 
@@ -326,6 +328,7 @@ cat > "$BUILD/Contents/Info.plist" <<PLIST
   <key>SUScheduledCheckInterval</key><integer>86400</integer>
   <key>SUAllowsAutomaticUpdates</key><true/>
   <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>app.deploycenter.mac</string><key>CFBundleURLSchemes</key><array><string>deploycenter</string></array></dict></array>
+  <key>NSSpeechRecognitionUsageDescription</key><string>The video editor turns what is said in your cut into subtitles.</string>
   <key>NSUserActivityTypes</key><array><string>app.deploycenter.project</string></array>
   ${GROUP_KEY}
 </dict></plist>
