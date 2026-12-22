@@ -39,7 +39,7 @@ import Foundation
     h.measured(load: 4, free: 20, at: 1040)
     expect("relief after: only what was done 20 to 120 s ago", h.records.map { $0.loadSoon != nil }, [false, true, true, false])
     h.measured(load: 1, free: 90, at: 1060)
-    expect("relief after: a reading is kept", h.records.map { $0.loadSoon ?? 0 }, [0, 4, 4, 1])
+    expect("relief after: a reading is kept", h.records.map { $0.loadSoon ?? 0 }, [0.0, 4.0, 4.0, 1.0])
     expect("relief after: the text", h.records[1].soon.map { $0.contains(decimal(6.2)) && $0.contains(decimal(4)) && $0.contains("40 s") && $0.contains("20 %") } ?? false, true)
     expect("relief after: shown until the minute is there", h.records[1].effect([], now: Date(timeIntervalSince1970: 1100)) == h.records[1].soon, true)
     let old = try? JSONDecoder().decode(ReliefRecord.self, from: Data(#"{"at":1,"action":"pause","kind":"app","name":"a","mb":1,"loadBefore":1}"#.utf8))

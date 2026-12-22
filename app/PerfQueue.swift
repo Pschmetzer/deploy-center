@@ -11,6 +11,11 @@ struct PerfWaiting: Equatable, Identifiable {
     /// "npm run verify", or nil when the wait itself does not know (the Claude Code hook).
     var command: String? = nil
     var id: Int32 { pid }
+    /// Demo mode shows only the program: a script can be named after a project.
+    var shownCommand: String {
+        guard let c = command else { return L("heavy command", "schwerer Befehl") }
+        return Demo.on ? String(c.split(separator: " ").first ?? "") : c
+    }
 }
 
 enum PerfQueue {
@@ -104,11 +109,12 @@ struct PerfWaitingList: View {
                 if !s.hold.isEmpty { Text(L("Why: ", "Warum: ") + s.hold.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
                 ForEach(line) { w in
                     TimelineView(.periodic(from: .now, by: 20)) { t in
+                        let waited = PerfPillText.age(minutes: max(0, Int(t.date.timeIntervalSince1970) - w.since) / 60)
+                        let left = PerfQueue.wait(PerfQueue.estimate(place: w.place, day, open: s.admit))
                         HStack {
-                            Text("\(w.place). " + (w.command.map { Demo.on ? String($0.prefix { $0 != " " }) : $0 } ?? L("heavy command", "schwerer Befehl"))).font(.callout).lineLimit(1)
+                            Text("\(w.place). \(w.shownCommand)").font(.callout).lineLimit(1)
                             Spacer()
-                            Text(L("waiting for ", "wartet seit ") + PerfPillText.age(minutes: max(0, Int(t.date.timeIntervalSince1970) - w.since) / 60)
-                                 + " · " + PerfQueue.wait(PerfQueue.estimate(place: w.place, day, open: s.admit)))
+                            Text(L("waiting for \(waited) · \(left)", "wartet seit \(waited) · \(left)"))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         .accessibilityElement(children: .combine)
