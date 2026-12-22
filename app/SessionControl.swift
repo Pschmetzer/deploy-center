@@ -65,7 +65,7 @@ struct ControlSession: Decodable, Equatable, Identifiable {
     let tools: Double?
     /// Where the session runs (`CLAUDE_CODE_ENTRYPOINT`: cli, claude-vscode, claude-desktop, sdk-…), IDEEN-22 4.
     let entrypoint: String?
-    /// The session's transcript file (IDEEN-22 8); only shown in the Finder, never read here.
+    /// The session's transcript file (IDEEN-22 8); shown in the Finder, and read for branch and context (SessionGit).
     let transcript: String?
     /// Since its turn ended (the Stop hook) and for how long: an idle reminder (Notification) does not move it.
     let waitingSince: Double?
@@ -1256,6 +1256,24 @@ final class SessionControlStore: ObservableObject {
     @Published private(set) var sentTools: [String: Double] = [:]
     @Published private(set) var lastSent: [String: (text: String, at: Date)] = [:]
     private var task: Task<Void, Never>?
+    /// Branch, worktree and context per session (SessionGit), read in the background while the window is open.
+    @Published private(set) var facts: [String: SessionFacts] = [:]
+    private var startBranches: [String: String] = [:]
+    private var readingFacts = false
+    private func readFacts(_ live: [ControlSession]) {
+        guard windowOpen, !readingFacts else { return }
+        readingFacts = true
+        let known = startBranches
+        Task {
+            var all: [String: SessionFacts] = [:]
+            for s in live {
+                all[s.session] = await SessionGit.facts(cwd: s.cwd, transcript: s.transcript, knownStart: known[s.session])
+            }
+            startBranches = all.compactMapValues(\.startBranch)
+            if all != facts { facts = all }
+            readingFacts = false
+        }
+    }
     /// Sessions whose notifications are off until they end (IDEEN-22 1); kept in the preferences.
     @Published private(set) var muted: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "sessionControlMuted") ?? [])
     /// Sessions kept on top (IDEEN-22 2); kept in the preferences while they live.
@@ -1381,6 +1399,7 @@ final class SessionControlStore: ObservableObject {
             let s = try await Tool.json(["control", "list", "--json"], as: [ControlSession].self, timeout: 30, background: true)
             guard mine == generation else { return }
             if s != sessions { sessions = s }
+            readFacts(SessionControlText.live(s))
             failed = nil; loaded = true; loadedAt = Date()
             if lineOn {
                 tellEnded(s, muted: muted)
@@ -1646,6 +1665,8 @@ final class SessionControlStore: ObservableObject {
 struct SessionControlView: View {
     @ObservedObject var store = SessionControlStore.shared
     @State private var composing: ControlSession?
+    /// The session whose changes are shown.
+    @State private var changesFor: ControlSession?
     @State private var text = ""
     /// The "Handed over" sheet (IDEEN-20 3): the session, and its lines once read (or the error).
     @State private var logFor: ControlSession?
@@ -2009,6 +2030,7 @@ struct SessionControlView: View {
         } message: {
             Text(L("Kept on this Mac only and hidden in demo mode. Empty removes it.", "Bleibt nur auf diesem Mac und ist im Demo-Modus verborgen. Leer entfernt ihn."))
         }
+        .sheet(item: $changesFor) { s in SessionChangesView(folder: s.folder, cwd: s.cwd) }
         .sheet(item: $logFor) { s in
             VStack(alignment: .leading, spacing: 10) {
                 Text(L("Handed to \(Demo.mask(s.folder))", "An \(Demo.mask(s.folder)) übergeben")).font(.headline)
@@ -2312,6 +2334,24 @@ struct SessionControlView: View {
                         .help(SessionControlText.usageHelp(s))
                 }
             }
+            if let g = store.facts[s.session], g.branch != nil || g.contextTokens != nil {
+                HStack(spacing: 8) {
+                    if let b = g.branch {
+                        Label(Demo.on ? Demo.mask(b) : SessionGit.branchText(b), systemImage: "arrow.triangle.branch")
+                            .lineLimit(1).truncationMode(.middle)
+                    }
+                    if let w = g.worktree {
+                        Text(L("worktree \(Demo.mask(w))", "Worktree \(Demo.mask(w))")).lineLimit(1).truncationMode(.middle)
+                    }
+                    if let c = SessionGit.changedText(g, demo: Demo.on) { Text(c).foregroundStyle(.orange).lineLimit(1) }
+                    if let n = g.contextTokens {
+                        Text(SessionGit.contextText(n)).monospacedDigit()
+                            .help(L("What the last request held: input and cache. The size of the window is not in the local data, so no percent.",
+                                    "Was die letzte Anfrage enthielt: Eingabe und Cache. Die Fenstergröße steht nicht in den lokalen Daten, daher keine Prozentzahl."))
+                    }
+                }
+                .font(.caption).foregroundStyle(.secondary)
+            }
             if let b = SessionControlText.bash(s) {
                 Text(b + (SessionControlText.limitText(s) ?? "")).font(.system(.caption, design: .monospaced)).lineLimit(2)
                     .foregroundStyle((SessionControlText.limitLevel(s) ?? 0) >= 1 ? Color.orange : Color.primary)
@@ -2374,6 +2414,10 @@ struct SessionControlView: View {
                 if !Demo.on {
                     Button(L("Name …", "Name …")) { labelText = store.labels[s.session] ?? ""; labelFor = s }
                         .help(L("Your own name for this session, kept on this Mac only", "Dein eigener Name für diese Sitzung, nur auf diesem Mac"))
+                }
+                if !Demo.on && store.facts[s.session]?.branch != nil {
+                    Button(L("Changes …", "Änderungen …")) { changesFor = s }
+                        .help(L("The changed files of this session's folder and their diff; only shown", "Die geänderten Dateien im Ordner dieser Sitzung und ihr Diff; nur Anzeige"))
                 }
                 Button(L("Handed over", "Übergeben")) { logLines = nil; logError = nil; logFor = s }
                     .help(L("What Deploy Center handed this session, newest first", "Was Deploy Center dieser Sitzung übergeben hat, neueste zuerst"))

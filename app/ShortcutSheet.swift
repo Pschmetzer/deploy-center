@@ -78,6 +78,17 @@ enum ShortcutCatalog {
                 .init(keys: "⌘+  /  ⌘−", title: L("Larger or smaller text", "Größere oder kleinere Schrift")),
                 .init(keys: "esc", title: L("Close", "Schließen")),
             ]),
+            ShortcutGroup(name: L("Details window", "Details-Fenster"), entries: [
+                .init(keys: "⌘↩", title: L("Deploy the newest waiting commit (asks first)", "Neuesten wartenden Commit deployen (fragt vorher)")),
+                .init(keys: "⌘L", title: L("Build log", "Build-Log")),
+                .init(keys: "⌘O", title: L("Open site", "Seite öffnen")),
+                .init(keys: "⌘R", title: L("Reload", "Neu laden")),
+            ]),
+            ShortcutGroup(name: L("Command palette", "Befehlspalette"), entries: [
+                .init(keys: "Home  /  End", title: L("First or last entry", "Erster oder letzter Eintrag")),
+                .init(keys: "⇞  /  ⇟", title: L("Eight entries up or down (page up, page down)", "Acht Einträge hoch oder runter (Bild auf, Bild ab)")),
+                .init(keys: "⌃N  /  ⌃P", title: L("Next or previous entry", "Nächster oder voriger Eintrag")),
+            ]),
             ShortcutGroup(name: L("Claude Code sessions", "Claude-Code-Sitzungen"), entries: [
                 .init(keys: "⌘F", title: L("Search the sessions (with two or more)", "Sitzungen durchsuchen (ab zwei)")),
                 .init(keys: "⌘R", title: L("Read the sessions now", "Sitzungen jetzt lesen")),
