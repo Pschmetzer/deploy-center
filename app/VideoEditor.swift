@@ -71,6 +71,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     private(set) var seconds: [String: Double] = [:]
     var sound = SoundPlan()
     /// The clip whose sound is being set (VideoSound.swift).
+    /// Files being added (VideoNextAdding.swift).
+    let adding = AddJob()
     @Published var soundClip: UUID?
     var doc: [String: Any] = [:]
     /// The content of `onDisk`.
@@ -147,9 +149,12 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     static func pickClips() -> [URL] { pickMedia([.movie, .image], message: L("Choose videos and pictures, in any number", "Videos und Bilder wählen, beliebig viele")) }
 
     /// One cut per file: a video whole, a picture for three seconds. `taken` are ids already in use.
-    static func newCuts(_ files: [URL], taken: Set<String> = []) async -> [VideoCut] {
+    static func newCuts(_ files: [URL], taken: Set<String> = [], step: () -> Void = {}) async -> [VideoCut] {
         var used = taken, out: [VideoCut] = []
         for u in files {
+            await Task.yield()   // pictures need no waiting: the window still has its turn
+            if Task.isCancelled { return [] }
+            defer { step() }
             var len = 3.0
             if !isStill(u) {
                 guard let d = try? await AVURLAsset(url: u).load(.duration), d.seconds.isFinite, d.seconds > 0 else { continue }
@@ -203,7 +208,10 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
 
     /// Adds clips behind the selected cut, or at the end.
     func add(_ files: [URL], after uid: UUID?) async {
-        let new = await Self.newCuts(files, taken: Set(cuts.map(\.id)))
+        guard var new = await adding.load(files, taken: Set(cuts.map(\.id))) else { return }
+        // Names taken while these were read (another drop) are made free again.
+        var used = Set(cuts.map(\.id))
+        for i in new.indices { new[i].raw["id"] = Self.freeID(new[i].id, used); used.insert(new[i].id) }
         guard !new.isEmpty else { note = L("None of these files can be read.", "Keine dieser Dateien ist lesbar."); return }
         edit { insert(new, after: uid) }
     }
@@ -492,8 +500,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             var sound = false
             if var a = try? await asset.loadTracks(withMediaType: .audio).first {
                 var from = range
-                // Speech at one level (VideoSpeech.swift): a copy of this clip's sound, already raised or lowered.
-                if let copy = await levelledSound(u, range), let b = try? await open(copy).loadTracks(withMediaType: .audio).first, let has = try? await b.load(.timeRange) {
+                // Cleaned (VideoNextClean.swift) or at one level (VideoSpeech.swift): a copy of this clip's sound.
+                if let copy = await clipSound(u, range, clean: c.cleansSound), let b = try? await open(copy).loadTracks(withMediaType: .audio).first, let has = try? await b.load(.timeRange) {
                     a = b; from = CMTimeRange(start: .zero, duration: range.duration).intersection(has)
                 }
                 sound = (try? at.insertTimeRange(from, of: a, at: t)) != nil
@@ -610,6 +618,7 @@ struct VideoEditorView: View {
             ExportMenu(p: p)
             Button(L("Save", "Sichern")) { p.save() }.keyboardShortcut("s").disabled(!p.dirty || !p.readable)
         }
+        .modifier(AddProgress(job: p.adding))
         .dropDestination(for: URL.self) { files, _ in
             let clips = files.filter { u in UTType(filenameExtension: u.pathExtension).map { $0.conforms(to: .movie) || $0.conforms(to: .image) } ?? false }
             guard !clips.isEmpty else { return false }

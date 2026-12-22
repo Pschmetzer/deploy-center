@@ -44,6 +44,7 @@ private struct LookInspector: View {
                         TransitionPicker(p: p, uid: uid, out: true, label: L("Transition at the end", "Übergang am Ende"), boundary: b + 1)
                     }
                 }
+                ColoursLikeMenu(p: p, uid: uid)
                 ColourSliders(p: p, uid: uid)
                 BackdropPicker(p: p, uid: uid)
                 if c.primary, p.files[c.source].map({ !VideoProject.isStill($0) }) == true { SceneSplitter(p: p, uid: uid) }

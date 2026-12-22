@@ -194,6 +194,7 @@ struct ClipSoundPopover: ViewModifier {
                 Form {
                     Text(c.id).bold()
                     Toggle(L("Mute", "Stumm"), isOn: Binding(get: { c.volume == 0 }, set: { p.setSound(c.uid, "volume", $0 ? 0 : 1) }))
+                    CleanSoundToggle(p: p, cut: c)
                     LevelSlider(name: L("Volume", "Lautstärke"), value: c.volume, range: 0...1) { p.setSound(c.uid, "volume", $0) }
                     LevelSlider(name: L("Fade in (s)", "Einblenden (s)"), value: c.fadeIn, range: 0...5) { p.setSound(c.uid, "fade_in_seconds", $0) }
                     LevelSlider(name: L("Fade out (s)", "Ausblenden (s)"), value: c.fadeOut, range: 0...5) { p.setSound(c.uid, "fade_out_seconds", $0) }

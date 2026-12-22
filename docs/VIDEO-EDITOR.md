@@ -19,12 +19,17 @@ A clip's source is a path (absolute, beside the cut, or up to two folders up) or
 `asset_manifest*.json` beside the cut or one folder up. A file that is not found is shown black; **Files → Find
 missing files …** links it again.
 
+**From data → A merged pull request** (start page) makes a video of one: a title card, the bullets of its description,
+and a picture before and after if you choose them. The list comes from the GitHub CLI.
+
 ## Timeline
 
 A ruler with a playhead to drag, the clips as strips of pictures, narration and music below. Drag a clip to move it,
 drag its edges to trim it, pinch or use the zoom slider. A right click on a clip offers duplicate, copy, replace,
 source preview, sound, picture, set aside, show over the video (and back to the main track) and delete. Markers and
 the clips set aside have their own menus. A new video clip is as long as its file, a picture 3 seconds.
+
+While many files are added, a bar says how far it is; **Cancel** there adds nothing.
 
 ## Keys
 
@@ -52,6 +57,9 @@ the clips set aside have their own menus. A new video clip is as long as its fil
 - Ducking: the music gets quieter while narration or a clip's sound is heard.
 - One loudness for the speech of all clips.
 
+**Remove background noise** (a clip's sound settings, or for all clips under Speech → Tidy up) keeps the voice and
+takes away what is behind it, music included, in the preview and the export. The video file is not changed.
+
 ## Picture
 
 - Format: like the first clip, portrait 9:16, landscape 16:9 or square 1:1.
@@ -64,11 +72,17 @@ the clips set aside have their own menus. A new video clip is as long as its fil
 - Safe areas of Reels, TikTok and Shorts, shown on the preview only.
 - **Compare** shows the newest rendered video next to the cut.
 
+**Colours like …** in the clip's picture settings gives a clip the brightness, contrast, warmth and saturation of
+another clip, measured on a few pictures of each; it is one step to undo and the sliders show what was set.
+
 ## Subtitles
 
 **Subtitles** are made from what is said in the cut with Apple's speech recognition. If this Mac cannot recognise the
 language itself, the editor asks before it sends the sound to Apple. You can change the text and the times, pick a
 style (outlined, on a box, word by word), show them in the video or not, and save an `.srt` file.
+
+The subtitles also have a row on the timeline: click a line to go there and to it in the panel, drag it to move it, or
+drag its ends to change when it starts and ends.
 
 With the words as a transcript you can cut the selected text out of the video. **Tidy up** finds silences, and with
 subtitles also fillers and repeats; you tick what to cut.
@@ -103,7 +117,7 @@ Save writes the same file. Fields the editor does not know stay.
 | `audio` or `music`, `audio.narration` | Music and narration |
 | `subtitles` | The subtitle lines and whether they are in the picture |
 | `metadata.resolution`, `metadata.fps` | Format and frame rate |
-| `metadata.look` | Per clip id what OpenMontage's schema has no field for: colour, background, face following, end of a slow zoom |
+| `metadata.look` | Per clip id what OpenMontage's schema has no field for: colour, background, face following, end of a slow zoom, noise removal |
 | `metadata.markers` | Markers |
 | `metadata.clips_set_aside` | Clips set aside; they are not in `cuts`, so no renderer plays them |
 
@@ -115,3 +129,4 @@ plays everything; OpenMontage differs:
 - Its ffmpeg renderer (`render_runtime: "ffmpeg"`) leaves narration and music out. The editor says so.
 - It does not draw a colour or picture behind the people.
 - What lies in `metadata.look` has no field in its schema.
+- Background noise removal is only in this editor’s preview and export: OpenMontage and Final Cut get the original sound.
