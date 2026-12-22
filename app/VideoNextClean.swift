@@ -43,7 +43,9 @@ enum SoundCleaning {
         player.scheduleFile(source, at: nil)
         player.play()
         guard let buffer = AVAudioPCMBuffer(pcmFormat: engine.manualRenderingFormat, frameCapacity: 4096) else { throw CocoaError(.fileWriteUnknown) }
-        let writer = try AVAudioFile(forWriting: out, settings: format.settings)
+        var settings = format.settings
+        settings[AVLinearPCMIsNonInterleaved] = false   // a file holds the channels side by side
+        let writer = try AVAudioFile(forWriting: out, settings: settings)
         // What the unit puts out comes late by its latency: that much more is rendered and the start of it left out.
         var late = AVAudioFramePosition((unit.auAudioUnit.latency * format.sampleRate).rounded()), left = source.length
         while left > 0 {
