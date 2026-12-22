@@ -13,6 +13,7 @@ import CoreImage
     colourChecks()
     cleanChecks()
     pullChecks()
+    adoptChecks()
     var done = false
     Task { @MainActor in await addChecks(); done = true }
     while !done { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
@@ -105,4 +106,15 @@ private func squares() -> CIImage {
     expectSame("points of a pull request", PullCards.points(body), ["Faster start of the list", "A bullet that goes on in code", "A ticked one", "Numbered"])
     expectSame("no bullets, no points", PullCards.points("Just text."), [])
     expectSame("six points at most, each cut short", PullCards.points(String(repeating: "- " + String(repeating: "a", count: 200) + "\n", count: 9)).map(\.count), Array(repeating: 120, count: 6))
+}
+
+/// A state taken back (a version, a draft) keeps what lies in `metadata.look`.
+@MainActor private func adoptChecks() {
+    let p = VideoProject(path: "")
+    let state: [String: Any] = ["cuts": [["id": "a", "source": "a.mp4", "in_seconds": 0, "out_seconds": 2]],
+                                "metadata": ["look": ["a": ["clean_sound": true]]]]
+    p.adopt(state)
+    expectSame("picture settings come back", p.cuts.first?.cleansSound ?? false, true)
+    let written = (p.whole["metadata"] as? [String: Any])?["look"] as? [String: Any]
+    expectSame("and are saved again", (written?["a"] as? [String: Any])?["clean_sound"] as? Bool ?? false, true)
 }
