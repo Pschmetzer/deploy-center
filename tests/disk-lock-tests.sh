@@ -42,5 +42,12 @@ dd if=/dev/zero of="$DISK_DIR/free.log" bs=1024 count=1100 2>/dev/null
 disk_log_trim
 expect "free.log: over 1 MB is rotated" "$(there "$DISK_DIR/free.log") $(there "$DISK_DIR/free.log.1")" "free held"
 
+# A cached report that is empty or broken counts as old (and is measured again), no arithmetic error.
+c="$DISK_DIR/cache-time.json"; mkdir -p "$DISK_DIR"
+: > "$c"; expect "cache time: empty file is 0" "$(disk_json_time "$c")" 0
+echo '{' > "$c"; expect "cache time: broken file is 0" "$(disk_json_time "$c")" 0
+echo '{"time":1700000000.5}' > "$c"; expect "cache time: a time, whole seconds" "$(disk_json_time "$c")" 1700000000
+rm -f "$c"
+
 [ "$fails" = 0 ] && echo "disk lock tests: all ok" || echo "disk lock tests: $fails failed"
 exit "$fails"

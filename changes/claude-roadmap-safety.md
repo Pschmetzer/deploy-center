@@ -1,0 +1,3 @@
+- Netlify rollback never picks a deploy that was never published, and a deploy started here no longer reports a preview that began at the same moment.
+- An empty or broken disk cache file no longer stops disk commands with an arithmetic error.
+- `deploys doctor` on Linux no longer reports `secret-tool`, which Deploy Center does not use.

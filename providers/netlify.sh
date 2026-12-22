@@ -545,7 +545,9 @@ netlify_deploy_json() {
   polls="${DEPLOYS_NETLIFY_POLLS:-15}"
   for ((i = 0; i < polls; i++)); do
     list="$(netlify_call GET "/sites/$id/deploys?per_page=5" 2>/dev/null)" || list="[]"
-    new="$(echo "$list" | jq -c --argjson b "$before" "$NETLIFY_JQ"'[.[] | select((.id as $x | $b | index($x) | not) and (skipped | not))] | first // empty | deploy_out')"
+    # Not the first unknown id: a deploy preview or another branch can start at the same moment.
+    new="$(echo "$list" | jq -c --argjson b "$before" --arg br "$branch" "$NETLIFY_JQ"'[.[] | select((.id as $x | $b | index($x) | not) and (skipped | not)
+        and (if $br == "" then (.context // "production") == "production" else (.branch // $br) == $br end))] | first // empty | deploy_out')"
     [ -n "$new" ] && { echo "$new" | jq '{id, url, state, phase}'; return 0; }
     sleep 2
   done
@@ -660,7 +662,8 @@ netlify_rollback_target() {
   t="$(echo "$list" | jq -c --arg live "$live" "$NETLIFY_JQ"'(map(.id) | index($live)) as $i
     | ([.[] | select(.id == $live) | .commit_ref // empty][0] // null) as $ls
     | (if $i == null then . else .[($i + 1):] end)
-    | [.[] | select(.state=="ready" and .id != $live and ($ls == null or .commit_ref == null or .commit_ref != $ls))][0] // empty
+    # Never published (built while publishing was locked): it was never the live site, so it is no way back.
+    | [.[] | select(.state=="ready" and .id != $live and ((has("published_at") | not) or .published_at != null) and ($ls == null or .commit_ref == null or .commit_ref != $ls))][0] // empty
     | {id, sha:(.commit_ref // null), createdAt:(.created_at | t), wasLive:true,
        liveId:(if $live == "" then null else $live end)}')"
   [ -n "$t" ] || die "Netlify: $1 has no earlier ready production deploy to go back to"
