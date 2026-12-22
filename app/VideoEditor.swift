@@ -651,6 +651,7 @@ struct VideoEditorView: View {
             }.frame(maxWidth: 170)
             ShelfMenus(p: p, selected: selected)
             VideoCardsMenu(p: p, selected: selected)
+            VideoRecordButton(p: p)
             SafeAreaMenu()
             RangeControls(p: p)
             if p.music != nil {

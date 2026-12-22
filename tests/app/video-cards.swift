@@ -52,4 +52,9 @@ import AVFoundation
     let n = VideoProject(path: json.path)
     expect("cards: the made cut opens with all its cards", [n.cuts.count, n.cuts.compactMap { n.resolve($0.source) }.count, Set(n.cuts.map(\.id)).count], [5, 5, 5])
     expect("cards: in its frame, editable", [n.cardSize == wide, n.card(n.cuts[1].uid) == news[1]], [true, true])
+
+    // Recording: the part drawn on the small picture, on the screen.
+    expect("cards: a drawn part in screen points", RecordMath.area(CGRect(x: 10, y: 20, width: 100, height: 50), shown: CGSize(width: 500, height: 300), content: CGSize(width: 1000, height: 600)), CGRect(x: 20, y: 40, width: 200, height: 100))
+    expect("cards: outside is nothing", RecordMath.area(CGRect(x: 600, y: 0, width: 5, height: 5), shown: CGSize(width: 500, height: 300), content: wide), CGRect.zero)
+    expect("cards: even pixels, not above 3840", "\(RecordMath.pixels(CGSize(width: 3000, height: 1001), scale: 2)) \(RecordMath.pixels(CGSize(width: 101, height: 51), scale: 1))", "(3840, 1280) (100, 50)")
 }
