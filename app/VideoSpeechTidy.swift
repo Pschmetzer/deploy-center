@@ -78,6 +78,8 @@ struct SpeechTidy: View {
         VStack(alignment: .leading, spacing: 8) {
             Toggle(L("Same loudness for all clips", "Alle Clips gleich laut"), isOn: p.levelsVoice)
                 .help(L("Brings the speech of every clip to one level, in the preview and the export", "Bringt die Sprache jedes Clips auf eine Lautstärke, in der Vorschau und im Export"))
+            Toggle(L("Remove background noise in all clips", "Hintergrundgeräusche in allen Clips entfernen"), isOn: p.cleansAll)
+                .help(L("Keeps the voices and takes away what is behind them, in the preview and the export", "Behält die Stimmen und nimmt weg, was dahinter liegt, in der Vorschau und im Export"))
             VStack(alignment: .leading) {
                 Button(L("Find silences", "Stille suchen")) { find { await p.silenceOffers() } }
                 Button(L("Find fillers and repeats", "Füllwörter und Doppler suchen")) { find { p.stumbleOffers(language: language) } }

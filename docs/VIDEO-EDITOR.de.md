@@ -19,6 +19,9 @@ Die Quelle eines Clips ist ein Pfad (absolut, neben dem Schnitt oder bis zu zwei
 aus `asset_manifest*.json` neben dem Schnitt oder einen Ordner darüber. Eine nicht gefundene Datei wird schwarz
 gezeigt; **Dateien → Fehlende Dateien suchen …** verknüpft sie neu.
 
+**Aus Daten → Ein gemergter Pull-Request** (Startseite) macht ein Video daraus: eine Titelkarte, die Punkte seiner
+Beschreibung und je ein Bild vorher und nachher, wenn du sie wählst. Die Liste kommt von der GitHub CLI.
+
 ## Timeline
 
 Ein Lineal mit Abspielkopf zum Ziehen, die Clips als Bildstreifen, darunter Sprecher und Musik. Einen Clip ziehen
@@ -26,6 +29,8 @@ verschiebt ihn, an den Rändern ziehen kürzt ihn, Zusammenziehen oder der Zoom-
 einen Clip bietet Duplizieren, Kopieren, Austauschen, Quelle ansehen, Ton, Bild, Beiseitelegen, Über das Video legen
 (und zurück auf die Hauptspur) und Löschen. Marker und beiseitegelegte Clips haben eigene Menüs. Ein neuer Videoclip
 ist so lang wie seine Datei, ein Bild 3 Sekunden.
+
+Werden viele Dateien hinzugefügt, zeigt ein Balken den Stand; **Abbrechen** fügt dann nichts hinzu.
 
 ## Tasten
 
@@ -53,6 +58,9 @@ ist so lang wie seine Datei, ein Bild 3 Sekunden.
 - Ducking: Die Musik wird leiser, solange Sprecher oder Clip-Ton zu hören sind.
 - Eine Lautheit für die Sprache aller Clips.
 
+**Hintergrundgeräusche entfernen** (in den Ton-Einstellungen eines Clips, für alle unter Sprache → Aufräumen) behält
+die Stimme und nimmt weg, was dahinter liegt, auch Musik, in Vorschau und Export. Die Videodatei bleibt unverändert.
+
 ## Bild
 
 - Format: wie der erste Clip, hochkant 9:16, quer 16:9 oder quadratisch 1:1.
@@ -65,12 +73,18 @@ ist so lang wie seine Datei, ein Bild 3 Sekunden.
 - Sichere Bereiche von Reels, TikTok und Shorts, nur in der Vorschau.
 - **Vergleichen** zeigt das neueste gerenderte Video neben dem Schnitt.
 
+**Farben wie …** in den Bildeinstellungen eines Clips gibt ihm Helligkeit, Kontrast, Wärme und Sättigung eines
+anderen Clips, gemessen an ein paar Bildern von beiden; ein Rückgängig-Schritt, die Regler zeigen das Eingestellte.
+
 ## Untertitel
 
 **Untertitel** entstehen aus dem, was im Schnitt gesprochen wird, mit Apples Spracherkennung. Kann dieser Mac die
 Sprache nicht selbst erkennen, fragt der Editor, bevor er den Ton an Apple schickt. Text und Zeiten lassen sich
 ändern, der Stil ist wählbar (umrandet, im Kasten, Wort für Wort), sie können im Bild erscheinen oder nicht
 und als `.srt` gesichert werden.
+
+Die Untertitel haben auch eine Zeile auf der Timeline: ein Klick auf eine Zeile springt dorthin und zu ihr im Panel,
+ziehen verschiebt sie, ziehen an den Enden ändert Anfang und Ende.
 
 Mit den Wörtern als Transkript lässt sich markierter Text aus dem Video schneiden. **Aufräumen** findet Stille, mit
 Untertiteln auch Füllwörter und Wiederholungen; du hakst an, was weg soll.
@@ -107,7 +121,7 @@ Sichern schreibt dieselbe Datei. Felder, die der Editor nicht kennt, bleiben.
 | `audio` oder `music`, `audio.narration` | Musik und Sprecher |
 | `subtitles` | Die Untertitelzeilen und ob sie im Bild sind |
 | `metadata.resolution`, `metadata.fps` | Format und Bildrate |
-| `metadata.look` | Je Clip-ID, wofür das Schema von OpenMontage kein Feld hat: Farbe, Hintergrund, Gesicht folgen, Ende eines langsamen Zooms |
+| `metadata.look` | Je Clip-ID, wofür das Schema von OpenMontage kein Feld hat: Farbe, Hintergrund, Gesicht folgen, Ende eines langsamen Zooms, Geräusche entfernen |
 | `metadata.markers` | Marker |
 | `metadata.clips_set_aside` | Beiseitegelegte Clips; sie stehen nicht in `cuts`, also spielt sie kein Renderer |
 
@@ -119,3 +133,4 @@ Export des Editors spielt alles; OpenMontage weicht ab:
 - Sein ffmpeg-Renderer (`render_runtime: "ffmpeg"`) lässt Sprecher und Musik weg. Der Editor weist darauf hin.
 - Eine Farbe oder ein Bild hinter den Menschen zeichnet es nicht.
 - Was in `metadata.look` steht, hat in seinem Schema kein Feld.
+- Entfernte Hintergrundgeräusche gibt es nur in Vorschau und Export dieses Editors: OpenMontage und Final Cut bekommen den Originalton.

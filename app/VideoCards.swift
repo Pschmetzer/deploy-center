@@ -218,6 +218,7 @@ private struct CardSheet: View {
                 .frame(maxWidth: .infinity)
             TextField(L("Heading", "Überschrift"), text: $card.title)
             TextEditor(text: $card.text).font(card.kind == .code ? .body.monospaced() : .body).frame(height: 110)
+                .overlay(RoundedRectangle(cornerRadius: 5).stroke(.separator).allowsHitTesting(false))
                 .accessibilityLabel(L("Text", "Text"))
             Picker(L("Style", "Stil"), selection: $card.style) {
                 Text(L("Dark", "Dunkel")).tag(CardSpec.Style.dark)

@@ -169,10 +169,10 @@ extension VideoProject {
 
     /// Takes over a whole cut read from elsewhere (a version, a draft); one step to undo.
     func adopt(_ o: [String: Any]) {
-        guard let raws = o["cuts"] as? [[String: Any]] else { note = L("That state cannot be read.", "Dieser Stand ist nicht lesbar."); return }
+        guard o["cuts"] is [[String: Any]] else { note = L("That state cannot be read.", "Dieser Stand ist nicht lesbar."); return }
         let before = snapshot
         doc = o
-        cuts = raws.map { VideoCut(raw: $0) }
+        cuts = LookStore.unpack(&doc)   // else the next save loses every clip's picture settings
         musicVolume = (music?["volume"] as? NSNumber)?.doubleValue ?? 1
         committed(from: before)
     }

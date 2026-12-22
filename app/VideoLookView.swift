@@ -44,6 +44,7 @@ private struct LookInspector: View {
                         TransitionPicker(p: p, uid: uid, out: true, label: L("Transition at the end", "Übergang am Ende"), boundary: b + 1)
                     }
                 }
+                ColoursLikeMenu(p: p, uid: uid)
                 ColourSliders(p: p, uid: uid)
                 BackdropPicker(p: p, uid: uid)
                 if c.primary, p.files[c.source].map({ !VideoProject.isStill($0) }) == true { SceneSplitter(p: p, uid: uid) }
@@ -145,7 +146,7 @@ struct SafeAreaMenu: View {
     @AppStorage(SafeArea.key) private var safe = ""
     var body: some View {
         Picker(selection: $safe) {
-            Text(L("None", "Keine")).tag("")
+            Text(L("Safe areas off", "Sichere Bereiche aus")).tag("")
             ForEach(SafeArea.allCases) { Text($0.name).tag($0.rawValue) }
         } label: { Image(systemName: "iphone") }
         .fixedSize().accessibilityLabel(L("Safe areas", "Sichere Bereiche"))
