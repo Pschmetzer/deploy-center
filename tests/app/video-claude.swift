@@ -9,6 +9,12 @@ func suite_video_claude() {
     let change = ClaudePrompt.change(path, "shorter")
     expect("claude: a change names the file and the wish", change.contains(path) && change.contains("shorter"), true)
     expect("claude: three examples to start from", ClaudePrompt.examples.count, 3)
+    let ready = [ClaudePrompt.openings(path), ClaudePrompt.weakSpots(path), ClaudePrompt.title(path), ClaudePrompt.translate(path)]
+    expect("claude: every ready prompt names the file", ready.allSatisfy { $0.contains(path) }, true)
+    expect("claude: the variants are files beside the cut", ready[0].contains("edit_decisions-opening-3.json"), true)
+    expect("claude: weak spots become markers", ready[1].contains("metadata.markers"), true)
+    let first = ClaudePrompt.firstCut(folder: "/tmp/demo/raw", into: "/tmp/demo/edit_decisions-first.json")
+    expect("claude: a first cut names folder and new file", first.contains("/tmp/demo/raw") && first.contains("edit_decisions-first.json"), true)
     cutDiffChecks()
     MainActor.assumeIsolated { claudeAcceptChecks() }
 }
