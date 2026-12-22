@@ -1,0 +1,1 @@
+- Lint only: an unused variable and five unquoted words that a newer shellcheck warns about.

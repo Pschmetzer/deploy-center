@@ -97,21 +97,21 @@ ts_suggest() {
   # it would run, exit 0 and be called "ready" without the account.
   case "$seed" in db:seed|seed) ts_reads_user "$d" || seed="" ;; esac
   if [ -n "$seed" ]; then
-    TS_FW="package.json"; TS_CMD="$pm $seed"; TS_PENV="TEST_USER_PASSWORD"; TS_KIND=command
+    TS_FW="package.json"; TS_CMD="$pm $seed"; TS_PENV="TEST_USER_PASSWORD"; TS_KIND="command"
     ts_note "The script must read the password from the first line of stdin (or the variable TEST_USER_PASSWORD) and the user name from DEPLOY_CENTER_TEST_USER. A seed that does not take them makes some other account. Read it before you approve."
   elif [ -f "$d/package.json" ] && jq -e '.prisma.seed | strings' "$d/package.json" >/dev/null 2>&1 && ts_reads_user "$d"; then
-    TS_FW="prisma"; TS_CMD="$pmx prisma db seed"; TS_PENV="TEST_USER_PASSWORD"; TS_KIND=command
+    TS_FW="prisma"; TS_CMD="$pmx prisma db seed"; TS_PENV="TEST_USER_PASSWORD"; TS_KIND="command"
     ts_note "prisma db seed runs the seed of the repo: it must create the user DEPLOY_CENTER_TEST_USER with the password from TEST_USER_PASSWORD."
   elif [ -f "$d/manage.py" ]; then
-    TS_FW="django"; TS_KIND=command; ts_default_port 8000 "Django's runserver default"
+    TS_FW="django"; TS_KIND="command"; ts_default_port 8000 "Django's runserver default"
     TS_CMD="python manage.py shell -c 'import os,sys; from django.contrib.auth import get_user_model; U=get_user_model(); f=U.USERNAME_FIELD; u,_=U.objects.get_or_create(**{f: os.environ[\"DEPLOY_CENTER_TEST_USER\"]}); u.set_password(sys.stdin.readline().strip()); u.save()'"
     ts_note "Uses python from your PATH: start the virtualenv first or change the interpreter. If USERNAME_FIELD is an email, give a \"user\" that is one."
   elif [ -f "$d/artisan" ]; then
-    TS_FW="laravel"; ts_default_port 8000 "artisan serve default"; TS_KIND=command; TS_USER="dctest-$s@example.test"
+    TS_FW="laravel"; ts_default_port 8000 "artisan serve default"; TS_KIND="command"; TS_USER="dctest-$s@example.test"
     TS_CMD="php artisan tinker --execute='\$p = trim(fgets(STDIN)); \\App\\Models\\User::updateOrCreate([\"email\" => getenv(\"DEPLOY_CENTER_TEST_USER\")], [\"name\" => \"Test\", \"password\" => bcrypt(\$p)]);'"
     ts_note "Assumes App\\Models\\User with email, name and password columns (the default). The command needs tinker (Laravel 9 or newer)."
   elif [ -f "$d/bin/rails" ] || [ -f "$d/config/routes.rb" ]; then
-    TS_FW="rails"; ts_default_port 3000 "Rails default"; TS_KIND=command; TS_USER="dctest-$s@example.test"
+    TS_FW="rails"; ts_default_port 3000 "Rails default"; TS_KIND="command"; TS_USER="dctest-$s@example.test"
     TS_CMD="bin/rails runner 'u = User.find_or_initialize_by(email: ENV[\"DEPLOY_CENTER_TEST_USER\"]); u.password = STDIN.gets.to_s.strip; u.save!'"
     ts_note "Assumes a User model with email and password (Devise or has_secure_password). Adjust it if yours differs."
   else
