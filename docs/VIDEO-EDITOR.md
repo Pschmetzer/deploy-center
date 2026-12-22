@@ -28,6 +28,9 @@ the clips set aside have their own menus. A new video clip is as long as its fil
 
 While many files are added, a bar says how far it is; **Cancel** there adds nothing.
 
+**From data → A merged pull request** (start page) makes a video of one: a title card, the bullets of its description,
+and a picture before and after if you choose them. The list comes from the GitHub CLI.
+
 ## Keys
 
 | Key | What it does |

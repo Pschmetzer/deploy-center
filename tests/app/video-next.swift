@@ -12,6 +12,7 @@ import CoreImage
     expectSame("end stops with the clip", [end.start, end.end], [2, 10])
     colourChecks()
     cleanChecks()
+    pullChecks()
     var done = false
     Task { @MainActor in await addChecks(); done = true }
     while !done { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
@@ -83,4 +84,25 @@ private func squares() -> CIImage {
     let got = await stopped.value
     expectSame("stopped adds nothing", got == nil, true)
     expectSame("and the bar is gone", job.progress == nil, true)
+}
+
+@MainActor private func pullChecks() {
+    let body = """
+    ## Summary
+    - **Faster** start of the [list](https://example.com/list)
+    - A bullet that
+      goes on in `code`
+    * [x] A ticked one
+
+    ## Test plan
+    - [ ] run the tests
+    ## Notes
+    1. Numbered
+    🤖 Generated with a tool
+    <!-- - hidden -->
+    Co-Authored-By: someone
+    """
+    expectSame("points of a pull request", PullCards.points(body), ["Faster start of the list", "A bullet that goes on in code", "A ticked one", "Numbered"])
+    expectSame("no bullets, no points", PullCards.points("Just text."), [])
+    expectSame("six points at most, each cut short", PullCards.points(String(repeating: "- " + String(repeating: "a", count: 200) + "\n", count: 9)).map(\.count), Array(repeating: 120, count: 6))
 }

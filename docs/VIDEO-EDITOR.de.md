@@ -29,6 +29,9 @@ ist so lang wie seine Datei, ein Bild 3 Sekunden.
 
 Werden viele Dateien hinzugefügt, zeigt ein Balken den Stand; **Abbrechen** fügt dann nichts hinzu.
 
+**Aus Daten → Ein gemergter Pull-Request** (Startseite) macht ein Video daraus: eine Titelkarte, die Punkte seiner
+Beschreibung und je ein Bild vorher und nachher, wenn du sie wählst. Die Liste kommt von der GitHub CLI.
+
 ## Tasten
 
 | Taste | Was sie tut |
