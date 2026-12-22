@@ -41,10 +41,27 @@ private struct LookInspector: View {
                         TransitionPicker(p: p, uid: uid, out: true, label: L("Transition at the end", "Übergang am Ende"), boundary: b + 1)
                     }
                 }
-                Button(L("Reset picture", "Bild zurücksetzen")) { p.look(uid) { $0.ramp = (1, 1); $0.placement = Placement() } }
+                ColourSliders(p: p, uid: uid)
+                Button(L("Reset picture", "Bild zurücksetzen")) { p.look(uid) { $0.ramp = (1, 1); $0.placement = Placement(); $0.colour = LookColour() } }
             }
             .padding(12).frame(width: 340)
         }
+    }
+}
+
+private struct ColourSliders: View {
+    let p: VideoProject
+    let uid: UUID
+    var body: some View {
+        if let now = p.cuts.first(where: { $0.uid == uid })?.colour {
+            slider(L("Brightness", "Helligkeit"), now.brightness, -0.5...0.5, \.brightness)
+            slider(L("Contrast", "Kontrast"), now.contrast, 0.5...1.5, \.contrast)
+            slider(L("Saturation", "Sättigung"), now.saturation, 0...2, \.saturation)
+            slider(L("Warmth", "Wärme"), now.warmth, -1...1, \.warmth)
+        }
+    }
+    private func slider(_ label: String, _ value: Double, _ range: ClosedRange<Double>, _ key: WritableKeyPath<LookColour, Double>) -> some View {
+        LookSlider(label: label, value: value, range: range) { v in p.look(uid) { $0.colour[keyPath: key] = v } }
     }
 }
 
@@ -67,6 +84,7 @@ private struct OverlayInspector: View {
             LookSlider(label: L("Width", "Breite"), value: box.width / f.width, range: 0.05...1) { set(nil, nil, $0) }
             LookSlider(label: L("Start (s)", "Beginn (s)"), value: overlay.start, range: 0...max(1, p.total)) { p.setOverlay(overlay, start: $0) }
             LookSlider(label: L("Seconds", "Sekunden"), value: overlay.length, range: 0.1...max(1, p.total)) { p.setOverlay(overlay, length: $0) }
+            if let uid = overlay.cut?.uid { ColourSliders(p: p, uid: uid) }
         }
         .padding(12).frame(width: 340)
     }

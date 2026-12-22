@@ -139,4 +139,36 @@ import AVFoundation
     expect("look: and back", [o.overlays.count, o.cuts.filter(\.primary).count], [1, 1])
     o.remove(o.cuts[1].uid)
     expect("look: a deleted overlay leaves no entry", o.overlays.count, 0)
+
+    // Colour: its own compositor, which also fades, and keeps what is see-through in a picture.
+    let grey50 = NSColor(deviceRed: 0.5, green: 0.5, blue: 0.5, alpha: 1)
+    lookPicture(dir.appendingPathComponent("grey.png"), 64, 64, grey50, grey50)
+    lookPicture(dir.appendingPathComponent("half.png"), 64, 64, blue, NSColor(deviceRed: 0, green: 0, blue: 0, alpha: 0))
+    try! Data(#"{"version":"1.0","metadata":{"resolution":"320x320"},"cuts":[{"id":"g","source":"grey.png","in_seconds":0,"out_seconds":1},{"id":"b","source":"red.png","in_seconds":0,"out_seconds":1,"transition_in":"fade","transition_duration":0.4}],"overlays":[{"asset_id":"half.png","start_seconds":0,"end_seconds":1,"position":{"x":0,"y":0,"width":1,"height":0.5}}]}"#.utf8).write(to: file)
+    let c = VideoProject(path: file.path), grey = c.cuts[0].uid
+    func colours() async -> [[Int]] {
+        await c.rebuild()
+        let end = await c.write(to: out, .best)
+        expect("look: export with colour", end, .done)
+        var seen: [[Int]] = []
+        for (t, x, y) in [(0.5, 0.25, 0.25), (0.5, 0.75, 0.25), (0.5, 0.75, 0.75), (1.0, 0.5, 0.75), (1.5, 0.5, 0.75)] { seen.append(await lookPixel(out, at: t, x, y)) }
+        return seen
+    }
+    c.look(grey) { $0.colour.brightness = 0.5 }
+    var shades = await colours()
+    expect("look: brighter, under a picture with a hole, then through black", shades, [[0, 0, 1], [1, 1, 1], [1, 1, 1], [0, 0, 0], [1, 0, 0]])
+    c.look(grey) { $0.colour.brightness = -0.5 }
+    shades = await colours()
+    expect("look: darker", shades[2], [0, 0, 0])
+    c.look(grey) { $0.colour = LookColour(); $0.colour.warmth = 1 }
+    await c.rebuild()
+    let item = c.player.currentItem!
+    let g = AVAssetImageGenerator(asset: item.asset)
+    g.videoComposition = item.videoComposition
+    let img = try? await g.image(at: CMTime(seconds: 0.5, preferredTimescale: 600)).image
+    let warm = img.flatMap { NSBitmapImageRep(cgImage: $0).colorAt(x: $0.width / 2, y: $0.height * 3 / 4)?.usingColorSpace(.deviceRGB) }
+    expect("look: warmer is more red than blue", (warm?.redComponent ?? 0) > (warm?.blueComponent ?? 1) + 0.05, true)
+    expect("look: colour goes into metadata", c.cuts[0].colour.warmth, 1.0)
+    c.look(grey) { $0.colour = LookColour() }
+    expect("look: no colour, no entry", c.cuts[0].raw["look"] == nil, true)
 }
