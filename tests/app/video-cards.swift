@@ -37,4 +37,19 @@ import AVFoundation
     step { p.putCard(CardSpec(.title, "mid"), at: 1) }
     expect("cards: at the playhead, the clip split around it", p.cuts.map(\.length), [1, 3, 2])
     expect("cards: unknown fields stay", p.whole["own"] as? Int, 7)
+
+    // Cuts made of cards.
+    let log = "# Log\n## Unreleased\n\n## 1.2.0 - 2026-01-02\n- **New** [thing](http://x) with `code`,\n  on two lines\n- more\n## 1.1.0\n- old\n"
+    let found = CardCuts.changelog(log)
+    expect("cards: the newest section with points", [found?.heading ?? ""] + (found?.points ?? []), ["1.2.0 - 2026-01-02", "New thing with code, on two lines", "more"])
+    expect("cards: no points, no video", CardCuts.changelog("## 1.0\ntext") == nil, true)
+    let news = CardCuts.news("shop", "1.2.0", ["a", "b"])
+    expect("cards: title, a card per point, end", news.map(\.kind), [.title, .text, .text, .title])
+    expect("cards: the week without rollbacks", CardCuts.week(deploys: 3, failed: 1, rollbacks: 0, busiest: nil, projects: []).count, 4)
+    let made = dir.appendingPathComponent("made"), json = made.appendingPathComponent("edit_decisions.json")
+    try! FileManager.default.createDirectory(at: made, withIntermediateDirectories: true)
+    try! CardCuts.write(news + [news[0]], wide, to: json)
+    let n = VideoProject(path: json.path)
+    expect("cards: the made cut opens with all its cards", [n.cuts.count, n.cuts.compactMap { n.resolve($0.source) }.count, Set(n.cuts.map(\.id)).count], [5, 5, 5])
+    expect("cards: in its frame, editable", [n.cardSize == wide, n.card(n.cuts[1].uid) == news[1]], [true, true])
 }

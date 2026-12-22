@@ -26,6 +26,7 @@ struct VideoStartView: View {
                 }
                 .fixedSize()
                 .help(L("Clips are ordered by name: intro, hook or start first; outro, end or cta last", "Clips werden nach Namen geordnet: intro, hook oder start vorn; outro, end oder cta hinten"))
+                VideoMakeMenu(show: show)
                 Button(L("Open …", "Öffnen …")) { if let path = VideoProject.pick() { show(path) } }
                 Spacer()
                 folderMenu

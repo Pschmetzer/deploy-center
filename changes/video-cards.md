@@ -1,1 +1,1 @@
-- Video editor: title, text and code cards at the playhead, editable later.
+- Video editor: title, text and code cards at the playhead, editable later. New cuts from data: what's new in a project, the week, before and after.
