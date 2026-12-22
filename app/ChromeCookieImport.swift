@@ -164,6 +164,20 @@ enum ChromeCookieImport {
         return String(data: v, encoding: .utf8)
     }
 
+    /// The cookies of these domains and everything under them. SQLite copies each value: Swift's text is gone after the call.
+    static func query(_ db: OpaquePointer, _ domains: [String]) -> OpaquePointer? {
+        let like = domains.map { _ in "host_key = ? OR host_key LIKE ?" }.joined(separator: " OR ")
+        let q = "SELECT host_key, name, path, value, encrypted_value, is_secure, is_httponly, expires_utc, last_access_utc FROM cookies WHERE \(like)"
+        var s: OpaquePointer?
+        guard sqlite3_prepare_v2(db, q, -1, &s, nil) == SQLITE_OK else { return nil }
+        let copy = unsafeBitCast(-1, to: sqlite3_destructor_type.self)   // SQLITE_TRANSIENT
+        for (n, d) in domains.enumerated() {
+            sqlite3_bind_text(s, Int32(2 * n + 1), d, -1, copy)
+            sqlite3_bind_text(s, Int32(2 * n + 2), "%." + d, -1, copy)
+        }
+        return s
+    }
+
     private static func read(profile: String, domains: [String]) throws -> [Row] {
         let dir = root.appendingPathComponent(profile)
         let src = [dir.appendingPathComponent("Network/Cookies"), dir.appendingPathComponent("Cookies")]
@@ -182,14 +196,8 @@ enum ChromeCookieImport {
             return (Int(String(cString: sqlite3_column_text(s, 0))) ?? 0) >= 24
         }()
         let k = try key()
-        let like = domains.map { _ in "host_key = ? OR host_key LIKE ?" }.joined(separator: " OR ")
-        var s: OpaquePointer?; defer { sqlite3_finalize(s) }
-        let q = "SELECT host_key, name, path, value, encrypted_value, is_secure, is_httponly, expires_utc, last_access_utc FROM cookies WHERE \(like)"
-        guard sqlite3_prepare_v2(db, q, -1, &s, nil) == SQLITE_OK else { throw Failure(text: "sqlite query") }
-        var i: Int32 = 1
-        for d in domains {
-            sqlite3_bind_text(s, i, d, -1, nil); sqlite3_bind_text(s, i + 1, "%." + d, -1, nil); i += 2
-        }
+        guard let s = query(db, domains) else { throw Failure(text: "sqlite query") }
+        defer { sqlite3_finalize(s) }
         func txt(_ c: Int32) -> String { sqlite3_column_text(s, c).map { String(cString: $0) } ?? "" }
         var rows: [Row] = []
         while sqlite3_step(s) == SQLITE_ROW {

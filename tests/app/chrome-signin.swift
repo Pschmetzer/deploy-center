@@ -1,5 +1,6 @@
 // Chrome sign-in upkeep (ChromeSignIn.swift, VerificationWatch.swift): profile matching, the two-day warning, check pages.
 import Foundation
+import SQLite3
 
 func suite_chrome_signin() {
     let ps = [ChromeProfile(id: "Default", name: "A", email: "one@example.test"), ChromeProfile(id: "Profile 1", name: "B", email: "Two@Example.test")]
@@ -29,6 +30,16 @@ func suite_chrome_signin() {
     expect("chrome: a profile without a sign-in is passed over", values([a, [row("app.example.test", "theme", "t", 50)]]) == ["a"], true)
     expect("chrome: an ended sign-in counts for nothing", values([[row("app.example.test", "session", "o", 9, end: now.addingTimeInterval(-60))]]).isEmpty, true)
     expect("chrome: the domains that can hold the cookies", ChromeCookieImport.parents("a.b.example.test") == ["a.b.example.test", "b.example.test", "example.test"], true)
+    var db: OpaquePointer?
+    sqlite3_open(":memory:", &db)
+    let many = (0..<40).map { "a-rather-long-name-\($0).example.test" }
+    sqlite3_exec(db, "CREATE TABLE cookies (host_key, name, path, value, encrypted_value, is_secure, is_httponly, expires_utc, last_access_utc)", nil, nil, nil)
+    for h in [many[0], many[20], "x." + many[39], "other.test"] { sqlite3_exec(db, "INSERT INTO cookies (host_key) VALUES ('\(h)')", nil, nil, nil) }
+    let q = db.flatMap { ChromeCookieImport.query($0, many) }
+    var hits = 0
+    while sqlite3_step(q) == SQLITE_ROW { hits += 1 }
+    sqlite3_finalize(q); sqlite3_close(db)
+    expect("chrome: many domains in one question", hits, 3)
     expect("chrome: the console is claude.com alone", ChromeCookieImport.Target.console.domains == ["claude.com"], true)
     expect("verify: a code field", VerificationWatch.looksLikeCheck("Welcome", codeField: true), true)
     expect("verify: a phrase", VerificationWatch.looksLikeCheck("Enter the Code we sent", codeField: false), true)

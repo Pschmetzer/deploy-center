@@ -1,0 +1,1 @@
+- Fixed: "Sign in everywhere from Chrome" found no sign-ins when the Logins window lists many apps.
