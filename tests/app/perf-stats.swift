@@ -34,7 +34,10 @@ func perfPoint(_ t: Int, _ lvl: String? = "green", load: Double? = 0.5, swap: In
     expect("perf gate: longest closed", PerfStats.longestClosed(closed) ?? -1, 3)
 
     // --- hours ---
-    let minutes = (0..<60).map { perfPoint(t0 + $0 * 60, $0 < 10 ? "yellow" : ($0 < 13 ? "red" : "green"), load: Double($0), swap: $0) }
+    let minutes = (0..<60).map { (i: Int) -> PerfHistoryPoint in
+        let level = i < 10 ? "yellow" : (i < 13 ? "red" : "green")
+        return perfPoint(t0 + i * 60, level, load: Double(i), swap: i)
+    }
     let hour = PerfHour.from(minutes)[0]
     expect("perf hour: minutes per level", [hour.minutes, hour.yellow, hour.red], [60, 10, 3])
     expect("perf hour: peaks", [hour.loadPeak ?? 0, Double(hour.swapPeak ?? 0)], [59.0, 59.0])
