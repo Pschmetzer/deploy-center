@@ -35,7 +35,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     /// The part marked with I and O (VideoExportRange.swift).
     @Published var range = ExportRange()
     @Published var dirty = false
-    @Published var note = "" { didSet { exported = nil } }
+    @Published var note = "" { didSet { exported = [] } }
     /// Sources the preview shows black, kept apart from `note` so a new preview does not wipe a message.
     @Published private(set) var missing: [String] = []
     /// The file as last read or written; Save asks when Claude or OpenMontage changed it since.
@@ -44,10 +44,10 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     @Published private(set) var readable = false
     /// Counts up with every change of the cut; the window rebuilds the preview for it.
     @Published private(set) var version = 0
-    /// An export (VideoExport.swift): how far, since when; and the last file written.
+    /// An export (VideoExport.swift): how far, since when; and the files written last.
     @Published var progress: Double?
     var exportStart = Date()
-    var exported: URL?
+    var exported: [URL] = []
     /// The editor's window, for the export panel.
     weak var window: NSWindow?
     let player: AVPlayer

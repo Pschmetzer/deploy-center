@@ -133,7 +133,7 @@ extension VideoProject {
         case .cancelled: p?.note = L("Export cancelled.", "Export abgebrochen.")
         case .done:
             p?.note = L("Exported: ", "Exportiert: ") + names
-            p?.exported = files.last
+            p?.exported = files
             // Finder comes to the front only when the person is still here.
             if NSApp.isActive { NSWorkspace.shared.activateFileViewerSelecting(files) }
             else { Notify.remind(L("Export is ready", "Export ist fertig"), names, id: "video-export") }
@@ -145,7 +145,7 @@ extension VideoProject {
 
     /// The cut built for each of `outputs` and written one after another, with one progress over all.
     func writeVideos(_ outputs: [(format: ExportFormat, file: URL)], _ q: VideoQuality) async -> ExportEnd {
-        note = ""; exported = nil; progress = 0; exportStart = Date()
+        note = ""; exported = []; progress = 0; exportStart = Date()
         defer { progress = nil }
         for (i, o) in outputs.enumerated() {
             let copy = frozen(resolution: o.format.resolution)
@@ -176,7 +176,7 @@ extension VideoProject {
 
     /// What every export shares: progress, the Mac kept awake, and `work` writing beside `out`, which only a whole file replaces.
     func staged(_ out: URL, _ work: (URL) async throws -> Void) async -> ExportEnd {
-        note = ""; exported = nil; progress = 0; exportStart = Date()
+        note = ""; exported = []; progress = 0; exportStart = Date()
         let awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Video export")
         defer { progress = nil; ProcessInfo.processInfo.endActivity(awake) }
         do {
@@ -220,8 +220,13 @@ struct ExportBar: View {
         ExportQueueView()
         if !p.note.isEmpty {
             HStack {
-                Text(p.note).foregroundStyle(.secondary)
-                if let u = p.exported { Button(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([u]) }.buttonStyle(.link) }
+                Text(p.note).foregroundStyle(.secondary).lineLimit(2)
+                if let first = p.exported.first {
+                    Button(first.pathExtension.lowercased() == ExportKind.picture.ext ? L("Open", "Öffnen") : L("Play", "Abspielen")) { NSWorkspace.shared.open(first) }.buttonStyle(.link)
+                    Button(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting(p.exported) }.buttonStyle(.link)
+                    // The system's share menu: AirDrop to a phone, Mail, Messages.
+                    ShareLink(items: p.exported) { Text(L("Share …", "Teilen …")) }.buttonStyle(.link)
+                }
                 Spacer()
             }
             .font(.callout).padding(8)
