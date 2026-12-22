@@ -157,8 +157,8 @@ extension VideoProject {
         let q = quality ?? VideoQuality(rawValue: UserDefaults.standard.string(forKey: VideoQuality.key) ?? "") ?? .best
         // Taken now: the cut may change while this runs.
         let src = source, jobs = items.map { (out: $0.out, copy: $0.frame.map(copy)) }
-        exportTask = Task {
-            var end = ExportEnd.done
+        let work: @MainActor (Bool) async -> Void = { [self] cancelled in
+            var end = cancelled ? ExportEnd.cancelled : .done
             for (i, job) in jobs.enumerated() where end == .done {
                 exportPart = (i, jobs.count)
                 var s = src
@@ -173,6 +173,9 @@ extension VideoProject {
             exportTask = nil; progress = nil; exportPart = (0, 1)
             finished(end, items.map(\.out))
         }
+        note = ""
+        // One picture is done at once; everything else takes its turn.
+        exportTask = kind == .picture ? Task { await work(false) } : ExportQueue.shared.add(items[0].out.lastPathComponent, work)
     }
     /// Asks for one name and which formats, then writes a file for each.
     func exportFormats() {
@@ -362,6 +365,7 @@ private struct ShapeToggle: View {
 struct ExportBar: View {
     @ObservedObject var p: VideoProject
     var body: some View {
+        ExportQueueList(ownRuns: p.progress != nil)
         if let f = p.progress {
             HStack {
                 ProgressView(value: min(1, max(0, f))).accessibilityLabel(L("Export", "Export"))

@@ -64,6 +64,7 @@ import AVFoundation
     expect("export: Shorts take three minutes", [VideoPlace.shorts.note(180) == nil, VideoPlace.shorts.note(181) == nil], [true, false])
     expect("export: no limit is made up", VideoPlace.tiktok.note(9999) == nil, true)
     _ = NSApplication.shared
+    ExportQueue.shared.busy = { false }
     let files = CutShape.files(out("cut.mp4"), CutShape.allCases) { $0.lastPathComponent == "cut-16x9.mp4" }
     expect("export: a name that is taken gets a number", files.map(\.out.lastPathComponent), ["cut-9x16.mp4", "cut-16x9-2.mp4", "cut-1x1.mp4"])
     expect("export: one progress for several files", VideoProject.combined(0.5, done: 1, of: 3), 0.5)
@@ -81,5 +82,21 @@ import AVFoundation
     expect("export: kept in metadata", (silent.doc["metadata"] as? [String: Any])?["fps"] as? Int ?? 0, 50)
     silent.fps = nil
     expect("export: like the first clip", [VideoProject.frameDuration([:], first: 29.97), VideoProject.frameDuration([:], first: 240), VideoProject.frameDuration([:], first: 0)].map { Int($0.value) * 30_000 / Int($0.timescale) }, [1001, 500, 1000])
+    let queue = ExportQueue.shared
+    var ran: [String] = [], free = false
+    queue.busy = { !free }
+    func wait(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
+    let one = queue.add("one") { c in ran.append(c ? "one cancelled" : "one"); await wait(0.1) }
+    let two = queue.add("two") { c in ran.append(c ? "two cancelled" : "two") }
+    let three = queue.add("three") { c in ran.append(c ? "three cancelled" : "three") }
+    await wait(0.1)
+    expect("export: nothing starts while the Mac is busy", [ran.isEmpty, queue.held], [true, true])
+    two.cancel()
+    await two.value
+    free = true
+    await one.value; await three.value
+    expect("export: one after another, a cancelled one is told", ran, ["two cancelled", "one", "three"])
+    expect("export: the queue is empty again", queue.jobs.count, 0)
+    queue.busy = { false }
     expect("export: a GIF has a longest length", GIFPlan.times(GIFPlan.longest + 1) == nil, true)
 }
