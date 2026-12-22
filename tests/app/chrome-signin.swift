@@ -19,6 +19,17 @@ func suite_chrome_signin() {
     let e = ChromeSignIn.earliest([cookie("sessionKey", late), cookie("session-two", early), cookie("theme", now.addingTimeInterval(10))])
     expect("chrome: earliest end of the session cookies only", abs((e?.timeIntervalSince(now) ?? 0) - 5_000) <= 1.5, true)   // the cookie keeps whole seconds
     expect("chrome: none without an end", ChromeSignIn.earliest([cookie("sessionKey", nil)]) == nil, true)
+    typealias Row = ChromeCookieImport.Row
+    func row(_ h: String, _ n: String, _ v: String, _ used: Int64, end: Date? = nil) -> Row {
+        Row(host: h, name: n, path: "/", value: v, secure: true, httpOnly: true, expires: end.map { Int64(($0.timeIntervalSince1970 + 11_644_473_600) * 1_000_000) } ?? 0, used: used)
+    }
+    let a = [row("app.example.test", "session", "a", 5), row("other.test", "session", "x", 99)], b = [row(".example.test", "auth-token", "b", 7), row("app.example.test", "theme", "t", 1)]
+    func values(_ p: [[Row]]) -> [String] { ChromeCookieImport.pick("app.example.test", from: p).compactMap(\.value) }
+    expect("chrome: of two signed-in profiles the one used last, never mixed", values([a, b]) == ["b", "t"], true)
+    expect("chrome: a profile without a sign-in is passed over", values([a, [row("app.example.test", "theme", "t", 50)]]) == ["a"], true)
+    expect("chrome: an ended sign-in counts for nothing", values([[row("app.example.test", "session", "o", 9, end: now.addingTimeInterval(-60))]]).isEmpty, true)
+    expect("chrome: the domains that can hold the cookies", ChromeCookieImport.parents("a.b.example.test") == ["a.b.example.test", "b.example.test", "example.test"], true)
+    expect("chrome: the console is claude.com alone", ChromeCookieImport.Target.console.domains == ["claude.com"], true)
     expect("verify: a code field", VerificationWatch.looksLikeCheck("Welcome", codeField: true), true)
     expect("verify: a phrase", VerificationWatch.looksLikeCheck("Enter the Code we sent", codeField: false), true)
     expect("verify: German phrase", VerificationWatch.looksLikeCheck("Bestätigungscode eingeben", codeField: false), true)
