@@ -312,6 +312,7 @@ struct ExportMenu: View {
         Menu(L("Export", "Exportieren")) {
             ForEach(ExportKind.allCases) { k in Button(k.title) { p.export(k) } }
             Button(L("Several formats …", "Mehrere Formate …")) { p.exportFormats() }
+            LaterExportMenu(p: p)
             Menu(L("Video for", "Video für")) { ForEach(VideoPlace.allCases) { place in Button(place.name + " …") { p.export(for: place) } } }
             Divider()
             Picker(L("Frame rate", "Bildrate"), selection: Binding(get: { p.fps ?? 0 }, set: { p.fps = $0 == 0 ? nil : $0 })) {
@@ -371,6 +372,7 @@ struct ExportBar: View {
     @ObservedObject var p: VideoProject
     var body: some View {
         ExportQueueList(ownRuns: p.progress != nil)
+        ScheduledExportList()
         if let f = p.progress {
             HStack {
                 ProgressView(value: min(1, max(0, f))).accessibilityLabel(L("Export", "Export"))

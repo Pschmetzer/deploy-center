@@ -713,6 +713,7 @@ struct SettingsView: View {
         Thread.detachNewThread { _ = Tool.searchPath }
         FocusRule.scheduleExpiry()
         SessionsWatch.shared.start(); DesktopSessionsMonitor.shared.start(); CloudCleaner.shared.start(); PRsWatch.shared.start(); StatusAlertsWatch.shared.start(); StrandedMonitor.shared.start(); ReportAuto.start()
+        ScheduledExports.shared.watch()
         KeepAwake.shared.start()
     }
 

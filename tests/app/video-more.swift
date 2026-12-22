@@ -10,6 +10,7 @@ import AVFoundation
     moreSelection(dir)
     moreInsert(dir)
     moreCompare(dir)
+    moreSchedule()
 }
 
 @MainActor private func moreCut(_ dir: URL, _ ids: [String]) -> VideoProject {
@@ -85,4 +86,31 @@ import AVFoundation
     expect("renders, newest first, without the clips", VideoProject(path: json.path).renders().map(\.lastPathComponent), ["final.mp4", "old.mov"])
     expect("standing still it follows the picture", VideoProject.apart(1, 1.05, rate: 0), true)
     expect("playing a little off is fine", VideoProject.apart(1, 1.05, rate: 1), false)
+}
+
+@MainActor private func moreSchedule() {
+    let name = "dc-more-\(UUID().uuidString)", defaults = UserDefaults(suiteName: name)!
+    defer { defaults.removePersistentDomain(forName: name) }
+    var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: "UTC")!
+    let noon = Date(timeIntervalSince1970: 12 * 3600)
+    expect("tonight", ScheduledExports.tonight(noon, calendar), Date(timeIntervalSince1970: 22 * 3600))
+    expect("after 22:00 it is the next day", ScheduledExports.tonight(Date(timeIntervalSince1970: 23 * 3600), calendar), Date(timeIntervalSince1970: 46 * 3600))
+
+    let now = Date()
+    let first = ScheduledExports(defaults: defaults)
+    defer { for j in first.waiting { first.cancel(j.id) } }   // its own timer must not run them
+    for (out, at) in [("late.mp4", -3600.0), ("due.mp4", -5), ("later.mp4", 3600)] {
+        first.add(ScheduledExport(cut: "/nowhere/cut.json", out: "/nowhere/" + out, quality: "best", at: now.addingTimeInterval(at)))
+    }
+    let s = ScheduledExports(defaults: defaults)
+    expect("remembered", s.waiting.count, 3)
+    var ran: [String] = []
+    s.run = { ran.append(URL(fileURLWithPath: $0.out).lastPathComponent) }
+    s.tick(now)
+    expect("the due one runs", ran, ["due.mp4"])
+    expect("the later one waits", s.waiting.map(\.out), ["/nowhere/later.mp4"])
+    expect("the missed one is said", s.reports.count == 1 && s.reports[0].contains("late.mp4"), true)
+    s.cancel(s.waiting[0].id); s.dismiss(0)
+    let after = ScheduledExports(defaults: defaults)
+    expect("cancel and dismiss are kept", [after.waiting.count, after.reports.count], [0, 0])
 }
