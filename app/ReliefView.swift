@@ -49,6 +49,9 @@ final class ReliefCenter: ObservableObject {
     private var calm = CalmTimer()
     private var procs: [ReliefProc] = []
     private var lastStep = Date.distantPast
+    private var again: Task<Void, Never>?
+    /// Since when and why an app is on the "never suggest" list.
+    @Published private(set) var neverNotes = ReliefNever()
 
     static var dir: URL { PerfMonitor.agentFile.deletingLastPathComponent() }
 
@@ -58,6 +61,7 @@ final class ReliefCenter: ObservableObject {
         // Left over from a crash or a force quit: resume now, nothing stays frozen.
         if !ledger.entries.isEmpty { ledger.resumeAll() }
         records = history.records
+        neverNotes = ReliefNever.read(Self.neverFile)
     }
 
     /// Every 30 s from PerfMonitor: the trigger, the suggestions while the Mac is overloaded, and resuming.
@@ -158,9 +162,21 @@ final class ReliefCenter: ObservableObject {
             history.add(ReliefRecord(at: Date().timeIntervalSince1970, action: action, kind: s.kind, name: s.name, mb: s.mb,
                                      loadBefore: b.perCore, freeBefore: b.freePct))
             records = history.records
+            measureAgain()
         }
         ticked.remove(s.id)
         return ok
+    }
+
+    /// The figures 30 seconds after the last action, read fresh (the agent's file may be a minute old).
+    private func measureAgain() {
+        again?.cancel()
+        again = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 30_000_000_000)
+            guard !Task.isCancelled, let s = try? await Tool.json(["perf", "status", "--json"], as: PerfStatus.self, timeout: 30), let self else { return }
+            self.history.measured(load: s.load.perCore, free: s.memory?.freePct, at: Double(s.time))
+            self.records = self.history.records
+        }
     }
 
     /// Runs `work`, then says how much memory became free.
@@ -227,7 +243,19 @@ final class ReliefCenter: ObservableObject {
         q.config.neverSuggest.removeAll { $0 == id }
         if on { q.config.neverSuggest.append(id) }
         q.save()
+        syncNever()
         suggestions.removeAll { $0.kind == .app && q.config.neverSuggest.contains($0.target) }
+    }
+
+    private static var neverFile: URL { dir.appendingPathComponent("relief-never.json") }
+    /// Takes over what changed in perf.json, also from outside the app.
+    func syncNever() { note { $0.sync(AppQuitter.shared.config.neverSuggest) } }
+    func keepNever(_ id: String) { note { $0.keep(id) } }
+    func neverReason(_ id: String, _ text: String) { note { $0.reason(id, text) } }
+    private func note(_ change: (inout ReliefNever) -> Void) {
+        var n = neverNotes; change(&n)
+        guard n != neverNotes else { return }
+        neverNotes = n; n.write(Self.neverFile)
     }
 
     /// `ps` through Tool.exec: no waiting thread, ended after 8 s (a stuck ps must not freeze the panel).
@@ -311,6 +339,12 @@ struct ReliefSection: View {
                     }
                     Button(L("Never suggest …", "Nie vorschlagen …")) { showNever.toggle() }.buttonStyle(.link).font(.caption)
                 }
+                if let last = r.records.last, Date().timeIntervalSince1970 - last.at < 600 {
+                    let what = "\(Demo.mask(last.name)) \(last.action.verb)"
+                    let figures = last.soon ?? L("measured again 30 s later", "wird nach 30 s neu gemessen")
+                    Text(L("Before and after: \(what) · \(figures)", "Vorher und nachher: \(what) · \(figures)"))
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
                 if showHistory { ReliefHistoryList(records: r.records) }
                 if showNever { ReliefNeverList() }
                 if let m = r.message { Text(m).font(.caption).foregroundStyle(.secondary) }
@@ -371,26 +405,64 @@ struct ReliefHistoryList: View {
     }
 }
 
-/// The "never suggest" list: the running apps the planner may offer, and the ones already on the list.
+/// The "never suggest" list: the ones on it with date, reason and a question after 30 days, then the running apps the
+/// planner may offer.
 struct ReliefNeverList: View {
     @ObservedObject var q = AppQuitter.shared
+    @ObservedObject var r = ReliefCenter.shared
     var body: some View {
         let running = q.apps.filter { QuitApps.allowed($0.id) }
         let listed = q.config.neverSuggest
-        ForEach(running) { a in
-            Toggle(isOn: Binding(get: { listed.contains(a.id) }, set: { ReliefCenter.shared.never(a.id, on: $0) })) {
-                Text(Demo.mask(a.name)).font(.callout)
-            }
-            .toggleStyle(.checkbox)
+        ForEach(listed, id: \.self) { id in
+            let app = running.first { $0.id == id }
+            ReliefNeverRow(id: id, name: Demo.mask(app?.name ?? id) + (app == nil ? L(" (not running)", " (läuft nicht)") : ""),
+                           note: r.neverNotes.entries[id], due: r.neverNotes.due(id))
         }
-        ForEach(listed.filter { id in !running.contains { $0.id == id } }, id: \.self) { id in
-            Toggle(isOn: Binding(get: { true }, set: { ReliefCenter.shared.never(id, on: $0) })) {
-                Text(Demo.mask(id) + L(" (not running)", " (läuft nicht)")).font(.callout)
-            }
-            .toggleStyle(.checkbox)
+        ForEach(running.filter { !listed.contains($0.id) }) { a in
+            Toggle(isOn: Binding(get: { false }, set: { r.never(a.id, on: $0) })) { Text(Demo.mask(a.name)).font(.callout) }
+                .toggleStyle(.checkbox)
         }
         Text(L("Ticked apps are never suggested. Claude, terminals, Xcode, Finder and Deploy Center never are anyway.",
                "Angehakte Apps werden nie vorgeschlagen. Claude, Terminals, Xcode, Finder und Deploy Center ohnehin nie."))
             .font(.caption2).foregroundStyle(.secondary)
+            .task(id: listed) { r.syncNever() }
     }
+}
+
+private struct ReliefNeverRow: View {
+    let id: String
+    let name: String
+    let note: ReliefNever.Entry?
+    let due: Bool
+    @State private var reason = ""
+    @FocusState private var editing: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Toggle(isOn: Binding(get: { true }, set: { ReliefCenter.shared.never(id, on: $0) })) { Text(name).font(.callout) }
+                    .toggleStyle(.checkbox)
+                if let n = note {
+                    Text(L("since ", "seit ") + uiDate(Date(timeIntervalSince1970: n.since), date: .numeric, time: .omitted)).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                TextField(L("Reason", "Grund"), text: $reason).textFieldStyle(.roundedBorder).font(.caption).frame(maxWidth: 180)
+                    .focused($editing)
+                    .onSubmit { save() }
+                    .onChange(of: editing) { if !editing { save() } }
+            }
+            if due {
+                HStack {
+                    Text(L("On the list for 30 days. Still needed?", "Seit 30 Tagen auf der Liste. Noch nötig?")).font(.caption).foregroundStyle(Color.warningText)
+                    Button(L("Keep", "Behalten")) { ReliefCenter.shared.keepNever(id) }
+                    Button(L("Take off", "Entfernen")) { ReliefCenter.shared.never(id, on: false) }
+                }
+                .controlSize(.small)
+            }
+        }
+        // A reason could name a project: demo mode shows a stand-in.
+        .onAppear { reason = Demo.mask(note?.reason ?? "") }
+    }
+
+    private func save() { if !Demo.on { ReliefCenter.shared.neverReason(id, reason) } }
 }

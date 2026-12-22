@@ -25,6 +25,8 @@ struct PerfStatus: Decodable, Equatable {
     let level: String
     let reasons: [String]
     let admit: Bool
+    /// Why the gate is closed; empty while it is open.
+    var hold: [String] = []
     let load: Load
     let swap: Swap
     let checks: Checks
@@ -44,7 +46,7 @@ struct PerfStatus: Decodable, Equatable {
         let l = Lax(d)
         guard let t = l.num("time") else { throw DecodingError.dataCorrupted(.init(codingPath: d.codingPath, debugDescription: "perf status without time")) }
         time = Int(t); level = l.str("level") ?? "unknown"   // a broken measurement is grey, not "all good"
-        reasons = l.list("reasons"); admit = l.bool("admit") ?? true
+        reasons = l.list("reasons"); admit = l.bool("admit") ?? true; hold = l.list("hold")
         load = l.obj("load") ?? Load(one: 0, cores: 1, perCore: 0)
         swap = l.obj("swap") ?? Swap(usedMB: 0, freeMB: nil, swapoutMBPerMin: nil)
         checks = l.obj("checks") ?? Checks(running: 0, cap: 0)
@@ -164,11 +166,11 @@ final class PerfMonitor: ObservableObject {
         }
     }
 
-    static var agentFile: URL {
-        let base = ProcessInfo.processInfo.environment["DEPLOYS_CONFIG"].map { URL(fileURLWithPath: $0) }
-            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/deploys")
-        return base.appendingPathComponent("perf/status.json")
+    nonisolated static var fileDir: URL {
+        (ProcessInfo.processInfo.environment["DEPLOYS_CONFIG"].map { URL(fileURLWithPath: $0) }
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/deploys")).appendingPathComponent("perf")
     }
+    static var agentFile: URL { fileDir.appendingPathComponent("status.json") }
 
     /// The agent's file when it is at most 3 minutes old, else one `deploys perf status --json` (at most every minute).
     private var lastRun = Date.distantPast
@@ -478,6 +480,7 @@ struct PerfPanel: View {
                     .font(.caption).foregroundStyle(.secondary)
                 Text(PerfText.admit(s)).font(.caption)
                 if let h = CloudHint.line(level: perf.level, claudeSessions: s.claudeSessions) { Text(h).font(.callout).foregroundStyle(Color.warningText) }
+                PerfWaitingList()
                 ReliefSection()
                 Divider()
                 PerfHistoryCharts(s: s)

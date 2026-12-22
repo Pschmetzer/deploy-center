@@ -480,23 +480,36 @@ struct ReliefRecord: Codable, Equatable, Identifiable {
     let mb: Int
     let loadBefore: Double
     let freeBefore: Double?
+    /// Measured again 30 seconds later (ReliefCenter); missing when the app quit before, and from older records.
+    var loadSoon: Double? = nil
+    var freeSoon: Double? = nil
+    var soonAt: Double? = nil
     var id: String { "\(at)-\(kind.rawValue)-\(name)" }
 
-    /// "load 6.2 → 3.1 after 3 min · free memory 8 % → 21 %": what happened afterwards, not proof of the cause.
+    /// "load 6.2 → 4.0 after 30 s · free memory 8 % → 21 %", nil until it was measured again.
+    var soon: String? {
+        guard let l = loadSoon, let t = soonAt else { return nil }
+        let s = Int((t - at).rounded())
+        return L("load \(decimal(loadBefore)) → \(decimal(l)) after \(s) s", "Last \(decimal(loadBefore)) → \(decimal(l)) nach \(s) s") + Self.memory(freeBefore, freeSoon)
+    }
+    private static func memory(_ before: Double?, _ after: Double?) -> String {
+        guard let b = before, let a = after else { return "" }
+        return L(" · free memory \(Int(b)) % → \(Int(a)) %", " · freier Speicher \(Int(b)) % → \(Int(a)) %")
+    }
+
+    /// "load 6.2 → 3.1 after 3 min · free memory 8 % → 21 %": what happened afterwards, not proof of the cause. Until
+    /// the history has that minute, the figures of 30 seconds later.
     func effect(_ points: [PerfHistoryPoint], now: Date = Date()) -> String {
         let t = Int(at) + 180
         guard let p = points.filter({ $0.t >= t && $0.t <= t + 120 }).min(by: { $0.t < $1.t }), let la = p.lpc else {
+            if let soon { return soon }
             return now.timeIntervalSince1970 - at < 360 ? L("measuring …", "wird gemessen …") : L("no figures (agent not running)", "keine Werte (Agent läuft nicht)")
         }
         let mins = (p.t - Int(at)) / 60
         // In the app's language: "6,2" in German.
         let n = { (v: Double) in v.formatted(.number.precision(.fractionLength(1)).locale(uiLocale)) }
-        var s = L("load \(n(loadBefore)) → \(n(la)) after \(mins) min",
-                  "Last \(n(loadBefore)) → \(n(la)) nach \(mins) min")
-        if let fb = freeBefore, let fa = p.free {
-            s += L(" · free memory \(Int(fb)) % → \(Int(fa)) %", " · freier Speicher \(Int(fb)) % → \(Int(fa)) %")
-        }
-        return s
+        return L("load \(n(loadBefore)) → \(n(la)) after \(mins) min",
+                  "Last \(n(loadBefore)) → \(n(la)) nach \(mins) min") + Self.memory(freeBefore, p.free)
     }
 }
 
@@ -515,6 +528,20 @@ struct ReliefHistory {
     mutating func add(_ r: ReliefRecord) {
         records.append(r)
         if records.count > Self.keep { records.removeFirst(records.count - Self.keep) }
+        save()
+    }
+
+    /// The reading 30 seconds later, for every record of the last two minutes that has none yet (several lines of one
+    /// "Relieve now" share it). A reading older than 20 seconds after the action says nothing about it.
+    mutating func measured(load: Double, free: Double?, at t: Double) {
+        var any = false
+        for i in records.indices where records[i].loadSoon == nil && t - records[i].at >= 20 && t - records[i].at <= 120 {
+            records[i].loadSoon = load; records[i].freeSoon = free; records[i].soonAt = t; any = true
+        }
+        if any { save() }
+    }
+
+    private func save() {
         guard let file, let d = try? JSONEncoder().encode(records) else { return }
         try? PrivateFile.write(d, to: file)
     }
