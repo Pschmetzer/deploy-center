@@ -130,8 +130,9 @@ extension VideoProject {
     /// Links every source that is not there to the file of the same name in `found`; one step to undo. How many.
     @discardableResult func relink(to found: [String: String]) -> Int {
         var linked: Set<String> = []
+        let assets = Self.manifest(beside: url)
         func link(_ s: String) -> String {
-            guard resolve(s) == nil, let new = found[(((Self.manifest(beside: url)[s]) ?? s) as NSString).lastPathComponent] else { return s }
+            guard resolve(s) == nil, let new = found[((assets[s] ?? s) as NSString).lastPathComponent] else { return s }
             linked.insert(s)
             return new
         }
