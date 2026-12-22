@@ -8,6 +8,7 @@
 import SwiftUI
 import AVKit
 import AVFoundation
+import Combine
 import UniformTypeIdentifiers
 
 struct VideoCut: Identifiable {
@@ -31,7 +32,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     @Published var cuts: [VideoCut] = []
     @Published var musicVolume: Double = 1
     @Published var dirty = false
-    @Published var note = "" { didSet { exported = nil } }
+    @Published var note = "" { didSet { exported = [] } }
     /// Sources the preview shows black, kept apart from `note` so a new preview does not wipe a message.
     @Published private(set) var missing: [String] = []
     /// The file as last read or written; Save asks when Claude or OpenMontage changed it since.
@@ -40,19 +41,40 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     @Published private(set) var readable = false
     /// Counts up with every change of the cut; the window rebuilds the preview for it.
     @Published private(set) var version = 0
-    /// The running export (VideoExport.swift): how far, since when, its task for Cancel; and the last file written.
+    /// The running export (VideoExport.swift): how far, since when, its task for Cancel; and the last files written.
     @Published var progress: Double?
     var exportStart = Date()
+    /// Which file of several is being written.
+    var exportPart = (done: 0, of: 1)
     var exportTask: Task<Void, Never>?
-    var exported: URL?
+    var exported: [URL] = []
+    /// I and O (VideoExportRange.swift).
+    @Published var range = CutRange()
     /// The editor's window, for the export panel.
     weak var window: NSWindow?
+    /// The clip whose picture inspector is open (VideoLookView.swift).
+    @Published var looking: UUID?
+    /// The picture size of each overlay, noted while the preview is built.
+    var overlaySizes: [String: CGSize] = [:]
+    /// Set while another list has the keys (VideoSpeechTidy.swift): ⌫ is its own then.
+    var deleteKey: (() -> Void)?
+    /// The clips chosen together (VideoMoreSelect.swift).
+    @Published var picked: Set<UUID> = []
+    /// The source being looked at (VideoMoreSource.swift).
+    @Published var peek: SourcePeek?
+    /// The rendered video shown beside the preview (VideoMoreCompare.swift).
+    @Published var compare: URL?
     let player: AVPlayer
     let clock: PlayClock
     /// The file behind each source and how many seconds it has, noted while the preview is built.
     @Published private(set) var files: [String: URL] = [:]
     private(set) var seconds: [String: Double] = [:]
-    private var doc: [String: Any] = [:]
+    var sound = SoundPlan()
+    /// The clip whose sound is being set (VideoSound.swift).
+    @Published var soundClip: UUID?
+    var doc: [String: Any] = [:]
+    /// The content of `onDisk`.
+    private var saved: [String: Any] = [:]
     private var assets: [String: String] = [:]
     private(set) var built: (AVComposition, AVVideoComposition?, AVAudioMix?)?
     /// The version `built` shows; an export waits until it is the current one.
@@ -62,6 +84,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     init(path: String) {
         url = URL(fileURLWithPath: path)
         player = AVPlayer(); clock = PlayClock(player)
+        watching = clock.$now.sink { [weak self] t in MainActor.assumeIsolated { self?.playhead(at: t); self?.loopStep(at: t) } }
         if !path.isEmpty { load() }
     }
 
@@ -75,14 +98,33 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     func edit(_ change: () -> Void) {
         let before = snapshot
         change()
+        follow(before.cuts)
         committed(from: before)
     }
     /// Notes a change that is already made (the volume slider moves before it is let go).
     func committed(from before: Snapshot) {
         undo?.registerUndo(withTarget: self) { p in MainActor.assumeIsolated { p.restore(before) } }
-        dirty = true; version += 1
+        // Undone back to what is in the file, there is nothing to save.
+        dirty = !NSDictionary(dictionary: whole).isEqual(to: saved)
+        version += 1
+        keepDraft()
     }
-    private func restore(_ s: Snapshot) { edit { cuts = s.cuts; musicVolume = s.volume; doc = s.doc } }
+    private func restore(_ s: Snapshot) {
+        let before = snapshot
+        cuts = s.cuts; musicVolume = s.volume; doc = s.doc
+        committed(from: before)
+    }
+    /// The file as Save writes it.
+    var whole: [String: Any] {
+        var o = doc
+        LookStore.pack(cuts, into: &o)
+        guard var m = music, musicVolume != (m["volume"] as? NSNumber)?.doubleValue ?? 1 else { return o }
+        m["volume"] = musicVolume
+        if o["music"] != nil, (o["audio"] as? [String: Any])?["music"] == nil { o["music"] = m; return o }
+        var audio = o["audio"] as? [String: Any] ?? [:]
+        audio["music"] = m; o["audio"] = audio
+        return o
+    }
 
     /// Reads the file again; what was not saved comes back with ⌘Z.
     func reload() {
@@ -90,7 +132,6 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         // A file that cannot be read leaves the edited cuts as they are, and the warning for unsaved changes with them.
         guard load() else { return }
         committed(from: before)
-        dirty = false
     }
 
     // MARK: Starting a cut
@@ -128,14 +169,16 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     }
 
     /// Asks for clips and a place, writes a new edit_decisions.json there; its path, or nil.
-    static func create() async -> String? {
-        let files = pickClips()
+    static func create(_ template: VideoTemplate? = nil) async -> String? {
+        var files = pickClips()
+        if template != nil { files = VideoTemplate.ordered(files) }
         guard !files.isEmpty else { return nil }
         let p = NSSavePanel()
         p.allowedContentTypes = [.json]; p.nameFieldStringValue = "edit_decisions.json"
         p.message = L("Where to keep the cut (your videos stay where they are)", "Wo der Schnitt liegen soll (deine Videos bleiben, wo sie sind)")
         guard p.runModal() == .OK, let u = p.url else { return nil }
-        let doc: [String: Any] = ["version": "1.0", "render_runtime": "ffmpeg", "cuts": await newCuts(files).map(\.raw)]
+        let cuts = await newCuts(files)
+        let doc: [String: Any] = template?.doc(cuts) ?? ["version": "1.0", "render_runtime": "ffmpeg", "cuts": cuts.map(\.raw)]
         do { try write(doc, to: u); return u.path } catch { NSAlert(error: error).runModal(); return nil }
     }
 
@@ -148,7 +191,9 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     static let recentKey = "videoRecent"
     static func remember(_ path: String) {
         let old = UserDefaults.standard.stringArray(forKey: recentKey) ?? []
+        unhide(path)
         UserDefaults.standard.set(Array(([path] + old.filter { $0 != path }).prefix(12)), forKey: recentKey)
+        indexRecent()
     }
     static func recent() -> [String] {
         (UserDefaults.standard.stringArray(forKey: recentKey) ?? []).filter { FileManager.default.fileExists(atPath: $0) }
@@ -160,10 +205,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     func add(_ files: [URL], after uid: UUID?) async {
         let new = await Self.newCuts(files, taken: Set(cuts.map(\.id)))
         guard !new.isEmpty else { note = L("None of these files can be read.", "Keine dieser Dateien ist lesbar."); return }
-        edit {
-            let at = cuts.firstIndex { $0.uid == uid }.map { $0 + 1 } ?? cuts.count
-            cuts.insert(contentsOf: new, at: at)
-        }
+        edit { insert(new, after: uid) }
     }
     func duplicate(_ uid: UUID) {
         guard let i = cuts.firstIndex(where: { $0.uid == uid }) else { return }
@@ -201,25 +243,45 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         }
     }
 
-    struct SoundRow: Identifiable { let music: Bool, parts: [(name: String, start: Double, length: Double)]; var id: Bool { music } }
+    struct SoundRow: Identifiable { let music: Bool, parts: [(name: String, start: Double, length: Double, file: URL?)]; var id: Bool { music } }
     /// Narration and music as the preview plays them.
     func soundRows() -> [SoundRow] {
         func name(_ s: String) -> String { (s as NSString).lastPathComponent }
         let said = ((doc["audio"] as? [String: Any])?["narration"] as? [String: Any])?["segments"] as? [[String: Any]] ?? []
         var rows: [SoundRow] = []
-        let parts = said.compactMap { s -> (name: String, start: Double, length: Double)? in
+        let parts = said.compactMap { s -> (name: String, start: Double, length: Double, file: URL?)? in
             guard let id = s["asset_id"] as? String, let all = seconds[id] else { return nil }
             let start = num(s["start_seconds"])
             let len = s["end_seconds"] != nil ? min(all, num(s["end_seconds"]) - start) : all
-            return len > 0 && start < total ? (name(id), start, min(len, total - start)) : nil
+            return len > 0 && start < total ? (name(id), start, min(len, total - start), resolve(id)) : nil
         }
         if !parts.isEmpty { rows.append(SoundRow(music: false, parts: parts)) }
-        if let id = music?["asset_id"] as? String, let all = seconds[id] { rows.append(SoundRow(music: true, parts: [(name(id), 0, min(all, total))])) }
+        if let id = music?["asset_id"] as? String, let all = seconds[id] { rows.append(SoundRow(music: true, parts: [(name(id), 0, min(all, total), resolve(id))])) }
         return rows
+    }
+
+    /// The clip under the playhead; published only when it is another one.
+    @Published private(set) var playing: UUID?
+    private var watching: AnyCancellable?
+    private func playhead(at t: Double) {
+        var end = 0.0
+        let now = cuts.first { c in guard c.primary else { return false }; end += c.length; return t < end }?.uid
+        if now != playing { playing = now }
     }
 
     /// The keys of the timeline; true when `e` was one of them.
     func key(_ e: NSEvent, selected: UUID?) -> Bool {
+        if let used = keyForMany(e, lead: selected) { return used }
+        if e.modifierFlags.contains(.command) {
+            switch e.charactersIgnoringModifiers {
+            case "c": guard let selected else { return false }; copy(selected)
+            case "x": guard let selected else { return false }; copy(selected); remove(selected)
+            case "v": return paste(after: selected)
+            case "d": guard let selected else { return false }; duplicate(selected)
+            default: return false
+            }
+            return true
+        }
         func jump(_ s: Double) { player.pause(); clock.scrub(to: min(max(0, s), total)) }
         switch e.keyCode {
         case 49 where !NSApp.isFullKeyboardAccessEnabled: toggle()   // space; with full keyboard access it presses the focused button
@@ -227,11 +289,15 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         case 124: jump(clock.now + 1 / 30)
         case 115: jump(0)
         case 119: jump(total)
+        case 51 where deleteKey != nil: deleteKey?()
         case 51: guard let selected else { return false }; remove(selected)
         default:
             switch e.charactersIgnoringModifiers?.lowercased() {
             case "j": player.rate = player.rate < 0 ? max(-4, player.rate * 2) : -1
             case "k": player.pause()
+            case "m": addMarker(at: clock.now)
+            case "i": mark(start: true)
+            case "o": mark(start: false)
             case "l": player.rate = player.rate > 0 ? min(4, player.rate * 2) : 1
             default: return false
             }
@@ -242,12 +308,13 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     func toggle() {
         if player.rate != 0 { player.pause(); return }
         if clock.now >= total - 0.05 { clock.scrub(to: 0) }
+        if let s = loopSpan, !s.contains(clock.now) || clock.now >= s.upperBound - 0.05 { clock.scrub(to: s.lowerBound) }
         player.play()
     }
 
     /// The music track: where it is kept differs between OpenMontage versions, `audio.music` or `music`.
     var music: [String: Any]? { (doc["audio"] as? [String: Any])?["music"] as? [String: Any] ?? doc["music"] as? [String: Any] }
-    private func setMusic(_ m: [String: Any]?) {
+    func setMusic(_ m: [String: Any]?) {
         if doc["music"] != nil, (doc["audio"] as? [String: Any])?["music"] == nil { doc["music"] = m; return }
         var audio = doc["audio"] as? [String: Any] ?? [:]
         audio["music"] = m
@@ -285,20 +352,10 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             note = L("Could not read \(url.lastPathComponent).", "\(url.lastPathComponent) ließ sich nicht lesen."); readable = false; return false
         }
         readable = true; onDisk = d; note = ""
-        doc = o
-        cuts = (o["cuts"] as? [[String: Any]] ?? []).map { VideoCut(raw: $0) }
+        doc = o; saved = o
+        cuts = LookStore.unpack(&doc)
         musicVolume = (music?["volume"] as? NSNumber)?.doubleValue ?? 1
-        assets = [:]
-        for dir in [url.deletingLastPathComponent(), url.deletingLastPathComponent().deletingLastPathComponent()] {
-            let files = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
-            for f in files where f.hasPrefix("asset_manifest") && f.hasSuffix(".json") {
-                guard let d = try? Data(contentsOf: dir.appendingPathComponent(f)),
-                      let m = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { continue }
-                for a in m["assets"] as? [[String: Any]] ?? [] {
-                    if let id = a["id"] as? String, let p = a["path"] as? String { assets[id] = p }
-                }
-            }
-        }
+        assets = Self.manifest(beside: url)
         dirty = false
         return true
     }
@@ -306,15 +363,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     /// A cut's source as a file: an absolute path, a path next to the JSON (or one or two folders up),
     /// or an asset id from asset_manifest.json, the same order OpenMontage resolves them in.
     func resolve(_ s: String) -> URL? {
-        let p = assets[s] ?? s
-        if p.hasPrefix("/") { return FileManager.default.fileExists(atPath: p) ? URL(fileURLWithPath: p) : nil }
-        var base = url.deletingLastPathComponent()
-        for _ in 0..<3 {
-            let u = base.appendingPathComponent(p)
-            if FileManager.default.fileExists(atPath: u.path) { return u }
-            base = base.deletingLastPathComponent()
-        }
-        return nil
+        Self.file(assets[s] ?? s, beside: url)
     }
 
     var total: Double { cuts.filter(\.primary).reduce(0) { $0 + $1.length } }
@@ -345,9 +394,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     /// Splits the cut under the playhead in two at that point.
     func split(at now: Double) {
         guard let (i, at) = cut(at: now) else { return }
-        var a = cuts[i], b = VideoCut(raw: cuts[i].raw)   // a uid of its own: the list and timeline tell cuts apart by it
-        a.outS = at; b.inS = at
-        b.raw["id"] = Self.freeID(a.id + "-b", Set(cuts.map(\.id)))
+        let (a, b) = Self.halves(cuts[i], at: at, taken: Set(cuts.map(\.id)))
         edit { cuts.replaceSubrange(i...i, with: [a, b]) }
     }
     /// Drops what is before (`start`) or after the playhead from the cut under it.
@@ -359,7 +406,14 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     }
 
     /// A picture as a one-second movie (AVFoundation's compositions take no pictures), kept while the app runs.
-    private static var stillMovies: [String: URL] = [:]
+    private static var stillMovies: [String: URL] = {
+        // Those of earlier runs go, a day old at least: another copy of the app may be open.
+        let dir = FileManager.default.temporaryDirectory
+        for u in (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [] where u.lastPathComponent.hasPrefix("dc-still-") {
+            if let d = try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, d.timeIntervalSinceNow < -86_400 { try? FileManager.default.removeItem(at: u) }
+        }
+        return [:]
+    }()
     static func stillMovie(_ u: URL) async -> URL? {
         let day = (try? FileManager.default.attributesOfItem(atPath: u.path)[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
         let key = "\(u.path)|\(day)"
@@ -386,6 +440,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         CVPixelBufferLockBaseAddress(buf, [])
         let ctx = CGContext(data: CVPixelBufferGetBaseAddress(buf), width: width, height: height, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(buf),
                             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+        // Black behind a see-through picture; a new buffer holds whatever was in memory.
+        ctx?.setFillColor(CGColor(gray: 0, alpha: 1)); ctx?.fill(CGRect(x: 0, y: 0, width: width, height: height))
         ctx?.draw(img, in: CGRect(x: 0, y: 0, width: width, height: height))
         CVPixelBufferUnlockBaseAddress(buf, [])
         for f in 0..<2 {
@@ -405,8 +461,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         let comp = AVMutableComposition()
         guard let vt = comp.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid),
               let at = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { return }
-        let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: vt)
-        var size = Self.frame(doc), t = CMTime.zero, missing: [String] = []
+        var placed: [LookClip] = []
+        var size = Self.frame(doc), rate: Float = 0, t = CMTime.zero, missing: [String] = []
         var files: [String: URL] = [:], seconds: [String: Double] = [:]
         // A track does not keep its asset: once that is let go, inserting fails and the sound is missing.
         var held: [AVURLAsset] = []
@@ -426,6 +482,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
                 missing.append(c.source); t = end; continue
             }
             if !still { seconds[c.source] = has.end.seconds }
+            if !still, rate == 0 { rate = (try? await v.load(.nominalFrameRate)) ?? 0 }
             // An out point behind the end of the clip: what is there plays at its speed, the rest stays black.
             range = range.intersection(has)
             let filled = still ? end : t + sec(range.duration.seconds / c.speed)
@@ -433,19 +490,20 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
                 missing.append(c.source); t = end; continue
             }
             var sound = false
-            if let a = try? await asset.loadTracks(withMediaType: .audio).first { sound = (try? at.insertTimeRange(range, of: a, at: t)) != nil }
+            if var a = try? await asset.loadTracks(withMediaType: .audio).first {
+                var from = range
+                // Speech at one level (VideoSpeech.swift): a copy of this clip's sound, already raised or lowered.
+                if let copy = await levelledSound(u, range), let b = try? await open(copy).loadTracks(withMediaType: .audio).first, let has = try? await b.load(.timeRange) {
+                    a = b; from = CMTimeRange(start: .zero, duration: range.duration).intersection(has)
+                }
+                sound = (try? at.insertTimeRange(from, of: a, at: t)) != nil
+            }
             let natural = (try? await v.load(.naturalSize)) ?? .zero
             let pref = (try? await v.load(.preferredTransform)) ?? .identity
             let shown = CGRect(origin: .zero, size: natural).applying(pref)
             let box = shown.size
             if size == nil { size = box }
-            if let size, box.width > 0, box.height > 0 {
-                let k = max(size.width / box.width, size.height / box.height)
-                let fix = pref.concatenating(CGAffineTransform(translationX: -shown.minX, y: -shown.minY))
-                let fill = fix.concatenating(CGAffineTransform(scaleX: k, y: k))
-                    .concatenating(CGAffineTransform(translationX: (size.width - box.width * k) / 2, y: (size.height - box.height * k) / 2))
-                layer.setTransform(fill, at: t)
-            }
+            placed.append(LookClip(cut: c, start: t, filled: filled, end: end, video: v, has: has, still: still, natural: natural, turn: pref))
             if c.speed != 1 || still {
                 let r = CMTimeRange(start: t, duration: range.duration)
                 vt.scaleTimeRange(r, toDuration: filled - t)
@@ -453,48 +511,21 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             }
             t = end
         }
-        // Narration and music under the cut.
-        var mix: [AVMutableAudioMixInputParameters] = []
-        let audio = doc["audio"] as? [String: Any]
-        for s in (audio?["narration"] as? [String: Any])?["segments"] as? [[String: Any]] ?? [] {
-            guard let id = s["asset_id"] as? String, let u = resolve(id), let tr = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid),
-                  case let file = open(u), let a = try? await file.loadTracks(withMediaType: .audio).first,
-                  let d = try? await file.load(.duration) else { continue }
-            seconds[id] = d.seconds
-            let start = sec(num(s["start_seconds"]))
-            let len = s["end_seconds"] != nil ? min(d, sec(num(s["end_seconds"]) - num(s["start_seconds"]))) : d
-            try? tr.insertTimeRange(CMTimeRange(start: .zero, duration: len), of: a, at: start)
-        }
-        let music = self.music
-        if let id = music?["asset_id"] as? String, let u = resolve(id),
-           case let file = open(u), let a = try? await file.loadTracks(withMediaType: .audio).first,
-           let d = try? await file.load(.duration),
-           let tr = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
-            seconds[id] = d.seconds
-            try? tr.insertTimeRange(CMTimeRange(start: .zero, duration: min(d, t)), of: a, at: .zero)
-            let p = AVMutableAudioMixInputParameters(track: tr)
-            p.setVolume(Float(musicVolume), at: .zero)
-            let len = min(d, t), fade = min(sec(num(music?["fade_out_seconds"])), len)
-            if fade > .zero { p.setVolumeRamp(fromStartVolume: Float(musicVolume), toEndVolume: 0, timeRange: CMTimeRange(start: len - fade, duration: fade)) }
-            mix.append(p)
-        }
+        let lay = await laySound(comp, clips: at, total: t, held: &held)
+        seconds.merge(lay.seconds) { $1 }
         // An empty track plays, but every export with one fails (clips without sound, a file that cannot be read).
         for tr in comp.tracks(withMediaType: .audio) where tr.segments.isEmpty { comp.removeTrack(tr) }
         // A missing clip at the end inserted nothing: black through the intended end, so preview and export are as long as the timeline.
         if comp.duration < t { comp.insertEmptyTimeRange(CMTimeRange(start: comp.duration, duration: t - comp.duration)) }
         var vc: AVMutableVideoComposition?
         if let size, t > .zero {
-            let ins = AVMutableVideoCompositionInstruction()
-            ins.timeRange = CMTimeRange(start: .zero, duration: t)
-            ins.layerInstructions = [layer]
-            let v = AVMutableVideoComposition()
-            v.renderSize = size; v.frameDuration = CMTime(value: 1, timescale: 30); v.instructions = [ins]
-            vc = v
+            vc = await lookVideo(comp, main: vt, clips: placed, size: size, duration: t, open: open, missing: &missing)
+            vc?.frameDuration = Self.frameDuration(doc, first: rate)
         }
-        let am: AVMutableAudioMix? = mix.isEmpty ? nil : { let m = AVMutableAudioMix(); m.inputParameters = mix; return m }()
+        let am = soundMix(lay.plan)
         if Task.isCancelled { return }
         self.seconds = seconds; self.files = files
-        built = (comp, vc, am); builtVersion = making
+        built = (comp, vc, am); builtVersion = making; sound = lay.plan
         let item = AVPlayerItem(asset: comp)
         item.videoComposition = vc
         item.audioMix = am
@@ -515,14 +546,15 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             a.addButton(withTitle: L("Cancel", "Abbrechen")); a.addButton(withTitle: L("Replace", "Ersetzen"))
             guard a.runModal() == .alertSecondButtonReturn else { return }
         }
-        doc["cuts"] = cuts.map(\.raw)
-        if var m = music { m["volume"] = musicVolume; setMusic(m) }
+        stampSubtitles()
+        doc = whole
+        Self.keepVersion(of: url)
         let bak = url.appendingPathExtension("bak")
         if !FileManager.default.fileExists(atPath: bak.path) { try? FileManager.default.copyItem(at: url, to: bak) }
         do {
             try Self.write(doc, to: url)
-            onDisk = try? Data(contentsOf: url)
-            dirty = false
+            onDisk = try? Data(contentsOf: url); saved = doc
+            dirty = false; dropDraft()
             note = L("Saved. Ask Claude to render it again with OpenMontage.", "Gespeichert. Claude kann es jetzt mit OpenMontage neu rendern.")
         } catch { note = error.localizedDescription }
     }
@@ -533,6 +565,7 @@ struct VideoEditorView: View {
     @StateObject private var p: VideoProject
     @State private var selected: UUID?
     @State private var beforeSlide: VideoProject.Snapshot?
+    @State private var filesSheet: VideoFilesSheet?
     @Environment(\.undoManager) private var undoManager
 
     init(path: String) { self.path = path; _p = StateObject(wrappedValue: VideoProject(path: path)) }
@@ -541,31 +574,38 @@ struct VideoEditorView: View {
 
     private var editor: some View {
         VStack(spacing: 0) {
-            PlayerView(player: p.player).frame(minHeight: 320)
+            HStack(spacing: 4) {
+                PlayerView(player: p.player).overlay { SubtitleOverlay(p: p, clock: p.clock) }.overlay(LookPreview(p: p, selected: selected))
+                CompareSide(p: p)
+            }.frame(minHeight: 320)
             tools.padding(.horizontal, 8).padding(.top, 6)
-            VideoTimeline(p: p, selected: $selected).padding(.horizontal, 8).padding(.vertical, 6)
-            List(selection: $selected) {
+            VideoTimeline(p: p, selected: $selected).modifier(ClipSoundPopover(p: p)).padding(.horizontal, 8).padding(.vertical, 6)
+            List(selection: p.listSelection($selected)) {
                 ForEach(p.cuts) { c in
                     row(c).tag(c.uid).contextMenu {
-                        Button(L("Duplicate", "Duplizieren")) { p.duplicate(c.uid) }
-                        Button(L("Delete", "Löschen"), role: .destructive) { p.remove(c.uid) }
+                        ClipActions(p: p, clip: c)
                     }
                 }
                 .onMove { from, to in p.edit { p.cuts.move(fromOffsets: from, toOffset: to) } }
                 .onDelete { gone in p.edit { p.cuts.remove(atOffsets: gone) } }
             }
             .frame(minHeight: 130)
-            .onDeleteCommand { if let s = selected { p.remove(s) } }
+            .onDeleteCommand { p.remove(p.chosen(selected)) }
+            .onChange(of: selected) { if selected.map({ !p.picked.contains($0) }) ?? true { p.picked = selected.map { [$0] } ?? [] } }
+            ForEach(p.remarks, id: \.self) { r in Label(r, systemImage: "info.circle").font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8) }
             if !p.missing.isEmpty { Text(L("Not found (shown black): ", "Nicht gefunden (schwarz): ") + p.missing.joined(separator: ", ")).font(.callout).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8) }
             ExportBar(p: p)
         }
         .frame(minWidth: 820, minHeight: 640)
-        .navigationTitle(p.url.deletingLastPathComponent().lastPathComponent + " – " + p.url.lastPathComponent + (p.dirty ? " •" : ""))
+        .modifier(SpeechPanel(p: p))
+        .navigationTitle(Demo.mask(p.url.deletingLastPathComponent().lastPathComponent) + " – " + p.url.lastPathComponent + (p.dirty ? " •" : ""))
         .toolbar {
-            Button(L("Add clips …", "Clips hinzufügen …")) { let f = VideoProject.pickClips(); if !f.isEmpty { Task { await p.add(f, after: selected) } } }
+            Button(L("Add clips …", "Clips hinzufügen …")) { p.addPicked(VideoProject.pickClips(), after: selected) }
             Button(L("Reload", "Neu laden")) { p.reload() }
+            VideoFilesMenu(p: p, sheet: $filesSheet)
+            CompareMenu(p: p)
             Button(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([p.url]) }
-            Button(L("Export MP4 …", "MP4 exportieren …")) { p.export() }.disabled(p.exportTask != nil || p.cuts.isEmpty || !p.ready)
+            ExportMenu(p: p)
             Button(L("Save", "Sichern")) { p.save() }.keyboardShortcut("s").disabled(!p.dirty || !p.readable)
         }
         .dropDestination(for: URL.self) { files, _ in
@@ -574,14 +614,16 @@ struct VideoEditorView: View {
             Task { await p.add(clips, after: selected) }
             return true
         }
+        .sheet(item: $p.peek) { SourceSheet(p: p, peek: $0) }
+        .sheet(item: $filesSheet) { VideoFilesSheetView(p: p, sheet: $0, selected: selected) }
         .background(EditorKeys(window: { p.window = $0 }) { p.key($0, selected: selected) })
         .task(id: p.version) { await p.rebuild() }
-        .onAppear { p.undo = undoManager; VideoProject.remember(path) }
+        .onAppear { p.undo = undoManager; VideoProject.remember(path); Task { p.offerDraft() } }
         .onChange(of: undoManager) { p.undo = undoManager }
         .onDisappear { p.player.pause() }
         .dismissalConfirmationDialog(L("Save the changes to this cut?", "Änderungen an diesem Schnitt sichern?"), shouldPresent: p.dirty) {
             Button(L("Save", "Sichern")) { p.save() }
-            Button(L("Discard", "Verwerfen"), role: .destructive) {}
+            Button(L("Discard", "Verwerfen"), role: .destructive) { p.dropDraft() }
         }
     }
 
@@ -605,13 +647,19 @@ struct VideoEditorView: View {
             Menu(p.music == nil ? L("Music", "Musik") : ((p.music?["asset_id"] as? String ?? "") as NSString).lastPathComponent) {
                 Button(L("Choose music …", "Musik wählen …")) { p.chooseMusic() }
                 Button(L("Remove music", "Musik entfernen")) { p.removeMusic() }.disabled(p.music == nil)
+                Button(L("Cuts onto the beat", "Schnitte auf den Takt")) { Task { await p.cutToTheBeat() } }.disabled(p.music == nil)
             }.frame(maxWidth: 170)
+            ShelfMenus(p: p, selected: selected)
+            SafeAreaMenu()
+            RangeControls(p: p)
             if p.music != nil {
                 Slider(value: $p.musicVolume, in: 0...1) { sliding in
                     if sliding { beforeSlide = p.snapshot } else if let b = beforeSlide { p.committed(from: b); beforeSlide = nil }
                 }
                 .frame(width: 100).accessibilityLabel(L("Music volume", "Lautstärke der Musik"))
+                .onChange(of: p.musicVolume) { p.liveMix() }
             }
+            SoundTools(p: p)
             Spacer()
             PlayTime(clock: p.clock, total: p.total)
         }
@@ -620,13 +668,19 @@ struct VideoEditorView: View {
     private func row(_ c: VideoCut) -> some View {
         HStack {
             VStack(alignment: .leading) {
-                Text(c.id).bold()
-                Text((c.source as NSString).lastPathComponent).font(.caption).foregroundStyle(p.resolve(c.source) == nil ? .red : .secondary)
+                HStack(spacing: 4) {
+                    Text(c.id).bold()
+                    if c.uid == p.playing { Image(systemName: "play.fill").font(.caption2).foregroundStyle(Color.accentColor).accessibilityLabel(L("At the playhead", "Am Abspielkopf")) }
+                }
+                Text(Demo.mask((c.source as NSString).lastPathComponent)).font(.caption).foregroundStyle(p.missing.contains(c.source) ? .red : .secondary)
                 if let why = c.raw["reason"] as? String { Text(why).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
             }
             Spacer()
+            LookButton(p: p, cut: c)
             field(L("In", "Ein"), c, \.inS) { max(0, min($0, c.outS - 0.05)) }
-            field(L("Out", "Aus"), c, \.outS) { max(c.inS + 0.05, $0) }
+            field(L("Out", "Aus"), c, \.outS) { min(max(c.inS + 0.05, $0), p.seconds[c.source].map { max($0, c.outS) } ?? .infinity) }
+            Text(p.seconds[c.source].map { "/ " + $0.formatted(.number.precision(.fractionLength(1))) } ?? "").font(.caption).foregroundStyle(.tertiary).monospacedDigit()
+                .frame(width: 48, alignment: .leading).help(L("Seconds the file has", "Sekunden, die die Datei hat"))
             field(L("Speed", "Tempo"), c, \.speed) { min(8, max(0.1, $0)) }
             Text(String(format: "%.2f s", c.length)).monospacedDigit().frame(width: 60, alignment: .trailing)
         }
@@ -661,46 +715,10 @@ struct VideoEditorButton: View {
     }
 }
 
-/// The editor without a cut: start one, open one, or go on with a recent one.
-private struct VideoStartView: View {
-    @Environment(\.openWindow) private var openWindow
-    @Environment(\.dismiss) private var dismiss
-    @State private var recent = VideoProject.recent()
-
-    private func show(_ path: String) { openWindow(id: "video", value: path); dismiss() }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(L("Video Editor", "Video-Editor")).font(.title2.bold())
-            HStack {
-                Button(L("New cut from videos …", "Neuer Schnitt aus Videos …")) { Task { if let path = await VideoProject.create() { show(path) } } }
-                    .buttonStyle(.borderedProminent)
-                Button(L("Open …", "Öffnen …")) { if let path = VideoProject.pick() { show(path) } }
-            }
-            Text(L("Recent cuts", "Zuletzt bearbeitet")).font(.headline)
-            if recent.isEmpty {
-                Text(L("None yet. Cuts that Claude makes with OpenMontage show up here once they were opened.", "Noch keine. Schnitte, die Claude mit OpenMontage macht, stehen hier, sobald sie einmal offen waren."))
-                    .foregroundStyle(.secondary)
-                Spacer()
-            } else {
-                List(recent, id: \.self) { path in
-                    Button { show(path) } label: {
-                        VStack(alignment: .leading) {
-                            Text(((path as NSString).deletingLastPathComponent as NSString).lastPathComponent).bold()
-                            Text((path as NSString).abbreviatingWithTildeInPath).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                        }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                    }.buttonStyle(.plain)
-                }
-            }
-        }
-        .padding(20).frame(minWidth: 520, minHeight: 360)
-        .onAppear { recent = VideoProject.recent() }
-    }
-}
-
 /// AppKit's player view. SwiftUI's VideoPlayer (the _AVKit_SwiftUI overlay) aborts at launch in this build.
-private struct PlayerView: NSViewRepresentable {
+struct PlayerView: NSViewRepresentable {
     let player: AVPlayer
-    func makeNSView(context: Context) -> AVPlayerView { let v = AVPlayerView(); v.player = player; v.controlsStyle = .floating; return v }
+    var controls = AVPlayerViewControlsStyle.floating
+    func makeNSView(context: Context) -> AVPlayerView { let v = AVPlayerView(); v.player = player; v.controlsStyle = controls; v.showsFullScreenToggleButton = true; return v }
     func updateNSView(_ v: AVPlayerView, context: Context) { v.player = player }
 }

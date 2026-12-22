@@ -1,0 +1,1 @@
+- **Video editor sound:** waveforms in the timeline; volume, mute and fades per clip; narration volume; music ducking under speech and clip sound; record narration with the microphone or have a system voice read typed text; move cut points onto the music's beat.
