@@ -552,11 +552,11 @@ perf_main() {
     shed)
       declare -F perf_shed_main >/dev/null || { echo "perf shed needs lib/perfshed.sh next to perf.sh" >&2; return 1; }
       perf_shed_main ${rest[@]+"${rest[@]}"} ;;
-    history|export) declare -F perf_report_main >/dev/null || { echo "perf $sub runs through deploys (lib/x-perf-report.sh)" >&2; return 1; }; perf_report_main "$sub" ${rest[@]+"${rest[@]}"} ;;
+    history|export|usage|commands|causes|at|builds) declare -F perf_report_main >/dev/null || { echo "perf $sub runs through deploys (lib/x-perf-report.sh)" >&2; return 1; }; perf_report_main "$sub" ${rest[@]+"${rest[@]}"} ;;
     clean|reap|tick|resume|install|uninstall|hook)
       declare -F perfclean_main >/dev/null || { echo "perf $sub needs lib/perfclean.sh next to perf.sh" >&2; return 1; }
       perfclean_main "$sub" ${rest[@]+"${rest[@]}"} ;;
-    *) echo "Usage: deploys perf status|wait|gate|brake|clean|reap|shed|finished|maint|mcp|consumers|docker|stop|wake|resume|history|export|install|uninstall|hook [--json]" >&2; return 2 ;;
+    *) echo "Usage: deploys perf status|wait|gate|brake|clean|reap|shed|finished|maint|mcp|consumers|docker|stop|wake|resume|history|export|usage|commands|causes|at|builds|install|uninstall|hook [--json]" >&2; return 2 ;;
   esac
 }
 

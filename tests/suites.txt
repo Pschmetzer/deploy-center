@@ -63,6 +63,7 @@ tests/perf-shed-tests.sh tag:cli
 tests/perf-finished-tests.sh tag:cli
 tests/perf-mcp-tests.sh tag:cli
 tests/perf-report-tests.sh tag:cli
+tests/perf-causes-tests.sh tag:cli
 tests/perf-tests.sh tag:cli
 tests/app-tests.sh mac full tag:app
 ios/Tests/run.sh mac full tag:app

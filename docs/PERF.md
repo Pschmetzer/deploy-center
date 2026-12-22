@@ -517,3 +517,35 @@ causes by group and the course in blocks of 10 minutes.
 `perf export` writes one static page (no server, no request to anywhere) with the load, the level of every minute and
 a table per hour. It holds no name of a project, program, folder or session, so it can be passed on. `--lang de` writes it in
 German, `--out -` prints it.
+
+### Who uses the Mac, and why it was full
+
+```bash
+deploys perf usage                    # today: sessions by title, projects, the biggest other apps, the share that is not Claude
+deploys perf commands --days 7        # per kind of command: median, P95, CPU, peak RAM, gate weight
+deploys perf causes --since 24h       # what caused the red minutes and load spikes
+deploys perf at 14:32                 # what ran then
+deploys perf builds                   # deploys with the load of the Mac at their start
+```
+
+The perf agent looks at all processes once a minute. The CPU time a process used since the last look goes to the Claude
+Code session above it, else to Deploy Center, the Claude app or the app it belongs to. `perf usage` adds that up per session
+and project (a worktree counts as its repo) with GB hours (memory held times time) and finished test runs; a running session
+that needs nothing of this Mac is marked `cloud-fit` (`deploys cloud-fit`). A process that starts and ends between two looks
+is not seen, so runs under a minute are mostly missing and a run's time is right to about half a minute. The CPU time of a
+Docker build is spent in Docker's VM and shows there.
+
+`perf commands` compares the weight the gate gives a run with what it measured (four busy cores are 1; over 4 GB count at least
+2). From five runs on, a factor under 0.7 or over 1.3 is printed as a suggestion. The gate is never changed by it.
+
+A minute that is red, or whose peak load is over `redLoadPerCore`, gets a cause: with busy cores the check runs of one kind in
+one folder ("3x vitest in shop"), the session or the app with the most CPU time in that minute, else the group with the most
+memory. Each goes to `perf/causes.jsonl` (14 days). The journal gets a line too, but one cause at most every
+`causeEveryMin` minutes (`perf.json`, 30; 0 writes none).
+
+`perf at` puts together the history line, the check runs, causes, the agent's log and the journal around a time. `perf builds`
+keeps the load at the start of every deploy, from the app and the terminal alike, in `perf/journal-load.jsonl` (90 days); the
+journal itself is hash-chained and stays as it is.
+
+All of it stays on this Mac, readable by your user only: `perf/usage/<day>.json` and `perf/runs.jsonl` (35 days). They hold
+session titles, app names and the last part of folders, no path, no command line.

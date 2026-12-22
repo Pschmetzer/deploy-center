@@ -321,3 +321,36 @@ Ursachen nach Gruppe und den Verlauf in Blöcken von 10 Minuten.
 `perf export` schreibt eine statische Seite (kein Server, keine Anfrage nach außen) mit der Last, der Stufe jeder Minute
 und einer Tabelle pro Stunde. Darin steht kein Name eines Projekts, Programms, Ordners oder einer Sitzung, du kannst sie
 also weitergeben. `--lang de` schreibt sie auf Deutsch, `--out -` gibt sie aus.
+
+### Wer den Mac nutzt, und warum er voll war
+
+```bash
+deploys perf usage                    # heute: Sitzungen mit Titel, Projekte, die größten anderen Apps, der Anteil ohne Claude
+deploys perf commands --days 7        # pro Art von Befehl: Median, P95, CPU, höchster RAM, Gewicht an der Schranke
+deploys perf causes --since 24h       # was die roten Minuten und Lastspitzen verursacht hat
+deploys perf at 14:32                 # was da lief
+deploys perf builds                   # Deploys mit der Last des Macs bei ihrem Start
+```
+
+Der Perf-Agent sieht einmal pro Minute alle Prozesse an. Die CPU-Zeit eines Prozesses seit dem letzten Blick geht an die
+Claude-Code-Sitzung darüber, sonst an Deploy Center, die Claude-App oder die App, zu der er gehört. `perf usage` zählt das pro
+Sitzung und Projekt zusammen (ein Worktree zählt zu seinem Repo), mit GB-Stunden (gehaltener Speicher mal Zeit) und beendeten
+Testläufen; eine laufende Sitzung, die nichts von diesem Mac braucht, ist mit `cloud-fit` markiert (`deploys cloud-fit`). Was
+zwischen zwei Blicken startet und endet, wird nicht gesehen: Läufe unter einer Minute fehlen meist, und die Dauer eines Laufs
+stimmt auf etwa eine halbe Minute. Die CPU-Zeit eines Docker-Builds entsteht in der VM von Docker und steht dort.
+
+`perf commands` vergleicht das Gewicht, das die Schranke einem Lauf gibt, mit dem gemessenen (vier beschäftigte Kerne sind 1;
+über 4 GB zählen mindestens 2). Ab fünf Läufen steht ein Faktor unter 0,7 oder über 1,3 als Vorschlag da. Die Schranke ändert
+er nie.
+
+Eine Minute, die rot ist oder deren höchste Last über `redLoadPerCore` liegt, bekommt eine Ursache: bei beschäftigten Kernen die
+Prüfläufe einer Art in einem Ordner („3x vitest in shop“), die Sitzung oder die App mit der meisten CPU-Zeit in dieser Minute,
+sonst die Gruppe mit dem meisten Speicher. Jede steht in `perf/causes.jsonl` (14 Tage). Auch das Journal bekommt eine Zeile, eine
+Ursache aber höchstens alle `causeEveryMin` Minuten (`perf.json`, 30; 0 schreibt keine).
+
+`perf at` stellt Verlauf, Prüfläufe, Ursachen, das Protokoll des Agenten und das Journal um eine Uhrzeit zusammen. `perf builds`
+hält die Last beim Start jedes Deploys fest, aus der App wie aus dem Terminal, in `perf/journal-load.jsonl` (90 Tage); das
+Journal selbst ist über Hashes verkettet und bleibt, wie es ist.
+
+Alles bleibt auf diesem Mac, nur für deinen Benutzer lesbar: `perf/usage/<Tag>.json` und `perf/runs.jsonl` (35 Tage). Darin
+stehen Titel von Sitzungen, Namen von Apps und der letzte Teil von Ordnern, kein Pfad und keine Befehlszeile.

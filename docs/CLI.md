@@ -614,6 +614,11 @@ deploys guard [--dry-run] | status | schedule on|off   # auto-deploy off whereve
 deploys perf status [--json]            # how full the Mac is: green, yellow, red, and the biggest consumers (PERF.md)
 deploys perf history [--since 6h] [--json|--csv|--summary]   # minutes green, yellow and red, peaks and what filled the Mac (PERF.md)
 deploys perf export [--day YYYY-MM-DD] [--out <file>|-] [--lang en|de]   # one day as a static HTML page, without names or paths
+deploys perf usage [--today|--days 7] [--json]   # the Claude Code sessions, projects and apps with the most Mac time (CPU, GB hours, test runs)
+deploys perf commands [--days 7] [--json]   # tsc, vitest, next build …: median and P95 time, CPU, peak RAM, and the gate's weight against the measured one
+deploys perf causes [--since 24h] [--json]   # what caused the red minutes and load spikes
+deploys perf at 14:32 [--json]          # what ran then: check runs, causes, stops, journal (also "2027-01-31 14:32")
+deploys perf builds [--days 7] [--json]   # deploys and builds of the journal with the load of the Mac at their start
 deploys perf gate -- npm run verify     # start a heavy command only when there is room (perf wait: without a command)
 deploys night-queue add -- xcodebuild -scheme MyApp test   # heavy local runs wait for the night window (01:00-06:00) and run one after the other at full load (`schedule on`, `run --yes`); results in the journal, a failure becomes a fix task (list, remove, clear, window, autofix; PERF.md)
 deploys perf brake pause 30m            # let heavy commands start at once for a while (perf brake on: now)

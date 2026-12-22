@@ -1,5 +1,6 @@
 # shellcheck shell=bash
-# lib/x-perf-report.sh — what the performance history says: `deploys perf history` and `deploys perf export`.
+# lib/x-perf-report.sh — what the performance history says: `deploys perf history` and `deploys perf export`, and the entry for
+# the other reports (lib/x-perf-usage.sh, lib/x-perf-causes.sh).
 #
 #   deploys perf history [--since 6h] [--json|--csv|--summary]   minutes green/yellow/red, peaks and what filled the Mac
 #   deploys perf export [--day YYYY-MM-DD] [--out <file>|-] [--lang en|de]   one day as a static HTML page
@@ -81,6 +82,13 @@ perf_history_print() {  # stdin: perf_history_json
     end'
 }
 
+perf_since() {  # perf_since 90m|6h|2d: seconds, or fails (perf_dur, plus days)
+  local sec
+  case "$1" in *d) sec="${1%d}"; case "$sec" in ''|*[!0-9]*|????*) return 1 ;; esac; sec=$((10#$sec * 86400)) ;; *) sec="$(perf_dur "$1")" || return 1 ;; esac
+  case "$sec" in ''|0|*[!0-9]*) return 1 ;; esac
+  echo "$sec"
+}
+
 perf_history_main() {
   local since=6h fmt=text now sec
   [ "${json:-0}" != 1 ] || fmt=json
@@ -93,8 +101,7 @@ perf_history_main() {
     esac
     shift
   done
-  case "$since" in *d) sec="${since%d}"; case "$sec" in ''|*[!0-9]*|??????*) sec="" ;; *) sec=$((10#$sec * 86400)) ;; esac ;; *) sec="$(perf_dur "$since")" || sec="" ;; esac
-  case "$sec" in ''|0|*[!0-9]*) echo "--since takes a time such as 90m, 6h or 1d" >&2; return 2 ;; esac
+  sec="$(perf_since "$since")" || { echo "--since takes a time such as 90m, 6h or 1d" >&2; return 2; }
   now="$(perf_now)"
   case "$fmt" in
     json) perf_history_json $((now - sec)) "$now" ;;
@@ -195,6 +202,11 @@ perf_report_main() {
   case "$sub" in
     history) perf_history_main "$@" ;;
     export) perf_export_main "$@" ;;
+    usage) perfuse_main "$@" ;;
+    commands) perfuse_commands_main "$@" ;;
+    causes) perfcause_main "$@" ;;
+    at) perfat_main "$@" ;;
+    builds) perfbuilds_main "$@" ;;
     *) echo "perf $sub needs a newer lib/ next to deploys" >&2; return 1 ;;
   esac
 }
