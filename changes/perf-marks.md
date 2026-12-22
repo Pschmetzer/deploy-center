@@ -1,0 +1,1 @@
+- Performance charts: marks for a closed gate, ended processes, paused or quit apps, stopped Docker stacks and a restart; the time the load brake was paused is hatched. A click on a spike shows everything that ran then.
