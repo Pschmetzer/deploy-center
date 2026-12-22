@@ -54,6 +54,20 @@ expect "the key goes into the variable" "$(cat "$DEPLOYS_BALANCES_FIXTURE/blog.k
 expect "never shown or kept" "$(printf '%s' "$out" | cat - "$DEPLOYS_CONFIG"/balances*.json | grep -c 'sk-ant-x1')" "0"
 expect "the project spends from that account" "$(cli balances --json | jq -c '.[]|select(.id=="anthropic-main")|.projects')" '["blog","shop"]'
 has "no deploy, only the command" "$out" "deploys deploy blog"
+# a project that names a workspace: the key is asked with it
+fx="$DEPLOYS_BALANCES_FIXTURE"; cp "$fx/blog.env" "$fx/blog.env.was"; rm -f "$fx/blog.key"
+echo '[{"key":"ANTHROPIC_API_KEY","targets":["production"]},{"key":"ANTHROPIC_WORKSPACE_ID","targets":["production"]}]' > "$fx/blog.env"
+has "a workspace that cannot be read stops it" "$(key sk-ant-x2 anthropic-main blog)" "could not be read"
+echo wrkspc_a > "$fx/blog.workspace"
+printf '404\t{"error":{"message":"Workspace `x` not found."}}' > "$fx/key.answer.wrkspc_a"
+has "a key from another workspace is refused" "$(key sk-ant-x2 anthropic-main blog)" "does not work in the workspace"
+expect "and nothing was stored for it" "$([ -e "$fx/blog.key" ] && echo yes || echo no)" "no"
+printf '200\t{}' > "$fx/key.answer.wrkspc_a"; key sk-ant-x2 anthropic-main blog >/dev/null
+expect "a key of that workspace is stored" "$(cat "$fx/blog.key")" "ANTHROPIC_API_KEY 1 sk-ant-x2"
+mv "$fx/blog.env.was" "$fx/blog.env"
+printf '400\t{"error":{"message":"anthropic-workspace-id header is required"}}' > "$fx/key.answer"
+has "a key without a workspace of its own says what is missing" "$(key sk-ant-x3 anthropic-main blog)" "scoped to one workspace"
+printf '200\t{}' > "$fx/key.answer"
 has "unknown project" "$(key sk-ant-x1 anthropic-main nope)" "No Vercel project"
 has "bad characters" "$(key 'a;b' anthropic-main blog)" "does not look like a key"
 cli balances set anthropic-main --projects shop >/dev/null; cli balances scan >/dev/null 2>&1

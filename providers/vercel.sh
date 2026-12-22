@@ -564,6 +564,13 @@ vercel_env_names() {
   vercel_call "/v10/projects/$1/env" | jq -ce '(.envs | if type == "array" then . else error("no envs") end) | [.[] | {key:.key, targets:((.target // []) | if type == "array" then . else [.] end)}]' \
     || return 1
 }
+# vercel_env_value <project> <variable>: its production value; fails for one Vercel keeps hidden (sensitive).
+vercel_env_value() {
+  local id
+  vercel_project_ok "${1:-}"
+  id="$(vercel_call "/v10/projects/$1/env" | jq -re --arg k "$2" '[.envs[] | select(.key == $k and ((.target // []) | index("production") != null) and (.gitBranch // "") == "")][0].id')" || return 1
+  vercel_call "/v1/projects/$1/env/$id" | jq -re 'select(.type != "sensitive" and .decrypted != false) | .value | strings | select(. != "")'
+}
 
 # vercel_env_ages <project id>: [{key, targets, type, updatedAt, createdAt}] (Unix seconds) of the project's variables,
 # for `deploys env-age`. Like vercel_env_names, only these fields are taken in the same pipe: a value is never kept.
