@@ -131,7 +131,7 @@ cfa_note() {  # cfa_note <repo name> <text>: a repo that could not be done, with
 # cfa_group <work> <findings JSON> <tmp folder>: Claude on one group; its verdicts on stdout and a commit in <work>.
 # 1: Claude gave no answer (not signed in, usage limit). What it left in the tree is thrown away.
 cfa_group() {
-  local work="$1" f="$2" t="$3" ch=0 bad="" v names file dropped=()
+  local work="$1" f="$2" t="$3" ch=0 bad="" v names file src dropped=()
   jq -r 'def one: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ");
     range(0; length) as $k | .[$k] | "#\($k + 1) [\(.severity | one)] \(.file | one):\(.line)  \(.title | one)\n    \(.detail | one)\n"' <<<"$f" | af_mask > "$t/findings" || return 1
   if [ "${DEPLOYS_TESTING:-}" != 1 ]; then
@@ -153,7 +153,11 @@ cfa_group() {
       while IFS= read -r file; do
         [ -n "$file" ] || continue
         git -C "$work" --literal-pathspecs diff --cached -U0 --no-ext-diff -- "$file" | grep -E '^\+' | stranded_has_secret || continue
-        git -C "$work" reset -q -- "$file"; git -C "$work" checkout -q -- "$file" 2>/dev/null || git -C "$work" clean -fdq -- "$file"; dropped+=("$file")
+        # A renamed file: the staged deletion of its original has to go too, or the PR would delete the source.
+        src="$(git -C "$work" -c core.quotePath=false diff --cached -M --name-status --diff-filter=R | awk -F'\t' -v f="$file" '$3 == f { print $2; exit }')"
+        git -C "$work" reset -q -- "$file"; git -C "$work" checkout -q -- "$file" 2>/dev/null || git -C "$work" clean -fdq -- "$file"
+        if [ -n "$src" ]; then git -C "$work" reset -q -- "$src"; git -C "$work" checkout -q -- "$src" 2>/dev/null || true; fi
+        dropped+=("$file")
       done <<<"$names"
     fi
     if [ -z "$bad" ] && ! git -C "$work" diff --cached --quiet && git -C "$work" -c core.hooksPath=/dev/null -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" \
