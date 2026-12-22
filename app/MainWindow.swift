@@ -889,7 +889,7 @@ struct ContentView: View {
             .help(L("Shows or hides the browser with Claude and ChatGPT as the right half. Hand a chat to Claude from there.", "Zeigt oder versteckt den Browser mit Claude und ChatGPT als rechte Hälfte. Von dort übergibst du einen Chat an Claude."))
             .accessibilityLabel(L("Browser with Claude and ChatGPT", "Browser mit Claude und ChatGPT"))
             }
-            LoginsButton()   // the sign-in state of all apps (Logins.swift)
+            LoginsButton(); VideoEditorButton()   // the sign-in state of all apps (Logins.swift), VideoEditor.swift
             TextField(L("Search", "Suchen"), text: $search,
                       prompt: Text(L("Search – e.g. is:failed platform:render", "Suchen – z. B. is:failed platform:render")))
                 .textFieldStyle(.roundedBorder)

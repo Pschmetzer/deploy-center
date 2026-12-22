@@ -47,6 +47,7 @@ enum FeatureSearch {
         Place(en: "Startup items", de: "Startdienste", symbol: "power", words: "login autostart anmeldeobjekte", target: .window("startup")),
         Place(en: "App updates", de: "App-Updates", symbol: "arrow.down.app", words: "updates versions", target: .window("updates")),
         Place(en: "Sample projects", de: "Beispielprojekte", symbol: "shippingbox", words: "demo sample beispiel", target: .window("sample")),
+        Place(en: "Video editor", de: "Video-Editor", symbol: "film", words: "video movie cut schnitt schneiden reel openmontage", target: .window("video")),
         Place(en: "Wall display", de: "Wandanzeige", symbol: "tv", words: "wall display monitor anzeige", target: .window("wall")),
     ]
 
