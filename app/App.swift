@@ -788,7 +788,7 @@ struct DeployCenterApp: App {
                 .onOpenURL { url in
                     guard url.scheme == "deploycenter" else { return }
                     if let tab = SettingsNav.tab(from: url) { store.openSettings(tab); return }
-                    if let path = DeepLink.videoPath(url) { openWindow(id: "video", value: path); NSApp.activate(ignoringOtherApps: true); return }
+                    if url.host?.lowercased() == "video" { openWindow(id: "video", value: DeepLink.videoPath(url) ?? ""); NSApp.activate(ignoringOtherApps: true); return }
                     if let panel = DeepLink.panel(url) {
                         switch panel {
                         case .disk: openWindow(id: "clean")

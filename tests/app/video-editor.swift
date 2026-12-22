@@ -76,6 +76,41 @@ import AVFoundation
     await p.rebuild()
     expect("video: an out point behind the end is no missing file", p.missing, [])
     expect("video: the clip keeps its own length", ((p.player.currentItem?.asset.duration.seconds ?? 0) * 10).rounded(), 10.0)
+    // Markers and narration go along with the clips; a clip can be set aside, copied and pasted.
+    let set = dir.appendingPathComponent("set.json")
+    try! Data(#"{"cuts":[{"id":"a","source":"a.png","in_seconds":0,"out_seconds":2},{"id":"b","source":"a.png","in_seconds":0,"out_seconds":2}],"audio":{"narration":{"segments":[{"asset_id":"n.wav","start_seconds":2.5,"end_seconds":3.5}]}}}"#.utf8).write(to: set)
+    let q = VideoProject(path: set.path), back = UndoManager()
+    back.groupsByEvent = false; q.undo = back
+    func act(_ f: () -> Void) { back.beginUndoGrouping(); f(); back.endUndoGrouping() }
+    func voice() -> [Double] {
+        let s = ((q.doc["audio"] as? [String: Any])?["narration"] as? [String: Any])?["segments"] as? [[String: Any]] ?? []
+        return s.flatMap { [($0["start_seconds"] as? NSNumber)?.doubleValue ?? -1, ($0["end_seconds"] as? NSNumber)?.doubleValue ?? -1] }
+    }
+    act { q.addMarker(at: 3) }
+    act { q.trim(q.cuts[0].uid, start: false, by: -1) }
+    expect("video: narration goes along with its clip", voice(), [1.5, 2.5])
+    expect("video: and so does a marker", q.markers.map(\.at), [2.0])
+    back.undo()
+    expect("video: undo puts both back", voice() + q.markers.map(\.at), [2.5, 3.5, 3.0])
+    act { q.move(q.cuts[1].uid, to: 0) }
+    expect("video: moving the clip takes them with it", voice() + q.markers.map(\.at), [0.5, 1.5, 1.0])
+    back.undo()
+    act { q.split(at: 2.8) }
+    expect("video: a split moves nothing", voice() + q.markers.map(\.at), [2.5, 3.5, 3.0])
+    back.undo(); back.undo()
+    expect("video: undone to what is saved, nothing to save", q.dirty, false)
+    act { q.setAside(q.cuts[0].uid) }
+    expect("video: set aside", q.cuts.map(\.id) + q.aside.compactMap { $0["id"] as? String }, ["b", "a"])
+    act { q.bringBack(0, after: nil) }
+    expect("video: and brought back", q.cuts.map(\.id), ["b", "a"])
+    let board = NSPasteboard(name: .init("dc-video-test")); defer { board.releaseGlobally() }
+    q.copy(q.cuts[0].uid, to: board)
+    var pasted = false
+    act { pasted = q.paste(after: q.cuts[0].uid, from: board) }
+    expect("video: pasted with an id and a full path of its own", [q.cuts[1].id, q.cuts[1].source], ["b-2", png.path])
+    expect("video: paste says so", pasted, true)
+    expect("video: snap", [CutMath.snap(1.04, to: [0, 1, 2], within: 0.05), CutMath.snap(1.2, to: [0, 1, 2], within: 0.05)], [1.0, 1.2])
+
     // Music under it: half a second of silence, but a real file.
     let wav = dir.appendingPathComponent("m.wav"), pcm = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)!
     do {
