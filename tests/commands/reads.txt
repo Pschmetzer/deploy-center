@@ -310,6 +310,7 @@ update
 updates
 uptime-badge
 user-view
+video
 vulns
 waiting
 waiting-sessions

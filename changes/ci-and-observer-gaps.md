@@ -1,0 +1,2 @@
+- The test lists agree again: `deploys video` is sorted into the observer's read-only commands, `ci.yml` runs the round 54 and rebuilds suites, and `tests/suites-map.txt` has a row for the Alfred integration suite.
+- The iPhone security mutant checks follow the new `requireOnline(missed:)` signature, so they test the rules again instead of failing on a missing anchor.
