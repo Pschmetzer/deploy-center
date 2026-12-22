@@ -209,6 +209,10 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_dispatch(tasks, repo?, bundles?)` | `deploys dispatch plan --task … --json` | Eine Liste von Aufgaben als 1 bis 3 Bündel, je mit vorgeschlagenem Modell und fertigem Session-Brief (Marker, auf origin/main aufsetzen, volle Typprüfung vor jedem Push, ein Pull Request, die Checklisten). Startet nichts. |
 | `deploys_cookie_check(project?)` | `deploys cookie-check --exit-zero --json` | Secure, HttpOnly und SameSite der Cookies, die die Produktionsseiten setzen. Nur Namen, nie ein Wert. |
 | `deploys_mixed_content(project?)` | `deploys mixed-content --exit-zero --json` | http://-Skripte, -Styles, -Bilder und -Frames auf den https-Produktionsseiten. |
+| `deploys_video_list(dirs)` | `deploys video list --dir … --json` | Jede `edit_decisions.json` des Video-Editors unter den Ordnern: Clips, Länge, Format. |
+| `deploys_video_show(file)` | `deploys video show --json` | Die Clips eines Schnitts: Ein, Aus, Tempo, Länge auf der Timeline. |
+| `deploys_video_check(file)` | `deploys video check --exit-zero --json` | Quellen vorhanden, Aus nach Ein, kein negatives Tempo. |
+| `deploys_video_write_cuts(file, cuts)` | schreibt die Datei selbst | Nur mit `DEPLOYS_MCP_VIDEO_EDIT=1`. Ersetzt `cuts`, behält alle anderen Felder und das erste Original als `.bak`; rendert nichts. |
 | `deploys_page_weight(project?)` | `deploys page-weight --no-save --json` | Wie viele Bytes jede Produktions-Startseite ausliefert (HTML, JS, CSS) und wie viel sie gewachsen ist. Speichert nie. |
 | `deploys_runtimes(warn?)` | `deploys runtimes --exit-zero --json` | Die Node- und Python-Version, die jedes Repo festlegt, und wann ihre Unterstützung endet. |
 | `deploys_vulns(min?)` | `deploys vulns --exit-zero --json` | Offene Dependabot-Sicherheitswarnungen je Repo, die schlimmsten zuerst. Nichts wird verworfen. |
@@ -496,6 +500,7 @@ dir, du sollst in Deploy Center oder mit `deploys vercel deploy app-web` deploye
 | `DEPLOYS_MCP_MAX_OUTPUT` | `20000` | Zeichen je Antwort. |
 | `DEPLOYS_MCP_MAX_PARALLEL` | `3` | Gleichzeitig laufende lesende `deploys`. Ein Agent, der zehn Werkzeuge zusammen aufruft, wartet, bis er dran ist, statt zehn CLIs zu starten (jede mit `jq`, `gh`, `curl`); das Timeout beginnt, wenn ein Lauf beginnt. Ein Deploy oder Rollback wartet nie hinter Abfragen. |
 | `DEPLOYS_MCP_MAX_DEPLOYS` | `3` | Deploys plus Rollbacks, die ein Serverprozess starten darf. |
+| `DEPLOYS_MCP_VIDEO_EDIT` | aus | `1`: bietet zusätzlich `deploys_video_write_cuts` an, das die Clips eines Videoschnitts schreibt. |
 | `DEPLOYS_MCP_MAX_PER_HOUR` | `10` | Dasselbe über Neustarts des Servers hinweg (ein Client, der sich neu verbindet, startet einen neuen Prozess) und über gleichzeitig laufende Server (zwei Clients): Die Starts der letzten Stunde stehen in `<config>/mcp-starts.json` (Modus 0600), und ein Start nimmt dort unter einer Sperre seinen Platz ein, bevor er läuft. Ein Start, den die CLI abgelehnt hat, gibt seinen Platz zurück. Hält ein anderer Server die Sperre länger als etwa 2 s, wird der Start abgelehnt (nie ohne seinen Platz gestartet); eine Sperre, die älter als 10 s ist, wird übernommen. `0` schaltet es ab. |
 | `DEPLOYS_MCP_ALLOW_PROJECTS` | alle | Kommaliste (`web,vercel:api`): Nur diese dürfen deployt oder zurückgerollt werden. |
 

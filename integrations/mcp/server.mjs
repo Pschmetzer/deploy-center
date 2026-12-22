@@ -21,6 +21,7 @@
 //                               and refuses when the client cannot ask) or "client" (trust the
 //                               client's own tool approval; only for clients without elicitation,
 //                               such as Claude Desktop)
+//   DEPLOYS_MCP_VIDEO_EDIT      1 = also offer deploys_video_write_cuts (writes the cuts of a video edit_decisions.json)
 //   DEPLOYS_MCP_MAX_DEPLOYS     deploys plus rollbacks one server process may start (default 3)
 //   DEPLOYS_MCP_MAX_PER_HOUR    the same across restarts of the server, kept in <config>/mcp-starts.json (default 10; 0 = off)
 //   DEPLOYS_MCP_TIMEOUT         seconds per command (default 90)
@@ -35,7 +36,7 @@
 
 import { spawn } from "node:child_process";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { accessSync, constants, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, constants, copyFileSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -740,6 +741,44 @@ function checkLogin(v) {
 function checkPath(v) {
   if (typeof v !== "string" || !/^\/[^\s]{0,999}$/.test(v)) throw new ToolError("path must start with / and hold no spaces.");
   return v;
+}
+// A cut of the video editor. Absolute, so it is never read as an option.
+function checkCutFile(v) {
+  if (typeof v !== "string" || !v.startsWith("/") || v.includes("\0") || !/\.json$/i.test(v)) {
+    throw new ToolError("file must be the absolute path of an edit_decisions .json file.");
+  }
+  return v;
+}
+const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+// Written as save() in app/VideoEditor.swift does it: the file as it was first stays as .bak, the new one replaces it
+// in one step, every field besides `cuts` is kept.
+function writeCuts(file, cuts) {
+  let doc;
+  try {
+    doc = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    throw new ToolError("The file cannot be read as JSON. Nothing was written.");
+  }
+  if (!isObject(doc) || !Array.isArray(doc.cuts) || !doc.cuts.every(isObject)) {
+    throw new ToolError("This is no edit_decisions file (no list `cuts`). Nothing was written.");
+  }
+  const bad = cuts.findIndex((c) => !isObject(c) || typeof c.source !== "string" || !c.source
+    || typeof c.in_seconds !== "number" || typeof c.out_seconds !== "number" || !(c.out_seconds > c.in_seconds) || c.speed < 0);
+  if (bad >= 0) throw new ToolError(`Cut ${bad + 1} needs a source, in_seconds, a later out_seconds and no negative speed. Nothing was written.`);
+  try {
+    copyFileSync(file, `${file}.bak`, constants.COPYFILE_EXCL);
+  } catch (e) {
+    if (e.code !== "EEXIST") throw new ToolError(`No backup could be made (${e.code}). Nothing was written.`);
+  }
+  const tmp = `${file}.${process.pid}.tmp`;
+  try {
+    writeFileSync(tmp, `${JSON.stringify({ ...doc, cuts }, null, 2)}\n`, { mode: statSync(file).mode });
+    renameSync(tmp, file);
+  } catch (e) {
+    rmSync(tmp, { force: true });
+    throw new ToolError(`The file could not be written (${e.code}).`);
+  }
+  return { file, cuts: cuts.length, before: doc.cuts.length, backup: `${file}.bak` };
 }
 function checkPageText(v, name) {
   if (typeof v !== "string" || v.length > 5000 || HIDDEN_CHARS.test(v) || (name !== "text" && !v.trim())) throw new ToolError(`${name} must be plain text of at most 5000 characters.`);
@@ -1748,6 +1787,39 @@ const tools = [
     annotations: { title: "Mixed content", ...READ },
     json: true,
     run: async (a) => JSON.stringify(await jsonOf(["mixed-content", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_video_list",
+    description:
+      "Every edit_decisions.json (a cut of the video editor, OpenMontage) below the given folders, with number of clips, length in seconds and format " +
+      "(deploys video list --json). Read-only.",
+    inputSchema: {
+      type: "object",
+      properties: { dirs: { type: "array", minItems: 1, maxItems: 20, items: { type: "string", pattern: "^/" }, description: "Absolute folders to look below." } },
+      required: ["dirs"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Video cuts", ...READ, openWorldHint: false },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["video", "list", ...a.dirs.flatMap((d) => ["--dir", d]), "--json"])),
+  },
+  {
+    name: "deploys_video_show",
+    description: "The clips of one cut with in, out, speed and length on the timeline (deploys video show <file> --json). Read-only.",
+    inputSchema: { type: "object", properties: { file: { type: "string", description: "Absolute path of the edit_decisions.json." } }, required: ["file"], additionalProperties: false },
+    annotations: { title: "Video cut: clips", ...READ, openWorldHint: false },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["video", "show", checkCutFile(a.file), "--json"])),
+  },
+  {
+    name: "deploys_video_check",
+    description:
+      "Check one cut: readable JSON with `cuts`, every source exists (also by asset id), out after in, no negative speed (deploys video check <file> " +
+      "--exit-zero --json). Read-only.",
+    inputSchema: { type: "object", properties: { file: { type: "string", description: "Absolute path of the edit_decisions.json." } }, required: ["file"], additionalProperties: false },
+    annotations: { title: "Video cut: check", ...READ, openWorldHint: false },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["video", "check", checkCutFile(a.file), "--exit-zero", "--json"])),
   },
   {
     name: "deploys_page_weight",
@@ -4194,6 +4266,29 @@ if (["1", "on", "true", "yes"].includes(String(process.env.DEPLOYS_MCP_SESSION_C
     },
   },
   );
+}
+
+// Changing a cut writes a file on this Mac: off unless DEPLOYS_MCP_VIDEO_EDIT=1.
+if (process.env.DEPLOYS_MCP_VIDEO_EDIT === "1") {
+  tools.push({
+    name: "deploys_video_write_cuts",
+    description:
+      "Replace the `cuts` of one edit_decisions.json with this list; every other field stays, the file as it was first is kept as <file>.bak. " +
+      "Read the file first and send every clip, with all of its fields, that should stay. Narration, music and markers keep their times. " +
+      "Nothing is rendered. Check afterwards with deploys_video_check.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        file: { type: "string", description: "Absolute path of the edit_decisions.json." },
+        cuts: { type: "array", minItems: 1, maxItems: 2000, items: { type: "object" }, description: "The whole new list of clips, in playing order." },
+      },
+      required: ["file", "cuts"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Video cut: write clips", readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    json: true,
+    run: async (a) => JSON.stringify(writeCuts(checkCutFile(a.file), a.cuts)),
+  });
 }
 
 if (ALLOW_DEPLOY) {

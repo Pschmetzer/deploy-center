@@ -717,6 +717,7 @@ struct SettingsView: View {
         Thread.detachNewThread { _ = Tool.searchPath }
         FocusRule.scheduleExpiry()
         SessionsWatch.shared.start(); DesktopSessionsMonitor.shared.start(); CloudCleaner.shared.start(); PRsWatch.shared.start(); StatusAlertsWatch.shared.start(); StrandedMonitor.shared.start(); ReportAuto.start()
+        ScheduledExports.shared.watch()
         KeepAwake.shared.start()
     }
 
@@ -793,7 +794,7 @@ struct DeployCenterApp: App {
                 .onOpenURL { url in
                     guard url.scheme == "deploycenter" else { return }
                     if let tab = SettingsNav.tab(from: url) { store.openSettings(tab); return }
-                    if let path = DeepLink.videoPath(url) { openWindow(id: "video", value: path); NSApp.activate(ignoringOtherApps: true); return }
+                    if url.host?.lowercased() == "video" { openWindow(id: "video", value: DeepLink.videoPath(url) ?? ""); NSApp.activate(ignoringOtherApps: true); return }
                     if let panel = DeepLink.panel(url) {
                         switch panel {
                         case .disk: openWindow(id: "clean")
@@ -823,8 +824,9 @@ struct DeployCenterApp: App {
                 }
                 // A Spotlight hit: the project is found in the window, never deployed.
                 .onContinueUserActivity(CSSearchableItemActionType) { a in
-                    guard let key = a.userInfo?[CSSearchableItemActivityIdentifier] as? String,
-                          let i = store.item(key: key) else { return }
+                    guard let key = a.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
+                    if let path = VideoProject.spotlightPath(key) { openWindow(id: "video", value: path); return }
+                    guard let i = store.item(key: key) else { return }
                     store.show(i)
                 }
                 // A project handed off from the iPhone app: shown, never deployed.

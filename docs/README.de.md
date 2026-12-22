@@ -32,6 +32,7 @@ sind mit *(englisch)* markiert.
 | [KEYS.de.md](KEYS.de.md) | Schlüssel und Tokens: Rechte, ein Schlüssel je Gerät, Abläufe, Wechsel, Single Sign-on, MDM-Schlüssel |
 | [GUARD.de.md](GUARD.de.md) | Der Wächter, der Auto-Deploy wieder abschaltet, und Auto-Deploy für ein paar Stunden erlauben |
 | [PERF.de.md](PERF.de.md) | Der Leistungswächter: wie voll der Mac ist, schwere Prüfungen, die auf Platz warten, verwaiste Prozesse |
+| [VIDEO-EDITOR.de.md](VIDEO-EDITOR.de.md) | Der Video-Editor für Schnitte aus OpenMontage: Öffnen, Timeline, Tasten, Ton, Bild, Untertitel, Export, Versionen, was gesichert wird |
 | [EXTRAS.de.md](EXTRAS.de.md) | Die Zusatzbefehle in `lib/x-*.sh` (`deploys more`) und wie man einen dazulegt |
 | [CLAUDE-WATCH.de.md](CLAUDE-WATCH.de.md) | Claude-Code-Sitzungen im Blick: Tokens und geschätzte Kosten je Sitzung, Projekt, Modell und Tag; passendes Modell, Schleifen, zu lange Sitzungen, Tagesbericht |
 | [LOCAL-SESSIONS.de.md](LOCAL-SESSIONS.de.md) | Der Zähler für lokale Claude-Code-Sitzungen auf diesem Mac |

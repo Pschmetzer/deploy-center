@@ -23,6 +23,7 @@
 - [Pull request upkeep](https://deploycenter.app/docs/prs/): keeps open pull requests free of conflicts; merges green ones only when you turn it on.
 - [Speed mode](https://deploycenter.app/docs/prs/): works through a backlog of pull requests in parallel; off by default.
 - [Performance guard](https://deploycenter.app/docs/perf/): waits while the Mac is short of memory or CPU before builds and scans start.
+- [Video editor](https://deploycenter.app/docs/video-editor/): the editor for OpenMontage cuts: opening it, keys, sound, picture, subtitles, export, versions and what is saved.
 - [Local session counter](https://deploycenter.app/docs/local-sessions/): counts and archives finished Claude Code sessions on this Mac.
 - [Download (GitHub releases)](https://github.com/Pschmetzer/deploy-center/releases/latest): Signed and notarized Mac app.
 - [Source code](https://github.com/Pschmetzer/deploy-center): MIT-licensed repository with README and docs.
