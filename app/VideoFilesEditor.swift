@@ -4,23 +4,55 @@ import SwiftUI
 
 /// The sheets behind "Files".
 enum VideoFilesSheet: String, Identifiable {
-    case versions
+    case versions, unused
     var id: String { rawValue }
 }
 
 struct VideoFilesSheetView: View {
     let p: VideoProject
     let sheet: VideoFilesSheet
+    let selected: UUID?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             switch sheet {
             case .versions: VideoVersions(p: p) { dismiss() }
+            case .unused: VideoUnused(p: p, selected: selected)
             }
             HStack { Spacer(); Button(L("Done", "Fertig")) { dismiss() }.keyboardShortcut(.defaultAction) }
         }
         .padding(16).frame(width: 460, height: 400)
+    }
+}
+
+/// What lies in the cut's folder and is not in the cut.
+private struct VideoUnused: View {
+    @ObservedObject var p: VideoProject
+    let selected: UUID?
+    @State private var all: [URL]?
+
+    var body: some View {
+        Text(L("Unused clips in this folder", "Ungenutzte Clips in diesem Ordner")).font(.title3.bold())
+        if let all, !all.isEmpty {
+            List(all, id: \.self) { u in
+                HStack {
+                    Text(Demo.mask(u.lastPathComponent)).lineLimit(1).truncationMode(.middle)
+                    Spacer()
+                    Button(L("Add", "Hinzufügen")) { Task { await p.add([u], after: selected); read() } }
+                }
+            }
+        } else {
+            Text(all == nil ? L("Looking …", "Suche …") : L("Every video and picture here is in the cut.", "Alle Videos und Bilder hier sind im Schnitt.")).foregroundStyle(.secondary)
+            Spacer()
+        }
+        Color.clear.frame(height: 0).onAppear { read() }
+    }
+
+    private func read() {
+        nonisolated(unsafe) let cut = p.whole
+        let url = p.url
+        Task { all = await Task.detached { VideoProject.unused(cut, at: url) }.value }
     }
 }
 
@@ -93,6 +125,7 @@ struct VideoFilesMenu: View {
         Menu(L("Files", "Dateien")) {
             Button(L("Find missing files …", "Fehlende Dateien suchen …")) { p.findMissing() }.disabled(p.missing.isEmpty)
             Button(L("Earlier versions …", "Frühere Stände …")) { sheet = .versions }
+            Button(L("Unused clips …", "Ungenutzte Clips …")) { sheet = .unused }.disabled(!p.readable)
             Button(L("Collect into a folder …", "In einen Ordner sammeln …")) { p.collect() }.disabled(!p.readable)
         }
     }

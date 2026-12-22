@@ -2,6 +2,7 @@
 // shows about a cut, and what is kept in UserDefaults about the list of cuts.
 
 import Foundation
+import UniformTypeIdentifiers
 import AVFoundation
 import ImageIO
 
@@ -214,5 +215,27 @@ extension VideoProject {
         var u = folder.appendingPathComponent(name), n = 2
         while FileManager.default.fileExists(atPath: u.path) { u = folder.appendingPathComponent("\(name) \(n)"); n += 1 }
         return u
+    }
+
+    // MARK: Unused clips
+
+    nonisolated static func isClip(_ u: URL) -> Bool { UTType(filenameExtension: u.pathExtension).map { $0.conforms(to: .movie) || $0.conforms(to: .image) } ?? false }
+
+    /// Videos and pictures in the cut's folder that `cut` does not name, the editor's own export left out.
+    nonisolated static func unused(_ cut: [String: Any], at url: URL, depth: Int = 3) -> [URL] {
+        let assets = manifest(beside: url)
+        var named: Set<String> = []
+        _ = mapRefs(cut) { s in
+            if let u = file(assets[s] ?? s, beside: url) { named.insert(u.resolvingSymlinksInPath().path) }
+            return s
+        }
+        let export = url.deletingPathExtension().lastPathComponent + "-edit.mp4"
+        guard let all = FileManager.default.enumerator(at: url.deletingLastPathComponent(), includingPropertiesForKeys: nil, options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return [] }
+        var found: [URL] = []
+        for case let u as URL in all {
+            if all.level > depth || u.lastPathComponent == "node_modules" { all.skipDescendants(); continue }
+            if isClip(u), isFile(u), u.lastPathComponent != export, !named.contains(u.resolvingSymlinksInPath().path) { found.append(u) }
+        }
+        return found.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
     }
 }

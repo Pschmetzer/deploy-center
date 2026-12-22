@@ -600,7 +600,7 @@ struct VideoEditorView: View {
             Task { await p.add(clips, after: selected) }
             return true
         }
-        .sheet(item: $filesSheet) { VideoFilesSheetView(p: p, sheet: $0) }
+        .sheet(item: $filesSheet) { VideoFilesSheetView(p: p, sheet: $0, selected: selected) }
         .background(EditorKeys(window: { p.window = $0 }) { p.key($0, selected: selected) })
         .task(id: p.version) { await p.rebuild() }
         .onAppear { p.undo = undoManager; VideoProject.remember(path); Task { p.offerDraft() } }

@@ -91,4 +91,9 @@ import AVFoundation
     expect("video files: missing ones are named", missing, ["no.mp4"])
     expect("video files: unknown fields stay", got["keep"] as? Int, 1)
     expect("video files: a place that is taken is numbered", VideoProject.freePlace("got", in: dir.appendingPathComponent("five")).lastPathComponent, "got 2")
+
+    // Unused clips
+    for n in ["six/used.mp4", "six/aside.mp4", "six/new.mp4", "six/sub/pic.png", "six/notes.txt", "six/edit_decisions-edit.mp4"] { put(n) }
+    let six = put("six/edit_decisions.json", #"{"cuts":[{"source":"used.mp4"}],"metadata":{"clips_set_aside":[{"source":"aside.mp4"}]}}"#)
+    expect("video files: unused clips", VideoProject.unused(VideoProject.read(six)!, at: six).map(\.lastPathComponent), ["new.mp4", "pic.png"])
 }
