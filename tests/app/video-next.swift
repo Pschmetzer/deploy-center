@@ -12,6 +12,9 @@ import CoreImage
     expectSame("end stops with the clip", [end.start, end.end], [2, 10])
     colourChecks()
     cleanChecks()
+    var done = false
+    Task { @MainActor in await addChecks(); done = true }
+    while !done { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
 }
 
 /// A picture of four squares, so there is something to measure.
@@ -65,4 +68,19 @@ private func squares() -> CIImage {
         if rms <= 0.02 { print("cleaned rms", rms) }
         expectSame("cleaned speech is still heard", rms > 0.02, true)
     } catch { expectSame("cleaning works", error.localizedDescription, "") }
+}
+
+@MainActor private func addChecks() async {
+    // Pictures need not exist to be counted: they are not read when added.
+    let files = (0..<40).map { URL(fileURLWithPath: "/nowhere/\($0).png") }
+    let job = AddJob()
+    let all = await job.load(files, taken: ["0"])
+    expectSame("one cut per picture", all?.count ?? -1, 40)
+    expectSame("taken names are left alone", all?.first?.id ?? "", "0-2")
+    let stopped = Task { @MainActor in await job.load(files, taken: []) }
+    while job.progress == nil { await Task.yield() }
+    job.cancel()
+    let got = await stopped.value
+    expectSame("stopped adds nothing", got == nil, true)
+    expectSame("and the bar is gone", job.progress == nil, true)
 }

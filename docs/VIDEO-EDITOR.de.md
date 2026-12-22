@@ -27,6 +27,8 @@ einen Clip bietet Duplizieren, Kopieren, Austauschen, Quelle ansehen, Ton, Bild,
 (und zurück auf die Hauptspur) und Löschen. Marker und beiseitegelegte Clips haben eigene Menüs. Ein neuer Videoclip
 ist so lang wie seine Datei, ein Bild 3 Sekunden.
 
+Werden viele Dateien hinzugefügt, zeigt ein Balken den Stand; **Abbrechen** fügt dann nichts hinzu.
+
 ## Tasten
 
 | Taste | Was sie tut |

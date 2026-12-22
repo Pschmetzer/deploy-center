@@ -26,6 +26,8 @@ drag its edges to trim it, pinch or use the zoom slider. A right click on a clip
 source preview, sound, picture, set aside, show over the video (and back to the main track) and delete. Markers and
 the clips set aside have their own menus. A new video clip is as long as its file, a picture 3 seconds.
 
+While many files are added, a bar says how far it is; **Cancel** there adds nothing.
+
 ## Keys
 
 | Key | What it does |
