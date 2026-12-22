@@ -71,6 +71,14 @@ import AVFoundation
     CoverMath.merge(&read, kind: "mail", text: "a@x.de", rect: CGRect(x: 0, y: 0, width: 0.2, height: 0.1), at: 1)
     CoverMath.merge(&read, kind: "mail", text: "a@x.de", rect: CGRect(x: 0, y: 0.5, width: 0.2, height: 0.1), at: 3)
     expect("cover: the same text grows over place and time", [read.count == 1, read[0].first == 1, read[0].last == 3, read[0].rect.height > 0.5], [true, true, true, true])
+    // A cut of a project.
+    step { p.assign("vercel/shop") }
+    p.save()
+    expect("cards: the project's cuts, each once", VideoProject.cuts(of: "vercel/shop", among: [file.path, file.path, json.path]), [file.path])
+    step { p.assign("") }
+    expect("cards: and no project again", [p.assignedProject, p.whole["own"].map { "\($0)" } ?? ""], ["", "7"])
+    UserDefaults.standard.removeObject(forKey: VideoProject.assignedKey)
+
     // Text recognition on a picture with something to find: what, and where from the top.
     let page = CardDraw.png(CardSpec(.code, "", "a.b@example.com\n\n\n\nnothing to see here"), CGSize(width: 1280, height: 720), folder: dir)
     var seenThere: [CoverMath.Found] = []

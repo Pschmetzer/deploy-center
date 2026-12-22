@@ -189,6 +189,8 @@ struct VideoCardsMenu: View {
                 Divider()
                 Button(L("Edit the chosen card …", "Gewählte Karte bearbeiten …")) { writing = Writing(card: c, changing: selected) }
             }
+            Divider()
+            VideoProjectPicker(p: p)
         }
         .fixedSize().disabled(!p.readable)
         .sheet(item: $writing) { w in
