@@ -362,10 +362,20 @@ struct LogText: NSViewRepresentable {
     static func overlap(_ old: [String], _ new: [String]) -> Int? {
         // The log ends in an empty line, which every new load moves.
         let old = old.last == "" ? Array(old.dropLast()) : old
-        guard !old.isEmpty, let first = new.first else { return nil }
-        // Only a shift whose first old line is the first new line can match: the others cost one comparison, not a walk.
-        for k in 0..<old.count where old.count - k <= new.count && old[k] == first && new.starts(with: old[k...]) { return k }
-        return nil
+        guard !old.isEmpty, !new.isEmpty else { return nil }
+        // The longest end of `old` that starts `new`, found in one walk (KMP): many equal or blank lines cost nothing extra.
+        var back = [Int](repeating: 0, count: new.count), m = 0
+        for i in 1..<new.count {
+            while m > 0 && new[i] != new[m] { m = back[m - 1] }
+            if new[i] == new[m] { m += 1 }
+            back[i] = m
+        }
+        m = 0
+        for line in old {
+            while m > 0 && (m == new.count || line != new[m]) { m = back[m - 1] }
+            if line == new[m] { m += 1 }
+        }
+        return m > 0 ? old.count - m : nil
     }
 
     func makeNSView(context: Context) -> NSScrollView {
@@ -554,18 +564,22 @@ struct ProjectDetail: View {
                 // What one does from here, without closing the sheet first.
                 if staleSince == nil, let d = details, let newest = d.commits.first, deployCommit != nil, item.deployable, !item.state.isActive, newest.full != nil {
                     Button(L("Deploy …", "Deployen …")) { commitToDeploy = newest }
-                        .help(L("Put the newest waiting commit live (asks first)", "Den neuesten wartenden Commit live schalten (fragt vorher)"))
+                        .keyboardShortcut(.return, modifiers: .command)
+                        .help(L("Put the newest waiting commit live, asks first (⌘↩)", "Den neuesten wartenden Commit live schalten, fragt vorher (⌘↩)"))
                 }
                 if let openLog {
                     Button { dismiss(); openLog() } label: { Image(systemName: "text.alignleft") }
-                        .buttonStyle(.borderless).help(L("Build log", "Build-Log")).accessibilityLabel(L("Build log", "Build-Log"))
+                        .keyboardShortcut("l")
+                        .buttonStyle(.borderless).help(L("Build log (⌘L)", "Build-Log (⌘L)")).accessibilityLabel(L("Build log", "Build-Log"))
                 }
                 if let u = item.link.flatMap(URL.init(string:)) {
                     Button { SafeLink.open(u) } label: { Image(systemName: "safari") }
-                        .buttonStyle(.borderless).help(L("Open site", "Seite öffnen")).accessibilityLabel(L("Open site", "Seite öffnen"))
+                        .keyboardShortcut("o")
+                        .buttonStyle(.borderless).help(L("Open site (⌘O)", "Seite öffnen (⌘O)")).accessibilityLabel(L("Open site", "Seite öffnen"))
                 }
                 Button { askedAt = Date(); attempt += 1 } label: { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(.borderless).help(L("Ask \(GitHost(item).name) again", "\(GitHost(item).name) neu fragen")).accessibilityLabel(L("Reload", "Neu laden"))
+                    .keyboardShortcut("r")
+                    .buttonStyle(.borderless).help(L("Ask \(GitHost(item).name) again (⌘R)", "\(GitHost(item).name) neu fragen (⌘R)")).accessibilityLabel(L("Reload", "Neu laden"))
                 ClaudeMenu(store: store, item: item, waiting: !(details?.commits.isEmpty ?? true))
                 if let d = details, !d.commits.isEmpty {
                     CopyButton(title: L("Copy release notes", "Release-Notes kopieren")) { Self.releaseNotes(item, d.commits, all: allItems) }
@@ -611,6 +625,11 @@ struct ProjectDetail: View {
                         Spacer()
                     }
                     .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 16).padding(.vertical, 4)
+                } else if let loadedAt {
+                    // Also when all went well: an answer from the last minute is shown again, not asked anew.
+                    Text(L("As of \(uiTime(loadedAt))", "Stand von \(uiTime(loadedAt))"))
+                        .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16).padding(.vertical, 4)
                 }
                 ScrollView { content(d).padding(16) }
             } else {
