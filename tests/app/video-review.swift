@@ -134,4 +134,13 @@ import Foundation
         let names = ["a.PNG", "b.tif", "c.heif", "d.bmp", "e.gif", "f.jpeg", "g.mov", "h.mp4", "i.svg", "j"]
         expectSame("pictures are stills", names.map { VideoProject.isStill(URL(fileURLWithPath: "/x/\($0)")) }, [true, true, true, true, true, true, false, false, false, false])
     }
+
+    // Split at scene changes: the sound does not fade at every new piece.
+    do {
+        let p = project(["version": "1.0", "cuts": [["id": "a", "source": "a.mov", "in_seconds": 0.0, "out_seconds": 9.0, "fade_in_seconds": 1.0, "fade_out_seconds": 2.0]]],
+                        in: dir.appendingPathComponent("scenes"))
+        p.split(p.cuts[0].uid, atSource: [3, 6])
+        expectSame("scene pieces fade in once", p.cuts.map { $0.raw["fade_in_seconds"] as? Double ?? 0 }, [1, 0, 0])
+        expectSame("and out once", p.cuts.map { $0.raw["fade_out_seconds"] as? Double ?? 0 }, [0, 0, 2])
+    }
 }

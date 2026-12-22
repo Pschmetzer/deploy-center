@@ -215,6 +215,7 @@ extension LookMath {
     static func parted(_ a: inout VideoCut, _ b: inout VideoCut) {
         let r = a.ramp, long = b.outS - a.inS
         a.raw["transition_out"] = nil; b.raw["transition_in"] = nil
+        a.raw["fade_out_seconds"] = nil; b.raw["fade_in_seconds"] = nil
         guard r.from != r.to, long > 0 else { return }
         let middle = r.from + (r.to - r.from) * (a.outS - a.inS) / long
         a.ramp = (r.from, middle); b.ramp = (middle, r.to)

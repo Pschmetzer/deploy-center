@@ -17,7 +17,6 @@ extension VideoProject {
         var a = c, b = VideoCut(raw: c.raw)   // a uid of its own: the list and timeline tell cuts apart by it
         a.outS = at; b.inS = at
         LookMath.parted(&a, &b)
-        a.raw["fade_out_seconds"] = nil; b.raw["fade_in_seconds"] = nil
         b.raw["id"] = freeID(a.id + "-b", taken)
         return (a, b)
     }
