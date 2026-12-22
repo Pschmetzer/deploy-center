@@ -56,8 +56,8 @@ struct PerfWindowView: View {
                 .fixedSize().disabled(range == .month)
                 Spacer()
                 Menu(L("Export", "Exportieren")) {
-                    Button("CSV …") { save(.commaSeparatedText, "csv") { Data(PerfStats.csv(data.raw).utf8) } }
-                    Button("JSON …") { save(.json, "json") { PerfStats.json(data.raw) } }
+                    Button(L("CSV …", "CSV …")) { save(.commaSeparatedText, "csv") { Data(PerfStats.csv(data.raw).utf8) } }
+                    Button(L("JSON …", "JSON …")) { save(.json, "json") { PerfStats.json(data.raw) } }
                 }
                 .fixedSize().disabled(data.raw.isEmpty)
                 .help(L("Every line of the chosen range", "Jede Zeile des gewählten Zeitraums"))
