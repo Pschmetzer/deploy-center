@@ -153,6 +153,10 @@ diesem Mac, ein Repo nach dem anderen, und öffnet je Repo einen PR; `deploys co
 Fund ausging. Geleakte Schlüssel gehören nicht dazu: Ein Commit holt keinen Schlüssel zurück, er muss dort ersetzt
 werden, wo er ausgestellt wurde.
 
+Nichts bleibt liegen: Was Claude im ersten Durchgang überspringt, bekommt im selben Lauf einen zweiten, mit der
+Entscheidung schon getroffen. Was danach noch übersprungen ist, braucht dich (eine Migration, eine neue Abhängigkeit,
+ein Workflow oder eine Deploy-Einstellung); `status` nennt zu jedem den Grund.
+
 ## Ein Fehler jetzt: `--only`
 
 ```bash
