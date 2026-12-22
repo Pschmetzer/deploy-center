@@ -508,6 +508,7 @@ and tells you to deploy in Deploy Center or with `deploys vercel deploy app-web`
 | `DEPLOYS_MCP_MAX_OUTPUT` | `20000` | Characters per answer. |
 | `DEPLOYS_MCP_MAX_PARALLEL` | `3` | Reading `deploys` runs at once. An agent that calls ten tools together waits for its turn instead of starting ten CLIs (each with `jq`, `gh`, `curl`); the timeout starts when a run starts. A deploy or rollback never waits behind reads. |
 | `DEPLOYS_MCP_MAX_DEPLOYS` | `3` | Deploys plus rollbacks one server process may start. |
+| `DEPLOYS_MCP_VIDEO_EDIT` | off | `1`: also offer `deploys_video_write_cuts`, which writes the clips of a video cut. |
 | `DEPLOYS_MCP_MAX_PER_HOUR` | `10` | The same across restarts of the server (a client that reconnects starts a new process) and across servers running at once (two clients): the last hour's starts are kept in `<config>/mcp-starts.json` (mode 0600), and a start takes its place there under a lock before it runs. A start the CLI refused gives its place back. While another server holds the lock for more than about 2 s the start is refused (never started without its place); a lock older than 10 s is taken over. `0` turns it off. |
 | `DEPLOYS_MCP_ALLOW_PROJECTS` | any | Comma list (`web,vercel:api`): only these may be deployed or rolled back. |
 
