@@ -83,6 +83,8 @@ PAGES = [
      "deploys logins test: a test account for each repo, made by a few lines of the repo itself, with the password only in the keychain; examples for Node with Prisma, Drizzle or Supabase, Django, Laravel and Rails."),
     ("perf", "Performance guard", "Using it", "docs/PERF.md",
      "deploys perf shows how full the Mac is, holds heavy checks like tsc or next build until there is room, and finds orphaned dev processes."),
+    ("video-editor", "Video editor", "Using it", "docs/VIDEO-EDITOR.md",
+     "The video editor for OpenMontage cuts: opening it, keys, sound, picture, subtitles, export, versions and what is saved."),
     ("local-sessions", "Local session counter", "Using it", "docs/LOCAL-SESSIONS.md",
      "deploys local-sessions counts the Claude Code sessions on this Mac and finds tasks started together that belong in one to three sessions."),
     ("claude-watch", "Watching Claude Code sessions", "Using it", "docs/CLAUDE-WATCH.md",

@@ -35,6 +35,7 @@ Deutsch: [README.de.md](README.de.md).
 | [TEST-LOGINS.md](TEST-LOGINS.md) | A test account for each repo in a few lines, with examples for Node, Prisma, Drizzle, Supabase, Django, Laravel and Rails |
 | [GUARD.md](GUARD.md) | The guard that turns auto-deploy off again, and allowing it for a few hours |
 | [PERF.md](PERF.md) | The performance guard: how full the Mac is, heavy checks that wait for room, orphaned processes, Docker stop and wake |
+| [VIDEO-EDITOR.md](VIDEO-EDITOR.md) | The video editor for OpenMontage cuts: opening, timeline, keys, sound, picture, subtitles, export, versions, what is saved ([Deutsch](VIDEO-EDITOR.de.md)) |
 | [EXTRAS.md](EXTRAS.md) | The extra commands in `lib/x-*.sh` (`deploys more`): one file per command, how to add one |
 | [CLAUDE-WATCH.md](CLAUDE-WATCH.md) | Watching Claude Code sessions: tokens and estimated cost per session, project, model and day; whether the model fits the task; sessions in circles; sessions to archive and restart; a daily report |
 | [LOCAL-SESSIONS.md](LOCAL-SESSIONS.md) | The local session counter: Claude Code sessions on this Mac, tasks started together that belong in fewer sessions, twins and idle ones |

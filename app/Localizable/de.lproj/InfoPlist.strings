@@ -1,0 +1,3 @@
+/* The question macOS asks when the video editor first records narration. */
+NSMicrophoneUsageDescription = "Der Videoeditor nimmt deinen Sprecher auf, wenn du auf die Aufnahmetaste klickst.";
+"NSSpeechRecognitionUsageDescription" = "Der Video-Editor macht aus dem, was in deinem Schnitt gesagt wird, Untertitel.";

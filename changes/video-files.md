@@ -1,0 +1,1 @@
+- Video editor: the start page shows cuts with picture, length and date, also from folders you add. New: templates, finding missing files, earlier versions, recovery of unsaved changes, collecting into one folder, unused clips, FCPXML export, cuts in Spotlight and ⌘K.
