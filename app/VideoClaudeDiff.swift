@@ -119,6 +119,12 @@ enum CutDiff {
 }
 
 enum CutFiles {
+    /// The files "edit_decisions-….json" beside "edit_decisions.json".
+    static func variants(of file: String, in names: [String]) -> [String] {
+        let head = (file as NSString).deletingPathExtension + "-"
+        return names.filter { $0.hasPrefix(head) && $0.hasSuffix(".json") }.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
     /// "edit_decisions-mine.json" beside "edit_decisions.json", or with a number when `taken` has it.
     static func free(_ file: String, _ suffix: String, taken: [String]) -> String {
         let base = (file as NSString).deletingPathExtension + "-" + suffix

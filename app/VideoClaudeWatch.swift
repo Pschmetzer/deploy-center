@@ -17,9 +17,15 @@ extension VideoProject {
         return d
     }
 
-    /// Takes the file as it is now, as one step to undo. A cut with unsaved changes is first also kept in a file of
-    /// its own, so closing the window does not lose it.
-    func acceptFromDisk() {
+    /// Takes the file as it is now, as one step to undo.
+    func acceptFromDisk() { keepingMine { reload() } }
+
+    /// Takes over a variant, as one step to undo.
+    func takeOver(_ variant: [String: Any]) { keepingMine { take(variant) } }
+
+    /// A cut with unsaved changes is first also kept in a file of its own, so closing the window does not lose it.
+    /// When that cannot be written, nothing is replaced.
+    private func keepingMine(_ replace: () -> Void) {
         var aside: String?
         if dirty {
             let folder = url.deletingLastPathComponent()
@@ -28,7 +34,7 @@ extension VideoProject {
             catch { note = error.localizedDescription; return }
             aside = name
         }
-        reload()
+        replace()
         if let aside { note = L("Your unsaved cut is also in \(aside).", "Dein ungesicherter Schnitt liegt auch in \(aside).") }
     }
 }

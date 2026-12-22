@@ -84,6 +84,10 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         dirty = true; version += 1
     }
     private func restore(_ s: Snapshot) { edit { cuts = s.cuts; musicVolume = s.volume; doc = s.doc } }
+    /// Takes over another cut as one step; the file changes with Save only (VideoClaudeWatch.swift).
+    func take(_ o: [String: Any]) {
+        edit { cuts = (o["cuts"] as? [[String: Any]] ?? []).map { VideoCut(raw: $0) }; doc = o; musicVolume = (music?["volume"] as? NSNumber)?.doubleValue ?? 1 }
+    }
 
     /// Reads the file again; what was not saved comes back with ⌘Z.
     func reload() {

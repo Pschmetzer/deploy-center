@@ -43,6 +43,9 @@ private func cutDiffChecks() {
     expect("claude: what is beside the clips is named", meta.map(\.name), ["metadata.title"])
     expect("claude: before and after", [meta.first?.before ?? "", meta.first?.after ?? ""], ["–", "New"])
     expect("claude: half a file is no cut", CutDiff.parse(Data(#"{"cuts":[{"id""#.utf8)) == nil, true)
+    expect("claude: the variants beside a cut",
+           CutFiles.variants(of: "edit_decisions.json", in: ["edit_decisions.json", "edit_decisions-10.json", "edit_decisions-2.json", "edit_decisions.json.bak", "asset_manifest.json"]),
+           ["edit_decisions-2.json", "edit_decisions-10.json"])
     expect("claude: the first free name", CutFiles.free("edit_decisions.json", "mine", taken: []), "edit_decisions-mine.json")
     expect("claude: and the next one", CutFiles.free("edit_decisions.json", "mine", taken: ["Edit_Decisions-mine.json"]), "edit_decisions-mine-2.json")
 }
@@ -65,4 +68,10 @@ private func cutDiffChecks() {
     expect("claude: the unsaved cut is kept beside", (mine?["cuts"] as? [[String: Any]])?.compactMap { $0["id"] as? String } ?? [], ["b"])
     undo.undo()
     expect("claude: and one undo brings it back", p.cuts.map(\.id), ["b"])
+    step { p.takeOver(["cuts": [clip("v")], "metadata": ["title": "Other"]]) }
+    expect("claude: a variant is taken over", p.cuts.map(\.id), ["v"])
+    let onDisk = (try? Data(contentsOf: file)).flatMap(CutDiff.parse)
+    expect("claude: the file waits for Save", (onDisk?["cuts"] as? [[String: Any]])?.count ?? 0, 3)
+    undo.undo()
+    expect("claude: and one undo takes it back", p.cuts.map(\.id), ["b"])
 }
