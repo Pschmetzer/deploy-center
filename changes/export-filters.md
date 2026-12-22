@@ -1,0 +1,1 @@
+- `deploys export` takes `--platform <p>` and `--result <r>` (for example `--result failed`) and keeps only those journal rows.

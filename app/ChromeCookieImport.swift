@@ -1,6 +1,7 @@
 // Deploy Center — takes the person's own sign-in from Chrome into the built-in browser's cookie stores.
-// Only cookies of claude.ai / anthropic.com (into the chosen Claude account's store) or chatgpt.com / openai.com (into the
-// ChatGPT store) are read, and only after the person picks a Chrome profile. Chrome's "Safe Storage" key comes from the
+// Only cookies of claude.ai / anthropic.com (into the chosen Claude account's store), chatgpt.com / openai.com (into the
+// ChatGPT store), claude.com (into the account of the credit card whose tab is open) or the person's own apps (Logins window)
+// are read, and only after a click. Chrome's "Safe Storage" key comes from the
 // login keychain, which asks the person first. Nothing is written to disk by Deploy Center and no password is typed.
 
 import Foundation
@@ -16,8 +17,14 @@ struct ChromeProfile: Identifiable, Hashable {
 }
 
 enum ChromeCookieImport {
-    enum Target { case claude, chatgpt
-        var domains: [String] { self == .claude ? ["claude.ai", "anthropic.com"] : ["chatgpt.com", "openai.com"] }
+    enum Target { case claude, chatgpt, console
+        var domains: [String] {
+            switch self {
+            case .claude: return ["claude.ai", "anthropic.com"]
+            case .chatgpt: return ["chatgpt.com", "openai.com"]
+            case .console: return ["claude.com"]
+            }
+        }
     }
     struct Result { var imported = 0; var skipped = 0; var error: String?
         /// The earliest end of a sign-in (session) cookie that was taken over; nil when there is none or it has no end.
@@ -51,10 +58,49 @@ enum ChromeCookieImport {
         return r
     }
 
-    struct Failure: Error { let text: String }
+    /// The person's own apps, from all Chrome profiles: each host gets the cookies of the one profile that is signed in there.
+    static func takeOver(hosts: [String], into store: WKWebsiteDataStore) async -> (hosts: [String], error: String?) {
+        let found: [[Row]], failed: String?
+        (found, failed) = await withKeyCache {
+            await Task.detached {
+                var all: [[Row]] = [], failed: String?
+                for p in profiles() {
+                    do { all.append(try read(profile: p.id, domains: hosts.flatMap(parents))) }
+                    catch {
+                        failed = (error as? Failure)?.text ?? error.localizedDescription
+                        if (error as? Failure)?.keychain == true { break }   // declined once: not asked again for every profile
+                    }
+                }
+                return (all, failed)
+            }.value
+        }
+        let jar = await store.httpCookieStore
+        var done: [String] = []
+        for h in hosts {
+            let rows = pick(h, from: found)
+            for c in rows.compactMap(\.cookie) { await jar.setCookie(c) }
+            if !rows.isEmpty { done.append(h) }
+        }
+        return (done, done.isEmpty ? failed : nil)
+    }
+
+    /// The host and the domains above it that can hold its cookies: "a.b.example" → itself and "b.example". Pure.
+    static func parents(_ host: String) -> [String] {
+        let l = host.split(separator: ".")
+        return l.count < 3 ? [host] : (0...(l.count - 2)).map { l[$0...].joined(separator: ".") }
+    }
+
+    /// The cookies for `host` of the profile that is signed in there, of several the one used last; none when no profile is. Pure.
+    static func pick(_ host: String, from profiles: [[Row]]) -> [Row] {
+        profiles.map { $0.filter { SessionAccess.covers($0.host, host) && $0.cookie != nil } }
+            .filter { rows in SessionAccess.state(host: host, cookies: rows.compactMap(\.cookie).map { ($0.name, $0.domain, $0.expiresDate) }, seenBefore: false) != "missing" }
+            .max { a, b in (a.map(\.used).max() ?? 0) < (b.map(\.used).max() ?? 0) } ?? []
+    }
+
+    struct Failure: Error { let text: String; var keychain = false }
 
     struct Row {
-        let host: String, name: String, path: String, value: String?, secure: Bool, httpOnly: Bool, expires: Int64
+        let host: String, name: String, path: String, value: String?, secure: Bool, httpOnly: Bool, expires: Int64, used: Int64
         var cookie: HTTPCookie? {
             guard let value, !value.isEmpty else { return nil }
             var p: [HTTPCookiePropertyKey: Any] = [.domain: host, .path: path, .name: name, .value: value]
@@ -95,7 +141,7 @@ enum ChromeCookieImport {
         try p.run(); p.waitUntilExit()
         let pw = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard p.terminationStatus == 0, !pw.isEmpty else {
-            throw Failure(text: L("The keychain did not release Chrome's key (declined?).", "Der Schlüsselbund hat Chromes Schlüssel nicht herausgegeben (abgelehnt?)."))
+            throw Failure(text: L("The keychain did not release Chrome's key (declined?).", "Der Schlüsselbund hat Chromes Schlüssel nicht herausgegeben (abgelehnt?)."), keychain: true)
         }
         var k = [UInt8](repeating: 0, count: 16)
         let salt = Array("saltysalt".utf8), pwb = Array(pw.utf8)
@@ -138,7 +184,7 @@ enum ChromeCookieImport {
         let k = try key()
         let like = domains.map { _ in "host_key = ? OR host_key LIKE ?" }.joined(separator: " OR ")
         var s: OpaquePointer?; defer { sqlite3_finalize(s) }
-        let q = "SELECT host_key, name, path, value, encrypted_value, is_secure, is_httponly, expires_utc FROM cookies WHERE \(like)"
+        let q = "SELECT host_key, name, path, value, encrypted_value, is_secure, is_httponly, expires_utc, last_access_utc FROM cookies WHERE \(like)"
         guard sqlite3_prepare_v2(db, q, -1, &s, nil) == SQLITE_OK else { throw Failure(text: "sqlite query") }
         var i: Int32 = 1
         for d in domains {
@@ -152,7 +198,7 @@ enum ChromeCookieImport {
                 value = decrypt(Data(bytes: p, count: Int(sqlite3_column_bytes(s, 4))), key: k, hostBound: hostBound)
             }
             rows.append(Row(host: txt(0), name: txt(1), path: txt(2), value: value, secure: sqlite3_column_int(s, 5) != 0,
-                            httpOnly: sqlite3_column_int(s, 6) != 0, expires: sqlite3_column_int64(s, 7)))
+                            httpOnly: sqlite3_column_int(s, 6) != 0, expires: sqlite3_column_int64(s, 7), used: sqlite3_column_int64(s, 8)))
         }
         return rows
     }

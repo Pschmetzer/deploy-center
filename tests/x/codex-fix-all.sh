@@ -27,7 +27,13 @@ cat > "$tmp/bin/claude" <<CL
 cat > "$CALLS.payload"; echo run >> "$CALLS.claude"
 [ ! -e "$CALLS.hang" ] || sleep 60
 [ ! -e "$CALLS.mute" ] || exit 1
+if [[ "\$*" == *"Earlier this finding was skipped"* ]] && [ ! -e "$CALLS.decide" ]; then
+  printf '%s\n' '{"type":"result","is_error":false,"result":"#1 skipped: the owner has to decide"}'; exit 0
+fi
+[[ "\$*" == *"Earlier this finding was skipped"* ]] && printf '%s\n' '{"type":"result","is_error":false,"result":"#1 fixed: chose the simple option"}' > "$CALLS.decided"
 echo 'let cart = []' > a.js
+[ ! -e "$CALLS.key" ] || echo 'k = "sk-ant-api03-AAAAAAAAAAAAAAAAAAAA"' > t.js
+[ ! -e "$CALLS.decided" ] || { cat "$CALLS.decided"; rm "$CALLS.decided"; exit 0; }
 printf '%s\n' '{"type":"result","is_error":false,"result":"Done.\n#1 fixed: the cart starts empty\n- #2 not-a-bug: b is never null\n**#3 skipped**: needs a decision"}'
 CL
 chmod +x "$tmp/bin/"*; export PATH="$tmp/bin:$PATH"
@@ -77,6 +83,14 @@ i=0; while [ "$i" -lt 100 ] && [ "$(wc -l < "$CALLS.claude")" -lt "$((n + 2))" ]
 expect "running" "$(st '[.running, .run.step, .run.repo]')" '[true,"fix","shop"]'
 has "stop" "$(cli codex fix-all stop)" "Stopped"; ended
 expect "stopped: marked so, no checkout left" "$(st '[.running, .run.step]')$(ls "$DEPLOYS_SCAN_DIR/work")" '[false,"stopped"]'
+
+# Nothing stays lying around: what pass 1 skipped is tried again with the decision made; a key-like file is left out alone.
+rm -f "$DEPLOYS_CONFIG/codex-fixall.json" "$CALLS.mute" "$CALLS.hang"; echo '{"state":"OPEN","mergedAt":null}' > "$CALLS.pr"
+touch "$CALLS.decide" "$CALLS.key"; cli codex fix-all >/dev/null; ended
+expect "pass 2 settles the skipped one" "$(st '[.run.fixed, .run.dismissed, .run.skipped]')" '[2,1,0]'
+files="$(for b in $(g -C "$tmp/origin.git" branch --list 'claude/codexfix-*' | tr -d ' *'); do g -C "$tmp/origin.git" ls-tree -r --name-only "$b"; done | sort -u | tr '\n' ' ')"
+expect "the file with a key stays out, the rest goes" "$files" "a.js "
+rm "$CALLS.decide" "$CALLS.key"
 
 cli codex fix-all auto on >/dev/null; expect "auto on" "$(st .auto)" "true"
 cli codex fix-all auto off >/dev/null; expect "auto off" "$(st .auto)" "false"

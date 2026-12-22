@@ -1,0 +1,1 @@
+- New: Logins → "Sign in everywhere from Chrome" takes over the sign-ins of your apps from all your Chrome profiles in one click, and "Sign in from Chrome" also works on the Anthropic page for credit and keys. Only the cookies of those sites are read, and the keychain asks first.

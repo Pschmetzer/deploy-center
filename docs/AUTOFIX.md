@@ -148,6 +148,10 @@ All open findings at once: `deploys codex fix-all`, or **Fix all** in the Info C
 repo after the other, and opens one PR per repo; `deploys codex fix-all status` shows how each finding ended. Leaked
 keys are not part of it: a commit cannot take a key back, it has to be replaced where it was issued.
 
+Nothing is left lying around: what Claude skips in the first pass gets a second pass in the same run, with the decision
+made for it. What is still skipped after that needs you (a migration, a new dependency, a workflow or a deploy
+setting); `status` names the reason for each.
+
 ## One failure now: `--only`
 
 ```bash

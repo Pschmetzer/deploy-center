@@ -1,0 +1,1 @@
+- `deploys export --format ndjson` writes one journal row per line (for jq, Loki and the like).

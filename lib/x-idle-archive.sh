@@ -164,7 +164,7 @@ idlearch_last_text() {  # idlearch_last_text <session JSON>
 }
 
 idlearch_dup_run() {  # idlearch_dup_run <yes 0|1>
-  local snap rows row drop keep pid sid title ctl last n=0 q now
+  local snap rows row drop keep pid sid title ctl last n=0 now
   snap="$(dsess_snapshot)" || return 1
   rows="$(idlearch_dup_list "$snap")"
   now="$(dsess_now)"

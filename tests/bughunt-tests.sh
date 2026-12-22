@@ -34,6 +34,15 @@ expect "http_retry_after: a huge number is capped, so the caller's integer tests
   "$([ "${#w}" -le 10 ] && [ "$w" -gt 60 ] 2>/dev/null && echo capped)" "capped"
 printf 'HTTP/1.1 429\r\nRetry-After: 08\r\n\r\n' > "$tmp/h-08"
 expect "http_retry_after: 08 is eight seconds, not an octal error" "$(http_retry_after "$tmp/h-08"):$(( 1 + $(http_retry_after "$tmp/h-08") ))" "8:9"
+printf 'HTTP/1.1 429\r\nRetry-After: Wed, 21 Oct 2099 07:28:00 GMT\r\n\r\n' > "$tmp/h-date"
+w="$(http_retry_after "$tmp/h-date")"
+expect "http_retry_after: an HTTP date in the future is a long wait" "$([ "$w" -gt 3600 ] 2>/dev/null && echo long)" "long"
+printf 'HTTP/1.1 429\r\nRetry-After: Wed, 21 Oct 2015 07:28:00 GMT\r\n\r\n' > "$tmp/h-past"
+expect "http_retry_after: an HTTP date in the past is 0" "$(http_retry_after "$tmp/h-past")" "0"
+printf 'HTTP/1.1 429\r\nretry-after: 7\r\nRetry-After: 9\r\n\r\n' > "$tmp/h-two"
+expect "http_retry_after: the last header counts, in any letter case" "$(http_retry_after "$tmp/h-two")" "9"
+printf 'HTTP/1.1 429\r\nRetry-After: soon\r\n\r\n' > "$tmp/h-junk"
+expect "http_retry_after: junk is no wait" "$(http_retry_after "$tmp/h-junk")" ""
 
 # --- exit codes: docs/CLI.md says a wrong call (Usage:, an unknown option or command) is 2, an error is 1 ---
 cli() { env -u DEPLOYS_LIB bash ./deploys "$@"; }
