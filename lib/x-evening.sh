@@ -46,6 +46,7 @@ evening_from() {
 
 # evening_text: stdin is evening JSON; the lines of the report.
 evening_text() {
+  local j; j="$(cat)"
   jq -r '
     def owners: if (.merged.owners | length) > 0 then " (" + ([.merged.owners[] | "\(.owner) \(.merged)"] | join(", ")) + ")" else "" end;
     "Deploy Center, the day so far (\(.since[0:16] | sub("T"; " ")) to \(.until[0:16] | sub("T"; " ")) UTC)",
@@ -53,7 +54,8 @@ evening_text() {
     "  Went live: \(.live | length)\(if (.live | length) > 0 then " (\(.live | map(.name) | join(", ")))" else "" end)",
     "  Failed: \(.failed | length)", (.failed[] | "    \(.name) (\(.platform)): \(.detail)"),
     "  Fixed by autofix: \(.autofixed | length)\(if (.autofixed | length) > 0 then " (\(.autofixed | map(.project) | unique | join(", ")))" else "" end)",
-    "  Still open: \(if .open == null then "not read (offline, or GitHub could not be asked)" else "\(.open) pull requests" end)"'
+    "  Still open: \(if .open == null then "not read (offline, or GitHub could not be asked)" else "\(.open) pull requests" end)"' <<<"$j"
+  ! declare -F perfout_day >/dev/null || perfout_day <<<"$j"
 }
 
 # evening_line: stdin is evening JSON; the one line of the notification.
@@ -124,6 +126,8 @@ x_evening_main() {
   local jf; jf="$(journal_file)"
   if [ -s "$jf" ]; then out="$(evening_from "$now" "$since" "$d" "$f" "$gh" "$open" < "$jf")"; else out="$(evening_from "$now" "$since" "$d" "$f" "$gh" "$open" < /dev/null)"; fi
   [ -n "$out" ] || die "The evening report could not be made (a state file is not JSON?)."
+  # The Mac's day (lib/x-perf-out.sh); today's figures, so not with --hours.
+  if [ -z "$hours" ] && declare -F perfout_day_json >/dev/null; then out="$(jq -c --argjson m "$(perfout_day_json || echo null)" '. + {mac: $m}' <<<"$out")"; fi
   txt="$(evening_text <<<"$out")"
   if [ "$file" = 1 ]; then
     local day; day="$(date -r "$now" +%Y-%m-%d 2>/dev/null || date -d "@$now" +%Y-%m-%d)"

@@ -34,6 +34,14 @@ import UniformTypeIdentifiers
     var label: String { title.isEmpty ? (url?.host ?? L("New tab", "Neuer Tab")) : title }
 }
 
+extension WKWebsiteDataStore {
+    /// The cookies on disk too: until a page or this fetch has loaded the store, `allCookies()` alone returns none.
+    func loadedCookies() async -> [HTTPCookie] {
+        _ = await dataRecords(ofTypes: [WKWebsiteDataTypeCookies])
+        return await httpCookieStore.allCookies()
+    }
+}
+
 @MainActor final class AppBrowser: ObservableObject {
     static let shared = AppBrowser()
     nonisolated static let chatGPT = URL(string: "https://chatgpt.com/")!
@@ -42,6 +50,8 @@ import UniformTypeIdentifiers
     static let folderKey = "chatgptHandoverFolder"
     /// The cookie store of the tabs that belong to no Claude account.
     static let storeID = UUID(uuidString: "6F1C2C3E-9A57-4D0B-8E2D-C4A7B1D90F52")!
+    /// Held for as long as the app runs: cookies without an end date are gone once nothing holds the store.
+    static let store = WKWebsiteDataStore(forIdentifier: storeID)
 
     @Published var tabs: [BrowserTab] = []
     @Published var current: UUID?
@@ -447,7 +457,7 @@ struct BrowserToolbar: View {
         let store: WKWebsiteDataStore?
         switch t {
         case .claude: store = account.flatMap { CloudCleaner.store($0) }
-        case .chatgpt: store = WKWebsiteDataStore(forIdentifier: AppBrowser.storeID)
+        case .chatgpt: store = AppBrowser.store
         case .console: store = tab.web.configuration.websiteDataStore   // the credit account of this tab, never the shared one
         }
         guard let store else { importNote = L("No Claude account selected.", "Kein Claude-Konto gewählt."); return }

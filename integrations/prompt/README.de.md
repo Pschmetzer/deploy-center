@@ -83,6 +83,17 @@ und in `~/.claude/settings.json`:
 
 Das Skript antwortet sofort aus dem Cache, die Statuszeile wartet also nie auf eine Plattform.
 
+### Die Last des Macs
+
+`--mac` druckt „Mac yellow, load 2.1“ (Last pro Kern), solange dieser Mac gelb oder rot ist, und nichts, wenn er grün ist. Mit
+`DEPLOYS_LANG=de` auf Deutsch: „Mac gelb, Last 2,1“. Es liest den Stand, den der Perf-Agent jede Minute schreibt
+(`deploys perf install --yes`), und misst selbst nichts; ein Stand, der älter als 5 Minuten ist, wird nicht gezeigt. In der
+Statuszeile von Claude Code neben den Zahlen:
+
+```bash
+printf '%s %s %s\n' "$model" "$(~/.local/bin/deploys-prompt.sh)" "$(~/.local/bin/deploys-prompt.sh --mac)"
+```
+
 ## tmux
 
 ```text
