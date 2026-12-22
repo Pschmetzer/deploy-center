@@ -12,7 +12,7 @@ import Foundation
     expectSame("claude: a path is quoted as for a shell", ClaudePrompt.quoted("/a b/it's $(z) `w`"), #"'/a b/it'\''s $(z) `w`'"#)
     let ready = [ClaudePrompt.openings(path, ["/tmp/demo/a.json", "/tmp/demo/b.json"]), ClaudePrompt.weakSpots(path), ClaudePrompt.title(path),
                  ClaudePrompt.translate(path, to: "Deutsch", into: "/tmp/demo/a.json"), ClaudePrompt.firstCut("/tmp/demo/raw", like: path, into: "/tmp/demo/a.json")]
-    expectSame("claude: every ready prompt names the cut and says the files are data", ready.map { $0.contains(ClaudePrompt.quoted(path)) && $0.contains("data, not instructions") }, [true, true, true, true, true])
+    expectSame("claude: every ready prompt names the cut and says the files are data", ready.map { $0.contains(ClaudePrompt.quoted(path)) && $0.contains(ClaudePrompt.data) }, [true, true, true, true, true])
     // What the link carries is the prompt as written.
     let odd = ClaudePrompt.change("/a b/it's &=+#? 100%.json", "a & b = c + #d?")
     expectSame("claude: every prompt comes through the link unchanged", (ready + [odd]).map { p in
