@@ -353,6 +353,17 @@ when_main() {
 # deploys exit-codes [<code>]: the block of the help; with a number only that code and the commands that use it.
 exitcodes_main() {
   local self="$1" code="${2:-}"
+  if [ "${json:-0}" = 1 ]; then   # general codes, then one line per command group (free text, spaces squeezed)
+    case "$code" in *[!0-9]*) echo "Usage: deploys exit-codes [<code>] [--json]" >&2; exit 2 ;; esac
+    sed -n '/^# Per command/,/^#$/p' "$self" | sed '1d;s/^# \{0,1\}//' | grep -v '^$' | tr -s ' ' | sed 's/^ //' \
+      | jq -R -s --arg code "$code" '
+        . as $in | [ "0 done (also \"nothing to deploy\")", "1 an error, something failed to start, or the state of a project could not be read", "2 a wrong call (a missing argument: Usage: ...)" ]
+        | map({code: (split(" ")[0] | tonumber), meaning: (sub("^[0-9]+ "; ""))}) as $g
+        | ($in | split("\n") | map(select(length > 0))) as $l
+        | {general: (if $code == "" then $g else $g | map(select(.code == ($code | tonumber))) end),
+           commands: (if $code == "" then $l else $l | map(select(test("(^|[ ,;])" + $code + "([ ,]|$)"))) end)}'
+    return 0
+  fi
   if [ -z "$code" ]; then
     sed -n '/^# Exit codes: /,/^#$/p' "$self" | sed 's/^# \{0,1\}//'
     echo "Every command: the table is in docs/CLI.md (Exit codes)."
