@@ -12,7 +12,6 @@
 # die_usage, json.
 # x-command: video | the cuts of the video editor (edit_decisions.json): list, show, open, check | deploys video list --dir <folder>... | show <file> | open <file> | check <file> [--exit-zero] [--json]
 
-# shellcheck disable=SC2016,SC2154  # $ in the single quotes is jq's; json is set by deploys
 VD_USAGE='Usage: deploys video list --dir <folder>... | show <file> | open <file> | check <file> [--exit-zero] [--json]'
 VD_DEFS='def n: if type=="number" then . else 0 end;
   def s: if type=="string" then . else "" end;
@@ -46,7 +45,7 @@ vd_list() {
     out="$out$(jq -c --arg p "$f" "$VD_DEFS"' {path:$p, cuts:(.cuts|length), seconds:total, format:format}' "$f")
 "
   done < <(find "${dirs[@]}" \( -name .git -o -name node_modules \) -prune -o -type f -name edit_decisions.json -print0 2>/dev/null | sed 's|//*|/|g' | sort -zu)
-  if [ "$json" = 1 ]; then printf '%s' "$out" | jq -s .; return 0; fi
+  if [ "${json:-0}" = 1 ]; then printf '%s' "$out" | jq -s .; return 0; fi
   [ -n "$out" ] || { echo "No edit_decisions.json found."; return 0; }
   printf '%s' "$out" | jq -r '"\(.path)\t\(.cuts) cuts\t\(.seconds) s\t\(if .format=="" then "-" else .format end)"'
 }
@@ -55,7 +54,7 @@ vd_show() {
   local f; f="$(vd_path "$1")" || exit 1
   vd_cut "$f" || die "Not a cut (no readable JSON with \"cuts\"): $f"
   local r; r="$(jq --arg p "$f" "$VD_DEFS"' {path:$p, format:format, seconds:total, cuts:[.cuts[]|clip|.length|=r2]}' "$f")"
-  if [ "$json" = 1 ]; then printf '%s\n' "$r"; return 0; fi
+  if [ "${json:-0}" = 1 ]; then printf '%s\n' "$r"; return 0; fi
   jq -r '(["#","id","in","out","speed","length","source"]|@tsv),
     (.cuts|to_entries[]|[.key+1, .value.id, .value.in, .value.out, .value.speed, "\(.value.length)\(if .value.overlay then " (overlay)" else "" end)", .value.source]|@tsv),
     "\(.cuts|length) cuts, \(.seconds) s, \(if .format=="" then "-" else .format end)"' <<<"$r"
@@ -99,7 +98,7 @@ vd_check() {
   else
     r="$(jq -n --arg p "$f" '{path:$p, problems:["not readable JSON with a list of cuts"], ok:false}')"
   fi
-  if [ "$json" = 1 ]; then printf '%s\n' "$r"
+  if [ "${json:-0}" = 1 ]; then printf '%s\n' "$r"
   else jq -r 'if .ok then "ok: \(.path)" else .problems[] end' <<<"$r"; fi
   [ "$exit_zero" = 1 ] || jq -e .ok >/dev/null <<<"$r"
 }

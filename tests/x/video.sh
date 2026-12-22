@@ -35,4 +35,6 @@ expect "check: --exit-zero" "$(vd check "$tmp/films/bad/edit_decisions.json" --e
 echo '{"a":1}' > "$tmp/films/bad/edit_decisions.json"
 expect "check: no cuts" "$(vd check "$tmp/films/bad/edit_decisions.json" >/dev/null; echo $?)" 1
 expect "show: no cuts" "$(vd show "$tmp/films/bad/edit_decisions.json" >/dev/null 2>&1; echo $?)" 1
+c="$(./deploys completion bash)"
+expect "completion: the verbs after video" "$(COMP_WORDS=(deploys video ''); COMP_CWORD=2; eval "$c" 2>/dev/null; _deploys; printf '%s ' "${COMPREPLY[@]}")" "list show open check "
 exit "$fails"
