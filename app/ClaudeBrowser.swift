@@ -295,7 +295,12 @@ struct ClaudeBrowserView: View {
         case "cleanup":
             guard !cleaner.busy else { return ["ok": false, "error": "a cleanup is running already"] }
             // The entries of this run itself: the journal is capped, so its count does not grow once it is full.
-            let made = await cleaner.runAll(test: (req["test"] as? Bool) ?? false)
+            let test = (req["test"] as? Bool) ?? false
+            let made: [CloudCleanerJournalEntry]
+            if let want = req["account"] as? String, !want.isEmpty {
+                guard let id = account(req), cleaner.signedIn(id) else { return ["ok": false, "error": "no signed-in account: \(want)"] }
+                made = await cleaner.runOne(id, test: test)
+            } else { made = await cleaner.runAll(test: test) }
             let new = made.map { ["session": $0.session, "title": $0.title, "action": $0.action] }
             return ["ok": true, "entries": new]
         case "list":

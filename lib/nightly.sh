@@ -54,7 +54,7 @@ ng_scheduled() { [ -f "$(job_plist "$NIGHTLY_LABEL")" ] && launchctl print "gui/
 # Seam the tests replace: "<owner/repo>\t<branch>" for every GitHub repo of a project, once per
 # repo and branch (a monorepo has several projects). Without paused, ignored and skipped ones.
 # A provider that could not be read leaves its repos out for this night; the others still run.
-ng_projects() { af_all 2>/dev/null || true; }
+ng_projects() { af_all 2>/dev/null || { [ -z "${NG_STRICT:-}" ] || return 1; }; }   # NG_STRICT=1: a provider that could not be read fails
 ng_repos() {
   local ign="[]"; [ -s "$CONFIG_DIR/ignored.json" ] && ign="$(jq -c 'if type == "array" then . else [] end' "$CONFIG_DIR/ignored.json" 2>/dev/null || echo '[]')"
   ng_projects | jq -r --argjson ign "$ign" --argjson skip "$(ng_settings | jq -c .skip)" '

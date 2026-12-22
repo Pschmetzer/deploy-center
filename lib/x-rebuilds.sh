@@ -17,9 +17,9 @@ rebuilds_from() {
     def key: ((.platform // "") | clean) + "/" + ((.name // "") | clean);
     [ lines($now; $days)[] | select(started and ((.sha // "") | tostring | test("^[0-9a-f]{7,40}$")))
         | select($project == "" or ((.name // "") | tostring) == $project)
-        | {project: key, sha: (.sha[0:7]), at, t} ]
-    | group_by([.project, .sha])
-    | map(select(length >= $min) | sort_by(.t) | {project: .[0].project, sha: .[0].sha, builds: length, first: .[0].at, last: .[-1].at})
+        | {project: key, full: (.sha | tostring), at, t} ]
+    | group_by([.project, .full])
+    | map(select(length >= $min) | sort_by(.t) | {project: .[0].project, sha: (.[0].full[0:7]), builds: length, first: .[0].at, last: .[-1].at})
     | group_by(.project)
     | map(sort_by(-.builds) as $r | {project: $r[0].project, commits: ($r | length), extraBuilds: ($r | map(.builds - 1) | add),
         worst: ($r[0] | {sha, builds, first, last}), rows: ($r | map({sha, builds, first, last}))})

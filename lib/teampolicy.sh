@@ -257,7 +257,10 @@ team_policy_gate() {
   if [[ " $gh_rules " == *" sensitivePaths "* ]] && [ -n "$sha" ]; then
     local files hit
     # The files of the pull requests the commit belongs to, else of the commit itself.
-    files="$(team_changed_files "$repo" "$sha")"
+    if ! files="$(team_changed_files "$repo" "$sha")"; then
+      team_policy_refuse "$plat" "$p" sensitivePaths "the changed files of ${sha:0:7} could not be read completely"
+      return 0
+    fi
     hit="$(team_paths_match "$(jq -c '.sensitivePaths' <<< "$r")" "$files")"
     if [ "$hit" != '[]' ]; then
       TEAM_POLICY_NEED=$((need + 1))
@@ -320,31 +323,40 @@ TEAM_CODEOWNERS_JQ='def co_re: . as $p | glob_re
 # team_changed_files <repo> <sha>: the files of the pull requests the commit belongs to (every page, at most 3,000 a pull
 # request, as GitHub lists them), else of the commit itself, as a JSON list; [] when nothing could be read.
 team_changed_files() {
-  local repo="$1" sha="$2" files n pg out
-  files="$(gh api "repos/$repo/commits/$sha/pulls" --jq '[.[].number] | .[0:5] | .[]' 2>/dev/null | while IFS= read -r n; do
+  local repo="$1" sha="$2" files="" nums n pg out all=""
+  nums="$(gh api "repos/$repo/commits/$sha/pulls" --jq '[.[].number] | .[0:5] | .[]' 2>/dev/null)" || nums=""
+  for n in $nums; do
     pg=1
     while [ "$pg" -le 30 ]; do
-      out="$(gh api "repos/$repo/pulls/$n/files?per_page=100&page=$pg" --jq '.[].filename' 2>/dev/null)" || break
+      # A page that cannot be read makes the whole list incomplete: fail instead of returning the pages before it.
+      out="$(gh api "repos/$repo/pulls/$n/files?per_page=100&page=$pg" --jq '.[].filename' 2>/dev/null)" || { printf '[]'; return 1; }
       [ -n "$out" ] || break
-      printf '%s\n' "$out"
+      all="$all$out"$'\n'
       [ "$(printf '%s\n' "$out" | wc -l)" -ge 100 ] || break
       pg=$((pg + 1))
-    done; done | jq -R . | jq -sc 'unique')"
-  [ "$files" != '[]' ] && [ -n "$files" ] || files="$(gh api "repos/$repo/commits/$sha" --jq '[.files[]?.filename]' 2>/dev/null)"
+    done
+  done
+  [ -z "$all" ] || files="$(printf '%s' "$all" | grep -v '^$' | jq -R . | jq -sc 'unique')"
+  if [ -z "$files" ] || [ "$files" = '[]' ]; then
+    files="$(gh api "repos/$repo/commits/$sha" --jq '[.files[]?.filename]' 2>/dev/null)" || { printf '[]'; return 1; }
+  fi
   printf '%s' "${files:-[]}"
 }
 team_codeowner_only() {
   local repo="$1" sha="$2" a="$3" code="" f files owners='[]' u t ok keep='[]'
   # The first of these files that exists is the one GitHub uses, even when it is empty (then nobody owns anything).
   # Read from the default branch, not from the commit: a change must not be able to make its own author an owner.
-  local raw
+  local raw lookup_failed=false
   for f in .github/CODEOWNERS CODEOWNERS docs/CODEOWNERS; do
-    if raw="$(gh api "repos/$repo/contents/$f" --jq '.content // ""' 2>/dev/null)"; then
+    if raw="$(gh api "repos/$repo/contents/$f" --jq '.content // ""' 2>&1)"; then
       code="$(printf '%s' "$raw" | tr -d '\n' | base64 -d 2>/dev/null)" || code=""
       break
     fi
+    # Only a confirmed missing file (404) moves on to the next location; any other failure: nobody counts.
+    case "$raw" in *"404"*|*"Not Found"*) ;; *) lookup_failed=true; break ;; esac
   done
-  files="$(team_changed_files "$repo" "$sha")"
+  [ "$lookup_failed" = false ] || code=""
+  files="$(team_changed_files "$repo" "$sha")" || files='[]'
   if [ -n "$code" ] && [ -n "$files" ] && [ "$files" != '[]' ]; then
     owners="$(printf '%s' "$code" | jq -Rsc --argjson files "$files" "$TEAM_GLOB_JQ$TEAM_CODEOWNERS_JQ" 2>/dev/null)" || owners='[]'
   fi
