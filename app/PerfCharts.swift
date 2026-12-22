@@ -296,7 +296,7 @@ enum PerfLoad {
         return await Task.detached {
             var d = PerfLoaded()
             d.to = now; d.from = now.addingTimeInterval(-Double(range.rawValue) * 60)
-            let day = PerfHistory.read(file, minutes: 1440, now: now)
+            let day = PerfNames.masked(PerfHistory.read(file, minutes: 1440, now: now))
             d.hours = PerfHour.merged(PerfHour.read(hourly), day)
             d.raw = range.hourly ? d.hours.map(\.point).filter { $0.date >= d.from && $0.date <= now } : PerfStats.since(day, d.from)
             d.points = PerfRange.thin(d.raw)
@@ -344,6 +344,7 @@ struct PerfLineChart: View {
     @Binding var pinned: PerfHistoryPoint?
 
     var body: some View {
+        let runs = PerfStats.runs(data.points, value), day = data.to.timeIntervalSince(data.from) > 90_000
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(large ? .callout.weight(.medium) : .caption2).foregroundStyle(.secondary)
             Chart {
@@ -352,7 +353,7 @@ struct PerfLineChart: View {
                 }
                 markLines
                 line(PerfStats.runs(before, value), name: "before", color: color.opacity(0.35))
-                line(PerfStats.runs(data.points, value), name: "now", color: color)
+                line(runs, name: "now", color: color)
                 if let l = limit {
                     RuleMark(y: .value(L("Limit", "Grenze"), l)).foregroundStyle(.secondary).lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
                 }
@@ -386,6 +387,9 @@ struct PerfLineChart: View {
                 }
             }
             .frame(height: large ? 130 : 46)
+            .accessibilityLabel(title)
+            .accessibilityValue(PerfChartDescriptor.summary(runs, limit: limit, day: day))
+            .accessibilityChartDescriptor(PerfChartDescriptor(title: title, runs: runs, limit: limit, day: day))
         }
     }
 

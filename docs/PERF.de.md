@@ -269,6 +269,10 @@ Was die Lastbremse tagsüber zurückhält und nur dieser Mac kann (Xcode-Builds,
 
 ## Die App
 
+Die Stufe hat auch eine Form: grüner Punkt, gelbes Dreieck, rotes Quadrat; ein grauer Ring heißt, dass es gerade keine Stufe gibt, und das Menü sagt warum (noch nichts gemessen, letzte Messung älter als 3 Minuten, oder sie nennt keine Stufe). Einstellungen → Allgemein zeigt auf Wunsch die Last pro Kern als Zahl statt des Punkts.
+
+Die Anzeige „Mac: …“ im Hauptfenster nennt die Stufe und bei Last, was am meisten wiegt (den schwersten Check, bei Speicherdruck den größten Prozess), dazu die Lastspitzen der letzten 30 Minuten als kleine Linie, die Last, den Speicherdruck nach macOS und das Alter der Messung. Die Pfeile vergleichen die letzten 5 Minuten mit den 20 davor. VoiceOver liest zu jedem Diagramm Höchstwert, Grenze und Lücken vor und spielt es als Audiograph.
+
 Das Menüleisten-Symbol hat den Punkt von oben; das Menü zeigt Grund, Verbraucher, Sitzungen und je laufendem Docker-Stack und auffälligem Prozess einen Eintrag zum Stoppen. Ohne Klick passiert nichts.
 
 Das Fenster hinter „Mac: …“ im Hauptfenster zeigt vier Anzeigen (Speicher, Last pro Kern, Swap, freie Platte) in den
