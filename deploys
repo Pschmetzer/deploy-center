@@ -860,7 +860,7 @@ lookup() {
         n="${n#*:}"; is_enabled "$p" || die "$(meta_str "$p" label) is off. Turn it on: deploys providers enable $p"
         rc=0; id="$("${p}_has" "$n" 2>/dev/null)" || rc=$?
         [ "$rc" != 2 ] || die "$(meta_str "$p" label) could not be asked about \"$n\" (network or login); try again"
-        [ "$rc" = 0 ] && [ -n "$id" ] || die "No $(meta_str "$p" label) $(meta_str "$p" noun) named \"$n\""
+        [ "$rc" = 0 ] && [ -n "$id" ] || die "No $(meta_str "$p" label) $(meta_str "$p" noun) named \"$n\". The names: deploys list"
         printf '%s\t%s\n' "$p" "$id"; return 0
       fi ;;
   esac
@@ -896,7 +896,7 @@ lookup() {
   fi
   [ -z "$unasked" ] || die "\"$n\" was not found, and $unasked could not be asked (network or login); try again"
   for p in $(enabled_providers); do nouns="${nouns:+$nouns or }$(meta_str "$p" label) $(meta_str "$p" noun)"; done
-  die "No ${nouns:-project} named \"$n\""
+  die "No ${nouns:-project} named \"$n\". The names: deploys list"
 }
 # Only the provider a name is on (verify, risk, ai). Exits with lookup's message when none has it.
 platform_of() { local r; r="$(lookup "$1")" || exit $?; echo "${r%%$'\t'*}"; }
