@@ -1,0 +1,1 @@
+- Claude Code sessions: each row shows branch and worktree and marks a branch changed during the session; "Changes …" lists the changed files with a read-only diff. ⌘/ now lists the keys of the details window and the command palette.
