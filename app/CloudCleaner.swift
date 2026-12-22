@@ -197,11 +197,22 @@ struct CloudCleanerRow: Decodable, Equatable {
         defer { runAllActive = false }
         if accounts.isEmpty { await DesktopSessionsMonitor.shared.refresh() }
         let cli = await cliStates()
+        if cliFailed && !test { return [] }   // open pull requests could not be checked: archive nothing
         var all: [CloudCleanerJournalEntry] = []
         for a in accounts where signedIn(a.id) {
             all += await run(a.id, test: test, cli: cli)
         }
         return all
+    }
+    /// One signed-in account only (`deploys claude cleanup --account`); nothing of any other account is touched.
+    @discardableResult
+    func runOne(_ id: String, test: Bool) async -> [CloudCleanerJournalEntry] {
+        guard !busy, signedIn(id) else { return [] }
+        runAllActive = true
+        defer { runAllActive = false }
+        let cli = await cliStates()
+        if cliFailed && !test { return [] }
+        return await run(id, test: test, cli: cli)
     }
     private var runAllActive = false
     /// A cleanup (all accounts, or one) is under way or reserved.
@@ -211,9 +222,11 @@ struct CloudCleanerRow: Decodable, Equatable {
     /// Also refreshes the per-account counts the panel shows.
     @discardableResult
     func cliStates() async -> [String: String] {
+        cliFailed = true
         guard let d = try? await Tool.run(["desktop-sessions", "cloud", "--json"], timeout: 120),
               let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
               let s = o["sessions"] as? [[String: Any]] else { return [:] }
+        cliFailed = false
         var m: [String: String] = [:], done: [String: Int] = [:], nopr: [String: Int] = [:]
         for x in s {
             guard let i = x["id"] as? String, let st = x["state"] as? String else { continue }
@@ -225,6 +238,8 @@ struct CloudCleanerRow: Decodable, Equatable {
         cloudDone = done; cloudNoPR = nopr
         return m
     }
+    /// The last pull-request lookup failed (timeout, bad JSON): without it nothing is archived, as an open PR cannot be ruled out.
+    private(set) var cliFailed = false
     func doneCount(_ id: String) -> Int { cloudDone[id.lowercased()] ?? 0 }
     func noPRCount(_ id: String) -> Int { cloudNoPR[id.lowercased()] ?? 0 }
 
@@ -235,11 +250,15 @@ struct CloudCleanerRow: Decodable, Equatable {
         running = id
         defer { running = nil }
         let cli = await cliStates()
+        if cliFailed {
+            lastNow = L("Pull requests could not be checked; nothing was archived.", "Pull Requests ließen sich nicht prüfen; nichts wurde archiviert.")
+            return
+        }
         let res: (Int, Int, Int)? = await withPage(id) { page, scan in
             let due = scan.rows.filter { $0.finished(cli: cli[$0.id]) }
             var ok = 0, pinned = 0, failed = 0, entries: [CloudCleanerJournalEntry] = []
             for r in due {
-                let x = await page.archive(r.id, title: r.title)
+                let x = await page.archive(r.id, title: r.title, allowedFlags: r.flags)
                 if x == "archived" {
                     ok += 1
                     entries.append(.init(at: Date().timeIntervalSince1970, account: id, session: r.id, title: r.title, action: "archived"))
@@ -352,11 +371,11 @@ struct CloudCleanerRow: Decodable, Equatable {
         for r in due {
             if stopped.contains(id) { break }   // signing out: nothing more is archived
             if test { entries.append(.init(at: now, account: id, session: r.id, title: r.title, action: "would-archive")); continue }
-            let res = await page.archive(r.id, title: r.title)
+            let res = await page.archive(r.id, title: r.title, allowedFlags: r.flags)
             if res == "archived" {
                 entries.append(.init(at: Date().timeIntervalSince1970, account: id, session: r.id, title: r.title, action: "archived"))
                 acct.firstSeenDone[r.id] = nil
-            } else if res != "pinned" {
+            } else if res != "pinned" && res != "active" {
                 acct.lastError = L("could not archive one session (\(res))", "eine Sitzung ließ sich nicht archivieren (\(res))")
             }
         }
@@ -607,7 +626,8 @@ struct CloudCleanerRow: Decodable, Equatable {
     }
 
     /// Archives one row through its own menu: "archived", or why not ("pinned", "norow", "nomenu", "noitem", "stuck").
-    func archive(_ id: String, title: String) async -> String {
+    /// `allowedFlags`: the markers the row had at the scan; a new one ("active") stops the click. nil: no recheck.
+    func archive(_ id: String, title: String, allowedFlags: [String]? = nil) async -> String {
         let js = #"""
         const sleep = ms => new Promise(r => setTimeout(r, ms));
         const esc = () => { const k = {key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true}; (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', k)); document.dispatchEvent(new KeyboardEvent('keydown', k)); };
@@ -615,6 +635,14 @@ struct CloudCleanerRow: Decodable, Equatable {
         const link = document.querySelector('li a[href="/code/' + id + '"]');
         if (!link) return 'norow';
         const li = link.closest('li');
+        // The row may have started running or received an answer since the scan: any marker the scan did not see stops it.
+        if (allowed !== null) {
+          const flagWords = /(läuft|running|ungelesen|unread|wartet|waiting|needs|braucht|eingabe|input|frage|question)/i;
+          const now = [...li.querySelectorAll('[aria-label],[title],[aria-busy="true"],[data-unread],[data-running]')]
+            .map(e => e.getAttribute('aria-busy') === 'true' ? 'busy' : (e.hasAttribute('data-unread') ? 'unread' : (e.hasAttribute('data-running') ? 'running' : (e.getAttribute('aria-label') || e.getAttribute('title') || ''))))
+            .filter(t => t && !/^(weitere optionen|more options)/i.test(t) && (t === 'busy' || t === 'unread' || t === 'running' || flagWords.test(t)));
+          if (now.some(t => !allowed.includes(t))) return 'active';
+        }
         const btn = [...li.querySelectorAll('button[aria-label]')].find(b => /^(weitere optionen für|more options for)/i.test(b.getAttribute('aria-label')));
         if (!btn) return 'nomenu';
         const before = new Set(document.querySelectorAll('[role=menu]'));
@@ -631,7 +659,7 @@ struct CloudCleanerRow: Decodable, Equatable {
         return 'stuck';
         """#
         guard id.range(of: "^session_[A-Za-z0-9]+$", options: .regularExpression) != nil else { return "badid" }
-        return (try? await web.callAsyncJavaScript(js, arguments: ["id": id, "title": title], contentWorld: .page)) as? String ?? "error"
+        return (try? await web.callAsyncJavaScript(js, arguments: ["id": id, "title": title, "allowed": allowedFlags.map { $0 as Any } ?? NSNull()], contentWorld: .page)) as? String ?? "error"
     }
 }
 

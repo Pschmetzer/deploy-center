@@ -109,7 +109,7 @@ tl_describe() {
   fi
   TL_CMD="$(jq -r '.command | strings' <<<"$j")"; TL_URL="$(jq -r '.url | strings' <<<"$j")"; TL_USER="$(jq -r '.user | strings' <<<"$j")"
   TL_PENV="$(jq -r '.passwordEnv | strings' <<<"$j")"
-  p="$(jq -r '.path | strings' <<<"$j")"; [ -z "$p" ] || d="${p/#\~/$HOME}"
+  p="$(jq -r '.path | strings' <<<"$j")"; if [ -n "$p" ] && [ "$TL_SRC" = personal ]; then d="${p/#\~/$HOME}"; fi   # a repo's file cannot move the checkout
   TL_DIR="$d"
   if [ -z "$TL_CMD" ] || [ -z "$TL_URL" ]; then TL_WHY="the description needs a \"command\" and a \"url\""; return 1; fi
   case "$TL_CMD" in *[[:cntrl:]]*) TL_WHY="the command must be one line"; return 1 ;; esac
@@ -121,7 +121,7 @@ tl_describe() {
   return 0
 }
 
-tl_hash() { printf '%s\n%s\n%s\n%s\n' "$TL_CMD" "$TL_URL" "$TL_USER" "$TL_PENV" | sha256_stdin; }
+tl_hash() { printf '%s\n%s\n%s\n%s\n%s\n' "$TL_CMD" "$TL_URL" "$TL_USER" "$TL_PENV" "$TL_DIR" | sha256_stdin; }
 
 tl_kc() { command -v security >/dev/null 2>&1 || die "Test logins need the macOS keychain (the security command)."; }
 tl_kc_has() { security find-internet-password -s "$1" -a "$2" >/dev/null 2>&1; }   # no -w, no -g: no password is read

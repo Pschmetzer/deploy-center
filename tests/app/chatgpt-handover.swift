@@ -50,7 +50,7 @@ func suite_chatgpt_handover() {
     expect("chatgpt: a database Codex has closed is read", found.first?.title ?? "", "Parser")
 
     let page = AppBrowser.Page(title: "T", url: nil, messages: [.init(role: "user", text: "q")], selection: "short")
-    expect("chatgpt: a small selection does not replace the chat", AppBrowser.messages(page) == [ChatGPTMessage(role: "user", text: "q")], true)
+    expect("chatgpt: a small selection is all that is handed over", AppBrowser.messages(page) == [ChatGPTMessage(role: "assistant", text: "short")], true)
     expect("browser: an address", AppBrowser.address("claude.ai/code")?.absoluteString ?? "", "https://claude.ai/code")
     expect("browser: words are a search", AppBrowser.address("swift web view")?.host ?? "", "duckduckgo.com")
     expect("browser: a look-alike host is not Claude", AppBrowser.isClaude(URL(string: "https://evilclaude.ai/")), false)
