@@ -227,6 +227,8 @@ mkdir -p "$BUILD/Contents/Resources/de.lproj"
 cp app/Localizable/de.lproj/Localizable.strings "$BUILD/Contents/Resources/de.lproj/Localizable.strings"
 # The German Siri and Shortcuts phrases.
 cp app/Localizable/de.lproj/AppShortcuts.strings "$BUILD/Contents/Resources/de.lproj/AppShortcuts.strings"
+# The German microphone question (the English one is in Info.plist).
+cp app/Localizable/de.lproj/InfoPlist.strings "$BUILD/Contents/Resources/de.lproj/InfoPlist.strings"
 
 cp deploys "$BUILD/Contents/Resources/deploys"
 chmod +x "$BUILD/Contents/Resources/deploys"
@@ -288,6 +290,8 @@ GROUP_KEY=""
 # ~/.config/deploys/mac-developer-id.provisionprofile. Without it the app is built without the link
 # (the QR code still works).
 LINK_GROUP=""; LINK_ENT=""
+# The video editor records narration; the hardened runtime keeps the microphone shut without this.
+MIC_ENT="<key>com.apple.security.device.audio-input</key><true/>"
 PROFILE="${DC_MAC_PROFILE:-$HOME/.config/deploys/mac-developer-id.provisionprofile}"
 if [ -n "${DEVELOPER_ID:-}" ] && [ -s "$PROFILE" ]; then
   lteam="$(sed -n 's/.*(\([A-Z0-9]\{10\}\))$/\1/p' <<<"$DEVELOPER_ID")"
@@ -320,6 +324,7 @@ cat > "$BUILD/Contents/Info.plist" <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
   <key>NSHumanReadableCopyright</key><string>© ${YEAR} Deploy Center contributors. MIT License.</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>The video editor records your narration when you click the record button.</string>
   <key>SUFeedURL</key><string>${FEED_URL}</string>
   <key>SUPublicEDKey</key><string>${PUBLIC_ED_KEY}</string>
   <key>SUVerifyUpdateBeforeExtraction</key><true/>
@@ -358,13 +363,13 @@ PLIST
   printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
     "<plist version=\"1.0\"><dict><key>com.apple.security.app-sandbox</key><true/>${groups}</dict></plist>" > build/widgets.entitlements
   printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
-    "<plist version=\"1.0\"><dict>${groups}${LINK_ENT}</dict></plist>" > build/app.entitlements
+    "<plist version=\"1.0\"><dict>${groups}${LINK_ENT}${MIC_ENT}</dict></plist>" > build/app.entitlements
 fi
 if [ -n "$LINK_ENT" ]; then
   cp "$PROFILE" "$BUILD/Contents/embedded.provisionprofile"
   if [ "$widgets" != 1 ]; then
     printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
-      "<plist version=\"1.0\"><dict>${LINK_ENT}</dict></plist>" > build/app.entitlements
+      "<plist version=\"1.0\"><dict>${LINK_ENT}${MIC_ENT}</dict></plist>" > build/app.entitlements
   fi
 fi
 
@@ -421,8 +426,9 @@ if [ "$widgets" = 1 ]; then
 elif [ -n "${DEVELOPER_ID:-}" ]; then
   sign_sparkle "$DEVELOPER_ID" --options runtime --timestamp
   sign_resources "$DEVELOPER_ID" --options runtime --timestamp
-  ent=(); [ -n "$LINK_ENT" ] && ent=(--entitlements build/app.entitlements)
-  codesign --force --options runtime --timestamp ${ent[@]+"${ent[@]}"} -s "$DEVELOPER_ID" "$BUILD"
+  [ -n "$LINK_ENT" ] || printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
+    "<plist version=\"1.0\"><dict>${MIC_ENT}</dict></plist>" > build/app.entitlements
+  codesign --force --options runtime --timestamp --entitlements build/app.entitlements -s "$DEVELOPER_ID" "$BUILD"
   codesign --verify --deep --strict "$BUILD"
   if [ -n "${NOTARY_PROFILE:-}" ]; then
     notarize
