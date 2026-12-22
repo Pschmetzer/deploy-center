@@ -555,7 +555,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Zeitleiste im Verlauf – dieselbe Sicht wie `deploys timeline` als Seite im Verlaufsfenster, Filter je Projekt.
 - Erholungszeit-Karte im Wochenbericht („typisch 1 h 20 m, 1 offen“).
 - Shortcuts/Intents „Status teilen“ und „Was wartet?“ (nur lesen; ein Deploy bleibt ein Klick mit Bestätigung).
-- Tastaturkürzel-Blatt (⌘/) mit allen Kürzeln der App, je Fenster.
 - DetailViews.swift (Menü „Kopieren") – Mit gehaltener ⌥-Taste wird das Log mit Tokens kopiert; die Option ist nur im Menütext versteckt und lässt sich unbeabsichtigt …
 - Store.swift – Fällt eine Statusseite aus, bleibt ihre alte Meldung stehen (`kept`), auch wenn der Ausfall seit Stunden vorbei ist; ohne Zeitstempel kann die Meldung …
 - Store.swift – `follow` meldet nach 80 Fehlversuchen (~20 Min.) „Status nicht abrufbar" als `.failed` mit rotem Zustand, obwohl der Deploy live gehen kann; im Journal … [Rest offen]
@@ -597,7 +596,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Checkliste vor dem Bestätigen: Punkte aus `checklists.json` als Häkchen im Bestätigungsblatt, ohne dass ein Haken den Deploy sperrt.
 - Einstellungen sichern und zurückspielen im Einstellungsfenster (ruft `backup`/`restore` auf).
 - Onboarding-Assistent für einen neuen Anbieter: Schlüssel, Prüfung (`creds`), erstes Projekt, erste Trockenübung.
-- Spickzettel-Fenster der Tastenkürzel (⌘/).
 - Spalten-Ansicht (Table) mit sortierbaren Spalten: Name, Commits, PRs, letzter Deploy, Kosten.
 - ✗ (die Listen kennen keine Umgebung, nur Production) Farbe nach Umgebung: Production rot umrandet, Staging grün.
 - Dunkel/Hell prüfen, besonders der blaue Balken und die Logos auf Weiß.
