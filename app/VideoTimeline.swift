@@ -160,6 +160,7 @@ struct VideoTimeline: View {
     private func clip(_ c: VideoCut, start: Double, length: Double, pps: Double) -> some View {
         let on = c.uid == selected, width = max(2, length * pps - 1)
         return ClipPictures(file: p.files[c.source], cut: c, width: max(2, c.length * pps - 1))
+            .overlay(alignment: .bottom) { WaveView(file: p.files[c.source].flatMap { VideoProject.isStill($0) ? nil : $0 }, from: c.inS, to: c.outS).frame(height: 18).padding(.bottom, 13) }
             .frame(width: width, height: clipHeight, alignment: .leading)
             .background(Color.accentColor.opacity(0.35))
             .overlay(alignment: .bottomLeading) {
@@ -212,6 +213,7 @@ struct VideoTimeline: View {
             ForEach(Array(r.parts.enumerated()), id: \.offset) { _, s in
                 Text(s.name).font(.caption2).lineLimit(1).padding(.horizontal, 4)
                     .frame(width: max(2, s.length * pps - 1), height: 16, alignment: .leading)
+                    .background(WaveView(file: s.file, from: 0, to: s.length).opacity(0.5))
                     .background((r.music ? Color.green : .orange).opacity(0.35), in: RoundedRectangle(cornerRadius: 3))
                     .offset(x: s.start * pps)
             }

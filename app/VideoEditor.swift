@@ -218,20 +218,20 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         }
     }
 
-    struct SoundRow: Identifiable { let music: Bool, parts: [(name: String, start: Double, length: Double)]; var id: Bool { music } }
+    struct SoundRow: Identifiable { let music: Bool, parts: [(name: String, start: Double, length: Double, file: URL?)]; var id: Bool { music } }
     /// Narration and music as the preview plays them.
     func soundRows() -> [SoundRow] {
         func name(_ s: String) -> String { (s as NSString).lastPathComponent }
         let said = ((doc["audio"] as? [String: Any])?["narration"] as? [String: Any])?["segments"] as? [[String: Any]] ?? []
         var rows: [SoundRow] = []
-        let parts = said.compactMap { s -> (name: String, start: Double, length: Double)? in
+        let parts = said.compactMap { s -> (name: String, start: Double, length: Double, file: URL?)? in
             guard let id = s["asset_id"] as? String, let all = seconds[id] else { return nil }
             let start = num(s["start_seconds"])
             let len = s["end_seconds"] != nil ? min(all, num(s["end_seconds"]) - start) : all
-            return len > 0 && start < total ? (name(id), start, min(len, total - start)) : nil
+            return len > 0 && start < total ? (name(id), start, min(len, total - start), resolve(id)) : nil
         }
         if !parts.isEmpty { rows.append(SoundRow(music: false, parts: parts)) }
-        if let id = music?["asset_id"] as? String, let all = seconds[id] { rows.append(SoundRow(music: true, parts: [(name(id), 0, min(all, total))])) }
+        if let id = music?["asset_id"] as? String, let all = seconds[id] { rows.append(SoundRow(music: true, parts: [(name(id), 0, min(all, total), resolve(id))])) }
         return rows
     }
 
