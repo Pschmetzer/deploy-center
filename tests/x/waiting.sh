@@ -23,5 +23,7 @@ has "and the report says it is incomplete" "$out" "could not be read"
 printf '#!/bin/bash\necho "[]"\n' > "$fake"
 SELF="$fake" x_waiting_main --out "$tmp/r.md" >/dev/null; expect "--out: exit 0" "$?" "0"
 has "--out: the file" "$(cat "$tmp/r.md")" "# Waiting to go live"
+printf '#!/bin/bash\necho '"'"'%s'"'"'\n' "$(jq -c . <<<"$rows")" > "$fake"
+expect "--json: riskiest first, rows as changed gives them" "$(json=1 SELF="$fake" x_waiting_main | jq -c '[.[].name]')" '["api","shop"]'
 cli waiting --bad >/dev/null 2>&1; expect "unknown option: exit 2" "$?" "2"
 exit "$fails"
