@@ -58,8 +58,8 @@ enum ChatGPTLogin {
     }
 
     func refresh() async {
-        let store = WKWebsiteDataStore(forIdentifier: AppBrowser.storeID)
-        let cookies = await store.httpCookieStore.allCookies()
+        let store = AppBrowser.store
+        let cookies = await store.loadedCookies()
         let names = cookies.filter { WebPolicy.under($0.domain.trimmingCharacters(in: CharacterSet(charactersIn: ".")).lowercased(), "chatgpt.com")
                                      || WebPolicy.under($0.domain.trimmingCharacters(in: CharacterSet(charactersIn: ".")).lowercased(), "openai.com") }
             .map(\.name)
