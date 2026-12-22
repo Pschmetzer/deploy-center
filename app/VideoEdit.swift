@@ -122,16 +122,24 @@ extension VideoProject {
     }
     static let clip = NSPasteboard.PasteboardType("app.deploycenter.video-clip")
     /// With its full path, so it can be pasted into another cut.
-    func copy(_ uid: UUID, to board: NSPasteboard = .general) {
-        guard let c = cuts.first(where: { $0.uid == uid }) else { return }
-        var raw = c.raw
-        if let u = resolve(c.source) { raw["source"] = u.path }
-        guard let d = try? JSONSerialization.data(withJSONObject: raw) else { return }
+    func copy(_ uid: UUID, to board: NSPasteboard = .general) { copy([uid], to: board) }
+    /// One clip goes as its fields, several as a list of them, in the order they play.
+    func copy(_ ids: Set<UUID>, to board: NSPasteboard = .general) {
+        let all = cuts.filter { ids.contains($0.uid) }.map { c -> [String: Any] in
+            var raw = c.raw
+            if let u = resolve(c.source) { raw["source"] = u.path }
+            return raw
+        }
+        guard !all.isEmpty, let d = try? JSONSerialization.data(withJSONObject: all.count == 1 ? all[0] as Any : all) else { return }
         board.clearContents(); board.setData(d, forType: Self.clip)
     }
     func paste(after uid: UUID?, from board: NSPasteboard = .general) -> Bool {
-        guard let d = board.data(forType: Self.clip), let raw = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return false }
-        edit { insert([fresh(raw)], after: uid) }
+        guard let d = board.data(forType: Self.clip), let o = try? JSONSerialization.jsonObject(with: d),
+              let all = o as? [[String: Any]] ?? (o as? [String: Any]).map({ [$0] }) else { return false }
+        edit {
+            var at = uid
+            for raw in all { let c = fresh(raw); insert([c], after: at); if at != nil { at = c.uid } }
+        }
         return true
     }
 
@@ -156,6 +164,10 @@ struct ClipActions: View {
     let p: VideoProject
     let clip: VideoCut
     var body: some View {
+        let ids = p.chosen(clip.uid)
+        if ids.count > 1 { ManyClipActions(p: p, ids: ids) } else { one }
+    }
+    @ViewBuilder private var one: some View {
         Button(L("Duplicate", "Duplizieren")) { p.duplicate(clip.uid) }
         Button(L("Copy", "Kopieren")) { p.copy(clip.uid) }
         Button(L("Replace …", "Austauschen …")) { if let f = VideoProject.pickClips().first { Task { await p.replace(clip.uid, with: f) } } }

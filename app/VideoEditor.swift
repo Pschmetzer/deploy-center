@@ -58,6 +58,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     var overlaySizes: [String: CGSize] = [:]
     /// Set while another list has the keys (VideoSpeechTidy.swift): ⌫ is its own then.
     var deleteKey: (() -> Void)?
+    /// The clips chosen together (VideoMoreSelect.swift).
+    @Published var picked: Set<UUID> = []
     let player: AVPlayer
     let clock: PlayClock
     /// The file behind each source and how many seconds it has, noted while the preview is built.
@@ -264,6 +266,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
 
     /// The keys of the timeline; true when `e` was one of them.
     func key(_ e: NSEvent, selected: UUID?) -> Bool {
+        if let used = keyForMany(e, lead: selected) { return used }
         if e.modifierFlags.contains(.command) {
             switch e.charactersIgnoringModifiers {
             case "c": guard let selected else { return false }; copy(selected)
@@ -569,7 +572,7 @@ struct VideoEditorView: View {
             PlayerView(player: p.player).overlay { SubtitleOverlay(p: p, clock: p.clock) }.overlay(LookPreview(p: p, selected: selected)).frame(minHeight: 320)
             tools.padding(.horizontal, 8).padding(.top, 6)
             VideoTimeline(p: p, selected: $selected).modifier(ClipSoundPopover(p: p)).padding(.horizontal, 8).padding(.vertical, 6)
-            List(selection: $selected) {
+            List(selection: p.listSelection($selected)) {
                 ForEach(p.cuts) { c in
                     row(c).tag(c.uid).contextMenu {
                         ClipActions(p: p, clip: c)
@@ -579,7 +582,8 @@ struct VideoEditorView: View {
                 .onDelete { gone in p.edit { p.cuts.remove(atOffsets: gone) } }
             }
             .frame(minHeight: 130)
-            .onDeleteCommand { if let s = selected { p.remove(s) } }
+            .onDeleteCommand { p.remove(p.chosen(selected)) }
+            .onChange(of: selected) { if selected.map({ !p.picked.contains($0) }) ?? true { p.picked = selected.map { [$0] } ?? [] } }
             ForEach(p.remarks, id: \.self) { r in Label(r, systemImage: "info.circle").font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8) }
             if !p.missing.isEmpty { Text(L("Not found (shown black): ", "Nicht gefunden (schwarz): ") + p.missing.joined(separator: ", ")).font(.callout).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8) }
             ExportBar(p: p)

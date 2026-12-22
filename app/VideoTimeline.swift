@@ -160,7 +160,7 @@ struct VideoTimeline: View {
     }
 
     private func clip(_ c: VideoCut, start: Double, length: Double, pps: Double) -> some View {
-        let on = c.uid == selected, width = max(2, length * pps - 1)
+        let on = c.uid == selected || p.chosen(selected).contains(c.uid), width = max(2, length * pps - 1)
         return ClipPictures(file: p.files[c.source], cut: c, width: max(2, c.length * pps - 1))
             .overlay(alignment: .bottom) { WaveView(file: p.files[c.source].flatMap { VideoProject.isStill($0) ? nil : $0 }, from: c.inS, to: c.outS).frame(height: 18).padding(.bottom, 13) }
             .frame(width: width, height: clipHeight, alignment: .leading)
@@ -172,7 +172,7 @@ struct VideoTimeline: View {
             .clipShape(RoundedRectangle(cornerRadius: 4))
             .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(on ? Color.accentColor : .black.opacity(0.4), lineWidth: on ? 3 : 1))
             .contentShape(Rectangle())
-            .onTapGesture { at in selected = c.uid; p.clock.scrub(to: start + min(max(0, at.x / pps), max(0, c.length - 0.01))) }
+            .onTapGesture { at in p.click(c.uid, lead: &selected); p.clock.scrub(to: start + min(max(0, at.x / pps), max(0, c.length - 0.01))) }
             .gesture(dragging(c, .body, pps))
             .overlay(alignment: .leading) { edge(c, .start, width, pps) }
             .overlay(alignment: .trailing) { edge(c, .end, width, pps) }
