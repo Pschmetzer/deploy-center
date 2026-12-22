@@ -1,6 +1,7 @@
 // Deploy Center — Charts in the performance panel: four gauges (memory, load per core, swap, free disk) coloured by
-// the guard's own limits, the last 60 minutes from the agent's perf/history.jsonl (lib/perf.sh, one line a minute,
-// 24 hours kept), and the biggest consumers as bars. Read-only, Swift Charts from the SDK.
+// the guard's own limits, the last hour to 24 hours from the agent's perf/history.jsonl (lib/perf.sh, one line a
+// minute), 7 and 30 days from perf/hourly.jsonl, and the biggest consumers as bars. The window of its own is
+// app/PerfWindow.swift, the arithmetic app/PerfStats.swift. Read-only, Swift Charts from the SDK.
 
 import Charts
 import SwiftUI
@@ -8,6 +9,7 @@ import SwiftUI
 /// One biggest group of a minute: ["claude", 5800] in the file.
 struct PerfHistoryGroup: Decodable, Equatable {
     let key: String; let mb: Int
+    init(key: String, mb: Int) { self.key = key; self.mb = mb }
     init(from d: Decoder) throws {
         var c = try d.unkeyedContainer()
         key = try c.decode(String.self); mb = try c.decode(Int.self)
@@ -17,6 +19,7 @@ struct PerfHistoryGroup: Decodable, Equatable {
 /// One biggest process of a minute: ["vitest", 3200, "checks"] in the file.
 struct PerfHistoryProc: Decodable, Equatable {
     let name: String; let mb: Int; let group: String
+    init(name: String, mb: Int, group: String) { self.name = name; self.mb = mb; self.group = group }
     init(from d: Decoder) throws {
         var c = try d.unkeyedContainer()
         name = try c.decode(String.self); mb = try c.decode(Int.self); group = (try? c.decode(String.self)) ?? ""
@@ -28,7 +31,7 @@ struct PerfHistoryPeak: Decodable, Equatable { let l: Double?; let s: Int?; let 
 
 /// One minute of perf/history.jsonl. The first seven keys are from the first version; the rest (pressure, swap-out,
 /// load, check weight, admit, sessions, peaks, biggest groups and processes) are missing from older lines.
-struct PerfHistoryPoint: Decodable, Identifiable {
+struct PerfHistoryPoint: Decodable, Equatable, Identifiable {
     let t: Int
     let lvl: String?
     let lpc: Double?
@@ -60,9 +63,34 @@ struct PerfHistoryPoint: Decodable, Identifiable {
 /// Which stretch the charts show, and how many points one chart draws at most (a minute a point for an hour, the
 /// worst minute of each bucket beyond that, so a spike is not thinned away).
 enum PerfRange: Int, CaseIterable, Identifiable {
-    case hour = 60, sixHours = 360, day = 1440
+    case hour = 60, sixHours = 360, day = 1440, week = 10_080, month = 43_200
     var id: Int { rawValue }
-    var label: String { self == .hour ? L("1 h", "1 Std") : (self == .sixHours ? L("6 h", "6 Std") : L("24 h", "24 Std")) }
+    var label: String {
+        switch self {
+        case .hour: return L("1 h", "1 Std")
+        case .sixHours: return L("6 h", "6 Std")
+        case .day: return L("24 h", "24 Std")
+        case .week: return L("7 d", "7 T")
+        case .month: return L("30 d", "30 T")
+        }
+    }
+    var title: String {
+        switch self {
+        case .hour: return L("Last 60 minutes", "Letzte 60 Minuten")
+        case .sixHours: return L("Last 6 hours", "Letzte 6 Stunden")
+        case .day: return L("Last 24 hours", "Letzte 24 Stunden")
+        case .week: return L("Last 7 days", "Letzte 7 Tage")
+        case .month: return L("Last 30 days", "Letzte 30 Tage")
+        }
+    }
+    /// From the hours (perf/hourly.jsonl); the shorter ones are from the minutes.
+    var hourly: Bool { rawValue > 1440 }
+    /// 7 and 30 days only when there are hours to draw.
+    static func available(hours: Bool) -> [PerfRange] { allCases.filter { hours || !$0.hourly } }
+    /// The stored choice, or an hour when it cannot be drawn (any more).
+    static func stored(_ raw: Int, hours: Bool) -> PerfRange {
+        PerfRange(rawValue: raw).flatMap { available(hours: hours).contains($0) ? $0 : nil } ?? .hour
+    }
 
     static let maxPoints = 240
     /// At most `maxPoints` points; each bucket keeps its busiest minute (highest load), so peaks survive.
@@ -155,175 +183,323 @@ struct PerfGauges: View {
     }
 }
 
-/// The last 60 minutes, four small line charts with the limits as dashed lines.
-struct PerfHistoryCharts: View {
-    let s: PerfStatus
-    @State private var points: [PerfHistoryPoint] = []
-    /// When deploys of the last hour ended (this Mac's history).
-    @State private var deploys: [Date] = []
-    /// When speed rounds of the last hour ended, and when the sessions still running were started.
-    @State private var rounds: [Date] = []
-    @State private var sessions: [Date] = []
-    @AppStorage("perfRange") private var rangeRaw = PerfRange.hour.rawValue
-    /// The minute under the pointer on the charts (its time and what filled the Mac then).
-    @State private var picked: PerfHistoryPoint?
-    private var range: PerfRange { PerfRange(rawValue: rangeRaw) ?? .hour }
+/// Something that happened, drawn as a line over the charts and named in the legend below them.
+enum PerfMarkKind: String, CaseIterable {
+    case deploy, speedRound, session, restart
+    var color: Color {
+        switch self {
+        case .deploy: return .gray
+        case .speedRound: return .purple
+        case .session: return .teal
+        case .restart: return .primary
+        }
+    }
+    /// The symbol tells the kinds apart without colour.
+    var symbol: String {
+        switch self {
+        case .deploy: return "paperplane.fill"
+        case .speedRound: return "bolt.fill"
+        case .session: return "terminal.fill"
+        case .restart: return "power"
+        }
+    }
+    var dash: [CGFloat] {
+        switch self {
+        case .deploy, .restart: return []
+        case .speedRound: return [4, 2]
+        case .session: return [1, 2]
+        }
+    }
+    func text(_ n: Int) -> String {
+        switch self {
+        case .deploy: return L("\(plural(n, "deploy", "deploys")) ended", "\(plural(n, "Deploy", "Deploys")) beendet")
+        case .speedRound: return L("\(plural(n, "speed round", "speed rounds")) ended", "\(plural(n, "Speed-Runde", "Speed-Runden")) beendet")
+        case .session: return L("\(plural(n, "session", "sessions")) started (only those still running)",
+                                "\(plural(n, "Sitzung", "Sitzungen")) gestartet (nur noch laufende)")
+        case .restart: return L("Mac restarted (the last time)", "Mac neu gestartet (das letzte Mal)")
+        }
+    }
+}
 
-    /// Only inside the drawn span, so a marker never stretches the axis.
-    private func inSpan(_ dates: [Date]) -> [Date] {
-        guard let a = points.first?.date, let b = points.last?.date else { return [] }
-        return Set(dates.filter { $0 >= a && $0 <= b }).sorted()
+struct PerfMark: Identifiable, Equatable {
+    let kind: PerfMarkKind
+    let date: Date
+    /// What it was ("shop live"), already masked for demo mode.
+    var detail = ""
+    var id: String { "\(kind.rawValue)|\(date.timeIntervalSince1970)|\(detail)" }
+}
+
+/// Everything the panel and the window draw for one range, read off the main thread.
+struct PerfLoaded: Equatable {
+    var from = Date.distantPast
+    var to = Date.distantPast
+    /// Every line of the range (the table, the export, the sums); hours for 7 and 30 days.
+    var raw: [PerfHistoryPoint] = []
+    /// At most PerfRange.maxPoints of them, for the line charts.
+    var points: [PerfHistoryPoint] = []
+    /// All hours known, the running one worked out from the minutes.
+    var hours: [PerfHour] = []
+    var marks: [PerfMark] = []
+    var domain: ClosedRange<Date> { from...max(from, to) }
+    func visible(_ k: PerfMarkKind) -> [PerfMark] { marks.filter { $0.kind == k && domain.contains($0.date) } }
+}
+
+@MainActor
+enum PerfLoad {
+    static var hourlyFile: URL { PerfHistory.file.deletingLastPathComponent().appendingPathComponent("hourly.jsonl") }
+    private static var hoursSeen: (stamp: Date, readable: Bool)?
+    /// There is an hour to draw. Looked at again only when the file changed: the pickers ask on every redraw.
+    static var hasHours: Bool {
+        guard let m = (try? FileManager.default.attributesOfItem(atPath: hourlyFile.path))?[.modificationDate] as? Date else { return false }
+        if let h = hoursSeen, h.stamp == m { return h.readable }
+        let ok = !PerfHour.read(hourlyFile).isEmpty
+        hoursSeen = (m, ok)
+        return ok
     }
 
-    static func speedRounds(_ entries: [SpeedJournalEntry], from: Date) -> [Date] {
+    static func load(_ range: PerfRange, now: Date = Date()) async -> PerfLoaded {
+        let file = PerfHistory.file, hourly = hourlyFile
+        let sessions = LocalSessionsMonitor.shared.snapshot?.sessions ?? []
+        return await Task.detached {
+            var d = PerfLoaded()
+            d.to = now; d.from = now.addingTimeInterval(-Double(range.rawValue) * 60)
+            let day = PerfHistory.read(file, minutes: 1440, now: now)
+            d.hours = PerfHour.merged(PerfHour.read(hourly), day)
+            d.raw = range.hourly ? d.hours.map(\.point).filter { $0.date >= d.from && $0.date <= now } : PerfStats.since(day, d.from)
+            d.points = PerfRange.thin(d.raw)
+            d.marks = marks(from: d.from, range: range, sessions: sessions)
+            return d
+        }.value
+    }
+
+    nonisolated static func marks(from: Date, range: PerfRange, sessions: [LocalClaudeSession]) -> [PerfMark] {
+        var out = Journal.load(limit: range == .hour ? 100 : 500)
+            .filter { $0.at >= from && [.live, .forced, .failed, .preview, .rollback].contains($0.kind) }
+            .map { PerfMark(kind: .deploy, date: $0.at, detail: Demo.mask($0.name) + " " + $0.kind.title) }
+        // The speed rounds come every few minutes: over days they would cover the chart.
+        if !range.hourly { out += PerfHistoryCharts.speedRounds(SpeedStats.entries(from: from), from: from).map { PerfMark(kind: .speedRound, date: $0) } }
+        out += sessions.compactMap { s in s.created.map { PerfMark(kind: .session, date: Date(timeIntervalSince1970: $0), detail: Demo.mask(s.title)) } }
+        if let b = bootTime() { out.append(PerfMark(kind: .restart, date: b)) }
+        return out.filter { $0.date >= from }.sorted { $0.date < $1.date }
+    }
+
+    /// When the Mac was started; nil when the kernel does not say.
+    nonisolated static func bootTime() -> Date? {
+        var tv = timeval(), size = MemoryLayout<timeval>.stride
+        guard sysctlbyname("kern.boottime", &tv, &size, nil, 0) == 0, tv.tv_sec > 0 else { return nil }
+        return Date(timeIntervalSince1970: Double(tv.tv_sec))
+    }
+}
+
+/// One value over time with its limit, the marks and the pale line of the day before; a hole stays a hole.
+struct PerfLineChart: View {
+    let title: String
+    let data: PerfLoaded
+    let value: (PerfHistoryPoint) -> Double?
+    var limit: Double?
+    let color: Color
+    var before: [PerfHistoryPoint] = []
+    var large = false
+    @Binding var picked: PerfHistoryPoint?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(large ? .callout.weight(.medium) : .caption2).foregroundStyle(.secondary)
+            Chart {
+                markLines
+                line(PerfStats.runs(before, value), name: "before", color: color.opacity(0.35))
+                line(PerfStats.runs(data.points, value), name: "now", color: color)
+                if let l = limit {
+                    RuleMark(y: .value(L("Limit", "Grenze"), l)).foregroundStyle(.secondary).lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                }
+                if large, let p = picked { RuleMark(x: .value(L("Time", "Zeit"), p.date)).foregroundStyle(.secondary) }
+            }
+            .chartXScale(domain: data.domain)
+            .chartXAxis(large ? .automatic : .hidden)
+            .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: large ? 4 : 2)) { _ in
+                if large { AxisGridLine() }
+                AxisValueLabel().font(.system(size: large ? 10 : 8))
+            } }
+            .chartPlotStyle { $0.clipped() }
+            .chartOverlay { proxy in
+                GeometryReader { geo in
+                    Rectangle().fill(.clear).contentShape(Rectangle())
+                        .onContinuousHover { phase in
+                            switch phase {
+                            case .active(let loc): picked = point(at: loc, proxy, geo)
+                            case .ended: picked = nil
+                            }
+                        }
+                }
+            }
+            .frame(height: large ? 130 : 46)
+        }
+    }
+
+    @ChartContentBuilder private var markLines: some ChartContent {
+        ForEach(data.marks) { m in
+            RuleMark(x: .value(L("Time", "Zeit"), m.date)).foregroundStyle(m.kind.color.opacity(0.55))
+                .lineStyle(StrokeStyle(lineWidth: 1, dash: m.kind.dash))
+        }
+    }
+
+    @ChartContentBuilder private func line(_ runs: [PerfStats.Run], name: String, color: Color) -> some ChartContent {
+        ForEach(runs) { run in
+            if run.samples.count == 1, let s = run.samples.first {
+                PointMark(x: .value(L("Time", "Zeit"), s.date), y: .value(title, s.value)).foregroundStyle(color).symbolSize(8)
+            } else {
+                ForEach(run.samples) { s in
+                    LineMark(x: .value(L("Time", "Zeit"), s.date), y: .value(title, s.value), series: .value(L("Stretch", "Abschnitt"), "\(name)\(run.id)"))
+                        .foregroundStyle(color).interpolationMethod(.monotone)
+                }
+            }
+        }
+    }
+
+    /// The reading under the pointer; nil over a hole.
+    private func point(at loc: CGPoint, _ proxy: ChartProxy, _ geo: GeometryProxy) -> PerfHistoryPoint? {
+        guard let plot = proxy.plotFrame, let d: Date = proxy.value(atX: loc.x - geo[plot].origin.x),
+              let p = data.points.min(by: { abs($0.date.timeIntervalSince(d)) < abs($1.date.timeIntervalSince(d)) }),
+              abs(p.date.timeIntervalSince(d)) <= Double(PerfStats.limit(data.points)) else { return nil }
+        return p
+    }
+}
+
+/// The level over time as a coloured strip; blank where nothing was measured.
+struct PerfLevelBand: View {
+    let points: [PerfHistoryPoint]
+    let domain: ClosedRange<Date>
+    var body: some View {
+        Chart(PerfStats.stretches(points)) { s in
+            RectangleMark(xStart: .value("", s.from), xEnd: .value("", s.to), yStart: .value("", 0), yEnd: .value("", 1))
+                .foregroundStyle(PerfHistoryCharts.bandColor(s.level))
+        }
+        .chartXScale(domain: domain).chartXAxis(.hidden).chartYAxis(.hidden).chartYScale(domain: 0...1)
+        .chartPlotStyle { $0.clipped() }
+        .frame(height: 8).clipShape(RoundedRectangle(cornerRadius: 2))
+        .accessibilityLabel(L("Level over time: green, yellow or red", "Stufe im Zeitverlauf: grün, gelb oder rot"))
+        .accessibilityValue(PerfHistoryCharts.bandSummary(points))
+    }
+}
+
+/// What the lines over the charts are, one entry per kind that is there.
+struct PerfMarkLegend: View {
+    let data: PerfLoaded
+    var body: some View {
+        ForEach(PerfMarkKind.allCases.filter { !data.visible($0).isEmpty }, id: \.rawValue) { k in
+            Label { Text(k.text(data.visible(k).count)).foregroundStyle(.secondary) } icon: { Image(systemName: k.symbol).foregroundStyle(k.color) }
+                .font(.caption2)
+        }
+    }
+}
+
+/// The range in the panel: the level strip and four small line charts with the limits as dashed lines.
+struct PerfHistoryCharts: View {
+    let s: PerfStatus
+    @State private var data = PerfLoaded()
+    @AppStorage("perfRange") private var rangeRaw = PerfRange.hour.rawValue
+    @AppStorage("perfCompare") private var compare = PerfCompare.off
+    /// The minute under the pointer on the charts (its time and what filled the Mac then).
+    @State private var picked: PerfHistoryPoint?
+    @Environment(\.openWindow) private var openWindow
+    private var range: PerfRange { PerfRange.stored(rangeRaw, hours: PerfLoad.hasHours) }
+
+    nonisolated static func speedRounds(_ entries: [SpeedJournalEntry], from: Date) -> [Date] {
         entries.filter { $0.text?.hasPrefix("round done") ?? false }.map { Date(timeIntervalSince1970: $0.at) }.filter { $0 >= from }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(range == .hour ? L("Last 60 minutes", "Letzte 60 Minuten")
-                                    : (range == .sixHours ? L("Last 6 hours", "Letzte 6 Stunden") : L("Last 24 hours", "Letzte 24 Stunden")))
-                    .font(.subheadline.weight(.semibold))
+                Text(range.title).font(.subheadline.weight(.semibold))
+                Button { openWindow(id: "performance"); NSApp.activate(ignoringOtherApps: true) } label: { Image(systemName: "macwindow") }
+                    .buttonStyle(.borderless).help(L("Open the performance window (⌥⌘P)", "Leistungsfenster öffnen (⌥⌘P)"))
+                    .accessibilityLabel(L("Open the performance window", "Leistungsfenster öffnen"))
                 Spacer()
-                Picker("", selection: $rangeRaw) { ForEach(PerfRange.allCases) { Text($0.label).tag($0.rawValue) } }
-                    .pickerStyle(.segmented).labelsHidden().frame(width: 150)
-                    .accessibilityLabel(L("Time range", "Zeitraum"))
+                PerfRangePicker(rangeRaw: $rangeRaw)
             }
-            if points.count >= 2 { levelBand }
-            if let p = picked {
-                Text(Self.pickedText(p)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            if !deploys.isEmpty {
-                Text(deploys.count == 1 ? L("Grey line: 1 deploy ended", "Graue Linie: 1 Deploy beendet")
-                                        : L("Grey lines: \(deploys.count) deploys ended", "Graue Linien: \(deploys.count) Deploys beendet"))
-                    .font(.caption2).foregroundStyle(.secondary)
-            }
-            if !rounds.isEmpty {
-                Text(L("Purple dashes: \(plural(rounds.count, "speed round", "speed rounds")) ended",
-                       "Lila gestrichelt: \(plural(rounds.count, "Speed-Runde", "Speed-Runden")) beendet"))
-                    .font(.caption2).foregroundStyle(.secondary)
-            }
-            if !sessions.isEmpty {
-                Text(L("Teal dots: \(plural(sessions.count, "session", "sessions")) started (only those still running)",
-                       "Türkis gepunktet: \(plural(sessions.count, "Sitzung", "Sitzungen")) gestartet (nur noch laufende)"))
-                    .font(.caption2).foregroundStyle(.secondary)
-            }
-            if points.count < 2 {
+            if data.points.count < 2 {
                 Text(L("The history fills in once the agent runs (deploys perf install --yes).",
                        "Der Verlauf füllt sich, sobald der Agent läuft (deploys perf install --yes)."))
                     .font(.caption).foregroundStyle(.secondary)
             } else {
-                Grid(horizontalSpacing: 12, verticalSpacing: 8) {
-                    GridRow {
-                        mini(L("Load per core (peak)", "Last pro Kern (Spitze)"), { $0.peakLoad }, limit: s.limits?.maxLoadPerCore ?? 1, .blue)
-                        mini(L("Swap GB (peak)", "Swap GB (Spitze)"), { $0.peakSwapGB }, limit: Double(s.limits?.maxSwapUsedMB ?? 3072) / 1024, .purple)
-                    }
-                    GridRow {
-                        mini(L("Free memory %", "Freier Speicher %"), \.free, limit: nil, .green)
-                        mini(L("Heavy checks", "Schwere Checks"), { $0.checks.map(Double.init) }, limit: Double(s.checks.cap), .orange)
-                    }
+                PerfLevelBand(points: data.raw, domain: data.domain)
+                if let p = picked {
+                    Text(Self.pickedText(p, day: range.hourly)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
+                PerfMarkLegend(data: data)
+                PerfChartGrid(s: s, data: data, compare: compare, minutes: range.rawValue, large: false, picked: $picked)
             }
         }
-        .task(id: "\(s.time)-\(rangeRaw)") {
-            let file = PerfHistory.file
-            let minutes = range.rawValue
-            let all = await Task.detached { PerfHistory.read(file, minutes: minutes) }.value
-            points = PerfRange.thin(all)
-            picked = nil
-            let from = Date().addingTimeInterval(-Double(minutes) * 60)
-            // Read off the main thread too: this runs at every perf sample.
-            let recent = await Task.detached { Journal.load(limit: minutes > 60 ? 500 : 100) }.value
+        .task(id: "\(s.time)-\(range.rawValue)") {
+            let d = await PerfLoad.load(range)
             guard !Task.isCancelled else { return }
-            deploys = recent.filter { $0.at >= from && [.live, .forced, .failed, .preview, .rollback].contains($0.kind) }.map(\.at)
-            let speed = await Task.detached { SpeedStats.entries(from: from) }.value
-            guard !Task.isCancelled else { return }
-            rounds = Self.speedRounds(speed, from: from)
-            sessions = (LocalSessionsMonitor.shared.snapshot?.sessions ?? [])
-                .compactMap { $0.created.map { Date(timeIntervalSince1970: $0) } }.filter { $0 >= from }
+            data = d; picked = nil
         }
-    }
-
-    /// The level of every minute as a coloured strip (green, yellow, red, grey for unknown): the day at a glance.
-    private var levelBand: some View {
-        Chart {
-            ForEach(Array(points.enumerated()), id: \.element.id) { i, p in
-                let end = i + 1 < points.count ? points[i + 1].date : p.date.addingTimeInterval(60)
-                RectangleMark(xStart: .value("", p.date), xEnd: .value("", end), yStart: .value("", 0), yEnd: .value("", 1))
-                    .foregroundStyle(Self.bandColor(p.lvl))
-            }
-        }
-        .chartXAxis(.hidden).chartYAxis(.hidden).chartYScale(domain: 0...1)
-        .frame(height: 8).clipShape(RoundedRectangle(cornerRadius: 2))
-        .accessibilityLabel(L("Level over time: green, yellow or red", "Stufe im Zeitverlauf: grün, gelb oder rot"))
-        .accessibilityValue(Self.bandSummary(points))
     }
 
     static func bandColor(_ lvl: String?) -> Color {
         switch lvl { case "green": return .green; case "yellow": return .orange; case "red": return .red; default: return .gray.opacity(0.5) }
     }
 
-    /// "Yellow 12 min, red 3 min" over the drawn points (each point stands for a minute or a bucket of them).
+    /// "Yellow 12 min, red 3 min"; a hole counts for nothing.
     static func bandSummary(_ pts: [PerfHistoryPoint]) -> String {
         guard pts.count >= 2 else { return "" }
-        var secs: [String: Double] = [:]
-        for (i, p) in pts.enumerated() where i + 1 < pts.count { secs[p.lvl ?? "unknown", default: 0] += Double(pts[i + 1].t - p.t) }
-        func m(_ k: String) -> Int { Int(((secs[k] ?? 0) / 60).rounded()) }
-        return L("Yellow \(m("yellow")) min, red \(m("red")) min", "Gelb \(m("yellow")) Min., rot \(m("red")) Min.")
+        let y = PerfStats.minutes(pts, level: "yellow"), r = PerfStats.minutes(pts, level: "red")
+        return L("Yellow \(y) min, red \(r) min", "Gelb \(y) Min., rot \(r) Min.")
     }
 
-    static func pickedText(_ p: PerfHistoryPoint) -> String {
-        let time = p.date.formatted(date: .omitted, time: .shortened)
-        var t = "\(time) · " + L("load", "Last") + " \(decimal(p.peakLoad ?? p.lpc ?? 0))/" + L("core", "Kern")
+    static func pickedText(_ p: PerfHistoryPoint, day: Bool = false) -> String {
+        var t = day ? uiDate(p.date, date: .abbreviated, time: .shortened) : uiTime(p.date)
+        if let l = p.peakLoad ?? p.lpc { t += " · " + L("load", "Last") + " \(decimal(l))/" + L("core", "Kern") }
         if let sw = p.peakSwapGB { t += " · " + L("swap", "Swap") + " \(decimal(sw)) GB" }
         if let c = p.cause { t += " · " + c }
         return t
     }
+}
 
-    private func mini(_ title: String, _ value: @escaping (PerfHistoryPoint) -> Double?, limit: Double?, _ color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption2).foregroundStyle(.secondary)
-            Chart {
-                ForEach(inSpan(deploys), id: \.self) { d in
-                    RuleMark(x: .value(L("Deploy", "Deploy"), d)).foregroundStyle(.gray.opacity(0.5))
-                }
-                ForEach(inSpan(rounds), id: \.self) { d in
-                    RuleMark(x: .value(L("Speed round", "Speed-Runde"), d)).foregroundStyle(.purple.opacity(0.5))
-                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 2]))
-                }
-                ForEach(inSpan(sessions), id: \.self) { d in
-                    RuleMark(x: .value(L("Session start", "Sitzungsstart"), d)).foregroundStyle(.teal.opacity(0.7))
-                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [1, 2]))
-                }
-                ForEach(points) { p in
-                    if let v = value(p) { LineMark(x: .value(L("Time", "Zeit"), p.date), y: .value(title, v)).foregroundStyle(color).interpolationMethod(.monotone) }
-                }
-                if let l = limit {
-                    RuleMark(y: .value(L("Limit", "Grenze"), l)).foregroundStyle(.secondary).lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                }
+/// 1 h, 6 h, 24 h, and 7 and 30 days once there are hours.
+struct PerfRangePicker: View {
+    @Binding var rangeRaw: Int
+    var body: some View {
+        let list = PerfRange.available(hours: PerfLoad.hasHours)
+        Picker("", selection: Binding(get: { PerfRange.stored(rangeRaw, hours: PerfLoad.hasHours).rawValue }, set: { rangeRaw = $0 })) {
+            ForEach(list) { Text($0.label).tag($0.rawValue) }
+        }
+        .pickerStyle(.segmented).labelsHidden().frame(width: CGFloat(list.count) * 50)
+        .accessibilityLabel(L("Time range", "Zeitraum"))
+    }
+}
+
+/// The four line charts, small in the panel and large in the window.
+struct PerfChartGrid: View {
+    let s: PerfStatus
+    let data: PerfLoaded
+    let compare: PerfCompare
+    let minutes: Int
+    let large: Bool
+    @Binding var picked: PerfHistoryPoint?
+
+    var body: some View {
+        let before = compare.fits(minutes: minutes) ? PerfStats.compare(data.hours, compare, from: data.from, to: data.to) : []
+        if compare != .off {
+            Text(before.isEmpty ? L("No figures to compare with yet.", "Noch keine Werte zum Vergleichen.") : L("Pale line: ", "Blasse Linie: ") + compare.label + L(", the peak of each hour", ", die Spitze jeder Stunde"))
+                .font(.caption2).foregroundStyle(.secondary)
+        }
+        Grid(horizontalSpacing: large ? 20 : 12, verticalSpacing: large ? 14 : 8) {
+            GridRow {
+                chart(L("Load per core (peak)", "Last pro Kern (Spitze)"), before, { $0.peakLoad }, limit: s.limits?.maxLoadPerCore ?? 1, .blue)
+                chart(L("Swap GB (peak)", "Swap GB (Spitze)"), before, { $0.peakSwapGB }, limit: Double(s.limits?.maxSwapUsedMB ?? 3072) / 1024, .purple)
             }
-            .chartXAxis(.hidden)
-            .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 2)) { _ in AxisValueLabel().font(.system(size: 8)) } }
-            .chartOverlay { proxy in
-                GeometryReader { geo in
-                    Rectangle().fill(.clear).contentShape(Rectangle())
-                        .onContinuousHover { phase in
-                            switch phase {
-                            case .active(let loc):
-                                guard let plot = proxy.plotFrame, let d: Date = proxy.value(atX: loc.x - geo[plot].origin.x) else { return }
-                                picked = points.min { abs($0.date.timeIntervalSince(d)) < abs($1.date.timeIntervalSince(d)) }
-                            case .ended: picked = nil
-                            }
-                        }
-                }
+            GridRow {
+                chart(L("Free memory %", "Freier Speicher %"), before, { $0.free }, limit: nil, .green)
+                chart(L("Heavy checks", "Schwere Checks"), before, { $0.checks.map(Double.init) }, limit: Double(s.checks.cap), .orange)
             }
-            .frame(height: 46)
         }
     }
 
-    private func mini(_ title: String, _ key: KeyPath<PerfHistoryPoint, Double?>, limit: Double?, _ color: Color) -> some View {
-        mini(title, { $0[keyPath: key] }, limit: limit, color)
+    private func chart(_ title: String, _ before: [PerfHistoryPoint], _ value: @escaping (PerfHistoryPoint) -> Double?, limit: Double?, _ color: Color) -> some View {
+        PerfLineChart(title: title, data: data, value: value, limit: limit, color: color, before: before, large: large, picked: $picked)
     }
 }
 

@@ -281,6 +281,23 @@ Claude-Code-Sitzungen, die Spitzen von Last und Swap seit der letzten Zeile (`pk
 in `perf/peak.tsv`) sowie die größten Gruppen (`g`) und Prozesse (`top`). Ältere Zeilen haben nur die ersten sieben
 Felder; die Verläufe kommen mit beiden zurecht.
 
+7 und 30 Tage erscheinen, sobald `perf/hourly.jsonl` eine Stunde enthält, die die App lesen kann. Je Zeile liest sie `t`
+(Beginn der Stunde), `n` (gemessene Minuten), `y` und `r` (Minuten gelb und rot), alle vier nötig, dazu `lpc` (mittlere
+Last pro Kern), `pk` (`l`, `s`: Spitze von Last und Swap-MB), `swap`, `free` (kleinster Wert), `checks` und `g`
+(mittlere MB je Gruppe).
+
+Wo nichts gemessen wurde, haben Verläufe, Streifen und Summen eine Lücke; ein Sensor ohne Wert fehlt und wird nie als 0
+gezeichnet.
+
+### Das Leistungsfenster
+
+⌥⌘P (oder der Fenster-Knopf im Panel) öffnet dieselben Verläufe in groß, dazu Kacheln für heute (Minuten gelb und rot,
+höchste Last und höchster Swap, wie lange die Bremse am längsten zu war, wie oft du entlastet hast), den Tag in einer Zeile
+(Stufe, Deploys, gestartete Sitzungen, ein Neustart), den Speicher der Gruppen als gestapelte Fläche, die Woche als
+Heatmap (Wochentag mal Stunde, mittlere Minuten gelb und rot) und eine Tabelle aller Zeilen mit Filter. „Vergleichen
+mit“ zeichnet gestern oder den gleichen Wochentag der Vorwoche als blasse Linie; das braucht `perf/hourly.jsonl`. Der
+Export schreibt jede Zeile des Zeitraums als CSV oder JSON; ein fehlender Sensor ist ein leeres Feld oder fehlt.
+
 ### Mac entlasten
 
 Solange der Mac überlastet ist (Last pro Kern über `maxLoadPerCore`, Speicherdruck oder Auslagern, oder macOS meldet
@@ -313,7 +330,9 @@ deploys perf history --summary               # eine Zeile
 deploys perf export --day 2027-01-15         # der Tag als mac-load-2027-01-15.html
 ```
 
-`perf history` liest `perf/history.jsonl` (eine Zeile pro Minute, die letzten 24 Stunden). Minuten ohne Zeile, weil der
+`perf history` liest `perf/history.jsonl` (eine Zeile pro Minute, die letzten 24 Stunden) und für ein längeres
+`--since` die Stunden aus `perf/hourly.jsonl`, die keine Minutenzeile haben, wenn es die Datei gibt (`--csv` hat nur die
+Minuten). Minuten ohne Zeile, weil der
 Mac schlief oder der Agent aus war, werden genannt und zählen weder als grün noch als rot. Zeilen einer älteren Version
 haben nur sieben Werte: Was fehlt, bleibt leer. `--json` gibt die Minuten, die Anteile, die Spitzen mit Uhrzeit, die
 Ursachen nach Gruppe und den Verlauf in Blöcken von 10 Minuten.
