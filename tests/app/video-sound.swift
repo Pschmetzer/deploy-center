@@ -61,4 +61,10 @@ private func tone(_ url: URL, seconds: Double, level: (Double) -> Float) {
     step { p.setNarrationVolume(0.3) }
     await p.rebuild()
     expect("sound: narration at its volume, kept in the cut", [level(p.sound.narration.first, at: 0.7), Float(p.narrationVolume)], [0.3, 0.3])
+    expect("sound: close stretches count as one", SoundMath.merged([3...4, 0...1, 1.2...2], gap: 0.5), [0...2, 3...4])
+    expect("sound: music down under speech and back", [0.5, 0.75, 1, 2, 2.25, 3].map { SoundMath.duck($0, under: [1...2], gain: 0.2, attack: 0.5, release: 0.5) }.map { ($0 * 10).rounded() / 10 }, [1, 0.6, 0.2, 0.2, 0.6, 1])
+    step { p.setDucking(on: true, db: 20) }
+    expect("sound: ducking is kept with the music", ((p.music?["ducking"] as? [String: Any])?["reduction_db"] as? Double) ?? 0, 20)
+    await p.rebuild()
+    expect("sound: the music is quiet under the narration", level(p.sound.music, at: 0.7), 0.08)
 }

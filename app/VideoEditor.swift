@@ -287,7 +287,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
 
     /// The music track: where it is kept differs between OpenMontage versions, `audio.music` or `music`.
     var music: [String: Any]? { (doc["audio"] as? [String: Any])?["music"] as? [String: Any] ?? doc["music"] as? [String: Any] }
-    private func setMusic(_ m: [String: Any]?) {
+    func setMusic(_ m: [String: Any]?) {
         if doc["music"] != nil, (doc["audio"] as? [String: Any])?["music"] == nil { doc["music"] = m; return }
         var audio = doc["audio"] as? [String: Any] ?? [:]
         audio["music"] = m

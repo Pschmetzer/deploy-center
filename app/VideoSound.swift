@@ -1,5 +1,5 @@
-// Deploy Center — the sound of the video editor (VideoEditor.swift): volume and fades of the clips, and the audio
-// mix that the preview and the export both play.
+// Deploy Center — the sound of the video editor (VideoEditor.swift): volume and fades of the clips, narration volume,
+// ducking, and the audio mix that the preview and the export both play.
 
 import SwiftUI
 import AVFoundation
@@ -25,7 +25,25 @@ enum SoundMath {
     static func fade(_ t: Double, length: Double, in fadeIn: Double, out fadeOut: Double) -> Double {
         (fadeIn > 0 ? min(1, max(0, t / fadeIn)) : 1) * (fadeOut > 0 ? min(1, max(0, (length - t) / fadeOut)) : 1)
     }
+
+    /// The stretches during which something is heard; ones closer than `gap` count as one, the music stays down between.
+    static func merged(_ spans: [ClosedRange<Double>], gap: Double) -> [ClosedRange<Double>] {
+        spans.sorted { $0.lowerBound < $1.lowerBound }.reduce(into: []) { out, s in
+            if let last = out.last, s.lowerBound - last.upperBound <= gap { out[out.count - 1] = last.lowerBound...max(last.upperBound, s.upperBound) } else { out.append(s) }
+        }
+    }
+
+    /// The music's level at `t`: `gain` while something is heard, going there over `attack` and back over `release`.
+    static func duck(_ t: Double, under spans: [ClosedRange<Double>], gain: Double, attack: Double, release: Double) -> Double {
+        spans.map { s in
+            let away = t < s.lowerBound ? (s.lowerBound - t) / max(attack, 0.001) : t > s.upperBound ? (t - s.upperBound) / max(release, 0.001) : 0
+            return gain + (1 - gain) * min(1, away)
+        }.min() ?? 1
+    }
 }
+
+/// `music.ducking` of the JSON: true, or how much in dB and how fast.
+struct Ducking: Equatable { var on = false, db = 12.0, attack = 0.25, release = 0.5 }
 
 extension VideoCut {
     var volume: Double { min(1, max(0, num(raw["volume"]) ?? 1)) }
@@ -78,6 +96,32 @@ extension VideoProject {
         said["volume"] = v; audio["narration"] = said
         edit { doc["audio"] = audio }
     }
+    var ducking: Ducking {
+        var d = Ducking()
+        guard let m = music else { return d }
+        if let o = m["ducking"] as? [String: Any] {
+            d.on = o["enabled"] as? Bool ?? true
+            d.db = abs(num(o["reduction_db"]) ?? d.db)
+            d.attack = num(o["attack_ms"]).map { $0 / 1000 } ?? d.attack
+            d.release = num(o["release_ms"]).map { $0 / 1000 } ?? d.release
+        } else {
+            d.on = m["ducking"] as? Bool ?? false
+            d.db = num(m["ducking_db"]) ?? d.db
+        }
+        return d
+    }
+    func setDucking(on: Bool, db: Double) {
+        guard var m = music, on != ducking.on || db.rounded() != ducking.db else { return }
+        // The older top-level `music` allows only a switch there, so the amount goes beside it.
+        if doc["music"] != nil, (doc["audio"] as? [String: Any])?["music"] == nil {
+            m["ducking"] = on; m["ducking_db"] = db.rounded()
+        } else {
+            var o = m["ducking"] as? [String: Any] ?? [:]
+            o["enabled"] = on; o["reduction_db"] = db.rounded(); m["ducking"] = o
+        }
+        edit { setMusic(m) }
+    }
+
     /// While a slider moves: the running player gets the new levels, the preview is not built again.
     func liveMix(narration: Double? = nil) { player.currentItem?.audioMix = soundMix(sound, narration: narration) }
 
@@ -106,8 +150,24 @@ extension VideoProject {
         if let track = plan.music, !track.segments.isEmpty {
             let length = track.timeRange.end.seconds
             let fadeIn = max(0, num(music?["fade_in_seconds"]) ?? 0), fadeOut = min(length, max(0, num(music?["fade_out_seconds"]) ?? 0))
-            add(track, SoundMath.ramps([fadeIn, length - fadeOut, length], total: plan.total) { t in
-                musicVolume * SoundMath.fade(t, length: length, in: fadeIn, out: fadeOut)
+            let d = ducking, gain = pow(10, -d.db / 20)
+            var spans: [ClosedRange<Double>] = []
+            if d.on {
+                func heard(_ t: AVMutableCompositionTrack) -> [ClosedRange<Double>] {
+                    t.segments.filter { !$0.isEmpty }.map { $0.timeMapping.target.start.seconds...$0.timeMapping.target.end.seconds }
+                }
+                if voice > 0 { spans = plan.narration.flatMap(heard) }
+                // Clip sound: where the clip track has any, and the clip is not muted.
+                let loud = primary.filter { $0.volume > 0 && $0.length > 0 }.map { c in (starts[c.uid] ?? 0)...((starts[c.uid] ?? 0) + c.length) }
+                spans += (plan.clips.map(heard) ?? []).flatMap { s in loud.compactMap { l in
+                    let a = max(s.lowerBound, l.lowerBound), b = min(s.upperBound, l.upperBound)
+                    return b - a > 0.01 ? a...b : nil
+                } }
+                spans = SoundMath.merged(spans, gap: d.attack + d.release)
+            }
+            let points = [fadeIn, length - fadeOut, length] + spans.flatMap { [$0.lowerBound - d.attack, $0.lowerBound, $0.upperBound, $0.upperBound + d.release] }
+            add(track, SoundMath.ramps(points, total: plan.total) { t in
+                musicVolume * SoundMath.fade(t, length: length, in: fadeIn, out: fadeOut) * SoundMath.duck(t, under: spans, gain: gain, attack: d.attack, release: d.release)
             })
         }
         guard !out.isEmpty else { return nil }
@@ -160,13 +220,26 @@ struct LevelSlider: View {
     }
 }
 
-/// The sound beside the editor's tools: how loud the narration is.
+/// The sound beside the editor's tools: how loud the narration is, and ducking.
 struct SoundTools: View {
     @ObservedObject var p: VideoProject
+    @State private var ducks = false
     var body: some View {
         if p.soundRows().contains(where: { !$0.music }) {
             LevelSlider(name: L("Narration", "Sprecher"), value: p.narrationVolume, range: 0...1, live: { p.liveMix(narration: $0) }) { p.setNarrationVolume($0) }
                 .frame(width: 180).font(.caption)
+        }
+        if p.music != nil {
+            Button { ducks = true } label: { Image(systemName: p.ducking.on ? "waveform.badge.minus" : "waveform") }
+                .accessibilityLabel(L("Ducking", "Musik absenken")).help(L("Music quieter while narration or a clip's sound is heard", "Musik leiser, während Sprecher oder Ton eines Clips zu hören ist"))
+                .popover(isPresented: $ducks) {
+                    Form {
+                        Toggle(L("Music quieter under speech and clip sound", "Musik unter Sprache und Clip-Ton leiser"), isOn: Binding(get: { p.ducking.on }, set: { p.setDucking(on: $0, db: p.ducking.db) }))
+                        LevelSlider(name: L("Quieter by (dB)", "Leiser um (dB)"), value: p.ducking.db, range: 3...24) { p.setDucking(on: p.ducking.on, db: $0) }
+                            .disabled(!p.ducking.on)
+                    }
+                    .frame(width: 320).padding(12)
+                }
         }
     }
 }
