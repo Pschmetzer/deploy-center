@@ -62,8 +62,56 @@ enum SafeArea: String, CaseIterable, Identifiable {
     }
 }
 
+/// The ways from one clip to the next. `name` is what goes into the file: OpenMontage's renderer fades through
+/// black for "fade".
+enum TransitionKind: String, CaseIterable, Identifiable {
+    case cross = "crossfade", black = "fade", slide
+    var id: String { rawValue }
+    var title: String {
+        switch self { case .cross: L("Cross-fade", "Überblenden"); case .black: L("Fade through black", "Über Schwarz"); case .slide: L("Slide", "Schieben") }
+    }
+    /// What the names in a cut file mean here; nil is a hard cut, also for those the editor cannot draw.
+    static func read(_ s: String) -> TransitionKind? {
+        let s = s.lowercased()
+        if s.contains("slide") { return .slide }
+        if s.contains("cross") || s.contains("dissolve") { return .cross }
+        return s.contains("fade") ? .black : nil
+    }
+}
+
+/// A transition around a boundary between clips (or the start or end of the cut): half before, half after.
+struct Transition: Equatable {
+    let kind: TransitionKind, seconds: Double
+}
+
 enum LookMath {
     static func round(_ v: Double) -> Double { (v * 1000).rounded() / 1000 }
+
+    /// One entry per boundary of the primary cuts: before each, and behind the last. A cut's own `transition_in`
+    /// counts, else the `transition_out` of the one before, else the file's `transitions` nearest to that boundary.
+    /// No transition is longer than a clip it touches, and the clips keep their times.
+    static func transitions(_ cuts: [VideoCut], global: [[String: Any]]) -> [Transition?] {
+        let cuts = cuts.filter { $0.primary && $0.outS > $0.inS }
+        guard !cuts.isEmpty else { return [] }
+        var bounds = [0.0]
+        for c in cuts { bounds.append(bounds[bounds.count - 1] + c.length) }
+        var listed: [Int: [String: Any]] = [:]
+        for g in global {
+            let at = num(g["at_seconds"])
+            listed[bounds.indices.min { abs(bounds[$0] - at) < abs(bounds[$1] - at) }!] = g
+        }
+        return bounds.indices.map { i in
+            let next = i < cuts.count ? cuts[i] : nil, last = i > 0 ? cuts[i - 1] : nil
+            let name: String, long: Double
+            if let n = next, let s = n.raw["transition_in"] as? String { name = s; long = num(n.raw["transition_duration"]) }
+            else if let l = last, let s = l.raw["transition_out"] as? String { name = s; long = num(l.raw["transition_duration"]) }
+            else if let g = listed[i] { name = g["type"] as? String ?? ""; long = num(g["duration_seconds"]) }
+            else { return nil }
+            guard let kind = TransitionKind.read(name) else { return nil }
+            let most = min(next?.length ?? .infinity, last?.length ?? .infinity)
+            return Transition(kind: kind, seconds: min(long > 0 ? long : 0.5, most))
+        }
+    }
 
     /// From the pixels of a file (top left is 0,0; `turn` is its preferredTransform) to the frame.
     static func transform(natural: CGSize, turn: CGAffineTransform, frame: CGSize, _ p: Placement) -> CGAffineTransform {
@@ -168,5 +216,25 @@ extension VideoProject {
         change(&c)
         guard !NSDictionary(dictionary: c.raw).isEqual(to: cuts[i].raw) else { return }
         edit { cuts[i] = c }
+    }
+}
+
+extension VideoProject {
+    private var listedTransitions: [[String: Any]] { doc["transitions"] as? [[String: Any]] ?? [] }
+    var transitions: [Transition?] { LookMath.transitions(cuts, global: listedTransitions) }
+
+    /// The boundary before the clip (`out`: behind it, for the last one); nil when it is not on the main track.
+    func boundary(_ uid: UUID, out: Bool) -> Int? {
+        cuts.filter { $0.primary && $0.outS > $0.inS }.firstIndex { $0.uid == uid }.map { out ? $0 + 1 : $0 }
+    }
+    /// Sets the transition at that side of the clip; nil is a hard cut, said out loud where the file would else have one.
+    func setTransition(_ uid: UUID, out: Bool, _ kind: TransitionKind?, seconds: Double) {
+        let side = out ? "transition_out" : "transition_in"
+        guard let i = cuts.firstIndex(where: { $0.uid == uid }), let b = boundary(uid, out: out) else { return }
+        var changed = cuts
+        changed[i].raw[side] = kind?.rawValue
+        if kind != nil { changed[i].raw["transition_duration"] = LookMath.round(seconds) }
+        else if LookMath.transitions(changed, global: listedTransitions)[b] != nil { changed[i].raw[side] = "cut" }
+        look(uid) { $0 = changed[i] }
     }
 }

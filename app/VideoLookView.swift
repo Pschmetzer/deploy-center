@@ -33,10 +33,29 @@ private struct LookInspector: View {
                 if moving { LookSlider(label: L("Zoom at the end", "Zoom am Ende"), value: ramp.to, range: 0.25...4) { v in p.look(uid) { $0.ramp = ($0.ramp.from, v) } } }
                 LookSlider(label: L("Left – right", "Links – rechts"), value: place.x, range: -1...1) { v in p.look(uid) { $0.placement.x = v } }
                 LookSlider(label: L("Up – down", "Oben – unten"), value: place.y, range: -1...1) { v in p.look(uid) { $0.placement.y = v } }
+                if let b = p.boundary(uid, out: false) {
+                    TransitionPicker(p: p, uid: uid, out: false, label: L("Transition before", "Übergang davor"), boundary: b)
+                    if p.boundary(uid, out: true) == p.transitions.count - 1 {
+                        TransitionPicker(p: p, uid: uid, out: true, label: L("Transition at the end", "Übergang am Ende"), boundary: b + 1)
+                    }
+                }
                 Button(L("Reset picture", "Bild zurücksetzen")) { p.look(uid) { $0.ramp = (1, 1); $0.placement = Placement() } }
             }
             .padding(12).frame(width: 340)
         }
+    }
+}
+
+private struct TransitionPicker: View {
+    let p: VideoProject
+    let uid: UUID, out: Bool, label: String, boundary: Int
+    var body: some View {
+        let all = p.transitions, now = all.indices.contains(boundary) ? all[boundary] : nil
+        Picker(label, selection: Binding(get: { now?.kind.rawValue ?? "" }, set: { p.setTransition(uid, out: out, TransitionKind(rawValue: $0), seconds: now?.seconds ?? 0.5) })) {
+            Text(L("Hard cut", "Harter Schnitt")).tag("")
+            ForEach(TransitionKind.allCases) { Text($0.title).tag($0.rawValue) }
+        }
+        if let now { LookSlider(label: L("Seconds", "Sekunden"), value: now.seconds, range: 0.1...2) { p.setTransition(uid, out: out, now.kind, seconds: $0) } }
     }
 }
 

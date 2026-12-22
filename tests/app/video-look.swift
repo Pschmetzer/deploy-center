@@ -16,13 +16,13 @@ import AVFoundation
     try! NSBitmapImageRep(cgImage: ctx.makeImage()!).representation(using: .png, properties: [:])!.write(to: u)
 }
 
-/// The colour at a point of the frame (fractions from the top left), as three 0 or 1.
+/// The colour at a point of the frame (fractions from the top left), as three 0 or 1, 1 from about a third up (half of a cross-fade counts).
 @MainActor private func lookPixel(_ movie: URL, at seconds: Double, _ x: Double, _ y: Double) async -> [Int] {
     let g = AVAssetImageGenerator(asset: AVURLAsset(url: movie))
     g.requestedTimeToleranceBefore = .zero; g.requestedTimeToleranceAfter = .zero
     guard let img = try? await g.image(at: CMTime(seconds: seconds, preferredTimescale: 600)).image,
           let c = NSBitmapImageRep(cgImage: img).colorAt(x: Int(x * Double(img.width - 1)), y: Int(y * Double(img.height - 1)))?.usingColorSpace(.deviceRGB) else { return [] }
-    return [c.redComponent, c.greenComponent, c.blueComponent].map { Int($0.rounded()) }
+    return [c.redComponent, c.greenComponent, c.blueComponent].map { $0 > 0.3 ? 1 : 0 }
 }
 
 @MainActor private func videoLookChecks() async {
@@ -81,4 +81,42 @@ import AVFoundation
     expect("look: OpenMontage's motion plays", motion.ramp.to, 1.22)
     motion.ramp = (1, 1)
     expect("look: and can be stopped", motion.raw["transform"] == nil, true)
+
+    // Transitions: which one counts at a boundary, and that the clips keep their times.
+    func two(_ a: [String: Any], _ b: [String: Any], _ global: [[String: Any]] = []) -> [Transition?] {
+        LookMath.transitions([VideoCut(raw: ["in_seconds": 0, "out_seconds": 2].merging(a) { $1 }), VideoCut(raw: ["in_seconds": 0, "out_seconds": 1].merging(b) { $1 })], global: global)
+    }
+    expect("look: the incoming clip's word counts", two(["transition_out": "fade"], ["transition_in": "dissolve", "transition_duration": 0.4]), [nil, Transition(kind: .cross, seconds: 0.4), nil])
+    expect("look: else the outgoing one's", two(["transition_out": "fade"], [:])[1], Transition(kind: .black, seconds: 0.5))
+    expect("look: else the list, snapped to the boundary, no longer than a clip", two([:], [:], [["type": "slide-left", "at_seconds": 1.8, "duration_seconds": 3]])[1], Transition(kind: .slide, seconds: 1))
+    expect("look: a said cut beats the list", two([:], ["transition_in": "cut"], [["type": "fade", "at_seconds": 2, "duration_seconds": 1]])[1], nil)
+
+    lookPicture(dir.appendingPathComponent("red.png"), 64, 64, red, red)
+    lookPicture(dir.appendingPathComponent("blue.png"), 64, 64, blue, blue)
+    try! Data(#"{"version":"1.0","metadata":{"resolution":"320x320"},"cuts":[{"id":"r","source":"red.png","in_seconds":0,"out_seconds":1},{"id":"b","source":"blue.png","in_seconds":0,"out_seconds":1}]}"#.utf8).write(to: file)
+    let q = VideoProject(path: file.path), second = q.cuts[1].uid
+    func mixed(_ kind: TransitionKind, _ times: [Double], _ x: Double = 0.5) async -> [[Int]] {
+        q.setTransition(second, out: false, kind, seconds: 0.8)
+        await q.rebuild()
+        let end = await q.write(to: out, .best)
+        expect("look: export with \(kind)", end, .done)
+        let item = q.player.currentItem!
+        let ok = (try? await item.videoComposition?.isValid(for: item.asset, timeRange: CMTimeRange(start: .zero, duration: item.asset.duration), validationDelegate: nil)) ?? false
+        expect("look: the instructions of \(kind) tile the cut", ok, true)
+        expect("look: \(kind) keeps the length", (item.asset.duration.seconds * 10).rounded(), 20)
+        let written = (try? await AVURLAsset(url: out).load(.duration).seconds) ?? 0
+        expect("look: and so does the export with \(kind)", (written * 10).rounded(), 20)
+        var out_: [[Int]] = []
+        for t in times { out_.append(await lookPixel(out, at: t, x, 0.5)) }
+        return out_
+    }
+    var seen = await mixed(.cross, [0.3, 1.0, 1.7])
+    expect("look: cross-fade", seen, [[1, 0, 0], [1, 0, 1], [0, 0, 1]])
+    seen = await mixed(.black, [0.3, 1.0, 1.7])
+    expect("look: through black", seen, [[1, 0, 0], [0, 0, 0], [0, 0, 1]])
+    seen = await mixed(.slide, [1.0], 0.25)
+    var other = await mixed(.slide, [1.0], 0.75)
+    expect("look: slide, halfway", seen + other, [[1, 0, 0], [0, 0, 1]])
+    q.setTransition(second, out: false, nil, seconds: 0)
+    expect("look: a hard cut again", q.cuts[1].raw["transition_in"] == nil, true)
 }

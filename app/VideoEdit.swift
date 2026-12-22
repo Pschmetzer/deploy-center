@@ -48,6 +48,7 @@ extension VideoProject {
     func follow(_ old: [VideoCut]) {
         guard old.map(\.uid) != cuts.map(\.uid) || old.map(\.length) != cuts.map(\.length) || old.map(\.inS) != cuts.map(\.inS) else { return }
         func to(_ t: Double) -> Double { (CutMath.moved(t, from: old, to: cuts) * 100).rounded() / 100 }
+        if let all = doc["transitions"] as? [[String: Any]] { doc["transitions"] = all.map { x -> [String: Any] in var y = x; y["at_seconds"] = to(num(x["at_seconds"])); return y } }
         if var audio = doc["audio"] as? [String: Any], var said = audio["narration"] as? [String: Any], let parts = said["segments"] as? [[String: Any]] {
             said["segments"] = parts.map { part -> [String: Any] in
                 var p = part

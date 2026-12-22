@@ -483,7 +483,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             let shown = CGRect(origin: .zero, size: natural).applying(pref)
             let box = shown.size
             if size == nil { size = box }
-            placed.append(LookClip(cut: c, start: t, filled: filled, end: end, video: v, natural: natural, turn: pref))
+            placed.append(LookClip(cut: c, start: t, filled: filled, end: end, video: v, has: has, still: still, natural: natural, turn: pref))
             if c.speed != 1 || still {
                 let r = CMTimeRange(start: t, duration: range.duration)
                 vt.scaleTimeRange(r, toDuration: filled - t)
@@ -518,7 +518,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         }
         // An empty track plays, but every export with one fails (clips without sound, a file that cannot be read).
         for tr in comp.tracks(withMediaType: .audio) where tr.segments.isEmpty { comp.removeTrack(tr) }
-        let vc = size.flatMap { t > .zero ? lookVideo(main: vt, clips: placed, size: $0, duration: t) : nil }
+        let vc = size.flatMap { t > .zero ? lookVideo(comp, main: vt, clips: placed, size: $0, duration: t) : nil }
         let am: AVMutableAudioMix? = mix.isEmpty ? nil : { let m = AVMutableAudioMix(); m.inputParameters = mix; return m }()
         if Task.isCancelled { return }
         self.seconds = seconds; self.files = files
