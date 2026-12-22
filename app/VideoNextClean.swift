@@ -6,15 +6,24 @@
 import SwiftUI
 
 enum SoundCleaning {
-    /// The sound of `range`, cleaned, as a new file that starts with it. False when there is no sound.
-    static func clean(_ file: URL, range: CMTimeRange, to out: URL) async throws -> Bool {
+    /// The sound of the whole file, cleaned, as a new file with the same seconds. False when there is no sound.
+    static func clean(_ file: URL, to out: URL) async throws -> Bool {
+        let asset = AVURLAsset(url: file)
+        guard let track = try await asset.loadTracks(withMediaType: .audio).first else { return false }
         let cut = FileManager.default.temporaryDirectory.appendingPathComponent("dc-cut-\(UUID().uuidString).caf")
         defer { try? FileManager.default.removeItem(at: cut) }
         let rate = 48_000.0
         guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 2, interleaved: true) else { return false }
         do {   // closed, and so whole, at the end of this block
             let writer = try AVAudioFile(forWriting: cut, settings: format.settings, commonFormat: .pcmFormatFloat32, interleaved: true)
-            guard try await SpeechAudio.read(AVURLAsset(url: file), range: range, rate: rate, channels: 2, { samples in
+            // Sound that begins late in the file begins late in the copy too.
+            var lead = Int(try await track.load(.timeRange).start.seconds * rate)
+            while lead > 0, let quiet = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4096) {
+                quiet.frameLength = AVAudioFrameCount(min(lead, 4096)); lead -= 4096
+                for b in UnsafeMutableAudioBufferListPointer(quiet.mutableAudioBufferList) { memset(b.mData, 0, Int(b.mDataByteSize)) }
+                try writer.write(from: quiet)
+            }
+            guard try await SpeechAudio.read(asset, rate: rate, channels: 2, { samples in
                 let frames = AVAudioFrameCount(samples.count / 2)
                 guard frames > 0, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames), let data = buffer.floatChannelData else { return }
                 buffer.frameLength = frames
@@ -68,27 +77,37 @@ extension VideoCut {
 }
 
 extension VideoProject {
-    private static var cleaned: [String: URL] = [:]
+    /// One cleaning of each source, for every trim of it.
+    private static var cleaned: [String: Task<URL?, Error>] = [:]
 
-    /// The sound a clip is heard with, as a file that starts with the clip; nil to take the clip's own.
-    func clipSound(_ file: URL, _ range: CMTimeRange, clean: Bool) async -> URL? {
-        guard clean else { return await levelledSound(file, range) }
+    /// The cleaned copy of all of a file's sound; nil when it has none. It goes on when the rebuild that asked
+    /// for it is cancelled by the next change: started again each time, a long file would never be done.
+    private func cleanedSound(_ file: URL) async throws -> URL? {
         let day = (try? FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
-        let key = "\(file.path)|\(day)|\(range.start.seconds)|\(range.duration.seconds)"
-        var copy = Self.cleaned[key]
-        if copy.map({ FileManager.default.fileExists(atPath: $0.path) }) != true {
-            let out = FileManager.default.temporaryDirectory.appendingPathComponent("dc-clean-\(UUID().uuidString).caf")
-            do {
-                copy = try await SoundCleaning.clean(file, range: range, to: out) ? out : nil
-                Self.cleaned[key] = copy
-            } catch {
-                try? FileManager.default.removeItem(at: out)
-                if !Task.isCancelled { note = L("The noise could not be removed: ", "Die Geräusche ließen sich nicht entfernen: ") + error.localizedDescription }
-                copy = nil
-            }
+        let key = "\(file.path)|\(day)"
+        if let made = Self.cleaned[key] {
+            let copy = try await made.value
+            if copy.map({ FileManager.default.fileExists(atPath: $0.path) }) ?? true { return copy }
         }
-        guard let copy else { return await levelledSound(file, range) }
-        return await levelledSound(copy, CMTimeRange(start: .zero, duration: range.duration)) ?? copy
+        let task = Task.detached { () -> URL? in
+            let out = FileManager.default.temporaryDirectory.appendingPathComponent("dc-clean-\(UUID().uuidString).caf")
+            do { return try await SoundCleaning.clean(file, to: out) ? out : nil }
+            catch { try? FileManager.default.removeItem(at: out); throw error }
+        }
+        Self.cleaned[key] = task
+        do { return try await task.value } catch { Self.cleaned[key] = nil; throw error }
+    }
+
+    /// The sound a clip is heard with when it is not the clip's own: a file, and the part of it to take.
+    func clipSound(_ file: URL, _ range: CMTimeRange, clean: Bool) async -> (file: URL, part: CMTimeRange)? {
+        var copy: URL?
+        if clean {
+            do { copy = try await cleanedSound(file) }
+            catch { if !Task.isCancelled { note = L("The noise could not be removed: ", "Die Geräusche ließen sich nicht entfernen: ") + error.localizedDescription } }
+        }
+        // A levelled copy starts with the clip, the cleaned one has the file's own seconds.
+        if let level = await levelledSound(copy ?? file, range) { return (level, CMTimeRange(start: .zero, duration: range.duration)) }
+        return copy.map { ($0, range) }
     }
 
     var cleansAll: Binding<Bool> {

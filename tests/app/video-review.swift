@@ -45,4 +45,31 @@ import Foundation
         p.relink(to: VideoProject.files(below: moved.deletingLastPathComponent()))
         expectSame("a file that was found again is still covered", p.covers(of: moved).count, 1)
     }
+
+    // Every trim of a clip takes from one cleaned copy of its source.
+    do {
+        let tone = dir.appendingPathComponent("tön.caf")
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2)!
+        do {
+            let file = try? AVAudioFile(forWriting: tone, settings: format.settings)
+            let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 96_000)!
+            buffer.frameLength = 96_000
+            for c in 0..<2 { for i in 0..<96_000 { buffer.floatChannelData![c][i] = sinf(Float(i) * 0.05) * 0.3 } }
+            try? file?.write(from: buffer)
+        }
+        let p = VideoProject(path: "")
+        func range(_ from: Double, _ long: Double) -> CMTimeRange { CMTimeRange(start: CMTime(seconds: from, preferredTimescale: 600), duration: CMTime(seconds: long, preferredTimescale: 600)) }
+        var first: (file: URL, part: CMTimeRange)?, second: (file: URL, part: CMTimeRange)?, done = false
+        Task { @MainActor in
+            first = await p.clipSound(tone, range(0, 1), clean: true)
+            second = await p.clipSound(tone, range(0.5, 1), clean: true)
+            done = true
+        }
+        while !done { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+        if p.note.isEmpty {   // a Mac without the isolation unit says so
+            expectSame("a trim does not clean the source again", second?.file, first?.file)
+            expectSame("and takes its own part of the copy", second?.part.start.seconds, 0.5)
+        }
+    }
 }

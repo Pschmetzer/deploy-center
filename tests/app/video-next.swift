@@ -69,16 +69,18 @@ private func squares() -> CIImage {
         let rms = ((0..<Int(buffer.frameLength)).reduce(Float(0)) { $0 + data[$1] * data[$1] } / Float(buffer.frameLength)).squareRoot()
         if rms <= 0.02 { print("cleaned rms", rms) }
         expectSame("cleaned speech is still heard", rms > 0.02, true)
-        // The app's way: a stretch of a file, cut out in stereo first.
+        // The app's way: the whole file, copied out in stereo first.
         let part = dir.appendingPathComponent("part.caf")
         var done = false, ok = false
         Task { @MainActor in
-            ok = (try? await SoundCleaning.clean(said, range: CMTimeRange(start: .zero, duration: CMTime(value: 1, timescale: 1)), to: part)) ?? false
+            ok = (try? await SoundCleaning.clean(said, to: part)) ?? false
             done = true
         }
         while !done { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
-        expectSame("a stretch is cleaned", ok, true)
-        expectSame("and is as long as the stretch", (try? AVAudioFile(forReading: part).length) ?? 0, 48_000)
+        expectSame("a whole file is cleaned", ok, true)
+        let spoken = try AVAudioFile(forReading: said), made = (try? AVAudioFile(forReading: part).length) ?? 0
+        let off = abs(Double(made) / 48_000 - Double(spoken.length) / spoken.processingFormat.sampleRate)
+        expectSame("and has the file's own seconds", off < 0.1, true)
     } catch { expectSame("cleaning works", error.localizedDescription, "") }
 }
 
