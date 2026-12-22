@@ -11,6 +11,18 @@ import SwiftUI
     /// Unknown or old figures count as free: an export must not wait for ever.
     var busy: @MainActor () -> Bool = { PerfMonitor.shared.level == .red }
 
+    /// Asks before quitting (or restarting) ends exports; true when the app may go.
+    func confirmQuit(restart: Bool = false) -> Bool {
+        guard !jobs.isEmpty else { return true }
+        NSApp.activate(ignoringOtherApps: true)
+        let a = NSAlert()
+        a.messageText = jobs.count == 1 ? L("A video export is not finished", "Ein Video-Export ist noch nicht fertig") : L("\(jobs.count) video exports are not finished", "\(jobs.count) Video-Exporte sind noch nicht fertig")
+        a.informativeText = L("If Deploy Center closes now, their files are not written.", "Wird Deploy Center jetzt beendet, werden ihre Dateien nicht geschrieben.")
+        a.addButton(withTitle: L("Keep exporting", "Weiter exportieren"))
+        a.addButton(withTitle: restart ? L("Restart anyway", "Trotzdem neu starten") : L("Quit anyway", "Trotzdem beenden"))
+        return a.runModal() == .alertSecondButtonReturn
+    }
+
     /// Runs `work` when its turn comes. It is called once even when cancelled before that, and told so.
     func add(_ name: String, _ work: @escaping @MainActor (_ cancelled: Bool) async -> Void) -> Task<Void, Never> {
         var job = Job(name: name)

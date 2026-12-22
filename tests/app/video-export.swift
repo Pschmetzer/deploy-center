@@ -99,5 +99,6 @@ import AVFoundation
     expect("export: one after another, a cancelled one is told", ran, ["two cancelled", "one", "three"])
     expect("export: the queue is empty again", queue.jobs.count, 0)
     queue.busy = { false }
+    expect("export: nothing runs, quitting asks nothing", queue.confirmQuit(), true)
     expect("export: a GIF has a longest length", GIFPlan.times(GIFPlan.longest + 1) == nil, true)
 }
