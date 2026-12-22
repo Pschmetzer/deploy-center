@@ -43,7 +43,7 @@ import AVFoundation
     let scored = await open("scored.json", ["audio": ["music": ["asset_id": "m.wav"]]])
     expect("export: sound only", await scored.writeSound(to: out("s.m4a")), ExportEnd.done)
     let kinds = try? await AVURLAsset(url: out("s.m4a")).load(.tracks).map(\.mediaType)
-    expect("export: with nothing but sound", kinds ?? [], [.audio])
+    expect("export: with nothing but sound", kinds == [AVMediaType.audio], true)
     expect("export: a cut without sound says so", await silent.writeSound(to: out("n.m4a")), ExportEnd.failed(L("This cut has no sound.", "Dieser Schnitt hat keinen Ton.")))
     expect("export: the picture", await silent.writePicture(to: out("p.png"), at: 9), ExportEnd.done)
     expect("export: as large as the frame", size(out("p.png")), CGSize(width: 1080, height: 1920))
