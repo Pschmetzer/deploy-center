@@ -149,14 +149,16 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     }
 
     /// Asks for clips and a place, writes a new edit_decisions.json there; its path, or nil.
-    static func create() async -> String? {
-        let files = pickClips()
+    static func create(_ template: VideoTemplate? = nil) async -> String? {
+        var files = pickClips()
+        if template != nil { files = VideoTemplate.ordered(files) }
         guard !files.isEmpty else { return nil }
         let p = NSSavePanel()
         p.allowedContentTypes = [.json]; p.nameFieldStringValue = "edit_decisions.json"
         p.message = L("Where to keep the cut (your videos stay where they are)", "Wo der Schnitt liegen soll (deine Videos bleiben, wo sie sind)")
         guard p.runModal() == .OK, let u = p.url else { return nil }
-        let doc: [String: Any] = ["version": "1.0", "render_runtime": "ffmpeg", "cuts": await newCuts(files).map(\.raw)]
+        let cuts = await newCuts(files)
+        let doc: [String: Any] = template?.doc(cuts) ?? ["version": "1.0", "render_runtime": "ffmpeg", "cuts": cuts.map(\.raw)]
         do { try write(doc, to: u); return u.path } catch { NSAlert(error: error).runModal(); return nil }
     }
 

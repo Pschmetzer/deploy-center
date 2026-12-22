@@ -96,4 +96,11 @@ import AVFoundation
     for n in ["six/used.mp4", "six/aside.mp4", "six/new.mp4", "six/sub/pic.png", "six/notes.txt", "six/edit_decisions-edit.mp4"] { put(n) }
     let six = put("six/edit_decisions.json", #"{"cuts":[{"source":"used.mp4"}],"metadata":{"clips_set_aside":[{"source":"aside.mp4"}]}}"#)
     expect("video files: unused clips", VideoProject.unused(VideoProject.read(six)!, at: six).map(\.lastPathComponent), ["new.mp4", "pic.png"])
+
+    // Templates
+    let named = ["b10.mp4", "outro.mp4", "b2.png", "01-hook.mp4", "weekend.mp4"].map { URL(fileURLWithPath: "/v/\($0)") }
+    expect("video files: intro first, outro last, numbers as numbers", VideoTemplate.ordered(named).map(\.lastPathComponent), ["01-hook.mp4", "b2.png", "b10.mp4", "weekend.mp4", "outro.mp4"])
+    let made = VideoTemplate.reel.doc([VideoCut(raw: ["source": "/v/a.mp4", "in_seconds": 0.0, "out_seconds": 9.0]), VideoCut(raw: ["source": "/v/b.png", "in_seconds": 0.0, "out_seconds": 3.0])])
+    expect("video files: a reel is upright", VideoProject.frame(made), CGSize(width: 1080, height: 1920))
+    expect("video files: with short clips", (made["cuts"] as! [[String: Any]]).map { $0["out_seconds"] as! Double }, [3, 2])
 }

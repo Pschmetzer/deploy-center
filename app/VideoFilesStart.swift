@@ -21,6 +21,11 @@ struct VideoStartView: View {
             HStack {
                 Button(L("New cut from videos …", "Neuer Schnitt aus Videos …")) { Task { if let path = await VideoProject.create() { show(path) } } }
                     .buttonStyle(.borderedProminent)
+                Menu(L("From a template", "Aus Vorlage")) {
+                    ForEach(VideoTemplate.allCases) { t in Button(t.name + " …") { Task { if let path = await VideoProject.create(t) { show(path) } } } }
+                }
+                .fixedSize()
+                .help(L("Clips are ordered by name: intro, hook or start first; outro, end or cta last", "Clips werden nach Namen geordnet: intro, hook oder start vorn; outro, end oder cta hinten"))
                 Button(L("Open …", "Öffnen …")) { if let path = VideoProject.pick() { show(path) } }
                 Spacer()
                 folderMenu
