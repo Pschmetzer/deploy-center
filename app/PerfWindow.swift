@@ -71,6 +71,7 @@ struct PerfWindowView: View {
     @ViewBuilder private func content(_ s: PerfStatus) -> some View {
         PerfTiles(today: today, relief: relief.records)
         PerfTodayLine(today: today)
+        PerfWaitingList()
         section(range.title) {
             PerfLevelBand(points: data.raw, domain: data.domain)
             // Always one line high, so the charts do not jump under the pointer.

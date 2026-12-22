@@ -300,6 +300,8 @@ die Lastbremse von Hand pausiert war, ist schraffiert (die letzte Pause; ältere
 Spitze zeigt, was dann lief: Stufe, Last, Swap, Speicherdruck, Checks, Bremse, Sitzungen, die größten Prozesse und Gruppen
 und was in den 5 Minuten davor und danach geschah. Der Klick nimmt den höchsten Wert in der Nähe; noch ein Klick schließt es.
 
+Warten schwere Befehle an der Bremse, zeigen Panel und Fenster sie mit Platz in der Schlange, Wartezeit, Grund und geschätzter Dauer (danach, wie lange die Bremse in den letzten 24 Stunden zu war). Ist der messende Agent älter als die App, steht das dort mit dem Weg zum Aktualisieren. „Mac entlasten“ misst 30 Sekunden nach einem Klick neu und zeigt vorher und nachher; die Liste „Nie vorschlagen“ hat Datum und Grund und fragt nach 30 Tagen, ob der Eintrag noch nötig ist.
+
 ### Das Leistungsfenster
 
 ⌥⌘P (oder der Fenster-Knopf im Panel) öffnet dieselben Verläufe in groß, dazu Kacheln für heute (Minuten gelb und rot,

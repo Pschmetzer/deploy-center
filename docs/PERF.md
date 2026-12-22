@@ -498,6 +498,11 @@ click takes the highest value close by; another click closes it.
 
 VoiceOver reads each chart's highest value, the limit and the gaps, and plays it as an audio graph.
 
+While heavy commands wait at the gate, the panel and the window list them: the place in the line, how long they have
+waited, why the gate is closed, and about how long it still takes, judged by how long it was closed in the last 24 hours.
+The command is shown up to its first option, path or assignment; a wait started by the Claude Code hook does not know it.
+When the agent is older than the app (its lines have no `adm`), the panel says so and how to update it.
+
 ### The performance window
 
 ⌥⌘P (or the window button in the panel) opens the same charts in large, with: tiles for today (minutes yellow and red,
@@ -531,4 +536,6 @@ minutes at the latest, and all when Deploy Center quits or starts again after a 
 30 minutes too, when the app is not running (`perf/relief-paused.json`, only the same process by its start time); the
 cleanup passes leave paused processes alone. `deploys perf resume` lists them, `--yes` resumes them now. A small
 history (`perf/relief-history.json`, the last 50, on this Mac only) shows what was paused or quit, when, and the load
-and free memory 3 minutes later from `perf/history.jsonl`.
+and free memory 3 minutes later from `perf/history.jsonl`. The card itself measures again 30 seconds after a click and
+shows load and free memory before and after. The "Never suggest" list shows since when an app is on it, takes a reason,
+and asks after 30 days whether it is still needed (`perf/relief-never.json`); an app never leaves the list on its own.

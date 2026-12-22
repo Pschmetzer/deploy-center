@@ -1,0 +1,2 @@
+- The performance panel lists heavy checks waiting at the gate: place in the line, reason, time waited and an estimate from the last 24 hours. It warns when the measuring agent is older than the app.
+- "Relieve the Mac" measures again 30 seconds after a click and shows before and after. "Never suggest" keeps date and reason per app and asks after 30 days whether it is still needed.
