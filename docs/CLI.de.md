@@ -778,7 +778,7 @@ die nicht live sind. Die Felder sind die aus [PROVIDERS.de.md](PROVIDERS.de.md) 
 
 Globale Optionen, vor oder nach dem Befehl: `--json` (die Antwort als JSON), `--quiet` (Fortschrittszeilen aus: nur das Ergebnis),
 `--debug` (die Aufrufe an die Plattformen als Trace, Geheimnisse maskiert), `--force "why"` (ein Deploy innerhalb eines gesperrten Fensters).
-`deploys exit-codes` gibt die Tabelle unten in Kurzform aus; `deploys exit-codes 3` erklärt einen Code und die Befehle, die ihn benutzen.
+`deploys exit-codes` gibt die Tabelle unten in Kurzform aus; `deploys exit-codes 3` erklärt einen Code und die Befehle, die ihn benutzen; `--json` gibt dasselbe als `{general, commands}` aus.
 
 `deploys config export [<file>]` schreibt die Einstellungen dieses Macs (Preise, Regeln, Budget, Fenster, Anbieter, Overrides, Vercel-
 Repos) als eine JSON-Datei, ohne Schlüssel, Journal oder Hook-URLs; `deploys config import <file> [--yes]` prüft sie (jeder Teil
