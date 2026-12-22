@@ -59,6 +59,26 @@ func suite_test_logins() {
     expect("test logins: a failure is told as it is", waitFor { await TestAccountsFlow.create(made) { _ in true } }, "the command failed (exit 3)")
     Tool.testRunner = nil
 
+    // Create all missing: suggestions are shown and written, each command is confirmed, the rest is named with its reason.
+    func open(_ p: String) -> TestAccount { TestAccount(project: p, user: nil, url: nil, state: "no-description", created: nil) }
+    let all = Calls()
+    Tool.testRunner = { args in
+        all.add(args)
+        if args.contains("suggest") { return Data(#"[{"project":"web","kind":"command","command":"npm run seed","url":"http://localhost:3001"},{"project":"blog","kind":"hint"},{"project":"far","kind":"no-checkout"}]"#.utf8) }
+        if args.contains("show") { return Data(#"{"command":"npm run seed","url":"http://localhost:3001","user":"dctest-web","dir":"/x/web","hash":"h1"}"#.utf8) }
+        return Data("made\n".utf8)
+    }
+    let every = [made, open("web"), open("blog"), open("far"), none]
+    let report = waitFor { await TestAccountsFlow.createMissing(every, accept: { _, _ in true }, confirm: { _ in true }) }
+    expect("test logins: create all makes, suggests, writes, confirms, makes", all.all.joined(separator: "|"),
+           "logins test create api|logins test suggest --all --json|logins test init web|logins test show web --json|logins test approve web --yes --hash h1|logins test create web")
+    expect("test logins: create all names what cannot be made", report.split(separator: "\n").suffix(2).map { String($0.split(separator: " ").last ?? "") }, ["blog", "far"])
+    let mark = all.all.count
+    _ = waitFor { await TestAccountsFlow.createMissing([open("web")], accept: { _, _ in false }, confirm: { _ in true }) }
+    _ = waitFor { await TestAccountsFlow.createMissing([open("web")], accept: { _, _ in true }, confirm: { _ in false }) }
+    expect("test logins: create all runs nothing without both yeses", all.all.dropFirst(mark).contains { $0.contains("approve") || $0.contains("create") }, false)
+    Tool.testRunner = nil
+
     // The connection to the automatic sign-in: only an https test address, a copy as an ordinary login, nothing switched on.
     let https = TestAccount(project: "shop", user: "dctest-shop", url: "https://staging.shop.example.com", state: "ready", created: nil)
     let local = TestAccount(project: "api", user: "dctest-api", url: "http://localhost:3000", state: "ready", created: nil)
