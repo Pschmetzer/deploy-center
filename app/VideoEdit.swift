@@ -20,7 +20,7 @@ enum CutMath {
             let s = c.inS + (t - at) * c.speed
             if let own = new.first(where: { $0.uid == c.uid }) {
                 // The same clip, or the half a split made of it.
-                let parts = [own] + new.filter { !known.contains($0.uid) && $0.source == c.source }
+                let parts = [own] + new.filter { !known.contains($0.uid) && $0.source == c.source }.reversed()
                 if let n = parts.first(where: { $0.inS <= s && s < $0.outS }), let x = starts[n.uid] { return x + (s - n.inS) / n.speed }
                 return (starts[own.uid] ?? 0) + min(max(0, s - own.inS) / own.speed, own.length)
             }
@@ -171,6 +171,9 @@ struct ClipActions: View {
         Button(L("Duplicate", "Duplizieren")) { p.duplicate(clip.uid) }
         Button(L("Copy", "Kopieren")) { p.copy(clip.uid) }
         Button(L("Replace …", "Austauschen …")) { if let f = VideoProject.pickClips().first { Task { await p.replace(clip.uid, with: f) } } }
+        if let u = p.resolve(clip.source), !VideoProject.isStill(u) {
+            Button(L("Source preview …", "Quelle ansehen …")) { p.peek = SourcePeek(source: clip.source, file: u, from: clip.inS, to: clip.outS, after: clip.uid) }
+        }
         if clip.primary { Button(L("Sound …", "Ton …")) { p.soundClip = clip.uid } }
         Button(L("Set aside", "Beiseitelegen")) { p.setAside(clip.uid) }
         Button(L("Picture …", "Bild …")) { p.looking = clip.uid }

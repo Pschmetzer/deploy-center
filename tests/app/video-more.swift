@@ -8,6 +8,7 @@ import AVFoundation
     try! FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: dir) }
     moreSelection(dir)
+    moreInsert(dir)
 }
 
 @MainActor private func moreCut(_ dir: URL, _ ids: [String]) -> VideoProject {
@@ -49,4 +50,23 @@ import AVFoundation
     p.remove([u[0], u[1], u[2]])
     expect("delete all", p.cuts.map(\.id), ["a-2", "c-2", "d", "a-3", "c-3"])
     board.releaseGlobally()
+}
+
+@MainActor private func moreInsert(_ dir: URL) {
+    let p = moreCut(dir, ["a", "b"])
+    p.insertPart("x.mp4", from: 1, to: 2.5, at: 2)
+    expect("splits around it", p.cuts.map(\.id), ["a", "x", "a-b", "b"])
+    expect("in and out", p.cuts.map { [$0.inS, $0.outS] }, [[0, 2], [1, 2.5], [2, 4], [0, 4]])
+    p.insertPart("x.mp4", from: 0, to: 1, at: 4 + 1.5)
+    expect("at a boundary nothing is split", p.cuts.map(\.id), ["a", "x", "a-b", "x-2", "b"])
+    p.insertPart("y.mp4", from: 0, to: 1, at: 99)
+    expect("behind the end", p.cuts.last?.id, "y")
+    p.insertPart("z.mp4", from: 0, to: 1, after: p.cuts[0].uid)
+    expect("behind a clip", p.cuts[1].id, "z")
+
+    // A part of the same file put into a clip does not take that clip's marker.
+    let q = moreCut(dir, ["a"])
+    q.addMarker(at: 3)
+    q.insertPart("a.mp4", from: 2.5, to: 3.5, at: 2)
+    expect("marker stays with what it lay over", q.markers.map(\.at), [4])
 }

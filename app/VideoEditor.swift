@@ -60,6 +60,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     var deleteKey: (() -> Void)?
     /// The clips chosen together (VideoMoreSelect.swift).
     @Published var picked: Set<UUID> = []
+    /// The source being looked at (VideoMoreSource.swift).
+    @Published var peek: SourcePeek?
     let player: AVPlayer
     let clock: PlayClock
     /// The file behind each source and how many seconds it has, noted while the preview is built.
@@ -387,11 +389,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     /// Splits the cut under the playhead in two at that point.
     func split(at now: Double) {
         guard let (i, at) = cut(at: now) else { return }
-        var a = cuts[i], b = VideoCut(raw: cuts[i].raw)   // a uid of its own: the list and timeline tell cuts apart by it
-        a.outS = at; b.inS = at
-        LookMath.parted(&a, &b)
-        a.raw["fade_out_seconds"] = nil; b.raw["fade_in_seconds"] = nil
-        b.raw["id"] = Self.freeID(a.id + "-b", Set(cuts.map(\.id)))
+        let (a, b) = Self.halves(cuts[i], at: at, taken: Set(cuts.map(\.id)))
         edit { cuts.replaceSubrange(i...i, with: [a, b]) }
     }
     /// Drops what is before (`start`) or after the playhead from the cut under it.
@@ -592,7 +590,7 @@ struct VideoEditorView: View {
         .modifier(SpeechPanel(p: p))
         .navigationTitle(Demo.mask(p.url.deletingLastPathComponent().lastPathComponent) + " – " + p.url.lastPathComponent + (p.dirty ? " •" : ""))
         .toolbar {
-            Button(L("Add clips …", "Clips hinzufügen …")) { let f = VideoProject.pickClips(); if !f.isEmpty { Task { await p.add(f, after: selected) } } }
+            Button(L("Add clips …", "Clips hinzufügen …")) { p.addPicked(VideoProject.pickClips(), after: selected) }
             Button(L("Reload", "Neu laden")) { p.reload() }
             VideoFilesMenu(p: p, sheet: $filesSheet)
             Button(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([p.url]) }
@@ -605,6 +603,7 @@ struct VideoEditorView: View {
             Task { await p.add(clips, after: selected) }
             return true
         }
+        .sheet(item: $p.peek) { SourceSheet(p: p, peek: $0) }
         .sheet(item: $filesSheet) { VideoFilesSheetView(p: p, sheet: $0, selected: selected) }
         .background(EditorKeys(window: { p.window = $0 }) { p.key($0, selected: selected) })
         .task(id: p.version) { await p.rebuild() }
@@ -706,7 +705,7 @@ struct VideoEditorButton: View {
 }
 
 /// AppKit's player view. SwiftUI's VideoPlayer (the _AVKit_SwiftUI overlay) aborts at launch in this build.
-private struct PlayerView: NSViewRepresentable {
+struct PlayerView: NSViewRepresentable {
     let player: AVPlayer
     func makeNSView(context: Context) -> AVPlayerView { let v = AVPlayerView(); v.player = player; v.controlsStyle = .floating; v.showsFullScreenToggleButton = true; return v }
     func updateNSView(_ v: AVPlayerView, context: Context) { v.player = player }
