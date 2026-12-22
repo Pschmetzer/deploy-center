@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # lib/export.sh — `deploys export`: the journal and the Vercel costs as CSV or JSON, with a fixed schema.
 #
-#   deploys export [--format csv|json] [--what journal|costs|all] [--days 30] [--project <name>] [--out <file|dir>]
+#   deploys export [--format csv|json] [--what journal|costs|all] [--days 30] [--project <name>] [--platform <p>] [--result <r>] [--out <file|dir>]
 #
 # Schema (docs/CLI.md, "export"; these columns never change order, new ones are only added at the end):
 #   journal  at, platform, name, result, detail            (UTC, as the journal writes them; detail is masked)
@@ -10,7 +10,7 @@
 # front, so a spreadsheet does not read it as a formula. --out writes the file with mode 0600 (a temp file in the
 # same folder, then moved); for --what all with csv, --out is a folder that gets journal.csv and costs.csv.
 # Costs are optional: when Vercel is off or its billing cannot be read, costs is null with a reason (json) or has
-# no rows (csv), never a failure. --project narrows the journal only (billing is per team). Read-only: the
+# no rows (csv), never a failure. --project, --platform and --result narrow the journal only (billing is per team). Read-only: the
 # journal is read, `deploys costs` is asked for, nothing else. Sourced by deploys after lib/insights.sh.
 
 # export_journal_json <now> <days> <project>: stdin is the journal; a JSON array of rows, details not yet masked.
@@ -61,15 +61,17 @@ export_write() {
 }
 
 export_main() {
-  local fmt=csv what=journal days=30 project="" out="" jf now rows costs jcsv ccsv
+  local fmt=csv what=journal days=30 project="" platform="" result="" out="" jf now rows costs jcsv ccsv
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --format) case "${2:-}" in csv|json) fmt="$2" ;; *) die_usage "--format takes csv or json" ;; esac; shift ;;
       --what) case "${2:-}" in journal|costs|all) what="$2" ;; *) die_usage "--what takes journal, costs or all" ;; esac; shift ;;
       --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
       --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
+      --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform name (deploys providers)"; platform="$2"; shift ;;
+      --result) [ -n "${2:-}" ] || die_usage "--result takes a result, for example failed or ready"; result="$2"; shift ;;
       --out) [ -n "${2:-}" ] || die_usage "--out takes a file (a folder for --what all with csv)"; out="$2"; shift ;;
-      *) die "Unknown option $1. Usage: deploys export [--format csv|json] [--what journal|costs|all] [--days 30] [--project <name>] [--out <file>]" ;;
+      *) die "Unknown option $1. Usage: deploys export [--format csv|json] [--what journal|costs|all] [--days 30] [--project <name>] [--platform <p>] [--result <r>] [--out <file>]" ;;
     esac
     shift
   done
@@ -80,6 +82,9 @@ export_main() {
   if [ "$what" != costs ]; then
     if [ -s "$jf" ]; then rows="$(export_journal_json "$now" "$days" "$project" < "$jf" | export_mask_details)" || die "perl is missing, so secrets in the journal cannot be masked; nothing is exported."
     else rows="$(export_journal_json "$now" "$days" "$project" </dev/null)"; fi
+  fi
+  if [ -n "$platform$result" ]; then   # after the masking: the rows are plain strings here
+    rows="$(jq -c --arg p "$platform" --arg r "$result" 'map(select(($p == "" or .platform == $p) and ($r == "" or .result == $r)))' <<<"$rows")"
   fi
   [ "$what" = journal ] || costs="$(export_costs_json "$days")"
   if [ "$fmt" = json ]; then
