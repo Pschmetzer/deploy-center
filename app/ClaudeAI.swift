@@ -62,6 +62,17 @@ enum ClaudeAI {
         try? await Tool.json(["ai", "status"], as: ClaudeAIStatus.self, timeout: 15)
     }
 
+    @MainActor private static var keyCheck: (at: Date, task: Task<Bool, Never>)?
+    /// Is a key saved? Every row's menu asks at once (the app became active): one `deploys ai status` answers them all.
+    @MainActor static func hasKey(ask: @escaping () async -> Bool = { await status()?.key ?? false }) async -> Bool {
+        if let k = keyCheck, Date().timeIntervalSince(k.at) < 5 { return await k.task.value }
+        let task = Task { await ask() }
+        keyCheck = (Date(), task)
+        return await task.value
+    }
+    /// The key was saved or deleted: the next look asks again.
+    @MainActor static func forgetKeyCheck() { keyCheck = nil }
+
     enum Ask: Identifiable, Equatable {
         case explain, notes(String), ship
         var id: String { switch self { case .explain: return "explain"; case .notes(let l): return "notes-\(l)"; case .ship: return "ship" } }
@@ -245,7 +256,7 @@ struct ClaudeAISettings: View {
     private func reload() async {
         let had = status?.key
         status = await ClaudeAI.status()
-        if status?.key != had { ClaudeAI.forgetAnswers(); NotificationCenter.default.post(name: ClaudeAI.keyChanged, object: nil) }
+        if status?.key != had { ClaudeAI.forgetAnswers(); ClaudeAI.forgetKeyCheck(); NotificationCenter.default.post(name: ClaudeAI.keyChanged, object: nil) }
     }
 
     private func saveKey() async {
@@ -374,13 +385,13 @@ struct ClaudeMenu: View {
                 }
             }
         }
-        .task(id: enabled) { if enabled { hasKey = await ClaudeAI.status()?.key ?? false } }
+        .task(id: enabled) { if enabled { hasKey = await ClaudeAI.hasKey() } }
         // A key saved in Settings, or set in Terminal while the app was in the background.
         .onReceive(NotificationCenter.default.publisher(for: ClaudeAI.keyChanged)) { _ in
-            Task { if enabled { hasKey = await ClaudeAI.status()?.key ?? false } }
+            Task { if enabled { hasKey = await ClaudeAI.hasKey() } }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            Task { if enabled && !hasKey { hasKey = await ClaudeAI.status()?.key ?? false } }
+            Task { if enabled && !hasKey { hasKey = await ClaudeAI.hasKey() } }
         }
     }
 }

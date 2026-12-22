@@ -5,12 +5,13 @@ import SwiftUI
 
 struct DeployWindowSettings: View {
     @AppStorage(WindowReminder.key) private var remind = false
-    @State private var config = DeployWindowConfig.load()
-    @State private var saved = DeployWindowConfig.load()
+    // Read from the file in onAppear below, not on every init of the view.
+    @State private var config = DeployWindowConfig()
+    @State private var saved = DeployWindowConfig()
     @State private var error: String?
     @State private var done = false
     /// window.json's "tz" (one for all times, as `deploys window` reads it); "" is this Mac's.
-    @State private var zone = DeployWindowSettings.zone(in: try? Data(contentsOf: DeployWindowConfig.url))
+    @State private var zone = DeployWindowSettings.zone(in: nil)
 
     static func zone(in data: Data?) -> String {
         let root = data.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }

@@ -37,6 +37,7 @@ suite_core_c()
     suite_round15_a11y()
     suite_today()
     suite_cooling()
+    suite_mac_mainthread()
     suite_relief()
     suite_core_d1()
 suite_ideen33_tasks()
@@ -346,6 +347,10 @@ suite_ideen33_autopilot()
     suite_row_hints()
     suite_keep_awake_lid()
     suite_perf_stats()
+    suite_perf_marks()
+    suite_perf_health()
+    suite_perf_queue()
+    suite_perf_replay()
 }
 
 if fails == 0 { print("All app tests passed.") } else { print("\(fails) failed."); exit(1) }

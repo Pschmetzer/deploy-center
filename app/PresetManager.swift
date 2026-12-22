@@ -240,7 +240,7 @@ struct PresetManagerView: View {
     @State private var ready: [TaskTemplates.Ready] = []
     @State private var rowFilter: PresetRowFilter = .all
     @State private var sendMany = false
-    @State private var stored: [TaskPreset]? = (try? JSONDecoder().decode([TaskPreset].self, from: UserDefaults.standard.data(forKey: "taskPresets") ?? Data()))
+    @State private var stored: [TaskPreset]?
 
     private var blocks: [TaskBlock] { status?.blocks ?? [] }
     private var tasks: [ScheduledTask] { status?.tasks ?? [] }
@@ -268,7 +268,10 @@ struct PresetManagerView: View {
         }
         .padding(14)
         .frame(minWidth: 720, minHeight: 480)
-        .task { await reload(); await loadRepos() }
+        .task {
+            stored = try? JSONDecoder().decode([TaskPreset].self, from: UserDefaults.standard.data(forKey: "taskPresets") ?? Data())
+            await reload(); await loadRepos()
+        }
         .sheet(item: $editPreset) { p in
             PresetEditor(preset: p, blocks: blocks) { saved, delete in
                 editPreset = nil

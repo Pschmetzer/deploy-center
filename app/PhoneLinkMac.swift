@@ -171,13 +171,13 @@ struct PhoneLinkSettings: View {
     @ObservedObject private var link = PhoneLinkModel.shared
     @AppStorage("phoneLink") private var on = false
     @State private var vercel = ""
-    @State private var hasVercel = MacSecret.get(PhoneLinkModel.vercelPhoneKey) != nil
+    @State private var hasVercel = false
     /// The token just removed, so the click can be taken back while this pane is open.
     @State private var removedVercel: String?
     @State private var qr = false
     @AppStorage(PhoneLinkModel.githubKey) private var shareGitHub = false
     @State private var github = ""
-    @State private var hasGitHub = MacSecret.get(PhoneLinkModel.githubOwnKey) != nil
+    @State private var hasGitHub = false
     /// The keychain refused the last token: "saved" would be the old one (IDEEN-11 217).
     @State private var keychainFailed = false
     /// Switched back off by us (nothing to hand over): the change must not run "turn off" and clear the reason.
@@ -291,6 +291,11 @@ struct PhoneLinkSettings: View {
                    "Die iPhone-App bekommt die Schlüssel dieses Macs: das Vercel-Token oben, den Render-Key und ein GitHub-Token: das oben gesicherte Nur-Lese-Token oder, wenn eingeschaltet, das der gh-CLI (es darf viel). Mit dem iCloud-Schlüsselbund kommen sie auf jedes Gerät mit deiner Apple-ID, Ende-zu-Ende-verschlüsselt; es gibt keinen Server von uns. Ausschalten entfernt sie dort auch, nicht aber per QR-Code übernommene Schlüssel: die bleiben gültig, bis du das Token selbst ersetzt (neues Vercel-Token, neuer Render-Key)."))
         }
         .sheet(isPresented: $qr) { PhoneQRSheet() }
+        // The keychain is asked when the pane appears, not on every redraw of the settings.
+        .onAppear {
+            hasVercel = MacSecret.get(PhoneLinkModel.vercelPhoneKey) != nil
+            hasGitHub = MacSecret.get(PhoneLinkModel.githubOwnKey) != nil
+        }
     }
 
     private func setVercel(_ token: String, undo: String?) {
