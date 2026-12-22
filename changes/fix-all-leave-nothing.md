@@ -1,0 +1,1 @@
+- Fix all no longer leaves findings lying around: what Claude skips gets a second pass in the same run with the decision made for it, and a key-like string in one file no longer blocks the other fixes of its group. What is still skipped afterwards really needs you, with the reason.
