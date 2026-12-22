@@ -283,9 +283,11 @@ private struct ClipPictures: View {
         try? await Task.sleep(for: .milliseconds(150))   // the zoom slider passes many widths
         if Task.isCancelled { return }
         let n = count
-        if VideoProject.isStill(file) {
-            let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 160]
-            let img = CGImageSourceCreateWithURL(file as CFURL, nil).flatMap { CGImageSourceCreateThumbnailAtIndex($0, 0, opts as CFDictionary) }
+        if VideoProject.isStill(file) {   // decoded off the main thread: a large photo takes a while
+            let img = await Task.detached { [file] in
+                let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 160]
+                return CGImageSourceCreateWithURL(file as CFURL, nil).flatMap { CGImageSourceCreateThumbnailAtIndex($0, 0, opts as CFDictionary) }
+            }.value
             shown = Array(repeating: img, count: n)
             return
         }
