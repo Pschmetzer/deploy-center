@@ -1,0 +1,1 @@
+- Mac app: less work on the main thread (quitting apps no longer waits for `ps`, automatic PDF reports read the journal in the background, settings read their files and the keychain only when opened), one key check for all row menus, journal notes are masked like the details, and VoiceOver reads a guard action or autofix handover as one row.
