@@ -1,0 +1,1 @@
+- Video editor: the export asks for the quality (best, smaller as HEVC, 720p to send) and shows the largest size to expect. While it runs you see how far it is and the time left, and can cancel it; the old file stays until the new one is whole. A notification tells you when it is done and Deploy Center is not in front.

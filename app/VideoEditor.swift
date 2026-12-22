@@ -1,7 +1,7 @@
 // Deploy Center — a small video editor for cuts made by OpenMontage. It reads the `edit_decisions.json`
 // that OpenMontage writes (cuts with source, in, out, speed; narration; music; subtitles), plays the cut
 // with AVFoundation and lets you add clips and stills, trim, split, reorder, duplicate, delete, pick the format
-// and the music; every step can be undone. The timeline is in VideoTimeline.swift. Save writes the same file back (every other field kept, the first original kept as .bak), so Claude or OpenMontage can
+// and the music; every step can be undone. The timeline is in VideoTimeline.swift, the export in VideoExport.swift. Save writes the same file back (every other field kept, the first original kept as .bak), so Claude or OpenMontage can
 // render it again; Export writes an MP4 of the preview. Opened by deploycenter://video?path=…, or by the
 // “Video” button, the View menu and the menu bar, which show a start page: new cut, open, recent cuts.
 
@@ -31,7 +31,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     @Published var cuts: [VideoCut] = []
     @Published var musicVolume: Double = 1
     @Published var dirty = false
-    @Published var note = ""
+    @Published var note = "" { didSet { exported = nil } }
     /// Sources the preview shows black, kept apart from `note` so a new preview does not wipe a message.
     @Published private(set) var missing: [String] = []
     /// The file as last read or written; Save asks when Claude or OpenMontage changed it since.
@@ -40,7 +40,11 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     @Published private(set) var readable = false
     /// Counts up with every change of the cut; the window rebuilds the preview for it.
     @Published private(set) var version = 0
-    @Published var exporting = false
+    /// The running export (VideoExport.swift): how far, since when, its task for Cancel; and the last file written.
+    @Published var progress: Double?
+    var exportStart = Date()
+    var exportTask: Task<Void, Never>?
+    var exported: URL?
     let player: AVPlayer
     let clock: PlayClock
     /// The file behind each source and how many seconds it has, noted while the preview is built.
@@ -48,7 +52,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     private(set) var seconds: [String: Double] = [:]
     private var doc: [String: Any] = [:]
     private var assets: [String: String] = [:]
-    private var built: (AVComposition, AVVideoComposition?, AVAudioMix?)?
+    private(set) var built: (AVComposition, AVVideoComposition?, AVAudioMix?)?
     /// The version `built` shows; an export waits until it is the current one.
     @Published private var builtVersion = -1
     var ready: Bool { builtVersion == version }
@@ -509,38 +513,6 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             note = L("Saved. Ask Claude to render it again with OpenMontage.", "Gespeichert. Claude kann es jetzt mit OpenMontage neu rendern.")
         } catch { note = error.localizedDescription }
     }
-
-    func export() {
-        guard let (comp, vc, am) = built else { return }
-        let p = NSSavePanel()
-        p.allowedContentTypes = [.mpeg4Movie]
-        p.directoryURL = url.deletingLastPathComponent()
-        p.nameFieldStringValue = url.deletingPathExtension().lastPathComponent + "-edit.mp4"
-        guard p.runModal() == .OK, let out = p.url, let s = AVAssetExportSession(asset: comp, presetName: AVAssetExportPresetHighestQuality) else { return }
-        // Never over a clip or the music the cut is made of: they are read while it is written.
-        let used = (cuts.map(\.source) + [music?["asset_id"] as? String ?? ""]).compactMap { resolve($0)?.resolvingSymlinksInPath().path }
-        guard !used.contains(out.resolvingSymlinksInPath().path) else {
-            note = L("\(out.lastPathComponent) is part of this cut. Pick another name.", "\(out.lastPathComponent) gehört zu diesem Schnitt. Bitte einen anderen Namen wählen."); return
-        }
-        s.videoComposition = vc
-        s.audioMix = am
-        exporting = true
-        let awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Video export")
-        note = L("Exporting …", "Exportiere …")
-        Task {
-            // Written beside the target first: a failed export leaves the old file as it was.
-            let tmp = out.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString)-export.mp4")
-            do {
-                try await s.export(to: tmp, as: .mp4)
-                if FileManager.default.fileExists(atPath: out.path) { _ = try FileManager.default.replaceItemAt(out, withItemAt: tmp) }
-                else { try FileManager.default.moveItem(at: tmp, to: out) }
-                note = L("Exported: ", "Exportiert: ") + out.lastPathComponent
-                NSWorkspace.shared.activateFileViewerSelecting([out])
-            } catch { try? FileManager.default.removeItem(at: tmp); note = error.localizedDescription }
-            exporting = false
-            ProcessInfo.processInfo.endActivity(awake)
-        }
-    }
 }
 
 struct VideoEditorView: View {
@@ -572,7 +544,7 @@ struct VideoEditorView: View {
             .frame(minHeight: 130)
             .onDeleteCommand { if let s = selected { p.remove(s) } }
             if !p.missing.isEmpty { Text(L("Not found (shown black): ", "Nicht gefunden (schwarz): ") + p.missing.joined(separator: ", ")).font(.callout).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8) }
-            if !p.note.isEmpty { Text(p.note).font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(8) }
+            ExportBar(p: p)
         }
         .frame(minWidth: 820, minHeight: 640)
         .navigationTitle(p.url.deletingLastPathComponent().lastPathComponent + " – " + p.url.lastPathComponent + (p.dirty ? " •" : ""))
@@ -580,7 +552,7 @@ struct VideoEditorView: View {
             Button(L("Add clips …", "Clips hinzufügen …")) { let f = VideoProject.pickClips(); if !f.isEmpty { Task { await p.add(f, after: selected) } } }
             Button(L("Reload", "Neu laden")) { p.reload() }
             Button(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([p.url]) }
-            Button(L("Export MP4 …", "MP4 exportieren …")) { p.export() }.disabled(p.exporting || p.cuts.isEmpty || !p.ready)
+            Button(L("Export MP4 …", "MP4 exportieren …")) { p.export() }.disabled(p.exportTask != nil || p.cuts.isEmpty || !p.ready)
             Button(L("Save", "Sichern")) { p.save() }.keyboardShortcut("s").disabled(!p.dirty || !p.readable)
         }
         .dropDestination(for: URL.self) { files, _ in

@@ -76,6 +76,21 @@ import AVFoundation
     await p.rebuild()
     expect("video: an out point behind the end is no missing file", p.missing, [])
     expect("video: the clip keeps its own length", ((p.player.currentItem?.asset.duration.seconds ?? 0) * 10).rounded(), 10.0)
+    // The export, from that short movie.
+    let mp4 = dir.appendingPathComponent("out.mp4")
+    try! Data("old".utf8).write(to: mp4)
+    let stopped = Task { @MainActor in await p.write(to: mp4, .best) }
+    stopped.cancel()
+    expect("video: a cancelled export is no failure", await stopped.value, .cancelled)
+    expect("video: and leaves the old file", (try? String(contentsOf: mp4, encoding: .utf8)) ?? "", "old")
+    expect("video: export", await p.write(to: mp4, .small), .done)
+    let side = try? await AVURLAsset(url: mp4).loadTracks(withMediaType: .video).first?.load(.naturalSize)
+    expect("video: 720p keeps the portrait frame", side ?? .zero, CGSize(width: 720, height: 1280))
+    expect("video: no export runs any more", p.progress == nil, true)
+    expect("video: a place that is not there fails", { if case .failed = $0 { true } else { false } }(await p.write(to: dir.appendingPathComponent("no/x.mp4"), .best)), true)
+    expect("video: the time left", VideoProject.timeLeft(fraction: 0.25, elapsed: 4) ?? "", L("about 12 s left", "noch etwa 12 s"))
+    expect("video: the time left in minutes", VideoProject.timeLeft(fraction: 0.1, elapsed: 20) ?? "", L("about 3 min left", "noch etwa 3 min"))
+    expect("video: no guess from nothing", VideoProject.timeLeft(fraction: 0.01, elapsed: 9) == nil, true)
     undo.undo()
 
     p.musicVolume = 0.25
