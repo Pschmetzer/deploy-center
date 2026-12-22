@@ -55,8 +55,10 @@ extension VideoProject {
     /// The video composition for the clips on the main track `main`.
     func lookVideo(main: AVMutableCompositionTrack, clips: [LookClip], size: CGSize, duration: CMTime) -> AVMutableVideoComposition {
         let layers = clips.map { c -> LookLayer in
-            let t = LookMath.transform(natural: c.natural, turn: c.turn, frame: size, c.cut.placement)
-            return LookLayer(track: main.trackID, start: c.start, end: c.filled) { _ in (t, 1) }
+            let from = c.start.seconds, long = max(0.001, (c.end - c.start).seconds)
+            return LookLayer(track: main.trackID, start: c.start, end: c.filled) { t in
+                (LookMath.transform(natural: c.natural, turn: c.turn, frame: size, c.cut.placement(at: (t - from) / long)), 1)
+            }
         }
         return LookRender.composition(layers, size: size, duration: duration)
     }

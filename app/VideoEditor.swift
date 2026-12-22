@@ -99,7 +99,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     /// The file as Save writes it.
     private var whole: [String: Any] {
         var o = doc
-        o["cuts"] = cuts.map(\.raw)
+        LookStore.pack(cuts, into: &o)
         guard var m = music, musicVolume != (m["volume"] as? NSNumber)?.doubleValue ?? 1 else { return o }
         m["volume"] = musicVolume
         if o["music"] != nil, (o["audio"] as? [String: Any])?["music"] == nil { o["music"] = m; return o }
@@ -324,7 +324,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         }
         readable = true; onDisk = d; note = ""
         doc = o; saved = o
-        cuts = (o["cuts"] as? [[String: Any]] ?? []).map { VideoCut(raw: $0) }
+        cuts = LookStore.unpack(&doc)
         musicVolume = (music?["volume"] as? NSNumber)?.doubleValue ?? 1
         assets = [:]
         for dir in [url.deletingLastPathComponent(), url.deletingLastPathComponent().deletingLastPathComponent()] {

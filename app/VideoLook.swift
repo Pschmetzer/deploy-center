@@ -71,6 +71,71 @@ extension VideoCut {
     }
 }
 
+extension VideoCut {
+    /// What OpenMontage's schema has no field for.
+    var extra: [String: Any] {
+        get { raw["look"] as? [String: Any] ?? [:] }
+        set { raw["look"] = newValue.isEmpty ? nil : newValue }
+    }
+    private var motion: String { (raw["transform"] as? [String: Any])?["animation"] as? String ?? "" }
+    /// How large at the start and the end. Without `zoom_end` the motions of OpenMontage's renderer count, as large as it makes them.
+    var ramp: (from: Double, to: Double) {
+        get {
+            let z = placement.zoom
+            if let e = extra["zoom_end"] as? NSNumber { return (z, e.doubleValue) }
+            switch motion {
+            case "zoom-in": return (z, z * 1.18)
+            case "zoom-out": return (z * 1.18, z)
+            case "ken-burns", "ken-burns-slow-zoom": return (z, z * 1.22)
+            default: return (z, z)
+            }
+        }
+        set {
+            let zooms = ["zoom-in", "zoom-out", "ken-burns", "ken-burns-slow-zoom"].contains(motion), moving = abs(newValue.to - newValue.from) >= 0.001
+            placement.zoom = newValue.from
+            var t = raw["transform"] as? [String: Any] ?? [:]
+            if moving { t["animation"] = newValue.to > newValue.from ? "zoom-in" : "zoom-out" } else if zooms { t["animation"] = nil }
+            raw["transform"] = t.isEmpty ? nil : t
+            extra["zoom_end"] = moving ? LookMath.round(newValue.to) : nil
+        }
+    }
+    /// The placement when `progress` (0 to 1) of the clip has passed.
+    func placement(at progress: Double) -> Placement {
+        var p = placement
+        let r = ramp
+        p.zoom = r.from + (r.to - r.from) * min(1, max(0, progress))
+        return p
+    }
+}
+
+/// Moves `look` between the cuts in memory and `metadata.look` in the file.
+enum LookStore {
+    static func unpack(_ doc: inout [String: Any]) -> [VideoCut] {
+        var meta = doc["metadata"] as? [String: Any]
+        var kept = meta?["look"] as? [String: Any] ?? [:]
+        let cuts = (doc["cuts"] as? [[String: Any]] ?? []).map { raw -> VideoCut in
+            var c = VideoCut(raw: raw)
+            if let l = kept[c.id] as? [String: Any] { c.extra = l }
+            return c
+        }
+        for c in cuts { kept[c.id] = nil }
+        if meta?["look"] != nil { meta?["look"] = kept.isEmpty ? nil : kept; doc["metadata"] = meta }
+        return cuts
+    }
+    static func pack(_ cuts: [VideoCut], into doc: inout [String: Any]) {
+        var meta = doc["metadata"] as? [String: Any] ?? [:]
+        var all = meta["look"] as? [String: Any] ?? [:]
+        // Also the cuts of the last Save: one deleted since leaves nothing behind.
+        for id in (doc["cuts"] as? [[String: Any]] ?? []).compactMap({ $0["id"] as? String }) + cuts.map(\.id) { all[id] = nil }
+        for c in cuts where !c.extra.isEmpty { all[c.id] = c.extra }
+        if meta["look"] != nil || !all.isEmpty {
+            meta["look"] = all.isEmpty ? nil : all
+            doc["metadata"] = meta.isEmpty ? nil : meta
+        }
+        doc["cuts"] = cuts.map { c in var raw = c.raw; raw["look"] = nil; return raw }
+    }
+}
+
 extension VideoProject {
     /// One change of a clip's look, one step for ⌘Z; nothing when it changes nothing.
     func look(_ uid: UUID, _ change: (inout VideoCut) -> Void) {

@@ -60,4 +60,22 @@ import AVFoundation
     end = await export()
     left = await lookPixel(out, at: 0.5, 0.25, 0.5); right = await lookPixel(out, at: 0.5, 0.75, 0.5)
     expect("look: moved right by half a frame", [left, right], [[0, 0, 0], [1, 0, 0]])
+
+    // Slow zoom: fitted the picture leaves the top black, at twice the size it covers it.
+    p.look(p.cuts[0].uid) { $0.placement = Placement(fit: true); $0.ramp = (1, 2) }
+    expect("look: a ramp is a motion OpenMontage knows", (p.cuts[0].raw["transform"] as? [String: Any])?["animation"] as? String, "zoom-in")
+    end = await export()
+    left = await lookPixel(out, at: 0.02, 0.25, 0.1); right = await lookPixel(out, at: 0.95, 0.25, 0.1)
+    expect("look: the picture grows", [left, right], [[0, 0, 0], [1, 0, 0]])
+    p.save()
+    let kept = (try? JSONSerialization.jsonObject(with: Data(contentsOf: file))) as? [String: Any] ?? [:]
+    expect("look: no new key in the cut", (kept["cuts"] as? [[String: Any]])?[0]["look"] == nil, true)
+    expect("look: the end zoom is in metadata", (((kept["metadata"] as? [String: Any])?["look"] as? [String: Any])?["w"] as? [String: Any])?["zoom_end"] as? Double, 2.0)
+    let again = VideoProject(path: file.path)
+    expect("look: and comes back", again.cuts[0].ramp.to, 2.0)
+    expect("look: reading changes nothing", again.dirty, false)
+    var motion = VideoCut(raw: ["transform": ["animation": "ken-burns"]])
+    expect("look: OpenMontage's motion plays", motion.ramp.to, 1.22)
+    motion.ramp = (1, 1)
+    expect("look: and can be stopped", motion.raw["transform"] == nil, true)
 }

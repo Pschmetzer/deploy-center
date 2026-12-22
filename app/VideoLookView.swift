@@ -27,10 +27,13 @@ private struct LookInspector: View {
                     Text(L("Fill", "Füllen")).tag(false)
                     Text(L("Fit", "Einpassen")).tag(true)
                 }.pickerStyle(.segmented)
-                LookSlider(label: L("Zoom", "Zoom"), value: place.zoom, range: 0.25...4) { v in p.look(uid) { $0.placement.zoom = v } }
+                let ramp = c.ramp, moving = abs(ramp.to - ramp.from) >= 0.001
+                LookSlider(label: moving ? L("Zoom at the start", "Zoom am Anfang") : L("Zoom", "Zoom"), value: ramp.from, range: 0.25...4) { v in p.look(uid) { $0.ramp = (v, moving ? $0.ramp.to : v) } }
+                Toggle(L("Slow zoom", "Langsamer Zoom"), isOn: Binding(get: { moving }, set: { on in p.look(uid) { $0.ramp = (ramp.from, on ? ramp.from * 1.2 : ramp.from) } }))
+                if moving { LookSlider(label: L("Zoom at the end", "Zoom am Ende"), value: ramp.to, range: 0.25...4) { v in p.look(uid) { $0.ramp = ($0.ramp.from, v) } } }
                 LookSlider(label: L("Left – right", "Links – rechts"), value: place.x, range: -1...1) { v in p.look(uid) { $0.placement.x = v } }
                 LookSlider(label: L("Up – down", "Oben – unten"), value: place.y, range: -1...1) { v in p.look(uid) { $0.placement.y = v } }
-                Button(L("Reset picture", "Bild zurücksetzen")) { p.look(uid) { $0.placement = Placement() } }
+                Button(L("Reset picture", "Bild zurücksetzen")) { p.look(uid) { $0.ramp = (1, 1); $0.placement = Placement() } }
             }
             .padding(12).frame(width: 340)
         }
