@@ -512,6 +512,12 @@ mean minutes yellow and red), and a table of every line with a filter. "Compare 
 weekday of last week as a pale line; it needs `perf/hourly.jsonl`. Export writes every line of the chosen range as CSV
 or JSON; a missing sensor is an empty field or a missing key.
 
+"Replay a file …" in the window shows a `history.jsonl`, also one from another Mac, as if its time were now: in the pill,
+the menu, the panel and the window, with a slider and a play button (a minute of the file every half second). Process
+names that are not common tools are always replaced by demo mode's stand-ins. Only what is shown changes: whatever acts
+on its own keeps reading the real figures, and the buttons that stop something are hidden until "End replay". The file
+holds no reasons, deploys or sessions, so those stay empty; the limits are this Mac's.
+
 ### Relieve the Mac
 
 While the Mac is overloaded (load per core over `maxLoadPerCore`, memory pressure or swapping, or macOS's thermal
