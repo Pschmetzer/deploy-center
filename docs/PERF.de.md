@@ -330,7 +330,9 @@ deploys perf history --summary               # eine Zeile
 deploys perf export --day 2027-01-15         # der Tag als mac-load-2027-01-15.html
 ```
 
-`perf history` liest `perf/history.jsonl` (eine Zeile pro Minute, die letzten 24 Stunden). Minuten ohne Zeile, weil der
+`perf history` liest `perf/history.jsonl` (eine Zeile pro Minute, die letzten 24 Stunden) und für ein längeres
+`--since` die Stunden aus `perf/hourly.jsonl`, die keine Minutenzeile haben, wenn es die Datei gibt (`--csv` hat nur die
+Minuten). Minuten ohne Zeile, weil der
 Mac schlief oder der Agent aus war, werden genannt und zählen weder als grün noch als rot. Zeilen einer älteren Version
 haben nur sieben Werte: Was fehlt, bleibt leer. `--json` gibt die Minuten, die Anteile, die Spitzen mit Uhrzeit, die
 Ursachen nach Gruppe und den Verlauf in Blöcken von 10 Minuten.

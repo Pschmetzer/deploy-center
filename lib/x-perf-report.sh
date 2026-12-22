@@ -4,7 +4,7 @@
 #   deploys perf history [--since 6h] [--json|--csv|--summary]   minutes green/yellow/red, peaks and what filled the Mac
 #   deploys perf export [--day YYYY-MM-DD] [--out <file>|-] [--lang en|de]   one day as a static HTML page
 #
-# Source: perf/history.jsonl (lib/perf.sh perf_history_add), one line a minute, the last 24 hours. Lines from before
+# Source: perf/history.jsonl (lib/perf.sh perf_history_add), one line a minute, the last 24 hours; before that perf/hourly.jsonl, when it is there. Lines from before
 # 2026-12 have only t, lvl, lpc, swap, free, checks and disk: everything else is optional here. Reads only; the export
 # writes the one file it is told to. It holds no process name, project, folder or title: only times, levels, figures
 # and the fixed names of the groups. perf_report_main is the one entry lib/perf.sh calls.
@@ -39,25 +39,41 @@ perf_history_lines() {
     | group_by(.t / 60 | floor) | .[] | last' "$f" 2>/dev/null
 }
 
-# perf_history_json <from> <until>: {since, until, first, minutes, missing, share, peaks, causes, blocks}. "missing" are the
+# perf_history_hours <from> <until>: the whole hours in that time without a minute line, from perf/hourly.jsonl (its
+# keys: docs/PERF.md; t, n, y and r are needed). The file may be missing: then a longer time has only its last day.
+perf_history_hours() {
+  local f="$PERF_DIR/hourly.jsonl" mins
+  [ -s "$f" ] || return 0
+  mins="$(perf_history_lines $(($1 - 3600)) "$2" | jq -sc 'map(.t)')" || mins='[]'
+  jq -cRn --argjson a "$1" --argjson b "$2" --argjson m "$mins" "$PERF_REPORT_JQ"'
+    [inputs | fromjson? | select(type == "object" and ([.t, .n, .y, .r] | all(type == "number")) and .t >= $a and .t + 3600 <= $b and .n > 0 and .y + .r <= .n)
+      | . as $h | select(any($m[]; . >= $h.t and . < $h.t + 3600) | not)
+      | .lpc |= num | .swap |= num | .free |= num | .checks |= num] | unique_by(.t) | .[]' "$f" 2>/dev/null
+}
+
+# perf_history_json <from> <until> [minutes]: {since, until, first, minutes, missing, share, peaks, causes, blocks}. "missing" are the
 # minutes of the window without a line (the Mac slept, the agent was off): they count as neither green nor red.
+# Before the minutes come the hours of hourly.jsonl; "minutes" leaves them out. The causes are of the minutes only.
 perf_history_json() {
-  perf_history_lines "$1" "$2" | jq -sc --argjson a "$1" --argjson b "$2" "$PERF_REPORT_JQ"'
-    def peak(f; g): (map({t, v: ([f, g] | map(num // empty) | max)}) | map(select(.v != null)) | max_by(.v)) // null;
-    . as $l | length as $n
+  local hrs='[]'
+  [ "${3:-}" = minutes ] || hrs="$(perf_history_hours "$1" "$2" | jq -sc .)" || hrs='[]'
+  perf_history_lines "$1" "$2" | jq -sc --argjson a "$1" --argjson b "$2" --argjson hrs "$hrs" "$PERF_REPORT_JQ"'
+    def peak(f; g): ($hrs + . | map({t, v: ([f, g] | map(num // empty) | max)}) | map(select(.v != null)) | max_by(.v)) // null;
+    def hsum(f): $hrs | map(f) | add // 0;
+    . as $l | (length + hsum(.n)) as $n
     | (($b - $a) / 60 | floor) as $all
-    | {since: $a, until: $b, first: ($l[0].t // null), last: ($l[-1].t // null),
-       minutes: {total: $n, green: (map(select(.lvl == "green")) | length), yellow: (map(select(.lvl == "yellow")) | length),
-                 red: (map(select(.lvl == "red")) | length), missing: ([$all - $n, 0] | max)}}
+    | {since: $a, until: $b, first: (($hrs + $l)[0].t // null), last: ($l[-1].t // (if ($hrs | length) > 0 then $hrs[-1].t + 3600 else null end)), hoursFromHourly: ($hrs | length),
+       minutes: {total: $n, green: ((map(select(.lvl == "green")) | length) + hsum(.n - .y - .r)), yellow: ((map(select(.lvl == "yellow")) | length) + hsum(.y)),
+                 red: ((map(select(.lvl == "red")) | length) + hsum(.r)), missing: ([$all - $n, 0] | max)}}
     | .share = (.minutes | if $n == 0 then null else {green: (.green * 100 / $n | round), yellow: (.yellow * 100 / $n | round), red: (.red * 100 / $n | round)} end)
     | .peaks = {loadPerCore: ($l | peak(.lpc; .pk.l?)), swapMB: ($l | peak(.swap; .pk.s?)), swapoutMBPerMin: ($l | peak(.so; .pk.o?)),
                 checks: ($l | peak(.checks; null)), sessions: ($l | peak(.ses; null)),
-                lowestFreePct: ($l | map(select(.free != null) | {t, v: .free}) | min_by(.v)), lowestDiskGB: ($l | map(select(.disk != null) | {t, v: .disk}) | min_by(.v))}
-    | .avgLoadPerCore = ($l | map(.lpc // empty) | if length == 0 then null else (add / length | r2) end)
+                lowestFreePct: ($hrs + $l | map(select(.free != null) | {t, v: .free}) | min_by(.v)), lowestDiskGB: ($l | map(select(.disk != null) | {t, v: .disk}) | min_by(.v))}
+    | .avgLoadPerCore = (($l | map(select(.lpc != null) | [.lpc, 1])) + ($hrs | map(select(.lpc != null) | [.lpc * .n, .n])) | if length == 0 then null else ((map(.[0]) | add) / (map(.[1]) | add) | r2) end)
     | .causes = ($l | map(select(.lvl != "green") | {lvl, c: cause}) | map(select(.c != null)) | group_by(.c)
         | map({key: .[0].c, name: (.[0].c | gname(false)), minutes: length, red: (map(select(.lvl == "red")) | length)}) | sort_by(-.minutes, .key))
-    # The time in blocks of 10 minutes, for a chart or an answer that needs the course, not every line.
-    | .blocks = ($l | group_by(.t / 600 | floor) | map({t: (.[0].t / 600 | floor * 600), green: (map(select(.lvl == "green")) | length),
+    # The time in blocks of 10 minutes (an hour, "s": 3600, where only that is left), for a chart or an answer that needs the course, not every line.
+    | .blocks = ($hrs | map({t, s: 3600, green: (.n - .y - .r), yellow: .y, red: .r, load: (.lpc | r2), peak: ([.lpc, .pk.l?] | map(num // empty) | max)})) + ($l | group_by(.t / 600 | floor) | map({t: (.[0].t / 600 | floor * 600), green: (map(select(.lvl == "green")) | length),
         yellow: (map(select(.lvl == "yellow")) | length), red: (map(select(.lvl == "red")) | length),
         load: (map(.lpc // empty) | if length == 0 then null else (add / length | r2) end), peak: (map([.lpc, .pk.l?] | map(num // empty) | max // empty) | max)}))'
 }
@@ -114,7 +130,7 @@ perf_day_start() { date -j -f '%Y-%m-%d %H:%M:%S' "$1 00:00:00" +%s 2>/dev/null 
 # per hour holds every figure the chart shows. Only numbers, fixed words and the date reach the page.
 perf_export_html() {
   perf_history_lines "$2" "$3" | jq -sr --arg day "$1" --argjson a "$2" --argjson b "$3" --argjson de "$4" \
-    --argjson lim "$(perf_conf | jq -c '(.maxLoadPerCore | numbers) // 1')" --argjson h "$(perf_history_json "$2" "$3")" "$PERF_REPORT_JQ"'
+    --argjson lim "$(perf_conf | jq -c '(.maxLoadPerCore | numbers) // 1')" --argjson h "$(perf_history_json "$2" "$3" minutes)" "$PERF_REPORT_JQ"'
     def w($en; $g): if $de then $g else $en end;
     def n: if . == null then "–" else tostring | if $de then sub("[.]"; ",") else . end end;
     def pad2: tostring | if length < 2 then "0" + . else . end;

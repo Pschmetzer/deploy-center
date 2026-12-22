@@ -525,7 +525,8 @@ deploys perf history --summary               # one line
 deploys perf export --day 2027-01-15         # that day as mac-load-2027-01-15.html
 ```
 
-`perf history` reads `perf/history.jsonl` (one line a minute, the last 24 hours). Minutes without a line, because the
+`perf history` reads `perf/history.jsonl` (one line a minute, the last 24 hours) and, for a longer `--since`, the hours of
+`perf/hourly.jsonl` that have no minute line, when that file is there (`--csv` has the minutes only). Minutes without a line, because the
 Mac slept or the agent was off, are named as such and count as neither green nor red. Lines of an older version have
 only seven keys: what they lack stays empty. `--json` gives the minutes, the shares, the peaks with their time, the
 causes by group and the course in blocks of 10 minutes.

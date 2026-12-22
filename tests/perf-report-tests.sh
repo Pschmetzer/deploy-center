@@ -37,6 +37,12 @@ expect "a peak has its time" "$(jq -c '.peaks.loadPerCore.t' <<<"$j")" "$((now -
 expect "causes: checks under load, else the biggest group but never other" "$(jq -c '[.causes[] | [.key, .minutes, .red]]' <<<"$j")" '[["checks",2,1],["claude",1,0]]'
 expect "blocks of 10 minutes" "$(jq -c '[.blocks[] | [.green, .yellow, .red]]' <<<"$j")" '[[1,2,1]]'
 expect "--since narrows the window" "$(perf history --since 8m --json | jq -c .minutes.total)" 2
+H="$DEPLOYS_CONFIG/perf/hourly.jsonl"; f="$(perf history --since 6h --json | jq .first)"
+{ echo "{\"t\":$((f / 3600 * 3600 - 7200)),\"n\":60,\"y\":20,\"r\":10,\"lpc\":2,\"pk\":{\"l\":99,\"s\":50000},\"free\":1}"
+  echo "{\"t\":$((f / 3600 * 3600)),\"n\":60,\"y\":60,\"r\":0}"; echo "{\"t\":$((f / 3600 * 3600 - 10800)),\"n\":60}"; echo broken; } > "$H"
+expect "hours before the minutes count; the hour the minutes cover, one without y and r and a broken line do not" \
+  "$(perf history --since 2d --json | jq -c '[.hoursFromHourly, .minutes.red, .peaks.loadPerCore.v, .peaks.swapMB.v, .peaks.lowestFreePct.v, .blocks[0].s, .blocks[0].green]')" '[1,12,99,50000,1,3600,30]'
+rm -f "$H"
 expect "days work too" "$(perf history --since 1d --json | jq -c .minutes.red)" 2
 expect "csv: header and one row per minute" "$(perf history --csv | wc -l | tr -d ' ')" 5
 expect "csv: an old line leaves the new cells empty" "$(perf history --csv | sed -n 2p)" "2027-01-15T07:50:00Z,green,0.2,,0,,60,,0,,,,100"
