@@ -7,9 +7,6 @@ struct VideoClaudeBar: View {
     @State private var request = ""
     /// The file as it is on disk now, when that is another cut than the one on screen.
     @State private var incoming: Incoming?
-    /// The version "Keep mine" was said to.
-    @State private var kept: Data?
-
     private struct Incoming: Equatable { let data: Data, changes: [CutChange] }
 
     var body: some View {
@@ -40,13 +37,7 @@ struct VideoClaudeBar: View {
     }
 
     private func look() {
-        guard let data = try? Data(contentsOf: p.url), data != p.diskData, data != kept else {
-            if incoming != nil { incoming = nil }
-            return
-        }
-        guard let doc = CutDiff.parse(data) else { return }   // half written: the next look has it whole
-        let changes = CutDiff.changes(p.claudeDoc, doc)
-        let now = changes.isEmpty ? nil : Incoming(data: data, changes: changes)
+        let now = p.diskChange().map { Incoming(data: $0.data, changes: $0.changes) }
         if now != incoming { incoming = now }
     }
 
@@ -62,7 +53,7 @@ struct VideoClaudeBar: View {
             HStack {
                 Button(L("Accept", "Übernehmen")) { p.acceptFromDisk(); look() }.buttonStyle(.borderedProminent)
                 Button(L("Keep mine", "Meinen behalten")) {
-                    kept = i.data; incoming = nil; p.dirty = true
+                    p.diskSeen(i.data); incoming = nil
                     p.note = L("Kept yours. Save writes it over the changed file.", "Deiner bleibt. „Sichern“ schreibt ihn über die geänderte Datei.")
                 }
             }

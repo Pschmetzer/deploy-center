@@ -36,8 +36,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     /// Sources the preview shows black, kept apart from `note` so a new preview does not wipe a message.
     @Published private(set) var missing: [String] = []
     /// The file as last read or written; Save asks when Claude or OpenMontage changed it since.
-    private var onDisk: Data?
-    var diskData: Data? { onDisk }   // for VideoClaudeBar.swift
+    var onDisk: Data?
     /// False while the file could not be read: saving would replace it with an empty cut.
     @Published private(set) var readable = false
     /// Counts up with every change of the cut; the window rebuilds the preview for it.
@@ -75,7 +74,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     @Published var soundClip: UUID?
     var doc: [String: Any] = [:]
     /// The content of `onDisk`.
-    private var saved: [String: Any] = [:]
+    var saved: [String: Any] = [:]
     private var assets: [String: String] = [:]
     private(set) var built: (AVComposition, AVVideoComposition?, AVAudioMix?)?
     /// The version `built` shows; an export waits until it is the current one.

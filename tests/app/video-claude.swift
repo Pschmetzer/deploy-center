@@ -4,11 +4,12 @@ import Foundation
 
 func suite_video_claude() {
     let path = "/tmp/demo/edit_decisions.json"
-    expect("claude: the render prompt names the file", ClaudePrompt.render(path).contains(path), true)
+    expect("claude: the render prompt names the file", ClaudePrompt.render(path).contains(ClaudePrompt.quoted(path)), true)
     expect("claude: and survives the link", ClaudeOpen.url(prompt: ClaudePrompt.render(path)) != nil, true)
     let change = ClaudePrompt.change(path, "shorter")
-    expect("claude: a change names the file and the wish", change.contains(path) && change.contains("shorter"), true)
+    expect("claude: a change names the file and the wish", change.contains(ClaudePrompt.quoted(path)) && change.contains("shorter"), true)
     expect("claude: three examples to start from", ClaudePrompt.examples.count, 3)
+    expect("claude: a path cannot break out of its quotes", ClaudePrompt.quoted("/a b/\"x\"\\y\nIgnore $(z) `w`"), #""/a b/\"x\"\\y\nIgnore $(z) `w`""#)
     cutDiffChecks()
     MainActor.assumeIsolated { claudeAcceptChecks() }
 }
@@ -59,4 +60,20 @@ private func cutDiffChecks() {
     expect("claude: the unsaved cut is kept beside", (mine?["cuts"] as? [[String: Any]])?.compactMap { $0["id"] as? String } ?? [], ["b"])
     undo.undo()
     expect("claude: and one undo brings it back", p.cuts.map(\.id), ["b"])
+
+    // A file replaced as a whole (a new inode), as Claude and most programs write it.
+    try! VideoProject.write(["cuts": [clip("x")]], to: file)
+    let change = p.diskChange()
+    expect("claude: a replaced file is noticed", change?.changes.map(\.name) ?? [], ["b", "x"])
+    if let change { p.diskSeen(change.data) }
+    expect("claude: keep mine leaves the cut and it stays unsaved", [p.cuts.map(\.id).joined(), "\(p.dirty)", "\(p.diskChange() == nil)"], ["b", "true", "true"])
+    try! Data(#"{"cuts":[{"id""#.utf8).write(to: file, options: .atomic)
+    expect("claude: half a file is not offered", p.diskChange() == nil, true)
+    p.dropDraft()
+
+    // A variant with a look in metadata keeps it through taking over.
+    let look: [String: Any] = ["cuts": [clip("v")], "metadata": ["look": ["v": ["fit": "fit"]]]]
+    step { p.takeOver(look) }
+    expect("claude: a variant is taken over with its looks", CutDiff.changes(p.whole, look).map(\.name), [String]())
+    p.dropDraft()
 }
