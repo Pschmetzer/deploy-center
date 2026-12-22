@@ -113,6 +113,8 @@ perfuse_tick() {
   now="$(jq -r '.time // empty' <<<"$snap")"; [ -n "$now" ] || return 0
   ( umask 077; mkdir -p "$PERF_DIR/usage" ) || return 0
   last="$(perf_stamp usage.stamp)"; [ $((now - last)) -ge 30 ] || return 0
+  ! declare -F perfgate_tick >/dev/null || perfgate_tick || true
+  ! declare -F perfbal_tick >/dev/null || perfbal_tick || true
   ses="$(lsess_files)"; [ -n "$ses" ] || ses='[]'
   rows="$(umask 077; perfuse_sample "$now" "$ses")" || return 0
   echo "$now" > "$PERF_DIR/usage.stamp"

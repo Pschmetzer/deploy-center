@@ -549,3 +549,28 @@ journal itself is hash-chained and stays as it is.
 
 All of it stays on this Mac, readable by your user only: `perf/usage/<day>.json` and `perf/runs.jsonl` (35 days). They hold
 session titles, app names and the last part of folders, no path, no command line.
+
+### What the load brake and the protection brought
+
+```bash
+deploys perf gate-stats               # the load brake: how many commands waited, how long, time lost today
+deploys perf balance --days 7         # what was stopped, paused and quit, and what it brought
+deploys perf calibrate                # were check runs really slower on a yellow or red Mac?
+```
+
+Every heavy command that reaches `perf wait`, `perf gate` or the Claude Code hook leaves one line in `perf/gate.jsonl` (35 days):
+when it came, how long it waited, light, normal or pool, the level then and at the end, how many were in line and how it ended
+(started, `--fail-open` on a red Mac, exit 75, brake paused). No command and no folder. One that is killed while it waits leaves
+none. The log changes nothing: the brake answers as before, also when the log cannot be written.
+
+`perf gate-stats` suggests one more or one less for `maxChecks` when the last 24 hours have 20 minutes at the cap: one less when
+the Mac was overloaded in a third of them, one more when it had room and commands waited all the same.
+
+`perf balance` counts what is in the agent's log (hung runs, orphans, dev servers, paused runs, busy cores), MCP servers that run
+but were not called, the share of the night window (`deploys night-queue`), and what the relief window of the app did. Ten
+minutes after a pause or quit there, the agent notes the load three to five minutes later and whether a quit app was opened again
+(`perf/relief-effects.jsonl`, 90 days). That is what happened afterwards, not proof of the cause.
+
+`perf calibrate` compares each check run with the usual time (median) of the same command in the same folder on a green Mac; more
+than 1.5 times that is slow. It names the lowest load at which half of the runs were slow (`maxLoadPerCore`) or took three times
+as long (`redLoadPerCore`). All three only suggest; `perf.json` is yours to change.

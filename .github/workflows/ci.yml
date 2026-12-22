@@ -405,6 +405,8 @@ jobs:
         run: /bin/bash tests/perf-report-tests.sh
       - name: Tests (who uses the Mac, causes, what ran at a time)
         run: /bin/bash tests/perf-causes-tests.sh
+      - name: Tests (load brake statistics, balance, calibration)
+        run: /bin/bash tests/perf-gate-tests.sh
       - name: Speed tests (the list is printed as before the speed changes)
         run: /bin/bash tests/perf-tests.sh
       - name: Benchmark, 200 projects (reports only, never fails the build)
@@ -760,6 +762,8 @@ jobs:
         run: bash tests/perf-report-tests.sh
       - name: Tests (who uses the Mac, causes, what ran at a time)
         run: bash tests/perf-causes-tests.sh
+      - name: Tests (load brake statistics, balance, calibration)
+        run: bash tests/perf-gate-tests.sh
       - name: Speed tests
         run: bash tests/perf-tests.sh
 

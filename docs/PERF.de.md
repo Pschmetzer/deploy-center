@@ -354,3 +354,31 @@ Journal selbst ist über Hashes verkettet und bleibt, wie es ist.
 
 Alles bleibt auf diesem Mac, nur für deinen Benutzer lesbar: `perf/usage/<Tag>.json` und `perf/runs.jsonl` (35 Tage). Darin
 stehen Titel von Sitzungen, Namen von Apps und der letzte Teil von Ordnern, kein Pfad und keine Befehlszeile.
+
+### Was die Lastbremse und der Schutz gebracht haben
+
+```bash
+deploys perf gate-stats               # die Lastbremse: wie viele Befehle gewartet haben, wie lange, heute verlorene Zeit
+deploys perf balance --days 7         # was beendet, angehalten und geschlossen wurde, und was es gebracht hat
+deploys perf calibrate                # waren Prüfläufe auf einem gelben oder roten Mac wirklich langsamer?
+```
+
+Jeder schwere Befehl, der bei `perf wait`, `perf gate` oder dem Claude-Code-Hook ankommt, hinterlässt eine Zeile in
+`perf/gate.jsonl` (35 Tage): wann er kam, wie lange er wartete, leicht, normal oder Pool, die Stufe dabei und am Ende, wie viele
+in der Schlange standen und wie es ausging (gestartet, `--fail-open` auf rotem Mac, Exit 75, Bremse pausiert). Kein Befehl und
+kein Ordner. Einer, der beim Warten abgebrochen wird, hinterlässt keine. Das Protokoll ändert nichts: Die Bremse antwortet wie
+bisher, auch wenn es sich nicht schreiben lässt.
+
+`perf gate-stats` schlägt für `maxChecks` eins mehr oder eins weniger vor, wenn die letzten 24 Stunden 20 Minuten an der Grenze
+haben: eins weniger, wenn der Mac in einem Drittel davon überlastet war, eins mehr, wenn er Luft hatte und trotzdem Befehle
+warteten.
+
+`perf balance` zählt, was im Protokoll des Agenten steht (hängende Läufe, Waisen, Dev-Server, angehaltene Läufe, beschäftigte
+Kerne), MCP-Server, die laufen, aber nicht aufgerufen wurden, den Anteil des Nachtfensters (`deploys night-queue`) und was das
+Entlasten-Fenster der App bewirkt hat. Zehn Minuten nach einem Anhalten oder Beenden dort hält der Agent die Last drei bis fünf
+Minuten danach fest und ob eine beendete App wieder geöffnet wurde (`perf/relief-effects.jsonl`, 90 Tage). Das ist, was danach
+geschah, kein Beweis für die Ursache.
+
+`perf calibrate` vergleicht jeden Prüflauf mit der üblichen Zeit (Median) desselben Befehls im selben Ordner auf grünem Mac; mehr
+als das 1,5-Fache ist langsam. Es nennt die niedrigste Last, bei der die Hälfte der Läufe langsam war (`maxLoadPerCore`) oder
+dreimal so lange brauchte (`redLoadPerCore`). Alle drei schlagen nur vor; `perf.json` änderst nur du.

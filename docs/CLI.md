@@ -619,6 +619,9 @@ deploys perf commands [--days 7] [--json]   # tsc, vitest, next build …: media
 deploys perf causes [--since 24h] [--json]   # what caused the red minutes and load spikes
 deploys perf at 14:32 [--json]          # what ran then: check runs, causes, stops, journal (also "2027-01-31 14:32")
 deploys perf builds [--days 7] [--json]   # deploys and builds of the journal with the load of the Mac at their start
+deploys perf gate-stats [--days 7] [--json]   # the load brake: commands a day, how many waited and how long, time lost today, the line, a suggestion for maxChecks
+deploys perf balance [--days 7] [--json]   # what was stopped, paused and quit and what it brought, MCP servers nobody uses, busy cores, night share
+deploys perf calibrate [--days 14] [--json]   # were check runs really slower on a yellow or red Mac? limits that would fit
 deploys perf gate -- npm run verify     # start a heavy command only when there is room (perf wait: without a command)
 deploys night-queue add -- xcodebuild -scheme MyApp test   # heavy local runs wait for the night window (01:00-06:00) and run one after the other at full load (`schedule on`, `run --yes`); results in the journal, a failure becomes a fix task (list, remove, clear, window, autofix; PERF.md)
 deploys perf brake pause 30m            # let heavy commands start at once for a while (perf brake on: now)

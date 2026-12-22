@@ -325,6 +325,9 @@ tests/perf-mcp-tests.sh lib/perf*.sh
 tests/perf-mcp-tests.sh tests/fixtures/perf-mcp/*
 tests/perf-report-tests.sh lib/perf*.sh
 tests/perf-report-tests.sh lib/x-perf-*.sh
+tests/perf-gate-tests.sh lib/perf*.sh
+tests/perf-gate-tests.sh lib/x-perf-*.sh
+tests/perf-gate-tests.sh lib/x-night-queue.sh
 tests/perf-causes-tests.sh lib/perf*.sh
 tests/perf-causes-tests.sh lib/x-perf-*.sh
 tests/perf-causes-tests.sh lib/localsessions.sh

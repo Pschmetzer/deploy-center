@@ -527,6 +527,13 @@ perf_status_main() {
   else perf_print <<<"$snap"; fi
 }
 
+# The brake's log (lib/x-perf-gate.sh): deploys has loaded it, the hook's `bash lib/perf.sh wait` loads it here.
+perf_gate_log() {
+  declare -F perfgate_tick >/dev/null && return 0
+  # shellcheck source=lib/x-perf-gate.sh
+  . "$(dirname "${BASH_SOURCE[0]}")/x-perf-gate.sh" 2>/dev/null || true
+}
+
 perf_main() {
   local sub="${1:-status}"; [ "$#" -eq 0 ] || shift
   local a rest=()
@@ -534,8 +541,8 @@ perf_main() {
   if [ "$sub" = gate ]; then rest=("$@"); else for a in "$@"; do case "$a" in --json) json=1 ;; *) rest+=("$a") ;; esac; done; fi
   case "$sub" in
     status) perf_status_main ;;
-    wait) perf_wait_main ${rest[@]+"${rest[@]}"} ;;
-    gate) perf_gate_main ${rest[@]+"${rest[@]}"} ;;
+    wait) perf_gate_log; perf_wait_main ${rest[@]+"${rest[@]}"} ;;
+    gate) perf_gate_log; perf_gate_main ${rest[@]+"${rest[@]}"} ;;
     brake) perf_brake_main ${rest[@]+"${rest[@]}"} ;;
     docker|consumers|stop|wake)
       declare -F perfdocker_main >/dev/null || { echo "perf $sub needs lib/perfdocker.sh next to perf.sh" >&2; return 1; }
@@ -552,11 +559,11 @@ perf_main() {
     shed)
       declare -F perf_shed_main >/dev/null || { echo "perf shed needs lib/perfshed.sh next to perf.sh" >&2; return 1; }
       perf_shed_main ${rest[@]+"${rest[@]}"} ;;
-    history|export|usage|commands|causes|at|builds) declare -F perf_report_main >/dev/null || { echo "perf $sub runs through deploys (lib/x-perf-report.sh)" >&2; return 1; }; perf_report_main "$sub" ${rest[@]+"${rest[@]}"} ;;
+    history|export|usage|commands|causes|at|builds|gate-stats|balance|calibrate) declare -F perf_report_main >/dev/null || { echo "perf $sub runs through deploys (lib/x-perf-report.sh)" >&2; return 1; }; perf_report_main "$sub" ${rest[@]+"${rest[@]}"} ;;
     clean|reap|tick|resume|install|uninstall|hook)
       declare -F perfclean_main >/dev/null || { echo "perf $sub needs lib/perfclean.sh next to perf.sh" >&2; return 1; }
       perfclean_main "$sub" ${rest[@]+"${rest[@]}"} ;;
-    *) echo "Usage: deploys perf status|wait|gate|brake|clean|reap|shed|finished|maint|mcp|consumers|docker|stop|wake|resume|history|export|usage|commands|causes|at|builds|install|uninstall|hook [--json]" >&2; return 2 ;;
+    *) echo "Usage: deploys perf status|wait|gate|brake|clean|reap|shed|finished|maint|mcp|consumers|docker|stop|wake|resume|history|export|usage|commands|causes|at|builds|gate-stats|balance|calibrate|install|uninstall|hook [--json]" >&2; return 2 ;;
   esac
 }
 
