@@ -64,6 +64,9 @@ the clips set aside have their own menus. A new video clip is as long as its fil
 - Safe areas of Reels, TikTok and Shorts, shown on the preview only.
 - **Compare** shows the newest rendered video next to the cut.
 
+**Colours like …** in the clip's picture settings gives a clip the brightness, contrast, warmth and saturation of
+another clip, measured on a few pictures of each; it is one step to undo and the sliders show what was set.
+
 ## Subtitles
 
 **Subtitles** are made from what is said in the cut with Apple's speech recognition. If this Mac cannot recognise the

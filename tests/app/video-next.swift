@@ -1,3 +1,4 @@
+import CoreImage
 import Foundation
 
 @MainActor func suite_video_next() {
@@ -9,4 +10,32 @@ import Foundation
     expectSame("start stops before the end", [start.start, start.end], [2.9, 3])
     let end = SubtitleDrag.times(2, 3, .end, by: 20, from: 0, to: 10)
     expectSame("end stops with the clip", [end.start, end.end], [2, 10])
+    colourChecks()
+}
+
+/// A picture of four squares, so there is something to measure.
+private func squares() -> CIImage {
+    let colours = [CIColor(red: 0.2, green: 0.25, blue: 0.3), CIColor(red: 0.7, green: 0.5, blue: 0.4), CIColor(red: 0.4, green: 0.6, blue: 0.3), CIColor(red: 0.5, green: 0.5, blue: 0.5)]
+    return colours.enumerated().reduce(CIImage.empty()) { all, c in
+        CIImage(color: c.element).cropped(to: CGRect(x: (c.offset % 2) * 32, y: (c.offset / 2) * 32, width: 32, height: 32)).composited(over: all)
+    }
+}
+
+@MainActor private func colourChecks() {
+    let same = ColourStats(light: 0.5, contrast: 0.2, saturation: 0.2, warmth: 0.1)
+    expectSame("equal pictures change nothing", ColourMatch.step(LookColour(), got: same, want: same), LookColour())
+    let far = ColourMatch.step(LookColour(), got: ColourStats(light: 0, contrast: 0.02, saturation: 0.02, warmth: -1), want: ColourStats(light: 1, contrast: 0.5, saturation: 1, warmth: 1))
+    expectSame("values stay within the sliders", [far.brightness, far.contrast, far.saturation, far.warmth], [0.5, 1.5, 2, 1])
+    let flat = ColourMatch.step(LookColour(), got: ColourStats(), want: same)
+    expectSame("a flat picture keeps contrast and saturation", [flat.contrast, flat.saturation], [1, 1])
+
+    let plain = squares()
+    var other = LookColour()
+    other.brightness = 0.1; other.contrast = 1.2; other.saturation = 0.6; other.warmth = 0.4
+    let want = ColourMatch.measure([plain], other), had = ColourMatch.measure([plain])
+    expectSame("warmth makes the picture warmer", want.warmth > had.warmth, true)
+    let got = ColourMatch.measure([plain], ColourMatch.fit([plain], to: want))
+    let off = [got.light - want.light, got.contrast - want.contrast, got.saturation - want.saturation, got.warmth - want.warmth].map { abs($0) }.max()!
+    if off >= 0.03 { print("colours off by", off, got, want) }
+    expectSame("the fitted colours measure like the wanted ones", off < 0.03, true)
 }

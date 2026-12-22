@@ -65,6 +65,9 @@ ist so lang wie seine Datei, ein Bild 3 Sekunden.
 - Sichere Bereiche von Reels, TikTok und Shorts, nur in der Vorschau.
 - **Vergleichen** zeigt das neueste gerenderte Video neben dem Schnitt.
 
+**Farben wie …** in den Bildeinstellungen eines Clips gibt ihm Helligkeit, Kontrast, Wärme und Sättigung eines
+anderen Clips, gemessen an ein paar Bildern von beiden; ein Rückgängig-Schritt, die Regler zeigen das Eingestellte.
+
 ## Untertitel
 
 **Untertitel** entstehen aus dem, was im Schnitt gesprochen wird, mit Apples Spracherkennung. Kann dieser Mac die
