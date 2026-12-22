@@ -600,6 +600,7 @@ struct VideoEditorView: View {
             VideoFilesMenu(p: p, sheet: $filesSheet)
             CompareMenu(p: p)
             Button(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([p.url]) }
+            VideoClaudeMenu(p: p)
             ExportMenu(p: p)
             Button(L("Save", "Sichern")) { p.save() }.keyboardShortcut("s").disabled(!p.dirty || !p.readable)
         }
