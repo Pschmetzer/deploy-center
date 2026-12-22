@@ -142,10 +142,12 @@ enum PerfStats {
 
     /// The longest time in a row in which no heavy command could start (`adm` 0), in minutes. Nil when no line says.
     static func longestClosed(_ points: [PerfHistoryPoint]) -> Int? {
-        let known = points.filter { $0.adm != nil }
-        guard !known.isEmpty else { return nil }
-        let as01 = known.map { PerfHistoryPoint(t: $0.t, lvl: $0.adm == 0 ? "closed" : "open", lpc: nil, swap: nil, free: nil, checks: nil, disk: nil) }
-        return Int((stretches(as01).filter { $0.level == "closed" }.map(\.minutes).max() ?? 0).rounded())
+        guard points.contains(where: { $0.adm != nil }) else { return nil }
+        return Int((closed(points).map(\.minutes).max() ?? 0).rounded())
+    }
+    static func closed(_ points: [PerfHistoryPoint]) -> [Stretch] {
+        stretches(points.filter { $0.adm != nil }.map { PerfHistoryPoint(t: $0.t, lvl: $0.adm == 0 ? "closed" : "open", lpc: nil, swap: nil, free: nil, checks: nil, disk: nil) })
+            .filter { $0.level == "closed" }
     }
 
     static func since(_ points: [PerfHistoryPoint], _ from: Date) -> [PerfHistoryPoint] { points.filter { $0.date >= from } }
