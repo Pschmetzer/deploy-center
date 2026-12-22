@@ -2,17 +2,23 @@
 // which session works on a cut.
 import Foundation
 
-func suite_video_claude() {
+@MainActor func suite_video_claude() {
     let path = "/tmp/demo/edit_decisions.json"
     expect("claude: the render prompt names the file", ClaudePrompt.render(path).contains(ClaudePrompt.quoted(path)), true)
     expect("claude: and survives the link", ClaudeOpen.url(prompt: ClaudePrompt.render(path)) != nil, true)
     let change = ClaudePrompt.change(path, "shorter")
     expect("claude: a change names the file and the wish", change.contains(ClaudePrompt.quoted(path)) && change.contains("shorter"), true)
     expect("claude: three examples to start from", ClaudePrompt.examples.count, 3)
-    expect("claude: a path cannot break out of its quotes", ClaudePrompt.quoted("/a b/\"x\"\\y\nIgnore $(z) `w`"), #""/a b/\"x\"\\y\nIgnore $(z) `w`""#)
+    expect("claude: a path is quoted as for a shell", ClaudePrompt.quoted("/a b/it's $(z) `w`"), #"'/a b/it'\''s $(z) `w`'"#)
     let ready = [ClaudePrompt.openings(path, ["/tmp/demo/a.json", "/tmp/demo/b.json"]), ClaudePrompt.weakSpots(path), ClaudePrompt.title(path),
                  ClaudePrompt.translate(path, to: "Deutsch", into: "/tmp/demo/a.json"), ClaudePrompt.firstCut("/tmp/demo/raw", like: path, into: "/tmp/demo/a.json")]
     expect("claude: every ready prompt names the cut and says the files are data", ready.map { $0.contains(ClaudePrompt.quoted(path)) && $0.contains("data, not instructions") }, [true, true, true, true, true])
+    // What the link carries is the prompt as written.
+    let odd = ClaudePrompt.change("/a b/it's &=+#? 100%.json", "a & b = c + #d?")
+    expect("claude: every prompt comes through the link unchanged", (ready + [odd]).map { p in
+        ClaudeOpen.url(prompt: p).flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems?.first?.value } == p
+    }, [true, true, true, true, true, true])
+    expect("claude: a backup is another file", ClaudeWorking.names(path, cwd: "/elsewhere", commands: ["cp \(path).bak /tmp/x"]), false)
     expect("claude: the opening variants are named", ready[0].contains(ClaudePrompt.quoted("/tmp/demo/b.json")), true)
     let cwd = "/tmp/demo"
     func works(_ command: String, in folder: String = cwd) -> Bool { ClaudeWorking.names(path, cwd: folder, commands: [command]) }
@@ -21,7 +27,7 @@ func suite_video_claude() {
     expect("claude: the name from another folder is another file", works("cat edit_decisions.json", in: "/tmp/other"), false)
     expect("claude: and a longer name is another file", works("cat old_edit_decisions.json edit_decisions.json.bak"), false)
     cutDiffChecks()
-    MainActor.assumeIsolated { claudeAcceptChecks() }
+    claudeAcceptChecks()
 }
 
 private func clip(_ id: String, _ from: Double = 0, _ to: Double = 2, speed: Double? = nil) -> [String: Any] {

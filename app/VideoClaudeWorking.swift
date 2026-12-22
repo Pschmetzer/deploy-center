@@ -7,9 +7,11 @@ enum ClaudeWorking {
     /// Whether one of a session's `commands` names the file: by its path, or by its name from the cut's own folder.
     static func names(_ path: String, cwd: String, commands: [String]) -> Bool {
         let url = URL(fileURLWithPath: path), here = cwd == url.deletingLastPathComponent().path
-        // The name must stand alone: "a.json" is not in "data.json".
-        let alone = "(^|[\\s\"'=/])" + NSRegularExpression.escapedPattern(for: url.lastPathComponent) + "($|[\\s\"';|&>)])"
-        return commands.contains { $0.contains(path) || here && $0.range(of: alone, options: .regularExpression) != nil }
+        // Both must end there, and the name stand alone: "a.json" is not in "data.json" or "a.json.bak".
+        let end = "($|[\\s\"';|&>)])"
+        let full = NSRegularExpression.escapedPattern(for: path) + end
+        let alone = "(^|[\\s\"'=/])" + NSRegularExpression.escapedPattern(for: url.lastPathComponent) + end
+        return commands.contains { $0.range(of: full, options: .regularExpression) != nil || here && $0.range(of: alone, options: .regularExpression) != nil }
     }
 }
 

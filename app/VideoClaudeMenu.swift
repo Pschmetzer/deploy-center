@@ -5,10 +5,19 @@ import SwiftUI
 extension VideoProject {
     /// Opens Claude with a prompt about this cut. Changes are saved first, so Claude reads what is on screen.
     func askClaude(_ prompt: (String) -> String) {
-        guard readable else { return }
+        guard readable, claudeCanName(url.path) else { return }
         if dirty { save() }
         guard !dirty else { return }   // not saved after all: cancelled or failed
         ClaudeOpen.open(prompt: prompt(url.path))
+    }
+}
+
+extension VideoProject {
+    /// A line break in a name would split the prompt: such a path is not handed over.
+    func claudeCanName(_ path: String) -> Bool {
+        guard path.rangeOfCharacter(from: .newlines) != nil else { return true }
+        note = L("A name with a line break cannot be given to Claude.", "Ein Name mit Zeilenumbruch lässt sich nicht an Claude geben.")
+        return false
     }
 }
 
@@ -24,7 +33,7 @@ struct VideoClaudeMenu: View {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true; panel.canChooseFiles = false
         panel.message = L("Choose the folder with the raw material", "Den Ordner mit dem Rohmaterial wählen")
-        guard panel.runModal() == .OK, let folder = panel.url?.path else { return }
+        guard panel.runModal() == .OK, let folder = panel.url?.path, p.claudeCanName(folder) else { return }
         p.askClaude { ClaudePrompt.firstCut(folder, like: $0, into: beside("first-cut")) }
     }
 
