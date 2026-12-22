@@ -53,6 +53,9 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     /// The file behind each source and how many seconds it has, noted while the preview is built.
     @Published private(set) var files: [String: URL] = [:]
     private(set) var seconds: [String: Double] = [:]
+    var sound = SoundPlan()
+    /// The clip whose sound is being set (VideoSound.swift).
+    @Published var soundClip: UUID?
     var doc: [String: Any] = [:]
     /// The content of `onDisk`.
     private var saved: [String: Any] = [:]
@@ -382,6 +385,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         guard let (i, at) = cut(at: now) else { return }
         var a = cuts[i], b = VideoCut(raw: cuts[i].raw)   // a uid of its own: the list and timeline tell cuts apart by it
         a.outS = at; b.inS = at
+        a.raw["fade_out_seconds"] = nil; b.raw["fade_in_seconds"] = nil
         b.raw["id"] = Self.freeID(a.id + "-b", Set(cuts.map(\.id)))
         edit { cuts.replaceSubrange(i...i, with: [a, b]) }
     }
@@ -495,31 +499,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             }
             t = end
         }
-        // Narration and music under the cut.
-        var mix: [AVMutableAudioMixInputParameters] = []
-        let audio = doc["audio"] as? [String: Any]
-        for s in (audio?["narration"] as? [String: Any])?["segments"] as? [[String: Any]] ?? [] {
-            guard let id = s["asset_id"] as? String, let u = resolve(id), let tr = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid),
-                  case let file = open(u), let a = try? await file.loadTracks(withMediaType: .audio).first,
-                  let d = try? await file.load(.duration) else { continue }
-            seconds[id] = d.seconds
-            let start = sec(num(s["start_seconds"]))
-            let len = s["end_seconds"] != nil ? min(d, sec(num(s["end_seconds"]) - num(s["start_seconds"]))) : d
-            try? tr.insertTimeRange(CMTimeRange(start: .zero, duration: len), of: a, at: start)
-        }
-        let music = self.music
-        if let id = music?["asset_id"] as? String, let u = resolve(id),
-           case let file = open(u), let a = try? await file.loadTracks(withMediaType: .audio).first,
-           let d = try? await file.load(.duration),
-           let tr = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
-            seconds[id] = d.seconds
-            try? tr.insertTimeRange(CMTimeRange(start: .zero, duration: min(d, t)), of: a, at: .zero)
-            let p = AVMutableAudioMixInputParameters(track: tr)
-            p.setVolume(Float(musicVolume), at: .zero)
-            let len = min(d, t), fade = min(sec(num(music?["fade_out_seconds"])), len)
-            if fade > .zero { p.setVolumeRamp(fromStartVolume: Float(musicVolume), toEndVolume: 0, timeRange: CMTimeRange(start: len - fade, duration: fade)) }
-            mix.append(p)
-        }
+        let lay = await laySound(comp, clips: at, total: t, held: &held)
+        seconds.merge(lay.seconds) { $1 }
         // An empty track plays, but every export with one fails (clips without sound, a file that cannot be read).
         for tr in comp.tracks(withMediaType: .audio) where tr.segments.isEmpty { comp.removeTrack(tr) }
         var vc: AVMutableVideoComposition?
@@ -531,10 +512,10 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             v.renderSize = size; v.frameDuration = CMTime(value: 1, timescale: 30); v.instructions = [ins]
             vc = v
         }
-        let am: AVMutableAudioMix? = mix.isEmpty ? nil : { let m = AVMutableAudioMix(); m.inputParameters = mix; return m }()
+        let am = soundMix(lay.plan)
         if Task.isCancelled { return }
         self.seconds = seconds; self.files = files
-        built = (comp, vc, am); builtVersion = making
+        built = (comp, vc, am); builtVersion = making; sound = lay.plan
         let item = AVPlayerItem(asset: comp)
         item.videoComposition = vc
         item.audioMix = am
@@ -582,7 +563,7 @@ struct VideoEditorView: View {
         VStack(spacing: 0) {
             PlayerView(player: p.player).frame(minHeight: 320)
             tools.padding(.horizontal, 8).padding(.top, 6)
-            VideoTimeline(p: p, selected: $selected).padding(.horizontal, 8).padding(.vertical, 6)
+            VideoTimeline(p: p, selected: $selected).modifier(ClipSoundPopover(p: p)).padding(.horizontal, 8).padding(.vertical, 6)
             List(selection: $selected) {
                 ForEach(p.cuts) { c in
                     row(c).tag(c.uid).contextMenu {

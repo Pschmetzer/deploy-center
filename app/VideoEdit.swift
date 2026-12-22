@@ -158,6 +158,7 @@ struct ClipActions: View {
         Button(L("Duplicate", "Duplizieren")) { p.duplicate(clip.uid) }
         Button(L("Copy", "Kopieren")) { p.copy(clip.uid) }
         Button(L("Replace …", "Austauschen …")) { if let f = VideoProject.pickClips().first { Task { await p.replace(clip.uid, with: f) } } }
+        if clip.primary { Button(L("Sound …", "Ton …")) { p.soundClip = clip.uid } }
         Button(L("Set aside", "Beiseitelegen")) { p.setAside(clip.uid) }
         Divider()
         Button(L("Delete", "Löschen"), role: .destructive) { p.remove(clip.uid) }

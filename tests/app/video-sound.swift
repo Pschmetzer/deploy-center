@@ -1,4 +1,5 @@
-// The video editor's sound (app/VideoSound*.swift): waveforms.
+// The video editor's sound (app/VideoSound*.swift): waveforms, and the mix of preview and export.
+import AppKit
 import AVFoundation
 
 @MainActor func suite_video_sound() {
@@ -29,4 +30,32 @@ private func tone(_ url: URL, seconds: Double, level: (Double) -> Float) {
     expect("sound: peaks of the loud and the silent half", [peaks[50] > 0.4, peaks[150] < 0.01], [true, true])
     expect("sound: bars of the part used", Waveform.bars(peaks, from: 0.5, to: 1.5, count: 4).map { $0 > 0.4 }, [true, true, false, false])
     expect("sound: silence past the end of the file", Waveform.bars(peaks, from: 3, to: 4, count: 2), [0, 0])
+
+    expect("sound: a level as straight pieces", SoundMath.ramps([1, 2], total: 4) { t in t < 1 ? t : t < 2 ? 0.5 : 1 },
+           [.init(start: 0, end: 1, from: 0, to: 1), .init(start: 1, end: 2, from: 0.5, to: 0.5), .init(start: 2, end: 4, from: 1, to: 1)])
+
+    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 64, pixelsHigh: 48, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    try! rep.representation(using: .png, properties: [:])!.write(to: dir.appendingPathComponent("a.png"))
+    let file = dir.appendingPathComponent("edit_decisions.json")
+    try! Data(#"{"version":"1.0","cuts":[{"id":"a","source":"a.png","in_seconds":0,"out_seconds":2,"volume":0.5}],"audio":{"narration":{"segments":[{"asset_id":"m.wav","start_seconds":0.5,"end_seconds":1}]},"music":{"asset_id":"m.wav","volume":0.8,"fade_out_seconds":1}}}"#.utf8).write(to: file)
+    let p = VideoProject(path: file.path), undo = UndoManager()
+    undo.groupsByEvent = false
+    p.undo = undo
+    func step(_ f: () -> Void) { undo.beginUndoGrouping(); f(); undo.endUndoGrouping() }
+    await p.rebuild()
+    expect("sound: one narration and the music", [p.sound.narration.count, p.sound.music == nil ? 0 : 1], [1, 1])
+    func level(_ track: AVMutableCompositionTrack?, at t: Double) -> Float? {
+        guard let track, let q = p.soundMix(p.sound)?.inputParameters.first(where: { $0.trackID == track.trackID }) else { return nil }
+        var a: Float = 0, b: Float = 0, range = CMTimeRange.zero
+        guard q.getVolumeRamp(for: CMTime(seconds: t, preferredTimescale: 600), startVolume: &a, endVolume: &b, timeRange: &range) else { return nil }
+        return ((a + (b - a) * Float((t - range.start.seconds) / range.duration.seconds)) * 100).rounded() / 100
+    }
+    expect("sound: music fades out at its end", [level(p.sound.music, at: 0.5), level(p.sound.music, at: 1.5)], [0.8, 0.4])
+    let uid = p.cuts[0].uid
+    step { p.setSound(uid, "fade_in_seconds", 1) }
+    expect("sound: a fade is kept in the cut", p.cuts[0].raw["fade_in_seconds"] as? Double, 1)
+    step { p.setSound(uid, "volume", 1) }
+    expect("sound: the usual volume leaves no field", p.cuts[0].raw["volume"] == nil, true)
+    undo.undo()
+    expect("sound: undo brings the volume back", p.cuts[0].volume, 0.5)
 }
