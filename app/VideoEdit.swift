@@ -219,15 +219,19 @@ struct MarkerFlag: View {
     let marker: VideoMarker
     @State private var open = false
     @State private var text = ""
+    @State private var removed = false
     var body: some View {
-        Button { text = marker.text; p.player.pause(); p.clock.scrub(to: marker.at); open = true } label: {
+        Button { removed = false; text = marker.text; p.player.pause(); p.clock.scrub(to: marker.at); open = true } label: {
             Image(systemName: "bookmark.fill").font(.system(size: 10)).foregroundStyle(.yellow).frame(width: 12, height: 18).contentShape(Rectangle())
         }
         .buttonStyle(.plain).help(marker.text.isEmpty ? L("Marker", "Marker") : marker.text)
+        .accessibilityLabel(L("Marker", "Marker") + " " + TimelineMath.label(marker.at, digits: 1) + " " + marker.text)
+        // A click beside the popover keeps what was typed.
+        .onChange(of: open) { if !open, !removed { p.setMarker(marker.index, text) } }
         .popover(isPresented: $open) {
             HStack {
                 TextField(L("Note", "Notiz"), text: $text).frame(width: 220).onSubmit { p.setMarker(marker.index, text); open = false }
-                Button(L("Remove", "Entfernen"), role: .destructive) { open = false; p.setMarker(marker.index, nil) }
+                Button(L("Remove", "Entfernen"), role: .destructive) { removed = true; open = false; p.setMarker(marker.index, nil) }
             }.padding(10)
         }
     }
