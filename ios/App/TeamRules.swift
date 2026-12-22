@@ -659,7 +659,7 @@ enum TeamRules {
             return d
         }
         // approvalsFromGroups: each group needs one approval, so it needs at least that many.
-        let need = max(rules.approvals, rules.approvalsFromGroups)
+        let need = max(approvalsNeeded(rules, now: now, onPhone: true), rules.approvalsFromGroups)
         d.need = need
         guard need > 0 else { return d }
         switch approvals {
