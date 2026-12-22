@@ -481,6 +481,13 @@ core), `pk` (`l`, `s`: peak load per core and swap MB), `swap`, `free` (lowest),
 Where nothing was measured the charts, the strip and the sums have a hole, and a sensor that gave nothing is left out,
 never drawn as 0.
 
+Lines over the charts mark deploys, speed rounds and started sessions, when the gate was closed for 3 minutes or more
+(not over days), what the guard ended, what was paused or quit, stopped Docker stacks (from `perf/clean.log` and
+`perf/relief-history.json`) and the last restart of the Mac; the legend counts them. The time the load brake was paused
+by hand is hatched (the last pause; older ones leave no trace). A click on a spike shows what ran then: the level, load,
+swap, pressure, checks, gate, sessions, the biggest processes and groups, and what happened within 5 minutes of it. The
+click takes the highest value close by; another click closes it.
+
 ### The performance window
 
 ⌥⌘P (or the window button in the panel) opens the same charts in large, with: tiles for today (minutes yellow and red,

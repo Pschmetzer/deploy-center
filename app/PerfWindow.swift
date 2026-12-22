@@ -15,6 +15,7 @@ struct PerfWindowView: View {
     @State private var data = PerfLoaded()
     @State private var today = PerfLoaded()
     @State private var picked: PerfHistoryPoint?
+    @State private var pinned: PerfHistoryPoint?
     @State private var error: String?
     private var range: PerfRange { PerfRange.stored(rangeRaw, hours: PerfLoad.hasHours) }
 
@@ -36,6 +37,7 @@ struct PerfWindowView: View {
             let t = await PerfLoad.today()
             guard !Task.isCancelled else { return }
             data = d; today = t; picked = nil
+            if let p = pinned, !d.raw.contains(p) { pinned = nil }
         }
     }
 
@@ -78,10 +80,11 @@ struct PerfWindowView: View {
         section(range.title) {
             PerfLevelBand(points: data.raw, domain: data.domain)
             // Always one line high, so the charts do not jump under the pointer.
-            Text(picked.map { PerfHistoryCharts.pickedText($0, day: range.hourly) } ?? L("Move over a chart to see what ran.", "Über ein Diagramm fahren zeigt, was lief."))
+            Text(picked.map { PerfHistoryCharts.pickedText($0, day: range.hourly) } ?? L("Move over a chart to see what ran; a click on a spike shows all of it.", "Über ein Diagramm fahren zeigt, was lief; ein Klick auf eine Spitze zeigt alles."))
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             PerfMarkLegend(data: data)
-            PerfChartGrid(s: s, data: data, compare: compare, minutes: range.rawValue, large: true, picked: $picked)
+            PerfChartGrid(s: s, data: data, compare: compare, minutes: range.rawValue, large: true, picked: $picked, pinned: $pinned)
+            if let p = pinned { PerfMomentView(point: p, marks: data.marks, hourly: range.hourly) { pinned = nil } }
         }
         section(L("Memory by group", "Speicher nach Gruppen")) { PerfGroupArea(data: data) }
         section(L("The week by hour", "Die Woche nach Stunden")) { PerfHeatMap(hours: data.hours) }
@@ -152,7 +155,7 @@ struct PerfTiles: View {
     }
 }
 
-/// Today in one line: the level as a strip, with deploys, session starts and a restart above it.
+/// Today in one line: the level as a strip, with what happened above it.
 struct PerfTodayLine: View {
     let today: PerfLoaded
     private var marks: [PerfMark] { today.marks.filter { $0.kind != .speedRound } }

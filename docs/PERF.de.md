@@ -289,6 +289,13 @@ Last pro Kern), `pk` (`l`, `s`: Spitze von Last und Swap-MB), `swap`, `free` (kl
 Wo nichts gemessen wurde, haben Verläufe, Streifen und Summen eine Lücke; ein Sensor ohne Wert fehlt und wird nie als 0
 gezeichnet.
 
+Linien in den Verläufen markieren Deploys, Speed-Runden und gestartete Sitzungen, wann die Bremse 3 Minuten oder länger zu
+war (nicht über Tage), was der Wächter beendet hat, was pausiert oder beendet wurde, gestoppte Docker-Stacks (aus
+`perf/clean.log` und `perf/relief-history.json`) und den letzten Neustart des Macs; die Legende zählt sie. Die Zeit, in der
+die Lastbremse von Hand pausiert war, ist schraffiert (die letzte Pause; ältere hinterlassen keine Spur). Ein Klick auf eine
+Spitze zeigt, was dann lief: Stufe, Last, Swap, Speicherdruck, Checks, Bremse, Sitzungen, die größten Prozesse und Gruppen
+und was in den 5 Minuten davor und danach geschah. Der Klick nimmt den höchsten Wert in der Nähe; noch ein Klick schließt es.
+
 ### Das Leistungsfenster
 
 ⌥⌘P (oder der Fenster-Knopf im Panel) öffnet dieselben Verläufe in groß, dazu Kacheln für heute (Minuten gelb und rot,
