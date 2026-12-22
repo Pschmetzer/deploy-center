@@ -1,0 +1,1 @@
+- Video editor, picture: fill or fit per clip, zoom and position (inspector, or drag in the preview).

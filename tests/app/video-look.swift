@@ -1,0 +1,63 @@
+// The look of the video editor's clips (app/VideoLook*.swift): the sums, the cut file, and pixels read back from an export.
+import AppKit
+import AVFoundation
+
+@MainActor func suite_video_look() {
+    var done = false
+    Task { @MainActor in await videoLookChecks(); done = true }
+    while !done { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+}
+
+/// A picture of one or two colours, side by side.
+@MainActor private func lookPicture(_ u: URL, _ w: Int, _ h: Int, _ left: NSColor, _ right: NSColor) {
+    let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    ctx.setFillColor(left.cgColor); ctx.fill(CGRect(x: 0, y: 0, width: w / 2, height: h))
+    ctx.setFillColor(right.cgColor); ctx.fill(CGRect(x: w / 2, y: 0, width: w - w / 2, height: h))
+    try! NSBitmapImageRep(cgImage: ctx.makeImage()!).representation(using: .png, properties: [:])!.write(to: u)
+}
+
+/// The colour at a point of the frame (fractions from the top left), as three 0 or 1.
+@MainActor private func lookPixel(_ movie: URL, at seconds: Double, _ x: Double, _ y: Double) async -> [Int] {
+    let g = AVAssetImageGenerator(asset: AVURLAsset(url: movie))
+    g.requestedTimeToleranceBefore = .zero; g.requestedTimeToleranceAfter = .zero
+    guard let img = try? await g.image(at: CMTime(seconds: seconds, preferredTimescale: 600)).image,
+          let c = NSBitmapImageRep(cgImage: img).colorAt(x: Int(x * Double(img.width - 1)), y: Int(y * Double(img.height - 1)))?.usingColorSpace(.deviceRGB) else { return [] }
+    return [c.redComponent, c.greenComponent, c.blueComponent].map { Int($0.rounded()) }
+}
+
+@MainActor private func videoLookChecks() async {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("dc-look-\(UUID().uuidString)")
+    try! FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let red = NSColor(deviceRed: 1, green: 0, blue: 0, alpha: 1), blue = NSColor(deviceRed: 0, green: 0, blue: 1, alpha: 1)
+    lookPicture(dir.appendingPathComponent("wide.png"), 640, 320, red, blue)
+
+    // Geometry: a 2:1 picture in a square frame.
+    let box = CGSize(width: 200, height: 100), frame = CGSize(width: 100, height: 100)
+    expect("look: fill covers the frame", LookMath.rect(box: box, frame: frame, Placement()), CGRect(x: -50, y: 0, width: 200, height: 100))
+    expect("look: fit shows it whole", LookMath.rect(box: box, frame: frame, Placement(fit: true)), CGRect(x: 0, y: 25, width: 100, height: 50))
+    expect("look: zoom and position", LookMath.rect(box: box, frame: frame, Placement(fit: true, zoom: 2, x: 0.5, y: -0.25)), CGRect(x: 0, y: -25, width: 200, height: 100))
+    expect("look: the frame inside a wider view", LookMath.inside(frame, CGSize(width: 300, height: 100)), CGRect(x: 100, y: 0, width: 100, height: 100))
+    expect("look: placement in words is read", Placement(["scale": 2, "position": "fit 0.5,-0.25"]), Placement(fit: true, zoom: 2, x: 0.5, y: -0.25))
+    let words = Placement(["position": "center"])
+    expect("look: an untouched word stays", words.written(into: ["position": "center", "animation": "static"])?["position"] as? String, "center")
+    expect("look: nothing set leaves no transform", Placement().written(into: nil) == nil, true)
+
+    let file = dir.appendingPathComponent("edit_decisions.json")
+    try! Data(#"{"version":"1.0","render_runtime":"ffmpeg","metadata":{"resolution":"320x320"},"cuts":[{"id":"w","source":"wide.png","in_seconds":0,"out_seconds":1}]}"#.utf8).write(to: file)
+    let p = VideoProject(path: file.path), out = dir.appendingPathComponent("out.mp4")
+    func export() async -> ExportEnd { await p.rebuild(); return await p.write(to: out, .best) }
+
+    var end = await export()
+    expect("look: export", end, .done)
+    var left = await lookPixel(out, at: 0.5, 0.25, 0.1), right = await lookPixel(out, at: 0.5, 0.75, 0.1)
+    expect("look: filled, both halves to the top", [left, right], [[1, 0, 0], [0, 0, 1]])
+    p.look(p.cuts[0].uid) { $0.placement.fit = true }
+    end = await export()
+    left = await lookPixel(out, at: 0.5, 0.25, 0.1); right = await lookPixel(out, at: 0.5, 0.25, 0.5)
+    expect("look: fitted, black above", [left, right], [[0, 0, 0], [1, 0, 0]])
+    p.look(p.cuts[0].uid) { $0.placement.x = 0.5 }
+    end = await export()
+    left = await lookPixel(out, at: 0.5, 0.25, 0.5); right = await lookPixel(out, at: 0.5, 0.75, 0.5)
+    expect("look: moved right by half a frame", [left, right], [[0, 0, 0], [1, 0, 0]])
+}

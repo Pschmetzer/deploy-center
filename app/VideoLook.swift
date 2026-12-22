@@ -1,0 +1,83 @@
+// Deploy Center — how the video editor's (VideoEditor.swift) clips look: where a picture sits in the frame.
+// The model and its sums are here, the drawing in VideoLookRender.swift, the views in VideoLookView.swift.
+//
+// The cut file is checked against OpenMontage's schema, which allows no new keys in a cut: what it has a field for
+// goes into `transform`, the rest into `metadata.look` by the cut's id (while open it lies in the cut as `look`,
+// so it goes along with split, duplicate and copy).
+
+import Foundation
+import CoreGraphics
+
+private func num(_ v: Any?) -> Double { (v as? NSNumber)?.doubleValue ?? 0 }
+
+/// Where a picture sits: filling the frame or whole inside it, how large, and how far its middle is from the
+/// frame's, in frame widths and heights (right and down).
+struct Placement: Equatable {
+    var fit = false, zoom = 1.0, x = 0.0, y = 0.0
+
+    /// `transform.position`: "center", "x,y", with "fit " in front when the picture is whole.
+    init(fit: Bool = false, zoom: Double = 1, x: Double = 0, y: Double = 0) { self.fit = fit; self.zoom = zoom; self.x = x; self.y = y }
+    init(_ t: [String: Any]?) {
+        let words = (t?["position"] as? String ?? "").split(separator: " ")
+        fit = words.first == "fit"
+        let at = words.last?.split(separator: ",").compactMap { Double($0) } ?? []
+        if at.count == 2 { x = at[0]; y = at[1] }
+        let s = num(t?["scale"]); if s > 0 { zoom = s }
+    }
+    /// Written over `t`; what says nothing new is left out, and a position given in words stays until it is moved.
+    func written(into t: [String: Any]?) -> [String: Any]? {
+        var out = t ?? [:]
+        let old = Placement(t)
+        if zoom != old.zoom { out["scale"] = abs(zoom - 1) < 0.001 ? nil : LookMath.round(zoom) }
+        if fit != old.fit || x != old.x || y != old.y {
+            let at = x == 0 && y == 0 ? "" : "\(LookMath.round(x)),\(LookMath.round(y))"
+            let all = [fit ? "fit" : "", at].filter { !$0.isEmpty }.joined(separator: " ")
+            out["position"] = all.isEmpty ? nil : all
+        }
+        return out.isEmpty ? nil : out
+    }
+}
+
+enum LookMath {
+    static func round(_ v: Double) -> Double { (v * 1000).rounded() / 1000 }
+
+    /// From the pixels of a file (top left is 0,0; `turn` is its preferredTransform) to the frame.
+    static func transform(natural: CGSize, turn: CGAffineTransform, frame: CGSize, _ p: Placement) -> CGAffineTransform {
+        let shown = CGRect(origin: .zero, size: natural).applying(turn)
+        guard shown.width > 0, shown.height > 0 else { return turn }
+        let r = rect(box: shown.size, frame: frame, p), k = r.width / shown.width
+        return turn.concatenating(CGAffineTransform(translationX: -shown.minX, y: -shown.minY))
+            .concatenating(CGAffineTransform(scaleX: k, y: k))
+            .concatenating(CGAffineTransform(translationX: r.minX, y: r.minY))
+    }
+    /// The rectangle a picture of size `box` covers in the frame.
+    static func rect(box: CGSize, frame: CGSize, _ p: Placement) -> CGRect {
+        let w = frame.width / box.width, h = frame.height / box.height
+        let k = (p.fit ? min(w, h) : max(w, h)) * p.zoom
+        return CGRect(x: (frame.width - box.width * k) / 2 + p.x * frame.width, y: (frame.height - box.height * k) / 2 + p.y * frame.height, width: box.width * k, height: box.height * k)
+    }
+    /// Where a frame of this shape lies inside a view, as the player draws it.
+    static func inside(_ frame: CGSize, _ view: CGSize) -> CGRect {
+        guard frame.width > 0, frame.height > 0 else { return .zero }
+        let k = min(view.width / frame.width, view.height / frame.height)
+        return CGRect(x: (view.width - frame.width * k) / 2, y: (view.height - frame.height * k) / 2, width: frame.width * k, height: frame.height * k)
+    }
+}
+
+extension VideoCut {
+    var placement: Placement {
+        get { Placement(raw["transform"] as? [String: Any]) }
+        set { raw["transform"] = newValue.written(into: raw["transform"] as? [String: Any]) }
+    }
+}
+
+extension VideoProject {
+    /// One change of a clip's look, one step for ⌘Z; nothing when it changes nothing.
+    func look(_ uid: UUID, _ change: (inout VideoCut) -> Void) {
+        guard let i = cuts.firstIndex(where: { $0.uid == uid }) else { return }
+        var c = cuts[i]
+        change(&c)
+        guard !NSDictionary(dictionary: c.raw).isEqual(to: cuts[i].raw) else { return }
+        edit { cuts[i] = c }
+    }
+}

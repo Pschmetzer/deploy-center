@@ -48,6 +48,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     var exported: URL?
     /// The editor's window, for the export panel.
     weak var window: NSWindow?
+    /// The clip whose picture inspector is open (VideoLookView.swift).
+    @Published var looking: UUID?
     let player: AVPlayer
     let clock: PlayClock
     /// The file behind each source and how many seconds it has, noted while the preview is built.
@@ -447,7 +449,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         let comp = AVMutableComposition()
         guard let vt = comp.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid),
               let at = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { return }
-        let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: vt)
+        var placed: [LookClip] = []
         var size = Self.frame(doc), t = CMTime.zero, missing: [String] = []
         var files: [String: URL] = [:], seconds: [String: Double] = [:]
         // A track does not keep its asset: once that is let go, inserting fails and the sound is missing.
@@ -481,13 +483,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             let shown = CGRect(origin: .zero, size: natural).applying(pref)
             let box = shown.size
             if size == nil { size = box }
-            if let size, box.width > 0, box.height > 0 {
-                let k = max(size.width / box.width, size.height / box.height)
-                let fix = pref.concatenating(CGAffineTransform(translationX: -shown.minX, y: -shown.minY))
-                let fill = fix.concatenating(CGAffineTransform(scaleX: k, y: k))
-                    .concatenating(CGAffineTransform(translationX: (size.width - box.width * k) / 2, y: (size.height - box.height * k) / 2))
-                layer.setTransform(fill, at: t)
-            }
+            placed.append(LookClip(cut: c, start: t, filled: filled, end: end, video: v, natural: natural, turn: pref))
             if c.speed != 1 || still {
                 let r = CMTimeRange(start: t, duration: range.duration)
                 vt.scaleTimeRange(r, toDuration: filled - t)
@@ -522,15 +518,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         }
         // An empty track plays, but every export with one fails (clips without sound, a file that cannot be read).
         for tr in comp.tracks(withMediaType: .audio) where tr.segments.isEmpty { comp.removeTrack(tr) }
-        var vc: AVMutableVideoComposition?
-        if let size, t > .zero {
-            let ins = AVMutableVideoCompositionInstruction()
-            ins.timeRange = CMTimeRange(start: .zero, duration: t)
-            ins.layerInstructions = [layer]
-            let v = AVMutableVideoComposition()
-            v.renderSize = size; v.frameDuration = CMTime(value: 1, timescale: 30); v.instructions = [ins]
-            vc = v
-        }
+        let vc = size.flatMap { t > .zero ? lookVideo(main: vt, clips: placed, size: $0, duration: t) : nil }
         let am: AVMutableAudioMix? = mix.isEmpty ? nil : { let m = AVMutableAudioMix(); m.inputParameters = mix; return m }()
         if Task.isCancelled { return }
         self.seconds = seconds; self.files = files
@@ -580,7 +568,7 @@ struct VideoEditorView: View {
 
     private var editor: some View {
         VStack(spacing: 0) {
-            PlayerView(player: p.player).frame(minHeight: 320)
+            PlayerView(player: p.player).overlay(LookPreview(p: p, selected: selected)).frame(minHeight: 320)
             tools.padding(.horizontal, 8).padding(.top, 6)
             VideoTimeline(p: p, selected: $selected).padding(.horizontal, 8).padding(.vertical, 6)
             List(selection: $selected) {
@@ -668,6 +656,7 @@ struct VideoEditorView: View {
                 if let why = c.raw["reason"] as? String { Text(why).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
             }
             Spacer()
+            LookButton(p: p, cut: c)
             field(L("In", "Ein"), c, \.inS) { max(0, min($0, c.outS - 0.05)) }
             field(L("Out", "Aus"), c, \.outS) { min(max(c.inS + 0.05, $0), p.seconds[c.source].map { max($0, c.outS) } ?? .infinity) }
             Text(p.seconds[c.source].map { "/ " + $0.formatted(.number.precision(.fractionLength(1))) } ?? "").font(.caption).foregroundStyle(.tertiary).monospacedDigit()
