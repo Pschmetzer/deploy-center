@@ -138,4 +138,42 @@ extension VideoProject {
         if !linked.isEmpty { edit { doc = newDoc; for i in cuts.indices { cuts[i].raw = raws[i] } } }
         return linked.count
     }
+
+    // MARK: Versions
+
+    static let mostVersions = 50
+
+    /// The hidden folder beside the cut that holds its earlier states.
+    nonisolated static func versionsFolder(_ url: URL) -> URL { url.deletingLastPathComponent().appendingPathComponent(".\(url.lastPathComponent).versions") }
+
+    /// Newest first.
+    nonisolated static func versions(of url: URL) -> [URL] {
+        ((try? FileManager.default.contentsOfDirectory(at: versionsFolder(url), includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent > $1.lastPathComponent }
+    }
+
+    /// Keeps the file as it is now, before a save replaces it.
+    nonisolated static func keepVersion(of url: URL, now: Date = Date()) {
+        guard let d = try? Data(contentsOf: url) else { return }
+        let old = versions(of: url)
+        if let last = old.first, (try? Data(contentsOf: last)) == d { return }
+        let folder = versionsFolder(url), stamp = DateFormatter()
+        stamp.locale = Locale(identifier: "en_US_POSIX"); stamp.timeZone = TimeZone(identifier: "UTC"); stamp.dateFormat = "yyyyMMdd-HHmmss-SSS"
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? d.write(to: folder.appendingPathComponent(stamp.string(from: now) + ".json"), options: .atomic)
+        for gone in versions(of: url).dropFirst(mostVersions) { try? FileManager.default.removeItem(at: gone) }
+    }
+
+    /// Takes over a whole cut read from elsewhere (a version, a draft); one step to undo.
+    func adopt(_ o: [String: Any]) {
+        guard let raws = o["cuts"] as? [[String: Any]] else { note = L("That state cannot be read.", "Dieser Stand ist nicht lesbar."); return }
+        let before = snapshot
+        doc = o
+        cuts = raws.map { VideoCut(raw: $0) }
+        musicVolume = (music?["volume"] as? NSNumber)?.doubleValue ?? 1
+        committed(from: before)
+    }
+    nonisolated static func read(_ u: URL) -> [String: Any]? {
+        (try? Data(contentsOf: u)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    }
 }

@@ -539,6 +539,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             guard a.runModal() == .alertSecondButtonReturn else { return }
         }
         doc = whole
+        Self.keepVersion(of: url)
         let bak = url.appendingPathExtension("bak")
         if !FileManager.default.fileExists(atPath: bak.path) { try? FileManager.default.copyItem(at: url, to: bak) }
         do {
@@ -555,6 +556,7 @@ struct VideoEditorView: View {
     @StateObject private var p: VideoProject
     @State private var selected: UUID?
     @State private var beforeSlide: VideoProject.Snapshot?
+    @State private var filesSheet: VideoFilesSheet?
     @Environment(\.undoManager) private var undoManager
 
     init(path: String) { self.path = path; _p = StateObject(wrappedValue: VideoProject(path: path)) }
@@ -586,7 +588,7 @@ struct VideoEditorView: View {
         .toolbar {
             Button(L("Add clips …", "Clips hinzufügen …")) { let f = VideoProject.pickClips(); if !f.isEmpty { Task { await p.add(f, after: selected) } } }
             Button(L("Reload", "Neu laden")) { p.reload() }
-            VideoFilesMenu(p: p)
+            VideoFilesMenu(p: p, sheet: $filesSheet)
             Button(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([p.url]) }
             Button(L("Export MP4 …", "MP4 exportieren …")) { p.export() }.disabled(p.exportTask != nil || p.cuts.isEmpty || !p.ready)
             Button(L("Save", "Sichern")) { p.save() }.keyboardShortcut("s").disabled(!p.dirty || !p.readable)
@@ -597,6 +599,7 @@ struct VideoEditorView: View {
             Task { await p.add(clips, after: selected) }
             return true
         }
+        .sheet(item: $filesSheet) { VideoFilesSheetView(p: p, sheet: $0) }
         .background(EditorKeys(window: { p.window = $0 }) { p.key($0, selected: selected) })
         .task(id: p.version) { await p.rebuild() }
         .onAppear { p.undo = undoManager; VideoProject.remember(path) }

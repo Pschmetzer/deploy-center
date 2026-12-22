@@ -50,4 +50,20 @@ import AVFoundation
     expect("video files: other fields stay", (p.doc["keep"] as? [String: String])?["source"], "web")
     undo.undo()
     expect("video files: one step back", [p.cuts[0].source, p.music?["asset_id"] as? String ?? ""], ["/gone/a.mp4", "m.mp3"])
+
+    // Versions
+    let kept = put("three/edit_decisions.json", cut)
+    let v = VideoProject(path: kept.path), u2 = UndoManager()
+    u2.groupsByEvent = false
+    v.undo = u2
+    u2.beginUndoGrouping(); v.remove(v.cuts[1].uid); u2.endUndoGrouping()
+    v.save()
+    expect("video files: a save keeps the state before", VideoProject.versions(of: kept).count, 1)
+    u2.beginUndoGrouping(); v.adopt(VideoProject.read(VideoProject.versions(of: kept)[0])!); u2.endUndoGrouping()
+    expect("video files: a version comes back", v.cuts.map(\.id), ["a", "b"])
+    u2.undo()
+    expect("video files: and that is one step", v.cuts.map(\.id), ["a"])
+    for i in 0..<55 { try! Data("{\(i)}".utf8).write(to: kept); VideoProject.keepVersion(of: kept, now: Date(timeIntervalSince1970: 1_000_000 + Double(i))) }
+    VideoProject.keepVersion(of: kept, now: Date(timeIntervalSince1970: 3_000_000_000))
+    expect("video files: at most fifty, the same state once", VideoProject.versions(of: kept).count, 50)
 }
