@@ -47,13 +47,23 @@ extension VideoProject {
                 var piece = n == 0 ? c : VideoCut(raw: c.raw)
                 if n > 0 { piece.raw["id"] = Self.freeID("\(c.id)-\(n + 1)", taken); taken.insert(piece.id) }
                 piece.inS = k.start; piece.outS = k.end
+                // As at a split: the way in belongs to the first piece, the way out to the last, a slow zoom goes on.
+                if n > 0 { piece.raw["transition_in"] = nil; piece.raw["fade_in_seconds"] = nil }
+                if n < keep.count - 1 { piece.raw["transition_out"] = nil; piece.raw["fade_out_seconds"] = nil }
+                let r = c.ramp
+                if r.from != r.to, c.outS > c.inS {
+                    func zoom(_ s: Double) -> Double { r.from + (r.to - r.from) * (s - c.inS) / (c.outS - c.inS) }
+                    piece.ramp = (zoom(k.start), zoom(k.end))
+                }
                 out.append(piece)
             }
         }
-        edit {
-            cuts = out
-            guard var audio = doc["audio"] as? [String: Any], var narration = audio["narration"] as? [String: Any],
-                  let segments = narration["segments"] as? [[String: Any]] else { return }
+        let before = snapshot
+        cuts = out
+        follow(before.cuts)
+        // What went is known exactly, so the narration moves by that and not also as `follow` would.
+        if var audio = before.doc["audio"] as? [String: Any], var narration = audio["narration"] as? [String: Any],
+           let segments = narration["segments"] as? [[String: Any]] {
             narration["segments"] = segments.map { s in
                 var s = s
                 for key in ["start_seconds", "end_seconds"] where s[key] != nil {
@@ -63,6 +73,7 @@ extension VideoProject {
             }
             audio["narration"] = narration; doc["audio"] = audio
         }
+        committed(from: before)
     }
 }
 

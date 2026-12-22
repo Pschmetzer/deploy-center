@@ -110,4 +110,22 @@ import Foundation
         while !done { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
         expectSame("no empty cut from files that cannot be read", said, L("None of these files can be read.", "Keine dieser Dateien ist lesbar."))
     }
+
+    // Cutting stretches out: narration moves once, and the pieces are not each faded like the whole clip.
+    do {
+        let p = project(["version": "1.0",
+                         "cuts": [["id": "a", "source": "a.mov", "in_seconds": 0.0, "out_seconds": 10.0, "transition_in": "fade", "transition_out": "crossfade",
+                                   "fade_in_seconds": 1.0, "fade_out_seconds": 2.0],
+                                  ["id": "b", "source": "b.mov", "in_seconds": 0.0, "out_seconds": 10.0]],
+                         "audio": ["narration": ["segments": [["asset_id": "n.mp3", "start_seconds": 12.0, "end_seconds": 14.0]]]]], in: dir.appendingPathComponent("tidy"))
+        p.cutOut([SpeechSpan(start: 1, end: 3), SpeechSpan(start: 5, end: 6)])
+        let said = ((p.doc["audio"] as? [String: Any])?["narration"] as? [String: Any])?["segments"] as? [[String: Any]] ?? []
+        expectSame("the narration moves up by what went, once", said.first?["start_seconds"] as? Double, 9)
+        expectSame("and is as long as before", said.first?["end_seconds"] as? Double, 11)
+        let parts = p.cuts.prefix(3).map(\.raw)
+        expectSame("one transition in, at the front", parts.map { $0["transition_in"] as? String ?? "-" }, ["fade", "-", "-"])
+        expectSame("one out, at the back", parts.map { $0["transition_out"] as? String ?? "-" }, ["-", "-", "crossfade"])
+        expectSame("the sound fades in once", parts.map { $0["fade_in_seconds"] as? Double ?? 0 }, [1, 0, 0])
+        expectSame("and out once", parts.map { $0["fade_out_seconds"] as? Double ?? 0 }, [0, 0, 2])
+    }
 }
