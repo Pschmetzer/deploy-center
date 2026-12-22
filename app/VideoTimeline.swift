@@ -215,6 +215,7 @@ struct VideoTimeline: View {
                     .frame(width: max(2, s.length * pps - 1), height: 16, alignment: .leading)
                     .background(WaveView(file: s.file, from: 0, to: s.length).opacity(0.5))
                     .background((r.music ? Color.green : .orange).opacity(0.35), in: RoundedRectangle(cornerRadius: 3))
+                    .contextMenu { if !r.music { Button(L("Remove narration", "Sprecher entfernen"), role: .destructive) { p.removeNarration(file: s.file, at: s.start) } } }
                     .offset(x: s.start * pps)
             }
         }

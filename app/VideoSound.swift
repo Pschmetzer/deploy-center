@@ -224,7 +224,12 @@ struct LevelSlider: View {
 struct SoundTools: View {
     @ObservedObject var p: VideoProject
     @State private var ducks = false
+    @StateObject private var recorder = NarrationRecorder()
     var body: some View {
+        Button { recorder.toggle(p) } label: { Image(systemName: recorder.recording ? "stop.circle.fill" : "mic").foregroundStyle(recorder.recording ? Color.red : .primary) }
+            .accessibilityLabel(recorder.recording ? L("Stop recording", "Aufnahme beenden") : L("Record narration", "Sprecher aufnehmen"))
+            .help(L("Records narration from the playhead while the preview plays muted", "Nimmt ab dem Abspielkopf den Sprecher auf, die Vorschau läuft stumm"))
+            .onDisappear { recorder.stop(p) }
         if p.soundRows().contains(where: { !$0.music }) {
             LevelSlider(name: L("Narration", "Sprecher"), value: p.narrationVolume, range: 0...1, live: { p.liveMix(narration: $0) }) { p.setNarrationVolume($0) }
                 .frame(width: 180).font(.caption)

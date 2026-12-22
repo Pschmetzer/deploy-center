@@ -67,4 +67,13 @@ private func tone(_ url: URL, seconds: Double, level: (Double) -> Float) {
     expect("sound: ducking is kept with the music", ((p.music?["ducking"] as? [String: Any])?["reduction_db"] as? Double) ?? 0, 20)
     await p.rebuild()
     expect("sound: the music is quiet under the narration", level(p.sound.music, at: 0.7), 0.08)
+    let take = p.narrationFile("wav")
+    tone(take, seconds: 0.5) { _ in 0.5 }
+    step { p.addNarration(take, at: 1.234) }
+    await p.rebuild()
+    expect("sound: a take becomes a segment beside the JSON", [p.sound.narration.count, p.soundRows().first?.parts.count ?? 0], [2, 2])
+    expect("sound: the next take gets its own file", p.narrationFile("wav").lastPathComponent, "narration-2.wav")
+    step { p.removeNarration(file: p.resolve("narration-1.wav"), at: 1.23) }
+    await p.rebuild()
+    expect("sound: and can be taken off again", p.sound.narration.count, 1)
 }
