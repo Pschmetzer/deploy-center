@@ -38,13 +38,6 @@ enum HeaderRules {
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
-    /// "load 3.2 · 41 % free": the pill's extra figures (load average of one minute, free memory).
-    static func loadText(load: Double, freePct: Double?) -> String {
-        let l = L("load ", "Last ") + decimal(load)
-        guard let f = freePct else { return "· " + l }
-        return "· " + l + " · " + L("\(Int(f.rounded())) % RAM free", "\(Int(f.rounded())) % RAM frei")
-    }
-
     /// The unread failures (newest first, at most 5) as lines for a tooltip; empty without any.
     static func failureList(_ messages: [Store.Message], since: Date, limit: Int = 5) -> String {
         let bad = messages.filter { !$0.ok && $0.date > since }.sorted { $0.date > $1.date }
