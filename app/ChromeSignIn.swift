@@ -88,7 +88,7 @@ struct ChromeSignInFile: Codable, Equatable {
         return CloudCleaner.shared.accounts.first { $0.id == id }.map { Demo.mask($0.label) } ?? id
     }
     func store(_ id: String) -> WKWebsiteDataStore? {
-        id == Self.chatGPTID ? WKWebsiteDataStore(forIdentifier: AppBrowser.storeID) : CloudCleaner.store(id)
+        id == Self.chatGPTID ? AppBrowser.store : CloudCleaner.store(id)
     }
 
     // MARK: the hourly check
@@ -120,7 +120,7 @@ struct ChromeSignInFile: Codable, Equatable {
         CloudCleaner.shared.markSeen(id, account: who)
         guard who != nil else { return .signedOut }
         if let mail = await Self.email(in: page.web), file.emails[id] != mail { file.emails[id] = mail; file.save() }
-        return noteEnd(id, Self.earliest(await store.httpCookieStore.allCookies().filter { c in ChromeCookieImport.Target.claude.domains.contains { c.domain.hasSuffix($0) } }))
+        return noteEnd(id, Self.earliest(await store.loadedCookies().filter { c in ChromeCookieImport.Target.claude.domains.contains { c.domain.hasSuffix($0) } }))
     }
 
     /// Remembers the earliest end of the sign-in cookies; a near one is a warning.
@@ -134,7 +134,7 @@ struct ChromeSignInFile: Codable, Equatable {
     /// ChatGPT: only the cookie store is looked at (the hidden page stays on claude.ai).
     private func checkChatGPT() async -> Problem.Kind? {
         guard let store = store(Self.chatGPTID) else { return nil }
-        let cookies = await store.httpCookieStore.allCookies()
+        let cookies = await store.loadedCookies()
         let live = cookies.contains { c in
             c.name.lowercased().contains("session-token") && (c.expiresDate.map { $0 > Date() } ?? true)
         }
