@@ -143,4 +143,14 @@ import Foundation
         expectSame("scene pieces fade in once", p.cuts.map { $0.raw["fade_in_seconds"] as? Double ?? 0 }, [1, 0, 0])
         expectSame("and out once", p.cuts.map { $0.raw["fade_out_seconds"] as? Double ?? 0 }, [0, 0, 2])
     }
+
+    // An export never writes over a picture the cut uses behind people.
+    do {
+        let back = put("export/hinten.png")
+        let p = project(["version": "1.0", "cuts": [["id": "a", "source": "a.mov", "in_seconds": 0.0, "out_seconds": 2.0]],
+                         "metadata": ["look": ["a": ["background": ["picture": back]]]]], in: dir.appendingPathComponent("export"))
+        p.start(.picture, [(URL(fileURLWithPath: back), nil)], at: 0)
+        expectSame("the backdrop picture is not written over", p.note, L("hinten.png is part of this cut. Pick another name.", "hinten.png gehört zu diesem Schnitt. Bitte einen anderen Namen wählen."))
+        p.exportTask?.cancel()
+    }
 }

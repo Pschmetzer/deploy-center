@@ -152,7 +152,10 @@ extension VideoProject {
     /// One file after another; a frame other than nil is made from a copy of the cut.
     func start(_ kind: ExportKind, _ items: [(out: URL, frame: String?)], at: Double, _ quality: VideoQuality? = nil) {
         // Never over a clip, the music or a narration the cut is made of: they are read while it is written.
-        let used = (cuts.map(\.source) + overlays.map(\.source) + speechPlacements.map(\.source) + [music?["asset_id"] as? String ?? ""]).compactMap { resolve($0)?.resolvingSymlinksInPath().path }
+        // Every file the cut names, the pictures behind people and on cards included.
+        var named: [String] = []
+        _ = Self.mapRefs(whole) { named.append($0); return $0 }
+        let used = named.compactMap { resolve($0)?.resolvingSymlinksInPath().path }
         if let bad = items.first(where: { used.contains($0.out.resolvingSymlinksInPath().path) })?.out {
             note = L("\(bad.lastPathComponent) is part of this cut. Pick another name.", "\(bad.lastPathComponent) gehört zu diesem Schnitt. Bitte einen anderen Namen wählen."); return
         }
