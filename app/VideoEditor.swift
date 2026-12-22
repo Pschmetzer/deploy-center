@@ -538,7 +538,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         }
         let am = soundMix(lay.plan)
         if Task.isCancelled { return }
-        self.seconds = seconds; self.files = files
+        self.seconds = seconds; self.files = files; self.missing = Set(missing).sorted()   // before the next await: a newer build may be done by then
         built = (comp, vc, am); builtVersion = making; sound = lay.plan
         let item = AVPlayerItem(asset: comp)
         item.videoComposition = vc
@@ -547,7 +547,6 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         player.replaceCurrentItem(with: item)
         // Before the first item the player has no time at all, which sorts behind every other: start at 0.
         await player.seek(to: keep.isNumeric ? min(keep, t) : .zero, toleranceBefore: .zero, toleranceAfter: .zero)
-        self.missing = Set(missing).sorted()
     }
 
     /// Writes the cut back into the same file. The file as it was first is kept once as .bak.

@@ -20,7 +20,7 @@ struct VideoStartView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(L("Video Editor", "Video-Editor")).font(.title2.bold())
-            HStack {
+            FlowRow {
                 Button(L("New cut from videos …", "Neuer Schnitt aus Videos …")) { Task { if let path = await VideoProject.create(job: adding) { show(path) } } }
                     .buttonStyle(.borderedProminent).disabled(adding.progress != nil)
                 Menu(L("From a template", "Aus Vorlage")) {
@@ -30,7 +30,6 @@ struct VideoStartView: View {
                 .help(L("Clips are ordered by name: intro, hook or start first; outro, end or cta last", "Clips werden nach Namen geordnet: intro, hook oder start vorn; outro, end oder cta hinten"))
                 VideoMakeMenu(show: show)
                 Button(L("Open …", "Öffnen …")) { if let path = VideoProject.pick() { show(path) } }
-                Spacer()
                 folderMenu
             }
             Text(L("Recent cuts", "Zuletzt bearbeitet")).font(.headline)
