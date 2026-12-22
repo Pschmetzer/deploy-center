@@ -36,7 +36,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     /// Sources the preview shows black, kept apart from `note` so a new preview does not wipe a message.
     @Published private(set) var missing: [String] = []
     /// The file as last read or written; Save asks when Claude or OpenMontage changed it since.
-    private var onDisk: Data?
+    var onDisk: Data?
     /// False while the file could not be read: saving would replace it with an empty cut.
     @Published private(set) var readable = false
     /// Counts up with every change of the cut; the window rebuilds the preview for it.
@@ -74,7 +74,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     @Published var soundClip: UUID?
     var doc: [String: Any] = [:]
     /// The content of `onDisk`.
-    private var saved: [String: Any] = [:]
+    var saved: [String: Any] = [:]
     private var assets: [String: String] = [:]
     private(set) var built: (AVComposition, AVVideoComposition?, AVAudioMix?)?
     /// The version `built` shows; an export waits until it is the current one.
@@ -538,7 +538,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
 
     /// Writes the cut back into the same file. The file as it was first is kept once as .bak.
     func save() {
-        guard readable else { return }
+        guard readable, confirmClaudeWorking() else { return }
         if let now = try? Data(contentsOf: url), now != onDisk {
             let a = NSAlert()
             a.messageText = L("\(url.lastPathComponent) was changed outside the editor", "\(url.lastPathComponent) wurde außerhalb des Editors geändert")
@@ -594,6 +594,7 @@ struct VideoEditorView: View {
             .onChange(of: selected) { if selected.map({ !p.picked.contains($0) }) ?? true { p.picked = selected.map { [$0] } ?? [] } }
             ForEach(p.remarks, id: \.self) { r in Label(r, systemImage: "info.circle").font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8) }
             if !p.missing.isEmpty { Text(L("Not found (shown black): ", "Nicht gefunden (schwarz): ") + p.missing.joined(separator: ", ")).font(.callout).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8) }
+            VideoClaudeBar(p: p)
             ExportBar(p: p)
         }
         .frame(minWidth: 820, minHeight: 640)
@@ -605,6 +606,7 @@ struct VideoEditorView: View {
             VideoFilesMenu(p: p, sheet: $filesSheet)
             CompareMenu(p: p)
             Button(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([p.url]) }
+            VideoClaudeMenu(p: p)
             ExportMenu(p: p)
             Button(L("Save", "Sichern")) { p.save() }.keyboardShortcut("s").disabled(!p.dirty || !p.readable)
         }
