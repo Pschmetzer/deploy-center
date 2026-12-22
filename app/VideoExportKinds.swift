@@ -19,6 +19,7 @@ extension VideoProject {
             return .failed(L("This cut has no sound.", "Dieser Schnitt hat keinen Ton."))
         }
         s.audioMix = am
+        limit(s)
         return await run(s, to: out, as: .m4a)
     }
 
@@ -38,9 +39,10 @@ extension VideoProject {
     func writeGif(to out: URL) async -> ExportEnd {
         await staged(out) { tmp in
             let (gen, end) = try self.pictures()
-            if let why = GifPlan.problem(seconds: end) { throw ExportError(why: why) }
+            guard let m = self.range.exported(total: end) else { throw Self.noPicture }
+            if let why = GifPlan.problem(seconds: m.end - m.start) { throw ExportError(why: why) }
             gen.maximumSize = CGSize(width: GifPlan.side, height: GifPlan.side)
-            let times = GifPlan.times(from: 0, length: end)
+            let times = GifPlan.times(from: m.start, length: m.end - m.start)
             guard let d = CGImageDestinationCreateWithURL(tmp as CFURL, UTType.gif.identifier as CFString, times.count, nil) else { throw Self.noPicture }
             CGImageDestinationSetProperties(d, [kCGImagePropertyGIFDictionary as String: [kCGImagePropertyGIFLoopCount as String: 0]] as CFDictionary)
             let frame = [kCGImagePropertyGIFDictionary as String: [kCGImagePropertyGIFDelayTime as String: 1 / GifPlan.fps]] as CFDictionary

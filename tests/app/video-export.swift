@@ -9,4 +9,22 @@ import Foundation
     expect("gif: ten pictures a second", GifPlan.times(from: 0, length: 2).count, 20)
     expect("gif: from the start of the range", GifPlan.times(from: 3, length: 0.3).map { ($0 * 10).rounded() }, [30, 31, 32])
     expect("gif: at least one picture", GifPlan.times(from: 1, length: 0.01), [1.0])
+
+    var r = ExportRange()
+    let span = { (m: (start: Double, end: Double)?) -> [Double] in m.map { [$0.start, $0.end] } ?? [] }
+    expect("range: nothing marked", span(r.marked(total: 10)), [])
+    expect("range: then an export takes all", span(r.exported(total: 10)), [0, 10])
+    r.setStart(2)
+    expect("range: to the end of the cut", span(r.marked(total: 10)), [2, 10])
+    r.setEnd(5)
+    expect("range: both ends", span(r.exported(total: 10)), [2, 5])
+    r.setStart(6)
+    expect("range: a start behind the end drops the end", span(r.marked(total: 10)), [6, 10])
+    r.setEnd(3)
+    expect("range: an end before the start drops the start", span(r.marked(total: 10)), [0, 3])
+    r.setStart(8); r.setEnd(9)
+    expect("range: a cut grown shorter cuts the range off", span(r.marked(total: 8.5)), [8, 8.5])
+    expect("range: nothing left is no export", span(r.exported(total: 4)), [])
+    r.limitsExport = false
+    expect("range: not limited, all", span(r.exported(total: 4)), [0, 4])
 }

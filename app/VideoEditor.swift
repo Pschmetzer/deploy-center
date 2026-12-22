@@ -30,6 +30,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     let url: URL
     @Published var cuts: [VideoCut] = []
     @Published var musicVolume: Double = 1
+    /// The part marked with I and O (VideoExportRange.swift).
+    @Published var range = ExportRange()
     @Published var dirty = false
     @Published var note = "" { didSet { exported = nil } }
     /// Sources the preview shows black, kept apart from `note` so a new preview does not wipe a message.
@@ -230,6 +232,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         case 51: guard let selected else { return false }; remove(selected)
         default:
             switch e.charactersIgnoringModifiers?.lowercased() {
+            case "i": mark(start: true)
+            case "o": mark(start: false)
             case "j": player.rate = player.rate < 0 ? max(-4, player.rate * 2) : -1
             case "k": player.pause()
             case "l": player.rate = player.rate > 0 ? min(4, player.rate * 2) : 1
@@ -242,6 +246,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     func toggle() {
         if player.rate != 0 { player.pause(); return }
         if clock.now >= total - 0.05 { clock.scrub(to: 0) }
+        enterLoop()
         player.play()
     }
 
@@ -543,6 +548,7 @@ struct VideoEditorView: View {
         VStack(spacing: 0) {
             PlayerView(player: p.player).frame(minHeight: 320)
             tools.padding(.horizontal, 8).padding(.top, 6)
+            RangeTools(p: p).padding(.horizontal, 8).padding(.top, 4)
             VideoTimeline(p: p, selected: $selected).padding(.horizontal, 8).padding(.vertical, 6)
             List(selection: $selected) {
                 ForEach(p.cuts) { c in
@@ -588,7 +594,7 @@ struct VideoEditorView: View {
     private var tools: some View {
         HStack {
             Button { p.toggle() } label: { Image(systemName: "playpause.fill") }
-                .accessibilityLabel(L("Play or pause", "Abspielen oder anhalten")).help(L("Plays or stops (space). ← → one picture, J K L back, stop, forward, Home and End.", "Spielt ab oder hält an (Leertaste). ← → ein Bild, J K L zurück, Halt, vor, Pos1 und Ende."))
+                .accessibilityLabel(L("Play or pause", "Abspielen oder anhalten")).help(L("Plays or stops (space). ← → one picture, J K L back, stop, forward, Home and End, I and O start and end of a range.", "Spielt ab oder hält an (Leertaste). ← → ein Bild, J K L zurück, Halt, vor, Pos1 und Ende, I und O Anfang und Ende eines Bereichs."))
             Button(L("Split", "Teilen")) { p.split(at: p.playhead) }.keyboardShortcut("b")
                 .help(L("Splits the cut at the playhead (⌘B)", "Teilt den Schnitt am Abspielkopf (⌘B)"))
             Button(L("Start here", "Ab hier")) { p.trim(at: p.playhead, start: true) }.keyboardShortcut("[")

@@ -1,6 +1,6 @@
 // Deploy Center — the timeline of the video editor (VideoEditor.swift): a ruler with a playhead to drag, the clips
 // as strips of pictures (drag one to move it, drag its edges to trim it), narration and music under them, a zoom,
-// and the keys editors know: space, ← →, J K L, Home and End.
+// and the keys editors know: space, ← →, J K L, Home and End, I and O.
 
 import SwiftUI
 import AVFoundation
@@ -82,6 +82,7 @@ struct VideoTimeline: View {
                             ForEach(rows) { r in sound(r, pps) }
                         }
                         .frame(width: width, alignment: .topLeading)
+                        .overlay(alignment: .topLeading) { RangeMark(range: p.range, total: p.total, pps: pps) }
                         .overlay(alignment: .topLeading) { Playhead(clock: p.clock, player: p.player, pps: pps, follow: zoom > 1, scroller: scroller) }
                         .padding(.horizontal, 8)
                     }

@@ -38,11 +38,43 @@ enum GifPlan {
         // A hair over is rounding, not length.
         guard seconds > longest + 0.05 else { return nil }
         let have = Int(seconds.rounded(.up)), most = Int(longest)
-        return L("A GIF may be at most \(most) s long; this is \(have) s. Make it shorter first.",
-                 "Ein GIF darf höchstens \(most) s lang sein; dies sind \(have) s. Bitte erst kürzen.")
+        return L("A GIF may be at most \(most) s long; this is \(have) s. Set a shorter range first (I and O).",
+                 "Ein GIF darf höchstens \(most) s lang sein; dies sind \(have) s. Bitte erst einen kürzeren Bereich setzen (I und O).")
     }
     /// The moments the pictures are taken at.
     static func times(from: Double, length: Double) -> [Double] {
         (0..<max(1, Int((length * fps).rounded()))).map { from + Double($0) / fps }
+    }
+}
+
+/// The part of the cut marked with I and O, in seconds of the timeline; an end that is not set is the cut's own.
+/// It limits exports and the loop. Not part of the file.
+struct ExportRange: Equatable {
+    var start: Double?
+    var end: Double?
+    var limitsExport = true
+    var loops = false
+    /// Shorter than this is no range.
+    static let shortest = 0.1
+
+    var isSet: Bool { start != nil || end != nil }
+
+    /// Sets the start at `t`; an end at or before it is dropped.
+    mutating func setStart(_ t: Double) {
+        start = max(0, t)
+        if let e = end, e - t < Self.shortest { end = nil }
+    }
+    mutating func setEnd(_ t: Double) {
+        end = max(0, t)
+        if let s = start, t - s < Self.shortest { start = nil }
+    }
+    /// The marked part of a cut of `total` seconds; nil when nothing is marked, or the cut got too short for it.
+    func marked(total: Double) -> (start: Double, end: Double)? {
+        let a = start ?? 0, b = min(end ?? total, total)
+        return isSet && b - a >= Self.shortest - 0.001 ? (a, b) : nil
+    }
+    /// What an export takes: the marked part, or all; nil when it is to take the marked part and none is left.
+    func exported(total: Double) -> (start: Double, end: Double)? {
+        limitsExport && isSet ? marked(total: total) : (0, total)
     }
 }

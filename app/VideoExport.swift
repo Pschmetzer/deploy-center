@@ -41,7 +41,14 @@ extension VideoProject {
     private func session(_ q: VideoQuality) -> AVAssetExportSession? {
         guard let (comp, vc, am) = built, let s = AVAssetExportSession(asset: comp, presetName: q.preset) else { return nil }
         s.videoComposition = vc; s.audioMix = am; s.outputFileType = .mp4
+        limit(s)
         return s
+    }
+
+    /// Keeps a session to the range, when the export is limited to one.
+    func limit(_ s: AVAssetExportSession) {
+        guard range.limitsExport, let m = range.marked(total: total) else { return }
+        s.timeRange = CMTimeRange(start: CMTime(seconds: m.start, preferredTimescale: 600), end: CMTime(seconds: m.end, preferredTimescale: 600))
     }
 
     /// What the system expects at most; a calm picture, a screen recording for one, comes out far smaller.
@@ -52,7 +59,10 @@ extension VideoProject {
 
     /// Asks where to (for a video also in which quality), then exports.
     func export(_ kind: ExportKind = .video) {
-        if kind == .gif, let why = GifPlan.problem(seconds: total) { note = why; return }
+        if kind != .picture, range.exported(total: total) == nil {
+            note = L("The range is behind the end of the cut. Clear it or set it again.", "Der Bereich liegt hinter dem Ende des Schnitts. Bitte löschen oder neu setzen."); return
+        }
+        if kind == .gif, let m = range.exported(total: total), let why = GifPlan.problem(seconds: m.end - m.start) { note = why; return }
         if kind == .sound, !hasSound { note = L("This cut has no sound.", "Dieser Schnitt hat keinen Ton."); return }
         // The picture that is on screen now, not when the panel is closed.
         let moment = clock.now
@@ -138,9 +148,12 @@ struct ExportMenu: View {
     @ObservedObject var p: VideoProject
     var body: some View {
         Menu(L("Export", "Exportieren")) {
-            ForEach(ExportKind.allCases, id: \.self) { kind in Button(kind.menuName) { p.export(kind) } }
+            ForEach(ExportKind.allCases, id: \.self) { kind in Button(kind.menuName) { p.export(kind) }.disabled(p.exportTask != nil || !p.ready) }
+            Divider()
+            Button(L("Range starts here (I)", "Bereich beginnt hier (I)")) { p.mark(start: true) }
+            Button(L("Range ends here (O)", "Bereich endet hier (O)")) { p.mark(start: false) }
         }
-        .disabled(p.exportTask != nil || p.cuts.isEmpty || !p.ready)
+        .disabled(p.cuts.isEmpty)
     }
 }
 
