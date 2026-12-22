@@ -5,7 +5,7 @@ import SwiftUI
 
 /// The running recognition, kept while the panel is closed.
 @MainActor final class SpeechJob: ObservableObject {
-    static let languageKey = "videoSpeechLanguage"
+    nonisolated static let languageKey = "videoSpeechLanguage"
     @Published var progress: Double?
     private var task: Task<Void, Never>?
 
@@ -54,15 +54,15 @@ private struct SpeechPanelView: View {
     @ObservedObject var job: SpeechJob
     @AppStorage(SpeechJob.languageKey) private var language = isGerman ? "de-DE" : "en-US"
     @State private var languages: [String] = []
-    @State private var tab = Tab.subtitles
-    private enum Tab { case subtitles, transcript, tidy }
+    @State private var tab = PanelTab.subtitles
+    private enum PanelTab { case subtitles, transcript, tidy }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Picker(L("Show", "Anzeigen"), selection: $tab) {
-                Text(L("Subtitles", "Untertitel")).tag(Tab.subtitles)
-                Text(L("Transcript", "Transkript")).tag(Tab.transcript)
-                Text(L("Tidy up", "Aufräumen")).tag(Tab.tidy)
+                Text(L("Subtitles", "Untertitel")).tag(PanelTab.subtitles)
+                Text(L("Transcript", "Transkript")).tag(PanelTab.transcript)
+                Text(L("Tidy up", "Aufräumen")).tag(PanelTab.tidy)
             }.pickerStyle(.segmented).labelsHidden()
             switch tab {
             case .subtitles: subtitles

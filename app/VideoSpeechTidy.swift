@@ -76,6 +76,8 @@ struct SpeechTidy: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            Toggle(L("Same loudness for all clips", "Alle Clips gleich laut"), isOn: p.levelsVoice)
+                .help(L("Brings the speech of every clip to one level, in the preview and the export", "Bringt die Sprache jedes Clips auf eine Lautstärke, in der Vorschau und im Export"))
             VStack(alignment: .leading) {
                 Button(L("Find silences", "Stille suchen")) { find { await p.silenceOffers() } }
                 Button(L("Find fillers and repeats", "Füllwörter und Doppler suchen")) { find { p.stumbleOffers(language: language) } }
@@ -119,6 +121,7 @@ struct SpeechTidy: View {
 struct SpeechTranscript: View {
     @ObservedObject var p: VideoProject
     @State private var selected: Set<Int> = []
+    @FocusState private var inList: Bool
 
     var body: some View {
         let sentences = SpeechText.sentences(SpeechText.timelineWords(p.shownSubtitles))
@@ -134,7 +137,10 @@ struct SpeechTranscript: View {
                 }
                 .help(s.cuttable ? "" : L("Said by the narration, which cannot be cut", "Sagt der Sprechertext, der sich nicht schneiden lässt"))
             }
-            .onDeleteCommand { cut(sentences) }
+            // ⌫ goes to the editor's key monitor, which would take it for the selected clip.
+            .focused($inList)
+            .onChange(of: inList) { p.deleteKey = inList ? { cut(SpeechText.sentences(SpeechText.timelineWords(p.shownSubtitles))) } : nil }
+            .onDisappear { p.deleteKey = nil }
             Button(L("Cut the selected out of the video", "Ausgewählte aus dem Video schneiden")) { cut(sentences) }
                 .disabled(!p.ready || !sentences.contains { selected.contains($0.id) && $0.cuttable })
         }

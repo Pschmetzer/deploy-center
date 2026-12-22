@@ -327,3 +327,15 @@ extension SpeechText {
         return out
     }
 }
+
+extension SpeechText {
+    /// How much louder (or softer) a clip gets so its speech is at `target` dBFS: from the mean square of each 50 ms,
+    /// pauses left out. At most 20 dB either way, and never so much that the loudest sample passes -1 dBFS.
+    static func gain(squares: [Float], peak: Float, target: Double) -> Float {
+        let loud = squares.filter { $0 > 0.00001 }   // -50 dBFS
+        guard !loud.isEmpty, peak > 0 else { return 1 }
+        let level = 10 * log10(Double(loud.reduce(0, +)) / Double(loud.count))
+        let db = min(max(target - level, -20), 20, -1 - 20 * log10(Double(peak)))
+        return Float(pow(10, db / 20))
+    }
+}

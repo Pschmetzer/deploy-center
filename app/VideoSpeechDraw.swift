@@ -7,7 +7,7 @@ import SwiftUI
 enum SubtitleArt {
     @MainActor private static let kept: NSCache<NSString, CGImage> = { let c = NSCache<NSString, CGImage>(); c.countLimit = 200; return c }()
     /// Where the lower edge of a subtitle is, as a share of the frame's height.
-    static let bottom = 0.08
+    static let bottom: CGFloat = 0.08
 
     /// The picture of a line in a video of `frame` pixels, only as big as the text needs.
     @MainActor static func image(_ s: ShownLine, word: Int?, look: SubtitleLook, frame: CGSize) -> CGImage? {
@@ -28,7 +28,7 @@ enum SubtitleArt {
             text.addAttribute(.foregroundColor, value: NSColor.systemYellow, range: NSRange(location: before, length: (parts[word] as NSString).length))
         }
         let pad = (size * 0.3).rounded()
-        let used = text.boundingRect(with: CGSize(width: frame.width * 0.88, height: frame.height), options: [.usesLineFragmentOrigin, .usesFontLeading]).size
+        let used = text.boundingRect(with: CGSize(width: frame.width * 0.88, height: frame.height), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).size
         let width = Int(used.width.rounded(.up) + pad * 4), height = Int(used.height.rounded(.up) + pad * 2)
         guard width > 0, height > 0, let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
@@ -39,7 +39,7 @@ enum SubtitleArt {
         }
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
-        text.draw(with: CGRect(x: pad * 2, y: pad, width: CGFloat(width) - pad * 4, height: CGFloat(height) - pad * 2), options: [.usesLineFragmentOrigin, .usesFontLeading])
+        text.draw(with: CGRect(x: pad * 2, y: pad, width: CGFloat(width) - pad * 4, height: CGFloat(height) - pad * 2), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
         NSGraphicsContext.restoreGraphicsState()
         let img = ctx.makeImage()
         if let img { kept.setObject(img, forKey: key) }

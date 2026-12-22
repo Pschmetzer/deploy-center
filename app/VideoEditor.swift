@@ -47,6 +47,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     var exported: URL?
     /// The editor's window, for the export panel.
     weak var window: NSWindow?
+    /// Set while another list has the keys (VideoSpeechTidy.swift): ⌫ is its own then.
+    var deleteKey: (() -> Void)?
     let player: AVPlayer
     let clock: PlayClock
     /// The file behind each source and how many seconds it has, noted while the preview is built.
@@ -226,6 +228,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         case 124: jump(clock.now + 1 / 30)
         case 115: jump(0)
         case 119: jump(total)
+        case 51 where deleteKey != nil: deleteKey?()
         case 51: guard let selected else { return false }; remove(selected)
         default:
             switch e.charactersIgnoringModifiers?.lowercased() {
@@ -430,7 +433,14 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
                 missing.append(c.source); t = end; continue
             }
             var sound = false
-            if let a = try? await asset.loadTracks(withMediaType: .audio).first { sound = (try? at.insertTimeRange(range, of: a, at: t)) != nil }
+            if var a = try? await asset.loadTracks(withMediaType: .audio).first {
+                var from = range
+                // Speech at one level (VideoSpeech.swift): a copy of this clip's sound, already raised or lowered.
+                if let copy = await levelledSound(u, range), let b = try? await open(copy).loadTracks(withMediaType: .audio).first, let has = try? await b.load(.timeRange) {
+                    a = b; from = CMTimeRange(start: .zero, duration: range.duration).intersection(has)
+                }
+                sound = (try? at.insertTimeRange(from, of: a, at: t)) != nil
+            }
             let natural = (try? await v.load(.naturalSize)) ?? .zero
             let pref = (try? await v.load(.preferredTransform)) ?? .identity
             let shown = CGRect(origin: .zero, size: natural).applying(pref)

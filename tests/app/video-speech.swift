@@ -66,4 +66,11 @@ func suite_video_speech() {
     let spoken = SpeechText.sentences(timeline("One two. Three four"))
     expect("speech: the transcript in sentences", spoken.map(\.text), ["One two.", "Three four"])
     expect("speech: a sentence takes its time with it, not its neighbour's", spans(spoken.map(\.span)), [[0.0, 1.65], [1.9, 3.65]])
+
+    func decibels(_ g: Float) -> Double { (200 * log10(Double(g))).rounded() / 10 }
+    // 0.01 as a mean square is -20 dBFS; the near silent window does not count.
+    expect("speech: a quiet clip is raised to the level", decibels(SpeechText.gain(squares: [0.01, 0.01, 0.000001], peak: 0.3, target: -16)), 4.0)
+    expect("speech: a loud one is lowered", decibels(SpeechText.gain(squares: [0.1], peak: 0.9, target: -18)), -8.0)
+    expect("speech: the peak sets a limit", decibels(SpeechText.gain(squares: [0.001], peak: 0.5, target: -16)), 5.0)
+    expect("speech: silence stays as it is", SpeechText.gain(squares: [0], peak: 0, target: -16), Float(1))
 }

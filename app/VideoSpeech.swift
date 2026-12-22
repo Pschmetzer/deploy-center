@@ -49,7 +49,11 @@ extension VideoProject {
             let old = out[p.source] ?? (p.inS, p.outS)
             out[p.source] = (min(old.0, p.inS), max(old.1, p.outS))
         }
-        return order.compactMap { s in resolve(s).flatMap { Self.isStill($0) ? nil : (s, $0, out[s]!.0, out[s]!.1) } }
+        var ranges: [(source: String, file: URL, from: Double, to: Double)] = []
+        for s in order {
+            if let file = resolve(s), !Self.isStill(file), let r = out[s] { ranges.append((source: s, file: file, from: r.0, to: r.1)) }
+        }
+        return ranges
     }
 
     /// Listens to every clip and narration and replaces the subtitles with what was said, as one step to undo.
@@ -75,7 +79,7 @@ extension VideoProject {
 }
 
 extension VideoProject {
-    static let srtKey = "videoExportSRT"
+    nonisolated static let srtKey = "videoExportSRT"
 
     var subtitleChoices: (look: Binding<SubtitleLook>, burn: Binding<Bool>) {
         (Binding(get: { self.subtitleLook }, set: { v in self.edit { self.subtitles["look"] = v.rawValue } }),
@@ -140,6 +144,36 @@ extension VideoProject {
     }
 }
 
+extension VideoProject {
+    /// The level the clips' sound is brought to, `audio.voice_level_db`; nil leaves it as recorded.
+    var voiceLevel: Double? {
+        get { ((doc["audio"] as? [String: Any])?["voice_level_db"] as? NSNumber)?.doubleValue }
+        set {
+            var audio = doc["audio"] as? [String: Any] ?? [:]
+            audio["voice_level_db"] = newValue
+            doc["audio"] = audio.isEmpty ? nil : audio
+        }
+    }
+    var levelsVoice: Binding<Bool> {
+        Binding(get: { self.voiceLevel != nil }, set: { on in self.edit { self.voiceLevel = on ? -18 : nil } })
+    }
+
+    private static var levelled: [String: URL] = [:]
+    /// The sound of a clip at that level, as a file of its own that starts with the clip; nil to take the clip's own.
+    func levelledSound(_ file: URL, _ range: CMTimeRange) async -> URL? {
+        guard let target = voiceLevel else { return nil }
+        let day = (try? FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+        let key = "\(file.path)|\(day)|\(range.start.seconds)|\(range.duration.seconds)|\(target)"
+        if let u = Self.levelled[key], FileManager.default.fileExists(atPath: u.path) { return u }
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent("dc-level-\(UUID().uuidString).caf")
+        guard (try? await SpeechAudio.level(file, range: range, target: target, to: out)) == true else {
+            try? FileManager.default.removeItem(at: out); return nil
+        }
+        Self.levelled[key] = out
+        return out
+    }
+}
+
 /// Apple's recogniser over a part of a file.
 enum SpeechRecognition {
     static func allowed() async -> Bool {
@@ -150,7 +184,8 @@ enum SpeechRecognition {
     static func words(in file: URL, from: Double, to: Double, with recognizer: SFSpeechRecognizer, onDevice: Bool) async throws -> [SpeechWord] {
         let asset = AVURLAsset(url: file)
         guard try await !asset.loadTracks(withMediaType: .audio).isEmpty else { return [] }
-        let end = min(to, try await asset.load(.duration).seconds)
+        let whole = try await asset.load(.duration).seconds
+        let end = min(to, whole)
         // Apple's servers take about a minute at a time; on the Mac there is no limit.
         let step = onDevice ? max(1, end - from) : 55
         var out: [SpeechWord] = [], at = from
