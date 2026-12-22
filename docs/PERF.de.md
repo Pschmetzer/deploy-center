@@ -274,7 +274,12 @@ Das Menüleisten-Symbol hat den Punkt von oben; das Menü zeigt Grund, Verbrauch
 Das Fenster hinter „Mac: …“ im Hauptfenster zeigt vier Anzeigen (Speicher, Last pro Kern, Swap, freie Platte) in den
 Farben der Grenzen des Wächters, die letzten 60 Minuten als kleine Verläufe mit den Grenzen als gestrichelte Linien
 und die größten Verbraucher als Balken. Der Verlauf kommt vom Agenten: eine Zeile pro Minute in
-`perf/history.jsonl`, die letzten 24 Stunden bleiben.
+`perf/history.jsonl`, die letzten 24 Stunden bleiben. Ein Schalter über den Verläufen wählt 1, 6 oder 24 Stunden; ein
+Farbstreifen zeigt die Stufe jeder Minute, und beim Überfahren steht, was den Mac in dieser Minute gefüllt hat. Jede
+Zeile enthält außerdem Speicherdruck, Swap-Rate, Check-Gewicht, ob ein schwerer Befehl starten durfte, die Zahl der
+Claude-Code-Sitzungen, die Spitzen von Last und Swap seit der letzten Zeile (`pk`; jede Statusabfrage notiert ihre Werte
+in `perf/peak.tsv`) sowie die größten Gruppen (`g`) und Prozesse (`top`). Ältere Zeilen haben nur die ersten sieben
+Felder; die Verläufe kommen mit beiden zurecht.
 
 ### Mac entlasten
 
