@@ -51,6 +51,9 @@ ts_add() { TS_SIGNALS="${TS_SIGNALS}${TS_SIGNALS:+
 ts_note() { TS_NOTES="${TS_NOTES}${TS_NOTES:+
 }$1"; }
 
+# <checkout>: its code (tracked or new files, not the ignored ones) names DEPLOY_CENTER_TEST_USER.
+ts_reads_user() { git -C "$1" grep -qF --untracked DEPLOY_CENTER_TEST_USER -- . ':!*.md' 2>/dev/null; }
+
 # <project>: fills TS_*; returns 0 always (TS_KIND says what was found).
 ts_suggest() {
   local p="$1" d scripts deps r pm pmx s name seed="" w lib f
@@ -90,10 +93,13 @@ ts_suggest() {
   fi
   ts_port "$d"; TS_URL="http://localhost:$TS_PORT"
   s="$(tl_slug "$p")"
+  # A general seed (demo data, into whatever database is set) is no suggestion unless the repo's code reads the test user's name:
+  # it would run, exit 0 and be called "ready" without the account.
+  case "$seed" in db:seed|seed) ts_reads_user "$d" || seed="" ;; esac
   if [ -n "$seed" ]; then
     TS_FW="package.json"; TS_CMD="$pm $seed"; TS_PENV="TEST_USER_PASSWORD"; TS_KIND="command"
     ts_note "The script must read the password from the first line of stdin (or the variable TEST_USER_PASSWORD) and the user name from DEPLOY_CENTER_TEST_USER. A seed that does not take them makes some other account. Read it before you approve."
-  elif [ -f "$d/package.json" ] && jq -e '.prisma.seed | strings' "$d/package.json" >/dev/null 2>&1; then
+  elif [ -f "$d/package.json" ] && jq -e '.prisma.seed | strings' "$d/package.json" >/dev/null 2>&1 && ts_reads_user "$d"; then
     TS_FW="prisma"; TS_CMD="$pmx prisma db seed"; TS_PENV="TEST_USER_PASSWORD"; TS_KIND="command"
     ts_note "prisma db seed runs the seed of the repo: it must create the user DEPLOY_CENTER_TEST_USER with the password from TEST_USER_PASSWORD."
   elif [ -f "$d/manage.py" ]; then

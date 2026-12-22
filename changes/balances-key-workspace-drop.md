@@ -1,0 +1,1 @@
+- Changed: A new Anthropic key from another account can be taken over in one step: the old `ANTHROPIC_WORKSPACE_ID` of the project, which would refuse it, is removed from production along with the old key, and the message names it.

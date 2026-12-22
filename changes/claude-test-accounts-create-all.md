@@ -1,0 +1,1 @@
+- Test accounts: "Create all missing" is no longer grey. It goes through the open projects, shows each command for your OK and names the projects that need a script or a checkout first. Checkouts are found by their repo and in any spelling, a general `db:seed` is no longer offered as an account, and an old "Could not read" message goes away.

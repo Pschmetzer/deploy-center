@@ -68,6 +68,7 @@ struct TestAccount: Decodable, Equatable, Identifiable, Sendable {
 
 /// `deploys logins test suggest <project> --json`: what the local checkout suggests. Nothing was run to get it.
 struct TestAccountSuggestion: Decodable, Equatable, Sendable {
+    let project: String?
     let kind: String          // command | hint | no-login | described | no-checkout
     let framework: String?
     let command: String?
@@ -78,6 +79,12 @@ struct TestAccountSuggestion: Decodable, Equatable, Sendable {
     static func parse(_ data: Data?) -> TestAccountSuggestion? {
         guard let data else { return nil }
         return try? JSONDecoder().decode(TestAccountSuggestion.self, from: data)
+    }
+
+    /// `deploys logins test suggest --all --json`, by project.
+    static func parseAll(_ data: Data?) -> [String: TestAccountSuggestion]? {
+        guard let data, let all = try? JSONDecoder().decode([TestAccountSuggestion].self, from: data) else { return nil }
+        return Dictionary(all.compactMap { s in s.project.map { ($0, s) } }, uniquingKeysWith: { a, _ in a })
     }
 
     /// Can be written to .deploy-center/test-login.json (`deploys logins test init`).
@@ -124,7 +131,7 @@ struct TestAccountPlan: Decodable, Equatable, Sendable {
 
 /// The calls to the CLI, without any view state (tested with a fake runner).
 enum TestAccountsFlow {
-    static func list() async -> [TestAccount]? { TestAccount.parse(try? await Tool.run(["logins", "test", "list", "--json"], timeout: 60)) }
+    static func list() async -> [TestAccount]? { TestAccount.parse(try? await Tool.run(["logins", "test", "list", "--json"], timeout: 180)) }
 
     private static func said(_ error: Error) -> String { (error as? ToolError)?.message ?? error.localizedDescription }
     private static func lastLine(_ d: Data) -> String { String(decoding: d, as: UTF8.self).split(separator: "\n").last.map(String.init) ?? "" }
@@ -154,10 +161,33 @@ enum TestAccountsFlow {
         do { return lastLine(try await Tool.run(["logins", "test", "init", a.project], timeout: 60)) } catch { return said(error) }
     }
 
-    /// Makes every account that is ready to be made (the CLI skips the others and names why).
-    static func createMissing() async -> String {
-        do { return String(decoding: try await Tool.run(["logins", "test", "create", "--all"], timeout: 900), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) }
-        catch { return said(error) }
+    /// Goes through every open project: a confirmed command runs, a new or changed one is shown first, and a project without a
+    /// description gets its suggestion shown (`accept`) before that is written. Nothing runs without a yes to its exact text. The
+    /// last lines name the projects that cannot be made yet and why.
+    static func createMissing(_ rows: [TestAccount], accept: @Sendable (TestAccount, TestAccountSuggestion) async -> Bool,
+                              confirm: @Sendable (TestAccountPlan) async -> Bool) async -> String {
+        var lines: [String] = [], noScript: [String] = [], noCheckout: [String] = []
+        for a in rows where a.canCreate { lines.append("\(a.project): " + (await create(a, confirm: confirm))) }
+        let open = rows.filter(\.canSuggest)
+        if !open.isEmpty {
+            guard let found = TestAccountSuggestion.parseAll(try? await Tool.run(["logins", "test", "suggest", "--all", "--json"], timeout: 180)) else {
+                return (lines + [L("Could not read the suggestions. In the terminal: deploys logins test suggest --all",
+                                   "Die Vorschläge ließen sich nicht lesen. Im Terminal: deploys logins test suggest --all")]).joined(separator: "\n")
+            }
+            for a in open {
+                guard let s = found[a.project], s.kind != "no-checkout" else { noCheckout.append(a.project); continue }
+                guard s.canWrite else { noScript.append(a.project); continue }
+                guard await accept(a, s) else { lines.append("\(a.project): " + L("skipped", "übersprungen")); continue }
+                do { _ = try await Tool.run(["logins", "test", "init", a.project], timeout: 60) } catch { lines.append("\(a.project): " + said(error)); continue }
+                let described = TestAccount(project: a.project, user: a.user, url: a.url, state: "needs-approval", created: nil)
+                lines.append("\(a.project): " + (await create(described, confirm: confirm)))
+            }
+        }
+        if !noScript.isEmpty {
+            lines.append(L("The repo needs a script seed:test-user first (docs/TEST-LOGINS.md): ", "Das Repo braucht zuerst ein Skript seed:test-user (docs/TEST-LOGINS.de.md): ") + noScript.joined(separator: ", "))
+        }
+        if !noCheckout.isEmpty { lines.append(L("No checkout on this Mac: ", "Kein Checkout auf diesem Mac: ") + noCheckout.joined(separator: ", ")) }
+        return lines.joined(separator: "\n")
     }
 
     /// Remove also takes back the copy that `adopt` stored as an ordinary login (same host and user name, which only this account has).
@@ -191,7 +221,7 @@ enum TestAccountsFlow {
     /// Shows the suggestion; true when the person wants it written to the checkout.
     @MainActor static func show(_ s: TestAccountSuggestion) -> Bool {
         let alert = NSAlert()
-        alert.messageText = L("Suggestion for the test account", "Vorschlag für das Testkonto")
+        alert.messageText = L("Suggestion for the test account", "Vorschlag für das Testkonto") + (s.project.map { ": " + Demo.mask($0) } ?? "")
         alert.informativeText = s.text
         if s.canWrite {
             alert.addButton(withTitle: L("Write .deploy-center/test-login.json", ".deploy-center/test-login.json schreiben"))
@@ -244,18 +274,27 @@ enum TestLoginKeychain {
     @Published private(set) var busy = false
     @Published var note: String?
 
-    var missing: Int { rows.filter { $0.state == "missing" }.count }
+    @Published private(set) var unread = false   // the last read of the list failed; a later good one takes the message away
+
+    /// Something is left to go through: an account to make or a suggestion to look at.
+    var missing: Int { rows.filter { $0.canCreate || $0.canSuggest }.count }
 
     func load() async {
-        if let r = await TestAccountsFlow.list() { rows = r } else {
-            note = L("Could not read the test accounts. In the terminal: deploys logins test list", "Die Testkonten ließen sich nicht lesen. Im Terminal: deploys logins test list")
-        }
+        let r = await TestAccountsFlow.list()
+        if let r { rows = r }
+        unread = r == nil
     }
 
     private func work(_ job: () async -> String) async { busy = true; note = await job(); busy = false; await load() }
 
     func create(_ a: TestAccount) async { await work { await TestAccountsFlow.create(a) { p in await MainActor.run { TestAccountsFlow.ask(p) } } } }
-    func createMissing() async { await work { await TestAccountsFlow.createMissing() } }
+    func createMissing() async {
+        let open = rows
+        await work {
+            await TestAccountsFlow.createMissing(open, accept: { _, s in await MainActor.run { TestAccountsFlow.show(s) } },
+                                                 confirm: { p in await MainActor.run { TestAccountsFlow.ask(p) } })
+        }
+    }
     func suggest(_ a: TestAccount) async {
         busy = true
         if let s = await TestAccountsFlow.suggestion(a) {
@@ -284,8 +323,8 @@ struct TestAccountsSection: View {
                 if model.busy { ProgressView().controlSize(.small).accessibilityLabel(L("Working", "Arbeitet")) }
                 Button(L("Create all missing", "Alle fehlenden anlegen")) { Task { await model.createMissing() } }
                     .disabled(model.busy || model.missing == 0)
-                    .help(L("Makes the accounts whose command you already confirmed. The others need your OK one by one.",
-                            "Legt die Konten an, deren Befehl du schon bestätigt hast. Die anderen brauchen dein OK einzeln."))
+                    .help(L("Goes through the open projects. Each new command is shown first and runs only with your OK. Projects that cannot be made yet are named with the reason.",
+                            "Geht die offenen Projekte durch. Jeder neue Befehl wird erst gezeigt und läuft nur mit deinem OK. Projekte, bei denen es noch nicht geht, werden mit Grund genannt."))
             }
             Text(L("Each project can have a test account on its test address (localhost, *.test, staging …), so nobody has to sign in to test. The password is made at random and stays in the keychain.",
                    "Jedes Projekt kann ein Testkonto auf seiner Testadresse haben (localhost, *.test, staging …), damit sich zum Testen niemand anmelden muss. Das Passwort wird zufällig erzeugt und bleibt im Schlüsselbund."))
@@ -302,6 +341,10 @@ struct TestAccountsSection: View {
                 Text(L("The built-in browser's sign-in works on https test addresses and on localhost, 127.0.0.1, *.localhost and *.test (also http). Other http addresses cannot use it.",
                        "Die Anmeldung des eingebauten Browsers funktioniert auf https-Testadressen und auf localhost, 127.0.0.1, *.localhost und *.test (auch http). Andere http-Adressen können sie nicht nutzen."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            if model.unread {
+                Text(L("Could not read the test accounts. In the terminal: deploys logins test list", "Die Testkonten ließen sich nicht lesen. Im Terminal: deploys logins test list"))
+                    .font(.caption).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             }
             if let n = model.note { Text(n).font(.caption).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
             ScrollView {

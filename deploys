@@ -2963,7 +2963,7 @@ ai_http() {  # ai_http <GET|POST> <path> [body file]
   token_chars_ok "$key" || die "The Anthropic API key holds characters a key never has (check ANTHROPIC_API_KEY or: deploys ai set-key)"
   local extra=(-X "$1"); [ -n "${3:-}" ] && extra+=(-H "Content-Type: application/json" --data @"$3")
   out="$( { printf 'header = "x-api-key: %s"\n' "$key"
-            [ -n "${AI_BETA:-}" ] && printf 'header = "anthropic-beta: %s"\n' "$AI_BETA"; true; } \
+            [ -n "${AI_BETA:-}" ] && printf 'header = "anthropic-beta: %s"\n' "$AI_BETA"; [ -n "${AI_WORKSPACE:-}" ] && printf 'header = "anthropic-workspace-id: %s"\n' "$AI_WORKSPACE"; true; } \
     | curl -sS -K - --connect-timeout 10 --max-time 120 -H "anthropic-version: $AI_VERSION" \
       "${extra[@]}" -w '\n%{http_code} %{size_upload}' "$AI_API$2" 2>/dev/null)" || rc=1
   code="${out##*$'\n'}"; out="${out%$'\n'*}"; up=""; case "$code" in *" "*) up="${code#* }"; code="${code%% *}" ;; esac
