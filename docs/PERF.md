@@ -545,3 +545,103 @@ history (`perf/relief-history.json`, the last 50, on this Mac only) shows what w
 and free memory 3 minutes later from `perf/history.jsonl`. The card itself measures again 30 seconds after a click and
 shows load and free memory before and after. The "Never suggest" list shows since when an app is on it, takes a reason,
 and asks after 30 days whether it is still needed (`perf/relief-never.json`); an app never leaves the list on its own.
+
+## Reports from the history
+
+```bash
+deploys perf history --since 6h              # minutes green, yellow and red, the peaks, what filled the Mac
+deploys perf history --since 1d --csv        # one row a minute, for a spreadsheet
+deploys perf history --summary               # one line
+deploys perf export --day 2027-01-15         # that day as mac-load-2027-01-15.html
+```
+
+`perf history` reads `perf/history.jsonl` (one line a minute, the last 24 hours) and, for a longer `--since`, the hours of
+`perf/hourly.jsonl` that have no minute line, when that file is there (`--csv` has the minutes only). Minutes without a line, because the
+Mac slept or the agent was off, are named as such and count as neither green nor red. Lines of an older version have
+only seven keys: what they lack stays empty. `--json` gives the minutes, the shares, the peaks with their time, the
+causes by group and the course in blocks of 10 minutes.
+
+`perf export` writes one static page (no server, no request to anywhere) with the load, the level of every minute and
+a table per hour. It holds no name of a project, program, folder or session, so it can be passed on. `--lang de` writes it in
+German, `--out -` prints it.
+
+### Who uses the Mac, and why it was full
+
+```bash
+deploys perf usage                    # today: sessions by title, projects, the biggest other apps, the share that is not Claude
+deploys perf commands --days 7        # per kind of command: median, P95, CPU, peak RAM, gate weight
+deploys perf causes --since 24h       # what caused the red minutes and load spikes
+deploys perf at 14:32                 # what ran then
+deploys perf builds                   # deploys with the load of the Mac at their start
+```
+
+The perf agent looks at all processes once a minute. The CPU time a process used since the last look goes to the Claude
+Code session above it, else to Deploy Center, the Claude app or the app it belongs to. `perf usage` adds that up per session
+and project (a worktree counts as its repo) with GB hours (memory held times time) and finished test runs; a running session
+that needs nothing of this Mac is marked `cloud-fit` (`deploys cloud-fit`). A process that starts and ends between two looks
+is not seen, so runs under a minute are mostly missing and a run's time is right to about half a minute. The CPU time of a
+Docker build is spent in Docker's VM and shows there.
+
+`perf commands` compares the weight the gate gives a run with what it measured (four busy cores are 1; over 4 GB count at least
+2). From five runs on, a factor under 0.7 or over 1.3 is printed as a suggestion. The gate is never changed by it.
+
+A minute that is red, or whose peak load is over `redLoadPerCore`, gets a cause: with busy cores the check runs of one kind in
+one folder ("3x vitest in shop"), the session or the app with the most CPU time in that minute, else the group with the most
+memory. Each goes to `perf/causes.jsonl` (14 days). The journal gets a line too, but one cause at most every
+`causeEveryMin` minutes (`perf.json`, 30; 0 writes none).
+
+`perf at` puts together the history line, the check runs, causes, the agent's log and the journal around a time. `perf builds`
+keeps the load at the start of every deploy, from the app and the terminal alike, in `perf/journal-load.jsonl` (90 days); the
+journal itself is hash-chained and stays as it is.
+
+All of it stays on this Mac, readable by your user only: `perf/usage/<day>.json` and `perf/runs.jsonl` (35 days). They hold
+session titles, app names and the last part of folders, no path, no command line.
+
+### What the load brake and the protection brought
+
+```bash
+deploys perf gate-stats               # the load brake: how many commands waited, how long, time lost today
+deploys perf balance --days 7         # what was stopped, paused and quit, and what it brought
+deploys perf calibrate                # were check runs really slower on a yellow or red Mac?
+```
+
+Every heavy command that reaches `perf wait`, `perf gate` or the Claude Code hook leaves one line in `perf/gate.jsonl` (35 days):
+when it came, how long it waited, light, normal or pool, the level then and at the end, how many were in line and how it ended
+(started, `--fail-open` on a red Mac, exit 75, brake paused). No command and no folder. One that is killed while it waits leaves
+none. The log changes nothing: the brake answers as before, also when the log cannot be written.
+
+`perf gate-stats` suggests one more or one less for `maxChecks` when the last 24 hours have 20 minutes at the cap: one less when
+the Mac was overloaded in a third of them, one more when it had room and commands waited all the same.
+
+`perf balance` counts what is in the agent's log (hung runs, orphans, dev servers, paused runs, busy cores), MCP servers that run
+but were not called, the share of the night window (`deploys night-queue`), and what the relief window of the app did. Ten
+minutes after a pause or quit there, the agent notes the load three to five minutes later and whether a quit app was opened again
+(`perf/relief-effects.jsonl`, 90 days). That is what happened afterwards, not proof of the cause.
+
+`perf calibrate` compares each check run with the usual time (median) of the same command in the same folder on a green Mac; more
+than 1.5 times that is slow. It names the lowest load at which half of the runs were slow (`maxLoadPerCore`) or took three times
+as long (`redLoadPerCore`). All three only suggest; `perf.json` is yours to change.
+
+### The load elsewhere: Prometheus, Claude Code, status line, reports
+
+```bash
+deploys perf metrics                  # Prometheus' text format
+deploys perf advice                   # a full test run now or later, and why
+```
+
+`perf metrics` prints what the perf agent wrote last: level, load per core, memory, swap, disk, sessions, checks, the minutes per
+level and the load brake over 24 hours, and today's CPU time for Claude, Deploy Center and the rest. The names all start with
+`deploycenter_mac_`; no session, project, app or folder is in it. For node_exporter's textfile collector, every minute from cron:
+
+```bash
+deploys perf metrics > "$DIR/deploycenter.prom.new" && mv "$DIR/deploycenter.prom.new" "$DIR/deploycenter.prom"
+```
+
+`perf advice` measures now and answers as `perf wait --pool` would: later while the Mac is overloaded or when a full run does not
+fit next to the checks that run, with the usual time of a test run and of a wait. Sessions ask it through the MCP tool
+`deploys_perf` (`view: "advice"`, also `history` and `causes`).
+
+`deploys-prompt.sh --mac` puts "Mac yellow, load 2.1" into a prompt or the status line of Claude Code
+([how](../integrations/prompt/README.md#the-load-of-the-mac)). `deploys evening` has three lines about the day (level and main
+cause, load brake, the session with the most Mac time), `deploys report` the last 7 days against the 7 before, as figures only.
+Both leave it out when the agent has no figures.

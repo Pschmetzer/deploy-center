@@ -81,6 +81,16 @@ and in `~/.claude/settings.json`:
 
 The script answers from the cache at once, so the status line never waits for a platform.
 
+### The load of the Mac
+
+`--mac` prints "Mac yellow, load 2.1" (load per core) while this Mac is yellow or red, and nothing while it is green. It reads
+the status the perf agent writes every minute (`deploys perf install --yes`) and measures nothing itself; a status older than
+5 minutes is not shown. `DEPLOYS_LANG=de` for German. In the status line of Claude Code, next to the counts:
+
+```bash
+printf '%s %s %s\n' "$model" "$(~/.local/bin/deploys-prompt.sh)" "$(~/.local/bin/deploys-prompt.sh --mac)"
+```
+
 ## tmux
 
 ```text
