@@ -338,6 +338,7 @@ suite_ideen33_autopilot()
     suite_header_rules()
     suite_row_hints()
     suite_keep_awake_lid()
+    suite_perf_stats()
 }
 
 if fails == 0 { print("All app tests passed.") } else { print("\(fails) failed."); exit(1) }

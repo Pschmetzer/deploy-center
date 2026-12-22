@@ -1,5 +1,5 @@
 // Deploy Center — The main list by keyboard (IDEEN-17 11): ↑/↓ move the highlighted row (the list's
-// own selection, not the ticks), space ticks it, return opens its details, i a short look (commits, risk), ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo, ⇧⌥⌘K checks its site, ⌥⌘C copies its address, ⌥⌘E opens it in its own window, ⌥⌘U shows its waiting commits, ⌥⌘I copies its live commit, ⌥⌘A its repo address, ⌥⌘T opens its pages to check after deploy, ⌥⌘B its monthly budget, ⌥⌘X turns Critical on or off, ⇧⌥⌘D opens its dashboard, ⌥⌘V copies its waiting commits, ⌥⌘L the error of its failed deploy, ⌥⌘J its note, ⌥⌘Y its name; ⌥↓/⌥↑ jump
+// own selection, not the ticks), space ticks it, return opens its details, i a short look (commits, risk), ⌘L its build log, ⇧⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo, ⇧⌥⌘K checks its site, ⌥⌘C copies its address, ⌥⌘E opens it in its own window, ⌥⌘U shows its waiting commits, ⌥⌘I copies its live commit, ⌥⌘A its repo address, ⌥⌘T opens its pages to check after deploy, ⌥⌘B its monthly budget, ⌥⌘X turns Critical on or off, ⇧⌥⌘D opens its dashboard, ⌥⌘V copies its waiting commits, ⌥⌘L the error of its failed deploy, ⌥⌘J its note, ⌥⌘Y its name; ⌥↓/⌥↑ jump
 // between failed rows (FailedJump.swift), ⇧⌥↓/⇧⌥↑ between waiting ones. Nothing here deploys.
 
 import Foundation
@@ -171,7 +171,7 @@ enum ListKeys {
                  : L("\(name) is no longer critical", "\(name) ist nicht mehr kritisch")
     }
 
-    /// ⌥⌘P pins or unpins the highlighted row (IDEEN-22 9); the toast says which, as no menu shows it.
+    /// ⇧⌥⌘P pins or unpins the highlighted row (IDEEN-22 9); the toast says which, as no menu shows it.
     static func pinToast(name: String, pinned: Bool) -> String {
         pinned ? L("\(name) is pinned to the top", "\(name) ist oben angeheftet")
                : L("\(name) is no longer pinned", "\(name) ist nicht mehr angeheftet")
