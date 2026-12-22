@@ -79,5 +79,8 @@ private func cutDiffChecks() {
     let look: [String: Any] = ["cuts": [clip("v")], "metadata": ["look": ["v": ["fit": "fit"]]]]
     step { p.takeOver(look) }
     expect("claude: a variant is taken over with its looks", CutDiff.changes(p.whole, look).map(\.name), [String]())
+    for name in ["edit_decisions-opening-10.json", "edit_decisions-opening-2.json", "other-1.json", "edit_decisions-x.bak"] { try! Data().write(to: dir.appendingPathComponent(name)) }
+    expect("claude: the variants beside the cut, in the order one counts", p.variants().map(\.lastPathComponent),
+           ["edit_decisions-mine-2.json", "edit_decisions-mine.json", "edit_decisions-opening-2.json", "edit_decisions-opening-10.json"])
     p.dropDraft()
 }

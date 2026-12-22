@@ -7,6 +7,9 @@ struct VideoClaudeBar: View {
     @State private var request = ""
     /// The file as it is on disk now, when that is another cut than the one on screen.
     @State private var incoming: Incoming?
+    /// How many variants lie beside the cut.
+    @State private var variants = 0
+    @State private var comparing = false
     private struct Incoming: Equatable { let data: Data, changes: [CutChange] }
 
     var body: some View {
@@ -24,9 +27,11 @@ struct VideoClaudeBar: View {
                     .disabled(wish.isEmpty || !p.readable)
                     .help(L("Opens Claude with your wish and the name of this file; you send it there.",
                             "Öffnet Claude mit deinem Wunsch und dem Namen dieser Datei; abgeschickt wird er dort."))
+                if variants > 0 { Button(L("Variants (\(variants)) …", "Varianten (\(variants)) …")) { comparing = true } }
             }
         }
         .padding(.horizontal, 8).padding(.vertical, 6)
+        .sheet(isPresented: $comparing) { VideoVariants(p: p) }
         .task {
             // By content and not by a file handle: that survives a file that is replaced as a whole.
             while !Task.isCancelled {
@@ -39,6 +44,8 @@ struct VideoClaudeBar: View {
     private func look() {
         let now = p.diskChange().map { Incoming(data: $0.data, changes: $0.changes) }
         if now != incoming { incoming = now }
+        let n = p.variants().count
+        if n != variants { variants = n }
     }
 
     private func changed(_ i: Incoming) -> some View {
