@@ -45,6 +45,7 @@ import AVFoundation
     step { p.resolution = "1080x1920" }
 
     await p.rebuild()
+    expect("video: the preview starts at the beginning", p.playhead, 0.0)
     expect("video: a missing file is named", p.missing, ["no.mp4"])
     expect("video: a picture is on the timeline as long as its cut", ((p.player.currentItem?.asset.duration.seconds ?? 0) * 10).rounded(), 20.0)
     expect("video: the format is the frame", p.player.currentItem?.videoComposition?.renderSize ?? .zero, CGSize(width: 1080, height: 1920))

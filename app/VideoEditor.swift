@@ -403,7 +403,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         item.audioMix = am
         let keep = player.currentTime()
         player.replaceCurrentItem(with: item)
-        await player.seek(to: min(keep, t), toleranceBefore: .zero, toleranceAfter: .zero)
+        // Before the first item the player has no time at all, which sorts behind every other: start at 0.
+        await player.seek(to: keep.isNumeric ? min(keep, t) : .zero, toleranceBefore: .zero, toleranceAfter: .zero)
         self.missing = Set(missing).sorted()
     }
 
@@ -554,12 +555,12 @@ struct VideoEditorView: View {
             let total = max(p.total, 0.01), st = p.starts()
             HStack(spacing: 1) {
                 ForEach(p.cuts.filter(\.primary)) { c in
-                    RoundedRectangle(cornerRadius: 3)
-                        .fill(c.uid == selected ? Color.accentColor : Color.accentColor.opacity(0.35))
-                        .frame(width: max(2, g.size.width * c.length / total - 1))
-                        .overlay(Text(c.id).font(.caption2).lineLimit(1).padding(.horizontal, 2))
-                        .onTapGesture { selected = c.uid; p.player.seek(to: sec(st[c.uid] ?? 0), toleranceBefore: .zero, toleranceAfter: .zero) }
-                        .accessibilityAddTraits(.isButton)
+                    Button { selected = c.uid; p.player.seek(to: sec(st[c.uid] ?? 0), toleranceBefore: .zero, toleranceAfter: .zero) } label: {
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(c.uid == selected ? Color.accentColor : Color.accentColor.opacity(0.35))
+                            .frame(width: max(2, g.size.width * c.length / total - 1))
+                            .overlay(Text(c.id).font(.caption2).lineLimit(1).padding(.horizontal, 2))
+                    }.buttonStyle(.plain)
                 }
             }
         }
