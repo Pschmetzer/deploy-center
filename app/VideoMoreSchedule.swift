@@ -89,8 +89,8 @@ extension VideoProject {
         panel.allowedContentTypes = [.mpeg4Movie]
         panel.directoryURL = url.deletingLastPathComponent()
         panel.nameFieldStringValue = url.deletingPathExtension().lastPathComponent + ExportKind.video.suffix
-        panel.message = L("Exports the saved cut at \(ScheduledExports.when(date)). Deploy Center has to be open then and the Mac awake.",
-                          "Exportiert den gesicherten Schnitt am \(ScheduledExports.when(date)). Deploy Center muss dann offen und der Mac wach sein.")
+        panel.message = L("Exports the cut as saved (it is saved now) at \(ScheduledExports.when(date)). Deploy Center has to be open then and the Mac awake.",
+                          "Exportiert den gesicherten Schnitt (er ist jetzt gesichert) am \(ScheduledExports.when(date)). Deploy Center muss dann offen und der Mac wach sein.")
         Task {
             let answer = if let w = window { await panel.beginSheetModal(for: w) } else { await panel.begin() }
             guard answer == .OK, let out = panel.url else { return }
