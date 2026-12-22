@@ -96,6 +96,7 @@ completion_gen() {
     subs_table="autodeploy:allow allowed revoke
 control:list count show send abort unsend log history clean watch alert limit
 window:next test
+video:list show open check
 settings:export import list
 logins:list check open mark watch schedule request page click type test
 guard:status schedule
@@ -205,7 +206,7 @@ zones:--zones --days --at --date --json
 agenda:--zones --json
 control:--waiting-min --json
 digest:--by-owner --min-group --days --json
-video:list show open check --dir --json --exit-zero
+video:--dir --json --exit-zero
 disk:--dry-run --top --include-yellow --min-free --refresh --yes --json
 perf:--stop-finished --pause-checks --clean --docker --shed --yes --json"
     # Flags that take a value, with what to offer after them (the provider names for --platform). A word after such a
