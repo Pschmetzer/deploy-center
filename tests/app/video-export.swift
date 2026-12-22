@@ -61,5 +61,7 @@ import AVFoundation
     expect("export: a video of the range", await silent.write(to: out("r.mp4"), .small), ExportEnd.done)
     let long = (try? await AVURLAsset(url: out("r.mp4")).load(.duration).seconds) ?? 0
     expect("export: as long as the range", (long * 10).rounded(), 5.0)
+    expect("export: Shorts take three minutes", [VideoPlace.shorts.note(180) == nil, VideoPlace.shorts.note(181) == nil], [true, false])
+    expect("export: no limit is made up", VideoPlace.tiktok.note(9999) == nil, true)
     expect("export: a GIF has a longest length", GIFPlan.times(GIFPlan.longest + 1) == nil, true)
 }

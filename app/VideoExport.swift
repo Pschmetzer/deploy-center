@@ -66,6 +66,13 @@ enum GIFPlan {
     static var tooLong: String { L("A GIF can be \(Int(longest)) s at most. Set a shorter range (I and O), or export a video.", "Ein GIF kann höchstens \(Int(longest)) s lang sein. Setze einen kürzeren Bereich (I und O) oder exportiere ein Video.") }
 }
 
+/// What an export reads: the composition, the range it is limited to, and how long that is.
+struct ExportSource {
+    let built: VideoProject.Built?
+    let span: ClosedRange<Double>?
+    let length: Double
+}
+
 /// How an export ended. `cancelled` says nothing went wrong.
 enum ExportEnd: Equatable { case done, cancelled, failed(String) }
 
@@ -79,67 +86,86 @@ extension VideoProject {
     }
 
     typealias Built = (AVComposition, AVVideoComposition?, AVAudioMix?)
+    var source: ExportSource { ExportSource(built: built, span: exportSpan, length: exportLength) }
 
-    private func session(_ q: VideoQuality, _ made: Built?) -> AVAssetExportSession? {
-        guard let (comp, vc, am) = made, let s = AVAssetExportSession(asset: comp, presetName: q.preset) else { return nil }
+    /// This cut in another frame, on its own, so the open one stays as it is.
+    func copy(frame: String) -> VideoProject {
+        let c = VideoProject(path: url.path)   // reads the manifests the sources may need
+        c.doc = doc; c.cuts = cuts; c.musicVolume = musicVolume
+        var m = c.doc["metadata"] as? [String: Any] ?? [:]; m["resolution"] = frame; c.doc["metadata"] = m
+        return c
+    }
+
+    private func session(_ q: VideoQuality, _ src: ExportSource) -> AVAssetExportSession? {
+        guard let (comp, vc, am) = src.built, let s = AVAssetExportSession(asset: comp, presetName: q.preset) else { return nil }
         s.videoComposition = vc; s.audioMix = am
-        limit(s)
+        limit(s, src)
         return s
     }
 
-    private func limit(_ s: AVAssetExportSession) {
-        guard let r = exportSpan else { return }
+    private func limit(_ s: AVAssetExportSession, _ src: ExportSource) {
+        guard let r = src.span else { return }
         s.timeRange = CMTimeRange(start: CMTime(seconds: r.lowerBound, preferredTimescale: 600), end: CMTime(seconds: r.upperBound, preferredTimescale: 600))
     }
 
     /// What the system expects at most; a calm picture, a screen recording for one, comes out far smaller.
     func mostBytes(_ q: VideoQuality) async -> Int64? {
-        let s = session(q, built); s?.outputFileType = .mp4
+        let s = session(q, source); s?.outputFileType = .mp4
         guard let n = try? await s?.estimatedOutputFileLengthInBytes, n > 0 else { return nil }
         return n
     }
 
-    /// Asks where to (and for a video in which quality), then exports.
-    func export(_ kind: ExportKind = .video) {
+    /// Asks where to (and for a video in which quality), then exports; for a place, in its frame and quality.
+    func export(_ kind: ExportKind = .video, for place: VideoPlace? = nil) {
         let at = playhead
         if kind == .gif, GIFPlan.times(exportLength) == nil { note = GIFPlan.tooLong; return }
         let p = NSSavePanel()
         p.allowedContentTypes = [kind.type]
         p.directoryURL = url.deletingLastPathComponent()
-        p.nameFieldStringValue = url.deletingPathExtension().lastPathComponent + kind.suffix
-        if kind == .video { p.accessoryView = NSHostingView(rootView: ExportOptions(project: self)) }
+        p.nameFieldStringValue = url.deletingPathExtension().lastPathComponent + (place?.suffix ?? kind.suffix)
+        if let n = place?.note(exportLength) { p.message = n }
+        if kind == .video, place == nil { p.accessoryView = NSHostingView(rootView: ExportOptions(project: self)) }
         // A sheet, not runModal: that one holds the main thread, and the size never arrives.
         Task {
             let answer = if let w = window { await p.beginSheetModal(for: w) } else { await p.begin() }
-            if answer == .OK, let out = p.url { start(kind, out, at: at) }
+            if answer == .OK, let out = p.url { start(kind, [(out, place?.frame)], at: at, place?.quality) }
         }
     }
-    private func start(_ kind: ExportKind, _ out: URL, at: Double) {
+    /// One file after another; a frame other than nil is made from a copy of the cut.
+    private func start(_ kind: ExportKind, _ items: [(out: URL, frame: String?)], at: Double, _ quality: VideoQuality? = nil) {
         // Never over a clip or the music the cut is made of: they are read while it is written.
         let used = (cuts.map(\.source) + [music?["asset_id"] as? String ?? ""]).compactMap { resolve($0)?.resolvingSymlinksInPath().path }
-        guard !used.contains(out.resolvingSymlinksInPath().path) else {
-            note = L("\(out.lastPathComponent) is part of this cut. Pick another name.", "\(out.lastPathComponent) gehört zu diesem Schnitt. Bitte einen anderen Namen wählen."); return
+        if let bad = items.first(where: { used.contains($0.out.resolvingSymlinksInPath().path) })?.out {
+            note = L("\(bad.lastPathComponent) is part of this cut. Pick another name.", "\(bad.lastPathComponent) gehört zu diesem Schnitt. Bitte einen anderen Namen wählen."); return
         }
-        let q = VideoQuality(rawValue: UserDefaults.standard.string(forKey: VideoQuality.key) ?? "") ?? .best
+        let q = quality ?? VideoQuality(rawValue: UserDefaults.standard.string(forKey: VideoQuality.key) ?? "") ?? .best
+        // Taken now: the cut may change while this runs.
+        let src = source, jobs = items.map { (out: $0.out, copy: $0.frame.map(copy)) }
         exportTask = Task {
-            let end = switch kind {
-            case .video: await write(to: out, q)
-            case .sound: await writeSound(to: out)
-            case .picture: await writePicture(to: out, at: at)
-            case .gif: await writeGIF(to: out)
+            var end = ExportEnd.done
+            for job in jobs where end == .done {
+                var s = src
+                if let c = job.copy { await c.rebuild(); s = ExportSource(built: c.built, span: src.span, length: src.length) }
+                end = switch kind {
+                case .video: await write(to: job.out, q, s)
+                case .sound: await writeSound(to: job.out, s)
+                case .picture: await writePicture(to: job.out, at: at, s)
+                case .gif: await writeGIF(to: job.out, s)
+                }
             }
             exportTask = nil
-            finished(end, out)
+            finished(end, items.map(\.out))
         }
     }
-    private func finished(_ end: ExportEnd, _ out: URL) {
+    private func finished(_ end: ExportEnd, _ all: [URL]) {
+        let out = all[all.count - 1], names = all.map(\.lastPathComponent).joined(separator: ", ")
         switch end {
         case .cancelled: note = L("Export cancelled.", "Export abgebrochen.")
         case .done:
-            note = L("Exported: ", "Exportiert: ") + out.lastPathComponent
+            note = L("Exported: ", "Exportiert: ") + names
             exported = out
             // Finder comes to the front only when the person is still here.
-            if NSApp.isActive { NSWorkspace.shared.activateFileViewerSelecting([out]) }
+            if NSApp.isActive { NSWorkspace.shared.activateFileViewerSelecting(all) }
             else { Notify.remind(L("Export is ready", "Export ist fertig"), out.lastPathComponent, id: "video-export") }
         case .failed(let why):
             note = L("Export failed: ", "Export fehlgeschlagen: ") + why
@@ -151,22 +177,23 @@ extension VideoProject {
     private var noPicture: ExportEnd { .failed(L("This cut has no picture.", "Dieser Schnitt hat kein Bild.")) }
 
     /// Writes the current cut to `out`.
-    func write(to out: URL, _ q: VideoQuality) async -> ExportEnd {
-        guard let s = session(q, built) else { return noQuality }
+    func write(to out: URL, _ q: VideoQuality, _ src: ExportSource? = nil) async -> ExportEnd {
+        guard let s = session(q, src ?? source) else { return noQuality }
         return await replacing(out) { try await self.run(s, to: $0, as: .mp4) }
     }
 
-    func writeSound(to out: URL) async -> ExportEnd {
-        guard let (comp, _, am) = built, !comp.tracks(withMediaType: .audio).isEmpty else { return .failed(L("This cut has no sound.", "Dieser Schnitt hat keinen Ton.")) }
+    func writeSound(to out: URL, _ src: ExportSource? = nil) async -> ExportEnd {
+        let src = src ?? source
+        guard let (comp, _, am) = src.built, !comp.tracks(withMediaType: .audio).isEmpty else { return .failed(L("This cut has no sound.", "Dieser Schnitt hat keinen Ton.")) }
         guard let s = AVAssetExportSession(asset: comp, presetName: AVAssetExportPresetAppleM4A) else { return noQuality }
         s.audioMix = am
-        limit(s)
+        limit(s, src)
         return await replacing(out) { try await self.run(s, to: $0, as: .m4a) }
     }
 
     /// The cut's pictures, framed as the preview shows them.
-    private func pictures(_ side: Double?) -> AVAssetImageGenerator? {
-        guard let (comp, vc, _) = built, let vc else { return nil }
+    private func pictures(_ side: Double?, _ made: Built?) -> AVAssetImageGenerator? {
+        guard let (comp, vc, _) = made, let vc else { return nil }
         let g = AVAssetImageGenerator(asset: comp)
         g.videoComposition = vc
         g.requestedTimeToleranceBefore = .zero; g.requestedTimeToleranceAfter = .zero
@@ -174,17 +201,17 @@ extension VideoProject {
         return g
     }
 
-    func writePicture(to out: URL, at: Double) async -> ExportEnd {
-        guard let g = pictures(nil) else { return noPicture }
+    func writePicture(to out: URL, at: Double, _ src: ExportSource? = nil) async -> ExportEnd {
+        guard let g = pictures(nil, (src ?? source).built) else { return noPicture }
         // At the very end there is no picture any more.
         let t = CMTime(seconds: min(max(0, at.isFinite ? at : 0), max(0, total - 0.05)), preferredTimescale: 600)
         return await replacing(out) { try Self.save([try await g.image(at: t).image], to: $0, .png) }
     }
 
-    func writeGIF(to out: URL) async -> ExportEnd {
-        guard let g = pictures(GIFPlan.side) else { return noPicture }
-        let from = exportSpan?.lowerBound ?? 0
-        guard let times = GIFPlan.times(exportLength) else { return .failed(GIFPlan.tooLong) }
+    func writeGIF(to out: URL, _ src: ExportSource? = nil) async -> ExportEnd {
+        let src = src ?? source, from = src.span?.lowerBound ?? 0
+        guard let g = pictures(GIFPlan.side, src.built) else { return noPicture }
+        guard let times = GIFPlan.times(src.length) else { return .failed(GIFPlan.tooLong) }
         return await replacing(out) { tmp in
             var all: [CGImage] = []
             for (i, t) in times.enumerated() {
@@ -239,6 +266,7 @@ struct ExportMenu: View {
     var body: some View {
         Menu(L("Export", "Exportieren")) {
             ForEach(ExportKind.allCases) { k in Button(k.title) { p.export(k) } }
+            Menu(L("Video for", "Video für")) { ForEach(VideoPlace.allCases) { place in Button(place.name + " …") { p.export(for: place) } } }
             if let s = p.span {
                 Divider()
                 Toggle(L("Only the range", "Nur den Bereich") + " (\(TimelineMath.label(s.lowerBound, digits: 1))–\(TimelineMath.label(s.upperBound, digits: 1)))", isOn: $p.range.only)
