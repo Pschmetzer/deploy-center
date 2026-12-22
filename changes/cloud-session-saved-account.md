@@ -1,0 +1,1 @@
+- Changed: New Cloud Session … starts right away with a Claude account saved in Deploy Center, without signing in to claude.ai as well. Terminal runs `claude --cloud` in a small copy of the project; if a saved sign-in was revoked, it offers to sign in again.
