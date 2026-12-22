@@ -1,0 +1,1 @@
+- Performance panel: the history now keeps more per minute (pressure, swap-out rate, check weight, sessions, the peak load and swap since the last line, the biggest groups and processes). The charts switch between 1, 6 and 24 hours, show a level strip (green/yellow/red per minute) and name what filled the Mac when you move over them.

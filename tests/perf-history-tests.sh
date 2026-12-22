@@ -24,10 +24,18 @@ h="$DEPLOYS_CONFIG/perf/history.jsonl"
 now="$(date +%s)"
 DEPLOYS_PERF_NOW=$now perf tick
 expect "one history line per tick" "$(wc -l < "$h" | tr -d ' ')" 1
-expect "the line has the chart fields" "$(jq -c 'keys' "$h")" '["checks","disk","free","lpc","lvl","swap","t"]'
+expect "the line has the chart fields" "$(jq -c 'keys' "$h")" '["adm","checks","disk","free","g","l1","lpc","lvl","pk","pr","ses","so","swap","t","top","w"]'
 expect "status.json has the gauge limits" "$(jq -c '.limits | [.maxLoadPerCore, .redLoadPerCore, .maxSwapUsedMB, .minFreeDiskGB]' "$DEPLOYS_CONFIG/perf/status.json")" '[1.0,4,3072,80]'
 expect "status.json has the free disk" "$(jq '.disk.freeGB | type' "$DEPLOYS_CONFIG/perf/status.json")" '"number"'
 
+expect "the line has the biggest groups" "$(jq -c '.g | length > 0 and (.[0] | length) == 2' "$h")" true
+expect "the line stays small" "$([ "$(wc -c < "$h")" -lt 700 ] && echo yes)" yes
+# Peaks: two readings in between, the next line takes the higher load and swap, and the note is cleared.
+printf '%s\t%s\t%s\t%s\n' "$now" 3.5 2000 12 "$now" 0.4 900 0 > "$DEPLOYS_CONFIG/perf/peak.tsv"
+DEPLOYS_PERF_NOW=$((now + 60)) perf tick
+expect "peak: load, swap and swap-out of the minute" "$(tail -n 1 "$h" | jq -c '.pk | [.l >= 3.5, .s >= 2000, .o >= 12]')" '[true,true,true]'
+expect "peak: the note is cleared by the line" "$([ ! -s "$DEPLOYS_CONFIG/perf/peak.tsv" ] && echo yes)" yes
+: > "$h"
 # Rotation: with a 2-minute window (62 lines before it rotates), old lines go and the new ones stay.
 : > "$h"
 for i in $(seq 1 70); do printf '{"t":%s,"lvl":"green","lpc":0.1,"swap":0,"free":50,"checks":0,"disk":100}\n' "$((now - 7000 + i))" >> "$h"; done
