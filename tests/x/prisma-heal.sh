@@ -50,4 +50,7 @@ idem() { printf '%s' "$1" | prisma_idempotent && echo yes || echo no; }
 expect "idempotent: a type in a DO block that catches duplicate_object" "$(idem $'DO $$ BEGIN CREATE TYPE "K" AS ENUM (\'A\'); EXCEPTION WHEN duplicate_object THEN null; END $$;')" "yes"
 expect "idempotent: a plain CREATE TABLE is not" "$(idem 'CREATE TABLE "x" ("id" INT); CREATE INDEX IF NOT EXISTS "i" ON "x"("id");')" "no"
 expect "idempotent: a rename is not" "$(idem 'ALTER TABLE IF EXISTS "x" RENAME TO "y";')" "no"
+expect "idempotent: an incrementing UPDATE is not" "$(idem 'UPDATE "t" SET "n" = "n" + 1; CREATE INDEX IF NOT EXISTS "i" ON "t"("n");')" "no"
+expect "idempotent: an unknown statement is not" "$(idem 'VACUUM "t"; CREATE INDEX IF NOT EXISTS "i" ON "t"("n");')" "no"
+expect "idempotent: known operations are" "$(idem 'CREATE INDEX IF NOT EXISTS "i" ON "t"("n"); ALTER TABLE "t" ADD COLUMN IF NOT EXISTS "c" TEXT;')" "yes"
 [ "$fails" -eq 0 ] && echo "All prisma heal tests passed." || { echo "$fails failed"; exit 1; }

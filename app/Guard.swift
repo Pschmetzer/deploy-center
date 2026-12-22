@@ -240,6 +240,7 @@ private struct GuardLastRun: View {
                     }
                     .font(.caption)
                     .help(a.error ?? "")
+                    .accessibilityElement(children: .combine)
                     if let n = GuardStatus.wouldHaveBuilt(a, ledger: savings.ledger) {
                         Text(n == 1 ? L("Still connected, it would have started 1 build since.", "Noch verbunden, hätte es seither 1 Build ausgelöst.")
                                     : L("Still connected, it would have started \(n) builds since.", "Noch verbunden, hätte es seither \(n) Builds ausgelöst."))

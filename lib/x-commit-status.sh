@@ -19,7 +19,7 @@ x_commit_status_main() {
   done
   [ -n "$p" ] || die_usage "Usage: deploys commit-status <project> [--context <name>] [--yes]"
   [[ "$ctx" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$ ]] || die_usage "Not a status name: $ctx"
-  l="$(live_last_or_die "$p")" || exit 1
+  l="$(live_last_or_die "$p" live)" || exit 1
   repo="$(jq -r .repo <<<"$l")"; sha="$(jq -r .sha <<<"$l")"; platform="$(jq -r .platform <<<"$l")"
   if [ "$yes" != 1 ]; then
     echo "Would set the status $ctx (success) on $repo at ${sha:0:7} (live on $platform/$p)."

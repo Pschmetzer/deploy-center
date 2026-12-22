@@ -148,6 +148,8 @@ struct AutofixSettings: View {
                             }
                         }
                         .font(.caption)
+                        // One VoiceOver stop per handover; the PR and session links stay reachable as actions.
+                        .accessibilityElement(children: .combine)
                     }
                 }
             }

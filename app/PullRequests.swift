@@ -426,7 +426,11 @@ enum ClaudeLimitText {
     }
 
     func use(_ name: String) async {
-        _ = try? await Tool.run(["prs", "claude", "use", name], timeout: 20)
+        do { _ = try await Tool.run(["prs", "claude", "use", name], timeout: 20) }
+        catch {
+            Store.current?.show(Store.Toast(text: L("The account was not switched: ", "Das Konto wurde nicht gewechselt: ") + LogTools.maskSecrets((error as? ToolError)?.message ?? error.localizedDescription), ok: false))
+            return
+        }
         suggestion = nil
         await load(probe: false)
     }
@@ -586,8 +590,15 @@ struct ClaudeAccountChip: View {
             let known = (try? await Tool.json(["prs", "claude", "accounts", "--json"], as: [ClaudeProfile].self, timeout: 60)) ?? []
             var n = 1
             while known.contains(where: { $0.name == "account-\(n)" }) { n += 1 }
-            let out = try? await Tool.run(["prs", "claude", "add", "account-\(n)", "--no-open"], timeout: 20)
-            let folder = out.map { String(decoding: $0, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
+            // Without its folder the sign-in would go over the default login: say what failed and stop.
+            let out: Data
+            do { out = try await Tool.run(["prs", "claude", "add", "account-\(n)", "--no-open"], timeout: 20) }
+            catch {
+                let why = LogTools.maskSecrets((error as? ToolError)?.message ?? error.localizedDescription)
+                await MainActor.run { Store.current?.show(Store.Toast(text: L("The account was not added: ", "Das Konto wurde nicht angelegt: ") + why, ok: false)) }
+                return
+            }
+            let folder = String(decoding: out, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             await MainActor.run { signIn(folder: folder.isEmpty ? nil : folder) }
         }
     }

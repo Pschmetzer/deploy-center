@@ -231,7 +231,7 @@ ghpages_rollback_target() {
   tsha="$(printf '%s' "$t" | jq -r '.sha // empty')"
   for did in $(jq -r --arg s "$tsha" '.[] | select(.sha == $s) | .id | tostring' "$df" | head -n 5); do
     case "$did" in ''|*[!0-9]*) continue ;; esac
-    if ghpages_call GET "/repos/$repo/deployments/$did/statuses?per_page=1" 2>/dev/null | jq -e '.[0].state == "success"' >/dev/null 2>&1; then ok=1; break; fi
+    if ghpages_call GET "/repos/$repo/deployments/$did/statuses?per_page=100" 2>/dev/null | jq -e 'type == "array" and any(.[]; .state == "success")' >/dev/null 2>&1; then ok=1; break; fi
   done
   rm -f "$df"
   [ -n "$ok" ] || die "GitHub Pages: the run before the live one ($tsha) has no successful Pages deployment, so it was never live; nothing was started"

@@ -269,6 +269,10 @@ Was die Lastbremse tagsüber zurückhält und nur dieser Mac kann (Xcode-Builds,
 
 ## Die App
 
+Die Stufe hat auch eine Form: grüner Punkt, gelbes Dreieck, rotes Quadrat; ein grauer Ring heißt, dass es gerade keine Stufe gibt, und das Menü sagt warum (noch nichts gemessen, letzte Messung älter als 3 Minuten, oder sie nennt keine Stufe). Einstellungen → Allgemein zeigt auf Wunsch die Last pro Kern als Zahl statt des Punkts.
+
+Die Anzeige „Mac: …“ im Hauptfenster nennt die Stufe und bei Last, was am meisten wiegt (den schwersten Check, bei Speicherdruck den größten Prozess), dazu die Lastspitzen der letzten 30 Minuten als kleine Linie, die Last, den Speicherdruck nach macOS und das Alter der Messung. Die Pfeile vergleichen die letzten 5 Minuten mit den 20 davor. VoiceOver liest zu jedem Diagramm Höchstwert, Grenze und Lücken vor und spielt es als Audiograph.
+
 Das Menüleisten-Symbol hat den Punkt von oben; das Menü zeigt Grund, Verbraucher, Sitzungen und je laufendem Docker-Stack und auffälligem Prozess einen Eintrag zum Stoppen. Ohne Klick passiert nichts.
 
 Das Fenster hinter „Mac: …“ im Hauptfenster zeigt vier Anzeigen (Speicher, Last pro Kern, Swap, freie Platte) in den
@@ -289,6 +293,15 @@ Last pro Kern), `pk` (`l`, `s`: Spitze von Last und Swap-MB), `swap`, `free` (kl
 Wo nichts gemessen wurde, haben Verläufe, Streifen und Summen eine Lücke; ein Sensor ohne Wert fehlt und wird nie als 0
 gezeichnet.
 
+Linien in den Verläufen markieren Deploys, Speed-Runden und gestartete Sitzungen, wann die Bremse 3 Minuten oder länger zu
+war (nicht über Tage), was der Wächter beendet hat, was pausiert oder beendet wurde, gestoppte Docker-Stacks (aus
+`perf/clean.log` und `perf/relief-history.json`) und den letzten Neustart des Macs; die Legende zählt sie. Die Zeit, in der
+die Lastbremse von Hand pausiert war, ist schraffiert (die letzte Pause; ältere hinterlassen keine Spur). Ein Klick auf eine
+Spitze zeigt, was dann lief: Stufe, Last, Swap, Speicherdruck, Checks, Bremse, Sitzungen, die größten Prozesse und Gruppen
+und was in den 5 Minuten davor und danach geschah. Der Klick nimmt den höchsten Wert in der Nähe; noch ein Klick schließt es.
+
+Warten schwere Befehle an der Bremse, zeigen Panel und Fenster sie mit Platz in der Schlange, Wartezeit, Grund und geschätzter Dauer (danach, wie lange die Bremse in den letzten 24 Stunden zu war). Ist der messende Agent älter als die App, steht das dort mit dem Weg zum Aktualisieren. „Mac entlasten“ misst 30 Sekunden nach einem Klick neu und zeigt vorher und nachher; die Liste „Nie vorschlagen“ hat Datum und Grund und fragt nach 30 Tagen, ob der Eintrag noch nötig ist.
+
 ### Das Leistungsfenster
 
 ⌥⌘P (oder der Fenster-Knopf im Panel) öffnet dieselben Verläufe in groß, dazu Kacheln für heute (Minuten gelb und rot,
@@ -297,6 +310,8 @@ höchste Last und höchster Swap, wie lange die Bremse am längsten zu war, wie 
 Heatmap (Wochentag mal Stunde, mittlere Minuten gelb und rot) und eine Tabelle aller Zeilen mit Filter. „Vergleichen
 mit“ zeichnet gestern oder den gleichen Wochentag der Vorwoche als blasse Linie; das braucht `perf/hourly.jsonl`. Der
 Export schreibt jede Zeile des Zeitraums als CSV oder JSON; ein fehlender Sensor ist ein leeres Feld oder fehlt.
+
+„Datei abspielen …“ zeigt eine `history.jsonl`, auch von einem anderen Mac, als wäre ihre Zeit jetzt: in Anzeige, Menü, Panel und Fenster, mit Regler und Abspielknopf. Unbekannte Prozessnamen werden immer ersetzt wie im Demo-Modus. Es ändert sich nur die Anzeige: Was von selbst handelt, liest weiter die echten Werte, und die Knöpfe zum Beenden sind bis „Wiedergabe beenden“ ausgeblendet.
 
 ### Mac entlasten
 

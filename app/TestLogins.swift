@@ -190,12 +190,18 @@ enum TestAccountsFlow {
         return lines.joined(separator: "\n")
     }
 
+    private static let adoptedKey = "adoptedTestLogins"
+    private static func adopted(_ d: UserDefaults) -> Set<String> { Set(d.stringArray(forKey: adoptedKey) ?? []) }
+
     /// Remove also takes back the copy that `adopt` stored as an ordinary login (same host and user name, which only this account has).
     static func remove(_ a: TestAccount, store: LoginStore? = nil, defaults: UserDefaults = .standard) async -> String {
         do {
             let line = lastLine(try await Tool.run(["logins", "test", "remove", a.project], timeout: 30))
-            if let host = a.browserHost, let user = a.user {
+            // Only a copy that adopt itself made (it registered it then) is taken back; an ordinary login of the same host
+            // and user name that the person saved stays.
+            if let host = a.browserHost, let user = a.user, adopted(defaults).contains(host + "\n" + user) {
                 (store ?? BrowserLogins.store).remove(SavedLogin(host: host, user: user))
+                defaults.set(adopted(defaults).subtracting([host + "\n" + user]).sorted(), forKey: adoptedKey)
                 LocalTestSignIn.unregister(SavedLogin(host: host, user: user), defaults: defaults)
             }
             return line
@@ -213,6 +219,7 @@ enum TestAccountsFlow {
         if store.list().contains(SavedLogin(host: host, user: user)) { return L("\(host) is stored as a login already.", "\(host) ist schon als Zugang hinterlegt.") }
         guard let pw = await password(host, user) else { return L("Cancelled or not found in the keychain.", "Abgebrochen oder nicht im Schlüsselbund gefunden.") }
         if let error = store.save(host: host, user: user, password: pw) { return error }
+        defaults.set(adopted(defaults).union([host + "\n" + user]).sorted(), forKey: adoptedKey)   // the copy is ours: remove may take it back
         LocalTestSignIn.register(SavedLogin(host: host, user: user), defaults: defaults)   // only now may this login use http on its local address
         return L("Stored as a login for \(host). To let Deploy Center sign in there by itself, tick it under Automatic sign-in …",
                  "Als Zugang für \(host) hinterlegt. Damit Deploy Center dort selbst anmeldet, hake ihn unter Automatisch anmelden … an.")

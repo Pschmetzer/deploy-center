@@ -1,0 +1,1 @@
+- The performance window can replay a history file, also one from another Mac: the pill, the menu, the panel and the charts show it as if its time were now, with a slider and a play button. Unknown process names are replaced, and nothing that acts on its own reads the replayed figures.

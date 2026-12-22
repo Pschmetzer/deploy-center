@@ -200,8 +200,9 @@ private struct RuleListField: View {
 struct RulesSettings: View {
     /// Read so the summaries redraw at once when demo mode is switched (⇧⌘D).
     @AppStorage("demoMode") private var demoMode = false
-    @State private var config = RulesConfig.load()
-    @State private var saved = RulesConfig.load()
+    // Read from the file in onAppear below, not on every init of the view.
+    @State private var config = RulesConfig()
+    @State private var saved = RulesConfig()
     @State private var error: String?
 
     var body: some View {

@@ -184,7 +184,7 @@ struct StoreLoginButton: View {
     func fromChrome() async {
         guard !copying else { return }
         copying = true; defer { copying = false }
-        let hosts = Array(Set(rows.filter { $0.state != "connected" && $0.url.scheme == "https" }.map(\.host))).sorted()
+        let hosts = Array(Set(rows.filter { ($0.state == "missing" || $0.state == "expired") && $0.url.scheme == "https" }.map(\.host))).sorted()
         let r = await ChromeCookieImport.takeOver(hosts: hosts, into: WKWebsiteDataStore(forIdentifier: AppBrowser.storeID))
         await update()
         note = r.error ?? L("Taken over from Chrome: \(r.hosts.count) of \(hosts.count). You are not signed in to the others there.",

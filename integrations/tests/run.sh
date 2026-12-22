@@ -156,12 +156,13 @@ case "\$*" in
   "review-queue"*|"preview-links"*|"stale-previews"*) printf '[{"args":"%s","title":"token ghp_abcdefghijklmnop1234"}]\n' "\$*" ;;
   "dora --days "*|"pr-lead "*|"cost-per-pr --days "*) printf '{"args":"%s"}\n' "\$*" ;;
   "agents --json") printf '{"args":"%s"}\n' "\$*" ;;
+  "agents runs --days "*" --json") printf '{"args":"%s"}\n' "\$*" ;;
   "doctor") [ -n "\${FAKE_ENV_DUMP:-}" ] && { env | cut -d= -f1; exit 0; }
     [ -n "\${FAKE_DOCTOR_SLEEP:-}" ] && sleep "\$FAKE_DOCTOR_SLEEP"; echo "{\"renderKey\":\${FAKE_RENDER_KEY:-false}}" ;;
   "changed --json") [ -n "\${FAKE_NOTHING:-}" ] && { echo '[]'; exit 0; }
     jq -s --arg lv "\${FAKE_LEVEL:-}" '(.[0] | map(. + {platform:"vercel"})) + (.[1] | map(. + {platform:"render"})) | map(select(.changed))
       | if env.FAKE_GITLAB == "1" then map(if .repo == "me/app" then .repo = "gitlab.com/grp/sub/app" else . end) else . end
-      | if \$lv != "" then map(if .name == "app-web" then . + {risk:{level:\$lv, reasons:[{level:\$lv, text:"touches a migration"}]}} else . + {risk:{level:"green", reasons:[]}} end) else . end
+      | if \$lv != "" then map(if .name == "app-web" then . + {risk:{level:\$lv, reasons:[{level:\$lv, text:(env.FAKE_RISKTEXT // "touches a migration")}]}} else . + {risk:{level:"green", reasons:[]}} end) else . end
       | if env.FAKE_HEAD == "1" then map(if .name == "app-web" then . + {headSha:"cccc333333333333333333333333333333333333", headMsg:"Add the billing page\\nwith a body"} else . end) else . end' "$tmp/vercel.json" "$tmp/render.json"; exit "\${FAKE_RC:-0}" ;;
   # caps.sha per platform; FAKE_NO_PIN=1: Vercel cannot deploy a given commit.
   "providers --json") if [ -n "\${FAKE_CAPS:-}" ]; then printf '%s\n' "\$FAKE_CAPS"; elif [ -n "\${FAKE_NO_PIN:-}" ]; then echo '[{"id":"vercel","caps":{"sha":false}}]'; else echo '[{"id":"vercel","caps":{"sha":true}},{"id":"netlify","caps":{"sha":false}}]'; fi ;;
@@ -380,17 +381,17 @@ touch "$tmp/b/other.svg"; printf 'gone-project\n' >> "$tmp/b/.badges"; touch "$t
 RENDER_API_KEY=x badge/badge.sh "$tmp/b" >/dev/null
 expect "badge: a badge of a project that is gone is removed, other files stay" "$(cd "$tmp/b" && ls gone-project.* 2>/dev/null; echo other.*)" "other.svg"
 rm -f "$tmp/b/other.svg"
-expect "badge: German texts" "$(echo '[{"name":"neu","changed":false,"lastAt":0}]' | badge/badge.sh --lang de "$tmp/de" - >/dev/null; jq -r '.label + " " + .message' "$tmp/de/neu.json")" "live noch nie"
+expect "badge: German texts" "$(echo '[{"name":"neu","changed":false,"lastAt":0}]' | badge/badge.sh --lang de "$tmp/de" - >/dev/null; jq -r '.label + " " + .message' "$tmp/de/neu.json")" "deploy noch nie"
 echo '[{"name":"busy","changed":false,"lastAt":1,"building":true}]' | badge/badge.sh "$tmp/bb" - >/dev/null
 contains "badge: a running build is blue, not up to date" "$(cat "$tmp/bb/busy.svg")" 'building'
 contains "badge: up to date is green" "$(cat "$tmp/b/site.svg")" 'fill="#2e7d32"'
 echo '[{"name":"web","platform":"vercel","changed":false,"lastAt":0},{"name":"web","platform":"netlify","changed":false,"lastAt":0},{"name":"solo","platform":"render","changed":false,"lastAt":0}]' | badge/badge.sh "$tmp/tw" - >/dev/null
 expect "badge: a name on two platforms gets one badge each" "$(cd "$tmp/tw" && echo *.svg)" "netlify-web.svg solo.svg vercel-web.svg"
 echo '[{"name":"a<b>&\"c","changed":false,"lastAt":0}]' | badge/badge.sh "$tmp/e" - >/dev/null
-contains "badge: names are XML-escaped" "$(cat "$tmp/e/a_b___c.svg")" 'a&lt;b&gt;&amp;&quot;c: deployed not yet'
+contains "badge: names are XML-escaped" "$(cat "$tmp/e/a_b___c.svg")" 'a&lt;b&gt;&amp;&quot;c: deploy not yet'
 echo '[{"name":"web","platform":"vercel","lastAt":1},{"name":"web","platform":"render","lastAt":1},{"name":"a/b","lastAt":1},{"name":"a_b","lastAt":1}]' | badge/badge.sh "$tmp/c" - >/dev/null
 expect "badge: colliding names do not overwrite each other" "$(cd "$tmp/c" && echo *.svg)" "a_b.svg other_a_b.svg render-web.svg vercel-web.svg"
-expect "badge: a shields.io endpoint JSON next to each SVG" "$(jq -c '[.schemaVersion, .label, .message, .color]' "$tmp/b/app-web.json")" "[1,\"deployed\",\"$d3 · 4 commits waiting\",\"9a6700\"]"
+expect "badge: a shields.io endpoint JSON next to each SVG" "$(jq -c '[.schemaVersion, .label, .message, .color]' "$tmp/b/app-web.json")" "[1,\"deploy\",\"$d3 · 4 commits waiting\",\"9a6700\"]"
 expect "badge: a failed build is an error for shields, and the cache is set" "$(jq -c '[.isError, .cacheSeconds, .labelColor]' "$tmp/b/api.json")" '[true,300,"555555"]'
 expect "badge: a healthy one has no isError" "$(jq -c 'has("isError")' "$tmp/b/site.json")" false
 printf '[{"name":"a\\u0001b\\u001fc","changed":false,"lastAt":0}]' | badge/badge.sh "$tmp/ctl" - >/dev/null
@@ -418,6 +419,8 @@ out="$(printf '%s' "$old_fail" | DEPLOYS_NOTIFY_FORMAT=plain notify/notify.sh --
 contains "notify: a failure older than DEPLOYS_NOTIFY_FAILED_DAYS is not named" "$out" 'Failed (1): fresh'
 out="$(printf '%s' "$old_fail" | DEPLOYS_NOTIFY_FAILED_DAYS=500 DEPLOYS_NOTIFY_FORMAT=plain notify/notify.sh --dry-run - | sed -n 2p | jq -r .text)"
 contains "notify: DEPLOYS_NOTIFY_FAILED_DAYS widens it" "$out" 'Failed (2): legacy, fresh'
+out="$(echo '[{"name":"worker","lastState":"CRASHED","lastAt":'"$(date +%s)"'}]' | DEPLOYS_NOTIFY_FORMAT=plain notify/notify.sh --dry-run - | sed -n 2p | jq -r .text)"
+contains "notify: a crashed build counts as failed, as on the badges" "$out" 'Failed (1): worker'
 mkdir -p "$tmp/oc"
 out1="$(printf '%s' "$old_fail" | DEPLOYS_CONFIG="$tmp/oc" DEPLOYS_NOTIFY_URL=https://hooks.example.test/x notify/notify.sh --only-changes - 2>&1)"
 out2="$(printf '%s' "$old_fail" | DEPLOYS_CONFIG="$tmp/oc" DEPLOYS_NOTIFY_URL=https://hooks.example.test/x notify/notify.sh --only-changes - 2>&1)"
@@ -835,6 +838,7 @@ case "\$*" in
   "status --json --no-github") echo '[{"platform":"vercel","name":"shop-web","state":"READY"},{"platform":"render","name":"shop-api","state":"build_failed"},{"platform":"vercel","name":"docs-web","state":"BUILDING","building":true},{"platform":"vercel","name":"site","state":"READY"},{"platform":"render","name":"jobs","state":"live"}]' ;;
   "changed --json") echo '[{"platform":"vercel","name":"shop-web","pendingCommits":4},{"platform":"render","name":"jobs"}]' ;;
   "why "*) printf 'Not live: 4 commits wait.\nAuto-deploy is off.\n' ;;
+  "providers --json") echo '[]' ;;
   *) echo "\$*" >> "$fz/calls"; echo "ran: \$*" ;;
 esac
 SH
@@ -1346,6 +1350,8 @@ if command -v ruby >/dev/null; then
   FAKE_LEVEL=red run_step changed.sh
   expect "action risk: highest risk and who has it" "$(grep -E '^risk(y)?=' "$tmp/out" | tr '\n' ' ')" "risk=red risky=app-web "
   expect "action risk: in the summary" "$(grep -c 'app-web\*\*: 4 commits waiting, risk red: touches a migration' "$tmp/sum")" 1
+  FAKE_LEVEL=red FAKE_RISKTEXT=$'<img src=x> [a](https://x.test)\n## b' run_step changed.sh
+  expect "action risk: commit texts cannot add HTML, links or lines to the summary" "$(grep -c 'risk red: &lt;img src=x> \[a\] (https://x.test) ## b' "$tmp/sum")" 1
   FAKE_LEVEL=red FAIL_ON_RISK=red run_step changed.sh; expect "action risk: red fails fail-on-risk: red" "$?" 1
   FAKE_LEVEL=yellow FAIL_ON_RISK=red run_step changed.sh; expect "action risk: yellow passes fail-on-risk: red" "$?" 0
   FAKE_LEVEL=yellow FAIL_ON_RISK=yellow run_step changed.sh; expect "action risk: yellow fails fail-on-risk: yellow" "$?" 1
@@ -1879,6 +1885,11 @@ else
   skip "examples: their steps need ruby"
 fi
 
+# --- examples: the deploy tokens stay off the installs; only a deploying run enters "production" ---
+for f in ../examples/daily-deploy.yml ../examples/plan-pr-comment.yml; do
+  expect "$f: no token in the job's env" "$(grep -cE '^      (VERCEL_TOKEN|RENDER_API_KEY|GH_TOKEN):' "$f")" 0
+done
+contains "deploy-on-marker: a report-only run needs no production approval" "$(cat action/examples/deploy-on-marker.yml)" "&& 'production' || 'report' }}"
 # --- operations: status page maintenance and feeds, report, statistic badges, Docker healthcheck and scheduler, the deploy hooks ---
 # Its own file (tests/ops.sh, fixtures in tests/fixtures/ops); a failure there prints its FAIL lines here.
 if ops_out="$(tests/ops.sh --quiet 2>&1)"; then ok "ops: $(grep -c '^ok' <<<"$ops_out") checks (status page, report, badges, Docker, deploy hooks)"

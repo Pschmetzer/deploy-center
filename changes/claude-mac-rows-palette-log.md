@@ -1,0 +1,1 @@
+- Mac app: long build logs with many blank lines reload without stalling; ⌘K is lighter and knows Home, End, Page Up/Down and ⌃N/⌃P. VoiceOver hears a row's colour mark, commits, costs and its tick. The details sheet has ⌘L, ⌘O, ⌘R, ⌘↩ and shows how fresh it is. A failed Claude account switch or add says so.

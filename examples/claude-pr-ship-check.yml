@@ -85,9 +85,10 @@ jobs:
             all="$("$DEPLOYS" list --json </dev/null)" || echo "::warning::deploys list could not read every provider; the list may be short."
           fi
           rows="$(echo "${all:-[]}" | jq -c --arg r "$REPO" --argjson ch "${CHANGED:-[]}" '
+            def plain: tostring | gsub("[^A-Za-z0-9._/-]"; "_") | .[0:80];
             [.[] | select((.repo // "" | ascii_downcase) == ($r | ascii_downcase)) | .name as $n | .platform as $p
               | ([$ch[] | select(.name == $n and .platform == $p)][0] // {}) as $c
-              | {name, platform, branch:(.ref // "main"), autoDeploy:(.auto // false),
+              | {name:(.name | plain), platform, branch:((.ref // "main") | plain), autoDeploy:(.auto // false),
                  waitingCommits:($c.pendingCommits // 0), waitingPRs:($c.pendingPRs // 0)}]')"
           echo "$rows" | jq .
           echo "rows=$rows" >> "$GITHUB_OUTPUT"

@@ -57,8 +57,9 @@ import AVFoundation
     step { p.move(p.cuts[2].uid, to: 0) }
     expect("video: and to the start", p.cuts.map(\.id), ["a", "a-2", "gone"])
     undo.undo(); undo.undo()
-    expect("video: a clip lands behind the one whose middle it passed", TimelineMath.slot(1.9, others: [2, 2]), 1)
-    expect("video: behind all others", TimelineMath.slot(9, others: [2, 2]), 2)
+    expect("video: a clip lands behind the one whose middle it passed", TimelineMath.slot(2.0, others: [(start: 0, length: 2), (start: 2, length: 2)]), 1)
+    expect("video: behind all others", TimelineMath.slot(9, others: [(start: 0, length: 2), (start: 2, length: 2)]), 2)
+    expect("video: a small drag of a long first clip keeps its place", TimelineMath.slot(5.5, others: [(start: 10, length: 2)]), 0)
     expect("video: the whole cut fits at zoom 1", TimelineMath.scale(total: 10, width: 800, zoom: 1), 80.0)
     expect("video: a long cut is never wider than can be drawn", TimelineMath.scale(total: 3600, width: 800, zoom: 20) * 3600 <= 16_000.5, true)
     expect("video: time with hundredths", TimelineMath.label(63.456, digits: 2), "1:03.46")

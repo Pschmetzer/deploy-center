@@ -68,7 +68,14 @@ enum ReportAuto {
         guard !Demo.on, let folder = d.string(forKey: folderKey), !folder.isEmpty else { return }
         let todo = due(weekly: d.bool(forKey: weeklyKey), monthly: d.bool(forKey: monthlyKey), done: { d.string(forKey: $0) })
         guard !todo.isEmpty else { return }
-        let entries = Journal.load(limit: .max)
+        // Every deploy ever, archives included: read off the main thread.
+        Task { @MainActor in
+            write(todo, await Task.detached(priority: .utility) { Journal.load(limit: .max) }.value, to: folder)
+        }
+    }
+
+    @MainActor private static func write(_ todo: [Due], _ entries: [JournalEntry], to folder: String) {
+        let d = UserDefaults.standard
         for t in todo {
             let report = PeriodReport.make(entries, days: t.days, now: t.end, ledger: SavingsModel.shared.ledger)
             guard let pdf = ReportPDF.make(report) else { continue }

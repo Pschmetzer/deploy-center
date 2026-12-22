@@ -70,7 +70,7 @@ plan="$(jq -r --slurpfile c "$config" --arg f "$failed_as" '
   $c[0].components as $m
   | .[] | select($m[.name] != null)
   | ((.lastState // "") | ascii_downcase) as $s
-  | (if ((.phase // "") == "failed") or ($s | test("fail|error")) then $f
+  | (if ((.phase // "") == "failed") or ($s | test("fail|error|crash|unhealthy|degraded|abandon|reject")) then $f
      elif (.phase // "") == "building" or ($s | test("build|queue|init|deploy")) then empty
      elif $s | test("ready|live|success") then "operational" else empty end) as $st
   | [.name, $m[.name], $st] | @tsv' <<<"$list")"
