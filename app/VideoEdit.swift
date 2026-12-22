@@ -116,7 +116,7 @@ extension VideoProject {
         }
         let long = cuts[i].outS - cuts[i].inS
         edit {
-            cuts[i].raw["source"] = file.path; cuts[i].inS = 0
+            cuts[i].raw["source"] = file.path; cuts[i].inS = 0; cuts[i].extra["follow"] = nil   // the face of the old file
             cuts[i].outS = Self.isStill(file) ? long : min(long, new.outS)
         }
     }

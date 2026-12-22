@@ -157,6 +157,30 @@ import AVFoundation
     f.follows = false
     expect("look: switched off it stays", [f.placement(at: 0.5).x, Double(f.faceKeys.count)], [0, 2])
 
+    // Scene changes and the split at them.
+    func grey(_ t: Double, _ v: UInt8) -> (second: Double, grey: [UInt8]) { (t, [v, v]) }
+    expect("look: where the pictures jump, a second apart", LookMath.sceneChanges([grey(0, 0), grey(0.5, 5), grey(1, 200), grey(1.5, 0), grey(2.5, 200), grey(3, 200)]), [1, 2.5])
+    try! Data(#"{"version":"1.0","cuts":[{"id":"long","source":"x.mp4","in_seconds":0,"out_seconds":9,"transition_in":"fade","transition_out":"slide"}]}"#.utf8).write(to: file)
+    let s = VideoProject(path: file.path), undo = UndoManager()
+    undo.groupsByEvent = false; s.undo = undo
+    undo.beginUndoGrouping(); s.split(s.cuts[0].uid, atSource: [6, 3, 9]); undo.endUndoGrouping()
+    expect("look: pieces at the ticked changes", s.cuts.map { [$0.id, "\($0.inS)", "\($0.outS)"] }, [["long", "0.0", "3.0"], ["long-2", "3.0", "6.0"], ["long-3", "6.0", "9.0"]])
+    expect("look: transitions stay at the outer ends", s.cuts.map { [$0.raw["transition_in"] as? String ?? "", $0.raw["transition_out"] as? String ?? ""] }, [["fade", ""], ["", ""], ["", "slide"]])
+    undo.undo()
+    expect("look: one step back", s.cuts.count, 1)
+
+    var z = VideoCut(raw: ["in_seconds": 0, "out_seconds": 4]), z2 = z
+    z.ramp = (1, 2); z2 = z; z.outS = 1; z2.inS = 1
+    LookMath.parted(&z, &z2)
+    expect("look: a split zoom goes on where it was", [z.ramp.from, z.ramp.to, z2.ramp.from, z2.ramp.to], [1, 1.25, 1.25, 2])
+    // The sampling itself, on the movie of red and blue made above.
+    q.setTransition(second, out: false, nil, seconds: 0)
+    await q.rebuild(); _ = await q.write(to: out, .best)
+    let jumps = LookMath.sceneChanges(await VideoProject.smallPictures(out, from: 0, to: 2))
+    expect("look: the change of scene is found in a movie", jumps, [1])
+    let faces = await VideoProject.faces(out, from: 0, to: 1)
+    expect("look: no face in plain colour", [faces.count, faces.compactMap(\.face).count], [2, 0])
+
     // Colour: its own compositor, which also fades, and keeps what is see-through in a picture.
     let grey50 = NSColor(deviceRed: 0.5, green: 0.5, blue: 0.5, alpha: 1)
     lookPicture(dir.appendingPathComponent("grey.png"), 64, 64, grey50, grey50)

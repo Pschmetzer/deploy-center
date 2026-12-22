@@ -45,6 +45,7 @@ private struct LookInspector: View {
                     }
                 }
                 ColourSliders(p: p, uid: uid)
+                if c.primary, p.files[c.source].map({ !VideoProject.isStill($0) }) == true { SceneSplitter(p: p, uid: uid) }
                 Button(L("Reset picture", "Bild zurücksetzen")) { p.look(uid) { $0.ramp = (1, 1); $0.placement = Placement(); $0.colour = LookColour(); $0.follows = false } }
             }
             .padding(12).frame(width: 340)

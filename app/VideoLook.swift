@@ -210,6 +210,17 @@ enum LookStore {
     }
 }
 
+extension LookMath {
+    /// Two halves of a clip as it was split: no transition between them, and a slow zoom goes on where it was.
+    static func parted(_ a: inout VideoCut, _ b: inout VideoCut) {
+        let r = a.ramp, long = b.outS - a.inS
+        a.raw["transition_out"] = nil; b.raw["transition_in"] = nil
+        guard r.from != r.to, long > 0 else { return }
+        let middle = r.from + (r.to - r.from) * (a.outS - a.inS) / long
+        a.ramp = (r.from, middle); b.ramp = (middle, r.to)
+    }
+}
+
 extension VideoProject {
     /// One change of a clip's look, one step for ⌘Z; nothing when it changes nothing.
     func look(_ uid: UUID, _ change: (inout VideoCut) -> Void) {

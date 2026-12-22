@@ -386,6 +386,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         guard let (i, at) = cut(at: now) else { return }
         var a = cuts[i], b = VideoCut(raw: cuts[i].raw)   // a uid of its own: the list and timeline tell cuts apart by it
         a.outS = at; b.inS = at
+        LookMath.parted(&a, &b)
         b.raw["id"] = Self.freeID(a.id + "-b", Set(cuts.map(\.id)))
         edit { cuts.replaceSubrange(i...i, with: [a, b]) }
     }

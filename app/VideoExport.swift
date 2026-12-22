@@ -64,7 +64,7 @@ extension VideoProject {
     }
     private func start(_ out: URL) {
         // Never over a clip or the music the cut is made of: they are read while it is written.
-        let used = (cuts.map(\.source) + [music?["asset_id"] as? String ?? ""]).compactMap { resolve($0)?.resolvingSymlinksInPath().path }
+        let used = (cuts.map(\.source) + overlays.map(\.source) + [music?["asset_id"] as? String ?? ""]).compactMap { resolve($0)?.resolvingSymlinksInPath().path }
         guard !used.contains(out.resolvingSymlinksInPath().path) else {
             note = L("\(out.lastPathComponent) is part of this cut. Pick another name.", "\(out.lastPathComponent) gehört zu diesem Schnitt. Bitte einen anderen Namen wählen."); return
         }
