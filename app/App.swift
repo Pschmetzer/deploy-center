@@ -744,6 +744,8 @@ struct SettingsView: View {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if !Self.confirmed { guard confirmLeaving() else { return .terminateCancel } }
+        // Also after a restart that was confirmed for the deploys: that question said nothing about video exports.
+        guard VideoExportQueue.shared.confirmQuit() else { return .terminateCancel }
         flushAll()
         // Sleep with the lid closed that the app turned off goes back on first (asks for the password); quits either way.
         if KeepAwake.shared.lidNeedsRestore {
@@ -775,7 +777,7 @@ struct DeployCenterApp: App {
         _store = StateObject(wrappedValue: store)
         JournalRowActions.shared = JournalRowActions.make(store: store)
         // A speed round runs the script inside the app bundle: a restart waits for its end too.
-        SoftwareUpdate.shared.isBusy = { [weak store] in (store?.deploysBusy ?? false) || SpeedWatch.shared.status?.now?.at != nil }
+        SoftwareUpdate.shared.isBusy = { [weak store] in (store?.deploysBusy ?? false) || SpeedWatch.shared.status?.now?.at != nil || !VideoExportQueue.shared.jobs.isEmpty }
         // No menu bar and no Dock icon would leave the app without any way in.
         let d = UserDefaults.standard
         if d.object(forKey: "showMenuBar") as? Bool == false && d.bool(forKey: "hideDock") { d.set(false, forKey: "hideDock") }

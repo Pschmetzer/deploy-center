@@ -37,6 +37,18 @@ import SwiftUI
         return files.contains { taken.contains($0.resolvingSymlinksInPath().path) }
     }
 
+    /// Asks while exports run or wait; true when the app may quit.
+    func confirmQuit() -> Bool {
+        guard !jobs.isEmpty else { return true }
+        let a = NSAlert()
+        a.messageText = ExportQuit.question(jobs.count)
+        a.informativeText = L("Quitting stops them. A file that was there before stays as it was.",
+                              "Beenden bricht sie ab. Eine Datei, die es vorher gab, bleibt wie sie war.")
+        a.addButton(withTitle: L("Go on exporting", "Weiter exportieren")); a.addButton(withTitle: L("Quit", "Beenden"))
+        NSApp.activate(ignoringOtherApps: true)
+        return a.runModal() == .alertSecondButtonReturn
+    }
+
     func add(_ job: VideoExportJob) {
         jobs.append(job)
         guard loop == nil else { return }

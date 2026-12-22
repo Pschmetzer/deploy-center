@@ -1,2 +1,2 @@
 - Video editor: Export menu (MP4, M4A, PNG, GIF), a range set with I and O, presets for Reels, TikTok, Shorts, YouTube and websites, several formats in one go.
-- Video editor: exports queue and wait while the Mac is very busy; frame rate as the first clip or picked; share or play what was written.
+- Video editor: exports queue and wait while the Mac is busy; choose the frame rate; play or share the result; quitting asks while one runs.

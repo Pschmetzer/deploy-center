@@ -50,4 +50,6 @@ import Foundation
     expect("queue: all wait while the Mac is very busy", ExportQueueRules.next(forced: [false, false], busy: true), nil)
     expect("queue: unless told to start", ExportQueueRules.next(forced: [false, true], busy: true), 1)
     expect("queue: empty", ExportQueueRules.next(forced: [], busy: false), nil)
+
+    expect("quit: the question counts", [1, 3].map { ExportQuit.question($0).contains("3") }, [false, true])
 }

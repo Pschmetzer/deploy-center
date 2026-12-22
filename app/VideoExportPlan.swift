@@ -176,3 +176,11 @@ enum ExportQueueRules {
         return busy || forced.isEmpty ? nil : 0
     }
 }
+
+enum ExportQuit {
+    /// What quitting asks while `count` exports run or wait.
+    static func question(_ count: Int) -> String {
+        count == 1 ? L("An export is not finished yet. Quit anyway?", "Ein Export ist noch nicht fertig. Trotzdem beenden?")
+                   : L("\(count) exports are not finished yet. Quit anyway?", "\(count) Exporte sind noch nicht fertig. Trotzdem beenden?")
+    }
+}
