@@ -59,7 +59,7 @@ enum CutDiff {
         }
         // Everything beside the clips: subtitles, music, markers, title …
         for f in Set(old.keys).union(new.keys).subtracting(["cuts"]).sorted() where !same(old[f], new[f]) {
-            if let x = (old[f] ?? [String: Any]()) as? [String: Any], let y = (new[f] ?? [String: Any]()) as? [String: Any] {
+            if let x = fields(old[f]), let y = fields(new[f]) {
                 for g in Set(x.keys).union(y.keys).sorted() where !same(x[g], y[g]) {
                     out.append(CutChange(kind: .changed, name: "\(f).\(g)", before: short(x[g]), after: short(y[g])))
                 }
@@ -68,6 +68,12 @@ enum CutDiff {
             }
         }
         return out
+    }
+
+    /// An object's fields, none when it is not there; nil for any other value.
+    private static func fields(_ v: Any?) -> [String: Any]? {
+        guard let v else { return [:] }
+        return v as? [String: Any]
     }
 
     /// One key per clip: its id (else its source), and which of those with the same one it is.
@@ -102,14 +108,14 @@ enum CutDiff {
 
     private static func same(_ a: Any?, _ b: Any?) -> Bool {
         switch (a, b) {
-        case (nil, nil): true
+        case (.none, .none): true
         case let (x?, y?): NSArray(object: x).isEqual(to: [y])
         default: false
         }
     }
     private static func short(_ v: Any?) -> String {
         switch v {
-        case nil: return "–"
+        case .none: return "–"
         case let s as String: return s.count > 60 ? String(s.prefix(60)) + "…" : s
         case let n as NSNumber: return n.stringValue
         case let list as [Any]: return L("\(list.count) entries", "\(list.count) Einträge")

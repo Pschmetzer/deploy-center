@@ -17,7 +17,7 @@ struct VideoClaudeBar: View {
     @State private var other: Incoming?
     @Environment(\.openWindow) private var openWindow
 
-    private struct Incoming: Equatable { let data: Data, changes: [CutChange] }
+    struct Incoming: Equatable { let data: Data, changes: [CutChange] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -33,12 +33,12 @@ struct VideoClaudeBar: View {
             HStack {
                 TextField(L("Tell Claude what to change", "Sag Claude, was sich ändern soll"), text: $request)
                     .textFieldStyle(.roundedBorder)
-                    .onSubmit(ask)
+                    .onSubmit { ask() }
                 Menu(L("Examples", "Beispiele")) {
                     ForEach(ClaudePrompt.examples, id: \.self) { e in Button(e) { request = e } }
                 }
                 .fixedSize()
-                Button(L("Ask Claude", "Claude fragen"), action: ask)
+                Button(L("Ask Claude", "Claude fragen")) { ask() }
                     .disabled(wish.isEmpty || !p.readable)
                     .help(L("Opens Claude with your wish and the name of this file; you send it there.",
                             "Öffnet Claude mit deinem Wunsch und dem Namen dieser Datei; abgeschickt wird er dort."))
@@ -46,11 +46,10 @@ struct VideoClaudeBar: View {
         }
         .padding(.horizontal, 8).padding(.vertical, 6)
         .task {
-            // By content and not by a file handle: that survives a file that is replaced as a whole.
             SessionControlStore.shared.start()
             var turn = 0
             while !Task.isCancelled {
-                look()
+                look()   // by content, not by a file handle: that survives a file replaced as a whole
                 lookBeside()
                 if turn % 5 == 0 { await lookAtSessions() }
                 turn += 1
