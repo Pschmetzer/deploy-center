@@ -340,8 +340,9 @@ struct ReliefSection: View {
                     Button(L("Never suggest …", "Nie vorschlagen …")) { showNever.toggle() }.buttonStyle(.link).font(.caption)
                 }
                 if let last = r.records.last, Date().timeIntervalSince1970 - last.at < 600 {
-                    Text(L("Before and after: ", "Vorher und nachher: ") + Demo.mask(last.name) + " " + last.action.verb + " · "
-                         + (last.soon ?? L("measured again 30 s later", "wird nach 30 s neu gemessen")))
+                    let what = "\(Demo.mask(last.name)) \(last.action.verb)"
+                    let figures = last.soon ?? L("measured again 30 s later", "wird nach 30 s neu gemessen")
+                    Text(L("Before and after: \(what) · \(figures)", "Vorher und nachher: \(what) · \(figures)"))
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 if showHistory { ReliefHistoryList(records: r.records) }
