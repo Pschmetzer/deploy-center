@@ -163,6 +163,7 @@ extension VideoProject {
                 exportPart = (i, jobs.count)
                 var s = src
                 if let c = job.copy { await c.rebuild(); s = ExportSource(built: c.built, span: src.span, length: src.length) }
+                if Task.isCancelled { end = .cancelled; break }   // a rebuild that was cancelled has built nothing
                 end = switch kind {
                 case .video: await write(to: job.out, q, s)
                 case .sound: await writeSound(to: job.out, s)
