@@ -1,0 +1,1 @@
+- `deploys logins test list --json` now has a `why` field for each project that is not ready (what is missing and the command that fixes it).

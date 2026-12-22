@@ -676,7 +676,7 @@ deploys deploy --help   # die Hilfezeilen eines Befehls
 `deploys logins test` legt für jedes deiner Projekte ein Testkonto an und hält dessen Passwort im Schlüsselbund, damit sich zum Testen niemand anmelden muss.
 
 ```bash
-deploys logins test list [--json]          # Projekt, Benutzername, Adresse, Stand, Datum; nie ein Passwort
+deploys logins test list [--json]          # Projekt, Benutzername, Adresse, Stand, Datum; nie ein Passwort (--json nennt unter "why" den Grund, wenn ein Projekt nicht bereit ist)
 deploys logins test show <projekt> [--json]  # was das Projekt sagt: Befehl, Adresse, Benutzer und ein Hash genau dieses Textes; führt nichts aus
 deploys logins test suggest [<projekt>|--all] [--json]  # was ein Repo sagen könnte, nur aus seinen lokalen Dateien; führt nichts aus, liest keine .env
 deploys logins test init <projekt>|--all   # schreibt diesen Vorschlag nach <checkout>/.deploy-center/test-login.json (nie über eine Datei, kein Commit)
