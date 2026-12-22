@@ -13,15 +13,39 @@ func paletteFold(_ s: String) -> String {
     s.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil).lowercased()
 }
 
+private nonisolated(unsafe) let paletteFolds = NSCache<NSString, NSString>()   // NSCache is thread-safe
+/// Folded once per string: the palette scores every entry again at every keystroke.
+private func foldedOnce(_ s: String) -> String {
+    if let hit = paletteFolds.object(forKey: s as NSString) { return hit as String }
+    let folded = paletteFold(s)
+    paletteFolds.setObject(folded as NSString, forKey: s as NSString)
+    return folded
+}
+
+/// How far a key moves the highlight (Home and End: past any list); nil when it is not a movement key.
+/// ⌃N and ⌃P go by the letter, so they work on every keyboard layout.
+func paletteStep(code: Int, chars: String?, control: Bool) -> Int? {
+    if control { return chars == "n" ? 1 : chars == "p" ? -1 : nil }
+    switch code {
+    case kVK_DownArrow: return 1
+    case kVK_UpArrow: return -1
+    case kVK_PageDown: return 8
+    case kVK_PageUp: return -8
+    case kVK_End: return 1_000_000
+    case kVK_Home: return -1_000_000
+    default: return nil
+    }
+}
+
 /// How well `query` matches `text`: nil when not every letter of the query is in the text in order.
 /// Higher is better. Spaces in the query only separate words; each word found as a whole counts extra,
 /// and letters at the start of a word or right after the previous match count more than letters
 /// somewhere in the middle. Shorter texts win a tie.
 func fuzzyScore(_ query: String, _ text: String) -> Int? {
-    let words = paletteFold(query).split(whereSeparator: { $0.isWhitespace }).map(String.init)
+    let words = foldedOnce(query).split(whereSeparator: { $0.isWhitespace }).map(String.init)
     let q = Array(words.joined())
     guard !q.isEmpty else { return 0 }
-    let t = Array(paletteFold(text))
+    let t = Array(foldedOnce(text))
     var score = 0, qi = 0, prev = -2
     for (ti, c) in t.enumerated() where qi < q.count && c == q[qi] {
         var s = 1
@@ -380,8 +404,8 @@ struct CommandPalette: View {
                 guard let w = home.window, e.window === w else { return e }
                 // An input method (Japanese, Chinese ...) is composing: Return and the arrows are its.
                 if let tv = w.firstResponder as? NSTextView, tv.hasMarkedText() { return e }
-                let code = e.keyCode
-                let handled = MainActor.assumeIsolated { key(code) }
+                let code = Int(e.keyCode), chars = e.charactersIgnoringModifiers, control = e.modifierFlags.contains(.control)
+                let handled = MainActor.assumeIsolated { key(code, chars: chars, control: control) }
                 return handled ? nil : e
             }
         }
@@ -436,13 +460,11 @@ struct CommandPalette: View {
     }
 
     /// ↑ ↓ move the selection, Esc closes; everything else goes to the search field.
-    private func key(_ code: UInt16) -> Bool {
-        switch Int(code) {
-        case kVK_DownArrow: move(1); return true
-        case kVK_UpArrow: move(-1); return true
-        case kVK_Escape: dismiss(); return true
-        default: return false
-        }
+    private func key(_ code: Int, chars: String?, control: Bool) -> Bool {
+        if code == kVK_Escape { dismiss(); return true }
+        guard let step = paletteStep(code: code, chars: chars, control: control) else { return false }
+        move(step)
+        return true
     }
 
     private func move(_ by: Int) {
