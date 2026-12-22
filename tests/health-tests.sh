@@ -99,6 +99,8 @@ expect "export: json --what all with a long journal (over 128 KB)" "$(env -u DEP
 expect "export: costs csv without Vercel has just the header" "$(cat "$tmp/dir/costs.csv")" "day,total_usd,build_usd"
 expect "export: csv all needs a folder" "$(cli export --what all 2>&1 | grep -c 'give a folder')" "1"
 expect "export: --json is --format json" "$(cli export --json | jq -c .kind)" '"deploys-export"'
+expect "export: --result keeps one result" "$(cli export --format json --result nothing-like-it | jq -c '.journal')" "[]"
+expect "export: --platform and --result keep what matches" "$(cli export --format json --platform Render --result failed | jq -c '[.journal[] | [.platform, .result]]')" '[["Render","failed"]]'
 expect "export: a wrong format is refused" "$(cli export --format xml 2>&1 | grep -c 'csv or json')" "1"
 expect "completion knows the commands" "$(cli completion bash | grep -c 'health')" "2"
 
