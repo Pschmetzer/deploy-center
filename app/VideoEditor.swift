@@ -589,6 +589,7 @@ struct VideoEditorView: View {
             .onChange(of: selected) { if selected.map({ !p.picked.contains($0) }) ?? true { p.picked = selected.map { [$0] } ?? [] } }
             ForEach(p.remarks, id: \.self) { r in Label(r, systemImage: "info.circle").font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8) }
             if !p.missing.isEmpty { Text(L("Not found (shown black): ", "Nicht gefunden (schwarz): ") + p.missing.joined(separator: ", ")).font(.callout).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8) }
+            VideoClaudeBar(p: p)
             ExportBar(p: p)
         }
         .frame(minWidth: 820, minHeight: 640)

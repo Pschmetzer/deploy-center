@@ -14,4 +14,15 @@ enum ClaudePrompt {
         L("Render the video from the cut in this file with OpenMontage: \(path)\nTake the clips, format, narration, music and subtitles as the file has them and do not change it. Tell me where the finished video is.",
           "Rendere mit OpenMontage das Video aus dem Schnitt in dieser Datei: \(path)\nNimm Clips, Format, Sprecher, Musik und Untertitel so, wie sie in der Datei stehen, und ändere sie nicht. Sag mir, wo das fertige Video liegt.")
     }
+
+    static func change(_ path: String, _ request: String) -> String {
+        L("Change the video cut in this file: \(path)\n\(format)\nChange that file only and do not render.\nWhat to change: \(request)",
+          "Ändere den Videoschnitt in dieser Datei: \(path)\n\(format)\nÄndere nur diese Datei und rendere nicht.\nWas sich ändern soll: \(request)")
+    }
+
+    static var examples: [String] {
+        [L("Cut it to 20 seconds", "Kürze auf 20 Sekunden"),
+         L("Make the opening stronger", "Mach den Anfang stärker"),
+         L("Make it faster", "Mach es schneller")]
+    }
 }
