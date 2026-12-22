@@ -412,8 +412,12 @@ struct PerfPill: View {
     /// The figures and arrows as words.
     private var spoken: String {
         guard perf.health.known != nil, let s = perf.status else { return perf.health.reason ?? "" }
-        return [L("load ", "Last ") + decimal(s.load.one) + (loadTrend.map { " " + $0.text } ?? ""), PerfPillText.pressure(s),
-                L("swap ", "Swap ") + PerfText.gb(s.swap.usedMB) + (swapTrend.map { " " + $0.text } ?? "")].compactMap { $0 }.joined(separator: ", ")
+        var parts = [L("load ", "Last ") + decimal(s.load.one)]
+        if let t = loadTrend { parts[0] += " " + t.text }
+        if let p = PerfPillText.pressure(s) { parts.append(p) }
+        parts.append(L("swap ", "Swap ") + PerfText.gb(s.swap.usedMB))
+        if let t = swapTrend { parts[parts.count - 1] += " " + t.text }
+        return parts.joined(separator: ", ")
     }
 
     @ViewBuilder private func label(full: Bool) -> some View {
