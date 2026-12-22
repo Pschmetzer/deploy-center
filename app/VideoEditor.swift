@@ -175,7 +175,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     }
 
     /// Asks for clips and a place, writes a new edit_decisions.json there; its path, or nil.
-    static func create(_ template: VideoTemplate? = nil) async -> String? {
+    static func create(_ template: VideoTemplate? = nil, job: AddJob) async -> String? {
         var files = pickClips()
         if template != nil { files = VideoTemplate.ordered(files) }
         guard !files.isEmpty else { return nil }
@@ -183,9 +183,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         p.allowedContentTypes = [.json]; p.nameFieldStringValue = "edit_decisions.json"
         p.message = L("Where to keep the cut (your videos stay where they are)", "Wo der Schnitt liegen soll (deine Videos bleiben, wo sie sind)")
         guard p.runModal() == .OK, let u = p.url else { return nil }
-        let cuts = await newCuts(files)
-        let doc: [String: Any] = template?.doc(cuts) ?? ["version": "1.0", "render_runtime": "ffmpeg", "cuts": cuts.map(\.raw)]
-        do { try write(doc, to: u); return u.path } catch { NSAlert(error: error).runModal(); return nil }
+        do { return try await writeNew(files, template, to: u, job: job) ? u.path : nil }
+        catch { NSAlert(error: error).runModal(); return nil }
     }
 
     static func write(_ doc: [String: Any], to u: URL) throws {

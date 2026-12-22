@@ -92,4 +92,22 @@ import Foundation
         p.slideMusic(0.3, held: true)
         expectSame("a drag makes no step on its way", p.dirty, false)
     }
+
+    // A new cut from many files can be stopped, and then nothing is written.
+    do {
+        let to = dir.appendingPathComponent("neu.json"), job = AddJob()
+        let files = (0..<5).map { dir.appendingPathComponent("b\($0).png") }
+        var written: Bool?, said = "", done = false
+        Task { @MainActor in
+            let stop = Task { @MainActor in while job.progress == nil { await Task.yield() }; job.cancel() }
+            written = try? await VideoProject.writeNew(files, nil, to: to, job: job)
+            await stop.value
+            expectSame("stopped: no cut", written, false)
+            expectSame("and no file", fm.fileExists(atPath: to.path), false)
+            do { _ = try await VideoProject.writeNew([dir.appendingPathComponent("no.mov")], nil, to: to, job: job) } catch { said = error.localizedDescription }
+            done = true
+        }
+        while !done { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+        expectSame("no empty cut from files that cannot be read", said, L("None of these files can be read.", "Keine dieser Dateien ist lesbar."))
+    }
 }

@@ -10,6 +10,8 @@ struct VideoStartView: View {
     @State private var found: [String] = []
     @State private var folders = UserDefaults.standard.stringArray(forKey: VideoProject.foldersKey) ?? []
     @State private var removed = 0
+    /// The files of a new cut being read.
+    @StateObject private var adding = AddJob()
 
     private var list: [String] { _ = removed; return VideoProject.listed(recent: recent, found: found, hidden: VideoProject.hidden) }
 
@@ -19,12 +21,12 @@ struct VideoStartView: View {
         VStack(alignment: .leading, spacing: 14) {
             Text(L("Video Editor", "Video-Editor")).font(.title2.bold())
             HStack {
-                Button(L("New cut from videos …", "Neuer Schnitt aus Videos …")) { Task { if let path = await VideoProject.create() { show(path) } } }
-                    .buttonStyle(.borderedProminent)
+                Button(L("New cut from videos …", "Neuer Schnitt aus Videos …")) { Task { if let path = await VideoProject.create(job: adding) { show(path) } } }
+                    .buttonStyle(.borderedProminent).disabled(adding.progress != nil)
                 Menu(L("From a template", "Aus Vorlage")) {
-                    ForEach(VideoTemplate.allCases) { t in Button(t.name + " …") { Task { if let path = await VideoProject.create(t) { show(path) } } } }
+                    ForEach(VideoTemplate.allCases) { t in Button(t.name + " …") { Task { if let path = await VideoProject.create(t, job: adding) { show(path) } } } }
                 }
-                .fixedSize()
+                .fixedSize().disabled(adding.progress != nil)
                 .help(L("Clips are ordered by name: intro, hook or start first; outro, end or cta last", "Clips werden nach Namen geordnet: intro, hook oder start vorn; outro, end oder cta hinten"))
                 VideoMakeMenu(show: show)
                 Button(L("Open …", "Öffnen …")) { if let path = VideoProject.pick() { show(path) } }
@@ -48,6 +50,8 @@ struct VideoStartView: View {
             }
         }
         .padding(20).frame(minWidth: 520, minHeight: 360)
+        .modifier(AddProgress(job: adding))
+        .onDisappear { adding.cancel() }
         .onAppear { recent = VideoProject.recent() }
         .task(id: folders) {
             let folders = folders
