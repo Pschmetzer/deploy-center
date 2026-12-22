@@ -889,16 +889,7 @@ struct ContentView: View {
             .help(L("Shows or hides the browser with Claude and ChatGPT as the right half. Hand a chat to Claude from there.", "Zeigt oder versteckt den Browser mit Claude und ChatGPT als rechte Hälfte. Von dort übergibst du einen Chat an Claude."))
             .accessibilityLabel(L("Browser with Claude and ChatGPT", "Browser mit Claude und ChatGPT"))
             }
-            LoginsButton()   // the sign-in state of all apps (Logins.swift)
-            Button { openWindow(id: "video") } label: {
-                Label(L("Video", "Video"), systemImage: "film").lineLimit(1)
-                    .padding(.horizontal, 10).padding(.vertical, 4)
-                    .background(Capsule().fill(Color.accentColor.opacity(0.18)))
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(.plain).fixedSize()
-            .help(L("Opens the video editor: start a cut from your videos or go on with one from OpenMontage.", "Öffnet den Video-Editor: einen Schnitt aus deinen Videos beginnen oder einen aus OpenMontage weiterbearbeiten."))
-            .accessibilityLabel(L("Video editor", "Video-Editor"))
+            LoginsButton(); VideoEditorButton()   // the sign-in state of all apps (Logins.swift), VideoEditor.swift
             TextField(L("Search", "Suchen"), text: $search,
                       prompt: Text(L("Search – e.g. is:failed platform:render", "Suchen – z. B. is:failed platform:render")))
                 .textFieldStyle(.roundedBorder)

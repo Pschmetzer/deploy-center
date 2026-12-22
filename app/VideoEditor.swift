@@ -594,6 +594,22 @@ struct VideoEditorView: View {
     }
 }
 
+/// "Video" in the header of the main window.
+struct VideoEditorButton: View {
+    @Environment(\.openWindow) private var openWindow
+    var body: some View {
+        Button { openWindow(id: "video") } label: {
+            Label(L("Video", "Video"), systemImage: "film").lineLimit(1)
+                .padding(.horizontal, 10).padding(.vertical, 4)
+                .background(Capsule().fill(Color.accentColor.opacity(0.18)))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain).fixedSize()
+        .help(L("Opens the video editor: start a cut from your videos or go on with one from OpenMontage.", "Öffnet den Video-Editor: einen Schnitt aus deinen Videos beginnen oder einen aus OpenMontage weiterbearbeiten."))
+        .accessibilityLabel(L("Video editor", "Video-Editor"))
+    }
+}
+
 /// The editor without a cut: start one, open one, or go on with a recent one.
 private struct VideoStartView: View {
     @Environment(\.openWindow) private var openWindow
