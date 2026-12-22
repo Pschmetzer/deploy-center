@@ -1,0 +1,1 @@
+- Performance: when check runs are paused under load, the run that has worked longest is now always the one that continues. On a busy Mac a younger run could be taken for it.
