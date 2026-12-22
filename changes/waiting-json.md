@@ -1,0 +1,1 @@
+- `deploys waiting --json` gives the waiting projects as JSON (the rows of `changed --json`, riskiest first); before, the flag was ignored and Markdown came out.
