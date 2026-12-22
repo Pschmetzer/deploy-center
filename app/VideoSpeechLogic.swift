@@ -307,3 +307,23 @@ extension SpeechText {
         return out.map { (span: $0.0, text: $0.1, repeated: $0.2) }
     }
 }
+
+/// A sentence of the transcript: which words it has, and what it takes with it when it is deleted.
+struct SpeechSentence: Identifiable {
+    var id: Int, words: ClosedRange<Int>, text: String, start: Double, span: SpeechSpan, cuttable: Bool
+}
+
+extension SpeechText {
+    /// Sentences end at . ? ! …, at a pause of a second, and where clip and narration change.
+    static func sentences(_ words: [TimelineWord]) -> [SpeechSentence] {
+        var out: [SpeechSentence] = [], from = 0
+        for i in words.indices {
+            let last = i == words.count - 1
+            guard last || endsSentence(words[i].text) || words[i + 1].span.start - words[i].span.end > 1 || words[i + 1].cuttable != words[i].cuttable else { continue }
+            out.append(SpeechSentence(id: out.count, words: from...i, text: words[from...i].map(\.text).joined(separator: " "), start: words[from].span.start,
+                                      span: span(of: words, from, i, before: 0.1, after: 0.15), cuttable: words[i].cuttable))
+            from = i + 1
+        }
+        return out
+    }
+}

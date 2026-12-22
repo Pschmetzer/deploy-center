@@ -114,3 +114,36 @@ struct SpeechTidy: View {
         }
     }
 }
+
+/// The tab with what is said: deleting a sentence takes that part of the clip out.
+struct SpeechTranscript: View {
+    @ObservedObject var p: VideoProject
+    @State private var selected: Set<Int> = []
+
+    var body: some View {
+        let sentences = SpeechText.sentences(SpeechText.timelineWords(p.shownSubtitles))
+        VStack(alignment: .leading, spacing: 8) {
+            if sentences.isEmpty { Text(L("Make subtitles first: their words are the transcript.", "Erst Untertitel erstellen: ihre Wörter sind das Transkript.")).font(.callout).foregroundStyle(.secondary) }
+            List(sentences, selection: $selected) { s in
+                HStack(alignment: .firstTextBaseline) {
+                    Text(TimelineMath.label(s.start, digits: 1)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    Text(s.text).foregroundStyle(s.cuttable ? .primary : .secondary)
+                    Spacer()
+                    Button { p.player.pause(); p.clock.scrub(to: s.start) } label: { Image(systemName: "play.circle") }
+                        .buttonStyle(.plain).accessibilityLabel(L("Go there", "Dorthin springen"))
+                }
+                .help(s.cuttable ? "" : L("Said by the narration, which cannot be cut", "Sagt der Sprechertext, der sich nicht schneiden lässt"))
+            }
+            .onDeleteCommand { cut(sentences) }
+            Button(L("Cut the selected out of the video", "Ausgewählte aus dem Video schneiden")) { cut(sentences) }
+                .disabled(!p.ready || !sentences.contains { selected.contains($0.id) && $0.cuttable })
+        }
+        .onChange(of: p.version) { selected = [] }
+    }
+
+    private func cut(_ sentences: [SpeechSentence]) {
+        guard p.ready else { return }
+        p.cutOut(sentences.filter { selected.contains($0.id) && $0.cuttable }.map(\.span))
+        selected = []
+    }
+}

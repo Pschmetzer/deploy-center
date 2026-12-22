@@ -1,1 +1,1 @@
-- Video editor: "Speech" in the toolbar makes subtitles on the Mac, to edit, in three styles, burnt into the export and saved as .srt on request. It offers silences, filler words and repeats to cut, ticked from a list, in one undo step.
+- Video editor: "Speech" in the toolbar makes subtitles on the Mac, to edit, in three styles, burnt into the export and saved as .srt on request. It offers silences, fillers and repeats to cut, ticked from a list, and deleting a sentence of the transcript cuts it from the video.

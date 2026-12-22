@@ -62,4 +62,8 @@ func suite_video_speech() {
     expect("speech: um is a German word", SpeechText.stumbles(timeline("um das äh geht"), language: "de-DE").map(\.text), ["äh"])
     var told = timeline("go go"); told[0].cuttable = false
     expect("speech: the narration is not offered", SpeechText.stumbles(told, language: "en-US").count, 0)
+
+    let spoken = SpeechText.sentences(timeline("One two. Three four"))
+    expect("speech: the transcript in sentences", spoken.map(\.text), ["One two.", "Three four"])
+    expect("speech: a sentence takes its time with it, not its neighbour's", spans(spoken.map(\.span)), [[0.0, 1.65], [1.9, 3.65]])
 }

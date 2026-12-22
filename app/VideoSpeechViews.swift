@@ -55,16 +55,18 @@ private struct SpeechPanelView: View {
     @AppStorage(SpeechJob.languageKey) private var language = isGerman ? "de-DE" : "en-US"
     @State private var languages: [String] = []
     @State private var tab = Tab.subtitles
-    private enum Tab { case subtitles, tidy }
+    private enum Tab { case subtitles, transcript, tidy }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Picker(L("Show", "Anzeigen"), selection: $tab) {
                 Text(L("Subtitles", "Untertitel")).tag(Tab.subtitles)
+                Text(L("Transcript", "Transkript")).tag(Tab.transcript)
                 Text(L("Tidy up", "Aufräumen")).tag(Tab.tidy)
             }.pickerStyle(.segmented).labelsHidden()
             switch tab {
             case .subtitles: subtitles
+            case .transcript: SpeechTranscript(p: p)
             case .tidy: SpeechTidy(p: p)
             }
         }
