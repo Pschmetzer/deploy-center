@@ -6,6 +6,7 @@
 #
 # Secrets (Settings → Secrets and variables → Actions): VERCEL_TOKEN, RENDER_API_KEY (either one),
 # GH_READ_TOKEN (a token that can read your app repos; GITHUB_TOKEN sees only this one).
+# Best a fine-grained token: only your app repos, Contents and Pull requests read-only.
 # Variables (optional): DEPLOYS_VERCEL_TEAM, DEPLOYS_REPOS_JSON (the content of
 # ~/.config/deploys/vercel-repos.json, for Vercel projects whose Git connection is off).
 #
@@ -31,9 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
-      GH_TOKEN: ${{ secrets.GH_READ_TOKEN }}
+      # The tokens are set on the steps that call deploys only: the installs before them never see them.
       DEPLOYS_VERCEL_TEAM: ${{ vars.DEPLOYS_VERCEL_TEAM }}
       DEPLOYS_CONFIG: ${{ github.workspace }}/deploys-config
       DEPLOYS_VERSION: "0.18.0"        # pin a release; update it by hand
@@ -61,6 +60,9 @@ jobs:
           REPO: ${{ github.repository }}
           # The comment is written with the workflow token, the plan with GH_READ_TOKEN.
           COMMENT_TOKEN: ${{ github.token }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          GH_TOKEN: ${{ secrets.GH_READ_TOKEN }}
         run: |
           set -euo pipefail
           # plan exits 1 when some project could not be read; the plan it printed still counts.
