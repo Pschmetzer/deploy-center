@@ -46,6 +46,8 @@ enum Journal {
     private static var lines: Int?
     /// The file's modification time when `lines` was last known: another writer (the script) changed it otherwise.
     private static var linesStamp: Date?
+    /// The file's size at that moment: after another writer only what was appended since is counted.
+    private static var linesSize: UInt64 = 0
     static func fileStamp() -> Date? { stamp() }
     private static func stamp() -> Date? {
         (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
@@ -71,11 +73,10 @@ enum Journal {
     }
     /// An error text may carry a token or a URL with a password: never written as it is.
     static func masked(_ e: JournalEntry) -> JournalEntry {
-        guard let d = e.detail else { return e }
-        let m = LogTools.maskSecrets(d)
-        guard m != d else { return e }
+        let m = e.detail.map(LogTools.maskSecrets), note = e.note.map(LogTools.maskSecrets)
+        guard m != e.detail || note != e.note else { return e }
         var out = JournalEntry(at: e.at, platform: e.platform, name: e.name, result: e.result, seconds: e.seconds, detail: m, sha: e.sha, deployId: e.deployId)
-        out.note = e.note; out.prs = e.prs; out.repo = e.repo; out.fromSha = e.fromSha
+        out.note = note; out.prs = e.prs; out.repo = e.repo; out.fromSha = e.fromSha
         return out
     }
     /// Waits for entries still being written (tests, and before reading right after a write).
@@ -221,19 +222,33 @@ enum Journal {
         }
         // The count is trusted only while the file is as this app left it; the script appends too.
         let known = lines != nil && linesStamp == priorStamp
-        let n = known ? lines! + 1 : countLines()
+        let n: Int
+        if known { n = lines! + 1 }
+        else if let have = lines, let more = newlines(in: url, from: linesSize) { n = have + more }
+        else { n = countLines() }
         lines = n; linesStamp = stamp()
         // Kept small: past 500 lines (and a margin) the oldest move to the archive beside it.
         if n > maxEntries + 50 {
-            if let left = trim(url, keep: maxEntries) { lines = left }
+            lines = trim(url, keep: maxEntries) ?? countLines()
             linesStamp = stamp()
         }
+        linesSize = size(of: url)
         DispatchQueue.main.async { NotificationCenter.default.post(name: didAppend, object: nil) }
     }
 
 
-    private static func countLines() -> Int {
-        guard let data = try? Data(contentsOf: url) else { return 0 }
+    private static func countLines() -> Int { newlines(in: url, from: 0) ?? 0 }
+
+    private static func size(of file: URL) -> UInt64 {
+        (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? UInt64) ?? 0
+    }
+
+    /// The line ends from byte `offset` on; nil when the file cannot be read or is shorter (rewritten: count it whole).
+    static func newlines(in file: URL, from offset: UInt64) -> Int? {
+        guard let h = try? FileHandle(forReadingFrom: file) else { return nil }
+        defer { try? h.close() }
+        guard let end = try? h.seekToEnd(), end >= offset, (try? h.seek(toOffset: offset)) != nil,
+              let data = try? h.readToEnd() ?? Data() else { return nil }
         return data.reduce(0) { $1 == 10 ? $0 + 1 : $0 }
     }
 
