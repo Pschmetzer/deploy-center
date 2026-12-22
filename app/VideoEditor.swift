@@ -37,6 +37,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     @Published private(set) var missing: [String] = []
     /// The file as last read or written; Save asks when Claude or OpenMontage changed it since.
     private var onDisk: Data?
+    var diskData: Data? { onDisk }   // for VideoClaudeBar.swift
     /// False while the file could not be read: saving would replace it with an empty cut.
     @Published private(set) var readable = false
     /// Counts up with every change of the cut; the window rebuilds the preview for it.

@@ -9,4 +9,54 @@ func suite_video_claude() {
     let change = ClaudePrompt.change(path, "shorter")
     expect("claude: a change names the file and the wish", change.contains(path) && change.contains("shorter"), true)
     expect("claude: three examples to start from", ClaudePrompt.examples.count, 3)
+    cutDiffChecks()
+    MainActor.assumeIsolated { claudeAcceptChecks() }
+}
+
+private func clip(_ id: String, _ from: Double = 0, _ to: Double = 2, speed: Double? = nil) -> [String: Any] {
+    var c: [String: Any] = ["id": id, "source": id + ".mp4", "in_seconds": from, "out_seconds": to]
+    if let speed { c["speed"] = speed }
+    return c
+}
+
+private func cutDiffChecks() {
+    func kinds(_ a: [[String: Any]], _ b: [[String: Any]]) -> [String] {
+        CutDiff.changes(["cuts": a], ["cuts": b]).map { "\($0.kind) \($0.name)" }
+    }
+    let abc = [clip("a"), clip("b"), clip("c")]
+    expect("claude: the same cut has no changes", kinds(abc, abc), [String]())
+    expect("claude: a speed of 1 that is written out is no change", kinds([clip("a")], [clip("a", speed: 1)]), [String]())
+    expect("claude: a clip added", kinds(abc, abc + [clip("d")]), ["added d"])
+    expect("claude: a clip removed, the others did not move", kinds(abc, [clip("b"), clip("c")]), ["removed a"])
+    expect("claude: one clip moved to the end", kinds(abc, [clip("b"), clip("c"), clip("a")]), ["moved a"])
+    expect("claude: trimmed and faster", kinds([clip("a")], [clip("a", 0.5, 2, speed: 2)]), ["trimmed a", "speed a"])
+    var why = clip("a"); why["reason"] = "hook"
+    expect("claude: another field of a clip", kinds([clip("a")], [why]), ["changed a · reason"])
+    expect("claude: two clips with one id", kinds([clip("a"), clip("a")], [clip("a")]), ["removed a"])
+    let meta = CutDiff.changes(["cuts": abc], ["cuts": abc, "metadata": ["title": "New"]])
+    expect("claude: what is beside the clips is named", meta.map(\.name), ["metadata.title"])
+    expect("claude: before and after", [meta.first?.before ?? "", meta.first?.after ?? ""], ["–", "New"])
+    expect("claude: half a file is no cut", CutDiff.parse(Data(#"{"cuts":[{"id""#.utf8)) == nil, true)
+    expect("claude: the first free name", CutFiles.free("edit_decisions.json", "mine", taken: []), "edit_decisions-mine.json")
+    expect("claude: and the next one", CutFiles.free("edit_decisions.json", "mine", taken: ["Edit_Decisions-mine.json"]), "edit_decisions-mine-2.json")
+}
+
+@MainActor private func claudeAcceptChecks() {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("dc-video-claude-\(UUID().uuidString)")
+    try! FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let file = dir.appendingPathComponent("edit_decisions.json")
+    try! VideoProject.write(["cuts": [clip("a"), clip("b")]], to: file)
+    let p = VideoProject(path: file.path), undo = UndoManager()
+    undo.groupsByEvent = false
+    p.undo = undo
+    func step(_ f: () -> Void) { undo.beginUndoGrouping(); f(); undo.endUndoGrouping() }
+    step { p.remove(p.cuts[0].uid) }
+    try! VideoProject.write(["cuts": [clip("a"), clip("b"), clip("c")]], to: file)
+    step { p.acceptFromDisk() }
+    expect("claude: accept takes the file", p.cuts.map(\.id), ["a", "b", "c"])
+    let mine = (try? Data(contentsOf: dir.appendingPathComponent("edit_decisions-mine.json"))).flatMap(CutDiff.parse)
+    expect("claude: the unsaved cut is kept beside", (mine?["cuts"] as? [[String: Any]])?.compactMap { $0["id"] as? String } ?? [], ["b"])
+    undo.undo()
+    expect("claude: and one undo brings it back", p.cuts.map(\.id), ["b"])
 }

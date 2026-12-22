@@ -5,9 +5,16 @@ import SwiftUI
 struct VideoClaudeBar: View {
     @ObservedObject var p: VideoProject
     @State private var request = ""
+    /// The file as it is on disk now, when that is another cut than the one on screen.
+    @State private var incoming: Incoming?
+    /// The version "Keep mine" was said to.
+    @State private var kept: Data?
+
+    private struct Incoming: Equatable { let data: Data, changes: [CutChange] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            if let incoming { changed(incoming) }
             HStack {
                 TextField(L("Tell Claude what to change", "Sag Claude, was sich ändern soll"), text: $request)
                     .textFieldStyle(.roundedBorder)
@@ -23,6 +30,45 @@ struct VideoClaudeBar: View {
             }
         }
         .padding(.horizontal, 8).padding(.vertical, 6)
+        .task {
+            // By content and not by a file handle: that survives a file that is replaced as a whole.
+            while !Task.isCancelled {
+                look()
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
+    private func look() {
+        guard let data = try? Data(contentsOf: p.url), data != p.diskData, data != kept else {
+            if incoming != nil { incoming = nil }
+            return
+        }
+        guard let doc = CutDiff.parse(data) else { return }   // half written: the next look has it whole
+        let changes = CutDiff.changes(p.claudeDoc, doc)
+        let now = changes.isEmpty ? nil : Incoming(data: data, changes: changes)
+        if now != incoming { incoming = now }
+    }
+
+    private func changed(_ i: Incoming) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(L("\(p.url.lastPathComponent) changed on disk. From your cut to the file:", "\(p.url.lastPathComponent) wurde geändert. Von deinem Schnitt zur Datei:")).bold()
+            CutChangeList(changes: i.changes)
+            if p.dirty {
+                Text(L("You have unsaved changes. Accept keeps them in a file beside the cut, and ⌘Z brings them back.",
+                       "Du hast ungesicherte Änderungen. „Übernehmen“ bewahrt sie in einer Datei daneben auf, und ⌘Z holt sie zurück."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            HStack {
+                Button(L("Accept", "Übernehmen")) { p.acceptFromDisk(); look() }.buttonStyle(.borderedProminent)
+                Button(L("Keep mine", "Meinen behalten")) {
+                    kept = i.data; incoming = nil; p.dirty = true
+                    p.note = L("Kept yours. Save writes it over the changed file.", "Deiner bleibt. „Sichern“ schreibt ihn über die geänderte Datei.")
+                }
+            }
+        }
+        .padding(8)
+        .background(Color.yellow.opacity(0.15), in: RoundedRectangle(cornerRadius: 6))
     }
 
     private var wish: String { request.trimmingCharacters(in: .whitespacesAndNewlines) }
