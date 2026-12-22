@@ -71,6 +71,8 @@ struct ExportSource {
     let built: VideoProject.Built?
     let span: ClosedRange<Double>?
     let length: Double
+    /// What was said when the export was asked for, on the timeline of the whole cut.
+    var said: [ShownLine] = []
 }
 
 /// How an export ended. `cancelled` says nothing went wrong.
@@ -86,7 +88,7 @@ extension VideoProject {
     }
 
     typealias Built = (AVComposition, AVVideoComposition?, AVAudioMix?)
-    var source: ExportSource { ExportSource(built: built, span: exportSpan, length: exportLength) }
+    var source: ExportSource { ExportSource(built: built, span: exportSpan, length: exportLength, said: shownSubtitles) }
 
     static let rates: [Double] = [24, 25, 30, 50, 60]
     /// `metadata.fps`; nil is the rate of the first clip.
@@ -112,9 +114,9 @@ extension VideoProject {
         return c
     }
 
-    private func session(_ q: VideoQuality, _ src: ExportSource) -> AVAssetExportSession? {
+    private func session(_ q: VideoQuality, _ src: ExportSource, subtitled: Bool = true) -> AVAssetExportSession? {
         guard let (comp, vc, am) = src.built, let s = AVAssetExportSession(asset: comp, presetName: q.preset) else { return nil }
-        s.videoComposition = vc; s.audioMix = am
+        s.videoComposition = subtitled ? withSubtitles(vc, src.said) : vc; s.audioMix = am
         limit(s, src)
         return s
     }
@@ -126,7 +128,7 @@ extension VideoProject {
 
     /// What the system expects at most; a calm picture, a screen recording for one, comes out far smaller.
     func mostBytes(_ q: VideoQuality) async -> Int64? {
-        let s = session(q, source); s?.outputFileType = .mp4
+        let s = session(q, source, subtitled: false); s?.outputFileType = .mp4
         guard let n = try? await s?.estimatedOutputFileLengthInBytes, n > 0 else { return nil }
         return n
     }
@@ -162,7 +164,7 @@ extension VideoProject {
             for (i, job) in jobs.enumerated() where end == .done {
                 exportPart = (i, jobs.count)
                 var s = src
-                if let c = job.copy { await c.rebuild(); s = ExportSource(built: c.built, span: src.span, length: src.length) }
+                if let c = job.copy { await c.rebuild(); s = ExportSource(built: c.built, span: src.span, length: src.length, said: src.said) }
                 if Task.isCancelled { end = .cancelled; break }   // a rebuild that was cancelled has built nothing
                 end = switch kind {
                 case .video: await write(to: job.out, q, s)
@@ -170,6 +172,7 @@ extension VideoProject {
                 case .picture: await writePicture(to: job.out, at: at, s)
                 case .gif: await writeGIF(to: job.out, s)
                 }
+                if kind == .video, end == .done { writeSubtitleFile(beside: job.out, s) }
             }
             exportTask = nil; progress = nil; exportPart = (0, 1)
             finished(end, items.map(\.out))
@@ -338,6 +341,7 @@ private struct ExportOptions: View {
             Picker(L("Quality", "Qualität"), selection: $quality) { ForEach(VideoQuality.allCases) { Text($0.name).tag($0.rawValue) } }.fixedSize()
             if sized { Text(VideoQuality(rawValue: quality).flatMap { most[$0] }.map { L("up to ", "bis zu ") + $0.formatted(.byteCount(style: .file)) } ?? " ")
                 .foregroundStyle(.secondary).monospacedDigit().frame(width: 130, alignment: .leading) }
+            if !project.subtitleLines.isEmpty { SubtitleFileToggle() }
         }
         .padding(12)
         .task { if sized { for q in VideoQuality.allCases { most[q] = await project.mostBytes(q) } } }

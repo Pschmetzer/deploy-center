@@ -13,6 +13,7 @@ import AVFoundation
     try! FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: dir) }
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 64, pixelsHigh: 48, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    memset(rep.bitmapData!, 0, rep.bytesPerRow * 48)   // clear, not whatever was in memory
     let png = dir.appendingPathComponent("a.png")
     try! rep.representation(using: .png, properties: [:])!.write(to: png)
     let movie = await VideoProject.stillMovie(png)!
@@ -61,6 +62,25 @@ import AVFoundation
     expect("export: a video of the range", await silent.write(to: out("r.mp4"), .small), ExportEnd.done)
     let long = (try? await AVURLAsset(url: out("r.mp4")).load(.duration).seconds) ?? 0
     expect("export: as long as the range", (long * 10).rounded(), 5.0)
+    // White text on a black picture: the brightest pixel says whether it is there.
+    func brightest(_ u: URL, _ t: Double) async -> Int {
+        let g = AVAssetImageGenerator(asset: AVURLAsset(url: u))
+        g.requestedTimeToleranceBefore = .zero; g.requestedTimeToleranceAfter = .zero
+        guard let img = try? await g.image(at: CMTime(seconds: t, preferredTimescale: 600)).image else { return -1 }
+        let rep = NSBitmapImageRep(cgImage: img)
+        var most: CGFloat = 0
+        for x in 0..<img.width { for y in 0..<img.height { most = max(most, rep.colorAt(x: x, y: y)?.brightnessComponent ?? 0) } }
+        return Int(most * 255)
+    }
+    let spoken = await open("spoken.json", ["subtitles": ["lines": [["source": movie.path, "text": "HELLO", "in": 0.7, "out": 1.0]]]])
+    expect("export: with a subtitle", await spoken.write(to: out("t.mp4"), .small), ExportEnd.done)
+    let lit = [await brightest(out("t.mp4"), 0.2), await brightest(out("t.mp4"), 0.85)]
+    expect("export: the subtitle is there in its time", lit.map { $0 > 100 }, [false, true])
+    spoken.range.start = 0.5
+    expect("export: with a subtitle, a range", await spoken.write(to: out("u.mp4"), .small), ExportEnd.done)
+    let part = [await brightest(out("u.mp4"), 0.05), await brightest(out("u.mp4"), 0.35)]
+    expect("export: in a range the subtitle keeps its place", part.map { $0 > 100 }, [false, true])
+    expect("export: the subtitle file counts from the range", SpeechText.within(spoken.shownSubtitles, spoken.exportSpan).map { [$0.start, $0.end].map { ($0 * 10).rounded() } }, [[2, 5]])
     expect("export: Shorts take three minutes", [VideoPlace.shorts.note(180) == nil, VideoPlace.shorts.note(181) == nil], [true, false])
     expect("export: no limit is made up", VideoPlace.tiktok.note(9999) == nil, true)
     _ = NSApplication.shared

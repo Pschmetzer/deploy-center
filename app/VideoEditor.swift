@@ -52,6 +52,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     @Published var range = CutRange()
     /// The editor's window, for the export panel.
     weak var window: NSWindow?
+    /// Set while another list has the keys (VideoSpeechTidy.swift): ⌫ is its own then.
+    var deleteKey: (() -> Void)?
     let player: AVPlayer
     let clock: PlayClock
     /// The file behind each source and how many seconds it has, noted while the preview is built.
@@ -275,6 +277,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         case 124: jump(clock.now + 1 / 30)
         case 115: jump(0)
         case 119: jump(total)
+        case 51 where deleteKey != nil: deleteKey?()
         case 51: guard let selected else { return false }; remove(selected)
         default:
             switch e.charactersIgnoringModifiers?.lowercased() {
@@ -474,7 +477,14 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
                 missing.append(c.source); t = end; continue
             }
             var sound = false
-            if let a = try? await asset.loadTracks(withMediaType: .audio).first { sound = (try? at.insertTimeRange(range, of: a, at: t)) != nil }
+            if var a = try? await asset.loadTracks(withMediaType: .audio).first {
+                var from = range
+                // Speech at one level (VideoSpeech.swift): a copy of this clip's sound, already raised or lowered.
+                if let copy = await levelledSound(u, range), let b = try? await open(copy).loadTracks(withMediaType: .audio).first, let has = try? await b.load(.timeRange) {
+                    a = b; from = CMTimeRange(start: .zero, duration: range.duration).intersection(has)
+                }
+                sound = (try? at.insertTimeRange(from, of: a, at: t)) != nil
+            }
             let natural = (try? await v.load(.naturalSize)) ?? .zero
             let pref = (try? await v.load(.preferredTransform)) ?? .identity
             let shown = CGRect(origin: .zero, size: natural).applying(pref)
@@ -531,6 +541,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             a.addButton(withTitle: L("Cancel", "Abbrechen")); a.addButton(withTitle: L("Replace", "Ersetzen"))
             guard a.runModal() == .alertSecondButtonReturn else { return }
         }
+        stampSubtitles()
         doc = whole
         Self.keepVersion(of: url)
         let bak = url.appendingPathExtension("bak")
@@ -558,7 +569,7 @@ struct VideoEditorView: View {
 
     private var editor: some View {
         VStack(spacing: 0) {
-            PlayerView(player: p.player).frame(minHeight: 320)
+            PlayerView(player: p.player).overlay { SubtitleOverlay(p: p, clock: p.clock) }.frame(minHeight: 320)
             tools.padding(.horizontal, 8).padding(.top, 6)
             VideoTimeline(p: p, selected: $selected).modifier(ClipSoundPopover(p: p)).padding(.horizontal, 8).padding(.vertical, 6)
             List(selection: $selected) {
@@ -577,6 +588,7 @@ struct VideoEditorView: View {
             ExportBar(p: p)
         }
         .frame(minWidth: 820, minHeight: 640)
+        .modifier(SpeechPanel(p: p))
         .navigationTitle(Demo.mask(p.url.deletingLastPathComponent().lastPathComponent) + " – " + p.url.lastPathComponent + (p.dirty ? " •" : ""))
         .toolbar {
             Button(L("Add clips …", "Clips hinzufügen …")) { let f = VideoProject.pickClips(); if !f.isEmpty { Task { await p.add(f, after: selected) } } }
