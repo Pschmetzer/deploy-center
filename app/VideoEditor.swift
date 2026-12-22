@@ -139,8 +139,9 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
 
     // MARK: Starting a cut
 
-    static let stills: Set<String> = ["png", "jpg", "jpeg", "heic", "webp", "tiff"]
-    static func isStill(_ u: URL) -> Bool { stills.contains(u.pathExtension.lowercased()) }
+    /// Every picture this Mac reads (tif, bmp, gif, heif … too), by the file's ending.
+    nonisolated static let pictures = Set(CGImageSourceCopyTypeIdentifiers() as? [String] ?? [])
+    nonisolated static func isStill(_ u: URL) -> Bool { UTType(filenameExtension: u.pathExtension).map { pictures.contains($0.identifier) } ?? false }
 
     static func pickMedia(_ types: [UTType], message: String) -> [URL] {
         let p = NSOpenPanel()

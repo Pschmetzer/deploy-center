@@ -52,7 +52,7 @@ extension VideoProject {
 
     /// A small picture of a file: the picture itself, or the video's frame at `at` seconds.
     nonisolated static func thumbnail(_ u: URL, at: Double) async -> CGImage? {
-        if stills.contains(u.pathExtension.lowercased()) {
+        if isStill(u) {
             let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 240]
             return CGImageSourceCreateWithURL(u as CFURL, nil).flatMap { CGImageSourceCreateThumbnailAtIndex($0, 0, opts as CFDictionary) }
         }

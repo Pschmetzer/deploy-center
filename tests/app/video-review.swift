@@ -128,4 +128,10 @@ import Foundation
         expectSame("the sound fades in once", parts.map { $0["fade_in_seconds"] as? Double ?? 0 }, [1, 0, 0])
         expectSame("and out once", parts.map { $0["fade_out_seconds"] as? Double ?? 0 }, [0, 0, 2])
     }
+
+    // Every picture the clip picker offers is a still, not a video that cannot be read.
+    do {
+        let names = ["a.PNG", "b.tif", "c.heif", "d.bmp", "e.gif", "f.jpeg", "g.mov", "h.mp4", "i.svg", "j"]
+        expectSame("pictures are stills", names.map { VideoProject.isStill(URL(fileURLWithPath: "/x/\($0)")) }, [true, true, true, true, true, true, false, false, false, false])
+    }
 }
