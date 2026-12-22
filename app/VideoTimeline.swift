@@ -79,6 +79,7 @@ struct VideoTimeline: View {
                         VStack(alignment: .leading, spacing: 3) {
                             ruler(pps, width)
                             clips(pps)
+                            if !p.overlays.isEmpty { LookOverlayRow(p: p, pps: pps, selected: $selected) }
                             ForEach(rows) { r in sound(r, pps) }
                         }
                         .frame(width: width, alignment: .topLeading)
@@ -94,7 +95,7 @@ struct VideoTimeline: View {
             Slider(value: $zoom, in: 1...20) { Text(L("Zoom", "Zoom")) } minimumValueLabel: { Image(systemName: "minus.magnifyingglass") } maximumValueLabel: { Image(systemName: "plus.magnifyingglass") }
                 .labelsHidden().controlSize(.mini).frame(width: 110).help(L("Zoom of the timeline (or pinch on it)", "Zoom der Timeline (oder darauf aufziehen)"))
         }
-        .frame(height: 18 + 3 + clipHeight + Double(rows.count) * 19 + 16)
+        .frame(height: 18 + 3 + clipHeight + Double(rows.count + (p.overlays.isEmpty ? 0 : 1)) * 19 + 16)
     }
 
     // MARK: Ruler
@@ -112,8 +113,22 @@ struct VideoTimeline: View {
             }
         }
         .frame(width: width, height: 18, alignment: .topLeading).clipped().contentShape(Rectangle())
-        .gesture(DragGesture(minimumDistance: 0).onChanged { v in p.player.pause(); p.clock.scrub(to: min(max(0, v.location.x / pps), p.total)) })
+        .gesture(DragGesture(minimumDistance: 0).onChanged { v in p.player.pause(); p.clock.scrub(to: snapped(min(max(0, v.location.x / pps), p.total), pps)) })
         .accessibilityHidden(true)   // the clips are buttons, and the keys move the playhead
+        .overlay(alignment: .topLeading) { RangeMark(p: p, pps: pps) }
+        .overlay(alignment: .topLeading) { ForEach(p.markers) { m in MarkerFlag(p: p, marker: m).offset(x: m.at * pps - 6) } }
+    }
+
+    /// To the start of a clip or a marker when it is a few points away; ⌘ held turns that off.
+    private func snapped(_ t: Double, _ pps: Double) -> Double {
+        if NSEvent.modifierFlags.contains(.command) { return t }
+        return CutMath.snap(t, to: Array(p.starts().values) + [p.total] + p.markers.map(\.at), within: 5 / pps)
+    }
+    /// How far an edge goes: to the playhead or a marker when it comes close.
+    private func edgeBy(_ c: VideoCut, _ part: Part, _ dx: Double, _ pps: Double) -> Double {
+        if NSEvent.modifierFlags.contains(.command) { return dx / pps }
+        let from = (p.starts()[c.uid] ?? 0) + (part == .end ? c.length : 0)
+        return CutMath.snap(from + dx / pps, to: [p.clock.now] + p.markers.map(\.at), within: 5 / pps) - from
     }
 
     // MARK: Clips
@@ -124,7 +139,7 @@ struct VideoTimeline: View {
             ForEach(all) { c in
                 let start = st[c.uid] ?? 0
                 let mine = drag?.uid == c.uid ? drag : nil
-                let to = mine.flatMap { d in d.part == .body ? nil : p.trimmed(c, start: d.part == .start, by: d.dx / pps) }
+                let to = mine.flatMap { d in d.part == .body ? nil : p.trimmed(c, start: d.part == .start, by: edgeBy(c, d.part, d.dx, pps)) }
                 let length = to.map { ($0.outS - $0.inS) / c.speed } ?? c.length
                 let x = mine?.part == .body ? start * pps + (mine?.dx ?? 0) : mine?.part == .start ? (start + c.length - length) * pps : start * pps
                 clip(c, start: start, length: length, pps: pps)
@@ -144,8 +159,9 @@ struct VideoTimeline: View {
     }
 
     private func clip(_ c: VideoCut, start: Double, length: Double, pps: Double) -> some View {
-        let on = c.uid == selected, width = max(2, length * pps - 1)
+        let on = c.uid == selected || p.chosen(selected).contains(c.uid), width = max(2, length * pps - 1)
         return ClipPictures(file: p.files[c.source], cut: c, width: max(2, c.length * pps - 1))
+            .overlay(alignment: .bottom) { WaveView(file: p.files[c.source].flatMap { VideoProject.isStill($0) ? nil : $0 }, from: c.inS, to: c.outS).frame(height: 18).padding(.bottom, 13) }
             .frame(width: width, height: clipHeight, alignment: .leading)
             .background(Color.accentColor.opacity(0.35))
             .overlay(alignment: .bottomLeading) {
@@ -155,13 +171,12 @@ struct VideoTimeline: View {
             .clipShape(RoundedRectangle(cornerRadius: 4))
             .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(on ? Color.accentColor : .black.opacity(0.4), lineWidth: on ? 3 : 1))
             .contentShape(Rectangle())
-            .onTapGesture { at in selected = c.uid; p.clock.scrub(to: start + min(max(0, at.x / pps), max(0, c.length - 0.01))) }
+            .onTapGesture { at in p.click(c.uid, lead: &selected); p.clock.scrub(to: start + min(max(0, at.x / pps), max(0, c.length - 0.01))) }
             .gesture(dragging(c, .body, pps))
             .overlay(alignment: .leading) { edge(c, .start, width, pps) }
             .overlay(alignment: .trailing) { edge(c, .end, width, pps) }
             .contextMenu {
-                Button(L("Duplicate", "Duplizieren")) { p.duplicate(c.uid) }
-                Button(L("Delete", "Löschen"), role: .destructive) { p.remove(c.uid) }
+                ClipActions(p: p, clip: c)
             }
             .accessibilityElement(children: .ignore).accessibilityLabel(c.id).accessibilityValue(String(format: "%.1f s", length))
             .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
@@ -186,7 +201,7 @@ struct VideoTimeline: View {
             .onEnded { v in
                 drag = nil
                 let by = v.translation.width / pps
-                if part != .body { p.trim(c.uid, start: part == .start, by: by); return }
+                if part != .body { p.trim(c.uid, start: part == .start, by: edgeBy(c, part, v.translation.width, pps)); return }
                 let all = p.cuts.filter(\.primary)
                 p.move(c.uid, to: TimelineMath.slot((p.starts()[c.uid] ?? 0) + c.length / 2 + by, others: all.filter { $0.uid != c.uid }.map { (start: p.starts()[$0.uid] ?? 0, length: $0.length) }))
             }
@@ -199,7 +214,9 @@ struct VideoTimeline: View {
             ForEach(Array(r.parts.enumerated()), id: \.offset) { _, s in
                 Text(s.name).font(.caption2).lineLimit(1).padding(.horizontal, 4)
                     .frame(width: max(2, s.length * pps - 1), height: 16, alignment: .leading)
+                    .background(WaveView(file: s.file, from: 0, to: s.length).opacity(0.5))
                     .background((r.music ? Color.green : .orange).opacity(0.35), in: RoundedRectangle(cornerRadius: 3))
+                    .contextMenu { if !r.music { Button(L("Remove narration", "Sprecher entfernen"), role: .destructive) { p.removeNarration(file: s.file, at: s.start) } } }
                     .offset(x: s.start * pps)
             }
         }
@@ -306,7 +323,7 @@ struct EditorKeys: NSViewRepresentable {
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = window == nil ? nil : NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
                 guard let self, let w = self.window, e.window === w, w.attachedSheet == nil, !(w.firstResponder is NSText),
-                      e.modifierFlags.isDisjoint(with: [.command, .control, .option]) else { return e }
+                      e.modifierFlags.isDisjoint(with: [.control, .option]) else { return e }
                 return self.act?(e) == true ? nil : e
             }
         }

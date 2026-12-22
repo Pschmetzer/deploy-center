@@ -1,0 +1,1 @@
+- Video editor: title, text and code cards, editable later. New cuts from data: what's new in a project, the week, before and after. Record a window, screen or part of one into the cut. Cover keys, addresses or names (preview and export); text recognition offers places and may miss some. A cut can belong to a project and shows in its details.
