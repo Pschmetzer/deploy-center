@@ -22,7 +22,7 @@ expect "no question" "$(lib questions_of ccc)" ""
 expect "answered" "$(lib questions_of ddd)" ""
 
 snapfix='{"accounts":[{"sessions":[{"id":"local_1","title":"Cart","folder":"shop","state":"open","idleMin":6,"pids":[],"cli":["aaa"]},{"id":"local_2","title":"Pick","folder":"shop","state":"waiting","idleMin":60,"pids":[],"cli":["bbb"]},{"id":"local_3","title":"x","folder":"shop","state":"running","idleMin":0,"pids":[],"cli":["aaa"]}]}]}'
-out="$( DEPLOYS_LIB=1; . ./deploys; dsess_snapshot() { echo "$snapfix"; }; x_questions_main --json )"
+out="$( export DEPLOYS_LIB=1; . ./deploys; dsess_snapshot() { echo "$snapfix"; }; x_questions_main --json )"
 expect "the stack, longest wait first" "$(jq -c '[[.questions[].id], .waitingHours]' <<<"$out")" '[["local_2","local_1"],1.1]'
 out="$( DEPLOYS_LIB=1; . ./deploys; dsess_snapshot() { echo "$snapfix"; }; x_questions_main --answer local_1 "yes" )"
 expect "no answer without --yes" "$out" "Nothing is sent without --yes."

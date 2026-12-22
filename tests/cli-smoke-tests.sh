@@ -60,7 +60,7 @@ for c in $names; do
 done
 [ -z "$bad" ] && ok "every command answers --help with its help and does nothing else" || fail "--help" "$bad"
 # bash 3.2 reads this file for 40 s under UTF-8 without the C locale around it (deploys, after set -euo).
-t0=$SECONDS; a="$(LC_ALL= LC_CTYPE=C.UTF-8 /bin/bash "$root/deploys" --version 2>&1)"
+t0=$SECONDS; a="$(LC_ALL='' LC_CTYPE=C.UTF-8 /bin/bash "$root/deploys" --version 2>&1)"
 [ $((SECONDS - t0)) -lt 20 ] && ok "a UTF-8 terminal does not slow the start down" || fail "UTF-8 start" "$((SECONDS - t0)) s: $a"
 # Nothing was written outside the test's own folders (the empty working folder stays empty).
 [ -z "$(ls -A "$tmp/cwd")" ] && ok "nothing was written to the working folder" || fail "files in the working folder" "$(ls -A "$tmp/cwd")"
