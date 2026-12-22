@@ -91,7 +91,7 @@ idlearch_still_idle() {  # idlearch_still_idle <session id> <minutes>
 }
 
 idlearch_run() {  # idlearch_run <yes 0|1> <minutes>
-  local yes="$1" snap rows n=0 row pid sid title q now
+  local yes="$1" snap rows n=0 row pid sid title now
   snap="$(dsess_snapshot)" || return 1
   rows="$(idlearch_list "$snap" "$2")"
   now="$(dsess_now)"

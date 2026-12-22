@@ -53,7 +53,7 @@ resolve() {  # resolve <base> <path>: the folder, or nothing when it does not ex
   case "$t" in \~) t="$HOME" ;; \~/*) t="$HOME/${t#\~/}" ;; /*) ;; *) t="$1/$t" ;; esac
   [ -d "$t" ] && (cd "$t" 2>/dev/null && pwd)
 }
-dir="$cwd" pushes=() pushdir="" pushargs=()
+dir="$cwd" pushes=() pushargs=()
 segment() {
   local i=0 n=${#seg[@]} w d
   [ "$n" -gt 0 ] || return 0
@@ -88,7 +88,7 @@ toks=()
 while IFS= read -r t; do toks+=("$t"); done < <(printf '%s\n' "$words" | xargs -n1 printf '%s\n' 2>/dev/null)
 if [ "${#toks[@]}" -eq 0 ]; then
   set -f   # split the command into words on purpose, without expanding globs
-  # shellcheck disable=SC2086
+  # shellcheck disable=SC2206
   toks=($words)
   set +f
 fi
