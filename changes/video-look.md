@@ -1,1 +1,1 @@
-- Video editor, picture: fill or fit per clip, zoom and position (inspector, or drag in the preview), slow zoom, safe areas for Reels, TikTok and Shorts, cross-fade, fade through black and slide, overlays with their own time and place, colour per clip.
+- Video editor, picture: fill or fit per clip, zoom and position (inspector, or drag in the preview), slow zoom, safe areas for Reels, TikTok and Shorts, cross-fade, fade through black and slide, overlays with their own time and place, colour per clip, portrait following the face.

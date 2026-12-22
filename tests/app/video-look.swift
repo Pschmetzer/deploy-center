@@ -140,6 +140,23 @@ import AVFoundation
     o.remove(o.cuts[1].uid)
     expect("look: a deleted overlay leaves no entry", o.overlays.count, 0)
 
+    // Following a face: a wide picture in an upright frame.
+    let wide = CGSize(width: 1920, height: 1080), tall = CGSize(width: 1080, height: 1920)
+    let keys = LookMath.follow([(0, nil), (0.5, CGPoint(x: 0.5, y: 0.5)), (1, nil)], box: wide, frame: tall, Placement())
+    expect("look: a face in the middle moves nothing", keys, [[0, 0, 0], [0.5, 0, 0], [1, 0, 0]])
+    let edge = LookMath.follow([(0, CGPoint(x: 0, y: 0.5))], box: wide, frame: tall, Placement())
+    expect("look: at the edge the picture stops with its own", edge, [[0, 1.08, 0]])
+    let step = LookMath.follow((0..<6).map { (Double($0), CGPoint(x: $0 < 3 ? 0.4 : 0.6, y: 0.5)) }, box: wide, frame: tall, Placement()).map { $0[1] }
+    expect("look: a jump of the face is taken softly", zip(step, step.dropFirst()).allSatisfy { $0 >= $1 } && step[2] < step[0] && step[3] > step[5], true)
+    expect("look: no face, no keys", LookMath.follow([(0, nil)], box: wide, frame: tall, Placement()), [])
+    let mid = LookMath.position([[1, 0, 0], [2, 1, -1]], at: 1.5)
+    expect("look: between two keys", [mid?.x ?? 9, mid?.y ?? 9], [0.5, -0.5])
+    var f = VideoCut(raw: ["in_seconds": 1, "out_seconds": 2])
+    f.setFace([[1, 0, 0], [2, 1, 0]])
+    expect("look: the picture follows the keys", f.placement(at: 0.5).x, 0.5)
+    f.follows = false
+    expect("look: switched off it stays", [f.placement(at: 0.5).x, Double(f.faceKeys.count)], [0, 2])
+
     // Colour: its own compositor, which also fades, and keeps what is see-through in a picture.
     let grey50 = NSColor(deviceRed: 0.5, green: 0.5, blue: 0.5, alpha: 1)
     lookPicture(dir.appendingPathComponent("grey.png"), 64, 64, grey50, grey50)

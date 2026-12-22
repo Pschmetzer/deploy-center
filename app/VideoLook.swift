@@ -175,7 +175,9 @@ extension VideoCut {
     func placement(at progress: Double) -> Placement {
         var p = placement
         let r = ramp
-        p.zoom = r.from + (r.to - r.from) * min(1, max(0, progress))
+        let k = min(1, max(0, progress))
+        p.zoom = r.from + (r.to - r.from) * k
+        if follows, let at = LookMath.position(faceKeys, at: inS + (outS - inS) * k) { p.x = at.x; p.y = at.y }
         return p
     }
 }

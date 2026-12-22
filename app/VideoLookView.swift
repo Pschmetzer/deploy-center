@@ -33,8 +33,11 @@ private struct LookInspector: View {
                 LookSlider(label: moving ? L("Zoom at the start", "Zoom am Anfang") : L("Zoom", "Zoom"), value: ramp.from, range: 0.25...4) { v in p.look(uid) { $0.ramp = (v, moving ? $0.ramp.to : v) } }
                 Toggle(L("Slow zoom", "Langsamer Zoom"), isOn: Binding(get: { moving }, set: { on in p.look(uid) { $0.ramp = (ramp.from, on ? ramp.from * 1.2 : ramp.from) } }))
                 if moving { LookSlider(label: L("Zoom at the end", "Zoom am Ende"), value: ramp.to, range: 0.25...4) { v in p.look(uid) { $0.ramp = ($0.ramp.from, v) } } }
-                LookSlider(label: L("Left – right", "Links – rechts"), value: place.x, range: -1...1) { v in p.look(uid) { $0.placement.x = v } }
-                LookSlider(label: L("Up – down", "Oben – unten"), value: place.y, range: -1...1) { v in p.look(uid) { $0.placement.y = v } }
+                Group {
+                    LookSlider(label: L("Left – right", "Links – rechts"), value: place.x, range: -1...1) { v in p.look(uid) { $0.placement.x = v } }
+                    LookSlider(label: L("Up – down", "Oben – unten"), value: place.y, range: -1...1) { v in p.look(uid) { $0.placement.y = v } }
+                }.disabled(c.follows)
+                if c.primary, p.files[c.source].map({ !VideoProject.isStill($0) }) == true { FaceFollow(p: p, cut: c) }
                 if let b = p.boundary(uid, out: false) {
                     TransitionPicker(p: p, uid: uid, out: false, label: L("Transition before", "Übergang davor"), boundary: b)
                     if p.boundary(uid, out: true) == p.transitions.count - 1 {
@@ -42,11 +45,27 @@ private struct LookInspector: View {
                     }
                 }
                 ColourSliders(p: p, uid: uid)
-                Button(L("Reset picture", "Bild zurücksetzen")) { p.look(uid) { $0.ramp = (1, 1); $0.placement = Placement(); $0.colour = LookColour() } }
+                Button(L("Reset picture", "Bild zurücksetzen")) { p.look(uid) { $0.ramp = (1, 1); $0.placement = Placement(); $0.colour = LookColour(); $0.follows = false } }
             }
             .padding(12).frame(width: 340)
         }
     }
+}
+
+private struct FaceFollow: View {
+    let p: VideoProject
+    let cut: VideoCut
+    @State private var looking = false
+    var body: some View {
+        HStack {
+            Toggle(L("Follow the face", "Dem Gesicht folgen"), isOn: Binding(get: { cut.follows }, set: { on in
+                if on, cut.faceKeys.isEmpty { find() } else { p.look(cut.uid) { $0.follows = on } }
+            })).disabled(looking)
+            if looking { ProgressView().controlSize(.small) }
+            else if cut.follows { Button(L("Look again", "Neu suchen")) { find() }.buttonStyle(.link) }
+        }
+    }
+    private func find() { looking = true; Task { await p.followFace(cut.uid); looking = false } }
 }
 
 private struct ColourSliders: View {
@@ -158,7 +177,8 @@ struct LookPreview: View {
                             .onEnded { v in
                                 by = .zero
                                 let dx = v.translation.width / video.width, dy = v.translation.height / video.height
-                                guard let o = over else { p.look(uid) { $0.placement.x += dx; $0.placement.y += dy }; return }
+                                // Dragging a picture that follows the face takes it over from where the hand leaves it.
+                                guard let o = over else { p.look(uid) { $0.follows = false; $0.placement.x += dx; $0.placement.y += dy }; return }
                                 let f = p.overlayFrame, box = p.overlayBox(o)
                                 var to = o.position ?? [:]
                                 // Both in pixels now, whatever the file had.

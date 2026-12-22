@@ -118,6 +118,7 @@ extension VideoProject {
             var bends: [CMTime] = []
             if tIn != nil { bends.append(cm(start + inLong)) }
             if tOut != nil { bends.append(cm(end - outLong)) }
+            if c.cut.follows { bends += c.cut.faceKeys.compactMap { $0.first.map { cm(start + ($0 - c.cut.inS) / c.cut.speed) } }.filter { $0 > c.start && $0 < c.filled } }
 
             func state(_ t: Double) -> (CGAffineTransform, Float) {
                 var alpha = 1.0, dx = 0.0
