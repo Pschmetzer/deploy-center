@@ -52,4 +52,14 @@ func suite_video_speech() {
     expect("speech: silences on the timeline, not where the narration talks", spans(quiet), [[5.0, 6.0], [7.0, 8.0]])
     expect("speech: a clip without its silences, in source seconds", spans(SpeechSpan.pieces(of: fast, without: quiet)), [[4.0, 6.0], [8.0, 10.0]])
     expect("speech: what comes after moves up", [SpeechSpan.shifted(6.5, without: quiet), SpeechSpan.shifted(8.5, without: quiet)], [5.5, 6.5])
+
+    func timeline(_ text: String) -> [TimelineWord] {
+        text.split(separator: " ").enumerated().map { TimelineWord(text: String($0.element), span: SpeechSpan(start: Double($0.offset), end: Double($0.offset) + 0.5), cuttable: true) }
+    }
+    let stumbles = SpeechText.stumbles(timeline("So um we can, we can go go now"), language: "en-US")
+    expect("speech: fillers and repeats are found", stumbles.map(\.text), ["um", "we can,", "go"])
+    expect("speech: the first of a repeat goes", spans([stumbles[1].span]), [[1.95, 3.6]])
+    expect("speech: um is a German word", SpeechText.stumbles(timeline("um das äh geht"), language: "de-DE").map(\.text), ["äh"])
+    var told = timeline("go go"); told[0].cuttable = false
+    expect("speech: the narration is not offered", SpeechText.stumbles(told, language: "en-US").count, 0)
 }

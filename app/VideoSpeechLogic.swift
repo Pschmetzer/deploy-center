@@ -259,3 +259,51 @@ extension SpeechSpan {
         t - union(gone).reduce(0) { $0 + max(0, min($1.end, t) - $1.start) }
     }
 }
+
+/// A word on the timeline and whether it can be cut (a clip says it, not the narration).
+struct TimelineWord {
+    var text: String, span: SpeechSpan, cuttable: Bool
+}
+
+extension SpeechText {
+    static func timelineWords(_ shown: [ShownLine]) -> [TimelineWord] {
+        shown.flatMap { s in s.words.map { TimelineWord(text: $0.text, span: SpeechSpan(start: $0.start, end: $0.end), cuttable: s.cuttable) } }
+            .sorted { $0.span.start < $1.span.start }
+    }
+    /// A word as it is compared: no case, no punctuation.
+    static func plain(_ s: String) -> String { s.lowercased().filter { $0.isLetter || $0.isNumber } }
+
+    /// Sounds that are no words. By language: "um" is one in English and a word in German.
+    static func isFiller(_ word: String, language: String) -> Bool {
+        let de = ["äh", "ähm", "öh", "öhm", "ehm", "hm", "hmm", "mhm"], en = ["um", "uh", "uhm", "umm", "uhh", "er", "erm", "hm", "hmm", "mhm"]
+        return (language.hasPrefix("de") ? de : en).contains(plain(word))
+    }
+
+    /// From just before the first of these words to just after the last, never into a neighbour.
+    static func span(of words: [TimelineWord], _ from: Int, _ to: Int, before: Double = 0.05, after: Double = 0.1) -> SpeechSpan {
+        let a = words[from].span.start, b = words[to].span.end
+        let floor = from > 0 ? min(words[from - 1].span.end, a) : 0
+        let ceiling = to + 1 < words.count ? max(words[to + 1].span.start, b) : b + after
+        return SpeechSpan(start: max(floor, a - before), end: min(ceiling, b + after))
+    }
+
+    /// Fillers, and words or phrases of up to three said twice in a row: of those the first time goes.
+    static func stumbles(_ words: [TimelineWord], language: String) -> [(span: SpeechSpan, text: String, repeated: Bool)] {
+        var out: [(SpeechSpan, String, Bool)] = [], i = 0
+        while i < words.count {
+            guard words[i].cuttable else { i += 1; continue }
+            if isFiller(words[i].text, language: language) { out.append((span(of: words, i, i), words[i].text, false)); i += 1; continue }
+            let n = [3, 2, 1].first { n in
+                guard i + 2 * n <= words.count, words[i..<i + 2 * n].allSatisfy(\.cuttable), words[i + n].span.start - words[i + n - 1].span.end < 1.5 else { return false }
+                return (0..<n).allSatisfy { !plain(words[i + $0].text).isEmpty && plain(words[i + $0].text) == plain(words[i + n + $0].text) }
+            }
+            if let n {
+                out.append((span(of: words, i, i + n - 1), words[i..<i + n].map(\.text).joined(separator: " "), true))
+                i += n
+            } else {
+                i += 1
+            }
+        }
+        return out.map { (span: $0.0, text: $0.1, repeated: $0.2) }
+    }
+}

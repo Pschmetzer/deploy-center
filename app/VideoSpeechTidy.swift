@@ -1,4 +1,4 @@
-// Deploy Center — tidying a cut by its sound and words: silences. What is found is offered in a list to tick, and
+// Deploy Center — tidying a cut by its sound and words: silences, fillers and repeats. What is found is offered in a list to tick, and
 // cutting the ticked ones is one step to undo.
 
 import SwiftUI
@@ -22,6 +22,13 @@ extension VideoProject {
         }
         return SpeechSpan.timelineSilences(places, quiet).map { s in
             SpeechOffer(span: s, label: String(format: "%.1f s ", s.length) + L("of silence", "Stille"))
+        }
+    }
+
+    /// Fillers and repeats in what the clips say; it needs the subtitles.
+    func stumbleOffers(language: String) -> [SpeechOffer] {
+        SpeechText.stumbles(SpeechText.timelineWords(shownSubtitles), language: language).map { s in
+            SpeechOffer(span: s.span, label: (s.repeated ? L("twice: ", "doppelt: ") : L("filler: ", "Füllwort: ")) + s.text)
         }
     }
 
@@ -65,11 +72,14 @@ struct SpeechTidy: View {
     @State private var offers: [SpeechOffer] = []
     @State private var looked: String?
     @State private var busy = false
+    @AppStorage(SpeechJob.languageKey) private var language = isGerman ? "de-DE" : "en-US"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            VStack(alignment: .leading) {
                 Button(L("Find silences", "Stille suchen")) { find { await p.silenceOffers() } }
+                Button(L("Find fillers and repeats", "Füllwörter und Doppler suchen")) { find { p.stumbleOffers(language: language) } }
+                    .disabled(p.subtitleLines.isEmpty).help(L("Needs the subtitles. The recognition leaves out some ums itself.", "Braucht die Untertitel. Manche Ähs lässt schon die Erkennung weg."))
                 if busy { ProgressView().controlSize(.small) }
             }
             .disabled(busy || !p.ready)
