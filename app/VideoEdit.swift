@@ -127,7 +127,7 @@ extension VideoProject {
     func copy(_ ids: Set<UUID>, to board: NSPasteboard = .general) {
         let all = cuts.filter { ids.contains($0.uid) }.map { c -> [String: Any] in
             var raw = c.raw
-            if let u = resolve(c.source) { raw["source"] = u.path }
+            if let u = resolve(c.source) { raw["source"] = u.path; raw["covers"] = covers(of: u).isEmpty ? nil : covers(of: u).map(\.written) }
             return raw
         }
         guard !all.isEmpty, let d = try? JSONSerialization.data(withJSONObject: all.count == 1 ? all[0] as Any : all) else { return }
@@ -138,7 +138,14 @@ extension VideoProject {
               let all = o as? [[String: Any]] ?? (o as? [String: Any]).map({ [$0] }) else { return false }
         edit {
             var at = uid
-            for raw in all { let c = fresh(raw); insert([c], after: at); if at != nil { at = c.uid } }
+            for var raw in all {
+                // What was covered in the cut it comes from is covered here too.
+                if let hidden = (raw.removeValue(forKey: "covers") as? [[String: Any]])?.compactMap(CoverArea.init) {
+                    let source = raw["source"] as? String ?? "", there = covers(source)
+                    storeCovers(source, there + hidden.filter { !there.contains($0) })
+                }
+                let c = fresh(raw); insert([c], after: at); if at != nil { at = c.uid }
+            }
         }
         return true
     }
@@ -147,7 +154,7 @@ extension VideoProject {
 
     /// Mistakes in the file, and what the renderer it names leaves out. The editor's own export plays it all.
     var remarks: [String] {
-        var out: [String] = []
+        var out: [String] = coverRemarks
         let twice = Dictionary(grouping: cuts, by: \.id).filter { !$0.key.isEmpty && $0.value.count > 1 }.keys.sorted()
         if !twice.isEmpty { out.append(L("Two clips with the same id: ", "Zwei Clips mit derselben ID: ") + twice.joined(separator: ", ")) }
         let none = cuts.filter { $0.outS <= $0.inS }.map(\.id)

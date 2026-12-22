@@ -652,6 +652,7 @@ struct VideoEditorView: View {
             ShelfMenus(p: p, selected: selected)
             VideoCardsMenu(p: p, selected: selected)
             VideoRecordButton(p: p)
+            VideoCoverButton(p: p, selected: selected)
             SafeAreaMenu()
             RangeControls(p: p)
             if p.music != nil {

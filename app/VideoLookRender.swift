@@ -26,6 +26,8 @@ struct LookLayer {
     var colour: LookColour?
     var still: CIImage?
     var backdrop: LookBackdrop?
+    /// Covered rectangles of its own picture at a second of the timeline (VideoBlur.swift).
+    var cover: ((Double) -> [CGRect])?
     /// Where the picture is and how much of it shows, at a second of the timeline.
     let at: (Double) -> (CGAffineTransform, Float)
 }
@@ -37,7 +39,7 @@ enum LookRender {
     static func composition(_ layers: [LookLayer], size: CGSize, duration: CMTime) -> AVMutableVideoComposition {
         let v = AVMutableVideoComposition()
         v.renderSize = size; v.frameDuration = CMTime(value: 1, timescale: 30)
-        if layers.contains(where: { $0.colour != nil || $0.still != nil || $0.backdrop != nil }) {
+        if layers.contains(where: { $0.colour != nil || $0.still != nil || $0.backdrop != nil || $0.cover != nil }) {
             v.customVideoCompositorClass = LookCompositor.self
             v.instructions = [LookInstruction(layers, duration: duration)]
             return v
@@ -139,26 +141,41 @@ extension VideoProject {
                 }
                 return (place(c, t, dx), Float(min(1, max(0, alpha))))
             }
-            middle.append(LookLayer(track: main.trackID, start: c.start, end: c.filled, bends: bends, colour: colour(c.cut), backdrop: lookBackdrop(c.cut, turn: c.turn), at: state))
+            func hide(_ second: @escaping (Double) -> Double) -> ((Double) -> [CGRect])? {
+                coverAt(resolve(c.cut.source), natural: c.natural, turn: c.turn, still: c.still, second: second)
+            }
+            /// The seconds of the file that `part`, spread over `span`, shows at `t`.
+            func inside(_ part: CMTimeRange, _ span: CMTimeRange) -> (Double) -> Double {
+                { t in part.start.seconds + (t - span.start.seconds) / max(0.001, span.duration.seconds) * part.duration.seconds }
+            }
+            var layer = LookLayer(track: main.trackID, start: c.start, end: c.filled, bends: bends, colour: colour(c.cut), backdrop: lookBackdrop(c.cut, turn: c.turn), at: state)
+            layer.cover = hide { c.cut.inS + ($0 - start) * c.cut.speed }
+            middle.append(layer)
 
             // The incoming clip before the boundary, on top of the one going out.
             if let m = tIn, !first, m.kind != .black {
                 let span = CMTimeRange(start: cm(start - inLong), end: c.start)
-                if let id = extra(&head, c, handle(c, inLong, after: false), span) {
-                    over.append(LookLayer(track: id, start: span.start, end: span.end, colour: colour(c.cut), backdrop: lookBackdrop(c.cut, turn: c.turn)) { t in
+                let part = handle(c, inLong, after: false)
+                if let id = extra(&head, c, part, span) {
+                    var layer = LookLayer(track: id, start: span.start, end: span.end, colour: colour(c.cut), backdrop: lookBackdrop(c.cut, turn: c.turn)) { t in
                         let done = min(1, max(0, 0.5 * (t - (start - inLong)) / inLong))
                         return (place(c, t, m.kind == .slide ? 1 - done : 0), Float(m.kind == .cross ? done : 1))
-                    })
+                    }
+                    layer.cover = hide(inside(part, span))
+                    over.append(layer)
                 }
             }
             // The outgoing clip behind the boundary, under the one coming in.
             if let m = tOut, !last, m.kind != .black {
                 let span = CMTimeRange(start: c.end, end: cm(end + outLong))
-                if let id = extra(&tail, c, handle(c, outLong, after: true), span) {
-                    under.append(LookLayer(track: id, start: span.start, end: span.end, colour: colour(c.cut), backdrop: lookBackdrop(c.cut, turn: c.turn)) { t in
+                let part = handle(c, outLong, after: true)
+                if let id = extra(&tail, c, part, span) {
+                    var layer = LookLayer(track: id, start: span.start, end: span.end, colour: colour(c.cut), backdrop: lookBackdrop(c.cut, turn: c.turn)) { t in
                         let done = min(1, max(0, 0.5 + 0.5 * (t - end) / outLong))
                         return (place(c, t, m.kind == .slide ? -done : 0), Float(m.kind == .cross && !covers(c) ? 1 - done : 1))
-                    })
+                    }
+                    layer.cover = hide(inside(part, span))
+                    under.append(layer)
                 }
             }
         }
@@ -205,6 +222,8 @@ extension VideoProject {
             let opacity = Float(o.opacity)
             var layer = LookLayer(track: id, start: start, end: start + long, colour: colour(o.cut), backdrop: lookBackdrop(o.cut, turn: turn)) { _ in (move, opacity) }
             layer.still = picture
+            let from = o.cut?.inS ?? 0, speed = o.cut?.speed ?? 1
+            layer.cover = coverAt(file, natural: natural, turn: turn, still: picture != nil) { from + ($0 - start.seconds) * speed }
             if o.below { behind.append(layer) } else { above.append(layer) }
         }
         missing += cuts.compactMap { if case .picture(let p) = $0.backdrop, resolve(p) == nil { p } else { nil } }

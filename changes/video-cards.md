@@ -1,1 +1,1 @@
-- Video editor: title, text and code cards at the playhead, editable later. New cuts from data: what's new in a project, the week, before and after. Record a window, screen or part of one into the cut.
+- Video editor: title, text and code cards at the playhead, editable later. New cuts from data: what's new in a project, the week, before and after. Record a window, screen or part of one into the cut. Cover keys, addresses or names in a clip (preview and export); text recognition offers places and may miss some.
