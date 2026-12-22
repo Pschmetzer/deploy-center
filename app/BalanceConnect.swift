@@ -182,8 +182,8 @@ enum BillingPage {
                   let key = BillingPage.newKey(text) else { continue }
             let a = NSAlert()
             a.messageText = L("Save the new key for \(Demo.mask(project)) at Vercel?", "Den neuen Key für \(Demo.mask(project)) bei Vercel sichern?")
-            a.informativeText = L("It replaces the key the project uses now, from its next deploy on. You start the deploy.",
-                                  "Er ersetzt den Key, den das Projekt jetzt nutzt, ab dem nächsten Deploy. Den startest du.")
+            a.informativeText = L("It replaces the key the project uses now, from its next deploy on. You start the deploy. If the key is from another account, the old ANTHROPIC_WORKSPACE_ID is removed as well.",
+                                  "Er ersetzt den Key, den das Projekt jetzt nutzt, ab dem nächsten Deploy. Den startest du. Kommt der Key aus einem anderen Konto, wird auch die alte ANTHROPIC_WORKSPACE_ID entfernt.")
             a.addButton(withTitle: L("Save", "Sichern")); a.addButton(withTitle: L("Cancel", "Abbrechen"))
             guard a.runModal() == .alertFirstButtonReturn else { return nil }
             do {
