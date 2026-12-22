@@ -98,6 +98,7 @@ i=0; while [ "$i" -lt 1500 ]; do printf '{"at":"%s","platform":"fake","name":"sh
 expect "export: json --what all with a long journal (over 128 KB)" "$(env -u DEPLOYS_LIB DEPLOYS_JOURNAL="$big" bash ./deploys export --format json --what all --days 30 2>&1 | jq -c '[.kind, (.journal | length)]' 2>&1)" '["deploys-export",1500]'
 expect "export: costs csv without Vercel has just the header" "$(cat "$tmp/dir/costs.csv")" "day,total_usd,build_usd"
 expect "export: csv all needs a folder" "$(cli export --what all 2>&1 | grep -c 'give a folder')" "1"
+expect "export: --json is --format json" "$(cli export --json | jq -c .kind)" '"deploys-export"'
 expect "export: a wrong format is refused" "$(cli export --format xml 2>&1 | grep -c 'csv or json')" "1"
 expect "completion knows the commands" "$(cli completion bash | grep -c 'health')" "2"
 
