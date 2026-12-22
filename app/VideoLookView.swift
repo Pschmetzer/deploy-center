@@ -20,7 +20,9 @@ private struct LookInspector: View {
     @ObservedObject var p: VideoProject
     let uid: UUID
     var body: some View {
-        if let c = p.cuts.first(where: { $0.uid == uid }) {
+        if let o = p.overlays.first(where: { $0.cut?.uid == uid }), o.position != nil {
+            OverlayInspector(p: p, overlay: o)
+        } else if let c = p.cuts.first(where: { $0.uid == uid }) {
             let place = c.placement
             Form {
                 Picker(L("Frame", "Rahmen"), selection: Binding(get: { place.fit }, set: { v in p.look(uid) { $0.placement.fit = v } })) {
@@ -43,6 +45,30 @@ private struct LookInspector: View {
             }
             .padding(12).frame(width: 340)
         }
+    }
+}
+
+/// Time and place of an overlay; the values are parts of the frame, written back as pixels.
+private struct OverlayInspector: View {
+    let p: VideoProject
+    let overlay: Overlay
+    var body: some View {
+        let f = p.overlayFrame, box = p.overlayBox(overlay)
+        func set(_ x: Double? = nil, _ y: Double? = nil, _ w: Double? = nil) {
+            var to = overlay.position ?? [:]
+            if let x { to["x"] = Int((x * f.width).rounded()) }
+            if let y { to["y"] = Int((y * f.height).rounded()) }
+            if let w { to = ["x": Int(box.minX.rounded()), "y": Int(box.minY.rounded()), "width": Int((w * f.width).rounded())] }
+            p.setOverlay(overlay, position: to)
+        }
+        return Form {
+            LookSlider(label: L("From the left", "Von links"), value: box.minX / f.width, range: 0...1) { set($0) }
+            LookSlider(label: L("From the top", "Von oben"), value: box.minY / f.height, range: 0...1) { set(nil, $0) }
+            LookSlider(label: L("Width", "Breite"), value: box.width / f.width, range: 0.05...1) { set(nil, nil, $0) }
+            LookSlider(label: L("Start (s)", "Beginn (s)"), value: overlay.start, range: 0...max(1, p.total)) { p.setOverlay(overlay, start: $0) }
+            LookSlider(label: L("Seconds", "Sekunden"), value: overlay.length, range: 0.1...max(1, p.total)) { p.setOverlay(overlay, length: $0) }
+        }
+        .padding(12).frame(width: 340)
     }
 }
 
@@ -104,7 +130,8 @@ struct LookPreview: View {
                     Path { $0.addRect(video); $0.addRect(free) }.fill(.black.opacity(0.35), style: FillStyle(eoFill: true)).allowsHitTesting(false)
                     Rectangle().strokeBorder(.yellow.opacity(0.8)).frame(width: free.width, height: free.height).offset(x: free.minX, y: free.minY).allowsHitTesting(false)
                 }
-                if let uid = selected, uid == p.playing, video.width > 0 {
+                let over = p.overlays.first { $0.cut?.uid == selected && $0.position != nil && selected != nil }
+                if let uid = selected, uid == p.playing || over != nil, video.width > 0 {
                     // The player's own controls lie at the bottom and stay free.
                     Color.clear.frame(width: video.width, height: max(0, video.height - 70)).contentShape(Rectangle())
                         .offset(x: video.minX, y: video.minY)
@@ -112,7 +139,14 @@ struct LookPreview: View {
                             .onChanged { v in p.player.pause(); by = v.translation }
                             .onEnded { v in
                                 by = .zero
-                                p.look(uid) { $0.placement.x += v.translation.width / video.width; $0.placement.y += v.translation.height / video.height }
+                                let dx = v.translation.width / video.width, dy = v.translation.height / video.height
+                                guard let o = over else { p.look(uid) { $0.placement.x += dx; $0.placement.y += dy }; return }
+                                let f = p.overlayFrame, box = p.overlayBox(o)
+                                var to = o.position ?? [:]
+                                // Both in pixels now, whatever the file had.
+                                to["x"] = Int((box.minX + dx * f.width).rounded()); to["y"] = Int((box.minY + dy * f.height).rounded())
+                                to["width"] = Int(box.width.rounded()); to["height"] = o.position?["height"] == nil ? nil : Int(box.height.rounded())
+                                p.setOverlay(o, position: to)
                             })
                         .pointerStyle(.grabIdle)
                     if by != .zero {

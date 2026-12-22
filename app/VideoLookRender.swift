@@ -58,7 +58,8 @@ enum LookRender {
 extension VideoProject {
     /// The video composition for the clips on the main track `main`. A transition takes the pictures the other clip
     /// needs for it from beyond its in or out point, on a track of their own; where the file has none, a frame holds.
-    func lookVideo(_ comp: AVMutableComposition, main: AVMutableCompositionTrack, clips: [LookClip], size: CGSize, duration: CMTime) -> AVMutableVideoComposition {
+    func lookVideo(_ comp: AVMutableComposition, main: AVMutableCompositionTrack, clips: [LookClip], size: CGSize, duration: CMTime,
+                   open: (URL) -> AVURLAsset, missing: inout [String]) async -> AVMutableVideoComposition {
         let moves = transitions
         var head: AVMutableCompositionTrack?, tail: AVMutableCompositionTrack?
         var under: [LookLayer] = [], middle: [LookLayer] = [], over: [LookLayer] = []
@@ -148,6 +149,35 @@ extension VideoProject {
                 }
             }
         }
-        return LookRender.composition(under + middle + over, size: size, duration: duration)
+        // Pictures over the cut, and under it for `background`.
+        var above: [LookLayer] = [], behind: [LookLayer] = []
+        for o in overlays where o.length > 0 && o.start < duration.seconds {
+            guard let file = resolve(o.source) else { missing.append(o.source); continue }
+            let still = Self.isStill(file)
+            guard let u = still ? await Self.stillMovie(file) : file, case let asset = open(u),
+                  let v = try? await asset.loadTracks(withMediaType: .video).first, let has = try? await v.load(.timeRange) else { missing.append(o.source); continue }
+            let natural = (try? await v.load(.naturalSize)) ?? .zero, turn = (try? await v.load(.preferredTransform)) ?? .identity
+            let speed = o.cut?.speed ?? 1, start = CMTime(seconds: o.start, preferredTimescale: 600)
+            let long = min(CMTime(seconds: o.length, preferredTimescale: 600), duration - start)
+            let part = still ? has : CMTimeRange(start: CMTime(seconds: o.cut?.inS ?? 0, preferredTimescale: 600), duration: CMTime(seconds: long.seconds * speed, preferredTimescale: 600)).intersection(has)
+            guard !part.isEmpty, long > .zero else { continue }
+            let span = CMTimeRange(start: start, duration: still ? long : CMTimeRange(start: .zero, duration: CMTime(seconds: part.duration.seconds / speed, preferredTimescale: 600)).duration)
+            var track: AVMutableCompositionTrack?
+            let clip = LookClip(cut: o.cut ?? VideoCut(raw: [:]), start: span.start, filled: span.end, end: span.end, video: v, has: has, still: still, natural: natural, turn: turn)
+            guard let id = extra(&track, clip, part, span) else { missing.append(o.source); continue }
+            let box = CGRect(origin: .zero, size: natural).applying(turn).size
+            overlaySizes[o.source] = box
+            let at: CGAffineTransform?
+            if let position = o.position {
+                let r = LookMath.overlayRect(position, natural: box, frame: size)
+                let shown = CGRect(origin: .zero, size: natural).applying(turn)
+                at = box.width > 0 && box.height > 0 ? turn.concatenating(CGAffineTransform(translationX: -shown.minX, y: -shown.minY))
+                    .concatenating(CGAffineTransform(scaleX: r.width / box.width, y: r.height / box.height))
+                    .concatenating(CGAffineTransform(translationX: r.minX, y: r.minY)) : turn
+            } else { at = nil }
+            let layer = LookLayer(track: id, start: span.start, end: span.end) { t in (at ?? place(clip, t, 0), Float(o.opacity)) }
+            if o.below { behind.append(layer) } else { above.append(layer) }
+        }
+        return LookRender.composition(behind + under + middle + over + above, size: size, duration: duration)
     }
 }

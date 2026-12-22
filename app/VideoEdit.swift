@@ -48,7 +48,7 @@ extension VideoProject {
     func follow(_ old: [VideoCut]) {
         guard old.map(\.uid) != cuts.map(\.uid) || old.map(\.length) != cuts.map(\.length) || old.map(\.inS) != cuts.map(\.inS) else { return }
         func to(_ t: Double) -> Double { (CutMath.moved(t, from: old, to: cuts) * 100).rounded() / 100 }
-        if let all = doc["transitions"] as? [[String: Any]] { doc["transitions"] = all.map { x -> [String: Any] in var y = x; y["at_seconds"] = to(num(x["at_seconds"])); return y } }
+        followLook(old, to)
         if var audio = doc["audio"] as? [String: Any], var said = audio["narration"] as? [String: Any], let parts = said["segments"] as? [[String: Any]] {
             said["segments"] = parts.map { part -> [String: Any] in
                 var p = part
@@ -161,6 +161,8 @@ struct ClipActions: View {
         Button(L("Replace …", "Austauschen …")) { if let f = VideoProject.pickClips().first { Task { await p.replace(clip.uid, with: f) } } }
         Button(L("Set aside", "Beiseitelegen")) { p.setAside(clip.uid) }
         Button(L("Picture …", "Bild …")) { p.looking = clip.uid }
+        if clip.primary { Button(L("Show over the video", "Über das Video legen")) { p.showAsOverlay(clip.uid) } }
+        else { Button(L("Back to the main track", "Zurück auf die Hauptspur")) { p.backToMain(clip.uid) } }
         Divider()
         Button(L("Delete", "Löschen"), role: .destructive) { p.remove(clip.uid) }
     }

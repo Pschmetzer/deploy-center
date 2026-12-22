@@ -80,6 +80,7 @@ struct VideoTimeline: View {
                         VStack(alignment: .leading, spacing: 3) {
                             ruler(pps, width)
                             clips(pps)
+                            if !p.overlays.isEmpty { LookOverlayRow(p: p, pps: pps, selected: $selected) }
                             ForEach(rows) { r in sound(r, pps) }
                         }
                         .frame(width: width, alignment: .topLeading)
@@ -95,7 +96,7 @@ struct VideoTimeline: View {
             Slider(value: $zoom, in: 1...20) { Text(L("Zoom", "Zoom")) } minimumValueLabel: { Image(systemName: "minus.magnifyingglass") } maximumValueLabel: { Image(systemName: "plus.magnifyingglass") }
                 .labelsHidden().controlSize(.mini).frame(width: 110).help(L("Zoom of the timeline (or pinch on it)", "Zoom der Timeline (oder darauf aufziehen)"))
         }
-        .frame(height: 18 + 3 + clipHeight + Double(rows.count) * 19 + 16)
+        .frame(height: 18 + 3 + clipHeight + Double(rows.count + (p.overlays.isEmpty ? 0 : 1)) * 19 + 16)
     }
 
     // MARK: Ruler

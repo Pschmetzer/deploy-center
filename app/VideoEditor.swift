@@ -50,6 +50,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     weak var window: NSWindow?
     /// The clip whose picture inspector is open (VideoLookView.swift).
     @Published var looking: UUID?
+    /// The picture size of each overlay, noted while the preview is built.
+    var overlaySizes: [String: CGSize] = [:]
     let player: AVPlayer
     let clock: PlayClock
     /// The file behind each source and how many seconds it has, noted while the preview is built.
@@ -518,7 +520,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         }
         // An empty track plays, but every export with one fails (clips without sound, a file that cannot be read).
         for tr in comp.tracks(withMediaType: .audio) where tr.segments.isEmpty { comp.removeTrack(tr) }
-        let vc = size.flatMap { t > .zero ? lookVideo(comp, main: vt, clips: placed, size: $0, duration: t) : nil }
+        var vc: AVMutableVideoComposition?
+        if let size, t > .zero { vc = await lookVideo(comp, main: vt, clips: placed, size: size, duration: t, open: open, missing: &missing) }
         let am: AVMutableAudioMix? = mix.isEmpty ? nil : { let m = AVMutableAudioMix(); m.inputParameters = mix; return m }()
         if Task.isCancelled { return }
         self.seconds = seconds; self.files = files
