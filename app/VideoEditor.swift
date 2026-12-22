@@ -86,6 +86,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     init(path: String) {
         url = URL(fileURLWithPath: path)
         player = AVPlayer(); clock = PlayClock(player)
+        _ = Self.oldFiles
         watching = clock.$now.sink { [weak self] t in MainActor.assumeIsolated { self?.playhead(at: t); self?.loopStep(at: t) } }
         if !path.isEmpty { load() }
     }
@@ -413,15 +414,16 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         if start { player.seek(to: sec(begin), toleranceBefore: .zero, toleranceAfter: .zero) }
     }
 
-    /// A picture as a one-second movie (AVFoundation's compositions take no pictures), kept while the app runs.
-    private static var stillMovies: [String: URL] = {
-        // Those of earlier runs go, a day old at least: another copy of the app may be open.
+    /// Films and sounds this editor made for earlier runs go, a day old at least: another copy of the app may be open.
+    private static let oldFiles: Void = {
         let dir = FileManager.default.temporaryDirectory
-        for u in (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [] where u.lastPathComponent.hasPrefix("dc-still-") {
+        for u in (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        where ["dc-still-", "dc-level-", "dc-clean-"].contains(where: u.lastPathComponent.hasPrefix) {
             if let d = try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, d.timeIntervalSinceNow < -86_400 { try? FileManager.default.removeItem(at: u) }
         }
-        return [:]
     }()
+    /// A picture as a one-second movie (AVFoundation's compositions take no pictures), kept while the app runs.
+    private static var stillMovies: [String: URL] = [:]
     static func stillMovie(_ u: URL) async -> URL? {
         let day = (try? FileManager.default.attributesOfItem(atPath: u.path)[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
         let key = "\(u.path)|\(day)"
