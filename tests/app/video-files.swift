@@ -103,4 +103,29 @@ import AVFoundation
     let made = VideoTemplate.reel.doc([VideoCut(raw: ["source": "/v/a.mp4", "in_seconds": 0.0, "out_seconds": 9.0]), VideoCut(raw: ["source": "/v/b.png", "in_seconds": 0.0, "out_seconds": 3.0])])
     expect("video files: a reel is upright", VideoProject.frame(made), CGSize(width: 1080, height: 1920))
     expect("video files: with short clips", (made["cuts"] as! [[String: Any]]).map { $0["out_seconds"] as! Double }, [3, 2])
+
+    // FCPXML
+    let a = URL(fileURLWithPath: "/v/a & b.mp4"), pic = URL(fileURLWithPath: "/v/p.png"), song = URL(fileURLWithPath: "/v/m.mp3")
+    let xml = FCPXML.document(name: "cut", size: CGSize(width: 1080, height: 1920), clips: [
+        FCPClip(url: a, name: "a", inS: 2, outS: 6, speed: 2, still: false, seconds: 10, sound: true),
+        FCPClip(url: nil, name: "gone", inS: 0, outS: 1, speed: 1, still: false, seconds: 0, sound: false),
+        FCPClip(url: pic, name: "p", inS: 0, outS: 3, speed: 1, still: true, seconds: 0, sound: false),
+        FCPClip(url: a, name: "a2", inS: 1, outS: 2.0 + 1.0 / 3, speed: 1, still: false, seconds: 10, sound: true),
+    ], sounds: [FCPSound(url: song, at: 0, length: 7, seconds: 20, volume: 0.5, music: true), FCPSound(url: song, at: 2.5, length: 1, seconds: 20, volume: 1, music: false)])
+    let tree = try? XMLDocument(xmlString: xml)
+    func all(_ path: String) -> [String] { ((try? tree?.nodes(forXPath: path)) ?? []).compactMap(\.stringValue) }
+    expect("video files: fcpxml parses", tree != nil, true)
+    expect("video files: one asset per file", all("//asset/@id"), ["a1", "a2", "a3"])
+    expect("video files: the path is a URL", all("//asset[@id='a1']/media-rep/@src"), ["file:///v/a%20&%20b.mp4"])
+    expect("video files: spine in order", all("//spine/*/@offset"), ["0s", "6000/3000s", "9000/3000s", "18000/3000s"])
+    expect("video files: lengths on the timeline", all("//spine/*/@duration"), ["6000/3000s", "3000/3000s", "9000/3000s", "4000/3000s"])
+    expect("video files: in at double speed", all("//spine/asset-clip[@name='a']/@start"), ["3000/3000s"])
+    expect("video files: the time map runs the whole file", all("//timeMap/timept[2]/@value"), ["30000/3000s"])
+    expect("video files: sequence length", all("//sequence/@duration"), ["22000/3000s"])
+    expect("video files: music under the first clip, in its time", all("//asset-clip[@lane='-2']/@offset"), ["3000/3000s"])
+    expect("video files: narration where it starts", all("//gap/asset-clip[@lane='-1']/@offset"), ["1500/3000s"])
+    expect("video files: music volume", all("//adjust-volume/@amount"), ["-6.0dB"])
+    expect("video files: the frame", all("//format[@id='r1']/@height"), ["1920"])
+    let whole = await VideoProject(path: file.path).fcpxml()
+    expect("video files: a cut of pictures exports", (try? XMLDocument(xmlString: whole))?.rootElement()?.name, "fcpxml")
 }

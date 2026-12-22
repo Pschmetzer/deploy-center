@@ -127,6 +127,7 @@ struct VideoFilesMenu: View {
             Button(L("Earlier versions …", "Frühere Stände …")) { sheet = .versions }
             Button(L("Unused clips …", "Ungenutzte Clips …")) { sheet = .unused }.disabled(!p.readable)
             Button(L("Collect into a folder …", "In einen Ordner sammeln …")) { p.collect() }.disabled(!p.readable)
+            Button(L("Export FCPXML …", "FCPXML exportieren …")) { p.exportFCPXML() }.disabled(p.cuts.isEmpty)
         }
     }
 }
