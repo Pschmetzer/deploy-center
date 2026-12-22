@@ -58,7 +58,7 @@ extension VideoProject {
         p.accessoryView = NSHostingView(rootView: ExportOptions(project: self))
         // A sheet, not runModal: that one holds the main thread, and the size never arrives.
         Task {
-            let answer = if let w = NSApp.keyWindow { await p.beginSheetModal(for: w) } else { await p.begin() }
+            let answer = if let w = window { await p.beginSheetModal(for: w) } else { await p.begin() }
             if answer == .OK, let out = p.url { start(out) }
         }
     }
@@ -104,7 +104,7 @@ extension VideoProject {
             if FileManager.default.fileExists(atPath: out.path) { _ = try FileManager.default.replaceItemAt(out, withItemAt: tmp) }
             else { try FileManager.default.moveItem(at: tmp, to: out) }
             return .done
-        } catch { return Task.isCancelled ? .cancelled : .failed(error.localizedDescription) }
+        } catch { return Task.isCancelled ? .cancelled : .failed([error.localizedDescription, (error as NSError).localizedFailureReason].compactMap { $0 }.joined(separator: ": ")) }
     }
 }
 

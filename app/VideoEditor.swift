@@ -45,6 +45,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     var exportStart = Date()
     var exportTask: Task<Void, Never>?
     var exported: URL?
+    /// The editor's window, for the export panel.
+    weak var window: NSWindow?
     let player: AVPlayer
     let clock: PlayClock
     /// The file behind each source and how many seconds it has, noted while the preview is built.
@@ -444,6 +446,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             }
             t = end
         }
+        // No clip has sound: an empty track plays, but every export with one fails.
+        if at.segments.isEmpty { comp.removeTrack(at) }
         // Narration and music under the cut.
         var mix: [AVMutableAudioMixInputParameters] = []
         let audio = doc["audio"] as? [String: Any]
@@ -561,7 +565,7 @@ struct VideoEditorView: View {
             Task { await p.add(clips, after: selected) }
             return true
         }
-        .background(EditorKeys { p.key($0, selected: selected) })
+        .background(EditorKeys(window: { p.window = $0 }) { p.key($0, selected: selected) })
         .task(id: p.version) { await p.rebuild() }
         .onAppear { p.undo = undoManager; VideoProject.remember(path) }
         .onChange(of: undoManager) { p.undo = undoManager }

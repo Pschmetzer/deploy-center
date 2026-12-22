@@ -293,14 +293,17 @@ private struct ClipPictures: View {
 
 /// Keys for the window it sits in. A monitor and not keyboard shortcuts: those would take ← → and space from the number fields.
 struct EditorKeys: NSViewRepresentable {
+    let window: (NSWindow?) -> Void
     /// True when the key was used.
     let act: (NSEvent) -> Bool
 
     final class Catcher: NSView {
         var act: ((NSEvent) -> Bool)?
+        var moved: ((NSWindow?) -> Void)?
         private var monitor: Any?
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            moved?(window)
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = window == nil ? nil : NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
                 guard let self, let w = self.window, e.window === w, w.attachedSheet == nil, !(w.firstResponder is NSText),
@@ -309,6 +312,6 @@ struct EditorKeys: NSViewRepresentable {
             }
         }
     }
-    func makeNSView(context: Context) -> Catcher { let v = Catcher(); v.act = act; return v }
+    func makeNSView(context: Context) -> Catcher { let v = Catcher(); v.act = act; v.moved = window; return v }
     func updateNSView(_ v: Catcher, context: Context) { v.act = act }
 }
