@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # lib/export.sh — `deploys export`: the journal and the Vercel costs as CSV or JSON, with a fixed schema.
 #
-#   deploys export [--format csv|json] [--what journal|costs|all] [--days 30] [--project <name>] [--platform <p>] [--result <r>] [--out <file|dir>]
+#   deploys export [--format csv|json|ndjson] [--what journal|costs|all] [--days 30] [--project <name>] [--platform <p>] [--result <r>] [--out <file|dir>]
 #
 # Schema (docs/CLI.md, "export"; these columns never change order, new ones are only added at the end):
 #   journal  at, platform, name, result, detail            (UTC, as the journal writes them; detail is masked)
@@ -64,19 +64,20 @@ export_main() {
   local fmt=csv what=journal days=30 project="" platform="" result="" out="" jf now rows costs jcsv ccsv
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --format) case "${2:-}" in csv|json) fmt="$2" ;; *) die_usage "--format takes csv or json" ;; esac; shift ;;
+      --format) case "${2:-}" in csv|json|ndjson) fmt="$2" ;; *) die_usage "--format takes csv, json or ndjson" ;; esac; shift ;;
       --what) case "${2:-}" in journal|costs|all) what="$2" ;; *) die_usage "--what takes journal, costs or all" ;; esac; shift ;;
       --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
       --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
       --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform name (deploys providers)"; platform="$2"; shift ;;
       --result) [ -n "${2:-}" ] || die_usage "--result takes a result, for example failed or ready"; result="$2"; shift ;;
       --out) [ -n "${2:-}" ] || die_usage "--out takes a file (a folder for --what all with csv)"; out="$2"; shift ;;
-      *) die "Unknown option $1. Usage: deploys export [--format csv|json] [--what journal|costs|all] [--days 30] [--project <name>] [--platform <p>] [--result <r>] [--out <file>]" ;;
+      *) die "Unknown option $1. Usage: deploys export [--format csv|json|ndjson] [--what journal|costs|all] [--days 30] [--project <name>] [--platform <p>] [--result <r>] [--out <file>]" ;;
     esac
     shift
   done
   [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
   [ "${json:-0}" != 1 ] || fmt=json   # deploys takes --json off the words: it means --format json
+  [ "$fmt" != ndjson ] || [ "$what" = journal ] || die_usage "--format ndjson is for the journal (--what journal); costs have json or csv"
   [ "$what" != all ] || [ "$fmt" = json ] || [ -n "$out" ] || die "csv with --what all is two files: give a folder with --out"
   jf="$(journal_file)"; now="$(date +%s)"; rows='[]'; costs='{"rows":[],"reason":null}'
   if [ "$what" != costs ]; then
@@ -87,6 +88,11 @@ export_main() {
     rows="$(jq -c --arg p "$platform" --arg r "$result" 'map(select(($p == "" or .platform == $p) and ($r == "" or .result == $r)))' <<<"$rows")"
   fi
   [ "$what" = journal ] || costs="$(export_costs_json "$days")"
+  if [ "$fmt" = ndjson ]; then   # one journal row per line, for jq, Loki and the like
+    local o; o="$(jq -c '.[]' <<<"$rows")"
+    if [ -n "$out" ]; then export_write "$out" "$o"; else [ -z "$o" ] || printf '%s\n' "$o"; fi
+    return 0
+  fi
   if [ "$fmt" = json ]; then
     local o
     case "$what" in
