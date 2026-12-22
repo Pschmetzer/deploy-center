@@ -151,4 +151,6 @@ has "create: nothing to make" "$(t create web)" "nothing to make"
 has "show: no-login" "$(t show web)" "State:    no-login"
 has "all: web skipped as no-login" "$(t create --all)" "web: skipped (no-login"
 expect "no-login: nothing made" "$(ls "$KC" | grep -c web)" "0"
+# list --json says why a project is not ready
+expect "list --json: why for an open project" "$(cli logins test list --json | jq -r '[.[]|select(.state!="ready" and .state!="no-login")|.why]|map(. != null)|all')" "true"
 [ "$fails" = 0 ]
