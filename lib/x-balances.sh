@@ -137,8 +137,15 @@ balances_set() {  # <id> <option> <value> ...
         | select((.id | endswith("-unassigned") | not) or (.projects | length) > 0)] + [$new]' <<<"$rows" | atomic_write "$(balances_file)"
 }
 
+# balances_env_value <project> <variable>: its production value; fails for one Vercel keeps hidden (sensitive).
+balances_env_value() {
+  local id
+  vercel_project_ok "${1:-}"
+  id="$(vercel_call "/v10/projects/$1/env" | jq -re --arg k "$2" '[.envs[] | select(.key == $k and ((.target // []) | index("production") != null) and (.gitBranch // "") == "")][0].id')" || return 1
+  vercel_call "/v1/projects/$1/env/$id" | jq -re 'select(.type != "sensitive" and .decrypted != false) | .value | strings | select(. != "")'
+}
 balances_workspace() {  # <project>: the workspace it names with every request to Anthropic
-  if [ -n "${DEPLOYS_BALANCES_FIXTURE:-}" ]; then cat "$DEPLOYS_BALANCES_FIXTURE/$1.workspace" 2>/dev/null; else ( vercel_env_value "$1" ANTHROPIC_WORKSPACE_ID ) 2>/dev/null; fi
+  if [ -n "${DEPLOYS_BALANCES_FIXTURE:-}" ]; then cat "$DEPLOYS_BALANCES_FIXTURE/$1.workspace" 2>/dev/null; else ( balances_env_value "$1" ANTHROPIC_WORKSPACE_ID ) 2>/dev/null; fi
 }
 balances_workspace_drop() {  # <project>: takes ANTHROPIC_WORKSPACE_ID out of production
   if [ -n "${DEPLOYS_BALANCES_FIXTURE:-}" ]; then rm "$DEPLOYS_BALANCES_FIXTURE/$1.workspace"; return; fi
