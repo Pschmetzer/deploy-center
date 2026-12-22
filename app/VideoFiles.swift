@@ -70,6 +70,7 @@ extension VideoProject {
         let d = UserDefaults.standard
         d.set((d.stringArray(forKey: recentKey) ?? []).filter { $0 != path }, forKey: recentKey)
         if !hidden.contains(path) { d.set(hidden + [path], forKey: hiddenKey) }
+        indexRecent()
     }
     static func unhide(_ path: String) {
         if hidden.contains(path) { UserDefaults.standard.set(hidden.filter { $0 != path }, forKey: hiddenKey) }

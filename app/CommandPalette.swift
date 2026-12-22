@@ -91,7 +91,7 @@ enum PaletteVerb: String, CaseIterable {
 }
 
 struct PaletteCommand: Identifiable {
-    enum Kind { case action(PaletteAction), project(PaletteVerb, Item), search(String) }
+    enum Kind { case action(PaletteAction), project(PaletteVerb, Item), search(String), video(String) }
     let id: String
     let title: String
     let detail: String?
@@ -151,6 +151,7 @@ enum PaletteCommands {
         for q in SavedSearches.parse(UserDefaults.standard.string(forKey: "savedSearches") ?? "") {
             out.append(PaletteCommand(id: "search." + q, title: L("Search: ", "Suche: ") + q, detail: nil, symbol: "bookmark", texts: [q, "search", "suche"], kind: .search(q)))
         }
+        out += VideoProject.paletteCommands()
         add(.previewLinks, "Copy preview links (Markdown)", "Vorschau-Links kopieren (Markdown)", "link")
         add(.reviewQueue, "Copy the review queue (Markdown)", "Review-Liste kopieren (Markdown)", "checklist")
         add(.dora, "Copy the DORA metrics (Markdown)", "DORA-Kennzahlen kopieren (Markdown)", "gauge")
@@ -558,6 +559,7 @@ final class PaletteCenter: ObservableObject {
 struct CommandPaletteHost: ViewModifier {
     @ObservedObject var store: Store
     @ObservedObject private var center = PaletteCenter.shared
+    @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
     /// Settings → Deploy: ask before one project goes live (on by default).
     @AppStorage("confirmSingleDeploy") private var confirmSingle = true
@@ -714,6 +716,7 @@ struct CommandPaletteHost: ViewModifier {
                 let d = UserDefaults.standard
                 d.set(!d.bool(forKey: "demoMode"), forKey: "demoMode")
             }
+        case .video(let path): openWindow(id: "video", value: path)
         case .search(let q):
             PaletteCenter.shared.searchRequest = (PaletteCenter.shared.searchRequest.n + 1, q)
         case .project(let v, let item):

@@ -128,4 +128,11 @@ import AVFoundation
     expect("video files: the frame", all("//format[@id='r1']/@height"), ["1920"])
     let whole = await VideoProject(path: file.path).fcpxml()
     expect("video files: a cut of pictures exports", (try? XMLDocument(xmlString: whole))?.rootElement()?.name, "fcpxml")
+
+    // Spotlight and palette
+    expect("video files: a cut is named after its folder", [VideoProject.title(of: "/v/spring/edit_decisions.json"), VideoProject.title(of: "/v/spring/short.json")], ["spring", "spring – short"])
+    expect("video files: a Spotlight hit of a cut", VideoProject.spotlightPath("video:/v/a.json"), "/v/a.json")
+    expect("video files: a project's hit is none", VideoProject.spotlightPath("vercel/x"), nil)
+    let keys = VideoProject.shortcuts.entries.map(\.keys)
+    expect("video files: no key listed twice", Set(keys).count, keys.count)
 }

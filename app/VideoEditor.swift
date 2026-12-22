@@ -173,6 +173,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         let old = UserDefaults.standard.stringArray(forKey: recentKey) ?? []
         unhide(path)
         UserDefaults.standard.set(Array(([path] + old.filter { $0 != path }).prefix(12)), forKey: recentKey)
+        indexRecent()
     }
     static func recent() -> [String] {
         (UserDefaults.standard.stringArray(forKey: recentKey) ?? []).filter { FileManager.default.fileExists(atPath: $0) }

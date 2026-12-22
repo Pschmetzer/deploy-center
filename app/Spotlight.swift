@@ -32,6 +32,7 @@ enum Spotlight {
     static func update(_ items: [Item]) {
         // A bare binary (the tests) has no index of its own.
         guard Bundle.main.bundleIdentifier != nil else { return }
+        VideoProject.indexRecent()
         let index = CSSearchableIndex.default()
         guard on, !Demo.on else {
             if last != [] { index.deleteSearchableItems(withDomainIdentifiers: [domain]) { _ in } }
