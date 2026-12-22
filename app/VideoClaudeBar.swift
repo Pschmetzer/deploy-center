@@ -5,6 +5,8 @@ import SwiftUI
 struct VideoClaudeBar: View {
     @ObservedObject var p: VideoProject
     @State private var request = ""
+    /// The session that works on this cut.
+    @State private var worker: String?
     /// The file as it is on disk now, when that is another cut than the one on screen.
     @State private var incoming: Incoming?
     /// The version "Keep mine" was said to.
@@ -19,6 +21,13 @@ struct VideoClaudeBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            if let worker {
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.small)
+                    Text(L("Claude is working on this cut (session \(worker))", "Claude arbeitet an diesem Schnitt (Sitzung \(worker))")).font(.callout)
+                }
+                .accessibilityElement(children: .combine)
+            }
             if let incoming { changed(incoming) }
             if !variants.isEmpty { picker }
             HStack {
@@ -38,12 +47,25 @@ struct VideoClaudeBar: View {
         .padding(.horizontal, 8).padding(.vertical, 6)
         .task {
             // By content and not by a file handle: that survives a file that is replaced as a whole.
+            SessionControlStore.shared.start()
+            var turn = 0
             while !Task.isCancelled {
                 look()
                 lookBeside()
+                if turn % 5 == 0 { await lookAtSessions() }
+                turn += 1
                 try? await Task.sleep(for: .seconds(1))
             }
         }
+        .onDisappear { VideoClaudeWork.on[p.url.path] = nil }
+    }
+
+    private func lookAtSessions() async {
+        let path = p.url.path, sessions = ClaudeOnCut.working()
+        let who = await Task.detached(priority: .utility) { ClaudeOnCut.who(path, sessions) }.value
+        if Task.isCancelled { return }
+        VideoClaudeWork.on[path] = who
+        if who != worker { worker = who }
     }
 
     private func look() {

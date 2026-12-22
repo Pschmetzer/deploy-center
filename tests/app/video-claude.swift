@@ -15,6 +15,11 @@ func suite_video_claude() {
     expect("claude: weak spots become markers", ready[1].contains("metadata.markers"), true)
     let first = ClaudePrompt.firstCut(folder: "/tmp/demo/raw", into: "/tmp/demo/edit_decisions-first.json")
     expect("claude: a first cut names folder and new file", first.contains("/tmp/demo/raw") && first.contains("edit_decisions-first.json"), true)
+    expect("claude: a session that names the file", ClaudeOnCut.names("jq . \(path)", path: path, cwd: "/tmp"), true)
+    expect("claude: the name alone counts in the file's folder", ClaudeOnCut.names("jq . edit_decisions.json", path: path, cwd: "/tmp/demo"), true)
+    expect("claude: and not elsewhere", ClaudeOnCut.names("jq . edit_decisions.json", path: path, cwd: "/tmp/other"), false)
+    let at = ClaudeOnCut.Session(id: "s1", name: "demo", cwd: "/tmp", commands: ["cat \(path)"])
+    expect("claude: who works on the cut", ClaudeOnCut.who(path, [at]) ?? "nil", "demo")
     cutDiffChecks()
     MainActor.assumeIsolated { claudeAcceptChecks() }
 }
