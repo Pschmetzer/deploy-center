@@ -32,7 +32,7 @@ struct PerfWindowView: View {
         }
         .frame(minWidth: 640, minHeight: 420)
         .task { perf.start() }
-        .task(id: "\(perf.status?.time ?? 0)-\(range.rawValue)") {
+        .task(id: "\(perf.status?.time ?? 0)-\(range.rawValue)-\(Demo.on)") {
             let d = await PerfLoad.load(range)
             let t = await PerfLoad.today()
             guard !Task.isCancelled else { return }
@@ -43,13 +43,7 @@ struct PerfWindowView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Image(nsImage: perf.level.map(PerfMonitor.dot) ?? PerfMonitor.greyDot())
-                Text(perf.level?.text ?? PerfMonitor.outdatedText).font(.headline)
-                if perf.level != nil, let r = perf.status?.reasons, !r.isEmpty {
-                    Text(r.joined(separator: " · ")).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail).help(r.joined(separator: "\n"))
-                }
-            }
+            PerfHeadline(perf: perf)
             HStack {
                 PerfRangePicker(rangeRaw: $rangeRaw)
                 Picker(L("Compare with", "Vergleichen mit"), selection: $compare) {
@@ -178,6 +172,7 @@ struct PerfTodayLine: View {
             .chartXScale(domain: today.domain).chartYScale(domain: 0...2.4).chartYAxis(.hidden)
             .chartXAxis { AxisMarks(values: .stride(by: .hour, count: 3)) { _ in AxisTick(); AxisValueLabel(format: .dateTime.hour().locale(uiLocale)) } }
             .frame(height: 52)
+            .accessibilityLabel(L("Today: level and events", "Heute: Stufe und Ereignisse"))
             HStack(spacing: 12) {
                 PerfMarkLegend(data: PerfLoaded(from: today.from, to: today.to, marks: marks))
                 Text(PerfHistoryCharts.bandSummary(today.raw)).font(.caption2).foregroundStyle(.secondary)
@@ -224,6 +219,8 @@ struct PerfGroupArea: View {
             .chartXScale(domain: data.domain)
             .chartYAxisLabel("GB")
             .frame(height: 200)
+            .accessibilityLabel(L("Memory by group", "Speicher nach Gruppen"))
+            .accessibilityChartDescriptor(PerfGroupDescriptor(samples: samples, day: data.to.timeIntervalSince(data.from) > 90_000))
             Text(L("Every minute keeps its four biggest groups; a smaller one is missing from the stack.",
                    "Jede Minute merkt sich ihre vier größten Gruppen; eine kleinere fehlt im Stapel."))
                 .font(.caption2).foregroundStyle(.secondary)

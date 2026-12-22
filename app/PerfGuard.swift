@@ -15,7 +15,12 @@ struct PerfStatus: Decodable, Equatable {
     /// The limits the gauges are coloured by and the free disk (lib/perf.sh perf_with_limits; only from the agent).
     struct Limits: Decodable, Equatable { let maxLoadPerCore: Double?; let redLoadPerCore: Double?; let maxSwapUsedMB: Int?; let minFreeDiskGB: Int? }
     struct Disk: Decodable, Equatable { let freeGB: Double? }
-    struct Checks: Decodable, Equatable { let running: Int; let cap: Int }
+    struct Checks: Decodable, Equatable {
+        /// One running check with what it costs (lib/perf.sh perf_procs).
+        struct Run: Decodable, Equatable { let name: String; let weight: Double? }
+        let running: Int; let cap: Int; var runs: [Run]? = nil
+    }
+    struct Proc: Decodable, Equatable { let name: String; let mb: Int; let group: String? }
     let time: Int
     let level: String
     let reasons: [String]
@@ -25,6 +30,8 @@ struct PerfStatus: Decodable, Equatable {
     let checks: Checks
     let claudeSessions: Int
     let groups: [Group]
+    /// The biggest processes, biggest first.
+    var top: [Proc] = []
     /// Pressure at warn, swapping, little memory or swap free (lib/perf.sh); missing from older agents.
     var memoryTight: Bool? = nil
     var memory: Memory? = nil
@@ -41,7 +48,7 @@ struct PerfStatus: Decodable, Equatable {
         load = l.obj("load") ?? Load(one: 0, cores: 1, perCore: 0)
         swap = l.obj("swap") ?? Swap(usedMB: 0, freeMB: nil, swapoutMBPerMin: nil)
         checks = l.obj("checks") ?? Checks(running: 0, cap: 0)
-        claudeSessions = l.num("claudeSessions").map { Int($0) } ?? 0; groups = l.list("groups")
+        claudeSessions = l.num("claudeSessions").map { Int($0) } ?? 0; groups = l.list("groups"); top = l.list("top")
         memoryTight = l.bool("memoryTight"); memory = l.obj("memory"); pressure = l.obj("pressure"); limits = l.obj("limits"); disk = l.obj("disk")
     }
     init(time: Int, level: String, reasons: [String], admit: Bool, load: Load, swap: Swap, checks: Checks, claudeSessions: Int, groups: [Group]) {
@@ -124,19 +131,15 @@ final class PerfMonitor: ObservableObject {
     /// The last figures are over 3 minutes old and no new ones came: shown grey, not as the last colour.
     @Published private(set) var stale = false
     var level: PerfLevel? { stale ? nil : status.flatMap { PerfLevel(rawValue: $0.level) } }
+    /// A reading was tried and none came (yet).
+    @Published private(set) var tried = false
+    /// The level, or why there is none.
+    var health: PerfHealth { PerfHealth.of(status) }
+    /// The last half hour, for the pill's line and arrows.
+    @Published private(set) var recent: [PerfHistoryPoint] = []
 
     nonisolated static func outdated(_ s: PerfStatus?, now: Date = Date()) -> Bool {
         s.map { now.timeIntervalSince1970 - Double($0.time) > 180 } ?? false
-    }
-
-    static var outdatedText: String { L("Mac: figures outdated", "Mac: Werte veraltet") }
-    static func greyDot() -> NSImage {
-        let img = NSImage(size: NSSize(width: 8, height: 8), flipped: false) { r in
-            NSColor.systemGray.setFill(); NSBezierPath(ovalIn: r.insetBy(dx: 0.5, dy: 0.5)).fill(); return true
-        }
-        img.isTemplate = false
-        img.accessibilityDescription = outdatedText
-        return img
     }
 
     func start() {
@@ -170,7 +173,13 @@ final class PerfMonitor: ObservableObject {
     /// The agent's file when it is at most 3 minutes old, else one `deploys perf status --json` (at most every minute).
     private var lastRun = Date.distantPast
     func refresh() async {
-        defer { let old = Self.outdated(status); if old != stale { stale = old } }
+        defer {
+            let old = Self.outdated(status); if old != stale { stale = old }
+            if !tried { tried = true }
+        }
+        let file = PerfHistory.file
+        let last = await Task.detached { PerfNames.masked(PerfHistory.read(file, minutes: 30)) }.value
+        if last != recent { recent = last }
         let f = Self.agentFile
         if let a = try? FileManager.default.attributesOfItem(atPath: f.path), let m = a[.modificationDate] as? Date,
            Date().timeIntervalSince(m) < 180, let d = try? Data(contentsOf: f),
@@ -279,19 +288,19 @@ final class PerfMonitor: ObservableObject {
         return ok
     }
 
-    /// The menu bar icon: the SF Symbol, and with a level a colored dot at its lower right. Without a level it stays a
-    /// template image (the menu bar tints it); with one it is drawn in the label color at draw time, so it still
-    /// follows a light or dark menu bar, and the dot keeps its color.
-    static func icon(_ symbol: String, level: PerfLevel?, stale: Bool = false) -> NSImage {
+    /// The menu bar icon: the SF Symbol, and with a state the level's shape at its lower right, or `number` instead of
+    /// it. Without a state it stays a template image (the menu bar tints it); with one it is drawn in the label color at
+    /// draw time, so it still follows a light or dark menu bar, and the shape keeps its color.
+    static func icon(_ symbol: String, health: PerfHealth?, number: String? = nil) -> NSImage {
         let conf = NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)
         guard let base = NSImage(systemSymbolName: symbol, accessibilityDescription: "Deploy Center")?.withSymbolConfiguration(conf) else {
             return NSImage(size: NSSize(width: 16, height: 16))
         }
-        // Outdated figures: a grey dot, as in the window's pill.
-        guard let color = stale ? .systemGray : level?.color else { base.isTemplate = true; return base }
-        let text = stale ? outdatedText : (level?.text ?? "")
+        guard let health else { base.isTemplate = true; return base }
         let d: CGFloat = 7
-        let size = NSSize(width: base.size.width + d + 1, height: base.size.height)
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: health.known == .red ? .bold : .medium)
+        let wide = number.map { ceil(($0 as NSString).size(withAttributes: [.font: font]).width) + 2 } ?? d
+        let size = NSSize(width: base.size.width + wide + 1, height: base.size.height)
         let img = NSImage(size: size, flipped: false) { r in
             let symRect = NSRect(x: 0, y: 0, width: base.size.width, height: base.size.height)
             // The symbol in the label color: drawn, then colored over its own shape.
@@ -299,24 +308,19 @@ final class PerfMonitor: ObservableObject {
                 base.draw(in: rr); NSColor.labelColor.set(); rr.fill(using: .sourceAtop); return true
             }
             tinted.draw(in: symRect)
-            let dot = NSRect(x: r.maxX - d, y: 0, width: d, height: d)
-            color.setFill(); NSBezierPath(ovalIn: dot).fill()
+            if let number {
+                let text = number as NSString, h = text.size(withAttributes: [.font: font]).height
+                text.draw(at: NSPoint(x: base.size.width + 2, y: (r.height - h) / 2), withAttributes: [.font: font, .foregroundColor: NSColor.labelColor])
+            } else { PerfShape.draw(health, in: NSRect(x: r.maxX - d, y: 0, width: d, height: d)) }
             return true
         }
         img.isTemplate = false
-        img.accessibilityDescription = "Deploy Center – " + text
+        img.accessibilityDescription = "Deploy Center – " + health.text + (number.map { L(", load per core \($0)", ", Last pro Kern \($0)") } ?? "")
         return img
     }
 
-    /// A small colored dot for the menu (not a template image, so the color stays).
-    static func dot(_ level: PerfLevel) -> NSImage {
-        let img = NSImage(size: NSSize(width: 8, height: 8), flipped: false) { r in
-            level.color.setFill(); NSBezierPath(ovalIn: r.insetBy(dx: 0.5, dy: 0.5)).fill(); return true
-        }
-        img.isTemplate = false
-        img.accessibilityDescription = level.text
-        return img
-    }
+    /// The level's small shape for the menu (not a template image, so the color stays).
+    static func dot(_ level: PerfLevel) -> NSImage { PerfShape.image(.level(level)) }
 }
 
 /// The lines in the menu: level and reason, the biggest groups, sessions and checks, and whether a check may start.
@@ -327,8 +331,9 @@ struct PerfMenuSection: View {
         if let s = perf.status {
             Divider()
             Label {
-                Text((perf.level?.text ?? PerfMonitor.outdatedText) + (perf.level == nil ? "" : s.reasons.first.map { " – " + $0 } ?? ""))
-            } icon: { Image(nsImage: perf.level.map(PerfMonitor.dot) ?? PerfMonitor.greyDot()) }
+                Text(perf.health.text + (perf.health.known == nil ? "" : s.reasons.first.map { " – " + $0 } ?? ""))
+            } icon: { Image(nsImage: PerfShape.image(perf.health)) }
+            if let why = perf.health.reason { Text(why).font(.caption) }
             ForEach(PerfText.top(s), id: \.self) { Text("   " + $0).font(.caption) }
             Text(L("\(s.claudeSessions) Claude Code sessions · \(s.checks.running) heavy checks (cap \(s.checks.cap))",
                    "\(s.claudeSessions) Claude-Code-Sitzungen · \(s.checks.running) schwere Checks (Grenze \(s.checks.cap))"))
@@ -382,26 +387,65 @@ struct PerfPill: View {
     }
 
     @ViewBuilder private var pill: some View {
-        if perfIndicator, let s = perf.status {
-            let lvl = perf.level
+        if perfIndicator, perf.status != nil || perf.tried {
             Button { open.toggle() } label: {
-                HStack(spacing: 5) {
-                    Image(nsImage: lvl.map(PerfMonitor.dot) ?? PerfMonitor.greyDot())
-                    Text(lvl?.text ?? PerfMonitor.outdatedText).foregroundStyle(lvl == .yellow || lvl == .red ? Color.primary : Color.secondary)
-                    Text(HeaderRules.loadText(load: s.load.one, freePct: s.memory?.freePct)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
-                    if let c = perf.cpuCelsius {
-                        Text(String(format: "· %.0f °C", c)).monospacedDigit()
-                            .foregroundStyle(perf.thermalState.rawValue >= 2 ? Color.red : (perf.thermalState == .fair ? Color.orange : Color.secondary))
-                    }
-                    Image(systemName: "chevron.down").font(.caption2).foregroundStyle(.secondary)
-                }
-                .contentShape(Rectangle())
+                // The full pill where there is room, else without the line and the figures.
+                ViewThatFits(in: .horizontal) { label(full: true); label(full: false) }.contentShape(Rectangle())
             }
             .buttonStyle(.plain).font(.callout)
-            .help(s.reasons.first ?? L("Memory, swap and load of this Mac", "Speicher, Swap und Last dieses Macs"))
-            .accessibilityLabel(lvl?.text ?? PerfMonitor.outdatedText)
+            .help(help)
+            .accessibilityLabel(PerfPillText.title(perf.health, perf.status))
+            .accessibilityValue(spoken)
             .popover(isPresented: $open, arrowEdge: .bottom) { PerfPanel().frame(width: 460) }
             .padding(.trailing, 8)
+        }
+    }
+
+    private var loadTrend: PerfTrend? { PerfTrend.of(perf.recent, now: Date(), least: 0.15) { $0.lpc } }
+    private var swapTrend: PerfTrend? { PerfTrend.of(perf.recent, now: Date(), least: 0.25) { $0.swap.map { Double($0) / 1024 } } }
+
+    private var help: String {
+        if let why = perf.health.reason { return why }
+        return perf.status?.reasons.first ?? L("Memory pressure, swap and load of this Mac", "Speicherdruck, Swap und Last dieses Macs")
+    }
+
+    /// The figures and arrows as words.
+    private var spoken: String {
+        guard perf.health.known != nil, let s = perf.status else { return perf.health.reason ?? "" }
+        var parts = [L("load ", "Last ") + decimal(s.load.one)]
+        if let t = loadTrend { parts[0] += " " + t.text }
+        if let p = PerfPillText.pressure(s) { parts.append(p) }
+        parts.append(L("swap ", "Swap ") + PerfText.gb(s.swap.usedMB))
+        if let t = swapTrend { parts[parts.count - 1] += " " + t.text }
+        return parts.joined(separator: ", ")
+    }
+
+    @ViewBuilder private func label(full: Bool) -> some View {
+        let h = perf.health
+        HStack(spacing: 5) {
+            Image(nsImage: PerfShape.image(h))
+            Text(PerfPillText.title(h, perf.status)).lineLimit(1).fixedSize().foregroundStyle(h.known == .yellow || h.known == .red ? Color.primary : Color.secondary)
+            if full, let s = perf.status, h.known != nil {
+                if perf.recent.count >= 2 {
+                    PerfSparkline(points: perf.recent, to: Date(), limit: s.limits?.maxLoadPerCore ?? 1)
+                        .stroke(.secondary, style: StrokeStyle(lineWidth: 1, lineJoin: .round)).frame(width: 36, height: 12)
+                }
+                HStack(spacing: 2) {
+                    Text(L("load ", "Last ") + decimal(s.load.one))
+                    if let t = loadTrend { Image(systemName: t.symbol) }
+                    if let p = PerfPillText.pressure(s) { Text("· " + p) }
+                    if let t = swapTrend, t != .flat { Text(L("· swap", "· Swap")); Image(systemName: t.symbol) }
+                }
+                .font(.caption).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                if let c = perf.cpuCelsius {
+                    Text(String(format: "· %.0f °C", c)).monospacedDigit().fixedSize()
+                        .foregroundStyle(perf.thermalState.rawValue >= 2 ? Color.red : (perf.thermalState == .fair ? Color.orange : Color.secondary))
+                }
+                TimelineView(.periodic(from: .now, by: 20)) { t in
+                    Text("· " + PerfPillText.age(s.time, now: t.date)).font(.caption).foregroundStyle(.secondary).fixedSize()
+                }
+            }
+            Image(systemName: "chevron.down").font(.caption2).foregroundStyle(.secondary)
         }
     }
 }
@@ -412,22 +456,22 @@ struct PerfPanel: View {
     @State private var contentHeight: CGFloat = 400
 
     var body: some View {
-        // As tall as its content; on a small screen it scrolls instead of running off it.
-        ScrollView {
-            content.onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { contentHeight = $0 }
+        VStack(alignment: .leading, spacing: 0) {
+            // The level and the reason stay in view while the rest scrolls.
+            PerfHeadline(perf: perf).padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 8)
+            Divider()
+            // As tall as its content; on a small screen it scrolls instead of running off it.
+            ScrollView {
+                content.onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { contentHeight = $0 }
+            }
+            .frame(height: min(contentHeight, max(340, (NSScreen.main?.visibleFrame.height ?? 900) - 140)))
         }
-        .frame(height: min(contentHeight, max(400, (NSScreen.main?.visibleFrame.height ?? 900) - 80)))
         .task { await perf.refreshRuns(force: true); await perf.refreshDocker(force: true) }
     }
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let s = perf.status {
-                HStack(spacing: 6) {
-                    Image(nsImage: perf.level.map(PerfMonitor.dot) ?? PerfMonitor.greyDot())
-                    Text(perf.level?.text ?? PerfMonitor.outdatedText).font(.headline)
-                }
-                if !s.reasons.isEmpty { Text(s.reasons.joined(separator: " · ")).font(.callout).foregroundStyle(.secondary) }
                 PerfGauges(s: s)
                 Text(L("Load \(decimal(s.load.one)) on \(s.load.cores) cores · swap \(PerfText.gb(s.swap.usedMB)) · \(s.claudeSessions) Claude Code sessions · \(s.checks.running) heavy checks (cap \(s.checks.cap))",
                        "Last \(decimal(s.load.one)) auf \(s.load.cores) Kernen · Swap \(PerfText.gb(s.swap.usedMB)) · \(s.claudeSessions) Claude-Code-Sitzungen · \(s.checks.running) schwere Checks (Grenze \(s.checks.cap))"))
@@ -487,5 +531,26 @@ struct PerfPanel: View {
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .padding(14)
+    }
+}
+
+/// The first row of the panel and of the window: the level as shape and text, its reason, and how old it is.
+struct PerfHeadline: View {
+    @ObservedObject var perf: PerfMonitor
+    var body: some View {
+        let h = perf.health, why = h.reason ?? (perf.status?.reasons ?? []).joined(separator: " · ")
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Image(nsImage: PerfShape.image(h))
+                Text(PerfPillText.title(h, perf.status)).font(.headline)
+                Spacer()
+                if let s = perf.status {
+                    TimelineView(.periodic(from: .now, by: 20)) { t in
+                        Text(L("measured ", "gemessen ") + PerfPillText.age(s.time, now: t.date)).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            if !why.isEmpty { Text(why).font(.callout).foregroundStyle(.secondary).lineLimit(3).fixedSize(horizontal: false, vertical: true).help(why) }
+        }
     }
 }
