@@ -6,6 +6,13 @@ import AppKit
 import UniformTypeIdentifiers
 
 enum CardCuts {
+    /// `deploys changelog <project> --json`: what is merged and not live yet, by kind of change.
+    struct Waiting: Decodable {
+        struct Group: Decodable { struct Item: Decodable { let text: String }; let items: [Item] }
+        let groups: [Group]
+        var points: [String] { Array(groups.flatMap(\.items).map(\.text).prefix(10)) }
+    }
+
     /// The newest section of a changelog that has bullets: its heading and at most ten of them.
     static func changelog(_ text: String) -> (heading: String, points: [String])? {
         var heading = "", points: [String] = []
@@ -87,7 +94,8 @@ private struct VideoMakeSheet: View {
     let show: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var portrait = false
-    @State private var projects: [(name: String, changelog: URL)]?
+    /// Every project the app lists, with the CHANGELOG.md of its folder on this Mac when there is one.
+    @State private var projects: [(name: String, changelog: URL?)]?
     @State private var chosen = 0
     @State private var file: URL?
     @State private var before = ""
@@ -125,16 +133,15 @@ private struct VideoMakeSheet: View {
                 if let file { Text(Demo.mask(file.lastPathComponent)).tag(-1) }
             }
         } else {
-            Text(projects == nil ? L("Looking for changelogs …", "Suche Changelogs …")
-                 : file.map { Demo.mask($0.lastPathComponent) } ?? L("No project with a CHANGELOG.md in a folder on this Mac.", "Kein Projekt mit einer CHANGELOG.md in einem Ordner auf diesem Mac."))
+            Text(projects == nil ? L("Looking for projects …", "Suche Projekte …")
+                 : file.map { Demo.mask($0.lastPathComponent) } ?? L("The app lists no project.", "Die App führt kein Projekt."))
                 .foregroundStyle(.secondary)
                 .task {
                     await LocalCheckouts.shared.loadIfOld()
                     let origins = LocalCheckouts.shared.origins
-                    projects = (Store.current?.allItems ?? []).compactMap { item in
-                        guard let folder = LocalCheckout.path(for: item.repo, in: origins) else { return nil }
-                        let u = URL(fileURLWithPath: folder).appendingPathComponent("CHANGELOG.md")
-                        return FileManager.default.fileExists(atPath: u.path) ? (item.name, u) : nil
+                    projects = (Store.current?.allItems ?? []).map { item in
+                        let u = LocalCheckout.path(for: item.repo, in: origins).map { URL(fileURLWithPath: $0).appendingPathComponent("CHANGELOG.md") }
+                        return (item.name, u.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil })
                     }
                 }
         }
@@ -173,11 +180,18 @@ private struct VideoMakeSheet: View {
         switch what {
         case .news:
             let from = file ?? projects.flatMap { $0.indices.contains(chosen) ? $0[chosen].changelog : nil }
-            guard let from, let text = try? String(contentsOf: from, encoding: .utf8), let found = CardCuts.changelog(text) else {
-                error = L("No section with points found. Choose a changelog with “## ” headings and “- ” points.", "Kein Abschnitt mit Punkten gefunden. Wähle ein Changelog mit „## “-Überschriften und „- “-Punkten."); return
+            let name = file.map { $0.deletingLastPathComponent().lastPathComponent } ?? projects.flatMap { $0.indices.contains(chosen) ? $0[chosen].name : nil }
+            guard let name else { error = L("Choose a project or a changelog file.", "Wähle ein Projekt oder eine Changelog-Datei."); return }
+            var found = from.flatMap { try? String(contentsOf: $0, encoding: .utf8) }.flatMap(CardCuts.changelog)
+            // No CHANGELOG.md: what waits to go live, from the commit titles.
+            if found == nil, file == nil, let w = try? await Tool.json(["changelog", name, "--json"], as: CardCuts.Waiting.self, timeout: 60), !w.points.isEmpty {
+                found = (L("Coming next", "Als Nächstes"), w.points)
             }
-            let name = file == nil ? projects![chosen].name : from.deletingLastPathComponent().lastPathComponent
-            cards = CardCuts.news(Demo.mask(name), found.heading, found.points)
+            guard let found else {
+                error = L("No points found: nothing waits to go live, and there is no changelog with “## ” headings and “- ” points.",
+                          "Keine Punkte gefunden: nichts wartet aufs Live-Gehen, und es gibt kein Changelog mit „## “-Überschriften und „- “-Punkten."); return
+            }
+            cards = CardCuts.news(Demo.mask(name), found.heading, found.points.map { Demo.on ? "…" : $0 })
         case .week:
             let d = WeekDigest.make(Journal.load(limit: 5000))
             guard !d.isEmpty else { error = L("No deploys in the last seven days.", "Keine Deploys in den letzten sieben Tagen."); return }

@@ -82,6 +82,12 @@ private struct CardView: View {
         }
     }
 
+    private func coloured(_ line: String) -> AttributedString {
+        CardCode.pieces(line).reduce(into: AttributedString()) { out, piece in
+            var part = AttributedString(piece.0); part.foregroundColor = colour(piece.1); out += part
+        }
+    }
+
     var body: some View {
         ZStack {
             back
@@ -113,8 +119,7 @@ private struct CardView: View {
                 if !card.title.isEmpty { Text(card.title).font(.system(size: 52 * unit, weight: .semibold)).foregroundStyle(ink.opacity(0.7)) }
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                        CardCode.pieces(line.isEmpty ? " " : line).reduce(Text("")) { $0 + Text($1.0).foregroundColor(colour($1.1)) }
-                            .lineLimit(1)
+                        Text(coloured(line.isEmpty ? " " : line)).lineLimit(1)
                     }
                 }.font(.system(size: point, design: .monospaced))
             }.frame(maxWidth: .infinity, alignment: .leading)

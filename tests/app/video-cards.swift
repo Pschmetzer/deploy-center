@@ -43,6 +43,8 @@ import AVFoundation
     let found = CardCuts.changelog(log)
     expect("cards: the newest section with points", [found?.heading ?? ""] + (found?.points ?? []), ["1.2.0 - 2026-01-02", "New thing with code, on two lines", "more"])
     expect("cards: no points, no video", CardCuts.changelog("## 1.0\ntext") == nil, true)
+    let waiting = try? JSONDecoder().decode(CardCuts.Waiting.self, from: Data(#"{"project":"shop","groups":[{"title":"Features","items":[{"text":"cart","sha":"1"}]},{"title":"Fixes","items":[{"text":"tax"}]}],"bots":[]}"#.utf8))
+    expect("cards: the points of what waits", waiting?.points ?? [], ["cart", "tax"])
     let news = CardCuts.news("shop", "1.2.0", ["a", "b"])
     expect("cards: title, a card per point, end", news.map(\.kind), [.title, .text, .text, .title])
     expect("cards: the week without rollbacks", CardCuts.week(deploys: 3, failed: 1, rollbacks: 0, busiest: nil, projects: []).count, 4)
@@ -123,6 +125,12 @@ private func solidPicture(_ u: URL, _ colour: NSColor) {
         // Sliding, the covered middle of the first clip moves left and is soon off the screen.
         for (t, x) in kind == .slide ? [(0.7, 0.375), (0.9, 0.125)] : [(0.7, 0.5), (0.9, 0.5), (1.1, 0.5), (1.3, 0.5)] { reds.append(await coverPixel(out, at: t, x, 0.5)[0]) }
         expect("cover: covered through a \(kind)", reds.allSatisfy { $0 == 0 }, true)
+        // The clip coming in, before the boundary: covered there too.
+        p.setCovers("blue.png", [middle])
+        await render()
+        let coming = await coverPixel(out, at: 0.95, kind == .slide ? 0.9 : 0.5, 0.5)
+        expect("cover: the incoming clip of a \(kind)", coming.last, 0)
+        p.setCovers("blue.png", [])
     }
     // The same file as a copy and over the video.
     p.setTransition(p.cuts[1].uid, out: false, nil, seconds: 0)

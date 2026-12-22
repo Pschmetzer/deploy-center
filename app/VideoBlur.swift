@@ -42,8 +42,8 @@ enum CoverMath {
         return CGRect(x: r.minX / size.width, y: r.minY / size.height, width: r.width / size.width, height: r.height / size.height)
     }
     /// `image` (Core Image, from the bottom) with the rectangles filled.
-    static func cover(_ image: CIImage, _ rects: [CGRect]) -> CIImage {
-        let e = image.extent
+    /// `e` is the extent of the file's picture, which the fractions count in.
+    static func cover(_ image: CIImage, _ rects: [CGRect], of e: CGRect) -> CIImage {
         return rects.reduce(image) { out, r in
             let box = CGRect(x: e.minX + r.minX * e.width, y: e.minY + (1 - r.maxY) * e.height, width: r.width * e.width, height: r.height * e.height).integral.intersection(e)
             return box.isEmpty ? out : CIImage(color: CIColor(red: 0.08, green: 0.08, blue: 0.09)).cropped(to: box).composited(over: out)
