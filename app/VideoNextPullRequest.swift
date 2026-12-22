@@ -118,7 +118,7 @@ struct PullVideoSheet: View {
         .padding(16).frame(width: 460)
         .task {
             projects = (Store.current?.allItems ?? []).compactMap { item in
-                guard let repo = item.repo, repo.contains("/") else { return nil }
+                guard let repo = item.repo.flatMap(RepoLink.normalize) else { return nil }
                 return (item.name, repo)
             }
         }
