@@ -236,7 +236,7 @@ tl_remove() {  # <project>
   local rec u h
   rec="$(tl_rec "$1")"; [ -n "$rec" ] || die "$1 has no test account made by Deploy Center. Nothing removed."
   u="$(jq -r .user <<<"$rec")"; h="$(jq -r .host <<<"$rec")"
-  tl_kc_del "$h" "$u"
+  tl_kc_del "$h" "$u" || true   # already gone from the keychain (a lost entry): still drop the record
   jq -c --arg p "$1" 'map(select(.project != $p))' "$(tl_file)" | atomic_write "$(tl_file)"; chmod 600 "$(tl_file)" 2>/dev/null || true
   echo "$1: the keychain item of $u is deleted. The account in the app itself stays: remove it there."
 }

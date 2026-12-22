@@ -151,4 +151,11 @@ has "create: nothing to make" "$(t create web)" "nothing to make"
 has "show: no-login" "$(t show web)" "State:    no-login"
 has "all: web skipped as no-login" "$(t create --all)" "web: skipped (no-login"
 expect "no-login: nothing made" "$(ls "$KC" | grep -c web)" "0"
+# a lost entry: the record is there, the password is gone from the keychain
+clear_kc
+expect "lost: state" "$(state shop)" "lost"
+has "lost: create says what to do" "$(t create shop)" "remove it and create it again"
+has "lost: --all skips it with the reason" "$(t create --all)" "shop: skipped (lost"
+has "lost: remove clears the record" "$(t remove shop)" "deleted"
+expect "lost: after remove the account is made again" "$(t create shop >/dev/null; state shop)" "ready"
 [ "$fails" = 0 ]
