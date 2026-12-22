@@ -70,8 +70,8 @@ import AVFoundation
     expectSame("cover: finds mail, key, phone, domain", kinds, ["domain", "key", "mail", "phone"])
     expectSame("cover: plain words are left", CoverMath.secrets("Deploy the newest version today").count, 0)
     var read: [CoverMath.Found] = []
-    CoverMath.merge(&read, kind: "mail", text: "a@x.de", rect: CGRect(x: 0, y: 0, width: 0.2, height: 0.1), at: 1)
-    CoverMath.merge(&read, kind: "mail", text: "a@x.de", rect: CGRect(x: 0, y: 0.5, width: 0.2, height: 0.1), at: 3)
+    CoverMath.merge(&read, kind: "mail", text: "a@example.com", rect: CGRect(x: 0, y: 0, width: 0.2, height: 0.1), at: 1)
+    CoverMath.merge(&read, kind: "mail", text: "a@example.com", rect: CGRect(x: 0, y: 0.5, width: 0.2, height: 0.1), at: 3)
     expectSame("cover: the same text grows over place and time", [read.count == 1, read[0].first == 1, read[0].last == 3, read[0].rect.height > 0.5], [true, true, true, true])
     // A cut of a project.
     step { p.assign("vercel/shop") }
