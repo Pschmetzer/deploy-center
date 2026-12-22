@@ -45,4 +45,9 @@ import Foundation
     expect("fps: else 30", FrameRate.effective(chosen: nil, first: nil), 30)
     expect("fps: nonsense in the file is skipped", FrameRate.effective(chosen: 0, first: 25), 25)
     expect("fps: a picture's length", [24.0, 29.97, 23.976, 30].map { let d = FrameRate.duration($0); return "\(d.value)/\(d.scale)" }, ["1/24", "1001/30000", "1001/24000", "1/30"])
+
+    expect("queue: the first waiting one", ExportQueueRules.next(forced: [false, false], busy: false), 0)
+    expect("queue: all wait while the Mac is very busy", ExportQueueRules.next(forced: [false, false], busy: true), nil)
+    expect("queue: unless told to start", ExportQueueRules.next(forced: [false, true], busy: true), 1)
+    expect("queue: empty", ExportQueueRules.next(forced: [], busy: false), nil)
 }

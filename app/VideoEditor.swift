@@ -44,10 +44,9 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     @Published private(set) var readable = false
     /// Counts up with every change of the cut; the window rebuilds the preview for it.
     @Published private(set) var version = 0
-    /// The running export (VideoExport.swift): how far, since when, its task for Cancel; and the last file written.
+    /// An export (VideoExport.swift): how far, since when; and the last file written.
     @Published var progress: Double?
     var exportStart = Date()
-    var exportTask: Task<Void, Never>?
     var exported: URL?
     /// The editor's window, for the export panel.
     weak var window: NSWindow?
@@ -721,6 +720,7 @@ private struct VideoStartView: View {
                 }
             }
         }
+        .safeAreaInset(edge: .bottom) { ExportQueueView() }
         .padding(20).frame(minWidth: 520, minHeight: 360)
         .onAppear { recent = VideoProject.recent() }
     }

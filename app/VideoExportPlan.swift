@@ -168,3 +168,11 @@ enum FrameRate {
         return (1, Int32(whole))
     }
 }
+
+enum ExportQueueRules {
+    /// Which of the waiting exports starts now; `forced` are those the person told to start. nil: all wait, the Mac is very busy.
+    static func next(forced: [Bool], busy: Bool) -> Int? {
+        if let i = forced.firstIndex(of: true) { return i }
+        return busy || forced.isEmpty ? nil : 0
+    }
+}

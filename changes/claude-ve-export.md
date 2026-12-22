@@ -1,5 +1,2 @@
-- Video editor: an Export menu writes the cut as MP4, its sound as M4A, the current picture as PNG or up to 15 seconds as a small GIF.
-- Video editor: mark a range with I and O, see it on the timeline, play it in a loop and export only that part.
-- Video editor: export presets for Reels, TikTok, Shorts, YouTube and a website set frame and quality, and warn when the cut is too long for the place.
-- Video editor: export the same cut in portrait, landscape and square in one go, with one progress bar.
-- Video editor: the frame rate is that of the first clip, or 24, 25, 30, 50 or 60 (Export menu), instead of always 30.
+- Video editor: Export menu (MP4, M4A, PNG, GIF), a range set with I and O, presets for Reels, TikTok, Shorts, YouTube and websites, several formats in one go.
+- Video editor: exports queue and wait while the Mac is very busy; the frame rate is the first clip's or one you pick.

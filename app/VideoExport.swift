@@ -106,30 +106,40 @@ extension VideoProject {
     }
     private func start(_ kind: ExportKind, _ out: URL, _ choice: ExportChoice, at moment: Double) {
         guard let files = outputs(kind, out, choice) else { return }
+        let targets = files.map(\.file)
+        guard !VideoExportQueue.shared.writes(targets) else {
+            note = L("An export to this file is already waiting.", "Ein Export in diese Datei wartet bereits."); return
+        }
+        // A picture is there at once: it does not queue.
+        if kind == .picture {
+            Task { Self.report(await writePicture(to: out, at: moment), targets, to: self) }
+            return
+        }
         let q = choice.quality
-        let names = files.map(\.file.lastPathComponent).joined(separator: ", ")
         // A preset's quality is not the person's own choice for next time.
         if kind == .video, choice.preset == .free { UserDefaults.standard.set(q.rawValue, forKey: VideoQuality.key) }
-        exportTask = Task {
-            let end = switch kind {
-            case .video: await writeVideos(files, q)
-            case .sound: await writeSound(to: out)
-            case .picture: await writePicture(to: out, at: moment)
-            case .gif: await writeGif(to: out)
-            }
-            exportTask = nil
-            switch end {
-            case .cancelled: note = L("Export cancelled.", "Export abgebrochen.")
-            case .done:
-                note = L("Exported: ", "Exportiert: ") + names
-                exported = files.last?.file
-                // Finder comes to the front only when the person is still here.
-                if NSApp.isActive { NSWorkspace.shared.activateFileViewerSelecting([out]) }
-                else { Notify.remind(L("Export is ready", "Export ist fertig"), names, id: "video-export") }
-            case .failed(let why):
-                note = L("Export failed: ", "Export fehlgeschlagen: ") + why
-                if !NSApp.isActive { Notify.remind(L("Video export failed", "Video-Export fehlgeschlagen"), out.lastPathComponent, id: "video-export") }
-            }
+        VideoExportQueue.shared.add(VideoExportJob(files: targets, origin: self) { copy -> ExportEnd in
+            if kind == .video { return await copy.writeVideos(files, q) }
+            await copy.rebuild()
+            if Task.isCancelled { return .cancelled }
+            return kind == .sound ? await copy.writeSound(to: out) : await copy.writeGif(to: out)
+        })
+    }
+
+    /// Says how an export ended: in the editor that asked, if it is still open, and as a notification.
+    static func report(_ end: ExportEnd, _ files: [URL], to p: VideoProject?) {
+        let names = files.map(\.lastPathComponent).joined(separator: ", ")
+        switch end {
+        case .cancelled: p?.note = L("Export cancelled.", "Export abgebrochen.")
+        case .done:
+            p?.note = L("Exported: ", "Exportiert: ") + names
+            p?.exported = files.last
+            // Finder comes to the front only when the person is still here.
+            if NSApp.isActive { NSWorkspace.shared.activateFileViewerSelecting(files) }
+            else { Notify.remind(L("Export is ready", "Export ist fertig"), names, id: "video-export") }
+        case .failed(let why):
+            p?.note = L("Export failed: ", "Export fehlgeschlagen: ") + why
+            if !NSApp.isActive || p == nil { Notify.remind(L("Video export failed", "Video-Export fehlgeschlagen"), names, id: "video-export") }
         }
     }
 
@@ -189,12 +199,12 @@ struct ExportMenu: View {
     @ObservedObject var p: VideoProject
     var body: some View {
         Menu(L("Export", "Exportieren")) {
-            ForEach(ExportKind.allCases, id: \.self) { kind in Button(kind.menuName) { p.export(kind) }.disabled(p.exportTask != nil || !p.ready) }
+            ForEach(ExportKind.allCases, id: \.self) { kind in Button(kind.menuName) { p.export(kind) }.disabled(!p.ready) }
             Divider()
             Picker(L("Frame rate", "Bildrate"), selection: Binding(get: { p.frameRate ?? 0 }, set: { p.frameRate = $0 == 0 ? nil : $0 })) {
                 Text(L("Like the first clip", "Wie der erste Clip")).tag(0.0)
-                ForEach(FrameRate.choices, id: \.self) { Text("\(Int($0)) fps").tag($0) }
-                if let r = p.frameRate, !FrameRate.choices.contains(r) { Text("\(r.formatted()) fps").tag(r) }
+                ForEach(FrameRate.choices, id: \.self) { Text(L("\(Int($0)) fps", "\(Int($0)) fps")).tag($0) }
+                if let r = p.frameRate, !FrameRate.choices.contains(r) { Text(L("\(r.formatted()) fps", "\(r.formatted()) fps")).tag(r) }
             }
             Button(L("Range starts here (I)", "Bereich beginnt hier (I)")) { p.mark(start: true) }
             Button(L("Range ends here (O)", "Bereich endet hier (O)")) { p.mark(start: false) }
@@ -203,19 +213,12 @@ struct ExportMenu: View {
     }
 }
 
-/// The bar under the editor while an export runs, and the way to the file after it.
+/// The bar under the editor: the exports that run or wait, and the way to the file after one.
 struct ExportBar: View {
     @ObservedObject var p: VideoProject
     var body: some View {
-        if let f = p.progress {
-            HStack {
-                ProgressView(value: min(1, max(0, f))).accessibilityLabel(L("Export", "Export"))
-                Text([f.formatted(.percent.precision(.fractionLength(0))), VideoProject.timeLeft(fraction: f, elapsed: Date().timeIntervalSince(p.exportStart))].compactMap { $0 }.joined(separator: " · "))
-                    .monospacedDigit().foregroundStyle(.secondary).frame(width: 190, alignment: .leading)
-                Button(L("Cancel export", "Export abbrechen")) { p.exportTask?.cancel() }
-            }
-            .font(.callout).padding(8)
-        } else if !p.note.isEmpty {
+        ExportQueueView()
+        if !p.note.isEmpty {
             HStack {
                 Text(p.note).foregroundStyle(.secondary)
                 if let u = p.exported { Button(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([u]) }.buttonStyle(.link) }
