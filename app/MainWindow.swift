@@ -1784,7 +1784,7 @@ struct ContentView: View {
                     .keyboardShortcut("l", modifiers: .command)
                     .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
                 Button(L("Pin or unpin the highlighted row", "Hervorgehobene Zeile anheften oder lösen")) { keyPin() }
-                    .keyboardShortcut("p", modifiers: [.command, .option])
+                    .keyboardShortcut("p", modifiers: [.command, .option, .shift])   // ⌥⌘P opens the performance window
                     .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
                 Button(L("Note of the highlighted row", "Notiz der hervorgehobenen Zeile")) { keyNote() }
                     .keyboardShortcut("n", modifiers: [.command, .option])
