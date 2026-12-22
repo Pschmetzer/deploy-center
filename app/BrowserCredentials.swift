@@ -93,7 +93,8 @@ enum BrowserCredentials {
               let json = String(data: data, encoding: .utf8) else { return nil }
         return """
         (function(a){var host=a[0],user=a[1],pass=a[2];
-        if(location.protocol!=='https:'||location.hostname.toLowerCase()!==host)return 'host';
+        var local=/^(localhost|127\\.0\\.0\\.1|[a-z0-9.-]+\\.(localhost|test))$/.test(host);
+        if(!(location.protocol==='https:'||(local&&location.protocol==='http:'))||location.hostname.toLowerCase()!==host)return 'host';
         function vis(e){var r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden'}
         function set(e,v){var d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');d.set.call(e,v);
         e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}

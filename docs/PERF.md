@@ -457,13 +457,21 @@ What the gate holds back by day and only this Mac can run (Xcode builds, the ful
 
 ## The app
 
-The menu bar icon gets a green, yellow or red dot, and the menu shows the reason, the three biggest groups, the
+The menu bar icon gets a green dot, a yellow triangle or a red square, so the level can be read without its colour; a
+grey ring means there is no level now, and the menu says why (nothing measured yet, the last reading is over 3 minutes
+old, or it names no level). Settings → General can show the load per core as a number instead. The menu shows the reason, the three biggest groups, the
 number of Claude Code sessions and heavy checks, and whether a heavy check may start now. Settings → General →
 "Show how full the Mac is" turns it off. Under "Docker" each running stack has a Stop item and each stack the guard
 stopped has a Wake item; under "Processes" the hung, orphaned and unused trees come first, then the biggest others, each
 with class, run time, memory and a Stop item. Nothing happens without that click.
 
-The panel behind "Mac: …" in the main window shows four gauges (memory in use, load per core, swap, free disk),
+The pill "Mac: …" in the main window names the level and, while the Mac is busy, what weighs most (the heaviest check, or
+the biggest process under memory pressure), with the peak load of the last 30 minutes as a small line, the load, the
+memory pressure as macOS judges it, and the age of the reading. The arrows compare the last 5 minutes with the 20 before:
+load counts from 0.15 per core, swap from 0.25 GB, both from a fifth. In demo mode only the names of common tools are
+shown as they are.
+
+The panel behind it keeps the level and the reason at the top and shows four gauges (memory in use, load per core, swap, free disk),
 coloured by the guard's own limits (`maxLoadPerCore`, `redLoadPerCore`, `maxSwapUsedMB` in perf.json, `minFreeGB` in
 disk.json), the last 60 minutes as small charts with the limits as dashed lines, and the biggest consumers as bars.
 The history comes from the agent: one line a minute in `perf/history.jsonl` in the config folder, the last 24 hours
@@ -481,6 +489,20 @@ core), `pk` (`l`, `s`: peak load per core and swap MB), `swap`, `free` (lowest),
 Where nothing was measured the charts, the strip and the sums have a hole, and a sensor that gave nothing is left out,
 never drawn as 0.
 
+Lines over the charts mark deploys, speed rounds and started sessions, when the gate was closed for 3 minutes or more
+(not over days), what the guard ended, what was paused or quit, stopped Docker stacks (from `perf/clean.log` and
+`perf/relief-history.json`) and the last restart of the Mac; the legend counts them. The time the load brake was paused
+by hand is hatched (the last pause; older ones leave no trace). A click on a spike shows what ran then: the level, load,
+swap, pressure, checks, gate, sessions, the biggest processes and groups, and what happened within 5 minutes of it. The
+click takes the highest value close by; another click closes it.
+
+VoiceOver reads each chart's highest value, the limit and the gaps, and plays it as an audio graph.
+
+While heavy commands wait at the gate, the panel and the window list them: the place in the line, how long they have
+waited, why the gate is closed, and about how long it still takes, judged by how long it was closed in the last 24 hours.
+The command is shown up to its first option, path or assignment; a wait started by the Claude Code hook does not know it.
+When the agent is older than the app (its lines have no `adm`), the panel says so and how to update it.
+
 ### The performance window
 
 ⌥⌘P (or the window button in the panel) opens the same charts in large, with: tiles for today (minutes yellow and red,
@@ -489,6 +511,12 @@ deploys, session starts, a restart), the memory of the groups as a stacked area,
 mean minutes yellow and red), and a table of every line with a filter. "Compare with" draws yesterday or the same
 weekday of last week as a pale line; it needs `perf/hourly.jsonl`. Export writes every line of the chosen range as CSV
 or JSON; a missing sensor is an empty field or a missing key.
+
+"Replay a file …" in the window shows a `history.jsonl`, also one from another Mac, as if its time were now: in the pill,
+the menu, the panel and the window, with a slider and a play button (a minute of the file every half second). Process
+names that are not common tools are always replaced by demo mode's stand-ins. Only what is shown changes: whatever acts
+on its own keeps reading the real figures, and the buttons that stop something are hidden until "End replay". The file
+holds no reasons, deploys or sessions, so those stay empty; the limits are this Mac's.
 
 ### Relieve the Mac
 
@@ -514,7 +542,9 @@ minutes at the latest, and all when Deploy Center quits or starts again after a 
 30 minutes too, when the app is not running (`perf/relief-paused.json`, only the same process by its start time); the
 cleanup passes leave paused processes alone. `deploys perf resume` lists them, `--yes` resumes them now. A small
 history (`perf/relief-history.json`, the last 50, on this Mac only) shows what was paused or quit, when, and the load
-and free memory 3 minutes later from `perf/history.jsonl`.
+and free memory 3 minutes later from `perf/history.jsonl`. The card itself measures again 30 seconds after a click and
+shows load and free memory before and after. The "Never suggest" list shows since when an app is on it, takes a reason,
+and asks after 30 days whether it is still needed (`perf/relief-never.json`); an app never leaves the list on its own.
 
 ## Reports from the history
 

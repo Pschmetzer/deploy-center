@@ -50,11 +50,10 @@ enum TimelineMath {
         let head = String(format: "%d:%02d", all / u / 60, all / u % 60)
         return digits == 0 ? head : head + String(format: ".%0\(digits)d", all % u)
     }
-    /// Where a clip lands when its middle is let go at `middle`: the number of other clips lying before it.
-    static func slot(_ middle: Double, others: [Double]) -> Int {
-        var t = 0.0, n = 0
-        for len in others { if middle > t + len / 2 { n += 1 }; t += len }
-        return n
+    /// Where a clip lands when its middle is let go at `middle`: the number of other clips whose middle it has passed.
+    /// `others` are (start, length) of the other clips on the timeline as drawn, the dragged clip still in place.
+    static func slot(_ middle: Double, others: [(start: Double, length: Double)]) -> Int {
+        others.filter { middle > $0.start + $0.length / 2 }.count
     }
 }
 
@@ -133,7 +132,7 @@ struct VideoTimeline: View {
                     .opacity(mine?.part == .body ? 0.75 : 1).zIndex(mine == nil ? 0 : 1)
             }
             if let d = drag, d.part == .body, let c = all.first(where: { $0.uid == d.uid }) {
-                let others = all.filter { $0.uid != d.uid }.map(\.length)
+                let others = all.filter { $0.uid != d.uid }.map { (start: st[$0.uid] ?? 0, length: $0.length) }
                 let n = TimelineMath.slot((st[d.uid] ?? 0) + c.length / 2 + d.dx / pps, others: others)
                 let own = all.firstIndex { $0.uid == d.uid } ?? 0
                 // The gap the clip goes into, on the timeline as it is drawn now (the clip still counted in).
@@ -189,7 +188,7 @@ struct VideoTimeline: View {
                 let by = v.translation.width / pps
                 if part != .body { p.trim(c.uid, start: part == .start, by: by); return }
                 let all = p.cuts.filter(\.primary)
-                p.move(c.uid, to: TimelineMath.slot((p.starts()[c.uid] ?? 0) + c.length / 2 + by, others: all.filter { $0.uid != c.uid }.map(\.length)))
+                p.move(c.uid, to: TimelineMath.slot((p.starts()[c.uid] ?? 0) + c.length / 2 + by, others: all.filter { $0.uid != c.uid }.map { (start: p.starts()[$0.uid] ?? 0, length: $0.length) }))
             }
     }
 

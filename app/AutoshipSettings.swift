@@ -218,12 +218,13 @@ struct AutoshipSettings: View {
     @State private var dryRows: [AutoshipDryRow] = []
     @ObservedObject var store: Store
     @AppStorage("demoMode") private var demoMode = false
-    @State private var config = AutoshipConfig.load()
-    @State private var saved = AutoshipConfig.load()
-    @State private var patternText = AutoshipConfig.load().patterns.joined(separator: "\n")
+    // Read from the file when the pane appears (.task below), not on every init of the view.
+    @State private var config = AutoshipConfig()
+    @State private var saved = AutoshipConfig()
+    @State private var patternText = ""
     @State private var status: AutoshipStatus?
     @State private var readError: String?
-    @State private var fileBad = AutoshipConfig.fileUnreadable
+    @State private var fileBad = false
     @State private var saveError: String?
     @State private var message: String?
     @State private var failed = false
@@ -374,6 +375,7 @@ struct AutoshipSettings: View {
         }
         .task {
             // Changed by hand or by the CLI while Settings was closed: read again, unless edits wait to be saved.
+            fileBad = AutoshipConfig.fileUnreadable
             if !dirty { let fresh = AutoshipConfig.load(); config = fresh; saved = fresh; patternText = fresh.patterns.joined(separator: "\n") }
             await reload()
         }

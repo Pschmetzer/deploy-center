@@ -82,8 +82,9 @@ nt_plan() {
 nt_apply() {
   jq -c --argjson plan "$1" --arg text "$2" --arg model "$3" --arg bid "$NT_BLOCK" '
     .blocks = ([.blocks[] | select(.id != $bid)] + [{id:$bid, name:"Nightly full test", text:$text}])
-    | (reduce (.tasks[] | select(.id | startswith("nt-"))) as $t ({}; .[$t.id] = $t)) as $old
-    | .tasks = ([.tasks[] | select(.id | startswith("nt-") | not)]
+    | def mine: (.id | startswith("nt-")) and ((.blocks // []) == [$bid]);   # generated here: it uses this block
+    (reduce (.tasks[] | select(mine)) as $t ({}; .[$t.id] = $t)) as $old
+    | .tasks = ([.tasks[] | select(mine | not)]
         + [$plan[] | . as $p | ($old[$p.id] // {on:false, model:$model}) as $o
            | {id:$p.id, repo:$p.repo, name:"Nightly full test: \($p.branch)", blocks:[$bid],
               schedule:{kind:"daily", at:$p.at, days:[1,2,3,4,5,6,7]}, model:($o.model // $model), on:($o.on // false)}
@@ -91,7 +92,10 @@ nt_apply() {
 }
 
 nt_sync() {  # nt_sync <model>: under the tasks lock (the caller takes it)
-  local plan; plan="$(nt_repos | nt_plan "$(nt_window)" "$1")"
+  local plan repos
+  # A provider that could not be read would make its repos look gone, and their tasks (on/off, account) would be removed.
+  repos="$(NG_STRICT=1 nt_repos)" || die "nightly-tests sync: a platform could not be read, so the list of repos is incomplete; nothing was changed."
+  plan="$(printf '%s\n' "$repos" | nt_plan "$(nt_window)" "$1")"
   tasks_conf | nt_apply "$plan" "$(nt_block_text)" "$1" | tasks_write
   echo "$plan" | jq length
 }

@@ -21,11 +21,26 @@ prisma_heal_migration() {
 prisma_idempotent() {
   local sql
   sql="$(sed 's/--.*$//' | tr '[:lower:]' '[:upper:]' | tr '\n' ' ')"
-  grep -qE 'IF (NOT )?EXISTS|DUPLICATE_OBJECT' <<<"$sql" || return 1
-  ! grep -qE 'RENAME' <<<"$sql" || return 1
-  ! tr ';' '\n' <<<"$sql" | grep -E 'CREATE +(UNIQUE +)?(TABLE|INDEX|SEQUENCE|SCHEMA|EXTENSION)|ADD +COLUMN|ADD +VALUE|DROP +(TABLE|INDEX|COLUMN|TYPE|SEQUENCE)|INSERT +INTO' \
-    | grep -qvE 'IF +(NOT +)?EXISTS|ON +CONFLICT' || return 1
-  ! grep -qE 'CREATE +TYPE|ADD +CONSTRAINT' <<<"$sql" || grep -q 'DUPLICATE_OBJECT' <<<"$sql"
+  local st n=0
+  sql="$(tr -s ' \t' ' ' <<<"$sql")"
+  # A DO block that only creates a type or adds a constraint and catches duplicate_object can run twice.
+  sql="$(sed -E 's/DO +\$\$ +BEGIN +(CREATE +TYPE [^;]*|ALTER +TABLE [^;]* ADD +CONSTRAINT [^;]*) *; +EXCEPTION +WHEN +DUPLICATE_OBJECT +THEN +NULL *; +END +\$\$/;/g' <<<"$sql")"
+  # Every remaining statement must be one known idempotent operation; anything else is refused.
+  while IFS= read -r st; do
+    st="${st#"${st%%[![:space:]]*}"}"
+    [ -n "$st" ] || continue
+    n=$((n + 1))
+    if grep -qE '(^|[ ,])(RENAME|UPDATE|DELETE|TRUNCATE) ' <<<"$st"; then return 1; fi
+    if grep -qE '^ALTER +TABLE ' <<<"$st"; then
+      grep -qE ', *(ADD|DROP|ALTER) ' <<<"$st" && return 1
+      grep -qE '^ALTER +TABLE +(IF +EXISTS +)?[^ ]+ +(ADD +COLUMN +IF +NOT +EXISTS|DROP +COLUMN +IF +EXISTS|DROP +CONSTRAINT +IF +EXISTS) ' <<<"$st" || return 1
+    elif grep -qE '^ALTER +TYPE +[^ ]+ +ADD +VALUE +IF +NOT +EXISTS ' <<<"$st"; then :
+    elif grep -qE '^CREATE +(UNIQUE +)?(TABLE|INDEX|SEQUENCE|SCHEMA|EXTENSION) +IF +NOT +EXISTS ' <<<"$st"; then :
+    elif grep -qE '^DROP +(TABLE|INDEX|TYPE|SEQUENCE|SCHEMA|EXTENSION) +IF +EXISTS ' <<<"$st"; then :
+    elif grep -qE '^INSERT +INTO .* ON +CONFLICT ' <<<"$st" && ! grep -qE 'ON +CONFLICT .*DO +UPDATE' <<<"$st"; then :
+    else return 1; fi
+  done < <(tr ';' '\n' <<<"$sql")
+  [ "$n" -gt 0 ]
 }
 
 # prisma_heal <platform> <project> <repo> <sha> <masked log file>: 0 = resolved and a deploy of <sha> asked for;
@@ -49,15 +64,25 @@ prisma_heal() {
   dir="${path%/migrations/*}"; case "$dir" in */*) pk="${dir%/*}" ;; *) pk=. ;; esac
   tmp="$(mktemp -d)"; chmod 700 "$tmp"
   # Everything that sees the database address runs in this subshell; the folder goes on every way out.
-  ( set -e; trap 'rm -rf "$tmp"' EXIT
-    git init -q "$tmp/w"; cd "$tmp/w"
-    git -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch -q --depth 1 --filter=blob:none "https://github.com/$repo" "$sha"
-    git checkout -q FETCH_HEAD -- "$dir" "$pk/package.json"; git checkout -q FETCH_HEAD -- "$pk/prisma.config.ts" 2>/dev/null || true
-    cd "$pk"; mkdir -p .vercel; printf '%s' "$prj" > .vercel/project.json
-    vercel env pull "$tmp/env" --environment=production --yes >/dev/null 2>&1
-    while IFS= read -r l; do case "$l" in [A-Za-z_]*=*) v="${l#*=}"; v="${v#\"}"; export "${l%%=*}=${v%\"}" ;; esac; done < "$tmp/env"
-    ver="$(jq -r '(.devDependencies.prisma // .dependencies.prisma // "latest") | ltrimstr("^") | ltrimstr("~")' package.json)"
+  # Called on the left of && (errexit is off in here), so every step is checked by hand.
+  ( trap 'rm -rf "$tmp"' EXIT
+    # No inherited database address may reach prisma: only what the production pull brings.
+    unset DATABASE_URL DIRECT_URL SHADOW_DATABASE_URL POSTGRES_URL POSTGRES_PRISMA_URL POSTGRES_URL_NON_POOLING POSTGRES_URL_NO_SSL POSTGRES_HOST POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DATABASE PRISMA_DATABASE_URL
+    git init -q "$tmp/w" || exit 4
+    cd "$tmp/w" || exit 4
+    git -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch -q --depth 1 --filter=blob:none "https://github.com/$repo" "$sha" || exit 4
+    git checkout -q FETCH_HEAD -- "$dir" "$pk/package.json" || exit 4
+    git checkout -q FETCH_HEAD -- "$pk/prisma.config.ts" 2>/dev/null || true
+    cd "$pk" || exit 4
+    mkdir -p .vercel || exit 4
+    printf '%s' "$prj" > .vercel/project.json || exit 4
+    vercel env pull "$tmp/env" --environment=production --yes >/dev/null 2>&1 || exit 4
+    [ -s "$tmp/env" ] || exit 4
+    while IFS= read -r l; do case "$l" in [A-Za-z_]*=*) v="${l#*=}"; v="${v#\"}"; export "${l%%=*}=${v%\"}" ;; esac; done < "$tmp/env" || exit 4
+    [ -n "${DATABASE_URL:-}" ] || exit 4
+    ver="$(jq -r '(.devDependencies.prisma // .dependencies.prisma // "latest") | ltrimstr("^") | ltrimstr("~")' package.json)" && [ -n "$ver" ] || exit 4
     schema="$(find "${dir#"$pk"/}" -maxdepth 1 -name '*.prisma' | head -n 1)"
+    [ -n "$schema" ] || exit 4
     # Only a failure on an object that already exists is retried: the migration's own log in the database says so.
     printf "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM _prisma_migrations WHERE migration_name = '%s' AND finished_at IS NULL AND rolled_back_at IS NULL AND logs ~ '42701|42710|42P07') THEN RAISE EXCEPTION 'not an already-exists failure'; END IF; END \$\$;" "$mig" \
       | npx --yes "prisma@$ver" db execute --stdin --schema "$schema" >/dev/null 2>&1 || exit 3
@@ -74,7 +99,10 @@ prisma_heal() {
   journal_add "$plat" "$p" migration-resolved "$mig marked rolled back (it failed on objects that already existed, the file is idempotent); deploying ${sha:0:7} again" 2>/dev/null || true
   # The commit failed only on the database, which is fixed now: it may be built again (lib/shafail.sh), and the deploy
   # goes the usual way (af_deploy: closed deploy windows still hold it).
-  ! declare -F shafail_load >/dev/null || shafail_load | jq -c --arg k "$plat/$p" 'del(.[$k])' | atomic_write "$(shafail_file)" 2>/dev/null || true
+  # Only this commit is forgotten; other failed commits of the project stay held back.
+  ! declare -F shafail_load >/dev/null || shafail_load | jq -c --arg k "$plat/$p" --arg s "$sha" '($s | ascii_downcase) as $h
+    | if .[$k] then .[$k] |= with_entries(select(.key | ascii_downcase | . as $x | (($x | startswith($h)) or ($h | startswith($x))) | not)) else . end
+    | if .[$k] == {} then del(.[$k]) else . end' | atomic_write "$(shafail_file)" 2>/dev/null || true
   if af_deploy "$plat" "$p" "$sha" </dev/null >/dev/null 2>&1; then
     af_notify "Autofix: $p failed on migration $mig, whose objects already existed: marked rolled back, deploying ${sha:0:7} again."
   else af_notify "Autofix: $p: migration $mig is marked rolled back, but the deploy of ${sha:0:7} did not start. Deploy it in Deploy Center."; fi

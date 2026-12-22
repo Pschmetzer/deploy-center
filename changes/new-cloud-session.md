@@ -1,0 +1,1 @@
+- New: View → New Cloud Session … (also in the Claude browser): pick a project and one of your signed-in Claude accounts, write one task per line, and Claude opens with one bundled session filled in. You send it there; nothing is sent by itself.

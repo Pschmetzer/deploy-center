@@ -52,4 +52,12 @@ disk_one_line() { return 0; }
 export DEPLOYS_DISK_PS="" DEPLOYS_DISK_LSOF=""
 expect "scratch: list" "$(disk_scratch_list 2>/dev/null | sed "s#$HOME/##" | tr '\n' '|')" "my scratch|plain|"
 
+# A folder too large to search to the end stays, and the search ends after about the limit.
+mkdir -p "$tmp/slow"; printf '#!/bin/bash\nexec sleep 30\n' > "$tmp/slow/find"; chmod +x "$tmp/slow/find"
+t0=$SECONDS
+expect "scratch: a folder too large to search stays" "$(DEPLOYS_DISK_FIND_SECS=1 PATH="$tmp/slow:$PATH" disk_scratch_hold "$HOME/plain")" "too large to check in 1 s"
+[ $((SECONDS - t0)) -lt 15 ] && ok "scratch: gave up after about the limit" || fail "scratch: gave up after about the limit" "took $((SECONDS - t0)) s"
+expect "scratch: nothing in the way of an empty folder" "$(disk_scratch_hold "$HOME/plain")" ""
+expect "scratch: a .env file holds the folder" "$(disk_scratch_hold "$HOME/envy")" "a .env file"
+
 [ "$fails" -eq 0 ] && echo "All disk archive safety tests passed." || { echo "$fails failed"; exit 1; }

@@ -209,10 +209,10 @@ res="$(echo "$list" | TZ="$tz" jq -c --argjson ign "$(ignored_names)" --argjson 
   | ($all | map(.name) | group_by(.) | map(select(length > 1) | .[0])) as $twice
   # Live today: the commit that went live (liveAt), or the last attempt when it did not fail
   # (a platform without liveAt must not count a failed attempt as live).
-  | ($all | map(select(((.liveAt // (if ((.lastState // "") | ascii_downcase | test("fail|error")) or (.phase // "") == "failed" then 0 else .lastAt end) // 0)
+  | ($all | map(select(((.liveAt // (if ((.lastState // "") | ascii_downcase | test("fail|error|crash|unhealthy|degraded|abandon|reject")) or (.phase // "") == "failed" then 0 else .lastAt end) // 0)
         | if . > 0 then strflocaltime("%Y-%m-%d") else "" end) == $today)) | map(lbl($twice))) as $live
   # The newest build failed (Render: an older one may still be live).
-  | ($all | map(select((((.lastState // "") | ascii_downcase | test("fail|error")) or (.phase // "") == "failed")
+  | ($all | map(select((((.lastState // "") | ascii_downcase | test("fail|error|crash|unhealthy|degraded|abandon|reject")) or (.phase // "") == "failed")
         and ((.lastAt // 0) as $at | ($at | type) != "number" or $at <= 0 or $at >= (now - $fdays * 86400))))
       | map(lbl($twice))) as $failed
   | ($all | map(select(.changed and ((.name as $n | $ign | index($n)) | not) and (if $chg == null then true else (.name as $n | $chg | index($n)) != null end)))

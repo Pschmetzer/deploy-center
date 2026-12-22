@@ -35,7 +35,8 @@ jobs:
     # Anyone who can push to main (or merge a PR) can write [deploy]. GitHub creates the environment
     # "production" on first use; add required reviewers (Settings → Environments) and every run waits
     # for a person's approval.
-    environment: production
+    # Only a run that deploys enters "production"; a push that just reports uses "report" (no reviewers).
+    environment: ${{ (startsWith(github.event.head_commit.message, '[deploy]') || inputs.deploy == true) && 'production' || 'report' }}
     steps:
       # Pin to a release tag or a full commit SHA, not a branch: this step holds your deploy tokens.
       - uses: Pschmetzer/deploy-center/integrations/action@v0.17.1   # a release tag (scripts/bump.sh moves it) or a full commit SHA, never @main

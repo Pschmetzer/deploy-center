@@ -157,15 +157,25 @@ enum QuitApps {
     /// The helpers that belong to a running app: its descendants whose executable lies in its bundle, with their
     /// start times. Taken right before the quit, so later only these very processes can be stopped.
     static func family(of app: pid_t, bundle: URL) -> [pid_t: UInt64] {
-        let path = bundle.standardizedFileURL.path
-        let all = processes()
+        // libproc, no `ps`: this runs on the main thread right before the quit, on a Mac short of memory.
+        let path = bundle.standardizedFileURL.path + "/"
+        var pids = [pid_t](repeating: 0, count: Int(max(proc_listallpids(nil, 0), 0)) + 64)
+        let count = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
+        var exe = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
         var out: [pid_t: UInt64] = [:]
-        for (pid, x) in all where pid != app && x.exe.hasPrefix(path + "/") {
-            var q = x.ppid, hops = 0
-            while q > 1 && q != app && hops < 40 { q = all[q]?.ppid ?? 0; hops += 1 }
+        for pid in pids.prefix(Int(max(count, 0))) where pid > 0 && pid != app {
+            guard proc_pidpath(pid, &exe, UInt32(exe.count)) > 0, String(cString: exe).hasPrefix(path) else { continue }
+            var q = parent(pid), hops = 0
+            while q > 1 && q != app && hops < 40 { q = parent(q); hops += 1 }
             if q == app, let t = Tool.startTime(pid) { out[pid] = t }
         }
         return out
+    }
+
+    private static func parent(_ pid: pid_t) -> pid_t {
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        return proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size ? pid_t(info.pbi_ppid) : 0
     }
 
     /// Of an app's family (taken before the quit), the windowless helpers still running after it: the same process
