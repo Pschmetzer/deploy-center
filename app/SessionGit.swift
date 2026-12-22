@@ -1,15 +1,13 @@
-// Deploy Center — what a session's folder and transcript say: branch and worktree, the context of its last request, and
-// its changes as a read-only diff. Git only reads here (no optional locks, so it never gets in the session's way) and
+// Deploy Center — what a session's folder and transcript say: branch and worktree, and its changes as a read-only diff. Git only reads here (no optional locks, so it never gets in the session's way) and
 // runs off the main thread; long lists and diffs are cut, and the sheet says so.
 
 import SwiftUI
 
-/// Branch, worktree and context of one session, as far as they can be read.
+/// Branch and worktree of one session, as far as they can be read.
 struct SessionFacts: Equatable {
     var branch: String?
     var worktree: String?
     var startBranch: String?
-    var contextTokens: Int?
 }
 
 struct SessionChange: Identifiable, Equatable {
@@ -38,7 +36,7 @@ struct SessionDiff: Equatable {
 
 enum SessionGit {
     static let maxFiles = 500, maxLines = 2000, maxLineLength = 500
-    private static let headBytes = 256 * 1024, tailBytes = 1024 * 1024
+    private static let headBytes = 256 * 1024
 
     // MARK: reading what git and the transcript printed
 
@@ -50,41 +48,23 @@ enum SessionGit {
         return (l[0], l[1] == l[2] ? nil : URL(fileURLWithPath: l[0]).lastPathComponent, l[3])
     }
 
-    private static func objects(_ data: Data, containing words: [String]) -> [[String: Any]] {
+    private static func objects(_ data: Data, containing word: String) -> [[String: Any]] {
         String(decoding: data, as: UTF8.self).split(separator: "\n")
-            .filter { line in words.contains { line.contains($0) } }
+            .filter { $0.contains(word) }
             .compactMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
     }
 
     /// The branch the transcript began on.
     static func startBranch(head: Data) -> String? {
-        objects(head, containing: ["\"gitBranch\""])
+        objects(head, containing: "\"gitBranch\"")
             .first { $0["isSidechain"] as? Bool != true && ($0["gitBranch"] as? String)?.isEmpty == false }?["gitBranch"] as? String
-    }
-
-    /// Input plus both cache figures of the last answer in the main conversation: what that request held. nil right after
-    /// a compaction (the old figure no longer holds). The window's size is not in the transcript, so there is no percent.
-    static func contextTokens(tail: Data) -> Int? {
-        for o in objects(tail, containing: ["\"usage\"", "compact_boundary"]).reversed() {
-            if o["subtype"] as? String == "compact_boundary" { return nil }
-            guard o["type"] as? String == "assistant", o["isSidechain"] as? Bool != true,
-                  let u = (o["message"] as? [String: Any])?["usage"] as? [String: Any] else { continue }
-            let n = ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"].reduce(0) { $0 + (u[$1] as? Int ?? 0) }
-            if n > 0 { return n }
-        }
-        return nil
-    }
-
-    static func contextText(_ n: Int) -> String {
-        let t = n < 1000 ? "\(n)" : "\(n / 1000)k"
-        return L("context \(t) tokens", "Kontext \(t) Token")
     }
 
     static func branchText(_ branch: String) -> String { branch == "HEAD" ? L("detached HEAD", "losgelöster HEAD") : branch }
 
-    /// "was main" when the session is no longer on the branch it began on.
+    /// "was main" when the session is no longer on the branch it began on; a detached HEAD (every rebase) is no change.
     static func changedText(_ f: SessionFacts, demo: Bool) -> String? {
-        guard let now = f.branch, let was = f.startBranch, now != was else { return nil }
+        guard let now = f.branch, let was = f.startBranch, now != was, now != "HEAD" else { return nil }
         let name = demo ? Demo.mask(was) : branchText(was)
         return L("branch changed, was \(name)", "Branch gewechselt, war \(name)")
     }
@@ -127,11 +107,10 @@ enum SessionGit {
         return r.status == 0 && !s.isEmpty ? s : nil
     }
 
-    private static func read(_ path: String, bytes: Int, fromEnd: Bool) -> Data {
+    private static func head(_ path: String) -> Data {
         guard let h = FileHandle(forReadingAtPath: path) else { return Data() }
         defer { try? h.close() }
-        if fromEnd, let size = try? h.seekToEnd() { try? h.seek(toOffset: size > UInt64(bytes) ? size - UInt64(bytes) : 0) }
-        return (try? h.read(upToCount: bytes)) ?? Data()
+        return (try? h.read(upToCount: headBytes)) ?? Data()
     }
 
     static func facts(cwd: String, transcript: String?, knownStart: String?) async -> SessionFacts {
@@ -139,10 +118,7 @@ enum SessionGit {
         let r = await git(cwd, ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-dir", "--git-common-dir", "--abbrev-ref", "HEAD"])
         if r.status == 0, let h = parseHead(String(decoding: r.out, as: UTF8.self)) { f.branch = h.branch; f.worktree = h.worktree }
         f.startBranch = knownStart
-        if let t = transcript, !t.isEmpty {
-            if f.startBranch == nil { f.startBranch = startBranch(head: read(t, bytes: headBytes, fromEnd: false)) }
-            f.contextTokens = contextTokens(tail: read(t, bytes: tailBytes, fromEnd: true))
-        }
+        if f.startBranch == nil, let t = transcript, !t.isEmpty { f.startBranch = startBranch(head: head(t)) }
         f.startBranch = f.startBranch ?? f.branch
         return f
     }

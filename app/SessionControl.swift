@@ -65,7 +65,7 @@ struct ControlSession: Decodable, Equatable, Identifiable {
     let tools: Double?
     /// Where the session runs (`CLAUDE_CODE_ENTRYPOINT`: cli, claude-vscode, claude-desktop, sdk-…), IDEEN-22 4.
     let entrypoint: String?
-    /// The session's transcript file (IDEEN-22 8); shown in the Finder, and read for branch and context (SessionGit).
+    /// The session's transcript file (IDEEN-22 8); shown in the Finder, and read for its first branch (SessionGit).
     let transcript: String?
     /// Since its turn ended (the Stop hook) and for how long: an idle reminder (Notification) does not move it.
     let waitingSince: Double?
@@ -1256,7 +1256,7 @@ final class SessionControlStore: ObservableObject {
     @Published private(set) var sentTools: [String: Double] = [:]
     @Published private(set) var lastSent: [String: (text: String, at: Date)] = [:]
     private var task: Task<Void, Never>?
-    /// Branch, worktree and context per session (SessionGit), read in the background while the window is open.
+    /// Branch and worktree per session (SessionGit), read in the background while the window is open.
     @Published private(set) var facts: [String: SessionFacts] = [:]
     private var startBranches: [String: String] = [:]
     private var readingFacts = false
@@ -2334,7 +2334,7 @@ struct SessionControlView: View {
                         .help(SessionControlText.usageHelp(s))
                 }
             }
-            if let g = store.facts[s.session], g.branch != nil || g.contextTokens != nil {
+            if let g = store.facts[s.session], g.branch != nil {
                 HStack(spacing: 8) {
                     if let b = g.branch {
                         Label(Demo.on ? Demo.mask(b) : SessionGit.branchText(b), systemImage: "arrow.triangle.branch")
@@ -2344,11 +2344,6 @@ struct SessionControlView: View {
                         Text(L("worktree \(Demo.mask(w))", "Worktree \(Demo.mask(w))")).lineLimit(1).truncationMode(.middle)
                     }
                     if let c = SessionGit.changedText(g, demo: Demo.on) { Text(c).foregroundStyle(.orange).lineLimit(1) }
-                    if let n = g.contextTokens {
-                        Text(SessionGit.contextText(n)).monospacedDigit()
-                            .help(L("What the last request held: input and cache. The size of the window is not in the local data, so no percent.",
-                                    "Was die letzte Anfrage enthielt: Eingabe und Cache. Die Fenstergröße steht nicht in den lokalen Daten, daher keine Prozentzahl."))
-                    }
                 }
                 .font(.caption).foregroundStyle(.secondary)
             }

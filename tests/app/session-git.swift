@@ -1,4 +1,4 @@
-// App tests: what a session's folder and transcript say (app/SessionGit.swift): branch, worktree, context, changes.
+// App tests: what a session's folder and transcript say (app/SessionGit.swift): branch, worktree, changes.
 
 import Foundation
 
@@ -17,14 +17,8 @@ import Foundation
     """#.utf8)
     expect("session git: start branch", SessionGit.startBranch(head: head), "main")
     expect("session git: changed", SessionGit.changedText(SessionFacts(branch: "fix", startBranch: "main"), demo: false)?.contains("main"), true)
+    expect("session git: a rebase is no change", SessionGit.changedText(SessionFacts(branch: "HEAD", startBranch: "main"), demo: false) == nil, true)
     expect("session git: unchanged", SessionGit.changedText(SessionFacts(branch: "main", startBranch: "main"), demo: false) == nil, true)
-
-    let answer = #"{"type":"assistant","isSidechain":false,"message":{"usage":{"input_tokens":2,"cache_creation_input_tokens":1000,"cache_read_input_tokens":50000,"output_tokens":9}}}"#
-    let side = #"{"type":"assistant","isSidechain":true,"message":{"usage":{"input_tokens":7}}}"#
-    let compact = #"{"type":"system","subtype":"compact_boundary"}"#
-    expect("session git: context of the main conversation", SessionGit.contextTokens(tail: Data((answer + "\n" + side).utf8)), 51002)
-    expect("session git: none after a compaction", SessionGit.contextTokens(tail: Data((answer + "\n" + compact).utf8)) == nil, true)
-    expect("session git: cut first line", SessionGit.contextTokens(tail: Data((#"okens":5}}}"# + "\n" + answer).utf8)), 51002)
 
     let c = SessionGit.parseChanges(numstat: Data("3\t1\ta b.txt\u{0}-\t-\tlogo.png\u{0}".utf8), untracked: Data("new.txt\u{0}nested/\u{0}".utf8))
     expect("session git: files", c.files.map(\.path), ["a b.txt", "logo.png", "new.txt"])
