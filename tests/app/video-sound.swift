@@ -76,4 +76,19 @@ private func tone(_ url: URL, seconds: Double, level: (Double) -> Float) {
     step { p.removeNarration(file: p.resolve("narration-1.wav"), at: 1.23) }
     await p.rebuild()
     expect("sound: and can be taken off again", p.sound.narration.count, 1)
+    let drums = dir.appendingPathComponent("drums.wav")
+    tone(drums, seconds: 4) { t in t >= 0.5 && t.truncatingRemainder(dividingBy: 0.5) < 0.05 ? 0.8 : 0.02 }
+    let beats = SoundMath.beats(await Waveform.peaks(drums))
+    expect("sound: a beat every half second", beats.map { ($0 * 10).rounded() / 10 }, [0.5, 1, 1.5, 2, 2.5, 3, 3.5])
+    step { p.add(clips: 2) }
+    let before = p.cuts.map(\.outS)
+    step { p.cuts(on: [1.8, 3.6]) }
+    expect("sound: cut points go to the beat, the end stays", p.cuts.map(\.outS), [1.8, 1.8, 2])
+    undo.undo()
+    expect("sound: in one step", p.cuts.map(\.outS), before)
+}
+
+private extension VideoProject {
+    /// Copies of the first clip.
+    func add(clips n: Int) { edit { for _ in 0..<n { cuts.append(VideoCut(raw: cuts[0].raw)) } } }
 }

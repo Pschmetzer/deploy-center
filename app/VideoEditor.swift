@@ -625,6 +625,7 @@ struct VideoEditorView: View {
             Menu(p.music == nil ? L("Music", "Musik") : ((p.music?["asset_id"] as? String ?? "") as NSString).lastPathComponent) {
                 Button(L("Choose music …", "Musik wählen …")) { p.chooseMusic() }
                 Button(L("Remove music", "Musik entfernen")) { p.removeMusic() }.disabled(p.music == nil)
+                Button(L("Cuts onto the beat", "Schnitte auf den Takt")) { Task { await p.cutToTheBeat() } }.disabled(p.music == nil)
             }.frame(maxWidth: 170)
             ShelfMenus(p: p, selected: selected)
             if p.music != nil {
