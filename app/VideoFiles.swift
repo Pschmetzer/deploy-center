@@ -99,4 +99,43 @@ extension VideoProject {
         var seen = Set(recent + hidden)
         return recent + found.filter { seen.insert($0).inserted }
     }
+
+    // MARK: Every file a cut names
+
+    /// `o` with `change` applied to every string under a key that names a file.
+    nonisolated static func mapRefs(_ o: Any, _ change: (String) -> String) -> Any {
+        if let a = o as? [Any] { return a.map { mapRefs($0, change) } }
+        guard let d = o as? [String: Any] else { return o }
+        return d.reduce(into: [String: Any]()) { out, e in
+            if let s = e.value as? String, !s.isEmpty, ["source", "asset_id", "path", "file"].contains(e.key) { out[e.key] = change(s) }
+            else { out[e.key] = mapRefs(e.value, change) }
+        }
+    }
+
+    // MARK: Missing files
+
+    /// File names below a folder and where each is; of two with the same name the one higher up.
+    nonisolated static func files(below folder: URL) -> [String: String] {
+        guard let all = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return [:] }
+        var found: [String: (path: String, level: Int)] = [:]
+        for case let u as URL in all where (try? u.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true {
+            if let has = found[u.lastPathComponent], (has.level, has.path) <= (all.level, u.path) { continue }
+            found[u.lastPathComponent] = (u.path, all.level)
+        }
+        return found.mapValues(\.path)
+    }
+
+    /// Links every source that is not there to the file of the same name in `found`; one step to undo. How many.
+    @discardableResult func relink(to found: [String: String]) -> Int {
+        var linked: Set<String> = []
+        func link(_ s: String) -> String {
+            guard resolve(s) == nil, let new = found[(((Self.manifest(beside: url)[s]) ?? s) as NSString).lastPathComponent] else { return s }
+            linked.insert(s)
+            return new
+        }
+        let newDoc = Self.mapRefs(doc, link) as? [String: Any] ?? doc
+        let raws = cuts.map { Self.mapRefs($0.raw, link) as? [String: Any] ?? $0.raw }
+        if !linked.isEmpty { edit { doc = newDoc; for i in cuts.indices { cuts[i].raw = raws[i] } } }
+        return linked.count
+    }
 }

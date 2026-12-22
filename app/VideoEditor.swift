@@ -586,6 +586,7 @@ struct VideoEditorView: View {
         .toolbar {
             Button(L("Add clips …", "Clips hinzufügen …")) { let f = VideoProject.pickClips(); if !f.isEmpty { Task { await p.add(f, after: selected) } } }
             Button(L("Reload", "Neu laden")) { p.reload() }
+            VideoFilesMenu(p: p)
             Button(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([p.url]) }
             Button(L("Export MP4 …", "MP4 exportieren …")) { p.export() }.disabled(p.exportTask != nil || p.cuts.isEmpty || !p.ready)
             Button(L("Save", "Sichern")) { p.save() }.keyboardShortcut("s").disabled(!p.dirty || !p.readable)

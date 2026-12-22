@@ -35,4 +35,19 @@ import AVFoundation
     put("other.json", #"{"cuts":3}"#)
     expect("video files: cuts found below a folder", VideoProject.cuts(below: dir.path).map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }, [file.path])
     expect("video files: found ones follow the recent ones", VideoProject.listed(recent: ["a"], found: ["b", "a", "c", "b"], hidden: ["c"]), ["a", "b"])
+
+    // Missing files
+    let lost = put("two/edit_decisions.json", #"{"cuts":[{"id":"a","source":"/gone/a.mp4","in_seconds":0,"out_seconds":1}],"audio":{"music":{"asset_id":"m.mp3"}},"keep":{"source":"web"}}"#)
+    put("there/deep/a.mp4"); put("there/m.mp3"); put("there/deeper/er/m.mp3")
+    let p = VideoProject(path: lost.path), undo = UndoManager()
+    undo.groupsByEvent = false
+    p.undo = undo
+    let found = VideoProject.files(below: dir.appendingPathComponent("there"))
+    undo.beginUndoGrouping(); let n = p.relink(to: found); undo.endUndoGrouping()
+    expect("video files: both linked again", n, 2)
+    expect("video files: the clip points at the file", p.cuts[0].source.hasSuffix("there/deep/a.mp4"), true)
+    expect("video files: of two names the higher one", (p.music?["asset_id"] as? String ?? "").hasSuffix("there/m.mp3"), true)
+    expect("video files: other fields stay", (p.doc["keep"] as? [String: String])?["source"], "web")
+    undo.undo()
+    expect("video files: one step back", [p.cuts[0].source, p.music?["asset_id"] as? String ?? ""], ["/gone/a.mp4", "m.mp3"])
 }
