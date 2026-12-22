@@ -88,6 +88,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         // Undone back to what is in the file, there is nothing to save.
         dirty = !NSDictionary(dictionary: whole).isEqual(to: saved)
         version += 1
+        keepDraft()
     }
     private func restore(_ s: Snapshot) {
         let before = snapshot
@@ -95,7 +96,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         committed(from: before)
     }
     /// The file as Save writes it.
-    private var whole: [String: Any] {
+    var whole: [String: Any] {
         var o = doc
         o["cuts"] = cuts.map(\.raw)
         guard var m = music, musicVolume != (m["volume"] as? NSNumber)?.doubleValue ?? 1 else { return o }
@@ -545,7 +546,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         do {
             try Self.write(doc, to: url)
             onDisk = try? Data(contentsOf: url); saved = doc
-            dirty = false
+            dirty = false; dropDraft()
             note = L("Saved. Ask Claude to render it again with OpenMontage.", "Gespeichert. Claude kann es jetzt mit OpenMontage neu rendern.")
         } catch { note = error.localizedDescription }
     }
@@ -602,12 +603,12 @@ struct VideoEditorView: View {
         .sheet(item: $filesSheet) { VideoFilesSheetView(p: p, sheet: $0) }
         .background(EditorKeys(window: { p.window = $0 }) { p.key($0, selected: selected) })
         .task(id: p.version) { await p.rebuild() }
-        .onAppear { p.undo = undoManager; VideoProject.remember(path) }
+        .onAppear { p.undo = undoManager; VideoProject.remember(path); Task { p.offerDraft() } }
         .onChange(of: undoManager) { p.undo = undoManager }
         .onDisappear { p.player.pause() }
         .dismissalConfirmationDialog(L("Save the changes to this cut?", "Änderungen an diesem Schnitt sichern?"), shouldPresent: p.dirty) {
             Button(L("Save", "Sichern")) { p.save() }
-            Button(L("Discard", "Verwerfen"), role: .destructive) {}
+            Button(L("Discard", "Verwerfen"), role: .destructive) { p.dropDraft() }
         }
     }
 

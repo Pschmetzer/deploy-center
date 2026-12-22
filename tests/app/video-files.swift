@@ -66,4 +66,16 @@ import AVFoundation
     for i in 0..<55 { try! Data("{\(i)}".utf8).write(to: kept); VideoProject.keepVersion(of: kept, now: Date(timeIntervalSince1970: 1_000_000 + Double(i))) }
     VideoProject.keepVersion(of: kept, now: Date(timeIntervalSince1970: 3_000_000_000))
     expect("video files: at most fifty, the same state once", VideoProject.versions(of: kept).count, 50)
+
+    // Drafts
+    let open3 = put("four/edit_decisions.json", cut)
+    let w = VideoProject(path: open3.path), u3 = UndoManager()
+    u3.groupsByEvent = false
+    w.undo = u3
+    u3.beginUndoGrouping(); w.remove(w.cuts[1].uid); u3.endUndoGrouping()
+    try? await Task.sleep(for: .seconds(1.4))
+    expect("video files: a change is written aside", (VideoProject(path: open3.path).draft?["cuts"] as? [Any])?.count, 1)
+    expect("video files: the cut itself is untouched", VideoProject.summary(open3.path)?.length, 3)
+    w.save()
+    expect("video files: saved, no draft", FileManager.default.fileExists(atPath: w.draftFile.path), false)
 }
