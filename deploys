@@ -171,6 +171,7 @@
 #   deploys render autodeploy-on <s>|--all    auto-deploy "On Commit" again
 #   deploys render deploy <service>           deploy the newest commit
 #   deploys render rollback <service>         back to the deploy that was live before
+#   deploys render suspend|resume <s> [--yes] a service off the air and back on
 #   deploys render set-key | forget-key       the Render API key in the keychain (set-key reads stdin)
 #   deploys gitlab set-token | forget-token   a GitLab token in the keychain (read from stdin; docs/GITLAB.md)
 #
@@ -207,7 +208,8 @@
 #   deploys ai slow <p> | risk <p>            why its builds take long; risk = ship
 #   deploys ai set-key | verify | model [<id>] | cap [<n>] | status | forget-key   (see docs/CLAUDE-IN-APP.md)
 #
-#   deploys costs [days]                      Vercel charges per day (Vercel only)
+#   deploys costs [days]                      Vercel charges per day and kind of service (Vercel only)
+#   deploys netlify lock|unlock <s> [--yes]   lock or unlock the published deploy
 #   deploys triggers                          builds nobody started from here, deploying workflows, Blueprints
 #   deploys details <owner/repo> [<live sha>] [<branch>]  one repo in depth: commits not live, their PRs and files, CI, open PRs (JSON)
 #   deploys github-budget                     the GitHub API calls left this hour (JSON)
@@ -1641,6 +1643,8 @@ cost_day() {
   raw="$(vercel_cli api "/v1/billing/charges?from=${from}T00:00:00.000Z&to=${to}T00:00:00.000Z${team:+&teamId=$team}" 2>/dev/null)" || return 0
   printf '%s' "$raw" | jq -sc --arg d "$from" '{day:$d,
         total:(map(.BilledCost) | add // 0),
+        services:(group_by(.ServiceName // .ChargeDescription // "?")
+          | map({name:(.[0].ServiceName // .[0].ChargeDescription // "?"), cost:(map(.BilledCost) | add // 0)})),
         build:(map(select(.ServiceCategory=="Build & Deploy" or ((.ServiceName // "")|test("Build")))) | map(.BilledCost) | add // 0),
         projects:(map(select((.ServiceName // "")|test("Build"))) | group_by(.Tags.ProjectName // "?")
           | map({name:(.[0].Tags.ProjectName // "?"), build:(map(.BilledCost)|add)}))}' \
@@ -4156,14 +4160,7 @@ case "${1:-} ${2:-}" in
     offday="$( { jq '[.[] | .offAt? // empty]' "$REPOS"; jq '[.[]]' "$CONFIG_DIR/render-off.json" 2>/dev/null || echo '[]'; } \
       | jq -rs 'add | map(select(type=="number")) | min // empty | strftime("%Y-%m-%d")' 2>/dev/null)"
     [ -n "$builds" ] || builds='{}'
-    cat_all "$tmp"/*.json | jq -s --argjson b "$builds" --arg off "$offday" --argjson complete "$complete" --argjson want "$days" 'sort_by(.day) | {currency:"USD", offDay:(if $off == "" then null else $off end), buildsComplete:$complete,
-      days:map({day, total, build}),
-      # Days whose charges could not be read (left out of days and months, not counted as $0).
-      missingDays:($want - length),
-      # Per calendar month (UTC) of the days read: a month cut by the window is partial.
-      months:(group_by(.day[0:7]) | map({month:.[0].day[0:7], total:(map(.total) | add), build:(map(.build) | add), days:length})),
-      projects:(.[-7:] | map(.projects[]) | group_by(.name)
-        | map({name:.[0].name, build:(map(.build)|add), builds:($b[.[0].name] // null)}) | sort_by(-.build))}' \
+    cat_all "$tmp"/*.json | jq -s --argjson b "$builds" --arg off "$offday" --argjson complete "$complete" --argjson want "$days" "$COSTS_JQ" \
       | for_people "$COSTS_TEXT"
     rm -rf "$tmp" ;;
 

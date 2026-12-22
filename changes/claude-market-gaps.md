@@ -1,0 +1,3 @@
+- `deploys render suspend <service> --yes` takes a Render service off the air (back with `resume`).
+- `deploys netlify lock|unlock <site> --yes` locks or unlocks the published deploy.
+- `deploys costs` also shows Vercel's cost per kind of service and names kinds that newly appeared. Shown only, no limits.

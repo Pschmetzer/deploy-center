@@ -703,8 +703,9 @@ render_cli_forget_key() {
   [ -z "${RENDER_API_KEY:-}" ] || echo "RENDER_API_KEY is still set in the environment."
 }
 
-# ---------- Restart, resume, a cron run (IDEEN-3 #33–#35): each one only with --yes ----------
+# ---------- Restart, suspend, resume, a cron run (IDEEN-3 #33–#35): each one only with --yes ----------
 # deploys render restart <service> [--yes]   the running service again, without a build
+# deploys render suspend <service> [--yes]   the service off the air (Render stops billing it) until resume
 # deploys render resume <service> [--yes]    a suspended service back on (Render bills it again)
 # deploys render run-cron <cron job> [--yes] one run of a cron job now, outside its schedule
 # Without --yes each says what it would do and does nothing.
@@ -719,6 +720,7 @@ render_svc_action() {  # <what> <path suffix> <name> [--yes]
   if [ "$yes" != 1 ]; then
     case "$what" in
       restart) echo "Would restart $name ($id) without a build. Do it: deploys render restart $name --yes" ;;
+      suspend) echo "Would suspend $name ($id): it stops serving until you resume it, and Render stops billing it. Do it: deploys render suspend $name --yes" ;;
       resume) echo "Would resume $name ($id); Render bills it again from then. Do it: deploys render resume $name --yes" ;;
       run-cron) echo "Would run the cron job $name ($id) once now. Do it: deploys render run-cron $name --yes" ;;
     esac
@@ -728,10 +730,12 @@ render_svc_action() {  # <what> <path suffix> <name> [--yes]
   render_call POST "$suffix" '{}' >/dev/null
   case "$what" in
     restart) echo "Render: $name restarts (no build)." ;;
+    suspend) echo "Render: $name is being suspended. Back on: deploys render resume $name --yes" ;;
     resume) echo "Render: $name resumes." ;;
     run-cron) echo "Render: the cron job $name runs once now." ;;
   esac
 }
 render_cli_restart() { local id; id="$(render_id_of "${1:-x}" 2>/dev/null)" || id="x"; render_svc_action restart "/services/$id/restart" "$@"; }
 render_cli_resume() { local id; id="$(render_id_of "${1:-x}" 2>/dev/null)" || id="x"; render_svc_action resume "/services/$id/resume" "$@"; }
+render_cli_suspend() { local id; id="$(render_id_of "${1:-x}" 2>/dev/null)" || id="x"; render_svc_action suspend "/services/$id/suspend" "$@"; }
 render_cli_run_cron() { local id; id="$(render_id_of "${1:-x}" 2>/dev/null)" || id="x"; render_svc_action run-cron "/cron-jobs/$id/runs" "$@"; }
