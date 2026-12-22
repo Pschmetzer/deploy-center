@@ -207,6 +207,10 @@ The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is 
 | `deploys_dispatch(tasks, repo?, bundles?)` | `deploys dispatch plan --task … --json` | A list of tasks as 1 to 3 bundles, each with a suggested model and a ready session brief (markers, start from origin/main, full type check before each push, a pull request, the checklists). Starts nothing. |
 | `deploys_cookie_check(project?)` | `deploys cookie-check --exit-zero --json` | Secure, HttpOnly and SameSite of the cookies the production sites set. Names only, never a value. |
 | `deploys_mixed_content(project?)` | `deploys mixed-content --exit-zero --json` | http:// scripts, styles, images and frames on the https production sites. |
+| `deploys_video_list(dirs)` | `deploys video list --dir … --json` | Every `edit_decisions.json` of the video editor below the folders: clips, length, format. |
+| `deploys_video_show(file)` | `deploys video show --json` | The clips of one cut: in, out, speed, length on the timeline. |
+| `deploys_video_check(file)` | `deploys video check --exit-zero --json` | Sources exist, out after in, no negative speed. |
+| `deploys_video_write_cuts(file, cuts)` | writes the file itself | Only with `DEPLOYS_MCP_VIDEO_EDIT=1`. Replaces `cuts`, keeps every other field and the first original as `.bak`; renders nothing. |
 | `deploys_page_weight(project?)` | `deploys page-weight --no-save --json` | How many bytes each production home page ships (HTML, JS, CSS) and how much it grew. Never saves. |
 | `deploys_runtimes(warn?)` | `deploys runtimes --exit-zero --json` | The Node and Python version each repo pins and when its support ends. |
 | `deploys_vulns(min?)` | `deploys vulns --exit-zero --json` | Open Dependabot security alerts per repo, worst first. Nothing is dismissed. |

@@ -1,1 +1,1 @@
-- `deploys video list|show|open|check` for the cuts of the video editor (edit_decisions.json).
+- `deploys video list|show|open|check` for the cuts of the video editor (edit_decisions.json); MCP tools for list, show and check, and with `DEPLOYS_MCP_VIDEO_EDIT=1` one that writes the clips back.
