@@ -407,7 +407,7 @@ jobs:
         run: /bin/bash tests/perf-causes-tests.sh
       - name: Tests (load brake statistics, balance, calibration)
         run: /bin/bash tests/perf-gate-tests.sh
-      - name: Tests (load of the Mac: metrics, advice, evening, report, status line)
+      - name: Tests (load of the Mac, metrics, advice, evening, report, status line)
         run: /bin/bash tests/perf-out-tests.sh
       - name: Speed tests (the list is printed as before the speed changes)
         run: /bin/bash tests/perf-tests.sh
@@ -766,7 +766,7 @@ jobs:
         run: bash tests/perf-causes-tests.sh
       - name: Tests (load brake statistics, balance, calibration)
         run: bash tests/perf-gate-tests.sh
-      - name: Tests (load of the Mac: metrics, advice, evening, report, status line)
+      - name: Tests (load of the Mac, metrics, advice, evening, report, status line)
         run: bash tests/perf-out-tests.sh
       - name: Speed tests
         run: bash tests/perf-tests.sh
