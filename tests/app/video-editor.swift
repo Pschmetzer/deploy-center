@@ -42,6 +42,26 @@ import AVFoundation
     let new = await VideoProject.newCuts([png], taken: ["a"])
     expect("video: a picture lasts three seconds", new.map(\.outS), [3.0])
     expect("video: a new clip gets a free id", new.map(\.id), ["a-2"])
+    // The timeline: trimming by its edges and moving, both one step to undo. The first cut runs at speed 2 from 2 to 4 s.
+    step { p.trim(p.cuts[0].uid, start: false, by: -0.5) }
+    expect("video: an edge moves in timeline seconds", p.cuts[0].outS, 3.0)
+    undo.undo()
+    step { p.trim(p.cuts[0].uid, start: true, by: 9) }
+    expect("video: a clip keeps a moment", p.cuts[0].inS, 3.95)
+    undo.undo()
+    step { p.trim(p.cuts[0].uid, start: true, by: -9) }
+    expect("video: no clip starts before its file", p.cuts[0].inS, 0.0)
+    undo.undo()
+    step { p.move(p.cuts[0].uid, to: 2) }
+    expect("video: a clip moves to the end", p.cuts.map(\.id), ["a-2", "gone", "a"])
+    step { p.move(p.cuts[2].uid, to: 0) }
+    expect("video: and to the start", p.cuts.map(\.id), ["a", "a-2", "gone"])
+    undo.undo(); undo.undo()
+    expect("video: a clip lands behind the one whose middle it passed", TimelineMath.slot(1.9, others: [2, 2]), 1)
+    expect("video: behind all others", TimelineMath.slot(9, others: [2, 2]), 2)
+    expect("video: the whole cut fits at zoom 1", TimelineMath.scale(total: 10, width: 800, zoom: 1), 80.0)
+    expect("video: a long cut is never wider than can be drawn", TimelineMath.scale(total: 3600, width: 800, zoom: 20) * 3600 <= 16_000.5, true)
+    expect("video: time with hundredths", TimelineMath.label(63.456, digits: 2), "1:03.46")
     step { p.resolution = "1080x1920" }
 
     await p.rebuild()

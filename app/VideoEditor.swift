@@ -1,7 +1,7 @@
 // Deploy Center — a small video editor for cuts made by OpenMontage. It reads the `edit_decisions.json`
 // that OpenMontage writes (cuts with source, in, out, speed; narration; music; subtitles), plays the cut
 // with AVFoundation and lets you add clips and stills, trim, split, reorder, duplicate, delete, pick the format
-// and the music; every step can be undone. Save writes the same file back (every other field kept, the first original kept as .bak), so Claude or OpenMontage can
+// and the music; every step can be undone. The timeline is in VideoTimeline.swift. Save writes the same file back (every other field kept, the first original kept as .bak), so Claude or OpenMontage can
 // render it again; Export writes an MP4 of the preview. Opened by deploycenter://video?path=…, or by the
 // “Video” button, the View menu and the menu bar, which show a start page: new cut, open, recent cuts.
 
@@ -41,7 +41,11 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     /// Counts up with every change of the cut; the window rebuilds the preview for it.
     @Published private(set) var version = 0
     @Published var exporting = false
-    let player = AVPlayer()
+    let player: AVPlayer
+    let clock: PlayClock
+    /// The file behind each source and how many seconds it has, noted while the preview is built.
+    @Published private(set) var files: [String: URL] = [:]
+    private(set) var seconds: [String: Double] = [:]
     private var doc: [String: Any] = [:]
     private var assets: [String: String] = [:]
     private var built: (AVComposition, AVVideoComposition?, AVAudioMix?)?
@@ -51,6 +55,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
 
     init(path: String) {
         url = URL(fileURLWithPath: path)
+        player = AVPlayer(); clock = PlayClock(player)
         if !path.isEmpty { load() }
     }
 
@@ -162,6 +167,75 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     func remove(_ uid: UUID) {
         guard let i = cuts.firstIndex(where: { $0.uid == uid }) else { return }
         edit { cuts.remove(at: i) }
+    }
+
+    /// In and out of a cut with one end moved by `by` seconds of the timeline: inside its file, never shorter than a moment.
+    func trimmed(_ c: VideoCut, start: Bool, by: Double) -> (inS: Double, outS: Double) {
+        if start { return (min(max(0, c.inS + by * c.speed), max(c.inS, c.outS - 0.05)), c.outS) }
+        // An out point already behind the end of the file may stay, but not move further.
+        let most = seconds[c.source].map { max($0, c.outS) } ?? .infinity
+        return (c.inS, max(min(c.inS + 0.05, c.outS), min(c.outS + by * c.speed, most)))
+    }
+    func trim(_ uid: UUID, start: Bool, by: Double) {
+        guard let i = cuts.firstIndex(where: { $0.uid == uid }) else { return }
+        let to = trimmed(cuts[i], start: start, by: by)
+        guard abs(to.inS - cuts[i].inS) + abs(to.outS - cuts[i].outS) >= 0.005 else { return }
+        edit { if start { cuts[i].inS = to.inS } else { cuts[i].outS = to.outS } }
+    }
+    /// Puts a primary cut at place `slot` among the primary ones.
+    func move(_ uid: UUID, to slot: Int) {
+        let order = cuts.filter(\.primary).map(\.uid)
+        guard let c = cuts.first(where: { $0.uid == uid }), let own = order.firstIndex(of: uid), own != slot else { return }
+        let others = order.filter { $0 != uid }
+        edit {
+            cuts.removeAll { $0.uid == uid }
+            let at = slot < others.count ? cuts.firstIndex { $0.uid == others[max(0, slot)] } : cuts.lastIndex(where: \.primary).map { $0 + 1 }
+            cuts.insert(c, at: at ?? cuts.count)
+        }
+    }
+
+    struct SoundRow: Identifiable { let music: Bool, parts: [(name: String, start: Double, length: Double)]; var id: Bool { music } }
+    /// Narration and music as the preview plays them.
+    func soundRows() -> [SoundRow] {
+        func name(_ s: String) -> String { (s as NSString).lastPathComponent }
+        let said = ((doc["audio"] as? [String: Any])?["narration"] as? [String: Any])?["segments"] as? [[String: Any]] ?? []
+        var rows: [SoundRow] = []
+        let parts = said.compactMap { s -> (name: String, start: Double, length: Double)? in
+            guard let id = s["asset_id"] as? String, let all = seconds[id] else { return nil }
+            let start = num(s["start_seconds"])
+            let len = s["end_seconds"] != nil ? min(all, num(s["end_seconds"]) - start) : all
+            return len > 0 && start < total ? (name(id), start, min(len, total - start)) : nil
+        }
+        if !parts.isEmpty { rows.append(SoundRow(music: false, parts: parts)) }
+        if let id = music?["asset_id"] as? String, let all = seconds[id] { rows.append(SoundRow(music: true, parts: [(name(id), 0, min(all, total))])) }
+        return rows
+    }
+
+    /// The keys of the timeline; true when `e` was one of them.
+    func key(_ e: NSEvent, selected: UUID?) -> Bool {
+        func jump(_ s: Double) { player.pause(); clock.scrub(to: min(max(0, s), total)) }
+        switch e.keyCode {
+        case 49 where !NSApp.isFullKeyboardAccessEnabled: toggle()   // space; with full keyboard access it presses the focused button
+        case 123: jump(clock.now - 1 / 30)
+        case 124: jump(clock.now + 1 / 30)
+        case 115: jump(0)
+        case 119: jump(total)
+        case 51: guard let selected else { return false }; remove(selected)
+        default:
+            switch e.charactersIgnoringModifiers?.lowercased() {
+            case "j": player.rate = player.rate < 0 ? max(-4, player.rate * 2) : -1
+            case "k": player.pause()
+            case "l": player.rate = player.rate > 0 ? min(4, player.rate * 2) : 1
+            default: return false
+            }
+        }
+        return true
+    }
+    /// Plays or stops; at the end it begins again.
+    func toggle() {
+        if player.rate != 0 { player.pause(); return }
+        if clock.now >= total - 0.05 { clock.scrub(to: 0) }
+        player.play()
     }
 
     /// The music track: where it is kept differs between OpenMontage versions, `audio.music` or `music`.
@@ -324,11 +398,13 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
               let at = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { return }
         let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: vt)
         var size = Self.frame(doc), t = CMTime.zero, missing: [String] = []
+        var files: [String: URL] = [:], seconds: [String: Double] = [:]
         for c in cuts where c.primary && c.outS > c.inS {
             if Task.isCancelled { return }   // a newer change is already being built
             let end = t + sec(c.length)
             // A cut that cannot be read leaves a gap as long as it is on the timeline: the next clip starts at `end`.
             guard let file = resolve(c.source) else { missing.append(c.source); t = end; continue }
+            files[c.source] = file
             let still = Self.isStill(file)
             guard let u = still ? await Self.stillMovie(file) : file else { missing.append(c.source); t = end; continue }
             let asset = AVURLAsset(url: u)
@@ -336,6 +412,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             guard let v = try? await asset.loadTracks(withMediaType: .video).first, let has = try? await v.load(.timeRange) else {
                 missing.append(c.source); t = end; continue
             }
+            if !still { seconds[c.source] = has.end.seconds }
             // An out point behind the end of the clip: what is there plays at its speed, the rest stays black.
             range = range.intersection(has)
             let filled = still ? end : t + sec(range.duration.seconds / c.speed)
@@ -370,6 +447,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             guard let id = s["asset_id"] as? String, let u = resolve(id), let tr = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid),
                   let a = try? await AVURLAsset(url: u).loadTracks(withMediaType: .audio).first,
                   let d = try? await AVURLAsset(url: u).load(.duration) else { continue }
+            seconds[id] = d.seconds
             let start = sec(num(s["start_seconds"]))
             let len = s["end_seconds"] != nil ? min(d, sec(num(s["end_seconds"]) - num(s["start_seconds"]))) : d
             try? tr.insertTimeRange(CMTimeRange(start: .zero, duration: len), of: a, at: start)
@@ -379,6 +457,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
            let a = try? await AVURLAsset(url: u).loadTracks(withMediaType: .audio).first,
            let d = try? await AVURLAsset(url: u).load(.duration),
            let tr = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
+            seconds[id] = d.seconds
             try? tr.insertTimeRange(CMTimeRange(start: .zero, duration: min(d, t)), of: a, at: .zero)
             let p = AVMutableAudioMixInputParameters(track: tr)
             p.setVolume(Float(musicVolume), at: .zero)
@@ -397,6 +476,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         }
         let am: AVMutableAudioMix? = mix.isEmpty ? nil : { let m = AVMutableAudioMix(); m.inputParameters = mix; return m }()
         if Task.isCancelled { return }
+        self.seconds = seconds; self.files = files
         built = (comp, vc, am); builtVersion = making
         let item = AVPlayerItem(asset: comp)
         item.videoComposition = vc
@@ -477,8 +557,8 @@ struct VideoEditorView: View {
     private var editor: some View {
         VStack(spacing: 0) {
             PlayerView(player: p.player).frame(minHeight: 320)
-            timeline.frame(height: 36).padding(.horizontal, 8).padding(.vertical, 6)
-            tools.padding(.horizontal, 8)
+            tools.padding(.horizontal, 8).padding(.top, 6)
+            VideoTimeline(p: p, selected: $selected).padding(.horizontal, 8).padding(.vertical, 6)
             List(selection: $selected) {
                 ForEach(p.cuts) { c in
                     row(c).tag(c.uid).contextMenu {
@@ -489,7 +569,7 @@ struct VideoEditorView: View {
                 .onMove { from, to in p.edit { p.cuts.move(fromOffsets: from, toOffset: to) } }
                 .onDelete { gone in p.edit { p.cuts.remove(atOffsets: gone) } }
             }
-            .frame(minHeight: 200)
+            .frame(minHeight: 130)
             .onDeleteCommand { if let s = selected { p.remove(s) } }
             if !p.missing.isEmpty { Text(L("Not found (shown black): ", "Nicht gefunden (schwarz): ") + p.missing.joined(separator: ", ")).font(.callout).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8) }
             if !p.note.isEmpty { Text(p.note).font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(8) }
@@ -509,6 +589,7 @@ struct VideoEditorView: View {
             Task { await p.add(clips, after: selected) }
             return true
         }
+        .background(EditorKeys { p.key($0, selected: selected) })
         .task(id: p.version) { await p.rebuild() }
         .onAppear { p.undo = undoManager; VideoProject.remember(path) }
         .onChange(of: undoManager) { p.undo = undoManager }
@@ -521,6 +602,8 @@ struct VideoEditorView: View {
 
     private var tools: some View {
         HStack {
+            Button { p.toggle() } label: { Image(systemName: "playpause.fill") }
+                .accessibilityLabel(L("Play or pause", "Abspielen oder anhalten")).help(L("Plays or stops (space). ← → one picture, J K L back, stop, forward, Home and End.", "Spielt ab oder hält an (Leertaste). ← → ein Bild, J K L zurück, Halt, vor, Pos1 und Ende."))
             Button(L("Split", "Teilen")) { p.split(at: p.playhead) }.keyboardShortcut("b")
                 .help(L("Splits the cut at the playhead (⌘B)", "Teilt den Schnitt am Abspielkopf (⌘B)"))
             Button(L("Start here", "Ab hier")) { p.trim(at: p.playhead, start: true) }.keyboardShortcut("[")
@@ -545,24 +628,7 @@ struct VideoEditorView: View {
                 .frame(width: 100).accessibilityLabel(L("Music volume", "Lautstärke der Musik"))
             }
             Spacer()
-            Text(String(format: "%.1f s", p.total)).monospacedDigit().foregroundStyle(.secondary)
-        }
-    }
-
-    /// Each primary cut as a block, as wide as it lasts; a click jumps there.
-    private var timeline: some View {
-        GeometryReader { g in
-            let total = max(p.total, 0.01), st = p.starts()
-            HStack(spacing: 1) {
-                ForEach(p.cuts.filter(\.primary)) { c in
-                    Button { selected = c.uid; p.player.seek(to: sec(st[c.uid] ?? 0), toleranceBefore: .zero, toleranceAfter: .zero) } label: {
-                        RoundedRectangle(cornerRadius: 3)
-                            .fill(c.uid == selected ? Color.accentColor : Color.accentColor.opacity(0.35))
-                            .frame(width: max(2, g.size.width * c.length / total - 1))
-                            .overlay(Text(c.id).font(.caption2).lineLimit(1).padding(.horizontal, 2))
-                    }.buttonStyle(.plain)
-                }
-            }
+            PlayTime(clock: p.clock, total: p.total)
         }
     }
 
