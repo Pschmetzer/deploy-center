@@ -76,16 +76,19 @@ enum CardCuts {
 struct VideoMakeMenu: View {
     let show: (String) -> Void
     @State private var what: What?
+    @State private var pullRequest = false
     enum What: String, Identifiable { case news, week, compare; var id: String { rawValue } }
 
     var body: some View {
         Menu(L("From data", "Aus Daten")) {
             Button(L("What's new in a project …", "Neu in einem Projekt …")) { what = .news }
+            Button(L("A merged pull request …", "Ein gemergter Pull-Request …")) { pullRequest = true }
             Button(L("The week as a video …", "Die Woche als Video …")) { what = .week }
             Button(L("Before and after …", "Vorher und nachher …")) { what = .compare }
         }
         .fixedSize()
         .sheet(item: $what) { VideoMakeSheet(what: $0, show: show) }
+        .sheet(isPresented: $pullRequest) { PullVideoSheet(show: show) }
     }
 }
 
@@ -164,16 +167,6 @@ private struct VideoMakeSheet: View {
         }
     }
 
-    /// The picture behind a path or an address.
-    private func picture(_ source: String) async -> Data? {
-        if source.hasPrefix("/") {
-            guard let image = NSImage(contentsOfFile: source), let tiff = image.tiffRepresentation else { return nil }
-            return NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
-        }
-        guard !Demo.on, let url = URL(string: source.contains("://") ? source : "https://" + source), url.scheme == "https", await SiteShot.allowed(url) else { return nil }
-        return await SiteShot.Shooter().png(url)
-    }
-
     private func create() async {
         error = ""
         var cards: [CardSpec] = [], pictures: [Data] = []
@@ -199,7 +192,7 @@ private struct VideoMakeSheet: View {
                                   busiest: d.busiestWeekday.map { WeekDigest.weekdayName($0) }, projects: d.projects.map { (Demo.mask($0.name), $0.count) })
         case .compare:
             for source in [before, after] {
-                guard let data = await picture(source.trimmingCharacters(in: .whitespaces)) else {
+                guard let data = await CardCuts.picture(source.trimmingCharacters(in: .whitespaces)) else {
                     error = L("No picture from “\(source)”. Use a picture file or a public https address.", "Kein Bild von „\(source)“. Nimm eine Bilddatei oder eine öffentliche https-Adresse."); return
                 }
                 pictures.append(data)
@@ -208,13 +201,7 @@ private struct VideoMakeSheet: View {
         guard let json = CardCuts.ask() else { return }
         do {
             if what == .compare {
-                let folder = json.deletingLastPathComponent()
-                try FileManager.default.createDirectory(at: folder.appendingPathComponent("cards"), withIntermediateDirectories: true)
-                cards = try zip(pictures, [labels.0, labels.1]).map { data, label in
-                    let name = "cards/shot-\(UUID().uuidString.prefix(8)).png"
-                    try data.write(to: folder.appendingPathComponent(name))
-                    return CardSpec(.shot, label, picture: name)
-                }
+                cards = try CardCuts.shots(zip(pictures, [labels.0, labels.1]).map { ($0, $1) }, beside: json)
             }
             try CardCuts.write(cards, portrait ? CGSize(width: 1080, height: 1920) : CGSize(width: 1920, height: 1080), to: json)
             dismiss(); show(json.path)

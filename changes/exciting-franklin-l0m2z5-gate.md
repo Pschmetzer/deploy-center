@@ -1,0 +1,2 @@
+- `deploys perf gate-stats` shows how many heavy commands the load brake held, how long and what that cost today, and suggests a value for `maxChecks` when it does not fit.
+- `deploys perf balance` adds up what the protection of the Mac stopped, paused and quit and what it brought; `deploys perf calibrate` checks whether runs were really slower on a yellow or red Mac.

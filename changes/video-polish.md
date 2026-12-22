@@ -1,0 +1,1 @@
+- Video editor: the tools under the preview take as many rows as the window needs; before, most of them were squeezed to slivers. Music volume and safe areas say what they are, and the editor fits a smaller window.

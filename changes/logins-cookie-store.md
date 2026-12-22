@@ -1,0 +1,1 @@
+- Fixed: the Logins window showed apps as "missing" or "expired" although the built-in browser was signed in, even right after "Sign in everywhere from Chrome": WebKit had not loaded the saved cookies yet. A sign-in that ends soon no longer counts as one you need.

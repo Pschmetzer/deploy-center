@@ -45,6 +45,7 @@ struct SpeechPanel: ViewModifier {
     func body(content: Content) -> some View {
         content
             .toolbar { Button(L("Speech", "Sprache")) { open.toggle() }.help(L("Subtitles from what is said in the cut", "Untertitel aus dem, was im Schnitt gesagt wird")) }
+            .onReceive(SubtitleJump.shared.$wish) { if $0?.project == ObjectIdentifier(p) { open = true } }
             .inspector(isPresented: $open) { SpeechPanelView(p: p, job: job).inspectorColumnWidth(min: 260, ideal: 320, max: 460) }
     }
 }
@@ -71,6 +72,7 @@ private struct SpeechPanelView: View {
             }
         }
         .padding(10)
+        .onReceive(SubtitleJump.shared.$wish) { if $0?.project == ObjectIdentifier(p) { tab = .subtitles } }
         .task { languages = Set(SFSpeechRecognizer.supportedLocales().map { $0.identifier(.bcp47) } + [language]).sorted() }
     }
 
@@ -112,8 +114,15 @@ private struct SubtitleList: View {
             Spacer()
             Button(L("Save .srt …", ".srt sichern …")) { p.saveSRT() }
         }
-        List(p.shownSubtitles, id: \.key) { s in
-            SubtitleRow(p: p, s: s).id("\(s.key)|\(s.text)|\(s.start)|\(s.end)")
+        ScrollViewReader { list in
+            List(p.shownSubtitles, id: \.key) { s in
+                SubtitleRow(p: p, s: s).id(s.row)
+            }
+            .onReceive(SubtitleJump.shared.$wish) { w in
+                guard let w, w.project == ObjectIdentifier(p) else { return }
+                // After the list is there: the panel or its tab may only just be opening.
+                DispatchQueue.main.async { list.scrollTo(w.row, anchor: .center); SubtitleJump.shared.wish = nil }
+            }
         }
     }
 }

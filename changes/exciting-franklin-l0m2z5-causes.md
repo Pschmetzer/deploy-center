@@ -1,0 +1,2 @@
+- The perf agent now notes who uses the Mac: `deploys perf usage` ranks Claude Code sessions (by title), projects and apps by CPU time, `perf commands` shows how long `tsc`, `vitest` or `next build` really take, and `perf at 14:32` says what ran then.
+- A red minute or load spike gets a cause ("3x vitest in shop") in the journal and in `deploys perf causes`; `deploys perf builds` shows deploys with the load of the Mac at their start.

@@ -41,6 +41,9 @@ esac
 EOF
 chmod +x "$tmp/bin/"*
 export PATH="$tmp/bin:$PATH" DEPLOYS_DOCKER_BIN="$tmp/bin/docker" DEPLOYS_PERF_NOTIFY_CMD="$tmp/bin/notify"
+# This Mac's own Xcode or xcodebuild would (rightly) keep simulators, device support and DerivedData: ps without them.
+calm_ps() { printf '#!/bin/bash\n/bin/ps "$@" | grep -vE "xcodebuild|swift-build|Xcode[.]app/Contents/MacOS/Xcode"\n' > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"; }
+calm_ps
 printf '#!/bin/bash\necho "notify $*" >> "%s"\n' "$calls" > "$tmp/bin/notify"; chmod +x "$tmp/bin/notify"
 cli() { env DEPLOYS_JOURNAL="$tmp/journal.jsonl" bash ./deploys "$@"; }
 fill() { mkdir -p "$1"; dd if=/dev/zero of="$1/blob" bs=1024 count="$2" 2>/dev/null; }
@@ -741,7 +744,7 @@ expect "app-copies: never the Applications folder itself" "$(cat "$tmp/n")" 0
 res="$(json=1 cli disk clear app-copies --yes --json)"
 expect "app-copies: result" "$(echo "$res" | jq -c '{deleted, ok, count}')" '{"deleted":true,"ok":true,"count":1}'
 expect "app-copies: moved to the Trash, the others stay" "$([ -d "$HOME/.Trash/OldBuilds/Gadget 1.1.app" ] && echo trash) $(ls "$R/code" | tr '\n' ' ')" "trash fresh mixed old running widget "
-rm -f "$tmp/bin/ps"
+calm_ps
 
 # The daily automatic run (autoAll on) takes both.
 git -C "$R/code/old" clone -q "$R/remotes/widget.git" widget-auto 2>/dev/null; find "$R/code/old/widget-auto" -exec touch -t 202001020304 {} +
@@ -817,7 +820,7 @@ expect "ios-leftovers: plan" "$(json=1 cli disk clear ios-leftovers --json | jq 
 printf '#!/bin/bash\necho "/Applications/Xcode.app/Contents/MacOS/Xcode"\n' > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"
 cli disk clear ios-leftovers --yes >/dev/null 2>&1
 expect "ios-leftovers: device support stays while Xcode runs, the update goes" "$([ -d "$X/iOS DeviceSupport/16.0 (20A1)" ] && [ ! -e "$LB/iTunes/iPhone Software Updates/Phone_1.0_Restore.ipsw" ] && echo yes)" yes
-rm -f "$tmp/bin/ps"; cli disk clear ios-leftovers --yes >/dev/null 2>&1
+calm_ps; cli disk clear ios-leftovers --yes >/dev/null 2>&1
 expect "ios-leftovers: the older device support goes, the newest stay" "$([ ! -e "$X/iOS DeviceSupport/16.0 (20A1)" ] && [ -d "$X/iOS DeviceSupport/17.0 (21A1)" ] && [ -d "$X/watchOS DeviceSupport/10.0" ] && echo yes)" yes
 fill "$X/Archives/2020-01-01/App 1.xcarchive" 16; fill "$X/Archives/2026-01-01/App 2.xcarchive" 16; old "$X/Archives/2020-01-01/App 1.xcarchive"
 expect "xcode-archives: plan" "$(json=1 cli disk clear xcode-archives --json | jq -r '[.items[].name] | join(",")')" "2020-01-01/App 1.xcarchive"
@@ -1114,7 +1117,7 @@ rm -rf "$gs" "$DEPLOYS_CONFIG/scan" "$DEPLOYS_CONFIG/prscheck"
 fnd="$tmp/slowfind"; mkdir -p "$fnd/bin" "$fnd/old" "$fnd/new"
 printf '#!/bin/bash\nexec sleep 30\n' > "$fnd/bin/find"; chmod +x "$fnd/bin/find"
 touch -t 202001010000 "$fnd/old/f" "$fnd/old"; touch "$fnd/new/f"
-rec() { env DEPLOYS_DISK_FIND_SECS=1 "$@" bash -c 'CONFIG_DIR="$DEPLOYS_CONFIG"; . lib/disk.sh 2>/dev/null; disk_recent 3 "$FD" && echo recent || echo idle'; }
+rec() { env DEPLOYS_DISK_FIND_SECS=1 bash -c 'CONFIG_DIR="$DEPLOYS_CONFIG"; . lib/disk.sh 2>/dev/null; disk_recent 3 "$FD" && echo recent || echo idle'; }
 expect "disk_recent: an old folder is idle" "$(FD="$fnd/old" rec)" idle
 expect "disk_recent: a folder with a new file is recent" "$(FD="$fnd/new" rec)" recent
 t0=$SECONDS

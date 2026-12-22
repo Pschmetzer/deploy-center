@@ -398,8 +398,8 @@ expect "cost_day: build and total of one day, per project" \
   "$(vercel_cli() { printf '%s\n' '{"BilledCost":1.5,"ServiceCategory":"Build & Deploy","ServiceName":"Build Minutes","Tags":{"ProjectName":"web"}}' \
        '{"BilledCost":0.5,"ServiceCategory":"Compute","ServiceName":"Build Cache","Tags":{"ProjectName":"web"}}' \
        '{"BilledCost":2,"ServiceCategory":"Networking","ServiceName":"Bandwidth","Tags":{}}'; }
-     cost_day 2026-03-01 2026-03-02 "" "$cd_out"; jq -c '[.day, .total, .build, .projects]' "$cd_out/2026-03-01.json")" \
-  '["2026-03-01",4,2,[{"name":"web","build":2}]]'
+     cost_day 2026-03-01 2026-03-02 "" "$cd_out"; jq -c '[.day, .total, .build, .projects, (.services | map([.name, .cost]))]' "$cd_out/2026-03-01.json")" \
+  '["2026-03-01",4,2,[{"name":"web","build":2}],[["Bandwidth",2],["Build Cache",0.5],["Build Minutes",1.5]]]'
 expect "cost_day: the team goes into the request" \
   "$(vercel_cli() { echo "$*" > "$tmp/costday.args"; echo '{}'; }; cost_day 2026-03-01 2026-03-02 team_1 "$cd_out"; grep -c 'billing/charges?from=2026-03-01T00:00:00.000Z&to=2026-03-02T00:00:00.000Z&teamId=team_1' "$tmp/costday.args")" "1"
 rm -f "${cd_out:?}"/*

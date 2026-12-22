@@ -296,10 +296,10 @@ expect "http_call: the caller's INT and TERM traps are restored" "$( ( export HT
   trap 'echo mine' INT; trap 'echo yours' TERM; b="$(trap -p INT; trap -p TERM)"; http_call X GET https://a.test/ >/dev/null 2>&1; a="$(trap -p INT; trap -p TERM)"; [ "$a" = "$b" ] && echo same || echo "differ: $a" ) )" same
 
 # --- core fixes (round 3 list) ---
-printf '{"x":1}' > "$DEPLOYS_CONFIG/providers.json"; ENABLED_KEY=""
+printf '{"x":1}' > "$DEPLOYS_CONFIG/providers.json"; export ENABLED_KEY=""
 expect "providers.json without an enabled list: the defaults stay on, with a warning" "$(enabled_providers 2>&1 >/dev/null | grep -c 'cannot be read')" 1
 expect "providers.json without an enabled list: not every provider off" "$([ -n "$(enabled_providers 2>/dev/null)" ] && echo some || echo none)" some
-rm -f "$DEPLOYS_CONFIG/providers.json"; ENABLED_KEY=""
+rm -f "$DEPLOYS_CONFIG/providers.json"; export ENABLED_KEY=""
 printf '{bad' > "$DEPLOYS_CONFIG/autofix-limits.json"
 expect "af_limit: a damaged autofix-limits.json warns and uses the default" "$(af_limit "" perDay 6 2>"$tmp/w")|$(grep -c 'autofix-limits.json cannot be read' "$tmp/w")" "6|1"
 rm -f "$DEPLOYS_CONFIG/autofix-limits.json"
@@ -308,7 +308,7 @@ expect "check run without arguments: a usage line, not unbound variable" "$(cli 
 printf '{"budget.json":{}}' >/dev/null
 echo '{"monthlyUsd":7}' > "$DEPLOYS_CONFIG/budget.json"; echo old > "$tmp/exp.json"
 cli config export "$tmp/exp.json" >/dev/null
-expect "config export: no temp file is left next to the target" "$(ls "$tmp" | grep -c 'exp.json.tmp')" 0
+expect "config export: no temp file is left next to the target" "$(find "$tmp" -maxdepth 1 -name '*exp.json.tmp*' | wc -l | tr -d ' ')" 0
 expect "config export: the target is complete JSON" "$(jq -r .kind "$tmp/exp.json")" deploys-config
 
 printf '{"tz":"Nowhere/Land","deny":[]}\n' > "$WINDOW"

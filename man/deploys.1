@@ -76,7 +76,7 @@ No key is ever printed.
   deploys env\-diff <p> [\-\-json] [\-\-cached] | warn on|off   variable NAMES in production but not in preview and the other way (never values); exit 1 when they differ; warn on: preview and plan name such projects
   deploys env\-age [<p>...] [\-\-days 180] [\-\-all] [\-\-json]   variable NAMES not changed for that long, a reminder to rotate keys (never values)
   deploys env\-check <p> [\-\-json]            variables the waiting code reads that production lacks (names only; exit 1, 3 incomplete)
-  deploys perf status|gate|brake|clean|shed|finished|mcp|consumers|stop|wake|install [\-\-stop\-finished|\-\-pause\-checks]  how full the Mac is, hold heavy commands, Docker stop/wake (docs/PERF.md)
+  deploys perf status|gate|history|export|usage|commands|causes|at|builds|gate\-stats|balance|calibrate|metrics|advice|brake|clean|shed|finished|mcp|consumers|stop|wake|install [\-\-stop\-finished|\-\-pause\-checks]  how full the Mac is, hold heavy commands, Docker stop/wake (docs/PERF.md)
   deploys group list|add <name> <p>...|remove <name>|run <name> [\-\-yes]   your own ordered groups; run waits for each member, stops at the first failure, starts only with \-\-yes or "y"
   deploys prepare on [HH:MM] [\-\-when\-green] [\-\-no\-freeze] [\-\-yes] | off | status | show | run   a morning job that gets a deploy ready; it starts only with \-\-yes stored
   deploys creds [\-\-max\-age 90] [\-\-json]     where each platform's key comes from, if it works, how old a keychain key is
@@ -177,6 +177,7 @@ No key is ever printed.
   deploys render autodeploy\-on <s>|\-\-all    auto\-deploy "On Commit" again
   deploys render deploy <service>           deploy the newest commit
   deploys render rollback <service>         back to the deploy that was live before
+  deploys render suspend|resume <s> [\-\-yes] a service off the air and back on
   deploys render set\-key | forget\-key       the Render API key in the keychain (set\-key reads stdin)
   deploys gitlab set\-token | forget\-token   a GitLab token in the keychain (read from stdin; docs/GITLAB.md)
 
@@ -213,7 +214,8 @@ No key is ever printed.
   deploys ai slow <p> | risk <p>            why its builds take long; risk = ship
   deploys ai set\-key | verify | model [<id>] | cap [<n>] | status | forget\-key   (see docs/CLAUDE\-IN\-APP.md)
 
-  deploys costs [days]                      Vercel charges per day (Vercel only)
+  deploys costs [days]                      Vercel charges per day and kind of service (Vercel only)
+  deploys netlify lock|unlock <s> [\-\-yes]   lock or unlock the published deploy
   deploys triggers                          builds nobody started from here, deploying workflows, Blueprints
   deploys details <owner/repo> [<live sha>] [<branch>]  one repo in depth: commits not live, their PRs and files, CI, open PRs (JSON)
   deploys github\-budget                     the GitHub API calls left this hour (JSON)
@@ -289,10 +291,10 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
   heroku       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   hook         list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor add remove rm
   koyeb        list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
-  netlify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on previews
+  netlify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on lock previews unlock
   northflank   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   railway      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
-  render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on forget\-key restart resume run\-cron
+  render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on forget\-key restart resume run\-cron suspend
   vercel       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on map previews promote team unpause
 .fi
 .SH AUDIT

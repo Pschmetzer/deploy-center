@@ -118,17 +118,20 @@ for day in 01 02 03 04; do printf '{"at":"2026-12-%sT10:00:00Z","platform":"verc
 for i in 1 2 3 4 5 6; do printf '{"at":"2026-12-05T1%s:00:00Z","platform":"vercel","name":"web","result":"live"}\n' "$i" >> "$tmp/sp.jsonl"; done
 expect "spikes: six starts against one a day" "$(lib spikes_from "$(jq -nr '"2026-12-06T00:00:00Z" | fromdateiso8601')" 30 3 4 < "$tmp/sp.jsonl" | jq -c '.spikes | map([.day, .starts, .median])')" '[["2026-12-05",6,1]]'
 
-# render restart, resume, run-cron: only with --yes, refused for observers; a fake curl
+# render restart, suspend, resume, run-cron: only with --yes, refused for observers; a fake curl
 mkdir -p "$tmp/rbin" "$tmp/rconf"; cp tests/lib/fake-curl.sh "$tmp/rbin/curl"; printf '#!/bin/bash\nexit 44\n' > "$tmp/rbin/security"; chmod +x "$tmp/rbin"/*
 rd() { FIXTURES="$PWD/tests/fixtures" CALLS="$tmp/rcalls" RENDER_API_KEY=rnd_fixture PATH="$tmp/rbin:/usr/bin:/bin" DEPLOYS_CONFIG="$tmp/rconf" bash ./deploys render "$@" 2>&1; }
 : > "$tmp/rcalls"
 has "render restart: only says what it would do" "$(rd restart web)" "Would restart web (srv-a)"
 expect "render restart: no POST without --yes" "$(grep -c POST "$tmp/rcalls")" "0"
 has "render restart --yes" "$(rd restart web --yes)" "web restarts"
+has "render suspend: only says what it would do" "$(rd suspend web)" "Would suspend web (srv-a)"
+expect "render suspend: no POST without --yes" "$(grep -c suspend "$tmp/rcalls")" "0"
+has "render suspend --yes" "$(rd suspend web --yes)" "web is being suspended"
 has "render resume --yes" "$(rd resume web --yes)" "web resumes"
 has "render run-cron --yes" "$(rd run-cron nightly --yes)" "runs once now"
 has "render run-cron: only cron jobs" "$(rd run-cron web --yes)" "not a cron job"
-expect "render: the three POSTs" "$(grep POST "$tmp/rcalls" | sed 's|.*/v1/||' | paste -sd' ' -)" "services/srv-a/restart services/srv-a/resume cron-jobs/crn-c/runs"
+expect "render: the four POSTs" "$(grep POST "$tmp/rcalls" | sed 's|.*/v1/||' | paste -sd' ' -)" "services/srv-a/restart services/srv-a/suspend services/srv-a/resume cron-jobs/crn-c/runs"
 : > "$tmp/rconf/readonly"
 has "render restart --yes: observers are refused" "$(rd restart web --yes)" "Observer mode"
 

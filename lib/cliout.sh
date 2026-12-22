@@ -67,12 +67,29 @@ for_people() {
 }
 BUDGET_TEXT='if . == null then "GitHub: the rate limit could not be read (gh missing or not logged in?)"
   else "GitHub API: \(.remaining) of \(.limit) calls left this hour, full again at \(.reset | strflocaltime("%H:%M"))." end'
+# deploys costs: the days of cost_day, summed. $b builds per project, $off, $complete and $want come from the caller.
+COSTS_JQ='sort_by(.day) | {currency:"USD", offDay:(if $off == "" then null else $off end), buildsComplete:$complete,
+  days:map({day, total, build}),
+  # Days whose charges could not be read (left out of days and months, not counted as $0).
+  missingDays:($want - length),
+  # Per calendar month (UTC) of the days read: a month cut by the window is partial.
+  months:(group_by(.day[0:7]) | map({month:.[0].day[0:7], total:(map(.total) | add), build:(map(.build) | add), days:length})),
+  # Cost by kind of service. New: billed, but not once in the older half of the days read
+  # (included usage is $0 and does not count).
+  services:(map(.services[]?) | group_by(.name) | map({name:.[0].name, cost:(map(.cost) | add)}) | map(select(.cost > 0)) | sort_by(-.cost)),
+  newServices:(. as $d | (length / 2 | floor) as $h | if $h == 0 then [] else
+    ([$d[:$h][].services[]? | select(.cost > 0) | .name]) as $old
+    | [$d[$h:][].services[]? | select(.cost > 0) | .name] | unique - $old end),
+  projects:(.[-7:] | map(.projects[]) | group_by(.name)
+    | map({name:.[0].name, build:(map(.build)|add), builds:($b[.[0].name] // null)}) | sort_by(-.build))}'
 COSTS_TEXT='def usd: . * 100 | round / 100 | tostring | "$" + .;
   "DAY         TOTAL     BUILD",
   (.days[] | "\(.day)  \(.total | usd | .[0:9] + (" " * (9 - (.[0:9] | length))))  \(.build | usd)"),
   "",
   (.months[] | "\(.month): \(.total | usd) in all, \(.build | usd) builds (\(.days) days read)"),
   (if .missingDays > 0 then "\(.missingDays) days could not be read and are left out." else empty end),
+  (if (.services // [] | length) > 0 then "", "By kind of service:", (.services[] | "  \(.name): \(.cost | usd)") else empty end),
+  (if (.newServices // [] | length) > 0 then "New in these days (not billed earlier): \(.newServices | join(", "))" else empty end),
   "", "Builds, last 7 days:",
   (.projects[:10][] | "  \(.name): \(.build | usd)\(if .builds then " in \(.builds) builds" else "" end)"),
   "", "As JSON: deploys costs --json"'

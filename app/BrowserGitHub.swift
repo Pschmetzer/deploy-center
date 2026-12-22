@@ -109,7 +109,7 @@ extension AppBrowser {
         switch storeKey(url) {
         case "github": return WKWebsiteDataStore(forIdentifier: githubStoreID)
         case "host": return WKWebsiteDataStore(forIdentifier: HostBrowser.storeID)
-        default: return WKWebsiteDataStore(forIdentifier: storeID)
+        default: return store
         }
     }
 

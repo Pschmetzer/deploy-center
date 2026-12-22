@@ -23,6 +23,20 @@ expect "autofix: Vercel ERROR still counts" "$(jq -n '{platform:"vercel", latest
 expect "autofix --only takes railway" "$( (DEPLOYS_LIB=1 . ./deploys; af_platform_ok railway && echo yes) )" yes
 expect "autofix --only refuses the hook" "$( (DEPLOYS_LIB=1 . ./deploys; af_platform_ok hook || echo no) )" no
 
+# costs by kind of service: summed over the window; "new" is billed only in the newer half; $0 rows do not count.
+cat > "$tmp/bin/vercel" <<'SH'
+#!/bin/bash
+case "$*" in
+  *billing/charges?from=2026-03-09*) printf '%s\n' '{"BilledCost":1,"ServiceName":"Functions"}' '{"BilledCost":3,"ServiceName":"AI Gateway"}' '{"BilledCost":0,"ServiceName":"Blob"}' ;;
+  *billing/charges*) echo '{"BilledCost":1,"ServiceName":"Functions"}' ;;
+  *) echo '{"deployments":[]}' ;;
+esac
+SH
+chmod +x "$tmp/bin/vercel"
+out="$(PATH="$tmp/bin:$PATH" VERCEL_TOKEN=t DEPLOYS_VERCEL_TEAM=team_x DEPLOYS_TEST_TODAY=2026-03-10 bash deploys costs 4 --json 2>/dev/null)"
+expect "costs: per kind of service" "$(jq -c '.services | map([.name, .cost])' <<<"$out")" '[["Functions",4],["AI Gateway",3]]'
+expect "costs: a kind that appeared is new" "$(jq -c .newServices <<<"$out")" '["AI Gateway"]'
+
 # 303: --json errors are JSON on stdout too (the text stays on stderr).
 out="$(bash deploys costs abc --json 2>/dev/null)"; rc=$?
 expect "costs abc --json: usage error as JSON, exit 2" "$rc:$(printf '%s' "$out" | jq -r .error.code)" "2:usage"

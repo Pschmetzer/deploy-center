@@ -135,6 +135,7 @@ forecast:--warn --json
 prepare:on off status show run --weekdays --when-green --no-freeze --yes --only --exclude --platform --max --json
 group:list add remove run --yes --preview --json
 env-diff:--json --cached
+perf:status gate wait history export usage commands causes at builds gate-stats balance calibrate metrics advice brake clean reap shed finished maint mcp consumers docker stop wake resume install uninstall hook
 secrets:--stdin --json
 plan:--only-green-risk --when-green --skip-failed --since --only --exclude --platform --max --json
 list:--platform --auto --manual --repo --format --json
@@ -208,7 +209,7 @@ control:--waiting-min --json
 digest:--by-owner --min-group --days --json
 video:--dir --json --exit-zero
 disk:--dry-run --top --include-yellow --min-free --refresh --yes --json
-perf:--stop-finished --pause-checks --clean --docker --shed --yes --json"
+perf:--since --days --today --csv --summary --day --out --lang --stop-finished --pause-checks --clean --docker --shed --yes --json"
     # Flags that take a value, with what to offer after them (the provider names for --platform). A word after such a
     # flag is its value, not a project: "--platform <TAB>" offers platforms, "--sort <TAB>" age, commits, name.
     pnames="${PROVIDERS[*]}"

@@ -528,7 +528,7 @@ netlify_deploy_json() {
   # "Lock publishing" in Netlify: the build runs, but the live site keeps the old one. Say so
   # before starting; a read that fails is no reason to stop the deploy.
   if netlify_call GET "/sites/$id" 2>/dev/null | jq -e '.published_deploy.locked == true' >/dev/null 2>&1; then
-    echo "Netlify: publishing is locked for $site. The build will not go live until you unlock it in Netlify." >&2
+    echo "Netlify: publishing is locked for $site. The build will not go live until you unlock it: deploys netlify unlock $site --yes" >&2
   fi
   if declare -F start_lock >/dev/null; then lock="$(start_lock "netlify-$id")" || exit 1; fi
   # The deploys that exist before the call: the new one is the first id not among them. Ids, not
@@ -700,6 +700,33 @@ netlify_logs() {
   where="$(echo "$out" | jq -r 'if . == null then "the site dashboard" else "\(.dashboardUrl // "the site dashboard") (deploy \(.id): \(.state)\(if .error then " — " + .error else "" end))" end' 2>/dev/null)"
   die "Netlify cannot show a build log through its API. The full log: ${where:-the site dashboard}"
 }
+
+# deploys netlify lock|unlock <site> [--yes]: lock the published deploy (later builds do not go
+# live) or unlock it again. Without --yes it only says what it would do.
+netlify_publish_lock() {  # <lock|unlock> <site> [--yes]
+  local what="$1" site="${2:-}" id info d want=true locked
+  [ -n "$site" ] && [ "${site:0:1}" != - ] && [ "$#" -le 3 ] && { [ "$#" -lt 3 ] || [ "$3" = --yes ]; } \
+    || die "Usage: deploys netlify $what <site> [--yes]"
+  [ "$what" = lock ] || want=false
+  id="$(netlify_id_of "$site")" || die "Netlify site $site not found"
+  info="$(netlify_call GET "/sites/$id")" || die "Netlify: could not read $site"
+  d="$(echo "$info" | jq -r '.published_deploy.id // empty')"
+  case "$d" in ''|*[!A-Za-z0-9_-]*) die "Netlify: $site has no published deploy to $what" ;; esac
+  locked="$(echo "$info" | jq -r '.published_deploy.locked == true')"
+  if [ "$locked" = "$want" ]; then echo "Netlify: publishing of $site is already ${what}ed."; return 0; fi
+  if [ "${3:-}" != --yes ]; then
+    case "$what" in
+      lock) echo "Would lock $site on deploy $d: later builds would not go live. Do it: deploys netlify lock $site --yes" ;;
+      unlock) echo "Would unlock $site (deploy $d): new production deploys would publish again. Do it: deploys netlify unlock $site --yes" ;;
+    esac
+    return 0
+  fi
+  ! declare -F require_write >/dev/null || require_write "netlify $what"   # observer mode refuses it
+  netlify_call POST "/deploys/$d/$what" >/dev/null || die "Netlify: could not $what $site"
+  echo "Netlify: publishing of $site is ${what}ed (deploy $d)."
+}
+netlify_cli_lock() { netlify_publish_lock lock "$@"; }
+netlify_cli_unlock() { netlify_publish_lock unlock "$@"; }
 
 # netlify_url <site> [--dashboard]
 netlify_url() {

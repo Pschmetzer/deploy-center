@@ -55,5 +55,18 @@ expect "render rollback: a time with an offset" "$(run render 'render_id_of() { 
   render_call() { echo "[{\"deploy\":{\"id\":\"n\",\"status\":\"live\",\"commit\":{\"id\":\"c1\"}}},{\"deploy\":{\"id\":\"a\",\"status\":\"deactivated\",\"commit\":{\"id\":\"c0\"},\"finishedAt\":\"2026-11-01T10:00:00+01:00\"}}]"; }' render_rollback_target web | jq -r .createdAt)" 1793523600
 expect "render logs: a count that is no number is refused" "$(run render 'render_id_of() { echo srv-1; }; render_owner_of() { echo own; }' render_logs web 'abc' | grep -c 'lines must be a number')" 1
 
+# Netlify publish lock: only with --yes, the published deploy, nothing when already in that state. A fake netlify_call.
+pl='netlify_id_of() { echo site-a; }
+  require_write() { [ -z "${OBSERVER:-}" ] || die "Observer mode"; }
+  netlify_call() { if [ "$1" = POST ]; then echo "POST $2" >&2; else echo "{\"published_deploy\":{\"id\":\"d1\",\"locked\":${LOCKED:-false}}}"; fi; }'
+# netlify_call POST output is thrown away, so the fake reports on stderr.
+out="$(run netlify "$pl" netlify_cli_lock shop)"
+expect "netlify lock: without --yes no POST" "$(grep -c POST <<<"$out") $(grep -c 'Would lock shop' <<<"$out")" "0 1"
+expect "netlify lock --yes" "$(run netlify "$pl" netlify_cli_lock shop --yes | grep POST)" "POST /deploys/d1/lock"
+expect "netlify unlock --yes" "$(LOCKED=true run netlify "$pl" netlify_cli_unlock shop --yes | grep POST)" "POST /deploys/d1/unlock"
+expect "netlify lock: already locked, no POST" "$(LOCKED=true run netlify "$pl" netlify_cli_lock shop --yes)" "Netlify: publishing of shop is already locked."
+expect "netlify lock: observers are refused" "$(OBSERVER=1 run netlify "$pl" netlify_cli_lock shop --yes)" "Error: Observer mode"
+expect "netlify lock: no published deploy" "$(run netlify "$pl"'; netlify_call() { echo "{}"; }' netlify_cli_lock shop --yes)" "Error: Netlify: shop has no published deploy to lock"
+
 echo
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }

@@ -67,6 +67,8 @@ func expectSame<T: Equatable>(_ name: String, _ got: T, _ want: T) {
     expectSame("video: a small drag of a long first clip keeps its place", TimelineMath.slot(5.5, others: [(start: 10, length: 2)]), 0)
     expectSame("video: the whole cut fits at zoom 1", TimelineMath.scale(total: 10, width: 800, zoom: 1), 80.0)
     expectSame("video: a long cut is never wider than can be drawn", TimelineMath.scale(total: 3600, width: 800, zoom: 20) * 3600 <= 16_000.5, true)
+    expectSame("video: tools go into a new row when the width is used up", FlowRow.rows([50, 50, 50], in: 110, gap: 10), [0..<2, 2..<3])
+    expectSame("video: a tool wider than the window has a row of its own", FlowRow.rows([300, 50], in: 110, gap: 10), [0..<1, 1..<2])
     expectSame("video: time with hundredths", TimelineMath.label(63.456, digits: 2), "1:03.46")
     step { p.resolution = "1080x1920" }
 

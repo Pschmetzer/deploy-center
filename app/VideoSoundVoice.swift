@@ -118,7 +118,7 @@ struct SpeakButton: View {
             .accessibilityLabel(L("Narration from text", "Sprecher aus Text")).help(L("A system voice reads your text, from the playhead on", "Eine Systemstimme liest deinen Text ab dem Abspielkopf"))
             .popover(isPresented: $open) {
                 VStack(alignment: .trailing) {
-                    TextEditor(text: $text).frame(width: 320, height: 90).accessibilityLabel(L("Text to speak", "Text zum Sprechen"))
+                    TextEditor(text: $text).frame(width: 320, height: 90).overlay(RoundedRectangle(cornerRadius: 5).stroke(.separator).allowsHitTesting(false)).accessibilityLabel(L("Text to speak", "Text zum Sprechen"))
                     Button(L("Add narration", "Sprecher hinzufügen")) {
                         speaking = true
                         let start = p.narrationStart
