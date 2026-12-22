@@ -19,6 +19,9 @@ Die Quelle eines Clips ist ein Pfad (absolut, neben dem Schnitt oder bis zu zwei
 aus `asset_manifest*.json` neben dem Schnitt oder einen Ordner darüber. Eine nicht gefundene Datei wird schwarz
 gezeigt; **Dateien → Fehlende Dateien suchen …** verknüpft sie neu.
 
+**Aus Daten → Ein gemergter Pull-Request** (Startseite) macht ein Video daraus: eine Titelkarte, die Punkte seiner
+Beschreibung und je ein Bild vorher und nachher, wenn du sie wählst. Die Liste kommt von der GitHub CLI.
+
 ## Timeline
 
 Ein Lineal mit Abspielkopf zum Ziehen, die Clips als Bildstreifen, darunter Sprecher und Musik. Einen Clip ziehen
@@ -28,9 +31,6 @@ einen Clip bietet Duplizieren, Kopieren, Austauschen, Quelle ansehen, Ton, Bild,
 ist so lang wie seine Datei, ein Bild 3 Sekunden.
 
 Werden viele Dateien hinzugefügt, zeigt ein Balken den Stand; **Abbrechen** fügt dann nichts hinzu.
-
-**Aus Daten → Ein gemergter Pull-Request** (Startseite) macht ein Video daraus: eine Titelkarte, die Punkte seiner
-Beschreibung und je ein Bild vorher und nachher, wenn du sie wählst. Die Liste kommt von der GitHub CLI.
 
 ## Tasten
 
@@ -121,7 +121,7 @@ Sichern schreibt dieselbe Datei. Felder, die der Editor nicht kennt, bleiben.
 | `audio` oder `music`, `audio.narration` | Musik und Sprecher |
 | `subtitles` | Die Untertitelzeilen und ob sie im Bild sind |
 | `metadata.resolution`, `metadata.fps` | Format und Bildrate |
-| `metadata.look` | Je Clip-ID, wofür das Schema von OpenMontage kein Feld hat: Farbe, Hintergrund, Gesicht folgen, Ende eines langsamen Zooms |
+| `metadata.look` | Je Clip-ID, wofür das Schema von OpenMontage kein Feld hat: Farbe, Hintergrund, Gesicht folgen, Ende eines langsamen Zooms, Geräusche entfernen |
 | `metadata.markers` | Marker |
 | `metadata.clips_set_aside` | Beiseitegelegte Clips; sie stehen nicht in `cuts`, also spielt sie kein Renderer |
 
@@ -133,3 +133,4 @@ Export des Editors spielt alles; OpenMontage weicht ab:
 - Sein ffmpeg-Renderer (`render_runtime: "ffmpeg"`) lässt Sprecher und Musik weg. Der Editor weist darauf hin.
 - Eine Farbe oder ein Bild hinter den Menschen zeichnet es nicht.
 - Was in `metadata.look` steht, hat in seinem Schema kein Feld.
+- Entfernte Hintergrundgeräusche gibt es nur in Vorschau und Export dieses Editors: OpenMontage und Final Cut bekommen den Originalton.
