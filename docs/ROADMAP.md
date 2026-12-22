@@ -1144,7 +1144,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - lib/hooks.sh: `deploys hooks install --global` (setzt `init.templateDir` oder `core.hooksPath` im Home) schützt alle Repos; heute je Repo.
 - lib/rules.sh und deploys: Der Branch (`$ref`) geht unkodiert in `gh api …/compare/$last...$ref` und `…/commits/$ref`. [Rest offen]
 - lib/rules.sh: `paths`-Regeln lösen GitLab-Repos nie auf (`!= gitlab`
-- lib/plan.sh und 119-121: `price set vercel 007` und `budget set 050` passen auf die Zahl-Regex, aber `jq --argjson v 007` scheitert (führende Nullen). [Rest offen: ohne Fehlerweg: Es erscheint trotzdem "One vercel build minute costs $007",]
 - lib/plan.sh und lib/savings.sh: `plan` und `deploy-changed --yes` mit Budget starten `deploys costs` zwei- bis dreimal (`plan_facts` mit 7 Tagen, `budget_spent` mit bis …
 - lib/plan.sh `budget`: Nur ein Monatsbetrag für Vercel-Build-Dollar; Render und die übrigen Anbieter zählen nicht (Kommentar plan.sh).
 - Fünf Kopien desselben HTTP-Clients: Nur cloudflare (4 Aufrufe), coolify (5) und digitalocean (6) nutzen `http_call` (lib/http.sh); render.sh, netlify.sh, amplify.sh … [Rest offen]
@@ -1164,7 +1163,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Onboarding-Kontrolle „Was wird sich ändern?“ als Vorschau vor dem Abschalten.
 - Demo-Daten zum Ausprobieren: `deploys --demo`.
 - Prüfliste „Bevor ich Auto-Deploy ausschalte“ auf der Startseite. [Rest offen]
-- Exit-Codes bei falschen Werten: `completion elf` (`lib/completion.sh`, "zsh, bash or fish"), `freeze add xyz`, `freeze remove 0`, `export --format xml`, `idle --days x` …
 - `lib/githost.sh`: GitLab-Aufrufe warten fest 2 s und 4 s; ein `Retry-After` wird anders als in `lib/http.sh` nicht gelesen (die `glab`-Variante sieht ihn gar nicht).
 - `lib/http.sh` `http_trace`: "ms" wird als `(Sekunden * 1000)` gerechnet, also immer ein Vielfaches von 1000, und `t0` liegt vor allen Wiederholungen (Wartezeit …
 - `lib/freeze.sh` `freeze_ics_events`: `DTSTART;TZID=Europe/Berlin:...` wird auf `DTSTART` gekürzt, `TZID` verworfen.
