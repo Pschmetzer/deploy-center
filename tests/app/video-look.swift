@@ -43,6 +43,9 @@ import AVFoundation
     expect("look: an untouched word stays", words.written(into: ["position": "center", "animation": "static"])?["position"] as? String, "center")
     expect("look: nothing set leaves no transform", Placement().written(into: nil) == nil, true)
 
+    let tik = SafeArea.tiktok.free(in: CGRect(x: 10, y: 20, width: 1000, height: 2000))
+    expect("look: the safe area of TikTok", [tik.minX, tik.minY, tik.width, tik.height].map { Int($0.rounded()) }, [50, 160, 830, 1360])
+
     let file = dir.appendingPathComponent("edit_decisions.json")
     try! Data(#"{"version":"1.0","render_runtime":"ffmpeg","metadata":{"resolution":"320x320"},"cuts":[{"id":"w","source":"wide.png","in_seconds":0,"out_seconds":1}]}"#.utf8).write(to: file)
     let p = VideoProject(path: file.path), out = dir.appendingPathComponent("out.mp4")

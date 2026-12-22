@@ -634,6 +634,7 @@ struct VideoEditorView: View {
                 Button(L("Remove music", "Musik entfernen")) { p.removeMusic() }.disabled(p.music == nil)
             }.frame(maxWidth: 170)
             ShelfMenus(p: p, selected: selected)
+            SafeAreaMenu()
             if p.music != nil {
                 Slider(value: $p.musicVolume, in: 0...1) { sliding in
                     if sliding { beforeSlide = p.snapshot } else if let b = beforeSlide { p.committed(from: b); beforeSlide = nil }

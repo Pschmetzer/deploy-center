@@ -1,1 +1,1 @@
-- Video editor, picture: fill or fit per clip, zoom and position (inspector, or drag in the preview), slow zoom.
+- Video editor, picture: fill or fit per clip, zoom and position (inspector, or drag in the preview), slow zoom, safe areas for Reels, TikTok and Shorts.

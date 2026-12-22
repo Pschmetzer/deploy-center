@@ -56,16 +56,35 @@ struct LookSlider: View {
     }
 }
 
-/// Over the preview: the selected clip, while it is the one at the playhead, can be dragged.
+/// Which app's margins the preview shows; the export never has them.
+struct SafeAreaMenu: View {
+    @AppStorage(SafeArea.key) private var safe = ""
+    var body: some View {
+        Picker(selection: $safe) {
+            Text(L("None", "Keine")).tag("")
+            ForEach(SafeArea.allCases) { Text($0.name).tag($0.rawValue) }
+        } label: { Image(systemName: "iphone") }
+        .fixedSize().accessibilityLabel(L("Safe areas", "Sichere Bereiche"))
+        .help(L("Shows what Reels, TikTok or Shorts cover, on the preview only", "Zeigt, was Reels, TikTok oder Shorts verdecken, nur in der Vorschau"))
+    }
+}
+
+/// Over the preview: the safe areas, and the selected clip, while it is the one at the playhead, can be dragged.
 struct LookPreview: View {
     @ObservedObject var p: VideoProject
     let selected: UUID?
     @State private var by = CGSize.zero
+    @AppStorage(SafeArea.key) private var safe = ""
 
     var body: some View {
         GeometryReader { g in
             let video = LookMath.inside(p.built?.1?.renderSize ?? .zero, g.size)
             ZStack(alignment: .topLeading) {
+                if let area = SafeArea(rawValue: safe), video.width > 0 {
+                    let free = area.free(in: video)
+                    Path { $0.addRect(video); $0.addRect(free) }.fill(.black.opacity(0.35), style: FillStyle(eoFill: true)).allowsHitTesting(false)
+                    Rectangle().strokeBorder(.yellow.opacity(0.8)).frame(width: free.width, height: free.height).offset(x: free.minX, y: free.minY).allowsHitTesting(false)
+                }
                 if let uid = selected, uid == p.playing, video.width > 0 {
                     // The player's own controls lie at the bottom and stay free.
                     Color.clear.frame(width: video.width, height: max(0, video.height - 70)).contentShape(Rectangle())

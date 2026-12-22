@@ -38,6 +38,30 @@ struct Placement: Equatable {
     }
 }
 
+/// What a phone app lays over an upright video: the margins to keep clear of text and faces, as parts of the frame.
+/// The apps publish these for ads and move them now and then, so they are a guide, not a promise.
+enum SafeArea: String, CaseIterable, Identifiable {
+    case reels, tiktok, shorts
+    static let key = "videoSafeArea"
+    var id: String { rawValue }
+    var name: String {
+        switch self { case .reels: L("Reels", "Reels"); case .tiktok: L("TikTok", "TikTok"); case .shorts: L("Shorts", "Shorts") }
+    }
+    private var margins: (left: Double, top: Double, right: Double, bottom: Double) {
+        switch self {
+        case .reels: (0.06, 0.14, 0.06, 0.35)
+        case .tiktok: (0.04, 0.07, 0.13, 0.25)
+        case .shorts: (0.05, 0.15, 0.18, 0.35)
+        }
+    }
+    /// The free part of a frame drawn at `video`.
+    func free(in video: CGRect) -> CGRect {
+        let m = margins
+        return CGRect(x: video.minX + m.left * video.width, y: video.minY + m.top * video.height,
+                      width: (1 - m.left - m.right) * video.width, height: (1 - m.top - m.bottom) * video.height)
+    }
+}
+
 enum LookMath {
     static func round(_ v: Double) -> Double { (v * 1000).rounded() / 1000 }
 
