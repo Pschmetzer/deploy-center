@@ -1,0 +1,1 @@
+- `deploys video list|show|open|check` for the cuts of the video editor (edit_decisions.json).
