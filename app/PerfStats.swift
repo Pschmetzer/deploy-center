@@ -225,7 +225,10 @@ enum PerfStats {
         return points.filter { p in
             guard level.fits(p.lvl) else { return false }
             guard !words.isEmpty else { return true }
-            let hay = ([p.lvl ?? "", levelName(p.lvl)] + (p.top ?? []).map(\.name) + (p.g ?? []).flatMap { [$0.key, groupLabel($0.key)] }).joined(separator: " ").lowercased()
+            var names: [String] = [p.lvl ?? "", levelName(p.lvl)]
+            for t in p.top ?? [] { names.append(t.name) }
+            for g in p.g ?? [] { names += [g.key, groupLabel(g.key)] }
+            let hay = names.joined(separator: " ").lowercased()
             return words.allSatisfy { hay.contains($0) }
         }
     }
