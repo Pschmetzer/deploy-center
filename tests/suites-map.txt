@@ -558,3 +558,5 @@ tests/x-line-cost-tests.sh lib/x-line-cost.sh
 tests/x-prompt-stats-tests.sh lib/x-prompt-stats.sh
 tests/x-sleep-session-tests.sh lib/x-sleep-session.sh
 tests/x-rebuilds-tests.sh lib/x-rebuilds.sh
+integrations/alfred/test.sh integrations/alfred/*
+integrations/alfred/test.sh deploys

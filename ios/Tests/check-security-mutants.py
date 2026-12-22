@@ -17,11 +17,11 @@ spec.loader.exec_module(check_security)
 
 # (rule, file, text to find, replacement)
 MUTANTS = [
-    ("writes", "ios/App/PhoneStore.swift", "func requireOnline() -> Bool {",
-     'func sneaky() async throws { _ = try await HTTP(base: "https://api.vercel.com").request("POST", "/x") }\n    func requireOnline() -> Bool {'),
+    ("writes", "ios/App/PhoneStore.swift", "func requireOnline(missed: [String] = []) -> Bool {",
+     'func sneaky() async throws { _ = try await HTTP(base: "https://api.vercel.com").request("POST", "/x") }\n    func requireOnline(missed: [String] = []) -> Bool {'),
     ("faceid", "ios/App/PhoneStore.swift", 'guard await authenticate(L("Cancel the build of', 'guard await (true || false) /*authenticat*/ ; let _x = (L("Cancel the build of'),
-    ("faceid", "ios/App/PhoneStore.swift", "func requireOnline() -> Bool {",
-     "func quick(_ p: PhoneProject) async { await deploy(p, authenticated: true) }\n    func requireOnline() -> Bool {"),
+    ("faceid", "ios/App/PhoneStore.swift", "func requireOnline(missed: [String] = []) -> Bool {",
+     "func quick(_ p: PhoneProject) async { await deploy(p, authenticated: true) }\n    func requireOnline(missed: [String] = []) -> Bool {"),
     ("links", "ios/App/Views.swift", "if let key { store.confirmDeployKey = key }",
      "if let p = store.projects.first { Task { await store.deploy(p) } }"),
     ("intents", "ios/Common/CancelBuildIntent.swift", "static let openAppWhenRun = true", "static let openAppWhenRun = false"),
