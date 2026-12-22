@@ -2720,10 +2720,10 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - (Profil-Erfüllung braucht 1423 als Datei) App zeigt Profil-Erfüllung („erfüllt 7 von 9 Punkten von ‚reguliert‘“). (`PolicyCheck.swift`)
 - (Profil-Erfüllung braucht 1423 als Datei) Profil per MDM gesetzt (`complianceProfile`). (`ManagedConfig.swift`)
 - (PR: `docs/POLICY.md` Abschnitt „Profiles“) Doku der Profile.
-- (PR: `docs/POLICY.md` Abschnitt „Profiles“) Hinweis: Profile sind Empfehlungen, keine Zertifizierung.
+- (PR: `docs/POLICY.md` Abschnitt „Profiles“) Hinweis: Profile sind Empfehlungen, keine Zertifizierung. Status: PR (schon vorhanden: Absatz „Profiles are recommendations, not a certification“ in `docs/POLICY.md`) [dc-task:2282025256]
 - (Profil-Erfüllung braucht 1423 als Datei) Bericht „Profil-Erfüllung über Zeit“ (monatlich). (`WeeklyReport.swift`)
 - (vorhanden ähnlich: `deploys policy`) CLI `deploys compliance check --profile`.
-- (Profil-Erfüllung braucht 1423 als Datei) Tests der Profile (bash/Swift).
+- (Profil-Erfüllung braucht 1423 als Datei) Tests der Profile (bash/Swift). Status: PR (bash-Teil schon vorhanden: `tests/ios-rule-tests.sh` prüft die drei Profile mit `team validate` und Schema; ein Test der Profil-Erfüllung wartet auf die Funktion selbst, Swift nicht baubar auf Linux) [dc-task:0813446100]
 - (das Audit-Log wird als Ganzes gekürzt (AuditTrail, keep)) Datenhaltung bei Policy-Ablehnungen begrenzt (letzte 500). (`AuditLog.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Policy-Prüfung beim Öffnen des Details vorab (Knopf-Zustand sofort richtig). (`ProjectDetail.swift`)
 - (die Entscheidung ist rein und billig; ein Cache wäre nur eine Fehlerquelle) Policy-Ergebnis gecacht 30 s, invalidiert bei Teamdatei-, MDM-, Zeitfenster-Wechsel. (`Policy.swift`)
@@ -3570,7 +3570,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Ersparnis in echten Dingen. Die Ersparnis wahlweise als „≈ 14 Kaffee“ oder „eine Jahresdomain“ ausgedrückt.
 - Sparschwein in der Menüleiste. Bei jedem Meilenstein der Ersparnis eine kurze Animation des Menüleisten-Symbols, bei „Bewegung reduzieren“ aus.
 - Team-Sparliga. In Team-Konfigurationen eine freiwillige Rangliste, welche Repos am meisten Builds gespart haben, nicht welche Person.
-- (PR: nach 18 Uhr sagt der leere Stand „Schönen Feierabend“; kein Bild, kein Einmal-Zähler) [Fun] Alles-live-Moment. [Rest offen: kein Bild, kein Einmal-Zähler]
+- (PR: nach 18 Uhr sagt der leere Stand „Schönen Feierabend“; kein Bild, kein Einmal-Zähler) [Fun] Alles-live-Moment. [Rest offen: kein Bild, kein Einmal-Zähler] Status: PR (Text „Schönen Feierabend“ nach 18 Uhr schon in `app/MainWindow.swift`; der Rest braucht Swift/Bildmaterial und ist hier nicht baubar) [dc-task:1778234334]
 - Setup-Reifegrad. Eine Punktzahl pro Projekt, wie gut es abgesichert ist (Prüfpfad, Rollback bei Fehler, Fenster, Budget, Freigabe), mit dem nächsten sinnvollen Schritt. [Rest offen]
 - Kunden-Abnahme der Vorschau. Der Kunde bekommt einen Vorschau-Link mit „Freigeben“-Knopf (über GitHub-Label oder signierten Link), und erst danach wird der …
 - Kosten-Weiterberechnung mit Aufschlag. Build- und Laufzeitkosten je Kunde mit frei wählbarem Aufschlag als Rechnungsposten, für Agenturen, die Hosting weiterberechnen.
