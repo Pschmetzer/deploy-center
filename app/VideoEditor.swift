@@ -168,6 +168,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     static let recentKey = "videoRecent"
     static func remember(_ path: String) {
         let old = UserDefaults.standard.stringArray(forKey: recentKey) ?? []
+        unhide(path)
         UserDefaults.standard.set(Array(([path] + old.filter { $0 != path }).prefix(12)), forKey: recentKey)
     }
     static func recent() -> [String] {
@@ -324,32 +325,14 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         doc = o; saved = o
         cuts = (o["cuts"] as? [[String: Any]] ?? []).map { VideoCut(raw: $0) }
         musicVolume = (music?["volume"] as? NSNumber)?.doubleValue ?? 1
-        assets = [:]
-        for dir in [url.deletingLastPathComponent(), url.deletingLastPathComponent().deletingLastPathComponent()] {
-            let files = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
-            for f in files where f.hasPrefix("asset_manifest") && f.hasSuffix(".json") {
-                guard let d = try? Data(contentsOf: dir.appendingPathComponent(f)),
-                      let m = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { continue }
-                for a in m["assets"] as? [[String: Any]] ?? [] {
-                    if let id = a["id"] as? String, let p = a["path"] as? String { assets[id] = p }
-                }
-            }
-        }
+        assets = Self.manifest(beside: url)
         dirty = false
     }
 
     /// A cut's source as a file: an absolute path, a path next to the JSON (or one or two folders up),
     /// or an asset id from asset_manifest.json, the same order OpenMontage resolves them in.
     func resolve(_ s: String) -> URL? {
-        let p = assets[s] ?? s
-        if p.hasPrefix("/") { return FileManager.default.fileExists(atPath: p) ? URL(fileURLWithPath: p) : nil }
-        var base = url.deletingLastPathComponent()
-        for _ in 0..<3 {
-            let u = base.appendingPathComponent(p)
-            if FileManager.default.fileExists(atPath: u.path) { return u }
-            base = base.deletingLastPathComponent()
-        }
-        return nil
+        Self.file(assets[s] ?? s, beside: url)
     }
 
     var total: Double { cuts.filter(\.primary).reduce(0) { $0 + $1.length } }
@@ -703,43 +686,6 @@ struct VideoEditorButton: View {
         .buttonStyle(.plain).fixedSize()
         .help(L("Opens the video editor: start a cut from your videos or go on with one from OpenMontage.", "Öffnet den Video-Editor: einen Schnitt aus deinen Videos beginnen oder einen aus OpenMontage weiterbearbeiten."))
         .accessibilityLabel(L("Video editor", "Video-Editor"))
-    }
-}
-
-/// The editor without a cut: start one, open one, or go on with a recent one.
-private struct VideoStartView: View {
-    @Environment(\.openWindow) private var openWindow
-    @Environment(\.dismiss) private var dismiss
-    @State private var recent = VideoProject.recent()
-
-    private func show(_ path: String) { openWindow(id: "video", value: path); dismiss() }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(L("Video Editor", "Video-Editor")).font(.title2.bold())
-            HStack {
-                Button(L("New cut from videos …", "Neuer Schnitt aus Videos …")) { Task { if let path = await VideoProject.create() { show(path) } } }
-                    .buttonStyle(.borderedProminent)
-                Button(L("Open …", "Öffnen …")) { if let path = VideoProject.pick() { show(path) } }
-            }
-            Text(L("Recent cuts", "Zuletzt bearbeitet")).font(.headline)
-            if recent.isEmpty {
-                Text(L("None yet. Cuts that Claude makes with OpenMontage show up here once they were opened.", "Noch keine. Schnitte, die Claude mit OpenMontage macht, stehen hier, sobald sie einmal offen waren."))
-                    .foregroundStyle(.secondary)
-                Spacer()
-            } else {
-                List(recent, id: \.self) { path in
-                    Button { show(path) } label: {
-                        VStack(alignment: .leading) {
-                            Text(Demo.mask(((path as NSString).deletingLastPathComponent as NSString).lastPathComponent)).bold()
-                            Text(Demo.on ? "…" : (path as NSString).abbreviatingWithTildeInPath).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                        }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                    }.buttonStyle(.plain)
-                }
-            }
-        }
-        .padding(20).frame(minWidth: 520, minHeight: 360)
-        .onAppear { recent = VideoProject.recent() }
     }
 }
 

@@ -1,0 +1,76 @@
+// Deploy Center — the files around the video editor (VideoEditor.swift): finding a cut's sources, what the start page
+// shows about a cut, and what is kept in UserDefaults about the list of cuts.
+
+import Foundation
+import AVFoundation
+import ImageIO
+
+extension VideoProject {
+    /// Asset ids and their files, from the asset_manifest*.json beside the cut or one folder up.
+    nonisolated static func manifest(beside url: URL) -> [String: String] {
+        var assets: [String: String] = [:]
+        for dir in [url.deletingLastPathComponent(), url.deletingLastPathComponent().deletingLastPathComponent()] {
+            let files = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+            for f in files where f.hasPrefix("asset_manifest") && f.hasSuffix(".json") {
+                guard let d = try? Data(contentsOf: dir.appendingPathComponent(f)),
+                      let m = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { continue }
+                for a in m["assets"] as? [[String: Any]] ?? [] {
+                    if let id = a["id"] as? String, let p = a["path"] as? String { assets[id] = p }
+                }
+            }
+        }
+        return assets
+    }
+    /// An absolute path, or one next to the cut at `url` or one or two folders up.
+    nonisolated static func file(_ p: String, beside url: URL) -> URL? {
+        if p.hasPrefix("/") { return FileManager.default.fileExists(atPath: p) ? URL(fileURLWithPath: p) : nil }
+        var base = url.deletingLastPathComponent()
+        for _ in 0..<3 {
+            let u = base.appendingPathComponent(p)
+            if FileManager.default.fileExists(atPath: u.path) { return u }
+            base = base.deletingLastPathComponent()
+        }
+        return nil
+    }
+
+    // MARK: What the start page shows
+
+    struct CutSummary: Equatable { let first: URL?, at: Double, length: Double, date: Date? }
+
+    /// Nil when the file is no cut.
+    nonisolated static func summary(_ path: String) -> CutSummary? {
+        let url = URL(fileURLWithPath: path)
+        guard let d = try? Data(contentsOf: url), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+              let cuts = o["cuts"] as? [[String: Any]] else { return nil }
+        let played = cuts.map { VideoCut(raw: $0) }.filter { $0.primary && $0.outS > $0.inS }
+        let assets = manifest(beside: url)
+        return CutSummary(first: played.first.flatMap { file(assets[$0.source] ?? $0.source, beside: url) }, at: played.first?.inS ?? 0,
+                          length: played.reduce(0) { $0 + $1.length },
+                          date: (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date)
+    }
+
+    /// A small picture of a file: the picture itself, or the video's frame at `at` seconds.
+    nonisolated static func thumbnail(_ u: URL, at: Double) async -> CGImage? {
+        if stills.contains(u.pathExtension.lowercased()) {
+            let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 240]
+            return CGImageSourceCreateWithURL(u as CFURL, nil).flatMap { CGImageSourceCreateThumbnailAtIndex($0, 0, opts as CFDictionary) }
+        }
+        let g = AVAssetImageGenerator(asset: AVURLAsset(url: u))
+        g.appliesPreferredTrackTransform = true; g.maximumSize = CGSize(width: 240, height: 240)
+        return try? await g.image(at: CMTime(seconds: at, preferredTimescale: 600)).image
+    }
+
+    // MARK: The list
+
+    /// Cuts taken off the list, so a folder that is looked in does not bring them back.
+    static let hiddenKey = "videoHidden"
+    static var hidden: [String] { UserDefaults.standard.stringArray(forKey: hiddenKey) ?? [] }
+    static func forget(_ path: String) {
+        let d = UserDefaults.standard
+        d.set((d.stringArray(forKey: recentKey) ?? []).filter { $0 != path }, forKey: recentKey)
+        if !hidden.contains(path) { d.set(hidden + [path], forKey: hiddenKey) }
+    }
+    static func unhide(_ path: String) {
+        if hidden.contains(path) { UserDefaults.standard.set(hidden.filter { $0 != path }, forKey: hiddenKey) }
+    }
+}
