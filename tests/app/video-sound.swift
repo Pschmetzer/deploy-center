@@ -58,4 +58,7 @@ private func tone(_ url: URL, seconds: Double, level: (Double) -> Float) {
     expect("sound: the usual volume leaves no field", p.cuts[0].raw["volume"] == nil, true)
     undo.undo()
     expect("sound: undo brings the volume back", p.cuts[0].volume, 0.5)
+    step { p.setNarrationVolume(0.3) }
+    await p.rebuild()
+    expect("sound: narration at its volume, kept in the cut", [level(p.sound.narration.first, at: 0.7), Float(p.narrationVolume)], [0.3, 0.3])
 }

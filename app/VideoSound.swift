@@ -69,7 +69,19 @@ extension VideoProject {
         return (plan, seconds)
     }
 
-    func soundMix(_ plan: SoundPlan) -> AVAudioMix? {
+    var narrationVolume: Double {
+        min(1, max(0, num(((doc["audio"] as? [String: Any])?["narration"] as? [String: Any])?["volume"]) ?? 1))
+    }
+    func setNarrationVolume(_ value: Double) {
+        let v = (value * 100).rounded() / 100
+        guard v != narrationVolume, var audio = doc["audio"] as? [String: Any], var said = audio["narration"] as? [String: Any] else { return }
+        said["volume"] = v; audio["narration"] = said
+        edit { doc["audio"] = audio }
+    }
+    /// While a slider moves: the running player gets the new levels, the preview is not built again.
+    func liveMix(narration: Double? = nil) { player.currentItem?.audioMix = soundMix(sound, narration: narration) }
+
+    func soundMix(_ plan: SoundPlan, narration: Double? = nil) -> AVAudioMix? {
         var out: [AVMutableAudioMixInputParameters] = []
         func add(_ track: AVMutableCompositionTrack, _ ramps: [SoundMath.Ramp]) {
             let p = AVMutableAudioMixInputParameters(track: track)
@@ -89,6 +101,8 @@ extension VideoProject {
                 return c.volume * SoundMath.fade(t - (starts[c.uid] ?? 0), length: c.length, in: c.fadeIn, out: c.fadeOut)
             })
         }
+        let voice = narration ?? narrationVolume
+        if voice < 1 { for track in plan.narration where !track.segments.isEmpty { add(track, [.init(start: 0, end: plan.total, from: Float(voice), to: Float(voice))]) } }
         if let track = plan.music, !track.segments.isEmpty {
             let length = track.timeRange.end.seconds
             let fadeIn = max(0, num(music?["fade_in_seconds"]) ?? 0), fadeOut = min(length, max(0, num(music?["fade_out_seconds"]) ?? 0))
@@ -143,5 +157,16 @@ struct LevelSlider: View {
         Slider(value: Binding(get: { v }, set: { sliding = $0; live($0) }), in: range) {
             Text(name + " " + v.formatted(.number.precision(.fractionLength(range.upperBound > 1 ? 1 : 2))))
         } onEditingChanged: { on in if !on, let s = sliding { sliding = nil; done(s) } }
+    }
+}
+
+/// The sound beside the editor's tools: how loud the narration is.
+struct SoundTools: View {
+    @ObservedObject var p: VideoProject
+    var body: some View {
+        if p.soundRows().contains(where: { !$0.music }) {
+            LevelSlider(name: L("Narration", "Sprecher"), value: p.narrationVolume, range: 0...1, live: { p.liveMix(narration: $0) }) { p.setNarrationVolume($0) }
+                .frame(width: 180).font(.caption)
+        }
     }
 }

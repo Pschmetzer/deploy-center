@@ -632,7 +632,9 @@ struct VideoEditorView: View {
                     if sliding { beforeSlide = p.snapshot } else if let b = beforeSlide { p.committed(from: b); beforeSlide = nil }
                 }
                 .frame(width: 100).accessibilityLabel(L("Music volume", "Lautstärke der Musik"))
+                .onChange(of: p.musicVolume) { p.liveMix() }
             }
+            SoundTools(p: p)
             Spacer()
             PlayTime(clock: p.clock, total: p.total)
         }
