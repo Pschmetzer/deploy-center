@@ -3,6 +3,7 @@
 # from fixtures written here. No network, no real projects, no Alfred. Run: integrations/alfred/test.sh
 set -uo pipefail
 cd "$(dirname "$0")" || exit 1
+export DEPLOYS_LANG=en   # the expected texts are English, whatever the machine says
 fails=0
 ok()   { echo "ok   $1"; }
 fail() { echo "FAIL $1: $2"; fails=$((fails+1)); }

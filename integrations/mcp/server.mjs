@@ -3580,7 +3580,7 @@ const tools = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Check setup", ...READ },
     run: async () => {
-      const text = await textOf(["doctor"]);
+      const text = await textOf(["doctor"], { mask: true });
       const me = serverPolicy();
       try {
         const v = JSON.parse(text);
@@ -3597,7 +3597,7 @@ const tools = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Platforms and what they can do", ...READ },
     json: true,
-    run: () => textOf(["providers", "--json"]),
+    run: () => textOf(["providers", "--json"], { mask: true }),
   },
   {
     name: "deploys_guard_status",
@@ -3607,7 +3607,7 @@ const tools = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Auto-deploy guard", ...READ },
     json: true,
-    run: () => textOf(["guard", "status", "--json"]),
+    run: () => textOf(["guard", "status", "--json"], { mask: true }),
   },
   {
     name: "deploys_allowed",
@@ -3617,7 +3617,7 @@ const tools = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Auto-deploy allowances", ...READ },
     json: true,
-    run: () => textOf(["autodeploy", "allowed", "--json"]),
+    run: () => textOf(["autodeploy", "allowed", "--json"], { mask: true }),
   },
   {
     name: "deploys_simulate",
@@ -3634,7 +3634,7 @@ const tools = [
     },
     annotations: { title: "Cost of auto-deploy (estimate)", ...READ },
     json: true,
-    run: (a) => textOf(["simulate", "--days", String(checkDays(a.days)), "--json"], { timeoutMs: SLOW_TIMEOUT_MS }),
+    run: (a) => textOf(["simulate", "--days", String(checkDays(a.days)), "--json"], { timeoutMs: SLOW_TIMEOUT_MS, mask: true }),
   },
   {
     name: "deploys_ledger",
@@ -3646,7 +3646,7 @@ const tools = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Saved since auto-deploy off (estimate)", ...READ },
     json: true,
-    run: () => textOf(["ledger", "--json"], { timeoutMs: SLOW_TIMEOUT_MS }),
+    run: () => textOf(["ledger", "--json"], { timeoutMs: SLOW_TIMEOUT_MS, mask: true }),
   },
 ];
 

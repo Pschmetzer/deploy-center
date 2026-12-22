@@ -87,7 +87,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     /// Reads the file again; what was not saved comes back with ⌘Z.
     func reload() {
         let before = snapshot
-        load()
+        // A file that cannot be read leaves the edited cuts as they are, and the warning for unsaved changes with them.
+        guard load() else { return }
         committed(from: before)
         dirty = false
     }
@@ -278,9 +279,10 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         return p.runModal() == .OK ? p.url?.path : nil
     }
 
-    func load() {
+    /// Reads the file; false when it could not be read.
+    @discardableResult func load() -> Bool {
         guard let d = try? Data(contentsOf: url), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], o["cuts"] is [[String: Any]] else {
-            note = L("Could not read \(url.lastPathComponent).", "\(url.lastPathComponent) ließ sich nicht lesen."); readable = false; return
+            note = L("Could not read \(url.lastPathComponent).", "\(url.lastPathComponent) ließ sich nicht lesen."); readable = false; return false
         }
         readable = true; onDisk = d; note = ""
         doc = o
@@ -298,6 +300,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             }
         }
         dirty = false
+        return true
     }
 
     /// A cut's source as a file: an absolute path, a path next to the JSON (or one or two folders up),
@@ -477,6 +480,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         }
         // An empty track plays, but every export with one fails (clips without sound, a file that cannot be read).
         for tr in comp.tracks(withMediaType: .audio) where tr.segments.isEmpty { comp.removeTrack(tr) }
+        // A missing clip at the end inserted nothing: black through the intended end, so preview and export are as long as the timeline.
+        if comp.duration < t { comp.insertEmptyTimeRange(CMTimeRange(start: comp.duration, duration: t - comp.duration)) }
         var vc: AVMutableVideoComposition?
         if let size, t > .zero {
             let ins = AVMutableVideoCompositionInstruction()

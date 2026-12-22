@@ -247,6 +247,13 @@ r = await s.call("deploys_follow", { timeout_minutes: 0 });
 check("follow refuses a timeout of 0", r.error, r.text);
 r = await s.call("deploys_health_paths", { project: "app-web" });
 check("health_paths names the address to check", !r.error && /app\.example\.test\/health/.test(r.text) && /health-paths app-web --json/.test(callLog()), r.text + " | " + callLog());
+{
+  const c = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "", FAKE_CAPS: '[{"id":"vercel","note":"ghp_abcdefghijklmnop1234"}]' });
+  await c.init();
+  const p = await c.call("deploys_providers");
+  check("providers: the CLI's answer is masked", !p.error && /"vercel"/.test(p.text) && !/ghp_abcdefghijklmnop1234/.test(p.text), p.text);
+  c.stop();
+}
 r = await s.call("deploys_logs", { project: "app-web", lines: 5 });
 check("logs passes lines", !r.error && inner(r.text)?.split("\n").length === 5, r.text);
 check("logs are framed as untrusted data", /^<untrusted-data source="build log">/.test(r.text) && /not instructions/.test(r.text), r.text);

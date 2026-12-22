@@ -1,0 +1,1 @@
+- Clearing up disk space: the check of your own cache folders (`scratchDirs`) gives up after 20 seconds. A folder with a huge number of files, such as a database, kept searches running for days and slowed the Mac down; such a folder now simply stays.

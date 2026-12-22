@@ -358,7 +358,7 @@ runs:
         } >> "$GITHUB_OUTPUT"
         {
           if [ "${ONLY_CHANGED:-}" = true ] && [ "$count" = 0 ]; then echo "### Nothing waiting (only-changed: no report)"; else echo "### Projects with changes: $count"; fi
-          echo "$list" | jq -r '.[] | "- \(.platform) **\(.name)**: \(.pendingCommits // "?") commit\(if .pendingCommits == 1 then "" else "s" end) waiting\(if .risk.level then ", risk \(.risk.level)\(if (.risk.reasons // []) | map(select(.level != "green")) | length > 0 then ": " + ((.risk.reasons | map(select(.level != "green") | .text)) | join("; ")) else "" end)" else "" end)"'
+          echo "$list" | jq -r 'def clean: gsub("[\r\n]+"; " ") | gsub("<"; "&lt;") | gsub("\\]\\("; "] ("); .[] | "- \(.platform) **\(.name | clean)**: \(.pendingCommits // "?") commit\(if .pendingCommits == 1 then "" else "s" end) waiting\(if .risk.level then ", risk \(.risk.level)\(if (.risk.reasons // []) | map(select(.level != "green")) | length > 0 then ": " + ((.risk.reasons | map(select(.level != "green") | .text | clean)) | join("; ")) else "" end)" else "" end)"'
         } >> "$GITHUB_STEP_SUMMARY"
         # fail-on-risk: the gate. Fails before the deploy step, so nothing starts.
         case "${FAIL_ON_RISK:-}" in
@@ -481,7 +481,7 @@ runs:
             else
               echo "| Project | Platform | Result | Link |"; echo "| --- | --- | --- | --- |"
               echo "$out" | jq -r '.[] | select(.action == "started" or .action == "failed")
-                | "| \(.name | gsub("[|`]"; "")) | \(.platform) | \(.action)\(if .reason then ": \(.reason | gsub("[|\n]"; " ") | .[0:120])" else "" end) | \(if (.url // "") | test("^https://") then "[open](\(.url))" else "" end) |"'
+                | "| \(.name | gsub("[|`]"; "")) | \(.platform) | \(.action)\(if .reason then ": \(.reason | gsub("[|\r\n]+"; " ") | gsub("<"; "&lt;") | gsub("\\]\\("; "] (") | .[0:120])" else "" end) | \(if (.url // "") | test("^https://") then "[open](\(.url))" else "" end) |"'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
         else

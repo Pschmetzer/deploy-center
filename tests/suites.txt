@@ -71,6 +71,7 @@ tests/app-tests.sh mac full tag:app
 ios/Tests/run.sh mac full tag:app
 ios/test.sh mac full tag:app
 integrations/tests/run.sh full tag:integrations
+integrations/alfred/test.sh tag:integrations
 tests/health-tests.sh tag:cli
 tests/examples-tests.sh tag:release
 tests/sessions-tests.sh tag:cli

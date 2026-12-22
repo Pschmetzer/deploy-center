@@ -53,6 +53,7 @@ struct SettingsView: View {
     @AppStorage("remindFailuresMinutes") private var remindFailuresMinutes = 30
     @AppStorage("showMenuBar") private var showMenuBar = true
     @AppStorage("perfIndicator") private var perfIndicator = true
+    @AppStorage("perfMenuNumber") private var perfNumber = false
     @AppStorage(LocalSessionsMonitor.key) private var localSessionsIndicator = true
     @AppStorage("hideDock") private var hideDock = false
     @AppStorage("notifications") private var notifications = true
@@ -217,6 +218,9 @@ struct SettingsView: View {
                 .disabled(!showMenuBar)
                 .help(L("From deploys perf status: memory pressure, swap, load and the biggest consumers.",
                         "Aus deploys perf status: Speicherdruck, Swap, Last und die größten Verbraucher."))
+            Toggle(L("Menu bar: the load per core as a number instead of the dot", "Menüleiste: Last pro Kern als Zahl statt Punkt"), isOn: $perfNumber)
+                .disabled(!showMenuBar || !perfIndicator)
+                .help(L("1.0 means every core has work. A dash: no fresh reading.", "1,0 heißt: Jeder Kern hat Arbeit. Ein Strich: keine frische Messung."))
             QuitAppsSettings()
             SimGuardSettings()
             Toggle(L("Show the Claude Code sessions on this Mac", "Claude-Code-Sitzungen auf diesem Mac zeigen"), isOn: $localSessionsIndicator)
@@ -759,8 +763,9 @@ struct DeployCenterApp: App {
     @ObservedObject private var updates = SoftwareUpdate.shared
     @AppStorage("showMenuBar") private var showMenuBar = true
     @AppStorage("demoMode") private var demoMode = false
-    /// The performance guard's dot next to the icon (PerfGuard.swift).
+    /// The performance guard's dot next to the icon (PerfGuard.swift), or the load per core as a number.
     @AppStorage("perfIndicator") private var perfIndicator = true
+    @AppStorage("perfMenuNumber") private var perfNumber = false
     @ObservedObject private var perf = PerfMonitor.shared
 
     @Environment(\.openWindow) private var openWindow
@@ -845,6 +850,7 @@ struct DeployCenterApp: App {
             CommandGroup(after: .toolbar) {
                 Toggle(L("Demo Mode", "Demo-Modus"), isOn: $demoMode).keyboardShortcut("d", modifiers: [.command, .shift])
                 Button(L("Claude Browser", "Claude-Browser")) { ClaudeBrowser.shared.open() }
+                Button(L("New Cloud Session …", "Neue Cloud-Sitzung …")) { ClaudeBrowser.shared.open(); ClaudeBrowser.shared.composing = true }
                 Button(L("Browser with Claude and ChatGPT", "Browser mit Claude und ChatGPT")) { AppBrowser.shared.open() }
                 Button(L("Open failed builds", "Fehlgeschlagene Builds öffnen")) { AppBrowser.shared.open(); Task { await AppBrowser.shared.openFailedBuilds() } }
                 Button(L("Video Editor …", "Video-Editor …")) { openWindow(id: "video") }.keyboardShortcut("v", modifiers: [.command, .control])
@@ -929,7 +935,8 @@ struct DeployCenterApp: App {
             // One image: the menu bar shows only the first image of the label, so the performance guard's dot is
             // drawn into the icon (PerfMonitor.icon) instead of standing next to it.
             Image(nsImage: PerfMonitor.icon(active ? "paperplane.fill" : (failed ? "exclamationmark.triangle.fill" : (overBudget ? "dollarsign.circle.fill" : "paperplane")),
-                                            level: perfIndicator ? perf.level : nil, stale: perfIndicator && perf.stale))
+                                            health: perfIndicator && (perf.shown != nil || perf.tried) ? perf.health : nil,
+                                            number: perfNumber ? PerfPillText.menuNumber(perf.health, perf.shown) : nil))
                 .task { appDelegate.attach(store); store.boot(); SpeedWatch.shared.start(); PerfMonitor.shared.start(); LocalSessionsMonitor.shared.start(); SessionControlStore.shared.start(); ClaudeUsageWatch.shared.start() }
                 .modifier(OpensSettingsOnRequest(store: store))
                 .accessibilityLabel("Deploy Center")

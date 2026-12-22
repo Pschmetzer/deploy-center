@@ -282,13 +282,14 @@ enum ApprovalFetch {
             + TeamRules.fromLabels(pulls: prs, issues: named, events: events, me: me, dismissStale: r.dismissStale,
                                    membersOnly: r.membersOnly, members: members)
         let blocked = TeamRules.changesRequested(prs, me: me)
-        // Only people who may push count, and only they can block (team_can_write). 403 or 404: no rights.
+        // Only people who may push count, and only they can block (team_can_write). 404: no rights.
+        // A 403 is different: the token cannot inspect permissions, so a blocking review might be dropped; unreadable.
         var canPush = Set<String>()
         for login in Set((all + blocked).map(\.user)).sorted() {
             let a = await s.permission(repo: repo, login: login)
             switch a {
             case .ok(let any): if mayPush(any) { canPush.insert(login) }
-            case .status(403), .status(404): break
+            case .status(404): break
             default: out.problem = problem(a, "permission of \(login)"); return out
             }
         }

@@ -1,0 +1,2 @@
+- The "Mac: …" pill shows the last 30 minutes as a small line, arrows for load and swap, what weighs most ("busy, vitest"), memory pressure instead of "% free" and the age of the reading. Levels have a shape as well as a colour, no reading and an old reading say why, and the menu bar can show the load as a number.
+- The performance panel keeps the level and its reason at the top; VoiceOver can read and play the performance charts.
