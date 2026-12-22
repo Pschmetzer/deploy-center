@@ -650,6 +650,7 @@ struct VideoEditorView: View {
                 Button(L("Cuts onto the beat", "Schnitte auf den Takt")) { Task { await p.cutToTheBeat() } }.disabled(p.music == nil)
             }.frame(maxWidth: 170)
             ShelfMenus(p: p, selected: selected)
+            VideoCardsMenu(p: p, selected: selected)
             SafeAreaMenu()
             RangeControls(p: p)
             if p.music != nil {

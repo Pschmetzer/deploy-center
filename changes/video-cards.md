@@ -1,0 +1,1 @@
+- Video editor: title, text and code cards at the playhead, editable later.
