@@ -161,14 +161,41 @@ perf_record() {  # perf_record <epoch> <swapouts>: append, keep the last 300 lin
   fi
 }
 
-# The last 24 hours for the app's charts: one JSON line a minute in perf/history.jsonl (time, level, load per core,
-# swap in use, free memory %, heavy checks, free disk GB). Older lines go when the file has more than a day and an hour.
+# Peaks between two minutes: every status reading (the agent's tick, the app's, a gate's) notes its load and swap in
+# perf/peak.tsv; the next history line takes the maximum of them and clears the file, so a spike of twenty seconds is
+# not averaged away. Cheap: one short line per reading, the file never holds more than a minute or two.
+perf_peak_note() {  # perf_peak_note <status JSON>
+  mkdir -p "$PERF_DIR" 2>/dev/null || return 0
+  jq -r '[.time, .load.perCore, .swap.usedMB, (.swap.swapoutMBPerMin // 0)] | @tsv' <<<"$1" >> "$PERF_DIR/peak.tsv" 2>/dev/null || true
+  if [ "$(wc -l < "$PERF_DIR/peak.tsv" 2>/dev/null | tr -d ' ')" -gt 200 ]; then
+    tail -n 100 "$PERF_DIR/peak.tsv" > "$PERF_DIR/peak.tsv.$$" 2>/dev/null && mv -f "$PERF_DIR/peak.tsv.$$" "$PERF_DIR/peak.tsv" || rm -f "$PERF_DIR/peak.tsv.$$"
+  fi
+  return 0
+}
+
+# The last 24 hours for the app's charts: one JSON line a minute in perf/history.jsonl. Keys (all short, a line stays
+# well under 700 bytes): t time, lvl level, lpc load per core, swap MB in use, free memory %, checks heavy checks
+# running, disk free GB; since 2026-12: pr kernel pressure level, so swap-out MB/min, l1 load, w check weight,
+# adm 1 when a heavy command may start, ses Claude Code sessions, pk {l, s, o} peak load per core, swap MB and swap-out
+# rate since the last line, g the biggest groups [[key, MB]], top the biggest processes [[name, MB, group]].
+# Older lines go when the file has more than a day and an hour.
 PERF_HISTORY_MAX_SEC="${DEPLOYS_PERF_HISTORY_SEC:-86400}"
 perf_history_add() {  # perf_history_add <status JSON>
-  local f="$PERF_DIR/history.jsonl" line n cut
+  local f="$PERF_DIR/history.jsonl" line n cut peak pf="$PERF_DIR/peak.tsv"
   mkdir -p "$PERF_DIR" 2>/dev/null || return 0
-  line="$(jq -c '{t:.time, lvl:.level, lpc:.load.perCore, swap:.swap.usedMB, free:(.memory.freePct // null),
-    checks:.checks.running, disk:(.disk.freeGB // null)}' <<<"$1" 2>/dev/null)" || return 0
+  peak='{}'
+  if [ -s "$pf" ]; then
+    peak="$(awk -F'\t' 'NF >= 3 { if ($2 + 0 > l) l = $2 + 0; if ($3 + 0 > s) s = $3 + 0; if ($4 + 0 > o) o = $4 + 0 }
+      END { printf "{\"l\":%s,\"s\":%d,\"o\":%s}", l + 0, s, o + 0 }' "$pf" 2>/dev/null)" || peak='{}'
+    case "$peak" in '{'*) ;; *) peak='{}' ;; esac
+    rm -f "$pf" 2>/dev/null
+  fi
+  line="$(jq -c --argjson pk "$peak" '{t:.time, lvl:.level, lpc:.load.perCore, swap:.swap.usedMB, free:(.memory.freePct // null),
+    checks:.checks.running, disk:(.disk.freeGB // null),
+    pr:(.pressure.level // null), so:(.swap.swapoutMBPerMin // null), l1:.load.one, w:(.checks.weight // null),
+    adm:(if .admit then 1 else 0 end), ses:(.claudeSessions // 0),
+    pk:(if ($pk | length) > 0 then $pk else null end),
+    g:([.groups[:4][]? | [.key, .mb]]), top:([.top[:3][]? | [.name, .mb, .group]])}' <<<"$1" 2>/dev/null)" || return 0
   printf '%s\n' "$line" >> "$f" 2>/dev/null || return 0
   n="$(wc -l < "$f" | tr -d ' ')"
   if [ "$n" -gt $(( PERF_HISTORY_MAX_SEC / 60 + 60 )) ]; then
@@ -487,7 +514,7 @@ perf_status_main() {
   raw="$(perf_raw)" || { echo "perf: could not read the system figures (sysctl)" >&2; return 1; }
   procs="$(perf_procs "$(echo "$raw" | awk '{print $5}')")" || return 1
   snap="$(perf_judge "$raw" "$procs" "$(perf_conf)" "$(perf_prev_sample "${raw%% *}" 30)")" || return 1
-  [ "${DEPLOYS_PERF_NORECORD:-0}" = 1 ] || perf_record "${raw%% *}" "$(echo "$raw" | awk '{print $11}')"
+  [ "${DEPLOYS_PERF_NORECORD:-0}" = 1 ] || { perf_record "${raw%% *}" "$(echo "$raw" | awk '{print $11}')"; perf_peak_note "$snap"; }
   # Which local sessions could run in the cloud (lib/x-cloud-fit.sh; only through deploys).
   local cf; if declare -F cloudfit_summary >/dev/null && cf="$(cloudfit_summary)" && [ -n "$cf" ]; then
     snap="$(jq -c --argjson cf "$cf" '. + {cloudFit: $cf}' <<<"$snap")"; fi
