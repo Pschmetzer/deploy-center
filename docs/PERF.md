@@ -467,7 +467,12 @@ The panel behind "Mac: …" in the main window shows four gauges (memory in use,
 coloured by the guard's own limits (`maxLoadPerCore`, `redLoadPerCore`, `maxSwapUsedMB` in perf.json, `minFreeGB` in
 disk.json), the last 60 minutes as small charts with the limits as dashed lines, and the biggest consumers as bars.
 The history comes from the agent: one line a minute in `perf/history.jsonl` in the config folder, the last 24 hours
-kept (`DEPLOYS_PERF_HISTORY_SEC` sets another window, for tests).
+kept (`DEPLOYS_PERF_HISTORY_SEC` sets another window, for tests). A switch over the charts picks 1 hour, 6 hours or
+24 hours; a coloured strip shows the level of every minute, and moving over a chart names what filled the Mac in that
+minute. Each line also carries the kernel pressure, the swap-out rate, the check weight, whether a heavy command could
+start, the number of Claude Code sessions, the peak load and swap since the last line (`pk`; every status reading
+notes its figures in `perf/peak.tsv`), the biggest groups (`g`) and the biggest processes (`top`). Lines from before
+that have only the first seven keys; the charts handle both.
 
 ### Relieve the Mac
 
