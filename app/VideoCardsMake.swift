@@ -158,7 +158,7 @@ private struct VideoMakeSheet: View {
     }
     private func side(_ name: String, _ source: Binding<String>, _ label: Binding<String>) -> some View {
         HStack {
-            TextField(name, text: source, prompt: Text("https://example.com"))
+            TextField(name, text: source, prompt: Text(verbatim: "https://example.com"))
             Button(L("Picture …", "Bild …")) { if let u = VideoProject.pickMedia([.image], message: name).first { source.wrappedValue = u.path } }
             TextField(L("Label", "Beschriftung"), text: label).labelsHidden().frame(width: 100)
         }
