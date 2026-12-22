@@ -9,6 +9,7 @@ import AVFoundation
     defer { try? FileManager.default.removeItem(at: dir) }
     moreSelection(dir)
     moreInsert(dir)
+    moreCompare(dir)
 }
 
 @MainActor private func moreCut(_ dir: URL, _ ids: [String]) -> VideoProject {
@@ -69,4 +70,19 @@ import AVFoundation
     q.addMarker(at: 3)
     q.insertPart("a.mp4", from: 2.5, to: 3.5, at: 2)
     expect("marker stays with what it lay over", q.markers.map(\.at), [4])
+}
+
+@MainActor private func moreCompare(_ dir: URL) {
+    let at = dir.appendingPathComponent("project/artifacts"), renders = dir.appendingPathComponent("project/renders")
+    try! FileManager.default.createDirectory(at: at, withIntermediateDirectories: true)
+    try! FileManager.default.createDirectory(at: renders, withIntermediateDirectories: true)
+    for (u, age) in [(at.appendingPathComponent("a.mp4"), 0.0), (at.appendingPathComponent("old.mov"), -100), (renders.appendingPathComponent("final.mp4"), -10), (renders.appendingPathComponent("notes.txt"), 0)] {
+        FileManager.default.createFile(atPath: u.path, contents: Data())
+        try! FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(age)], ofItemAtPath: u.path)
+    }
+    let json = at.appendingPathComponent("edit_decisions.json")
+    try! VideoProject.write(["cuts": [["id": "a", "source": "a.mp4", "in_seconds": 0.0, "out_seconds": 1.0]]], to: json)
+    expect("renders, newest first, without the clips", VideoProject(path: json.path).renders().map(\.lastPathComponent), ["final.mp4", "old.mov"])
+    expect("standing still it follows the picture", VideoProject.apart(1, 1.05, rate: 0), true)
+    expect("playing a little off is fine", VideoProject.apart(1, 1.05, rate: 1), false)
 }

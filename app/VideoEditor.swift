@@ -62,6 +62,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     @Published var picked: Set<UUID> = []
     /// The source being looked at (VideoMoreSource.swift).
     @Published var peek: SourcePeek?
+    /// The rendered video shown beside the preview (VideoMoreCompare.swift).
+    @Published var compare: URL?
     let player: AVPlayer
     let clock: PlayClock
     /// The file behind each source and how many seconds it has, noted while the preview is built.
@@ -567,7 +569,10 @@ struct VideoEditorView: View {
 
     private var editor: some View {
         VStack(spacing: 0) {
-            PlayerView(player: p.player).overlay { SubtitleOverlay(p: p, clock: p.clock) }.overlay(LookPreview(p: p, selected: selected)).frame(minHeight: 320)
+            HStack(spacing: 4) {
+                PlayerView(player: p.player).overlay { SubtitleOverlay(p: p, clock: p.clock) }.overlay(LookPreview(p: p, selected: selected))
+                CompareSide(p: p)
+            }.frame(minHeight: 320)
             tools.padding(.horizontal, 8).padding(.top, 6)
             VideoTimeline(p: p, selected: $selected).modifier(ClipSoundPopover(p: p)).padding(.horizontal, 8).padding(.vertical, 6)
             List(selection: p.listSelection($selected)) {
@@ -593,6 +598,7 @@ struct VideoEditorView: View {
             Button(L("Add clips …", "Clips hinzufügen …")) { p.addPicked(VideoProject.pickClips(), after: selected) }
             Button(L("Reload", "Neu laden")) { p.reload() }
             VideoFilesMenu(p: p, sheet: $filesSheet)
+            CompareMenu(p: p)
             Button(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([p.url]) }
             ExportMenu(p: p)
             Button(L("Save", "Sichern")) { p.save() }.keyboardShortcut("s").disabled(!p.dirty || !p.readable)
@@ -707,6 +713,7 @@ struct VideoEditorButton: View {
 /// AppKit's player view. SwiftUI's VideoPlayer (the _AVKit_SwiftUI overlay) aborts at launch in this build.
 struct PlayerView: NSViewRepresentable {
     let player: AVPlayer
-    func makeNSView(context: Context) -> AVPlayerView { let v = AVPlayerView(); v.player = player; v.controlsStyle = .floating; v.showsFullScreenToggleButton = true; return v }
+    var controls = AVPlayerViewControlsStyle.floating
+    func makeNSView(context: Context) -> AVPlayerView { let v = AVPlayerView(); v.player = player; v.controlsStyle = controls; v.showsFullScreenToggleButton = true; return v }
     func updateNSView(_ v: AVPlayerView, context: Context) { v.player = player }
 }
