@@ -1,0 +1,1 @@
+- Video editor: a Claude menu (render, other openings, weak spots, title, subtitles, first cut) and a field to tell Claude what to change. A file changed on disk is shown change by change: accept it or keep yours. Variants beside the cut can be taken over, and you see when Claude works on it. Nothing is sent without your click.

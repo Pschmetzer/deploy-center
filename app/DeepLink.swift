@@ -50,7 +50,7 @@ enum DeepLink {
     static func videoPath(_ url: URL) -> String? {
         guard url.scheme?.lowercased() == "deploycenter", url.host?.lowercased() == "video",
               let p = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "path" })?.value,
-              p.hasPrefix("/"), p.lowercased().hasSuffix(".json"), FileManager.default.fileExists(atPath: p) else { return nil }
+              p.hasPrefix("/"), p.lowercased().hasSuffix(".json") else { return nil }
         return p
     }
 
