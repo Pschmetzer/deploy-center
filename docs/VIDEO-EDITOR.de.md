@@ -53,6 +53,9 @@ ist so lang wie seine Datei, ein Bild 3 Sekunden.
 - Ducking: Die Musik wird leiser, solange Sprecher oder Clip-Ton zu hören sind.
 - Eine Lautheit für die Sprache aller Clips.
 
+**Hintergrundgeräusche entfernen** (in den Ton-Einstellungen eines Clips, für alle unter Sprache → Aufräumen) behält
+die Stimme und nimmt weg, was dahinter liegt, auch Musik, in Vorschau und Export. Die Videodatei bleibt unverändert.
+
 ## Bild
 
 - Format: wie der erste Clip, hochkant 9:16, quer 16:9 oder quadratisch 1:1.

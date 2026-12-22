@@ -52,6 +52,9 @@ the clips set aside have their own menus. A new video clip is as long as its fil
 - Ducking: the music gets quieter while narration or a clip's sound is heard.
 - One loudness for the speech of all clips.
 
+**Remove background noise** (a clip's sound settings, or for all clips under Speech → Tidy up) keeps the voice and
+takes away what is behind it, music included, in the preview and the export. The video file is not changed.
+
 ## Picture
 
 - Format: like the first clip, portrait 9:16, landscape 16:9 or square 1:1.

@@ -492,8 +492,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             var sound = false
             if var a = try? await asset.loadTracks(withMediaType: .audio).first {
                 var from = range
-                // Speech at one level (VideoSpeech.swift): a copy of this clip's sound, already raised or lowered.
-                if let copy = await levelledSound(u, range), let b = try? await open(copy).loadTracks(withMediaType: .audio).first, let has = try? await b.load(.timeRange) {
+                // Cleaned (VideoNextClean.swift) or at one level (VideoSpeech.swift): a copy of this clip's sound.
+                if let copy = await clipSound(u, range, clean: c.cleansSound), let b = try? await open(copy).loadTracks(withMediaType: .audio).first, let has = try? await b.load(.timeRange) {
                     a = b; from = CMTimeRange(start: .zero, duration: range.duration).intersection(has)
                 }
                 sound = (try? at.insertTimeRange(from, of: a, at: t)) != nil

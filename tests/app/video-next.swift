@@ -1,5 +1,5 @@
+import AVFoundation
 import CoreImage
-import Foundation
 
 @MainActor func suite_video_next() {
     let moved = SubtitleDrag.times(2, 3, .body, by: 1, from: 0, to: 10)
@@ -11,6 +11,7 @@ import Foundation
     let end = SubtitleDrag.times(2, 3, .end, by: 20, from: 0, to: 10)
     expectSame("end stops with the clip", [end.start, end.end], [2, 10])
     colourChecks()
+    cleanChecks()
 }
 
 /// A picture of four squares, so there is something to measure.
@@ -38,4 +39,30 @@ private func squares() -> CIImage {
     let off = [got.light - want.light, got.contrast - want.contrast, got.saturation - want.saturation, got.warmth - want.warmth].map { abs($0) }.max()!
     if off >= 0.03 { print("colours off by", off, got, want) }
     expectSame("the fitted colours measure like the wanted ones", off < 0.03, true)
+}
+
+/// Spoken words with noise through the isolation unit: as long as before, and still to be heard.
+@MainActor private func cleanChecks() {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("dc-clean-test-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let said = dir.appendingPathComponent("said.caf"), out = dir.appendingPathComponent("out.caf")
+    let say = Process()
+    say.executableURL = URL(fileURLWithPath: "/usr/bin/say")
+    say.arguments = ["-o", said.path, "--data-format=LEF32@48000", "This is a short test of the speech without its noise."]
+    // A Mac without voices has nothing to check this with.
+    guard (try? say.run()) != nil else { return }
+    say.waitUntilExit()
+    guard let before = try? AVAudioFile(forReading: said).length, before > 48_000 else { return }
+    do {
+        try SoundCleaning.isolate(said, to: out)
+        let file = try AVAudioFile(forReading: out)
+        expectSame("cleaned sound is as long as it was", file.length, before)
+        let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))!
+        try file.read(into: buffer)
+        let data = buffer.floatChannelData![0]
+        let rms = ((0..<Int(buffer.frameLength)).reduce(Float(0)) { $0 + data[$1] * data[$1] } / Float(buffer.frameLength)).squareRoot()
+        if rms <= 0.02 { print("cleaned rms", rms) }
+        expectSame("cleaned speech is still heard", rms > 0.02, true)
+    } catch { expectSame("cleaning works", error.localizedDescription, "") }
 }
