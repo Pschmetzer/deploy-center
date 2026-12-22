@@ -201,11 +201,11 @@ cfa_repo() {
     [ -n "$url" ] || cfa_note "$name" "push or PR failed: $(tail -n 1 "$t/err" | af_mask)"
   fi
   # A fix without a PR is no fix: it stays open.
-  cfa_change '(if $u == "" then [$v[] | select(.result != "fixed")] else $v end) as $keep
+  cfa_change '. as $root | (if $u == "" then [$v[] | select(.result != "fixed")] else $v end) as $keep
     | .items += ([$keep[] | {key, value: ({path: $p, file, title, result, reason, at: $at} + (if .result == "fixed" then {pr: $u, merged: null} else {} end))}] | from_entries)
     | .run.fixed += ([$keep[] | select(.result == "fixed")] | length) | .run.dismissed += ([$keep[] | select(.result == "not-a-bug")] | length)
-    | .run.skipped += ([$keep[] | select(.result == "skipped")] | length) - $re | .run.prs += (if $u == "" then [] else [$u] end)' \
-    --argjson v "$all" --argjson re "$([ "${CFA_PASS:-1}" = 2 ] && echo "$n" || echo 0)" --arg u "$url" --arg p "$path" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" || true
+    | .run.skipped += ([$keep[] | select(.result == "skipped")] | length) - (if $re == 1 then ([$keep[] | .key as $k | select(($root.items[$k].result // "") == "skipped")] | length) else 0 end) | .run.prs += (if $u == "" then [] else [$u] end)' \
+    --argjson v "$all" --argjson re "$([ "${CFA_PASS:-1}" = 2 ] && echo 1 || echo 0)" --arg u "$url" --arg p "$path" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" || true
   sc_checkin "$gh" "$CFA_WORK" 2>/dev/null || true; CFA_WORK=""
   return "$rc"
 }

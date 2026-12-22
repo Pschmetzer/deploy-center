@@ -155,7 +155,9 @@ tl_state() {
           fi
     return 0
   fi
-  TL_HOST="$(tl_address "$TL_URL")" || { TL_STATE=address-refused; return 0; }
+  # validated in this shell, not in a substitution, so TL_WHY survives; the host comes from a second, quiet call
+  tl_address "$TL_URL" >/dev/null || { TL_STATE=address-refused; return 0; }
+  TL_HOST="$(tl_address "$TL_URL")"
   approved=""; [ ! -s "$CONFIG_DIR/test-logins-approved.json" ] || approved="$(jq -r --arg p "$1" '.[$p].hash // empty' "$CONFIG_DIR/test-logins-approved.json" 2>/dev/null)"
   if [ -z "$approved" ]; then TL_STATE=needs-approval; TL_WHY="the command has not been confirmed: deploys logins test approve $1"
   elif [ "$approved" != "$(tl_hash)" ]; then TL_STATE=changed; TL_WHY="the command, address or user name changed since you confirmed it: deploys logins test approve $1"
@@ -251,10 +253,12 @@ tl_create() {
 }
 
 tl_remove() {  # <project>
-  local rec u h
+  local rec u h rc=0
   rec="$(tl_rec "$1")"; [ -n "$rec" ] || die "$1 has no test account made by Deploy Center. Nothing removed."
   u="$(jq -r .user <<<"$rec")"; h="$(jq -r .host <<<"$rec")"
-  tl_kc_del "$h" "$u" || true   # already gone from the keychain (a lost entry): still drop the record
+  # Exit 44 = item not found (a lost entry): fine, still drop the record. Any other failure keeps the record.
+  security delete-internet-password -s "$h" -a "$u" -l "$TL_LABEL" >/dev/null 2>&1 || rc=$?
+  if [ "$rc" != 0 ] && [ "$rc" != 44 ]; then die "$1: the keychain item of $u could not be deleted (security exit $rc). The record was kept."; fi
   jq -c --arg p "$1" 'map(select(.project != $p))' "$(tl_file)" | atomic_write "$(tl_file)"; chmod 600 "$(tl_file)" 2>/dev/null || true
   echo "$1: the keychain item of $u is deleted. The account in the app itself stays: remove it there."
 }
@@ -267,6 +271,9 @@ logins_test_main() {
     case "$a" in --json) js=1 ;; --yes) yes=1 ;; --all) all=1 ;; --hash) [ "$#" -ge 1 ] || die_usage "--hash needs a value"; hash="$1"; shift ;; -*) die_usage "Unknown option $a. $usage" ;; *) name="$a" ;; esac
   done
   command -v jq >/dev/null 2>&1 || die "deploys logins test needs jq"
+  case "$sub" in show|approve|create|remove)   # the listed spelling (Shop for shop), so records and approvals sit under one name
+    if [ -n "$name" ] && tl_project_ok "$name"; then name="$(tl_projects | grep -ixF -- "$name" | head -n 1)"; fi ;;
+  esac
   TL_INDEX="$(tl_index)"   # here, not in tl_checkout: that runs in a subshell and would read it again for each project
   case "$sub" in
     -h|--help|help) echo "$usage"; return 0 ;;
