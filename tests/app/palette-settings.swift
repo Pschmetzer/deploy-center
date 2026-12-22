@@ -13,6 +13,17 @@ import AppKit
     expect("fuzzy: a whole word beats scattered letters",
            (fuzzyScore("log", "log shop") ?? 0) > (fuzzyScore("log", "lots of good") ?? 0), true)
     expect("fuzzy: shorter wins a tie", (fuzzyScore("open", "open a") ?? 0) > (fuzzyScore("open", "open abc") ?? 0), true)
+    expect("palette keys: arrows, pages, ends",
+           [125, 126, 121, 116, 119, 115].map { paletteStep(code: $0, chars: nil, control: false) ?? 0 }, [1, -1, 8, -8, 1_000_000, -1_000_000])
+    expect("palette keys: ⌃N and ⌃P",
+           [paletteStep(code: 45, chars: "n", control: true), paletteStep(code: 35, chars: "p", control: true)].map { $0 ?? 0 }, [1, -1])
+    expect("palette keys: typing is left alone", paletteStep(code: 45, chars: "n", control: false) == nil, true)
+    expect("log overlap: lines lost at the front", LogText.overlap(["a", "b", "c", ""], ["b", "c", "d", ""]) ?? -1, 1)
+    expect("log overlap: only grew", LogText.overlap(["a", "b"], ["a", "b", "c"]) ?? -1, 0)
+    expect("log overlap: another log", LogText.overlap(["a", "b"], ["x", "y"]) == nil, true)
+    expect("log overlap: many equal lines, the longest end wins",
+           LogText.overlap(Array(repeating: "", count: 20_000) + ["z", "a", "a"], Array(repeating: "a", count: 3)) ?? -1, 20_001)
+    expect("log overlap: longer old than new", LogText.overlap(["a", "a", "a", "a"], ["a", "a"]) ?? -1, 2)
     let paletteEntries: [(id: String, texts: [String])] = [
         ("reload", ["Reload", "Neu laden"]), ("deploy|a", ["deploy alpha"]), ("deploy|b", ["deploy bravo"]), ("log|a", ["log alpha"])]
     expect("palette: recent first without a query",

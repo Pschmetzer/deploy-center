@@ -357,8 +357,10 @@ struct Row: View {
         .accessibilityLabel(spoken)
         // Voice Control and Switch Control name the row by the project, not by the whole sentence.
         .accessibilityInputLabels([Demo.mask(item.name)])
-        .accessibilityValue(!item.deployable ? L("cannot be deployed here", "hier nicht deploybar") : readOnly ? "" : item.selected ? L("selected", "ausgewählt") : L("not selected", "nicht ausgewählt"))
+        // A ticked row carries the "selected" trait, so VoiceOver's rotor finds it; no second "selected" as value.
+        .accessibilityValue(!item.deployable ? L("cannot be deployed here", "hier nicht deploybar") : readOnly || item.selected ? "" : L("not selected", "nicht ausgewählt"))
         .accessibilityAddTraits(item.deployable && !readOnly ? .isButton : [])
+        .accessibilityAddTraits(item.deployable && !readOnly && item.selected ? .isSelected : [])
         // Observer mode has no tick, for VoiceOver either.
         .accessibilityAction { if item.deployable && !item.state.isActive && !readOnly { toggle() } }
         .accessibilityActions {
@@ -475,25 +477,36 @@ struct Row: View {
         if let at = item.lastAt, Self.keyFigure(item) == .waiting {
             lines.append(L("Last deploy ", "Zuletzt deployt ") + Self.ago(at) + " (" + (item.failReason ?? Self.stateText(item.lastState ?? "")) + ")")
         }
-        if item.hasNewCommits, let m = item.headMsg {
-            lines.append(L("Newest commit: ", "Neuester Commit: ") + (Demo.on ? "…" : m) + (item.headAt.map { " (\(Self.ago($0)))" } ?? ""))
-        }
-        if item.hasNewCommits, let since = item.oldestPendingAt {
-            lines.append(L("Oldest waiting commit ", "Ältester wartender Commit ") + Self.ago(since))
-        }
+        lines.append(contentsOf: commitTexts)
         if let o = item.openPRs, o > 0 { lines.append(Self.openText(item, o)) }
         lines.append(contentsOf: Self.gapTexts(item))
-        if let cost, cost >= 0.01 {
-            lines.append(L("Builds 7 days: ", "Builds 7 Tage: ") + uiMoney(cost)
-                         + (perBuild.map { L(", about ", ", etwa ") + uiMoney($0) + L(" per build", " pro Build") } ?? ""))
-        }
+        if let c = costText { lines.append(c) }
         return lines.filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+
+    /// Newest and oldest waiting commit: in the tooltip, and said by VoiceOver.
+    private var commitTexts: [String] {
+        guard item.hasNewCommits else { return [] }
+        var lines: [String] = []
+        if let m = item.headMsg {
+            lines.append(L("Newest commit: ", "Neuester Commit: ") + (Demo.on ? "…" : m) + (item.headAt.map { " (\(Self.ago($0)))" } ?? ""))
+        }
+        if let since = item.oldestPendingAt {
+            lines.append(L("Oldest waiting commit ", "Ältester wartender Commit ") + Self.ago(since))
+        }
+        return lines
+    }
+    private var costText: String? {
+        guard let cost, cost >= 0.01 else { return nil }
+        return L("Builds 7 days: ", "Builds 7 Tage: ") + uiMoney(cost)
+            + (perBuild.map { L(", about ", ", etwa ") + uiMoney($0) + L(" per build", " pro Build") } ?? "")
     }
 
     /// What VoiceOver says for the row: name, what waits, the last deploy and what runs now.
     private var spoken: String {
         var parts = [Demo.mask(item.name), Demo.on ? item.platform.rawValue : item.detail]
         if pinned { parts.append(L("pinned", "angeheftet")) }
+        if let colorTag { parts.append(L("marked: ", "markiert: ") + Self.tagName(colorTag)) }
         if item.hasNewCommits { parts.append(Self.waitingText(item)) }
         if item.hasNewCommits, item.risk?.isRed == true { parts.append(L("risky to ship", "riskant zum Ausliefern")) }
         if let o = item.openPRs, o > 0 { parts.append(Self.openText(item, o)) }
@@ -516,6 +529,8 @@ struct Row: View {
         }
         if let autofix { parts.append(AgentChips.text(autofix)) }
         if let allowedUntil { parts.append(AgentChips.allowedText(allowedUntil)) }
+        parts.append(contentsOf: commitTexts)
+        if let costText { parts.append(costText) }
         if let note { parts.append(L("note: ", "Notiz: ") + note) }
         return parts.filter { !$0.isEmpty }.joined(separator: ", ")
     }

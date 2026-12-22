@@ -311,6 +311,7 @@ suite_ideen33_autopilot()
     suite_list_keys()
     suite_log_intent()
     suite_whats_new()
+    suite_new_cloud_session()
     suite_ui_c33()
     suite_ui_c33_belongs()
     suite_period_report()
@@ -343,6 +344,7 @@ suite_ideen33_autopilot()
     suite_header_rules()
     suite_row_hints()
     suite_keep_awake_lid()
+    suite_perf_stats()
 }
 
 if fails == 0 { print("All app tests passed.") } else { print("\(fails) failed."); exit(1) }

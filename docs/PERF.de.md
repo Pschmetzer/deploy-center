@@ -274,7 +274,29 @@ Das Menüleisten-Symbol hat den Punkt von oben; das Menü zeigt Grund, Verbrauch
 Das Fenster hinter „Mac: …“ im Hauptfenster zeigt vier Anzeigen (Speicher, Last pro Kern, Swap, freie Platte) in den
 Farben der Grenzen des Wächters, die letzten 60 Minuten als kleine Verläufe mit den Grenzen als gestrichelte Linien
 und die größten Verbraucher als Balken. Der Verlauf kommt vom Agenten: eine Zeile pro Minute in
-`perf/history.jsonl`, die letzten 24 Stunden bleiben.
+`perf/history.jsonl`, die letzten 24 Stunden bleiben. Ein Schalter über den Verläufen wählt 1, 6 oder 24 Stunden; ein
+Farbstreifen zeigt die Stufe jeder Minute, und beim Überfahren steht, was den Mac in dieser Minute gefüllt hat. Jede
+Zeile enthält außerdem Speicherdruck, Swap-Rate, Check-Gewicht, ob ein schwerer Befehl starten durfte, die Zahl der
+Claude-Code-Sitzungen, die Spitzen von Last und Swap seit der letzten Zeile (`pk`; jede Statusabfrage notiert ihre Werte
+in `perf/peak.tsv`) sowie die größten Gruppen (`g`) und Prozesse (`top`). Ältere Zeilen haben nur die ersten sieben
+Felder; die Verläufe kommen mit beiden zurecht.
+
+7 und 30 Tage erscheinen, sobald `perf/hourly.jsonl` eine Stunde enthält, die die App lesen kann. Je Zeile liest sie `t`
+(Beginn der Stunde), `n` (gemessene Minuten), `y` und `r` (Minuten gelb und rot), alle vier nötig, dazu `lpc` (mittlere
+Last pro Kern), `pk` (`l`, `s`: Spitze von Last und Swap-MB), `swap`, `free` (kleinster Wert), `checks` und `g`
+(mittlere MB je Gruppe).
+
+Wo nichts gemessen wurde, haben Verläufe, Streifen und Summen eine Lücke; ein Sensor ohne Wert fehlt und wird nie als 0
+gezeichnet.
+
+### Das Leistungsfenster
+
+⌥⌘P (oder der Fenster-Knopf im Panel) öffnet dieselben Verläufe in groß, dazu Kacheln für heute (Minuten gelb und rot,
+höchste Last und höchster Swap, wie lange die Bremse am längsten zu war, wie oft du entlastet hast), den Tag in einer Zeile
+(Stufe, Deploys, gestartete Sitzungen, ein Neustart), den Speicher der Gruppen als gestapelte Fläche, die Woche als
+Heatmap (Wochentag mal Stunde, mittlere Minuten gelb und rot) und eine Tabelle aller Zeilen mit Filter. „Vergleichen
+mit“ zeichnet gestern oder den gleichen Wochentag der Vorwoche als blasse Linie; das braucht `perf/hourly.jsonl`. Der
+Export schreibt jede Zeile des Zeitraums als CSV oder JSON; ein fehlender Sensor ist ein leeres Feld oder fehlt.
 
 ### Mac entlasten
 

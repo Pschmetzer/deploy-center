@@ -23,6 +23,7 @@ enum WebPolicy {
 @MainActor final class ClaudeBrowser: ObservableObject {
     static let shared = ClaudeBrowser()
     @Published var account: String?
+    @Published var composing = false
     private var window: NSWindow?
     private var closing: NSObjectProtocol?
     private var views: [String: WKWebView] = [:]
@@ -151,6 +152,8 @@ struct ClaudeBrowserView: View {
                     .accessibilityLabel(L("Reload", "Neu laden"))
                 Button { browser.home() } label: { Image(systemName: "house") }.help(L("Claude Code sessions", "Claude-Code-Sitzungen"))
                     .accessibilityLabel(L("Claude Code sessions", "Claude-Code-Sitzungen"))
+                Button(L("New session …", "Neue Sitzung …")) { browser.composing = true }
+                    .help(L("New cloud session: project, account and several tasks at once", "Neue Cloud-Sitzung: Projekt, Konto und mehrere Aufgaben auf einmal"))
                 if browser.accounts.count > 1 {
                     Picker(L("Account", "Konto"), selection: Binding(get: { browser.account ?? "" }, set: { browser.account = $0; if let v = browser.view($0) { browser.check(v) } })) {
                         ForEach(browser.accounts) { a in Text(Demo.mask(a.label)).tag(a.id) }
@@ -186,6 +189,7 @@ struct ClaudeBrowserView: View {
             }
         }
         .frame(minWidth: 720, minHeight: 480)
+        .sheet(isPresented: $browser.composing) { NewCloudSessionView() }
     }
 }
 

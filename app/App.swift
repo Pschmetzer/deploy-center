@@ -846,9 +846,11 @@ struct DeployCenterApp: App {
             CommandGroup(after: .toolbar) {
                 Toggle(L("Demo Mode", "Demo-Modus"), isOn: $demoMode).keyboardShortcut("d", modifiers: [.command, .shift])
                 Button(L("Claude Browser", "Claude-Browser")) { ClaudeBrowser.shared.open() }
+                Button(L("New Cloud Session …", "Neue Cloud-Sitzung …")) { ClaudeBrowser.shared.open(); ClaudeBrowser.shared.composing = true }
                 Button(L("Browser with Claude and ChatGPT", "Browser mit Claude und ChatGPT")) { AppBrowser.shared.open() }
                 Button(L("Open failed builds", "Fehlgeschlagene Builds öffnen")) { AppBrowser.shared.open(); Task { await AppBrowser.shared.openFailedBuilds() } }
                 Button(L("Video Editor …", "Video-Editor …")) { openWindow(id: "video") }.keyboardShortcut("v", modifiers: [.command, .control])
+                Button(L("Performance of this Mac …", "Leistung dieses Macs …")) { openWindow(id: "performance") }.keyboardShortcut("p", modifiers: [.command, .option])
             }
             CommandGroup(after: .appInfo) {
                 if let since = updates.waitingSince {
@@ -894,6 +896,9 @@ struct DeployCenterApp: App {
             .defaultSize(width: 1100, height: 700)
         Window(L("Speed Mode Live", "Speed-Modus live"), id: "speed") { SpeedLiveView(store: store) }
             .defaultSize(width: 760, height: 560)
+        // How full this Mac was: large charts, the week, a table and an export (app/PerfWindow.swift).
+        Window(L("Performance", "Leistung"), id: "performance") { PerfWindowView() }
+            .defaultSize(width: 980, height: 820)
         Window(L("Startup Items", "Startdienste"), id: "startup") { StartupItemsView() }
         Window(L("App Updates", "App-Updates"), id: "updates") { AppUpdatesView() }
         Window(L("Free Disk Space", "Speicher freigeben"), id: "clean") { DiskCleanView().panelHelp(.disk) }

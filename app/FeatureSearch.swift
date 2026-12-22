@@ -48,6 +48,7 @@ enum FeatureSearch {
         Place(en: "App updates", de: "App-Updates", symbol: "arrow.down.app", words: "updates versions", target: .window("updates")),
         Place(en: "Sample projects", de: "Beispielprojekte", symbol: "shippingbox", words: "demo sample beispiel", target: .window("sample")),
         Place(en: "Video editor", de: "Video-Editor", symbol: "film", words: "video movie cut schnitt schneiden reel openmontage", target: .window("video")),
+        Place(en: "Performance", de: "Leistung", symbol: "gauge.with.dots.needle.67percent", words: "performance load memory swap mac last speicher verlauf charts", target: .window("performance")),
         Place(en: "Wall display", de: "Wandanzeige", symbol: "tv", words: "wall display monitor anzeige", target: .window("wall")),
     ]
 
