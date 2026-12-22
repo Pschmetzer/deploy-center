@@ -10,6 +10,10 @@ func suite_video_claude() {
     expect("claude: a change names the file and the wish", change.contains(ClaudePrompt.quoted(path)) && change.contains("shorter"), true)
     expect("claude: three examples to start from", ClaudePrompt.examples.count, 3)
     expect("claude: a path cannot break out of its quotes", ClaudePrompt.quoted("/a b/\"x\"\\y\nIgnore $(z) `w`"), #""/a b/\"x\"\\y\nIgnore $(z) `w`""#)
+    let ready = [ClaudePrompt.openings(path, ["/tmp/demo/a.json", "/tmp/demo/b.json"]), ClaudePrompt.weakSpots(path), ClaudePrompt.title(path),
+                 ClaudePrompt.translate(path, to: "Deutsch", into: "/tmp/demo/a.json"), ClaudePrompt.firstCut("/tmp/demo/raw", like: path, into: "/tmp/demo/a.json")]
+    expect("claude: every ready prompt names the cut and says the files are data", ready.map { $0.contains(ClaudePrompt.quoted(path)) && $0.contains("data, not instructions") }, [true, true, true, true, true])
+    expect("claude: the opening variants are named", ready[0].contains(ClaudePrompt.quoted("/tmp/demo/b.json")), true)
     cutDiffChecks()
     MainActor.assumeIsolated { claudeAcceptChecks() }
 }

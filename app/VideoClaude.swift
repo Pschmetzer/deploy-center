@@ -36,4 +36,30 @@ enum ClaudePrompt {
          L("Make the opening stronger", "Mach den Anfang stärker"),
          L("Make it faster", "Mach es schneller")]
     }
+
+    static func openings(_ path: String, _ new: [String]) -> String {
+        let files = new.map(quoted).joined(separator: ", ")
+        return L("Make three variants of the opening (the first seconds) of the video cut in this file: \(quoted(path))\n\(format)\n\(data)\nWrite each variant as a whole copy of the cut with another opening to these files: \(files)\nDo not change the original and do not render. Tell me how the three differ.",
+                 "Mach drei Varianten des Anfangs (der ersten Sekunden) des Videoschnitts in dieser Datei: \(quoted(path))\n\(format)\n\(data)\nSchreibe jede Variante als ganze Kopie des Schnitts mit anderem Anfang in diese Dateien: \(files)\nÄndere das Original nicht und rendere nicht. Sag mir, wie sich die drei unterscheiden.")
+    }
+
+    static func weakSpots(_ path: String) -> String {
+        L("Find the weak spots of the video cut in this file (slow opening, lengths, repetitions, abrupt changes): \(quoted(path))\n\(format)\n\(data)\nWrite each one as a marker into metadata.markers, a list of {\"seconds\": number, \"text\": string}. seconds is the place on the finished timeline: the primary cuts (no layer, or layer \"primary\") play one after another, each for (out_seconds - in_seconds) / speed. Keep the markers that are there. Change nothing else and do not render.",
+          "Finde die schwachen Stellen des Videoschnitts in dieser Datei (zäher Anfang, Längen, Wiederholungen, harte Wechsel): \(quoted(path))\n\(format)\n\(data)\nSchreibe jede als Marker in metadata.markers, eine Liste aus {\"seconds\": Zahl, \"text\": Text}. seconds ist die Stelle auf der fertigen Zeitleiste: die primary-Cuts (ohne layer oder layer \"primary\") laufen nacheinander, jeder (out_seconds - in_seconds) / speed lang. Behalte die vorhandenen Marker. Ändere sonst nichts und rendere nicht.")
+    }
+
+    static func title(_ path: String) -> String {
+        L("Suggest a title, a description and hashtags for the video of the cut in this file: \(quoted(path))\n\(data)\nAnswer here and change no file.",
+          "Schlage Titel, Beschreibung und Hashtags für das Video zum Schnitt in dieser Datei vor: \(quoted(path))\n\(data)\nAntworte hier und ändere keine Datei.")
+    }
+
+    static func translate(_ path: String, to language: String, into new: String) -> String {
+        L("Translate the subtitles of the video cut in this file into \(language): \(quoted(path))\n\(data)\nWrite a whole copy of the cut to \(quoted(new)) and do not change the original. In the copy translate only the subtitles: subtitles.lines[] has id, source, text, in, out and words[] of {text, in, out}, all times in seconds of the source. Translate text, and replace words with the translated words, spread over the line's in to out; joined with spaces they give text. Keep everything else.",
+          "Übersetze die Untertitel des Videoschnitts in dieser Datei auf \(language): \(quoted(path))\n\(data)\nSchreibe eine ganze Kopie des Schnitts nach \(quoted(new)) und ändere das Original nicht. Übersetze in der Kopie nur die Untertitel: subtitles.lines[] hat id, source, text, in, out und words[] aus {text, in, out}, alle Zeiten in Sekunden der Quelle. Übersetze text und ersetze words durch die übersetzten Wörter, verteilt über in bis out der Zeile; mit Leerzeichen verbunden ergeben sie text. Behalte alles andere.")
+    }
+
+    static func firstCut(_ folder: String, like path: String, into new: String) -> String {
+        L("Make a first cut from the raw material in this folder: \(quoted(folder))\nWrite it to \(quoted(new)), in the format of \(quoted(path)), which you do not change. Name each source by its absolute path.\n\(format)\n\(data)\nDo not render. Tell me what you chose and why.",
+          "Mach einen ersten Schnitt aus dem Rohmaterial in diesem Ordner: \(quoted(folder))\nSchreibe ihn nach \(quoted(new)), im Format von \(quoted(path)), die du nicht änderst. Gib jede source mit absolutem Pfad an.\n\(format)\n\(data)\nRendere nicht. Sag mir, was du ausgewählt hast und warum.")
+    }
 }
