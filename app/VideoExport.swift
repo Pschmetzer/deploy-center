@@ -63,7 +63,7 @@ enum GIFPlan {
         guard length > 0, length <= longest + 0.05 else { return nil }
         return (0..<max(1, Int((length * fps - 0.01).rounded(.up)))).map { Double($0) / fps }
     }
-    static var tooLong: String { L("A GIF can be \(Int(longest)) s at most. Shorten the cut, or export a video.", "Ein GIF kann höchstens \(Int(longest)) s lang sein. Kürze den Schnitt oder exportiere ein Video.") }
+    static var tooLong: String { L("A GIF can be \(Int(longest)) s at most. Set a shorter range (I and O), or export a video.", "Ein GIF kann höchstens \(Int(longest)) s lang sein. Setze einen kürzeren Bereich (I und O) oder exportiere ein Video.") }
 }
 
 /// How an export ended. `cancelled` says nothing went wrong.
@@ -83,7 +83,13 @@ extension VideoProject {
     private func session(_ q: VideoQuality, _ made: Built?) -> AVAssetExportSession? {
         guard let (comp, vc, am) = made, let s = AVAssetExportSession(asset: comp, presetName: q.preset) else { return nil }
         s.videoComposition = vc; s.audioMix = am
+        limit(s)
         return s
+    }
+
+    private func limit(_ s: AVAssetExportSession) {
+        guard let r = exportSpan else { return }
+        s.timeRange = CMTimeRange(start: CMTime(seconds: r.lowerBound, preferredTimescale: 600), end: CMTime(seconds: r.upperBound, preferredTimescale: 600))
     }
 
     /// What the system expects at most; a calm picture, a screen recording for one, comes out far smaller.
@@ -96,7 +102,7 @@ extension VideoProject {
     /// Asks where to (and for a video in which quality), then exports.
     func export(_ kind: ExportKind = .video) {
         let at = playhead
-        if kind == .gif, GIFPlan.times(total) == nil { note = GIFPlan.tooLong; return }
+        if kind == .gif, GIFPlan.times(exportLength) == nil { note = GIFPlan.tooLong; return }
         let p = NSSavePanel()
         p.allowedContentTypes = [kind.type]
         p.directoryURL = url.deletingLastPathComponent()
@@ -154,6 +160,7 @@ extension VideoProject {
         guard let (comp, _, am) = built, !comp.tracks(withMediaType: .audio).isEmpty else { return .failed(L("This cut has no sound.", "Dieser Schnitt hat keinen Ton.")) }
         guard let s = AVAssetExportSession(asset: comp, presetName: AVAssetExportPresetAppleM4A) else { return noQuality }
         s.audioMix = am
+        limit(s)
         return await replacing(out) { try await self.run(s, to: $0, as: .m4a) }
     }
 
@@ -176,12 +183,13 @@ extension VideoProject {
 
     func writeGIF(to out: URL) async -> ExportEnd {
         guard let g = pictures(GIFPlan.side) else { return noPicture }
-        guard let times = GIFPlan.times(total) else { return .failed(GIFPlan.tooLong) }
+        let from = exportSpan?.lowerBound ?? 0
+        guard let times = GIFPlan.times(exportLength) else { return .failed(GIFPlan.tooLong) }
         return await replacing(out) { tmp in
             var all: [CGImage] = []
             for (i, t) in times.enumerated() {
                 try Task.checkCancellation()
-                all.append(try await g.image(at: CMTime(seconds: t, preferredTimescale: 600)).image)
+                all.append(try await g.image(at: CMTime(seconds: from + t, preferredTimescale: 600)).image)
                 self.progress = Double(i + 1) / Double(times.count)
             }
             try Self.save(all, to: tmp, .gif)
@@ -231,6 +239,10 @@ struct ExportMenu: View {
     var body: some View {
         Menu(L("Export", "Exportieren")) {
             ForEach(ExportKind.allCases) { k in Button(k.title) { p.export(k) } }
+            if let s = p.span {
+                Divider()
+                Toggle(L("Only the range", "Nur den Bereich") + " (\(TimelineMath.label(s.lowerBound, digits: 1))–\(TimelineMath.label(s.upperBound, digits: 1)))", isOn: $p.range.only)
+            }
         }
         .disabled(p.exportTask != nil || p.cuts.isEmpty || !p.ready)
     }

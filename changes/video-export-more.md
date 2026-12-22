@@ -1,1 +1,1 @@
-- The video editor has an Export menu: video, sound only (M4A), the current picture (PNG) and a short GIF.
+- The video editor has an Export menu: video, sound only (M4A), the current picture (PNG) and a short GIF. A range set with I and O limits exports and loops playing.

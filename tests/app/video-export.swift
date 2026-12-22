@@ -49,5 +49,17 @@ import AVFoundation
     expect("export: a GIF", await silent.writeGIF(to: out("g.gif")), ExportEnd.done)
     expect("export: ten pictures a second", count(out("g.gif")), 10)
     expect("export: a small GIF", size(out("g.gif")), CGSize(width: 270, height: 480))
+    var r = CutRange()
+    r.mark(3, start: true); r.mark(2, start: false)
+    expect("export: an end before the start takes the start away", [r.start, r.end], [nil, 2.0])
+    expect("export: a range within the cut", r.span(1.5), 0...1.5)
+    r.mark(5, start: true)
+    expect("export: nothing left of it", r.span(4) == nil, true)
+    silent.range.start = 0.5
+    expect("export: a GIF of the range", await silent.writeGIF(to: out("r.gif")), ExportEnd.done)
+    expect("export: half as long", count(out("r.gif")), 5)
+    expect("export: a video of the range", await silent.write(to: out("r.mp4"), .small), ExportEnd.done)
+    let long = (try? await AVURLAsset(url: out("r.mp4")).load(.duration).seconds) ?? 0
+    expect("export: as long as the range", (long * 10).rounded(), 5.0)
     expect("export: a GIF has a longest length", GIFPlan.times(GIFPlan.longest + 1) == nil, true)
 }

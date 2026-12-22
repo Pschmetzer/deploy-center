@@ -46,6 +46,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     var exportStart = Date()
     var exportTask: Task<Void, Never>?
     var exported: URL?
+    /// I and O (VideoExportRange.swift).
+    @Published var range = CutRange()
     /// The editor's window, for the export panel.
     weak var window: NSWindow?
     let player: AVPlayer
@@ -65,7 +67,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     init(path: String) {
         url = URL(fileURLWithPath: path)
         player = AVPlayer(); clock = PlayClock(player)
-        watching = clock.$now.sink { [weak self] t in MainActor.assumeIsolated { self?.playhead(at: t) } }
+        watching = clock.$now.sink { [weak self] t in MainActor.assumeIsolated { self?.playhead(at: t); self?.loopStep(at: t) } }
         if !path.isEmpty { load() }
     }
 
@@ -269,6 +271,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             case "j": player.rate = player.rate < 0 ? max(-4, player.rate * 2) : -1
             case "k": player.pause()
             case "m": addMarker(at: clock.now)
+            case "i": mark(start: true)
+            case "o": mark(start: false)
             case "l": player.rate = player.rate > 0 ? min(4, player.rate * 2) : 1
             default: return false
             }
@@ -279,6 +283,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     func toggle() {
         if player.rate != 0 { player.pause(); return }
         if clock.now >= total - 0.05 { clock.scrub(to: 0) }
+        if let s = loopSpan, !s.contains(clock.now) || clock.now >= s.upperBound - 0.05 { clock.scrub(to: s.lowerBound) }
         player.play()
     }
 
@@ -646,6 +651,7 @@ struct VideoEditorView: View {
                 Button(L("Remove music", "Musik entfernen")) { p.removeMusic() }.disabled(p.music == nil)
             }.frame(maxWidth: 170)
             ShelfMenus(p: p, selected: selected)
+            RangeControls(p: p)
             if p.music != nil {
                 Slider(value: $p.musicVolume, in: 0...1) { sliding in
                     if sliding { beforeSlide = p.snapshot } else if let b = beforeSlide { p.committed(from: b); beforeSlide = nil }
