@@ -91,7 +91,7 @@ extension VideoProject {
 
 /// Above the colour sliders of the clip inspector (VideoLookView.swift).
 struct ColoursLikeMenu: View {
-    let p: VideoProject
+    @ObservedObject var p: VideoProject
     let uid: UUID
     @State private var looking = false
 

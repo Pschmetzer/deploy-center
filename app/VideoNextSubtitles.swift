@@ -30,7 +30,7 @@ enum SubtitleDrag {
 }
 
 struct SubtitleTimelineRow: View {
-    let p: VideoProject
+    @ObservedObject var p: VideoProject
     let pps: Double
     /// The line being dragged; the cut changes when it is let go.
     @State private var drag: (key: String, part: SubtitleDrag.Part, dx: Double)?
