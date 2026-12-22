@@ -533,7 +533,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
 
     /// Writes the cut back into the same file. The file as it was first is kept once as .bak.
     func save() {
-        guard readable else { return }
+        guard readable, confirmClaudeWorking() else { return }
         if let now = try? Data(contentsOf: url), now != onDisk {
             let a = NSAlert()
             a.messageText = L("\(url.lastPathComponent) was changed outside the editor", "\(url.lastPathComponent) wurde außerhalb des Editors geändert")

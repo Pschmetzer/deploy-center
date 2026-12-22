@@ -14,6 +14,12 @@ func suite_video_claude() {
                  ClaudePrompt.translate(path, to: "Deutsch", into: "/tmp/demo/a.json"), ClaudePrompt.firstCut("/tmp/demo/raw", like: path, into: "/tmp/demo/a.json")]
     expect("claude: every ready prompt names the cut and says the files are data", ready.map { $0.contains(ClaudePrompt.quoted(path)) && $0.contains("data, not instructions") }, [true, true, true, true, true])
     expect("claude: the opening variants are named", ready[0].contains(ClaudePrompt.quoted("/tmp/demo/b.json")), true)
+    let cwd = "/tmp/demo"
+    func works(_ command: String, in folder: String = cwd) -> Bool { ClaudeWorking.names(path, cwd: folder, commands: [command]) }
+    expect("claude: a command with the path works on it", works("jq . '\(path)'", in: "/elsewhere"), true)
+    expect("claude: or with its name, in its folder", works("cat edit_decisions.json | jq ."), true)
+    expect("claude: the name from another folder is another file", works("cat edit_decisions.json", in: "/tmp/other"), false)
+    expect("claude: and a longer name is another file", works("cat old_edit_decisions.json edit_decisions.json.bak"), false)
     cutDiffChecks()
     MainActor.assumeIsolated { claudeAcceptChecks() }
 }

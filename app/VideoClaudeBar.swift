@@ -4,6 +4,7 @@ import SwiftUI
 
 struct VideoClaudeBar: View {
     @ObservedObject var p: VideoProject
+    @ObservedObject private var sessions = SessionControlStore.shared
     @State private var request = ""
     /// The file as it is on disk now, when that is another cut than the one on screen.
     @State private var incoming: Incoming?
@@ -14,6 +15,10 @@ struct VideoClaudeBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            if p.claudeIsWorking {
+                Label(L("A Claude session is working on this file", "Eine Claude-Sitzung arbeitet an dieser Datei"), systemImage: "sparkles")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
             if let incoming { changed(incoming) }
             HStack {
                 TextField(L("Tell Claude what to change", "Sag Claude, was sich ändern soll"), text: $request)
