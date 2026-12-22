@@ -29,6 +29,7 @@ func suite_chrome_signin() {
     expect("chrome: of two signed-in profiles the one used last, never mixed", values([a, b]) == ["b", "t"], true)
     expect("chrome: a profile without a sign-in is passed over", values([a, [row("app.example.test", "theme", "t", 50)]]) == ["a"], true)
     expect("chrome: an ended sign-in counts for nothing", values([[row("app.example.test", "session", "o", 9, end: now.addingTimeInterval(-60))]]).isEmpty, true)
+    expect("chrome: a public suffix is not a parent", ChromeCookieImport.parents("shop.example.co.uk") == ["shop.example.co.uk", "example.co.uk"], true)
     expect("chrome: the domains that can hold the cookies", ChromeCookieImport.parents("a.b.example.test") == ["a.b.example.test", "b.example.test", "example.test"], true)
     var db: OpaquePointer?
     sqlite3_open(":memory:", &db)

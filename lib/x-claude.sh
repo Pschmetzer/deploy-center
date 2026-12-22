@@ -64,6 +64,8 @@ x_claude_main() {
     esac
     shift
   done
+  # --test is a dry run only for cleanup; elsewhere it would be silently ignored (archive would really archive).
+  if [ "$test" = true ] && [ "$cmd" != cleanup ]; then echo "--test only works with cleanup" >&2; xclaude_usage >&2; return 2; fi
   case "$cmd" in
     status|list) [ -z "$session" ] || { xclaude_usage >&2; return 2; } ;;
     archive) [ -n "$session" ] || { xclaude_usage >&2; return 2; } ;;

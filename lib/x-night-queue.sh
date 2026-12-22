@@ -160,7 +160,12 @@ nq_run_one() {
   start="$(date +%s)"
   if [ ! -d "$dir" ]; then echo "night-queue: the folder is gone: $dir" > "$log"; rc=66
   else
-    ( cd "$dir" || exit 66
+    # The output is masked on its way into the log (a build can print the token it was given); the command's own exit
+    # status travels in a side file, as the pipe's status would be the masker's.
+    local masker=cat rcf="$log.rc" rc_in=0
+    declare -F af_mask >/dev/null && masker=af_mask
+    rm -f "$rcf"
+    { ( cd "$dir" || exit 66
       export DEPLOYS_PERF_GATE=0
       if [ -n "$repo" ] && [ -n "$(bc_vars "$repo")" ] && [ -n "$(bc_token)" ]; then
         while IFS= read -r l; do [ -z "$l" ] || export "${l?}"; done < <(bc_vars "$repo")
@@ -173,7 +178,11 @@ nq_run_one() {
         $SIG{TERM} = $SIG{INT} = sub { kill "TERM", -$p; waitpid($p, 0); exit 143 };
         alarm $t; waitpid($p, 0); my $s = $?; kill "KILL", -$p;
         exit($s & 127 ? 128 + ($s & 127) : $s >> 8)' "$tmo" ${pre[@]+"${pre[@]}"} "${argv[@]}"
-    ) </dev/null > "$log" 2>&1 || rc=$?
+      ) || rc_in=$?
+      echo "$rc_in" > "$rcf"
+    } </dev/null 2>&1 | "$masker" > "$log" || true
+    rc="$(cat "$rcf" 2>/dev/null)"; rm -f "$rcf"
+    case "$rc" in ''|*[!0-9]*) rc=1 ;; esac
   fi
   [ "$rc" != 142 ] || echo "night-queue: ended after its limit of $((tmo / 60)) minutes" >> "$log"
   printf '%s\t%s\t%s\n' "$rc" "$(( $(date +%s) - start ))" "$log"
@@ -195,10 +204,16 @@ nq_run() {
       [ "$n" -gt 0 ] || echo "night-queue: outside the window $win; nothing started (--now runs it anyway)."
       break
     fi
+    # Pick and claim under one lock, so a remove or clear in between cannot leave a stale copy to run.
+    job_lock_wait "$NQ_FILE.lock" 20 || die "the night queue is busy; try again"
     job="$(nq_conf | jq -c '[.jobs[] | select(.status == "queued")][0] // empty')"
+    if [ -n "$job" ]; then
+      id="$(jq -r .id <<<"$job")"
+      nq_conf | jq -c --arg id "$id" '(.jobs[] | select(.id == $id)) |= . + {status:"running", started:(now | floor)}' | nq_save
+    fi
+    job_unlock "$NQ_FILE.lock"
     [ -n "$job" ] || break
-    id="$(jq -r .id <<<"$job")"; name="$(jq -r .name <<<"$job")"
-    nq_edit '(.jobs[] | select(.id == $id)) |= . + {status:"running", started:(now | floor)}' --arg id "$id"
+    name="$(jq -r .name <<<"$job")"
     echo "night-queue: $name …"
     IFS=$'\t' read -r rc secs log <<< "$(nq_run_one "$job")"
     n=$((n + 1))
