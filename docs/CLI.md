@@ -474,10 +474,12 @@ deploys vercel map my-project me/my-repo main   # where a project deploys from (
 deploys vercel team [<id>]              # show or set the Vercel team (checked with Vercel)
 deploys render status my-service <deploy id>
 deploys render restart my-service [--yes]   # the running service again without a build; `resume` a suspended one, `run-cron <cron job>` one run now; without --yes each only says what it would do
+deploys render suspend my-service [--yes]   # the service off the air (Render stops billing it) until `resume`
 deploys cloudflare selftest <project> --yes     # one real build: does deploying with push-builds off work?
 deploys cloudflare account [<id>]
 deploys coolify set-url https://coolify.example.com [--allow-http]
 deploys netlify autodeploy-off my-site [--rule-added]
+deploys netlify lock|unlock my-site [--yes]   # lock the published deploy (later builds do not go live) or unlock it; without --yes it only says what it would do
 deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove <name> | list   # add and list name each variable a hook's headers send, and to which host; $DEPLOYS_* settings are never sent
 ```
 
@@ -1086,7 +1088,7 @@ an override never adds a condition. `skip` lists rule names that do not apply to
   `lockfiles` (`[{file, additions, deletions}]`), `unverified` (commits without a verified
   signature) and per commit `verified` / `verification`.
 - `deploys autofix status --json`: `summary` `{handedOver, opened, merged, redeployed}`.
-- `deploys costs --json`: `missingDays`, `months`.
+- `deploys costs --json`: `missingDays`, `months`. `services` (cost per kind of service over the window) and `newServices` (billed, but not in the older half of the days read). Shown only; nothing is capped or blocked.
 - `deploys doctor`: `githubRateLimit` `{remaining, limit, resetAt}` (null without a GitHub login).
 - The journal: lines the CLI writes carry `prevHash`, the SHA-256 of the line before as it stands in the file, its newline included (a CR before the newline is part of the line, so a rewrite with other line endings shows as a change).
 - `deploys schedule status --json`: `{at, args, scheduled, pathMissing, skipped, every, named, last}` (`every` is the interval job, `named` the named daily jobs).

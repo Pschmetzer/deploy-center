@@ -177,6 +177,7 @@ No key is ever printed.
   deploys render autodeploy\-on <s>|\-\-all    auto\-deploy "On Commit" again
   deploys render deploy <service>           deploy the newest commit
   deploys render rollback <service>         back to the deploy that was live before
+  deploys render suspend|resume <s> [\-\-yes] a service off the air and back on
   deploys render set\-key | forget\-key       the Render API key in the keychain (set\-key reads stdin)
   deploys gitlab set\-token | forget\-token   a GitLab token in the keychain (read from stdin; docs/GITLAB.md)
 
@@ -213,7 +214,8 @@ No key is ever printed.
   deploys ai slow <p> | risk <p>            why its builds take long; risk = ship
   deploys ai set\-key | verify | model [<id>] | cap [<n>] | status | forget\-key   (see docs/CLAUDE\-IN\-APP.md)
 
-  deploys costs [days]                      Vercel charges per day (Vercel only)
+  deploys costs [days]                      Vercel charges per day and kind of service (Vercel only)
+  deploys netlify lock|unlock <s> [\-\-yes]   lock or unlock the published deploy
   deploys triggers                          builds nobody started from here, deploying workflows, Blueprints
   deploys details <owner/repo> [<live sha>] [<branch>]  one repo in depth: commits not live, their PRs and files, CI, open PRs (JSON)
   deploys github\-budget                     the GitHub API calls left this hour (JSON)
@@ -289,10 +291,10 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
   heroku       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   hook         list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor add remove rm
   koyeb        list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
-  netlify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on previews
+  netlify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on lock previews unlock
   northflank   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   railway      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
-  render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on forget\-key restart resume run\-cron
+  render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on forget\-key restart resume run\-cron suspend
   vercel       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on map previews promote team unpause
 .fi
 .SH AUDIT

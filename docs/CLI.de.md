@@ -453,10 +453,12 @@ deploys vercel map my-project me/my-repo main   # woraus ein Projekt deployt (--
 deploys vercel team [<id>]              # das Vercel-Team anzeigen oder setzen (bei Vercel geprüft)
 deploys render status my-service <deploy id>
 deploys render restart my-service [--yes]   # den laufenden Dienst neu starten, ohne Build; `resume` einen pausierten fortsetzen, `run-cron <cron job>` einen Lauf jetzt; ohne --yes sagt jeder nur, was er täte
+deploys render suspend my-service [--yes]   # den Dienst vom Netz nehmen (Render berechnet ihn nicht mehr), bis `resume`
 deploys cloudflare selftest <project> --yes   # ein echter Build: klappt das Deployen mit abgeschalteten Push-Builds?
 deploys cloudflare account [<id>]
 deploys coolify set-url https://coolify.example.com [--allow-http]
 deploys netlify autodeploy-off my-site [--rule-added]
+deploys netlify lock|unlock my-site [--yes]   # den veröffentlichten Deploy sperren (spätere Builds gehen nicht live) oder entsperren; ohne --yes nur die Ansage
 deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove <name> | list   # add und list nennen jede Variable, die die Header eines Hooks senden, und an welchen Host; $DEPLOYS_*-Einstellungen werden nie gesendet
 ```
 
@@ -1053,7 +1055,7 @@ ein Override fügt nie eine Bedingung hinzu. `skip` nennt Regelnamen, die für d
   `lockfiles` (`[{file, additions, deletions}]`), `unverified` (Commits ohne verifizierte
   Signatur) und je Commit `verified` / `verification`.
 - `deploys autofix status --json`: `summary` `{handedOver, opened, merged, redeployed}`.
-- `deploys costs --json`: `missingDays`, `months`.
+- `deploys costs --json`: `missingDays`, `months`. `services` (Kosten je Dienstart im Zeitraum) und `newServices` (berechnet, aber nicht in der älteren Hälfte der gelesenen Tage). Nur Anzeige; nichts wird begrenzt oder gesperrt.
 - `deploys doctor`: `githubRateLimit` `{remaining, limit, resetAt}` (null ohne GitHub-Anmeldung).
 - Das Journal: Zeilen, die die CLI schreibt, tragen `prevHash`, den SHA-256 der Zeile davor, wie sie in der Datei steht, ihr Zeilenumbruch eingeschlossen (ein CR vor dem Zeilenumbruch gehört zur Zeile, ein Umschreiben mit anderen Zeilenenden zeigt sich also als Änderung).
 - `deploys schedule status --json`: `{at, args, scheduled, pathMissing, skipped, every, named, last}` (`every` ist der Intervall-Job, `named` die benannten täglichen Jobs).
