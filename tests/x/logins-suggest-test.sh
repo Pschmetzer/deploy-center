@@ -27,6 +27,8 @@ expect "suggest: no state files made" "$([ -e "$DEPLOYS_CONFIG/test-logins.json"
 
 # the lockfile picks the runner; default port by framework
 echo '{"scripts":{"seed":"x"},"devDependencies":{"vite":"6"}}' > "$c/pnpmseed/package.json"; : > "$c/pnpmseed/pnpm-lock.yaml"
+expect "a general seed that does not know the test user: hint, no command" "$(jq -c '[.kind,.command]' <<<"$(sj pnpmseed)")" '["hint",null]'
+echo 'process.env.DEPLOY_CENTER_TEST_USER' | tee "$c/pnpmseed/seed.ts" > "$c/prisma/seed.ts"
 expect "pnpm lockfile: pnpm run, the vite port" "$(jq -c '[.command,.url]' <<<"$(sj pnpmseed)")" '["pnpm run seed","http://localhost:5173"]'
 
 # a plain website says so honestly

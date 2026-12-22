@@ -160,4 +160,17 @@ has "lost: remove clears the record" "$(t remove shop)" "deleted"
 expect "lost: after remove the account is made again" "$(t create shop >/dev/null; state shop)" "ready"
 # list --json says why a project is not ready
 expect "list --json: why for an open project" "$(cli logins test list --json | jq -r '[.[]|select(.state!="ready" and .state!="no-login")|.why]|map(. != null)|all')" "true"
+# the checkout of a project whose folder is named differently: by the repo it deploys from, by other letters, by the repo's name
+mkdir -p "$tmp/code/Frontend" "$tmp/code/Blog" "$tmp/code/old"; for p in Frontend Blog old; do git init -q "$tmp/code/$p"; echo '{"dependencies":{"next-auth":"5"}}' > "$tmp/code/$p/package.json"; done
+git -C "$tmp/code/Frontend" remote add origin https://github.com/acme/store.git; git -C "$tmp/code/old" remote add origin git@github.com:acme/Portal.git
+echo '[{"name":"storefront"},{"name":"blog"},{"name":"portal"},{"name":"Gone"}]' > "$DEPLOYS_CONFIG/names.json"
+echo '{"storefront":{"org":"acme","repo":"store"}}' > "$DEPLOYS_CONFIG/vercel-repos.json"
+echo "{\"repos\":[\"$tmp/code/Frontend\",\"$tmp/code/Blog\",\"$tmp/code/old\"]}" > "$DEPLOYS_CONFIG/repos.json"
+kind() { cli logins test suggest "$1" --json | jq -r .kind; }
+expect "checkout: by the deployed repo, by other letters, by the repo name, none" "$(kind storefront) $(kind blog) $(kind portal) $(kind Gone)" "hint hint hint no-checkout"
+# two spellings of one name: the same one whatever the order of names.json, and the other one is still accepted
+one() { cli logins test list --json | jq -r '.[].project' | grep -ix gone; }
+echo '[{"name":"gone"},{"name":"Gone"}]' > "$DEPLOYS_CONFIG/names.json"; a="$(one)"; echo '[{"name":"Gone"},{"name":"gone"}]' > "$DEPLOYS_CONFIG/names.json"
+expect "names: the order does not change the spelling" "$a $(one)" "Gone Gone"
+expect "names: the other spelling is a project too" "$(kind gone)" "no-checkout"
 [ "$fails" = 0 ]

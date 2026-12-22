@@ -57,20 +57,38 @@ if [ -f "${LIB_DIR:-}/logintests-suggest.sh" ]; then . "$LIB_DIR/logintests-sugg
 
 tl_slug() { printf '%s' "$1" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9\n' '-' | sed 's/--*/-/g; s/^-//; s/-$//'; }
 
-tl_projects() {  # every project name the config knows, one per line: once each (also when two sources or platforms list it), none without a name
+# Every project name the config knows, one per line, once each, none without a name. Two spellings of one name: the one an account was
+# made under wins, then the first in byte order, never the order of names.json (it changes, and the app keeps the names it was given).
+tl_projects() {
   {
-    if [ -s "$CONFIG_DIR/names.json" ]; then jq -r 'if type == "array" then .[] | (if type == "object" then .name else empty end) | strings else empty end' "$CONFIG_DIR/names.json" 2>/dev/null || true; fi
     if [ -s "$(tl_file)" ]; then jq -r '.[]? | .project | strings' "$(tl_file)" 2>/dev/null || true; fi
+    if [ -s "$CONFIG_DIR/names.json" ]; then jq -r 'if type == "array" then .[] | (if type == "object" then .name else empty end) | strings else empty end' "$CONFIG_DIR/names.json" 2>/dev/null | LC_ALL=C sort || true; fi
   } | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -E '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$' | awk '!seen[tolower($0)]++' | sort || true
 }
 
-tl_project_ok() { [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$ ]] && tl_projects | grep -qxF "$1"; }
+tl_project_ok() { [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$ ]] && tl_projects | grep -qixF "$1"; }   # any spelling: the app may still hold the other one
 
-tl_checkout() {  # <project>: the folder of its checkout (named like the project), or nothing
+# Every checkout on this Mac as "<folder> TAB <owner/repo of origin>", read once per run (a list asks for each project).
+tl_index() {
   local d
   declare -F repos_list >/dev/null || return 0
-  while IFS= read -r d; do if [ "${d##*/}" = "$1" ]; then echo "$d"; return 0; fi; done < <(repos_list 2>/dev/null || true)
-  return 0
+  while IFS= read -r d; do
+    printf '%s\t%s\n' "$d" "$(awk '/^\[/ { o = ($0 == "[remote \"origin\"]") } o && $1 == "url" { u = $3; sub(/\/$/, "", u); sub(/\.git$/, "", u); n = split(u, p, /[\/:]/); if (n > 1) print p[n-1] "/" p[n]; exit }' "$d/.git/config" 2>/dev/null)"
+  done < <(repos_list 2>/dev/null || true)
+}
+
+# <project>: the folder of its checkout, or nothing. In this order: a folder named exactly like the project, a checkout of the repo the
+# project deploys from (vercel-repos.json), a folder with the same name in other letters (Shop for shop), a repo with that name.
+tl_checkout() {
+  local repo=""
+  [ -n "${TL_INDEX+x}" ] || TL_INDEX="$(tl_index)"
+  [ ! -s "$CONFIG_DIR/vercel-repos.json" ] || repo="$(jq -r --arg p "$1" '.[$p]? | select(.org and .repo) | "\(.org)/\(.repo)"' "$CONFIG_DIR/vercel-repos.json" 2>/dev/null)" || repo=""
+  P="$1" R="$repo" awk -F '\t' '
+    BEGIN { p = ENVIRON["P"]; lp = tolower(p); r = tolower(ENVIRON["R"]); best = 9 }
+    NF { name = $1; sub(/.*\//, "", name); o = tolower($2); on = o; sub(/.*\//, "", on)
+         k = (name == p) ? 1 : (r != "" && o == r) ? 2 : (tolower(name) == lp) ? 3 : (on == lp) ? 4 : 9
+         if (k < best) { best = k; dir = $1 } }
+    END { if (best < 9) print dir }' <<<"$TL_INDEX"
 }
 
 # <project>: sets TL_CMD TL_URL TL_USER TL_PENV TL_DIR TL_SRC from the personal settings or the repo's file; 1 and TL_WHY if none.
@@ -249,6 +267,7 @@ logins_test_main() {
     case "$a" in --json) js=1 ;; --yes) yes=1 ;; --all) all=1 ;; --hash) [ "$#" -ge 1 ] || die_usage "--hash needs a value"; hash="$1"; shift ;; -*) die_usage "Unknown option $a. $usage" ;; *) name="$a" ;; esac
   done
   command -v jq >/dev/null 2>&1 || die "deploys logins test needs jq"
+  TL_INDEX="$(tl_index)"   # here, not in tl_checkout: that runs in a subshell and would read it again for each project
   case "$sub" in
     -h|--help|help) echo "$usage"; return 0 ;;
     list) tl_list "$js" ;;
