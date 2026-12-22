@@ -20,6 +20,23 @@ expect "netlify rollback: not another deploy of the live commit" "$(run netlify 
   netlify_call() { case "$2" in /sites/site-a) echo "{\"published_deploy\":{\"id\":\"d1b\"}}";;
     *) echo "[{\"id\":\"d1b\",\"state\":\"ready\",\"commit_ref\":\"c1\",\"created_at\":\"2026-11-03T10:00:00.000Z\"},{\"id\":\"d1a\",\"state\":\"ready\",\"commit_ref\":\"c1\",\"created_at\":\"2026-11-02T10:00:00.000Z\"},{\"id\":\"d0\",\"state\":\"ready\",\"commit_ref\":\"c0\",\"created_at\":\"2026-11-01T10:00:00.000Z\"}]";; esac; }' netlify_rollback_target web | jq -r .id)" d0
 
+# Netlify: a deploy built while publishing was locked was never live: not a rollback target.
+expect "netlify rollback: not a never-published deploy" "$(run netlify 'netlify_id_of() { echo site-a; }
+  netlify_call() { case "$2" in /sites/site-a) echo "{\"published_deploy\":{\"id\":\"d2\"}}";;
+    *) echo "[{\"id\":\"d2\",\"state\":\"ready\",\"commit_ref\":\"c2\",\"published_at\":\"2026-11-03T10:00:00Z\"},{\"id\":\"d1\",\"state\":\"ready\",\"commit_ref\":\"c1\",\"published_at\":null},{\"id\":\"d0\",\"state\":\"ready\",\"commit_ref\":\"c0\",\"published_at\":\"2026-11-01T10:00:00Z\"}]";; esac; }' netlify_rollback_target web | jq -r .id)" d0
+
+# Netlify: the deploy a start reports is the production one, not a preview that appeared at the same moment.
+nd="$(mktemp -d)"; trap 'rm -rf "$nd"' EXIT
+printf '{"site-a":{"url":"https://api.netlify.com/build_hooks/h1","rule":true}}' > "$nd/hooks.json"
+defs='netlify_id_of() { echo site-a; }
+  netlify_hooks_file() { echo "$ND/hooks.json"; }
+  start_post() { "$@"; touch "$ND/started"; }
+  netlify_call() { case "$1 $2" in
+    "GET /sites/site-a") echo "{}" ;;
+    "GET "*) if [ -f "$ND/started" ]; then echo "[{\"id\":\"pv\",\"context\":\"deploy-preview\",\"branch\":\"feat\",\"state\":\"building\"},{\"id\":\"prod\",\"context\":\"production\",\"branch\":\"main\",\"state\":\"building\"}]"; else echo "[]"; fi ;;
+    esac; }'
+expect "netlify deploy: a preview started meanwhile is not reported" "$(ND="$nd" run netlify "$defs" netlify_deploy_json shop | jq -r .id)" prod
+
 # Netlify: a page of "no content change" cancels is skipped, so the next page is read.
 # (in a variable: bash 3.2 brace-expands {a,b} written inside "$( )")
 defs='netlify_id_fast() { echo site-a; }

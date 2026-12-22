@@ -132,6 +132,7 @@ has "render resume --yes" "$(rd resume web --yes)" "web resumes"
 has "render run-cron --yes" "$(rd run-cron nightly --yes)" "runs once now"
 has "render run-cron: only cron jobs" "$(rd run-cron web --yes)" "not a cron job"
 expect "render: the four POSTs" "$(grep POST "$tmp/rcalls" | sed 's|.*/v1/||' | paste -sd' ' -)" "services/srv-a/restart services/srv-a/suspend services/srv-a/resume cron-jobs/crn-c/runs"
+has "render logs: an unknown service is said as that" "$(rd logs nosuch 5)" "No Render service named"
 : > "$tmp/rconf/readonly"
 has "render restart --yes: observers are refused" "$(rd restart web --yes)" "Observer mode"
 

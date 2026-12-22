@@ -520,7 +520,7 @@ render_logs() {
   # The count goes into the paging and into jq: a number, 1 or more.
   case "$n" in ''|*[!0-9]*|0) die "lines must be a number, 1 or more";; esac
   [ "$did" != --runtime ] || { type=app; did=""; }
-  id="$(render_id_of "$1")"; owner="$(render_owner_of "$id")" || die "Render: could not read the owner of $1 (needed for its logs)"
+  id="$(render_id_of "$1")" || exit 1; owner="$(render_owner_of "$id")" || die "Render: could not read the owner of $1 (needed for its logs)"
   # Render's logs have no deploy filter: the deploy's own time window stands in for it.
   case "$did" in ''|dep-[a-z0-9]*) ;; *) die "Render: \"$did\" is not a deploy id (dep-...)";; esac
   case "$did" in *[!a-z0-9-]*) die "Render: \"$did\" is not a deploy id (dep-...)";; esac
