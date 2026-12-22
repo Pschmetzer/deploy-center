@@ -536,7 +536,7 @@ struct VideoEditorView: View {
 
     private var editor: some View {
         VStack(spacing: 0) {
-            PlayerView(player: p.player).frame(minHeight: 320)
+            PlayerView(player: p.player).overlay { SubtitleOverlay(p: p, clock: p.clock) }.frame(minHeight: 320)
             tools.padding(.horizontal, 8).padding(.top, 6)
             VideoTimeline(p: p, selected: $selected).padding(.horizontal, 8).padding(.vertical, 6)
             List(selection: $selected) {

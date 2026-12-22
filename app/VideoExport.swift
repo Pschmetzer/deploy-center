@@ -37,15 +37,15 @@ extension VideoProject {
         return L("about \(Int((s / 60).rounded(.up))) min left", "noch etwa \(Int((s / 60).rounded(.up))) min")
     }
 
-    private func session(_ q: VideoQuality) -> AVAssetExportSession? {
+    private func session(_ q: VideoQuality, subtitled: Bool = true) -> AVAssetExportSession? {
         guard let (comp, vc, am) = built, let s = AVAssetExportSession(asset: comp, presetName: q.preset) else { return nil }
-        s.videoComposition = vc; s.audioMix = am; s.outputFileType = .mp4
+        s.videoComposition = subtitled ? withSubtitles(vc) : vc; s.audioMix = am; s.outputFileType = .mp4
         return s
     }
 
     /// What the system expects at most; a calm picture, a screen recording for one, comes out far smaller.
     func mostBytes(_ q: VideoQuality) async -> Int64? {
-        guard let n = try? await session(q)?.estimatedOutputFileLengthInBytes, n > 0 else { return nil }
+        guard let n = try? await session(q, subtitled: false)?.estimatedOutputFileLengthInBytes, n > 0 else { return nil }
         return n
     }
 

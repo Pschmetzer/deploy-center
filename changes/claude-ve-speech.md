@@ -1,1 +1,1 @@
-- Video editor: subtitles made on the Mac from the speech in the cut ("Speech" in the toolbar).
+- Video editor: subtitles made on the Mac from the speech in the cut ("Speech" in the toolbar), shown in the preview and burnt into the export.

@@ -116,3 +116,22 @@ enum SpeechText {
         return out
     }
 }
+
+enum SubtitleLook: String, CaseIterable { case plain, box, word }
+
+extension SpeechText {
+    /// The line said at `t`.
+    static func line(at t: Double, _ shown: [ShownLine]) -> ShownLine? { shown.last { $0.start <= t && t < $0.end } }
+    /// The word said at `t`: the last one that has begun.
+    static func word(at t: Double, _ s: ShownLine) -> Int? { s.words.lastIndex { $0.start <= t } }
+
+    /// The pictures of a line one after another: one for the whole line, or one for each word that is highlighted.
+    static func frames(_ s: ShownLine, look: SubtitleLook) -> [(start: Double, end: Double, word: Int?)] {
+        guard look == .word, !s.words.isEmpty else { return [(s.start, s.end, nil)] }
+        return s.words.indices.compactMap { i in
+            let a = i == 0 ? s.start : max(s.start, s.words[i].start)
+            let b = i == s.words.count - 1 ? s.end : min(s.end, s.words[i + 1].start)
+            return b > a ? (a, b, i) : nil
+        }
+    }
+}

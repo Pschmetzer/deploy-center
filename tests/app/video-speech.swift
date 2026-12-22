@@ -21,4 +21,11 @@ func suite_video_speech() {
     var kept = SpeechLine(raw: ["source": "a.mov", "in": 1, "out": 2, "text": "typed", "mine": true])
     kept.text = "typed again"
     expect("speech: unknown fields of a line stay", kept.raw["mine"] as? Bool ?? false, true)
+
+    let hello = SpeechText.shown([lines[0]], [SpeechPlacement(source: "a.mov", inS: 0, outS: 4, speed: 1, start: 0, cut: 0)])
+    expect("speech: the line said now", SpeechText.line(at: 0.5, hello)?.text ?? "", "Hello there.")
+    expect("speech: no line in a pause", SpeechText.line(at: 2, hello) == nil, true)
+    expect("speech: the word said now", SpeechText.word(at: 0.8, hello[0]) ?? -1, 1)
+    expect("speech: one picture for a plain line", SpeechText.frames(hello[0], look: .plain).count, 1)
+    expect("speech: one picture a word, without gaps", SpeechText.frames(hello[0], look: .word).map { [$0.start, $0.end] }, [[0.2, 0.7], [0.7, 1.0]])
 }
