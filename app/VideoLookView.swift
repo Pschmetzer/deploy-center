@@ -45,8 +45,9 @@ private struct LookInspector: View {
                     }
                 }
                 ColourSliders(p: p, uid: uid)
+                BackdropPicker(p: p, uid: uid)
                 if c.primary, p.files[c.source].map({ !VideoProject.isStill($0) }) == true { SceneSplitter(p: p, uid: uid) }
-                Button(L("Reset picture", "Bild zurücksetzen")) { p.look(uid) { $0.ramp = (1, 1); $0.placement = Placement(); $0.colour = LookColour(); $0.follows = false } }
+                Button(L("Reset picture", "Bild zurücksetzen")) { p.look(uid) { $0.ramp = (1, 1); $0.placement = Placement(); $0.colour = LookColour(); $0.follows = false; $0.backdrop = nil } }
             }
             .padding(12).frame(width: 340)
         }
@@ -104,7 +105,7 @@ private struct OverlayInspector: View {
             LookSlider(label: L("Width", "Breite"), value: box.width / f.width, range: 0.05...1) { set(nil, nil, $0) }
             LookSlider(label: L("Start (s)", "Beginn (s)"), value: overlay.start, range: 0...max(1, p.total)) { p.setOverlay(overlay, start: $0) }
             LookSlider(label: L("Seconds", "Sekunden"), value: overlay.length, range: 0.1...max(1, p.total)) { p.setOverlay(overlay, length: $0) }
-            if let uid = overlay.cut?.uid { ColourSliders(p: p, uid: uid) }
+            if let uid = overlay.cut?.uid { ColourSliders(p: p, uid: uid); BackdropPicker(p: p, uid: uid) }
         }
         .padding(12).frame(width: 340)
     }

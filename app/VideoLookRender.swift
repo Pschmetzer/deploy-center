@@ -25,6 +25,7 @@ struct LookLayer {
     /// Only the compositor (VideoLookColor.swift) draws these two: colours, and a picture that needs no track.
     var colour: LookColour?
     var still: CIImage?
+    var backdrop: LookBackdrop?
     /// Where the picture is and how much of it shows, at a second of the timeline.
     let at: (Double) -> (CGAffineTransform, Float)
 }
@@ -36,7 +37,7 @@ enum LookRender {
     static func composition(_ layers: [LookLayer], size: CGSize, duration: CMTime) -> AVMutableVideoComposition {
         let v = AVMutableVideoComposition()
         v.renderSize = size; v.frameDuration = CMTime(value: 1, timescale: 30)
-        if layers.contains(where: { $0.colour != nil || $0.still != nil }) {
+        if layers.contains(where: { $0.colour != nil || $0.still != nil || $0.backdrop != nil }) {
             v.customVideoCompositorClass = LookCompositor.self
             v.instructions = [LookInstruction(layers, duration: duration)]
             return v
@@ -138,13 +139,13 @@ extension VideoProject {
                 }
                 return (place(c, t, dx), Float(min(1, max(0, alpha))))
             }
-            middle.append(LookLayer(track: main.trackID, start: c.start, end: c.filled, bends: bends, colour: colour(c.cut), at: state))
+            middle.append(LookLayer(track: main.trackID, start: c.start, end: c.filled, bends: bends, colour: colour(c.cut), backdrop: lookBackdrop(c.cut, turn: c.turn), at: state))
 
             // The incoming clip before the boundary, on top of the one going out.
             if let m = tIn, !first, m.kind != .black {
                 let span = CMTimeRange(start: cm(start - inLong), end: c.start)
                 if let id = extra(&head, c, handle(c, inLong, after: false), span) {
-                    over.append(LookLayer(track: id, start: span.start, end: span.end, colour: colour(c.cut)) { t in
+                    over.append(LookLayer(track: id, start: span.start, end: span.end, colour: colour(c.cut), backdrop: lookBackdrop(c.cut, turn: c.turn)) { t in
                         let done = min(1, max(0, 0.5 * (t - (start - inLong)) / inLong))
                         return (place(c, t, m.kind == .slide ? 1 - done : 0), Float(m.kind == .cross ? done : 1))
                     })
@@ -154,7 +155,7 @@ extension VideoProject {
             if let m = tOut, !last, m.kind != .black {
                 let span = CMTimeRange(start: c.end, end: cm(end + outLong))
                 if let id = extra(&tail, c, handle(c, outLong, after: true), span) {
-                    under.append(LookLayer(track: id, start: span.start, end: span.end, colour: colour(c.cut)) { t in
+                    under.append(LookLayer(track: id, start: span.start, end: span.end, colour: colour(c.cut), backdrop: lookBackdrop(c.cut, turn: c.turn)) { t in
                         let done = min(1, max(0, 0.5 + 0.5 * (t - end) / outLong))
                         return (place(c, t, m.kind == .slide ? -done : 0), Float(m.kind == .cross && !covers(c) ? 1 - done : 1))
                     })
@@ -202,10 +203,11 @@ extension VideoProject {
                 move = LookMath.transform(natural: natural, turn: turn, frame: size, o.cut?.placement ?? Placement())
             }
             let opacity = Float(o.opacity)
-            var layer = LookLayer(track: id, start: start, end: start + long, colour: colour(o.cut)) { _ in (move, opacity) }
+            var layer = LookLayer(track: id, start: start, end: start + long, colour: colour(o.cut), backdrop: lookBackdrop(o.cut, turn: turn)) { _ in (move, opacity) }
             layer.still = picture
             if o.below { behind.append(layer) } else { above.append(layer) }
         }
+        missing += cuts.compactMap { if case .picture(let p) = $0.backdrop, resolve(p) == nil { p } else { nil } }
         return LookRender.composition(behind + under + middle + over + above, size: size, duration: duration)
     }
 }

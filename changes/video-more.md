@@ -1,0 +1,1 @@
+- Video editor: choose several clips (⌘/⇧-click) to delete, duplicate, copy, set speed or mute; look at a source file and insert only a part of it; compare with a rendered video side by side; export tonight or at a chosen time (app open); a colour or picture behind people.

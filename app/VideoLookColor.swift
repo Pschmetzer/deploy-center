@@ -69,7 +69,7 @@ final class LookCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
                 if alpha <= 0 { continue }
                 // Core Image counts from the bottom, the transforms from the top.
                 func flip(_ h: CGFloat) -> CGAffineTransform { CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: h) }
-                var image = (l.colour.map { $0.apply(source) } ?? source)
+                var image = (l.backdrop?.apply(source, colour: l.colour) ?? l.colour.map { $0.apply(source) } ?? source)
                     .transformed(by: flip(source.extent.height).concatenating(move).concatenating(flip(size.height)))
                 if alpha < 1 { image = image.applyingFilter("CIColorMatrix", parameters: ["inputAVector": CIVector(x: 0, y: 0, z: 0, w: CGFloat(alpha))]) }
                 picture = image.composited(over: picture)

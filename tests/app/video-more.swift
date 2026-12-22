@@ -2,6 +2,7 @@
 // scheduled exports and the background behind a person.
 import AppKit
 import AVFoundation
+import CoreImage
 
 @MainActor func suite_video_more() {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("dc-more-\(UUID().uuidString)")
@@ -11,6 +12,10 @@ import AVFoundation
     moreInsert(dir)
     moreCompare(dir)
     moreSchedule()
+    moreBackdrop(dir)
+    var done = false
+    Task { @MainActor in await moreBackdropDrawn(dir); done = true }
+    while !done { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
 }
 
 @MainActor private func moreCut(_ dir: URL, _ ids: [String]) -> VideoProject {
@@ -113,4 +118,40 @@ import AVFoundation
     s.cancel(s.waiting[0].id); s.dismiss(0)
     let after = ScheduledExports(defaults: defaults)
     expect("cancel and dismiss are kept", [after.waiting.count, after.reports.count], [0, 0])
+}
+
+@MainActor private func moreBackdrop(_ dir: URL) {
+    expect("hex colour", Backdrop.rgb("#ff8000").map { [$0.0, ($0.1 * 255).rounded(), $0.2] }, [1, 128, 0])
+    expect("no colour", [Backdrop.rgb("#ff80") == nil, Backdrop.rgb("+ff800") == nil, Backdrop(["color": "green"]) == nil], [true, true, true])
+    expect("portrait video stands up", LookBackdrop.upright(CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 1080, ty: 0)), .right)
+    expect("landscape stays", LookBackdrop.upright(.identity), .up)
+
+    let p = moreCut(dir, ["a"]), uid = p.cuts[0].uid
+    p.look(uid) { $0.backdrop = .colour("#00ff00") }
+    expect("noted in metadata.look", ((p.whole["metadata"] as? [String: Any])?["look"] as? [String: Any])?.keys.sorted(), ["a"])
+    expect("nothing new in the cut", (p.whole["cuts"] as? [[String: Any]])?.first?["look"] == nil, true)
+
+    // A frame with nobody in it: all of it becomes the backdrop.
+    let red = CIImage(color: CIColor(red: 1, green: 0, blue: 0)).cropped(to: CGRect(x: 0, y: 0, width: 320, height: 180))
+    let out = p.lookBackdrop(p.cuts[0], turn: CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 180, ty: 0))!.apply(red, colour: nil)
+    expect("size and place stay", out.extent, red.extent)
+    var pixel = [UInt8](repeating: 0, count: 4)
+    CIContext(options: [.workingColorSpace: NSNull()]).render(out, toBitmap: &pixel, rowBytes: 4, bounds: CGRect(x: 160, y: 90, width: 1, height: 1), format: .RGBA8, colorSpace: nil)
+    expect("nobody there, the colour shows", pixel.prefix(3).map { $0 > 128 }, [false, true, false])
+}
+
+/// Through the compositor and into a file.
+@MainActor private func moreBackdropDrawn(_ dir: URL) async {
+    let pic = dir.appendingPathComponent("red.png")
+    let ctx = CGContext(data: nil, width: 320, height: 180, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    ctx.setFillColor(NSColor.red.cgColor); ctx.fill(CGRect(x: 0, y: 0, width: 320, height: 180))
+    try! NSBitmapImageRep(cgImage: ctx.makeImage()!).representation(using: .png, properties: [:])!.write(to: pic)
+    let json = dir.appendingPathComponent("drawn.json"), out = dir.appendingPathComponent("drawn.png")
+    try! VideoProject.write(["cuts": [["id": "a", "source": pic.path, "in_seconds": 0.0, "out_seconds": 1.0]]], to: json)
+    let p = VideoProject(path: json.path)
+    p.look(p.cuts[0].uid) { $0.backdrop = .colour("#0000ff") }
+    await p.rebuild()
+    expect("picture written", await p.writePicture(to: out, at: 0.5), .done)
+    let c = NSBitmapImageRep(data: (try? Data(contentsOf: out)) ?? Data())?.colorAt(x: 160, y: 90)?.usingColorSpace(.deviceRGB)
+    expect("the backdrop is drawn", c.map { [$0.redComponent > 0.5, $0.blueComponent > 0.5] }, [false, true])
 }
