@@ -7,7 +7,11 @@ import AppKit
 import SwiftUI
 
 struct PerfStatus: Decodable, Equatable {
-    struct Group: Decodable, Equatable { let key: String; let label: String; let count: Int; let mb: Int }
+    struct Group: Decodable, Equatable {
+        let key: String; let label: String; let count: Int; let mb: Int
+        /// The history does not count the processes (a replay): then without "(0)".
+        var title: String { count > 0 ? "\(label) (\(count))" : label }
+    }
     struct Load: Decodable, Equatable { let one: Double; let cores: Int; let perCore: Double }
     struct Swap: Decodable, Equatable { let usedMB: Int; let freeMB: Int?; let swapoutMBPerMin: Double?; var totalMB: Int? = nil }
     struct Memory: Decodable, Equatable { let freePct: Double? }
@@ -104,7 +108,7 @@ enum PerfText {
     static func gb(_ mb: Int) -> String { mb >= 1024 ? decimal(Double(mb) / 1024) + " GB" : "\(mb) MB" }
     /// "Claude Code sessions 5.8 GB" for the three biggest groups that are not "Other".
     static func top(_ s: PerfStatus, _ n: Int = 3) -> [String] {
-        s.groups.filter { $0.key != "other" }.prefix(n).map { "\($0.label) (\($0.count)) – \(gb($0.mb))" }
+        s.groups.filter { $0.key != "other" }.prefix(n).map { "\($0.title) – \(gb($0.mb))" }
     }
     static func admit(_ s: PerfStatus) -> String {
         s.admit ? L("Heavy checks may start now", "Schwere Checks dürfen jetzt starten")
@@ -135,8 +139,14 @@ final class PerfMonitor: ObservableObject {
     var level: PerfLevel? { stale ? nil : status.flatMap { PerfLevel(rawValue: $0.level) } }
     /// A reading was tried and none came (yet).
     @Published private(set) var tried = false
+    /// A replay (PerfReplay.swift). Only the views read it, through the next four; whatever acts reads `status`.
+    @Published private(set) var replay: PerfReplayFrame?
+    func show(_ f: PerfReplayFrame?) { if f != replay { replay = f } }
+    var now: Date { replay?.now ?? Date() }
+    var shown: PerfStatus? { replay?.status ?? status }
+    var shownRecent: [PerfHistoryPoint] { replay.map { PerfStats.since($0.points, $0.now.addingTimeInterval(-1800)) } ?? recent }
     /// The level, or why there is none.
-    var health: PerfHealth { PerfHealth.of(status) }
+    var health: PerfHealth { PerfHealth.of(shown, now: now) }
     /// The last half hour, for the pill's line and arrows.
     @Published private(set) var recent: [PerfHistoryPoint] = []
 
@@ -330,7 +340,7 @@ struct PerfMenuSection: View {
     @ObservedObject var perf = PerfMonitor.shared
 
     var body: some View {
-        if let s = perf.status {
+        if let s = perf.shown {
             Divider()
             Label {
                 Text(perf.health.text + (perf.health.known == nil ? "" : s.reasons.first.map { " – " + $0 } ?? ""))
@@ -341,38 +351,43 @@ struct PerfMenuSection: View {
                    "\(s.claudeSessions) Claude-Code-Sitzungen · \(s.checks.running) schwere Checks (Grenze \(s.checks.cap))"))
                 .font(.caption)
             Text(PerfText.admit(s)).font(.caption)
-            if let h = CloudHint.line(level: perf.level, claudeSessions: s.claudeSessions) { Text(h).font(.caption) }
-            if !perf.runs.isEmpty {
-                let flagged = perf.runs.filter(\.flagged)
-                // The flagged ones first, then the biggest of the rest.
-                let shown = flagged + perf.runs.filter { !$0.flagged }.prefix(max(0, 10 - flagged.count))
-                Menu(L("Processes (\(flagged.count) hung or unused)", "Prozesse (\(flagged.count) hängen oder ungenutzt)")) {
-                    ForEach(shown) { r in
-                        Button((r.flagged ? "⚠︎ " : "") + L("Stop ", "Beenden: ") + r.line + " …") { Task { await perf.confirmStopRun(r) } }
-                    }
-                    Divider()
-                    Text(L("Stops the process with everything under it.", "Beendet den Prozess mit allem darunter."))
-                }
-            }
-            let running = perf.docker.filter { $0.running > 0 }
-            if !running.isEmpty || !perf.stopped.isEmpty {
-                Menu(L("Docker (\(running.count) running)", "Docker (\(running.count) laufen)")) {
-                    ForEach(running) { d in
-                        Button(L("Stop ", "Stoppen: ") + Demo.mask(d.stack) + " – \(PerfText.gb(d.memMB))" + (d.active ? L(" (in use)", " (in Benutzung)") : "")) {
-                            Task { await perf.act(d.stack, wake: false) }
-                        }
-                        .disabled(d.always)
-                    }
-                    if !perf.stopped.isEmpty { Divider() }
-                    ForEach(perf.stopped, id: \.self) { k in
-                        Button(L("Wake ", "Wecken: ") + Demo.mask(k)) { Task { await perf.act(k, wake: true) } }
-                    }
-                    Divider()
-                    Text(L("Stop keeps containers, volumes and data.", "Stoppen behält Container, Volumes und Daten."))
-                }
-            }
-            if let m = perf.message { Text(m).font(.caption).foregroundStyle(.secondary) }
+            if let h = CloudHint.line(level: perf.health.known, claudeSessions: s.claudeSessions) { Text(h).font(.caption) }
+            if perf.replay != nil { Button(L("End replay", "Wiedergabe beenden")) { PerfReplay.shared.end() } } else { live }
         }
+    }
+
+    /// What runs right now, with its buttons: not during a replay.
+    @ViewBuilder private var live: some View {
+        if !perf.runs.isEmpty {
+            let flagged = perf.runs.filter(\.flagged)
+            // The flagged ones first, then the biggest of the rest.
+            let shown = flagged + perf.runs.filter { !$0.flagged }.prefix(max(0, 10 - flagged.count))
+            Menu(L("Processes (\(flagged.count) hung or unused)", "Prozesse (\(flagged.count) hängen oder ungenutzt)")) {
+                ForEach(shown) { r in
+                    Button((r.flagged ? "⚠︎ " : "") + L("Stop ", "Beenden: ") + r.line + " …") { Task { await perf.confirmStopRun(r) } }
+                }
+                Divider()
+                Text(L("Stops the process with everything under it.", "Beendet den Prozess mit allem darunter."))
+            }
+        }
+        let running = perf.docker.filter { $0.running > 0 }
+        if !running.isEmpty || !perf.stopped.isEmpty {
+            Menu(L("Docker (\(running.count) running)", "Docker (\(running.count) laufen)")) {
+                ForEach(running) { d in
+                    Button(L("Stop ", "Stoppen: ") + Demo.mask(d.stack) + " – \(PerfText.gb(d.memMB))" + (d.active ? L(" (in use)", " (in Benutzung)") : "")) {
+                        Task { await perf.act(d.stack, wake: false) }
+                    }
+                    .disabled(d.always)
+                }
+                if !perf.stopped.isEmpty { Divider() }
+                ForEach(perf.stopped, id: \.self) { k in
+                    Button(L("Wake ", "Wecken: ") + Demo.mask(k)) { Task { await perf.act(k, wake: true) } }
+                }
+                Divider()
+                Text(L("Stop keeps containers, volumes and data.", "Stoppen behält Container, Volumes und Daten."))
+            }
+        }
+        if let m = perf.message { Text(m).font(.caption).foregroundStyle(.secondary) }
     }
 }
 
@@ -389,31 +404,31 @@ struct PerfPill: View {
     }
 
     @ViewBuilder private var pill: some View {
-        if perfIndicator, perf.status != nil || perf.tried {
+        if perfIndicator, perf.shown != nil || perf.tried {
             Button { open.toggle() } label: {
                 // The full pill where there is room, else without the line and the figures.
                 ViewThatFits(in: .horizontal) { label(full: true); label(full: false) }.contentShape(Rectangle())
             }
             .buttonStyle(.plain).font(.callout)
             .help(help)
-            .accessibilityLabel(PerfPillText.title(perf.health, perf.status))
+            .accessibilityLabel(PerfPillText.title(perf.health, perf.shown))
             .accessibilityValue(spoken)
             .popover(isPresented: $open, arrowEdge: .bottom) { PerfPanel().frame(width: 460) }
             .padding(.trailing, 8)
         }
     }
 
-    private var loadTrend: PerfTrend? { PerfTrend.of(perf.recent, now: Date(), least: 0.15) { $0.lpc } }
-    private var swapTrend: PerfTrend? { PerfTrend.of(perf.recent, now: Date(), least: 0.25) { $0.swap.map { Double($0) / 1024 } } }
+    private var loadTrend: PerfTrend? { PerfTrend.of(perf.shownRecent, now: perf.now, least: 0.15) { $0.lpc } }
+    private var swapTrend: PerfTrend? { PerfTrend.of(perf.shownRecent, now: perf.now, least: 0.25) { $0.swap.map { Double($0) / 1024 } } }
 
     private var help: String {
         if let why = perf.health.reason { return why }
-        return perf.status?.reasons.first ?? L("Memory pressure, swap and load of this Mac", "Speicherdruck, Swap und Last dieses Macs")
+        return perf.shown?.reasons.first ?? L("Memory pressure, swap and load of this Mac", "Speicherdruck, Swap und Last dieses Macs")
     }
 
     /// The figures and arrows as words.
     private var spoken: String {
-        guard perf.health.known != nil, let s = perf.status else { return perf.health.reason ?? "" }
+        guard perf.health.known != nil, let s = perf.shown else { return perf.health.reason ?? "" }
         return [L("load ", "Last ") + decimal(s.load.one) + (loadTrend.map { " " + $0.text } ?? ""), PerfPillText.pressure(s),
                 L("swap ", "Swap ") + PerfText.gb(s.swap.usedMB) + (swapTrend.map { " " + $0.text } ?? "")].compactMap { $0 }.joined(separator: ", ")
     }
@@ -421,11 +436,12 @@ struct PerfPill: View {
     @ViewBuilder private func label(full: Bool) -> some View {
         let h = perf.health
         HStack(spacing: 5) {
+            if perf.replay != nil { Image(systemName: "clock.arrow.circlepath").foregroundStyle(.purple).accessibilityLabel(L("Replay", "Wiedergabe")) }
             Image(nsImage: PerfShape.image(h))
-            Text(PerfPillText.title(h, perf.status)).lineLimit(1).fixedSize().foregroundStyle(h.known == .yellow || h.known == .red ? Color.primary : Color.secondary)
-            if full, let s = perf.status, h.known != nil {
-                if perf.recent.count >= 2 {
-                    PerfSparkline(points: perf.recent, to: Date(), limit: s.limits?.maxLoadPerCore ?? 1)
+            Text(PerfPillText.title(h, perf.shown)).lineLimit(1).fixedSize().foregroundStyle(h.known == .yellow || h.known == .red ? Color.primary : Color.secondary)
+            if full, let s = perf.shown, h.known != nil {
+                if perf.shownRecent.count >= 2 {
+                    PerfSparkline(points: perf.shownRecent, to: perf.now, limit: s.limits?.maxLoadPerCore ?? 1)
                         .stroke(.secondary, style: StrokeStyle(lineWidth: 1, lineJoin: .round)).frame(width: 36, height: 12)
                 }
                 HStack(spacing: 2) {
@@ -435,12 +451,12 @@ struct PerfPill: View {
                     if let t = swapTrend, t != .flat { Text(L("· swap", "· Swap")); Image(systemName: t.symbol) }
                 }
                 .font(.caption).monospacedDigit().foregroundStyle(.secondary).fixedSize()
-                if let c = perf.cpuCelsius {
+                if perf.replay == nil, let c = perf.cpuCelsius {
                     Text(String(format: "· %.0f °C", c)).monospacedDigit().fixedSize()
                         .foregroundStyle(perf.thermalState.rawValue >= 2 ? Color.red : (perf.thermalState == .fair ? Color.orange : Color.secondary))
                 }
                 TimelineView(.periodic(from: .now, by: 20)) { t in
-                    Text("· " + PerfPillText.age(s.time, now: t.date)).font(.caption).foregroundStyle(.secondary).fixedSize()
+                    Text("· " + PerfPillText.age(s.time, now: perf.replay?.now ?? t.date)).font(.caption).foregroundStyle(.secondary).fixedSize()
                 }
             }
             Image(systemName: "chevron.down").font(.caption2).foregroundStyle(.secondary)
@@ -457,6 +473,7 @@ struct PerfPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             // The level and the reason stay in view while the rest scrolls.
             PerfHeadline(perf: perf).padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 8)
+            PerfReplayBar().padding(.horizontal, 14).padding(.bottom, 8)
             Divider()
             // As tall as its content; on a small screen it scrolls instead of running off it.
             ScrollView {
@@ -469,67 +486,76 @@ struct PerfPanel: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let s = perf.status {
+            if let s = perf.shown {
                 PerfGauges(s: s)
                 Text(L("Load \(decimal(s.load.one)) on \(s.load.cores) cores · swap \(PerfText.gb(s.swap.usedMB)) · \(s.claudeSessions) Claude Code sessions · \(s.checks.running) heavy checks (cap \(s.checks.cap))",
                        "Last \(decimal(s.load.one)) auf \(s.load.cores) Kernen · Swap \(PerfText.gb(s.swap.usedMB)) · \(s.claudeSessions) Claude-Code-Sitzungen · \(s.checks.running) schwere Checks (Grenze \(s.checks.cap))"))
                     .font(.caption).foregroundStyle(.secondary)
                 Text(PerfText.admit(s)).font(.caption)
-                if let h = CloudHint.line(level: perf.level, claudeSessions: s.claudeSessions) { Text(h).font(.callout).foregroundStyle(Color.warningText) }
-                PerfWaitingList()
-                ReliefSection()
+                if let h = CloudHint.line(level: perf.health.known, claudeSessions: s.claudeSessions) { Text(h).font(.callout).foregroundStyle(Color.warningText) }
+                if perf.replay == nil {
+                    PerfWaitingList()
+                    ReliefSection()
+                }
                 Divider()
                 PerfHistoryCharts(s: s)
                 Divider()
-                CoolingCard()
-                Divider()
+                if perf.replay == nil {
+                    CoolingCard()
+                    Divider()
+                }
                 Text(L("Biggest consumers", "Größte Verbraucher")).font(.subheadline.weight(.semibold))
                 PerfConsumerBars(s: s)
             } else {
                 Text(L("No figures yet.", "Noch keine Werte.")).foregroundStyle(.secondary)
             }
-            if !perf.runs.isEmpty {
-                Divider()
-                Text(L("Processes", "Prozesse")).font(.subheadline.weight(.semibold))
-                let flagged = perf.runs.filter(\.flagged)
-                ForEach(flagged + perf.runs.filter { !$0.flagged }.prefix(max(0, 8 - flagged.count))) { r in
-                    HStack {
-                        Text((r.flagged ? "⚠︎ " : "") + r.line).font(.callout).lineLimit(1).truncationMode(.middle)
-                        Spacer()
-                        Button(L("Stop", "Beenden")) { Task { await perf.stopRun(r) } }.controlSize(.small)
-                    }
-                }
-            }
-            let running = perf.docker.filter { $0.running > 0 }
-            if !running.isEmpty || !perf.stopped.isEmpty {
-                Divider()
-                Text(L("Docker", "Docker")).font(.subheadline.weight(.semibold))
-                ForEach(running) { d in
-                    HStack {
-                        Text(Demo.mask(d.stack) + " – \(PerfText.gb(d.memMB))" + (d.active ? L(" (in use)", " (in Benutzung)") : L(" (idle)", " (ungenutzt)")))
-                            .font(.callout).lineLimit(1)
-                        Spacer()
-                        // A stack in use says so on the button itself; "Wake" below brings a stopped one back.
-                        Button(d.active ? L("Stop anyway", "Trotzdem stoppen") : L("Stop", "Stoppen")) { Task { await perf.act(d.stack, wake: false) } }
-                            .controlSize(.small).disabled(d.always).tint(d.active ? .orange : nil)
-                    }
-                }
-                ForEach(perf.stopped, id: \.self) { k in
-                    HStack {
-                        Text(Demo.mask(k) + L(" (stopped)", " (gestoppt)")).font(.callout)
-                        Spacer()
-                        Button(L("Wake", "Wecken")) { Task { await perf.act(k, wake: true) } }.controlSize(.small)
-                    }
-                }
-            }
-            PerfMCPSection()
-            if let m = perf.message { Text(m).font(.caption).foregroundStyle(.secondary) }
-            Divider()
-            Text(L("Stopping keeps data. Hung and orphaned checks are stopped on their own every 5 minutes (deploys perf install).",
-                   "Beenden behält Daten. Hängende und verwaiste Prüfläufe werden alle 5 Minuten selbst beendet (deploys perf install)."))
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if perf.replay == nil { live }
         }
         .padding(14)
+    }
+
+    /// What runs right now, with its buttons: not during a replay.
+    @ViewBuilder private var live: some View {
+        if !perf.runs.isEmpty {
+            Divider()
+            Text(L("Processes", "Prozesse")).font(.subheadline.weight(.semibold))
+            let flagged = perf.runs.filter(\.flagged)
+            ForEach(flagged + perf.runs.filter { !$0.flagged }.prefix(max(0, 8 - flagged.count))) { r in
+                HStack {
+                    Text((r.flagged ? "⚠︎ " : "") + r.line).font(.callout).lineLimit(1).truncationMode(.middle)
+                    Spacer()
+                    Button(L("Stop", "Beenden")) { Task { await perf.stopRun(r) } }.controlSize(.small)
+                }
+            }
+        }
+        let running = perf.docker.filter { $0.running > 0 }
+        if !running.isEmpty || !perf.stopped.isEmpty {
+            Divider()
+            Text(L("Docker", "Docker")).font(.subheadline.weight(.semibold))
+            ForEach(running) { d in
+                HStack {
+                    Text(Demo.mask(d.stack) + " – \(PerfText.gb(d.memMB))" + (d.active ? L(" (in use)", " (in Benutzung)") : L(" (idle)", " (ungenutzt)")))
+                        .font(.callout).lineLimit(1)
+                    Spacer()
+                    // A stack in use says so on the button itself; "Wake" below brings a stopped one back.
+                    Button(d.active ? L("Stop anyway", "Trotzdem stoppen") : L("Stop", "Stoppen")) { Task { await perf.act(d.stack, wake: false) } }
+                        .controlSize(.small).disabled(d.always).tint(d.active ? .orange : nil)
+                }
+            }
+            ForEach(perf.stopped, id: \.self) { k in
+                HStack {
+                    Text(Demo.mask(k) + L(" (stopped)", " (gestoppt)")).font(.callout)
+                    Spacer()
+                    Button(L("Wake", "Wecken")) { Task { await perf.act(k, wake: true) } }.controlSize(.small)
+                }
+            }
+        }
+        PerfMCPSection()
+        if let m = perf.message { Text(m).font(.caption).foregroundStyle(.secondary) }
+        Divider()
+        Text(L("Stopping keeps data. Hung and orphaned checks are stopped on their own every 5 minutes (deploys perf install).",
+               "Beenden behält Daten. Hängende und verwaiste Prüfläufe werden alle 5 Minuten selbst beendet (deploys perf install)."))
+            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -537,15 +563,15 @@ struct PerfPanel: View {
 struct PerfHeadline: View {
     @ObservedObject var perf: PerfMonitor
     var body: some View {
-        let h = perf.health, why = h.reason ?? (perf.status?.reasons ?? []).joined(separator: " · ")
+        let h = perf.health, why = h.reason ?? (perf.shown?.reasons ?? []).joined(separator: " · ")
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 Image(nsImage: PerfShape.image(h))
-                Text(PerfPillText.title(h, perf.status)).font(.headline)
+                Text(PerfPillText.title(h, perf.shown)).font(.headline)
                 Spacer()
-                if let s = perf.status {
+                if let s = perf.shown {
                     TimelineView(.periodic(from: .now, by: 20)) { t in
-                        Text(L("measured ", "gemessen ") + PerfPillText.age(s.time, now: t.date)).font(.caption).foregroundStyle(.secondary)
+                        Text(L("measured ", "gemessen ") + PerfPillText.age(s.time, now: perf.replay?.now ?? t.date)).font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }

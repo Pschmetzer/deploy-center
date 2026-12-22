@@ -311,6 +311,8 @@ Heatmap (Wochentag mal Stunde, mittlere Minuten gelb und rot) und eine Tabelle a
 mit“ zeichnet gestern oder den gleichen Wochentag der Vorwoche als blasse Linie; das braucht `perf/hourly.jsonl`. Der
 Export schreibt jede Zeile des Zeitraums als CSV oder JSON; ein fehlender Sensor ist ein leeres Feld oder fehlt.
 
+„Datei abspielen …“ zeigt eine `history.jsonl`, auch von einem anderen Mac, als wäre ihre Zeit jetzt: in Anzeige, Menü, Panel und Fenster, mit Regler und Abspielknopf. Unbekannte Prozessnamen werden immer ersetzt wie im Demo-Modus. Es ändert sich nur die Anzeige: Was von selbst handelt, liest weiter die echten Werte, und die Knöpfe zum Beenden sind bis „Wiedergabe beenden“ ausgeblendet.
+
 ### Mac entlasten
 
 Solange der Mac überlastet ist (Last pro Kern über `maxLoadPerCore`, Speicherdruck oder Auslagern, oder macOS meldet

@@ -25,16 +25,17 @@ struct PerfWindowView: View {
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    if let s = perf.status, today.raw.count >= 2 || data.raw.count >= 2 { content(s) } else { empty }
+                    if let s = perf.shown, today.raw.count >= 2 || data.raw.count >= 2 { content(s) } else { empty }
                 }
                 .padding(14)
             }
         }
         .frame(minWidth: 640, minHeight: 420)
         .task { perf.start() }
-        .task(id: "\(perf.status?.time ?? 0)-\(range.rawValue)-\(Demo.on)") {
-            let d = await PerfLoad.load(range)
-            let t = await PerfLoad.today()
+        .task(id: "\(perf.shown?.time ?? 0)-\(perf.replay != nil)-\(range.rawValue)-\(Demo.on)") {
+            let now = perf.now
+            let d = await PerfLoad.load(range, now: now)
+            let t = await PerfLoad.today(now: now)
             guard !Task.isCancelled else { return }
             data = d; today = t; picked = nil
             if let p = pinned, !d.raw.contains(p) { pinned = nil }
@@ -44,6 +45,7 @@ struct PerfWindowView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
             PerfHeadline(perf: perf)
+            PerfReplayBar()
             HStack {
                 PerfRangePicker(rangeRaw: $rangeRaw)
                 Picker(L("Compare with", "Vergleichen mit"), selection: $compare) {
@@ -51,6 +53,9 @@ struct PerfWindowView: View {
                 }
                 .fixedSize().disabled(range == .month)
                 Spacer()
+                Button(L("Replay a file …", "Datei abspielen …")) { Task { await PerfReplay.shared.choose() } }
+                    .help(L("Shows a history file as if its time were now. Unknown process names are replaced.",
+                            "Zeigt eine Verlaufsdatei, als wäre ihre Zeit jetzt. Unbekannte Prozessnamen werden ersetzt."))
                 Menu(L("Export", "Exportieren")) {
                     Button(L("CSV …", "CSV …")) { save(.commaSeparatedText, "csv") { Data(PerfStats.csv(data.raw).utf8) } }
                     Button(L("JSON …", "JSON …")) { save(.json, "json") { PerfStats.json(data.raw) } }
@@ -69,9 +74,9 @@ struct PerfWindowView: View {
     }
 
     @ViewBuilder private func content(_ s: PerfStatus) -> some View {
-        PerfTiles(today: today, relief: relief.records)
+        PerfTiles(today: today, relief: perf.replay == nil ? relief.records : nil)
         PerfTodayLine(today: today)
-        PerfWaitingList()
+        if perf.replay == nil { PerfWaitingList() }
         section(range.title) {
             PerfLevelBand(points: data.raw, domain: data.domain)
             // Always one line high, so the charts do not jump under the pointer.
@@ -118,7 +123,8 @@ extension PerfLoad {
 /// Today in five figures. A figure nobody measured says so instead of 0.
 struct PerfTiles: View {
     let today: PerfLoaded
-    let relief: [ReliefRecord]
+    /// Nil in a replay: the file does not say.
+    let relief: [ReliefRecord]?
 
     private var tiles: [(title: String, value: String)] {
         let none = L("no data", "keine Daten"), pts = today.raw
@@ -129,7 +135,7 @@ struct PerfTiles: View {
             (L("Peak load per core", "Höchste Last pro Kern"), pts.compactMap(\.peakLoad).max().map { decimal($0) } ?? none),
             (L("Peak swap", "Höchster Swap"), pts.compactMap(\.peakSwapGB).max().map { decimal($0) + " GB" } ?? none),
             (L("Gate closed, longest", "Bremse zu, am längsten"), PerfStats.longestClosed(pts).map(min) ?? none),
-            (L("Relieved by you", "Von dir entlastet"), uiInt(relief.filter { $0.at >= today.from.timeIntervalSince1970 }.count) + "×"),
+            (L("Relieved by you", "Von dir entlastet"), relief.map { r in uiInt(r.filter { $0.at >= today.from.timeIntervalSince1970 }.count) + "×" } ?? none),
         ]
     }
 

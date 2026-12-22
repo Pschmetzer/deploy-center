@@ -153,7 +153,7 @@ struct PerfGauges: View {
         let maxS = Double(lim?.maxSwapUsedMB ?? 3072)
         out.append((L("Swap", "Swap"), total > 0 ? min(1, Double(s.swap.usedMB) / total) : 0, PerfText.gb(s.swap.usedMB),
                     (s.swap.freeMB ?? 1) < 256 ? .red : (Double(s.swap.usedMB) >= maxS ? .yellow : .green)))
-        if let c = perf.cpuCelsius {
+        if perf.replay == nil, let c = perf.cpuCelsius {
             // Coloured by macOS's thermal state, not by degrees: Apple silicon runs at 90 °C under normal load.
             let t = perf.thermalState
             out.append((L("CPU temp", "CPU-Temp"), min(1, c / 110), String(format: "%.0f °C", c),
@@ -283,6 +283,7 @@ enum PerfLoad {
     private static var hoursSeen: (stamp: Date, readable: Bool)?
     /// There is an hour to draw. Looked at again only when the file changed: the pickers ask on every redraw.
     static var hasHours: Bool {
+        guard PerfMonitor.shared.replay == nil else { return false }
         guard let m = (try? FileManager.default.attributesOfItem(atPath: hourlyFile.path))?[.modificationDate] as? Date else { return false }
         if let h = hoursSeen, h.stamp == m { return h.readable }
         let ok = !PerfHour.read(hourlyFile).isEmpty
@@ -292,10 +293,18 @@ enum PerfLoad {
 
     static func load(_ range: PerfRange, now: Date = Date()) async -> PerfLoaded {
         let file = PerfHistory.file, hourly = hourlyFile, dir = file.deletingLastPathComponent()
-        let sessions = LocalSessionsMonitor.shared.snapshot?.sessions ?? []
+        let sessions = LocalSessionsMonitor.shared.snapshot?.sessions ?? [], replay = PerfMonitor.shared.replay
         return await Task.detached {
             var d = PerfLoaded()
             d.to = now; d.from = now.addingTimeInterval(-Double(range.rawValue) * 60)
+            if let replay {
+                // Only what the file holds: this Mac's deploys, logs and hours belong to another time.
+                d.hours = PerfHour.from(replay.points)
+                d.raw = PerfStats.since(replay.points, d.from); d.points = PerfRange.thin(d.raw)
+                d.marks = PerfLogMarks.gate(d.raw)
+                for i in d.marks.indices { d.marks[i].nr = i }
+                return d
+            }
             let day = PerfNames.masked(PerfHistory.read(file, minutes: 1440, now: now))
             d.hours = PerfHour.merged(PerfHour.read(hourly), day)
             d.raw = range.hourly ? d.hours.map(\.point).filter { $0.date >= d.from && $0.date <= now } : PerfStats.since(day, d.from)
@@ -498,8 +507,8 @@ struct PerfHistoryCharts: View {
                 if let p = pinned { PerfMomentView(point: p, marks: data.marks, hourly: range.hourly) { pinned = nil } }
             }
         }
-        .task(id: "\(s.time)-\(range.rawValue)") {
-            let d = await PerfLoad.load(range)
+        .task(id: "\(s.time)-\(range.rawValue)-\(PerfMonitor.shared.replay != nil)-\(Demo.on)") {
+            let d = await PerfLoad.load(range, now: PerfMonitor.shared.now)
             guard !Task.isCancelled else { return }
             data = d; picked = nil
             if let p = pinned, !d.raw.contains(p) { pinned = nil }
@@ -578,7 +587,7 @@ struct PerfConsumerBars: View {
     var body: some View {
         let groups = Array(s.groups.filter { $0.key != "other" }.prefix(5))
         Chart(groups, id: \.key) { g in
-            BarMark(x: .value("GB", Double(g.mb) / 1024), y: .value(L("Group", "Gruppe"), "\(g.label) (\(g.count))"))
+            BarMark(x: .value("GB", Double(g.mb) / 1024), y: .value(L("Group", "Gruppe"), g.title))
                 .foregroundStyle(Color.accentColor.gradient)
                 .annotation(position: .trailing) { Text(PerfText.gb(g.mb)).font(.caption2).foregroundStyle(.secondary) }
         }
