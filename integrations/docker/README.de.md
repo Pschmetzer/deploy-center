@@ -63,7 +63,7 @@ weekly mon 07:30 report --out /data/reports --period week
 Jobs mit `daily` und `weekly` merken sich den Tag ihres letzten Laufs in `scheduler-last` im Einstellungsordner
 (`DEPLOYS_SCHEDULER_STATE` für eine andere Datei), also führt ein Neustart nach ihrer Zeit sie nicht noch einmal aus.
 
-Ein Job beginnt mit `every 30m|6h|1d`, `daily HH:MM` oder `weekly mon HH:MM` (UTC), dann optional `out=DATEI` (die Ausgabe wird
+Ein Job beginnt mit `every 30m|6h|1d`, `daily HH:MM` oder `weekly mon HH:MM` (UTC oder die Zone in `DEPLOYS_TZ`, z. B. `Europe/Berlin`), dann optional `out=DATEI` (die Ausgabe wird
 dorthin geschrieben, atomar), dann der Job. Wörter werden an Leerzeichen getrennt: keine Anführungszeichen, Pipes oder
 Umleitungen. Jobs mit `every` laufen beim Start und danach jeweils nach dieser Zeit; Jobs mit `daily` und `weekly` laufen
 einmal ab ihrer Minute. Ein fehlgeschlagener Job wird protokolliert und zu seiner nächsten Zeit wieder versucht; ein Job, der

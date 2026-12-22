@@ -1,0 +1,2 @@
+- Integrations: MCP masks more CLI answers; the GitHub Action keeps commit texts from shaping its summary; example workflows give deploy tokens only to the steps that need them; a crashed build counts as failed in notify and status page.
+- Docker scheduler: daily and weekly times follow DEPLOYS_TZ (before: always UTC). Alfred: DEPLOYS_LANG sets the language of the "not found" notification.

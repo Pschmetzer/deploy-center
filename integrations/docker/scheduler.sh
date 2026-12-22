@@ -12,7 +12,7 @@
 #   --tick N      seconds between looks at the clock (default 30)
 #   --ticks N     stop after N looks (tests; default: never)
 #
-# One job per line, `#` starts a comment. Times are UTC.
+# One job per line, `#` starts a comment. Times are UTC, or those of DEPLOYS_TZ (e.g. Europe/Berlin).
 #
 #   every 30m|6h|1d                       a first run soon after the start (spread out), then after that long
 #   daily 07:30                           once a day, from that minute on
@@ -63,6 +63,11 @@ tick=$((10#$tick)) ticks=$((10#$ticks))
 virtual="${SCHEDULER_NOW:-}"
 clock() { if [ -n "$virtual" ]; then echo "$virtual"; else date +%s; fi; }
 stamp() { jq -nr --argjson t "$1" '$t | strftime("%Y-%m-%dT%H:%M:%SZ")'; }
+
+# The zone of daily and weekly times, checked like notify.sh does (a typo would silently mean UTC).
+tz="${DEPLOYS_TZ:-UTC}"
+case "$tz" in *[!A-Za-z0-9/_+-]*|/*) echo "DEPLOYS_TZ must be a zone name like Europe/Berlin" >&2; exit 1 ;; esac
+if [ -d /usr/share/zoneinfo ] && [ "$tz" != UTC ] && [ ! -f "/usr/share/zoneinfo/$tz" ]; then echo "DEPLOYS_TZ: \"$tz\" is not a time zone known here" >&2; exit 1; fi
 
 # What `deploys` may be asked for here: reading commands only.
 allowed_cli=" changed status plan list digest notes history risk doctor explain ledger simulate metrics costs window freeze "
@@ -204,7 +209,7 @@ note_run() {  # note_run <index> <rc>
 }
 
 # Is job i due? every: that long after the last run (the first look runs it). daily/weekly: from the minute on,
-# once per UTC day; `lasts` holds the day (YYYYMMDD) for those.
+# once per day (DEPLOYS_TZ); `lasts` holds the day (YYYYMMDD) for those.
 due() {  # due <index> <epoch> <hhmm> <weekday> <day>
   local i="$1"
   case "${kinds[$i]}" in
@@ -257,7 +262,7 @@ if [ "$once" = 1 ]; then
   while [ "$i" -lt "$n" ]; do run_job "$i" || failed=$((failed + 1)); i=$((i + 1)); done
   [ "$failed" = 0 ]; exit $?
 fi
-echo "[$(stamp "$now")] scheduler: $n job(s) from $jobs (UTC)"
+echo "[$(stamp "$now")] scheduler: $n job(s) from $jobs ($tz)"
 # After a start, the every-jobs do not all run at once (a restart would send them together at GitHub): job 1 at
 # once, each next one DEPLOYS_SCHEDULER_STAGGER seconds later (default 60), at most half its interval.
 stagger="${DEPLOYS_SCHEDULER_STAGGER:-60}"; case "$stagger" in ''|*[!0-9]*) stagger=60 ;; esac
@@ -277,7 +282,7 @@ count=0
 while :; do
   now="$(clock)"
   beat "$now"
-  read -r hhmm wd day <<<"$(jq -nr --argjson t "$now" '$t | strftime("%H%M %u %Y%m%d")')"
+  read -r hhmm wd day <<<"$(TZ="$tz" jq -nr --argjson t "$now" '$t | strflocaltime("%H%M %u %Y%m%d")')"
   i=0
   while [ "$i" -lt "$n" ]; do
     if due "$i" "$now" "$((10#$hhmm))" "$wd" "$day"; then

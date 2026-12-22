@@ -15,6 +15,7 @@ struct PerfWindowView: View {
     @State private var data = PerfLoaded()
     @State private var today = PerfLoaded()
     @State private var picked: PerfHistoryPoint?
+    @State private var pinned: PerfHistoryPoint?
     @State private var error: String?
     private var range: PerfRange { PerfRange.stored(rangeRaw, hours: PerfLoad.hasHours) }
 
@@ -24,30 +25,27 @@ struct PerfWindowView: View {
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    if let s = perf.status, today.raw.count >= 2 || data.raw.count >= 2 { content(s) } else { empty }
+                    if let s = perf.shown, today.raw.count >= 2 || data.raw.count >= 2 { content(s) } else { empty }
                 }
                 .padding(14)
             }
         }
         .frame(minWidth: 640, minHeight: 420)
         .task { perf.start() }
-        .task(id: "\(perf.status?.time ?? 0)-\(range.rawValue)") {
-            let d = await PerfLoad.load(range)
-            let t = await PerfLoad.today()
+        .task(id: "\(perf.shown?.time ?? 0)-\(perf.replay != nil)-\(range.rawValue)-\(Demo.on)") {
+            let now = perf.now
+            let d = await PerfLoad.load(range, now: now)
+            let t = await PerfLoad.today(now: now)
             guard !Task.isCancelled else { return }
             data = d; today = t; picked = nil
+            if let p = pinned, !d.raw.contains(p) { pinned = nil }
         }
     }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Image(nsImage: perf.level.map(PerfMonitor.dot) ?? PerfMonitor.greyDot())
-                Text(perf.level?.text ?? PerfMonitor.outdatedText).font(.headline)
-                if perf.level != nil, let r = perf.status?.reasons, !r.isEmpty {
-                    Text(r.joined(separator: " · ")).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail).help(r.joined(separator: "\n"))
-                }
-            }
+            PerfHeadline(perf: perf)
+            PerfReplayBar()
             HStack {
                 PerfRangePicker(rangeRaw: $rangeRaw)
                 Picker(L("Compare with", "Vergleichen mit"), selection: $compare) {
@@ -55,6 +53,9 @@ struct PerfWindowView: View {
                 }
                 .fixedSize().disabled(range == .month)
                 Spacer()
+                Button(L("Replay a file …", "Datei abspielen …")) { Task { await PerfReplay.shared.choose() } }
+                    .help(L("Shows a history file as if its time were now. Unknown process names are replaced.",
+                            "Zeigt eine Verlaufsdatei, als wäre ihre Zeit jetzt. Unbekannte Prozessnamen werden ersetzt."))
                 Menu(L("Export", "Exportieren")) {
                     Button(L("CSV …", "CSV …")) { save(.commaSeparatedText, "csv") { Data(PerfStats.csv(data.raw).utf8) } }
                     Button(L("JSON …", "JSON …")) { save(.json, "json") { PerfStats.json(data.raw) } }
@@ -73,15 +74,17 @@ struct PerfWindowView: View {
     }
 
     @ViewBuilder private func content(_ s: PerfStatus) -> some View {
-        PerfTiles(today: today, relief: relief.records)
+        PerfTiles(today: today, relief: perf.replay == nil ? relief.records : nil)
         PerfTodayLine(today: today)
+        if perf.replay == nil { PerfWaitingList() }
         section(range.title) {
             PerfLevelBand(points: data.raw, domain: data.domain)
             // Always one line high, so the charts do not jump under the pointer.
-            Text(picked.map { PerfHistoryCharts.pickedText($0, day: range.hourly) } ?? L("Move over a chart to see what ran.", "Über ein Diagramm fahren zeigt, was lief."))
+            Text(picked.map { PerfHistoryCharts.pickedText($0, day: range.hourly) } ?? L("Move over a chart to see what ran; a click on a spike shows all of it.", "Über ein Diagramm fahren zeigt, was lief; ein Klick auf eine Spitze zeigt alles."))
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             PerfMarkLegend(data: data)
-            PerfChartGrid(s: s, data: data, compare: compare, minutes: range.rawValue, large: true, picked: $picked)
+            PerfChartGrid(s: s, data: data, compare: compare, minutes: range.rawValue, large: true, picked: $picked, pinned: $pinned)
+            if let p = pinned { PerfMomentView(point: p, marks: data.marks, hourly: range.hourly) { pinned = nil } }
         }
         section(L("Memory by group", "Speicher nach Gruppen")) { PerfGroupArea(data: data) }
         section(L("The week by hour", "Die Woche nach Stunden")) { PerfHeatMap(hours: data.hours) }
@@ -120,20 +123,21 @@ extension PerfLoad {
 /// Today in five figures. A figure nobody measured says so instead of 0.
 struct PerfTiles: View {
     let today: PerfLoaded
-    let relief: [ReliefRecord]
+    /// Nil in a replay: the file does not say.
+    let relief: [ReliefRecord]?
 
     private var tiles: [(title: String, value: String)] {
         let none = L("no data", "keine Daten"), pts = today.raw
         let min = { (n: Int) in "\(uiInt(n)) min" }
         let start = today.from.timeIntervalSince1970
-        let relieved = relief.filter { $0.at >= start }.count
+        let relieved = relief.map { r in uiInt(r.filter { $0.at >= start }.count) + "×" }
         return [
             (L("Yellow today", "Heute gelb"), pts.isEmpty ? none : min(PerfStats.minutes(pts, level: "yellow"))),
             (L("Red today", "Heute rot"), pts.isEmpty ? none : min(PerfStats.minutes(pts, level: "red"))),
             (L("Peak load per core", "Höchste Last pro Kern"), pts.compactMap(\.peakLoad).max().map { decimal($0) } ?? none),
             (L("Peak swap", "Höchster Swap"), pts.compactMap(\.peakSwapGB).max().map { decimal($0) + " GB" } ?? none),
             (L("Gate closed, longest", "Bremse zu, am längsten"), PerfStats.longestClosed(pts).map(min) ?? none),
-            (L("Relieved by you", "Von dir entlastet"), uiInt(relieved) + "×"),
+            (L("Relieved by you", "Von dir entlastet"), relieved ?? none),
         ]
     }
 
@@ -152,7 +156,7 @@ struct PerfTiles: View {
     }
 }
 
-/// Today in one line: the level as a strip, with deploys, session starts and a restart above it.
+/// Today in one line: the level as a strip, with what happened above it.
 struct PerfTodayLine: View {
     let today: PerfLoaded
     private var marks: [PerfMark] { today.marks.filter { $0.kind != .speedRound } }
@@ -175,6 +179,7 @@ struct PerfTodayLine: View {
             .chartXScale(domain: today.domain).chartYScale(domain: 0...2.4).chartYAxis(.hidden)
             .chartXAxis { AxisMarks(values: .stride(by: .hour, count: 3)) { _ in AxisTick(); AxisValueLabel(format: .dateTime.hour().locale(uiLocale)) } }
             .frame(height: 52)
+            .accessibilityLabel(L("Today: level and events", "Heute: Stufe und Ereignisse"))
             HStack(spacing: 12) {
                 PerfMarkLegend(data: PerfLoaded(from: today.from, to: today.to, marks: marks))
                 Text(PerfHistoryCharts.bandSummary(today.raw)).font(.caption2).foregroundStyle(.secondary)
@@ -221,6 +226,8 @@ struct PerfGroupArea: View {
             .chartXScale(domain: data.domain)
             .chartYAxisLabel("GB")
             .frame(height: 200)
+            .accessibilityLabel(L("Memory by group", "Speicher nach Gruppen"))
+            .accessibilityChartDescriptor(PerfGroupDescriptor(samples: samples, day: data.to.timeIntervalSince(data.from) > 90_000))
             Text(L("Every minute keeps its four biggest groups; a smaller one is missing from the stack.",
                    "Jede Minute merkt sich ihre vier größten Gruppen; eine kleinere fehlt im Stapel."))
                 .font(.caption2).foregroundStyle(.secondary)

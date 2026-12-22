@@ -10,7 +10,7 @@ arg="${1:-}"; name="${arg#open }"
 bin="$(alfred_cli)"; [ -n "$bin" ] || bin="deploys"
 # Without the CLI, ⌘↵ would do nothing at all: a notification says what is missing (fixed text, nothing from the input).
 if ! command -v "$bin" >/dev/null 2>&1; then
-  case "${LANG:-}${LC_ALL:-}$(defaults read -g AppleLocale 2>/dev/null || true)" in
+  case "${DEPLOYS_LANG:-${LANG:-}${LC_ALL:-}$(defaults read -g AppleLocale 2>/dev/null || true)}" in
     *de*) msg="deploys wurde nicht gefunden. Installiere Deploy Center oder setze DEPLOYS im Workflow." ;;
     *) msg="deploys was not found. Install Deploy Center or set DEPLOYS in the workflow." ;;
   esac

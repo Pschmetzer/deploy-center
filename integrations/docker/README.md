@@ -61,7 +61,7 @@ weekly mon 07:30 report --out /data/reports --period week
 
 `daily` and `weekly` jobs keep the day of their last run in `scheduler-last` in the config folder (`DEPLOYS_SCHEDULER_STATE` for another file), so a restart after their time does not run them again.
 
-A job starts with `every 30m|6h|1d`, `daily HH:MM` or `weekly mon HH:MM` (UTC), then an optional `out=FILE` (the output is
+A job starts with `every 30m|6h|1d`, `daily HH:MM` or `weekly mon HH:MM` (UTC, or the zone in `DEPLOYS_TZ`, e.g. `Europe/Berlin`), then an optional `out=FILE` (the output is
 written there, atomically), then the job. Words are split at spaces: no quotes, pipes or redirects. `every` jobs run at start
 and then after that long; `daily` and `weekly` jobs run once from their minute on. A failed job is logged and tried again at
 its next time; a job that runs longer than `DEPLOYS_JOB_TIMEOUT` seconds (600) is stopped. The log goes to

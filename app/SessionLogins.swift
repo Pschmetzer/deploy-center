@@ -80,7 +80,9 @@ enum SessionAccess {
     // MARK: scripts. They run in a content world of their own (the page cannot change their functions), values come as arguments.
 
     static let common = """
-    if (location.protocol !== 'https:' || location.port !== '' || location.hostname.toLowerCase() !== host) return {result: 'host'};
+    // https on the standard port; or http (any port) on a local host, which Swift only passes for a registered test account.
+    const local = /^(localhost|127\\.0\\.0\\.1|[a-z0-9.-]+\\.(localhost|test))$/.test(host);
+    if (!((location.protocol === 'https:' && location.port === '') || (local && location.protocol === 'http:')) || location.hostname.toLowerCase() !== host) return {result: 'host'};
     const vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
     const norm = s => String(s || '').replace(/\\s+/g, ' ').trim();
     const same = (a, b) => norm(a).toLowerCase() === norm(b).toLowerCase();

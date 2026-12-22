@@ -209,8 +209,8 @@ import UniformTypeIdentifiers
     /// What to hand over: the selected text when there is one, else the messages of the page. Pure.
     nonisolated static func messages(_ page: Page) -> [ChatGPTMessage] {
         let selected = (page.selection ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        // A stray double click must not replace the conversation: only a real passage counts.
-        if selected.count >= 40 { return [ChatGPTMessage(role: "assistant", text: selected)] }
+        // Any selection is what the person chose to hand over; the conversation is never sent in its place.
+        if !selected.isEmpty { return [ChatGPTMessage(role: "assistant", text: selected)] }
         return ChatGPTHandover.cleaned((page.messages ?? []).map { ChatGPTMessage(role: $0.role ?? "?", text: $0.text ?? "") })
     }
 

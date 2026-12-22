@@ -23,6 +23,7 @@ enum WebPolicy {
 @MainActor final class ClaudeBrowser: ObservableObject {
     static let shared = ClaudeBrowser()
     @Published var account: String?
+    @Published var composing = false
     private var window: NSWindow?
     private var closing: NSObjectProtocol?
     private var views: [String: WKWebView] = [:]
@@ -151,6 +152,8 @@ struct ClaudeBrowserView: View {
                     .accessibilityLabel(L("Reload", "Neu laden"))
                 Button { browser.home() } label: { Image(systemName: "house") }.help(L("Claude Code sessions", "Claude-Code-Sitzungen"))
                     .accessibilityLabel(L("Claude Code sessions", "Claude-Code-Sitzungen"))
+                Button(L("New session …", "Neue Sitzung …")) { browser.composing = true }
+                    .help(L("New cloud session: project, account and several tasks at once", "Neue Cloud-Sitzung: Projekt, Konto und mehrere Aufgaben auf einmal"))
                 if browser.accounts.count > 1 {
                     Picker(L("Account", "Konto"), selection: Binding(get: { browser.account ?? "" }, set: { browser.account = $0; if let v = browser.view($0) { browser.check(v) } })) {
                         ForEach(browser.accounts) { a in Text(Demo.mask(a.label)).tag(a.id) }
@@ -186,6 +189,7 @@ struct ClaudeBrowserView: View {
             }
         }
         .frame(minWidth: 720, minHeight: 480)
+        .sheet(isPresented: $browser.composing) { NewCloudSessionView() }
     }
 }
 
@@ -291,7 +295,12 @@ struct ClaudeBrowserView: View {
         case "cleanup":
             guard !cleaner.busy else { return ["ok": false, "error": "a cleanup is running already"] }
             // The entries of this run itself: the journal is capped, so its count does not grow once it is full.
-            let made = await cleaner.runAll(test: (req["test"] as? Bool) ?? false)
+            let test = (req["test"] as? Bool) ?? false
+            let made: [CloudCleanerJournalEntry]
+            if let want = req["account"] as? String, !want.isEmpty {
+                guard let id = account(req), cleaner.signedIn(id) else { return ["ok": false, "error": "no signed-in account: \(want)"] }
+                made = await cleaner.runOne(id, test: test)
+            } else { made = await cleaner.runAll(test: test) }
             let new = made.map { ["session": $0.session, "title": $0.title, "action": $0.action] }
             return ["ok": true, "entries": new]
         case "list":

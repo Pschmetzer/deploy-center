@@ -222,15 +222,20 @@ disk_stash_back() {  # disk_stash_back <worktree> <stash commit>
 # Postgres (postmaster.pid), a git work tree anywhere
 # in it with changes, a stash or unpushed commits, a .env file. Prints one path per line.
 disk_scratch_hold() {  # disk_scratch_hold <folder>: why it must stay, or nothing
-  local g r e
+  local g r e found rc=0 t="${DEPLOYS_DISK_FIND_SECS:-20}"
+  # Bounded: a database folder with a huge number of files held these searches for days. Not searched to the end: it stays.
+  found="$(disk_find_limited "$t" "$1" -name node_modules -prune -o -name .git -print)" || rc=$?
+  [ "$rc" != 124 ] || { echo "too large to check in $t s"; return; }
   while IFS= read -r g; do
     [ -n "$g" ] || continue
     r="${g%/.git}"
     e="$(git -C "$r" status --porcelain 2>/dev/null)" || { echo "a git folder that cannot be read"; return; }
     [ -z "$e" ] || { echo "git changes not pushed"; return; }
     [ -z "$(git -C "$r" rev-list -n 1 --all --not --remotes 2>/dev/null)" ] || { echo "git changes not pushed"; return; }
-  done < <(find "$1" -name node_modules -prune -o -name .git -print 2>/dev/null)
-  [ -z "$(find "$1" -name node_modules -prune -o \( -name .env -o -name '.env.*' -o -name '*.env' \) ! -name '*.example' ! -name '*.sample' ! -name '*.template' -print 2>/dev/null | head -n 1)" ] || echo "a .env file"
+  done <<<"$found"
+  rc=0
+  found="$(disk_find_limited "$t" "$1" -name node_modules -prune -o \( -name .env -o -name '.env.*' -o -name '*.env' \) ! -name '*.example' ! -name '*.sample' ! -name '*.template' -print -quit)" || rc=$?
+  if [ -n "$found" ]; then echo "a .env file"; elif [ "$rc" = 124 ]; then echo "too large to check in $t s"; fi
 }
 disk_scratch_list() {
   local pats days hreal pat d real ps_out open_out pid
@@ -252,7 +257,7 @@ disk_scratch_list() {
       disk_one_line "$real" || continue
       case "$real" in "$hreal"/?*) ;; *) echo "scratch: outside the home folder, kept: $d" >&2; continue ;; esac
       case "$real" in "$hreal"/Library|"$hreal"/Library/*|"$hreal"/.cache|"$hreal"/.cache/huggingface*) continue ;; esac
-      [ -z "$(find "$real" -mtime -"$days" -print -quit 2>/dev/null)" ] || continue
+      ! disk_recent "$days" "$real" || continue
       if printf '%s\n' "$ps_out" | grep -qF -e "$d" -e "$real"; then echo "scratch: in use, kept: $d" >&2; continue; fi
       if printf '%s\n' "$open_out" | grep -qF -e "$real/" -e "$d/"; then echo "scratch: open file, kept: $d" >&2; continue; fi
       local pf live=0

@@ -57,7 +57,7 @@ export_csv() {
 export_write() {
   local f="$1" t
   t="$(umask 077; mktemp "$(dirname "$f")/.export.XXXXXX" 2>/dev/null)" || die "Could not write in $(dirname "$f")."
-  printf '%s\n' "$2" > "$t" && chmod 600 "$t" && mv -f "$t" "$f" || { rm -f "$t"; die "Could not write $f."; }
+  { if [ -n "${3:-}" ] && [ -z "$2" ]; then : ; else printf '%s\n' "$2"; fi; } > "$t" && chmod 600 "$t" && mv -f "$t" "$f" || { rm -f "$t"; die "Could not write $f."; }
 }
 
 export_main() {
@@ -90,7 +90,7 @@ export_main() {
   [ "$what" = journal ] || costs="$(export_costs_json "$days")"
   if [ "$fmt" = ndjson ]; then   # one journal row per line, for jq, Loki and the like
     local o; o="$(jq -c '.[]' <<<"$rows")"
-    if [ -n "$out" ]; then export_write "$out" "$o"; else [ -z "$o" ] || printf '%s\n' "$o"; fi
+    if [ -n "$out" ]; then export_write "$out" "$o" empty-ok; else [ -z "$o" ] || printf '%s\n' "$o"; fi
     return 0
   fi
   if [ "$fmt" = json ]; then

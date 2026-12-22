@@ -227,6 +227,10 @@ expect "scheduler: the weekly report is written" "$(ls "$tmp/sched-rep" | wc -l 
 expect "scheduler: the heartbeat is the last look" "$(cat "$tmp/sched.hb")" "$((t0 + 5 * 1800))"
 SCHEDULER_NOW="$t0" SCHEDULER_STEP=1800 sch --jobs "$tmp/jobs.conf" --ticks 1 >"$tmp/sched1.out" 2>&1
 expect "scheduler: the first look runs the every-job and not the daily one before its time" "$(grep -c 'start' "$tmp/sched1.out")" 1
+: > "$tmp/calls.log"
+DEPLOYS_SCHEDULER_STATE="$tmp/tz-last" DEPLOYS_TZ=Europe/Berlin SCHEDULER_NOW="$t0" SCHEDULER_STEP=1800 sch --jobs "$tmp/jobs.conf" --ticks 2 >"$tmp/sched-tz.out" 2>&1
+contains "scheduler: daily times follow DEPLOYS_TZ (07:30 Berlin is 06:30 UTC)" "$(cat "$tmp/sched-tz.out")" '[2027-01-04T06:30:00Z] job 2 start'
+DEPLOYS_TZ=Europe/Nowhere sch --jobs "$tmp/jobs.conf" --check >/dev/null 2>&1; expect "scheduler: an unknown time zone is refused" "$?" 1
 # Anything that deploys is refused when the file is read, before a job runs.
 printf 'every 5m deploys deploy app-web\n' > "$tmp/bad1.conf"
 printf 'every 5m deploys changed --yes\n' > "$tmp/bad2.conf"
