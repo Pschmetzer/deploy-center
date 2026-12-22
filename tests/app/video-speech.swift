@@ -39,4 +39,17 @@ func suite_video_speech() {
     expect("speech: srt time", SpeechText.srtTime(3723.4567), "01:02:03,457")
     expect("speech: srt", SpeechText.srt(hello), "1\n00:00:00,200 --> 00:00:01,000\nHello there.\n")
     expect("speech: saved lines say where they are", SpeechText.stamped(lines, hello).map { $0.raw["start"] as? Double ?? -1 }, [0.2, -1, -1])
+
+    func spans(_ list: [SpeechSpan]) -> [[Double]] { list.map { [SpeechText.rounded($0.start), SpeechText.rounded($0.end)] } }
+    // 0.5 s loud, 1 s quiet, 0.5 s loud, 0.3 s quiet, loud again.
+    let levels: [Float] = [-10, -10, -10, -10, -10] + Array(repeating: -60, count: 10) + [-10, -10, -10, -10, -10, -60, -60, -60, -10]
+    expect("speech: a long pause is a silence, with its edges kept", spans(SpeechSpan.silences(levels: levels, window: 0.1)), [[0.65, 1.35]])
+    expect("speech: quiet from the start", spans(SpeechSpan.silences(levels: Array(repeating: -60, count: 10), window: 0.1)), [[0.0, 1.0]])
+    expect("speech: spans are joined", spans(SpeechSpan.union([SpeechSpan(start: 2, end: 3), SpeechSpan(start: 0, end: 1), SpeechSpan(start: 0.5, end: 2)])), [[0.0, 3.0]])
+    let fast = SpeechPlacement(source: "a.mov", inS: 2, outS: 10, speed: 2, start: 5, cut: 0)
+    let voice = SpeechPlacement(source: "n.wav", inS: 0, outS: 1, speed: 1, start: 6, cut: nil)
+    let quiet = SpeechSpan.timelineSilences([fast, voice], ["a.mov": [SpeechSpan(start: 0, end: 8)], "n.wav": [SpeechSpan(start: 0, end: 1)]])
+    expect("speech: silences on the timeline, not where the narration talks", spans(quiet), [[5.0, 6.0], [7.0, 8.0]])
+    expect("speech: a clip without its silences, in source seconds", spans(SpeechSpan.pieces(of: fast, without: quiet)), [[4.0, 6.0], [8.0, 10.0]])
+    expect("speech: what comes after moves up", [SpeechSpan.shifted(6.5, without: quiet), SpeechSpan.shifted(8.5, without: quiet)], [5.5, 6.5])
 }

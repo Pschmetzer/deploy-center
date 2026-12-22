@@ -54,8 +54,25 @@ private struct SpeechPanelView: View {
     @ObservedObject var job: SpeechJob
     @AppStorage(SpeechJob.languageKey) private var language = isGerman ? "de-DE" : "en-US"
     @State private var languages: [String] = []
+    @State private var tab = Tab.subtitles
+    private enum Tab { case subtitles, tidy }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Picker(L("Show", "Anzeigen"), selection: $tab) {
+                Text(L("Subtitles", "Untertitel")).tag(Tab.subtitles)
+                Text(L("Tidy up", "Aufräumen")).tag(Tab.tidy)
+            }.pickerStyle(.segmented).labelsHidden()
+            switch tab {
+            case .subtitles: subtitles
+            case .tidy: SpeechTidy(p: p)
+            }
+        }
+        .padding(10)
+        .task { languages = Set(SFSpeechRecognizer.supportedLocales().map { $0.identifier(.bcp47) } + [language]).sorted() }
+    }
+
+    private var subtitles: some View {
         VStack(alignment: .leading, spacing: 8) {
             Picker(L("Language", "Sprache"), selection: $language) {
                 ForEach(languages, id: \.self) { Text(Locale.current.localizedString(forIdentifier: $0) ?? $0).tag($0) }
@@ -75,8 +92,6 @@ private struct SpeechPanelView: View {
                 Spacer()
             }
         }
-        .padding(10)
-        .task { languages = Set(SFSpeechRecognizer.supportedLocales().map { $0.identifier(.bcp47) } + [language]).sorted() }
     }
 }
 

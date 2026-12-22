@@ -193,3 +193,69 @@ extension SpeechText {
         }
     }
 }
+
+/// A stretch of time, on the timeline or in a source.
+struct SpeechSpan: Equatable {
+    var start: Double, end: Double
+    var length: Double { max(0, end - start) }
+}
+
+extension SpeechSpan {
+    /// Sorted, with overlapping and touching stretches as one.
+    static func union(_ spans: [SpeechSpan]) -> [SpeechSpan] {
+        var out: [SpeechSpan] = []
+        for s in spans.filter({ $0.length > 0 }).sorted(by: { $0.start < $1.start }) {
+            if let last = out.last, s.start <= last.end + 0.001 { out[out.count - 1].end = max(last.end, s.end) } else { out.append(s) }
+        }
+        return out
+    }
+    /// What is left of `from` without `holes`.
+    static func subtract(_ from: SpeechSpan, _ holes: [SpeechSpan]) -> [SpeechSpan] {
+        var at = from.start, out: [SpeechSpan] = []
+        for h in union(holes) where h.end > at && h.start < from.end {
+            if h.start > at { out.append(SpeechSpan(start: at, end: h.start)) }
+            at = h.end
+        }
+        if at < from.end { out.append(SpeechSpan(start: at, end: from.end)) }
+        return out
+    }
+
+    /// Quiet stretches in the levels of a source, one level (dBFS) for each `window` seconds: at least `least` long,
+    /// with `keep` seconds of the pause left on each side.
+    static func silences(levels: [Float], window: Double, below: Float = -40, least: Double = 0.7, keep: Double = 0.15) -> [SpeechSpan] {
+        var out: [SpeechSpan] = [], from: Int?
+        for i in 0...levels.count {
+            if i < levels.count, levels[i] < below { if from == nil { from = i }; continue }
+            guard let a = from else { continue }
+            from = nil
+            // At the very start or end of the file there is nothing to keep the pause for.
+            let s = SpeechSpan(start: a == 0 ? 0 : Double(a) * window + keep, end: i == levels.count ? Double(i) * window : Double(i) * window - keep)
+            if Double(i - a) * window >= least, s.length > 0.05 { out.append(s) }
+        }
+        return out
+    }
+
+    /// The quiet stretches of the clips as timeline time, without the times where the narration talks.
+    static func timelineSilences(_ places: [SpeechPlacement], _ quiet: [String: [SpeechSpan]]) -> [SpeechSpan] {
+        let narration = places.filter { $0.cut == nil }.map { SpeechSpan(start: $0.start, end: $0.start + $0.length) }
+        var out: [SpeechSpan] = []
+        for p in places where p.cut != nil {
+            for q in quiet[p.source] ?? [] {
+                let a = max(q.start, p.inS), b = min(q.end, p.outS)
+                if b > a { out += subtract(SpeechSpan(start: p.timeline(a), end: p.timeline(b)), narration) }
+            }
+        }
+        return union(out).filter { $0.length >= 0.2 }
+    }
+
+    /// What stays of a clip when `gone` (timeline) is taken out of the cut: its pieces in source seconds.
+    static func pieces(of p: SpeechPlacement, without gone: [SpeechSpan]) -> [SpeechSpan] {
+        subtract(SpeechSpan(start: p.start, end: p.start + p.length), gone).filter { $0.length >= 0.1 }
+            .map { SpeechSpan(start: p.source(at: $0.start), end: p.source(at: $0.end)) }
+    }
+
+    /// Where a moment of the timeline is once `gone` is out.
+    static func shifted(_ t: Double, without gone: [SpeechSpan]) -> Double {
+        t - union(gone).reduce(0) { $0 + max(0, min($1.end, t) - $1.start) }
+    }
+}
