@@ -499,3 +499,21 @@ minutes at the latest, and all when Deploy Center quits or starts again after a 
 cleanup passes leave paused processes alone. `deploys perf resume` lists them, `--yes` resumes them now. A small
 history (`perf/relief-history.json`, the last 50, on this Mac only) shows what was paused or quit, when, and the load
 and free memory 3 minutes later from `perf/history.jsonl`.
+
+## Reports from the history
+
+```bash
+deploys perf history --since 6h              # minutes green, yellow and red, the peaks, what filled the Mac
+deploys perf history --since 1d --csv        # one row a minute, for a spreadsheet
+deploys perf history --summary               # one line
+deploys perf export --day 2027-01-15         # that day as mac-load-2027-01-15.html
+```
+
+`perf history` reads `perf/history.jsonl` (one line a minute, the last 24 hours). Minutes without a line, because the
+Mac slept or the agent was off, are named as such and count as neither green nor red. Lines of an older version have
+only seven keys: what they lack stays empty. `--json` gives the minutes, the shares, the peaks with their time, the
+causes by group and the course in blocks of 10 minutes.
+
+`perf export` writes one static page (no server, no request to anywhere) with the load, the level of every minute and
+a table per hour. It holds no name of a project, program, folder or session, so it can be passed on. `--lang de` writes it in
+German, `--out -` prints it.

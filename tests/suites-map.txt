@@ -323,6 +323,8 @@ tests/perf-finished-tests.sh lib/desktopsessions.sh
 tests/perf-finished-tests.sh tests/fixtures/perf-shed/*
 tests/perf-mcp-tests.sh lib/perf*.sh
 tests/perf-mcp-tests.sh tests/fixtures/perf-mcp/*
+tests/perf-report-tests.sh lib/perf*.sh
+tests/perf-report-tests.sh lib/x-perf-report.sh
 tests/autoship-tests.sh deploys
 tests/autoship-tests.sh lib/*
 tests/autoship-tests.sh docs/*

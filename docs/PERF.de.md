@@ -303,3 +303,21 @@ der Mac 10 Minuten ruhig ist, spätestens nach 30 Minuten, und alles, wenn Deplo
 Absturz neu startet. Der Agent setzt nach 30 Minuten ebenfalls fort (`perf/relief-paused.json`); `deploys perf resume
 --yes` setzt sofort alles fort. Ein kleiner Verlauf (`perf/relief-history.json`, nur auf diesem Mac) zeigt, was wann
 pausiert oder beendet wurde und wie Last und freier Speicher 3 Minuten danach standen.
+
+## Auswertungen aus dem Verlauf
+
+```bash
+deploys perf history --since 6h              # Minuten grün, gelb und rot, die Spitzen, was den Mac gefüllt hat
+deploys perf history --since 1d --csv        # eine Zeile pro Minute, für eine Tabelle
+deploys perf history --summary               # eine Zeile
+deploys perf export --day 2027-01-15         # der Tag als mac-load-2027-01-15.html
+```
+
+`perf history` liest `perf/history.jsonl` (eine Zeile pro Minute, die letzten 24 Stunden). Minuten ohne Zeile, weil der
+Mac schlief oder der Agent aus war, werden genannt und zählen weder als grün noch als rot. Zeilen einer älteren Version
+haben nur sieben Werte: Was fehlt, bleibt leer. `--json` gibt die Minuten, die Anteile, die Spitzen mit Uhrzeit, die
+Ursachen nach Gruppe und den Verlauf in Blöcken von 10 Minuten.
+
+`perf export` schreibt eine statische Seite (kein Server, keine Anfrage nach außen) mit der Last, der Stufe jeder Minute
+und einer Tabelle pro Stunde. Darin steht kein Name eines Projekts, Programms, Ordners oder einer Sitzung, du kannst sie
+also weitergeben. `--lang de` schreibt sie auf Deutsch, `--out -` gibt sie aus.

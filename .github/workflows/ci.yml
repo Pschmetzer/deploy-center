@@ -401,6 +401,8 @@ jobs:
         run: /bin/bash tests/perf-finished-tests.sh
       - name: MCP report tests (perf mcp)
         run: /bin/bash tests/perf-mcp-tests.sh
+      - name: Tests (reports from the performance history)
+        run: /bin/bash tests/perf-report-tests.sh
       - name: Speed tests (the list is printed as before the speed changes)
         run: /bin/bash tests/perf-tests.sh
       - name: Benchmark, 200 projects (reports only, never fails the build)
@@ -752,6 +754,8 @@ jobs:
         run: bash tests/perf-finished-tests.sh
       - name: MCP report tests (perf mcp)
         run: bash tests/perf-mcp-tests.sh
+      - name: Tests (reports from the performance history)
+        run: bash tests/perf-report-tests.sh
       - name: Speed tests
         run: bash tests/perf-tests.sh
 
