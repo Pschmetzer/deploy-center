@@ -6,6 +6,7 @@
 
 import SwiftUI
 import AppKit
+import WebKit
 
 struct LoginEntry: Decodable, Equatable, Identifiable {
     let id: String
@@ -109,6 +110,7 @@ struct StoreLoginButton: View {
 
     @Published private(set) var rows: [Row] = []
     @Published var note: String?
+    @Published private(set) var copying = false
     private var entries: [LoginEntry] = []
     private var window: NSWindow?
     private var closing: NSObjectProtocol?
@@ -176,6 +178,17 @@ struct StoreLoginButton: View {
         }
         if seen != Self.seen { UserDefaults.standard.set(seen.sorted(), forKey: Self.seenKey) }
         if new != rows { rows = new }
+    }
+
+    /// One click: every app without a sign-in gets the one Chrome has, whichever profile it is in. The keychain asks once.
+    func fromChrome() async {
+        guard !copying else { return }
+        copying = true; defer { copying = false }
+        let hosts = Array(Set(rows.filter { $0.state != "connected" && $0.url.scheme == "https" }.map(\.host))).sorted()
+        let r = await ChromeCookieImport.takeOver(hosts: hosts, into: WKWebsiteDataStore(forIdentifier: AppBrowser.storeID))
+        await update()
+        note = r.error ?? L("Taken over from Chrome: \(r.hosts.count) of \(hosts.count). You are not signed in to the others there.",
+                            "Aus Chrome übernommen: \(r.hosts.count) von \(hosts.count). Bei den anderen bist du dort nicht angemeldet.")
     }
 
     /// Keeps the open window current while the person signs in.
@@ -290,6 +303,10 @@ struct LoginsOverviewView: View {
             }
             HStack {
                 Toggle(L("Show at start", "Beim Start zeigen"), isOn: $atStart)
+                Button(L("Sign in everywhere from Chrome", "Überall aus Chrome anmelden")) { Task { await overview.fromChrome() } }
+                    .disabled(overview.copying || overview.allConnected)
+                    .help(L("Copies the sign-ins of these apps from all your Chrome profiles. The keychain asks first.",
+                            "Übernimmt die Anmeldungen dieser Apps aus allen deinen Chrome-Profilen. Der Schlüsselbund fragt vorher."))
                 Button(L("Automatic sign-in …", "Automatisch anmelden …")) { setup = true }
                 if FileManager.default.fileExists(atPath: AutoLogins.logFile.path) {
                     Button(L("Log", "Protokoll")) { NSWorkspace.shared.open(AutoLogins.logFile) }

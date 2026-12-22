@@ -444,7 +444,12 @@ struct BrowserToolbar: View {
     @State private var importNote: String?
 
     private func importCookies(_ p: ChromeProfile, _ t: ChromeCookieImport.Target, account: String?) async {
-        let store: WKWebsiteDataStore? = t == .claude ? account.flatMap { CloudCleaner.store($0) } : WKWebsiteDataStore(forIdentifier: AppBrowser.storeID)
+        let store: WKWebsiteDataStore?
+        switch t {
+        case .claude: store = account.flatMap { CloudCleaner.store($0) }
+        case .chatgpt: store = WKWebsiteDataStore(forIdentifier: AppBrowser.storeID)
+        case .console: store = tab.web.configuration.websiteDataStore   // the credit account of this tab, never the shared one
+        }
         guard let store else { importNote = L("No Claude account selected.", "Kein Claude-Konto gewählt."); return }
         let r = await ChromeCookieImport.run(profile: p, target: t, into: store)
         importNote = r.error ?? L("\(r.imported) cookies taken over. Reload the page.", "\(r.imported) Cookies übernommen. Seite neu laden.")
@@ -496,6 +501,12 @@ struct BrowserToolbar: View {
                 .alert(loginNote ?? "", isPresented: Binding(get: { loginNote != nil }, set: { if !$0 { loginNote = nil } })) {}
             Menu {
                 let acct = browser.account ?? tab.account ?? cleaner.accounts.first(where: { cleaner.signedIn($0.id) })?.id ?? cleaner.accounts.first?.id
+                if tab.storeKey.hasPrefix(AppBrowser.balanceKey), tab.web.url?.host == BillingPage.keys.host {
+                    ForEach(ChromeCookieImport.profiles()) { p in
+                        Button(L("This page ← ", "Diese Seite ← ") + p.title) { Task { await importCookies(p, .console, account: nil) } }
+                    }
+                    Divider()
+                }
                 ForEach(ChromeCookieImport.profiles()) { p in
                     Button(L("Claude ← ", "Claude ← ") + p.title) { Task { await importCookies(p, .claude, account: acct) } }
                     Button(L("ChatGPT ← ", "ChatGPT ← ") + p.title) { Task { await importCookies(p, .chatgpt, account: nil) } }
