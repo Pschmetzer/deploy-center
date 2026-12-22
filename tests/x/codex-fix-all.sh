@@ -32,7 +32,7 @@ if [[ "\$*" == *"Earlier this finding was skipped"* ]] && [ ! -e "$CALLS.decide"
 fi
 [[ "\$*" == *"Earlier this finding was skipped"* ]] && printf '%s\n' '{"type":"result","is_error":false,"result":"#1 fixed: chose the simple option"}' > "$CALLS.decided"
 echo 'let cart = []' > a.js
-[ ! -e "$CALLS.key" ] || echo 'k = "sk-ant-api03-ZZZZZZZZZZZZZZZZZZZZ"' > t.js
+[ ! -e "$CALLS.key" ] || echo 'k = "sk-ant-api03-AAAAAAAAAAAAAAAAAAAA"' > t.js
 [ ! -e "$CALLS.decided" ] || { cat "$CALLS.decided"; rm "$CALLS.decided"; exit 0; }
 printf '%s\n' '{"type":"result","is_error":false,"result":"Done.\n#1 fixed: the cart starts empty\n- #2 not-a-bug: b is never null\n**#3 skipped**: needs a decision"}'
 CL
