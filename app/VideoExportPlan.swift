@@ -78,3 +78,66 @@ struct ExportRange: Equatable {
         limitsExport && isSet ? marked(total: total) : (0, total)
     }
 }
+
+/// The frame an export is built in. `asCut` is the cut's own.
+enum ExportFormat: String, CaseIterable, Identifiable {
+    case asCut, portrait, landscape, square
+    var id: String { rawValue }
+    var resolution: String? {
+        switch self {
+        case .asCut: nil
+        case .portrait: "1080x1920"
+        case .landscape: "1920x1080"
+        case .square: "1080x1080"
+        }
+    }
+    var name: String {
+        switch self {
+        case .asCut: L("As the cut", "Wie der Schnitt")
+        case .portrait: L("Portrait 9:16", "Hochformat 9:16")
+        case .landscape: L("Landscape 16:9", "Querformat 16:9")
+        case .square: L("Square 1:1", "Quadrat 1:1")
+        }
+    }
+}
+
+/// Where the video is meant for: its frame, its quality and how long it may be there.
+enum ExportPreset: String, CaseIterable, Identifiable {
+    case free, reels, tiktok, shorts, youtube, website
+    var id: String { rawValue }
+    var name: String {
+        switch self {
+        case .free: L("No preset", "Keine Vorlage")
+        case .reels: L("Instagram Reels", "Instagram Reels")
+        case .tiktok: L("TikTok", "TikTok")
+        case .shorts: L("YouTube Shorts", "YouTube Shorts")
+        case .youtube: L("YouTube", "YouTube")
+        case .website: L("Website (720p)", "Website (720p)")
+        }
+    }
+    var format: ExportFormat {
+        switch self {
+        case .free: .asCut
+        case .reels, .tiktok, .shorts: .portrait
+        case .youtube, .website: .landscape
+        }
+    }
+    /// The 720p file, for a page that has to load quickly.
+    var small: Bool { self == .website }
+    /// What a cut of `seconds` runs into there; nil when it is fine.
+    func warning(seconds: Double) -> String? {
+        switch self {
+        case .reels where seconds > 180:
+            L("Over 3 minutes: Instagram may not recommend this Reel to people who do not follow you.",
+              "Über 3 Minuten: Instagram empfiehlt dieses Reel Menschen, die dir nicht folgen, womöglich nicht.")
+        case .tiktok where seconds > 600:
+            L("Over 10 minutes: TikTok may not take it.", "Über 10 Minuten: TikTok nimmt es womöglich nicht an.")
+        case .shorts where seconds > 180:
+            L("Over 3 minutes it is not a Short any more.", "Über 3 Minuten ist es kein Short mehr.")
+        case .youtube where seconds > 900:
+            L("Over 15 minutes: YouTube takes this only from a verified account.",
+              "Über 15 Minuten: YouTube nimmt das nur von einem bestätigten Konto an.")
+        default: nil
+        }
+    }
+}

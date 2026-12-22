@@ -4,6 +4,7 @@
 
 import SwiftUI
 import AVFoundation
+import Combine
 import UniformTypeIdentifiers
 
 enum VideoQuality: String, CaseIterable, Identifiable {
@@ -71,23 +72,30 @@ extension VideoProject {
         p.allowedContentTypes = [UTType(filenameExtension: kind.ext) ?? .data]
         p.directoryURL = url.deletingLastPathComponent()
         p.nameFieldStringValue = kind.fileName(url.deletingPathExtension().lastPathComponent)
-        if kind == .video { p.accessoryView = NSHostingView(rootView: ExportOptions(project: self)) }
+        let choice = ExportChoice()
+        if kind == .video {
+            let options = NSHostingView(rootView: ExportOptions(project: self, choice: choice))
+            options.frame.size = options.fittingSize
+            p.accessoryView = options
+        }
         // A sheet, not runModal: that one holds the main thread, and the size never arrives.
         Task {
             let answer = if let w = window { await p.beginSheetModal(for: w) } else { await p.begin() }
-            if answer == .OK, let out = p.url { start(kind, out, at: moment) }
+            if answer == .OK, let out = p.url { start(kind, out, choice, at: moment) }
         }
     }
-    private func start(_ kind: ExportKind, _ out: URL, at moment: Double) {
+    private func start(_ kind: ExportKind, _ out: URL, _ choice: ExportChoice, at moment: Double) {
         // Never over a clip or the music the cut is made of: they are read while it is written.
         let used = (cuts.map(\.source) + [music?["asset_id"] as? String ?? ""]).compactMap { resolve($0)?.resolvingSymlinksInPath().path }
         guard !used.contains(out.resolvingSymlinksInPath().path) else {
             note = L("\(out.lastPathComponent) is part of this cut. Pick another name.", "\(out.lastPathComponent) gehört zu diesem Schnitt. Bitte einen anderen Namen wählen."); return
         }
-        let q = VideoQuality(rawValue: UserDefaults.standard.string(forKey: VideoQuality.key) ?? "") ?? .best
+        let q = choice.quality, format = choice.preset.format
+        // A preset's quality is not the person's own choice for next time.
+        if kind == .video, choice.preset == .free { UserDefaults.standard.set(q.rawValue, forKey: VideoQuality.key) }
         exportTask = Task {
             let end = switch kind {
-            case .video: await write(to: out, q)
+            case .video: await writeVideos([(format, out)], q)
             case .sound: await writeSound(to: out)
             case .picture: await writePicture(to: out, at: moment)
             case .gif: await writeGif(to: out)
@@ -106,6 +114,22 @@ extension VideoProject {
                 if !NSApp.isActive { Notify.remind(L("Video export failed", "Video-Export fehlgeschlagen"), out.lastPathComponent, id: "video-export") }
             }
         }
+    }
+
+    /// The cut built for each of `outputs` and written one after another, with one progress over all.
+    func writeVideos(_ outputs: [(format: ExportFormat, file: URL)], _ q: VideoQuality) async -> ExportEnd {
+        note = ""; exported = nil; progress = 0; exportStart = Date()
+        defer { progress = nil }
+        for (i, o) in outputs.enumerated() {
+            let copy = frozen(resolution: o.format.resolution)
+            await copy.rebuild()
+            if Task.isCancelled { return .cancelled }
+            let watch = copy.$progress.sink { [weak self] f in if let f { self?.progress = (Double(i) + f) / Double(outputs.count) } }
+            defer { watch.cancel() }
+            let end = await copy.write(to: o.file, q)
+            if end != .done { return end }
+        }
+        return .done
     }
 
     /// Writes the current cut to `out`. The file that was there stays until the new one is whole.
@@ -154,23 +178,6 @@ struct ExportMenu: View {
             Button(L("Range ends here (O)", "Bereich endet hier (O)")) { p.mark(start: false) }
         }
         .disabled(p.cuts.isEmpty)
-    }
-}
-
-/// Quality and the size to expect, in the save panel.
-private struct ExportOptions: View {
-    let project: VideoProject
-    @AppStorage(VideoQuality.key) private var quality = VideoQuality.best.rawValue
-    @State private var most: [VideoQuality: Int64] = [:]
-
-    var body: some View {
-        HStack {
-            Picker(L("Quality", "Qualität"), selection: $quality) { ForEach(VideoQuality.allCases) { Text($0.name).tag($0.rawValue) } }.fixedSize()
-            Text(VideoQuality(rawValue: quality).flatMap { most[$0] }.map { L("up to ", "bis zu ") + $0.formatted(.byteCount(style: .file)) } ?? " ")
-                .foregroundStyle(.secondary).monospacedDigit().frame(width: 130, alignment: .leading)
-        }
-        .padding(12)
-        .task { for q in VideoQuality.allCases { most[q] = await project.mostBytes(q) } }
     }
 }
 

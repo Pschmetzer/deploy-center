@@ -95,6 +95,14 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         dirty = false
     }
 
+    /// A copy of the cut as it is now, for an export, so the window can go on editing. `resolution` replaces the format.
+    func frozen(resolution: String? = nil) -> VideoProject {
+        let c = VideoProject(path: url.path)
+        c.cuts = cuts; c.musicVolume = musicVolume; c.range = range; c.doc = doc; c.assets = assets
+        if let resolution { var m = c.doc["metadata"] as? [String: Any] ?? [:]; m["resolution"] = resolution; c.doc["metadata"] = m }
+        return c
+    }
+
     // MARK: Starting a cut
 
     static let stills: Set<String> = ["png", "jpg", "jpeg", "heic", "webp", "tiff"]

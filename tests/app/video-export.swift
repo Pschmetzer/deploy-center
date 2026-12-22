@@ -27,4 +27,10 @@ import Foundation
     expect("range: nothing left is no export", span(r.exported(total: 4)), [])
     r.limitsExport = false
     expect("range: not limited, all", span(r.exported(total: 4)), [0, 4])
+
+    expect("preset: the upright places are 9:16", [ExportPreset.reels, .tiktok, .shorts].map { $0.format.resolution ?? "" }, ["1080x1920", "1080x1920", "1080x1920"])
+    expect("preset: none keeps the cut's frame", ExportPreset.free.format.resolution == nil, true)
+    expect("preset: a Short ends at 3 minutes", [180.0, 181].map { ExportPreset.shorts.warning(seconds: $0) != nil }, [false, true])
+    expect("preset: YouTube above 15 minutes", [900.0, 901].map { ExportPreset.youtube.warning(seconds: $0) != nil }, [false, true])
+    expect("preset: a website takes any length", ExportPreset.website.warning(seconds: 9999) == nil, true)
 }
