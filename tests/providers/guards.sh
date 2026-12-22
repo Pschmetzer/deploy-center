@@ -36,6 +36,7 @@ expect "deno: a second rollback goes further back" "$out" "a"
 out="$( ghpages_site() { echo '{"repo":"me/site"}'; }
   ghpages_runs() { jq -nc '[[3,"C"],[2,"B"],[1,"A"]] | map({id:.[0], conclusion:"success", head_sha:.[1], created_at:"2026-01-01T00:00:00Z"})'; }
   ghpages_live() { echo '{"sha":"B","state":"success"}'; }
+  ghpages_call() { case "$2" in (*statuses*) echo '[{"state":"success"}]';; (*) echo '[{"id":1,"sha":"A"},{"id":2,"sha":"B"},{"id":3,"sha":"C"}]';; esac; }
   ghpages_rollback_target site | jq -r '"\(.id) \(.liveId)"' )"
 expect "pages: the target is behind the live deployment" "$out" "1 2"
 

@@ -286,10 +286,10 @@ expect "rollback: the API's reason is in the message" "$rc:$(grep -c 'not promot
 fresh
 printf '{"deployments":[{"uid":"dpl_alpha1"},{"uid":"dpl_o1"}]}\n200\n' > "$RB"
 VFAIL=/rollback/ VFAIL_MSG="Error: HTTP 502" lib 'vercel_rollback alpha' >/dev/null 2>&1
-expect "rollback: an unclear failure keeps the lock" "$(ls "$tmp/config/locks" 2>/dev/null | grep -c .)" 1
+expect "rollback: an unclear failure keeps the lock" "$(find "$tmp/config/locks" -mindepth 1 -maxdepth 1 ! -name '.*' 2>/dev/null | grep -c .)" 1
 fresh
 lib 'vercel_rollback alpha' >/dev/null 2>&1
-expect "rollback: a clear refusal frees the lock" "$(ls "$tmp/config/locks" 2>/dev/null | grep -c .)" 0
+expect "rollback: a clear refusal frees the lock" "$(find "$tmp/config/locks" -mindepth 1 -maxdepth 1 ! -name '.*' 2>/dev/null | grep -c .)" 0
 
 fresh
 printf '{"id":"dpl_x","readyState":"READY"}\n200\n' > "$tmp/fx/vercel/PATCH_v12_deployments_dpl_x_cancel.json"
