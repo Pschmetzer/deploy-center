@@ -69,7 +69,7 @@ ist so lang wie seine Datei, ein Bild 3 Sekunden.
 
 **Untertitel** entstehen aus dem, was im Schnitt gesprochen wird, mit Apples Spracherkennung. Kann dieser Mac die
 Sprache nicht selbst erkennen, fragt der Editor, bevor er den Ton an Apple schickt. Text und Zeiten lassen sich
-ändern, der Stil ist wählbar (umrandet, auf einem Kasten, Wort für Wort), sie können im Bild erscheinen oder nicht
+ändern, der Stil ist wählbar (umrandet, im Kasten, Wort für Wort), sie können im Bild erscheinen oder nicht
 und als `.srt` gesichert werden.
 
 Mit den Wörtern als Transkript lässt sich markierter Text aus dem Video schneiden. **Aufräumen** findet Stille, mit
@@ -84,7 +84,7 @@ Der Editor exportiert selbst, ohne OpenMontage:
 - nur den Ton (M4A), ein Bild (PNG) oder ein GIF von höchstens 15 Sekunden
 - mehrere Formate auf einmal, nur den Bereich (I und O) und die Untertitel als `.srt` daneben
 - später: heute Abend oder morgen um 22:00 Uhr oder zu einer gewählten Zeit. Deploy Center muss dann offen und der
-  Mac wach sein.
+  Mac wach sein. Das Planen sichert den Schnitt vorher.
 
 **Dateien → FCPXML exportieren …** schreibt den Schnitt für Final Cut Pro und DaVinci Resolve.
 

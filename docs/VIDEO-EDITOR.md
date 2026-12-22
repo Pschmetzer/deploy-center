@@ -80,7 +80,8 @@ The editor exports by itself, without OpenMontage:
 - MP4 in H.264 (plays everywhere), HEVC (smaller) or 720p (to send), at 24, 25, 30, 50 or 60 pictures a second
 - the sound only (M4A), one picture (PNG), or a GIF of at most 15 seconds
 - several formats in one go, only the range (I and O), and subtitles as an `.srt` beside it
-- later: tonight or tomorrow at 22:00, or at a time you choose. Deploy Center has to be open then and the Mac awake.
+- later: tonight or tomorrow at 22:00, or at a time you choose. Deploy Center has to be open then and the Mac awake. Scheduling saves
+  the cut first.
 
 **Files → Export FCPXML …** writes the cut for Final Cut Pro and DaVinci Resolve.
 
