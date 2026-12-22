@@ -85,6 +85,7 @@ enum ShortcutCatalog {
                 .init(keys: "⌘]  /  ⌘[", title: L("Next or previous order", "Nächste oder vorige Sortierung")),
                 .init(keys: "esc", title: L("Clear the search (in the search field)", "Suche leeren (im Suchfeld)")),
             ]),
+            VideoProject.shortcuts,
             ShortcutGroup(name: L("Sheets and questions", "Blätter und Rückfragen"), entries: [
                 .init(keys: "↩", title: L("The highlighted button", "Der hervorgehobene Knopf")),
                 .init(keys: "esc", title: L("Cancel or close", "Abbrechen oder schließen")),

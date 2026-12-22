@@ -818,8 +818,9 @@ struct DeployCenterApp: App {
                 }
                 // A Spotlight hit: the project is found in the window, never deployed.
                 .onContinueUserActivity(CSSearchableItemActionType) { a in
-                    guard let key = a.userInfo?[CSSearchableItemActivityIdentifier] as? String,
-                          let i = store.item(key: key) else { return }
+                    guard let key = a.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
+                    if let path = VideoProject.spotlightPath(key) { openWindow(id: "video", value: path); return }
+                    guard let i = store.item(key: key) else { return }
                     store.show(i)
                 }
                 // A project handed off from the iPhone app: shown, never deployed.

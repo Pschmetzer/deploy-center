@@ -35,7 +35,8 @@ extension VideoCut {
 
 final class LookInstruction: NSObject, AVVideoCompositionInstructionProtocol, @unchecked Sendable {
     let timeRange: CMTimeRange
-    let enablePostProcessing = false, containsTweening = true
+    // Without the first, the export leaves out what an animation tool draws: the subtitles.
+    let enablePostProcessing = true, containsTweening = true
     let passthroughTrackID = kCMPersistentTrackID_Invalid
     let requiredSourceTrackIDs: [NSValue]?
     let layers: [LookLayer]

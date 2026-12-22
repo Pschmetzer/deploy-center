@@ -116,6 +116,7 @@ struct VideoTimeline: View {
         .frame(width: width, height: 18, alignment: .topLeading).clipped().contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 0).onChanged { v in p.player.pause(); p.clock.scrub(to: snapped(min(max(0, v.location.x / pps), p.total), pps)) })
         .accessibilityHidden(true)   // the clips are buttons, and the keys move the playhead
+        .overlay(alignment: .topLeading) { RangeMark(p: p, pps: pps) }
         .overlay(alignment: .topLeading) { ForEach(p.markers) { m in MarkerFlag(p: p, marker: m).offset(x: m.at * pps - 6) } }
     }
 
@@ -161,6 +162,7 @@ struct VideoTimeline: View {
     private func clip(_ c: VideoCut, start: Double, length: Double, pps: Double) -> some View {
         let on = c.uid == selected, width = max(2, length * pps - 1)
         return ClipPictures(file: p.files[c.source], cut: c, width: max(2, c.length * pps - 1))
+            .overlay(alignment: .bottom) { WaveView(file: p.files[c.source].flatMap { VideoProject.isStill($0) ? nil : $0 }, from: c.inS, to: c.outS).frame(height: 18).padding(.bottom, 13) }
             .frame(width: width, height: clipHeight, alignment: .leading)
             .background(Color.accentColor.opacity(0.35))
             .overlay(alignment: .bottomLeading) {
@@ -213,7 +215,9 @@ struct VideoTimeline: View {
             ForEach(Array(r.parts.enumerated()), id: \.offset) { _, s in
                 Text(s.name).font(.caption2).lineLimit(1).padding(.horizontal, 4)
                     .frame(width: max(2, s.length * pps - 1), height: 16, alignment: .leading)
+                    .background(WaveView(file: s.file, from: 0, to: s.length).opacity(0.5))
                     .background((r.music ? Color.green : .orange).opacity(0.35), in: RoundedRectangle(cornerRadius: 3))
+                    .contextMenu { if !r.music { Button(L("Remove narration", "Sprecher entfernen"), role: .destructive) { p.removeNarration(file: s.file, at: s.start) } } }
                     .offset(x: s.start * pps)
             }
         }
