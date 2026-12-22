@@ -577,7 +577,7 @@ struct VideoEditorView: View {
             HStack(spacing: 4) {
                 PlayerView(player: p.player).overlay { SubtitleOverlay(p: p, clock: p.clock) }.overlay(LookPreview(p: p, selected: selected))
                 CompareSide(p: p)
-            }.frame(minHeight: 320)
+            }.frame(minHeight: 220)
             tools.padding(.horizontal, 8).padding(.top, 6)
             VideoTimeline(p: p, selected: $selected).modifier(ClipSoundPopover(p: p)).padding(.horizontal, 8).padding(.vertical, 6)
             List(selection: p.listSelection($selected)) {
@@ -597,7 +597,7 @@ struct VideoEditorView: View {
             VideoClaudeBar(p: p)
             ExportBar(p: p)
         }
-        .frame(minWidth: 820, minHeight: 640)
+        .frame(minWidth: 820, minHeight: 700)
         .modifier(SpeechPanel(p: p))
         .navigationTitle(Demo.mask(p.url.deletingLastPathComponent().lastPathComponent) + " – " + p.url.lastPathComponent + (p.dirty ? " •" : ""))
         .toolbar {
@@ -630,9 +630,11 @@ struct VideoEditorView: View {
     }
 
     private var tools: some View {
-        HStack {
+        // Rows as needed: in one row the buttons were squeezed to slivers.
+        FlowRow {
             Button { p.toggle() } label: { Image(systemName: "playpause.fill") }
                 .accessibilityLabel(L("Play or pause", "Abspielen oder anhalten")).help(L("Plays or stops (space). ← → one picture, J K L back, stop, forward, Home and End.", "Spielt ab oder hält an (Leertaste). ← → ein Bild, J K L zurück, Halt, vor, Pos1 und Ende."))
+            PlayTime(clock: p.clock, total: p.total)
             Button(L("Split", "Teilen")) { p.split(at: p.playhead) }.keyboardShortcut("b")
                 .help(L("Splits the cut at the playhead (⌘B)", "Teilt den Schnitt am Abspielkopf (⌘B)"))
             Button(L("Start here", "Ab hier")) { p.trim(at: p.playhead, start: true) }.keyboardShortcut("[")
@@ -658,15 +660,13 @@ struct VideoEditorView: View {
             SafeAreaMenu()
             RangeControls(p: p)
             if p.music != nil {
-                Slider(value: $p.musicVolume, in: 0...1) { sliding in
+                HStack { Text(L("Music", "Musik")).font(.caption); Slider(value: $p.musicVolume, in: 0...1) { sliding in
                     if sliding { beforeSlide = p.snapshot } else if let b = beforeSlide { p.committed(from: b); beforeSlide = nil }
                 }
-                .frame(width: 100).accessibilityLabel(L("Music volume", "Lautstärke der Musik"))
+                .frame(width: 100).accessibilityLabel(L("Music volume", "Lautstärke der Musik")) }
                 .onChange(of: p.musicVolume) { p.liveMix() }
             }
             SoundTools(p: p)
-            Spacer()
-            PlayTime(clock: p.clock, total: p.total)
         }
     }
 
