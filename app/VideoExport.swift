@@ -204,7 +204,7 @@ extension VideoProject {
         case .cancelled: note = L("Export cancelled.", "Export abgebrochen.")
         case .done:
             note = L("Exported: ", "Exportiert: ") + names
-            exported = out
+            exported = all
             // Finder comes to the front only when the person is still here.
             if NSApp.isActive { NSWorkspace.shared.activateFileViewerSelecting(all) }
             else { Notify.remind(L("Export is ready", "Export ist fertig"), out.lastPathComponent, id: "video-export") }
@@ -284,7 +284,7 @@ extension VideoProject {
 
     /// Lets `make` write beside `out`; the file that was there stays until the new one is whole.
     private func replacing(_ out: URL, _ make: (URL) async throws -> Void) async -> ExportEnd {
-        note = ""; exported = nil; report(0); if exportPart.done == 0 { exportStart = Date() }
+        note = ""; report(0); if exportPart.done == 0 { exportStart = Date() }
         let awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Video export")
         defer { if exportPart.done == exportPart.of - 1 { progress = nil }; ProcessInfo.processInfo.endActivity(awake) }
         do {
@@ -377,7 +377,11 @@ struct ExportBar: View {
         } else if !p.note.isEmpty {
             HStack {
                 Text(p.note).foregroundStyle(.secondary)
-                if let u = p.exported { Button(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([u]) }.buttonStyle(.link) }
+                if let u = p.exported.last {
+                    Button(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting(p.exported) }.buttonStyle(.link)
+                    Button(L("Play", "Abspielen")) { NSWorkspace.shared.open(u) }.buttonStyle(.link)
+                    ShareLink(items: p.exported) { Text(L("Share", "Teilen")) }.buttonStyle(.link)
+                }
                 Spacer()
             }
             .font(.callout).padding(8)

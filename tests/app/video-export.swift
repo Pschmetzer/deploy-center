@@ -74,6 +74,7 @@ import AVFoundation
     var sides: [CGSize] = []
     for f in files { sides.append((try? await AVURLAsset(url: f.out).loadTracks(withMediaType: .video).first?.load(.naturalSize)) ?? .zero) }
     expect("export: a file in each format", sides, [CGSize(width: 720, height: 1280), CGSize(width: 1280, height: 720), CGSize(width: 1080, height: 1080)])
+    expect("export: every file can be shown and shared", scored.exported, files.map(\.out))
     expect("export: the open cut stays as it was", [scored.version == before.0, scored.dirty == before.1, scored.resolution == before.2, scored.progress == nil], [true, true, true, true])
     func rate(_ p: VideoProject) -> Int { Int(((p.built?.1?.frameDuration.seconds).map { 1 / $0 } ?? 0).rounded()) }
     silent.fps = 50
