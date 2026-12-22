@@ -151,7 +151,7 @@ struct VideoTimeline: View {
             .background(Color.accentColor.opacity(0.35))
             .overlay(alignment: .bottomLeading) {
                 Text(c.id + "  " + String(format: "%.1f s", length)).font(.caption2).lineLimit(1).foregroundStyle(.white)
-                    .padding(.horizontal, 4).frame(maxWidth: .infinity, alignment: .leading).background(.black.opacity(0.55))
+                    .padding(.horizontal, 10).frame(maxWidth: .infinity, alignment: .leading).background(.black.opacity(0.55))
             }
             .clipShape(RoundedRectangle(cornerRadius: 4))
             .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(on ? Color.accentColor : .black.opacity(0.4), lineWidth: on ? 3 : 1))
