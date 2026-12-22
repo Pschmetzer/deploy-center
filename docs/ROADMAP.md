@@ -1148,7 +1148,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - lib/plan.sh `budget`: Nur ein Monatsbetrag für Vercel-Build-Dollar; Render und die übrigen Anbieter zählen nicht (Kommentar plan.sh).
 - Fünf Kopien desselben HTTP-Clients: Nur cloudflare (4 Aufrufe), coolify (5) und digitalocean (6) nutzen `http_call` (lib/http.sh); render.sh, netlify.sh, amplify.sh … [Rest offen]
 - lib/http.sh: Keine Hilfe für Seiten (`http_paginate`: `page=`, `Link: rel=next`, Cursor) mit den Guards (Zeiger bewegt sich nicht, höchstens 100 Seiten, Seite ist kein …
-- lib/http.sh `http_retry_after`: Nur eine Zahl ist erlaubt; ein HTTP-Datum (`Retry-After: Wed, 21 Oct 2026 07:28:00 GMT`, bei Netlify/CDN üblich) fällt auf 3 bis 5 s … [Rest offen]
 - lib/http.sh und render.sh: Bis zu sechs bis acht parallele Jobs (xargs -P 8, `rules_facts` 6) laufen bei 429 jeder für sich in den Backoff; ohne gemeinsame Sperre …
 - Kein Test für die Tabellenränder der Journal-Kette bei gleichzeitigen Einträgen (deploys), für Retry-After über 60 s und HTTP-Datum (lib/http.sh), für `hook_run` mit … [Rest offen]
 - deploys (4598 Zeilen in einer Datei, `case`-Zweige mit 100 bis 300 Zeilen: `deploy-changed` 160, `doctor`, `details` 60): Die großen Zweige nach lib/commands/<name>.sh … [Rest offen]
@@ -1164,7 +1163,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Demo-Daten zum Ausprobieren: `deploys --demo`.
 - Prüfliste „Bevor ich Auto-Deploy ausschalte“ auf der Startseite. [Rest offen]
 - `lib/githost.sh`: GitLab-Aufrufe warten fest 2 s und 4 s; ein `Retry-After` wird anders als in `lib/http.sh` nicht gelesen (die `glab`-Variante sieht ihn gar nicht).
-- `lib/http.sh` `http_trace`: "ms" wird als `(Sekunden * 1000)` gerechnet, also immer ein Vielfaches von 1000, und `t0` liegt vor allen Wiederholungen (Wartezeit …
 - `lib/freeze.sh` `freeze_ics_events`: `DTSTART;TZID=Europe/Berlin:...` wird auf `DTSTART` gekürzt, `TZID` verworfen.
 - `lib/risk.sh` `hook_run`: Rechte aus `ls -ld | cut -c1-10` zwischen Prüfung und Ausführung (TOCTOU) und mit ACL-Zeichen in Spalte 11 fehleranfällig.
 - `lib/digest.sh`, `lib/insights.sh`: "Busiest day"/`when --by hour` rechnen in UTC, `freeze`/`window.json` in Ortszeit.
