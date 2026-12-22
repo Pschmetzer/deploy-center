@@ -13,19 +13,19 @@
 
 # live_last <project> <now>: stdin is the journal. The newest deploy of that project with a repository and a commit:
 # {at, platform, name, repo, sha, prs:[{n, title}]}, or nothing.
-live_last() {
-  jq -cRs --arg p "$1" --argjson now "$2" "$INSIGHTS_JQ"'
-    [ lines($now; 36500)[] | select(started and .name == $p
+live_last() {  # optional 3rd argument "live": only lines that recorded a confirmed live result, not a start
+  jq -cRs --arg p "$1" --argjson now "$2" --arg only "${3:-}" "$INSIGHTS_JQ"'
+    [ lines($now; 36500)[] | select(started and ($only != "live" or .result == "live") and .name == $p
         and ((.repo // "") | tostring | test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))
         and ((.sha // "") | tostring | test("^[0-9a-f]{7,40}$"))) ]
     | sort_by(.t) | last
     | if . == null then empty else {at, platform: (.platform // "?"), name, repo, sha, prs: [(.prs // [])[] | select((.n | type) == "number")]} end'
 }
 
-live_last_or_die() {  # <project>: live_last from the journal, or the reason there is none
+live_last_or_die() {  # <project> [live]: live_last from the journal, or the reason there is none
   local j l
   j="$(journal_file)"; [ -f "$j" ] || j=/dev/null
-  l="$(live_last "$1" "$(date +%s)" < "$j")" || die "Could not read the journal"
+  l="$(live_last "$1" "$(date +%s)" "${2:-}" < "$j")" || die "Could not read the journal"
   [ -n "$l" ] || die "The journal has no deploy of $1 with a repository and a commit (deploy it with deploys deploy, or see deploys shipped $1)."
   echo "$l"
 }
