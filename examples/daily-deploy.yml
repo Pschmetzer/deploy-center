@@ -41,9 +41,7 @@ jobs:
     timeout-minutes: 60
     concurrency: daily-deploy
     env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
-      GH_TOKEN: ${{ secrets.GH_READ_TOKEN }}
+      # The tokens are set on the steps that call deploys only: the installs before them never see them.
       DEPLOYS_VERCEL_TEAM: ${{ vars.DEPLOYS_VERCEL_TEAM }}
       DEPLOYS_CONFIG: ${{ github.workspace }}/deploys-config
       DEPLOYS_VERSION: "0.18.0"        # pin a release; update it by hand
@@ -68,11 +66,18 @@ jobs:
           # deploys finds providers/ and lib/ next to itself.
           echo "$RUNNER_TEMP/deploys-dl/deploys-cli-${DEPLOYS_VERSION}" >> "$GITHUB_PATH"
       - name: What is connected
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          GH_TOKEN: ${{ secrets.GH_READ_TOKEN }}
         run: deploys doctor
       - name: Deploy what changed
         env:
           EVENT: ${{ github.event_name }}
           DRY_RUN: ${{ inputs.dry_run }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          GH_TOKEN: ${{ secrets.GH_READ_TOKEN }}
         run: |
           if [ "$EVENT" = "workflow_dispatch" ] && [ "$DRY_RUN" = "true" ]; then
             deploys deploy-changed

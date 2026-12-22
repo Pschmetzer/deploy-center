@@ -245,7 +245,7 @@ if [ ! -f "$journal" ]; then
     h="$("$DEPLOYS" history "$plat:$name" 10 --json 2>/dev/null </dev/null)" || continue
     jq -c --arg n "$name" --arg p "$plat" --arg l "$label" '.[]? | select(type == "object" and (.at | type) == "number")
       | ((.state // "") | ascii_downcase) as $s
-      | (if ($s | test("fail|error")) then "failed" elif ($s | test("^(ready|live|success|succeeded|deployed|active)$")) then "live" else empty end) as $r
+      | (if ($s | test("fail|error|crash|unhealthy|degraded|abandon|reject")) then "failed" elif ($s | test("^(ready|live|success|succeeded|deployed|active)$")) then "live" else empty end) as $r
       | {at, name: $n, platform: $p, result: $r, seconds: null, label: $l}' <<<"$h" >> "$tmp_hist" 2>/dev/null || true
   done < <(jq -r '.[] | select(.found) | [.name, .platform, .label] | @tsv' <<<"$picked")
   allrows="$(jq -s -c '.' "$tmp_hist")"
