@@ -7,6 +7,11 @@ struct VideoStartView: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismiss) private var dismiss
     @State private var recent = VideoProject.recent()
+    @State private var found: [String] = []
+    @State private var folders = UserDefaults.standard.stringArray(forKey: VideoProject.foldersKey) ?? []
+    @State private var removed = 0
+
+    private var list: [String] { _ = removed; return VideoProject.listed(recent: recent, found: found, hidden: VideoProject.hidden) }
 
     private func show(_ path: String) { openWindow(id: "video", value: path); dismiss() }
 
@@ -17,26 +22,47 @@ struct VideoStartView: View {
                 Button(L("New cut from videos …", "Neuer Schnitt aus Videos …")) { Task { if let path = await VideoProject.create() { show(path) } } }
                     .buttonStyle(.borderedProminent)
                 Button(L("Open …", "Öffnen …")) { if let path = VideoProject.pick() { show(path) } }
+                Spacer()
+                folderMenu
             }
             Text(L("Recent cuts", "Zuletzt bearbeitet")).font(.headline)
-            if recent.isEmpty {
+            if list.isEmpty {
                 Text(L("None yet. Cuts that Claude makes with OpenMontage show up here once they were opened.", "Noch keine. Schnitte, die Claude mit OpenMontage macht, stehen hier, sobald sie einmal offen waren."))
                     .foregroundStyle(.secondary)
                 Spacer()
             } else {
-                List(recent, id: \.self) { path in
+                List(list, id: \.self) { path in
                     Button { show(path) } label: { CutRow(path: path) }
                         .buttonStyle(.plain)
                         .contextMenu {
                             Button(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) }
-                            Button(L("Remove from the list", "Aus der Liste entfernen")) { VideoProject.forget(path); recent.removeAll { $0 == path } }
+                            Button(L("Remove from the list", "Aus der Liste entfernen")) { VideoProject.forget(path); recent.removeAll { $0 == path }; removed += 1 }
                         }
                 }
             }
         }
         .padding(20).frame(minWidth: 520, minHeight: 360)
         .onAppear { recent = VideoProject.recent() }
+        .task(id: folders) {
+            let folders = folders
+            found = await Task.detached { folders.flatMap { VideoProject.cuts(below: $0) } }.value
+        }
     }
+
+    private var folderMenu: some View {
+        Menu(L("Folders", "Ordner")) {
+            Button(L("Look in a folder …", "In einem Ordner suchen …")) {
+                if let f = VideoProject.pickFolder(L("Cuts in this folder and below it show up on the start page", "Schnitte in diesem Ordner und darunter erscheinen auf der Startseite")) {
+                    keep(folders.filter { $0 != f.path } + [f.path])
+                }
+            }
+            ForEach(folders, id: \.self) { f in
+                Button(L("Stop looking in ", "Nicht mehr suchen in ") + Demo.mask((f as NSString).lastPathComponent)) { keep(folders.filter { $0 != f }) }
+            }
+        }
+        .fixedSize()
+    }
+    private func keep(_ new: [String]) { UserDefaults.standard.set(new, forKey: VideoProject.foldersKey); folders = new }
 }
 
 /// One cut: a picture of its first clip, its folder, length and the day it was last saved.
@@ -72,5 +98,13 @@ private struct CutRow: View {
             summary = await Task.detached { VideoProject.summary(path) }.value
             if let s = summary, let u = s.first { picture = await VideoProject.thumbnail(u, at: s.at) }
         }
+    }
+}
+
+extension VideoProject {
+    static func pickFolder(_ message: String) -> URL? {
+        let p = NSOpenPanel()
+        p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true; p.message = message
+        return p.runModal() == .OK ? p.url : nil
     }
 }

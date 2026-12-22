@@ -73,4 +73,30 @@ extension VideoProject {
     static func unhide(_ path: String) {
         if hidden.contains(path) { UserDefaults.standard.set(hidden.filter { $0 != path }, forKey: hiddenKey) }
     }
+
+    // MARK: Folders to look in
+
+    static let foldersKey = "videoFolders"
+
+    /// The cuts in `folder` and `depth` levels below it, newest first. Hidden and package folders are left out.
+    nonisolated static func cuts(below folder: String, depth: Int = 4) -> [String] {
+        let skip: FileManager.DirectoryEnumerationOptions = [.skipsHiddenFiles, .skipsPackageDescendants]
+        guard let all = FileManager.default.enumerator(at: URL(fileURLWithPath: folder), includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey], options: skip) else { return [] }
+        var found: [(path: String, date: Date)] = []
+        for case let u as URL in all {
+            if all.level > depth || u.lastPathComponent == "node_modules" { all.skipDescendants(); continue }
+            guard u.pathExtension.lowercased() == "json", let v = try? u.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey]),
+                  (v.fileSize ?? .max) < 2_000_000, let d = try? Data(contentsOf: u), d.range(of: Data("\"cuts\"".utf8)) != nil,
+                  let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+                  (o["cuts"] as? [[String: Any]])?.contains(where: { $0["source"] is String }) == true else { continue }
+            found.append((u.path, v.contentModificationDate ?? .distantPast))
+        }
+        return found.sorted { $0.date > $1.date }.map(\.path)
+    }
+
+    /// The start page's list: the recent cuts, then what the folders hold and was not taken off.
+    nonisolated static func listed(recent: [String], found: [String], hidden: [String]) -> [String] {
+        var seen = Set(recent + hidden)
+        return recent + found.filter { seen.insert($0).inserted }
+    }
 }
