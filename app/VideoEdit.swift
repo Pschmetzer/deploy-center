@@ -161,7 +161,7 @@ struct ClipActions: View {
         Button(L("Replace …", "Austauschen …")) { if let f = VideoProject.pickClips().first { Task { await p.replace(clip.uid, with: f) } } }
         Button(L("Set aside", "Beiseitelegen")) { p.setAside(clip.uid) }
         Button(L("Picture …", "Bild …")) { p.looking = clip.uid }
-        if clip.primary { Button(L("Show over the video", "Über das Video legen")) { p.showAsOverlay(clip.uid) } }
+        if clip.primary { Button(L("Show over the video", "Über das Video legen")) { p.showAsOverlay(clip.uid) }.disabled(p.cuts.filter(\.primary).count < 2) }
         else { Button(L("Back to the main track", "Zurück auf die Hauptspur")) { p.backToMain(clip.uid) } }
         Divider()
         Button(L("Delete", "Löschen"), role: .destructive) { p.remove(clip.uid) }

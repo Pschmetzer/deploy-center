@@ -76,6 +76,7 @@ import AVFoundation
     expect("look: the end zoom is in metadata", (((kept["metadata"] as? [String: Any])?["look"] as? [String: Any])?["w"] as? [String: Any])?["zoom_end"] as? Double, 2.0)
     let again = VideoProject(path: file.path)
     expect("look: and comes back", again.cuts[0].ramp.to, 2.0)
+    again.edit {}   // compares what would be written with what was read
     expect("look: reading changes nothing", again.dirty, false)
     var motion = VideoCut(raw: ["transform": ["animation": "ken-burns"]])
     expect("look: OpenMontage's motion plays", motion.ramp.to, 1.22)
@@ -83,12 +84,12 @@ import AVFoundation
     expect("look: and can be stopped", motion.raw["transform"] == nil, true)
 
     // Transitions: which one counts at a boundary, and that the clips keep their times.
-    func two(_ a: [String: Any], _ b: [String: Any], _ global: [[String: Any]] = []) -> [Transition?] {
+    func two(_ a: [String: Any], _ b: [String: Any], _ global: [[String: Any]] = []) -> [LookTransition?] {
         LookMath.transitions([VideoCut(raw: ["in_seconds": 0, "out_seconds": 2].merging(a) { $1 }), VideoCut(raw: ["in_seconds": 0, "out_seconds": 1].merging(b) { $1 })], global: global)
     }
-    expect("look: the incoming clip's word counts", two(["transition_out": "fade"], ["transition_in": "dissolve", "transition_duration": 0.4]), [nil, Transition(kind: .cross, seconds: 0.4), nil])
-    expect("look: else the outgoing one's", two(["transition_out": "fade"], [:])[1], Transition(kind: .black, seconds: 0.5))
-    expect("look: else the list, snapped to the boundary, no longer than a clip", two([:], [:], [["type": "slide-left", "at_seconds": 1.8, "duration_seconds": 3]])[1], Transition(kind: .slide, seconds: 1))
+    expect("look: the incoming clip's word counts", two(["transition_out": "fade"], ["transition_in": "dissolve", "transition_duration": 0.4]), [nil, LookTransition(kind: .cross, seconds: 0.4), nil])
+    expect("look: else the outgoing one's", two(["transition_out": "fade"], [:])[1], LookTransition(kind: .black, seconds: 0.5))
+    expect("look: else the list, snapped to the boundary, no longer than a clip", two([:], [:], [["type": "slide-left", "at_seconds": 1.8, "duration_seconds": 3]])[1], LookTransition(kind: .slide, seconds: 1))
     expect("look: a said cut beats the list", two([:], ["transition_in": "cut"], [["type": "fade", "at_seconds": 2, "duration_seconds": 1]])[1], nil)
 
     lookPicture(dir.appendingPathComponent("red.png"), 64, 64, red, red)
@@ -134,9 +135,13 @@ import AVFoundation
     o.remove(o.cuts[0].uid)
     expect("look: an overlay moves with the clips", o.overlays[0].start, 0.0)
     o.showAsOverlay(o.cuts[0].uid)
-    expect("look: a clip shown over the video", [o.overlays.count, o.cuts.filter(\.primary).count], [2, 0])
-    o.backToMain(o.cuts[0].uid)
-    expect("look: and back", [o.overlays.count, o.cuts.filter(\.primary).count], [1, 1])
+    expect("look: the last clip of the main track stays", [o.overlays.count, o.cuts.filter(\.primary).count], [1, 1])
+    o.backToMain(o.cuts[1].uid)
+    o.showAsOverlay(o.cuts[1].uid)
+    expect("look: a clip shown over the video", [o.overlays.count, o.cuts.filter(\.primary).count], [1, 1])
+    o.backToMain(o.cuts[1].uid)
+    expect("look: and back", [o.overlays.count, o.cuts.filter(\.primary).count], [0, 2])
+    o.showAsOverlay(o.cuts[1].uid)
     o.remove(o.cuts[1].uid)
     expect("look: a deleted overlay leaves no entry", o.overlays.count, 0)
 

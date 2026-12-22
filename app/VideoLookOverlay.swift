@@ -6,7 +6,7 @@ import SwiftUI
 
 private func num(_ v: Any?) -> Double { (v as? NSNumber)?.doubleValue ?? 0 }
 
-struct Overlay: Identifiable {
+struct LookOverlay: Identifiable {
     /// Its cut, and its place in the file's `overlays`; one of the two is there.
     let cut: VideoCut?, entry: Int?
     let source: String
@@ -40,23 +40,23 @@ extension VideoProject {
     }
     private func belongs(_ e: [String: Any], _ c: VideoCut) -> Bool { !c.primary && [c.id, c.source].contains(e["asset_id"] as? String ?? "") }
 
-    var overlays: [Overlay] {
+    var overlays: [LookOverlay] {
         var used = Set<UUID>()
-        var out = entries.enumerated().map { i, e -> Overlay in
+        var out = entries.enumerated().map { i, e -> LookOverlay in
             let c = cuts.first { belongs(e, $0) && !used.contains($0.uid) }
             if let c { used.insert(c.uid) }
             let start = num(e["start_seconds"])
-            return Overlay(cut: c, entry: i, source: c?.source ?? e["asset_id"] as? String ?? "", start: start, length: max(0, num(e["end_seconds"]) - start),
+            return LookOverlay(cut: c, entry: i, source: c?.source ?? e["asset_id"] as? String ?? "", start: start, length: max(0, num(e["end_seconds"]) - start),
                            position: e["position"] as? [String: Any], opacity: e["opacity"] == nil ? 1 : num(e["opacity"]))
         }
         for c in cuts where !c.primary && !used.contains(c.uid) {
-            out.append(Overlay(cut: c, entry: nil, source: c.source, start: c.inS, length: c.length, position: nil, opacity: 1))
+            out.append(LookOverlay(cut: c, entry: nil, source: c.source, start: c.inS, length: c.length, position: nil, opacity: 1))
         }
         return out
     }
 
     /// Writes an overlay's time or place into its entry, making one for a cut that had none. One step for ⌘Z.
-    func setOverlay(_ o: Overlay, start: Double? = nil, length: Double? = nil, position: [String: Any]? = nil) {
+    func setOverlay(_ o: LookOverlay, start: Double? = nil, length: Double? = nil, position: [String: Any]? = nil) {
         var all = entries
         let from = max(0, LookMath.round(start ?? o.start)), long = max(0.1, length ?? o.length)
         var e = o.entry.map { all[$0] } ?? ["asset_id": o.cut?.id ?? o.source, "position": ["x": 0, "y": 0]]
@@ -67,13 +67,14 @@ extension VideoProject {
         edit { entries = all }
     }
     /// An overlay's rectangle in the frame; the picture's shape is taken as noted by the last preview.
-    func overlayBox(_ o: Overlay) -> CGRect { LookMath.overlayRect(o.position ?? [:], natural: overlaySizes[o.source] ?? overlayFrame, frame: overlayFrame) }
+    func overlayBox(_ o: LookOverlay) -> CGRect { LookMath.overlayRect(o.position ?? [:], natural: overlaySizes[o.source] ?? overlayFrame, frame: overlayFrame) }
     /// The frame `position` counts in.
     var overlayFrame: CGSize { built?.1?.renderSize ?? Self.frame(doc) ?? CGSize(width: 1080, height: 1920) }
 
     /// Takes a clip off the main track and shows it over it, at its old time, in the middle.
     func showAsOverlay(_ uid: UUID) {
-        guard let i = cuts.firstIndex(where: { $0.uid == uid }), cuts[i].primary else { return }
+        // The last clip of the main track stays: over nothing there is nothing to see.
+        guard let i = cuts.firstIndex(where: { $0.uid == uid }), cuts[i].primary, cuts.filter(\.primary).count > 1 else { return }
         let start = starts()[uid] ?? 0, c = cuts[i], f = overlayFrame
         edit {
             cuts[i].raw["layer"] = "overlay"

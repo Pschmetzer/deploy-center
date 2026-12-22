@@ -80,7 +80,7 @@ enum TransitionKind: String, CaseIterable, Identifiable {
 }
 
 /// A transition around a boundary between clips (or the start or end of the cut): half before, half after.
-struct Transition: Equatable {
+struct LookTransition: Equatable {
     let kind: TransitionKind, seconds: Double
 }
 
@@ -90,7 +90,7 @@ enum LookMath {
     /// One entry per boundary of the primary cuts: before each, and behind the last. A cut's own `transition_in`
     /// counts, else the `transition_out` of the one before, else the file's `transitions` nearest to that boundary.
     /// No transition is longer than a clip it touches, and the clips keep their times.
-    static func transitions(_ cuts: [VideoCut], global: [[String: Any]]) -> [Transition?] {
+    static func transitions(_ cuts: [VideoCut], global: [[String: Any]]) -> [LookTransition?] {
         let cuts = cuts.filter { $0.primary && $0.outS > $0.inS }
         guard !cuts.isEmpty else { return [] }
         var bounds = [0.0]
@@ -109,7 +109,7 @@ enum LookMath {
             else { return nil }
             guard let kind = TransitionKind.read(name) else { return nil }
             let most = min(next?.length ?? .infinity, last?.length ?? .infinity)
-            return Transition(kind: kind, seconds: min(long > 0 ? long : 0.5, most))
+            return LookTransition(kind: kind, seconds: min(long > 0 ? long : 0.5, most))
         }
     }
 
@@ -234,7 +234,7 @@ extension VideoProject {
 
 extension VideoProject {
     private var listedTransitions: [[String: Any]] { doc["transitions"] as? [[String: Any]] ?? [] }
-    var transitions: [Transition?] { LookMath.transitions(cuts, global: listedTransitions) }
+    var transitions: [LookTransition?] { LookMath.transitions(cuts, global: listedTransitions) }
 
     /// The boundary before the clip (`out`: behind it, for the last one); nil when it is not on the main track.
     func boundary(_ uid: UUID, out: Bool) -> Int? {

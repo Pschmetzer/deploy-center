@@ -88,7 +88,7 @@ private struct ColourSliders: View {
 /// Time and place of an overlay; the values are parts of the frame, written back as pixels.
 private struct OverlayInspector: View {
     let p: VideoProject
-    let overlay: Overlay
+    let overlay: LookOverlay
     var body: some View {
         let f = p.overlayFrame, box = p.overlayBox(overlay)
         func set(_ x: Double? = nil, _ y: Double? = nil, _ w: Double? = nil) {
@@ -178,8 +178,15 @@ struct LookPreview: View {
                             .onEnded { v in
                                 by = .zero
                                 let dx = v.translation.width / video.width, dy = v.translation.height / video.height
-                                // Dragging a picture that follows the face takes it over from where the hand leaves it.
-                                guard let o = over else { p.look(uid) { $0.follows = false; $0.placement.x += dx; $0.placement.y += dy }; return }
+                                // Dragging a picture that follows the face takes it over from where it is at the playhead.
+                                guard let o = over else {
+                                    let start = p.starts()[uid] ?? 0
+                                    p.look(uid) {
+                                        let at = $0.placement(at: (p.clock.now - start) / max(0.001, $0.length))
+                                        $0.follows = false; $0.placement.x = at.x + dx; $0.placement.y = at.y + dy
+                                    }
+                                    return
+                                }
                                 let f = p.overlayFrame, box = p.overlayBox(o)
                                 var to = o.position ?? [:]
                                 // Both in pixels now, whatever the file had.
