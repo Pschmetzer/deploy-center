@@ -382,3 +382,28 @@ geschah, kein Beweis für die Ursache.
 `perf calibrate` vergleicht jeden Prüflauf mit der üblichen Zeit (Median) desselben Befehls im selben Ordner auf grünem Mac; mehr
 als das 1,5-Fache ist langsam. Es nennt die niedrigste Last, bei der die Hälfte der Läufe langsam war (`maxLoadPerCore`) oder
 dreimal so lange brauchte (`redLoadPerCore`). Alle drei schlagen nur vor; `perf.json` änderst nur du.
+
+### Die Last anderswo: Prometheus, Claude Code, Statuszeile, Berichte
+
+```bash
+deploys perf metrics                  # Textformat von Prometheus
+deploys perf advice                   # volle Tests jetzt oder später, und warum
+```
+
+`perf metrics` druckt, was der Perf-Agent zuletzt geschrieben hat: Stufe, Last pro Kern, Speicher, Swap, Platte, Sitzungen,
+Prüfläufe, die Minuten pro Stufe und die Lastbremse über 24 Stunden und die CPU-Zeit von heute für Claude, Deploy Center und den
+Rest. Die Namen beginnen alle mit `deploycenter_mac_`; keine Sitzung, kein Projekt, keine App und kein Ordner steht darin. Für den
+Textfile-Collector von node_exporter, jede Minute per Cron:
+
+```bash
+deploys perf metrics > "$DIR/deploycenter.prom.new" && mv "$DIR/deploycenter.prom.new" "$DIR/deploycenter.prom"
+```
+
+`perf advice` misst jetzt und antwortet wie `perf wait --pool`: später, solange der Mac überlastet ist oder ein voller Lauf nicht
+neben die laufenden Prüfungen passt, mit der üblichen Dauer eines Testlaufs und einer Wartezeit. Sitzungen fragen es über das
+MCP-Werkzeug `deploys_perf` (`view: "advice"`, auch `history` und `causes`).
+
+`deploys-prompt.sh --mac` bringt „Mac gelb, Last 2,1“ in den Prompt oder die Statuszeile von Claude Code
+([so geht es](../integrations/prompt/README.de.md#die-last-des-macs)). `deploys evening` hat drei Zeilen über den Tag (Stufe und
+Hauptursache, Lastbremse, die Sitzung mit der meisten Mac-Zeit), `deploys report` die letzten 7 Tage gegen die 7 davor, nur als
+Zahlen. Beide lassen es weg, wenn der Agent keine Werte hat.

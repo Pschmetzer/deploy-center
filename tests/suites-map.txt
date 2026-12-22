@@ -325,6 +325,11 @@ tests/perf-mcp-tests.sh lib/perf*.sh
 tests/perf-mcp-tests.sh tests/fixtures/perf-mcp/*
 tests/perf-report-tests.sh lib/perf*.sh
 tests/perf-report-tests.sh lib/x-perf-*.sh
+tests/perf-out-tests.sh lib/perf*.sh
+tests/perf-out-tests.sh lib/x-perf-*.sh
+tests/perf-out-tests.sh lib/x-evening.sh
+tests/perf-out-tests.sh lib/x-report.sh
+tests/perf-out-tests.sh integrations/prompt/deploys-prompt.sh
 tests/perf-gate-tests.sh lib/perf*.sh
 tests/perf-gate-tests.sh lib/x-perf-*.sh
 tests/perf-gate-tests.sh lib/x-night-queue.sh

@@ -574,3 +574,27 @@ minutes after a pause or quit there, the agent notes the load three to five minu
 `perf calibrate` compares each check run with the usual time (median) of the same command in the same folder on a green Mac; more
 than 1.5 times that is slow. It names the lowest load at which half of the runs were slow (`maxLoadPerCore`) or took three times
 as long (`redLoadPerCore`). All three only suggest; `perf.json` is yours to change.
+
+### The load elsewhere: Prometheus, Claude Code, status line, reports
+
+```bash
+deploys perf metrics                  # Prometheus' text format
+deploys perf advice                   # a full test run now or later, and why
+```
+
+`perf metrics` prints what the perf agent wrote last: level, load per core, memory, swap, disk, sessions, checks, the minutes per
+level and the load brake over 24 hours, and today's CPU time for Claude, Deploy Center and the rest. The names all start with
+`deploycenter_mac_`; no session, project, app or folder is in it. For node_exporter's textfile collector, every minute from cron:
+
+```bash
+deploys perf metrics > "$DIR/deploycenter.prom.new" && mv "$DIR/deploycenter.prom.new" "$DIR/deploycenter.prom"
+```
+
+`perf advice` measures now and answers as `perf wait --pool` would: later while the Mac is overloaded or when a full run does not
+fit next to the checks that run, with the usual time of a test run and of a wait. Sessions ask it through the MCP tool
+`deploys_perf` (`view: "advice"`, also `history` and `causes`).
+
+`deploys-prompt.sh --mac` puts "Mac yellow, load 2.1" into a prompt or the status line of Claude Code
+([how](../integrations/prompt/README.md#the-load-of-the-mac)). `deploys evening` has three lines about the day (level and main
+cause, load brake, the session with the most Mac time), `deploys report` the last 7 days against the 7 before, as figures only.
+Both leave it out when the agent has no figures.

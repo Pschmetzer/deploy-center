@@ -7,7 +7,8 @@
 # The perf agent samples once a minute (perfuse_tick, from perf_tick_main): one ps pass with the CPU time of every process.
 # The CPU time a process used since the last look goes to the Claude Code session above it (~/.claude/sessions/<pid>.json),
 # else to Deploy Center, the Claude app or the app it belongs to. Kept in the config folder under perf/, for this user only:
-#   usage/<day>.json   {cpu: {claude, deploycenter, other} s, sessions: {id: {title, dir, cpu, gbh, tests}}, apps: {name: s}}
+#   usage/<day>.json   {cpu: {claude, deploycenter, other} s, sessions: {id: {title, dir, cpu, gbh, tests}}, apps: {name: s},
+#                      min: {green, yellow, red}}: the minutes looked at, by level
 #   usage-live.json    the check runs going on; when one is gone it becomes a line of
 #   runs.jsonl         {k kind, s start, d seconds, cpu s, mb peak, w predicted weight, dir, sid, lvl at the start, lpc average}
 # What a minute sampler cannot see: a process that starts and ends between two looks. So short commands are missing, and a
@@ -95,7 +96,7 @@ perfuse_step() {
     | [$live | to_entries[] | select(.key as $k | $new | has($k) | not) | .value
         | {k, s, d: ([.seen - .s + $dt / 2, 1] | max | floor), cpu: (.cpu | r1), mb, w, dir, sid, lvl, lpc: (if .n > 0 then .sum / .n | r2 else null end)}
           + (if .part then {part: true} else {} end)] as $done
-    | {live: $new, done: $done, day: (reduce $r[] as $x ($day;
+    | {live: $new, done: $done, day: (reduce $r[] as $x ($day | .min[$snap.level // "green"] += 1;
           if $x[0] == "B" then .cpu[$x[1]] = ((.cpu[$x[1]] // 0) + ($x[2] | tonumber) | r1)
           elif $x[0] == "A" then .apps[$x[1]] = ((.apps[$x[1]] // 0) + ($x[2] | tonumber) | r1)
           elif $x[0] == "S" then .sessions[$x[1]] |= ((. // {cpu: 0, gbh: 0, tests: 0}) + ($info[$x[1]] // {}) | .cpu = (.cpu + ($x[2] | tonumber) | r1)

@@ -110,10 +110,12 @@ x_report_main() {
     sv="$(digest_savings "$led")"
   fi
   out="$(jq -c --argjson s "${sv:-null}" --argjson a "$([ "$savings" = 1 ] && echo true || echo false)" '. + {savings:$s, savingsAsked:$a}' <<<"$out")"
+  # The load of this Mac over the last week (lib/x-perf-out.sh).
+  if declare -F perfout_week_json >/dev/null; then out="$(jq -c --argjson m "$(perfout_week_json || echo null)" '. + {mac: $m}' <<<"$out")"; fi
   case "$fmt" in
     json) json=1; jq . <<<"$out" ;;
     csv) report_csv <<<"$out" ;;
-    md) report_md <<<"$out" ;;
-    *) report_print <<<"$out" ;;
+    md) report_md <<<"$out"; ! declare -F perfout_week >/dev/null || perfout_week md <<<"$out" ;;
+    *) report_print <<<"$out"; ! declare -F perfout_week >/dev/null || perfout_week text <<<"$out" ;;
   esac
 }

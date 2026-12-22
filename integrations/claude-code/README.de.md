@@ -196,7 +196,8 @@ aus einem Zwischenspeicher, die Zeile wartet also nie; nichts, wenn alles live i
 }
 ```
 
-Es liest nur. Mit einer eigenen Statuszeile das Skript daraus aufrufen und seine Ausgabe anhängen.
+Es liest nur. Mit einer eigenen Statuszeile das Skript daraus aufrufen und seine Ausgabe anhängen. `deploys-prompt.sh --mac`
+druckt „Mac gelb, Last 2,1“, solange der Mac beschäftigt ist ([mehr](../prompt/README.de.md#die-last-des-macs)).
 
 ## MCP-Server
 

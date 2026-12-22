@@ -1,0 +1,2 @@
+- The load of the Mac is now in more places: `deploys perf metrics` for Prometheus (no names in it), three lines in `deploys evening`, the week in `deploys report`, and "Mac yellow, load 2.1" for the prompt and the status line of Claude Code (`deploys-prompt.sh --mac`).
+- `deploys perf advice` says whether to run the full tests now or later; Claude Code sessions ask it, the history and the causes through the MCP tool `deploys_perf`.

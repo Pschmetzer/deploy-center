@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # lib/x-perf-report.sh — what the performance history says: `deploys perf history` and `deploys perf export`, and the entry for
-# the other reports (lib/x-perf-usage.sh, x-perf-causes.sh, x-perf-gate.sh, x-perf-balance.sh).
+# the other reports (lib/x-perf-usage.sh, x-perf-causes.sh, x-perf-gate.sh, x-perf-balance.sh, x-perf-out.sh).
 #
 #   deploys perf history [--since 6h] [--json|--csv|--summary]   minutes green/yellow/red, peaks and what filled the Mac
 #   deploys perf export [--day YYYY-MM-DD] [--out <file>|-] [--lang en|de]   one day as a static HTML page
@@ -210,6 +210,8 @@ perf_report_main() {
     gate-stats) perfgate_main "$@" ;;
     balance) perfbal_main "$@" ;;
     calibrate) perfcal_main "$@" ;;
+    metrics) perfout_metrics ;;
+    advice) perfout_advice_main "$@" ;;
     *) echo "perf $sub needs a newer lib/ next to deploys" >&2; return 1 ;;
   esac
 }

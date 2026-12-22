@@ -2200,15 +2200,29 @@ const tools = [
       "(MB/min), load per core, open Claude Code sessions, heavy checks running and their cap, the biggest process groups and the top processes. " +
       "`admit` says whether a heavy command (tsc, vitest, next build ...) may start now. Read-only: nothing is stopped or started. " +
       "When it is red, do not start heavy checks; wait, or suggest a cloud session. `consumers: true` returns instead the Docker stacks " +
-      "(running, RAM, in use or idle), booted simulators and cache sizes (deploys perf consumers --json); stopping one stays the human's click.",
+      "(running, RAM, in use or idle), booted simulators and cache sizes (deploys perf consumers --json); stopping one stays the human's click. " +
+      "`view` asks for something else: `advice` says whether to run the full tests now or later, why and what to do instead (ask it before a full run); " +
+      "`history` gives the minutes green, yellow and red, the peaks and what filled the Mac over the last `hours`; `causes` what caused the red minutes and load spikes in them.",
     inputSchema: {
       type: "object",
-      properties: { consumers: { type: "boolean", default: false, description: "Docker stacks, simulators and caches instead of the status." } },
+      properties: {
+        consumers: { type: "boolean", default: false, description: "Docker stacks, simulators and caches instead of the status." },
+        view: { type: "string", enum: ["status", "history", "causes", "advice"], default: "status", description: "What to read." },
+        hours: { type: "integer", minimum: 1, maximum: 336, description: "For history (default 6, at most 24) and causes (default 24, at most 336)." },
+      },
       additionalProperties: false,
     },
     annotations: { title: "Load of this Mac", ...READ },
     json: true,
-    run: (a) => textOf(a.consumers === true ? ["perf", "consumers", "--json"] : ["perf", "status", "--json"]),
+    run: (a) => {
+      const view = a.view ?? "status";
+      if (!["status", "history", "causes", "advice"].includes(view)) throw new ToolError("view must be status, history, causes or advice.");
+      if (a.consumers === true && view !== "status") throw new ToolError("Ask for consumers or a view, not both.");
+      if (a.consumers === true) return textOf(["perf", "consumers", "--json"]);
+      if (view === "history") return textOf(["perf", "history", "--since", `${checkRange(a.hours, "hours", 6, 24)}h`, "--json"]);
+      if (view === "causes") return textOf(["perf", "causes", "--since", `${checkRange(a.hours, "hours", 24, 336)}h`, "--json"]);
+      return textOf(["perf", view, "--json"]);
+    },
   },
   {
     name: "deploys_local_sessions",
