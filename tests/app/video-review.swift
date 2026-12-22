@@ -1,4 +1,5 @@
 import AVFoundation
+import ImageIO
 import Foundation
 
 @MainActor func suite_video_review() {
@@ -152,5 +153,26 @@ import Foundation
         p.start(.picture, [(URL(fileURLWithPath: back), nil)], at: 0)
         expectSame("the backdrop picture is not written over", p.note, L("hinten.png is part of this cut. Pick another name.", "hinten.png gehört zu diesem Schnitt. Bitte einen anderen Namen wählen."))
         p.exportTask?.cancel()
+    }
+
+    // A long cut with other speeds: the picture does not run ahead of the timeline.
+    do {
+        let png = dir.appendingPathComponent("drift.png")
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        let ctx = CGContext(data: nil, width: 64, height: 36, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let out = CGImageDestinationCreateWithURL(png as CFURL, "public.png" as CFString, 1, nil)!
+        CGImageDestinationAddImage(out, ctx.makeImage()!, nil); CGImageDestinationFinalize(out)
+        var done = false
+        Task { @MainActor in
+            let movie = await VideoProject.stillMovie(png)!.path
+            let cuts = (0..<61).map { ["id": "c\($0)", "source": movie, "in_seconds": 0.0, "out_seconds": 1.0, "speed": [0.7, 1.5, 1.0][$0 % 3]] as [String: Any] }
+            let p = project(["version": "1.0", "cuts": cuts], in: dir.appendingPathComponent("drift"))
+            await p.rebuild()
+            expectSame("the preview is as long as the timeline", abs((p.built?.0.duration.seconds ?? 0) - p.total) < 1.0 / 500, true)
+            let video = p.built?.0.tracks(withMediaType: .video).first
+            expectSame("without gaps between the clips", video?.segments.filter(\.isEmpty).count, 0)
+            done = true
+        }
+        while !done { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
     }
 }

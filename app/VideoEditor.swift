@@ -473,6 +473,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
               let at = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { return }
         var placed: [LookClip] = []
         var size = Self.frame(doc), rate: Float = 0, t = CMTime.zero, missing: [String] = []
+        // Each clip ends where the timeline says: rounded clip by clip, the picture runs ahead of a long cut.
+        var sum = 0.0
         var files: [String: URL] = [:], seconds: [String: Double] = [:]
         // A track does not keep its asset: once that is let go, inserting fails and the sound is missing.
         var held: [AVURLAsset] = []
@@ -480,14 +482,16 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         func open(_ u: URL) -> AVURLAsset { let a = AVURLAsset(url: u); held.append(a); return a }
         for c in cuts where c.primary && c.outS > c.inS {
             if Task.isCancelled { return }   // a newer change is already being built
-            let end = t + sec(c.length)
+            sum += c.length
+            let end = sec(sum)
             // A cut that cannot be read leaves a gap as long as it is on the timeline: the next clip starts at `end`.
             guard let file = resolve(c.source) else { missing.append(c.source); t = end; continue }
             files[c.source] = file
             let still = Self.isStill(file)
             guard let u = still ? await Self.stillMovie(file) : file else { missing.append(c.source); t = end; continue }
             let asset = open(u)
-            var range = still ? CMTimeRange(start: .zero, duration: sec(1)) : CMTimeRange(start: sec(c.inS), duration: sec(c.outS - c.inS))
+            var range = still ? CMTimeRange(start: .zero, duration: sec(1)) : CMTimeRange(start: sec(c.inS), duration: c.speed == 1 ? end - t : sec(c.outS - c.inS))
+            let wanted = range.duration
             guard let v = try? await asset.loadTracks(withMediaType: .video).first, let has = try? await v.load(.timeRange) else {
                 missing.append(c.source); t = end; continue
             }
@@ -495,7 +499,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             if !still, rate == 0 { rate = (try? await v.load(.nominalFrameRate)) ?? 0 }
             // An out point behind the end of the clip: what is there plays at its speed, the rest stays black.
             range = range.intersection(has)
-            let filled = still ? end : t + sec(range.duration.seconds / c.speed)
+            let filled = still || range.duration == wanted ? end : t + sec(range.duration.seconds / c.speed)
             guard !range.isEmpty, (try? vt.insertTimeRange(range, of: v, at: t)) != nil else {
                 missing.append(c.source); t = end; continue
             }
