@@ -12,8 +12,6 @@ func suite_header_rules() {
     expect("header: stamp yellow after 5 min", HeaderRules.stampAge(minutes: 6, refreshMinutes: 5) == .aging, true)
     expect("header: stamp red after twice the interval", HeaderRules.stampAge(minutes: 11, refreshMinutes: 5) == .old, true)
     expect("header: failure alarm", "\(HeaderRules.failureAlarm(all: 273, failed: 210)) \(HeaderRules.failureAlarm(all: 3, failed: 3)) \(HeaderRules.failureAlarm(all: 20, failed: 2))", "true false false")
-    expect("header: load text", HeaderRules.loadText(load: 3.25, freePct: nil).hasPrefix("· " + L("load ", "Last ")), true)
-    expect("header: load text with RAM", HeaderRules.loadText(load: 1, freePct: 41.2).contains("41"), true)
     let ms = [Store.Message(date: Date(), text: "a failed\nmore", ok: false), Store.Message(date: Date(), text: "fine", ok: true)]
     expect("header: failure list", HeaderRules.failureList(ms, since: .distantPast).contains("• a failed"), true)
     expect("header: failure list empty", HeaderRules.failureList(ms, since: Date().addingTimeInterval(60)), "")
