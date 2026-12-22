@@ -33,4 +33,10 @@ import Foundation
     expect("preset: a Short ends at 3 minutes", [180.0, 181].map { ExportPreset.shorts.warning(seconds: $0) != nil }, [false, true])
     expect("preset: YouTube above 15 minutes", [900.0, 901].map { ExportPreset.youtube.warning(seconds: $0) != nil }, [false, true])
     expect("preset: a website takes any length", ExportPreset.website.warning(seconds: 9999) == nil, true)
+
+    let chosen = URL(fileURLWithPath: "/tmp/x/cut-edit.mp4")
+    expect("formats: one takes the chosen name", ExportFiles.videos(chosen, [.square]).map { $0.file.lastPathComponent }, ["cut-edit.mp4"])
+    expect("formats: several are told apart", ExportFiles.videos(chosen, [.asCut, .portrait, .square]).map { $0.file.lastPathComponent },
+           ["cut-edit.mp4", "cut-edit-portrait.mp4", "cut-edit-square.mp4"])
+    expect("formats: none chosen is the cut's own", ExportFiles.videos(chosen, []).map { $0.format }, [.asCut])
 }

@@ -84,18 +84,35 @@ extension VideoProject {
             if answer == .OK, let out = p.url { start(kind, out, choice, at: moment) }
         }
     }
-    private func start(_ kind: ExportKind, _ out: URL, _ choice: ExportChoice, at moment: Double) {
+    /// The files to write for what was chosen; nil when one of them must not be written.
+    private func outputs(_ kind: ExportKind, _ out: URL, _ choice: ExportChoice) -> [(format: ExportFormat, file: URL)]? {
+        let formats = kind == .video ? ExportFormat.allCases.filter(choice.formats.contains) : []
+        let all = ExportFiles.videos(out, formats)
         // Never over a clip or the music the cut is made of: they are read while it is written.
         let used = (cuts.map(\.source) + [music?["asset_id"] as? String ?? ""]).compactMap { resolve($0)?.resolvingSymlinksInPath().path }
-        guard !used.contains(out.resolvingSymlinksInPath().path) else {
-            note = L("\(out.lastPathComponent) is part of this cut. Pick another name.", "\(out.lastPathComponent) gehört zu diesem Schnitt. Bitte einen anderen Namen wählen."); return
+        if let hit = all.first(where: { used.contains($0.file.resolvingSymlinksInPath().path) })?.file {
+            note = L("\(hit.lastPathComponent) is part of this cut. Pick another name.", "\(hit.lastPathComponent) gehört zu diesem Schnitt. Bitte einen anderen Namen wählen."); return nil
         }
-        let q = choice.quality, format = choice.preset.format
+        // The save panel asked about the chosen name only, not about the ones made from it.
+        let there = all.map(\.file).filter { $0 != out && FileManager.default.fileExists(atPath: $0.path) }.map(\.lastPathComponent)
+        if !there.isEmpty {
+            let a = NSAlert()
+            a.messageText = L("Replace these files?", "Diese Dateien ersetzen?")
+            a.informativeText = there.joined(separator: ", ")
+            a.addButton(withTitle: L("Cancel", "Abbrechen")); a.addButton(withTitle: L("Replace", "Ersetzen"))
+            guard a.runModal() == .alertSecondButtonReturn else { return nil }
+        }
+        return all
+    }
+    private func start(_ kind: ExportKind, _ out: URL, _ choice: ExportChoice, at moment: Double) {
+        guard let files = outputs(kind, out, choice) else { return }
+        let q = choice.quality
+        let names = files.map(\.file.lastPathComponent).joined(separator: ", ")
         // A preset's quality is not the person's own choice for next time.
         if kind == .video, choice.preset == .free { UserDefaults.standard.set(q.rawValue, forKey: VideoQuality.key) }
         exportTask = Task {
             let end = switch kind {
-            case .video: await writeVideos([(format, out)], q)
+            case .video: await writeVideos(files, q)
             case .sound: await writeSound(to: out)
             case .picture: await writePicture(to: out, at: moment)
             case .gif: await writeGif(to: out)
@@ -104,11 +121,11 @@ extension VideoProject {
             switch end {
             case .cancelled: note = L("Export cancelled.", "Export abgebrochen.")
             case .done:
-                note = L("Exported: ", "Exportiert: ") + out.lastPathComponent
-                exported = out
+                note = L("Exported: ", "Exportiert: ") + names
+                exported = files.last?.file
                 // Finder comes to the front only when the person is still here.
                 if NSApp.isActive { NSWorkspace.shared.activateFileViewerSelecting([out]) }
-                else { Notify.remind(L("Export is ready", "Export ist fertig"), out.lastPathComponent, id: "video-export") }
+                else { Notify.remind(L("Export is ready", "Export ist fertig"), names, id: "video-export") }
             case .failed(let why):
                 note = L("Export failed: ", "Export fehlgeschlagen: ") + why
                 if !NSApp.isActive { Notify.remind(L("Video export failed", "Video-Export fehlgeschlagen"), out.lastPathComponent, id: "video-export") }

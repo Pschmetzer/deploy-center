@@ -141,3 +141,14 @@ enum ExportPreset: String, CaseIterable, Identifiable {
         }
     }
 }
+
+enum ExportFiles {
+    /// The files for `formats` beside the chosen one: one format takes the chosen name, several are told apart by it.
+    static func videos(_ chosen: URL, _ formats: [ExportFormat]) -> [(format: ExportFormat, file: URL)] {
+        guard formats.count > 1 else { return [(formats.first ?? .asCut, chosen)] }
+        let stem = chosen.deletingPathExtension().lastPathComponent, ext = chosen.pathExtension
+        return formats.map { f in
+            (f, f == .asCut ? chosen : chosen.deletingLastPathComponent().appendingPathComponent("\(stem)-\(f.rawValue).\(ext)"))
+        }
+    }
+}
