@@ -70,6 +70,9 @@ the clips set aside have their own menus. A new video clip is as long as its fil
 language itself, the editor asks before it sends the sound to Apple. You can change the text and the times, pick a
 style (outlined, on a box, word by word), show them in the video or not, and save an `.srt` file.
 
+The subtitles also have a row on the timeline: click a line to go there and to it in the panel, drag it to move it, or
+drag its ends to change when it starts and ends.
+
 With the words as a transcript you can cut the selected text out of the video. **Tidy up** finds silences, and with
 subtitles also fillers and repeats; you tick what to cut.
 

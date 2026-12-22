@@ -72,6 +72,9 @@ Sprache nicht selbst erkennen, fragt der Editor, bevor er den Ton an Apple schic
 ändern, der Stil ist wählbar (umrandet, im Kasten, Wort für Wort), sie können im Bild erscheinen oder nicht
 und als `.srt` gesichert werden.
 
+Die Untertitel haben auch eine Zeile auf der Timeline: ein Klick auf eine Zeile springt dorthin und zu ihr im Panel,
+ziehen verschiebt sie, ziehen an den Enden ändert Anfang und Ende.
+
 Mit den Wörtern als Transkript lässt sich markierter Text aus dem Video schneiden. **Aufräumen** findet Stille, mit
 Untertiteln auch Füllwörter und Wiederholungen; du hakst an, was weg soll.
 
