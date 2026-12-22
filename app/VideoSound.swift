@@ -230,6 +230,7 @@ struct SoundTools: View {
             .accessibilityLabel(recorder.recording ? L("Stop recording", "Aufnahme beenden") : L("Record narration", "Sprecher aufnehmen"))
             .help(L("Records narration from the playhead while the preview plays muted", "Nimmt ab dem Abspielkopf den Sprecher auf, die Vorschau läuft stumm"))
             .onDisappear { recorder.stop(p) }
+        SpeakButton(p: p)
         if p.soundRows().contains(where: { !$0.music }) {
             LevelSlider(name: L("Narration", "Sprecher"), value: p.narrationVolume, range: 0...1, live: { p.liveMix(narration: $0) }) { p.setNarrationVolume($0) }
                 .frame(width: 180).font(.caption)
