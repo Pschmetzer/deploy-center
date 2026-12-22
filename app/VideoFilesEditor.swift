@@ -65,6 +65,25 @@ extension VideoProject {
     }
 }
 
+extension VideoProject {
+    /// Copies the cut as it is now, with its files, into one folder.
+    func collect() {
+        guard let parent = Self.pickFolder(L("Where to put the collected copy", "Wohin die gesammelte Kopie soll")) else { return }
+        let to = Self.freePlace(url.deletingLastPathComponent().lastPathComponent + " " + L("collected", "gesammelt"), in: parent)
+        // The dictionary is not touched on this side again.
+        nonisolated(unsafe) let cut = whole
+        note = L("Copying …", "Kopiere …")
+        Task {
+            do {
+                let from = url
+                let missing = try await Task.detached { try VideoProject.collect(cut, at: from, into: to) }.value
+                note = missing.isEmpty ? L("Collected.", "Gesammelt.") : L("Collected, but not found: ", "Gesammelt, aber nicht gefunden: ") + missing.map { Demo.mask(($0 as NSString).lastPathComponent) }.joined(separator: ", ")
+                NSWorkspace.shared.activateFileViewerSelecting([to])
+            } catch { note = error.localizedDescription }
+        }
+    }
+}
+
 /// "Files" in the editor's toolbar.
 struct VideoFilesMenu: View {
     @ObservedObject var p: VideoProject
@@ -74,6 +93,7 @@ struct VideoFilesMenu: View {
         Menu(L("Files", "Dateien")) {
             Button(L("Find missing files …", "Fehlende Dateien suchen …")) { p.findMissing() }.disabled(p.missing.isEmpty)
             Button(L("Earlier versions …", "Frühere Stände …")) { sheet = .versions }
+            Button(L("Collect into a folder …", "In einen Ordner sammeln …")) { p.collect() }.disabled(!p.readable)
         }
     }
 }

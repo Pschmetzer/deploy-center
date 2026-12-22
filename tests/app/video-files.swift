@@ -78,4 +78,17 @@ import AVFoundation
     expect("video files: the cut itself is untouched", VideoProject.summary(open3.path)?.length, 3)
     w.save()
     expect("video files: saved, no draft", FileManager.default.fileExists(atPath: w.draftFile.path), false)
+
+    // Collect
+    put("five/a/x.mp4", "one"); put("five/b/x.mp4", "two"); put("five/asset_manifest.json", #"{"assets":[{"id":"vo","path":"a/x.mp4"}]}"#)
+    let from = put("five/edit_decisions.json", #"{"cuts":[{"source":"a/x.mp4"},{"source":"b/x.mp4"},{"source":"no.mp4"}],"audio":{"narration":{"segments":[{"asset_id":"vo"}]}},"keep":1}"#)
+    let into = VideoProject.freePlace("got", in: dir.appendingPathComponent("five"))
+    let missing = try! VideoProject.collect(VideoProject.read(from)!, at: from, into: into)
+    let got = VideoProject.read(into.appendingPathComponent("edit_decisions.json"))!
+    expect("video files: collected paths are relative, equal names apart", (got["cuts"] as! [[String: Any]]).map { $0["source"] as! String }, ["media/x.mp4", "media/x-2.mp4", "no.mp4"])
+    expect("video files: the same file once", ((got["audio"] as! [String: Any])["narration"] as! [String: Any])["segments"] as! [[String: String]], [["asset_id": "media/x.mp4"]])
+    expect("video files: the second file is the second", try? String(contentsOf: into.appendingPathComponent("media/x-2.mp4"), encoding: .utf8), "two")
+    expect("video files: missing ones are named", missing, ["no.mp4"])
+    expect("video files: unknown fields stay", got["keep"] as? Int, 1)
+    expect("video files: a place that is taken is numbered", VideoProject.freePlace("got", in: dir.appendingPathComponent("five")).lastPathComponent, "got 2")
 }

@@ -176,4 +176,43 @@ extension VideoProject {
     nonisolated static func read(_ u: URL) -> [String: Any]? {
         (try? Data(contentsOf: u)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
     }
+
+    // MARK: Collect
+
+    nonisolated static func isFile(_ u: URL) -> Bool { var dir: ObjCBool = false; return FileManager.default.fileExists(atPath: u.path, isDirectory: &dir) && !dir.boolValue }
+
+    /// Copies `cut` (read from `url`) and every file it names into the new folder `folder`, with relative paths;
+    /// files of the same name are numbered. What could not be found is listed and keeps its path.
+    nonisolated static func collect(_ cut: [String: Any], at url: URL, into folder: URL) throws -> [String] {
+        let assets = manifest(beside: url), media = folder.appendingPathComponent("media")
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        var copied: [String: String] = [:], used: Set<String> = [], missing: Set<String> = [], failed: Error?
+        let new = mapRefs(cut) { s in
+            let p = assets[s] ?? s
+            guard let u = file(p, beside: url), isFile(u) else {
+                if !(p as NSString).pathExtension.isEmpty { missing.insert(s) }
+                return s
+            }
+            let key = u.standardizedFileURL.path
+            if let done = copied[key] { return done }
+            let base = u.deletingPathExtension().lastPathComponent, ext = u.pathExtension.isEmpty ? "" : "." + u.pathExtension
+            var name = base + ext, n = 2
+            while used.contains(name.lowercased()) { name = "\(base)-\(n)\(ext)"; n += 1 }
+            used.insert(name.lowercased())
+            do { try FileManager.default.copyItem(at: u, to: media.appendingPathComponent(name)) } catch { failed = error }
+            copied[key] = "media/" + name
+            return "media/" + name
+        }
+        if let failed { throw failed }
+        try JSONSerialization.data(withJSONObject: new, options: [.prettyPrinted, .withoutEscapingSlashes])
+            .write(to: folder.appendingPathComponent(url.lastPathComponent), options: .atomic)
+        return missing.sorted()
+    }
+
+    /// `name` in `folder`, numbered when something is there already.
+    nonisolated static func freePlace(_ name: String, in folder: URL) -> URL {
+        var u = folder.appendingPathComponent(name), n = 2
+        while FileManager.default.fileExists(atPath: u.path) { u = folder.appendingPathComponent("\(name) \(n)"); n += 1 }
+        return u
+    }
 }
