@@ -557,6 +557,7 @@ struct VideoEditorView: View {
             .frame(minHeight: 130)
             .onDeleteCommand { if let s = selected { p.remove(s) } }
             if !p.missing.isEmpty { Text(L("Not found (shown black): ", "Nicht gefunden (schwarz): ") + p.missing.joined(separator: ", ")).font(.callout).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8) }
+            VideoClaudeBar(p: p)
             ExportBar(p: p)
         }
         .frame(minWidth: 820, minHeight: 640)
