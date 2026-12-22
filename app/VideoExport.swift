@@ -1,5 +1,6 @@
-// Deploy Center — the export of the video editor (VideoEditor.swift): quality with the size to expect in the save
-// panel, progress with the time left, cancel, and a notification when the app is not in front.
+// Deploy Center — the export of the video editor (VideoEditor.swift): the Export menu, quality with the size to expect in
+// the save panel, progress with the time left, cancel, and a notification when the app is not in front. Sound, picture
+// and GIF are written in VideoExportKinds.swift, the rules without AVFoundation are in VideoExportPlan.swift.
 
 import SwiftUI
 import AVFoundation
@@ -49,20 +50,25 @@ extension VideoProject {
         return n
     }
 
-    /// Asks where to and in which quality, then exports.
-    func export() {
+    /// Asks where to (for a video also in which quality), then exports.
+    func export(_ kind: ExportKind = .video) {
+        if kind == .gif, let why = GifPlan.problem(seconds: total) { note = why; return }
+        if kind == .sound, !hasSound { note = L("This cut has no sound.", "Dieser Schnitt hat keinen Ton."); return }
+        // The picture that is on screen now, not when the panel is closed.
+        let moment = clock.now
+        if kind == .picture { player.pause() }
         let p = NSSavePanel()
-        p.allowedContentTypes = [.mpeg4Movie]
+        p.allowedContentTypes = [UTType(filenameExtension: kind.ext) ?? .data]
         p.directoryURL = url.deletingLastPathComponent()
-        p.nameFieldStringValue = url.deletingPathExtension().lastPathComponent + "-edit.mp4"
-        p.accessoryView = NSHostingView(rootView: ExportOptions(project: self))
+        p.nameFieldStringValue = kind.fileName(url.deletingPathExtension().lastPathComponent)
+        if kind == .video { p.accessoryView = NSHostingView(rootView: ExportOptions(project: self)) }
         // A sheet, not runModal: that one holds the main thread, and the size never arrives.
         Task {
             let answer = if let w = window { await p.beginSheetModal(for: w) } else { await p.begin() }
-            if answer == .OK, let out = p.url { start(out) }
+            if answer == .OK, let out = p.url { start(kind, out, at: moment) }
         }
     }
-    private func start(_ out: URL) {
+    private func start(_ kind: ExportKind, _ out: URL, at moment: Double) {
         // Never over a clip or the music the cut is made of: they are read while it is written.
         let used = (cuts.map(\.source) + [music?["asset_id"] as? String ?? ""]).compactMap { resolve($0)?.resolvingSymlinksInPath().path }
         guard !used.contains(out.resolvingSymlinksInPath().path) else {
@@ -70,7 +76,12 @@ extension VideoProject {
         }
         let q = VideoQuality(rawValue: UserDefaults.standard.string(forKey: VideoQuality.key) ?? "") ?? .best
         exportTask = Task {
-            let end = await write(to: out, q)
+            let end = switch kind {
+            case .video: await write(to: out, q)
+            case .sound: await writeSound(to: out)
+            case .picture: await writePicture(to: out, at: moment)
+            case .gif: await writeGif(to: out)
+            }
             exportTask = nil
             switch end {
             case .cancelled: note = L("Export cancelled.", "Export abgebrochen.")
@@ -79,7 +90,7 @@ extension VideoProject {
                 exported = out
                 // Finder comes to the front only when the person is still here.
                 if NSApp.isActive { NSWorkspace.shared.activateFileViewerSelecting([out]) }
-                else { Notify.remind(L("Video is ready", "Video ist fertig"), out.lastPathComponent, id: "video-export") }
+                else { Notify.remind(L("Export is ready", "Export ist fertig"), out.lastPathComponent, id: "video-export") }
             case .failed(let why):
                 note = L("Export failed: ", "Export fehlgeschlagen: ") + why
                 if !NSApp.isActive { Notify.remind(L("Video export failed", "Video-Export fehlgeschlagen"), out.lastPathComponent, id: "video-export") }
@@ -90,21 +101,46 @@ extension VideoProject {
     /// Writes the current cut to `out`. The file that was there stays until the new one is whole.
     func write(to out: URL, _ q: VideoQuality) async -> ExportEnd {
         guard let s = session(q) else { return .failed(L("This Mac cannot write this quality.", "Dieser Mac kann diese Qualität nicht schreiben.")) }
+        return await run(s, to: out, as: .mp4)
+    }
+
+    /// Runs an export session with its progress.
+    func run(_ s: AVAssetExportSession, to out: URL, as type: AVFileType) async -> ExportEnd {
+        await staged(out) { tmp in
+            let watch = Task { for await state in s.states(updateInterval: 0.25) { if case .exporting(let p) = state, !Task.isCancelled { self.progress = p.fractionCompleted } } }
+            defer { watch.cancel() }
+            try await s.export(to: tmp, as: type)
+        }
+    }
+
+    /// What every export shares: progress, the Mac kept awake, and `work` writing beside `out`, which only a whole file replaces.
+    func staged(_ out: URL, _ work: (URL) async throws -> Void) async -> ExportEnd {
         note = ""; exported = nil; progress = 0; exportStart = Date()
         let awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Video export")
-        let watch = Task { for await state in s.states(updateInterval: 0.25) { if case .exporting(let p) = state, !Task.isCancelled { progress = p.fractionCompleted } } }
-        defer { watch.cancel(); progress = nil; ProcessInfo.processInfo.endActivity(awake) }
+        defer { progress = nil; ProcessInfo.processInfo.endActivity(awake) }
         do {
             // A folder of the system's on the same disk, so the last step is a rename; it clears what a crash leaves there.
             let dir = try FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: out, create: true)
             defer { try? FileManager.default.removeItem(at: dir) }
             let tmp = dir.appendingPathComponent(out.lastPathComponent)
-            try await s.export(to: tmp, as: .mp4)
+            try Task.checkCancellation()
+            try await work(tmp)
             try Task.checkCancellation()
             if FileManager.default.fileExists(atPath: out.path) { _ = try FileManager.default.replaceItemAt(out, withItemAt: tmp) }
             else { try FileManager.default.moveItem(at: tmp, to: out) }
             return .done
         } catch { return Task.isCancelled ? .cancelled : .failed([error.localizedDescription, (error as NSError).localizedFailureReason].compactMap { $0 }.joined(separator: ": ")) }
+    }
+}
+
+/// The toolbar's "Export".
+struct ExportMenu: View {
+    @ObservedObject var p: VideoProject
+    var body: some View {
+        Menu(L("Export", "Exportieren")) {
+            ForEach(ExportKind.allCases, id: \.self) { kind in Button(kind.menuName) { p.export(kind) } }
+        }
+        .disabled(p.exportTask != nil || p.cuts.isEmpty || !p.ready)
     }
 }
 

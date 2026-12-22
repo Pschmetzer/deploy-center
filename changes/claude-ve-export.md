@@ -1,0 +1,1 @@
+- Video editor: an Export menu writes the cut as MP4, its sound as M4A, the current picture as PNG or up to 15 seconds as a small GIF.

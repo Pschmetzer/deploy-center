@@ -2,7 +2,7 @@
 // that OpenMontage writes (cuts with source, in, out, speed; narration; music; subtitles), plays the cut
 // with AVFoundation and lets you add clips and stills, trim, split, reorder, duplicate, delete, pick the format
 // and the music; every step can be undone. The timeline is in VideoTimeline.swift, the export in VideoExport.swift. Save writes the same file back (every other field kept, the first original kept as .bak), so Claude or OpenMontage can
-// render it again; Export writes an MP4 of the preview. Opened by deploycenter://video?path=…, or by the
+// render it again; Export writes the preview as MP4, M4A, PNG or GIF. Opened by deploycenter://video?path=…, or by the
 // “Video” button, the View menu and the menu bar, which show a start page: new cut, open, recent cuts.
 
 import SwiftUI
@@ -565,7 +565,7 @@ struct VideoEditorView: View {
             Button(L("Add clips …", "Clips hinzufügen …")) { let f = VideoProject.pickClips(); if !f.isEmpty { Task { await p.add(f, after: selected) } } }
             Button(L("Reload", "Neu laden")) { p.reload() }
             Button(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([p.url]) }
-            Button(L("Export MP4 …", "MP4 exportieren …")) { p.export() }.disabled(p.exportTask != nil || p.cuts.isEmpty || !p.ready)
+            ExportMenu(p: p)
             Button(L("Save", "Sichern")) { p.save() }.keyboardShortcut("s").disabled(!p.dirty || !p.readable)
         }
         .dropDestination(for: URL.self) { files, _ in
