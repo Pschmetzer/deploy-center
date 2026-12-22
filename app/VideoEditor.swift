@@ -405,6 +405,10 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: vt)
         var size = Self.frame(doc), t = CMTime.zero, missing: [String] = []
         var files: [String: URL] = [:], seconds: [String: Double] = [:]
+        // A track does not keep its asset: once that is let go, inserting fails and the sound is missing.
+        var held: [AVURLAsset] = []
+        defer { withExtendedLifetime(held) {} }
+        func open(_ u: URL) -> AVURLAsset { let a = AVURLAsset(url: u); held.append(a); return a }
         for c in cuts where c.primary && c.outS > c.inS {
             if Task.isCancelled { return }   // a newer change is already being built
             let end = t + sec(c.length)
@@ -413,7 +417,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             files[c.source] = file
             let still = Self.isStill(file)
             guard let u = still ? await Self.stillMovie(file) : file else { missing.append(c.source); t = end; continue }
-            let asset = AVURLAsset(url: u)
+            let asset = open(u)
             var range = still ? CMTimeRange(start: .zero, duration: sec(1)) : CMTimeRange(start: sec(c.inS), duration: sec(c.outS - c.inS))
             guard let v = try? await asset.loadTracks(withMediaType: .video).first, let has = try? await v.load(.timeRange) else {
                 missing.append(c.source); t = end; continue
@@ -446,15 +450,13 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             }
             t = end
         }
-        // No clip has sound: an empty track plays, but every export with one fails.
-        if at.segments.isEmpty { comp.removeTrack(at) }
         // Narration and music under the cut.
         var mix: [AVMutableAudioMixInputParameters] = []
         let audio = doc["audio"] as? [String: Any]
         for s in (audio?["narration"] as? [String: Any])?["segments"] as? [[String: Any]] ?? [] {
             guard let id = s["asset_id"] as? String, let u = resolve(id), let tr = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid),
-                  let a = try? await AVURLAsset(url: u).loadTracks(withMediaType: .audio).first,
-                  let d = try? await AVURLAsset(url: u).load(.duration) else { continue }
+                  case let file = open(u), let a = try? await file.loadTracks(withMediaType: .audio).first,
+                  let d = try? await file.load(.duration) else { continue }
             seconds[id] = d.seconds
             let start = sec(num(s["start_seconds"]))
             let len = s["end_seconds"] != nil ? min(d, sec(num(s["end_seconds"]) - num(s["start_seconds"]))) : d
@@ -462,8 +464,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         }
         let music = self.music
         if let id = music?["asset_id"] as? String, let u = resolve(id),
-           let a = try? await AVURLAsset(url: u).loadTracks(withMediaType: .audio).first,
-           let d = try? await AVURLAsset(url: u).load(.duration),
+           case let file = open(u), let a = try? await file.loadTracks(withMediaType: .audio).first,
+           let d = try? await file.load(.duration),
            let tr = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
             seconds[id] = d.seconds
             try? tr.insertTimeRange(CMTimeRange(start: .zero, duration: min(d, t)), of: a, at: .zero)
@@ -473,6 +475,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             if fade > .zero { p.setVolumeRamp(fromStartVolume: Float(musicVolume), toEndVolume: 0, timeRange: CMTimeRange(start: len - fade, duration: fade)) }
             mix.append(p)
         }
+        // An empty track plays, but every export with one fails (clips without sound, a file that cannot be read).
+        for tr in comp.tracks(withMediaType: .audio) where tr.segments.isEmpty { comp.removeTrack(tr) }
         var vc: AVMutableVideoComposition?
         if let size, t > .zero {
             let ins = AVMutableVideoCompositionInstruction()

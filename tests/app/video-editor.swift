@@ -76,6 +76,19 @@ import AVFoundation
     await p.rebuild()
     expect("video: an out point behind the end is no missing file", p.missing, [])
     expect("video: the clip keeps its own length", ((p.player.currentItem?.asset.duration.seconds ?? 0) * 10).rounded(), 10.0)
+    // Music under it: half a second of silence, but a real file.
+    let wav = dir.appendingPathComponent("m.wav"), pcm = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)!
+    do {
+        let buf = AVAudioPCMBuffer(pcmFormat: pcm, frameCapacity: 22_050)!; buf.frameLength = 22_050
+        try! AVAudioFile(forWriting: wav, settings: pcm.settings).write(from: buf)
+    }
+    let scored = dir.appendingPathComponent("scored.json")
+    try! JSONSerialization.data(withJSONObject: ["cuts": [["id": "a", "source": movie.path, "in_seconds": 0, "out_seconds": 1]], "audio": ["music": ["asset_id": "m.wav"], "narration": ["segments": [["asset_id": "m.wav", "start_seconds": 0.2]]]]] as [String: Any]).write(to: scored)
+    let m = VideoProject(path: scored.path)
+    await m.rebuild()
+    expect("video: narration and music are in the preview, no empty track", m.built?.0.tracks(withMediaType: .audio).map { !$0.segments.isEmpty } ?? [], [true, true])
+    expect("video: export with music", await m.write(to: dir.appendingPathComponent("scored.mp4"), .small), ExportEnd.done)
+
     // The export, from that short movie.
     let mp4 = dir.appendingPathComponent("out.mp4")
     try! Data("old".utf8).write(to: mp4)
