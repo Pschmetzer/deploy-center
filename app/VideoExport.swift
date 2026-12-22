@@ -317,8 +317,8 @@ struct ExportMenu: View {
             Divider()
             Picker(L("Frame rate", "Bildrate"), selection: Binding(get: { p.fps ?? 0 }, set: { p.fps = $0 == 0 ? nil : $0 })) {
                 Text(L("Like the first clip", "Wie der erste Clip")).tag(0.0)
-                ForEach(VideoProject.rates, id: \.self) { Text("\(Int($0)) fps").tag($0) }
-                if let own = p.fps, !VideoProject.rates.contains(own) { Text("\(own.formatted()) fps").tag(own) }
+                ForEach(VideoProject.rates, id: \.self) { Text(verbatim: "\(Int($0)) fps").tag($0) }
+                if let own = p.fps, !VideoProject.rates.contains(own) { Text(verbatim: "\(own.formatted()) fps").tag(own) }
             }.pickerStyle(.menu)
             if let s = p.span {
                 Divider()

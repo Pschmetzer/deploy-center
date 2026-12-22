@@ -65,7 +65,7 @@ enum ChromeCookieImport {
             await Task.detached {
                 var all: [[Row]] = [], failed: String?
                 for p in profiles() {
-                    do { all.append(try read(profile: p.id, domains: hosts.flatMap(parents))) }
+                    do { all.append(try read(profile: p.id, domains: Array(Set(hosts.flatMap(parents))).sorted(), below: false)) }
                     catch {
                         failed = (error as? Failure)?.text ?? error.localizedDescription
                         if (error as? Failure)?.keychain == true { break }   // declined once: not asked again for every profile
@@ -87,7 +87,11 @@ enum ChromeCookieImport {
     /// The host and the domains above it that can hold its cookies: "a.b.example" → itself and "b.example". Pure.
     static func parents(_ host: String) -> [String] {
         let l = host.split(separator: ".")
-        return l.count < 3 ? [host] : (0...(l.count - 2)).map { l[$0...].joined(separator: ".") }
+        guard l.count >= 3 else { return [host] }
+        var out = (0...(l.count - 2)).map { l[$0...].joined(separator: ".") }
+        // A two-part public suffix (co.uk, com.au) is nobody's site: its cookies are not read.
+        if let last = l.last, last.count == 2, ["co", "com", "org", "net", "gov", "edu", "ac", "or", "ne"].contains(String(l[l.count - 2])) { out.removeLast() }
+        return out
     }
 
     /// The cookies for `host` of the profile that is signed in there, of several the one used last; none when no profile is. Pure.
@@ -165,20 +169,21 @@ enum ChromeCookieImport {
     }
 
     /// The cookies of these domains and everything under them. SQLite copies each value: Swift's text is gone after the call.
-    static func query(_ db: OpaquePointer, _ domains: [String]) -> OpaquePointer? {
-        let like = domains.map { _ in "host_key = ? OR host_key LIKE ?" }.joined(separator: " OR ")
+    /// `below: false` reads only the domain itself (host_key "d" or ".d"), never the hosts under it.
+    static func query(_ db: OpaquePointer, _ domains: [String], below: Bool = true) -> OpaquePointer? {
+        let like = domains.map { _ in below ? "host_key = ? OR host_key LIKE ?" : "host_key = ? OR host_key = ?" }.joined(separator: " OR ")
         let q = "SELECT host_key, name, path, value, encrypted_value, is_secure, is_httponly, expires_utc, last_access_utc FROM cookies WHERE \(like)"
         var s: OpaquePointer?
         guard sqlite3_prepare_v2(db, q, -1, &s, nil) == SQLITE_OK else { return nil }
         let copy = unsafeBitCast(-1, to: sqlite3_destructor_type.self)   // SQLITE_TRANSIENT
         for (n, d) in domains.enumerated() {
             sqlite3_bind_text(s, Int32(2 * n + 1), d, -1, copy)
-            sqlite3_bind_text(s, Int32(2 * n + 2), "%." + d, -1, copy)
+            sqlite3_bind_text(s, Int32(2 * n + 2), below ? "%." + d : "." + d, -1, copy)
         }
         return s
     }
 
-    private static func read(profile: String, domains: [String]) throws -> [Row] {
+    private static func read(profile: String, domains: [String], below: Bool = true) throws -> [Row] {
         let dir = root.appendingPathComponent(profile)
         let src = [dir.appendingPathComponent("Network/Cookies"), dir.appendingPathComponent("Cookies")]
             .first { FileManager.default.fileExists(atPath: $0.path) }
@@ -196,7 +201,7 @@ enum ChromeCookieImport {
             return (Int(String(cString: sqlite3_column_text(s, 0))) ?? 0) >= 24
         }()
         let k = try key()
-        guard let s = query(db, domains) else { throw Failure(text: "sqlite query") }
+        guard let s = query(db, domains, below: below) else { throw Failure(text: "sqlite query") }
         defer { sqlite3_finalize(s) }
         func txt(_ c: Int32) -> String { sqlite3_column_text(s, c).map { String(cString: $0) } ?? "" }
         var rows: [Row] = []

@@ -60,7 +60,7 @@ import Foundation
     expect("32-8 wraps", SessionControlText.nextSort("memory", by: 1), "folder")
     expect("32-8 back wraps", SessionControlText.nextSort("folder", by: -1), "memory")
     expect("32-8 unknown", SessionControlText.nextSort("x", by: 1), "folder")
-    expect("32-8 listed", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys.contains("⌘]") }.count, 1)
+    expect("32-8 listed", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys.hasPrefix("⌘]") }.count, 1)
 }
 
 @MainActor func suite_round32_totalscount() {

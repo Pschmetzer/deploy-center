@@ -103,8 +103,11 @@ func suite_test_logins() {
     _ = waitFor { await TestAccountsFlow.adopt(pending, store: store) { _, _ in "x" } }
     expect("test logins: an account that is not ready is not copied", store.items.count, 1)
     Tool.testRunner = { _ in Data("shop: the keychain item of dctest-shop is deleted.\n".utf8) }
-    _ = waitFor { await TestAccountsFlow.remove(https, store: store, defaults: UserDefaults(suiteName: "dc-test-remove-\(UUID().uuidString)")!) }
+    _ = waitFor { await TestAccountsFlow.remove(https, store: store) }
     expect("test logins: remove takes the copy back too", store.items.count, 0)
+    _ = store.save(host: "staging.shop.example.com", user: "dctest-shop", password: "mine")
+    _ = waitFor { await TestAccountsFlow.remove(https, store: store) }
+    expect("test logins: remove keeps an ordinary login that was not adopted", store.items.count, 1)
     Tool.testRunner = nil
 
     localSignIn()

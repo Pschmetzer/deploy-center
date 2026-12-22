@@ -4,6 +4,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 
 ## Mac-App und Widgets
 
+- `app/Today.swift` — `todayJournal()` reads the journal on the main thread again whenever it changed (called from `makeSnapshot`).
 - Spar-Banner: Zeitstempel "as of 4 days ago" mit Knopf "Neu berechnen" (`Savings.swift`).
 - "Same changes as above" (`Row.swift`): beide Zeilen gemeinsam anhaken und in fester Reihenfolge deployen.
 - Zeilen mit offenem Fix-PR bekommen eine eigene Markierung in der Sortierung „Wartende zuerst“.

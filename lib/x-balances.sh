@@ -72,9 +72,12 @@ balances_log() {  # <project> <phrase> <since>: JSON lines of the matching produ
   jq -Rc 'fromjson? | select(.type == "log")' <<<"$out"
 }
 
+balances_lock() { mkdir -p "$CONFIG_DIR/locks"; job_lock_wait "$CONFIG_DIR/locks/balances" 30 || die "balances.json is being changed by another run. Try again."; }
+balances_unlock() { job_unlock "$CONFIG_DIR/locks/balances"; }
+
 balances_scan() {  # adds each service a Vercel project uses and no account of that service has yet, as "<service>-unassigned"
   local rows p envs found="[]" n=0 bad=0
-  rows="$(balances_read)" || return 1
+  balances_read >/dev/null || return 1
   for p in $(jq -r 'if type == "array" then .[] | select(.platform == "vercel") | .name else empty end' "$CONFIG_DIR/names.json" 2>/dev/null); do
     n=$((n + 1))
     if ! envs="$(balances_env "$p")" || [ -z "$envs" ]; then bad=$((bad + 1)); continue; fi
@@ -84,9 +87,13 @@ balances_scan() {  # adds each service a Vercel project uses and no account of t
   [ "$n" -gt 0 ] || die "No Vercel project is known yet. Run: deploys vercel list"
   [ "$bad" -lt "$n" ] || die "The variable names of no project could be read. Check: deploys creds"
   [ "$bad" = 0 ] || echo "Not readable, left out: $bad of $n projects." >&2
+  # Read again now, under the lock: the queries above took long, and amounts or projects saved meanwhile must stay.
+  balances_lock
+  rows="$(balances_read)" || { balances_unlock; return 1; }
   jq -c --argjson f "$found" 'reduce $f[] as $x (.; if any(.[]; .service == $x.service and ((.projects // []) | index($x.project))) then .
       elif any(.[]; .id == $x.service + "-unassigned") then map(if .id == $x.service + "-unassigned" then .projects += [$x.project] else . end)
       else . + [{id: ($x.service + "-unassigned"), service: $x.service, url: $x.url, projects: [$x.project]}] end)' <<<"$rows" | atomic_write "$(balances_file)"
+  balances_unlock
 }
 
 balances_check() {  # <since>: asks the logs of every project on the list, keeps the time of the newest refusal per project and service
@@ -126,7 +133,8 @@ balances_set() {  # <id> <option> <value> ...
       *) die_usage "Unknown option --$k. See: deploys help balances" ;;
     esac
   done
-  rows="$(balances_read)" || return 1
+  balances_lock
+  rows="$(balances_read)" || { balances_unlock; return 1; }
   # A project spends from one account per service: named here, it leaves the others. An "-unassigned" row left without a project goes.
   # An amount read by the app ends a refusal only when it rose: the page is read every hour, and the same number is no top-up.
   jq -c --arg id "$id" --argjson p "$patch" --argjson svc "$BALANCES_SERVICES" '. as $all
@@ -135,6 +143,7 @@ balances_set() {  # <id> <option> <value> ...
     | ($n | .url = (.url // ([$svc[] | select(.id == $n.service) | .url][0]))) as $new
     | [$all[] | select(.id != $id) | if .service == $new.service then .projects = ((.projects // []) - ($new.projects // [])) else . end
         | select((.id | endswith("-unassigned") | not) or (.projects | length) > 0)] + [$new]' <<<"$rows" | atomic_write "$(balances_file)"
+  balances_unlock
 }
 
 # balances_env_value <project> <variable>: its production value; fails for one Vercel keeps hidden (sensitive).
