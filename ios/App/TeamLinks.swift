@@ -124,7 +124,7 @@ enum TeamLinks {
     }
 }
 
-/// The team files read this app run, by repo (nil inside: the repo has none). Gone when the app quits.
+/// The team files read this app run, by repo and project folder (nil inside: the repo has none). Gone when the app quits.
 enum TeamLinkCache {
     nonisolated(unsafe) static var files: [String: TeamLinks.File?] = [:]
 }

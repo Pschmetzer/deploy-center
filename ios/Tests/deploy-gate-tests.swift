@@ -184,6 +184,17 @@ private func runApprovalFetchFailTests() {
     check(file(gh) == .unreadable("offline"), "gate team file: offline is not \"no file\"")
     gh = FakeGitHub(); gh.answers["contents \(repo) .deploy-center.json"] = .status(403)
     check(file(gh) == .unreadable("\(".deploy-center.json"): HTTP 403"), "gate team file: no rights is not \"no file\"")
+
+    // A monorepo project: its folder's file first, then the root's.
+    func inFolder(_ gh: FakeGitHub) -> DeployGate.TeamRead { waitFor { await ApprovalFetch.teamFile(gh, repo: repo, rootDirectory: "apps/web") } }
+    let own = #"{"approvals": 2}"#
+    gh = FakeGitHub(); gh.teamFile(repo, #"{"approvals": 1}"#)
+    gh.answers["contents \(repo) apps/web/deploy-center.json"] = .ok(["encoding": "base64", "content": Data(own.utf8).base64EncodedString()])
+    check(inFolder(gh) == .found(Data(own.utf8)), "gate team file: the project's folder wins")
+    gh = FakeGitHub(); gh.teamFile(repo, #"{"approvals": 1}"#)
+    check(inFolder(gh) == .found(Data(#"{"approvals": 1}"#.utf8)) && gh.calls.count == 3, "gate team file: without one in the folder, the root's")
+    gh = FakeGitHub(); gh.teamFile(repo, #"{"approvals": 1}"#); gh.answers["contents \(repo) apps/web/deploy-center.json"] = .offline
+    check(inFolder(gh) == .unreadable("offline"), "gate team file: an unreadable folder file does not fall back to the root")
 }
 
 private func runDeployGateDecisionTests() {

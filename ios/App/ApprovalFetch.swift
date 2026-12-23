@@ -186,9 +186,10 @@ enum ApprovalFetch {
         return (nil, .unreadable("\(what): more than \(maxPages * 100) entries"))
     }
 
-    /// deploy-center.json (or .deploy-center.json) of <repo>: found, none (GitHub said 404 for both), or not readable.
-    static func teamFile(_ s: ApprovalSource, repo: String) async -> DeployGate.TeamRead {
-        for name in TeamRules.fileNames {
+    /// deploy-center.json (or .deploy-center.json) of <repo>: found, none (GitHub said 404 for all), or not readable.
+    /// With a project folder its file comes first, then the repo root's; a folder file that cannot be read fails closed.
+    static func teamFile(_ s: ApprovalSource, repo: String, rootDirectory: String? = nil) async -> DeployGate.TeamRead {
+        for name in TeamFileText.searchPaths(rootDirectory: rootDirectory) {
             let a = await s.contents(repo: repo, name: name)
             switch a {
             case .ok(let any):

@@ -39,6 +39,7 @@ after a tap and Face ID (or the device code); `ios/Tests/check-security.py` chec
 | `GET` | api.vercel.com | `/v2/teams/{}` | the team's name | - |
 | `GET` | api.vercel.com | `/v10/projects` | the projects | - |
 | `GET` | api.vercel.com | `/v9/projects/{}` | the live production deployment | - |
+| `GET` | api.vercel.com | `/v1/projects/{}/rolling-release` | whether a Rolling Release is active, and its percentage | - |
 | `GET` | api.vercel.com | `/v10/projects/{}/env` | names of env variables (`decrypt=false`, never values) | - |
 | `GET` | api.vercel.com | `/v6/deployments` | deployments and history | - |
 | `GET` | api.vercel.com | `/v13/deployments/{}` | one deployment's state | - |
@@ -72,7 +73,7 @@ after a tap and Face ID (or the device code); `ios/Tests/check-security.py` chec
 | `GET` | api.github.com | `/repos/{}/code-scanning/alerts` | how many code scanning alerts are open (only counted), while the search has `is:vulnerable` | - |
 | `GET` | api.github.com | `/repos/{}/releases/tags/{}` | the digests of that release's files | - |
 | `GET` | api.github.com | `/repos/{}/attestations/{}` | whether such a file is attested | - |
-| `GET` | api.github.com | `/repos/{}/contents/{}` | the repo's deploy-center.json: team rules checked before a deploy, runbook, monitoring and incident links, severities | - |
+| `GET` | api.github.com | `/repos/{}/contents/{}` | the repo's deploy-center.json (in the project's folder, else at the root): team rules checked before a deploy, runbook, monitoring and incident links, severities | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/check-runs` | CI checks | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/status` | commit statuses | - |
 | `GET` | api.github.com | `/repos/{}/pulls/{}/reviews` | the reviews of the commit's pull requests, before a production deploy (approvals, changes requested) | - |
@@ -151,7 +152,7 @@ change window, on-call, budgets, approvals per waiting project, owners and cost 
 `widgetPolicy` (hide names, commits or costs). Readers of version 1 skip both blocks; a version-1 file reads as
 `team == nil`. The file stays under 64 KB: projects are cut, the team block is kept.
 
-- The iPhone fetches the team file itself (`deploy-center.json` at the root of the repo); that is the main way. The pairing item in the
+- The iPhone fetches the team file itself (`deploy-center.json` in the project's folder, else at the root of the repo); that is the main way. The pairing item in the
   keychain carries keys only, never team data, and there is no iCloud container for the snapshot, so the Mac's team
   block is only a supplement.
 - A team block older than one hour is not used. Without a fresh source the app refuses (fail closed), with the reason.

@@ -1564,6 +1564,32 @@ do {
     check(RemoteVerb.named("screen.open")?.cls == .screen && RemoteClass.screen.needsFaceID && !RemoteClass.screen.onByDefault && !RemoteClass.control.onByDefault, "screen: opening needs Face ID and is off by default")
 }
 
+// A monorepo project's folder, and Vercel Rolling Releases.
+Stub.reset()
+Stub.routes["/v10/projects?limit=100"] = (200, [:], #"{"projects":[{"id":"prj_1","name":"web","rootDirectory":"apps/web"},{"id":"prj_2","name":"top","rootDirectory":null}]}"#)
+Stub.routes["/v6/deployments?limit=100&target=production"] = (200, [:], #"{"deployments":[]}"#)
+do {
+    let l = try await Vercel(token: "t", team: nil, session: Stub.session).projects().list
+    check(l.map(\.rootDir) == ["apps/web", nil], "vercel: the project's folder is its rootDirectory")
+} catch { check(false, "vercel projects with a folder: \(error)") }
+Stub.routes["/v1/services?limit=100"] = (200, [:], #"[{"service":{"id":"srv-1","name":"api","rootDir":"services/api","suspended":"suspended"}},{"service":{"id":"srv-2","name":"top","rootDir":"","suspended":"suspended"}}]"#)
+do {
+    let l = try await Render(key: "k", session: Stub.session).projects().list.sorted { $0.id < $1.id }
+    check(l.map(\.rootDir) == ["services/api", nil], "render: the service's folder is its rootDir")
+} catch { check(false, "render services with a folder: \(error)") }
+Stub.routes["/repos/acme/shop/contents/apps/my web/deploy-center.json"] = (200, [:], #"{"encoding":"base64","content":"e30="}"#)
+let folderFile = await GitHub(token: "t", session: Stub.session).teamFile(repo: "acme/shop", rootDirectory: "apps/my web")
+check(folderFile == Data("{}".utf8), "github: the team file in a folder with a space")
+func rolls(_ json: String) -> String? { Vercel.rollingText(try? JSONSerialization.jsonObject(with: Data(json.utf8))) }
+let stage = rolls(#"{"rollingRelease":{"state":"ACTIVE","activeStage":{"index":1,"targetPercentage":25},"stages":[{},{},{},{}]}}"#)
+check(stage?.contains("25 %") == true && stage?.contains("2") == true && stage?.contains("4") == true, "rolling release: the active stage's percentage")
+check(rolls(#"{"rollingRelease":{"state":"ACTIVE","currentCanaryPercentage":40,"activeStage":{"index":0,"targetPercentage":50},"stages":[{},{}]}}"#)?.contains("40 %") == true, "rolling release: the current percentage wins")
+check(rolls(#"{"rollingRelease":null}"#) == nil && rolls(#"{"rollingRelease":{"state":"COMPLETE","activeStage":{"index":1,"targetPercentage":100}}}"#) == nil && rolls("[]") == nil, "rolling release: nothing when none is active")
+Stub.reset()
+Stub.routes["/v1/projects/prj_1/rolling-release?state=ACTIVE&teamId=team_1"] = (200, [:], #"{"rollingRelease":{"state":"ACTIVE","activeStage":{"index":0,"targetPercentage":10},"stages":[{}]}}"#)
+let asked = try? await Vercel(token: "t", team: "team_1", session: Stub.session).rollingRelease(PhoneProject(provider: .vercel, id: "prj_1", name: "web"))
+check(asked?.contains("10 %") == true && Stub.seen.last?.httpMethod == "GET", "rolling release: one GET with the team")
+
 // IDEEN-74 (iPhone UI): the logic behind the view points, one file per part.
 runUI74ListChecks(); runUI74DetailChecks(); runUI74DetailB1Checks(); runUI74SettingsChecks(); runUI74ConnectChecks(); runUI74RootChecks(); runUI74FrameChecks(); runUI74ToastChecks(); runUI74AppChecks()
 runUI74CardChecks(); runUI74HealthKeyChecks(); runUI74EnvChecks(); runUI74BuildLogChecks(); runUI74RecentChecks(); runUI74HistoryChecks()

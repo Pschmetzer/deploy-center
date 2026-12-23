@@ -37,14 +37,21 @@ extension PhoneStore {
         guard !demo, !p.foreignRepo, let repo = p.repo, let sha = p.liveSha, ManagedConfig.current.repoAllowed(repo) else { return nil }
         return await GitHub(token: token(.github)).attested(repo: repo, sha: sha)
     }
+    /// "Rolling out: 25 % …" while a Vercel Rolling Release of the project is active. nil: none, not Vercel, the demo, or
+    /// it could not be read (a plan without the feature): it is a hint, so no error is said.
+    func rollingRelease(_ p: PhoneProject) async -> String? {
+        guard !demo, p.provider == .vercel else { return nil }
+        return try? await vercel().rollingRelease(p)
+    }
     /// The links of the project's deploy-center.json (runbook, monitoring, incident tool, contact), checked against the MDM's
-    /// allowedLinkHosts. Read once per repo and app run; nil without a repo or a file.
+    /// allowedLinkHosts. Read once per repo, project folder and app run; nil without a repo or a file.
     func teamLinks(_ p: PhoneProject) async -> (links: TeamLinks.Links, file: TeamLinks.File)? {
         guard !demo, let repo = p.repo, ManagedConfig.current.repoAllowed(repo) else { return nil }
-        if let f = TeamLinkCache.files[repo] { return f.map { ($0.links(for: p.name), $0) } }
-        let data = await GitHub(token: token(.github)).teamFile(repo: repo)
+        let key = repo + "\n" + (p.rootDir ?? "")
+        if let f = TeamLinkCache.files[key] { return f.map { ($0.links(for: p.name), $0) } }
+        let data = await GitHub(token: token(.github)).teamFile(repo: repo, rootDirectory: p.rootDir)
         let f = data.map { TeamLinks.parse($0, allowedHosts: ManagedConfig.current.allowedLinkHosts) }
-        TeamLinkCache.files[repo] = .some(f)
+        TeamLinkCache.files[key] = .some(f)
         return f.map { ($0.links(for: p.name), $0) }
     }
 
