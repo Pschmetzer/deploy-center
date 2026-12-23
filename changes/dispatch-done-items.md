@@ -1,0 +1,2 @@
+- `deploys dispatch` no longer hands out what a list calls done or turned down (`[erledigt: …]`, `1. [x]`, `– done`, a section "Done"), nor the same item twice (two checkouts of one repo, a line that already carries its marker, markers older than 2,000 commits).
+- `deploys dispatch`: what stands first in a list goes out first, and a finished cloud session gives its place back at once instead of after six hours.

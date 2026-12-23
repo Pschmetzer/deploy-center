@@ -10,6 +10,8 @@
 #                                                   start as many bundles as there is room for now: 1 to perSession
 #                                                   items (default 3) of one repo per session
 #   deploys dispatch status [--json]                what runs: local and cloud bundles, the room left, the cooldowns
+#                                                   (a cloud bundle gives its place back once every item is in a pull
+#                                                   request, on main or out of the list; else after ttlHours)
 #   deploys dispatch set perSession|cloudMax|localMax|ttlHours <n> | model <haiku|sonnet|opus>
 #                                                   cloudMax: cloud sessions at once (default 25, at most 30); localMax:
 #                                                   sessions on this Mac (default 2); ttlHours: a handed-out item counts as
@@ -22,8 +24,10 @@
 # Where an item comes from: in each repo of `deploys repos` (or dispatch.json "repos": [dirs]) the files IDEEN*.md,
 # IDEAS*.md, BACKLOG*.md, TODO*.md and ROADMAP*.md at the top and in docs/, read from origin's default branch (fetched first), so
 # what is marked done on main is never handed out. An item is a list line ("- …", "* …", "1. …") that is not done:
-# "- [ ]" and "Status: offen|open|todo|new" are open; "- [x]", ~~struck~~, ✅ and "Status: PR|done|erledigt|umgesetzt"
-# are done. Each item gets an id from its repo and text; a session is asked to put "[dc-task:<id>]" into its commits and
+# "- [ ]" and "Status: offen|open|todo|new" are open; "- [x]", "1. [x]", ~~struck~~, ✅, "Status: PR|done|erledigt|umgesetzt",
+# a tag such as "[erledigt: …]" or "[rejected]", a "– done" at the end, a section under "## Erledigt" or "## Done" and a file
+# called …archiv…/…done… are done. The queue keeps the order of the list: what stands first goes out first, an item that went
+# out before without a result last. Each item gets an id from its repo and text; a session is asked to put "[dc-task:<id>]" into its commits and
 # pull request, so before anything goes out Deploy Center checks origin's default branch (git log --grep) and the open
 # pull requests (the marker, or the start of the item in a title or body) and leaves those items out.
 #
@@ -52,6 +56,9 @@ DISPATCH_MAC_RE='xcode|xcodebuild|simulator|simctl|swiftui|swift package|\.swift
 # its pull request, the build and test tools of Mac, iPhone and web projects. Edits are accepted; nothing else runs.
 DISPATCH_TOOLS='["Read","Grep","Glob","Edit","Write","MultiEdit","TodoWrite","Bash(git:*)","Bash(gh pr create:*)","Bash(gh pr view:*)","Bash(gh pr list:*)","Bash(xcodebuild:*)","Bash(xcrun:*)","Bash(swift:*)","Bash(npm:*)","Bash(npx:*)","Bash(pnpm:*)","Bash(yarn:*)","Bash(bun:*)","Bash(node:*)","Bash(python3:*)","Bash(make:*)","Bash(bash tests/*)","Bash(ls:*)","Bash(cat:*)"]'
 DISPATCH_APP_RE='(^|[ `(])(app|ios|macos|widgets)/|\.swift\b'
+# Words that say an item is finished or turned down; so does the marker of a session that had it ("[dc-task:…]").
+# A line with "teils", "teilweise" or "Rest offen" stays open.
+DISPATCH_DONE_RE='(nicht umgesetzt|nicht bauen|erledigt|umgesetzt|gebaut|fertig|gemergt|verworfen|abgelehnt|entfällt|done|shipped|merged|rejected|dropped|wontfix|obsolete)'
 
 dispatch_now() { if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_NOW:-}" ]; then echo "$DEPLOYS_NOW"; else date +%s; fi; }
 dispatch_conf() {
@@ -90,23 +97,41 @@ dispatch_base() {
   if [ -n "$b" ] && git -C "$d" rev-parse -q --verify "refs/remotes/origin/$b" >/dev/null 2>&1; then echo "origin/$b"; else echo HEAD; fi
 }
 
-# dispatch_items <dir> <ref> <slug>: JSON [{id, repo, dir, file, text}] of the open items of the repo's backlogs at <ref>.
+# dispatch_open_sections: stdin a backlog, stdout without the sections whose heading says done or turned down.
+dispatch_open_sections() {
+  awk '
+    /^[ \t]*(```|~~~)/ { code = !code }
+    !code && /^#+[ \t]/ {
+      match($0, /^#+/); n = RLENGTH; h = tolower(substr($0, n + 1)); sub(/^[^a-z]+/, "", h)
+      if (skip && n <= skip) skip = 0
+      if (!skip && h !~ /offen|open|teil|todo/ && (h ~ /^(bereits |schon |already )?((erledigt|fertig|gebaut|umgesetzt|verworfen|abgelehnt)(e|es|en)?|archiv|done|shipped|completed|rejected|dropped|archive)([^a-z]|$)/ || h ~ /erledigte (ideen|punkte|aufgaben)/)) skip = n
+    }
+    !skip'
+}
+
+# dispatch_items <dir> <ref> <slug>: JSON [{id, repo, dir, file, text}] of the open items of the repo's backlogs at <ref>, in the
+# order of the lists.
 dispatch_items() {
   local d="$1" ref="$2" slug="$3" files f out='' key
   key="${slug:-$d}"
-  files="$(git -C "$d" ls-tree --name-only "$ref" -- . docs/ 2>/dev/null | grep -iE '^(docs/)?(ideen|ideas|backlog|todo|roadmap)[^/]*\.md$')" || true
+  files="$(git -C "$d" ls-tree --name-only "$ref" -- . docs/ 2>/dev/null | grep -iE '^(docs/)?(ideen|ideas|backlog|todo|roadmap)[^/]*\.md$' | grep -viE '(archiv|erledigt|done)[^/]*\.md$')" || true
   for f in $files; do
-    out="$out$(git -C "$d" show "$ref:$f" 2>/dev/null | jq -Rc --arg f "$f" '
+    out="$out$(git -C "$d" show "$ref:$f" 2>/dev/null | dispatch_open_sections | jq -Rc --arg f "$f" --arg w "$DISPATCH_DONE_RE" '
       select(test("^\\s{0,3}([-*]|[0-9]+[.)])\\s+\\S"))
       | sub("^\\s+"; "") as $l
-      | select(($l | test("^[-*]\\s+\\[[xX]\\]|~~|✅|✔")) | not)
+      | select(($l | test("^([-*]|[0-9]+[.)])\\s+(\\*\\*)?\\[[xX-]\\]|~~|✅|✔")) | not)
       | select(($l | test("[Ss]tatus:\\s*\\**\\s*(PR|pr|done|Done|erledigt|Erledigt|umgesetzt|Umgesetzt|merged|fertig|Fertig|gemergt)\\b")) | not)
-      | ($l | sub("^([-*]|[0-9]+[.)])\\s+(\\[ \\]\\s+)?"; "") | sub("^\\[[^]]{1,20}\\]\\s+"; "") | sub("\\s*[Ss]tatus:.*$"; "") | gsub("\\s+"; " ")) as $t
+      | select(($l | test("rest offen|teilweise|teils"; "i")) or ($l | test("\\[\\s*" + $w + "\\b[^\\]]*\\](?!\\()"; "i")
+          or test("\\[dc-task:[0-9]{10}\\]")
+          or test("status:\\s*\\**\\s*((schon|bereits|already)\\s+)?(" + $w + "|(auf|on|in)\\s+`?main)\\b"; "i")
+          or test("(\\s[–—-]|\\*\\*(S|M|L|XL)\\*\\*|\\((S|M|L|XL)\\))\\s+" + $w + "\\s*($|[\\[(–—:,.;])"; "i") | not))
+      | ($l | sub("^([-*]|[0-9]+[.)])\\s+(\\[ \\]\\s+)?"; "") | sub("^\\[[^]]{1,20}\\]\\s+"; "") | sub("\\s*[Ss]tatus:.*$"; "")
+          | gsub("\\s*\\[dc-task:[0-9]{10}\\]"; "") | gsub("\\s+"; " ")) as $t
       | select(($t | length) >= 12 and ($t | test("^\\[[^]]*\\]\\([^)]*\\)$") | not))
       | {file: $f, text: $t[0:400]}')"$'\n'
   done
   printf '%s' "$out" | jq -sc --arg r "$key" --arg d "$d" --arg s "$slug" '
-    map(select(type == "object")) | unique_by(.text)
+    map(select(type == "object")) | to_entries | unique_by(.value.text) | sort_by(.key) | map(.value)
     | map(. + {repo: $s, dir: $d, id: ("\($r)\u0000\(.text)" | @base64 | explode | reduce .[] as $c (5381; (. * 33 + $c) % 4294967296)
           | tostring | ("0000000000" + .) | .[-10:])})'
 }
@@ -130,25 +155,29 @@ dispatch_prs() {
 # dispatch_queue: JSON {items: [...], repos: n}. Each item: id, repo, dir, file, text, place, placeWhy, status (queued,
 # main, pr, running) and why.
 dispatch_queue() {
-  local st now ttl d ref slug items prs log macwhy next out='[]' only="${1:-}"
+  local st now ttl d ref slug items prs log macwhy next key seen=" " out='[]' only="${1:-}"
   st="$(dispatch_state)"; now="$(dispatch_now)"; ttl="$(dispatch_conf | jq -r '.ttlHours')"
   while IFS= read -r d; do
     [ -n "$d" ] || continue
     slug="$(dispatch_slug "$d")"
     if [ -n "$only" ] && [ "$only" != "$d" ] && [ "$only" != "${d##*/}" ] && [ "$(printf '%s' "$only" | tr '[:upper:]' '[:lower:]')" != "$(printf '%s' "$slug" | tr '[:upper:]' '[:lower:]')" ]; then continue; fi
+    # A second checkout of the same repo has the same list: its items would go out twice.
+    key="$(printf '%s' "$slug" | tr '[:upper:]' '[:lower:]')"
+    if [ -n "$key" ]; then case "$seen" in *" $key "*) continue ;; esac; seen="$seen$key "; fi
     ref="$(dispatch_base "$d")"
     items="$(dispatch_items "$d" "$ref" "$slug")"
     [ "$(jq length <<<"$items")" -gt 0 ] || continue
     prs="$(dispatch_prs "$slug")"
-    log="$(git -C "$d" log "$ref" -n 2000 --format=%B 2>/dev/null | grep -oE 'dc-task:[0-9]{10}' | sort -u)" || log=""
+    log="$(git -C "$d" log "$ref" --grep='dc-task:' --format=%B 2>/dev/null | grep -oE 'dc-task:[0-9]{10}' | sort -u)" || log=""
     macwhy=""; ! declare -F cloudfit_repo >/dev/null || macwhy="$(cloudfit_repo "$d" 2>/dev/null | grep -vE '^no GitHub remote$')" || true
     items="$(dispatch_places "$slug" "$macwhy" <<<"$items")"
     # On pipes, not in the arguments: together they pass the system's limit ("Argument list too long").
     next="$(jq -c --slurpfile cur <(printf '%s' "$out") --slurpfile st <(printf '%s' "$st") --argjson now "$now" --argjson ttl "$ttl" --rawfile prs <(printf '%s' "$prs") --rawfile log <(printf '%s' "$log") '
-      $cur[0] + map(. as $i
+      (reduce ($st[0].bundles // [])[].tasks[]? as $id ({}; .[$id] += 1)) as $tries
+      | $cur[0] + map(. as $i
         | ($i.text | ascii_downcase | .[0:40]) as $head
         | ($st[0].tasks[$i.id] // null) as $t
-        | . + (
+        | . + (if ($tries[$i.id] // 0) > 0 then {tries: $tries[$i.id]} else {} end) + (
           if ($log | contains("dc-task:\($i.id)")) then {status: "main", why: "a commit on the default branch carries its marker"}
           elif ($prs | contains("dc-task:\($i.id)")) or (($head | length) >= 24 and ($prs | contains($head))) then {status: "pr", why: "an open pull request has it"}
           elif $t != null and ($now - ($t.at // 0)) < $ttl * 3600 then {status: "running", why: "handed out \(($now - $t.at) / 60 | floor) min ago (\($t.place))"}
@@ -164,8 +193,16 @@ dispatch_alive() {
   ps -o etime= -p "$1" 2>/dev/null | awk -v at="$2" -v now="$(date +%s)" '{ n = split($1, p, /[-:]/); s = p[n] + p[n-1] * 60 + (n > 2 ? p[n-2] * 3600 : 0) + (n > 3 ? p[n-3] * 86400 : 0); ok = now - s <= at + 600 } END { exit !ok }'
 }
 
+# dispatch_settle <state> <queue>: the state with each cloud bundle marked "done" once none of its items is out any more (in a
+# pull request, on the default branch, or out of the list). Most sessions are done within minutes; without this each held its
+# place for all of ttlHours.
+dispatch_settle() {
+  jq -c --slurpfile q <(printf '%s' "$2") '([$q[0][] | select(.status == "running") | {key: .id, value: true}] | from_entries) as $out
+    | if (.bundles | type) == "array" then .bundles |= map(if .place == "cloud" and .status == "fired" and (any(.tasks[]?; $out[.]) | not) then .status = "done" else . end) else . end' <<<"$1"
+}
+
 # dispatch_running <state> <now> <ttl hours>: {local: n, cloud: n} of the bundles that still count as running. A local
-# one runs while its process lives; a cloud one for ttlHours after it went out.
+# one runs while its process lives; a cloud one until dispatch_settle sees it done, at most ttlHours after it went out.
 dispatch_running() {
   local alive="" p at
   while IFS=$'\t' read -r p at; do dispatch_alive "$p" "$at" && alive="$alive $p"; done \
@@ -190,7 +227,7 @@ dispatch_prompt() {
     "Deploy Center hands you \(length) item\(if length == 1 then "" else "s" end) of the backlog of \($r), one after the other:\n",
     (to_entries[] | "\(.key + 1). [dc-task:\(.value.id)] \(.value.text)  (from \(.value.file))"),
     "",
-    "For each item: first check the default branch and the open pull requests; when it is done there already, skip it and say so.",
+    "For each item: first check the default branch and the open pull requests. Done there already, or not worth building: do not build it, but mark it in its backlog file ([x], or [rejected: why]) with its marker, else the next session gets it again.",
     "Work on a new branch. Put the marker of the item (for example [dc-task:\(.[0].id)]) into each commit message and list the markers in the pull request body.",
     "Mark the items as done in their backlog file in the same pull request (\"Status: PR\" or [x]).",
     "Run only the tests of what you changed. Open one pull request for the bundle; never deploy, never merge, never force-push.",
@@ -294,15 +331,17 @@ dispatch_tick() {
   st="$(dispatch_state)"
   [ -n "$dry" ] || dispatch_clean "$st"
   q="$(dispatch_queue)"
+  st="$(dispatch_settle "$st" "$q")"; [ -n "$dry" ] || printf '%s\n' "$st" | dispatch_state_save
   run="$(dispatch_running "$st" "$now" "$(jq -r .ttlHours <<<"$conf")")"
   per="$(jq -r .perSession <<<"$conf")"; cmax="$(jq -r .cloudMax <<<"$conf")"; lmax="$(jq -r .localMax <<<"$conf")"
   cfree=$((cmax - $(jq -r .cloud <<<"$run"))); [ "$cfree" -ge 0 ] || cfree=0
   lfree=$((lmax - $(jq -r .local <<<"$run"))); [ "$lfree" -ge 0 ] || lfree=0
   green=1; gwhy="$(dispatch_green)" || green=0
   [ "$green" = 1 ] || lfree=0
-  # Bundles: per repo and place, up to perSession items, in the order of the files; repos take turns.
-  bundles="$(jq -c --argjson per "$per" '[.[] | select(.status == "queued")] | group_by([.dir, .place])
-    | map(. as $g | [range(0; length; $per) as $i | $g[$i:$i + $per]]) | [range(0; (map(length) | max) // 0) as $k | .[] | .[$k] // empty]' <<<"$q")"
+  # Bundles: per repo and place, up to perSession items, in the order of the files (never handed out before goes first); repos
+  # take turns. Every other bundle first: neighbours in a list edit neighbouring lines of it and would collide in the merge.
+  bundles="$(jq -c --argjson per "$per" '[.[] | select(.status == "queued")] | sort_by(.tries // 0) | group_by([.dir, .place])
+    | map(. as $g | [range(0; length; $per) as $i | $g[$i:$i + $per]] | [.[range(0; length; 2)], .[range(1; length; 2)]]) | [range(0; (map(length) | max) // 0) as $k | .[] | .[$k] // empty]' <<<"$q")"
   while IFS= read -r b; do
     [ -n "$b" ] || continue
     place="$(jq -r '.[0].place' <<<"$b")"
