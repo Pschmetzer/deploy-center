@@ -122,6 +122,9 @@ bc_exec() {
   tok="$(bc_token)"
   if [ -z "$tok" ]; then echo "build-cache: no token saved (deploys build-cache set-token); running without the remote cache." >&2; exec "$@"; fi
   local line; while IFS= read -r line; do [ -z "$line" ] || export "${line?}"; done <<< "$vars"
+  # Turborepo then writes what came from the cache to .turbo/runs in the repo; `deploys perf stacks` counts it.
+  ! declare -F perfstacks_note_dir >/dev/null || perfstacks_note_dir "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+  export TURBO_RUN_SUMMARY="${TURBO_RUN_SUMMARY:-true}"
   TURBO_TOKEN="$tok" exec "$@"
 }
 

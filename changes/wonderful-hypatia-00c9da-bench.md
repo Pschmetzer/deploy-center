@@ -1,0 +1,4 @@
+- `deploys perf bench` measures with the same 50 seconds of load whether the Mac is still as fast: score, best of 90 days, what heat takes away, with and without cooling pad. Only while the Mac is green; once a month by itself only when switched on.
+- `deploys perf battery` shows charge cycles and capacity by week, and a warning tells when the battery drains although the Mac is on mains.
+- `deploys perf stacks` shows the memory of each Docker stack over time next to what Docker's virtual machine takes, open simulators, and how often the shared build cache had the answer.
+- `deploys perf cloud` shows what sessions moved to the cloud took off this Mac (estimate), build times here and at the host, the power in kWh with your price, and which open sessions would free the CPU most.

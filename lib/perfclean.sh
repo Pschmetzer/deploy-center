@@ -328,8 +328,11 @@ perf_tick_main() {
     echo "$now" > "$PERF_DIR/last-clean"
     if [ "$(jq -r .clean <<<"$conf")" = true ]; then json=0 perf_clean_main --yes --quiet; else json=0 perf_clean_main --dry-run --quiet; fi
   fi
+  ! declare -F perfstacks_tick >/dev/null || perfstacks_tick "$snap" || true   # lib/x-perf-stacks.sh: memory per Docker stack
+  ! declare -F perfbat_tick >/dev/null || perfbat_tick "$snap" || true   # lib/x-perf-bench.sh: battery once a week
   ! declare -F perfsense_tick >/dev/null || perfsense_tick "$snap" || true   # lib/x-perf-sense.sh: sizes once a day
   ! declare -F perfstore_fast >/dev/null || perfstore_fast "$(jq -r 'if .level == "green" then .levelRaw // .level else .level end' <<<"$snap")" || true   # every 5 s while the Mac is busy: last, it fills the minute
+  ! declare -F perfbench_tick >/dev/null || perfbench_tick "$snap" || true   # monthly, only when switched on
   ! declare -F perfsense_cost >/dev/null || perfsense_cost || true
   return 0
 }
