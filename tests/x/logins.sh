@@ -20,6 +20,16 @@ echo "{\"crm\": $(( $(date +%s) - 12*86400 ))}" > "$DEPLOYS_CONFIG/logins-state.
 expect "close to the end is expiring" "$(cli logins list --json | jq -r '.[]|select(.id=="crm")|.state')" "expiring"
 has "watch warns" "$(cli logins watch 2>&1)" "crm: expiring"
 expect "watch exit 1" "$(cli logins watch >/dev/null 2>&1; echo $?)" "1"
+# One notification per state, not one per run.
+rm -f "$DEPLOYS_CONFIG/logins-notified.json"
+watch() { DEPLOYS_NOTIFY=0 DEPLOYS_NOTIFY_CMD="cat >> '$tmp/said'" cli logins watch >/dev/null 2>&1; }
+said() { grep -c 'Sign in again' "$tmp/said" 2>/dev/null; }
+watch; watch; expect "watch: the same state is told once" "$(said)" "1"
+echo "{\"crm\": $(( $(date +%s) - 40*86400 ))}" > "$DEPLOYS_CONFIG/logins-state.json"; watch; watch
+expect "watch: expired is news once more" "$(said)" "2"
+cli logins mark crm >/dev/null; watch
+echo "{\"crm\": $(( $(date +%s) - 40*86400 ))}" > "$DEPLOYS_CONFIG/logins-state.json"; watch
+expect "watch: after signing in again it is told again" "$(said)" "3"
 # Which account belongs to which service.
 echo '[{"id":"crm","url":"https://crm.example.test","profile":"P1"}]' > "$DEPLOYS_CONFIG/logins.json"
 expect "account: nothing known, nothing printed" "$(cli logins account)" ""
