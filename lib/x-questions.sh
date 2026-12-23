@@ -2,12 +2,16 @@
 # lib/x-questions.sh — `deploys questions`: every open question of every session, as one stack.
 #
 #   deploys questions [--json]                        the questions that wait for you, the longest wait first
-#   deploys questions --answer <id> "text" --yes      send the answer to that session (`deploys control send`)
+#   deploys questions --answer <id> "text" --yes      keep the answer for that session (`deploys control send`), put it
+#                                                     on the clipboard and open the session in the Claude app. A resting
+#                                                     session reads it only once you send something there.
 #
 # From the end of each resting Claude desktop session's transcript: an AskUserQuestion with its choices, or a last
-# paragraph that asks. Secrets are masked. Without --yes nothing is sent. Sourced by deploys; uses dsess_snapshot,
+# paragraph that asks. unread: an answer is kept that the session has not read. Secrets are masked. Without --yes
+# nothing is sent. Sourced by deploys; uses dsess_snapshot,
 # dsess_projects (lib/desktopsessions.sh), CONTROL_ASKS_RE, control_send (lib/x-control.sh), wsess_beats
-# (lib/x-waiting-sessions.sh), sleep_session_map (lib/x-sleep-session.sh), af_mask, die, die_usage, json.
+# (lib/x-waiting-sessions.sh), sleep_session_map (lib/x-sleep-session.sh), CONTROL_DIR (lib/x-control.sh), clip_copy
+# (lib/x-share.sh), af_mask, die, die_usage, json.
 # x-command: questions | all open questions of your sessions as one stack, longest wait first; answer with --answer <id> "text" --yes | deploys questions [--json] [--answer <id> "text" --yes]
 
 # questions_of <cli session id>: {kind: "choice"|"text", text, options: []}, or nothing when the session asks nothing.
@@ -29,6 +33,12 @@ questions_of() {
         | select($p | ascii_downcase | test($re)) | {kind: "text", text: $p[-600:], options: []} end' 2>/dev/null
 }
 
+# questions_sid <snapshot> <id> <beats>: the running Claude Code session behind a desktop session, or nothing.
+questions_sid() {
+  jq -r --arg id "$2" --argjson b "$3" '[.accounts[].sessions[] | select(.id == $id) | .pids[]?] as $p
+    | [$b[] | select(.pid as $x | ($p | index($x)) != null and .state != "ended")] | max_by(.lastAt // 0) | .session // empty' <<<"$1"
+}
+
 x_questions_main() {
   local answer="" text="" yes=0 snap row q rows="" beats sid out
   while [ "$#" -gt 0 ]; do
@@ -43,17 +53,21 @@ x_questions_main() {
   snap="$(dsess_snapshot)" || return 1
   if [ -n "$answer" ]; then
     [ "$yes" = 1 ] || { echo "Nothing is sent without --yes."; return 0; }
-    beats="$(wsess_beats)"
-    sid="$(jq -r --arg id "$answer" --argjson b "$beats" '[.accounts[].sessions[] | select(.id == $id) | .pids[]] as $p
-      | [$b[] | select(.pid as $x | ($p | index($x)) != null and .state != "ended")] | max_by(.lastAt // 0) | .session // empty' <<<"$snap")"
+    sid="$(questions_sid "$snap" "$answer" "$(wsess_beats)")"
     [[ "$sid" =~ ^[A-Za-z0-9_-]+$ ]] || die "No running session $answer the control channel reaches: answer it in the app."
     control_send "$sid" note "$text"
-    echo "Sent to $answer; it gets the answer at its next step."
+    echo "Saved for $answer. A resting session reads it only once you send something there."
+    if printf '%s' "$text" | clip_copy; then echo "The answer is on the clipboard: paste it there and send it."; fi
+    local url; url="$(jq -r --arg id "$answer" 'first(.accounts[].sessions[] | select(.id == $id) | .openUrl // "") // ""' <<<"$snap")"
+    case "$url" in claude://*) ! command -v open >/dev/null 2>&1 || open "$url" >/dev/null 2>&1 || true ;; esac
     return 0
   fi
+  beats="$(wsess_beats)"
   while IFS= read -r row; do
     [ -n "$row" ] || continue
     q="$(questions_of "$(jq -r .cli <<<"$row")")"; [ -n "$q" ] || continue
+    sid="$(questions_sid "$snap" "$(jq -r .id <<<"$row")" "$beats")" || sid=""
+    [[ "$sid" =~ ^[A-Za-z0-9_-]+$ ]] && [ -s "$CONTROL_DIR/inbox/$sid.jsonl" ] && q="$(jq -c '. + {unread: true}' <<<"$q")"
     rows="$rows$(jq -c --argjson q "$q" 'del(.cli) + $q' <<<"$row")
 "
   done < <(jq -c --argjson z "$(sleep_session_map)" '.accounts[].sessions[] | select(.state != "running" and .state != "done" and $z[.id] == null)
@@ -64,6 +78,7 @@ x_questions_main() {
     jq -r 'if (.questions | length) == 0 then "No session asks you anything."
       else "\(.questions | length) open question(s), \(.waitingHours) h of waiting in all:",
         (.questions[] | "", "\(.title) — \(.folder) (\(.waitingMin // "?") min)  \(.id)", "  \(.text | gsub("[\\x00-\\x08\\x0b-\\x1f\\x7f]"; " ") | gsub("\n"; "\n  "))",
-          (.options | to_entries[] | "    \(.key + 1). \(.value)")), "", "Answer: deploys questions --answer <id> \"text\" --yes" end' <<<"$out"
+          (.options | to_entries[] | "    \(.key + 1). \(.value)"),
+          (if .unread then "  an answer is saved but not read yet: send something in that session" else empty end)), "", "Answer: deploys questions --answer <id> \"text\" --yes" end' <<<"$out"
   fi
 }
