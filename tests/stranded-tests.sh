@@ -207,6 +207,13 @@ echo
 for v in 'apiKey: "'"$a40"'"' "client_secret = '$a40'" '"token": "'"$a40"'"'; do
   hit "$v" && ok "secret pattern: ${v%%$a20*}" || fail "secret pattern" "missed $v"
 done
+eval "$(sed -n '/^stranded_secret_name() {/,/^}/p' lib/stranded.sh)"
+for n in .env.example web/.env.local.sample .env.template .env.dist credentials.ts Sources/credentials.swift credentials.example; do
+  stranded_secret_name "$n" && fail "secret name" "refused $n" || ok "no secret by its name: $n"
+done
+for n in .env web/.env.local prod.env credentials credentials.json credentials.yml deploy.pem id_rsa; do
+  stranded_secret_name "$n" && ok "secret by its name: $n" || fail "secret name" "let through $n"
+done
 hit 'const apiKey: string = loadTheKeyFromTheEnvironment' && fail "secret pattern" "a variable name alone" || ok "no hit on code that only names one"
 
 # Stashes, other branches and repos without a remote are listed.

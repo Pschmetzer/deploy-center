@@ -226,7 +226,14 @@ stranded_has_secret() {
   [ "${n:-0}" -gt 0 ]
 }
 stranded_secret_name() {  # stranded_secret_name <path>
-  case "${1##*/}" in
+  local n="${1##*/}"
+  # A template or source code of such a name holds no secret by its name; what is inside is still scanned.
+  case "$n" in
+    .env.example|.env.*.example|.env.sample|.env.*.sample|.env.template|.env.*.template|.env.dist|.env.*.dist) return 1 ;;
+    credentials.example|credentials.sample|credentials.template|credentials.dist|credentials.*.example|credentials.*.sample|credentials.*.template|credentials.*.dist) return 1 ;;
+    credentials.ts|credentials.tsx|credentials.js|credentials.jsx|credentials.mjs|credentials.cjs|credentials.swift|credentials.py|credentials.rb|credentials.go|credentials.rs|credentials.java|credentials.kt|credentials.php|credentials.cs) return 1 ;;
+  esac
+  case "$n" in
     .env|.env.*|*.pem|*.key|*.p12|*.pfx|id_rsa|id_rsa*|id_ed25519*|id_ecdsa*|credentials|credentials.*|.npmrc|.pypirc|.netrc|*.keychain*|*.env|service-account*.json|serviceaccount*.json|*.jks|*.keystore) return 0 ;;
   esac
   return 1
