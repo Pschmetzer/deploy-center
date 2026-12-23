@@ -43,9 +43,11 @@ import Foundation
         #"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash"}]}}"#,
         #"{"type":"user","message":{"content":[{"type":"tool_result","content":"ok"}]}}"#,
         #"{"type":"user","isMeta":true,"message":{"content":"meta"}}"#,
-        #"{"type":"assistant","message":{"content":[{"type":"text","text":"Fertig."}]}}"#,
+        #"{"type":"assistant","timestamp":"2026-01-02T03:04:05.678Z","message":{"content":[{"type":"text","text":"Fertig."}]}}"#,
     ]
     try? lines.joined(separator: "\n").write(to: f, atomically: true, encoding: .utf8)
     defer { try? FileManager.default.removeItem(at: f) }
     expect("agents: transcript chat", Transcript.messages(f).map { "\($0.role):\($0.text)" }, ["user:Bau X", "agent:Fertig."])
+    expect("agents: a second read is the same", Transcript.messages(f), Transcript.messages(f))
+    expect("agents: the line's own time", Transcript.messages(f).last.map { Int($0.at.timeIntervalSince1970) }, 1_767_323_045)
 }

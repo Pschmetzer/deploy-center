@@ -211,13 +211,16 @@ enum Transcript {
         try? h.seek(toOffset: size > 1_000_000 ? size - 1_000_000 : 0)
         let data = (try? h.readToEnd()) ?? Data()
         var out: [AgentMessage] = []
+        let stamp = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
         for line in data.split(separator: UInt8(ascii: "\n")) {
             guard let o = try? JSONSerialization.jsonObject(with: Data(line)) as? [String: Any],
                   let type = o["type"] as? String, type == "user" || type == "assistant",
                   o["isMeta"] as? Bool != true,
                   let m = o["message"] as? [String: Any], let t = text(m["content"]),
                   !t.hasPrefix("<"), !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
-            out.append(AgentMessage(role: type == "user" ? "user" : "agent", text: t, at: Date()))
+            // The line's own time: reading the same file again gives the same messages, and the chat stays where it is.
+            let at = (o["timestamp"] as? String).flatMap { try? stamp.parse($0) } ?? .distantPast
+            out.append(AgentMessage(role: type == "user" ? "user" : "agent", text: t, at: at))
         }
         return Array(out.suffix(limit))
     }
@@ -322,7 +325,8 @@ struct ChatList: View {
                     if waiting { ProgressView().controlSize(.small).id(-1) }
                 }.padding()
             }
-            .onChange(of: messages.count) { _, n in withAnimation { proxy.scrollTo(waiting ? -1 : n - 1, anchor: .bottom) } }
+            // The last message, not the count: at the reader's cap (40, 100) the count stays the same.
+            .onChange(of: messages.last) { _, _ in withAnimation { proxy.scrollTo(waiting ? -1 : messages.count - 1, anchor: .bottom) } }
             .onAppear { proxy.scrollTo(messages.count - 1, anchor: .bottom) }
         }
     }
