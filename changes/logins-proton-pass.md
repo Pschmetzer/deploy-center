@@ -1,0 +1,1 @@
+- The Logins overview has "From Proton Pass …": it takes the logins of your own apps from Proton Pass into the keychain with Proton's command line tool (`brew install protonpass/tap/pass-cli`), without a CSV file, and signs out of Proton afterwards.

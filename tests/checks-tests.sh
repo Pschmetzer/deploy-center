@@ -61,11 +61,12 @@ printf 'a="Accept: application/json"\ncurl -sS -H "$a" -K - "$u"\n' > "$tmp/c.sh
 expect "check-secrets: a plain header in a variable is fine" "$(python3 -I scripts/check-secrets.py "$tmp/c.sh" >/dev/null 2>&1; echo $?)" 0
 
 for bad in 'wget --header="Authorization: Bearer $k" "$u"' 'wget -q --header "Private-Token: $t" "$u"' 'curl -H "Authorization: Bearer $k" "$u"' "curl -sS -H 'X-Api-Key: \$k' \$u" 'curl -u "$user:$pw" "$u"' \
+           'curl -u"$u:$p" "$u"' 'curl -uadmin:$pw "$u"' 'curl --user="$u:$p" "$u"' 'curl --header="Authorization: Bearer $k" "$u"' \
            'curl --oauth2-bearer "$t" "$u"' 'curl "$u?access_token=$t"' 'curl "$u?api_key=$k"' \
            'security add-generic-password -a me -s svc -w "$key"' 'set -x' 'set -euxo pipefail' 'bash -x ./deploys' 'set -o xtrace'; do
   expect "check-secrets: refuses  $bad" "$(chk check-secrets.py "$bad")" 1
 done
-for good in 'curl -sS -K - "$u"' 'curl -H "Accept: application/json" -K - "$u"' 'curl -H "Range: bytes=-5" "$u"' \
+for good in 'curl -sS -K - "$u"' 'curl -H "Accept: application/json" -K - "$u"' 'curl -H "Range: bytes=-5" "$u"' 'curl --header="Accept: application/json" "$u"' 'curl --url "$u" -K -' \
             'printf "header = \"Authorization: Bearer %s\"\n" "$k" | curl -K - "$u"' \
             'security find-generic-password -a me -s svc -w' 'security -i' 'set -eu' 'set -e -o pipefail' \
             '# curl -H "Authorization: x" is the bad way' 'curl -H "Authorization: x" "$u" # secrets-ok: fixed demo value'; do

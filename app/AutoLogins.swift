@@ -128,7 +128,7 @@ struct AutoLoginSetup: View {
         .task {
             let store = BrowserLogins.store
             if store.needsReindex { _ = await store.reindex(reason: L("Show the logins you saved", "Deine gespeicherten Zugänge anzeigen")) }
-            let own = Set(LoginsOverview.shared.rows.filter { $0.id.hasPrefix("vercel:") }.map(\.host))
+            let own = LoginsOverview.shared.ownHosts
             // the person's own apps first
             logins = AutoLogins.possible(store.list()).sorted { (own.contains($0.host) ? 0 : 1, $0.host, $0.user) < (own.contains($1.host) ? 0 : 1, $1.host, $1.user) }
             let now = Set(store.automatic())

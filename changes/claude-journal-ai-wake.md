@@ -1,0 +1,4 @@
+- `deploys <platform> deploy <name>` without --force now writes its journal line.
+- `deploys ai` says when the changes could not be compared instead of treating it as nothing waiting.
+- A damaged wake-state.json no longer wakes stopped sessions a second time.
+- `deploys desktop-sessions wake` no longer reports a session as woken: it only leaves a "weiter" that a stopped session reads at its next step.

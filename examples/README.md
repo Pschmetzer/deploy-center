@@ -30,6 +30,11 @@ accounts. Run each one by hand once and read the log; please report what you fin
 | [../docs/deploy-on-label.yml](../docs/deploy-on-label.yml) | GitHub Actions in your app's repo: a merged PR with the label `deploy` calls a Render deploy hook. |
 | [../scripts/daily-deploy.plist.example](../scripts/daily-deploy.plist.example) | macOS LaunchAgent: the daily deploy on your own Mac at 18:00. |
 
+**Jobs that hold a deploy token** can also limit where they may connect, for example with
+`step-security/harden-runner` (pin it to a commit) or your runner's firewall. Deploying needs `api.github.com`,
+`api.vercel.com` and `api.render.com` (or your platform's API), and `registry.npmjs.org` where the Vercel CLI is installed.
+Try the list in audit mode before you block: your setup may need more hosts.
+
 ## Ready-made config files
 
 [config/](config/) holds files for your config folder (`~/.config/deploys`, shown by `deploys where`, or the folder `DEPLOYS_CONFIG` names), a shared config for a repo, and a Vercel setting. Copy one, change the made-up names (`example-web`, `example-api`) to yours, and read it back with the command in the last column. None of them starts a build.

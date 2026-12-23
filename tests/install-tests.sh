@@ -84,6 +84,13 @@ contains "package --ref: providers/ goes in" "$(tar -tzf "$tmp/ref1/deploys-cli-
 expect "package --ref: same commit, same bytes" "$(cat "$tmp/ref1/checksums.txt")" "$(cat "$tmp/ref2/checksums.txt")"
 expect "package --ref: deploys stays executable" \
   "$(tar -tvzf "$tmp/ref1/deploys-cli-$version.tar.gz" "deploys-cli-$version/deploys" | cut -c1-10)" "-rwxr-xr-x"
+# The two ways to package (git archive, and tar on the working tree) use different tools: same files, same contents.
+mkdir -p "$tmp/x-tree" "$tmp/x-ref"
+tar -xzf "$tmp/pkg2/deploys-cli-$version.tar.gz" -C "$tmp/x-tree"; tar -xzf "$tmp/ref1/deploys-cli-$version.tar.gz" -C "$tmp/x-ref"
+expect "package: a clean tree and --ref hold the same files and contents" "$(diff -r "$tmp/x-tree" "$tmp/x-ref" 2>&1)" ""
+expect "package: and the same modes" \
+  "$(tar -tvzf "$tmp/pkg2/deploys-cli-$version.tar.gz" | grep -v '/$' | awk '{print $1, $NF}' | LC_ALL=C sort)" \
+  "$(tar -tvzf "$tmp/ref1/deploys-cli-$version.tar.gz" | grep -v '/$' | awk '{print $1, $NF}' | LC_ALL=C sort)"
 "$repo/scripts/package-cli.sh" --ref no-such-commit --out "$tmp/x" >/dev/null 2>&1
 expect "package --ref: unknown commit fails" "$?" 1
 

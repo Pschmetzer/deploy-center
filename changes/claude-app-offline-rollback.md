@@ -1,0 +1,2 @@
+- Mac app: a Wi-Fi that is connected but has no internet no longer makes a healthy site count as broken after a deploy, so no rollback starts for it.
+- Mac app: the setting for stopped Claude sessions says that it leaves a "weiter" and does not start them.

@@ -194,10 +194,11 @@ itself: whatever sends "keep going" to idle sessions (for example a scheduled ta
 remembers the time (`lastRun`), so the interval set here holds whatever the task's own schedule is.
 
 **Wake stopped sessions.** `deploys desktop-sessions wake on|off|status` (also `deploys jobs wake on`, and the row
-"Wake stopped Claude sessions after the limit resets" among the background jobs in Settings) installs a job that runs
+"Leave a "weiter" for stopped Claude sessions after the limit resets (does not start them)" among the background jobs in Settings) installs a job that runs
 `deploys desktop-sessions wake run --yes` every 10 minutes; off until turned on. Each **stopped** session (below) gets
 one "weiter" through the session control inbox (`deploys control send`, the deploy-center plugin with
-`session_control` on hands it over at the session's next step): a usage limit once its reset time has passed (read from
+`session_control` on hands it over at the session's next step). This does **not** start a stopped session: it has no
+next step until someone sends it a message, and nothing is reported as woken. It is due for: a usage limit once its reset time has passed (read from
 the "resets 3pm (Area/City)" note, plus 2 minutes; without a time, 5 hours after the stop), an API error or a cut-off
 turn after `wakeAfterMin` minutes (30, in `desktop-sessions.json`). A turn you stopped yourself ("[Request interrupted
 by user") is never stopped, so it is never woken. Each stop point is woken once (`wake-state.json`); a new stop after it
