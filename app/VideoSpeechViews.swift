@@ -155,7 +155,15 @@ private struct SubtitleRow: View {
             TextField(L("Text", "Text"), text: $text, axis: .vertical).focused($typing)
                 .onSubmit { p.setSubtitleText(s, text) }
                 .onChange(of: typing) { if !typing { p.setSubtitleText(s, text) } }
+                // A pause in the typing is enough: Save, Export and the picture have the text without Return.
+                .task(id: text) {
+                    guard typing, (try? await Task.sleep(for: .seconds(0.6))) != nil else { return }
+                    p.setSubtitleText(s, text)
+                }
         }
+        // Undone, or moved on the timeline.
+        .onChange(of: s.text) { if !typing { text = s.text } }
+        .onChange(of: [s.start, s.end]) { start = s.start; end = s.end }
     }
 
     private func time(_ label: String, _ value: Binding<Double>) -> some View {

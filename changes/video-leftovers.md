@@ -1,1 +1,2 @@
 - Video editor: a screen recording that ends after its window was closed is kept as an unsaved change, or goes to the window when it is open again. Looking at a source or a comparison opens the file once only.
+- Video editor, subtitles: changing or deleting one no longer takes along words that a trim hides or another clip shows. Muted clips have none, two at once are never drawn over each other, typed text counts without Return, and ⌘Z shows in the list. Unmuting several clips brings back their volume.

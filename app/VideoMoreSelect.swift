@@ -71,7 +71,12 @@ extension VideoProject {
     func mute(_ ids: Set<UUID>, _ on: Bool) {
         let hit = cuts.indices.filter { ids.contains(cuts[$0].uid) && cuts[$0].primary && (cuts[$0].volume == 0) != on }
         guard !hit.isEmpty else { return }
-        edit { for i in hit { cuts[i].raw["volume"] = on ? 0.0 : nil } }
+        edit { for i in hit {
+            // Heard again as loud as it was.
+            let was = cuts[i].raw["volume"]
+            cuts[i].raw["volume"] = on ? 0.0 : cuts[i].raw["volume_unmuted"]
+            cuts[i].raw["volume_unmuted"] = on ? was : nil
+        } }
     }
 
     /// The timeline's keys while several clips are chosen; nil leaves the key to the usual handling.
