@@ -70,7 +70,7 @@ mc_check_one() {
 
 x_main_check_main() {
   local sub="run" force="${forced:-0}" repos=() usage="Usage: deploys main-check [run|status|prompt <owner/name>] [--repo <owner/name>]... [--force] [--json]"
-  local cf names r dir cmd entry rc level state out="[]" prev_ok pr_list failed=""
+  local cf names r dir cmd entry rc level state out="[]" prev_ok pr_list failed=0
   case "${1:-}" in run|status|prompt) sub="$1"; shift ;; esac
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -105,10 +105,10 @@ x_main_check_main() {
     [ -n "$r" ] || continue
     if [ "${#repos[@]}" -gt 0 ]; then case " ${repos[*]} " in *" $r "*) ;; *) continue ;; esac; fi
     dir="$(jq -r --arg r "$r" '.repos[$r].dir // ""' "$cf")"; cmd="$(jq -r --arg r "$r" '.repos[$r].cmd // "./build.sh --typecheck"' "$cf")"
-    [ -n "$dir" ] || { echo "main-check: $r has no dir in $cf" >&2; continue; }
-    # One repo that cannot be checked (1; said on stderr) does not end the run for the others.
+    [ -n "$dir" ] || { echo "main-check: $r has no dir in $cf" >&2; failed=1; continue; }
+    # One repo that cannot be checked (1; said on stderr) does not end the run for the others; the run ends with 1.
     entry="$(mc_check_one "$r" "$dir" "$cmd" "$force")" && rc=0 || rc=$?
-    [ "$rc" != 1 ] || failed="$failed $r"
+    [ "$rc" != 1 ] || failed=1
     [ "$rc" = 0 ] && [ -n "$entry" ] || continue
     prev_ok="$(jq -r --arg r "$r" '.[$r] | if . == null then "none" else "\(.ok)@\(.sha)" end' <<<"$(mc_state)")"
     mkdir -p "$CONFIG_DIR" && jq -c --arg r "$r" --argjson e "$entry" '. + {($r): $e}' <<<"$(mc_state)" | atomic_write "$(mc_file)"
@@ -118,9 +118,9 @@ x_main_check_main() {
       af_notify "Main of $r is red since $(jq -r '.sha[0:9]' <<<"$entry")${pr_list:+ (suspects: $pr_list)}. A fix job: deploys main-check prompt $r" >/dev/null
     fi
   done <<<"$names"
-  if [ "${json:-0}" = 1 ]; then echo "$out"; return 0; fi
-  [ -z "$failed" ] || echo "main-check: not checked:$failed"
-  if [ "$(jq length <<<"$out")" = 0 ]; then [ -n "$failed" ] || echo "main-check: nothing new to check."; return 0; fi
+  if [ "${json:-0}" = 1 ]; then echo "$out"; return "$failed"; fi
+  if [ "$(jq length <<<"$out")" = 0 ]; then [ "$failed" = 1 ] || echo "main-check: nothing new to check."; return "$failed"; fi
   jq -r '.[] | "\(.repo): " + (if .ok then "main is green at \(.sha[0:9])" else "main is RED at \(.sha[0:9]); suspects: " + ((.suspects | map("#\(.pr) \(.title)") | join(", ")) | if . == "" then "none named" else . end) + "\nA fix job: deploys main-check prompt \(.repo)" end)' <<<"$out"
   echo "A warning only: nothing is held back or reverted."
+  return "$failed"
 }

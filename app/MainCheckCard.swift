@@ -42,10 +42,6 @@ enum MainCheck {
         if out.contains("nothing configured") {
             return (L("Nothing was checked: no repo is set up. Name your repos in \(config).", "Nichts geprüft: Es ist kein Repo eingerichtet. Trage deine Repos in \(config) ein."), false)
         }
-        if let line = out.split(separator: "\n").first(where: { $0.hasPrefix("main-check: not checked: ") }) {
-            let repos = line.dropFirst("main-check: not checked: ".count).split(separator: " ").map { Demo.mask(String($0)) }.joined(separator: ", ")
-            return (L("Could not check: \(repos). `deploys main-check` in Terminal says why.", "Nicht prüfbar: \(repos). `deploys main-check` im Terminal nennt den Grund."), false)
-        }
         if out.contains("nothing new to check") {
             return (L("Nothing new: the newest main was checked already.", "Nichts Neues: Der neueste main ist schon geprüft."), false)
         }
