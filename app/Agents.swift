@@ -49,10 +49,33 @@ enum AgentCatalog {
         return block[r].split(separator: "'").enumerated().filter { $0.offset % 2 == 1 }.map { String($0.element) }
     }
 
+    /// The object of one `register(…)` call: up to the first `}` before a `)` that is not inside a string or a comment.
+    static func registerBlock(_ part: Substring) -> String {
+        var quote: Character?, escaped = false, i = part.startIndex
+        while i < part.endIndex {
+            let c = part[i], next = part.index(after: i)
+            if let q = quote {
+                if escaped { escaped = false } else if c == "\\" { escaped = true } else if c == q { quote = nil }
+            } else if c == "'" || c == "\"" || c == "`" {
+                quote = c
+            } else if c == "/", part[next...].first == "/" {
+                i = part[next...].firstIndex(where: \.isNewline) ?? part.endIndex
+                continue
+            } else if c == "/", part[next...].first == "*" {
+                i = part[part.index(after: next)...].range(of: "*/")?.upperBound ?? part.endIndex
+                continue
+            } else if c == "}", part[next...].first(where: { !$0.isWhitespace && $0 != "," }) == ")" {
+                return String(part[..<next])
+            }
+            i = next
+        }
+        return String(part)
+    }
+
     /// Agents a mod registers; the name gets the mod's name in front, as in Claude Code (team:recherche).
     static func modAgents(_ source: String, mod: String) -> [AgentDef] {
         source.components(separatedBy: "agent.register(").dropFirst().compactMap { part in
-            let block = String(part.prefix(while: { $0 != ")" }))
+            let block = registerBlock(Substring(part))
             guard let name = field("name", in: block), let prompt = field("prompt", in: block) else { return nil }
             let desc = field("description", in: block) ?? ""
             let model = field("model", in: block)

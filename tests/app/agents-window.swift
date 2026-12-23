@@ -19,6 +19,21 @@ import Foundation
     let def = a.first?.inline.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: [String: Any]] }?["team:recherche"]
     expect("agents: tools in --agents", def?["tools"] as? [String], ["Read", "WebSearch"])
     expect("agents: escaped quote", def?["prompt"] as? String, "Du recherchierst. Aendere nichts, auch nicht 'x'.")
+    let brackets = """
+    await $.agent.register({
+      name: 'pruefer', // the mod's own (strict) one
+      description: 'Prueft (streng).',
+      /* isn't ) the end */
+      prompt: 'Lies alles (auch Tests) }) und berichte.',
+      tools: ['Read'],
+      model: 'haiku',
+    })
+    """
+    let b = AgentCatalog.modAgents(brackets, mod: "team").first
+    let bdef = b?.inline.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: [String: Any]] }?["team:pruefer"]
+    expect("agents: brackets in the text", bdef?["prompt"] as? String, "Lies alles (auch Tests) }) und berichte.")
+    expect("agents: brackets keep the tool limit", bdef?["tools"] as? [String], ["Read"])
+    expect("agents: brackets keep the model", b?.model, "haiku")
     expect("agents: cli list", AgentCatalog.cliNames("--agent 'x' not found. Available agents: claude, Explore, deploy-center:ship-reviewer\n"),
            ["claude", "Explore", "deploy-center:ship-reviewer"])
 
