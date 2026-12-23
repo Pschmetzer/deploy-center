@@ -79,6 +79,8 @@ eine Sitzung aus. `deploys perf uninstall` entfernt nur den Job; den Hook und se
 Worktrees), `--yes` beendet sie. `deploys perf install --yes` richtet einen launchd-Agenten ein, der jede Minute misst,
 bei mehr als 5 Minuten Rot eine Mitteilung mit den größten Verbrauchern schickt und alle 10 Minuten aufräumt (nur
 Bericht, mit `--clean` auch beenden). Protokoll: `~/.config/deploys/perf/clean.log`.
+Der Agent misst mit normaler Priorität, damit die Werte auch bei vollem Mac pünktlich kommen; aufgeräumt wird im Hintergrund. Ein
+vor 0.19 eingerichteter Agent bekommt das mit einem weiteren `deploys perf install --yes` (was eingeschaltet ist, bleibt).
 
 ## Hängende und verwaiste Prozesse
 

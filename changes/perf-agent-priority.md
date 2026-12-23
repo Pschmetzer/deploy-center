@@ -1,0 +1,1 @@
+- The performance agent measures at normal priority, so its readings no longer come minutes late while the Mac is full; the cleanup beside it runs in the background. Run `deploys perf install --yes` once to switch an installed agent over.

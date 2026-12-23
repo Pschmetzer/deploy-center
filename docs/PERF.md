@@ -111,6 +111,9 @@ deploys perf install --clean --yes   # ... and let it stop orphans every 10 minu
 deploys perf uninstall
 ```
 
+The agent measures at normal priority, so the readings stay on time while the Mac is full; its cleanup runs in the background. An
+agent installed before 0.19 gets this with `deploys perf install --yes` once more (it keeps what is switched on).
+
 Orphaned means, for processes of your user only:
 
 - **A**: a short-lived check (`tsc`, `vitest`, a jest worker, `eslint`, `playwright`, `next build`) whose parent is
