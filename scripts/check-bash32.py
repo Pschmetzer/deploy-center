@@ -36,6 +36,7 @@ RULES = [
     (r"\b(declare|typeset)\s+-[a-zA-Z]*g", "declare -g is bash 4.2"),
     (r"\$\{[A-Za-z_][A-Za-z0-9_]*:([^-}:][^}:]*)?:-[0-9]", "negative substring length ${x:0:-1} is bash 4.2"),
     (r"\bcompgen\s+-V\b", "compgen -V"),
+    (r":[-=]\{\\\}", "bash 3.2 keeps the backslash of \"${x:-{\\}}\": set the default on a line of its own"),
 ]
 COMPILED = [(re.compile(p), why) for p, why in RULES]
 
