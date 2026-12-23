@@ -639,3 +639,23 @@ test("a followed deploy that fails is said once, not a second time by the refres
     assert.deepEqual(said("error"), ["app-web: the build failed."]);
   } finally { delete process.env.DEPLOYS_FAKE_FAIL; }
 });
+
+test("no host answers: a read error, not \"no projects\"", async () => {
+  process.env.DEPLOYS_FAKE_DOWN = "1";
+  try {
+    const c = await ready();
+    assert.equal(c.status.text, "$(warning) Deploy Center");
+  } finally { delete process.env.DEPLOYS_FAKE_DOWN; }
+});
+
+test("a state that could not be read in between does not make an old failure new", async () => {
+  const c = await ready();
+  process.env.DEPLOYS_FAKE_LOST = "worker";
+  try {
+    c.locate(); // the runner takes the environment when it is made
+    await c.refresh();
+  } finally { delete process.env.DEPLOYS_FAKE_LOST; }
+  c.locate();
+  await c.refresh();
+  assert.deepEqual(said("error"), []);
+});

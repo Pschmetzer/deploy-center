@@ -198,7 +198,8 @@ export class Controller implements vscode.TreeDataProvider<Project> {
       const key = `${p.platform}:${p.name}`;
       // Not awaited: the message stays until someone answers, and the next read must not wait for that.
       if (p.failed && this.wasFailed.get(key) === false && this.shown.includes(p) && !this.following.has(key)) void this.sayFailed(p);
-      this.wasFailed.set(key, p.failed);
+      // A state the host did not answer with is not "fine": an old failure would count as new at the next read.
+      if (p.state || p.building) this.wasFailed.set(key, p.failed);
     }
   }
 

@@ -10,12 +10,15 @@ if [ -n "${DEPLOYS_FAKE_SLEEP:-}" ]; then sleep "$DEPLOYS_FAKE_SLEEP" & echo $! 
 case "$*" in
   "plan --json") echo '{"total":{"builds":3,"usd":0.42}}' ;;
   "changed --json")
+    [ -n "${DEPLOYS_FAKE_DOWN:-}" ] && { echo '[]'; echo "Error: could not read vercel: timeout" >&2; exit 1; }
     [ -n "${DEPLOYS_FAKE_NONE:-}" ] && { echo '[]'; exit 0; }
     [ -n "${DEPLOYS_FAKE_CHANGED_FAIL:-}" ] && { echo "Error: could not read render: timeout" >&2; exit 1; }
     if [ -n "${DEPLOYS_FAKE_HEAD:-}" ]; then jq --arg h "$DEPLOYS_FAKE_HEAD" 'map(. + {headSha:$h})' "$here/changed.json"; else cat "$here/changed.json"; fi
     [ -n "${DEPLOYS_FAKE_PARTIAL:-}" ] && { echo "Error: state unknown, left out:" >&2; echo "  render api: branch head unknown" >&2; exit 1; }
     exit 0 ;;
   "status --json --no-github")
+    [ -n "${DEPLOYS_FAKE_DOWN:-}" ] && { echo '[]'; echo "Error: could not read vercel: timeout" >&2; exit 1; }
+    [ -n "${DEPLOYS_FAKE_LOST:-}" ] && { jq --arg n "$DEPLOYS_FAKE_LOST" 'map(if .name == $n then .state = null else . end)' "$here/status.json"; exit 0; }
     [ -n "${DEPLOYS_FAKE_NONE:-}" ] && { echo '[]'; exit 0; }
     [ -n "${DEPLOYS_FAKE_OLD_STATUS:-}" ] && { jq 'map(del(.repo))' "$here/status.json"; exit 0; }
     [ -n "${DEPLOYS_FAKE_FAIL:-}" ] && { jq --arg n "$DEPLOYS_FAKE_FAIL" 'map(if .name == $n then .state = "ERROR" else . end)' "$here/status.json"; exit 0; }

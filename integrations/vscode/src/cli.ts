@@ -212,7 +212,8 @@ export async function loadProjects(run: Runner, timeoutMs: number): Promise<Load
   return {
     projects,
     warning: warnings.length ? [...new Set(warnings)].join(" ") : null,
-    failed: !changed && !status,
+    // An empty list from a `status` that failed is not "no projects": no host answered.
+    failed: !projects.length && (!status || s.code !== 0),
   };
 }
 
