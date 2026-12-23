@@ -1,0 +1,6 @@
+  900     1  20000   01:30:00 launchd_sim /Users/you/Library/Developer/CoreSimulator/Devices/11111111-2222-3333-4444-555555555555/data/var/run/launchd_bootstrap.plist
+  901   900 512000   01:29:00 /Library/Developer/CoreSimulator/Volumes/iOS/SpringBoard.app/SpringBoard
+  902   901 492000      10:00 /Users/you/Library/Developer/CoreSimulator/Devices/11111111-2222-3333-4444-555555555555/data/Containers/App.app/App
+  950     1 102400 1-02:00:00 /Users/you/Library/Caches/ms-playwright/chromium_headless_shell-1200/chrome-mac/headless_shell --headless
+  951   950 102400 1-01:59:00 /Users/you/Library/Caches/ms-playwright/chromium_headless_shell-1200/chrome-mac/headless_shell --type=renderer
+  960     1  50000   02:00:00 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome

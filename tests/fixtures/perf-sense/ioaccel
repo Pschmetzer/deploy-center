@@ -1,0 +1,5 @@
++-o AGXAcceleratorG15X  <class AGXAcceleratorG15X, id 0x100000600, registered, matched, active, busy 0 (0 ms), retain 100>
+    {
+      "PerformanceStatistics" = {"In use system memory (driver)"=0,"Alloc system memory"=9000000000,"Tiler Utilization %"=17,"Renderer Utilization %"=16,"Device Utilization %"=18,"In use system memory"=800000000}
+      "model" = "Apple M3"
+    }

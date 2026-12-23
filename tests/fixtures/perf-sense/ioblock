@@ -1,0 +1,10 @@
++-o IOBlockStorageDriver  <class IOBlockStorageDriver, id 0x100000500, registered, matched, active, busy 0 (1 ms), retain 8>
+  | {
+  |   "IOClass" = "IOBlockStorageDriver"
+  |   "Statistics" = {"Operations (Write)"=5000000,"Latency Time (Write)"=0,"Bytes (Read)"=2000629145600,"Errors (Write)"=0,"Total Time (Read)"=77,"Bytes (Write)"=1001258291200}
+  | }
+  | 
++-o IOBlockStorageDriver  <class IOBlockStorageDriver, id 0x100000900, registered, matched, active, busy 0 (0 ms), retain 8>
+    {
+      "Statistics" = {"Operations (Write)"=0,"Bytes (Read)"=0,"Bytes (Write)"=0}
+    }
