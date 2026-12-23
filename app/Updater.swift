@@ -26,9 +26,8 @@ final class UpdateNotice: ObservableObject {
     /// Opens Sparkle's dialog again ("Show update"); set by SoftwareUpdate.
     var show: (() -> Void)?
 
-    /// "Version 1.4 is available – installed when no deploy is running." (the line in the notice area)
+    /// "Version 1.4 is available." (the line in the notice area)
     static func line(version: String) -> String {
-        L("Version \(version) is available – installed when no deploy is running.",
-          "Version \(version) ist verfügbar – wird installiert, wenn kein Deploy läuft.")
+        L("Version \(version) is available.", "Version \(version) ist verfügbar.")
     }
 }

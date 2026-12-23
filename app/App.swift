@@ -944,7 +944,7 @@ struct DeployCenterApp: App {
             let n = store.menuWaitingProjects
             // No array of all items: this label is built on every change of the store.
             let active = store.items.values.contains { $0.contains { $0.state.isActive } }
-            let failed = !active && store.hasFailedDeploy
+            let failed = !active && store.hasFailedDeploy && !MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).isEmpty   // a muted failure shows no warning
             // Over the monthly budget at this pace: a dollar sign, unless something more urgent shows.
             let budget = UserDefaults.standard.double(forKey: "monthlyBudget")
             let overBudget = budget > 0 && (store.monthPace ?? 0) > budget

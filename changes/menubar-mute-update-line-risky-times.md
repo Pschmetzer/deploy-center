@@ -1,3 +1,3 @@
 - Row menu: "Mute in the menu bar and Dock badge" keeps one project out of the menu bar number, its list and the Dock badge, while the window still shows it.
-- A found update now stays as a line in the notice area of the main window ("Version … is available – installed when no deploy is running") with a "Show update" button, so Sparkle's dialog is no longer the only place to see it.
+- A found update now stays as a line in the notice area of the main window ("Version … is available") with a "Show update" button, so Sparkle's dialog is no longer the only place to see it.
 - Settings > Deploy window: "Risky times" (for example `fri 15:00-24:00`). In those times the deploy question adds a soft hint; nothing is blocked.
