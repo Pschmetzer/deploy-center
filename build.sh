@@ -326,14 +326,14 @@ cat > "$BUILD/Contents/Info.plist" <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
   <key>NSHumanReadableCopyright</key><string>© ${YEAR} Deploy Center contributors. MIT License.</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSMicrophoneUsageDescription</key><string>The video editor records your narration when you click the record button.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Used when you click the microphone: narration in the video editor, dictation in a session.</string>
   <key>SUFeedURL</key><string>${FEED_URL}</string>
   <key>SUPublicEDKey</key><string>${PUBLIC_ED_KEY}</string>
   <key>SUVerifyUpdateBeforeExtraction</key><true/>
   <key>SUScheduledCheckInterval</key><integer>86400</integer>
   <key>SUAllowsAutomaticUpdates</key><true/>
   <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>app.deploycenter.mac</string><key>CFBundleURLSchemes</key><array><string>deploycenter</string></array></dict></array>
-  <key>NSSpeechRecognitionUsageDescription</key><string>The video editor turns what is said in your cut into subtitles.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>Turns speech into text: subtitles in the video editor, dictation in a session.</string>
   <key>NSUserActivityTypes</key><array><string>app.deploycenter.project</string></array>
   ${GROUP_KEY}
 </dict></plist>

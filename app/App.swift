@@ -856,6 +856,7 @@ struct DeployCenterApp: App {
             // View menu: demo mode without opening Settings (⌥⌘D is the system's Dock shortcut).
             CommandGroup(after: .toolbar) {
                 Toggle(L("Demo Mode", "Demo-Modus"), isOn: $demoMode).keyboardShortcut("d", modifiers: [.command, .shift])
+                Button(L("All Sessions …", "Alle Sitzungen …")) { openWindow(id: "hub") }
                 Button(L("Claude Browser", "Claude-Browser")) { ClaudeBrowser.shared.open() }
                 Button(L("New Cloud Session …", "Neue Cloud-Sitzung …")) { ClaudeBrowser.shared.open(); ClaudeBrowser.shared.composing = true }
                 Button(L("Browser with Claude and ChatGPT", "Browser mit Claude und ChatGPT")) { AppBrowser.shared.open() }
@@ -902,6 +903,8 @@ struct DeployCenterApp: App {
         Window(L("Claude Code Sessions", "Claude-Code-Sitzungen"), id: "control") { SessionControlView().panelHelp(.localSessions) }
         // The pull requests that need you: review asked, changes requested, new comments, conflicts (app/PRInbox.swift).
         Window(L("Review Inbox", "Review-Eingang"), id: "prinbox") { PRInboxView() }
+        // Every session in one window, with the form for a new one (app/SessionsHub.swift).
+        Window(L("All Sessions", "Alle Sitzungen"), id: "hub") { SessionsHubView() }
         // Agents: give a task to a Claude agent and chat with it, and with the running sessions (app/Agents.swift).
         Window(L("Agents", "Agents"), id: "agents") { AgentsView() }
         // Free disk space: a report of old worktrees, deleted only after a click and a confirmation.
@@ -1105,6 +1108,7 @@ struct MenuBarContent: View {
         if localSessionsIndicator { DesktopSessionsMenuSection() }
         if localSessionsIndicator { SessionFlowMenuSection() }
         if localSessionsIndicator { SessionControlMenuSection() }
+        Button(L("All Sessions …", "Alle Sitzungen …")) { openWindow(id: "hub"); NSApp.activate(ignoringOtherApps: true) }
         Button(L("Agents …", "Agents …")) { openWindow(id: "agents"); NSApp.activate(ignoringOtherApps: true) }
         Button(L("Video Editor …", "Video-Editor …")) { openWindow(id: "video"); NSApp.activate(ignoringOtherApps: true) }
         StrandedMenuSection()
