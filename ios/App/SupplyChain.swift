@@ -192,6 +192,24 @@ enum SupplyChain {
         return list.isEmpty ? .no : .yes
     }
 
+    /// The digests of a release's files (`assets`) that are builds: checksum lists and signatures are left out, and
+    /// so is anything that is no SHA-256 digest.
+    static func buildDigests(_ assets: [[String: Any]]) -> [String] {
+        assets.compactMap { asset in
+            let name = (asset["name"] as? String ?? "").lowercased()
+            if [".sha256", ".sha512", ".sig", ".asc", ".pem", ".intoto.jsonl"].contains(where: name.hasSuffix)
+                || name.contains("checksums") || name.contains("sha256sums") { return nil }
+            guard let d = asset["digest"] as? String, d.range(of: "^sha256:[0-9a-f]{64}$", options: .regularExpression) != nil else { return nil }
+            return d
+        }
+    }
+
+    /// Several files of one commit: attested only when every one is; one without an attestation says no.
+    static func combined(_ list: [Attested]) -> Attested {
+        if list.contains(.no) { return .no }
+        return !list.isEmpty && list.allSatisfy { $0 == .yes } ? .yes : .unknown
+    }
+
     static func says(_ a: Attested) -> String {
         switch a {
         case .yes: return L("The build is attested (provenance).", "Der Build ist bescheinigt (Herkunftsnachweis).")

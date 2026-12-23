@@ -141,12 +141,71 @@ struct GitHub {
         return nil
     }
 
-    /// The open critical and high Dependabot alerts, counted (never their content). One page is enough to know whether
-    /// there are any. nil: not known (no token, no right to read them, alerts off, no answer).
+    /// The open critical and high Dependabot alerts and the open secret and code scanning alerts, counted (never their
+    /// content). One page of Dependabot's is enough to know whether there are any. nil: not known (no token, no right
+    /// to read them, alerts off, no answer), unless an open secret was found: that counts without Dependabot too.
     func alerts(repo: String) async -> SupplyChain.Alerts? {
+        guard !http.token.isEmpty, RateGate.until == nil else { return nil }
+        let list = try? await http.get("/repos/\(repo)/dependabot/alerts?state=open&severity=critical,high&per_page=100") as? [JSON]
+        let secrets = await secretCount(repo: repo)
+        guard list != nil || (secrets ?? 0) > 0 else { return nil }
+        var alerts = SupplyChain.count(dependabot: list ?? [])
+        alerts.secrets = secrets
+        alerts.code = await counted { try await http.get("/repos/\(repo)/code-scanning/alerts?state=open&per_page=100&page=\($0)") }
+        return alerts
+    }
+
+    /// Only the number: GitHub is asked to leave the secrets out (`hide_secret`), and the answer is not kept for ETags.
+    private func secretCount(repo: String) async -> Int? {
+        var http = self.http
+        http.conditional = false
+        return await counted { try await http.get("/repos/\(repo)/secret-scanning/alerts?state=open&hide_secret=true&per_page=100&page=\($0)") }
+    }
+
+    /// How many entries a list has over its pages of 100, at most ten of them. nil: a page could not be read
+    /// (scanning not set up, no right to read it, no answer), so the number is not known.
+    private func counted(_ page: (Int) async throws -> Any) async -> Int? {
+        var total = 0
+        for n in 1...10 {
+            guard RateGate.until == nil else { return nil }
+            do {
+                guard let list = try await page(n) as? [Any] else { return nil }
+                total += list.count
+                if list.count < 100 { break }
+            } catch {
+                RateGate.note(error)
+                return nil
+            }
+        }
+        return total
+    }
+
+    /// Whether the release files built from a commit are attested (`SupplyChain.attested`). GitHub looks attestations up
+    /// by a file's digest, and the hosts name none for their builds: so the files of the releases tagged at that commit
+    /// are asked. nil: no token, or no such file, so there is nothing to say.
+    func attested(repo: String, sha: String) async -> SupplyChain.Attested? {
         guard !http.token.isEmpty, RateGate.until == nil,
-              let list = try? await http.get("/repos/\(repo)/dependabot/alerts?state=open&severity=critical,high&per_page=100") as? [JSON] else { return nil }
-        return SupplyChain.count(dependabot: list)
+              let tags = try? await http.get("/repos/\(repo)/tags?per_page=100") as? [JSON] else { return nil }
+        var digests: [String] = []
+        for tag in tags.filter({ $0.str("commit.sha") == sha }).compactMap({ $0.str("name") }).prefix(3) {
+            let name = tag.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? tag
+            let release = try? await http.get("/repos/\(repo)/releases/tags/\(name)") as? JSON
+            digests += SupplyChain.buildDigests(release?["assets"] as? [JSON] ?? [])
+        }
+        guard !digests.isEmpty else { return nil }
+        var found: [SupplyChain.Attested] = []
+        for digest in digests.prefix(10) {
+            do {
+                let json = try await http.send("GET", "/repos/\(repo)/attestations/\(digest)").json
+                found.append(SupplyChain.attested(status: 200, body: try? JSONSerialization.data(withJSONObject: json)))
+            } catch {
+                RateGate.note(error)
+                found.append(SupplyChain.attested(status: (error as? APIError)?.status, body: nil))
+            }
+        }
+        // More files than are asked: the ones left out are not known.
+        if digests.count > 10 { found.append(.unknown) }
+        return SupplyChain.combined(found)
     }
 
     /// The tags on a commit and whether each is signed (at most three). nil: not known (no token, no answer).

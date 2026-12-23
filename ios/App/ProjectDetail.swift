@@ -35,6 +35,7 @@ struct ProjectDetail: View {
             WhyNotLiveSection(store: store, asks: asks, project: p) { renderAction = .resume }
             CommitPairSection(project: p)
             if p.repo != nil && p.headSha != nil && !p.foreignRepo { TagSection(store: store, project: p).id(p.key + (p.headSha ?? "")) }
+            SupplySection(store: store, project: p)
             if !titles.isEmpty { PendingSection(project: p, titles: titles, risks: risks) }
             Section(L("Deploys", "Deploys")) {
                 if let o = store.lastOwn[p.key] {
