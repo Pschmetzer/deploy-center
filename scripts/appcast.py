@@ -65,13 +65,23 @@ def remove(a):
     channel = tree.getroot().find("channel")
     if channel is None:
         sys.exit(f"appcast.py: {a.appcast} has no <channel>")
-    gone = [el for el in channel.findall("item") if el.findtext(S + "version") == a.remove]
+    gone = [el for el in channel.findall("item") if item_version(el) == a.remove]
     if not gone:
         sys.exit(f"appcast.py: {a.remove} is not in {a.appcast}")
     for el in gone:
         channel.remove(el)
     write(tree, a.appcast)
     print(f"appcast: {a.remove} removed from {a.appcast}")
+
+
+def item_version(item):
+    """The version of an item: an element, or (feeds written by older Sparkle tools) an attribute of its enclosure."""
+    enclosure = item.find("enclosure")
+    return item.findtext(S + "version") or ("" if enclosure is None else enclosure.get(S + "version", ""))
+
+
+def version_key(item):
+    return [int(n) for n in re.findall(r"\d+", item_version(item))]
 
 
 def prune(a):
@@ -85,7 +95,7 @@ def prune(a):
     if channel is None:
         sys.exit(f"appcast.py: {a.appcast} has no <channel>")
     items = channel.findall("item")
-    ordered = sorted(items, key=lambda el: [int(n) for n in re.findall(r"\d+", el.findtext(S + "version") or "")], reverse=True)
+    ordered = sorted(items, key=version_key, reverse=True)
     gone = ordered[a.prune:]
     for el in gone:
         channel.remove(el)
@@ -189,7 +199,7 @@ def main(argv=None):
     # A re-publish of the same version keeps its first date: the feed says when it came out.
     pub_date = email.utils.formatdate(usegmt=True)
     for old in channel.findall("item"):
-        if old.findtext(S + "version") == a.version:
+        if item_version(old) == a.version:
             pub_date = old.findtext("pubDate") or pub_date
             channel.remove(old)
 
@@ -219,9 +229,6 @@ def main(argv=None):
     })
 
     # Highest version first (a hotfix of an older line goes below the newer ones), so --keep drops the oldest.
-    def version_key(el):
-        return [int(n) for n in re.findall(r"\d+", el.findtext(S + "version") or "")]
-
     first = next((i for i, el in enumerate(channel) if el.tag == "item"), len(channel))
     items = channel.findall("item")
     for old in items:

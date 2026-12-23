@@ -496,6 +496,28 @@ case "$(cat "$tmp/ac.xml")" in *"<sparkle:version>1.2.3<"*) fail "appcast: the r
 contains "appcast: the channel itself stays" "$(cat "$tmp/ac.xml")" "<title>Deploy Center</title>"
 rm -f "$tmp/ac.xml"
 
+# appcast.py on a feed as Sparkle's own tools wrote it: CDATA notes, a channel, delta enclosures, and the version as an
+# attribute of the enclosure (older generate_appcast). Nothing is lost, and those versions count like the others.
+cat > "$tmp/ac.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><title>Deploy Center</title>
+<item><title>1.2.3</title><description><![CDATA[<p>Old & <b>bold</b></p>]]></description>
+<enclosure url="https://example.com/a.zip" sparkle:version="1.2.3" length="1" type="application/octet-stream"/></item>
+<item><title>1.1.0</title><sparkle:version>1.1.0</sparkle:version><sparkle:channel>beta</sparkle:channel><description><![CDATA[<p>a < b</p>]]></description>
+<enclosure url="https://example.com/b.zip" length="1" type="application/octet-stream"/>
+<sparkle:deltas><enclosure url="https://example.com/d.delta" sparkle:deltaFrom="1.0.0" length="1" type="application/octet-stream"/></sparkle:deltas></item>
+<item><title>1.0.0</title><enclosure url="https://example.com/c.zip" sparkle:version="1.0.0" length="1" type="application/octet-stream"/></item>
+</channel></rss>
+XML
+out="$(acast)"; expect "appcast: adds to a feed from Sparkle's tools" "$?" 0
+feed="$(cat "$tmp/ac.xml")"
+expect "appcast: an item with the version on its enclosure is replaced, not doubled" "$(grep -c '<title>1.2.3</title>' <<<"$feed") $(grep -c '<sparkle:version>1.2.3<' <<<"$feed")" "0 1"
+contains "appcast: CDATA notes keep their text" "$feed" "&lt;p&gt;a &lt; b&lt;/p&gt;"
+contains "appcast: the channel of an old item stays" "$feed" "<sparkle:channel>beta</sparkle:channel>"
+contains "appcast: delta enclosures stay" "$feed" "https://example.com/d.delta"
+out="$(python3 -I scripts/appcast.py --appcast "$tmp/ac.xml" --prune 2 2>&1)"; expect "appcast: --prune on that feed" "$?" 0
+expect "appcast: --prune drops the oldest there too" "$(grep -c 'c.zip' "$tmp/ac.xml") $(grep -c 'd.delta' "$tmp/ac.xml")" "0 1"
+
 # appcast.py --prune N and --short-notes: a feed that does not grow, notes that are the Highlights and a link.
 rm -f "$tmp/ac.xml"
 for v in 1.2.1 1.2.2 1.2.3 1.10.0; do python3 -I scripts/appcast.py --appcast "$tmp/ac.xml" --version "$v" --url "https://example.com/rel.zip" --length "$(wc -c < "$tmp/rel.zip" | tr -d ' ')" --signature "$sig" --notes "$tmp/notes.md" >/dev/null 2>&1; done
