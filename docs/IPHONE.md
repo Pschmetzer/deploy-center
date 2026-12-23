@@ -97,6 +97,10 @@ rollback question. **I am on call** in Settings lets production failures through
   lock screen and the Action button: what waits, "Failed deploys", "Project state" for one project you choose, and "Refresh now". Widgets
   hold no keys. A waiting project in the widget has a deploy button that only opens the app's question for it; the
   deploy starts after a tap there and Face ID.
+- **Approvals.** The seal button above the list shows the open pull requests of your projects that ask you, by name or
+  through a GitHub team (the token needs `read:org` for teams), each with its change class (emergency, normal or
+  standard, from its title and files). "Only my clients and teams" keeps team requests and the clients you pick. A tap
+  opens the pull request on GitHub; nothing is approved in the app. The small "Approvals" widget shows their number.
 - **Siri and Shortcuts.** "What waits in Deploy Center", "Failed deploys in Deploy Center" and "Live today in Deploy
   Center" answer from the last saved state, with its age. There is no deploy by voice.
 - **Shortcut ideas.** In the Shortcuts app the actions of Deploy Center are "What waits to deploy", "Failed deploys",

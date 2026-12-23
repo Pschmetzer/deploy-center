@@ -62,6 +62,8 @@ nur nach einem Tipp und Face ID (oder dem Gerätecode); `ios/Tests/check-securit
 | `PATCH` | api.render.com | `/services/{}` | Auto-Deploy aus- oder einschalten | Tipp und Face ID |
 | `GET` | api.github.com | `/user` | wem das Token gehört | - |
 | `GET` | api.github.com | `/rate_limit` | wie viel vom Stundenlimit übrig ist | - |
+| `GET` | api.github.com | `/user/teams` | deine Teams, für die Freigabe-Liste | - |
+| `GET` | api.github.com | `/repos/{}/pulls/{}/files` | die Dateien eines Pull Requests, der auf dich wartet, für seine Änderungsklasse | - |
 | `GET` | api.github.com | `/user/orgs` | die Organisationen, die das Token sieht, um die zu nennen, die ein Repository braucht | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}` | der neueste Commit des Branches | - |
 | `GET` | api.github.com | `/repos/{}/compare/{}...{}` | die Commits, die seit dem Live-Stand warten | - |
@@ -104,6 +106,8 @@ Wie die App mit ihnen spricht:
 | Letzte Projektliste für einen Start ohne Netz | `last-projects.json` (Application Support) | bis zur ersten Entsperrung, nicht im Backup | bei jedem Abruf ersetzt; „Alle Schlüssel entfernen“ |
 | Letztes fehlgeschlagenes Build-Log von bis zu 8 Projekten, maskiert | `failed-logs.json` (Application Support) | bis zur ersten Entsperrung, nicht im Backup | ältestes fällt weg; „Alle Schlüssel entfernen“ |
 | Stand für die Widgets | `snapshot.json` (App Group) | bis zur ersten Entsperrung, nicht im Backup | bei jedem Abruf ersetzt |
+| Zahl der Pull Requests, die auf deine Freigabe warten, und wann sie gelesen wurde (keine Namen) | `approvals.json` (App Group) | bis zur ersten Entsperrung | beim nächsten Lesen ersetzt; ohne GitHub-Token; „Alle Schlüssel entfernen“ |
+| Freigabe-Liste: der Filter „nur meine“ und die gewählten Kunden | `approvalsOnlyMine`, `approvalsMyClients` | App-Einstellungen | durch dich; „Alle Schlüssel entfernen“ |
 | Deploy-Verlauf (Metadaten, kein Log-Text), bis zu 40 Projekte | `historyCache.v1` | App-Einstellungen | ältestes fällt weg; nach 30 Tagen (7/30/90 in den Einstellungen, MDM retentionDays); „Alle Schlüssel entfernen“ |
 | Namen der Umgebungsvariablen je Projekt (nie ein Wert), für offline | `envNameCache.v1` | App-Einstellungen | ersetzt beim nächsten Lesen; „Alle Schlüssel entfernen“ |
 | Profilpunkte je Projekt und Monat (nur Zahlen), höchstens 24 Monate | `profileHistory` | App-Einstellungen | älteste Monate fallen weg; „Alle Schlüssel entfernen“ |
@@ -134,8 +138,8 @@ Caches, den Widget-Stand, die Mitteilungen und die Notizen. Einstellungen bleibe
 (lesbar nach der ersten Entsperrung seit dem Start des iPhones). `scripts/check-device-data.py` prüft, dass jeder
 Schlüssel und jede Datei aus dem Code eine Zeile dieser Tabelle hat.
 
-Was in der App Group liegt: nur `snapshot.json` (Projektnamen, Zustände, die nächsten Schritte einiger Builds) und der
-Filter der Widgets. Widgets und Live Activities lesen ihn; sie haben keine Schlüssel und stellen keine Anfragen.
+Was in der App Group liegt: nur `snapshot.json` (Projektnamen, Zustände, die nächsten Schritte einiger Builds),
+`approvals.json` (eine Zahl und ihre Zeit) und der Filter der Widgets. Widgets und Live Activities lesen ihn; sie haben keine Schlüssel und stellen keine Anfragen.
 
 ### Backups und ein neues iPhone
 

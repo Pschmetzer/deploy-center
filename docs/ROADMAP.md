@@ -2087,7 +2087,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Knopf „Freigabe anfragen“ öffnet den PR in GitHub (kein Schreiben aus der App). (`ProjectDetail.swift`)
 - Freigabe-Status je Projekt in der Zeile (Schloss mit 1/2). (`ProjectRow.swift`)
 - Mitteilung „Deine Freigabe wird gebraucht“ (Login ist angefragter Reviewer). (`ClientGitHub.swift`)
-- Liste „Wartet auf meine Freigabe“ als eigene Ansicht. (`ApprovalsView`)
+- Liste „Wartet auf meine Freigabe“ als eigene Ansicht. (`ApprovalsView`) Status: PR (`ApprovalInboxView`, Grundlage der Punkte zur Freigabe-Liste)
 - Freigeben aus der App: PR-Review „APPROVE“ schreiben (nur mit ausdrücklichem Tipp + Face ID, Token braucht Schreibrecht). (`ClientGitHub.swift`)
 - Freigabe nur mit gesehenem Diff-Überblick (Dateizahl, Risiko) vor dem Knopf. (`Asks.swift`)
 - Ablauf der Freigabe im Detail („gilt noch 5 h“). (`ProjectDetail.swift`)
@@ -2361,10 +2361,10 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - (hängt an der Debug-Ansicht (1436); `Policy.describe` liegt bereit) Debug-Text teilbar (ohne Namen). (`Policy.swift`)
 - (hängt an der Debug-Ansicht (1436)) Entwickler-Schalter per MDM gesperrt. (`ManagedConfig.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Sortierung `TeamDaily.sorted`) Freigabe-Liste sortiert nach Alter und Risiko. (`ApprovalsView`)
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Liste zeigt Change-Klasse.
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Liste filtert „nur meine Kunden/Teams“.
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Liste zeigt Change-Klasse. Status: PR (aus den Dateien des Pull Requests nach den Regeln von `lib/risk.sh`) [dc-task:0621538886]
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Liste filtert „nur meine Kunden/Teams“. Status: PR (Anfragen über eigene GitHub-Teams und selbst gewählte Kunden) [dc-task:1373665836]
 - (PhoneStoreNotes nur mit Xcode testbar) Freigabe-Zähler als Badge (Option statt Fehler-Zähler). (`PhoneStoreNotes.swift`) Status: PR (vierte Wahl „Offene Freigaben“ beim Kennzeichen; das iPhone zählt selbst über das Deploy-Tor) [dc-task:3132767736]
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Widget (klein): Zahl offener Anfragen an mich. (`widgets/`)
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Widget (klein): Zahl offener Anfragen an mich. (`widgets/`) Status: PR (`ApprovalsWidget`) [dc-task:0577564303]
 - Freigabe aus Widget? ⏭ Schreib-Aktion nur in der App mit Face ID.
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Kurzbefehl „Meine Freigaben“ (Liste als Text). (`Intents.swift`)
 - Audit-Ansicht „Heute“ als Standard. (`AuditLogView`) Status: PR (noch nicht in Xcode gebaut) [dc-task:4189762942]
