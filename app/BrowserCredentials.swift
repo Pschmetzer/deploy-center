@@ -16,6 +16,8 @@ struct SavedLogin: Identifiable, Hashable, Sendable {
     let host: String
     let user: String
     var id: String { host + "\n" + user }
+    /// Stands in for the user name on a site that asks for a password alone. Shown in lists, never typed into a page.
+    static let passwordOnly = "(password only)"
 }
 
 enum BrowserCredentials {
@@ -49,7 +51,7 @@ enum BrowserCredentials {
     struct Row: Equatable { let host: String; let user: String; let password: String }
 
     /// Rows of an exported password CSV (Chrome: name,url,username,password,note; Passwords app: Title,URL,Username,Password,…).
-    /// Needs the columns url, username and password; rows without a usable host, user or password are skipped.
+    /// Needs the columns url, username and password; rows without a usable host or password are skipped.
     static func parseCSV(_ text: String) -> [Row] {
         let table = records(text)
         guard let head = table.first else { return [] }
@@ -57,8 +59,8 @@ enum BrowserCredentials {
         guard let u = names.firstIndex(of: "url"), let n = names.firstIndex(of: "username"), let p = names.firstIndex(of: "password") else { return [] }
         var rows: [Row] = []
         for r in table.dropFirst() where r.count > max(u, n, p) {
-            guard let h = host(r[u]), !r[n].isEmpty, !r[p].isEmpty else { continue }
-            rows.append(Row(host: h, user: r[n], password: r[p]))
+            guard let h = host(r[u]), !r[p].isEmpty else { continue }
+            rows.append(Row(host: h, user: r[n].isEmpty ? SavedLogin.passwordOnly : r[n], password: r[p]))
         }
         return rows
     }
@@ -89,7 +91,7 @@ enum BrowserCredentials {
     /// The script that fills the login form of the main frame. Values travel as one JSON array, never glued into code.
     /// It refuses on its own when the page's host is not `host`; it never submits.
     static func fillScript(host: String, user: String, password: String) -> String? {
-        guard let data = try? JSONSerialization.data(withJSONObject: [host, user, password]),
+        guard let data = try? JSONSerialization.data(withJSONObject: [host, user == SavedLogin.passwordOnly ? "" : user, password]),
               let json = String(data: data, encoding: .utf8) else { return nil }
         return """
         (function(a){var host=a[0],user=a[1],pass=a[2];

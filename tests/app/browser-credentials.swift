@@ -25,9 +25,11 @@ func suite_browser_credentials() {
 
     let csv = "name,url,username,password,note\r\nShop,https://shop.example.com/login,ann@example.com,\"pa,ss\"\"word\",\r\nBad,android://x,u,p,\r\nEmpty,https://a.example.com,,pw,\r\nTwo,example.org,bob,\"line1\nline2\",n\r\n"
     let rows = BrowserCredentials.parseCSV(csv)
-    expect("csv: rows kept", rows.map(\.host), ["shop.example.com", "example.org"])
+    expect("csv: rows kept", rows.map(\.host), ["shop.example.com", "a.example.com", "example.org"])
+    expect("csv: a password without a user name is kept", rows[1].user, SavedLogin.passwordOnly)
+    expect("fill: the stand-in is never typed", BrowserCredentials.fillScript(host: "a.example.com", user: SavedLogin.passwordOnly, password: "p")!.contains(SavedLogin.passwordOnly), false)
     expect("csv: quoted comma and quote", rows[0].password, "pa,ss\"word")
-    expect("csv: line break in quotes", rows[1].password, "line1\nline2")
+    expect("csv: line break in quotes", rows[2].password, "line1\nline2")
     expect("csv: Passwords app header", BrowserCredentials.parseCSV("Title,URL,Username,Password,Notes,OTPAuth\nA,https://x.example.com,u,p,,\n").count, 1)
     expect("csv: missing columns give nothing", BrowserCredentials.parseCSV("a,b\n1,2\n").count, 0)
 

@@ -249,7 +249,7 @@ struct SessionAskForm: View {
                 Picker(L("Login", "Zugang"), selection: $login) { ForEach(ask.logins) { Text(Demo.mask($0.user)).tag(Optional($0)) } }
             }
             if isStore {
-                TextField(L("User name or email", "Benutzername oder E-Mail"), text: $user).textFieldStyle(.roundedBorder)
+                TextField(L("User name or email (empty: the site asks for a password alone)", "Benutzername oder E-Mail (leer: die Seite fragt nur nach einem Passwort)"), text: $user).textFieldStyle(.roundedBorder)
                 SecureField(L("Password", "Passwort"), text: $password).textFieldStyle(.roundedBorder)
                 Toggle(L("Sign in here by itself from now on; sessions may work here without asking", "Hier künftig selbst anmelden; Sessions dürfen hier ohne Rückfrage arbeiten"), isOn: $automatic)
             }
@@ -258,7 +258,7 @@ struct SessionAskForm: View {
                 Spacer()
                 Button(ask.kind == .store(proposed: true) ? L("Discard", "Verwerfen") : L("Deny", "Ablehnen")) { SessionAsks.shared.answer(ask.id, .no) }.keyboardShortcut(.cancelAction)
                 if isStore {
-                    Button(L("Store login", "Zugang hinterlegen")) { Task { await store() } }.disabled(user.isEmpty || password.isEmpty)
+                    Button(L("Store login", "Zugang hinterlegen")) { Task { await store() } }.disabled(password.isEmpty)
                 } else {
                     Button(ask.kind == .signIn ? L("Fill in", "Ausfüllen") : L("Allow", "Erlauben")) { SessionAsks.shared.answer(ask.id, .yes(login)) }
                 }
@@ -273,7 +273,7 @@ struct SessionAskForm: View {
     }
 
     private func store() async {
-        let new = SavedLogin(host: ask.host, user: user), logins = BrowserLogins.store
+        let new = SavedLogin(host: ask.host, user: user.isEmpty ? SavedLogin.passwordOnly : user), logins = BrowserLogins.store
         error = logins.save(host: new.host, user: new.user, password: password)
         guard error == nil else { return }
         password = ""
