@@ -558,6 +558,12 @@ struct ProjectDetail: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Demo.mask(item.name)).font(.title3.weight(.semibold))
                     Text(demoMode ? item.platform.rawValue : item.detail).font(.caption).foregroundStyle(.secondary)
+                    if let b = store.budgetLight(item) {
+                        HStack(spacing: 4) {
+                            BudgetLightMark(light: b.light, budget: b.budget)
+                            Text(L("Budget \(uiMoney(b.budget)) a month", "Budget \(uiMoney(b.budget)) im Monat")).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
                 }
                 if item.state.isActive { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Spacer()
