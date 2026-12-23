@@ -141,15 +141,25 @@ struct GitHub {
         return nil
     }
 
-    /// The open critical and high Dependabot alerts and the open code scanning alerts, counted (never their content).
-    /// One page of Dependabot's is enough to know whether there are any. nil: not known (no token, no right to read
-    /// them, alerts off, no answer).
+    /// The open critical and high Dependabot alerts and the open secret and code scanning alerts, counted (never their
+    /// content). One page of Dependabot's is enough to know whether there are any. nil: not known (no token, no right
+    /// to read them, alerts off, no answer), unless an open secret was found: that counts without Dependabot too.
     func alerts(repo: String) async -> SupplyChain.Alerts? {
-        guard !http.token.isEmpty, RateGate.until == nil,
-              let list = try? await http.get("/repos/\(repo)/dependabot/alerts?state=open&severity=critical,high&per_page=100") as? [JSON] else { return nil }
-        var alerts = SupplyChain.count(dependabot: list)
+        guard !http.token.isEmpty, RateGate.until == nil else { return nil }
+        let list = try? await http.get("/repos/\(repo)/dependabot/alerts?state=open&severity=critical,high&per_page=100") as? [JSON]
+        let secrets = await secretCount(repo: repo)
+        guard list != nil || (secrets ?? 0) > 0 else { return nil }
+        var alerts = SupplyChain.count(dependabot: list ?? [])
+        alerts.secrets = secrets
         alerts.code = await counted { try await http.get("/repos/\(repo)/code-scanning/alerts?state=open&per_page=100&page=\($0)") }
         return alerts
+    }
+
+    /// Only the number: GitHub is asked to leave the secrets out (`hide_secret`), and the answer is not kept for ETags.
+    private func secretCount(repo: String) async -> Int? {
+        var http = self.http
+        http.conditional = false
+        return await counted { try await http.get("/repos/\(repo)/secret-scanning/alerts?state=open&hide_secret=true&per_page=100&page=\($0)") }
     }
 
     /// How many entries a list has over its pages of 100, at most ten of them. nil: a page could not be read

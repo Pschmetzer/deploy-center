@@ -896,6 +896,10 @@ let alertsNoToken = await GitHub(token: nil, session: Stub.session).alerts(repo:
 check(alertsRead?.high == 1 && alertsRead?.vulnerable == true, "alerts: counted")
 check(alertsLocked == nil && alertsNoToken == nil, "alerts: not known without the right or a token")
 runHeadlineAndAlertTests()
+// Secret scanning: only a number, and it counts even where Dependabot cannot be read.
+Stub.routes["/repos/o/locked/secret-scanning/alerts?state=open&hide_secret=true&per_page=100&page=1"] = (200, [:], #"[{"number":1}]"#)
+let secretOnly = await GitHub(token: "t", session: Stub.session).alerts(repo: "o/locked")
+check(secretOnly?.secrets == 1 && secretOnly?.vulnerable == true && secretOnly?.code == nil && alertsRead?.secrets == nil, "secret scanning: counted, else not known")
 // Code scanning: every page counted; scanning not set up is "not known", never zero.
 let codePage = "[" + Array(repeating: "{}", count: 100).joined(separator: ",") + "]"
 Stub.routes["/repos/o/r/code-scanning/alerts?state=open&per_page=100&page=1"] = (200, [:], codePage)
