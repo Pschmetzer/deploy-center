@@ -149,6 +149,34 @@ struct GitHub {
         return SupplyChain.count(dependabot: list)
     }
 
+    /// Whether the release files built from a commit are attested (`SupplyChain.attested`). GitHub looks attestations up
+    /// by a file's digest, and the hosts name none for their builds: so the files of the releases tagged at that commit
+    /// are asked. nil: no token, or no such file, so there is nothing to say.
+    func attested(repo: String, sha: String) async -> SupplyChain.Attested? {
+        guard !http.token.isEmpty, RateGate.until == nil,
+              let tags = try? await http.get("/repos/\(repo)/tags?per_page=100") as? [JSON] else { return nil }
+        var digests: [String] = []
+        for tag in tags.filter({ $0.str("commit.sha") == sha }).compactMap({ $0.str("name") }).prefix(3) {
+            let name = tag.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? tag
+            let release = try? await http.get("/repos/\(repo)/releases/tags/\(name)") as? JSON
+            digests += SupplyChain.buildDigests(release?["assets"] as? [JSON] ?? [])
+        }
+        guard !digests.isEmpty else { return nil }
+        var found: [SupplyChain.Attested] = []
+        for digest in digests.prefix(10) {
+            do {
+                let json = try await http.send("GET", "/repos/\(repo)/attestations/\(digest)").json
+                found.append(SupplyChain.attested(status: 200, body: try? JSONSerialization.data(withJSONObject: json)))
+            } catch {
+                RateGate.note(error)
+                found.append(SupplyChain.attested(status: (error as? APIError)?.status, body: nil))
+            }
+        }
+        // More files than are asked: the ones left out are not known.
+        if digests.count > 10 { found.append(.unknown) }
+        return SupplyChain.combined(found)
+    }
+
     /// The open pull requests against the deployed branch, newest first. With a token, the checks of the first ten.
     func openPulls(repo: String, branch: String) async throws -> [OpenPull] {
         let list = (try await http.get("/repos/\(repo)/pulls?state=open&per_page=50&base=\(Self.queryValue(branch))") as? [JSON]) ?? []

@@ -25,6 +25,12 @@ extension PhoneStore {
             alertsByRepo[repo] = (a, Date())
         }
     }
+    /// Whether the live build's release files are attested, for the detail. nil: nothing to say (also in the demo and
+    /// for a repository the MDM does not allow).
+    func attested(_ p: PhoneProject) async -> SupplyChain.Attested? {
+        guard !demo, !p.foreignRepo, let repo = p.repo, let sha = p.liveSha, ManagedConfig.current.repoAllowed(repo) else { return nil }
+        return await GitHub(token: token(.github)).attested(repo: repo, sha: sha)
+    }
     /// The links of the project's deploy-center.json (runbook, monitoring, incident tool, contact), checked against the MDM's
     /// allowedLinkHosts. Read once per repo and app run; nil without a repo or a file.
     func teamLinks(_ p: PhoneProject) async -> (links: TeamLinks.Links, file: TeamLinks.File)? {
