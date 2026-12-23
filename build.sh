@@ -480,12 +480,13 @@ fi
 if [ "$install" = 1 ]; then
   dest="$HOME/Applications/Deploy Center.app"
   was_running=0
-  # By its name: -f also finds every shell whose command line only mentions the path.
-  if pgrep -xq DeployCenter; then
+  # The installed app only: a shell whose command line mentions the path is not it, nor the iPhone app in the Simulator.
+  running() { pgrep -fq "^$dest/Contents/MacOS/DeployCenter"; }
+  if running; then
     was_running=1
     osascript -e 'tell application id "app.deploycenter.mac" to quit' >/dev/null 2>&1 || true
-    for _ in $(seq 1 120); do pgrep -xq DeployCenter || break; sleep 0.5; done
-    pgrep -xq DeployCenter && die "Deploy Center is still running; quit it and run again"
+    for _ in $(seq 1 20); do running || break; sleep 0.5; done
+    running && die "Deploy Center is still running; quit it and run again"
   fi
   mkdir -p "$HOME/Applications"
   # Copied next to it first, then swapped: a copy that fails (disk full, rights) leaves the old app.
