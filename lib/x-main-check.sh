@@ -99,7 +99,7 @@ x_main_check_main() {
   names="$(jq -r '(.repos // {}) | keys[]' "$cf" 2>/dev/null)"
   [ -n "$names" ] || { echo "main-check: nothing configured. Put {\"repos\": {\"owner/name\": {\"dir\": \"/path/to/clone\", \"cmd\": \"./build.sh --typecheck\"}}} into $cf"; return 0; }
   if [ "$force" != 1 ]; then
-    level="$("$SELF" perf status --json 2>/dev/null | jq -r '.level // ""' 2>/dev/null)"
+    level="$({ "$SELF" perf status --json 2>/dev/null || true; } | jq -r '.level // ""' 2>/dev/null)" || level=""
     if [ "$level" != green ]; then echo "main-check: the Mac is not green (${level:-unknown}), nothing was checked. deploys main-check --force runs it anyway."; return 0; fi
   fi
   while IFS= read -r r; do
@@ -107,7 +107,7 @@ x_main_check_main() {
     if [ "${#repos[@]}" -gt 0 ]; then case " ${repos[*]} " in *" $r "*) ;; *) continue ;; esac; fi
     dir="$(jq -r --arg r "$r" '.repos[$r].dir // ""' "$cf")"; cmd="$(jq -r --arg r "$r" '.repos[$r].cmd // "./build.sh --typecheck"' "$cf")"
     [ -n "$dir" ] || { echo "main-check: $r has no dir in $cf" >&2; continue; }
-    entry="$(mc_check_one "$r" "$dir" "$cmd" "$force")"; rc=$?
+    rc=0; entry="$(mc_check_one "$r" "$dir" "$cmd" "$force")" || rc=$?   # 2 (already checked) must not end the run (set -e)
     [ "$rc" = 0 ] && [ -n "$entry" ] || continue
     prev_ok="$(jq -r --arg r "$r" '.[$r] | if . == null then "none" else "\(.ok)@\(.sha)" end' <<<"$(mc_state)")"
     mkdir -p "$CONFIG_DIR" && jq -c --arg r "$r" --argjson e "$entry" '. + {($r): $e}' <<<"$(mc_state)" | atomic_write "$(mc_file)"
