@@ -273,13 +273,19 @@ enum AuditLog {
         return c
     }
 
-    struct Row: Equatable { var at, event, result, platform, name, by, detail: String; var account = "" }
+    struct Row: Equatable {
+        var at, event, result, platform, name, by, detail: String
+        var account = ""
+        /// Shown on the entry's own screen only.
+        var sha = "", ticket = "", changeClass = "", teamFile = "", commitTitle = ""
+    }
 
     static func rows(_ text: String) -> [Row] {
         text.split(separator: "\n").compactMap { l in
             guard let o = (try? JSONSerialization.jsonObject(with: Data(l.utf8))) as? [String: Any] else { return nil }
             func s(_ k: String) -> String { o[k] as? String ?? "" }
-            return Row(at: s("at"), event: s("event"), result: s("result"), platform: s("platform"), name: s("name"), by: s("by"), detail: s("detail"), account: s("account"))
+            return Row(at: s("at"), event: s("event"), result: s("result"), platform: s("platform"), name: s("name"), by: s("by"), detail: s("detail"), account: s("account"),
+                       sha: s("sha"), ticket: s("ticket"), changeClass: s("changeClass"), teamFile: s("teamFile"), commitTitle: s("commitTitle"))
         }
     }
 

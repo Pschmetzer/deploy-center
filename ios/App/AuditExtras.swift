@@ -31,7 +31,7 @@ extension AuditLog {
         let entries: [Entry] = [
             Entry(at: now - 30 * h, event: .teamLoaded, platform: "GitHub", name: "", detail: "deploy-center.json from acme/platform-config at 3f2a9c1d4e5b", teamFile: "3f2a9c1d4e5b"),
             Entry(at: now - 26 * h, event: .deployStarted, platform: "Vercel", name: "shop-web", detail: "Started from the iPhone", by: "dev-one", sha: "9b1d2e4"),
-            Entry(at: now - 20 * h, event: .refused, platform: "Render", name: "shop-api", detail: "Waiting for approval: 0 of 1", by: "dev-two"),
+            Entry(at: now - 20 * h, event: .refused, platform: "Render", name: "shop-api", detail: "deploy refused: freeze.active, approval.missing; policy 3f2a9c1d4e5b", by: "dev-two"),
             Entry(at: now - 8 * h, event: .keyChecked, platform: "Vercel", name: "", detail: "Works, expires in 41 days"),
             Entry(at: now - 3 * h, event: .incidentStarted, platform: "Render", name: "shop-api", detail: "Checkout errors", by: "dev-one"),
             Entry(at: now - 2 * h, event: .rollbackStarted, platform: "Render", name: "shop-api", detail: "To 7c4e2a1", by: "dev-one", sha: "7c4e2a1"),
@@ -40,6 +40,15 @@ extension AuditLog {
         var t = ""
         for e in entries { if let n = appending(e, to: t) { t = n } }
         return t
+    }
+
+    /// What a refusal's detail says, as Policy.auditEntry writes it ("deploy refused: a.b, c.d; policy <hash>"): the codes
+    /// of its reasons and the policy version. nil for any other detail: it is then shown as written.
+    static func refusal(_ detail: String) -> (codes: [String], version: String)? {
+        guard let start = detail.range(of: " refused: "), !detail[..<start.lowerBound].contains(" "),
+              let end = detail.range(of: "; policy ", range: start.upperBound..<detail.endIndex) else { return nil }
+        let codes = detail[start.upperBound..<end.lowerBound].components(separatedBy: ", ").filter { !$0.isEmpty }
+        return codes.isEmpty ? nil : (codes, String(detail[end.upperBound...]))
     }
 
     /// Item 310: the line the check at start shows under "Limits and keys"; ok is false while a link does not match.

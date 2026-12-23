@@ -1,5 +1,6 @@
 // Deploy Center for iPhone — The audit log on screen: what was done on this phone, a section per day (as the history).
 // Read only: it starts nothing, changes nothing and sends nothing. The words and the grouping are in AuditExtras.swift.
+// A tap opens an entry with everything its line says; a refused one first folds out its reasons.
 
 import SwiftUI
 
@@ -11,6 +12,8 @@ struct AuditLogView: View {
     @State private var unreadable = false
     /// Opens on today; "All" shows the older days.
     @State private var todayOnly = true
+    /// The refused entries that are folded out.
+    @State private var open: Set<String> = []
 
     var body: some View {
         List {
@@ -33,7 +36,7 @@ struct AuditLogView: View {
                 }
                 ForEach(AuditLog.days(shown, calendar: .current), id: \.day) { d in
                     Section(header(d.day)) {
-                        ForEach(Array(d.rows.enumerated()), id: \.offset) { _, r in row(r) }
+                        ForEach(Array(d.rows.enumerated()), id: \.offset) { _, r in entry(r) }
                     }
                 }
             } else {
@@ -77,6 +80,18 @@ struct AuditLogView: View {
         return date
     }
 
+    @ViewBuilder private func entry(_ r: AuditLog.Row) -> some View {
+        if r.event == AuditLog.Event.refused.rawValue {
+            let key = r.at + r.name + r.detail
+            DisclosureGroup(isExpanded: Binding(get: { open.contains(key) }, set: { if $0 { open.insert(key) } else { open.remove(key) } })) {
+                AuditReasons(row: r)
+                NavigationLink(L("All details", "Alle Angaben")) { AuditEntryView(row: r) }
+            } label: { row(r) }
+        } else {
+            NavigationLink { AuditEntryView(row: r) } label: { row(r) }
+        }
+    }
+
     private func row(_ r: AuditLog.Row) -> some View {
         // With names hidden only what happened and on which host: project, login and detail can all name someone.
         let hidden = PhoneStore.hideNames
@@ -89,9 +104,84 @@ struct AuditLogView: View {
                 Text(time).font(.caption).foregroundStyle(.secondary)
             }
             if !place.isEmpty { Text(place).font(.subheadline).foregroundStyle(.secondary) }
-            if !hidden, !r.detail.isEmpty { Text(r.detail).font(.caption).foregroundStyle(.secondary) }
+            // A refusal's detail is codes: its reasons fold out in words instead.
+            if !hidden, !r.detail.isEmpty, AuditLog.refusal(r.detail) == nil { Text(r.detail).font(.caption).foregroundStyle(.secondary) }
             if !hidden, !r.by.isEmpty { Text(L("By \(r.by)", "Von \(r.by)")).font(.caption).foregroundStyle(.secondary) }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Why an entry was refused, in words: each reason with what to do. The texts are the policy's own and name nobody.
+private struct AuditReasons: View {
+    let row: AuditLog.Row
+
+    var body: some View {
+        if let refusal = AuditLog.refusal(row.detail) {
+            ForEach(Array(refusal.codes.enumerated()), id: \.offset) { _, code in
+                let known = Policy.code(code)
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: known?.text ?? code)
+                        if let todo = known?.todo { Text(verbatim: todo).font(.caption).foregroundStyle(.secondary) }
+                    }
+                } icon: {
+                    Image(systemName: "xmark.octagon.fill").foregroundStyle(Color.errorText).accessibilityHidden(true)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        } else {
+            // Another wording (an older line): as written, unless names are hidden.
+            Text(PhoneStore.hideNames || row.detail.isEmpty ? L("No reason noted", "Kein Grund vermerkt") : row.detail)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// One entry with everything its line says. Read only. With names hidden, whatever could name someone is left out.
+private struct AuditEntryView: View {
+    let row: AuditLog.Row
+
+    var body: some View {
+        let hidden = PhoneStore.hideNames
+        let refused = row.event == AuditLog.Event.refused.rawValue
+        let refusal = refused ? AuditLog.refusal(row.detail) : nil
+        let time = ISO8601DateFormatter().date(from: row.at)?
+            .formatted(Date.FormatStyle(date: .complete, time: .standard).locale(appLocale)) ?? row.at
+        List {
+            Section {
+                field(L("Time", "Zeit"), time)
+                field(L("Project", "Projekt"), hidden ? "" : row.name)
+                field(L("Host", "Anbieter"), row.platform)
+                field(L("By", "Wer"), hidden ? "" : row.by)
+                field(L("Account", "Konto"), hidden ? "" : row.account)
+            }
+            if refused {
+                Section(L("Why it was refused", "Warum abgelehnt")) { AuditReasons(row: row) }
+            }
+            Section {
+                field(L("Details", "Details"), hidden || refusal != nil ? "" : row.detail)
+                field(L("Commit", "Commit"), String(row.sha.prefix(12)))
+                field(L("Commit title", "Commit-Titel"), hidden ? "" : row.commitTitle)
+                field(L("Ticket", "Ticket"), hidden ? "" : row.ticket)
+                field(L("Change class", "Änderungsklasse"), row.changeClass)
+                field(L("Team file", "Teamdatei"), String(row.teamFile.prefix(12)))
+                field(L("Policy version", "Regelstand"), refusal?.version ?? "")
+                field(L("Event", "Ereignis"), row.event)
+            }
+        }
+        .navigationTitle(AuditLog.title(row.event))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// Label above value: long values and large text sizes wrap instead of squeezing each other. Empty: no row.
+    @ViewBuilder private func field(_ label: String, _ value: String) -> some View {
+        if !value.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label).font(.caption).foregroundStyle(.secondary)
+                Text(verbatim: value).textSelection(.enabled)
+            }
+            .accessibilityElement(children: .combine)
+        }
     }
 }
