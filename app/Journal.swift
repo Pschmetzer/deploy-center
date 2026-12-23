@@ -566,7 +566,7 @@ extension JournalEntry {
 
 /// What a journal row's menu can do beyond copying. Every action is optional: a closure that is nil
 /// leaves its entry out. Deploying and rolling back only ask for the usual confirmation (the store's
-/// `pendingDeploy` / `pendingRollback`); nothing starts from here.
+/// `pendingAskDeploy` / `pendingRollback`); nothing starts from here.
 struct JournalRowActions {
     var redeploy: ((JournalEntry) -> Void)?
     var rollback: ((JournalEntry) -> Void)?
@@ -579,13 +579,25 @@ struct JournalRowActions {
     enum Kind: String, Equatable { case redeploy, rollback, openURL, diff }
     struct Entry: Equatable { let kind: Kind; let title: String }
 
-    /// The menu lines for an entry, in order. Pure. A rollback is offered for deploys that went live
-    /// only, and a redeploy not for one that was skipped or cancelled.
-    func entries(for e: JournalEntry) -> [Entry] {
+    /// The entry each project serves now, by entry id: the newest of live, forced and rollback per project,
+    /// when that one is a deploy (after a rollback no older line is the current one). Pure.
+    static func serving(_ list: [JournalEntry]) -> Set<String> {
+        var newest: [String: JournalEntry] = [:]
+        for e in list where [.live, .forced, .rollback].contains(e.kind) {
+            let k = "\(e.platform.lowercased())/\(e.name)"
+            if let o = newest[k], o.at > e.at { continue }
+            newest[k] = e
+        }
+        return Set(newest.values.filter { $0.kind != .rollback }.map(\.id))
+    }
+
+    /// The menu lines for an entry, in order. Pure. A rollback always starts from what is live now, so it is
+    /// offered on that entry only (`serving`); a deploy not for one that was skipped or cancelled.
+    func entries(for e: JournalEntry, serving: Set<String>) -> [Entry] {
         var out: [Entry] = []
         let ran: Bool = [.live, .forced, .failed, .preview, .rollback].contains(e.kind)
-        if redeploy != nil, ran { out.append(Entry(kind: .redeploy, title: L("Deploy again …", "Erneut deployen …"))) }
-        if rollback != nil, e.kind == .live || e.kind == .forced { out.append(Entry(kind: .rollback, title: L("Roll back to before …", "Auf den Stand davor zurückrollen …"))) }
+        if redeploy != nil, ran { out.append(Entry(kind: .redeploy, title: L("Deploy the newest state …", "Neuesten Stand deployen …"))) }
+        if rollback != nil, serving.contains(e.id) { out.append(Entry(kind: .rollback, title: L("Roll back to before …", "Auf den Stand davor zurückrollen …"))) }
         if url?(e) != nil { out.append(Entry(kind: .openURL, title: L("Open the site", "Seite öffnen"))) }
         if diff?(e) != nil { out.append(Entry(kind: .diff, title: L("Show the changes on GitHub", "Änderungen auf GitHub zeigen"))) }
         return out
@@ -606,7 +618,7 @@ struct JournalRowActions {
             store.items.values.flatMap { $0 }.first { $0.platform.cli == e.platform.lowercased() && $0.name == e.name }
         }
         var a = JournalRowActions()
-        a.redeploy = { e in if let i = item(e), i.deployable, !i.state.isActive { store.pendingDeploy = i } }
+        a.redeploy = { e in if let i = item(e), ListKeys.canDeploy(i, observer: store.observer) { store.pendingAskDeploy = i } }
         a.rollback = { e in if let i = item(e), i.deployable { store.pendingRollback = Store.key(i) } }
         a.url = { e in
             guard let i = item(e), let d = i.domain ?? i.link, let u = URL(string: d.contains("://") ? d : "https://" + d), u.scheme == "https" || u.scheme == "http" else { return nil }
@@ -634,6 +646,8 @@ struct JournalView: View {
     @State private var failed: [String: (failed: Int, total: Int)] = [:]
     /// How often a project failed with the same cause, by entry id (JournalStats.recurrences).
     @State private var repeats: [String: Int] = [:]
+    /// The entries a rollback is offered on (JournalRowActions.serving).
+    @State private var serving: Set<String> = []
     @State private var search = ""
     @State private var kind: JournalEntry.Kind?
     @State private var limit = 200
@@ -816,7 +830,7 @@ struct JournalView: View {
                 Text(uiTime(e.at)).font(.caption).foregroundStyle(.secondary)
                 Menu { rowMenu(e) } label: { Image(systemName: "ellipsis.circle") }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                    .help(L("Comment, copy, deploy again …", "Kommentieren, kopieren, erneut deployen …"))
+                    .help(L("Comment, copy, deploy …", "Kommentieren, kopieren, deployen …"))
                     .accessibilityLabel(L("Actions for \(Demo.mask(e.name))", "Aktionen für \(Demo.mask(e.name))"))
             }
             if let detail, !detail.isEmpty {
@@ -856,11 +870,18 @@ struct JournalView: View {
             noteText = e.note ?? ""; noteFor = e
         }
         Button(L("Copy as Markdown", "Als Markdown kopieren")) { copy(JournalStats.markdown([e], mask: Demo.mask, scrub: scrub)) }
-        let more = JournalRowActions.shared.entries(for: e)
+        let more = JournalRowActions.shared.entries(for: e, serving: serving)
         if !more.isEmpty {
             Divider()
-            ForEach(more, id: \.kind) { m in Button(m.title) { JournalRowActions.shared.run(m.kind, e) } }
+            ForEach(more, id: \.kind) { m in Button(m.title) { run(m.kind, e) } }
         }
+    }
+
+    /// The question comes from the window behind and cannot show over the open history: it closes first.
+    private func run(_ k: JournalRowActions.Kind, _ e: JournalEntry) {
+        guard k == .redeploy || k == .rollback else { JournalRowActions.shared.run(k, e); return }
+        dismiss()
+        Task { try? await Task.sleep(nanoseconds: 350_000_000); JournalRowActions.shared.run(k, e) }
     }
 
     private func copy(_ s: String) { Pasteboard.copy(s) }
@@ -870,12 +891,12 @@ struct JournalView: View {
         let read = reads, n = limit
         Task {
             // Off the main thread: with the archives this is every deploy ever.
-            let (list, table, again) = await Task.detached(priority: .userInitiated) {
+            let (list, table, again, now) = await Task.detached(priority: .userInitiated) {
                 let list = Journal.load(limit: n)
-                return (list, Journal.failureTable(list), JournalStats.recurrences(list))
+                return (list, Journal.failureTable(list), JournalStats.recurrences(list), JournalRowActions.serving(list))
             }.value
             guard read == reads else { return }
-            entries = list; failed = table; repeats = again; names = Self.makeNames(list); reading = false
+            entries = list; failed = table; repeats = again; serving = now; names = Self.makeNames(list); reading = false
         }
     }
 
