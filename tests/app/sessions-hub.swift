@@ -1,6 +1,6 @@
 // App tests: the window with all sessions (app/SessionsHub.swift). Called from tests/app/main.swift.
 
-import Foundation
+import SwiftUI
 
 @MainActor func suite_sessions_hub() {
     var d = HubDraft(text: " --help me \n", folder: "/tmp", place: .worktree, account: "default", model: "opus", effort: "high", mode: "plan")
@@ -31,4 +31,12 @@ import Foundation
     expect("hub next account, folder not trusted", HubText.refused("Workspace not trusted. Run `claude` once"), true)
     expect("hub no next account after a timeout", HubText.refused("Error: timed out"), false)
     expect("hub refusal is old", HubText.full(running: nil, limit: nil, refusedAt: 100, now: 3000), false)
+
+    let drafts = HubDrafts()
+    drafts.text("a").wrappedValue = "long task"
+    expect("hub draft stays with its session", drafts.text("a").wrappedValue + "|" + drafts.text("b").wrappedValue, "long task|")
+    drafts.sent("older text", from: "a")
+    expect("hub draft typed meanwhile is kept", drafts.text("a").wrappedValue, "long task")
+    drafts.sent("long task", from: "a")
+    expect("hub sent draft is emptied", drafts.text("a").wrappedValue, "")
 }

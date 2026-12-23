@@ -329,6 +329,18 @@ enum HubText {
     }
 }
 
+/// What was typed and not sent yet, per field: "" for a new session, else the session's id. A view goes as soon as
+/// another session is picked; the text must not go with it.
+@MainActor final class HubDrafts: ObservableObject {
+    static let shared = HubDrafts()
+    @Published private(set) var texts: [String: String] = [:]
+    func text(_ key: String) -> Binding<String> {
+        Binding(get: { self.texts[key] ?? "" }, set: { self.texts[key] = $0 })
+    }
+    /// After `text` was sent: empties its field, unless something else was typed meanwhile.
+    func sent(_ text: String, from key: String) { if texts[key] == text { texts[key] = nil } }
+}
+
 /// Speech to text while you talk. The microphone runs only between the two clicks.
 @MainActor final class Dictation: ObservableObject {
     @Published private(set) var listening = false
@@ -474,7 +486,7 @@ struct HubConversation: View {
     let s: HubSession
     @ObservedObject private var hub = SessionsHub.shared
     @State private var messages: [AgentMessage] = []
-    @State private var text = ""
+    @ObservedObject private var drafts = HubDrafts.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -505,9 +517,9 @@ struct HubConversation: View {
                            "Diese Sitzung ruht in einem anderen Programm; eine Nachricht liest sie erst, wenn sie dort weiterläuft."))
                         .font(.caption).foregroundStyle(.secondary).padding(6)
                 }
-                HubInput(text: $text, prompt: L("Message", "Nachricht")) {
-                    let t = text
-                    Task { if await hub.send(t, to: s), text == t { text = "" }; await reload() }
+                HubInput(text: drafts.text(s.id), prompt: L("Message", "Nachricht")) {
+                    let t = drafts.texts[s.id] ?? ""
+                    Task { if await hub.send(t, to: s) { drafts.sent(t, from: s.id) }; await reload() }
                 }
                 .padding(12)
             }
@@ -596,7 +608,7 @@ struct HubComposer: View {
     /// The id of the started local session, or nil when it runs in the cloud.
     var onStart: (String?) -> Void
     @ObservedObject private var hub = SessionsHub.shared
-    @State private var draft = HubDraft()
+    @ObservedObject private var drafts = HubDrafts.shared
     @AppStorage("hubFolder") private var folder = ""
     @AppStorage("hubPlace") private var place = HubDraft.Place.local.rawValue
     @AppStorage("hubAccount") private var account = ""
@@ -614,7 +626,7 @@ struct HubComposer: View {
         VStack(alignment: .leading, spacing: 12) {
             Spacer()
             Text(L("What should be done?", "Was soll erledigt werden?")).font(.title2)
-            HubInput(text: $draft.text, prompt: L("Describe the task", "Beschreibe die Aufgabe")) { start() }
+            HubInput(text: drafts.text(""), prompt: L("Describe the task", "Beschreibe die Aufgabe")) { start() }
             // Two rows: in one they were wider than the window and cut off both sides.
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 10) {
@@ -657,7 +669,7 @@ struct HubComposer: View {
     }
 
     private var current: HubDraft {
-        HubDraft(text: draft.text, folder: folder, place: HubDraft.Place(rawValue: place) ?? .local, account: account, model: model, effort: effort, mode: mode)
+        HubDraft(text: drafts.texts[""] ?? "", folder: folder, place: HubDraft.Place(rawValue: place) ?? .local, account: account, model: model, effort: effort, mode: mode)
     }
 
     private func choose() {
@@ -672,7 +684,7 @@ struct HubComposer: View {
         let d = current, before = Set(hub.local.map(\.id))
         Task {
             guard await hub.start(d) else { return }
-            draft.text = ""
+            drafts.sent(d.text, from: "")
             onStart(hub.local.first { !before.contains($0.id) && $0.job != nil }?.id)
         }
     }
