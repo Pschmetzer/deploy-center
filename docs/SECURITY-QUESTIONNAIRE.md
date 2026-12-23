@@ -52,7 +52,7 @@ hold the details. Deploy Center is open source (MIT), so every answer can be che
 
 No third-party libraries, no Swift packages, no CocoaPods or Carthage. The app and its widgets link only Apple's
 frameworks: `ActivityKit`, `AppIntents`, `AVFoundation` (camera for the QR code), `BackgroundTasks`, `CFNetwork` (only whether a proxy is set, for the diagnosis), `Charts` (draws the deploy history chart), `CoreImage` (draws a QR code), `CoreSpotlight`,
-`CoreTransferable` (shares a log as a file), `CryptoKit`, `Foundation`, `GameController` (is a hardware keyboard connected), `LocalAuthentication` (Face ID), `Network` (network
+`Combine` (observes changes in the groups column), `CoreTransferable` (shares a log as a file), `CryptoKit`, `Foundation`, `GameController` (is a hardware keyboard connected), `LocalAuthentication` (Face ID), `Network` (network
 state), `os` (logging without secrets), `SafariServices` (opens a preview inside the app), `Security` (keychain), `SwiftUI`, `TipKit`, `UIKit`, `UniformTypeIdentifiers`,
 `UserNotifications`, `WidgetKit`. `ios/Tests/check-deps.py` holds this list and the code together.
 
