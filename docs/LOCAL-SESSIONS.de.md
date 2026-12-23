@@ -152,7 +152,7 @@ Seitenleiste ist nicht Sache des Beendens. Keine Automatik, kein Timer.
 #### Archivieren (Warteschlange, dann die Claude-App)
 
 Deploy Center schreibt nicht in die Dateien der Claude-App. Die Kapsel
-„Claude: N fertig zum Archivieren“ im Hauptfenster (und `deploys desktop-sessions archive <local_id…>|--finished`, MCP
+„Claude: N fertig“ im Hauptfenster (und `deploys desktop-sessions archive <local_id…>|--finished`, MCP
 `deploys_desktop_archive`) schreibt nur eine Warteschlange (`archive-queue.json` im Konfigurationsordner), nur für
 fertige Sitzungen (nie laufend, wartend, angepinnt, stehen geblieben oder mit offenem PR). `archive --prompt` gibt den
 Prompt aus (nur Ids, höchstens 20), der die vorgemerkten Sitzungen des angemeldeten Kontos mit dem eigenen Werkzeug der

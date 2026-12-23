@@ -8,7 +8,7 @@
 import SwiftUI
 import AppKit
 
-/// "Claude: 4 done, ready to archive", next to "Mac: room to spare". Hidden at 0.
+/// "Claude: 4 done", next to "Mac: room to spare". Hidden at 0.
 struct DesktopSessionsPill: View {
     @ObservedObject var mon = DesktopSessionsMonitor.shared
     @AppStorage(LocalSessionsMonitor.key) private var on = true   // the same switch as the monitor and the menu
