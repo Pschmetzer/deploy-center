@@ -101,6 +101,7 @@ Der Editor exportiert selbst, ohne OpenMontage:
 - mehrere Formate auf einmal, nur den Bereich (I und O) und die Untertitel als `.srt` daneben
 - später: heute Abend oder morgen um 22:00 Uhr oder zu einer gewählten Zeit. Deploy Center muss dann offen und der
   Mac wach sein. Das Planen sichert den Schnitt vorher.
+- vom iPhone aus, nach iCloud Drive: [Videos vom Mac](REMOTE.de.md#videos-vom-mac)
 
 **Dateien → FCPXML exportieren …** schreibt den Schnitt für Final Cut Pro und DaVinci Resolve.
 

@@ -72,7 +72,7 @@ Each is switched on or off on the Mac (`deploys remote classes set <class> on|of
 | `mac` | **off** | `app.list`, `app.open|front|quit <app>`, `volume.set <0-100>`, `brightness.set <0-100>` (needs `brew install brightness`), `dnd.set on|off` (runs the Shortcuts "Deploy Center DND on" / "Deploy Center DND off" that you create), `awake.set on|off` (caffeinate, 8 hours at most), `awake.status`. Each becomes `deploys mac …`, one fixed command; the app name is one argument (letters, digits, space, `. _ + & -`). |
 | `power` | **off** | `mac.lock` (display off; locks at once when macOS asks for the password immediately), `mac.sleep`, `mac.restart`, `mac.shutdown`. The phone asks "Do this on the Mac now?" and then Face ID. Restart and shutdown may be held back by an app that asks to save. |
 | `mac` (more) | **off** | `clip.get`, `clip.set <text>` (2000 characters), `sys.stats` (CPU, memory, swap, disk, battery, top processes), `proc.kill <pid>` (only your own processes, from id 100), `shortcut.list`, `shortcut.run <shortcut>` (only Shortcuts you put on the list: `deploys mac shortcuts add <name>`). |
-| `files` | **off** | `file.find <name>`, `file.get <label/path>`, `file.put <label/path> <base64>` in the folders you share (`deploys mac folders add <label> <folder>`; none at first). No `..`, no link out of the folder, a file is never overwritten. The channel carries text: a file up to 12 KB comes to the phone, up to 6 KB goes to the Mac. Bigger files: ⏭, they need a second transport. |
+| `files` | **off** | `file.find <name>`, `file.get <label/path>`, `file.put <label/path> <base64>` in the folders you share (`deploys mac folders add <label> <folder>`; none at first). No `..`, no link out of the folder, a file is never overwritten. The channel carries text: a file up to 12 KB comes to the phone, up to 6 KB goes to the Mac. Bigger files: ⏭, they need a second transport. `video.export <cut>`: exports one of the Mac's recent video cuts; see below. |
 | `screen` (more) | **off** | `screenshot`: one small JPEG (up to 16 KB) of the screen; needs Screen Recording for Deploy Center. |
 | `panic` | **on** | `panic`: lock the display, ask every Claude session to stop, switch every class off but `read` and `panic`. The phone asks first, then Face ID. Switch the classes on again on the Mac. |
 
@@ -93,6 +93,16 @@ mode (`deploys readonly on`) still applies: the child command refuses.
 `rejected`, `dry-run` (`--dry-run` checks and runs nothing, and does not use the `seq` up). The output is masked and cut at 4000 characters.
 
 The phone shows each command as sent, accepted, done or rejected (with the reason), and when the Mac was last seen.
+
+## Videos from the Mac
+
+Settings → Mac remote → **Videos** on the phone lists the last video cuts of the Mac (up to twelve, by folder name) with an
+**Export** button. It needs the class `files`; while that is off, the Mac tells the phone no names. The command carries an id,
+never a path, and only a recent cut can be exported. The Mac writes the cut as last saved, in the quality chosen there, and
+lays the finished video into iCloud Drive, folder `Deploy Center`, with the date in its name; nothing is overwritten. **Open
+Files** on the phone leads there. The video goes to your own iCloud and counts against its storage; delete it there when you
+are done. Deploy Center has to be open on the Mac and iCloud Drive switched on. macOS may ask once on the Mac whether Deploy
+Center may use iCloud Drive; until you allow it, the export fails.
 
 ## Siri, waking the Mac, widgets, watch
 

@@ -1431,6 +1431,13 @@ do {
     func JSON(_ d: Data) throws -> [String: Any] { try JSONSerialization.jsonObject(with: d) as! [String: Any] }
 }
 
+do {
+    let item = Data(#"{"v":1,"at":1,"classes":{"files":true},"video":[{"id":"0123456789abcdef","name":"tour"},{"id":"b","name":"b","state":"failed","note":"x"}]}"#.utf8)
+    check(RemoteVideo.list(item)?.map(\.name) == ["tour", "b"] && RemoteVideo.list(item)?.last?.note == "x", "remote: the Mac's video cuts are read")
+    check(RemoteVideo.list(Data(#"{"v":1,"at":1}"#.utf8)) == nil && RemoteVideo.list(nil) == nil, "remote: a Mac that shares no cuts is not an empty list")
+    check(RemoteCommand.shapeOK("cut", "0123456789abcdef") && !RemoteCommand.shapeOK("cut", "../a"), "remote: a cut is named by its id")
+}
+
 // MARK: Remote channel outbox (ios/App/RemoteLog.swift)
 do {
     var log = RemoteLog()

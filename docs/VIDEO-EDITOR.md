@@ -98,6 +98,7 @@ The editor exports by itself, without OpenMontage:
 - several formats in one go, only the range (I and O), and subtitles as an `.srt` beside it
 - later: tonight or tomorrow at 22:00, or at a time you choose. Deploy Center has to be open then and the Mac awake. Scheduling saves
   the cut first.
+- from the iPhone, into iCloud Drive: [Videos from the Mac](REMOTE.md#videos-from-the-mac)
 
 **Files → Export FCPXML …** writes the cut for Final Cut Pro and DaVinci Resolve.
 

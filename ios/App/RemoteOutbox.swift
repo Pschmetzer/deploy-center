@@ -68,6 +68,8 @@ final class RemoteOutbox: ObservableObject {
     @Published private(set) var macClasses: [String: Bool] = [:]
     /// What the Mac told us to wake it with (Wake-on-LAN); nil until it said.
     @Published private(set) var wakeTarget: RemoteWake.Target?
+    /// The Mac's recent video cuts; nil while it does not share them.
+    @Published private(set) var videos: [RemoteVideo]?
     @Published var problem: String?
     @Published private(set) var pairingFingerprint: String?
     private static let storeKey = "remoteLog"
@@ -121,6 +123,7 @@ final class RemoteOutbox: ObservableObject {
         }
         persist()
         if let seen = RemoteLog.macSeen(PhoneLink.readItem("remote.state")) { macSeen = seen.at; macClasses = seen.classes }
+        videos = RemoteVideo.list(PhoneLink.readItem("remote.state"))
         wakeTarget = RemoteWake.target(PhoneLink.readItem("remote.state")) ?? wakeTarget
     }
     /// Wake-on-LAN: the magic packet to the network's broadcast address, port 9 (and 7). Works on the same network as the Mac;
