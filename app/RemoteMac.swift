@@ -63,7 +63,7 @@ final class RemoteModel: ObservableObject {
     /// Runs one command and returns once the next may start: at its end, or for a long one already when
     /// `deploys remote exec` has booked its number (it refuses a number below the last one as a replay).
     private func start(id: String, item: Data) async {
-        guard let c = String(data: item, encoding: .utf8).flatMap(Self.verb(of:)), Self.longVerbs.contains(c.verb), let seq = c.seq else {
+        guard let c = String(data: item, encoding: .utf8).flatMap(Self.verb(of:)), Self.longVerbs.contains(c.verb), Self.validDev(c.dev), let seq = c.seq else {
             await run(id: id, item: item); return
         }
         running.insert(id)
@@ -141,11 +141,13 @@ final class RemoteModel: ObservableObject {
     nonisolated static func pairs(_ items: [Data], known: Set<String>) -> [Pair] {
         items.compactMap { d in
             guard let o = try? JSONSerialization.jsonObject(with: d) as? [String: String], let dev = o["dev"], let pem = o["pem"],
-                  dev.range(of: "^[A-Za-z0-9][A-Za-z0-9-]{0,63}$", options: .regularExpression) != nil, !known.contains(dev),
+                  validDev(dev), !known.contains(dev),
                   let fp = try? RemoteKey.fingerprint(pem: pem) else { return nil }
             return Pair(dev: dev, name: cleanName(o["name"] ?? dev), pem: pem, fingerprint: fp)
         }
     }
+    /// A device id as `deploys remote` takes it: safe in a file name.
+    nonisolated static func validDev(_ dev: String) -> Bool { dev.range(of: "^[A-Za-z0-9][A-Za-z0-9-]{0,63}$", options: .regularExpression) != nil }
     nonisolated static func cleanName(_ s: String) -> String {
         let t = String(s.unicodeScalars.filter { $0.value >= 32 && $0.value != 127 }.prefix(60).map(Character.init)).trimmingCharacters(in: .whitespaces)
         return t.isEmpty ? "iPhone" : t
