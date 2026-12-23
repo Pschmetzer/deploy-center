@@ -141,12 +141,33 @@ struct GitHub {
         return nil
     }
 
-    /// The open critical and high Dependabot alerts, counted (never their content). One page is enough to know whether
-    /// there are any. nil: not known (no token, no right to read them, alerts off, no answer).
+    /// The open critical and high Dependabot alerts and the open code scanning alerts, counted (never their content).
+    /// One page of Dependabot's is enough to know whether there are any. nil: not known (no token, no right to read
+    /// them, alerts off, no answer).
     func alerts(repo: String) async -> SupplyChain.Alerts? {
         guard !http.token.isEmpty, RateGate.until == nil,
               let list = try? await http.get("/repos/\(repo)/dependabot/alerts?state=open&severity=critical,high&per_page=100") as? [JSON] else { return nil }
-        return SupplyChain.count(dependabot: list)
+        var alerts = SupplyChain.count(dependabot: list)
+        alerts.code = await counted { try await http.get("/repos/\(repo)/code-scanning/alerts?state=open&per_page=100&page=\($0)") }
+        return alerts
+    }
+
+    /// How many entries a list has over its pages of 100, at most ten of them. nil: a page could not be read
+    /// (scanning not set up, no right to read it, no answer), so the number is not known.
+    private func counted(_ page: (Int) async throws -> Any) async -> Int? {
+        var total = 0
+        for n in 1...10 {
+            guard RateGate.until == nil else { return nil }
+            do {
+                guard let list = try await page(n) as? [Any] else { return nil }
+                total += list.count
+                if list.count < 100 { break }
+            } catch {
+                RateGate.note(error)
+                return nil
+            }
+        }
+        return total
     }
 
     /// Whether the release files built from a commit are attested (`SupplyChain.attested`). GitHub looks attestations up

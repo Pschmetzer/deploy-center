@@ -896,6 +896,14 @@ let alertsNoToken = await GitHub(token: nil, session: Stub.session).alerts(repo:
 check(alertsRead?.high == 1 && alertsRead?.vulnerable == true, "alerts: counted")
 check(alertsLocked == nil && alertsNoToken == nil, "alerts: not known without the right or a token")
 runHeadlineAndAlertTests()
+// Code scanning: every page counted; scanning not set up is "not known", never zero.
+let codePage = "[" + Array(repeating: "{}", count: 100).joined(separator: ",") + "]"
+Stub.routes["/repos/o/r/code-scanning/alerts?state=open&per_page=100&page=1"] = (200, [:], codePage)
+Stub.routes["/repos/o/r/code-scanning/alerts?state=open&per_page=100&page=2"] = (200, [:], #"[{},{}]"#)
+let codeRead = await GitHub(token: "t", session: Stub.session).alerts(repo: "o/r")
+Stub.routes["/repos/o/r/code-scanning/alerts?state=open&per_page=100&page=2"] = (500, [:], "")
+let codeHalf = await GitHub(token: "t", session: Stub.session).alerts(repo: "o/r")
+check(codeRead?.code == 102 && codeHalf != nil && codeHalf?.code == nil && alertsRead?.code == nil, "code scanning: counted over the pages, else not known")
 // Attestations: asked for the digests of the release files tagged at the live commit, checksum lists left out.
 let digest = "sha256:" + String(repeating: "a", count: 64)
 Stub.routes["/repos/o/r/tags?per_page=100"] = (200, [:], #"[{"name":"v1","commit":{"sha":"live"}},{"name":"v0","commit":{"sha":"old"}}]"#)
