@@ -312,6 +312,9 @@ contains "cask: sha256" "$cask" "sha256 \"$sha\""
 contains "cask: url of the release zip" "$cask" 'releases/download/v#{version}/DeployCenter-#{version}-universal.zip'
 contains "cask: updates itself (Sparkle)" "$cask" "auto_updates true"
 contains "cask: zap removes the log and the preferences" "$cask" '"~/Library/Preferences/app.deploycenter.mac.plist"'
+contains "cask: zap removes the app's history and caches" "$cask" '"~/Library/Application Support/app.deploycenter.mac",
+    "~/Library/Caches/app.deploycenter.mac",'
+contains "cask: livecheck reads the appcast the app reads" "$cask" 'strategy :sparkle, &:short_version'
 contains "cask: macOS 15" "$cask" "depends_on macos: :sequoia"
 if command -v ruby >/dev/null; then
   ruby -c <<<"$cask" >/dev/null 2>&1 && ok "cask: valid Ruby" || fail "cask: valid Ruby" "ruby -c failed"
@@ -429,6 +432,7 @@ min_os="$(sed -n 's/^MIN_OS="\([0-9][0-9]*\)[."].*/\1/p' build.sh | head -n 1)"
 cask_out="$(RELEASE_REPO=fork/deploy-center scripts/homebrew-cask.sh 1.2.3 "$(printf 'a%.0s' $(seq 1 64))" 2>&1)"
 case "$min_os" in 14) sym=sonoma ;; 15) sym=sequoia ;; 26) sym=tahoe ;; *) sym="?$min_os" ;; esac
 contains "cask: depends_on macos follows MIN_OS ($min_os)" "$cask_out" "depends_on macos: :$sym"
+contains "cask: a fork asks its own releases, not this feed" "$cask_out" "strategy :github_latest"
 contains "cask: a fork release names its own repo" "$cask_out" "github.com/fork/deploy-center/releases"
 contains "cask: uninstall removes the launchd jobs" "$cask_out" '"app.deploycenter.guard"'
 
@@ -491,6 +495,28 @@ out="$(python3 -I scripts/appcast.py --appcast "$tmp/ac.xml" --remove 1.2.3 2>&1
 case "$(cat "$tmp/ac.xml")" in *"<sparkle:version>1.2.3<"*) fail "appcast: the removed version is still in the feed" ;; *) ok "appcast: the removed version is gone from the feed" ;; esac
 contains "appcast: the channel itself stays" "$(cat "$tmp/ac.xml")" "<title>Deploy Center</title>"
 rm -f "$tmp/ac.xml"
+
+# appcast.py on a feed as Sparkle's own tools wrote it: CDATA notes, a channel, delta enclosures, and the version as an
+# attribute of the enclosure (older generate_appcast). Nothing is lost, and those versions count like the others.
+cat > "$tmp/ac.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><title>Deploy Center</title>
+<item><title>1.2.3</title><description><![CDATA[<p>Old & <b>bold</b></p>]]></description>
+<enclosure url="https://example.com/a.zip" sparkle:version="1.2.3" length="1" type="application/octet-stream"/></item>
+<item><title>1.1.0</title><sparkle:version>1.1.0</sparkle:version><sparkle:channel>beta</sparkle:channel><description><![CDATA[<p>a < b</p>]]></description>
+<enclosure url="https://example.com/b.zip" length="1" type="application/octet-stream"/>
+<sparkle:deltas><enclosure url="https://example.com/d.delta" sparkle:deltaFrom="1.0.0" length="1" type="application/octet-stream"/></sparkle:deltas></item>
+<item><title>1.0.0</title><enclosure url="https://example.com/c.zip" sparkle:version="1.0.0" length="1" type="application/octet-stream"/></item>
+</channel></rss>
+XML
+out="$(acast)"; expect "appcast: adds to a feed from Sparkle's tools" "$?" 0
+feed="$(cat "$tmp/ac.xml")"
+expect "appcast: an item with the version on its enclosure is replaced, not doubled" "$(grep -c '<title>1.2.3</title>' <<<"$feed") $(grep -c '<sparkle:version>1.2.3<' <<<"$feed")" "0 1"
+contains "appcast: CDATA notes keep their text" "$feed" "&lt;p&gt;a &lt; b&lt;/p&gt;"
+contains "appcast: the channel of an old item stays" "$feed" "<sparkle:channel>beta</sparkle:channel>"
+contains "appcast: delta enclosures stay" "$feed" "https://example.com/d.delta"
+out="$(python3 -I scripts/appcast.py --appcast "$tmp/ac.xml" --prune 2 2>&1)"; expect "appcast: --prune on that feed" "$?" 0
+expect "appcast: --prune drops the oldest there too" "$(grep -c 'c.zip' "$tmp/ac.xml") $(grep -c 'd.delta' "$tmp/ac.xml")" "0 1"
 
 # appcast.py --prune N and --short-notes: a feed that does not grow, notes that are the Highlights and a link.
 rm -f "$tmp/ac.xml"

@@ -4,6 +4,8 @@ Deploy Center hat einen kleinen Editor für Videoschnitte, die mit OpenMontage e
 `edit_decisions.json` (die Clips mit Quelle, Ein, Aus und Tempo; Sprecher; Musik; Untertitel), spielt den Schnitt ab
 und schreibt deine Änderungen in dieselbe Datei zurück.
 
+![Der Video-Editor: Vorschau, Knöpfe, die Timeline mit Clips, Untertiteln, Sprecher und Musik, und die Liste der Clips (englische Oberfläche)](images/video-editor-dark.webp)
+
 ## Öffnen
 
 - **Video-Editor …** im Menü der Menüleiste oder in den Menüs der App (⌃⌘V), oder der Knopf „Video“.

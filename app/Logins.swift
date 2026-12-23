@@ -197,6 +197,17 @@ struct StoreLoginButton: View {
                             "Aus Chrome übernommen: \(r.hosts.count) von \(hosts.count). Bei den anderen bist du dort nicht angemeldet.")
     }
 
+    /// The person's own apps, not the services they use.
+    var ownHosts: Set<String> { Set(rows.filter { $0.id.hasPrefix("vercel:") }.map(\.host)) }
+
+    func fromProtonPass() async {
+        guard !copying else { return }
+        copying = true; defer { copying = false }
+        note = L("Sign in to Proton in the browser.", "Melde dich im Browser bei Proton an.")
+        note = await ProtonPass.importLogins(hosts: ownHosts)
+        await update()
+    }
+
     /// Keeps the open window current while the person signs in.
     func follow() async {
         while !Task.isCancelled {
@@ -314,6 +325,10 @@ struct LoginsOverviewView: View {
                     .disabled(overview.copying || overview.allConnected)
                     .help(L("Copies the sign-ins of these apps from all your Chrome profiles. The keychain asks first.",
                             "Übernimmt die Anmeldungen dieser Apps aus allen deinen Chrome-Profilen. Der Schlüsselbund fragt vorher."))
+                Button(L("From Proton Pass …", "Aus Proton Pass …")) { Task { await overview.fromProtonPass() } }
+                    .disabled(overview.copying || overview.ownHosts.isEmpty)
+                    .help(L("Takes the logins of your own apps from Proton Pass into the keychain. You sign in to Proton in the browser; Deploy Center signs out again afterwards.",
+                            "Übernimmt die Zugänge deiner eigenen Apps aus Proton Pass in den Schlüsselbund. Du meldest dich im Browser bei Proton an; Deploy Center meldet sich danach wieder ab."))
                 Button(L("Automatic sign-in …", "Automatisch anmelden …")) { setup = true }
                 if FileManager.default.fileExists(atPath: AutoLogins.logFile.path) {
                     Button(L("Log", "Protokoll")) { NSWorkspace.shared.open(AutoLogins.logFile) }

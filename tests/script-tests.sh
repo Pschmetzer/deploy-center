@@ -1290,6 +1290,13 @@ expect "ai notes: --lang fr writes in French" "$(jq -r .system "$AIBODY" | grep 
 : > "$CALLS"; airun ai_run notes web --lang xx >/dev/null
 expect "ai notes: an unknown two-letter code names its ISO code" "$(jq -r .system "$AIBODY" | grep -c 'Write in the language with the ISO 639-1 code xx')" "1"
 cp "$tmp/ai-usage.lang" "$DEPLOYS_CONFIG/ai-usage.json"
+# A comparison that failed is not "nothing waiting": said, and notes and ship ask nobody.
+for w in notes ship; do
+  : > "$CALLS"
+  o="$(ai_details() { echo '{"commits":[],"files":0,"additions":0,"deletions":0,"risky":[],"compareError":"HTTP 404"}'; }; airun ai_run "$w" web; echo "rc=$?")"
+  expect "ai $w: a failed comparison is said and nothing is asked" \
+    "$(printf '%s' "$o" | grep -c 'could not be compared, so what follows is incomplete: HTTP 404'):$(printf '%s' "$o" | grep -c 'nothing was asked'):$(printf '%s' "$o" | tail -n 1):$(wc -l < "$CALLS" | tr -d ' ')" "1:1:rc=1:0"
+done
 airun ai_run ship web >/dev/null
 expect "ai ship: diff stats, risky files and auto-deploy go in" \
   "$(jq -r '.messages[0].content' "$AIBODY" | grep -c 'Diff: 2 commits, 3 files, +40 -2'):$(jq -r '.messages[0].content' "$AIBODY" | grep -c 'prisma/migrations'):$(jq -r '.messages[0].content' "$AIBODY" | grep -c 'auto-deploy: off')" "1:1:1"

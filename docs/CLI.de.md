@@ -629,8 +629,8 @@ deploys desktop-sessions [--json]   # die Code-Sitzungen der Desktop-App je Kont
 deploys desktop-sessions today [--json]  # heute fertig gewordene Claude-Sitzungen (auch archivierte): Zeit, Titel, Projekt, Kurzfassung, PRs; Leiste „Heute erledigt“ im Hauptfenster
 deploys desktop-sessions close [--idle-hours N] [--yes]   # beendet den Prozess fertiger Sitzungen, die N Stunden im Leerlauf sind (Standard 4); ohne --yes nur Liste; archiviert nichts (LOCAL-SESSIONS.de.md)
 deploys desktop-sessions nudge on|off   # der Schalter, Sitzungen im Leerlauf am Laufen zu halten, in nudge.json (LOCAL-SESSIONS.de.md)
-deploys desktop-sessions wake on|off|status   # alle 10 Minuten (launchd; standardmäßig aus): gestoppte Sitzungen (Limit, API-Fehler, abgebrochen; nie eine, die du gestoppt hast) bekommen ein „weiter“ über den Posteingang der Sitzungssteuerung, sobald das Limit zurückgesetzt ist oder wakeAfterMin (30) vergangen ist (LOCAL-SESSIONS.md)
-deploys desktop-sessions wake run [--yes] [--json]   # was jetzt geweckt würde und wann; --yes übergibt es (was der Job ausführt)
+deploys desktop-sessions wake on|off|status   # alle 10 Minuten (launchd; standardmäßig aus): ein „weiter“ in den Posteingang gestoppter Sitzungen (Limit, API-Fehler, abgebrochen; nie eine, die du gestoppt hast), sobald das Limit zurückgesetzt ist oder wakeAfterMin (30) vorbei ist; es startet sie nicht (LOCAL-SESSIONS.md)
+deploys desktop-sessions wake run [--yes] [--json]   # welche Sitzungen jetzt fällig sind und wann; --yes legt das „weiter“ ab (was der Job ausführt)
 deploys desktop-sessions warn on|off|status   # eine Mitteilung je Claude-Konto, dessen Auto-Archivieren nach einem PR-Merge aus ist; erneut erst, wenn es zwischendurch an war (standardmäßig aus; LOCAL-SESSIONS.md)
 deploys local-sessions set max-local 30 | bundle-to 3 | burst-min 10 | idle-min 60   # gelbe Zahl, was als gleichzeitig gestartet zählt, Leerlauf
 deploys ai explain|notes|ship my-project   # Claude fragen (eigener Anthropic-Schlüssel): warum ein Build scheiterte, Release-Notes, ob es sicher ist

@@ -192,7 +192,8 @@ je Haltepunkt einmal, höchstens 6 pro Stunde und 30 pro Tag.
 „Stehen gebliebene Claude-Sitzungen nach dem Limit-Reset wecken“ unter den Hintergrundjobs in den Einstellungen) richtet einen Job ein,
 der alle 10 Minuten `deploys desktop-sessions wake run --yes` ausführt; aus, bis du ihn einschaltest. Jede **gestoppte** Sitzung
 (oben) bekommt ein „weiter“ über den Posteingang der Sitzungssteuerung (`deploys control send`; das Plugin deploy-center mit
-`session_control` an übergibt es beim nächsten Schritt der Sitzung): bei einem Nutzungslimit, sobald die Reset-Zeit vorbei ist
+`session_control` an übergibt es beim nächsten Schritt der Sitzung). Das **startet** eine gestoppte Sitzung **nicht**:
+sie hat keinen nächsten Schritt, bis ihr jemand schreibt, und nichts wird als geweckt gemeldet. Fällig ist es: bei einem Nutzungslimit, sobald die Reset-Zeit vorbei ist
 (gelesen aus dem Hinweis „resets 3pm (Area/City)“, plus 2 Minuten; ohne Zeit 5 Stunden nach dem Stopp), bei einem API-Fehler
 oder einem abgebrochenen Zug nach `wakeAfterMin` Minuten (30, in `desktop-sessions.json`). Ein Zug, den du selbst angehalten
 hast („[Request interrupted by user“), gilt nie als gestoppt und wird also nie geweckt. Jeder Haltepunkt wird einmal geweckt
