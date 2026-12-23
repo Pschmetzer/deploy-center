@@ -11,6 +11,8 @@ struct ProjectList: View {
     @ObservedObject var asks: Asks
     @Binding var selection: String?
     @Binding var settings: Bool
+    /// The group picked in the iPad's leading column; always "all" where there is none.
+    @Binding var group: SidebarGroup
     /// Per window and kept when iPadOS restarts the app, like the selection (IDEEN-74 ui 1482).
     @SceneStorage("listQuery") private var query = ""
     @State private var clientFor: PhoneProject?
@@ -564,7 +566,13 @@ struct ProjectList: View {
     }
 
     @ViewBuilder private var noHits: some View {
-        if store.projects.contains(where: matches) && query.isEmpty {
+        if group != .all && !store.projects.contains(where: inGroup) {
+            ContentUnavailableView {
+                Label(L("No project in this group", "Kein Projekt in dieser Gruppe"), systemImage: "folder")
+            } actions: {
+                Button(L("Show all projects", "Alle Projekte zeigen")) { group = .all }
+            }
+        } else if store.projects.contains(where: matches) && query.isEmpty {
             Text(L("All matching projects are hidden.", "Alle passenden Projekte sind ausgeblendet.")).foregroundStyle(.secondary)
         } else if query.isEmpty {
             // The same look as the empty search (ui 55).
@@ -819,7 +827,10 @@ struct ProjectList: View {
         }
     }
 
+    private func inGroup(_ p: PhoneProject) -> Bool { group.contains(p, pinned: pins.contains(p.key), running: store.running[p.key] != nil) }
+
     private func matches(_ p: PhoneProject) -> Bool {
+        if !inGroup(p) { return false }
         switch scope {
         case .all: break
         case .waiting: if p.group != .waiting { return false }

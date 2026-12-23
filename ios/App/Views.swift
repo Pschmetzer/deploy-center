@@ -18,6 +18,9 @@ struct RootView: View {
     @SceneStorage("selection") private var selection: String?
     /// The selected project's name, for the note when it leaves the list (IDEEN-74 ui 1501).
     @SceneStorage("selectionName") private var selectionName = ""
+    /// The group of the iPad's leading column, per window.
+    @SceneStorage("sidebarGroup") private var groupRaw = ""
+    private var group: Binding<SidebarGroup> { Binding(get: { SidebarGroup(raw: groupRaw) }, set: { groupRaw = $0.raw }) }
     /// The columns the window showed, kept when iPadOS restarts the app (IDEEN-74 ui 1482, 1488).
     @SceneStorage("columns") private var columnsRaw = ""
     @State private var settings = false
@@ -144,28 +147,52 @@ struct RootView: View {
                              recent: recentAction, lock: lockAction, shortcuts: shortcutsAction)
     }
 
-    private var split: some View {
-        NavigationSplitView(columnVisibility: columns) {
-            sidebar
-                // Long names ("shop-web-checkout-staging") are not cut on an iPad (IDEEN-74 ui 1489).
-                .navigationSplitViewColumnWidth(min: 280, ideal: 340, max: 440)
-        } detail: {
-            if let p = selected {
-                // A stack of its own: the log and the history push inside the detail column on iPad too.
-                NavigationStack { ProjectDetail(store: store, asks: asks, project: p) }.id(p.key)
-            } else if loadingFirst {
-                // No "Choose a project" while there are no projects yet (IDEEN-74 ui 1493).
-                ProgressView(L("Loading projects …", "Projekte werden geladen …"))
-            } else if welcome && wide {
-                // The welcome page in the wide column, not squeezed into the sidebar (IDEEN-74 ui 1494).
-                Welcome(store: store, settings: $settings, connect: $connect)
-            } else if store.projects.isEmpty && (store.loadedAt != nil || store.offline) && (store.demo || store.hasAccount) {
-                // iPad: why the list is empty, where there is room for it (IDEEN-74 ui 167).
-                EmptyState(store: store, settings: $settings)
-            } else {
-                DetailPlaceholder(store: store) { k in select(k) }
+    /// Three columns (groups, list, project) on a wide window; iPhone and narrow windows keep list and project.
+    @ViewBuilder private var columnsView: some View {
+        if sizeClass == .regular {
+            NavigationSplitView(columnVisibility: columns) {
+                GroupSidebar(store: store, group: group)
+                    .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 320)
+            } content: {
+                listColumn(group)
+            } detail: {
+                detailColumn
+            }
+        } else {
+            NavigationSplitView(columnVisibility: columns) {
+                listColumn(.constant(.all))
+            } detail: {
+                detailColumn
             }
         }
+    }
+
+    private func listColumn(_ group: Binding<SidebarGroup>) -> some View {
+        sidebar(group)
+            // Long names ("shop-web-checkout-staging") are not cut on an iPad (IDEEN-74 ui 1489).
+            .navigationSplitViewColumnWidth(min: 280, ideal: 340, max: 440)
+    }
+
+    @ViewBuilder private var detailColumn: some View {
+        if let p = selected {
+            // A stack of its own: the log and the history push inside the detail column on iPad too.
+            NavigationStack { ProjectDetail(store: store, asks: asks, project: p) }.id(p.key)
+        } else if loadingFirst {
+            // No "Choose a project" while there are no projects yet (IDEEN-74 ui 1493).
+            ProgressView(L("Loading projects …", "Projekte werden geladen …"))
+        } else if welcome && wide {
+            // The welcome page in the wide column, not squeezed into the sidebar (IDEEN-74 ui 1494).
+            Welcome(store: store, settings: $settings, connect: $connect)
+        } else if store.projects.isEmpty && (store.loadedAt != nil || store.offline) && (store.demo || store.hasAccount) {
+            // iPad: why the list is empty, where there is room for it (IDEEN-74 ui 167).
+            EmptyState(store: store, settings: $settings)
+        } else {
+            DetailPlaceholder(store: store) { k in select(k) }
+        }
+    }
+
+    private var split: some View {
+        columnsView
         // The sidebar pushes the detail aside instead of lying over it in portrait (IDEEN-74 ui 1488).
         .navigationSplitViewStyle(.balanced)
         // Behind the lock screen ⌘, and ⌘D do nothing: no names, no settings until it is unlocked.
@@ -242,7 +269,7 @@ struct RootView: View {
         .onChange(of: store.locked) { _, on in
             if on { closeForLock() } else { unlockedAt = Date(); takeIncoming(); Task { await refreshOnReturn() } }
         }
-        .onChange(of: store.wipeSerial) { _, _ in selection = nil; selectionName = "" }
+        .onChange(of: store.wipeSerial) { _, _ in selection = nil; selectionName = ""; groupRaw = "" }
         .onChange(of: selection, initial: true) { _, k in asks.shownKey = k }
         .onChange(of: selected?.shownName) { _, n in if let n { selectionName = n } }
         .onContinueUserActivity(CSSearchableItemActionType) { a in if let k = Spotlight.key(a) { show(key: k) } }
@@ -381,7 +408,7 @@ struct RootView: View {
         .onChange(of: sizeClass) { _, _ in pickFirst() }
     }
 
-    @ViewBuilder private var sidebar: some View {
+    private func sidebar(_ group: Binding<SidebarGroup>) -> some View {
         Group {
             if loadingFirst { FirstLoad(store: store) }
             else if welcome {
@@ -390,7 +417,7 @@ struct RootView: View {
                                            description: Text(L("Connect one on the right.", "Verbinde eins rechts.")))
                 } else { Welcome(store: store, settings: $settings, connect: $connect) }
             }
-            else { ProjectList(store: store, asks: asks, selection: $selection, settings: $settings) }
+            else { ProjectList(store: store, asks: asks, selection: $selection, settings: $settings, group: group) }
         }
         .navigationTitle("Deploy Center")
         // At the largest text sizes the large title is cut ("Deploy Cent…"): the small one fits in the bar.

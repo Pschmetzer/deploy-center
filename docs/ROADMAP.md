@@ -1793,7 +1793,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - (Kopfzeile ListHeadline; ⏭ Deploy-Zähler heute: die App liest keine Deploy-Zahlen je Tag) Kopfzeile wie die Mac-App: „15 warten · 1 Fehler · 324 Deploys heute (262 … [Rest offen] Status: PR (die Zahlen kommen aus dem Phone-Feed des Mac) [dc-task:2036625171]
 - (Buchstaben-Avatar mit festen Farben; ⏭ Favicon-Abruf: die App spricht nur mit den drei Anbieter-Hosts, check-hosts.py) Projekt-Icons (Favicon der Domain, gecacht … [Rest offen]
 - (die Render-API nennt keine Build-Schritte) Fortschrittsbalken „2/4“ für laufende Render-Builds.
-- (NavigationSplitView ist schon da; Gruppen-Seitenleiste braucht eine eigene Designrunde) iPad: Seitenleiste mit Gruppen, Dreispalten-Layout.
+- (NavigationSplitView ist schon da; Gruppen-Seitenleiste braucht eine eigene Designrunde) iPad: Seitenleiste mit Gruppen, Dreispalten-Layout. Status: PR (`ios/App/GroupSidebar.swift`, breite Fenster) [dc-task:3338738132]
 - (mehrere Fenster brauchen UISceneSession-Support, riskant für den Deploy-Ablauf) iPad: Mehrere Fenster (Projekt in neuem Fenster öffnen).
 - (Kontextmenü mit Aktionen vorhanden; eine Vorschau-Ansicht fehlt, kleiner Nutzen) Kontextmenü mit Vorschau (Peek) auf eine Zeile. Status: PR (`ios/App/ProjectPeek.swift`, Vorschau über dem Kontextmenü) [dc-task:1878539597]
 - (kein Deploy-Verlauf für alle Projekte auf dem Gerät) Sparkline „Deploys pro Tag“ im Kopf.
