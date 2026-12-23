@@ -10,6 +10,9 @@ import UserNotifications
 import ServiceManagement
 import Combine
 import CoreSpotlight
+#if SWIFT_PACKAGE   // Package.swift splits off the rest of the app as a library; build.sh compiles all as one module
+@testable import DeployCenterCore
+#endif
 
 // MARK: - Settings (⌘,)
 

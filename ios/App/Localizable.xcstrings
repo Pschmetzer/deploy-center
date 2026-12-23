@@ -342,19 +342,19 @@
         }
       }
     },
-    "Says whether the newest version of a project is live, from the state Deploy Center read last. It does not read the providers now.": {
+    "Says whether the newest version of a project is live, from the state Deploy Center read last. If it is not, it says why a deploy is locked.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sagt, ob der neueste Stand eines Projekts live ist, aus dem zuletzt gelesenen Stand von Deploy Center. Liest die Anbieter dabei nicht neu."
+            "value": "Sagt, ob der neueste Stand eines Projekts live ist, aus dem zuletzt gelesenen Stand von Deploy Center. Wenn nicht, nennt es, warum ein Deploy gesperrt ist."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Says whether the newest version of a project is live, from the state Deploy Center read last. It does not read the providers now."
+            "value": "Says whether the newest version of a project is live, from the state Deploy Center read last. If it is not, it says why a deploy is locked."
           }
         }
       }

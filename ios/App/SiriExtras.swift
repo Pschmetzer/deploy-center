@@ -130,7 +130,7 @@ struct RefreshAndAskIntent: AppIntent {
 /// "Is <project> live?" with a yes or no a Shortcut can branch on.
 struct IsLiveIntent: AppIntent {
     static let title: LocalizedStringResource = "Is a project live?"
-    static let description = IntentDescription("Says whether the newest version of a project is live, from the state Deploy Center read last. It does not read the providers now.")
+    static let description = IntentDescription("Says whether the newest version of a project is live, from the state Deploy Center read last. If it is not, it says why a deploy is locked.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     @Parameter(title: "Project") var project: ProjectEntity
 
@@ -140,10 +140,25 @@ struct IsLiveIntent: AppIntent {
         }
         let hide = PhoneStore.hideNames
         let answer = Spoken.isLive(p, hideNames: hide)
-        let text = answer.text + Spoken.age(l.at)
+        var text = answer.text
+        if answer.live == false && !p.building && p.deployable { text += await Self.lockNote(p, hideNames: hide) }
+        text += Spoken.age(l.at)
         // Not known counts as "no", with the dialog saying why: a Shortcut that branches on yes or no goes on instead of stopping.
         return .result(value: answer.live ?? false, dialog: IntentDialog(stringLiteral: text),
                        view: SiriCard(rows: [p], all: [p], hideNames: hide, at: l.at))
+    }
+
+    /// Why a deploy would be refused now, from the deploy gate (reads only, at most 5 seconds). Empty in the demo,
+    /// with strict key protection (no key is read in the background), when nothing refuses or no answer came in time.
+    @MainActor private static func lockNote(_ p: PhoneProject, hideNames: Bool) async -> String {
+        let store = PhoneStore.shared
+        guard !store.demo, Keychain.mayRead(inBackground: true) else { return "" }
+        store.forgetKeptTokens()
+        await store.refreshLink()   // started in the background, the Mac's keys are not read yet
+        guard let o = await store.gateAnswer(p, until: Date().addingTimeInterval(5)), !o.allowed else { return "" }
+        let now = Date()
+        let spans = Freeze.timeline(mdm: ManagedConfig.current.freezeCalendar ?? [], team: o.rules?.freeze ?? [], macUntil: nil, now: now).spans
+        return Spoken.locked(o.decision.reasons, freeze: Freeze.active(spans, now: now), now: now, hideNames: hideNames)
     }
 }
 
