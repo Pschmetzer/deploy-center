@@ -189,7 +189,7 @@ gestoppte Sitzungen mit einem Knopf „In Claude öffnen“. Mitteilungen dazu s
 je Haltepunkt einmal, höchstens 6 pro Stunde und 30 pro Tag.
 
 **Gestoppte Sitzungen wecken.** `deploys desktop-sessions wake on|off|status` (auch `deploys jobs wake on` und die Zeile
-„Stehen gebliebene Claude-Sitzungen nach dem Limit-Reset wecken“ unter den Hintergrundjobs in den Einstellungen) richtet einen Job ein,
+„Stehen gebliebenen Claude-Sitzungen nach dem Limit-Reset ein „weiter“ hinterlegen (startet sie nicht)“ unter den Hintergrundjobs in den Einstellungen) richtet einen Job ein,
 der alle 10 Minuten `deploys desktop-sessions wake run --yes` ausführt; aus, bis du ihn einschaltest. Jede **gestoppte** Sitzung
 (oben) bekommt ein „weiter“ über den Posteingang der Sitzungssteuerung (`deploys control send`; das Plugin deploy-center mit
 `session_control` an übergibt es beim nächsten Schritt der Sitzung). Das **startet** eine gestoppte Sitzung **nicht**:
