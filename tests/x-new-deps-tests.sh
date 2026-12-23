@@ -19,4 +19,11 @@ r="$(lib new_deps_judge fresh '^2.1.0' "$doc" "$(jq -n '"2020-03-03T00:00:00Z"|f
 expect "newest of the wanted major, its age and licence" "$(jq -c '[.version, .ageDays, .warnings]' <<<"$r")" '["2.2.0",2,["released 2 day(s) ago","licence GPL-3.0"]]'
 r="$(lib new_deps_judge ok '1.0.0' '{"license":"MIT","time":{"1.0.0":"2020-01-01T00:00:00.000Z"}}' 1700000000)"
 expect "an old MIT package is fine" "$(jq -c .warnings <<<"$r")" '[]'
+expect "a lockfile alone is flagged" "$(printf 'web/yarn.lock\nsrc/a.js\n' | lib new_deps_lock_only)" '["web/yarn.lock"]'
+expect "a changed package.json explains the lockfile" "$(printf 'pnpm-lock.yaml\nweb/package.json\n' | lib new_deps_lock_only)" '[]'
+# the whole command: GitHub and the project lookup are stand-ins
+run() { ( DEPLOYS_LIB=1 . ./deploys; twin_side() { printf 'web\tme/web\taaa\tmain\n'; }; gh() { printf 'package-lock.json\nsrc/a.js\n'; }; x_new_deps_main web "$@" ); }
+out="$(run)"; rc=$?
+expect "lockfile only: said, exit 1" "$rc:$(grep -c 'WARNING: package-lock.json changed' <<<"$out")" "1:1"
+expect "lockfile only: in the JSON" "$(run --json | jq -c .lockOnly)" '["package-lock.json"]'
 exit "$fails"
