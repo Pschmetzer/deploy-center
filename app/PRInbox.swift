@@ -138,6 +138,7 @@ struct PRInboxView: View {
     @State private var readAt = Date()
     @State private var loading = false
     @State private var failed = false
+    @State private var forward: PRInboxItem?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -168,6 +169,7 @@ struct PRInboxView: View {
         .padding()
         .frame(minWidth: 520, minHeight: 320)
         .task { await load() }
+        .sheet(item: $forward) { PRToSessionSheet(item: $0) }
     }
 
     private func row(_ i: PRInboxItem) -> some View {
@@ -185,6 +187,8 @@ struct PRInboxView: View {
                 looked(i)
             }
             .accessibilityLabel(L("Open \(name)", "\(name) öffnen"))
+            Button(L("To a session …", "An eine Sitzung …")) { forward = i }
+                .accessibilityLabel(L("Send the review comments of \(name) to a session", "Review-Kommentare von \(name) an eine Sitzung senden"))
             if i.reasons.contains(where: { if case .comments = $0 { return true }; return false }) {
                 Button(L("Mark as read", "Als gelesen markieren")) { looked(i) }
                     .accessibilityLabel(L("Mark \(name) as read", "\(name) als gelesen markieren"))
