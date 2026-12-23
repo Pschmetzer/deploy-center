@@ -90,13 +90,13 @@ import AppKit
     expect("row menu: live offers deploy, rollback, site", acts.entries(for: live, serving: now).map(\.kind.rawValue), ["redeploy", "rollback", "openURL"])
     expect("row menu: skipped offers only the site", acts.entries(for: skipped, serving: now).map(\.kind.rawValue), ["openURL"])
     expect("row menu: nothing wired, nothing shown", JournalRowActions().entries(for: live, serving: now).count, 0)
-    func at(_ t: Double, _ result: String, _ platform: String = "vercel") -> JournalEntry {
+    func menuEntry(_ t: Double, _ result: String, _ platform: String = "vercel") -> JournalEntry {
         JournalEntry(at: Date(timeIntervalSince1970: t), platform: platform, name: "p", result: result, seconds: nil, detail: nil)
     }
-    let old = at(1, "live", "Vercel"), newer = at(2, "forced"), failedLater = at(3, "failed")
+    let old = menuEntry(1, "live", "Vercel"), newer = menuEntry(2, "forced"), failedLater = menuEntry(3, "failed")
     expect("row menu: rollback only on what is live now", JournalRowActions.serving([old, newer, failedLater]), [newer.id])
     expect("row menu: an older live entry has no rollback", acts.entries(for: old, serving: [newer.id]).map(\.kind.rawValue), ["redeploy", "openURL"])
-    expect("row menu: nothing to roll back after a rollback", JournalRowActions.serving([old, at(4, "rollback")]), [])
+    expect("row menu: nothing to roll back after a rollback", JournalRowActions.serving([old, menuEntry(4, "rollback")]), [])
 
     // Deep links.
     func p(_ s: String) -> String { DeepLink.panel(URL(string: s)!).map { "\($0)" } ?? "none" }
