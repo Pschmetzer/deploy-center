@@ -90,10 +90,11 @@ enum PaletteAction: String, CaseIterable {
     case deployChanged, reload, stopAll, journal, settings, costs, logSearch
     case selectChanged, clearSelection, toggleFilter, showAll, demoMode, failedOnly
     case connectPlatform, shortcuts, firstStart, sampleProjects, previewLinks, reviewQueue, dora, depsDrift, staleBranches, ciHealth, unreleased, pageWeight, linkCheck, repoCheck, clearRecent, askState
-    case repeatRun, pauseHour, pauseTomorrow, resumeUpdates
+    case repeatRun, pauseHour, pauseTomorrow, resumeUpdates, saveSelectionSet
 }
 enum PaletteVerb: String, CaseIterable {
     case deploy, log, open, dashboard, rollback, notes, preview, pin, hide, show, stop
+    case fix, checkSite, summary, repo, compare, window
     /// What the person may type, in both languages: an English verb also works on a German Mac.
     var words: (en: String, de: String) {
         switch self {
@@ -108,6 +109,12 @@ enum PaletteVerb: String, CaseIterable {
         case .hide: return ("hide", "ausblenden")
         case .show: return ("show", "zeigen")
         case .stop: return ("stop", "abbrechen")
+        case .fix: return ("fix with Claude", "Mit Claude beheben")
+        case .checkSite: return ("check site", "Seite prüfen")
+        case .summary: return ("copy summary", "Zusammenfassung kopieren")
+        case .repo: return ("open repo", "Repo öffnen")
+        case .compare: return ("compare", "Vergleich")
+        case .window: return ("own window", "eigenes Fenster")
         }
     }
     /// Asks first, in the same words as the window.
@@ -115,7 +122,7 @@ enum PaletteVerb: String, CaseIterable {
 }
 
 struct PaletteCommand: Identifiable {
-    enum Kind { case action(PaletteAction), project(PaletteVerb, Item), search(String), video(String) }
+    enum Kind { case action(PaletteAction), project(PaletteVerb, Item), search(String), video(String), selectionSet(String) }
     let id: String
     let title: String
     let detail: String?
@@ -149,6 +156,14 @@ enum PaletteCommands {
         if !looksOnly { add(.deployChanged, "Deploy all changed …", "Alles mit Änderungen deployen …", "paperplane.fill",
             detail: w.projects > 0 ? (w.projects == 1 ? L("1 waiting", "1 wartet") : L("\(w.projects) waiting", "\(w.projects) warten")) + waitingSplit(store) : L("nothing waits", "nichts wartet")) }
         add(.reload, "Reload", "Neu laden", "arrow.clockwise")
+        if !looksOnly && !store.selectedKeys.isEmpty { add(.saveSelectionSet, "Save the ticked projects as a set …", "Angehakte Projekte als Auswahl speichern …", "checklist") }
+        if !looksOnly {
+            for set in SelectionSets.load() {
+                let names = set.keys.count == 1 ? L("1 project", "1 Projekt") : L("\(set.keys.count) projects", "\(set.keys.count) Projekte")
+                out.append(PaletteCommand(id: "set|" + set.name, title: L("Selection: ", "Auswahl: ") + set.name, detail: names, symbol: "checklist.checked",
+                                          texts: ["Selection \(set.name)", "Auswahl \(set.name)", "select \(set.name)"], kind: .selectionSet(set.name)))
+            }
+        }
         if !looksOnly && !RunMemory.last.isEmpty { add(.repeatRun, "Repeat the last deploy run …", "Letzten Deploy-Lauf wiederholen …", "repeat") }
         if RefreshPause.active { add(.resumeUpdates, "Resume updating", "Aktualisierung fortsetzen", "play.circle") }
         else {
@@ -218,7 +233,12 @@ enum PaletteCommands {
                 case .show: continue   // only for hidden projects, below
                 case .stop: guard i.state.isActive && !looksOnly else { continue }
                 case .log: guard info?.caps.logs ?? true else { continue }
-                case .notes, .pin, .hide: break
+                case .notes, .pin, .hide, .summary: break
+                case .fix: guard store.canFixWithClaude(i) else { continue }
+                case .checkSite: guard i.link.flatMap({ URL(string: $0) }) != nil else { continue }
+                case .repo: guard i.repo != nil && !Demo.on else { continue }
+                case .compare: guard i.compareURL != nil && !Demo.on else { continue }
+                case .window: guard i.repo != nil else { continue }
                 }
                 let words = v.words
                 let symbol: String
@@ -234,6 +254,12 @@ enum PaletteCommands {
                 case .hide: symbol = "eye.slash"
                 case .show: symbol = "eye"
                 case .stop: symbol = "stop.circle"
+                case .fix: symbol = "wand.and.stars"
+                case .checkSite: symbol = "checkmark.seal"
+                case .summary: symbol = "doc.on.clipboard"
+                case .repo: symbol = "chevron.left.forwardslash.chevron.right"
+                case .compare: symbol = "arrow.triangle.branch"
+                case .window: symbol = "macwindow"
                 }
                 let title = v == .pin && store.isPinned(i) ? L("unpin", "nicht mehr anheften") : L(words.en, words.de)
                 out.append(PaletteCommand(id: v.rawValue + "|" + Store.key(i), title: title + " " + name,
@@ -596,6 +622,8 @@ struct CommandPaletteHost: ViewModifier {
     @State private var previewItem: Item?
     @State private var stopping = false
     @State private var stopItem: Item?
+    @State private var savingSet = false
+    @State private var setName = ""
     /// A line from a `deploycenter://log?…&line=N` link, marked when that log opens.
     @State private var logLine: Int?
 
@@ -609,7 +637,7 @@ struct CommandPaletteHost: ViewModifier {
     /// This host's window, so a request for another main window leaves this one alone.
     @State private var home = WindowBox()
     /// One of the palette's own sheets or questions is up: a second sheet would not show.
-    private var busy: Bool { showing || sheet != nil || deployItem != nil || unchangedItem != nil || rollbackItem != nil || noteItem != nil }
+    private var busy: Bool { showing || sheet != nil || deployItem != nil || unchangedItem != nil || rollbackItem != nil || noteItem != nil || savingSet }
 
     func body(content: Content) -> some View {
         content
@@ -628,6 +656,18 @@ struct CommandPaletteHost: ViewModifier {
             }
             .modifier(PaletteQuestions(store: store, deployItem: $deployItem, unchangedItem: $unchangedItem,
                                        rollbackItem: $rollbackItem, noteItem: $noteItem, noteText: $noteText))
+            .alert(L("Save the selection", "Auswahl speichern"), isPresented: $savingSet) {
+                TextField(L("e.g. Shop", "z. B. Shop"), text: $setName)
+                Button(L("Cancel", "Abbrechen"), role: .cancel) { }
+                Button(L("Save", "Speichern")) {
+                    let ok = SelectionSets.save(name: setName, keys: store.selectedKeys)
+                    store.show(Store.Toast(text: ok ? L("Saved: \(SelectionSets.clean(setName)). Find it in the palette as \"Selection\".", "Gespeichert: \(SelectionSets.clean(setName)). In der Palette unter „Auswahl“.")
+                                           : L("Nothing saved: give it a name and tick at least one project.", "Nichts gespeichert: Name vergeben und mindestens ein Projekt anhaken."), ok: ok))
+                }
+            } message: {
+                Text(L("The ticked projects, across all tabs, are kept under this name on this Mac. Ticking the set later does not deploy anything.",
+                       "Die angehakten Projekte aller Tabs werden unter diesem Namen auf diesem Mac gemerkt. Das Anhaken später deployt nichts."))
+            }
             .alert(L("Preview deploy?", "Vorschau-Deploy?"), isPresented: Binding(get: { previewItem != nil }, set: { if !$0 { previewItem = nil } })) {
                 Button(L("Cancel", "Abbrechen"), role: .cancel) { previewItem = nil }
                 Button(L("Build a preview", "Vorschau bauen")) { if let i = previewItem, !store.observer { store.deployOne(i, preview: true) }; previewItem = nil }
@@ -702,6 +742,7 @@ struct CommandPaletteHost: ViewModifier {
                 else { store.show(Store.Toast(text: L("Everything merged is live", "Alles Gemergte ist live"), ok: true)) }
             case .reload: Task { await store.autoRefresh() }
             case .repeatRun: store.repeatLastRun()
+            case .saveSelectionSet: setName = ""; savingSet = true
             case .pauseHour: store.pauseUpdating(untilTomorrow: false)
             case .pauseTomorrow: store.pauseUpdating(untilTomorrow: true)
             case .resumeUpdates: store.resumeUpdating()
@@ -739,6 +780,12 @@ struct CommandPaletteHost: ViewModifier {
                 d.set(!d.bool(forKey: "demoMode"), forKey: "demoMode")
             }
         case .video(let path): openWindow(id: "video", value: path)
+        case .selectionSet(let name):
+            guard !store.observer, let set = SelectionSets.load().first(where: { $0.name == name }) else { return }
+            let r = store.applySelectionSet(set)
+            store.show(Store.Toast(text: r.skipped == 0 ? L("\(r.ticked) ticked: \(set.name).", "\(r.ticked) angehakt: \(set.name).")
+                                   : L("\(r.ticked) ticked, \(r.skipped) skipped (gone, hidden or running): \(set.name).",
+                                       "\(r.ticked) angehakt, \(r.skipped) übersprungen (weg, ausgeblendet oder laufend): \(set.name)."), ok: r.ticked > 0))
         case .search(let q):
             PaletteCenter.shared.searchRequest = (PaletteCenter.shared.searchRequest.n + 1, q)
         case .project(let v, let item):
@@ -779,6 +826,17 @@ struct CommandPaletteHost: ViewModifier {
                     return
                 }
                 stopItem = i
+            case .fix:
+                guard store.canFixWithClaude(i), !store.autofixBusy(i), !store.observer else {
+                    store.show(Store.Toast(text: L("Claude cannot fix \(Demo.mask(i.name)) from here right now.", "Claude kann \(Demo.mask(i.name)) von hier gerade nicht beheben."), ok: false))
+                    return
+                }
+                Task { await store.fixWithClaude(i) }
+            case .checkSite: Task { await store.checkSiteNow(i) }
+            case .summary: Pasteboard.copy(DeployConfirm.line(i, platform: true))
+            case .repo: if let repo = i.repo, !Demo.on, let u = URL(string: GitHost.web(repo)) { SafeLink.open(u) }
+            case .compare: if let u = i.compareURL, !Demo.on { SafeLink.open(u) }
+            case .window: if i.repo != nil { openWindow(id: "project", value: Store.key(i)) }
             }
         }
     }

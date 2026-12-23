@@ -18,6 +18,8 @@ MainActor.assumeIsolated {
     suite_preset_manager()
     suite_autofix_progress()
     suite_palette_settings()
+    suite_selection_sets()
+    suite_row_drag()
     suite_mac_logic()
     suite_queue_phone_link()
     suite_mac_track()

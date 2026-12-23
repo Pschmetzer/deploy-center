@@ -403,9 +403,9 @@ struct QuickFilterBar: View {
                      help: L("Shows only this group; drop a row here to add it", "Zeigt nur diese Gruppe; eine hierher gezogene Zeile kommt in die Gruppe")) {
                     search = SearchQuery.toggled(search, "group:" + g.lowercased())
                 }
-                .dropDestination(for: String.self) { keys, _ in
-                    keys.forEach { assignGroup?($0, g) }
-                    return !keys.isEmpty && assignGroup != nil
+                .dropDestination(for: RowDrag.self) { rows, _ in
+                    rows.forEach { assignGroup?($0.key, g) }
+                    return !rows.isEmpty && assignGroup != nil
                 }
             }
             Spacer()

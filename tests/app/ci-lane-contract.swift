@@ -34,6 +34,10 @@ import AppKit
                PaletteVerb.allCases.allSatisfy { !$0.words.en.isEmpty && !$0.words.de.isEmpty }, true)
         expect("palette verbs: only deploy, rollback and preview ask first", PaletteVerb.allCases.filter(\.asks).map(\.rawValue), ["deploy", "rollback", "preview"])
         expect("palette verbs: stop does not ask like a start", PaletteVerb.stop.asks, false)
+        expect("palette verbs: the new project verbs start nothing", [PaletteVerb.fix, .checkSite, .summary, .repo, .compare, .window].contains { $0.asks }, false)
+        expect("palette: a row with a repo gets repo, window and summary", "\(ids.contains("repo|vercel/app")) \(ids.contains("window|vercel/app")) \(ids.contains("summary|vercel/app"))", "true true true")
+        expect("palette: a row without a link has no site check", ids.contains("checkSite|vercel/app"), false)
+        expect("palette: a row with a link has a site check", ids.contains("checkSite|render/srv-9"), true)
     }
 
     // The Claude nudge: stored only when it changes; once dismissed, refresh leaves it alone (and reads no config).

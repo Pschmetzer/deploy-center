@@ -1,0 +1,1 @@
+- New: the command palette has more verbs per project (fix with Claude, check the site, copy the summary, open the repo, compare, own window), you can save the ticked projects as a named set and tick it again from the palette ("Selection: Shop"), and a dragged row now carries its summary line plus a `deploycenter://select` link into notes, mail and chat.
