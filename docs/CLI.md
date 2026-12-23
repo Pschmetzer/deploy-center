@@ -1032,7 +1032,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_STATE_LINES` | how many lines of the project memory the plugin hands to a session at its start (default 40) |
 | `DEPLOYS_KEY_MAX_AGE_DAYS` | `deploys doctor --text` warns when a key in the keychain was saved longer ago than this (default 180; `0` turns it off) |
 | `DEPLOYS_LOG_ROTATE` | `1`: rotate the job log of this run (the jobs from `schedule`, `guard schedule` and `autofix schedule` set it; `DEPLOYS_LOG_MAX_BYTES` is the size) |
-| `DEPLOYS_NET_PROBE` | address `verify` asks before a rollback when a site name was not found: no answer there means this Mac is offline and nothing is rolled back (default `http://captive.apple.com`) |
+| `DEPLOYS_NET_PROBE` | address `verify` asks before a rollback when no check got any answer: no answer there means this Mac is offline and nothing is rolled back (default `http://captive.apple.com`) |
 | `DEPLOYS_FOLLOW_EVERY` | seconds between two reads of `logs --follow` (default 5) |
 | `DEPLOYS_STRIP_ESC` | `1`: cut colors and control characters out of build logs also on a pipe or into a file (for text that goes into a ticket) |
 | `DEPLOYS_AUTOFIX_ENGINE` | where autofix runs: `local` (default, the `claude` CLI on this Mac) or `cloud` (the routine); wins over `~/.config/deploys/autofix-engine` ([AUTOFIX.md](AUTOFIX.md)) |
