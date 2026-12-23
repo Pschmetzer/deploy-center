@@ -38,10 +38,6 @@ enum SecretHandover {
         return p
     }
 
-    /// WebKit draws no frames for a tab nobody sees, and pages that show their content in one (React's streaming) stay empty.
-    static let frames = WKUserScript(source: "window.requestAnimationFrame = f => setTimeout(() => f(performance.now()), 16); window.cancelAnimationFrame = clearTimeout;",
-                                     injectionTime: .atDocumentStart, forMainFrameOnly: true)
-
     // MARK: scripts (own content world, like SessionAccess)
 
     private static let common = SessionAccess.common + """
@@ -139,8 +135,7 @@ extension SessionLogins {
         let reason = L("hand over a key from \(p.fromHost) to \(p.toHost)", "einen Schlüssel von \(p.fromHost) an \(p.toHost) übergeben")
         guard (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) == true else { log("denied"); return no("denied") }
         let browser = AppBrowser.shared, front = browser.current
-        let tabs = [p.from, p.to].map { browser.newTab($0) }
-        tabs.forEach { $0.web.configuration.userContentController.addUserScript(SecretHandover.frames) }   // before the page arrives
+        let tabs = [p.from, p.to].map { browser.newTab($0, script: AutoLogins.framesWhileHidden) }
         if let front { browser.current = front }
         defer { tabs.forEach { browser.close($0.id) } }
         for t in tabs {
