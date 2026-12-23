@@ -29,7 +29,16 @@ deploys northflank deploy <project>/<service> --yes
 deploys northflank deploy <project>/<service> --sha <commit> --yes
 ```
 
-A service is addressed as `<project>/<service>` (both slugs). The service is read first (its branch, its type), then a build is started. The new build's id is the deploy id: `deploys northflank status <project>/<service> <build id>` follows it (`PENDING` is queued, `IN_PROGRESS` building, `SUCCESS` ready, `FAILURE` failed, `CANCELLED` canceled). `--preview`, `--no-cache`, cancel, rollback and logs are refused before anything is sent.
+A service is addressed as `<project>/<service>` (both slugs). The service is read first (its branch, its type), then a build is started. The new build's id is the deploy id: `deploys northflank status <project>/<service> <build id>` follows it (`PENDING` is queued, `IN_PROGRESS` building, `SUCCESS` ready, `FAILURE` failed, `CANCELLED` canceled). `--preview`, `--no-cache` and rollback are refused before anything is sent.
+
+## Cancel and logs
+
+```bash
+deploys northflank cancel <project>/<service> <build id>
+deploys northflank logs <project>/<service> [lines] [<build id>]
+```
+
+`cancel` aborts a build that is still queued or running (the token needs the right to do that). `logs` shows the end of the build log, of the newest build without an id (right: view observability).
 
 ## Other commands
 

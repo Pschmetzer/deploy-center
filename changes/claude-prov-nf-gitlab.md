@@ -1,0 +1,2 @@
+- Northflank: `deploys cancel` aborts a build that is still running, and `deploys logs` shows the build log.
+- `deploys triggers` now also reports GitLab pipelines (`.gitlab-ci.yml`) that deploy by themselves.
