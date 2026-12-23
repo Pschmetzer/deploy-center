@@ -4,6 +4,8 @@ Deploy Center has a small editor for video cuts made with OpenMontage. It reads 
 with source, in, out and speed; narration; music; subtitles), plays the cut and writes your changes back into the
 same file.
 
+![The video editor: preview, buttons, the timeline with clips, subtitles, narration and music, and the list of clips](images/video-editor-dark.webp)
+
 ## Open it
 
 - **Video Editor …** in the menu bar menu or the app's menus (⌃⌘V), or the “Video” button.
