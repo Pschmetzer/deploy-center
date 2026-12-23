@@ -20,7 +20,7 @@ import AppKit
     var shipped = r; shipped.state = .done(nil)
     expect("a skipped build or a preview leaves the commits waiting, a finished deploy does not",
            [skipped, previewed, shipped].map(\.waitsOnYou), [true, true, false])
-    expect("one rule: same words",waitingProjectsText(1), L("1 project waiting", "1 Projekt wartet"))
+    expect("one rule: same words", waitingProjectsText(1), L("1 project waiting", "1 Projekt wartet"))
     expect("21-9 the note is searched", SearchFilter.count(rows, query: "nightly", note: { Store.key($0) == Store.key(r) ? "nightly job" : nil }), 1)
     expect("21-9 nothing matches", SearchFilter.count(rows, query: "zzz-none", note: { _ in nil }), 0)
     expect("21-9 empty search shows all", SearchFilter.count(rows, query: "", note: { _ in nil }), 2)

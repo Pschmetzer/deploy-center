@@ -40,6 +40,7 @@ extension Store {
         let out = state
         sent = state; sentAt = now
         queue.async {
+            guard UserDefaults.standard.bool(forKey: "phoneLink") else { return }   // switched off meanwhile
             let s = PhoneLink.writeAutopilot(.init(at: now, autopilot: out, mac: Host.current().localizedName))
             if s != errSecSuccess { Log.write("phone link: autopilot write \(s)") }
         }

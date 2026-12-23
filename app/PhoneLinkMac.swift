@@ -118,9 +118,12 @@ final class PhoneLinkModel: ObservableObject {
         let teamFile = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/deploys/vercel-team")
         k.vercelTeam = ((try? String(contentsOf: teamFile, encoding: .utf8)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         var render = KeyRead.absent
-        for service in renderServices where render == .absent {
+        for service in renderServices {
             // 44: no such item.
-            render = await run("/usr/bin/security", ["find-generic-password", "-a", NSUserName(), "-s", service, "-w"], absent: [44])
+            let r = await run("/usr/bin/security", ["find-generic-password", "-a", NSUserName(), "-s", service, "-w"], absent: [44])
+            if r == .failed { render = .failed }
+            // A later entry counts after a failed one only while the phone has no Render key yet.
+            if case .value = r { if render != .failed || (old?.render ?? "").isEmpty { render = r }; break }
         }
         k.render = render.or(old?.render)
         // Only when asked for (Settings → iPhone): the gh token's scopes are wider than the phone needs.
