@@ -255,10 +255,11 @@ struct AgentsView: View {
                     }
                 }
                 Section(L("Running sessions", "Laufende Sessions")) {
-                    ForEach(control.sessions) { s in
+                    // Not the ended ones; the last good answer, so one failed read does not close the open chat.
+                    ForEach(control.lastLive) { s in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(control.labels[s.session] ?? s.folder).lineLimit(1)
-                            Text("\(s.folder) · \(s.state)").font(.caption).foregroundStyle(.secondary)
+                            Text("\(s.folder) · \(SessionControlText.state(s))").font(.caption).foregroundStyle(.secondary)
                         }.tag(Pick.session(s.session))
                     }
                 }
@@ -268,13 +269,15 @@ struct AgentsView: View {
             switch pick {
             case .thread(let id)?: AgentThreadView(id: id).id(id)
             case .session(let id)?:
-                if let s = control.sessions.first(where: { $0.session == id }) { SessionChatView(s: s).id(id) }
+                if let s = control.lastLive.first(where: { $0.session == id }) { SessionChatView(s: s).id(id) }
                 else { Text(L("The session has ended.", "Die Session ist beendet.")).foregroundStyle(.secondary) }
             default: NewAgentTaskView { pick = .thread($0) }
             }
         }
         .frame(minWidth: 820, minHeight: 520)
-        .task { control.start(); await control.refresh(); await store.loadAgents() }
+        .task { control.window("agents", open: true); control.start(); await control.refresh(); await store.loadAgents() }
+        .onAppear { control.window("agents", open: true) }
+        .onDisappear { control.window("agents", open: false) }
     }
 }
 
@@ -394,7 +397,7 @@ struct SessionChatView: View {
             HStack {
                 TextField(L("Assignment (label)", "Zuteilung (Label)"), text: $label).textFieldStyle(.roundedBorder).frame(maxWidth: 260)
                     .onSubmit { control.setLabel(s, label) }
-                Text("\(s.folder) · \(s.state)").font(.caption).foregroundStyle(.secondary)
+                Text("\(s.folder) · \(SessionControlText.state(s))").font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button(L("Reload", "Neu laden")) { reload() }
             }.padding(10)

@@ -1353,8 +1353,14 @@ final class SessionControlStore: ObservableObject {
         UserDefaults.standard.set(Array(muted), forKey: "sessionControlMuted")
     }
     private var missing = MissingTracker()
-    /// True while the sessions window is on screen: then the list is read every 5 seconds (IDEEN-21 6).
-    var windowOpen = false { didSet { if windowOpen && !oldValue { unchanged = 0 } } }
+    /// The windows on screen that show sessions; while there is one the list is read every 5 seconds (IDEEN-21 6).
+    private var openWindows: Set<String> = []
+    var windowOpen: Bool { !openWindows.isEmpty }
+    /// Each window speaks for itself, so closing one does not put the other to sleep.
+    func window(_ id: String, open: Bool) {
+        if open && openWindows.isEmpty { unchanged = 0 }
+        if open { openWindows.insert(id) } else { openWindows.remove(id) }
+    }
 
     /// Live sessions from the last answer that worked; none while reading fails (the window shows them grey).
     var live: [ControlSession] { failed == nil ? SessionControlText.live(sessions) : [] }
@@ -2022,7 +2028,7 @@ struct SessionControlView: View {
         }
         .padding(16).frame(minWidth: 520, minHeight: 320)
         .navigationTitle(SessionControlText.windowTitle(store.live, paused: SessionControlText.isPaused(until: pausedUntil, now: Date())))
-        .task { store.windowOpen = true; store.start(); await store.refresh() }
+        .task { store.window("sessions", open: true); store.start(); await store.refresh() }
         .alert(L("Name this session", "Diese Sitzung benennen"), isPresented: Binding(get: { labelFor != nil }, set: { if !$0 { labelFor = nil } })) {
             TextField(L("e.g. Login rework", "z. B. Umbau Login"), text: $labelText)
             Button(L("Cancel", "Abbrechen"), role: .cancel) { labelFor = nil }
@@ -2071,8 +2077,8 @@ struct SessionControlView: View {
                 }
             }
         }
-        .onAppear { store.windowOpen = true }
-        .onDisappear { store.windowOpen = false }
+        .onAppear { store.window("sessions", open: true) }
+        .onDisappear { store.window("sessions", open: false) }
         .sheet(isPresented: $composingAll) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(L("Message to all waiting sessions", "Nachricht an alle wartenden Sitzungen")).font(.headline)

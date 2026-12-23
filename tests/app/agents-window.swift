@@ -37,6 +37,12 @@ import Foundation
     expect("agents: cli list", AgentCatalog.cliNames("--agent 'x' not found. Available agents: claude, Explore, deploy-center:ship-reviewer\n"),
            ["claude", "Explore", "deploy-center:ship-reviewer"])
 
+    let store = SessionControlStore()
+    store.window("sessions", open: true); store.window("agents", open: true); store.window("agents", open: false)
+    expect("agents: closing one window leaves the other open", store.windowOpen, true)
+    store.window("sessions", open: false)
+    expect("agents: no window left", store.windowOpen, false)
+
     let f = FileManager.default.temporaryDirectory.appendingPathComponent("agents-\(UUID().uuidString).jsonl")
     let lines = [
         #"{"type":"user","message":{"role":"user","content":"Bau X"}}"#,
