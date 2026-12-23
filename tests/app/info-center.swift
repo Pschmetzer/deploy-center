@@ -20,5 +20,20 @@ func suite_info_center() {
     let s = try! JSONDecoder().decode(CodexFixAllStatus.self, from: Data(run.utf8))
     let line = s.line(hideNames: false) ?? ""
     expect("info center: the scan says which repo", line.contains("blog") && line.contains("12") && line.contains("57"), true)
+    expect("info center: progress of the scan", s.fraction.map { Int($0 * 100) } ?? -1, 19)
+    let doubt = try! JSONDecoder().decode(Overview.Repo.self, from: Data(#"{"repo":"a/b","codex":{"at":"x","findings":[{"severity":"high","confirmed":false}]}}"#.utf8))
+    expect("info center: a finding Claude doubts does not alarm", doubt.urgent, false)
+    let open = try! JSONDecoder().decode(Overview.Repo.self, from: Data(#"{"repo":"a/pub","private":false,"codex":{"at":"x"},"leaks":{"open":3,"inHead":2,"example":0}}"#.utf8))
+    expect("info center: secrets in a public repo are urgent", open.reasons.count, 1)
+    expect("info center: grades", [doubt, open].map { InfoText.grade($0) ?? "-" }.joined(), "AC")
+    expect("info center: search finds a title", Overview.filtered([repo(#","repo":"acme/shop""#)], search: "a.js", filter: .all).count, 1)
+    expect("info center: repos without push access go last", InfoText.sorted([repo(#","repo":"z/z","push":false"#), repo(#","repo":"a/a""#)], by: .urgency).first?.id ?? "", "a/a")
+    var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+    let noon = Date(timeIntervalSince1970: 1_767_268_800)   // 2026-01-01 12:00 UTC
+    let at = InfoText.resumeAt("You've hit your usage limit … or try again at 7:05 PM.", now: noon, calendar: cal)
+    expect("info center: when Codex goes on", at.map { Int($0.timeIntervalSince(noon) / 60) } ?? -1, 425)
+    expect("info center: no time, no offer", InfoText.resumeAt("not signed in", now: noon, calendar: cal) == nil, true)
+    expect("info center: a link to a finding", DeepLink.info(URL(string: "deploycenter://info?finding=01234567890123")!)?.finding ?? "", "01234567890123")
+    expect("info center: anything else is no id", DeepLink.info(URL(string: "deploycenter://info?finding=--all")!)?.finding == nil, true)
     expect("info center: demo mode hides the name", s.line(hideNames: true)?.contains("blog") ?? true, false)
 }

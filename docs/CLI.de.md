@@ -130,6 +130,16 @@ deploys evening last [--json]   # der neueste gespeicherte Abendbericht (das zei
 deploys evening schedule on [20:00] | off | status [--json]   # dasselbe jeden Abend zu dieser Zeit (launchd; aus, bis du es einschaltest; auch deploys jobs evening on)
 deploys codex [--only <repo>] [--full] [--dry-run] [--json] [--no-notify]   # OpenAI Codex (codex exec, schreibgeschützte Sandbox) liest die Commits, die seit seinem letzten Scan (beim ersten Mal der ganze Baum) auf dem Standard-Branch jedes Repos von deploys repos gelandet sind, und listet Bugs: Schwere, Datei, Zeile, was schiefgeht. Läuft auf einem temporären Worktree, nie in deinem Checkout; schreibt ~/.config/deploys/codex/<Datum>-<Uhrzeit>.json und schickt eine Mitteilung. Behebt, merged und deployt nichts. Braucht die einmal angemeldete Codex-CLI; Exit 3 ohne sie
 deploys codex open [--json]           # alle noch offenen Codex-Funde über alle Prüfungen (ein gemergter Fix-PR oder „kein Bug“ erledigt einen)
+deploys codex mark <id>[,<id>] not-a-bug|accepted|open|later <YYYY-MM-DD> [--why <text>]   # dein Urteil zu Funden (IDs: deploys codex open); open nimmt es zurück
+deploys codex note <id> [<text>]   # ein Hinweis, den Claude zum Fund bekommt; ohne Text wird er entfernt
+deploys codex explain <id> [de|en] | ask <id> <question> | code <id> | blame <id> | issue <id>   # der Fund in einfachen Worten, eine Frage dazu, der Code, der Commit dahinter, ein Text für ein Issue (nichts wird gesendet)
+deploys codex similar <id>   # Codex sucht den gleichen Fehler in allen Repos; Treffer kommen in die Liste
+deploys codex rules <repo> | semgrep <repo> [--save]   # Regeln für CLAUDE.md oder Semgrep-Regeln aus den dort behobenen Fehlern
+deploys codex pr <owner/repo> <number> | diff <PR URL> | revert <PR URL> --yes   # Codex liest einen offenen Pull Request; was ein Fix geändert hat; ein Pull Request, der einen gemergten Fix zurücknimmt
+deploys codex stats [--json]   # gefunden und erledigt pro Tag, Trefferquote, Zeit bis zum Merge, Dateien mit den meisten Fehlern
+deploys codex settings [--json] | set model|effort|skip|secondOpinion|review|standIn|proof|parallel <value> [--repo <name>]   # wie Prüfung und Fixes arbeiten; model, effort und skip auch je Repo
+deploys codex night on [HH:MM] | off | status   # Prüfung, Zweitmeinung, Fixes und Gegenprüfung jede Nacht; deployt nichts
+deploys leaks [<owner/repo>] [--all] [--json] | mark <owner/repo> <rule> <file> replaced|no-key|open   # die Secrets der Sicherheitsprüfung: noch im Code, gleicher Schlüssel in anderen Repos, ersetzt (nie ein Wert)
 deploys codex last [--json] [--repo <name>] [--severity high|medium|low]   # der neueste Bug-Scan, jeder Fund nummeriert (n), auf ein Repo oder eine Schwere eingegrenzt (die Nummern bleiben); deploys morning zeigt ihn in einer Zeile
 deploys codex fix <n> [--preview]     # Fund <n> des neuesten Scans an Autofix wie ein fehlgeschlagener Build, mit dessen Engine (local: Claude auf diesem Mac; cloud: die Routine; siehe AUTOFIX.de.md): Claude prüft ihn und öffnet einen Fix-PR auf claude/autofix-<repo>-<sha7>-codex<n>. Nur GitHub-Repos; Exit 5, wenn die Cloud-Engine keine Routine hat. --preview zeigt den maskierten Text und sendet nichts
 deploys codex fix-all [--only <repo>] [--auto] | status [--json] | stop | auto on|off   # prüft die neuen Commits, dann arbeitet Claude auf diesem Mac alle offenen Funde im Hintergrund ab: ein Repo nach dem anderen, ein Fix-PR je Repo. Jeder Fund endet als behoben (erledigt, sobald der PR gemergt ist), kein Bug (erledigt, mit Begründung) oder übersprungen (bleibt offen). `auto on` macht das nach jeder geplanten Prüfung (aus, bis du es einschaltest; nur neue Funde, wie `--auto`). Merged und deployt selbst nichts; wartet, solange der Mac überlastet ist
@@ -994,6 +1004,7 @@ Beispiele für Skripte: [deploys in Skripten benutzen: Exit-Codes und JSON](http
 | `DEPLOYS_CODEX` | die Codex-CLI, die `deploys codex` ausführt (Standard `codex` im PATH) |
 | `DEPLOYS_CODEX_MODEL` | ein Modell für `codex exec --model` in `deploys codex` (Standard: worauf Codex eingestellt ist) |
 | `DEPLOYS_CODEX_TIMEOUT` | Sekunden, die ein Codex-Lauf von `deploys codex` dauern darf (1800) |
+| `DEPLOYS_CODEX_FILES` | ab so vielen Dateien liest die erste Prüfung ein Repo Ordner für Ordner (1500) |
 | `DEPLOYS_CI_GRACE` | Sekunden, in denen ein junger Commit ohne jeden Check für `--when-green` als „CI noch nicht gestartet“ gilt (Standard 90; [SAFE-DEPLOY.md](SAFE-DEPLOY.md)) |
 | `DEPLOYS_CI_IGNORE` | ein regulärer Ausdruck für Check-Namen, die für `--when-green` nicht zählen (ein optionaler Check, der immer rot ist) |
 | `DEPLOYS_NO_JOURNAL` | `1`: ein Start aus dem Terminal schreibt keine Journal-Zeile (Tests, Container) |
