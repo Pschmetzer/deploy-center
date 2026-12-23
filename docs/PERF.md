@@ -546,6 +546,24 @@ and free memory 3 minutes later from `perf/history.jsonl`. The card itself measu
 shows load and free memory before and after. The "Never suggest" list shows since when an app is on it, takes a reason,
 and asks after 30 days whether it is still needed (`perf/relief-never.json`); an app never leaves the list on its own.
 
+### Cooling pad
+
+The cooling card compares the Mac with and without a cooling pad. Once a minute the app writes the CPU temperature, fan
+speed, thermal state and load to `perf/thermal.jsonl` (about a week, on this Mac only). Set "Cooling pad on" whenever
+you put the Mac on or off the pad.
+
+- **Comparison:** per load band the medians, the minutes behind each side and the range of the middle half. With too few
+  minutes on a side the row says so. The first minutes after switching the pad or changing the place are left out.
+- **Marks by hand:** where the Mac stands (desk, stand, lid closed, external display) and the room temperature. The room
+  counts for 12 hours; with enough such minutes the card also shows the degrees above the room. The comparison can be
+  limited to minutes with the same place.
+- **Forgotten switch:** when the last 15 minutes are 8 °C or 500 RPM away from the hour before, at a similar load and
+  the same place, the card asks whether the switch is still right. It never flips the switch on its own.
+- **Charts:** temperature over time, temperature against fan speed, and for the last seven days the minutes macOS
+  reported "serious" or "critical", with their share of the measured time. A missing sensor, a sleeping Mac or a day
+  without readings is a gap, never 0.
+- **Export:** the CSV has a column for the room and one for the place; what was not measured is empty.
+
 ## Reports from the history
 
 ```bash

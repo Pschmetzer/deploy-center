@@ -336,6 +336,25 @@ Absturz neu startet. Der Agent setzt nach 30 Minuten ebenfalls fort (`perf/relie
 --yes` setzt sofort alles fort. Ein kleiner Verlauf (`perf/relief-history.json`, nur auf diesem Mac) zeigt, was wann
 pausiert oder beendet wurde und wie Last und freier Speicher 3 Minuten danach standen.
 
+### Kühlpad
+
+Die Kühl-Karte vergleicht den Mac mit und ohne Kühlpad. Einmal pro Minute schreibt die App CPU-Temperatur,
+Lüfterdrehzahl, Hitzestufe und Last nach `perf/thermal.jsonl` (etwa eine Woche, nur auf diesem Mac). Stell „Kühlpad an“
+um, wann immer du den Mac aufs Pad stellst oder runternimmst.
+
+- **Vergleich:** je Lastbereich die Mediane, die Minuten hinter jeder Seite und der Bereich der mittleren Hälfte. Bei zu
+  wenigen Minuten auf einer Seite steht das in der Zeile. Die ersten Minuten nach dem Umschalten des Pads oder einem
+  Wechsel des Standorts zählen nicht.
+- **Marken von Hand:** wie der Mac steht (Tisch, Ständer, Deckel zu, externer Bildschirm) und die Raumtemperatur. Sie
+  gilt 12 Stunden; bei genug solchen Minuten zeigt die Karte auch die Grad über Raumtemperatur. Der Vergleich lässt sich
+  auf Minuten mit demselben Standort beschränken.
+- **Vergessener Schalter:** Weichen die letzten 15 Minuten bei ähnlicher Last und gleichem Standort 8 °C oder 500 U/min
+  von der Stunde davor ab, fragt die Karte, ob der Schalter noch stimmt. Sie stellt ihn nie selbst um.
+- **Diagramme:** Temperatur über die Zeit, Temperatur gegen Lüfterdrehzahl und für die letzten sieben Tage die Minuten,
+  in denen macOS „ernst“ oder „kritisch“ meldete, mit ihrem Anteil an der gemessenen Zeit. Ein fehlender Sensor, ein
+  schlafender Mac oder ein Tag ohne Messung ist eine Lücke, nie 0.
+- **Export:** Die CSV hat eine Spalte für den Raum und eine für den Standort; nicht Gemessenes bleibt leer.
+
 ## Auswertungen aus dem Verlauf
 
 ```bash
