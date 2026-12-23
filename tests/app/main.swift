@@ -1,6 +1,9 @@
 // Entry point of the app tests: runs every topic file in tests/app/. Run: tests/app-tests.sh
 
 import AppKit
+#if SWIFT_PACKAGE   // Package.swift: the suites are part of the library; tests/app-tests.sh compiles all as one module
+@testable import DeployCenterCore
+#endif
 
 MainActor.assumeIsolated {
     suite_rows()

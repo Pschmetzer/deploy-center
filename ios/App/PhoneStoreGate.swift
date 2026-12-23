@@ -137,12 +137,17 @@ extension PhoneStore {
         guard !demo else { return nil }
         if let why = Roles.refusal(.deploy, Roles.current(), managed: .current, project: p.name, bulk: nil) { return why }
         if let b = PolicyCheck.banner(policyViolations.filter { $0.severity == .block }) { return b.text }
+        let o = await gateAnswer(p, until: until)
+        return o.flatMap { $0.allowed ? nil : $0.lines.first }
+    }
+
+    /// The deploy gate's answer for <p> in the background, or nil when none came by <until>. Says and records nothing.
+    func gateAnswer(_ p: PhoneProject, until: Date) async -> DeployGate.Outcome? {
         let left = until.timeIntervalSinceNow
         guard left > 0 else { return nil }
-        return await withTaskGroup(of: String?.self) { g in
+        return await withTaskGroup(of: DeployGate.Outcome?.self) { g in
             g.addTask {
-                let o = await HTTP.$inBackground.withValue(true) { await self.gate(p, .deploy, sha: p.foreignRepo ? nil : p.headSha) }
-                return o.allowed ? nil : o.lines.first
+                await HTTP.$inBackground.withValue(true) { await self.gate(p, .deploy, sha: p.foreignRepo ? nil : p.headSha) }
             }
             g.addTask { try? await Task.sleep(for: .seconds(left)); return nil }
             let first = await g.next() ?? nil
