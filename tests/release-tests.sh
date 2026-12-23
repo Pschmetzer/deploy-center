@@ -312,6 +312,9 @@ contains "cask: sha256" "$cask" "sha256 \"$sha\""
 contains "cask: url of the release zip" "$cask" 'releases/download/v#{version}/DeployCenter-#{version}-universal.zip'
 contains "cask: updates itself (Sparkle)" "$cask" "auto_updates true"
 contains "cask: zap removes the log and the preferences" "$cask" '"~/Library/Preferences/app.deploycenter.mac.plist"'
+contains "cask: zap removes the app's history and caches" "$cask" '"~/Library/Application Support/app.deploycenter.mac",
+    "~/Library/Caches/app.deploycenter.mac",'
+contains "cask: livecheck reads the appcast the app reads" "$cask" 'strategy :sparkle, &:short_version'
 contains "cask: macOS 15" "$cask" "depends_on macos: :sequoia"
 if command -v ruby >/dev/null; then
   ruby -c <<<"$cask" >/dev/null 2>&1 && ok "cask: valid Ruby" || fail "cask: valid Ruby" "ruby -c failed"
@@ -429,6 +432,7 @@ min_os="$(sed -n 's/^MIN_OS="\([0-9][0-9]*\)[."].*/\1/p' build.sh | head -n 1)"
 cask_out="$(RELEASE_REPO=fork/deploy-center scripts/homebrew-cask.sh 1.2.3 "$(printf 'a%.0s' $(seq 1 64))" 2>&1)"
 case "$min_os" in 14) sym=sonoma ;; 15) sym=sequoia ;; 26) sym=tahoe ;; *) sym="?$min_os" ;; esac
 contains "cask: depends_on macos follows MIN_OS ($min_os)" "$cask_out" "depends_on macos: :$sym"
+contains "cask: a fork asks its own releases, not this feed" "$cask_out" "strategy :github_latest"
 contains "cask: a fork release names its own repo" "$cask_out" "github.com/fork/deploy-center/releases"
 contains "cask: uninstall removes the launchd jobs" "$cask_out" '"app.deploycenter.guard"'
 

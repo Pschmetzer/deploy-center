@@ -1,0 +1,2 @@
+- Security: the secret check also refuses curl credentials written as -u"user:password", --user=name:password and --header="Authorization: ...".
+- Homebrew cask: "zap" also removes the app's Application Support and Caches folders, and livecheck reads the appcast the app reads.

@@ -2953,8 +2953,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - `scripts/appcast.py`: Keine Delta-Updates (`BinaryDelta`); die App ist mit `node_modules` groß, jedes Update lädt das ganze Zip.
 - `ci.yml`: Der unsignierte Build läuft ohne `-warnings-as-errors` (Runde 7 nennt bestehende Warnungen).
 - `scripts/sparkle.sh`: Die Sparkle-Version ist von Hand gepinnt; nichts meldet eine neue Version oder Sicherheitswarnung des Updaters (Sparkle hatte 2025 mit CVE-2025 ein …
-- `scripts/homebrew-cask.sh`: `zap` und `uninstall` sind knapp: Es fehlen `~/Library/Application Support/app.deploycenter.mac`, `~/Library/Caches/app.deploycenter.mac` … [Rest offen]
-- `scripts/homebrew-cask.sh`: `livecheck` nutzt `:github_latest`, obwohl der Appcast verfügbar ist; `strategy :sparkle` bildet genau ab, was die App sieht (und fängt einen …
 - `scripts/homebrew-formula.sh`: `depends_on "jq"` aber `gh` und `vercel` nur im Hinweistext; `depends_on "gh" => :recommended` und Shell-Vervollständigung mit …
 - `scripts/package-cli.sh`: Die zwei Pfade (`--ref` und Arbeitsbaum) bauen mit verschiedenen Werkzeugen (`git archive` gegen `tar`); der Test vergleicht die Bytes nicht.
 - `ci.yml`: Die App-Tests sind eine einzige Swift-Datei (`tests/app-tests.swift`, 160 KB) ohne Abdeckung.
@@ -3006,9 +3004,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Offline-Banner und Wiederholung mit Backoff statt Fehlerseite.
 - build.sh — intents-metadata kompiliert App (und Widgets) bei jedem Build ein zweites Mal komplett, auch mit `--fast`
 - Package.swift — Sparkle-Version doppelt gepflegt (auch scripts/sparkle.sh) und kein Checksum-Pin (Package.resolved ignoriert)
-- tests/perf-guard-tests.sh — Fester `sleep 0.3` als Synchronisation kann unter Last kippen (Verdacht)
 - 19 Android-App
-- scripts/check-secrets.py — `curl --user=…`, `-u"$u:$p"`, `--header=…` rutschen durch.
 - scripts/check-disables.sh — prüft nicht, dass jede Ausnahme einen Grund nennt, wie ihr Kopf sagt.
 - `Task.sleep` in `follow` wirft bei Abbruch, der `catch` in `deploy()` macht daraus „fehlgeschlagen“, obwohl nur die Aufgabe beendet wurde (App-Ende, Fenster zu bei …
 - Dauer-Statistik zählt nur Erfolge (`recordDuration` nur bei `.done`).
