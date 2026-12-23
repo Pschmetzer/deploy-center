@@ -241,7 +241,8 @@ struct StoreLoginButton: View {
     /// In front without taking the keyboard; `brief`: everything is connected, so it closes by itself.
     private func present(brief: Bool) {
         if window == nil {
-            let w = NSWindow(contentViewController: NSHostingController(rootView: LoginsOverviewView()))
+            let w = NSWindow()
+            w.setFixedHosting(NSHostingView(rootView: LoginsOverviewView()), min: NSSize(width: 760, height: 160))
             w.styleMask = [.titled, .closable, .resizable]; w.title = L("Logins", "Anmeldungen"); w.isReleasedWhenClosed = false
             w.setContentSize(NSSize(width: 800, height: brief ? 180 : 660)); w.center()
             window = w

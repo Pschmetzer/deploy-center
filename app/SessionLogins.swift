@@ -86,6 +86,8 @@ enum SessionAccess {
     const local = /^(localhost|127\\.0\\.0\\.1|[a-z0-9.-]+\\.(localhost|test))$/.test(host);
     if (!((location.protocol === 'https:' && location.port === '') || (local && location.protocol === 'http:')) || location.hostname.toLowerCase() !== host) return {result: 'host'};
     const vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+    // A password field for the browser's own autofill, there but not to be seen, is not a form to fill in.
+    const shown = e => vis(e) && e.getBoundingClientRect().width > 8 && !e.closest('[aria-hidden=true]') && (!e.checkVisibility || e.checkVisibility({opacityProperty: true}));
     const norm = s => String(s || '').replace(/\\s+/g, ' ').trim();
     const same = (a, b) => norm(a).toLowerCase() === norm(b).toLowerCase();
     const inputs = [...document.querySelectorAll('input,textarea')].filter(e => !e.disabled && !e.readOnly && vis(e)
@@ -169,6 +171,19 @@ struct SessionAsk: Identifiable {
     var logins: [SavedLogin] = []
     /// The account kept for this service (`deploys logins account`), so the person sees which one is meant.
     var account = ""
+    var isStore: Bool { if case .store = kind { return true } else { return false } }
+    /// Typing or looking up a password takes longer than a yes; `deploys` waits 12 minutes.
+    var seconds: TimeInterval { isStore || kind == .signIn ? 600 : SessionAccess.askSeconds }
+}
+
+extension NSWindow {
+    /// SwiftUI content that never sets the window's size or its limits. By default the hosting view does both while AppKit lays
+    /// the window out, and AppKit ends the app over it (_postWindowNeedsUpdateConstraints, crashes of 23.12.2026).
+    func setFixedHosting<V: View>(_ view: NSHostingView<V>, min: NSSize) {
+        view.sizingOptions = []
+        contentView = view
+        contentMinSize = min
+    }
 }
 
 /// One question at a time in a small window. No default key: a Return typed elsewhere must not approve anything.
@@ -179,13 +194,14 @@ struct SessionAsk: Identifiable {
     private var window: NSWindow?
 
     func ask(_ a: SessionAsk) async -> SessionAsk.Answer {
-        Task { try? await Task.sleep(nanoseconds: UInt64(SessionAccess.askSeconds) * 1_000_000_000); self.answer(a.id, .timeout) }
+        Task { try? await Task.sleep(nanoseconds: UInt64(a.seconds) * 1_000_000_000); self.answer(a.id, .timeout) }
         return await withCheckedContinuation { c in
             waiting[a.id] = c
             queue.append(a)
             if window == nil {
                 NotifyRouter.shared.onAsk = { [weak self] in self?.front() }
-                let w = NSWindow(contentViewController: NSHostingController(rootView: SessionAskView()))
+                let w = NSWindow()
+                w.setFixedHosting(NSHostingView(rootView: SessionAskView()), min: .zero)
                 w.styleMask = [.titled]; w.title = "Deploy Center"; w.level = .statusBar; w.isReleasedWhenClosed = false
                 // On whatever desktop the person is, over a full-screen app too, and not gone with "Hide".
                 w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]; w.canHide = false
@@ -199,7 +215,10 @@ struct SessionAsk: Identifiable {
 
     /// In the middle of the screen the mouse is on. The window does not take the keyboard from the app the person types in.
     func front() {
-        guard let w = window else { return }
+        guard let w = window, let a = queue.first else { return }
+        // Measured apart from the window, so the shown view never has to resize it (see setFixedHosting); room for one error line.
+        let size = NSHostingController(rootView: SessionAskForm(ask: a)).sizeThatFits(in: NSSize(width: 440, height: 2_000))
+        w.setContentSize(NSSize(width: 440, height: size.height + (a.isStore ? 40 : 0)))
         if let s = (NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main)?.visibleFrame {
             w.setFrameOrigin(NSPoint(x: s.midX - w.frame.width / 2, y: s.midY - w.frame.height / 2))
         }
@@ -219,7 +238,7 @@ struct SessionAsk: Identifiable {
     func answer(_ id: UUID, _ a: SessionAsk.Answer) {
         guard let c = waiting.removeValue(forKey: id) else { return }
         queue.removeAll { $0.id == id }
-        if queue.isEmpty { window?.close(); window = nil; Notify.remove(NotifyRouter.askCategory) }
+        if queue.isEmpty { window?.close(); window = nil; Notify.remove(NotifyRouter.askCategory) } else { front() }
         c.resume(returning: a)
     }
 }
@@ -237,7 +256,7 @@ struct SessionAskForm: View {
     @State private var automatic = false
     @State private var error: String?
 
-    private var isStore: Bool { if case .store = ask.kind { return true } else { return false } }
+    private var isStore: Bool { ask.isStore }
 
     private var title: String {
         switch ask.kind {

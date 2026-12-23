@@ -59,7 +59,7 @@ enum AutoLogins {
     const words = e => [e.innerText, e.tagName === 'INPUT' ? e.value : '', e.getAttribute('aria-label')].map(clean).filter(Boolean);
     const codes = inputs.filter(e => /one-time-code/i.test(e.autocomplete || '') || names(e).some(n => /otp|one.?time|2fa|mfa|totp|passcode|verif|bestätigungscode|sicherheitscode|^code$/i.test(n)));
     if ([...document.querySelectorAll('iframe')].some(f => /recaptcha|hcaptcha|challenges\\.cloudflare|arkoselabs/i.test(f.src) && vis(f) && f.getBoundingClientRect().height > 60)) return {result: 'captcha'};
-    const pw = [...document.querySelectorAll('input[type=password]')].filter(e => !e.disabled && !e.readOnly && vis(e));
+    const pw = [...document.querySelectorAll('input[type=password]')].filter(e => !e.disabled && !e.readOnly && shown(e));
     // An optional code field next to the password is for those who have a second factor; the site says when it wants one.
     if (codes.some(e => e.required || !pw.length)) return {result: 'code'};
     if (pw.length > 1 || pw.some(e => /new-password/i.test(e.autocomplete || ''))) return {result: 'new-password'};
