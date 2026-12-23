@@ -1,0 +1,2 @@
+- iPhone Siri and Shortcuts: "Is it live?" now says why a deploy is locked, for example "Freeze until Monday", from the same team rules the deploy button asks.
+- Developers: `open Package.swift` has a scheme AppTests that runs the Mac app's tests in Xcode, sandboxed like `tests/app-tests.sh`.

@@ -102,7 +102,9 @@ rollback question. **I am on call** in Settings lets production failures through
   standard, from its title and files). "Only my clients and teams" keeps team requests and the clients you pick. A tap
   opens the pull request on GitHub; nothing is approved in the app. The small "Approvals" widget shows their number.
 - **Siri and Shortcuts.** "What waits in Deploy Center", "Failed deploys in Deploy Center" and "Live today in Deploy
-  Center" answer from the last saved state, with its age. There is no deploy by voice.
+  Center" answer from the last saved state, with its age. "Is <project> live in Deploy Center" also says why a deploy
+  is locked ("Freeze until Monday"): for that it asks the team rules on GitHub as the deploy button does (at most 5
+  seconds, not with strict key protection). There is no deploy by voice.
 - **Shortcut ideas.** In the Shortcuts app the actions of Deploy Center are "What waits to deploy", "Failed deploys",
   "Live today", "Check now and say what waits" and "Prepare a deploy". The first three and "Check now and say what waits" also return a number (waiting pull requests,
   failed projects, projects live today) that an "If" can test. They need the phone unlocked and answer from the last
