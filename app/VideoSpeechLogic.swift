@@ -49,10 +49,12 @@ struct ShownLine {
     var first: SpeechPlacement, last: SpeechPlacement
     /// Which of the line's words are in it; two pieces of a split clip become one again.
     var has: Set<Int>
+    /// The line's own id: its number changes when one before it is deleted.
+    var id = ""
     /// Only what a clip says can be cut out; narration starts where the JSON says and has no in and out.
     var cuttable: Bool { first.cut != nil }
-    /// Tells the rows of a list apart.
-    var key: String { "\(line)-\(first.cut ?? -1)-\(first.start)" }
+    /// Tells the rows of a list apart, and stays while a line is typed in.
+    var key: String { "\(id.isEmpty ? String(line) : id)-\(first.cut ?? -1)-\(first.start)" }
 }
 
 enum SpeechText {
@@ -87,7 +89,7 @@ enum SpeechText {
             for p in places where p.source == l.source && p.length > 0 {
                 if words.isEmpty {
                     let a = max(l.inS, p.inS), b = min(l.outS, p.outS)
-                    if b - a > 0.05 { pieces.append(ShownLine(line: i, start: p.timeline(a), end: p.timeline(b), text: l.text, words: [], first: p, last: p, has: [])) }
+                    if b - a > 0.05 { pieces.append(ShownLine(line: i, start: p.timeline(a), end: p.timeline(b), text: l.text, words: [], first: p, last: p, has: [], id: l.id)) }
                     continue
                 }
                 var has = Set<Int>(), here: [SpeechWord] = []
@@ -100,7 +102,7 @@ enum SpeechText {
                 }
                 guard let a = here.first, let b = here.last else { continue }
                 let text = here.count == words.count ? l.text : here.map(\.text).joined(separator: " ")
-                pieces.append(ShownLine(line: i, start: a.start, end: b.end, text: text, words: here, first: p, last: p, has: has))
+                pieces.append(ShownLine(line: i, start: a.start, end: b.end, text: text, words: here, first: p, last: p, has: has, id: l.id))
             }
         }
         pieces.sort { ($0.start, $0.line) < ($1.start, $1.line) }
