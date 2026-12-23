@@ -46,8 +46,6 @@ import AppKit
     expect("interval: on battery in front stays", rm(false, true, false), 15)
     expect("interval: on battery in the background doubles", rm(false, true, true), 30)
     expect("interval: plugged in, in the background stays", rm(false, false, true), 15)
-    expect("interval: a 5 minute setting rests at 15 in the background", Store.refreshMinutes(base: 5, lowPower: false, onBattery: false, background: true, overloaded: false, budgetLow: false), 15)
-    expect("interval: a 5 minute setting stays 5 in front", Store.refreshMinutes(base: 5, lowPower: false, onBattery: false, background: false, overloaded: false, budgetLow: false), 5)
     expect("interval: the load brake is red", rm(false, false, false, true), 30)
     expect("interval: Low Power Mode and a low budget", rm(true, false, false, false, true), 60)
     expect("interval: everything at once is capped at four times", rm(true, true, true, true, true), 60)

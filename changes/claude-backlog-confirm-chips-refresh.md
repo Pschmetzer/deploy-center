@@ -1,1 +1,1 @@
-- Refresh: after switching back to the app, the lists are read again once they are older than 3 minutes (was 2), and a 5-minute setting rests at 15 minutes while the app is in the background.
+- Refresh: after switching back to the app, the lists are read again once they are older than 3 minutes (was 2).
