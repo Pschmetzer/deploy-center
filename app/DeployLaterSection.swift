@@ -17,6 +17,12 @@ struct PlannedDeploy: Decodable, Equatable {
         f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = zone; f.dateFormat = "yyyy-MM-dd HH:mm"
         return f.string(from: d)
     }
+    /// The heading of the folded section: a waiting plan shows without opening it.
+    static func title(_ p: PlannedDeploy?) -> String {
+        guard let p else { return L("Deploy later", "Später deployen") }
+        let t = uiTimeOrDay(Date(timeIntervalSince1970: p.at))
+        return L("Deploy later – planned: \(t)", "Später deployen – geplant: \(t)")
+    }
 }
 
 struct DeployLaterSection: View {
@@ -30,7 +36,7 @@ struct DeployLaterSection: View {
 
     var body: some View {
         if item.deployable && !store.observer {
-            DisclosureGroup(L("Deploy later", "Später deployen"), isExpanded: $open) {
+            DisclosureGroup(PlannedDeploy.title(planned), isExpanded: $open) {
                 VStack(alignment: .leading, spacing: 6) {
                     if let p = planned {
                         HStack {
@@ -51,8 +57,9 @@ struct DeployLaterSection: View {
                     if let error { ErrorText(error) }
                 }
                 .font(.callout)
-                .task { await reload() }
             }
+            // With the details, not only once unfolded; again on unfolding.
+            .task(id: "\(item.id) \(open)") { await reload() }
             .confirmationDialog(L("Plan a deploy of \(Demo.mask(item.name))?", "Deploy von \(Demo.mask(item.name)) planen?"),
                                 isPresented: $confirming, titleVisibility: .visible) {
                 Button(L("Plan", "Planen")) { store.planDeploy([item], time: PlannedDeploy.argument(when)) { Task { await reload() } } }
