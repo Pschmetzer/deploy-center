@@ -1,0 +1,664 @@
+// Deploy Center — "All sessions": one window for every Claude Code session. On the left the sessions of this Mac and in
+// the cloud, on the right the conversation or the form for a new one (project, place, account, model, effort, voice).
+// Local sessions run through the CLI: `claude agents --json` lists them, `claude --bg` starts one, `--bg --resume` goes on.
+// The CLI signs in by itself with the account's own folder; no token is read here.
+
+import SwiftUI
+import AppKit
+import AVFoundation
+import Speech
+
+struct HubSession: Identifiable, Equatable {
+    enum Status: Int { case asks, working, idle }
+    let id: String
+    var name: String
+    var folder: String
+    var status: Status
+    /// A background session of the CLI: its short id. Others run in the Claude app, an editor or a terminal.
+    var job: String?
+    /// The saved account ("default" is the CLI's own login); for a cloud session the account's id.
+    var account: String
+    var cloudURL: URL?
+    var prs = 0
+    var started: Double = 0
+    var isCloud: Bool { cloudURL != nil }
+    var project: String { URL(fileURLWithPath: folder).lastPathComponent }
+}
+
+/// What the form asks for; everything `claude` gets is built from it.
+struct HubDraft: Equatable {
+    enum Place: String, CaseIterable { case local, worktree, cloud }
+    static let models = ["", "fable", "opus", "sonnet", "haiku"]
+    static let efforts = ["", "low", "medium", "high", "xhigh", "max"]
+    static let modes = ["auto", "acceptEdits", "plan", "manual"]
+    var text = ""
+    var folder = ""
+    var place = Place.local
+    /// Empty: the signed-in account with the most weekly quota left.
+    var account = ""
+    var model = ""
+    var effort = ""
+    var mode = "auto"
+
+    var prompt: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    /// The arguments of a local start. The text comes after `--`, so one that starts with a dash is no option.
+    var arguments: [String] {
+        var a = ["--bg", "--permission-mode", Self.modes.contains(mode) ? mode : "manual"]
+        if Self.models.contains(model), !model.isEmpty { a += ["--model", model] }
+        if Self.efforts.contains(effort), !effort.isEmpty { a += ["--effort", effort] }
+        if place == .worktree { a.append("--worktree") }
+        return a + ["--", prompt]
+    }
+}
+
+enum HubText {
+    struct Agent: Decodable {
+        let id: String?, sessionId: String?, name: String?, cwd: String?, kind: String?, status: String?, state: String?
+        let startedAt: Double?
+    }
+    struct Snapshot: Decodable {
+        struct Cloud: Decodable { let sessions: [Row]? }
+        struct Row: Decodable { let id: String; let title: String?; let account: String?; let url: String?; let state: String?; let gone: Bool?; let prs: [PR]? }
+        struct PR: Decodable {}
+        struct Account: Decodable { let sessions: [App]? }
+        struct App: Decodable { let title: String; let openUrl: String? }
+        let cloud: Cloud?
+        let accounts: [Account]?
+    }
+
+    static func local(_ data: Data, account: String) -> [HubSession]? {
+        guard let list = try? JSONDecoder().decode([Agent].self, from: data) else { return nil }
+        return list.compactMap { a in
+            guard let id = a.sessionId else { return nil }
+            let state = a.state ?? a.status ?? ""
+            let asks = a.status == "waiting" || ["blocked", "needs_input", "waiting"].contains(state)
+            let folder = a.cwd ?? ""
+            return HubSession(id: id, name: a.name ?? URL(fileURLWithPath: folder).lastPathComponent, folder: folder,
+                              status: asks ? .asks : (a.status == "busy" || state == "working" ? .working : .idle),
+                              job: a.kind == "background" ? a.id : nil, account: account, started: a.startedAt ?? 0)
+        }
+    }
+
+    static func cloud(_ s: Snapshot) -> [HubSession] {
+        (s.cloud?.sessions ?? []).compactMap { r in
+            guard r.gone != true, let u = r.url.flatMap(URL.init(string:)), u.scheme == "https", u.host == "claude.ai" else { return nil }
+            return HubSession(id: r.id, name: r.title ?? r.id, folder: "", status: .idle, job: nil, account: r.account ?? "", cloudURL: u, prs: r.prs?.count ?? 0)
+        }
+    }
+
+    /// Those that ask first, then the working ones; the newest on top.
+    static func sorted(_ l: [HubSession], search: String = "") -> [HubSession] {
+        let q = search.trimmingCharacters(in: .whitespaces)
+        return l.filter { q.isEmpty || $0.name.localizedCaseInsensitiveContains(q) || $0.project.localizedCaseInsensitiveContains(q) }
+            .enumerated().sorted { a, b in
+                if a.element.status != b.element.status { return a.element.status.rawValue < b.element.status.rawValue }
+                if a.element.started != b.element.started { return a.element.started > b.element.started }
+                return a.offset < b.offset
+            }.map(\.element)
+    }
+
+    /// "owner/name" of a GitHub remote.
+    static func repo(remote: String) -> String? {
+        guard let r = remote.range(of: "github\\.com[:/]", options: .regularExpression) else { return nil }
+        var s = String(remote[r.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.hasSuffix(".git") { s.removeLast(4) }
+        return NewCloudSession.validRepo(s) ? s : nil
+    }
+
+    struct Best: Decodable {
+        struct Account: Decodable { let name: String; let ready: Bool?; let freePct: Double? }
+        let accounts: [Account]?
+    }
+
+    /// The accounts in the order to try: a full one comes last, the rest keep their order.
+    static func order(_ names: [String], full: Set<String>) -> [String] { names.filter { !full.contains($0) } + names.filter(full.contains) }
+
+    /// Full: as many run as when it last refused one; without a count, for half an hour after the refusal.
+    static func full(running: Int?, limit: Int?, refusedAt: Double?, now: Double) -> Bool {
+        if let running, let limit { return running >= limit }
+        return refusedAt.map { now - $0 < 1800 } ?? false
+    }
+
+    static func load(running: Int?, limit: Int?) -> String {
+        guard let running else { return L("running: not counted", "laufend: nicht gezählt") }
+        return limit.map { L("\(running) of about \($0) running", "\(running) von etwa \($0) laufen") } ?? L("\(running) running", "\(running) laufen")
+    }
+
+    static func place(_ p: HubDraft.Place) -> String {
+        switch p {
+        case .local: return L("Local", "Lokal")
+        case .worktree: return L("Local, own worktree", "Lokal, eigener Worktree")
+        case .cloud: return "Cloud"
+        }
+    }
+    static func model(_ m: String) -> String { m.isEmpty ? L("Default model", "Standardmodell") : m.capitalized }
+    static func effort(_ e: String) -> String {
+        switch e {
+        case "low": return L("Low", "Niedrig")
+        case "medium": return L("Medium", "Mittel")
+        case "high": return L("High", "Hoch")
+        case "xhigh": return L("Very high", "Sehr hoch")
+        case "max": return L("Maximum", "Maximal")
+        default: return L("Default effort", "Standardaufwand")
+        }
+    }
+    static func mode(_ m: String) -> String {
+        switch m {
+        case "auto": return L("Auto", "Automatisch")
+        case "acceptEdits": return L("Accept edits", "Änderungen annehmen")
+        case "plan": return L("Plan only", "Nur planen")
+        default: return L("Ask first", "Vorher fragen")
+        }
+    }
+}
+
+@MainActor final class SessionsHub: ObservableObject {
+    static let shared = SessionsHub()
+    @Published private(set) var local: [HubSession] = []
+    @Published private(set) var cloud: [HubSession] = []
+    @Published private(set) var profiles: [String] = ["default"]
+    @Published private(set) var loaded = false
+    @Published private(set) var busy = false
+    @Published var note: String?
+    /// Links of the Claude app's own sessions, by title.
+    private var appLinks: [String: URL] = [:]
+
+    /// The CLI with the account's folder. Variables of a session this app was started from must not reach the new one.
+    private static func claude(_ args: [String], account: String, cwd: String? = nil, timeout: Double = 60) async -> (ok: Bool, data: Data) {
+        var env = ["-u", "CLAUDECODE", "-u", "CLAUDE_CODE_ENTRYPOINT", "-u", "CLAUDE_CODE_SESSION_ID", "-u", "CLAUDE_CONFIG_DIR", "PATH=" + Tool.searchPath]
+        if let f = NewCloudSession.folder(account) { env.append("CLAUDE_CONFIG_DIR=" + f) }
+        let r = await Tool.exec("/usr/bin/env", env + ["claude"] + args, cwd: cwd.map { URL(fileURLWithPath: $0) },
+                                mergeStderr: args.first != "agents", timeout: timeout)
+        return (r.status == 0, r.out)
+    }
+
+    func loadProfiles() async {
+        let all = (try? await Tool.json(["prs", "claude", "accounts", "--json"], as: [ClaudeProfile].self, timeout: 60)) ?? []
+        let on = all.filter { $0.loggedIn == true }.map(\.name)
+        if !on.isEmpty { profiles = on }
+    }
+
+    func refreshLocal() async {
+        var out: [HubSession] = [], failed = false
+        for p in profiles {
+            let r = await Self.claude(["agents", "--json", "--all"], account: p)
+            if let l = HubText.local(r.data, account: p) { out += l } else { failed = true; out += local.filter { $0.account == p } }
+        }
+        if out != local { local = out }
+        if failed, !loaded { note = L("The session list could not be read. Is Claude Code installed?", "Die Sitzungsliste ließ sich nicht lesen. Ist Claude Code installiert?") }
+        loaded = true
+    }
+
+    func refreshCloud() async {
+        guard let s = try? await Tool.json(["desktop-sessions", "--json"], as: HubText.Snapshot.self, timeout: 120) else { return }
+        cloud = HubText.cloud(s)
+        appLinks = Dictionary((s.accounts ?? []).flatMap { $0.sessions ?? [] }.compactMap { a in
+            a.openUrl.flatMap(URL.init(string:)).flatMap { $0.scheme == "claude" ? (a.title, $0) : nil }
+        }, uniquingKeysWith: { a, _ in a })
+    }
+
+    func appLink(_ s: HubSession) -> URL? { s.job == nil ? appLinks[s.name] : nil }
+
+    /// The accounts to try. Chosen: that one. Automatic: all that are ready, the most weekly quota left first
+    /// (`deploys best-account`). How many cloud sessions an account may still open only shows when it refuses one.
+    private func candidates(_ account: String) async -> [String] {
+        guard account.isEmpty else { return [account] }
+        let b = try? await Tool.json(["best-account", "--json"], as: HubText.Best.self, timeout: 60)
+        let ready = (b?.accounts ?? []).filter { $0.ready == true }.map(\.name)
+        return HubText.order(ready.isEmpty ? [profiles.first ?? "default"] : ready, full: Set(accounts.filter(\.full).map(\.name)))
+    }
+
+    struct AccountLoad: Identifiable, Equatable {
+        let name: String
+        /// The account's id on claude.ai; nil when the CLI folder does not say it.
+        let account: String?
+        let freePct: Double?
+        let running: Int?, limit: Int?
+        let signedIn: Bool, full: Bool
+        var id: String { name }
+    }
+    @Published private(set) var accounts: [AccountLoad] = []
+
+    /// Only the id is read from the CLI's settings file.
+    private nonisolated static func accountID(_ profile: String) -> String? {
+        let f = NewCloudSession.folder(profile).map { URL(fileURLWithPath: $0) } ?? FileManager.default.homeDirectoryForCurrentUser
+        guard let d = try? Data(contentsOf: f.appendingPathComponent(".claude.json")),
+              let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
+        return (o["oauthAccount"] as? [String: Any])?["accountUuid"] as? String
+    }
+
+    /// Weekly quota, running cloud sessions and the limit of every saved account. Running ones are counted in the
+    /// session list of claude.ai, for accounts signed in in the Claude browser.
+    func refreshAccounts() async {
+        let best = try? await Tool.json(["best-account", "--json"], as: HubText.Best.self, timeout: 60)
+        let free = Dictionary((best?.accounts ?? []).map { ($0.name, $0.freePct) }, uniquingKeysWith: { a, _ in a })
+        let refusals = NewCloudSession.refusals((try? String(contentsOf: NewCloudSession.fullLog, encoding: .utf8)) ?? "")
+        let cleaner = CloudCleaner.shared, names = profiles
+        let ids = await Task.detached { Dictionary(names.map { ($0, Self.accountID($0)) }, uniquingKeysWith: { a, _ in a }) }.value
+        var out: [AccountLoad] = []
+        for p in names {
+            let id = ids[p] ?? nil, refused = refusals[NewCloudSession.folder(p) ?? ""]
+            if let id {
+                if let refused { await cleaner.refused(id, at: refused) }
+                await cleaner.count(id)
+            }
+            let on = id.map { cleaner.signedIn($0) } ?? false, a = on ? id.flatMap { cleaner.state.accounts[$0] } : nil
+            out.append(.init(name: p, account: id, freePct: free[p] ?? nil, running: a?.runningNow, limit: a?.limitSeen, signedIn: on,
+                             full: HubText.full(running: a?.runningNow, limit: a?.limitSeen, refusedAt: refused, now: Date().timeIntervalSince1970)))
+        }
+        if out != accounts { accounts = out }
+    }
+
+    /// Starts a session; true when it runs (local) or Terminal took over (cloud).
+    func start(_ d: HubDraft) async -> Bool {
+        guard !busy, !d.prompt.isEmpty else { return false }
+        busy = true; defer { busy = false }
+        note = nil
+        var d = d
+        let accounts = await candidates(d.account)
+        d.account = accounts[0]
+        if d.place == .cloud {
+            let r = await Tool.exec("/usr/bin/git", ["-C", d.folder, "remote", "get-url", "origin"], timeout: 15)
+            guard let repo = HubText.repo(remote: String(decoding: r.out, as: UTF8.self)) else {
+                note = L("This folder has no GitHub repo, and the cloud needs one.", "Dieser Ordner hat kein GitHub-Repo, und die Cloud braucht eins."); return false
+            }
+            do { try NewCloudSession.launch(repo: repo, accounts: accounts, prompt: d.prompt) } catch { note = error.localizedDescription; return false }
+            note = L("The cloud session starts in Terminal, account \(Demo.mask(d.account)).", "Die Cloud-Sitzung startet im Terminal, Konto \(Demo.mask(d.account)).")
+            return true
+        }
+        let r = await Self.claude(d.arguments, account: d.account, cwd: d.folder)
+        guard r.ok else { note = Demo.mask(d.account) + ": " + Self.failure(r.data); return false }
+        await refreshLocal()
+        return true
+    }
+
+    /// To a background session that rests: stopped first, since `--resume` of a running one makes a copy. Any other gets
+    /// the message at its next step.
+    func send(_ text: String, to s: HubSession) async -> Bool {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !busy, !text.isEmpty, !s.isCloud else { return false }
+        busy = true; defer { busy = false }
+        note = nil
+        if let job = s.job, s.status == .idle {
+            _ = await Self.claude(["stop", job], account: s.account)
+            let r = await Self.claude(["--bg", "--resume", s.id, "--", text], account: s.account, cwd: s.folder)
+            guard r.ok else { note = Self.failure(r.data); return false }
+            await refreshLocal()
+            return true
+        }
+        do {
+            _ = try await Tool.run(["control", "send", s.id, "--stdin"], stdin: text, timeout: 30)
+            note = L("Sent; the session reads it at its next step.", "Gesendet; die Sitzung liest es bei ihrem nächsten Schritt.")
+            return true
+        } catch { note = error.localizedDescription; return false }
+    }
+
+    func stop(_ s: HubSession) async {
+        guard let job = s.job else { return }
+        let r = await Self.claude(["stop", job], account: s.account)
+        if !r.ok { note = Self.failure(r.data) }
+        await refreshLocal()
+    }
+
+    /// Questions of a session (permissions, trusting a folder) are answered by the person, in Terminal.
+    func attach(_ s: HubSession) {
+        guard let job = s.job else { return }
+        terminal("claude attach " + ChatGPTHandover.quoted(job), account: s.account, folder: s.folder)
+    }
+    func openFolder(_ d: HubDraft) { Task { terminal("claude", account: await candidates(d.account)[0], folder: d.folder) } }
+
+    private func terminal(_ command: String, account: String, folder: String) {
+        let q = ChatGPTHandover.quoted
+        let env = NewCloudSession.folder(account).map { "export CLAUDE_CONFIG_DIR=" + q($0) } ?? "unset CLAUDE_CONFIG_DIR"
+        do { try NewCloudSession.openTerminal("#!/bin/zsh -l\n\(env)\ncd \(q(folder)) || exit 1\nexec \(command)\n") } catch { note = error.localizedDescription }
+    }
+
+    private static func failure(_ d: Data) -> String {
+        let t = String(decoding: d, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty ? L("Claude did not answer.", "Claude hat nicht geantwortet.") : Tool.shorten(t, max: 400)
+    }
+}
+
+/// Speech to text while you talk. The microphone runs only between the two clicks.
+@MainActor final class Dictation: ObservableObject {
+    @Published private(set) var listening = false
+    @Published var note: String?
+    private let engine = AVAudioEngine()
+    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var task: SFSpeechRecognitionTask?
+    private var asking = false
+    /// Counts the recordings: the last words of an earlier one, or of a sent text, come late and are dropped.
+    private var turn = 0
+
+    func toggle(_ onText: @escaping (String) -> Void) {
+        if listening { stop(); return }
+        guard !asking else { return }
+        asking = true
+        Task { defer { asking = false }; await start(onText) }
+    }
+
+    private func start(_ onText: @escaping (String) -> Void) async {
+        note = nil
+        let mic = await AVCaptureDevice.requestAccess(for: .audio), speech = await SpeechRecognition.allowed()
+        guard mic, speech else {
+            note = L("Allow microphone and speech recognition for Deploy Center in System Settings → Privacy & Security.",
+                     "Erlaube Deploy Center Mikrofon und Spracherkennung: Systemeinstellungen → Datenschutz & Sicherheit."); return
+        }
+        guard let rec = SFSpeechRecognizer(locale: Locale(identifier: L("en-US", "de-DE"))) ?? SFSpeechRecognizer(), rec.isAvailable else {
+            note = L("Speech recognition is not available right now.", "Die Spracherkennung ist gerade nicht verfügbar."); return
+        }
+        let input = engine.inputNode, format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else {
+            note = L("No microphone found.", "Kein Mikrofon gefunden."); return
+        }
+        let r = SFSpeechAudioBufferRecognitionRequest()
+        r.shouldReportPartialResults = true; r.addsPunctuation = true
+        r.requiresOnDeviceRecognition = rec.supportsOnDeviceRecognition
+        Self.tap(input, format, r)
+        engine.prepare()
+        do { try engine.start() } catch { input.removeTap(onBus: 0); note = error.localizedDescription; return }
+        request = r; listening = true
+        turn += 1; let mine = turn
+        task = rec.recognitionTask(with: r) { [weak self] result, error in
+            let text = result?.bestTranscription.formattedString, done = error != nil || result?.isFinal == true
+            Task { @MainActor in
+                guard let self, self.turn == mine else { return }
+                if let text, !text.isEmpty { onText(text) }
+                if done { self.stop() }
+            }
+        }
+    }
+
+    /// Outside the main actor: the sound comes on a thread of its own.
+    private nonisolated static func tap(_ input: AVAudioInputNode, _ format: AVAudioFormat, _ r: SFSpeechAudioBufferRecognitionRequest) {
+        input.installTap(onBus: 0, bufferSize: 2048, format: format) { buffer, _ in r.append(buffer) }
+    }
+
+    func stop() {
+        guard listening else { return }
+        listening = false
+        engine.stop(); engine.inputNode.removeTap(onBus: 0)
+        request?.endAudio(); request = nil; task = nil
+    }
+
+    /// Stops and drops what is still being recognized.
+    func cancel() { turn += 1; stop() }
+}
+
+struct SessionsHubView: View {
+    enum Pick: Hashable { case new, session(String) }
+    @ObservedObject private var hub = SessionsHub.shared
+    @State private var pick: Pick? = .new
+    @State private var search = ""
+    @State private var allCloud = false
+    private static let cloudShown = 30
+
+    var body: some View {
+        NavigationSplitView {
+            List(selection: $pick) {
+                Label(L("New session", "Neue Sitzung"), systemImage: "plus").tag(Pick.new)
+                let local = HubText.sorted(hub.local, search: search)
+                section(L("Needs you", "Braucht dich"), local.filter { $0.status == .asks })
+                section(L("Working", "Arbeitet"), local.filter { $0.status == .working })
+                section(L("Resting", "Ruht"), local.filter { $0.status == .idle })
+                let cloud = HubText.sorted(hub.cloud, search: search)
+                section("Cloud (\(cloud.count))", allCloud ? cloud : Array(cloud.prefix(Self.cloudShown)))
+                if !allCloud, cloud.count > Self.cloudShown {
+                    Button(L("Show all", "Alle zeigen")) { allCloud = true }.buttonStyle(.link)
+                }
+            }
+            .searchable(text: $search, placement: .sidebar, prompt: L("Search", "Suchen"))
+            .frame(minWidth: 260)
+            .overlay { if !hub.loaded { ProgressView() } }
+        } detail: {
+            if case .session(let id)? = pick {
+                if let s = (hub.local + hub.cloud).first(where: { $0.id == id }) { HubConversation(s: s).id(id) }
+                else { Text(L("The session has ended.", "Die Sitzung ist beendet.")).foregroundStyle(.secondary) }
+            } else {
+                HubComposer { started in if let started { pick = .session(started) } }
+            }
+        }
+        .frame(minWidth: 860, minHeight: 540)
+        .task {
+            async let cloud: Void = hub.refreshCloud()
+            await hub.refreshLocal()
+            await hub.loadProfiles()
+            await cloud
+            var round = 0
+            while !Task.isCancelled {
+                await hub.refreshLocal()
+                if round % 6 == 0 { await hub.refreshAccounts() }
+                round += 1
+                try? await Task.sleep(nanoseconds: 10_000_000_000)
+            }
+        }
+    }
+
+    @ViewBuilder private func section(_ title: String, _ rows: [HubSession]) -> some View {
+        if !rows.isEmpty {
+            Section(title) { ForEach(rows) { HubRow(s: $0).tag(Pick.session($0.id)) } }
+        }
+    }
+}
+
+struct HubRow: View {
+    let s: HubSession
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: s.isCloud ? "cloud" : (s.job == nil ? "macwindow" : "terminal")).foregroundStyle(.secondary).frame(width: 18)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(Demo.mask(s.name)).lineLimit(1)
+                if !s.project.isEmpty, !s.isCloud { Text(Demo.mask(s.project)).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+            }
+            Spacer(minLength: 4)
+            if s.prs > 0 { Label("\(s.prs)", systemImage: "arrow.triangle.pull").font(.caption).foregroundStyle(.secondary) }
+            if !s.isCloud, s.status != .idle {
+                Circle().fill(s.status == .asks ? Color.orange : Color.blue).frame(width: 7, height: 7)
+                    .accessibilityLabel(s.status == .asks ? L("Needs you", "Braucht dich") : L("Working", "Arbeitet"))
+            }
+        }
+    }
+}
+
+struct HubConversation: View {
+    let s: HubSession
+    @ObservedObject private var hub = SessionsHub.shared
+    @State private var messages: [AgentMessage] = []
+    @State private var text = ""
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Text(Demo.mask(s.name)).font(.headline).lineLimit(1)
+                Text(Demo.mask(s.isCloud ? "Cloud" : s.project)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Spacer()
+                if let u = s.cloudURL { Button(L("Open", "Öffnen")) { NSWorkspace.shared.open(u) } }
+                if let u = hub.appLink(s) { Button(L("Open in the Claude app", "In der Claude-App öffnen")) { NSWorkspace.shared.open(u) } }
+                if s.job != nil {
+                    Button(L("Open in Terminal", "Im Terminal öffnen")) { hub.attach(s) }
+                    if s.status == .working { Button(L("Stop", "Stopp")) { Task { await hub.stop(s) } } }
+                }
+            }
+            .padding(10)
+            Divider()
+            if s.isCloud {
+                Text(L("Cloud sessions run on claude.ai. Open it to read along and to answer.",
+                       "Cloud-Sitzungen laufen auf claude.ai. Öffne sie, um mitzulesen und zu antworten."))
+                    .foregroundStyle(.secondary).padding().frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ChatList(messages: messages, waiting: s.status == .working)
+                if s.status == .asks {
+                    Text(L("The session asks something. Answer it in its own window.", "Die Sitzung fragt etwas. Antworte in ihrem eigenen Fenster."))
+                        .font(.caption).foregroundStyle(.orange).padding(6)
+                } else if s.job == nil, s.status == .idle {
+                    Text(L("This session rests in another program; it reads a message only once it goes on there.",
+                           "Diese Sitzung ruht in einem anderen Programm; eine Nachricht liest sie erst, wenn sie dort weiterläuft."))
+                        .font(.caption).foregroundStyle(.secondary).padding(6)
+                }
+                HubInput(text: $text, prompt: L("Message", "Nachricht")) {
+                    let t = text
+                    Task { if await hub.send(t, to: s), text == t { text = "" }; await reload() }
+                }
+                .padding(12)
+            }
+        }
+        .task {
+            guard !s.isCloud else { return }
+            while !Task.isCancelled { await reload(); try? await Task.sleep(nanoseconds: 3_000_000_000) }
+        }
+    }
+
+    private func reload() async {
+        let id = s.id, cwd = s.folder, root = NewCloudSession.folder(s.account)
+        let m = await Task.detached { Transcript.file(session: id, cwd: cwd, config: root).map { Transcript.messages($0, limit: 100) } ?? [] }.value
+        if m != messages { messages = m }
+    }
+}
+
+/// The text field with files, voice and send; the same for a new session and for an answer.
+struct HubInput: View {
+    @Binding var text: String
+    let prompt: String
+    var send: () -> Void
+    @ObservedObject private var hub = SessionsHub.shared
+    @StateObject private var voice = Dictation()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .bottom, spacing: 10) {
+                Button { addFiles() } label: { Image(systemName: "plus") }
+                    .help(L("Add files", "Dateien anhängen")).accessibilityLabel(L("Add files", "Dateien anhängen"))
+                TextField(prompt, text: $text, axis: .vertical).textFieldStyle(.plain).lineLimit(1...12)
+                Button { talk() } label: { Image(systemName: voice.listening ? "mic.fill" : "mic").foregroundStyle(voice.listening ? Color.red : Color.primary) }
+                    .help(L("Speak instead of typing", "Sprechen statt tippen"))
+                    .accessibilityLabel(voice.listening ? L("Stop dictation", "Diktat beenden") : L("Dictate", "Diktieren"))
+                if hub.busy { ProgressView().controlSize(.small) } else {
+                    Button { voice.cancel(); send() } label: { Image(systemName: "arrow.up.circle.fill").font(.title2) }
+                        .keyboardShortcut(.return, modifiers: .command)
+                        .help(L("Send (⌘↩)", "Senden (⌘↩)")).accessibilityLabel(L("Send", "Senden"))
+                        .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .buttonStyle(.plain)
+            .padding(12)
+            .background(RoundedRectangle(cornerRadius: 14).fill(Color.secondary.opacity(0.12)))
+            if let n = voice.note ?? hub.note { Text(n).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
+        }
+        .onDisappear { voice.cancel() }
+    }
+
+    private func talk() {
+        let before = text.isEmpty || text.hasSuffix(" ") || text.hasSuffix("\n") ? text : text + " "
+        voice.toggle { text = before + $0 }
+    }
+
+    private func addFiles() {
+        let p = NSOpenPanel(); p.allowsMultipleSelection = true; p.canChooseDirectories = true
+        guard p.runModal() == .OK else { return }
+        text += (text.isEmpty ? "" : "\n") + p.urls.map(\.path).joined(separator: "\n") + "\n"
+    }
+}
+
+/// Per account: weekly quota left, cloud sessions running and the limit as last seen.
+struct HubAccounts: View {
+    @ObservedObject private var hub = SessionsHub.shared
+    var body: some View {
+        Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 4) {
+            ForEach(hub.accounts) { a in
+                GridRow {
+                    Text(Demo.mask(a.name)).lineLimit(1)
+                    Text(a.freePct.map { L("\(Int($0)) % of the week free", "\(Int($0)) % der Woche frei") } ?? L("week: unknown", "Woche: unbekannt"))
+                    Text(verbatim: "Cloud: \(HubText.load(running: a.running, limit: a.limit))")
+                    if a.full { Text(L("full", "voll")).foregroundStyle(.orange) }
+                    else if !a.signedIn, let id = a.account {
+                        Button(L("Sign in to count", "Zum Zählen anmelden")) { ClaudeBrowser.shared.open(account: id) }.buttonStyle(.link)
+                    }
+                }
+            }
+        }
+        .font(.caption).foregroundStyle(.secondary)
+        .help(L("Running sessions are counted on claude.ai every few minutes. The limit is how many ran when the account last refused one.",
+                "Laufende Sitzungen werden alle paar Minuten auf claude.ai gezählt. Das Limit ist, wie viele liefen, als das Konto zuletzt eine ablehnte."))
+    }
+}
+
+struct HubComposer: View {
+    /// The id of the started local session, or nil when it runs in the cloud.
+    var onStart: (String?) -> Void
+    @ObservedObject private var hub = SessionsHub.shared
+    @State private var draft = HubDraft()
+    @AppStorage("hubFolder") private var folder = ""
+    @AppStorage("hubPlace") private var place = HubDraft.Place.local.rawValue
+    @AppStorage("hubAccount") private var account = ""
+    @AppStorage("hubModel") private var model = ""
+    @AppStorage("hubEffort") private var effort = ""
+    @AppStorage("hubMode") private var mode = "auto"
+
+    /// Folders sessions run in, without the worktrees.
+    private var folders: [String] {
+        let known = hub.local.map(\.folder).filter { !$0.isEmpty && !$0.contains("/.claude/worktrees/") }
+        return Array(Set(known + (folder.isEmpty ? [] : [folder]))).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Spacer()
+            Text(L("What should be done?", "Was soll erledigt werden?")).font(.title2)
+            HubInput(text: $draft.text, prompt: L("Describe the task", "Beschreibe die Aufgabe")) { start() }
+            HStack(spacing: 10) {
+                Menu {
+                    ForEach(folders, id: \.self) { f in Button(Demo.mask(URL(fileURLWithPath: f).lastPathComponent)) { folder = f }.help(Demo.mask(f)) }
+                    Divider()
+                    Button(L("Choose …", "Wählen …")) { choose() }
+                } label: {
+                    Label(folder.isEmpty ? L("Folder", "Ordner") : Demo.mask(URL(fileURLWithPath: folder).lastPathComponent), systemImage: "folder")
+                }
+                Picker(L("Place", "Ort"), selection: $place) {
+                    ForEach(HubDraft.Place.allCases, id: \.rawValue) { Text(HubText.place($0)).tag($0.rawValue) }
+                }
+                Picker(L("Account", "Konto"), selection: $account) { Text(L("Automatic", "Automatisch")).tag(""); ForEach(hub.profiles, id: \.self) { Text(Demo.mask($0)).tag($0) } }
+                if place != HubDraft.Place.cloud.rawValue {
+                    Picker(L("Model", "Modell"), selection: $model) { ForEach(HubDraft.models, id: \.self) { Text(HubText.model($0)).tag($0) } }
+                    Picker(L("Effort", "Aufwand"), selection: $effort) { ForEach(HubDraft.efforts, id: \.self) { Text(HubText.effort($0)).tag($0) } }
+                    Picker(L("Permissions", "Rechte"), selection: $mode) { ForEach(HubDraft.modes, id: \.self) { Text(HubText.mode($0)).tag($0) } }
+                }
+            }
+            .labelsHidden().pickerStyle(.menu).fixedSize().controlSize(.small)
+            if place == HubDraft.Place.cloud.rawValue {
+                Text(L("The cloud uses the account's own model setting.", "Die Cloud nutzt die Modell-Einstellung des Kontos."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if !hub.accounts.isEmpty { HubAccounts() }
+            if hub.note != nil, !folder.isEmpty, place != HubDraft.Place.cloud.rawValue {
+                Button(L("Open this folder with Claude in Terminal", "Diesen Ordner mit Claude im Terminal öffnen")) { hub.openFolder(current) }
+                    .controlSize(.small)
+                    .help(L("Needed once per account and folder, when Claude asks whether you trust it.",
+                            "Einmal je Konto und Ordner nötig, wenn Claude fragt, ob du ihm vertraust."))
+            }
+            Spacer()
+        }
+        .padding(24).frame(maxWidth: 820).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onChange(of: hub.profiles) { _, p in if !p.contains(account) { account = "" } }
+    }
+
+    private var current: HubDraft {
+        HubDraft(text: draft.text, folder: folder, place: HubDraft.Place(rawValue: place) ?? .local, account: account, model: model, effort: effort, mode: mode)
+    }
+
+    private func choose() {
+        let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false
+        if p.runModal() == .OK, let u = p.url { folder = u.path }
+    }
+
+    private func start() {
+        guard !folder.isEmpty, FileManager.default.fileExists(atPath: folder) else {
+            hub.note = L("Choose a folder first.", "Wähle zuerst einen Ordner."); return
+        }
+        let d = current, before = Set(hub.local.map(\.id))
+        Task {
+            guard await hub.start(d) else { return }
+            draft.text = ""
+            onStart(hub.local.first { !before.contains($0.id) && $0.job != nil }?.id)
+        }
+    }
+}

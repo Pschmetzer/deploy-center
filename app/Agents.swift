@@ -159,8 +159,10 @@ final class AgentsStore: ObservableObject {
 
 /// The readable part of a Claude Code transcript: what the person and the session wrote, no tool calls.
 enum Transcript {
-    static func file(session: String, cwd: String) -> URL? {
-        let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/projects")
+    /// `config`: the CLI folder of a saved account; nil is ~/.claude.
+    static func file(session: String, cwd: String, config: String? = nil) -> URL? {
+        let root = (config.map { URL(fileURLWithPath: $0) } ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude"))
+            .appendingPathComponent("projects")
         let dir = String(cwd.map { $0.isLetter || $0.isNumber ? $0 : "-" })
         let direct = root.appendingPathComponent(dir).appendingPathComponent("\(session).jsonl")
         if FileManager.default.fileExists(atPath: direct.path) { return direct }
