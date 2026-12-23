@@ -13,6 +13,11 @@ import SwiftUI
     expect("hub order", l.map(\.id).joined(), "cba")
     expect("hub name falls back to the folder", l[0].name, "web")
     expect("hub only background sessions have a job", l.map { $0.job ?? "-" }.joined(separator: " "), "c1 b1 -")
+    // l: c is a background job that asks, b one that works, a rests in another program.
+    expect("hub silent sessions are locked", l.map { HubText.silent($0, reporting: ["b"]) ? "1" : "0" }.joined(), "101")
+    expect("hub not read yet: nothing locked", l.contains { HubText.silent($0, reporting: nil) }, false)
+    var rested = l[1]; rested.status = .idle
+    expect("hub a resting job is resumed, so it is not locked", HubText.silent(rested, reporting: []), false)
     expect("hub search by project", HubText.sorted(l, search: "SHOP").map(\.id).joined(), "a")
     expect("hub bad list", HubText.local(Data("error".utf8), account: "work") == nil, true)
 

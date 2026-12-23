@@ -124,6 +124,13 @@ enum HubText {
         output.range(of: "not trusted|not logged in|/login|token has been revoked|limit reached|hit your .*limit", options: [.regularExpression, .caseInsensitive]) != nil
     }
 
+    /// A message to this session would go to `control send` (only a resting background job is resumed instead), and
+    /// the session does not report in there. Nil `reporting`: not read, so nothing is locked.
+    static func silent(_ s: HubSession, reporting: Set<String>?) -> Bool {
+        guard let reporting, s.job == nil || s.status != .idle else { return false }
+        return !reporting.contains(s.id)
+    }
+
     /// How old the cloud list is.
     static func stand(_ at: Date?) -> String {
         at.map { L("Cloud as of \(uiTimeOrDay($0))", "Cloud: Stand \(uiTimeOrDay($0))") } ?? L("Cloud: not read yet", "Cloud: noch nicht gelesen")
@@ -176,6 +183,8 @@ enum HubText {
     @Published private(set) var cloudAt: Date?
     @Published private(set) var cloudError: String?
     @Published private(set) var cloudBusy = false
+    /// The sessions `deploys control list` knows: only they can be sent a message while they run. Nil until read.
+    @Published private(set) var reporting: Set<String>?
     @Published private(set) var profiles: [String] = ["default"]
     @Published private(set) var loaded = false
     @Published private(set) var busy = false
@@ -224,6 +233,13 @@ enum HubText {
             }, uniquingKeysWith: { a, _ in a })
             cloudError = nil
         } catch { cloudError = LogTools.maskSecrets(error.localizedDescription) }
+    }
+
+    func refreshReporting() async {
+        struct Row: Decodable { let session: String }
+        guard let rows = try? await Tool.json(["control", "list", "--json"], as: [Row].self, timeout: 30, background: true) else { return }
+        let ids = Set(rows.map(\.session))
+        if ids != reporting { reporting = ids }
     }
 
     func appLink(_ s: HubSession) -> URL? { s.job == nil ? appLinks[s.name] : nil }
@@ -492,6 +508,7 @@ struct SessionsHubView: View {
                     if HubText.readAgain(last: listRead, working: hub.local.contains { $0.status == .working }, factor: factor, now: Date()) {
                         listRead = Date()
                         await hub.refreshLocal()
+                        if case .session? = pick { await hub.refreshReporting() }
                     }
                     // On its own task: it may take two minutes, and the local list goes on.
                     if Date().timeIntervalSince(cloudRead) >= Double(120 * factor) {
@@ -577,9 +594,16 @@ struct HubConversation: View {
                     .foregroundStyle(.secondary).padding().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ChatList(messages: messages, waiting: s.status == .working)
+                let silent = HubText.silent(s, reporting: hub.reporting)
                 if s.status == .asks {
                     Text(L("The session asks something. Answer it in its own window.", "Die Sitzung fragt etwas. Antworte in ihrem eigenen Fenster."))
                         .font(.caption).foregroundStyle(.orange).padding(6)
+                }
+                if silent {
+                    Text(L("This session does not report in. Turn on the option session_control in the Claude Code plugin deploy-center; then you can write to it here.",
+                           "Diese Sitzung meldet sich nicht. Schalte im Claude-Code-Plugin deploy-center die Option session_control ein; dann kannst du ihr hier schreiben."))
+                        .font(.caption).foregroundStyle(.orange).padding(6)
+                    if s.job != nil { Button(L("Open in Terminal", "Im Terminal öffnen")) { hub.attach(s) }.controlSize(.small) }
                 } else if s.job == nil, s.status == .idle {
                     Text(L("This session rests in another program; it reads a message only once it goes on there.",
                            "Diese Sitzung ruht in einem anderen Programm; eine Nachricht liest sie erst, wenn sie dort weiterläuft."))
@@ -590,10 +614,12 @@ struct HubConversation: View {
                     Task { if await hub.send(t, to: s) { drafts.sent(t, from: s.id) }; await reload() }
                 }
                 .padding(12)
+                .disabled(silent)
             }
         }
         .task {
             guard !s.isCloud else { return }
+            await hub.refreshReporting()
             while !Task.isCancelled { await reload(); try? await Task.sleep(nanoseconds: 3_000_000_000) }
         }
     }
