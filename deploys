@@ -469,7 +469,7 @@ table() {
 # A question to gh, glab or the vercel CLI that hangs (a proxy, a VPN that dropped) must not block
 # `changed` and the app for ever: API calls get DEPLOYS_CLI_TIMEOUT seconds (90), then stop with
 # 124 and a line that says so (DEPLOYS_TIMEOUT, the older name, counts where DEPLOYS_CLI_TIMEOUT
-# is not set; 0 = no limit). Long jobs (gh pr create, clones) are not limited. perl is on every
+# is not set; 0 = no limit). gh pr create, merge and the like get three times that, a clone DEPLOYS_GIT_CLONE_SECS. perl is on every
 # Mac; without it timeout/gtimeout, else no limit. Whether a CLI is installed: `type -P`, which
 # does not see these functions.
 cli_limit() {  # cli_limit <program> <args...>
@@ -479,7 +479,7 @@ cli_limit() {  # cli_limit <program> <args...>
   # A --paginate reads many pages: three times the time, so a big list is not cut in the middle.
   local wmsg="" a what=""
   for a in "${@:2}"; do case "$a" in --paginate) s=$((s * 3)) ;; -*) ;; *) a="${a%%\?*}"; case "$a" in *[!A-Za-z0-9_./-]*) ;; *) [ ${#what} -ge 60 ] || what="$what${what:+ }$a" ;; esac ;; esac; done
-  [ -z "$what" ] || wmsg="$what: "
+  case "${2:-} ${3:-}" in "pr "[cemr]*) case "$3" in checks) ;; *) s=$((s * 3)); what="pr $3" ;; esac ;; esac; [ -z "$what" ] || wmsg="$what: "   # a write: it may have gone through all the same
   if type -P perl >/dev/null 2>&1; then limit_run "$s" "${wmsg}no answer after ${s}s (DEPLOYS_CLI_TIMEOUT)" "$@"
   elif type -P timeout >/dev/null 2>&1; then timeout "$s" "$@"
   elif type -P gtimeout >/dev/null 2>&1; then gtimeout "$s" "$@"
@@ -488,11 +488,10 @@ cli_limit() {  # cli_limit <program> <args...>
 # No question, no update hint, no spinner from gh or glab: a prompt would block under launchd and a hint
 # would end up in head_why (the last stderr lines).
 export GH_PROMPT_DISABLED=1 GH_NO_UPDATE_NOTIFIER=1 GH_SPINNER_DISABLED=1 GLAB_CHECK_UPDATE=false GLAB_SEND_TELEMETRY=false
-# Reading calls are limited; clones, pr create and the like (long jobs) are not.
 gh() {
   case "${1:-}" in
     api|auth) cli_limit gh "$@" ;;
-    pr|run|repo) case "${2:-}" in list|view|status|checks|diff) cli_limit gh "$@" ;; *) command gh "$@" ;; esac ;;
+    pr|run|repo) case "${2:-}" in list|view|status|checks|diff|create|ready|merge|close|comment|edit) cli_limit gh "$@" ;; clone) with_timeout "${DEPLOYS_GIT_CLONE_SECS:-14400}" gh "$@" ;; *) command gh "$@" ;; esac ;;
     *) command gh "$@" ;;
   esac
 }
@@ -598,7 +597,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh" || . "$LIB_DIR/http.sh" 
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in locking names cliout ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prstypecheck prscheck claudeprofiles autocompact confirm vercellive autofixcfg autofixstats autofixhang autofixmain autofixbisect autofixroot autofixlocal autofixdedup schedule shafail morning autoship diskbound disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
+for _l in locking netbound names cliout ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prstypecheck prscheck claudeprofiles autocompact confirm vercellive autofixcfg autofixstats autofixhang autofixmain autofixbisect autofixroot autofixlocal autofixdedup schedule shafail morning autoship diskbound disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -2386,12 +2385,12 @@ sc_checkout() {
   cache="$SCAN_DIR/repos/$(sc_slug "$repo")"; mkdir -p "$SCAN_DIR/repos" "$SCAN_DIR/work"
   sc_repo_lock "$repo" || return 1
   if [ -d "$cache/.git" ]; then
-    local fe; fe="$(git -C "$cache" fetch -q origin "$br" 2>&1 >/dev/null)" || {
+    local fe; fe="$(git_net -C "$cache" fetch -q origin "$br" 2>&1 >/dev/null)" || {
       # The reason (login, network, a deleted branch): the last line of git's message, masked like a log.
       fe="$(printf '%s' "$fe" | grep -v '^[[:space:]]*$' | tail -n 1 | cut -c1-200)"; ! declare -F af_mask >/dev/null 2>&1 || fe="$(printf '%s' "$fe" | af_mask 2>/dev/null)" || fe=""
       echo "git fetch failed${fe:+: $fe}" >&2; rc=1; }
   else rm -rf "$cache"   # what an ended clone left behind would make every later one fail
-    { { gh repo clone "$repo" "$cache" -- -q --filter=blob:none || { rm -rf "$cache"; false; }; } && git -C "$cache" fetch -q origin "$br"; } >/dev/null 2>&1 || { echo "could not clone the repo" >&2; rc=1; }; fi
+    { { gh repo clone "$repo" "$cache" -- -q --filter=blob:none || { rm -rf "$cache"; false; }; } && git_net -C "$cache" fetch -q origin "$br"; } >/dev/null 2>&1 || { echo "could not clone the repo" >&2; rc=1; }; fi
   if [ "$rc" = 0 ]; then
     sha="$(git -C "$cache" rev-parse --verify -q "origin/$br^{commit}")" || { echo "no branch $br on GitHub" >&2; rc=1; }
   fi
@@ -2403,8 +2402,8 @@ sc_checkout() {
       if [ -n "$(git -C "$cache" rev-list -n1 "refs/heads/$nb" --not --remotes 2>/dev/null)" ]; then
         git -C "$cache" branch -q -f "$nb-kept-$(git -C "$cache" rev-parse --short=12 "refs/heads/$nb")" "refs/heads/$nb" || rc=1
       fi
-      [ "$rc" != 0 ] || git -C "$cache" worktree add -q -B "$nb" "$work" "origin/$br" || rc=1
-    else git -C "$cache" worktree add -q --detach "$work" "origin/$br" || rc=1; fi
+      [ "$rc" != 0 ] || with_timeout "${DEPLOYS_GIT_CLONE_SECS:-14400}" git -C "$cache" worktree add -q -B "$nb" "$work" "origin/$br" || rc=1
+    else with_timeout "${DEPLOYS_GIT_CLONE_SECS:-14400}" git -C "$cache" worktree add -q --detach "$work" "origin/$br" || rc=1; fi
     [ "$rc" = 0 ] || echo "git worktree failed" >&2
   fi
   sc_repo_unlock "$repo"
@@ -2482,7 +2481,7 @@ scan_run() {  # scan_run <id> <owner/repo> <branch>: one scan, start to PR. Call
     git -C "$work" add -u; git -C "$work" reset -q -- .github .gitlab-ci.yml .circleci .husky 2>/dev/null || true   # never CI or hooks
     sc_new_files "$work" "$log" | while IFS= read -r nf; do git --literal-pathspecs -C "$work" add -- "$nf" 2>/dev/null || true; done
     if ! git -C "$work" diff --cached --quiet && git -C "$work" -c core.hooksPath=/dev/null -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" commit -q --no-verify -m "Bug scan: $n fix(es) by Claude" \
-       && git -C "$work" -c core.hooksPath=/dev/null push -q --no-verify origin "$fb" && url="$(sc_pr "$repo" "$fb" "$br" "Bug scan: $n fix(es) by Claude" "$body")"; then
+       && git_net -C "$work" -c core.hooksPath=/dev/null push -q --no-verify origin "$fb" && url="$(sc_pr "$repo" "$fb" "$br" "Bug scan: $n fix(es) by Claude" "$body")"; then
       url="$(echo "$url" | grep -Eo 'https://[^ ]+' | tail -1)"
       sc_update "$id" "$(jq -nc --arg u "$url" --argjson n "${n:-0}" '{status:"pr", step:"done", prUrl:$u, fixes:$n, error:null}')"
       af_notify "Bug scan: $repo has a fix PR with $n fix(es). $url"
@@ -2520,7 +2519,7 @@ scan_start() {  # scan_start <owner/repo> [branch] [<check id>]: checks, then th
   sc_edit 'if any(.runs[]; .repo == $r and .status == "running") then . else .runs = ([{id:$i, repo:$r, base:$b, at:$t, status:"running", step:"start"}] + .runs)[0:50] end' --arg i "$id" --arg r "$repo" --arg b "$br" --argjson t "$now"
   [ "$(sc_state | jq --arg i "$id" 'any(.runs[]; .id == $i)')" = true ] || die "a scan of $repo is running already"
   if [ -n "${DEPLOYS_SCAN_FOREGROUND:-}" ]; then scan_run "$id" "$repo" "$br" "$fid" >&2
-  else mkdir -p "$SCAN_DIR/logs"; nohup "$SELF" scan run "$id" "$repo" "$br" "$fid" > "$SCAN_DIR/logs/$id.out" 2>&1 & fi
+  else mkdir -p "$SCAN_DIR/logs"; disk_run_limited --own scan run "$id" "$repo" "$br" "$fid" </dev/null > "$SCAN_DIR/logs/$id.out" 2>&1 & fi
   echo "$id"
 }
 # A scan whose process is gone (Mac restarted, killed) is not "running" forever, and one over the
@@ -2623,7 +2622,7 @@ check_start() {  # check_start <owner/repo> [branch]: in the background; prints 
   sc_edit 'if any((.checks // [])[]; .repo == $r and .status == "running") then . else .checks = ([{id:$i, repo:$r, base:$b, at:$t, status:"running"}] + (.checks // []))[0:50] end' --arg i "$id" --arg r "$repo" --arg b "$br" --argjson t "$now"
   [ "$(sc_state | jq --arg i "$id" 'any((.checks // [])[]; .id == $i)')" = true ] || die "a check of $repo is running already"
   if [ -n "${DEPLOYS_SCAN_FOREGROUND:-}" ]; then check_run "$id" "$repo" "$br" >&2
-  else mkdir -p "$SCAN_DIR/logs"; nohup "$SELF" check run "$id" "$repo" "$br" > "$SCAN_DIR/logs/$id.out" 2>&1 & fi
+  else mkdir -p "$SCAN_DIR/logs"; disk_run_limited --own check run "$id" "$repo" "$br" </dev/null > "$SCAN_DIR/logs/$id.out" 2>&1 & fi
   echo "$id"
 }
 # A pid number that another program got since is not the check.
@@ -3187,6 +3186,7 @@ provider_verbs() {
   for v in $(declare -F | awk '{print $3}' | sed -n "s/^${p}_cli_//p"); do out="$out ${v//_/-}"; done
   printf '%s\n' $out | awk '!seen[$0]++' | paste -sd' ' -
 }
+! declare -F job_limited >/dev/null || job_limited "$@"   # a scheduled run goes on under a time limit (lib/diskbound.sh)
 case "${1:-}" in
   -h|--help|help)
     if [ "${1:-}" = help ] && [ -n "${2:-}" ]; then exec "$SELF" "$2" --help; fi   # `help <command>` is `<command> --help`

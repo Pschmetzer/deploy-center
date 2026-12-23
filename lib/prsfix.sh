@@ -30,7 +30,8 @@ prs_remote_url() {
   if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_PRS_REMOTE:-}" ]; then echo "$DEPLOYS_PRS_REMOTE/$1.git"
   else echo "https://github.com/$1.git"; fi
 }
-prs_git() { git -c credential.helper= -c 'credential.helper=!gh auth git-credential' -c core.hooksPath=/dev/null "$@"; }
+declare -F git_net >/dev/null || . "${BASH_SOURCE[0]%/*}/netbound.sh"   # git with a time limit for fetch, push, clone
+prs_git() { git_net -c credential.helper= -c 'credential.helper=!gh auth git-credential' -c core.hooksPath=/dev/null "$@"; }
 prs_brake() {  # the reason when memory or swap is tight, else nothing
   if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_PRS_BRAKE+x}" ]; then printf '%s' "$DEPLOYS_PRS_BRAKE"; return 0; fi
   declare -F perf_snapshot >/dev/null || return 0
@@ -319,17 +320,22 @@ prs_step() { prs_put --arg s "$1" --argjson now "$(prs_now)" 'if .running != nul
 # end it) into a temporary folder that is moved into place when done; a clone that is already running is left alone.
 # Prints since when it runs (HH:MM).
 # prs_cloning <cache>: a background clone for it is running.
-prs_cloning() { local pid _at; [ -f "$1.cloning" ] && read -r pid _at < "$1.cloning" 2>/dev/null && kill -0 "$pid" 2>/dev/null; }
+# A mark older than the longest clone does not count: after a restart the number can be another program's.
+prs_cloning() {
+  local pid at max="${DEPLOYS_GIT_CLONE_SECS:-14400}"; [ "$max" -gt 0 ] 2>/dev/null || max=86400
+  [ -f "$1.cloning" ] && read -r pid at < "$1.cloning" 2>/dev/null && [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && [ $(( $(date +%s) - ${at:-0} )) -le $((max + 60)) ]
+}
 prs_clone_bg() {
   local repo="$1" cache="$2" mark="$2.cloning" pid at
   if [ -f "$mark" ]; then
     read -r pid at < "$mark" 2>/dev/null || true
-    if [ -n "${pid:-}" ] && kill -0 "$pid" 2>/dev/null; then date -r "${at:-0}" +%H:%M 2>/dev/null || date -d "@${at:-0}" +%H:%M; return; fi
+    if prs_cloning "$cache"; then date -r "${at:-0}" +%H:%M 2>/dev/null || date -d "@${at:-0}" +%H:%M; return; fi
     rm -f "$mark"
   fi
   rm -rf "$cache.tmp"
-  perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' /bin/bash -c '
-    git -c credential.helper= -c "credential.helper=!gh auth git-credential" -c core.hooksPath=/dev/null clone -q --bare "$1" "$2.tmp" \
+  # The clone runs in a shell of its own that knows prs_git and its time limit.
+  perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' /bin/bash -c "$(declare -f limit_run with_timeout git_net prs_git)"'
+    prs_git clone -q --bare "$1" "$2.tmp" \
       && mv "$2.tmp" "$2" || rm -rf "$2.tmp"
     rm -f "$2.cloning"' _ "$(prs_remote_url "$repo")" "$cache" </dev/null >/dev/null 2>&1 &
   echo "$! $(date +%s)" > "$mark"
@@ -453,7 +459,10 @@ prs_merge_method() { jq -r 'if (.methods | index("merge")) then "merge" elif (.m
 # history refuses the merge commit; a squash is taken then, when the repo allows it.
 prs_gh_merge() {  # <row json> <repo>
   local m out pr oid; m="$(prs_merge_method "$1")"; pr="$(jq -r .pr <<<"$1")"; oid="$(jq -r .headOid <<<"$1")"
-  if out="$(gh pr merge "$pr" --repo "$2" "--$m" --match-head-commit "$oid" </dev/null 2>&1)"; then echo "$m"; return 0; fi
+  local rc=0; out="$(gh pr merge "$pr" --repo "$2" "--$m" --match-head-commit "$oid" </dev/null 2>&1)" || rc=$?
+  [ "$rc" != 0 ] || { echo "$m"; return 0; }
+  # No answer in time: the merge may have gone through, so GitHub is asked before it counts as refused.
+  if [ "$rc" = 124 ] && [ "$(gh api "repos/$2/pulls/$pr" --jq .merged </dev/null 2>/dev/null)" = true ]; then echo "$m"; return 0; fi
   case "$out" in
     *[Ll]"inear history"*|*"erge commits are not allowed"*|*"must not contain merge commits"*)
       if [ "$m" = merge ] && jq -e '.methods | index("squash")' >/dev/null <<<"$1"; then

@@ -16,6 +16,8 @@
 # suspects, a notification goes out, and `main-check prompt` gives the job for a fix. Last results: main-check.json.
 # Sourced by deploys; uses CONFIG_DIR, SELF, die, die_usage, json, atomic_write, af_notify.
 # x-command: main-check | after merges: is the new main still type-correct? Red main: suspects (merged PRs) and a fix job; a warning, never a gate | deploys main-check [run|status|prompt <owner/name>] [--repo <owner/name>]... [--force] [--json]
+# shellcheck source=lib/netbound.sh
+declare -F git_net >/dev/null || . "${BASH_SOURCE[0]%/*}/netbound.sh"   # git with a time limit for fetch, push, clone
 
 mc_file() { echo "$CONFIG_DIR/main-check.json"; }
 mc_conf_file() { echo "$CONFIG_DIR/main-check-config.json"; }
@@ -43,7 +45,7 @@ mc_prompt() {  # <repo> <entry json>
 mc_check_one() {
   local repo="$1" dir="$2" cmd="$3" force="$4" old sha base wt log rc=0 ok last prev suspects tailj
   [ -d "$dir/.git" ] || [ -f "$dir/.git" ] || { echo "main-check: $repo: $dir is not a git clone" >&2; return 1; }
-  git -C "$dir" fetch -q origin 2>/dev/null || { echo "main-check: $repo: git fetch failed" >&2; return 1; }
+  git_net -C "$dir" fetch -q origin 2>/dev/null || { echo "main-check: $repo: git fetch failed" >&2; return 1; }
   base="$(git -C "$dir" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main)"
   sha="$(git -C "$dir" rev-parse "$base" 2>/dev/null)" || { echo "main-check: $repo: no $base" >&2; return 1; }
   old="$(mc_state | jq -c --arg r "$repo" '.[$r] // {}')"
