@@ -93,7 +93,6 @@ final class ReliefCenter: ObservableObject {
     func replan() async {
         let text = await Self.psText()
         procs = ReliefPlanner.parsePS(text)
-        let listening = ReliefPlanner.listeningPids(await Self.listeningText())
         let perf = PerfMonitor.shared, q = AppQuitter.shared
         var inp = ReliefInputs()
         inp.load = load ?? ReliefLoad(perCore: 0)
@@ -102,12 +101,17 @@ final class ReliefCenter: ObservableObject {
         inp.docker = perf.docker
         inp.sessions = LocalSessionsMonitor.shared.snapshot?.sessions ?? []
         inp.procs = procs
-        inp.listening = listening
         inp.never = Set(q.config.neverSuggest)
         inp.paused = Set(ledger.entries.map(\.target))
         inp.cooling = ledger.cooling()
         inp.ownBundle = Bundle.main.bundleIdentifier ?? ""
-        let plan = ReliefPlanner.plan(inp)
+        var plan = ReliefPlanner.plan(inp)
+        // lsof only when something would be paused: this runs every 30 s on a Mac that is already overloaded.
+        if plan.contains(where: { $0.action == .pause }) {
+            inp.listening = ReliefPlanner.listeningPids(await Self.listeningText())
+            inp.paused = Set(ledger.entries.map(\.target))
+            plan = ReliefPlanner.plan(inp)
+        }
         if plan != suggestions { suggestions = plan }
         ticked = ticked.intersection(plan.map(\.id))
     }
