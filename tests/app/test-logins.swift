@@ -9,6 +9,10 @@ private final class Calls: @unchecked Sendable {
 }
 
 func suite_test_logins() {
+    let hub = LoginEntry.parse(Data(#"[{"id":"vercel:shop","label":"shop","kind":"app","state":"missing"},{"id":"vercel:site","label":"site","kind":"app","state":"missing"},{"id":"own","label":"own","kind":"app","state":"missing"}]"#.utf8)) ?? []
+    let made = TestAccount.parse(Data(#"[{"project":"shop","state":"no-description"},{"project":"Site","state":"no-login"},{"project":"own","state":"no-login"}]"#.utf8)) ?? []
+    expect("overview: only an app whose code has no sign-in is left out", TestAccount.withoutLogin(hub, made), ["vercel:site"])
+
     let json = #"[{"project":"shop","user":"dctest-shop","url":"http://localhost:3000","state":"ready","created":1790000000},{"project":"api","user":null,"url":null,"state":"no-description","created":null},{"project":"web","user":"dctest-web","url":"http://localhost:3001","state":"changed","created":null}]"#
     let rows = TestAccount.parse(Data(json.utf8)) ?? []
     expect("test logins: rows read", rows.map(\.project), ["shop", "api", "web"])

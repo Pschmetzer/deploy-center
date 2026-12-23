@@ -112,6 +112,7 @@ struct StoreLoginButton: View {
     @Published var note: String?
     @Published private(set) var copying = false
     private var entries: [LoginEntry] = []
+    private var noLogin: Set<String> = []   // apps whose code has no sign-in
     private var window: NSWindow?
     private var closing: NSObjectProtocol?
     private var task: Task<Void, Never>?
@@ -161,7 +162,10 @@ struct StoreLoginButton: View {
     /// The apps from `deploys logins list`; false when the list could not be read.
     @discardableResult private func load() async -> Bool {
         guard let all = LoginEntry.parse(try? await Tool.run(["logins", "list", "--json"], timeout: 60)) else { return false }
-        entries = all.filter { $0.kind == "app" }
+        let apps = all.filter { $0.kind == "app" }
+        // Unreadable: the last answer stays.
+        if let accounts = TestAccount.parse(try? await Tool.run(["logins", "test", "list", "--json"], timeout: 60)) { noLogin = TestAccount.withoutLogin(apps, accounts) }
+        entries = apps
         await update()
         return true
     }
@@ -173,6 +177,8 @@ struct StoreLoginButton: View {
         let new: [Row] = entries.compactMap { e in
             guard !skip.contains(e.id), let (url, host) = SessionAccess.target(e.url) else { return nil }
             let s = SessionAccess.state(host: host, cookies: cookies, seenBefore: seen.contains(host))
+            // "missing" only: a site that was signed in once has a sign-in, whatever its code looks like
+            if s == "missing", noLogin.contains(e.id) { return nil }
             if s == "connected" || s == "expiring" { seen.insert(host) }
             return Row(id: e.id, label: e.label, url: url, host: host, state: s, stored: stored.contains(host))
         }
@@ -279,8 +285,8 @@ struct LoginsOverviewView: View {
             Text(overview.allConnected ? L("All apps are connected.", "Alle Apps sind verbunden.")
                  : L("\(overview.needSignIn) of \(overview.rows.count) apps need a sign-in",
                      "\(overview.needSignIn) von \(overview.rows.count) Apps brauchen eine Anmeldung")).font(.headline)
-            Text(L("Sign-ins of the built-in browser, read from the presence and expiry of its cookies. A site may have ended one earlier.",
-                   "Anmeldungen im eingebauten Browser, abgelesen an Vorhandensein und Ablauf seiner Cookies. Eine Seite kann sie schon früher beendet haben."))
+            Text(L("Sign-ins of the built-in browser, read from the presence and expiry of its cookies. A site may have ended one earlier. Apps without a sign-in in their code are not listed.",
+                   "Anmeldungen im eingebauten Browser, abgelesen an Vorhandensein und Ablauf seiner Cookies. Eine Seite kann sie schon früher beendet haben. Apps ohne Anmeldung im Code stehen nicht in der Liste."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let n = overview.note { Text(n).font(.callout) }
             List(overview.rows) { r in
