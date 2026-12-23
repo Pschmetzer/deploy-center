@@ -120,6 +120,8 @@ expect "rollback target: reads only" "$(grep -c '^args.* -X POST' "$CALLS")" "0"
 st="$FIXTURES/ghpages/GET_repos_example_beta_deployments_79_statuses_per_page_100.json"; cp "$st" "$tmp/st79"
 printf '[{"id":3,"state":"inactive"},{"id":2,"state":"failure"}]\n200\n' > "$st"
 expect "rollback target: a deployment that never succeeded is refused" "$( (ghpages_rollback_target beta) 2>&1 | grep -c 'never live')" "1"
+: > "$CALLS"
+expect "rollback: and nothing is started for it" "$( (ghpages_rollback beta) >/dev/null 2>&1; grep -c '^curl POST .*/rerun' "$CALLS")" "0"
 cp "$tmp/st79" "$st"
 : > "$CALLS"
 expect "rollback: runs the target again" "$(ghpages_rollback beta | jq -c '[.id, .phase]')" '["5000000010","queued"]'
