@@ -23,7 +23,8 @@ enum SessionAccess {
 
     /// Sites a session never gets to, with everything below them.
     static let closed = ["github.com", "vercel.com", "render.com", "claude.ai", "claude.com", "anthropic.com", "chatgpt.com", "openai.com",
-                         "gitlab.com", "bitbucket.org", "netlify.com", "cloudflare.com", "railway.com", "fly.io", "heroku.com", "aws.amazon.com"]
+                         "gitlab.com", "bitbucket.org", "netlify.com", "cloudflare.com", "railway.com", "fly.io", "heroku.com", "aws.amazon.com",
+                         "dash.deno.com", "cloud.digitalocean.com", "console.firebase.google.com", "app.koyeb.com", "app.northflank.com"]
 
     /// The page and its exact host when a session may ask for it at all: https, standard port, no user in the address, not closed.
     /// The one exception is http on a local host (localhost, 127.0.0.1, *.localhost, *.test) that has a test account stored for the
