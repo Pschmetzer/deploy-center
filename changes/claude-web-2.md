@@ -1,0 +1,1 @@
+- Website: the build cost calculator has a Reset button, says when there is nothing to save or a number is out of range, and takes up to 500 projects. Copy buttons stay out of hand-selected code, the logo no longer shrinks on narrow screens, and the home page says what the CLI needs.

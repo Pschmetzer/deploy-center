@@ -11,14 +11,14 @@
     said: function (save, now, after) { return 'Du würdest etwa ' + save + ' im Monat sparen. Mit Auto-Deploy ' + now + ', mit Deploy von Hand ' + after + '.'; },
     tweet: function (now, after) { return 'Auto-Deploy würde mich etwa ' + now + ' im Monat an Builds kosten. Von Hand deployen: ' + after + '. Berechnet mit Deploy Center'; },
     share: function (now, after) { return 'Auto-Deploy würde mich etwa ' + now + ' im Monat an Builds kosten. Von Hand deployen: ' + after + '.'; },
-    shareTitle: 'Vercel-Build-Kosten-Rechner', copy: 'Link kopieren', copied: 'Kopiert', failed: 'Kopieren fehlgeschlagen', valuetext: function (c) { return c.toFixed(2).replace('.', ',') + ' ' + cur; },
+    shareTitle: 'Vercel-Build-Kosten-Rechner', nothing: 'Du deployst so oft, wie du pushst: Hier ist nichts zu sparen. Gespart wird, wenn ein Deploy mehrere Pushes bündelt.', range: function (min, max) { return 'Hier geht ' + min + ' bis ' + max + '.'; }, copy: 'Link kopieren', copied: 'Kopiert', failed: 'Kopieren fehlgeschlagen', valuetext: function (c) { return c.toFixed(2).replace('.', ',') + ' ' + cur; },
     report: 'Sch\u00e4tzung der Build-Kosten im Monat', note: 'Sch\u00e4tzung, kein Angebot. Nachrechnen: ', cents: 'Cent', now: 'Mit Auto-Deploy ($)', after: 'Deploy von Hand ($)', save: 'Ersparnis ($)', sep: ';', file: 'build-kosten.csv', md: 'Bericht kopieren (Markdown)'
   } : {
     locale: 'en-US', unit: '',
     said: function (save, now, after) { return 'You would save about ' + save + ' a month. With auto-deploy ' + now + ', deploying by hand ' + after + '.'; },
     tweet: function (now, after) { return 'Auto-deploy would cost me about ' + now + '/month in builds. Deploying by hand: ' + after + '. Calculated with Deploy Center'; },
     share: function (now, after) { return 'Auto-deploy would cost me about ' + now + '/month in builds. Deploying by hand: ' + after + '.'; },
-    shareTitle: 'Vercel build cost calculator', copy: 'Copy link', copied: 'Copied', failed: 'Copy failed', valuetext: function (c) { return cur + c.toFixed(2); },
+    shareTitle: 'Vercel build cost calculator', nothing: 'You deploy as often as you push, so there is nothing to save here. The saving comes from one deploy covering several pushes.', range: function (min, max) { return 'This takes ' + min + ' to ' + max + '.'; }, copy: 'Copy link', copied: 'Copied', failed: 'Copy failed', valuetext: function (c) { return cur + c.toFixed(2); },
     report: 'Estimated build costs a month', note: 'An estimate, not a quote. Recalculate: ', cents: 'cents', now: 'With auto-deploy ($)', after: 'Deploying by hand ($)', save: 'Saving ($)', sep: ',', file: 'build-cost-estimate.csv', md: 'Copy report (Markdown)'
   };
   var ids = ['p', 'u', 'c', 'd', 'w'];
@@ -108,11 +108,15 @@
         history.replaceState(null, '', '?' + ids.map(function (id) { return id + '=' + $(id).value; }).join('&') + extra() + keep);
       } catch (e) { /* no history API access: the page still works */ }
     }
+    none.hidden = !(now > 0 && save === 0);
     return { now: now, after: after, save: save };
   }
+  var none = document.createElement('p');
+  none.className = 'hint'; none.textContent = T.nothing; none.hidden = true;
+  $('save').parentNode.insertBefore(none, $('save').nextSibling);
   // read out the saving once the typing or the sliding stops (300 ms), not on every key: a slider fires input
   // and change together, and a number field would be read out only after it loses focus
-  function say() { var r = calc(); $('said').textContent = T.said(fmt(r.save), fmt(r.now), fmt(r.after)); }
+  function say() { var r = calc(); $('said').textContent = T.said(fmt(r.save), fmt(r.now), fmt(r.after)) + (none.hidden ? '' : ' ' + T.nothing); }
   var sayTimer = null;
   function sayLater() { clearTimeout(sayTimer); sayTimer = setTimeout(say, 300); }
 
@@ -121,6 +125,13 @@
     r.addEventListener('input', function () { if (id === 'c') clearMinutes(); if (id === 'u') clearAgent(); moved = true; calc(); sayLater(); });
     // the number field sets the slider, within its limits
     n.min = r.min; n.max = r.max;
+    // a number the slider cannot take is said so, not ignored
+    var warn = document.createElement('div');
+    warn.className = 'hint'; warn.setAttribute('role', 'status');
+    n.closest('.field').appendChild(warn);
+    var check = function () { var bad = n.value !== '' && (+n.value < +r.min || +n.value > +r.max); warn.textContent = bad ? T.range(r.min, r.max) : ''; };
+    n.addEventListener('input', check);
+    r.addEventListener('input', function () { warn.textContent = ''; });
     n.addEventListener('input', function () { var v = Math.round(+n.value); if (v >= +r.min && v <= +r.max) { if (id === 'c') clearMinutes(); if (id === 'u') clearAgent(); r.value = v; moved = true; calc(); sayLater(); } });
     n.addEventListener('change', function () {
       var v = Math.min(+r.max, Math.max(+r.min, Math.round(+n.value) || +r.min));
@@ -173,6 +184,17 @@
       ['p', 'u', 'd'].forEach(function (id, i) { setValue(id, +v[i]); });
       moved = true; say();
     });
+  });
+
+  // back to the values the page starts with (the currency stays)
+  $('resetbtn').addEventListener('click', function () {
+    ids.forEach(function (id) { $(id).value = $(id).defaultValue; });
+    document.querySelectorAll('.field [role="status"]').forEach(function (w) { w.textContent = ''; });
+    clearAgent(); clearMinutes();
+    if (dweek) dweek.checked = false;
+    moved = false;
+    try { history.replaceState(null, '', location.pathname + (q.get('embed') === '1' ? '?embed=1' : '')); } catch (e) { /* no history API access */ }
+    say();
   });
 
   // the inputs (named by their own labels) and the three results, for a report or a spreadsheet
