@@ -96,10 +96,12 @@ enum Notify {
     /// With the window in front nothing is posted and no second reminder is made: the person sees the failure.
     static func post(_ title: String, _ body: String, project: String? = nil, key: String? = nil, failed: Bool = false, rollBack: Bool = false, autoOn: Bool = false, silent: Bool = false, unknown: Bool = false) {
         let d = UserDefaults.standard
-        guard available, !windowInFront, allowed(key: key, failed: failed, urgent: rollBack, d) else { return }
-        // Quiet hours (Settings → Notifications): only failures still come.
         let inQuiet = QuietHours.current(d).isQuiet()
-        if !failed, inQuiet {
+        let decision = delivery(available: available, windowInFront: windowInFront,
+                                allowed: allowed(key: key, failed: failed, urgent: rollBack, d), failed: failed, quiet: inQuiet)
+        if decision == .skip { return }
+        // Quiet hours (Settings → Notifications): only failures still come.
+        if decision == .hold {
             // Kept, and delivered as one note when the quiet hours end (the same id replaces the earlier note).
             // With "neutral notifications" on, no project name is written to the settings either.
             let line = d.bool(forKey: PrefKeys.neutralNotifications) ? L("An update", "Eine Meldung")
@@ -141,6 +143,14 @@ enum Notify {
             add(again, body, id: escalationPrefix + key,
                 category: category, project: project, key: key, after: wait)
         }
+    }
+    /// What `post` does with a note, decided apart from the system calls: nothing (`skip`: no app bundle, the window
+    /// is in front, or the switch / Focus filter says no), kept for the quiet hours' end (`hold`: not a failure during
+    /// quiet hours), or shown (`show`). "Neutral" only changes the words (`neutralText`), never this decision.
+    enum Delivery: Equatable { case skip, hold, show }
+    nonisolated static func delivery(available: Bool, windowInFront: Bool, allowed: Bool, failed: Bool, quiet: Bool) -> Delivery {
+        guard available, !windowInFront, allowed else { return .skip }
+        return !failed && quiet ? .hold : .show
     }
     /// Minutes until an unseen failure is repeated: the picker's value, 30 when unset; clamped so a stray value cannot mean "now".
     nonisolated static func remindMinutes(_ stored: Int?) -> Int { min(max(stored ?? 30, 5), 480) }

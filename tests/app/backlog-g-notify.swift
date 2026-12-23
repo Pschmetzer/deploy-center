@@ -40,6 +40,18 @@ import Foundation
     let noon = Date(timeIntervalSince1970: 12 * 3600)
     expect("g: repeat outside quiet hours", Int(Notify.repeatWait(3600, from: 22, to: 7, now: noon, calendar: cal)), 3600)
     expect("g: repeat waits for the end", Int(Notify.repeatWait(3600, from: 12, to: 15, now: noon, calendar: cal)), 3 * 3600)
+    // The delivery decision of `post`, without the system calls.
+    func dlv(_ avail: Bool = true, front: Bool = false, ok: Bool = true, failed: Bool = false, quiet: Bool = false) -> Notify.Delivery {
+        Notify.delivery(available: avail, windowInFront: front, allowed: ok, failed: failed, quiet: quiet)
+    }
+    expect("g: delivery shows a success", dlv(), Notify.Delivery.show)
+    expect("g: delivery shows a failure", dlv(failed: true), Notify.Delivery.show)
+    expect("g: no bundle, nothing", dlv(false), Notify.Delivery.skip)
+    expect("g: window in front, nothing, even a failure", dlv(front: true, failed: true), Notify.Delivery.skip)
+    expect("g: switch or Focus says no, nothing", dlv(ok: false, failed: true), Notify.Delivery.skip)
+    expect("g: quiet hours hold a success", dlv(quiet: true), Notify.Delivery.hold)
+    expect("g: quiet hours let a failure through", dlv(failed: true, quiet: true), Notify.Delivery.show)
+    expect("g: not allowed beats quiet hours", dlv(ok: false, quiet: true), Notify.Delivery.skip)
     expect("g: snooze 15 min", Int(NotifyRouter.snoozeDelay("snooze15", now: noon, calendar: cal)), 900)
     expect("g: snooze 1 h", Int(NotifyRouter.snoozeDelay("snooze", now: noon, calendar: cal)), 3600)
     expect("g: snooze to tomorrow 08:00", Int(NotifyRouter.snoozeDelay("snoozeMorning", now: noon, calendar: cal)), 20 * 3600)

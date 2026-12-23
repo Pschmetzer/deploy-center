@@ -1708,7 +1708,7 @@ final class Store: ObservableObject {
         let lines = items.flatMap { i -> [String] in
             var l: [String] = []
             if isCritical(i) { l.append("\(Demo.mask(i.name)): " + L("marked critical", "als kritisch markiert")) }
-            if let n = note(i), !n.isEmpty { l.append("\(Demo.mask(i.name)): " + L("note", "Notiz") + " – " + n) }
+            if let n = note(i), !n.isEmpty { l.append("\(Demo.mask(i.name)): " + L("note", "Notiz") + " – " + Demo.scrub(n, items: allItems)) }
             return l
         }
         return lines.isEmpty ? "" : "\n\n" + lines.joined(separator: "\n")
