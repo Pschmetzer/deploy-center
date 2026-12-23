@@ -1,0 +1,1 @@
+- Video editor: collected or relinked cuts keep covered areas, cards and backgrounds. Noise is removed from a source once. Sliders moved by keyboard are kept and undoable. A new cut from many files can be stopped. Cutting silences no longer moves narration twice or fades every piece. tif, bmp, gif and heif pictures can be added. Exports cannot overwrite a picture the cut uses.

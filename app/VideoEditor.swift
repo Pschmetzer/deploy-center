@@ -139,8 +139,9 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
 
     // MARK: Starting a cut
 
-    static let stills: Set<String> = ["png", "jpg", "jpeg", "heic", "webp", "tiff"]
-    static func isStill(_ u: URL) -> Bool { stills.contains(u.pathExtension.lowercased()) }
+    /// Every picture this Mac reads (tif, bmp, gif, heif … too), by the file's ending.
+    nonisolated static let pictures = Set(CGImageSourceCopyTypeIdentifiers() as? [String] ?? [])
+    nonisolated static func isStill(_ u: URL) -> Bool { UTType(filenameExtension: u.pathExtension).map { pictures.contains($0.identifier) } ?? false }
 
     static func pickMedia(_ types: [UTType], message: String) -> [URL] {
         let p = NSOpenPanel()
@@ -175,7 +176,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     }
 
     /// Asks for clips and a place, writes a new edit_decisions.json there; its path, or nil.
-    static func create(_ template: VideoTemplate? = nil) async -> String? {
+    static func create(_ template: VideoTemplate? = nil, job: AddJob) async -> String? {
         var files = pickClips()
         if template != nil { files = VideoTemplate.ordered(files) }
         guard !files.isEmpty else { return nil }
@@ -183,9 +184,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         p.allowedContentTypes = [.json]; p.nameFieldStringValue = "edit_decisions.json"
         p.message = L("Where to keep the cut (your videos stay where they are)", "Wo der Schnitt liegen soll (deine Videos bleiben, wo sie sind)")
         guard p.runModal() == .OK, let u = p.url else { return nil }
-        let cuts = await newCuts(files)
-        let doc: [String: Any] = template?.doc(cuts) ?? ["version": "1.0", "render_runtime": "ffmpeg", "cuts": cuts.map(\.raw)]
-        do { try write(doc, to: u); return u.path } catch { NSAlert(error: error).runModal(); return nil }
+        do { return try await writeNew(files, template, to: u, job: job) ? u.path : nil }
+        catch { NSAlert(error: error).runModal(); return nil }
     }
 
     static func write(_ doc: [String: Any], to u: URL) throws {
@@ -473,6 +473,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
               let at = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { return }
         var placed: [LookClip] = []
         var size = Self.frame(doc), rate: Float = 0, t = CMTime.zero, missing: [String] = []
+        // Each clip ends where the timeline says: rounded clip by clip, the picture runs ahead of a long cut.
+        var sum = 0.0
         var files: [String: URL] = [:], seconds: [String: Double] = [:]
         // A track does not keep its asset: once that is let go, inserting fails and the sound is missing.
         var held: [AVURLAsset] = []
@@ -480,14 +482,16 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         func open(_ u: URL) -> AVURLAsset { let a = AVURLAsset(url: u); held.append(a); return a }
         for c in cuts where c.primary && c.outS > c.inS {
             if Task.isCancelled { return }   // a newer change is already being built
-            let end = t + sec(c.length)
+            sum += c.length
+            let end = sec(sum)
             // A cut that cannot be read leaves a gap as long as it is on the timeline: the next clip starts at `end`.
             guard let file = resolve(c.source) else { missing.append(c.source); t = end; continue }
             files[c.source] = file
             let still = Self.isStill(file)
             guard let u = still ? await Self.stillMovie(file) : file else { missing.append(c.source); t = end; continue }
             let asset = open(u)
-            var range = still ? CMTimeRange(start: .zero, duration: sec(1)) : CMTimeRange(start: sec(c.inS), duration: sec(c.outS - c.inS))
+            var range = still ? CMTimeRange(start: .zero, duration: sec(1)) : CMTimeRange(start: sec(c.inS), duration: c.speed == 1 ? end - t : sec(c.outS - c.inS))
+            let wanted = range.duration
             guard let v = try? await asset.loadTracks(withMediaType: .video).first, let has = try? await v.load(.timeRange) else {
                 missing.append(c.source); t = end; continue
             }
@@ -495,7 +499,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             if !still, rate == 0 { rate = (try? await v.load(.nominalFrameRate)) ?? 0 }
             // An out point behind the end of the clip: what is there plays at its speed, the rest stays black.
             range = range.intersection(has)
-            let filled = still ? end : t + sec(range.duration.seconds / c.speed)
+            let filled = still || range.duration == wanted ? end : t + sec(range.duration.seconds / c.speed)
             guard !range.isEmpty, (try? vt.insertTimeRange(range, of: v, at: t)) != nil else {
                 missing.append(c.source); t = end; continue
             }
@@ -503,8 +507,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             if var a = try? await asset.loadTracks(withMediaType: .audio).first {
                 var from = range
                 // Cleaned (VideoNextClean.swift) or at one level (VideoSpeech.swift): a copy of this clip's sound.
-                if let copy = await clipSound(u, range, clean: c.cleansSound), let b = try? await open(copy).loadTracks(withMediaType: .audio).first, let has = try? await b.load(.timeRange) {
-                    a = b; from = CMTimeRange(start: .zero, duration: range.duration).intersection(has)
+                if let copy = await clipSound(u, range, clean: c.cleansSound), let b = try? await open(copy.file).loadTracks(withMediaType: .audio).first, let has = try? await b.load(.timeRange) {
+                    a = b; from = copy.part.intersection(has)
                 }
                 sound = (try? at.insertTimeRange(from, of: a, at: t)) != nil
             }
@@ -534,7 +538,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         }
         let am = soundMix(lay.plan)
         if Task.isCancelled { return }
-        self.seconds = seconds; self.files = files
+        self.seconds = seconds; self.files = files; self.missing = Set(missing).sorted()   // before the next await: a newer build may be done by then
         built = (comp, vc, am); builtVersion = making; sound = lay.plan
         let item = AVPlayerItem(asset: comp)
         item.videoComposition = vc
@@ -543,7 +547,6 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         player.replaceCurrentItem(with: item)
         // Before the first item the player has no time at all, which sorts behind every other: start at 0.
         await player.seek(to: keep.isNumeric ? min(keep, t) : .zero, toleranceBefore: .zero, toleranceAfter: .zero)
-        self.missing = Set(missing).sorted()
     }
 
     /// Writes the cut back into the same file. The file as it was first is kept once as .bak.
@@ -671,7 +674,7 @@ struct VideoEditorView: View {
             SafeAreaMenu()
             RangeControls(p: p)
             if p.music != nil {
-                HStack { Text(L("Music", "Musik")).font(.caption); Slider(value: $p.musicVolume, in: 0...1) { sliding in
+                HStack { Text(L("Music", "Musik")).font(.caption); Slider(value: Binding(get: { p.musicVolume }, set: { p.slideMusic($0, held: beforeSlide != nil) }), in: 0...1) { sliding in
                     if sliding { beforeSlide = p.snapshot } else if let b = beforeSlide { p.committed(from: b); beforeSlide = nil }
                 }
                 .frame(width: 100).accessibilityLabel(L("Music volume", "Lautstärke der Musik")) }

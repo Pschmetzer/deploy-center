@@ -52,7 +52,7 @@ extension VideoProject {
 
     /// A small picture of a file: the picture itself, or the video's frame at `at` seconds.
     nonisolated static func thumbnail(_ u: URL, at: Double) async -> CGImage? {
-        if stills.contains(u.pathExtension.lowercased()) {
+        if isStill(u) {
             let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 240]
             return CGImageSourceCreateWithURL(u as CFURL, nil).flatMap { CGImageSourceCreateThumbnailAtIndex($0, 0, opts as CFDictionary) }
         }
@@ -104,12 +104,20 @@ extension VideoProject {
 
     // MARK: Every file a cut names
 
-    /// `o` with `change` applied to every string under a key that names a file.
+    /// `o` with `change` applied to every string under a key that names a file, and to the file names that
+    /// `covers` and `cards` are kept by: else a moved file is shown uncovered and its card cannot be edited.
     nonisolated static func mapRefs(_ o: Any, _ change: (String) -> String) -> Any {
         if let a = o as? [Any] { return a.map { mapRefs($0, change) } }
         guard let d = o as? [String: Any] else { return o }
         return d.reduce(into: [String: Any]()) { out, e in
-            if let s = e.value as? String, !s.isEmpty, ["source", "asset_id", "path", "file"].contains(e.key) { out[e.key] = change(s) }
+            if let s = e.value as? String, !s.isEmpty, ["source", "asset_id", "path", "file", "picture"].contains(e.key) { out[e.key] = change(s) }
+            else if ["covers", "cards"].contains(e.key), let byFile = e.value as? [String: Any] {
+                out[e.key] = byFile.keys.sorted().reduce(into: [String: Any]()) { kept, name in
+                    let new = change(name), value = mapRefs(byFile[name]!, change)
+                    // Two names for one file: the areas of both count.
+                    if let a = kept[new] as? [Any], let b = value as? [Any] { kept[new] = a + b } else { kept[new] = value }
+                }
+            }
             else { out[e.key] = mapRefs(e.value, change) }
         }
     }

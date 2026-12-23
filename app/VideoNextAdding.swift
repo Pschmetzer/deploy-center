@@ -22,6 +22,20 @@ import SwiftUI
     func cancel() { tasks.values.forEach { $0.cancel() } }
 }
 
+struct NothingReadable: LocalizedError {
+    var errorDescription: String? { L("None of these files can be read.", "Keine dieser Dateien ist lesbar.") }
+}
+
+extension VideoProject {
+    /// A new cut of `files` in `u`; false when it was stopped, and nothing is written then.
+    static func writeNew(_ files: [URL], _ template: VideoTemplate?, to u: URL, job: AddJob) async throws -> Bool {
+        guard let cuts = await job.load(files, taken: []) else { return false }
+        guard !cuts.isEmpty else { throw NothingReadable() }
+        try write(template?.doc(cuts) ?? ["version": "1.0", "render_runtime": "ffmpeg", "cuts": cuts.map(\.raw)], to: u)
+        return true
+    }
+}
+
 /// The bar over the bottom of the editor while more than a few files are read.
 struct AddProgress: ViewModifier {
     @ObservedObject var job: AddJob
