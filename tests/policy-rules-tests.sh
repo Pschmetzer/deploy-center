@@ -233,6 +233,8 @@ expect "validate: every new key in a good file" "$rc:$out" "0:$tmp/good.json: ok
 jq -n '{quietDays:["24.12."], sbomUrl:"http://x", projects:{web:{bakeMinutes:0, revertsNeedApproval:"yes", requireGreenMain:"on", lockWhileBuilding:"a;b"}}}' > "$tmp/bad.json"
 out="$(bash ./deploys team validate "$tmp/bad.json" 2>&1)"; rc=$?
 expect "validate: six wrong values, six lines" "$rc:$(echo "$out" | grep -cE 'quietDays|sbomUrl|bakeMinutes|revertsNeedApproval|requireGreenMain|lockWhileBuilding')" "1:6"
+echo '{"version":1,"exceptions":[{"project":"web","rule":"freeze","until":"soon"}]}' > "$tmp/exc.json"
+expect "validate: a bad exception is told once, not twice" "$(bash ./deploys team validate "$tmp/exc.json" 2>&1 | grep -c 'exceptions.reason: needed')" "1"
 python3 -I scripts/check-schema.py "$tmp/good.json" >/dev/null && ok "schema: the good file fits docs/deploy-center.schema.json" || fail "schema: the good file" "does not fit"
 python3 -I scripts/check-schema.py "$tmp/bad.json" >/dev/null 2>&1 && fail "schema: the bad file" "fits" || ok "schema: the bad file does not fit"
 

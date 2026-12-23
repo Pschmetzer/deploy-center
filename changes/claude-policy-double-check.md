@@ -1,0 +1,1 @@
+- `deploys team validate` names a problem with a rule exception once, not twice.

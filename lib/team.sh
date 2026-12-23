@@ -229,11 +229,6 @@ def common($at):
     pol($at);
 if type != "object" then "the file must be a JSON object" else
   unknown(["$schema","version","approvals","approvalsByDay","approvalsValidHours","approvalsFromGroups","approverGroups","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","membersOnly","requireRollbackPlan","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","exceptions","identities","roles","phoneUsers","breakGlassTeams","requireSignedCommits","allowedWebhookHosts","changeNoteTemplate","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl","severities"] + '"$TEAM_POLICY_KEYS"'; ""), severities,
-  (select(has("exceptions")) | .exceptions | list("exceptions"; if type != "object" then "exceptions: each must be {project, rule, until, reason}" else
-     unknown(["project","rule","until","reason"]; "exceptions."), (.project | str("exceptions.project")),
-     (select((.rule | IN("window","hours","ticket")) | not) | "exceptions.rule: window, hours or ticket (a freeze and approvals cannot be excepted)"),
-     (select((.until | type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}(T.*)?$")) | not) | "exceptions.until: needed, as YYYY-MM-DD"),
-     (select(((.reason // "") | type != "string") or ((.reason // "") | gsub("\\s"; "") == "")) | "exceptions.reason: needed (an exception without a reason does not count)") end)),
   (select(has("version") and .version != 1) | "version: only 1 exists"),
   # approverGroups: {"dev": ["login", …], "ops": […]}, logins only (a GitHub team is not read here).
   (select(has("approverGroups")) | .approverGroups | if type != "object" then "approverGroups: must be an object" else to_entries[] | .key as $g | .value
