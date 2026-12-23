@@ -10,7 +10,9 @@
 #   {"repos": {"owner/name": {"dir": "/path/to/a/clone", "cmd": "./build.sh --typecheck"}}}
 # "cmd" is any shell command that is green with exit 0 (the typecheck of that project; "./build.sh --typecheck" when
 # left out). It runs in a temporary detached worktree of the newest origin/main, so the clone and its branch stay as they
-# are. The newest main is checked once: the same commit again is skipped (--force checks it again).
+# are. The newest main is checked once: the same commit again is skipped (--force checks it again). The fresh worktree
+# has no installed packages, so "cmd" installs them itself (npm ci && npm run typecheck). A command that is not found or
+# cannot start (exit 127, 126), or runs longer than 20 minutes (DEPLOYS_MAIN_CHECK_SECS), proves nothing: not checked, not red.
 # A check is a heavy run, so it waits while `deploys perf status` is not green (it says so and checks nothing; --force
 # overrides). When main turns red, the pull requests merged since the last green main (or the last 8) are named as
 # suspects, a notification goes out, and `main-check prompt` gives the job for a fix. Last results: main-check.json.
@@ -43,7 +45,7 @@ mc_prompt() {  # <repo> <entry json>
 
 # mc_check_one <repo> <dir> <cmd> <force>: prints the new entry as JSON, or nothing when it was skipped (said on stderr).
 mc_check_one() {
-  local repo="$1" dir="$2" cmd="$3" force="$4" old sha base wt log rc=0 ok last prev suspects tailj
+  local repo="$1" dir="$2" cmd="$3" force="$4" old sha base wt log rc=0 ok last prev suspects tailj secs
   [ -d "$dir/.git" ] || [ -f "$dir/.git" ] || { echo "main-check: $repo: $dir is not a git clone" >&2; return 1; }
   git_net -C "$dir" fetch -q origin 2>/dev/null || { echo "main-check: $repo: git fetch failed" >&2; return 1; }
   base="$(git -C "$dir" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main)"
@@ -53,9 +55,13 @@ mc_check_one() {
   wt="$(mktemp -d)" || return 1
   log="$wt.log"
   git -C "$dir" worktree add -q --detach "$wt/tree" "$sha" 2>/dev/null || { rm -rf "$wt"; echo "main-check: $repo: could not make a worktree" >&2; return 1; }
-  ( cd "$wt/tree" && bash -c "$cmd" ) >"$log" 2>&1 || rc=$?
+  secs="${DEPLOYS_MAIN_CHECK_SECS:-1200}"; case "$secs" in ''|*[!0-9]*) secs=1200 ;; esac
+  ( cd "$wt/tree" && with_timeout "$secs" bash -c "$cmd" ) >"$log" 2>&1 || rc=$?
   tailj="$(tail -n 15 "$log" 2>/dev/null | jq -Rsc 'split("\n") | map(select(. != ""))')"
   git -C "$dir" worktree remove --force "$wt/tree" >/dev/null 2>&1; rm -rf "$wt" "$log"
+  case "$rc" in
+    124|126|127) echo "main-check: $repo: could not be checked (exit $rc: $([ "$rc" = 124 ] && echo "over ${secs}s" || echo "the command did not start; cmd has to install the packages itself")) $(jq -r 'last // ""' <<<"$tailj")" >&2; return 1 ;;
+  esac
   [ "$rc" = 0 ] && ok=true || ok=false
   last="$(jq -r '.lastGreen // ""' <<<"$old")"
   if [ "$ok" = true ]; then suspects='[]'; last="$sha"
@@ -70,7 +76,7 @@ mc_check_one() {
 
 x_main_check_main() {
   local sub="run" force=0 repos=() usage="Usage: deploys main-check [run|status|prompt <owner/name>] [--repo <owner/name>]... [--force] [--json]"
-  local cf names r dir cmd entry rc level state out="[]" prev_ok pr_list
+  local cf names r dir cmd entry rc level state out="[]" prev_ok pr_list missed=0
   case "${1:-}" in run|status|prompt) sub="$1"; shift ;; esac
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -106,8 +112,9 @@ x_main_check_main() {
     [ -n "$r" ] || continue
     if [ "${#repos[@]}" -gt 0 ]; then case " ${repos[*]} " in *" $r "*) ;; *) continue ;; esac; fi
     dir="$(jq -r --arg r "$r" '.repos[$r].dir // ""' "$cf")"; cmd="$(jq -r --arg r "$r" '.repos[$r].cmd // "./build.sh --typecheck"' "$cf")"
-    [ -n "$dir" ] || { echo "main-check: $r has no dir in $cf" >&2; continue; }
+    [ -n "$dir" ] || { echo "main-check: $r has no dir in $cf" >&2; missed=$((missed + 1)); continue; }
     rc=0; entry="$(mc_check_one "$r" "$dir" "$cmd" "$force")" || rc=$?   # 2 (already checked) must not end the run (set -e)
+    [ "$rc" = 0 ] || [ "$rc" = 2 ] || missed=$((missed + 1))
     [ "$rc" = 0 ] && [ -n "$entry" ] || continue
     prev_ok="$(jq -r --arg r "$r" '.[$r] | if . == null then "none" else "\(.ok)@\(.sha)" end' <<<"$(mc_state)")"
     mkdir -p "$CONFIG_DIR" && jq -c --arg r "$r" --argjson e "$entry" '. + {($r): $e}' <<<"$(mc_state)" | atomic_write "$(mc_file)"
@@ -117,8 +124,13 @@ x_main_check_main() {
       af_notify "Main of $r is red since $(jq -r '.sha[0:9]' <<<"$entry")${pr_list:+ (suspects: $pr_list)}. A fix job: deploys main-check prompt $r" >/dev/null
     fi
   done <<<"$names"
-  if [ "${json:-0}" = 1 ]; then echo "$out"; return 0; fi
-  if [ "$(jq length <<<"$out")" = 0 ]; then echo "main-check: nothing new to check."; return 0; fi
+  # A repo that could not be checked is an error (exit 1), so nobody reads the run as "checked".
+  if [ "${json:-0}" = 1 ]; then echo "$out"; [ "$missed" = 0 ]; return; fi
+  if [ "$(jq length <<<"$out")" = 0 ]; then
+    [ "$missed" = 0 ] || { echo "main-check: $missed repo(s) could not be checked (see above)." >&2; return 1; }
+    echo "main-check: nothing new to check."; return 0
+  fi
   jq -r '.[] | "\(.repo): " + (if .ok then "main is green at \(.sha[0:9])" else "main is RED at \(.sha[0:9]); suspects: " + ((.suspects | map("#\(.pr) \(.title)") | join(", ")) | if . == "" then "none named" else . end) + "\nA fix job: deploys main-check prompt \(.repo)" end)' <<<"$out"
   echo "A warning only: nothing is held back or reverted."
+  [ "$missed" = 0 ] || { echo "main-check: $missed repo(s) could not be checked (see above)." >&2; return 1; }
 }

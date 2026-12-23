@@ -69,9 +69,13 @@ struct MainCheckCard: View {
 
     private func run() async {
         checking = true; note = nil
-        _ = try? await Tool.run(["main-check"], timeout: 1800)
+        do {
+            _ = try await Tool.run(["main-check"], timeout: 1800)
+            note = L("Checked. When the Mac is busy, nothing runs: deploys main-check --force.", "Geprüft. Ist der Mac ausgelastet, läuft nichts: deploys main-check --force.")
+        } catch {
+            note = L("Not everything was checked: ", "Nicht alles wurde geprüft: ") + error.localizedDescription
+        }
         await load()
-        note = L("Checked. When the Mac is busy, nothing runs: deploys main-check --force.", "Geprüft. Ist der Mac ausgelastet, läuft nichts: deploys main-check --force.")
         checking = false
     }
 }

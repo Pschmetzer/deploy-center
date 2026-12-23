@@ -47,6 +47,13 @@ strict() { DEPLOYS_LIB=1 bash -c ' a=("$@"); set --; . ./deploys 2>/dev/null; se
 strict --repo acme/aaa >/dev/null
 (cd "$c" && merge 12 feat-f "GOOD 12"); strict --repo acme/aaa >/dev/null
 has "set -e: the repos after a checked and an unreadable one are checked" "$(strict)" "acme/web: main is green"
+# A missing tool or a hanging command proves nothing about main: not red, and the run says so.
+printf '{"repos":{"acme/web":{"dir":"%s","cmd":"no-such-tool-acme"}}}' "$c" > "$DEPLOYS_CONFIG/main-check-config.json"
+out="$(run 0 --force 2>&1)"; rc=$?
+has "a command that is not found: not checked" "$out" "acme/web: could not be checked (exit 127"
+expect "... exit 1, and main stays as it was" "$rc:$(run 1 status | jq -r '.["acme/web"].ok')" "1:true"
+printf '{"repos":{"acme/web":{"dir":"%s","cmd":"sleep 30"}}}' "$c" > "$DEPLOYS_CONFIG/main-check-config.json"
+has "a command that hangs is stopped" "$(DEPLOYS_MAIN_CHECK_SECS=1 run 0 --force 2>&1)" "could not be checked (exit 124: over 1s)"
 rm "$DEPLOYS_CONFIG/main-check-config.json"
 has "nothing configured" "$(run 0 --force 2>&1)" "nothing configured"
 run 0 --bogus >/dev/null 2>&1; expect "unknown option" "$?" "2"
