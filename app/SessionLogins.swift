@@ -2,6 +2,7 @@
 // click|type`, lib/x-logins.sh). The requests arrive through ClaudeBridge (ClaudeBrowser.swift). The person decides:
 //   request  every time: a window names host and session, then Touch ID, then the form is filled in. Never submitted.
 //   page     reading: once per host, for 8 hours or until the app quits.
+//   handover every time, with Touch ID: a key goes from one page into a password field of another (SecretHandover.swift).
 //   click, type   a second approval per host, same time; a click that looks like delete, pay, send or publish is asked each time.
 // On the sites the person chose for the automatic sign-in (AutoLogins.swift) none of this is asked, except that last kind of click.
 // A site without a stored login: a window asks for it once; what a session proposed can be discarded for good.
@@ -162,7 +163,7 @@ enum SessionAccess {
 
 struct SessionAsk: Identifiable {
     /// store: no login yet, the person types it; `proposed` when the site itself came from the session.
-    enum Kind: Equatable { case signIn, read, act, click(String), store(proposed: Bool) }
+    enum Kind: Equatable { case signIn, read, act, click(String), store(proposed: Bool), handover(SecretHandover.Plan) }
     enum Answer { case yes(SavedLogin?), no, timeout }
     let id = UUID()
     let kind: Kind
@@ -258,6 +259,8 @@ struct SessionAskForm: View {
 
     private var isStore: Bool { ask.isStore }
 
+    private var place: String { if case .handover(let p) = ask.kind { return p.route } else { return ask.host } }
+
     private var title: String {
         switch ask.kind {
         case .signIn: return L("A session asks to sign in", "Eine Session möchte sich anmelden")
@@ -265,6 +268,7 @@ struct SessionAskForm: View {
         case .act: return L("A session wants to click and type", "Eine Session möchte klicken und tippen")
         case .click: return L("A session wants to click this", "Eine Session möchte das anklicken")
         case .store: return L("A session needs a login for this site", "Eine Session braucht einen Zugang für diese Seite")
+        case .handover: return L("A session asks to hand over a key", "Eine Session möchte einen Schlüssel übergeben lassen")
         }
     }
     private var detail: String {
@@ -279,6 +283,9 @@ struct SessionAskForm: View {
             return (proposed ? L("Proposed by a session: check the address. ", "Von einer Session vorgeschlagen: prüfe die Adresse. ") : "")
                 + L("The login goes into the keychain; the session never sees it.", "Der Zugang kommt in den Schlüsselbund; die Session sieht ihn nie.")
         case .click(let label): return "„" + String(label.prefix(300)) + "“"
+        case .handover(let p):
+            return L("Check both addresses: whoever runs the second page gets the key. After Touch ID, Deploy Center presses “\(p.show)” on the first page, puts the key into the field “\(p.field)” on the second one and presses “\(p.save)”. The session never sees the key.",
+                     "Prüfe beide Adressen: Wem die zweite Seite gehört, der bekommt den Schlüssel. Nach Touch ID drückt Deploy Center auf der ersten Seite „\(p.show)“, trägt den Schlüssel auf der zweiten ins Feld „\(p.field)“ ein und drückt „\(p.save)“. Die Session sieht den Schlüssel nie.")
         }
     }
 
@@ -286,7 +293,7 @@ struct SessionAskForm: View {
         VStack(alignment: .leading, spacing: 10) {
             Label(title, systemImage: "person.badge.key.fill").font(.title2.bold()).foregroundStyle(Color.accentColor)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(verbatim: ask.host).font(.title3.monospaced()).textSelection(.enabled)
+            Text(verbatim: place).font(.title3.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             if !ask.account.isEmpty { Text(L("Account: ", "Konto: ") + Demo.mask(ask.account)).font(.body.bold()).textSelection(.enabled) }
             Text(L("Session (its own words, not checked): ", "Session (eigene Angabe, nicht geprüft): ") + ask.session).font(.callout).fixedSize(horizontal: false, vertical: true)
             Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -358,6 +365,7 @@ struct SessionAskForm: View {
     /// The answer to a `login-…` request; nil for anything else.
     func handle(_ req: [String: Any]) async -> [String: Any]? {
         guard let cmd = req["cmd"] as? String, cmd.hasPrefix("login-") else { return nil }
+        if cmd == "login-handover" { return await handover(req) }
         if cmd == "login-stored" { return await stored(req["entries"] as? [[String: Any]] ?? []) }
         guard let (url, host) = SessionAccess.target(req["url"] as? String) else { return Self.result("refused") }
         let session = SessionAccess.name(req["session"] as? String), answer: [String: Any]
@@ -423,13 +431,13 @@ struct SessionAskForm: View {
         return t
     }
 
-    private func run(_ script: String, _ args: [String: Any], in web: WKWebView) async -> [String: Any] {
+    func run(_ script: String, _ args: [String: Any], in web: WKWebView) async -> [String: Any] {
         let r = try? await web.callAsyncJavaScript(script, arguments: args, in: nil, contentWorld: .defaultClient)
         return r as? [String: Any] ?? ["result": "failed"]
     }
 
     /// Waits until the page has loaded and its text stopped growing (at most 20 s).
-    private func settle(_ web: WKWebView) async {
+    func settle(_ web: WKWebView) async {
         var last = -1
         for _ in 0..<40 {
             try? await Task.sleep(nanoseconds: 500_000_000)

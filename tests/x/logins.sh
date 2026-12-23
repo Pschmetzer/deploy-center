@@ -78,6 +78,13 @@ out="$(cli logins page crm /x --session "My task" 2>&1)"; has "page: text" "$out
 expect "page: address and name sent" "$(jq -r '.url+" "+.session' "$tmp/asked-login-page.json")" "https://crm.example.test/x My task"
 cli logins type crm Search -- "-a b" >/dev/null 2>&1
 expect "type: field and text sent" "$(jq -r '.field+"|"+.text' "$tmp/asked-login-type.json")" "Search|-a b"
+# A key from one page to another: both addresses and the names go to the app, never a value.
+echo '[{"id":"crm","url":"https://crm.example.test/start"},{"id":"shop","url":"https://shop.example.test/x"}]' > "$DEPLOYS_CONFIG/logins.json"
+has "handover: says what it did" "$(cli logins handover shop /hooks crm /settings --show "Show key" --field Secret --save Save 2>&1)" "Handed over"
+expect "handover: both pages and names sent" "$(jq -r '[.url,.to,.show,.field,.save]|join("|")' "$tmp/asked-login-handover.json")" "https://shop.example.test/hooks|https://crm.example.test/settings|Show key|Secret|Save"
+has "handover: every name is needed" "$(cli logins handover shop /hooks crm /settings --show X --field Y 2>&1)" "Usage:"
+has "handover: unknown target" "$(cli logins handover shop /hooks nope /x --show X --field Y --save Z 2>&1)" "No login entry 'nope'"
+echo '[{"id":"crm","url":"https://crm.example.test/start"}]' > "$DEPLOYS_CONFIG/logins.json"
 # The app is restarted while a question is open: the sign-in is asked again, a click is not repeated.
 export DEPLOYS_CLAUDE_BROWSER_DIR="$tmp/cb2"; mkdir -p "$tmp/cb2/inbox" "$tmp/cb2/outbox"
 restart() {  # <command> [args]: takes the request, "restarts", answers a second one

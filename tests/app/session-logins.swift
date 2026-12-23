@@ -16,6 +16,13 @@ func suite_session_logins() {
     }
     for w in ["Next", "Weiter", "Settings", "Einstellungen", "Open menu"] { expect("covered by the approval: \(w)", SessionAccess.isSensitive(w), false) }
 
+    let good = ["url": "https://shop.example.com/hooks/", "to": "https://ads.example.com/settings", "show": "Show key", "field": "Secret", "save": "Save"]
+    func plan(_ change: [String: String]) -> SecretHandover.Plan? { SecretHandover.plan(good.merging(change) { $1 }) }
+    expect("handover: both addresses are shown", plan([:])?.route, "shop.example.com/hooks\n→ ads.example.com/settings")
+    for c in [["to": "https://github.com/x"], ["url": "http://shop.example.com/hooks"], ["show": "Delete key"], ["save": "Send"], ["field": ""], ["save": "Sa\u{202E}ve"]] {
+        expect("handover refused: \(c)", plan(c) == nil, true)
+    }
+
     let now = Date(timeIntervalSince1970: 1_000_000), day = 86_400.0
     func state(_ name: String, _ domain: String, _ left: Double?, seen: Bool = false) -> String {
         SessionAccess.state(host: "shop.example.com", cookies: [(name, domain, left.map { now.addingTimeInterval($0) })], seenBefore: seen, now: now)
