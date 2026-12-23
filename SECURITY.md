@@ -190,6 +190,8 @@ does not make a copied key useless.
 
 - Keys are stored `…ThisDeviceOnly` (after first unlock, or only while unlocked with *Strict protection*): they
   are in no backup and never leave the phone; the app's own keychain group, not the team group the Mac link uses.
+- With *Strict protection* (the switch, or the MDM's `strictKeyProtection`) no key is read while the app is in the
+  background: no background check, and a deploy is followed only while the app is open.
 - Every request that changes something (deploy, rollback, cancel, a Render service action, the auto-deploy switch)
   comes after Face ID, Touch ID or the device code; *Face ID or Touch ID only* drops the code. A widget, Siri, a note or a
   `deploycenter://deploy` link only opens the question.

@@ -62,7 +62,9 @@ enum Keychain {
     /// Settings → "Strict protection": keys readable only while the device is unlocked. Takes effect for a
     /// key when it is written, so the switch writes every key again.
     static let strictKey = "strictKeys"
-    static var strict: Bool { UserDefaults.standard.bool(forKey: strictKey) }
+    static var strict: Bool { ManagedConfig.current.strictKeys(user: UserDefaults.standard.bool(forKey: strictKey)) }
+    /// Strict protection: no key is read while the app is in the background, not even to see whether one is there.
+    static func mayRead(inBackground: Bool) -> Bool { !(inBackground && strict) }
     static func protection(strict: Bool) -> CFString {
         strict ? kSecAttrAccessibleWhenUnlockedThisDeviceOnly : kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
     }

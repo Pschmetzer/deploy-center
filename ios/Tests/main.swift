@@ -446,6 +446,16 @@ fk.lockedDevice = true
 check(Keychain.lookup("github") == .failed, "keychain: a locked device is 'failed', not 'missing'")
 fk.lockedDevice = false
 Keychain.backend = SystemKeychain()
+let strictBefore = UserDefaults.standard.object(forKey: Keychain.strictKey)
+UserDefaults.standard.set(false, forKey: Keychain.strictKey)
+check(Keychain.mayRead(inBackground: true) && Keychain.mayRead(inBackground: false), "keychain: without strict protection keys are read in the background")
+UserDefaults.standard.set(true, forKey: Keychain.strictKey)
+check(!Keychain.mayRead(inBackground: true) && Keychain.mayRead(inBackground: false), "keychain: strict protection reads no key in the background")
+UserDefaults.standard.set(false, forKey: Keychain.strictKey)
+UserDefaults.standard.set(["strictKeyProtection": true], forKey: ManagedConfig.defaultsKey)
+check(Keychain.strict && !Keychain.mayRead(inBackground: true), "keychain: the MDM's strictKeyProtection counts like the switch")
+UserDefaults.standard.removeObject(forKey: ManagedConfig.defaultsKey)
+UserDefaults.standard.set(strictBefore, forKey: Keychain.strictKey)
 
 // MARK: Widget words (IDEEN-12 C59)
 check(Words(german: false)("Live", "Live!") == "Live" && Words(german: true)("Live", "Live!") == "Live!", "words: picks the language")

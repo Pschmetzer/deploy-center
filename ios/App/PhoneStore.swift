@@ -132,7 +132,8 @@ final class PhoneStore: ObservableObject {
                 guard store.offline != off else { return }
                 store.offline = off
                 // Back online after a skipped load: read again.
-                if !off && store.hasAccount && !store.demo { await store.reload() }
+                if !off && Keychain.mayRead(inBackground: UIApplication.shared.applicationState == .background)
+                    && store.hasAccount && !store.demo { await store.reload() }
                 // The deploys that did not start while offline are named once, so nobody thinks they went out.
                 if !off, let text = OfflineMissed.note(store.missedOffline) { store.missedOffline = []; store.say(text) }
             }

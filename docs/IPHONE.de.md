@@ -90,6 +90,9 @@ lässt Prod-Fehler durch Stummschaltung, Ruhezeiten und Fokus. Siehe [Team-Modus
   dasselbe wird noch einmal geprüft, bevor die Frage aufgeht. „Kennzeichen am App-Symbol“ zählt wartende Pull Requests,
   fehlgeschlagene Projekte oder offene Freigaben (wartende Projekte, denen noch Freigaben fehlen, höchstens alle
   15 Minuten gelesen), oder nichts.
+  Mit „Strenger Schutz der Schlüssel“ gibt es keine Prüfung im Hintergrund: Solange die App im Hintergrund ist,
+  wird kein Schlüssel gelesen, ein Deploy wird nur bei offener App verfolgt, und „Jetzt prüfen“ antwortet mit dem
+  letzten Stand.
 - **Widgets.** „Deploy Center“ (was wartet), „Deploy Center, gefiltert“ (eine Plattform oder nur fehlgeschlagene Deploys), „Fehlgeschlagene Deploys“, „Offene Ausfälle“ und „Mac“ (wie ausgelastet der verbundene Mac ist) auf dem Home-Bildschirm; ab iOS 18 Steuerelemente
   für das Kontrollzentrum, den Sperrbildschirm und die Aktionstaste: was wartet, „Fehlgeschlagene Deploys“, „Projektstand“
   für ein Projekt deiner Wahl und „Jetzt aktualisieren“. Widgets halten keine Schlüssel. Ein wartendes Projekt im Widget hat einen Deploy-Knopf, der nur

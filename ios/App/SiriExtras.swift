@@ -78,7 +78,9 @@ struct RefreshAndAskIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<Int> & ShowsSnippetView {
         let store = PhoneStore.shared
         var fresh = false
-        if !store.demo {
+        // Runs without opening the app: with strict protection no key is read, the last state answers.
+        let closed = !store.demo && !Keychain.mayRead(inBackground: true)
+        if !store.demo && !closed {
             store.forgetKeptTokens()
             await store.refreshLink()   // started in the background, the Mac's keys are not read yet
             // Opens the app, where connecting is one step away, instead of only saying no.
@@ -93,10 +95,15 @@ struct RefreshAndAskIntent: AppIntent {
             if fresh, let before { await store.notifyChanges(from: before) }
         }
         let state = fresh ? (projects: store.projects, at: Date()) : Spoken.last()
+        if state == nil && closed {
+            throw IntentRejected(text: L("Strict protection of the keys is on: open Deploy Center to read your projects.", "Der strenge Schutz der Schlüssel ist an: Öffne Deploy Center, um deine Projekte zu lesen."))
+        }
         guard let state else { throw IntentRejected(text: L("Could not read your projects just now. Check the connection and try again.", "Die Projekte ließen sich gerade nicht lesen. Prüfe die Verbindung und versuch es noch einmal.")) }
         let hide = PhoneStore.hideNames
         var text = Spoken.waiting(state.projects, at: state.at, hideNames: hide)
-        if !store.demo && (!fresh || !store.stale.isEmpty) {
+        if closed {
+            text += L(" Strict protection is on, so nothing was read now.", " Der strenge Schutz ist an, daher wurde jetzt nichts gelesen.")
+        } else if !store.demo && (!fresh || !store.stale.isEmpty) {
             // Which host did not answer helps to place it; without one (the time ran out) the general sentence.
             let slow = ProviderKind.allCases.filter { store.stale.contains($0) }.map(\.rawValue)
             text += slow.isEmpty ? L(" Could not read everything just now.", " Gerade ließ sich nicht alles lesen.")

@@ -68,7 +68,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     /// Strict key protection on: no keyboard from another app, which could read a key as it is typed (IDEEN-74 F446).
     func application(_ application: UIApplication, shouldAllowExtensionPointIdentifier id: UIApplication.ExtensionPointIdentifier) -> Bool {
-        id != .keyboard || !UserDefaults.standard.bool(forKey: Keychain.strictKey)
+        id != .keyboard || !Keychain.strict
     }
 
     func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
@@ -196,6 +196,12 @@ enum Background {
 
     /// Asked at launch, when the app goes to the background and when Settings change: iOS keeps one.
     @MainActor static func schedule() {
+        // Strict protection: there is no background check, so none is asked for and a pending one is dropped.
+        guard Keychain.mayRead(inBackground: true) else {
+            BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: id)
+            scheduleError = nil
+            return
+        }
         let r = BGAppRefreshTaskRequest(identifier: id)
         // Sooner while a build runs, later at night and when nothing changed for hours.
         let changed = UserDefaults.standard.object(forKey: RefreshPlan.changedKey) as? Date
@@ -221,6 +227,8 @@ enum Background {
     /// iOS cancels) replaces nothing and notes nothing. Calls wait less for retries in here (HTTP.inBackground).
     @MainActor static func run() async {
         schedule()
+        // A request made before strict protection was turned on can still run.
+        guard Keychain.mayRead(inBackground: true) else { return }
         let store = PhoneStore.shared
         store.forgetKeptTokens()
         await store.refreshLink()   // a cold background launch has not read the Mac's keys yet

@@ -87,6 +87,8 @@ rollback question. **I am on call** in Settings lets production failures through
   refuse that deploy (role, organization, `deploy-center.json`, approvals); the same is checked again before the
   question opens. "App icon badge" counts waiting pull requests, failed projects or open approvals (waiting projects
   that still miss approvals, read at most every 15 minutes), or nothing.
+  With "Strict protection of the keys" there is no background check: no key is read while the app is in the
+  background, a deploy is followed only while the app is open, and "Check now" answers from the last state.
 - **Widgets.** "Deploy Center" (what waits), "Deploy Center, filtered" (one platform, or only failed deploys), "Failed deploys", "Open outages" and "Mac" (how busy the paired Mac is) on the home screen; on iOS 18 controls for Control Center, the
   lock screen and the Action button: what waits, "Failed deploys", "Project state" for one project you choose, and "Refresh now". Widgets
   hold no keys. A waiting project in the widget has a deploy button that only opens the app's question for it; the
