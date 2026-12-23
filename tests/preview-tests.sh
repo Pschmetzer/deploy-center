@@ -129,7 +129,7 @@ chmod +x "$tmp/grp/deploys"
 export GRP_LOG="$tmp/grp/log"
 echo '{"trio":["api","web","docs"]}' > "$tmp/grp/groups.json"
 gr() { : > "$GRP_LOG"; ( export SELF="$tmp/grp/deploys"; export GROUPS_FILE="$tmp/grp/groups.json"
-  window_json() { echo "${GRP_WINDOW:-{\"denied\":false\}}"; }; require_write() { :; }; "$@" ); }
+  window_json() { if [ -n "${1:-}" ] && [ "${1:-}" = "${GRP_CLOSED:-}" ]; then echo '{"denied":true,"reason":"its own"}'; else echo "${GRP_WINDOW:-{\"denied\":false\}}"; fi; }; require_write() { :; }; "$@" ); }
 out="$(GRP_FAIL='' gr groups_run trio --yes 2>&1)"; rc=$?
 expect "group run --yes: each member waited for, in order" "$(paste -sd'|' "$GRP_LOG")" "deploy api --wait|deploy web --wait|deploy docs --wait"
 expect "group run --yes: says live" "$rc $(grep -c 'Group trio is live.' <<<"$out") $(grep -c '^\[2/3\] web$' <<<"$out")" "0 1 1"
@@ -140,9 +140,11 @@ GRP_FAIL='' gr groups_run --preview trio --yes >/dev/null 2>&1
 expect "group run --preview: every member as a preview" "$(paste -sd'|' "$GRP_LOG")" "deploy api --wait --preview|deploy web --wait --preview|deploy docs --wait --preview"
 expect "group run --preview: the list marks it" "$(GRP_FAIL='' gr groups_run trio --preview 2>&1 | grep -c '^  1\. api (preview)$')" "1"
 out="$(GRP_WINDOW='{"denied":true,"reason":"Friday"}' gr groups_run trio --yes 2>&1)"; rc=$?
-expect "group run: a closed window starts nothing" "$rc $(grep -c 'deploy window says "Friday". Nothing was started.' <<<"$out") $(wc -c < "$GRP_LOG" | tr -d ' ')" "1 1 0"
+expect "group run: a closed window starts nothing" "$rc $(grep -c 'deploy window says "Friday"' <<<"$out") $(wc -c < "$GRP_LOG" | tr -d ' ')" "1 1 0"
 GRP_WINDOW='{"denied":true,"reason":"Friday"}' forced=1 gr groups_run trio --yes >/dev/null 2>&1
 expect "group run: --force goes past the window" "$(grep -c . "$GRP_LOG")" "3"
+out="$(GRP_CLOSED=web gr groups_run trio --yes 2>&1)"; rc=$?
+expect "group run: a rule for a later member starts nothing" "$rc $(grep -c 'No deploys of web now' <<<"$out") $(wc -c < "$GRP_LOG" | tr -d ' ')" "1 1 0"
 expect "group run: a preview is not asked about the window" "$(GRP_WINDOW='{"denied":true,"reason":"Friday"}' gr groups_run trio --preview --yes >/dev/null 2>&1; grep -c . "$GRP_LOG")" "3"
 expect "group run: an unknown option" "$(gr groups_run trio --fast 2>&1 >/dev/null | grep -c 'Unknown option --fast'; wc -c < "$GRP_LOG" | tr -d ' ')" $'1\n0'
 expect "group run: two names is a usage error" "$(gr groups_run trio web >/dev/null 2>&1; echo $?)" "2"
