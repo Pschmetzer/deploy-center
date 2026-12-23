@@ -7,6 +7,7 @@ MainActor.assumeIsolated {
     suite_ui_setup()
     suite_pr_inbox()
     suite_pr_session()
+    suite_inbox_backlog()
     suite_logos_reload_rollback()
     suite_build_logs_claude()
     suite_safe_deploys_providers()
