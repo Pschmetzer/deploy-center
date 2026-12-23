@@ -252,9 +252,9 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - ClaudeConnect.swift: Die Erweiterung (mcpb) installiert sich per `open`, ohne zu zeigen, ob es geklappt hat.
 - Kosten-Erklärer: Knopf „Warum teurer?“ im Kosten-Sheet.
 - CostsSheet.swift: „Gesamt inkl. sonstiger Nutzung“ ist nur eine Summe.
-- Kosten der Fehlbuilds im Kosten-Sheet. `JournalStats.costlyFailures` gibt es nur im Verlauf unter „Zahlen“; im Kosten-Sheet wäre „davon 4,20 $ für Builds, die …
-- Kosten pro Deploy-Auslöser: manuell, Regel, Auto-Deploy, Claude/MCP.
-- Budget-Ampel pro Projekt (`CostInsights.light`) erscheint nur im Kosten-Sheet.
+- [x] Kosten der Fehlbuilds im Kosten-Sheet. `JournalStats.costlyFailures` gibt es nur im Verlauf unter „Zahlen“; im Kosten-Sheet wäre „davon 4,20 $ für Builds, die … [dc-task:0550526579]
+- [rejected: das Journal speichert keinen Auslöser (nur `by` = Person); er müsste erst in Skript und App erfasst werden, sonst wäre jede Aufteilung geraten] [dc-task:0520091147] Kosten pro Deploy-Auslöser: manuell, Regel, Auto-Deploy, Claude/MCP.
+- [x] Budget-Ampel pro Projekt (`CostInsights.light`) erscheint nur im Kosten-Sheet. (jetzt auch im Projekt-Detail) [dc-task:2395579723]
 - Wochenbericht: jeden Montag eine Mitteilung oder Markdown-Datei (`CostInsights.report` plus `JournalStats.monthReport`) ohne Zutun, per Schalter, ohne Namen bei Demo.
 - Plan-Rechner: Vercel Pro enthält Guthaben. „Nach Guthaben: 4,10 $ über dem Inklusivbetrag“ statt der Rohsumme (IDEEN-6 263 nennt den Rechner nur als Vermutung, hier die …
 - Savings: Jahreshochrechnung und Monatsdiagramm der Bilanz („gespart pro Monat“); die Bilanz zeigt heute nur eine Summe seit Beginn (Savings.swift).

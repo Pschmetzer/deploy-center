@@ -29,6 +29,14 @@ enum CostInsights {
         }
     }
 
+    /// What the failed Vercel builds since `since` cost (failed × an average build), for the costs sheet.
+    /// Only projects whose price per build is known are counted; nil when nothing failed or nothing is priced.
+    static func failedBuildCost(_ list: [JournalEntry], since: Date, perBuild: (String) -> Double?) -> (count: Int, usd: Double)? {
+        let f = JournalStats.costlyFailures(list.filter { $0.at >= since }, perBuild: perBuild)
+        let usd = f.map(\.usd).reduce(0, +), n = f.map(\.failed).reduce(0, +)
+        return n > 0 && usd.isFinite && usd > 0 ? (n, usd) : nil
+    }
+
     /// The last 7 days against the 7 before: the change in percent, nil with fewer than 14 days or a
     /// previous week without cost (a percentage of nothing says nothing).
     /// With `today`, the unfinished current day is left out (it would always look like a drop).
@@ -70,6 +78,28 @@ enum CostInsights {
 extension Costs {
     /// The build costs of the 7 days, as the sheet's total shows.
     var weekTotal: Double { days.suffix(7).map(\.build).reduce(0, +) }
+}
+
+extension Store {
+    /// The budget light of a Vercel project, worked out as the costs sheet does; nil without a budget or costs.
+    func budgetLight(_ i: Item) -> (light: CostInsights.Light, budget: Double)? {
+        guard i.platform == .vercel, let b = projectBudget(i), let c = costs,
+              let p = c.projects.first(where: { $0.name == i.name }) else { return nil }
+        let month = CostForecast.month(of: p.build, costs: c, daysInMonth: CostsSheet.daysInMonth(CostsSheet.today()))
+        return CostInsights.light(month: month, budget: b).map { ($0, b) }
+    }
+}
+
+/// The traffic-light mark of a project budget: a shape of its own per state, not only a colour.
+struct BudgetLightMark: View {
+    let light: CostInsights.Light
+    let budget: Double
+    var body: some View {
+        Image(systemName: light == .green ? "checkmark.circle.fill" : (light == .yellow ? "exclamationmark.circle.fill" : "exclamationmark.triangle.fill"))
+            .foregroundStyle(light == .green ? Color.good : (light == .yellow ? Color.orange : Color.red)).imageScale(.small)
+            .help(L("Budget \(uiMoney(budget)) a month", "Budget \(uiMoney(budget)) im Monat"))
+            .accessibilityLabel(light == .green ? L("within budget", "im Budget") : (light == .yellow ? L("near the budget", "nahe am Budget") : L("over budget", "über dem Budget")))
+    }
 }
 
 struct Sparkline: View {
