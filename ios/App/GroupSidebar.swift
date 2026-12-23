@@ -1,5 +1,6 @@
 // Deploy Center for iPad — The leading column: a group picked here narrows the list beside it. It starts nothing.
 
+import Combine
 import SwiftUI
 
 struct GroupSidebar: View {

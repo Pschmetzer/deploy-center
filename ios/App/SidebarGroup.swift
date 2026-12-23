@@ -46,7 +46,7 @@ enum SidebarGroup: Hashable {
     }
 
     /// The number beside the row: what the list shows there. <away>: hidden until later (not counted, like the list).
-    func count(_ projects: [PhoneProject], pins: [String], running: Set<String>, away: Set<String>) -> Int {
+    func count(_ projects: [PhoneProject], pins: Set<String>,running: Set<String>, away: Set<String>) -> Int {
         projects.filter { !away.contains($0.key) && contains($0, pinned: pins.contains($0.key), running: running.contains($0.key)) }.count
     }
 }
