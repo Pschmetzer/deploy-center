@@ -116,4 +116,12 @@ extension View {
             if let own = UserDefaults.standard.string(forKey: "sortOrder." + new) { order.wrappedValue = own }
         }
     }
+
+    /// Each tab keeps which repo groups are folded; a tab never visited takes over the current state.
+    func collapsedPerTab(_ tab: String, _ raw: Binding<String>) -> some View {
+        onChange(of: tab) { old, new in
+            UserDefaults.standard.set(raw.wrappedValue, forKey: "collapsedRepos." + old)
+            if let own = UserDefaults.standard.string(forKey: "collapsedRepos." + new) { raw.wrappedValue = own }
+        }
+    }
 }

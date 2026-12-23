@@ -10,8 +10,8 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - [x] Zeilen mit offenem Fix-PR bekommen eine eigene Markierung in der Sortierung „Wartende zuerst“. (Status: PR, [dc-task:2581646193])
 - [rejected: die Palette führt schon die Liste „Zuletzt“ (`paletteRecent`, die acht zuletzt ausgeführten Befehle, auch Projekt-Befehle wie Log und Notiz, neueste zuerst, mit Bonus bei der Suche); eine zweite Liste wäre doppelt] „Zuletzt angesehen“-Liste in der Befehlspalette. [dc-task:1690401377]
 - [x] Hinweis, wenn die Suche nur durch einen versteckten Anbieter-Tab leer bleibt. (Status: PR, [dc-task:1155467166])
-- Zeile: Tooltip am „fehlgeschlagen“-Text mit dem Fehler in einem Satz.
-- „Alle Gruppen“-Zustand pro Anbieter-Tab getrennt merken.
+- [x] Zeile: Tooltip am „fehlgeschlagen“-Text mit dem Fehler in einem Satz. (Status: PR, [dc-task:1132021066])
+- [x] „Alle Gruppen“-Zustand pro Anbieter-Tab getrennt merken. (Status: PR, [dc-task:2194978044])
 - Store.swift – Der Projektbudget-Alarm hat einen Schlüssel pro Tag für "nahe" und "über": wer morgens "nahe" bekam, hört "über Budget" erst morgen (das Monatsbudget hat …
 - Store.swift – `checkProviders` meldet jeden `indicator != "none"`, also auch geplante Wartung oder eine kleine Störung einer fremden Komponente (E-Mail, Dashboard) als …
 - Store.swift – Einfache Toasts, die hinter einem Undo-Toast wegfallen (mehr als zwei), sind weg; nur `say()` schreibt in die Meldungen.
@@ -48,7 +48,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Snapshot.swift – `nextScheduled` liest bei jedem Snapshot (zwei Mal je Ladevorgang) `schedule.json` und prüft die launchd-Datei auf dem Main-Thread; Datei-Datum cachen.
 - Store.swift – `messages.didSet` schreibt bei jeder neuen Meldung die ganze Datei neu (30 Meldungen je Sammellauf = 30 Schreibvorgänge); entprellen.
 - Store.swift – Pro `refresh`-Zyklus und Plattform läuft `recordHistory()` und `writeSnapshot()` doppelt (je `read`); nach beiden Plattformen einmal.
-- Rund 80 rohe UserDefaults-Schlüssel als String-Literale (`"monthlyBudget"`, `"lastPlatform"`, `"staleDays"`, `"onlyChanged"` …) in Store, MainWindow, App, Notify.
+- [rejected: rund 80 Stellen in vier Dateien blind umzubauen ist ohne Swift-Compiler nicht prüfbar, und `@AppStorage` verlangt Konstanten in jeder Ansicht; als eigener Schritt mit Build planen] Rund 80 rohe UserDefaults-Schlüssel als String-Literale (`"monthlyBudget"`, `"lastPlatform"`, `"staleDays"`, `"onlyChanged"` …) in Store, MainWindow, App, Notify. [dc-task:1019233987]
 - Store.swift – `Store.key` ist ein `"cli/id"`-String, an mehreren Stellen per `split("/")` oder `hasPrefix` zerlegt (, App.swift, MainWindow `hiddenName`).
 - Snapshot.swift – `Handoff.key` baut den Schlüssel aus `platform.rawValue` ("Vercel/…"), `Store.key` aus `cli` ("vercel/…"): zwei Schlüsselformate für dasselbe Projekt.
 - Pluralregeln sind kopiert: `n == 1 ? "project waits" : "projects wait"` in Store.swift, Row.swift, MainWindow.swift, Providers.swift.

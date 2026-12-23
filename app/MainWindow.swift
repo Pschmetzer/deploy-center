@@ -768,7 +768,7 @@ struct ContentView: View {
             default: break
             }
         }
-        .onChange(of: collapsedReposRaw) { _, _ in releaseHiddenCursor() }.sortPerTab(showsAll ? "all" : currentId, $sortOrder)
+        .onChange(of: collapsedReposRaw) { _, _ in releaseHiddenCursor() }.sortPerTab(showsAll ? "all" : currentId, $sortOrder).collapsedPerTab(showsAll ? "all" : currentId, $collapsedReposRaw)
         .onChange(of: store.pendingShow, initial: true) { _, req in
             guard let req else { return }
             // Exactly this project: "app" as a plain search would also show "app-backend".
