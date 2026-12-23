@@ -89,6 +89,7 @@ expect "rebased outside the checkout: not measured, no result" "$(tail -n 1 "$DE
 expect "a text that looks like a secret is refused" "$rc:$(grep -c ghp_ "$DEPLOYS_CONFIG/worklog/example__shop.jsonl")" "1:0"
 "$D" worklog 12 add merge ok --repo example/shop >/dev/null 2>&1; expect "an unknown check is a wrong call" "$?" "2"
 "$D" worklog 12 add note --repo example/shop >/dev/null 2>&1; expect "a note needs a text" "$?" "2"
+"$D" worklog 14 add typecheck "3 errors" --repo example/shop >/dev/null 2>&1; expect "a check without ok or failed is refused, not green" "$?:$("$D" worklog 14 --repo example/shop --json | jq -r .entries)" "2:0"
 "$D" worklog '../x' --repo example/shop >/dev/null 2>&1; expect "a branch with .. is refused" "$?" "2"
 "$D" worklog 12 add tests ok --model 'a b' --repo example/shop >/dev/null 2>&1; expect "--model with a space is refused" "$?" "2"
 
