@@ -41,7 +41,7 @@ git init -q "$tmp/scanrepo"; mkdir -p "$tmp/scanrepo/__tests__" "$tmp/scanrepo/o
 i=0; while [ $i -lt 4000 ]; do : > "$tmp/scanrepo/out/generated-output-file-number-$i.txt"; i=$((i+1)); done
 o="$(cd "$tmp/scanrepo" && bash -c 'set -o pipefail; git ls-files -z --others --exclude-standard | grep -zcE "(^|/)(tests?|__tests__|spec)/" >/dev/null && echo found || echo none')"
 expect "scan: the new test is found" "$o" "found"
-has "scan: the main script counts instead of -q" "$(grep -c "exclude-standard | grep -zcE" deploys)" "1"
+has "scan: the main script reads the whole list before it filters" "$(grep -c 'local new; new=.*ls-files --others --exclude-standard' deploys)" "1"
 
 # autofix local: a project name with a space makes a branch git takes.
 fb="claude/autofix-$(printf '%s' "my web app" | tr -c 'A-Za-z0-9._-' '-')-abc1234"

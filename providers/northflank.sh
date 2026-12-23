@@ -94,7 +94,7 @@ NORTHFLANK_JQ='
 '
 
 northflank_meta() {
-  printf '{"id":"northflank","label":"Northflank","noun":"service","defaultOn":false,"keyEnv":["NORTHFLANK_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":true,"cancel":false,"rollback":false,"logs":false,"preview":false}}\n' "$NORTHFLANK_KEYCHAIN"
+  printf '{"id":"northflank","label":"Northflank","noun":"service","defaultOn":false,"keyEnv":["NORTHFLANK_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":true,"cancel":true,"rollback":false,"logs":true,"preview":false}}\n' "$NORTHFLANK_KEYCHAIN"
 }
 
 northflank_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && northflank_key >/dev/null 2>&1; }
@@ -191,9 +191,50 @@ northflank_json() {
 }
 
 northflank_off() { die "Northflank cannot turn auto-deploy off from here: change the build rules of the service in the console"; }
-northflank_cancel() { die "Northflank cannot cancel a build from here"; }
+# northflank_cancel <project/service> <build id>: abort a build that is still queued or running.
+# DELETE …/build/{id} (singular): https://northflank.com/docs/v1/api/project/services/abort-service-build
+northflank_cancel() {
+  local s="${1:-}" d="${2:-}" base m st
+  northflank_valid "$s" && northflank_slug "$d" || die "Usage: cancel <project/service> <build id>"
+  base="/projects/$(northflank_proj "$s")/services/$(northflank_svc "$s")"
+  m="$(northflank_call GET "$base/builds/$d")" || die "Northflank: could not read build $d"
+  st="$(printf '%s' "$m" | jq -r '.data.status // empty')"
+  [ -n "$st" ] || die "Northflank answered without a build for $d"
+  case "$(jq -nr --arg s "$st" "$NORTHFLANK_JQ"'$s | phase')" in
+    queued|building) ;;
+    *) die "Northflank: build $d is $st; only one that is still running can be cancelled" ;;
+  esac
+  northflank_call DELETE "$base/build/$d" >/dev/null || die "Northflank: could not cancel build $d"
+  jq -nc --arg i "$d" '{id:$i, state:"ABORTING", phase:"canceled", message:"Northflank is cancelling \($i)"}'
+}
 northflank_rollback() { die "Northflank cannot roll back from here: release an earlier build in the console"; }
-northflank_logs() { die "Northflank cannot show build logs from here: use the console or \`northflank get service logs\`"; }
+# northflank_logs <project/service> [lines] [build id]: the end of a build log (the newest build by default).
+# GET …/build-logs?buildId=: https://northflank.com/docs/v1/api/project/services/get-service-build-logs
+# The range starts when the build was created: without a start the API's own window may miss an older build.
+northflank_logs() {
+  local s="${1:-}" n="${2:-200}" d="${3:-}" base b since out
+  northflank_valid "$s" || die "Northflank: \"$s\" is not a service id (project/service)"
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || n=200
+  [ "$n" -le 1000 ] || n=1000
+  base="/projects/$(northflank_proj "$s")/services/$(northflank_svc "$s")"
+  if [ -z "$d" ]; then
+    b="$(northflank_newest_build "$s")" || die "Northflank: could not read the builds of $s"
+    d="$(printf '%s' "$b" | jq -r '.id // empty')"
+    [ -n "$d" ] || die "Northflank: $s has no builds yet"
+  else
+    northflank_slug "$d" || die "Northflank: \"$d\" is not a build id"
+    b="$(northflank_call GET "$base/builds/$d")" || die "Northflank: could not read build $d"
+    b="$(printf '%s' "$b" | jq -c '.data')"
+  fi
+  northflank_slug "$d" || die "Northflank: odd build id \"$d\""
+  since="$(printf '%s' "$b" | jq -r '.createdAt // empty | @uri')"
+  out="$(northflank_call GET "$base/build-logs?buildId=$d&queryType=range&direction=backward&lineLimit=$n${since:+&startTime=$since}")" \
+    || die "Northflank: could not read the log of build $d"
+  printf '%s' "$out" | jq -e '.data | type == "array"' >/dev/null 2>&1 || die "Northflank answered without a log"
+  [ "$(printf '%s' "$out" | jq '.data | length')" != 0 ] || echo "Northflank returned no log lines for build $d" >&2
+  # Shown oldest first. No control characters from the log reach the terminal.
+  printf '%s' "$out" | jq -r '.data | sort_by(.ts // "") | .[] | (.log // "" | tostring) | gsub("[\u0000-\u0008\u000b-\u001f\u007f]"; "")'
+}
 
 # northflank_deploy_json <project/service> [--sha S]: start a build of the service's branch.
 northflank_deploy_json() {

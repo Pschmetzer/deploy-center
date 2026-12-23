@@ -4218,16 +4218,20 @@ case "${1:-} ${2:-}" in
         render_call GET "/blueprints?limit=50" 2>/dev/null \
           | jq -c '.[].blueprint | select(.autoSync==true) | {kind:"render-blueprint", where:.name, detail:"auto-sync on"}' || true
       fi
-      if type -P gh >/dev/null 2>&1; then
-        { jq -r '.[] | select(.repo and (.type // "github") == "github") | "\(.org)/\(.repo)"' "$REPOS" 2>/dev/null
+      if type -P gh >/dev/null 2>&1 || type -P glab >/dev/null 2>&1 || [ -n "$(gitlab_token)" ]; then
+        { jq -r '.[] | select(.repo) | if (.type // "github") == "github" then "\(.org)/\(.repo)" elif .type == "gitlab" then .repo else empty end' "$REPOS" 2>/dev/null
           echo "${svcs:-[]}" | jq -r '.[] | .repo // empty | select(test("^https://github.com/")) | sub("^https://github.com/";"") | sub("\\.git$";"")'
           # The GitHub repos of every other platform that is on (Netlify, Cloudflare, Coolify, ...).
           for p in $(active_providers); do
             case "$p" in vercel|render) continue ;; esac
-            ( "${p}_json" ) 2>/dev/null | jq -r '.[]? | .repo // empty' 2>/dev/null \
-              | while IFS= read -r r; do [ "$(githost_of "$r")" = github ] && echo "$r"; done || true
+            ( "${p}_json" ) 2>/dev/null | jq -r '.[]? | .repo // empty' 2>/dev/null || true
           done
-        } | sort -u | tr '\n' '\000' | xargs_par -0 -r -P "$(parallel_limit 8)" -n 1 bash -c 'workflow_hits "$1" "$0"' "$tmp"
+        } | sort -u > "$tmp/repos.list"
+        if type -P gh >/dev/null 2>&1; then
+          while IFS= read -r r; do [ "$(githost_of "$r")" != github ] || echo "$r"; done < "$tmp/repos.list" \
+            | tr '\n' '\000' | xargs_par -0 -r -P "$(parallel_limit 8)" -n 1 bash -c 'workflow_hits "$1" "$0"' "$tmp"
+        fi
+        while IFS= read -r r; do [ "$(githost_of "$r")" != gitlab ] || gitlab_ci_hits "$r" "$tmp" </dev/null; done < "$tmp/repos.list"
         cat_all "$tmp"/*.jsonl
       fi
     } | jq -s '.'; }

@@ -14,13 +14,31 @@ workflow_hits() {
   { while IFS= read -r f; do
       [ -n "$f" ] || continue
       body="$(gh api "repos/$repo/contents/$f" --jq '.content' 2>/dev/null </dev/null)" || { bad="$f could not be read"; continue; }
-      printf '%s' "$body" | b64d 2>/dev/null | grep -vE '^[[:space:]]*#' | grep -qiE "$WORKFLOW_DEPLOY_RE" \
+      printf '%s' "$body" | b64d 2>/dev/null | grep -vE '^[[:space:]]*#' | grep -ciE "$WORKFLOW_DEPLOY_RE" >/dev/null \
         && jq -nc --arg w "$repo" --arg d "$f" '{kind:"workflow", where:$w, detail:$d}'
     done <<<"$files"
     [ -z "$bad" ] || jq -nc --arg w "$repo" --arg d "not checkable: $bad" '{kind:"unchecked", where:$w, detail:$d}'
   } > "$out/$n.jsonl" || true
 }
 par_fn workflow_hits b64d
+
+# The same for a GitLab repo (slug with its host): .gitlab-ci.yml on the default branch. Files it includes are not
+# followed. Anything that cannot be read is "not checkable", never "no hits".
+gitlab_ci_hits() {
+  local repo="$1" out="$2" n host id body bad="" meta errf
+  n="$(cache_name "$repo")"; errf="${out:?}/${n:?}.err"
+  read -r host id < <(gitlab_project "$repo")
+  { if body="$(gitlab_api "$host" "projects/$id/repository/files/.gitlab-ci.yml/raw?ref=HEAD" 2>"$errf")"; then
+      printf '%s\n' "$body" | grep -vE '^[[:space:]]*#' | grep -ciE "$WORKFLOW_DEPLOY_RE" >/dev/null \
+        && jq -nc --arg w "$repo" '{kind:"workflow", where:$w, detail:".gitlab-ci.yml"}'
+    # 404 also answers a project this token may not see: "no file" only when the project itself can be read.
+    elif grep -q 'HTTP 404' "$errf" && meta="$(gitlab_api "$host" "projects/$id" 2>/dev/null)"; then
+      bad="$(printf '%s' "$meta" | jq -r 'if (.ci_config_path // "") | IN("", ".gitlab-ci.yml") then empty else "the CI file is elsewhere (\(.ci_config_path))" end')" || bad="the project could not be read"
+    else bad=".gitlab-ci.yml could not be read"
+    fi
+    [ -z "$bad" ] || jq -nc --arg w "$repo" --arg d "not checkable: $bad" '{kind:"unchecked", where:$w, detail:$d}'
+  } > "$out/$n.jsonl" || true
+}
 
 # trig_outage <rows> <reads>: three in four reads or more failed (network down, Mac busy), not one repo.
 trig_outage() {
