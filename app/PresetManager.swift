@@ -247,8 +247,10 @@ struct PresetManagerView: View {
     private var tasks: [ScheduledTask] { status?.tasks ?? [] }
     private var presets: [TaskPreset] { stored.map { PresetRules.clean($0, blocks: blocks) } ?? PresetRules.defaults(blocks) }
     private var rows: [String] { PresetRules.filter(PresetRules.rows(tasks: tasks, known: known, query: query), by: rowFilter, tasks: tasks, presets: presets) }
-    /// The picked repos that have a task, in the order of the grid.
-    private var pickedTasks: [ScheduledTask] { rows.filter { picked.contains($0) }.compactMap { PresetRules.task(for: $0, in: tasks) } }
+    /// The ticked repos the grid shows: what every bulk action works on. A search or filter hides, it does not include.
+    private var shownPicked: [String] { rows.filter { picked.contains($0) } }
+    /// Those of them that have a task.
+    private var pickedTasks: [ScheduledTask] { shownPicked.compactMap { PresetRules.task(for: $0, in: tasks) } }
     private var sites: [(repo: String?, domain: String?)] { store.allItems.map { ($0.repo, $0.domain) } }
 
     /// Nothing goes out while the account signed in now has no routine (the tasks then say "needs-setup").
@@ -287,9 +289,9 @@ struct PresetManagerView: View {
             }
         }
         .sheet(item: $applying) { p in
-            PresetApplySheet(preset: p, plan: PresetRules.plan(p, repos: rows.filter { picked.contains($0) }), tasks: tasks, blocks: blocks) { ok in
+            PresetApplySheet(preset: p, plan: PresetRules.plan(p, repos: shownPicked), tasks: tasks, blocks: blocks) { ok in
                 applying = nil
-                let repos = rows.filter { picked.contains($0) }
+                let repos = shownPicked
                 if ok { Task { await save { PresetRules.apply(p, to: repos, in: $0) } } }
             }
         }
@@ -363,7 +365,7 @@ struct PresetManagerView: View {
                                     if n > 0 { Text("\(n)").font(.caption2.monospacedDigit()).foregroundStyle(.secondary) }
                                 }
                             }
-                                .disabled(busy || picked.isEmpty)
+                                .disabled(busy || shownPicked.isEmpty)
                                 .help(L("Apply to the ticked repos (left column). Right-click to edit.", "Auf die angehakten Repos anwenden (linke Spalte). Rechtsklick zum Bearbeiten."))
                             Button { showPrompts = p } label: { Image(systemName: "text.magnifyingglass") }
                                 .accessibilityLabel(L("Show prompts", "Prompts zeigen"))
@@ -414,13 +416,16 @@ struct PresetManagerView: View {
     /// What can be done with the ticked repos at once.
     private var bulkBar: some View {
         HStack(spacing: 10) {
-            Text(L("\(picked.count) ticked:", "\(picked.count) angehakt:")).font(.callout.weight(.semibold))
-            Button(L("Switch on", "Einschalten")) { let repos = picked; Task { await save { PresetRules.setOn(true, repos: repos, in: $0) } } }
+            let hidden = picked.count - shownPicked.count
+            Text(hidden == 0 ? L("\(picked.count) ticked:", "\(picked.count) angehakt:")
+                 : L("\(picked.count) ticked, \(hidden) hidden and left alone:", "\(picked.count) angehakt, \(hidden) ausgeblendet und außen vor:"))
+                .font(.callout.weight(.semibold))
+            Button(L("Switch on", "Einschalten")) { let repos = Set(shownPicked); Task { await save { PresetRules.setOn(true, repos: repos, in: $0) } } }
                 .disabled(busy || pickedTasks.isEmpty)
-            Button(L("Switch off", "Ausschalten")) { let repos = picked; Task { await save { PresetRules.setOn(false, repos: repos, in: $0) } } }
+            Button(L("Switch off", "Ausschalten")) { let repos = Set(shownPicked); Task { await save { PresetRules.setOn(false, repos: repos, in: $0) } } }
                 .disabled(busy || pickedTasks.isEmpty)
             Menu(L("Model", "Modell")) {
-                ForEach(TasksSettings.models, id: \.self) { m in Button(m) { let repos = picked; Task { await save { PresetRules.setModel(m, repos: repos, in: $0) } } } }
+                ForEach(TasksSettings.models, id: \.self) { m in Button(m) { let repos = Set(shownPicked); Task { await save { PresetRules.setModel(m, repos: repos, in: $0) } } } }
             }
             .fixedSize().disabled(busy || pickedTasks.isEmpty)
             Button(L("Send now …", "Jetzt senden …")) { sendMany = true }
