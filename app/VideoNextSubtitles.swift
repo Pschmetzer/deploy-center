@@ -10,11 +10,6 @@ import SwiftUI
     @Published var wish: Wish?
 }
 
-extension ShownLine {
-    /// The id of this line's row in the speech panel.
-    var row: String { "\(key)|\(text)|\(start)|\(end)" }
-}
-
 enum SubtitleDrag {
     enum Part { case body, start, end }
     /// New start and end of a line dragged by `dx` seconds. It stays within the clips that say it, `from` to `to`.
@@ -69,7 +64,7 @@ struct SubtitleTimelineRow: View {
 
     private func go(_ s: ShownLine) {
         p.player.pause(); p.clock.scrub(to: s.start)
-        SubtitleJump.shared.wish = .init(project: ObjectIdentifier(p), row: s.row)
+        SubtitleJump.shared.wish = .init(project: ObjectIdentifier(p), row: s.key)
     }
 
     private func edge(_ s: ShownLine, _ part: SubtitleDrag.Part, _ width: Double) -> some View {

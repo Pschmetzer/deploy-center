@@ -34,7 +34,7 @@ disk_xcode_old_kb() {
   r="$(disk_du "${DEPLOYS_DISK_TIMEOUT:-120}" "${paths[@]}")"; echo "${r% *}"
 }
 
-disk_docker_up() { local d="${DEPLOYS_DOCKER_BIN:-docker}"; command -v "$d" >/dev/null 2>&1 && perl -e 'alarm shift; exec @ARGV' 15 "$d" info >/dev/null 2>&1; }
+disk_docker_up() { local d="${DEPLOYS_DOCKER_BIN:-docker}"; command -v "$d" >/dev/null 2>&1 && disk_limit 15 "$d" info >/dev/null 2>&1; }
 
 disk_sim_test_dir() { printf '%s' "$HOME/Library/Developer/XCTestDevices"; }
 disk_sim_test_kb() { local d; d="$(disk_sim_test_dir)"; if [ -d "$d" ]; then disk_kb "$d"; else echo 0; fi; }
@@ -76,8 +76,8 @@ disk_clear_more_list() {
       # What `volume prune -f` removes (Docker 23 and later): unused anonymous volumes, named ones stay. Each with its
       # size from `system df -v` (0 when Docker does not say); the reclaimable total there counts named ones too.
       local d="${DEPLOYS_DOCKER_BIN:-docker}" sizes v s
-      sizes="$(perl -e 'alarm shift; exec @ARGV' 60 "$d" system df -v --format '{{json .}}' 2>/dev/null | jq -r '.Volumes[]? | "\(.Name)\t\(.Size // "0B")"' 2>/dev/null || true)"
-      perl -e 'alarm shift; exec @ARGV' 60 "$d" volume ls -q --filter dangling=true --filter label=com.docker.volume.anonymous 2>/dev/null \
+      sizes="$(disk_limit 60 "$d" system df -v --format '{{json .}}' 2>/dev/null | jq -r '.Volumes[]? | "\(.Name)\t\(.Size // "0B")"' 2>/dev/null || true)"
+      disk_limit 60 "$d" volume ls -q --filter dangling=true --filter label=com.docker.volume.anonymous 2>/dev/null \
         | while IFS= read -r v; do
             [ -n "$v" ] || continue
             s="$(printf '%s\n' "$sizes" | awk -F'\t' -v n="$v" '$1 == n { print $2; exit }')"

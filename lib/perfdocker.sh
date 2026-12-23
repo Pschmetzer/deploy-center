@@ -12,10 +12,13 @@
 # A stack counts as active while a TCP connection to one of its ports is open, its CPU is over 1 %, or a Claude Code
 # session works in its compose folder. Stacks in "docker":{"always":[...]} are never stopped.
 
-# A hung Docker daemon must not block the perf tick.
+# A hung Docker daemon must not block the perf tick. perl waits and kills: docker is a Go program, which ignores the SIGALRM
+# of `alarm` and `exec`.
 perfdocker_to() {  # perfdocker_to <seconds> <command…>: a shell function of that name (the tests' fake docker) runs as it is
   local t="$1"; shift
-  if [ "$(type -t "$1")" = function ]; then "$@"; else perl -e 'alarm shift; exec @ARGV' "$t" "$@"; fi
+  if [ "$(type -t "$1")" = function ]; then "$@"; else perl -e 'my $t = shift; my $p = fork(); defined $p or exit 127; if (!$p) { exec { $ARGV[0] } @ARGV; exit 127 }
+    $SIG{ALRM} = sub { kill "KILL", $p; exit 124 }; $SIG{$_} = sub { kill "TERM", $p; exit 143 } for qw(TERM HUP INT);
+    alarm $t; waitpid $p, 0; exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' "$t" "$@"; fi
 }
 perfdocker_have() { [ -n "${DEPLOYS_PERF_FIXTURE:-}" ] || { command -v docker >/dev/null 2>&1 && perfdocker_to 20 docker ps -q >/dev/null 2>&1; }; }
 
