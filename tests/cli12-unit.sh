@@ -478,7 +478,7 @@ expect "ck_osv: another exit code is an error" "$(CKQ='[.status,.error]' ckr '' 
 expect "ck_osv: output that is not JSON is an error" "$(CKQ='[.status,.error]' ckr 'Scanning…' 0 ck_osv)" '["error","osv-scanner: unreadable output"]'
 gl='[{"RuleID":"generic-api-key","File":"a.env","StartLine":3,"Commit":"abcdef0123","Secret":"REDACTED"},{"RuleID":"generic-api-key","File":"a.env","StartLine":3,"Commit":"abcdef0123","Secret":"REDACTED"}]'
 : > "$CK_ARGS"
-expect "ck_gitleaks: exit 2 is found, the same finding once, no secret field" "$(CKQ='[.status,.count,.items[0]]' ckr "$gl" 2 ck_gitleaks)" '["found",1,{"rule":"generic-api-key","file":"a.env","line":3,"commit":"abcdef0"}]'
+expect "ck_gitleaks: exit 2 is found, the same finding once, a keyed hash and no secret field" "$(CKQ='[.status,.count,(.items[0]|del(.key)),(.items[0].key|test("^[0-9a-f]{16}$"))]' ckr "$gl" 2 ck_gitleaks)" '["found",1,{"rule":"generic-api-key","file":"a.env","line":3,"commit":"abcdef0","inHead":true},true]'
 expect "ck_gitleaks: asked to redact" "$(grep -c -- '--redact' "$CK_ARGS")" "1"
 expect "ck_gitleaks: exit 0 with no output is clean" "$(CKQ='[.status,.count]' ckr '' 0 ck_gitleaks)" '["clean",0]'
 expect "ck_gitleaks: exit 1 is an error" "$(CKQ='[.status,.error]' ckr '' 1 ck_gitleaks)" '["error","gitleaks exited 1"]'

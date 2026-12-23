@@ -102,3 +102,16 @@ x_claude_main() {
     cleanup) jq -r 'if (.entries | length) == 0 then "Nothing to archive" else (.entries[] | "  \(.action)  \(.session)  \(.title)") end' <<<"$out" ;;
   esac
 }
+
+# For `deploys ai` (ai_project, ai_run): a failed comparison is said, as diff and notes say it.
+ai_incomplete() {  # ai_incomplete <details JSON>
+  local cerr; cerr="$(jq -r '.compareError // empty' <<<"$1")"
+  [ -z "$cerr" ] || echo "The changes could not be compared, so what follows is incomplete: $cerr" >&2
+}
+# ai_waiting <project>: ai_project, for notes and ship. They judge the waiting commits: a failed comparison that left
+# none is not "nothing waiting", so nobody is asked.
+ai_waiting() {
+  local j; j="$(ai_project "$1")" || return 1
+  ! jq -e '.d.compareError and ((.d.commits | length) == 0)' >/dev/null <<<"$j" || die "The changes could not be compared: nothing was asked (no tokens used)"
+  printf '%s\n' "$j"
+}

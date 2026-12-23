@@ -67,6 +67,18 @@ sha256_stdin() {
   elif command -v shasum >/dev/null 2>&1; then shasum -a 256 | cut -d' ' -f1; fi
 }
 
+# journal_own_start <platform> <name> <fn> [<args>]: `<p> deploy` in a provider's own wording (vercel, render, hook),
+# journaled like every start. Not captured, so --wait keeps printing as it goes. Returns the start's exit code.
+journal_own_start() {
+  local p="$1" name="$2" rc=0; shift 2
+  set +e; ( set -e; "$@" ); rc=$?; set -e
+  shift
+  if [ "$rc" = 0 ]; then journal_cli "$p" "$name" other "Started from the terminal"
+  elif [[ " $* " == *" --wait "* ]]; then journal_cli "$p" "$name" failed "deploy --wait failed (exit $rc): the start or the build"
+  else journal_start_failed "$p" "$name" "deploy: the start failed" || true; fi
+  return "$rc"
+}
+
 # A start refused by start_lock ("<name> is being started already (try again in N s)") is no failed build: the start
 # that holds the lock is under way. start_lock leaves a mark for this process; the callers journal such a start as
 # "skipped", not "failed", so it does not count in `deploys failing`, the digest or autofix.

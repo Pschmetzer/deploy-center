@@ -50,7 +50,7 @@ expect "a Mac without a speed limit says null" "$(sense $((now + 9060)) | jq -c 
 
 # --- the agent, and the sizes once a day ---
 cp tests/fixtures/perf-sense/* "$fx/"
-echo '{"time":1,"caches":[{"path":"~/.npm/_cacache","mb":900}]}' > "$P/caches.json"
+echo "{\"time\":$now,\"caches\":[{\"path\":\"~/.npm/_cacache\",\"mb\":900}]}" > "$P/caches.json"
 printf '2027-01-14 51200.5\n2027-01-15 7\n' > "$P/sense-written"
 DEPLOYS_PERF_NOW=$now DEPLOYS_NOW=$now bash ./deploys perf tick
 expect "the agent's line has the sensors" "$(tail -n 1 "$P/history.jsonl" | jq -c '[.lvl, .cu, .gpu]')" '["green",31,18]'

@@ -233,6 +233,38 @@ Je Repo: `deploys build-cache on <owner/repo>` (oder `--all` für die Repos der 
 - **In Cloud-Sessions**: `deploys build-cache cloud` listet, was in der Umgebung zu setzen ist: `TURBO_TEAM` (und `TURBO_API`) als Variablen, `TURBO_TOKEN` nur als Platzhalter, und das echte Token als Netzwerk-Secret für den Host des Caches (`api.vercel.com`), das der Proxy in die Anfragen setzt. Die nächtlichen Volltests (`deploys nightly-tests`) nutzen ihn, wenn das gesetzt ist.
 - **Das Token** liegt im Schlüsselbund (Dienst `deploy-center-build-cache`) oder in `DEPLOYS_BUILD_CACHE_TOKEN`; es wird nie ausgegeben, nie ins Repo geschrieben, nie ins Journal. `deploys build-cache env <owner/repo>` gibt die Variablen ohne es aus.
 
+## Warnungen, bevor es eng wird
+
+```bash
+deploys perf warn                     # was jetzt gilt; eine Schätzung heißt auch so
+deploys perf warn quiet 22-7          # keine Meldung von 22:00 bis 6:59 (off: immer)
+deploys perf warn off                 # keine Meldungen (on ist der Standard)
+deploys perf warn red-message on      # nach 15 Minuten Rot eine Nachricht über `deploys notify` (ab Werk aus)
+```
+
+Der Perf-Agent sieht sich seine eigenen Minutenzeilen an und meldet mit der Ursache:
+
+| Schlüssel | Wann |
+| --- | --- |
+| `red-soon` | Schätzung: eine Gerade durch die letzten 10 Minuten von Last oder freiem Speicher erreicht die rote Grenze in höchstens 15 Minuten |
+| `throttle-soon` | Schätzung: die CPU wird pro Minute über 2 °C wärmer und hat 65 °C oder mehr (braucht die Temperatur der App) |
+| `throttled` | macOS bremst die CPU, oder ihr Wärmezustand ist ernst |
+| `disk-full` | Schätzung von `deploys disk history`, 14 Tage oder weniger; die Meldung selbst kommt von `deploys disk` (unter 7 Tagen) |
+| `unusual` | Last oder Swap sind mehr als doppelt so hoch wie sonst an diesem Wochentag um diese Zeit (Median aus mindestens 3 Wochen in `hourly.jsonl`) |
+| `leak` | ein Prozess, der 60 Minuten lang nur wuchs, um 300 MB und ein Fünftel: Name, Alter, MB pro Stunde |
+| `restart` | 4 Stunden lang Swap über `maxSwapUsedMB`: ein Neustart leert ihn |
+| `free` | 10 Minuten grün nach einer Stunde, in der meist viel los war: gute Zeit für die vollen Tests |
+| `agent-gap` | der Agent lief 15 Minuten oder länger nicht, obwohl der Mac wach war |
+
+Eine Meldung kommt, wenn eine Warnung anfängt, nicht solange sie dauert. Was in derselben Minute anfängt, ist eine Meldung, und
+dieselbe Ursache wird höchstens alle 30 Minuten gemeldet. In den Ruhezeiten (`DEPLOYS_CONTROL_QUIET`, wenn nichts eingestellt ist)
+kommt nichts; was dann noch gilt, wird danach gemeldet. Steht der Agent selbst still, sagen es `deploys perf status` und
+`deploys perf warn` mit dem Befehl, der ihn startet. Warnungen sind Hinweise: Nichts wird beendet, angehalten oder verschoben, und
+keine Grenze wird geändert.
+
+`"warn"` in perf.json: `enabled`, `quiet`, `everyMin` (30), `redMessage`, `redAfterMin` (15) und `off`, eine Liste der Schlüssel, die
+du nicht willst (`["free", "unusual"]`).
+
 ## Einstellungen
 
 `~/.config/deploys/perf.json`, jeder Schlüssel ist optional:
@@ -251,7 +283,8 @@ Je Repo: `deploys build-cache on <owner/repo>` (oder `--all` für die Repos der 
   "pauseChecks": { "enabled": false, "maxMin": 10 },
   "quitApps": { "enabled": false, "apps": [], "idleMin": 30, "helpers": false },
   "docker": { "autoStop": false, "always": [], "idleMin": 120, "idleMinYellow": 60, "idleMinRed": 30 },
-  "maintenance": { "enabled": true, "everyDays": 7, "dockerImageDays": 30, "claudeDays": 30 }
+  "maintenance": { "enabled": true, "everyDays": 7, "dockerImageDays": 30, "claudeDays": 30 },
+  "warn": { "enabled": true, "everyMin": 30, "redMessage": false, "redAfterMin": 15, "off": [] }
 }
 ```
 

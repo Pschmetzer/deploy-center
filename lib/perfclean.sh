@@ -282,7 +282,6 @@ perf_tick_main() {
   mkdir -p "$PERF_DIR"; echo "$snap" > "$PERF_DIR/status.json.$$" && mv -f "$PERF_DIR/status.json.$$" "$PERF_DIR/status.json"
   lvl="$(jq -r .level <<<"$snap")"
   ! declare -F perfstore_tick >/dev/null || perfstore_tick "$snap" || true   # hourly.jsonl, daily.jsonl
-  ! declare -F perfsense_tick >/dev/null || perfsense_tick "$snap" || true   # lib/x-perf-sense.sh: sizes once a day
   # A gap (restart, the agent paused): "red since" from before says nothing about now.
   local seen; seen="$(cat "$PERF_DIR/last-tick" 2>/dev/null || true)"; echo "$now" > "$PERF_DIR/last-tick"
   [[ "$seen" =~ ^[0-9]+$ ]] && [ $(( now - seen )) -le 600 ] || rm -f "$PERF_DIR/red-since"
@@ -316,6 +315,7 @@ perf_tick_main() {
   ! declare -F cp_auto_tick >/dev/null || cp_auto_tick || true   # lib/claudeprofiles.sh
   ! declare -F memhog_tick >/dev/null || memhog_tick || true   # lib/x-memhog.sh: one notification per memory hog
   ! declare -F perfuse_tick >/dev/null || perfuse_tick "$snap" || true   # lib/x-perf-usage.sh: CPU time per session, check runs, causes
+  ! declare -F perfwarn_tick >/dev/null || perfwarn_tick "$snap" || true   # lib/x-perf-warn.sh: what is about to go wrong
   ! declare -F cpuhog_tick >/dev/null || cpuhog_tick || true   # lib/x-cpuhog.sh: a core busy for long
   ! declare -F clean_tick >/dev/null || clean_tick "$lvl" || true
   ! declare -F perf_maint_tick >/dev/null || perf_maint_tick || true   # lib/perfmaint.sh: weekly upkeep, lowest priority
@@ -328,6 +328,7 @@ perf_tick_main() {
     echo "$now" > "$PERF_DIR/last-clean"
     if [ "$(jq -r .clean <<<"$conf")" = true ]; then json=0 perf_clean_main --yes --quiet; else json=0 perf_clean_main --dry-run --quiet; fi
   fi
+  ! declare -F perfsense_tick >/dev/null || perfsense_tick "$snap" || true   # lib/x-perf-sense.sh: sizes once a day
   ! declare -F perfstore_fast >/dev/null || perfstore_fast "$(jq -r 'if .level == "green" then .levelRaw // .level else .level end' <<<"$snap")" || true   # every 5 s while the Mac is busy: last, it fills the minute
   ! declare -F perfsense_cost >/dev/null || perfsense_cost || true
   return 0

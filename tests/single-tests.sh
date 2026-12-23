@@ -32,6 +32,10 @@ kill "$holder" 2>/dev/null
 out="$(bash "$ROOT/deploys" idle-archive --yes --bogus 2>&1)"; rc=$?
 case "$rc:$out" in 2:*Usage*) ok "a dead holder is taken over; the exit code is the run's" ;; *) bad "takeover: rc $rc, $out" ;; esac
 
+# As launchd starts it (DEPLOYS_LOG_ROTATE): the time limit for scheduled jobs must not start it again into its own lock.
+out="$(DEPLOYS_LOG_ROTATE=1 bash "$ROOT/deploys" idle-archive --yes --bogus 2>&1)"; rc=$?
+case "$rc:$out" in 2:*Usage*) ok "a scheduled run does not skip itself" ;; *) bad "scheduled run: rc $rc, $out" ;; esac
+
 # A run over its time is ended with its whole tree.
 printf '#!/bin/bash\nsleep 30\n' > "$T/slow"; chmod +x "$T/slow"
 start=$(date +%s)
