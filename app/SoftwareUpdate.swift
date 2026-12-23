@@ -6,6 +6,9 @@
 import Foundation
 import Combine
 import Sparkle
+#if SWIFT_PACKAGE   // as in App.swift
+@testable import DeployCenterCore
+#endif
 
 @MainActor
 final class SoftwareUpdate: NSObject, ObservableObject, SPUUpdaterDelegate {
