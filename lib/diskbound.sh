@@ -93,13 +93,18 @@ export DISK_KB_JQ='def kbof: if . == "?" then {kb:0, sizeUnknown:true} else {kb:
 # disk_run_limited [--detach] <deploys args...>: runs `deploys <args>` in a session of its own for at most
 # DEPLOYS_BG_MAX_SECS seconds (6 hours), then ends it and everything it started (TERM, so it gives back its locks; what is
 # left 10 seconds later KILL) with exit 124. A TERM to the waiting process is passed on the same way. --detach: the waiting
-# process leaves this one's group too (launchd ends the rest of a job's group with the job).
+# process leaves this one's group too (launchd ends the rest of a job's group with the job). --own: the same at the usual
+# priority (a run that waits for Claude). --max <seconds>: the default for a longer kind of run. --exec: in place of this shell,
+# so a TERM from launchd reaches the run and not only the shell that waits for it.
 disk_run_limited() {
-  local d=0 pre=(nice -n 19) t; t="$(disk_secs "${DEPLOYS_BG_MAX_SECS:-}" 21600)"
+  local d=0 pre=(nice -n 19) t max=21600 own="" ex=""
+  while :; do case "${1:-}" in --own) own=1; shift ;; --exec) ex="exec"; shift ;; --max) max="$2"; shift 2 ;; *) break ;; esac; done
+  t="$(disk_secs "${DEPLOYS_BG_MAX_SECS:-}" "$max")"
   # The lowest priority: background QoS on macOS (efficiency cores, throttled disk), else nice 19.
   if [ "${1:-}" = --detach ]; then d=1; shift; if command -v taskpolicy >/dev/null 2>&1; then pre=(taskpolicy -b); fi; else pre=(env); fi
-  command -v perl >/dev/null 2>&1 || { DEPLOYS_BG_LIMITED=1 "${pre[@]}" /bin/bash "${SELF:?}" "$@"; return; }
-  DEPLOYS_BG_LIMITED=1 perl -MPOSIX -e '
+  [ -z "$own" ] || d=1
+  command -v perl >/dev/null 2>&1 || { DEPLOYS_BG_LIMITED=1 $ex "${pre[@]}" /bin/bash "${SELF:?}" "$@"; return; }
+  DEPLOYS_BG_LIMITED=1 $ex perl -MPOSIX -e '
     my ($d, $t, $what) = splice @ARGV, 0, 3; POSIX::setsid() if $d; my $pid = fork(); defined $pid or die "fork: $!\n";
     if (!$pid) { POSIX::setsid(); exec { $ARGV[0] } @ARGV; print STDERR "$ARGV[0]: $!\n"; POSIX::_exit(127) }
     $0 = "deploy-center time limit";
@@ -113,6 +118,14 @@ disk_run_limited() {
 }
 # disk_detach <log> <deploys args>...: the same in the background, its output into <log>.
 disk_detach() { local log="$1"; shift; disk_run_limited --detach "$@" </dev/null >> "$log" 2>&1 & }
+# job_limited <deploys args...>: a run a scheduled job started (job_on sets DEPLOYS_LOG_ROTATE) goes on under a limit of 12
+# hours. launchd starts no second run while one hangs, so without it one hanging run ended the schedule for good. The night
+# queue has a limit per command and an end of its window.
+job_limited() {
+  [ "${DEPLOYS_LOG_ROTATE:-}" = 1 ] && [ -z "${DEPLOYS_BG_LIMITED:-}" ] && [ -n "${SELF:-}" ] || return 0
+  case "${1:-}" in ''|night-queue) return 0 ;; esac
+  disk_run_limited --exec --max 43200 "$@"
+}
 # disk_pid_runs <pid file>: whether the scan that wrote it still runs. One older than the longest run does not count: after a
 # restart the number can be another program's.
 disk_pid_runs() {

@@ -353,7 +353,19 @@ seconds the disk commands give one folder check (default 20): a folder that cann
 seconds the disk commands give one size (60) and the list of open files (30): a size not measured in time is shown as unknown (?; in JSON "kb": 0 with "sizeUnknown": true), and without the list of open files nothing is deleted that needs it
 .TP
 .B DEPLOYS_BG_MAX_SECS
-seconds a run in the background may take (default 21600, 6 hours): then it and everything it started is ended
+seconds a run in the background may take (default 21600, 6 hours; scheduled jobs and codex fix\-all 43200): then it and everything it started is ended
+.TP
+.B DEPLOYS_GIT_NET_SECS
+seconds one git fetch, push or ls\-remote may take in prs, repos, scan, autofix and the like (default 900; 0 no limit)
+.TP
+.B DEPLOYS_GIT_CLONE_SECS
+the same for a clone (default 14400, 4 hours)
+.TP
+.B DEPLOYS_CODEX_WAIT
+seconds codex fix\-all waits for a running bug scan (default 7200)
+.TP
+.B DEPLOYS_QUEUE_WAIT
+seconds a session that was ended waits for its place in the archive queue (default 30)
 .TP
 .B DEPLOYS_GIT_FETCH_SECS
 seconds deploys clean waits for one git fetch (default 120)
@@ -662,7 +674,7 @@ the older name of DEPLOYS_CLI_TIMEOUT, used where that is not set
 size past which a job log is renamed to .1 (default 1 MB); runs from launchd rotate by themselves, others with DEPLOYS_LOG_ROTATE=1
 .TP
 .B DEPLOYS_CLI_TIMEOUT
-seconds a gh api or vercel api call may take (default 90; 0 no limit; glab api follows DEPLOYS_GITLAB_TIMEOUT). The Vercel CLI asks DEPLOYS_VERCEL_TIMEOUT first (default 60), then this one
+seconds a gh api or vercel api call may take (default 90; 0 no limit; three times that for gh pr create, merge and the like; glab api follows DEPLOYS_GITLAB_TIMEOUT). The Vercel CLI asks DEPLOYS_VERCEL_TIMEOUT first (default 60), then this one
 .TP
 .B DEPLOYS_PROVIDER_TIMEOUT
 seconds one provider may take to list its projects for changed, plan and the app (default 600; 0 no limit); after that it is named as unreadable and the others still count

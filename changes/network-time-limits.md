@@ -1,0 +1,2 @@
+- Background jobs no longer hang when the network drops: every git fetch, push and clone and every `gh pr create` or `merge` has a time limit (`DEPLOYS_GIT_NET_SECS`, `DEPLOYS_GIT_CLONE_SECS`), and a scheduled job ends after 12 hours at the latest with everything it started, so the next one can run.
+- `deploys prs`: when GitHub does not answer which commit the base branch is at, the next pull request of a checked group waits for the next pass instead of being merged. A merge whose answer got lost is looked up before it counts as failed.

@@ -78,7 +78,8 @@ repos_list() {  # one absolute repo path per line
 
 declare -F job_lock >/dev/null || . "${BASH_SOURCE[0]%/*}/x-joblock.sh"
 
-repos_git() { git -c core.hooksPath=/dev/null -c advice.detachedHead=false "$@"; }
+declare -F git_net >/dev/null || . "${BASH_SOURCE[0]%/*}/netbound.sh"   # git with a time limit for fetch, push, clone
+repos_git() { git_net -c core.hooksPath=/dev/null -c advice.detachedHead=false "$@"; }
 
 # A merge, rebase, cherry-pick, revert or bisect is running in this checkout.
 repos_busy() {  # repos_busy <work tree>
