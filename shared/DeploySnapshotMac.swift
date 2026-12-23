@@ -35,7 +35,7 @@ extension DeploySnapshot {
             switch levelNow(now) { case "green"?: "circle.fill"; case "yellow"?: "triangle.fill"; case "red"?: "square.fill"; default: "circle" }
         }
         /// "Mac is red", "Mac not heard from".
-        func title(_ w: Words, now: Date) -> String {
+        func levelText(_ w: Words, now: Date) -> String {
             switch levelNow(now) {
             case "green"?: w("Mac is green", "Mac ist grün")
             case "yellow"?: w("Mac is yellow", "Mac ist gelb")
@@ -50,7 +50,7 @@ extension DeploySnapshot {
         }
         /// "Mac is red, 4 checks waiting"
         func line(_ w: Words, now: Date) -> String {
-            title(w, now: now) + (waiting(w, now: now).map { ", " + $0 } ?? "")
+            levelText(w, now: now) + (waiting(w, now: now).map { ", " + $0 } ?? "")
         }
         /// "5 min ago", "2 h ago"; nil without a time.
         func age(_ w: Words, now: Date) -> String? {

@@ -43,7 +43,7 @@ import Foundation
     expect("mac widget: a small move is held", calm { $0.loadPerCore = 0.9; $0.celsius = 60 }, true)
     expect("mac widget: 0.3 per core counts", calm { $0.loadPerCore = 1.0 }, false)
     expect("mac widget: 3 degrees count", calm { $0.celsius = 61 }, false)
-    expect("mac widget: another free memory brings all values", calm { $0.freeGB = 21; $0.loadPerCore = 0.8 }, false)
+    expect("mac widget: another free memory brings all values", calm { $0 = Mac(level: "green", freeGB: 21, loadPerCore: 0.8, celsius: 58) }, false)
     expect("mac widget: a sensor that is gone is shown as gone", calm { $0.celsius = nil }, false)
     expect("mac widget: the first reading as it is", MacLoadHistory.calmed(last, last: nil) == last, true)
     expect("mac widget: no reading stays none", MacLoadHistory.calmed(nil, last: last) == nil, true)

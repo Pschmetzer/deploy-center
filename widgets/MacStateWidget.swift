@@ -74,7 +74,7 @@ struct MacStateWidgetView: View {
             .accessibilityElement(children: .ignore).accessibilityLabel(spoken(m))
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 1) {
-                Label(m.title(w, now: entry.date), systemImage: m.symbol(entry.date)).font(.headline).widgetAccentable()
+                Label(m.levelText(w, now: entry.date), systemImage: m.symbol(entry.date)).font(.headline).widgetAccentable()
                 if let t = m.waiting(w, now: entry.date) { Text(t) }
                 if let a = m.age(w, now: entry.date) { Text(a).foregroundStyle(.secondary) }
             }
@@ -92,7 +92,7 @@ struct MacStateWidgetView: View {
                 .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
                 Image(systemName: m.symbol(entry.date)).font(.largeTitle).foregroundStyle(tint(m)).widgetAccentable()
-                Text(m.title(w, now: entry.date)).font(.headline).lineLimit(2).minimumScaleFactor(0.7)
+                Text(m.levelText(w, now: entry.date)).font(.headline).lineLimit(2).minimumScaleFactor(0.7)
                 if let t = m.waiting(w, now: entry.date) { Text(t).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7) }
                 if let a = m.age(w, now: entry.date) { Text(a).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
             }
