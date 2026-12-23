@@ -123,6 +123,9 @@ struct VideoFilesMenu: View {
 
     var body: some View {
         Menu(L("Files", "Dateien")) {
+            Button(L("Reload", "Neu laden")) { p.reload() }
+            Button(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([p.url]) }
+            Divider()
             Button(L("Find missing files …", "Fehlende Dateien suchen …")) { p.findMissing() }.disabled(p.missing.isEmpty)
             Button(L("Earlier versions …", "Frühere Stände …")) { sheet = .versions }
             Button(L("Unused clips …", "Ungenutzte Clips …")) { sheet = .unused }.disabled(!p.readable)

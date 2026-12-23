@@ -44,7 +44,7 @@ struct SpeechPanel: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .toolbar { Button(L("Speech", "Sprache")) { open.toggle() }.help(L("Subtitles from what is said in the cut", "Untertitel aus dem, was im Schnitt gesagt wird")) }
+            .toolbar { Button(L("Subtitles", "Untertitel")) { open.toggle() }.help(L("Subtitles from what is said in the cut", "Untertitel aus dem, was im Schnitt gesagt wird")) }
             .onReceive(SubtitleJump.shared.$wish) { if $0?.project == ObjectIdentifier(p) { open = true } }
             .inspector(isPresented: $open) { SpeechPanelView(p: p, job: job).inspectorColumnWidth(min: 260, ideal: 320, max: 460) }
     }
