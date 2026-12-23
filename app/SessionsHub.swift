@@ -22,7 +22,7 @@ struct HubSession: Identifiable, Equatable {
     var prs = 0
     var started: Double = 0
     var isCloud: Bool { cloudURL != nil }
-    var project: String { URL(fileURLWithPath: folder).lastPathComponent }
+    var project: String { folder.isEmpty ? "" : DesktopSessionsText.project(folder) }
 }
 
 /// What the form asks for; everything `claude` gets is built from it.

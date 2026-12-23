@@ -9,7 +9,8 @@ enum SessionLinks {
     /// The sessions on this Mac that sit in the project's repo folder (or one named like the project), still running.
     static func here(_ sessions: [ControlSession], repo: String?, name: String) -> [ControlSession] {
         let names = Set([short(repo), name.lowercased()].compactMap { $0 })
-        return sessions.filter { $0.live && names.contains($0.folder.lowercased()) }
+        // By the path, so a worktree (`…/shop/.claude/worktrees/x`) counts for its project.
+        return sessions.filter { $0.live && names.contains(DesktopSessionsText.project($0.cwd).lowercased()) }
     }
 
     /// For a merged pull request: true live, false still waiting in one of the repo's projects, nil without such a project.
