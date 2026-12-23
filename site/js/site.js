@@ -84,8 +84,12 @@
       if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallback(text)); });
       else done(fallback(text));
     });
-    pre.style.position = 'relative';
-    pre.appendChild(b);
+    // beside the code, not inside it: selecting the code by hand and reading it aloud leave "Copy" out
+    var wrap = document.createElement('div');
+    wrap.className = 'copywrap';
+    pre.parentNode.insertBefore(wrap, pre);
+    wrap.appendChild(pre);
+    wrap.appendChild(b);
   });
 })();
 

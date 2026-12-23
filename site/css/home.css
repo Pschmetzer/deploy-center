@@ -59,6 +59,8 @@ h1 .strike::after{content:"";position:absolute;left:-2%;right:-2%;top:55%;height
 .small{font-size:13px;color:var(--muted);margin:10px 0 0}
 /* install tabs */
 .install{display:inline-block;margin-top:16px;max-width:100%;text-align:left}
+.onphone{display:none;font-size:14px;margin:12px 0 0}
+@media (max-width:700px){.onphone{display:block}}
 .tabs{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin-bottom:5px}
 .tabs button{all:unset;cursor:pointer;min-height:24px;box-sizing:border-box;font-size:12px;color:var(--muted);padding:7px 11px;border-radius:7px;border:1px solid transparent}
 .tabs button:focus-visible{outline:2px solid var(--accent)}

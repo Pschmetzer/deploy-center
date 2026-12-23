@@ -48,5 +48,6 @@ func suite_session_logins() {
            "1970-01-12T13:46:40Z\tshop.example.com\tpage: ok\tTask\n1970-01-12T13:46:40Z\tshop.example.com\tclick: ok\tTask\n")
     expect("automatic: log is private", (try? FileManager.default.attributesOfItem(atPath: log.path))?[.posixPermissions] as? Int, 0o600)
     try? FileManager.default.removeItem(at: log.deletingLastPathComponent())
+    expect("session state: signed in without a cookie", SessionAccess.state(host: "shop.example.com", cookies: [], seenBefore: true, inStorage: true, now: now), "connected")
     expect("automatic: the script never reads a password", AutoLogins.submit.contains("pw[0].value"), false)
 }
