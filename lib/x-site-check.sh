@@ -70,8 +70,8 @@ site_check_print() {
     "  Accessibility   " + (if .a11y == null then "could not run (deploys access-check)" else
         (if .a11y.problems == 0 then "links, buttons and form fields have names, zoom works" else "\(.a11y.problems) to fix: \([.a11y.sites[] | select((.problems | length) > 0) | .project] | join(", "))" end) end),
     (if .problems > 0 then "Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-content, cookie-check, cache-check, compress-check, meta-check, tls-check, notfound-check, security-txt, image-check, sitemap-check, access-check. Nothing was changed." else empty end))
-    | . as $line | first(($unread[] | select(.[0] as $label | $line | startswith($label))), [null, 0, false]) as [$label, $n, $found]
-    | if $n == 0 then $line elif $found then "\($line); \($n) not checked" else "\($label)\($n) not checked" end' <<<"$1"
+    | . as $line | first(($unread[] | select(.[0] as $start | $line | startswith($start))), [null, 0, false]) as [$prefix, $n, $found]
+    | if $n == 0 then $line elif $found then "\($line); \($n) not checked" else "\($prefix)\($n) not checked" end' <<<"$1"
 }
 
 # What the exit trap does: the checks still running end, then the folder goes.
