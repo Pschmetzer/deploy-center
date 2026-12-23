@@ -1536,8 +1536,8 @@ do {
     let now = f.atDate!.addingTimeInterval(60)
     var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
     let it = FeedNotes.items(f, hideNames: false, now: now, calendar: cal)
-    check(it.map(\.id) == ["cert:shop.example.com:14", "budget:2026-12:80"] && it[0].text.contains("shop.example.com") && it[0].text.contains("12"), "feed notes: a certificate 12 days out is told at the 14-day step, the budget at 80 %")
-    check(FeedNotes.items(f, hideNames: false, now: now, calendar: cal, showCosts: false).map(\.id) == ["cert:shop.example.com:14"], "feed notes: no budget when costs are hidden")
+    check(it.map(\.id) == ["cert:shop.example.com:14:2026-12", "budget:2026-12:80"] && it[0].text.contains("shop.example.com") && it[0].text.contains("12"), "feed notes: a certificate 12 days out is told at the 14-day step, the budget at 80 %")
+    check(FeedNotes.items(f, hideNames: false, now: now, calendar: cal, showCosts: false).map(\.id) == ["cert:shop.example.com:14:2026-12"], "feed notes: no budget when costs are hidden")
     check(FeedNotes.items(f, hideNames: false, now: f.atDate!.addingTimeInterval(13 * 86400), calendar: cal, admin: true).isEmpty
           && FeedNotes.items(f, hideNames: false, now: f.atDate!.addingTimeInterval(13 * 3600), calendar: cal, admin: true).map(\.id).contains("budget:2026-12:80"), "feed notes: a stale feed tells nothing")
     var me = f; me.at = "2026-12-31T08:00:00Z"
@@ -1550,7 +1550,9 @@ do {
           && ListSearch.suggestions(for: "cen") == ["center:"], "search: center: filters by cost center")
     check(FeedNotes.items(f, hideNames: true, now: now, calendar: cal)[0].text.contains("shop") == false, "feed notes: no host when names are hidden")
     var g = f; g.domains?.list = [.init(host: "a.example", kind: "tls", daysLeft: 1, state: "warn"), .init(host: "b.example", kind: "registration", daysLeft: 40, state: "ok")]; g.budget?.over = true
-    check(FeedNotes.items(g, hideNames: false, now: now, calendar: cal).map(\.id) == ["cert:a.example:1", "budget:2026-12"], "feed notes: 1-day step, a far domain stays quiet, budget once a month")
+    check(FeedNotes.items(g, hideNames: false, now: now, calendar: cal).map(\.id) == ["cert:a.example:1:2026-12", "budget:2026-12"], "feed notes: 1-day step, a far domain stays quiet, budget once a month")
+    var renewed = f; renewed.at = "2027-03-18T15:00:00Z"
+    check(FeedNotes.items(renewed, hideNames: false, now: renewed.atDate!, calendar: cal)[0].id == "cert:shop.example.com:14:2027-3", "feed notes: the next certificate of a host is told again")
     check(FeedNotes.items(f, hideNames: false, now: now.addingTimeInterval(90000), calendar: cal).isEmpty, "feed notes: a stale feed tells nothing")
     let fd = UserDefaults(suiteName: "deploycenter-tests-feednotes")!; fd.removePersistentDomain(forName: "deploycenter-tests-feednotes")
     check(FeedNotes.take("cert:x:7", fd) && !FeedNotes.take("cert:x:7", fd) && FeedNotes.take("cert:x:1", fd), "feed notes: once per id")
