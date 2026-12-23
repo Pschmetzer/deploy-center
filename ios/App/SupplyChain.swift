@@ -48,6 +48,16 @@ enum SupplyChain {
     /// `is:vulnerable` in the list search (1288).
     static func matchesVulnerable(_ a: Alerts?) -> Bool { a?.vulnerable ?? false }
 
+    /// Under `is:vulnerable`: what the list cannot say yet. <repos>: the listed repositories; <read>: what was asked so
+    /// far, nil counts: not known. nil: every one was read.
+    static func alertsNote(repos: Set<String>, read: [String: Alerts?]) -> String? {
+        if repos.contains(where: { read.index(forKey: $0) == nil }) { return L("Reading security alerts …", "Sicherheitswarnungen werden gelesen …") }
+        let n = repos.filter { (read[$0] ?? nil) == nil }.count
+        guard n > 0 else { return nil }
+        return L("Security alerts not known for \(n) of \(repos.count) repositories: they are not listed. The GitHub token needs to read Dependabot alerts.",
+                 "Sicherheitswarnungen für \(n) von \(repos.count) Repositories unbekannt: Sie fehlen in der Liste. Das GitHub-Token muss Dependabot-Warnungen lesen dürfen.")
+    }
+
     /// The critical alert numbers not told about yet; each is told once (1289).
     static func newCritical(_ now: [Int], told: Set<Int>) -> [Int] { now.filter { !told.contains($0) }.sorted() }
 

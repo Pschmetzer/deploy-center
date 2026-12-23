@@ -47,6 +47,10 @@ enum TeamLinks {
         var projects: [String: Links] = [:]
         var severities: [Severity: String] = [:]
         var problems: [String] = []
+        /// The file as read, for the rules that other code owns (the escalation chain).
+        var data = Data()
+        /// `escalation` for the project, read as the policy does: its own entry over the top level.
+        func escalation(for project: String) -> [String] { TeamPolicy.read(data, project: project).escalation }
         /// The project's links: its own first, the file's defaults for the rest.
         func links(for project: String) -> Links {
             var l = defaults
@@ -83,6 +87,7 @@ enum TeamLinks {
     static func parse(_ data: Data, allowedHosts: [String]? = nil) -> File {
         var f = File()
         guard data.count <= TeamRules.maxBytes else { f.problems.append("the file is too large"); return f }
+        f.data = data
         var bytes = data
         if bytes.starts(with: [0xEF, 0xBB, 0xBF]) { bytes = bytes.dropFirst(3) }
         guard let top = (try? JSONSerialization.jsonObject(with: bytes)) as? [String: Any] else { f.problems.append("not a JSON object"); return f }

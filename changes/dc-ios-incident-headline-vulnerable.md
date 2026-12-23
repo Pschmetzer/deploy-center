@@ -1,0 +1,3 @@
+- iPhone: an incident carries the team file's `escalation` chain into the escalation text and the postmortem template.
+- iPhone: the line above the list also says how many deploys ran today and how many failed (from the Mac's feed).
+- iPhone: the search understands `is:vulnerable` (open critical or high Dependabot alerts).

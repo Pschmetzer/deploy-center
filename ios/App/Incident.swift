@@ -77,6 +77,17 @@ struct Incident: Codable, Equatable, Identifiable {
     var impact = ""
     var cause = ""
     var events: [Event] = []
+    /// Who is told, in order: `escalation` of deploy-center.json when it started. Optional: older stored incidents have none.
+    var chain: [String]?
+
+    static let maxChain = 10
+    /// The team file's chain as it is kept: masked one-liners, empty ones left out, at most `maxChain`.
+    static func keptChain(_ names: [String]) -> [String]? {
+        let l = names.map(safe).filter { !$0.isEmpty }.prefix(maxChain)
+        return l.isEmpty ? nil : Array(l)
+    }
+    /// "Ann → Ben"; nil without a chain or while names are hidden (they are people).
+    func chainText(hideName: Bool = false) -> String? { hideName ? nil : chain.map { $0.joined(separator: " → ") } }
 
     static let maxText = 500
     /// One line, masked (a key typed into a note never stays), cut; empty when masking is unavailable.
@@ -91,9 +102,10 @@ struct Incident: Codable, Equatable, Identifiable {
 
     /// A new incident on `project`. `failedAt`: when its newest deploy failed; `noteAt`: when this phone told about it.
     static func start(project: String, name: String, platform: String, failedAt: Date?, noteAt: Date?, lastGood: LastGood?,
-                      providerOutage: Bool, now: Date = Date()) -> Incident {
+                      providerOutage: Bool, chain: [String] = [], now: Date = Date()) -> Incident {
         var i = Incident(id: "\(project)@\(Int(now.timeIntervalSince1970))", project: project, name: name, platform: platform,
                          detectedAt: noteAt ?? failedAt, startedAt: now, lastGood: lastGood, providerOutage: providerOutage)
+        i.chain = Self.keptChain(chain)
         if let d = failedAt ?? noteAt, d <= now { i.events.append(Event(at: d, kind: .detected, text: L("Deploy failed", "Deploy fehlgeschlagen"))) }
         var text = L("Started from the iPhone", "Vom iPhone gestartet")
         if let g = lastGood { text += " · " + L("last good: \(g.sha.map { String($0.prefix(7)) } ?? g.id)", "letzter guter Stand: \(g.sha.map { String($0.prefix(7)) } ?? g.id)") }
@@ -156,7 +168,9 @@ struct Incident: Codable, Equatable, Identifiable {
         if rollbackRunning { out += L(", rollback is running", ", Rollback läuft") }
         else if events.contains(where: { $0.kind == .rollback }) { out += L(", rolled back", ", zurückgerollt") }
         if providerOutage { out += L(". \(platform) reports an outage", ". \(platform) meldet eine Störung") }
-        return out + "."
+        out += "."
+        if let c = chainText(hideName: hideName) { out += " " + L("Escalation: ", "Eskalation: ") + c }
+        return out
     }
 
     /// The end summary: duration, impact, likely cause, timeline. Plain text, for the share sheet.
@@ -182,7 +196,9 @@ struct Incident: Codable, Equatable, Identifiable {
         var out = "# " + L("Postmortem", "Postmortem") + ": " + shown(hideName) + "\n\n"
         out += "- " + L("Date", "Datum") + ": \(day)\n- " + L("Project", "Projekt") + ": \(shown(hideName))\n- " + L("Rolled back", "Zurückgerollt") + ": \(rolled)\n"
         if let s = severity { out += "- " + L("Severity", "Schweregrad") + ": \(s.label)\n" }
-        out += "- " + L("Duration", "Dauer") + ": " + Self.minutes(duration()) + "\n\n"
+        out += "- " + L("Duration", "Dauer") + ": " + Self.minutes(duration()) + "\n"
+        if let c = chainText(hideName: hideName) { out += "- " + L("Escalation chain", "Eskalationskette") + ": \(c)\n" }
+        out += "\n"
         out += L("_Blameless: we look at what the system made easy or hard, not at who did what._", "_Ohne Schuldzuweisung: Wir schauen darauf, was das System leicht oder schwer gemacht hat, nicht wer was getan hat._") + "\n\n"
         out += "## " + L("What happened", "Was ist passiert") + "\n\n"
         out += "## " + L("Impact (who, how long)", "Auswirkung (wer, wie lange)") + "\n\n" + (impact.isEmpty ? "" : impact + "\n\n")

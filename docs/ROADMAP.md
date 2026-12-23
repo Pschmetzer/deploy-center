@@ -1790,7 +1790,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Gemeinsame Secret-Fixture für alle Maskierer. Eine Datei `tests/fixtures/secrets.txt` mit Erwartung, gegen die Swift (LogTools), TypeScript (vscode/log.ts) und bash … [Rest offen: noch nicht gegen die Fixture, app/ gehört anderen]
 - Seite „iPhone and iPad“ zum Launch vorbereiten. [Rest offen]
 - iPad mit Tastatur und Stage Manager. Tastenkürzel wie am Mac, Liste und Details nebeneinander und mehrere Fenster in Stage Manager. [Rest offen]
-- (Kopfzeile ListHeadline; ⏭ Deploy-Zähler heute: die App liest keine Deploy-Zahlen je Tag) Kopfzeile wie die Mac-App: „15 warten · 1 Fehler · 324 Deploys heute (262 … [Rest offen]
+- (Kopfzeile ListHeadline; ⏭ Deploy-Zähler heute: die App liest keine Deploy-Zahlen je Tag) Kopfzeile wie die Mac-App: „15 warten · 1 Fehler · 324 Deploys heute (262 … [Rest offen] Status: PR (die Zahlen kommen aus dem Phone-Feed des Mac) [dc-task:2036625171]
 - (Buchstaben-Avatar mit festen Farben; ⏭ Favicon-Abruf: die App spricht nur mit den drei Anbieter-Hosts, check-hosts.py) Projekt-Icons (Favicon der Domain, gecacht … [Rest offen]
 - (die Render-API nennt keine Build-Schritte) Fortschrittsbalken „2/4“ für laufende Render-Builds.
 - (NavigationSplitView ist schon da; Gruppen-Seitenleiste braucht eine eigene Designrunde) iPad: Seitenleiste mit Gruppen, Dreispalten-Layout.
@@ -2308,7 +2308,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - (Netzabruf im Client, nur mit Xcode testbar; Feld `Alerts.secrets` liegt bereit) Secret-Scanning-Alerts zählen (`/secret-scanning/alerts`) – nur Zahl, nie Inhalt. (`ClientGitHub.swift`)
 - (Netzabruf im Client, nur mit Xcode testbar; Feld `Alerts.code` liegt bereit) Code-Scanning-Alerts zählen. (`ClientGitHub.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `SupplyChain.line`) Sicherheits-Zeile im Detail („2 kritisch, 1 Geheimnis offen“). (`ProjectDetail.swift`)
-- (ListQuery nur mit Xcode testbar; Prädikat `SupplyChain.matchesVulnerable`) Filter `is:vulnerable`. (`ListQuery.swift`)
+- (ListQuery nur mit Xcode testbar; Prädikat `SupplyChain.matchesVulnerable`) Filter `is:vulnerable`. (`ListQuery.swift`) Status: PR (Dependabot-Alerts kritisch/hoch, gelesen nur bei dieser Suche) [dc-task:4136629030]
 - (Snapshot-Format: eigene Abstimmung mit dem Mac-Feed (check-phone-feed)) Actions-Pinning-Status (vorhanden `x-actions-audit`) im Snapshot. Status: PR (Teil `actions` im Phone-Feed, Tagesabruf von `deploys actions-audit`; die Anzeige im iPhone-Widget bleibt für Xcode) [dc-task:4054768864]
 - (Snapshot-Format: eigene Abstimmung mit dem Mac-Feed (check-phone-feed)) Workflow-Rechte `permissions: write-all` als Warnung (vom Mac-Ergebnis). Status: PR (Teil `actions` im Phone-Feed, Tagesabruf von `deploys actions-audit`; die Anzeige im iPhone-Widget bleibt für Xcode) [dc-task:2362049232]
 - (Netzabruf im Client, nur mit Xcode testbar; Auswertung `SupplyChain.attested`) Provenance/Attestations (GitHub `attestations`) lesen und anzeigen, ob der Build … (`ClientGitHub.swift`)
@@ -2396,7 +2396,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Gruppierung `TeamDaily.byStarter`) „Wer arbeitet gerade woran“: laufende Builds mit Starter (`creator`) in einer Liste. (`RecentDeploysView.swift`)
 - (`deploys new-projects` vergleicht mit seiner eigenen Liste; eine geteilte Fixture brächte wenig) CLI `deploys new-projects` (vorhanden) – gleiche Regel, Fixture teilen.
 - (die CLI kennt Konten nur je Anbieter-Login; `TeamDaily.ambiguous` liegt bereit) Hinweis in `team lint`: Name mehrdeutig über Konten (`lib/team.sh`)
-- (Incident.swift hat schon `escalation`; die Kette aus der Teamdatei bräuchte TeamSync (Xcode)) Vorfall-Vorlage füllt Eskalationskette ein.
+- (Incident.swift hat schon `escalation`; die Kette aus der Teamdatei bräuchte TeamSync (Xcode)) Vorfall-Vorlage füllt Eskalationskette ein. Status: PR (`escalation` der Teamdatei in Eskalations-Text und Postmortem-Vorlage) [dc-task:1793475181]
 - `ios/App/ProjectList.swift` — Text EN „Show 2 hidden projects“ / DE „2 ausgeblendete Projekte zeigen“. [Rest offen]
 - `ios/App/ProjectList.swift` — Mehrfachauswahl auf dem iPad zusätzlich direkt in der Liste (EditMode, `List(selection: Set)`), mit Zwei-Finger-Wisch und ⇧-Klick.
 - `ios/App/ProjectList.swift` — Zeile per Drag & Drop als URL der Domain ziehbar machen (`.draggable`), z. B. in Notizen/Mail im Split View. [Rest offen]

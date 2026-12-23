@@ -27,6 +27,15 @@ func runIncidentTests(fixtures: String) {
     check(i.escalation(now: t0 + 60 + 25 * 60) == "shop-web has been failing for 25 min (SEV1), rolled back.", "incident: the escalation text")
     check(i.escalation(now: t0 + 60 + 25 * 60, rollbackRunning: true, hideName: true).hasPrefix("a project has been failing for 25 min (SEV1), rollback is running"),
           "incident: the escalation text without the name, with a running rollback")
+    let chained = Incident.start(project: "Vercel/prj_1", name: "shop-web", platform: "Vercel", failedAt: t0, noteAt: nil, lastGood: nil,
+                                 providerOutage: false, chain: ["dev-one", " ", "dev\ntwo"], now: t0 + 60)
+    check(chained.chain == ["dev-one", "dev two"] && chained.escalation(now: t0 + 60).hasSuffix(". Escalation: dev-one → dev two"), "incident: the escalation chain is in the text")
+    check(chained.postmortem(timeZone: utc).contains("- Escalation chain: dev-one → dev two\n"), "incident: the chain is in the postmortem template")
+    check(!chained.escalation(now: t0 + 60, hideName: true).contains("dev-one") && !chained.postmortem(hideName: true).contains("dev-one"), "incident: hidden names hide the chain")
+    check(i.chain == nil && !i.postmortem().contains("Escalation chain"), "incident: no chain, no line")
+    let team = TeamLinks.parse(Data(#"{"escalation":["lead"],"projects":{"shop-web":{"escalation":["dev-one"]}}}"#.utf8))
+    check(team.escalation(for: "shop-web") == ["dev-one"] && team.escalation(for: "blog") == ["lead"], "incident: the project's own chain before the file's")
+    check(TeamLinks.parse(Data("nope".utf8)).escalation(for: "x").isEmpty, "incident: an unreadable file has no chain")
     check(!i.overdue(now: t0 + 3600) && i.overdue(now: t0 + 300 + 25 * 3600), "incident: open over a day is overdue")
     i.end(impact: "Checkout down for all", cause: "A missing env var", at: t0 + 60 + 35 * 60)
     check(!i.open && i.mttr == 35 * 60 && !i.suggestsFreeze, "incident: ended, MTTR from the failure, no freeze suggested any more")

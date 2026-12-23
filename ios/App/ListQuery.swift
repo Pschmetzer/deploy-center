@@ -24,13 +24,13 @@ struct ListSearch: Equatable {
     var unknownTerms: [String] = []
 
     static let stateWords = ["failed", "waiting", "building", "live", "changed", "pinned", "risky", "migration", "stale",
-                             "auto", "paused", "never", "pr", "unknown"] + Approvals.filterWords
+                             "auto", "paused", "never", "pr", "unknown", "vulnerable"] + Approvals.filterWords
     static let platformWords = ["vercel", "render"]
     /// German keys and values, mapped to the English terms ("ist:fehler" is "is:failed").
     static let germanKeys = ["ist:": "is:", "plattform:": "platform:"]
     static let germanStates = ["fehler": "failed", "fehlgeschlagen": "failed", "wartet": "waiting", "baut": "building",
                                "aktuell": "live", "angeheftet": "pinned", "geändert": "changed", "heikel": "risky", "pausiert": "paused",
-                               "freigegeben": "approved", "braucht-freigabe": "needs-approval"]
+                               "freigegeben": "approved", "verwundbar": "vulnerable", "braucht-freigabe": "needs-approval"]
 
     /// Splits at any white space (also a non-breaking space or a line break from a chat); "…" or “…” keep a group.
     static func tokens(_ text: String) -> [String] {
@@ -87,6 +87,9 @@ struct ListSearch: Equatable {
         s.lowercased().hasPrefix(prefix) ? String(s.dropFirst(prefix.count)) : nil
     }
 
+    /// Whether the search needs the security alerts.
+    var needsAlerts: Bool { states.contains("vulnerable") || notStates.contains("vulnerable") }
+
     var isEmpty: Bool {
         words.isEmpty && states.isEmpty && platforms.isEmpty && repos.isEmpty && notStates.isEmpty && notPlatforms.isEmpty && notRepos.isEmpty
             && owners.isEmpty && notOwners.isEmpty && !mine && centers.isEmpty && notCenters.isEmpty
@@ -96,9 +99,11 @@ struct ListSearch: Equatable {
     var text: String { words.joined(separator: " ") }
 
     /// Whether the project has the state of an `is:` term. <approval>: where its approvals stand (Approvals.Status), nil
-    /// when not known: is:approved and is:needs-approval then match nothing.
-    static func has(_ s: String, _ p: PhoneProject, pinned: Bool, approval: Approvals.Status? = nil) -> Bool {
+    /// when not known: is:approved and is:needs-approval then match nothing. <alerts>: the repository's open security
+    /// alerts, nil when not read.
+    static func has(_ s: String, _ p: PhoneProject, pinned: Bool, approval: Approvals.Status? = nil, alerts: SupplyChain.Alerts? = nil) -> Bool {
         switch s {
+        case "vulnerable": return SupplyChain.matchesVulnerable(alerts)
         case "approved", "needs-approval": return Approvals.matches(s, approval)
         case "failed": return p.failed
         case "building": return p.building
@@ -122,7 +127,7 @@ struct ListSearch: Equatable {
     /// <approval>: where the project's approvals stand (Approvals.Status), nil when not known.
     /// <center>: the project's cost center (CostLogic.center, from the Mac's cost-centers.json), nil when it has none.
     func matches(_ p: PhoneProject, pinned: Bool, masked: Bool = NameMask.on, owner: String? = nil, me: Set<String> = [], approval: Approvals.Status? = nil,
-                 center: String? = nil, client: String? = nil) -> Bool {
+                 center: String? = nil, client: String? = nil, alerts: SupplyChain.Alerts? = nil) -> Bool {
         if !clients.isEmpty && !clients.contains(where: { Tenants.matches(client, $0) }) { return false }
         if notClients.contains(where: { Tenants.matches(client, $0) }) { return false }
         let c = center?.lowercased()
@@ -132,8 +137,10 @@ struct ListSearch: Equatable {
         if !owners.isEmpty && !owners.contains(where: { $0.lowercased() == o }) { return false }
         if let o, notOwners.contains(where: { $0.lowercased() == o }) { return false }
         if mine && !(o.map { me.map { $0.lowercased() }.contains($0) } ?? false) { return false }
-        if !states.allSatisfy({ Self.has($0, p, pinned: pinned, approval: approval) }) { return false }
-        if notStates.contains(where: { Self.has($0, p, pinned: pinned, approval: approval) }) { return false }
+        if !states.allSatisfy({ Self.has($0, p, pinned: pinned, approval: approval, alerts: alerts) }) { return false }
+        if notStates.contains(where: { Self.has($0, p, pinned: pinned, approval: approval, alerts: alerts) }) { return false }
+        // -is:vulnerable is no all-clear for a repository whose alerts were not read.
+        if alerts == nil && notStates.contains("vulnerable") { return false }
         // Several platforms mean "either".
         let platform = p.provider.rawValue.lowercased()
         if !platforms.isEmpty && !platforms.contains(platform) { return false }
@@ -199,6 +206,7 @@ struct ListSearch: Equatable {
         case "never": return L("never deployed", "noch nie deployt")
         case "pr": return L("pull requests waiting", "wartende Pull Requests")
         case "unknown": return L("state unknown", "Stand unbekannt")
+        case "vulnerable": return L("critical or high security alerts", "kritische oder hohe Sicherheitswarnungen")
         case "approved": return L("approved, ready to deploy", "freigegeben, bereit zum Deploy")
         case "needs-approval": return L("waiting for approval", "wartet auf Freigabe")
         default: return nil
@@ -208,7 +216,18 @@ struct ListSearch: Equatable {
 
 /// The line above the list: what needs a look, in one sentence, the most urgent first.
 enum ListHeadline {
-    static func line(_ all: [PhoneProject]) -> String {
+    /// The Mac's count of today's deploys, only while its feed is fresh and its day is this iPhone's day.
+    static func today(_ f: PhoneFeed?, now: Date = Date(), timeZone: TimeZone = .current) -> (total: Int, failed: Int)? {
+        guard let f, f.fresh(now: now), f.deploys?.day == Incident.day(now, timeZone), let t = f.today, t.total > 0 else { return nil }
+        return t
+    }
+    /// "324 deploys today (262 failed)".
+    static func todayText(_ t: (total: Int, failed: Int)) -> String {
+        (t.total == 1 ? L("1 deploy today", "1 Deploy heute") : L("\(t.total) deploys today", "\(t.total) Deploys heute"))
+            + (t.failed > 0 ? L(" (\(t.failed) failed)", " (\(t.failed) fehlgeschlagen)") : "")
+    }
+
+    static func line(_ all: [PhoneProject], today: (total: Int, failed: Int)? = nil) -> String {
         let waiting = all.filter { $0.group == .waiting }.count
         let failed = all.filter(\.failed).count
         let building = all.filter(\.building).count
@@ -216,10 +235,13 @@ enum ListHeadline {
         if failed > 0 { parts.append(failed == 1 ? L("1 failed", "1 Fehler") : L("\(failed) failed", "\(failed) Fehler")) }
         if waiting > 0 { parts.append(L("\(waiting) waiting", "\(waiting) warten")) }
         if building > 0 { parts.append(L("\(building) building", "\(building) bauen")) }
-        if !parts.isEmpty { return parts.joined(separator: " · ") }
-        if all.count == 1 { return L("Your project is up to date.", "Dein Projekt ist aktuell.") }
+        let did = today.map(todayText)
+        if !parts.isEmpty { return (parts + [did].compactMap { $0 }).joined(separator: " · ") }
         // No projects (yet): the first load runs under the skeleton, so "all is well" would be a false all-clear.
-        return all.isEmpty ? L("No projects yet.", "Noch keine Projekte.") : L("All \(all.count) projects are up to date.", "Alle \(all.count) Projekte sind aktuell.")
+        if all.isEmpty { return L("No projects yet.", "Noch keine Projekte.") }
+        let calm = all.count == 1 ? L("Your project is up to date.", "Dein Projekt ist aktuell.")
+                                  : L("All \(all.count) projects are up to date.", "Alle \(all.count) Projekte sind aktuell.")
+        return did.map { calm + " " + $0 + "." } ?? calm
     }
 }
 
