@@ -459,7 +459,7 @@ struct SessionAskForm: View {
                 return kept || pressed == "password" ? "signed-in" : "none"
             }
             guard asks == "password" || (asks == "user" && pressed.isEmpty) else { return asks == "user" ? "rejected" : asks }
-            if pressed == "password" { return look["code"] as? Bool == true ? "code" : "rejected" }
+            if pressed == "password" { return look["code"] as? Bool == true ? "rejected-code" : "rejected" }
             let filled = await BrowserLogins.fillAnswer(login, in: web, automatic: true)
             guard asks == "password" ? ["both", "password"].contains(filled) : filled == "user" else { return "failed" }
             let went = await run(AutoLogins.submit, ["host": host, "go": true], in: web)["result"] as? String ?? "failed"
@@ -468,7 +468,8 @@ struct SessionAskForm: View {
             // The page answers when it is ready: the form stays until then, up to 15 s.
             for _ in 0..<15 {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
-                if !web.isLoading, await run(AutoLogins.submit, ["host": host, "go": false], in: web)["result"] as? String != asks { break }
+                // no-button: the form is still there, its button is busy sending
+                if !web.isLoading, ![asks, "no-button"].contains(await run(AutoLogins.submit, ["host": host, "go": false], in: web)["result"] as? String ?? "") { break }
             }
             await settle(web)
         }

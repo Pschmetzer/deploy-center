@@ -88,6 +88,7 @@ enum AutoLogins {
     static func todo(_ result: String) -> String? {
         switch result {
         case "code": return L("needs your second factor", "braucht deinen zweiten Faktor")
+        case "rejected-code": return L("did not accept the login: the stored password is wrong, or it wants your second factor", "hat den Zugang nicht angenommen: Das hinterlegte Passwort ist falsch, oder dein zweiter Faktor fehlt")
         case "captcha": return L("shows a CAPTCHA", "zeigt ein CAPTCHA")
         case "rejected": return L("did not accept the login; check the stored password", "hat den Zugang nicht angenommen; prüfe das hinterlegte Passwort")
         case "new-password", "no-button", "host": return L("has a sign-in form only you can use", "hat ein Anmeldeformular, das nur du bedienen kannst")
