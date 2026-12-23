@@ -189,10 +189,11 @@ struct AutofixMenuSection: View {
 
     /// "1 working · 1 PR open · 2 done" for the menu's title.
     static func headline(_ fires: [AutofixReport.Fire], now: Date = Date(), failedNow: (AutofixReport.Fire) -> Bool? = { _ in nil }) -> String {
-        var working = 0, open = 0, merged = 0, settled = 0, stuck = 0
+        var working = 0, open = 0, merged = 0, settled = 0, stuck = 0, waiting = 0
         for f in fires {
             switch f.outcome(now: now, failedNow: failedNow(f)) {
-            case .starting, .working: working += 1
+            case .starting, .working, .localWorking: working += 1
+            case .rateLimited: waiting += 1
             case .prOpen: open += 1
             case .merged: merged += 1
             case .live, .greenAgain: settled += 1
@@ -203,6 +204,7 @@ struct AutofixMenuSection: View {
         if working > 0 { parts.append(L("\(working) working", "\(working) in Arbeit")) }
         if open > 0 { parts.append(L("\(open) PR open", "\(open) PR offen")) }
         if merged > 0 { parts.append(L("\(merged) to deploy", "\(merged) zu deployen")) }
+        if waiting > 0 { parts.append(L("\(waiting) waiting", "\(waiting) wartet")) }
         if stuck > 0 { parts.append(L("\(stuck) need you", "\(stuck) brauchen dich")) }
         if settled > 0 { parts.append(L("\(settled) done", "\(settled) erledigt")) }
         return parts.joined(separator: " · ")
