@@ -181,7 +181,9 @@ extension PhoneStore {
         // A cancel the person made themselves needs none.
         if away && !canceledByUser {
             let cause = failed && !rollback ? await noteCause(p, DeployRecord(id: id, state: "ERROR", at: start, finishedAt: Date()), until: Date().addingTimeInterval(5)) : nil
-            await Notes.post(text, project: p.key, projectName: p.shownName, id: ok || replaced || canceledByOthers ? nil : (failed ? "failed:" : "deploy-") + "\(p.key)-\(Int(Date().timeIntervalSince1970))", detail: cause)
+            let refusal = failed ? await redeployRefusal(p, until: Date().addingTimeInterval(5)) : nil
+            await Notes.post(text, project: p.key, projectName: p.shownName, id: ok || replaced || canceledByOthers ? nil : (failed ? "failed:" : "deploy-") + "\(p.key)-\(Int(Date().timeIntervalSince1970))", detail: cause,
+                             sha: p.foreignRepo ? nil : p.headSha, refusal: refusal)
         }
         await reload()
     }

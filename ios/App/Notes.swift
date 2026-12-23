@@ -8,7 +8,7 @@ import UserNotifications
 enum Notes {
     static let category = "deploy-center.news"
     static let waitingCategory = "deploy-center.waiting"
-    static let failedCategory = "deploy-center.failed", generalCategory = "deploy-center.general"
+    static let failedCategory = "deploy-center.failed", failedLockedCategory = "deploy-center.failed-locked", generalCategory = "deploy-center.general"
     static let openAction = "open", muteAction = "mute-today", deployAction = "deploy-now"
     static let logAction = "view-log", muteProjectAction = "mute-project", muteHourAction = "mute-hour"
     /// Opens the rollback question in the app; the rollback itself still needs its button and Face ID there.
@@ -39,6 +39,8 @@ enum Notes {
             category(self.category, [open, muteProject, mute], news),
             category(generalCategory, [open, mute], news),
             category(failedCategory, [log, rollback, redeploy, open, muteHour, muteProject, mute], news),
+            // A rule would refuse the deploy: the same actions without "Deploy again" (the note says why).
+            category(failedLockedCategory, [log, rollback, open, muteHour, muteProject, mute], news),
             category(waitingCategory, [deploy, open, muteProject, mute], L("A project is waiting", "Ein Projekt wartet")),
             category(keyCategory, [settings, mute], news)
         ])
@@ -71,15 +73,16 @@ enum Notes {
     }
 
     static func post(_ body: String, project: String?, projectName: String? = nil, id: String? = nil, news: Bool = false,
-                     detail: String? = nil, category: String? = nil) async {
+                     detail: String? = nil, category: String? = nil,
+                     sha: String? = nil, refusal: String? = nil) async {
         let onCallFailure = (id ?? "").hasPrefix("failed:") && OnCallMode.active()
         if news && muted && !onCallFailure { return }
         // With "Unlock on open" the lock screen must not name projects either (IDEEN-12 C23).
         let hide = UserDefaults.standard.bool(forKey: "lockOnOpen") || NameMask.on
-        let plan = NotePlan.make(id: id, project: project, projectName: projectName, hideNames: hide)
+        let plan = NotePlan.make(id: id, project: project, projectName: projectName, hideNames: hide, refused: refusal != nil)
         let c = UNMutableNotificationContent()
         c.title = "Deploy Center"; c.sound = .default
-        c.body = hide ? L("A project has news. Open the app.", "Ein Projekt hat Neuigkeiten. App öffnen.") : detail.map { body + "\n" + $0 } ?? body
+        c.body = hide ? L("A project has news. Open the app.", "Ein Projekt hat Neuigkeiten. App öffnen.") : [body, detail, refusal].compactMap { $0 }.joined(separator: "\n")
         // One thread per project groups its history; failures rise in the notification summary, news falls.
         c.threadIdentifier = plan.thread
         c.relevanceScore = plan.relevance
@@ -87,10 +90,11 @@ enum Notes {
         c.interruptionLevel = plan.level == .active ? .active : .passive
         // On call: a production failure breaks through a Focus (needs the time-sensitive entitlement; without it iOS treats it as active).
         if onCallFailure { c.interruptionLevel = .timeSensitive }
-        c.categoryIdentifier = category ?? (project == nil ? generalCategory : plan.waiting ? waitingCategory : plan.level == .active ? failedCategory : Self.category)
+        c.categoryIdentifier = category ?? (project == nil ? generalCategory : plan.waiting ? waitingCategory : plan.level == .active ? (plan.redeploy ? failedCategory : failedLockedCategory) : Self.category)
         // The stack's summary line: "3 more notifications from <project>".
         if let name = plan.summaryArgument { c.summaryArgument = name }
-        if let project { c.userInfo = ["project": project] }
+        // The commit the note was made for: its deploy action must not ship a newer one (TeamDaily.action).
+        if let project { c.userInfo = sha.map { ["project": project, "sha": $0] } ?? ["project": project] }
         let r = UNNotificationRequest(identifier: NotePlan.identifier(id: id, project: project), content: c, trigger: nil)
         try? await UNUserNotificationCenter.current().add(r)
         // The history of this iPhone: the text without the cause line, and never the masked body.

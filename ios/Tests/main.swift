@@ -489,6 +489,8 @@ do {
     check(NotePlan.make(id: "recovered:a", project: "a", hideNames: false).relevance == 0.5
           && NotePlan.make(id: "live:a", project: "a", hideNames: false).relevance == 0.5, "note plan: good news ranks in the middle")
     check(NotePlan.make(id: "deploy-a-123", project: "a", hideNames: false).relevance == 0.7, "note plan: a deploy's end ranks above news")
+    check(f.redeploy && !NotePlan.make(id: "failed:site", project: "site", hideNames: false, refused: true).redeploy,
+          "note plan: a failure a rule would refuse offers no deploy again")
     let s = NotePlan.make(id: "summary", project: nil, hideNames: false)
     check(s.thread == "deploy-center" && s.summaryArgument == nil && s.level == .passive, "note plan: the summary has its own thread and no name")
     check(NotePlan.make(id: "failed:site", project: "site", projectName: "Site", hideNames: true).summaryArgument == nil, "note plan: no project name with Lock the app")

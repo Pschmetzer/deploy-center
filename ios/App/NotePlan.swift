@@ -13,11 +13,13 @@ struct NotePlan: Equatable {
     let level: Level
     /// A waiting note offers "Deploy with Face ID"; every other note offers Open and Mute.
     let waiting: Bool
+    /// A failure note offers "Deploy again"; not when a rule would refuse that deploy right now.
+    let redeploy: Bool
     /// The name the stack summary uses ("3 more from <name>"); nil when the lock screen must not name projects.
     let summaryArgument: String?
 
     /// `id` is "kind:project" ("failed:site", "waiting:site", "recovered:...", "live:..."); `project` is the key of the project, if any.
-    static func make(id: String?, project: String?, projectName: String? = nil, hideNames: Bool) -> NotePlan {
+    static func make(id: String?, project: String?, projectName: String? = nil, hideNames: Bool, refused: Bool = false) -> NotePlan {
         let kind = (id ?? "").split(separator: ":").first.map(String.init) ?? ""
         let relevance: Double
         switch kind {
@@ -31,6 +33,7 @@ struct NotePlan: Equatable {
                         relevance: relevance,
                         level: kind == "failed" || kind == "reminder" ? .active : .passive,
                         waiting: (id ?? "").hasPrefix("waiting:"),
+                        redeploy: !refused,
                         summaryArgument: name)
     }
 

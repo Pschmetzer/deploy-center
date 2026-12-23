@@ -35,7 +35,7 @@ enum AppDataLogic {
     /// Keys, the lock, Face ID, hidden names, strict protection, pins, notes and muted projects stay (IDEEN-74 ui 1304).
     static let resetKeys = [ListSort.defaultsKey, QuietHours.onKey, QuietHours.fromKey, QuietHours.toKey, QuietHours.weekendKey,
                             MorningSummary.onKey, MorningSummary.timeKey, EveningSummary.onKey, EveningSummary.timeKey,
-                            NoteChoice.failuresOnlyKey, "badgeFailed", SettingsLogic.badgeOffKey, "showTips"]
+                            NoteChoice.failuresOnlyKey, "badgeFailed", SettingsLogic.badgeApprovalsKey, SettingsLogic.badgeOffKey, "showTips"]
     static func reset(_ d: UserDefaults = .standard) { for k in resetKeys { d.removeObject(forKey: k) } }
 
     /// Nothing saved at all (the first start): one line instead of a page of zeros (IDEEN-74 ui 1302).
@@ -55,6 +55,7 @@ extension SettingsFile {
         put(listSort, ListSort.defaultsKey)
         put(failuresOnly, NoteChoice.failuresOnlyKey)
         put(badgeFailed, "badgeFailed")
+        put(badgeApprovals, SettingsLogic.badgeApprovalsKey)
         put(quietOn, QuietHours.onKey)
         put(quietFrom, QuietHours.fromKey)
         put(quietTo, QuietHours.toKey)

@@ -83,6 +83,10 @@ rollback question. **I am on call** in Settings lets production failures through
   app and asks for Face ID there. "Notify about" in Settings is "Waiting and failures" or "Failures only". A failure arrives with
   sound; news that something waits or went live arrives quietly, without sound or lighting up the screen. Settings also
   shows when iOS last let the background check run, since iOS decides how often it does.
+  A failed build's note also has "Deploy again with Face ID". It is left out, and the note says why, when a rule would
+  refuse that deploy (role, organization, `deploy-center.json`, approvals); the same is checked again before the
+  question opens. "App icon badge" counts waiting pull requests, failed projects or open approvals (waiting projects
+  that still miss approvals, read at most every 15 minutes), or nothing.
 - **Widgets.** "Deploy Center" (what waits), "Deploy Center, filtered" (one platform, or only failed deploys), "Failed deploys", "Open outages" and "Mac" (how busy the paired Mac is) on the home screen; on iOS 18 controls for Control Center, the
   lock screen and the Action button: what waits, "Failed deploys", "Project state" for one project you choose, and "Refresh now". Widgets
   hold no keys. A waiting project in the widget has a deploy button that only opens the app's question for it; the
