@@ -132,6 +132,7 @@ The name in an id is the project's `label` when you set one: changing a label ch
 | `timeline` | `30` | How many deploys the timeline keeps. |
 | `timelinePerProject` | `10` | At most this many of them per project, so one busy project does not push the others out of the list. |
 | `historyDays` | `30` | Days in the bar of each project (0 to 90; 0: no bar). From the same journal, or the platforms' history without one. |
+| `certs` | `false` | `true`: each card with a `url` shows the days left on that address's TLS certificate (`deploys certs`; only the host of the `url`, never the platform's other addresses). Not read with `--no-check`. |
 | `uptimeDays` | `90` | Days of site checks kept in `checks.jsonl` for the uptime on each card (0 to 365; 0: none kept). |
 | `lang` | `en` | `en` or `de`: the page's texts, the feed's titles and "Updated" in `status.json`. |
 | `staleHours` | `48` | When the page is older than this (the job that makes it may have stopped), a red line on the page says how old it is. Needs scripts in the browser. |
