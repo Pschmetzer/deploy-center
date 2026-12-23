@@ -332,14 +332,14 @@ extension WKWebsiteDataStore {
 }
 
 /// http and https stay in the browser; a mail link goes to the mail program; nothing else starts an app.
-final class BrowserNav: NSObject, WKNavigationDelegate, WKUIDelegate {
+final class BrowserNav: WebPageDelegate {
     private weak var browser: AppBrowser?
     init(_ browser: AppBrowser) { self.browser = browser }
 
     nonisolated static func allowed(_ u: URL?) -> Bool {
         ["http", "https", "about", "blob", "data"].contains(u?.scheme?.lowercased() ?? "about")
     }
-    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+    override func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         // A data: or blob: page as the whole tab is how a phishing page hides its address.
         if (action.targetFrame?.isMainFrame ?? true), ["data", "blob"].contains(action.request.url?.scheme?.lowercased() ?? ""),
            !action.shouldPerformDownload { return .cancel }
@@ -352,15 +352,15 @@ final class BrowserNav: NSObject, WKNavigationDelegate, WKUIDelegate {
         if let u = action.request.url, u.scheme?.lowercased() == "mailto" { await MainActor.run { _ = NSWorkspace.shared.open(u) } }
         return .cancel
     }
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    override func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         Task { @MainActor [weak browser] in browser?.loaded(webView) }
     }
-    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction,
-                 windowFeatures: WKWindowFeatures) -> WKWebView? {
+    override func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction,
+                          windowFeatures: WKWindowFeatures) -> WKWebView? {
         guard Self.allowed(navigationAction.request.url) else { return nil }
         return MainActor.assumeIsolated { browser?.popup(configuration, from: webView) }
     }
-    func webViewDidClose(_ webView: WKWebView) {
+    override func webViewDidClose(_ webView: WKWebView) {
         Task { @MainActor [weak browser] in
             if let t = browser?.tabs.first(where: { $0.web === webView }) { browser?.close(t.id) }
         }
