@@ -637,7 +637,7 @@ struct VideoEditorView: View {
         .onDisappear { p.player.pause() }
         .dismissalConfirmationDialog(L("Save the changes to this cut?", "Änderungen an diesem Schnitt sichern?"), shouldPresent: p.dirty) {
             Button(L("Save", "Sichern")) { p.save() }
-            Button(L("Discard", "Verwerfen"), role: .destructive) { p.dropDraft() }
+            Button(L("Discard", "Verwerfen"), role: .destructive) { p.reload(); p.dropDraft() }   // a recording may still come: without what was discarded
         }
     }
 

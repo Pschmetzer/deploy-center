@@ -1,0 +1,2 @@
+- Video editor: a screen recording that ends after its window was closed is not lost.
+- Video editor, subtitles: changing or deleting one keeps the words that a trim hides or another clip shows. Muted clips have none, two at once are not drawn over each other, typed text counts without Return, and ⌘Z shows in the list. Unmuting several clips brings back their volume.

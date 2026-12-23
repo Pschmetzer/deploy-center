@@ -88,7 +88,7 @@ extension VideoProject {
     }
 
     typealias Built = (AVComposition, AVVideoComposition?, AVAudioMix?)
-    var source: ExportSource { ExportSource(built: built, span: exportSpan, length: exportLength, said: shownSubtitles) }
+    var source: ExportSource { ExportSource(built: built, span: exportSpan, length: exportLength, said: SpeechText.single(shownSubtitles)) }
 
     static let rates: [Double] = [24, 25, 30, 50, 60]
     /// `metadata.fps`; nil is the rate of the first clip.

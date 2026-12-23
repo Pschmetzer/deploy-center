@@ -66,7 +66,7 @@ struct SourceSheet: View {
 
     init(p: VideoProject, peek: SourcePeek) {
         self.p = p; self.peek = peek
-        let player = AVPlayer(url: peek.file)
+        let player = AVPlayer()   // made again with every redraw: the file only comes in the task
         _player = State(initialValue: player); _clock = StateObject(wrappedValue: PlayClock(player))
         _range = State(initialValue: CutRange(start: peek.from, end: peek.to))
     }
@@ -97,6 +97,7 @@ struct SourceSheet: View {
         }
         .padding(16)
         .task {
+            player.replaceCurrentItem(with: AVPlayerItem(url: peek.file))
             guard let d = try? await AVURLAsset(url: peek.file).load(.duration), d.seconds.isFinite, d.seconds > 0 else { unreadable = true; return }
             length = d.seconds
             clock.scrub(to: min(range.start ?? 0, length))

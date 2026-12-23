@@ -21,9 +21,9 @@ extension VideoProject {
         guard dirty else { dropDraft(); return }
         let file = draftFile
         Self.drafting[file]?.cancel()
-        Self.drafting[file] = Task { [weak self] in
+        Self.drafting[file] = Task {   // holds the cut until then: a recording may end after its window closed
             try? await Task.sleep(for: .seconds(1))
-            guard !Task.isCancelled, let self, dirty else { return }
+            guard !Task.isCancelled, dirty else { return }
             try? FileManager.default.createDirectory(at: Self.draftFolder, withIntermediateDirectories: true)
             try? Self.write(whole, to: file)
         }

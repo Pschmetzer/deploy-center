@@ -160,6 +160,36 @@ extension SpeechText {
         return out
     }
 
+    /// The words `has` of a line as a line, and each run of the others as one of its own.
+    static func parts(_ l: SpeechLine, _ has: Set<Int>) -> (seen: SpeechLine, rest: [SpeechLine]) {
+        let words = l.words
+        guard !has.isEmpty, has.count < words.count else { return (l, []) }
+        func only(_ some: [SpeechWord], id: String) -> SpeechLine {
+            var out = l
+            out.raw["id"] = id
+            out.words = some; out.text = some.map(\.text).joined(separator: " ")
+            out.inS = some.first?.start ?? 0; out.outS = some.last?.end ?? 0
+            return out
+        }
+        var rest: [[SpeechWord]] = [], open = false
+        for (n, w) in words.enumerated() {
+            if has.contains(n) { open = false; continue }
+            if open { rest[rest.count - 1].append(w) } else { rest.append([w]); open = true }
+        }
+        return (only(has.sorted().map { words[$0] }, id: l.id), rest.map { only($0, id: UUID().uuidString) })
+    }
+
+    /// One line at a time: where two speak at once, the later one takes over. `shown` is in the order of the starts.
+    static func single(_ shown: [ShownLine]) -> [ShownLine] {
+        var out: [ShownLine] = []
+        for s in shown {
+            if let last = out.last, last.end > s.start { out[out.count - 1].end = s.start }
+            if let last = out.last, last.end <= last.start { out.removeLast() }
+            out.append(s)
+        }
+        return out
+    }
+
     /// A line from `inS` to `outS` of its source; its words are stretched along.
     static func retime(_ l: SpeechLine, _ inS: Double, _ outS: Double) -> SpeechLine {
         var out = l

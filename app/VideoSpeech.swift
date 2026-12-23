@@ -39,12 +39,14 @@ extension VideoProject {
         }
         return out
     }
-    var shownSubtitles: [ShownLine] { SpeechText.shown(subtitleLines, speechPlacements) }
+    /// Those that can be heard: a muted clip says nothing.
+    private var heard: [SpeechPlacement] { speechPlacements.filter { p in p.cut.map { cuts[$0].volume != 0 } ?? true } }
+    var shownSubtitles: [ShownLine] { SpeechText.shown(subtitleLines, heard) }
 
     /// What has to be listened to: each source with sound, from its first used second to its last.
     private var speechRanges: [(source: String, file: URL, from: Double, to: Double)] {
         var out: [String: (Double, Double)] = [:], order: [String] = []
-        for p in speechPlacements {
+        for p in heard {
             if out[p.source] == nil { order.append(p.source) }
             let old = out[p.source] ?? (p.inS, p.outS)
             out[p.source] = (min(old.0, p.inS), max(old.1, p.outS))
@@ -86,39 +88,31 @@ extension VideoProject {
          Binding(get: { self.subtitlesInPicture }, set: { v in self.edit { self.subtitles["burn"] = v } }))
     }
 
-    private func change(_ line: Int, _ f: (SpeechLine) -> SpeechLine) {
+    /// Changes a line as it is seen, nil deletes it. Words of it that a cut hides or shows elsewhere stay, as lines of
+    /// their own at the end, so the rows keep their places.
+    private func change(_ s: ShownLine, _ f: (SpeechLine) -> SpeechLine?) {
         var lines = subtitleLines
-        guard lines.indices.contains(line) else { return }
-        lines[line] = f(lines[line])
+        guard lines.indices.contains(s.line) else { return }
+        let (seen, rest) = SpeechText.parts(lines[s.line], s.has)
+        let new = f(seen)
+        lines += rest
+        if let new { lines[s.line] = new } else { lines.remove(at: s.line) }
         edit { subtitleLines = lines }
     }
     func setSubtitleText(_ s: ShownLine, _ text: String) {
         guard text != s.text else { return }
-        // A line that a cut shortened is edited as it is seen: what was cut away goes.
-        change(s.line) { l in
-            var seen = l
-            if !s.has.isEmpty, s.has.count < l.words.count {
-                seen.words = s.has.sorted().map { l.words[$0] }
-                seen.inS = seen.words.first!.start; seen.outS = seen.words.last!.end
-            }
-            return SpeechText.retext(seen, text)
-        }
+        change(s) { SpeechText.retext($0, text) }
     }
     /// New start and end on the timeline.
     func setSubtitleTimes(_ s: ShownLine, start: Double, end: Double) {
         guard abs(start - s.start) > 0.004 || abs(end - s.end) > 0.004 else { return }
-        change(s.line) { l in
+        change(s) { l in
             let from = abs(start - s.start) > 0.004 ? s.first.source(at: start) : l.inS
             let to = abs(end - s.end) > 0.004 ? s.last.source(at: end) : l.outS
             return SpeechText.retime(l, from, to)
         }
     }
-    func removeSubtitle(_ s: ShownLine) {
-        var lines = subtitleLines
-        guard lines.indices.contains(s.line) else { return }
-        lines.remove(at: s.line)
-        edit { subtitleLines = lines }
-    }
+    func removeSubtitle(_ s: ShownLine) { change(s) { _ in nil } }
 
     /// Before the file is written: where each line is on the timeline now.
     func stampSubtitles() {
@@ -140,7 +134,7 @@ extension VideoProject {
         p.allowedContentTypes = [UTType(filenameExtension: "srt") ?? .plainText]
         p.directoryURL = url.deletingLastPathComponent()
         p.nameFieldStringValue = url.deletingPathExtension().lastPathComponent + ".srt"
-        if p.runModal() == .OK, let out = p.url { writeSRT(shownSubtitles, to: out) }
+        if p.runModal() == .OK, let out = p.url { writeSRT(SpeechText.single(shownSubtitles), to: out) }
     }
 }
 

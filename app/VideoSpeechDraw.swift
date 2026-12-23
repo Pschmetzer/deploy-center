@@ -90,7 +90,7 @@ struct SubtitleOverlay: View {
     var body: some View {
         GeometryReader { g in
             if p.subtitlesInPicture, let frame = p.built?.1?.renderSize, frame.width > 0, frame.height > 0,
-               let s = SpeechText.line(at: clock.now, p.shownSubtitles),
+               let s = SpeechText.line(at: clock.now, SpeechText.single(p.shownSubtitles)),
                let img = SubtitleArt.image(s, word: p.subtitleLook == .word ? SpeechText.word(at: clock.now, s) : nil, look: p.subtitleLook, frame: frame) {
                 let k = min(g.size.width / frame.width, g.size.height / frame.height)
                 let w = CGFloat(img.width) * k, h = CGFloat(img.height) * k

@@ -78,6 +78,11 @@ import AVFoundation
     expectSame("video files: the cut itself is untouched", VideoProject.summary(open3.path)?.length, 3)
     w.save()
     expectSame("video files: saved, no draft", FileManager.default.fileExists(atPath: w.draftFile.path), false)
+    do { let gone = VideoProject(path: open3.path); gone.edit { gone.cuts[0].raw["id"] = "late" } }
+    try? await Task.sleep(for: .seconds(1.4))
+    let late = VideoProject(path: open3.path)
+    expectSame("video files: a change is written aside after its window closed", ((late.draft?["cuts"] as? [[String: Any]])?.first?["id"]) as? String, "late")
+    late.dropDraft()
 
     // Collect
     put("five/a/x.mp4", "one"); put("five/b/x.mp4", "two"); put("five/asset_manifest.json", #"{"assets":[{"id":"vo","path":"a/x.mp4"}]}"#)
