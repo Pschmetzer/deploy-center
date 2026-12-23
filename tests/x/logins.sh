@@ -20,6 +20,27 @@ echo "{\"crm\": $(( $(date +%s) - 12*86400 ))}" > "$DEPLOYS_CONFIG/logins-state.
 expect "close to the end is expiring" "$(cli logins list --json | jq -r '.[]|select(.id=="crm")|.state')" "expiring"
 has "watch warns" "$(cli logins watch 2>&1)" "crm: expiring"
 expect "watch exit 1" "$(cli logins watch >/dev/null 2>&1; echo $?)" "1"
+# Which account belongs to which service.
+echo '[{"id":"crm","url":"https://crm.example.test","profile":"P1"}]' > "$DEPLOYS_CONFIG/logins.json"
+expect "account: nothing known, nothing printed" "$(cli logins account)" ""
+cli logins account crm me@example.test --note "owner" >/dev/null
+expect "account kept, the rest of the entry stays" "$(jq -r '.[0]|.role+"/"+.note+"/"+.profile' "$DEPLOYS_CONFIG/logins.json")" "me@example.test/owner/P1"
+cli logins account crm you@example.test >/dev/null
+expect "account changed, note stays" "$(cli logins account --json | jq -r '.[0]|.account+"/"+.note')" "you@example.test/owner"
+has "new id needs an address" "$(cli logins account shop-a a@example.test 2>&1)" "Add it with --url"
+cli logins account shop-a a@example.test --url https://admin.example.test/a >/dev/null
+cli logins account shop-b b@example.test --url https://admin.example.test/b >/dev/null
+expect "two shops on one host" "$(cli logins account | grep -c admin.example.test)" "2"
+cli logins account vercel:shop v@example.test >/dev/null
+expect "derived entry keeps its address, no double" "$(cli logins list --json | jq -r '[.[]|select(.id=="vercel:shop")|.url+" "+.role]|join(",")')" "https://shop.vercel.app v@example.test"
+hook="$PWD/integrations/claude-code/scripts/session-accounts.sh"
+has "hook: a session gets the accounts" "$(echo '{}' | DEPLOYS="$PWD/deploys" bash "$hook" | jq -r '.hookSpecificOutput.additionalContext')" "a@example.test"
+expect "hook: off" "$(echo '{}' | DEPLOYS="$PWD/deploys" CLAUDE_PLUGIN_OPTION_ACCOUNTS_HINT=false bash "$hook")" ""
+cli logins account crm - >/dev/null
+expect "forgotten" "$(cli logins account --json | jq 'any(.[]; .id=="crm")')" "false"
+has "only https" "$(cli logins account x y --url http://x.test 2>&1)" "https://"
+echo 'broken' > "$DEPLOYS_CONFIG/logins.json"
+has "damaged file is not overwritten" "$(cli logins account crm z --url https://x.test 2>&1; cat "$DEPLOYS_CONFIG/logins.json")" "broken"
 # Chrome's own cookie file (host, name, expiry in the clear): a fake one.
 if command -v sqlite3 >/dev/null 2>&1; then
   export DEPLOYS_CHROME_DIR="$tmp/chrome"; mkdir -p "$DEPLOYS_CHROME_DIR/Default/Network"

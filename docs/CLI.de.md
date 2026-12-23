@@ -671,6 +671,14 @@ deploys deploy --help   # die Hilfezeilen eines Befehls
 
 `deploys balances`: das Guthaben jedes Dienst-Kontos (Anthropic, OpenAI, Gemini, OpenRouter, DataForSEO), die Projekte, die es verbrauchen, und der Zustand. `scan` findet die Dienste über die Variablennamen deiner Vercel-Projekte; `set <id> --amount <n> --account <Name> --projects <a,b>` hält fest, was auf der Abrechnungsseite steht (`open <id>`); in der App liest „Verbinden“ den Betrag jede Stunde von der Abrechnungsseite, auf der du angemeldet bist (`set <id> --read <n>`). `key <id> <projekt>` nimmt einen neuen Key über stdin, fragt bei Anthropic, ob er gilt und Guthaben hat, und ändert die Variable, die das Projekt bei Vercel schon hat, in allen Umgebungen dieser Variable; deployt wird nicht. `watch` sucht in den Produktions-Logs nach Ablehnungen wegen leerem Guthaben und warnt, `schedule on` macht das jede Stunde. `DEPLOYS_BALANCES_FIXTURE` (Tests): ein Ordner mit Variablennamen und Logzeilen statt Vercel.
 
+`deploys logins account` merkt sich, welches Konto zu welchem Dienst gehört, damit niemand zweimal fragt. Das Claude-Code-Plugin gibt die Liste jeder neuen Sitzung mit (aus: Plugin-Option `accounts_hint`). Nur Namen und Adressen, nie ein Passwort.
+
+```bash
+deploys logins account                                          # die Liste (--json für Skripte)
+deploys logins account shop-a owner@example.com --url https://admin.example.com/a --note "Bestellungen"
+deploys logins account shop-a -                                 # vergessen
+```
+
 `DEPLOYS_LOGIN_DAYS` (Standard 14): wie viele Tage eine Anmeldung in `deploys logins` als aktuell gilt.
 
 `deploys logins request <id> [/pfad]` bittet dich in Deploy Center, eine Anmeldung ausfüllen zu lassen; `page <id> [/pfad]` liest eine Seite dieser App im eingebauten Browser, `click <id> <text>` und `type <id> <feld> <text>` bedienen sie. Die App muss laufen und fragt dich vorher ([SECURITY-MODEL.de.md](SECURITY-MODEL.de.md#was-es-nicht-von-selbst-tut)). `--session NAME` ist der Name, den du siehst (Standard: der Ordner). `request` nimmt auch eine Adresse (`https://shop.example.com`): Eine noch nicht gelistete Seite wird ein Eintrag, und die App fragt dich einmal nach dem Zugang; was du verwirfst, wird nicht wieder vorgeschlagen. Auf Seiten, die für das automatische Anmelden ausgewählt sind, wird nichts gefragt. Die Spalte ACCESS in `deploys logins list` sagt, ob ein Zugang im Schlüsselbund liegt: yes, no oder unknown, solange die App zu ist. Die Adressen deiner Apps stehen in `~/.config/deploys/logins.json`.
@@ -982,6 +990,7 @@ Beispiele für Skripte: [deploys in Skripten benutzen: Exit-Codes und JSON](http
 | `DEPLOYS_TARGET` | für `hooks.d`-Skripte gesetzt: `production` oder `preview` |
 | `DEPLOYS_HOOK_TIMEOUT` | Sekunden, die ein `hooks.d`-Skript laufen darf (Standard 300; `0` kein Limit; siehe „Hooks“ unten) |
 | `DEPLOYS_STATE_AUTO` | `off`: ein Deploy aus dem Terminal und ein gemergter Autofix-Pull-Request fügen dem Projektgedächtnis keine Zeile hinzu (`deploys state`, [STATE.md](STATE.md)) |
+| `DEPLOYS_ACCOUNTS_HINT` | `off`: das Claude-Code-Plugin gibt einer Sitzung zu Beginn keine Kontenliste mit (wie die Plugin-Option `accounts_hint`) |
 | `DEPLOYS_STATE_HINT` | `off`: das Claude-Code-Plugin gibt einer Sitzung zu Beginn kein Projektgedächtnis mit (wie die Plugin-Option `state_hint`) |
 | `DEPLOYS_STATE_LINES` | wie viele Zeilen des Projektgedächtnisses das Plugin einer Sitzung zu Beginn mitgibt (Standard 40) |
 | `DEPLOYS_KEY_MAX_AGE_DAYS` | `deploys doctor --text` warnt, wenn ein Schlüssel im Schlüsselbund vor mehr als so vielen Tagen gespeichert wurde (Standard 180; `0` schaltet es aus) |
