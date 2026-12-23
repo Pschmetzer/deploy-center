@@ -48,7 +48,7 @@
   "url": "https://deploycenter.app/vercel-build-cost-calculator/",
   "mainEntityOfPage": "https://deploycenter.app/vercel-build-cost-calculator/",
   "datePublished": "2026-11-10",
-  "dateModified": "2026-12-18",
+  "dateModified": "2026-12-21",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -159,7 +159,7 @@
 <p class="crumbs"><a href="/">Home</a></p>
 <h1>Vercel build cost calculator</h1>
 <p class="answer">Auto-deploy costs roughly <b>projects × pushes per day × cost per build × working days</b> a month. Deploying by hand costs the same formula with your number of deploys instead of your number of pushes; move the sliders to see both with your numbers.</p>
-<p class="meta">Last updated <time datetime="2026-12-18">18 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-21">21 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 
 <div class="calc">
   <div class="card">
@@ -169,8 +169,8 @@
       <button class="btn" type="button" data-scenario="12,8,1">Small team</button>
       <button class="btn" type="button" data-scenario="20,30,2">Coding agents pushing all day</button>
     </div>
-    <div class="field"><div class="fh"><label for="p">Projects connected to Git</label><input class="num" id="pn" type="number" inputmode="numeric" step="1" aria-label="Projects connected to Git, as a number"></div><input id="p" type="range" min="1" max="80" value="20"></div>
-    <div class="field"><div class="fh"><label for="u">Pushes per project per working day</label><input class="num" id="un" type="number" inputmode="numeric" step="1" aria-label="Pushes per project per working day, as a number"></div><input id="u" type="range" min="1" max="60" value="8"><div class="hint">Count each push, not each commit. AI coding agents often push after every step.</div></div>
+    <div class="field"><div class="fh"><label for="p">Projects connected to Git</label><input class="num" id="pn" type="number" inputmode="numeric" step="1" aria-label="Projects connected to Git, as a number"></div><input id="p" type="range" min="1" max="500" value="20"></div>
+    <div class="field"><div class="fh"><label for="u">Pushes per project per working day</label><input class="num" id="un" type="number" inputmode="numeric" step="1" aria-label="Pushes per project per working day, as a number"></div><input id="u" type="range" min="1" max="200" value="8"><div class="hint">Count each push, not each commit. AI coding agents often push after every step.</div></div>
     <div class="field"><div class="fh"><label for="as">Or: agent sessions per project per day</label><input class="num" id="as" type="text" inputmode="decimal" autocomplete="off" aria-label="Agent sessions per project per day"></div><div class="fh"><label for="ap">Pushes per session</label><input class="num" id="ap" type="text" inputmode="decimal" autocomplete="off" aria-label="Pushes per agent session"></div>
       <div class="presets" role="group" aria-label="Agent presets"><span class="hint">Agent presets (assumptions, not measurements: check your own sessions):</span>
       <button class="btn" type="button" data-agent="4,5">Claude Code (assumed: 4 sessions, 5 pushes)</button>
@@ -189,7 +189,7 @@
     <div class="hint">a month (<span id="wd">22</span> working days)</div>
     <div class="row"><span>With auto-deploy</span><b id="now">–</b></div>
     <div class="row"><span>Deploying by hand</span><b id="after">–</b></div>
-    <div class="share"><a class="btn" id="tweet" target="_blank" rel="noopener">Share on X</a> <button class="btn" id="copylink" type="button">Copy link</button> <button class="btn" id="sharebtn" type="button" hidden>Share …</button> <button class="btn" id="mdbtn" type="button">Copy report (Markdown)</button> <button class="btn" id="csvbtn" type="button">Download CSV</button></div>
+    <div class="share"><a class="btn" id="tweet" target="_blank" rel="noopener">Share on X</a> <button class="btn" id="copylink" type="button">Copy link</button> <button class="btn" id="resetbtn" type="button">Reset</button> <button class="btn" id="sharebtn" type="button" hidden>Share …</button> <button class="btn" id="mdbtn" type="button">Copy report (Markdown)</button> <button class="btn" id="csvbtn" type="button">Download CSV</button></div>
   </div>
 </div>
 

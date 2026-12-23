@@ -41,6 +41,10 @@ Cloud-Sitzung weiterzumachen.
 Befehle starten dann sofort. Danach ist sie von selbst wieder an; `deploys perf brake on` schaltet sie gleich wieder
 ein, `deploys perf brake` zeigt den Stand. Dasselbe geht in Kurzbefehle („Lastbremse anhalten“).
 
+Die Aktion „Wie ausgelastet ist mein Mac?“ in Kurzbefehle liest Stufe, Last, Swap, Temperatur und die wartenden Checks vor
+und gibt die Stufe (`green`, `yellow`, `red`, `unknown`) an die nächste Aktion weiter. In einem Kurzbefehl mit diesem Namen
+antwortet Siri darauf.
+
 `deploys perf gate [--max-wait 10m] [--fail-open] [--quiet] -- <befehl>` und `deploys perf wait [--max-wait 10m] [--fail-open]`
 (ohne Befehl) starten einen schweren Befehl erst, wenn alle Bedingungen gelten: Speicherdruck normal oder „warn“ mit weniger
 als 20 MB/min Swap-Ausgabe und mindestens 2 GB freiem Swap; Last unter 1 je Kern (jetzt oder in den letzten fünf Minuten);
@@ -256,6 +260,7 @@ Der Perf-Agent sieht sich seine eigenen Minutenzeilen an und meldet mit der Ursa
 | `leak` | ein Prozess, der 60 Minuten lang nur wuchs, um 300 MB und ein Fünftel: Name, Alter, MB pro Stunde |
 | `restart` | 4 Stunden lang Swap über `maxSwapUsedMB`: ein Neustart leert ihn |
 | `free` | 10 Minuten grün nach einer Stunde, in der meist viel los war: gute Zeit für die vollen Tests |
+| `battery` | der Akku leert sich 10 Minuten lang, obwohl der Mac am Netz hängt: das Ladegerät gibt zu wenig |
 | `agent-gap` | der Agent lief 15 Minuten oder länger nicht, obwohl der Mac wach war |
 
 Eine Meldung kommt, wenn eine Warnung anfängt, nicht solange sie dauert. Was in derselben Minute anfängt, ist eine Meldung, und
@@ -266,6 +271,49 @@ keine Grenze wird geändert.
 
 `"warn"` in perf.json: `enabled`, `quiet`, `everyMin` (30), `redMessage`, `redAfterMin` (15) und `off`, eine Liste der Schlüssel, die
 du nicht willst (`["free", "unusual"]`).
+
+## Ist der Mac noch so schnell?
+
+```bash
+deploys perf bench                    # 50 Sekunden volle Last und eine Punktzahl; nur solange der Mac grün ist
+deploys perf bench --pad on           # dasselbe mit Kühlpad (der Schalter in der App zählt auch)
+deploys perf bench history            # die Läufe, der beste aus 90 Tagen, mit und ohne Pad
+deploys perf bench monthly on         # einmal im Monat von selbst, am Netz und wenn sonst wenig läuft (ab Werk aus)
+deploys perf battery                  # Ladezyklen und Kapazität je Woche, und ob er sich am Netz leert
+```
+
+Die Last ist jedes Mal dieselbe Rechnung: 5 Sekunden auf einem Kern, dann 45 auf allen. Die Punktzahl zählt, was alle Kerne pro
+Sekunde schafften; „left at the end“ vergleicht die letzten 10 Sekunden mit den ersten 10 und zeigt, was die Wärme kostet. Ein Lauf
+notiert auch die macOS-Version, Netz oder Akku, die Temperatur davor, die höchste bis drei Minuten danach und die Sekunden bis
+80 °C. Die App schreibt die Temperatur einmal pro Minute auf, genauer ist diese Zeit also nicht. Die Punktzahlen zweier
+verschiedener Macs sagen wenig übereinander. Die Werte stehen in `perf/bench.jsonl` und `perf/battery.jsonl`. Die Warnung `battery`
+meldet, wenn sich der Akku zehn Minuten lang leert, obwohl der Mac am Netz hängt.
+
+## Docker-Stacks über die Zeit
+
+```bash
+deploys perf stacks                   # je Stack: jetzt, im Mittel, höchstens, Stunden, wächst er (--days 1 bis 14)
+```
+
+Solange Docker läuft, notiert der Perf-Agent alle 10 Minuten, wie viel Speicher jeder Stack hält (`perf/stacks.jsonl`, 14 Tage). Daneben
+steht, was Docker und seine virtuelle Maschine dem Mac nehmen; das bleibt hoch, auch wenn ein Stack beendet ist. Darunter: offene
+Simulatoren und Test-Browser mit Speicher und Alter und die Trefferquote des gemeinsamen Build-Caches. Dafür bittet
+`deploys build-cache exec` Turborepo um seine Zusammenfassung (`TURBO_RUN_SUMMARY`, Dateien unter `.turbo/runs` im Repo); behalten
+werden nur Zahlen und der Name des Ordners.
+
+## Was woanders laufen könnte
+
+```bash
+deploys perf cloud                    # in die Cloud verschobene Sitzungen, Build-Zeiten, Strom, ein Vorschlag (--days 30)
+deploys perf cloud price 0.30         # der Preis einer kWh, für die Stromkosten (off: keiner)
+```
+
+- **Verschobene Sitzungen**: die, die `deploys cloud-move` gebeten hat und die an einem späteren Tag hier keine CPU mehr brauchten. Was das
+  sparte, kann dieser Mac nicht messen; die Schätzung ist ein weiterer Tag wie ihr letzter hier, in CPU-Minuten und GB-Stunden.
+- **Build-Zeit**: der Median der lokalen Builds neben dem beim Hoster, für Projekte, die wie ihr Ordner heißen.
+- **Strom**: kWh aus den Watt, die der Mac meldet, für die Stunden, in denen er es tat.
+- **Vorschlag**: Brauchten bis zu drei offene Sitzungen, die nichts von diesem Mac benötigen, 40 % oder mehr der CPU-Zeit von heute, steht
+  es da, mit dem Befehl `deploys cloud-move`. Verschoben wird dadurch nichts.
 
 ## Einstellungen
 
@@ -286,7 +334,8 @@ du nicht willst (`["free", "unusual"]`).
   "quitApps": { "enabled": false, "apps": [], "idleMin": 30, "helpers": false },
   "docker": { "autoStop": false, "always": [], "idleMin": 120, "idleMinYellow": 60, "idleMinRed": 30 },
   "maintenance": { "enabled": true, "everyDays": 7, "dockerImageDays": 30, "claudeDays": 30 },
-  "warn": { "enabled": true, "everyMin": 30, "redMessage": false, "redAfterMin": 15, "off": [] }
+  "warn": { "enabled": true, "everyMin": 30, "redMessage": false, "redAfterMin": 15, "off": [] },
+  "bench": { "monthly": false }, "energy": { "pricePerKWh": 0.30 }
 }
 ```
 
@@ -413,6 +462,25 @@ der Mac 10 Minuten ruhig ist, spätestens nach 30 Minuten, und alles, wenn Deplo
 Absturz neu startet. Der Agent setzt nach 30 Minuten ebenfalls fort (`perf/relief-paused.json`); `deploys perf resume
 --yes` setzt sofort alles fort. Ein kleiner Verlauf (`perf/relief-history.json`, nur auf diesem Mac) zeigt, was wann
 pausiert oder beendet wurde und wie Last und freier Speicher 3 Minuten danach standen.
+
+### Kühlpad
+
+Die Kühl-Karte vergleicht den Mac mit und ohne Kühlpad. Einmal pro Minute schreibt die App CPU-Temperatur,
+Lüfterdrehzahl, Hitzestufe und Last nach `perf/thermal.jsonl` (etwa eine Woche, nur auf diesem Mac). Stell „Kühlpad an“
+um, wann immer du den Mac aufs Pad stellst oder runternimmst.
+
+- **Vergleich:** je Lastbereich die Mediane, die Minuten hinter jeder Seite und der Bereich der mittleren Hälfte. Bei zu
+  wenigen Minuten auf einer Seite steht das in der Zeile. Die ersten Minuten nach dem Umschalten des Pads oder einem
+  Wechsel des Standorts zählen nicht.
+- **Marken von Hand:** wie der Mac steht (Tisch, Ständer, Deckel zu, externer Bildschirm) und die Raumtemperatur. Sie
+  gilt 12 Stunden; bei genug solchen Minuten zeigt die Karte auch die Grad über Raumtemperatur. Der Vergleich lässt sich
+  auf Minuten mit demselben Standort beschränken.
+- **Vergessener Schalter:** Weichen die letzten 15 Minuten bei ähnlicher Last und gleichem Standort 8 °C oder 500 U/min
+  von der Stunde davor ab, fragt die Karte, ob der Schalter noch stimmt. Sie stellt ihn nie selbst um.
+- **Diagramme:** Temperatur über die Zeit, Temperatur gegen Lüfterdrehzahl und für die letzten sieben Tage die Minuten,
+  in denen macOS „ernst“ oder „kritisch“ meldete, mit ihrem Anteil an der gemessenen Zeit. Ein fehlender Sensor, ein
+  schlafender Mac oder ein Tag ohne Messung ist eine Lücke, nie 0.
+- **Export:** Die CSV hat eine Spalte für den Raum und eine für den Standort; nicht Gemessenes bleibt leer.
 
 ## Auswertungen aus dem Verlauf
 

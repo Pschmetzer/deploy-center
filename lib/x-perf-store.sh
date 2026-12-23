@@ -203,7 +203,7 @@ perfstore_archive() {
   local d f n=0 old
   d="$PERF_DIR/archive/$(date '+%Y-%m-%d-%H%M%S')"
   ( umask 077; mkdir -p "$d" ) || return 0
-  for f in history hourly daily thermal sizes causes gate runs journal-load relief-effects; do
+  for f in history hourly daily thermal sizes bench battery stacks buildcache causes gate runs journal-load relief-effects; do
     [ ! -s "$PERF_DIR/$f.jsonl" ] || { cp -p "$PERF_DIR/$f.jsonl" "$d/" && n=$((n + 1)); }
   done
   [ ! -d "$PERF_DIR/usage" ] || { cp -Rp "$PERF_DIR/usage" "$d/" && n=$((n + 1)); }

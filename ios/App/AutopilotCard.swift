@@ -49,6 +49,8 @@ struct AutopilotCard: View {
                         .accessibilityLabel(collapsed ? L("Show the autopilot", "Autopilot aufklappen") : L("Hide the autopilot", "Autopilot einklappen"))
                 }
                 .buttonStyle(.borderless)
+                // How busy the Mac is; a red one stays visible in the collapsed card.
+                if let m = a.mac?.sent(s.at), !collapsed || m.levelNow(now) == "red" { macRow(m, now: now) }
                 if !collapsed {
                     // Problems first.
                     ForEach(Array(warnings.enumerated()), id: \.offset) { _, w in
@@ -73,6 +75,14 @@ struct AutopilotCard: View {
                 }
             }
         }
+    }
+
+    /// "Mac is red, 4 checks waiting" with the level's shape; "Mac not heard from" once the state is old.
+    private func macRow(_ m: DeploySnapshot.MacState, now: Date) -> some View {
+        let level = m.levelNow(now)
+        let tint: Color = level == "red" ? .red : level == "yellow" ? .yellow : level == "green" ? .green : .secondary
+        return Label { Text(m.line(Words(german: appLanguage == "de"), now: now)) } icon: { Image(systemName: m.symbol(now)).foregroundStyle(tint).accessibilityHidden(true) }
+            .font(.footnote.weight(level == "red" ? .semibold : .regular))
     }
 
     /// A number big, its word small; "open PRs" leads to the list's filter.
@@ -113,6 +123,7 @@ struct AutopilotDetail: View {
                 }
                 Section(L("Today", "Heute")) { row(L("Went live", "Live gegangen"), String(live)) }
                 Section(L("Mac", "Mac")) {
+                    row(L("Load", "Last"), a.mac?.sent(state.at).line(Words(german: appLanguage == "de"), now: Date()))
                     row(L("Free storage", "Freier Speicher"), a.diskFreeGB.map { "\($0) GB" })
                     row(L("Storage full in", "Speicher voll in"), a.diskFullInDays.map { plural($0, ("day", "Tag"), ("days", "Tagen")) })
                     row(L("Claude limit", "Claude-Limit"), a.claudeLimited.map { $0 ? L("reached", "erreicht") : L("not reached", "nicht erreicht") })

@@ -9,6 +9,25 @@ func runUI74CardChecks() {
     let en = Locale(identifier: "en_GB")
     let now = d(2026, 12, 16, 15)
 
+    // How busy the paired Mac is: the sentence, the shape, and what is not known or old.
+    typealias Mac = DeploySnapshot.MacState
+    let en2 = Words(german: false), de2 = Words(german: true)
+    let red = Mac(level: "red", waitingChecks: 4).sent(now.addingTimeInterval(-300))
+    check(red.line(en2, now: now) == "Mac is red, 4 checks waiting" && red.line(de2, now: now) == "Mac ist rot, 4 Checks warten", "mac state: red with waiting checks")
+    check(red.symbol(now) == "square.fill" && red.age(en2, now: now) == "5 min ago", "mac state: shape and age")
+    check(Mac(level: "green", waitingChecks: 1, at: now).line(en2, now: now) == "Mac is green, 1 check waiting", "mac state: one check is singular")
+    check(Mac(level: "yellow", waitingChecks: 0, at: now).line(en2, now: now) == "Mac is yellow" && Mac(level: "yellow", at: now).waiting(en2, now: now) == nil, "mac state: none waiting or unknown says nothing")
+    let old = red.sent(now.addingTimeInterval(-2 * 3600))
+    check(old.line(en2, now: now) == "Mac not heard from" && old.levelNow(now) == nil && old.symbol(now) == "circle" && old.age(en2, now: now) == "2 h ago", "mac state: an old state is not now")
+    check(Mac(level: "purple", at: now).line(en2, now: now) == "Mac load unknown", "mac state: a level of a newer Mac is unknown")
+    check(!Mac(level: "red").fresh(at: now) && Mac(level: "red").age(en2, now: now) == nil, "mac state: without a time nothing is now")
+    // An item of an older Mac has no such part; a new one survives the way over the link.
+    let link = PhoneLink.AutopilotState(at: d(2026, 12, 16, 14), autopilot: .init(day: d(2026, 12, 16, 0), mac: Mac(level: "red", waitingChecks: 4)), mac: "Studio")
+    let back = (try? DeploySnapshot.encoder.encode(link)).flatMap { try? DeploySnapshot.decoder.decode(PhoneLink.AutopilotState.self, from: $0) }
+    check(back == link && back?.autopilot.mac?.waitingChecks == 4, "mac state: over the link and back")
+    let older2 = try? DeploySnapshot.decoder.decode(DeploySnapshot.Autopilot.self, from: Data(#"{"day":"2026-12-16T00:00:00Z","openPRs":3}"#.utf8))
+    check(older2?.openPRs == 3 && older2?.mac == nil, "mac state: an older Mac sends none")
+
     // The status picture: absolute times, "Up to date", the cause in one line.
     check(StatusCardText.liveSince(d(2026, 12, 16, 14, 5), now: now, calendar: cal, locale: en) == "Live since 14:05", "ui74 cards: live since today is a time")
     let older = StatusCardText.liveSince(d(2026, 12, 14, 14, 5), now: now, calendar: cal, locale: en)

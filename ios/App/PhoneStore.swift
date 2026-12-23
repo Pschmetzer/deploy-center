@@ -192,7 +192,7 @@ final class PhoneStore: ObservableObject {
         let l = await Task.detached { PhoneLink.read() }.value
         if l != linked { linked = l }
         let a = l == nil ? nil : await Task.detached { PhoneLink.readAutopilot() }.value
-        if a != autopilot { autopilot = a }
+        if a != autopilot { autopilot = a; writeMacState() }
         let f = l == nil ? nil : await Task.detached { PhoneLink.readFeed() }.value
         if f != feed { feed = f }
         booted = true

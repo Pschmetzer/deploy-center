@@ -29,6 +29,9 @@ enum TodaySummary {
         var checksCap: Int? = nil
         var brakeUntil: Date? = nil
         var swapUsedGB: Int? = nil
+        var loadPerCore: Double? = nil
+        var celsius: Int? = nil
+        var history: [DeploySnapshot.Today.Mac.Step] = []
     }
 
     /// The thermal state as the snapshot names it.
@@ -51,10 +54,12 @@ enum TodaySummary {
     }
 
     /// The disk and the heavy checks from a fresh guard reading, the thermal state and a pause of the brake.
-    static func macExtra(perf: PerfStatus?, thermal: ProcessInfo.ThermalState, brakeFile: String?, now: Date) -> MacExtra {
+    static func macExtra(perf: PerfStatus?, thermal: ProcessInfo.ThermalState, brakeFile: String?, now: Date,
+                         celsius: Double? = nil, history: [DeploySnapshot.Today.Mac.Step] = []) -> MacExtra {
         MacExtra(diskFreeGB: perf?.disk?.freeGB.map { Int($0.rounded(.down)) }, thermal: thermalName(thermal),
                  checks: perf?.checks.running, checksCap: perf?.checks.cap, brakeUntil: brakeUntil(brakeFile, now: now),
-                 swapUsedGB: perf.map { Int((Double($0.swap.usedMB) / 1024).rounded()) })
+                 swapUsedGB: perf.map { Int((Double($0.swap.usedMB) / 1024).rounded()) },
+                 loadPerCore: perf.flatMap { $0.load.perCore > 0 ? ($0.load.perCore * 10).rounded() / 10 : nil }, celsius: celsius.map { Int($0.rounded()) }, history: history)
     }
 
     /// Deploys that ended on the day of `now`: live (also rollbacks and forced) and failed.
@@ -108,7 +113,8 @@ enum TodaySummary {
         var mac: DeploySnapshot.Today.Mac?
         if let level, ["green", "yellow", "red"].contains(level) {
             mac = .init(level: level, freeGB: memory?.freeGB, diskFreeGB: extra.diskFreeGB, thermal: extra.thermal,
-                        checks: extra.checks, checksCap: extra.checksCap, brakeUntil: extra.brakeUntil, swapUsedGB: extra.swapUsedGB)
+                        checks: extra.checks, checksCap: extra.checksCap, brakeUntil: extra.brakeUntil, swapUsedGB: extra.swapUsedGB,
+                        loadPerCore: extra.loadPerCore, celsius: extra.celsius, history: extra.history.isEmpty ? nil : extra.history)
             if level == "red" {
                 items.append(Item(kind: .mac, title: L("Mac is overloaded", "Mac ist überlastet"),
                                   detail: memory?.freeGB.map { L("\($0) GB free", "\($0) GB frei") } ?? L("load is red", "Last ist rot")))
@@ -159,7 +165,8 @@ extension Store {
         let freshMemory = memory.flatMap { m in m.time.map { now.timeIntervalSince1970 - Double($0) < TodaySummary.fresh } ?? false ? m : nil }
         let freshPerf = perf.flatMap { now.timeIntervalSince1970 - Double($0.time) < TodaySummary.fresh ? $0 : nil }
         let brake = try? String(contentsOf: PerfMonitor.agentFile.deletingLastPathComponent().appendingPathComponent("brake-paused-until"), encoding: .utf8)
-        let extra = TodaySummary.macExtra(perf: freshPerf, thermal: ProcessInfo.processInfo.thermalState, brakeFile: brake, now: now)
+        let extra = TodaySummary.macExtra(perf: freshPerf, thermal: ProcessInfo.processInfo.thermalState, brakeFile: brake, now: now,
+                                          celsius: PerfMonitor.shared.cpuCelsius, history: Self.macHistory(now))
         var today = TodaySummary.make(now: now, desktop: DesktopSessionsMonitor.shared.snapshot, cloud: SessionsWatch.shared.report,
                                  prs: PRsWatch.shared.report, level: level, memory: freshMemory, journal: Self.todayJournal(),
                                  failed: failed, demo: Demo.on, extra: extra)
@@ -171,6 +178,17 @@ extension Store {
         today.codex = InfoWatch.shared.open.map { .init(open: $0, high: InfoWatch.shared.high ?? 0) }
         today.claude = ClaudeStateWatch.shared.accounts(masked: Demo.on, mask: Demo.mask)
         return today
+    }
+
+    private static var historyCache: (end: Int, steps: [DeploySnapshot.Today.Mac.Step])?
+    /// The widget's three hours, read again only when a new step of ten minutes is finished.
+    private static func macHistory(_ now: Date) -> [DeploySnapshot.Today.Mac.Step] {
+        let end = MacLoadHistory.end(now)
+        if let c = historyCache, c.end == end { return c.steps }
+        let minutes = (MacLoadHistory.count + 2) * MacLoadHistory.seconds / 60
+        let steps = MacLoadHistory.steps(PerfHistory.load(minutes: minutes, now: now), now: now)
+        historyCache = (end, steps)
+        return steps
     }
 
     /// The journal's newest entries, read again only when the file changed.
