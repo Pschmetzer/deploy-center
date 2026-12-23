@@ -1,0 +1,6 @@
+- Info Center: fix, dismiss, accept, put off or annotate a single finding, see the code around it, and go through all of them one by one (Tidy up). `deploys codex mark`, `note`, `fix-all --id`, `--severity`, `--cloud` and `stop --after-repo` do the same in the terminal.
+- Info Center: opens at once with the last look, shows progress and time left, lists all findings across repos, filters, sorts, grades repos, and says what is new since your last visit.
+- Codex and Claude check each other when you switch it on: Claude reads high findings, Codex reads the fixes, and one stands in while the other is at its limit (`deploys codex set`). `deploys codex night on` runs all of it every night.
+- `deploys codex explain`, `ask`, `similar`, `blame`, `issue`, `pr`, `rules`, `semgrep`, `stats` and `revert` work from a finding or a repo.
+- `deploys leaks` shows which found secrets are still in the code, which key is in several repos, and lets you mark replaced ones. Only a keyed hash is kept, never a value.
+- High Codex findings show in the project list, as a menu bar number, in a widget, as a notification that opens the finding, and in Shortcuts; MCP gets `deploys_codex_open` and `deploys_codex_fix_status`.

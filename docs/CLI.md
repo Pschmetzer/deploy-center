@@ -131,6 +131,16 @@ deploys evening last [--json]           # the newest saved evening report (what 
 deploys evening schedule on [20:00] | off | status [--json]   # the same every evening at that time (launchd; off until you turn it on; also deploys jobs evening on)
 deploys codex [--only <repo>] [--full] [--dry-run] [--json] [--no-notify]   # OpenAI Codex (codex exec, read-only sandbox) reads the commits that landed on the default branch of each repo of deploys repos since its last scan (the first time the whole tree) and lists bugs: severity, file, line, what goes wrong. Runs on a temporary worktree, never in your checkout; writes ~/.config/deploys/codex/<date>-<time>.json and sends one notification. Fixes, merges and deploys nothing. Needs the Codex CLI signed in once; exit 3 without it
 deploys codex open [--json]           # every Codex finding that is still open, over all scans (a merged fix PR or a not-a-bug settles one)
+deploys codex mark <id>[,<id>] not-a-bug|accepted|open|later <YYYY-MM-DD> [--why <text>]   # your verdict on findings (ids: deploys codex open); open takes it back
+deploys codex note <id> [<text>]   # a hint Claude gets with the finding; without text it is removed
+deploys codex explain <id> [de|en] | ask <id> <question> | code <id> | blame <id> | issue <id>   # the finding in plain words, a question about it, the code, the commit behind it, a text for an issue (nothing is sent)
+deploys codex similar <id>   # Codex looks for the same mistake in every repo; what it finds joins the list
+deploys codex rules <repo> | semgrep <repo> [--save]   # rules for CLAUDE.md, or Semgrep rules, from the bugs fixed there
+deploys codex pr <owner/repo> <number> | diff <PR URL> | revert <PR URL> --yes   # Codex reads an open pull request; what a fix changed; a pull request that takes a merged fix back
+deploys codex stats [--json]   # found and settled per day, hit rate, time to merge, files with the most bugs
+deploys codex settings [--json] | set model|effort|skip|secondOpinion|review|standIn|proof|parallel <value> [--repo <name>]   # how the scan and the fixes work; model, effort and skip also per repo
+deploys codex night on [HH:MM] | off | status   # scan, second opinion, fixes and review every night; nothing is deployed
+deploys leaks [<owner/repo>] [--all] [--json] | mark <owner/repo> <rule> <file> replaced|no-key|open   # the secrets the security check found: still in the code, same key in other repos, replaced (never a value)
 deploys codex last [--json] [--repo <name>] [--severity high|medium|low]   # the newest saved bug scan, each finding numbered (n), narrowed to one repo or severity (the numbers stay)
 deploys codex fix <n> [--preview]     # finding <n> of the newest scan to autofix like a failed build, with its engine (local: Claude on this Mac; cloud: the routine; see AUTOFIX.md): Claude checks it and opens a fix PR on claude/autofix-<repo>-<sha7>-codex<n>. GitHub repos only; exit 5 when the cloud engine has no routine. --preview shows the masked text and sends nothing
 deploys codex fix-all [--only <repo>] [--auto] | status [--json] | stop | auto on|off   # scans the new commits, then Claude on this Mac works through all open findings in the background: one repo at a time, one fix PR per repo. Each finding ends as fixed (settled when the PR is merged), not a bug (settled, with the reason) or skipped (stays open). `auto on` does this after every scheduled scan (off until you turn it on; new findings only, like `--auto`). Merges and deploys nothing itself; waits while the Mac is overloaded
@@ -1026,6 +1036,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_CODEX` | the Codex CLI `deploys codex` runs (default `codex` on the PATH) |
 | `DEPLOYS_CODEX_MODEL` | a model for `codex exec --model` in `deploys codex` (default: what Codex is set to) |
 | `DEPLOYS_CODEX_TIMEOUT` | seconds one Codex run of `deploys codex` may take (1800) |
+| `DEPLOYS_CODEX_FILES` | from this many files on, the first scan reads a repo folder by folder (1500) |
 | `DEPLOYS_CI_GRACE` | seconds a young commit without any check counts as "CI not started yet" for `--when-green` (default 90; [SAFE-DEPLOY.md](SAFE-DEPLOY.md)) |
 | `DEPLOYS_CI_IGNORE` | a regex for check names that do not count for `--when-green` (an optional check that is always red) |
 | `DEPLOYS_NO_JOURNAL` | `1`: a start from the terminal writes no journal line (tests, containers) |
