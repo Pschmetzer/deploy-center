@@ -318,7 +318,7 @@ struct DiskDupesView: View {
                     Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: p)]) } label: { Image(systemName: "magnifyingglass") }
                         .buttonStyle(.borderless)
                         .help(L("Show in Finder", "Im Finder zeigen"))
-                        .accessibilityLabel(L("Show \((p as NSString).lastPathComponent) in Finder", "\((p as NSString).lastPathComponent) im Finder zeigen"))
+                        .accessibilityLabel(L("Show \(Demo.file((p as NSString).lastPathComponent)) in Finder", "\(Demo.file((p as NSString).lastPathComponent)) im Finder zeigen"))
                     Button { model.exclude((p as NSString).deletingLastPathComponent) } label: { Image(systemName: "eye.slash") }
                         .buttonStyle(.borderless).help(L("Leave this folder out of the list", "Diesen Ordner aus der Liste ausschließen"))
                         .accessibilityLabel(L("Leave the folder of \(Demo.file((p as NSString).lastPathComponent)) out of the list", "Ordner von \(Demo.file((p as NSString).lastPathComponent)) aus der Liste ausschließen"))

@@ -259,7 +259,8 @@ struct DiskFileIcon: View {
     init(path: String, thumbnail: Bool = false) { self.path = path; self.thumbnail = thumbnail }
 
     var body: some View {
-        Image(nsImage: image ?? NSWorkspace.shared.icon(forFile: path))
+        // Demo mode: a thumbnail shows what is in the file, so only the icon of its type.
+        Image(nsImage: (Demo.on ? nil : image) ?? NSWorkspace.shared.icon(forFile: path))
             .resizable().aspectRatio(contentMode: .fit)
             .frame(width: 36, height: 36)
             .clipShape(RoundedRectangle(cornerRadius: thumbnail && image != nil ? 4 : 0))
