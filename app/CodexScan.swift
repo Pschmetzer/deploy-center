@@ -7,7 +7,15 @@ import SwiftUI
 
 /// `deploys codex last --json`. Every field is optional, so an older or newer script still decodes.
 struct CodexScanResult: Decodable, Equatable {
-    struct Finding: Decodable, Equatable { let severity: String?; let file: String?; let line: Int?; let title: String?; let detail: String?; var pr: String? }
+    struct Finding: Decodable, Equatable {
+        let severity: String?; let file: String?; let line: Int?; let title: String?; let detail: String?
+        var category: String?; var confidence: String?
+        /// Claude's second opinion: real or not, and why.
+        var confirmed: Bool?; var opinion: String?
+        /// From `deploys codex open` and `overview`: a lasting id, since when, the commit read, and what became of it.
+        var id: String?; var first: String?; var commit: String?
+        var result: String?; var reason: String?; var note: String?; var until: String?; var pr: String?; var merged: String?; var sentAt: String?
+    }
     struct Repo: Decodable, Equatable { let repo: String?; let status: String?; let error: String?; let findings: [Finding]? }
     let at: String?
     let findings: Int?
@@ -70,8 +78,9 @@ enum CodexScanText {
 /// The pill next to "Speed": the two bug checks, both in Settings > Claude. It starts nothing by itself.
 struct CheckMenu: View {
     let open: (_ anchor: String) -> Void
-    /// Every open Codex finding (`deploys codex open --json`), the same number as in the Info Center; 0 shows none.
-    @State private var findings = 0
+    /// Every open Codex finding, the same number as in the Info Center; 0 shows none.
+    @ObservedObject private var watch = InfoWatch.shared
+    private var findings: Int { watch.open ?? 0 }
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -94,14 +103,7 @@ struct CheckMenu: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .layoutPriority(2)
-        .task {
-            var first = true
-            while !Task.isCancelled {
-                if first || NSApp.isActive, let r = try? await Tool.json(["codex", "open", "--json"], as: CodexOpenCount.self, timeout: 30) { findings = r.findings ?? 0 }
-                first = false
-                try? await Task.sleep(nanoseconds: 300 * 1_000_000_000)
-            }
-        }
+        .task { InfoWatch.shared.start() }
         .help(L("Check the repos for bugs and leaked keys", "Repos auf Bugs und geleakte Keys prüfen"))
         .accessibilityLabel(L("Check the repos", "Repos prüfen"))
     }

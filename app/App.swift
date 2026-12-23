@@ -798,6 +798,7 @@ struct DeployCenterApp: App {
                 .onOpenURL { url in
                     guard url.scheme == "deploycenter" else { return }
                     if let tab = SettingsNav.tab(from: url) { store.openSettings(tab); return }
+                    if let info = DeepLink.info(url) { InfoWatch.shared.target = info; openWindow(id: "info"); NSApp.activate(ignoringOtherApps: true); return }
                     if url.host?.lowercased() == "video" { openWindow(id: "video", value: DeepLink.videoPath(url) ?? ""); NSApp.activate(ignoringOtherApps: true); return }
                     if let panel = DeepLink.panel(url) {
                         switch panel {
@@ -905,7 +906,7 @@ struct DeployCenterApp: App {
         Window(L("Agents", "Agents"), id: "agents") { AgentsView() }
         // Free disk space: a report of old worktrees, deleted only after a click and a confirmation.
         // What the checks found per repo and which fix pull requests followed (app/InfoCenter.swift).
-        Window(L("Info Center", "Info-Center"), id: "info") { InfoCenterView() }
+        Window(L("Info Center", "Info-Center"), id: "info") { InfoCenterView(store: store) }
             .defaultSize(width: 1100, height: 700)
         Window(L("Speed Mode Live", "Speed-Modus live"), id: "speed") { SpeedLiveView(store: store) }
             .defaultSize(width: 760, height: 560)
@@ -946,7 +947,7 @@ struct DeployCenterApp: App {
             Image(nsImage: PerfMonitor.icon(active ? "paperplane.fill" : (failed ? "exclamationmark.triangle.fill" : (overBudget ? "dollarsign.circle.fill" : "paperplane")),
                                             health: perfIndicator && (perf.shown != nil || perf.tried) ? perf.health : nil,
                                             number: perfNumber ? PerfPillText.menuNumber(perf.health, perf.shown) : nil))
-                .task { appDelegate.attach(store); store.boot(); SpeedWatch.shared.start(); PerfMonitor.shared.start(); LocalSessionsMonitor.shared.start(); SessionControlStore.shared.start(); ClaudeUsageWatch.shared.start() }
+                .task { appDelegate.attach(store); store.boot(); SpeedWatch.shared.start(); PerfMonitor.shared.start(); LocalSessionsMonitor.shared.start(); SessionControlStore.shared.start(); ClaudeUsageWatch.shared.start(); InfoWatch.shared.start() }
                 .modifier(OpensSettingsOnRequest(store: store))
                 .accessibilityLabel("Deploy Center")
                 .accessibilityValue(active ? L("deploying", "deployt gerade")
@@ -970,10 +971,11 @@ struct MenuCounterText: View {
     @ObservedObject private var disk = DiskModel.shared
     @ObservedObject private var awake = KeepAwake.shared
     @ObservedObject private var claude = ClaudeUsageWatch.shared
+    @ObservedObject private var info = InfoWatch.shared
     var body: some View {
         // A sun while the Mac is kept awake (KeepAwake.swift), so it shows at a glance.
         let sun = awake.on ? "☀︎" : nil
-        let t = MenuBarSummary.counter(choice, waiting: waiting, failed: failed, backlog: speed.status?.backlog, freeBytes: disk.freeBytes, critical: critical, claudeTokens: claude.today?.total.tokens)
+        let t = MenuBarSummary.counter(choice, waiting: waiting, failed: failed, backlog: speed.status?.backlog, freeBytes: disk.freeBytes, critical: critical, claudeTokens: claude.today?.total.tokens, codexHigh: info.high)
         let line = [t, sun].compactMap({ $0 }).joined(separator: " ")
         if !line.isEmpty { Text(line) }
     }

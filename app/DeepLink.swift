@@ -45,6 +45,15 @@ enum DeepLink {
         }
     }
 
+    /// `deploycenter://info`, `info?repo=owner/name`, `info?finding=<id>`: the Info Center, on that repo or finding; it only shows.
+    struct Info: Equatable { let repo: String?; let finding: String? }
+    static func info(_ url: URL) -> Info? {
+        guard url.scheme?.lowercased() == "deploycenter", url.host?.lowercased() == "info" else { return nil }
+        let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let id = q.first { $0.name == "finding" }?.value.flatMap { $0.count <= 20 && !$0.isEmpty && $0.allSatisfy { $0.isASCII && $0.isNumber } ? $0 : nil }
+        return Info(repo: q.first { $0.name == "repo" }?.value?.nilIfEmpty, finding: id)
+    }
+
     /// `deploycenter://video?path=/abs/edit_decisions.json`: the cut opens in the video editor, read only until
     /// Save is clicked. Only an absolute path to an existing `.json` file passes.
     static func videoPath(_ url: URL) -> String? {
