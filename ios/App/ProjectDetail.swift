@@ -34,6 +34,7 @@ struct ProjectDetail: View {
             // The answer to the most important question comes first (B508).
             WhyNotLiveSection(store: store, asks: asks, project: p) { renderAction = .resume }
             CommitPairSection(project: p)
+            SupplySection(store: store, project: p)
             if !titles.isEmpty { PendingSection(project: p, titles: titles, risks: risks) }
             Section(L("Deploys", "Deploys")) {
                 if let o = store.lastOwn[p.key] {

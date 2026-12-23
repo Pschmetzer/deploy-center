@@ -896,6 +896,33 @@ let alertsNoToken = await GitHub(token: nil, session: Stub.session).alerts(repo:
 check(alertsRead?.high == 1 && alertsRead?.vulnerable == true, "alerts: counted")
 check(alertsLocked == nil && alertsNoToken == nil, "alerts: not known without the right or a token")
 runHeadlineAndAlertTests()
+// Secret scanning: only a number, and it counts even where Dependabot cannot be read.
+Stub.routes["/repos/o/locked/secret-scanning/alerts?state=open&hide_secret=true&per_page=100&page=1"] = (200, [:], #"[{"number":1}]"#)
+let secretOnly = await GitHub(token: "t", session: Stub.session).alerts(repo: "o/locked")
+check(secretOnly?.secrets == 1 && secretOnly?.vulnerable == true && secretOnly?.code == nil && alertsRead?.secrets == nil, "secret scanning: counted, else not known")
+// Code scanning: every page counted; scanning not set up is "not known", never zero.
+let codePage = "[" + Array(repeating: "{}", count: 100).joined(separator: ",") + "]"
+Stub.routes["/repos/o/r/code-scanning/alerts?state=open&per_page=100&page=1"] = (200, [:], codePage)
+Stub.routes["/repos/o/r/code-scanning/alerts?state=open&per_page=100&page=2"] = (200, [:], #"[{},{}]"#)
+let codeRead = await GitHub(token: "t", session: Stub.session).alerts(repo: "o/r")
+Stub.routes["/repos/o/r/code-scanning/alerts?state=open&per_page=100&page=2"] = (500, [:], "")
+let codeHalf = await GitHub(token: "t", session: Stub.session).alerts(repo: "o/r")
+check(codeRead?.code == 102 && codeHalf != nil && codeHalf?.code == nil && alertsRead?.code == nil, "code scanning: counted over the pages, else not known")
+// Attestations: asked for the digests of the release files tagged at the live commit, checksum lists left out.
+let digest = "sha256:" + String(repeating: "a", count: 64)
+Stub.routes["/repos/o/r/tags?per_page=100"] = (200, [:], #"[{"name":"v1","commit":{"sha":"live"}},{"name":"v0","commit":{"sha":"old"}}]"#)
+Stub.routes["/repos/o/r/releases/tags/v1"] = (200, [:], #"{"assets":[{"name":"app.zip","digest":"\#(digest)"},{"name":"checksums.txt","digest":"sha256:\#(String(repeating: "b", count: 64))"},{"name":"odd.zip","digest":"sha256:../x"}]}"#)
+Stub.routes["/repos/o/r/attestations/\(digest)"] = (200, [:], #"{"attestations":[{"bundle":{}}]}"#)
+let attestedYes = await GitHub(token: "t", session: Stub.session).attested(repo: "o/r", sha: "live")
+Stub.routes["/repos/o/r/attestations/\(digest)"] = (404, [:], #"{"message":"Not Found"}"#)
+let attestedNo = await GitHub(token: "t", session: Stub.session).attested(repo: "o/r", sha: "live")
+Stub.routes["/repos/o/r/attestations/\(digest)"] = (403, [:], #"{"message":"Resource not accessible"}"#)
+let attestedUnknown = await GitHub(token: "t", session: Stub.session).attested(repo: "o/r", sha: "live")
+let attestedNoBuild = await GitHub(token: "t", session: Stub.session).attested(repo: "o/r", sha: "untagged")
+let attestedNoToken = await GitHub(token: nil, session: Stub.session).attested(repo: "o/r", sha: "live")
+check(attestedYes == .yes && attestedNo == .no && attestedUnknown == .unknown, "attestations: yes, no, not known")
+check(attestedNoBuild == nil && attestedNoToken == nil, "attestations: nothing said without a release file or a token")
+check(SupplyChain.combined([.yes, .unknown]) == .unknown && SupplyChain.combined([.yes, .no]) == .no, "attestations: yes only when every file is")
 let pv = Vercel(token: "t", team: nil, session: Stub.session)
 var px = PhoneProject(provider: .vercel, id: "prj_1", name: "alpha"); px.branch = "main"
 let pre = try? await pv.previews(px)
