@@ -619,7 +619,7 @@ struct HubConversation: View {
         }
         .task {
             guard !s.isCloud else { return }
-            await hub.refreshReporting()
+            Task { await hub.refreshReporting() }   // on its own: the messages do not wait for it
             while !Task.isCancelled { await reload(); try? await Task.sleep(nanoseconds: 3_000_000_000) }
         }
     }

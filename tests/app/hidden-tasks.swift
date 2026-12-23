@@ -1,6 +1,6 @@
 // App tests: a load that hangs on a view with nothing in it yet still runs (app/Shipped.swift,
 // app/SimGuard.swift). SwiftUI runs no task on an empty Group or an EmptyView, so these views are hosted in a window
-// that is never shown.
+// that is never shown. Each one sits beside a sibling, as in the app: alone as the root, even an empty view's task runs.
 
 import AppKit
 import SwiftUI
@@ -23,7 +23,7 @@ import SwiftUI
         if args.first == "merges" { asked.value = true }
         throw ToolError(message: "not in this test")
     }
-    host(MergesHeadline(store: Store())) { _ in asked.value == true }
+    host(HStack { Text("header"); MergesHeadline(store: Store()) }) { _ in asked.value == true }
     expect("hidden: the merges line asks while it is still empty", asked.value == true, true)
     Tool.testRunner = nil
 
@@ -44,6 +44,6 @@ import SwiftUI
         .with(prs: [ShippedPR(n: 7, title: "Fix the cart")], repo: "acme/shop"))
     Journal.flush()
     var height: CGFloat = 0
-    host(ShippedSection(item: shop)) { view in height = view.fittingSize.height; return height > 0 }
-    expect("hidden: what went live shows with nothing waiting", height > 0, true)
+    host(VStack(spacing: 0) { Color.clear.frame(width: 1, height: 1); ShippedSection(item: shop) }) { view in height = view.fittingSize.height; return height > 1 }
+    expect("hidden: what went live shows with nothing waiting", height > 1, true)
 }

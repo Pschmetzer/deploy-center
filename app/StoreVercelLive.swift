@@ -40,12 +40,14 @@ extension Store {
 
     /// Reads the list until the finished build no longer waits; false after about three minutes.
     private func servesStaged(_ item: Item) async -> Bool {
-        for _ in 0..<18 {
+        // By the clock: one read of a big account takes minutes, and the row stays busy meanwhile.
+        let end = Date().addingTimeInterval(180)
+        repeat {
             await load(item.platform, fresh: true)
             guard let now = itemNow(item) else { return false }
             if now.staged == nil, !now.partial { return true }   // a partly read list says nothing about it
             try? await Task.sleep(nanoseconds: Self.pollNanos ?? 10_000_000_000)
-        }
+        } while Date() < end
         return false
     }
 
