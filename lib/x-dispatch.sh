@@ -111,13 +111,14 @@ dispatch_items() {
           | tostring | ("0000000000" + .) | .[-10:])})'
 }
 
-# dispatch_place <dir> <slug> <text> <repo needs the Mac: reasons, one a line>: "local" or "cloud", and why.
-dispatch_place() {
-  local t; t="$(printf '%s' "$3" | tr '[:upper:]' '[:lower:]')"
-  if [ -z "$2" ]; then echo "local	the repo has no GitHub remote"; return; fi
-  if printf '%s' "$t" | grep -qE "$DISPATCH_MAC_RE"; then echo "local	it names something only this Mac has"; return; fi
-  if [ -n "$4" ] && printf '%s' "$t" | grep -qE "$DISPATCH_APP_RE"; then echo "local	it is in the app part of a repo that needs the Mac ($(printf '%s' "$4" | head -1))"; return; fi
-  echo "cloud	needs nothing of this Mac"
+# dispatch_places <slug> <repo needs the Mac: reasons, one a line>: stdin the items of a repo: each with place ("local" or "cloud") and
+# placeWhy. One jq for all of them: a few programs per item took more than the 15 minutes of a run with thousands of items.
+dispatch_places() {
+  jq -c --arg s "$1" --arg m "${2%%$'\n'*}" --arg mac "$DISPATCH_MAC_RE" --arg app "$DISPATCH_APP_RE" 'map((.text | ascii_downcase) as $t
+    | . + (if $s == "" then {place: "local", placeWhy: "the repo has no GitHub remote"}
+      elif $t | test($mac) then {place: "local", placeWhy: "it names something only this Mac has"}
+      elif $m != "" and ($t | test($app)) then {place: "local", placeWhy: "it is in the app part of a repo that needs the Mac (\($m))"}
+      else {place: "cloud", placeWhy: "needs nothing of this Mac"} end))'
 }
 
 # dispatch_prs <slug>: the open pull requests of the repo as one lower-case text (titles, branches and bodies).
@@ -141,19 +142,13 @@ dispatch_queue() {
     prs="$(dispatch_prs "$slug")"
     log="$(git -C "$d" log "$ref" -n 2000 --format=%B 2>/dev/null | grep -oE 'dc-task:[0-9]{10}' | sort -u)" || log=""
     macwhy=""; ! declare -F cloudfit_repo >/dev/null || macwhy="$(cloudfit_repo "$d" 2>/dev/null | grep -vE '^no GitHub remote$')" || true
-    local tsv="" row id text place
-    while IFS= read -r row; do
-      id="$(jq -r .id <<<"$row")"; text="$(jq -r .text <<<"$row")"
-      place="$(dispatch_place "$d" "$slug" "$text" "$macwhy")"
-      tsv="$tsv$id	${place%%	*}	${place#*	}"$'\n'
-    done < <(jq -c '.[]' <<<"$items")
+    items="$(dispatch_places "$slug" "$macwhy" <<<"$items")"
     # On pipes, not in the arguments: together they pass the system's limit ("Argument list too long").
-    next="$(jq -c --slurpfile cur <(printf '%s' "$out") --slurpfile st <(printf '%s' "$st") --argjson now "$now" --argjson ttl "$ttl" --rawfile prs <(printf '%s' "$prs") --rawfile log <(printf '%s' "$log") --rawfile tsv <(printf '%s' "$tsv") '
-      ($tsv | split("\n") | map(select(length > 0) | split("\t") | {key: .[0], value: {place: .[1], placeWhy: .[2]}}) | from_entries) as $pl
-      | $cur[0] + map(. as $i | $pl[$i.id] as $p
+    next="$(jq -c --slurpfile cur <(printf '%s' "$out") --slurpfile st <(printf '%s' "$st") --argjson now "$now" --argjson ttl "$ttl" --rawfile prs <(printf '%s' "$prs") --rawfile log <(printf '%s' "$log") '
+      $cur[0] + map(. as $i
         | ($i.text | ascii_downcase | .[0:40]) as $head
         | ($st[0].tasks[$i.id] // null) as $t
-        | . + $p + (
+        | . + (
           if ($log | contains("dc-task:\($i.id)")) then {status: "main", why: "a commit on the default branch carries its marker"}
           elif ($prs | contains("dc-task:\($i.id)")) or (($head | length) >= 24 and ($prs | contains($head))) then {status: "pr", why: "an open pull request has it"}
           elif $t != null and ($now - ($t.at // 0)) < $ttl * 3600 then {status: "running", why: "handed out \(($now - $t.at) / 60 | floor) min ago (\($t.place))"}
