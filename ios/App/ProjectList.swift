@@ -154,6 +154,10 @@ struct ProjectList: View {
         }
         .onAppear { StartTimer.listShown(); hidden = Snooze.active(); pins = Pins.all(); search = ListSearch(query) }
         .onChange(of: query) { _, q in search = ListSearch(q) }
+        // is:vulnerable reads the alerts first: only then, and again when the list was reloaded.
+        .task(id: search.needsAlerts ? "\(store.projects.count) \(store.loadedAt?.timeIntervalSince1970 ?? 0)" : "") {
+            if search.needsAlerts { await store.loadAlerts() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .nudgeFirstRow)) { _ in
             guard !reduceMotion, let key = store.projects.first(where: { hidden[$0.key] == nil })?.key else { return }
             withAnimation(.spring(duration: 0.35)) { nudged = key }
@@ -333,13 +337,17 @@ struct ProjectList: View {
         // In iPhone landscape the numbers in one row say the same as the headline: the room goes to the list (ui 12).
         if !(vSize == .compact && AdaptiveLayout.summary(AdaptiveLayout.TextScale(typeSize)) == .row) {
             // The first heading of the screen looks like one (ui 134).
-            Text(ListHeadline.line(store.projects)).font(.headline).accessibilityAddTraits(.isHeader)
+            let feed = store.demo ? DemoData.feed() : (store.ignoreLink ? nil : store.feed)
+            Text(ListHeadline.line(store.projects, today: ListHeadline.today(feed))).font(.headline).accessibilityAddTraits(.isHeader)
         }
         // Hidden projects are not counted; the PR number has a filter of its own (IDEEN-74 ui 170, 171, 187).
         Summary(store: store, active: scope, hidden: Set(store.projects.filter(away).map(\.key)), prsActive: query == "is:pr",
                 onPRs: { query = query == "is:pr" ? "" : "is:pr" }) { scope = scope == $0 ? .all : $0 }
         if onlyChanged {
             Button { onlyChanged = false } label: { Label(L("Only changed projects are shown · Show all", "Nur geänderte Projekte sichtbar · Alle zeigen"), systemImage: "line.3.horizontal.decrease.circle.fill") }
+        }
+        if search.needsAlerts && !store.demo, let note = SupplyChain.alertsNote(repos: Set(store.projects.compactMap(\.repo)), read: store.alertsByRepo.mapValues({ $0.counts })) {
+            Label(note, systemImage: "shield.lefthalf.filled").font(.footnote).foregroundStyle(.secondary)
         }
         // A filter picked on a number is visible and undone here: the scope bar shows only while searching.
         if scope != .all {
@@ -822,7 +830,8 @@ struct ProjectList: View {
         }
         if onlyChanged && p.group == .live && !pins.contains(p.key) { return false }
         return search.isEmpty || search.matches(p, pinned: pins.contains(p.key), center: CostLogic.center(p.name, in: store.feed?.costs?.centers),
-                                                client: search.clients.isEmpty && search.notClients.isEmpty ? nil : store.client(p, labels: Tenants.labels()))
+                                                client: search.clients.isEmpty && search.notClients.isEmpty ? nil : store.client(p, labels: Tenants.labels()),
+                                                alerts: store.alerts(of: p))
     }
 }
 

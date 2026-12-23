@@ -25,7 +25,7 @@ struct SelectProjectsView: View {
         let search = ListSearch(query)
         let labels = Tenants.labels()
         let shown = store.projects.filter { search.matches($0, pinned: pins.contains($0.key), center: CostLogic.center($0.name, in: store.feed?.costs?.centers),
-                                                          client: store.client($0, labels: labels)) }
+                                                          client: store.client($0, labels: labels), alerts: store.alerts(of: $0)) }
         // Each repeat with the name of the project it repeats, in the order the sheet shows (IDEEN-74 ui 227).
         let names = Dictionary(store.projects.map { ($0.key, $0.shownName) }, uniquingKeysWith: { a, _ in a })
         let same = SameChanges.firstOf(sections: PhoneProject.Group.allCases.map { g in shown.filter { $0.group == g } }).compactMapValues { names[$0] }

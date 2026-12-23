@@ -34,6 +34,8 @@ is:failed checkout           failed projects that mention "checkout"
 
 An operator with an unknown host name is searched as plain text. A word in double quotes is never an operator: `"is:failed"` looks for that text, and `"my app"` is one phrase. A word that looks like a mistyped operator (`is:faild`) gets a "Did you mean is:failed?" button under the field. In demo mode, repo and branch names cannot be searched.
 
+In the iPhone app, `is:vulnerable` (German `ist:verwundbar`) shows projects whose repository has open critical or high Dependabot alerts. The phone reads them from GitHub only while the search has this term, with a token that may read Dependabot alerts. Repositories it cannot read are left out, also by `-is:vulnerable`, and a line above the list says how many.
+
 ## Saved searches
 
 The bookmark button next to the field keeps the current search, such as `is:failed host:render`. Click a saved search to run it again, or remove it. A saved search is only text on this Mac; running it never deploys anything.

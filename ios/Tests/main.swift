@@ -887,6 +887,15 @@ Stub.routes["/v6/deployments?limit=100&since=0&until=5000"] = (200, [:], #"{"dep
 do {
 let pulls = (try? await GitHub(token: "t", session: Stub.session).openPulls(repo: "o/r", branch: "main")) ?? []
 check(pulls.map(\.number) == [7, 8] && pulls.first?.checks == .failed && pulls.first?.url != nil && pulls.last?.url == nil, "pull requests: checks, only GitHub links")
+// is:vulnerable: the open alerts are only counted; no right to read them is "not known", never "none".
+Stub.routes["/repos/o/r/dependabot/alerts?state=open&severity=critical,high&per_page=100"] = (200, [:], #"[{"state":"open","security_vulnerability":{"severity":"high"}}]"#)
+Stub.routes["/repos/o/locked/dependabot/alerts?state=open&severity=critical,high&per_page=100"] = (403, [:], #"{"message":"Resource not accessible"}"#)
+let alertsRead = await GitHub(token: "t", session: Stub.session).alerts(repo: "o/r")
+let alertsLocked = await GitHub(token: "t", session: Stub.session).alerts(repo: "o/locked")
+let alertsNoToken = await GitHub(token: nil, session: Stub.session).alerts(repo: "o/r")
+check(alertsRead?.high == 1 && alertsRead?.vulnerable == true, "alerts: counted")
+check(alertsLocked == nil && alertsNoToken == nil, "alerts: not known without the right or a token")
+runHeadlineAndAlertTests()
 let pv = Vercel(token: "t", team: nil, session: Stub.session)
 var px = PhoneProject(provider: .vercel, id: "prj_1", name: "alpha"); px.branch = "main"
 let pre = try? await pv.previews(px)

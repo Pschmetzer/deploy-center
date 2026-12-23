@@ -141,6 +141,14 @@ struct GitHub {
         return nil
     }
 
+    /// The open critical and high Dependabot alerts, counted (never their content). One page is enough to know whether
+    /// there are any. nil: not known (no token, no right to read them, alerts off, no answer).
+    func alerts(repo: String) async -> SupplyChain.Alerts? {
+        guard !http.token.isEmpty, RateGate.until == nil,
+              let list = try? await http.get("/repos/\(repo)/dependabot/alerts?state=open&severity=critical,high&per_page=100") as? [JSON] else { return nil }
+        return SupplyChain.count(dependabot: list)
+    }
+
     /// The open pull requests against the deployed branch, newest first. With a token, the checks of the first ten.
     func openPulls(repo: String, branch: String) async throws -> [OpenPull] {
         let list = (try await http.get("/repos/\(repo)/pulls?state=open&per_page=50&base=\(Self.queryValue(branch))") as? [JSON]) ?? []

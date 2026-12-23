@@ -146,6 +146,9 @@ final class PhoneStore: ObservableObject {
     @Published var autopilot: PhoneLink.AutopilotState?
     /// What the Mac adds (costs, freeze window, on call, domains); nil without the link or an old Mac.
     @Published var feed: PhoneFeed?
+    /// Open security alerts by repository, read only for `is:vulnerable`; `counts` nil: asked, not known.
+    @Published var alertsByRepo: [String: (counts: SupplyChain.Alerts?, at: Date)] = [:]
+    func alerts(of p: PhoneProject) -> SupplyChain.Alerts? { p.repo.flatMap { alertsByRepo[$0]?.counts } }
 
     var hasAccount: Bool { token(.vercel) != nil || token(.render) != nil }
     /// A key typed (or scanned) on this phone wins; otherwise the one from the Mac.
@@ -174,7 +177,7 @@ final class PhoneStore: ObservableObject {
         let ok = Keychain.set(k.rawValue, value)
         if ok { KeyHealth.saved(k.rawValue) }
         // A limit belongs to the token that hit it: a new GitHub token is tried at once.
-        if k == .github { RateGate.clear() }
+        if k == .github { RateGate.clear(); alertsByRepo = [:] }
         ownCache[k] = nil; failedReadAt[k] = nil
         return ok
     }
@@ -311,7 +314,7 @@ final class PhoneStore: ObservableObject {
         teamCache = nil
         ETags.shared.removeAll()
         HistoryCache.clear(); LogCache.clear(); RenderDeps.shared.removeAll(); RateGate.clear(); NetLog.shared.removeAll()
-        projects = []; errors = []; stale = []; loadedAt = nil; keyRefused = false
+        projects = []; errors = []; stale = []; loadedAt = nil; keyRefused = false; alertsByRepo = [:]
         wipeSerial += 1
         try? FileManager.default.removeItem(at: Background.lastURL)
         if let url = DeploySnapshot.groupURL { try? FileManager.default.removeItem(at: url) }

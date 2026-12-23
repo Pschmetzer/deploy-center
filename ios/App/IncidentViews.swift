@@ -88,6 +88,7 @@ struct IncidentView: View {
                     if let g = i.lastGood {
                         LabeledContent(L("Last good deploy", "Letzter guter Stand"), value: (g.title ?? g.sha.map { String($0.prefix(7)) } ?? g.id))
                     }
+                    if let c = i.chainText(hideName: PhoneStore.hideNames) { LabeledContent(L("Escalation chain", "Eskalationskette"), value: c) }
                     Picker(L("Severity", "Schweregrad"), selection: Binding(get: { i.severity }, set: { s in if let s { change { $0.setSeverity(s, team: severities) } } })) {
                         Text(L("Not set", "Nicht gesetzt")).tag(Severity?.none)
                         ForEach(Severity.allCases, id: \.self) { s in Text(s.label + " – " + s.meaning(severities)).tag(Severity?.some(s)) }

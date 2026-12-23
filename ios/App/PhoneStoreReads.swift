@@ -12,6 +12,19 @@ extension PhoneStore {
         if demo { return DemoData.previews() }
         return try await vercel().previews(p)
     }
+    /// Reads the security alerts of the listed repositories for `is:vulnerable`: each repository once, again after 15 minutes.
+    /// The demo and a repository the MDM does not allow are not asked.
+    func loadAlerts() async {
+        guard !demo else { return }
+        let token = token(.github)
+        for repo in Set(projects.compactMap(\.repo)).sorted() {
+            if let at = alertsByRepo[repo]?.at, Date().timeIntervalSince(at) < 15 * 60 { continue }
+            // A repository the MDM does not allow counts as not known, so the list does not wait for it.
+            let a = ManagedConfig.current.repoAllowed(repo) ? await GitHub(token: token).alerts(repo: repo) : nil
+            if Task.isCancelled { return }
+            alertsByRepo[repo] = (a, Date())
+        }
+    }
     /// The links of the project's deploy-center.json (runbook, monitoring, incident tool, contact), checked against the MDM's
     /// allowedLinkHosts. Read once per repo and app run; nil without a repo or a file.
     func teamLinks(_ p: PhoneProject) async -> (links: TeamLinks.Links, file: TeamLinks.File)? {
@@ -29,8 +42,9 @@ extension PhoneStore {
         let records = await history(p, quiet: true) ?? []
         let good = Incident.lastGood(records.map { .init(id: $0.id, state: $0.state, at: $0.at, current: $0.current, sha: $0.sha, title: $0.title) })
         let noteAt = NoteInbox.load().entries.first { $0.project == p.key && $0.kind == "failed" }?.at
+        let chain = await teamLinks(p).map { $0.file.escalation(for: p.name) } ?? []
         let i = Incident.start(project: p.key, name: p.shownName, platform: p.provider.rawValue, failedAt: p.latestAt, noteAt: noteAt,
-                               lastGood: good, providerOutage: providerOutage)
+                               lastGood: good, providerOutage: providerOutage, chain: chain)
         var all = IncidentStore.all(); all.append(i); IncidentStore.save(all)
         AuditTrail.record(.init(at: i.startedAt, event: .incidentStarted, platform: p.provider.rawValue, name: p.shownName, detail: L("Incident started", "Vorfall gestartet")))
         return i

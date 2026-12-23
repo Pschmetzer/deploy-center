@@ -260,3 +260,36 @@ func runUI74ListChecks() {
 }
 
 private enum Group74 { static var attentionTitle: String { PhoneProject.Group.attention.title } }
+
+// The headline's deploys of today and `is:vulnerable`.
+func runHeadlineAndAlertTests() {
+    let utc = TimeZone(identifier: "UTC")!
+    let now = ISO8601DateFormatter().date(from: "2026-12-23T12:00:00Z")!
+    func feed(at: String, day: String, total: Int?, failed: Int) -> PhoneFeed {
+        var f = PhoneFeed(format: PhoneFeed.format, version: 1, at: at)
+        f.deploys = .init(day: day, total: total, failed: failed)
+        return f
+    }
+    let t = ListHeadline.today(feed(at: "2026-12-23T11:00:00Z", day: "2026-12-23", total: 324, failed: 262), now: now, timeZone: utc)
+    check(t?.total == 324 && t?.failed == 262, "headline: today's deploys from the Mac's feed")
+    check(ListHeadline.today(feed(at: "2026-12-23T11:00:00Z", day: "2026-12-22", total: 5, failed: 0), now: now, timeZone: utc) == nil, "headline: yesterday's count is not today's")
+    check(ListHeadline.today(feed(at: "2026-12-21T11:00:00Z", day: "2026-12-23", total: 5, failed: 0), now: now, timeZone: utc) == nil, "headline: a stale feed counts nothing")
+    check(ListHeadline.today(feed(at: "2026-12-23T11:00:00Z", day: "2026-12-23", total: nil, failed: 0), now: now, timeZone: utc) == nil
+          && ListHeadline.today(nil, now: now) == nil, "headline: no count, nothing said")
+
+    var p = PhoneProject(provider: .vercel, id: "a", name: "a")
+    p.repo = "o/r"; p.branch = "main"; p.liveSha = "a"; p.headSha = "a"; p.liveState = "READY"; p.latestState = "ERROR"
+    check(ListHeadline.line([p], today: (324, 262)) == L("1 failed · 324 deploys today (262 failed)", "1 Fehler · 324 Deploys heute (262 fehlgeschlagen)"), "headline: deploys after what needs a look")
+    p.latestState = "READY"
+    check(ListHeadline.line([p], today: (1, 0)) == L("Your project is up to date. 1 deploy today.", "Dein Projekt ist aktuell. 1 Deploy heute."), "headline: calm, with one deploy")
+    check(ListHeadline.line([], today: (3, 0)) == L("No projects yet.", "Noch keine Projekte."), "headline: no projects, no count")
+
+    let bad = SupplyChain.Alerts(critical: 1), fine = SupplyChain.Alerts()
+    func hit(_ q: String, _ a: SupplyChain.Alerts?) -> Bool { ListSearch(q).matches(p, pinned: false, alerts: a) }
+    check(hit("is:vulnerable", bad) && !hit("is:vulnerable", fine) && !hit("is:vulnerable", nil), "search: is:vulnerable")
+    check(!hit("-is:vulnerable", bad) && hit("-is:vulnerable", fine) && !hit("-is:vulnerable", nil), "search: -is:vulnerable is no all-clear for unknown alerts")
+    check(ListSearch("ist:verwundbar").states == ["vulnerable"] && ListSearch("is:vulnerable").needsAlerts && !ListSearch("is:failed").needsAlerts, "search: the term and when alerts are needed")
+    check(SupplyChain.alertsNote(repos: ["o/r"], read: [:]) == L("Reading security alerts …", "Sicherheitswarnungen werden gelesen …"), "alerts: still reading")
+    check(SupplyChain.alertsNote(repos: ["o/r", "o/s"], read: ["o/r": bad, "o/s": nil])?.contains("1") == true
+          && SupplyChain.alertsNote(repos: ["o/r"], read: ["o/r": bad]) == nil, "alerts: says how many are not known")
+}
