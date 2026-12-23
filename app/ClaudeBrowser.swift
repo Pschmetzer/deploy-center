@@ -158,7 +158,7 @@ struct ClaudeBrowserView: View {
                     Picker(L("Account", "Konto"), selection: Binding(get: { browser.account ?? "" }, set: { browser.account = $0; if let v = browser.view($0) { browser.check(v) } })) {
                         ForEach(browser.accounts) { a in Text(Demo.mask(a.label)).tag(a.id) }
                     }
-                    .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 420)
+                    .pickerStyle(.menu).labelsHidden().fixedSize()
                 }
                 if let a = browser.account {
                     Text(cleaner.signedIn(a) ? L("signed in", "angemeldet") : (cleaner.state.accounts[a]?.lastError ?? L("not signed in: sign in below (“Continue with email”)", "nicht angemeldet: unten anmelden („Mit E-Mail fortfahren“)")))

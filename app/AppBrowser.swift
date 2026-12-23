@@ -115,11 +115,13 @@ extension WKWebsiteDataStore {
         return v
     }
 
-    @discardableResult func newTab(_ url: URL = chatGPT) -> BrowserTab {
+    /// `script` runs in the page before its own.
+    @discardableResult func newTab(_ url: URL = chatGPT, script: String? = nil) -> BrowserTab {
         let id = Self.isClaude(url) ? signedInAccount() : nil
         if id != nil, account == nil { account = id }
         let c = WKWebViewConfiguration()
         c.websiteDataStore = id.flatMap { CloudCleaner.store($0) } ?? Self.plainStore(for: url)
+        if let script { c.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         let t = BrowserTab(web: makeWeb(c, claude: id != nil), account: id)
         t.storeKey = Self.storeKey(url)
         t.web.load(URLRequest(url: url))

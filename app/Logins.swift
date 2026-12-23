@@ -176,7 +176,7 @@ struct StoreLoginButton: View {
         var seen = Self.seen
         let new: [Row] = entries.compactMap { e in
             guard !skip.contains(e.id), let (url, host) = SessionAccess.target(e.url) else { return nil }
-            let s = SessionAccess.state(host: host, cookies: cookies, seenBefore: seen.contains(host))
+            let s = SessionAccess.state(host: host, cookies: cookies, seenBefore: seen.contains(host), inStorage: SessionLogins.shared.inStorage(host))
             // "missing" only: a site that was signed in once has a sign-in, whatever its code looks like
             if s == "missing", noLogin.contains(e.id) { return nil }
             if s == "connected" || s == "expiring" { seen.insert(host) }
