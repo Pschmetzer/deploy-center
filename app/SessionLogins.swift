@@ -43,11 +43,13 @@ enum SessionAccess {
     }
 
     private static let sensitive = try! NSRegularExpression(pattern:
-        #"\b(delet|remov|destroy|eras|discard|pay|buy|purchas|order|check ?out|subscri|refund|transfer|send|submit|publish|post\b|deploy|releas|go live|reset|revoke|invit|confirm)"#
-        + #"|lösch|entfern|verwerf|zurücksetz|zahl|kauf|bestell|abonn|erstatt|überweis|send|schick|veröffentlich|posten|live stell|einlad|kündig|widerruf|bestätig"#,
+        #"\b(delet|remov|destroy|eras|discard|pay|buy|purchas|order|check ?out|subscri|refund|transfer|send|submit|publish|post\b|deploy|releas|go live|reset|revoke|invit|confirm"#
+        + #"|redeploy|roll(ed|ing)?[ -]?back|promot|restart|scal(e|ing)|disabl|deactivat|rotat|regenerat|archiv|suspend|restor)"#
+        + #"|zurückroll|wiederherstell|deaktivier|neu ?start|lösch|entfern|verwerf|zurücksetz|zahl|kauf|bestell|abonn|erstatt|überweis|send|schick|veröffentlich|posten|live stell|einlad|kündig|widerruf|bestätig"#,
         options: [.caseInsensitive])
 
-    /// Does a button read like delete, pay, send or publish? By its words only, so not gapless.
+    /// Does a button read like delete, pay, send, publish or a change to what runs (rollback, restart, disable)?
+    /// By its words only, so not gapless.
     static func isSensitive(_ label: String) -> Bool {
         let t = label.precomposedStringWithCanonicalMapping
         return sensitive.firstMatch(in: t, range: NSRange(t.startIndex..., in: t)) != nil
