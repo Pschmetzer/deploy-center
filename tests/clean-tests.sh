@@ -76,6 +76,7 @@ expect "dirty worktree kept" "$([ -d "$tmp/root/shop-dirty" ] && echo there)" th
 expect "fresh: node_modules kept" "$([ -d "$tmp/root/shop-fresh/node_modules" ] && echo there)" there
 expect "tracked build/ kept" "$(cat "$r/build/tracked.txt")" kept
 expect "journal line" "$(grep -c '"clean"' "$tmp/journal.jsonl" 2>/dev/null)" 1
+expect "journal: housekeeping is no deploy" "$(jq -r 'select(.name == "clean") | .result' "$tmp/journal.jsonl")" other
 
 out="$(cli clean --root "$tmp/root" --min-free 1 --json)"
 expect "enough free space: skipped" "$(echo "$out" | jq .skipped)" true

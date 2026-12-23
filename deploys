@@ -1466,7 +1466,7 @@ journal_file() {
   else echo "$CONFIG_DIR/journal.jsonl"; fi
 }
 journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON object: repo, sha, prs (lib/x-shipped.sh)>]
-  local f p; f="$(journal_file)"
+  local f p r="$3"; f="$(journal_file)"; [ "$1:$r" != cli:live ] || r=other  # work on this Mac (disk, repos …) is no deploy
   # The provider's own label (Netlify, Cloudflare Pages …), as the app writes it.
   p=""; if is_provider "$1"; then p="$(meta_str "$1" label 2>/dev/null)"; fi; [ -n "$p" ] || p="$1"
   mkdir -p "$(dirname "$f")" 2>/dev/null || { echo "Warning: could not write the history (no folder for $f); this action is not in it" >&2; return 0; }
@@ -1490,7 +1490,7 @@ journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON 
     [ -z "$det" ] || det="$(printf '%s' "$det" | af_mask 2>/dev/null)" || det="[detail not stored: it could not be masked]"
     name="$(printf '%s' "$name" | af_mask 2>/dev/null)" || name="[name not stored]"
   fi
-  local jline="" hasher; jline="$(jq -nc --arg p "$p" --arg n "$name" --arg r "$3" --arg d "$det" --arg h "$prev" --arg by "$(! declare -F journal_by >/dev/null || journal_by)" --arg src "$(! declare -F journal_source >/dev/null || journal_source)" --argjson ex "$ex" --argjson tx "$( { declare -F team_journal_extra >/dev/null && team_journal_extra "$name"; } || echo '{}')" \
+  local jline="" hasher; jline="$(jq -nc --arg p "$p" --arg n "$name" --arg r "$r" --arg d "$det" --arg h "$prev" --arg by "$(! declare -F journal_by >/dev/null || journal_by)" --arg src "$(! declare -F journal_source >/dev/null || journal_source)" --argjson ex "$ex" --argjson tx "$( { declare -F team_journal_extra >/dev/null && team_journal_extra "$name"; } || echo '{}')" \
     '{at:(now | floor | todate), platform:$p, name:$n, result:$r, seconds:null, detail:$d} + (if $by == "" then {} else {by:$by} end) + (if $src == "" then {} else {source:$src} end) + ($tx | if type == "object" then . else {} end) + ($ex | del(.at, .platform, .name, .result, .detail, .by, .source, .prevHash)) + {prevHash:(if $h == "" then null else $h end)}' 2>/dev/null)" \
     && printf '%s\n' "$jline" >> "$f" 2>/dev/null \
     || { jline=""; echo "Warning: could not write the history ($f): the disk may be full or the file read-only; this action is not in it" >&2
