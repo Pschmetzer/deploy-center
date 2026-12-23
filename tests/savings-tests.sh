@@ -98,6 +98,14 @@ expect "Vercel builds: minutes of READY builds only, built commits with their ti
 expect "Render builds: minutes of live builds, fractions of seconds read" "$(sv_builds render svc srv-x | jq -c '{minutes:(.minutes | map(. * 10 | round)), b:[.built[].sha]}')" \
   '{"minutes":[40],"b":["r3","r2"]}'
 
+# --- the projects: a file that is not there is normal, a damaged one and a failed read are no "nothing saved" ---
+pj() { ( all_json() { echo "${ALL_OUT}"; return "${ALL_RC:-0}"; }; export REPOS="$1"; sv_projects 2>&1 ); }
+one='[{"platform":"render","name":"svc","id":"srv-x"}]'
+expect "projects: without vercel-repos.json the other platforms are still read" "$(ALL_OUT="$one" pj "$tmp/none.json" | jq -c 'map(.name)')" '["svc"]'
+echo 'broken' > "$tmp/bad.json"
+expect "projects: a damaged vercel-repos.json is said" "$(ALL_OUT="$one" pj "$tmp/bad.json" | grep -c 'is damaged')" "1"
+expect "projects: nothing read is an error, not nothing saved" "$(ALL_OUT='[]' ALL_RC=1 pj "$tmp/none.json" | grep -c 'could be read')" "1"
+
 # --- the whole way, with the projects and billing stood in ---
 sv_projects() { echo '[{"platform":"vercel","name":"web","id":"web","repo":"me/web","ref":"main","auto":true,"offAt":1769644800},
                        {"platform":"vercel","name":"bare","id":"bare","repo":null,"ref":null,"auto":true,"offAt":null}]'; }

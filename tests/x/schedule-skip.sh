@@ -43,6 +43,16 @@ expect "status names them" "$(cli schedule status --json | jq -c .skipped)" '["2
 has "undo one" "$(cli schedule skip 2026-12-24 --undo)" "Not skipped any more: 2026-12-24"
 expect "the other stays" "$(jq -c .dates "$DEPLOYS_CONFIG/schedule-skip.json")" '["2026-12-31"]'
 cli schedule skip 2026-12-01 >/dev/null 2>&1; expect "a day that is over: exit 1" "$?" "1"
+out="$(cli schedule skip 2026-12-24)"; [[ "$out" != *"interval deploy"* ]] && ok "no interval note without one" || fail "no interval note without one" "$out"
+echo '{"minutes":30,"args":[]}' > "$DEPLOYS_CONFIG/schedule-every.json"
+has "the interval deploy does not skip days, and skip says so" "$(cli schedule skip 2026-12-25)" "does not skip any day"
+rm -f "$DEPLOYS_CONFIG/schedule-every.json"; cli schedule skip-clear >/dev/null
+# daily replaces interval only once its own job is there: a launchctl that refuses must not leave neither
+mkdir -p "$tmp/bad"; printf '#!/bin/bash\n[ "$1" = bootstrap ] || [ "$1" = load ] && exit 1\nexit 0\n' > "$tmp/bad/launchctl"; chmod +x "$tmp/bad/launchctl"
+echo '{"minutes":30,"args":[]}' > "$DEPLOYS_CONFIG/schedule-every.json"
+DEPLOYS_LAUNCH_DIR="$tmp/agents" PATH="$tmp/bad:$PATH" cli schedule daily 04:00 >/dev/null 2>&1
+[ -f "$DEPLOYS_CONFIG/schedule-every.json" ] && ok "a daily job that does not load keeps the interval one" || fail "a daily job that does not load keeps the interval one" "removed"
+rm -f "$DEPLOYS_CONFIG/schedule-every.json"; echo '{"daily":{"at":"09:00","args":["--when-green"]}}' > "$DEPLOYS_CONFIG/schedule.json"
 cli schedule skip 2026-02-30 >/dev/null 2>&1; expect "no such date: exit 1" "$?" "1"
 cli schedule skip >/dev/null 2>&1; expect "no date: a usage error" "$?" "2"
 cli schedule skip-clear >/dev/null

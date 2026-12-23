@@ -437,6 +437,8 @@ fresh; : > "$CALLS"
 out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
 expect "expiry: an approval older than approvalsValidHours does not count" "$rc:$(grep -c 'vercel POST' "$CALLS")" "1:0"
 has "expiry: it says which expired and how old" "$out" "Expired (approvals count for 24 h): dev-two (review on PR #12, 216 h ago). Ask again."
+expect "expiry: an approval without a time does not count as just given" \
+  "$( (DEPLOYS_LIB=1 . ./deploys; team_now() { echo 1000000; }; team_expire '{"projects":{"web":{"approvalsValidHours":{"value":"24","from":"t"}}}}' web '{"have":[{"by":"a"}]}' ) | jq -c '[(.have | length), (.expired | length)]')" "[0,1]"
 jq -c '. + {approvalsValidHours:300}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
 fresh; : > "$CALLS"
 out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
