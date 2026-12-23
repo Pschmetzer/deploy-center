@@ -266,7 +266,7 @@ deploys ports [--json]   # which dev server of which session listens on which po
 deploys rate-check [--min-percent 10] [--json]   # how many GitHub calls are left per budget and which jobs can wait when one runs low (exit 1: low, 2: GitHub not answering); pauses nothing
 deploys webhook-check <domain> [--path /p]... [--save] [--json]   # does each webhook path refuse an unsigned POST (400, 401 or 403)? A 2xx is an alarm (exit 1); the paths can be saved per domain (webhook-check.json)
 deploys route-check <domain> [--save] [--path /p]... [--json]   # status codes of the main routes before (--save) and after a deploy, only what changed (exit 1); GET only, kept in route-check.json
-deploys sibling-hold <backend> <web> [--json]   # whether the web stays out of the queue because the backend newest build failed (exit 1: hold, 2: unknown); starts and stops nothing
+deploys sibling-hold <backend> <web> [--json]   # whether the web stays out of the queue because the backend newest build failed or is still running (exit 1: hold, 2: unknown); starts and stops nothing
 deploys undo-window <project> [--seconds 60] [--json]   # whether the deploy just started can still be taken back, cancel while building or rollback within the window; prints the command, runs nothing (exit 1: closed, 2: unknown)
 deploys launch-check <domain> [--json]   # the traffic light before a new site goes live: imprint, privacy, favicon, a real 404, analytics, robots.txt, sitemap (exit 1: red)
 deploys dns-watch [<domain>...] [--save] [--json]   # DNS records (A, AAAA, CNAME, MX, TXT, NS) of every custom domain against the saved copy, before and after; --save accepts a change (exit 1: changed)
