@@ -263,11 +263,13 @@ You are in a git worktree of the branch "$2". The branch "$1" was just merged in
 conflicts in these files:
 $3
 
-1. Resolve every conflict: remove all conflict markers (<<<<<<<, =======, >>>>>>>) and keep the intent of both sides.
+1. Resolve every conflict: remove all conflict markers (<<<<<<<, |||||||, =======, >>>>>>>) and keep the intent of both sides.
+   Between ||||||| and ======= stands the common base, never part of the result: a line that is in the base and
+   missing on one side was deleted there, and stays deleted, also in a list or a changelog.
    Where both sides changed the same thing, combine them; do not simply take one side. Never keep a line twice: an
    import, a declaration (function, const, class, type) or a JSX attribute that both sides added must appear once. Do not touch other files unless
    the merge needs it to build.
-   Read as little as the conflict needs: find the markers with Grep (^<<<<<<<|^=======|^>>>>>>>, with line numbers) and
+   Read as little as the conflict needs: find the markers with Grep (^<<<<<<<|^[|]{7}|^=======|^>>>>>>>, with line numbers) and
    read only the lines around them, not whole files. Never read a lockfile, a generated or minified file or
    node_modules as a whole, and do not read a file or a range twice.
 2. Do not run git commands that change history or the index (no commit, add, merge, rebase, reset, checkout, push).
@@ -387,7 +389,8 @@ prs_resolve() {  # prs_resolve <row json>
     cfg="$(prs_conf | jq -c --arg r "$repo" '[(.localCheck // {}) | to_entries[] | select(.key | ascii_downcase == ($r | ascii_downcase)) | .value][0] // empty')"; [ -z "$cfg" ] || run="$(jq -r .run <<<"$cfg")"
   fi
   prs_step "merging"
-  if ! out="$(prs_git ${ident[@]+"${ident[@]}"} -C "$wt" merge -q --no-ff --no-edit -m "Merge $base into $head (deploys prs)" "refs/remotes/origin/$base" </dev/null 2>&1)"; then
+  # diff3: the markers show the common base too, else a line one side deleted looks like one the other side added.
+  if ! out="$(prs_git ${ident[@]+"${ident[@]}"} -c merge.conflictStyle=diff3 -C "$wt" merge -q --no-ff --no-edit -m "Merge $base into $head (deploys prs)" "refs/remotes/origin/$base" </dev/null 2>&1)"; then
     files="$(git -C "$wt" diff --name-only --diff-filter=U 2>/dev/null)"
     if [ -z "$files" ] && grep -qE 'not our ref|promisor|unable to read|missing (blob|tree)' <<<"$out"; then
       PRS_R=moved; PRS_D="the local clone was incomplete; cloned again next pass"
@@ -415,7 +418,7 @@ The check that has to pass before the merge: $run (run its parts one at a time, 
       bad=""
       while IFS= read -r f; do
         [ -n "$f" ] || continue
-        if [ -f "$wt/$f" ] && grep -qE '^(<<<<<<<|>>>>>>>)( |$)' "$wt/$f"; then bad="$bad $f"; else git -C "$wt" add -A -- "$f" 2>/dev/null || bad="$bad $f"; fi
+        if [ -f "$wt/$f" ] && grep -qE '^(<<<<<<<|[|]{7}|>>>>>>>)( |$)' "$wt/$f"; then bad="$bad $f"; else git -C "$wt" add -A -- "$f" 2>/dev/null || bad="$bad $f"; fi
       done <<<"$files"
       # Tracked files only: notes, logs or a .env Claude left behind stay out of the merge commit. New files are
       # removed, so the check runs on what is pushed (they sit in a throwaway worktree).

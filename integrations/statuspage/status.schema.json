@@ -27,6 +27,7 @@
           "waiting": {"type": "boolean"},
           "next": {"type": "array", "items": {"type": "string"}},
           "check": {"$ref": "#/$defs/check"},
+          "certDays": {"type": ["integer", "null"], "description": "Days left on the TLS certificate of the url, with \"certs\": true; below 0 it has expired."},
           "uptime": {
             "type": ["object", "null"],
             "properties": {

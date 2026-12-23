@@ -939,6 +939,7 @@ ar="$(FAKE_MCP_CALLS="$tmp/ar.log" alfred/deploys-rollback.sh "app-web ")"
 expect "alfred rollback: live is the newest production deploy that went live; the target another commit before it" "$(jq -c '[.items[0].title, .items[1].title]' <<<"$ar")" '["Live now: cccc333 · READY · c","Would go back to: aaaa111 · READY · a"]'
 expect "alfred rollback: every deploy listed after the two lines, a preview marked" "$(jq -c '[(.items | length), .items[2].subtitle]' <<<"$ar")" '[8,"Newest deploys · preview"]'
 expect "alfred rollback: ↵ shows the project in Deploy Center" "$(jq -r '.items[1].arg' <<<"$ar")" "deploycenter://select?project=vercel%3Aapp-web"
+expect "alfred rollback: the project list without GitHub calls" "$(grep -cx 'status --json --no-github' "$tmp/ar.log"):$(grep -c '^list' "$tmp/ar.log")" "1:0"
 case "$(cat "$tmp/ar.log")" in *rollback\ *) fail "alfred rollback: an older CLI never gets rollback --dry-run" "$(cat "$tmp/ar.log")" ;; *) ok "alfred rollback: an older CLI never gets rollback --dry-run" ;; esac
 : > "$tmp/ar3.log"; ard="$(FAKE_HELP_DRY=1 FAKE_ROLLBACK_DRY=1 FAKE_MCP_CALLS="$tmp/ar3.log" alfred/deploys-rollback.sh "app-web ")"
 expect "alfred rollback: the deploy the platform names, with the live id" "$(jq -c '[.items[0].title, .items[1].title, .items[1].subtitle]' <<<"$ard")" '["Live now: cccc333 · READY · c · dpl_now","Would go back to: aaaa111 · dpl_older","Named by the platform. Nothing is rolled back here; ↵ shows it in Deploy Center"]'
@@ -1177,6 +1178,34 @@ contains "statuspage: a url into this machine is said" "$(sp --config "$tmp/sp-l
 case "$(sp --config "$tmp/sp.json" --out "$tmp/spl" 2>&1 >/dev/null)" in *"points into"*) fail "statuspage: a public url is not warned about" warned ;; *) ok "statuspage: a public url is not warned about" ;; esac
 STATUSPAGE_CHECK_BUDGET=0 sp --config "$tmp/sp.json" --out "$tmp/spb" >/dev/null 2>&1
 expect "statuspage: an used-up check budget leaves sites unchecked" "$(jq -c '[.projects[].check]' "$tmp/spb/status.json")" '[null,null,null]'
+# Checks run side by side: each of the two addresses answers only once the other one was asked too.
+mkdir -p "$tmp/par-bin" "$tmp/par-seen"
+cat > "$tmp/par-bin/curl" <<SH
+#!/bin/bash
+for a in "\$@"; do u="\$a"; done
+case "\$u" in *one.up.test*) me=one; other=two ;; *) me=two; other=one ;; esac
+: > "$tmp/par-seen/\$me"
+i=0; while [ ! -f "$tmp/par-seen/\$other" ] && [ \$i -lt 50 ]; do sleep 0.1; i=\$((i + 1)); done
+if [ -f "$tmp/par-seen/\$other" ]; then printf '200 0.100 '; else printf '503 0.100 '; fi
+SH
+chmod +x "$tmp/par-bin/curl"
+jq -n '{projects: [{name: "app-web", url: "https://one.up.test/", components: [{name: "API", url: "https://two.up.test/"}]}]}' > "$tmp/sp-par.json"
+PATH="$tmp/par-bin:$PATH" RENDER_API_KEY=x DEPLOYS_JOURNAL="$tmp/journal.jsonl" STATUSPAGE_RETRY_WAIT=0 statuspage/statuspage.sh --config "$tmp/sp-par.json" --out "$tmp/sppar" >/dev/null 2>&1
+expect "statuspage: site checks run side by side" "$(jq -c '.projects[0] | [.check.up, .components[0].check.up]' "$tmp/sppar/status.json")" '[true,true]'
+# "certs": the days left, only for the url's own host.
+cat > "$tmp/cert-deploys" <<SH
+#!/bin/bash
+if [ "\$1" = certs ]; then
+  echo '[{"platform":"vercel","name":"app-web","host":"app-web.vercel.app","daysLeft":3,"expiring":true},{"platform":"vercel","name":"app-web","host":"www.up.test","daysLeft":40,"expiring":false}]'
+  exit 1
+fi
+exec "$tmp/bin/deploys" "\$@"
+SH
+chmod +x "$tmp/cert-deploys"
+jq -n '{certs: true, projects: [{name: "app-web", url: "https://www.up.test/health"}]}' > "$tmp/sp-cert.json"
+DEPLOYS="$tmp/cert-deploys" sp --config "$tmp/sp-cert.json" --out "$tmp/spcert" >/dev/null 2>&1
+expect "statuspage: days left on the certificate of the url's host" "$(jq -c '[.projects[].certDays]' "$tmp/spcert/status.json")" '[40]'
+contains "statuspage: the certificate is on the card" "$(cat "$tmp/spcert/index.html")" "TLS certificate: 40 days left"
 contains "statuspage: feed links the page" "$feed" '<link rel="self" href="https://status.example.test/feed.xml"/>'
 case "$page" in *'src="http'*|*'href="http'*|*"@import"*|*"url("*) fail "statuspage: no external assets" "found" ;; *) ok "statuspage: no external assets" ;; esac
 contains "statuspage: dark mode" "$page" "prefers-color-scheme:dark"

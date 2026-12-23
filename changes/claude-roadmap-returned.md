@@ -1,0 +1,1 @@
+- `deploys prs`: when Claude resolves a conflict it now sees the common base too, so a line that one side deleted stays deleted instead of coming back.
