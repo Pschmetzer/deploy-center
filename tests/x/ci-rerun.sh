@@ -12,6 +12,9 @@ run() { DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e
 expect "the failed jobs of the newest failed run" "$(tail -n 1 "$HOME/calls")" "gh run rerun 7 --failed --repo o/shop"
 expect "nothing failed: said" "$(RUNS='[]' run shop --yes)" "No failed run of o/shop on main."
 expect "green again: an older failure is left alone" "$(RUNS='[{"databaseId":8,"workflowName":"CI","conclusion":"success"},{"databaseId":7,"workflowName":"CI","conclusion":"failure"}]' run shop --yes)" "No failed run of o/shop on main."
+for c in '""' '"cancelled"'; do
+  expect "newer run without a result ($c): an older failure is left alone" "$(RUNS='[{"databaseId":8,"workflowName":"CI","conclusion":'"$c"'},{"databaseId":7,"workflowName":"CI","conclusion":"failure"}]' run shop --yes)" "No failed run of o/shop on main."
+done
 has "no repo" "$(run bare --yes)" "has no GitHub repo"
 : > "$HOME/calls"; DEPLOYS_READONLY=1 run shop --yes >/dev/null; expect "observer: refused" "$(grep -c rerun "$HOME/calls")" "0"
 exit "$fails"
