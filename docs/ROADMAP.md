@@ -908,7 +908,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - app/Report.swift — Wochenbericht nur auf Abruf
 - app/Shipped.swift, lib/x-merges.sh — „Heute: N PRs gemergt“ zählt den UTC-Tag, „Heute erledigt“ den Ortstag
 - (Zeilen eines Repos stehen zusammen und sagen „wie oben“; Kopfzeile je Repo fehlt) Drei Projekte desselben Repos wiederholen dieselbe Zeile: „107 Commits · 107 PRs … [Rest offen: fehlt] Status: PR (schon umgesetzt: `Row.sharedChanges` sagt „Dieselben Änderungen wie oben“, `repoHeader` in `MainWindow.swift`) [dc-task:0541540100]
-- (bei gleichem Repo entfallen ältester Commit und offene PRs; Dichte-Regler fehlt) Zu viele Abzeichen pro Zeile: Letzter Deploy, Commits, PRs, ältester Commit, offene … [Rest offen: fehlt]
+- (bei gleichem Repo entfallen ältester Commit und offene PRs; Dichte-Regler: `compactRows`) Zu viele Abzeichen pro Zeile: Letzter Deploy, Commits, PRs, ältester Commit, offene … [Rest offen: fehlt] Status: PR (schon umgesetzt: `Row.keyFigure` zeigt eine Hauptzahl je Zeile, bei gleichem Repo steht „Dieselben Änderungen wie oben“; der Dichte-Regler ist „Kompakte Liste und Kopfzeile“ (`compactRows`) unter Einstellungen) [dc-task:0167687173]
 - Nur ein Wert pro Zeile hervorheben: „wartet seit …“ oder „X PRs“, nicht beides gleich laut.
 - Cron-Jobs stehen in der Deploy-Liste wie Dienste („Zuletzt deployt vor 1 Tag · 107 PRs warten“).
 - Tab „Alle“ ohne Plattform-Kennung am Namen (nur kleiner Kreis-Buchstabe im Logo).
@@ -1810,9 +1810,9 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Hinweis TLS/Domain läuft bald ab.
 - Hinweis Kostenbudget überschritten.
 - Apple-Watch-Komplikation mit Fehlerzahl (eigenes Ziel, später).
-- (braucht iCloud-Berechtigung und Entitlement; die Einstellungsdatei F92 deckt den Umzug ab) iCloud-Sync von Anheften/Stumm/Notizen (optional).
+- (braucht iCloud-Berechtigung und Entitlement; die Einstellungsdatei F92 deckt den Umzug ab) iCloud-Sync von Anheften/Stumm/Notizen (optional). Status: offen (braucht iCloud-Entitlement und Signatur; kein Code ohne Berechtigung) [dc-task:3733197331]
 - (Netlify/Fly/Railway brauchen neue API-Hosts und Prüfregeln; eigener Auftrag) Weitere Anbieter wie Mac: Netlify, Fly, Railway (nur lesen zuerst).
-- (braucht eine Mac-Brücke, die es noch nicht gibt) Claude-Sessions-Übersicht (wie „Claude: 38 done“) lesend über Mac-Brücke.
+- (Mac umgesetzt: `StateLine.swift`, `DesktopSessionsBadge.swift`, `LocalSessions.swift`; Telefon teilweise: der Feed trägt `done` (`lib/x-phone-feed.sh`), `ios/App/FeedWords.swift` zeigt nur „wartet“) Claude-Sessions-Übersicht (wie „Claude: 38 done“) lesend über Mac-Brücke. Status: offen (iPhone zeigt die erledigten Sitzungen noch nicht) [dc-task:0260878681]
 - Parallele Abrufe je Anbieter mit TaskGroup und Abbruch.
 - ETag/If-None-Match-Caching wo die APIs es können.
 - Bildcache für Icons mit Größenlimit.
