@@ -22,6 +22,9 @@ func suite_ui_c33_health() {
     expect("morning card: once per run, not at night's old run",
            "\(NightlyCard.due(lastRun: run, seen: 0, now: morning, calendar: cal)) \(NightlyCard.due(lastRun: run, seen: run, now: morning, calendar: cal)) \(NightlyCard.due(lastRun: run - 86_400, seen: 0, now: morning, calendar: cal))",
            "true false false")
-    expect("freed memory: only when worth saying", "\(MemoryNow.freedText(before: 1000, after: 1050) == nil) \(MemoryNow.freedText(before: 1000, after: 3200) != nil)", "true true")
+    let night = try? JSONDecoder().decode(NightlyReport.self, from: Data(#"{"scheduled":true,"lastRun":5,"repos":[{"repo":"acme/shop","at":5,"newFindings":1},{"repo":"acme/old","at":2,"newFindings":4}]}"#.utf8))
+    expect("morning card: only what the last run checked, one finding in the singular",
+           night.map { NightlyCard.lines($0) } ?? [], ["acme/shop: " + L("1 new finding", "1 neuer Fund")])
+    expect("freed memory: only when worth saying","\(MemoryNow.freedText(before: 1000, after: 1050) == nil) \(MemoryNow.freedText(before: 1000, after: 3200) != nil)", "true true")
     expect("site pictures: a safe file name", SiteShot.fileName("vercel/shop a"), "vercel_shop_a")
 }
