@@ -10,9 +10,13 @@ extension VideoProject {
         guard let data = try? Data(contentsOf: url), data != onDisk,
               let doc = CutDiff.parse(data) else { return nil }   // half written: the next look has it whole
         let changes = CutDiff.changes(whole, doc)
-        // Only written anew: nothing to ask, and Save need not either.
-        if changes.isEmpty { diskSeen(data) }
-        return changes.isEmpty ? nil : (data, changes)
+        // Only written anew: nothing to ask, and Save need not either. A change too small for the list to name
+        // (a trim under 0.005) is still a change: the documents themselves must be equal.
+        if changes.isEmpty {
+            if NSDictionary(dictionary: whole).isEqual(to: doc) { diskSeen(data); return nil }
+            return (data, [CutChange(kind: .changed, name: L("small timing changes", "kleine Zeitänderungen"))])
+        }
+        return (data, changes)
     }
 
     /// "Keep mine": the file's state is known now, the cut on screen is what is unsaved against it.

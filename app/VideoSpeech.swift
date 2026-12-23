@@ -121,20 +121,29 @@ extension VideoProject {
     }
 
     /// `<export>.srt`, when the box in the save panel is ticked.
-    func writeSubtitleFile(beside video: URL, _ src: ExportSource) {
-        guard UserDefaults.standard.bool(forKey: Self.srtKey), !src.said.isEmpty else { return }
-        writeSRT(SpeechText.within(src.said, src.span), to: video.deletingPathExtension().appendingPathExtension("srt"))
+    /// The failure as a sentence, nil when it was written or not wanted. An existing file of that name is kept: the
+    /// subtitles go to a free name beside it.
+    func writeSubtitleFile(beside video: URL, _ src: ExportSource) -> String? {
+        guard UserDefaults.standard.bool(forKey: Self.srtKey), !src.said.isEmpty else { return nil }
+        var out = video.deletingPathExtension().appendingPathExtension("srt")
+        if FileManager.default.fileExists(atPath: out.path) {
+            let base = video.deletingPathExtension()
+            var n = 2
+            while FileManager.default.fileExists(atPath: base.path + " \(n).srt") { n += 1 }
+            out = URL(fileURLWithPath: base.path + " \(n).srt")
+        }
+        return writeSRT(SpeechText.within(src.said, src.span), to: out)
     }
-    private func writeSRT(_ shown: [ShownLine], to out: URL) {
-        do { try SpeechText.srt(shown).write(to: out, atomically: true, encoding: .utf8) }
-        catch { note = L("Could not write the subtitle file: ", "Die Untertiteldatei ließ sich nicht schreiben: ") + error.localizedDescription }
+    private func writeSRT(_ shown: [ShownLine], to out: URL) -> String? {
+        do { try SpeechText.srt(shown).write(to: out, atomically: true, encoding: .utf8); return nil }
+        catch { return L("Could not write the subtitle file: ", "Die Untertiteldatei ließ sich nicht schreiben: ") + error.localizedDescription }
     }
     func saveSRT() {
         let p = NSSavePanel()
         p.allowedContentTypes = [UTType(filenameExtension: "srt") ?? .plainText]
         p.directoryURL = url.deletingLastPathComponent()
         p.nameFieldStringValue = url.deletingPathExtension().lastPathComponent + ".srt"
-        if p.runModal() == .OK, let out = p.url { writeSRT(SpeechText.single(shownSubtitles), to: out) }
+        if p.runModal() == .OK, let out = p.url, let why = writeSRT(SpeechText.single(shownSubtitles), to: out) { note = why }
     }
 }
 

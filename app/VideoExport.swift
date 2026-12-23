@@ -164,6 +164,7 @@ extension VideoProject {
         let src = source, jobs = items.map { (out: $0.out, copy: $0.frame.map(copy)) }
         let work: @MainActor (Bool) async -> Void = { [self] cancelled in
             var end = cancelled ? ExportEnd.cancelled : .done
+            var srtFailed: [String] = []
             for (i, job) in jobs.enumerated() where end == .done {
                 exportPart = (i, jobs.count)
                 var s = src
@@ -175,10 +176,11 @@ extension VideoProject {
                 case .picture: await writePicture(to: job.out, at: at, s)
                 case .gif: await writeGIF(to: job.out, s)
                 }
-                if kind == .video, end == .done { writeSubtitleFile(beside: job.out, s) }
+                if kind == .video, end == .done { if let why = writeSubtitleFile(beside: job.out, s) { srtFailed.append(why) } }
             }
             exportTask = nil; progress = nil; exportPart = (0, 1)
             finished(end, items.map(\.out))
+            if end == .done, !srtFailed.isEmpty { note += " " + srtFailed.joined(separator: " ") }
         }
         note = ""
         // One picture is done at once; everything else takes its turn.
