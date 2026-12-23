@@ -19,7 +19,7 @@ Ja: `deploys vercel autodeploy-on <projekt>` verbindet Git wieder aus dem gemerk
 In deinem macOS-Schlüsselbund, als Eintrag `deploy-center-render`. `deploys` gibt ihn über stdin an `curl`, er steht also nicht in der Prozessliste, und sendet ihn nur an api.render.com. Der Schlüssel gibt vollen Zugriff auf dein Render-Konto, und Render kennt keine engeren Schlüssel: leg einen eigenen nur für Deploy Center an (Account settings → API keys), dann kannst du ihn allein widerrufen, ohne andere Werkzeuge zu stören, und tausche ihn ab und zu (`deploys creds --max-age 90` sagt, wann).
 
 ## Sendet die App Daten irgendwohin?
-Keine Telemetrie, kein Konto, kein Server von uns. Sie spricht mit Vercel und Render über deine Anmeldungen, mit GitHub über dein `gh`-Login, mit deinen eigenen Seiten für Logos und die Prüfung nach einem Deploy, mit den öffentlichen Statusseiten von Vercel, Render und GitHub (ein einfaches GET, nichts von dir) und einmal am Tag mit `deploycenter.app/appcast.xml`, um zu sehen, ob eine neue Version da ist; das Update selbst kommt von GitHub (Einstellungen → **Automatisch nach Updates suchen** schaltet die tägliche Prüfung ab). Claude in der App und Autofix sprechen nur mit Anthropic, wenn du sie mit deinem eigenen Schlüssel oder deiner Routine einrichtest. Mehr: [SECURITY.md](../SECURITY.md#what-is-sent-where) (englisch).
+Keine Telemetrie, kein Konto, kein Server von uns. Sie spricht mit deinen Hosts über deine Anmeldungen, mit GitHub über dein `gh`-Login, mit deinen eigenen Seiten für Logos und die Prüfung nach einem Deploy, mit den öffentlichen Statusseiten von Vercel, Render und GitHub (ein einfaches GET, nichts von dir) und einmal am Tag mit `deploycenter.app/appcast.xml`, um zu sehen, ob eine neue Version da ist; das Update selbst kommt von GitHub (Einstellungen → **Automatisch nach Updates suchen** schaltet die tägliche Prüfung ab). Claude bekommt maskierten Text oder Code nur, wenn du Claude in der App (eigener Schlüssel), Autofix, einen Bug-Scan oder die PR-Pflege (dein Claude-Konto) einschaltest. Der Sicherheitscheck fragt, wenn du ihn startest, `api.osv.dev` nach deinen Paketen. Mehr: [SECURITY.md](../SECURITY.md#what-is-sent-where) (englisch).
 
 ## Brauche ich die GitHub-CLI?
 Zum Deployen nein. Um zu sehen, was wartet (wartende Commits und PRs, **Alle mit Änderungen anhaken**, `deploys changed` und `deploy-changed`), ja: Das liest GitHub über `gh`.
@@ -194,3 +194,6 @@ Auf jedem Gerät: Schlüssel im Schlüsselbund, Einstellungen und Journal auf de
 
 ## Gibt es ein zentrales Audit-Log?
 Nein. Jeder Mac führt sein Deploy-Journal und jedes iPhone sein eigenes Audit-Log, beide mit einer Hash-Kette. Sammle sie an einem Mac mit `deploys audit import` oder schicke sie als JSON-Zeilen an dein SIEM. [Compliance](COMPLIANCE.de.md), [Im Unternehmen](ENTERPRISE.de.md)
+
+## Wie erfahre ich von neuen Versionen?
+Die App schaut selbst einmal am Tag nach. Ohne App, oder per E-Mail: auf der [Seite des Repos](https://github.com/Pschmetzer/deploy-center) **Watch → Custom → Releases** wählen, oder den [Releases-Feed](https://github.com/Pschmetzer/deploy-center/releases.atom) in einem Feedreader abonnieren.

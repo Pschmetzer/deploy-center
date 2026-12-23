@@ -1,0 +1,1 @@
+- Docs and website: the answer to "does my data go anywhere" says the same everywhere (the German home page missed the status pages and most Claude paths), the FAQ says how to hear about releases, the docs index starts by goal, and feed readers find the blog from the home and guides pages.
