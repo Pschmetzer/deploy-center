@@ -768,12 +768,7 @@ struct ContentView: View {
             default: break
             }
         }
-        .onChange(of: collapsedReposRaw) { _, _ in releaseHiddenCursor() }
-        // Each tab keeps its own sort order; one never visited takes over the current one.
-        .onChange(of: showsAll ? "all" : currentId) { old, new in
-            UserDefaults.standard.set(sortOrder, forKey: "sortOrder." + old)
-            if let own = UserDefaults.standard.string(forKey: "sortOrder." + new) { sortOrder = own }
-        }
+        .onChange(of: collapsedReposRaw) { _, _ in releaseHiddenCursor() }.sortPerTab(showsAll ? "all" : currentId, $sortOrder)
         .onChange(of: store.pendingShow, initial: true) { _, req in
             guard let req else { return }
             // Exactly this project: "app" as a plain search would also show "app-backend".
