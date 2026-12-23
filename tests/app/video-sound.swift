@@ -108,6 +108,8 @@ private func tone(_ url: URL, seconds: Double, level: (Double) -> Float) {
     expectSame("schema: the change list reads both layouts alike", CutDiff.changes(was, r.whole).map(\.name), ["a · fade_out_seconds"])
     r.mute([r.cuts[0].uid], false)
     expectSame("schema: unmute finds the level from before", r.cuts[0].volume, 0.5)
+    r.edit { r.subtitles["place"] = "middle"; r.subtitles["size"] = "large" }
+    expectSame("schema: place and size of the subtitles go to metadata too", [r.whole["subtitles"] == nil, r.subtitlePlace(for: .zero) == .middle, r.subtitleSize == .large], [true, true, true])
     r.dropDraft()
 }
 

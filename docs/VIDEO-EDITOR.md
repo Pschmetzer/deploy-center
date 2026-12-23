@@ -81,7 +81,9 @@ another clip, measured on a few pictures of each; it is one step to undo and the
 
 **Subtitles** are made from what is said in the cut with Apple's speech recognition. If this Mac cannot recognise the
 language itself, the editor asks before it sends the sound to Apple. You can change the text and the times, pick a
-style (outlined, on a box, word by word), show them in the video or not, and save an `.srt` file.
+style (outlined, on a box, word by word), a position (bottom, above the app overlays, middle) and a size, show them
+in the video or not, and save an `.srt` file. In an upright 9:16 video they stand above the app overlays unless you
+choose otherwise.
 
 The subtitles also have a row on the timeline: click a line to go there and to it in the panel, drag it to move it, or
 drag its ends to change when it starts and ends.

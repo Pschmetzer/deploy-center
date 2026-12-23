@@ -123,6 +123,26 @@ enum SpeechText {
 
 enum SubtitleLook: String, CaseIterable { case plain, box, word }
 
+/// Where the subtitles sit in the picture.
+enum SubtitlePlace: String, CaseIterable {
+    case bottom, safe, middle
+    /// Until one is chosen: an upright picture has the apps' text and buttons over its lower part.
+    static func standard(_ frame: CGSize) -> SubtitlePlace { frame.width < frame.height * 0.6 ? .safe : .bottom }
+    /// The lower edge of a subtitle `height` high, in pixels from the bottom of the frame.
+    func lower(_ height: CGFloat, in frame: CGSize) -> CGFloat {
+        switch self {
+        case .bottom: frame.height * 0.08
+        case .safe: frame.height * CGFloat(SafeArea.covered)
+        case .middle: (frame.height - height) / 2
+        }
+    }
+}
+
+enum SubtitleSize: String, CaseIterable {
+    case small, normal, large
+    var factor: CGFloat { switch self { case .small: 0.75; case .normal: 1; case .large: 1.35 } }
+}
+
 extension SpeechText {
     /// The line said at `t`.
     static func line(at t: Double, _ shown: [ShownLine]) -> ShownLine? { shown.last { $0.start <= t && t < $0.end } }

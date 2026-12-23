@@ -54,6 +54,8 @@ enum SafeArea: String, CaseIterable, Identifiable {
         case .shorts: (0.05, 0.15, 0.18, 0.35)
         }
     }
+    /// How much of the height the app that covers most of it lays over the bottom.
+    static var covered: Double { allCases.map(\.margins.bottom).max() ?? 0 }
     /// The free part of a frame drawn at `video`.
     func free(in video: CGRect) -> CGRect {
         let m = margins
@@ -187,7 +189,7 @@ extension VideoCut {
 /// voice level to `metadata.voice_level_db`. A file that still has them in place reads the same.
 enum LookStore {
     private static let sound = ["volume", "volume_unmuted", "fade_in_seconds", "fade_out_seconds"]
-    private static let speech = ["lines", "look", "burn", "original"]
+    private static let speech = ["lines", "look", "burn", "place", "size", "original"]
 
     static func unpack(_ doc: inout [String: Any]) -> [VideoCut] {
         var meta = doc["metadata"] as? [String: Any]

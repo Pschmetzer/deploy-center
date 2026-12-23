@@ -83,9 +83,11 @@ extension VideoProject {
 extension VideoProject {
     nonisolated static let srtKey = "videoExportSRT"
 
-    var subtitleChoices: (look: Binding<SubtitleLook>, burn: Binding<Bool>) {
+    var subtitleChoices: (look: Binding<SubtitleLook>, burn: Binding<Bool>, place: Binding<SubtitlePlace>, size: Binding<SubtitleSize>) {
         (Binding(get: { self.subtitleLook }, set: { v in self.edit { self.subtitles["look"] = v.rawValue } }),
-         Binding(get: { self.subtitlesInPicture }, set: { v in self.edit { self.subtitles["burn"] = v } }))
+         Binding(get: { self.subtitlesInPicture }, set: { v in self.edit { self.subtitles["burn"] = v } }),
+         Binding(get: { self.subtitlePlace(for: self.built?.1?.renderSize ?? .zero) }, set: { v in self.edit { self.subtitles["place"] = v.rawValue } }),
+         Binding(get: { self.subtitleSize }, set: { v in self.edit { self.subtitles["size"] = v.rawValue } }))
     }
 
     /// Changes a line as it is seen, nil deletes it. Words of it that a cut hides or shows elsewhere stay, as lines of

@@ -109,6 +109,16 @@ private struct SubtitleList: View {
             Text(L("On a box", "Im Kasten")).tag(SubtitleLook.box)
             Text(L("Word by word", "Wort für Wort")).tag(SubtitleLook.word)
         }
+        Picker(L("Position", "Position"), selection: p.subtitleChoices.place) {
+            Text(L("Bottom", "Unten")).tag(SubtitlePlace.bottom)
+            Text(L("Above the app overlays", "Über den App-Einblendungen")).tag(SubtitlePlace.safe)
+            Text(L("Middle", "Mitte")).tag(SubtitlePlace.middle)
+        }
+        Picker(L("Size", "Größe"), selection: p.subtitleChoices.size) {
+            Text(L("Small", "Klein")).tag(SubtitleSize.small)
+            Text(L("Normal", "Normal")).tag(SubtitleSize.normal)
+            Text(L("Large", "Groß")).tag(SubtitleSize.large)
+        }
         HStack {
             Toggle(L("Show in the video", "Im Video zeigen"), isOn: p.subtitleChoices.burn)
             Spacer()
