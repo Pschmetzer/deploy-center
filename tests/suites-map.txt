@@ -330,6 +330,8 @@ tests/perf-out-tests.sh lib/x-perf-*.sh
 tests/perf-out-tests.sh lib/x-evening.sh
 tests/perf-out-tests.sh lib/x-report.sh
 tests/perf-out-tests.sh integrations/prompt/deploys-prompt.sh
+tests/perf-store-tests.sh lib/perf*.sh
+tests/perf-store-tests.sh lib/x-perf-*.sh
 tests/perf-gate-tests.sh lib/perf*.sh
 tests/perf-gate-tests.sh lib/x-perf-*.sh
 tests/perf-gate-tests.sh lib/x-night-queue.sh

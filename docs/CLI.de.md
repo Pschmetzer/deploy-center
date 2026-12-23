@@ -941,6 +941,7 @@ Beispiele für Skripte: [deploys in Skripten benutzen: Exit-Codes und JSON](http
 | `DEPLOYS_PERF_GATE` | `0` schaltet den Performance-Hook von Claude Code aus |
 | `DEPLOYS_PERF_KILL_AFTER` | Sekunden zwischen TERM und KILL, wenn `perf clean` oder `perf reap` einen Prozess stoppen (Standard 10) |
 | `DEPLOYS_PERF_DB_WAIT` | Sekunden Wartezeit nach dem Start der Datenbanken eines Docker-Stacks (Standard 3) |
+| `DEPLOYS_PERF_FAST_SECS`, `DEPLOYS_PERF_FAST_EVERY` | solange der Mac gelb oder rot ist, sieht der Perf-Agent alle `EVERY` (5) Sekunden nach, bis `SECS` (50) Sekunden nach seinem Start; `SECS` 0 schaltet das ab |
 | `DEPLOYS_PERF_NORECORD` | `1`: `perf status` zeichnet seine Stichprobe nicht auf |
 | `DEPLOYS_PERF_LABEL` | das launchd-Label des Performance-Agents (Standard `app.deploycenter.perf`) |
 | `DEPLOYS_PERF_TASKPOLICY` | das Programm `taskpolicy`, durch das `perf gate` einen schweren Befehl mit Hintergrundpriorität laufen lässt (Standard /usr/sbin/taskpolicy; Tests zeigen es auf eine Attrappe) |
