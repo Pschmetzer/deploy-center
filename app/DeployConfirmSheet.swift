@@ -74,6 +74,10 @@ struct DeployConfirmSheet: View {
             }
             .frame(maxHeight: 300)
             ConfirmExtras(items: kept, atHead: atHead)
+            // A soft hint, never a stop: the times come from Settings > Deploy window (RiskyTimes).
+            if let risky = RiskyTimes.hint(UserDefaults.standard.string(forKey: RiskyTimes.key) ?? "") {
+                Label(risky, systemImage: "clock.badge.exclamationmark").font(.callout).foregroundStyle(.orange)
+            }
             if atHead {
                 MainRedNote(items: kept, onLastGreen: items.count == 1 && onLastGreen != nil ? { i, sha in
                     onLastGreen?(i, sha); dismiss()

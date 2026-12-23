@@ -1,0 +1,1 @@
+- New: `deploys verify --json-path .status [--json-equals ok]` checks that the answer is JSON with a value at that path, `--bypass` sends the deployment-protection token (from `DEPLOYS_BYPASS_TOKEN` or the keychain, never the command line) so protected pages are really checked, and `deploys provider-status --components [--uses Builds,Git]` alarms only for components you use.
