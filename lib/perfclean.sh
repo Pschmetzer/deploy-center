@@ -304,7 +304,7 @@ perf_tick_main() {
   [ ! -f "$(perf_relief_file)" ] || perf_relief_resume >/dev/null || true
   # The upkeep takes minutes on a busy Mac. As the agent it is a run of its own, so the next reading is not late.
   if [ "${DEPLOYS_LOG_ROTATE:-}" = 1 ] && [ -n "${SELF:-}" ] && declare -F disk_run_limited >/dev/null; then
-    if ! job_locked "$CONFIG_DIR/locks/agent-perf-upkeep"; then disk_run_limited --own perf tick --upkeep </dev/null > "$PERF_DIR/upkeep.log" 2>&1 & fi
+    if ! job_locked "$CONFIG_DIR/locks/agent-perf-upkeep"; then disk_run_limited --own --detach perf tick --upkeep </dev/null > "$PERF_DIR/upkeep.log" 2>&1 & fi
   else perf_upkeep "$snap" "$conf"; fi
   ! declare -F perfstore_fast >/dev/null || perfstore_fast "$(jq -r 'if .level == "green" then .levelRaw // .level else .level end' <<<"$snap")" || true   # every 5 s while the Mac is busy: last, it fills the minute
   ! declare -F perfsense_cost >/dev/null || perfsense_cost || true
@@ -347,7 +347,10 @@ perf_upkeep() {
     echo "$now" > "$PERF_DIR/last-clean"
     if [ "$(jq -r .clean <<<"$conf")" = true ]; then json=0 perf_clean_main --yes --quiet; else json=0 perf_clean_main --dry-run --quiet; fi
   fi
+  ! declare -F perfstacks_tick >/dev/null || perfstacks_tick "$snap" || true   # lib/x-perf-stacks.sh: memory per Docker stack
+  ! declare -F perfbat_tick >/dev/null || perfbat_tick "$snap" || true   # lib/x-perf-bench.sh: battery once a week
   ! declare -F perfsense_tick >/dev/null || perfsense_tick "$snap" || true   # lib/x-perf-sense.sh: sizes once a day
+  ! declare -F perfbench_tick >/dev/null || perfbench_tick "$snap" || true   # monthly, only when switched on
   return 0
 }
 
@@ -593,7 +596,7 @@ perfclean_main() {
       # Installing again without any of these keeps what was switched on before.
       [ $((clean + dock + reap + shed + fin + pch)) -gt 0 ] || read -r clean dock reap shed fin pch <<<"$(jq -r '[.clean == true, .docker.autoStop == true, .reap.enabled == true, .shed.enabled == true, .stopFinished.enabled == true, .pauseChecks.enabled == true] | map(if . then 1 else 0 end) | join(" ")' "$PERF_CONF" 2>/dev/null || echo "0 0 0 0 0 0")"
       jq -c --argjson c "$clean" --argjson d "$dock" --argjson r "$reap" --argjson s "$shed" --argjson f "$fin" --argjson p "$pch" '.clean = ($c == 1) | .docker = ((.docker // {}) + {autoStop:($d == 1)}) | .reap = ((.reap // {}) + {enabled:($r == 1)}) | .shed = ((.shed // {}) + {enabled:($s == 1)}) | .stopFinished = ((.stopFinished // {}) + {enabled:($f == 1)}) | .pauseChecks = ((.pauseChecks // {}) + {enabled:($p == 1)})' "$PERF_CONF" > "$PERF_CONF.new" && mv -f "$PERF_CONF.new" "$PERF_CONF"
-      job_on "$PERF_LABEL" 60 deploys-perf perf tick
+      JOB_NORMAL=1 job_on "$PERF_LABEL" 60 deploys-perf perf tick
       echo "Installed $PERF_LABEL: every minute status and samples, a notification when red for a while, cleanup every 10 min ($( [ "$clean" = 1 ] && echo "stops orphans" || echo "report only" )), Docker idle stop $( [ "$dock" = 1 ] && echo on || echo off ), hung check runs stopped every 5 min $( [ "$reap" = 1 ] && echo on || echo off ), shedding under memory pressure $( [ "$shed" = 1 ] && echo on || echo off ), dev servers of finished work stopped $( [ "$fin" = 1 ] && echo on || echo off ), check runs paused over 4 per core $( [ "$pch" = 1 ] && echo on || echo off ). Log: $PERF_DIR/clean.log" ;;
     uninstall)
       declare -F job_off >/dev/null || { echo "perf uninstall runs through deploys." >&2; return 1; }

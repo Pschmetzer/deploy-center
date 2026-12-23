@@ -91,6 +91,9 @@ commands then start at once, from the hook and from `perf gate`. It switches its
 `deploys perf brake on` does it now and `deploys perf brake` shows the state. Shortcuts has the same ("Pause the load
 brake").
 
+The Shortcuts action "How busy is my Mac?" reads the level, load, swap, temperature and the waiting checks aloud and gives
+the level (`green`, `yellow`, `red`, `unknown`) to the next action. Put it into a shortcut of that name and Siri answers to it.
+
 ```bash
 deploys perf hook    # prints the entry for ~/.claude/settings.json; nothing is changed
 ```
@@ -107,6 +110,9 @@ deploys perf install --yes    # launchd agent every minute (report only)
 deploys perf install --clean --yes   # ... and let it stop orphans every 10 minutes
 deploys perf uninstall
 ```
+
+The agent measures at normal priority, so the readings stay on time while the Mac is full; its cleanup runs in the background. An
+agent installed before 0.19 gets this with `deploys perf install --yes` once more (it keeps what is switched on).
 
 Orphaned means, for processes of your user only:
 
@@ -439,6 +445,7 @@ The perf agent looks at its own minute lines and tells, with the cause:
 | `leak` | a process that only grew for 60 minutes, by 300 MB and a fifth: name, age, MB per hour |
 | `restart` | swap over `maxSwapUsedMB` for 4 hours: a restart empties it |
 | `free` | green for 10 minutes after an hour that was mostly busy: a good time for the full tests |
+| `battery` | the battery drains for 10 minutes although the Mac is on mains: the charger gives too little |
 | `agent-gap` | the agent did not run for 15 minutes or more although the Mac was awake |
 
 A notice comes when a warning starts, not while it lasts. What starts in the same minute is one notice, and the same cause is told
@@ -448,6 +455,48 @@ it. Warnings are advice: nothing is stopped, paused or moved, and no limit is ch
 
 `"warn"` in perf.json: `enabled`, `quiet`, `everyMin` (30), `redMessage`, `redAfterMin` (15) and `off`, a list of keys you do not want
 (`["free", "unusual"]`).
+
+## Is the Mac still as fast?
+
+```bash
+deploys perf bench                    # 50 seconds of full load and a score; only while the Mac is green
+deploys perf bench --pad on           # the same with the cooling pad on (the switch in the app counts too)
+deploys perf bench history            # the runs, the best of 90 days, with and without pad
+deploys perf bench monthly on         # once a month by itself, on mains and while little else runs (off by default)
+deploys perf battery                  # charge cycles and capacity by week, and whether it drains on mains
+```
+
+The load is the same arithmetic every time: 5 seconds on one core, then 45 on all. The score counts what all cores did per second;
+"left at the end" compares the last 10 seconds with the first 10, so it shows what heat takes away. A run also notes the macOS
+version, mains or battery, the temperature before it, the highest until three minutes after, and the seconds until 80 °C. The app
+logs the temperature once a minute, so that time is as coarse. Scores of two different Macs say little about each other.
+`perf/bench.jsonl` and `perf/battery.jsonl` keep the figures. The warning `battery` tells when the battery drains for ten minutes
+although the Mac is on mains.
+
+## Docker stacks over time
+
+```bash
+deploys perf stacks                   # each stack: now, mean, most, hours, growing or not (--days 1 to 14)
+```
+
+While Docker runs, the perf agent notes every 10 minutes how much memory each stack holds (`perf/stacks.jsonl`, 14 days). Next to it stands
+what Docker and its virtual machine take of the Mac; that stays high after a stack has stopped. Below: open simulators and test
+browsers with memory and age, and the hit rate of the shared build cache. For that, `deploys build-cache exec` asks Turborepo for its run
+summary (`TURBO_RUN_SUMMARY`, files under `.turbo/runs` in the repo); only counts and the folder's name are kept.
+
+## What could run elsewhere
+
+```bash
+deploys perf cloud                    # sessions moved to the cloud, build times, power, a suggestion (--days 30)
+deploys perf cloud price 0.30         # the price of one kWh, for the cost of the power (off: none)
+```
+
+- **Moved sessions**: those `deploys cloud-move` asked and that used no CPU here on a later day. What that saved cannot be measured on this Mac;
+  the estimate is one more day like their last one here, in CPU minutes and GB hours of memory.
+- **Build time**: the median of local builds against the host's, for projects whose name is the folder's name.
+- **Power**: kWh from the watts the Mac reports, for the hours in which it did.
+- **Suggestion**: when up to three open sessions that need nothing of this Mac used 40 % or more of today's CPU time, it says so and names
+  `deploys cloud-move`. Nothing is moved by it.
 
 ## Settings
 
@@ -468,7 +517,8 @@ it. Warnings are advice: nothing is stopped, paused or moved, and no limit is ch
   "quitApps": { "enabled": false, "apps": [], "idleMin": 30, "helpers": false },
   "docker": { "autoStop": false, "always": [], "idleMin": 120, "idleMinYellow": 60, "idleMinRed": 30 },
   "maintenance": { "enabled": true, "everyDays": 7, "dockerImageDays": 30, "claudeDays": 30 },
-  "warn": { "enabled": true, "everyMin": 30, "redMessage": false, "redAfterMin": 15, "off": [] }
+  "warn": { "enabled": true, "everyMin": 30, "redMessage": false, "redAfterMin": 15, "off": [] },
+  "bench": { "monthly": false }, "energy": { "pricePerKWh": 0.30 }
 }
 ```
 
@@ -618,6 +668,24 @@ history (`perf/relief-history.json`, the last 50, on this Mac only) shows what w
 and free memory 3 minutes later from `perf/history.jsonl`. The card itself measures again 30 seconds after a click and
 shows load and free memory before and after. The "Never suggest" list shows since when an app is on it, takes a reason,
 and asks after 30 days whether it is still needed (`perf/relief-never.json`); an app never leaves the list on its own.
+
+### Cooling pad
+
+The cooling card compares the Mac with and without a cooling pad. Once a minute the app writes the CPU temperature, fan
+speed, thermal state and load to `perf/thermal.jsonl` (about a week, on this Mac only). Set "Cooling pad on" whenever
+you put the Mac on or off the pad.
+
+- **Comparison:** per load band the medians, the minutes behind each side and the range of the middle half. With too few
+  minutes on a side the row says so. The first minutes after switching the pad or changing the place are left out.
+- **Marks by hand:** where the Mac stands (desk, stand, lid closed, external display) and the room temperature. The room
+  counts for 12 hours; with enough such minutes the card also shows the degrees above the room. The comparison can be
+  limited to minutes with the same place.
+- **Forgotten switch:** when the last 15 minutes are 8 °C or 500 RPM away from the hour before, at a similar load and
+  the same place, the card asks whether the switch is still right. It never flips the switch on its own.
+- **Charts:** temperature over time, temperature against fan speed, and for the last seven days the minutes macOS
+  reported "serious" or "critical", with their share of the measured time. A missing sensor, a sleeping Mac or a day
+  without readings is a gap, never 0.
+- **Export:** the CSV has a column for the room and one for the place; what was not measured is empty.
 
 ## Reports from the history
 

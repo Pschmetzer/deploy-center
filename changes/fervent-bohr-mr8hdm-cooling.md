@@ -1,0 +1,1 @@
+- Mac app: the cooling card shows the minutes and the spread behind each side, temperature against fan speed, and the minutes per day the Mac was slowed down by heat. You can mark the room temperature and how the Mac stands, and the card asks when the pad switch looks forgotten. A missing sensor is a gap in the charts, never 0.

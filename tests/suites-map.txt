@@ -338,6 +338,9 @@ tests/perf-level-tests.sh lib/perf*.sh
 tests/perf-level-tests.sh lib/x-perf-*.sh
 tests/perf-warn-tests.sh lib/perf*.sh
 tests/perf-warn-tests.sh lib/x-perf-*.sh
+tests/perf-bench-tests.sh lib/perf*.sh
+tests/perf-bench-tests.sh lib/x-perf-*.sh
+tests/perf-bench-tests.sh lib/x-cloud-fit.sh
 tests/perf-warn-tests.sh lib/x-notify.sh
 tests/perf-gate-tests.sh lib/perf*.sh
 tests/perf-gate-tests.sh lib/x-perf-*.sh

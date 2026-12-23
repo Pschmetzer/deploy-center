@@ -19,7 +19,7 @@ img{max-width:100%;height:auto}
 nav.top{position:sticky;top:0;z-index:10;backdrop-filter:saturate(180%) blur(16px);-webkit-backdrop-filter:saturate(180%) blur(16px);background:color-mix(in srgb,var(--bg) 78%,transparent);border-bottom:1px solid var(--line)}
 nav.top .wrap{display:flex;align-items:center;gap:16px;height:52px}
 nav.top .brand{display:flex;align-items:center;gap:9px;font-weight:650;color:var(--text);white-space:nowrap}
-nav.top .brand img{width:24px;height:24px;border-radius:6px}
+nav.top .brand img{width:24px;height:24px;border-radius:6px;flex:none}
 nav.top .links{margin-left:auto;display:flex;gap:16px;font-size:15px}
 nav.top .links a{color:var(--muted)}
 nav.top .links a:hover,nav.top .links a[aria-current]{color:var(--text);text-decoration:none}
@@ -154,8 +154,9 @@ article p a,article li a,.answer a,.note a,p.lead a,figcaption a{text-decoration
 .theme:hover{color:var(--text);background:var(--card)}
 .theme:focus-visible{outline:2px solid var(--accent)}
 .theme svg{width:17px;height:17px}
-pre .copy{min-height:24px;min-width:24px;position:absolute;top:8px;right:8px;font:600 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#d7dbe6;background:#1a1f2c;border:1px solid #2d3447;border-radius:7px;padding:6px 10px;cursor:pointer;opacity:.85}
-pre .copy:hover,pre .copy:focus-visible{opacity:1;border-color:#4f7cff}
+.copywrap{position:relative}
+.copywrap .copy{min-height:24px;min-width:24px;position:absolute;top:8px;right:8px;font:600 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#d7dbe6;background:#1a1f2c;border:1px solid #2d3447;border-radius:7px;padding:6px 10px;cursor:pointer;opacity:.85}
+.copywrap .copy:hover,.copywrap .copy:focus-visible{opacity:1;border-color:#4f7cff}
 
 /* search on guides, blog and 404 (js/site.js); hidden without JavaScript */
 .site-search{margin:18px 0 8px}
