@@ -64,7 +64,10 @@ enum FailureHint {
         (["cannot find module", "module not found", "can't resolve", "err_module_not_found"],
          "A package or file is missing. Check that it is listed in package.json and that the file name matches in upper and lower case.",
          "Ein Paket oder eine Datei fehlt. Prüfen, ob es in package.json steht und ob Groß- und Kleinschreibung des Dateinamens stimmt."),
-        (["environment variable", "env var", "is not defined", "missing required env"],
+        (["window is not defined", "document is not defined", "localstorage is not defined"],
+         "The code uses something only a browser has (window, document, localStorage) while it runs on the server. Use it in the browser only, for example in useEffect.",
+         "Der Code nutzt auf dem Server etwas, das es nur im Browser gibt (window, document, localStorage). Nur im Browser verwenden, zum Beispiel in useEffect."),
+        (["environment variable", "env var", "missing required env"],
          "A setting (environment variable) seems to be missing for the build. Check the project's settings on the platform.",
          "Für den Build fehlt wohl eine Einstellung (Umgebungsvariable). Die Projekteinstellungen bei der Plattform prüfen."),
         (["command not found", "exit code 127", "exited with 127"],
@@ -93,6 +96,11 @@ enum FailureHint {
     /// A needle with a backslash is a regular expression ("error ts\d": a TypeScript code, not "error tsconfig").
     static func matches(_ text: String, _ needle: String) -> Bool {
         needle.contains("\\") ? text.range(of: needle, options: .regularExpression) != nil : text.contains(needle)
+    }
+
+    /// "API_URL is not defined" or "process.env.x is not defined" is a missing setting; any other ReferenceError is not.
+    static func undefinedSetting(_ text: String) -> Bool {
+        text.range(of: #"(\b[A-Z][A-Z0-9]*_[A-Z0-9_]+|process\.env\S*)['"’”]? is not defined"#, options: .regularExpression) != nil
     }
 
     /// The step a cause points to, by the cause's first phrase.
@@ -129,7 +137,10 @@ enum FailureHint {
             return Hint(en: (s.map { $0.en + " " } ?? "") + "More in the troubleshooting guide.",
                         de: (s.map { $0.de + " " } ?? "") + "Mehr dazu in der Fehlerhilfe.", anchor: t.anchor)
         }
-        if let cause = causes.first(where: { c in c.needles.contains(where: { n in matches(m, n) }) }) {
+        let setting = undefinedSetting(text)
+        if let cause = causes.first(where: { c in
+            c.needles.contains(where: { n in matches(m, n) }) || (setting && c.needles.first == "environment variable")
+        }) {
             return Hint(en: cause.en, de: cause.de, anchor: nil, action: cause.needles.first.flatMap { actions[$0] })
         }
         return nil
