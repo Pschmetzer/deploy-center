@@ -75,6 +75,7 @@ x_main_check_main() {
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --repo|-r) [[ "${2:-}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die_usage "--repo takes owner/name"; repos+=("$2"); shift ;;
+      --force) force=1 ;;   # a call of this function; `deploys` itself reads --force before the command (forced)
       -h|--help) echo "$usage"; return 0 ;;
       *) if [ "$sub" = prompt ] && [ "${#repos[@]}" = 0 ] && [[ "$1" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then repos+=("$1"); else die_usage "Unknown option $1. $usage"; fi ;;
     esac
