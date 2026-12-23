@@ -1952,7 +1952,8 @@ job_on() {
     fi ;; esac
   # Written with the PATH of whoever turns it on (the app passes the login shell's): launchd
   # starts jobs with a bare one, and autofix needs jq, gh, perl and the vercel CLI.
-  # Background priority: a check every few minutes must not compete with the person's work.
+  # Background priority: a check every few minutes must not compete with the person's work. JOB_NORMAL: except the one that
+  # measures the load; in the background it comes late just when the Mac is full.
   new="$plist.new"
   # The DEPLOYS_* settings of whoever turns it on go along: a job that reads the default
   # configuration instead of the DEPLOYS_CONFIG in use would run against other settings.
@@ -1971,8 +1972,8 @@ job_on() {
   <key>StandardOutPath</key><string>$(xml_text "$log")</string>
   <key>StandardErrorPath</key><string>$(xml_text "$log")</string>
   $start
-  <key>ProcessType</key><string>Background</string>${JOB_RUN_AT_LOAD:+<key>RunAtLoad</key><true/>}
-  <key>LowPriorityIO</key><true/>
+  <key>ProcessType</key><string>$([ -n "${JOB_NORMAL:-}" ] && echo Standard || echo Background)</string>${JOB_RUN_AT_LOAD:+<key>RunAtLoad</key><true/>}
+  <key>LowPriorityIO</key><$([ -n "${JOB_NORMAL:-}" ] && echo false || echo true)/>
 </dict></plist>
 PLIST
   # Checked before the running job is touched: a file launchd refuses must not cost the old job.
@@ -2787,7 +2788,12 @@ guard_run() {
   return "$rc"
 }
 
-guard_state() { if [ -s "$GUARD_STATE" ] && jq -e 'type == "object"' "$GUARD_STATE" >/dev/null 2>&1; then cat "$GUARD_STATE"; else echo '{}'; fi; }
+# A state file that is there but unreadable may have held firstRunPending: the next run changes nothing then, too.
+guard_state() {
+  if [ ! -s "$GUARD_STATE" ]; then echo '{}'
+  elif jq -e 'type == "object"' "$GUARD_STATE" >/dev/null 2>&1; then cat "$GUARD_STATE"
+  else echo '{"firstRunPending":true}'; fi
+}
 guard_save() { atomic_write "$GUARD_STATE"; }
 # On means loaded, as for autofix: a job file launchd dropped is not "on".
 guard_scheduled() { [ -f "$(job_plist "$GUARD_LABEL")" ] && launchctl print "gui/$(id -u)/$GUARD_LABEL" >/dev/null 2>&1; }

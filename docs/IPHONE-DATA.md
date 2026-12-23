@@ -18,10 +18,10 @@ ours, no account, no analytics, no crash reporter and no push service. `ios/Test
 | iPhone app | Render API (`api.render.com`) | your Render key; service and deploy requests | the same for Render | as above |
 | iPhone app | GitHub API (`api.github.com`) | your GitHub token; commit, compare, pull request and check requests | what is waiting, CI state | as above |
 | Mac (Deploy Center) | iPhone, through iCloud Keychain or a QR code | the keys you chose to hand over | setting up the phone | iCloud Keychain end-to-end encryption; the QR code is not encrypted ([SECURITY.md](../SECURITY.md#iphone-link)) |
-| Mac | iPhone, through iCloud Keychain (the link item) | a small snapshot: projects, states, team rules | the Mac's view on the phone | as above; only known fields are decoded (`shared/PhoneLink.swift`) |
+| Mac | iPhone, through iCloud Keychain (the link item) | a small snapshot: projects, states, team rules, how busy the Mac is (level and number of waiting checks) | the Mac's view on the phone | as above; only known fields are decoded (`shared/PhoneLink.swift`) |
 | iPhone app | your Mac, through iCloud Keychain (remote control) | commands signed by the phone's device key, and the Mac's answers | [remote control](REMOTE.md), optional | iCloud Keychain end-to-end encryption; signed |
 | iPhone app | your Mac, over your own network or Tailscale | the Mac's screen as pictures, taps and typed text back; the Wake-on-LAN packet (UDP 9 and 7) | seeing the Mac screen, waking the Mac | screen: TLS 1.3 to exactly the Mac's certificate; the wake packet carries no command |
-| iPhone app | widgets, Live Activities (App Group) | a snapshot of project names and states | Home and Lock Screen | on the device only, `snapshot.json` in the App Group, left out of backups |
+| iPhone app | widgets, Live Activities (App Group) | a snapshot of project names and states, and how busy the Mac is | Home and Lock Screen | on the device only, `snapshot.json` in the App Group, left out of backups |
 | iPhone app | iOS (local notifications, Spotlight, Siri, Handoff) | project names, states, the project key | notifications, search, shortcuts | on the device; see below |
 | iPhone app | Safari / your browser, or a Safari view inside the app (previews, pull requests) | a link you tapped (dashboard, domain, preview, status page, help) | opening a page | the app does not fetch these pages itself; the Safari view has its own data, apart from the app's |
 

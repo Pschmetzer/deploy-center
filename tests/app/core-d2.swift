@@ -133,7 +133,7 @@ import AppKit
     // Cooling CSV.
     let cs = [CoolingSample(t: 1_700_000_060, c: 61.25, fan: 2100, st: 1, lpc: 0.8, pad: true), CoolingSample(t: 1_700_000_000, c: nil, fan: nil, st: 0, lpc: nil, pad: false)]
     let csv = CoolingExport.csv(cs).split(separator: "\n").map(String.init)
-    expect("cooling csv: header and sorted rows", [csv[0], csv[1], csv[2]], ["time,cpu_celsius,fan_rpm,thermal_state,load_per_core,pad_on", "2023-11-14T22:13:20Z,,,0,,0", "2023-11-14T22:14:20Z,61.2,2100,1,0.80,1"])
+    expect("cooling csv: header and sorted rows", [csv[0], csv[1], csv[2]], ["time,cpu_celsius,fan_rpm,thermal_state,load_per_core,pad_on,room_celsius,place", "2023-11-14T22:13:20Z,,,0,,0,,", "2023-11-14T22:14:20Z,61.2,2100,1,0.80,1,,"])
 
     // Cleanup log and weekly growth.
     let ce = [CleanupEntry(at: noon, id: "caches", kb: 1_048_576), CleanupEntry(at: noon.addingTimeInterval(-40 * 86400), id: "docker", kb: 500)]
