@@ -7,9 +7,9 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - `app/Today.swift` — `todayJournal()` reads the journal on the main thread again whenever it changed (called from `makeSnapshot`).
 - Spar-Banner: Zeitstempel "as of 4 days ago" mit Knopf "Neu berechnen" (`Savings.swift`).
 - "Same changes as above" (`Row.swift`): beide Zeilen gemeinsam anhaken und in fester Reihenfolge deployen.
-- Zeilen mit offenem Fix-PR bekommen eine eigene Markierung in der Sortierung „Wartende zuerst“.
-- „Zuletzt angesehen“-Liste in der Befehlspalette.
-- Hinweis, wenn die Suche nur durch einen versteckten Anbieter-Tab leer bleibt.
+- [x] Zeilen mit offenem Fix-PR bekommen eine eigene Markierung in der Sortierung „Wartende zuerst“. (Status: PR, [dc-task:2581646193])
+- [rejected: die Palette führt schon die Liste „Zuletzt“ (`paletteRecent`, die acht zuletzt ausgeführten Befehle, auch Projekt-Befehle wie Log und Notiz, neueste zuerst, mit Bonus bei der Suche); eine zweite Liste wäre doppelt] „Zuletzt angesehen“-Liste in der Befehlspalette. [dc-task:1690401377]
+- [x] Hinweis, wenn die Suche nur durch einen versteckten Anbieter-Tab leer bleibt. (Status: PR, [dc-task:1155467166])
 - Zeile: Tooltip am „fehlgeschlagen“-Text mit dem Fehler in einem Satz.
 - „Alle Gruppen“-Zustand pro Anbieter-Tab getrennt merken.
 - Store.swift – Der Projektbudget-Alarm hat einen Schlüssel pro Tag für "nahe" und "über": wer morgens "nahe" bekam, hört "über Budget" erst morgen (das Monatsbudget hat …

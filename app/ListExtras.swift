@@ -171,3 +171,15 @@ enum MainTexts {
         return out
     }
 }
+
+/// Under an empty search result: matches that sit only on a platform whose tab is switched off.
+struct OffTabHint: View {
+    let count: Int
+    var body: some View {
+        if count > 0 {
+            Text(L("\(count) \(count == 1 ? "project matches" : "projects match") on a platform that is switched off (\(SettingsTab.platforms.path))",
+                   "\(count) \(count == 1 ? "Projekt passt" : "Projekte passen") bei einer abgeschalteten Plattform (\(SettingsTab.platforms.path))"))
+                .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 24)
+        }
+    }
+}
