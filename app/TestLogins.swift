@@ -59,6 +59,12 @@ struct TestAccount: Decodable, Equatable, Identifiable, Sendable {
         return L("\(c.ready) done · \(c.open) open · \(c.none) without sign-in", "\(c.ready) fertig · \(c.open) offen · \(c.none) ohne Anmeldung")
     }
 
+    /// The apps of `deploys logins list` whose code has no sign-in at all. Compared without case: names.json may hold both spellings.
+    static func withoutLogin(_ apps: [LoginEntry], _ rows: [TestAccount]) -> Set<String> {
+        let none = Set(rows.filter { $0.state == "no-login" }.map { "vercel:" + $0.project.lowercased() })
+        return Set(apps.map(\.id).filter { none.contains($0.lowercased()) })
+    }
+
     /// The row has no description yet and could get a suggestion from `deploys logins test suggest`.
     var canSuggest: Bool { state == "no-description" }
 
