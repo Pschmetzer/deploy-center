@@ -3639,7 +3639,7 @@ case "${1:-} ${2:-}" in
   "config "*)
     # config [--json] [--refresh]: every value in effect here, and where it came from.
     team_on || die "Team mode needs lib/team.sh next to the script ($TEAM_LIB is missing)"
-    [ "${2:-}" != "--refresh" ] || export DEPLOYS_TEAM_REFRESH=1
+    case "${2:-}" in "") ;; --refresh) export DEPLOYS_TEAM_REFRESH=1 ;; *) die_usage "Unknown option $2. Usage: deploys config [--refresh] [--json] | export [<file>] | import <file> [--yes]" ;; esac
     eff="$(team_effective)"
     if [ "$json" = 1 ]; then echo "$eff"; exit 0; fi
     echo "$eff" | jq -r '
@@ -3865,7 +3865,7 @@ case "${1:-} ${2:-}" in
     else printf '%s\n' "$dj"; fi ;;
 
   "github-budget "*)
-    github_budget | for_people "$BUDGET_TEXT" ;;
+    [ $# -le 1 ] || die_usage "Unknown option $2. Usage: deploys github-budget [--json]"; github_budget | for_people "$BUDGET_TEXT" ;;
 
   "status "*)
     # status [--watch] [--no-github]
@@ -4184,7 +4184,7 @@ case "${1:-} ${2:-}" in
       | for_people "$COSTS_TEXT"
     rm -rf "$tmp" ;;
 
-  "triggers "*)
+  "triggers "*) [ $# -le 1 ] || die_usage "Unknown option $2. Usage: deploys triggers"
     # Builds in the last 24 h that nobody started from here, and workflows that deploy by themselves.
     since=$(( ($(date +%s) - 86400) * 1000 )); tmp="$(mktemp -d)"
     trap_fn exit_rmrf "$tmp"

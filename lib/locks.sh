@@ -38,6 +38,9 @@ locks_main() {  # locks_main lock|unlock [args...]
     return 0
   fi
   n="${1:-}"; shift || true
+  # An option in the place of the name (`lock --for 2h web "why"`) locked a project called --for and left web open.
+  # Such a lock from before can still be opened.
+  case "$n" in -*) [ "$cmd" = unlock ] && [ "$(jq -r --arg n "$n" 'has($n)' <<<"$cur")" = true ] || die_usage "Unknown option $n in the place of the project; nothing was changed. Usage: deploys lock <project> \"why\" [--for 30m|2h|1d] | deploys unlock <project> | deploys lock [list] [--json]" ;; esac
   # Spaces inside are fine (a Render service name may hold them), not at either end.
   [[ "$n" =~ ^[A-Za-z0-9._:-]([A-Za-z0-9._:\ -]{0,98}[A-Za-z0-9._:-])?$ ]] || die "Usage: deploys lock <project> \"why\" | deploys unlock <project> | deploys lock [list] [--json]"
   n="$(lock_name "$n")"
