@@ -1,6 +1,13 @@
 import Foundation
 
 extension DeploySnapshot {
+    /// Three made-up hours for the "Mac load" widget: a busy stretch and one without a reading.
+    private static let sampleMacHistory: [Today.Mac.Step] = {
+        let loads: [Double] = [0.5, 0.6, 0.6, 0.9, 1.4, 1.9, 1.6, 1.2, 0, 0, 0.6, 0.9, 1.3, 1.1, 0.8, 0.6, 0.5, 0.7]
+        return loads.map { l -> Today.Mac.Step in
+            l == 0 ? Today.Mac.Step() : Today.Mac.Step(level: l > 1 ? "yellow" : "green", load: l)
+        }
+    }()
     /// Made-up numbers for the widget gallery, the simulator and screenshots.
     static let sample = DeploySnapshot(
         at: Date(), demo: true, waitingProjects: 3, waitingCommits: 9, waitingPRs: 5, building: 1, failed: 1,
@@ -14,7 +21,7 @@ extension DeploySnapshot {
         ],
         today: Today(day: Calendar.current.startOfDay(for: Date()),
                      sessions: .init(running: 4, waiting: 2, done: 3, stopped: 1, cloudOpen: 5, cloudWaiting: 1, cloudStuck: 0),
-                     deploys: .init(live: 6, failed: 1), prs: .init(mergedToday: 7, conflicts: 1), mac: .init(level: "green", freeGB: 21, diskFreeGB: 180, thermal: "nominal", checks: 1, checksCap: 3),
+                     deploys: .init(live: 6, failed: 1), prs: .init(mergedToday: 7, conflicts: 1), mac: .init(level: "green", freeGB: 21, diskFreeGB: 180, thermal: "nominal", checks: 1, checksCap: 3, swapUsedGB: 1, loadPerCore: 0.7, celsius: 58, history: sampleMacHistory),
                      attention: [
                         .init(kind: .failed, title: "Cedar-551", detail: "Render"),
                         .init(kind: .conflict, title: "Atlas-214#42", detail: "New pricing page"),
