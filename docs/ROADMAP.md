@@ -1247,7 +1247,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - lib/desktopsessions.sh — Je Session-Datei mehrere jq- und Alive-Aufrufe
 - lib/localsessions.sh — Ein jq je Session-Datei
 - lib/sessions.sh — Überwachte Repos werden nacheinander über GraphQL gelesen
-- lib/verify.sh — Fällt Netz oder DNS des Macs während der Prüfung aus, sind alle Antworten 000 und eine gesunde Seite wird zurückgerollt
 - lib/claudeprofiles.sh — "accounts" fragt je Konto nacheinander (bis 10 s)
 - lib/savings.sh — `wait` je 6er-Block, der langsamste bremst alle
 - lib/health.sh — recovery_from parst das Journal je Projekt neu

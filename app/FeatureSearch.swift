@@ -37,6 +37,7 @@ enum FeatureSearch {
         Place(en: "Deploy history", de: "Deploy-Verlauf", symbol: "clock.arrow.circlepath", words: "journal history verlauf journal rollback zurückrollen", target: .ask("journal")),
         Place(en: "Cloud sessions", de: "Cloud-Sessions", symbol: "cloud", words: "claude sessions sitzungen cloud", target: .window("sessions")),
         Place(en: "Claude Code sessions", de: "Claude-Code-Sitzungen", symbol: "terminal", words: "control sessions sitzungen terminal steuern", target: .window("control")),
+        Place(en: "Review Inbox", de: "Review-Eingang", symbol: "tray.full", words: "pull requests pr review comments kommentare konflikte", target: .window("prinbox")),
         Place(en: "Agents", de: "Agents", symbol: "person.2", words: "agents ki claude", target: .window("agents")),
         Place(en: "Info Center", de: "Info-Center", symbol: "info.circle", words: "insights findings funde changes änderungen", target: .window("info")),
         Place(en: "Speed mode live", de: "Speed-Modus live", symbol: "bolt", words: "speed merge backlog", target: .window("speed")),

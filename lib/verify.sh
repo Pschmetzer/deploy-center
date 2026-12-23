@@ -335,9 +335,10 @@ verify_main() {
     fi
     [ "$json" = 1 ] || echo "${RED}$p fails its check${PLAIN} ($codes from $target)."
     if [ -n "$norb" ]; then [ "$json" = 1 ] || echo "Not rolled back (--no-rollback)."; report false false false 2; fi
-    # Not one answer, a name not found, and this Mac cannot reach the network either: nothing was checked, so
-    # nothing is rolled back.
-    if [[ " $codes " != *[1-9]* ]] && grep -q 'DNS: the name was not found' "$vd"/*.why 2>/dev/null; then
+    # Not one check got any answer (a name not found, a timeout, refused: with the DNS still cached a dropped
+    # network only times out) and this Mac cannot reach the network either: nothing was checked, so nothing is
+    # rolled back. $codes is the named check only, so every check's codes are read.
+    if [[ "$(cat "$vd"/*.codes 2>/dev/null)" != *[1-9]* ]]; then
       nrc=0; curl -sS -o /dev/null --connect-timeout 5 --max-time 8 "${DEPLOYS_NET_PROBE:-http://captive.apple.com}" >/dev/null 2>&1 </dev/null || nrc=$?
       case "$nrc" in 6|7|28) nothing_checked network "This Mac cannot reach the network, so $p was not checked and nothing is rolled back" ;; esac
     fi

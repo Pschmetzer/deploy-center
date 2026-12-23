@@ -1000,7 +1000,7 @@ Beispiele für Skripte: [deploys in Skripten benutzen: Exit-Codes und JSON](http
 | `DEPLOYS_STATE_LINES` | wie viele Zeilen des Projektgedächtnisses das Plugin einer Sitzung zu Beginn mitgibt (Standard 40) |
 | `DEPLOYS_KEY_MAX_AGE_DAYS` | `deploys doctor --text` warnt, wenn ein Schlüssel im Schlüsselbund vor mehr als so vielen Tagen gespeichert wurde (Standard 180; `0` schaltet es aus) |
 | `DEPLOYS_LOG_ROTATE` | `1`: das Job-Log dieses Laufs rotieren (die Jobs von `schedule`, `guard schedule` und `autofix schedule` setzen es; `DEPLOYS_LOG_MAX_BYTES` ist die Größe) |
-| `DEPLOYS_NET_PROBE` | Adresse, die `verify` vor einem Rollback fragt, wenn ein Seitenname nicht gefunden wurde: keine Antwort dort heißt, dieser Mac ist offline und nichts wird zurückgerollt (Standard `http://captive.apple.com`) |
+| `DEPLOYS_NET_PROBE` | Adresse, die `verify` vor einem Rollback fragt, wenn keine Prüfung eine Antwort bekam: keine Antwort dort heißt, dieser Mac ist offline und nichts wird zurückgerollt (Standard `http://captive.apple.com`) |
 | `DEPLOYS_FOLLOW_EVERY` | Sekunden zwischen zwei Abfragen von `logs --follow` (Standard 5) |
 | `DEPLOYS_STRIP_ESC` | `1`: Farben und Steuerzeichen auch auf einer Pipe oder in einer Datei aus Build-Logs schneiden (für Text, der in ein Ticket kommt) |
 | `DEPLOYS_AUTOFIX_ENGINE` | wo Autofix läuft: `local` (Standard, die `claude`-CLI auf diesem Mac) oder `cloud` (die Routine); geht vor `~/.config/deploys/autofix-engine` ([AUTOFIX.md](AUTOFIX.md)) |

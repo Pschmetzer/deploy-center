@@ -19,8 +19,6 @@
 # "unverified", and deploy refuses. --toggle (or DEPLOYS_CLOUDFLARE_TOGGLE=1) is the opt-in
 # fallback: turn push-deploys on for a moment, start the build, turn them off again. A push that
 # lands in those seconds is built too: that is the race window (docs/providers/cloudflare.md).
-#
-# shellcheck disable=SC2155  # `local x="$(...)"` is only used where the status does not matter.
 
 CLOUDFLARE_API="${CLOUDFLARE_API_BASE:-https://api.cloudflare.com/client/v4}"
 # The address the token goes to must be https (an override is for test servers behind https): any other

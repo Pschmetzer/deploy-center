@@ -716,6 +716,7 @@ render_svc_action() {  # <what> <path suffix> <name> [--yes]
   [ "$#" -le 4 ] || die "Usage: deploys render $what <service> [--yes]"
   [ "$#" -lt 4 ] || [ "$yes" = 1 ] || die "Usage: deploys render $what <service> [--yes]"
   id="$(render_id_of "$name")" || exit 1
+  suffix="${suffix//@ID@/$id}"   # the path comes from the one id that was resolved
   case "$what" in run-cron) [[ "$id" == crn-* ]] || [ "$(render_services | jq -r --arg i "$id" '.[] | select(.id == $i) | .type')" = cron_job ] || die "$name is not a cron job (deploys render list)" ;; esac
   if [ "$yes" != 1 ]; then
     case "$what" in
@@ -735,7 +736,7 @@ render_svc_action() {  # <what> <path suffix> <name> [--yes]
     run-cron) echo "Render: the cron job $name runs once now." ;;
   esac
 }
-render_cli_restart() { local id; id="$(render_id_of "${1:-x}" 2>/dev/null)" || id="x"; render_svc_action restart "/services/$id/restart" "$@"; }
-render_cli_resume() { local id; id="$(render_id_of "${1:-x}" 2>/dev/null)" || id="x"; render_svc_action resume "/services/$id/resume" "$@"; }
-render_cli_suspend() { local id; id="$(render_id_of "${1:-x}" 2>/dev/null)" || id="x"; render_svc_action suspend "/services/$id/suspend" "$@"; }
-render_cli_run_cron() { local id; id="$(render_id_of "${1:-x}" 2>/dev/null)" || id="x"; render_svc_action run-cron "/cron-jobs/$id/runs" "$@"; }
+render_cli_restart() { render_svc_action restart "/services/@ID@/restart" "$@"; }
+render_cli_resume() { render_svc_action resume "/services/@ID@/resume" "$@"; }
+render_cli_suspend() { render_svc_action suspend "/services/@ID@/suspend" "$@"; }
+render_cli_run_cron() { render_svc_action run-cron "/cron-jobs/@ID@/runs" "$@"; }

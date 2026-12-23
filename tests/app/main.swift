@@ -5,6 +5,7 @@ import AppKit
 MainActor.assumeIsolated {
     suite_rows()
     suite_ui_setup()
+    suite_pr_inbox()
     suite_logos_reload_rollback()
     suite_build_logs_claude()
     suite_safe_deploys_providers()

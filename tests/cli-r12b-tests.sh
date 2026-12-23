@@ -223,6 +223,26 @@ expect "verify: --not-contains with text that is there fails" "$(vm --not-contai
 expect "verify: --header that is missing fails" "$(vm --header 'X-Other: 1')" "rc=2"
 expect "verify: no answer says why (DNS)" "$(VMODE=dns vm; grep -c 'DNS: the name was not found' "$tmp/vm.err")" $'rc=2\n1'
 expect "verify: --json carries why for a failing check" "$(VMODE=dns json=1 vm >/dev/null; jq -c '.checks[0].why' "$tmp/vm.out")" '["DNS: the name was not found"]'
+# No answer at all: rolled back only when this Mac itself is online (the probe).
+printf '#!/bin/bash\n[ "$2" != rollback ] || : > "%s/rolled"\nexit 0\n' "$tmp" > "$SELF"
+cp "$tmp/bin/curl" "$tmp/curl.ok"
+cat > "$tmp/bin/curl" <<'C'
+#!/bin/bash
+u=""; for a in "$@"; do u="$a"; done
+case "$u" in http://probe.example.test) exit "${PROBE:-0}" ;; */up) printf 200; exit 0 ;; esac
+printf 000; exit "${VRC:-28}"
+C
+export DEPLOYS_NET_PROBE=http://probe.example.test
+vr() { rm -f "$tmp/rolled"; ( export json=1; verify_main verify x --tries 1 --every 0 --rollback-after 0 ) 2>/dev/null >"$tmp/vm.out"; echo "rc=$? $([ -f "$tmp/rolled" ] && echo rolled || echo kept)"; }
+for c in 6 7 28; do
+  expect "verify: no answer (curl $c) and this Mac offline rolls nothing back" "$(VRC=$c PROBE=28 vr; jq -r .reason "$tmp/vm.out")" $'rc=3 kept\nnetwork'
+  expect "verify: no answer (curl $c) with this Mac online rolls back" "$(VRC=$c vr)" "rc=1 rolled"
+done
+expect "verify: one check of two answers, so the probe is not asked" \
+  "$(team_on() { return 0; }; team_effective() { echo '{"projects":{"x":{"checks":{"value":["/dead","/up"]}}}}'; }; PROBE=28 vr)" "rc=1 rolled"
+unset DEPLOYS_NET_PROBE
+cp "$tmp/curl.ok" "$tmp/bin/curl"
+
 expect "verify: a bad --cert-days is refused" "$(vm --cert-days x | tail -n 1)" "rc=3"
 expect "verify: --warmup is a time" "$(vm --warmup soon | tail -n 1)" "rc=3"
 
