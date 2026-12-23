@@ -88,7 +88,7 @@ clean_main() {
   local GIT_OPTIONAL_LOCKS=0; export GIT_OPTIONAL_LOCKS
   [ "${1:-}" != schedule ] || { shift; clean_schedule "$@"; return; }
   # The daily LaunchAgent (it alone passes --auto-worktrees) has an upper time limit, as the perf agent's runs do.
-  case " $* " in *" --auto-worktrees "*) if [ -z "${DEPLOYS_BG_LIMITED:-}" ] && [ -n "${SELF:-}" ]; then disk_run_limited clean "$@"; return; fi ;; esac
+  case " $* " in *" --auto-worktrees "*) if [ -z "${DEPLOYS_BG_LIMITED:-}" ] && [ -n "${SELF:-}" ]; then disk_run_limited --exec clean "$@"; fi ;; esac
   while [ $# -gt 0 ]; do
     case "$1" in
       --root) [ -n "${2:-}" ] || die_usage "--root needs a folder"; roots+=("$2"); shift 2 ;;

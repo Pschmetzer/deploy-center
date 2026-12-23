@@ -38,6 +38,8 @@
 # Sourced by deploys; uses tasks_* (lib/x-tasks.sh), cloudfit_repo, repos_list, lg_snapshot, job_on, af_notify,
 # journal_add, atomic_write, require_write, die, die_usage, json.
 # x-command: dispatch | backlogs of your repos as one queue; bundled Claude sessions started when the Mac or an account has room; plan: a task list as 1 to 3 session briefs | deploys dispatch [list|tick|status|set|schedule|plan] [--json]
+# shellcheck source=lib/netbound.sh
+declare -F git_net >/dev/null || . "${BASH_SOURCE[0]%/*}/netbound.sh"   # git with a time limit for fetch, push, clone
 
 # shellcheck source=lib/dispatchplan.sh
 declare -F dispatch_plan_main >/dev/null || ! [ -f "${BASH_SOURCE[0]%/*}/dispatchplan.sh" ] || . "${BASH_SOURCE[0]%/*}/dispatchplan.sh"
@@ -83,7 +85,7 @@ dispatch_base() {
   b="$(git -C "$d" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null)"; b="${b#origin/}"
   [ -n "$b" ] || for b in main master ""; do [ -z "$b" ] || git -C "$d" rev-parse -q --verify "refs/remotes/origin/$b" >/dev/null 2>&1 && break; done
   if [ -n "$b" ] && [ "${DEPLOYS_DISPATCH_NOFETCH:-}" != 1 ]; then
-    git -c core.hooksPath=/dev/null -C "$d" fetch -q --no-tags origin "+refs/heads/$b:refs/remotes/origin/$b" </dev/null >/dev/null 2>&1 || true
+    git_net -c core.hooksPath=/dev/null -C "$d" fetch -q --no-tags origin "+refs/heads/$b:refs/remotes/origin/$b" </dev/null >/dev/null 2>&1 || true
   fi
   if [ -n "$b" ] && git -C "$d" rev-parse -q --verify "refs/remotes/origin/$b" >/dev/null 2>&1; then echo "origin/$b"; else echo HEAD; fi
 }
