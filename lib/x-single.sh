@@ -33,7 +33,11 @@ single_guard() {
   plan="$(single_plan "$@")"; [ -n "$plan" ] || return 0
   secs="${DEPLOYS_SINGLE_LIMIT:-${plan%% *}}"; name="${plan#* }"
   # This is the run itself, started below. Its own children (a tick that starts other agents) are guarded again.
-  if [ "${DEPLOYS_SINGLE_KEY:-}" = "${plan#* }:$*" ]; then unset DEPLOYS_SINGLE_KEY LIMIT_EXEC; return 0; fi
+  if [ "${DEPLOYS_SINGLE_KEY:-}" = "${plan#* }:$*" ]; then
+    unset DEPLOYS_SINGLE_KEY LIMIT_EXEC
+    # It has its limit. A second start under the one of job_limited (lib/diskbound.sh) met its own lock and was skipped.
+    export DEPLOYS_BG_LIMITED=1; return 0
+  fi
   if [ "$name" != - ]; then
     d="$CONFIG_DIR/locks/agent-$name"; mkdir -p "$CONFIG_DIR/locks" 2>/dev/null || return 0
     # Older than its time limit: the holder is gone and its number may belong to another program by now.
