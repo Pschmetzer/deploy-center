@@ -896,6 +896,19 @@ let alertsNoToken = await GitHub(token: nil, session: Stub.session).alerts(repo:
 check(alertsRead?.high == 1 && alertsRead?.vulnerable == true, "alerts: counted")
 check(alertsLocked == nil && alertsNoToken == nil, "alerts: not known without the right or a token")
 runHeadlineAndAlertTests()
+// Tags on the newest commit: annotated and verified, lightweight, none; without a token not known.
+Stub.routes["/repos/o/r/tags?per_page=100"] = (200, [:], #"[{"name":"v2","commit":{"sha":"head"}},{"name":"v2-light","commit":{"sha":"head"}},{"name":"v1","commit":{"sha":"old"}}]"#)
+Stub.routes["/repos/o/r/git/ref/tags/v2"] = (200, [:], #"{"object":{"type":"tag","sha":"t2"}}"#)
+Stub.routes["/repos/o/r/git/ref/tags/v2-light"] = (200, [:], #"{"object":{"type":"commit","sha":"head"}}"#)
+Stub.routes["/repos/o/r/git/tags/t2"] = (200, [:], #"{"verification":{"verified":true,"reason":"valid"}}"#)
+let tagged = await GitHub(token: "t", session: Stub.session).tags(repo: "o/r", sha: "head")
+check(tagged == .tags([.init(name: "v2", signature: .signed), .init(name: "v2-light", signature: .lightweight)]), "tags: signed and lightweight")
+let untagged = await GitHub(token: "t", session: Stub.session).tags(repo: "o/r", sha: "other")
+let tagsNoToken = await GitHub(token: nil, session: Stub.session).tags(repo: "o/r", sha: "head")
+check(untagged == .noneOnCommit(partial: false) && tagsNoToken == nil, "tags: none on the commit; not known without a token")
+check(SupplyChain.tagSignature(["verification": ["verified": false, "reason": "unsigned"]]) == .unsigned
+      && SupplyChain.tagSignature(["verification": ["verified": false, "reason": "unknown_key"]]) == .unverified
+      && SupplyChain.tagSignature(nil) == .unknown, "tags: what GitHub's verification means")
 // Secret scanning: only a number, and it counts even where Dependabot cannot be read.
 Stub.routes["/repos/o/locked/secret-scanning/alerts?state=open&hide_secret=true&per_page=100&page=1"] = (200, [:], #"[{"number":1}]"#)
 let secretOnly = await GitHub(token: "t", session: Stub.session).alerts(repo: "o/locked")
@@ -928,6 +941,12 @@ var px = PhoneProject(provider: .vercel, id: "prj_1", name: "alpha"); px.branch 
 let pre = try? await pv.previews(px)
 check(pre?.map(\.id) == ["a"], "previews: newest per branch, never production")
 check(pre?.first?.broken == true && pre?.first?.ready == false && pre?.first?.sha == "0123456", "previews: state and short commit")
+// A custom environment keeps its own entry beside the branch's ordinary preview.
+Stub.routes["/v6/deployments?projectId=prj_env&limit=60"] = (200, [:], #"{"deployments":[{"uid":"n","url":"y-1.example.app","meta":{"githubCommitRef":"feat"}},{"uid":"s","url":"y-2.example.app","customEnvironment":{"id":"env_1","slug":"staging"},"meta":{"githubCommitRef":"feat"}},{"uid":"o","url":"y-3.example.app","customEnvironment":{"id":"env_1","slug":"staging"},"meta":{"githubCommitRef":"feat"}}]}"#)
+let preEnv = try? await pv.previews(PhoneProject(provider: .vercel, id: "prj_env", name: "beta"))
+check(preEnv?.map(\.id) == ["n", "s"] && preEnv?.map(\.environment) == [nil, "staging"], "previews: custom environments told apart")
+check(TeamDaily.environmentLine("staging", shown: "staging") == L("Environment staging (counts as staging)", "Umgebung staging (zählt als Staging)")
+      && TeamDaily.environmentLine("demo", shown: "demo") == L("Environment demo", "Umgebung demo"), "previews: staging rules named")
 let used = try? await pv.buildTime(since: Date(timeIntervalSince1970: 0))
 check(used?.totalMinutes == 2 && used?.builds == 2 && used?.partial == false && used?.failed == 1, "build time from the deploys, failed ones counted apart")
 let before = try? await pv.buildTime(since: Date(timeIntervalSince1970: 0), before: Date(timeIntervalSince1970: 5))

@@ -65,9 +65,11 @@ after a tap and Face ID (or the device code); `ios/Tests/check-security.py` chec
 | `GET` | api.github.com | `/repos/{}/commits/{}/pulls` | the pull request of a commit | - |
 | `GET` | api.github.com | `/repos/{}/pulls` | open pull requests of the branch | - |
 | `GET` | api.github.com | `/repos/{}/dependabot/alerts` | how many critical and high alerts are open (only counted), while the search has `is:vulnerable` | - |
+| `GET` | api.github.com | `/repos/{}/tags` | which tags are on the newest commit, when a project is opened | - |
+| `GET` | api.github.com | `/repos/{}/git/ref/tags/{}` | whether such a tag is annotated or lightweight | - |
+| `GET` | api.github.com | `/repos/{}/git/tags/{}` | whether GitHub verifies the tag's signature | - |
 | `GET` | api.github.com | `/repos/{}/secret-scanning/alerts` | how many secret scanning alerts are open (only counted, secrets asked to be hidden), while the search has `is:vulnerable` | - |
 | `GET` | api.github.com | `/repos/{}/code-scanning/alerts` | how many code scanning alerts are open (only counted), while the search has `is:vulnerable` | - |
-| `GET` | api.github.com | `/repos/{}/tags` | which tag is at the live commit, when a project's detail opens | - |
 | `GET` | api.github.com | `/repos/{}/releases/tags/{}` | the digests of that release's files | - |
 | `GET` | api.github.com | `/repos/{}/attestations/{}` | whether such a file is attested | - |
 | `GET` | api.github.com | `/repos/{}/contents/{}` | the repo's deploy-center.json: team rules checked before a deploy, runbook, monitoring and incident links, severities | - |

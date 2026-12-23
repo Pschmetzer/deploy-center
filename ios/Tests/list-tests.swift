@@ -18,6 +18,11 @@ func runListTests() {
     let ud = UserDefaults(suiteName: "ios-tests-list-\(UUID().uuidString)")!
     RepoGroups.toggle("x/busy", ud); check(RepoGroups.collapsed(ud) == ["x/busy"], "repo groups: collapse remembered")
     RepoGroups.toggle("x/busy", ud); check(RepoGroups.collapsed(ud).isEmpty, "repo groups: expand again")
+    // The iPad's leading column
+    let groups: [SidebarGroup] = [.all, .waiting, .building, .failed, .pinned, .host(.render), .repo("x/busy"), .repo(RepoGroups.noRepo)]
+    check(groups.allSatisfy { SidebarGroup(raw: $0.raw) == $0 } && SidebarGroup(raw: "") == .all && SidebarGroup(raw: "host:nobody") == .all, "sidebar: kept per window")
+    check(groups.map { $0.count(all, pins: ["Vercel/a"], running: ["Vercel/d"], away: []) } == [5, 2, 1, 0, 1, 0, 2, 1], "sidebar: counts per group")
+    check(SidebarGroup.waiting.count(all, pins: [], running: [], away: ["Vercel/b"]) == 1, "sidebar: a hidden project is not counted")
     // Snooze lengths
     var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
     let noon = Date(timeIntervalSince1970: 1_766_059_200)   // 2025-12-18 12:00 UTC
