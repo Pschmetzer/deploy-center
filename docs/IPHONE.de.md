@@ -40,7 +40,11 @@ am Host liegt. Die Karte nutzt nur die schon geladenen Verläufe; öffne ein Pro
 
 Ist der Mac über den iCloud-Schlüsselbund verbunden, zeigt eine Karte „Autopilot“ in der Liste, was der Mac zuletzt
 gemeldet hat: offene Pull Requests, heute gemergt, heute live, Speed-Modus an oder aus, Konflikte, wann die Platte des
-Macs voll ist und ob Claude am Limit ist (und bis wann), mit dem Alter dieses Stands. Sie zeigt nur, startet nichts und
+Macs voll ist und ob Claude am Limit ist (und bis wann), mit dem Alter dieses Stands. Sie sagt auch, wie ausgelastet der Mac ist („Mac ist rot, 4 Checks warten“); ein Stand über
+75 Minuten heißt „Mac meldet sich nicht“. Das Widget „Mac“ zeigt dasselbe auf dem Home- und Sperrbildschirm. Der Mac
+übergibt eine Änderung höchstens alle zehn Minuten, das iPhone liest sie, wenn die App aufgeht oder iOS sie aktualisieren
+lässt: ein frischer Stand, kein Live-Wert. „Wie geht's dem Mac“ (Siri, siehe [REMOTE.de.md](REMOTE.de.md)) fragt den Mac selbst.
+Die Karte zeigt nur, startet nichts und
 verschwindet, sobald der Stand einen Tag alt ist.
 
 ## Deployen und zurückrollen
@@ -81,7 +85,7 @@ lässt Prod-Fehler durch Stummschaltung, Ruhezeiten und Fokus. Siehe [Team-Modus
   Fehler kommt mit Ton; die Nachricht, dass etwas wartet oder live ging, kommt leise, ohne Ton und ohne den Bildschirm
   einzuschalten. Die Einstellungen zeigen auch, wann iOS die Prüfung im Hintergrund zuletzt laufen ließ, denn wie oft,
   entscheidet iOS.
-- **Widgets.** „Deploy Center“ (was wartet), „Deploy Center, gefiltert“ (eine Plattform oder nur fehlgeschlagene Deploys), „Fehlgeschlagene Deploys“ und „Offene Ausfälle“ auf dem Home-Bildschirm; ab iOS 18 Steuerelemente
+- **Widgets.** „Deploy Center“ (was wartet), „Deploy Center, gefiltert“ (eine Plattform oder nur fehlgeschlagene Deploys), „Fehlgeschlagene Deploys“, „Offene Ausfälle“ und „Mac“ (wie ausgelastet der verbundene Mac ist) auf dem Home-Bildschirm; ab iOS 18 Steuerelemente
   für das Kontrollzentrum, den Sperrbildschirm und die Aktionstaste: was wartet, „Fehlgeschlagene Deploys“, „Projektstand“
   für ein Projekt deiner Wahl und „Jetzt aktualisieren“. Widgets halten keine Schlüssel. Ein wartendes Projekt im Widget hat einen Deploy-Knopf, der nur
   die Frage der App dazu öffnet; der Deploy startet nach einem Tipp dort und Face ID.

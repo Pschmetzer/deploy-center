@@ -29,5 +29,6 @@ extension DeploySnapshot {
                         .init(kind: .stopped, title: "Nova-820", detail: "usage limit"),
                      ], attentionTotal: 4),
         autopilot: Autopilot(day: Calendar.current.startOfDay(for: Date()), speedOn: true, speedActive: true, openPRs: 14, conflicts: 2,
-                             mergedToday: 7, trend: [31, 29, 30, 26, 22, 23, 19, 14], diskFreeGB: 180, diskFullInDays: 21, claudeLimited: false))
+                             mergedToday: 7, trend: [31, 29, 30, 26, 22, 23, 19, 14], diskFreeGB: 180, diskFullInDays: 21, claudeLimited: false),
+        macState: MacState(level: "yellow", waitingChecks: 2, at: Date()))
 }
