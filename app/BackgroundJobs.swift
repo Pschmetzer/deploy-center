@@ -33,13 +33,15 @@ struct BackgroundJob: Decodable, Identifiable, Equatable {
         switch name {
         case "deploy-every", "deploy-daily", "prepare", "autoship", "speed", "loadguard", "guard", "env-diff":
             return (0, L("Deploy", "Deploy"))
+        case let n where n.hasPrefix("deploy-daily-"):
+            return (0, L("Deploy", "Deploy"))
         case "prs", "prs-cloud", "autofix", "autofix-persist":
             return (1, L("Pull requests and fixes", "Pull Requests und Fixes"))
         case "repos", "repos-clean", "rescue", "clean", "clean-worktrees", "disk", "disk-daily", "settings-backup":
             return (2, L("Cleanup and backup", "Aufräumen und Sichern"))
-        case "morning", "evening", "nightly", "tasks", "perf", "warn-archive":
+        case "morning", "evening", "nightly", "tasks", "perf", "warn-archive", "night-queue", "logins-watch", "balances-watch":
             return (3, L("Reports and checks", "Berichte und Prüfungen"))
-        case "cloud-move", "opus-saver", "claude-auto", "idle-archive", "wake", "codex":
+        case "cloud-move", "opus-saver", "claude-auto", "idle-archive", "wake", "codex", "dispatch":
             return (4, "Claude")
         default:
             return (5, L("Other", "Weitere"))
@@ -90,6 +92,13 @@ struct BackgroundJob: Decodable, Identifiable, Equatable {
         case "env-diff": return L("Before a deploy: name differing production and preview variables", "Vor dem Deploy: abweichende Production- und Preview-Variablen nennen")
         case "warn-archive": return L("Warn when auto-archive is off in a Claude account", "Warnen, wenn Auto-Archiv in einem Claude-Konto aus ist")
         case "settings-backup": return L("Back up the settings every day", "Einstellungen täglich sichern")
+        case "dispatch": return L("Hand out backlog items to Claude sessions", "Aufgaben aus dem Backlog an Claude-Sitzungen verteilen")
+        case "night-queue": return L("Night queue (queued tasks at full load)", "Nacht-Warteschlange (Aufgaben mit voller Last)")
+        case "logins-watch": return L("Warn before a sign-in runs out", "Warnen, bevor eine Anmeldung abläuft")
+        case "balances-watch": return L("Warn when credit runs low", "Warnen, wenn Guthaben knapp wird")
+        case let n where n.hasPrefix("deploy-daily-"):
+            let own = String(n.dropFirst("deploy-daily-".count))
+            return L("Daily deploy “\(own)”", "Täglicher Deploy „\(own)“")
         default: return what ?? name
         }
     }
