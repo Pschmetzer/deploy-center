@@ -78,6 +78,65 @@ extension AuditLog {
         return out
     }
 
+    /// One block of the audit view: a calendar day of this phone, or (`day` nil, last) the lines without a readable time.
+    struct DayRows: Equatable { var day: Date?; var rows: [Row] }
+
+    /// The rows by day, newest day and newest entry first (the log is written in UTC; the day is the one of `calendar`).
+    static func days(_ rows: [Row], calendar: Calendar) -> [DayRows] {
+        let iso = ISO8601DateFormatter()
+        // Later in the file is newer: that settles two entries of the same second.
+        let timed = rows.enumerated().map { (i: $0.offset, at: iso.date(from: $0.element.at), row: $0.element) }
+        let by = Dictionary(grouping: timed) { $0.at.map { calendar.startOfDay(for: $0) } }
+        let order: [Date?] = by.keys.compactMap { $0 }.sorted(by: >).map { $0 } + (by[nil] == nil ? [] : [nil])
+        return order.map { day in
+            DayRows(day: day, rows: by[day]!.sorted { a, b in (a.at ?? .distantPast, a.i) > (b.at ?? .distantPast, b.i) }.map { $0.row })
+        }
+    }
+
+    /// What happened, in words; an event this version does not know stays its code.
+    static func title(_ code: String) -> String {
+        guard let e = Event(rawValue: code) else { return code }
+        switch e {
+        case .deployStarted: return L("Deploy started", "Deploy gestartet")
+        case .rollbackStarted: return L("Rollback started", "Zurückrollen gestartet")
+        case .cancelled: return L("Deploy cancelled", "Deploy abgebrochen")
+        case .verified: return L("Live state confirmed", "Live-Stand bestätigt")
+        case .refused: return L("Refused by the policy", "Von den Regeln abgelehnt")
+        case .keyAdded: return L("Key added", "Schlüssel hinzugefügt")
+        case .keyRemoved: return L("Key removed", "Schlüssel entfernt")
+        case .keyChecked: return L("Key checked", "Schlüssel geprüft")
+        case .keyReplaced: return L("Key replaced", "Schlüssel ersetzt")
+        case .keysRewritten: return L("Keys written again", "Schlüssel neu geschrieben")
+        case .keySuspected: return L("Key reported as known", "Schlüssel als bekannt gemeldet")
+        case .accessReviewed: return L("Access reviewed", "Zugriffe geprüft")
+        case .identityChanged: return L("Login changed", "Anmeldung geändert")
+        case .accessLost: return L("Access lost", "Zugriff verloren")
+        case .settingsImported: return L("Settings imported", "Einstellungen importiert")
+        case .settingsExported: return L("Settings exported", "Einstellungen exportiert")
+        case .managedChanged: return L("Managed configuration changed", "Verwaltete Konfiguration geändert")
+        case .lockChanged: return L("App lock changed", "App-Sperre geändert")
+        case .unlockFailed: return L("Unlock failed", "Entsperren fehlgeschlagen")
+        case .exported: return L("Audit log exported", "Audit-Log exportiert")
+        case .incidentStarted: return L("Incident started", "Vorfall begonnen")
+        case .incidentEnded: return L("Incident ended", "Vorfall beendet")
+        case .roleChanged: return L("Role changed", "Rolle geändert")
+        case .breakGlass: return L("Emergency deploy", "Notfall-Deploy")
+        case .followup: return L("Note on an emergency deploy", "Notiz zum Notfall-Deploy")
+        case .dataDeleted: return L("Data deleted", "Daten gelöscht")
+        case .chainRestarted: return L("Broken chain noted", "Bruch der Kette vermerkt")
+        case .appUpdated: return L("App updated", "App aktualisiert")
+        case .teamLoaded: return L("Team rules read", "Teamregeln gelesen")
+        case .observerChanged: return L("Observer mode changed", "Beobachter-Modus geändert")
+        case .note: return L("Note", "Notiz")
+        case .unclear: return L("Start unclear", "Start unklar")
+        case .clarified: return L("Start clarified", "Start geklärt")
+        case .accountRelabeled: return L("Account label changed", "Konto umbenannt")
+        case .approvalSeen: return L("Approvals checked", "Freigaben geprüft")
+        case .macPaired: return L("Mac paired", "Mac gekoppelt")
+        case .diagnosticsExported: return L("Diagnostics shared", "Diagnose geteilt")
+        }
+    }
+
     /// The manifest of a project export (kind `deploy-center-audit-export-project`), next to the full log's manifest.
     static func exportManifestJSON(_ x: ProjectExport, project: String, full: Manifest, exportedAt: Date) -> String {
         let o: [String: Any] = [

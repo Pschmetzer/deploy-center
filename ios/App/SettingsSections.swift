@@ -74,6 +74,7 @@ extension SettingsView {
             }
             NavigationLink { SecurityCheckView(store: store) } label: { Label(L("Security check", "Sicherheits-Check"), systemImage: "checkmark.shield") }
             NavigationLink { PolicyView(store: store) } label: { Label(L("Policy in force", "Geltende Regeln"), systemImage: "checklist") }
+            NavigationLink { AuditLogView(store: store) } label: { Label(L("Audit log", "Audit-Log"), systemImage: "list.bullet.rectangle") }
             Toggle(L("Lock the app", "App sperren"), isOn: held.contains(.lock) ? .constant(true) : lockBinding)
                 .disabled(held.contains(.lock))
                 .id(SettingsSection.protection)

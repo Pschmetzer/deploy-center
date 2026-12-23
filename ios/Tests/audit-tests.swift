@@ -266,4 +266,13 @@ func runAuditExtrasTests() {
     check(mo?["kind"] as? String == "deploy-center-audit-export-project" && mo?["lines"] as? Int == 4
           && (mo?["fullLog"] as? [String: Any])?["chainOK"] as? Bool == true, "audit 336: the manifest")
     check(AuditLog.export(project: "nope", from: demo).lineNumbers.isEmpty, "audit 336: an unknown project")
+    // The audit view: by day of the phone's time zone, newest first.
+    var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(secondsFromGMT: 3600)!
+    func row(_ at: String, _ detail: String) -> AuditLog.Row { .init(at: at, event: "note", result: "note", platform: "iPhone", name: "", by: "", detail: detail) }
+    let byDay = AuditLog.days([row("2027-01-13T10:00:00Z", "a"), row("2027-01-14T23:30:00Z", "b"), row("", "c"),
+                               row("2027-01-15T08:00:00Z", "d"), row("2027-01-15T08:00:00Z", "e")], calendar: cal)
+    check(byDay.map { $0.rows.map(\.detail) } == [["e", "d", "b"], ["a"], ["c"]], "audit view: newest first, 23:30 UTC is the next day here, no time last")
+    check(byDay.map { $0.day.map { cal.component(.day, from: $0) } } == [15, 13, nil], "audit view: one block per day")
+    check(AuditLog.days([], calendar: cal).isEmpty, "audit view: no entries, no days")
+    check(AuditLog.Event.allCases.allSatisfy { AuditLog.title($0.rawValue) != $0.rawValue } && AuditLog.title("new.thing") == "new.thing", "audit view: every known event has words")
 }
