@@ -2612,7 +2612,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - `og.png` 144 KB, `icon-512.png` 87 KB. Social-Karten dürfen JPEG sein (rund 40 KB bei Qualität 82); Manifest-Icon mit `oxipng` (771) und zusätzlich als `purpose:` …
 - Lighthouse-CI gegen die gebaute Seite. `check-site.py` prüft Titel und Links, nicht Gewicht und Layout-Sprünge.
 - Jeder Codeblock ist ein gleichnamiges Landmark. [Rest offen]
-- Der Kopierknopf liegt im `<pre>`. `site/js/site.js` hängt `<button>` in den Codeblock: Markieren und Kopieren von Hand nimmt „Copy“ mit, Screenreader lesen es am Ende … [Rest offen]
 - Fehlertext-Finder auf der Troubleshooting-Seite.
 - Glossar der Fachwörter EN ↔ DE. `docs/i18n/TERMS.md` („waiting = wartend“, „guard = Wächter“, „ledger = Ersparnis-Konto“ …), damit Beitragende die Begriffe in App …
 - Einstieg nach Rolle statt nach Dokument. `docs/README.md` ist eine 33-Zeilen-Tabelle in der Reihenfolge der Entstehung.
@@ -2660,12 +2659,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Test für `install.sh` aus der Sicht der Seite. [Rest offen]
 - Veröffentlichungs-Gate für Text ohne Beleg. Sätze mit Zahlen („$99“, „230“, „17 Guides“) im Marketingtext brauchen eine Quelle in `FACTS.md` (Bezeichner `fact:`); ein …
 - Die Startseiten-Navigation hat elf Einträge. Features, Claude & Autofix, Safe deploys, Widgets & iPhone, Integrations, FAQ, Docs, Guides, Calculator, GitHub , Download …
-- Besucher auf dem iPhone können nichts herunterladen.
-- CLI-Installation nennt die Voraussetzungen nicht.
-- `brew trust` wird auf der Startseite nicht erklärt.
-- Schritt „Connect“ verschweigt Node. Die drei Schritte sagen „vercel CLI login“, aber die Vercel-CLI braucht Node (README-Tabelle).
-- Rechner meldet bei „0 gespart“ nichts. `site/js/calculator.js`: `save = max(0, now − after)`; wer so oft deployt, wie er pusht (Regler „Deploys by hand“ ≥ „Pushes“) …
-- Rechner-Zahlenfelder ignorieren Werte außerhalb des Reglerbereichs stumm. [Rest offen]
 - Alle Tabellenhüllen heißen „Table“. `site/index.html` und jede generierte Docs-Seite (z. B. `docs/autofix` dreimal, `docs/gitlab` zweimal, `docs/vercel`, `docs/savings` … [Rest offen]
 - Kein Inhaltsverzeichnis in langen Guides. Guides mit 1.200 bis 1.500 Wörtern und bis zu 7 Codeblöcken (`vercel-ignored-build-step`) haben nur eine Übersichtstabelle am …
 - „Last updated … by <author>, author of Deploy Center“ steht auf jedem Guide direkt unter dem Titel.
@@ -2684,7 +2677,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Stilleitfaden für „Deploy Center“ gegen „deploys“.
 - Teilen-Aufforderung im Rechner nach dem Ergebnis.
 - Zitierkarte „Cite this“. `CITATION.cff` existiert, ist aber in README, Site und Docs nirgends verlinkt (kein Treffer in `README.md`, `CONTRIBUTING.md`, `site/*.html`) …
-- Rechner als zitierbare Antwort für KI-Assistenten.
 - `docs/images/` hält PNG-Originale neben WebP. `app.png` 316 KB, `log-dark.png` 358 KB, `details-dark.png` 285 KB, `main-dark.png` 271 KB, daneben `.webp`; die README … [Rest offen]
 - Alt-Texte der README-Bilder sind 100 bis 190 Zeichen lang. [Rest offen]
 - site/datenschutz.html, ios/AppStore/en.md – englische Datenschutzseite; iOS-Absatz vollständig (Spotlight, Handoff, Live Activities, Kamera).
