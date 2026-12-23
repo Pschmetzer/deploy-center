@@ -2369,13 +2369,13 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Kurzbefehl „Meine Freigaben“ (Liste als Text). (`Intents.swift`)
 - Audit-Ansicht „Heute“ als Standard. (`AuditLogView`) Status: PR (noch nicht in Xcode gebaut) [dc-task:4189762942]
 - Audit-Ansicht gruppiert nach Tag (wie Verlauf). Status: PR (noch nicht in Xcode gebaut) [dc-task:1105417699]
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Audit-Eintrag antippen
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Audit-Eintrag mit Policy-Gründen aufklappbar.
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Audit-Eintrag antippen Status: PR (Ansicht je Eintrag) [dc-task:1710649505]
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Audit-Eintrag mit Policy-Gründen aufklappbar. Status: PR [dc-task:0434130895]
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Konto-Einrichtung geführt (Anbieter wählen, Rolle prüfen, Testabruf, Etikett) – Assistent. (`SetupGuideView.swift`)
 - (SetupPlan.swift nur mit Xcode testbar) Reine Logik Einrichtungs-Schritte mit Zustand (vorhanden SetupPlan) für weitere Konten erweitern. Status: PR (`AccountSetup`: reine Logik; die Oberfläche des Assistenten fehlt noch) [dc-task:1263606039]
 - (SetupPlan.swift nur mit Xcode testbar) Einrichtung prüft Policy (erlaubte Anbieter/Teams) vor dem Speichern. Status: PR (`SetupPolicy`) [dc-task:1900610199]
 - (SetupPlan.swift nur mit Xcode testbar) Test: Vercel-Team nicht in `vercelTeamIds`
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Deploy-Dialog zeigt Ziel-Umgebung groß und farbig (Prod rot). (`Asks.swift`)
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Deploy-Dialog zeigt Ziel-Umgebung groß und farbig (Prod rot). (`Asks.swift`) Status: PR (das iPhone deployt nur nach Produktion: rotes Banner in einem Blatt) [dc-task:0477311742]
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Vergleich `TeamDaily.confirms`) Prod-Deploy verlangt Eintippen des Projektnamens (Option/MDM `typeToConfirm`). (`Asks.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; `TeamDaily.confirms(count:)`) Massen-Deploy verlangt Eintippen der Anzahl. (`Asks.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamDaily.someoneElse`) Abbruch eines Builds anderer Personen: Hinweis „gestartet von dev-two“. (`Asks.swift`)

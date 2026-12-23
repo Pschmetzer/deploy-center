@@ -1,0 +1,1 @@
+- iPhone: tap an audit log entry to see all of it; a refused one folds out why in words. The deploy question now says “Production” large and in red, so you see the target before Face ID.
