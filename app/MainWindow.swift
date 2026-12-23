@@ -2255,9 +2255,9 @@ struct ContentView: View {
     /// the error is on screen and the copy is all there is.
     private var waitsForFreshList: Bool { scopes.contains { store.fromCache.contains($0) && store.loadError[$0] == nil } }
 
-    /// ⌘A: in the search field it selects the text, as everywhere; otherwise it ticks what changed.
+    /// ⌘A: where somebody types (search, docked browser) it selects the text, as everywhere; otherwise it ticks what changed.
     private func selectAllCommand() {
-        if searchFocused { NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil); return }
+        if searchFocused || SelectAllTarget.isText(NSApp.keyWindow?.firstResponder) { NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil); return }
         guard !waitsForFreshList else { return }
         // Only what the list shows: not hidden, not filtered away by the search (one rule, Store.isWaiting).
         let keys = Set(shownRows.map(Store.key))
