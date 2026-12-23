@@ -600,3 +600,17 @@ test("no projects, or none for this repo: never called up to date, and the waiti
   assert.ok(when.includes("%welcome.pending% deployCenter.state == ok && !deployCenter.waitingUnknown"));
   assert.ok(vs.calls.some((x) => x.args[1] === "deployCenter.waitingUnknown"));
 });
+
+test("the estimate (plan) is read again only when another commit waits", async () => {
+  const plans = () => cliCalls().split("\n").filter((l) => l === "plan").length;
+  const c = await ready();
+  await c.refresh(); await c.costLoad;
+  assert.equal(plans(), 1);
+  assert.match(String((c.status.tooltip as { value: string }).value), /Next deploy: ≈ \$0\.42/);
+  process.env.DEPLOYS_FAKE_HEAD = "abc1234";
+  try {
+    c.locate(); // the runner takes the environment when it is made
+    await c.refresh(); await c.costLoad;
+    assert.equal(plans(), 2);
+  } finally { delete process.env.DEPLOYS_FAKE_HEAD; }
+});

@@ -25,6 +25,8 @@ const DEPLOY_TIMEOUT_MS = 300_000;
 const alreadyBuilding = () => t("A build is running already. A second one costs again.");
 /** Build logs open as documents of this scheme: read-only, never saved, no "unsaved" prompt. */
 const LOG_SCHEME = "deploy-center-log";
+/** The estimate of the next deploy is read again when another commit waits, otherwise at most this often: `plan` reads everything anew. */
+const PLAN_STALE_MS = 30 * 60_000;
 /** The month's costs are read at most this often: the CLI asks the billing API once per day of the month. */
 const COST_STALE_MS = 30 * 60_000;
 
@@ -83,6 +85,9 @@ export class Controller implements vscode.TreeDataProvider<Project> {
   private cost = "";
   /** The running cost read; tests wait for it so no call outlives them. */
   costLoad: Promise<void> = Promise.resolve();
+  /** What the estimate was read for (CLI and waiting commits), and when. */
+  private costFor = "";
+  private costReadAt = 0;
   /** This month's Vercel charges and the deploy freeze: read-only extras, each in its own status bar item. */
   readonly costItem = vscode.window.createStatusBarItem("deployCenter.cost", vscode.StatusBarAlignment.Left, 49);
   readonly freezeItem = vscode.window.createStatusBarItem("deployCenter.freeze", vscode.StatusBarAlignment.Left, 48);
@@ -177,7 +182,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     this.shown = scoped.projects;
     this.matched = scoped.matched;
     if (loaded.failed) return this.render("error");
-    if (!this.shown.length) { this.cost = ""; return this.render(this.all.length && cfg().scope === "repo" ? "nomatch" : "empty"); }
+    if (!this.shown.length) { this.cost = ""; this.costFor = ""; return this.render(this.all.length && cfg().scope === "repo" ? "nomatch" : "empty"); }
     this.render("ok");
     this.costLoad = this.loadCost();
   }
@@ -197,6 +202,11 @@ export class Controller implements vscode.TreeDataProvider<Project> {
   private async loadCost(): Promise<void> {
     const run = this.run;
     if (!run) return;
+    const waits = this.all.filter((p) => p.waiting).map((p) => `${p.platform}:${p.name}:${p.headSha ?? p.pendingCommits}`);
+    const key = [this.cli, ...waits.sort()].join();
+    if (key === this.costFor && Date.now() - this.costReadAt < PLAN_STALE_MS) return;
+    this.costFor = key;
+    this.costReadAt = Date.now();
     const line = costLine(await loadPlanTotal(run, cfg().timeoutMs).catch(() => null));
     if (this.disposed || line === this.cost) return;
     this.cost = line;
