@@ -149,5 +149,33 @@ func runPolicyTests(fixtures: String) {
     check(AdminChecklist.score(full) == (7, 7) && full.first?.en.contains("Acme") == true, "checklist: all done \(full.filter { $0.ok != true }.map(\.id))")
     ci.auditChainOK = false
     check(AdminChecklist.items(ci).first { $0.id == "audit" }?.ok == false, "checklist: a broken audit chain")
+
+    // The page "Policy": the rules in force and the answer to "what if I deploy now?"
+    var pi = DeployGate.Input(kind: .deploy, project: "shop", sha: "abc", managed: ManagedConfig.read(
+        ["requireApprovals": 2, "readOnlyProjects": ["shop"], "allowedDeployTargets": ["preview"], "workHours": "mon-fri 08:00-18:00",
+         "freezeCalendar": ["2026-12-20/2027-01-02"]]))
+    pi.team = .found(Data(#"{"approvals": 1}"#.utf8))
+    let inForce = PolicyPreview.inForce(pi, shown: "shop")
+    check(inForce.note == nil && inForce.lines.contains { $0.hasPrefix("· [team] ") } && inForce.lines.filter { $0.hasPrefix("· [MDM] ") }.count >= 4,
+          "policy page: the team's and the MDM's rules, each with its source")
+    check(!inForce.lines.contains { $0.contains("shop") }, "policy page: no title line")
+    pi.team = .none
+    let none = PolicyPreview.inForce(pi, shown: "shop")
+    check(none.note != nil && !none.lines.contains { $0.contains("approvals: 0") }, "policy page: no team file is said, not shown as zero approvals")
+    pi.team = .unreadable("offline")
+    check(PolicyPreview.inForce(pi, shown: "shop").note?.contains("offline") == true, "policy page: an unreadable team file says why")
+    pi.team = .found(Data(#"{"approvals": "two"}"#.utf8))
+    check(PolicyPreview.inForce(pi, shown: "shop").note != nil, "policy page: errors in the team file are said")
+    var hidden = DeployGate.Input(kind: .deploy, project: "secret-shop", sha: "abc", managed: ManagedConfig.read(["blockedProjects": ["secret-shop"]]))
+    let masked = PolicyPreview.inForce(hidden, shown: "Atlas-214")
+    let shared = PolicyPreview.shareText(masked, shown: "Atlas-214")
+    check(!shared.contains("secret-shop") && shared.contains("Atlas-214") && !masked.drift.isEmpty, "policy page: a hidden name stays hidden in the shared text")
+    let refused = PolicyPreview.simulation(blockers: ["secret-shop is blocked", "secret-shop is blocked"], gate: DeployGate.decide(hidden),
+                                           project: "secret-shop", shown: "Atlas-214")
+    check(!refused.wouldDeploy && !refused.reasons.contains { $0.contains("secret-shop") }
+          && refused.reasons.filter { $0 == "Atlas-214 is blocked" }.count == 1, "simulation: refused, the name hidden, each reason once")
+    hidden.managed = ManagedConfig()
+    check(PolicyPreview.simulation(blockers: [], gate: DeployGate.decide(hidden), project: "secret-shop", shown: "Atlas-214").wouldDeploy,
+          "simulation: nothing in the way")
 }
 

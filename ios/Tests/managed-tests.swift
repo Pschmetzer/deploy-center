@@ -88,4 +88,11 @@ func runManagedConfigTests() {
                                      violations: ["DC-P003", "DC-P001", "DC-P003", "shop-web"])
     check(fb2["auditChainOK"] as? Bool == false && fb2["policyViolations"] as? [String] == ["DC-P001", "DC-P003"] && fb2["keyAgeDaysMax"] == nil,
           "managed feedback: the audit chain and the policy codes (codes only, once each)")
+    let items = [SecurityCheck.Item(id: "passcode", light: .green, title: "a", detail: "b"),
+                 SecurityCheck.Item(id: "os", light: .red, title: "iOS 1", detail: "old"),
+                 SecurityCheck.Item(id: "keys", light: .yellow, title: "Old keys: vercel", detail: "x")]
+    let fb3 = ManagedConfig.feedback(config: strict, appVersion: "1.4", keysSet: [], oldestKeyDays: nil, now: now, security: items)
+    check(fb3["securityCheck"] as? String == "red" && fb3["securityFindings"] as? [String] == ["keys", "os"],
+          "managed feedback: the security check's light and the ids that are not green, no texts")
+    check(fb["securityCheck"] == nil && fb["securityFindings"] == nil, "managed feedback: no security check, no field")
 }

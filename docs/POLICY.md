@@ -111,6 +111,12 @@ before you use one.
 Profiles are recommendations, not a certification. Using one does not make a team compliant with any standard, and
 Deploy Center does not certify anyone (see [COMPLIANCE.md](COMPLIANCE.md)).
 
+## On the iPhone
+
+Settings › **Policy in force** shows, per project, the rules of the device management and of `deploy-center.json` with their
+sources, and where the iPhone is stricter than the file. **What if I deploy … now?** runs the same checks as a deploy.
+It only reads: no build, no Face ID question, no audit entry.
+
 ## On the Mac
 
 ```bash
