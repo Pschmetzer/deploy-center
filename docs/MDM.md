@@ -135,6 +135,8 @@ The app writes its state to `com.apple.feedback.managed` each time it comes to t
 | `keyEndsInDays` | Days until the soonest key stops working (GitHub fine-grained, Vercel) |
 | `auditChainOK` | Whether the audit log's hash chain holds |
 | `policyViolations` | The policy codes that apply now |
+| `securityCheck` | The result of the security check: `green`, `yellow` or `red` |
+| `securityFindings` | Which checks are not green (`passcode`, `biometrics`, `lock`, `strict`, `keys`, `os`, `integrity`), no texts |
 | `configProblems`, `unknownKeys` | How many values were wrong, and keys this version does not know (names only) |
 | `reportedAt` | When the app wrote it |
 

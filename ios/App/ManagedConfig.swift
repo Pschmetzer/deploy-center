@@ -491,8 +491,11 @@ struct ManagedConfig: Equatable {
 
     /// What the app reports back (com.apple.feedback.managed): state, never names, logins or keys.
     /// keyAgeDaysMax: the oldest key's age; auditChainOK: whether the audit log's chain holds; policyViolations: PolicyCheck codes.
+    /// security: the items of the security self-test; only its traffic light and the ids of what is not green are sent,
+    /// never the titles or details (they can name a provider or a number of days).
     static func feedback(config: ManagedConfig, appVersion: String, appBuild: String? = nil, keysSet: [String], oldestKeyDays: Int?, now: Date,
-                         soonestKeyEnd: Date? = nil, auditChainOK: Bool? = nil, violations: [String] = []) -> [String: Any] {
+                         soonestKeyEnd: Date? = nil, auditChainOK: Bool? = nil, violations: [String] = [],
+                         security: [SecurityCheck.Item] = []) -> [String: Any] {
         var f: [String: Any] = [
             "appVersion": String(appVersion.prefix(20)),
             "versionOK": config.versionOK(appVersion, build: appBuild),
@@ -502,6 +505,10 @@ struct ManagedConfig: Equatable {
             "reportedAt": ISO8601DateFormatter().string(from: now),
             "policyViolations": Array(Set(violations.filter { $0.range(of: #"^DC-P[0-9]{3}$"#, options: .regularExpression) != nil })).sorted(),
         ]
+        if !security.isEmpty {
+            f["securityCheck"] = ["green", "yellow", "red"][SecurityCheck.light(security).rawValue]
+            f["securityFindings"] = security.filter { $0.light != .green }.map(\.id).sorted()
+        }
         if let b = appBuild, !b.isEmpty { f["appBuild"] = String(b.prefix(20)) }
         if let a = auditChainOK { f["auditChainOK"] = a }
         if let d = oldestKeyDays {

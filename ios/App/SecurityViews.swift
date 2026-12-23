@@ -57,7 +57,8 @@ enum DeviceFacts {
         if store.policyViolations != v { store.policyViolations = v }
         let keys = [PhoneStore.TokenKey.vercel, .render, .github].filter { store.token($0) != nil }.map(\.rawValue)
         let feedback = ManagedConfig.feedback(config: m, appVersion: appVersion, appBuild: appBuild, keysSet: keys, oldestKeyDays: f.keyAgeDays.values.max(),
-                                              now: Date(), violations: PolicyCheck.codes(of: v))
+                                              now: Date(), violations: PolicyCheck.codes(of: v),
+                                              security: SecurityCheck.run(f))
         ManagedConfig.report(feedback, config: m)
     }
 }

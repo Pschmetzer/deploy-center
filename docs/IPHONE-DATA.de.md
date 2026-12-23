@@ -123,7 +123,7 @@ Wie die App mit ihnen spricht:
 | Zustand von Schlüsseln und Limits | `keyHealth.limits`, `accessReview.confirmedAt`, `keySavedAt.<host>`, `githubLimitUntil`, `keyRefusedNotedOn`, `providerLoadedAt`, `keyHealth.reminderAt` | App-Einstellungen | mit dem Schlüssel; „Alle Schlüssel entfernen“ |
 | Einrichtung und Rundgang | `setupPending`, `setupLaterNoted`, `demo`, `demoTourDone`, `demoTourOpened`, `demoTourLog`, `whatsNewSeen`, `ignoreLink`, `ignoreMacLink`, `usedQRCodes` (IDs der letzten 20 QR-Codes, keine Schlüssel) | App-Einstellungen | App löschen |
 | Zeitpunkte für Hintergrund und Widgets | `backgroundLastRun`, `widgetReloadAt` | App-Einstellungen | überschrieben |
-| Vorgaben deiner Firma (MDM) | `com.apple.configuration.managed` (gelesen), `com.apple.feedback.managed` (geschrieben: Probleme mit diesen Vorgaben) | App-Einstellungen, von iOS gesetzt | mit dem MDM-Profil |
+| Vorgaben deiner Firma (MDM) | `com.apple.configuration.managed` (gelesen), `com.apple.feedback.managed` (geschrieben: Probleme mit diesen Vorgaben und das Ergebnis des Sicherheits-Checks) | App-Einstellungen, von iOS gesetzt | mit dem MDM-Profil |
 
 „Alle Schlüssel entfernen“ ist Einstellungen → „Alle Schlüssel von diesem Gerät entfernen“: das leert auch die Liste, die
 Caches, den Widget-Stand, die Mitteilungen und die Notizen. Einstellungen bleiben, bis die App gelöscht wird.
