@@ -129,7 +129,10 @@ repos_in_use() {  # repos_in_use <dir>
   [ "${DEPLOYS_REPOS_NO_LSOF:-}" = 1 ] && return 1
   command -v lsof >/dev/null 2>&1 || return 1
   # The working folders of every process, read once per repo (REPOS_CWDS), not once per worktree.
-  [ -n "${REPOS_CWDS:-}" ] || REPOS_CWDS="$(lsof -a -d cwd -Fn 2>/dev/null || true)"; REPOS_CWDS="${REPOS_CWDS:-none}"
+  # A list that did not come in time counts as "in use": without it every worktree would look free.
+  local rc=0; [ -n "${REPOS_CWDS:-}" ] || REPOS_CWDS="$(disk_lsof -a -d cwd -Fn)" || rc=$?
+  [ "$rc" != 124 ] || REPOS_CWDS="timeout"; REPOS_CWDS="${REPOS_CWDS:-none}"
+  [ "$REPOS_CWDS" != timeout ] || return 0
   local c="$REPOS_CWDS"
   awk -v d="$1" '/^n/ { p = substr($0, 2); if (p == d || index(p, d "/") == 1) f = 1 } END { exit !f }' <<< "$c"
 }
@@ -137,8 +140,8 @@ repos_in_use() {  # repos_in_use <dir>
 # (git status, git diff) may rewrite it, so the check itself would count as use.
 repos_recent() {  # repos_recent <work tree>
   local gd; gd="$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null)" || return 0
-  [ -n "$(find "$gd/logs/HEAD" "$gd/HEAD" -mmin "-$REPOS_IDLE_MIN" -print -quit 2>/dev/null)" ] && return 0
-  [ -n "$(find "$1" -mindepth 1 -maxdepth 1 -mmin "-$REPOS_IDLE_MIN" -not -name .git -not -name node_modules -not -name .next -print -quit 2>/dev/null)" ]
+  disk_found "$gd/logs/HEAD" "$gd/HEAD" -mmin "-$REPOS_IDLE_MIN" ||
+    disk_found "$1" -mindepth 1 -maxdepth 1 -mmin "-$REPOS_IDLE_MIN" -not -name .git -not -name node_modules -not -name .next
 }
 
 # An ignored file in the work tree that <target> tracks: a checkout would overwrite it without a word.
@@ -457,8 +460,8 @@ REPOS_CLEAN_LABEL="com.deploycenter.repos-clean"
 repos_clean_one() {  # repos_clean_one <repo> <apply> <live cwds> <sessions JSON>: JSON rows (worktree, branch, kept)
   local repo="$1" apply="$2" live="$3" sess="$4" def base wt b lk h why up kb s
   local REPOS_CWDS="" REPOS_PR_CACHE; REPOS_PR_CACHE="$(mktemp -d)"
-  row() { jq -nc --arg kind "$1" --arg repo "$repo" --arg path "$2" --arg branch "$3" --arg why "$4" --argjson kb "${5:-0}" --arg commit "${6:-}" \
-    '{kind: $kind, repo: $repo, path: $path, branch: $branch, reason: $why, kb: $kb, commit: $commit}'; }
+  row() { jq -nc --arg kind "$1" --arg repo "$repo" --arg path "$2" --arg branch "$3" --arg why "$4" --arg kb "${5:-0}" --arg commit "${6:-}" \
+    "$DISK_KB_JQ"'{kind: $kind, repo: $repo, path: $path, branch: $branch, reason: $why} + ($kb | kbof) + {commit: $commit}'; }
   if ! repos_fetch "$repo" >/dev/null; then row kept "$repo" "" "git fetch failed: repo skipped"; rm -rf "$REPOS_PR_CACHE"; return 0; fi
   def="$(repos_default "$repo" || true)"
   [ -n "$def" ] || { row kept "$repo" "" "no origin/main or origin/master"; rm -rf "$REPOS_PR_CACHE"; return 0; }
@@ -486,7 +489,7 @@ repos_clean_one() {  # repos_clean_one <repo> <apply> <live cwds> <sessions JSON
       [ -n "$why" ] || ! repos_in_use "$wt" || why="a process has its folder inside"
     fi
     if [ -n "$why" ]; then row kept "$wt" "$b" "$why"; [ -z "$b" ] || keep_br="$keep_br$b "; continue; fi
-    kb="$(du -sk "$wt" 2>/dev/null | awk '{print $1+0}')"
+    kb="$(disk_kb "$wt")"
     local how="merged"; case "$gone_list" in *" $b "*) how="gone on origin, every commit pushed" ;; esac
     if [ "$apply" = 1 ]; then
       if ! disk_retire_worktree "$wt" "$repo" >/dev/null 2>&1; then row kept "$wt" "$b" "not removed (git refused, or its ignored files could not be backed up)"; [ -z "$b" ] || keep_br="$keep_br$b "; continue; fi
@@ -572,7 +575,7 @@ repos_clean() {
   fi
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$res"; return 0; fi
   jq -r '
-    (.worktrees[] | "  worktree  \(.path)  [\(.branch // "-")]  \(.reason), \(.kb / 1024 | floor) MB"),
+    (.worktrees[] | "  worktree  \(.path)  [\(.branch // "-")]  \(.reason), \(if .sizeUnknown then "size unknown" else "\(.kb / 1024 | floor) MB" end)"),
     (.branches[] | "  branch    \(.repo | split("/") | last): \(.branch)  merged"),
     (if (.kept | length) > 0 then "Kept:", (.kept | group_by(.reason) | .[] | "  \(length)x \(.[0].reason)") else empty end)' <<<"$res"
   if [ "$yes" = 1 ]; then echo "Removed: $sum."; else echo "Would remove: $sum. Nothing was changed. To do it: deploys repos clean --yes"; fi

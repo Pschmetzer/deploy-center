@@ -41,7 +41,7 @@ struct DiskHistory: Decodable {
 
 /// `deploys disk free --json`: the plan (without --yes) or the result (with --yes).
 struct DiskFreeResult: Decodable {
-    struct Step: Decodable, Identifiable { let id: String; let kb: Int?; let what: String?; let status: String? }
+    struct Step: Decodable, Identifiable { let id: String; let kb: Int?; let what: String?; let status: String?; var sizeUnknown: Bool? = nil }
     let deleted: Bool
     let freeKB: Int?
     let estimateKB: Int?
@@ -140,9 +140,13 @@ enum DiskText {
         gigabytes(kb) < gbFrom ? number(Double(kb) * 1024 / 1e6, decimals: 0) + " MB" : gb(kb)
     }
 
+    /// A size `du` could not measure in time (the CLI's `sizeUnknown`): never shown as 0.
+    static var unknown: String { L("unknown", "unbekannt") }
+
     /// The size of a category row; a number from a measurement that ran out of time says so in words.
     static func measured(_ kb: Int, timedOut: Bool, stale: Bool) -> String {
         guard timedOut else { return gb(kb) }
+        if kb == 0 && !stale { return unknown }
         return stale ? gb(kb) + L(" (old)", " (alt)") : L("at least \(gb(kb))", "mind. \(gb(kb))")
     }
 
@@ -726,7 +730,7 @@ struct DiskFreeConfirm: View {
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let e = disk.error { Text(e).font(.callout).foregroundStyle(Color.dangerText).fixedSize(horizontal: false, vertical: true) }
             ForEach(disk.plan?.steps ?? []) { s in
-                HStack { Text(DiskText.name(s.id)); Text(s.what ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1); Spacer(); Text(DiskText.gb(s.kb ?? 0)).monospacedDigit() }
+                HStack { Text(DiskText.name(s.id)); Text(s.what ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1); Spacer(); Text(s.sizeUnknown == true ? DiskText.unknown : DiskText.gb(s.kb ?? 0)).monospacedDigit() }
             }
             Divider()
             HStack { Text(L("About", "Etwa")).bold(); Spacer(); Text(DiskText.gb(disk.plan?.estimateKB ?? 0)).bold().monospacedDigit() }

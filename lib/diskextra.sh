@@ -20,7 +20,7 @@ disk_xcode_busy() { local p; p="$(ps -axwwo args= 2>/dev/null)" || true; grep -E
 disk_xcode_old() {
   local dd="$HOME/Library/Developer/Xcode/DerivedData" d
   [ -d "$dd" ] || return 0
-  find "$dd" -mindepth 1 -maxdepth 1 -type d -mtime +7 ! -name $'*\n*' 2>/dev/null | while IFS= read -r d; do
+  { disk_find "$dd" -mindepth 1 -maxdepth 1 -type d -mtime +7 ! -name $'*\n*' || true; } | while IFS= read -r d; do
     disk_recent 7 "$d" || printf '%s\n' "$d"
   done
   return 0
@@ -37,7 +37,7 @@ disk_xcode_old_kb() {
 disk_docker_up() { local d="${DEPLOYS_DOCKER_BIN:-docker}"; command -v "$d" >/dev/null 2>&1 && perl -e 'alarm shift; exec @ARGV' 15 "$d" info >/dev/null 2>&1; }
 
 disk_sim_test_dir() { printf '%s' "$HOME/Library/Developer/XCTestDevices"; }
-disk_sim_test_kb() { local d; d="$(disk_sim_test_dir)"; if [ -d "$d" ]; then du -sk "$d" 2>/dev/null | awk '{print $1+0}'; else echo 0; fi; }
+disk_sim_test_kb() { local d; d="$(disk_sim_test_dir)"; if [ -d "$d" ]; then disk_kb "$d"; else echo 0; fi; }
 
 # The `simulators` step of `disk free`: devices of runtimes that are gone, and the test devices Xcode's tests leave
 # in ~/Library/Developer/XCTestDevices (made again on the next test run), unless Xcode or xcodebuild runs.
@@ -116,10 +116,10 @@ disk_clear_more() {
   if [ "$yes" != 1 ]; then
     if [ "${json:-0}" = 1 ]; then
       jq -nc --arg i "$id" --argjson k "$kb" --argjson n "${n:-0}" --arg w "$(disk_clear_more_what "$id")" --arg l "$l" \
-        '{deleted:false, id:$i, kb:$k, count:$n, what:$w, items:($l | split("\n") | map(select(length > 0) | split("\t") | {id:.[0], kb:(.[1] | tonumber? // 0), name:.[2]}))}'
+        "$DISK_KB_JQ"'{deleted:false, id:$i, kb:$k, count:$n, what:$w, items:($l | split("\n") | map(select(length > 0) | split("\t") | {id:.[0]} + (.[1] | kbof) + {name:.[2]}))}'
     else
-      echo "Would delete about $(disk_gb "$kb") GB: $(disk_clear_more_what "$id"). Nothing was deleted; add --yes."
-      [ -z "$l" ] || printf '%s\n' "$l" | awk -F'\t' '{printf "  %7.1f GB  %s\n", $2/1048576, $3}'
+      echo "Would delete about $(disk_gb "$kb") GB$(printf '%s\n' "$l" | disk_kb_note 2): $(disk_clear_more_what "$id"). Nothing was deleted; add --yes."
+      [ -z "$l" ] || printf '%s\n' "$l" | awk -F'\t' "$DISK_GB_AWK"'{printf "  %s  %s\n", gb($2), $3}'
     fi
     return 0
   fi

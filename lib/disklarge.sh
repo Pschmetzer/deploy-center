@@ -188,18 +188,18 @@ disk_apps_measure() {
       pl="$a/Contents/Info.plist"; id=""; name=""; ver=""
       if [ -f "$pl" ]; then id="$(disk_plist_get "$pl" CFBundleIdentifier)"; ver="$(disk_plist_get "$pl" CFBundleShortVersionString)"; fi
       name="${a##*/}"; name="${name%.app}"
-      kb="$(nice -n 19 du -sk -- "$a" 2>/dev/null | cut -f1)"
+      kb="$(disk_kb "$a")"
       used="$(disk_large_used "$a")"
       ex="$(disk_apps_extras "$id" "$name")"
       # The extras as a JSON array of {path, kb}: a path may hold any character a separator could.
-      exj='[]'; [ -z "$ex" ] || exj="$(printf '%s\n' "$ex" | while IFS= read -r p; do printf '%s\t%s\n' "$(du -sk -- "$p" 2>/dev/null | cut -f1)" "$p"; done |
-        jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {kb:(.[0] | tonumber? // 0), path:(.[1:] | join("\t"))})')"
+      exj='[]'; [ -z "$ex" ] || exj="$(printf '%s\n' "$ex" | while IFS= read -r p; do printf '%s\t%s\n' "$(disk_kb "$p")" "$p"; done |
+        jq -Rsc "$DISK_KB_JQ"'split("\n") | map(select(length > 0) | split("\t") | (.[0] | kbof) + {path:(.[1:] | join("\t"))})')"
       printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$a" "$root" "$name" "$id" "$ver" "${kb:-0}" "$used" "$exj"
     done)"
-  printf '%s\n' "$rows" | jq -Rsc --argjson time "$(disk_now)" --argjson days "$DISK_LARGE_UNUSED_DAYS" --arg home "$HOME" '
+  printf '%s\n' "$rows" | jq -Rsc --argjson time "$(disk_now)" --argjson days "$DISK_LARGE_UNUSED_DAYS" --arg home "$HOME" "$DISK_KB_JQ"'
     def utc: if . == "" then null else (strptime("%Y-%m-%d %H:%M:%S") | mktime) end;
     split("\n") | map(select(length > 0) | split("\t") |
-      {path:.[0], name:.[2], bundleId:.[3], version:.[4], kb:(.[5] | tonumber? // 0), lastUsed:(.[6] | utc),
+      {path:.[0], name:.[2], bundleId:.[3], version:.[4]} + (.[5] | kbof) + {lastUsed:(.[6] | utc),
        folder:(if .[1] == ($home + "/Applications") then "user" else "system" end),
        extras:(.[7] | fromjson? // [])} | . + {extrasKB:(.extras | map(.kb) | add // 0)}) |
     map(. + {unused:(.lastUsed != null and ($time - .lastUsed) >= $days * 86400)}) |
@@ -241,7 +241,7 @@ disk_apps_main() {
   disk_apps "$rf" | jq -r --arg home "$HOME" '
     def gb: if . >= 1048576 then . / 1048576 * 10 | round / 10 | tostring + " GB" else . / 1024 | round | tostring + " MB" end;
     "\(.apps | length) apps, \(.totalKB | gb); unused for \(.unusedDays) days: \(.unusedKB | gb); caches and old updates outside the apps: \(.extrasKB | gb).",
-    (.apps[] | "  \(.kb | gb | (" " * (9 - length)) + .)  \(.name)\(if .version != "" then " " + .version else "" end)" +
+    (.apps[] | "  \((if .sizeUnknown then "? GB" else (.kb | gb) end) | (" " * (9 - length)) + .)  \(.name)\(if .version != "" then " " + .version else "" end)" +
        (if .unused then "  [unused]" else "" end) + (if .duplicate then "  [installed twice]" else "" end) +
        (if .extrasKB > 0 then "  +\(.extrasKB | gb) extras" else "" end) +
        "  " + (.path | sub("^" + $home; "~"))),
@@ -287,7 +287,7 @@ disk_apps_data_trash() {  # disk_apps_data_trash <yes 0|1> <paths, one per line>
   local yes="$1" p kb st rc=0
   while IFS= read -r p; do
     [ -n "$p" ] || continue
-    kb="$(du -sk -- "$p" 2>/dev/null | cut -f1)"
+    kb="$(disk_kb "$p")"
     if [ "$yes" != 1 ]; then st="would go to the Trash"
     else
       case "$p" in */Library/LaunchAgents/*) "${DEPLOYS_LAUNCHCTL:-launchctl}" bootout "gui/$(id -u)" "$p" >/dev/null 2>&1 || true ;; esac
@@ -329,17 +329,17 @@ disk_listed_trash() {  # disk_listed_trash large|apps <args>...
 disk_listed_busy() {  # disk_listed_busy large|apps <path>: a file a program has open, an app that runs
   # The list first, then the match: a `ps | grep` saw its own grep and called every app busy.
   if [ "$1" = apps ]; then local procs; procs="$(ps -axwwo args= 2>/dev/null)"; case "$procs" in *"$2/Contents/"*) return 0 ;; esac; return 1; fi
-  command -v lsof >/dev/null 2>&1 && lsof -- "$2" >/dev/null 2>&1
+  command -v lsof >/dev/null 2>&1 || return 1
+  local rc=0; disk_lsof -- "$2" >/dev/null || rc=$?
+  [ "$rc" = 0 ] || [ "$rc" = 124 ]   # 1: nobody has it open; out of time: it counts as open
 }
 
 # --- Once a day from the perf agent -------------------------------------------------------------------------------
 
 # Due when either cache is older than a day, no scan of this kind or of the map runs, and the Mac is not red.
 disk_large_due() {
-  local pid lvl now
-  for pid in "$(cat "$DISK_DIR/large.pid" 2>/dev/null)" "$(cat "$DISK_DIR/map.pid" 2>/dev/null)"; do
-    [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && return 1
-  done
+  local lvl now
+  ! disk_pid_runs "$DISK_DIR/large.pid" && ! disk_pid_runs "$DISK_DIR/map.pid" || return 1
   lvl="$(jq -r '.level // ""' "${PERF_DIR:-$DISK_DIR/../perf}/status.json" 2>/dev/null)"
   [ "$lvl" != red ] || return 1
   now="$(disk_now)"
@@ -347,11 +347,7 @@ disk_large_due() {
     [ $(( now - $(jq -r '.time // 0' "$DISK_DIR/apps.json" 2>/dev/null || echo 0) )) -ge 86400 ]
 }
 # Both scans in one background run, at the lowest priority (background QoS on macOS, else nice 19).
-disk_large_bg() {
-  local pre=(nice -n 19)
-  command -v taskpolicy >/dev/null 2>&1 && pre=(taskpolicy -b)
-  perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' "${pre[@]}" /bin/bash "${SELF:?}" disk large-scan </dev/null >> "$DISK_DIR/large.log" 2>&1 &
-}
+disk_large_bg() { disk_detach "$DISK_DIR/large.log" disk large-scan; }
 disk_large_scan() {  # `deploys disk large-scan`: what the perf agent starts
   mkdir -p "$DISK_DIR"; echo "$$" > "$DISK_DIR/large.pid"
   disk_large 200 100 1 >/dev/null || true

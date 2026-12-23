@@ -67,6 +67,7 @@ enum DiskIdleText {
         case "git-unpushed": return n == 1 ? L("Git repository \(a) has 1 commit on no remote", "Git-Repo \(a) hat 1 Commit, der auf keinem Remote liegt")
                                           : L("Git repository \(a) has \(n) commits on no remote", "Git-Repo \(a) hat \(n) Commits, die auf keinem Remote liegen")
         case "referenced": return L("Named in \(a), which changed lately", "Genannt in \(a), das kürzlich geändert wurde")
+        case "unchecked": return L("The search for \(a) ran out of time", "Die Suche nach \(a) wurde nicht rechtzeitig fertig")
         case "models": return L("\(n) trained weights (\(s)) with no other copy", "\(n) trainierte Gewichte (\(s)) ohne andere Kopie")
         case "checkpoints":
             return a == "final"

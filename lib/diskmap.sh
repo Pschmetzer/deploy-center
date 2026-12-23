@@ -57,12 +57,12 @@ disk_map_measure() {
         awk -F'\t' -v root="$r" '$1 >= 524288 || $2 == root { print $1 "\t" $2 }'
     done | while IFS=$'\t' read -r kb p; do printf '%s\t%s\t%s\n' "$kb" "$p" "$(disk_map_kind "$p")"; done)"
   local big runtimes snaps vols
-  big="$(find "$HOME" -xdev -type f -size +2G 2>/dev/null | while IFS= read -r f; do
+  big="$({ disk_find_limited "$t" "$HOME" -xdev -type f -size +2G || { [ $? != 124 ] || echo big >> "$late"; }; } | while IFS= read -r f; do
       printf '%s\t%s\t%s\n' "$(du -k "$f" 2>/dev/null | cut -f1)" "$(stat -c %X "$f" 2>/dev/null || stat -f %a "$f" 2>/dev/null)" "$f"; done | sort -t "$(printf '\t')" -k1,1nr | awk 'NR <= 100')"
-  runtimes="$(xcrun simctl runtime list -j 2>/dev/null | jq -c '[.[]? | {name:(.platformIdentifier // "" | split(".") | last) + " " + (.version // ""), kb:((.sizeBytes // 0) / 1024 | floor), id:.identifier}]' 2>/dev/null || echo '[]')"
+  runtimes="$(disk_limit 60 xcrun simctl runtime list -j 2>/dev/null | jq -c '[.[]? | {name:(.platformIdentifier // "" | split(".") | last) + " " + (.version // ""), kb:((.sizeBytes // 0) / 1024 | floor), id:.identifier}]' 2>/dev/null || echo '[]')"
   [ -n "$runtimes" ] || runtimes='[]'
-  snaps="$(tmutil listlocalsnapshots / 2>/dev/null | grep -c '^com\.apple' || true)"
-  vols="$(diskutil apfs list -plist 2>/dev/null | plutil -convert json -o - - 2>/dev/null | jq -c '
+  snaps="$(disk_limit 60 tmutil listlocalsnapshots / 2>/dev/null | grep -c '^com\.apple' || true)"
+  vols="$(disk_limit 60 diskutil apfs list -plist 2>/dev/null | plutil -convert json -o - - 2>/dev/null | jq -c '
       [.Containers[]? | select(any(.Volumes[]?; (.Roles // []) | index("Data"))) | .Volumes[]? |
        {name:.Name, role:((.Roles // [])[0] // ""), kb:((.CapacityInUse // 0) / 1024 | floor)}]' 2>/dev/null || echo '[]')"
   [ -n "$vols" ] || vols='[]'

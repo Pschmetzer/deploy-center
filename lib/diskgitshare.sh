@@ -51,11 +51,11 @@ disk_gitshare_main() {
   l="$(disk_gitshare_list)"
   if [ -n "$l" ]; then
     n="$(printf '%s\n' "$l" | wc -l | tr -d ' ')"
-    kb="$(printf '%s\n' "$l" | while IFS=$'\t' read -r d _; do du -sk "$d/.git/objects" 2>/dev/null | cut -f1; done | awk '{s+=$1} END{print s+0}')"
+    kb="$(printf '%s\n' "$l" | while IFS=$'\t' read -r d _; do printf '%s\n' "$d/.git/objects"; done | disk_sum_kb)"
   fi
   if [ "$yes" != 1 ]; then
-    if [ "${json:-0}" = 1 ]; then jq -nc --argjson n "$n" --argjson kb "$kb" --arg w "$(disk_gitshare_what)" '{deleted:false, id:"git-share", count:$n, kb:$kb, what:$w}'
-    else echo "Would share the git history of $n clones of the local check (their objects now: $(disk_gitshare_kb_gb "$kb") GB, most of it goes): $(disk_gitshare_what). Nothing was changed; add --yes."; fi
+    if [ "${json:-0}" = 1 ]; then jq -nc --argjson n "$n" --arg kb "$kb" --arg w "$(disk_gitshare_what)" "$DISK_KB_JQ"'{deleted:false, id:"git-share", count:$n} + ($kb | kbof) + {what:$w}'
+    else echo "Would share the git history of $n clones of the local check (their objects now: $(disk_gb "$kb") GB, most of it goes): $(disk_gitshare_what). Nothing was changed; add --yes."; fi
     return 0
   fi
   before="$(disk_free_kb)"
@@ -71,7 +71,6 @@ disk_gitshare_main() {
   if [ "${json:-0}" = 1 ]; then jq -nc --argjson n "$n" --argjson ok "$ok" --argjson fd "$freed" '{deleted:true, id:"git-share", count:$n, shared:$ok, freedKB:$fd}'
   else echo "git-share: $ok of $n clones now share their history, $(disk_gb "$freed") GB freed, $(disk_gb "$after") GB free now."; fi
 }
-disk_gitshare_kb_gb() { awk -v k="${1:-0}" 'BEGIN{printf "%.1f", k/1048576}'; }
 
 # Whether a scan clone lends its objects to a check clone (then it must stay).
 disk_gitshare_lent() {  # <scan clone>

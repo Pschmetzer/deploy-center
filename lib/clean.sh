@@ -27,6 +27,7 @@
 # minFreeGB is the default of `clean schedule on`; a run by hand cleans whatever the disk has free.
 # Sourced by deploys; uses die, journal_add and CONFIG_DIR.
 
+declare -F disk_find_limited >/dev/null || . "${BASH_SOURCE[0]%/*}/diskbound.sh"   # disk_found, disk_kb, disk_run_limited ...
 CLEAN_DIRS="node_modules .next .turbo dist build .build target .vercel/output"
 
 clean_cfg() {  # clean_cfg <jq path>: a value of clean.json, empty without one
@@ -42,14 +43,14 @@ clean_free_gb() { df -Pk "${1:-$HOME}" 2>/dev/null | awk 'NR==2{print int($4/104
 clean_recent() {  # clean_recent <worktree> <days>
   local wt="$1" days="$2" gd f
   gd="$(git -C "$wt" rev-parse --absolute-git-dir 2>/dev/null)" || return 0
-  [ -z "$(find "$gd/logs/HEAD" "$gd/HEAD" -mtime "-$days" -print -quit 2>/dev/null)" ] || return 0
-  [ -z "$(find "$wt" -mindepth 1 -maxdepth 1 -mtime "-$days" -not -name node_modules -not -name .next -not -name .git -print -quit 2>/dev/null)" ] || return 0
+  ! disk_found "$gd/logs/HEAD" "$gd/HEAD" -mtime "-$days" || return 0
+  ! disk_found "$wt" -mindepth 1 -maxdepth 1 -mtime "-$days" -not -name node_modules -not -name .next -not -name .git || return 0
   local n=0
   # -z: names come as they are (without -z, git quotes and escapes non-ASCII names).
   while IFS= read -r -d '' f; do
     case "$f" in [RC]*|?[RC]*) IFS= read -r -d '' _ || true ;; esac   # a rename: the old name follows
     n=$((n + 1)); [ "$n" -le 200 ] || break
-    [ -z "$(find "$wt/${f:3}" -maxdepth 0 -mtime "-$days" -print -quit 2>/dev/null)" ] || return 0
+    ! disk_found "$wt/${f:3}" -maxdepth 0 -mtime "-$days" || return 0
   done < <(git -C "$wt" status --porcelain -z --untracked-files=all 2>/dev/null)
   return 1
 }
@@ -67,10 +68,9 @@ clean_backup_fits() {  # clean_backup_fits <worktree>: its ignored files fit int
   local ign kb
   ign="$(cd "$1" && git -c core.quotePath=false ls-files --others --ignored --exclude-standard 2>/dev/null | disk_ignored_keep || true)"
   [ -n "$ign" ] || return 0
-  kb="$(cd "$1" && printf '%s\n' "$ign" | tr '\n' '\0' | disk_du0_kb)"
-  [ "${kb:-0}" -le 51200 ]
+  kb="$(cd "$1" && printf '%s\n' "$ign" | disk_sum_kb)"
+  disk_kb_fits "$kb" 51200
 }
-clean_kb() { du -sk "$1" 2>/dev/null | awk '{print $1+0}'; }
 
 # Delete one folder only when it is what it says: absolute, inside the worktree, not a link, a known name.
 clean_rm() {  # clean_rm <worktree> <relative dir>
@@ -87,6 +87,8 @@ clean_main() {
   # Looking must not count as use: git status would otherwise rewrite the index and make a worktree "recent".
   local GIT_OPTIONAL_LOCKS=0; export GIT_OPTIONAL_LOCKS
   [ "${1:-}" != schedule ] || { shift; clean_schedule "$@"; return; }
+  # The daily LaunchAgent (it alone passes --auto-worktrees) has an upper time limit, as the perf agent's runs do.
+  case " $* " in *" --auto-worktrees "*) if [ -z "${DEPLOYS_BG_LIMITED:-}" ] && [ -n "${SELF:-}" ]; then disk_run_limited clean "$@"; return; fi ;; esac
   while [ $# -gt 0 ]; do
     case "$1" in
       --root) [ -n "${2:-}" ] || die_usage "--root needs a folder"; roots+=("$2"); shift 2 ;;
@@ -133,7 +135,8 @@ clean_main() {
   local sessions=""
   if [ "$wts" = 1 ] && declare -F disk_wt_sessions >/dev/null; then
     # Both as written and with symlinks resolved, as git names a worktree.
-    sessions="$(disk_wt_sessions | while IFS= read -r d; do printf '%s\n' "$d"; (cd -P "$d" 2>/dev/null && pwd -P) || true; done)"
+    sessions="$(disk_wt_sessions)" || wts=0
+    sessions="$(printf '%s\n' "$sessions" | while IFS= read -r d; do printf '%s\n' "$d"; (cd -P "$d" 2>/dev/null && pwd -P) || true; done)"
   fi
   local repo wt br lk head main kb d n_kept=0
   for r in "${roots[@]}"; do
@@ -144,7 +147,7 @@ clean_main() {
       [ "$(git -C "$repo" worktree list 2>/dev/null | wc -l)" -gt 1 ] || continue
       main=""
       if [ "$wts" = 1 ]; then
-        git -C "$repo" fetch -q origin 2>/dev/null || true
+        with_timeout "$(disk_secs "${DEPLOYS_GIT_FETCH_SECS:-}" 120)" git -C "$repo" fetch -q origin </dev/null 2>/dev/null || true
         main="$(git -C "$repo" rev-parse -q --verify origin/main 2>/dev/null || git -C "$repo" rev-parse -q --verify origin/master 2>/dev/null || true)"
       fi
       # The first entry is the main checkout: never touched.
@@ -158,7 +161,7 @@ clean_main() {
           # Ignored files that do not come back with a build (a test database, vendor/) over 50 MB: retiring would
           # refuse it (lib/diskworktrees.sh), so it is not offered; its build folders still go.
           if [ -n "$head" ] && clean_merged "$repo" "$main" "$head" && clean_backup_fits "$wt"; then
-            printf 'worktree\t%s\t%s\t%s\t%s\n' "$(clean_kb "$wt")" "$repo" "$wt" "$br" >> "$items"; continue
+            printf 'worktree\t%s\t%s\t%s\t%s\n' "$(disk_kb "$wt")" "$repo" "$wt" "$br" >> "$items"; continue
           fi
         fi
         [ "$wtsonly" = 0 ] || continue
@@ -166,7 +169,7 @@ clean_main() {
           [ -d "$wt/$d" ] && [ ! -L "$wt/$d" ] || continue
           git -C "$wt" check-ignore -q "$d" 2>/dev/null || continue
           [ -z "$(git -C "$wt" ls-files -- "$d" 2>/dev/null | head -n 1)" ] || continue
-          kb="$(clean_kb "$wt/$d")"
+          kb="$(disk_kb "$wt/$d")"
           printf 'build\t%s\t%s\t%s\t%s\n' "$kb" "$repo" "$wt" "$d" >> "$items"
         done
       done < <(git -C "$repo" worktree list --porcelain 2>/dev/null | awk '
@@ -183,14 +186,14 @@ clean_main() {
   if [ "$yes" = 1 ]; then
     while IFS=$'\t' read -r kind kb2 rp p x; do
       if [ "$kind" = build ]; then
-        clean_rm "$p" "$x" && done_kb=$((done_kb + kb2)) || failed=$((failed+1))
+        clean_rm "$p" "$x" && done_kb=$((done_kb + ${kb2/\?/0})) || failed=$((failed+1))
       else
         # .env and other ignored files go to the backup folder first (git worktree remove deletes them); a worktree whose
         # backup fails stays.
         if declare -F disk_retire_worktree >/dev/null; then
-          DISK_RETIRE_CLEAN=1 disk_retire_worktree "$p" "$rp" >/dev/null 2>&1 && done_kb=$((done_kb + kb2)) || failed=$((failed+1))
+          DISK_RETIRE_CLEAN=1 disk_retire_worktree "$p" "$rp" >/dev/null 2>&1 && done_kb=$((done_kb + ${kb2/\?/0})) || failed=$((failed+1))
         else
-          git -C "$rp" worktree remove "$p" 2>/dev/null && done_kb=$((done_kb + kb2)) || failed=$((failed+1))
+          git -C "$rp" worktree remove "$p" 2>/dev/null && done_kb=$((done_kb + ${kb2/\?/0})) || failed=$((failed+1))
         fi
       fi
     done < "$items"
@@ -200,19 +203,19 @@ clean_main() {
   fi
 
   if [ "${json:-0}" = 1 ]; then
-    jq -Rn --argjson yes "$yes" --argjson free "${free:-0}" --argjson freed "$done_kb" --argjson failed "$failed" --argjson kept "$n_kept" '
-      [inputs | split("\t") | {kind:.[0], kb:(.[1]|tonumber), repo:.[2], path:.[3], what:.[4]}] as $i |
+    jq -Rn --argjson yes "$yes" --argjson free "${free:-0}" --argjson freed "$done_kb" --argjson failed "$failed" --argjson kept "$n_kept" "$DISK_KB_JQ"'
+      [inputs | split("\t") | {kind:.[0]} + (.[1] | kbof) + {repo:.[2], path:.[3], what:.[4]}] as $i |
       {deleted:($yes==1), freeGB:$free, totalKB:($i|map(.kb)|add // 0), freedKB:$freed, failed:$failed,
        keptRecent:$kept, items:$i}' < "$items"
     rm -f "$items"; [ "$failed" -eq 0 ]; return
   fi
   printf '%s GB free now. Worktrees left alone because they changed in the last %s days: %s\n' "${free:-?}" "$days" "$n_kept"
   awk -F'\t' '{s[$3]+=$2; n[$3]++} END{for (k in s) printf "  %7.1f GB  %3d  %s\n", s[k]/1048576, n[k], k}' "$items" | sort -rn | head -n 20
-  printf 'Build folders: %s   Worktrees (merged, no changes): %s   Together: %.1f GB\n' "$n_build" "$n_wt" "$(awk -v k="$total_kb" 'BEGIN{print k/1048576}')"
+  printf 'Build folders: %s   Worktrees (merged, no changes): %s   Together: %.1f GB%s\n' "$n_build" "$n_wt" "$(awk -v k="$total_kb" 'BEGIN{print k/1048576}')" "$(disk_kb_note 2 < "$items")"
   if [ "$yes" = 1 ]; then
     printf 'Deleted: %.1f GB freed, %s could not be removed. %s GB free now.\n' "$(awk -v k="$done_kb" 'BEGIN{print k/1048576}')" "$failed" "$(clean_free_gb "$at")"
   else
-    awk -F'\t' '{ printf "  would delete %7.1f GB  %s%s\n", $2/1048576, $4, ($1 == "build" ? "/" $5 : "  (the whole worktree)") }' "$items"
+    awk -F'\t' "$DISK_GB_AWK"' { printf "  would delete %s  %s%s\n", gb($2), $4, ($1 == "build" ? "/" $5 : "  (the whole worktree)") }' "$items"
     echo "Nothing was deleted. To delete: deploys clean --yes$([ "$wts" = 1 ] && echo " --worktrees")"
     [ "$wts" = 1 ] || echo "Whole worktrees that are merged and unchanged too: add --worktrees"
   fi
@@ -224,7 +227,7 @@ clean_main() {
 # volumes or tagged images, so a stopped database keeps its data. DEPLOYS_DOCKER_BIN lets tests use a fake.
 clean_docker() {
   local d="${DEPLOYS_DOCKER_BIN:-docker}"
-  command -v "$d" >/dev/null 2>&1 && "$d" info >/dev/null 2>&1 || { echo "Docker does not run: its cache was left alone."; return 0; }
+  command -v "$d" >/dev/null 2>&1 && disk_limit 15 "$d" info >/dev/null 2>&1 || { echo "Docker does not run: its cache was left alone."; return 0; }
   # A prune that fails (one already running, no permission) must not end the clean before its journal line and report.
   "$d" builder prune -f --filter until=72h 2>/dev/null | tail -n 1 | sed 's/^/Docker build cache: /' || echo "Docker build cache: not pruned this time."
   "$d" image prune -f 2>/dev/null | tail -n 1 | sed 's/^/Docker dangling images: /' || echo "Docker dangling images: not pruned this time."

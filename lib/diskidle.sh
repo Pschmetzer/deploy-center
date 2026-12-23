@@ -57,35 +57,37 @@ disk_idle_scan() {  # disk_idle_scan <days>
 }
 
 # Weight files of 1 MB and more under the roots and every file of 1 MB and more in the Hugging Face cache:
-# "<bytes>\t<path>", for the duplicate check.
+# "<bytes>\t<path>", for the duplicate check. 10 minutes at most per search: a file missing here only keeps its copy.
 disk_idle_index() {
   local r hf; hf="$(disk_idle_hf)"
   { while IFS= read -r r; do
       [ -n "$r" ] || continue; r="${r/#\~/$HOME}"; [ -d "$r" ] || continue
-      find "$r" \( -name node_modules -o -name .git -o -name venv -o -name .venv -o -name site-packages \) -prune -o -type f -size +1024k \
-        \( -iname '*.safetensors' -o -iname '*.pt' -o -iname '*.pth' -o -iname '*.ckpt' -o -iname '*.gguf' \) -print0 2>/dev/null
+      disk_find_limited 600 "$r" \( -name node_modules -o -name .git -o -name venv -o -name .venv -o -name site-packages \) -prune -o -type f -size +1024k \
+        \( -iname '*.safetensors' -o -iname '*.pt' -o -iname '*.pth' -o -iname '*.ckpt' -o -iname '*.gguf' \) -print0 || true
     done < <(clean_cfg '.roots[]?')
-    [ ! -d "$hf" ] || find "$hf" -type f -size +1024k -print0 2>/dev/null
+    [ ! -d "$hf" ] || disk_find_limited 600 "$hf" -type f -size +1024k -print0 || true
   } | perl -0ne 'chomp; next if /[\t\n]/; my @s = stat($_) or next; print "$s[7]\t$_\n"'
 }
 
 # The names of the folders to rate, searched for in code and JSON of the active places: "<name>\t<file>" (the
 # first file per name). A name counts as written when a path separator, a quote or = stands before it and a
-# separator or a quote after it ("lora-old/model.safetensors", 'lora-old').
+# separator or a quote after it ("lora-old/model.safetensors", 'lora-old'). When a search runs out of time every name gets
+# the file "?": it could stand in what was not searched, so its folder stays.
 disk_idle_refs() {  # disk_idle_refs <scan file> <names file>
   local scan="$1" names="$2" p md
   [ -s "$names" ] || return 0
   while IFS=$'\t' read -r _ p md; do
     [ -d "$p" ] || continue
-    find "$p" ${md:+-maxdepth "$md"} \( -name node_modules -o -name venv -o -name .venv -o -name site-packages -o -name .git -o -name __pycache__ \) -prune \
+    disk_find_limited 600 "$p" ${md:+-maxdepth "$md"} \( -name node_modules -o -name venv -o -name .venv -o -name site-packages -o -name .git -o -name __pycache__ \) -prune \
       -o -type f -size -1024k \( -name '*.py' -o -name '*.sh' -o -name '*.js' -o -name '*.mjs' -o -name '*.cjs' -o -name '*.ts' -o -name '*.tsx' \
       -o -name '*.jsx' -o -name '*.json' -o -name '*.yaml' -o -name '*.yml' -o -name '*.toml' -o -name '*.ipynb' -o -name '*.swift' -o -name '*.rb' \
-      -o -name '*.go' -o -name '*.rs' -o -name '*.cfg' -o -name '*.ini' -o -name '.env' -o -name Makefile -o -name Dockerfile \) -print0 2>/dev/null
+      -o -name '*.go' -o -name '*.rs' -o -name '*.cfg' -o -name '*.ini' -o -name '.env' -o -name Makefile -o -name Dockerfile \) -print0 || { [ $? != 124 ] || printf '\ntimeout\0'; }
   done < <(grep "$(printf '^place\t')" "$scan") | perl -e '
     open my $n, "<", $ARGV[0] or exit 0; my @n = grep { length } map { chomp; $_ } <$n>; exit 0 unless @n;
     my $alt = join "|", map { quotemeta } sort { length($b) <=> length($a) } @n;
     my $re = qr{(?:^|(?<=[/"\x27`=]))($alt)(?=[/"\x27`]|$)}m;
     my @files = do { local $/ = "\0"; map { chomp; $_ } <STDIN> }; my %seen;
+    if (grep { $_ eq "\ntimeout" } @files) { print "$_\t?\n" for @n; exit 0 }
     for my $f (@files) {
       next if $f =~ /[\t\n]/;
       open my $h, "<", $f or next; my $t = do { local $/; <$h> }; next unless defined $t;
@@ -262,7 +264,9 @@ print JSON::PP->new->canonical->encode({
 # Why a folder's git repositories must stay: "<code>\t<repo, relative>\t<n>" per finding.
 disk_idle_git() {  # disk_idle_git <folder>
   local u="$1" g r rel n
-  find "$u" \( -name node_modules -o -name venv -o -name .venv \) -prune -o -name .git -print 2>/dev/null | while IFS= read -r g; do
+  { disk_find_limited 120 "$u" \( -name node_modules -o -name venv -o -name .venv \) -prune -o -name .git -print || { [ $? != 124 ] || echo "?"; }; } | while IFS= read -r g; do
+    # Not all of it searched: a repository with open work may lie in the rest.
+    [ "$g" != "?" ] || { printf 'unchecked\tgit repositories\t0\n'; continue; }
     r="${g%/.git}"; rel="${r#"$u"}"; rel="${rel#/}"; [ -n "$rel" ] || rel="."
     # A repository git cannot read may hold open work: it counts as changed.
     local st; st="$(git -C "$r" status --porcelain 2>/dev/null)" || { printf 'git-changes\t%s\t0\n' "$rel"; continue; }
@@ -276,13 +280,13 @@ disk_idle_git() {  # disk_idle_git <folder>
 # One folder as the list shows it: the walk, plus the red reasons the walk cannot see (git, references).
 disk_idle_rate() {  # disk_idle_rate <folder> <index file> <refs file>
   local u="$1" walk git ref
-  walk="$(perl -e "$DISK_IDLE_PL" "$u" "$2" "${DISK_DIR:?}/idle-same.tsv")" || return 1
+  walk="$(disk_limit 3600 perl -e "$DISK_IDLE_PL" "$u" "$2" "${DISK_DIR:?}/idle-same.tsv")" || return 1
   git="$(disk_idle_git "$u")"
   ref="$(awk -F'\t' -v n="${u##*/}" '$1 == n { print $2; exit }' "$3" 2>/dev/null)"
   printf '%s\n' "$walk" | jq -c --arg path "$u" --arg git "$git" --arg ref "$ref" --arg home "$HOME" "$DISK_IDLE_JQ_TEXT"'
     def short: if startswith($home + "/") then "~" + .[($home | length):] else . end;
     ($git | split("\n") | map(select(length > 0) | split("\t") | {code:.[0], arg:.[1], n:(.[2] | tonumber)})) as $g |
-    ([.markers[] | {code:"marker", arg:.}] + $g + (if $ref != "" then [{code:"referenced", arg:($ref | short)}] else [] end)) as $red |
+    ([.markers[] | {code:"marker", arg:.}] + $g + (if $ref == "?" then [{code:"unchecked", arg:"code that names it"}] elif $ref != "" then [{code:"referenced", arg:($ref | short)}] else [] end)) as $red |
     . as $a |
     (if ($red | length) > 0 then {rating:"red", reasons:$red, goes:[], stays:[{path:".", kb:$a.kb}], freesKB:0}
      elif $a.level == "redmodel" then {rating:"red", reasons:[{code:"models", n:$a.models.n, kb:$a.models.kb}], goes:[], freesKB:0}
@@ -311,6 +315,7 @@ def disk_idle_text: if .code == "marker" then "marker file \(.arg)"
   elif .code == "git-stash" then "git repository \(.arg) has a stash"
   elif .code == "git-unpushed" then "git repository \(.arg) has \(.n) commits on no remote"
   elif .code == "referenced" then "named in \(.arg), changed lately"
+  elif .code == "unchecked" then "the search for \(.arg) ran out of time"
   elif .code == "models" then "\(.n) trained weights (\(.kb | gb)) with no other copy"
   elif .code == "checkpoints" then "\(.n) intermediate checkpoints (\(.kb | gb)); \(if .arg == "final" then "the final file stays" else "the last step stays" end)"
   elif .code == "duplicates" then "\(.n) weights (\(.kb | gb)) byte-identical elsewhere, e.g. \(.arg)"
@@ -466,16 +471,11 @@ disk_idle_main() {
 
 # The perf agent: a fresh list once a day, at the lowest priority, not while the Mac is red. It never applies a plan.
 disk_idle_due() {
-  local pid lvl
+  local lvl
   [ -n "$(clean_cfg '.roots[]?' 2>/dev/null)" ] || return 1
-  pid="$(cat "$DISK_DIR/idle.pid" 2>/dev/null)"
-  [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && return 1
+  ! disk_pid_runs "$DISK_DIR/idle.pid" || return 1
   lvl="$(jq -r '.level // ""' "${PERF_DIR:-$DISK_DIR/../perf}/status.json" 2>/dev/null)"
   [ "$lvl" != red ] || return 1
   [ $(( $(disk_now) - $(jq -r '.time // 0' "$DISK_DIR/idle.json" 2>/dev/null || echo 0) )) -ge 86400 ]
 }
-disk_idle_bg() {
-  local pre=(nice -n 19)
-  command -v taskpolicy >/dev/null 2>&1 && pre=(taskpolicy -b)
-  perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' "${pre[@]}" /bin/bash "${SELF:?}" disk idle --refresh </dev/null >> "$DISK_DIR/idle.log" 2>&1 &
-}
+disk_idle_bg() { disk_detach "$DISK_DIR/idle.log" disk idle --refresh; }

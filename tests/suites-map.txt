@@ -388,6 +388,8 @@ tests/disk-worktree-tests.sh providers/*
 tests/disk-worktree-tests.sh tests/fixtures/*
 tests/disk-worktree-tests.sh tests/cli/*
 tests/disk-worktree-tests.sh tests/providers/*
+tests/disk-bound-tests.sh deploys
+tests/disk-bound-tests.sh lib/*
 tests/cli/claude-browser.sh lib/x-claude.sh
 tests/cli/claude-browser.sh deploys
 tests/cli-early-tests.sh deploys

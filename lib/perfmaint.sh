@@ -63,7 +63,7 @@ perf_maint_claude_old() {
   {
     find "$c/debug" "$c/todos" -maxdepth 1 -type f -mtime +"$days" 2>/dev/null
     find "$c/file-history" -mindepth 1 -maxdepth 1 -type d -mtime +"$days" 2>/dev/null | while IFS= read -r d; do
-      [ -n "$(find "$d" -mtime -"$days" -print -quit 2>/dev/null)" ] || printf '%s\n' "$d"; done
+      disk_recent "$days" "$d" || printf '%s\n' "$d"; done
     find "$c/shell-snapshots" -maxdepth 1 -type f -mtime +"$days" 2>/dev/null | while IFS= read -r f; do
       [ -z "$oldest" ] || [ "$(stat -c %Y "$f" 2>/dev/null || stat -f %m "$f" 2>/dev/null || echo 0)" -lt $(( oldest - 86400 )) ] && printf '%s\n' "$f"; done
   } | { if [ -n "$live" ]; then grep -Ev "$live"; else cat; fi; } | head -n 20000
@@ -139,7 +139,7 @@ perf_maint_backup_dirs() {
     fi
   } | sort -u | while IFS= read -r r; do
     [ -n "$r" ] && [ -d "$r" ] || continue
-    find "$r" -maxdepth 4 \( -name node_modules -o -name .next -o -name .turbo -o -name .build \) -type d -prune -print 2>/dev/null
+    disk_find "$r" -maxdepth 4 \( -name node_modules -o -name .next -o -name .turbo -o -name .build \) -type d -prune -print || true
   done | head -n 2000
 }
 perf_maint_backup() {
@@ -197,7 +197,8 @@ perf_maint_due() {
   local c last now
   c="$(perf_maint_conf)"; [ "$(jq -r .enabled <<<"$c")" = true ] || return 1
   [ "$(jq -r '.level // ""' "$PERF_DIR/status.json" 2>/dev/null)" = green ] || return 1
-  [ ! -d "$PERF_DIR/maint.lock" ] || return 1
+  # The lock of a run that died (a restart) does not count: `perf maint` takes it over, but nothing started it any more.
+  ! job_locked "$PERF_DIR/maint.lock" || return 1
   now="$(perf_now)"; last="$(jq -r '.time // 0' "$PERF_DIR/maint.json" 2>/dev/null || echo 0)"
   case "$last" in ''|*[!0-9]*) last=0 ;; esac
   # Once checked per hour, so a missing or broken maint.json does not start it every minute.
@@ -208,7 +209,6 @@ perf_maint_due() {
 perf_maint_tick() {
   perf_maint_due || return 0
   [ -n "${SELF:-}" ] || return 0
-  local pre=(nice -n 19); command -v taskpolicy >/dev/null 2>&1 && pre=(taskpolicy -b)
-  perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' "${pre[@]}" /bin/bash "$SELF" perf maint --yes --auto </dev/null >/dev/null 2>&1 &
+  disk_detach /dev/null perf maint --yes --auto
   return 0
 }
