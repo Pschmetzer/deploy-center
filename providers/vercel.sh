@@ -511,7 +511,7 @@ vercel_json() {
      # The project page at Vercel (null when the slug of the team could not be read).
      dashboardUrl:(if $slug == "" then null else "https://vercel.com/\($slug)/\(.name)" end),
      lastAt:(.targets.production.createdAt // null | if . then (. / 1000 | floor) else null end),
-     lastState:(.targets.production.readyState // null),
+     lastState:(.targets.production.readyState // null), liveAt:(.targets.production.readyAt // null | if . then (. / 1000 | floor) else null end),
      lastSha:(.targets.production.meta // {} | vsha),
      lastMsg:(.targets.production.meta // {} | vmsg | if . then split("\n")[0] else null end),
      # Who started the live deploy (the Vercel user only: a commit author may not be the one who deployed); and how (git, cli, hook).

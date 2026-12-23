@@ -17,4 +17,12 @@ expect "live 90 s ago: closed" "$(lib undo_from READY 1000 1090 60)" closed
 expect "failed: nothing to undo" "$(lib undo_from ERROR 1000 1010 60)" closed
 expect "no state: unknown" "$(lib undo_from '' 1000 1010 60)" unknown
 expect "live without a time: unknown" "$(lib undo_from READY '' 1010 60)" unknown
+expect "a state nobody knows: unknown" "$(lib undo_from 'deploy:success' 1000 1010 60)" unknown
+# whole command: the phase decides, and the window runs from when it went live, not from the start of the build
+run() { ( DEPLOYS_LIB=1 . ./deploys; . lib/x-undo-window.sh
+  safe_name() { :; }; resolve() { PNAME="$1"; PID=p1; PLAT=fake; }
+  printf '#!/bin/bash\necho \047[%s]\047\n' "$1" > "$tmp/self"; chmod +x "$tmp/self"; SELF="$tmp/self"; x_undo_window_main web --json | jq -r .way ); }
+now="$(date +%s)"
+expect "deploy:success is live" "$(run '{"id":"p1","lastState":"deploy:success","phase":"ready","lastAt":'$((now-600))',"liveAt":'$((now-10))'}')" rollback
+expect "build:active is still building" "$(run '{"id":"p1","lastState":"build:active","phase":"building","lastAt":'$((now-600))'}')" cancel
 exit "$fails"
