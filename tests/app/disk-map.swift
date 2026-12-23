@@ -11,6 +11,8 @@ func suite_disk_map() {
     expect("map: a project named like a standard folder", DiskMapText.trashable(h + "/code/MusicPlayer", home: h), false)
     expect("map: a folder that only starts with the name", DiskMapText.trashable(h + "/DesktopClient/build", home: h), false)
     expect("map: outside the home folder", DiskMapText.trashable("/Volumes/x/Movies/a", home: h), false)
+    let checked = Date(timeIntervalSince1970: 0)
+    expect("disk: the slow checks say when", DiskSpaceSection.decideTitle(checked: checked).contains(uiTimeOrDay(checked)), true)
     // The confirmation names the days the CLI reports, also ones set outside the app.
     expect("disk: days from the CLI", DiskModel.days(Data("3\n".utf8)) ?? 0, 3)
     expect("disk: a value set elsewhere is a choice", DiskModel.dayChoices(21), [3, 7, 14, 21, 30])

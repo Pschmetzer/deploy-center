@@ -331,6 +331,8 @@ final class DiskModel: ObservableObject {
     /// Merged worktrees next to the projects (`disk clear worktrees-merged`), checked against GitHub; slow, so on its own.
     @Published var extras: [String: DiskReport.Category] = [:]
     @Published var checkingMerged = false
+    /// When the slow checks last ran through; their numbers are from then, not from the last measurement.
+    @Published var checkedAt: Date?
     /// Which slow check runs now ("7 of 20: Old installers").
     @Published var checkProgress: String?
     /// 0…1: the share of the slow checks that have been started (the bar next to `checkProgress`).
@@ -491,6 +493,7 @@ final class DiskModel: ObservableObject {
         let t = Task { await runChecks() }
         checkTask = t
         await t.value
+        if !t.isCancelled { checkedAt = Date() }
         checkTask = nil; checkingMerged = false; end("merged")
     }
 
@@ -916,7 +919,7 @@ struct DiskSpaceSection: View {
 
             if let r = disk.report {
                 group(L("Freed by the button", "Räumt der Knopf"), "arrow.3.trianglepath", cats(r, ["auto"]))
-                group(L("You decide", "Entscheidest du"), "hand.raised", disk.extras.values.filter { $0.kb > 0 }.sorted { $0.kb > $1.kb } + cats(r, Set(r.categories.map(\.action)).subtracting(["auto", "never"])))
+                group(Self.decideTitle(checked: disk.checkedAt), "hand.raised", disk.extras.values.filter { $0.kb > 0 }.sorted { $0.kb > $1.kb } + cats(r, Set(r.categories.map(\.action)).subtracting(["auto", "never"])))
                 if disk.checkingMerged {
                     HStack {
                         ProgressView(value: disk.checkFraction) { Text(disk.checkProgress ?? L("Checking …", "Wird geprüft …")).font(.caption) }
@@ -941,7 +944,7 @@ struct DiskSpaceSection: View {
                     DiskElapsed(op: "measure")
                 }
             }
-            Button(L("Measure again", "Neu messen")) { Task { await disk.load(refresh: true) } }.disabled(disk.measuring || disk.freeing)
+            Button(L("Measure again", "Neu messen")) { Task { await disk.load(refresh: true); await disk.loadMerged() } }.disabled(disk.measuring || disk.freeing)
         }
         // Tasks of their own: scrolling the section out of the lazy list must not cancel a measurement.
         .onAppear {
@@ -960,6 +963,12 @@ struct DiskSpaceSection: View {
             Button(DiskText.clearConfirm(c.id, c.kb), role: DiskText.keepsFiles.contains(c.id) ? nil : .destructive) { Task { await disk.clear(c.id) } }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: { c in Text(DiskText.clearWhat(c.id)) }
+    }
+
+    nonisolated static func decideTitle(checked: Date?) -> String {
+        guard let checked else { return L("You decide", "Entscheidest du") }
+        let t = uiTimeOrDay(checked)
+        return L("You decide · checked \(t)", "Entscheidest du · geprüft \(t)")
     }
 
     @ViewBuilder private func group(_ title: String, _ icon: String, _ items: [DiskReport.Category]) -> some View {
