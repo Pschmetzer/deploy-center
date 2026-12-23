@@ -58,4 +58,11 @@ cli freeze remove --match sun >/dev/null 2>&1; expect "nothing matches: exit 1" 
 has "today 16:00" "$(cli window test "today 16:00")" "wed 2026-12-09 16:00"
 has "tomorrow" "$(cli window test "tomorrow 16:00")" "thu 2026-12-10 16:00"
 has "next wed leaves today out" "$(cli window test "next wed 16:00")" "wed 2026-12-16 16:00"
+# a rule for one project does not close the others: the same time for all is a new rule, and the lists say whose it is
+echo '{"deny":[{"days":["fri"],"from":"15:00","projects":["shop-web"]}]}' > "$win"
+has "a project rule is not the rule for all" "$(cli freeze add fri 15:00)" "Closed: fri 15:00-24:00"
+expect "so there are two" "$(jq -c '[.deny[] | .projects]' "$win")" '[["shop-web"],null]'
+has "the list names the project" "$(cli freeze)" "1. fri 15:00-24:00  only shop-web"
+expect "the JSON names it" "$(cli freeze --json | jq -c '[.rules[] | .projects]')" '[["shop-web"],null]'
+has "the calendar names it" "$(cli freeze ics | tr -d '\r')" "SUMMARY:Deploys closed (shop-web)"
 exit "$fails"
