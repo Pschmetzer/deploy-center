@@ -99,9 +99,18 @@ extension VideoProject {
         if let new { lines[s.line] = new } else { lines.remove(at: s.line) }
         edit { subtitleLines = lines }
     }
-    func setSubtitleText(_ s: ShownLine, _ text: String) {
+    /// `was` is the line before the typing: with its text back, the times of its words are back too.
+    func setSubtitleText(_ s: ShownLine, _ text: String, was: SpeechLine? = nil) {
         guard text != s.text else { return }
-        change(s) { SpeechText.retext($0, text) }
+        change(s) { l in
+            if let was, was.text == text, was.id == l.id { return was }
+            return SpeechText.retext(l, text)
+        }
+    }
+    /// The line as the JSON has it, when all of it is seen.
+    func wholeLine(_ s: ShownLine) -> SpeechLine? {
+        let lines = subtitleLines
+        return lines.indices.contains(s.line) && lines[s.line].text == s.text ? lines[s.line] : nil
     }
     /// New start and end on the timeline.
     func setSubtitleTimes(_ s: ShownLine, start: Double, end: Double) {

@@ -141,6 +141,7 @@ private struct SubtitleRow: View {
     @State private var end: Double
     /// What this row itself just handed over; any other new text comes from outside.
     @State private var sent: String?
+    @State private var was: SpeechLine?
     @FocusState private var typing: Bool
 
     init(p: VideoProject, s: ShownLine) {
@@ -162,7 +163,7 @@ private struct SubtitleRow: View {
             }
             TextField(L("Text", "Text"), text: $text, axis: .vertical).focused($typing)
                 .onSubmit { keep() }
-                .onChange(of: typing) { if !typing { keep() } }
+                .onChange(of: typing) { if typing { was = p.wholeLine(s) } else { keep() } }
                 // A pause in the typing is enough: Save, Export and the picture have the text without Return.
                 .task(id: text) {
                     guard typing, (try? await Task.sleep(for: .seconds(0.6))) != nil else { return }
@@ -177,7 +178,7 @@ private struct SubtitleRow: View {
     private func keep() {
         guard text != s.text else { return }
         sent = text
-        p.setSubtitleText(s, text)
+        p.setSubtitleText(s, text, was: was)
     }
 
     private func time(_ label: String, _ value: Binding<Double>) -> some View {

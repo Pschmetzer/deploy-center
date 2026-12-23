@@ -86,6 +86,14 @@ import AVFoundation
     let part = [await brightest(out("u.mp4"), 0.05), await brightest(out("u.mp4"), 0.35)]
     expectSame("export: in a range the subtitle keeps its place", part.map { $0 > 100 }, [false, true])
     expectSame("export: the subtitle file counts from the range", SpeechText.within(spoken.shownSubtitles, spoken.exportSpan).map { [$0.start, $0.end].map { ($0 * 10).rounded() } }, [[2, 5]])
+    var uneven = spoken.subtitleLines[0]
+    uneven.words = [SpeechWord("One", uneven.inS, uneven.inS + 0.05), SpeechWord("more", uneven.inS + 0.05, uneven.outS)]; uneven.text = "One more"
+    spoken.edit { spoken.subtitleLines = [uneven] }
+    let before = spoken.wholeLine(spoken.shownSubtitles[0])
+    spoken.setSubtitleText(spoken.shownSubtitles[0], "One more word", was: before)
+    expectSame("subtitles: typed text is kept", spoken.subtitleLines[0].words.count, 3)
+    spoken.setSubtitleText(spoken.shownSubtitles[0], "One more", was: before)
+    expectSame("subtitles: the old text brings back the times of its words", NSDictionary(dictionary: spoken.subtitleLines[0].raw).isEqual(to: uneven.raw), true)
     expectSame("export: Shorts take three minutes", [VideoPlace.shorts.note(180) == nil, VideoPlace.shorts.note(181) == nil], [true, false])
     expectSame("export: no limit is made up", VideoPlace.tiktok.note(9999) == nil, true)
     _ = NSApplication.shared
