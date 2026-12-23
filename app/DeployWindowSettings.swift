@@ -5,6 +5,7 @@ import SwiftUI
 
 struct DeployWindowSettings: View {
     @AppStorage(WindowReminder.key) private var remind = false
+    @AppStorage(RiskyTimes.key) private var risky = ""
     // Read from the file in onAppear below, not on every init of the view.
     @State private var config = DeployWindowConfig()
     @State private var saved = DeployWindowConfig()
@@ -135,6 +136,11 @@ struct DeployWindowSettings: View {
                 .disabled(config == saved || config.problem != nil)
             }
             if let p = config.problem ?? error { ErrorText(p) }
+            TextField(L("Risky times (a hint, no stop): one per line, e.g. fri 15:00-24:00", "Heikle Zeiten (nur ein Hinweis, keine Sperre): eine je Zeile, z. B. fri 15:00-24:00"),
+                      text: $risky, axis: .vertical).lineLimit(1...4)
+            if let bad = RiskyTimes.problem(risky) {
+                ErrorText(L("\"\(bad)\" is not a block like fri 15:00-24:00", "\"\(bad)\" ist kein Block wie fri 15:00-24:00"))
+            }
             Picker(L("Time zone of these times", "Zeitzone dieser Zeiten"), selection: Binding(get: { zone }, set: { z in Task { await setZone(z) } })) {
                 Text(L("This Mac's", "Die dieses Macs")).tag("")
                 if !zone.isEmpty && !TimeZone.knownTimeZoneIdentifiers.contains(zone) { Text(zone).tag(zone) }

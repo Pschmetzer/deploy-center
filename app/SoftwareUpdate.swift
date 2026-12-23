@@ -40,6 +40,7 @@ final class SoftwareUpdate: NSObject, ObservableObject, SPUUpdaterDelegate {
         // The old daily check had its own switch ("checkUpdates"); it still decides, so Sparkle never asks again.
         controller.updater.automaticallyChecksForUpdates = Updater.automaticChecks(UserDefaults.standard.object(forKey: "checkUpdates"))
         controller.startUpdater()
+        UpdateNotice.shared.show = { [weak self] in self?.check() }
         watch = controller.updater.publisher(for: \.canCheckForUpdates).receive(on: RunLoop.main).sink { [weak self] in self?.canCheck = $0 }
     }
 
@@ -67,6 +68,16 @@ final class SoftwareUpdate: NSObject, ObservableObject, SPUUpdaterDelegate {
             }
             return true
         }
+    }
+
+    /// The window's notice line: a found update stays visible after Sparkle's dialog is closed.
+    nonisolated func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        let v = item.displayVersionString
+        Task { @MainActor in UpdateNotice.shared.version = v }
+    }
+
+    nonisolated func updaterDidNotFindUpdate(_ updater: SPUUpdater) {
+        Task { @MainActor in UpdateNotice.shared.version = nil }
     }
 
     nonisolated func updater(_ updater: SPUUpdater, didAbortWithError error: Error) {

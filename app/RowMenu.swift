@@ -193,6 +193,8 @@ extension ContentView {
                    isOn: Binding(get: { store.isCritical(item) }, set: { _ in store.toggleCritical(item) }))
             Toggle(L("No notifications for this project", "Keine Mitteilungen für dieses Projekt"),
                    isOn: Binding(get: { Notify.isMuted(Store.key(item)) }, set: { _ in Notify.toggleMuted(Store.key(item)) }))
+            Toggle(L("Mute in the menu bar and Dock badge", "In Menüleiste und Dock-Badge stummschalten"),
+                   isOn: Binding(get: { store.isMenuMuted(item) }, set: { _ in store.toggleMenuMuted(item) }))
             Button(L("Not today", "Heute nicht")) {
                 if item.selected { store.toggle(item.platform, item.id) }
                 store.snoozeToday(item)
