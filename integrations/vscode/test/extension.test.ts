@@ -108,6 +108,9 @@ test("deploy this repo: one confirmation, then each waiting project; failures ar
   vs.answers.warning.push("Deploy");
   await c.deployRepo();
   assert.match(said("warning")[0], /Deploy 2 projects of this repo/);
+  // As for a single deploy: the risk and the rule of each, under its name.
+  const detail = String(vs.calls.find((x) => x.kind === "warning")!.args[1].detail);
+  assert.match(detail, /• app-web .*\n {4}Rule "weekend" says hold\.\n[^]* {4}Risk: high/);
   assert.match(cliCalls(), /app-web/); assert.match(cliCalls(), /render\ndeploy-json\napi/);
   assert.match(said("error")[0], /^1 started, 1 failed to start\. api: /);
 });
@@ -536,4 +539,19 @@ test("deploy while a build runs: the question and the menu say that a second one
   vs.window.showQuickPick = (items) => { shown.push(items); return Promise.resolve(undefined); };
   try { await c.projectMenu(project(c, "docs")); } finally { vs.window.showQuickPick = orig; }
   assert.match(String(shown[0].find((i) => i.label.includes("Deploy again"))?.description), /costs again/);
+});
+
+test("deploy this repo without previews: the closed deploy window is still said", async () => {
+  execFileSync("git", ["init", "-q", dir]);
+  execFileSync("git", ["-C", dir, "remote", "add", "origin", "git@github.com:me/app.git"]);
+  vs.workspace.workspaceFolders = [{ uri: { scheme: "file", fsPath: dir } }];
+  vs.settings.previewBeforeDeploy = false;
+  process.env.DEPLOYS_FAKE_FREEZE_CLOSED = "true";
+  try {
+    const c = await ready();
+    vs.answers.warning.push(undefined);
+    await c.deployRepo();
+    assert.match(String(vs.calls.find((x) => x.kind === "warning")!.args[1].detail), /^The deploy window is closed \(release freeze\)/);
+    assert.doesNotMatch(cliCalls(), /^preview$|deploy-json/m);
+  } finally { delete process.env.DEPLOYS_FAKE_FREEZE_CLOSED; }
 });

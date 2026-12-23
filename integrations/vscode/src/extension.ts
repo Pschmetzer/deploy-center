@@ -3,7 +3,7 @@
 
 import { execFile } from "node:child_process";
 import * as vscode from "vscode";
-import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadDeployPreview, loadHistory, loadIsLive, loadSiteChecks, loadTimeline, loadWhy, loadRepoChecks, loadCaps, loadMonthCost, loadRollbackDry, loadStates, parseRollbackDry, rollbackDryArgs, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, snoozeArgs, snoozeUntil, urlIn } from "./cli";
+import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadDeployPreview, DeployPreview, loadHistory, loadIsLive, loadSiteChecks, loadTimeline, loadWhy, loadRepoChecks, loadCaps, loadMonthCost, loadRollbackDry, loadStates, parseRollbackDry, rollbackDryArgs, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, snoozeArgs, snoozeUntil, urlIn } from "./cli";
 import { costStatusText, costTooltip, deployPreviewLines, Freeze, freezeStatusText, freezeTooltip, isLiveRef, isLiveText, MonthCost, OpenOutage, outageStatusText, outageTooltip, pendingDetails, plain, pendingLabel, pendingRows, PendingRow, pendingSummary, rollbackDryText, rollbackPreview, rollbackPreviewText, siteCheckText, whyText, repoCheckText, projectOf, localTime, timelineFor, timelineIcon, timelineWhen } from "./insights";
 import { count, setTranslator, t } from "./i18n";
 import { coalesce } from "./coalesce";
@@ -400,21 +400,28 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     try { await this.deployOne(run, p); } finally { this.starting.delete(key); }
   }
 
+  /** What the CLI says about one deploy (risk, window, rule, budget), read before the question; it starts nothing. Turned off, slow or unreadable: null. */
+  private async previewsOf(run: Runner, list: Project[]): Promise<(DeployPreview | null)[]> {
+    if (!cfg().previewBeforeDeploy) return list.map(() => null);
+    return vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: t("Checking {0}…", list.map((p) => p.name).join(", ")) },
+      () => Promise.all(list.map((p) => loadDeployPreview(run, p, Math.min(cfg().timeoutMs, 30_000)).catch(() => null))));
+  }
+
+  /** Without a preview, the deploy window already read for the status bar still says "closed". */
+  private closedLines(): string[] {
+    return this.freeze?.configured && this.freeze.closedNow
+      ? [t("The deploy window is closed ({0}): the start will be refused.", this.freeze.reason ? plain(this.freeze.reason, 80) : t("closed time"))] : [];
+  }
+
   private async deployOne(run: Runner, p: Project): Promise<void> {
     // A building project never counts as waiting, so "nothing is waiting" would be wrong while one runs.
     const what = [
       ...(p.waiting ? [describe(p)] : p.building ? [] : [t("Nothing is known to be waiting; this deploys the newest commit again.")]),
       ...(p.building ? [alreadyBuilding()] : []),
     ];
-    // What the CLI says about this deploy (risk, window, rule, budget), read first; it starts nothing. Slow or unreadable: left out.
-    const pv = cfg().previewBeforeDeploy
-      ? await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: t("Checking {0}…", p.name) },
-        () => loadDeployPreview(run, p, Math.min(cfg().timeoutMs, 30_000)).catch(() => null))
-      : null;
+    const [pv] = await this.previewsOf(run, [p]);
     const go = t("Deploy");
-    // Without a preview (turned off, slow), the deploy window already read for the status bar still says "closed".
-    const closed = !pv && this.freeze?.configured && this.freeze.closedNow
-      ? [t("The deploy window is closed ({0}): the start will be refused.", this.freeze.reason ? plain(this.freeze.reason, 80) : t("closed time"))] : [];
+    const closed = pv ? [] : this.closedLines();
     const ok = await vscode.window.showWarningMessage(t("Deploy {0} to production on {1}?", p.name, platformLabel(p.platform)),
       { modal: true, detail: [...what, ...closed, ...deployPreviewLines(pv)].join("\n") }, go);
     if (ok !== go) return;
@@ -758,9 +765,12 @@ export class Controller implements vscode.TreeDataProvider<Project> {
   }
 
   private async deployMany(run: Runner, waiting: Project[]): Promise<void> {
+    const previews = await this.previewsOf(run, waiting);
+    const lines = waiting.flatMap((p, i) => [`• ${p.name} (${p.platform}): ${describe(p)}`,
+      ...[...(p.building ? [alreadyBuilding()] : []), ...deployPreviewLines(previews[i])].map((l) => `    ${l}`)]);
     const go = t("Deploy");
     const ok = await vscode.window.showWarningMessage(count(waiting.length, "Deploy {0} project of this repo to production?", "Deploy {0} projects of this repo to production?"),
-      { modal: true, detail: waiting.map((p) => `• ${p.name} (${p.platform}): ${describe(p)}`).join("\n") }, go);
+      { modal: true, detail: [...(previews.includes(null) ? this.closedLines() : []), ...lines].join("\n") }, go);
     if (ok !== go) return;
     const results = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t("Starting deploys…") }, async (prog) => {
       const out = [];
