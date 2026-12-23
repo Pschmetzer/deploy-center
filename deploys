@@ -47,6 +47,7 @@
 #   deploys watch <p> [<id>] [--preview] [--timeout 30m] [--notify] [--then <cmd>]   follow a deploy until it is live or failed
 #     [--and <p2>]...                         several at once, each line starting with its project
 #   deploys logs <project> [lines] [--id <d>] the end of the newest build log (or of deploy <d>), keys masked
+#   deploys logs <project> --errors           the part around the first error line of that log
 #     [--grep <text>]                       only the lines with that text (case does not count); exit 1: none
 #     [--runtime]                             the running service's log instead (providers with runtimeLogs)
 #     [--follow]                              read it again every few seconds, print what is new, until the build ends
@@ -75,7 +76,7 @@
 #   deploys prepare on [HH:MM] [--when-green] [--no-freeze] [--yes] | off | status | show | run   a morning job that gets a deploy ready; it starts only with --yes stored
 #   deploys creds [--max-age 90] [--json]     where each platform's key comes from, if it works, how old a keychain key is
 #   deploys idle [--days 90] [--json]         projects with no deploy for N days (candidates to pause)
-#   deploys list [--platform <p>] [--auto|--manual] [--repo <o/r>] [--format tsv] [--json]   every project of every platform that is on
+#   deploys list [--platform <p>] [--auto|--manual] [--repo <o/r>] [--state <s>] [--sort name|age] [--limit <n>] [--format tsv] [--json]   every project of every platform that is on
 #
 #   deploys verify <p> [--path /health]       after a deploy: ask the site 3 times; on 5xx or no answer
 #     [--rollback-after 10] [--no-rollback] [--watch-timeout 30m]   count down, then roll back (Ctrl-C stops it)
@@ -1181,6 +1182,8 @@ all_json() {
   done
   wait
   for p in "${PROVIDERS[@]}"; do
+    # For `metrics`: which platforms were asked and whether each one answered ("<id> 1|0" per line).
+    [ -z "${ALL_UP_FILE:-}" ] || echo "$p $([ -f "$t/$p.failed" ] && echo 0 || echo 1)" >> "$ALL_UP_FILE"
     [ -f "$t/$p.failed" ] || continue
     rc=1; rm -f "$t/$p.json"
     why="$(grep 'Error' "$t/$p.err" | tail -n 1)" || why="$(grep -v '^[[:space:]]*$' "$t/$p.err" | tail -n 1)" || why=""
@@ -3235,7 +3238,7 @@ usage_if_short() {  # `deploy --force web`: the word after --force is the reason
 }
 case "${1:-} ${2:-}" in
   "watch "*)       usage_if_short $# 2 "watch <project>" ;;
-  "logs "*)        usage_if_short $# 2 "logs <project> [lines] [--id <deploy>] [--follow]" ;;
+  "logs "*)        usage_if_short $# 2 "logs <project> [lines] [--id <deploy>] [--follow] [--errors]" ;;
   "open "*)        usage_if_short $# 2 "open <project> [runbook|monitoring|dashboard|incident|contact] [--dashboard|--repo] [--print]" ;;
   "explain "*)     usage_if_short $# 2 "explain <project>" ;;
   "diff "*)        usage_if_short $# 2 "diff <project>" ;;
@@ -3528,13 +3531,17 @@ case "${1:-} ${2:-}" in
       esac
       shift
     done
-    rc=0; all="$(all_json)" || rc=$?
-    mtext="$(echo "$all" | jq -r --argjson now "$(date +%s)" --argjson up "$([ "$rc" = 0 ] && echo 1 || echo 0)" '
+    mup="$(mktemp)"; rc=0; all="$(ALL_UP_FILE="$mup" all_json)" || rc=$?
+    ups="$(cat "$mup")"; rm -f "$mup"
+    mtext="$(echo "$all" | jq -r --argjson now "$(date +%s)" --argjson up "$([ "$rc" = 0 ] && echo 1 || echo 0)" --arg ups "$ups" '
       def esc: tostring | gsub("\\\\"; "\\\\") | gsub("\""; "\\\"") | gsub("\n"; " ");
       def lbl: "{platform=\"\(.platform | esc)\",project=\"\(.name | esc)\"}";
       "# HELP deploycenter_up 1 when every platform answered this time, 0 when one did not (the numbers below may be short).",
       "# TYPE deploycenter_up gauge",
       "deploycenter_up \($up)",
+      "# HELP deploycenter_provider_up 1 when this platform answered this time, 0 when it could not be read.",
+      "# TYPE deploycenter_provider_up gauge",
+      ($ups | split("\n")[] | select(. != "") | split(" ") | "deploycenter_provider_up{platform=\"\(.[0] | esc)\"} \(.[1])"),
       "# HELP deploycenter_scrape_timestamp_seconds When these numbers were read (Unix time).",
       "# TYPE deploycenter_scrape_timestamp_seconds gauge",
       "deploycenter_scrape_timestamp_seconds \($now)",
@@ -3547,6 +3554,12 @@ case "${1:-} ${2:-}" in
       "# HELP deploycenter_oldest_waiting_seconds Age of the oldest commit that is not live yet.",
       "# TYPE deploycenter_oldest_waiting_seconds gauge",
       (.[] | select(.oldestPendingAt != null) | "deploycenter_oldest_waiting_seconds\(lbl) \(($now - .oldestPendingAt) | floor)"),
+      "# HELP deploycenter_last_deploy_timestamp_seconds When the newest deploy was made (Unix time).",
+      "# TYPE deploycenter_last_deploy_timestamp_seconds gauge",
+      (.[] | select(.lastAt != null) | "deploycenter_last_deploy_timestamp_seconds\(lbl) \(.lastAt)"),
+      "# HELP deploycenter_open_prs Open pull requests on the repository of the project (a floor past 100).",
+      "# TYPE deploycenter_open_prs gauge",
+      (.[] | select(.openPRs != null) | "deploycenter_open_prs\(lbl) \(.openPRs)"),
       "# HELP deploycenter_auto_deploy 1 when a push builds by itself.",
       "# TYPE deploycenter_auto_deploy gauge",
       (.[] | "deploycenter_auto_deploy\(lbl) \(if .auto == true then 1 else 0 end)"),
@@ -3892,11 +3905,14 @@ case "${1:-} ${2:-}" in
     # Always masked (keys, tokens, passwords, email addresses), like everything that leaves through
     # autofix and ai: the log goes to terminals, the app, the MCP server and from there to models.
     # --masked is still taken (it is what callers of older versions ask for).
-    p="${2:?project}"; n=80; did=""; rt=""; follow=""; lgrep=""; shift 2
-    while [ $# -gt 0 ]; do case "$1" in --id) did="${2:-}"; case "$did" in ''|-*) die_usage "--id takes a deploy id";; esac; shift;; --runtime) rt=1;; -f|--follow) follow=1;; --grep) lgrep="${2:-}"; [ -n "$lgrep" ] || die_usage "--grep takes a text"; shift;; --masked) ;; -*) die_usage "Unknown option $1. Usage: deploys logs <project> [lines] [--id <deploy>] [--runtime] [--follow] [--grep <text>]";; ''|*[!0-9]*) die_usage "The line count must be a number, not \"$1\". Usage: deploys logs <project> [lines]";; *) n="$((10#$1))";; esac; shift; done
+    p="${2:?project}"; n=80; nset=""; lerrors=""; did=""; rt=""; follow=""; lgrep=""; shift 2
+    while [ $# -gt 0 ]; do case "$1" in --id) did="${2:-}"; case "$did" in ''|-*) die_usage "--id takes a deploy id";; esac; shift;; --runtime) rt=1;; -f|--follow) follow=1;; --grep) lgrep="${2:-}"; [ -n "$lgrep" ] || die_usage "--grep takes a text"; shift;; --errors) lerrors=1;; --masked) ;; -*) die_usage "Unknown option $1. Usage: deploys logs <project> [lines] [--id <deploy>] [--runtime] [--follow] [--grep <text>] [--errors]";; ''|*[!0-9]*) die_usage "The line count must be a number, not \"$1\". Usage: deploys logs <project> [lines]";; *) n="$((10#$1))"; nset=1;; esac; shift; done
     # 0 lines is no log at all, not the whole one (jq's .[-0:] is the whole array).
     [ "$n" -ge 1 ] || die "lines must be 1 or more"
     [ -z "$lgrep" ] || [ -z "$follow" ] || die "--grep searches what is there now, not with --follow"
+    [ -z "$lerrors" ] || [ -z "$follow" ] || die "--errors searches what is there now, not with --follow"
+    # --errors looks further back: the first error is often far above the end.
+    [ -z "$lerrors" ] || [ -n "$nset" ] || n=300
     resolve "$p"; need_cap "$PLAT" logs "read build logs"
     if [ -n "$rt" ]; then
       [ -z "$did" ] || die "--runtime is the running service's log; --id is for a build log"
@@ -3935,7 +3951,9 @@ case "${1:-} ${2:-}" in
     # The trap before the read: a Ctrl-C during it must not leave the unmasked log in the temp folder.
     lt="$(mktemp)"; trap_fn exit_rm "$lt"; lrc=0; ( "${PLAT}_logs" "$PID" "$n" "$did" ) > "$lt" || lrc=$?
     log_clean "$lt"
-    if [ -z "$lgrep" ]; then af_mask < "$lt"; rm -f "$lt"; exit "$lrc"; fi
+    # --errors: the part around the first error line, as `ai` sends it (the end of the log when none is found).
+    if [ -n "$lerrors" ]; then af_mask < "$lt" > "$lt.m"; ai_excerpt < "$lt.m" > "$lt"; rm -f "$lt.m"; fi
+    if [ -z "$lgrep" ]; then if [ -n "$lerrors" ]; then cat "$lt"; else af_mask < "$lt"; fi; rm -f "$lt"; exit "$lrc"; fi
     # Searched after masking, so a search cannot tell what a hidden key says. Exit 1: no line matched.
     found="$(af_mask < "$lt" | grep -iF -e "$lgrep")" || found=""; rm -f "$lt"
     [ -n "$found" ] || { echo "No line with \"$lgrep\"." >&2; exit 1; }
@@ -4925,20 +4943,28 @@ case "${1:-} ${2:-}" in
   "list "*)
     # Every project on every provider that is on and set up, each with its platform.
     # --platform <p>, --auto (a push builds by itself) or --manual narrow it.
-    lplat=""; lauto=""; lrepo=""; lfmt=table; shift
+    lplat=""; lauto=""; lrepo=""; lfmt=table; lstate=""; lsort=""; llimit=0; shift
     while [ $# -gt 0 ]; do
       case "$1" in
         --platform) is_provider "${2:-}" || die_usage "--platform: \"${2:-}\" is not a platform here (deploys providers)"; lplat="$2"; shift ;;
         --repo) lrepo="${2:-}"; case "$lrepo" in */*) ;; *) die_usage "--repo takes owner/name" ;; esac; shift ;;
         --auto) lauto=auto ;;
         --manual) lauto=manual ;;
+        --state) case "${2:-}" in failed|building|live) lstate="$2" ;; *) die_usage "--state takes failed, building or live" ;; esac; shift ;;
+        --sort) case "${2:-}" in name|age) lsort="$2" ;; *) die_usage "--sort takes name or age" ;; esac; shift ;;
+        --limit) case "${2:-}" in ''|*[!0-9]*) die_usage "--limit takes a number" ;; *) llimit=$((10#$2)) ;; esac; shift ;;
         --format) case "${2:-}" in tsv|table) lfmt="$2" ;; json) json=1 ;; *) die_usage "--format takes tsv, table or json" ;; esac; shift ;;
-        *) die "Unknown option $1. Usage: deploys list [--platform <p>] [--auto|--manual] [--repo <owner/repo>] [--format tsv|table|json] [--json]" ;;
+        *) die "Unknown option $1. Usage: deploys list [--platform <p>] [--auto|--manual] [--repo <owner/repo>] [--state failed|building|live] [--sort name|age] [--limit <n>] [--format tsv|table|json] [--json]" ;;
       esac
       shift
     done
     rc=0; all="$(all_json)" || rc=$?
     all="$(echo "$all" | jq -c --arg p "$lplat" --arg a "$lauto" --arg r "$lrepo" 'map(select(($p == "" or .platform == $p) and ($a == "" or (($a == "auto") == (.auto == true))) and ($r == "" or ((.repo // "") | ascii_downcase) == ($r | ascii_downcase))))')"
+    # --state reads the newest deploy; --sort age: the newest deploy first, never deployed last. --limit cuts last.
+    [ -z "$lstate$lsort" ] && [ "$llimit" = 0 ] || all="$(echo "$all" | jq -c --arg s "$lstate" --arg o "$lsort" --argjson n "$llimit" 'map(select($s == ""
+        or ((.phase // "") | if $s == "live" then . == "ready" elif $s == "building" then IN("building", "queued") else . == "failed" end)))
+      | if $o == "name" then sort_by(.name | ascii_downcase) elif $o == "age" then sort_by(-(.lastAt // 0)) else . end
+      | if $n > 0 then .[0:$n] else . end')"
     if [ "$json" = 1 ]; then echo "$all"; exit "$rc"; fi
     if [ "$lfmt" = tsv ]; then   # for scripts without jq: no header, tabs, one project per line
       echo "$all" | jq -r '.[] | [.platform, .name, (if .auto then "auto" else "manual" end), (.lastState // "-")] | @tsv'; exit "$rc"

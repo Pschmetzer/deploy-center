@@ -335,6 +335,7 @@ deploys when [--days 90] [--by weekday|hour] [--json]   # on which weekday or ho
 deploys list --format tsv               # platform, project, auto or manual, last state: tabs, no header, for scripts without jq
 deploys list --platform render --manual   # narrow it: one platform; --auto (a push builds by itself) or --manual
 deploys list --repo acme/shop            # only the projects that deploy from that repository
+deploys list --state failed --sort age --limit 5   # newest deploy failed (or building, live), newest first (or by name), at most 5
 deploys idle [--days 90] [--json]       # projects with no deploy for N days: candidates to pause (read only)
 deploys now [--json]                    # five lines: what waits, what fails, speed mode, disk and the next command
 deploys prompt [--hours 24] [--json] [--format plain|tmux|zsh|starship]     # one short line for a shell prompt (PS1, Starship, tmux): failed deploys of the last 24 h, a closed window, observer or speed mode that also deploys; nothing when all is well. `--format tmux` or `zsh` colours the parts (red: failed, yellow: window closed or observer), `--format starship` prints the snippet for `~/.config/starship.toml`. No network, so it can run before every prompt
@@ -365,6 +366,7 @@ deploys watch a --and b --and c            # several at once (six at a time); Ct
 deploys logs my-project                 # the end of the newest build log, keys and tokens always masked
 deploys logs my-project 200 --id <deploy>   # the log of that deploy instead of the newest, 200 lines
 deploys logs my-project 500 --grep error    # only the lines with that text (case does not count; searched after masking); exit 1: none
+deploys logs my-project --errors         # only the part around the first error line (of the last 300 lines); the end of the log when there is none
 deploys open my-project [--dashboard] [--print]   # the site, or its page at the platform; --print only writes the address
 deploys open my-project --repo          # the repository it deploys from (GitHub or GitLab)
 deploys ignore my-project               # leave it out of changed / deploy-changed

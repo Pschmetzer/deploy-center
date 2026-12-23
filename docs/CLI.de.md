@@ -315,6 +315,7 @@ deploys when [--days 90] [--by weekday|hour] [--json]   # an welchem Wochentag o
 deploys list --format tsv               # Plattform, Projekt, auto oder manuell, letzter Stand: Tabs, ohne Kopfzeile, für Skripte ohne jq
 deploys list --platform render --manual   # eingrenzen: eine Plattform; --auto (ein Push baut von selbst) oder --manual
 deploys list --repo acme/shop             # nur die Projekte, die aus diesem Repository deployen
+deploys list --state failed --sort age --limit 5   # letzter Deploy fehlgeschlagen (oder building, live), neueste zuerst (oder nach Name), höchstens 5
 deploys idle [--days 90] [--json]       # Projekte ohne Deploy seit N Tagen: Kandidaten zum Pausieren (nur lesend)
 deploys now [--json]   # in fünf Zeilen: was wartet, was fehlschlägt, Speed-Modus, Platte, nächster Befehl
 deploys prompt [--hours 24] [--json] [--format plain|tmux|zsh|starship]     # eine kurze Zeile für den Shell-Prompt (PS1, Starship, tmux): gescheiterte Deploys der letzten 24 h, ein geschlossenes Fenster, Beobachtermodus oder Speed-Modus, der auch deployt; nichts, wenn alles gut ist. `--format tmux` oder `zsh` färbt die Teile (rot: gescheitert, gelb: Fenster geschlossen oder Beobachter), `--format starship` gibt den Ausschnitt für `~/.config/starship.toml` aus. Ohne Netz, darf vor jedem Prompt laufen
@@ -345,6 +346,7 @@ deploys watch a --and b --and c   # mehrere zugleich (sechs auf einmal); Strg-C 
 deploys logs my-project   # das Ende des neuesten Build-Logs, Schlüssel und Tokens immer maskiert
 deploys logs my-project 200 --id <deploy>   # das Log dieses Deploys statt des neuesten, 200 Zeilen
 deploys logs my-project 500 --grep error   # nur die Zeilen mit diesem Text (Groß/klein egal; nach dem Maskieren gesucht); Exit 1: keine
+deploys logs my-project --errors         # nur der Teil um die erste Fehlerzeile (aus den letzten 300 Zeilen); ohne Fehlerzeile das Ende des Logs
 deploys open my-project [--dashboard] [--print]   # die Seite oder ihre Seite bei der Plattform; --print schreibt nur die Adresse
 deploys open my-project --repo   # das Repository, aus dem es deployt (GitHub oder GitLab)
 deploys ignore my-project   # aus changed / deploy-changed herauslassen

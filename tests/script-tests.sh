@@ -588,6 +588,8 @@ expect "--json contract: idle, creds, certs and journal verify print one JSON va
 expect "certs: a certificate past its date is marked and the exit code is 1" "$(ALIAS='["web.example.test"]' run "$O" "$E" certs --json; jq -c '[.[] | select(.name == "web") | [.expiring, .daysLeft < 0]]' "$O")" $'1\n[[true,true]]'
 expect "certs: one far in the future is fine" "$(ALIAS='["web.example.test"]' CERT_YEAR=2099 run "$O" "$E" certs --json; jq -c '[.[] | select(.name == "web") | .expiring]' "$O")" $'0\n[false]'
 expect "certs: a bad --days is refused" "$(run "$O" "$E" certs --days x)" "2"
+expect "list --state/--sort/--limit: a filter nothing matches is empty, limit cuts, a wrong value is refused" \
+  "$(run "$O" "$E" list --json --state failed --limit 0; jq -r 'all(.[]; .phase == "failed")' "$O"; run "$O" "$E" list --json --sort name --limit 1; jq length "$O"; run "$O" "$E" list --state nope)" $'0\ntrue\n0\n1\n2'
 expect "list --platform render: only Render" "$(run "$O" "$E" list --platform render; grep -c '^vercel ' "$O"; grep -c '^render ' "$O")" $'0\n0\n1'
 expect "list --auto and --manual together are the whole list" \
   "$(run "$O" "$E" list --json; tot="$(jq length "$O")"; run "$O" "$E" list --json --auto >/dev/null; au="$(jq length "$O")"; run "$O" "$E" list --json --manual >/dev/null; ma="$(jq length "$O")"; [ "$tot" = "$((au + ma))" ] && echo same)" $'0\nsame'
@@ -601,6 +603,8 @@ expect "metrics: waiting commits per project, in Prometheus text" \
   "$(run "$O" "$E" metrics; grep -c '^deploycenter_waiting_commits{platform="vercel",project="web"} 1$' "$O"; grep -c '^# TYPE deploycenter_failed gauge$' "$O")" $'0\n1\n1'
 expect "metrics --out: the file is written whole" "$(run "$O" "$E" metrics --out "$e2e/metrics.prom"; grep -c '^deploycenter_auto_deploy{' "$e2e/metrics.prom")" $'0\n2'
 expect "metrics: deploycenter_up and the time of the scrape" "$(run "$O" "$E" metrics; grep -c '^deploycenter_up 1$' "$O"; grep -c '^deploycenter_scrape_timestamp_seconds [0-9]' "$O")" $'0\n1\n1'
+expect "metrics: one up line per platform asked, and the last deploy of each project" \
+  "$(run "$O" "$E" metrics; grep -c '^deploycenter_provider_up{platform="vercel"} 1$' "$O"; grep -c '^deploycenter_last_deploy_timestamp_seconds{.*} [0-9]*$' "$O" | grep -qv '^0$' && echo stamped)" $'0\n1\nstamped'
 expect "metrics: an unknown option is refused" "$(run "$O" "$E" metrics --nope; grep -c 'Usage: deploys metrics' "$E")" $'2\n1'
 fresh; rm -f "$e2e/polls"
 expect "watch --and: several at once, each line starts with its project" \
