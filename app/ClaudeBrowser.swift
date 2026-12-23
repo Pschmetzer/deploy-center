@@ -99,22 +99,23 @@ enum WebPolicy {
 }
 
 /// Keeps the visible browser on claude.ai and its sign-in pages; anything else opens in the default browser.
-final class ClaudeBrowserNav: NSObject, WKNavigationDelegate, WKUIDelegate {
+final class ClaudeBrowserNav: WebPanels {
     var finished: ((WKWebView) -> Void)?
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finished?(webView) }
+    override func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finished?(webView) }
     static func allowed(_ u: URL?) -> Bool {
         guard let h = u?.host?.lowercased() else { return true }
         return WebPolicy.under(h, "claude.ai") || WebPolicy.under(h, "anthropic.com")
             || h == "accounts.google.com" || h == "appleid.apple.com" || h.hasSuffix(".cloudflare.com") || h == "challenges.cloudflare.com"
     }
-    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
-        guard action.targetFrame?.isMainFrame ?? true else { return .allow }
-        if Self.allowed(action.request.url) { return .allow }
+    override func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        let pass: WKNavigationActionPolicy = action.shouldPerformDownload ? .download : .allow
+        guard action.targetFrame?.isMainFrame ?? true else { return pass }
+        if Self.allowed(action.request.url) { return pass }
         // Only a click goes on to the default browser: a redirect or a script does not.
         if action.navigationType == .linkActivated, let u = action.request.url { await MainActor.run { SafeLink.open(u) } }
         return .cancel
     }
-    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction,
+    override func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction,
                  windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let u = navigationAction.request.url {
             if Self.allowed(u) { webView.load(URLRequest(url: u)) } else { SafeLink.open(u) }
