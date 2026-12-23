@@ -62,6 +62,7 @@ import AppKit
             switch (args.first ?? "", args.dropFirst().first ?? "") {
             case ("window", _): return Data(#"{"denied":false}"#.utf8)
             case ("vercel", "deploy-json"): throw ToolError(message: "no answer", timedOut: true)
+            case ("vercel", "json"): return Data(#"[{"name":"app","deployable":true}]"#.utf8)
             default: throw ToolError(message: "not in this test")
             }
         }
@@ -72,6 +73,25 @@ import AppKit
         spin { if case .failed = silent.items[.vercel]![0].state { return true } else { return false } }
         expect("start without an answer: the row says so", "\(silent.items[.vercel]![0].state)".hasPrefix("failed("), true)
         expect("start without an answer is not a failed deploy", silent.hasFailedDeploy, false)
+
+        // Promote from the app: the row is busy meanwhile, and the history gets its line.
+        Tool.testRunner = { args in
+            switch (args.first ?? "", args.dropFirst().first ?? "") {
+            case ("vercel", "promote"): try await Task.sleep(nanoseconds: 300_000_000); return Data()
+            case ("vercel", "json"): return Data(#"[{"name":"promo","deployable":true}]"#.utf8)
+            default: throw ToolError(message: "not in this test")
+            }
+        }
+        let up = Store()
+        var staged = Item(id: "promo", name: "promo", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil)
+        staged.staged = "dpl_s"
+        up.items[.vercel] = [staged]
+        up.promote(staged)
+        spin { up.items[.vercel]![0].state.isActive }
+        expect("promote: the row is busy meanwhile", up.items[.vercel]![0].state.isActive, true)
+        spin { up.items[.vercel]![0].state == .idle }
+        Journal.flush()
+        expect("promote: written to the history", Journal.load(limit: 200).contains { $0.name == "promo" && $0.result == "live" && $0.deployId == "dpl_s" }, true)
 
         Tool.testRunner = nil
         Store.pollNanos = nil

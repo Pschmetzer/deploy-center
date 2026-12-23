@@ -1470,7 +1470,7 @@ final class Store: ObservableObject {
     private var rollbackReasons: [String: String] = [:]
     /// Rows whose status could not be read: shown as they are, but neither a failure in the journal nor in the badge.
     private var unknownRuns: Set<String> = []
-    private func set(_ p: Platform, _ id: String, _ s: RunState, countsAsLive: Bool = true, preview: Bool = false, cancelled byPerson: Bool = false, deployedSha: String? = nil) {
+    func set(_ p: Platform, _ id: String, _ s: RunState, countsAsLive: Bool = true, preview: Bool = false, cancelled byPerson: Bool = false, deployedSha: String? = nil) {
         guard let i = items[p]?.firstIndex(where: { $0.id == id }) else {
             // The row is gone (project deleted, platform switched off, list reloaded): the result of a
             // deploy that just ended still goes into the journal and the messages.
@@ -2088,7 +2088,7 @@ final class Store: ObservableObject {
         }
         // `vercel rollback` moves production at once: there is no deploy that could be cancelled.
         if vercelRollbacks.contains(Self.key(item)) {
-            show(Toast(text: L("A Vercel rollback of \(item.name) cannot be cancelled", "Ein Vercel-Rollback von \(item.name) lässt sich nicht abbrechen"), ok: false))
+            show(Toast(text: L("A Vercel rollback or promote of \(item.name) cannot be cancelled", "Ein Vercel-Rollback oder Live-Schalten von \(item.name) lässt sich nicht abbrechen"), ok: false))
             return
         }
         guard let id = itemNow(item)?.deployId else {
@@ -2121,8 +2121,8 @@ final class Store: ObservableObject {
         }
     }
 
-    /// Vercel rollbacks under way (they cannot be cancelled).
-    private var vercelRollbacks: Set<String> = []
+    /// Vercel rollbacks and promotes under way (production moves at once: they cannot be cancelled).
+    var vercelRollbacks: Set<String> = []
     /// Rows (`Store.key`) to cancel once their start has answered.
     private var cancelWhenStarted: Set<String> = []
     private func cancelIfAsked(_ item: Item) {
