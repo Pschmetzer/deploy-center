@@ -925,7 +925,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Dunkelmodus: der orangefarbene Banner „Jeder Push kostet Build-Minuten“ hat im Screenshot gutes Kontrastverhältnis; die graue Zeile „Projekte anhaken, die live gehen …
 - Sprache pro App wählbar, nicht nur vom System.
 - Zeitangaben gemischt: „vor 1 Tag“, „vor 6 Stunden“, „1:05“.
-- (Hinweis und Störungen im Menü, kein Symbol-Punkt) Menüleistensymbol: Zahl der Projekte mit Änderungen, zusätzlich ein Strich/Punkt wenn Auto-Deploy irgendwo noch an ist … [Rest offen: kein Symbol-Punkt]
+- (Hinweis und Störungen im Menü, kein Symbol-Punkt) Menüleistensymbol: Zahl der Projekte mit Änderungen, zusätzlich ein Strich/Punkt wenn Auto-Deploy irgendwo noch an ist … [erledigt: ein Punkt hinter der Zahl, solange Auto-Deploy bei einem sichtbaren Projekt an ist] [dc-task:0152123438]
 - Fenster merkt sich Scroll-Position nach einem Neuladen; heute springt die Liste nach oben, wenn die Reihenfolge sich ändert (Sortierung nach Commits verschiebt Zeilen …
 - Tastatur: ↑/↓ Auswahl, Leertaste anhaken, Return Details (Idee 84 „teilweise“): Fokusring für Zeilen sichtbar machen, VoiceOver-Rotor-Aktionen.
 - Swift-Tests ohne `main.swift`-Trick: ein Swift-Paket mit Testtarget (`swift test`).
