@@ -291,6 +291,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     item.iconPath = p.failed ? new vscode.ThemeIcon("error", new vscode.ThemeColor("errorForeground"))
       : p.building ? new vscode.ThemeIcon("sync~spin")
       : p.waiting ? new vscode.ThemeIcon("clock", new vscode.ThemeColor("charts.yellow"))
+      : p.waitingUnknown ? new vscode.ThemeIcon("question")
       : new vscode.ThemeIcon("check", new vscode.ThemeColor("charts.green"));
     item.contextValue = ["project", p.waiting && "waiting", p.failed && "failed", p.building && "building",
       canPreview(p) && "can-preview", canRollback(p) && "can-rollback", p.building && canCancel(p) && "can-cancel"].filter(Boolean).join(" ");
@@ -360,7 +361,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     if (p.waiting) items.unshift({ label: t("$(rocket) Deploy…"), description: p.building ? alreadyBuilding() : describe(p), id: "deploy" });
     else {
       if (preview) items.push(preview);
-      items.push({ label: t("$(rocket) Deploy again…"), description: p.building ? alreadyBuilding() : t("nothing waiting: rebuilds the newest commit"), id: "deploy" });
+      items.push({ label: t("$(rocket) Deploy again…"), description: p.building ? alreadyBuilding() : p.waitingUnknown ? t("waiting unknown") : t("nothing waiting: rebuilds the newest commit"), id: "deploy" });
     }
     // A running build: stopping it comes first, as it is why the menu was opened; it asks before it stops anything.
     if (p.building && canCancel(p)) items.unshift({ label: t("$(debug-stop) Stop build…"), description: t("the build that is running now"), id: "cancel" });
@@ -754,7 +755,8 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     if (this.state === "loading") await this.refresh();
     const waiting = this.matched ? this.shown.filter((p) => p.waiting) : [];
     if (!waiting.length) {
-      void vscode.window.showInformationMessage(this.matched ? t("Nothing of this repo is waiting.") : t("No project deploys from this folder's repo."));
+      void vscode.window.showInformationMessage(!this.matched ? t("No project deploys from this folder's repo.")
+        : this.shown.some((p) => p.waitingUnknown) ? t("What waits could not be read: {0}", this.warning ?? t("unknown error")) : t("Nothing of this repo is waiting."));
       return;
     }
     // The same lock as a single deploy: what is being started already is left out.

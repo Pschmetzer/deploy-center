@@ -555,3 +555,29 @@ test("deploy this repo without previews: the closed deploy window is still said"
     assert.doesNotMatch(cliCalls(), /^preview$|deploy-json/m);
   } finally { delete process.env.DEPLOYS_FAKE_FREEZE_CLOSED; }
 });
+
+test("changed failed: nothing is called up to date, and deploying the repo does not say nothing waits", async () => {
+  execFileSync("git", ["init", "-q", dir]);
+  execFileSync("git", ["-C", dir, "remote", "add", "origin", "git@github.com:me/site.git"]);
+  vs.workspace.workspaceFolders = [{ uri: { scheme: "file", fsPath: dir } }];
+  process.env.DEPLOYS_FAKE_CHANGED_FAIL = "1";
+  try {
+    const c = await ready();
+    assert.equal(c.status.text, "$(warning) waiting unknown");
+    const item = c.getTreeItem(project(c, "site"));
+    assert.match(String(item.description), /^waiting unknown · /);
+    assert.equal((item.iconPath as { id: string }).id, "question");
+    await c.deployRepo();
+    assert.match(said("info")[0], /^What waits could not be read: .*timeout/);
+  } finally { delete process.env.DEPLOYS_FAKE_CHANGED_FAIL; }
+});
+
+test("changed partly failed: what it listed waits, the rest is unknown", async () => {
+  process.env.DEPLOYS_FAKE_PARTIAL = "1";
+  try {
+    const c = await ready();
+    assert.match(c.status.text, /3 waiting.*waiting unknown/);
+    assert.match(String(c.getTreeItem(project(c, "site")).description), /^waiting unknown/);
+    assert.doesNotMatch(String(c.getTreeItem(project(c, "blog")).description), /unknown/);
+  } finally { delete process.env.DEPLOYS_FAKE_PARTIAL; }
+});
