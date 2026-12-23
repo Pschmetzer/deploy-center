@@ -19,6 +19,13 @@ func suite_pr_inbox() {
     expect("pr-inbox: more than a page", r?.cut == true, true)
     expect("pr-inbox: not an answer", PRInboxReport.parse(Data("{}".utf8), since: { _ in since }) == nil, true)
 
+    let rows = [PRsReport.Row(repo: "acme/shop", pr: 3, title: "T3", url: "https://github.com/acme/shop/pull/3", state: "conflict", why: nil, key: nil),
+                PRsReport.Row(repo: "acme/shop", pr: 9, title: "T9", url: "https://github.com/acme/shop/pull/9", state: "changes", why: nil, key: nil),
+                PRsReport.Row(repo: "acme/shop", pr: 8, title: "T8", url: "https://github.com/acme/shop/pull/8", state: "ready", why: nil, key: nil)]
+    let all = PRInboxReport.merged(r?.items ?? [], rows)
+    expect("pr-inbox: your own from deploys prs join", all.map(\.number), [1, 2, 3, 9])
+    expect("pr-inbox: reasons unite", all.first { $0.number == 3 }?.reasons ?? [], [PRInboxItem.Reason.comments(1), .conflicts])
+
     let d = UserDefaults(suiteName: "pr-inbox-test")!
     d.removePersistentDomain(forName: "pr-inbox-test")
     let first = PRInboxSeen.since("a", defaults: d)

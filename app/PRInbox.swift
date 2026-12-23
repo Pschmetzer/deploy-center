@@ -86,6 +86,27 @@ struct PRInboxReport: Equatable {
                              cut: p.asked.issueCount > 50 || p.involved.issueCount > 50)
     }
 
+    /// Adds what `deploys prs` knows about your own pull requests: it lists all of them, so one that has sat in conflict
+    /// too long for the search's first page still shows. Pure.
+    static func merged(_ items: [PRInboxItem], _ rows: [PRsReport.Row]) -> [PRInboxItem] {
+        var out = items
+        for row in rows {
+            let reason: PRInboxItem.Reason
+            switch row.state {
+            case "changes": reason = .changes
+            case "conflict": reason = .conflicts
+            default: continue
+            }
+            guard let link = row.url, let url = URL(string: link), url.scheme == "https" else { continue }
+            if let n = out.firstIndex(where: { $0.id == link }) {
+                if !out[n].reasons.contains(reason) { out[n].reasons.append(reason) }
+            } else {
+                out.append(PRInboxItem(repo: row.repo, number: row.pr, title: row.title ?? "", author: "", url: url, reasons: [reason]))
+            }
+        }
+        return out
+    }
+
     static func text(_ r: PRInboxItem.Reason) -> String {
         switch r {
         case .review: return L("your review is asked", "dein Review ist angefragt")
@@ -112,6 +133,7 @@ enum PRInboxSeen {
 }
 
 struct PRInboxView: View {
+    @ObservedObject private var prs = PRsWatch.shared
     @State private var report: PRInboxReport?
     @State private var readAt = Date()
     @State private var loading = false
@@ -131,10 +153,11 @@ struct PRInboxView: View {
                     .foregroundStyle(.red)
             }
             if let r = report {
-                if r.items.isEmpty {
+                let items = PRInboxReport.merged(r.items, prs.report?.prs ?? [])
+                if items.isEmpty {
                     Text(L("Nothing waits for you.", "Nichts wartet auf dich.")).foregroundStyle(.secondary)
                 }
-                List(r.items) { row($0) }
+                List(items) { row($0) }
                 if r.cut {
                     Text(L("Only the 50 most recently updated were read per search.", "Je Suche wurden nur die 50 zuletzt geänderten gelesen."))
                         .font(.caption).foregroundStyle(.secondary)
@@ -152,7 +175,7 @@ struct PRInboxView: View {
         return HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Demo.mask(i.title)).lineLimit(2)
-                Text(([name, Demo.mask(i.author)] + i.reasons.map(PRInboxReport.text)).joined(separator: " · "))
+                Text(([name, Demo.mask(i.author)].filter { !$0.isEmpty } + i.reasons.map(PRInboxReport.text)).joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary)
             }
             .accessibilityElement(children: .combine)
@@ -180,6 +203,7 @@ struct PRInboxView: View {
     private func load() async {
         guard !loading else { return }
         loading = true; defer { loading = false }
+        if prs.pollable { Task { await prs.refresh() } }
         let at = Date()
         _ = PRInboxSeen.since("")   // the first opening counts, also with nothing open yet
         let r = await Tool.exec("/usr/bin/env", ["gh", "api", "graphql", "-f", "query=" + PRInboxReport.query], timeout: 60)

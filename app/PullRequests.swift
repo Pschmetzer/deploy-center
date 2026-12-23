@@ -45,6 +45,8 @@ struct PRsReport: Decodable, Equatable {
     var deadChecks: [DeadCheck]? = nil
     let settings: Settings?; let schedule: Bool?; let summary: Summary?
     let conflicts: [Row]?; let events: [Event]?; let errors: [Failure]?
+    /// Every open pull request of yours, with its state.
+    var prs: [Row]? = nil
 }
 
 /// Pure: the notifications not yet sent. One per repo#pr:headOid for a conflict, one per event (merged, failed).
