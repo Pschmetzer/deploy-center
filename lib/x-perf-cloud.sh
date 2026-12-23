@@ -49,7 +49,8 @@ perfcloud_json() {  # perfcloud_json <now> <days>
     open="$(jq -c --argjson f "$(lsess_files)" '($f | map({key: (.pid | tostring), value: .sessionId}) | from_entries) as $id | [.sessions[] | {id: ($id[.pid | tostring] // ""), title, folder, fit}]' <<<"$fit")" || open='[]'
   fi
   [ "$builds" != null ] || builds='[]'
-  perfcloud_from "$1" "$2" "${asked:-{\}}" "${usage:-[]}" "${runs:-[]}" "${builds:-[]}" "$(perfstore_lines "$PERF_DIR/hourly.jsonl")" "$(perf_conf | jq -c '(.energy // {}).pricePerKWh | numbers // null')" "${open:-[]}"
+  [ -n "$asked" ] || asked='{}'
+  perfcloud_from "$1" "$2" "$asked" "${usage:-[]}" "${runs:-[]}" "${builds:-[]}" "$(perfstore_lines "$PERF_DIR/hourly.jsonl")" "$(perf_conf | jq -c '(.energy // {}).pricePerKWh | numbers // null')" "${open:-[]}"
 }
 
 perfcloud_main() {

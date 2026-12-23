@@ -2,3 +2,4 @@
 - `deploys perf battery` shows charge cycles and capacity by week, and a warning tells when the battery drains although the Mac is on mains.
 - `deploys perf stacks` shows the memory of each Docker stack over time next to what Docker's virtual machine takes, open simulators, and how often the shared build cache had the answer.
 - `deploys perf cloud` shows what sessions moved to the cloud took off this Mac (estimate), build times here and at the host, the power in kWh with your price, and which open sessions would free the CPU most.
+- Fixed: with the bash of macOS, the level of the first minute, `deploys perf selftest` and the warnings could fail when their saved state was still empty.

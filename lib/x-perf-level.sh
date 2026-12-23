@@ -14,7 +14,8 @@
 # perflevel_apply <status JSON> <level.json or {}> [view]: the status with the shown level. view: not a reading of the agent, so it
 # never counts as the second one. Pure.
 perflevel_apply() {
-  jq -c --argjson p "${2:-{\}}" --arg v "${3:-}" '
+  local p="${2:-}"; [ -n "$p" ] || p='{}'
+  jq -c --argjson p "$p" --arg v "${3:-}" '
     def n: {green: 0, yellow: 1, red: 2}[. // ""] // null;
     .level as $raw | .reasons as $why | ($raw | n) as $r | ($p.level | n) as $s | ($p.raw | n) as $b
     | ($r == null or $s == null or $b == null or (($p.t | type) != "number") or .time - $p.t > 180 or .time < $p.t) as $fresh
@@ -69,7 +70,8 @@ perfself_main() {
   [ -n "$top" ] || { echo "perf selftest: top gave nothing to compare with" >&2; return 1; }
   # epoch level freepct memMB ncpu load1 load5 load15 swapTotalMB swapUsedMB swapouts pagesize
   ours="$(awk '{ printf "{\"load\":%s,\"mem\":%s,\"so\":%s}", $6, $4, $11 }' <<<"$raw")"
-  out="$(jq -nc --argjson o "$ours" --argjson s "${sense:-{\}}" --argjson t "$top" --argjson now "$now" --slurpfile st <(cat "$PERF_DIR/status.json" 2>/dev/null) --slurpfile h <(tail -n 1 "$PERF_DIR/history.jsonl" 2>/dev/null) '
+  [ -n "$sense" ] || sense='{}'
+  out="$(jq -nc --argjson o "$ours" --argjson s "$sense" --argjson t "$top" --argjson now "$now" --slurpfile st <(cat "$PERF_DIR/status.json" 2>/dev/null) --slurpfile h <(tail -n 1 "$PERF_DIR/history.jsonl" 2>/dev/null) '
     def row($k; $n; $unit; $a; $b; $tol): {key: $k, name: $n, unit: $unit, ours: $a, top: $b, allowed: ($tol * 100 | round / 100),
       ok: (if $a == null or $b == null then null else (($a - $b | fabs) <= $tol) end)};
     def part($b; $p; $min): [($b // 0) * $p, $min] | max;

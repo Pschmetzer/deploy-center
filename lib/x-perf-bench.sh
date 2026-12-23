@@ -70,8 +70,9 @@ perfbench_once() {
   score="$(perfbench_score <<<"$raw")" || { echo "perf bench: the load did not run to its end." >&2; return 1; }
   last="$(tail -n 1 "$PERF_DIR/history.jsonl" 2>/dev/null | jq -c --argjson n "$now" 'select((.t | type) == "number" and .t > $n - 300)' 2>/dev/null)" || last=""
   th="$(tail -n 5 "$PERF_DIR/thermal.jsonl" 2>/dev/null | jq -cRn --argjson n "$now" '[inputs | fromjson? | select((.t | type) == "number" and .t > $n - 300 and .t <= $n)] | last // {}' 2>/dev/null)" || th=""
-  pad="${2:-}"; [ -n "$pad" ] || pad="$(jq -r '.pad | if type == "boolean" then . else null end' <<<"${th:-{\}}")"
-  line="$(jq -nc --argjson t "$now" --argjson s "$score" --argjson snap "$snap" --argjson h "${last:-{\}}" --argjson th "${th:-{\}}" --argjson pad "$pad" --arg by "$1" \
+  [ -n "$th" ] || th='{}'; [ -n "$last" ] || last='{}'
+  pad="${2:-}"; [ -n "$pad" ] || pad="$(jq -r '.pad | if type == "boolean" then . else null end' <<<"$th")"
+  line="$(jq -nc --argjson t "$now" --argjson s "$score" --argjson snap "$snap" --argjson h "$last" --argjson th "$th" --argjson pad "$pad" --arg by "$1" \
     --arg os "$(perf_src swvers sw_vers -productVersion)" '{t: $t, n: 1} + $s + {cores: $snap.load.cores, lpc: $snap.load.perCore, ac: $h.ac, lim: $h.lim, os: (if $os == "" then null else $os end), pad: $pad, tc0: ($th.c // null), by: $by}')"
   perfstore_put bench.jsonl "[$line]" 500 3650
   printf '%s\n' "$line"
