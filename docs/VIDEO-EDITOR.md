@@ -116,11 +116,12 @@ Save writes the same file. Fields the editor does not know stay.
 
 | In the file | What |
 | --- | --- |
-| `cuts` | The clips: source, in, out, speed, layer, volume, fades, transitions, `transform` |
+| `cuts` | The clips: source, in, out, speed, layer, transitions, `transform` |
 | `audio` or `music`, `audio.narration` | Music and narration |
-| `subtitles` | The subtitle lines and whether they are in the picture |
+| `metadata.subtitles` | The subtitle lines, their style and whether they are in the picture |
 | `metadata.resolution`, `metadata.fps` | Format and frame rate |
-| `metadata.look` | Per clip id what OpenMontage's schema has no field for: colour, background, face following, end of a slow zoom, noise removal |
+| `metadata.look` | Per clip id what OpenMontage's schema has no field for: volume, fades, colour, background, face following, end of a slow zoom, noise removal |
+| `metadata.voice_level_db` | The level clip sound is brought to |
 | `metadata.markers` | Markers |
 | `metadata.clips_set_aside` | Clips set aside; they are not in `cuts`, so no renderer plays them |
 

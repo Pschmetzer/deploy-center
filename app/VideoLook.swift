@@ -1,9 +1,9 @@
 // Deploy Center — how the video editor's (VideoEditor.swift) clips look: where a picture sits in the frame.
 // The model and its sums are here, the drawing in VideoLookRender.swift, the views in VideoLookView.swift.
 //
-// The cut file is checked against OpenMontage's schema, which allows no new keys in a cut: what it has a field for
-// goes into `transform`, the rest into `metadata.look` by the cut's id (while open it lies in the cut as `look`,
-// so it goes along with split, duplicate and copy).
+// The cut file is checked against OpenMontage's schema, which allows no new keys in a cut, in `subtitles` or in
+// `audio`: what it has a field for goes into `transform`, the rest into `metadata` (LookStore). While open, a cut's
+// picture settings (as `look`) and sound lie in the cut, so they go along with split, duplicate and copy.
 
 import Foundation
 import CoreGraphics
@@ -182,18 +182,41 @@ extension VideoCut {
     }
 }
 
-/// Moves `look` between the cuts in memory and `metadata.look` in the file.
+/// Moves what the schema has no field for between its place while open and `metadata` in the file: a cut's `look`
+/// and sound to `metadata.look` by the cut's id, the subtitle lines and how they show to `metadata.subtitles`, the
+/// voice level to `metadata.voice_level_db`. A file that still has them in place reads the same.
 enum LookStore {
+    private static let sound = ["volume", "volume_unmuted", "fade_in_seconds", "fade_out_seconds"]
+    private static let speech = ["lines", "look", "burn", "original"]
+
     static func unpack(_ doc: inout [String: Any]) -> [VideoCut] {
         var meta = doc["metadata"] as? [String: Any]
         var kept = meta?["look"] as? [String: Any] ?? [:]
         let cuts = (doc["cuts"] as? [[String: Any]] ?? []).map { raw -> VideoCut in
             var c = VideoCut(raw: raw)
-            if let l = kept[c.id] as? [String: Any] { c.extra = l }
+            if var l = kept[c.id] as? [String: Any] {
+                // A value in the cut itself counts: someone wrote it there.
+                for k in sound { if let v = l.removeValue(forKey: k), c.raw[k] == nil { c.raw[k] = v } }
+                if !l.isEmpty { c.extra = l }
+            }
             return c
         }
         for c in cuts { kept[c.id] = nil }
         if meta?["look"] != nil { meta?["look"] = kept.isEmpty ? nil : kept; doc["metadata"] = meta }
+        guard var m = meta else { return cuts }
+        if var ours = m["subtitles"] as? [String: Any], speech.contains(where: { ours[$0] != nil }) {
+            var here = doc["subtitles"] as? [String: Any] ?? [:]
+            if let other = doc["subtitles"], !(other is [String: Any]) { here["original"] = other }
+            for k in speech { if let v = ours.removeValue(forKey: k), here[k] == nil { here[k] = v } }
+            doc["subtitles"] = here
+            m["subtitles"] = ours.isEmpty ? nil : ours
+        }
+        if let db = m.removeValue(forKey: "voice_level_db") {
+            var audio = doc["audio"] as? [String: Any] ?? [:]
+            if audio["voice_level_db"] == nil { audio["voice_level_db"] = db }
+            doc["audio"] = audio
+        }
+        doc["metadata"] = m
         return cuts
     }
     static func pack(_ cuts: [VideoCut], into doc: inout [String: Any]) {
@@ -201,13 +224,37 @@ enum LookStore {
         var all = meta["look"] as? [String: Any] ?? [:]
         // Also the cuts of the last Save: one deleted since leaves nothing behind.
         for id in (doc["cuts"] as? [[String: Any]] ?? []).compactMap({ $0["id"] as? String }) + cuts.map(\.id) { all[id] = nil }
-        for c in cuts where !c.extra.isEmpty { all[c.id] = c.extra }
-        if meta["look"] != nil || !all.isEmpty {
-            meta["look"] = all.isEmpty ? nil : all
-            doc["metadata"] = meta.isEmpty ? nil : meta
+        let named = Dictionary(cuts.map { ($0.id, 1) }, uniquingKeysWith: +)
+        doc["cuts"] = cuts.map { c -> [String: Any] in
+            var raw = c.raw, entry = c.extra
+            raw["look"] = nil
+            // Sound is found again by the id, so a clip without one of its own keeps it where it is.
+            if !c.id.isEmpty, named[c.id] == 1 { for k in sound { if let v = raw.removeValue(forKey: k) { entry[k] = v } } }
+            if !entry.isEmpty { all[c.id] = entry }
+            return raw
         }
-        doc["cuts"] = cuts.map { c in var raw = c.raw; raw["look"] = nil; return raw }
+        meta["look"] = all.isEmpty ? nil : all
+        if var here = doc["subtitles"] as? [String: Any], speech.contains(where: { here[$0] != nil }) {
+            var ours = meta["subtitles"] as? [String: Any] ?? [:]
+            for k in speech { if let v = here.removeValue(forKey: k) { ours[k] = v } }
+            meta["subtitles"] = ours
+            doc["subtitles"] = here.isEmpty ? nil : here
+        }
+        if var audio = doc["audio"] as? [String: Any], let db = audio.removeValue(forKey: "voice_level_db") {
+            meta["voice_level_db"] = db
+            doc["audio"] = audio.isEmpty ? nil : audio
+        }
+        if !meta.isEmpty || doc["metadata"] != nil { doc["metadata"] = meta.isEmpty ? nil : meta }
     }
+    /// A cut file as the editor holds it, whichever of the two layouts it has.
+    static func open(_ o: [String: Any]) -> [String: Any] {
+        var doc = o
+        let cuts = unpack(&doc)
+        if o["cuts"] != nil { doc["cuts"] = cuts.map(\.raw) }
+        if (doc["metadata"] as? [String: Any])?.isEmpty == true { doc["metadata"] = nil }
+        return doc
+    }
+    static func same(_ a: [String: Any], _ b: [String: Any]) -> Bool { NSDictionary(dictionary: open(a)).isEqual(to: open(b)) }
 }
 
 extension LookMath {

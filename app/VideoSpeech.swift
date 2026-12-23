@@ -157,7 +157,7 @@ extension VideoProject {
 }
 
 extension VideoProject {
-    /// The level the clips' sound is brought to, `audio.voice_level_db`; nil leaves it as recorded.
+    /// The level the clips' sound is brought to (in the file `metadata.voice_level_db`); nil leaves it as recorded.
     var voiceLevel: Double? {
         get { ((doc["audio"] as? [String: Any])?["voice_level_db"] as? NSNumber)?.doubleValue }
         set {

@@ -120,11 +120,12 @@ Sichern schreibt dieselbe Datei. Felder, die der Editor nicht kennt, bleiben.
 
 | In der Datei | Was |
 | --- | --- |
-| `cuts` | Die Clips: Quelle, Ein, Aus, Tempo, Ebene, Lautstärke, Blenden, Übergänge, `transform` |
+| `cuts` | Die Clips: Quelle, Ein, Aus, Tempo, Ebene, Übergänge, `transform` |
 | `audio` oder `music`, `audio.narration` | Musik und Sprecher |
-| `subtitles` | Die Untertitelzeilen und ob sie im Bild sind |
+| `metadata.subtitles` | Die Untertitelzeilen, ihr Stil und ob sie im Bild sind |
 | `metadata.resolution`, `metadata.fps` | Format und Bildrate |
-| `metadata.look` | Je Clip-ID, wofür das Schema von OpenMontage kein Feld hat: Farbe, Hintergrund, Gesicht folgen, Ende eines langsamen Zooms, Geräusche entfernen |
+| `metadata.look` | Je Clip-ID, wofür das Schema von OpenMontage kein Feld hat: Lautstärke, Blenden, Farbe, Hintergrund, Gesicht folgen, Ende eines langsamen Zooms, Geräusche entfernen |
+| `metadata.voice_level_db` | Auf diesen Pegel wird der Clip-Ton gebracht |
 | `metadata.markers` | Marker |
 | `metadata.clips_set_aside` | Beiseitegelegte Clips; sie stehen nicht in `cuts`, also spielt sie kein Renderer |
 

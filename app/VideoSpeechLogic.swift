@@ -13,7 +13,7 @@ struct SpeechWord {
     var end: Double { get { SpeechText.number(raw["out"]) } set { raw["out"] = SpeechText.rounded(newValue) } }
 }
 
-/// One subtitle as the JSON keeps it under `subtitles.lines`; fields this app does not know stay.
+/// One subtitle as the JSON keeps it under `metadata.subtitles.lines`; fields this app does not know stay.
 struct SpeechLine {
     var raw: [String: Any]
     init(raw: [String: Any]) { self.raw = raw }
