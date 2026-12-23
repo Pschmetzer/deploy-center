@@ -13,7 +13,7 @@ single_plan() {
     "idle-archive "*) [ -z "$yes" ] || echo "900 idle-archive" ;;
     "cloud-move "*)   [ -z "$yes" ] || echo "900 cloud-move" ;;
     "opus-saver "*)   [ -z "$yes" ] || echo "900 opus-saver" ;;
-    "perf tick")      echo "900 perf-tick" ;;
+    "perf tick")      if [ "${3:-}" = --upkeep ]; then echo "3600 perf-upkeep"; else echo "900 perf-tick"; fi ;;
     "disk --refresh")  [ $# -ne 2 ] || echo "3600 disk-refresh" ;;  # the perf tick's daily report: it can outlast its 10 minutes
     "dispatch tick")  echo "900 dispatch" ;;
     "tasks tick")     echo "3600 tasks" ;;
