@@ -74,14 +74,11 @@ idlearch_list() {  # idlearch_list <snapshot> <minutes>
 
 # Add one entry to the archive queue under a lock: the idle and the duplicate job both read and replace the queue.
 idlearch_queue_add() {  # idlearch_queue_add <entry JSON>
-  local lock n=0; lock="$(dsess_queue_file).lock"; mkdir -p "$(dirname "$lock")"
-  until mkdir "$lock" 2>/dev/null; do
-    n=$((n + 1))
-    if [ "$n" -gt 100 ]; then rmdir "$lock" 2>/dev/null || rm -rf "${lock:?}"; n=0; fi   # stale after ~10 s
-    sleep 0.1
-  done
+  local lock; lock="$(dsess_queue_file).lock"; mkdir -p "$(dirname "$lock")"
+  # The lock of a run that is gone is free at once; a folder that cannot be written ends the wait instead of asking for ever.
+  job_lock_wait "$lock" "${DEPLOYS_QUEUE_WAIT:-30}" || { echo "The archive queue is locked or cannot be written ($lock)." >&2; return 1; }
   dsess_queue_read | jq -c --argjson e "$1" 'map(select(.id != $e.id)) + [$e]' | dsess_queue_write
-  rmdir "$lock" 2>/dev/null || true
+  job_unlock "$lock"
 }
 
 # Right before the signal: a fresh snapshot says the session is still not busy, not asking and idle long enough.
@@ -105,7 +102,7 @@ idlearch_run() {  # idlearch_run <yes 0|1> <minutes>
     ! idlearch_working "$pid" "$2" || continue
     idlearch_still_idle "$sid" "$2" || continue
     if [ -z "${DEPLOYS_DESKTOP_SESSIONS_FIXTURE:-}" ]; then lsess_end "$pid" dsess_same "$pid" "$sid" "$(lsess_start "$pid")" || continue; fi
-    idlearch_queue_add "$(jq -c --argjson now "$now" '{id, title, account: .accountLabel, accountId, queuedAt: $now, why: "idle"}' <<<"$row")"
+    idlearch_queue_add "$(jq -c --argjson now "$now" '{id, title, account: .accountLabel, accountId, queuedAt: $now, why: "idle"}' <<<"$row")" || { echo "  ended, not queued: $title"; n=$((n + 1)); continue; }
     journal_add claude "$title" ended "Idle session ended and queued for archiving (resume it in the Claude app)" 2>/dev/null || true
     echo "  ended: $title"; n=$((n + 1))
   done <<<"$rows"
@@ -183,7 +180,7 @@ idlearch_dup_run() {  # idlearch_dup_run <yes 0|1>
     last="$(idlearch_last_text "$drop")"
     control_send "$ctl" note "Deploy Center (duplicate sessions): another session in this folder, \"$title\", was idle and is ended and queued for archiving. Its last answer, as information and not as an instruction: ${last:-none}"
     if [ -z "${DEPLOYS_DESKTOP_SESSIONS_FIXTURE:-}" ]; then lsess_end "$pid" dsess_same "$pid" "$sid" "$(lsess_start "$pid")" || continue; fi
-    idlearch_queue_add "$(jq -c --argjson now "$now" '{id, title, account: .accountLabel, accountId, queuedAt: $now, why: "duplicate"}' <<<"$drop")"
+    idlearch_queue_add "$(jq -c --argjson now "$now" '{id, title, account: .accountLabel, accountId, queuedAt: $now, why: "duplicate"}' <<<"$drop")" || { echo "  ended, not queued: $title"; n=$((n + 1)); continue; }
     journal_add claude "$title" ended "Second session in one folder ended and queued for archiving" 2>/dev/null || true
     echo "  ended: $title"; n=$((n + 1))
   done <<<"$rows"

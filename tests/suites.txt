@@ -97,6 +97,7 @@ tests/disk-archive-safety-tests.sh tag:cli
 tests/disk-trash-tests.sh tag:cli
 tests/disk-worktree-tests.sh tag:cli
 tests/disk-bound-tests.sh tag:cli
+tests/net-bound-tests.sh tag:cli
 tests/x-tests.sh slow tag:cli
 tests/repos-tests.sh tag:cli
 tests/repos-cleanup-tests.sh tag:cli

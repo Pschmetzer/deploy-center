@@ -869,7 +869,11 @@ Beispiele für Skripte: [deploys in Skripten benutzen: Exit-Codes und JSON](http
 | `DEPLOYS_MCP_ALLOW_DEPLOY`, `DEPLOYS_MCP_ALLOW_PROJECTS` | Der MCP-Server (`integrations/mcp`), nicht die CLI: was ein Agent deployen darf (siehe seine README). `deploys mcp-policy` engt es für jeden Client ein |
 | `DEPLOYS_DISK_FIND_SECS` | Sekunden, die die Disk-Befehle für die Prüfung eines Ordners haben (Standard 20): ein Ordner, der nicht rechtzeitig beurteilt werden kann, gilt als in Benutzung und wird nicht gelöscht |
 | `DEPLOYS_DISK_DU_SECS`, `DEPLOYS_DISK_LSOF_SECS` | Sekunden, die die Disk-Befehle für eine Größe (60) und für die Liste der offenen Dateien (30) haben: eine nicht rechtzeitig gemessene Größe steht als unbekannt da (`?`; im JSON `"kb": 0` mit `"sizeUnknown": true`), und ohne die Liste der offenen Dateien wird nichts gelöscht, was sie braucht |
-| `DEPLOYS_BG_MAX_SECS` | Sekunden, die ein Lauf im Hintergrund dauern darf (Standard 21600, 6 Stunden): danach werden er und alles, was er gestartet hat, beendet |
+| `DEPLOYS_BG_MAX_SECS` | Sekunden, die ein Lauf im Hintergrund dauern darf (Standard 21600, 6 Stunden; geplante Jobs und `codex fix-all` 43200): danach werden er und alles, was er gestartet hat, beendet |
+| `DEPLOYS_GIT_NET_SECS` | Sekunden, die ein `git fetch`, `push` oder `ls-remote` in `prs`, `repos`, `scan`, `autofix` und ähnlichen dauern darf (Standard 900; `0` kein Limit) |
+| `DEPLOYS_GIT_CLONE_SECS` | dasselbe für einen Clone (Standard 14400, 4 Stunden) |
+| `DEPLOYS_CODEX_WAIT` | Sekunden, die `codex fix-all` auf einen laufenden Bug-Scan wartet (Standard 7200) |
+| `DEPLOYS_QUEUE_WAIT` | Sekunden, die eine beendete Sitzung auf ihren Platz in der Archiv-Warteschlange wartet (Standard 30) |
 | `DEPLOYS_GIT_FETCH_SECS` | Sekunden, die `deploys clean` auf ein `git fetch` wartet (Standard 120) |
 | `DEPLOYS_PERF_CACHE_SECS` | Sekunden, die `perf status --json` seine letzte Antwort wiederverwendet (Standard 5, 0 in Testläufen; 0 schaltet den Zwischenspeicher ab) |
 | `DEPLOYS_CHROME_DIR` | der Chrome-Ordner, aus dem `deploys logins` Namen und Ablaufzeiten der Cookies liest (Standard `~/Library/Application Support/Google/Chrome`). |
@@ -973,7 +977,7 @@ Beispiele für Skripte: [deploys in Skripten benutzen: Exit-Codes und JSON](http
 | `DEPLOYS_SAVINGS_TTL` | Sekunden, die `simulate` und `ledger` die gelesenen Pushes und Builds wiederverwenden (Standard 3600, `0` liest neu) |
 | `DEPLOYS_TIMEOUT` | der ältere Name von `DEPLOYS_CLI_TIMEOUT`, benutzt, wo dieser nicht gesetzt ist |
 | `DEPLOYS_LOG_MAX_BYTES` | Größe, ab der ein Job-Log in `.1` umbenannt wird (Standard 1 MB); Läufe von launchd rotieren selbst, andere mit `DEPLOYS_LOG_ROTATE=1` |
-| `DEPLOYS_CLI_TIMEOUT` | Sekunden, die ein `gh api`- oder `vercel api`-Aufruf dauern darf (Standard 90; `0` kein Limit; `glab api` folgt `DEPLOYS_GITLAB_TIMEOUT`). Die Vercel-CLI fragt zuerst `DEPLOYS_VERCEL_TIMEOUT` (Standard 60), dann diesen |
+| `DEPLOYS_CLI_TIMEOUT` | Sekunden, die ein `gh api`- oder `vercel api`-Aufruf dauern darf (Standard 90; `0` kein Limit; dreimal so lang für `gh pr create`, `merge` und ähnliche; `glab api` folgt `DEPLOYS_GITLAB_TIMEOUT`). Die Vercel-CLI fragt zuerst `DEPLOYS_VERCEL_TIMEOUT` (Standard 60), dann diesen |
 | `DEPLOYS_PROVIDER_TIMEOUT` | Sekunden, die ein Anbieter zum Auflisten seiner Projekte für `changed`, `plan` und die App brauchen darf (Standard 600; `0` kein Limit); danach wird er als nicht lesbar genannt, und die anderen zählen trotzdem |
 | `DEPLOYS_CONFIRM_TIMEOUT` | Sekunden, die die Frage vor einer Live-Änderung im Terminal auf eine Antwort wartet (Standard: kein Limit); danach ist die Antwort „nein“, und nichts wird geändert |
 | `DEPLOYS_JOURNAL_STRICT` | `1`: Lässt sich eine Zeile nicht in den Verlauf schreiben (volle Platte, schreibgeschützte Datei), bricht der Befehl mit einem Fehler ab statt mit einer Warnung, für Setups, die ein lückenloses Protokoll brauchen |

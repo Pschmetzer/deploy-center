@@ -7,6 +7,8 @@
 # the person with the reason (autofix's "needs you" line). The database address comes from `vercel env pull` into a
 # private temporary folder that is deleted on every way out; it is never printed, logged or put on a command line.
 # Sourced by deploys (autofix_run); uses gh, git, vercel, npx, jq, vercel_call, af_deploy, af_notify and journal_add.
+# shellcheck source=lib/netbound.sh
+declare -F git_net >/dev/null || . "${BASH_SOURCE[0]%/*}/netbound.sh"   # git with a time limit for fetch, push, clone
 
 PRISMA_HEAL_STATE="$CONFIG_DIR/prisma-heal.json"
 
@@ -70,7 +72,7 @@ prisma_heal() {
     unset DATABASE_URL DIRECT_URL SHADOW_DATABASE_URL POSTGRES_URL POSTGRES_PRISMA_URL POSTGRES_URL_NON_POOLING POSTGRES_URL_NO_SSL POSTGRES_HOST POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DATABASE PRISMA_DATABASE_URL
     git init -q "$tmp/w" || exit 4
     cd "$tmp/w" || exit 4
-    git -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch -q --depth 1 --filter=blob:none "https://github.com/$repo" "$sha" || exit 4
+    git_net -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch -q --depth 1 --filter=blob:none "https://github.com/$repo" "$sha" || exit 4
     git checkout -q FETCH_HEAD -- "$dir" "$pk/package.json" || exit 4
     git checkout -q FETCH_HEAD -- "$pk/prisma.config.ts" 2>/dev/null || true
     cd "$pk" || exit 4
