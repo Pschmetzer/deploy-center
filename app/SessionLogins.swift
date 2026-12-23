@@ -269,7 +269,7 @@ struct SessionAskForm: View {
                 .fixedSize(horizontal: false, vertical: true)
             Text(verbatim: ask.host).font(.title3.monospaced()).textSelection(.enabled)
             if !ask.account.isEmpty { Text(L("Account: ", "Konto: ") + Demo.mask(ask.account)).font(.body.bold()).textSelection(.enabled) }
-            Text(L("Session (its own words, not checked): ", "Session (eigene Angabe, nicht geprüft): ") + ask.session).font(.callout)
+            Text(L("Session (its own words, not checked): ", "Session (eigene Angabe, nicht geprüft): ") + ask.session).font(.callout).fixedSize(horizontal: false, vertical: true)
             Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if ask.logins.count > 1 {
                 Picker(L("Login", "Zugang"), selection: $login) { ForEach(ask.logins) { Text(Demo.mask($0.user)).tag(Optional($0)) } }
@@ -278,6 +278,7 @@ struct SessionAskForm: View {
                 TextField(L("User name or email (empty: the site asks for a password alone)", "Benutzername oder E-Mail (leer: die Seite fragt nur nach einem Passwort)"), text: $user).textFieldStyle(.roundedBorder)
                 SecureField(L("Password", "Passwort"), text: $password).textFieldStyle(.roundedBorder)
                 Toggle(L("Sign in here by itself from now on; sessions may work here without asking", "Hier künftig selbst anmelden; Sessions dürfen hier ohne Rückfrage arbeiten"), isOn: $automatic)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if let error { Text(error).font(.callout).foregroundStyle(Color.warningText) }
             HStack {

@@ -25,7 +25,8 @@ xclaude_app() {  # is the Mac app running?
 
 xclaude_pid() {  # the running app, to notice a restart
   if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_CLAUDE_BROWSER_NOAPP:-}" ]; then cat "$(xclaude_dir)/pid" 2>/dev/null || true; return 0; fi
-  pgrep -x DeployCenter 2>/dev/null | head -1 || true
+  # By its whole path: the iPhone app in a simulator has the same process name.
+  pgrep -f '^/.*/Deploy Center\.app/Contents/MacOS/DeployCenter$' 2>/dev/null | head -1 || true
 }
 
 # Hands a request to the app and waits for its answer, which goes to XCLAUDE_OUT. Not for $( ): the trap below has to work.
