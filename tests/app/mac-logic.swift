@@ -43,6 +43,10 @@ import AppKit
     expect("site: 404 odd, no rollback", Store.siteVerdict(code: 404, networkUp: true), Store.SiteVerdict.odd)
     expect("site: no answer, network up: broken", Store.siteVerdict(code: nil, networkUp: true), Store.SiteVerdict.broken)
     expect("site: no answer, Mac offline: never a rollback", Store.siteVerdict(code: nil, networkUp: false), Store.SiteVerdict.unreachable)
+    for c in [URLError.Code.timedOut, .cannotFindHost, .cannotConnectToHost, .networkConnectionLost] {
+        expect("probe: \(c.rawValue) means this Mac is offline", Store.probeSaysOffline(URLError(c)), true)
+    }
+    expect("probe: a TLS error does not", Store.probeSaysOffline(URLError(.secureConnectionFailed)), false)
 
     // LOG-022: a health path with a query.
     expect("health path keeps its query", Store.cleanPath("/health?check=1") ?? "nil", "/health?check=1")
