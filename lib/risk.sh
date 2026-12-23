@@ -57,7 +57,7 @@ RISK_DEF='def re_mig: "(^|/)(migrations?|migrate|prisma|drizzle|alembic|flyway|l
   | ((.base_commit.sha // "") as $live | if $live == "" then [] else
       [(.commits // [])[] | select((.commit.message // "") | test("This reverts commit " + $live[0:7])) | .sha[0:7]] end) as $revert
   | [ (if ($mig | length) > 0 then {kind:"migrations", level:"red", files:$mig[0:10], tables:$tables[0:10], text:"database migrations: \(some($mig))\(if ($tables | length) > 0 then " (tables: \(some($tables)))" else "" end)"} else empty end),
-      (if ($drop | length) > 0 then {kind:"destructive", level:"red", files:$drop[0:10], text:"destructive database change (drops or empties data): \(some($drop))"} else empty end),
+      (if ($drop | length) > 0 then {kind:"destructive", level:"red", files:$drop[0:10], text:"destructive database change (drops or empties data): \(some($drop)). Back up first, e.g. pg_dump -Fc -f before-deploy.dump with PGHOST, PGUSER and PGDATABASE set (deploys backup-check shows how old the newest backup is)"} else empty end),
       (if ($lock | length) > 0 then {kind:"lockfile", level:"yellow", files:$lock[0:10], text:"dependencies changed: \(some($lock))"} else empty end),
       (if ($rt | length) > 0 then {kind:"runtime", level:"yellow", files:$rt[0:10], text:"runtime version changed: \(some($rt))"} else empty end),
       (if ($env | length) > 0 then {kind:"env", level:"yellow", files:$env[0:10], text:"environment files: \(some($env))"} else empty end),

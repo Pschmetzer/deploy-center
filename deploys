@@ -2787,7 +2787,12 @@ guard_run() {
   return "$rc"
 }
 
-guard_state() { if [ -s "$GUARD_STATE" ] && jq -e 'type == "object"' "$GUARD_STATE" >/dev/null 2>&1; then cat "$GUARD_STATE"; else echo '{}'; fi; }
+# A state file that is there but unreadable may have held firstRunPending: the next run changes nothing then, too.
+guard_state() {
+  if [ ! -s "$GUARD_STATE" ]; then echo '{}'
+  elif jq -e 'type == "object"' "$GUARD_STATE" >/dev/null 2>&1; then cat "$GUARD_STATE"
+  else echo '{"firstRunPending":true}'; fi
+}
 guard_save() { atomic_write "$GUARD_STATE"; }
 # On means loaded, as for autofix: a job file launchd dropped is not "on".
 guard_scheduled() { [ -f "$(job_plist "$GUARD_LABEL")" ] && launchctl print "gui/$(id -u)/$GUARD_LABEL" >/dev/null 2>&1; }
