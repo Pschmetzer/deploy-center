@@ -179,12 +179,13 @@ for t in "${targets[@]}"; do
   case "$seen" in *"|$t|"*) continue ;; esac; seen="$seen|$t|"
   repo="${t%%$'\x1f'*}" branch="${t#*$'\x1f'}"
 one="$(jq -r --arg repo "$repo" --arg br "$branch" "
+  def clean: tostring | gsub(\"[\\\\p{Cc}\\\\p{Cf}\\\\p{Zl}\\\\p{Zp}]+\"; \" \") | if length > 60 then .[0:60] + \"…\" else . end;
   if type != \"array\" then empty else
   $sel
   | map((if (.pendingCommits | type) == \"number\"
-        then \"\\(.pendingCommits) commit\\(if .pendingCommits == 1 then \"\" else \"s\" end) waiting on \\(.name)\"
-        else \"changes waiting on \\(.name)\" end)
-        + (if ((.lastState // \"\") | tostring | test(\"fail|error\"; \"i\")) and (.name | test(\"^[A-Za-z0-9._:-]+\$\"))
+        then \"\\(.pendingCommits) commit\\(if .pendingCommits == 1 then \"\" else \"s\" end) waiting on \\(.name | clean)\"
+        else \"changes waiting on \\(.name | clean)\" end)
+        + (if ((.lastState // \"\") | tostring | test(\"fail|error\"; \"i\")) and (.name | tostring | test(\"\\\\A[A-Za-z0-9._:-]{1,60}\\\\z\"))
            then \" (its last build failed: /deploy-center:deploys-fix \\(.name))\" else \"\" end))
   | if length == 0 then empty else \"\\(join(\", \")): deploy when ready (deploys changed)\" end
   end" "$tmp/out" 2>/dev/null)"
