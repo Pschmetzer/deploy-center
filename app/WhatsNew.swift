@@ -1,7 +1,8 @@
 // Deploy Center — "What's new": after an update, a sheet with the CHANGELOG sections the update brought (every
 // version after the one seen last, up to the running one, newest first). The CHANGELOG comes with the app
 // (build.sh copies it into Resources); nothing is fetched. A fresh install shows nothing: there is no "before".
-// Help → What's new opens it any time, with the running version's section.
+// Help → What's new opens it any time, with the running version's section. A release has hundreds of lines, so a
+// section shows its "### Highlights" and folds the rest away.
 
 import SwiftUI
 import AppKit
@@ -66,6 +67,24 @@ enum WhatsNew {
         return !x.lexicographicallyPrecedes(y)
     }
 
+    /// A section's lines as the sheet shows them: its "### Highlights", and behind "All changes" the rest. A section
+    /// without highlights is shown whole unless it has more than `few` lines.
+    nonisolated static func split(_ lines: [String], few: Int = 12) -> (shown: [String], rest: [String]) {
+        func blank(_ l: String) -> Bool { l.trimmingCharacters(in: .whitespaces).isEmpty }
+        var end = min(few, lines.count)
+        if let start = lines.firstIndex(where: { $0.hasPrefix("### Highlights") }) {
+            // Up to the next heading, or the empty line behind the bullets (not every section has "### All changes").
+            var bullets = false
+            end = start + 1
+            while end < lines.count, !lines[end].hasPrefix("#"), !(bullets && blank(lines[end])) {
+                bullets = bullets || !blank(lines[end]); end += 1
+            }
+        }
+        // That heading would only repeat the button's words.
+        let rest = lines[end...].drop { blank($0) || $0.hasPrefix("### All changes") }
+        return (Array(lines[..<end]), Array(rest))
+    }
+
     /// How many versions one update shows at most; older ones are on GitHub.
     static let maxSections = 3
 
@@ -92,6 +111,8 @@ enum WhatsNew {
 struct WhatsNewView: View {
     let sections: [WhatsNew.Section]
     let onClose: () -> Void
+    /// The versions whose "All changes" are open.
+    @State private var expanded: Set<String> = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -102,7 +123,7 @@ struct WhatsNewView: View {
             }.padding(16)
             Divider()
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                LazyVStack(alignment: .leading, spacing: 6) {
                     if sections.isEmpty {
                         Text(L("This version has no notes in the changelog that came with the app.",
                                "Diese Version hat keine Notizen im Changelog, das mit der App kam."))
@@ -112,9 +133,15 @@ struct WhatsNewView: View {
                         Text(L("The change notes are in English only.", "Die Änderungsnotizen gibt es nur auf Englisch.")).font(.caption).foregroundStyle(.secondary)
                     }
                     ForEach(sections) { s in
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(s.date.map { "\(s.version) · \($0)" } ?? s.version).font(.headline).accessibilityAddTraits(.isHeader)
-                            ForEach(Array(s.lines.enumerated()), id: \.offset) { _, line in WhatsNewLine(line: line, onClose: onClose) }
+                        // Flat in the lazy stack, so only the lines on screen are drawn.
+                        let parts = WhatsNew.split(s.lines)
+                        Text(s.date.map { "\(s.version) · \($0)" } ?? s.version).font(.headline).accessibilityAddTraits(.isHeader).padding(.top, 10)
+                        rows(parts.shown)
+                        if !parts.rest.isEmpty {
+                            Button { if expanded.remove(s.id) == nil { expanded.insert(s.id) } } label: {
+                                Label(L("All changes", "Alle Änderungen"), systemImage: expanded.contains(s.id) ? "chevron.down" : "chevron.right")
+                            }.buttonStyle(.link)
+                            if expanded.contains(s.id) { rows(parts.rest) }
                         }
                     }
                 }.padding(16).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
@@ -129,6 +156,10 @@ struct WhatsNewView: View {
             }.padding(12)
         }
         .frame(width: 560, height: 520)
+    }
+
+    private func rows(_ lines: [String]) -> some View {
+        ForEach(Array(lines.enumerated()), id: \.offset) { _, line in WhatsNewLine(line: line, onClose: onClose) }
     }
 }
 
