@@ -28,6 +28,7 @@ tests/cpuhog-tests.sh 4
 tests/desktopsessions-tests.sh 114
 tests/disk-archive-safety-tests.sh 6
 tests/disk-bound-tests.sh 39
+tests/net-bound-tests.sh 38
 tests/disk-hardening-tests.sh 6
 tests/disk-lock-tests.sh 6
 tests/disk-safety-tests.sh 14

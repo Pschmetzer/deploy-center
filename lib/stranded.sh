@@ -39,7 +39,8 @@ STRANDED_RECENT_MIN="${DEPLOYS_STRANDED_RECENT_MIN:-60}"
 
 stranded_now() { if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_STRANDED_NOW:-}" ]; then echo "$DEPLOYS_STRANDED_NOW"; else date +%s; fi; }
 stranded_mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || true; }
-stranded_git() { git -c core.hooksPath=/dev/null --no-optional-locks "$@"; }
+declare -F git_net >/dev/null || . "${BASH_SOURCE[0]%/*}/netbound.sh"   # git with a time limit for fetch, push, clone
+stranded_git() { git_net -c core.hooksPath=/dev/null --no-optional-locks "$@"; }
 
 # Every work tree of the repos, one path per line.
 stranded_trees() {
@@ -331,7 +332,8 @@ stranded_rescue() {
     else commit="$(git -C "$t" commit-tree "$tree" -m "$msg")"; fi
   fi
   [ -n "$commit" ] || { say error "Could not build the rescue commit."; return 1; }
-  if [ -n "$(git -C "$t" ls-remote --heads origin "$branch" 2>/dev/null)" ]; then say error "Branch $branch already exists on origin; try again in a minute."; return 1; fi
+  local there; there="$(stranded_git -C "$t" ls-remote --heads origin "$branch" 2>/dev/null)" || { say error "origin did not answer; nothing was pushed."; return 1; }
+  if [ -n "$there" ]; then say error "Branch $branch already exists on origin; try again in a minute."; return 1; fi
   local perr
   if ! perr="$(stranded_git -C "$t" push -q origin "$commit:refs/heads/$branch" 2>&1)"; then
     perr="$(printf '%s\n' "$perr" | sed 's#://[^/@[:space:]]*@#://***@#g' | { if declare -F af_mask >/dev/null; then af_mask; else cat; fi; } | grep -v '^[[:space:]]*$' | tail -n 3 | cut -c1-200 | tr '\n' ' ')"
