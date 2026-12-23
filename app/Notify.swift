@@ -239,6 +239,10 @@ enum Notify {
     static func countdown(_ title: String, _ body: String, id: String) {
         add(title, body, id: id, category: NotifyRouter.rollbackCategory)
     }
+    /// A session waits for the person (SessionAsks): shown even with the app in front; a click brings the window forward.
+    static func sessionAsk(_ title: String, _ body: String) {
+        add(title, body, id: NotifyRouter.askCategory, category: NotifyRouter.askCategory)
+    }
     /// Ids taken back since their last `add`: `add` waits for the permission first, so a countdown
     /// cancelled at once would otherwise still be delivered after its removal.
     private static var withdrawn: Set<String> = []
@@ -266,7 +270,7 @@ enum Notify {
             c.sound = silent || !NotifySound.on(category: category, id: id) ? nil : .default
             if let category { c.categoryIdentifier = category }
             // A broken production and the rollback countdown must get through a Focus mode.
-            if category == NotifyRouter.brokenCategory || category == NotifyRouter.rollbackCategory { c.interruptionLevel = .timeSensitive }
+            if category == NotifyRouter.brokenCategory || category == NotifyRouter.rollbackCategory || category == NotifyRouter.askCategory { c.interruptionLevel = .timeSensitive }
             var info = extra
             if let project { info["project"] = project }
             if let key { info["key"] = key }
@@ -301,10 +305,13 @@ enum Notify {
 final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
     static let shared = NotifyRouter()
     static let rollbackCategory = "rollback-countdown"
+    /// A session's question, also the id of its one notification.
+    static let askCategory = "session-ask"
+    @MainActor var onAsk: (() -> Void)?
     /// The daily reminder: the person asked for it, so it shows with the app in front too.
     static let reminderId = "daily-reminder"
     static func showsInFront(_ n: UNNotificationRequest) -> Bool {
-        n.content.categoryIdentifier == rollbackCategory || n.identifier == reminderId
+        n.content.categoryIdentifier == rollbackCategory || n.content.categoryIdentifier == askCategory || n.identifier == reminderId
     }
     static let cancelAction = "cancel-rollback"
     static let failedCategory = "deploy-failed"
@@ -404,6 +411,7 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
         let id = response.notification.request.identifier
         let info = response.notification.request.content.userInfo
         if response.actionIdentifier == Self.cancelAction { Task { @MainActor in self.route(.cancel(id)) } }
+        else if id == Self.askCategory { Task { @MainActor in self.onAsk?() } }
         else if Self.snoozeActions.contains(response.actionIdentifier), let key = info["key"] as? String {
             // The same note again under the reminder's id, so opening the app or a new run of the project drops it.
             let d = UserDefaults.standard

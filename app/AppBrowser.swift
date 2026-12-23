@@ -188,7 +188,7 @@ extension WKWebsiteDataStore {
                              backing: .buffered, defer: false)
             w.title = "Browser"
             w.isReleasedWhenClosed = false
-            w.contentView = NSHostingView(rootView: AppBrowserView())
+            w.setFixedHosting(NSHostingView(rootView: AppBrowserView()), min: NSSize(width: 820, height: 500))
             if !w.setFrameUsingName("AppBrowser") { w.center() }
             w.setFrameAutosaveName("AppBrowser")
             window = w

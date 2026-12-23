@@ -1,0 +1,2 @@
+- Better: when a Claude session asks for a sign-in, the window now shows on every desktop and over full-screen apps, a notification comes with it (again every minute until you answer), it names the account, and a restart of Deploy Center no longer loses the question.
+- Fixed: Deploy Center could crash when a session asked for a sign-in or a page (windows sized by SwiftUI during layout). The automatic sign-in also gets past pages that ask for the email first and hide a password field.

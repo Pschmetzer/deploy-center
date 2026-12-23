@@ -23,9 +23,15 @@ xclaude_app() {  # is the Mac app running?
   { [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_CLAUDE_BROWSER_NOAPP:-}" ]; } || pgrep -f 'Deploy Center.app/Contents/MacOS/' >/dev/null 2>&1
 }
 
+xclaude_pid() {  # the running app, to notice a restart
+  if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_CLAUDE_BROWSER_NOAPP:-}" ]; then cat "$(xclaude_dir)/pid" 2>/dev/null || true; return 0; fi
+  # By its whole path: the iPhone app in a simulator has the same process name.
+  pgrep -f '^/.*/Deploy Center\.app/Contents/MacOS/DeployCenter$' 2>/dev/null | head -1 || true
+}
+
 # Hands a request to the app and waits for its answer, which goes to XCLAUDE_OUT. Not for $( ): the trap below has to work.
 xclaude_ask() {  # <seconds> <request JSON>
-  local dir id f i=0
+  local dir id f i=0 pid now
   XCLAUDE_OUT=""
   xclaude_app || { echo "Deploy Center is not running: open the app first" >&2; return 1; }
   dir="$(xclaude_dir)"
@@ -35,6 +41,7 @@ xclaude_ask() {  # <seconds> <request JSON>
   # Ctrl-C takes the request back: the app must not act after the command was given up.
   XCLAUDE_PENDING="$dir/inbox/$id.json"
   trap 'rm -f "$XCLAUDE_PENDING"; exit 130' INT TERM HUP
+  pid="$(xclaude_pid)"
   mv "$dir/inbox/.$id.tmp" "$dir/inbox/$id.json"
   f="$dir/outbox/$id.json"
   while [ ! -f "$f" ]; do
@@ -44,6 +51,15 @@ xclaude_ask() {  # <seconds> <request JSON>
       echo "Deploy Center did not answer within ${1}s" >&2; return 1
     fi
     sleep 1
+    # Picked up, then the app was restarted: its window is gone. A sign-in question is put again; anything that may have acted is not.
+    [ ! -f "$dir/inbox/$id.json" ] && [ ! -f "$f" ] || continue
+    now="$(xclaude_pid)"
+    if [ -n "$now" ] && [ "$now" != "$pid" ]; then
+      case "$2" in
+        *'"cmd":"login-request"'*) pid="$now"; ( umask 077; printf '%s\n' "$2" > "$dir/inbox/.$id.tmp" ) && mv "$dir/inbox/.$id.tmp" "$dir/inbox/$id.json" ;;
+        *) trap - INT TERM HUP; echo "Deploy Center was restarted before it answered: try again" >&2; return 1 ;;
+      esac
+    fi
   done
   trap - INT TERM HUP
   XCLAUDE_OUT="$(cat "$f")"; rm -f "$f"

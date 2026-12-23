@@ -122,7 +122,7 @@ logins_propose() {  # <host> <url> <session> <discarded true|false>: a site a se
 }
 
 logins_session() {  # <request|page|click|type> <json 0|1> <session name> <id> [args…]: one request to the app
-  local sub="$1" js="$2" who="$3" id="${4:-}" path="" field="" text="" url="" host="" new=false re req u="Usage: deploys logins request <id>|https://… [/path] | page <id> [/path] | click <id> <text> | type <id> <field> <text>"
+  local sub="$1" js="$2" who="$3" id="${4:-}" acc="" path="" field="" text="" url="" host="" new=false re req u="Usage: deploys logins request <id>|https://… [/path] | page <id> [/path] | click <id> <text> | type <id> <field> <text>"
   [ "$#" -ge 4 ] && [ -n "$id" ] || die_usage "$u"
   shift 4
   case "$sub" in
@@ -144,12 +144,13 @@ logins_session() {  # <request|page|click|type> <json 0|1> <session name> <id> [
       new=true; id="$host"
     fi ;;
   esac
-  [ -n "$url" ] || url="$(logins_entries | jq -r --arg i "$id" '[.[] | select(.id == $i) | .url][0] // ""')"
+  [ -n "$url" ] || url="$(logins_url "$id")"
   [ -n "$url" ] || die "No login entry '$id'. See: deploys logins list"
-  [ -z "$path" ] || url="$(sed 's|^\([a-z]*://[^/?#]*\).*|\1|' <<<"$url")$path"
+  [ -z "$path" ] || url="$(logins_origin "$url")$path"
   [ -n "$who" ] || who="$(basename "$PWD")"
-  req="$(jq -nc --arg c "login-$sub" --arg u "$url" --arg s "$who" --arg t "$text" --arg f "$field" --argjson r "$([ -n "$path" ] && echo true || echo false)" --argjson p "$new" \
-    '{cmd: $c, url: $u, session: $s, text: $t, field: $f, reload: $r, proposed: $p}')"
+  acc="$(logins_entries | jq -r --arg i "$id" '[.[] | select(.id == $i) | .role // ""][0] // ""')"
+  req="$(jq -nc --arg a "$acc" --arg c "login-$sub" --arg u "$url" --arg s "$who" --arg t "$text" --arg f "$field" --argjson r "$([ -n "$path" ] && echo true || echo false)" --argjson p "$new" \
+    '{cmd: $c, url: $u, session: $s, text: $t, field: $f, reload: $r, proposed: $p, account: $a}')"
   # The person has five minutes for each question; click may ask two.
   xclaude_ask 720 "$req" || return 1
   if [ "$new" = true ]; then
@@ -170,6 +171,35 @@ logins_session() {  # <request|page|click|type> <json 0|1> <session name> <id> [
     type) echo "Typed. Nothing was submitted." ;;
   esac
 }
+
+logins_handover() {  # <from id> </path> <to id> </path> --show T --field T --save T: the app moves a key; this only learns whether it worked
+  local js="${json:-0}" who="" show="" field="" save="" from to req p args u="Usage: deploys logins handover <from id> </path> <to id> </path> --show <button that shows the key> --field <password field> --save <button> [--session NAME] [--json]"
+  args=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --json) js=1 ;;
+      --show|--field|--save|--session) [ "$#" -ge 2 ] && [ -n "$2" ] || die_usage "$1 needs a value"
+        case "$1" in --show) show="$2" ;; --field) field="$2" ;; --save) save="$2" ;; *) who="$2" ;; esac; shift ;;
+      -*) die_usage "Unknown option $1. $u" ;;
+      *) args=(${args[@]+"${args[@]}"} "$1") ;;
+    esac
+    shift
+  done
+  [ "${#args[@]}" -eq 4 ] && [ -n "$show" ] && [ -n "$field" ] && [ -n "$save" ] || die_usage "$u"
+  for p in "${args[1]}" "${args[3]}"; do case "$p" in /*) ;; *) die_usage "The path starts with /. $u" ;; esac; done
+  require_write "logins handover"
+  from="$(logins_url "${args[0]}")"; [ -n "$from" ] || die "No login entry '${args[0]}'. See: deploys logins list"
+  to="$(logins_url "${args[2]}")"; [ -n "$to" ] || die "No login entry '${args[2]}'. See: deploys logins list"
+  req="$(jq -nc --arg u "$(logins_origin "$from")${args[1]}" --arg t "$(logins_origin "$to")${args[3]}" --arg s "${who:-$(basename "$PWD")}" --arg b "$show" --arg f "$field" --arg v "$save" \
+    '{cmd: "login-handover", url: $u, to: $t, session: $s, show: $b, field: $f, save: $v}')"
+  xclaude_ask 720 "$req" || return 1
+  if [ "$js" = 1 ]; then printf '%s\n' "$XCLAUDE_OUT"; jq -e '.ok' >/dev/null <<<"$XCLAUDE_OUT"; return $?; fi
+  jq -e '.ok' >/dev/null <<<"$XCLAUDE_OUT" || { echo "logins handover: $(jq -r '.error // "failed"' <<<"$XCLAUDE_OUT")" >&2; return 1; }
+  echo "Handed over and pressed \"$save\". See whether the page took it: deploys logins page ${args[2]} ${args[3]}"
+}
+
+logins_url() { logins_entries | jq -r --arg i "$1" '[.[] | select(.id == $i) | .url][0] // ""'; }  # <id>
+logins_origin() { sed 's|^\([a-z]*://[^/?#]*\).*|\1|' <<<"$1"; }  # <url>
 
 logins_accounts() {  # <entries JSON>: one line per entry with an account or a note
   jq -r '.[] | select((.role // "") != "" or (.note // "") != "") | "- \(.label) (\(.id)): \(.role // "account not known")\(if (.url // "") != "" then " · \(.url)" else "" end)\(if (.note // "") != "" then " · \(.note)" else "" end)"' <<<"$1"
@@ -214,10 +244,11 @@ logins_account() {  # [<id> <account|-> [--url URL] [--note TEXT]]: which accoun
 }
 
 x_logins_main() {
-  local sub="${1:-list}" js=0 id="" a who="" usage="Usage: deploys logins list|check|account|open|mark|watch|request|page|click|type [<id>] [--session NAME] [--json]" rows e url prof
+  local sub="${1:-list}" js=0 id="" a who="" usage="Usage: deploys logins list|check|account|open|mark|watch|request|page|click|type|handover [<id>] [--session NAME] [--json]" rows e url prof
   [ "$#" -eq 0 ] || shift
   if [ "$sub" = test ]; then declare -F logins_test_main >/dev/null || die "logins test needs lib/logintests.sh next to deploys."; logins_test_main "$@"; return $?; fi
   if [ "$sub" = account ]; then command -v jq >/dev/null 2>&1 || die "deploys logins needs jq"; logins_account "$@"; return $?; fi
+  if [ "$sub" = handover ]; then command -v jq >/dev/null 2>&1 || die "deploys logins needs jq"; logins_handover "$@"; return $?; fi
   case "$sub" in request|page|click|type)
     local args; args=()
     while [ "$#" -gt 0 ]; do

@@ -1,0 +1,1 @@
+- New: `deploys logins handover` takes a key (such as a webhook secret) from one signed-in page into a password field of another. You see both addresses and confirm each one with Touch ID; the session never sees the key.

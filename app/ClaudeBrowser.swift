@@ -72,7 +72,7 @@ enum WebPolicy {
             w.title = L("Claude browser", "Claude-Browser")
             w.isReleasedWhenClosed = false
             w.setFrameAutosaveName("ClaudeBrowser")
-            w.contentView = NSHostingView(rootView: ClaudeBrowserView())
+            w.setFixedHosting(NSHostingView(rootView: ClaudeBrowserView()), min: NSSize(width: 720, height: 480))
             if w.frame.origin == .zero { w.center() }
             window = w
             closing = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { _ in

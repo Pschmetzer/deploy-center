@@ -78,6 +78,29 @@ out="$(cli logins page crm /x --session "My task" 2>&1)"; has "page: text" "$out
 expect "page: address and name sent" "$(jq -r '.url+" "+.session' "$tmp/asked-login-page.json")" "https://crm.example.test/x My task"
 cli logins type crm Search -- "-a b" >/dev/null 2>&1
 expect "type: field and text sent" "$(jq -r '.field+"|"+.text' "$tmp/asked-login-type.json")" "Search|-a b"
+# A key from one page to another: both addresses and the names go to the app, never a value.
+echo '[{"id":"crm","url":"https://crm.example.test/start"},{"id":"shop","url":"https://shop.example.test/x"}]' > "$DEPLOYS_CONFIG/logins.json"
+has "handover: says what it did" "$(cli logins handover shop /hooks crm /settings --show "Show key" --field Secret --save Save 2>&1)" "Handed over"
+expect "handover: both pages and names sent" "$(jq -r '[.url,.to,.show,.field,.save]|join("|")' "$tmp/asked-login-handover.json")" "https://shop.example.test/hooks|https://crm.example.test/settings|Show key|Secret|Save"
+has "handover: every name is needed" "$(cli logins handover shop /hooks crm /settings --show X --field Y 2>&1)" "Usage:"
+has "handover: unknown target" "$(cli logins handover shop /hooks nope /x --show X --field Y --save Z 2>&1)" "No login entry 'nope'"
+echo '[{"id":"crm","url":"https://crm.example.test/start"}]' > "$DEPLOYS_CONFIG/logins.json"
+# The app is restarted while a question is open: the sign-in is asked again, a click is not repeated.
+export DEPLOYS_CLAUDE_BROWSER_DIR="$tmp/cb2"; mkdir -p "$tmp/cb2/inbox" "$tmp/cb2/outbox"
+restart() {  # <command> [args]: takes the request, "restarts", answers a second one
+  local n=0 g i; echo 1 > "$tmp/cb2/pid"; : > "$tmp/cb2/n"
+  ( for i in $(seq 1 80); do for g in "$tmp"/cb2/inbox/*.json; do [ -f "$g" ] || continue
+      n=$((n + 1)); echo "$n" > "$tmp/cb2/n"; mv "$g" "$tmp/again.json"
+      if [ "$n" = 1 ]; then echo 2 > "$tmp/cb2/pid"; else printf '{"ok":true,"result":"signed-in"}' > "$tmp/cb2/outbox/$(basename "$g")"; exit; fi
+    done; sleep 0.1; done ) & g=$!
+  cli logins "$@" 2>&1; kill "$g" 2>/dev/null; wait "$g" 2>/dev/null
+}
+cli logins account crm me@example.test >/dev/null
+has "restart: the sign-in is asked again" "$(restart request crm)" "Signed in"
+expect "request: the account is named to the app" "$(jq -r .account "$tmp/again.json")" "me@example.test"
+has "restart: a click is not repeated" "$(restart click crm Next)" "was restarted"
+expect "restart: the click went out once" "$(cat "$tmp/cb2/n")" "1"
+export DEPLOYS_CLAUDE_BROWSER_DIR="$tmp/cb"
 has "path must be a path" "$(cli logins page crm evil.test 2>&1)" "starts with /"
 has "unknown entry refused" "$(cli logins click nope Next 2>&1)" "No login entry 'nope'"
 # A site that is not listed: an entry without a login, once; a discarded one is not proposed again.
