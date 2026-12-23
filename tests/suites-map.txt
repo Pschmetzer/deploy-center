@@ -334,6 +334,8 @@ tests/perf-store-tests.sh lib/perf*.sh
 tests/perf-store-tests.sh lib/x-perf-*.sh
 tests/perf-sense-tests.sh lib/perf*.sh
 tests/perf-sense-tests.sh lib/x-perf-*.sh
+tests/perf-level-tests.sh lib/perf*.sh
+tests/perf-level-tests.sh lib/x-perf-*.sh
 tests/perf-gate-tests.sh lib/perf*.sh
 tests/perf-gate-tests.sh lib/x-perf-*.sh
 tests/perf-gate-tests.sh lib/x-night-queue.sh

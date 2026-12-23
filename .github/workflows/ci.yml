@@ -419,6 +419,8 @@ jobs:
         run: /bin/bash tests/perf-store-tests.sh
       - name: Tests (sensors in the minute line of the perf agent)
         run: /bin/bash tests/perf-sense-tests.sh
+      - name: Tests (level after two readings, selftest against top)
+        run: /bin/bash tests/perf-level-tests.sh
       - name: Speed tests (the list is printed as before the speed changes)
         run: /bin/bash tests/perf-tests.sh
       - name: Benchmark, 200 projects (reports only, never fails the build)
@@ -788,6 +790,8 @@ jobs:
         run: bash tests/perf-store-tests.sh
       - name: Tests (sensors in the minute line of the perf agent)
         run: bash tests/perf-sense-tests.sh
+      - name: Tests (level after two readings, selftest against top)
+        run: bash tests/perf-level-tests.sh
       - name: Speed tests
         run: bash tests/perf-tests.sh
 

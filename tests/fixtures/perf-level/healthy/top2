@@ -1,0 +1,13 @@
+Processes: 6 total, 2 running, 4 sleeping, 2894 threads 
+2027/01/15 08:00:00
+Load Avg: 2.10, 2.00, 1.90 
+CPU usage: 6.31% user, 3.15% sys, 90.52% idle 
+PhysMem: 46G used (3021M wired, 2050M compressor), 1920M unused.
+VM: 200T vsize, 4915M framework vsize, 1000(0) swapins, 2000(0) swapouts.
+
+Processes: 6 total, 2 running, 4 sleeping, 2894 threads 
+2027/01/15 08:00:01
+Load Avg: 2.10, 2.00, 1.90 
+CPU usage: 28.40% user, 13.10% sys, 58.50% idle 
+PhysMem: 46G used (3021M wired, 2050M compressor), 1920M unused.
+VM: 200T vsize, 4915M framework vsize, 1000(0) swapins, 2000(0) swapouts.

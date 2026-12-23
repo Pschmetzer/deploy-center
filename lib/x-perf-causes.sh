@@ -115,7 +115,7 @@ perfat_json() {  # perfat_json <epoch>
       --argjson day "$(jq -c '.sessions // {}' "$PERF_DIR/usage/$(perfuse_day "$t").json" 2>/dev/null || echo '{}')" --arg log "$log" "$PERFUSE_JQ"'
       ([inputs | fromjson? | select(type == "object") | . + {at_: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null)} | select(.at_ != null and .at_ >= $t - 900 and .at_ <= $t + 959)
         | {at: .at_, platform, name, result, detail: ((.detail // "") | tostring | .[0:160])}]) as $j
-      | {time: $t, history: (if $near then $near | {t, level: .lvl, loadPerCore: .lpc, swapMB: .swap, freePct: .free, checks, sessions: .ses, groups: (.g // []), top: (.top // [])} else null end),
+      | {time: $t, history: (if $near then $near | {t, level: (.lr // .lvl), loadPerCore: .lpc, swapMB: .swap, freePct: .free, checks, sessions: .ses, groups: (.g // []), top: (.top // [])} else null end),
          runs: ([($runs[] | . + {e: (.s + .d)}), $live[]] | map(select(.s <= $t + 59 and .e >= $t - 30) | {kind: .k, folder: .dir, session: ($day[.sid // ""].title // null), start: .s, min: ((.e - .s) / 60 | r1), cpuS: (.cpu | round), mb}) | sort_by(-.cpuS)),
          causes: [$causes[] | select(.t <= $t + 359) | {t, what, loadPerCore: .lpc, level: .lvl}], log: ($log | split("\n") | map(select(length > 0))), journal: $j}'
 }
@@ -147,13 +147,13 @@ perfbuilds_tick() {
   [ "$size" != "$(cat "$PERF_DIR/journal-size" 2>/dev/null)" ] || return 0
   have="$( [ ! -s "$f" ] || tail -n 300 "$f" | jq -Rnc '[inputs | fromjson? | .id]')"; [ -n "$have" ] || have='[]'
   # A line's start is its time less its build seconds. What is over a day old has no minute line any more.
-  new="$(tail -n 300 "$jf" | jq -cRn --argjson have "$have" --argjson h "$(perf_history_lines $(( $(perf_now) - 90000 )) "$(perf_now)" | jq -sc 'map({t, lvl, lpc, checks})')" '
+  new="$(tail -n 300 "$jf" | jq -cRn --argjson have "$have" --argjson h "$(perf_history_lines $(( $(perf_now) - 90000 )) "$(perf_now)" | jq -sc 'map({t, lvl, lr, lpc, checks})')" '
     ($have | map({key: ., value: true}) | from_entries) as $seen
     | [inputs | fromjson? | select(type == "object") | (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null) as $at | select($at != null)
       | select(.result == "live" or .result == "failed" or .result == "rollback" or (.result == "other" and ((.detail // "") | tostring | test("^Started"))))
       | select(.platform != "cli" and .platform != "claude" and .platform != "github")
       | {id: "\(.at) \(.platform) \(.name)", t: ($at - ((.seconds | numbers) // 0) | floor), p: .platform, n: .name, r: .result, s: ((.seconds | numbers) // null)} | select(.id as $i | $seen | has($i) | not)
-      | . as $e | ($h | map(select((.t - $e.t | fabs) <= 90)) | min_by(.t - $e.t | fabs)) as $m | select($m) | . + {lvl: $m.lvl, lpc: $m.lpc, checks: $m.checks}] | .[]')" || return 0
+      | . as $e | ($h | map(select((.t - $e.t | fabs) <= 90)) | min_by(.t - $e.t | fabs)) as $m | select($m) | . + {lvl: ($m.lr // $m.lvl), lpc: $m.lpc, checks: $m.checks}] | .[]')" || return 0
   [ -z "$new" ] || ( umask 077; printf '%s\n' "$new" >> "$f" )
   echo "$size" > "$PERF_DIR/journal-size"
 }
