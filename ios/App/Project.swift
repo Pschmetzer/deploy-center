@@ -26,6 +26,8 @@ struct PhoneProject: Identifiable, Equatable, Codable {
     let name: String
     var repo: String? = nil
     var repoId: Int? = nil
+    /// The folder of a monorepo the project builds from (Vercel's rootDirectory, Render's rootDir); nil: the repo root.
+    var rootDir: String? = nil
     var branch: String? = nil
     var domain: String? = nil
     var autoDeploy = false

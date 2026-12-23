@@ -11,6 +11,7 @@ struct DetailStatusSection: View {
     @State private var typical: TimeInterval?
     @State private var records: [DeployRecord] = []
     @State private var hiddenUntil: Date?
+    @State private var rolling: String?
     @AppStorage("notify") private var notify = false
 
     var body: some View {
@@ -29,6 +30,12 @@ struct DetailStatusSection: View {
                 typical = BuildTime.typical(records)
                 hiddenUntil = Snooze.active()[p.key]
             }
+            // Canary: part of the visitors still get the build before. A new build or deploy asks again.
+            .task(id: "\(p.key) \(p.liveId ?? "") \(p.latestState ?? "")") {
+                rolling = nil
+                rolling = await store.rollingRelease(p)
+            }
+            if let rolling { Label(rolling, systemImage: "chart.pie").foregroundStyle(Color.warningText) }
             LabeledContent(L("Platform", "Plattform")) {
                 iconText(p.provider.rawValue, DetailStatus.platformSymbol(p.provider))
             }

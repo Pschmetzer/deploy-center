@@ -235,12 +235,19 @@ Beobachter, wer du auf GitHub bist (`me`) und ob dieser Mac ein Beobachter ist (
 
 ### Die Datei schützen: CODEOWNERS
 
+In einem Monorepo sucht die iPhone-App zuerst im Ordner des Projekts (Root Directory bei Vercel, `rootDir` bei Render).
+Eine Datei dort gilt auf dem iPhone **anstelle** der Datei in der Wurzel, nicht zusätzlich. CLI und Mac-App lesen nur
+die Datei in der Wurzel. Ein zentrales `teamFileRepo` (MDM) wird nur in seiner Wurzel gelesen.
+
 Wer `deploy-center.json` ändern kann, ändert die Regeln. Den Default-Branch schützen (die Datei wird nur von dort gelesen,
 nie aus einem anderen Zweig) und die Datei den Team-Admins geben:
 
 ```text
 # .github/CODEOWNERS
 /deploy-center.json   @your-org/deploy-admins
+# Monorepo: die iPhone-App liest auch eine Datei im Ordner eines Projekts
+deploy-center.json    @your-org/deploy-admins
+.deploy-center.json   @your-org/deploy-admins
 ```
 
 Mit „Require review from Code Owners“ im Branch-Schutz ändert sich keine Regel ohne Admin. `deploys team doctor` sagt,

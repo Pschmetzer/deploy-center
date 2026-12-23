@@ -1,0 +1,2 @@
+- iPhone and iPad: in a monorepo, a `deploy-center.json` in the project's folder (Vercel root directory, Render `rootDir`) is now used instead of the one at the repo root.
+- iPhone and iPad: a Vercel project's details say when a Rolling Release is active, with its percentage and stage.

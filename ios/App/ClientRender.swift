@@ -74,6 +74,7 @@ struct Render {
         var x = PhoneProject(provider: .render, id: id, name: name)
         if let r = s.str("repo") { let ref = RepoRef.parse(r); x.repo = ref.github; x.otherHost = ref.otherHost }
         x.branch = s.str("branch")
+        x.rootDir = s.str("rootDir").flatMap { $0.isEmpty ? nil : $0 }
         x.kind = s.str("type")
         x.owner = s.str("ownerId")
         x.paused = s.str("suspended") == "suspended"

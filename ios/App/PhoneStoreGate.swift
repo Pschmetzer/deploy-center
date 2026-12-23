@@ -30,6 +30,9 @@ extension PhoneStore {
     /// Where the team file is read from: the managed configuration's teamFileRepo, else the project's GitHub repository.
     private func teamRepo(_ p: PhoneProject) -> String? { ManagedConfig.current.teamFileRepo ?? (p.foreignRepo ? nil : p.repo) }
 
+    /// The project's folder in that repository. A central teamFileRepo has no such folder: only its root is read.
+    private func teamFolder(_ p: PhoneProject) -> String? { ManagedConfig.current.teamFileRepo == nil ? p.rootDir : nil }
+
     /// The decision for <kind> on <p>, reading GitHub (a cancel only with what was read before). Says and records nothing.
     func gate(_ p: PhoneProject, _ kind: Policy.Kind, sha: String?, count: Int = 1, message: String? = nil) async -> DeployGate.Outcome {
         let token = token(.github) ?? ""
@@ -38,11 +41,13 @@ extension PhoneStore {
         let repo = p.foreignRepo ? nil : p.repo
         let team: DeployGate.TeamRead
         if let t = teamRepo(p) {
+            // Two projects of one repository can have their own files: kept per folder.
+            let folder = teamFolder(p), key = t + "\n" + (folder ?? "")
             if kind == .cancel {
-                team = GateCache.team[t].flatMap { Date().timeIntervalSince($0.at) < GateCache.maxAge ? $0.read : nil } ?? .none
+                team = GateCache.team[key].flatMap { Date().timeIntervalSince($0.at) < GateCache.maxAge ? $0.read : nil } ?? .none
             } else {
-                team = await ApprovalFetch.teamFile(gh, repo: t)
-                GateCache.team[t] = (Date(), team)
+                team = await ApprovalFetch.teamFile(gh, repo: t, rootDirectory: folder)
+                GateCache.team[key] = (Date(), team)
             }
         } else { team = .none }
         var i = input
@@ -63,7 +68,7 @@ extension PhoneStore {
             i.managed = ManagedConfig.read(DemoEnterprise.managed)
             i.team = .found(Data(DemoEnterprise.teamFile.utf8))
         } else if let t = teamRepo(p) {
-            i.team = await ApprovalFetch.teamFile(GitHub(token: token(.github) ?? ""), repo: t)
+            i.team = await ApprovalFetch.teamFile(GitHub(token: token(.github) ?? ""), repo: t, rootDirectory: teamFolder(p))
         }
         return i
     }
