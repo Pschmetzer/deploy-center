@@ -40,6 +40,16 @@ gitlab_ci_hits() {
   } > "$out/$n.jsonl" || true
 }
 
+# Every repo in <list> (one slug a line): GitHub workflows side by side, GitLab CI files one after another.
+repo_hits() {
+  local list="$1" out="$2" r
+  if type -P gh >/dev/null 2>&1; then
+    while IFS= read -r r; do [ "$(githost_of "$r")" != github ] || echo "$r"; done < "$list" \
+      | tr '\n' '\000' | xargs_par -0 -r -P "$(parallel_limit 8)" -n 1 bash -c 'workflow_hits "$1" "$0"' "$out"
+  fi
+  while IFS= read -r r; do [ "$(githost_of "$r")" != gitlab ] || gitlab_ci_hits "$r" "$out" </dev/null; done < "$list"
+}
+
 # trig_outage <rows> <reads>: three in four reads or more failed (network down, Mac busy), not one repo.
 trig_outage() {
   jq -e --argjson n "$2" '(map(select(.kind == "unchecked")) | length) as $u | $u >= 3 and $u * 4 >= $n * 3' <<<"$1" >/dev/null
