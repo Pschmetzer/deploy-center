@@ -7,7 +7,9 @@ extension Store {
     func promote(_ asked: Item) {
         Task {
             if OwnerCheck.on, await !OwnerCheck.confirm(L("put \(asked.name) live", "\(asked.name) live schalten")) { return }
-            guard !refusedAsObserver(), let item = itemNow(asked), let id = item.staged, !item.state.isActive else { return }
+            // Going live like a deploy does: migrations get their tick, a critical project its typed name.
+            guard !refusedAsObserver(), let row = itemNow(asked), row.staged != nil, namesTyped([row], preview: false),
+                  let item = itemNow(asked), let id = item.staged, !item.state.isActive else { return }
             do {
                 _ = try await Tool.run([item.platform.cli, "promote", item.id, id, "--yes"], timeout: 120)
                 show(Toast(text: L("\(item.name) is being put live", "\(item.name) wird live geschaltet"), ok: true))
