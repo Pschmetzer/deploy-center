@@ -93,6 +93,7 @@ final class ReliefCenter: ObservableObject {
     func replan() async {
         let text = await Self.psText()
         procs = ReliefPlanner.parsePS(text)
+        let listening = ReliefPlanner.listeningPids(await Self.listeningText())
         let perf = PerfMonitor.shared, q = AppQuitter.shared
         var inp = ReliefInputs()
         inp.load = load ?? ReliefLoad(perCore: 0)
@@ -101,6 +102,7 @@ final class ReliefCenter: ObservableObject {
         inp.docker = perf.docker
         inp.sessions = LocalSessionsMonitor.shared.snapshot?.sessions ?? []
         inp.procs = procs
+        inp.listening = listening
         inp.never = Set(q.config.neverSuggest)
         inp.paused = Set(ledger.entries.map(\.target))
         inp.cooling = ledger.cooling()
