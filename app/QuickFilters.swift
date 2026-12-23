@@ -134,7 +134,8 @@ struct FreezeNote: View {
     @State private var now = Date()
 
     var body: some View {
-        Group {
+        // A stack, not a Group: an empty Group never appears, so its task would never ask.
+        VStack(spacing: 0) {
             if let r = reply, r.visible {
                 Label([r.footerText(demo: Demo.on), r.countdown(now: now)].compactMap { $0 }.joined(separator: " · "),
                       systemImage: r.closed ? "lock.fill" : "lock.open")
