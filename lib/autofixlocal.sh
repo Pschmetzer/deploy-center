@@ -7,6 +7,8 @@
 # `autofix status --json` says whether the pid still lives, so the app shows "working" only while it does.
 # Engine: local (default) or cloud (autofix-engine file or DEPLOYS_AUTOFIX_ENGINE). Uses from deploys: af_state,
 # af_save, af_mask, af_notify, sc_checkout, sc_checkin, sc_claude, sc_slug, sc_pr, job_lock, job_unlock, SCAN_DIR, SELF.
+# shellcheck source=lib/netbound.sh
+declare -F git_net >/dev/null || . "${BASH_SOURCE[0]%/*}/netbound.sh"   # git with a time limit for fetch, push, clone
 
 af_engine() {
   local e="${DEPLOYS_AUTOFIX_ENGINE:-}"
@@ -85,8 +87,7 @@ PROMPT
 af_local_start() {  # af_local_start <deploy id> <payload file>
   local dir; dir="$(af_local_dir)"; mkdir -p "$dir"; chmod 700 "$dir" 2>/dev/null || true
   ( umask 077; cp "$2" "$dir/$1.payload" )
-  perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' "$SELF" autofix local-run "$1" \
-    </dev/null >>"$dir/$1.out" 2>&1 &
+  disk_run_limited --own autofix local-run "$1" </dev/null >>"$dir/$1.out" 2>&1 &
   echo "$!"
 }
 
@@ -163,7 +164,7 @@ af_local_run() {
       af_notify "Autofix: $p needs you, the fix was not pushed ($bad)."
     elif ! git -C "$work" diff --cached --quiet \
        && git -C "$work" -c core.hooksPath=/dev/null -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" commit -q --no-verify -m "$n" \
-       && git -C "$work" -c core.hooksPath=/dev/null push -q --no-verify origin "$fb" \
+       && git_net -C "$work" -c core.hooksPath=/dev/null push -q --no-verify origin "$fb" \
        && url="$(sc_pr "$repo" "$fb" "$br" "$n" "$body")"; then
       url="$(echo "$url" | grep -Eo 'https://[^ ]+' | tail -1)"
       af_local_end "$did" "" "$(jq -nc --arg u "$url" '{prUrl:$u, prState:"open", prNumber:(try ($u | capture("/pull/(?<n>[0-9]+)").n | tonumber) catch null)}')"

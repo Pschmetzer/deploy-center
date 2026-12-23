@@ -52,7 +52,7 @@ perf_history_hours() {
       | .lpc |= num | .swap |= num | .free |= num | .checks |= num] | unique_by(.t) | .[]' "$f" 2>/dev/null
 }
 
-# perf_history_json <from> <until> [minutes]: {since, until, first, minutes, missing, share, peaks, causes, blocks}. "missing" are the
+# perf_history_json <from> <until> [minutes]: {since, until, first, minutes, missing, missingWhy, share, peaks, causes, blocks}. "missing" are the
 # minutes of the window without a line (the Mac slept, the agent was off): they count as neither green nor red.
 # Before the minutes come the hours of hourly.jsonl; "minutes" leaves them out. The causes are of the minutes only.
 perf_history_json() {
@@ -66,6 +66,9 @@ perf_history_json() {
     | {since: $a, until: $b, first: (($hrs + $l)[0].t // null), last: ($l[-1].t // (if ($hrs | length) > 0 then $hrs[-1].t + 3600 else null end)), hoursFromHourly: ($hrs | length),
        minutes: {total: $n, green: ((map(select(.lvl == "green")) | length) + hsum(.n - .y - .r)), yellow: ((map(select(.lvl == "yellow")) | length) + hsum(.y)),
                  red: ((map(select(.lvl == "red")) | length) + hsum(.r)), missing: ([$all - $n, 0] | max)}}
+    # Why minutes are missing (lib/x-perf-store.sh writes gap and gw into the line after a gap): sleep, restart, agent (it did not run).
+    | .missingWhy = ([($l[] | select((.gap | type) == "number") | {k: (.gw // "agent"), v: (([.t, $b] | min) - ([.t - .gap, $a] | max))} | select(.v >= 90) | .v |= (. / 60 | floor)),
+        ($hrs[] | .why // {} | to_entries[] | {k: .key, v: .value})] | group_by(.k) | map({key: .[0].k, value: (map(.v) | add)}) | from_entries)
     | .share = (.minutes | if $n == 0 then null else {green: (.green * 100 / $n | round), yellow: (.yellow * 100 / $n | round), red: (.red * 100 / $n | round)} end)
     | .peaks = {loadPerCore: ($l | peak(.lpc; .pk.l?)), swapMB: ($l | peak(.swap; .pk.s?)), swapoutMBPerMin: ($l | peak(.so; .pk.o?)),
                 checks: ($l | peak(.checks; null)), sessions: ($l | peak(.ses; null)),
@@ -89,7 +92,7 @@ perf_history_print() {  # stdin: perf_history_json
   jq -r "$PERF_REPORT_JQ"'
     if .minutes.total == 0 then "No history in this time. The perf agent writes it (deploys perf install --yes)." else
     "The Mac from \(.since | hm) to \(.until | hm): \(.minutes.red | dur) red, \(.minutes.yellow | dur) yellow, \(.minutes.green | dur) green"
-      + (if .minutes.missing > 5 then " (\(.minutes.missing | dur) without figures: asleep, or the agent was off)" else "" end),
+      + (if .minutes.missing > 5 then " (\(.minutes.missing | dur) without figures: \([.missingWhy | (.sleep // empty | "asleep \(dur)"), (.restart // empty | "restart \(dur)"), (.agent // empty | "the agent did not run \(dur)")] | if length == 0 then "asleep, or the agent was off" else join(", ") end))" else "" end),
     "  load per core: \(.avgLoadPerCore // "–") on average" + (if .peaks.loadPerCore then ", \(.peaks.loadPerCore.v) at the most (\(.peaks.loadPerCore.t | hm))" else "" end),
     (if .peaks.swapMB then "  swap: \(.peaks.swapMB.v / 1024 | r1) GB at the most (\(.peaks.swapMB.t | hm))" else empty end),
     (if .peaks.lowestFreePct then "  memory free: \(.peaks.lowestFreePct.v) % at the least (\(.peaks.lowestFreePct.t | hm))" else empty end),

@@ -482,6 +482,21 @@ start, the number of Claude Code sessions, the peak load and swap since the last
 notes its figures in `perf/peak.tsv`), the biggest groups (`g`) and the biggest processes (`top`). Lines from before
 that have only the first seven keys; the charts handle both.
 
+A line's `t` is UTC, `tz` the minutes this Mac was ahead of it. After a time without a line, the next one says how long (`gap`,
+seconds) and why (`gw`): `sleep`, `restart`, or `agent` when the Mac was awake and the agent did not run. `clk` says by how many
+seconds the clock was moved; when it was wrong by an hour or more for a while, the history from before comes back once it is
+right again. `tc`, `fan` and `th` are the temperature (°C), the fan (RPM) and macOS's thermal state from the app's
+`perf/thermal.jsonl`; `null` where there was no reading in the last 150 seconds.
+
+While the Mac is yellow or red, the agent looks at load and swap every 5 seconds instead of once a minute (a few milliseconds a
+look); the line of the minute keeps the peaks (`pk`). `schema` in `perf/status.json` is the version of these files (2).
+
+The agent writes `perf/hourly.jsonl` (a line per finished hour, 90 days) and `perf/daily.jsonl` (a line per day of this Mac's
+calendar, `d`, two years). Besides the keys below, each has `miss` (minutes without a line) with the reasons in `why`, and `st`: least,
+mean, most and P95 of load, swap, free memory, checks, swap-out rate, temperature and fan. A day that is put together from its
+hours, because its minutes are gone, has no P95 (`null`). `deploys perf uninstall` first copies what was measured to
+`perf/archive/<date>/`; the five newest copies stay, and the files themselves are not deleted.
+
 7 and 30 days appear as soon as `perf/hourly.jsonl` holds an hour the app can read. Of each line it reads `t` (start of
 the hour), `n` (minutes measured), `y` and `r` (minutes yellow and red), all four needed, and `lpc` (mean load per
 core), `pk` (`l`, `s`: peak load per core and swap MB), `swap`, `free` (lowest), `checks` and `g` (mean MB per group).
@@ -556,8 +571,8 @@ deploys perf export --day 2027-01-15         # that day as mac-load-2027-01-15.h
 ```
 
 `perf history` reads `perf/history.jsonl` (one line a minute, the last 24 hours) and, for a longer `--since`, the hours of
-`perf/hourly.jsonl` that have no minute line, when that file is there (`--csv` has the minutes only). Minutes without a line, because the
-Mac slept or the agent was off, are named as such and count as neither green nor red. Lines of an older version have
+`perf/hourly.jsonl` that have no minute line, when that file is there (`--csv` has the minutes only). Minutes without a line are named with the
+reason (asleep, restart, the agent did not run) and count as neither green nor red. Lines of an older version have
 only seven keys: what they lack stays empty. `--json` gives the minutes, the shares, the peaks with their time, the
 causes by group and the course in blocks of 10 minutes.
 

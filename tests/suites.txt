@@ -66,6 +66,7 @@ tests/perf-report-tests.sh tag:cli
 tests/perf-causes-tests.sh tag:cli
 tests/perf-gate-tests.sh tag:cli
 tests/perf-out-tests.sh tag:cli
+tests/perf-store-tests.sh tag:cli
 tests/perf-tests.sh tag:cli
 tests/app-tests.sh mac full tag:app
 ios/Tests/run.sh mac full tag:app
@@ -96,6 +97,7 @@ tests/disk-archive-safety-tests.sh tag:cli
 tests/disk-trash-tests.sh tag:cli
 tests/disk-worktree-tests.sh tag:cli
 tests/disk-bound-tests.sh tag:cli
+tests/net-bound-tests.sh tag:cli
 tests/x-tests.sh slow tag:cli
 tests/repos-tests.sh tag:cli
 tests/repos-cleanup-tests.sh tag:cli

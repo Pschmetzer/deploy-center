@@ -1,0 +1,2 @@
+- The perf agent keeps figures per hour (`perf/hourly.jsonl`, 90 days) and per day (`perf/daily.jsonl`, two years), so the charts have 7 and 30 days and the comparison with yesterday or last week.
+- The history says why minutes are missing (asleep, restart, the agent did not run), survives a wrong clock, holds temperature, fan and thermal state, and looks every 5 seconds while the Mac is yellow or red. `deploys perf uninstall` keeps a copy in `perf/archive/`.

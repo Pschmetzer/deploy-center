@@ -15,6 +15,8 @@
 # <config>/disk/archived.json records name, path, remote, branch, commit and time. Never automatic: by click or --yes.
 # Sourced by deploys; uses die, journal_add, clean_cfg, clean_recent, DISK_DIR, disk_ignored_keep, disk_wt_cwds, disk_wt_used,
 # disk_free_kb, disk_gb.
+# shellcheck source=lib/netbound.sh
+declare -F git_net >/dev/null || . "${BASH_SOURCE[0]%/*}/netbound.sh"   # git with a time limit for fetch, push, clone
 
 disk_archive_what() { echo "projects untouched for ${DEPLOYS_ARCHIVE_DAYS:-60} days whose every commit is on the remote, without stash, worktrees or changes; .env and other ignored files are kept in the backup folder first, the remote URL in archived.json. deploys disk restore <name> clones one back"; }
 disk_archive_file() { printf '%s' "$DISK_DIR/archived.json"; }
@@ -215,11 +217,11 @@ disk_restore_main() {
   p="$(jq -r .path <<<"$e")"; u="$(jq -r .remote <<<"$e")"; b="$(jq -r '.branch // ""' <<<"$e")"; h="$(jq -r '.commit // ""' <<<"$e")"; k="$(jq -r '.backup // ""' <<<"$e")"; bu="$(jq -r '.bundle // ""' <<<"$e")"
   [ ! -e "$p" ] || die "$p is there already: move it away first."
   mkdir -p "$(dirname "$p")" || die "Could not create $(dirname "$p")."
-  git clone -q "$u" "$p" </dev/null || die "Cloning $u failed; the record stays."
+  git_net clone -q "$u" "$p" </dev/null || die "Cloning $u failed; the record stays."
   # A repo copy's commits that were on no remote branch: from its bundle, over the cloned branches (the copy's state wins).
   if [ -n "$bu" ]; then
     [ -f "$bu" ] || die "Cloned to $p, but the bundle $bu with the local commits is missing; the record stays."
-    git -C "$p" fetch -q --update-head-ok "$bu" '+refs/*:refs/*' </dev/null || die "Cloned to $p, but fetching $bu failed; the record stays."
+    git_net -C "$p" fetch -q --update-head-ok "$bu" '+refs/*:refs/*' </dev/null || die "Cloned to $p, but fetching $bu failed; the record stays."
     git -C "$p" reset -q --hard </dev/null || true
   fi
   if [ -n "$b" ] && [ "$(git -C "$p" symbolic-ref -q --short HEAD 2>/dev/null)" != "$b" ]; then

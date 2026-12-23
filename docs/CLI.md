@@ -911,7 +911,11 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_MCP_ALLOW_DEPLOY`, `DEPLOYS_MCP_ALLOW_PROJECTS` | The MCP server (`integrations/mcp`), not the CLI: what an agent may deploy (see its README). `deploys mcp-policy` narrows it for every client |
 | `DEPLOYS_DISK_FIND_SECS` | seconds the disk commands give one folder check (default 20): a folder that cannot be judged in time counts as in use and is not deleted |
 | `DEPLOYS_DISK_DU_SECS`, `DEPLOYS_DISK_LSOF_SECS` | seconds the disk commands give one size (60) and the list of open files (30): a size not measured in time is shown as unknown (`?`; in JSON `"kb": 0` with `"sizeUnknown": true`), and without the list of open files nothing is deleted that needs it |
-| `DEPLOYS_BG_MAX_SECS` | seconds a run in the background may take (default 21600, 6 hours): then it and everything it started is ended |
+| `DEPLOYS_BG_MAX_SECS` | seconds a run in the background may take (default 21600, 6 hours; scheduled jobs and `codex fix-all` 43200): then it and everything it started is ended |
+| `DEPLOYS_GIT_NET_SECS` | seconds one `git fetch`, `push` or `ls-remote` may take in `prs`, `repos`, `scan`, `autofix` and the like (default 900; `0` no limit) |
+| `DEPLOYS_GIT_CLONE_SECS` | the same for a clone (default 14400, 4 hours) |
+| `DEPLOYS_CODEX_WAIT` | seconds `codex fix-all` waits for a running bug scan (default 7200) |
+| `DEPLOYS_QUEUE_WAIT` | seconds a session that was ended waits for its place in the archive queue (default 30) |
 | `DEPLOYS_GIT_FETCH_SECS` | seconds `deploys clean` waits for one `git fetch` (default 120) |
 | `DEPLOYS_PERF_CACHE_SECS` | seconds `perf status --json` reuses its last answer (default 5, 0 in test runs; 0 turns the cache off) |
 | `DEPLOYS_CHROME_DIR` | the Chrome folder `deploys logins` reads cookie names and expiry dates from (default `~/Library/Application Support/Google/Chrome`) |
@@ -980,6 +984,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_PERF_KILL_AFTER` | seconds between TERM and KILL when `perf clean` or `perf reap` stop a process (default 10) |
 | `DEPLOYS_PERF_DB_WAIT` | seconds to wait after starting a Docker stack's databases (default 3) |
 | `DEPLOYS_PERF_NORECORD` | `1`: `perf status` does not record its sample |
+| `DEPLOYS_PERF_FAST_SECS`, `DEPLOYS_PERF_FAST_EVERY` | while the Mac is yellow or red, the perf agent looks again every `EVERY` (5) seconds until `SECS` (50) seconds after its start; `SECS` 0 turns that off |
 | `DEPLOYS_PERF_LABEL` | the launchd label of the performance agent (default `app.deploycenter.perf`) |
 | `DEPLOYS_PERF_TASKPOLICY` | the `taskpolicy` program `perf gate` runs a heavy command through at background priority (default /usr/sbin/taskpolicy; tests point it at a fake) |
 | `DEPLOYS_PERF_NOTIFY_CMD` | a program called with a title and a text instead of a Mac notification (no shell) |
@@ -1014,7 +1019,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_SAVINGS_TTL` | seconds `simulate` and `ledger` reuse the pushes and builds they read (default 3600, `0` reads again) |
 | `DEPLOYS_TIMEOUT` | the older name of `DEPLOYS_CLI_TIMEOUT`, used where that is not set |
 | `DEPLOYS_LOG_MAX_BYTES` | size past which a job log is renamed to `.1` (default 1 MB); runs from launchd rotate by themselves, others with `DEPLOYS_LOG_ROTATE=1` |
-| `DEPLOYS_CLI_TIMEOUT` | seconds a `gh api` or `vercel api` call may take (default 90; `0` no limit; `glab api` follows `DEPLOYS_GITLAB_TIMEOUT`). The Vercel CLI asks `DEPLOYS_VERCEL_TIMEOUT` first (default 60), then this one |
+| `DEPLOYS_CLI_TIMEOUT` | seconds a `gh api` or `vercel api` call may take (default 90; `0` no limit; three times that for `gh pr create`, `merge` and the like; `glab api` follows `DEPLOYS_GITLAB_TIMEOUT`). The Vercel CLI asks `DEPLOYS_VERCEL_TIMEOUT` first (default 60), then this one |
 | `DEPLOYS_PROVIDER_TIMEOUT` | seconds one provider may take to list its projects for `changed`, `plan` and the app (default 600; `0` no limit); after that it is named as unreadable and the others still count |
 | `DEPLOYS_CONFIRM_TIMEOUT` | seconds the question before a live change waits for an answer on the terminal (default: no limit); after that the answer is "no" and nothing is changed |
 | `DEPLOYS_JOURNAL_STRICT` | `1`: when a line cannot be written to the history (full disk, read-only file), the command stops with an error instead of a warning, for setups that must keep a complete record |

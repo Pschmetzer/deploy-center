@@ -372,6 +372,7 @@ jobs:
           bash tests/disk-trash-tests.sh
           bash tests/disk-worktree-tests.sh
           bash tests/disk-bound-tests.sh
+          bash tests/net-bound-tests.sh
       - name: Evening report tests (deploys evening)
         run: /bin/bash tests/evening-tests.sh
       - name: Extra commands (lib/x-*.sh, tests/x/)
@@ -414,6 +415,8 @@ jobs:
         run: /bin/bash tests/perf-gate-tests.sh
       - name: Tests (load of the Mac, metrics, advice, evening, report, status line)
         run: /bin/bash tests/perf-out-tests.sh
+      - name: Tests (hourly and daily figures of the Mac, gaps, clock jumps)
+        run: /bin/bash tests/perf-store-tests.sh
       - name: Speed tests (the list is printed as before the speed changes)
         run: /bin/bash tests/perf-tests.sh
       - name: Benchmark, 200 projects (reports only, never fails the build)
@@ -736,6 +739,7 @@ jobs:
           bash tests/disk-trash-tests.sh
           bash tests/disk-worktree-tests.sh
           bash tests/disk-bound-tests.sh
+          bash tests/net-bound-tests.sh
       - name: Evening report tests (deploys evening)
         run: bash tests/evening-tests.sh
       - name: Extra commands (lib/x-*.sh)
@@ -778,6 +782,8 @@ jobs:
         run: bash tests/perf-gate-tests.sh
       - name: Tests (load of the Mac, metrics, advice, evening, report, status line)
         run: bash tests/perf-out-tests.sh
+      - name: Tests (hourly and daily figures of the Mac, gaps, clock jumps)
+        run: bash tests/perf-store-tests.sh
       - name: Speed tests
         run: bash tests/perf-tests.sh
 

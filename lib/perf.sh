@@ -196,6 +196,7 @@ perf_history_add() {  # perf_history_add <status JSON>
     adm:(if .admit then 1 else 0 end), ses:(.claudeSessions // 0),
     pk:(if ($pk | length) > 0 then $pk else null end),
     g:([.groups[:4][]? | [.key, .mb]]), top:([.top[:3][]? | [.name, .mb, .group]])}' <<<"$1" 2>/dev/null)" || return 0
+  ! declare -F perfstore_line >/dev/null || line="$(perfstore_line "$line")"   # lib/x-perf-store.sh: time zone, gaps, clock jumps, temperature
   printf '%s\n' "$line" >> "$f" 2>/dev/null || return 0
   n="$(wc -l < "$f" | tr -d ' ')"
   if [ "$n" -gt $(( PERF_HISTORY_MAX_SEC / 60 + 60 )) ]; then

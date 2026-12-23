@@ -276,9 +276,11 @@ perf_tick_main() {
   snap="$(perf_judge "$raw" "$procs" "$conf" "$(perf_prev_sample "$now" 30)")" || return 0
   perf_record "$now" "$(echo "$raw" | awk '{print $11}')"
   snap="$(perf_with_limits "$snap" "$conf" 2>/dev/null || echo "$snap")"
+  ! declare -F perfstore_status >/dev/null || snap="$(perfstore_status "$snap")"   # lib/x-perf-store.sh
   perf_history_add "$snap"
   mkdir -p "$PERF_DIR"; echo "$snap" > "$PERF_DIR/status.json.$$" && mv -f "$PERF_DIR/status.json.$$" "$PERF_DIR/status.json"
   lvl="$(jq -r .level <<<"$snap")"
+  ! declare -F perfstore_tick >/dev/null || perfstore_tick "$snap" || true   # hourly.jsonl, daily.jsonl
   # A gap (restart, the agent paused): "red since" from before says nothing about now.
   local seen; seen="$(cat "$PERF_DIR/last-tick" 2>/dev/null || true)"; echo "$now" > "$PERF_DIR/last-tick"
   [[ "$seen" =~ ^[0-9]+$ ]] && [ $(( now - seen )) -le 600 ] || rm -f "$PERF_DIR/red-since"
@@ -324,6 +326,7 @@ perf_tick_main() {
     echo "$now" > "$PERF_DIR/last-clean"
     if [ "$(jq -r .clean <<<"$conf")" = true ]; then json=0 perf_clean_main --yes --quiet; else json=0 perf_clean_main --dry-run --quiet; fi
   fi
+  ! declare -F perfstore_fast >/dev/null || perfstore_fast "$lvl" || true   # every 5 s while the Mac is busy: last, it fills the minute
   return 0
 }
 
@@ -573,6 +576,7 @@ perfclean_main() {
       echo "Installed $PERF_LABEL: every minute status and samples, a notification when red for a while, cleanup every 10 min ($( [ "$clean" = 1 ] && echo "stops orphans" || echo "report only" )), Docker idle stop $( [ "$dock" = 1 ] && echo on || echo off ), hung check runs stopped every 5 min $( [ "$reap" = 1 ] && echo on || echo off ), shedding under memory pressure $( [ "$shed" = 1 ] && echo on || echo off ), dev servers of finished work stopped $( [ "$fin" = 1 ] && echo on || echo off ), check runs paused over 4 per core $( [ "$pch" = 1 ] && echo on || echo off ). Log: $PERF_DIR/clean.log" ;;
     uninstall)
       declare -F job_off >/dev/null || { echo "perf uninstall runs through deploys." >&2; return 1; }
+      ! declare -F perfstore_archive >/dev/null || perfstore_archive
       job_off "$PERF_LABEL"; echo "Removed $PERF_LABEL." ;;
   esac
 }
