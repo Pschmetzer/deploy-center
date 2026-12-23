@@ -113,8 +113,23 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         undo?.registerUndo(withTarget: self) { p in MainActor.assumeIsolated { p.restore(before) } }
         // Undone back to what is in the file, there is nothing to save.
         dirty = !NSDictionary(dictionary: whole).isEqual(to: saved)
-        version += 1
+        // Markers and subtitle lines are no part of the composition: the preview stays, only the views redraw.
+        if Self.onlyTextChanged(before, snapshot) { objectWillChange.send() } else { version += 1 }
         keepDraft()
+    }
+    private static func onlyTextChanged(_ a: Snapshot, _ b: Snapshot) -> Bool {
+        func picture(_ s: Snapshot) -> NSDictionary {
+            var o = s.doc
+            o["subtitles"] = nil
+            var meta = o["metadata"] as? [String: Any] ?? [:]; meta["markers"] = nil
+            o["metadata"] = meta.isEmpty ? nil : meta
+            LookStore.pack(s.cuts, into: &o)
+            // A file read again makes new cuts, which the preview has to be built from.
+            o["volume"] = s.volume; o["uids"] = s.cuts.map(\.uid.uuidString)
+            return o as NSDictionary
+        }
+        // Nothing changed at all is not "only text": Reload asks for a new preview that way.
+        return !NSDictionary(dictionary: a.doc).isEqual(to: b.doc) && picture(a).isEqual(picture(b))
     }
     private func restore(_ s: Snapshot) {
         let before = snapshot
