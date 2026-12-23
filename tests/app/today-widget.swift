@@ -66,6 +66,19 @@ func suite_today() {
     expect("today: the Mac", "\(t.mac?.level ?? "")/\(t.mac?.freeGB ?? -1)", "red/21")
     expect("today: attention, most urgent first", t.attention.map(\.kind.rawValue), ["failed", "mac", "conflict", "waiting", "stopped", "stuck"])
     expect("today: a session without a title shows its folder", t.attention.first { $0.kind == .stopped }?.title ?? "", "site")
+    expect("today: a waiting row says how long, and the account when there are two",
+           t.attention.first { $0.kind == .waiting }?.detail ?? "", "\(TodaySummary.age(hours: 1)) · Work")
+    let twice = try! dec.decode(DesktopSessionsSnapshot.self, from: Data("""
+    {"totals":{"accounts":1,"open":3,"done":0,"waiting":3,"running":0,"stopped":0,"accountsWithDone":0},
+     "accounts":[{"id":"a1","label":"Work","active":true,"open":3,"done":0,"waiting":3,"running":0,"stopped":0,"sessions":[
+        {"id":"s1","title":"Fix login","folder":"app","state":"waiting","idleHours":1,"prs":[],"stopReason":null,"stopKey":null,"stopNote":null,"openUrl":"claude://a"},
+        {"id":"s2","title":"Fix login","folder":"app","state":"waiting","idleHours":50,"prs":[],"stopReason":null,"stopKey":null,"stopNote":null,"openUrl":"claude://b"},
+        {"id":"s3","title":"Docs","folder":"site","state":"waiting","idleHours":0,"prs":[],"stopReason":null,"stopKey":null,"stopNote":null,"openUrl":"claude://c"}]}]}
+    """.utf8))
+    let bundled = TodaySummary.make(now: noon, calendar: cal, desktop: twice, cloud: nil, prs: nil, level: nil, memory: nil,
+                                    journal: [], failed: [], demo: false, mask: { $0 }).attention
+    expect("today: the same title is one row with its count", bundled.map(\.title), ["Fix login ×2", "Docs"])
+    expect("today: the oldest age, no account name when there is only one", bundled.map(\.detail), [TodaySummary.age(hours: 50), TodaySummary.age(hours: 0)])
     expect("today: the conflict names repo and PR", t.attention.first { $0.kind == .conflict }?.title ?? "", "me/app#42")
 
     // Nothing known is not zero: switched-off sources stay nil; an unknown level is no Mac at all.
