@@ -35,6 +35,8 @@ import Foundation
     setenv("DEPLOYS_CONFIG", dir.path, 1)
     defer { unsetenv("DEPLOYS_CONFIG"); try? FileManager.default.removeItem(at: dir) }
     try? Data("{\"other\": 1}".utf8).write(to: NudgeSetting.url)
+    expect("nudge: never run", [NudgeSetting.everRun(["enabled": true]), NudgeSetting.everRun(["lastRun": 5])], [false, true])
+    expect("nudge: the task asks first", NudgeSetting.taskText.contains("deploys desktop-sessions nudge due"), true)
     if NudgeSetting.url.path.hasPrefix(dir.path) {
         expect("ideen: saved", NudgeSetting.save(false), true)
         expect("ideen: other key stays", (try? String(contentsOf: NudgeSetting.url, encoding: .utf8))?.contains("other") ?? false, true)

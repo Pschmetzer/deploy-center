@@ -311,6 +311,12 @@ enum NudgeSetting {
             o["enabled"] = on
             return write(o)
     }
+    /// `nudge due` notes `lastRun`; without it no task of the user has ever nudged, and the switch alone does nothing.
+    static func everRun(_ o: [String: Any]) -> Bool { o["lastRun"] != nil }
+    static var taskText: String {
+        L("Run `deploys desktop-sessions nudge due`. Unless it prints “due”, stop here. Otherwise send “keep going” to each of my idle Claude sessions that still has open work.",
+          "Führe `deploys desktop-sessions nudge due` aus. Gibt es nicht „due“ aus, hör hier auf. Sonst schick jeder meiner untätigen Claude-Sitzungen mit offener Arbeit „weiter“.")
+    }
     /// The interval and window the nudge task honours (`deploys desktop-sessions nudge due`): every 30 min, always, when missing.
     static var object: [String: Any] {
         guard let d = try? Data(contentsOf: url), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return [:] }
@@ -447,6 +453,10 @@ struct DesktopSessionsMenuSection: View {
                 Toggle(L("Keep idle sessions going automatically", "Untätige Sitzungen automatisch weiterlaufen lassen"), isOn: Binding(
                     get: { nudge },
                     set: { if NudgeSetting.save($0) { nudge = $0 } else { Self.notSaved() } }))
+                if nudge && !NudgeSetting.everRun(NudgeSetting.object) {
+                    Text(L("  Nothing has nudged yet: this needs a scheduled task of yours.", "  Noch hat nichts angestupst: dafür braucht es eine eigene geplante Aufgabe."))
+                    Button(L("  Copy the task text", "  Aufgabentext kopieren")) { Pasteboard.copy(NudgeSetting.taskText) }
+                }
                 Picker(L("  Every", "  Alle"), selection: Binding(
                     get: { nudgeEvery },
                     set: { if NudgeSetting.set(["everyMin": $0]) { nudgeEvery = $0 } else { Self.notSaved() } })) {
