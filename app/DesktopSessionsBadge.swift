@@ -25,7 +25,7 @@ struct DesktopSessionsPill: View {
             Button { open.toggle() } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "checkmark.circle").foregroundStyle(.secondary)
-                    Text(DesktopSessionsBadgeText.pill(done: s.totals.done, archived: cleaner.archivedLastWeek))
+                    Text(DesktopSessionsBadgeText.pill(done: s.totals.done, archived: cleaner.archivedLastWeek)).lineLimit(1)
                     Image(systemName: "chevron.down").font(.caption2).foregroundStyle(.secondary)
                 }
                 .contentShape(Rectangle())
@@ -51,7 +51,7 @@ struct DesktopSessionsPill: View {
 
 enum DesktopSessionsBadgeText {
     static func label(_ n: Int) -> String {
-        L("Claude: \(n) done, ready to archive", "Claude: \(n) fertig zum Archivieren")
+        L("Claude: \(n) done", "Claude: \(n) fertig")
     }
     /// What the pill shows, and what VoiceOver says for it.
     static func pill(done: Int, archived: Int) -> String {

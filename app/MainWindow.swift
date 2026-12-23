@@ -1358,11 +1358,11 @@ struct ContentView: View {
                     }
                     .buttonStyle(.plain)
                     .help(line + "\n" + summaryHelp(w))
-                    .accessibilityHint(L("Shows the projects with changes", "Zeigt die Projekte mit Änderungen"))
+                    .accessibilityHint(L("Shows the projects with changes", "Zeigt die Projekte mit Änderungen")).layoutPriority(1)
                     WaitingTrend(history: store.history)
                     NextUpButton(items: store.allItems.filter { !store.isHidden($0) })
                 } else {
-                    Text(line).font(.callout.weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(line).font(.callout.weight(.medium)).foregroundStyle(.secondary).lineLimit(1).layoutPriority(1)   // before the pills: what waits is the line's message
                         .help([line, summaryHelp(w)].filter { !$0.isEmpty }.joined(separator: "\n"))
                 }
                 FailureAlarm(sortOrder: $sortOrder)
