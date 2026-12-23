@@ -128,10 +128,16 @@ struct Incident: Codable, Equatable, Identifiable {
         add(.severity, "\(s.label): \(s.meaning(team))", at: at)
     }
 
-    mutating func end(impact: String, cause: String, at: Date = Date()) {
+    /// Impact and likely cause as typed so far, kept while the incident is open.
+    mutating func draft(impact: String, cause: String) {
         guard open else { return }
         self.impact = Self.safe(impact)
         self.cause = Self.safe(cause)
+    }
+
+    mutating func end(impact: String, cause: String, at: Date = Date()) {
+        guard open else { return }
+        draft(impact: impact, cause: cause)
         add(.ended, at: at)
         endedAt = at
     }
