@@ -149,7 +149,8 @@ nq_fix_order() {
       | .blocks += [{id:$id, name:"Night queue fix", text:($t | .[0:19000])}]
       | .tasks += [{id:$id, repo:$r, name:"Fix a failed night run", blocks:[$id], schedule:{kind:"once", date:$d, at:$hm}, model:"sonnet", on:true}]' \
       | tasks_write ) >/dev/null || { echo "the fix task could not be written (tasks.json)"; return 0; }
-  echo "fix task nq-$id for $repo (sent by deploys tasks with the Claude account in use)"
+  if nt_scheduled; then echo "fix task nq-$id for $repo (sent by deploys tasks with the Claude account in use)"
+  else echo "fix task nq-$id for $repo written, not sent: deploys tasks schedule on"; fi
 }
 
 # nq_run_one <job json>: runs it, prints "<rc>\t<seconds>\t<log>".
@@ -203,7 +204,7 @@ nq_missed() {
 }
 
 nq_run() {
-  local now_="" yes="" lock="$CONFIG_DIR/locks/night-queue" win job id name rc secs log n=0 bad=0 fixmsg
+  local now_="" yes="" lock="$CONFIG_DIR/locks/night-queue" win job id name rc secs log n=0 bad=0 fixmsg unsent=""
   while [ "$#" -gt 0 ]; do case "$1" in --yes) yes=1 ;; --now) now_=1 ;; *) die "Usage: deploys night-queue run --yes [--now]" ;; esac; shift; done
   [ -n "$yes" ] || die "This runs every queued command on this Mac now, at full load. Add --yes (the scheduled job does)."
   require_write "night-queue run"
@@ -241,6 +242,7 @@ nq_run() {
     else
       bad=$((bad + 1))
       fixmsg="$(nq_fix_order "$(nq_conf | jq -c --arg id "$id" '.jobs[] | select(.id == $id)')" "$log" | tail -n 1)"
+      case "$fixmsg" in *"not sent"*) unsent=" Fix tasks were not sent: deploys tasks schedule on." ;; esac
       journal_add local "$name" failed "Night queue: exit $rc after $((secs / 60)) min; $fixmsg" 2>/dev/null || true
       echo "night-queue: $name failed (exit $rc); $fixmsg"
     fi
@@ -249,7 +251,7 @@ nq_run() {
     nq_edit '.lastRun = $t' --arg t "$(nq_clock)"
     local left; left="$(nq_conf | jq '[.jobs[] | select(.status == "queued")] | length')"
     local msg
-    msg="Night queue: $n run(s), $bad failed$([ "$left" = 0 ] || echo ", $left wait for the next night")."
+    msg="Night queue: $n run(s), $bad failed$([ "$left" = 0 ] || echo ", $left wait for the next night").$unsent"
     echo "$msg"
     if [ "$bad" -gt 0 ] && declare -F af_notify >/dev/null; then af_notify "$msg" >/dev/null 2>&1 || true; fi
   fi
@@ -288,7 +290,8 @@ x_night_queue_main() {
       echo "Night window $1.$(nq_scheduled && echo " Run deploys night-queue schedule on again for the new start time.")" ;;
     autofix)
       case "${1:-}" in
-        on) nq_edit '.autofix = true'; echo "A failed night run becomes a fix task (sent by deploys tasks with the Claude account in use)." ;;
+        on) nq_edit '.autofix = true'; echo "A failed night run becomes a fix task (sent by deploys tasks with the Claude account in use)."
+            nt_scheduled || echo "Tasks do not go out by themselves yet: deploys tasks schedule on" ;;
         off) nq_edit '.autofix = false'; echo "A failed night run only leaves a fix order file and a journal line." ;;
         "") nq_conf | jq -r 'if .autofix then "on" else "off" end' ;;
         *) die "Usage: deploys night-queue autofix [on|off]" ;;

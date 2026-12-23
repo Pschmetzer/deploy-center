@@ -68,6 +68,8 @@ expect "fix task: a one-time task now, on, for the repo" "$(jq -c --arg id "nq-$
   '[["acme/mac-app",true,"once","2026-12-15","01:05"]]'
 expect "fix task: the file passes the tasks check" "$(bash ./deploys tasks list --json >/dev/null 2>&1; DEPLOYS_LIB=1 bash -c '. ./deploys; tasks_problems' < "$t")" ""
 has "journal: the failed line names the fix task" "$(J '[.[] | select(.result == "failed") | .detail] | join(" ")')" "fix task nq-$id2"
+has "no tasks schedule: the line says it was not sent" "$(J '[.[] | select(.result == "failed") | .detail] | join(" ")')" "written, not sent: deploys tasks schedule on"
+has "... and so does the summary" "$o" "1 failed. Fix tasks were not sent: deploys tasks schedule on."
 [ ! -d "$DEPLOYS_CONFIG/tasks.lock" ] && ok "fix task: the tasks lock is given back" || fail "tasks lock" "left behind"
 
 # --- the time limit (timeoutSec: seconds, for this test), autofix off, a folder without GitHub ---
@@ -78,6 +80,8 @@ o="$(night 02:00)"
 has "limit: a run over its time is ended" "$o" "slow failed (exit 142)"
 expect "autofix off: no new task" "$(jq '[.tasks[] | select(.id | startswith("nq-"))] | length' "$t")" "1"
 expect "autofix" "$(d autofix)" "off"
+has "autofix on: says tasks are not sent yet" "$(d autofix on)" "deploys tasks schedule on"
+d autofix off >/dev/null
 
 # --- window, remove, clear, list ---
 has "window: a bad one is refused" "$(d window 07:00-07:00)" "Usage"
