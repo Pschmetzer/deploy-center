@@ -24,6 +24,8 @@ A line-by-line reading, not a parser: full-line `//` comments are left out. Each
 11 keys     A key is never put into UserDefaults or @AppStorage; widgets read no key (no `Keychain.`, no `SecItem` in
             widgets/); the app declares no document or imported type, so no file can bring a key in (IDEEN-74 G 520,
             559, 561, 562: the App Group holds the snapshot only, see shared/DeploySnapshot.swift).
+12 strict   With strict protection no key is read in the background: the background refresh, the "Check now" shortcut,
+            KeepAlive and the deploy follow ask `Keychain.mayRead(` before they read a key or ask for background time.
 
     python3 -I ios/Tests/check-security.py [repo root]
 """
@@ -33,7 +35,7 @@ import re
 import sys
 
 FOLDERS = ["ios/App", "ios/Common", "shared", "widgets"]
-MUTATING_CLIENT = ("deploy", "cancel", "rollback", "service", "setAutoDeploy", "promote", "redeploy", "restart", "suspend", "resume")
+MUTATING_CLIENT = ("deploy", "cancel", "rollback", "advanceRolling", "service", "setAutoDeploy", "promote", "redeploy", "restart", "suspend", "resume")
 ENTITLEMENTS = {
     # time-sensitive: "I am on call" lets a production failure through a Focus (IDEEN-74 1053); it reads and sends nothing.
     "ios/Config/DeployCenter.entitlements": {"com.apple.security.application-groups", "keychain-access-groups",
@@ -42,6 +44,16 @@ ENTITLEMENTS = {
 }
 # Control Center labels cannot be redacted; the control shows a name the person picked themselves.
 WIDGET_TEXT_OK = {"widgets/MoreControls.swift"}
+
+
+# (file, function, what reads a key or keeps the app running there): `Keychain.mayRead(` comes before it.
+BACKGROUND = [
+    ("ios/App/DeployCenterApp.swift", "schedule", r"BGAppRefreshTaskRequest\("),
+    ("ios/App/DeployCenterApp.swift", "run", r"forgetKeptTokens|refreshLink|hasAccount|\.reload\("),
+    ("ios/App/SiriExtras.swift", "perform", r"forgetKeptTokens|refreshLink|hasAccount"),
+    ("ios/App/KeepAlive.swift", "start", r"beginBackgroundTask|submitContinued"),
+    ("ios/App/PhoneStoreHistory.swift", "follow", r"self\.status\("),
+]
 
 
 def code_lines(path):
@@ -159,6 +171,22 @@ def check(root):
             if name.startswith("widgets/") and re.search(r"\bKeychain\.|\bSecItem", line):
                 bad.append(f"keys: {name}:{number}: a widget reads the keychain")
 
+    # 12 strict
+    for name, fname, reads in BACKGROUND:
+        path = root / name
+        if not path.exists():
+            continue
+        hits = [body for _, f, body in functions(code_lines(path)) if f == fname and any(re.search(reads, l) for _, l in body)]
+        if not hits:
+            bad.append(f"strict: {name}: {fname}() not found; update BACKGROUND in check-security.py")
+        for body in hits:
+            asked = False
+            for number, line in body:
+                asked = asked or "Keychain.mayRead(" in line
+                if re.search(reads, line) and not asked:
+                    bad.append(f"strict: {name}:{number}: {fname}() reads a key or stays running without asking Keychain.mayRead( first")
+                    break
+
     # 6 lock
     notes = root / "ios/App/Notes.swift"
     if notes.exists():
@@ -240,7 +268,7 @@ def main():
     for problem in bad:
         print("FAIL", problem)
     if not bad:
-        print("ok   security rules: writes, Face ID, links, intents, keychain, lock screen, widgets, logs, sharing, plist, keys")
+        print("ok   security rules: writes, Face ID, links, intents, keychain, lock screen, widgets, logs, sharing, plist, keys, strict protection")
     return 1 if bad else 0
 
 

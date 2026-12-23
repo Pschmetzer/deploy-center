@@ -110,6 +110,12 @@ extension PhoneStore {
         while !last && !Task.isCancelled {
             last = Date() >= end
             if !last { try? await Task.sleep(for: .seconds(PollEvery.seconds(elapsed: Date().timeIntervalSince(start)))) }
+            // Strict protection: nothing is asked while the app is away; the follow goes on when it is open again.
+            while !Keychain.mayRead(inBackground: UIApplication.shared.applicationState == .background) && !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+            }
+            if Task.isCancelled { break }
+            last = last || Date() >= end
             let s: String
             do { s = try await (check ?? { try await self.status(p, id) })().lowercased() }
             catch {
@@ -180,12 +186,13 @@ extension PhoneStore {
         // One note per project replaces the last good news; an end that is not good stays (it has its own id).
         // A cancel the person made themselves needs none.
         if away && !canceledByUser {
-            let cause = failed && !rollback ? await noteCause(p, DeployRecord(id: id, state: "ERROR", at: start, finishedAt: Date()), until: Date().addingTimeInterval(5)) : nil
-            let refusal = failed ? await redeployRefusal(p, until: Date().addingTimeInterval(5)) : nil
+            let mayRead = Keychain.mayRead(inBackground: true)
+            let cause = mayRead && failed && !rollback ? await noteCause(p, DeployRecord(id: id, state: "ERROR", at: start, finishedAt: Date()), until: Date().addingTimeInterval(5)) : nil
+            let refusal = mayRead && failed ? await redeployRefusal(p, until: Date().addingTimeInterval(5)) : nil
             await Notes.post(text, project: p.key, projectName: p.shownName, id: ok || replaced || canceledByOthers ? nil : (failed ? "failed:" : "deploy-") + "\(p.key)-\(Int(Date().timeIntervalSince1970))", detail: cause,
                              sha: p.foreignRepo ? nil : p.headSha, refusal: refusal)
         }
-        await reload()
+        if Keychain.mayRead(inBackground: UIApplication.shared.applicationState == .background) { await reload() }
     }
 
     /// True when the ready deploy still has no production traffic after about 30 s. READY and the domain

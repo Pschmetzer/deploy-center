@@ -12,7 +12,7 @@ import re
 import sys
 
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
-WRITE = re.compile(r"try await (?:[\w.]*\b(?:vercel\(\)|v|r)|(?:Render|Vercel)\(.*\))\.(deploy|rollback|cancel|service|setAutoDeploy|promote)\(")
+WRITE = re.compile(r"try await (?:[\w.]*\b(?:vercel\(\)|v|r)|(?:Render|Vercel)\(.*\))\.(deploy|rollback|cancel|service|setAutoDeploy|promote|advanceRolling)\(")
 FUNC = re.compile(r"^\s*(?:@\w+\s+)*(?:private |fileprivate |public |internal )?(?:static )?func (\w+)")
 bad = []
 writes = 0

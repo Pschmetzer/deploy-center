@@ -361,7 +361,7 @@ struct AppDataView: View {
             vercelKey: s.token(.vercel) != nil, renderKey: s.token(.render) != nil, githubKey: s.token(.github) != nil,
             errors: s.errors, cacheBytes: bytes,
             // The switches support asks about first: yes/no and numbers only (IDEEN-74 ui 1297).
-            lockOn: lockOn, lockGraceMinutes: d.integer(forKey: LockGrace.key), strictKeys: d.bool(forKey: Keychain.strictKey),
+            lockOn: lockOn, lockGraceMinutes: d.integer(forKey: LockGrace.key), strictKeys: Keychain.strict,
             notify: d.bool(forKey: "notify"), backgroundMinutesAgo: Background.lastRun.map { max(0, Int(Date().timeIntervalSince($0) / 60)) },
             lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled, device: isPad ? "iPad" : "iPhone",
             managed: m.isManaged, managedProblems: m.problems.count, managedUnknown: m.unknown,

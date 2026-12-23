@@ -41,6 +41,10 @@ MUTANTS = [
      "<key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeName</key><string>Key</string></dict></array><key>CFBundleURLTypes</key>"),
     ("plist", "ios/Config/DeployCenter.entitlements", "<key>keychain-access-groups</key>",
      "<key>com.apple.developer.icloud-services</key><array/><key>keychain-access-groups</key>"),
+    ("strict", "ios/App/DeployCenterApp.swift", "guard Keychain.mayRead(inBackground: true) else { return }\n", "\n"),
+    ("strict", "ios/App/SiriExtras.swift", "!store.demo && !Keychain.mayRead(inBackground: true)", "false"),
+    ("strict", "ios/App/KeepAlive.swift", "guard Keychain.mayRead(inBackground: true) else { return k }", ""),
+    ("strict", "ios/App/PhoneStoreHistory.swift", "while !Keychain.mayRead(inBackground: UIApplication.shared.applicationState == .background)", "while false"),
 ]
 
 

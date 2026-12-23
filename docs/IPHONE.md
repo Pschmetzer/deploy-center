@@ -55,6 +55,9 @@ Nothing starts without Face ID (or the device code):
   and deploys them all after one confirmation and one Face ID question.
 - **Live again …** on a built deploy in the history is a rollback to it; **Roll back …** goes back to the
   deploy before.
+- **Rolling Release (Vercel):** the project's details show the rollout. "Advance to … %" approves the next stage when
+  Vercel waits for that; "Abort the rollout …" rolls back to the deploy before. Each asks for Face ID, and the team
+  rules count as for a deploy or a rollback.
 - **Render:** "Pause the service …", "Resume the service …" and "Restart the service …", each with Face ID.
 
 A deploy or rollback started here shows on the lock screen and in the Dynamic Island while the app runs. "Cancel the
@@ -87,6 +90,8 @@ rollback question. **I am on call** in Settings lets production failures through
   refuse that deploy (role, organization, `deploy-center.json`, approvals); the same is checked again before the
   question opens. "App icon badge" counts waiting pull requests, failed projects or open approvals (waiting projects
   that still miss approvals, read at most every 15 minutes), or nothing.
+  With "Strict protection of the keys" there is no background check: no key is read while the app is in the
+  background, a deploy is followed only while the app is open, and "Check now" answers from the last state.
 - **Widgets.** "Deploy Center" (what waits), "Deploy Center, filtered" (one platform, or only failed deploys), "Failed deploys", "Open outages" and "Mac" (how busy the paired Mac is) on the home screen; on iOS 18 controls for Control Center, the
   lock screen and the Action button: what waits, "Failed deploys", "Project state" for one project you choose, and "Refresh now". Widgets
   hold no keys. A waiting project in the widget has a deploy button that only opens the app's question for it; the
@@ -150,7 +155,8 @@ code first.
 | List, status, history, build log, previews, build minutes | Vercel | reads projects and deployments (`GET /v10/projects`, `/v6/deployments`, `/v3/deployments/…/events`) |
 | Deploy, redeploy | Vercel | `POST /v13/deployments` |
 | Cancel a build | Vercel | `PATCH /v12/deployments/…/cancel` |
-| Roll back | Vercel | `POST /v1/projects/…/rollback/…` |
+| Roll back, abort a rollout | Vercel | `POST /v1/projects/…/rollback/…` |
+| Advance a rollout | Vercel | `POST /v1/projects/…/rolling-release/approve-stage` |
 | List, status, history, build log | Render | reads services, deploys and logs (`GET /services`, `/services/…/deploys`, `/logs`) |
 | Deploy, cancel, roll back | Render | `POST /services/…/deploys`, `…/deploys/…/cancel`, `…/rollback` |
 | Pause, resume, restart a service | Render | `POST /services/…/suspend`, `resume`, `restart` |

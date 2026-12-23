@@ -39,7 +39,7 @@ extension PhoneStore {
     }
     /// "Rolling out: 25 % …" while a Vercel Rolling Release of the project is active. nil: none, not Vercel, the demo, or
     /// it could not be read (a plan without the feature): it is a hint, so no error is said.
-    func rollingRelease(_ p: PhoneProject) async -> String? {
+    func rollingRelease(_ p: PhoneProject) async -> Vercel.RollingRelease? {
         guard !demo, p.provider == .vercel else { return nil }
         return try? await vercel().rollingRelease(p)
     }

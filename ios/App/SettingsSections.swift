@@ -122,20 +122,24 @@ extension SettingsView {
                 Text(L("No Face ID or Touch ID is set up on this device.", "Auf diesem Gerät ist kein Face ID / Touch ID eingerichtet."))
                     .font(.footnote).foregroundStyle(.secondary)
             }
-            Toggle(L("Strict protection of the keys", "Strenger Schutz der Schlüssel"), isOn: guarded($strictKeys, L("Turn off strict protection", "Strengen Schutz ausschalten")))
+            Toggle(L("Strict protection of the keys", "Strenger Schutz der Schlüssel"),
+                   isOn: managed.strictKeyProtection == true ? .constant(true) : guarded($strictKeys, L("Turn off strict protection", "Strengen Schutz ausschalten")))
+                .disabled(managed.strictKeyProtection == true)
                 .onChange(of: strictKeys) { _, _ in
                     rewriteKeys()
+                    Background.schedule()
                     if !saveFailed { AccessibilityNotification.Announcement(L("Keys protected again", "Schlüssel neu geschützt")).post() }
                 }
+            if managed.strictKeyProtection == true { heldNote(managed) }
             // The side effect shows before it surprises (IDEEN-74 ui 1111).
-            if strictKeys && notify {
+            if Keychain.strict && notify {
                 Label(L("Notifications from the background no longer come.", "Mitteilungen im Hintergrund kommen dann nicht mehr."), systemImage: "bell.slash")
                     .font(.footnote).foregroundStyle(Color.warningText)
             }
             // The long text on demand: at the largest sizes it pushed everything else away (IDEEN-74 ui 1124).
             DisclosureGroup(L("What does this mean?", "Was heißt das?")) {
-                Text(L("Strict protection: keys typed or scanned here can be read only while the iPhone is unlocked, and nothing is checked in the background (no notifications). It does not cover keys that come from the Mac.",
-                       "Strenger Schutz: Hier eingetragene oder gescannte Schlüssel sind nur bei entsperrtem iPhone lesbar, und im Hintergrund wird nichts geprüft (keine Mitteilungen). Für Schlüssel vom Mac gilt er nicht."))
+                Text(L("Strict protection: keys typed or scanned here can be read only while the iPhone is unlocked, and nothing is checked in the background (no notifications). A deploy is followed only while the app is open. It does not cover keys that come from the Mac.",
+                       "Strenger Schutz: Hier eingetragene oder gescannte Schlüssel sind nur bei entsperrtem iPhone lesbar, und im Hintergrund wird nichts geprüft (keine Mitteilungen). Ein Deploy wird nur verfolgt, solange die App offen ist. Für Schlüssel vom Mac gilt er nicht."))
                     .font(.footnote)
             }
             // For showing the phone to others: stand-ins everywhere. Showing the names again asks first.

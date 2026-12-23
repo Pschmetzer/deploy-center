@@ -2,7 +2,7 @@
 // iOS suspends an app soon after the screen locks. A background task buys about half a minute; on
 // iOS 26 a continued processing task keeps going with a progress the system shows, until the deploy
 // ends or iOS stops it. Neither is promised: the end also comes as a notification, and opening the
-// app reads the state again.
+// app reads the state again. With strict protection of the keys neither is asked for.
 
 import BackgroundTasks
 import os
@@ -21,6 +21,8 @@ final class KeepAlive {
     static func start(title: String, subtitle: String) -> KeepAlive {
         let k = KeepAlive()
         k.title = title
+        // Strict protection: no time in the background is asked for, the deploy is followed while the app is open.
+        guard Keychain.mayRead(inBackground: true) else { return k }
         k.bgTask = UIApplication.shared.beginBackgroundTask(withName: "follow-deploy") { [weak k] in
             // UIKit calls this on the main thread, and the task must end before it returns.
             MainActor.assumeIsolated { k?.endBackgroundTask() }

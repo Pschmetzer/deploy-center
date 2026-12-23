@@ -37,7 +37,7 @@ enum DeviceFacts {
                                             current: BiometryState.fingerprint(ctx.evaluatedPolicyDomainState)) == .changed
         let m = ManagedConfig.current
         return SecurityCheck.Facts(passcode: passcode, biometrics: bio, appLock: m.appLock(user: PhoneStore.lockOnOpen),
-                                   strictKeys: d.bool(forKey: Keychain.strictKey), keyAgeDays: keyAges(),
+                                   strictKeys: Keychain.strict, keyAgeDays: keyAges(),
                                    keyMaxAgeDays: m.keyMaxAgeDays ?? KeyHealth.rotateAfterDays, osVersion: UIDevice.current.systemVersion,
                                    newestMajor: newestMajor, jailbreak: DeviceIntegrity.level(findings()), biometryChanged: changed)
     }

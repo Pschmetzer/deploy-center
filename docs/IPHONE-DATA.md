@@ -47,6 +47,7 @@ after a tap and Face ID (or the device code); `ios/Tests/check-security.py` chec
 | `POST` | api.vercel.com | `/v13/deployments` | start a production deploy | tap, confirmation and Face ID |
 | `PATCH` | api.vercel.com | `/v12/deployments/{}/cancel` | cancel a running build | tap, confirmation and Face ID |
 | `POST` | api.vercel.com | `/v1/projects/{}/rollback/{}` | roll back to an earlier deployment | tap, confirmation and Face ID |
+| `POST` | api.vercel.com | `/v1/projects/{}/rolling-release/approve-stage` | approve the next stage of a Rolling Release | tap, confirmation and Face ID |
 | `GET` | api.render.com | `/owners` | the workspace names | - |
 | `GET` | api.render.com | `/services` | the services | - |
 | `GET` | api.render.com | `/services/{}` | one service | - |

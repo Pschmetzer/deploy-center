@@ -446,6 +446,16 @@ fk.lockedDevice = true
 check(Keychain.lookup("github") == .failed, "keychain: a locked device is 'failed', not 'missing'")
 fk.lockedDevice = false
 Keychain.backend = SystemKeychain()
+let strictBefore = UserDefaults.standard.object(forKey: Keychain.strictKey)
+UserDefaults.standard.set(false, forKey: Keychain.strictKey)
+check(Keychain.mayRead(inBackground: true) && Keychain.mayRead(inBackground: false), "keychain: without strict protection keys are read in the background")
+UserDefaults.standard.set(true, forKey: Keychain.strictKey)
+check(!Keychain.mayRead(inBackground: true) && Keychain.mayRead(inBackground: false), "keychain: strict protection reads no key in the background")
+UserDefaults.standard.set(false, forKey: Keychain.strictKey)
+UserDefaults.standard.set(["strictKeyProtection": true], forKey: ManagedConfig.defaultsKey)
+check(Keychain.strict && !Keychain.mayRead(inBackground: true), "keychain: the MDM's strictKeyProtection counts like the switch")
+UserDefaults.standard.removeObject(forKey: ManagedConfig.defaultsKey)
+UserDefaults.standard.set(strictBefore, forKey: Keychain.strictKey)
 
 // MARK: Widget words (IDEEN-12 C59)
 check(Words(german: false)("Live", "Live!") == "Live" && Words(german: true)("Live", "Live!") == "Live!", "words: picks the language")
@@ -1588,7 +1598,20 @@ check(rolls(#"{"rollingRelease":null}"#) == nil && rolls(#"{"rollingRelease":{"s
 Stub.reset()
 Stub.routes["/v1/projects/prj_1/rolling-release?state=ACTIVE&teamId=team_1"] = (200, [:], #"{"rollingRelease":{"state":"ACTIVE","activeStage":{"index":0,"targetPercentage":10},"stages":[{}]}}"#)
 let asked = try? await Vercel(token: "t", team: "team_1", session: Stub.session).rollingRelease(PhoneProject(provider: .vercel, id: "prj_1", name: "web"))
-check(asked?.contains("10 %") == true && Stub.seen.last?.httpMethod == "GET", "rolling release: one GET with the team")
+check(asked?.text.contains("10 %") == true && Stub.seen.last?.httpMethod == "GET", "rolling release: one GET with the team")
+func rollout(_ json: String) -> Vercel.RollingRelease? { Vercel.rollingState(try? JSONSerialization.jsonObject(with: Data(json.utf8))) }
+let manual = rollout(#"{"rollingRelease":{"state":"ACTIVE","advancementType":"manual-approval","canaryDeployment":{"id":"dpl_new"},"currentDeployment":{"id":"dpl_old"},"activeStage":{"index":0,"targetPercentage":10},"nextStage":{"index":1,"targetPercentage":50},"stages":[{},{},{}]}}"#)
+check(manual?.canaryId == "dpl_new" && manual?.liveId == "dpl_old" && manual?.nextStage == 1 && manual?.nextPercent == 50, "rolling release: what advancing and aborting need")
+let automatic = rollout(#"{"rollingRelease":{"state":"ACTIVE","advancementType":"automatic","canaryDeployment":{"id":"dpl_new"},"currentDeployment":{"id":"dpl_old"},"activeStage":{"index":0,"targetPercentage":10},"nextStage":{"index":1,"targetPercentage":50},"stages":[{},{}]}}"#)
+check(automatic != nil && automatic?.nextStage == nil, "rolling release: nothing to approve when Vercel advances by itself")
+if var moved = manual, let manual {
+    moved.text = "other"; check(manual.sameStep(as: moved), "rolling release: a moving percentage is the same step")
+    moved.nextStage = 2; check(!manual.sameStep(as: moved), "rolling release: a new stage is not what was confirmed")
+}
+Stub.reset()
+Stub.routes["/v1/projects/prj_1/rolling-release/approve-stage?teamId=team_1"] = (200, [:], "{}")
+try? await Vercel(token: "t", team: "team_1", session: Stub.session).advanceRolling(PhoneProject(provider: .vercel, id: "prj_1", name: "web"), canary: "dpl_new", to: 1)
+check(Stub.seen.last?.httpMethod == "POST" && Stub.seen.last?.url?.path == "/v1/projects/prj_1/rolling-release/approve-stage", "rolling release: advancing is one POST")
 
 // IDEEN-74 (iPhone UI): the logic behind the view points, one file per part.
 runUI74ListChecks(); runUI74DetailChecks(); runUI74DetailB1Checks(); runUI74SettingsChecks(); runUI74ConnectChecks(); runUI74RootChecks(); runUI74FrameChecks(); runUI74ToastChecks(); runUI74AppChecks()

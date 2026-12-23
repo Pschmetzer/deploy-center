@@ -55,6 +55,9 @@ Nichts startet ohne Face ID (oder den Gerätecode):
   wartende Projekt und deployt alle nach einer Bestätigung und einer Face-ID-Frage.
 - **Wieder live …** bei einem gebauten Deploy im Verlauf ist ein Rollback dorthin; **Zurückrollen …** geht
   zum Deploy davor zurück.
+- **Rolling Release (Vercel):** Die Projektdetails zeigen den Rollout. „Auf … % weiterschalten“ gibt die nächste Stufe
+  frei, wenn Vercel darauf wartet; „Rollout abbrechen …“ rollt auf den Deploy davor zurück. Beides fragt nach Face ID,
+  und die Teamregeln gelten wie bei einem Deploy oder Rollback.
 - **Render:** „Dienst pausieren …“, „Dienst fortsetzen …“ und „Dienst neu starten …“, jeweils mit Face ID.
 
 Ein hier gestarteter Deploy oder Rollback steht auf dem Sperrbildschirm und in der Dynamic Island, solange die App läuft.
@@ -90,6 +93,9 @@ lässt Prod-Fehler durch Stummschaltung, Ruhezeiten und Fokus. Siehe [Team-Modus
   dasselbe wird noch einmal geprüft, bevor die Frage aufgeht. „Kennzeichen am App-Symbol“ zählt wartende Pull Requests,
   fehlgeschlagene Projekte oder offene Freigaben (wartende Projekte, denen noch Freigaben fehlen, höchstens alle
   15 Minuten gelesen), oder nichts.
+  Mit „Strenger Schutz der Schlüssel“ gibt es keine Prüfung im Hintergrund: Solange die App im Hintergrund ist,
+  wird kein Schlüssel gelesen, ein Deploy wird nur bei offener App verfolgt, und „Jetzt prüfen“ antwortet mit dem
+  letzten Stand.
 - **Widgets.** „Deploy Center“ (was wartet), „Deploy Center, gefiltert“ (eine Plattform oder nur fehlgeschlagene Deploys), „Fehlgeschlagene Deploys“, „Offene Ausfälle“ und „Mac“ (wie ausgelastet der verbundene Mac ist) auf dem Home-Bildschirm; ab iOS 18 Steuerelemente
   für das Kontrollzentrum, den Sperrbildschirm und die Aktionstaste: was wartet, „Fehlgeschlagene Deploys“, „Projektstand“
   für ein Projekt deiner Wahl und „Jetzt aktualisieren“. Widgets halten keine Schlüssel. Ein wartendes Projekt im Widget hat einen Deploy-Knopf, der nur
@@ -159,7 +165,8 @@ vorher nach Face ID oder dem Code.
 | Liste, Status, Verlauf, Build-Log, Vorschauen, Build-Minuten | Vercel | liest Projekte und Deployments (`GET /v10/projects`, `/v6/deployments`, `/v3/deployments/…/events`) |
 | Deployen, neu deployen | Vercel | `POST /v13/deployments` |
 | Build abbrechen | Vercel | `PATCH /v12/deployments/…/cancel` |
-| Zurückrollen | Vercel | `POST /v1/projects/…/rollback/…` |
+| Zurückrollen, Rollout abbrechen | Vercel | `POST /v1/projects/…/rollback/…` |
+| Rollout weiterschalten | Vercel | `POST /v1/projects/…/rolling-release/approve-stage` |
 | Liste, Status, Verlauf, Build-Log | Render | liest Dienste, Deploys und Logs (`GET /services`, `/services/…/deploys`, `/logs`) |
 | Deployen, abbrechen, zurückrollen | Render | `POST /services/…/deploys`, `…/deploys/…/cancel`, `…/rollback` |
 | Dienst pausieren, fortsetzen, neu starten | Render | `POST /services/…/suspend`, `resume`, `restart` |
