@@ -27,6 +27,15 @@ expect "journal_add: the new entry is a line of its own after a torn last line" 
 expect "journal_add: the torn line stays one broken line (nothing is merged into it)" "$(wc -l < "$DEPLOYS_JOURNAL" | tr -d ' ')" "3"
 unset DEPLOYS_JOURNAL
 
+# --- journal: a lock file left by a killed run is taken over, not waited out for every line ---
+export DEPLOYS_JOURNAL="$tmp/journal2.jsonl"
+( exit 0 ) & dead=$!; wait "$dead"
+echo "$dead" > "$DEPLOYS_JOURNAL.lock"; touch -t 202001010000 "$DEPLOYS_JOURNAL.lock"
+t0=$SECONDS; said="$(journal_add vercel demo started "stale lock" 2>&1)"; dt=$((SECONDS - t0))
+expect "journal_add: a stale lock file is taken over without a warning" "$said|$(wc -l < "$DEPLOYS_JOURNAL" | tr -d ' ')|$([ -e "$DEPLOYS_JOURNAL.lock" ] && echo locked)" "|1|"
+[ "$dt" -le 3 ] && ok "journal_add: a stale lock costs no wait (${dt}s)" || fail "journal_add: a stale lock costs no wait" "${dt}s"
+unset DEPLOYS_JOURNAL
+
 # --- http_retry_after: a number too big for bash arithmetic is still "more than a minute" ---
 printf 'HTTP/1.1 429\r\nRetry-After: 99999999999999999999999\r\n\r\n' > "$tmp/h-big"
 w="$(http_retry_after "$tmp/h-big")"
