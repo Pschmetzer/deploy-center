@@ -1952,8 +1952,9 @@ job_on() {
     fi ;; esac
   # Written with the PATH of whoever turns it on (the app passes the login shell's): launchd
   # starts jobs with a bare one, and autofix needs jq, gh, perl and the vercel CLI.
-  # Background priority: a check every few minutes must not compete with the person's work. JOB_NORMAL: except the one that
-  # measures the load; in the background it comes late just when the Mac is full.
+  # Not along: the folder a Claude session puts before everything else for its own commands (rm-guard); it is gone with the session.
+  local path; path="$(printf '%s' "$PATH" | tr ':' '\n' | { grep -v '/\.claude/rm-guard/' || true; } | tr '\n' ':')"; path="${path%:}"
+  # Background priority: a check every few minutes must not compete with the person's work. JOB_NORMAL: not the one that measures the load.
   new="$plist.new"
   # The DEPLOYS_* settings of whoever turns it on go along: a job that reads the default
   # configuration instead of the DEPLOYS_CONFIG in use would run against other settings.
@@ -1967,7 +1968,7 @@ job_on() {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>$(xml_text "$label")</string>
-  <key>EnvironmentVariables</key><dict><key>PATH</key><string>$(xml_text "$PATH")</string><key>DEPLOYS_LOG_ROTATE</key><string>1</string>$envx</dict>
+  <key>EnvironmentVariables</key><dict><key>PATH</key><string>$(xml_text "$path")</string><key>DEPLOYS_LOG_ROTATE</key><string>1</string>$envx</dict>
   <key>ProgramArguments</key><array><string>/bin/bash</string><string>$(xml_text "$self")</string>$pargs</array>
   <key>StandardOutPath</key><string>$(xml_text "$log")</string>
   <key>StandardErrorPath</key><string>$(xml_text "$log")</string>

@@ -311,6 +311,16 @@ perf_tick_main() {
   return 0
 }
 
+# perf_agent_run: launchd counts its minute from the end of a run. One that filled the minute (a busy Mac) would leave out every
+# second reading, so the agent then goes on itself, well within the 15 minutes lib/x-single.sh gives it.
+perf_agent_run() {
+  local all=0
+  while :; do
+    SECONDS=0; ( perf_tick_main ); all=$((all + SECONDS))
+    [ "${DEPLOYS_LOG_ROTATE:-}" = 1 ] && [ "$SECONDS" -ge "${DEPLOYS_PERF_ROUND_SECS:-45}" ] && [ "$all" -lt 480 ] || return 0
+  done
+}
+
 # perf_upkeep [<status JSON> <perf.json>]: what the agent does beside measuring, one run at a time (lib/x-single.sh).
 # Without arguments (`perf tick --upkeep`) from the status the agent has just written; nothing when that is old.
 perf_upkeep() {
@@ -580,7 +590,7 @@ perfclean_main() {
   case "$sub" in
     clean) perf_clean_main "$@" ;;
     reap) perf_reap_main "$@" ;;
-    tick) if [ "${1:-}" = --upkeep ]; then perf_upkeep; else perf_tick_main; fi ;;
+    tick) if [ "${1:-}" = --upkeep ]; then perf_upkeep; else perf_agent_run; fi ;;
     resume) perf_resume_main "$@" ;;
     hook)
       echo "The Claude Code hook (integrations/claude-code/hooks/perf-gate.sh): copy it to ~/.claude/hooks/perf-gate.sh"

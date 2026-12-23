@@ -118,6 +118,10 @@ printf '1\n61\n51539607552\n10\n{ 25.00 2.00 2.00 }\ntotal = 8192.00M  used = 20
 # SECONDS counts from the start of the shell; `lib` is a subshell of this one.
 DEPLOYS_PERF_FAST_SECS=$((SECONDS + 3)) DEPLOYS_PERF_FAST_EVERY=1 lib perfstore_fast red
 expect "red: looks until the time is over, with load per core and swap" "$(awk -F'\t' '$2 == 2.5 && $3 == 2048 { n++ } END { print (n >= 2 && n <= 3 && n == NR) ? "yes" : NR }' "$P/peak.tsv")" yes
+# A run that filled its minute goes on with the next reading, as the agent only: launchd counts from the end of a run.
+rounds() { perf_tick_main() { echo x >> "$P/rounds"; [ "$(wc -l < "$P/rounds")" -gt 2 ] || sleep 1.1; }; rm -f "$P/rounds"; DEPLOYS_PERF_ROUND_SECS=1 perf_agent_run; wc -l < "$P/rounds" | tr -d ' '; }
+expect "a full minute: the agent measures again, by hand once" "$(DEPLOYS_LOG_ROTATE=1 lib rounds) $(DEPLOYS_LOG_ROTATE='' lib rounds)" "3 1"
+rm -f "$P/rounds"
 expect "the copy before the agent is removed" "$(bash ./deploys perf uninstall | grep -c 'history is kept')" 1
 expect "the copy holds the files" "$(cat "$P"/archive/*/history.jsonl | cmp - "$P/history.jsonl" && cat "$P"/archive/*/hourly.jsonl | wc -l | tr -d ' ')" 1
 for i in 1 2 3 4 5 6; do mkdir -p "$P/archive/2020-01-0$i-000000"; done; lib perfstore_archive >/dev/null
