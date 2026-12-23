@@ -55,11 +55,11 @@ struct SessionFlowMenuSection: View {
                         ["waiting-sessions", "--archive"])
                 }
             }
-            Button(L("Send the other waiting sessions “continue” …", "Den übrigen wartenden Sitzungen „weiter“ schicken …")) {
+            Button(L("Queue “continue” for the other waiting sessions …", "„weiter“ für die übrigen wartenden Sitzungen vormerken …")) {
                 Task {
-                    await SessionFlow.confirmAndRun(L("Send “continue”?", "„weiter“ schicken?"),
-                        detail: L("Each session gets one message at its next step (once per 6 hours). Permission questions are never answered.",
-                                  "Jede Sitzung bekommt einmal eine Nachricht bei ihrem nächsten Schritt (höchstens alle 6 Stunden). Rückfragen zu Berechtigungen werden nie beantwortet."),
+                    await SessionFlow.confirmAndRun(L("Queue “continue”?", "„weiter“ vormerken?"),
+                        detail: L("One message per session (at most every 6 hours). A waiting session reads it only once you type something in its terminal. Permission questions are never answered.",
+                                  "Eine Nachricht je Sitzung (höchstens alle 6 Stunden). Eine wartende Sitzung liest sie erst, wenn du in ihrem Terminal etwas eingibst. Rückfragen zu Berechtigungen werden nie beantwortet."),
                         ["waiting-sessions", "--nudge"])
                 }
             }

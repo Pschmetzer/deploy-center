@@ -298,7 +298,8 @@ enum HubText {
         }
         do {
             _ = try await Tool.run(["control", "send", s.id, "--stdin"], stdin: text, timeout: 30)
-            note = L("Sent; the session reads it at its next step.", "Gesendet; die Sitzung liest es bei ihrem nächsten Schritt.")
+            note = s.status == .working ? L("Sent; the session reads it at its next step.", "Gesendet; die Sitzung liest es bei ihrem nächsten Schritt.")
+                                        : L("Queued. ", "Vorgemerkt. ") + SessionControlText.waitingNote
             return true
         } catch { note = error.localizedDescription; return false }
     }

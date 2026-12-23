@@ -1,5 +1,6 @@
 // Deploy Center — Claude Code sessions on this Mac, with a hand on them: which ones work, wait or hang, the Bash call
-// that runs and for how long, and three actions: a message (delivered at the session's next step), "stop and report",
+// that runs and for how long, and three actions: a message (delivered at the session's next step; a waiting session takes
+// none until the person types in its terminal), "stop and report",
 // and ending a hung test. The figures come from `deploys control list --json` (lib/x-control.sh, fed by the option
 // session_control of the Claude Code plugin deploy-center). Nothing here approves a permission prompt or changes a
 // session's permission mode; ending a call asks first.
@@ -226,9 +227,27 @@ enum SessionControlText {
     /// The question before "Ask to stop": what the session is doing, and that nothing is ended by force.
     static func stopQuestion(_ s: ControlSession) -> (title: String, info: String) {
         let doing = bash(s) ?? lastStep(s) ?? state(s)
+        let when = s.state == "waiting"
+            ? L("The session is waiting and takes no step: the stop is only read once you type something in its terminal.",
+                "Die Sitzung wartet und macht keinen Schritt: Der Stopp wird erst gelesen, wenn du in ihrem Terminal etwas eingibst.")
+            : L("At its next step the session stops its work and reports what it has done. Nothing is ended by force.",
+                "Beim nächsten Schritt hört die Sitzung mit der Arbeit auf und berichtet, was sie getan hat. Nichts wird gewaltsam beendet.")
         return (L("Ask “\(Demo.mask(s.folder))” to stop?", "„\(Demo.mask(s.folder))“ stoppen lassen?"),
-                L("At its next step the session stops its work and reports what it has done. Nothing is ended by force.\nNow: \(doing)",
-                  "Beim nächsten Schritt hört die Sitzung mit der Arbeit auf und berichtet, was sie getan hat. Nichts wird gewaltsam beendet.\nGerade: \(doing)"))
+                when + L("\nNow: \(doing)", "\nGerade: \(doing)"))
+    }
+
+    /// A waiting session is past its Stop hook: nothing hands it a message until the person types in its terminal.
+    static var waitingNote: String {
+        L("It is only read once you type something in its terminal.", "Wird erst gelesen, wenn du in ihrem Terminal etwas eingibst.")
+    }
+
+    /// The line after `deploys control send` took a message.
+    static func sentDone(_ s: ControlSession) -> String {
+        let name = Demo.mask(s.folder)
+        guard s.state == "waiting" else {
+            return L("Message sent to \(name); it arrives at the next step.", "Nachricht an \(name) gesendet; sie kommt beim nächsten Schritt an.")
+        }
+        return L("Queued for \(name). ", "Für \(name) vorgemerkt. ") + waitingNote
     }
 
     /// The line after "Ask to stop". A waiting session takes no step, so it does not read the stop yet; say so.
@@ -484,12 +503,12 @@ enum SessionControlText {
     static func sendAllSummary(total: Int, failed: [(folder: String, reason: String)]) -> String {
         let ok = total - failed.count
         if failed.isEmpty {
-            return total == 1 ? L("Message sent to 1 session; it reads it at its next step.", "Nachricht an 1 Sitzung gesendet; sie liest sie beim nächsten Schritt.")
-                              : L("Message sent to \(total) sessions; each reads it at its next step.",
-                                  "Nachricht an \(total) Sitzungen gesendet; jede liest sie beim nächsten Schritt.")
+            return total == 1 ? L("Queued for 1 session. ", "Für 1 Sitzung vorgemerkt. ") + waitingNote
+                              : L("Queued for \(total) sessions; each reads it only once you type something in its terminal.",
+                                  "Für \(total) Sitzungen vorgemerkt; jede liest sie erst, wenn du in ihrem Terminal etwas eingibst.")
         }
         let list = failed.map { $0.reason.isEmpty ? Demo.mask($0.folder) : "\(Demo.mask($0.folder)) (\(Demo.text(String($0.reason.prefix(80)))))" }.joined(separator: ", ")
-        return L("Sent to \(ok) of \(total) sessions. Failed: \(list)", "An \(ok) von \(total) Sitzungen gesendet. Fehlgeschlagen: \(list)")
+        return L("Queued for \(ok) of \(total) sessions. Failed: \(list)", "Für \(ok) von \(total) Sitzungen vorgemerkt. Fehlgeschlagen: \(list)")
     }
 
     static func looksSecret(_ text: String) -> Bool { LogTools.maskSecrets(text) != text }
@@ -706,7 +725,8 @@ enum SessionControlText {
     /// A message unread for 10 minutes (IDEEN-31 2): the session takes no step, so it may be stuck or idle.
     static func pendingStale(_ s: ControlSession) -> Bool { s.live && s.pending && (s.pendingS ?? 0) >= 600 }
     static func pendingHelp(_ s: ControlSession) -> String {
-        pendingStale(s) ? L("Unread for over 10 minutes: the session takes no step. It reads the message at its next one.",
+        if s.state == "waiting" { return waitingNote }
+        return pendingStale(s) ? L("Unread for over 10 minutes: the session takes no step. It reads the message at its next one.",
                             "Seit über 10 Minuten ungelesen: die Sitzung macht keinen Schritt. Sie liest die Nachricht beim nächsten.")
                         : L("The session reads the message at its next step.", "Die Sitzung liest die Nachricht beim nächsten Schritt.")
     }
@@ -1096,8 +1116,9 @@ enum SessionControlText {
     /// The question before it is sent, naming every folder.
     static func allQuestion(_ targets: [ControlSession]) -> (title: String, info: String) {
         let names = targets.map { "• " + Demo.mask($0.folder) }.joined(separator: "\n")
-        return (L("Send this message to \(targets.count) waiting sessions?", "Diese Nachricht an \(targets.count) wartende Sitzungen senden?"),
-                L("Each reads it at its next step:\n\(names)", "Jede liest sie beim nächsten Schritt:\n\(names)"))
+        return (L("Queue this message for \(targets.count) waiting sessions?", "Diese Nachricht für \(targets.count) wartende Sitzungen vormerken?"),
+                L("A waiting session takes no step. Each reads it only once you type something in its terminal:\n\(names)",
+                  "Eine wartende Sitzung macht keinen Schritt. Jede liest sie erst, wenn du in ihrem Terminal etwas eingibst:\n\(names)"))
     }
 
     /// How many live sessions work in each folder (by full path), only where two or more do (IDEEN-21 3).
@@ -1544,8 +1565,7 @@ final class SessionControlStore: ObservableObject {
     /// True when `control send` took it; the message sheet keeps the text as a draft otherwise.
     @discardableResult
     func send(_ s: ControlSession, text: String, reread: Bool = true) async -> Bool {
-        let ok = await act(["control", "send", s.session, text], done: L("Message sent to \(Demo.mask(s.folder)); it arrives at the next step.",
-                                                               "Nachricht an \(Demo.mask(s.folder)) gesendet; sie kommt beim nächsten Schritt an."), reread: reread)
+        let ok = await act(["control", "send", s.session, text], done: SessionControlText.sentDone(s), reread: reread)
         if ok { lastSent[s.session] = (text, Date()); sentTools[s.session] = s.tools ?? 0 }
         return ok
     }
@@ -1558,7 +1578,7 @@ final class SessionControlStore: ObservableObject {
         let a = NSAlert()
         a.messageText = q.title; a.informativeText = q.info
         a.addButton(withTitle: L("Cancel", "Abbrechen"))
-        a.addButton(withTitle: L("Send to all", "An alle senden"))
+        a.addButton(withTitle: L("Queue for all", "Für alle vormerken"))
         NSApp.activate(ignoringOtherApps: true)
         guard a.runModal() == .alertSecondButtonReturn else { return false }
         // Here and only here: a key-like text never goes to many sessions unasked.
@@ -1730,7 +1750,8 @@ struct SessionControlView: View {
                 if !store.live.isEmpty { Text(SessionControlText.counts(store.live)).foregroundStyle(.secondary) }
                 if let u = SessionControlText.unreadNote(store.live) {
                     Label(u, systemImage: "envelope.badge").font(.caption).foregroundStyle(.blue)
-                        .help(L("A session reads a message at its next step", "Eine Sitzung liest eine Nachricht bei ihrem nächsten Schritt"))
+                        .help(L("A session reads a message at its next step; a waiting one once you type in its terminal",
+                                "Eine Sitzung liest eine Nachricht bei ihrem nächsten Schritt; eine wartende, wenn du in ihrem Terminal etwas eingibst"))
                 }
                 Spacer()
                 if let at = store.loadedAt {
@@ -1788,7 +1809,7 @@ struct SessionControlView: View {
                 if SessionControlText.waitingTargets(store.live).count >= 2 {
                     Button(L("Message all waiting …", "Allen wartenden schreiben …")) { text = drafts[Self.allDraft] ?? ""; composingAll = true }
                         .controlSize(.small)
-                        .help(L("One message to every waiting session; asks first and names them", "Eine Nachricht an jede wartende Sitzung; fragt vorher und nennt sie"))
+                        .help(L("Queues one message for every waiting session; asks first and names them", "Merkt eine Nachricht für jede wartende Sitzung vor; fragt vorher und nennt sie"))
                 }
                 TimelineView(.periodic(from: .now, by: 60)) { ctx in
                     if let q = SessionControlText.quietNote(now: ctx.date) {
@@ -2016,8 +2037,8 @@ struct SessionControlView: View {
                     .foregroundStyle(.secondary).opacity(0.7)
                 }
             }
-            Text(L("Messages are plain text the session reads at its next step. Nothing here approves a permission prompt.",
-                   "Nachrichten sind Text, den die Sitzung beim nächsten Schritt liest. Hier wird keine Berechtigungsabfrage bestätigt."))
+            Text(L("Messages are plain text the session reads at its next step; a waiting one once you type in its terminal. Nothing here approves a permission prompt.",
+                   "Nachrichten sind Text, den die Sitzung beim nächsten Schritt liest; eine wartende, wenn du in ihrem Terminal etwas eingibst. Hier wird keine Berechtigungsabfrage bestätigt."))
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(16).frame(minWidth: 520, minHeight: 320)
@@ -2095,18 +2116,20 @@ struct SessionControlView: View {
                 if SessionControlText.looksSecret(text) {
                     Label(SessionControlText.secretWarning, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
                 }
+                terminalHint(L("Each reads it only once you type something in its terminal.",
+                               "Jede liest sie erst, wenn du in ihrem Terminal etwas eingibst."))
                 HStack {
                     Spacer()
                     Button(L("Cancel", "Abbrechen")) {
                         drafts = SessionControlText.keepDraft(text, for: Self.allDraft, in: drafts); composingAll = false
                     }.keyboardShortcut(.cancelAction)
-                    Button(L("Send …", "Senden …")) {
+                    Button(L("Queue …", "Vormerken …")) {
                         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
                         composingAll = false
                         let targets = SessionControlText.waitingTargets(store.live)
                         drafts = SessionControlText.keepDraft("", for: Self.allDraft, in: drafts)
                         if !t.isEmpty { Task { if !(await store.sendAll(targets, text: t)) { drafts = SessionControlText.restoreDraft(t, for: Self.allDraft, in: drafts) } } }
-                    }.keyboardShortcut(.return, modifiers: .command).help(L("Send (⌘↩)", "Senden (⌘↩)")).disabled(!SessionControlText.canSend(text))
+                    }.keyboardShortcut(.return, modifiers: .command).help(L("Queue (⌘↩)", "Vormerken (⌘↩)")).disabled(!SessionControlText.canSend(text))
                 }
             }.padding(16).frame(width: 420)
         }
@@ -2158,12 +2181,14 @@ struct SessionControlView: View {
                         Button(L("Mask it", "Maskieren")) { text = LogTools.maskSecrets(text) }.controlSize(.small)
                     }
                 }
+                let waiting = (store.live.first(where: { $0.session == s.session }) ?? s).state == "waiting"
+                if waiting { terminalHint(SessionControlText.waitingNote) }
                 HStack {
                     Spacer()
                     Button(L("Cancel", "Abbrechen")) {
                         drafts = SessionControlText.keepDraft(text, for: s.session, in: drafts); composing = nil
                     }.keyboardShortcut(.cancelAction)
-                    Button(L("Send", "Senden")) {
+                    Button(waiting ? L("Queue", "Vormerken") : L("Send", "Senden")) {
                         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
                         if SessionControlText.looksSecret(t) && !confirmSecret() { return }
                         composing = nil
@@ -2219,6 +2244,15 @@ struct SessionControlView: View {
     }
 
     private func confirmSecret() -> Bool { SessionControlStore.confirmSecret() }
+
+    /// For waiting sessions: queueing is no delivery, so the text is also offered for pasting into the terminal.
+    private func terminalHint(_ note: String) -> some View {
+        HStack(alignment: .top) {
+            Label(note, systemImage: "hourglass").font(.caption).foregroundStyle(.blue)
+            Button(L("Copy text", "Text kopieren")) { Pasteboard.copy(text) }.controlSize(.small).disabled(text.isEmpty)
+                .help(L("To paste it into the session's terminal yourself", "Um ihn selbst ins Terminal der Sitzung einzufügen"))
+        }
+    }
 
     private var historySheet: some View {
         VStack(alignment: .leading, spacing: 10) {

@@ -13,7 +13,7 @@ import Foundation
     expect("r41 bundled: 1 build", CostExtras.bundledText(prs: 2, builds: 1),
            L("Delivered bundled in 7 days: 2 PRs in 1 build, about 1 build saved", "Gebündelt geliefert in 7 Tagen: 2 PRs in 1 Build, etwa 1 Build gespart"))
     expect("r41 send all: 1 session", SessionControlText.sendAllSummary(total: 1, failed: []),
-           L("Message sent to 1 session; it reads it at its next step.", "Nachricht an 1 Sitzung gesendet; sie liest sie beim nächsten Schritt."))
+           L("Queued for 1 session. ", "Für 1 Sitzung vorgemerkt. ") + SessionControlText.waitingNote)
     let item = "{\"path\":\"/tmp/x\",\"name\":\"x\",\"repoName\":\"x\",\"branch\":\"main\",\"changed\":1,\"unpushed\":0,\"idleHours\":3,\"session\":\"\",\"title\":\"\",\"class\":\"stranded\"}"
     if let i = try? JSONDecoder().decode(StrandedReport.Item.self, from: Data(item.utf8)) {
         expect("r41 stranded: 1 file", StrandedText.what(i), L("1 file", "1 Datei"))
