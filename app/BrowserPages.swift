@@ -38,7 +38,7 @@ import WebKit
 
 struct BrowserStatusRows: View {
     let web: WKWebView?
-    @ObservedObject private var status = BrowserStatus.shared
+    @ObservedObject var status = BrowserStatus.shared
 
     var body: some View {
         if let web, let f = status.failures[ObjectIdentifier(web)] {
