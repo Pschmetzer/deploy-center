@@ -2243,6 +2243,7 @@ final class Store: ObservableObject {
                 }
             } catch let e as ToolError where e.timedOut {
                 unsureStarts[Self.key(item)] = Date()
+                unknownRuns.insert(Self.key(item))
                 set(p, item.id, .failed(L("No answer from the rollback – it may have happened anyway. Check the dashboard.",
                                           "Keine Antwort beim Zurückrollen – es ist vielleicht trotzdem passiert. Im Dashboard nachsehen.")))
             } catch { set(p, item.id, .failed(error.localizedDescription)) }
@@ -2278,6 +2279,7 @@ final class Store: ObservableObject {
             // A fresh list says whether a build is under way; the wait below holds either way.
             unsureStarts[Self.key(item)] = Date()
             await load(p, fresh: true)
+            unknownRuns.insert(Self.key(item))   // not a failure: no journal "failed", no task for a build that may run
             set(p, item.id, .failed(itemNow(item)?.building == true
                 ? L("No answer from the start, but a build is running – check the dashboard.",
                     "Keine Antwort beim Start, aber ein Build läuft – im Dashboard nachsehen.")

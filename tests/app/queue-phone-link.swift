@@ -57,6 +57,22 @@ import AppKit
         expect("follow: nothing left to follow after the deadline", Store.readFollowed().isEmpty, true)
         Store.followLimits = (.seconds(40 * 60), .seconds(12 * 3600))
 
+        // A start without an answer may be building: the row says so, but it counts as unknown, not as failed.
+        Tool.testRunner = { args in
+            switch (args.first ?? "", args.dropFirst().first ?? "") {
+            case ("window", _): return Data(#"{"denied":false}"#.utf8)
+            case ("vercel", "deploy-json"): throw ToolError(message: "no answer", timedOut: true)
+            default: throw ToolError(message: "not in this test")
+            }
+        }
+        let silent = Store()
+        var q = item(changed: true, commits: 1); q.repo = "me/app"
+        silent.items[.vercel] = [q]
+        silent.deployOne(q, preview: false)
+        spin { if case .failed = silent.items[.vercel]![0].state { return true } else { return false } }
+        expect("start without an answer: the row says so", "\(silent.items[.vercel]![0].state)".hasPrefix("failed("), true)
+        expect("start without an answer is not a failed deploy", silent.hasFailedDeploy, false)
+
         Tool.testRunner = nil
         Store.pollNanos = nil
         if let oldUndo { UserDefaults.standard.set(oldUndo, forKey: "undoSeconds") } else { UserDefaults.standard.removeObject(forKey: "undoSeconds") }
