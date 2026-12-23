@@ -3032,7 +3032,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Slack/Teams-Befehl: `/deploy status` aus dem Chat (Server nötig; als optionales Beispiel-Skript, nicht Teil der App).
 - Geplante Wartung: Zeitfenster „Dienstag 3 Uhr“, in dem Deploys erlaubt sind, mit Hinweis außerhalb (Idee 25 alt als Sperre; hier als Erlaubnis-Fenster).
 - Zufriedenheits-Telemetrie lokal: App zählt, wie oft man „Abbrechen“ in der Wartezeit drückt (Fehlklicks) und schlägt eine längere Wartezeit vor.
-- Fixtures für `pending_of`: aufgezeichnete GitHub-Antworten mit Squash-, Merge-, Rebase-Merge, Force-Push, 250+ Commits.
 - Snapshot-Tests der Zeile mit vielen Abzeichen in Hell/Dunkel/große Schrift; fängt Layout-Brüche wie im Screenshot (Umbruch „ältester Commit …“).
 - UI-Test für das Banner-Plural („1 Projekt“): ein Test, der alle `L(…)`-Texte mit `\(n)` auf 0/1/2 durchspielt.
 - Reproduzierbarer Build: `build.sh` schreibt die Compiler-Version und Commit-Hash in `Info.plist` (Über-Dialog und „Diagnose kopieren“ zeigen sie).
@@ -3043,7 +3042,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Zwischenspeicher mit Alter: Zeilen mit GitHub-Zahlen älter als 15 Min grau darstellen („Stand 14:05“), damit man nie veralteten Zahlen traut.
 - Wöchentlicher Selbstcheck als Mitteilung: „Diese Woche kein Auto-Deploy-Build gefunden ✓“ (aus `triggers`), gibt Ruhe statt Alarm.
 - Die neuen Risiko-Arten (`destructive`, `selfdeploy`, `lockonly`, `api`, `revert`) zeigt die App mit dem englischen Text des CLI
-- Destruktives SQL: vor dem Deploy ein Backup vorschlagen (Render-Postgres, Neon, Supabase) mit dem Befehl, nichts von selbst.
 - Mac-App: `share`, `rollback-prs` und `checklist --after` im Bestätigungsblatt und im Zeilenmenü (Swift, lokale Session).
 - `.mcpb` im Repo bauen. Ein `scripts/build-mcpb.sh` mit `manifest.json`, damit build.sh die Datei nicht nur zufällig findet. (build.sh) — (Welle 4: manifest.json ohne den …
 - Ein Werkzeug für alle Versionen. `scripts/bump.sh` setzt auch package.json (mcp, vscode, raycast), plugin.json, marketplace.json und `VERSION` im MCP; ein CI-Check … [Rest offen]
@@ -3150,8 +3148,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Changelog nach Notion oder Confluence. Die Release-Notes jedes Deploys landen auf Wunsch als neuer Eintrag in einer gewählten Seite oder Datenbank. [Rest offen]
 - Zeiterfassung. Deploys und Fehlerbehebungen je Kunde als Einträge für Toggl oder Harvest, damit Agenturen den Aufwand abrechnen können.
 - Stream-Deck-Tasten. Tasten mit Live-Zahl wartender Projekte, Ampel pro Projekt und „Deploy“ mit doppeltem Druck zur Bestätigung.
-- Deploy-Tagebuch in Notizen. Jeder Tag mit Deploys schreibt eine kurze Zeile in Obsidian oder Apple Notizen, als persönliches Arbeitsprotokoll.
-- deploys `guard_state` — ein kaputtes `guard.json` wird still ersetzt; es ist eine Zustandsdatei, es kostet höchstens `firstRunPending`.
 - `trap`-Aufräumen ohne `eval` (Array von Funktionsnamen). [teils erledigt, offen: Aufräumer in providers/ und Scan noch mit eval]
 - UI-Tests (XCUITest) für Layout, Kontrast und Fokusreihenfolge.
 - Snapshot-Tests für die Zeilen im Hauptfenster (hell/dunkel, de/en).
