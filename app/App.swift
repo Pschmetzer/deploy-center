@@ -890,6 +890,7 @@ struct DeployCenterApp: App {
         WindowGroup(L("Video Editor", "Video-Editor"), id: "video", for: String.self) { $path in
             VideoEditorView(path: path ?? "")
         }
+        .defaultSize(width: 1200, height: 860)
         // Claude Code cloud sessions on GitHub: done, waiting, stuck (app/Sessions.swift).
         Window(L("Cloud Sessions", "Cloud-Sessions"), id: "sessions") { SessionsView().panelHelp(.cloudSessions) }
         // Claude Code sessions on this Mac: message, stop, end a hung test (app/SessionControl.swift).
