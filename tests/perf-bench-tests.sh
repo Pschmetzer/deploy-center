@@ -49,6 +49,10 @@ fresh; load 1000 9000 7200; status="{\"time\":$now}"
 for i in 9 8 7 6 5 4 3 2 1 0; do echo "{\"t\":$((now - i * 60)),\"lvl\":\"green\",\"lpc\":0.1,\"ac\":1}"; done > "$P/history.jsonl"
 DEPLOYS_PERF_NOW=$now lib perfbench_tick "$status"; expect "monthly: off by default" "$([ -e "$P/bench.jsonl" ] && echo ran)" ""
 perf bench monthly on >/dev/null
+lock="$DEPLOYS_CONFIG/locks/agent-perf-upkeep"; mkdir -p "$lock"; echo "$$" > "$lock/pid"
+DEPLOYS_PERF_NOW=$now lib perfbench_tick "$status"; expect "not beside the upkeep of the agent; the next minute tries again" "$([ -e "$P/bench.jsonl" ] || [ -e "$P/bench.stamp" ] || echo waits)" waits
+rm -rf "${lock:?}"
+expect "the agent runs it itself, not in its throttled upkeep" "$(sed -n '/^perf_upkeep()/,/^}/p' lib/perfclean.sh | grep -c perfbench_tick) $(sed -n '/^perf_tick_main()/,/^}/p' lib/perfclean.sh | grep -c perfbench_tick)" "0 1"
 DEPLOYS_PERF_NOW=$now lib perfbench_tick "$status"; expect "switched on: on a quiet Mac" "$(jq -c '[.score, .by]' "$P/bench.jsonl")" '[8600,"monthly"]'
 DEPLOYS_PERF_NOW=$now lib perfbench_tick "{\"time\":$((now + 20 * 86400))}"; expect "and not again within 30 days" "$(wc -l < "$P/bench.jsonl" | tr -d ' ')" 1
 rm -f "${P:?}/bench.jsonl" "${P:?}/bench.stamp"; sed -i.bak '5s/0.1/0.9/' "$P/history.jsonl"
