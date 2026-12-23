@@ -199,9 +199,10 @@ struct StoreLoginButton: View {
 
     /// Keeps the open window current while the person signs in.
     func follow() async {
-        while !Task.isCancelled, window != nil {
+        while !Task.isCancelled {
             try? await Task.sleep(nanoseconds: 3_000_000_000)
-            if window?.isVisible == true { await update() }
+            guard let window else { return }   // after the wait: the view can start this before present() has set the window
+            if window.isVisible { await update() }
         }
     }
 
