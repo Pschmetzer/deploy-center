@@ -86,4 +86,20 @@ expect "a plain end ends the turn" "$(stop "$tmp/fine.jsonl")" ""
 "$D" control nudge --on-stop off >/dev/null
 expect "off again" "$(stop "$tmp/idle.jsonl")" ""
 
+# a hung call: only its own process is ended, not a dev server started before it, and nothing when none matches
+abort_run() {  # abort_run <heartbeat command>
+  CMD="$1" bash -c '. lib/x-control.sh
+    control_rows() { jq -nc --arg c "$CMD" "[{session: \"hang\", state: \"working\", stuck: true, alive: true, reason: \"slow\", bashS: 1500,
+      bash: {command: \$c, since: 1}, calls: [{pid: 11, ageS: 9000, command: \"npm run dev\"},
+      {pid: 12, ageS: 1501, command: \"\u0027npm test < /dev/null | tail -5\u0027 && pwd -P\"},
+      {pid: 13, ageS: 900, command: \"sleep 900\"}]}]"; }
+    control_end_tree() { echo "end $1" >&2; }
+    control_send() { echo "send $3" >&2; }
+    CONTROL_DIR="$1"; control_nudge 1 10 4 30 >/dev/null' _ "$tmp/abort-$2" 2>&1; }
+o="$(abort_run "npm test | tail -5" a)"
+expect "nudge ends only the hung call" "$(grep '^end' <<<"$o")" "end 12"
+o="$(abort_run "make release" b)"
+expect "no process matches: nothing ended" "$(grep -c '^end' <<<"$o")" "0"
+case "$o" in *"ended nothing"*) ok "no process matches: told" ;; *) fail "no process matches: told" "$o" ;; esac
+
 [ "$fails" = 0 ] && echo "control nudge: all passed" || { echo "control nudge: $fails failed"; exit 1; }

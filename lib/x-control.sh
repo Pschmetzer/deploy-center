@@ -429,9 +429,18 @@ control_nudge() {
     id="$(jq -r .session <<<"$a")" act="$(jq -r .action <<<"$a")" key="$(jq -r '.key // ""' <<<"$a")" why="$(jq -r .why <<<"$a")"
     case "$act" in
       abort)
-        calls="$(jq -c --arg s "$id" '[.[] | select(.session == $s) | .calls[] | select(.ageS >= 60)]' <<<"$rows")"
-        for n in $(jq -r '.[].pid' <<<"$calls"); do control_end_tree "$n"; done
-        control_send "$id" note "Deploy Center ended a command of yours because it hung ($(jq -r 'map(.command[0:80]) | join("; ")' <<<"$calls")): $why. Do not run it again unchanged: find out why it did not finish (watch mode, a prompt waiting for input, a server that never exits, a missing timeout), fix that, then go on." ;;
+        # Only the call the heartbeat knows: its text (ps shows it quoted and with `< /dev/null`), in a process no
+        # older than it. Other commands of the session, a dev server in the background, go on.
+        calls="$(jq -c --arg s "$id" '
+          def norm: gsub("\\\\0?1[12]|<\\s*/dev/null|[\\s\"\u0027\\\\]"; "");
+          [.[] | select(.session == $s)][0] as $r | (($r.bash.command // "") | norm | .[0:60]) as $want
+          | [$r.calls[] | select($want != "" and .ageS <= $r.bashS + 5 and (.command | norm | contains($want)))]' <<<"$rows")"
+        if [ "$(jq length <<<"$calls")" -gt 0 ]; then
+          for n in $(jq -r '.[].pid' <<<"$calls"); do control_end_tree "$n"; done
+          control_send "$id" note "Deploy Center ended a command of yours because it hung ($(jq -r 'map(.command[0:80]) | join("; ")' <<<"$calls")): $why. Do not run it again unchanged: find out why it did not finish (watch mode, a prompt waiting for input, a server that never exits, a missing timeout), fix that, then go on."
+        else
+          control_send "$id" note "A command of yours seems to hang: $why. Deploy Center ended nothing, as it could not tell which process it is. Stop it yourself and find out why it did not finish, then go on."
+        fi ;;
       note) control_send "$id" note "$(jq -r .text <<<"$a")" ;;
       standstill)
         if declare -F journal_add >/dev/null; then journal_add claude "$(jq -r .folder <<<"$a")" stalled "Claude Code session ${id:0:8} stands still: $why" 2>/dev/null || true; fi
