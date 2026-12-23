@@ -2313,7 +2313,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - (Snapshot-Format: eigene Abstimmung mit dem Mac-Feed (check-phone-feed)) Workflow-Rechte `permissions: write-all` als Warnung (vom Mac-Ergebnis). Status: PR (Teil `actions` im Phone-Feed, Tagesabruf von `deploys actions-audit`; die Anzeige im iPhone-Widget bleibt für Xcode) [dc-task:2362049232]
 - (Netzabruf im Client, nur mit Xcode testbar; Auswertung `SupplyChain.attested`) Provenance/Attestations (GitHub `attestations`) lesen und anzeigen, ob der Build … (`ClientGitHub.swift`)
 - (`deploys` ist an der Größengrenze, und `status` bräuchte einen GitHub-Abruf je Projekt) CLI gleicher Hinweis in `deploys status`.
-- (Netzabruf im Client, nur mit Xcode testbar) Tags signiert? (`ClientGitHub.swift`)
+- (Netzabruf im Client, nur mit Xcode testbar) Tags signiert? (`ClientGitHub.swift`) Status: PR (Detailseite: Tags am neuesten Commit) [dc-task:3112163937]
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Kacheln `AdminSummary.tiles`) Admin-Tab (nur Rolle admin): Teamregeln, Hygiene, Schlüssel-Inventar, Audit, Org-Hygiene. (`AdminView`)
 - (den Admin-Tab gibt es noch nicht (1311); der MDM-Schlüssel kommt mit ihm) Admin-Tab per MDM ausblendbar. (`ManagedConfig.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) iPad: Admin-Tab mit Drei-Spalten (Kachel

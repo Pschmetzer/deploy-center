@@ -12,6 +12,12 @@ extension PhoneStore {
         if demo { return DemoData.previews() }
         return try await vercel().previews(p)
     }
+    /// The signatures of the tags on the newest commit; the demo's are made up. A repository the MDM does not allow is not asked.
+    func tagCheck(_ p: PhoneProject) async -> SupplyChain.TagCheck? {
+        if demo { return .tags([.init(name: "v1.4.0", signature: .signed)]) }
+        guard let repo = p.repo, let sha = p.headSha, ManagedConfig.current.repoAllowed(repo) else { return nil }
+        return await GitHub(token: token(.github)).tags(repo: repo, sha: sha)
+    }
     /// Reads the security alerts of the listed repositories for `is:vulnerable`: each repository once, again after 15 minutes.
     /// The demo and a repository the MDM does not allow are not asked.
     func loadAlerts() async {

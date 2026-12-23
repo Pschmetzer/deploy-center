@@ -149,6 +149,30 @@ struct GitHub {
         return SupplyChain.count(dependabot: list)
     }
 
+    /// The tags on a commit and whether each is signed (at most three). nil: not known (no token, no answer).
+    func tags(repo: String, sha: String) async -> SupplyChain.TagCheck? {
+        guard !http.token.isEmpty, RateGate.until == nil else { return nil }
+        let list: [JSON]
+        do {
+            guard let l = try await http.get("/repos/\(repo)/tags?per_page=100") as? [JSON] else { return nil }
+            list = l
+        } catch { RateGate.note(error); return nil }
+        if list.isEmpty { return .noTags }
+        let names = SupplyChain.tagNames(at: sha, in: list)
+        if names.isEmpty { return .noneOnCommit(partial: list.count == 100) }
+        var out: [SupplyChain.Tag] = []
+        for name in names.prefix(3) {
+            let ref = name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? name
+            var signature = SupplyChain.TagSignature.unknown
+            if let o = SupplyChain.tagObject((try? await http.get("/repos/\(repo)/git/ref/tags/\(ref)")) as? JSON) {
+                if o.annotated { signature = SupplyChain.tagSignature((try? await http.get("/repos/\(repo)/git/tags/\(o.sha)")) as? JSON) }
+                else { signature = .lightweight }
+            }
+            out.append(.init(name: name, signature: signature))
+        }
+        return .tags(out)
+    }
+
     /// The open pull requests against the deployed branch, newest first. With a token, the checks of the first ten.
     func openPulls(repo: String, branch: String) async throws -> [OpenPull] {
         let list = (try await http.get("/repos/\(repo)/pulls?state=open&per_page=50&base=\(Self.queryValue(branch))") as? [JSON]) ?? []

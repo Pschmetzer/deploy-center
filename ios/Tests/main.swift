@@ -896,6 +896,19 @@ let alertsNoToken = await GitHub(token: nil, session: Stub.session).alerts(repo:
 check(alertsRead?.high == 1 && alertsRead?.vulnerable == true, "alerts: counted")
 check(alertsLocked == nil && alertsNoToken == nil, "alerts: not known without the right or a token")
 runHeadlineAndAlertTests()
+// Tags on the newest commit: annotated and verified, lightweight, none; without a token not known.
+Stub.routes["/repos/o/r/tags?per_page=100"] = (200, [:], #"[{"name":"v2","commit":{"sha":"head"}},{"name":"v2-light","commit":{"sha":"head"}},{"name":"v1","commit":{"sha":"old"}}]"#)
+Stub.routes["/repos/o/r/git/ref/tags/v2"] = (200, [:], #"{"object":{"type":"tag","sha":"t2"}}"#)
+Stub.routes["/repos/o/r/git/ref/tags/v2-light"] = (200, [:], #"{"object":{"type":"commit","sha":"head"}}"#)
+Stub.routes["/repos/o/r/git/tags/t2"] = (200, [:], #"{"verification":{"verified":true,"reason":"valid"}}"#)
+let tagged = await GitHub(token: "t", session: Stub.session).tags(repo: "o/r", sha: "head")
+check(tagged == .tags([.init(name: "v2", signature: .signed), .init(name: "v2-light", signature: .lightweight)]), "tags: signed and lightweight")
+let untagged = await GitHub(token: "t", session: Stub.session).tags(repo: "o/r", sha: "other")
+let tagsNoToken = await GitHub(token: nil, session: Stub.session).tags(repo: "o/r", sha: "head")
+check(untagged == .noneOnCommit(partial: false) && tagsNoToken == nil, "tags: none on the commit; not known without a token")
+check(SupplyChain.tagSignature(["verification": ["verified": false, "reason": "unsigned"]]) == .unsigned
+      && SupplyChain.tagSignature(["verification": ["verified": false, "reason": "unknown_key"]]) == .unverified
+      && SupplyChain.tagSignature(nil) == .unknown, "tags: what GitHub's verification means")
 let pv = Vercel(token: "t", team: nil, session: Stub.session)
 var px = PhoneProject(provider: .vercel, id: "prj_1", name: "alpha"); px.branch = "main"
 let pre = try? await pv.previews(px)

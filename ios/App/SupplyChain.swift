@@ -144,6 +144,40 @@ enum SupplyChain {
           "Der Live-Commit ist nicht mehr auf dem Zweig: Er wurde womöglich per Force-Push überschrieben. Vor dem Deploy prüfen.")
     }
 
+    // MARK: Tags
+
+    enum TagSignature: Equatable { case signed, unsigned, unverified, lightweight, unknown }
+    struct Tag: Equatable { var name: String; var signature: TagSignature }
+    /// What the tags say about one commit. <partial>: only the first 100 tags of the repository were looked at.
+    enum TagCheck: Equatable { case noTags, noneOnCommit(partial: Bool), tags([Tag]) }
+
+    /// The names of the tags on a commit, from GitHub's `/repos/{r}/tags` (which names the commit, also for annotated tags).
+    static func tagNames(at sha: String, in list: [[String: Any]]) -> [String] {
+        list.compactMap { ($0["commit"] as? [String: Any])?["sha"] as? String == sha ? $0["name"] as? String : nil }
+    }
+
+    /// `object` of `/git/ref/tags/{name}`: a tag object of its own (annotated, can be signed), or the commit itself.
+    static func tagObject(_ ref: [String: Any]?) -> (annotated: Bool, sha: String)? {
+        guard let o = ref?["object"] as? [String: Any], let type = o["type"] as? String, let sha = o["sha"] as? String else { return nil }
+        return type == "tag" ? (true, sha) : type == "commit" ? (false, sha) : nil
+    }
+
+    /// `verification` of `/git/tags/{sha}`: verified; reason "unsigned"; or signed but not verified.
+    static func tagSignature(_ tag: [String: Any]?) -> TagSignature {
+        guard let v = tag?["verification"] as? [String: Any], let ok = v["verified"] as? Bool else { return .unknown }
+        return ok ? .signed : v["reason"] as? String == "unsigned" ? .unsigned : .unverified
+    }
+
+    static func says(_ t: Tag, shown name: String) -> String {
+        switch t.signature {
+        case .signed: return L("\(name): signature verified by GitHub.", "\(name): Signatur von GitHub bestätigt.")
+        case .unsigned: return L("\(name): not signed.", "\(name): nicht signiert.")
+        case .unverified: return L("\(name): signed, but GitHub cannot verify the signature.", "\(name): signiert, aber GitHub kann die Signatur nicht bestätigen.")
+        case .lightweight: return L("\(name): not signed (a lightweight tag has no signature).", "\(name): nicht signiert (ein leichtgewichtiges Tag hat keine Signatur).")
+        case .unknown: return L("\(name): signature not known.", "\(name): Signatur unbekannt.")
+        }
+    }
+
     // MARK: Attestations
 
     enum Attested: String, Equatable { case yes, no, unknown }
