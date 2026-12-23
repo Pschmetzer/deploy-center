@@ -17,6 +17,8 @@ struct DoneTodaySnapshot: Decodable, Equatable {
         let archived: Bool
         let prs: [PR]
         let openUrl: String
+        /// The id of the Claude account the session belongs to.
+        let account: String?
     }
     let since: Int
     let count: Int
@@ -124,7 +126,12 @@ struct DoneTodayBar: View {
             }
             Spacer(minLength: 4)
             if let u = URL(string: x.openUrl), u.scheme == "claude" || SafeLink.ok(u) {
-                Button { NSWorkspace.shared.open(u) } label: { Image(systemName: "arrow.up.forward.app") }
+                Button {
+                    // Claude drops a link to another account's session without a word.
+                    if let other = DesktopSessionsText.accountToSwitchTo(x.account, in: DesktopSessionsMonitor.shared.snapshot?.claudeAccounts ?? []) {
+                        DesktopSessionsText.otherAccount(Demo.mask(x.title.isEmpty ? x.folder : x.title), other)
+                    } else { NSWorkspace.shared.open(u) }
+                } label: { Image(systemName: "arrow.up.forward.app") }
                     .buttonStyle(.borderless).help(L("Open in Claude", "In Claude öffnen"))
                     .accessibilityLabel(L("Open in Claude", "In Claude öffnen"))
             }

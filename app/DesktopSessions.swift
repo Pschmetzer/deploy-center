@@ -110,15 +110,25 @@ enum DesktopSessionsText {
     /// Claude opens only sessions of the account signed in now; for any other it does nothing at all. So for those
     /// say which account to switch to instead of sending a link that is silently dropped.
     @MainActor static func open(_ s: DesktopSessionsSnapshot.Session, in a: DesktopSessionsSnapshot.Account) {
-        guard a.active else {
-            let n = NSAlert()
-            n.messageText = L("Signed in to another account", "Anderes Konto angemeldet")
-            n.informativeText = L("“\(name(s))” belongs to \(Demo.mask(a.label)). Claude only opens sessions of the account that is signed in. Switch to that account in Claude (profile, bottom left), then click again.",
-                                  "„\(name(s))“ gehört zu \(Demo.mask(a.label)). Claude öffnet nur Sitzungen des angemeldeten Kontos. In Claude zu diesem Konto wechseln (Profil unten links), dann noch einmal klicken.")
-            NSApp.activate(ignoringOtherApps: true)
-            n.runModal(); return
-        }
+        guard a.active else { otherAccount(name(s), a.label); return }
         if let u = URL(string: s.openUrl), u.scheme == "claude" { NSWorkspace.shared.open(u) }
+    }
+
+    /// The account to switch to for a session known only by its account id; nil when Claude opens it: its account is
+    /// the one signed in, or the list cannot tell (not read yet, no account marked as signed in).
+    static func accountToSwitchTo(_ id: String?, in list: [DesktopSessionsSnapshot.ClaudeAccount]) -> String? {
+        guard let a = list.first(where: { $0.id == id }), !a.active, list.contains(where: \.active) else { return nil }
+        return a.label
+    }
+
+    /// `name` is ready for the screen (masked in demo mode).
+    @MainActor static func otherAccount(_ name: String, _ label: String) {
+        let n = NSAlert()
+        n.messageText = L("Signed in to another account", "Anderes Konto angemeldet")
+        n.informativeText = L("“\(name)” belongs to \(Demo.mask(label)). Claude only opens sessions of the account that is signed in. Switch to that account in Claude (profile, bottom left), then click again.",
+                              "„\(name)“ gehört zu \(Demo.mask(label)). Claude öffnet nur Sitzungen des angemeldeten Kontos. In Claude zu diesem Konto wechseln (Profil unten links), dann noch einmal klicken.")
+        NSApp.activate(ignoringOtherApps: true)
+        n.runModal()
     }
 
     /// Done or PR-less sessions idle for the threshold (default 4 h) that still have a process: what "End finished sessions" ends.
