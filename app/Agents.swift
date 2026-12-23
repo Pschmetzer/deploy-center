@@ -161,17 +161,24 @@ final class AgentsStore: ObservableObject {
         var t = AgentThread(agent: agent, folder: folder, title: String(task.prefix(80)))
         t.allowEdits = allowEdits
         threads.insert(t, at: 0); save()
-        Task { await send(t.id, task) }
+        send(t.id, task)
         return t.id
     }
 
     func delete(_ id: UUID) { threads.removeAll { $0.id == id }; save() }
 
-    func send(_ id: UUID, _ text: String) async {
-        guard let i = threads.firstIndex(where: { $0.id == id }), !busy.contains(id) else { return }
+    /// Takes the message into the thread and runs the agent on it; false when the thread is gone or still running.
+    @discardableResult func send(_ id: UUID, _ text: String) -> Bool {
+        guard let i = threads.firstIndex(where: { $0.id == id }), !busy.contains(id) else { return false }
         threads[i].messages.append(AgentMessage(role: "user", text: text, at: Date())); save()
         busy.insert(id)
         let t = threads[i]
+        Task { await answer(t, text) }
+        return true
+    }
+
+    private func answer(_ t: AgentThread, _ text: String) async {
+        let id = t.id
         let r = await AgentRunner.ask(t, def: agents.first { $0.name == t.agent }, text: text)
         busy.remove(id)
         guard let j = threads.firstIndex(where: { $0.id == id }) else { return }
@@ -334,14 +341,23 @@ struct ChatList: View {
 
 struct ChatInput: View {
     let disabled: Bool
-    let send: (String) -> Void
+    /// True when the message was taken; the text stays in the field otherwise.
+    let send: @MainActor (String) async -> Bool
     @State private var text = ""
+    @State private var sending = false
     var body: some View {
         HStack(alignment: .bottom) {
             TextField(L("Message", "Nachricht"), text: $text, axis: .vertical).lineLimit(1...6).textFieldStyle(.roundedBorder)
-            Button(L("Send", "Senden")) { send(text); text = "" }
-                .keyboardShortcut(.return, modifiers: .command)
-                .disabled(disabled || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button(L("Send", "Senden")) {
+                let sent = text
+                sending = true
+                Task {
+                    if await send(sent), text == sent { text = "" }
+                    sending = false
+                }
+            }
+            .keyboardShortcut(.return, modifiers: .command)
+            .disabled(disabled || sending || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }.padding(10)
     }
 }
@@ -361,7 +377,7 @@ struct AgentThreadView: View {
                 Divider()
                 ChatList(messages: t.messages, waiting: store.busy.contains(id))
                 Divider()
-                ChatInput(disabled: store.busy.contains(id)) { text in Task { await store.send(id, text) } }
+                ChatInput(disabled: store.busy.contains(id)) { store.send(id, $0) }
             }
         }
     }
@@ -386,7 +402,11 @@ struct SessionChatView: View {
             ChatList(messages: messages, waiting: false)
             if let m = control.message { Text(m).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 10) }
             Divider()
-            ChatInput(disabled: false) { text in Task { await control.send(s, text: text); reload() } }
+            ChatInput(disabled: false) { text in
+                let ok = await control.send(s, text: text)
+                reload()
+                return ok
+            }
         }
         .onAppear { label = control.labels[s.session] ?? ""; reload() }
         .onChange(of: s.session) { _, _ in label = control.labels[s.session] ?? ""; reload() }
