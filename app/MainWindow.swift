@@ -447,7 +447,7 @@ struct ContentView: View {
             Divider()
             DoneTodayBar()   // Claude sessions finished today (DoneToday.swift)
             ControlRoom(store: store, changedProjects: allItems.filter { $0.changed == true }.count)   // ControlRoom.swift
-            noticeArea
+            noticeArea; UpdateNoticeLine()   // a found update stays as a line (UpdateNoticeLine.swift)
             if let err = store.doctorError, !scopes.allSatisfy({ (store.items[$0] ?? []).isEmpty }) {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)

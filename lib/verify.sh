@@ -155,7 +155,7 @@ verify_main() {
     # --expect 200 (or 2xx): only that answer is healthy, so a 401 from deployment protection fails
     # too; an expected 3xx is asked without following. --follow is the default now (kept for scripts).
     die() { echo "${ERED}Error:${EPLAIN} $*" >&2; exit 3; }
-    p="$2"; path=""; after=10; norb=""; url=""; expect=""; follow=(-L --max-redirs 5); tries=3; every=5; need=1; mtime=20; wto=30m; vmatch=""; vnot=""; vheader=""; certdays=""; warmup=0; retryconn=""; shift 2
+    p="$2"; path=""; after=10; norb=""; url=""; expect=""; follow=(-L --max-redirs 5); tries=3; every=5; need=1; mtime=20; wto=30m; vmatch=""; vnot=""; vheader=""; vjpath=""; vjeq=""; vbypass=""; certdays=""; warmup=0; retryconn=""; shift 2
     while [ $# -gt 0 ]; do
       case "$1" in
         --path) [ -n "${2:-}" ] || die "--path takes a path. Usage: deploys verify <project> --path /health"; path="$2"; shift ;;
@@ -177,16 +177,26 @@ verify_main() {
         --match) [ -n "${2:-}" ] || die "--match takes the text the answer must contain"; vmatch="$2"; shift ;;
         # --not-contains <text>: the answer must not hold it (an error page that answers 200, "Application error").
         --not-contains) [ -n "${2:-}" ] || die "--not-contains takes the text the answer must not contain"; vnot="$2"; shift ;;
+        # --json-path <path>: the answer is JSON and holds a value there (a jq path, e.g. .status); --json-equals <text>
+        # makes it that value ("ok"). --bypass: send the project's deployment-protection bypass token (header
+        # x-vercel-protection-bypass) so a protected page is really checked and not answered 401 by the wall; the token
+        # comes from DEPLOYS_BYPASS_TOKEN or the keychain entry deploy-center-bypass-<project>, never from the command line.
+        --json-path) [ -n "${2:-}" ] || die "--json-path takes a jq path like .status"; vjpath="$2"; shift
+          case "$vjpath" in .*) ;; *) die "--json-path takes a jq path like .status or .db.ok" ;; esac
+          case "$vjpath" in *[!A-Za-z0-9_.\[\]\"-]*) die "--json-path takes only a plain path like .status or .db.ok" ;; esac ;;
+        --json-equals) [ $# -ge 2 ] || die "--json-equals takes the value the --json-path must have"; vjeq="$2"; shift ;;
+        --bypass) vbypass=1 ;;
         --header) vheader="${2:-}"; shift; case "$vheader" in *:*) ;; *) die "--header takes 'Name: part of the value'" ;; esac ;;
         --cert-days) certdays="${2:-}"; shift; case "$certdays" in ''|*[!0-9]*|0) die "--cert-days takes a number of days, 1 or more" ;; esac; certdays="$((10#$certdays))" ;;
         --warmup) warmup="$(duration_s "${2:-}")" || die "--warmup takes a time: 30s or 2m"; shift; [ "$warmup" -le 600 ] || die "--warmup is at most 10m" ;;
         --retry-connrefused) retryconn=1 ;;
         # How long to wait for the build to finish before checking (default 30m): a stuck build must not hold this for ever.
         --watch-timeout) wto="${2:-}"; shift; duration_s "$wto" >/dev/null 2>&1 || die "--watch-timeout takes a time: 90s, 30m or 2h" ;;
-        *) die "Unknown option $1. Usage: deploys verify <project> [--path /health] [--expect 200|2xx] [--follow] [--tries 3] [--every 5] [--need 1] [--max-time 20] [--match <text>] [--header 'Name: part'] [--cert-days N] [--warmup 30s] [--retry-connrefused] [--watch-timeout 30m] [--rollback-after 10] [--no-rollback] [--url <address>] [--json]" ;;
+        *) die "Unknown option $1. Usage: deploys verify <project> [--path /health] [--expect 200|2xx] [--follow] [--tries 3] [--every 5] [--need 1] [--max-time 20] [--match <text>] [--json-path .status [--json-equals ok]] [--bypass] [--header 'Name: part'] [--cert-days N] [--warmup 30s] [--retry-connrefused] [--watch-timeout 30m] [--rollback-after 10] [--no-rollback] [--url <address>] [--json]" ;;
       esac
       shift
     done
+    [ -z "$vjeq" ] || [ -n "$vjpath" ] || die "--json-equals needs --json-path"
     [ "$need" -le "$tries" ] || die "--need $need is more than --tries $tries: no check could pass"
     # The check failed when this many answers are bad (with the defaults: all three).
     badlimit=$((tries - need + 1))
@@ -202,6 +212,14 @@ verify_main() {
       [ "${json:-0}" != 1 ] || jq -nc --arg p "$p" --arg r "$1" '{project:$p, checked:false, reason:$r, healthy:null, rolledBack:false, cancelled:false}'
       die "$2"
     }
+    # The bypass header goes in a file (curl -H @file), so the token never stands on a command line.
+    bypasshdr=()
+    if [ -n "$vbypass" ]; then
+      btok="${DEPLOYS_BYPASS_TOKEN:-}"
+      [ -n "$btok" ] || btok="$(security find-generic-password -a "$USER" -s "deploy-center-bypass-$p" -w 2>/dev/null)" || btok=""
+      [ -n "$btok" ] || die "--bypass needs a token: set DEPLOYS_BYPASS_TOKEN or store one in the keychain (service deploy-center-bypass-$p)"
+      case "$btok" in *[!A-Za-z0-9._~-]*) die "The bypass token has characters a header cannot carry" ;; esac
+    fi
     wrc=0; "$SELF" watch "$plat:$p" --timeout "$wto" >&2 || wrc=$?
     case "$wrc" in
       0) ;;
@@ -238,6 +256,7 @@ verify_main() {
     codes=""; target=""; cjson="[]"; failed=0
     # Every check is asked at the same time (at most six): a project with five paths takes as long as the slowest.
     vd="$(mktemp -d)"; trap_fn exit_rmrf "$vd"; vn=0; vtargets=()
+    if [ -n "$vbypass" ]; then printf 'x-vercel-protection-bypass: %s\n' "$btok" > "$vd/bypass.hdr"; chmod 600 "$vd/bypass.hdr"; bypasshdr=(-H "@$vd/bypass.hdr"); unset btok; fi
     rcargs=(); [ -z "$retryconn" ] || rcargs=(--retry 3 --retry-connrefused --retry-delay 2)
     verify_check() {  # verify_check <n>: asks one check <tries> times; its files are $vd/<n>.codes .bad .log .why
       local n="$1" ctarget="$2" cexp="$3" cpath="$4" i c rc cbad=0 ccodes="" why="" whys="" log="$vd/$1.log" w=0 cfollow chdr
@@ -250,11 +269,11 @@ verify_main() {
         case "${c:-000}" in 000|5*) [ $((SECONDS - w + 2)) -le "$warmup" ] || break; sleep 2 ;; *) break ;; esac
       done
       # The body is kept only for --match, and then no more than 10 MB of it: a huge answer must not fill the disk.
-      local keep=(-o /dev/null); [ -z "$vmatch$vnot" ] || keep=(--max-filesize 10485760 -o "$vd/$n.body")
+      local keep=(-o /dev/null); [ -z "$vmatch$vnot$vjpath" ] || keep=(--max-filesize 10485760 -o "$vd/$n.body")
       for ((i = 1; i <= tries; i++)); do
         rc=0; why=""; : > "$vd/$n.body"
         # no-cache: a CDN in front must ask the new deploy, not answer from what it kept of the old one.
-        c="$(curl -sS "${keep[@]}" -D "$vd/$n.hdr" -H 'Cache-Control: no-cache' -w '%{http_code}' --proto =http,https --proto-redir =https ${cfollow[@]+"${cfollow[@]}"} ${rcargs[@]+"${rcargs[@]}"} --connect-timeout 10 --max-time "$mtime" -A "DeployCenter (verify)" "$ctarget" 2>"$vd/$n.err")" || rc=$?
+        c="$(curl -sS "${keep[@]}" -D "$vd/$n.hdr" -H 'Cache-Control: no-cache' ${bypasshdr[@]+"${bypasshdr[@]}"} -w '%{http_code}' --proto =http,https --proto-redir =https ${cfollow[@]+"${cfollow[@]}"} ${rcargs[@]+"${rcargs[@]}"} --connect-timeout 10 --max-time "$mtime" -A "DeployCenter (verify)" "$ctarget" 2>"$vd/$n.err")" || rc=$?
         [ -n "$c" ] || c=000
         # Why there was no answer, in words: not found, refused, timed out, a TLS problem.
         if [ "$c" = 000 ]; then case "$rc" in
@@ -269,6 +288,15 @@ verify_main() {
         # grep reads from a process, not a pipe: with grep -q after head, a match early in a big answer ended head (SIGPIPE) and pipefail turned it into "does not contain".
         if [ "$bad" = 0 ] && [ -n "$vmatch" ] && ! grep -qF -- "$vmatch" < <(head -c 1048576 "$vd/$n.body" 2>/dev/null); then bad=1; why="the answer does not contain \"$vmatch\""; [ "$rc" != 63 ] || why="the answer is over 10 MB: --match could not read it"; fi
         if [ "$bad" = 0 ] && [ -n "$vnot" ] && grep -qF -- "$vnot" < <(head -c 1048576 "$vd/$n.body" 2>/dev/null); then bad=1; why="the answer contains \"$vnot\""; fi
+        # --json-path: the answer must be JSON with a value (not null/false) at the path, or the --json-equals one.
+        if [ "$bad" = 0 ] && [ -n "$vjpath" ]; then
+          if ! head -c 1048576 "$vd/$n.body" 2>/dev/null | jq -e . >/dev/null 2>&1; then bad=1; why="the answer is not JSON"
+          elif [ -n "$vjeq" ]; then
+            head -c 1048576 "$vd/$n.body" | jq -e --arg v "$vjeq" "(try ($vjpath) catch null) | tostring == \$v" >/dev/null 2>&1 || { bad=1; why="$vjpath is not \"$vjeq\" in the answer"; }
+          else
+            head -c 1048576 "$vd/$n.body" | jq -e "(try ($vjpath) catch null) | . != null and . != false" >/dev/null 2>&1 || { bad=1; why="$vjpath is missing or empty in the answer"; }
+          fi
+        fi
         if [ "$bad" = 0 ] && [ -n "$vheader" ]; then
           chdr="$(tr -d '\r' < "$vd/$n.hdr" 2>/dev/null | awk 'BEGIN { RS = ""; ORS = "\n" } { b = $0 } END { print b }')"
           printf '%s\n' "$chdr" | grep -iqF -- "${vheader%%:*}:" && printf '%s\n' "$chdr" | grep -i -- "^${vheader%%:*}:" | grep -iqF -- "$(printf '%s' "${vheader#*:}" | sed 's/^ *//')" \

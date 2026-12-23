@@ -148,7 +148,7 @@ struct DeployWindowConfig: Equatable {
             let c = cal.dateComponents([.hour, .minute], from: at)
             let t = c.hour! * 60 + c.minute!, f = mins(r.from, 0), u = mins(r.to, 1440)
             if f <= u { return on(at) && t >= f && t < u }
-            return (on(at) && t >= f) || (on(at.addingTimeInterval(-86400)) && t < u)
+            return (on(at) && t >= f) || (on(cal.date(byAdding: .day, value: -1, to: at) ?? at.addingTimeInterval(-86400)) && t < u)
         }
     }
 
