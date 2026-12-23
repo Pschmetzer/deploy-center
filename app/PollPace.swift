@@ -57,11 +57,12 @@ extension Store {
         return Self.refreshMinutes(base: refreshMinutes, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled,
                                    onBattery: PollPace.onBattery, background: !NSApp.isActive, overloaded: PollPace.overloaded, budgetLow: budgetLow)
     }
-    /// Doubled in Low Power Mode, on battery while the app is in the background, while the Mac is overloaded (the load
+    /// At least 15 minutes in the background; doubled in Low Power Mode, on battery while the app is in the background, while the Mac is overloaded (the load
     /// brake is red) and while less than a tenth of GitHub's hourly budget is left; at most four times the setting.
     nonisolated static func refreshMinutes(base: Int, lowPower: Bool, onBattery: Bool, background: Bool, overloaded: Bool, budgetLow: Bool) -> Int {
         let f = PollPace.factor(lowPower: lowPower, onBattery: onBattery, background: background, overloaded: overloaded) * (budgetLow ? 2 : 1)
-        return base * min(f, 4)
+        // Out of sight the lists rest at 15 minutes at least, even when the setting says 5 (asleep screens poll not at all).
+        return (background ? max(base, 15) : base) * min(f, 4)
     }
     /// The window came to the front: a refresh when the last one is older than `Timing.frontRefreshAfter`.
     nonisolated static func frontRefreshDue(since last: Date, now: Date = Date()) -> Bool {

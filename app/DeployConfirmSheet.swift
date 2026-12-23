@@ -1,5 +1,6 @@
 // Deploy Center — "Put this live now?": one question for every way a deploy starts by hand
-// (the footer, a row, the palette). A red CI never holds a deploy back: the row shows it, the person decides.
+// (the footer, a row, the palette). A red risk (`Item.risk`, said by `riskNote`) never holds a deploy back, it only makes Cancel the default: the person decides.
+// The sheet knows no CI result; the row's CI light is the place for that.
 
 import SwiftUI
 

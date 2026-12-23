@@ -86,13 +86,13 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - MainWindow.swift – Alert-Felder (Prüfpfade, Budget, Notiz) bieten kein Feedback zu ungültiger Eingabe; `cleanPath` ändert stumm (`/he alth`
 - DeployConfirmSheet.swift – Einzelne Projekte in der Bestätigung abwählbar (Häkchen je Zeile), Knopf "Deploy 2 live" zählt mit.
 - DeployConfirmSheet – "Nur Vorschau" neben "Deployen" für Plattformen mit `caps.preview` (liegt heute nur im Mehr-Menü, MainWindow.swift).
-- DeployConfirmSheet – Der Kopfkommentar sagt, rotes CI halte nichts zurück, "die Zeile zeigt es"; die Zeile kennt aber nur `risk`, kein CI.
+- DeployConfirmSheet – Der Kopfkommentar sagt, rotes CI halte nichts zurück, "die Zeile zeigt es"; die Zeile kennt aber nur `risk`, kein CI. [x] [dc-task:0141550788] (Kommentar korrigiert: das Blatt kennt nur `risk`)
 - App.swift – Die Menüleiste listet fehlgeschlagene Projekte nicht (nur das Symbol wechselt) und zeigt laufende Deploys nur mit "Abbrechen".
 - App.swift – `MenuBarExtra` im Menü-Stil: ein `.menuBarExtraStyle(.window)`-Popover mit durchsuchbarer Liste, Statuspunkten und Zeilenaktionen wäre die bessere Heimat der …
 - App.swift – Der Dock-Badge zählt nur Wartende.
 - App.swift – Menüleisten-Titel: bei Sammel-Deploys "2/5" neben dem Symbol (`MenuBarExtra`-Label kann `Text`), nicht nur das Symbol.
 - MainWindow.swift – Suchoperatoren erweitern: `is:pinned`, `is:auto`, `is:running`, `has:note`, `color:rot`, `branch:main`, Negation `-is:failed`, `cost:>5`, `age:>7d` …
-- Header – aktive Suchoperatoren als anklickbare Chips unter dem Suchfeld (Entfernen mit einem Klick) statt Fachsprache im Textfeld.
+- Header – aktive Suchoperatoren als anklickbare Chips unter dem Suchfeld (Entfernen mit einem Klick) statt Fachsprache im Textfeld. [x] [dc-task:2891344221] (schon vorhanden: `ActiveFilterChips`, QuickFilters.swift)
 - MainWindow.swift – Gespeicherte Suchen umbenennen ("Rote Render"), umsortieren und als Leiste unter dem Header einblendbar machen; im Bookmark-Menü sind sie versteckt.
 - Store.swift / MainWindow.swift – Ein Lesevorgang darf bis 240 s laufen, zeigt aber nur einen Spinner.
 - MainWindow.swift – Das Fehlerbanner sagt nicht, ob und wann ein neuer Versuch automatisch kommt ("nächster Versuch 14:20"); nur "Nochmal versuchen".
@@ -110,7 +110,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - DetailViews.swift – Neben "Bis zu diesem Commit deployen" ein "Vorschau dieses Commits" (`deploy-json --preview --sha` existiert, Store.swift).
 - Store.swift – Der Einzel-Start-Toast "Startet in 8 s" nennt keine Restzeit und hat (anders als der Mehrfach-Toast) keinen Abbrechen-Knopf direkt im Toast.
 - Row.swift – Das Plattform-Notiz-Kapselchen ("Vercel: deploys on every push") und die eigene Notiz stehen an zwei Stellen; bei 680 pt Fensterbreite rutscht der Status …
-- Adaptiver Refresh: 5 min bei aktivem Fenster, 15 min im Hintergrund, 60 min bei gesperrtem Bildschirm; beim Aktivieren der App sofort, wenn die Liste älter als 3 min ist.
+- Adaptiver Refresh: 5 min bei aktivem Fenster, 15 min im Hintergrund, 60 min bei gesperrtem Bildschirm; beim Aktivieren der App sofort, wenn die Liste älter als 3 min ist. [x] [dc-task:1091296337] (PollPace/Store: Vordergrund-Einstellung, Hintergrund mindestens 15 min, Bildschirm aus: kein Abruf, Aktivieren nach 3 min)
 - Eigene Reihenfolge-Regeln "A vor B" pro Projektpaar (Datenbank-Migration vor API) als Erweiterung von `waitsFor` (Store.swift), das heute fest Vercel-Frontend nach …
 - Statuspage-Komponenten (`components.json`/Incidents) auswerten: Banner "Vercel Builds: eingeschränkt" nur, wenn eine Komponente betroffen ist, die das Projekt nutzt …
 - Prüfung nach dem Deploy mit erwartetem JSON-Pfad (`/health`
