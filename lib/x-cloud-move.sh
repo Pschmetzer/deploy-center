@@ -123,7 +123,7 @@ x_cloud_move_main() {
     on) dsess_conf_set cloudMove true || return 1
         echo "Sessions that need nothing of this Mac are asked to continue in the cloud, by the perf agent." ;;
     off) dsess_conf_set cloudMove false && echo "Sessions are no longer asked to move to the cloud." ;;
-    status) if cloudmove_on; then echo on; else echo off; fi ;;
+    status) on_json cloudmove_on || if cloudmove_on; then echo on; else echo off; fi ;;
     "") if [ "${json:-0}" = 1 ]; then local l; l="$(cloudmove_list_git)" || return 1; jq -sc '{sessions: .}' <<<"$l"; return 0; fi
         cloudmove_run "$yes" ;;
   esac

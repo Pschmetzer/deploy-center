@@ -60,6 +60,13 @@ config_lock() {
   file_lock "$@" || die "${1##*/} is busy: another run is writing it. Try again in a moment; nothing was changed."
 }
 
+# on_json <command...>: with --json, whether a switch is on, as {"on":true|false} from the exit code of <command>; 1 (and
+# nothing printed) without --json. `on_json x_on || if x_on; then echo on; else echo off; fi`
+on_json() {
+  [ "${json:-0}" = 1 ] || return 1
+  if "$@"; then echo '{"on":true}'; else echo '{"on":false}'; fi
+}
+
 # for_people <jq program>: JSON on stdin. A terminal without --json gets the program's text; a pipe, a file
 # or --json the JSON as it is (the app and scripts read that).
 for_people() {

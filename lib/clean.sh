@@ -306,6 +306,11 @@ P
       launchctl bootout "gui/$(id -u)/$CLEAN_LABEL" 2>/dev/null || launchctl unload "$plist" 2>/dev/null || true
       rm -f "$plist"; echo "The daily cleanup is off." ;;
     status)
+      if [ "${json:-0}" = 1 ]; then
+        local gb=""; [ ! -f "$plist" ] || gb="$(sed -n 's#.*<string>--min-free</string><string>\([0-9]*\)</string>.*#\1#p' "$plist" | head -n 1)"
+        jq -nc --argjson on "$([ -f "$plist" ] && echo true || echo false)" --arg gb "$gb" --argjson w "$([ "$(clean_cfg .worktrees)" = true ] && echo true || echo false)" \
+          '{on:$on, minFreeGB:($gb | tonumber? // null), worktrees:$w}'; return
+      fi
       if [ -f "$plist" ]; then echo "on: $(sed -n 's#.*<string>--min-free</string><string>\([0-9]*\)</string>.*#\1#p' "$plist" | head -n 1) GB minimum, log $CONFIG_DIR/clean.log"; else echo "off"; fi
       if [ "$(clean_cfg .worktrees)" = true ]; then echo "merged worktrees: removed automatically (every $(clean_every_hours) h)"; fi ;;
     *) die "Usage: deploys clean schedule on|off|status|worktrees on|off [--min-free 60]" ;;

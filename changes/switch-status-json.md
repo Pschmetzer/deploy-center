@@ -1,0 +1,1 @@
+- `--json` works for every on/off status: `repos schedule status`, `clean schedule status`, `disk schedule status`, `prs schedule status`, `pg-idle status`, `idle-archive status` and nine more printed plain text before. They answer `{"on": true}` with what else is known, such as the last run.

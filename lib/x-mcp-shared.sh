@@ -80,6 +80,12 @@ x_mcp_shared_main() {
     on) mcpshared_on ;;
     off) mcpshared_off ;;
     status)
+      if [ "${json:-0}" = 1 ]; then
+        ps -Ao rss=,args= | awk '/mcp\/server\.mjs/ && !/disclaimer|awk/ { n++; r += $1 } END { printf "%d %d\n", n, r / 1024 }' \
+          | jq -Rc --argjson e "$(mcpshared_entry | jq -c . 2>/dev/null | grep . || echo null)" --argjson up "$(mcpshared_healthy && echo true || echo false)" \
+            'split(" ") | {registered:($e != null), shared:($e.type == "http"), answers:$up, processes:(.[0] | tonumber), mb:(.[1] | tonumber)}'
+        return
+      fi
       echo "Claude Code: $(mcpshared_entry | jq -r 'if .type == "http" then "shared server (" + .url + ")" else "one process per session (stdio)" end' 2>/dev/null || echo "not registered")"
       if mcpshared_healthy; then echo "Shared server: answers"; else echo "Shared server: not running"; fi
       ps -Ao rss=,args= | awk '/mcp\/server\.mjs/ && !/disclaimer|awk/ { n++; r += $1 } END { printf "MCP processes: %d, %d MB\n", n, r / 1024 }' ;;

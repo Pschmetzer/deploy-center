@@ -469,6 +469,10 @@ stranded_schedule() {
       if [ -f "$CONFIG_DIR/rescue.json" ]; then jq '. + {auto: false}' "$CONFIG_DIR/rescue.json" > "$CONFIG_DIR/rescue.json.tmp" && mv -f "$CONFIG_DIR/rescue.json.tmp" "$CONFIG_DIR/rescue.json"; fi
       echo "The automatic rescue is off." ;;
     status)
+      if [ "${json:-0}" = 1 ]; then
+        jq -nc --argjson on "$([ -f "$(job_plist "$RESCUE_LABEL")" ] && [ "$(stranded_cfg .auto)" = true ] && echo true || echo false)" \
+          --slurpfile l <(cat "$CONFIG_DIR/rescue-last.json" 2>/dev/null || true) '{on:$on, last:($l[0] | if . then {ranAt, summary} else null end)}'; return
+      fi
       if [ -f "$(job_plist "$RESCUE_LABEL")" ] && [ "$(stranded_cfg .auto)" = true ]; then echo "on (every hour)"; else echo "off"; fi
       [ ! -f "$CONFIG_DIR/rescue-last.json" ] || jq -r '"last run \(.ranAt): \(.summary.rescued) rescued, \(.summary.public) public, \(.summary.refused) refused"' "$CONFIG_DIR/rescue-last.json" 2>/dev/null || true ;;
     *) die "Usage: deploys repos rescue schedule on|off|status" ;;

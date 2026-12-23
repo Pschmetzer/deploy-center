@@ -220,7 +220,7 @@ x_idle_archive_main() {
       on) dsess_conf_set bundleDuplicates true || return 1
           echo "A second idle session in one folder is ended and queued for archiving, by the perf agent." ;;
       off) dsess_conf_set bundleDuplicates false && echo "Sessions in one folder are left alone." ;;
-      status) if idlearch_bundle_on; then echo "on ($(idlearch_bundle_minutes) min)"; else echo off; fi ;;
+      status) if [ "${json:-0}" = 1 ]; then on_json idlearch_bundle_on | jq -c --argjson m "$(idlearch_bundle_minutes)" '. + {minutes:$m}'; elif idlearch_bundle_on; then echo "on ($(idlearch_bundle_minutes) min)"; else echo off; fi ;;
       "") if [ "${json:-0}" = 1 ]; then idlearch_dup_list "$(dsess_snapshot)" | jq -sc '{sessions: [.[] | {id: .drop.id, title: .drop.title, idleMin: .drop.idleMin, keep: .keep.id}]}'; return 0; fi
           idlearch_dup_run "$yes" ;;
     esac
@@ -231,7 +231,7 @@ x_idle_archive_main() {
         dsess_conf_set idleArchive true || return 1
         echo "Sessions that wait $(idlearch_minutes) minutes are ended and queued for archiving, by the perf agent." ;;
     off) dsess_conf_set idleArchive false && echo "Waiting sessions are left alone." ;;
-    status) if idlearch_on; then echo "on ($(idlearch_minutes) min)"; else echo off; fi ;;
+    status) if [ "${json:-0}" = 1 ]; then on_json idlearch_on | jq -c --argjson m "$(idlearch_minutes)" '. + {minutes:$m}'; elif idlearch_on; then echo "on ($(idlearch_minutes) min)"; else echo off; fi ;;
     "") [ -n "$min" ] || min="$(idlearch_minutes)"
         if [ "${json:-0}" = 1 ]; then idlearch_list "$(dsess_snapshot)" "$min" | jq -sc '{sessions: [.[] | {id, title, idleMin, account: .accountLabel}]}'; return 0; fi
         idlearch_run "$yes" "$min" ;;
