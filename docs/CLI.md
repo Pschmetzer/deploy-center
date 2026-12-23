@@ -970,6 +970,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_PERF_KILL_AFTER` | seconds between TERM and KILL when `perf clean` or `perf reap` stop a process (default 10) |
 | `DEPLOYS_PERF_DB_WAIT` | seconds to wait after starting a Docker stack's databases (default 3) |
 | `DEPLOYS_PERF_NORECORD` | `1`: `perf status` does not record its sample |
+| `DEPLOYS_PERF_FAST_SECS`, `DEPLOYS_PERF_FAST_EVERY` | while the Mac is yellow or red, the perf agent looks again every `EVERY` (5) seconds until `SECS` (50) seconds after its start; `SECS` 0 turns that off |
 | `DEPLOYS_PERF_LABEL` | the launchd label of the performance agent (default `app.deploycenter.perf`) |
 | `DEPLOYS_PERF_TASKPOLICY` | the `taskpolicy` program `perf gate` runs a heavy command through at background priority (default /usr/sbin/taskpolicy; tests point it at a fake) |
 | `DEPLOYS_PERF_NOTIFY_CMD` | a program called with a title and a text instead of a Mac notification (no shell) |

@@ -285,6 +285,23 @@ Claude-Code-Sitzungen, die Spitzen von Last und Swap seit der letzten Zeile (`pk
 in `perf/peak.tsv`) sowie die größten Gruppen (`g`) und Prozesse (`top`). Ältere Zeilen haben nur die ersten sieben
 Felder; die Verläufe kommen mit beiden zurecht.
 
+`t` einer Zeile ist UTC, `tz` sind die Minuten, die dieser Mac voraus war. Nach einer Zeit ohne Zeile sagt die nächste, wie lange
+(`gap`, Sekunden) und warum (`gw`): `sleep` (Ruhezustand), `restart` (Neustart) oder `agent`, wenn der Mac wach war und der Agent
+nicht lief. `clk` sagt, um wie viele Sekunden die Uhr verstellt wurde; ging sie eine Zeit lang um eine Stunde oder mehr falsch,
+kommt der Verlauf von davor zurück, sobald sie wieder stimmt. `tc`, `fan` und `th` sind Temperatur (°C), Lüfter (U/min) und der
+Wärmezustand von macOS aus `perf/thermal.jsonl` der App; `null`, wenn es in den letzten 150 Sekunden keinen Wert gab.
+
+Solange der Mac gelb oder rot ist, sieht der Agent alle 5 Sekunden statt einmal pro Minute nach Last und Swap (wenige
+Millisekunden je Blick); die Zeile der Minute behält die Spitzen (`pk`). `schema` in `perf/status.json` ist die Version dieser
+Dateien (2).
+
+Der Agent schreibt `perf/hourly.jsonl` (eine Zeile je abgeschlossener Stunde, 90 Tage) und `perf/daily.jsonl` (eine Zeile je Tag
+nach dem Kalender dieses Macs, `d`, zwei Jahre). Außer den Feldern unten hat jede `miss` (Minuten ohne Zeile) mit den Gründen in
+`why` und `st`: kleinster, mittlerer und größter Wert und P95 von Last, Swap, freiem Speicher, Checks, Auslagerungsrate,
+Temperatur und Lüfter. Ein Tag, der aus seinen Stunden zusammengesetzt ist, weil die Minuten weg sind, hat kein P95 (`null`).
+`deploys perf uninstall` kopiert das Gemessene zuerst nach `perf/archive/<Datum>/`; die fünf neuesten Kopien bleiben, die Dateien
+selbst werden nicht gelöscht.
+
 7 und 30 Tage erscheinen, sobald `perf/hourly.jsonl` eine Stunde enthält, die die App lesen kann. Je Zeile liest sie `t`
 (Beginn der Stunde), `n` (gemessene Minuten), `y` und `r` (Minuten gelb und rot), alle vier nötig, dazu `lpc` (mittlere
 Last pro Kern), `pk` (`l`, `s`: Spitze von Last und Swap-MB), `swap`, `free` (kleinster Wert), `checks` und `g`

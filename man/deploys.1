@@ -559,6 +559,9 @@ seconds to wait after starting a Docker stack's databases (default 3)
 .B DEPLOYS_PERF_NORECORD
 1: perf status does not record its sample
 .TP
+.B DEPLOYS_PERF_FAST_SECS, DEPLOYS_PERF_FAST_EVERY
+while the Mac is yellow or red, the perf agent looks again every EVERY (5) seconds until SECS (50) seconds after its start; SECS 0 turns that off
+.TP
 .B DEPLOYS_PERF_LABEL
 the launchd label of the performance agent (default app.deploycenter.perf)
 .TP
