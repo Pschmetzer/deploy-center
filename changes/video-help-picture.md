@@ -1,0 +1,1 @@
+- The help page of the video editor shows the editor; pages on the site can have pictures.

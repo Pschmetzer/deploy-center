@@ -307,6 +307,9 @@ LIST_RE = re.compile(r"^( *)([-*+]|\d+[.)]) +(.*)$")
 FENCE_RE = re.compile(r"^( *)(```+|~~~+)\s*([\w+-]*)")
 
 
+PICTURES = set()   # the files of docs/images that a page shows
+
+
 class Converter:
     """One Markdown file -> HTML. link(url) rewrites link targets; headings are collected."""
 
@@ -381,6 +384,12 @@ class Converter:
                 cls = f' class="language-{lang}"' if lang else ""
                 label = f' data-lang="{lang}"' if lang and lang != "text" else ""
                 out.append(f'<div class="code"{label}><pre tabindex="0" role="region" aria-label="{html.escape(self.region_name("Code example"))}"><code{cls}>{html.escape(chr(10).join(body), quote=False)}</code></pre></div>')
+                continue
+            m = re.fullmatch(r"!\[([^\]]+)\]\(images/([\w.-]+)\)", line.strip())
+            if m:  # a picture on a line of its own, from docs/images
+                PICTURES.add(m.group(2))
+                out.append(f'<p><img src="/docs/assets/{m.group(2)}" alt="{html.escape(m.group(1))}" loading="lazy"></p>')
+                i += 1
                 continue
             m = re.match(r"^(#{1,6}) +(.*?)\s*#*\s*$", line)
             if m:
@@ -1445,6 +1454,8 @@ def main():
     os.makedirs(os.path.join(OUT, "assets"))
     for name in os.listdir(ASSETS):
         shutil.copy(os.path.join(ASSETS, name), os.path.join(OUT, "assets", name))
+    for name in PICTURES:
+        shutil.copy(os.path.join(ROOT, "docs", "images", name), os.path.join(OUT, "assets", name))
     for p in [index] + pages:
         d = os.path.join(OUT, p.slug)
         os.makedirs(d, exist_ok=True)
