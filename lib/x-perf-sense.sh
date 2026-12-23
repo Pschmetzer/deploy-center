@@ -179,7 +179,9 @@ perfsense_daily() {
   perfstore_put sizes.jsonl "[$l]" 730 730
 }
 
-perfsense_tick() {  # perfsense_tick <status JSON>: from perf_tick_main. Docker can take a while: in the background.
+# perfsense_tick <status JSON>: from perf_tick_main, near its end. Docker may take a minute once a day; not in the background, where launchd
+# ends it together with the agent's run.
+perfsense_tick() {
   local now; now="$(jq -r '.time // empty' <<<"$1")"; case "$now" in ''|*[!0-9]*) return 0 ;; esac
-  if [ -n "${DEPLOYS_PERF_FIXTURE:-}" ]; then perfsense_daily "$now"; else perfsense_daily "$now" >/dev/null 2>&1 & fi
+  perfsense_daily "$now" >/dev/null 2>&1
 }
