@@ -13,6 +13,22 @@ import CoreImage
 import CryptoKit
 import Security
 
+/// One screen frame on its way at a time: of those that come meanwhile only the newest waits, so a slow network
+/// never fills the memory or shows the phone an old screen, and the last picture still arrives. Pure.
+struct FrameSlot {
+    private var busy = false, next: Data?
+    /// A new frame: what to send now, nil while one is under way.
+    mutating func offer(_ d: Data) -> Data? {
+        if busy { next = d; return nil }
+        busy = true; return d
+    }
+    /// The one under way is gone: the frame that waited, if any.
+    mutating func sent() -> Data? {
+        let d = next; next = nil; busy = d != nil
+        return d
+    }
+}
+
 @MainActor
 final class RemoteScreen: NSObject, ObservableObject {
     static let shared = RemoteScreen()
@@ -25,6 +41,7 @@ final class RemoteScreen: NSObject, ObservableObject {
     private var conn: NWConnection?
     private var stream: SCStream?
     private var output: FrameOut?
+    private var frames = FrameSlot()
     private var item: NSStatusItem?
     private var timer: Timer?
     private var token = "", dev = "", control = false, fp = "", buffer = Data(), authed = false, deadline = Date.distantPast, signInBy = Date.distantPast
@@ -166,6 +183,19 @@ final class RemoteScreen: NSObject, ObservableObject {
 
     private func send(_ t: ScreenMsg, _ d: Data) { conn?.send(content: ScreenMsg.encode(t, d), completion: .contentProcessed { _ in }) }
 
+    private func offer(_ jpeg: Data) { if let d = frames.offer(jpeg) { sendFrame(d) } }
+
+    private func sendFrame(_ jpeg: Data) {
+        guard let c = conn else { return }
+        c.send(content: ScreenMsg.encode(.frame, jpeg), completion: .contentProcessed { [weak self] _ in
+            Task { @MainActor [weak self] in
+                // A connection of an earlier session frees nothing in this one.
+                guard let self, c === self.conn, let next = self.frames.sent() else { return }
+                self.sendFrame(next)
+            }
+        })
+    }
+
     // MARK: capture
 
     private func startCapture() async {
@@ -176,7 +206,8 @@ final class RemoteScreen: NSObject, ObservableObject {
             let cfg = SCStreamConfiguration()
             cfg.width = Int(Double(display.width) * scale); cfg.height = Int(Double(display.height) * scale)
             cfg.minimumFrameInterval = CMTime(value: 1, timescale: 5); cfg.showsCursor = true; cfg.queueDepth = 3
-            let out = FrameOut { [weak self] jpeg in Task { @MainActor in self?.send(.frame, jpeg) } }
+            frames = FrameSlot()
+            let out = FrameOut { [weak self] jpeg in Task { @MainActor in self?.offer(jpeg) } }
             let s = SCStream(filter: SCContentFilter(display: display, excludingWindows: []), configuration: cfg, delegate: nil)
             try s.addStreamOutput(out, type: .screen, sampleHandlerQueue: DispatchQueue(label: "screen.frames"))
             try await s.startCapture()

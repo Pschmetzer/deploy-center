@@ -3,6 +3,14 @@
 import AppKit
 
 @MainActor func suite_queue_phone_link() {
+    // Screen share on a slow network: one frame under way, the newest one waits.
+    var slot = FrameSlot()
+    let f = (1...4).map { Data([UInt8($0)]) }
+    expect("screen: the first frame goes at once", slot.offer(f[0])?.first, 1)
+    expect("screen: the next ones wait", slot.offer(f[1]) == nil && slot.offer(f[2]) == nil, true)
+    expect("screen: only the newest is sent after it", slot.sent()?.first, 3)
+    expect("screen: nothing left over", slot.sent() == nil, true)
+    expect("screen: free again", slot.offer(f[3])?.first, 4)
     // LOG-116: the queue and following, with the script answered by the test (no network).
     // The main run loop turns while waiting, so the store's tasks (main actor) run.
     MainActor.assumeIsolated {
