@@ -78,7 +78,8 @@ extension VideoProject {
 
     /// The overlays' places count in the frame: another format carries them over.
     func moveOverlays(from old: CGSize, to new: CGSize?) {
-        guard let new, new != old, !entries.isEmpty else { return }
+        // A frame without a size (a clip whose picture size did not load) gives nothing to count from.
+        guard let new, new != old, min(old.width, old.height, new.width, new.height) > 0, !entries.isEmpty else { return }
         var all = entries
         for o in overlays {
             if let i = o.entry, let p = o.position { all[i]["position"] = LookMath.moved(p, natural: overlaySizes[o.source] ?? old, from: old, to: new) }

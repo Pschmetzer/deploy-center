@@ -143,9 +143,11 @@ import AVFoundation
     await o.rebuild(); _ = await o.write(to: out, .best)
     let before = await lookPixel(out, at: 0.5, 0.75, 0.75), inside = await lookPixel(out, at: 1.5, 0.75, 0.75), beside = await lookPixel(out, at: 1.5, 0.25, 0.25)
     expectSame("look: the overlay at its time and place", [before, inside, beside], [[1, 0, 0], [0, 0, 1], [1, 0, 0]])
-    let other = o.copy(frame: "640x320")
-    expectSame("look: a copy in another format keeps the overlay in the picture",
-               other.overlays.first.map { CGRect(x: 0, y: 0, width: 640, height: 320).contains(other.overlayBox($0)) } ?? false, true)
+    func inside(_ p: VideoProject, _ height: CGFloat) -> Bool { p.overlays.first.map { CGRect(x: 0, y: 0, width: 320, height: height).contains(p.overlayBox($0)) } ?? false }
+    let other = o.copy(frame: "320x160")
+    expectSame("look: a copy in a lower format keeps the overlay in the picture", inside(other, 160), true)
+    other.resolution = "320x120"
+    expectSame("look: so does choosing another format", inside(other, 120), true)
     o.remove(o.cuts[0].uid)
     expectSame("look: an overlay moves with the clips", o.overlays[0].start, 0.0)
     o.showAsOverlay(o.cuts[0].uid)
