@@ -196,7 +196,7 @@ struct DiskIdleSection: View {
                     .font(.caption.bold()).foregroundStyle(.white)
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(Capsule().fill(b.color))
-                Text(Demo.path(DiskMapText.short(f.path))).bold().lineLimit(1).truncationMode(.middle)
+                Text(DiskMapText.short(f.path)).bold().lineLimit(1).truncationMode(.middle)
                 Spacer()
                 Text(DiskIdleText.size(f.kb)).monospacedDigit()
             }

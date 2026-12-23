@@ -231,7 +231,7 @@ final class DiskLargeModel: ObservableObject {
     func trash(_ a: DiskApps.App) async {
         appsError = nil; appsUndo = nil
         if DiskLargeText.isRunning(a.path, in: DiskLargeText.runningBundles()) {
-            appsError = L("\(a.name) is running. Quit it first.", "\(a.name) läuft noch. Beende die App zuerst.")
+            appsError = L("\(Demo.file(a.name)) is running. Quit it first.", "\(Demo.file(a.name)) läuft noch. Beende die App zuerst.")
             return
         }
         let before = apps
@@ -336,7 +336,7 @@ struct DiskLargeSection: View {
                 Text(L("Apps", "Apps")).tag(Tab.apps)
             }
             .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 320)
-            if let e = tab == .files ? model.filesError : model.appsError { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
+            if let e = tab == .files ? model.filesError : model.appsError { Text(Demo.fileError(e)).foregroundStyle(Color.dangerText).font(.callout) }
             if tab == .files, let u = model.filesUndo { TrashUndoBar(items: u.items, undo: { model.undoFiles() }, close: { model.filesUndo = nil }) }
             if tab == .apps, let u = model.appsUndo { TrashUndoBar(items: u.items, undo: { model.undoApps() }, close: { model.appsUndo = nil }) }
             switch tab {
@@ -356,8 +356,8 @@ struct DiskLargeSection: View {
             Button(L("Move to Trash", "In den Papierkorb"), role: .destructive) { Task { await model.trash(f) } }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: { f in
-            Text(L("“\(f.name)” (\(DiskLargeText.size(f.kb))) in \(DiskLargeText.folder(f.path)) goes to the Trash. The space comes back when you empty the Trash; until then you can put it back.",
-                   "„\(f.name)“ (\(DiskLargeText.size(f.kb))) in \(DiskLargeText.folder(f.path)) kommt in den Papierkorb. Der Platz wird frei, wenn du den Papierkorb leerst; bis dahin lässt sie sich zurücklegen.")
+            Text(L("“\(Demo.file(f.name))” (\(DiskLargeText.size(f.kb))) in \(DiskLargeText.folder(f.path)) goes to the Trash. The space comes back when you empty the Trash; until then you can put it back.",
+                   "„\(Demo.file(f.name))“ (\(DiskLargeText.size(f.kb))) in \(DiskLargeText.folder(f.path)) kommt in den Papierkorb. Der Platz wird frei, wenn du den Papierkorb leerst; bis dahin lässt sie sich zurücklegen.")
                  + (f.kind == "app-data" ? "\n\n" + L("This file belongs to an app: check first that the app does not need it.", "Diese Datei gehört zu einer App: vorher prüfen, dass die App sie nicht braucht.") : ""))
         }
         .alert(L("Move this app to the Trash?", "Diese App in den Papierkorb legen?"),
@@ -365,16 +365,16 @@ struct DiskLargeSection: View {
             Button(L("Move to Trash", "In den Papierkorb"), role: .destructive) { Task { await model.trash(a) } }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: { a in
-            Text(L("“\(a.name)” (\(a.sizeText)) in \(DiskMapText.short(a.path)) goes to the Trash as it is. Quit it first. Its settings stay; you can put it back until you empty the Trash.",
-                   "„\(a.name)“ (\(a.sizeText)) in \(DiskMapText.short(a.path)) kommt unverändert in den Papierkorb. Vorher beenden. Ihre Einstellungen bleiben; bis zum Leeren des Papierkorbs lässt sie sich zurücklegen."))
+            Text(L("“\(Demo.file(a.name))” (\(a.sizeText)) in \(DiskMapText.short(a.path)) goes to the Trash as it is. Quit it first. Its settings stay; you can put it back until you empty the Trash.",
+                   "„\(Demo.file(a.name))“ (\(a.sizeText)) in \(DiskMapText.short(a.path)) kommt unverändert in den Papierkorb. Vorher beenden. Ihre Einstellungen bleiben; bis zum Leeren des Papierkorbs lässt sie sich zurücklegen."))
         }
         .alert(L("Move the caches to the Trash?", "Die Caches in den Papierkorb legen?"),
                isPresented: Binding(get: { extrasToTrash != nil }, set: { if !$0 { extrasToTrash = nil } }), presenting: extrasToTrash) { a in
             Button(L("Move to Trash", "In den Papierkorb"), role: .destructive) { Task { await model.trashExtras(a) } }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: { a in
-            Text(L("\(DiskLargeText.size(a.extrasKB)) of \(a.name) outside the app: its cache and old update downloads. The app itself is not touched and builds its cache again.",
-                   "\(DiskLargeText.size(a.extrasKB)) von \(a.name) außerhalb der App: ihr Cache und alte Update-Downloads. Die App selbst bleibt unberührt und legt den Cache neu an.")
+            Text(L("\(DiskLargeText.size(a.extrasKB)) of \(Demo.file(a.name)) outside the app: its cache and old update downloads. The app itself is not touched and builds its cache again.",
+                   "\(DiskLargeText.size(a.extrasKB)) von \(Demo.file(a.name)) außerhalb der App: ihr Cache und alte Update-Downloads. Die App selbst bleibt unberührt und legt den Cache neu an.")
                  + "\n\n" + a.extras.map { DiskMapText.short($0.path) }.joined(separator: "\n"))
         }
     }
@@ -437,7 +437,7 @@ struct DiskLargeSection: View {
             DiskFileIcon(path: f.path, thumbnail: f.kind == "video" || f.kind == "image")
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(f.name).lineLimit(1).truncationMode(.middle).font(.body.weight(.medium))
+                    Text(Demo.file(f.name)).lineLimit(1).truncationMode(.middle).font(.body.weight(.medium))
                     Text(DiskLargeText.kind(f.kind)).font(.caption2).padding(.horizontal, 5).padding(.vertical, 1)
                         .background(Capsule().fill(Color.secondary.opacity(0.15)))
                 }
@@ -451,10 +451,10 @@ struct DiskLargeSection: View {
             .frame(width: 110, alignment: .trailing)
             Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: f.path)]) } label: { Image(systemName: "magnifyingglass") }
                 .buttonStyle(.borderless).help(L("Show in Finder", "Im Finder zeigen"))
-                .accessibilityLabel(L("Show \(f.name) in Finder", "\(f.name) im Finder zeigen"))
+                .accessibilityLabel(L("Show \(Demo.file(f.name)) in Finder", "\(Demo.file(f.name)) im Finder zeigen"))
             Button { fileToTrash = f } label: { Image(systemName: "trash") }
                 .buttonStyle(.borderless).foregroundStyle(Color.dangerText).help(L("Move to Trash …", "In den Papierkorb …"))
-                .accessibilityLabel(L("Move \(f.name) to the Trash", "\(f.name) in den Papierkorb legen"))
+                .accessibilityLabel(L("Move \(Demo.file(f.name)) to the Trash", "\(Demo.file(f.name)) in den Papierkorb legen"))
         }
         .padding(.vertical, 6)
     }
@@ -506,7 +506,7 @@ struct DiskLargeSection: View {
             Image(nsImage: NSWorkspace.shared.icon(forFile: a.path)).resizable().frame(width: 36, height: 36)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(a.name).lineLimit(1).font(.body.weight(.medium))
+                    Text(Demo.file(a.name)).lineLimit(1).font(.body.weight(.medium))
                     if !a.version.isEmpty { Text(a.version).font(.caption).foregroundStyle(.secondary) }
                     if a.unused { badge(L("unused \(days) days", "\(days) Tage ungenutzt"), .orange) }
                     if a.duplicate { badge(L("installed twice", "doppelt installiert"), .purple) }
@@ -525,14 +525,14 @@ struct DiskLargeSection: View {
                 Button(L("Caches \(DiskLargeText.size(a.extrasKB)) …", "Caches \(DiskLargeText.size(a.extrasKB)) …")) { extrasToTrash = a }
                     .controlSize(.small)
                     .help(L("Its cache and old update downloads outside the app", "Ihr Cache und alte Update-Downloads außerhalb der App"))
-                    .accessibilityLabel(L("Move the caches of \(a.name) to the Trash", "Caches von \(a.name) in den Papierkorb legen"))
+                    .accessibilityLabel(L("Move the caches of \(Demo.file(a.name)) to the Trash", "Caches von \(Demo.file(a.name)) in den Papierkorb legen"))
             }
             Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: a.path)]) } label: { Image(systemName: "magnifyingglass") }
                 .buttonStyle(.borderless).help(L("Show in Finder", "Im Finder zeigen"))
-                .accessibilityLabel(L("Show \(a.name) in Finder", "\(a.name) im Finder zeigen"))
+                .accessibilityLabel(L("Show \(Demo.file(a.name)) in Finder", "\(Demo.file(a.name)) im Finder zeigen"))
             Button { appToTrash = a } label: { Image(systemName: "trash") }
                 .buttonStyle(.borderless).foregroundStyle(Color.dangerText).help(L("Move to Trash …", "In den Papierkorb …"))
-                .accessibilityLabel(L("Move \(a.name) to the Trash", "\(a.name) in den Papierkorb legen"))
+                .accessibilityLabel(L("Move \(Demo.file(a.name)) to the Trash", "\(Demo.file(a.name)) in den Papierkorb legen"))
                 .disabled(DiskLargeText.isRunning(a.path, in: running))
         }
         .padding(.vertical, 6)

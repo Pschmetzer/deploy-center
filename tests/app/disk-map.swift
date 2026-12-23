@@ -3,6 +3,9 @@ import AppKit
 
 func suite_disk_map() {
     let h = "/Users/you"
+    expect("map: demo mode names no folder", DiskMapText.short(h + "/code/acme-shop", demo: true).contains("acme"), false)
+    expect("map: an error quotes no file name", Demo.fileError("“acme-offer.pdf” couldn’t be moved.", demo: true).contains("acme"), false)
+    expect("map: off, the error stays", Demo.fileError("“acme-offer.pdf”", demo: false), "“acme-offer.pdf”")
     expect("map: a folder in Downloads", DiskMapText.trashable(h + "/Downloads/old-videos", home: h), true)
     expect("map: Downloads itself", DiskMapText.trashable(h + "/Downloads", home: h), false)
     expect("map: a project named like a standard folder", DiskMapText.trashable(h + "/code/MusicPlayer", home: h), false)
