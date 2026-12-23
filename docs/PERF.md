@@ -651,7 +651,7 @@ button. Nothing happens without a click; "Relieve now" runs the ticked lines aft
 | Suggestion | Button |
 | --- | --- |
 | An app not in front for 15 minutes with 300 MB or 10 % CPU | Quit, like ⌘Q (the same quit as "Quitting apps" above: unsaved documents ask first) |
-| A dev server or test browser without a terminal; a check or `npm exec` helper without a Claude Code session above it | Pause (SIGSTOP for the tree), or Quit (`deploys perf reap --pid`) |
+| A dev server or test browser without a terminal; a check or `npm exec` helper without a Claude Code session above it | Pause (SIGSTOP for the tree), or Quit (`deploys perf reap --pid`); one that listens on a port (most dev servers): Quit only |
 | An MCP server, anything with a terminal, a check under a live session | Quit only: a pause would hang the session or the terminal |
 | An idle Docker stack | Stop (the same as under "Docker") |
 | The busiest idle Claude Code session | Pause when it has no terminal (the Claude app's sessions), else "End …" with the usual question |
