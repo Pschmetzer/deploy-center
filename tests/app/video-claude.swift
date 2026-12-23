@@ -8,6 +8,9 @@ import Foundation
     expectSame("claude: and survives the link", ClaudeOpen.url(prompt: ClaudePrompt.render(path)) != nil, true)
     let change = ClaudePrompt.change(path, "shorter")
     expectSame("claude: a change names the file and the wish", change.contains(ClaudePrompt.quoted(path)) && change.contains("shorter"), true)
+    expectSame("claude: says where sound and subtitles lie in the file",
+               [change, ClaudePrompt.render(path), ClaudePrompt.translate(path, to: "Deutsch", into: "/tmp/demo/a.json")].map {
+                   $0.contains("metadata.subtitles.lines") }, [true, true, true])
     expectSame("claude: three examples to start from", ClaudePrompt.examples.count, 3)
     expectSame("claude: a path is quoted as for a shell", ClaudePrompt.quoted("/a b/it's $(z) `w`"), #"'/a b/it'\''s $(z) `w`'"#)
     let ready = [ClaudePrompt.openings(path, ["/tmp/demo/a.json", "/tmp/demo/b.json"]), ClaudePrompt.weakSpots(path), ClaudePrompt.title(path),
