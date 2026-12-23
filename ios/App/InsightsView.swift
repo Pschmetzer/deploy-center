@@ -112,9 +112,6 @@ struct InsightsView: View {
                 if !lines.isEmpty {
                     Section {
                         ForEach(Array(lines.enumerated()), id: \.offset) { _, l in Label(l.text, systemImage: l.symbol) }
-                        if let c = f.costs, let usd = c.usd {
-                            Label(L("Builds of the last \(c.days ?? 7) days: about $\(Int(usd.rounded()))", "Builds der letzten \(c.days ?? 7) Tage: etwa \(Int(usd.rounded())) $"), systemImage: "creditcard")
-                        }
                     } header: { Text(L("From your Mac", "Von deinem Mac")) }
                 }
             }
