@@ -1,0 +1,1 @@
+- New: `deploys logins account` keeps which account belongs to which service, and the Claude Code plugin hands that list to every new session, so Claude does not ask again (off: plugin option `accounts_hint`). Never a password.

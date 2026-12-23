@@ -703,6 +703,14 @@ deploys deploy --help                   # the help lines of one command
 
 `deploys balances`: the prepaid credit of every service account (Anthropic, OpenAI, Gemini, OpenRouter, DataForSEO), the projects that spend it and its state. `scan` finds the services by the variable names of your Vercel projects; `set <id> --amount <n> --account <name> --projects <a,b>` records what the billing page says (`open <id>`); in the app, "Connect" reads the amount from the billing page you signed in to, every hour (`set <id> --read <n>`). `key <id> <project>` takes a new key from stdin, asks Anthropic whether it works and has credit, and changes the variable the project already has at Vercel, in every environment that variable covers; it does not deploy. `watch` looks for "out of credit" answers in the production logs and warns, `schedule on` does so every hour. `DEPLOYS_BALANCES_FIXTURE` (tests): a folder with variable names and log lines instead of Vercel.
 
+`deploys logins account` keeps which account belongs to which service, so nobody has to ask twice. The Claude Code plugin hands the list to every new session (off: plugin option `accounts_hint`). Names and addresses only, never a password.
+
+```bash
+deploys logins account                                          # the list (--json for scripts)
+deploys logins account shop-a owner@example.com --url https://admin.example.com/a --note "orders"
+deploys logins account shop-a -                                 # forget it
+```
+
 `DEPLOYS_LOGIN_DAYS` (default 14): how many days a sign-in counts as current in `deploys logins`.
 
 `deploys logins request <id> [/path]` asks you, in Deploy Center, to let it fill in a sign-in; `page <id> [/path]` reads a page of that app in the built-in browser, `click <id> <text>` and `type <id> <field> <text>` use it. The app has to run and asks you first ([SECURITY-MODEL.md](SECURITY-MODEL.md#what-it-will-not-do-on-its-own)). `--session NAME` is the name shown to you (default: the folder). `request` also takes an address (`https://shop.example.com`): a site not listed yet becomes an entry and the app asks you for its login once; what you discard is not proposed again. On sites chosen for the automatic sign-in nothing is asked. The column ACCESS in `deploys logins list` says whether a login is stored in the keychain: yes, no, or unknown while the app is closed. The addresses of your apps go into `~/.config/deploys/logins.json`.
@@ -1014,6 +1022,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_TARGET` | set for `hooks.d` scripts: `production` or `preview` |
 | `DEPLOYS_HOOK_TIMEOUT` | seconds one `hooks.d` script may run (default 300; `0` no limit; see "Hooks" below) |
 | `DEPLOYS_STATE_AUTO` | `off`: a deploy from the terminal and a merged autofix PR add no line to the project's memory (`deploys state`, [STATE.md](STATE.md)) |
+| `DEPLOYS_ACCOUNTS_HINT` | `off`: the Claude Code plugin hands no account list to a session at its start (as the plugin option `accounts_hint`) |
 | `DEPLOYS_STATE_HINT` | `off`: the Claude Code plugin hands no project memory to a session at its start (as the plugin option `state_hint`) |
 | `DEPLOYS_STATE_LINES` | how many lines of the project memory the plugin hands to a session at its start (default 40) |
 | `DEPLOYS_KEY_MAX_AGE_DAYS` | `deploys doctor --text` warns when a key in the keychain was saved longer ago than this (default 180; `0` turns it off) |

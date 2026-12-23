@@ -8,10 +8,12 @@
 #   deploys logins schedule on [hours]|off|status   runs watch by itself (default every 4 hours)
 #   deploys logins watch                  for a schedule: early warning (notification, exit 1) when a login is about to run out
 #   deploys logins test list|show|suggest|init|create <project>|--all|remove <project>|approve <project>   a test account per project (lib/logintests.sh)
+#   deploys logins account                which account belongs to which service (the plugin hands this to every new session)
+#   deploys logins account <id> <account|-> [--url https://…] [--note "text"]   keep it (- forgets it); a new id needs --url
 #   deploys logins mark <id>              you say "I am signed in there" (apps in a browser cannot be asked); starts the clock
 #
 # Entries: GitHub, each platform that is on, one Vercel app per project of names.json (https://<name>.vercel.app), plus
-# ${CONFIG_DIR}/logins.json for your own: [{"id","label","url","role","profile"}] (role: the test account, profile: the
+# ${CONFIG_DIR}/logins.json for your own: [{"id","label","url","role","profile"}] (role: the account to use there, profile: the
 # Chrome profile folder name to open it in). A line there with the id of a derived one replaces it. Nothing here holds a
 # secret: passwords and tokens stay in the browser and the keychain; this file set has only names, URLs and dates.
 # State: ${CONFIG_DIR}/logins-state.json {id: epoch of the last time it was seen signed in}; an app counts as signed in for
@@ -23,7 +25,7 @@
 # request also takes an https address: a site not listed yet becomes an entry (proposed, by) without a login, which the person
 # stores in the window that opens; `discarded` there means never propose it again.
 # `logins test` makes and keeps a test account per project (lib/logintests.sh): the password only in the keychain, never shown.
-# x-command: logins | where you are signed in (platforms and apps), open a login page, let a session ask for a sign-in, test accounts per project; never shows a secret | deploys logins list|check|open|mark|watch|request|page|click|type [<id>|https://…] [--session NAME] [--json] | logins test list|show|suggest|init|create <project>|--all|remove <project>|approve <project>
+# x-command: logins | where you are signed in (platforms and apps), open a login page, let a session ask for a sign-in, test accounts per project; never shows a secret | deploys logins list|check|account|open|mark|watch|request|page|click|type [<id>|https://…] [--session NAME] [--json] | logins test list|show|suggest|init|create <project>|--all|remove <project>|approve <project>
 
 # shellcheck source=lib/logintests.sh
 if [ -f "${LIB_DIR:-}/logintests.sh" ]; then . "$LIB_DIR/logintests.sh"; fi
@@ -169,10 +171,53 @@ logins_session() {  # <request|page|click|type> <json 0|1> <session name> <id> [
   esac
 }
 
+logins_accounts() {  # <entries JSON>: one line per entry with an account or a note
+  jq -r '.[] | select((.role // "") != "" or (.note // "") != "") | "- \(.label) (\(.id)): \(.role // "account not known")\(if (.url // "") != "" then " · \(.url)" else "" end)\(if (.note // "") != "" then " · \(.note)" else "" end)"' <<<"$1"
+}
+
+logins_account() {  # [<id> <account|-> [--url URL] [--note TEXT]]: which account belongs to a service; never a password
+  local f="$CONFIG_DIR/logins.json" ents have="[]" id="" acc="" url="" note="" n=0 u="Usage: deploys logins account [<id> <account|-> [--url https://…] [--note TEXT]] [--json]" re='^https://[^[:space:]]+$'
+  ents="$(logins_entries)"
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --json) json=1 ;;
+      --url) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; url="$2"; shift ;;
+      --note) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; note="$2"; shift ;;
+      --*) die_usage "Unknown option $1. $u" ;;
+      *) n=$((n + 1)); case "$n" in 1) id="$1" ;; 2) acc="$1" ;; *) die_usage "$u" ;; esac ;;
+    esac
+    shift
+  done
+  if [ "$n" = 0 ]; then
+    [ -z "$url$note" ] || die_usage "$u"
+    if [ "${json:-0}" = 1 ]; then jq -c '[.[] | select((.role // "") != "" or (.note // "") != "") | {id, label, url, account: (.role // null), note: (.note // null)}]' <<<"$ents"
+    else logins_accounts "$ents"; fi
+    return 0
+  fi
+  [ "$n" = 2 ] && [ -n "$id" ] && [ -n "$acc" ] || die_usage "$u"
+  require_write "logins account"
+  case "$id$acc$url$note" in *[[:cntrl:]]*) die "One line each, please." ;; esac
+  [ -z "$url" ] || [[ "$url" =~ $re ]] || die "The address must start with https://"
+  if [ -s "$f" ]; then
+    jq -e 'type == "array"' "$f" >/dev/null 2>&1 || die "$f could not be read (damaged JSON): fix it or move it away."
+    have="$(cat "$f")"
+  fi
+  [ -n "$url" ] || jq -e --arg i "$id" 'any(.[]; .id == $i)' <<<"$ents" >/dev/null || die "No login entry '$id'. Add it with --url https://…"
+  # An entry deploys derives itself (a platform, a Vercel app) is copied once, then the line here replaces it.
+  jq --argjson e "$ents" --arg i "$id" --arg a "$acc" --arg u "$url" --arg n "$note" '
+    (first(.[] | select(.id == $i)) // first($e[] | select(.id == $i)) // {id: $i, label: $i}) as $old
+    | ($old + (if $u != "" then {url: $u} else {} end) + (if $n != "" then {note: $n} else {} end)
+        | if $a == "-" then del(.role, .note) else .role = $a end | del(.discarded)) as $new
+    | if any(.[]; .id == $i) then map(if .id == $i then $new else . end) else . + [$new] end' <<<"$have" | atomic_write "$f"
+  chmod 600 "$f" 2>/dev/null || true
+  if [ "$acc" = - ]; then echo "Forgotten: the account of $id."; else echo "Kept: $id uses $acc."; fi
+}
+
 x_logins_main() {
-  local sub="${1:-list}" js=0 id="" a who="" usage="Usage: deploys logins list|check|open|mark|watch|request|page|click|type [<id>] [--session NAME] [--json]" rows e url prof
+  local sub="${1:-list}" js=0 id="" a who="" usage="Usage: deploys logins list|check|account|open|mark|watch|request|page|click|type [<id>] [--session NAME] [--json]" rows e url prof
   [ "$#" -eq 0 ] || shift
   if [ "$sub" = test ]; then declare -F logins_test_main >/dev/null || die "logins test needs lib/logintests.sh next to deploys."; logins_test_main "$@"; return $?; fi
+  if [ "$sub" = account ]; then command -v jq >/dev/null 2>&1 || die "deploys logins needs jq"; logins_account "$@"; return $?; fi
   case "$sub" in request|page|click|type)
     local args; args=()
     while [ "$#" -gt 0 ]; do

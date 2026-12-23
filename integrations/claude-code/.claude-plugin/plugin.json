@@ -51,6 +51,12 @@
       "description": "At the start of a session, hand Claude the memory of this repo's project (deploys state: decisions, known errors and their fix, rules; at most about 40 lines). A file on this Mac; nothing is asked online.",
       "default": true
     },
+    "accounts_hint": {
+      "type": "boolean",
+      "title": "Accounts at session start",
+      "description": "At the start of a session, hand Claude the list of which account belongs to which service (deploys logins account), so it does not ask again. Names and addresses only, never a password; a file on this Mac.",
+      "default": true
+    },
     "deploy_gate": {
       "type": "boolean",
       "title": "Ask before a deploy",
