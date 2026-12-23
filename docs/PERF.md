@@ -106,7 +106,7 @@ timeout is 660 s, above the 10-minute wait.
 ```bash
 deploys perf clean            # dry run: lists orphaned dev processes
 deploys perf clean --yes      # stops them (TERM, then KILL after 10 s)
-deploys perf install --yes    # launchd agent every minute (report only)
+deploys perf install --yes    # launchd agent every minute (stops nothing; the weekly upkeep below does delete)
 deploys perf install --clean --yes   # ... and let it stop orphans every 10 minutes
 deploys perf uninstall
 ```
@@ -241,7 +241,7 @@ Each of these shows its plan without `--yes` (`--json` lists the items with thei
 | Command | What goes |
 | --- | --- |
 | `deploys disk clear installers` | `.dmg`, `.pkg`, `.xip` and `.ipsw` files in Downloads, Desktop and Documents (three folders deep) older than 14 days that `hdiutil info` does not show as mounted. **To the Trash.** |
-| `deploys disk clear app-leftovers` | Entries in `~/Library` (Application Support, Caches, Containers, Group Containers, Preferences, Saved Application State, HTTPStorages, WebKit) named after a bundle id whose maker (the first two parts, `com.example`) has no app in `/Applications`, `~/Applications`, `/System/Applications` (three levels deep), `/Volumes/*/Applications`, among the running apps or in Spotlight. Only what nobody changed for 30 days and no process has open (`lsof`). Never `com.apple.*`, Deploy Center's or Claude's, nor ids in `"leftoverKeep"` in `disk.json` (an id or a prefix). Nothing at all when no app is found or `lsof` fails. **To the Trash.** |
+| `deploys disk clear app-leftovers` | Entries in `~/Library` (Application Support, Caches, Containers, Group Containers, Preferences, Saved Application State, HTTPStorages, WebKit) named after a bundle id whose maker (the first two parts, `com.example`) has no app in `/Applications`, `~/Applications`, `/System/Applications` (three levels deep), `/Volumes/*/Applications`, among the running apps or in Spotlight. Only what nobody changed for 30 days and no process has open (`lsof`). Never `com.apple.*`, Deploy Center's or Claude's, nor those of command line tools (`com.vercel.*`, `org.swift.*`, `org.nodejs.*` and ids that name a program on the `PATH`), nor ids in `"leftoverKeep"` in `disk.json` (an id or a prefix). Nothing at all when no app is found or `lsof` fails. **To the Trash.** |
 | `deploys disk clear mail-downloads` | Entries in Mail's `Mail Downloads` folder older than 30 days: copies of opened attachments; the mails keep them. |
 | `deploys disk clear ios-leftovers` | Folders in `~/Library/Developer/Xcode/<platform> DeviceSupport` other than the newest (last used) of each platform (not while Xcode or xcodebuild runs), and `.ipsw` files in `~/Library/iTunes`. |
 | `deploys disk clear xcode-archives` | Archives in `~/Library/Developer/Xcode/Archives` older than 90 days. **To the Trash.** |
@@ -283,8 +283,9 @@ priority (`taskpolicy -b`, else `nice 19`). Only what comes back by itself:
 - Deploy Center's own logs over 1 MB (`*.log` in the config folder, `~/Library/Logs/DeployCenter-*.log`) become
   `<name>.log.1`; the one before goes.
 - Docker or OrbStack, only while its engine already runs (a `docker` call is never used to start OrbStack; `docker
-  context` picks the engine): build cache older than 7 days, dangling images and images no container uses (also no
-  stopped one) older than `dockerImageDays` (30). Never containers or volumes.
+  context` picks the engine): build cache older than 7 days, dangling images and images from a registry that no
+  container uses (also no stopped one) older than `dockerImageDays` (30). Images built on this Mac stay (with Docker's
+  containerd image store, which cannot tell them apart, no unused image goes). Never containers or volumes.
 - Xcode DerivedData unchanged for 7 days and `xcrun simctl delete unavailable`, not while Xcode, a build or the
   Simulator runs.
 - `pnpm store prune`, `npm cache verify` (garbage collection; the cache stays), `brew cleanup --prune=30`.

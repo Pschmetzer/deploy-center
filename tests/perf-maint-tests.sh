@@ -61,6 +61,15 @@ mkdir -p "$tmp/mbin" "$tmp/fxm"; : > "$tmp/mcalls"
 for t in docker pnpm npm brew xcrun tmutil; do
   printf '#!/bin/bash\necho "%s $*" >> "%s/mcalls"\n[ "$1" != info ] || exit 0\n' "$t" "$tmp" > "$tmp/mbin/$t"; chmod +x "$tmp/mbin/$t"
 done
+# docker with images: two pulled (one a container uses), one built here (no RepoDigest), one pulled and new
+cat >> "$tmp/mbin/docker" <<'SH'
+case "$1 $2" in
+  "ps -aq") echo c1 ;;
+  "inspect --format") echo sha256:used ;;
+  "image ls") printf 'sha256:old\nsha256:used\nsha256:built\nsha256:new\n' ;;
+  "image inspect") printf 'sha256:old|2020-01-01T00:00:00.5Z|1|redis:7\nsha256:used|2020-01-01T00:00:00Z|1|postgres:16\nsha256:built|2020-01-01T00:00:00Z|0|acme-api:dev\nsha256:new|2999-01-01T00:00:00Z|1|nginx:latest\n' ;;
+esac
+SH
 printf '#!/bin/bash\nexit 0\n' > "$tmp/mbin/taskpolicy"; chmod +x "$tmp/mbin/taskpolicy"
 printf '1\n80\n17179869184\n8\n{ 0.50 0.40 0.30 }\ntotal = 1024.00M  used = 0.00M  free = 1024.00M  (encrypted)\n' > "$tmp/fxm/sysctl"
 printf 'Mach Virtual Memory Statistics: (page size of 16384 bytes)\nSwapouts: 0.\n' > "$tmp/fxm/vm_stat"
@@ -74,17 +83,18 @@ expect "perf maint: OrbStack is named" "$(jq -r '.plan[] | select(.id == "docker
 r="$(mp perf maint --yes --json)"
 expect "perf maint: every step ok" "$(jq -c '[.steps[] | select(.ok) | .id] | length' <<<"$r")" 7
 expect "perf maint: logs over 1 MB rotated, small ones stay" "$([ -f "$DEPLOYS_CONFIG/disk/map.log.1" ] && echo r)$([ -f "$DEPLOYS_CONFIG/perf/clean.log.1" ] && echo r)$([ -f "$DEPLOYS_CONFIG/disk/free.log.1" ] && echo r)" rr
-expect "perf maint: unused images older than 30 days, build cache older than 7" "$(grep -c 'docker image prune -a -f --filter until=720h' "$tmp/mcalls") $(grep -c 'docker builder prune -f --filter until=168h' "$tmp/mcalls")" "1 1"
+expect "perf maint: build cache older than 7 days" "$(grep -c 'docker builder prune -f --filter until=168h' "$tmp/mcalls")" 1
+expect "perf maint: only old, unused images from a registry go" "$(grep -E '^docker rmi|image prune -a' "$tmp/mcalls")" "docker rmi redis:7"
 expect "perf maint: never containers or volumes" "$(grep -Ec 'docker (container|volume|system) ' "$tmp/mcalls")" 0
 expect "perf maint: npm verify, not clean" "$(grep -c '^npm cache verify' "$tmp/mcalls") $(grep -c '^npm cache clean' "$tmp/mcalls")" "1 0"
 expect "perf maint: result kept, lock gone" "$(jq -r '.steps | length' "$DEPLOYS_CONFIG/perf/maint.json") $([ -d "$DEPLOYS_CONFIG/perf/maint.lock" ] && echo locked || echo free)" "7 free"
 : > "$tmp/mcalls"
 printf '  900     1  1000 /usr/sbin/cfprefsd agent\n' > "$tmp/fxm/ps"
 expect "perf maint: no docker step while no engine runs" "$(mp perf maint --json | jq -r '[.plan[].id] | index("docker")')" null
-echo '{"maintenance":{"dockerImageDays":14}}' > "$DEPLOYS_CONFIG/perf.json"
+echo '{"maintenance":{"dockerImageDays":100000}}' > "$DEPLOYS_CONFIG/perf.json"; : > "$tmp/mcalls"
 printf '  901     1  9000 /Applications/Docker.app/Contents/MacOS/com.docker.backend\n' > "$tmp/fxm/ps"
 mp perf maint --yes >/dev/null
-expect "perf maint: dockerImageDays" "$(grep -c 'until=336h' "$tmp/mcalls")" 1
+expect "perf maint: dockerImageDays" "$(grep -c '^docker image ls' "$tmp/mcalls") $(grep -c '^docker rmi' "$tmp/mcalls")" "1 0"
 # backup: node_modules and build folders of the clean roots and of session repos (the session in worktree b of $W), not inside one another
 : > "$tmp/mcalls"
 B="$tmp/code"; mkdir -p "$B/one/node_modules/x/node_modules" "$B/one/.next" "$B/one/src" "$B/two/apps/web/.turbo"
