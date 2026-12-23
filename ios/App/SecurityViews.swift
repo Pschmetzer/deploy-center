@@ -60,6 +60,17 @@ enum DeviceFacts {
                                               now: Date(), violations: PolicyCheck.codes(of: v),
                                               security: SecurityCheck.run(f))
         ManagedConfig.report(feedback, config: m)
+        selfTest(store, SecurityCheck.run(f))
+    }
+
+    /// The security self-test, once after each app update: a note only when something got worse.
+    static func selfTest(_ store: PhoneStore, _ items: [SecurityCheck.Item]) {
+        guard !store.demo else { return }
+        let d = UserDefaults.standard
+        let last = d.data(forKey: SecurityCheck.lastKey).flatMap { try? JSONDecoder().decode(SecurityCheck.Snapshot.self, from: $0) }
+        guard let r = SecurityCheck.selfTest(items, version: "\(appVersion) (\(appBuild ?? "?"))", last: last) else { return }
+        d.set(try? JSONEncoder().encode(r.keep), forKey: SecurityCheck.lastKey)
+        if !r.worse.isEmpty { store.say(SecurityCheck.worseText(r.worse), error: true) }
     }
 }
 

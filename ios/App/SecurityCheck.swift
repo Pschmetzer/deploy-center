@@ -78,6 +78,30 @@ enum SecurityCheck {
 
     static func light(_ items: [Item]) -> Light { items.map(\.light).max() ?? .green }
 
+    // MARK: Once after each app update
+
+    /// The lights of the last self-test, by item id, and the app version that made it.
+    struct Snapshot: Codable, Equatable {
+        var version: String
+        var lights: [String: Int]
+    }
+
+    static let lastKey = "securityCheckLast"
+
+    /// nil when this version has already looked. Else the snapshot to keep and the items that are worse than at the
+    /// last update; the first look and a check that is new in this version are no worsening.
+    static func selfTest(_ items: [Item], version: String, last: Snapshot?) -> (keep: Snapshot, worse: [Item])? {
+        if last?.version == version { return nil }
+        let keep = Snapshot(version: version, lights: Dictionary(items.map { ($0.id, $0.light.rawValue) }, uniquingKeysWith: max))
+        return (keep, items.filter { i in last?.lights[i.id].map { i.light.rawValue > $0 } ?? false })
+    }
+
+    static func worseText(_ worse: [Item]) -> String {
+        let what = worse.map(\.title).joined(separator: ", ")
+        return L("Since the last update the security check is worse: \(what). See Settings › Security check.",
+                 "Seit dem letzten Update ist der Sicherheits-Check schlechter: \(what). Siehe Einstellungen › Sicherheits-Check.")
+    }
+
     /// The text to send to the IT: the lights and titles, never a name or a key.
     static func shareText(_ items: [Item], appVersion: String, now: Date) -> String {
         let mark: [Light: String] = [.green: "OK  ", .yellow: "WARN", .red: "FAIL"]

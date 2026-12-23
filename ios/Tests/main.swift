@@ -1012,6 +1012,74 @@ check(SetupStep.isDue(pending: true, hasAccount: true, demo: false, sheetOpen: f
 check(!SetupStep.isDue(pending: false, hasAccount: true, demo: false, sheetOpen: false) && !SetupStep.isDue(pending: true, hasAccount: false, demo: false, sheetOpen: false)
       && !SetupStep.isDue(pending: true, hasAccount: true, demo: true, sheetOpen: false) && !SetupStep.isDue(pending: true, hasAccount: true, demo: false, sheetOpen: true),
       "setup: not for existing users, without account, in the demo or over a sheet")
+
+// The MDM's hosts and teams before a key is saved.
+do {
+    var m = ManagedConfig()
+    m.allowedProviders = ["vercel", "render"]; m.vercelTeamIds = ["team_a"]; m.renderOwnerIds = ["tea-a"]
+    func saving(_ p: String, _ v: String, team: String = "") -> Int { SetupPolicy.refusals(saving: [(p, v)], vercelTeam: team, managed: m).count }
+    check(saving("vercel", "made-up", team: "team_a") == 0 && saving("vercel", "made-up") == 0, "setup policy: a listed or no Vercel team is saved")
+    check(saving("vercel", "made-up", team: "team_b") == 1, "setup policy: a Vercel team outside vercelTeamIds is refused")
+    check(saving("github", "made-up") == 1 && saving("github", "  ") == 0, "setup policy: a host outside allowedProviders is refused, removing its key is not")
+    check(SetupPolicy.refusals(provider: "render", team: "tea-b", managed: m).count == 1, "setup policy: a Render workspace outside renderOwnerIds is refused")
+    check(SetupPolicy.refusals(saving: [("vercel", "x"), ("vercel", "team_b")], vercelTeam: "team_b", managed: m).count == 1, "setup policy: token and team give one reason")
+    check(SetupPolicy.refusals(saving: [("github", "x")], vercelTeam: "", managed: ManagedConfig()).isEmpty, "setup policy: an unmanaged phone saves all")
+}
+
+// Adding a further account.
+do {
+    let unmanaged = ManagedConfig(), at = Date(timeIntervalSince1970: 1_800_000_000)
+    let have = [Account(provider: "vercel", id: "a1", label: "Client North")]
+    var s = AccountSetup()
+    let first = s.advance(existing: have, managed: unmanaged)
+    check(!first && s.step == .provider, "account setup: no provider, no next step")
+    s.choose("vercel")
+    let toKey = s.advance(existing: have, managed: unmanaged), noKey = s.advance(existing: have, managed: unmanaged)
+    check(toKey && !noKey && s.step == .key, "account setup: the key is asked for")
+    s.keyChanged(given: true); s.setTeam(" team_a ")
+    s.tested(projects: 3)
+    let toRole = s.advance(existing: have, managed: unmanaged), noRole = s.advance(existing: have, managed: unmanaged)
+    check(toRole && !noRole && s.projects == nil, "account setup: an early result is dropped, the role is checked first")
+    s.checked(role: "MEMBER")
+    let toTest = s.advance(existing: have, managed: unmanaged), noTest = s.advance(existing: have, managed: unmanaged)
+    check(toTest && !noTest && s.step == .test, "account setup: a test fetch is needed")
+    s.tested(projects: 3)
+    let toLabel = s.advance(existing: have, managed: unmanaged), noLabel = s.advance(existing: have, managed: unmanaged)
+    check(toLabel && !noLabel, "account setup: a label is needed")
+    s.label = "client north"
+    let twice = s.advance(existing: have, managed: unmanaged)
+    check(!twice, "account setup: the label of another account is refused")
+    s.label = " Client South "
+    check(s.account(id: "b2", managed: unmanaged, now: at) == nil, "account setup: no account before the end")
+    let done = s.advance(existing: have, managed: unmanaged)
+    check(done && s.step == .done, "account setup: done")
+    let a = s.account(id: "b2", managed: unmanaged, now: at)
+    check(a?.label == "Client South" && a?.team == "team_a" && a?.role == "MEMBER" && a?.keySavedAt == at, "account setup: the account to save")
+    var m = ManagedConfig(); m.vercelTeamIds = ["team_b"]
+    check(s.account(id: "b2", managed: m, now: at) == nil, "account setup: the MDM is asked again before saving")
+    s.keyChanged(given: true)
+    check(s.step == .key && !s.roleChecked && s.projects == nil, "account setup: a new key forgets role and test")
+    let refusedTeam = s.advance(existing: have, managed: m)
+    check(!refusedTeam, "account setup: a team the MDM does not list stops the step")
+    s.choose("github")
+    check(!s.hasKey && s.team.isEmpty, "account setup: another provider starts the key anew")
+    s.back()
+    check(s.step == .provider, "account setup: back")
+    let full = (0..<Accounts.maxCount).map { Account(provider: "vercel", id: "\($0)", label: "a\($0)") }
+    let over = s.advance(existing: full, managed: unmanaged)
+    check(!over, "account setup: the limit of accounts")
+}
+
+// The security self-test once after each app update.
+do {
+    func item(_ id: String, _ l: SecurityCheck.Light) -> SecurityCheck.Item { .init(id: id, light: l, title: id, detail: "") }
+    let first = SecurityCheck.selfTest([item("lock", .green), item("os", .yellow)], version: "1 (1)", last: nil)
+    check(first?.worse.isEmpty == true && first?.keep.lights == ["lock": 0, "os": 1], "self-test: the first look only keeps the lights")
+    check(SecurityCheck.selfTest([item("lock", .red)], version: "1 (1)", last: first?.keep) == nil, "self-test: once per version")
+    let next = SecurityCheck.selfTest([item("lock", .yellow), item("os", .green), item("new", .red)], version: "1 (2)", last: first?.keep)
+    check(next?.worse.map(\.id) == ["lock"] && next?.keep.version == "1 (2)", "self-test: only what got worse; better and new checks are no note")
+    check(SecurityCheck.worseText(next?.worse ?? []).contains("lock"), "self-test: the note names it")
+}
 check(ListShortcut.allCases.map(\.rawValue) == [1, 2, 3, 4, 5, 6] && ListShortcut(rawValue: 4) == .failed && ListShortcut(rawValue: 6) == .render, "keyboard: ⌘1 to ⌘6")
 check(Screenshots.running(["app", "-settings"]) && !Screenshots.running(["app"]), "demo tour: not in screenshot runs")
 check(Keychain.protection(strict: false) == kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly

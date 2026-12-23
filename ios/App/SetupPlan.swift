@@ -36,6 +36,105 @@ enum ListShortcut: Int, CaseIterable { case all = 1, waiting, building, failed, 
 /// `undo`: a deploy taken back in the undo window (a light tap).
 enum HapticEvent { case deploy, rollback, undo }
 
+/// The MDM's allowed hosts and teams, asked before a key or an account is saved. The texts and the rules are the
+/// setup link's (SetupLink.refusals); Render's workspace (renderOwnerIds) is added. An empty team is a personal
+/// account: nothing to check, PolicyCheck (DC-P011) hides what the key reaches beyond the list.
+enum SetupPolicy {
+    static func refusals(provider: String, team: String?, managed c: ManagedConfig) -> [String] {
+        let trimmed = team?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let t = trimmed.isEmpty ? nil : trimmed
+        var out = SetupLink.refusals(SetupLink.Fields(providers: [provider], vercelTeam: provider == "vercel" ? t : nil,
+                                                      githubOrgs: provider == "github" ? [t].compactMap { $0 } : [],
+                                                      teamRepos: [], label: nil), managed: c)
+        if provider == "render", let t, !c.ownerAllowed(t) {
+            out.append(L("The Render workspace \(t) is not one your company allows.", "Der Render-Workspace \(t) ist keiner, den deine Firma erlaubt."))
+        }
+        return out
+    }
+
+    /// For keys about to be saved: the fields that changed, as (provider, new value); the Vercel team counts as
+    /// "vercel". An empty value removes a key, which is never refused.
+    static func refusals(saving changed: [(provider: String, value: String)], vercelTeam: String, managed c: ManagedConfig) -> [String] {
+        let given = Set(changed.filter { !$0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.map { $0.provider })
+        return given.sorted().flatMap { refusals(provider: $0, team: $0 == "vercel" ? vercelTeam : nil, managed: c) }
+    }
+}
+
+/// Adding a further account: provider, key, role, test fetch, label. Only the state of the assistant: it never holds
+/// a key and asks no host; the view does both and hands in the results. A changed provider, key or team forgets them.
+struct AccountSetup: Equatable {
+    enum Step: Int, CaseIterable { case provider = 1, key, role, test, label, done }
+
+    private(set) var step = Step.provider
+    private(set) var provider = ""
+    private(set) var team = ""
+    private(set) var hasKey = false
+    private(set) var roleChecked = false
+    /// As the provider names it; nil for a personal account. A role that cannot deploy still makes an account to look at.
+    private(set) var role: String?
+    /// How many projects the test fetch read; nil while not tested or after a failure.
+    private(set) var projects: Int?
+    var label = ""
+
+    mutating func choose(_ p: String) {
+        guard p != provider else { return }
+        provider = p; team = ""; hasKey = false; forgetResults()
+    }
+    /// Called for every change of the key field, also when one key replaces another.
+    mutating func keyChanged(given: Bool) { hasKey = given; forgetResults() }
+    mutating func setTeam(_ t: String) {
+        let v = t.trimmingCharacters(in: .whitespacesAndNewlines)
+        if v != team { team = v; forgetResults() }
+    }
+    /// An answer that arrives in another step belongs to old input and is dropped.
+    mutating func checked(role r: String?) { if step == .role { role = r; roleChecked = true } }
+    mutating func tested(projects n: Int?) { if step == .test { projects = n } }
+
+    private mutating func forgetResults() {
+        roleChecked = false; role = nil; projects = nil
+        if step.rawValue > Step.key.rawValue { step = .key }
+    }
+
+    /// Why this step is not finished; nil when "Next" may go on. The MDM is asked in every step, so a change of its
+    /// values during the assistant still stops it before the save.
+    func blocker(existing: [Account], managed c: ManagedConfig) -> String? {
+        if step == .done { return nil }
+        if !Accounts.live.contains(provider) { return L("Choose a provider.", "Wähle einen Anbieter.") }
+        if let why = SetupPolicy.refusals(provider: provider, team: team, managed: c).first { return why }
+        if existing.count >= Accounts.maxCount { return L("At most \(Accounts.maxCount) accounts.", "Höchstens \(Accounts.maxCount) Konten.") }
+        switch step {
+        case .provider, .done: return nil
+        case .key: return hasKey ? nil : L("Enter the key.", "Gib den Schlüssel ein.")
+        case .role: return roleChecked ? nil : L("Check the role first.", "Prüfe zuerst die Rolle.")
+        case .test: return projects != nil ? nil : L("Test the connection first.", "Teste zuerst die Verbindung.")
+        case .label:
+            if label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return L("Give the account a label.", "Gib dem Konto ein Etikett.") }
+            let before = Set(Accounts.problems(existing))
+            // A stand-in id (real ones have 8 characters): an empty one is itself a problem.
+            return Accounts.problems(existing + [candidate(id: "new")]).first { !before.contains($0) }
+        }
+    }
+
+    @discardableResult
+    mutating func advance(existing: [Account], managed c: ManagedConfig) -> Bool {
+        guard step != .done, blocker(existing: existing, managed: c) == nil, let next = Step(rawValue: step.rawValue + 1) else { return false }
+        step = next; return true
+    }
+    mutating func back() { if step != .done, let s = Step(rawValue: step.rawValue - 1) { step = s } }
+
+    private func candidate(id: String) -> Account {
+        Account(provider: provider, id: id, label: label.trimmingCharacters(in: .whitespacesAndNewlines), team: team.isEmpty ? nil : team)
+    }
+
+    /// The account to save once every step is done; nil before, and when the MDM no longer allows it.
+    func account(id: String, managed c: ManagedConfig, now: Date) -> Account? {
+        guard step == .done, SetupPolicy.refusals(provider: provider, team: team, managed: c).isEmpty else { return nil }
+        var a = candidate(id: id)
+        a.role = role; a.keySavedAt = now
+        return a
+    }
+}
+
 /// The demo tour is left out of screenshot and smoke runs, which pass these arguments to a Debug build.
 enum Screenshots {
     static func running(_ arguments: [String]) -> Bool { arguments.contains("-open") || arguments.contains("-settings") }

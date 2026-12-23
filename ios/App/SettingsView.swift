@@ -70,6 +70,7 @@ struct SettingsView: View {
     @State var saveFailed = false
     @State var badKeys: [(name: String, why: String)] = []
     @State var badFocus: Key? = nil
+    @State var refused: [String] = []
     @State var confirmRemove = false
     @State var confirmDemo = false
     @State var confirmDiscard = false
@@ -146,6 +147,7 @@ struct SettingsView: View {
             .alert(SettingsLogic.problemTitle(badKeys.map(\.name)), isPresented: Binding(get: { !badKeys.isEmpty }, set: { if !$0 { badKeys = [] } })) {
                 Button("OK", role: .cancel) { focus = badFocus }    // straight into the field to fix (IDEEN-74 ui 1195)
             } message: { Text(SettingsLogic.problemMessage(badKeys)) }
+            .modifier(RefusedKeysAlert(refused: $refused))
             .alert(L("Could not save every key", "Konnte nicht jeden Schlüssel sichern"), isPresented: $saveFailed) {
                 Button(L("Try again", "Erneut versuchen")) { if save() { dismiss() } }    // IDEEN-74 ui 1201
                 Button("OK", role: .cancel) {}
@@ -291,6 +293,12 @@ struct SettingsView: View {
             badKeys = problems
             return false
         }
+        // The MDM's hosts and teams, before anything is written.
+        refused = SetupPolicy.refusals(saving: changed.map { k -> (provider: String, value: String) in
+            let provider = switch k { case .vercel, .vercelTeam: "vercel"; case .render: "render"; case .github: "github" }
+            return (provider, fields[k] ?? "")
+        }, vercelTeam: fields[.vercelTeam] ?? "", managed: ManagedConfig.current)
+        if !refused.isEmpty { return false }
         // Only what was changed: a key that could not be read (locked keychain) shows as an empty field,
         // and writing that field back would delete it.
         let ok = changed.map { store.setOwnToken($0, fields[$0] ?? "") }.allSatisfy { $0 }
@@ -313,5 +321,17 @@ struct SettingsView: View {
         case .render: L("Render API key", "Render-API-Schlüssel")
         case .github: L("GitHub token", "GitHub-Token")
         }
+    }
+}
+
+/// Why the MDM did not let the typed keys be saved. A modifier of its own: the page's chain is long already.
+private struct RefusedKeysAlert: ViewModifier {
+    @Binding var refused: [String]
+
+    func body(content: Content) -> some View {
+        content.alert(L("Not allowed by your company", "Von deiner Firma nicht erlaubt"),
+                      isPresented: Binding(get: { !refused.isEmpty }, set: { if !$0 { refused = [] } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(refused.joined(separator: "\n")) }
     }
 }
