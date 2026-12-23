@@ -2248,7 +2248,7 @@ struct ContentView: View {
             .saturation(StaleList.greyed(item.platform, failed: failedLists, loadedAt: store.loadedAt) ? 0 : 1)
             .tag(Store.key(item))
             // Drag a row onto a group chip above the list to put it in that group (ProjectGroups).
-            .draggable(Store.key(item))
+            .draggable(RowDrag.make(item))
     }
 
     /// The saved copy may be hours old; tick from what is true now. If reading it again failed,
