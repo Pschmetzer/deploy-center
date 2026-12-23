@@ -23,6 +23,12 @@ wie viele Claude-Code-Sitzungen und schwere Checks laufen und ob ein schwerer Ch
 
 Im Terminal: `deploys perf status` (mit `--json` für Skripte, die App und das MCP-Werkzeug `deploys_perf`). Abschalten in den Einstellungen → Allgemein → „Auslastung des Macs zeigen“.
 
+Die Stufe, die App, Verlauf und `deploys perf status` zeigen, wechselt erst nach zwei gleichen Messungen des Agenten im Abstand
+einer Minute, damit eine kurze Spitze die Menüleiste nicht gelb und wieder grün macht. Rot wegen des Speichers (Druck kritisch,
+Swap fast voll, unter 10 % frei) gilt sofort. Sind zwei Messungen hintereinander verschieden, aber beide schlechter (gelb, dann
+rot) oder beide besser, gilt die nähere. `perf/status.json` behält die Messung selbst in `levelRaw` und `reasonsRaw`, die Zeile der
+Minute in `lr`; Ursachen, Prüfläufe und Builds werden damit notiert. Die Lastbremse unten richtet sich immer nach der Messung.
+
 ## Die Lastbremse
 
 `deploys perf gate -- npm run verify` startet den Befehl erst, wenn Platz ist (höchstens 10 Minuten warten). Der
@@ -459,6 +465,7 @@ dreimal so lange brauchte (`redLoadPerCore`). Alle drei schlagen nur vor; `perf.
 ```bash
 deploys perf metrics                  # Textformat von Prometheus
 deploys perf advice                   # volle Tests jetzt oder später, und warum
+deploys perf selftest                 # unsere Werte neben denen von top
 ```
 
 `perf metrics` druckt, was der Perf-Agent zuletzt geschrieben hat: Stufe, Last pro Kern, Speicher, Swap, Platte, Sitzungen,
@@ -473,6 +480,10 @@ deploys perf metrics > "$DIR/deploycenter.prom.new" && mv "$DIR/deploycenter.pro
 `perf advice` misst jetzt und antwortet wie `perf wait --pool`: später, solange der Mac überlastet ist oder ein voller Lauf nicht
 neben die laufenden Prüfungen passt, mit der üblichen Dauer eines Testlaufs und einer Wartezeit. Sitzungen fragen es über das
 MCP-Werkzeug `deploys_perf` (`view: "advice"`, auch `history` und `causes`).
+
+`perf selftest` liest unsere Werte und `top -l 2` im selben Moment und stellt sie nebeneinander: Last, CPU, Speicher, Kompressor,
+ausgelagerte Seiten, Prozesse. Es endet mit 1, wenn einer mehr als erlaubt abweicht; ein Wert, den es nicht gibt, zählt nicht. Die
+letzte Zeile sagt, wann der Perf-Agent lief und wie viel CPU sein Lauf brauchte.
 
 `deploys-prompt.sh --mac` bringt „Mac gelb, Last 2,1“ in den Prompt oder die Statuszeile von Claude Code
 ([so geht es](../integrations/prompt/README.de.md#die-last-des-macs)). `deploys evening` hat drei Zeilen über den Tag (Stufe und

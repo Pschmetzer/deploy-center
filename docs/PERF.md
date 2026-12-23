@@ -24,6 +24,12 @@ The signals: the kernel's memory pressure level (`kern.memorystatus_vm_pressure_
 and how many heavy checks already run. The "free %" of `memory_pressure` counts inactive and compressible pages and
 ignores swap, so it is only a side signal.
 
+The level that the app, the history and `deploys perf status` show changes only after two equal readings of the agent, a minute
+apart, so a short spike does not turn the menu bar yellow and back. Red because of memory (critical pressure, swap almost full,
+under 10 % free) shows at once. When two readings in a row differ but are both worse (yellow, then red) or both better, the nearer
+one shows. `perf/status.json` keeps the reading itself in `levelRaw` and `reasonsRaw`, the minute line in `lr`; causes, runs and
+builds are noted with it. The gate below always goes by the reading.
+
 Groups: Claude Code sessions, the Claude app, MCP servers, checks and builds, dev servers, Xcode and Swift, Chrome,
 Docker and VMs, other.
 
@@ -662,6 +668,7 @@ as long (`redLoadPerCore`). All three only suggest; `perf.json` is yours to chan
 ```bash
 deploys perf metrics                  # Prometheus' text format
 deploys perf advice                   # a full test run now or later, and why
+deploys perf selftest                 # our figures next to what top says
 ```
 
 `perf metrics` prints what the perf agent wrote last: level, load per core, memory, swap, disk, sessions, checks, the minutes per
@@ -675,6 +682,10 @@ deploys perf metrics > "$DIR/deploycenter.prom.new" && mv "$DIR/deploycenter.pro
 `perf advice` measures now and answers as `perf wait --pool` would: later while the Mac is overloaded or when a full run does not
 fit next to the checks that run, with the usual time of a test run and of a wait. Sessions ask it through the MCP tool
 `deploys_perf` (`view: "advice"`, also `history` and `causes`).
+
+`perf selftest` reads our figures and `top -l 2` at the same moment and puts them side by side: load, CPU, memory, compressor,
+pages swapped out, processes. It ends with 1 when one differs more than allowed; a figure without a value is not counted. The last
+line says when the perf agent ran and how much CPU its run used.
 
 `deploys-prompt.sh --mac` puts "Mac yellow, load 2.1" into a prompt or the status line of Claude Code
 ([how](../integrations/prompt/README.md#the-load-of-the-mac)). `deploys evening` has three lines about the day (level and main

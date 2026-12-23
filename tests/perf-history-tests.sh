@@ -24,7 +24,7 @@ h="$DEPLOYS_CONFIG/perf/history.jsonl"
 now="$(date +%s)"
 DEPLOYS_PERF_NOW=$now perf tick
 expect "one history line per tick" "$(wc -l < "$h" | tr -d ' ')" 1
-expect "the line has the chart fields" "$(jq -c 'keys' "$h")" '["adm","checks","disk","free","g","l1","lpc","lvl","pk","pr","ses","so","swap","t","top","w"]'
+expect "the line has the chart fields" "$(jq -c 'keys' "$h")" '["adm","checks","disk","free","g","l1","lpc","lr","lvl","pk","pr","ses","so","swap","t","top","w"]'
 expect "status.json has the gauge limits" "$(jq -c '.limits | [.maxLoadPerCore, .redLoadPerCore, .maxSwapUsedMB, .minFreeDiskGB]' "$DEPLOYS_CONFIG/perf/status.json")" '[1.0,4,3072,80]'
 expect "status.json has the free disk" "$(jq '.disk.freeGB | type' "$DEPLOYS_CONFIG/perf/status.json")" '"number"'
 

@@ -231,6 +231,7 @@ perf_report_main() {
     calibrate) perfcal_main "$@" ;;
     metrics) perfout_metrics ;;
     advice) perfout_advice_main "$@" ;;
+    selftest) perfself_main "$@" ;;   # lib/x-perf-level.sh
     *) echo "perf $sub needs a newer lib/ next to deploys" >&2; return 1 ;;
   esac
 }

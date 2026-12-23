@@ -1,0 +1,2 @@
+- The level of the Mac (green, yellow, red) changes only after two equal readings, so a short spike no longer flickers in the menu bar. Red because of memory still shows at once, and the load brake goes by each reading as before.
+- `deploys perf selftest` puts our figures next to what `top` says and names the one that is off.

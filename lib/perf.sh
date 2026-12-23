@@ -190,7 +190,7 @@ perf_history_add() {  # perf_history_add <status JSON>
     case "$peak" in '{'*) ;; *) peak='{}' ;; esac
     rm -f "$pf" 2>/dev/null
   fi
-  line="$(jq -c --argjson pk "$peak" '{t:.time, lvl:.level, lpc:.load.perCore, swap:.swap.usedMB, free:(.memory.freePct // null),
+  line="$(jq -c --argjson pk "$peak" '{t:.time, lvl:.level, lr:(.levelRaw // .level), lpc:.load.perCore, swap:.swap.usedMB, free:(.memory.freePct // null),
     checks:.checks.running, disk:(.disk.freeGB // null),
     pr:(.pressure.level // null), so:(.swap.swapoutMBPerMin // null), l1:.load.one, w:(.checks.weight // null),
     adm:(if .admit then 1 else 0 end), ses:(.claudeSessions // 0),
@@ -516,6 +516,7 @@ perf_status_main() {
   procs="$(perf_procs "$(echo "$raw" | awk '{print $5}')")" || return 1
   snap="$(perf_judge "$raw" "$procs" "$(perf_conf)" "$(perf_prev_sample "${raw%% *}" 30)")" || return 1
   [ "${DEPLOYS_PERF_NORECORD:-0}" = 1 ] || { perf_record "${raw%% *}" "$(echo "$raw" | awk '{print $11}')"; perf_peak_note "$snap"; }
+  ! declare -F perflevel_view >/dev/null || snap="$(perflevel_view "$snap")"   # lib/x-perf-level.sh: one odd reading does not change the level
   # Which local sessions could run in the cloud (lib/x-cloud-fit.sh; only through deploys).
   local cf; if declare -F cloudfit_summary >/dev/null && cf="$(cloudfit_summary)" && [ -n "$cf" ]; then
     snap="$(jq -c --argjson cf "$cf" '. + {cloudFit: $cf}' <<<"$snap")"; fi
@@ -560,11 +561,11 @@ perf_main() {
     shed)
       declare -F perf_shed_main >/dev/null || { echo "perf shed needs lib/perfshed.sh next to perf.sh" >&2; return 1; }
       perf_shed_main ${rest[@]+"${rest[@]}"} ;;
-    history|export|usage|commands|causes|at|builds|gate-stats|balance|calibrate|metrics|advice) declare -F perf_report_main >/dev/null || { echo "perf $sub runs through deploys (lib/x-perf-report.sh)" >&2; return 1; }; perf_report_main "$sub" ${rest[@]+"${rest[@]}"} ;;
+    history|export|usage|commands|causes|at|builds|gate-stats|balance|calibrate|metrics|advice|selftest) declare -F perf_report_main >/dev/null || { echo "perf $sub runs through deploys (lib/x-perf-report.sh)" >&2; return 1; }; perf_report_main "$sub" ${rest[@]+"${rest[@]}"} ;;
     clean|reap|tick|resume|install|uninstall|hook)
       declare -F perfclean_main >/dev/null || { echo "perf $sub needs lib/perfclean.sh next to perf.sh" >&2; return 1; }
       perfclean_main "$sub" ${rest[@]+"${rest[@]}"} ;;
-    *) echo "Usage: deploys perf status|wait|gate|brake|clean|reap|shed|finished|maint|mcp|consumers|docker|stop|wake|resume|history|export|usage|commands|causes|at|builds|gate-stats|balance|calibrate|metrics|advice|install|uninstall|hook [--json]" >&2; return 2 ;;
+    *) echo "Usage: deploys perf status|wait|gate|brake|clean|reap|shed|finished|maint|mcp|consumers|docker|stop|wake|resume|history|export|usage|commands|causes|at|builds|gate-stats|balance|calibrate|metrics|advice|selftest|install|uninstall|hook [--json]" >&2; return 2 ;;
   esac
 }
 
