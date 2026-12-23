@@ -73,6 +73,8 @@ final class PhoneLinkModel: ObservableObject {
         busy = true
         defer { busy = false; if pendingPush { pendingPush = false; Task { await pushIfOn() } } }
         var keys = await Self.collect()
+        // Switched off while collecting: turnOff() has removed the keys, writing now would put them back.
+        guard on else { return false }
         keys.savingPerMonth = savingPerMonth
         if onlyIfChanged, !keys.isEmpty, let old = PhoneLink.read(), Self.sameKeys(old, keys) {
             if lastPush == nil { lastPush = old.updated }
@@ -98,6 +100,8 @@ final class PhoneLinkModel: ObservableObject {
     func turnOff() {
         let s = PhoneLink.remove()
         lastPush = nil; problem = nil
+        // What was sent is gone: a new connection sends it again.
+        PhoneFeedPhone.forget(); AutopilotPhone.forget()
         // Nothing there (or no keychain group in this build) is fine; anything else leaves the keys in iCloud.
         guard s != errSecSuccess, s != errSecItemNotFound, s != errSecMissingEntitlement else { return }
         problem = L("The keys could not be removed from iCloud Keychain (error \(s)).", "Die Schlüssel konnten nicht aus dem iCloud-Schlüsselbund gelöscht werden (Fehler \(s)).")
@@ -196,7 +200,8 @@ struct PhoneLinkSettings: View {
                     .onChange(of: on) { _, v in
                         if !v, resettingSwitch { resettingSwitch = false; return }
                         Task {
-                            if v { if !(await link.push()) { resettingSwitch = true; on = false } }
+                            // Already off again: leave the switch, or the next "off" would be taken for this reset.
+                            if v { if !(await link.push()), on { resettingSwitch = true; on = false } }
                             else { link.turnOff() }
                         }
                     }
