@@ -26,7 +26,12 @@ x_issue_report_main() {
     esac
     shift
   done
-  doc="$( { "$SELF" doctor 2>/dev/null || true; } | jq -c 'del(.githubRateLimit)' 2>/dev/null)" || doc=""
+  # An allow list: booleans, versions, where a key comes from. Hook names, account ids, orgs and URLs stay out.
+  doc="$( { "$SELF" doctor 2>/dev/null || true; } | jq -c 'def keep: with_entries(
+      if .key == "error" then (if .value == null then empty else .value = "yes" end)
+      elif (.value | type) == "object" then (.value |= keep | select(.value != {}))
+      elif (.value | type) == "boolean" or (.key | test("Version$|[kK]eySource$|^keyOk$|^jobsMissing$")) then .
+      else empty end); keep' 2>/dev/null)" || doc=""
   [ -n "$doc" ] || doc='"doctor gave no answer"'
   prov="$( { "$SELF" providers --json 2>/dev/null || true; } | jq -r '(if type == "array" then . else [] end)[] | select(.enabled == true) | "- \(.id // "?"): on\(if .ready == true then ", set up" else ", not set up" end)"' 2>/dev/null)" || prov=""
   os="$(uname -sr 2>/dev/null)"; ! command -v sw_vers >/dev/null 2>&1 || os="macOS $(sw_vers -productVersion 2>/dev/null) ($(uname -m 2>/dev/null))"
