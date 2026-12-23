@@ -310,6 +310,7 @@ extension GitHub: ApprovalSource {
     func pullFiles(repo: String, number: Int) async -> GitHubAnswer { await answer { try await http.get("/repos/\(repo)/pulls/\(number)/files?per_page=100") } }
     func login() async -> GitHubAnswer { await answer { try await http.get("/user") } }
     func contents(repo: String, name: String) async -> GitHubAnswer { await answer { try await http.get("/repos/\(repo)/contents/\(Self.pathValue(name))") } }
+    func repository(repo: String) async -> GitHubAnswer { await answer { try await http.get("/repos/\(repo)") } }
     func commitPulls(repo: String, sha: String) async -> GitHubAnswer { await answer { try await http.get("/repos/\(repo)/commits/\(sha)/pulls") } }
     func reviews(repo: String, number: Int, page: Int) async -> GitHubAnswer {
         await answer { try await http.get("/repos/\(repo)/pulls/\(number)/reviews?per_page=100&page=\(page)") }

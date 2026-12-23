@@ -29,6 +29,8 @@ protocol ApprovalSource {
     func login() async -> GitHubAnswer
     /// GET /repos/<r>/contents/<name>
     func contents(repo: String, name: String) async -> GitHubAnswer
+    /// GET /repos/<r>: whether the repository can be read at all.
+    func repository(repo: String) async -> GitHubAnswer
     /// GET /repos/<r>/commits/<sha>/pulls
     func commitPulls(repo: String, sha: String) async -> GitHubAnswer
     /// GET /repos/<r>/pulls/<n>/reviews (100 a page, page from 1)
@@ -186,7 +188,8 @@ enum ApprovalFetch {
         return (nil, .unreadable("\(what): more than \(maxPages * 100) entries"))
     }
 
-    /// deploy-center.json (or .deploy-center.json) of <repo>: found, none (GitHub said 404 for all), or not readable.
+    /// deploy-center.json (or .deploy-center.json) of <repo>: found, none (GitHub said 404 for all and the repository can
+    /// be read), or not readable.
     /// With a project folder its file comes first, then the repo root's; a folder file that cannot be read fails closed.
     static func teamFile(_ s: ApprovalSource, repo: String, rootDirectory: String? = nil) async -> DeployGate.TeamRead {
         for name in TeamFileText.searchPaths(rootDirectory: rootDirectory) {
@@ -199,7 +202,10 @@ enum ApprovalFetch {
             default: return .unreadable(why(problem(a, name)))
             }
         }
-        return .none
+        // GitHub answers 404 for a private repository the token cannot see, too (as lib/team.sh): no proof of "no file".
+        let a = await s.repository(repo: repo)
+        if case .ok = a { return .none }
+        return .unreadable(why(s.hasToken ? problem(a, "repository") : .noToken))
     }
 
     /// The login of the token; nil with the problem when it cannot be told.

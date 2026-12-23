@@ -24,6 +24,7 @@ final class FakeGitHub: ApprovalSource, @unchecked Sendable {
     }
     func login() async -> GitHubAnswer { reply("user") }
     func contents(repo: String, name: String) async -> GitHubAnswer { reply("contents \(repo) \(name)") }
+    func repository(repo: String) async -> GitHubAnswer { reply("repo \(repo)") }
     func commitPulls(repo: String, sha: String) async -> GitHubAnswer { reply("pulls \(repo) \(sha)") }
     func reviews(repo: String, number: Int, page: Int) async -> GitHubAnswer { reply("reviews \(repo) \(number) \(page)") }
     func openIssues(repo: String, page: Int) async -> GitHubAnswer { reply("issues \(repo) \(page)") }
@@ -126,6 +127,7 @@ private let repo = "acme/shop"
 private func github(_ reviews: [(String, String, Double)], now: Date, file: String? = nil) -> FakeGitHub {
     let gh = FakeGitHub()
     gh.answers["user"] = .ok(["login": "dev-one"])
+    gh.answers["repo \(repo)"] = .ok(["full_name": repo])
     if let file { gh.teamFile(repo, file) }
     gh.answers["pulls \(repo) \(sha)"] = .ok([["number": 7, "html_url": "https://github.com/acme/shop/pull/7", "title": "Checkout", "head": ["sha": sha], "labels": [Any]()]] as [Any])
     let f = ISO8601DateFormatter()
@@ -178,8 +180,12 @@ private func runApprovalFetchFailTests() {
     func file(_ gh: FakeGitHub) -> DeployGate.TeamRead { waitFor { await ApprovalFetch.teamFile(gh, repo: repo) } }
     gh = FakeGitHub(); gh.teamFile(repo, #"{"approvals": 1}"#)
     check(file(gh) == .found(Data(#"{"approvals": 1}"#.utf8)), "gate team file: found")
+    gh = FakeGitHub(); gh.answers["repo \(repo)"] = .ok(["full_name": repo])
+    check(file(gh) == .none && gh.calls.count == 3, "gate team file: 404 for both names in a readable repository is none")
     gh = FakeGitHub()
-    check(file(gh) == .none && gh.calls.count == 2, "gate team file: 404 for both names is none")
+    check(file(gh) == .unreadable("repository: HTTP 404"), "gate team file: a repository the token cannot see is not \"no file\"")
+    gh = FakeGitHub(); gh.hasToken = false
+    check(file(gh) == .unreadable("no GitHub token"), "gate team file: without a token a private repository is not \"no file\"")
     gh = FakeGitHub(); gh.answers["contents \(repo) deploy-center.json"] = .offline
     check(file(gh) == .unreadable("offline"), "gate team file: offline is not \"no file\"")
     gh = FakeGitHub(); gh.answers["contents \(repo) .deploy-center.json"] = .status(403)

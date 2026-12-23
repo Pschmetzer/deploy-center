@@ -232,8 +232,8 @@ struct Welcome: View {
                     Label(L("Or add a Vercel token or a Render API key. Keys go only to Vercel, Render and GitHub and stay in the keychain.",
                             "Oder füge ein Vercel-Token oder einen Render-API-Key hinzu. Schlüssel gehen nur an Vercel, Render und GitHub und bleiben im Schlüsselbund."),
                           systemImage: "key")
-                    Label(L("A GitHub token is optional; private repos need it for their commits and pull requests.",
-                            "Ein GitHub-Token ist optional; private Repos brauchen es für ihre Commits und Pull Requests."), systemImage: "arrow.triangle.branch")
+                    Label(L("A GitHub token is optional; private repos need it for their commits, pull requests and deploys.",
+                            "Ein GitHub-Token ist optional; private Repos brauchen es für Commits, Pull Requests und Deploys."), systemImage: "arrow.triangle.branch")
                     Text(L("When you create the Vercel token, pick the team whose projects you want to see. A Render API key sees every workspace of its account.",
                            "Wähle beim Anlegen des Vercel-Tokens das Team, dessen Projekte du sehen willst. Ein Render-API-Key sieht alle Arbeitsbereiche seines Kontos."))
                         .font(.footnote)

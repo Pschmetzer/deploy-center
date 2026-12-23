@@ -246,7 +246,8 @@ not see an organization leaves its pull requests empty; the app names the organi
 
 The rules a deploy goes through, in one place: the device (passcode), your organization's device management, your role,
 the team file (`deploy-center.json`: freeze, window, approvals, and the further rules of [the team page](TEAM.md#more-rules)),
-then the ticket. A refused button stays visible with a lock and the reason, in words, not codes; codes are in the
+then the ticket. A project of a private repository needs a GitHub token that can read it: without one the phone cannot
+tell whether a team file exists, and a deploy is locked. A refused button stays visible with a lock and the reason, in words, not codes; codes are in the
 diagnostics and the audit log. For companies: [ENTERPRISE.md](ENTERPRISE.md) and [SECURITY-MODEL.md](SECURITY-MODEL.md).
 
 - A notification action, a link or a handoff made for one commit only opens the project when another commit waits now.
