@@ -1450,21 +1450,14 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 ## Integrationen
 
 - deploys `logs`: Ohne perl scheitert `af_mask` mit Fehler und `logs` zeigt gar nichts (auch nicht die Zeilen ohne Geheimnis). [Rest offen: ohne Geheimnis]
-- `server.mjs`: `deploys_changed`, `deploys_plan` und `deploys_status` geben `headMsg`, `lastMsg` und Risiko-Texte als reines JSON zurück (nur maskiert).
-- `server.mjs`: Ein Eintrag ohne Plattform in `DEPLOYS_MCP_ALLOW_PROJECTS` erlaubt `web` auf jeder Plattform; Einträge, die zu keinem Projekt passen (Tippfehler), werden …
-- `server.mjs`: Die Menge `unsure` (Start lief in Timeout, könnte laufen) liegt nur im Speicher.
 - `server.mjs`: Beim Ende von stdin ruft `shutdown` sofort `process.exit` nach SIGTERM an die Kinder.
 - `server.mjs`: `withStartsLock` wartet mit `Atomics.wait` bis 2 s und blockiert dabei die Event-Loop (Abbruch und Ping bleiben liegen).
-- `server.mjs`: Die Rückfrage nennt Commits, aber nicht Risiko (grün/gelb/rot), Deploy-Fenster und CI-Stand.
 - `server.mjs`: Resources ohne `subscribe` und `listChanged`; `deploys://status` mit Abo (Abfrage alle 30 s, nur Änderungen melden) gäbe Agenten Push statt Polling.
-- `mcp.test.mjs`: keine Tests für Tag-Zeichen und U+202E in `scrub`/`oneLine`, für das Entschärfen von `</untrusted-data>`, für `notifications/cancelled` mitten im Aufruf … [Rest offen]
 - `server.mjs`: Drei Muster für Rückgaben (`jsonListOf`, `textOf` ohne Maske, `untrusted(textOf(mask))`) stehen von Hand an jedem Werkzeug. [Rest offen: ohne Maske, `untrusted(textOf(mask]
 - `server.mjs`: `checkProject` und `NAME_RE` prüfen dasselbe wie `projectProp.pattern`, einmal als Regex, einmal als Schema; `checkArgs` ruft `new RegExp(p.pattern)` bei …
 - Werkzeug `deploys_verify` (Seite nach dem Deploy prüfen, `deploys verify`, nur Lesen): schließt die Schleife "starten, warten, prüfen" im Agenten, ohne dass er `curl` … [Rest offen: ohne dass er `curl` braucht]
 - `mcp/deploys.mcp.json`: Der Pfad steht fest auf `/Applications/…`.
 - `hooks/hooks.json`: Kein Hook für `SubagentStop`/`Stop`, der nach einem Lauf mit vielen Pushes eine Sammelzeile "3 Projekte warten" ausgibt statt eine Zeile pro Push.
-- Ein Slash-Befehl `/deploys-cost` (liest `deploys_cost` oder `plan --json`, nur Lesen) fehlt unter den sieben Skills; Kosten sind heute nur im MCP-Server. [Rest offen: fehlt unter den sieben Skills]
-- `integrations/tests/claude-code.sh`: Kein Test, dass `skills/*/SKILL.md` nur `allowed-tools` mit lesenden `deploys`-Befehlen nennt (außer … [Rest offen]
 - `action.yml`: Der Vercel-CLI-Cache (`runner.temp/vercel-cli`) wird wiederhergestellt und danach mit `VERCEL_TOKEN` ausgeführt.
 - `action.yml`: `npm install … vercel@$CLI_VERSION` ohne Lockfile, `--ignore-scripts` und ohne `npm audit signatures`. [Rest offen: ohne Lockfile, `--ignore-scripts` und ohne `npm audit signatures`]
 - Die Action kann keine GitHub-Deployment-Einträge schreiben (`gh api repos/…/deployments` und Status `in_progress`/`success`), obwohl `wait` den Endzustand kennt (`:373`).

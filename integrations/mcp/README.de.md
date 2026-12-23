@@ -414,7 +414,7 @@ dir, du sollst in Deploy Center oder mit `deploys vercel deploy app-web` deploye
 - **Standardmäßig nur lesend.** `deploys_deploy` und `deploys_rollback` stehen nicht einmal in der Liste, außer der
   Server startet mit `DEPLOYS_MCP_ALLOW_DEPLOY=1` (genau `1`). Ein Aufruf ohne das wird abgelehnt.
 - **Der Server fragt dich selbst.** Bevor ein Deploy oder Rollback startet, schickt der Server eine MCP-Elicitation
-  (eine Frage mit einem Kästchen „Yes, do it“) an deinen Client, mit Projekt, Plattform und der Zahl wartender Commits.
+  (eine Frage mit einem Kästchen „Yes, do it“) an deinen Client, mit Projekt, Plattform und der Zahl wartender Commits, vor einem Produktions-Deploy auch mit Risiko-Prüfung, Deploy-Fenster und CI-Stand des Commits, soweit lesbar.
   Ablehnen, abbrechen oder kein Haken, und nichts startet. Das gilt auch, wenn die Werkzeugaufrufe des Agenten
   automatisch genehmigt werden oder ein Build-Log versucht, dem Agenten einen Deploy einzureden. Ein überredeter Agent
   kann nicht für dich antworten.
@@ -504,7 +504,7 @@ dir, du sollst in Deploy Center oder mit `deploys vercel deploy app-web` deploye
 | `DEPLOYS_MCP_MAX_DEPLOYS` | `3` | Deploys plus Rollbacks, die ein Serverprozess starten darf. |
 | `DEPLOYS_MCP_VIDEO_EDIT` | aus | `1`: bietet zusätzlich `deploys_video_write_cuts` an, das die Clips eines Videoschnitts schreibt. |
 | `DEPLOYS_MCP_MAX_PER_HOUR` | `10` | Dasselbe über Neustarts des Servers hinweg (ein Client, der sich neu verbindet, startet einen neuen Prozess) und über gleichzeitig laufende Server (zwei Clients): Die Starts der letzten Stunde stehen in `<config>/mcp-starts.json` (Modus 0600), und ein Start nimmt dort unter einer Sperre seinen Platz ein, bevor er läuft. Ein Start, den die CLI abgelehnt hat, gibt seinen Platz zurück. Hält ein anderer Server die Sperre länger als etwa 2 s, wird der Start abgelehnt (nie ohne seinen Platz gestartet); eine Sperre, die älter als 10 s ist, wird übernommen. `0` schaltet es ab. |
-| `DEPLOYS_MCP_ALLOW_PROJECTS` | alle | Kommaliste (`web,vercel:api`): Nur diese dürfen deployt oder zurückgerollt werden. |
+| `DEPLOYS_MCP_ALLOW_PROJECTS` | alle | Kommaliste (`web,vercel:api`): Nur diese dürfen deployt oder zurückgerollt werden. Ein bloßer Name erlaubt ihn auf jeder Plattform; `deploys_doctor` nennt Einträge, die zu keinem oder mehreren Projekten passen (`allowProjectsCheck`). |
 
 Dieselben Regeln können in `<config>/mcp-policy.json` stehen, neben den Einstellungen der CLI, und gelten dann für jeden Client,
 ohne dass du jede Client-Konfiguration änderst: `{"writes": "preview", "allowProjects": ["web", "vercel:api"], "maxDeploys": 2,
