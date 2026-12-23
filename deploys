@@ -579,13 +579,13 @@ deploys_dir() { printf '%s\n' "$SELF_DIR"; }
 # This script as it was called (a symlink stays a symlink), for the commands that run it again and
 # for launchd jobs. Not $0: that is the caller's name when the file is sourced (tests, bash -c).
 SELF="$(cd "$(dir_of "${BASH_SOURCE[0]}")" && pwd)/${BASH_SOURCE[0]##*/}"
-# lib/ (team.sh, githost.sh, savings.sh) next to the script, as in a checkout and the app. Without
-# one there, the lib/ under a DEPLOYS_DIR from the environment (the Docker image keeps the files
-# apart). A copy of the script without either still deploys, and says so where it matters.
+# lib/ next to the script, as in a checkout and the app; else the lib/ under a DEPLOYS_DIR from the environment (the Docker
+# image keeps the files apart). A copy of the script without either still deploys, and says so where it matters.
 LIB_DIR="$SELF_DIR/lib"
 if [ ! -d "$LIB_DIR" ] && [ -n "${DEPLOYS_DIR:-}" ] && [[ "$(declare -p DEPLOYS_DIR 2>/dev/null)" == "declare -x"* ]]; then
   LIB_DIR="$DEPLOYS_DIR/lib"
 fi
+if [ "$*" = "perf status --json" ] && [ -f "$LIB_DIR/perffast.sh" ]; then . "$LIB_DIR/perffast.sh"; fi   # a fresh answer needs nothing below
 # Shared config and two-person rule: lib/team.sh. Files are read thrice: macOS may break off a read ("Interrupted system call").
 TEAM_LIB="$LIB_DIR/team.sh"; [ "${DEPLOYS_TESTING:-}" != 1 ] || TEAM_LIB="${DEPLOYS_TEAM_LIB:-$TEAM_LIB}"   # the override only in tests
 # shellcheck source=lib/team.sh
