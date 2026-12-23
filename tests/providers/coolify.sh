@@ -56,7 +56,7 @@ echo "security $* STDIN[$(cat)]" >> "$CALLS"
 case "$1" in find-generic-password) exit 44 ;; esac
 exit 0
 SEC
-printf '#!/bin/bash\n[ -n "${SLEEP_STARTS:-}" ] && touch "$FAKE_STATE/started"\nexit 0\n' > "$tmp/bin/sleep"
+printf '#!/bin/bash\n[ -z "${HANG_SLEEP:-}" ] || { : > "$HANG_SLEEP"; /bin/sleep 30; }\n[ -n "${SLEEP_STARTS:-}" ] && touch "$FAKE_STATE/started"\nexit 0\n' > "$tmp/bin/sleep"
 chmod +x "$tmp/bin"/*
 export PATH="$tmp/bin:$PATH"
 calls() { grep -c -- "$1" "$CALLS" 2>/dev/null || true; }
@@ -203,6 +203,12 @@ expect "deploy --sha: POST timed out: exit 1" "$rc" 1
 has "deploy --sha: POST timed out: may have started" "$out" "may have started anyway"
 expect "deploy --sha: POST timed out: not unpinned" "$(calls 'curl PATCH')" 1
 rm -f "$(coolify_pins_file)"
+# Ctrl-C (or a kill) while the pin is on: the commit is put back before the run ends.
+reset
+set -m; HANG_SLEEP="$tmp/hung" bash -c '. ./providers/coolify.sh; coolify_deploy_json shop --sha abc1234' >/dev/null 2>&1 </dev/null & pid=$!; set +m
+for _ in $(seq 100); do [ -f "$tmp/hung" ] && break; /bin/sleep 0.1; done
+kill -TERM -- "-$pid"; wait "$pid"; rc=$?
+expect "deploy --sha: killed while pinned: the commit is put back" "$rc|$(calls 'curl PATCH')|$(grep 'curl PATCH' "$CALLS" | tail -n 1 | grep -c 'DATA\[{"git_commit_sha":"HEAD"}\]')|$(jq -c length "$(coolify_pins_file)")" "130|2|1|0"
 # The pin is written down before it is made and removed when the commit is back: none is left after a pinned deploy.
 expect "deploy --sha: no pin record is left after the commit is put back" "$(jq -c 'length' "$(coolify_pins_file)")" 0
 # A killed deploy leaves the record: the doctor names the application, `coolify unpin` puts the commit back.

@@ -87,6 +87,9 @@ echo '["old-site"]' > "$DEPLOYS_CONFIG/ignored.json"
 echo '{"projects":{"web":{"health":"/up","approvals":0},"playground":{"ignored":false}}}' > "$DEPLOYS_CONFIG/overrides.json"
 printf 'acme/tools\nacme/empty\nacme/hidden\n' > "$DEPLOYS_CONFIG/team-repos"
 
+# A repo added while GitHub is not asked is saved and said so, not silently.
+expect "team add without GitHub says the repo was added" "$(DEPLOYS_NO_GITHUB=1 "${D[@]}" team add acme/later 2>&1 | grep -c '^acme/later: added')" "1"
+printf 'acme/tools\nacme/empty\nacme/hidden\n' > "$DEPLOYS_CONFIG/team-repos"
 export GH_HIDDEN=acme/hidden
 cfg="$("${D[@]}" config --json)"; rc=$?
 expect "config --json answers" "$rc" "0"
