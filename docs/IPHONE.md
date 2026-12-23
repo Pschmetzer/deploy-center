@@ -244,6 +244,8 @@ diagnostics and the audit log. For companies: [ENTERPRISE.md](ENTERPRISE.md) and
 
 - A notification action, a link or a handoff made for one commit only opens the project when another commit waits now.
 - If the connection breaks while a deploy is asked for, the audit log says "unclear" and adds the outcome later.
+- **Settings → Audit log** lists what was done on this iPhone, a section per day. It opens on today; "All" shows the
+  older days. It only reads. With names hidden, project, login and details are left out.
 - Low battery is no reason to stop: once the host has the request, the deploy runs on the host, not on the phone.
 
 ## What the iPhone app does not do

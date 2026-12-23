@@ -59,6 +59,10 @@ enum FeedWords {
         if let c = f.claude?.waiting, c > 0 {
             out.append(.init(tone: .info, symbol: "bubble.left", text: c == 1 ? L("1 Claude session waits for you", "1 Claude-Sitzung wartet auf dich") : L("\(c) Claude sessions wait for you", "\(c) Claude-Sitzungen warten auf dich")))
         }
+        // The finished ones, as the Mac's "Claude: 38 done" pill (read only, from the Mac's feed).
+        if let d = f.claude?.done, d > 0 {
+            out.append(.init(tone: .info, symbol: "checkmark.bubble", text: d == 1 ? L("1 Claude session done", "1 Claude-Sitzung fertig") : L("\(d) Claude sessions done", "\(d) Claude-Sitzungen fertig")))
+        }
         if showCosts { out += costLines(f, hideNames: hideNames, locale: locale) }
         if showCosts, let u = f.savings?.usd, u >= 1, f.savings?.complete == true {
             out.append(.init(tone: .info, symbol: "leaf", text: L("Saved about $\(Int(u.rounded())) since auto-deploy went off", "Etwa \(Int(u.rounded())) $ gespart, seit Auto-Deploy aus ist")))

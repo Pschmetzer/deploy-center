@@ -1812,7 +1812,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Apple-Watch-Komplikation mit Fehlerzahl (eigenes Ziel, später).
 - (braucht iCloud-Berechtigung und Entitlement; die Einstellungsdatei F92 deckt den Umzug ab) iCloud-Sync von Anheften/Stumm/Notizen (optional). Status: offen (braucht iCloud-Entitlement und Signatur; kein Code ohne Berechtigung) [dc-task:3733197331]
 - (Netlify/Fly/Railway brauchen neue API-Hosts und Prüfregeln; eigener Auftrag) Weitere Anbieter wie Mac: Netlify, Fly, Railway (nur lesen zuerst).
-- (Mac umgesetzt: `StateLine.swift`, `DesktopSessionsBadge.swift`, `LocalSessions.swift`; Telefon teilweise: der Feed trägt `done` (`lib/x-phone-feed.sh`), `ios/App/FeedWords.swift` zeigt nur „wartet“) Claude-Sessions-Übersicht (wie „Claude: 38 done“) lesend über Mac-Brücke. Status: offen (iPhone zeigt die erledigten Sitzungen noch nicht) [dc-task:0260878681]
+- (Mac umgesetzt: `StateLine.swift`, `DesktopSessionsBadge.swift`, `LocalSessions.swift`; Telefon: der Feed trägt `done` (`lib/x-phone-feed.sh`), `ios/App/FeedWords.swift` zeigt „wartet“ und „fertig“) Claude-Sessions-Übersicht (wie „Claude: 38 done“) lesend über Mac-Brücke. Status: PR (iPhone zeigt jetzt auch die erledigten Sitzungen) [dc-task:0260878681] [dc-task:2381882564]
 - Parallele Abrufe je Anbieter mit TaskGroup und Abbruch.
 - ETag/If-None-Match-Caching wo die APIs es können.
 - Bildcache für Icons mit Größenlimit.
@@ -2367,8 +2367,8 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Widget (klein): Zahl offener Anfragen an mich. (`widgets/`)
 - Freigabe aus Widget? ⏭ Schreib-Aktion nur in der App mit Face ID.
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Kurzbefehl „Meine Freigaben“ (Liste als Text). (`Intents.swift`)
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Audit-Ansicht „Heute“ als Standard. (`AuditLogView`)
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Audit-Ansicht gruppiert nach Tag (wie Verlauf).
+- Audit-Ansicht „Heute“ als Standard. (`AuditLogView`) Status: PR (noch nicht in Xcode gebaut) [dc-task:4189762942]
+- Audit-Ansicht gruppiert nach Tag (wie Verlauf). Status: PR (noch nicht in Xcode gebaut) [dc-task:1105417699]
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Audit-Eintrag antippen
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Audit-Eintrag mit Policy-Gründen aufklappbar.
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Konto-Einrichtung geführt (Anbieter wählen, Rolle prüfen, Testabruf, Etikett) – Assistent. (`SetupGuideView.swift`)
