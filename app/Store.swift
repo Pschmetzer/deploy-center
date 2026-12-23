@@ -8,6 +8,8 @@ import Network
 
 @MainActor
 final class Store: ObservableObject {
+    /// Rows of a platform that was switched off, kept only to say that a search would find them there (never counted or listed).
+    var offTabRows: [Platform: [Item]] = [:]
     @Published var items: [Platform: [Item]] = [.vercel: [], .render: []] {
         didSet {
             itemsVersion &+= 1

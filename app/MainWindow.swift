@@ -319,8 +319,8 @@ struct ContentView: View {
             }
         let others = rest.filter { !($0.hasNewCommits && $0.deployable) }
         // Projects of one repo stay together, so they can sit under one repo header.
-        let usual = store.fixPRLifted(pins + changed + others.sorted(by: byName), after: pins.count, on: sortOrder == "waiting")
-        guard sortOrder == "failed" else { return RepoGroup.cluster(usual) }
+        let usual = pins + changed + others.sorted(by: byName)
+        guard sortOrder == "failed" else { return sortOrder == "waiting" ? store.fixPRLifted(usual, after: pins.count) : RepoGroup.cluster(usual) }
         // Failed last deploys first, otherwise as usual; a repo goes where its first row is.
         let failed = usual.filter { Row.keyFigure($0) == .failed }
         return RepoGroup.cluster(failed + usual.filter { Row.keyFigure($0) != .failed })
@@ -1698,7 +1698,7 @@ struct ContentView: View {
                 if let hint = SearchFilter.demoRepoHint(SearchQuery(appliedSearch)) {
                     Text(hint).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 24)
                 }
-                OffTabHint(count: appliedSearch.isEmpty ? 0 : store.offTabMatches(terms))
+                OffTabHint(count: appliedSearch.isEmpty ? 0 : store.offTabMatches(SearchQuery(appliedSearch), onlyChanged: onlyChanged))
                 if hiddenHits > 0 {
                     Text(L("\(hiddenHits) hidden \(hiddenHits == 1 ? "project matches" : "projects match") (\(SettingsTab.projects.path))",
                            "\(hiddenHits) \(hiddenHits == 1 ? "ausgeblendetes Projekt passt" : "ausgeblendete Projekte passen") (\(SettingsTab.projects.path))"))

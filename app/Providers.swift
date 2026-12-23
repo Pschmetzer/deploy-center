@@ -375,7 +375,8 @@ extension Store {
         if providers != list { providers = list }
         providersFromScript = r.fromScript
         // A platform switched off keeps no rows: it would still count as waiting.
-        for p in Platform.allCases where !isEnabled(p) && !(items[p] ?? []).isEmpty { items[p] = [] }
+        for p in Platform.allCases where !isEnabled(p) && !(items[p] ?? []).isEmpty { offTabRows[p] = items[p]; items[p] = [] }
+        for p in Platform.allCases where isEnabled(p) { offTabRows[p] = nil }
     }
 
     /// Switches a provider on or off with `deploys providers enable|disable`; an error text when it failed.

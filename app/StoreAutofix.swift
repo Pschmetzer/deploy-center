@@ -35,20 +35,18 @@ extension Store {
         return false
     }
 
-    /// "Waiting first": rows with an open fix PR form their own block right after the `n` pinned ones, by name.
-    func fixPRLifted(_ list: [Item], after n: Int, on: Bool) -> [Item] {
-        guard on else { return list }
+    /// "Waiting first": the `n` pinned rows, then the rows with an open fix PR (by name), then the rest; each
+    /// part is clustered by repo on its own, so clustering cannot pull a row across the block's edges.
+    func fixPRLifted(_ list: [Item], after n: Int) -> [Item] {
         let tail = Array(list.dropFirst(n))
         let fix = tail.filter { hasOpenFixPR($0) }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-        return Array(list.prefix(n)) + fix + tail.filter { !hasOpenFixPR($0) }
+        return RepoGroup.cluster(Array(list.prefix(n))) + fix + RepoGroup.cluster(tail.filter { !hasOpenFixPR($0) })
     }
 
     /// Projects the search would find on a platform whose tab is switched off: an empty result is then not "nothing".
-    func offTabMatches(_ terms: [String]) -> Int {
-        let rows = Platform.allCases.filter { !isEnabled($0) }.flatMap { items[$0] ?? [] }.filter { !isHidden($0) }
-        return rows.filter { i in
-            let name = Demo.on ? Demo.mask(i.name) : i.name
-            return terms.allSatisfy { Row.matches(name, $0) }
-        }.count
+    /// Same rule as the main list (query operators, note, "Changed only"), on the rows kept when the platform went off.
+    func offTabMatches(_ q: SearchQuery, onlyChanged: Bool) -> Int {
+        let rows = Platform.allCases.filter { !isEnabled($0) }.flatMap { offTabRows[$0] ?? [] }.filter { !isHidden($0) }
+        return rows.filter { (!onlyChanged || ($0.hasNewCommits && $0.deployable)) && SearchFilter.matches($0, q, note: note($0)) }.count
     }
 }
