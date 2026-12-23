@@ -2577,7 +2577,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 
 ## Website und Doku
 
-- Team.swift `ownerRepo`: Eine GitLab- oder Bitbucket-URL (`https://gitlab.com/o/r`) ergibt „gitlab.com/o“ als Repo.
 - Guard.swift: Der Abschnitt hat keinen Knopf „Protokoll öffnen“ (der Guard führt eine Logdatei, laut docs/GUARD.md), und `pathMissing` erklärt nicht, wie man das neue …
 - Prüfintervall des Wächters wählbar (10/15/30/60 Minuten); heute fest 30 Minuten (Guard.swift, docs/GUARD.md).
 - Ein Schema für die JSON-Ausgaben: `changed`, `list`, `history`, `status`, `ci`, `window`, `verify`, `plan`, `metrics` liefern unterschiedlich benannte Felder (camelCase …
@@ -2586,7 +2585,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Kein `CHANGELOG`-Eintrag und keine Versionsnummer für das Docker-Image und die Action getrennt von der App; `SECURITY.md` verlangt "das neueste Release".
 - `.claude-plugin/marketplace.json`: `owner.name` ist "Deploy Center" statt eine Person oder Organisation und `url` zeigt auf die Website; für Marktplatz-Meldungen …
 - Teilübersetzungen sind nicht als solche markiert. [Rest offen]
-- Der Datenschutz-Absatz „Does the app send data anywhere?“ existiert in vier Varianten.
 - „Related“ auf den Guides ist fest verdrahtet. `site/guides/cloudflare-pages-stop-builds/index.html` verlinkt nur Vercel/Render-Guides (gleiches bei Amplify …
 - Der Footer bringt 17 Guide-Links auf jede Seite.
 - CTA-Kasten „Use Vercel or Render too?“ steht in 10 Guides.
@@ -2598,7 +2596,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - OpenSearch-Beschreibung für die Site-Suche. `/opensearch.xml` und `<link rel="search">`, dazu eine Ergebnisseite `/search/?q=`.
 - SVG-Favicon. Nur PNG (`icon-32/64`), unscharf auf Retina-Tabs und ohne Dunkelmodus; `icon.svg` mit `prefers-color-scheme` plus `mask-icon` für Safari-Pins.
 - `site.webmanifest` kann mehr. `categories`, `screenshots`, `shortcuts` (Rechner, Guides, Download) und `display: standalone`, dann lässt sich der Rechner als …
-- Sitemap mit `xhtml:link`-Alternativen. Das Paar Rechner EN/DE hat `hreflang` im HTML (4 Treffer), aber nicht in `sitemap.xml`; dort sollte es für beide URLs stehen.
 - JSON-LD `SoftwareApplication` ist händisch gepflegt. [Rest offen: ohne `check-release]
 - Guide-Titel tragen „· Deploy Center“ (11 Zeichen) fest.
 - Neue Suchintentionen, die kein Guide beantwortet: „Render pull request previews ausschalten“, „Vercel preview deployments pro Branch ausschalten“, „Netlify deploy …
@@ -2611,17 +2608,16 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Service Worker für Rechner und Guides. Beide sind reine Lesekost und ohne Server; ein winziger Offline-Cache macht den Rechner im Zug nutzbar und bringt Lighthouse …
 - `og.png` 144 KB, `icon-512.png` 87 KB. Social-Karten dürfen JPEG sein (rund 40 KB bei Qualität 82); Manifest-Icon mit `oxipng` (771) und zusätzlich als `purpose:` …
 - Lighthouse-CI gegen die gebaute Seite. `check-site.py` prüft Titel und Links, nicht Gewicht und Layout-Sprünge.
+- Der Kopierknopf liegt im `<pre>`. `site/js/site.js` hängt `<button>` in den Codeblock: Markieren und Kopieren von Hand nimmt „Copy“ mit, Screenreader lesen es am Ende … [Rest offen]
 - Jeder Codeblock ist ein gleichnamiges Landmark. [Rest offen]
 - Fehlertext-Finder auf der Troubleshooting-Seite.
 - Glossar der Fachwörter EN ↔ DE. `docs/i18n/TERMS.md` („waiting = wartend“, „guard = Wächter“, „ledger = Ersparnis-Konto“ …), damit Beitragende die Begriffe in App …
-- Einstieg nach Rolle statt nach Dokument. `docs/README.md` ist eine 33-Zeilen-Tabelle in der Reihenfolge der Entstehung.
 - Sparkle/Release-Notes als Seite pro Version. `/changelog/0.11.0/` mit „Was neu ist“ (3 bis 5 Zeilen), „Alle Änderungen“ und Download-Link; Sparkle `fullReleaseNotesLink` … [Rest offen]
 - Upgrade-Hinweise zwischen Minor-Versionen. Was ändert sich beim Update von 0.9 auf 0.11 (Einstellungen, LaunchAgents, Journal-Ort, neue Berechtigungen)?
 - Deinstallation und Rückweg als Seite auf der Startseite. [Rest offen]
 - Mitwirkende sichtbar machen. `all-contributors`-Tabelle in README und auf `/about/`; Danke-Zeile pro Release („Danke an …“) im CHANGELOG-Generator.
 - Beitragsweg „Übersetzung“ und „Guide“ getrennt von „Code“. [Rest offen]
 - GOOD-FIRST-ISSUES wächst nicht. Fünf Aufgaben, zwei davon (2 und 5) sind Screenshots. [Rest offen]
-- Beitrags-Zeitplan transparent machen. `ROADMAP.md` oder `/roadmap/` mit „Als Nächstes / Später / Nicht geplant“, abgeleitet aus README-Roadmap und Issue-Labels; „Nicht … [Rest offen]
 - Übersetzungsplattform statt Pull-Request-Übersetzung.
 - `/tools/`: ein Werkzeug-Hub. Rechner, `ignoreCommand`-Generator, Abschalt-Skript-Generator, Badge-Generator an einer Stelle; Werkzeuge sind der linkstärkste Inhaltstyp …
 - `ignoreCommand`-Generator. Formular: Monorepo-Ordner, Bot-Branches ausschließen, nur Produktion, „nur wenn Pfad geändert“
@@ -2646,7 +2642,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Gastbeiträge von Host-Communities. Eigene Seite „Write for us“ mit Themenliste (Netlify-Ignore, Amplify, Coolify-Selbsthosting), Vorlage in `site/guides/_template/` …
 - Homebrew-Core für das CLI. `deploys` liegt im eigenen Tap `pschmetzer/tap`; die Aufnahme in `homebrew-core` (ab einer gewissen Bekanntheit) macht `brew install deploys` …
 - Paketquellen für das CLI. AUR (Arch), Nix-Paket, `.deb` und Docker-Image auf GHCR (657) als Installationsweg neben `curl | sh`; `install.sh` hat `--sha256` und … [Rest offen]
-- Erinnerungs-Mail ohne Server: „Watch releases“-Anleitung.
 - Lokale Communities. Zwei-Zeilen-Talkvorlage „How I stopped paying for builds“ (10 Folien, Rechner live) in `marketing/`; Einreichungen bei Vercel-/Next.js-Meetups und …
 - Hinweis „Not affiliated“ einmal in Standardform.
 - Vertrauensleiste unter dem Download-Knopf. „Signed and notarized · MIT · 0 telemetry“ steht schon; dazu „Quellcode ansehen“, „SBOM“, „Prüfsumme“ und (wenn vorhanden) … [Rest offen]
@@ -2659,6 +2654,12 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Test für `install.sh` aus der Sicht der Seite. [Rest offen]
 - Veröffentlichungs-Gate für Text ohne Beleg. Sätze mit Zahlen („$99“, „230“, „17 Guides“) im Marketingtext brauchen eine Quelle in `FACTS.md` (Bezeichner `fact:`); ein …
 - Die Startseiten-Navigation hat elf Einträge. Features, Claude & Autofix, Safe deploys, Widgets & iPhone, Integrations, FAQ, Docs, Guides, Calculator, GitHub , Download …
+- Besucher auf dem iPhone können nichts herunterladen.
+- CLI-Installation nennt die Voraussetzungen nicht.
+- `brew trust` wird auf der Startseite nicht erklärt.
+- Schritt „Connect“ verschweigt Node. Die drei Schritte sagen „vercel CLI login“, aber die Vercel-CLI braucht Node (README-Tabelle).
+- Rechner meldet bei „0 gespart“ nichts. `site/js/calculator.js`: `save = max(0, now − after)`; wer so oft deployt, wie er pusht (Regler „Deploys by hand“ ≥ „Pushes“) …
+- Rechner-Zahlenfelder ignorieren Werte außerhalb des Reglerbereichs stumm. [Rest offen]
 - Alle Tabellenhüllen heißen „Table“. `site/index.html` und jede generierte Docs-Seite (z. B. `docs/autofix` dreimal, `docs/gitlab` zweimal, `docs/vercel`, `docs/savings` … [Rest offen]
 - Kein Inhaltsverzeichnis in langen Guides. Guides mit 1.200 bis 1.500 Wörtern und bis zu 7 Codeblöcken (`vercel-ignored-build-step`) haben nur eine Übersichtstabelle am …
 - „Last updated … by <author>, author of Deploy Center“ steht auf jedem Guide direkt unter dem Titel.
@@ -2669,7 +2670,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Angeheftetes Tracking-Issue „iPhone app“. Als Statusanzeige (Review, TestFlight, Store) und Abo-Weg („Subscribe“), im `soon`-Etikett und in `docs/FAQ.md` verlinkt; heute …
 - Willkommensnachricht für Erstbeiträge. `actions/first-interaction` (auf SHA gepinnt) antwortet auf das erste Issue/PR mit Link auf `CONTRIBUTING.md` …
 - Issue-Vorlage „Platform request“ mit Prüffragen statt Freitext. [Rest offen]
-- Dateinamen mischen Sprachen. `ZAHLEN.md` und `ERSPARNIS.md` sind Deutsch ohne `.de`-Suffix, `NUMBERS.md` und `SAVINGS.md` die englischen Fassungen; alle anderen …
 - Zwei Einstiegsdateien für das CLI. `README-CLI.md` (7 KB) und `docs/CLI.md` (19,5 KB) überschneiden sich in Installation, Variablen und Docker; je nach Link findet ein …
 - Startseite erklärt „What is waiting“ mit einem Satz. `site/index.html` verlinkt nur „How it counts“; Besucher suchen „PRs waiting“ und finden `docs/NUMBERS.md` nicht.
 - FAQ-Fragen aus der Praxis fehlen. „Was passiert mit Vercel-Deploy-Hooks nach dem Trennen?“ (nur im Guide), „Kann ich Production abschalten und Previews lassen?“ (nur im … [Rest offen]
@@ -2679,30 +2679,20 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Zitierkarte „Cite this“. `CITATION.cff` existiert, ist aber in README, Site und Docs nirgends verlinkt (kein Treffer in `README.md`, `CONTRIBUTING.md`, `site/*.html`) …
 - `docs/images/` hält PNG-Originale neben WebP. `app.png` 316 KB, `log-dark.png` 358 KB, `details-dark.png` 285 KB, `main-dark.png` 271 KB, daneben `.webp`; die README … [Rest offen]
 - Alt-Texte der README-Bilder sind 100 bis 190 Zeichen lang. [Rest offen]
-- site/datenschutz.html, ios/AppStore/en.md – englische Datenschutzseite; iOS-Absatz vollständig (Spotlight, Handoff, Live Activities, Kamera).
-- PrivacyInfo.xcprivacy:20-27 vs docs/APP-STORE.md – Manifest-Abgleich beider Targets (prüfen).
-- docs/APP-STORE.md – Rotor-Test in „Before each release“.
-- docs/APP-STORE.md – deutsche Screenshots, Screenshots 4-6.
-- docs/APP-STORE.md – App-Vorschau als Release-Schritt.
-- docs/IDEEN-2..12.md getrackt mit unbehobenen Sicherheitsfunden (Datei:Zeile); in private Ablage/ignorieren oder nach Behebung kürzen (prüfen, ob Repo öffentlich).
 - Alle Befehle mit `--json` als maschinenlesbares Schema veröffentlichen (JSON Schema je Befehl, `docs/schema/*.json`) und `tests/contract-json.sh` dagegen laufen lassen …
 - `docs/CLI.md` hat 37 KB; eine Befehlsübersicht aus dem Kopfblock von `deploys` erzeugen (`scripts/check-cli-docs.py` prüft schon, ob sie übereinstimmt; erzeugen statt …
 - `deploys config --diff` (lokal gegen geteilte Datei, `team_effective`) und `team validate <repo>` (die geteilte `deploy-center.json` gegen …
 - Die Hostliste steht in rund 28 Dateien von Hand (README, FAQ, UNINSTALL, TROUBLESHOOTING, SAVINGS, Skills, Raycast, 404, Rechner, Blog).
 - `CHANGELOG.md` kennt 0.13.0 (2026-11-23), aber `git tag` springt von v0.12.0 auf v0.14.0 und `site/install/` hat keine `0.13.0.sh`; wer die in der Notiz genannte Version …
-- Performance-Guard (0.14-Highlight, `docs/PERF.md` 163 Zeilen): kein Guide wie "Der Mac hängt, weil drei Agenten gleichzeitig bauen"; Startseite und llms.txt erwähnen ihn …
 - Guide für den nächtlichen Sicherheitscheck (OSV-Scanner, gitleaks, Semgrep, 0.13): "Jede Nacht Abhängigkeiten und Geheimnisse in allen Repos prüfen, ohne Server".
-- Guide "Health Score": was die Zahl misst und wie man sie verbessert (0.13); keine Treffer in Ideen oder Site.
 - Guide "Mehrere Konten pro Host" (0.13: Agentur mit zwei Vercel-Teams); fehlt als Suchthema.
 - Guide "Fehlermuster-Hinweise" (0.13 "error-pattern hints"): welche Meldungen die App erkennt und was sie vorschlägt; gute Long-Tail-Seite pro Meldung.
-- Guide "Freeze-Zeiten aus einem ICS-Kalender importieren" (0.13); `deploy-freeze-friday` kennt den Import nicht.
 - Seite zur iPhone-App mit Live Activity, Shortcuts und Dynamic Type (0.12/0.13): Die Startseite hat nur ein Bild, kein Guide beschreibt Live Activity oder …
 - Guide Railway: Auto-Deploy / Watch Paths abschalten, per CLI deployen (Provider seit 0.12, `docs/providers/railway.md` vorhanden, in `site/guides/` nichts).
 - Guide Fly.io: Deploy nur von Hand statt `fly deploy` im Push-Workflow.
 - Guide Heroku: Automatic Deploys aus, Review Apps und Pipelines.
 - Guide Firebase Hosting / App Hosting: Rollout bei Push abschalten.
 - Guide GitHub Pages: Workflow nur per `workflow_dispatch`.
-- Drei kurze Guides für Koyeb, Northflank und Deno Deploy (eigene Provider, keine Anleitung).
 - Vercel-Guide um `github.autoJobCancelation` und `github.silent` in `vercel.json` ergänzen (nur `git.deploymentEnabled` ist abgedeckt, 0 Treffer in Ideen).
 - Guide "Welche Vercel-Build-Maschine kostet wie viel?" (Standard, Enhanced, Turbo); der Rechner nimmt einen Preis pro Build an, die Maschinenstufe fehlt.
 - Guide Vercel "On-Demand Concurrent Builds": wann sie sich lohnen und wann die Warteschlange billiger ist; ergänzt `vercel-build-minutes-and-build-queue`.
@@ -2725,10 +2715,8 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Blog "Performance-Guard: warum der Mac bei fünf Claude-Code-Sitzungen hängt und wie die Lastbremse es verhindert" (0.14, Alleinstellungsmerkmal, 0 Treffer in Ideen).
 - Blog "Cloud-Sessions im Blick: Claude Code in der Cloud ohne Browser-Tabs verwalten" (Unreleased-Feature als Ankündigung).
 - Blog "Netlify Build-Credits statt Minuten: was ein Preview-Build kostet" (Rechner und Guide sprechen nur Minuten).
-- Autodiscovery: nur `blog/index.html` und `de/blog/index.html` tragen `<link rel="alternate" type="application/atom+xml">`; Startseite, Guides-Übersicht und …
 - `site/blog/feed.xml:1-20`: Einträge haben nur `<summary>`, kein `<content type="html">`; Reader zeigen einen Satz und nichts vom Beitrag.
 - 17 Seiten haben Titel über 65 Zeichen (Spitze 70, u. a.
-- Acht Meta-Beschreibungen sind 166 bis 170 Zeichen lang (u. a.
 - Google zeigt seit 2023 FAQ-Rich-Results nur noch für Behörden und Gesundheitsseiten und hat HowTo-Rich-Results entfernt, die Site liefert aber 76 FAQPage- und 39 …
 - Guides haben kein Inhaltsverzeichnis und keine anklickbaren Überschriften-Anker, obwohl jede `h2` eine `id` trägt (z. B. `disable-vercel-auto-deploy`, 11 `h2`, 931 …
 - Die Guides enthalten außer dem 24-px-Logo kein Bild, keinen SVG-Ablauf und keinen Screenshot der Host-Oberfläche; Konkurrenzseiten haben Screenshots, die Bildersuche und …

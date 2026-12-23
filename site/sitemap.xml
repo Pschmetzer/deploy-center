@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url><loc>https://deploycenter.app/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://deploycenter.app/de/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://deploycenter.app/guides/</loc><lastmod>2026-12-18</lastmod></url>
@@ -27,9 +27,9 @@
   <url><loc>https://deploycenter.app/guides/roll-back-vercel-render-deployment/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/deploy-zurueckrollen-vercel-render/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/claude-code/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/vercel-build-cost-calculator/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://deploycenter.app/vercel-build-cost-calculator/</loc><lastmod>2026-12-18</lastmod><xhtml:link rel="alternate" hreflang="en" href="https://deploycenter.app/vercel-build-cost-calculator/"/><xhtml:link rel="alternate" hreflang="de" href="https://deploycenter.app/de/vercel-build-kosten-rechner/"/><xhtml:link rel="alternate" hreflang="x-default" href="https://deploycenter.app/vercel-build-cost-calculator/"/></url>
   <url><loc>https://deploycenter.app/shutdown-script-generator/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/de/vercel-build-kosten-rechner/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://deploycenter.app/de/vercel-build-kosten-rechner/</loc><lastmod>2026-12-18</lastmod><xhtml:link rel="alternate" hreflang="en" href="https://deploycenter.app/vercel-build-cost-calculator/"/><xhtml:link rel="alternate" hreflang="de" href="https://deploycenter.app/de/vercel-build-kosten-rechner/"/><xhtml:link rel="alternate" hreflang="x-default" href="https://deploycenter.app/vercel-build-cost-calculator/"/></url>
   <url><loc>https://deploycenter.app/de/abschalt-skript-generator/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/blog/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/blog/ai-coding-agents-build-bill/</loc><lastmod>2026-12-18</lastmod></url>
@@ -544,5 +544,11 @@
   <url><loc>https://deploycenter.app/de/docs/integrations/docker/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/agent-rules/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/gh-extension/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/test-logins/</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/video-editor/</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/integrations/backstage/</loc><lastmod>2026-12-20</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/test-logins/</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/video-editor/</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/backstage/</loc><lastmod>2026-12-20</lastmod></url>
   <!-- /docs -->
 </urlset>

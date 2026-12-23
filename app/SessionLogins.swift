@@ -54,7 +54,9 @@ enum SessionAccess {
 
     /// The sign-in state of a host, from cookie names and expiry dates alone: a hint, not proof (the site may have ended the session).
     /// connected | expiring (within 3 days) | expired (was connected before) | missing
-    static func state(host: String, cookies: [(name: String, domain: String, expires: Date?)], seenBefore: Bool, now: Date = Date()) -> String {
+    /// `inStorage`: the site was found signed in without a cookie (SessionLogins.inStorage).
+    static func state(host: String, cookies: [(name: String, domain: String, expires: Date?)], seenBefore: Bool, inStorage: Bool = false, now: Date = Date()) -> String {
+        if inStorage { return "connected" }
         let ends = cookies.filter { covers($0.domain, host) && looksLikeLogin($0.name) }.map { $0.expires ?? .distantFuture }
         guard let end = ends.max(), end > now else { return seenBefore ? "expired" : "missing" }
         return end.timeIntervalSince(now) > 3 * 86_400 ? "connected" : "expiring"
@@ -293,6 +295,16 @@ struct SessionAskForm: View {
     /// Automatic hosts where only the person gets further (AutoLogins.todo): not tried again by itself.
     @Published private(set) var stuck: [String: String] = [:]
     private var signingIn: [String: Task<String, Never>] = [:]
+    /// Hosts found signed in without a cookie, and when. Counts for a day, then the page is looked at again.
+    private var storageSeen: [String: Date] = [:]
+
+    func inStorage(_ host: String) -> Bool { storageSeen[host].map { $0 > Date().addingTimeInterval(-86_400) } ?? false }
+
+    private func lookInStorage(_ host: String, _ web: WKWebView) async -> Bool {
+        let yes = (try? await web.callAsyncJavaScript(AutoLogins.inStorage, arguments: [:], in: nil, contentWorld: .defaultClient)) as? Bool ?? false
+        storageSeen[host] = yes ? Date() : nil
+        return yes
+    }
 
     func revoke() { grants = [:] }
 
@@ -324,7 +336,7 @@ struct SessionAskForm: View {
         for e in entries {
             guard let id = e["id"] as? String, let (_, h) = SessionAccess.target(e["url"] as? String) else { continue }
             have[id] = hosts.contains(h)
-            state[id] = SessionAccess.state(host: h, cookies: cookies, seenBefore: seen.contains(h))
+            state[id] = SessionAccess.state(host: h, cookies: cookies, seenBefore: seen.contains(h), inStorage: inStorage(h))
         }
         return ["ok": true, "stored": have, "browser": state]
     }
@@ -356,7 +368,7 @@ struct SessionAskForm: View {
         }
         guard let url else { return nil }
         let front = browser.current
-        let t = browser.newTab(url)
+        let t = browser.newTab(url, script: AutoLogins.framesWhileHidden)
         if let front { browser.current = front }
         if t.web.frame.isEmpty { t.web.setFrameSize(NSSize(width: 1280, height: 840)) }   // a page without a size shows nothing
         tabs[host] = t.id
@@ -441,10 +453,13 @@ struct SessionAskForm: View {
         var pressed = ""
         while true {
             guard BrowserCredentials.matches(page: web.url, entry: host) else { return pressed == "password" ? "signed-in" : "host" }
-            let asks = await run(AutoLogins.submit, ["host": host, "go": false], in: web)["result"] as? String ?? "failed"
-            if asks == "none" { return pressed == "password" ? "signed-in" : "none" }
+            let look = await run(AutoLogins.submit, ["host": host, "go": false], in: web), asks = look["result"] as? String ?? "failed"
+            if asks == "none" {
+                let kept = await lookInStorage(host, web)
+                return kept || pressed == "password" ? "signed-in" : "none"
+            }
             guard asks == "password" || (asks == "user" && pressed.isEmpty) else { return asks == "user" ? "rejected" : asks }
-            if pressed == "password" { return "rejected" }
+            if pressed == "password" { return look["code"] as? Bool == true ? "code" : "rejected" }
             let filled = await BrowserLogins.fillAnswer(login, in: web, automatic: true)
             guard asks == "password" ? ["both", "password"].contains(filled) : filled == "user" else { return "failed" }
             let went = await run(AutoLogins.submit, ["host": host, "go": true], in: web)["result"] as? String ?? "failed"
@@ -469,7 +484,7 @@ struct SessionAskForm: View {
         await settle(t.web)
         guard BrowserCredentials.matches(page: t.web.url, entry: host) else { return "host" }
         let form = (try? await t.web.callAsyncJavaScript(SessionAccess.hasForm, arguments: [:], in: nil, contentWorld: .defaultClient)) as? Bool
-        guard form == true else { return "none" }
+        guard form == true else { _ = await lookInStorage(host, t.web); return "none" }
         return await BrowserLogins.fillAnswer(login, in: t.web)
     }
 
