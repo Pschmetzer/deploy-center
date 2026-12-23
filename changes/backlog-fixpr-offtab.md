@@ -1,0 +1,1 @@
+- „Wartende zuerst“ stellt Zeilen mit offenem Fix-PR in einen eigenen Block direkt nach den angehefteten. Bleibt die Suche leer, weil Treffer nur bei einer abgeschalteten Plattform liegen, sagt der Leerzustand das jetzt (Einstellungen → Plattformen).
