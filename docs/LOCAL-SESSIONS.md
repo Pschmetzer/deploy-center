@@ -194,7 +194,7 @@ itself: whatever sends "keep going" to idle sessions (for example a scheduled ta
 remembers the time (`lastRun`), so the interval set here holds whatever the task's own schedule is.
 
 **Wake stopped sessions.** `deploys desktop-sessions wake on|off|status` (also `deploys jobs wake on`, and the row
-"Wake stopped Claude sessions after the limit resets" among the background jobs in Settings) installs a job that runs
+"Leave a "weiter" for stopped Claude sessions after the limit resets (does not start them)" among the background jobs in Settings) installs a job that runs
 `deploys desktop-sessions wake run --yes` every 10 minutes; off until turned on. Each **stopped** session (below) gets
 one "weiter" through the session control inbox (`deploys control send`, the deploy-center plugin with
 `session_control` on hands it over at the session's next step). This does **not** start a stopped session: it has no

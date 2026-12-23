@@ -164,7 +164,8 @@ perfwarn_tick() {  # perfwarn_tick <status JSON>: from perf_tick_main, once a mi
   ! perfwarn_quiet "${q:-${DEPLOYS_CONTROL_QUIET:-}}" "$now" || return 0
   w="$(perfwarn_now "$1" "$now")" && [ -n "$w" ] || return 0
   st="$(jq -c 'if type == "object" then . else {} end' "$PERF_DIR/warn.json" 2>/dev/null)" || st=""
-  c="$(perfwarn_choose "$w" "${st:-{\}}" "$conf" "$now")" || return 0
+  [ -n "$st" ] || st="{}"
+  c="$(perfwarn_choose "$w" "$st" "$conf" "$now")" || return 0
   ( umask 077; jq -c .state <<<"$c" > "$PERF_DIR/warn.json.$$" ) && mv -f "$PERF_DIR/warn.json.$$" "$PERF_DIR/warn.json"
   ! { declare -F disk_de >/dev/null && disk_de; } || lang=de
   if [ "$(jq '.tell | length' <<<"$c")" -gt 0 ]; then

@@ -563,7 +563,7 @@ runs:
         st="${STATES:-}"; printf '%s' "$st" | jq -e 'type == "object"' >/dev/null 2>&1 || st='{}'
         events="$(jq -c --argjson st "$st" --arg c "${COMMIT:-}" --arg by "${ACTOR:-}" '
           [ .[] | select(.action == "started" or .action == "failed") | select((.name | type) == "string") ][0:20][]
-          | ($st[.name] // $st["\(.platform):\(.name)"] // "") as $s
+          | ($st["\(.platform):\(.name)"] // $st[.name] // "") as $s
           | {project: .name,
              status: (if .action == "failed" or $s == "failed" then "failed" elif $s == "ready" then "live" else "building" end)}
             + (if ((.platform // "") | test("^[a-z0-9]{1,30}$")) then {platform} else {} end)

@@ -45,6 +45,7 @@ shows what it loaded. More in [docs/CLAUDE-CODE.md](../../docs/CLAUDE-CODE.md).
 | Command | `/deploy-center:deploys-fix <project>` | Reads the build log and fixes the cause in the current repository. Never deploys. |
 | Command | `/deploy-center:deploys-ship <project>` | Shows what would go live and the open points of your `deploys checklist`, asks "Deploy … now? (yes/no)", and deploys only on yes. |
 | Command | `/deploy-center:deploys-incident <project>` | A live site errors or is down, read-only: who is on call, whether a deploy went live just before, the first runtime error, earlier outages, and one way out (roll back, fix forward, wait). Changes nothing. |
+| Command | `/deploy-center:deploys-cost` | What the builds cost so far this month, where the month ends and what the next deploy would cost, as estimates (`deploys forecast`, `deploys plan`). Read-only. |
 | Command | `/deploy-center:deploys-weekly` | The last 7 days, read-only: what went live with its pull requests, failures, flaky and slow builds, what waits, the month's cost, and one or two things worth fixing. |
 | Command | `/deploy-center:deploys-sites [project]` | The production sites, read-only: the fifteen site checks in one run (`deploys site-check`), and the few problems worth fixing first, each with its fix in one line. Changes nothing. |
 | Command | `/deploy-center:deploys-repos` | The GitHub repositories, read-only: security alerts, scanning, branch protection, Actions, runtimes, hygiene and bot pull requests in one run (`deploys repo-check`), and the gaps worth closing first. Changes nothing. |
@@ -220,7 +221,7 @@ integrations/claude-code/
 ├── .claude-plugin/plugin.json         the manifest (name, version, the options push_reminder, session_hint, state_hint, deploy_gate, failure_hint, session_control)
 ├── .claude-plugin/icon.png
 ├── skills/deploy-center/SKILL.md      the skill Claude loads by itself
-├── skills/deploys-*/SKILL.md          the commands (waiting, status, precheck, diagnose, fix, ship, notes, rollback, sessions, incident, weekly, sites, repos, worklog)
+├── skills/deploys-*/SKILL.md          the commands (waiting, status, precheck, diagnose, fix, ship, notes, rollback, sessions, incident, weekly, sites, repos, worklog, cost)
 ├── agents/ship-reviewer.md            the read-only review subagent
 ├── agents/session-watch.md            the subagent that looks for stuck sessions
 ├── agents/build-doctor.md             the subagent that diagnoses failing builds
