@@ -34,11 +34,11 @@ enum SessionAccess {
     }
 
     /// What a session calls itself, safe to show: one short line without control or direction characters.
-    static func name(_ text: String?) -> String {
+    static func name(_ text: String?, empty: String? = nil) -> String {
         let bad = CharacterSet.controlCharacters.union(.illegalCharacters).union(.newlines)
         let t = String(String.UnicodeScalarView((text ?? "").unicodeScalars.filter { !bad.contains($0) && $0.properties.generalCategory != .format }))
             .trimmingCharacters(in: .whitespaces)
-        return t.isEmpty ? L("no name given", "kein Name angegeben") : String(t.prefix(60))
+        return t.isEmpty ? empty ?? L("no name given", "kein Name angegeben") : String(t.prefix(60))
     }
 
     private static let sensitive = try! NSRegularExpression(pattern:
@@ -167,6 +167,8 @@ struct SessionAsk: Identifiable {
     let host: String
     let session: String
     var logins: [SavedLogin] = []
+    /// The account kept for this service (`deploys logins account`), so the person sees which one is meant.
+    var account = ""
 }
 
 /// One question at a time in a small window. No default key: a Return typed elsewhere must not approve anything.
@@ -182,20 +184,42 @@ struct SessionAsk: Identifiable {
             waiting[a.id] = c
             queue.append(a)
             if window == nil {
+                NotifyRouter.shared.onAsk = { [weak self] in self?.front() }
                 let w = NSWindow(contentViewController: NSHostingController(rootView: SessionAskView()))
-                w.styleMask = [.titled]; w.title = "Deploy Center"; w.level = .floating; w.isReleasedWhenClosed = false
-                w.center()
+                w.styleMask = [.titled]; w.title = "Deploy Center"; w.level = .statusBar; w.isReleasedWhenClosed = false
+                // On whatever desktop the person is, over a full-screen app too, and not gone with "Hide".
+                w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]; w.canHide = false
                 window = w
             }
-            window?.orderFrontRegardless()
+            front()
             NSApp.requestUserAttention(.criticalRequest)
+            remind(a)
+        }
+    }
+
+    /// In the middle of the screen the mouse is on. The window does not take the keyboard from the app the person types in.
+    func front() {
+        guard let w = window else { return }
+        if let s = (NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main)?.visibleFrame {
+            w.setFrameOrigin(NSPoint(x: s.midX - w.frame.width / 2, y: s.midY - w.frame.height / 2))
+        }
+        w.orderFrontRegardless()
+    }
+
+    /// A notification now and once a minute until it is answered or times out.
+    private func remind(_ a: SessionAsk) {
+        Task {
+            while waiting[a.id] != nil {
+                Notify.sessionAsk(L("A Claude session waits for you", "Eine Claude-Session wartet auf dich"), a.host + (a.account.isEmpty ? "" : " · " + Demo.mask(a.account)))
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+            }
         }
     }
 
     func answer(_ id: UUID, _ a: SessionAsk.Answer) {
         guard let c = waiting.removeValue(forKey: id) else { return }
         queue.removeAll { $0.id == id }
-        if queue.isEmpty { window?.close(); window = nil }
+        if queue.isEmpty { window?.close(); window = nil; Notify.remove(NotifyRouter.askCategory) }
         c.resume(returning: a)
     }
 }
@@ -241,8 +265,10 @@ struct SessionAskForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.headline)
+            Label(title, systemImage: "person.badge.key.fill").font(.title2.bold()).foregroundStyle(Color.accentColor)
+                .fixedSize(horizontal: false, vertical: true)
             Text(verbatim: ask.host).font(.title3.monospaced()).textSelection(.enabled)
+            if !ask.account.isEmpty { Text(L("Account: ", "Konto: ") + Demo.mask(ask.account)).font(.body.bold()).textSelection(.enabled) }
             Text(L("Session (its own words, not checked): ", "Session (eigene Angabe, nicht geprüft): ") + ask.session).font(.callout)
             Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if ask.logins.count > 1 {
@@ -266,7 +292,8 @@ struct SessionAskForm: View {
         }
         .padding(16).frame(width: 440)
         .onAppear {
-            login = ask.logins.first
+            login = ask.logins.first { $0.user == ask.account } ?? ask.logins.first
+            if isStore, ask.account.contains("@") { user = ask.account }
             // Proposed only to someone who uses the automatic sign-in, and never for a bank or a mailbox.
             automatic = isStore && !AutoLogins.isDelicate(ask.host) && !BrowserLogins.store.automatic().isEmpty
         }
@@ -315,7 +342,8 @@ struct SessionAskForm: View {
         guard let (url, host) = SessionAccess.target(req["url"] as? String) else { return Self.result("refused") }
         let session = SessionAccess.name(req["session"] as? String), answer: [String: Any]
         switch cmd {
-        case "login-request": answer = Self.result(await request(url, host, session, proposed: req["proposed"] as? Bool ?? false))
+        case "login-request": answer = Self.result(await request(url, host, session, proposed: req["proposed"] as? Bool ?? false,
+                                                                  account: SessionAccess.name(req["account"] as? String, empty: "")))
         case "login-page": answer = await page(url, host, session, reload: req["reload"] as? Bool ?? false)
         case "login-click": answer = Self.result(await click(req["text"] as? String ?? "", host, session))
         case "login-type": answer = Self.result(await type(req["text"] as? String ?? "", into: req["field"] as? String ?? "", host, session))
@@ -396,11 +424,11 @@ struct SessionAskForm: View {
 
     static func isAutomatic(_ host: String) -> Bool { BrowserLogins.store.automatic().contains { $0.host == host } }
 
-    private func request(_ url: URL, _ host: String, _ session: String, proposed: Bool) async -> String {
+    private func request(_ url: URL, _ host: String, _ session: String, proposed: Bool, account: String) async -> String {
         if Self.isAutomatic(host), stuck[host] == nil { return await automatic(url, host) }
         let logins = BrowserLogins.store.list().filter { $0.host == host }
         guard let first = logins.first else {
-            switch await SessionAsks.shared.ask(SessionAsk(kind: .store(proposed: proposed), host: host, session: session)) {
+            switch await SessionAsks.shared.ask(SessionAsk(kind: .store(proposed: proposed), host: host, session: session, account: account)) {
             case .yes(let new):
                 stuck[host] = nil
                 if Self.isAutomatic(host) { return await automatic(url, host) }
@@ -410,7 +438,7 @@ struct SessionAskForm: View {
             case .timeout: return "no-login"
             }
         }
-        switch await SessionAsks.shared.ask(SessionAsk(kind: .signIn, host: host, session: session, logins: logins)) {
+        switch await SessionAsks.shared.ask(SessionAsk(kind: .signIn, host: host, session: session, logins: logins, account: account)) {
         case .yes(let chosen):
             return Self.filled(await fill(chosen ?? first, url, host))
         case .no: return "denied"

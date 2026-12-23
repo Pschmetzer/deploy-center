@@ -122,7 +122,7 @@ logins_propose() {  # <host> <url> <session> <discarded true|false>: a site a se
 }
 
 logins_session() {  # <request|page|click|type> <json 0|1> <session name> <id> [args…]: one request to the app
-  local sub="$1" js="$2" who="$3" id="${4:-}" path="" field="" text="" url="" host="" new=false re req u="Usage: deploys logins request <id>|https://… [/path] | page <id> [/path] | click <id> <text> | type <id> <field> <text>"
+  local sub="$1" js="$2" who="$3" id="${4:-}" acc="" path="" field="" text="" url="" host="" new=false re req u="Usage: deploys logins request <id>|https://… [/path] | page <id> [/path] | click <id> <text> | type <id> <field> <text>"
   [ "$#" -ge 4 ] && [ -n "$id" ] || die_usage "$u"
   shift 4
   case "$sub" in
@@ -148,8 +148,9 @@ logins_session() {  # <request|page|click|type> <json 0|1> <session name> <id> [
   [ -n "$url" ] || die "No login entry '$id'. See: deploys logins list"
   [ -z "$path" ] || url="$(sed 's|^\([a-z]*://[^/?#]*\).*|\1|' <<<"$url")$path"
   [ -n "$who" ] || who="$(basename "$PWD")"
-  req="$(jq -nc --arg c "login-$sub" --arg u "$url" --arg s "$who" --arg t "$text" --arg f "$field" --argjson r "$([ -n "$path" ] && echo true || echo false)" --argjson p "$new" \
-    '{cmd: $c, url: $u, session: $s, text: $t, field: $f, reload: $r, proposed: $p}')"
+  acc="$(logins_entries | jq -r --arg i "$id" '[.[] | select(.id == $i) | .role // ""][0] // ""')"
+  req="$(jq -nc --arg a "$acc" --arg c "login-$sub" --arg u "$url" --arg s "$who" --arg t "$text" --arg f "$field" --argjson r "$([ -n "$path" ] && echo true || echo false)" --argjson p "$new" \
+    '{cmd: $c, url: $u, session: $s, text: $t, field: $f, reload: $r, proposed: $p, account: $a}')"
   # The person has five minutes for each question; click may ask two.
   xclaude_ask 720 "$req" || return 1
   if [ "$new" = true ]; then
