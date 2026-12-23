@@ -119,6 +119,11 @@ enum HubText {
         return refusedAt.map { now - $0 < 1800 } ?? false
     }
 
+    /// The account did not take the session, so another one may. After anything else (a timeout) it could already run.
+    static func refused(_ output: String) -> Bool {
+        output.range(of: "not trusted|not logged in|/login|token has been revoked|limit reached|hit your .*limit", options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
     static func load(running: Int?, limit: Int?) -> String {
         guard let running else { return L("running: not counted", "laufend: nicht gezählt") }
         return limit.map { L("\(running) of about \($0) running", "\(running) von etwa \($0) laufen") } ?? L("\(running) running", "\(running) laufen")
@@ -266,10 +271,15 @@ enum HubText {
             note = L("The cloud session starts in Terminal, account \(Demo.mask(d.account)).", "Die Cloud-Sitzung startet im Terminal, Konto \(Demo.mask(d.account)).")
             return true
         }
-        let r = await Self.claude(d.arguments, account: d.account, cwd: d.folder)
-        guard r.ok else { note = Demo.mask(d.account) + ": " + Self.failure(r.data); return false }
-        await refreshLocal()
-        return true
+        for a in accounts {
+            d.account = a
+            let r = await Self.claude(d.arguments, account: a, cwd: d.folder)
+            if r.ok { note = nil; await refreshLocal(); return true }
+            // The reason of the first account stays: it is the best one, and the one to repair.
+            if note == nil { note = Demo.mask(a) + ": " + Self.failure(r.data) }
+            guard HubText.refused(String(decoding: r.data, as: UTF8.self)) else { return false }
+        }
+        return false
     }
 
     /// To a background session that rests: stopped first, since `--resume` of a running one makes a copy. Any other gets
@@ -408,7 +418,7 @@ struct SessionsHubView: View {
                 }
             }
             .searchable(text: $search, placement: .sidebar, prompt: L("Search", "Suchen"))
-            .frame(minWidth: 260)
+            .navigationSplitViewColumnWidth(min: 240, ideal: 270)
             .overlay { if !hub.loaded { ProgressView() } }
         } detail: {
             if case .session(let id)? = pick {
@@ -605,22 +615,27 @@ struct HubComposer: View {
             Spacer()
             Text(L("What should be done?", "Was soll erledigt werden?")).font(.title2)
             HubInput(text: $draft.text, prompt: L("Describe the task", "Beschreibe die Aufgabe")) { start() }
-            HStack(spacing: 10) {
-                Menu {
-                    ForEach(folders, id: \.self) { f in Button(Demo.mask(URL(fileURLWithPath: f).lastPathComponent)) { folder = f }.help(Demo.mask(f)) }
-                    Divider()
-                    Button(L("Choose …", "Wählen …")) { choose() }
-                } label: {
-                    Label(folder.isEmpty ? L("Folder", "Ordner") : Demo.mask(URL(fileURLWithPath: folder).lastPathComponent), systemImage: "folder")
+            // Two rows: in one they were wider than the window and cut off both sides.
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 10) {
+                    Menu {
+                        ForEach(folders, id: \.self) { f in Button(Demo.mask(URL(fileURLWithPath: f).lastPathComponent)) { folder = f }.help(Demo.mask(f)) }
+                        Divider()
+                        Button(L("Choose …", "Wählen …")) { choose() }
+                    } label: {
+                        Label(folder.isEmpty ? L("Folder", "Ordner") : Demo.mask(URL(fileURLWithPath: folder).lastPathComponent), systemImage: "folder")
+                    }
+                    Picker(L("Place", "Ort"), selection: $place) {
+                        ForEach(HubDraft.Place.allCases, id: \.rawValue) { Text(HubText.place($0)).tag($0.rawValue) }
+                    }
+                    Picker(L("Account", "Konto"), selection: $account) { Text(L("Automatic", "Automatisch")).tag(""); ForEach(hub.profiles, id: \.self) { Text(Demo.mask($0)).tag($0) } }
                 }
-                Picker(L("Place", "Ort"), selection: $place) {
-                    ForEach(HubDraft.Place.allCases, id: \.rawValue) { Text(HubText.place($0)).tag($0.rawValue) }
-                }
-                Picker(L("Account", "Konto"), selection: $account) { Text(L("Automatic", "Automatisch")).tag(""); ForEach(hub.profiles, id: \.self) { Text(Demo.mask($0)).tag($0) } }
                 if place != HubDraft.Place.cloud.rawValue {
-                    Picker(L("Model", "Modell"), selection: $model) { ForEach(HubDraft.models, id: \.self) { Text(HubText.model($0)).tag($0) } }
-                    Picker(L("Effort", "Aufwand"), selection: $effort) { ForEach(HubDraft.efforts, id: \.self) { Text(HubText.effort($0)).tag($0) } }
-                    Picker(L("Permissions", "Rechte"), selection: $mode) { ForEach(HubDraft.modes, id: \.self) { Text(HubText.mode($0)).tag($0) } }
+                    HStack(spacing: 10) {
+                        Picker(L("Model", "Modell"), selection: $model) { ForEach(HubDraft.models, id: \.self) { Text(HubText.model($0)).tag($0) } }
+                        Picker(L("Effort", "Aufwand"), selection: $effort) { ForEach(HubDraft.efforts, id: \.self) { Text(HubText.effort($0)).tag($0) } }
+                        Picker(L("Permissions", "Rechte"), selection: $mode) { ForEach(HubDraft.modes, id: \.self) { Text(HubText.mode($0)).tag($0) } }
+                    }
                 }
             }
             .labelsHidden().pickerStyle(.menu).fixedSize().controlSize(.small)

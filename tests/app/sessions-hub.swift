@@ -28,5 +28,7 @@ import Foundation
     expect("hub full by count", HubText.full(running: 5, limit: 5, refusedAt: nil, now: 9), true)
     expect("hub free again by count", HubText.full(running: 3, limit: 5, refusedAt: 8, now: 9), false)
     expect("hub full after a refusal", HubText.full(running: nil, limit: nil, refusedAt: 100, now: 200), true)
+    expect("hub next account, folder not trusted", HubText.refused("Workspace not trusted. Run `claude` once"), true)
+    expect("hub no next account after a timeout", HubText.refused("Error: timed out"), false)
     expect("hub refusal is old", HubText.full(running: nil, limit: nil, refusedAt: 100, now: 3000), false)
 }
