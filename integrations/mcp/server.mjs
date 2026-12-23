@@ -1187,12 +1187,13 @@ const tools = [
     description:
       "The preview addresses of every project in one list (deploys preview-links --json): the newest ready preview of each project, or with `pr` or `branch` the previews of " +
       "that pull request or branch across every project. `all` lists every preview a host keeps, not only the newest. Read-only. " +
-      "Returns [{project, platform, pr, branch, url, phase, at}], newest first.",
+      "A pull request number is per repo: give `repo` when the projects have several. Returns [{project, platform, repo, pr, branch, url, phase, at}], newest first.",
     inputSchema: {
       type: "object",
       properties: {
         pr: { type: "integer", minimum: 1, maximum: 9999999, description: "Only the previews of this pull request." },
         branch: { type: "string", pattern: "^[A-Za-z0-9._/][A-Za-z0-9._/-]{0,199}$", description: "Only the previews of this branch." },
+        repo: { type: "string", pattern: "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$", description: "Only the projects of this repo (owner/name)." },
         all: { type: "boolean", description: "Every preview each host keeps, not only the newest." },
       },
       additionalProperties: false,
@@ -1206,6 +1207,10 @@ const tools = [
       if (a.branch !== undefined && a.branch !== null) {
         if (typeof a.branch !== "string" || !/^[A-Za-z0-9._/][A-Za-z0-9._/-]{0,199}$/.test(a.branch)) throw new ToolError("branch must be a branch name (letters, digits, . _ / -).");
         args.push("--branch", a.branch);
+      }
+      if (a.repo !== undefined && a.repo !== null) {
+        if (typeof a.repo !== "string" || !/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(a.repo)) throw new ToolError("repo must be owner/name.");
+        args.push("--repo", a.repo);
       }
       if (a.all === true) args.push("--all");
       return jsonListOf([...args, "--json"]);
