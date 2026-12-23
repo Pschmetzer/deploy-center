@@ -257,10 +257,11 @@ dispatch_local() {
   [ -n "$cmd" ] && [ "${DEPLOYS_TESTING:-}" = 1 ] || cmd="$(declare -F sc_claude_bin >/dev/null && sc_claude_bin)"
   [ -n "$cmd" ] || cmd="$(command -v claude 2>/dev/null)"
   if [ -z "$cmd" ]; then DISPATCH_WHY="the Claude Code CLI is not installed"; git -C "$d" worktree remove --force "$wt" >/dev/null 2>&1; jq -c --arg w "$DISPATCH_WHY" '.lastWhy = $w' <<<"$st"; return 0; fi
-  # Its own process group, detached; the CLI's own login (never an API key from this shell).
+  # Its own session (setsid): launchd ends the process group of the agent with the run, and ended every session seconds after its start.
+  # The CLI's own login (never an API key from this shell).
   local tools=() t
   while IFS= read -r t; do [ -z "$t" ] || tools+=("$t"); done < <(dispatch_conf | jq -r '.localTools[]')
-  ( cd "$wt" && umask 077 && exec env -u ANTHROPIC_API_KEY nohup "$cmd" -p "$prompt" --model "$(dispatch_conf | jq -r .model)" \
+  ( cd "$wt" && umask 077 && exec perl -MPOSIX -e 'POSIX::setsid(); exec { $ARGV[0] } @ARGV; exit 127' env -u ANTHROPIC_API_KEY nohup "$cmd" -p "$prompt" --model "$(dispatch_conf | jq -r .model)" \
       --permission-mode acceptEdits --allowedTools ${tools[@]+"${tools[@]}"} --output-format json </dev/null >"$log" 2>&1 ) </dev/null >/dev/null 2>&1 &
   pid=$!
   DISPATCH_OK=1
