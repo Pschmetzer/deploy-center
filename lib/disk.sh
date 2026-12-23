@@ -203,6 +203,12 @@ disk_measure_one() {  # disk_measure_one <id> <seconds> <dir>
 }
 
 # Measures every category at once; writes and prints the report.
+# The "time" of a cached JSON file; 0 when it is missing, empty or broken (then it is measured again).
+disk_json_time() {  # disk_json_time <file>
+  local t; t="$(jq -r '.time // 0 | floor' "$1" 2>/dev/null)" || t=0
+  case "$t" in ''|*[!0-9]*) t=0 ;; esac
+  echo "$t"
+}
 # A process and everything it started (du runs a level below the job).
 # lib/locking.sh has the faster version (one reading of the process table); this is for a lib sourced alone.
 declare -F proc_descendants >/dev/null || proc_descendants() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do proc_descendants "$c"; echo "$c"; done; }
@@ -641,7 +647,7 @@ disk_tick() {
     disk_detach "$DISK_DIR/free.log" disk free --yes --auto
     return 0
   fi
-  if [ $(( now - $(jq -r '.time // 0' "$DISK_DIR/report.json" 2>/dev/null || echo 0) )) -ge 86400 ]; then
+  if [ $(( now - $(disk_json_time "$DISK_DIR/report.json") )) -ge 86400 ]; then
     DEPLOYS_DISK_TIMEOUT="${DEPLOYS_DISK_TICK_TIMEOUT:-2400}" disk_detach /dev/null disk --refresh
     return 0
   fi
@@ -659,7 +665,7 @@ disk_map_due() {
   [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && return 1
   lvl="$(jq -r '.level // ""' "${PERF_DIR:-$DISK_DIR/../perf}/status.json" 2>/dev/null)"
   [ "$lvl" != red ] || return 1
-  [ $(( $(disk_now) - $(jq -r '.time // 0' "$DISK_DIR/map.json" 2>/dev/null || echo 0) )) -ge 86400 ]
+  [ $(( $(disk_now) - $(disk_json_time "$DISK_DIR/map.json") )) -ge 86400 ]
 }
 # At the lowest priority: background QoS on macOS (CPU and disk throttled), else nice 19.
 disk_map_bg() {
@@ -745,7 +751,7 @@ disk_clear_main() {
   local n=""
   case "$id" in
     docker|caches|pip|bun|trash)   # only the chosen one is measured, unless a fresh report has it
-      if [ -f "$DISK_DIR/report.json" ] && [ $(( $(disk_now) - $(jq -r '.time // 0 | floor' "$DISK_DIR/report.json" 2>/dev/null || echo 0) )) -lt 21600 ] 2>/dev/null; then rep="$(cat "$DISK_DIR/report.json")"
+      if [ -f "$DISK_DIR/report.json" ] && [ $(( $(disk_now) - $(disk_json_time "$DISK_DIR/report.json") )) -lt 21600 ] 2>/dev/null; then rep="$(cat "$DISK_DIR/report.json")"
       else
         local one; one="$(mktemp -d)"; (disk_measure_one "$id" "${DEPLOYS_DISK_TIMEOUT:-120}" "$one") >/dev/null 2>&1 || true
         rep="$(jq -sc '{categories:.}' "$one/$id.json" 2>/dev/null || echo '{"categories":[]}')"; rm -rf "$one"
