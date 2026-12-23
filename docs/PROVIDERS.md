@@ -255,7 +255,7 @@ Not every platform lets an API start a build from a commit. The providers for su
 | `heroku` | a restart of the dynos (a deploy id is a release id; `status` also looks at the dynos) | `--sha`, `--preview`, `--no-cache`, `off`, `cancel` |
 | `firebase` | releasing the newest finished version that is newer than the live one and was live before | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `logs` |
 | `koyeb` | a redeploy of the service with its current definition | `--sha`, `--preview`, `--no-cache`, `off`, `rollback` (`cancel` stops a deployment that is still being made; `logs` reads the build log, `--runtime` the service log) |
-| `northflank` | a build of the service's branch (or `--sha`); an image-only service has no build | `--preview`, `--no-cache`, `off`, `cancel`, `rollback`, `logs` |
+| `northflank` | a build of the service's branch (or `--sha`); an image-only service has no build | `--preview`, `--no-cache`, `off`, `rollback` (`cancel` aborts a build that is still running; `logs` reads the build log) |
 | `deno` | a redeploy of the newest deployment of the production branch as production | `--sha`, `--preview`, `--no-cache`, `off`, `cancel` (`rollback` promotes the earlier successful deployment of the production branch; `logs` reads the build log) |
 | `ghpages` | a `workflow_dispatch` of the site's workflow on its branch | `--sha`, `--preview`, `--no-cache`, `off`, `rollback`, `logs` |
 
