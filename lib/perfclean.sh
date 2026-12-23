@@ -302,6 +302,7 @@ perf_tick_main() {
   ! declare -F perfuse_tick >/dev/null || perfuse_tick "$snap" || true   # lib/x-perf-usage.sh: CPU time per session, check runs, causes
   ! declare -F perfwarn_tick >/dev/null || perfwarn_tick "$snap" || true   # lib/x-perf-warn.sh: what is about to go wrong
   [ ! -f "$(perf_relief_file)" ] || perf_relief_resume >/dev/null || true
+  ! declare -F perfbench_tick >/dev/null || perfbench_tick "$snap" || true   # monthly, only when switched on; before the upkeep, which runs throttled
   # The upkeep takes minutes on a busy Mac. As the agent it is a run of its own, so the next reading is not late.
   if [ "${DEPLOYS_LOG_ROTATE:-}" = 1 ] && [ -n "${SELF:-}" ] && declare -F disk_run_limited >/dev/null; then
     if ! job_locked "$CONFIG_DIR/locks/agent-perf-upkeep"; then disk_run_limited --own --detach perf tick --upkeep </dev/null > "$PERF_DIR/upkeep.log" 2>&1 & fi
@@ -360,7 +361,6 @@ perf_upkeep() {
   ! declare -F perfstacks_tick >/dev/null || perfstacks_tick "$snap" || true   # lib/x-perf-stacks.sh: memory per Docker stack
   ! declare -F perfbat_tick >/dev/null || perfbat_tick "$snap" || true   # lib/x-perf-bench.sh: battery once a week
   ! declare -F perfsense_tick >/dev/null || perfsense_tick "$snap" || true   # lib/x-perf-sense.sh: sizes once a day
-  ! declare -F perfbench_tick >/dev/null || perfbench_tick "$snap" || true   # monthly, only when switched on
   return 0
 }
 

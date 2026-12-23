@@ -137,6 +137,7 @@ perfbench_tick() {
   [ $((now - $(perf_stamp bench.stamp))) -ge 86400 ] || return 0
   [ "$(perfbench_lines | jq --argjson n "$now" '(.[-1].t // 0) < $n - 30 * 86400')" = true ] || return 0
   tail -n 10 "$PERF_DIR/history.jsonl" 2>/dev/null | jq -se --argjson n "$now" 'length == 10 and all(.[]; .t > $n - 780 and .lvl == "green" and .lpc < 0.3 and .ac != 0)' >/dev/null 2>&1 || return 0
+  ! job_locked "$CONFIG_DIR/locks/agent-perf-upkeep" || return 0   # the upkeep beside it would cost points; the next minute tries again
   echo "$now" > "$PERF_DIR/bench.stamp"
   if perfbench_once monthly "" >/dev/null 2>&1; then perf_log "bench: monthly run"; else perf_log "bench: the monthly run was not possible"; fi
 }

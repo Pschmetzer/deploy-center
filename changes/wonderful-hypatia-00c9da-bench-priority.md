@@ -1,0 +1,1 @@
+- The monthly `deploys perf bench` runs at normal priority. In the throttled upkeep of the perf agent its score would have been too low.
