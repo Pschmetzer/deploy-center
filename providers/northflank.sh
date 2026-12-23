@@ -19,11 +19,11 @@ NORTHFLANK_API="${NORTHFLANK_API:-https://api.northflank.com/v1}"
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
 case "$NORTHFLANK_API" in https://*) ;; *) echo "Northflank: NORTHFLANK_API must be an https:// address; it is not used" >&2; NORTHFLANK_API="https://refused.invalid" ;; esac
 
-_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
+_sl="${BASH_SOURCE[0]%/*}/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
 [ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # shellcheck source=../lib/http.sh
-declare -F http_call >/dev/null || { _nf_h="$(dirname "${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "$_nf_h" ] || . "$_nf_h"; unset _nf_h; }
+declare -F http_call >/dev/null || { _nf_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_nf_h" ] || . "$_nf_h"; unset _nf_h; }
 
 northflank_key() {
   local k=""

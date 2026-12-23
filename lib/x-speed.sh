@@ -33,7 +33,7 @@ SPEED_LABEL="app.deploycenter.speed"
 speed_file() { echo "$CONFIG_DIR/speed.json"; }
 speed_state_file() { echo "$CONFIG_DIR/speed-state.json"; }
 # shellcheck source=lib/speedfocus.sh
-. "$(dirname "${BASH_SOURCE[0]}")/speedfocus.sh"
+. "${BASH_SOURCE[0]%/*}/speedfocus.sh"
 speed_now() { if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_NOW:-}" ]; then echo "$DEPLOYS_NOW"; else date +%s; fi; }
 # The speed journal: one JSON line per event in speed-journal/<day>.jsonl (config folder), for the app's live panel and
 # `deploys speed log`. Kept 14 days. Short single-line appends, so parallel workers do not interleave.

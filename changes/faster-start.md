@@ -1,0 +1,1 @@
+- Every `deploys` command starts in less than half the time (0.7 to 0.3 seconds on the test machine), `deploys more` takes 0.35 instead of 1.6 seconds, and the first tab completion for zsh, bash or fish after an update is made in under 1 second instead of 3 to 6.

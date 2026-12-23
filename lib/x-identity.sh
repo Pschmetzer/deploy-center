@@ -34,8 +34,10 @@ IDENTITY_VALIDATE='
 '
 _mark='  # people: identities, roles, phoneUsers, breakGlassTeams, requireSignedCommits, allowedWebhookHosts (lib/x-identity.sh)'
 # Cut and join: bash 3.2 keeps the quotes of a quoted ${v/a/b} replacement as text.
-case "${TEAM_VALIDATE:-}" in *"$_mark"*) TEAM_VALIDATE="${TEAM_VALIDATE%%"$_mark"*}$IDENTITY_VALIDATE${TEAM_VALIDATE#*"$_mark"}" ;; esac
-unset _mark
+case "${TEAM_VALIDATE:-}" in *"$_mark"*)
+  # What follows is cut by length: ${v#*"$mark"} tries every start in the 13,000 characters again (180 ms at each start of deploys).
+  _p="${TEAM_VALIDATE%%"$_mark"*}"; TEAM_VALIDATE="$_p$IDENTITY_VALIDATE${TEAM_VALIDATE:$((${#_p} + ${#_mark}))}" ;; esac
+unset _mark _p
 
 # The role from a login and its teams ($login, $teams: a list or null when not readable). Shared by the tests.
 IDENTITY_ROLE_JQ='

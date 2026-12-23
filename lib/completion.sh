@@ -217,10 +217,12 @@ perf:--since --days --today --csv --summary --day --out --lang --stop-finished -
 --sort:age commits name
 --format:markdown text json csv md tsv table slack html plain tmux zsh starship
 --lang:en de"
+    # The list of functions is asked for once: thousands of lines, and asking per provider took three of four seconds.
+    local fns; fns="$(declare -F | grep _cli_ || true)"
     verbs_of() {
       local v="list deploy rollback status cancel autodeploy-off json" x
-      for x in $(declare -F | sed -n "s/^declare -f ${1}_cli_//p" | tr '_' '-'); do [[ " $v " == *" $x "* ]] || v="$v $x"; done
-      grep -q '"keychain":"' <<<"$("${1}_meta")" && v="$v set-key"
+      for x in ${fns//declare -f /}; do case "$x" in "${1}_cli_"*) x="${x#"${1}_cli_"}"; x="${x//_/-}"; [[ " $v " == *" $x "* ]] || v="$v $x" ;; esac; done
+      case "$("${1}_meta")" in *'"keychain":"'*) v="$v set-key" ;; esac
       echo "$v"
     }
     # Where the command word is: after the global options (--json, --quiet, --debug, --no-color, --color=…), so
@@ -300,12 +302,13 @@ BASH
         while IFS=: read -r _c _w; do
           [ -n "$_w" ] && echo "complete -c deploys -n '__fish_seen_subcommand_from $_c' -a '$_w'"
         done <<< "$subs_table"
+          _nl=$'\n'
           _rflags=" --days --limit --sort --format --platform --lang --timeout --interval --min-age --path --expect --sha --ref --to --id --out --root --top --max --since --between --only --exclude --name --when --tries --every --need --max-time --match --header --url --zones --at --date --hours --repo --status --grep --runtime --tz --threshold --question --within --min --weekdays --min-free --idle-hours "
         while IFS=: read -r _c _w; do
           [ -n "$_w" ] && for _f in $_w; do
             # A flag that takes a value is -r (the value is required): fish then offers the value, not the next word.
             _r=""; case "$_rflags" in *" $_f "*) _r=" -r" ;; esac
-            _v=""; _line="$(grep -F -- "$_f:" <<<"$vals_table" | head -1)"; [ -z "$_line" ] || _v=" -a '${_line#*:}'"
+            _v=""; case "$_nl$vals_table" in *"$_nl$_f:"*) _line="$_nl$vals_table"; _line="${_line#*"$_nl$_f:"}"; _v=" -a '${_line%%"$_nl"*}'" ;; esac
             echo "complete -c deploys -n '__fish_seen_subcommand_from $_c' -l ${_f#--}$_r$_v"
           done
         done <<< "$flags_table"
