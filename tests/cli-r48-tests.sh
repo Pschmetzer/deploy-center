@@ -35,4 +35,13 @@ has "site-check: a check without an answer is named, with its error" "$out" "dns
 has "site-check: also one that said nothing at all" "$out" "tls-check gave no answer"
 case "$out" in *"seo-check gave no answer"*) fail "site-check: an answering check is not named" "$out" ;; *) ok "site-check: an answering check is not named" ;; esac
 
+# A page that could not be read never counts as in order.
+report='{"problems":1,"meta":{"problems":0,"sites":[{"project":"vercel:shop","reached":false,"problems":[]}]},
+  "mixed":{"blocked":1,"warned":0,"sites":[{"project":"vercel:shop","reached":true,"blocked":[{}],"warned":[]},{"project":"render:api","reached":false,"blocked":[],"warned":[]}]},
+  "notfound":{"problems":0,"sites":[{"project":"vercel:shop","state":"ok","problems":[]}]}}'
+out="$( ( export DEPLOYS_LIB=1; . ./deploys; . lib/x-site-check.sh; site_check_print "$report" ) )"
+has "site-check: an unread page is not in order" "$out" "  Head tags       1 not checked"
+has "site-check: findings stay, the unread page is added" "$out" "  Mixed content   1 blocked, 0 warned: vercel:shop; 1 not checked"
+has "site-check: a read page stays in order" "$out" "  Missing pages   a missing page answers 404"
+
 echo; [ "$fails" = 0 ] && echo "cli r48 tests: all ok" || { echo "cli r48 tests: $fails failed"; exit 1; }

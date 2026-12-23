@@ -20,8 +20,23 @@ site_check_from() {
 }
 
 site_check_print() {
+  # A page a check could not read never counts as in order: [line label, pages not read, the line has findings too].
   jq -r '
-    "Site checks:",
+    [ ["  Search engines  ", ([.seo.sites[]? | select(.state == "down")] | length), (.seo.hidden // 0) > 0],
+      ["  Headers         ", ([.headers.sites[]? | select(.state == "down")] | length), any(.headers.sites[]?; .grade != null)],
+      ["  Redirects       ", ([.redirects.domains[]? | select(.state == "down")] | length), (.redirects.problems // 0) > 0],
+      ["  Mixed content   ", ([.mixed.sites[]? | select(.reached == false)] | length), (.mixed.blocked // 0) + (.mixed.warned // 0) > 0],
+      ["  Cookies         ", ([.cookies.sites[]? | select(.reached == false)] | length), (.cookies.weak // 0) > 0],
+      ["  Caching         ", ([.cache.sites[]? | select(.reached == false)] | length), (.cache.problems // 0) > 0],
+      ["  Compression     ", ([.compression.sites[]? | select(.reached == false)] | length), (.compression.problems // 0) > 0],
+      ["  Head tags       ", ([.meta.sites[]? | select(.reached == false)] | length), (.meta.problems // 0) > 0],
+      ["  TLS             ", ([.tls.sites[]? | select(.reached == false and (.problems | length) == 0)] | length), (.tls.problems // 0) > 0],
+      ["  Missing pages   ", ([.notfound.sites[]? | select(.state == "unreached" or .state == "other")] | length), (.notfound.problems // 0) > 0],
+      ["  security.txt    ", ([.securitytxt.sites[]? | select(.status == 0)] | length), (.securitytxt.problems // 0) + (.securitytxt.missing // 0) > 0],
+      ["  Images          ", ([.images.sites[]? | select(.reached == false)] | length), (.images.problems // 0) > 0],
+      ["  Sitemap         ", ([.sitemap.sites[]? | select(.state == "unreached")] | length), (.sitemap.problems // 0) + (.sitemap.without // 0) > 0],
+      ["  Accessibility   ", ([.a11y.sites[]? | select(.reached == false)] | length), (.a11y.problems // 0) > 0] ] as $unread
+    | ("Site checks:",
     "  DNS             " + (if .dns == null then "could not run (deploys dns-check)" else
         "\(.dns.domains | length) domain\(if (.dns.domains | length) == 1 then "" else "s" end)" + (if .dns.problems > 0 then ", \(.dns.problems) not pointing at their host: \([.dns.domains[] | select(.state == "elsewhere" or .state == "none") | .host] | join(", "))" else ", all point at their host" end) end),
     "  Search engines  " + (if .seo == null then "could not run (deploys seo-check)" else
@@ -54,7 +69,9 @@ site_check_print() {
          elif .sitemap.without > 0 then "in order where there is one; \(.sitemap.without) without" else "every site has one, its addresses answer" end) end),
     "  Accessibility   " + (if .a11y == null then "could not run (deploys access-check)" else
         (if .a11y.problems == 0 then "links, buttons and form fields have names, zoom works" else "\(.a11y.problems) to fix: \([.a11y.sites[] | select((.problems | length) > 0) | .project] | join(", "))" end) end),
-    (if .problems > 0 then "Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-content, cookie-check, cache-check, compress-check, meta-check, tls-check, notfound-check, security-txt, image-check, sitemap-check, access-check. Nothing was changed." else empty end)' <<<"$1"
+    (if .problems > 0 then "Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-content, cookie-check, cache-check, compress-check, meta-check, tls-check, notfound-check, security-txt, image-check, sitemap-check, access-check. Nothing was changed." else empty end))
+    | . as $line | first(($unread[] | select(.[0] as $label | $line | startswith($label))), [null, 0, false]) as [$label, $n, $found]
+    | if $n == 0 then $line elif $found then "\($line); \($n) not checked" else "\($label)\($n) not checked" end' <<<"$1"
 }
 
 # What the exit trap does: the checks still running end, then the folder goes.
