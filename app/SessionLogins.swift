@@ -174,7 +174,12 @@ struct SessionAsk: Identifiable {
     var account = ""
     var isStore: Bool { if case .store = kind { return true } else { return false } }
     /// Typing or looking up a password takes longer than a yes; `deploys` waits 12 minutes.
-    var seconds: TimeInterval { isStore || kind == .signIn ? 600 : SessionAccess.askSeconds }
+    var seconds: TimeInterval {
+        switch kind {
+        case .store, .signIn, .handover: return 600
+        default: return SessionAccess.askSeconds
+        }
+    }
 }
 
 extension NSWindow {
