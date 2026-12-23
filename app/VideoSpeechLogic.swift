@@ -202,9 +202,10 @@ extension SpeechText {
     }
 
     /// One line at a time: where two speak at once, the later one takes over. `shown` is in the order of the starts.
+    /// A line nothing is written in yet is left out: no empty box in the picture, and it cuts no other line short.
     static func single(_ shown: [ShownLine]) -> [ShownLine] {
         var out: [ShownLine] = []
-        for s in shown {
+        for s in shown where !s.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             if let last = out.last, last.end > s.start { out[out.count - 1].end = s.start }
             if let last = out.last, last.end <= last.start { out.removeLast() }
             out.append(s)

@@ -56,6 +56,8 @@ private struct SpeechPanelView: View {
     @AppStorage(SpeechJob.languageKey) private var language = isGerman ? "de-DE" : "en-US"
     @State private var languages: [String] = []
     @State private var tab = PanelTab.subtitles
+    /// The row of a line just added: its text field takes the keys.
+    @State private var fresh: String?
     private enum PanelTab { case subtitles, transcript, tidy }
 
     var body: some View {
@@ -89,9 +91,16 @@ private struct SpeechPanelView: View {
             } else {
                 Button(p.subtitleLines.isEmpty ? L("Make subtitles", "Untertitel erstellen") : L("Make subtitles again", "Untertitel neu erstellen")) { job.start(p, language: language) }
                     .disabled(!p.ready || p.cuts.isEmpty)
+                Button {
+                    p.player.pause()
+                    guard let row = p.addSubtitle(at: p.clock.now) else { return }
+                    fresh = row
+                    SubtitleJump.shared.wish = .init(project: ObjectIdentifier(p), row: row)
+                } label: { Label(L("Line at the playhead", "Zeile am Abspielkopf"), systemImage: "plus") }
+                    .disabled(p.cuts.isEmpty)
             }
             if !p.subtitleLines.isEmpty {
-                SubtitleList(p: p)
+                SubtitleList(p: p, fresh: $fresh)
             } else {
                 Spacer()
             }
@@ -102,6 +111,7 @@ private struct SpeechPanelView: View {
 /// The subtitles to read and change: text, start and end on the timeline, and how they look.
 private struct SubtitleList: View {
     @ObservedObject var p: VideoProject
+    @Binding var fresh: String?
 
     var body: some View {
         Picker(L("Style", "Stil"), selection: p.subtitleChoices.look) {
@@ -129,7 +139,7 @@ private struct SubtitleList: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 8) {
                     ForEach(p.shownSubtitles, id: \.key) { s in
-                        SubtitleRow(p: p, s: s).id(s.key)
+                        SubtitleRow(p: p, s: s, fresh: $fresh).id(s.key)
                         Divider()
                     }
                 }.padding(8)
@@ -153,9 +163,10 @@ private struct SubtitleRow: View {
     @State private var sent: String?
     @State private var was: SpeechLine?
     @FocusState private var typing: Bool
+    @Binding var fresh: String?
 
-    init(p: VideoProject, s: ShownLine) {
-        self.p = p; self.s = s
+    init(p: VideoProject, s: ShownLine, fresh: Binding<String?>) {
+        self.p = p; self.s = s; _fresh = fresh
         _text = State(initialValue: s.text); _start = State(initialValue: s.start); _end = State(initialValue: s.end)
     }
 
@@ -180,6 +191,7 @@ private struct SubtitleRow: View {
                     keep()
                 }
         }
+        .task { if fresh == s.key { typing = true; fresh = nil } }
         // Undone, or moved on the timeline.
         .onChange(of: s.text) { if sent != s.text { text = s.text }; sent = nil }
         .onChange(of: [s.start, s.end]) { start = s.start; end = s.end }

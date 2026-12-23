@@ -84,7 +84,8 @@ anderen Clips, gemessen an ein paar Bildern von beiden; ein Rückgängig-Schritt
 Sprache nicht selbst erkennen, fragt der Editor, bevor er den Ton an Apple schickt. Text und Zeiten lassen sich
 ändern, wählbar sind Stil (umrandet, im Kasten, Wort für Wort), Position (unten, über den App-Einblendungen,
 Mitte) und Größe, sie können im Bild erscheinen oder nicht und als `.srt` gesichert werden. In einem hochkanten
-9:16-Video stehen sie ohne eigene Wahl über den App-Einblendungen.
+9:16-Video stehen sie ohne eigene Wahl über den App-Einblendungen. **Zeile am Abspielkopf**
+legt eine Zeile von zwei Sekunden an, für Worte, die die Erkennung überhört hat.
 
 Die Untertitel haben auch eine Zeile auf der Timeline: ein Klick auf eine Zeile springt dorthin und zu ihr im Panel,
 ziehen verschiebt sie, ziehen an den Enden ändert Anfang und Ende.

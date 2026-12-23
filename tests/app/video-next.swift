@@ -14,6 +14,7 @@ import CoreImage
     cleanChecks()
     pullChecks()
     adoptChecks()
+    missedLineChecks()
     var done = false
     Task { @MainActor in await addChecks(); done = true }
     while !done { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
@@ -129,4 +130,21 @@ private func squares() -> CIImage {
     expectSame("picture settings come back", p.cuts.first?.cleansSound ?? false, true)
     let written = (p.whole["metadata"] as? [String: Any])?["look"] as? [String: Any]
     expectSame("and are saved again", (written?["a"] as? [String: Any])?["clean_sound"] as? Bool ?? false, true)
+}
+
+/// A line the recognition missed, added at the playhead.
+@MainActor private func missedLineChecks() {
+    let p = VideoProject(path: "")
+    p.adopt(["cuts": [["id": "a", "source": "a.mp4", "in_seconds": 1.0, "out_seconds": 11.0, "speed": 2.0, "volume": 0.0],
+                      ["id": "b", "source": "b.mp4", "in_seconds": 4.0, "out_seconds": 10.0, "speed": 2.0]]])
+    expectSame("subtitles: no line over a muted clip", [p.addSubtitle(at: 1) == nil, p.subtitleLines.isEmpty], [true, true])
+    let key = p.addSubtitle(at: 6)
+    expectSame("subtitles: two seconds from the playhead, in the source's time", p.subtitleLines.map { [$0.inS, $0.outS] }, [[6, 10]])
+    expectSame("subtitles: the new line is in the list, ready to type in", [p.shownSubtitles.first?.start == 6, p.shownSubtitles.first?.end == 8, p.shownSubtitles.first?.key == key], [true, true, true])
+    expectSame("subtitles: an empty line is not in the picture", SpeechText.single(p.shownSubtitles).isEmpty, true)
+    p.setSubtitleText(p.shownSubtitles[0], "Hi Anna")
+    expectSame("subtitles: typed, it is, and the row stays", [SpeechText.single(p.shownSubtitles).count == 1, p.shownSubtitles.first?.key == key], [true, true])
+    _ = p.addSubtitle(at: 7.9)
+    expectSame("subtitles: at the end of a clip it starts early enough to be read", [p.subtitleLines.last?.inS ?? 0, p.subtitleLines.last?.outS ?? 0], [9, 10])
+    p.dropDraft()
 }
