@@ -1,0 +1,3 @@
+- The perf agent warns before it gets tight, with the cause: red soon, throttling soon and disk full in so many days (marked as estimates), busier than this Mac usually is at this weekday and hour, a process that only grows, swap for hours (restart advised), and when the Mac is free for full tests. One notice per cause in 30 minutes, quiet hours: `deploys perf warn`.
+- When the perf agent stands still, `deploys perf status` says so and names the command that starts it.
+- `deploys perf warn red-message on` sends a message through your notification channels after 15 minutes red (off by default).
