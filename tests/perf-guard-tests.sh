@@ -427,8 +427,9 @@ expect "deploys perf status --json" "$(DEPLOYS_PERF_NORECORD=1 ./deploys perf st
 expect "perf install needs --yes" "$(./deploys perf install >/dev/null 2>&1; echo $?)" "2"
 mkdir -p "$tmp/lbin"; printf '#!/bin/sh\ncase "$1" in print) exit 1;; esac\nexit 0\n' > "$tmp/lbin/launchctl"; chmod +x "$tmp/lbin/launchctl"
 cp "$DEPLOYS_CONFIG/perf.json" "$tmp/perf.json.keep"
-( export DEPLOYS_LAUNCH_DIR="$tmp/la" PATH="$tmp/lbin:$PATH"; ./deploys perf install --yes >/dev/null 2>&1 )
+( export DEPLOYS_LAUNCH_DIR="$tmp/la" PATH="$HOME/.claude/rm-guard/0a1b:$tmp/lbin:$PATH"; ./deploys perf install --yes >/dev/null 2>&1 )
 expect "the agent that measures is no background job" "$(grep -cE 'ProcessType</key><string>Standard|LowPriorityIO</key><false/>' "$tmp/la/app.deploycenter.perf.plist")" "2"
+expect "a job does not keep the folder of one Claude session in its PATH" "$(grep -c 'rm-guard' "$tmp/la/app.deploycenter.perf.plist"):$(grep -c "<string>$tmp/lbin:" "$tmp/la/app.deploycenter.perf.plist")" "0:1"
 mv "$tmp/perf.json.keep" "$DEPLOYS_CONFIG/perf.json"
 expect "perf hook prints the settings entry" "$(./deploys perf hook | sed -n '3,$p' | jq -r '.hooks[0].timeout')" "660"
 
