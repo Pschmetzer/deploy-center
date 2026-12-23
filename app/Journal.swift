@@ -370,7 +370,7 @@ enum Journal {
         cacheLock.lock()
         // Lists of an older state of the files are of no use any more.
         loadCache = loadCache.filter { $0.value.key == key }
-        // "Load older" asks for ever longer lists that overlap: only a few stay.
+        // Callers ask for lists of several lengths that overlap: only a few stay.
         if loadCache.count >= 3 { loadCache = [:] }
         loadCache[limit] = (key, list)
         cacheLock.unlock()
@@ -633,6 +633,7 @@ struct JournalView: View {
     @State private var serving: Set<String> = []
     @State private var search = ""
     @State private var kind: JournalEntry.Kind?
+    /// How many matching rows the list draws. Figures, week, reports and CSV always count every entry.
     @State private var limit = 200
     /// How far back the list reaches: 0 is all of it.
     @State private var days = 0
@@ -745,22 +746,20 @@ struct JournalView: View {
                 Text(L("Nothing matches.", "Nichts gefunden.")).foregroundStyle(.secondary).padding(16)
             } else {
                 List {
-                    ForEach(Journal.byDay(shown), id: \.day) { group in
+                    ForEach(Journal.byDay(Array(shown.suffix(limit))), id: \.day) { group in
                         Section(SavingsFormat.day(group.day)) {
                             DayTimeline(entries: group.entries)
                             ForEach(group.entries) { e in row(e) }
                         }
                     }
-                    if entries.count >= limit {
-                        Button(L("Load older entries", "Ältere Einträge laden")) { limit += 500; reload() }.buttonStyle(.link)
+                    if shown.count > limit {
+                        Button(L("Show older entries", "Ältere Einträge zeigen")) { limit += 500 }.buttonStyle(.link)
                     }
                 }
             }
         }
         .frame(minWidth: 560, idealWidth: 680, minHeight: 360, idealHeight: 520)
         .task { reload() }
-        // An own period may reach further back than what is loaded.
-        .onChange(of: days) { _, d in if d < 0 && limit != .max { limit = .max; reload() } }
         .sheet(item: $noteFor) { e in noteSheet(e) }
         .onReceive(NotificationCenter.default.publisher(for: Journal.didAppend)) { _ in reload() }
     }
@@ -871,11 +870,11 @@ struct JournalView: View {
 
     private func reload() {
         reads += 1; reading = true
-        let read = reads, n = limit
+        let read = reads
         Task {
             // Off the main thread: with the archives this is every deploy ever.
             let (list, table, again, now) = await Task.detached(priority: .userInitiated) {
-                let list = Journal.load(limit: n)
+                let list = Journal.load(limit: .max)
                 return (list, Journal.failureTable(list), JournalStats.recurrences(list), JournalRowActions.serving(list))
             }.value
             guard read == reads else { return }
