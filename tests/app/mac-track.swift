@@ -93,6 +93,7 @@ import AppKit
                             Notify.quiet(hour: 13, from: 12, to: 14), Notify.quiet(hour: 3, from: 0, to: 0)], [true, true, false, true, false])
 
     expect("owner check: several projects ask, one does not", [OwnerCheck.needed(projects: 1), OwnerCheck.needed(projects: 2)], [false, true])
+    expect("owner check: a critical project asks on its own", [OwnerCheck.needed(projects: 1, critical: true), OwnerCheck.needed(projects: 0)], [true, false])
     expect("owner check is off by default", OwnerCheck.on, false)
 
     do {
