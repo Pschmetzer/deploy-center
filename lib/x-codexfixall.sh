@@ -19,6 +19,8 @@
 # Left out: repos without a GitHub origin, without push access, or whose fix-all PR is still open. Merges and deploys
 # nothing itself. No limit on repos or findings; while the Mac is overloaded it waits (lib/perf.sh).
 # Sourced by deploys; uses lib/x-codex.sh, lib/autofixlocal.sh (af_local_tools), sc_*, job_lock, stranded_check.
+# shellcheck source=lib/netbound.sh
+declare -F git_net >/dev/null || . "${BASH_SOURCE[0]%/*}/netbound.sh"   # git with a time limit for fetch, push, clone
 
 CFA_CHUNK=15
 cfa_file() { echo "$CONFIG_DIR/codex-fixall.json"; }
@@ -265,7 +267,7 @@ cfa_publish() {
     { echo "Bugs the Codex scan reported, fixed by Claude Code:"; echo
       jq -r '.[] | select(.result == "fixed") | "- `\(.file)`: \(.reason)"' <<<"$all" | af_mask
       printf '\n---\nFixed on this Mac by Deploy Center (deploys codex fix-all). Review before merging.\n'; } > "$t/body"
-    url="$(git -C "$CFA_WORK" -c core.hooksPath=/dev/null push -q --no-verify origin "$CFA_HEAD:refs/heads/$fb" 2>"$t/err" \
+    url="$(git_net -C "$CFA_WORK" -c core.hooksPath=/dev/null push -q --no-verify origin "$CFA_HEAD:refs/heads/$fb" 2>"$t/err" \
       && sc_pr "$gh" "$fb" "$def" "fix: $(jq '[.[] | select(.result == "fixed")] | length' <<<"$all") bugs from the Codex scan" "$t/body" 2>"$t/err" | grep -Eo 'https://[^ ]+' | tail -n 1)" || url=""
     [ -n "$url" ] || cfa_note "$name" "push or PR failed: $(tail -n 1 "$t/err" | af_mask)"
   fi
@@ -301,14 +303,15 @@ cfa_pass() {  # cfa_pass <repo path or ""> <auto 0|1> <pass 1|2>. 1: two repos i
   done
 }
 cfa_run() {  # cfa_run <repo path or ""> <auto 0|1>: the run itself, detached
-  local why=""
+  local why="" i
   mkdir -p "$CONFIG_DIR/locks"; job_lock "$(cfa_run_lock)" || { echo "already running"; return 0; }
   CFA_WORK=""; CFA_REPO=""; CFA_ALL='[]'; CFA_HEAD=""; CFA_TMP="$(mktemp -d)"; trap_fn cfa_ended
   cfa_change '.run = {at: $t, end: null, step: "scan", repo: null, done: 0, total: 0, fixed: 0, dismissed: 0, skipped: 0, prs: [], errors: []}' --argjson t "$(date +%s)"
   # A run after the scheduled scan has its results; one started by hand looks at the new commits first.
   if [ "$2" = 0 ]; then
     # A scan that is running (the scheduled one, or one from Settings) is waited for, then only what it left is read.
-    while job_locked "$(codex_scan_lock)"; do sleep 2; done
+    # At most DEPLOYS_CODEX_WAIT seconds (2 hours): a scan that hangs says "already running" below instead of holding this run for ever.
+    i=0; while job_locked "$(codex_scan_lock)" && [ "$i" -lt "${DEPLOYS_CODEX_WAIT:-7200}" ]; do sleep 2; i=$((i + 2)); done
     ( json=0; if [ -n "$1" ]; then x_codex_main --no-notify --only "$1"; else x_codex_main --no-notify; fi ) >/dev/null 2>"$CFA_TMP/err" \
       || cfa_note codex "scan: $(tail -n 1 "$CFA_TMP/err")"
   fi
@@ -325,7 +328,7 @@ cfa_start() {  # cfa_start <repo path or ""> <auto 0|1>: detached, in a process 
   mkdir -p "$(codex_scan_dir)"; log="$(codex_scan_dir)/fix-all.log"
   [ ! -s "$log" ] || mv -f "$log" "$log.1"   # why the last run ended stays readable
   [ -z "$1" ] || a+=(--only "$1"); [ "$2" = 0 ] || a+=(--auto)
-  perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' "$SELF" "${a[@]}" </dev/null >"$log" 2>&1 &
+  disk_run_limited --own --max 43200 "${a[@]}" </dev/null >"$log" 2>&1 &
   while [ "$i" -lt 50 ] && ! cfa_running && kill -0 "$!" 2>/dev/null; do sleep 0.1; i=$((i + 1)); done
 }
 
