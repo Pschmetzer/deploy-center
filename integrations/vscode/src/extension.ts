@@ -776,9 +776,9 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     this.refreshLater();
   }
 
-  private async readLog(run: Runner, p: Project): Promise<string | null> {
+  private async readLog(run: Runner, p: Project, lines = cfg().logLines): Promise<string | null> {
     const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: t("Reading the log of {0}", p.name) },
-      () => run(projectArgs("logs", p, String(cfg().logLines)), 60_000));
+      () => run(projectArgs("logs", p, String(lines)), 60_000));
     if (r.code !== 0) { void vscode.window.showErrorMessage(`${p.name}: ${errorLine(r, "deploys logs")}`); return null; }
     return r.stdout;
   }
@@ -798,7 +798,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     this.output.info(`${t("Opened the build log of {0}.", p.name)}`);
     if (p.failed) {
       const b = await vscode.window.showWarningMessage(t("The newest build of {0} failed.", p.name), t("Copy for AI"));
-      if (b) await this.copyForAi(p, log);
+      if (b) await this.copyForAi(p);
     }
   }
 
@@ -832,9 +832,10 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     await vscode.window.showTextDocument(doc, { preview: true, preserveFocus: true });
   }
 
-  async copyForAi(p: Project, log?: string): Promise<void> {
+  async copyForAi(p: Project): Promise<void> {
     const run = this.need(); if (!run) return;
-    const text = log ?? await this.readLog(run, p); if (text === null) return;
+    // Read far back, whatever the shown length: the first error is often far above the end.
+    const text = await this.readLog(run, p, Math.max(2000, cfg().logLines)); if (text === null) return;
     await vscode.env.clipboard.writeText(aiPrompt(p, text));
     void vscode.window.showInformationMessage(t("Copied the first error of {0}, ready to paste into Claude Code, Cursor or a chat.", p.name));
   }

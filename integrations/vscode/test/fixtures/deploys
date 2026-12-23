@@ -66,5 +66,6 @@ JSON
   "render rollback api") echo "Error: no earlier deploy of api" >&2; exit 1 ;;
   "render deploy-json api") echo "Error: render-x is being started already (wait a minute)" >&2; exit 1 ;;
   "logs worker 200") printf 'Cloning\nInstalling\n\033[31mnpm ERR! missing script: build\033[0m\nnpm ERR! A complete log is in /tmp/x\n' ;;
+  "logs worker 2000") echo "src/a.ts: error TS2304: Cannot find name 'first'"; for i in $(seq 1 300); do echo "step $i"; done; echo "Error: exited with 1" ;;
   *) echo "unexpected: $*" >&2; exit 2 ;;
 esac

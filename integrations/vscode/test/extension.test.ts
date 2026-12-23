@@ -112,10 +112,11 @@ test("deploy this repo: one confirmation, then each waiting project; failures ar
   assert.match(said("error")[0], /^1 started, 1 failed to start\. api: /);
 });
 
-test("copy for AI: the first error block of the log", async () => {
+test("copy for AI: the first error block of the log, read further back than the log that is shown", async () => {
   const c = await ready();
-  await c.copyForAi(project(c, "worker"));
-  assert.match(vs.clipboardText.value, /npm ERR! missing script: build/);
+  vs.answers.warning.push("Copy for AI");
+  await c.showLog(project(c, "worker")); // shows 200 lines; its button reads again
+  assert.match(vs.clipboardText.value, /Cannot find name 'first'/);
   assert.doesNotMatch(vs.clipboardText.value, /\u001B\[/);
 });
 
