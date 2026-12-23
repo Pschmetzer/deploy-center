@@ -16,9 +16,10 @@
 #      or `gh` shows a merged pull request whose head is exactly this commit)
 #   clean, branch gone on origin, every commit of it was pushed -> switch and fast-forward; the branch stays
 #   clean, branch with commits of its own -> reported (ahead/behind), nothing changes
+#   clean, a new branch without a commit yet -> the same: left as it is
 #   changes, a conflict, a merge/rebase/cherry-pick running -> never touched, reported as "needs you"
-# Never acted on: a repo whose fetch failed, a switch while the checkout was used in the last hour or git holds
-# its index lock, a local default branch with commits of its own, and an update that would overwrite an
+# Never acted on: a repo whose fetch failed, a switch while the checkout was used in the last hour, git holds
+# its index lock or a process or Claude session has its folder in it (worktrees under .claude/worktrees aside), a local default branch with commits of its own, and an update that would overwrite an
 # ignored file (a local .env) that the new commit tracks.
 # Linked worktrees: `git worktree prune`; a worktree with no changes, unused for a day, no process inside,
 # not under .claude/worktrees (the Claude app manages those), whose branch is merged, is removed with `git worktree remove` (no --force) and its branch deleted.
@@ -125,8 +126,12 @@ repos_merged() {  # repos_merged <repo> <base ref> <branch> <commit>
   repos_in_base "$1" "$2" "$4" || repos_pr_merged "$1" "$3" "$4" "$2"
 }
 
+# One of the folders on stdin is <dir> or inside it, not counting what is under <skip>.
+repos_under() {  # repos_under <dir> [<skip>]
+  awk -v d="$1" -v s="${2:-}" '($0 == d || index($0, d "/") == 1) && (s == "" || index($0 "/", s "/") != 1) { f = 1 } END { exit !f }'
+}
 # A process (a shell, an editor, a session) has its working folder inside <dir>.
-repos_in_use() {  # repos_in_use <dir>
+repos_in_use() {  # repos_in_use <dir> [<subfolder that does not count>]
   [ "${DEPLOYS_REPOS_NO_LSOF:-}" = 1 ] && return 1
   command -v lsof >/dev/null 2>&1 || return 1
   # The working folders of every process, read once per repo (REPOS_CWDS), not once per worktree.
@@ -134,8 +139,24 @@ repos_in_use() {  # repos_in_use <dir>
   local rc=0; [ -n "${REPOS_CWDS:-}" ] || REPOS_CWDS="$(disk_lsof -a -d cwd -Fn)" || rc=$?
   [ "$rc" != 124 ] || REPOS_CWDS="timeout"; REPOS_CWDS="${REPOS_CWDS:-none}"
   [ "$REPOS_CWDS" != timeout ] || return 0
-  local c="$REPOS_CWDS"
-  awk -v d="$1" '/^n/ { p = substr($0, 2); if (p == d || index(p, d "/") == 1) f = 1 } END { exit !f }' <<< "$c"
+  sed -n 's/^n//p' <<< "$REPOS_CWDS" | repos_under "$1" "${2:-}"
+}
+# Somebody works in the main checkout: a process or a running Claude session has its folder there. One in a
+# worktree under .claude/worktrees is not in the way of a switch. No answer about the sessions counts as "yes".
+repos_occupied() {  # repos_occupied <repo>
+  local d live; d="$(cd "$1" && pwd -P)" || return 0
+  repos_in_use "$d" "$d/.claude/worktrees" && return 0
+  declare -F stranded_live_cwds >/dev/null || return 1
+  live="$(STRANDED_STRICT=1 stranded_live_cwds)" || return 0
+  repos_under "$d" "$d/.claude/worktrees" <<< "$live"
+}
+# A branch nothing happened on yet (only made, moved or fast-forwarded): a session's new branch, not a finished
+# one. A checkout of origin's branch of the same name is not new.
+repos_fresh_branch() {  # repos_fresh_branch <repo> <branch>
+  local log
+  [ "$(git -C "$1" config "branch.$2.merge" 2>/dev/null)" != "refs/heads/$2" ] || return 1
+  log="$(git -C "$1" reflog show --format=%gs "refs/heads/$2" 2>/dev/null)" && [ -n "$log" ] || return 1
+  ! grep -qv -e '^branch: Created from' -e ': Fast-forward$' -e '^reset: moving to' -e '^rebase (finish)' <<< "$log"
 }
 # Used within REPOS_IDLE_MIN minutes: its HEAD log or a top-level entry changed. Not the index: looking
 # (git status, git diff) may rewrite it, so the check itself would count as use.
@@ -239,7 +260,8 @@ repos_one() {  # repos_one <repo> <apply 0|1> <fetch 0|1>
   else
     head="$(git -C "$repo" rev-parse HEAD 2>/dev/null || true)"
     local keep=0 why=""
-    if repos_merged "$repo" "$base" "$br" "$head"; then why="merged"
+    if repos_fresh_branch "$repo" "$br"; then :   # merged by its commits, but the work has not started
+    elif repos_merged "$repo" "$base" "$br" "$head"; then why="merged"
     elif [ -n "$up" ] && repos_gone "$repo" "$mref"; then upgone=1; fi
     if [ -n "$why" ]; then :
     elif [ "$upgone" = 1 ] && git -C "$repo" merge-base --is-ancestor "$head" "$up" 2>/dev/null; then why="gone"; keep=1
@@ -252,6 +274,8 @@ repos_one() {  # repos_one <repo> <apply 0|1> <fetch 0|1>
       st=needs-hand; note="${note:+$note; }$br is done, but switching would overwrite an ignored local file"
     elif [ -n "$why" ] && [ "$apply" = 1 ] && repos_active "$repo"; then
       st=merged; act="switch to $def (waiting: used within the last hour)"
+    elif [ -n "$why" ] && [ "$apply" = 1 ] && repos_occupied "$repo"; then
+      st=merged; act="switch to $def (waiting: a session or a process works in it)"
     elif [ -n "$why" ]; then
       if [ "$apply" = 1 ]; then
         if repos_git -C "$repo" switch -q "$def" >/dev/null 2>&1 && repos_git -C "$repo" merge -q --ff-only "$base" >/dev/null 2>&1; then

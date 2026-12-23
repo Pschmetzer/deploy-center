@@ -32,6 +32,7 @@ Nach `git fetch origin` (alte Remote-Branches werden erst gelöscht, wenn `sync`
 | keine Änderungen, auf `main` und zurück | `git merge --ff-only origin/main` (nie ein Merge-Commit) |
 | keine Änderungen, auf einem gemergten Branch | zurück auf `main`, fast-forward, der Branch wird gelöscht |
 | keine Änderungen, Branch auf origin gelöscht, jeder Commit war gepusht | zurück auf `main`, fast-forward; der Branch bleibt |
+| keine Änderungen, neuer Branch noch ohne Commit | bleibt, wie er ist, auch wenn `main` schon weiter ist |
 | keine Änderungen, Branch mit eigenen Commits | wird gemeldet (wie weit vor und zurück); nichts ändert sich |
 | ungespeicherte Änderungen, neue Dateien, ein Konflikt, ein laufender Merge, Rebase oder Cherry-Pick | **nie angefasst**, steht unter „Braucht dich“ |
 | lokaler `main` mit Commits, die nicht auf origin sind | es wird nicht dorthin gewechselt, steht unter „Braucht dich“ |
@@ -40,8 +41,9 @@ Ein Branch gilt als gemergt, wenn seine Commits in `origin/main` sind, wenn ein 
 (Squash-Merge) oder wenn `gh` einen gemergten Pull Request zeigt, dessen Kopf genau dieser Commit ist. Der Commit des
 gelöschten Branches steht im Ergebnis und im Journal: `git branch <name> <commit>` holt ihn zurück.
 
-Ein Checkout bleibt außerdem unberührt, wenn der Fetch scheiterte, wenn er in der letzten Stunde benutzt wurde (der
-Wechsel wartet auf den nächsten Lauf) und wenn die Aktualisierung eine ignorierte Datei wie eine lokale `.env`
+Ein Checkout bleibt außerdem unberührt, wenn der Fetch scheiterte, wenn er in der letzten Stunde benutzt wurde oder ein Prozess oder eine
+Claude-Session ihren Ordner darin hat (Worktrees unter `.claude/worktrees` zählen nicht; der Wechsel wartet auf einen
+späteren Lauf) und wenn die Aktualisierung eine ignorierte Datei wie eine lokale `.env`
 überschreiben würde, die der neue Commit enthält. Git-Hooks sind dabei aus, ein Hintergrundlauf startet also nie
 `npm install`.
 

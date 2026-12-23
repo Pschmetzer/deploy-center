@@ -30,6 +30,7 @@ After `git fetch origin` (old remote branches are pruned once `sync` has decided
 | no changes, on `main` and behind | `git merge --ff-only origin/main` (never a merge commit) |
 | no changes, on a branch that is merged | back to `main`, fast-forward, the branch is deleted |
 | no changes, its branch gone on origin and every commit of it was pushed | back to `main`, fast-forward; the branch stays |
+| no changes, a new branch without a commit yet | left as it is, also when `main` has moved on |
 | no changes, a branch with commits of its own | reported (how far ahead and behind); nothing changes |
 | uncommitted changes, untracked files, a conflict, a merge, rebase or cherry-pick running | **never touched**, shown as "needs you" |
 | local `main` with commits that are not on origin | not switched to, shown as "needs you" |
@@ -38,8 +39,8 @@ A branch counts as merged when its commits are in `origin/main`, when merging it
 merge), or when `gh` shows a merged pull request whose head is exactly this commit. The deleted branch's commit is in
 the result and the journal: `git branch <name> <commit>` brings it back.
 
-It also leaves a checkout alone when the fetch failed, when it was used in the last hour (a switch waits for the next
-run), and when the update would overwrite an ignored file such as a local `.env` that the new commit tracks. Git hooks
+It also leaves a checkout alone when the fetch failed, when it was used in the last hour or a process or Claude session has its
+folder in it (worktrees under `.claude/worktrees` do not count; the switch waits for a later run), and when the update would overwrite an ignored file such as a local `.env` that the new commit tracks. Git hooks
 are off for these steps, so a background run never starts `npm install`.
 
 Linked worktrees: `git worktree prune`, then a worktree with no changes, unused for a day, with no process inside and
