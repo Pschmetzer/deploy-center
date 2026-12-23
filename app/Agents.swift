@@ -266,9 +266,9 @@ struct AgentsView: View {
             .frame(minWidth: 240)
         } detail: {
             switch pick {
-            case .thread(let id)?: AgentThreadView(id: id)
+            case .thread(let id)?: AgentThreadView(id: id).id(id)
             case .session(let id)?:
-                if let s = control.sessions.first(where: { $0.session == id }) { SessionChatView(s: s) }
+                if let s = control.sessions.first(where: { $0.session == id }) { SessionChatView(s: s).id(id) }
                 else { Text(L("The session has ended.", "Die Session ist beendet.")).foregroundStyle(.secondary) }
             default: NewAgentTaskView { pick = .thread($0) }
             }
@@ -409,9 +409,12 @@ struct SessionChatView: View {
             }
         }
         .onAppear { label = control.labels[s.session] ?? ""; reload() }
-        .onChange(of: s.session) { _, _ in label = control.labels[s.session] ?? ""; reload() }
-        .task(id: s.session) {
-            while !Task.isCancelled { try? await Task.sleep(nanoseconds: 5_000_000_000); reload() }
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                if Task.isCancelled { break }
+                reload()
+            }
         }
     }
 
