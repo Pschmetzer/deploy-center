@@ -11,6 +11,15 @@ import AppKit
     expect("screen: only the newest is sent after it", slot.sent()?.first, 3)
     expect("screen: nothing left over", slot.sent() == nil, true)
     expect("screen: free again", slot.offer(f[3])?.first, 4)
+
+    // A long remote command holds the next one only until its number is booked.
+    let envelope = #"{"c":"{\"verb\":\"shell.run\",\"dev\":\"phone\",\"seq\":8,\"args\":{\"command\":\"sleep 60\"}}","s":"x"}"#
+    let sent = RemoteModel.verb(of: envelope)
+    expect("remote: verb and number of an envelope", "\(sent?.verb ?? "") \(sent?.seq ?? 0)", "shell.run 8")
+    expect("remote: shell.run is a long one, panic is not", RemoteModel.longVerbs.contains("shell.run") && !RemoteModel.longVerbs.contains("panic"), true)
+    expect("remote: not booked yet", RemoteModel.booked(8, device: Data(#"{"id":"phone","seq":7}"#.utf8)), false)
+    expect("remote: booked", RemoteModel.booked(8, device: Data(#"{"id":"phone","seq":8}"#.utf8)), true)
+    expect("remote: no file, not booked", RemoteModel.booked(8, device: nil), false)
     // LOG-116: the queue and following, with the script answered by the test (no network).
     // The main run loop turns while waiting, so the store's tasks (main actor) run.
     MainActor.assumeIsolated {

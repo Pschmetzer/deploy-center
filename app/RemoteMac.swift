@@ -24,6 +24,7 @@ final class RemoteModel: ObservableObject {
     var on: Bool { UserDefaults.standard.bool(forKey: "phoneLink") && PhoneLink.group != nil }
     private var task: Task<Void, Never>?
     private var handled = Set<String>()
+    private var running = Set<String>()
     private var stateWritten = Date.distantPast
 
     func start() {
@@ -36,8 +37,8 @@ final class RemoteModel: ObservableObject {
         }
     }
 
-    /// One round: answer new commands (oldest first, one after the other so their numbers stay in order), list pairing requests,
-    /// clean what is a day old, and say now and then that this Mac is there.
+    /// One round: answer new commands (oldest first, started one after the other so their numbers stay in order), list pairing
+    /// requests, clean what is a day old, and say now and then that this Mac is there.
     func poll() async {
         guard on else { return }
         lastPoll = Date()
@@ -48,11 +49,35 @@ final class RemoteModel: ObservableObject {
             if PhoneLink.readItem("ack." + id) != nil { handled.insert(id); continue }
             guard let data = PhoneLink.readItem(item.account) else { continue }
             handled.insert(id)
-            await run(id: id, item: data)
+            await start(id: id, item: data)
         }
         pending = Self.pairs(PhoneLink.channelItems(prefix: "pair.").compactMap { PhoneLink.readItem($0.account) }, known: Set(devices.map(\.id)))
         clean()
         if Date().timeIntervalSince(stateWritten) >= 120 { await refresh(); writeState() }
+    }
+
+    /// Commands that can run for minutes. The ones after them ("panic", stopping a session) must not wait that long: they
+    /// would expire.
+    nonisolated static let longVerbs: Set<String> = ["shell.run", "deploy", "rollback", "prs.run", "sim.test"]
+
+    /// Runs one command and returns once the next may start: at its end, or for a long one already when
+    /// `deploys remote exec` has booked its number (it refuses a number below the last one as a replay).
+    private func start(id: String, item: Data) async {
+        guard let c = String(data: item, encoding: .utf8).flatMap(Self.verb(of:)), Self.longVerbs.contains(c.verb), let seq = c.seq else {
+            await run(id: id, item: item); return
+        }
+        running.insert(id)
+        Task { await run(id: id, item: item); running.remove(id) }
+        let file = URL(fileURLWithPath: RemoteScreen.dir + "/devices/\(c.dev).json")
+        while running.contains(id), !Self.booked(seq, device: try? Data(contentsOf: file)) {
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+    }
+
+    /// Whether the paired phone's file says that this number is used up.
+    nonisolated static func booked(_ seq: Int, device: Data?) -> Bool {
+        guard let device, let o = try? JSONSerialization.jsonObject(with: device) as? [String: Any], let last = o["seq"] as? Int else { return false }
+        return last >= seq
     }
 
     private func run(id: String, item: Data) async {
@@ -75,11 +100,12 @@ final class RemoteModel: ObservableObject {
         }
     }
 
-    /// The verb and device named in an envelope that `deploys remote exec` has just accepted (its signature was checked there).
-    nonisolated static func verb(of envelope: String) -> (verb: String, dev: String, args: [String: String])? {
+    /// The verb, device and number an envelope names. Nothing is checked here: act on it only once `deploys remote exec`
+    /// has accepted the envelope (the signature is checked there).
+    nonisolated static func verb(of envelope: String) -> (verb: String, dev: String, args: [String: String], seq: Int?)? {
         guard let e = try? JSONSerialization.jsonObject(with: Data(envelope.utf8)) as? [String: Any], let c = e["c"] as? String,
               let o = try? JSONSerialization.jsonObject(with: Data(c.utf8)) as? [String: Any], let v = o["verb"] as? String, let d = o["dev"] as? String else { return nil }
-        return (v, d, o["args"] as? [String: String] ?? [:])
+        return (v, d, o["args"] as? [String: String] ?? [:], o["seq"] as? Int)
     }
 
     private func writeAck(_ id: String, _ o: [String: Any]) {
