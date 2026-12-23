@@ -145,6 +145,7 @@ struct Row: View {
                             .help(L("Risky to ship: ", "Riskant zum Ausliefern: ") + r.reasons.filter { $0.level == "red" }.map(r.text).joined(separator: "; "))
                             .accessibilityHidden(true)   // said in `spoken`
                     }
+                    if let repo = item.repo { CodexRowBadge(repo: repo) }
                     if let d = item.domain, let u = item.link.flatMap(URL.init(string:)) {
                         Button { SafeLink.open(u) } label: { Text(Demo.on ? AttributedString(Demo.mask(d)) : highlighted(d)).font(.caption).lineLimit(1).truncationMode(.middle) }
                             .buttonStyle(.link).help(L("Open site", "Seite öffnen") + " – " + Demo.mask(d) + L(" (right-click copies it)", " (Rechtsklick kopiert)"))

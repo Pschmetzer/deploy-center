@@ -31,7 +31,7 @@
 # Sourced by deploys; uses CONFIG_DIR, die, die_usage, require_write, atomic_write, af_notify, af_routine, af_mask,
 # af_fire, af_engine, af_lock, af_state, af_save, af_local_start, af_local_update, job_unlock, job_on, job_off,
 # job_plist, repos_list, repos_git, repos_default, lg_check and with_timeout.
-# x-command: codex | OpenAI Codex reads the new commits of each repo and lists bugs (read-only; nothing is fixed) | deploys codex [--only <repo>] [--full] [--dry-run] [--json] | open | last [--repo <name>] [--severity <s>] | fix <n> [--preview] | fix-all [--only <repo>]|status|stop|auto on|off | schedule on [HH:MM]|off|status
+# x-command: codex | OpenAI Codex reads the new commits of each repo and lists bugs (read-only; nothing is fixed) | deploys codex [--only <repo>] [--full] [--dry-run] [--json] | open | last | mark <id> <verdict> | note <id> | fix <n> | fix-all [--only <repo>] [--id <id>] [--severity <s>] [--cloud]|status|stop|auto on|off | explain|ask|code|blame|similar|issue <id> | rules|semgrep <repo> | pr <owner/repo> <n> | stats | settings | set <key> <value> | night on|off | schedule on [HH:MM]|off|status
 
 CODEX_LABEL="app.deploycenter.codex"
 
@@ -44,36 +44,61 @@ CODEX_INSTALL="Install the Codex CLI and sign in once: npm i -g @openai/codex (o
 # The answer Codex must give: a list of findings, nothing else.
 codex_scan_schema() {
   cat <<'JSON'
-{"type":"object","additionalProperties":false,"required":["findings"],
- "properties":{"findings":{"type":"array","items":{"type":"object","additionalProperties":false,
-   "required":["severity","file","line","title","detail"],
+{"type":"object","additionalProperties":false,"required":["findings","resolved"],
+ "properties":{"resolved":{"type":"array","items":{"type":"string"}},"findings":{"type":"array","items":{"type":"object","additionalProperties":false,
+   "required":["severity","file","line","title","detail","category","confidence"],
    "properties":{"severity":{"type":"string","enum":["high","medium","low"]},
      "file":{"type":"string"},"line":{"type":"integer"},
-     "title":{"type":"string"},"detail":{"type":"string"}}}}}}
+     "title":{"type":"string"},"detail":{"type":"string"},
+     "category":{"type":"string","enum":["crash","wrong-result","data-loss","security","race","build","other"]},
+     "confidence":{"type":"string","enum":["high","medium","low"]}}}}}}
 JSON
 }
 
-# codex_scan_prompt <from sha or empty> <to sha>
+# What Codex already knows about a repo: verdicts always, open findings only when it reads new commits (a full scan
+# starts the list over, so it has to name them again). One line each: id, place, title.
+codex_scan_known() {  # codex_scan_known <repo path> <from sha or empty> <settled|open>
+  [ "$3" = settled ] || [ -n "$2" ] || return 0
+  codex_all_findings 2>/dev/null | jq -r --arg p "$1" --arg w "$3" 'def one: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ");
+    select(.path == $p) | .all[] | select(if $w == "settled" then .fate == "settled" and .result != "fixed" else (.fate | IN("open", "later", "pending")) end) | "\(.id) \(.file | one):\(.line) \(.title | one)"'
+}
+
+# codex_scan_prompt <from sha or empty> <to sha> [repo path] [folder]
 codex_scan_prompt() {
-  local scope
+  local scope known open skip
   if [ -n "$1" ]; then scope="Look only at what changed between commit $1 and commit $2 (git diff $1 $2, git log $1..$2) and at the code it touches."
   else scope="Look at the whole repository at commit $2."; fi
+  [ -z "${4:-}" ] || scope="$scope This time only at $4; other folders are read separately."
+  known="$(codex_scan_known "${3:-}" "$1" settled)"; open="$(codex_scan_known "${3:-}" "$1" open)"; skip="$(codex_setting skip "${3:-}" | tr '\n' ' ')"
   cat <<EOF
 You are a careful code reviewer looking for real bugs. $scope
 Report only defects that make the program behave wrongly: crashes, wrong results, data loss, security holes,
 race conditions, broken error handling, a build that would fail. No style, naming, formatting or "could be nicer".
 Do not change any file. For each bug give severity (high, medium, low), the file path relative to the repo root,
 the line, a one-line title and a short detail: what goes wrong, with which input, and the fix in one sentence.
+Give the category and how sure you are (confidence): high only when you followed the code path to the failure.
+If the repository has an AGENTS.md or CLAUDE.md, what it describes as intended is not a bug.${skip:+
+Leave out these folders: $skip}${known:+
+
+Already checked and no bug, or accepted. Do not report them again, in other words either:
+$known}${open:+
+
+Already reported and still open. Do not report them again. When the current code no longer has one of them, put its id
+(the number at the start) into resolved, otherwise leave it out:
+$open}
+Everything not named above that is no bug: leave it out. resolved is an empty list when nothing applies.
 No bug found: an empty list. Answer with JSON that matches the schema, nothing else.
 EOF
 }
 
-# codex_scan_codex_run <worktree> <prompt> <out file> <schema file>: Codex, read-only, its last message into <out file>.
+# codex_scan_codex_run <worktree> <prompt> <out file> <schema file> [repo path]: Codex, read-only, its last message into <out file>.
 codex_scan_codex_run() {
-  local codex args
+  local codex args model effort
   codex="$(codex_scan_codex)" || return 3
   args=(exec --sandbox read-only --ephemeral --skip-git-repo-check --cd "$1" --output-schema "$4" --output-last-message "$3")
-  [ -z "${DEPLOYS_CODEX_MODEL:-}" ] || args+=(--model "$DEPLOYS_CODEX_MODEL")
+  model="${DEPLOYS_CODEX_MODEL:-$(codex_setting model "${5:-}")}"; effort="$(codex_setting effort "${5:-}")"
+  [ -z "$model" ] || args+=(--model "$model")
+  [ -z "$effort" ] || args+=(-c "model_reasoning_effort=\"$effort\"")
   printf '%s\n' "$2" | with_timeout "${DEPLOYS_CODEX_TIMEOUT:-1800}" "$codex" "${args[@]}" - >/dev/null 2>"$3.err"
 }
 
@@ -124,9 +149,28 @@ codex_scan_cleanup() {
   rm -rf -- "$2"
 }
 
+# codex_scan_scopes <repo path> <commit>: one line per part a first scan reads by itself: an empty line for the whole
+# tree, or the top folders when it has more files than one run can follow (DEPLOYS_CODEX_FILES, 1500).
+codex_scan_scopes() {
+  repos_git -C "$1" -c core.quotePath=false ls-tree -r --name-only "$2" | awk -F/ -v max="${DEPLOYS_CODEX_FILES:-1500}" '
+    { n++; d = NF > 1 ? $1 "/" : "the files in the top folder"; if (!(d in seen)) { seen[d] = 1; order[++k] = d } }
+    END { if (n <= max || k < 2) print ""; else for (i = 1; i <= k; i++) print order[i] }'
+}
+
+# codex_scan_clean <repo path> <commit> <answer file>: the findings whose file is really there and in no left-out folder,
+# and how many were dropped: a place that does not exist cannot be checked or fixed.
+codex_scan_clean() {
+  repos_git -C "$1" -c core.quotePath=false ls-tree -r --name-only "$2" > "$3.files"
+  codex_setting skip "$1" > "$3.skip"
+  jq -c --rawfile fs "$3.files" --rawfile sk "$3.skip" '($fs | split("\n") | map({key: ., value: true}) | from_entries) as $has | ($sk | split("\n") | map(select(. != ""))) as $skip
+    | [.findings[] | {severity, file: (.file | tostring | ltrimstr("./") | ltrimstr("/")), line, title, detail} + ({category, confidence} | with_entries(select(.value != null)))] as $f
+    | [$f[] | select(.file as $x | $has[$x] and ($skip | any(. as $s | $x | startswith($s + "/")) | not))] as $ok
+    | {findings: $ok, dropped: (($f | length) - ($ok | length)), resolved: [.resolved[]? | strings]}' "$3"
+}
+
 # codex_scan_one <repo path> <full 0|1> <dry 0|1> <state JSON>: one JSON line {repo, status, from, to, findings, error}.
 codex_scan_one() {
-  local repo="$1" full="$2" dry="$3" st="$4" name def to from wt out sc rc err
+  local repo="$1" full="$2" dry="$3" st="$4" name def to from wt out sc rc err scope i=0 by="" clean used
   name="${repo##*/}"
   if ! repos_git -C "$repo" remote get-url origin >/dev/null 2>&1; then
     jq -nc --arg r "$name" --arg p "$repo" '{repo:$r, path:$p, status:"no origin", findings:[]}'; return 0
@@ -155,14 +199,32 @@ codex_scan_one() {
     rm -rf "$wt"; jq -nc --arg r "$name" --arg p "$repo" --arg e "${err:0:200}" '{repo:$r, path:$p, status:"error", error:("git worktree: " + $e)}'; return 0
   fi
   out="$wt/answer.json"; sc="$wt/schema.json"; codex_scan_schema > "$sc"
-  rc=0; codex_scan_codex_run "$wt/tree" "$(codex_scan_prompt "$from" "$to")" "$out" "$sc" || rc=$?
-  err="$(codex_scan_why "$out.err")"
+  rc=0
+  while IFS= read -r scope <&3; do
+    i=$((i + 1)); rc=0
+    codex_scan_codex_run "$wt/tree" "$(codex_scan_prompt "$from" "$to" "$repo" "$scope")" "$out.$i" "$sc" "$repo" || rc=$?
+    err="$(codex_scan_why "$out.$i.err")"
+    if [ "$rc" != 0 ] && codex_scan_is_limit "$err" && codex_stand_in "$wt/tree" "$(codex_scan_prompt "$from" "$to" "$repo" "$scope")" "$out.$i"; then rc=0; by=claude; fi
+    [ "$rc" = 0 ] && jq -e '.findings | type == "array"' "$out.$i" >/dev/null 2>&1 || break
+  done 3< <(if [ -n "$from" ]; then echo; else codex_scan_scopes "$repo" "$to"; fi)
+  clean=""
+  # One answer per part; a part without a readable one means the scan of this repo failed.
+  local n=1 parts=(); while [ "$n" -le "$i" ]; do parts+=("$out.$n"); n=$((n + 1)); done
+  if [ "$rc" = 0 ] && jq -s -e --argjson n "$i" 'length == $n and all(.[]; .findings | type == "array")' "${parts[@]}" >/dev/null 2>&1; then
+    jq -s -c '{findings: [.[].findings[]], resolved: [.[].resolved[]?]}' "${parts[@]}" > "$out"
+    clean="$(codex_scan_clean "$repo" "$to" "$out")" || clean=""
+    if [ -n "$clean" ] && [ "$(codex_setting secondOpinion)" = true ]; then
+      clean="$(jq -c --argjson f "$(codex_second_opinion "$wt/tree" "$(jq -c .findings <<<"$clean")")" '.findings = $f' <<<"$clean")"
+    fi
+  fi
   repos_git -C "$repo" worktree remove --force "$wt/tree" >/dev/null 2>&1 || true
   repos_git -C "$repo" worktree prune >/dev/null 2>&1 || true
-  if [ "$rc" = 0 ] && jq -e '.findings | type == "array"' "$out" >/dev/null 2>&1; then
-    jq -c --arg r "$name" --arg p "$repo" --arg f "$from" --arg t "$to" \
-      '{repo:$r, path:$p, status:"scanned", from:(if $f == "" then null else $f end), to:$t,
-        findings:[.findings[] | {severity, file, line, title, detail}]}' "$out"
+  if [ -n "$clean" ]; then
+    # Codex ends its log with "tokens used" and the number, on that line or the next.
+    used="$(cat "$out".[0-9]*.err 2>/dev/null | awk 'tolower($0) ~ /tokens used/ { l = $0; sub(/.*[Uu]sed:?/, "", l); if (l !~ /[0-9]/) getline l; gsub(/[^0-9]/, "", l); s += l } END { print s + 0 }')"
+    jq -c --arg r "$name" --arg p "$repo" --arg f "$from" --arg t "$to" --arg by "$by" --argjson used "${used:-0}" \
+      '{repo:$r, path:$p, status:"scanned", from:(if $f == "" then null else $f end), to:$t, findings, resolved, dropped}
+        + (if $by == "" then {} else {by: $by} end) + (if $used > 0 then {tokens: $used} else {} end)' <<<"$clean"
   else
     jq -nc --arg r "$name" --arg p "$repo" --arg e "codex exited $rc: $err" --argjson l "$(codex_scan_is_limit "$err" && echo true || echo false)" \
       '{repo:$r, path:$p, status:"error", error:$e} + (if $l then {limit: true} else {} end)'
@@ -402,6 +464,15 @@ codex_scan_schedule() {
   esac
 }
 
+# What Codex says is no longer in the code (its file changed since): settled as "gone", open findings of this repo only.
+codex_scan_resolved() {  # codex_scan_resolved <repo path> <result line>
+  local f; [ "$(jq '.resolved | length' <<<"$2")" -gt 0 ] || return 0
+  f="$(codex_open_findings | jq -s -c --arg p "$1" --argjson l "$2" '[.[] | select(.path == $p) | .codex.findings[] | select(.id as $i | $l.resolved | index($i)) | select(.result == null)]')"
+  [ "$f" != '[]' ] || return 0
+  cfa_change 'reduce $f[] as $x (.; .items[$x.key] = ((.items[$x.key] // {}) + {path: $p, file: $x.file, title: $x.title, result: "gone", reason: "no longer in the code, says the scan", at: $at}))' \
+    --argjson f "$f" --arg p "$1" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" || true
+}
+
 codex_scan_lock() { echo "$CONFIG_DIR/locks/codex-scan"; }
 codex_scan_end() { rm -f "$(codex_scan_dir)/progress.json"; job_unlock "$(codex_scan_lock)"; }
 
@@ -417,6 +488,23 @@ x_codex_main() {
     schedule) shift; codex_scan_schedule "$@"; return ;;
     last) shift; codex_scan_last "$@"; return ;;
     open) shift; codex_open_list "$@"; return ;;
+    mark) shift; codex_mark "$@"; return ;;
+    note) shift; codex_note "$@"; return ;;
+    set) shift; codex_set "$@"; return ;;
+    explain) shift; codex_explain "$@"; return ;;
+    blame) shift; codex_blame "$@"; return ;;
+    stats) shift; codex_stats "$@"; return ;;
+    night) shift; codex_night "$@"; return ;;
+    pr) shift; codex_pr "$@"; return ;;
+    ask) shift; codex_ask "$@"; return ;;
+    similar) shift; codex_similar "${1:-}"; return ;;
+    rules) shift; codex_rules "${1:-}"; return ;;
+    semgrep) shift; codex_semgrep "$@"; return ;;
+    code) shift; codex_code "$@"; return ;;
+    diff) shift; codex_diff "$@"; return ;;
+    revert) shift; codex_revert "$@"; return ;;
+    issue) shift; codex_issue "${1:-}"; return ;;
+    settings) if [ "${2:-}" = --json ]; then codex_settings; else codex_settings | jq .; fi; return ;;
     fix) shift; codex_scan_fix "$@"; return ;;
     fix-all) shift; codex_fix_all "$@"; return ;;
   esac
@@ -459,26 +547,42 @@ x_codex_main() {
     trap_fn codex_scan_end
     f="$(codex_scan_dir)/$(date +%Y-%m-%d-%H%M%S).json"
   fi
-  for r in "${repos[@]}"; do
-    [ "${json:-0}" = 1 ] || [ "$dry" = 1 ] || echo "Scanning ${r##*/} ..." >&2
-    st="$(codex_scan_state)"; at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    [ "$dry" = 1 ] || jq -nc --arg r "${r##*/}" --arg at "$at" --argjson d "$i" --argjson t "${#repos[@]}" '{at:$at, repo:$r, done:$d, total:$t}' | atomic_write "$(codex_scan_dir)/progress.json"
-    i=$((i + 1))
-    rc=0; line="$(codex_scan_one "$r" "$full" "$dry" "$st")" || rc=$?
-    [ "$rc" != 3 ] || { echo "Codex is not installed. $CODEX_INSTALL" >&2; return 3; }
-    [ -n "$line" ] || continue
-    # When its commits were read, not when the whole scan ended: a fix merged in between settles the finding.
-    line="$(jq -c --arg at "$at" '. + {at: $at}' <<<"$line")"
-    all="$all$line"$'\n'
-    # At the usage limit every other repo would fail as well.
-    ! jq -e '.limit == true' >/dev/null <<<"$line" || waiting=$((${#repos[@]} - i))
+  local par=1 k batch bdir=""
+  if [ "$dry" = 0 ]; then par="$(codex_setting parallel)"; par="${par:-1}"; bdir="$(mktemp -d "$(tmp_base)/deploys-codex-b.XXXXXX")"; trap_fn exit_rmrf "$bdir"; fi
+  while [ "$i" -lt "${#repos[@]}" ]; do
+    # Several at once only while the Mac has room; without a reading of the load, one.
+    k=1; [ "$par" = 1 ] || ! declare -F perf_main >/dev/null || [ "$(perf_main status --json 2>/dev/null | jq -r '.level // ""')" != green ] || k="$par"
+    batch=("${repos[@]:$i:$k}")
+    st="$(codex_scan_state)"; at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; k=0
+    for r in "${batch[@]}"; do [ "${json:-0}" = 1 ] || [ "$dry" = 1 ] || echo "Scanning ${r##*/} ..." >&2; done
     if [ "$dry" = 0 ]; then
-      codex_scan_result "$all" 0 "$waiting" | atomic_write "$f" || die "the scan could not be saved ($f)"
-      if [ "$(jq -r '.status' <<<"$line")" = scanned ]; then
-        jq -c --arg r "$r" --arg t "$(jq -r .to <<<"$line")" --arg at "$at" '.[$r] = {sha:$t, at:$at}' <<<"$st" | atomic_write "$(codex_scan_state_file)"
-      fi
+      jq -nc --arg r "$(printf '%s\n' "${batch[@]##*/}" | paste -sd, - | sed 's/,/, /g')" --arg at "$at" --argjson d "$i" --argjson t "${#repos[@]}" '{at:$at, repo:$r, done:$d, total:$t}' | atomic_write "$(codex_scan_dir)/progress.json"
     fi
-    ! jq -e '.limit == true' >/dev/null <<<"$line" || break
+    if [ "${#batch[@]}" -gt 1 ]; then
+      for r in "${batch[@]}"; do ( rc=0; codex_scan_one "$r" "$full" 0 "$st" > "$bdir/$k" || rc=$?; echo "$rc" > "$bdir/$k.rc" ) & k=$((k + 1)); done
+      wait
+    fi
+    k=0
+    for r in "${batch[@]}"; do
+      i=$((i + 1)); rc=0
+      if [ "${#batch[@]}" -gt 1 ]; then line="$(cat "$bdir/$k" 2>/dev/null)"; rc="$(cat "$bdir/$k.rc" 2>/dev/null || echo 1)"; k=$((k + 1))
+      else line="$(codex_scan_one "$r" "$full" "$dry" "$st")" || rc=$?; fi
+      [ "$rc" != 3 ] || { echo "Codex is not installed. $CODEX_INSTALL" >&2; return 3; }
+      [ -n "$line" ] || continue
+      # When its commits were read, not when the whole scan ended: a fix merged in between settles the finding.
+      line="$(jq -c --arg at "$at" '. + {at: $at}' <<<"$line")"
+      all="$all$line"$'\n'
+      # At the usage limit every other repo would fail as well.
+      ! jq -e '.limit == true' >/dev/null <<<"$line" || waiting=$((${#repos[@]} - i))
+      if [ "$dry" = 0 ]; then
+        codex_scan_result "$all" 0 "$waiting" | atomic_write "$f" || die "the scan could not be saved ($f)"
+        if [ "$(jq -r '.status' <<<"$line")" = scanned ]; then
+          codex_scan_resolved "$r" "$line"
+          codex_scan_state | jq -c --arg r "$r" --arg t "$(jq -r .to <<<"$line")" --arg at "$at" '.[$r] = {sha:$t, at:$at}' | atomic_write "$(codex_scan_state_file)"
+        fi
+      fi
+    done
+    ! jq -s -e 'any(.[]; .limit == true)' >/dev/null <<<"$all" || { waiting=$((${#repos[@]} - i)); break; }
   done
   res="$(codex_scan_result "$all" "$dry" "$waiting")"
   if [ "$dry" = 0 ]; then

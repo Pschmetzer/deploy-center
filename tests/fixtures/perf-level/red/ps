@@ -1,0 +1,2 @@
+  101     1 400000 /Users/you/Library/Application Support/Claude/claude-code/2.1.0/abc/claude.app/Contents/MacOS/claude --output-format stream-json
+  102   101 100000 /opt/homebrew/bin/node /Users/you/Applications/Deploy Center.app/Contents/Resources/mcp/server.mjs

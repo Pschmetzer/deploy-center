@@ -78,6 +78,9 @@ extension DeploySnapshot {
         var control: Control? = nil
         /// Claude accounts with their weekly use and reset (nil when the app has no reading yet).
         var claude: [ClaudeAccount]? = nil
+        /// Open Codex findings and how many are high (the "Codex" widget); nil when not known.
+        struct Codex: Codable, Equatable { let open: Int; let high: Int }
+        var codex: Codex? = nil
         /// What needs a look, most urgent first; at most eight.
         var attention: [Item] = []
         /// How many items there were before the cut to eight, for "+N more".

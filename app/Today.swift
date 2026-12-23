@@ -175,6 +175,7 @@ extension Store {
             let c = SessionControlText.widgetCounts(control.sessions)
             today.control = .init(stuck: c.stuck, asking: c.asking, waiting: c.waiting)
         }
+        today.codex = InfoWatch.shared.open.map { .init(open: $0, high: InfoWatch.shared.high ?? 0) }
         today.claude = ClaudeStateWatch.shared.accounts(masked: Demo.on, mask: Demo.mask)
         return today
     }

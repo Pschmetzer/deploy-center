@@ -71,7 +71,7 @@
 #   deploys env-diff <p> [--json] [--cached] | warn on|off   variable NAMES in production but not in preview and the other way (never values); exit 1 when they differ; warn on: preview and plan name such projects
 #   deploys env-age [<p>...] [--days 180] [--all] [--json]   variable NAMES not changed for that long, a reminder to rotate keys (never values)
 #   deploys env-check <p> [--json]            variables the waiting code reads that production lacks (names only; exit 1, 3 incomplete)
-#   deploys perf status|gate|history|export|usage|commands|causes|at|builds|gate-stats|balance|calibrate|metrics|advice|brake|clean|shed|finished|mcp|consumers|stop|wake|install [--stop-finished|--pause-checks]  how full the Mac is, hold heavy commands, Docker stop/wake (docs/PERF.md)
+#   deploys perf status|gate|history|export|usage|commands|causes|at|builds|gate-stats|balance|calibrate|metrics|advice|selftest|brake|clean|shed|finished|mcp|consumers|stop|wake|install [--stop-finished|--pause-checks]  how full the Mac is, hold heavy commands, Docker stop/wake (docs/PERF.md)
 #   deploys group list|add <name> <p>...|remove <name>|run <name> [--yes]   your own ordered groups; run waits for each member, stops at the first failure, starts only with --yes or "y"
 #   deploys prepare on [HH:MM] [--when-green] [--no-freeze] [--yes] | off | status | show | run   a morning job that gets a deploy ready; it starts only with --yes stored
 #   deploys creds [--max-age 90] [--json]     where each platform's key comes from, if it works, how old a keychain key is
@@ -2569,18 +2569,9 @@ ck_osv() {
     *) jq -nc --arg e "osv-scanner exited $rc" '{status:"error", count:0, items:[], error:$e}' ;;
   esac
 }
-ck_gitleaks() {
-  ck_has gitleaks || { echo '{"status":"missing","count":0,"items":[]}'; return; }
-  local out rc=0; out="$(cd "$1" && ck_limit gitleaks git --redact --no-banner --report-format json --report-path - --exit-code 2 . 2>/dev/null)" || rc=$?
-  case "$rc" in 0|2) echo "${out:-[]}" | jq -ec '[.[] | {rule:.RuleID, file:.File, line:.StartLine, commit:((.Commit // "")[0:7])}]
-      | unique | {status:(if length > 0 then "found" else "clean" end), count:length, items:.}' 2>/dev/null \
-      || echo '{"status":"error","count":0,"items":[],"error":"gitleaks: unreadable output"}' ;;
-    *) jq -nc --arg e "gitleaks exited $rc" '{status:"error", count:0, items:[], error:$e}' ;;
-  esac
-}
 ck_semgrep() {
   ck_has semgrep || { echo '{"status":"missing","count":0,"items":[]}'; return; }
-  local out rc=0; out="$(cd "$1" && ck_limit semgrep scan --config "$CHECK_SEMGREP_CONFIG" --metrics=off --json --quiet . 2>/dev/null)" || rc=$?
+  local out rc=0; out="$(cd "$1" && ck_limit semgrep scan --config "$CHECK_SEMGREP_CONFIG" ${CK_RULES[@]+"${CK_RULES[@]}"} --metrics=off --json --quiet . 2>/dev/null)" || rc=$?
   # A failed run with no finding is not "clean" (bad config, no network, timeout).
   if [ "$rc" != 0 ] && [ "$(echo "$out" | jq '.results | length' 2>/dev/null)" -gt 0 ] 2>/dev/null; then rc=0; fi
   [ "$rc" = 0 ] || { jq -nc --arg e "semgrep exited $rc" '{status:"error", count:0, items:[], error:$e}'; return; }
@@ -2604,6 +2595,8 @@ check_run() {  # check_run <id> <owner/repo> <branch>: the three tools, then the
     err="$(tail -1 "$SCAN_DIR/logs/$id.err")"; ck_fail "$id" "${err:-checkout failed}"
     trap_pop; return 1
   fi
+  # Rules made from the bugs that were fixed in this repo (deploys codex semgrep <repo> --save).
+  CK_RULES=(); [ ! -s "$CONFIG_DIR/codex/semgrep/$(sc_slug "$repo").yml" ] || CK_RULES=(--config "$CONFIG_DIR/codex/semgrep/$(sc_slug "$repo").yml")
   o="$(ck_osv "$work")"; g="$(ck_gitleaks "$work")"; m="$(ck_semgrep "$work")"
   ck_save "$id" "$repo" "$br" "$sha" "$o" "$g" "$m"; m="$(jq -c .semgrep "$SCAN_DIR/checks/$id.json")"
   sc_edit '.checks = ((.checks // []) | map(if .id == $i then . + {status:"done", sha:$s, osv:$c.osv.count, gitleaks:($c.gitleaks.count + $c.sec), semgrep:$c.semgrep.count,
@@ -4225,16 +4218,16 @@ case "${1:-} ${2:-}" in
         render_call GET "/blueprints?limit=50" 2>/dev/null \
           | jq -c '.[].blueprint | select(.autoSync==true) | {kind:"render-blueprint", where:.name, detail:"auto-sync on"}' || true
       fi
-      if type -P gh >/dev/null 2>&1; then
-        { jq -r '.[] | select(.repo and (.type // "github") == "github") | "\(.org)/\(.repo)"' "$REPOS" 2>/dev/null
+      if type -P gh >/dev/null 2>&1 || type -P glab >/dev/null 2>&1 || [ -n "$(gitlab_token)" ]; then
+        { jq -r '.[] | select(.repo) | if (.type // "github") == "github" then "\(.org)/\(.repo)" elif .type == "gitlab" then .repo else empty end' "$REPOS" 2>/dev/null
           echo "${svcs:-[]}" | jq -r '.[] | .repo // empty | select(test("^https://github.com/")) | sub("^https://github.com/";"") | sub("\\.git$";"")'
           # The GitHub repos of every other platform that is on (Netlify, Cloudflare, Coolify, ...).
           for p in $(active_providers); do
             case "$p" in vercel|render) continue ;; esac
-            ( "${p}_json" ) 2>/dev/null | jq -r '.[]? | .repo // empty' 2>/dev/null \
-              | while IFS= read -r r; do [ "$(githost_of "$r")" = github ] && echo "$r"; done || true
+            ( "${p}_json" ) 2>/dev/null | jq -r '.[]? | .repo // empty' 2>/dev/null || true
           done
-        } | sort -u | tr '\n' '\000' | xargs_par -0 -r -P "$(parallel_limit 8)" -n 1 bash -c 'workflow_hits "$1" "$0"' "$tmp"
+        } | sort -u > "$tmp/repos.list"
+        repo_hits "$tmp/repos.list" "$tmp"
         cat_all "$tmp"/*.jsonl
       fi
     } | jq -s '.'; }

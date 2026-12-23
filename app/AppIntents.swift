@@ -274,6 +274,33 @@ struct SpeedSwitchIntent: AppIntent {
     }
 }
 
+/// Open Codex findings. Like the weekly report without a phrase of its own (macOS allows ten); it is in the Shortcuts app.
+struct CodexFindingsIntent: AppIntent {
+    static let title: LocalizedStringResource = "Open Codex findings"
+    static let description = IntentDescription("How many bugs Codex found that are still open. Gives the number of high ones.")
+
+    @MainActor func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
+        await InfoWatch.shared.refresh()
+        guard let open = InfoWatch.shared.open else { throw IntentMessage(text: L("No Codex scan yet.", "Noch keine Codex-Prüfung.")) }
+        let high = InfoWatch.shared.high ?? 0
+        return .result(value: high, dialog: IntentDialog(stringLiteral: L("\(open) open findings, \(high) high.", "\(open) offene Funde, \(high) hoch.")))
+    }
+}
+
+/// Starts or stops "Fix all" of the Info Center. It opens pull requests and deploys nothing.
+struct CodexFixAllIntent: AppIntent {
+    static let title: LocalizedStringResource = "Fix Codex findings"
+    static let description = IntentDescription("Starts Fix all (Codex scans, Claude fixes, one pull request per repo) or stops it. Deploys nothing.")
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+    @Parameter(title: "Stop instead", default: false) var stop: Bool
+
+    @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
+        do { _ = try await Tool.run(["codex", "fix-all"] + (stop ? ["stop"] : []), timeout: 60) }
+        catch { throw IntentMessage(text: (error as? ToolError)?.message ?? error.localizedDescription) }
+        return .result(dialog: IntentDialog(stringLiteral: stop ? L("Stopped.", "Gestoppt.") : L("Started.", "Gestartet.")))
+    }
+}
+
 // MARK: - Shortcuts and Spotlight
 
 struct DeployCenterShortcuts: AppShortcutsProvider {

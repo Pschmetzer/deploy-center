@@ -63,3 +63,8 @@
 "How busy is my Mac?" = "Wie ausgelastet ist mein Mac?";
 "Reads out how full this Mac is: level, load, swap, temperature and the checks that wait. Changes nothing. Gives the level: green, yellow, red or unknown." = "Liest vor, wie voll dieser Mac ist: Stufe, Last, Swap, Temperatur und die wartenden Checks. Ändert nichts. Gibt die Stufe zurück: green, yellow, red oder unknown.";
 "Reads out the Mac's load light, the Claude limit, the sessions waiting on you and the red builds. Changes nothing. Gives the count of red builds." = "Liest die Lastampel des Macs, das Claude-Limit, die auf dich wartenden Sitzungen und die roten Builds vor. Ändert nichts. Gibt die Zahl der roten Builds zurück.";
+"Open Codex findings" = "Offene Codex-Funde";
+"How many bugs Codex found that are still open. Gives the number of high ones." = "Wie viele von Codex gefundene Fehler noch offen sind. Gibt die Zahl der hohen zurück.";
+"Fix Codex findings" = "Codex-Funde beheben";
+"Starts Fix all (Codex scans, Claude fixes, one pull request per repo) or stops it. Deploys nothing." = "Startet „Alles beheben“ (Codex prüft, Claude behebt, ein Pull Request je Repo) oder stoppt es. Deployt nichts.";
+"Stop instead" = "Stattdessen stoppen";

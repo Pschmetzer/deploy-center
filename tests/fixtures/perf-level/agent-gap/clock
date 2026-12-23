@@ -1,0 +1,3 @@
+kern.boottime: { sec = 1799900000, usec = 1 } Thu Jan 14
+kern.sleeptime: { sec = 1799950000, usec = 0 } x
+kern.waketime: { sec = 1799960000, usec = 0 } x

@@ -1,0 +1,2 @@
+- Every minute the perf agent also notes CPU in %, graphics, memory compressor, disk and network speed, battery and watts, the CPU speed limit, Spotlight, Time Machine and XProtect, open simulators and test browsers, and what the measuring itself costs. A value the Mac does not give stays empty, never 0.
+- Once a day it notes how much was written to the SSD and how big Docker's images and the build caches are (`perf/sizes.jsonl`).

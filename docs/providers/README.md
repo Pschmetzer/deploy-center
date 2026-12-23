@@ -18,7 +18,7 @@ Vercel and Render are on by default; the others are opt-in (`deploys providers e
 | [Firebase Hosting](firebase.md) | no | no | no | yes | no | no |
 | [GitHub Pages](ghpages.md) | no | no | yes | yes | yes | no |
 | [Koyeb](koyeb.md) | no | no | yes | no | yes | no |
-| [Northflank](northflank.md) | no | yes | no | no | no | no |
+| [Northflank](northflank.md) | no | yes | yes | no | yes | no |
 | [Deno Deploy](deno.md) | no | no | no | yes | yes | no |
 | [Deploy hook](hook.md) | no | no | no | no | no | no |
 

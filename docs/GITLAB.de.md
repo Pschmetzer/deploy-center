@@ -111,7 +111,7 @@ oder curl.
   enthält ihre Pipelines nicht, und für jeden einzelnen nachzufragen würde einen Aufruf pro MR kosten.
 - **Bots** werden am Namen erkannt, da GitLab in diesen Antworten nur wenige Benutzer als Bots markiert.
 - `.gitlab-ci.yml` zählt in den Details als riskante Datei, neben `.github/workflows/`.
-- `deploys triggers` listet nur GitHub-Workflows; nach GitLab-Pipelines, die deployen, wird nicht gesucht.
+- `deploys triggers` liest `.gitlab-ci.yml` auf dem Standard-Branch; eingebundene Dateien (`include`) werden nicht verfolgt.
 
 ## Vercel-Projekte auf GitLab
 

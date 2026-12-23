@@ -276,11 +276,13 @@ perf_tick_main() {
   snap="$(perf_judge "$raw" "$procs" "$conf" "$(perf_prev_sample "$now" 30)")" || return 0
   perf_record "$now" "$(echo "$raw" | awk '{print $11}')"
   snap="$(perf_with_limits "$snap" "$conf" 2>/dev/null || echo "$snap")"
+  ! declare -F perflevel_tick >/dev/null || snap="$(perflevel_tick "$snap")"   # lib/x-perf-level.sh: two equal readings
   ! declare -F perfstore_status >/dev/null || snap="$(perfstore_status "$snap")"   # lib/x-perf-store.sh
   perf_history_add "$snap"
   mkdir -p "$PERF_DIR"; echo "$snap" > "$PERF_DIR/status.json.$$" && mv -f "$PERF_DIR/status.json.$$" "$PERF_DIR/status.json"
   lvl="$(jq -r .level <<<"$snap")"
   ! declare -F perfstore_tick >/dev/null || perfstore_tick "$snap" || true   # hourly.jsonl, daily.jsonl
+  ! declare -F perfsense_tick >/dev/null || perfsense_tick "$snap" || true   # lib/x-perf-sense.sh: sizes once a day
   # A gap (restart, the agent paused): "red since" from before says nothing about now.
   local seen; seen="$(cat "$PERF_DIR/last-tick" 2>/dev/null || true)"; echo "$now" > "$PERF_DIR/last-tick"
   [[ "$seen" =~ ^[0-9]+$ ]] && [ $(( now - seen )) -le 600 ] || rm -f "$PERF_DIR/red-since"
@@ -326,7 +328,8 @@ perf_tick_main() {
     echo "$now" > "$PERF_DIR/last-clean"
     if [ "$(jq -r .clean <<<"$conf")" = true ]; then json=0 perf_clean_main --yes --quiet; else json=0 perf_clean_main --dry-run --quiet; fi
   fi
-  ! declare -F perfstore_fast >/dev/null || perfstore_fast "$lvl" || true   # every 5 s while the Mac is busy: last, it fills the minute
+  ! declare -F perfstore_fast >/dev/null || perfstore_fast "$(jq -r 'if .level == "green" then .levelRaw // .level else .level end' <<<"$snap")" || true   # every 5 s while the Mac is busy: last, it fills the minute
+  ! declare -F perfsense_cost >/dev/null || perfsense_cost || true
   return 0
 }
 

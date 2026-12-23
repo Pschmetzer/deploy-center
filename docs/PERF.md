@@ -24,6 +24,12 @@ The signals: the kernel's memory pressure level (`kern.memorystatus_vm_pressure_
 and how many heavy checks already run. The "free %" of `memory_pressure` counts inactive and compressible pages and
 ignores swap, so it is only a side signal.
 
+The level that the app, the history and `deploys perf status` show changes only after two equal readings of the agent, a minute
+apart, so a short spike does not turn the menu bar yellow and back. Red because of memory (critical pressure, swap almost full,
+under 10 % free) shows at once. When two readings in a row differ but are both worse (yellow, then red) or both better, the nearer
+one shows. `perf/status.json` keeps the reading itself in `levelRaw` and `reasonsRaw`, the minute line in `lr`; causes, runs and
+builds are noted with it. The gate below always goes by the reading.
+
 Groups: Claude Code sessions, the Claude app, MCP servers, checks and builds, dev servers, Xcode and Swift, Chrome,
 Docker and VMs, other.
 
@@ -491,12 +497,32 @@ seconds the clock was moved; when it was wrong by an hour or more for a while, t
 right again. `tc`, `fan` and `th` are the temperature (°C), the fan (RPM) and macOS's thermal state from the app's
 `perf/thermal.jsonl`; `null` where there was no reading in the last 150 seconds.
 
+Since the sensors were added, each line also has these keys; `null` always means "no value", never 0. All are read without `sudo`:
+
+| Keys | What | From |
+| --- | --- | --- |
+| `cu` `cs` `ci` | CPU for programs, for the system, idle, in % over one second | `iostat` |
+| `gpu` | busiest graphics unit, % | `ioreg` |
+| `cmp`, `pi` `po` | MB the memory compressor holds; MB per minute paged in and out | `vm_stat` |
+| `dr` `dw`, `ni` `no` | MB per second read and written; in and out over Wi-Fi and cable (not the VPN a second time) | `ioreg`, `netstat` |
+| `np` `nt`, `up` | processes, threads (every 5 minutes), seconds since the start | `ps`, `top`, `sysctl` |
+| `bat` `ac` `bw` `sw` | battery %, 1 on mains, watts into (+) or out of (-) the battery, watts of the whole Mac | `ioreg` |
+| `lim` | CPU speed limit in %; 100 is no limit, `null` where macOS does not say (often on Apple silicon) | `pmset -g therm` |
+| `spot` `tm` `xp` | CPU of Spotlight, Time Machine and XProtect, % of one core | `ps` |
+| `sim` `tb` | open simulators and test browsers (every 5 minutes; age and MB of each in `perf/open.json`) | `ps` |
+| `own` | CPU milliseconds the agent's run before this one used, with everything it started | `times` |
+
+Rates are the mean since the line before, `null` after a gap over 5 minutes or a restart. Once a day the agent adds a line to
+`perf/sizes.jsonl` (two years): MB written to the disks on the day before (`ssdMB`), TB written over the life of the SSD
+(`ssdTotalTB`, only with `smartctl` installed), the size of all Docker images and of Docker's build cache (only while Docker runs)
+and the build caches from `perf/caches.json`.
+
 While the Mac is yellow or red, the agent looks at load and swap every 5 seconds instead of once a minute (a few milliseconds a
 look); the line of the minute keeps the peaks (`pk`). `schema` in `perf/status.json` is the version of these files (2).
 
 The agent writes `perf/hourly.jsonl` (a line per finished hour, 90 days) and `perf/daily.jsonl` (a line per day of this Mac's
 calendar, `d`, two years). Besides the keys below, each has `miss` (minutes without a line) with the reasons in `why`, and `st`: least,
-mean, most and P95 of load, swap, free memory, checks, swap-out rate, temperature and fan. A day that is put together from its
+mean, most and P95 of load, swap, free memory, checks, swap-out rate, temperature, fan, `ci`, `gpu`, `dr`, `dw`, `sw`, `bat` and `lim`. A day that is put together from its
 hours, because its minutes are gone, has no P95 (`null`). `deploys perf uninstall` first copies what was measured to
 `perf/archive/<date>/`; the five newest copies stay, and the files themselves are not deleted.
 
@@ -663,6 +689,7 @@ as long (`redLoadPerCore`). All three only suggest; `perf.json` is yours to chan
 ```bash
 deploys perf metrics                  # Prometheus' text format
 deploys perf advice                   # a full test run now or later, and why
+deploys perf selftest                 # our figures next to what top says
 ```
 
 `perf metrics` prints what the perf agent wrote last: level, load per core, memory, swap, disk, sessions, checks, the minutes per
@@ -676,6 +703,10 @@ deploys perf metrics > "$DIR/deploycenter.prom.new" && mv "$DIR/deploycenter.pro
 `perf advice` measures now and answers as `perf wait --pool` would: later while the Mac is overloaded or when a full run does not
 fit next to the checks that run, with the usual time of a test run and of a wait. Sessions ask it through the MCP tool
 `deploys_perf` (`view: "advice"`, also `history` and `causes`).
+
+`perf selftest` reads our figures and `top -l 2` at the same moment and puts them side by side: load, CPU, memory, compressor,
+pages swapped out, processes. It ends with 1 when one differs more than allowed; a figure without a value is not counted. The last
+line says when the perf agent ran and how much CPU its run used.
 
 `deploys-prompt.sh --mac` puts "Mac yellow, load 2.1" into a prompt or the status line of Claude Code
 ([how](../integrations/prompt/README.md#the-load-of-the-mac)). `deploys evening` has three lines about the day (level and main
