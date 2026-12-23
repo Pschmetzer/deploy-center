@@ -45,6 +45,8 @@ struct PRsReport: Decodable, Equatable {
     var deadChecks: [DeadCheck]? = nil
     let settings: Settings?; let schedule: Bool?; let summary: Summary?
     let conflicts: [Row]?; let events: [Event]?; let errors: [Failure]?
+    /// Every open pull request of yours, with its state.
+    var prs: [Row]? = nil
 }
 
 /// Pure: the notifications not yet sent. One per repo#pr:headOid for a conflict, one per event (merged, failed).
@@ -253,7 +255,11 @@ struct PRsDeadCheckLine: View {
 
 struct PRsMenuSection: View {
     @ObservedObject var watch = PRsWatch.shared
+    @Environment(\.openWindow) private var openWindow
     var body: some View {
+        if watch.pollable {
+            Button(L("Review inbox …", "Review-Eingang …")) { openWindow(id: "prinbox"); NSApp.activate(ignoringOtherApps: true) }
+        }
         if let r = watch.report, let line = PRsNews.line(r) {
             Text(line)
             if (r.summary?.conflicts ?? 0) > 0 || (r.summary?.ready ?? 0) > 0 {
