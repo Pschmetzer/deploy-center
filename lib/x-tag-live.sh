@@ -1,14 +1,15 @@
 # shellcheck shell=bash
 # lib/x-tag-live.sh — after a deploy, two things on GitHub that say what went live (IDEEN-4 #123, #124, IDEEN-9 #44).
 # Both read the newest deploy of a project from the journal (its repository, commit and the pull requests it took live,
-# lib/x-shipped.sh) and change nothing without --yes; observer mode refuses them.
+# lib/x-shipped.sh) and change nothing without --yes; observer mode refuses them. A journal line can be only the start of
+# a build that failed later, so both first ask the host whether it serves that commit.
 #
 #   deploys tag-live <project> [--name <tag>] [--yes]    a Git tag on the commit that went live (deploy-<project>-<UTC time>)
 #   (deploys comment-live, lib/x-comment-live.sh: "Live since …" on each pull request it took live)
 #
 # A comment is written once per pull request and commit (comment-live.json remembers them), so a second run adds none.
 # Sourced by deploys; uses journal_file, CONFIG_DIR, INSIGHTS_JQ (lib/insights.sh), require_write, atomic_write, die,
-# die_usage, json.
+# die_usage, json, ai_row.
 # x-command: tag-live | a Git tag on GitHub for the commit a project's newest deploy took live (only with --yes) | deploys tag-live <project> [--name <tag>] [--yes]
 
 # live_last <project> <now>: stdin is the journal. The newest deploy of that project with a repository and a commit:
@@ -27,7 +28,18 @@ live_last_or_die() {  # <project> [live]: live_last from the journal, or the rea
   j="$(journal_file)"; [ -f "$j" ] || j=/dev/null
   l="$(live_last "$1" "$(date +%s)" "${2:-}" < "$j")" || die "Could not read the journal"
   [ -n "$l" ] || die "The journal has no deploy of $1 with a repository and a commit (deploy it with deploys deploy, or see deploys shipped $1)."
+  [ "${2:-}" = live ] || live_confirm "$l"  # "live" lines are confirmed already
   echo "$l"
+}
+
+# live_confirm <live_last json>: dies unless the host says it serves that commit.
+live_confirm() {
+  local plat name sha now
+  plat="$(jq -r .platform <<<"$1")"; name="$(jq -r .name <<<"$1")"; sha="$(jq -r .sha <<<"$1")"
+  now="$(ai_row "$plat:$name" </dev/null | jq -r '.lastSha // empty')" || now=""
+  [ -n "$now" ] || die "$plat does not say which commit of $name is live, so nothing was tagged or commented."
+  [[ "$now" == "$sha"* || "$sha" == "$now"* ]] \
+    || die "$plat/$name serves ${now:0:7}, not ${sha:0:7} of the newest deploy in the journal (it failed, still builds, or another one followed). Nothing was tagged or commented."
 }
 
 x_tag_live_main() {
