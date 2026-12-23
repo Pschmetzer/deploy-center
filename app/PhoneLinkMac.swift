@@ -206,11 +206,8 @@ struct PhoneLinkSettings: View {
                         }
                     }
             } else {
-                HStack {
-                    Text(L("This build cannot use iCloud Keychain. Use the QR code.", "Dieser Build kann den iCloud-Schlüsselbund nicht nutzen. Nimm den QR-Code."))
-                        .foregroundStyle(.secondary)
-                    Button(L("Show the QR code …", "QR-Code zeigen …")) { qr = true }.disabled(demoMode)
-                }
+                Text(L("This build cannot use iCloud Keychain. Use the QR code below.", "Dieser Build kann den iCloud-Schlüsselbund nicht nutzen. Nimm den QR-Code weiter unten."))
+                    .foregroundStyle(.secondary)
             }
             HStack {
                 SecureField(hasVercel ? L("Vercel token for the iPhone: saved", "Vercel-Token fürs iPhone: gespeichert")
