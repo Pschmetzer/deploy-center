@@ -133,6 +133,7 @@ verlinken auf `baseUrl` (die `feed_url` des JSON-Feeds ist `<baseUrl>feed.json`)
 | `timeline` | `30` | Wie viele Deploys die Zeitleiste behält. |
 | `timelinePerProject` | `10` | Höchstens so viele davon je Projekt, damit ein geschäftiges Projekt die anderen nicht aus der Liste drängt. |
 | `historyDays` | `30` | Tage im Balken jedes Projekts (0 bis 90; 0: kein Balken). Aus demselben Journal, oder ohne eines aus dem Verlauf der Plattformen. |
+| `certs` | `false` | `true`: Jede Karte mit `url` zeigt, wie viele Tage das TLS-Zertifikat dieser Adresse noch gilt (`deploys certs`; nur der Host der `url`, nie andere Adressen der Plattform). Mit `--no-check` nicht gelesen. |
 | `uptimeDays` | `90` | Tage an Seitenprüfungen, die `checks.jsonl` für die Verfügbarkeit je Karte behält (0 bis 365; 0: keine). |
 | `lang` | `en` | `en` oder `de`: die Texte der Seite, die Titel des Feeds und „Updated“ in `status.json`. |
 | `staleHours` | `48` | Ist die Seite älter als das (der Job, der sie macht, hat vielleicht aufgehört), sagt eine rote Zeile auf der Seite, wie alt sie ist. Braucht Skripte im Browser. |

@@ -63,6 +63,8 @@ cfg="$(jq -c '
      staleHours: ((.staleHours // 48) | if type == "number" and . > 0 then . else error("staleHours must be a positive number") end),
      journal: (.journal // null),
      # Days of site checks kept in checks.jsonl beside the page, for the uptime on each card (0: none kept).
+     # Opt-in: the days left on the TLS certificate of each url (deploys certs), on its card.
+     certs: (.certs == true),
      uptimeDays: ((.uptimeDays // 90) | if type == "number" and . >= 0 and . <= 365 then floor else error("uptimeDays must be a number from 0 to 365") end),
      # Planned maintenance: {title, start, end, id?, note?, projects?}. Times like 2027-01-05T22:00:00Z.
      # Without projects the window concerns every project. The id keeps the feed entry the same when
@@ -178,7 +180,7 @@ cap_timeline='sort_by(.at) | reverse
       | if (.n[$k] // 0) < $cfg.timelinePerProject then .n[$k] += 1 | .out += [$e] else . end) | .out) | .[0:$cfg.timeline]'
 tmp_hist="$(mktemp)"; trap 'rm -f "$tmp_hist"' EXIT
 extra='{}'
-# Site checks run one after the other, each up to about two minutes in the worst case: the whole
+# Site checks run eight at a time, each up to about two minutes in the worst case: the whole
 # round gets a budget (STATUSPAGE_CHECK_BUDGET seconds, default 480); a site not reached by then
 # is left unchecked (no card line) and said on stderr, so the job still ends in time.
 check_start=$SECONDS; budget="${STATUSPAGE_CHECK_BUDGET:-480}"; case "$budget" in ''|*[!0-9]*) budget=480 ;; esac
@@ -207,6 +209,35 @@ site_check() {  # site_check <what> <url> [expect JSON]
     + (if $codeok and $found == false then {reason: "text"} elif ($codeok | not) and $e != null and $e.status != null and $c > 0 then {reason: "status"} else {} end)
     + (if $e != null and $e.maxMs != null and $codeok and $found != false and $ms > $e.maxMs then {slow: true} else {} end)'
 }
+# Every check first, eight at a time, each answer into its own file ("<project>" or "<project>.<component>").
+checks="$(mktemp -d)"; trap 'rm -f "$tmp_hist"; rm -rf "$checks"' EXIT
+jobs_run=0
+jq -r --argjson c "$cfg" 'def line: map(tostring | gsub("[\n\u001f]"; " ")) | join("\u001f");
+    to_entries[] | .key as $i | $c.projects[$i] as $conf
+    | ([$i, .value.name, (.value.url // ""), ($conf.expect // null | tojson)] | line),
+      ($conf.components | to_entries[] | ["\($i).\(.key)", "\($conf.name) / \(.value.name)", .value.url, "null"] | line)' <<<"$picked" > "$checks/jobs"
+while IFS=$'\x1f' read -r key what curl_ expect; do
+  site_check "$what" "$curl_" "$expect" > "$checks/$key" &
+  jobs_run=$((jobs_run + 1)); [ $((jobs_run % 8)) != 0 ] || wait
+done < "$checks/jobs"
+wait
+checked() { if [ -s "$checks/$1" ]; then cat "$checks/$1"; else echo null; fi; }
+cert_jq='to_entries | map(.key as $i | .value as $v
+        | (($v.url // "") | sub("^[a-z]+://"; "") | sub("[/?#].*$"; "") | sub(":[0-9]*$"; "")) as $h
+        | first($certs[] | select(.host == $h and .name == $v.name and .platform == $v.platform and .daysLeft != null))
+        | {($i | tostring): .daysLeft}) | add // {}'
+# Only the certificate of a configured url's own host: the platform's other addresses stay off the page.
+certdays='{}'
+if [ "$check" = 1 ] && [ "$(jq -r .certs <<<"$cfg")" = true ]; then
+  # Exit 1 means one runs out soon; the list is there all the same.
+  certs="$("$DEPLOYS" certs --json 2>/dev/null </dev/null)" || true
+  if jq -e 'type == "array"' >/dev/null 2>&1 <<<"$certs"; then
+    certdays="$(jq -c --argjson certs "$certs" "$cert_jq" <<<"$picked")"
+  else
+    echo "The certificates could not be read (deploys certs --json); the page leaves them out." >&2
+  fi
+fi
+
 while IFS=$'\t' read -r i name changed plat url; do
   n='[]'; comps='[]'
   # platform:name, as the history below asks: a name on two platforms must not bring the other one's commits.
@@ -220,13 +251,13 @@ while IFS=$'\t' read -r i name changed plat url; do
       n="$(notes_of "$ref" | jq -R -s -c 'split("\n") | map(select(length > 0) | split("\t") | {kind: .[0], text: (.[1:] | join("\t")), author: false})')"
     fi
   fi
-  c="$(site_check "$name" "$url" "$(jq -c --argjson i "$i" '.projects[$i].expect // null' <<<"$cfg")")"
+  c="$(checked "$i")"
   # The components of this project (the config's list is in the order of the projects), each checked on its own.
-  while IFS=$'\t' read -r cname curl_; do
-    [ -n "$cname" ] || continue
-    cc="$(site_check "$name / $cname" "$curl_")"
-    comps="$(jq -c --arg n "$cname" --argjson c "$cc" '. + [{name: $n, check: $c}]' <<<"$comps")"
-  done < <(jq -r --argjson i "$i" '.projects[$i].components[] | [.name, .url] | @tsv' <<<"$cfg")
+  j=0
+  while IFS= read -r cname; do
+    comps="$(jq -c --arg n "$cname" --argjson c "$(checked "$i.$j")" '. + [{name: $n, check: $c}]' <<<"$comps")"
+    j=$((j + 1))
+  done < <(jq -r --argjson i "$i" '.projects[$i].components[].name | gsub("\n"; " ")' <<<"$cfg")
   # A note you write by hand (IDEEN-12 E #59): notes/<name>.txt next to the config ("Known issue: …"), plain text, the
   # first 1000 characters; a name with other characters than letters, digits, . _ - has none.
   notice=""; nf="$(dirname "$config")/notes/$name.txt"
@@ -276,7 +307,7 @@ fi
 texts='{
  "en": {"updated":"Updated","depUpdate":"Dependency update: ","never":"never","live":"Live","liveFailed":"Live · last deploy failed",
         "failed":"Failed","building":"Deploying","notYet":"Not deployed yet","unknown":"Unknown","feed":"Feed","projects":"Projects",
-        "unread":"Could not be read just now.","lastDeploy":"Last deploy","siteUp":"Site up","siteDown":"Site not reachable","siteSlow":"Site slow","siteNoText":"Site answers, but not with the expected page",
+        "unread":"Could not be read just now.","lastDeploy":"Last deploy","siteUp":"Site up","siteDown":"Site not reachable","siteSlow":"Site slow","siteNoText":"Site answers, but not with the expected page","certLeft":"TLS certificate: {n} days left","certExpired":"TLS certificate has expired",
         "uptime":"{p} % up in {n} days","lastDown":"last down",
         "maintenance":"Maintenance","maintScheduled":"Scheduled","maintActive":"In progress","maintCompleted":"Completed","maintAffects":"Affects",
         "maintAll":"all projects","siteMaint":"Not reachable during planned maintenance","maintVerb":"maintenance","jsonFeed":"JSON feed",
@@ -288,7 +319,7 @@ texts='{
         "dayDeploys":"deploys","dayFailed":"failed","dayNone":"no deploy"},
  "de": {"updated":"Aktualisiert","depUpdate":"Abhängigkeit aktualisiert: ","never":"nie","live":"Live","liveFailed":"Live · letzter Deploy fehlgeschlagen",
         "failed":"Fehlgeschlagen","building":"Wird deployt","notYet":"Noch nicht deployt","unknown":"Unbekannt","feed":"Feed","projects":"Projekte",
-        "unread":"Ließ sich gerade nicht lesen.","lastDeploy":"Letzter Deploy","siteUp":"Seite erreichbar","siteDown":"Seite nicht erreichbar","siteSlow":"Seite langsam","siteNoText":"Seite antwortet, aber nicht mit der erwarteten Seite",
+        "unread":"Ließ sich gerade nicht lesen.","lastDeploy":"Letzter Deploy","siteUp":"Seite erreichbar","siteDown":"Seite nicht erreichbar","siteSlow":"Seite langsam","siteNoText":"Seite antwortet, aber nicht mit der erwarteten Seite","certLeft":"TLS-Zertifikat: noch {n} Tage","certExpired":"TLS-Zertifikat ist abgelaufen",
         "uptime":"{p} % erreichbar in {n} Tagen","lastDown":"zuletzt nicht erreichbar",
         "maintenance":"Wartung","maintScheduled":"Geplant","maintActive":"Läuft","maintCompleted":"Abgeschlossen","maintAffects":"Betrifft",
         "maintAll":"alle Projekte","siteMaint":"Während der geplanten Wartung nicht erreichbar","maintVerb":"Wartung","jsonFeed":"JSON-Feed",
@@ -319,10 +350,10 @@ if [ "$udays" -gt 0 ]; then
 fi
 # The files are made in a folder of their own inside --out and moved over at the end, each with one mv: a web
 # server never serves a half-written page, and a step that fails leaves the old page as it was.
-stage="$(mktemp -d "$out/.statuspage.XXXXXX")"; trap 'rm -f "$tmp_hist"; rm -rf "$stage"' EXIT
+stage="$(mktemp -d "$out/.statuspage.XXXXXX")"; trap 'rm -f "$tmp_hist"; rm -rf "$stage" "$checks"' EXIT
 [ "$udays" = 0 ] || jq -c '.[]' <<<"$uhist" > "$stage/checks.jsonl"
 # status.json is the source for the page and the feed.
-jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson t "$timeline" --argjson all "$allrows" --argjson shipped "$shipped" --argjson L "$L" --argjson now "$now" --argjson up "$uptime" '
+jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson t "$timeline" --argjson all "$allrows" --argjson shipped "$shipped" --argjson L "$L" --argjson now "$now" --argjson up "$uptime" --argjson certdays "$certdays" '
   def updated: $L.updated;
   def slug: ascii_downcase | gsub("[^a-z0-9]+"; "-") | sub("^-+"; "") | sub("-+$"; "");
   # A window is scheduled, active or completed; a completed one stays for a week.
@@ -346,6 +377,7 @@ jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson 
         next: (if $cfg.hideMessages then (if ($e.notes | length) > 0 then [updated] else [] end)
                else ($e.notes | map(if .kind == "dep" then $L.depUpdate + (.author as $a | .text | strip_author($a)) else (.author as $a | .text | strip_author($a)) end)) end),
         check: during($v; $e.check),
+        certDays: $certdays[.key | tostring],
         # Share of site checks that were up (per cent, one decimal) over 30 and 90 days, from checks.jsonl.
         uptime: ($up[$v.label] // null),
         # Parts of the project that are checked on their own.
@@ -412,6 +444,8 @@ jq -r --arg css "$(cat "$here/page.css")" --argjson L "$L" --arg lang "$(jq -r .
     (if .message then "<p class=\"msg\">\(.message | h)</p>" else empty end),
     (if .check then "<p class=\"check \(if .check.up and .check.slow then "slow" elif .check.up then "up" elif .check.maintenance then "maint" else "down" end)\">\(if .check.up and .check.slow then $L.siteSlow elif .check.up then $L.siteUp elif .check.maintenance then $L.siteMaint elif .check.reason == "text" then $L.siteNoText else $L.siteDown end | h)"
        + (if .check.code > 0 then " · HTTP \(.check.code)" + (if .check.up then " · \(.check.ms) ms" else "" end) else "" end) + "</p>" else empty end),
+    (if .certDays == null then empty elif .certDays < 0 then "<p class=\"check down\">\($L.certExpired | h)</p>"
+     else .certDays as $d | "<p class=\"uptime muted\">\($L.certLeft | sub("\\{n\\}"; "\($d)") | h)</p>" end),
     (if .uptime and .uptime.d30 != null then .uptime as $u | "<p class=\"uptime muted\">" + ($L.uptime | sub("\\{p\\}"; ($u.d30 | pct)) | sub("\\{n\\}"; "30") | h)
        + (if $u.d90 != null and $u.d90 != $u.d30 then " · " + ($L.uptime | sub("\\{p\\}"; ($u.d90 | pct)) | sub("\\{n\\}"; "90") | h) else "" end)
        + (if $u.lastDown then " · \($L.lastDown | h) \($u.lastDown | when)" else "" end) + "</p>" else empty end),
