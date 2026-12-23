@@ -33,7 +33,8 @@ extension Store {
         DiskModel.shared.poll()
         var snap = makeSnapshot()
         // Load and temperature only when they moved: else every reading would reload the widgets.
-        snap.today?.mac = MacLoadHistory.calmed(snap.today?.mac, last: Self.lastSnapshot?.today?.mac)
+        let mac = MacLoadHistory.calmed(snap.today?.mac, last: Self.lastSnapshot?.today?.mac)
+        snap.today?.mac = mac
         snap.validUntil = Date().addingTimeInterval(Self.validity)
         AutopilotPhone.push(snap.autopilot)
         PhoneFeedPhone.pushIfDue()
