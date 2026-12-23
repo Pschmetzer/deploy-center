@@ -9,4 +9,9 @@ import Foundation
     expect("slow: none merged is the stall, not this", st(#"{"active":true,"backlog":5,"mergedLastHour":0}"#).flatMap(SpeedText.slow) == nil, true)
     expect("slow: little waiting is fine", st(#"{"active":true,"backlog":1,"mergedLastHour":1}"#).flatMap(SpeedText.slow) == nil, true)
     expect("slow: off says nothing", st(#"{"active":false,"backlog":9,"mergedLastHour":1}"#).flatMap(SpeedText.slow) == nil, true)
+    expect("asks: deploy after each round", SpeedText.asks(["set", "deploy", "on"], autoOn: true), true)
+    expect("asks: switching on", SpeedText.asks(["on"], autoOn: false), true)
+    expect("asks: auto mode on", SpeedText.asks(["auto", "on"], autoOn: false), true)
+    expect("asks: auto mode already on", SpeedText.asks(["auto", "on", "--backlog", "5"], autoOn: true), false)
+    expect("asks: not for switching off", SpeedText.asks(["set", "deploy", "off"], autoOn: false) || SpeedText.asks(["off"], autoOn: false), false)
 }
