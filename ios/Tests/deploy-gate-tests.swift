@@ -206,9 +206,9 @@ private func runApprovalFetchFailTests() {
 private func runDeployGateDecisionTests() {
     let now = ISO8601DateFormatter().date(from: "2026-12-21T10:00:00Z")!   // a Monday
     func gate(_ gh: FakeGitHub, _ kind: Policy.Kind = .deploy, managed: ManagedConfig = ManagedConfig(), mac: DeploySnapshot.Team? = nil,
-              sha s: String? = sha, count: Int = 1) -> DeployGate.Outcome {
+              sha s: String? = sha, count: Int = 1, feed: PhoneFeed? = nil) -> DeployGate.Outcome {
         var i = DeployGate.Input(kind: kind, project: "shop", sha: s, managed: managed)
-        i.mac = mac; i.macKey = "Vercel/prj_shop"; i.count = count; i.now = now; i.local = TimeZone(identifier: "UTC")!
+        i.mac = mac; i.macKey = "Vercel/prj_shop"; i.feed = feed; i.count = count; i.now = now; i.local = TimeZone(identifier: "UTC")!
         let input = i
         return waitFor { await DeployGate.run(gh, teamRepo: repo, repo: repo, input: input) }
     }
@@ -287,6 +287,19 @@ private func runDeployGateDecisionTests() {
     check(o.decision.codes == ["approval.missing"], "gate: the managed requireApprovals counts without a team file")
     gh = github([], now: now, file: #"{"approvals": 0}"#)
     check(gate(gh).allowed && !gh.calls.contains { $0.hasPrefix("pulls") }, "gate: approvals 0 asks GitHub for none")
+
+    // The Mac's freeze (`deploys freeze`), from its phone feed: deploys wait until the next change, rollbacks do not.
+    var closed = PhoneFeed(format: PhoneFeed.format)
+    closed.at = "2026-12-21T09:55:00Z"
+    closed.freeze = .init(configured: true, closedNow: true, reason: "release week", changesAt: "2026-12-21T12:00:00Z", nextReason: nil)
+    o = gate(github([], now: now), feed: closed)
+    check(!o.allowed && o.decision.codes == ["freeze.active"] && o.lines.last?.contains("release week") == true,
+          "gate: the Mac's freeze refuses a deploy and says why (\(o.decision.codes), \(o.lines))")
+    check(gate(github([], now: now), .rollback, feed: closed).allowed, "gate: the Mac's freeze leaves a rollback free")
+    closed.freeze?.changesAt = nil
+    check(gate(github([], now: now), feed: closed).decision.codes == ["freeze.active"], "gate: closed without a next change stays closed")
+    closed.freeze?.changesAt = "2026-12-21T09:59:00Z"
+    check(gate(github([], now: now), feed: closed).allowed, "gate: after the freeze's end it deploys")
 
     // The team file cannot be read: fail closed for changes, cancel still goes.
     gh = github([], now: now); gh.answers["contents \(repo) deploy-center.json"] = .offline
