@@ -1,0 +1,1 @@
+- Refresh: after switching back to the app, the lists are read again once they are older than 3 minutes (was 2).

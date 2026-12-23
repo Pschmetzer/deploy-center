@@ -55,6 +55,7 @@ import AppKit
     expect("pace: twice as long waits a tick", PollPace.due(last: refT, every: 60, factor: 2, now: refT.addingTimeInterval(60)), false)
     expect("pace: twice as long runs on the second tick", PollPace.due(last: refT, every: 60, factor: 2, now: refT.addingTimeInterval(119)), true)
     expect("front: lists a minute old are not read again", Store.frontRefreshDue(since: refT, now: refT.addingTimeInterval(60)), false)
+    expect("front: lists two minutes old are not read again", Store.frontRefreshDue(since: refT, now: refT.addingTimeInterval(120)), false)
     expect("front: lists three minutes old are read again", Store.frontRefreshDue(since: refT, now: refT.addingTimeInterval(180)), true)
     expect("autofix not set up by exit code", Store.autofixNotSetUp(ToolError(message: "Fehler", exitCode: 5)), true)
     expect("autofix other error", Store.autofixNotSetUp(ToolError(message: "busy", exitCode: 3)), false)
