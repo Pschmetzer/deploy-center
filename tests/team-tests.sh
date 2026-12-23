@@ -324,6 +324,9 @@ expect "team ask: not yet approved, says what counts" "$rc:$(echo "$out" | head 
 has "team ask: the PR to approve" "$out" "Approve: an approving review on PR #13"
 expect "team ask: nothing was deployed" "$(grep -c 'vercel POST' "$CALLS")" "0"
 expect "team ask: journaled as asked" "$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '"\(.kind) \(.project) \(.by) \(.sha[0:7])"')" "asked web dev-one bbbb222"
+before="$(wc -l < "$DEPLOYS_CONFIG/team-journal.jsonl")"
+j="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" team ask web --no-journal --json 2>/dev/null)"
+expect "team ask --no-journal: the same answer, nothing journaled" "$(jq -c '[.ready, .need]' <<< "$j"):$(wc -l < "$DEPLOYS_CONFIG/team-journal.jsonl")" "[true,1]:$before"
 j="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" team ask web --json 2>/dev/null)"
 expect "team ask --json: approved, with who and the button's link" "$(jq -c '[.ready, .need, [.have[].user], (.approveUrl | test("/pull/12$"))]' <<< "$j")" '[true,1,["dev-two"],true]'
 cp "$DEPLOYS_CONFIG/overrides.json" "$tmp/overrides.ask"

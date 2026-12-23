@@ -524,9 +524,10 @@ team_expire() {
 
 # team_ask <project> [json]: what a production deploy of <project> still needs, to send to the people who
 # can approve it (integrations/notify/notify.sh --ask posts it, with the pull request as the button).
-# The branch head is the commit asked about; the ask is written to the team journal. Starts nothing.
+# The branch head is the commit asked about; the ask is written to the team journal (not with --no-journal, a look
+# only, as the app's waiting line takes one). Starts nothing.
 team_ask() {
-  local p="$1" js="${2:-}" eff plat repo ref need sha me a
+  local p="$1" js="${2:-}" nj="${3:-}" eff plat repo ref need sha me a
   [ -n "$p" ] || die "Usage: deploys team ask <project> [--json]"
   eff="$(team_effective)" || die "Could not work out the team config (see above)"
   jq -e --arg p "$p" '.projects | has($p)' <<< "$eff" >/dev/null || die "$p is not in the team config (deploys config lists the projects)"
@@ -573,7 +574,7 @@ team_ask() {
      + (if .unexplained then {approvalComment:true, unexplained} else {} end)
      + (if $blk then {blockOnChangesRequested:true, changesRequested:$cr} else {} end)' <<< "$a")"
   local journal_a; journal_a="$a"; a="$(jq -c --argjson ph "$phone" '. + {phone:$ph}' <<< "$a")"
-  team_journal "$(jq -c '{kind:"asked", project, platform, sha, by, need, approvals:.have} + (if (.changesRequested // []) != [] then {changesRequested} else {} end)' <<< "$journal_a")"
+  [ "$nj" = --no-journal ] || team_journal "$(jq -c '{kind:"asked", project, platform, sha, by, need, approvals:.have} + (if (.changesRequested // []) != [] then {changesRequested} else {} end)' <<< "$journal_a")"
   if [ -n "$js" ]; then printf '%s\n' "$a"; return 0; fi
   jq -r '"\(.project) at \(.sha[0:7]) (\(.repo) \(.branch)): \(.have | length) of \(.need) approval(s)" + (if .ready then ", ready to deploy." else "." end),
     (if (.have | length) > 0 then "  Approved by: " + ([.have[] | "\(.user) (\(.via))"] | join(", ")) else empty end),

@@ -98,6 +98,15 @@ private func unwrapped(_ x: Any) -> Any {
 
     // Wait reasons, error patterns, token age, accounts
     expect("wait: approvals", WaitReason.text(.init(approvals: 2))?.contains("2") ?? false, true)
+    let answer = try! JSONDecoder().decode(TeamAsk.self, from: Data("""
+    {"project":"web","need":2,"ready":false,"sha":"aaaa1111","have":[{"user":"dev-two","via":"review"}],"phone":null}
+    """.utf8))
+    expect("wait: only the missing approvals are counted", [answer.missing, answer.covers("aaaa1111") ? 1 : 0, answer.covers("bbbb2222") ? 1 : 0], [1, 1, 0])
+    expect("wait: one of two given", WaitReason.text(.init(approvals: 2, approvalRead: answer)), WaitReason.text(.init(approvals: 1, approvalRead: TeamAsk(need: 1, ready: false))))
+    expect("wait: unknown does not claim that they are missing", WaitReason.text(.init(approvals: 1)) != WaitReason.text(.init(approvals: 1, approvalRead: TeamAsk(need: 1, ready: false))), true)
+    let approved = TeamAsk(need: 2, ready: true)
+    expect("wait: approved, so the rule behind it shows again", WaitReason.text(.init(holdRule: "x", approvals: 2, approvalRead: approved)), WaitReason.text(.init(holdRule: "x")))
+    expect("wait: approved, the rule button too", WaitReason.fix(.init(holdRule: "x", approvals: 2, approvalRead: approved)), WaitReason.Fix.rules)
     expect("wait: opens at", WaitReason.text(.init(freezeClosed: true, opensAt: "16:00"))?.contains("16:00") ?? false, true)
     expect("wait: speed", WaitReason.text(.init(speedDeploys: true)) != WaitReason.text(.init(speedDeploys: true, commitFailed: true)), true)
     expect("wait: rule button", WaitReason.fix(.init(holdRule: "x")), WaitReason.Fix.rules)
