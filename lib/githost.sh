@@ -126,18 +126,18 @@ gitlab_api() {
     err="$(mktemp)"
     for try in 1 2 3; do
       rc=0
-      # perl's alarm survives the exec (macOS has no `timeout`); a hung glab ends with 142.
+      # limit_run (deploys), not alarm and exec: glab is a Go program, which ignores SIGALRM. A hung one ends with 124.
       if command -v perl >/dev/null 2>&1; then
-        out="$(perl -e 'alarm shift; exec @ARGV or exit 127' "${DEPLOYS_GITLAB_TIMEOUT:-60}" glab api --hostname "$host" "$path" 2>"$err")" || rc=$?
+        out="$(limit_run "${DEPLOYS_GITLAB_TIMEOUT:-60}" "" glab api --hostname "$host" "$path" 2>"$err")" || rc=$?
       else
         out="$(glab api --hostname "$host" "$path" 2>"$err")" || rc=$?
       fi
       [ "$rc" = 0 ] && break
-      [ "$try" -lt 3 ] && { [ "$rc" = 142 ] || grep -qE 'HTTP (429|5[0-9][0-9])|timed? ?out|connection (refused|reset)' "$err"; } \
+      [ "$try" -lt 3 ] && { [ "$rc" = 124 ] || grep -qE 'HTTP (429|5[0-9][0-9])|timed? ?out|connection (refused|reset)' "$err"; } \
         || break
       sleep $((try * 2))
     done
-    [ "$rc" = 142 ] && echo "gitlab: no answer from glab in ${DEPLOYS_GITLAB_TIMEOUT:-60} s" >> "$err"
+    [ "$rc" = 124 ] && echo "gitlab: no answer from glab in ${DEPLOYS_GITLAB_TIMEOUT:-60} s" >> "$err"
     cat "$err" >&2; rm -f "$err"
     [ "$rc" = 0 ] || return 1
     printf '%s\n' "$out"; return 0

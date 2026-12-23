@@ -10,11 +10,15 @@
 
 disk_secs() { case "${1:-}" in ''|*[!0-9]*|0) printf '%s' "$2" ;; *) printf '%s' "$1" ;; esac; }  # disk_secs <value> <default>
 
-# disk_limit <seconds> <program> <args...>: its output and status, 124 when the time ran out (perl's alarm survives the
-# exec, else timeout(1); without both it runs unbounded). For one program that starts no others.
+# disk_limit <seconds> <program> <args...>: its output and status, 124 when the time ran out (perl waits and kills it, else
+# timeout(1); without both it runs unbounded). For one program that starts no others. Not `alarm` and `exec`: a Go program
+# (docker) ignores SIGALRM and ran on for as long as it liked.
 disk_limit() {
   local t="$1" rc=0; shift
-  if command -v perl >/dev/null 2>&1; then perl -e 'alarm shift; exec { $ARGV[0] } @ARGV; exit 127' "$t" "$@" || rc=$?
+  if command -v perl >/dev/null 2>&1; then perl -e 'my $t = shift; my $p = fork(); defined $p or exit 127;
+      if (!$p) { exec { $ARGV[0] } @ARGV; exit 127 }
+      $SIG{ALRM} = sub { kill "KILL", $p; exit 124 }; $SIG{$_} = sub { kill "TERM", $p; exit 143 } for qw(TERM HUP INT);
+      alarm $t; waitpid $p, 0; exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' "$t" "$@" || rc=$?
   elif command -v timeout >/dev/null 2>&1; then timeout "$t" "$@" || rc=$?
   elif command -v gtimeout >/dev/null 2>&1; then gtimeout "$t" "$@" || rc=$?
   else command "$@" || rc=$?; fi
