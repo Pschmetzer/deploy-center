@@ -1,5 +1,6 @@
-// App tests: a load that hangs on a view with nothing in it yet still runs (app/Shipped.swift). SwiftUI runs no task on
-// an empty Group or an EmptyView, so these views are hosted in a window that is never shown.
+// App tests: a load that hangs on a view with nothing in it yet still runs (app/Shipped.swift,
+// app/SimGuard.swift). SwiftUI runs no task on an empty Group or an EmptyView, so these views are hosted in a window
+// that is never shown.
 
 import AppKit
 import SwiftUI
@@ -25,6 +26,17 @@ import SwiftUI
         }
         host(MergesHeadline(store: Store())) { _ in asked.value == true }
         expect("hidden: the merges line asks while it is still empty", asked.value == true, true)
+        Tool.testRunner = nil
+
+        SimGuard.shared.status = nil; SimGuard.shared.hasXcode = true
+        let simAsked = Box<Bool>()
+        Tool.testRunner = { args in
+            if args.first == "sim" { simAsked.value = true }
+            throw ToolError(message: "not in this test")
+        }
+        host(Form { SimGuardSettings() }) { _ in simAsked.value == true }
+        expect("hidden: the simulator section asks for its status", simAsked.value == true, true)
+        SimGuard.shared.hasXcode = true
         Tool.testRunner = nil
 
         // Nothing waits, but a deploy took a pull request live: the section loads that and shows.
