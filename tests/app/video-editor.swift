@@ -86,6 +86,11 @@ func expectSame<T: Equatable>(_ name: String, _ got: T, _ want: T) {
     step { p.edit { p.cuts[0].outS += 0.5 } }
     expectSame("video: a changed cut builds it anew", [p.version > shown, p.ready], [true, false])
     undo.undo()
+    let plain = p.previewWaitText
+    step { p.edit { p.voiceLevel = -18 } }
+    expectSame("video: the wait names the sound only when it is worked on",
+               [plain, p.previewWaitText], [L("Preparing the preview", "Vorschau wird vorbereitet"), L("Preparing the preview (cleaning the sound)", "Vorschau wird vorbereitet (Ton wird bereinigt)")])
+    undo.undo()
 
     // An out point behind the end of a one-second movie: what is there plays, it is not called missing.
     let movie = await VideoProject.stillMovie(png)!

@@ -611,7 +611,7 @@ struct VideoEditorView: View {
     private var editor: some View {
         VStack(spacing: 0) {
             HStack(spacing: 4) {
-                PlayerView(player: p.player).overlay { SubtitleOverlay(p: p, clock: p.clock) }.overlay(LookPreview(p: p, selected: selected))
+                PlayerView(player: p.player).overlay { SubtitleOverlay(p: p, clock: p.clock) }.overlay(LookPreview(p: p, selected: selected)).overlay { PreviewWait(p: p) }
                 CompareSide(p: p)
             }.frame(minHeight: 220)
             tools.padding(.horizontal, 8).padding(.top, 6)
@@ -752,6 +752,38 @@ struct VideoEditorButton: View {
         .buttonStyle(.plain).fixedSize()
         .help(L("Opens the video editor: start a cut from your videos or go on with one from OpenMontage.", "Öffnet den Video-Editor: einen Schnitt aus deinen Videos beginnen oder einen aus OpenMontage weiterbearbeiten."))
         .accessibilityLabel(L("Video editor", "Video-Editor"))
+    }
+}
+
+extension VideoProject {
+    /// What the preview waits for: cleaned or levelled sound is worked out for the whole file, which takes long.
+    var previewWaitText: String {
+        voiceLevel != nil || cuts.contains { $0.primary && $0.cleansSound }
+            ? L("Preparing the preview (cleaning the sound)", "Vorschau wird vorbereitet (Ton wird bereinigt)")
+            : L("Preparing the preview", "Vorschau wird vorbereitet")
+    }
+}
+
+/// Says why the old picture still stands and Export is grey, once the preview takes more than a second.
+private struct PreviewWait: View {
+    @ObservedObject var p: VideoProject
+    @State private var late = false
+    var body: some View {
+        ZStack {
+            Color.clear
+            if late && !p.ready {
+                HStack(spacing: 6) { ProgressView().controlSize(.small); Text(p.previewWaitText).font(.callout) }
+                    .padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+                    .accessibilityElement(children: .combine)
+            }
+        }
+        .allowsHitTesting(false)
+        .task(id: p.ready) {
+            late = false
+            guard !p.ready else { return }
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { late = true }
+        }
     }
 }
 
