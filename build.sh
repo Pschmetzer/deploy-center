@@ -484,7 +484,7 @@ if [ "$install" = 1 ]; then
   if pgrep -xq DeployCenter; then
     was_running=1
     osascript -e 'tell application id "app.deploycenter.mac" to quit' >/dev/null 2>&1 || true
-    for _ in $(seq 1 20); do pgrep -xq DeployCenter || break; sleep 0.5; done
+    for _ in $(seq 1 120); do pgrep -xq DeployCenter || break; sleep 0.5; done
     pgrep -xq DeployCenter && die "Deploy Center is still running; quit it and run again"
   fi
   mkdir -p "$HOME/Applications"
