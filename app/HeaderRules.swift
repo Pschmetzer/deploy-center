@@ -107,3 +107,13 @@ struct ReadStamp: View {
         .fixedSize()
     }
 }
+
+extension View {
+    /// Each tab keeps its own sort order; one never visited takes over the current one.
+    func sortPerTab(_ tab: String, _ order: Binding<String>) -> some View {
+        onChange(of: tab) { old, new in
+            UserDefaults.standard.set(order.wrappedValue, forKey: "sortOrder." + old)
+            if let own = UserDefaults.standard.string(forKey: "sortOrder." + new) { order.wrappedValue = own }
+        }
+    }
+}
