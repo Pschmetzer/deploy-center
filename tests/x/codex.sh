@@ -60,6 +60,33 @@ has "codex fails: its message" "$(jq -r '.repos[0].error' <<<"$o")" "not signed 
 expect "codex fails: the state stays" "$(cat "$DEPLOYS_CONFIG/codex-state.json")" "$before"
 echo 'd = 4' >> "$tmp/roots/app/x.py"; g -C "$tmp/roots/app" commit -qam four; g -C "$tmp/roots/app" push -q origin HEAD:main 2>/dev/null
 has "codex fails: a notification all the same" "$(FAKE_FAIL=1 DEPLOYS_NOTIFY=1 DEPLOYS_NOTIFY_CMD='cat' cli codex 2>/dev/null; FAKE_FAIL=1 DEPLOYS_NOTIFY=1 DEPLOYS_NOTIFY_CMD="cat > $tmp/note" cli codex >/dev/null 2>&1; cat "$tmp/note")" "1 error(s): app"
+# The usage limit ends the scan: the repos after it are not tried, the message is whole, the state stays.
+g clone -q "$tmp/origin.git" "$tmp/roots/zoo" 2>/dev/null; g init -q "$tmp/roots/bare"
+cat > "$tmp/limit" <<'SH'
+#!/bin/bash
+cat >/dev/null; echo x >> "$FAKE_DIR/limited"
+echo "ERROR: You've hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro) or try again at 7:00 PM." >&2; exit 1
+SH
+chmod +x "$tmp/limit"; o="$(DEPLOYS_CODEX="$tmp/limit" cli codex --full --json)"
+expect "limit: one call, the rest waits" "$(wc -l < "$tmp/limited" | tr -d ' ')$(jq -c '[.waiting, (.repos | length)]' <<<"$o")" '1[2,1]'
+has "limit: the message from its start" "$(jq -r '.repos[0].error' <<<"$o")" "exited 1: You've hit your usage limit"
+expect "no origin: said once, no error" "$(cli codex --only bare --json | jq -r '.repos[0].status')" "no origin"
+rm -rf "$tmp/roots/zoo" "$tmp/roots/bare"
+# One scan at a time; every repo saved as soon as it is done.
+mkdir -p "$DEPLOYS_CONFIG/locks/codex-scan"; echo $$ > "$DEPLOYS_CONFIG/locks/codex-scan/pid"
+has "a second scan does not start" "$(cli codex 2>&1)" "already running"; rm -rf "$DEPLOYS_CONFIG/locks/codex-scan"
+cat > "$tmp/slow" <<'SH'
+#!/bin/bash
+n="$(cat "$FAKE_DIR/slown" 2>/dev/null || echo 0)"; echo $((n + 1)) > "$FAKE_DIR/slown"; cat >/dev/null
+[ "$n" = 0 ] || sleep 30
+while [ $# -gt 0 ]; do [ "$1" != --output-last-message ] || out="$2"; shift; done; echo '{"findings":[]}' > "$out"
+SH
+chmod +x "$tmp/slow"; g clone -q "$tmp/origin.git" "$tmp/roots/zoo" 2>/dev/null; rm -f "$DEPLOYS_CONFIG/codex-state.json" "$DEPLOYS_CONFIG"/codex/2*.json
+DEPLOYS_CODEX="$tmp/slow" cli codex --json >/dev/null 2>&1 & p=$!
+i=0; while [ "$i" -lt 100 ] && [ "$(cat "$tmp/slown" 2>/dev/null)" != 2 ]; do sleep 0.2; i=$((i + 1)); done
+expect "progress says which repo" "$(jq -c '[.done, .total, .repo]' "$DEPLOYS_CONFIG/codex/progress.json")" '[1,2,"zoo"]'
+expect "cut off in the second repo: the first is saved" "$(jq -c '[.repos[].status]' "$DEPLOYS_CONFIG"/codex/2*.json)$(jq length "$DEPLOYS_CONFIG/codex-state.json")" '["scanned"]1'
+pkill -P "$p" 2>/dev/null; kill "$p" 2>/dev/null; wait "$p" 2>/dev/null; rm -rf "$tmp/roots/zoo" "$DEPLOYS_CONFIG/locks/codex-scan"
 DEPLOYS_CODEX="$tmp/nope" DEPLOYS_NOTIFY=1 DEPLOYS_NOTIFY_CMD="cat > $tmp/note2" cli codex --scheduled >/dev/null 2>&1
 has "scheduled without codex: a notification" "$(cat "$tmp/note2" 2>/dev/null)" "did not run"
 has "deploys jobs lists it" "$(cli jobs 2>/dev/null)" "codex"

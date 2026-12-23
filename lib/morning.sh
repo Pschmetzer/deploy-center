@@ -76,19 +76,15 @@ morning_cloudfit() {
   jq -c --argjson c "${c:-null}" '. + {cloudFit: (if $c != null and ($c.fit // 0) > 0 then $c else null end)}'
 }
 
-# morning_codex: stdin is morning JSON; adds codex: the newest bug scan of `deploys codex` (its newest codex/<date>.json,
-# however old: `at` says when) as {at, findings, high, medium, low, repos: [{repo, findings}], errors}; null when
-# there is no scan or lib/x-codex.sh is not there.
+# morning_codex: stdin is morning JSON; adds codex: what `deploys codex` found and nobody fixed yet, over all scans
+# (codex_open_summary in lib/x-codexfixall.sh), as {at, findings, high, medium, low, repos: [{repo, findings}], errors};
+# null when there is no scan or the library is not there. Not the newest scan alone: that may have read one repo.
 morning_codex() {
-  local f="" c="null"
-  if declare -F codex_scan_last_file >/dev/null; then f="$(codex_scan_last_file 2>/dev/null)" || f=""; fi
-  if [ -n "$f" ]; then
-    c="$(jq -c 'def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
-      def sev($s): [(.repos // [])[] | (.findings // [])[] | select(.severity == $s)] | length;
-      {at: (.at // null), findings: ([(.repos // [])[] | (.findings // []) | length] | add // 0),
-       high: sev("high"), medium: sev("medium"), low: sev("low"),
-       repos: [(.repos // [])[] | select((.findings // []) | length > 0) | {repo: (.repo // "" | clean), findings: (.findings | length)}],
-       errors: ([(.repos // [])[] | select(.status == "error")] | length)}' "$f" 2>/dev/null)" || c="null"
+  local c="null"
+  if declare -F codex_open_summary >/dev/null; then
+    c="$(codex_open_summary 2>/dev/null | jq -c 'def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
+      if . == null then null else {at, findings, high, medium, low, errors,
+        repos: [.repos[] | select((.findings | length) > 0) | {repo: (.repo // "" | clean), findings: (.findings | length)}]} end')" || c="null"
   fi
   jq -c --argjson c "${c:-null}" '. + {codex: $c}'
 }
@@ -124,7 +120,7 @@ morning_todo() {
     | . + {onlyHere: $here, todo: ([
         (.failed[] | select(.name as $n | $fixing | index($n) | not) | {text: "\(.name) failed to build", command: ((.platform // "" | ascii_downcase) as $pl
           | if $fix == "autofix" and ($pl == "vercel" or $pl == "render") then "deploys autofix --only \($pl) \(.name)" else "deploys logs \(.name)" end)}),
-        (if .codex and .codex.high > 0 then {text: "Codex found \(.codex.high) high-severity bug\(if .codex.high > 1 then "s" else "" end)", command: "deploys codex last"} else empty end),
+        (if .codex and .codex.high > 0 then {text: "Codex found \(.codex.high) high-severity bug\(if .codex.high > 1 then "s" else "" end)", command: "deploys codex open"} else empty end),
         (if .sessions and .sessions.asking > 0 then {text: "\(.sessions.asking) Claude session(s) wait for a permission answer", command: "deploys control list"} else empty end),
         (if ($here | length) > 0 then {text: "work only on this Mac for 3 days or more: \($here[0:3] | join(", "))", command: "deploys repos stranded"} else empty end),
         (if ($auto | not) and ((.waiting // []) | length) > 0 then {text: "\(.waiting | length) project(s) wait to go live", command: "deploys deploy-changed"} else empty end)
@@ -148,7 +144,7 @@ morning_text() {
        + (if (.codex.repos | length) > 0 then " in " + (.codex.repos | map("\(.repo) \(.findings)") | join(", ")) else "" end)
        + (if .codex.errors > 0 then ", \(.codex.errors) repo(s) not scanned" else "" end)
        + ", scan of \((.codex.at // "?")[0:16] | sub("T"; " ")) UTC"
-       + (if .codex.findings > 0 then "  ->  deploys codex last" else "" end) else empty end),
+       + (if .codex.findings > 0 then "  ->  deploys codex open" else "" end) else empty end),
     (if .cloudFit then "  Could run in the cloud: \(.cloudFit.fit) of \(.cloudFit.count) local Claude sessions need nothing of this Mac (\(.cloudFit.titles | join(", "))\(if .cloudFit.fit > 3 then " ..." else "" end))  ->  deploys cloud-fit" else empty end),
     (if .autofixStale then "  Autofix PRs green again: \(.autofixStale.count) (\(.autofixStale.prs | map("\(.name) #\(.number)") | join(", "))\(if .autofixStale.count > 5 then " ..." else "" end)), to close by hand  ->  deploys autofix-stale" else empty end),
     (if .onCall then "  On call today: \(.onCall)" else empty end),

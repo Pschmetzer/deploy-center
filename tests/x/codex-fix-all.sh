@@ -18,6 +18,7 @@ case "$1 $2" in
   "repo clone") git -c core.hooksPath=/dev/null clone -q "$ORIGIN" "$4" ;;
   "api repos/acme-test/shop") echo "${PUSH:-true}" ;;
   "pr create") while [ "$1" != --body-file ]; do shift; done; cp "$2" "$CALLS.body"; echo "https://github.com/acme-test/shop/pull/77" ;;
+  "pr list") cat "$CALLS.list" 2>/dev/null || echo '[]' ;;
   "pr view") cat "$CALLS.pr" ;;
   *) exit 1 ;;
 esac
@@ -26,6 +27,7 @@ cat > "$tmp/bin/claude" <<CL
 #!/bin/bash
 cat > "$CALLS.payload"; echo run >> "$CALLS.claude"
 [ ! -e "$CALLS.hang" ] || sleep 60
+[ ! -e "$CALLS.hang2" ] || [ "\$(wc -l < "$CALLS.claude")" -lt "\$(cat "$CALLS.hang2")" ] || sleep 60
 [ ! -e "$CALLS.mute" ] || exit 1
 if [[ "\$*" == *"Earlier this finding was skipped"* ]] && [ ! -e "$CALLS.decide" ]; then
   printf '%s\n' '{"type":"result","is_error":false,"result":"#1 skipped: the owner has to decide"}'; exit 0
@@ -61,7 +63,7 @@ has "pushed a branch the overview lists" "$(g -C "$tmp/origin.git" branch --list
 case "$(grep "pr create" "$CALLS")" in *autofix*) fail "not taken for a build fix, whose merge may deploy" "branch or title says autofix" ;; *) ok "not taken for a build fix, whose merge may deploy" ;; esac
 has "the PR names the fix" "$(cat "$CALLS.body")" "the cart starts empty"
 case "$(cat "$CALLS.body")" in *"needs a decision"*) fail "the PR keeps skipped bugs to itself" "it names one" ;; *) ok "the PR keeps skipped bugs to itself" ;; esac
-expect "PR open: only the false alarm is settled" "$(open | jq length)" "2"
+expect "PR open: the fixed one waits for its merge, the skipped one is open" "$(open)$(cli overview --no-prs --json | jq -c '[.repos[].codex.pending[] | [.title[0:9], .pr]]')" '["undecided"][["null cart","https://github.com/acme-test/shop/pull/77"]]'
 
 echo '{"state":"OPEN","mergedAt":null}' > "$CALLS.pr"; n="$(wc -l < "$CALLS.claude")"
 cli codex fix-all >/dev/null; ended
@@ -92,7 +94,27 @@ files="$(for b in $(g -C "$tmp/origin.git" branch --list 'claude/codexfix-*' | t
 expect "the file with a key stays out, the rest goes" "$files" "a.js "
 rm "$CALLS.decide" "$CALLS.key"
 
-cli codex fix-all auto on >/dev/null; expect "auto on" "$(st .auto)" "true"
+# Stopped in the second group of a repo: what the first one fixed is pushed and booked.
+rm -f "$DEPLOYS_CONFIG/codex-fixall.json" "$DEPLOYS_CONFIG"/codex/2026-*.json
+scan 06 null "$(for i in $(seq 1 17); do one high "bug $i"; done | jq -sc .)"
+n="$(wc -l < "$CALLS.claude" | tr -d ' ')"; echo "$((n + 2))" > "$CALLS.hang2"; cli codex fix-all --auto >/dev/null
+i=0; while [ "$i" -lt 150 ] && [ "$(wc -l < "$CALLS.claude")" -lt "$((n + 2))" ]; do sleep 0.2; i=$((i + 1)); done
+cli codex fix-all stop >/dev/null; ended
+expect "stopped in the middle: the finished group has its PR" "$(st '[.run.step, .run.fixed, (.run.prs | length), .run.end != null]')" '["stopped",1,1,true]'
+rm "$CALLS.hang2"
+
+# "fixed" counts only when the finding's file, or one its line names, changed.
+v() { ( DEPLOYS_LIB=1 . ./deploys 2>/dev/null; echo "$1" > "$tmp/rep"; cfa_verdicts '[{"key":"k","file":"src/a.js","title":"t"}]' "$tmp/rep" "$2" | jq -r '.[0].result' ); }
+expect "fixed without its file: skipped" "$(v '#1 fixed: ok' '["b.js"]')$(v '#1 fixed: ok, in b.js' '["b.js"]')$(v '#1 fixed: ok' '["src/a.js"]')" "skippedfixedfixed"
+
+# A PR of `codex fix <n>` settles its finding as well.
+rm -f "$DEPLOYS_CONFIG/codex-fixall.json"; scan 07 null "[$(one high single)]"
+jq -n --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{fixes:[{at:$at, scan:"2026-01-07-060000.json", n:1, repo:"shop", github:"acme-test/shop", status:"fired"}]}' > "$DEPLOYS_CONFIG/codex-fixes.json"
+echo '[{"url":"https://github.com/acme-test/shop/pull/9","state":"MERGED","mergedAt":"2026-01-08T00:00:00Z"}]' > "$CALLS.list"
+cli overview --json >/dev/null
+expect "codex fix <n>: merged, so settled" "$(open)$(jq -c '.fixes[0].synced' "$DEPLOYS_CONFIG/codex-fixes.json")" "[]true"
+
+cli codex fix-all auto on >/dev/null 2>&1; expect "auto on" "$(st .auto)" "true"
 cli codex fix-all auto off >/dev/null; expect "auto off" "$(st .auto)" "false"
 cli codex fix-all nonsense >/dev/null 2>&1; expect "a wrong word is a usage error" "$?" "2"
 exit "$fails"

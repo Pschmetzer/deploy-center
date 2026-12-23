@@ -2,6 +2,7 @@
 # lib/x-codex.sh — `deploys codex`: OpenAI Codex reads what landed on the default branch of each repo and lists bugs.
 #
 #   deploys codex [--only <repo>] [--full] [--dry-run] [--json] [--no-notify]   scan the repos (new commits only)
+#   deploys codex open [--json]                                                every finding still open, over all scans
 #   deploys codex last [--json] [--repo <name>] [--severity high|medium|low]    the newest saved result, findings numbered
 #   deploys codex fix <n> [--preview]                                           hand finding <n> to autofix (a fix PR)
 #   deploys codex fix-all ...                                                   all open findings (lib/x-codexfixall.sh)
@@ -13,7 +14,9 @@
 # Codex runs on a detached worktree of origin/<default> in a temporary folder (hooks off), never in your checkout, with
 # its sandbox read-only (`codex exec -s read-only --ephemeral`): it cannot change a file, run a fix or push. Its answer
 # is JSON (--output-schema); the findings go to codex/<date>.json in the config folder, one notification says how
-# many. Nothing is fixed, merged or deployed: a finding is text for you (or a session) to look at. No limits, no gate:
+# many. Saved after every repo, so a stopped scan keeps what it has; one scan at a time (locks/codex-scan). At the Codex
+# usage limit the scan ends and says when to go on: the other repos keep their last state and come next time.
+# codex/progress.json says which repo is being read while a scan runs. Nothing is fixed, merged or deployed: a finding is text for you (or a session) to look at. No limits, no gate:
 # a scan never holds back a merge or a deploy. While the load guard steps back (lib/loadguard.sh) a scheduled run
 # waits for the next one.
 # Needs the Codex CLI (`npm i -g @openai/codex` or `brew install --cask codex`), signed in once by running `codex`
@@ -28,7 +31,7 @@
 # Sourced by deploys; uses CONFIG_DIR, die, die_usage, require_write, atomic_write, af_notify, af_routine, af_mask,
 # af_fire, af_engine, af_lock, af_state, af_save, af_local_start, af_local_update, job_unlock, job_on, job_off,
 # job_plist, repos_list, repos_git, repos_default, lg_check and with_timeout.
-# x-command: codex | OpenAI Codex reads the new commits of each repo and lists bugs (read-only; nothing is fixed) | deploys codex [--only <repo>] [--full] [--dry-run] [--json] | last [--repo <name>] [--severity <s>] | fix <n> [--preview] | fix-all [--only <repo>]|status|stop|auto on|off | schedule on [HH:MM]|off|status
+# x-command: codex | OpenAI Codex reads the new commits of each repo and lists bugs (read-only; nothing is fixed) | deploys codex [--only <repo>] [--full] [--dry-run] [--json] | open | last [--repo <name>] [--severity <s>] | fix <n> [--preview] | fix-all [--only <repo>]|status|stop|auto on|off | schedule on [HH:MM]|off|status
 
 CODEX_LABEL="app.deploycenter.codex"
 
@@ -74,6 +77,46 @@ codex_scan_codex_run() {
   printf '%s\n' "$2" | with_timeout "${DEPLOYS_CODEX_TIMEOUT:-1800}" "$codex" "${args[@]}" - >/dev/null 2>"$3.err"
 }
 
+# codex_scan_why <stderr file>: the line that says what went wrong, from its start (a cut-off URL explains nothing).
+codex_scan_why() {
+  local l
+  l="$(grep -iE '(^|[^a-z])error|usage limit|not signed|log ?in|unauthorized' "$1" 2>/dev/null | tail -n 1)" || l=""
+  [ -n "$l" ] || l="$(grep -v '^[[:space:]]*$' "$1" 2>/dev/null | tail -n 1)" || l=""
+  printf '%s' "$l" | LC_ALL=C tr -d '\000-\037\177' | sed -E 's/^(ERROR|Error|error): *//' | cut -c1-280
+}
+codex_scan_is_limit() { case "$1" in *"usage limit"*|*"purchase more credits"*) return 0 ;; esac; return 1; }
+
+# codex_only_path <name | owner/name | path>: the one repo of deploys repos that is meant. 1: none, 2: several (named).
+codex_only_path() {
+  local r hit="" n=0 names="" gh
+  while IFS= read -r r; do
+    gh=""
+    case "$1" in
+      /*) [ "$r" = "$1" ] || continue ;;
+      */*) gh="$(codex_scan_github_repo "$r")" || gh=""; [ "$(printf '%s' "$gh" | tr 'A-Z' 'a-z')" = "$(printf '%s' "$1" | tr 'A-Z' 'a-z')" ] || continue ;;
+      *) [ "${r##*/}" = "$1" ] || continue ;;
+    esac
+    hit="$r"; n=$((n + 1)); names="$names  $r"
+  done < <(repos_list)
+  [ "$n" -gt 0 ] || return 1
+  [ "$n" = 1 ] || { echo "Several repos are named $1; give the path:$names" >&2; return 2; }
+  printf '%s\n' "$hit"
+}
+
+# codex_scan_fetch <repo path>: git fetch; its error on stdout. A clone that follows only a branch which was deleted
+# on the origin gets the default branch of today instead of failing for good.
+codex_scan_fetch() {
+  local err d
+  err="$(repos_git -C "$1" fetch -q origin 2>&1)" && return 0
+  case "$err" in *"find remote ref"*)
+    d="$(repos_git -C "$1" ls-remote --symref origin HEAD 2>/dev/null | sed -n 's#^ref: refs/heads/\(.*\)[[:space:]]HEAD$#\1#p')"
+    if [ -n "$d" ] && repos_git -C "$1" fetch -q origin "+refs/heads/$d:refs/remotes/origin/$d" 2>/dev/null; then
+      repos_git -C "$1" remote set-head origin "$d" >/dev/null 2>&1 || true; return 0
+    fi ;;
+  esac
+  printf '%s' "$err"; return 1
+}
+
 # codex_scan_cleanup <repo> <temp folder>: the scan's worktree and temp folder away (at exit; nothing when gone).
 codex_scan_cleanup() {
   [ -d "$2" ] || return 0
@@ -85,7 +128,10 @@ codex_scan_cleanup() {
 codex_scan_one() {
   local repo="$1" full="$2" dry="$3" st="$4" name def to from wt out sc rc err
   name="${repo##*/}"
-  if ! err="$(repos_git -C "$repo" fetch -q origin 2>&1)"; then
+  if ! repos_git -C "$repo" remote get-url origin >/dev/null 2>&1; then
+    jq -nc --arg r "$name" --arg p "$repo" '{repo:$r, path:$p, status:"no origin", findings:[]}'; return 0
+  fi
+  if ! err="$(codex_scan_fetch "$repo")"; then
     jq -nc --arg r "$name" --arg p "$repo" --arg e "${err:0:200}" '{repo:$r, path:$p, status:"error", error:("git fetch: " + $e)}'; return 0
   fi
   def="$(repos_default "$repo")"
@@ -110,7 +156,7 @@ codex_scan_one() {
   fi
   out="$wt/answer.json"; sc="$wt/schema.json"; codex_scan_schema > "$sc"
   rc=0; codex_scan_codex_run "$wt/tree" "$(codex_scan_prompt "$from" "$to")" "$out" "$sc" || rc=$?
-  err="$(tail -c 300 "$out.err" 2>/dev/null | tr '\n' ' ')"
+  err="$(codex_scan_why "$out.err")"
   repos_git -C "$repo" worktree remove --force "$wt/tree" >/dev/null 2>&1 || true
   repos_git -C "$repo" worktree prune >/dev/null 2>&1 || true
   if [ "$rc" = 0 ] && jq -e '.findings | type == "array"' "$out" >/dev/null 2>&1; then
@@ -118,7 +164,8 @@ codex_scan_one() {
       '{repo:$r, path:$p, status:"scanned", from:(if $f == "" then null else $f end), to:$t,
         findings:[.findings[] | {severity, file, line, title, detail}]}' "$out"
   else
-    jq -nc --arg r "$name" --arg p "$repo" --arg e "codex exited $rc: ${err:0:280}" '{repo:$r, path:$p, status:"error", error:$e}'
+    jq -nc --arg r "$name" --arg p "$repo" --arg e "codex exited $rc: $err" --argjson l "$(codex_scan_is_limit "$err" && echo true || echo false)" \
+      '{repo:$r, path:$p, status:"error", error:$e} + (if $l then {limit: true} else {} end)'
   fi
   rm -rf "$wt"
   [ "$rc" != 3 ] || return 3
@@ -144,8 +191,10 @@ codex_scan_text() {  # stdin: the result object
         (if (.findings | length) == 0 then "  no bugs found"
          else (.findings[] | "  #\(.n) [\(.severity)] \(.file):\(.line)  \(.title)\n      \(.detail)") end)
       elif .status == "error" then "\n\(.repo)  error: \(.error)"
+      elif .status == "no origin" then "\n\(.repo)  no origin: not scanned"
       elif .status == "would scan" then "\n\(.repo)  would scan \(if .from then .from[0:7] + ".." else "the whole tree at " end)\(.to[0:7])"
       else empty end),
+    (if (.waiting // 0) > 0 then "\nCodex usage limit: \(.waiting) repo(s) wait for the next scan" else empty end),
     (if .findings > 0 then "\nA fix PR for one of them: deploys codex fix <n>" else empty end)'
 }
 
@@ -328,6 +377,11 @@ codex_scan_fix() {
   return 1
 }
 
+codex_scan_scheduled() {
+  local p; p="$(job_plist "$CODEX_LABEL")"
+  [ -f "$p" ] && { ! command -v launchctl >/dev/null 2>&1 || launchctl print "gui/$(id -u)/$CODEX_LABEL" >/dev/null 2>&1; }
+}
+
 codex_scan_schedule() {
   case "${1:-status}" in
     on)
@@ -339,8 +393,8 @@ codex_scan_schedule() {
       echo "The bug scan runs every day at $at (results: deploys codex last)." ;;
     off) job_off "$CODEX_LABEL"; echo "The bug scan no longer runs by itself." ;;
     status)
-      local on=false codex=false p; p="$(job_plist "$CODEX_LABEL")"
-      [ -f "$p" ] && { ! command -v launchctl >/dev/null 2>&1 || launchctl print "gui/$(id -u)/$CODEX_LABEL" >/dev/null 2>&1; } && on=true
+      local on=false codex=false
+      ! codex_scan_scheduled || on=true
       ! codex_scan_codex >/dev/null || codex=true
       if [ "${json:-0}" = 1 ]; then jq -n --argjson on "$on" --argjson codex "$codex" '{scheduled:$on, codex:$codex}'
       else echo "$([ "$on" = true ] && echo on || echo off), codex $([ "$codex" = true ] && echo installed || echo "not installed")"; fi ;;
@@ -348,11 +402,21 @@ codex_scan_schedule() {
   esac
 }
 
+codex_scan_lock() { echo "$CONFIG_DIR/locks/codex-scan"; }
+codex_scan_end() { rm -f "$(codex_scan_dir)/progress.json"; job_unlock "$(codex_scan_lock)"; }
+
+# codex_scan_result <JSON lines> <dry 0|1> <repos not reached>: the result object.
+codex_scan_result() {
+  printf '%s' "$1" | jq -s -c --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson dry "$([ "$2" = 1 ] && echo true || echo false)" --argjson w "$3" \
+    '{at:$at, dryRun:$dry, findings:([.[].findings // [] | length] | add // 0), repos:.} + (if $w > 0 then {waiting: $w} else {} end)'
+}
+
 x_codex_main() {
-  local only="" full=0 dry=0 notify=1 scheduled=0 st repos=() r line all="" res f rc
+  local only="" full=0 dry=0 notify=1 scheduled=0 st repos=() r line all="" res f="" rc i=0 waiting=0 at
   case "${1:-}" in
     schedule) shift; codex_scan_schedule "$@"; return ;;
     last) shift; codex_scan_last "$@"; return ;;
+    open) shift; codex_open_list "$@"; return ;;
     fix) shift; codex_scan_fix "$@"; return ;;
     fix-all) shift; codex_fix_all "$@"; return ;;
   esac
@@ -364,7 +428,7 @@ x_codex_main() {
       --json) json=1 ;;
       --no-notify) notify=0 ;;
       --scheduled) scheduled=1 ;;
-      *) die_usage "Unknown option $1. Usage: deploys codex [--only <repo>] [--full] [--dry-run] [--json] [--no-notify] | last [--json] | fix <n> [--preview] | fix-all | schedule on [HH:MM]|off|status" ;;
+      *) die_usage "Unknown option $1. Usage: deploys codex [--only <repo>] [--full] [--dry-run] [--json] [--no-notify] | open [--json] | last [--json] | fix <n> [--preview] | fix-all | schedule on [HH:MM]|off|status" ;;
     esac
     shift
   done
@@ -378,34 +442,53 @@ x_codex_main() {
     echo "The Mac is overloaded (load guard): the bug scan waits for its next run."; return 0
   fi
   [ "$dry" = 1 ] || require_write "codex"
-  while IFS= read -r r; do
-    [ -n "$r" ] || continue
-    [ -z "$only" ] || [ "${r##*/}" = "$only" ] || continue
-    repos+=("$r")
-  done < <(repos_list)
+  if [ -n "$only" ]; then
+    rc=0; r="$(codex_only_path "$only")" || rc=$?
+    [ "$rc" != 2 ] || return 1
+    [ -z "$r" ] || repos+=("$r")
+  else
+    while IFS= read -r r; do [ -z "$r" ] || repos+=("$r"); done < <(repos_list)
+  fi
   [ ${#repos[@]} -gt 0 ] || die "No repo to scan${only:+ named $only} (the repos of deploys repos: repos.json in the config folder)."
-  st="$(codex_scan_state)"
+  if [ "$dry" = 0 ]; then
+    mkdir -p "$CONFIG_DIR/locks" "$(codex_scan_dir)"
+    # Two scans at once would read the same commits twice and overwrite each other's state.
+    if ! job_lock "$(codex_scan_lock)"; then
+      echo "A bug scan is already running." >&2; [ "$scheduled" = 0 ] || return 0; return 1
+    fi
+    trap_fn codex_scan_end
+    f="$(codex_scan_dir)/$(date +%Y-%m-%d-%H%M%S).json"
+  fi
   for r in "${repos[@]}"; do
     [ "${json:-0}" = 1 ] || [ "$dry" = 1 ] || echo "Scanning ${r##*/} ..." >&2
+    st="$(codex_scan_state)"; at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    [ "$dry" = 1 ] || jq -nc --arg r "${r##*/}" --arg at "$at" --argjson d "$i" --argjson t "${#repos[@]}" '{at:$at, repo:$r, done:$d, total:$t}' | atomic_write "$(codex_scan_dir)/progress.json"
+    i=$((i + 1))
     rc=0; line="$(codex_scan_one "$r" "$full" "$dry" "$st")" || rc=$?
     [ "$rc" != 3 ] || { echo "Codex is not installed. $CODEX_INSTALL" >&2; return 3; }
     [ -n "$line" ] || continue
+    # When its commits were read, not when the whole scan ended: a fix merged in between settles the finding.
+    line="$(jq -c --arg at "$at" '. + {at: $at}' <<<"$line")"
     all="$all$line"$'\n'
-    if [ "$(jq -r '.status' <<<"$line")" = scanned ]; then
-      st="$(jq -c --arg r "$r" --arg t "$(jq -r .to <<<"$line")" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '.[$r] = {sha:$t, at:$at}' <<<"$st")"
+    # At the usage limit every other repo would fail as well.
+    ! jq -e '.limit == true' >/dev/null <<<"$line" || waiting=$((${#repos[@]} - i))
+    if [ "$dry" = 0 ]; then
+      codex_scan_result "$all" 0 "$waiting" | atomic_write "$f" || die "the scan could not be saved ($f)"
+      if [ "$(jq -r '.status' <<<"$line")" = scanned ]; then
+        jq -c --arg r "$r" --arg t "$(jq -r .to <<<"$line")" --arg at "$at" '.[$r] = {sha:$t, at:$at}' <<<"$st" | atomic_write "$(codex_scan_state_file)"
+      fi
     fi
+    ! jq -e '.limit == true' >/dev/null <<<"$line" || break
   done
-  res="$(printf '%s' "$all" | jq -s -c --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson dry "$([ "$dry" = 1 ] && echo true || echo false)" \
-    '{at:$at, dryRun:$dry, findings:([.[].findings // [] | length] | add // 0), repos:.}')"
+  res="$(codex_scan_result "$all" "$dry" "$waiting")"
   if [ "$dry" = 0 ]; then
-    printf '%s' "$st" | atomic_write "$(codex_scan_state_file)"
-    mkdir -p "$(codex_scan_dir)"; f="$(codex_scan_dir)/$(date +%Y-%m-%d-%H%M%S).json"
-    printf '%s\n' "$res" > "$f"
+    rm -f "$(codex_scan_dir)/progress.json"; job_unlock "$(codex_scan_lock)"
     # One notification when something was scanned or failed (a Codex that is not signed in fails every repo).
     if [ "$notify" = 1 ] && jq -e '[.repos[] | select(.status == "scanned" or .status == "error")] | length > 0' >/dev/null <<<"$res"; then
       af_notify "$(jq -r '"Codex bug scan: \(.findings) finding(s)" + ([.repos[] | select((.findings // []) | length > 0) | "\(.repo) \(.findings | length)"]
         | if length == 0 then "" else " (" + join(", ") + ")" end)
-        + ([.repos[] | select(.status == "error")] | if length == 0 then "" else ", \(length) error(s): \(.[0].repo): \(.[0].error[0:120])" end)
+        + ([.repos[] | select(.status == "error")] | if length == 0 then "" else ", \(length) error(s): \(.[0].repo): \(.[0].error[0:220])" end)
+        + (if (.waiting // 0) > 0 then ", \(.waiting) repo(s) wait" else "" end)
         + ". deploys codex last"' <<<"$res")" >/dev/null
     fi
   fi

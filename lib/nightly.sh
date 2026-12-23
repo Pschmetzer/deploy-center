@@ -68,7 +68,25 @@ ng_repos() {
 ng_prints() {
   jq -c '{osv:[.osv.items[]? | {fp:"osv|\(.file)|\(.package)|\(.version)|\(.ids | join(","))", item:.}],
           code:[.semgrep.items[]? | select((.severity // "") | IN("ERROR", "CRITICAL", "HIGH")) | {fp:"sg|\(.rule)|\(.file)|\(.message)", item:.}],
-          leaks:[(.gitleaks.items[]?, .semgrep.secrets[]?) | "lk|\(.rule)|\(.file)|\(.commit // "")"] | unique}' "$1"
+          leaks:([(.gitleaks.items[]?, .semgrep.secrets[]?) | "lk|\(.rule)|\(.file)|\(.commit // "")"] | unique)}' "$1"
+}
+# ck_save <id> <owner/repo> <branch> <sha> <osv> <gitleaks> <semgrep>: the results of a check into checks/<id>.json. The
+# lists can be long (every hit, not the first 100), so they go through files, never as an argument. A secret both tools
+# found at the same place counts once.
+ck_save() {
+  local d="$SCAN_DIR/checks/$1"
+  printf '%s' "$5" > "$d.osv"; printf '%s' "$6" > "$d.leaks"; printf '%s' "$7" > "$d.code"
+  jq -n --arg r "$2" --arg b "$3" --arg s "$4" --slurpfile o "$d.osv" --slurpfile g "$d.leaks" --slurpfile m "$d.code" '
+    ($g[0].items // [] | map({key: "\(.file):\(.line)", value: true}) | from_entries) as $has
+    | {repo:$r, base:$b, sha:$s, osv:$o[0], gitleaks:$g[0], semgrep:($m[0] | if .secrets then .secrets |= map(select($has["\(.file):\(.line)"] | not)) else . end)}' > "$d.json"
+  rm -f "$d.osv" "$d.leaks" "$d.code"
+}
+# ng_beyond <check file>: the fingerprints past the first 100 of each list. Checks used to keep only those 100, so on a
+# repo with a baseline from then the rest is old news, not new findings.
+ng_beyond() {
+  jq -c '{seen:([.osv.items[100:][]? | "osv|\(.file)|\(.package)|\(.version)|\(.ids | join(","))"]
+      + [.semgrep.items[100:][]? | select((.severity // "") | IN("ERROR", "CRITICAL", "HIGH")) | "sg|\(.rule)|\(.file)|\(.message)"]),
+    leaks:[(.gitleaks.items[100:][]?, .semgrep.secrets[100:][]?) | "lk|\(.rule)|\(.file)|\(.commit // "")"]}' "$1"
 }
 # ng_checkpoint: saves the run's state so far. Uses the caller's st, total, tleak and tpr.
 ng_checkpoint() {
@@ -198,9 +216,13 @@ nightly_run() {
     if [ "$base" = yes ]; then
       st="$(echo "$st" | jq --arg r "$repo" --arg b "$br" --argjson t "$now" --arg c "$cid" --argjson p "$prints" \
         '.repos[$r] = (.repos[$r] // {}) + {at:$t, branch:$b, checkId:$c, seen:([$p.osv[].fp, $p.code[].fp] | unique), reported:([$p.osv[].fp, $p.code[].fp] | unique), leaks:$p.leaks,
-          newFindings:0, newLeaks:0, scanId:null, code:"baseline", note:null, known:(($p.osv | length) + ($p.code | length)), knownLeaks:($p.leaks | length)}')"
+          allItems:true, newFindings:0, newLeaks:0, scanId:null, code:"baseline", note:null, known:(($p.osv | length) + ($p.code | length)), knownLeaks:($p.leaks | length)}')"
       echo "nightly: $repo: baseline ($(echo "$prints" | jq '(.osv | length) + (.code | length)') finding(s) known)"
       ng_checkpoint; continue
+    fi
+    if [ "$(echo "$st" | jq -r --arg r "$repo" '.repos[$r].allItems // false')" != true ]; then
+      st="$({ echo "$st"; ng_beyond "$SCAN_DIR/checks/$cid.json"; } | jq -sc --arg r "$repo" '.[1] as $b | .[0] | .repos[$r] |= (.allItems = true
+        | .reported = (((.reported // .seen) + $b.seen) | unique) | .seen = ((.seen + $b.seen) | unique) | .leaks = (((.leaks // []) + $b.leaks) | unique))')"
     fi
     seen="$(echo "$st" | jq -c --arg r "$repo" '.repos[$r].seen // []')"
     rep="$(echo "$st" | jq -c --arg r "$repo" '.repos[$r].reported // .repos[$r].seen // []')"

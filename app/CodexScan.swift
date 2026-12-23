@@ -7,12 +7,15 @@ import SwiftUI
 
 /// `deploys codex last --json`. Every field is optional, so an older or newer script still decodes.
 struct CodexScanResult: Decodable, Equatable {
-    struct Finding: Decodable, Equatable { let severity: String?; let file: String?; let line: Int?; let title: String?; let detail: String? }
+    struct Finding: Decodable, Equatable { let severity: String?; let file: String?; let line: Int?; let title: String?; let detail: String?; var pr: String? }
     struct Repo: Decodable, Equatable { let repo: String?; let status: String?; let error: String?; let findings: [Finding]? }
     let at: String?
     let findings: Int?
     let repos: [Repo]?
 }
+
+/// `deploys codex open --json`: how many findings are open over all scans.
+struct CodexOpenCount: Decodable, Sendable { let findings: Int?; let high: Int? }
 
 /// Pure: what the settings show for one result.
 enum CodexScanText {
@@ -67,7 +70,7 @@ enum CodexScanText {
 /// The pill next to "Speed": the two bug checks, both in Settings > Claude. It starts nothing by itself.
 struct CheckMenu: View {
     let open: (_ anchor: String) -> Void
-    /// Findings of the last Codex scan (`deploys codex last --json`), read once; 0 shows no number.
+    /// Every open Codex finding (`deploys codex open --json`), the same number as in the Info Center; 0 shows none.
     @State private var findings = 0
     @Environment(\.openWindow) private var openWindow
 
@@ -92,7 +95,12 @@ struct CheckMenu: View {
         .fixedSize()
         .layoutPriority(2)
         .task {
-            if let d = try? await Tool.run(["codex", "last", "--json"], timeout: 30), let r = try? JSONDecoder().decode(CodexScanResult.self, from: d) { findings = r.findings ?? 0 }
+            var first = true
+            while !Task.isCancelled {
+                if first || NSApp.isActive, let r = try? await Tool.json(["codex", "open", "--json"], as: CodexOpenCount.self, timeout: 30) { findings = r.findings ?? 0 }
+                first = false
+                try? await Task.sleep(nanoseconds: 300 * 1_000_000_000)
+            }
         }
         .help(L("Check the repos for bugs and leaked keys", "Repos auf Bugs und geleakte Keys prüfen"))
         .accessibilityLabel(L("Check the repos", "Repos prüfen"))
@@ -101,13 +109,14 @@ struct CheckMenu: View {
 
 struct CodexScanSettings: View {
     private struct Status: Decodable { let scheduled: Bool?; let codex: Bool? }
-    private struct RepoList: Decodable { struct R: Decodable { let name: String? }; let repos: [R]? }
+    private struct RepoList: Decodable { struct R: Decodable, Hashable { let name: String?; let path: String? }; let repos: [R]? }
     /// Empty: every repo.
     @State private var only = ""
-    @State private var repos: [String] = []
+    @State private var repos: [RepoList.R] = []
     @State private var on = false
     @State private var installed = true
     @State private var result: CodexScanResult?
+    @State private var open: CodexOpenCount?
     @State private var busy = false
     @State private var scanning = false
     @State private var message: String?
@@ -116,7 +125,8 @@ struct CodexScanSettings: View {
         Section {
             Picker(L("Repo", "Repo"), selection: $only) {
                 Text(L("All repos", "Alle Repos")).tag("")
-                ForEach(repos, id: \.self) { Text(Demo.mask($0)).tag($0) }
+                // The path, not the name: two owners can have a repo of the same name.
+                ForEach(repos, id: \.self) { Text(Demo.mask($0.name ?? "?")).tag($0.path ?? $0.name ?? "") }
             }
             .disabled(scanning)
             scanRow
@@ -124,6 +134,9 @@ struct CodexScanSettings: View {
                    isOn: Binding(get: { on }, set: { v in Task { await schedule(v) } }))
                 .disabled(busy || scanning || !installed)
             Text(hint).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+            if let n = open?.findings {
+                Text(L("Open over all scans: \(n), \(open?.high ?? 0) high (Info Center)", "Offen über alle Prüfungen: \(n), \(open?.high ?? 0) hoch (Info-Center)")).font(.callout)
+            }
             if let r = result { resultView(r) }
             if let message { Text(message).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
         } header: {
@@ -178,8 +191,9 @@ struct CodexScanSettings: View {
         }
         if repos.isEmpty, let d = try? await Tool.run(["repos", "status", "--no-fetch", "--json"], timeout: 60),
            let l = try? JSONDecoder().decode(RepoList.self, from: d) {
-            repos = (l.repos ?? []).compactMap { $0.name }.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+            repos = (l.repos ?? []).filter { $0.name != nil }.sorted { ($0.name ?? "").localizedCaseInsensitiveCompare($1.name ?? "") == .orderedAscending }
         }
+        open = try? await Tool.json(["codex", "open", "--json"], as: CodexOpenCount.self, timeout: 30)
         if let d = try? await Tool.run(["codex", "last", "--json"], timeout: 30) {
             result = try? JSONDecoder().decode(CodexScanResult.self, from: d)
         }
