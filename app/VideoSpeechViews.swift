@@ -115,8 +115,14 @@ private struct SubtitleList: View {
             Button(L("Save .srt …", ".srt sichern …")) { p.saveSRT() }
         }
         ScrollViewReader { list in
-            List(p.shownSubtitles, id: \.key) { s in
-                SubtitleRow(p: p, s: s).id(s.row)
+            // Not a List: that one moves up a little with every change and hides the first line.
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 8) {
+                    ForEach(p.shownSubtitles, id: \.key) { s in
+                        SubtitleRow(p: p, s: s).id(s.key)
+                        Divider()
+                    }
+                }.padding(8)
             }
             .onReceive(SubtitleJump.shared.$wish) { w in
                 guard let w, w.project == ObjectIdentifier(p) else { return }
@@ -133,6 +139,8 @@ private struct SubtitleRow: View {
     @State private var text: String
     @State private var start: Double
     @State private var end: Double
+    /// What this row itself just handed over; any other new text comes from outside.
+    @State private var sent: String?
     @FocusState private var typing: Bool
 
     init(p: VideoProject, s: ShownLine) {
@@ -153,17 +161,23 @@ private struct SubtitleRow: View {
                     .buttonStyle(.plain).accessibilityLabel(L("Delete this subtitle", "Diesen Untertitel löschen"))
             }
             TextField(L("Text", "Text"), text: $text, axis: .vertical).focused($typing)
-                .onSubmit { p.setSubtitleText(s, text) }
-                .onChange(of: typing) { if !typing { p.setSubtitleText(s, text) } }
+                .onSubmit { keep() }
+                .onChange(of: typing) { if !typing { keep() } }
                 // A pause in the typing is enough: Save, Export and the picture have the text without Return.
                 .task(id: text) {
                     guard typing, (try? await Task.sleep(for: .seconds(0.6))) != nil else { return }
-                    p.setSubtitleText(s, text)
+                    keep()
                 }
         }
         // Undone, or moved on the timeline.
-        .onChange(of: s.text) { if !typing { text = s.text } }
+        .onChange(of: s.text) { if sent != s.text { text = s.text }; sent = nil }
         .onChange(of: [s.start, s.end]) { start = s.start; end = s.end }
+    }
+
+    private func keep() {
+        guard text != s.text else { return }
+        sent = text
+        p.setSubtitleText(s, text)
     }
 
     private func time(_ label: String, _ value: Binding<Double>) -> some View {

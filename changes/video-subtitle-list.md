@@ -1,0 +1,1 @@
+- Video editor: the cursor stays in a subtitle while you type, and the list of subtitles no longer moves up with every change.
