@@ -618,7 +618,11 @@ struct Row: View {
     }
 
     private func lastDeployHelp(_ at: Date) -> String {
-        let when: String = uiDate(at, date: .complete, time: .shortened)
+        var when: String = uiDate(at, date: .complete, time: .shortened)
+        // A failed deploy names its error in one sentence (secrets masked, project names scrubbed in the demo).
+        if Self.look((item.lastState ?? "").lowercased()) == .failed, let e = earlierError ?? item.failReason, !e.isEmpty {
+            when += "\n" + Self.errorLine(LogTools.maskSecrets(Demo.scrub(e, items: [item])))
+        }
         guard let msg = item.lastMsg else { return when }
         let label: String = item.triggered ? L("Last triggered: ", "Zuletzt ausgelöst: ") : L("Live now: ", "Jetzt live: ")
         return when + "\n" + label + (Demo.on ? "…" : msg)
