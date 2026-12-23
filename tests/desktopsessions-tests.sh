@@ -172,24 +172,32 @@ expect "open link" "$(jq -r '[.accounts[].sessions[] | select(.title == "Limit")
 expect "stopped per account" "$(jq -r '.accounts[] | select(.id == "'"$A4"'") | .stopped' <<<"$j")" 4
 case "$j" in *"Do the thing"*|*"All done."*) fail "no conversation text in the output" "found" ;; *) ok "no conversation text in the output" ;; esac
 
-# --- wake: stopped sessions get one "weiter" through the control inbox; never one the person stopped
+# --- wake: stopped sessions get one "weiter" (not started by it) through the control inbox; never one the person stopped
 cid() { echo "cccccccc-0000-4000-8000-0000000002$1"; }
 wj="$(d wake run --json)"
 expect "wake: due now are the error and the cut-off ones" "$(jq -c '[.[] | select(.due) | .title] | sort' <<<"$wj")" '["Api error","Broken tail","Cut off"]'
 expect "wake: the limit waits for its reset (11am + 2 min)" "$(jq -r '.[] | select(.title == "Limit") | [.due, .dueAt] | @tsv' <<<"$wj")" "false	$((1800000000 + 3 * 3600 + 120))"
 case "$(jq -r '.[].title' <<<"$wj")" in *"User stopped"*) fail "wake: never one the person stopped" "$wj" ;; *) ok "wake: never one the person stopped" ;; esac
 o="$(d wake run)"
-case "$o" in *"Would wake 3 now"*"Add --yes"*) ok "wake run without --yes only lists" ;; *) fail "wake run without --yes only lists" "$o" ;; esac
+case "$o" in *"Would leave \"weiter\" for 3 now"*"Add --yes"*) ok "wake run without --yes only lists" ;; *) fail "wake run without --yes only lists" "$o" ;; esac
 [ ! -d "$DEPLOYS_CONFIG/control/inbox" ] && ok "wake: nothing handed over without --yes" || fail "wake: nothing handed over without --yes" "inbox exists"
 bw="$(sum)"
 o="$(d wake run --yes)"
-case "$o" in *"Woke 3"*) ok "wake --yes wakes the three due" ;; *) fail "wake --yes wakes the three due" "$o" ;; esac
+case "$o" in *"Left \"weiter\" for 3. No session was started"*) ok "wake --yes wakes the three due" ;; *) fail "wake --yes wakes the three due" "$o" ;; esac
 expect "wake: one inbox message each, the word weiter" "$(cat "$DEPLOYS_CONFIG/control/inbox/$(cid 21).jsonl" "$DEPLOYS_CONFIG/control/inbox/$(cid 22).jsonl" "$DEPLOYS_CONFIG/control/inbox/$(cid 29).jsonl" | jq -r '.text[0:6]' | sort -u)" "weiter"
 expect "wake: the inbox is the user's own" "$(stat -c %a "$DEPLOYS_CONFIG/control/inbox/$(cid 21).jsonl" 2>/dev/null || stat -f %Lp "$DEPLOYS_CONFIG/control/inbox/$(cid 21).jsonl")" 600
 [ ! -e "$DEPLOYS_CONFIG/control/inbox/$(cid 23).jsonl" ] && ok "wake: the user-stopped one got nothing" || fail "wake: the user-stopped one got nothing" "inbox file"
 expect "wake: the Claude app's files are untouched" "$(sum)" "$bw"
-expect "wake: once per stop point" "$(d wake run --yes)" "Woke 0 (\"weiter\" handed over at the session's next step)."
+expect "wake: once per stop point" "$(d wake run --yes)" "Left \"weiter\" for 0. No session was started: it is read at a session's next step, so send a stopped one a message yourself."
 expect "wake: after the reset the limit is due (and the fresh error by now)" "$(DEPLOYS_DESKTOP_SESSIONS_NOW=$((now + 3 * 3600 + 300)) d wake run --json | jq -c '[.[] | select(.due) | .title] | sort')" '["Fresh error","Limit"]'
+expect "wake: nothing is reported as woken" "$(DEPLOYS_DESKTOP_SESSIONS_NOW=$((now + 3 * 3600 + 300)) d wake run --yes --json | jq -c '[.woken, .queued]')" "[0,2]"
+# A damaged state file: who was woken is unknown, so nobody is, in this run or the next.
+st="$DEPLOYS_CONFIG/wake-state.json"; printf '{"cut' > "$st"
+later() { DEPLOYS_DESKTOP_SESSIONS_NOW=$((now + 9 * 3600)) d wake run "$@"; }
+expect "wake: a damaged state file lists nobody" "$(later --json 2>/dev/null)" "[]"
+expect "wake: a damaged state file wakes nobody and says so" "$(later --yes 2>&1 | grep -c 'cannot be read: nobody is woken')" 1
+expect "wake: the damaged file is kept" "$(cat "$st".damaged.*)" '{"cut'
+expect "wake: the next run does not wake them again" "$(later --yes)" "Left \"weiter\" for 0. No session was started: it is read at a session's next step, so send a stopped one a message yourself."
 expect "wake: switch off by default" "$(d wake status)" "Wake stopped sessions: off"
 expect "wake: a wrong word is a usage error" "$(d wake maybe >/dev/null 2>&1; echo $?)" 2
 # the switch: a launchd job through deploys (a stand-in launchctl, a made-up LaunchAgents folder)
