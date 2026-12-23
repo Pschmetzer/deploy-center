@@ -425,6 +425,11 @@ echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"
 # --- through deploys ---
 expect "deploys perf status --json" "$(DEPLOYS_PERF_NORECORD=1 ./deploys perf status --json | jq -r .level)" "green"
 expect "perf install needs --yes" "$(./deploys perf install >/dev/null 2>&1; echo $?)" "2"
+mkdir -p "$tmp/lbin"; printf '#!/bin/sh\ncase "$1" in print) exit 1;; esac\nexit 0\n' > "$tmp/lbin/launchctl"; chmod +x "$tmp/lbin/launchctl"
+cp "$DEPLOYS_CONFIG/perf.json" "$tmp/perf.json.keep"
+( export DEPLOYS_LAUNCH_DIR="$tmp/la" PATH="$tmp/lbin:$PATH"; ./deploys perf install --yes >/dev/null 2>&1 )
+expect "the agent that measures is no background job" "$(grep -cE 'ProcessType</key><string>Standard|LowPriorityIO</key><false/>' "$tmp/la/app.deploycenter.perf.plist")" "2"
+mv "$tmp/perf.json.keep" "$DEPLOYS_CONFIG/perf.json"
 expect "perf hook prints the settings entry" "$(./deploys perf hook | sed -n '3,$p' | jq -r '.hooks[0].timeout')" "660"
 
 # --- perf status --json: many callers within a few seconds share one measurement ---
