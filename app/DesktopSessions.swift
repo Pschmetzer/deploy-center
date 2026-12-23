@@ -239,10 +239,12 @@ final class DesktopSessionsMonitor: ObservableObject {
                 let key = x.state == "stopped" ? "stopped:\(x.id):\(x.stopKey ?? "")" : "\(x.state):\(x.id)"
                 live.insert(key)
                 guard !seen.contains(key) else { continue }
+                let tells = !first && d.object(forKey: "sessionNotifications") as? Bool ?? true && (x.state != "stopped" || d.bool(forKey: Self.stoppedKey))
+                // Held back (quiet hours, a Focus): not marked, so a later look tells it.
+                if tells && Notify.held(d) { continue }
                 seen.insert(key)
-                guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true else { continue }
+                guard tells else { continue }
                 if x.state == "stopped" {
-                    guard d.bool(forKey: Self.stoppedKey) else { continue }
                     stoppedNow += 1
                     // Never dropped: past three in one look, the rest is one summary.
                     if stoppedNow > 3 { continue }

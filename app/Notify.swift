@@ -24,13 +24,15 @@ enum Notify {
         // The same single request as `add`: the first deploy asks from both places at once.
         Task { then?(await authorized()) }
     }
+    /// Quiet hours, or a Focus filter set to "only failures" (FocusFilter.swift): reminders are held back. A caller
+    /// that remembers what it told asks here first and marks nothing while this is true.
+    static func held(_ d: UserDefaults = .standard) -> Bool { QuietHours.current(d).isQuiet() || FocusRule.current(d)?.failuresOnly == true }
     /// A reminder the person set up themselves: shown whether or not the window is in front.
     /// Quiet hours hold it back too. `then` (main actor) gets whether the notification was really
     /// handed to the system, so a caller marks it as sent only then.
     static func remind(_ title: String, _ body: String, id: String = NotifyRouter.reminderId, then: (@MainActor (Bool) -> Void)? = nil) {
         let d = UserDefaults.standard
-        // A Focus filter set to "only failures" holds reminders back too (FocusFilter.swift).
-        guard available, !QuietHours.current(d).isQuiet(), FocusRule.current(d)?.failuresOnly != true else {
+        guard available, !held(d) else {
             then?(false); return
         }
         // "Neutral notifications" holds for reminders, sessions and the day and week summaries too: they carry

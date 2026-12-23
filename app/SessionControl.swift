@@ -1449,7 +1449,7 @@ final class SessionControlStore: ObservableObject {
 
     /// Quiet hours or the hour of pause: nothing is marked as seen then, so it is told afterwards.
     private func blocked(_ d: UserDefaults) -> Bool {
-        SessionControlText.isQuiet(d) || SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date())
+        Notify.held(d) || SessionControlText.isQuiet(d) || SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date())
     }
 
     /// The first look is the silent baseline, so what already hangs at launch is not announced.
