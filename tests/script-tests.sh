@@ -165,7 +165,7 @@ expect "monorepo: rootnorm" "$(jq -nc "$ROOT_DEF"'["apps/web/", "./x", "/", ".",
 
 # --- commands for a person: usage lines, help, version, ignore, costs, completion ---
 cli() { env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" NO_COLOR=1 /bin/bash ./deploys "$@" 2>&1; }
-expect "a missing name is a usage line" "$(cli logs; echo "rc=$?")" $'Error: Usage: deploys logs <project> [lines] [--id <deploy>] [--follow]\nrc=2'
+expect "a missing name is a usage line" "$(cli logs; echo "rc=$?")" $'Error: Usage: deploys logs <project> [lines] [--id <deploy>] [--follow] [--errors]\nrc=2'
 expect "--help lists history and exits 0" "$(cli --help | grep -c 'deploys history'; cli --help >/dev/null; echo $?)" $'1\n0'
 expect "--version is the VERSION file" "$(cli --version)" "$(cat VERSION)"
 expect "costs refuses a word" "$(cli costs abc | grep -c 'days a number')" "1"
@@ -1652,13 +1652,15 @@ cid="$(echo "$out" | tail -n 1)"
 # (a case inside $( ) inside quotes is a syntax error in bash 3.2, so the id is judged first)
 cid_ok="$cid"; case "$cid" in check-*web-[0-9]*) cid_ok=ok ;; esac
 expect "check run: an id for the repo, printed last" "$cid_ok" "ok"
-expect "check run: done, with the counts (semgrep secret rules count as secrets)" \
+expect "check run: done, with the counts (a secret both tools found at one place counts once)" \
   "$(jq -c --arg i "$cid" '.checks[] | select(.id == $i) | [.status, .osv, .gitleaks, .semgrep, .tools.osv, .tools.gitleaks, .tools.semgrep]' "$SCAN_STATE")" \
-  '["done",1,2,1,"found","found","found"]'
+  '["done",1,1,1,"found","found","found"]'
 expect "check run: the commit checked is the branch head" "$(jq -r .sha "$SCAN_DIR/checks/$cid.json")" "$(git -C "$sc/remote.git" rev-parse main)"
 expect "check run: the findings file holds no secret value" "$(grep -c 'AKIATHESECRETVALUE\|REDACTED' "$SCAN_DIR/checks/$cid.json")" "0"
 expect "check run: the worktree is given back" "$([ -e "$SCAN_DIR/work/$cid" ] && echo left || echo gone)" "gone"
-expect "check run: the notification counts" "$(echo "$out" | grep -c '^Security check of me/web: 1 vulnerable packages, 2 secrets, 1 code findings.$')" "1"
+expect "check run: the notification counts" "$(echo "$out" | grep -c '^Security check of me/web: 1 vulnerable packages, 1 secrets, 1 code findings.$')" "1"
+ck_save c3 me/web main x "$o" "$g" "$(echo "$m" | jq -c '.secrets[0].line = 9')"
+expect "check run: a semgrep secret at another place counts too" "$(jq '.semgrep.secrets | length' "$SCAN_DIR/checks/c3.json")" "1"
 sc_reset; out="$( ( PATH="$ck/bin:$PATH"; check_start me/web nope ) 2>&1)"; cid="$(echo "$out" | tail -n 1)"
 expect "check run: a checkout that fails is recorded with the reason" "$(jq -c --arg i "$cid" '.checks[] | select(.id == $i) | [.status, .error]' "$SCAN_STATE")" '["failed","could not clone the repo"]'
 expect "check run: no findings file for a failed checkout" "$([ -e "$SCAN_DIR/checks/$cid.json" ] && echo kept || echo none)" "none"
