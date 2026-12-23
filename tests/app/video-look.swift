@@ -134,6 +134,8 @@ import AVFoundation
     let double = CGSize(width: 2000, height: 1000)
     let part = LookMath.moved(["x": 0.5, "y": 0.0, "width": 0.5, "height": 0.25], natural: .zero, from: square, to: double)
     expectSame("look: parts of the frame stay parts and keep the shape", LookMath.overlayRect(part, natural: .zero, frame: double), CGRect(x: 1500, y: 0, width: 500, height: 250))
+    let over = LookMath.moved(["x": 0, "y": 0, "width": 1], natural: CGSize(width: 1, height: 2), from: landscape, to: portrait)
+    expectSame("look: what outgrows the new frame is written in pixels", LookMath.overlayRect(over, natural: .zero, frame: portrait).width, 1920)
     let full = LookMath.overlayRect(LookMath.moved(["x": 0, "y": 0, "width": 1080, "height": 1920], natural: .zero, from: portrait, to: landscape), natural: .zero, frame: landscape)
     expectSame("look: a full-height overlay is made to fit", [full.height, full.minY], [1080, 0])
     try! Data(#"{"version":"1.0","metadata":{"resolution":"320x320"},"cuts":[{"id":"r","source":"red.png","in_seconds":0,"out_seconds":1},{"id":"r2","source":"red.png","in_seconds":0,"out_seconds":1},{"id":"b","source":"blue.png","in_seconds":0,"out_seconds":1,"layer":"overlay"}],"overlays":[{"asset_id":"b","start_seconds":1,"end_seconds":2,"position":{"x":160,"y":160,"width":160}}]}"#.utf8).write(to: file)

@@ -42,7 +42,9 @@ extension LookMath {
         let w = r.width * k, h = r.height * k
         func along(_ at: CGFloat, _ free: CGFloat, _ room: CGFloat) -> CGFloat { (free > 0 ? at / free : 0.5) * room }
         let x = along(r.minX, old.width - r.width, new.width - w), y = along(r.minY, old.height - r.height, new.height - h)
+        // A part above 1 would read as pixels: what outgrows the new frame is written in pixels.
         let parts = ["x", "y", "width", "height"].allSatisfy { num(position[$0]) <= 1 }
+            && max(x / new.width, y / new.height, w / new.width, h / new.height) <= 1
         func written(_ v: CGFloat, _ whole: CGFloat) -> Any { parts ? Double(v / whole) as Any : Int(v.rounded()) as Any }
         var out = position
         out["x"] = written(x, new.width); out["y"] = written(y, new.height)
