@@ -37,6 +37,14 @@ fi
 # Forks release under their own name: RELEASE_REPO=owner/name (release.sh passes it on).
 repo="${RELEASE_REPO:-Pschmetzer/deploy-center}"
 url="https://github.com/${repo}/releases/download/v${version}/DeployCenter-${version}-universal.zip"
+# What the app itself is offered: its Sparkle feed. A fork has no feed here, so its releases are asked.
+if [ "$repo" = Pschmetzer/deploy-center ]; then
+  livecheck='    url "https://deploycenter.app/appcast.xml"
+    strategy :sparkle, &:short_version'
+else
+  livecheck='    url :url
+    strategy :github_latest'
+fi
 
 # The oldest macOS comes from build.sh (MIN_OS), so the cask cannot say something else.
 min_os="$(sed -n 's/^MIN_OS="\([0-9][0-9]*\)[."].*/\1/p' build.sh | head -n 1)"
@@ -60,8 +68,7 @@ cask "deploy-center" do
   homepage "https://deploycenter.app/"
 
   livecheck do
-    url :url
-    strategy :github_latest
+${livecheck}
   end
 
   depends_on formula: "jq"
@@ -84,6 +91,8 @@ cask "deploy-center" do
 
   # ~/.config/deploys stays: it holds which repo each disconnected Vercel project came from.
   zap trash: [
+    "~/Library/Application Support/app.deploycenter.mac",
+    "~/Library/Caches/app.deploycenter.mac",
     "~/Library/Logs/DeployCenter.log",
     "~/Library/Preferences/app.deploycenter.mac.plist",
   ]

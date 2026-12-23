@@ -151,10 +151,11 @@ setsys 1 61 3.10 1024.00M
 wait "$bg"
 expect "herd: room twice in a row, then it starts" "$(grep -c 'room now, starting' "$tmp/settle.out") $(tail -n 1 "$tmp/settle.out")" "1 rc 0"
 expect "herd: the line is empty afterwards" "$(ls "$q" | wc -l | tr -d ' ')" "0"
+queued() { [ -n "$(ls "$q" 2>/dev/null)" ]; }
 echo '{"stagger":0,"pollEvery":1,"settle":5}' > "$DEPLOYS_CONFIG/perf.json"
 setsys 4 40 3.10 1024.00M
 ( perf wait --max-wait 3 > "$tmp/settle.out" 2>&1; echo "rc $?" >> "$tmp/settle.out" ) &
-bg=$!; sleep 0.5; setsys 1 61 3.10 1024.00M; wait "$bg"
+bg=$!; wait_for 10 queued; setsys 1 61 3.10 1024.00M; wait "$bg"
 expect "herd: a short dip is not enough (settle 5 within 3 s)" "$(grep -c 'checking that it lasts' "$tmp/settle.out")" "1"
 echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"
 mv "$fx/sysctl" "$fx/sysctl.off"
@@ -226,7 +227,8 @@ expect "reap --pid needs a listed process" "$(perf reap --pid 900 --yes >/dev/nu
 # only the dummy may be stopped for real: the made-up rows go
 grep -E "^$dummy " "$fx/psr" > "$fx/psr.r" && mv "$fx/psr.r" "$fx/psr"
 DEPLOYS_PERF_KILL_AFTER=0 perf reap --yes >/dev/null
-sleep 0.5
+gone() { ! pid_alive "$dummy"; }
+wait_for 10 gone
 expect "reap --yes stops the run over its limit" "$(pid_alive "$dummy" && echo alive || echo stopped)" "stopped"
 expect "reap: logged with class, reason and runtime" "$(grep -c "reap: stopped $dummy check (orphan: its session is gone) after 70 min" "$DEPLOYS_CONFIG/perf/clean.log")" "1"
 kill "$dummy" 2>/dev/null; rm -f "$fx/psr"

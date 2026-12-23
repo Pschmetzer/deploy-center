@@ -18,9 +18,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SECRET_HDR = r"(authorization|bearer|token|api[-_]?key|x-api|cookie|secret|private-token|x-auth)"
 
 RULES = [
-    (re.compile(r"\bcurl\b[^|]*?(-H|--header)\s*[\"']?[^\"'\s]*" + SECRET_HDR, re.I), "curl with a secret header on the command line (use -K - and stdin)"),
+    (re.compile(r"\bcurl\b[^|]*?(-H|--header(=|\s))\s*[\"']?[^\"'\s]*" + SECRET_HDR, re.I), "curl with a secret header on the command line (use -K - and stdin)"),
     (re.compile(r"\bwget\b[^|]*?--header[=\s]\s*[\"']?[^\"'\s]*" + SECRET_HDR, re.I), "wget with a secret header on the command line"),
-    (re.compile(r"\bcurl\b[^|]*?\s(-u|--user|--oauth2-bearer|--proxy-user)\s"), "curl with credentials on the command line"),
+    (re.compile(r"\bcurl\b[^|]*?\s(-u(?=[\s\"'$]|[\w.@%+-]*:)|(--user|--oauth2-bearer|--proxy-user)(?=[\s=]))"), "curl with credentials on the command line"),
     (re.compile(r"\bcurl\b[^|]*?[?&](access_token|token|api_?key|key|secret)=", re.I), "curl with a secret in the URL"),
     (re.compile(r"\bsecurity\b[^|]*add-generic-password\b[^|]*\s-w\s+\S"), "security add-generic-password -w <value> (the keychain item goes through `security -i`)"),
     (re.compile(r"(^|[;&|(\s])set\s+-[a-zA-Z]*x|set\s+-o\s+xtrace|\bbash\s+-[a-zA-Z]*x\b|\bsh\s+-[a-zA-Z]*x\b"), "shell tracing (set -x) prints expanded secrets"),
