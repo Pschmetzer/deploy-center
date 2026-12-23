@@ -110,49 +110,81 @@ final class PhoneLinkModel: ObservableObject {
 
     /// The keys as the phone needs them. Vercel: the token made for the phone (the vercel CLI's own
     /// login is short-lived). Render: the key `deploys` uses. GitHub: the gh CLI's token, if any.
+    /// A key that could not be read now stays as the phone has it.
     nonisolated static func collect() async -> LinkedKeys {
         var k = LinkedKeys()
-        k.vercel = MacSecret.get(vercelPhoneKey) ?? ""
+        let old = PhoneLink.read()
+        k.vercel = MacSecret.read(vercelPhoneKey).or(old?.vercel)
         let teamFile = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/deploys/vercel-team")
         k.vercelTeam = ((try? String(contentsOf: teamFile, encoding: .utf8)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        k.render = ""
-        for service in renderServices {
-            if let r = await output("/usr/bin/security", ["find-generic-password", "-a", NSUserName(), "-s", service, "-w"]) { k.render = r; break }
+        var render = KeyRead.absent
+        for service in renderServices where render == .absent {
+            // 44: no such item.
+            render = await run("/usr/bin/security", ["find-generic-password", "-a", NSUserName(), "-s", service, "-w"], absent: [44])
         }
+        k.render = render.or(old?.render)
         // Only when asked for (Settings → iPhone): the gh token's scopes are wider than the phone needs.
         // Normally decided at launch already (`migrateGitHubAtLaunch`); here only the keychain counts.
-        migrateGitHub(linkExists: { PhoneLink.read() != nil })
-        let own = MacSecret.get(githubOwnKey)
-        if githubSource(own: own, shareGh: UserDefaults.standard.bool(forKey: githubKey)) == .gh {
-            k.github = await output("/usr/bin/env", ["gh", "auth", "token"]) ?? ""
-        } else { k.github = own ?? "" }
+        migrateGitHub(linkExists: { old != nil })
+        var github = MacSecret.read(githubOwnKey)
+        if github != .failed, githubSource(own: github.or(nil), shareGh: UserDefaults.standard.bool(forKey: githubKey)) == .gh {
+            // 1: gh is not signed in, 127: there is no gh.
+            github = await run("/usr/bin/env", ["gh", "auth", "token"], absent: [1, 127])
+        }
+        k.github = github.or(old?.github)
         k.updated = Date()
         return k
     }
 
-    /// stdout of a command, trimmed; nil when it fails, prints nothing or takes longer than 15 s
-    /// (`gh` asking the keychain, say). No thread waits for it. Nothing is logged.
-    nonisolated private static func output(_ tool: String, _ args: [String]) async -> String? {
+    /// A key printed by a command; `.failed` also after 15 s (`gh` asking the keychain, say). No thread waits for
+    /// it. Nothing is logged.
+    nonisolated private static func run(_ tool: String, _ args: [String], absent: Set<Int32>) async -> KeyRead {
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = Tool.searchPath   // the one tool path, as for every other command
         let r = await Tool.exec(tool, args, env: env, timeout: 15)
-        guard r.status == 0 else { return nil }
-        let s = String(decoding: r.out, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-        return s.isEmpty ? nil : s
+        return .of(status: r.status, out: r.out, absent: absent)
     }
 }
 
 /// A secret of this app in the login keychain (the app created it, so reading it asks nothing).
+/// What reading a key gave: the key, that there is none, or that it could not be read (a busy Mac, a locked keychain).
+enum KeyRead: Equatable {
+    case value(String), absent, failed
+
+    /// What a command that prints a key gave; `absent`: its exit codes for "there is none", status nil: no answer. Pure.
+    static func of(status: Int32?, out: Data, absent: Set<Int32>) -> KeyRead {
+        guard let status else { return .failed }
+        if absent.contains(status) { return .absent }
+        guard status == 0 else { return .failed }
+        let s = String(decoding: out, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        return s.isEmpty ? .absent : .value(s)
+    }
+    /// The key to hand over: after a failed read the one from before. Pure.
+    func or(_ previous: String?) -> String {
+        switch self {
+        case .value(let s): return s
+        case .absent: return ""
+        case .failed: return previous ?? ""
+        }
+    }
+}
+
 enum MacSecret {
     private static func base(_ service: String) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: NSUserName()]
     }
-    static func get(_ service: String) -> String? {
+    static func read(_ service: String) -> KeyRead {
         var q = base(service); q[kSecReturnData as String] = true; q[kSecMatchLimit as String] = kSecMatchLimitOne
         var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
+        let status = SecItemCopyMatching(q as CFDictionary, &out)
+        if status == errSecItemNotFound { return .absent }
+        guard status == errSecSuccess, let d = out as? Data else { return .failed }
         let s = String(decoding: d, as: UTF8.self)
-        return s.isEmpty ? nil : s
+        return s.isEmpty ? .absent : .value(s)
+    }
+    static func get(_ service: String) -> String? {
+        if case .value(let s) = read(service) { return s }
+        return nil
     }
     /// Updates in place (the old token stays if writing fails); an empty value deletes.
     /// True when the keychain took it.
