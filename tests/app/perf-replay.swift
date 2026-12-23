@@ -26,7 +26,7 @@ import Foundation
         return PerfTone.swap(PerfStatus(time: s.time, level: level, reasons: [], admit: true, load: s.load,
                        swap: .init(usedMB: used, freeMB: free, swapoutMBPerMin: rate), checks: s.checks, claudeSessions: 0, groups: []))
     }
-    expect("swap gauge: no swap file, or an old line, is not full", [gauge(0, nil, "green"), gauge(0, 0, "red"), gauge(100, nil, "red")], [.green, .green, .green])
+    expect("swap gauge: no swap file, or an old line, is not full", [gauge(0, nil, "green"), gauge(0, 0, "red"), gauge(100, nil, "red")], [PerfTone.green, .green, .green])
     expect("swap gauge: little free is full only when the level says so",
-           [gauge(500, 100, "green"), gauge(500, 100, "yellow", 4), gauge(500, 100, "red"), gauge(4000, 2000, "yellow")], [.green, .yellow, .red, .yellow])
+           [gauge(500, 100, "green"), gauge(500, 100, "yellow", 4), gauge(500, 100, "red"), gauge(4000, 2000, "yellow")], [PerfTone.green, .yellow, .red, .yellow])
 }
