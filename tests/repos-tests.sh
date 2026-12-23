@@ -142,6 +142,14 @@ expect "unpushed: the branch with work of its own" "$(echo "$out" | jq -r '.bran
 expect "unpushed: nothing for a repo that is all on origin" "$(echo "$out" | jq -r '[.branches[] | select(.name=="behind")] | length')" "0"
 expect "unpushed: text" "$(cli repos unpushed | tail -n 1 | grep -c 'only on this computer')" "1"
 
+d="$(echo "$out" | jq -r '.branches[] | select(.name=="open") | .path')"
+( cd "$d" && echo keep > stashed-file && git add stashed-file && git -c user.name=t -c user.email=t@example.com stash push -q && git worktree add -q --detach "$tmp/det" HEAD \
+  && cd "$tmp/det" && git -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m loose )
+out="$(cli repos unpushed --json)"
+expect "unpushed: a stash is work only here" "$(echo "$out" | jq -r '[.branches[] | select(.name=="open" and .branch=="(stash)")][0].commits')" "1"
+expect "unpushed: a commit on a detached checkout too" "$(echo "$out" | jq -r '[.branches[] | select(.branch=="(detached)")][0].commits')" "1"
+( cd "$d" && git stash drop -q && git worktree remove --force "$tmp/det" )
+
 # --only and --name narrow the report; a run over one repo is not "the last result"
 before="$(cli repos last --json)"
 expect "--name: that repo only" "$(cli repos status --no-fetch --name open --json | jq -r '[.repos[].name] | join(",")')" "open"

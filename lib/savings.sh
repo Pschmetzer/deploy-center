@@ -46,11 +46,16 @@ sv_projects() {
   [ ! -f "$roff" ] || off="$(jq -c 'if type == "object" then . else {} end' "$roff" 2>/dev/null)" || off='{}'
   [ -n "$off" ] || off='{}'
   # Without GitHub: the heads and open PRs are not needed here, and cost many calls.
-  list="$(DEPLOYS_NO_GITHUB=1 all_json 2>/dev/null)" || true
-  echo "${list:-[]}" | jq -c --slurpfile r "$REPOS" --argjson o "$off" 'map({platform, name, id:(.id // .name),
+  local rc=0 repos='{}'
+  list="$(DEPLOYS_NO_GITHUB=1 all_json 2>/dev/null)" || rc=$?
+  # Nothing read is not "nothing saved". A part of the platforms that answered still counts.
+  if [ "$rc" != 0 ] && { [ -z "$list" ] || [ "$list" = '[]' ]; }; then die "No project could be read from any platform (see: deploys doctor)"; fi
+  # No vercel-repos.json is normal (no Vercel); a damaged one hides when auto-deploy was turned off.
+  if [ -s "$REPOS" ]; then repos="$(jq -ce 'objects' "$REPOS" 2>/dev/null)" || die "$REPOS is damaged (no JSON object): fix it or move it away"; fi
+  echo "${list:-[]}" | jq -c --argjson r "$repos" --argjson o "$off" 'map({platform, name, id:(.id // .name),
       repo:(.repo // null), ref:(.ref // null), auto:(.auto // false),
       # render-off.json is for Render only; another provider counts only with an offAt of its own.
-      offAt:(if .platform == "vercel" then ($r[0][.name].offAt // null)
+      offAt:(if .platform == "vercel" then ($r[.name].offAt // null)
              elif .platform == "render" then ($o[.id // ""] // null) else (.offAt // null) end)})' 2>/dev/null || echo '[]'
 }
 

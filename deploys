@@ -4815,7 +4815,7 @@ case "${1:-} ${2:-}" in
       case "$1" in
         --findings) case "${2:-}" in ""|-*) die_usage "deploys scan start <owner/repo> [branch] --findings <check id>" ;; esac; sfid="$2"; shift ;;
         -*) die_usage "Unknown option $1. Usage: deploys scan start <owner/repo> [branch] [--findings <check id>]" ;;
-        *) sbr="$1" ;;
+        *) [ -z "$sbr" ] || die_usage "Unknown argument $1. Usage: deploys scan start <owner/repo> [branch] [--findings <check id>]"; sbr="$1" ;;
       esac; shift
     done; scan_start "$srepo" "$sbr" "$sfid" ;;
   "scan run")

@@ -295,7 +295,7 @@ deploys disk history reset   # beginnt den Verlauf neu (eine falsche Prognose); 
 deploys disk history [--json]   # der freie Platz, den der perf-Agent einmal pro Stunde aufzeichnet (90 Tage behalten), GB/Tag über die letzten 7 Tage und die Tage bis voll (null, solange der Platz wächst)
 deploys repos status [--no-fetch] [--json]   # lokale Checkouts gegen origin/main: was ein Sync tun würde (ändert nichts; docs/REPOS.de.md)
 deploys repos sync [--yes] [--json]   # saubere Checkouts vorspulen, von gemergten Branches zurück auf main; nie einen mit Änderungen
-deploys repos unpushed [--json]   # lokale Branches, deren Commits auf keinem Remote liegen (ändert nichts)
+deploys repos unpushed [--json]   # lokale Branches, Stashes und losgelöste Checkouts, die auf keinem Remote liegen (ändert nichts)
 deploys repos status --only needs-hand   # nur ein Zustand; --name <repo> für einen Checkout
 deploys repos last [--json] | repos schedule on|off|status   # das letzte Ergebnis; alle 30 Minuten und beim Login
 deploys agents [--json]                       # die Claude-Code-Subagents (.claude/agents) jedes Repos: Modell, Werkzeuge, gleich/geändert/eigen

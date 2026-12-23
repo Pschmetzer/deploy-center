@@ -1,0 +1,2 @@
+- `deploys repos unpushed` also lists stashes and commits on detached checkouts. `ledger`/`simulate` say when a damaged file or a failed read would look like "nothing saved".
+- `schedule daily` keeps the interval deploy until its own job is there; `schedule skip` says when the interval deploy ignores it. An approval without a time no longer counts as fresh, and `scan start` refuses a second branch word.

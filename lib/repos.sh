@@ -3,7 +3,7 @@
 #
 #   deploys repos status [--no-fetch] [--json]   what each checkout is and what a sync would do (changes nothing)
 #   deploys repos sync [--yes] [--json]          without --yes the same report; with --yes it does it
-#   deploys repos unpushed [--json]              local branches whose commits are on no remote (changes nothing)
+#   deploys repos unpushed [--json]              local branches, stashes, detached checkouts on no remote (changes nothing)
 #   deploys repos last [--json]                  the result of the last run (repos-last.json), no git, no network
 #   deploys repos schedule on|off|status         a LaunchAgent: `repos sync --yes` every 30 minutes and at login
 #   deploys repos clean [--yes] [--json]         merged worktrees and branches (the daily cleanup, below); schedule on|off
@@ -394,10 +394,19 @@ repos_main() {
 # Local branches with commits that are on no remote and not in origin's default branch: what a lost disk or
 # a careless `git branch -D` would take. Reads the checkouts only (no fetch), changes nothing.
 repos_unpushed() {
-  local a r def b h n res rows
+  local a r def b h n res rows wt
   for a in "$@"; do case "$a" in --json) json=1 ;; *) die "Usage: deploys repos unpushed [--json]" ;; esac; done
   rows="$(mktemp)"
   while IFS= read -r r; do
+    # Stashes and detached checkouts are on no branch: counted on their own (branch "(stash)" and "(detached)").
+    n="$(git -C "$r" rev-list --walk-reflogs --count refs/stash 2>/dev/null || echo 0)"
+    [ "$n" = 0 ] || jq -nc --arg name "${r##*/}" --arg path "$r" --arg commit "$(git -C "$r" rev-parse refs/stash)" --argjson n "$n" \
+      '{name:$name, path:$path, branch:"(stash)", commits:$n, commit:$commit}' >> "$rows"
+    while IFS=' ' read -r h wt; do
+      n="$(git -C "$r" rev-list --count "$h" --not --branches --remotes 2>/dev/null || echo 0)"
+      [ "$n" = 0 ] || jq -nc --arg name "${r##*/}" --arg path "$wt" --arg commit "$h" --argjson n "$n" \
+        '{name:$name, path:$path, branch:"(detached)", commits:$n, commit:$commit}' >> "$rows"
+    done < <(git -C "$r" worktree list --porcelain 2>/dev/null | awk '/^worktree /{w=substr($0,10)} /^HEAD /{h=$2} /^detached$/{print h " " w}')
     # Most repos have nothing: one look for the whole repo before one per branch.
     [ -n "$(git -C "$r" rev-list -n 1 --branches --not --remotes 2>/dev/null)" ] || continue
     def="$(repos_default "$r" || true)"
@@ -411,9 +420,9 @@ repos_unpushed() {
   done < <(repos_list)
   res="$(jq -sc '{branches: .}' < "$rows")"; rm -f "$rows"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$res"; return 0; fi
-  printf '%s' "$res" | jq -r 'if (.branches | length) == 0 then "Every commit of a local branch is on a remote (stashes and detached commits are not looked at)."
-    else (.branches[] | "  \(.name)  [\(.branch)]  \(.commits) commit\(if .commits == 1 then "" else "s" end) on no remote"),
-      "\(.branches | length) branch\(if (.branches | length) == 1 then " holds" else "es hold" end) work that is only on this computer." end'
+  printf '%s' "$res" | jq -r 'if (.branches | length) == 0 then "Every commit of a local branch, stash or detached checkout is on a remote."
+    else (.branches[] | "  \(.name)  [\(.branch)]  \(.commits) \(if .branch == "(stash)" then "stash\(if .commits == 1 then "" else "es" end) only here" else "commit\(if .commits == 1 then "" else "s" end) on no remote" end)"),
+      "\(.branches | length) place\(if (.branches | length) == 1 then " holds" else "s hold" end) work that is only on this computer." end'
 }
 
 repos_schedule() {
