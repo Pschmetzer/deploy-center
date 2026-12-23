@@ -52,6 +52,39 @@ enum Spoken {
         guard !hideNames, let t = text, !t.isEmpty else { return "" }
         return " " + L("Likely cause: \(t)", "Wahrscheinliche Ursache: \(t)")
     }
+    /// " Deploys are locked: Freeze until Monday." Why the deploy gate would refuse right now, to follow an answer.
+    /// A running freeze is named with its end (<freeze>), otherwise the first reason; further ones are only counted.
+    /// The freeze's own note is free text from the team or the organization, so it stays out when names are hidden.
+    static func locked(_ reasons: [Policy.Reason], freeze: Freeze.Span?, now: Date = Date(), calendar: Calendar = .current, hideNames: Bool = false) -> String {
+        let frozen = reasons.contains { $0.code == "freeze.active" } ? freeze : nil
+        guard let first = frozen != nil ? reasons.first(where: { $0.code == "freeze.active" }) : reasons.first else { return "" }
+        var why = first.text
+        if let f = frozen {
+            let note = hideNames ? "" : f.reason.flatMap { $0.isEmpty ? nil : " (\($0))" } ?? ""
+            why = "Freeze \(until(f.end, now: now, calendar: calendar))\(note)."   // "Freeze" is the word in both languages
+        }
+        var out = " " + L("Deploys are locked: \(why)", "Deploys sind gesperrt: \(why)")
+        let more = reasons.count - 1
+        if more > 0 {
+            out += " " + L("The app shows \(plural(more, ("more reason", "weiteren Grund"), ("more reasons", "weitere Gründe"))).",
+                           "Die App zeigt \(plural(more, ("more reason", "weiteren Grund"), ("more reasons", "weitere Gründe"))).")
+        }
+        return out
+    }
+    /// The end of a freeze as one says it: "until Monday", "until tomorrow, 08:00", "until January 12".
+    /// Midnight needs no time ("until Monday" is free from Monday on).
+    static func until(_ end: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
+        if end.timeIntervalSince(now) > 366 * 86400 { return L("until further notice", "bis auf Weiteres") }
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: end)).day ?? 0
+        let f = DateFormatter()
+        f.locale = Locale(identifier: L("en_US", "de_DE")); f.timeZone = calendar.timeZone; f.calendar = calendar
+        func said(_ template: String) -> String { f.setLocalizedDateFormatFromTemplate(template); return f.string(from: end) }
+        let day = days <= 0 ? L("today", "heute") : days == 1 ? L("tomorrow", "morgen") : said(days < 7 ? "EEEE" : "d MMMM")
+        let t = calendar.dateComponents([.hour, .minute], from: end)
+        if t.hour == 0 && t.minute == 0 { return L("until \(day)", "bis \(day)") }
+        let time = String(format: "%02d:%02d", t.hour ?? 0, t.minute ?? 0)
+        return L("until \(day), \(time)", "bis \(day), \(time) Uhr")
+    }
     /// The projects whose live version went live today, newest first.
     static func liveToday(_ projects: [PhoneProject], now: Date = Date(), calendar: Calendar = .current, hideNames: Bool = false) -> String {
         let live = projects.filter { p in p.liveAt.map { calendar.isDate($0, inSameDayAs: now) } ?? false }

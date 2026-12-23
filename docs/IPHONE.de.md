@@ -101,7 +101,9 @@ lässt Prod-Fehler durch Stummschaltung, Ruhezeiten und Fokus. Siehe [Team-Modus
   für ein Projekt deiner Wahl und „Jetzt aktualisieren“. Widgets halten keine Schlüssel. Ein wartendes Projekt im Widget hat einen Deploy-Knopf, der nur
   die Frage der App dazu öffnet; der Deploy startet nach einem Tipp dort und Face ID.
 - **Siri und Kurzbefehle.** „Was wartet in Deploy Center“, „Fehlgeschlagene Deploys in Deploy Center“ und „Heute live in
-  Deploy Center“ antworten aus dem zuletzt gespeicherten Stand, mit seinem Alter. Deployen per Sprache gibt es nicht.
+  Deploy Center“ antworten aus dem zuletzt gespeicherten Stand, mit seinem Alter. „Ist <Projekt> live in Deploy Center“
+  nennt auch, warum ein Deploy gesperrt ist („Freeze bis Montag“): Dafür werden die Teamregeln auf GitHub gefragt wie
+  beim Deploy-Knopf (höchstens 5 Sekunden, nicht bei strengem Schlüsselschutz). Deployen per Sprache gibt es nicht.
 - **Ideen für Kurzbefehle.** In der Kurzbefehle-App heißen die Aktionen von Deploy Center „Was auf einen Deploy wartet“,
   „Fehlgeschlagene Deploys“, „Heute live“, „Jetzt prüfen und sagen, was wartet“ und „Einen Deploy vorbereiten“. Die ersten drei und „Jetzt prüfen und sagen, was wartet“ geben auch eine
   Zahl zurück (wartende Pull Requests, fehlgeschlagene Projekte, heute live gegangene Projekte), die ein „Wenn“ prüfen

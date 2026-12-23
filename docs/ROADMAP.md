@@ -2322,7 +2322,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Leerer Admin-Zustand mit Einstiegs-Checkliste (1166).
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamDaily.when`) Zeit-Anzeige in Audit/Freigabe immer absolut + relativ („14:02 · vor 5 min“).
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Teamzeit vs.
-- (Spoken.swift nur mit Xcode testbar; Gründe als Text in `TeamPolicy.Refusal`) Policy-Gründe in Siri gesprochen („Freeze bis Montag“).
+- [x] (Spoken.swift nur mit Xcode testbar; Gründe als Text in `TeamPolicy.Refusal`) Policy-Gründe in Siri gesprochen („Freeze bis Montag“). Status: PR („Ist es live?“ nennt den Grund des Deploy-Tors, `Spoken.locked`) [dc-task:2224928764]
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Policy-Gründe in Kurzbefehl-Fehlern. (`Intents.swift`)
 - (NotePlan nur mit Xcode testbar; Prüfung `TeamDaily.action` liegt bereit) Policy-Grund in Mitteilungsaktion „Erneut deployen“ (vor dem Öffnen prüfen, Aktion ausblenden). (`NotePlan.swift`) Status: PR (ohne „Erneut deployen“, wenn das Deploy-Tor ablehnt; vor der Frage erneut geprüft, auch der Commit mit `TeamDaily.action`) [dc-task:2494866765]
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Gesperrte Knöpfe nicht verstecken, sondern mit Schloss und Grund (Transparenz), außer Rolle viewer.
@@ -2374,7 +2374,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Konto-Einrichtung geführt (Anbieter wählen, Rolle prüfen, Testabruf, Etikett) – Assistent. (`SetupGuideView.swift`)
 - (SetupPlan.swift nur mit Xcode testbar) Reine Logik Einrichtungs-Schritte mit Zustand (vorhanden SetupPlan) für weitere Konten erweitern. Status: PR (`AccountSetup`: reine Logik; die Oberfläche des Assistenten fehlt noch) [dc-task:1263606039]
 - (SetupPlan.swift nur mit Xcode testbar) Einrichtung prüft Policy (erlaubte Anbieter/Teams) vor dem Speichern. Status: PR (`SetupPolicy`) [dc-task:1900610199]
-- (SetupPlan.swift nur mit Xcode testbar) Test: Vercel-Team nicht in `vercelTeamIds`
+- [x] (SetupPlan.swift nur mit Xcode testbar) Test: Vercel-Team nicht in `vercelTeamIds` Status: PR (schon vorhanden: „setup policy: a Vercel team outside vercelTeamIds is refused“ in `ios/Tests/main.swift`) [dc-task:0974218014]
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Deploy-Dialog zeigt Ziel-Umgebung groß und farbig (Prod rot). (`Asks.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Vergleich `TeamDaily.confirms`) Prod-Deploy verlangt Eintippen des Projektnamens (Option/MDM `typeToConfirm`). (`Asks.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; `TeamDaily.confirms(count:)`) Massen-Deploy verlangt Eintippen der Anzahl. (`Asks.swift`)

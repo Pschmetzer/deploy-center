@@ -1006,6 +1006,31 @@ for _ in 0..<3000 {
 }
 check(survivors.isEmpty, "log mask, random: no key survives (\(Set(survivors).sorted().joined(separator: ", ")))")
 
+// Policy reasons as Siri says them (Spoken.locked).
+do {
+    var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+    // 2026-12-24 is a Thursday.
+    func at(_ s: String) -> Date { ISO8601DateFormatter().date(from: s + "Z")! }
+    let now = at("2026-12-24T10:00:00")
+    func until(_ s: String) -> String { Spoken.until(at(s), now: now, calendar: cal) }
+    check(until("2026-12-28T00:00:00") == L("until Monday", "bis Montag"), "spoken until: a weekday, no time at midnight")
+    check(until("2026-12-25T08:00:00") == L("until tomorrow, 08:00", "bis morgen, 08:00 Uhr"), "spoken until: tomorrow with the time")
+    check(until("2026-12-24T18:30:00") == L("until today, 18:30", "bis heute, 18:30 Uhr"), "spoken until: today")
+    check(until("2027-01-12T00:00:00") == L("until January 12", "bis 12. Januar"), "spoken until: a date a week or more away")
+    check(until("2030-01-01T00:00:00") == L("until further notice", "bis auf Weiteres"), "spoken until: years away")
+    let frozen = Policy.Reason(code: "freeze.active", stage: "freeze", source: "team")
+    let window = Policy.Reason(code: "window.closed", stage: "window", source: "team")
+    let span = Freeze.Span(start: now, end: at("2026-12-28T00:00:00"), sources: [.team], reason: "Year end")
+    func said(_ r: [Policy.Reason], _ f: Freeze.Span?, hide: Bool = false) -> String { Spoken.locked(r, freeze: f, now: now, calendar: cal, hideNames: hide) }
+    check(said([frozen], span) == L(" Deploys are locked: Freeze until Monday (Year end).", " Deploys sind gesperrt: Freeze bis Montag (Year end)."), "spoken lock: freeze with its end")
+    check(!said([frozen], span, hide: true).contains("Year end"), "spoken lock: no free text with hidden names")
+    check(said([frozen], nil) == " " + L("Deploys are locked: \(frozen.text)", "Deploys sind gesperrt: \(frozen.text)"), "spoken lock: a freeze with no known end")
+    check(said([window], span).contains(window.text) && !said([window], span).contains("Freeze"), "spoken lock: a freeze is named only when it refuses")
+    let both = said([window, frozen], span)
+    check(both.contains("Freeze") && !both.contains(window.text) && both.contains(L("1 more reason", "1 weiteren Grund")), "spoken lock: the freeze first, others counted")
+    check(said([], span).isEmpty, "spoken lock: nothing refuses, nothing said")
+}
+
 // Guided start, keyboard filters, strict keys (SetupPlan.swift, Keychain.swift).
 check(SetupStep.count == 4 && SetupStep.connect.next == .test && SetupStep.notifications.next == nil, "setup: four steps in order")
 check(SetupStep.isDue(pending: true, hasAccount: true, demo: false, sheetOpen: false), "setup: due after the first connection")
