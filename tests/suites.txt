@@ -67,6 +67,7 @@ tests/perf-causes-tests.sh tag:cli
 tests/perf-gate-tests.sh tag:cli
 tests/perf-out-tests.sh tag:cli
 tests/perf-store-tests.sh tag:cli
+tests/perf-sense-tests.sh tag:cli
 tests/perf-tests.sh tag:cli
 tests/app-tests.sh mac full tag:app
 ios/Tests/run.sh mac full tag:app

@@ -21,7 +21,7 @@
 PERFSTORE_SCHEMA=2       # status.json .schema: 1 (no key) before 2026-12-23; 2: hourly.jsonl and daily.jsonl, tz, gap and clk
 PERFSTORE_HOURS=2160     # 90 days
 PERFSTORE_DAYS=730
-PERFSTORE_KEYS='["lpc","swap","free","checks","so","tc","fan"]'
+PERFSTORE_KEYS='["lpc","swap","free","checks","so","tc","fan","ci","gpu","dr","dw","sw","bat","lim"]'
 
 PERFSTORE_JQ='
   def nums($k): map(.[$k] | numbers);
@@ -112,7 +112,8 @@ perfstore_line() {
   [ "$clk" = 0 ] || perfstore_step "$now" "$clk"
   out="$(jq -c --argjson tz "$(perfstore_tz "$now")" --argjson gap "$gap" --arg gw "$gw" --argjson clk "$clk" --argjson th "$(perfstore_thermal "$now")" '
     . + {tz: $tz} + (if $gap > 0 then {gap: $gap, gw: $gw} else {} end) + (if $clk != 0 then {clk: $clk} else {} end) + $th' <<<"$line" 2>/dev/null)" || out=""
-  printf '%s\n' "${out:-$line}"
+  out="${out:-$line}"
+  if declare -F perfsense_line >/dev/null; then perfsense_line "$out"; else printf '%s\n' "$out"; fi   # lib/x-perf-sense.sh
 }
 
 perfstore_status() { jq -c --argjson v "$PERFSTORE_SCHEMA" '. + {schema: $v}' <<<"$1" 2>/dev/null || printf '%s\n' "$1"; }
@@ -202,7 +203,7 @@ perfstore_archive() {
   local d f n=0 old
   d="$PERF_DIR/archive/$(date '+%Y-%m-%d-%H%M%S')"
   ( umask 077; mkdir -p "$d" ) || return 0
-  for f in history hourly daily thermal causes gate runs journal-load relief-effects; do
+  for f in history hourly daily thermal sizes causes gate runs journal-load relief-effects; do
     [ ! -s "$PERF_DIR/$f.jsonl" ] || { cp -p "$PERF_DIR/$f.jsonl" "$d/" && n=$((n + 1)); }
   done
   [ ! -d "$PERF_DIR/usage" ] || { cp -Rp "$PERF_DIR/usage" "$d/" && n=$((n + 1)); }
