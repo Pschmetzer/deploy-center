@@ -68,7 +68,14 @@ ng_repos() {
 ng_prints() {
   jq -c '{osv:[.osv.items[]? | {fp:"osv|\(.file)|\(.package)|\(.version)|\(.ids | join(","))", item:.}],
           code:[.semgrep.items[]? | select((.severity // "") | IN("ERROR", "CRITICAL", "HIGH")) | {fp:"sg|\(.rule)|\(.file)|\(.message)", item:.}],
-          leaks:[(.gitleaks.items[]?, .semgrep.secrets[]?) | "lk|\(.rule)|\(.file)|\(.commit // "")"] | unique}' "$1"
+          leaks:([(.gitleaks.items[]?, .semgrep.secrets[]?) | "lk|\(.rule)|\(.file)|\(.commit // "")"] | unique)}' "$1"
+}
+# ng_beyond <check file>: the fingerprints past the first 100 of each list. Checks used to keep only those 100, so on a
+# repo with a baseline from then the rest is old news, not new findings.
+ng_beyond() {
+  jq -c '{seen:([.osv.items[100:][]? | "osv|\(.file)|\(.package)|\(.version)|\(.ids | join(","))"]
+      + [.semgrep.items[100:][]? | select((.severity // "") | IN("ERROR", "CRITICAL", "HIGH")) | "sg|\(.rule)|\(.file)|\(.message)"]),
+    leaks:[(.gitleaks.items[100:][]?, .semgrep.secrets[100:][]?) | "lk|\(.rule)|\(.file)|\(.commit // "")"]}' "$1"
 }
 # ng_checkpoint: saves the run's state so far. Uses the caller's st, total, tleak and tpr.
 ng_checkpoint() {
@@ -198,9 +205,13 @@ nightly_run() {
     if [ "$base" = yes ]; then
       st="$(echo "$st" | jq --arg r "$repo" --arg b "$br" --argjson t "$now" --arg c "$cid" --argjson p "$prints" \
         '.repos[$r] = (.repos[$r] // {}) + {at:$t, branch:$b, checkId:$c, seen:([$p.osv[].fp, $p.code[].fp] | unique), reported:([$p.osv[].fp, $p.code[].fp] | unique), leaks:$p.leaks,
-          newFindings:0, newLeaks:0, scanId:null, code:"baseline", note:null, known:(($p.osv | length) + ($p.code | length)), knownLeaks:($p.leaks | length)}')"
+          allItems:true, newFindings:0, newLeaks:0, scanId:null, code:"baseline", note:null, known:(($p.osv | length) + ($p.code | length)), knownLeaks:($p.leaks | length)}')"
       echo "nightly: $repo: baseline ($(echo "$prints" | jq '(.osv | length) + (.code | length)') finding(s) known)"
       ng_checkpoint; continue
+    fi
+    if [ "$(echo "$st" | jq -r --arg r "$repo" '.repos[$r].allItems // false')" != true ]; then
+      st="$({ echo "$st"; ng_beyond "$SCAN_DIR/checks/$cid.json"; } | jq -sc --arg r "$repo" '.[1] as $b | .[0] | .repos[$r] |= (.allItems = true
+        | .reported = (((.reported // .seen) + $b.seen) | unique) | .seen = ((.seen + $b.seen) | unique) | .leaks = (((.leaks // []) + $b.leaks) | unique))')"
     fi
     seen="$(echo "$st" | jq -c --arg r "$repo" '.repos[$r].seen // []')"
     rep="$(echo "$st" | jq -c --arg r "$repo" '.repos[$r].reported // .repos[$r].seen // []')"

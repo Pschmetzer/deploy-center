@@ -1,0 +1,6 @@
+- `deploys codex` saves after every repo, so a stopped scan keeps its results; only one scan runs at a time, and at the Codex usage limit it ends with the whole message instead of failing repo by repo.
+- `deploys codex open` lists every open Codex finding over all scans; the app's Code checks badge and `deploys morning` count these instead of only the newest scan.
+- Info Center: Stop works right after the start, Fix all counts only what a fix pull request can reach, fixed findings wait under their pull request, and urgent repos say why.
+- Stopping Fix all keeps what was finished as a pull request; a fix counts only when the finding's file changed; `deploys codex fix <n>` settles its finding once merged.
+- Security checks keep every hit instead of the first 100 and count a secret that gitleaks and Semgrep both found once.
+- Security: Codex findings in the Info Center are masked, so a key quoted by Codex is not readable on screen.

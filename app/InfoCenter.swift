@@ -6,7 +6,8 @@ import SwiftUI
 
 /// `deploys overview --json`. Every field is optional, so an older or newer script still decodes.
 struct Overview: Decodable, Sendable {
-    struct Codex: Decodable, Sendable { let at: String?; let findings: [CodexScanResult.Finding]?; let error: String? }
+    /// `findings` are open; `pending` are fixed and wait for the merge of their pull request.
+    struct Codex: Decodable, Sendable { let at: String?; let findings: [CodexScanResult.Finding]?; let pending: [CodexScanResult.Finding]?; let error: String? }
     struct Check: Decodable, Sendable { let id: String?; let at: Double?; let osv: Int?; let gitleaks: Int?; let semgrep: Int?; let tools: [String: String]? }
     struct Nightly: Decodable, Sendable { let at: Double?; let newFindings: Int?; let newLeaks: Int?; let note: String? }
     struct PR: Decodable, Sendable {
@@ -15,10 +16,23 @@ struct Overview: Decodable, Sendable {
     }
     struct Repo: Decodable, Sendable, Identifiable {
         let repo: String?; let name: String?; let codex: Codex?; let check: Check?; let nightly: Nightly?; let prs: [PR]?
+        /// false: this account may not push there, so no fix pull request is possible; nil: not known.
+        let push: Bool?
         var id: String { repo ?? "local:\(name ?? "?")" }
         func codexCount(_ severity: String) -> Int { (codex?.findings ?? []).filter { $0.severity == severity }.count }
         /// Something a person should look at: a high Codex finding, a new secret or a new finding of the nightly check.
-        var urgent: Bool { codexCount("high") > 0 || (nightly?.newLeaks ?? 0) > 0 || (nightly?.newFindings ?? 0) > 0 }
+        var urgent: Bool { !reasons.isEmpty }
+        /// Why it is urgent, in words: the red mark alone does not say it.
+        var reasons: [String] {
+            let high = codexCount("high"), leaks = nightly?.newLeaks ?? 0, found = nightly?.newFindings ?? 0
+            return [high > 0 ? L("\(high) high Codex finding(s)", "\(high) hohe Codex-Funde") : nil,
+                    leaks > 0 ? L("\(leaks) new secret(s)", "\(leaks) neue Secrets") : nil,
+                    found > 0 ? L("\(found) new finding(s) of the nightly check", "\(found) neue Funde der Nachtprüfung") : nil].compactMap { $0 }
+        }
+        /// What "Fix all" can work on: not without a GitHub origin or push access, not while its last fix PR is open.
+        var fixable: Int {
+            repo == nil || push == false || !(codex?.pending ?? []).isEmpty ? 0 : codex?.findings?.count ?? 0
+        }
     }
     let at: String?
     let repos: [Repo]?
@@ -33,12 +47,21 @@ struct Overview: Decodable, Sendable {
 
 /// `deploys check show <id>`: the parts the Info Center lists. No secret values are ever in it.
 struct OverviewCheckDetails: Decodable, Sendable {
+    /// What one tool did, when it has nothing to list.
+    static func verdict(_ status: String?, _ error: String?) -> String? {
+        switch status {
+        case "clean": return L("clean", "sauber")
+        case "missing": return L("not installed", "nicht installiert")
+        case "error": return L("failed", "gescheitert") + (error.map { ": \($0)" } ?? "")
+        default: return nil
+        }
+    }
     struct Leak: Decodable, Sendable { let rule: String?; let file: String?; let line: Int? }
     struct Code: Decodable, Sendable { let rule: String?; let file: String?; let line: Int?; let severity: String?; let message: String? }
     struct Package: Decodable, Sendable { let package: String?; let version: String?; let file: String? }
-    struct Leaks: Decodable, Sendable { let items: [Leak]? }
-    struct CodePart: Decodable, Sendable { let items: [Code]?; let secrets: [Leak]? }
-    struct Packages: Decodable, Sendable { let items: [Package]? }
+    struct Leaks: Decodable, Sendable { let status: String?; let error: String?; let items: [Leak]? }
+    struct CodePart: Decodable, Sendable { let status: String?; let error: String?; let items: [Code]?; let secrets: [Leak]? }
+    struct Packages: Decodable, Sendable { let status: String?; let error: String?; let items: [Package]? }
     let gitleaks: Leaks?
     let semgrep: CodePart?
     let osv: Packages?
@@ -54,18 +77,26 @@ struct InfoCenterView: View {
     @State private var loading = false
     @State private var failed: String?
     @State private var details: OverviewCheckDetails?
+    @State private var detailsFailed = false
+    /// Counts the reloads, so that an older one that ends late does not replace a newer result.
+    @State private var turn = 0
 
     private var repos: [Overview.Repo] {
         Overview.filtered(data?.repos ?? [], search: search, urgentOnly: urgentOnly)
             .filter { severity.isEmpty || $0.codexCount(severity) > 0 }
     }
-    private var current: Overview.Repo? { (data?.repos ?? []).first { $0.id == selected } }
+    private var current: Overview.Repo? { repos.first { $0.id == selected } }
 
     var body: some View {
         VStack(spacing: 0) {
             summary.padding(10)
-            CodexFixAllBar(open: (data?.repos ?? []).reduce(0) { $0 + ($1.codex?.findings?.count ?? 0) }) { await reload() }
+            CodexFixAllBar(open: (data?.repos ?? []).reduce(0) { $0 + $1.fixable }, blocked: blocked) { await reload() }
                 .padding([.horizontal, .bottom], 10)
+            if let failed, data != nil {
+                Text(L("Reloading failed, these are the older figures: ", "Neu laden gescheitert, das sind die älteren Zahlen: ") + failed)
+                    .font(.caption).foregroundStyle(Color.dangerText).textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding([.horizontal, .bottom], 10)
+            }
             Divider()
             HSplitView {
                 List(repos, selection: $selected) { row($0) }
@@ -84,6 +115,11 @@ struct InfoCenterView: View {
             }
         }
         .task(id: current?.check?.id) { await loadDetails(current?.check?.id) }
+    }
+
+    /// Open findings no fix pull request can reach: no push access, or no GitHub origin.
+    private var blocked: Int {
+        (data?.repos ?? []).filter { $0.repo == nil || $0.push == false }.reduce(0) { $0 + ($1.codex?.findings?.count ?? 0) }
     }
 
     private var summary: some View {
@@ -110,6 +146,9 @@ struct InfoCenterView: View {
                 Button(L("Copy as Markdown", "Als Markdown kopieren")) { Pasteboard.copy(export(csv: false)) }
                 Button(L("Copy as CSV", "Als CSV kopieren")) { Pasteboard.copy(export(csv: true)) }
             }.fixedSize().disabled(repos.isEmpty)
+            if let at = data?.at.flatMap({ ISO8601DateFormatter().date(from: $0) }) {
+                Text(L("As of ", "Stand ") + uiTimeOrDay(at)).font(.caption).foregroundStyle(.secondary)
+            }
             if loading { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             Button(L("Reload", "Neu laden")) { Task { await reload() } }.disabled(loading)
         }
@@ -154,7 +193,16 @@ struct InfoCenterView: View {
             HStack {
                 Text(Demo.mask(r.repo ?? r.name ?? "?")).font(.callout.weight(.semibold)).lineLimit(1)
                 Spacer()
-                if r.urgent { Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Color.dangerText).accessibilityLabel(L("urgent", "dringend")) }
+                if let e = r.codex?.error {
+                    Image(systemName: "exclamationmark.triangle").foregroundStyle(Color.warningText)
+                        .help(Demo.on ? L("The last Codex scan failed.", "Die letzte Codex-Prüfung ist gescheitert.") : e)
+                        .accessibilityLabel(L("The last Codex scan failed.", "Die letzte Codex-Prüfung ist gescheitert."))
+                }
+                if r.urgent {
+                    Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Color.dangerText)
+                        .help(r.reasons.joined(separator: ", "))
+                        .accessibilityLabel(L("urgent", "dringend") + ": " + r.reasons.joined(separator: ", "))
+                }
             }
             Text([
                 "Codex " + (r.codex?.at == nil ? "–" : "\(r.codex?.findings?.count ?? 0) (\(r.codexCount("high")) " + L("high", "hoch") + ")"),
@@ -174,6 +222,10 @@ struct InfoCenterView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(Demo.mask(r.repo ?? r.name ?? "?")).font(.title3.weight(.semibold))
+                    if r.urgent { Text(L("Urgent: ", "Dringend: ") + r.reasons.joined(separator: ", ")).font(.callout).foregroundStyle(Color.dangerText) }
+                    if r.push == false {
+                        Text(L("No push access: Fix all leaves this repo out.", "Kein Schreibrecht: „Alles beheben“ lässt dieses Repo aus.")).font(.caption).foregroundStyle(.secondary)
+                    }
                     if r.repo == nil {
                         Text(L("The checkout has no GitHub origin.", "Der Checkout hat kein GitHub-origin.")).foregroundStyle(Color.warningText)
                     }
@@ -185,8 +237,6 @@ struct InfoCenterView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
             }
-        } else if data == nil, let failed {
-            Text(failed).foregroundStyle(Color.dangerText).padding()
         } else if data == nil {
             // The first read joins all repos and takes about half a minute; say so instead of an empty window.
             VStack(spacing: 8) {
@@ -213,9 +263,10 @@ struct InfoCenterView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(state(pr.state)).font(.caption.weight(.semibold)).foregroundStyle(pr.state == "MERGED" ? Color.good : Color.secondary)
                     if !Demo.on, let u = pr.url.flatMap(URL.init(string:)), u.scheme == "https" {
-                        Link("#\(pr.number ?? 0) \(pr.title ?? "")", destination: u).font(.callout)
+                        // verbatim: a plain Text writes 1656 as 1.656.
+                        Link(destination: u) { Text(verbatim: "#\(pr.number ?? 0) \(pr.title ?? "")") }.font(.callout)
                     } else {
-                        Text("#\(pr.number ?? 0)").font(.callout)
+                        Text(verbatim: "#\(pr.number ?? 0)").font(.callout)
                     }
                     Spacer()
                     Text("\((pr.mergedAt ?? pr.createdAt ?? "").prefix(10)) · \(pr.changedFiles ?? 0) " + L("files", "Dateien") + " · +\(pr.additions ?? 0) −\(pr.deletions ?? 0)")
@@ -235,20 +286,30 @@ struct InfoCenterView: View {
     }
 
     private func codex(_ r: Overview.Repo) -> some View {
-        let findings = (r.codex?.findings ?? []).sorted { CodexScanText.rank($0.severity) < CodexScanText.rank($1.severity) }
+        func shown(_ all: [CodexScanResult.Finding]?) -> [CodexScanResult.Finding] {
+            (all ?? []).filter { severity.isEmpty || $0.severity == severity }.sorted { CodexScanText.rank($0.severity) < CodexScanText.rank($1.severity) }
+        }
+        let findings = shown(r.codex?.findings), pending = shown(r.codex?.pending)
         return VStack(alignment: .leading, spacing: 6) {
             heading("Codex (\(findings.count))")
             if let e = r.codex?.error { Text(Demo.on ? L("The last scan failed.", "Die letzte Prüfung ist gescheitert.") : e).font(.caption).foregroundStyle(Color.warningText).lineLimit(3) }
             if r.codex?.at == nil { Text(L("Not scanned yet.", "Noch nicht geprüft.")).font(.caption).foregroundStyle(.secondary) }
             if !Demo.on {
-                ForEach(Array(findings.enumerated()), id: \.offset) { _, f in
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("[\(CodexScanText.severity(f.severity))] \(f.file ?? "?"):\(f.line ?? 0)  \(f.title ?? "")")
-                            .font(.callout).foregroundStyle(f.severity == "high" ? Color.dangerText : Color.primary)
-                        Text(f.detail ?? "").font(.caption).foregroundStyle(.secondary)
-                    }
+                ForEach(Array(findings.enumerated()), id: \.offset) { _, f in finding(f) }
+                if !pending.isEmpty {
+                    Text(L("Fixed, pull request not merged yet (\(pending.count))", "Behoben, Pull Request noch nicht gemergt (\(pending.count))")).font(.callout.weight(.semibold))
+                    ForEach(Array(pending.enumerated()), id: \.offset) { _, f in finding(f).opacity(0.7) }
                 }
             }
+        }
+    }
+
+    /// Codex may quote the code with a key in it: masked like the export.
+    private func finding(_ f: CodexScanResult.Finding) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(verbatim: LogTools.maskSecrets("[\(CodexScanText.severity(f.severity))] \(f.file ?? "?"):\(f.line ?? 0)  \(f.title ?? "")"))
+                .font(.callout).foregroundStyle(f.severity == "high" ? Color.dangerText : Color.primary)
+            Text(verbatim: LogTools.maskSecrets(f.detail ?? "")).font(.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -258,21 +319,26 @@ struct InfoCenterView: View {
             if r.check == nil {
                 Text(L("Not checked yet.", "Noch nicht geprüft.")).font(.caption).foregroundStyle(.secondary)
             } else if let d = details, !Demo.on {
+                let gone = [("gitleaks", OverviewCheckDetails.verdict(d.gitleaks?.status, d.gitleaks?.error)),
+                            ("Semgrep", OverviewCheckDetails.verdict(d.semgrep?.status, d.semgrep?.error)),
+                            ("OSV", OverviewCheckDetails.verdict(d.osv?.status, d.osv?.error))].compactMap { n, v in v.map { "\(n): \($0)" } }
+                if !gone.isEmpty { Text(gone.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
                 let leaks = (d.gitleaks?.items ?? []) + (d.semgrep?.secrets ?? [])
                 lines(L("Secrets", "Secrets"), leaks.map { "\($0.rule ?? "?") – \($0.file ?? "?"):\($0.line ?? 0)" })
                 lines("Semgrep", (d.semgrep?.items ?? []).map { "[\($0.severity ?? "?")] \($0.file ?? "?"):\($0.line ?? 0)  \($0.rule ?? "")" })
                 lines("OSV", (d.osv?.items ?? []).map { "\($0.package ?? "?") \($0.version ?? "") – \($0.file ?? "")" })
+            } else if detailsFailed {
+                Text(L("The saved check could not be read.", "Die gespeicherte Prüfung ist nicht lesbar.")).font(.caption).foregroundStyle(Color.warningText)
             }
         }
     }
 
-    /// The first 100 of a list; the rest only as a number (`deploys check show` has all of them).
+    /// All of a list, drawn as it is scrolled to.
     @ViewBuilder private func lines(_ title: String, _ all: [String]) -> some View {
         if !all.isEmpty {
             DisclosureGroup("\(title) (\(all.count))") {
                 LazyVStack(alignment: .leading, spacing: 2) {
-                    ForEach(Array(all.prefix(100).enumerated()), id: \.offset) { _, l in Text(l).font(.caption.monospaced()) }
-                    if all.count > 100 { Text(L("and \(all.count - 100) more", "und \(all.count - 100) weitere")).font(.caption).foregroundStyle(.secondary) }
+                    ForEach(Array(all.enumerated()), id: \.offset) { _, l in Text(l).font(.caption.monospaced()) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -280,21 +346,26 @@ struct InfoCenterView: View {
     }
 
     private func reload() async {
+        turn += 1
+        let mine = turn
         loading = true
-        defer { loading = false }
+        defer { if mine == turn { loading = false } }
         do {
-            data = try await Tool.json(["overview", "--json"], as: Overview.self, timeout: 120)
+            let new = try await Tool.json(["overview", "--json"], as: Overview.self, timeout: 120)
+            guard mine == turn else { return }
+            data = new
             failed = nil
-            if selected == nil { selected = data?.repos?.first?.id }
+            if selected == nil { selected = repos.first?.id }
         } catch {
-            failed = error.localizedDescription
+            if mine == turn { failed = error.localizedDescription }
         }
     }
 
     private func loadDetails(_ id: String?) async {
         details = nil
+        detailsFailed = false
         guard let id else { return }
         let d = try? await Tool.json(["check", "show", id], as: OverviewCheckDetails.self, timeout: 30)
-        if !Task.isCancelled { details = d }
+        if !Task.isCancelled { details = d; detailsFailed = d == nil }
     }
 }
