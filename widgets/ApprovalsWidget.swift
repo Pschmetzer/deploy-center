@@ -51,7 +51,8 @@ struct ApprovalsWidgetView: View {
             if let v = entry.value {
                 Text("\(v.count)").font(.system(size: bigSize, weight: .bold, design: .rounded)).monospacedDigit()
                     .lineLimit(1).minimumScaleFactor(0.5).widgetAccentable()
-                Text(v.count == 1 ? w("waits for you", "wartet auf dich") : w("wait for you", "warten auf dich"))
+                Text(v.partial ? w("at least, waiting for you", "mindestens warten auf dich")
+                               : v.count == 1 ? w("waits for you", "wartet auf dich") : w("wait for you", "warten auf dich"))
                     .font(.caption.weight(.medium)).lineLimit(2).minimumScaleFactor(0.7)
                 Text(asOf(v)).font(.caption2).warnText(v.isStale(at: entry.date)).lineLimit(1).minimumScaleFactor(0.7)
             } else {
@@ -76,7 +77,7 @@ struct ApprovalsWidgetView: View {
         guard let v = entry.value else { return w("Approvals unknown. Open Deploy Center.", "Freigaben unbekannt. Öffne Deploy Center.") }
         let what = v.count == 1 ? w("1 pull request waits for your approval", "1 Pull Request wartet auf deine Freigabe")
                                 : w("\(v.count) pull requests wait for your approval", "\(v.count) Pull Requests warten auf deine Freigabe")
-        return what + ", " + asOf(v) + (v.demo ? w(", demo data", ", Demodaten") : "") + "."
+        return what + (v.partial ? w(", or more: not everything could be read", ", oder mehr: nicht alles war lesbar") : "") + ", " + asOf(v) + (v.demo ? w(", demo data", ", Demodaten") : "") + "."
     }
 }
 #endif

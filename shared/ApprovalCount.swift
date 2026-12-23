@@ -7,6 +7,8 @@ struct ApprovalCount: Codable, Equatable {
     var count: Int
     var at: Date
     var demo = false
+    /// Teams or a repository could not be read: there may be more.
+    var partial = false
 
     static let fileName = "approvals.json"
     static let widgetKind = "DeployCenterApprovals"

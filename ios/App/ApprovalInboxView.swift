@@ -42,10 +42,16 @@ extension PhoneStore {
                                   "Deine Teams konnten nicht gelesen werden (der Token braucht read:org), deshalb erscheinen nur Anfragen an dich persönlich."))
         }
         let byRepo = Dictionary(grouping: projects.filter { !$0.foreignRepo && $0.repo != nil }, by: { $0.repo!.lowercased() })
+        // Without a list of projects nothing was asked: never a "0".
+        if byRepo.isEmpty && loadedAt == nil {
+            out.problems.append(L("The projects are not loaded yet.", "Die Projekte sind noch nicht geladen."))
+            return out
+        }
         var pulls: [Approvals.PullRequest] = []
-        var unread = 0
+        var asked = 0, unread = 0
         for (_, list) in byRepo.sorted(by: { $0.key < $1.key }) {
             guard let repo = list.first?.repo, ManagedConfig.current.repoAllowed(repo) else { continue }
+            asked += 1
             if case .ok(let any) = await gh.openPullRequests(repo: repo), let p = ApprovalInbox.pulls(any, repo: repo) { pulls += p }
             else { unread += 1 }
         }
@@ -61,7 +67,8 @@ extension PhoneStore {
                                      projects: own.map(\.shownName),
                                      clients: Array(Set(own.compactMap { client($0, labels: labels) })).sorted()))
         }
-        out.at = Date()
+        // Not one repository answered: nothing is known.
+        if asked == 0 || unread < asked { out.at = Date() }
         return out
     }
 
@@ -74,10 +81,10 @@ extension PhoneStore {
         publishApprovalCount(new)
     }
 
-    /// Only a complete read replaces the widget's number: a repository that could not be read would lower it.
+    /// A read that missed something is marked, so the widget says "at least"; a read that got nothing changes nothing.
     private func publishApprovalCount(_ s: ApprovalInboxState) {
         if s.noToken { setApprovalCount(nil) }
-        else if let at = s.at, s.problems.isEmpty || demo { setApprovalCount(ApprovalCount(count: s.entries.count, at: at, demo: demo)) }
+        else if let at = s.at { setApprovalCount(ApprovalCount(count: s.entries.count, at: at, demo: demo, partial: !s.problems.isEmpty)) }
     }
 
     private func setApprovalCount(_ value: ApprovalCount?) {
