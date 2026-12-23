@@ -50,6 +50,7 @@ case "$path" in
     jq -n --rawfile c "$FIX/files/$repo/$file" '{sha:"f1x", content:($c | @base64)}' | answer; exit 0 ;;
   repos/*/collaborators/*/permission)
     who="${path#*/collaborators/}"; who="${who%/permission}"
+    [ "$who" != "${GH_PERM_DOWN:-}" ] || { echo "gh: Server Error (HTTP 500)" >&2; exit 1; }
     r=write; [ ! -f "$FIX/perm/$who" ] || r="$(cat "$FIX/perm/$who")"
     jq -n --arg r "$r" '{role_name:$r}' | answer; exit 0 ;;
   repos/acme/shop/commits/main|repos/acme/shop/commits/release)
@@ -57,6 +58,7 @@ case "$path" in
   # The commit checked before a pinned production deploy: on the branch (providers/vercel.sh).
   repos/acme/shop/compare/*) echo '{"status":"identical"}' | answer; exit 0 ;;
 esac
+case "$path" in repos/*/pulls/*/reviews*) [ -z "${GH_REVIEWS_DOWN:-}" ] || { echo "gh: API rate limit exceeded (HTTP 403)" >&2; exit 1; } ;; esac
 f="$FIX/api/$(printf '%s' "$path" | tr '/?&=' '____').json"
 [ -f "$f" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
 answer < "$f"
@@ -296,6 +298,11 @@ fresh
   expect "changes requested are listed apart" "$(team_approvals acme/shop bbbb222bbbb222bbbb222bbbb222bbbb222bbbb dev-one | jq -r '[.blocked[] | "\(.user) \(.via)"] | join(",")')" "dev-two changes requested on PR #13"
   out="$(team_gate render api acme/shop main bbbb222bbbb222bbbb222bbbb222bbbb222bbbb 2>&1)"
   hasnt "blockOnChangesRequested off: no word of it" "$out" "changes were requested"
+  # Reviews or a blocker's permission that cannot be read are no answer, never "nobody asked for changes".
+  expect "reviews not readable: an error, not an empty list" "$(GH_REVIEWS_DOWN=1 team_approvals acme/shop bbbb222bbbb222bbbb222bbbb222bbbb222bbbb dev-one | jq -r .error)" \
+    "reviews of #13: gh: API rate limit exceeded (HTTP 403)"
+  expect "a blocker's permission not readable: an error" "$(GH_PERM_DOWN=dev-two team_approvals acme/shop bbbb222bbbb222bbbb222bbbb222bbbb222bbbb dev-one | jq -r .error)" \
+    "the permission of dev-two could not be read"
   jq -c '. + {projects:((.projects // {}) + {api:{blockOnChangesRequested:true}})}' "$tmp/overrides.gate" > "$DEPLOYS_CONFIG/overrides.json"
   rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
   out="$(team_gate render api acme/shop main bbbb222bbbb222bbbb222bbbb222bbbb222bbbb 2>&1)"; rc=$?

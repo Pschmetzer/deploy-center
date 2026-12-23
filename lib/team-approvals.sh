@@ -4,12 +4,21 @@
 # (scripts/check-size.sh). ios/App/TeamRules.swift counts the same way (tests/ios-rule-tests.sh holds both to one set of cases).
 
 # Whether <login> may push to <repo> (admin, maintain or write). An approval from a triage or
-# read-only account is no approval; a permission that cannot be read does not count either.
+# read-only account is no approval. 1: may not push (404 too); 2: GitHub did not say.
 team_can_write() {
-  local role
-  role="$(gh api "repos/$1/collaborators/$2/permission" --jq '.role_name // .permission // ""' 2>/dev/null | head -n 1)"
-  case "$role" in admin|maintain|write) return 0 ;; esac
-  return 1
+  local role e rc=2; e="$(mktemp)"
+  if role="$(gh api "repos/$1/collaborators/$2/permission" --jq '.role_name // .permission // ""' 2>"$e")"; then
+    case "${role%%$'\n'*}" in admin|maintain|write) rc=0 ;; *) rc=1 ;; esac
+  elif grep -q 'HTTP 404' "$e"; then rc=1; fi
+  rm -f "$e"
+  return "$rc"
+}
+
+# team_unread <file with gh's message> [<what>]: the answer when GitHub could not be asked; removes the file.
+team_unread() {
+  jq -nc --arg w "$(grep -v '^[[:space:]]*$' "$1" | tail -n 1 | cut -c1-200)" --arg what "${2:-}" \
+    '{error:((if $what == "" then "" else $what + ": " end) + (if $w == "" then "no readable answer" else $w end)), have:[], prs:[]}'
+  rm -f "$1"
 }
 
 # team_label_fresh <repo> <prs json> <number> <labeled at>: for dismissStale. An issue's label stays (the issue names the
@@ -29,10 +38,8 @@ team_approvals() {
   # GitHub not readable is not "no approvals": the answer says so ({error}), and team_gate stops.
   e="$(mktemp)"
   if ! raw="$(gh api "repos/$repo/commits/$sha/pulls" 2>"$e")" || ! prs="$(jq -c '[.[] | {number, url:.html_url, head:(.head.sha // null), labels:[.labels[]?.name]}]' <<< "$raw" 2>/dev/null)"; then
-    jq -nc --arg w "$(grep -v '^[[:space:]]*$' "$e" | tail -n 1 | cut -c1-200)" '{error:(if $w == "" then "no readable answer" else $w end), have:[], prs:[]}'
-    rm -f "$e"; return 0
+    team_unread "$e"; return 0
   fi
-  rm -f "$e"
   [ -n "$prs" ] || prs='[]'
   # Reviews: the newest state of each person who is not the deployer. An approval counts for what
   # it saw: a review of an older head (pushed to after the approval) does not approve the PR's
@@ -48,10 +55,12 @@ team_approvals() {
   local head rv blocked='[]'
   for n in $(jq -r '.[].number' <<< "$prs"); do
     head="$(jq -r --argjson n "$n" '[.[] | select(.number == $n)][0].head // ""' <<< "$prs")"
-    rv="$(gh api --paginate "repos/$repo/pulls/$n/reviews" 2>/dev/null | jq -s -c --arg me "$me" \
+    # Reviews that cannot be read would also hide a request for changes: no answer, not an empty list.
+    if ! raw="$(gh api --paginate "repos/$repo/pulls/$n/reviews" 2>"$e")" || ! rv="$(jq -s -c --arg me "$me" \
       '[.[][]? | select(.user.login and ((.user.login | ascii_downcase) != ($me | ascii_downcase)) and (.state != "COMMENTED"))]
-       | group_by(.user.login) | map(max_by(.submitted_at // ""))' 2>/dev/null)" || rv='[]'
-    [ -n "$rv" ] || rv='[]'
+       | group_by(.user.login) | map(max_by(.submitted_at // ""))' <<< "$raw" 2>/dev/null)"; then
+      team_unread "$e" "reviews of #$n"; return 0
+    fi
     have="$(jq -c --argjson have "$have" --argjson n "$n" --arg head "$head" \
       --argjson stale "$stale" --argjson mo "$mo" 'map(select(.state == "APPROVED" and ((.user.login | ascii_downcase | endswith("[bot]")) | not)))
        | map(select(($mo | not) or .author_association == "OWNER" or .author_association == "MEMBER"))
@@ -88,15 +97,18 @@ team_approvals() {
       '. + [{user:$u, via:$via, url:$url, at:(if $at == "" then null else $at end)} + (if $nr then {nr:true} else {} end)]' <<< "$have")"
   done < <(jq -s -r 'add | unique_by(.number) | .[] | . as $i | .labels[] | select(startswith("deploy-approved-by:")) | "\($i.number)\t\($i.url)\t\(.)"' <(echo "$prs") <(echo "$issues"))
   # Only people who may push count, reviews and labels alike, and only they can block.
-  local kept='[]' kblocked='[]' u
+  local kept='[]' kblocked='[]' u rc
   for u in $(jq -r '.[].user' <<< "$have" | sort -u); do
     team_can_write "$repo" "$u" || continue
     kept="$(jq -c --arg u "$u" --argjson have "$have" '. + [$have[] | select(.user == $u)]' <<< "$kept")"
   done
   for u in $(jq -r '.[].user' <<< "$blocked" | sort -u); do
-    team_can_write "$repo" "$u" || continue
+    rc=0; team_can_write "$repo" "$u" 2>/dev/null || rc=$?
+    [ "$rc" != 2 ] || { echo "the permission of $u could not be read" > "$e"; team_unread "$e"; return 0; }
+    [ "$rc" = 0 ] || continue
     kblocked="$(jq -c --arg u "$u" --argjson b "$blocked" '. + [$b[] | select(.user == $u)]' <<< "$kblocked")"
   done
+  rm -f "$e"
   # Without approvalComment a missing reason changes nothing; with it, a person counts once any approval of theirs has one.
   jq -n -c --argjson have "$kept" --argjson prs "$prs" --argjson blocked "$kblocked" --argjson why "$why" '
     (if $why then [$have[] | select(.nr | not)] else [$have[] | del(.nr)] end | unique_by(.user | ascii_downcase)) as $ok
