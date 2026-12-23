@@ -109,10 +109,10 @@ syswatch_folders() {  # syswatch_folders <min MB> <top> <root>...
     # A kind folder is listed, not entered (no node_modules inside a node_modules); .git is never entered.
     while IFS= read -r f; do
       [ -n "$f" ] || continue
-      lines="$lines$(du -sk "$f" 2>/dev/null | awk -v p="$f" '{ printf "%d\t%s\n", $1 / 1024, p }')
+      lines="$lines$(disk_kb "$f" | awk -v p="$f" '$1 != "?" { printf "%d\t%s\n", $1 / 1024, p }')
 "
     done <<EOF
-$(find "$r" -maxdepth 7 \( -name .git -prune \) -o \( -type d \( "${args[@]}" \) -print -prune \) 2>/dev/null)
+$(disk_find_limited 120 "$r" -maxdepth 7 \( -name .git -prune \) -o \( -type d \( "${args[@]}" \) -print -prune \) || true)
 EOF
   done
   printf '%s' "$lines" | awk -F '\t' -v min="$min" 'NF == 2 && $1 >= min { n = split($2, a, "/"); printf "%s\t%s\t%s\n", $1, a[n], $2 }' \

@@ -1,0 +1,2 @@
+- `deploys disk`, `deploys clean` and `deploys repos cleanup` no longer hang on a huge database folder or a dead network volume: every search, size and list of open files has a time limit. What cannot be checked in time stays, and a size that cannot be measured is shown as unknown instead of 0.
+- Background runs end after 6 hours at the latest (`DEPLOYS_BG_MAX_SECS`) with everything they started, only one disk scan runs at a time, and the weekly upkeep starts again after a restart left its lock behind.

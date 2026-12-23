@@ -41,8 +41,8 @@ disk_archive_keep() {  # disk_archive_keep <repo>
   local r="$1" l kb
   l="$(cd "$r" && git -c core.quotePath=false ls-files --others --ignored --exclude-standard --directory 2>/dev/null | sed 's#/$##' | disk_ignored_keep || true)"
   [ -n "$l" ] || return 0
-  kb="$(cd "$r" && printf '%s\n' "$l" | tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}')"
-  [ "${kb:-0}" -le $(( ${DEPLOYS_ARCHIVE_MAX_KEEP_MB:-200} * 1024 )) ] || return 1
+  kb="$(cd "$r" && printf '%s\n' "$l" | disk_sum_kb)"
+  disk_kb_fits "$kb" $(( ${DEPLOYS_ARCHIVE_MAX_KEEP_MB:-200} * 1024 )) || return 1   # also when it could not be measured
   printf '%s\n' "$l"
 }
 
@@ -100,7 +100,7 @@ disk_archive_list() {
       printf '%s\n' "$cwds" | grep -qxF "$(cd "$repo" && pwd -P)" && continue
       printf '%s\n' "$cwds" | grep -qF "$(cd "$repo" && pwd -P)/" && continue
       url="$(git -C "$repo" remote get-url origin 2>/dev/null || git -C "$repo" remote get-url "$(git -C "$repo" remote | head -n 1)" 2>/dev/null)"
-      printf '%s\t%s\t%s\n' "$(du -sk "$repo" 2>/dev/null | cut -f1)" "$repo" "$url"
+      printf '%s\t%s\t%s\n' "$(disk_kb "$repo")" "$repo" "$url"
     done
   done < <(clean_cfg '.roots[]?')
   return 0
@@ -173,10 +173,10 @@ disk_archive_main() {
   if [ "$yes" != 1 ]; then
     if [ "${json:-0}" = 1 ]; then
       jq -nc --argjson k "$kb" --argjson n "${n:-0}" --arg w "$(disk_archive_what)" --arg l "$l" \
-        '{deleted:false, id:"archive-projects", kb:$k, count:$n, what:$w, items:($l | split("\n") | map(select(length > 0) | split("\t") | {kb:(.[0] | tonumber? // 0), path:.[1], remote:.[2]}))}'
+        "$DISK_KB_JQ"'{deleted:false, id:"archive-projects", kb:$k, count:$n, what:$w, items:($l | split("\n") | map(select(length > 0) | split("\t") | (.[0] | kbof) + {path:.[1], remote:.[2]}))}'
     else
-      echo "Would archive $n projects, about $(disk_gb "$kb") GB: $(disk_archive_what). Nothing was deleted; add --yes."
-      [ -z "$l" ] || printf '%s\n' "$l" | awk -F'\t' '{printf "  %7.1f GB  %s\n", $1/1048576, $2}'
+      echo "Would archive $n projects, about $(disk_gb "$kb") GB$(printf '%s\n' "$l" | disk_kb_note 1): $(disk_archive_what). Nothing was deleted; add --yes."
+      [ -z "$l" ] || printf '%s\n' "$l" | awk -F'\t' "$DISK_GB_AWK"'{printf "  %s  %s\n", gb($1), $2}'
     fi
     return 0
   fi

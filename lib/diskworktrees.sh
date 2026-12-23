@@ -6,16 +6,19 @@
 # The folders running processes work in. Fails when lsof fails: without the list every worktree would look unused.
 disk_wt_cwds() {
   local raw
-  raw="$(lsof -d cwd -Fn 2>/dev/null)" || { echo "lsof failed: worktrees left alone." >&2; return 1; }
+  raw="$(disk_lsof -d cwd -Fn)" || { echo "lsof failed: worktrees left alone." >&2; return 1; }
   printf '%s\n' "$raw" | sed -n 's/^n//p' | sort -u
 }
 
 # The folders of the Claude app sessions that are not archived. Each file is read on its own: a broken one must
-# not hide the others.
+# not hide the others. Fails when the search ran out of time: without the whole list an open session's worktree would go.
 disk_wt_sessions() {
   local sd="${DEPLOYS_CLAUDE_SESSIONS_DIR:-$HOME/Library/Application Support/Claude/claude-code-sessions}"
   [ -d "$sd" ] || return 0
-  find "$sd" -name 'local_*.json' -exec jq -r 'select(.isArchived != true) | .cwd // empty' {} \; 2>/dev/null | sort -u
+  local l rc=0; l="$(disk_find "$sd" -name 'local_*.json')" || rc=$?
+  [ "$rc" != 124 ] || { echo "The Claude app sessions could not be listed in time: worktrees left alone." >&2; return 1; }
+  [ -n "$l" ] || return 0
+  while IFS= read -r l; do jq -r 'select(.isArchived != true) | .cwd // empty' "$l" 2>/dev/null || true; done <<<"$l" | sort -u
 }
 
 # Whether <worktree>, or a folder in it, is on the list (one folder per line).
@@ -23,9 +26,6 @@ disk_wt_used() {  # disk_wt_used <list> <worktree>
   DISK_W="$2" awk 'BEGIN { w = ENVIRON["DISK_W"] } $0 == w || index($0, w "/") == 1 { f = 1 } END { exit !f }' <<<"$1"
 }
 
-# KB of the files on stdin (NUL-separated, relative to the current folder). xargs may run du several times: every
-# "total" line counts.
-disk_du0_kb() { xargs -0 du -ck 2>/dev/null | awk -F'\t' '$2 == "total" { s += $1 } END { print s + 0 }'; }
 
 # Finished Claude worktrees (<repo>/.claude/worktrees/*) under the clean roots: the PR of its branch is merged on
 # GitHub with exactly this HEAD (or HEAD is in origin/main), no uncommitted or untracked change, not locked, no
@@ -38,7 +38,7 @@ disk_done_worktrees() {  # disk_done_worktrees [named]: named = merged worktrees
   command -v gh >/dev/null 2>&1 || return 0
   local idle="${DEPLOYS_WT_IDLE_DAYS:-2}" cwds active r repo merged main wt head br locked esc rr
   cwds="$(disk_wt_cwds)" || return 0
-  active="$(disk_wt_sessions)"
+  active="$(disk_wt_sessions)" || return 0
   while IFS= read -r r; do
     [ -n "$r" ] || continue; r="${r/#\~/$HOME}"; [ -d "$r" ] || continue
     for repo in "$r"/*/ "$r"/*/*/; do
@@ -64,7 +64,7 @@ disk_done_worktrees() {  # disk_done_worktrees [named]: named = merged worktrees
         disk_wt_used "$cwds" "$wt" && continue
         disk_wt_used "$active" "$wt" && continue
         esc="$HOME/.claude/projects/$(printf '%s' "$wt" | sed 's/[^A-Za-z0-9]/-/g')"
-        [ -d "$esc" ] && [ -n "$(find "$esc" -maxdepth 1 -name '*.jsonl' -mtime "-$idle" -print -quit 2>/dev/null)" ] && continue
+        [ -d "$esc" ] && disk_found "$esc" -maxdepth 1 -name '*.jsonl' -mtime "-$idle" && continue
         printf '%s\t%s\n' "$wt" "$repo"
       done
     done
@@ -82,7 +82,7 @@ disk_git_bloated() {
     [ -n "$r" ] || continue; r="${r/#\~/$HOME}"; [ -d "$r" ] || continue
     for repo in "$r"/*/ "$r"/*/*/; do
       repo="${repo%/}"; [ -d "$repo/.git/objects/pack" ] || continue
-      packs="$(find "$repo/.git/objects/pack" -maxdepth 1 -name '*.pack' 2>/dev/null | wc -l | tr -d ' ')"
+      packs="$({ disk_find "$repo/.git/objects/pack" -maxdepth 1 -name '*.pack' || true; } | wc -l | tr -d ' ')"
       [ "$packs" -ge 20 ] || continue
       pk="$(git -C "$repo" count-objects -v 2>/dev/null | awk '/^size-pack:/{print $2}')"
       [ -n "$pk" ] || continue
@@ -128,7 +128,7 @@ disk_old_worktrees() {  # disk_old_worktrees [named]: named = worktrees next to 
   local days cwds active r repo rr wt br locked gd esc untr ign
   days="$(disk_transcript_days)"
   cwds="$(disk_wt_cwds)" || return 0
-  active="$(disk_wt_sessions)"
+  active="$(disk_wt_sessions)" || return 0
   while IFS= read -r r; do
     [ -n "$r" ] || continue; r="${r/#\~/$HOME}"; [ -d "$r" ] || continue
     for repo in "$r"/*/ "$r"/*/*/; do
@@ -148,7 +148,7 @@ disk_old_worktrees() {  # disk_old_worktrees [named]: named = worktrees next to 
         if disk_wt_used "$cwds" "$wt"; then k in-use; continue; fi
         if disk_wt_used "$active" "$wt"; then k session; continue; fi
         esc="$HOME/.claude/projects/$(printf '%s' "$wt" | sed 's/[^A-Za-z0-9]/-/g')"
-        if [ -d "$esc" ] && [ -n "$(find "$esc" -maxdepth 1 -name '*.jsonl' -mtime "-$days" -print -quit 2>/dev/null)" ]; then k recent; continue; fi
+        if [ -d "$esc" ] && disk_found "$esc" -maxdepth 1 -name '*.jsonl' -mtime "-$days"; then k recent; continue; fi
         gd="$(git -C "$wt" rev-parse --absolute-git-dir 2>/dev/null)" || { k broken; continue; }
         if clean_recent "$wt" "$days"; then k recent; continue; fi
         if [ -n "$(git -C "$wt" ls-files -u 2>/dev/null | head -n 1)" ]; then k unfinished-merge; continue; fi
@@ -157,8 +157,8 @@ disk_old_worktrees() {  # disk_old_worktrees [named]: named = worktrees next to 
           [ -n "$ign" ] && { printf 'go-dirty\tignored-files\t%s\t%s\n' "$wt" "$repo"; continue; }
           printf 'go-clean\tclean\t%s\t%s\n' "$wt" "$repo"; continue
         fi
-        untr="$(cd "$wt" && git ls-files --others --exclude-standard -z 2>/dev/null | disk_du0_kb || true)"
-        [ "${untr:-0}" -le 204800 ] || { k big-untracked; continue; }
+        untr="$(cd "$wt" && git ls-files --others --exclude-standard -z 2>/dev/null | disk_sum0_kb || true)"
+        disk_kb_fits "$untr" 204800 || { k big-untracked; continue; }
         printf 'go-dirty\tchanges\t%s\t%s\n' "$wt" "$repo"
       done 3< <(git -C "$repo" worktree list --porcelain 2>/dev/null | awk '
         /^worktree /{p=substr($0,10); b=""; l=0} /^branch /{b=substr($0,19)} /^locked/{l=1}
@@ -189,8 +189,8 @@ disk_retire_worktree() {  # disk_retire_worktree <worktree> <repo>
   if [ -n "$dirty" ] && [ "${DISK_RETIRE_CLEAN:-0}" = 1 ]; then rmdir "$dest" 2>/dev/null; return 1; fi
   ign="$(cd "$wt" && git -c core.quotePath=false ls-files --others --ignored --exclude-standard 2>/dev/null | disk_ignored_keep || true)"
   if [ -n "$ign" ]; then
-    kb="$(cd "$wt" && printf '%s\n' "$ign" | tr '\n' '\0' | disk_du0_kb)"
-    [ "${kb:-0}" -le 51200 ] || { rmdir "$dest" 2>/dev/null; return 1; }
+    kb="$(cd "$wt" && printf '%s\n' "$ign" | disk_sum_kb)"
+    disk_kb_fits "$kb" 51200 || { rmdir "$dest" 2>/dev/null; return 1; }
     (cd "$wt" && printf '%s\n' "$ign" | while IFS= read -r f; do mkdir -p "$dest/$(dirname "$f")" && cp -pP "$f" "$dest/$f" || exit 1; done) || return 1
   fi
   if [ -n "$dirty" ]; then
@@ -242,7 +242,8 @@ disk_scratch_list() {
   pats="$(disk_cfg '.scratchDirs[]?')"; [ -n "$pats" ] || return 0
   days="$(disk_transcript_days)"; hreal="$(cd "$HOME" && pwd -P)"
   ps_out="${DEPLOYS_DISK_PS-$(ps -Ao command= 2>/dev/null)}"
-  open_out="${DEPLOYS_DISK_LSOF-$(lsof -Fn -u "$(id -u)" 2>/dev/null | sed -n 's/^n//p')}"
+  if [ -n "${DEPLOYS_DISK_LSOF+x}" ]; then open_out="$DEPLOYS_DISK_LSOF"
+  else open_out="$(disk_lsof -Fn -u "$(id -u)")" || { echo "scratch: the open files could not be listed (lsof), all kept" >&2; return 0; }; fi
   while IFS= read -r pat; do
     [ -n "$pat" ] || continue
     # shellcheck disable=SC2088  # a literal ~/ in disk.json, expanded here
@@ -273,9 +274,6 @@ disk_scratch_list() {
   done <<<"$pats"
   return 0
 }
-
-# Sum of du -sk over the paths on stdin, in KB (used by lib/disk.sh).
-disk_sum_kb() { tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}'; }
 
 # --- the one way the list steps of `disk free` and `disk clear caches` delete (lib/disk.sh) ----------------------------
 
@@ -309,7 +307,7 @@ disk_rm_list() {  # disk_rm_list <root> [<check>]
 
 # A temp entry right before it goes: still this user's and still nothing in it changed for 3 days.
 disk_tmp_still() {
-  [ -n "$(find "$1" -maxdepth 0 -user "$(id -u)" -print 2>/dev/null)" ] && [ -z "$(find "$1" -mtime -3 -print -quit 2>/dev/null)" ]
+  [ -n "$(find "$1" -maxdepth 0 -user "$(id -u)" -print 2>/dev/null)" ] && ! disk_recent 3 "$1"
 }
 
 # Deploy Center's own temp folders, with the git worktree record of a stopped run pruned.

@@ -71,11 +71,10 @@ w="$(wt deep)"; mkdir -p "$w/d"; echo x > "$w/d/ü.txt"; old "$w" "$repo/.git/wo
 touch "$w/d/ü.txt"; touch -t 202001010000 "$w/d"
 expect "non-ASCII change: recent" "$(clean_recent "$w" 2 && echo recent || echo idle)" recent
 
-# Sizes add up over several du runs.
-mkdir -p "$tmp/du"; (cd "$tmp/du" && for i in 1 2; do dd if=/dev/zero of="f$i" bs=1024 count=100 2>/dev/null; done)
-printf '#!/bin/bash\n/usr/bin/xargs -n 2 "$@"\n' > "$tmp/bin/xargs"; chmod +x "$tmp/bin/xargs"; hash -r
-printf '#!/bin/bash\nshift\nfor f; do printf "100\\t%%s\\n" "$f"; done\necho "$(( $# * 100 ))	total"\n' > "$tmp/bin/du"; chmod +x "$tmp/bin/du"; hash -r
-expect "du: every total counts" "$(cd "$tmp/du" && printf 'f1\0f2\0f1\0f2\0' | disk_du0_kb)" 400
-rm "$tmp/bin/xargs" "$tmp/bin/du"; hash -r
+# Sizes add up over several du runs (500 paths each).
+printf '#!/bin/bash\nshift 2\nfor f; do printf "100\\t%%s\\n" "$f"; done\necho $# >> "%s/du-runs"\n' "$tmp" > "$tmp/bin/du"; chmod +x "$tmp/bin/du"; hash -r
+expect "du: every run counts" "$(for i in $(seq 1200); do printf 'f%s\0' "$i"; done | disk_sum0_kb)" 120000
+expect "du: 500 paths a run" "$(tr '\n' ' ' < "$tmp/du-runs")" "500 500 200 "
+rm "$tmp/bin/du"; hash -r
 
 [ "$fails" -eq 0 ] && echo "All disk worktree tests passed." || { echo "$fails failed"; exit 1; }

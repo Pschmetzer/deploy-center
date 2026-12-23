@@ -54,17 +54,20 @@ disk_compress_filter() {
     }'
 }
 
-# Paths that a process of this user has open, one per line.
-disk_compress_open() { lsof -nP -u "$(id -u)" -Fn 2>/dev/null | sed -n 's/^n//p' | sort -u; }
+# Paths that a process of this user has open, one per line. Fails without the list: an open file must not be replaced.
+disk_compress_open() {
+  local l; l="$(disk_lsof -nP -u "$(id -u)" -Fn)" || { echo "compress: the open files could not be listed (lsof), all left alone" >&2; return 1; }
+  printf '%s\n' "$l" | sed -n 's/^n//p' | sort -u
+}
 
 # The plan: "<kb>\t<path>" per file, open ones left out.
 disk_compress_plan() {
   local p busy
   # A file, not the environment: the open files of a busy Mac are longer than a command line may be.
   busy="$(mktemp "$(tmp_base)/dc-compress.XXXXXX")" || return 1
-  disk_compress_open > "$busy"
+  disk_compress_open > "$busy" || { rm -f -- "$busy"; return 1; }
   disk_compress_projects | while IFS= read -r p; do
-    nice -n 19 find "$p" -xdev \( -path "$p/.git/objects/pack" -o -path "$p/.claude/worktrees" \) -prune -o -type f -size +31k -print 2>/dev/null
+    disk_find_limited 600 "$p" -xdev \( -path "$p/.git/objects/pack" -o -path "$p/.claude/worktrees" \) -prune -o -type f -size +31k -print || true
   done | grep -Eiv "$DISK_COMPRESS_SKIP_RE" | disk_compress_filter |
     awk -F'\t' 'FILENAME == ARGV[1] { busy[$0] = 1; next } !($2 in busy)' "$busy" -
   rm -f -- "$busy"
@@ -113,7 +116,7 @@ disk_compress_cached() {  # disk_compress_cached <refresh 0|1>
   mkdir -p "$DISK_DIR"
   [ -f "$f" ] && t="$(sed -n 's/^# time //p' "$f" | head -n 1)"
   if [ "$1" = 1 ] || [ $(( $(disk_now) - ${t:-0} )) -ge 21600 ]; then
-    l="$(disk_compress_plan)"
+    l="$(disk_compress_plan)" || return 1
     { echo "# time $(disk_now)"; echo "# ratio $(printf '%s' "$l" | disk_compress_ratio)"; [ -z "$l" ] || printf '%s\n' "$l"; } > "$f.$$" && mv -f "$f.$$" "$f"
   fi
   cat "$f"
@@ -127,7 +130,7 @@ disk_compress_main() {
     else echo "Transparent compression needs APFS (macOS); nothing was done on this system."; fi
     return 0
   fi
-  c="$(disk_compress_cached "$rf")"
+  c="$(disk_compress_cached "$rf")" || die "The files to compress could not be listed; nothing was changed. Try again."
   ratio="$(printf '%s\n' "$c" | sed -n 's/^# ratio //p' | head -n 1)"; ratio="${ratio:-0}"
   l="$(printf '%s\n' "$c" | grep -v '^#' || true)"
   n="$(printf '%s' "$l" | grep -c . || true)"
@@ -143,7 +146,7 @@ disk_compress_main() {
   mkdir -p "$DISK_DIR"
   before="$(disk_free_kb)"
   open="$(mktemp "$(tmp_base)/dc-compress.XXXXXX")" || die "Could not make a temp file"
-  disk_compress_open > "$open"
+  disk_compress_open > "$open" || { rm -f -- "$open"; die "Nothing was compressed. Try again."; }
   # The plan can be hours old: only files of projects that are still idle, and not open now (matched in one pass).
   local idle; idle="$(disk_compress_projects)"
   l="$([ -z "$l" ] || printf '%s\n' "$l" | DISK_IDLE="$idle" awk -F'\t' 'BEGIN { n = split(ENVIRON["DISK_IDLE"], d, "\n") }

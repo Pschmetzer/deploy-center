@@ -43,7 +43,7 @@ disk_cfg() {  # disk_cfg <jq path>: a value of disk.json, empty without one
 }
 disk_now() { if [ -n "${DEPLOYS_DISK_NOW:-}" ]; then echo "$DEPLOYS_DISK_NOW"; else date +%s; fi; }
 disk_free_kb() { if [ -n "${DEPLOYS_DISK_FREE_KB:-}" ]; then echo "$DEPLOYS_DISK_FREE_KB"; else df -k "$HOME" 2>/dev/null | awk 'NR==2{print $4+0}'; fi; }
-disk_gb() { awk -v k="${1:-0}" 'BEGIN{printf "%.1f", k/1048576}'; }
+disk_gb() { if [ "${1:-0}" = "?" ]; then printf '?'; else awk -v k="${1:-0}" 'BEGIN{printf "%.1f", k/1048576}'; fi; }  # "?": unknown
 # The delete lists are one path per line: a name with a newline would fall apart into two other paths.
 disk_one_line() { case "$1" in *$'\n'*) return 1 ;; *) return 0 ;; esac; }
 
@@ -77,7 +77,7 @@ disk_hint() {
 disk_paths() {
   local p h="$HOME"
   case "$1" in
-    claude-app) find "$h/Library/Application Support/Claude" -maxdepth 3 -type d \( -name scratch-workspaces -o -name vm_bundles \) -prune -print 2>/dev/null; return 0 ;;
+    claude-app) disk_find "$h/Library/Application Support/Claude" -maxdepth 3 -type d \( -name scratch-workspaces -o -name vm_bundles \) -prune -print || true; return 0 ;;
     tmp) p="$(disk_tmpdir)"; [ -z "$p" ] || echo "$p"; return 0 ;;
   esac
   case "$1" in
@@ -103,6 +103,8 @@ disk_overlap() {
   return 0
 }
 
+declare -F disk_find_limited >/dev/null || . "${BASH_SOURCE[0]%/*}/diskbound.sh"   # disk_find, disk_kb, disk_lsof, disk_detach ...
+
 disk_tmpdir() { local t="${TMPDIR:-}"; [ -n "$t" ] && [ -d "$t" ] || t=""; printf '%s' "${t%/}"; }
 
 # The entries directly in this user's TMPDIR that are older than 3 days, have nothing inside changed in that time,
@@ -112,47 +114,16 @@ disk_tmp_old() {
   t="$(disk_tmpdir)"; [ -n "$t" ] || return 0
   case "$t" in /?*/?*) ;; *) return 0 ;; esac
   # No list of open files, no deletion: without lsof every entry would look unused.
-  used="$(lsof -nP -u "$(id -u)" -Fn 2>/dev/null)" || { echo "lsof failed: temporary files left alone." >&2; return 1; }
+  used="$(disk_lsof -nP -u "$(id -u)" -Fn)" || { echo "lsof failed: temporary files left alone." >&2; return 1; }
   # The folder is matched as plain text (a path with [ * # would break a pattern and make every entry look unused).
   # lsof writes some characters escaped (\t, \x..): a folder with a backslash or a control character is left alone.
   case "$t" in *\\*|*[[:cntrl:]]*) echo "TMPDIR has a backslash or control character: temporary files left alone." >&2; return 1 ;; esac
   used="$(printf '%s\n' "$used" | DISK_P="n$t/" awk 'BEGIN { p = ENVIRON["DISK_P"] } index($0, p) == 1 { r = substr($0, length(p) + 1); sub(/\/.*/, "", r); if (r != "") print r }' | sort -u)"
-  find "$t" -mindepth 1 -maxdepth 1 -mtime +3 -user "$(id -u)" ! -name 'com.apple.*' ! -type s ! -type l ! -name $'*\n*' 2>/dev/null | while IFS= read -r e; do
+  { disk_find "$t" -mindepth 1 -maxdepth 1 -mtime +3 -user "$(id -u)" ! -name 'com.apple.*' ! -type s ! -type l ! -name $'*\n*' || true; } | while IFS= read -r e; do
     disk_recent 3 "$e" && continue
     printf '%s\n' "$used" | grep -qxF "$(basename "$e")" && continue
     printf '%s\n' "$e"
   done
-}
-
-# disk_find_limited <seconds> <find args...>: find's output; ends with status 124 when the time ran out (perl's alarm, or
-# timeout(1); without both it runs unbounded). A cache folder with millions of files must not hold a run for hours.
-disk_find_limited() {
-  local t="$1" rc=0; shift
-  if command -v perl >/dev/null 2>&1; then perl -e 'alarm shift; exec @ARGV' "$t" nice -n 19 find "$@" 2>/dev/null || rc=$?
-  elif command -v timeout >/dev/null 2>&1; then timeout "$t" nice -n 19 find "$@" 2>/dev/null || rc=$?
-  elif command -v gtimeout >/dev/null 2>&1; then gtimeout "$t" nice -n 19 find "$@" 2>/dev/null || rc=$?
-  else nice -n 19 find "$@" 2>/dev/null || rc=$?; fi
-  [ "$rc" -lt 128 ] || rc=124
-  return "$rc"
-}
-# disk_recent <days> <path>: 0 when something below <path> changed within <days> days, or when the search ran out of time
-# (DEPLOYS_DISK_FIND_SECS, 20): a folder that cannot be judged counts as in use and is not deleted.
-disk_recent() {
-  local out rc=0
-  out="$(disk_find_limited "${DEPLOYS_DISK_FIND_SECS:-20}" "$2" -mtime "-$1" -print -quit)" || rc=$?
-  [ -n "$out" ] || [ "$rc" = 124 ]
-}
-
-# disk_du <seconds> <path>...: "<kb> <timedOut 0|1>" — what du finished in time.
-disk_du() {
-  local t="$1" out rc; shift
-  [ $# -gt 0 ] || { echo "0 0"; return 0; }
-  # perl's alarm ends du with a signal (rc 128+); without perl, timeout(1) answers 124.
-  if command -v perl >/dev/null 2>&1; then out="$(perl -e 'alarm shift; exec @ARGV' "$t" nice -n 19 du -sk "$@" 2>/dev/null)"; rc=$?
-  elif command -v timeout >/dev/null 2>&1; then out="$(timeout "$t" nice -n 19 du -sk "$@" 2>/dev/null)"; rc=$?
-  elif command -v gtimeout >/dev/null 2>&1; then out="$(gtimeout "$t" nice -n 19 du -sk "$@" 2>/dev/null)"; rc=$?
-  else out="$(nice -n 19 du -sk "$@" 2>/dev/null)"; rc=$?; fi
-  printf '%s %s\n' "$(printf '%s\n' "$out" | awk '{s+=$1} END{print s+0}')" "$({ [ "$rc" -ge 128 ] || [ "$rc" = 124 ]; } && echo 1 || echo 0)"
 }
 
 # "1.2GB" / "512.3MB" / "0B" (docker system df) -> kb
@@ -169,7 +140,7 @@ disk_measure_one() {  # disk_measure_one <id> <seconds> <dir>
   case "$id" in
     worktrees)
       if declare -F clean_main >/dev/null && [ -n "$(clean_cfg '.roots[]?' 2>/dev/null)" ]; then
-        kb="$( (json=1 clean_main --json 2>/dev/null) | jq -r '.totalKB // 0' 2>/dev/null)"; kb="${kb:-0}"
+        kb="$( (json=1 clean_main --json 2>/dev/null) | jq -r '"\(.totalKB // 0) \(if any(.items[]?; .sizeUnknown) then 1 else 0 end)"' 2>/dev/null)"; kb="${kb:-0 0}"; to="${kb#* }"; kb="${kb% *}"
       fi ;;
     snapshots)
       command -v tmutil >/dev/null 2>&1 && parts="$(perl -e 'alarm shift; exec @ARGV' 20 tmutil listlocalsnapshots / 2>/dev/null | grep '^com\.apple\.' | jq -Rsc 'split("\n") | map(select(length > 0) | {name:., kb:0})')"
@@ -273,7 +244,9 @@ disk_report() {  # disk_report [refresh 0|1]
     age=$(( $(disk_now) - at ))
     if [ "$age" -lt 21600 ]; then jq -c --argjson a "$age" --argjson f "$(disk_free_kb)" '. + {cached:true, ageSec:$a, freeKB:$f}' "$f"; return 0; fi
   fi
-  disk_measure | jq -c '. + {cached:false, ageSec:0}'
+  mkdir -p "$DISK_DIR"; echo "$$" > "$DISK_DIR/report.pid"   # the perf agent starts no second scan meanwhile
+  local rc=0; disk_measure | jq -c '. + {cached:false, ageSec:0}' || rc=$?
+  rm -f "$DISK_DIR/report.pid"; return "$rc"
 }
 
 disk_print() {  # the text report from JSON on stdin
@@ -281,7 +254,8 @@ disk_print() {  # the text report from JSON on stdin
     def gb: . / 1048576 * 10 | round / 10 | tostring + " GB";
     "Disk: \(.usedKB | gb) used, \(.freeKB | gb) free of \(.diskKB | gb)" + (if .cached then "  (measured \(.ageSec / 60 | floor) min ago; --refresh measures again)" else "" end),
     "",
-    (.categories | sort_by(-.kb)[] | "  \(.kb | gb | (" " * (9 - length)) + .)  \({auto:"frees  ",manual:"by you ",never:"stays  "}[.action])  \(.label)\(if .stale then " (time ran out: the last full count)" elif .timedOut then " (time ran out: at least this)" else "" end)\(if .hint != "" then "  – " + .hint else "" end)"),
+    (.categories | sort_by(-.kb)[] | (.timedOut and (.stale | not) and .kb == 0) as $u |
+      "  \(if $u then "unknown" else (.kb | gb) end | (" " * (9 - length)) + .)  \({auto:"frees  ",manual:"by you ",never:"stays  "}[.action])  \(.label)\(if .stale then " (time ran out: the last full count)" elif $u then " (time ran out)" elif .timedOut then " (time ran out: at least this)" else "" end)\(if .hint != "" then "  – " + .hint else "" end)"),
     "",
     (if .unassignedKB > .usedKB / 10 then "Not assigned: \(.unassignedKB | gb) (other users, system data, snapshots, folders not measured here)" else empty end),
     (.categories[] | select(.id == "snapshots" and (.parts | length) > 0) | "Local snapshots: \(.parts | length) (\(.parts | map(.name) | join(", ")))"),
@@ -305,7 +279,7 @@ disk_transcripts_old() {
   local root="$HOME/.claude/projects" days f
   [ -d "$root" ] || return 0
   days="$(disk_transcript_days)"
-  find "$root" -mindepth 2 -maxdepth 2 -type f -name '*.jsonl' -mtime "+$days" ! -path $'*\n*' 2>/dev/null | while IFS= read -r f; do
+  { disk_find "$root" -mindepth 2 -maxdepth 2 -type f -name '*.jsonl' -mtime "+$days" ! -path $'*\n*' || true; } | while IFS= read -r f; do
     printf '%s\n' "$f"
     [ -d "${f%.jsonl}" ] && [ ! -L "${f%.jsonl}" ] && [ "${f%.jsonl}" != "${f%/*}/memory" ] && printf '%s\n' "${f%.jsonl}"
   done
@@ -333,7 +307,7 @@ disk_deps_old() {
       ! declare -F disk_wt_used >/dev/null || ! disk_wt_used "$cwds" "$rp" || continue
       ! printf '%s\n' "$procs" | grep -qF -e "$repo/" -e "$rp/" || continue
       # Up to four levels down (monorepos: apps/web/node_modules), never into .git or .claude (worktrees).
-      find "$repo" -maxdepth 4 \( -name .git -o -name .claude \) -prune -o -type d \( -name node_modules -o -name .next -o -name .turbo -o -name __pycache__ \) -prune ! -path $'*\n*' -print 2>/dev/null |
+      { disk_find "$repo" -maxdepth 4 \( -name .git -o -name .claude \) -prune -o -type d \( -name node_modules -o -name .next -o -name .turbo -o -name __pycache__ \) -prune ! -path $'*\n*' -print || true; } |
         while IFS= read -r d; do
           [ ! -L "$d" ] || continue
           # A repo nested in this one is judged on its own (clean_recent above): its folders are not this repo's.
@@ -375,8 +349,8 @@ disk_own_what() {  # disk_own_what <id> <count>
 disk_own_list() {
   local t="${TMPDIR:-/tmp}"; t="${t%/}"
   case "$1" in
-    own-temp) find "$t" -mindepth 1 -maxdepth 1 -type d -name 'deploys-prs.*' -mmin +360 ! -name $'*\n*' 2>/dev/null ;;
-    node-cache) [ -d "$t/node-compile-cache" ] && find "$t/node-compile-cache" -mindepth 1 -maxdepth 1 -mtime +1 ! -type l ! -name $'*\n*' 2>/dev/null ;;
+    own-temp) disk_find "$t" -mindepth 1 -maxdepth 1 -type d -name 'deploys-prs.*' -mmin +360 ! -name $'*\n*' ;;
+    node-cache) [ -d "$t/node-compile-cache" ] && disk_find "$t/node-compile-cache" -mindepth 1 -maxdepth 1 -mtime +1 ! -type l ! -name $'*\n*' ;;
     scan-mirrors)
       local sd="${SCAN_DIR:-${CONFIG_DIR:-$HOME/.config/deploys}/scan}" d
       for d in "$sd"/repos/*/; do
@@ -404,12 +378,12 @@ disk_steps() {  # disk_steps <report json>
   local dd="$HOME/Library/Developer/Xcode/DerivedData" old
   if [ -d "$dd" ]; then
     old="$(disk_xcode_old)"
-    [ -z "$old" ] || printf 'xcode\t%s\t%s\n' "$(printf '%s\n' "$old" | tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}')" "Xcode DerivedData older than 7 days ($(printf '%s\n' "$old" | wc -l | tr -d ' ') folders)"
+    [ -z "$old" ] || printf 'xcode\t%s\t%s\n' "$(printf '%s\n' "$old" | disk_sum_kb)" "Xcode DerivedData older than 7 days ($(printf '%s\n' "$old" | wc -l | tr -d ' ') folders)"
   fi
   local tmpold
   if ! tmpold="$(disk_tmp_old 2>/dev/null)"; then
     printf 'tmp\t0\t%s\n' "temporary files: lsof failed, so they are left alone"
-  elif [ -n "$tmpold" ]; then printf 'tmp\t%s\t%s\n' "$(printf '%s\n' "$tmpold" | tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}')" "temporary files older than 3 days, not in use ($(printf '%s\n' "$tmpold" | wc -l | tr -d ' ') entries)"
+  elif [ -n "$tmpold" ]; then printf 'tmp\t%s\t%s\n' "$(printf '%s\n' "$tmpold" | disk_sum_kb)" "temporary files older than 3 days, not in use ($(printf '%s\n' "$tmpold" | wc -l | tr -d ' ') entries)"
   fi
   local own_id own_l
   for own_id in own-temp node-cache scan-mirrors; do
@@ -549,12 +523,12 @@ disk_free_run() {
   local keep; keep="$(jq -c '[.categories[] | select(.action != "auto") | {id, label, kb, action, hint}]' <<<"$rep")"
   if [ "$yes" != 1 ]; then
     if [ "${json:-0}" = 1 ]; then
-      printf '%s\n' "$steps" | jq -Rsc --argjson keep "$keep" --argjson f "$(disk_free_kb)" --arg total "$total" '
-        (split("\n") | map(select(length > 0) | split("\t") | {id:.[0], kb:(.[1] | tonumber), what:.[2]})) as $s |
+      printf '%s\n' "$steps" | jq -Rsc --argjson keep "$keep" --argjson f "$(disk_free_kb)" --arg total "$total" "$DISK_KB_JQ"'
+        (split("\n") | map(select(length > 0) | split("\t") | {id:.[0]} + (.[1] | kbof) + {what:.[2]})) as $s |
         {deleted:false, freeKB:$f, estimateKB:(($total | tonumber?) // ($s | map(.kb) | add // 0)), steps:$s, untouched:$keep}'
     else
       echo "Would free (nothing was deleted; add --yes):"
-      printf '%s\n' "$steps" | awk -F'\t' 'NF{printf "  %7.1f GB  %s\n", $2/1048576, $3}'
+      printf '%s\n' "$steps" | awk -F'\t' "$DISK_GB_AWK"' NF { printf "  %s  %s\n", gb($2), $3 }'
       echo "Left alone (only you decide):"
       jq -r '.[] | select(.kb > 0) | "  \(.kb / 1048576 * 10 | round / 10) GB  \(.label)\(if .hint != "" then "  – " + .hint else "" end)"' <<<"$keep"
     fi
@@ -626,13 +600,6 @@ disk_auto_due() {
   [ "$since" -ge $(( every * 3600 )) ]
 }
 
-# Starts deploys in its own session (launchd ends the rest of a job's process group with the perf tick), at the lowest
-# priority: background QoS on macOS (efficiency cores, throttled disk), else nice 19.
-disk_detach() {  # disk_detach <log> <deploys args>...
-  local log="$1" pre=(nice -n 19); shift; command -v taskpolicy >/dev/null 2>&1 && pre=(taskpolicy -b)
-  perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' "${pre[@]}" /bin/bash "${SELF:?}" "$@" </dev/null >> "$log" 2>&1 &
-}
-
 # One run of the perf agent (every minute): every 10 minutes a look at the free space; below minFreeGB (and at most
 # every everyHours) `disk free --yes --auto` in the background. Once a day a fresh report for the app, at low priority,
 # and (on another tick) a fresh `disk map`, then (on a later one) the large files and apps (lib/disklarge.sh) and the idle folders (lib/diskidle.sh).
@@ -647,6 +614,8 @@ disk_tick() {
     disk_detach "$DISK_DIR/free.log" disk free --yes --auto
     return 0
   fi
+  # One scan at a time: a slow one must not get the next one on top.
+  ! disk_scan_runs || return 0
   if [ $(( now - $(disk_json_time "$DISK_DIR/report.json") )) -ge 86400 ]; then
     DEPLOYS_DISK_TIMEOUT="${DEPLOYS_DISK_TICK_TIMEOUT:-2400}" disk_detach /dev/null disk --refresh
     return 0
@@ -660,19 +629,13 @@ disk_tick() {
 # The map for "Where is the space?" once a day in the background, so the window opens with figures: when the
 # cached map is older than 24 hours (or missing), no scan runs and the Mac is not red (perf/status.json).
 disk_map_due() {
-  local pid lvl
-  pid="$(cat "$DISK_DIR/map.pid" 2>/dev/null)"
-  [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && return 1
+  local lvl
+  ! disk_pid_runs "$DISK_DIR/map.pid" || return 1
   lvl="$(jq -r '.level // ""' "${PERF_DIR:-$DISK_DIR/../perf}/status.json" 2>/dev/null)"
   [ "$lvl" != red ] || return 1
   [ $(( $(disk_now) - $(disk_json_time "$DISK_DIR/map.json") )) -ge 86400 ]
 }
-# At the lowest priority: background QoS on macOS (CPU and disk throttled), else nice 19.
-disk_map_bg() {
-  local pre=(nice -n 19)
-  command -v taskpolicy >/dev/null 2>&1 && pre=(taskpolicy -b)
-  perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' "${pre[@]}" /bin/bash "${SELF:?}" disk map --refresh </dev/null >> "$DISK_DIR/map.log" 2>&1 &
-}
+disk_map_bg() { disk_detach "$DISK_DIR/map.log" disk map --refresh; }
 
 # `deploys disk clear <category> [--yes] [--json]`: one category the button leaves to you, on its own click.
 #   docker   every unused image and the whole build cache (containers and volumes stay)
@@ -709,7 +672,7 @@ disk_clear_run() {
   case "$1" in
     docker)
       local d="${DEPLOYS_DOCKER_BIN:-docker}"
-      command -v "$d" >/dev/null 2>&1 && "$d" info >/dev/null 2>&1 || { echo "Docker does not run: start Docker Desktop first." >&2; return 1; }
+      disk_docker_up || { echo "Docker does not run: start Docker Desktop first." >&2; return 1; }
       "$d" image prune -a -f && "$d" builder prune -a -f ;;
     caches) disk_caches_list | disk_rm_list "$HOME/Library/Caches" ;;
     worktrees-merged)

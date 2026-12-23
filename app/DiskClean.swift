@@ -2,7 +2,7 @@ import SwiftUI
 
 /// `deploys clean --json`: what old git worktrees hold and what can go.
 struct CleanReport: Decodable {
-    struct Item: Decodable { let kind: String; let kb: Int; let repo: String; let path: String; let what: String }
+    struct Item: Decodable { let kind: String; let kb: Int; let repo: String; let path: String; let what: String; var sizeUnknown: Bool? = nil }
     let deleted: Bool?
     let skipped: Bool?
     let freeGB: Int
@@ -151,7 +151,7 @@ struct DiskCleanView: View {
                                 HStack {
                                     Text(Demo.path(DiskMapText.short(i.path))).font(.callout).lineLimit(1).truncationMode(.middle).help(Demo.text(i.what))
                                     Spacer()
-                                    Text(Self.gb(i.kb)).monospacedDigit()
+                                    Text(i.sizeUnknown == true ? DiskText.unknown : Self.gb(i.kb)).monospacedDigit()
                                     Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: i.path)]) } label: { Image(systemName: "magnifyingglass") }
                                         .buttonStyle(.borderless).help(L("Show in Finder", "Im Finder zeigen"))
                                         .accessibilityLabel(L("Show \(Demo.file((i.path as NSString).lastPathComponent)) in Finder", "\(Demo.file((i.path as NSString).lastPathComponent)) im Finder zeigen"))

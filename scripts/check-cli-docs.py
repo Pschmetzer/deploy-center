@@ -83,7 +83,7 @@ INTERNAL = {"DEPLOYS_MAC_DRY", "DEPLOYS_NOTIFY_FIXTURE", "DEPLOYS_SYSWATCH_FIXTU
             # a test seam of deploys disk and a value handed to jq inside the Netlify provider, not settings
             "DEPLOYS_DISK_FREE_KB", "DEPLOYS_NETLIFY_HOOK",
             # test seams of deploys disk: the process list and the open files a scan reads instead of ps and lsof
-            "DEPLOYS_DISK_PS", "DEPLOYS_DISK_LSOF",
+            "DEPLOYS_DISK_PS", "DEPLOYS_DISK_LSOF", "DEPLOYS_BG_LIMITED",
             # lib/x-single.sh: off switch, test limit and the marker of the run itself
             "DEPLOYS_SINGLE", "DEPLOYS_SINGLE_KEY", "DEPLOYS_SINGLE_LIMIT",
             # the shared MCP server (integrations/mcp/http.mjs, lib/x-mcp-shared.sh)

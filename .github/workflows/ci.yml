@@ -371,6 +371,7 @@ jobs:
           bash tests/disk-archive-safety-tests.sh
           bash tests/disk-trash-tests.sh
           bash tests/disk-worktree-tests.sh
+          bash tests/disk-bound-tests.sh
       - name: Evening report tests (deploys evening)
         run: /bin/bash tests/evening-tests.sh
       - name: Extra commands (lib/x-*.sh, tests/x/)
@@ -734,6 +735,7 @@ jobs:
           bash tests/disk-archive-safety-tests.sh
           bash tests/disk-trash-tests.sh
           bash tests/disk-worktree-tests.sh
+          bash tests/disk-bound-tests.sh
       - name: Evening report tests (deploys evening)
         run: bash tests/evening-tests.sh
       - name: Extra commands (lib/x-*.sh)

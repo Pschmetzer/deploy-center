@@ -36,9 +36,11 @@ disk_hf_old_paths() {
   local repo="$1" keep="" s r l b
   [ -d "$repo/snapshots" ] && [ ! -L "$repo" ] || return 0
   case "$repo" in *$'\n'*|*$'\t'*) return 0 ;; esac
-  [ -z "$(find "$repo/blobs" -maxdepth 1 -name '*.incomplete' -print -quit 2>/dev/null)" ] || return 0
+  ! disk_found "$repo/blobs" -maxdepth 1 -name '*.incomplete' || return 0
+  # A list of the refs or links that is not whole would take a revision or blob in use for an old one: nothing goes then.
   if [ -d "$repo/refs" ]; then
-    keep="$(find "$repo/refs" -type f 2>/dev/null | while IFS= read -r r; do tr -d ' \n\r' < "$r"; echo; done | grep -E '^[0-9a-f]{7,64}$' | sort -u)"
+    l="$(disk_find "$repo/refs" -type f)" || return 0
+    keep="$([ -z "$l" ] || printf '%s\n' "$l" | while IFS= read -r r; do tr -d ' \n\r' < "$r"; echo; done | grep -E '^[0-9a-f]{7,64}$' | sort -u)"
   fi
   if [ -z "$keep" ]; then
     for s in "$repo/snapshots"/*/; do
@@ -51,7 +53,8 @@ disk_hf_old_paths() {
   local used=""
   for s in $keep; do
     [ -d "$repo/snapshots/$s" ] || continue
-    used="$used$(find "$repo/snapshots/$s" -type l 2>/dev/null | while IFS= read -r l; do b="$(readlink "$l")"; printf '%s\n' "${b##*/}"; done)
+    r="$(disk_find "$repo/snapshots/$s" -type l)" || return 0
+    used="$used$([ -z "$r" ] || printf '%s\n' "$r" | while IFS= read -r l; do b="$(readlink "$l")"; printf '%s\n' "${b##*/}"; done)
 "
   done
   for s in "$repo/snapshots"/*; do
@@ -74,7 +77,7 @@ disk_hf_old_list() {
   for repo in "$hub"/models--* "$hub"/datasets--* "$hub"/spaces--*; do
     [ -d "$repo" ] || continue
     p="$(disk_hf_old_paths "$repo")"; [ -n "$p" ] || continue
-    kb="$(printf '%s\n' "$p" | tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}')"
+    kb="$(printf '%s\n' "$p" | disk_sum_kb)"
     n="${repo##*/}"; t="${n%%--*}"; n="${n#*--}"; n="${n//--//}"
     printf '%s\t%s\t%s (%s)\n' "${repo##*/}" "$kb" "$n" "${t%s}"
   done
@@ -109,8 +112,8 @@ disk_media_paths() {  # disk_media_paths <library.fcpbundle | catalog.lrcat>
       ! disk_media_app_runs fcp || return 0
       # A failed age check (an unreadable folder) leaves the library alone: only a clean "nothing recent" counts.
       r="$(disk_find_limited "${DEPLOYS_DISK_FIND_SECS:-20}" "$f" -mtime "-$days" -print -quit)" && [ -z "$r" ] || return 0
-      find "$f" -mindepth 1 -maxdepth 3 \( -path "*$nl*" -o -path "*	*" \) -prune -o -mindepth 2 -type d \
-        \( -name 'Render Files' -o -path '*/Transcoded Media/Proxy Media' \) -prune -print 2>/dev/null ;;
+      disk_find "$f" -mindepth 1 -maxdepth 3 \( -path "*$nl*" -o -path "*	*" \) -prune -o -mindepth 2 -type d \
+        \( -name 'Render Files' -o -path '*/Transcoded Media/Proxy Media' \) -prune -print || true ;;
     *.lrcat)
       [ -f "$f" ] || return 0
       ! disk_media_app_runs lr || return 0
@@ -139,7 +142,7 @@ disk_media_list() {
   disk_media_find | while IFS= read -r f; do
     [ -n "$f" ] || continue
     p="$(disk_media_paths "$f")"; [ -n "$p" ] || continue
-    kb="$(printf '%s\n' "$p" | tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}')"
+    kb="$(printf '%s\n' "$p" | disk_sum_kb)"
     case "$f" in *.fcpbundle) app="Final Cut Pro" ;; *) app="Lightroom" ;; esac
     printf '%s\t%s\t%s (%s)\n' "$f" "$kb" "${f##*/}" "$app"
   done
@@ -152,7 +155,7 @@ disk_wtdeps_list() {
   declare -F clean_cfg >/dev/null && declare -F wtdeps_main_of >/dev/null || return 0
   [ "$(wtdeps_os)" = Darwin ] || return 0
   local r repo wt main cwds sz
-  cwds="$(lsof -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | sort -u || true)"
+  cwds="$(disk_wt_cwds)" || return 0
   while IFS= read -r r; do
     [ -n "$r" ] || continue; r="${r/#\~/$HOME}"; [ -d "$r" ] || continue
     for repo in "$r"/*/ "$r"/*/*/; do
@@ -163,10 +166,10 @@ disk_wtdeps_list() {
         wtdeps_locks_match "$wt" "$main" >/dev/null || continue
         if printf '%s\n' "$cwds" | grep -q "^$wt\(/\|$\)"; then continue; fi
         # A real copy: its big files take their own blocks (APFS private size; unknown counts as own).
-        sz="$(find "$wt/node_modules" -type f -size +64k 2>/dev/null | head -n 50 | disk_dedupe_stat 2>/dev/null |
+        sz="$({ disk_find "$wt/node_modules" -type f -size +64k || true; } | head -n 50 | disk_dedupe_stat 2>/dev/null |
           awk -F'\t' '{ s += $1 / 1024; p += ($4 < 0 ? $1 / 1024 : $4) } END { if (s > 0 && p >= s / 2) print "copy" }')"
         [ "$sz" = copy ] || continue
-        printf '%s\t%s\t%s\n' "$wt" "$main" "$(du -sk "$wt/node_modules" 2>/dev/null | awk '{print $1+0}')"
+        printf '%s\t%s\t%s\n' "$wt" "$main" "$(disk_kb "$wt/node_modules")"
       done
     done
   done < <(clean_cfg '.roots[]?')

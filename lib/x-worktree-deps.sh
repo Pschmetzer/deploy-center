@@ -72,7 +72,7 @@ wtdeps_nested() {  # wtdeps_nested <main> <worktree>
     [ -f "$1/$rel/package.json" ] && cmp -s "$1/$rel/package.json" "$2/$rel/package.json" || continue
     [ ! -e "$2/$rel/node_modules" ] && [ ! -L "$2/$rel/node_modules" ] || continue
     ! wtdeps_clone "$1/$rel" "$2/$rel" || n=$((n + 1))
-  done < <(find "$1" -maxdepth 4 \( ! -path "$1" -name '.*' -prune \) -o \( -name node_modules -type d -prune -print \) 2>/dev/null)
+  done < <(disk_find "$1" -maxdepth 4 \( ! -path "$1" -name '.*' -prune \) -o \( -name node_modules -type d -prune -print \))
   echo "$n"
 }
 
@@ -92,7 +92,7 @@ wtdeps_tsbuild() {  # wtdeps_tsbuild <main> <worktree>
     grep -qE '"noEmit"[[:space:]]*:[[:space:]]*true' "$wt/$cfg" || continue
     git -C "$wt" check-ignore -q "$rel" 2>/dev/null || continue
     ! cp -c -p "$f" "$wt/$rel" 2>/dev/null || n=$((n + 1))
-  done < <(find "$main" -maxdepth 3 \( ! -path "$main" \( -name '.*' -o -name node_modules -o -name dist -o -name build \) -prune \) -o \( -name '*.tsbuildinfo' -type f -print \) 2>/dev/null)
+  done < <(disk_find "$main" -maxdepth 3 \( ! -path "$main" \( -name '.*' -o -name node_modules -o -name dist -o -name build \) -prune \) -o \( -name '*.tsbuildinfo' -type f -print \))
   echo "$n"
 }
 

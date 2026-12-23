@@ -1128,17 +1128,27 @@ out="$(cli disk free --auto --yes 2>&1)"; rc=$?
 expect "disk free --auto: a second run ends at once while one runs" "$rc:$(grep -c 'runs already' <<<"$out")" "0:1"
 rm -rf "$DEPLOYS_CONFIG/disk/auto-run"
 mkdir -p "$DEPLOYS_CONFIG/disk/auto-run"; echo 999999 > "$DEPLOYS_CONFIG/disk/auto-run/pid"
-out="$(cli disk free --auto --dry-run 2>&1)"
+# The suite's own ps says yes to every pid: here the real one answers.
+printf '#!/bin/bash\nPATH=/usr/bin:/bin exec ps "$@"\n' > "$fnd/ps"; chmod +x "$fnd/ps"; mkdir -p "$fnd/real"; mv "$fnd/ps" "$fnd/real/ps"
+out="$(PATH="$fnd/real:$PATH" cli disk free --auto --dry-run 2>&1)"
 expect "disk free --auto: the lock of a dead process does not block" "$(grep -c 'runs already' <<<"$out")" 0
 rm -rf "$DEPLOYS_CONFIG/disk/auto-run"
 
 # the perf tick starts no new --auto run while one is planning (its run lock only exists after the plan)
-tk() { ( CONFIG_DIR="$DEPLOYS_CONFIG"; . lib/x-joblock.sh; . lib/disk.sh 2>/dev/null; disk_auto_due() { return 0; }; disk_detach() { echo started; }
+tk() { ( CONFIG_DIR="$DEPLOYS_CONFIG"; . lib/x-joblock.sh; . lib/disk.sh 2>/dev/null; disk_auto_due() { return 0; }; disk_detach() { shift; echo "started $1 $2"; }
   rm -f "$DISK_DIR/last-check"; disk_tick 2>/dev/null | head -1 ); }
 mkdir -p "$DEPLOYS_CONFIG/disk"; rm -rf "$DEPLOYS_CONFIG/disk/auto-run"
-expect "disk tick: starts an --auto run when none runs" "$(tk)" started
+expect "disk tick: starts an --auto run when none runs" "$(tk)" "started disk free"
 mkdir -p "$DEPLOYS_CONFIG/disk/auto-run"; echo "$$" > "$DEPLOYS_CONFIG/disk/auto-run/pid"
-expect "disk tick: no second --auto run while one runs" "$(tk)" ""
+expect "disk tick: no second --auto run while one runs" "$(tk | grep -c 'disk free')" 0
+# The daily scan does not start on top of a slow one (it had no guard at all: a new one could come every 10 minutes).
+due() { rm -f "$DEPLOYS_CONFIG/disk/report.json"; tk | grep -c 'disk --refresh'; }
+expect "disk tick: the daily scan starts" "$(due)" 1
+sleep 60 & scan=$!; echo "$scan" > "$DEPLOYS_CONFIG/disk/report.pid"
+expect "disk tick: no second daily scan while one runs" "$(due)" 0
+kill "$scan" 2>/dev/null; wait "$scan" 2>/dev/null
+expect "disk tick: a dead scan does not block it" "$(due)" 1
+rm -f "$DEPLOYS_CONFIG/disk/report.pid"
 rm -rf "$DEPLOYS_CONFIG/disk/auto-run"
 
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"

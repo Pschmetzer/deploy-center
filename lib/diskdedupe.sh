@@ -19,7 +19,7 @@ disk_dedupe_dirs() {
   local r
   while IFS= read -r r; do
     [ -n "$r" ] || continue; r="${r/#\~/$HOME}"; [ -d "$r" ] || continue
-    nice -n 19 find "$r" -xdev -name .git -prune -o -type d \( -name node_modules -o -path '*/.claude/worktrees' \) -prune -print 2>/dev/null
+    disk_find_limited 600 "$r" -xdev -name .git -prune -o -type d \( -name node_modules -o -path '*/.claude/worktrees' \) -prune -print || true
   done < <(clean_cfg '.roots[]?')
   # The local check's kept clones (lib/prscheck.sh): their node_modules too, not while a check runs (its .lock).
   local pd="${PRSCHECK_DIR:-${CONFIG_DIR:-$HOME/.config/deploys}/prscheck}" d
@@ -68,7 +68,7 @@ disk_dedupe_hash() {
 disk_dedupe_plan() {
   local d hashed
   hashed="$(disk_dedupe_dirs | while IFS= read -r d; do
-      nice -n 19 find "$d" -xdev -name .git -prune -o -type f -size +63k -print 2>/dev/null
+      disk_find_limited 600 "$d" -xdev -name .git -prune -o -type f -size +63k -print || true
     done | disk_dedupe_stat |
     # Only sizes on one volume that more than one file has; a file listed twice (a node_modules inside a worktree) once.
     awk -F'\t' '!seen[$2 ":" $3]++ { k = $1 "\t" $2; n[k]++; line[NR] = $0; key[NR] = k } END { for (i = 1; i <= NR; i++) if (line[i] != "" && n[key[i]] > 1) print line[i] }' |

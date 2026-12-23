@@ -24,6 +24,8 @@ struct DiskApps: Decodable {
         struct Extra: Decodable { let path: String; let kb: Int }
         var extrasKB: Int; var extras: [Extra]
         let unused: Bool; var duplicate: Bool; var duplicates: [String]
+        var sizeUnknown: Bool? = nil
+        var sizeText: String { sizeUnknown == true ? DiskText.unknown : DiskLargeText.size(kb) }
         var id: String { path }
         var lastUsedDate: Date? { lastUsed.map { Date(timeIntervalSince1970: TimeInterval($0)) } }
     }
@@ -363,8 +365,8 @@ struct DiskLargeSection: View {
             Button(L("Move to Trash", "In den Papierkorb"), role: .destructive) { Task { await model.trash(a) } }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: { a in
-            Text(L("“\(a.name)” (\(DiskLargeText.size(a.kb))) in \(DiskMapText.short(a.path)) goes to the Trash as it is. Quit it first. Its settings stay; you can put it back until you empty the Trash.",
-                   "„\(a.name)“ (\(DiskLargeText.size(a.kb))) in \(DiskMapText.short(a.path)) kommt unverändert in den Papierkorb. Vorher beenden. Ihre Einstellungen bleiben; bis zum Leeren des Papierkorbs lässt sie sich zurücklegen."))
+            Text(L("“\(a.name)” (\(a.sizeText)) in \(DiskMapText.short(a.path)) goes to the Trash as it is. Quit it first. Its settings stay; you can put it back until you empty the Trash.",
+                   "„\(a.name)“ (\(a.sizeText)) in \(DiskMapText.short(a.path)) kommt unverändert in den Papierkorb. Vorher beenden. Ihre Einstellungen bleiben; bis zum Leeren des Papierkorbs lässt sie sich zurücklegen."))
         }
         .alert(L("Move the caches to the Trash?", "Die Caches in den Papierkorb legen?"),
                isPresented: Binding(get: { extrasToTrash != nil }, set: { if !$0 { extrasToTrash = nil } }), presenting: extrasToTrash) { a in
@@ -514,7 +516,7 @@ struct DiskLargeSection: View {
                 DiskSizeBar(kb: a.kb, maxKB: maxKB)
             }
             VStack(alignment: .trailing, spacing: 3) {
-                Text(DiskLargeText.size(a.kb)).monospacedDigit().bold()
+                Text(a.sizeText).monospacedDigit().bold()
                 Text(a.lastUsedDate == nil ? L("last use unknown", "Nutzung unbekannt") : DiskLargeText.date(a.lastUsedDate))
                     .font(.caption).foregroundStyle(.secondary)
             }

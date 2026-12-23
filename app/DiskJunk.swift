@@ -13,6 +13,8 @@ struct DiskListPlan: Decodable {
         let model: String?
         let tool: String?
         let remove: String?
+        var sizeUnknown: Bool? = nil
+        var sizeText: String { sizeUnknown == true ? DiskText.unknown : DiskText.gb(kb) }
     }
     let kb: Int
     let items: [Item]
@@ -63,7 +65,7 @@ struct DiskListSheet: View {
         .task { await load() }
         .alert(L("Move this backup to the Trash?", "Dieses Backup in den Papierkorb legen?"),
                isPresented: Binding(get: { toTrash != nil }, set: { if !$0 { toTrash = nil } }), presenting: toTrash) { i in
-            Button(L("Move \(DiskText.gb(i.kb)) to the Trash", "\(DiskText.gb(i.kb)) in den Papierkorb"), role: .destructive) { Task { await trash(i) } }
+            Button(L("Move to the Trash (\(i.sizeText))", "In den Papierkorb (\(i.sizeText))"), role: .destructive) { Task { await trash(i) } }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: { i in
             Text(L("\(i.name). Only if this device is backed up elsewhere or not used any more. Emptying the Trash deletes it for good.",
@@ -79,7 +81,7 @@ struct DiskListSheet: View {
                     .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
             }
             Spacer()
-            Text(DiskText.gb(i.kb)).monospacedDigit()
+            Text(i.sizeText).monospacedDigit()
             if isBackups {
                 Button(L("To the Trash …", "In den Papierkorb …"), role: .destructive) { toTrash = i }
                     .controlSize(.small).disabled(working)

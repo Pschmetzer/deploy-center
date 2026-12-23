@@ -35,7 +35,8 @@ pgidle_servers() {
 pgidle_session_uses() {  # pgidle_session_uses <data folder> <minutes> <session folders>
   local dir="$1" root="" c
   case "$dir" in */scratchpad/*) root="${dir%%/scratchpad/*}/scratchpad" ;; esac
-  if [ -n "$root" ] && [ -n "$(find "$root" -path "$dir" -prune -o -type f -mmin "-$2" -print 2>/dev/null | head -n 1)" ]; then return 0; fi
+  # Out of time counts as "changed lately": the server keeps running.
+  if [ -n "$root" ] && disk_found "$root" -path "$dir" -prune -o -type f -mmin "-$2"; then return 0; fi
   while IFS= read -r c; do
     case "$c" in ""|/|"$HOME") continue ;; esac
     case "$dir" in "$c"/*) return 0 ;; esac

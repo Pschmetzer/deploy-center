@@ -32,10 +32,9 @@ disk_junk_trashes() { case "${1:-}" in installers|app-leftovers|xcode-archives|i
 # A path that fits a tab-separated line (no tab, no newline); others are left alone.
 disk_junk_ok() { case "$1" in *$'\n'*|*$'\t'*) return 1 ;; *) return 0 ;; esac; }
 disk_junk_short() { case "$1" in "$HOME"/*) printf '~%s' "${1#"$HOME"}" ;; *) printf '%s' "$1" ;; esac; }
-disk_junk_kb() { du -sk "$1" 2>/dev/null | awk '{s+=$1} END{print s+0}'; }
-disk_junk_line() { printf '%s\t%s\t%s\n' "$1" "$(disk_junk_kb "$1")" "${2:-$(disk_junk_short "$1")}"; }
-# Whether nothing in a file or folder changed for <days> days.
-disk_junk_idle() { [ -z "$(find "$1" -mtime "-$2" -print -quit 2>/dev/null)" ]; }
+disk_junk_line() { printf '%s\t%s\t%s\n' "$1" "$(disk_kb "$1")" "${2:-$(disk_junk_short "$1")}"; }
+# Whether nothing in a file or folder changed for <days> days. Not told in time: it counts as changed.
+disk_junk_idle() { ! disk_recent "$2" "$1"; }
 
 # Moves a file or folder into ~/.Trash under a name that is free there. The space comes back when the Trash is emptied.
 disk_to_trash() {
@@ -89,7 +88,7 @@ disk_junk_plist() {  # disk_junk_plist <plist> <key>
 }
 
 # The paths every process of this user has open, one per line (lsof). Fails when lsof fails.
-disk_junk_open_files() { lsof -nP -u "$(id -u)" -Fn 2>/dev/null | sed -n 's/^n//p'; }
+disk_junk_open_files() { local l; l="$(disk_lsof -nP -u "$(id -u)" -Fn)" || return 1; printf '%s\n' "$l" | sed -n 's/^n//p'; }
 # Whether a path or anything in it is in the list on stdin.
 disk_junk_in_use() { DISK_P="$1" awk 'BEGIN { p = ENVIRON["DISK_P"] } $0 == p || index($0, p "/") == 1 { f = 1; exit } END { exit !f }'; }
 
@@ -124,7 +123,7 @@ disk_installers_list() {
       ! disk_junk_in_repo "$f" "$d" && disk_junk_added_old "$f" 14 || continue
       if [ -n "$mounted" ] && printf '%s\n' "$mounted" | grep -qxF "$f"; then continue; fi
       disk_junk_line "$f"
-    done < <(find "$d" -mindepth 1 -maxdepth 3 -type f \( -iname '*.dmg' -o -iname '*.pkg' -o -iname '*.xip' -o -iname '*.ipsw' \) -mtime +14 -print0 2>/dev/null)
+    done < <(disk_find "$d" -mindepth 1 -maxdepth 3 -type f \( -iname '*.dmg' -o -iname '*.pkg' -o -iname '*.xip' -o -iname '*.ipsw' \) -mtime +14 -print0)
   done
   return 0
 }
@@ -133,23 +132,28 @@ disk_installers_list() {
 
 # Bundle ids of the installed apps (lowercase): .app bundles 3 levels deep in the app folders (DEPLOYS_APP_ROOTS,
 # ":"-separated) and the apps that run now.
+# Fails when a search ran out of time: an app it did not get to would look removed, and its data would be offered.
 disk_app_ids() {  # disk_app_ids <folder>...: the bundle id of every app in them
   local r a
   for r in "$@"; do
     [ -d "$r" ] || continue
     while IFS= read -r -d '' a; do
+      [ "$a" != timeout ] || return 1
       [ -f "$a/Contents/Info.plist" ] && disk_junk_plist "$a/Contents/Info.plist" CFBundleIdentifier
-    done < <(find "$r" -maxdepth 3 -type d -name '*.app' -prune -print0 2>/dev/null)
+    done < <(disk_find "$r" -maxdepth 3 -type d -name '*.app' -prune -print0 || { [ $? != 124 ] || printf 'timeout\0'; })
   done
+  return 0
 }
 disk_installed_ids() {
-  local roots=() found
+  local roots=() found vol
   IFS=: read -r -a roots <<<"${DEPLOYS_APP_ROOTS:-/Applications:$HOME/Applications:/System/Applications:/System/Applications/Utilities}"
-  found="$(disk_app_ids "${roots[@]}")"
+  if ! found="$(disk_app_ids "${roots[@]}")" || ! vol="$(disk_app_ids /Volumes/*/Applications)"; then
+    echo "The installed apps could not be listed in time: app leftovers left alone." >&2; return 0
+  fi
   # Nothing here means the app folders cannot be read; the few running apps or those of a mounted disk alone would
   # make everything else look like a removed app's data.
   [ -n "$found" ] || return 0
-  { printf '%s\n' "$found"; disk_app_ids /Volumes/*/Applications
+  { printf '%s\n%s\n' "$found" "$vol"
     lsappinfo list 2>/dev/null | sed -n 's/.*bundleID="\([^"]*\)".*/\1/p'
   } | tr '[:upper:]' '[:lower:]' | grep -v '^$' | sort -u
 }
@@ -234,7 +238,7 @@ disk_mail_list() {
   while IFS= read -r -d '' e; do
     disk_junk_ok "$e" && disk_junk_idle "$e" 30 || continue
     disk_junk_line "$e" "Mail Downloads/${e##*/}"
-  done < <(find "$d" -mindepth 1 -maxdepth 1 -mtime +30 -print0 2>/dev/null)
+  done < <(disk_find "$d" -mindepth 1 -maxdepth 1 -mtime +30 -print0)
 }
 
 disk_logs_dir() { printf '%s' "$HOME/Library/Logs"; }
@@ -245,9 +249,9 @@ disk_logs_list() {
   for e in "$d"/* "$d"/.[!.]*; do
     [ -e "$e" ] && [ ! -L "$e" ] || continue
     disk_junk_ok "$e" || continue
-    n="$(find "$e" -type f -mtime +14 2>/dev/null | grep -c . || true)"
+    n="$({ disk_find "$e" -type f -mtime +14 || true; } | grep -c . || true)"
     [ "${n:-0}" -gt 0 ] || continue
-    kb="$(find "$e" -type f -mtime +14 -print0 2>/dev/null | xargs -0 du -k 2>/dev/null | awk '{s+=$1} END{print s+0}')"
+    kb="$({ disk_find "$e" -type f -mtime +14 -print0 || true; } | disk_sum0_kb)"
     printf '%s\t%s\t%s\n' "$e" "$kb" "Logs/${e##*/}$([ -d "$e" ] && echo " ($n files)")"
   done
 }
@@ -270,7 +274,7 @@ disk_devsupport_old() {
 disk_ipsw_list() {
   local d="$HOME/Library/iTunes" f
   [ -d "$d" ] || return 0
-  while IFS= read -r -d '' f; do disk_junk_ok "$f" && disk_junk_line "$f"; done < <(find "$d" -type f -iname '*.ipsw' -print0 2>/dev/null)
+  while IFS= read -r -d '' f; do disk_junk_ok "$f" && disk_junk_line "$f"; done < <(disk_find "$d" -type f -iname '*.ipsw' -print0)
 }
 disk_archives_list() {
   local d="$HOME/Library/Developer/Xcode/Archives" a
@@ -278,7 +282,7 @@ disk_archives_list() {
   while IFS= read -r -d '' a; do
     disk_junk_ok "$a" && disk_junk_idle "$a" 90 || continue
     disk_junk_line "$a" "$(basename "$(dirname "$a")")/${a##*/}"
-  done < <(find "$d" -mindepth 2 -maxdepth 2 -name '*.xcarchive' -mtime +90 -print0 2>/dev/null)
+  done < <(disk_find "$d" -mindepth 2 -maxdepth 2 -name '*.xcarchive' -mtime +90 -print0)
 }
 
 # --- through disk_clear_more ----------------------------------------------------------------------------------------
@@ -319,7 +323,7 @@ disk_junk_run() {
       disk_rm_guard "$p" "$HOME" || { echo "kept, not safe to delete: $p"; rc=1; continue; } ;; esac
     case "$1" in
       installers|app-leftovers|xcode-archives) disk_to_trash "$p" || { echo "could not move to the Trash: $p"; rc=1; } ;;
-      logs) if [ -d "$p" ]; then find "$p" -type f -mtime +14 -delete 2>/dev/null || rc=1
+      logs) if [ -d "$p" ]; then disk_find_limited 600 "$p" -type f -mtime +14 -delete || rc=1
             else rm -f -- "$p" || rc=1; fi ;;
       *) rm -rf -- "$p" || rc=1 ;;
     esac
@@ -343,7 +347,7 @@ disk_backups_list() {
       t="$(disk_junk_plist "$i" "Last Backup Date" | head -n 1 | tr '\t' ' ')"
       m="$(disk_junk_plist "$i" "Product Name" | head -n 1 | tr '\t' ' ')"
     fi
-    printf '%s\t%s\t%s\t%s\t%s\n' "${d##*/}" "$(disk_junk_kb "$d")" "$n" "$t" "$m"
+    printf '%s\t%s\t%s\t%s\t%s\n' "${d##*/}" "$(disk_kb "$d")" "$n" "$t" "$m"
   done
 }
 disk_backups_busy() { ps -axwwo args= 2>/dev/null | grep -Eq '(^|/)AppleMobileBackup( |$)'; }
@@ -362,12 +366,12 @@ disk_ios_backups_main() {
     n="$(printf '%s' "$l" | grep -c . || true)"; kb="$(printf '%s\n' "$l" | awk -F'\t' '{s+=$2} END{print s+0}')"
     if [ "${json:-0}" = 1 ]; then
       jq -nc --argjson k "$kb" --argjson n "${n:-0}" --arg l "$l" --arg w "iPhone and iPad backups in Finder's backup folder; only one at a time goes, to the Trash" \
-        '{deleted:false, id:"ios-backups", kb:$k, count:$n, what:$w, items:($l | split("\n") | map(select(length > 0) | split("\t") |
-          {id:.[0], kb:(.[1] | tonumber? // 0), device:(.[2] // ""), date:(.[3] // ""), model:(.[4] // ""),
+        "$DISK_KB_JQ"'{deleted:false, id:"ios-backups", kb:$k, count:$n, what:$w, items:($l | split("\n") | map(select(length > 0) | split("\t") |
+          {id:.[0]} + (.[1] | kbof) + {device:(.[2] // ""), date:(.[3] // ""), model:(.[4] // ""),
            name:((if (.[2] // "") != "" then .[2] else "unknown device" end) + ", " + (if (.[3] // "") != "" then .[3] else "date unknown" end))}))}'
     else
-      echo "iPhone and iPad backups: $(disk_gb "$kb") GB. Nothing was deleted; one goes with --yes --only <folder>."
-      [ -z "$l" ] || printf '%s\n' "$l" | awk -F'\t' '{printf "  %7.1f GB  %s, %s  (%s)\n", $2/1048576, ($3 != "" ? $3 : "unknown device"), ($4 != "" ? $4 : "date unknown"), $1}'
+      echo "iPhone and iPad backups: $(disk_gb "$kb") GB$(printf '%s\n' "$l" | disk_kb_note 2). Nothing was deleted; one goes with --yes --only <folder>."
+      [ -z "$l" ] || printf '%s\n' "$l" | awk -F'\t' "$DISK_GB_AWK"'{printf "  %s  %s, %s  (%s)\n", gb($2), ($3 != "" ? $3 : "unknown device"), ($4 != "" ? $4 : "date unknown"), $1}'
     fi
     return 0
   fi
@@ -375,11 +379,11 @@ disk_ios_backups_main() {
   case "$only" in */*|.*|*[[:cntrl:]]*) die "No such backup: $only" ;; esac
   printf '%s\n' "$l" | cut -f1 | grep -qxF "$only" || die "No such backup: $only"
   if disk_backups_busy; then die "A backup runs right now: try again when it is done."; fi
-  p="$(disk_backup_dir)/$only"; kb="$(disk_junk_kb "$p")"
+  p="$(disk_backup_dir)/$only"; kb="$(disk_kb "$p")"
   mkdir -p "$DISK_DIR"
   local ok=true; disk_to_trash "$p" >> "$DISK_DIR/free.log" 2>&1 || ok=false
   journal_add cli disk live "Moved an iOS backup to the Trash: $(disk_gb "$kb") GB" 2>/dev/null || true
-  if [ "${json:-0}" = 1 ]; then jq -nc --argjson ok "$ok" --argjson k "$kb" --argjson a "$(disk_free_kb)" '{deleted:true, id:"ios-backups", ok:$ok, freedKB:0, trashedKB:$k, freeKB:$a, failed:(if $ok then 0 else 1 end), steps:[]}'
+  if [ "${json:-0}" = 1 ]; then jq -nc --argjson ok "$ok" --argjson k "${kb/\?/0}" --argjson a "$(disk_free_kb)" '{deleted:true, id:"ios-backups", ok:$ok, freedKB:0, trashedKB:$k, freeKB:$a, failed:(if $ok then 0 else 1 end), steps:[]}'
   elif [ "$ok" = true ]; then echo "Moved the backup ($(disk_gb "$kb") GB) to the Trash. Empty the Trash to get the space."
   else echo "The backup could not be moved to the Trash (log: $DISK_DIR/free.log)."; fi
   [ "$ok" = true ]
@@ -398,25 +402,25 @@ disk_ai_models_list() {
       name="${rel%/*}"; name="${name#registry.ollama.ai/}"; name="${name#library/}:${rel##*/}"
       kb="$(jq -r '([.layers[]?.size, .config.size?] | map(numbers) | add // 0) / 1024 | floor' "$f" 2>/dev/null || echo 0)"
       printf '%s\t%s\t%s\t%s\t%s\n' "$f" "${kb:-0}" Ollama "$name" "ollama rm $name"
-    done < <(find "$m/manifests" -type f -print0 2>/dev/null)
+    done < <(disk_find "$m/manifests" -type f -print0)
   fi
   for d in "$HOME/.lmstudio/models" "$HOME/.cache/lm-studio/models"; do
     [ -d "$d" ] || continue
     for f in "$d"/*/*/; do
       f="${f%/}"; [ -d "$f" ] && disk_junk_ok "$f" || continue
-      printf '%s\t%s\t%s\t%s\t%s\n' "$f" "$(disk_junk_kb "$f")" "LM Studio" "${f#"$d/"}" "LM Studio: My Models, the model's … menu, Delete"
+      printf '%s\t%s\t%s\t%s\t%s\n' "$f" "$(disk_kb "$f")" "LM Studio" "${f#"$d/"}" "LM Studio: My Models, the model's … menu, Delete"
     done
   done
   d="$HOME/.cache/torch"
-  [ ! -d "$d" ] || printf '%s\t%s\t%s\t%s\t%s\n' "$d" "$(disk_junk_kb "$d")" PyTorch "torch hub cache" "delete a file in ~/.cache/torch/hub/checkpoints you no longer use; torch downloads it again when needed"
+  [ ! -d "$d" ] || printf '%s\t%s\t%s\t%s\t%s\n' "$d" "$(disk_kb "$d")" PyTorch "torch hub cache" "delete a file in ~/.cache/torch/hub/checkpoints you no longer use; torch downloads it again when needed"
   if [ -d "$HOME/.cache/whisper" ]; then
     for f in "$HOME/.cache/whisper"/*.pt; do
       [ -f "$f" ] && disk_junk_ok "$f" || continue
-      printf '%s\t%s\t%s\t%s\t%s\n' "$f" "$(disk_junk_kb "$f")" Whisper "${f##*/}" "rm '$(disk_junk_short "$f")'; whisper downloads it again when that model is used"
+      printf '%s\t%s\t%s\t%s\t%s\n' "$f" "$(disk_kb "$f")" Whisper "${f##*/}" "rm '$(disk_junk_short "$f")'; whisper downloads it again when that model is used"
     done
   fi
   hub="$(declare -F disk_hf_hub >/dev/null && disk_hf_hub || printf '%s' "$HOME/.cache/huggingface/hub")"
-  [ ! -d "$hub" ] || printf '%s\t%s\t%s\t%s\t%s\n' "$hub" "$(disk_junk_kb "$hub")" "Hugging Face" "hub cache" "huggingface-cli delete-cache; old revisions only: deploys disk clear hf-old"
+  [ ! -d "$hub" ] || printf '%s\t%s\t%s\t%s\t%s\n' "$hub" "$(disk_kb "$hub")" "Hugging Face" "hub cache" "huggingface-cli delete-cache; old revisions only: deploys disk clear hf-old"
   return 0
 }
 
@@ -427,11 +431,11 @@ disk_ai_models_main() {
   n="$(printf '%s' "$l" | grep -c . || true)"; kb="$(printf '%s\n' "$l" | awk -F'\t' '{s+=$2} END{print s+0}')"
   if [ "${json:-0}" = 1 ]; then
     jq -nc --argjson k "$kb" --argjson n "${n:-0}" --arg l "$l" \
-      '{deleted:false, id:"ai-models", kb:$k, count:$n, what:"local AI models, only shown: each tool removes its own", items:($l | split("\n") | map(select(length > 0) | split("\t") |
-        {id:.[0], kb:(.[1] | tonumber? // 0), tool:.[2], name:(.[2] + " " + .[3]), remove:.[4]}))}'
+      "$DISK_KB_JQ"'{deleted:false, id:"ai-models", kb:$k, count:$n, what:"local AI models, only shown: each tool removes its own", items:($l | split("\n") | map(select(length > 0) | split("\t") |
+        {id:.[0]} + (.[1] | kbof) + {tool:.[2], name:(.[2] + " " + .[3]), remove:.[4]}))}'
   else
-    echo "Local AI models: $(disk_gb "$kb") GB. Only shown; each tool removes its own:"
-    [ -z "$l" ] || printf '%s\n' "$l" | sort -t$'\t' -k2,2nr | awk -F'\t' '{printf "  %7.1f GB  %s %s  – %s\n", $2/1048576, $3, $4, $5}'
+    echo "Local AI models: $(disk_gb "$kb") GB$(printf '%s\n' "$l" | disk_kb_note 2). Only shown; each tool removes its own:"
+    [ -z "$l" ] || printf '%s\n' "$l" | sort -t$'\t' -k2,2nr | awk -F'\t' "$DISK_GB_AWK"'{printf "  %s  %s %s  – %s\n", gb($2), $3, $4, $5}'
   fi
 }
 
@@ -452,15 +456,15 @@ disk_backups_main() {
   if [ "$trash" = 0 ]; then
     for d in "$dir"/* "$dir"/.[!.]*; do
       [ -e "$d" ] || continue
-      kb="$(du -sk "$d" 2>/dev/null | cut -f1)"
+      kb="$(disk_kb "$d")"
       days=$(( ($(date +%s) - $(stat -c %Y "$d" 2>/dev/null || stat -f %m "$d")) / 86400 ))
-      rows="$rows$(jq -nc --arg n "${d##*/}" --argjson k "${kb:-0}" --argjson a "$days" '{name:$n, kb:$k, days:$a}')"$'\n'
+      rows="$rows$(jq -nc --arg n "${d##*/}" --arg k "$kb" --argjson a "$days" "$DISK_KB_JQ"'{name:$n} + ($k | kbof) + {days:$a}')"$'\n'
     done
     rows="$(printf '%s' "$rows" | jq -sc --arg d "$dir" '{folder:$d, totalKB:(map(.kb) | add // 0), backups:(sort_by(-.kb))}')"
     if [ "${json:-0}" = 1 ]; then printf '%s\n' "$rows"; return 0; fi
     jq -r 'if (.backups | length) == 0 then "No backups in \(.folder)." else
         "Backups in \(.folder) (\(.totalKB / 1024 | round) MB):",
-        (.backups[] | "  \(.kb / 1024 | round) MB  \(.days) days old  \(.name)"),
+        (.backups[] | "  \(if .sizeUnknown then "?" else (.kb / 1024 | round) end) MB  \(.days) days old  \(.name)"),
         "They may hold the only copy of .env files and databases. To the Trash: deploys disk backups trash <name> --yes" end' <<<"$rows"
     return 0
   fi

@@ -96,7 +96,7 @@ disk_copies_repo_list() {
     [ -z "$(disk_copies_block "$p")" ] || continue
     printf '%s\n' "$cwds" | grep -qxF "$p" && continue
     printf '%s\n' "$cwds" | grep -qF "$p/" && continue
-    printf '%s\t%s\t%s\n' "$(du -sk "$p" 2>/dev/null | cut -f1)" "$p" "$mp"
+    printf '%s\t%s\t%s\n' "$(disk_kb "$p")" "$p" "$mp"
   done <<<"$all"
   return 0
 }
@@ -159,7 +159,7 @@ disk_copies_app_list() {
       done
       [ "$ok" = 1 ] && [ -n "$apps" ] || continue
       disk_recent "$days" "$d" && continue
-      printf '%s\t%s\t%s\n' "$(du -sk "$d" 2>/dev/null | cut -f1)" "$d" "$apps"
+      printf '%s\t%s\t%s\n' "$(disk_kb "$d")" "$d" "$apps"
     done
   done < <(clean_cfg '.roots[]?')
   return 0
@@ -210,11 +210,11 @@ disk_copies_main() {
   if [ "$yes" != 1 ]; then
     if [ "${json:-0}" = 1 ]; then
       jq -nc --arg i "$id" --argjson k "$kb" --argjson n "${n:-0}" --arg w "$(disk_copies_what "$id")" --arg l "$l" \
-        '{deleted:false, id:$i, kb:$k, count:$n, what:$w, items:($l | split("\n") | map(select(length > 0) | split("\t") |
-          {kb:(.[0] | tonumber? // 0), path:.[1]} + (if $i == "repo-copies" then {main:.[2]} else {apps:(.[2] | split(","))} end)))}'
+        "$DISK_KB_JQ"'{deleted:false, id:$i, kb:$k, count:$n, what:$w, items:($l | split("\n") | map(select(length > 0) | split("\t") |
+          (.[0] | kbof) + {path:.[1]} + (if $i == "repo-copies" then {main:.[2]} else {apps:(.[2] | split(","))} end)))}'
     else
-      echo "Would $([ "$id" = app-copies ] && echo "move to the Trash" || echo delete) $n folders, about $(disk_gb "$kb") GB: $(disk_copies_what "$id"). Nothing was deleted; add --yes."
-      [ -z "$l" ] || printf '%s\n' "$l" | awk -F'\t' -v i="$id" '{printf "  %7.1f GB  %s  (%s%s)\n", $1/1048576, $2, (i == "repo-copies" ? "main copy: " : ""), $3}'
+      echo "Would $([ "$id" = app-copies ] && echo "move to the Trash" || echo delete) $n folders, about $(disk_gb "$kb") GB$(printf '%s\n' "$l" | disk_kb_note 1): $(disk_copies_what "$id"). Nothing was deleted; add --yes."
+      [ -z "$l" ] || printf '%s\n' "$l" | awk -F'\t' -v i="$id" "$DISK_GB_AWK"'{printf "  %s  %s  (%s%s)\n", gb($1), $2, (i == "repo-copies" ? "main copy: " : ""), $3}'
     fi
     return 0
   fi
