@@ -212,6 +212,7 @@ struct Vercel {
         }
     }
     /// The newest preview of every branch, newest first, with its state: a broken or building one shows as such (read only).
+    /// A custom environment (staging) has an entry of its own, so a newer preview of the same branch does not hide it.
     func previews(_ p: PhoneProject) async throws -> [PreviewDeploy] {
         let list = ((try await http.get(t("/v6/deployments?projectId=\(p.id)&limit=60")) as? JSON)?["deployments"] as? [JSON]) ?? []
         var seen = Set<String>()
@@ -219,11 +220,13 @@ struct Vercel {
             guard d.str("target") != "production", let id = d.str("uid"), let host = d.str("url"),
                   let url = URL(string: "https://" + host), url.host?.isEmpty == false else { return nil }
             let branch = d.str("meta.githubCommitRef") ?? ""
-            guard seen.insert(branch.isEmpty ? id : branch).inserted else { return nil }
+            let environment = d.str("customEnvironment.slug")
+            guard seen.insert((environment ?? "") + "\n" + (branch.isEmpty ? id : branch)).inserted else { return nil }
             return PreviewDeploy(id: id, url: url, branch: LogMask.mask(branch) ?? "",
                                  title: firstLine(d.str("meta.githubCommitMessage")).flatMap { LogMask.mask($0) },
                                  at: d.int("created").map { Date(timeIntervalSince1970: Double($0) / 1000) },
-                                 state: d.str("state") ?? d.str("readyState"), sha: d.str("meta.githubCommitSha").map { String($0.prefix(7)) })
+                                 state: d.str("state") ?? d.str("readyState"), sha: d.str("meta.githubCommitSha").map { String($0.prefix(7)) },
+                                 environment: environment.flatMap { LogMask.mask($0) })
         }
     }
 

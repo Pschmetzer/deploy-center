@@ -2334,7 +2334,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - (Netzabruf im Client, nur mit Xcode testbar; Suchpfad nimmt `rootDir`) Render `rootDir` als Projektordner nutzen. (`ClientRender.swift`)
 - (die CLI liest die Teamdatei aus der Repo-Wurzel; Unterordner wären ein eigenes Paket in lib/team.sh) CLI gleiches Verhalten (vorhanden? prüfen; sonst ergänzen).
 - (eigene Schema-Erweiterung; `requireStaging`/`lockWhileBuilding` nennen schon die Umgebung) Teamregeln je Umgebung (Preview, Staging, Production) statt nur Prod.
-- (Netzabruf im Client, nur mit Xcode testbar) Vercel Custom Environments (Staging) erkennen und Regeln zuordnen. (`ClientVercel.swift`)
+- (Netzabruf im Client, nur mit Xcode testbar) Vercel Custom Environments (Staging) erkennen und Regeln zuordnen. (`ClientVercel.swift`) Status: PR (Vorschauliste nennt die Umgebung und ob sie als Staging zählt, `TeamDaily.env`) [dc-task:3592603942]
 - (Freigaben hängen am Commit, nicht an der Umgebung; Trennung bräuchte ein neues Freigabe-Format) Freigaben gelten je Umgebung getrennt. (`Approvals.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamPolicy.stagingLine`) Hinweis im Detail „Auf Staging seit 2 h, ohne Fehler“. (`ProjectDetail.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; `Result.recheckAt`) Bake-Countdown im Detail.

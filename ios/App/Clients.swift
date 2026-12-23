@@ -450,6 +450,8 @@ struct PreviewDeploy: Identifiable, Equatable {
     var state: String? = nil
     /// The commit, 7 characters.
     var sha: String? = nil
+    /// Vercel's custom environment ("staging"); nil for an ordinary preview.
+    var environment: String? = nil
     var ready: Bool { state == nil || state == "READY" }
     var broken: Bool { state == "ERROR" || state == "CANCELED" }
 }

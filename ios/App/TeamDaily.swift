@@ -227,4 +227,10 @@ enum TeamDaily {
         if ["staging", "stage", "qa", "test", "uat"].contains(where: { n.contains($0) }) { return .staging }
         return .production
     }
+
+    /// A custom environment in words, with the rules it falls under when that is staging; <shown>: its name, masked.
+    static func environmentLine(_ name: String, shown: String) -> String {
+        env(name) == .staging ? L("Environment \(shown) (counts as staging)", "Umgebung \(shown) (zählt als Staging)")
+                              : L("Environment \(shown)", "Umgebung \(shown)")
+    }
 }

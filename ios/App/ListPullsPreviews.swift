@@ -236,7 +236,7 @@ struct PreviewListView: View {
         LoadedList(title: L("Previews", "Vorschauen") + name,
                    empty: L("No previews. Pushes to branches other than the production branch create them.", "Keine Vorschauen. Pushes auf andere Branches als den Produktions-Branch erzeugen sie."),
                    emptySymbol: "eye", cacheKey: "previews/" + project.key, offline: store.offline,
-                   matches: { (d: PreviewDeploy, q: String) in d.branch.localizedCaseInsensitiveContains(q) || (d.title ?? "").localizedCaseInsensitiveContains(q) },
+                   matches: { (d: PreviewDeploy, q: String) in [d.branch, d.title ?? "", d.environment ?? ""].contains { $0.localizedCaseInsensitiveContains(q) } },
                    // One per branch already (the newest); with many branches the older ones wait behind "Show all".
                    limit: 20,
                    link: { (d: PreviewDeploy) in d.url },
@@ -250,6 +250,7 @@ struct PreviewListView: View {
     private func previewRow(_ d: PreviewDeploy) -> some View {
         // Without a title the branch is the title; the line below then has the commit and the time only.
         let sub = [d.title == nil ? nil : d.branch, d.sha, d.at.map { relative($0) }].compactMap { $0 }.joined(separator: " · ")
+        let environment = d.environment.map { TeamDaily.environmentLine($0, shown: NameMask.on ? PullOrder.masked($0, name: project.name, alias: project.shownName) : $0) }
         let state = d.broken ? L("failed", "fehlgeschlagen") : d.ready ? L("ready", "bereit") : L("building", "baut")
         return Link(destination: d.url) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -258,6 +259,7 @@ struct PreviewListView: View {
                     .accessibilityLabel(state)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(d.title ?? d.branch).font(.callout).lineLimit(d.title == nil ? 1 : 3).truncationMode(d.title == nil ? .middle : .tail)
+                    if let environment { Label(environment, systemImage: "square.stack.3d.up").font(.caption.weight(.semibold)).foregroundStyle(Color.activeText) }
                     if !sub.isEmpty { Text(sub).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle) }
                 }
                 Spacer(minLength: 0)
