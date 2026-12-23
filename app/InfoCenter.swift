@@ -349,7 +349,7 @@ struct InfoCenterView: View {
             if Demo.on { Text(L("Findings are hidden in demo mode.", "Funde sind im Demo-Modus ausgeblendet.")).foregroundStyle(.secondary).frame(maxHeight: .infinity) }
             else if e.isEmpty { Text(data == nil ? L("Loading …", "Lädt …") : L("No open finding fits.", "Kein offener Fund passt.")).foregroundStyle(.secondary).frame(maxHeight: .infinity) }
             else {
-                List(Array(e.enumerated()), id: \.offset) { _, x in
+                List(e, id: \.finding.id) { x in
                     InfoFindingRow(finding: x.finding, repo: x.repo, fate: .open, actions: actions, showRepo: true, marked: Binding(
                         get: { picked.contains(x.finding.id ?? "") },
                         set: { on in if let id = x.finding.id { if on { picked.insert(id) } else { picked.remove(id) } } })) { await reload(repo: x.repo.repo) }
@@ -516,7 +516,7 @@ struct InfoCenterView: View {
         if !all.isEmpty {
             DisclosureGroup("\(title) (\(all.count))") {
                 LazyVStack(alignment: .leading, spacing: 4) {
-                    ForEach(Array(all.enumerated()), id: \.offset) { _, x in InfoFindingRow(finding: x, repo: r, fate: fate, actions: actions) { await reload(repo: r.repo) } }
+                    ForEach(all, id: \.id) { x in InfoFindingRow(finding: x, repo: r, fate: fate, actions: actions) { await reload(repo: r.repo) } }
                 }
             }.font(.callout)
         }
