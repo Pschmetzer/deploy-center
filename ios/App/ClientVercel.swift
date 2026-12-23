@@ -119,6 +119,7 @@ struct Vercel {
                 x.branch = p.str("link.productionBranch") ?? meta?.str("githubCommitRef")
             }
             x.autoDeploy = p[path: "link"] != nil
+            x.rootDir = p.str("rootDirectory").flatMap { $0.isEmpty ? nil : $0 }
             x.liveId = prod?.str("id")
             x.liveSha = meta?.str("githubCommitSha")
             x.liveMsg = firstLine(meta?.str("githubCommitMessage"))
@@ -254,6 +255,16 @@ struct Vercel {
     /// The build output of one deploy, oldest line first (the same call as `deploys logs`). Not masked yet.
     func buildLog(_ id: String) async throws -> [String] {
         LogMask.vercelLines(try await http.get(t("/v3/deployments/\(id)/events?builds=1&direction=backward&limit=2000")))
+    }
+    /// The active Rolling Release in words; nil when none is active. The percentage is the current one while paused or
+    /// shifting linearly, else the active stage's.
+    static func rollingText(_ answer: Any?) -> String? {
+        guard let r = (answer as? JSON)?["rollingRelease"] as? JSON else { return nil }
+        return TeamDaily.rolling(percent: r.int("currentCanaryPercentage") ?? r.int("activeStage.targetPercentage"),
+                                 stage: r.int("activeStage.index").map { $0 + 1 }, stages: (r["stages"] as? [JSON])?.count, state: r.str("state"))
+    }
+    func rollingRelease(_ p: PhoneProject) async throws -> String? {
+        Self.rollingText(try await http.get(t("/v1/projects/\(p.id)/rolling-release?state=ACTIVE")))
     }
     /// The deploy that has the production domains now.
     func productionId(_ p: PhoneProject) async throws -> String? {

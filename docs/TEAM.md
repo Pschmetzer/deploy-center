@@ -23,6 +23,10 @@ Put it at the root of the repo, on the default branch. `.deploy-center.json` wor
 The schema is [`deploy-center.schema.json`](deploy-center.schema.json), also served at `https://deploycenter.app/schema/deploy-center.schema.json` (a stable address with the right content type). Point `$schema` at it and
 your editor checks the file as you type.
 
+In a monorepo the iPhone app first looks in the project's folder (Vercel's root directory, Render's `rootDir`). A file
+there is used **instead of** the root file on the phone, not on top of it. The CLI and the Mac app read the root file
+only. A central `teamFileRepo` (MDM) is read at its root only.
+
 ```json
 {
   "$schema": "https://deploycenter.app/schema/deploy-center.schema.json",
@@ -237,6 +241,9 @@ never from another branch) and let the team admins own the file:
 ```text
 # .github/CODEOWNERS
 /deploy-center.json   @your-org/deploy-admins
+# a monorepo: the iPhone app also reads a file in a project's folder
+deploy-center.json    @your-org/deploy-admins
+.deploy-center.json   @your-org/deploy-admins
 ```
 
 With "Require review from Code Owners" in the branch protection, no rule changes without an admin. `deploys team doctor`

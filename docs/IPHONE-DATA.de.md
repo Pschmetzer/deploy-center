@@ -40,6 +40,7 @@ nur nach einem Tipp und Face ID (oder dem Gerätecode); `ios/Tests/check-securit
 | `GET` | api.vercel.com | `/v2/teams/{}` | der Name des Teams | - |
 | `GET` | api.vercel.com | `/v10/projects` | die Projekte | - |
 | `GET` | api.vercel.com | `/v9/projects/{}` | das Live-Deployment der Produktion | - |
+| `GET` | api.vercel.com | `/v1/projects/{}/rolling-release` | ob ein Rolling Release läuft, und sein Prozentsatz | - |
 | `GET` | api.vercel.com | `/v10/projects/{}/env` | Namen der Umgebungsvariablen (`decrypt=false`, nie Werte) | - |
 | `GET` | api.vercel.com | `/v6/deployments` | Deployments und Verlauf | - |
 | `GET` | api.vercel.com | `/v13/deployments/{}` | Zustand eines Deployments | - |
@@ -65,7 +66,7 @@ nur nach einem Tipp und Face ID (oder dem Gerätecode); `ios/Tests/check-securit
 | `GET` | api.github.com | `/repos/{}/compare/{}...{}` | die Commits, die seit dem Live-Stand warten | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/pulls` | der Pull Request eines Commits | - |
 | `GET` | api.github.com | `/repos/{}/pulls` | offene Pull Requests des Branches | - |
-| `GET` | api.github.com | `/repos/{}/contents/{}` | die deploy-center.json des Repos: Teamregeln, vor einem Deploy geprüft, Runbook-, Monitoring- und Vorfall-Links, Schweregrade | - |
+| `GET` | api.github.com | `/repos/{}/contents/{}` | die deploy-center.json des Repos (im Ordner des Projekts, sonst in der Wurzel): Teamregeln, vor einem Deploy geprüft, Runbook-, Monitoring- und Vorfall-Links, Schweregrade | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/check-runs` | CI-Checks | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/status` | Commit-Status | - |
 | `GET` | api.github.com | `/repos/{}/pulls/{}/reviews` | die Reviews der Pull Requests des Commits, vor einem Produktions-Deploy (Freigaben, verlangte Änderungen) | - |
@@ -149,7 +150,7 @@ Ersparnis, Hygiene-Punktzahl) und eine `widgetPolicy` (Namen, Commits oder Koste
 überspringen beide Blöcke; eine Datei der Version 1 liest sich als `team == nil`. Die Datei bleibt unter 64 KB:
 gekappt werden Projekte, der Teamblock bleibt.
 
-- Das iPhone ruft die Teamdatei selbst ab (`deploy-center.json` im Wurzelordner des Repos); das ist der Hauptweg. Das Kopplungs-Item im
+- Das iPhone ruft die Teamdatei selbst ab (`deploy-center.json` im Ordner des Projekts, sonst im Wurzelordner des Repos); das ist der Hauptweg. Das Kopplungs-Item im
   Schlüsselbund trägt nur Schlüssel, nie Teamdaten, und für den Snapshot gibt es keinen iCloud-Container; der
   Teamblock des Macs ist nur eine Ergänzung.
 - Ein Teamblock, der älter als eine Stunde ist, wird nicht verwendet. Ohne frische Quelle lehnt die App ab (fail
