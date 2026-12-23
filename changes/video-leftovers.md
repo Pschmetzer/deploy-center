@@ -1,0 +1,1 @@
+- Video editor: a screen recording that ends after its window was closed is kept as an unsaved change, or goes to the window when it is open again. Looking at a source or a comparison opens the file once only.

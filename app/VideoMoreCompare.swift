@@ -54,7 +54,7 @@ private struct CompareView: View {
 
     init(p: VideoProject, url: URL) {
         self.p = p; self.url = url
-        let player = AVPlayer(url: url)
+        let player = AVPlayer()   // made again with every redraw: the file only comes in onAppear
         player.isMuted = true   // two sounds at once tell nothing
         _player = State(initialValue: player); _clock = StateObject(wrappedValue: PlayClock(player))
     }
@@ -65,7 +65,7 @@ private struct CompareView: View {
                 Text(L("Rendered (muted): ", "Gerendert (stumm): ") + Demo.mask(url.lastPathComponent)).font(.caption).lineLimit(1)
                     .padding(4).background(.black.opacity(0.6)).foregroundStyle(.white)
             }
-            .onAppear { follow(p.clock.now) }
+            .onAppear { player.replaceCurrentItem(with: AVPlayerItem(url: url)); follow(p.clock.now) }
             .onReceive(p.clock.$now) { follow($0) }
             .onReceive(p.player.publisher(for: \.rate).receive(on: RunLoop.main)) { _ in follow(p.clock.now) }
             .onDisappear { player.pause() }

@@ -55,6 +55,10 @@ enum RecordMath {
         picker.add(self); picker.isActive = true
         picker.present()
     }
+    /// The cut's window was opened again: the file goes to what it shows now.
+    func hand(to cut: URL, _ done: @escaping (URL) -> Void) {
+        if busy, owner == cut { self.done = done }
+    }
     private func closePicker() {
         SCContentSharingPicker.shared.remove(self)
         SCContentSharingPicker.shared.isActive = false
@@ -174,12 +178,14 @@ struct VideoRecordButton: View {
             }
         }
         .sheet(item: Binding(get: { recorder.owner == p.url ? recorder.framing : nil }, set: { if $0 == nil, recorder.framing != nil { recorder.cancel() } })) { AreaSheet(framing: $0) }
+        .onAppear { recorder.hand(to: p.url, add) }
         .onChange(of: recorder.error) { if recorder.owner == p.url, !recorder.error.isEmpty { p.note = recorder.error } }
     }
 
     private func start(area: Bool) {
-        recorder.start(area: area, for: p.url) { file in Task { await p.addRecording(file, at: p.playhead) } }
+        recorder.start(area: area, for: p.url, done: add)
     }
+    private func add(_ file: URL) { Task { await p.addRecording(file, at: p.playhead) } }
 }
 
 /// The picked screen: drag over the part to record.
