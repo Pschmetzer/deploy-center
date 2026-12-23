@@ -1193,7 +1193,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - lib/prscheck.sh — Der Prüf-Klon borgt Objekte vom Scan-Klon; räumt dessen gc Objekte weg, ist er kaputt, geprüft wird nur die Existenz des Ordners (Verdacht)
 - lib/prs.sh — files(first:100) für bis zu 100 PRs je Seite macht die GraphQL-Antwort schwer und timeoutanfällig (Verdacht)
 - lib/prs.sh — Jedes "prs --json" startet zusätzlich "claude auth status" (bis 10 s)
-- deploys — Scheitert der Vergleich, zeigt details commits:[] und 0 Dateien wie "nichts Neues"; diff, notes und ai bauen darauf
 - deploys — Von einem gescheiterten Provider-Lesen bleibt nur die letzte stderr-Zeile
 - deploys — repos.json-Grundgerüst wird mit ">" angelegt
 - deploys — autofix_run entfernt die Sperre selbst und der Trap entfernt sie erneut, das kann die Sperre eines neuen Laufs treffen
@@ -1206,7 +1205,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - lib/preview.sh — "rules check" endet bei teilweise gelesenen Plattformen mit Fehlercode (lib/rules.sh), pipefail ersetzt das gültige JSON durch [], die hold-Regel …
 - lib/preview.sh — Für die Vorschau eines Projekts liest "rules check" alle Plattformen und Projekte, bei autoship je Projekt erneut
 - lib/desktopsessions.sh — archive-queue.json baut den Pfad aus DEPLOYS_CONFIG statt aus CONFIG_DIR wie die übrigen (heute gleicher Ordner, deploys)
-- lib/desktopsessions.sh — Kaputte wake-state.json wird durch nur einen Eintrag ersetzt, andere Sessions werden erneut geweckt
 - lib/desktopsessions.sh — "claude agents" und "claude auth status" laufen nacheinander (je bis 10 s)
 - lib/desktopsessions.sh — Je Session-Datei mehrere jq- und Alive-Aufrufe
 - lib/localsessions.sh — Ein jq je Session-Datei
@@ -1239,7 +1237,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - lib/x-merges.sh, app/Shipped.swift — „heute“ ist der UTC-Tag (IDEEN-37); dokumentiert so, der Cache ist nach UTC-Datum geschlüsselt
 - lib/x-slowbuilds.sh — Sekundenbruchteile in `.at` und künftige Einträge; heutige Schreiber erzeugen keine.
 - lib/x-merges.sh — „heute“ ist der UTC-Tag; lokale Tage brauchen Suchbereiche mit Zone und einen neuen Cache-Schlüssel.
-- deploys — ein Start über `deploys <p> deploy <name>` ohne `--force` (so startet Raycast) schreibt keine Journalzeile.
 - deploys, lib/verify.sh — einige falsche Aufrufe enden mit 1 statt 2 (`journal export --since`, `ci shop`, `status --watch --json`, `autofix --again`); `--force` ohne …
 - CLI-Tarball und Homebrew-Formel liefern `lib/` nicht mit. [Rest offen: ohne lib/ fehlt noch]
 - Fünf Kopien desselben HTTP-Clients. `render_call`, `netlify_call`, `cf_call`, `coolify_call` und `digitalocean_call` wiederholen Retry, Timeout, `-K -` und … [Rest offen]

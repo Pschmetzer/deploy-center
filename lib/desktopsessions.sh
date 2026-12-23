@@ -634,7 +634,8 @@ dsess_archive() {
 # --- Waking stopped sessions -------------------------------------------------------------------------------------------
 # A stopped session (usage limit, API error, a turn cut off; never one the person stopped) gets one "weiter" through
 # the session control inbox (`deploys control send`, lib/x-control.sh), which the deploy-center plugin hands to the
-# session at its next hook. Nothing of the Claude app is written. Due: a usage limit once its reset time has passed
+# session at its next hook. A stopped session runs no hook: the words do not start it, so nothing is counted as woken.
+# Nothing of the Claude app is written. Due: a usage limit once its reset time has passed
 # (from the "resets 3pm (Area/City)" note; without one, 5 hours after the stop), an API error or a cut-off turn after
 # wakeAfterMin minutes (30, desktop-sessions.json). Each stop point (stopKey) is woken once (wake-state.json). The
 # switch is a launchd job (app.deploycenter.wake, every 10 minutes: `desktop-sessions wake run --yes`), off until on.
@@ -697,17 +698,34 @@ dsess_wake_due() {
 # The words handed to a woken session: plain text, read by Claude at its next step.
 DSESS_WAKE_TEXT="weiter: continue the task where you stopped (Deploy Center: the usage limit has reset or the error is some time ago). If the task is finished, say so in one line and stop."
 
+# dsess_wake_damaged <snapshot> <yes>: who was woken before is unknown, so this run wakes nobody. With --yes the file
+# is set aside and every session stopped now counts as woken (else the next run would wake them again).
+dsess_wake_damaged() {
+  echo "$DSESS_WAKE_STATE cannot be read: nobody is woken in this run." >&2
+  if [ "$2" = 1 ]; then
+    jq -c '[.accounts[].sessions[] | select(.state == "stopped" and (.stopKey // "") != "") | {(.id): .stopKey}] | add // {}' <<<"$1" > "$DSESS_WAKE_STATE.tmp.$$" \
+      && mv "$DSESS_WAKE_STATE" "$DSESS_WAKE_STATE.damaged.$(dsess_now)" && mv "$DSESS_WAKE_STATE.tmp.$$" "$DSESS_WAKE_STATE" || return 1
+    echo "Kept as $DSESS_WAKE_STATE.damaged.*; the sessions stopped now count as already woken, later stops are woken again." >&2
+    [ "${json:-0}" != 1 ] || echo '{"woken":0,"queued":0,"due":[],"later":[]}'
+  else
+    [ "${json:-0}" != 1 ] || echo '[]'
+  fi
+}
+
 dsess_wake_run() {
   local yes=0 snap list n line id key cli sent=0
   while [ $# -gt 0 ]; do case "$1" in --yes) yes=1 ;; *) echo "Usage: deploys desktop-sessions wake run [--yes] [--json]" >&2; return 2 ;; esac; shift; done
   snap="$(dsess_snapshot)" || return 1
+  if [ -s "$DSESS_WAKE_STATE" ] && ! jq -e 'type == "object"' "$DSESS_WAKE_STATE" >/dev/null 2>&1; then
+    dsess_wake_damaged "$snap" "$yes"; return
+  fi
   list="$(dsess_wake_due "$snap")"
   if [ "$yes" != 1 ]; then
     if [ "${json:-0}" = 1 ]; then echo "$list"; return 0; fi
     n="$(jq length <<<"$list")"
     [ "$n" -gt 0 ] || { echo "No stopped session to wake."; return 0; }
     jq -r '.[] | "  \(if .due then "due now" else "at \(.dueAt | strflocaltime("%H:%M"))" end)  \(if .title == "" then .folder else .title end) — \(.account) — \(.reason)"' <<<"$list"
-    echo "Would wake $(jq '[.[] | select(.due)] | length' <<<"$list") now. Add --yes (the job does). A session you stopped yourself is never woken."
+    echo "Would leave \"weiter\" for $(jq '[.[] | select(.due)] | length' <<<"$list") now. Add --yes (the job does). It is read at the session's next step only: a stopped session does not start by itself. A session you stopped yourself gets none."
     return 0
   fi
   if ! declare -F control_send >/dev/null; then
@@ -722,17 +740,13 @@ dsess_wake_run() {
     ( control_send "$cli" note "$DSESS_WAKE_TEXT" ) || { echo "Could not hand the message to $id." >&2; continue; }
     sent=$((sent + 1))
     mkdir -p "$(dirname "$DSESS_WAKE_STATE")"
-    # A damaged file is set aside, not written over with this one session.
-    if [ -s "$DSESS_WAKE_STATE" ] && ! jq -e 'type == "object"' "$DSESS_WAKE_STATE" >/dev/null 2>&1; then
-      mv "$DSESS_WAKE_STATE" "$DSESS_WAKE_STATE.damaged.$(dsess_now)" && echo "$DSESS_WAKE_STATE was damaged; kept as $DSESS_WAKE_STATE.damaged.*" >&2
-    fi
     { [ -s "$DSESS_WAKE_STATE" ] && cat "$DSESS_WAKE_STATE" || echo '{}'; } \
       | jq -c --arg i "$id" --arg k "$key" '.[$i] = $k' > "$DSESS_WAKE_STATE.tmp.$$"
     mv "$DSESS_WAKE_STATE.tmp.$$" "$DSESS_WAKE_STATE"
-    declare -F journal_add >/dev/null && journal_add cli desktop-sessions live "Woke stopped session $id" 2>/dev/null || true
+    declare -F journal_add >/dev/null && journal_add cli desktop-sessions other "Left \"weiter\" for stopped session $id (not started: it reads it at its next step)" 2>/dev/null || true
   done < <(jq -r '.[] | select(.due) | [.id, .stopKey, .cli] | @tsv' <<<"$list")
-  if [ "${json:-0}" = 1 ]; then jq -c --argjson n "$sent" '{woken: $n, due: map(select(.due)), later: map(select(.due | not))}' <<<"$list"
-  else echo "Woke $sent (\"weiter\" handed over at the session's next step)."; fi
+  if [ "${json:-0}" = 1 ]; then jq -c --argjson n "$sent" '{woken: 0, queued: $n, due: map(select(.due)), later: map(select(.due | not))}' <<<"$list"
+  else echo "Left \"weiter\" for $sent. No session was started: it is read at a session's next step, so send a stopped one a message yourself."; fi
 }
 
 dsess_wake() {
@@ -743,10 +757,10 @@ dsess_wake() {
       declare -F job_on >/dev/null || { echo "Run it through deploys: deploys desktop-sessions wake on" >&2; return 2; }
       require_write "desktop-sessions wake"
       job_on "$DSESS_WAKE_LABEL" 600 DeployCenter-wake desktop-sessions wake run --yes
-      echo "Stopped sessions are woken every 10 minutes once their limit reset or the wait is over (wakeAfterMin: $(dsess_conf | jq -r .wakeAfterMin) min)." ;;
+      echo "\"weiter\" is left for stopped sessions every 10 minutes once their limit reset or the wait is over; it does not start them, they read it at their next step (wakeAfterMin: $(dsess_conf | jq -r .wakeAfterMin) min)." ;;
     off)
       declare -F job_off >/dev/null || { echo "Run it through deploys: deploys desktop-sessions wake off" >&2; return 2; }
-      job_off "$DSESS_WAKE_LABEL"; echo "Stopped sessions are no longer woken." ;;
+      job_off "$DSESS_WAKE_LABEL"; echo "No more \"weiter\" is left for stopped sessions." ;;
     status)
       local on=false p="${DEPLOYS_LAUNCH_DIR:-$HOME/Library/LaunchAgents}/$DSESS_WAKE_LABEL.plist"
       [ -f "$p" ] && { ! command -v launchctl >/dev/null 2>&1 || launchctl print "gui/$(id -u)/$DSESS_WAKE_LABEL" >/dev/null 2>&1; } && on=true

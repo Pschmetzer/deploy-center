@@ -29,6 +29,17 @@ d() { DEPLOYS_DIR="$tmp/fz" env -u DEPLOYS_LIB bash "$tmp/fz/deploys" "$@"; }
 expect "fake deploy shop --yes: started, --yes not passed on" "$(d fake deploy shop --yes 2>&1)" '{"started":true}'
 expect "fake rollback shop --yes: --yes is no target id" "$(d fake rollback shop --yes 2>&1)" "to []"
 expect "fake rollback shop abc123 --yes: the id stays" "$(d fake rollback shop abc123 --yes 2>&1)" "to [abc123]"
+# Every start writes one journal line, also `<p> deploy` without --force, in the provider's own wording too.
+lines() { grep -c "$1" "$DEPLOYS_JOURNAL" 2>/dev/null; rm -f "$DEPLOYS_JOURNAL"; }
+rm -f "$DEPLOYS_JOURNAL"
+d fake deploy shop >/dev/null 2>&1; expect "fake deploy shop: one journal line" "$(lines 'Started from the terminal')" 1
+d fake deploy-json shop >/dev/null 2>&1; expect "fake deploy-json shop: still one" "$(lines 'Started from the terminal')" 1
+echo 'fake_cli_deploy() { echo "own words"; [ "${2:-}" = "" ] || exit 3; }' >> "$tmp/fz/providers/fake.sh"
+expect "fake deploy in its own wording: printed as before" "$(d fake deploy shop 2>&1)" "own words"
+expect "… and one journal line" "$(lines 'Started from the terminal')" 1
+expect "… a failed start keeps its exit code" "$(d fake deploy shop --boom >/dev/null 2>&1; echo $?)" 3
+expect "… and is journaled as failed" "$(lines '"result":"failed"')" 1
+
 out="$(d deploy shop --yes --dry-run 2>&1)"; rc=$?
 expect "deploy shop --yes --dry-run: --yes is known" "$rc:$(printf '%s' "$out" | grep -c 'Unknown option')" "0:0"
 

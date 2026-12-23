@@ -663,8 +663,8 @@ deploys desktop-sessions [--json]       # the desktop app's Code sessions per ac
 deploys desktop-sessions today [--json]   # the desktop sessions that finished today (archived ones too): time, title, project, the app's one-line summary, PRs; the "Done today" bar in the main window (LOCAL-SESSIONS.md)
 deploys desktop-sessions close [--idle-hours N] [--yes]   # ends the process of finished sessions idle for N hours (default 4); without --yes it only lists them; archives nothing (LOCAL-SESSIONS.md)
 deploys desktop-sessions nudge on|off   # the switch for keeping idle sessions going, in nudge.json (LOCAL-SESSIONS.md)
-deploys desktop-sessions wake on|off|status   # every 10 minutes (launchd; off by default): stopped sessions (limit, API error, cut off; never one you stopped) get one "weiter" through the session control inbox once the limit reset or wakeAfterMin (30) passed (LOCAL-SESSIONS.md)
-deploys desktop-sessions wake run [--yes] [--json]   # what would be woken now and when; --yes hands it over (what the job runs)
+deploys desktop-sessions wake on|off|status   # every 10 minutes (launchd; off by default): one "weiter" in the session control inbox of stopped sessions (limit, API error, cut off; never one you stopped) once the limit reset or wakeAfterMin (30) passed; it does not start them (LOCAL-SESSIONS.md)
+deploys desktop-sessions wake run [--yes] [--json]   # which sessions are due now and when; --yes leaves the "weiter" (what the job runs)
 deploys desktop-sessions warn on|off|status   # one notification per Claude account whose auto-archive after a PR merge is off; again only after it was on in between (off by default; LOCAL-SESSIONS.md)
 deploys local-sessions set max-local 30 | bundle-to 3 | burst-min 10 | idle-min 60   # yellow count, what counts as started together, idle
 deploys ai explain|notes|ship my-project   # ask Claude with your own key, see CLAUDE-IN-APP.md
