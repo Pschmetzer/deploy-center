@@ -245,6 +245,7 @@ not see an organization leaves its pull requests empty; the app names the organi
 ## Policy and security
 
 The rules a deploy goes through, in one place: the device (passcode), your organization's device management, your role,
+the freeze set on the Mac (`deploys freeze`, as of the last feed from the Mac; rollbacks stay free),
 the team file (`deploy-center.json`: freeze, window, approvals, and the further rules of [the team page](TEAM.md#more-rules)),
 then the ticket. A project of a private repository needs a GitHub token that can read it: without one the phone cannot
 tell whether a team file exists, and a deploy is locked. A refused button stays visible with a lock and the reason, in words, not codes; codes are in the

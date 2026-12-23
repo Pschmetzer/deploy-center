@@ -113,6 +113,7 @@ func runUI74DetailChecks() {
     check(FailureHint.hint(for: "ReferenceError: window is not defined")?.en.contains("browser") == true && FailureHint.hint(for: "ReferenceError: window is not defined")?.action == nil
           && FailureHint.hint(for: "ReferenceError: foo is not defined") == nil && FailureHint.hint(for: "ReferenceError: API_URL is not defined")?.action == .envNames
           && FailureHint.hint(for: "Error: process.env.apiUrl is not defined")?.action == .envNames, "hint: only a setting's name points at the settings")
+    check(FailureHint.hint(for: "Error: `API_URL` is not defined")?.action == .envNames, "hint: a setting's name in backticks")
     check(FailureHint.hint(for: "ERR_PNPM_OUTDATED_LOCKFILE Cannot install with \"frozen-lockfile\"")?.en.contains("lockfile") == true
           && FailureHint.hint(for: "npm ci can only install packages when your package.json and package-lock.json are in sync")?.en.contains("lockfile") == true, "hint: lockfile")
     check(FailureHint.hint(for: "==> Timed out waiting for the health check")?.en.contains("health check") == true && FailureHint.hint(for: "Health check passed") == nil, "hint: health check")

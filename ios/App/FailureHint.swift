@@ -100,7 +100,7 @@ enum FailureHint {
 
     /// "API_URL is not defined" or "process.env.x is not defined" is a missing setting; any other ReferenceError is not.
     static func undefinedSetting(_ text: String) -> Bool {
-        text.range(of: #"(\b[A-Z][A-Z0-9]*_[A-Z0-9_]+|process\.env\S*)['"’”]? is not defined"#, options: .regularExpression) != nil
+        text.range(of: #"(\b[A-Z][A-Z0-9]*_[A-Z0-9_]+|process\.env\S*)['"’”`]? is not defined"#, options: .regularExpression) != nil
     }
 
     /// The step a cause points to, by the cause's first phrase.
