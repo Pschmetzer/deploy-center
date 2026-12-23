@@ -116,5 +116,7 @@ x_site_check_main() {
   rm -rf "$t"; trap_pop
   out="$(site_check_from "$d" "$s" "$h" "$r" "$m" "$c" "$k" "$z" "$g" "$v" "$n" "$x" "$i" "$p" "$a")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; else site_check_print "$out"; fi
-  [ "$zero" = 1 ] || [ "$(jq .problems <<<"$out")" = 0 ] || return 1
+  [ "$zero" = 1 ] && return 0
+  [ "$(jq .problems <<<"$out")" = 0 ] || return 1
+  [ "$(jq '.failed | length' <<<"$out")" = 0 ] || return 3
 }
