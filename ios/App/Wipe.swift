@@ -14,7 +14,7 @@ enum Wipe {
     /// Keychain names of the first app's keys and the admin PIN; accounts add "<provider>.<id>" (Accounts.keyName).
     static let legacyKeys = ["vercel", "vercelTeam", "render", "github", "adminPin"]
     /// Files in Application Support and Caches, and the snapshot in the App Group.
-    static let files = ["last-projects.json", "failed-logs.json", DeploySnapshot.fileName]
+    static let files = ["last-projects.json", "failed-logs.json", DeploySnapshot.fileName, ApprovalCount.fileName]
 
     struct Plan: Equatable {
         var keychain: [String]

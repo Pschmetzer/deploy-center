@@ -152,6 +152,8 @@ final class PhoneStore: ObservableObject {
     func alerts(of p: PhoneProject) -> SupplyChain.Alerts? { p.repo.flatMap { alertsByRepo[$0]?.counts } }
     /// Whether approvals are missing, by project key and commit, for the badge (PhoneStoreGate.approvalsOpen).
     var approvalsSeen: [String: (open: Bool, at: Date)] = [:]
+    /// The page "Waiting for your approval" (ApprovalInboxView.swift).
+    @Published var inbox = ApprovalInboxState()
 
     var hasAccount: Bool { token(.vercel) != nil || token(.render) != nil }
     /// A key typed (or scanned) on this phone wins; otherwise the one from the Mac.
@@ -180,7 +182,7 @@ final class PhoneStore: ObservableObject {
         let ok = Keychain.set(k.rawValue, value)
         if ok { KeyHealth.saved(k.rawValue) }
         // A limit belongs to the token that hit it: a new GitHub token is tried at once.
-        if k == .github { RateGate.clear(); alertsByRepo = [:]; approvalsSeen = [:] }
+        if k == .github { RateGate.clear(); alertsByRepo = [:]; approvalsSeen = [:]; inbox = .init(); ApprovalCount.write(nil) }
         ownCache[k] = nil; failedReadAt[k] = nil
         return ok
     }
@@ -321,13 +323,13 @@ final class PhoneStore: ObservableObject {
         teamCache = nil
         ETags.shared.removeAll()
         HistoryCache.clear(); LogCache.clear(); RenderDeps.shared.removeAll(); RateGate.clear(); NetLog.shared.removeAll()
-        projects = []; errors = []; stale = []; loadedAt = nil; keyRefused = false; alertsByRepo = [:]; approvalsSeen = [:]
+        projects = []; errors = []; stale = []; loadedAt = nil; keyRefused = false; alertsByRepo = [:]; approvalsSeen = [:]; inbox = .init(); ApprovalCount.write(nil)
         wipeSerial += 1
         try? FileManager.default.removeItem(at: Background.lastURL)
         if let url = DeploySnapshot.groupURL { try? FileManager.default.removeItem(at: url) }
         let d = UserDefaults.standard
         for k in [Background.providerTimesKey, Background.lastRunKey, RateGate.key, FollowedRuns.defaultsKey, "widgetReloadAt", Notes.mutedKey, "usedQRCodes", NoteChoice.mutedKey, Snooze.defaultsKey, Pins.defaultsKey, ProjectNotes.defaultsKey, SinceVisit.defaultsKey, QueueAlarm.notedKey, RefreshPlan.changedKey, FocusNotes.key, NoteInbox.defaultsKey, StaleWaiting.notedKey, CauseMemo.key, FailureReminder.notedKey, FeedNotes.notedKey, IncidentStore.key, IncidentStore.remindedKey, OnCallMode.untilKey, Tenants.labelsKey, Tenants.sensitiveKey,
-                  EnvNameCache.key, WeeklyReport.profileHistoryKey, HealthTrend.defaultsKey, HealthCardRules.seenKey, KeyReminder.key] { d.removeObject(forKey: k) }
+                  EnvNameCache.key, Self.approvalsOnlyMineKey, Self.approvalsMyClientsKey, WeeklyReport.profileHistoryKey, HealthTrend.defaultsKey, HealthCardRules.seenKey, KeyReminder.key] { d.removeObject(forKey: k) }
         WidgetCenter.shared.reloadAllTimelines()
         QuickActions.update([]); Spotlight.index([], demo: demo)
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()

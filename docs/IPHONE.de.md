@@ -100,6 +100,11 @@ lässt Prod-Fehler durch Stummschaltung, Ruhezeiten und Fokus. Siehe [Team-Modus
   für das Kontrollzentrum, den Sperrbildschirm und die Aktionstaste: was wartet, „Fehlgeschlagene Deploys“, „Projektstand“
   für ein Projekt deiner Wahl und „Jetzt aktualisieren“. Widgets halten keine Schlüssel. Ein wartendes Projekt im Widget hat einen Deploy-Knopf, der nur
   die Frage der App dazu öffnet; der Deploy startet nach einem Tipp dort und Face ID.
+- **Freigaben.** Der Siegel-Knopf über der Liste zeigt die offenen Pull Requests deiner Projekte, die dich anfragen,
+  persönlich oder über ein GitHub-Team (für Teams braucht das Token `read:org`), jeweils mit Änderungsklasse (Notfall,
+  normal oder Standard, aus Titel und Dateien). „Nur meine Kunden und Teams“ lässt Team-Anfragen und die gewählten Kunden
+  übrig. Ein Tipp öffnet den Pull Request auf GitHub; in der App wird nichts freigegeben. Das kleine Widget „Freigaben“
+  zeigt ihre Zahl.
 - **Siri und Kurzbefehle.** „Was wartet in Deploy Center“, „Fehlgeschlagene Deploys in Deploy Center“ und „Heute live in
   Deploy Center“ antworten aus dem zuletzt gespeicherten Stand, mit seinem Alter. Deployen per Sprache gibt es nicht.
 - **Ideen für Kurzbefehle.** In der Kurzbefehle-App heißen die Aktionen von Deploy Center „Was auf einen Deploy wartet“,

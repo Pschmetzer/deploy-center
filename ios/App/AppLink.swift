@@ -13,6 +13,8 @@ enum AppLink: Equatable {
     /// The settings, at the top or at one of `SettingsPart.all`.
     case settings(String?)
     case insights, history, recent, reload
+    /// The list "Waiting for your approval" (the Approvals widget).
+    case approvals
     /// The deploy question of a project; nil when the link names none.
     case deploy(String?)
     /// The list with this search (`ListQuery`), e.g. "is:failed".
@@ -47,6 +49,7 @@ enum AppLink: Equatable {
         case "insights": return .insights
         case "history", "inbox": return .history
         case "recent": return .recent
+        case "approvals": return .approvals
         case "reload": return .reload
         case "deploy": return .deploy(value("key"))
         case "search": return .search(value("q") ?? "")
@@ -103,7 +106,7 @@ enum UndoWords {
 
 /// The page a note without a project, a quick action or the "Open Settings" button of a note leads to (IDEEN-74 ui 1583, 1584, 1593).
 enum AppPage {
-    static let keys = "keys", insights = "insights", history = "history", recent = "recent"
+    static let keys = "keys", insights = "insights", history = "history", recent = "recent", approvals = "approvals"
     /// The id of the note "a key was refused".
     static let keyNote = "key-refused"
     /// A tapped note about no project: its id says where it goes on.

@@ -61,6 +61,8 @@ after a tap and Face ID (or the device code); `ios/Tests/check-security.py` chec
 | `PATCH` | api.render.com | `/services/{}` | turn auto-deploy off or on | tap and Face ID |
 | `GET` | api.github.com | `/user` | who the token belongs to | - |
 | `GET` | api.github.com | `/rate_limit` | how much of the hourly limit is left | - |
+| `GET` | api.github.com | `/user/teams` | your teams, for the approvals list | - |
+| `GET` | api.github.com | `/repos/{}/pulls/{}/files` | the files of a pull request waiting for you, for its change class | - |
 | `GET` | api.github.com | `/user/orgs` | the organizations the token sees, to name the one a repository needs | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}` | the newest commit of the branch | - |
 | `GET` | api.github.com | `/repos/{}/compare/{}...{}` | the commits waiting since the live one | - |
@@ -108,6 +110,8 @@ How the app talks to them:
 | Last project list for a start without network | `last-projects.json` (Application Support) | until first unlock, left out of backups | replaced at each refresh; "Remove all keys" |
 | Last failed build log of up to 8 projects, masked | `failed-logs.json` (Application Support) | until first unlock, left out of backups | oldest dropped; "Remove all keys" |
 | Widget snapshot | `snapshot.json` (App Group) | until first unlock, left out of backups | replaced at each refresh |
+| Number of pull requests waiting for your approval, and when it was read (no names) | `approvals.json` (App Group) | until first unlock | replaced at the next read; without a GitHub token; "Remove all keys" |
+| Approvals list: the filter "only mine" and the clients you picked | `approvalsOnlyMine`, `approvalsMyClients` | app preferences | by you; "Remove all keys" |
 | Deploy history (metadata, no log text), up to 40 projects | `historyCache.v1` | app preferences | oldest dropped; after 30 days (7/30/90 in Settings, MDM retentionDays); "Remove all keys" |
 | Names of environment variables per project (never a value), for offline | `envNameCache.v1` | app preferences | replaced at the next read; "Remove all keys" |
 | Profile points per project and month (numbers only), up to 24 months | `profileHistory` | app preferences | oldest months dropped; "Remove all keys" |
@@ -138,8 +142,8 @@ UserDefaults file. iOS protects it with the app's default Data Protection class
 (readable after the first unlock since the phone started). `scripts/check-device-data.py` checks that every key and file
 the code uses is a row of this table.
 
-What the App Group holds: only `snapshot.json` (project names, states, the next steps of a few builds) and the widgets'
-filter. Widgets and Live Activities read it; they have no keys and make no requests.
+What the App Group holds: only `snapshot.json` (project names, states, the next steps of a few builds), `approvals.json`
+(a number and its time) and the widgets' filter. Widgets and Live Activities read it; they have no keys and make no requests.
 
 ### Backups and a new iPhone
 
