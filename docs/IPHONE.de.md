@@ -85,6 +85,11 @@ lässt Prod-Fehler durch Stummschaltung, Ruhezeiten und Fokus. Siehe [Team-Modus
   Fehler kommt mit Ton; die Nachricht, dass etwas wartet oder live ging, kommt leise, ohne Ton und ohne den Bildschirm
   einzuschalten. Die Einstellungen zeigen auch, wann iOS die Prüfung im Hintergrund zuletzt laufen ließ, denn wie oft,
   entscheidet iOS.
+  Die Mitteilung zu einem fehlgeschlagenen Build hat auch „Erneut mit Face ID deployen“. Würde eine Regel diesen Deploy
+  ablehnen (Rolle, Organisation, `deploy-center.json`, Freigaben), fehlt die Aktion und die Mitteilung sagt warum;
+  dasselbe wird noch einmal geprüft, bevor die Frage aufgeht. „Kennzeichen am App-Symbol“ zählt wartende Pull Requests,
+  fehlgeschlagene Projekte oder offene Freigaben (wartende Projekte, denen noch Freigaben fehlen, höchstens alle
+  15 Minuten gelesen), oder nichts.
 - **Widgets.** „Deploy Center“ (was wartet), „Deploy Center, gefiltert“ (eine Plattform oder nur fehlgeschlagene Deploys), „Fehlgeschlagene Deploys“, „Offene Ausfälle“ und „Mac“ (wie ausgelastet der verbundene Mac ist) auf dem Home-Bildschirm; ab iOS 18 Steuerelemente
   für das Kontrollzentrum, den Sperrbildschirm und die Aktionstaste: was wartet, „Fehlgeschlagene Deploys“, „Projektstand“
   für ein Projekt deiner Wahl und „Jetzt aktualisieren“. Widgets halten keine Schlüssel. Ein wartendes Projekt im Widget hat einen Deploy-Knopf, der nur

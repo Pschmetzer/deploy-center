@@ -214,9 +214,9 @@ extension SettingsView {
     // MARK: Notifications
 
     var badgeBinding: Binding<SettingsLogic.Badge> {
-        Binding(get: { SettingsLogic.badge(failed: badgeFailed, off: badgeOff) }, set: { b in
+        Binding(get: { SettingsLogic.badge(failed: badgeFailed, off: badgeOff, approvals: badgeApprovals) }, set: { b in
             badgeOff = b == .none
-            if b != .none { badgeFailed = b == .failed }
+            if b != .none { badgeFailed = b == .failed; badgeApprovals = b == .approvals }
             Task { await store.updateBadge() }
             AccessibilityNotification.Announcement(L("Badge: ", "Kennzeichen: ") + badgeTitle(b)).post()    // IDEEN-74 ui 1223
         })
@@ -225,6 +225,7 @@ extension SettingsView {
         switch b {
         case .waiting: L("Waiting PRs", "Wartende PRs")
         case .failed: L("Failed projects", "Fehlgeschlagene Projekte")
+        case .approvals: L("Open approvals", "Offene Freigaben")
         case .none: L("None", "Kein Kennzeichen")
         }
     }

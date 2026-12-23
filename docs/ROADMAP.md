@@ -2303,7 +2303,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Mac schreibt Hygiene-Punktzahl (1036).
 - Kopplungs-Item (LinkedKeys) trägt keine Teamdaten (nur Schlüssel); Teamdaten über Snapshot-Datei in iCloud? ⏭ braucht iCloud-Container; erst über App Group lokal …
 - Mac-App zeigt importierte iPhone-Audit-Einträge in der Team-Journal-Ansicht. (`app/`)
-- (Netzabruf im Client, nur mit Xcode testbar; Zählung `SupplyChain.count` liegt bereit) Dependabot-/Security-Alerts je Repo zählen … (`ClientGitHub.swift`)
+- (Netzabruf im Client, nur mit Xcode testbar; Zählung `SupplyChain.count` liegt bereit) Dependabot-/Security-Alerts je Repo zählen … (`ClientGitHub.swift`) Status: PR (schon vorher vorhanden: `GitHub.alerts`, mit `is:vulnerable` gebaut) [dc-task:4269992077]
 - (`deploys vulns` fragt GitHub schon nach Schwere gefiltert; gleiche Wörter wie `SupplyChain.count`) CLI `deploys vulns` (vorhanden) – gleiche Zählung, Fixture teilen. Status: PR (`ios/Tests/fixtures/vulns/cases.json`, geprüft von `tests/x/vulns.sh` und `SupplyChain.count`) [dc-task:3839973845]
 - (Netzabruf im Client, nur mit Xcode testbar; Feld `Alerts.secrets` liegt bereit) Secret-Scanning-Alerts zählen (`/secret-scanning/alerts`) – nur Zahl, nie Inhalt. (`ClientGitHub.swift`) Status: PR (gezählt in `GitHub.alerts`; ein offenes Geheimnis zählt für `is:vulnerable`) [dc-task:3745168366]
 - (Netzabruf im Client, nur mit Xcode testbar; Feld `Alerts.code` liegt bereit) Code-Scanning-Alerts zählen. (`ClientGitHub.swift`) Status: PR (gezählt in `GitHub.alerts`; die Anzeige ist die Sicherheits-Zeile im Detail) [dc-task:0351817388]
@@ -2324,7 +2324,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Teamzeit vs.
 - (Spoken.swift nur mit Xcode testbar; Gründe als Text in `TeamPolicy.Refusal`) Policy-Gründe in Siri gesprochen („Freeze bis Montag“).
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Policy-Gründe in Kurzbefehl-Fehlern. (`Intents.swift`)
-- (NotePlan nur mit Xcode testbar; Prüfung `TeamDaily.action` liegt bereit) Policy-Grund in Mitteilungsaktion „Erneut deployen“ (vor dem Öffnen prüfen, Aktion ausblenden). (`NotePlan.swift`)
+- (NotePlan nur mit Xcode testbar; Prüfung `TeamDaily.action` liegt bereit) Policy-Grund in Mitteilungsaktion „Erneut deployen“ (vor dem Öffnen prüfen, Aktion ausblenden). (`NotePlan.swift`) Status: PR (ohne „Erneut deployen“, wenn das Deploy-Tor ablehnt; vor der Frage erneut geprüft, auch der Commit mit `TeamDaily.action`) [dc-task:2494866765]
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Gesperrte Knöpfe nicht verstecken, sondern mit Schloss und Grund (Transparenz), außer Rolle viewer.
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Grund-Text maximal 2 Zeilen, Details auf Tipp.
 - (ein Fake-GitHub-Client braucht die Netz-Schicht (Xcode)) Fake-GitHub für Reviews, Events, Teams, Contents in Tests. (`ios/Tests`)
@@ -2363,7 +2363,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Sortierung `TeamDaily.sorted`) Freigabe-Liste sortiert nach Alter und Risiko. (`ApprovalsView`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Liste zeigt Change-Klasse.
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Liste filtert „nur meine Kunden/Teams“.
-- (PhoneStoreNotes nur mit Xcode testbar) Freigabe-Zähler als Badge (Option statt Fehler-Zähler). (`PhoneStoreNotes.swift`)
+- (PhoneStoreNotes nur mit Xcode testbar) Freigabe-Zähler als Badge (Option statt Fehler-Zähler). (`PhoneStoreNotes.swift`) Status: PR (vierte Wahl „Offene Freigaben“ beim Kennzeichen; das iPhone zählt selbst über das Deploy-Tor) [dc-task:3132767736]
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Widget (klein): Zahl offener Anfragen an mich. (`widgets/`)
 - Freigabe aus Widget? ⏭ Schreib-Aktion nur in der App mit Face ID.
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Kurzbefehl „Meine Freigaben“ (Liste als Text). (`Intents.swift`)

@@ -149,6 +149,8 @@ final class PhoneStore: ObservableObject {
     /// Open security alerts by repository, read only for `is:vulnerable`; `counts` nil: asked, not known.
     @Published var alertsByRepo: [String: (counts: SupplyChain.Alerts?, at: Date)] = [:]
     func alerts(of p: PhoneProject) -> SupplyChain.Alerts? { p.repo.flatMap { alertsByRepo[$0]?.counts } }
+    /// Whether approvals are missing, by project key and commit, for the badge (PhoneStoreGate.approvalsOpen).
+    var approvalsSeen: [String: (open: Bool, at: Date)] = [:]
 
     var hasAccount: Bool { token(.vercel) != nil || token(.render) != nil }
     /// A key typed (or scanned) on this phone wins; otherwise the one from the Mac.
@@ -177,7 +179,7 @@ final class PhoneStore: ObservableObject {
         let ok = Keychain.set(k.rawValue, value)
         if ok { KeyHealth.saved(k.rawValue) }
         // A limit belongs to the token that hit it: a new GitHub token is tried at once.
-        if k == .github { RateGate.clear(); alertsByRepo = [:] }
+        if k == .github { RateGate.clear(); alertsByRepo = [:]; approvalsSeen = [:] }
         ownCache[k] = nil; failedReadAt[k] = nil
         return ok
     }
@@ -314,7 +316,7 @@ final class PhoneStore: ObservableObject {
         teamCache = nil
         ETags.shared.removeAll()
         HistoryCache.clear(); LogCache.clear(); RenderDeps.shared.removeAll(); RateGate.clear(); NetLog.shared.removeAll()
-        projects = []; errors = []; stale = []; loadedAt = nil; keyRefused = false; alertsByRepo = [:]
+        projects = []; errors = []; stale = []; loadedAt = nil; keyRefused = false; alertsByRepo = [:]; approvalsSeen = [:]
         wipeSerial += 1
         try? FileManager.default.removeItem(at: Background.lastURL)
         if let url = DeploySnapshot.groupURL { try? FileManager.default.removeItem(at: url) }
@@ -492,9 +494,9 @@ final class PhoneStore: ObservableObject {
         errors = errs; stale = failed; keyRefused = refused; refusedBy = refusedHosts
         loadedAt = times.values.min() ?? now
         writeSnapshot()
-        await updateBadge()
         // What the person has seen; the background refresh only notes what is new after this.
         Background.writeLast(projects)
+        await updateBadge()
         return true
     }
 
@@ -623,8 +625,9 @@ final class PhoneStore: ObservableObject {
     }
 
     /// The "Deploy with Face ID" action of a note: the list is read again first (a cold start shows the list of
-    /// the last run, and a deploy pins the newest commit), then the usual confirmation opens; Face ID follows it.
-    func deployFromNote(key: String) async {
+    /// the last run, and a deploy pins the newest commit), then the usual confirmation opens (unless a rule
+    /// refuses the deploy); Face ID follows it.
+    func deployFromNote(key: String, madeFor sha: String? = nil) async {
         _ = await reload()
         guard let p = projects.first(where: { $0.key == key }) else {
             say(L("Project not found. Nothing was started.", "Projekt nicht gefunden. Es wurde nichts gestartet."), error: true)
@@ -634,6 +637,18 @@ final class PhoneStore: ObservableObject {
         guard p.group == .waiting || p.failed else {
             say(L("\(p.shownName) no longer waits. Nothing was started.", "\(p.shownName) wartet nicht mehr. Es wurde nichts gestartet."))
             return
+        }
+        // A note for one commit never leads to deploying another: then the project only opens.
+        if let sha, TeamDaily.action(madeFor: sha, headNow: p.headSha) == .openOnly {
+            say(L("\(p.shownName) waits on another commit than the notification named. Nothing was started.",
+                  "\(p.shownName) wartet auf einen anderen Commit als den der Mitteilung. Es wurde nichts gestartet."))
+            return
+        }
+        // The same checks as the deploy itself, before the question opens: a refusal says why instead.
+        guard !refusedByRole(.deploy, p) else { return }
+        if !demo {
+            guard requireOnline(missed: [p.shownName]) else { return }
+            guard await passGate(p, .deploy, sha: p.foreignRepo ? nil : p.headSha) != nil else { return }
         }
         confirmDeployKey = key
     }

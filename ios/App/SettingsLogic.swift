@@ -123,10 +123,11 @@ enum SettingsLogic {
     /// The Vercel answer on separate lines instead of " · ", so a long team name wraps (IDEEN-74 ui 1243).
     static func lines(_ text: String) -> String { text.replacingOccurrences(of: " · ", with: "\n") }
 
-    /// The badge setting as one value: waiting PRs, failed projects or none (IDEEN-74 ui 1134).
-    enum Badge: Int, CaseIterable { case waiting, failed, none }
+    /// The badge setting as one value: waiting PRs, failed projects, open approvals or none (IDEEN-74 ui 1134).
+    enum Badge: Int, CaseIterable { case waiting, failed, approvals, none }
     static let badgeOffKey = "badgeOff"
-    static func badge(failed: Bool, off: Bool) -> Badge { off ? .none : failed ? .failed : .waiting }
+    static let badgeApprovalsKey = "badgeApprovals"
+    static func badge(failed: Bool, off: Bool, approvals: Bool = false) -> Badge { off ? .none : approvals ? .approvals : failed ? .failed : .waiting }
 }
 
 /// The parts of the settings page: jump targets for hints elsewhere and for the search (IDEEN-74 ui 1210, 1211).

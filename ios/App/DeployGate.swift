@@ -117,6 +117,11 @@ enum DeployGate {
         need(i) > 0 || !(rules(i).rules?.observers.isEmpty ?? true)
     }
 
+    /// Whether approvals that are still missing hold the action back (the badge counts these); unreadable ones do not count.
+    static func awaitsApproval(_ o: Outcome) -> Bool {
+        o.decision.reasons.contains { $0.code == "approval.missing" || $0.code == "approval.groups" }
+    }
+
     static func decide(_ i: Input) -> Outcome {
         let c = context(i)
         let d = Policy.decide(i.kind, project: i.project, c)

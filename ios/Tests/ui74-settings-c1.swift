@@ -67,6 +67,8 @@ func runUI74SettingsC1Checks() {
     check(SettingsLogic.lines("a · b · c") == "a\nb\nc", "ui74 c1: lines instead of dots")
     check(SettingsLogic.badge(failed: true, off: true) == .none && SettingsLogic.badge(failed: true, off: false) == .failed && SettingsLogic.badge(failed: false, off: false) == .waiting,
           "ui74 c1: badge choice")
+    check(SettingsLogic.badge(failed: true, off: false, approvals: true) == .approvals && SettingsLogic.badge(failed: false, off: true, approvals: true) == .none,
+          "ui74 c1: the approvals count instead of the others")
     check(KeyHealth.writeScopes(["repo", "read:org", "workflow"]) == ["repo", "workflow"] && KeyHealth.writeScopes([]).isEmpty, "ui74 c1: write scopes in one place")
 
     // 1092: teams by name.
