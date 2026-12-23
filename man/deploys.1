@@ -103,7 +103,7 @@ No key is ever printed.
   deploys since [\-\-peek] [\-\-hours N] [\-\-json]   what happened since you last looked: deploys, failures, rollbacks, notes, what fails now (journal; the mark moves unless \-\-peek)
   deploys morning [\-\-hours 24] [\-\-json] [\-\-no\-notify] [\-\-offline] [\-\-speak] | schedule on [HH:MM]|off|status   overnight: deployed, failed, merged, waiting, on call, claims, Codex bugs (a file and a notification)
   deploys evening [\-\-hours N] [\-\-json] [\-\-offline] | last | schedule on [HH:MM]|off|status   the day: PRs merged per owner, live, failed, fixed by autofix, still open (a file and a notification)
-  deploys codex [\-\-only <repo>] [\-\-full] [\-\-dry\-run] [\-\-json] | open | last | fix <n> [\-\-preview] | fix\-all [\-\-only <repo>]|status|stop|auto on|off | schedule on [HH:MM]|off|status   OpenAI Codex reads the new commits of each repo and lists bugs; fix <n> hands one to the autofix routine (a fix PR), fix\-all lets Claude on this Mac fix all open ones
+  deploys codex [\-\-only <repo>] [\-\-full] [\-\-dry\-run] [\-\-json] | last | fix <n> [\-\-preview] | fix\-all [\-\-only <repo>]|status|stop|auto on|off | schedule on [HH:MM]|off|status   OpenAI Codex reads the new commits of each repo and lists bugs; fix <n> hands one to the autofix routine (a fix PR), fix\-all lets Claude on this Mac fix all open ones
   deploys autoship on|off|status | run [\-\-dry\-run] [\-\-yes]   deploy by itself only when every waiting commit matches your patterns (off until turned on)
   deploys digest [\-\-days 7] [\-\-json] [\-\-no\-savings] [\-\-by\-owner]   the last week from the journal: deploys, failures, savings
   deploys oncall [now|list] | set <name> [\-\-from <date>] | rota <a,b,c>   who is on call (the digest names it)

@@ -70,6 +70,17 @@ ng_prints() {
           code:[.semgrep.items[]? | select((.severity // "") | IN("ERROR", "CRITICAL", "HIGH")) | {fp:"sg|\(.rule)|\(.file)|\(.message)", item:.}],
           leaks:([(.gitleaks.items[]?, .semgrep.secrets[]?) | "lk|\(.rule)|\(.file)|\(.commit // "")"] | unique)}' "$1"
 }
+# ck_save <id> <owner/repo> <branch> <sha> <osv> <gitleaks> <semgrep>: the results of a check into checks/<id>.json. The
+# lists can be long (every hit, not the first 100), so they go through files, never as an argument. A secret both tools
+# found at the same place counts once.
+ck_save() {
+  local d="$SCAN_DIR/checks/$1"
+  printf '%s' "$5" > "$d.osv"; printf '%s' "$6" > "$d.leaks"; printf '%s' "$7" > "$d.code"
+  jq -n --arg r "$2" --arg b "$3" --arg s "$4" --slurpfile o "$d.osv" --slurpfile g "$d.leaks" --slurpfile m "$d.code" '
+    ($g[0].items // [] | map({key: "\(.file):\(.line)", value: true}) | from_entries) as $has
+    | {repo:$r, base:$b, sha:$s, osv:$o[0], gitleaks:$g[0], semgrep:($m[0] | if .secrets then .secrets |= map(select($has["\(.file):\(.line)"] | not)) else . end)}' > "$d.json"
+  rm -f "$d.osv" "$d.leaks" "$d.code"
+}
 # ng_beyond <check file>: the fingerprints past the first 100 of each list. Checks used to keep only those 100, so on a
 # repo with a baseline from then the rest is old news, not new findings.
 ng_beyond() {

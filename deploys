@@ -2602,15 +2602,7 @@ check_run() {  # check_run <id> <owner/repo> <branch>: the three tools, then the
     trap_pop; return 1
   fi
   o="$(ck_osv "$work")"; g="$(ck_gitleaks "$work")"; m="$(ck_semgrep "$work")"
-  # The lists can be long (every hit, not the first 100): through files, never as an argument. A secret both tools found
-  # at the same place counts once.
-  printf '%s' "$o" > "$SCAN_DIR/checks/$id.osv"; printf '%s' "$g" > "$SCAN_DIR/checks/$id.leaks"
-  m="$(printf '%s' "$m" | jq -c --slurpfile g "$SCAN_DIR/checks/$id.leaks" '($g[0].items // [] | map({key: "\(.file):\(.line)", value: true}) | from_entries) as $has
-    | if .secrets then .secrets |= map(select($has["\(.file):\(.line)"] | not)) else . end')"
-  printf '%s' "$m" > "$SCAN_DIR/checks/$id.code"
-  jq -n --arg r "$repo" --arg b "$br" --arg s "$sha" --slurpfile o "$SCAN_DIR/checks/$id.osv" --slurpfile g "$SCAN_DIR/checks/$id.leaks" --slurpfile m "$SCAN_DIR/checks/$id.code" \
-    '{repo:$r, base:$b, sha:$s, osv:$o[0], gitleaks:$g[0], semgrep:$m[0]}' > "$SCAN_DIR/checks/$id.json"
-  rm -f "$SCAN_DIR/checks/$id.osv" "$SCAN_DIR/checks/$id.leaks" "$SCAN_DIR/checks/$id.code"
+  ck_save "$id" "$repo" "$br" "$sha" "$o" "$g" "$m"; m="$(jq -c .semgrep "$SCAN_DIR/checks/$id.json")"
   sc_edit '.checks = ((.checks // []) | map(if .id == $i then . + {status:"done", sha:$s, osv:$c.osv.count, gitleaks:($c.gitleaks.count + $c.sec), semgrep:$c.semgrep.count,
       tools:{osv:$c.osv.status, gitleaks:$c.gitleaks.status, semgrep:$c.semgrep.status}} else . end))' \
     --arg i "$id" --arg s "$sha" --argjson c "$(jq -c '{osv, gitleaks, semgrep, sec: (.semgrep.secrets // [] | length)} | .osv |= {count, status} | .gitleaks |= {count, status} | .semgrep |= {count, status}' "$SCAN_DIR/checks/$id.json")"
