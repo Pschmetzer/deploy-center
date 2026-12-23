@@ -71,6 +71,7 @@ Menu names change between versions of the consoles; the key is always the manage
 | `workHours` | text | Like mon-fri 08:00-18:00: production deploys from the phone only then. |
 | `timeZone` | text | Like Europe/Berlin, for the work hours and the freeze calendar. Empty: UTC for freezes, the phone's for work hours. |
 | `jailbreakPolicy` | text | warn (a banner) or block (no deploys) when the phone shows signs of a jailbreak. |
+| `complianceProfile` | text | small, agency or regulated: "Policy in force" shows how many points of this profile the team file meets ([POLICY.md](POLICY.md)). Without it, all three are shown. Blocks nothing. |
 | `minimumOSVersion` | text | Like 17.5. An older iOS does not deploy and says to update. |
 | `screenshotProtection` | true/false | On: names and logs are covered while the screen is recorded or mirrored. |
 | `managedPasteboard` | true/false | On: copies from the app expire after 2 minutes instead of up to 10 (not those made in the build log view: 10 minutes); set the iOS restriction for managed paste too. |

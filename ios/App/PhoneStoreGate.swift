@@ -69,8 +69,31 @@ extension PhoneStore {
             i.team = .found(Data(DemoEnterprise.teamFile.utf8))
         } else if let t = teamRepo(p) {
             i.team = await ApprovalFetch.teamFile(GitHub(token: token(.github) ?? ""), repo: t, rootDirectory: teamFolder(p))
+            noteProfiles(p, i.team)
         }
         return i
+    }
+
+    /// Keeps this month's profile points for the report over time. An unreadable file says nothing about the rules.
+    private func noteProfiles(_ p: PhoneProject, _ team: DeployGate.TeamRead) {
+        let file: Data?
+        switch team {
+        case .found(let data): file = data
+        case .none: file = nil
+        case .unreadable: return
+        }
+        let month = WeeklyReport.month(Date(), zone: .current)
+        var list = Self.profileHistory
+        for profile in PolicyCheck.Profile.allCases {
+            let f = PolicyCheck.fulfilment(profile, teamFile: file, project: p.name)
+            list = WeeklyReport.record(.init(month: month, project: p.key, profile: profile.rawValue, met: f.met, total: f.total), in: list)
+        }
+        UserDefaults.standard.set(try? JSONEncoder().encode(list), forKey: WeeklyReport.profileHistoryKey)
+    }
+
+    static var profileHistory: [WeeklyReport.ProfileSnapshot] {
+        UserDefaults.standard.data(forKey: WeeklyReport.profileHistoryKey)
+            .flatMap { try? JSONDecoder().decode([WeeklyReport.ProfileSnapshot].self, from: $0) } ?? []
     }
 
     /// "What if I deploy <p> now?": what deploy() asks before Face ID, without saying, recording or starting anything.

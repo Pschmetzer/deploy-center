@@ -123,3 +123,98 @@ enum PolicyCheck {
         return nil
     }
 }
+
+// MARK: Profile fulfilment
+
+/// How far a project's team file meets a profile (small, agency, regulated). The points are docs/policy-profiles.json
+/// (ios/Tests holds the two together, and every `deploys policy template` meets its own profile). A recommendation, not a
+/// certification, and only a view: it blocks nothing. It reads the team file alone, not what the MDM adds on the phone.
+extension PolicyCheck {
+    enum Profile: String, CaseIterable {
+        case small, agency, regulated
+        var title: String {
+            switch self {
+            case .small: L("small", "klein")
+            case .agency: L("agency", "Agentur")
+            case .regulated: L("regulated", "reguliert")
+            }
+        }
+        var points: [Point] {
+            switch self {
+            case .small: [Point("window"), Point("rollbackAllowed")]
+            case .agency: [Point("approvals", atLeast: 1), Point("approvalsValidHours", atMost: 72), Point("window"), Point("bulkMax", atMost: 10)]
+            case .regulated: [Point("approvals", atLeast: 1), Point("approvalsValidHours", atMost: 24), Point("blockOnChangesRequested"),
+                              Point("dismissStale"), Point("requireTicket"), Point("window"), Point("freeze"), Point("iphoneHours"),
+                              Point("bulkApprovals", atLeast: 2)]
+            }
+        }
+    }
+
+    struct Point: Equatable {
+        var id: String
+        var atLeast: Int?, atMost: Int?
+        init(_ id: String, atLeast: Int? = nil, atMost: Int? = nil) { self.id = id; self.atLeast = atLeast; self.atMost = atMost }
+
+        /// What the team file needs for this point.
+        var text: String {
+            let n = atLeast ?? atMost ?? 0
+            return switch id {
+            case "approvals": L("approvals: at least \(n)", "Freigaben: mindestens \(n)")
+            case "approvalsValidHours": L("approvals expire after at most \(n) hours", "Freigaben verfallen nach höchstens \(n) Stunden")
+            case "blockOnChangesRequested": L("“changes requested” blocks", "„Änderungen angefordert“ blockiert")
+            case "dismissStale": L("a new commit voids approvals", "ein neuer Commit verwirft Freigaben")
+            case "requireTicket": L("a ticket is required", "ein Ticket ist Pflicht")
+            case "window": L("a deploy window", "ein Deploy-Fenster")
+            case "freeze": L("a freeze period", "ein Freeze-Zeitraum")
+            case "iphoneHours": L("restricted iPhone hours (or no iPhone deploys)", "eingeschränkte iPhone-Zeiten (oder keine iPhone-Deploys)")
+            case "bulkMax": L("at most \(n) projects at once", "höchstens \(n) Projekte auf einmal")
+            case "bulkApprovals": L("several projects at once need \(n) approvals", "mehrere Projekte auf einmal brauchen \(n) Freigaben")
+            case "rollbackAllowed": L("rollback is allowed", "Rollback ist erlaubt")
+            default: id
+            }
+        }
+
+        fileprivate func met(_ r: TeamRules.Rules, _ x: Policy.Extras) -> Bool {
+            func within(_ v: Int?) -> Bool {
+                guard let v else { return false }
+                return v >= (atLeast ?? v) && v <= (atMost ?? v)
+            }
+            return switch id {
+            case "approvals": within(r.approvals)
+            case "approvalsValidHours": within(r.approvalsValidHours)
+            case "blockOnChangesRequested": r.blockOnChangesRequested
+            case "dismissStale": r.dismissStale
+            case "requireTicket": x.requireTicket
+            case "window": !(r.window ?? []).isEmpty
+            case "freeze": !r.freeze.isEmpty
+            case "iphoneHours": !r.phoneDeploy || !(r.phoneHours ?? []).isEmpty
+            case "bulkMax": within(x.bulkMax)
+            case "bulkApprovals": within(x.bulkApprovals)
+            case "rollbackAllowed": x.rollbackAllow && r.phoneRollback
+            default: false
+            }
+        }
+    }
+
+    struct Fulfilment: Equatable {
+        var profile: Profile
+        var missing: [Point]
+        var total: Int { profile.points.count }
+        var met: Int { total - missing.count }
+        var headline: String {
+            L("Meets \(met) of \(total) points of “\(profile.title)”", "Erfüllt \(met) von \(total) Punkten von „\(profile.title)“")
+        }
+    }
+
+    /// <teamFile> nil: the repository has none, so only what holds without a file is met.
+    static func fulfilment(_ profile: Profile, teamFile: Data?, project: String) -> Fulfilment {
+        let data = teamFile ?? Data("{}".utf8)
+        let r = TeamRules.rules(for: project, in: TeamRules.parse(data)), x = Policy.extras(data, project: project)
+        return Fulfilment(profile: profile, missing: profile.points.filter { !$0.met(r, x) })
+    }
+
+    /// The profile the company set (MDM complianceProfile), or all of them.
+    static func shownProfiles(_ c: ManagedConfig) -> [Profile] {
+        c.complianceProfile.flatMap(Profile.init(rawValue:)).map { [$0] } ?? Profile.allCases
+    }
+}

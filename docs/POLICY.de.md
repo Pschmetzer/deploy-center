@@ -106,6 +106,8 @@ verschärft nur.
 | `agency` | ein Studio mit mehreren Kunden | eine Freigabe, 72 Stunden gültig, Werktage 09:00 bis 17:00, Ausnahmen je Projekt, Grenze für Sammel-Deploys, Gruppen |
 | `regulated` | ein Team, das zeigen muss, wer was freigegeben hat | eine Freigabe, 24 Stunden gültig, „Änderungen angefordert“ blockiert, veraltete Freigaben verfallen, Ticket nötig, Montag bis Donnerstag 09:00 bis 16:00, Freeze zum Jahreswechsel, eingeschränkte iPhone-Zeiten |
 
+Die Punkte jedes Profils stehen in [policy-profiles.json](policy-profiles.json). Auf dem iPhone zeigt Einstellungen › Geltende Regeln, wie viele davon die Teamdatei eines Projekts erfüllt, und teilt einen Monatsbericht; per MDM lässt sich mit `complianceProfile` ein Profil vorgeben ([MDM.de.md](MDM.de.md)).
+
 `deploys team init --strict` gibt `regulated` aus. Die Werte sind Beispiele: Prüfe Freeze-Daten und Zeitzone, bevor du eine
 Vorlage benutzt.
 

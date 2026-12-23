@@ -11,6 +11,7 @@ struct PolicyView: View {
     @State private var inForce: (key: String, value: PolicyPreview.InForce)?
     @State private var answer: (key: String, value: PolicyPreview.Simulation)?
     @State private var asking = false
+    @State private var profiles: (key: String, value: [PolicyCheck.Fulfilment], note: String?)?
 
     private var projects: [PhoneProject] { store.projects.filter(\.deployable) }
     private var project: PhoneProject? { projects.first { $0.key == key } ?? projects.first }
@@ -28,6 +29,7 @@ struct PolicyView: View {
                 }
                 simulation(p)
                 rules(p)
+                fulfilment(p)
             }
         }
         .overlay {
@@ -100,10 +102,50 @@ struct PolicyView: View {
         }
     }
 
+    @ViewBuilder private func fulfilment(_ p: PhoneProject) -> some View {
+        if let f = profiles, f.key == p.key {
+            Section {
+                if let note = f.note { Label(note, systemImage: "exclamationmark.triangle").foregroundStyle(Color.warningText) }
+                ForEach(f.value, id: \.profile) { one in
+                    DisclosureGroup {
+                        ForEach(one.missing, id: \.id) { Label($0.text, systemImage: "circle").font(.callout) }
+                        if one.missing.isEmpty { Label(L("Nothing is missing", "Nichts fehlt"), systemImage: "checkmark.circle.fill").font(.callout) }
+                        if let report = WeeklyReport.profileReport(PhoneStore.profileHistory, project: p.key, shown: p.shownName,
+                                                                   profile: one.profile.rawValue, title: one.profile.title) {
+                            ShareLink(item: report) { Label(L("Monthly report", "Monatsbericht"), systemImage: "square.and.arrow.up") }
+                                .disabled(!ManagedConfig.current.shareSheet(user: true))
+                        }
+                    } label: {
+                        Text(verbatim: one.headline)
+                    }
+                }
+            } header: {
+                Text(L("Profiles", "Profile"))
+            } footer: {
+                Text(L("Measures the team file only. A recommendation, not a certification; it blocks nothing.",
+                       "Misst nur die Teamdatei. Eine Empfehlung, keine Zertifizierung; blockiert nichts."))
+            }
+        }
+    }
+
     private func load() async {
         guard let p = project else { return }
         let input = await store.policyInput(p)
         guard !Task.isCancelled else { return }
         inForce = (p.key, PolicyPreview.inForce(input, shown: p.shownName))
+        // An unreadable file gets no score: it is not "no rules".
+        if case .unreadable = input.team { profiles = nil; return }
+        var file: Data?
+        if case .found(let data) = input.team { file = data }
+        var note: String?
+        if let file {
+            if !TeamRules.parse(file).problems.isEmpty || !Policy.extras(file, project: p.name).problems.isEmpty {
+                note = L("The team file has errors; points with wrong values may not count.",
+                         "Die Teamdatei hat Fehler; Punkte mit falschen Werten zählen womöglich nicht.")
+            }
+        } else {
+            note = L("No team file for this project.", "Keine Teamdatei für dieses Projekt.")
+        }
+        profiles = (p.key, PolicyCheck.shownProfiles(input.managed).map { PolicyCheck.fulfilment($0, teamFile: file, project: p.name) }, note)
     }
 }

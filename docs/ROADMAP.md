@@ -2345,12 +2345,12 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - (das Schema hat englische Beschreibungen; deutsche Texte stehen in docs/TEAM.de.md) Prüfung: jede Schema-Beschreibung hat en/de. (`check-team-schema.py`)
 - (eigenes Paket für `team lint`) Sicherheits-Hinweise bei riskanten Einstellungen (approvals 0 in Prod, Freeze aus über Jahresende).
 - (vorhanden ähnlich: `team init --strict` und `policy template regulated`) Empfehlungsstufe „regulierte Branche“ prüft strengere Mindestwerte. (`team doctor --profile regulated`)
-- (vorhanden ähnlich: `policy template`) Profil-Definitionen als JSON im Repo. (`docs/`)
-- (Profil-Erfüllung braucht 1423 als Datei) App zeigt Profil-Erfüllung („erfüllt 7 von 9 Punkten von ‚reguliert‘“). (`PolicyCheck.swift`)
-- (Profil-Erfüllung braucht 1423 als Datei) Profil per MDM gesetzt (`complianceProfile`). (`ManagedConfig.swift`)
+- (vorhanden ähnlich: `policy template`) Profil-Definitionen als JSON im Repo. (`docs/`) Status: PR (`docs/policy-profiles.json`, Voraussetzung für die Profil-Erfüllung)
+- (Profil-Erfüllung braucht 1423 als Datei) App zeigt Profil-Erfüllung („erfüllt 7 von 9 Punkten von ‚reguliert‘“). (`PolicyCheck.swift`) Status: PR [dc-task:3249999825]
+- (Profil-Erfüllung braucht 1423 als Datei) Profil per MDM gesetzt (`complianceProfile`). (`ManagedConfig.swift`) Status: PR [dc-task:1081141931]
 - (PR: `docs/POLICY.md` Abschnitt „Profiles“) Doku der Profile. Status: PR (schon vorhanden: Abschnitt „Profiles (templates)“ in `docs/POLICY.md` und `POLICY.de.md`, mit Tabelle und Hinweis „Empfehlung, keine Zertifizierung“) [dc-task:0045661698]
 - (PR: `docs/POLICY.md` Abschnitt „Profiles“) Hinweis: Profile sind Empfehlungen, keine Zertifizierung. Status: PR (schon vorhanden: Absatz „Profiles are recommendations, not a certification“ in `docs/POLICY.md`) [dc-task:2282025256]
-- (Profil-Erfüllung braucht 1423 als Datei) Bericht „Profil-Erfüllung über Zeit“ (monatlich). (`WeeklyReport.swift`)
+- (Profil-Erfüllung braucht 1423 als Datei) Bericht „Profil-Erfüllung über Zeit“ (monatlich). (`WeeklyReport.swift`) Status: PR [dc-task:0706395871]
 - (vorhanden ähnlich: `deploys policy`) CLI `deploys compliance check --profile`.
 - (Profil-Erfüllung braucht 1423 als Datei) Tests der Profile (bash/Swift). Status: PR (bash-Teil schon vorhanden: `tests/ios-rule-tests.sh` prüft die drei Profile mit `team validate` und Schema; ein Test der Profil-Erfüllung wartet auf die Funktion selbst, Swift nicht baubar auf Linux) [dc-task:0813446100]
 - (das Audit-Log wird als Ganzes gekürzt (AuditTrail, keep)) Datenhaltung bei Policy-Ablehnungen begrenzt (letzte 500). (`AuditLog.swift`)

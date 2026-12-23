@@ -1,0 +1,23 @@
+{
+  "small": [
+    { "id": "window" },
+    { "id": "rollbackAllowed" }
+  ],
+  "agency": [
+    { "id": "approvals", "atLeast": 1 },
+    { "id": "approvalsValidHours", "atMost": 72 },
+    { "id": "window" },
+    { "id": "bulkMax", "atMost": 10 }
+  ],
+  "regulated": [
+    { "id": "approvals", "atLeast": 1 },
+    { "id": "approvalsValidHours", "atMost": 24 },
+    { "id": "blockOnChangesRequested" },
+    { "id": "dismissStale" },
+    { "id": "requireTicket" },
+    { "id": "window" },
+    { "id": "freeze" },
+    { "id": "iphoneHours" },
+    { "id": "bulkApprovals", "atLeast": 2 }
+  ]
+}

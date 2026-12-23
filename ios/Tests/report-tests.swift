@@ -6,6 +6,7 @@
 import Foundation
 
 func runReportTests(fixtures: String) {
+    runProfileTests(fixtures: fixtures)
     let iso = ISO8601DateFormatter()
     func at(_ s: String) -> Date { iso.date(from: s)! }
     let utc = TimeZone(identifier: "UTC")!, berlin = TimeZone(identifier: "Europe/Berlin")!
@@ -135,4 +136,51 @@ func runReportTests(fixtures: String) {
     check(ReportExtras.spoken(n, before: b) == "This week: 3 deploys, 2 failed, 1 more than the week before."
           && ReportExtras.spoken(empty, before: b) == "No deploys this week."
           && ReportExtras.spoken(WeeklyReport.Numbers(deploys: 1), before: WeeklyReport.Numbers()) == "This week: 1 deploy, none failed.", "spoken: the week in one sentence")
+}
+
+/// Profile fulfilment (PolicyCheck) and its report over time.
+func runProfileTests(fixtures: String) {
+    let root = URL(fileURLWithPath: fixtures).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    // The app's points are docs/policy-profiles.json.
+    let doc = (try? Data(contentsOf: root.appendingPathComponent("docs/policy-profiles.json")))
+        .flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: [[String: Any]]] } ?? [:]
+    check(Set(doc.keys) == Set(PolicyCheck.Profile.allCases.map(\.rawValue)), "profiles: the file names the app's profiles")
+    for p in PolicyCheck.Profile.allCases {
+        let listed = (doc[p.rawValue] ?? []).map { PolicyCheck.Point($0["id"] as? String ?? "", atLeast: $0["atLeast"] as? Int, atMost: $0["atMost"] as? Int) }
+        check(listed == p.points, "profiles: \(p.rawValue) has the points of docs/policy-profiles.json")
+        // Every template of the CLI meets its own profile.
+        let cli = Process(), pipe = Pipe()
+        cli.executableURL = root.appendingPathComponent("deploys")
+        cli.arguments = ["policy", "template", p.rawValue]
+        cli.standardOutput = pipe
+        try? cli.run()
+        let template = pipe.fileHandleForReading.readDataToEndOfFile()
+        cli.waitUntilExit()
+        let f = PolicyCheck.fulfilment(p, teamFile: template, project: "shop-web")
+        check(!template.isEmpty && f.missing.isEmpty, "profiles: the template \(p.rawValue) meets all points (\(f.missing.map(\.id)))")
+    }
+    let none = PolicyCheck.fulfilment(.regulated, teamFile: nil, project: "shop-web")
+    check(none.met == 0 && none.total == 9, "profiles: no team file meets nothing of regulated")
+    let file = Data(#"{"approvals":1,"approvalsValidHours":48,"dismissStale":true,"requireTicket":"yes","iphone":{"allowDeploy":false},"projects":{"shop-web":{"approvals":0}}}"#.utf8)
+    let web = PolicyCheck.fulfilment(.regulated, teamFile: file, project: "shop-web")
+    check(web.met == 2 && !web.missing.map(\.id).contains("dismissStale") && !web.missing.map(\.id).contains("iphoneHours"),
+          "profiles: the project's entry counts, a wrong value does not, no iPhone deploys counts as restricted")
+    check(PolicyCheck.fulfilment(.regulated, teamFile: file, project: "shop-api").met == 3, "profiles: another project keeps the file's approvals")
+    check(PolicyCheck.shownProfiles(ManagedConfig()) == PolicyCheck.Profile.allCases
+          && PolicyCheck.shownProfiles(ManagedConfig.read(["complianceProfile": "Regulated"])) == [.regulated], "profiles: MDM picks one")
+    let wrong = ManagedConfig.read(["complianceProfile": "bank"])
+    check(wrong.complianceProfile == nil && wrong.problems.count == 1, "profiles: an unknown MDM profile is a problem")
+
+    func snap(_ month: String, _ met: Int, project: String = "a") -> WeeklyReport.ProfileSnapshot {
+        .init(month: month, project: project, profile: "regulated", met: met, total: 9)
+    }
+    var list = [snap("2026-10", 5), snap("2026-11", 7), snap("2026-11", 1, project: "b")]
+    list = WeeklyReport.record(snap("2026-11", 6), in: list)
+    check(list.count == 3 && list.contains(snap("2026-11", 6)) && !list.contains(snap("2026-11", 7)), "profiles: the last reading of a month counts")
+    let text = WeeklyReport.profileReport(list, project: "a", shown: "Shop", profile: "regulated", title: "regulated") ?? ""
+    check(text.contains("Shop") && text.contains("**2026-10**: 5/9\n") && text.contains("**2026-11**: 6/9 (+1)"), "profiles: one line per month with the change")
+    check(WeeklyReport.profileReport(list, project: "c", shown: "C", profile: "regulated", title: "regulated") == nil, "profiles: no reading, no report")
+    var long: [WeeklyReport.ProfileSnapshot] = []
+    for i in 0..<30 { long = WeeklyReport.record(snap(String(format: "%04d-%02d", 2020 + i / 12, i % 12 + 1), 1), in: long) }
+    check(long.count == WeeklyReport.profileMonths && long.first?.month == "2020-07", "profiles: 24 months are kept")
 }

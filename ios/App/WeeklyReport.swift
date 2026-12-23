@@ -306,6 +306,49 @@ enum WeeklyReport {
             .joined(separator: "\n") + "\n"
     }
 
+    // MARK: Profile fulfilment over time (monthly)
+
+    /// What one project met of one profile, the latest reading of a month.
+    struct ProfileSnapshot: Codable, Equatable {
+        var month: String      // "2026-12"
+        var project: String
+        var profile: String
+        var met: Int
+        var total: Int
+    }
+
+    static let profileHistoryKey = "profileHistory"
+    static let profileMonths = 24
+
+    static func month(_ d: Date, zone: TimeZone) -> String {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM"; f.timeZone = zone; f.locale = Locale(identifier: "en_US_POSIX")
+        return f.string(from: d)
+    }
+
+    /// <list> with <new> in it: one entry per month, project and profile, the last 24 months of each pair.
+    static func record(_ new: ProfileSnapshot, in list: [ProfileSnapshot]) -> [ProfileSnapshot] {
+        func same(_ s: ProfileSnapshot) -> Bool { s.project == new.project && s.profile == new.profile }
+        let mine = (list.filter { same($0) && $0.month != new.month } + [new]).sorted { $0.month < $1.month }
+        return list.filter { !same($0) } + mine.suffix(profileMonths)
+    }
+
+    /// The monthly report of one project and profile as Markdown, oldest month first; nil without a reading.
+    static func profileReport(_ list: [ProfileSnapshot], project: String, shown: String, profile: String, title: String) -> String? {
+        let rows = list.filter { $0.project == project && $0.profile == profile }.sorted { $0.month < $1.month }
+        guard !rows.isEmpty else { return nil }
+        var out = ["## " + L("Profile “\(title)” over time: \(shown)", "Profil „\(title)“ über Zeit: \(shown)"), ""]
+        var before: Int?
+        for r in rows {
+            let change = before.map { r.met == $0 ? "" : String(format: " (%+d)", r.met - $0) } ?? ""
+            out.append("- **\(r.month)**: \(r.met)/\(r.total)\(change)")
+            before = r.met
+        }
+        out.append("")
+        out.append(L("One line per month in which this iPhone read the team file (the last reading counts). A recommendation, not a certification.",
+                     "Eine Zeile je Monat, in dem dieses iPhone die Teamdatei gelesen hat (der letzte Stand zählt). Eine Empfehlung, keine Zertifizierung."))
+        return out.joined(separator: "\n")
+    }
+
     // MARK: For people outside the team (1023, 1024)
 
     /// What went live in plain words: the titles of live deploys without commit hashes, "feat:"-style prefixes and
