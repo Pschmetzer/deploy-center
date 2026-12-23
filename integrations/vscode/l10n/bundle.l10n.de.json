@@ -82,6 +82,8 @@
   "⏳ {0} commit waiting": "⏳ {0} Commit wartet",
   "⏳ {0} commits waiting": "⏳ {0} Commits warten",
   "$(check) up to date": "$(check) aktuell",
+  "$(question) waiting state unknown": "$(question) Wartestand unbekannt",
+  "waiting state unknown": "Wartestand unbekannt",
   "failed ({0})": "fehlgeschlagen ({0})",
   "failed": "fehlgeschlagen",
   "building": "im Build",

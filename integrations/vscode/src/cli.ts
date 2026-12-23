@@ -207,9 +207,11 @@ export async function loadProjects(run: Runner, timeoutMs: number): Promise<Load
   if (c.code !== 0 || !changed) warnings.push(errorLine(c, "deploys changed"));
   if (s.code !== 0 || !status) warnings.push(errorLine(s, "deploys status"));
   return {
-    projects: mergeProjects(changed, status),
+    // A failed `changed` leaves projects of unknown state out of its list.
+    projects: mergeProjects(changed, status, !!changed && c.code === 0),
     warning: warnings.length ? [...new Set(warnings)].join(" ") : null,
-    failed: !changed && !status,
+    // An empty list with a failed exit is "nothing could be read" (an expired token), not "all live".
+    failed: (!changed && !status) || (s.code !== 0 && !status?.length && !changed?.length),
   };
 }
 

@@ -41,6 +41,17 @@ has "alfred: nothing read" "$o" "Could not read the projects"
 o="$(FAKE_STATUS='[]' FAKE_RC=0 bash integrations/swiftbar/deploys.5m.sh 2>&1)"
 expect "swiftbar: an empty list that was read is fine" "$(grep -c 'Could not read' <<<"$o")" "0"
 
+# `changed` exits 1 and leaves a project of unknown state out: that project is not "live" or "up to date".
+mkdir -p "$tmp/partial"
+printf '#!/bin/bash\ncase "$1" in status) printf "%%s\\n" "$FAKE_STATUS" ;; changed) echo "[]"; exit 1 ;; *) echo "[]" ;; esac\n' > "$tmp/partial/deploys"
+chmod +x "$tmp/partial/deploys"
+o="$(DEPLOYS="$tmp/partial/deploys" FAKE_STATUS="$live" bash integrations/alfred/deploys-filter.sh "" 2>&1)"
+expect "alfred: a project left out by a failed changed is unknown" "$(jq -r '.items[0].subtitle' <<<"$o")" "Waiting state unknown · railway"
+o="$(DEPLOYS="$tmp/partial/deploys" FAKE_STATUS="$live" DEPLOYS_LANG=en bash integrations/fzf/deploys-fzf.sh --list 2>&1)"
+has "fzf: a project left out by a failed changed is unknown" "$o" "live? (waiting not read)"
+o="$(DEPLOYS="$tmp/partial/deploys" FAKE_STATUS="$live" DEPLOYS_LANG=en bash integrations/swiftbar/deploys.5m.sh 2>&1)"
+has "swiftbar: a failed changed is no 'everything is live'" "$o" "Waiting state unknown"
+
 # badge: a CRASHED newest build is "build failed", never a green "up to date".
 printf '%s' '[{"platform":"railway","name":"api","lastState":"CRASHED","phase":"failed","lastAt":1765700000,"liveAt":1765600000}]' > "$tmp/list.json"
 bash integrations/badge/badge.sh "$tmp/badges" "$tmp/list.json" >/dev/null 2>&1

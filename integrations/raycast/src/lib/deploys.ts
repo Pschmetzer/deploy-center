@@ -321,6 +321,8 @@ export interface JsonResult<T> {
   // Set when deploys answered but also said some of it could not be read (exit code 1 with a list).
   warning?: string;
   warningKind?: DeploysErrorKind;
+  // The exit code was not 0: the list may leave projects out.
+  partial?: boolean;
 }
 
 // Runs a --json command. A list that comes with errors on stderr is kept, with the errors as a warning:
@@ -341,9 +343,9 @@ export async function runJson<T>(args: string[], timeout = TIMEOUT.read): Promis
   }
   if (r.code !== 0 || r.stderr.trim()) {
     const warning = lastLines(r.stderr, 4).replace(/^Error:\s*/gm, "");
-    if (warning) return { data, warning, warningKind: classify(r.stderr) };
+    if (warning) return { data, warning, warningKind: classify(r.stderr), partial: r.code !== 0 };
   }
-  return { data };
+  return { data, ...(r.code !== 0 ? { partial: true } : {}) };
 }
 
 // Runs a command for its text output. Any exit code other than 0 is an error.
@@ -393,7 +395,9 @@ export async function changed(): Promise<JsonResult<ChangedProject[]>> {
 // Deploys does) and what builds or failed (`deploys status --json --no-github`, no GitHub calls). `status --json` alone
 // would count an ignored or snoozed project with new commits as waiting. One of the two may fail: the other is kept,
 // with a warning; both failing is an error.
-export async function overview(): Promise<JsonResult<{ waiting: ChangedProject[]; all: StatusProject[] }>> {
+export async function overview(): Promise<
+  JsonResult<{ waiting: ChangedProject[]; all: StatusProject[]; waitingKnown: boolean }>
+> {
   const [c, s] = await Promise.allSettled([
     runJson<Omit<ChangedProject, "projectRef">[]>(["changed", "--json"]),
     runJson<Omit<StatusProject, "projectRef">[]>(["status", "--json", "--no-github"]),
@@ -406,7 +410,11 @@ export async function overview(): Promise<JsonResult<{ waiting: ChangedProject[]
     s.status === "rejected" ? `Builds: ${(s.reason as Error)?.message ?? s.reason}` : s.value.warning,
   ].filter(Boolean);
   return {
-    data: { waiting: withRefs<ChangedProject>(waitRaw, allRaw), all: withRefs<StatusProject>(allRaw) },
+    data: {
+      waiting: withRefs<ChangedProject>(waitRaw, allRaw),
+      all: withRefs<StatusProject>(allRaw),
+      waitingKnown: c.status === "fulfilled" && Array.isArray(c.value.data) && !c.value.partial,
+    },
     ...(warnings.length ? { warning: warnings.join("\n") } : {}),
   };
 }

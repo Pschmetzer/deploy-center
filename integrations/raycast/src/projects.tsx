@@ -18,7 +18,7 @@ import {
   platformTag,
 } from "./lib/ui";
 
-type Row = StatusProject & { waiting: ChangedProject | null };
+type Row = StatusProject & { waiting: ChangedProject | null; waitingKnown: boolean };
 
 function stateOf(r: Row): { text: string; icon: Image.ImageLike; rank: number } {
   if (r.building) return { text: "Building", icon: { source: Icon.CircleProgress50, tintColor: Color.Blue }, rank: 1 };
@@ -26,6 +26,9 @@ function stateOf(r: Row): { text: string; icon: Image.ImageLike; rank: number } 
     return { text: "Newest deploy failed", icon: { source: Icon.XMarkCircle, tintColor: Color.Red }, rank: 0 };
   if (r.waiting)
     return { text: waitingSentence(r.waiting), icon: { source: Icon.Clock, tintColor: Color.Yellow }, rank: 2 };
+  // Missing from a list that was not read in full: that says nothing about the project.
+  if (!r.waitingKnown)
+    return { text: "Waiting state unknown", icon: { source: Icon.QuestionMarkCircle, tintColor: Color.SecondaryText }, rank: 3 };
   return { text: "Up to date", icon: { source: Icon.CheckCircle, tintColor: Color.Green }, rank: 3 };
 }
 
@@ -58,7 +61,11 @@ export default function Projects() {
   const { data: caps } = usePromise(providerCaps, []);
   const waiting = new Map((data?.data.waiting ?? []).map((w) => [`${w.platform}/${w.name}`, w]));
   const rows: Row[] = (data?.data.all ?? [])
-    .map((p) => ({ ...p, waiting: waiting.get(`${p.platform}/${p.name}`) ?? null }))
+    .map((p) => ({
+      ...p,
+      waiting: waiting.get(`${p.platform}/${p.name}`) ?? null,
+      waitingKnown: data?.data.waitingKnown !== false,
+    }))
     .sort((a, b) => stateOf(a).rank - stateOf(b).rank || a.name.localeCompare(b.name));
 
   return (

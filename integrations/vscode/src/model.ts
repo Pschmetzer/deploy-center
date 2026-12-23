@@ -31,6 +31,8 @@ export interface Project {
   /** Unix seconds of the oldest waiting commit. */
   oldestPendingAt: number | null;
   waiting: boolean;
+  /** Not in the waiting list, and that list could not be read in full: not "up to date". */
+  waitUnknown?: boolean;
   building: boolean;
   failed: boolean;
   /** The newest attempt was canceled (neither building nor failed). */
@@ -93,12 +95,15 @@ const key = (p: { platform: string; name: string }) => `${p.platform}\u0000${p.n
 /**
  * `changed` is `deploys changed --json` (what waits, with counts; ignored projects left out),
  * `status` is `deploys status --json --no-github` (every project: building, newest state).
- * Either may be null when it could not be read.
+ * Either may be null when it could not be read. `complete` is false when `changed` could not be read
+ * or exited with an error: a project missing from its list is then not known to be up to date.
  */
 export function mergeProjects(
   changed: Record<string, unknown>[] | null,
   status: Record<string, unknown>[] | null,
+  complete = true,
 ): Project[] {
+  const unknown = complete ? {} : { waitUnknown: true };
   const out = new Map<string, Project>();
   for (const s of status ?? []) {
     const name = str(s.name), plat = platform(s.platform);
@@ -108,7 +113,7 @@ export function mergeProjects(
       name, platform: plat, repo: str(s.repo), ref: name,
       pendingCommits: null, pendingPRs: null, oldestPendingAt: null,
       // Waiting comes only from `changed`: it knows GitHub and leaves ignored projects out.
-      waiting: false, ...phaseOf(s, state, false), state,
+      waiting: false, ...unknown, ...phaseOf(s, state, false), state,
     });
   }
   for (const c of changed ?? []) {
@@ -147,6 +152,8 @@ export interface Summary {
   commitsPartial: boolean;
   building: number;
   failed: number;
+  /** Some project's waiting state could not be read. */
+  unknown?: boolean;
 }
 
 export function summarize(projects: Project[]): Summary {
@@ -157,6 +164,7 @@ export function summarize(projects: Project[]): Summary {
     commitsPartial: w.some((p) => p.pendingCommits === null),
     building: projects.filter((p) => p.building).length,
     failed: projects.filter((p) => p.failed).length,
+    ...(projects.some((p) => p.waitUnknown) ? { unknown: true } : {}),
   };
 }
 
@@ -169,7 +177,7 @@ export function statusText(s: Summary): string {
     if (s.commits > 0 && !s.commitsPartial) parts.push(s.commits === 1 ? t("⏳ {0} commit waiting", s.commits) : t("⏳ {0} commits waiting", s.commits));
     else parts.push(t("⏳ {0} waiting", s.waiting));
   }
-  return parts.length ? parts.join("  ") : t("$(check) up to date");
+  return parts.length ? parts.join("  ") : s.unknown ? t("$(question) waiting state unknown") : t("$(check) up to date");
 }
 
 /** One line per project, for the tree and the quick pick: "4 commits, 1 PR waiting · vercel". */
@@ -185,7 +193,7 @@ export function describe(p: Project, now = Date.now() / 1000): string {
     if (p.oldestPendingAt) w += ` (${age(now - p.oldestPendingAt)})`;
     bits.push(w);
   }
-  if (!bits.length) bits.push(t("up to date"));
+  if (!bits.length) bits.push(p.waitUnknown ? t("waiting state unknown") : t("up to date"));
   bits.push(platformLabel(p.platform));
   return bits.join(" · ");
 }

@@ -146,3 +146,13 @@ test("safeExternalUrl: https and local http only", () => {
   }
   assert.equal(safeExternalUrl("https://a.test/" + "x".repeat(3000)), null);
 });
+
+test("a waiting list that was not read in full: the others are not up to date", () => {
+  const status = [{ name: "shop", platform: "vercel", state: "READY", phase: "ready" }];
+  const [known] = mergeProjects([], status);
+  assert.match(describe(known), /up to date/);
+  const [p] = mergeProjects([], status, false);
+  assert.doesNotMatch(describe(p), /up to date/);
+  assert.match(describe(p), /waiting state unknown/);
+  assert.equal(statusText(summarize([p])), "$(question) waiting state unknown");
+});

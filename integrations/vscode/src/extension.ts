@@ -359,7 +359,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     if (p.waiting) items.unshift({ label: t("$(rocket) Deploy…"), description: describe(p), id: "deploy" });
     else {
       if (preview) items.push(preview);
-      items.push({ label: t("$(rocket) Deploy again…"), description: t("nothing waiting: rebuilds the newest commit"), id: "deploy" });
+      items.push({ label: t("$(rocket) Deploy again…"), description: p.waitUnknown ? t("waiting state unknown") : t("nothing waiting: rebuilds the newest commit"), id: "deploy" });
     }
     // A running build: stopping it comes first, as it is why the menu was opened; it asks before it stops anything.
     if (p.building && canCancel(p)) items.unshift({ label: t("$(debug-stop) Stop build…"), description: t("the build that is running now"), id: "cancel" });
