@@ -18,7 +18,7 @@ extension LookMath {
             var at = path[order[0]]
             for i in order { at = CGPoint(x: at.x + (path[i].x - at.x) * 0.45, y: at.y + (path[i].y - at.y) * 0.45); path[i] = at }
         }
-        let most = slack(box: box, frame: frame, p)
+        let r = rect(box: box, frame: frame, Placement(fit: p.fit, zoom: p.zoom)), most = slack(box: box, frame: frame, p)
         return zip(faces, path).map { f, c in
             [round(f.second), round(min(most.x, max(-most.x, (0.5 - c.x) * r.width / frame.width))), round(min(most.y, max(-most.y, (0.5 - c.y) * r.height / frame.height)))]
         }

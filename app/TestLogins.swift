@@ -393,7 +393,7 @@ struct TestAccountsSection: View {
             .frame(maxHeight: 150)
         }
         .task { await model.load() }
-        .alert(L("Remove the test account of \(removing?.project ?? "")?", "Testkonto von \(removing?.project ?? "") entfernen?"),
+        .alert(L("Remove the test account of \(Demo.mask(removing?.project ?? ""))?", "Testkonto von \(Demo.mask(removing?.project ?? "")) entfernen?"),
                isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { r in
             Button(L("Remove", "Entfernen"), role: .destructive) { Task { await model.remove(r) } }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
