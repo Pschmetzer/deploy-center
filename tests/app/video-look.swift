@@ -173,6 +173,10 @@ import AVFoundation
     var f = VideoCut(raw: ["in_seconds": 1, "out_seconds": 2])
     f.setFace([[1, 0, 0], [2, 1, 0]])
     expectSame("look: the picture follows the keys", f.placement(at: 0.5).x, 0.5)
+    // Keys looked for in portrait allow more than a landscape frame has: there the picture stays edge to edge.
+    let shape = CGSize(width: 1920, height: 1080)
+    expectSame("look: in a wider frame the followed picture shows no black", f.placement(at: 0.5, box: shape, frame: shape).x, 0.0)
+    expectSame("look: in the frame it was looked for it moves as before", f.placement(at: 0.5, box: shape, frame: CGSize(width: 1080, height: 1920)).x, 0.5)
     f.follows = false
     expectSame("look: switched off it stays", [f.placement(at: 0.5).x, Double(f.faceKeys.count)], [0, 2])
 

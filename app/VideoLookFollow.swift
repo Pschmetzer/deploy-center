@@ -18,11 +18,15 @@ extension LookMath {
             var at = path[order[0]]
             for i in order { at = CGPoint(x: at.x + (path[i].x - at.x) * 0.45, y: at.y + (path[i].y - at.y) * 0.45); path[i] = at }
         }
-        let r = rect(box: box, frame: frame, Placement(fit: p.fit, zoom: p.zoom))
-        let most = (x: max(0, r.width - frame.width) / 2 / frame.width, y: max(0, r.height - frame.height) / 2 / frame.height)
+        let most = slack(box: box, frame: frame, p)
         return zip(faces, path).map { f, c in
             [round(f.second), round(min(most.x, max(-most.x, (0.5 - c.x) * r.width / frame.width))), round(min(most.y, max(-most.y, (0.5 - c.y) * r.height / frame.height)))]
         }
+    }
+    /// How far the picture can move either way, in parts of the frame, before an edge of it shows.
+    static func slack(box: CGSize, frame: CGSize, _ p: Placement) -> (x: Double, y: Double) {
+        let r = rect(box: box, frame: frame, Placement(fit: p.fit, zoom: p.zoom))
+        return (max(0, r.width - frame.width) / 2 / frame.width, max(0, r.height - frame.height) / 2 / frame.height)
     }
     /// The position at a second, between the two keys around it.
     static func position(_ keys: [[Double]], at second: Double) -> (x: Double, y: Double)? {

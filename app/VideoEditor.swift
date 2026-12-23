@@ -58,6 +58,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     var overlaySizes: [String: CGSize] = [:]
     /// The first clip's picture size, the frame while `metadata.resolution` names none; noted with the preview.
     var firstClipFrame: CGSize?
+    /// Each clip's picture size as it is turned, noted with the preview.
+    var clipBoxes: [UUID: CGSize] = [:]
     /// Set while another list has the keys (VideoSpeechTidy.swift): ⌫ is its own then.
     var deleteKey: (() -> Void)?
     /// The clips chosen together (VideoMoreSelect.swift).
@@ -522,6 +524,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             let box = shown.size
             if size == nil { size = box }
             if placed.isEmpty { firstClipFrame = box }
+            clipBoxes[c.uid] = box
             placed.append(LookClip(cut: c, start: t, filled: filled, end: end, video: v, has: has, still: still, natural: natural, turn: pref))
             if c.speed != 1 || still {
                 let r = CMTimeRange(start: t, duration: range.duration)
