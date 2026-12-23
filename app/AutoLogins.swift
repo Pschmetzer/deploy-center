@@ -20,10 +20,11 @@ enum AutoLogins {
     /// Logins that can be automatic at all: hosts a session may use.
     static func possible(_ logins: [SavedLogin]) -> [SavedLogin] { logins.filter { SessionAccess.target("https://" + $0.host)?.host == $0.host } }
 
-    /// What is ticked at first: the first login of every host that is not delicate.
-    static func preselection(_ logins: [SavedLogin]) -> Set<SavedLogin> {
+    /// What is ticked at first: the first login of every one of the person's `own` apps that is not delicate. An imported CSV holds
+    /// every site they use; those stay unticked.
+    static func preselection(_ logins: [SavedLogin], own: Set<String>) -> Set<SavedLogin> {
         var hosts: Set<String> = []
-        return Set(possible(logins).filter { !isDelicate($0.host) && hosts.insert($0.host).inserted })
+        return Set(possible(logins).filter { own.contains($0.host) && !isDelicate($0.host) && hosts.insert($0.host).inserted })
     }
 
     /// Ticks or unticks one login; a host has at most one.
@@ -124,11 +125,15 @@ struct AutoLoginSetup: View {
             .disabled(busy)
         }
         .padding(16).frame(width: 560, height: 520)
-        .onAppear {
-            logins = AutoLogins.possible(BrowserLogins.store.list())
-            let now = Set(BrowserLogins.store.automatic())
+        .task {
+            let store = BrowserLogins.store
+            if store.needsReindex { _ = await store.reindex(reason: L("Show the logins you saved", "Deine gespeicherten Zugänge anzeigen")) }
+            let own = Set(LoginsOverview.shared.rows.filter { $0.id.hasPrefix("vercel:") }.map(\.host))
+            // the person's own apps first
+            logins = AutoLogins.possible(store.list()).sorted { (own.contains($0.host) ? 0 : 1, $0.host, $0.user) < (own.contains($1.host) ? 0 : 1, $1.host, $1.user) }
+            let now = Set(store.automatic())
             on = !now.isEmpty
-            chosen = on ? now : AutoLogins.preselection(logins)
+            chosen = on ? now : AutoLogins.preselection(logins, own: own)
         }
     }
 

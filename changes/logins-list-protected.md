@@ -1,0 +1,2 @@
+- Logins saved with the Touch ID lock (Store login, Import CSV) are found again: "Store login" and "Automatic sign-in" showed none of them. For those already saved, "Automatic sign-in …" asks for Touch ID once.
+- "Automatic sign-in …" ticks only your own apps at first, no longer every site of an imported CSV.
