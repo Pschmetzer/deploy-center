@@ -9,16 +9,18 @@
 
 launch_get() { curl -fsSL --max-time 15 --max-filesize 8000000 --proto '=http,https' "$1" 2>/dev/null; }
 
-# launch_page <base> <home html> <link words> <paths...>: succeeds when the home page links such a page that answers, or one of the paths does.
+# launch_page <base> <home html> <link words> <paths...>: prints the address and succeeds when the home page links such a page
+# that answers, or one of the paths does. An answer that is the home page or the site's "not found" page does not count.
 launch_page() {
-  local base="$1" home="$2" words="$3" href url body; shift 3
+  local base="$1" home="$2" words="$3" href url body miss; shift 3
   href="$(grep -oiE "href=[\"'][^\"'#]*($words)[^\"']*" <<<"$home" | sed -E "s/^[^\"']*[\"']//" | sed -n 1p)" || href=""
+  miss="$(launch_get "$base/launch-check-no-such-page-4711")" || miss=""
   for url in ${href:+"$href"} "$@"; do
     case "$url" in http://*|https://*) ;; //*) url="https:$url" ;; /*) url="$base$url" ;; *) url="$base/$url" ;; esac
     body="$(launch_get "$url")" || continue
     # many single-page hosts answer every path with the home page
-    [ "$body" != "$home" ] || continue
-    return 0
+    [ "$body" != "$home" ] && [ "$body" != "$miss" ] || continue
+    echo "$url"; return 0
   done
   return 1
 }
