@@ -13,7 +13,10 @@ enum SecretHandover {
         let from: URL, fromHost: String, show: String
         let to: URL, toHost: String, field: String, save: String
         /// Both addresses as the person should check them.
-        var route: String { fromHost + SecretHandover.path(from) + "\n→ " + toHost + SecretHandover.path(to) }
+        var route: String {
+            func place(_ host: String, _ u: URL) -> String { host + SecretHandover.path(u) + (u.query(percentEncoded: true).map { "?" + $0 } ?? "") }
+            return place(fromHost, from) + "\n→ " + place(toHost, to)
+        }
     }
 
     /// nil when an address is closed to sessions or not https, a name is missing, or a button reads like delete, reset or send.
@@ -34,6 +37,10 @@ enum SecretHandover {
         while p.hasSuffix("/") { p.removeLast() }
         return p
     }
+
+    /// WebKit draws no frames for a tab nobody sees, and pages that show their content in one (React's streaming) stay empty.
+    static let frames = WKUserScript(source: "window.requestAnimationFrame = f => setTimeout(() => f(performance.now()), 16); window.cancelAnimationFrame = clearTimeout;",
+                                     injectionTime: .atDocumentStart, forMainFrameOnly: true)
 
     // MARK: scripts (own content world, like SessionAccess)
 
@@ -133,6 +140,7 @@ extension SessionLogins {
         guard (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) == true else { log("denied"); return no("denied") }
         let browser = AppBrowser.shared, front = browser.current
         let tabs = [p.from, p.to].map { browser.newTab($0) }
+        tabs.forEach { $0.web.configuration.userContentController.addUserScript(SecretHandover.frames) }   // before the page arrives
         if let front { browser.current = front }
         defer { tabs.forEach { browser.close($0.id) } }
         for t in tabs {
