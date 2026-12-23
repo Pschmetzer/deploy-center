@@ -27,6 +27,7 @@ for a in "$@"; do
 done
 url="${*: -1}"; path="${url#*client/v4}"
 echo "$m $path${body:+ $body}${form:+ form:$form}" >> "$CALLS"
+if [ -n "${HANG_POST:-}" ] && [ "$m" = POST ] && [ "$(grep -c '^POST' "$CALLS")" = 2 ]; then : > "$HANG_POST"; /bin/sleep 30; fi
 case "$cfg" in *"Bearer bad"*) cat "$FIX/unauthorized.json"; printf '\n401'; exit 0;; esac
 n=0
 while read -r rm re fx; do
@@ -202,6 +203,14 @@ routes "GET /pages/projects/site$ project-off.json" "POST /deployments$ deploy-s
 out="$(DEPLOYS_CLOUDFLARE_TOGGLE=1 cf deploy-json site 2>&1)"; rc=$?
 expect "toggle: a failed start still switches back" "$rc/$(calls PATCH)" "1/2"
 expect "toggle: switched back, nothing left open" "$(jq -c '.toggling // {}' "$DEPLOYS_CONFIG/cloudflare.json")" "{}"
+rm -rf "$DEPLOYS_CONFIG/locks"
+# Ctrl-C (or a kill) while the start is out: the switch goes back off before the run ends.
+routes "GET /pages/projects/site$ project-off.json" "POST /deployments$ deploy-skipped.json,deploy-queued.json" "PATCH /pages/projects/site$ ok.json"
+set -m; HANG_POST="$tmp/hung" DEPLOYS_CLOUDFLARE_TOGGLE=1 bash providers/cloudflare.sh deploy-json site >/dev/null 2>&1 & pid=$!; set +m
+for _ in $(seq 100); do [ -f "$tmp/hung" ] && break; /bin/sleep 0.1; done
+kill -TERM -- "-$pid"; wait "$pid"; rc=$?
+expect "toggle: killed mid-start still switches back" "$rc/$(grep '^PATCH' "$CALLS" | tail -n 1 | sed 's/^PATCH [^ ]* //' | jq '.source.config.production_deployments_enabled')/$(jq -c '.toggling // {}' "$DEPLOYS_CONFIG/cloudflare.json")" "130/false/{}"
+expect "toggle: killed mid-start leaves no lock" "$(ls -A "$DEPLOYS_CONFIG/locks" 2>/dev/null)" ""
 rm -rf "$DEPLOYS_CONFIG/locks"
 # The switch back fails: the note stays, and doctor names it.
 routes "GET /pages/projects/site$ project-off.json" "POST /deployments$ deploy-skipped.json,deploy-queued.json" "PATCH /pages/projects/site$ ok.json,unauthorized.json:403"

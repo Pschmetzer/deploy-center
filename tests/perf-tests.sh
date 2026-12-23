@@ -59,6 +59,10 @@ else fail "fake json is the same as before" "$(diff <(echo "$got") "$golden" | h
 n="$(printf '%s' "$got" | jq length)"; [ "$n" = 9 ] && ok "all 9 projects are in the list" || fail "all projects listed" "$n"
 [ "$(printf '%s' "$got" | jq -r '.[] | select(.name=="e-bitb") | .noRepo')" = "the git host of bitbucket.org/acme/app is not supported" ] \
   && ok "an unsupported host is named" || fail "an unsupported host is named" "see the golden file"
+# The PRs of rebased commits are asked four at a time: that gh call has the time limit of every other one.
+mkdir -p "$w/bin3"; sed 's#echo .\[{"number":13}\]. ;;#sleep 30 ;;#' "$w/bin/gh" > "$w/bin3/gh"; chmod +x "$w/bin3/gh"
+t0=$SECONDS; n="$(PATH="$w/bin3:$PATH" DEPLOYS_CLI_TIMEOUT=2 DEPLOYS_CONFIG="$w/cfg" DEPLOYS_DIR="$w/dd" HOME="$w" "$w/dd/deploys" fake json 2>"$w/err3" | jq length)"; dt=$((SECONDS - t0))
+grep -q 'sleep 30' "$w/bin3/gh" && [ "$n" = 9 ] && [ "$dt" -lt 20 ] && ok "a PR lookup that hangs ends at the time limit (${dt}s)" || fail "a hanging PR lookup is limited" "$n projects after ${dt}s: $(head -3 "$w/err3")"
 # nonblank on a big list must be linear: "${x//[[:space:]]/}" took 20 s for 80 KB in bash 3.2 and hung `deploys changed` with 200 projects.
 nb="$(awk '/^nonblank\(\)/' deploys)"; eval "$nb"
 big="$(jq -n '[range(3000) | {a:"x", b:"y", c:[1,2,3]}]')"

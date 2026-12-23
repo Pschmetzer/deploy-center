@@ -1,0 +1,2 @@
+- The PR lookup for rebased commits has the same time limit as every other `gh` call; a GitHub request that never answered could hold the list.
+- `deploys team add` says that the repo was added when GitHub is not asked (no `gh`, or `DEPLOYS_NO_GITHUB`), instead of printing nothing.

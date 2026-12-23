@@ -1007,12 +1007,13 @@ pending_of() {
   # The filter above left "bare" only for 1 to 10 commits without a number: no jq to find out.
   if grep -q '"bare":' "$f"; then
     bare="$(jq -r '.value.bare[]' "$f")"
-    n="$(printf '%s\n' "$bare" | xargs -P 4 -I{} gh api --cache 24h "repos/$repo/commits/{}/pulls" --jq '.[].number' 2>/dev/null \
+    # xargs_par and bash -c: xargs alone would start the gh binary, past gh() and its time limit.
+    n="$(printf '%s\n' "$bare" | xargs_par -P 4 -I{} bash -c 'gh api --cache 24h "repos/$1/commits/$0/pulls" --jq ".[].number"' {} "$repo" 2>/dev/null \
       | jq -R -s -c 'split("\n") | map(select(length > 0))')" || n='[]'
     jq -c --argjson n "${n:-[]}" '.value.prs = ((.value.nums + $n) | unique | length) | del(.value.bare, .value.nums)' "$f" > "$f.t" && mv "$f.t" "$f"
   fi
 }
-par_fn pending_of
+par_fn pending_of xargs_par   # pending_of runs in a parallel reader and needs both
 
 # Pull requests still open on the repo: not merged, so not deployable yet either.
 # Drafts and bots (Dependabot, Renovate) counted apart, since they rarely mean "ship soon".
@@ -3665,8 +3666,10 @@ case "${1:-} ${2:-}" in
         config_lock "$TEAM_REPOS"; tl=1
         { cat "$TEAM_REPOS" 2>/dev/null || true; echo "$r"; } | sort -u | atomic_write "$TEAM_REPOS" || die "Could not write $TEAM_REPOS."
         [ -z "$tl" ] || file_unlock "$TEAM_REPOS"
-        DEPLOYS_TEAM_REFRESH=1 team_sources "$r" | jq -r --arg r "$r" '.[] | select(.repo == $r)
-          | if .found // .config then "\($r): \(.path) found" elif .error then "\($r): \(.error)" else "\($r): added; no deploy-center.json there (yet)" end' ;;
+        # No row (no gh, offline or DEPLOYS_NO_GITHUB, and nothing cached): the repo is saved all the same.
+        DEPLOYS_TEAM_REFRESH=1 team_sources "$r" | jq -r --arg r "$r" '[.[] | select(.repo == $r)
+          | if .found // .config then "\($r): \(.path) found" elif .error then "\($r): \(.error)" else "\($r): added; no deploy-center.json there (yet)" end][0]
+          // "\($r): added; not read yet (GitHub is not asked: no gh, or DEPLOYS_NO_GITHUB)"' ;;
       remove)
         r="${3:-}"; [ -n "$r" ] || die "Usage: deploys team remove <owner/repo>"
         r="$(team_repo_arg "$r")" || exit 1
