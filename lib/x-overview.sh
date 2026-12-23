@@ -8,7 +8,8 @@
 # scan.json), the nightly check (scan/nightly-state.json) and, from GitHub with gh, the fix pull requests
 # (branches claude/scan-*, claude/autofix-* and claude/codexfix-*). --no-prs: without GitHub. Changes nothing but the
 # note which fix-all PRs are merged (codex-fixall.json).
-# --json: {at, repos:[{repo, name, codex, check, nightly, prs}]}; repo is null when a checkout has no GitHub origin,
+# --json: {at, repos:[{repo, name, codex, check, nightly, prs, push}]}; codex.findings are open, codex.pending wait for the
+# merge of their fix PR; push is false when this account may not push there (no fix PR is possible), null when unknown; repo is null when a checkout has no GitHub origin,
 # prs is null when they were not asked for or could not be read.
 # x-command: overview | What the checks found in each repo and which fix pull requests followed (reads only) | deploys overview [--no-prs] [--json]
 
@@ -18,10 +19,17 @@ overview_github() {  # overview_github <checkout>: owner/name of its GitHub orig
   u="${u##*github.com}"; u="${u#[:/]}"; u="${u%/}"; printf '%s\n' "${u%.git}"
 }
 
-overview_prs() {  # overview_prs <owner/name> <out file>: its fix pull requests; no file when gh fails
-  gh pr list --repo "$1" --state all --limit 50 --json number,title,state,url,headRefName,createdAt,mergedAt,changedFiles,additions,deletions 2>/dev/null \
-    | jq -c '[.[] | select(.headRefName | test("^claude/(scan|autofix|codexfix)-"))] | .[0:10]' > "$2.part" 2>/dev/null \
-    && [ -s "$2.part" ] && mv "$2.part" "$2"
+# overview_prs <owner/name> <out file>: {prs, push}: all its fix pull requests (null when gh fails) and whether this
+# account may push there (asked once a day; null when unknown). GitHub finds the branches by the start of their name, so
+# a busy repo does not push old fixes out of the list.
+overview_prs() {
+  local prs push
+  prs="$(gh pr list --repo "$1" --state all --limit 1000 --search "head:claude/scan- head:claude/autofix- head:claude/codexfix-" \
+    --json number,title,state,url,headRefName,createdAt,mergedAt,changedFiles,additions,deletions 2>/dev/null \
+    | jq -c '[.[] | select(.headRefName | test("^claude/(scan|autofix|codexfix)-"))]' 2>/dev/null)" || prs=""
+  push="$(gh api "repos/$1" --cache 24h --jq .permissions.push 2>/dev/null)" || push=""
+  case "$push" in true|false) ;; *) push=null ;; esac
+  jq -nc --argjson p "${prs:-null}" --argjson w "$push" '{prs: $p, push: $w}' > "$2.part" && mv "$2.part" "$2"
 }
 
 x_overview_main() {
@@ -70,7 +78,7 @@ x_overview_main() {
   out="$(jq -c --slurpfile p "$tmp/prs" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
     ($p | add // {}) as $prs
     | def sev($s): [.codex.findings[]? | select(.severity == $s)] | length;
-      {at: $at, repos: (map(. + {prs: (if .repo == null then null else $prs[.repo] end)})
+      {at: $at, repos: (map(. + (if .repo == null then {prs: null, push: null} else ($prs[.repo] // {prs: null, push: null}) end))
         | sort_by([-(.nightly.newLeaks // 0), -sev("high"), -((.codex.findings // []) | length), (.name | ascii_downcase)]))}' "$tmp/repos")"
   rm -rf "$tmp"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"; return 0; fi

@@ -2561,7 +2561,7 @@ ck_osv() {
   local out rc=0; out="$(cd "$1" && ck_limit osv-scanner scan source -r --format json --allow-no-lockfiles . 2>/dev/null)" || rc=$?
   case "$rc" in 0|1) echo "$out" | jq -ec --arg root "$1/" '[.results[]? | (.source.path | ltrimstr($root)) as $f | .packages[]?
         | {file:$f, package:.package.name, version:.package.version, ecosystem:.package.ecosystem, ids:[.vulnerabilities[]?.id][0:5], vulns:(.vulnerabilities | length)}]
-      | {status:(if length > 0 then "found" else "clean" end), count:length, items:.[0:100]}' 2>/dev/null \
+      | {status:(if length > 0 then "found" else "clean" end), count:length, items:.}' 2>/dev/null \
       || echo '{"status":"error","count":0,"items":[],"error":"osv-scanner: unreadable output"}' ;;
     *) jq -nc --arg e "osv-scanner exited $rc" '{status:"error", count:0, items:[], error:$e}' ;;
   esac
@@ -2570,7 +2570,7 @@ ck_gitleaks() {
   ck_has gitleaks || { echo '{"status":"missing","count":0,"items":[]}'; return; }
   local out rc=0; out="$(cd "$1" && ck_limit gitleaks git --redact --no-banner --report-format json --report-path - --exit-code 2 . 2>/dev/null)" || rc=$?
   case "$rc" in 0|2) echo "${out:-[]}" | jq -ec '[.[] | {rule:.RuleID, file:.File, line:.StartLine, commit:((.Commit // "")[0:7])}]
-      | unique | {status:(if length > 0 then "found" else "clean" end), count:length, items:.[0:100]}' 2>/dev/null \
+      | unique | {status:(if length > 0 then "found" else "clean" end), count:length, items:.}' 2>/dev/null \
       || echo '{"status":"error","count":0,"items":[],"error":"gitleaks: unreadable output"}' ;;
     *) jq -nc --arg e "gitleaks exited $rc" '{status:"error", count:0, items:[], error:$e}' ;;
   esac
@@ -2584,7 +2584,7 @@ ck_semgrep() {
   # Secret rules apart: they are counted with gitleaks as keys to rotate, never as code to fix.
   echo "$out" | jq -ec --arg re "$CK_SECRET_RE" '[.results[]? | {rule:.check_id, file:.path, line:.start.line, severity:.extra.severity, message:(.extra.message // "" | .[0:300])}]
       | (map(select(.rule | test($re; "i") | not))) as $code | (map(select(.rule | test($re; "i"))) | map({rule, file, line})) as $sec
-      | {status:(if length > 0 then "found" else "clean" end), count:($code | length), items:$code[0:100], secrets:$sec[0:100]}' 2>/dev/null \
+      | {status:(if length > 0 then "found" else "clean" end), count:($code | length), items:$code, secrets:$sec}' 2>/dev/null \
     || jq -nc --arg e "semgrep exited $rc" '{status:"error", count:0, items:[], error:$e}'
 }
 
@@ -2602,11 +2602,10 @@ check_run() {  # check_run <id> <owner/repo> <branch>: the three tools, then the
     trap_pop; return 1
   fi
   o="$(ck_osv "$work")"; g="$(ck_gitleaks "$work")"; m="$(ck_semgrep "$work")"
-  jq -n --arg r "$repo" --arg b "$br" --arg s "$sha" --argjson o "$o" --argjson g "$g" --argjson m "$m" \
-    '{repo:$r, base:$b, sha:$s, osv:$o, gitleaks:$g, semgrep:$m}' > "$SCAN_DIR/checks/$id.json"
-  sc_edit '.checks = ((.checks // []) | map(if .id == $i then . + {status:"done", sha:$s, osv:$o.count, gitleaks:($g.count + ($m.secrets // [] | length)), semgrep:$m.count,
-      tools:{osv:$o.status, gitleaks:$g.status, semgrep:$m.status}} else . end))' \
-    --arg i "$id" --arg s "$sha" --argjson o "$o" --argjson g "$g" --argjson m "$m"
+  ck_save "$id" "$repo" "$br" "$sha" "$o" "$g" "$m"; m="$(jq -c .semgrep "$SCAN_DIR/checks/$id.json")"
+  sc_edit '.checks = ((.checks // []) | map(if .id == $i then . + {status:"done", sha:$s, osv:$c.osv.count, gitleaks:($c.gitleaks.count + $c.sec), semgrep:$c.semgrep.count,
+      tools:{osv:$c.osv.status, gitleaks:$c.gitleaks.status, semgrep:$c.semgrep.status}} else . end))' \
+    --arg i "$id" --arg s "$sha" --argjson c "$(jq -c '{osv, gitleaks, semgrep, sec: (.semgrep.secrets // [] | length)} | .osv |= {count, status} | .gitleaks |= {count, status} | .semgrep |= {count, status}' "$SCAN_DIR/checks/$id.json")"
   sc_checkin "$repo" "$work"; trap_pop
   af_notify "Security check of $repo: $(echo "$o" | jq .count) vulnerable packages, $(( $(echo "$g" | jq .count) + $(echo "$m" | jq '.secrets // [] | length') )) secrets, $(echo "$m" | jq .count) code findings."
 }
