@@ -25,6 +25,7 @@ import Foundation
       description: 'Prueft (streng).',
       /* isn't ) the end */
       prompt: 'Lies alles (auch Tests) }) und berichte.',
+      schema: z.object({ tief: 1 }),
       tools: ['Read'],
       model: 'haiku',
     })

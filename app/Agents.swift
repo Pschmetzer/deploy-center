@@ -49,9 +49,9 @@ enum AgentCatalog {
         return block[r].split(separator: "'").enumerated().filter { $0.offset % 2 == 1 }.map { String($0.element) }
     }
 
-    /// The object of one `register(…)` call: up to the first `}` before a `)` that is not inside a string or a comment.
+    /// The object of one `register(…)` call: up to the `}` that closes its first `{`; braces in strings and comments do not count.
     static func registerBlock(_ part: Substring) -> String {
-        var quote: Character?, escaped = false, i = part.startIndex
+        var quote: Character?, escaped = false, depth = 0, i = part.startIndex
         while i < part.endIndex {
             let c = part[i], next = part.index(after: i)
             if let q = quote {
@@ -64,8 +64,11 @@ enum AgentCatalog {
             } else if c == "/", part[next...].first == "*" {
                 i = part[part.index(after: next)...].range(of: "*/")?.upperBound ?? part.endIndex
                 continue
-            } else if c == "}", part[next...].first(where: { !$0.isWhitespace && $0 != "," }) == ")" {
-                return String(part[..<next])
+            } else if c == "{" {
+                depth += 1
+            } else if c == "}" {
+                depth -= 1
+                if depth == 0 { return String(part[..<next]) }
             }
             i = next
         }
