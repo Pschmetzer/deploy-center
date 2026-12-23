@@ -5,14 +5,18 @@ import Foundation
 
 func runApprovalInboxTests(fixtures: String) {
     typealias F = ApprovalInbox.File
-    let list: [Any] = [["number": 7, "title": "Checkout", "user": ["login": "dev-two"], "requested_reviewers": [["login": "dev-one"]],
-                        "requested_teams": [["slug": "web"]], "created_at": "2026-12-20T10:00:00Z", "html_url": "https://github.com/acme/shop/pull/7"],
-                       ["number": 8, "html_url": "https://elsewhere.example.com/8"], ["title": "no number"]]
+    let asked: [String: Any] = ["number": 7, "title": "Checkout", "user": ["login": "dev-two"], "requested_reviewers": [["login": "dev-one"]],
+                                "requested_teams": [["slug": "web"]], "created_at": "2026-12-20T10:00:00Z", "html_url": "https://github.com/acme/shop/pull/7"]
+    let elsewhere: [String: Any] = ["number": 8, "html_url": "https://elsewhere.example.com/8"]
+    let noNumber: [String: Any] = ["title": "no number"]
+    let list: [Any] = [asked, elsewhere, noNumber]
     let prs = ApprovalInbox.pulls(list, repo: "acme/shop") ?? []
     check(prs.count == 2 && prs[0].reviewers == ["dev-one"] && prs[0].teams == ["web"] && prs[0].author == "dev-two", "inbox: a pull request is read")
     check(prs.count == 2 && prs[0].url != nil && prs[1].url == nil, "inbox: only github.com is linked")
     check(ApprovalInbox.pulls(["message": "Not Found"], repo: "acme/shop") == nil, "inbox: an object is not an empty list")
-    check(ApprovalInbox.teams([["slug": "web", "organization": ["login": "acme"]], ["slug": "x"]] as [Any]) == ["acme/web"], "inbox: teams as org/slug")
+    let team: [String: Any] = ["slug": "web", "organization": ["login": "acme"]]
+    let noOrg: [String: Any] = ["slug": "x"]
+    check(ApprovalInbox.teams([team, noOrg] as [Any]) == ["acme/web"], "inbox: teams as org/slug")
 
     func cls(_ names: [String], title: String = "Change") -> ChangeClass { ApprovalInbox.changeClass(title: title, files: names.map { F(name: $0) }) }
     check(cls(["README.md"]) == .standard, "inbox class: a small change is standard")
