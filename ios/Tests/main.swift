@@ -1245,6 +1245,10 @@ do {
     check(DayLight.verdict(failed: 0, building: 0, now: fri, calendar: cal).reasons == [.lateWeek] && DayLight.verdict(failed: 0, building: 0, now: d(2026, 12, 18, 10), calendar: cal).light == .green, "light: Friday afternoon")
     check(DayLight.verdict(failed: 0, building: 0, now: sat, calendar: cal).reasons == [.weekend], "light: weekend")
     check(DayLight.verdict(failed: 2, building: 1, now: tue, calendar: cal).light == .red, "light: red when something failed")
+    let iced = DayLight.verdict(failed: 0, building: 0, frozen: true, now: tue, calendar: cal)
+    check(iced.light == .red && iced.reasons == [.frozen], "light: red during a freeze")
+    let empty = DayLight.verdict(failed: 0, building: 0, loaded: false, now: tue, calendar: cal)
+    check(empty.light == .unknown && empty.reasons == [.notLoaded], "light: no yes without a loaded list")
     let recs = [DeployRecord(id: "1", state: "READY", at: d(2026, 12, 1)), DeployRecord(id: "2", state: "ERROR", at: d(2026, 12, 1, 13)),
                 DeployRecord(id: "3", state: "READY", at: d(2026, 12, 3)), DeployRecord(id: "3", state: "READY", at: d(2026, 12, 3)),
                 DeployRecord(id: "4", state: "READY", at: d(2026, 11, 30)), DeployRecord(id: "5", state: "READY", at: d(2026, 12, 4)),

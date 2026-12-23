@@ -44,7 +44,11 @@ struct InsightsView: View {
     var body: some View {
         let failed = store.projects.filter(\.failed), building = store.projects.filter(\.building)
         let waiting = store.projects.filter { $0.group == .waiting }
-        let verdict = DayLight.verdict(failed: failed.count, building: building.count)
+        let feed = store.demo ? DemoData.feed() : (store.ignoreLink ? nil : store.feed)
+        // The freezes that hold every project: the Mac's (`deploys freeze`) and the organization's.
+        let mdm = Freeze.timeline(mdm: ManagedConfig.current.freezeCalendar ?? [], team: [], macUntil: nil, now: Date()).spans
+        let frozen = feed?.closed(at: Date()) == true || Freeze.active(mdm, now: Date()) != nil
+        let verdict = DayLight.verdict(failed: failed.count, building: building.count, frozen: frozen, loaded: !store.projects.isEmpty)
         let cal = Calendar.current
         let review = Review.stats(records, year: year)
         let thisYear = year == cal.component(.year, from: Date())
@@ -55,9 +59,13 @@ struct InsightsView: View {
                 // The verdict and its reasons are one answer: one element for VoiceOver.
                 VStack(alignment: .leading, spacing: 4) {
                     Label(verdict.light == .green ? L("Yes, it looks quiet.", "Ja, es sieht ruhig aus.")
-                          : verdict.light == .yellow ? L("Yes, but with care.", "Ja, aber mit Vorsicht.") : L("Better not: something failed.", "Besser nicht: etwas ist fehlgeschlagen."),
-                          systemImage: verdict.light == .green ? "checkmark.circle.fill" : verdict.light == .yellow ? "exclamationmark.triangle.fill" : "xmark.octagon.fill")
-                        .foregroundStyle(verdict.light == .green ? Color.successText : verdict.light == .yellow ? Color.warningText : Color.errorText)
+                          : verdict.light == .yellow ? L("Yes, but with care.", "Ja, aber mit Vorsicht.")
+                          : verdict.light == .unknown ? L("Not known yet.", "Noch unklar.")
+                          : frozen ? L("No: deploys are closed.", "Nein: Deploys sind gesperrt.") : L("Better not: something failed.", "Besser nicht: etwas ist fehlgeschlagen."),
+                          systemImage: verdict.light == .green ? "checkmark.circle.fill" : verdict.light == .yellow ? "exclamationmark.triangle.fill"
+                          : verdict.light == .unknown ? "questionmark.circle.fill" : "xmark.octagon.fill")
+                        .foregroundStyle(verdict.light == .green ? Color.successText : verdict.light == .yellow ? Color.warningText
+                                         : verdict.light == .unknown ? Color.secondary : Color.errorText)
                     ForEach(Array(verdict.reasons.filter { !Self.counted($0) }.enumerated()), id: \.offset) { _, r in
                         Text(reason(r)).font(.footnote).foregroundStyle(.secondary)
                     }
@@ -99,7 +107,7 @@ struct InsightsView: View {
                         .foregroundStyle(store.offline ? Color.warningText : Color.secondary)
                 }
             }
-            if let f = store.demo ? DemoData.feed() : (store.ignoreLink ? nil : store.feed) {
+            if let f = feed {
                 let lines = FeedWords.lines(f, hideNames: PhoneStore.hideNames, showCosts: ManagedConfig.current.costs(user: true))
                 if !lines.isEmpty {
                     Section {
@@ -317,6 +325,8 @@ struct InsightsView: View {
 
     private func reason(_ r: DayLight.Reason) -> String {
         switch r {
+        case .frozen: return L("A freeze is on (from the Mac or your organization).", "Es gilt ein Freeze (vom Mac oder von deiner Organisation).")
+        case .notLoaded: return L("No projects loaded.", "Keine Projekte geladen.")
         case .failed(let n): return n == 1 ? L("1 project failed", "1 Projekt fehlgeschlagen") : L("\(n) projects failed", "\(n) Projekte fehlgeschlagen")
         case .building(let n): return n == 1 ? L("1 build running", "1 Build läuft") : L("\(n) builds running", "\(n) Builds laufen")
         case .lateWeek: return L("Friday afternoon: little time to fix things.", "Freitagnachmittag: wenig Zeit zum Beheben.")
