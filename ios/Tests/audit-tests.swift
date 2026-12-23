@@ -277,5 +277,12 @@ func runAuditExtrasTests() {
     let noon = ISO8601DateFormatter().date(from: "2027-01-15T12:00:00Z")!
     check(AuditLog.today([row("2027-01-14T23:30:00Z", "b"), row("2027-01-13T10:00:00Z", "a"), row("", "c")], now: noon, calendar: cal).map(\.detail) == ["b"],
           "audit view: today is the phone's day, no time is not today")
+    let why = AuditLog.refusal("deploy refused: freeze.active, approval.missing; policy 3f2a9c1d4e5b")
+    check(why?.codes == ["freeze.active", "approval.missing"] && why?.version == "3f2a9c1d4e5b", "audit view: a refusal's codes and version")
+    check(AuditLog.refusal("Waiting for approval: 0 of 1") == nil && AuditLog.refusal("the key was refused: a; policy b") == nil
+          && AuditLog.refusal("deploy refused: ; policy b") == nil, "audit view: any other detail is no refusal")
+    let full = AuditLog.rows(AuditLog.appending(.init(at: noon, event: .deployStarted, platform: "Vercel", name: "shop-web", detail: "x",
+                                                      ticket: "ABC-12", sha: "9b1d2e4", teamFile: "3f2a9c1d4e5b"), to: "") ?? "").first
+    check(full?.sha == "9b1d2e4" && full?.ticket == "ABC-12" && full?.teamFile == "3f2a9c1d4e5b", "audit view: the row keeps what the entry's screen shows")
     check(AuditLog.Event.allCases.allSatisfy { AuditLog.title($0.rawValue) != $0.rawValue } && AuditLog.title("new.thing") == "new.thing", "audit view: every known event has words")
 }

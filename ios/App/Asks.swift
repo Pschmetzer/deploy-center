@@ -131,68 +131,24 @@ struct DeployQuestions: ViewModifier {
     @ObservedObject var store: PhoneStore
     @ObservedObject var asks: Asks
 
-    /// More than this many hints, or more names than "and 7 more" hides: a sheet with a list instead of a dialog.
-    static let dialogLines = 4, dialogNames = 5
-
     func body(content: Content) -> some View {
-        let p = asks.deploy
-        // Already on the newest commit: say so, as the Mac app does; a build changes nothing and costs minutes.
-        let nothingNew = p?.upToDate ?? false
-        // The deploy gate's lock (team rules, approvals), shown before the tap: a deploy it refuses has no button to Face ID.
-        let locked = p.flatMap { store.gateLocks[$0.key] }
-        let lockLines = locked?.lines ?? []
-        let summary = p.map { Self.noted($0.deploySummary).components(separatedBy: "\n") } ?? []
-        // Dialog or sheet by the summary alone: a lock that arrives while the question is open must not switch (and close) it.
-        let longDeploy = !nothingNew && summary.count > Self.dialogLines
-        let lines = summary + lockLines
         let all = asks.deployAll ?? []
         // Projects already on their newest commit are skipped: a build would change nothing.
         let fresh = all.filter { !$0.upToDate }, skipped = all.count - fresh.count
-        let longAll = all.count > Self.dialogNames
         content
-            .ask(nothingNew ? L("Nothing new to deploy", "Nichts Neues zu deployen") : L("Deploy \(p?.shownName ?? "")?", "\(p?.shownName ?? "") deployen?"),
-                 isPresented: Binding(get: { asks.deploy != nil && !longDeploy }, set: { if !$0 { asks.deploy = nil } }), presenting: p) { p in
-                if locked == nil {
-                    Button(nothingNew ? L("Build anyway with \(store.unlockName)", "Mit \(store.unlockName) trotzdem bauen") : L("Deploy with \(store.unlockName)", "Mit \(store.unlockName) deployen")) { Task { await store.deploy(p) } }
-                }
-                // The usual reason for building the same commit again on Render: a stale build cache.
-                if nothingNew && p.provider == .render && locked == nil {
-                    Button(L("Build without cache with \(store.unlockName)", "Mit \(store.unlockName) ohne Build-Cache bauen")) { Task { await store.deploy(p, clearCache: true) } }
-                }
-                Button(L("Cancel", "Abbrechen"), role: .cancel) {}
-            } message: { p in
-                if nothingNew {
-                    Text(([L("\(p.shownName) is already on the newest commit. A new build uses build minutes and changes nothing that is live.",
-                             "\(p.shownName) ist schon auf dem neuesten Stand. Ein neuer Build verbraucht Build-Minuten und ändert nichts am Live-Stand.")]
-                          + lockLines).joined(separator: "\n"))
-                } else {
-                    Text(([Self.noted(p.deploySummary)] + lockLines).joined(separator: "\n"))
-                }
-            }
             // The gate asked when the question opens (reads only): the lock shows before the tap.
             .onChange(of: asks.deploy?.key) { _, key in
                 if key != nil, let p = asks.deploy { Task { await store.precheckDeploy(p) } }
             }
-            // Many hints: every one readable before Face ID, in a sheet that scrolls.
-            .sheet(isPresented: Binding(get: { asks.deploy != nil && longDeploy }, set: { if !$0 { asks.deploy = nil } })) {
-                if let p {
-                    AskSheet(title: L("Deploy \(p.shownName)?", "\(p.shownName) deployen?"), lines: lines, names: [],
-                             confirm: L("Deploy with \(store.unlockName)", "Mit \(store.unlockName) deployen")) {
-                        asks.deploy = nil; Task { await store.deploy(p) }
-                    } cancel: { asks.deploy = nil }
-                }
+            // A sheet, not a system dialog: only there the target can show large and in colour (AskSheet).
+            .sheet(isPresented: Binding(get: { asks.deploy != nil }, set: { if !$0 { asks.deploy = nil } })) {
+                if let p = asks.deploy { DeploySheet(store: store, p: p) { asks.deploy = nil } }
             }
-            .ask(L("Deploy \(plural(fresh.count, ("project", "Projekt"), ("projects", "Projekte")))?", "\(plural(fresh.count, ("project", "Projekt"), ("projects", "Projekte"))) deployen?"),
-                 isPresented: Binding(get: { asks.deployAll != nil && !longAll }, set: { if !$0 { asks.deployAll = nil } }), presenting: asks.deployAll) { _ in
-                Button(L("Deploy \(fresh.count)", "\(fresh.count) deployen")) { Task { await store.deployMany(fresh) } }.disabled(fresh.isEmpty)
-                Button(L("Cancel", "Abbrechen"), role: .cancel) {}
-            } message: { _ in
-                Text(PhoneProject.nameList(fresh.map(\.shownName)) + ". " + Self.allLines(fresh, skipped: skipped, store: store).joined(separator: "\n"))
-            }
-            .sheet(isPresented: Binding(get: { asks.deployAll != nil && longAll }, set: { if !$0 { asks.deployAll = nil } })) {
+            .sheet(isPresented: Binding(get: { asks.deployAll != nil }, set: { if !$0 { asks.deployAll = nil } })) {
                 AskSheet(title: L("Deploy \(plural(fresh.count, ("project", "Projekt"), ("projects", "Projekte")))?", "\(plural(fresh.count, ("project", "Projekt"), ("projects", "Projekte"))) deployen?"),
+                         target: plural(fresh.count, ("project", "Projekt"), ("projects", "Projekte")),
                          lines: Self.allLines(fresh, skipped: skipped, store: store), names: fresh.map(\.shownName),
-                         confirm: L("Deploy \(fresh.count)", "\(fresh.count) deployen")) {
+                         confirm: L("Deploy \(fresh.count)", "\(fresh.count) deployen"), disabled: fresh.isEmpty) {
                     asks.deployAll = nil; Task { await store.deployMany(fresh) }
                 } cancel: { asks.deployAll = nil }
             }
@@ -259,6 +215,37 @@ struct DeployQuestions: ViewModifier {
         if let m = t.title, !m.isEmpty { what += " “\(m)”" }
         if let when { what += L(", from ", ", vom ") + when }
         return L("The previous deploy goes live again: \(what).", "Der vorige Deploy geht wieder live: \(what).")
+    }
+}
+
+/// The question before one deploy. It watches the store itself, so a lock of the deploy gate that arrives while it is
+/// open takes the button away.
+private struct DeploySheet: View {
+    @ObservedObject var store: PhoneStore
+    let p: PhoneProject
+    let close: () -> Void
+
+    var body: some View {
+        // Already on the newest commit: say so, as the Mac app does; a build changes nothing and costs minutes.
+        let nothingNew = p.upToDate
+        // The deploy gate's lock (team rules, approvals), shown before the tap: a deploy it refuses has no button to Face ID.
+        let locked = store.gateLocks[p.key]
+        let question = nothingNew ? [L("\(p.shownName) is already on the newest commit. A new build uses build minutes and changes nothing that is live.",
+                                       "\(p.shownName) ist schon auf dem neuesten Stand. Ein neuer Build verbraucht Build-Minuten und ändert nichts am Live-Stand.")]
+                                  : DeployQuestions.noted(p.deploySummary).components(separatedBy: "\n")
+        // The usual reason for building the same commit again on Render: a stale build cache.
+        var cache: (String, () -> Void)?
+        if nothingNew && p.provider == .render && locked == nil {
+            cache = (L("Build without cache with \(store.unlockName)", "Mit \(store.unlockName) ohne Build-Cache bauen"),
+                     { close(); Task { await store.deploy(p, clearCache: true) } })
+        }
+        let confirm = nothingNew ? L("Build anyway with \(store.unlockName)", "Mit \(store.unlockName) trotzdem bauen")
+                                 : L("Deploy with \(store.unlockName)", "Mit \(store.unlockName) deployen")
+        return AskSheet(title: nothingNew ? L("Nothing new to deploy", "Nichts Neues zu deployen") : L("Deploy \(p.shownName)?", "\(p.shownName) deployen?"),
+                        target: p.shownName + " · " + p.provider.rawValue, lines: question + (locked?.lines ?? []), names: [],
+                        confirm: locked == nil ? confirm : nil, extra: cache) {
+            close(); Task { await store.deploy(p) }
+        } cancel: { close() }
     }
 }
 

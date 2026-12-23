@@ -49,7 +49,7 @@ verschwindet, sobald der Stand einen Tag alt ist.
 
 ## Deployen und zurückrollen
 
-Nichts startet ohne Face ID (oder den Gerätecode):
+Nichts startet ohne Face ID (oder den Gerätecode). Die Frage vor dem Deploy zeigt das Ziel, **Produktion**, groß und rot: Dorthin geht jeder Deploy vom iPhone.
 
 - **Deployen …** bei einem wartenden Projekt deployt seinen neuesten Commit; „Alle … wartenden deployen …“ nennt jedes
   wartende Projekt und deployt alle nach einer Bestätigung und einer Face-ID-Frage.
@@ -262,7 +262,8 @@ Grund in Worten statt Codes; Codes stehen in der Diagnose und im Audit-Log. Für
 - Eine Mitteilungsaktion, ein Link oder ein Handoff für einen Commit öffnet nur das Projekt, wenn jetzt ein anderer wartet.
 - Bricht die Verbindung ab, während ein Deploy angefragt wird, schreibt das Audit-Log „unklar“ und ergänzt das Ergebnis später.
 - **Einstellungen → Audit-Log** listet, was auf diesem iPhone getan wurde, ein Abschnitt je Tag. Es öffnet mit heute;
-  „Alle“ zeigt die älteren Tage. Es liest nur. Mit verborgenen Namen fehlen Projekt, Login und Einzelheiten.
+  „Alle“ zeigt die älteren Tage. Ein Tipp öffnet einen Eintrag mit allen Angaben; ein abgelehnter klappt die Gründe auf.
+  Es liest nur. Mit verborgenen Namen fehlen Projekt, Login und Einzelheiten.
 - Ein schwacher Akku ist kein Grund zum Abbrechen: Hat der Host die Anfrage, läuft der Deploy dort, nicht auf dem iPhone.
 
 ## Was die iPhone-App nicht kann
