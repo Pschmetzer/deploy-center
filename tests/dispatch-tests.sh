@@ -118,6 +118,11 @@ case "$(cat "$tmp/claude-cwd")" in "$DEPLOYS_CONFIG/dispatch/work/"*) ok "the se
 expect "on a dc/ branch" "$(git -C "$(cat "$tmp/claude-cwd")" branch --show-current | cut -c1-3)" "dc/"
 [ -z "${DEBUG_DISPATCH:-}" ] || jq -c '.bundles[-2:]' "$DEPLOYS_CONFIG/dispatch-state.json"
 expect "running: two on this Mac" "$("$D" dispatch status --json | jq -r '.running.local')" 2
+# The number of a session that ended four days ago now belongs to another program: it holds no place.
+cp "$DEPLOYS_CONFIG/dispatch-state.json" "$tmp/state.keep"
+jq -c '.bundles |= map(if .place == "local" then .at -= 345600 else . end)' "$tmp/state.keep" > "$DEPLOYS_CONFIG/dispatch-state.json"
+expect "running: a number given out again is no session" "$("$D" dispatch status --json | jq -r '.running.local')" 0
+mv "$tmp/state.keep" "$DEPLOYS_CONFIG/dispatch-state.json"
 
 # --- localMax and cloudMax hold ---
 "$D" dispatch set localMax 0 >/dev/null; "$D" dispatch set cloudMax 0 >/dev/null

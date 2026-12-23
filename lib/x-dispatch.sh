@@ -158,12 +158,18 @@ dispatch_queue() {
   printf '%s\n' "$out"
 }
 
+# dispatch_alive <pid> <handed out at>: the session still runs. A program that started more than 10 minutes after the hand-out only has
+# its number: macOS gives numbers out again within days, and such a one held the place of a session for good.
+dispatch_alive() {
+  ps -o etime= -p "$1" 2>/dev/null | awk -v at="$2" -v now="$(date +%s)" '{ n = split($1, p, /[-:]/); s = p[n] + p[n-1] * 60 + (n > 2 ? p[n-2] * 3600 : 0) + (n > 3 ? p[n-3] * 86400 : 0); ok = now - s <= at + 600 } END { exit !ok }'
+}
+
 # dispatch_running <state> <now> <ttl hours>: {local: n, cloud: n} of the bundles that still count as running. A local
 # one runs while its process lives; a cloud one for ttlHours after it went out.
 dispatch_running() {
-  local pids alive="" p
-  pids="$(jq -r '.bundles // [] | .[] | select(.place == "local" and .status == "started" and (.pid // 0) > 1) | .pid' <<<"$1")"
-  for p in $pids; do kill -0 "$p" 2>/dev/null && alive="$alive $p"; done
+  local alive="" p at
+  while IFS=$'\t' read -r p at; do dispatch_alive "$p" "$at" && alive="$alive $p"; done \
+    < <(jq -r '.bundles // [] | .[] | select(.place == "local" and .status == "started" and (.pid // 0) > 1) | [.pid, (.at // 0)] | @tsv' <<<"$1")
   jq -c --argjson now "$2" --argjson ttl "$3" --arg alive " $alive " '
     {local: ([.bundles // [] | .[] | select(.place == "local" and .status == "started" and (.pid as $p | $alive | contains(" \($p) ")))] | length),
      cloud: ([.bundles // [] | .[] | select(.place == "cloud" and .status == "fired" and ($now - .at) < $ttl * 3600)] | length)}' <<<"$1"
@@ -268,14 +274,14 @@ dispatch_local() {
 # dispatch_clean <state>: drops the worktrees of local bundles whose session has ended, only when nothing in them would be
 # lost: no uncommitted or untracked file and every commit on a remote. The branch stays.
 dispatch_clean() {
-  local d wt pid
-  while IFS=$'\t' read -r d wt pid; do
+  local d wt pid at
+  while IFS=$'\t' read -r d wt pid at; do
     case "$wt" in "$CONFIG_DIR/dispatch/work/"?*) ;; *) continue ;; esac
-    [ -d "$wt" ] && ! kill -0 "$pid" 2>/dev/null || continue
+    [ -d "$wt" ] && ! dispatch_alive "$pid" "$at" || continue
     [ -z "$(git -c core.fsmonitor=false -C "$wt" status --porcelain 2>/dev/null || echo unreadable)" ] || continue
     [ -z "$(git -C "$wt" log --oneline -1 HEAD --not --remotes -- 2>/dev/null || echo unreadable)" ] || continue
     git -c core.hooksPath=/dev/null -c core.fsmonitor=false -C "$d" worktree remove "$wt" </dev/null >/dev/null 2>&1 || true
-  done < <(jq -r '.bundles // [] | .[] | select(.place == "local" and .status == "started" and (.pid // 0) > 1) | [.dir, .worktree, .pid] | @tsv' <<<"$1")
+  done < <(jq -r '.bundles // [] | .[] | select(.place == "local" and .status == "started" and (.pid // 0) > 1) | [.dir, .worktree, .pid, (.at // 0)] | @tsv' <<<"$1")
 }
 
 # dispatch_tick <dry>: hands out bundles while there is room. Prints JSON {started: [...], waiting: n, room: {...}}.
