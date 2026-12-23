@@ -18,6 +18,7 @@ case "$*" in
   "status --json --no-github")
     [ -n "${DEPLOYS_FAKE_NONE:-}" ] && { echo '[]'; exit 0; }
     [ -n "${DEPLOYS_FAKE_OLD_STATUS:-}" ] && { jq 'map(del(.repo))' "$here/status.json"; exit 0; }
+    [ -n "${DEPLOYS_FAKE_FAIL:-}" ] && { jq --arg n "$DEPLOYS_FAKE_FAIL" 'map(if .name == $n then .state = "ERROR" else . end)' "$here/status.json"; exit 0; }
     cat "$here/status.json" ;;
   "costs 31")
     [ -n "${DEPLOYS_FAKE_COSTS_FAIL:-}" ] && { echo "Error: Vercel is off here" >&2; exit 1; }

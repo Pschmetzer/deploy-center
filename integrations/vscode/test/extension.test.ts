@@ -614,3 +614,28 @@ test("the estimate (plan) is read again only when another commit waits", async (
     assert.equal(plans(), 2);
   } finally { delete process.env.DEPLOYS_FAKE_HEAD; }
 });
+
+test("a build that fails later is said once, one already failed at the first read is not", async () => {
+  const c = await ready();
+  assert.deepEqual(said("error"), []); // worker had failed before
+  process.env.DEPLOYS_FAKE_FAIL = "site";
+  try {
+    c.locate(); // the runner takes the environment when it is made
+    await c.refresh(); await c.refresh();
+    assert.deepEqual(said("error"), ["site: the build failed."]);
+    assert.deepEqual(vs.calls.find((x) => x.kind === "error")!.args.slice(1), ["Copy for AI", "Show log"]);
+  } finally { delete process.env.DEPLOYS_FAKE_FAIL; }
+});
+
+test("a followed deploy that fails is said once, not a second time by the refresh", async () => {
+  const c = await ready();
+  process.env.DEPLOYS_FAKE_FAIL = "app-web";
+  try {
+    c.locate();
+    vs.answers.warning.push("Deploy");
+    await c.deploy(project(c, "app-web"));
+    await until(() => said("error").length > 0);
+    await c.refresh();
+    assert.deepEqual(said("error"), ["app-web: the build failed."]);
+  } finally { delete process.env.DEPLOYS_FAKE_FAIL; }
+});

@@ -116,6 +116,10 @@ export class Controller implements vscode.TreeDataProvider<Project> {
   /** Timers of follow-ups (refresh later, follow a deploy); dispose clears them. */
   private readonly pending = new Set<ReturnType<typeof setTimeout>>();
   private disposed = false;
+  /** Whether each project's newest build had failed at the last full read, by "platform:name". */
+  private readonly wasFailed = new Map<string, boolean>();
+  /** Deploys being followed: follow() says their failure itself. */
+  private readonly following = new Set<string>();
 
   /** followMs: the pause between two looks at a started deploy (tests make it short). */
   constructor(private readonly followMs = 15_000) {
@@ -182,9 +186,27 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     this.shown = scoped.projects;
     this.matched = scoped.matched;
     if (loaded.failed) return this.render("error");
+    this.noticeFailures();
     if (!this.shown.length) { this.cost = ""; this.costFor = ""; return this.render(this.all.length && cfg().scope === "repo" ? "nomatch" : "empty"); }
     this.render("ok");
     this.costLoad = this.loadCost();
+  }
+
+  /** A build that failed since the last read, whoever started it (an agent, a colleague, the app): said once, never at the first read. */
+  private noticeFailures(): void {
+    for (const p of this.all) {
+      const key = `${p.platform}:${p.name}`;
+      // Not awaited: the message stays until someone answers, and the next read must not wait for that.
+      if (p.failed && this.wasFailed.get(key) === false && this.shown.includes(p) && !this.following.has(key)) void this.sayFailed(p);
+      this.wasFailed.set(key, p.failed);
+    }
+  }
+
+  private async sayFailed(p: Project): Promise<void> {
+    const ai = t("Copy for AI"), logBtn = t("Show log");
+    const btn = await vscode.window.showErrorMessage(t("{0}: the build failed.", p.name), ai, logBtn);
+    if (btn === ai) await this.copyForAi(p);
+    if (btn === logBtn) await this.showLog(p);
   }
 
   /** What each platform can do (preview, rollback, cancel, --sha), once per CLI: a local read, no network. Unreadable: the built-in list. */
@@ -458,6 +480,12 @@ export class Controller implements vscode.TreeDataProvider<Project> {
    * Each look reads the states only (no GitHub calls); the full read comes once, at the end.
    */
   private async follow(p: Project, afterRollback = false): Promise<void> {
+    const key = `${p.platform}:${p.name}`;
+    this.following.add(key);
+    try { await this.followBuild(p, afterRollback); } finally { this.following.delete(key); }
+  }
+
+  private async followBuild(p: Project, afterRollback: boolean): Promise<void> {
     let seen = false;
     let now: Project | undefined = p;
     for (let looks = 1; looks <= 60; looks++) {
@@ -476,12 +504,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
       if (step === "live") void vscode.window.showInformationMessage(t("{0} is live.", p.name));
       if (step === "canceled") void vscode.window.showWarningMessage(t("{0}: the build was canceled.", p.name));
       if (step === "gone") await this.unknownResult(p);
-      if (step === "failed" && now) {
-        const ai = t("Copy for AI"), logBtn = t("Show log");
-        const btn = await vscode.window.showErrorMessage(t("{0}: the build failed.", p.name), ai, logBtn);
-        if (btn === ai) await this.copyForAi(now);
-        if (btn === logBtn) await this.showLog(now);
-      }
+      if (step === "failed" && now) void this.sayFailed(now);
       return;
     }
     await this.refresh();
