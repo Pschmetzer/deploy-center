@@ -223,7 +223,7 @@ struct Row: View {
                     }
                 }
                 .help(moreText)
-                if let w = waitWhy, item.hasNewCommits, item.state == .idle {
+                if let w = waitWhy, item.hasNewCommits, item.notShipping {
                     HStack(spacing: 6) {
                         Label(w, systemImage: "pause.circle").font(.caption).foregroundStyle(.secondary).lineLimit(1).help(w)
                         if let f = waitFix { Button(f.title, action: f.run).buttonStyle(.link).font(.caption) }

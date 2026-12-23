@@ -208,8 +208,8 @@ final class Store: ObservableObject {
               // Said once a day, so only when every platform has answered (or failed).
               Platform.allCases.filter(canLoad).allSatisfy({ (loadedAt[$0] != nil && !fromCache.contains($0)) || loadError[$0] != nil }) else { return }
         let old = allItems.filter { i in
-            i.hasNewCommits && i.state == .idle && i.deployable && !isHidden(i)
-                && (i.oldestPendingAt.map { Date().timeIntervalSince($0) > Double(days) * 86400 } ?? false)
+            isWaiting(i)
+                &&(i.oldestPendingAt.map { Date().timeIntervalSince($0) > Double(days) * 86400 } ?? false)
         }
         guard !old.isEmpty else { return }
         let oldest = old.sorted { ($0.oldestPendingAt ?? .distantFuture) < ($1.oldestPendingAt ?? .distantFuture) }
