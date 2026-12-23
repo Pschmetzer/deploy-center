@@ -2,6 +2,13 @@
 
 Deutsch: [README.de.md](README.de.md).
 
+Start by what you want:
+
+- **Spend less on builds:** [MIGRATING.md](MIGRATING.md), [SAVINGS.md](SAVINGS.md), [AUTO-DEPLOY.md](AUTO-DEPLOY.md)
+- **My agent pushes a lot:** [CLAUDE-CODE.md](CLAUDE-CODE.md), [AGENT-RULES.md](AGENT-RULES.md), [PRS.md](PRS.md)
+- **I lead a team:** [TEAM.md](TEAM.md), [POLICY.md](POLICY.md), [AUDIT.md](AUDIT.md)
+- **Add a host:** [PROVIDERS.md](PROVIDERS.md), [GITHOSTS.md](GITHOSTS.md), [CONTRIBUTING.md](../CONTRIBUTING.md)
+
 | Page | For |
 |---|---|
 | [FIRST-START.md](FIRST-START.md) | The first-start tour, step by step |
