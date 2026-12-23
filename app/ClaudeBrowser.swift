@@ -108,6 +108,7 @@ final class ClaudeBrowserNav: WebPageDelegate {
             || h == "accounts.google.com" || h == "appleid.apple.com" || h.hasSuffix(".cloudflare.com") || h == "challenges.cloudflare.com"
     }
     override func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        if action.shouldPerformDownload && Self.allowed(action.request.url) { return .download }
         guard action.targetFrame?.isMainFrame ?? true else { return .allow }
         if Self.allowed(action.request.url) { return .allow }
         // Only a click goes on to the default browser: a redirect or a script does not.

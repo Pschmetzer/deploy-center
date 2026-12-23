@@ -342,15 +342,17 @@ final class BrowserNav: WebPageDelegate {
         ["http", "https", "about", "blob", "data"].contains(u?.scheme?.lowercased() ?? "about")
     }
     override func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        let own = ["data", "blob"].contains(action.request.url?.scheme?.lowercased() ?? "")
+        // A data: or blob: file is the page's own content; a web address goes through the tab's rules first.
+        if own && action.shouldPerformDownload { return .download }
         // A data: or blob: page as the whole tab is how a phishing page hides its address.
-        if (action.targetFrame?.isMainFrame ?? true), ["data", "blob"].contains(action.request.url?.scheme?.lowercased() ?? ""),
-           !action.shouldPerformDownload { return .cancel }
+        if (action.targetFrame?.isMainFrame ?? true), own { return .cancel }
         // A Vercel or Render tab stays on the dashboards and their sign-in pages (HostBrowser.swift).
         if (action.targetFrame?.isMainFrame ?? true), await MainActor.run(body: { HostBrowser.blocks(webView, action.request.url) }) {
             if action.navigationType == .linkActivated, let u = action.request.url { await MainActor.run { SafeLink.open(u) } }
             return .cancel
         }
-        if Self.allowed(action.request.url) { return .allow }
+        if Self.allowed(action.request.url) { return action.shouldPerformDownload ? .download : .allow }
         if let u = action.request.url, u.scheme?.lowercased() == "mailto" { await MainActor.run { _ = NSWorkspace.shared.open(u) } }
         return .cancel
     }
