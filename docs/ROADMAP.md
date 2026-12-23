@@ -1407,8 +1407,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - providers/render.sh — `cancel`/`rollback` liefern je Provider andere Felder (Render ohne `phase`, Vercel nur `state` bzw. ohne `phase`)
 - providers/ghpages.sh — `set-key` prüft nur `/rate_limit`, das jeder Token darf; fehlende Actions-Rechte fallen erst beim Deploy auf
 - providers/ghpages.sh — `add` prüft weder Workflow noch Branch
-- providers/digitalocean.sh — `set-key` und doctor verlangen `/v2/account`; ein Token nur mit App-Scopes (wie empfohlen) wird evtl. abgelehnt (Verdacht)
-- providers/koyeb.sh — `STASHED` gilt als Fehlschlag, ist vermutlich nur ein archivierter alter Deploy (Verdacht)
+- providers/fly.sh — Jeder unbekannte oder `stopped`-Zustand nach Absturz gilt als `ready` (Verdacht) [Rest offen: ein unbekannter Zustand gilt weiter als `ready`; das zu ändern verschiebt, wann `watch` endet]
 - providers/railway.sh — Lese-Abfragen werden bei 429/5xx/Timeout nie wiederholt, weil alles POST ist
 - providers/railway.sh — `services`, `environments`, `serviceInstances` ohne `pageInfo`; große Projekte werden evtl. abgeschnitten (Verdacht)
 - providers/northflank.sh — `dashboardUrl` setzt die Projekt-ID an die Team-Stelle `/t/…` (Verdacht)
@@ -1445,6 +1444,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Linux-Zeitplan für guard und autofix. `job_on` kennt nur launchd; unter Linux eine systemd-User-Timer-Unit oder eine crontab-Zeile schreiben. (deploys) [Rest offen]
 - Linux-Lauf ohne `column`, `security` und mit GNU-xargs. [Rest offen: ohne `column`, `security` und mit GNU-xargs]
 - Verzeichnis für Anbieter-Module. Eine Liste geprüfter Community-Module in `providers/` mit Testergebnis, damit neue Plattformen ohne Release der App dazukommen.
+- providers/ghpages.sh — nach dem empfohlenen Rollback (ein älterer Lauf neu gestartet) bleibt der neuere, kaputte Lauf nach `created_at` vorn … [Rest offen: `lastSha` stimmt, Phase und `latestId` kommen weiter vom neuesten Lauf nach `created_at`]
 - providers/amplify.sh — `state` war die Phase statt des rohen Status (jetzt der Status, PR); eine 7-stellige Job-Nummer außerhalb der 50 gelesenen gilt als Commit.
 - Mehrere Vercel-Teams in der App umschalten (das Skript kann nur eines gleichzeitig).
 - Mehrere Render-Workspaces nach Inhaber getrennt anzeigen.
