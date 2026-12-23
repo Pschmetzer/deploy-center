@@ -25,8 +25,9 @@ if [ -z "$bin" ] || ! command -v "$bin" >/dev/null 2>&1; then
   say "deploys not found" "Install Deploy Center, or set DEPLOYS in the workflow's environment"
 fi
 
-list="$("$bin" list --json </dev/null 2>/dev/null)"
-jq -e 'type == "array"' >/dev/null 2>&1 <<<"$list" || say "Could not read the projects" "Run deploys list in a terminal to see why"
+# Only names and platforms are needed: status --no-github asks the hosts alone, not GitHub for every project.
+list="$("$bin" status --json --no-github </dev/null 2>/dev/null)"
+jq -e 'type == "array"' >/dev/null 2>&1 <<<"$list" || say "Could not read the projects" "Run deploys status in a terminal to see why"
 
 # "web " (a name and a space): the preview of that project. A name on two platforms is shown as platform:name.
 name="${query%% }"

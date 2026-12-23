@@ -1,0 +1,2 @@
+- Status page: site checks run eight at a time, so a long list no longer runs out of its time budget; `"certs": true` shows the days left on each url's TLS certificate.
+- Alfred rollback: the project search reads names without asking GitHub.
