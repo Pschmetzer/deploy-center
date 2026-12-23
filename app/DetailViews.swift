@@ -597,6 +597,7 @@ struct ProjectDetail: View {
             ProjectSessionHint(item: item)
             Divider()
             DeployLaterSection(store: store, item: live).padding(.horizontal, 16)
+            DeployHistorySection(item: item)   // the last ten deploys from the journal
             ShippedSection(item: item)   // which PRs the next deploy takes live, and which the last ones did
             WhyNotLiveSection(item: item)   // what holds it back (deploys why --offline): lock, snooze, window, failure ...
             EnvDiffNote(item: item)   // production and preview variable names differ (switch off by default)
