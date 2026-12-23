@@ -322,6 +322,17 @@ expect "priority: renice only once" "$(ps -o ni= -p "$c2" | tr -d ' ')" "10"
 kill "$c1" "$c2" "$d1" 2>/dev/null; rm -f "$fx/psl" "$DEPLOYS_CONFIG/perf/lowered.tsv"; unset DEPLOYS_PERF_TASKPOLICY
 echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"
 
+# --- as the agent: measured first, the upkeep is a run of its own (one at a time) ---
+rm -f "$DEPLOYS_CONFIG/perf/last-clean" "$DEPLOYS_CONFIG/perf/upkeep.log"
+mkdir -p "$DEPLOYS_CONFIG/locks/agent-perf-upkeep"; echo "$$" > "$DEPLOYS_CONFIG/locks/agent-perf-upkeep/pid"
+DEPLOYS_LOG_ROTATE=1 DEPLOYS_PERF_NOTIFY_CMD=true ./deploys perf tick >/dev/null 2>&1; sleep 1
+expect "agent: an upkeep that still runs is not started again" "$([ -e "$DEPLOYS_CONFIG/perf/upkeep.log" ] && echo started)" ""
+rm -rf "$DEPLOYS_CONFIG/locks/agent-perf-upkeep"
+DEPLOYS_LOG_ROTATE=1 DEPLOYS_PERF_NOTIFY_CMD=true ./deploys perf tick >/dev/null 2>&1
+for _ in $(seq 1 150); do [ ! -f "$DEPLOYS_CONFIG/perf/last-clean" ] || break; sleep 0.2; done
+expect "agent: the upkeep ran beside it" "$([ -f "$DEPLOYS_CONFIG/perf/last-clean" ] && [ -e "$DEPLOYS_CONFIG/perf/upkeep.log" ] && echo yes)" "yes"
+for _ in $(seq 1 100); do [ -d "$DEPLOYS_CONFIG/locks/agent-perf-upkeep" ] && kill -0 "$(cat "$DEPLOYS_CONFIG/locks/agent-perf-upkeep/pid")" 2>/dev/null || break; sleep 0.2; done
+
 # --- the agent pauses check runs while the load is over 4 per core (real dummies, through deploys for the journal) ---
 mkcheck() { bash -c '(exec -a "$1" sleep 300) >/dev/null 2>&1 & echo $!' _ "$1"; }
 r1="$(mkcheck "node /w/a/node_modules/.bin/vitest run")"; sleep 1.2
@@ -414,6 +425,11 @@ echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"
 # --- through deploys ---
 expect "deploys perf status --json" "$(DEPLOYS_PERF_NORECORD=1 ./deploys perf status --json | jq -r .level)" "green"
 expect "perf install needs --yes" "$(./deploys perf install >/dev/null 2>&1; echo $?)" "2"
+mkdir -p "$tmp/lbin"; printf '#!/bin/sh\ncase "$1" in print) exit 1;; esac\nexit 0\n' > "$tmp/lbin/launchctl"; chmod +x "$tmp/lbin/launchctl"
+cp "$DEPLOYS_CONFIG/perf.json" "$tmp/perf.json.keep"
+( export DEPLOYS_LAUNCH_DIR="$tmp/la" PATH="$tmp/lbin:$PATH"; ./deploys perf install --yes >/dev/null 2>&1 )
+expect "the agent that measures is no background job" "$(grep -cE 'ProcessType</key><string>Standard|LowPriorityIO</key><false/>' "$tmp/la/app.deploycenter.perf.plist")" "2"
+mv "$tmp/perf.json.keep" "$DEPLOYS_CONFIG/perf.json"
 expect "perf hook prints the settings entry" "$(./deploys perf hook | sed -n '3,$p' | jq -r '.hooks[0].timeout')" "660"
 
 # --- perf status --json: many callers within a few seconds share one measurement ---

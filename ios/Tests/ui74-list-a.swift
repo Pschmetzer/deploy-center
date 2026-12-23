@@ -27,6 +27,7 @@ private func runUI74ListPartA1(_ ud: UserDefaults) {
     Pins.move(shown: ["c", "a", "b"], from: IndexSet(integer: 0), to: 3, ud)
     check(Pins.ordered(ud) == ["a", "x", "b", "c"], "ui74 a1: a move to the end")
     func p(_ id: String) -> PhoneProject { PhoneProject(provider: .vercel, id: id, name: id) }
+    ud.set(["a", "x", "b", "c"].map { p($0).key }, forKey: Pins.defaultsKey)
     check(Pins.inOrder([p("b"), p("a"), p("z")], ud).map(\.id) == ["a", "b"], "ui74 a1: pinned rows in pin order")
     ud.removeObject(forKey: Pins.defaultsKey)
     check(AutoHint.shows(count: 2, dismissed: -1) && !AutoHint.shows(count: 2, dismissed: 2) && AutoHint.shows(count: 3, dismissed: 2)
@@ -43,7 +44,7 @@ private func runUI74ListPartA1(_ ud: UserDefaults) {
     let same = SameChanges.firstOf(sections: [[two, other], [one]])
     check(same.isEmpty, "ui74 a1: same changes only inside one section")
     let same2 = SameChanges.firstOf(sections: [[two, other, one]])
-    check(same2 == ["one": two.key], "ui74 a1: same changes follow the shown order and name the first")
+    check(same2 == [one.key: two.key], "ui74 a1: same changes follow the shown order and name the first")
 }
 
 private enum Group74 { static var attentionTitle: String { PhoneProject.Group.attention.title } }

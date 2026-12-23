@@ -326,4 +326,12 @@ ss="$(cd "$tmp" && DEPLOYS="$tmp/fx11/deploys" bash "$OLDPWD/examples/claude-ses
 expect "session-start: the Mac level comes from deploys perf status" "$(printf '%s\n' "$ss" | grep -c 'level green')" 1
 expect "session-start: without git or deploys it prints nothing and exits 0" "$(cd "$tmp" && PATH=/usr/bin:/bin DEPLOYS=none-here bash "$OLDPWD/examples/claude-session-start.sh" </dev/null; echo "rc=$?")" "rc=0"
 
+# post-deploy-diary.sh: one line per start in the day's note; nothing without a folder.
+mkdir -p "$tmp/diary"
+DIARY_DIR="$tmp/diary" DEPLOYS_PROJECT=$'web\n- forged' DEPLOYS_PLATFORM=vercel DEPLOYS_SHA=abcdef0123 bash examples/post-deploy-diary.sh 2>/dev/null
+DIARY_DIR="$tmp/diary" DEPLOYS_PROJECT=api DEPLOYS_PLATFORM=render DEPLOYS_SHA='' bash examples/post-deploy-diary.sh 2>/dev/null
+expect "diary: a line per start, a line break in a name stays in it" "$(cat "$tmp"/diary/????-??-??.md | sed 's/^- ..:.. /T /')" \
+  $'T web- forged started on vercel, abcdef0\nT api started on render'
+expect "diary: without a folder it does nothing" "$(DIARY_DIR="$tmp/none" bash examples/post-deploy-diary.sh >/dev/null 2>&1; echo "$?:$([ -e "$tmp/none" ] && echo made)")" "0:"
+
 [ "$fails" = 0 ] && { echo "all example tests passed"; exit 0; } || { echo "$fails failed"; exit 1; }

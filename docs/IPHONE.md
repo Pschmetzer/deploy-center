@@ -41,7 +41,10 @@ uses only the histories already loaded; open a project to read its history.
 
 With the Mac connected through iCloud Keychain, an "Autopilot" card on the list shows what the Mac last reported:
 open pull requests, merged today, live today, speed mode on or off, conflicts, when the Mac's disk will be full and
-whether Claude is at its limit (and until when), with the age of that state. It shows only, starts nothing, and is
+whether Claude is at its limit (and until when), with the age of that state. It also says how busy the Mac is ("Mac is red, 4
+checks waiting"); a state older than 75 minutes reads "Mac not heard from". The "Mac" widget shows the same on the home
+and lock screen. The Mac hands a change over every ten minutes at most, the iPhone reads it when the app opens or iOS
+lets it refresh, so it is a recent state, not a live one; "How is the Mac" (Siri, see [REMOTE.md](REMOTE.md)) asks the Mac itself. It shows only, starts nothing, and is
 hidden once the state is a day old.
 
 ## Deploy and roll back
@@ -80,7 +83,7 @@ rollback question. **I am on call** in Settings lets production failures through
   app and asks for Face ID there. "Notify about" in Settings is "Waiting and failures" or "Failures only". A failure arrives with
   sound; news that something waits or went live arrives quietly, without sound or lighting up the screen. Settings also
   shows when iOS last let the background check run, since iOS decides how often it does.
-- **Widgets.** "Deploy Center" (what waits), "Deploy Center, filtered" (one platform, or only failed deploys), "Failed deploys" and "Open outages" on the home screen; on iOS 18 controls for Control Center, the
+- **Widgets.** "Deploy Center" (what waits), "Deploy Center, filtered" (one platform, or only failed deploys), "Failed deploys", "Open outages" and "Mac" (how busy the paired Mac is) on the home screen; on iOS 18 controls for Control Center, the
   lock screen and the Action button: what waits, "Failed deploys", "Project state" for one project you choose, and "Refresh now". Widgets
   hold no keys. A waiting project in the widget has a deploy button that only opens the app's question for it; the
   deploy starts after a tap there and Face ID.

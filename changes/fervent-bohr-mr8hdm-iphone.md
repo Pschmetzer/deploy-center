@@ -1,0 +1,1 @@
+- iPhone: the Autopilot card and a new "Mac" widget (home and lock screen) say how busy the paired Mac is, for example "Mac is red, 4 checks waiting", with the age of that state. It travels in the existing iPhone link (iCloud Keychain), only the level and the number of waiting checks.

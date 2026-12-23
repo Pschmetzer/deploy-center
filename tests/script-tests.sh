@@ -30,6 +30,8 @@ case "$args" in
   *"repos/me/app/compare/mono...main"*) echo '{"ahead_by":1,"status":"ahead","commits":[{"sha":"m1","commit":{"message":"web: header (#30)","committer":{"date":"2026-01-01T00:00:00Z"}}}],"files":[{"filename":"apps/web/header.tsx"},{"filename":"apps/web/new.tsx","previous_filename":"apps/web/old.tsx"}]}' ;;
   *"repos/me/app/compare/shared...main"*) echo '{"ahead_by":1,"status":"ahead","commits":[{"sha":"s1","commit":{"message":"ui: button (#31)","committer":{"date":"2026-01-01T00:00:00Z"}}}],"files":[{"filename":"packages/ui/button.tsx"}]}' ;;
   *"commits/c3/pulls"*) echo 13 ;;
+  # GitHub lists 250 commits of a comparison at most: here 1 of 300.
+  *"compare/many...main"*) echo '{"ahead_by":300,"status":"ahead","commits":[{"sha":"c1","commit":{"message":"feat: one (#1)","committer":{"date":"2026-01-02T00:00:00Z"}},"author":{"type":"User"}}]}' ;;
   *"compare/dead...main"*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
   *"compare/rate...main"*) echo "gh: API rate limit exceeded (HTTP 403)" >&2; exit 1 ;;
   *"pulls?state=open"*) echo '[{"draft":true,"user":{"type":"User"}},{"draft":false,"user":{"type":"Bot"}},{"draft":false,"user":{"type":"Bot"}},{"draft":false,"user":{"type":"User"}}]' ;;
@@ -148,6 +150,9 @@ pending_of me/app rate main "$pd"
 expect "compare rate limit is not" "$(find "$pd" -name '*rate*' | wc -l | tr -d ' ')" "0"
 pending_of me/app aaaa main "$pd"
 expect "compare status is kept" "$(jq -r .value.status "$pd"/me_app_aaaa_main.json)" "ahead"
+pending_of me/app many main "$pd"
+expect "compare past 250 commits: the count is the whole one, the PRs a floor" \
+  "$(jq -c '.value | [.commits, .prs, .partial]' "$pd"/me_app_many_main.json)" '[300,1,true]'
 
 # --- what waits: commits, PRs (squash, merge, rebase), open PRs ---
 out="$(with_heads '[{"name":"app","repo":"me/app","ref":"main","deployable":true,"lastSha":"aaaa"}]' | jq -c '.[0] | {changed, pendingCommits, pendingPRs, openPRs, openDrafts, openBots, pendingPartial}')"
@@ -1184,6 +1189,10 @@ st="$(env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" /bin/bash ./deploys guard
 expect "guard status --json: the shape the app reads" \
   "$(echo "$st" | jq -c '[.enabled, (.lastRun | type), (.lastActions[0] | [.platform, .project, .action, (.at | type), .error]), .allowances]')" \
   '[true,"number",["render","api","off","number",null],[]]'
+# A damaged state file may have held "first run pending": that run changes nothing, and writes a good file.
+printf 'not json' > "$GUARD_STATE"
+: > "$CALLS"; guard_main "" >/dev/null 2>&1
+expect "guard: after a damaged state file a run changes nothing" "$(offs):$(jq -r '.lastDry' "$GUARD_STATE")" ":true"
 guard_schedule_off
 expect "guard schedule off: removes the job" "$([ -f "$gd/agents/app.deploycenter.guard.plist" ] && echo there || echo gone)" "gone"
 

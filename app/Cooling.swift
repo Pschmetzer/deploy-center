@@ -6,13 +6,16 @@
 import SwiftUI
 
 /// One minute of perf/thermal.jsonl.
-struct CoolingSample: Codable, Equatable {
+struct CoolingSample: Codable, Equatable, Sendable {
     let t: Int          // epoch seconds
     let c: Double?      // hottest CPU die sensor, °C
     let fan: Double?    // average fan speed, RPM
     let st: Int         // ProcessInfo.ThermalState raw value: 0 nominal … 3 critical
     let lpc: Double?    // load per core from a fresh perf status
     let pad: Bool       // "Cooling pad on" at that minute
+    /// Marks set by hand (CoolingMarks.swift); nil when not set and in older lines.
+    var room: Double? = nil     // room temperature, °C
+    var place: String? = nil    // CoolingPlace
 }
 
 /// Reads thermal.jsonl once, then only the lines added since: the file has up to 12 000 lines and is looked at every 3 minutes.
@@ -47,6 +50,8 @@ enum CoolingLog {
     /// Appends one line; past 12 000 lines (a bit over a week) keeps the last 7 days.
     @MainActor static func append(_ s: CoolingSample, file: URL? = nil) {
         let f = file ?? Self.file
+        // The room and the place go into the real log only; a test's file gets the line as it is.
+        let s = file == nil ? CoolingMarks.marked(s) : s
         guard let line = try? JSONEncoder().encode(s) else { return }
         try? FileManager.default.createDirectory(at: f.deletingLastPathComponent(), withIntermediateDirectories: true)
         if let h = try? FileHandle(forWritingTo: f) {
@@ -60,7 +65,7 @@ enum CoolingLog {
         let n = countedLines(f, added: line.count + 1)
         if n > 12_000, let text = try? String(contentsOf: f, encoding: .utf8) {
             let cut = s.t - 7 * 86_400
-            // The time stamp comes first in every line (`{"t":…`): lines are cut by it without decoding 12 000 samples.
+            // Lines are cut by their time stamp without decoding 12 000 samples.
             let keep = text.split(separator: "\n").filter { lineTime($0).map { $0 >= cut } ?? false }
             let out = keep.joined(separator: "\n") + "\n"
             try? out.write(to: f, atomically: true, encoding: .utf8)
@@ -68,11 +73,10 @@ enum CoolingLog {
         }
     }
 
-    /// The `t` of a line that starts with `{"t":`, or nil for anything else.
+    /// The `t` of a line, wherever it stands (JSONEncoder promises no order of the keys), or nil for anything else.
     static func lineTime(_ line: Substring) -> Int? {
-        let head = "{\"t\":"
-        guard line.hasPrefix(head) else { return nil }
-        return Int(line.dropFirst(head.count).prefix { $0.isNumber })
+        guard line.hasPrefix("{"), let key = line.range(of: "\"t\":") else { return nil }
+        return Int(line[key.upperBound...].prefix { $0.isNumber })
     }
 
     private static func fileSize(_ f: URL) -> Int {
@@ -118,7 +122,10 @@ enum CoolingLog {
 /// The comparison: per load band, the median temperature and fan speed and the share of warm minutes, with and
 /// without the pad. Minutes in the first 10 after switching are left out (the case needs time to heat or cool).
 enum CoolingCompare {
-    struct Side: Equatable { let n: Int; let celsius: Double?; let fan: Double?; let warmShare: Double }
+    /// `n` counts the minutes with a temperature: a missing sensor is no minute. `low` and `high` are the quartiles;
+    /// `aboveRoom` is known only with enough minutes that have a room temperature.
+    struct Side: Equatable { let n: Int; let celsius: Double?; let fan: Double?; let warmShare: Double
+        var low: Double? = nil; var high: Double? = nil; var aboveRoom: Double? = nil }
     struct Band: Equatable { let label: String; let with: Side; let without: Side
         var enough: Bool { with.n >= CoolingCompare.minSamples && without.n >= CoolingCompare.minSamples } }
 
@@ -135,16 +142,6 @@ enum CoolingCompare {
         return (n > 0 ? n : 10) * 60
     }
 
-    /// The pad switch may be forgotten: unchanged for more than 8 hours (`switched`, epoch seconds of the last
-    /// change), and the median temperature of the last 10 minutes is 12 °C or more away from the hour before.
-    static func forgotten(_ samples: [CoolingSample], switched: Int, now: Int) -> Bool {
-        guard switched > 0, now - switched > 8 * 3600 else { return false }
-        let recent = samples.filter { $0.t > now - 600 }.compactMap(\.c)
-        let before = samples.filter { $0.t > now - 4200 && $0.t <= now - 600 }.compactMap(\.c)
-        guard recent.count >= 5, before.count >= 20, let a = median(recent), let b = median(before) else { return false }
-        return abs(a - b) >= 12
-    }
-
     static func bands() -> [(String, ClosedRange<Double>)] {
         [(L("idle (load < 0.5/core)", "ruhig (Last < 0,5/Kern)"), 0...0.5),
          (L("medium (0.5–1.5)", "mittel (0,5–1,5)"), 0.5...1.5),
@@ -157,29 +154,45 @@ enum CoolingCompare {
         return s.count % 2 == 1 ? s[m] : (s[m - 1] + s[m]) / 2
     }
 
-    /// The samples that count: with a load figure, and at least `settle` seconds after the last switch.
+    /// The value a share `q` of the way through the sorted values (0.25: a quarter lies below).
+    static func quantile(_ v: [Double], _ q: Double) -> Double? {
+        guard !v.isEmpty else { return nil }
+        let s = v.sorted(), at = Double(s.count - 1) * min(1, max(0, q)), i = Int(at)
+        return i + 1 < s.count ? s[i] + (s[i + 1] - s[i]) * (at - Double(i)) : s[i]
+    }
+
+    /// The samples that count: with a load figure, and at least `settle` seconds after the pad was switched or the Mac
+    /// was put somewhere else.
     static func settled(_ samples: [CoolingSample]) -> [CoolingSample] {
         var out: [CoolingSample] = []
-        var lastPad: Bool?, switchedAt: Int?
+        var lastPad: Bool?, lastPlace: String?, switchedAt: Int?
         for s in samples.sorted(by: { $0.t < $1.t }) {
             if let p = lastPad, p != s.pad { switchedAt = s.t }
             lastPad = s.pad
+            // The first mark ever only names where the Mac already stood.
+            if let old = lastPlace, let new = s.place, old != new { switchedAt = s.t }
+            if s.place != nil { lastPlace = s.place }
             if s.lpc != nil, switchedAt.map({ s.t - $0 >= settle }) ?? true { out.append(s) }
         }
         return out
     }
 
-    static func compare(_ samples: [CoolingSample]) -> [Band] {
-        let ok = settled(samples)
+    /// `place`: only the minutes marked with it; nil compares all.
+    static func compare(_ samples: [CoolingSample], place: String? = nil) -> [Band] {
+        let need = minSamples
+        let ok = settled(samples).filter { place == nil || $0.place == place }
         return bands().map { label, range in
             let inBand = ok.filter { s in
                 guard let l = s.lpc else { return false }
                 return range.upperBound >= 1_000 ? l > range.lowerBound : (l >= range.lowerBound && l < range.upperBound)
             }
             func side(_ pad: Bool) -> Side {
-                let x = inBand.filter { $0.pad == pad }
-                return Side(n: x.count, celsius: median(x.compactMap(\.c)), fan: median(x.compactMap(\.fan)),
-                            warmShare: x.isEmpty ? 0 : Double(x.filter { $0.st >= 1 }.count) / Double(x.count))
+                let x = inBand.filter { $0.pad == pad && $0.c != nil }
+                let temps = x.compactMap(\.c)
+                let above = x.compactMap { s -> Double? in s.c.flatMap { c in s.room.map { c - $0 } } }
+                return Side(n: x.count, celsius: median(temps), fan: median(x.compactMap(\.fan)),
+                            warmShare: x.isEmpty ? 0 : Double(x.filter { $0.st >= 1 }.count) / Double(x.count),
+                            low: quantile(temps, 0.25), high: quantile(temps, 0.75), aboveRoom: above.count >= need ? median(above) : nil)
             }
             return Band(label: label, with: side(true), without: side(false))
         }
@@ -198,6 +211,20 @@ enum CoolingCompare {
         parts.append(L("warm", "warm") + String(format: " %.0f %% → %.0f %%", b.without.warmShare * 100, b.with.warmShare * 100))
         return parts.joined(separator: " · ")
     }
+
+    /// The minutes behind each side and their spread (the middle half): "with pad 42 min, 61–66 °C · without 80 min,
+    /// 70–78 °C". Two spreads that overlap say little, whatever the medians say.
+    static func detail(_ b: Band) -> String {
+        func side(_ s: Side) -> String {
+            guard s.n > 0, let lo = s.low, let hi = s.high else { return "0 min" }
+            return "\(s.n) min, " + String(format: "%.0f–%.0f °C", lo, hi)
+        }
+        var out = L("with pad ", "mit Pad ") + side(b.with) + " · " + L("without ", "ohne ") + side(b.without)
+        if b.enough, let w = b.with.aboveRoom, let o = b.without.aboveRoom {
+            out += " · " + L("above the room ", "über Raumtemperatur ") + String(format: "%.0f → %.0f °C", o, w)
+        }
+        return out
+    }
 }
 
 /// The card in the performance panel: the switch and the comparison.
@@ -210,7 +237,17 @@ struct CoolingCard: View {
     @AppStorage(CoolingCompare.settleKey) private var settleMinutes = 10
     /// When the switch was changed last (epoch seconds; 0 = not known).
     @AppStorage("coolingPadSwitched") private var switched = 0
-    @State private var forgotten = false
+    /// "The switch is right": no question for a while (epoch seconds).
+    @AppStorage("coolingPadConfirmed") private var confirmed = 0
+    @AppStorage(CoolingMarks.placeKey) private var place = ""
+    @AppStorage("coolingComparePlace") private var onlyPlace = false
+    @State private var hint: CoolingPadHint?
+    @State private var days: [CoolingDay] = []
+    @State private var scatter: [CoolingSample] = []
+    @State private var loaded = false
+
+    /// What one look at the log gives, worked out off the main thread.
+    private struct Look: Sendable { let bands: [CoolingCompare.Band]; let hint: CoolingPadHint?; let days: [CoolingDay]; let scatter: [CoolingSample] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -223,18 +260,33 @@ struct CoolingCard: View {
                 Text(L("Fans now: ", "Lüfter jetzt: ") + String(format: "%.0f ", f) + L("RPM", "U/min") + " · " + ThermalSensor.stateText(perf.thermalState))
                     .font(.caption).foregroundStyle(.secondary)
             }
+            if let h = hint {
+                Text(h.text).font(.caption).foregroundStyle(Color.warningText).fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Button(h.looksOn ? L("Switch to \"pad on\"", "Auf „Pad an“ stellen") : L("Switch to \"pad off\"", "Auf „Pad aus“ stellen")) { padOn = h.looksOn }
+                    Button(L("The switch is right", "Der Schalter stimmt")) { confirmed = Int(Date().timeIntervalSince1970); hint = nil }
+                }
+                .controlSize(.small)
+            }
             ForEach(bands, id: \.label) { b in
                 HStack(alignment: .firstTextBaseline) {
                     Text(b.label).font(.caption.weight(.medium)).frame(width: 150, alignment: .leading)
-                    Text(CoolingCompare.summary(b)).font(.caption.monospacedDigit()).foregroundStyle(b.enough ? .primary : .secondary)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(CoolingCompare.summary(b)).font(.caption.monospacedDigit()).foregroundStyle(b.enough ? .primary : .secondary)
+                        Text(CoolingCompare.detail(b)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                    }
                 }
             }
-            if forgotten {
-                Text(L("The temperature jumped, and the switch has not changed for more than 8 hours. Is it still right?",
-                       "Die Temperatur ist gesprungen, und der Schalter ist seit über 8 Stunden unverändert. Stimmt er noch?"))
-                    .font(.caption).foregroundStyle(Color.warningText).fixedSize(horizontal: false, vertical: true)
+            CoolingMarksRow()
+            if !place.isEmpty {
+                Toggle(L("Compare only minutes with the Mac standing like this", "Nur Minuten vergleichen, in denen der Mac so steht"), isOn: $onlyPlace)
+                    .toggleStyle(.checkbox).font(.caption)
             }
             CoolingChartRow()
+            if loaded {
+                CoolingScatter(points: scatter)
+                CoolingHeatView(days: days)
+            }
             HStack {
                 Picker(L("Leave out after switching", "Nach dem Umschalten auslassen"), selection: $settleMinutes) {
                     ForEach([5, 10, 15, 30], id: \.self) { m in Text(L("\(m) min", "\(m) Min")).tag(m) }
@@ -244,28 +296,31 @@ struct CoolingCard: View {
                 }
             }
             .controlSize(.small).font(.caption)
-            Text(L("Without → with pad, medians at similar load. Set the switch whenever you put the Mac on or off the pad; the first \(settleMinutes) minutes after switching are left out. A rough comparison: room temperature, charging and the lid change it too.",
-                   "Ohne → mit Pad, Mediane bei ähnlicher Last. Stell den Schalter um, wann immer du den Mac aufs Pad stellst oder runternimmst; die ersten \(settleMinutes) Minuten danach zählen nicht. Ein grober Vergleich: Raumtemperatur, Laden und Deckel ändern ihn auch."))
+            Text(L("Without → with pad, medians at similar load. Set the switch whenever you put the Mac on or off the pad; the first \(settleMinutes) minutes after switching are left out. The range is the middle half of the minutes. A rough comparison: charging changes it too, and so do the room and the place unless you mark them.",
+                   "Ohne → mit Pad, Mediane bei ähnlicher Last. Stell den Schalter um, wann immer du den Mac aufs Pad stellst oder runternimmst; die ersten \(settleMinutes) Minuten danach zählen nicht. Der Bereich ist die mittlere Hälfte der Minuten. Ein grober Vergleich: Laden ändert ihn auch, ebenso Raum und Standort, wenn du sie nicht markierst."))
                 .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .onChange(of: padOn) { _, _ in
             switched = Int(Date().timeIntervalSince1970)
-            forgotten = false
+            hint = nil
         }
         // Up to 12 000 lines: read off the main thread, every few minutes, not on every temperature change.
-        .task(id: "\(padOn) \(settleMinutes) \(minSamples)") {
+        .task(id: "\(padOn) \(settleMinutes) \(minSamples) \(onlyPlace) \(place) \(confirmed)") {
             let file = CoolingLog.file
             while !Task.isCancelled {
-                let since = switched, now = Int(Date().timeIntervalSince1970)
+                let since = max(switched, confirmed), now = Date(), pad = padOn
+                let only = onlyPlace && !place.isEmpty ? place : nil
                 let reader = self.reader
-                let read = await Task.detached(priority: .utility) { () -> ([CoolingCompare.Band], Bool) in
-                    // Only what was appended since the last look (the reader keeps the samples and the place).
+                let look = await Task.detached(priority: .utility) { () -> Look in
+                    // Only what was appended since the last look (the reader keeps the samples and its place in the file).
                     let samples = reader.read(file)
-                    return (CoolingCompare.compare(samples), CoolingCompare.forgotten(samples, switched: since, now: now))
+                    return Look(bands: CoolingCompare.compare(samples, place: only),
+                                hint: CoolingPadHint.find(samples, padOn: pad, quietSince: since, now: Int(now.timeIntervalSince1970)),
+                                days: CoolingHeat.perDay(samples, now: now), scatter: CoolingExport.scatter(samples))
                 }.value
                 guard !Task.isCancelled else { return }
-                bands = read.0
-                forgotten = read.1
+                bands = look.bands; hint = look.hint; days = look.days; scatter = look.scatter
+                loaded = true
                 try? await Task.sleep(nanoseconds: 180_000_000_000)
             }
         }

@@ -108,6 +108,7 @@ struct DeployWidgets: WidgetBundle {
         ProjectControl()
         RefreshControl()
         FilteredWidget()
+        MacStateWidget()      // the paired Mac's load (MacStateWidget.swift)
         #endif
     }
 }

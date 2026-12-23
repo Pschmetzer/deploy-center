@@ -270,7 +270,7 @@ perf_notify() {  # perf_notify <title> <text>
 # perf_tick: one run of the agent. Writes perf/status.json (the app and the MCP server read it), a sample, the
 # red-since time; notifies once red for notifyAfterMin (at most every notifyEveryMin); cleanup every 10 min.
 perf_tick_main() {
-  local raw procs conf snap now lvl since last top lastc
+  local raw procs conf snap now lvl since last top
   conf="$(perf_conf)"; raw="$(perf_raw)" || return 0; procs="$(perf_procs "$(echo "$raw" | awk '{print $5}')")" || return 0
   now="${raw%% *}"
   snap="$(perf_judge "$raw" "$procs" "$conf" "$(perf_prev_sample "$now" 30)")" || return 0
@@ -297,14 +297,36 @@ perf_tick_main() {
   else
     rm -f "$PERF_DIR/red-since"
   fi
+  perf_lower_checks "$lvl" || true
+  perf_pause_checks "$snap" || true
+  ! declare -F perfuse_tick >/dev/null || perfuse_tick "$snap" || true   # lib/x-perf-usage.sh: CPU time per session, check runs, causes
+  ! declare -F perfwarn_tick >/dev/null || perfwarn_tick "$snap" || true   # lib/x-perf-warn.sh: what is about to go wrong
+  [ ! -f "$(perf_relief_file)" ] || perf_relief_resume >/dev/null || true
+  # The upkeep takes minutes on a busy Mac. As the agent it is a run of its own, so the next reading is not late.
+  if [ "${DEPLOYS_LOG_ROTATE:-}" = 1 ] && [ -n "${SELF:-}" ] && declare -F disk_run_limited >/dev/null; then
+    if ! job_locked "$CONFIG_DIR/locks/agent-perf-upkeep"; then disk_run_limited --own --detach perf tick --upkeep </dev/null > "$PERF_DIR/upkeep.log" 2>&1 & fi
+  else perf_upkeep "$snap" "$conf"; fi
+  ! declare -F perfstore_fast >/dev/null || perfstore_fast "$(jq -r 'if .level == "green" then .levelRaw // .level else .level end' <<<"$snap")" || true   # every 5 s while the Mac is busy: last, it fills the minute
+  ! declare -F perfsense_cost >/dev/null || perfsense_cost || true
+  return 0
+}
+
+# perf_upkeep [<status JSON> <perf.json>]: what the agent does beside measuring, one run at a time (lib/x-single.sh).
+# Without arguments (`perf tick --upkeep`) from the status the agent has just written; nothing when that is old.
+perf_upkeep() {
+  local snap="${1:-}" conf="${2:-}" now lvl lastc
+  if [ -z "$snap" ]; then
+    snap="$(jq -c --argjson n "$(perf_now)" 'select((.time | type) == "number" and .time > $n - 300)' "$PERF_DIR/status.json" 2>/dev/null)" || return 0
+    [ -n "$snap" ] || return 0
+    conf="$(perf_conf)"
+  fi
+  IFS=' ' read -r now lvl <<<"$(jq -r '"\(.time) \(.level)"' <<<"$snap")"
   if [ "$(jq -r '(.reap // {}).enabled // false' <<<"$conf")" = true ] && [ $(( now - $(perf_stamp last-reap) )) -ge 300 ]; then
     echo "$now" > "$PERF_DIR/last-reap"; json=0 perf_reap_main --yes --quiet --notify || true
   fi
   if declare -F perfdocker_idle_tick >/dev/null && [ $(( now - $(perf_stamp last-docker) )) -ge 300 ]; then
     echo "$now" > "$PERF_DIR/last-docker"; perfdocker_idle_tick "$lvl" "$(jq -r '.memoryTight // false' <<<"$snap")" || true
   fi
-  perf_lower_checks "$lvl" || true
-  perf_pause_checks "$snap" || true
   ! declare -F perf_shed_tick >/dev/null || perf_shed_tick "$snap" || true
   ! declare -F perf_finished_tick >/dev/null || perf_finished_tick || true
   ! declare -F disk_tick >/dev/null || disk_tick || true
@@ -314,13 +336,10 @@ perf_tick_main() {
   ! declare -F pgidle_tick >/dev/null || pgidle_tick || true   # lib/x-pgidle.sh
   ! declare -F cp_auto_tick >/dev/null || cp_auto_tick || true   # lib/claudeprofiles.sh
   ! declare -F memhog_tick >/dev/null || memhog_tick || true   # lib/x-memhog.sh: one notification per memory hog
-  ! declare -F perfuse_tick >/dev/null || perfuse_tick "$snap" || true   # lib/x-perf-usage.sh: CPU time per session, check runs, causes
-  ! declare -F perfwarn_tick >/dev/null || perfwarn_tick "$snap" || true   # lib/x-perf-warn.sh: what is about to go wrong
   ! declare -F cpuhog_tick >/dev/null || cpuhog_tick || true   # lib/x-cpuhog.sh: a core busy for long
   ! declare -F clean_tick >/dev/null || clean_tick "$lvl" || true
   ! declare -F perf_maint_tick >/dev/null || perf_maint_tick || true   # lib/perfmaint.sh: weekly upkeep, lowest priority
   ! declare -F wtdeps_tick >/dev/null || wtdeps_tick || true   # lib/x-worktree-deps.sh: new worktrees get node_modules as a clone
-  [ ! -f "$(perf_relief_file)" ] || perf_relief_resume >/dev/null || true
   ! declare -F log_rotate >/dev/null || [ -z "$(find "$PERF_DIR/clean.log" -size +1024k 2>/dev/null)" ] || mv -f "$PERF_DIR/clean.log" "$PERF_DIR/clean.log.1"
   declare -F perf_caches >/dev/null && perf_caches measure >/dev/null 2>&1 &
   lastc="$(cat "$PERF_DIR/last-clean" 2>/dev/null || echo 0)"
@@ -328,9 +347,10 @@ perf_tick_main() {
     echo "$now" > "$PERF_DIR/last-clean"
     if [ "$(jq -r .clean <<<"$conf")" = true ]; then json=0 perf_clean_main --yes --quiet; else json=0 perf_clean_main --dry-run --quiet; fi
   fi
+  ! declare -F perfstacks_tick >/dev/null || perfstacks_tick "$snap" || true   # lib/x-perf-stacks.sh: memory per Docker stack
+  ! declare -F perfbat_tick >/dev/null || perfbat_tick "$snap" || true   # lib/x-perf-bench.sh: battery once a week
   ! declare -F perfsense_tick >/dev/null || perfsense_tick "$snap" || true   # lib/x-perf-sense.sh: sizes once a day
-  ! declare -F perfstore_fast >/dev/null || perfstore_fast "$(jq -r 'if .level == "green" then .levelRaw // .level else .level end' <<<"$snap")" || true   # every 5 s while the Mac is busy: last, it fills the minute
-  ! declare -F perfsense_cost >/dev/null || perfsense_cost || true
+  ! declare -F perfbench_tick >/dev/null || perfbench_tick "$snap" || true   # monthly, only when switched on
   return 0
 }
 
@@ -560,7 +580,7 @@ perfclean_main() {
   case "$sub" in
     clean) perf_clean_main "$@" ;;
     reap) perf_reap_main "$@" ;;
-    tick) perf_tick_main ;;
+    tick) if [ "${1:-}" = --upkeep ]; then perf_upkeep; else perf_tick_main; fi ;;
     resume) perf_resume_main "$@" ;;
     hook)
       echo "The Claude Code hook (integrations/claude-code/hooks/perf-gate.sh): copy it to ~/.claude/hooks/perf-gate.sh"
@@ -576,7 +596,7 @@ perfclean_main() {
       # Installing again without any of these keeps what was switched on before.
       [ $((clean + dock + reap + shed + fin + pch)) -gt 0 ] || read -r clean dock reap shed fin pch <<<"$(jq -r '[.clean == true, .docker.autoStop == true, .reap.enabled == true, .shed.enabled == true, .stopFinished.enabled == true, .pauseChecks.enabled == true] | map(if . then 1 else 0 end) | join(" ")' "$PERF_CONF" 2>/dev/null || echo "0 0 0 0 0 0")"
       jq -c --argjson c "$clean" --argjson d "$dock" --argjson r "$reap" --argjson s "$shed" --argjson f "$fin" --argjson p "$pch" '.clean = ($c == 1) | .docker = ((.docker // {}) + {autoStop:($d == 1)}) | .reap = ((.reap // {}) + {enabled:($r == 1)}) | .shed = ((.shed // {}) + {enabled:($s == 1)}) | .stopFinished = ((.stopFinished // {}) + {enabled:($f == 1)}) | .pauseChecks = ((.pauseChecks // {}) + {enabled:($p == 1)})' "$PERF_CONF" > "$PERF_CONF.new" && mv -f "$PERF_CONF.new" "$PERF_CONF"
-      job_on "$PERF_LABEL" 60 deploys-perf perf tick
+      JOB_NORMAL=1 job_on "$PERF_LABEL" 60 deploys-perf perf tick
       echo "Installed $PERF_LABEL: every minute status and samples, a notification when red for a while, cleanup every 10 min ($( [ "$clean" = 1 ] && echo "stops orphans" || echo "report only" )), Docker idle stop $( [ "$dock" = 1 ] && echo on || echo off ), hung check runs stopped every 5 min $( [ "$reap" = 1 ] && echo on || echo off ), shedding under memory pressure $( [ "$shed" = 1 ] && echo on || echo off ), dev servers of finished work stopped $( [ "$fin" = 1 ] && echo on || echo off ), check runs paused over 4 per core $( [ "$pch" = 1 ] && echo on || echo off ). Log: $PERF_DIR/clean.log" ;;
     uninstall)
       declare -F job_off >/dev/null || { echo "perf uninstall runs through deploys." >&2; return 1; }

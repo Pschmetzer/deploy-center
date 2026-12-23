@@ -1,0 +1,1 @@
+- Mac load widget: it now shows load per core, CPU temperature and swap, the last three hours as small bars, and the level also as a shape (circle, triangle, square) and a word. Once the app has not run for a while it says so instead of keeping the last level.
