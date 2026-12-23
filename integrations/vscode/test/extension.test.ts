@@ -523,3 +523,17 @@ test("a command from the waiting-commits view takes the clicked row's project", 
   // Only one project fits the filter, and it is another one: asking again would silently take it.
   assert.equal((await c.pick(node, (p) => p.name === "app-web"))?.name, "blog");
 });
+
+test("deploy while a build runs: the question and the menu say that a second one costs again", async () => {
+  const c = await ready();
+  vs.answers.warning.push(undefined);
+  await c.deploy(project(c, "docs"));
+  const detail = String(vs.calls.find((x) => x.kind === "warning")!.args[1].detail);
+  assert.match(detail, /A build is running already\. A second one costs again\./);
+  assert.doesNotMatch(detail, /Nothing is known to be waiting/);
+  const shown: { label: string; description?: string }[][] = [];
+  const orig = vs.window.showQuickPick;
+  vs.window.showQuickPick = (items) => { shown.push(items); return Promise.resolve(undefined); };
+  try { await c.projectMenu(project(c, "docs")); } finally { vs.window.showQuickPick = orig; }
+  assert.match(String(shown[0].find((i) => i.label.includes("Deploy again"))?.description), /costs again/);
+});

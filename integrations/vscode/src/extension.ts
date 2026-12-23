@@ -22,6 +22,7 @@ const SITE = "https://deploycenter.app";
 const FOCUS_STALE_MS = 60_000;
 /** How long a start may take (as Raycast and the MCP server allow): ending it sooner can cut an upload off. */
 const DEPLOY_TIMEOUT_MS = 300_000;
+const alreadyBuilding = () => t("A build is running already. A second one costs again.");
 /** Build logs open as documents of this scheme: read-only, never saved, no "unsaved" prompt. */
 const LOG_SCHEME = "deploy-center-log";
 /** The month's costs are read at most this often: the CLI asks the billing API once per day of the month. */
@@ -356,10 +357,10 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     // With something waiting, deploying is what the menu is for: first. With nothing waiting it
     // only rebuilds the same commit (a paid build), so it goes last with the preview, where a
     // quick Enter misses both.
-    if (p.waiting) items.unshift({ label: t("$(rocket) Deploy…"), description: describe(p), id: "deploy" });
+    if (p.waiting) items.unshift({ label: t("$(rocket) Deploy…"), description: p.building ? alreadyBuilding() : describe(p), id: "deploy" });
     else {
       if (preview) items.push(preview);
-      items.push({ label: t("$(rocket) Deploy again…"), description: t("nothing waiting: rebuilds the newest commit"), id: "deploy" });
+      items.push({ label: t("$(rocket) Deploy again…"), description: p.building ? alreadyBuilding() : t("nothing waiting: rebuilds the newest commit"), id: "deploy" });
     }
     // A running build: stopping it comes first, as it is why the menu was opened; it asks before it stops anything.
     if (p.building && canCancel(p)) items.unshift({ label: t("$(debug-stop) Stop build…"), description: t("the build that is running now"), id: "cancel" });
@@ -400,7 +401,11 @@ export class Controller implements vscode.TreeDataProvider<Project> {
   }
 
   private async deployOne(run: Runner, p: Project): Promise<void> {
-    const what = p.waiting ? describe(p) : t("Nothing is known to be waiting; this deploys the newest commit again.");
+    // A building project never counts as waiting, so "nothing is waiting" would be wrong while one runs.
+    const what = [
+      ...(p.waiting ? [describe(p)] : p.building ? [] : [t("Nothing is known to be waiting; this deploys the newest commit again.")]),
+      ...(p.building ? [alreadyBuilding()] : []),
+    ];
     // What the CLI says about this deploy (risk, window, rule, budget), read first; it starts nothing. Slow or unreadable: left out.
     const pv = cfg().previewBeforeDeploy
       ? await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: t("Checking {0}…", p.name) },
@@ -411,7 +416,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     const closed = !pv && this.freeze?.configured && this.freeze.closedNow
       ? [t("The deploy window is closed ({0}): the start will be refused.", this.freeze.reason ? plain(this.freeze.reason, 80) : t("closed time"))] : [];
     const ok = await vscode.window.showWarningMessage(t("Deploy {0} to production on {1}?", p.name, platformLabel(p.platform)),
-      { modal: true, detail: [what, ...closed, ...deployPreviewLines(pv)].join("\n") }, go);
+      { modal: true, detail: [...what, ...closed, ...deployPreviewLines(pv)].join("\n") }, go);
     if (ok !== go) return;
     const res = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t("Starting {0}…", p.name) }, () => this.startOne(run, p));
     this.output.appendLine(res.text);
