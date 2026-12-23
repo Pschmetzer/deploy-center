@@ -503,6 +503,11 @@ waited, why the gate is closed, and about how long it still takes, judged by how
 The command is shown up to its first option, path or assignment; a wait started by the Claude Code hook does not know it.
 When the agent is older than the app (its lines have no `adm`), the panel says so and how to update it.
 
+The Shortcuts action "How busy is my Mac?" reads out the level, the load and where it is heading, what weighs most, swap
+from 1 GB and how many heavy checks run or wait, and hands on `green`, `yellow` or `red` for an "If" step. Without a fresh
+reading the shortcut stops and says why. macOS gives an app ten Siri phrases, and they are taken: put the action into a
+shortcut named "How busy is my Mac?" and Siri answers to that name.
+
 ### The performance window
 
 ⌥⌘P (or the window button in the panel) opens the same charts in large, with: tiles for today (minutes yellow and red,

@@ -1,0 +1,1 @@
+- Shortcuts has a new action, "How busy is my Mac?": it reads out the load level, where the load is heading, what weighs most, swap and how many heavy checks run or wait, and gives green, yellow or red for the next step. A shortcut with that name answers when you ask Siri.

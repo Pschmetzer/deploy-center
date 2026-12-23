@@ -61,3 +61,5 @@
 "Only until this hour (0 to 23)" = "Nur bis zu dieser Stunde (0 bis 23)";
 "How is it going?" = "Wie steht es?";
 "Reads out the Mac's load light, the Claude limit, the sessions waiting on you and the red builds. Changes nothing. Gives the count of red builds." = "Liest die Lastampel des Macs, das Claude-Limit, die auf dich wartenden Sitzungen und die roten Builds vor. Ändert nichts. Gibt die Zahl der roten Builds zurück.";
+"How busy is my Mac?" = "Wie ausgelastet ist mein Mac?";
+"Reads out how busy this Mac is: level, load, what weighs most, swap and the heavy checks that run or wait. Changes nothing. Gives green, yellow or red." = "Liest vor, wie ausgelastet dieser Mac ist: Stufe, Last, was am schwersten wiegt, Swap und die schweren Checks, die laufen oder warten. Ändert nichts. Gibt green, yellow oder red zurück.";

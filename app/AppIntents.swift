@@ -294,8 +294,8 @@ struct DeployCenterShortcuts: AppShortcutsProvider {
                     shortTitle: "Free space", systemImageName: "internaldrive")
         AppShortcut(intent: CostsWeekIntent(), phrases: ["Costs this week in \(.applicationName)"],
                     shortTitle: "Costs this week", systemImageName: "dollarsign.circle")
-        // The Mac itself (MacIntents.swift). macOS allows ten App Shortcuts: the weekly report and switching the
-        // brake on again stay intents in the Shortcuts app, without a phrase.
+        // The Mac itself (MacIntents.swift). macOS allows ten App Shortcuts: the weekly report, switching the brake on
+        // again and "How busy is my Mac?" stay intents in the Shortcuts app, without a phrase.
         AppShortcut(intent: PauseBrakeIntent(), phrases: ["Pause the load brake in \(.applicationName)"],
                     shortTitle: "Pause load brake", systemImageName: "pause.circle")
         AppShortcut(intent: RelieveMacIntent(), phrases: ["Relieve the Mac with \(.applicationName)"],
@@ -317,5 +317,24 @@ struct HowIsItGoingIntent: AppIntent {
         let failed = MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) }).count
         let s = StateSummary.current(failedBuilds: failed)
         return .result(value: failed, dialog: IntentDialog(stringLiteral: s.spoken))
+    }
+}
+
+/// "How busy is my Mac?": the load level with its reason, read out (app/MacBusy.swift). Read only, and without waiting for
+/// the projects. No App Shortcut phrase of its own (macOS allows ten): a Shortcut with this name answers to it in Siri.
+struct MacBusyIntent: AppIntent {
+    static let title: LocalizedStringResource = "How busy is my Mac?"
+    static let description = IntentDescription("Reads out how busy this Mac is: level, load, what weighs most, swap and the heavy checks that run or wait. Changes nothing. Gives green, yellow or red.")
+
+    @MainActor func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
+        let perf = PerfMonitor.shared
+        // The app may have just been started by this action.
+        await perf.refresh()
+        let health = PerfHealth.of(perf.status)
+        guard let level = health.known, let status = perf.status else { throw IntentMessage(text: MacBusyText.unknown(health)) }
+        let waiting = await PerfQueue.read().count
+        let hot = ThermalSensor.state.rawValue >= ProcessInfo.ThermalState.serious.rawValue
+        let text = MacBusyText.spoken(level, status, recent: perf.recent, waiting: waiting, throttled: hot)
+        return .result(value: level.rawValue, dialog: IntentDialog(stringLiteral: text))
     }
 }

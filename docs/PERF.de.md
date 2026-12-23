@@ -302,6 +302,8 @@ und was in den 5 Minuten davor und danach geschah. Der Klick nimmt den höchsten
 
 Warten schwere Befehle an der Bremse, zeigen Panel und Fenster sie mit Platz in der Schlange, Wartezeit, Grund und geschätzter Dauer (danach, wie lange die Bremse in den letzten 24 Stunden zu war). Ist der messende Agent älter als die App, steht das dort mit dem Weg zum Aktualisieren. „Mac entlasten“ misst 30 Sekunden nach einem Klick neu und zeigt vorher und nachher; die Liste „Nie vorschlagen“ hat Datum und Grund und fragt nach 30 Tagen, ob der Eintrag noch nötig ist.
 
+Die Kurzbefehle-Aktion „Wie ausgelastet ist mein Mac?“ liest die Stufe vor, die Last und wohin sie geht, was am schwersten wiegt, Swap ab 1 GB und wie viele schwere Checks laufen oder warten, und gibt `green`, `yellow` oder `red` für einen „Wenn“-Schritt weiter. Ohne frische Messung hält der Kurzbefehl an und sagt warum. macOS erlaubt einer App zehn Siri-Sätze, und die sind vergeben: Leg die Aktion in einen Kurzbefehl mit dem Namen „Wie ausgelastet ist mein Mac?“, dann antwortet Siri auf diesen Namen.
+
 ### Das Leistungsfenster
 
 ⌥⌘P (oder der Fenster-Knopf im Panel) öffnet dieselben Verläufe in groß, dazu Kacheln für heute (Minuten gelb und rot,
