@@ -246,6 +246,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     this.state = state;
     this.pendingChanged.fire();
     void vscode.commands.executeCommand("setContext", "deployCenter.state", state);
+    void vscode.commands.executeCommand("setContext", "deployCenter.waitingUnknown", this.shown.some((p) => p.waitingUnknown));
     void vscode.commands.executeCommand("setContext", "deployCenter.repoWaiting", this.matched && this.shown.some((p) => p.waiting));
     this.changed.fire(undefined);
     this.onShown?.(state === "ok" ? this.shown.filter((p) => p.waiting).length : 0);
@@ -264,11 +265,12 @@ export class Controller implements vscode.TreeDataProvider<Project> {
       return;
     }
     const sum = summarize(this.shown);
-    s.text = statusText(sum);
+    // Without a project there is nothing to call up to date.
+    s.text = this.shown.length ? statusText(sum) : state === "nomatch" ? t("$(info) No project for this repo") : t("$(info) No projects");
     if (sum.failed) s.backgroundColor = new vscode.ThemeColor("statusBarItem.errorBackground");
     const md = new vscode.MarkdownString(undefined, true);
     md.appendMarkdown(`**Deploy Center** · ${this.matched ? t("this repo") : t("all projects")}\n\n`);
-    if (!this.shown.length) md.appendMarkdown((state === "nomatch" ? t("No project deploys from this folder's repo.") : t("Nothing is waiting.")) + "\n\n");
+    if (!this.shown.length) md.appendMarkdown((state === "nomatch" ? t("No project deploys from this folder's repo.") : t("No projects found.")) + "\n\n");
     for (const p of this.shown.slice(0, 15)) md.appendText(`${p.name}: ${describe(p)}\n`).appendMarkdown("\n");
     if (this.shown.length > 15) md.appendText(t("… and {0} more", this.shown.length - 15) + "\n");
     if (this.cost) md.appendText(this.cost + "\n").appendMarkdown("\n");

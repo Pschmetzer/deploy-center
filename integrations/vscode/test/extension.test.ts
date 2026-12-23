@@ -581,3 +581,22 @@ test("changed partly failed: what it listed waits, the rest is unknown", async (
     assert.doesNotMatch(String(c.getTreeItem(project(c, "blog")).description), /unknown/);
   } finally { delete process.env.DEPLOYS_FAKE_PARTIAL; }
 });
+
+test("no projects, or none for this repo: never called up to date, and the waiting view says which", async () => {
+  process.env.DEPLOYS_FAKE_NONE = "1";
+  try {
+    const c = await ready();
+    assert.equal(c.status.text, "$(info) No projects");
+    assert.doesNotMatch(String((c.status.tooltip as { value: string }).value), /Nothing is waiting/);
+    ctl?.dispose();
+  } finally { delete process.env.DEPLOYS_FAKE_NONE; }
+  vs.settings.scope = "repo";
+  assert.equal((await ready()).status.text, "$(info) No project for this repo");
+  // The waiting view has one welcome text per state, so "no commits are waiting" only shows when that was read.
+  const pkg = JSON.parse(readFileSync(path.resolve(__dirname, "../../package.json"), "utf8"));
+  const when = (pkg.contributes.viewsWelcome as { view: string; contents: string; when: string }[])
+    .filter((w) => w.view === "deployCenter.pending").map((w) => `${w.contents} ${w.when}`);
+  assert.equal(when.length, 7);
+  assert.ok(when.includes("%welcome.pending% deployCenter.state == ok && !deployCenter.waitingUnknown"));
+  assert.ok(vs.calls.some((x) => x.args[1] === "deployCenter.waitingUnknown"));
+});
