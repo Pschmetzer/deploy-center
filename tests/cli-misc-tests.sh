@@ -213,6 +213,7 @@ expect "cache_name: no name holds a slash or is a folder" "$(grep -cE '/|^\.\.?$
 mck() { DEPLOYS_CONFIG="$tmp/mck" DEPLOYS_NOTIFY=0 env -u DEPLOYS_LIB bash ./deploys main-check "$@" 2>/dev/null; }
 mkdir -p "$tmp/mck"
 has "main-check --force: nothing configured is said" "$(mck --force)" "main-check: nothing configured"
+has "deploy --force still needs a reason" "$(cli deploy acme --force)" "--force needs a reason"
 git init -q --bare "$tmp/mck/origin.git"; git clone -q "$tmp/mck/origin.git" "$tmp/mck/clone" 2>/dev/null
 git -C "$tmp/mck/clone" -c user.email=a@b.invalid -c user.name=t commit -q --allow-empty -m one
 git -C "$tmp/mck/clone" push -q origin HEAD:main; git -C "$tmp/mck/clone" remote set-head origin main
