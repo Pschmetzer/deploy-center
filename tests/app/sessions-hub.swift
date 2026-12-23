@@ -46,4 +46,22 @@ import SwiftUI
     expect("hub all rest: not after 10 s", HubText.readAgain(last: t, working: false, factor: 1, now: t.addingTimeInterval(10)), false)
     expect("hub all rest: after 30 s", HubText.readAgain(last: t, working: false, factor: 1, now: t.addingTimeInterval(30)), true)
     expect("hub saving power: twice as long", HubText.readAgain(last: t, working: true, factor: 2, now: t.addingTimeInterval(10)), false)
+
+    // The cloud list says how old it is, and a failed read is said instead of swallowed.
+    MainActor.assumeIsolated {
+        func spin(until done: () -> Bool) {
+            let end = Date().addingTimeInterval(3)
+            while !done() && Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+        }
+        let hub = SessionsHub()
+        Tool.testRunner = { _ in throw ToolError(message: "offline") }
+        Task { await hub.refreshCloud() }
+        spin { hub.cloudError != nil }
+        expect("hub cloud error is kept", hub.cloudError ?? "nil", "offline")
+        Tool.testRunner = { _ in Data(#"{"cloud":{"checkedAt":500,"sessions":[{"id":"s1","url":"https://claude.ai/code/s1"}]}}"#.utf8) }
+        Task { await hub.refreshCloud() }
+        spin { hub.cloudError == nil }
+        expect("hub cloud read again", "\(hub.cloud.count) \(hub.cloudAt?.timeIntervalSince1970 ?? 0) \(hub.cloudError ?? "nil")", "1 500.0 nil")
+        Tool.testRunner = nil
+    }
 }
