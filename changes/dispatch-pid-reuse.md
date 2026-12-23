@@ -1,0 +1,1 @@
+- `deploys dispatch` no longer counts another program as one of its sessions on this Mac when macOS has given the process number out again; such a one kept the place taken for good.
