@@ -117,6 +117,10 @@ f="ghpages_off alpha"; {
 : > "$CALLS"
 expect "rollback target: the run before the live one" "$(ghpages_rollback_target beta | jq -c '[.id, .liveId, .wasLive, (.sha | .[0:7])]')" '["5000000010","5000000020",true,"6a6a6a6"]'
 expect "rollback target: reads only" "$(grep -c '^args.* -X POST' "$CALLS")" "0"
+st="$FIXTURES/ghpages/GET_repos_example_beta_deployments_79_statuses_per_page_100.json"; cp "$st" "$tmp/st79"
+printf '[{"id":3,"state":"inactive"},{"id":2,"state":"failure"}]\n200\n' > "$st"
+expect "rollback target: a deployment that never succeeded is refused" "$( (ghpages_rollback_target beta) 2>&1 | grep -c 'never live')" "1"
+cp "$tmp/st79" "$st"
 : > "$CALLS"
 expect "rollback: runs the target again" "$(ghpages_rollback beta | jq -c '[.id, .phase]')" '["5000000010","queued"]'
 expect "rollback: one POST on the rerun of that run" "$(grep -c "^curl POST .*actions/runs/5000000010/rerun" "$CALLS")" "1"
