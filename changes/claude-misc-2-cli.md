@@ -1,0 +1,3 @@
+- A destructive migration in `deploys risk` now says how to back up first (`pg_dump`, `deploys backup-check`).
+- A damaged guard state file no longer lets the next guard run switch anything off without the dry run first.
+- New example hook `examples/post-deploy-diary.sh`: one line per start in your day's note (Obsidian or any Markdown folder).
