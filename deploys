@@ -4873,12 +4873,12 @@ case "${1:-} ${2:-}" in
       [ -n "$oname" ] || die "Usage: deploys autofix --preview --only <platform> <project> [--json]"
       af_preview "$oplat" "$oname"; exit $?
     fi
+    [ -z "$again" ] || [ -n "$oname" ] || die_usage "--again is for one failure: deploys autofix --only <platform> <project> --again"
     if [ -z "$dry" ] && [ "$(af_engine)" = cloud ]; then   # the local engine needs no routine or token
       nr=1; [ -z "$oname" ] || nr="$AF_NO_ROUTINE"
       [ -n "$(af_routine)" ] || { echo "${ERED}Error:${EPLAIN} No routine set. See docs/AUTOFIX.md, then: deploys autofix routine <trig_id>" >&2; exit "$nr"; }
       [ -n "$(af_token)" ] || { echo "${ERED}Error:${EPLAIN} No routine token. Run: pbpaste | deploys autofix set-token" >&2; exit "$nr"; }
     fi
-    [ -z "$again" ] || [ -n "$oname" ] || die "--again is for one failure: deploys autofix --only <platform> <project> --again"
     autofix_run "$dry" "$oplat" "$oname" "$again" ;;
 
   "providers "*)

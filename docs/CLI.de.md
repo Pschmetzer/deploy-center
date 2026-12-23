@@ -221,7 +221,7 @@ deploys backup-check supabase|render <id> [--max-age <Stunden>] [--json]   # wie
 deploys price-radar [--days 30] [--json]   # hat der Anbieter die Preise geändert? abgerechneter Preis je Build-Minute gegen den von dir gesetzten (Exit 1: weicht ab)
 deploys mail-check <domain> [--selector <name>] [--json]   # SPF, DKIM und DMARC einer Mail-Domain (Exit 1: fehlt oder schwach)
 deploys memo [<project>] ["text"|--clear] [--json]   # ein Klebezettel je Projekt („nicht deployen, bis der Kunde es sagt“)
-deploys new-deps <project> [--json]                  # neue npm-Pakete im wartenden Code, mit Lizenz und Alter (Exit 1: sehr neu oder riskante Lizenz)
+deploys new-deps <project> [--json]                  # neue npm-Pakete im wartenden Code, mit Lizenz und Alter (Exit 1: sehr neu, riskante Lizenz oder Lockfile ohne package.json-Änderung geändert)
 deploys subs [add <name> <amount> month|year [--renews <date>]|remove <name>] [--json]   # die Dienste, die du bezahlst, je Monat und nach Verlängerungsdatum
 deploys cache-cost [--days 7] [--minutes 60] [--json]   # Tokens, die beim erneuten Lesen langer Sitzungen ausgegeben wurden, nachdem der Prompt-Cache kalt war
 deploys card [<project>] [set <field> <value>|todo "text"|drop <n>|remove] [--json]   # ein Profil je Projekt: Zweck, Domain, Umsatz, Kontakt, Stufe (critical|normal|playground), Zieldatum und was noch offen ist; kritische zuerst
