@@ -93,7 +93,7 @@ enum Journal {
         let l = url.path + ".lock"
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         // A lock left behind (a crash, a killed run) is taken away first, as the script does: otherwise every line
-        // would go to `.pending` for good and no comment could be saved.
+        // would go to `.pending` for good.
         clearStaleLock(l)
         var locked = false
         for _ in 0..<20 {
@@ -293,56 +293,39 @@ enum Journal {
         try h.synchronize()
     }
 
+    /// Comments live beside the journal, by entry id: a line changed in the journal itself breaks the hash
+    /// chain (`deploys journal verify`). An empty text takes a comment away, also one an older app wrote into the line.
+    static var notesURL: URL { dir.appendingPathComponent("journal-notes.json") }
+
+    /// Empty when there is no file yet, nil when it is there but cannot be read.
+    private static func notes() -> [String: String]? {
+        guard FileManager.default.fileExists(atPath: notesURL.path) else { return [:] }
+        return (try? Data(contentsOf: notesURL)).flatMap { try? JSONDecoder().decode([String: String].self, from: $0) }
+    }
+
+    /// The entries with their comments.
+    static func noted(_ list: [JournalEntry], _ notes: [String: String]) -> [JournalEntry] {
+        guard !notes.isEmpty else { return list }
+        return list.map { e in
+            guard let t = notes[e.id] else { return e }
+            var out = e; out.note = t.isEmpty ? nil : t
+            return out
+        }
+    }
+
     /// Sets (or with an empty text removes) the comment of one entry, by its id.
     static func setNote(_ id: String, _ text: String) {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        writer.async { setNoteNow(id, t, tries: 5) }
-    }
-
-    /// The whole file is rewritten for a comment: only under the lock, never beside a second writer. A busy lock is
-    /// tried again a second later, a few times; then the comment is not saved (and said in the log).
-    private static func setNoteNow(_ id: String, _ t: String, tries: Int) {
-        let done: Bool = {
-            lock.lock(); defer { lock.unlock() }
-            return withFileLock { (locked: Bool) -> Bool in
-                guard locked else { return false }
-                setNoteLocked(id, t)
-                return true
-            }
-        }()
-        if done {
+        writer.async {
+            // A file that cannot be read is left as it is: writing over it would lose every other comment.
+            guard var all = notes() else { Log.write("journal: comment not saved, the comments file cannot be read"); return }
+            all[id] = String(LogTools.maskSecrets(t).prefix(500))
+            do {
+                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                try PrivateFile.write(JSONEncoder().encode(all), to: notesURL)
+            } catch { Log.write("journal: comment not saved (\(error.localizedDescription))"); return }
             DispatchQueue.main.async { NotificationCenter.default.post(name: didAppend, object: nil) }
-        } else if tries > 1 {
-            writer.asyncAfter(deadline: .now() + 1) { setNoteNow(id, t, tries: tries - 1) }
-        } else {
-            Log.write("journal: comment not saved, the history stayed locked")
         }
-    }
-
-    /// Only the one line changes; every other line stays byte for byte (the script's lines, keys
-    /// this app does not know, lines it cannot read).
-    static func setNoteLocked(_ id: String, _ t: String) {
-        // The entry may have moved to an archive by now.
-        for file in [url] + archives(beside: url).reversed() {
-            guard let text = try? String(contentsOf: file, encoding: .utf8), let out = withNote(text, id: id, note: t) else { continue }
-            do { try PrivateFile.write(Data(out.utf8), to: file) }
-            catch { Log.write("journal: comment not saved (\(error.localizedDescription))") }
-            return
-        }
-    }
-    /// The file's text with the comment set on the one entry; nil when it is not there.
-    static func withNote(_ text: String, id: String, note t: String) -> String? {
-        let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
-        var lines = text.components(separatedBy: "\n")
-        for (n, line) in lines.enumerated().reversed() where !line.isEmpty {
-            guard let e = try? dec.decode(JournalEntry.self, from: Data(line.utf8)), e.id == id,
-                  var obj = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any] else { continue }
-            if t.isEmpty { obj.removeValue(forKey: "note") } else { obj["note"] = String(LogTools.maskSecrets(t).prefix(500)) }
-            guard let out = try? JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys, .withoutEscapingSlashes]) else { return nil }
-            lines[n] = String(decoding: out, as: UTF8.self)
-            return lines.joined(separator: "\n")
-        }
-        return nil
     }
 
     /// A whole number from seconds out of a journal line: NaN, infinity and huge values never trap `Int(_:)`.
@@ -363,9 +346,9 @@ enum Journal {
 
     private static let cacheLock = NSLock()
     private static var loadCache: [Int: (key: String, list: [JournalEntry])] = [:]
-    /// Path, time, size and file number of the journal, the parked lines and the archives.
+    /// Path, time, size and file number of the journal, the parked lines, the comments and the archives.
     private static func filesKey() -> String {
-        ([url, pendingURL] + archives(beside: url)).map { file -> String in
+        ([url, pendingURL, notesURL] + archives(beside: url)).map { file -> String in
             let a = try? FileManager.default.attributesOfItem(atPath: file.path)
             let time = (a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
             let size = (a?[.size] as? NSNumber)?.int64Value ?? -1
@@ -430,7 +413,7 @@ enum Journal {
             }
             if !older.isEmpty { all = (older + all).sorted { $0.at < $1.at } }
         }
-        return limit == .max ? all : Array(all.suffix(limit))
+        return noted(limit == .max ? all : Array(all.suffix(limit)), notes() ?? [:])
     }
 
     /// The monthly archives beside the journal, oldest first.
