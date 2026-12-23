@@ -29,7 +29,16 @@ deploys northflank deploy <project>/<service> --yes
 deploys northflank deploy <project>/<service> --sha <commit> --yes
 ```
 
-Einen Service sprichst du als `<project>/<service>` an (beides Slugs). Der Service wird zuerst gelesen (sein Branch, sein Typ), dann wird ein Build gestartet. Die ID des neuen Builds ist die Deploy-ID: `deploys northflank status <project>/<service> <build id>` verfolgt ihn (`PENDING` wartet, `IN_PROGRESS` baut, `SUCCESS` ist fertig, `FAILURE` fehlgeschlagen, `CANCELLED` abgebrochen). `--preview`, `--no-cache`, Abbrechen, Zurückrollen und Logs werden abgelehnt, bevor etwas gesendet wird.
+Einen Service sprichst du als `<project>/<service>` an (beides Slugs). Der Service wird zuerst gelesen (sein Branch, sein Typ), dann wird ein Build gestartet. Die ID des neuen Builds ist die Deploy-ID: `deploys northflank status <project>/<service> <build id>` verfolgt ihn (`PENDING` wartet, `IN_PROGRESS` baut, `SUCCESS` ist fertig, `FAILURE` fehlgeschlagen, `CANCELLED` abgebrochen). `--preview`, `--no-cache` und Rollback werden abgelehnt, bevor etwas gesendet wird.
+
+## Abbrechen und Logs
+
+```bash
+deploys northflank cancel <projekt>/<dienst> <build-id>
+deploys northflank logs <projekt>/<dienst> [zeilen] [<build-id>]
+```
+
+`cancel` bricht einen Build ab, der noch wartet oder läuft (der Token braucht das Recht dazu). `logs` zeigt das Ende des Build-Logs, ohne ID das des neuesten Builds (Recht: Observability ansehen).
 
 ## Weitere Befehle
 

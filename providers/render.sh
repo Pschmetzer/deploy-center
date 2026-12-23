@@ -155,7 +155,14 @@ render_id_of() {
 }
 
 render_has() {
-  case "$1" in srv-*|crn-*) ;; *) render_names >/dev/null || return 2 ;; esac
+  local l has='any(.[]; .name == $n)'
+  case "$1" in
+    srv-*|crn-*) ;;
+    *) l="$(render_names)" || return 2
+      # Not in the kept list: read it fresh here, so that a failed read is "could not look" (2), not "no such service".
+      printf '%s' "$l" | jq -e --arg n "$1" "$has" >/dev/null 2>&1 \
+        || { l="$(render_names --fresh)" || return 2; printf '%s' "$l" | jq -e --arg n "$1" "$has" >/dev/null 2>&1 || return 1; } ;;
+  esac
   render_id_of "$1"
 }
 

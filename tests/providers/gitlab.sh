@@ -40,6 +40,8 @@ chmod +x "$tmp/bin"/*
 export PATH="$tmp/bin:$PATH"
 # shellcheck source=../../lib/githost.sh
 . ./lib/githost.sh
+# gitlab_api runs glab under limit_run, which lives in deploys.
+eval "$(sed -n '/^limit_run() {/,/^}/p' deploys)"
 reset() { : > "$CALLS"; rm -f "$GSTATE"; }
 
 # --- PRV-079: asked again, and a hung glab ends ---

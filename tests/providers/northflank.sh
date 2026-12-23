@@ -98,11 +98,28 @@ expect "set-key: and was in no argument" "$(grep -c '^security add' "$CALLS"):$(
 expect "set-key refuses a token Northflank does not take" "$(printf 'nf_bad\n' | CURLSTUB=401 northflank_set_key 2>&1 | tail -n 1 | grep -c 'nothing was saved'):$(grep -c '^security -i' "$CALLS")" "1:0"
 expect "set-key refuses a token with a quote" "$(printf 'a"b\n' | northflank_set_key 2>&1 | grep -c 'does not look like')" "1"
 
-for f in "northflank_off demo/alpha" "northflank_cancel demo/alpha x" "northflank_rollback demo/alpha" "northflank_logs demo/alpha 10"; do
+for f in "northflank_off demo/alpha" "northflank_rollback demo/alpha"; do
   : > "$CALLS"; msg="$( ($f) 2>&1 )"; rc=$?
   expect "$f is refused: $rc, nothing sent" "$rc:$(grep -c '^curl' "$CALLS")" "1:0"
   has "$f says so" "$msg" "Northflank cannot"
 done
+
+# cancel: only a build that is still queued or running (DELETE …/build/{id})
+: > "$CALLS"
+expect "cancel: a pending build is aborted" "$(northflank_cancel demo/alpha bld-alpha-4 | jq -r .state)" "ABORTING"
+expect "cancel: one DELETE on the build" "$(grep -c '^curl DELETE .*/projects/demo/services/alpha/build/bld-alpha-4$' "$CALLS")" "1"
+: > "$CALLS"; msg="$( (northflank_cancel demo/alpha bld-alpha-3) 2>&1 )"; rc=$?
+expect "cancel: a finished build is refused, nothing sent" "$rc:$(grep -c '^curl DELETE' "$CALLS")" "1:0"
+has "cancel: says why" "$msg" "is SUCCESS"
+
+# logs: the newest build by default, oldest line first, no control characters
+lf="$tmp/nfl"; cp -R tests/fixtures "$lf"
+printf '{"data":[{"log":"second","ts":"2026-03-01T10:00:02Z"},{"log":"first\\u001b","ts":"2026-03-01T10:00:01Z"}]}\n200\n' \
+  > "$lf/northflank/GET_v1_projects_demo_services_alpha_build-logs_buildId_bld-alpha-3_queryType_range_direction_backward_lineLimit_200.json"
+expect "logs: oldest first, cleaned" "$(FIXTURES="$lf" northflank_logs demo/alpha 200 bld-alpha-3 | tr '\n' ',')" "first,second,"
+: > "$CALLS"; (northflank_logs demo/alpha) >/dev/null 2>&1
+expect "logs: without an id the newest build, from its start" "$(grep -c 'build-logs?buildId=bld-alpha-3&queryType=range&direction=backward&lineLimit=200&startTime=2026-03-02T12%3A00%3A00.456%2B02%3A00$' "$CALLS")" "1"
+expect "logs: an odd build id is refused" "$( (northflank_logs demo/alpha 10 'x;y') >/dev/null 2>&1; echo $?)" "1"
 
 doc="$(northflank_doctor)"
 expect "doctor: key works and the count" "$(echo "$doc" | jq -c '[.key, .keyOk, .projects, .expiresAt, .rateLimit]')" '["env",true,2,null,null]'
