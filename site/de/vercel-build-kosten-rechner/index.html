@@ -48,7 +48,7 @@
   "url": "https://deploycenter.app/de/vercel-build-kosten-rechner/",
   "mainEntityOfPage": "https://deploycenter.app/de/vercel-build-kosten-rechner/",
   "datePublished": "2026-11-10",
-  "dateModified": "2026-12-18",
+  "dateModified": "2026-12-21",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -159,7 +159,7 @@
 <p class="crumbs"><a href="/de/">Startseite</a></p>
 <h1>Vercel-Build-Kosten-Rechner</h1>
 <p class="answer">Auto-Deploy kostet im Monat ungefähr <b>Projekte × Pushes pro Tag × Kosten pro Build × Arbeitstage</b>. Deploy von Hand kostet dieselbe Formel mit deiner Zahl an Deploys statt deiner Zahl an Pushes; verschiebe die Regler, um beides mit deinen Zahlen zu sehen.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-18">18. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-21">21. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 
 <div class="calc">
   <div class="card">
@@ -169,8 +169,8 @@
       <button class="btn" type="button" data-scenario="12,8,1">Kleines Team</button>
       <button class="btn" type="button" data-scenario="20,30,2">Coding-Agenten, die den ganzen Tag pushen</button>
     </div>
-    <div class="field"><div class="fh"><label for="p">Mit Git verbundene Projekte</label><input class="num" id="pn" type="number" inputmode="numeric" step="1" aria-label="Mit Git verbundene Projekte, als Zahl"></div><input id="p" type="range" min="1" max="80" value="20"></div>
-    <div class="field"><div class="fh"><label for="u">Pushes pro Projekt und Arbeitstag</label><input class="num" id="un" type="number" inputmode="numeric" step="1" aria-label="Pushes pro Projekt und Arbeitstag, als Zahl"></div><input id="u" type="range" min="1" max="60" value="8"><div class="hint">Zähle jeden Push, nicht jeden Commit. KI-Coding-Agenten pushen oft nach jedem Schritt.</div></div>
+    <div class="field"><div class="fh"><label for="p">Mit Git verbundene Projekte</label><input class="num" id="pn" type="number" inputmode="numeric" step="1" aria-label="Mit Git verbundene Projekte, als Zahl"></div><input id="p" type="range" min="1" max="500" value="20"></div>
+    <div class="field"><div class="fh"><label for="u">Pushes pro Projekt und Arbeitstag</label><input class="num" id="un" type="number" inputmode="numeric" step="1" aria-label="Pushes pro Projekt und Arbeitstag, als Zahl"></div><input id="u" type="range" min="1" max="200" value="8"><div class="hint">Zähle jeden Push, nicht jeden Commit. KI-Coding-Agenten pushen oft nach jedem Schritt.</div></div>
     <div class="field"><div class="fh"><label for="as">Oder: Agent-Sitzungen pro Projekt und Tag</label><input class="num" id="as" type="text" inputmode="decimal" autocomplete="off" aria-label="Agent-Sitzungen pro Projekt und Tag"></div><div class="fh"><label for="ap">Pushes pro Sitzung</label><input class="num" id="ap" type="text" inputmode="decimal" autocomplete="off" aria-label="Pushes pro Agent-Sitzung"></div>
       <div class="presets" role="group" aria-label="Agent-Voreinstellungen"><span class="hint">Agent-Voreinstellungen (Annahmen, keine Messwerte: prüfe deine eigenen Sitzungen):</span>
       <button class="btn" type="button" data-agent="4,5">Claude Code (angenommen: 4 Sitzungen, 5 Pushes)</button>
@@ -189,7 +189,7 @@
     <div class="hint">im Monat (<span id="wd">22</span> Arbeitstage)</div>
     <div class="row"><span>Mit Auto-Deploy</span><b id="now">–</b></div>
     <div class="row"><span>Deploy von Hand</span><b id="after">–</b></div>
-    <div class="share"><a class="btn" id="tweet" target="_blank" rel="noopener">Auf X teilen</a> <button class="btn" id="copylink" type="button">Link kopieren</button> <button class="btn" id="sharebtn" type="button" hidden>Teilen …</button> <button class="btn" id="mdbtn" type="button">Bericht kopieren (Markdown)</button> <button class="btn" id="csvbtn" type="button">CSV herunterladen</button></div>
+    <div class="share"><a class="btn" id="tweet" target="_blank" rel="noopener">Auf X teilen</a> <button class="btn" id="copylink" type="button">Link kopieren</button> <button class="btn" id="resetbtn" type="button">Zurücksetzen</button> <button class="btn" id="sharebtn" type="button" hidden>Teilen …</button> <button class="btn" id="mdbtn" type="button">Bericht kopieren (Markdown)</button> <button class="btn" id="csvbtn" type="button">CSV herunterladen</button></div>
   </div>
 </div>
 

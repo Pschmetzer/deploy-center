@@ -16,6 +16,7 @@ accounts. Run each one by hand once and read the log; please report what you fin
 | [post-deploy-sentry-new-issues.sh](post-deploy-sentry-new-issues.sh) | A `hooks.d` script: after a start, counts the unresolved Sentry issue groups first seen in the commit's release (`SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT`) and suggests `deploys rollback` from `SENTRY_ROLLBACK_AT` groups (default 5). It never rolls back and only reports. |
 | [post-deploy-datadog-event.sh](post-deploy-datadog-event.sh) | A `hooks.d` script: after a start, an event in Datadog (`DD_API_KEY`, `DD_SITE`), tagged with the project and environment. It only reports. |
 | [post-deploy-honeycomb-marker.sh](post-deploy-honeycomb-marker.sh) | A `hooks.d` script: after a start, a deploy marker in Honeycomb (`HONEYCOMB_API_KEY`, `HONEYCOMB_DATASET`). It only reports. |
+| [post-deploy-diary.sh](post-deploy-diary.sh) | A `hooks.d` script: after a start, one line in the day's note in `DIARY_DIR` (an Obsidian daily-note folder or any Markdown folder) |
 | [post-deploy-cdn-purge.sh](post-deploy-cdn-purge.sh) | A `hooks.d` script: after a production start, purge the Cloudflare cache of a zone (everything, or the URLs in `CDN_PURGE_URLS`). It only reports. |
 | [post-deploy-indexnow.sh](post-deploy-indexnow.sh) | A `hooks.d` script: after a production start of a static site, ping IndexNow (`INDEXNOW_HOST`, `INDEXNOW_KEY`) so search engines come back sooner. It only reports. |
 | [dependency-updates-weekly.yml](dependency-updates-weekly.yml) + [bot-only.sh](bot-only.sh) | GitHub Actions: projects that wait only for bot commits (Dependabot, Renovate) go live every Monday. Add `examples/bot-only.sh --hold` as a step before the deploy in `daily-deploy.yml`, and the daily run leaves them out. A project with any human commit still ships daily. |
@@ -29,6 +30,11 @@ accounts. Run each one by hand once and read the log; please report what you fin
 | [pre-deploy-migration-check.sh](pre-deploy-migration-check.sh) | A pre-deploy hook: a production start is refused while Prisma or Rails migrations are pending (`prisma migrate status`, `rails db:migrate:status`). Reads nothing but the status. |
 | [../docs/deploy-on-label.yml](../docs/deploy-on-label.yml) | GitHub Actions in your app's repo: a merged PR with the label `deploy` calls a Render deploy hook. |
 | [../scripts/daily-deploy.plist.example](../scripts/daily-deploy.plist.example) | macOS LaunchAgent: the daily deploy on your own Mac at 18:00. |
+
+**Jobs that hold a deploy token** can also limit where they may connect, for example with
+`step-security/harden-runner` (pin it to a commit) or your runner's firewall. Deploying needs `api.github.com`,
+`api.vercel.com` and `api.render.com` (or your platform's API), and `registry.npmjs.org` where the Vercel CLI is installed.
+Try the list in audit mode before you block: your setup may need more hosts.
 
 ## Ready-made config files
 

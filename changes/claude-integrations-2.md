@@ -1,0 +1,2 @@
+- Security: the Claude Code push hook takes line breaks and control characters out of a project name before it reaches Claude, and cuts a name after 60 characters.
+- GitHub Action: with two projects of one name on two platforms, the chat message gives each its own state (the second showed the first one's).

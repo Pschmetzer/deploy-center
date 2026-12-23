@@ -1,0 +1,1 @@
+- Fixed: with several accounts, the account tabs of the Claude browser no longer cover "New session …" and the sign-in status; the accounts are a menu now.

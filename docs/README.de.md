@@ -3,6 +3,13 @@
 Die deutsche Übersicht der Seiten in diesem Ordner. Englisch: [README.md](README.md). Seiten ohne deutsche Fassung
 sind mit *(englisch)* markiert.
 
+Einstieg nach Ziel:
+
+- **Weniger für Builds zahlen:** [MIGRATING.de.md](MIGRATING.de.md), [SAVINGS.de.md](SAVINGS.de.md), [AUTO-DEPLOY.de.md](AUTO-DEPLOY.de.md)
+- **Mein Agent pusht viel:** [CLAUDE-CODE.de.md](CLAUDE-CODE.de.md), [AGENT-RULES.de.md](AGENT-RULES.de.md), [PRS.de.md](PRS.de.md)
+- **Ich leite ein Team:** [TEAM.de.md](TEAM.de.md), [POLICY.de.md](POLICY.de.md), [AUDIT.de.md](AUDIT.de.md)
+- **Einen Host ergänzen:** [PROVIDERS.de.md](PROVIDERS.de.md), [GITHOSTS.de.md](GITHOSTS.de.md), [CONTRIBUTING.md](../CONTRIBUTING.md)
+
 | Seite | Wofür |
 |---|---|
 | [FIRST-START.de.md](FIRST-START.de.md) | Die Tour beim ersten Start, Schritt für Schritt |

@@ -2,7 +2,7 @@
 description: A live site errors or is down, read-only. Who is on call, whether a deploy went live just before, the first runtime error, earlier outages, and one way out (roll back, fix forward, wait). Changes nothing.
 argument-hint: <project>
 disable-model-invocation: true
-allowed-tools: Bash(deploys oncall) Bash(deploys oncall now *) Bash(deploys status *) Bash(deploys history *) Bash(deploys logs *) Bash(deploys outages *) Bash(deploys providers *)
+allowed-tools: Bash(deploys oncall) Bash(deploys oncall now *) Bash(deploys status *) Bash(deploys history *) Bash(deploys logs *) Bash(deploys outages *) Bash(deploys providers --json)
 ---
 
 The project **$ARGUMENTS** has problems in production. Find out what is broken since when and what the way out is.

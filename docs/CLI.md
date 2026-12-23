@@ -643,6 +643,10 @@ deploys perf calibrate [--days 14] [--json]   # were check runs really slower on
 deploys perf metrics                    # the load of the Mac in Prometheus' text format, no names in it
 deploys perf advice [--json]            # a full test run now or later, and why
 deploys perf warn [--json]              # what is about to go wrong (red soon, throttling, a leak, a full disk), with the cause; on|off, quiet 22-7|off, red-message on|off
+deploys perf bench [--pad on|off] [--json]   # 50 seconds of full load and a score, only while the Mac is green; history: the best of 90 days, with and without cooling pad; monthly on|off
+deploys perf battery [--json]           # charge cycles and capacity by week, and whether it drains on mains
+deploys perf stacks [--days 7] [--json]   # memory of each Docker stack over time, the virtual machine, open simulators, hit rate of the build cache
+deploys perf cloud [--days 30] [--json]   # sessions moved to the cloud, build time here and at the host, power in kWh (price 0.30), which sessions to move
 deploys perf selftest [--json]          # our figures next to what `top` says; exit 1 when one is off
 deploys perf gate -- npm run verify     # start a heavy command only when there is room (perf wait: without a command)
 deploys night-queue add -- xcodebuild -scheme MyApp test   # heavy local runs wait for the night window (01:00-06:00) and run one after the other at full load (`schedule on`, `run --yes`); results in the journal, a failure becomes a fix task (list, remove, clear, window, autofix; PERF.md)

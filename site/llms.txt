@@ -183,7 +183,7 @@
 ## Tools and reading
 
 - [Deploy Center + Claude Code](https://deploycenter.app/claude-code/): Let the agent push, you decide what ships.
-- [Build cost calculator](https://deploycenter.app/vercel-build-cost-calculator/): What auto-deploy costs a month, and what deploying by hand would cost.
+- [Build cost calculator](https://deploycenter.app/vercel-build-cost-calculator/): What auto-deploy costs a month, and what deploying by hand would cost. A link can fill it in: ?p= projects, u= pushes per project per working day, c= cost per build in cents, d= deploys by hand per project per day, w= working days a month; dw=1 counts d per week, cur=eur shows the euro sign (nothing is converted).
 - [Vercel-Build-Kosten-Rechner (Deutsch)](https://deploycenter.app/de/vercel-build-kosten-rechner/): The calculator in German.
 - [AI coding agents and your build bill](https://deploycenter.app/blog/ai-coding-agents-build-bill/): Your agent pushes 40 times. You deploy once.
 - [A Friday freeze should be a setting, not a rule](https://deploycenter.app/blog/friday-freeze-is-a-setting/): A deploy freeze that depends on people remembering fails when it matters. Put it in a file, record the exceptions, keep rollbacks open and close the side doors.

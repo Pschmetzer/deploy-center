@@ -35,6 +35,11 @@ struct CloudCleanerState: Codable, Equatable {
         var waiting = 0                          // eligible rows still inside their 24 h
         var seenAccount: String?                 // the account claude.ai reported when it was not this one (local file only)
         var firstSeenDone: [String: Double] = [:]
+        /// Sessions the list showed as running, and when; how many ran when the account last refused another one.
+        var runningNow: Int?
+        var countedAt: Double?
+        var limitSeen: Int?
+        var refusedAt: Double?
     }
     var accounts: [String: Account] = [:]
 }
@@ -54,6 +59,10 @@ struct CloudCleanerRow: Decodable, Equatable {
     /// Running, busy or waiting for input: never archived, not even on request. An unread answer alone does not count.
     var active: Bool {
         flags.contains { !$0.localizedCaseInsensitiveContains("unread") && !$0.localizedCaseInsensitiveContains("ungelesen") }
+    }
+    /// Working right now; one that waits for an answer is not.
+    var runs: Bool {
+        flags.contains { f in f == "busy" || f.localizedCaseInsensitiveContains("running") || f.localizedCaseInsensitiveContains("läuft") }
     }
     /// Finished by the page's own status, or by GitHub: `deploys desktop-sessions cloud` says every pull request of it
     /// is merged or closed ("done"). Never one with an open pull request or one that is running or waiting.
@@ -306,11 +315,28 @@ struct CloudCleanerRow: Decodable, Equatable {
         }
         markSeen(id, account: who)
         guard who.lowercased() == id.lowercased() else { update(id) { $0.lastRun = now }; return nil }
+        update(id) { $0.runningNow = scan.rows.filter(\.runs).count; $0.countedAt = now }
         return await body(page, scan)
     }
 
     /// The sidebar rows of one account, read only.
     func scanOnly(_ id: String) async -> HiddenPage.Scan? { await withPage(id) { _, scan in scan } }
+
+    /// Counts the running sessions again when the last count is older than `age` seconds.
+    func count(_ id: String, age: Double = 300) async {
+        guard !busy, signedIn(id), Date().timeIntervalSince1970 - (state.accounts[id]?.countedAt ?? 0) > age else { return }
+        running = id
+        defer { running = nil }
+        _ = await scanOnly(id)
+    }
+
+    /// The account refused a cloud session at `at`: what runs then is its limit.
+    func refused(_ id: String, at: Double) async {
+        guard at > (state.accounts[id]?.refusedAt ?? 0) else { return }
+        update(id) { $0.refusedAt = at }
+        await count(id, age: 0)
+        if let a = state.accounts[id], let n = a.runningNow, n > 0, let t = a.countedAt, t >= at, t - at < 600 { update(id) { $0.limitSeen = n } }
+    }
 
     /// Archives one cloud session on request (`deploys claude archive`): "archived" or why not. Pinned ones stay.
     func archiveOne(_ id: String, session: String) async -> String {

@@ -96,7 +96,7 @@ done < <(jq -r '.hooks[][].hooks[].command | capture("\\$\\{CLAUDE_PLUGIN_ROOT\\
 
 # --- skills: skills/<name>/SKILL.md with YAML frontmatter ---
 known_fm=" name description when_to_use argument-hint disable-model-invocation user-invocable allowed-tools arguments disallowed-tools model effort context agent background hooks paths shell metadata license compatibility "
-for want in deploy-center deploys-waiting deploys-status deploys-fix deploys-ship deploys-notes deploys-rollback; do
+for want in deploy-center deploys-waiting deploys-status deploys-fix deploys-ship deploys-notes deploys-rollback deploys-cost; do
   f="$plug/skills/$want/SKILL.md"
   [ -f "$f" ] || { fail "skill $want: SKILL.md exists" "$f"; continue; }
   [ "$(head -1 "$f")" = "---" ] && fm="$(awk 'NR==1{next} /^---$/{exit} {print}' "$f")" || fm=""
@@ -108,13 +108,21 @@ for want in deploy-center deploys-waiting deploys-status deploys-fix deploys-shi
   [ -z "$n" ] || [ "$n" = "$want" ] && ok "skill $want: name matches its folder" || fail "skill $want: name matches its folder" "$n"
 done
 # The safety model, in the files themselves.
-for s in deploys-waiting deploys-status deploys-fix deploys-ship deploys-notes deploys-rollback; do
+for s in deploys-waiting deploys-status deploys-fix deploys-ship deploys-notes deploys-rollback deploys-cost; do
   grep -q '^disable-model-invocation: true' "$plug/skills/$s/SKILL.md" \
     && ok "skill $s: only the user runs it" || fail "skill $s: only the user runs it" "model-invocable"
 done
 if grep -hE '^allowed-tools:' "$plug"/skills/*/SKILL.md | grep -qiE 'deploy-changed|deploy-json|vercel deploy|render deploy|rollback|autodeploy'; then
   fail "skills: no deploy command is pre-approved" "found in allowed-tools"
 else ok "skills: no deploy command is pre-approved"; fi
+# Pre-approved is only what reads (`freeze *` or `providers *` would let `freeze clear` or `providers disable` run
+# unasked). The one exception: `state`, where Claude notes what it learned into the project's memory.
+reads=" changed_* ci_* control_list_* costs_* diff_* doctor_* explain_* flaky_* forecast_* freeze_status_* history_* logs_* notes_* oncall oncall_now_* outages_* plan_* providers_--json recurring_* repo-check_* report_* risk_* secrets_* shipped_* site-check_* slowbuilds_* state_* status_* window_* "
+extra=""
+while IFS= read -r c; do
+  case "$reads" in *" ${c// /_} "*) ;; *) extra="$extra [$c]" ;; esac
+done < <(grep -hE '^allowed-tools:' "$plug"/skills/*/SKILL.md | grep -oE 'Bash\([^)]*\)' | sed -E 's/^Bash\((deploys )?//;s/\)$//' | sort -u)
+[ -z "$extra" ] && ok "skills: only reading deploys commands are pre-approved" || fail "skills: only reading deploys commands are pre-approved" "$extra"
 grep -q 'Stop and wait for the answer' "$plug/skills/deploys-ship/SKILL.md" \
   && ok "deploys-ship: asks before deploying" || fail "deploys-ship: asks before deploying" "missing"
 grep -q 'Stop and wait for the answer' "$plug/skills/deploys-rollback/SKILL.md" \

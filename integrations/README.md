@@ -80,6 +80,10 @@ approve-workflow tests need `ruby`, and the VS Code tests `npm ci` in `vscode/`;
 | vercel shim | which `vercel` it runs (also through a symlink and with two copies in PATH), when it reads the keychain token, no token for `build` and `dev`, no loop when it would call itself | on a Mac with a real keychain and the real Vercel CLI |
 | Docker image | builds and runs `doctor` (by hand) | a run against real accounts |
 
+A part whose tool is missing (nvim, emacs, fzf, the VS Code or MCP packages) is skipped and counted at the end of
+`tests/run.sh`, as is the plugin hook's "no `deploys` on PATH" check where Deploy Center.app is installed. `REQUIRE_ALL=1`
+turns every skip into a failure.
+
 ## Reading every project
 
 The badge, notify, the status page and the hook need every project, including the ones that are up to

@@ -246,15 +246,16 @@ for p, pg in pages.items():
     if not pg.ld:
         problems.append(f"{rel(p)}: no JSON-LD")
 
+STALE = " (site/docs/ may be stale: run python3 scripts/build-docs.py)"
 sitemap = open(os.path.join(ROOT, "sitemap.xml"), encoding="utf-8").read()
 locs = re.findall(r"<loc>([^<]+)</loc>", sitemap)
 for loc in locs:
     target, _ = resolve(os.path.join(ROOT, "index.html"), loc)
     if not target or not os.path.isfile(target):
-        problems.append(f"sitemap.xml: {loc} has no page")
+        problems.append(f"sitemap.xml: {loc} has no page{STALE if '/docs/' in loc else ''}")
 for p, pg in pages.items():
     if not pg.meta.get("robots", "").startswith("noindex") and pg.meta.get("canonical") not in locs:
-        problems.append(f"{rel(p)}: canonical {pg.meta.get('canonical')} is not in sitemap.xml")
+        problems.append(f"{rel(p)}: canonical {pg.meta.get('canonical')} is not in sitemap.xml{STALE if '/docs/' in str(pg.meta.get('canonical')) else ''}")
 
 # hreflang pairs point at each other: every alternate exists, is indexable, and names this page back
 by_canonical = {pg.meta.get("canonical"): (p, pg) for p, pg in pages.items() if pg.meta.get("canonical")}

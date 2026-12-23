@@ -232,6 +232,10 @@ perf_report_main() {
     metrics) perfout_metrics ;;
     advice) perfout_advice_main "$@" ;;
     warn) perfwarn_main "$@" ;;   # lib/x-perf-warn.sh
+    bench) perfbench_main "$@" ;;   # lib/x-perf-bench.sh
+    battery) perfbat_main "$@" ;;
+    stacks) perfstacks_main "$@" ;;   # lib/x-perf-stacks.sh
+    cloud) perfcloud_main "$@" ;;   # lib/x-perf-cloud.sh
     selftest) perfself_main "$@" ;;   # lib/x-perf-level.sh
     *) echo "perf $sub needs a newer lib/ next to deploys" >&2; return 1 ;;
   esac

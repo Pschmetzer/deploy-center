@@ -98,7 +98,8 @@ echo "\$*" >> "$tmp/claude.log"
 case "\$1" in
   agents) cat "$tmp/agents.json"; exit 0 ;;
   -p) if [ "\$(cat "$tmp/claude-mode" 2>/dev/null)" = fail ]; then echo '{"result":"Tried.\nRESULT: FAIL tests break"}'; exit 0; fi
-      for f in \$(grep -rlE '^<<<<<<<' . --exclude-dir=.git); do perl -i -ne 'print unless /^(<<<<<<<|=======|>>>>>>>)/' "\$f"; done
+      grep -rhE -A1 '^[|]{7}' . --exclude-dir=.git >> "$tmp/base-seen"   # the common base between the markers
+      for f in \$(grep -rlE '^<<<<<<<' . --exclude-dir=.git); do perl -i -ne '\$b = 1 if /^[|]{7}/; \$b = 0 if /^=======/; print unless \$b || /^(<<<<<<<|=======|>>>>>>>)/' "\$f"; done
       echo '{"result":"Resolved both sides.\nRESULT: PASS"}' ;;
 esac
 SH
@@ -167,6 +168,7 @@ expect "clean merge pushed" "$(act resolve 8)" pushed
 expect "the base is in the branch now" "$(G -C "$tmp/remotes/acme/web.git" merge-base --is-ancestor main feat/clean && echo yes)" yes
 expect "conflict resolved by Claude and pushed" "$(act resolve 1)" pushed
 expect "both sides kept, no markers" "$(G -C "$tmp/remotes/acme/web.git" show feat/conflict:a.txt | tr '\n' '|')" "one from the branch|one from main|"
+expect "Claude sees the common base of the conflict, so a deleted line is known as deleted" "$(sed -n 2p "$tmp/base-seen")" one
 expect "a merge commit, not a rewrite" "$(G -C "$tmp/remotes/acme/web.git" rev-list --parents -n1 feat/conflict | wc -w | tr -d ' ')" 3
 expect "Claude ran with the CLI login, headless" "$(grep -c -- '--permission-mode acceptEdits' "$tmp/claude.log")" 1
 expect "busy session file: skipped" "$(skip 6)" "a Claude Code session on this Mac is working on this branch"

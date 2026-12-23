@@ -280,6 +280,20 @@ if _m:
         if not re.search(r"(?:refus|abgelehnt|lehnt)[^\n]*?\b" + _n + r"\b|\b" + _n + r"\b[^\n]*?(?:refus|abgelehnt)", read(_rel)) and f"{_n} seconds" not in read(_rel) and f"{_n} Sekunden" not in read(_rel):
             warnings.append(f"warning: {_rel}: does not say the QR code is refused after {_n} seconds (shared/PhoneLink.swift qrMaxAge)")
 
+# "Does my data go anywhere?" is answered in six places: each names the update feed, the status pages and every way Claude gets code.
+for _rel, _start in (("README.md", "send data anywhere?"), ("README.de.md", "Daten irgendwohin?"), ("docs/FAQ.md", "## Does the app send data"),
+                     ("docs/FAQ.de.md", "## Sendet die App Daten"), ("site/index.html", 'id="faq-data"'), ("site/de/index.html", 'id="faq-data"')):
+    if not os.path.isfile(os.path.join(root, _rel)):
+        continue
+    _text = read(_rel)
+    _at = _text.find(_start)
+    if _at < 0:  # a test fixture's README has no such question
+        continue
+    _part = " ".join(_text[_at:_at + 1400].split())
+    for _words in (("appcast.xml",), ("status pages", "Statusseiten"), ("Autofix",), ("bug scan", "Bug-Scan"), ("pull request upkeep", "PR-Pflege"), ("api.osv.dev",)):
+        if not any(w in _part for w in _words):
+            problems.append(f"{_rel}: the answer to where data goes does not name {_words[0]}")
+
 for line in warnings:
     print(line)
 for line in problems:

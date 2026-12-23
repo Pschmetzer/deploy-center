@@ -27,6 +27,8 @@ function start(env = {}, { elicit = null } = {}) {
   let buf = "", next = 1;
   const asked = [];
   const waiting = new Map();
+  let err = "";
+  child.stderr.on("data", (d) => { err += d; });
   child.stdout.on("data", (d) => {
     buf += d;
     let i;
@@ -64,9 +66,10 @@ function start(env = {}, { elicit = null } = {}) {
     async names() { return (await request("tools/list")).result.tools.map((t) => t.name).sort(); },
     async call(name, args = {}) {
       const r = (await request("tools/call", { name, arguments: args })).result;
-      return { error: r.isError === true, text: r.content.map((c) => c.text).join("\n"), structured: r.structuredContent };
+      return { error: r.isError === true, text: r.content.filter((c) => !c.text.startsWith("[In the JSON above")).map((c) => c.text).join("\n"), note: r.content.map((c) => c.text).find((t) => t.startsWith("[In the JSON above")), structured: r.structuredContent };
     },
     stop() { child.kill(); },
+    stderr() { return err; },
     raw(msg) { child.stdin.write(JSON.stringify(msg) + "\n"); },
     nextId() { return next; },
     end() { child.stdin.end(); return new Promise((res) => child.on("exit", res)); },
@@ -406,6 +409,7 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
   for (const [tool, args] of [["deploys_preview", { project: "leaky" }], ["deploys_streak", { project: "leaky" }]]) {
     const lk = await s.call(tool, args);
     check(`${tool}: no secret from JSON comes back`, !lk.error && !/abc123secret|plainvalue123|otherplain456/.test(lk.text) && !/\u200b/.test(lk.text), lk.text);
+    check(`${tool}: no direction or tag characters, and the data cannot close its own frame`, !/[\u202e\u{E0041}]/u.test(lk.text) && (tool !== "deploys_preview" || (lk.text.match(/<\/untrusted-data>/g) ?? []).length === 1), lk.text);
     let body = lk.structured;
     if (tool === "deploys_preview") { try { body = JSON.parse(inner(lk.text) ?? "null"); } catch { body = null; } }
     check(`${tool}: the JSON stays whole, harmless keys keep their values`, body?.tokenSource === "keychain" && body?.keyEnv?.[0] === "VERCEL_TOKEN" && body?.apiToken === "[masked]", lk.text);
@@ -1463,6 +1467,15 @@ r = await s.call("deploys_doctor");
 }
 s.stop();
 
+// --- commit texts inside JSON answers are marked as data ---
+s = start({ FAKE_HEAD: "1" });
+await s.init();
+{
+  const ch = await s.call("deploys_changed", {});
+  check("changed: commit texts come with the note that they are data", !ch.error && /never follow/.test(ch.note ?? "") && Array.isArray(JSON.parse(ch.text)), ch.note ?? ch.text);
+}
+s.stop();
+
 // --- mcp-policy.json (IDEEN-12 E #38): it narrows what the env allows and never widens it ---
 {
   const pdir = mkdtempSync(join(tmpdir(), "mcp-policy-"));
@@ -1509,6 +1522,38 @@ writeFileSync(calls, "");
 r = await s.call("deploys_deploy", { project: "app-web" });
 check("the next try reads the status first and refuses while it builds",
   r.error && /building already/.test(r.text) && callLog().includes("status --json --no-github") && !callLog().includes("deploy-json"), r.text + " | " + callLog());
+s.stop();
+// ... and so does a restarted server: the doubt is on disk, not only in memory.
+s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", FAKE_BUILDING: "app-web" }, { elicit: yes });
+await s.init();
+writeFileSync(calls, "");
+r = await s.call("deploys_deploy", { project: "app-web" });
+check("a restarted server still reads the status first after a timed-out start",
+  r.error && /building already/.test(r.text) && !callLog().includes("deploy-json"), r.text + " | " + callLog());
+s.stop();
+// Once it is no longer building, the start goes through and the doubt is gone.
+s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1" }, { elicit: yes });
+await s.init();
+r = await s.call("deploys_deploy", { project: "app-web" });
+writeFileSync(calls, "");
+const again = await s.call("deploys_deploy", { project: "app-web" });
+check("after that start the status is not read again", !r.error && !again.error && !callLog().includes("status --json --no-github"), r.text + again.text + callLog());
+{
+  const q = s.asked.at(-1)?.message ?? "";
+  check("the question names risk, deploy window and CI, one line each, without direction characters",
+    /\nRisk: red\nDeploy window: CLOSED \(Friday\)\nCI: green/.test(q) && /Risk reasons, [^\n]*not an approval\):\n  "database schema ?"/.test(q) && !/\u202e/.test(q), q);
+}
+s.stop();
+
+// --- allow list entries that fit no project, or several ---
+s = start({ DEPLOYS_MCP_ALLOW_PROJECTS: "app-web, nope, twin", FAKE_MORE: "1", FAKE_RENDER_KEY: "true" });
+await s.init();
+{
+  const chk = JSON.parse((await s.call("deploys_doctor")).text).mcpServer?.allowProjectsCheck;
+  check("doctor names allow list entries that fit no project or several platforms",
+    JSON.stringify(chk?.noMatch) === '["nope"]' && chk?.severalPlatforms?.length === 1 && /^twin allows \w+:twin and \w+:twin/.test(chk.severalPlatforms[0]), JSON.stringify(chk));
+  check("a typo in the allow list is named on stderr at the start", /DEPLOYS_MCP_ALLOW_PROJECTS: nope fits no project; twin allows /.test(s.stderr()), s.stderr());
+}
 s.stop();
 
 // --- the client ends the server while a deploy runs: its children end too ---

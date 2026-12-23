@@ -27,7 +27,7 @@ private func runUI74ListPartA1(_ ud: UserDefaults) {
     Pins.move(shown: ["c", "a", "b"], from: IndexSet(integer: 0), to: 3, ud)
     check(Pins.ordered(ud) == ["a", "x", "b", "c"], "ui74 a1: a move to the end")
     func p(_ id: String) -> PhoneProject { PhoneProject(provider: .vercel, id: id, name: id) }
-    ud.set(["x", "a", "b"].map { p($0).key }, forKey: Pins.defaultsKey)
+    ud.set(["a", "x", "b", "c"].map { p($0).key }, forKey: Pins.defaultsKey)
     check(Pins.inOrder([p("b"), p("a"), p("z")], ud).map(\.id) == ["a", "b"], "ui74 a1: pinned rows in pin order")
     ud.removeObject(forKey: Pins.defaultsKey)
     check(AutoHint.shows(count: 2, dismissed: -1) && !AutoHint.shows(count: 2, dismissed: 2) && AutoHint.shows(count: 3, dismissed: 2)

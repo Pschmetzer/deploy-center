@@ -15,6 +15,7 @@ func runEnterpriseTests(fixtures: String) {
                               saving: DeploySnapshot.Saving(before: 4, after: 1),
                               projects: [DeploySnapshot.Project(name: "shop-web", platform: "Vercel", status: .failed, commits: 1, prs: 0, since: now, message: "Fix checkout (OPS-1)", key: "Vercel/prj_1", account: "Client A"),
                                          DeploySnapshot.Project(name: "shop-api", platform: "Render", status: .waiting, commits: 2, prs: 1, since: now, message: "Add cache")])
+    snap.language = "en" // the hidden names are "Projekt 1" on a German Mac
     snap.team = DeploySnapshot.Team(at: at("2026-12-16T09:30:00Z"), role: "deployer", freezeUntil: nil, windowOpen: true, window: "mon–thu 09:00–16:00",
                                     onCall: "dev-one", budgets: [.init(name: "web", spent: 80, limit: 100)],
                                     approvals: ["Vercel/prj_1": .init(have: 1, need: 2, pr: 12)], owners: ["Vercel/prj_1": .init(owner: "dev-one", costCenter: "CC-7")],
@@ -42,15 +43,15 @@ func runEnterpriseTests(fixtures: String) {
 
     // What widgets may show (1241–1243)
     let hidden = snap.forWidgets(.init(hideNames: true))
-    check(hidden.projects.map(\.name) == [DeploySnapshot.localized(nil, "Project 1", "Projekt 1"), DeploySnapshot.localized(nil, "Project 2", "Projekt 2")] && hidden.projects.allSatisfy { $0.message == nil && $0.account == nil }
+    check(hidden.projects.map(\.name) == ["Project 1", "Project 2"] && hidden.projects.allSatisfy { $0.message == nil && $0.account == nil }
           && hidden.team?.owners == nil && hidden.team?.onCall == nil && hidden.failed == 1, "widget policy: names go, the counts stay")
     let noCost = snap.forWidgets(.init(hideCosts: true))
     check(noCost.saving == nil && noCost.team?.budgets == nil && noCost.team?.savedMonth == nil && noCost.projects.first?.name == "shop-web", "widget policy: costs go")
     check(snap.forWidgets(.init(hideCommits: true)).projects.allSatisfy { $0.message == nil }, "widget policy: commit messages go")
     let lock = snap.lockScreen()
-    check(lock.projects.allSatisfy { $0.message == nil && $0.name.hasPrefix(DeploySnapshot.localized(nil, "Project", "Projekt")) } && lock.saving == nil && lock.waitingProjects == 1, "widget policy: the lock screen shows numbers only")
+    check(lock.projects.allSatisfy { $0.message == nil && $0.name.hasPrefix("Project") } && lock.saving == nil && lock.waitingProjects == 1, "widget policy: the lock screen shows numbers only")
     var managed = snap; managed.widgetPolicy = .init(hideNames: true, managed: true)
-    check(managed.forWidgets(nil).projects.first?.name == DeploySnapshot.localized(nil, "Project 1", "Projekt 1") && managed.lockScreen().widgetPolicy?.managed == true, "widget policy: the snapshot's own flags apply")
+    check(managed.forWidgets(nil).projects.first?.name == "Project 1" && managed.lockScreen().widgetPolicy?.managed == true, "widget policy: the snapshot's own flags apply")
     check(snap.forWidgets(nil) == snap && !(DeploySnapshot.WidgetPolicy().redacted), "widget policy: nothing set, nothing hidden")
 
     // Which rules a decision uses (1266, 1272, 1273)

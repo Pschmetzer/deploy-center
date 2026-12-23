@@ -14,6 +14,7 @@
 #   leak            a process that only grew for 60 minutes: name, age, MB per hour
 #   restart         much swap in use for 4 hours: a restart empties it
 #   free            the Mac is free again after a busy hour: a good time for full tests
+#   battery         the battery drains for ten minutes although the Mac is on mains: the charger gives too little
 #   agent-gap       the agent did not run for 15 minutes or more although the Mac was awake
 #   red-long        red for warn.redAfterMin (15) minutes: only the message above
 #
@@ -122,6 +123,9 @@ perfwarn_find() {
         ( select($s.level == "green" and $s.admit) | ($l | map(select(.t > $now - 630))) as $a | ($l | map(select(.t <= $now - 630 and .t > $now - 4230))) as $b
           | select(($a | length) >= 8 and all($a[]; .lvl == "green" and .adm == 1) and ($b | map(select(.lvl != "green" or .adm == 0)) | length) >= 30)
           | w("free"; "free"; false; ["The Mac is free now", "Run the full tests? It was busy for most of the last hour."]; ["Der Mac ist jetzt frei", "Volle Tests starten? In der letzten Stunde war meist viel los."]) ),
+        ( $l[-15:] | map(select(.t > $now - 1200 and (.bw | type) == "number" and .ac != null)) | select(length >= 10 and .[-1].ac == 1 and (map(select(.ac == 1 and .bw <= -2)) | length) >= length * 0.8)
+          | (map(.bw) | add / length | -. | round) as $v
+          | w("battery"; "battery"; false; ["The battery drains on mains", "\($v) W more than the charger gives, \(.[-1].bat) % left; \($busy.en)"]; ["Der Akku leert sich am Netz", "\($v) W mehr, als das Ladegerät gibt, noch \(.[-1].bat) %; \($busy.de)"]) ),
         ( $l[-10:] | map(select(.t > $now - 630 and .gw == "agent" and (.gap // 0) >= 900)) | last | select(. != null) | (.gap / 60 | floor) as $m
           | w("agent-gap"; "agent"; false; ["The perf agent did not run for \($m) min", "It runs again. If that happens often: deploys perf install --yes"]; ["Der Perf-Agent lief \($m) min nicht", "Er läuft wieder. Kommt das öfter vor: deploys perf install --yes"]) ),
         ( select($s.level == "red" and $rs > 0 and $now - $rs >= $c.redAfterMin * 60) | (($now - $rs) / 60 | floor) as $m | (if any($s.reasons[]?; startswith("load ") | not) then $mem else $busy end) as $x
@@ -164,7 +168,8 @@ perfwarn_tick() {  # perfwarn_tick <status JSON>: from perf_tick_main, once a mi
   ! perfwarn_quiet "${q:-${DEPLOYS_CONTROL_QUIET:-}}" "$now" || return 0
   w="$(perfwarn_now "$1" "$now")" && [ -n "$w" ] || return 0
   st="$(jq -c 'if type == "object" then . else {} end' "$PERF_DIR/warn.json" 2>/dev/null)" || st=""
-  c="$(perfwarn_choose "$w" "${st:-{\}}" "$conf" "$now")" || return 0
+  [ -n "$st" ] || st="{}"
+  c="$(perfwarn_choose "$w" "$st" "$conf" "$now")" || return 0
   ( umask 077; jq -c .state <<<"$c" > "$PERF_DIR/warn.json.$$" ) && mv -f "$PERF_DIR/warn.json.$$" "$PERF_DIR/warn.json"
   ! { declare -F disk_de >/dev/null && disk_de; } || lang=de
   if [ "$(jq '.tell | length' <<<"$c")" -gt 0 ]; then
