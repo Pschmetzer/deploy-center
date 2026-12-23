@@ -39,4 +39,11 @@ import SwiftUI
     expect("hub draft typed meanwhile is kept", drafts.text("a").wrappedValue, "long task")
     drafts.sent("long task", from: "a")
     expect("hub sent draft is emptied", drafts.text("a").wrappedValue, "")
+
+    let t = Date(timeIntervalSince1970: 1000)
+    expect("hub first read at once", HubText.readAgain(last: nil, working: false, factor: 4, now: t), true)
+    expect("hub working: every 10 s", HubText.readAgain(last: t, working: true, factor: 1, now: t.addingTimeInterval(10)), true)
+    expect("hub all rest: not after 10 s", HubText.readAgain(last: t, working: false, factor: 1, now: t.addingTimeInterval(10)), false)
+    expect("hub all rest: after 30 s", HubText.readAgain(last: t, working: false, factor: 1, now: t.addingTimeInterval(30)), true)
+    expect("hub saving power: twice as long", HubText.readAgain(last: t, working: true, factor: 2, now: t.addingTimeInterval(10)), false)
 }

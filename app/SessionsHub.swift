@@ -124,6 +124,12 @@ enum HubText {
         output.range(of: "not trusted|not logged in|/login|token has been revoked|limit reached|hit your .*limit", options: [.regularExpression, .caseInsensitive]) != nil
     }
 
+    /// Whether the session list is read again. Every read starts `claude` once per account: every 10 seconds while a
+    /// session works, every 30 while all rest, stretched by PollPace.
+    static func readAgain(last: Date?, working: Bool, factor: Int, now: Date) -> Bool {
+        last.map { now.timeIntervalSince($0) >= Double((working ? 10 : 30) * factor) } ?? true
+    }
+
     static func load(running: Int?, limit: Int?) -> String {
         guard let running else { return L("running: not counted", "laufend: nicht gezählt") }
         return limit.map { L("\(running) of about \($0) running", "\(running) von etwa \($0) laufen") } ?? L("\(running) running", "\(running) laufen")
@@ -329,6 +335,16 @@ enum HubText {
     }
 }
 
+/// Whether anybody can see the window this view sits in: not minimized, hidden or fully covered.
+final class WindowSight: NSView {
+    var seen: Bool { window?.occlusionState.contains(.visible) ?? false }
+}
+struct WindowSightProbe: NSViewRepresentable {
+    let view: WindowSight
+    func makeNSView(context: Context) -> WindowSight { view }
+    func updateNSView(_ nsView: WindowSight, context: Context) {}
+}
+
 /// What was typed and not sent yet, per field: "" for a new session, else the session's id. A view goes as soon as
 /// another session is picked; the text must not go with it.
 @MainActor final class HubDrafts: ObservableObject {
@@ -413,6 +429,7 @@ struct SessionsHubView: View {
     @State private var pick: Pick? = .new
     @State private var search = ""
     @State private var allCloud = false
+    @State private var sight = WindowSight()
     private static let cloudShown = 30
 
     var body: some View {
@@ -441,17 +458,27 @@ struct SessionsHubView: View {
             }
         }
         .frame(minWidth: 860, minHeight: 540)
+        .background(WindowSightProbe(view: sight))
         .task {
             async let cloud: Void = hub.refreshCloud()
             await hub.refreshLocal()
             await hub.loadProfiles()
             await cloud
-            var round = 0
+            var listRead: Date?, accountsRead: Date?
             while !Task.isCancelled {
-                await hub.refreshLocal()
-                if round % 6 == 0 { await hub.refreshAccounts() }
-                round += 1
-                try? await Task.sleep(nanoseconds: 10_000_000_000)
+                // Nothing is read for a window nobody can see; a short beat, so it is fresh soon after it shows again.
+                if !PollPace.screensAsleep, sight.seen {
+                    let factor = PollPace.now
+                    if HubText.readAgain(last: listRead, working: hub.local.contains { $0.status == .working }, factor: factor, now: Date()) {
+                        listRead = Date()
+                        await hub.refreshLocal()
+                    }
+                    if accountsRead.map({ Date().timeIntervalSince($0) >= Double(60 * factor) }) ?? true {
+                        accountsRead = Date()
+                        await hub.refreshAccounts()
+                    }
+                }
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
             }
         }
     }
