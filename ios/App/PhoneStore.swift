@@ -213,6 +213,10 @@ final class PhoneStore: ObservableObject {
     @discardableResult
     func adopt(_ k: LinkedKeys) -> Bool {
         func given(_ v: String) -> Bool { !v.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        // The MDM's hosts and teams, before anything is written: a code with one refused key is not taken at all.
+        let refused = SetupPolicy.refusals(saving: [("vercel", k.vercel), ("render", k.render), ("github", k.github)],
+                                           vercelTeam: k.vercelTeam, managed: ManagedConfig.current)
+        if !refused.isEmpty { say(refused.joined(separator: "\n"), error: true); return false }
         var ok = true
         if given(k.vercel) {
             ok = setOwnToken(.vercel, k.vercel) && ok
