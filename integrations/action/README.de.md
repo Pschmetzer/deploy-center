@@ -56,6 +56,10 @@ CLI derzeit nicht zurück.
 **Setze `deploy: true` nicht unter `pull_request_target` oder einem anderen Ereignis, das jeder auslösen kann: Der Job läuft mit
 deinen Secrets.** Die Action lehnt diese Ereignisse ab, solange `allow-untrusted-event` nicht `true` ist.
 
+**Berechtigungen.** `contents: read` und `pull-requests: read` reichen zum Lesen, Planen und für `deploy: true` (das
+`github-token` liest nur; die Deploys laufen mit deinen Plattform-Schlüsseln). `comment-on-pr` und `cost-label` brauchen
+`pull-requests: write`. Lass die Action nicht unter `pull_request_target` laufen.
+
 Jeder Aufruf der CLI ist begrenzt (eine Composite-Action hat kein eigenes `timeout-minutes`): 15 Minuten fürs Lesen,
 30 für die Starts von `deploy: true`. `DEPLOYS_ACTION_TIMEOUT` (Sekunden) im `env:` des Jobs setzt eine andere Grenze. Die
 Zusammenfassung des Laufs nennt, was gestartet wurde, mit Link, und was nicht starten konnte.

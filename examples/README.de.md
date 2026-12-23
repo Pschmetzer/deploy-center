@@ -31,6 +31,11 @@ das Log; melde bitte in einem Issue, was du findest.
 | [../docs/deploy-on-label.yml](../docs/deploy-on-label.yml) | GitHub Actions im Repo deiner App: Ein gemergter PR mit dem Label `deploy` ruft einen Render-Deploy-Hook auf. |
 | [../scripts/daily-deploy.plist.example](../scripts/daily-deploy.plist.example) | macOS-LaunchAgent: der tägliche Deploy auf deinem eigenen Mac um 18:00. |
 
+**Jobs mit einem Deploy-Token** können zusätzlich begrenzen, wohin sie verbinden dürfen, zum Beispiel mit
+`step-security/harden-runner` (auf einen Commit festgelegt) oder der Firewall deines Läufers. Zum Deployen braucht es
+`api.github.com`, `api.vercel.com` und `api.render.com` (oder die API deiner Plattform) sowie `registry.npmjs.org`, wo die
+Vercel-CLI installiert wird. Probiere die Liste erst im Audit-Modus aus: Dein Aufbau kann mehr Hosts brauchen.
+
 ## Fertige Konfigurationsdateien
 
 [config/](config/) enthält Dateien für deinen Konfigurationsordner (`~/.config/deploys`, angezeigt von `deploys where`,

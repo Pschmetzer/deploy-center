@@ -56,6 +56,10 @@ Renovate can keep the tag current. Give the job a `timeout-minutes`: with a wron
 **Do not set `deploy: true` under `pull_request_target` or another event that anyone can start: the job runs with your
 secrets.** The action refuses these events unless `allow-untrusted-event` is `true`.
 
+**Permissions.** `contents: read` and `pull-requests: read` are enough for reading, planning and `deploy: true` (the
+`github-token` only reads; the deploys use your platform keys). `comment-on-pr` and `cost-label` need
+`pull-requests: write`. Do not run the action under `pull_request_target`.
+
 Each call of the CLI is bounded (a composite action has no `timeout-minutes` of its own): 15 minutes for reading,
 30 for the starts of `deploy: true`. `DEPLOYS_ACTION_TIMEOUT` (seconds) in the job's `env:` sets another limit. The run's
 summary lists what started, with its link, and what failed to start.
