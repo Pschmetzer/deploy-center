@@ -94,7 +94,7 @@ vd_check() {
       | (if (.source|s)=="" then "no source" elif (.source|IN($gone[])) then "source not found: \(.source)" else empty end),
         (if (.out_seconds|n) <= (.in_seconds|n) then "out is not after in" else empty end),
         (if (.speed|n) < 0 then "speed is negative" else empty end)
-      | $at + .]} | .ok = (.problems == [])' "$f" --args ${missing[@]+"${missing[@]}"})"
+      | $at + .]} | .ok = (.problems == [])' "$f" --args -- ${missing[@]+"${missing[@]}"})"
   else
     r="$(jq -n --arg p "$f" '{path:$p, problems:["not readable JSON with a list of cuts"], ok:false}')"
   fi
