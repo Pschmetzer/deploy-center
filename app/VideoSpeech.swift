@@ -127,12 +127,12 @@ extension VideoProject {
     /// An empty line of two seconds from `t` on, in what is heard there (a clip before the narration): for words the
     /// recognition missed. Its key in the list, nil when nothing is heard.
     func addSubtitle(at t: Double) -> String? {
-        let t = min(t, max(0, total - 0.05))
-        guard let p = heard.first(where: { t >= $0.start && t < $0.start + $0.length }) else {
+        let now = min(t, max(0, total - 0.05))
+        guard let p = heard.first(where: { now >= $0.start && now < $0.start + $0.length }) else {
             note = L("Nothing is heard here, so there is no line to add.", "Hier ist nichts zu hören, deshalb gibt es keine Zeile anzulegen."); return nil
         }
         // Near the end of the clip it starts early enough to be read.
-        let from = max(p.inS, min(p.source(at: t), p.outS - 0.5 * p.speed))
+        let from = max(p.inS, min(p.source(at: now), p.outS - 0.5 * p.speed))
         var line = SpeechLine(source: p.source, words: [])
         line.inS = from; line.outS = min(p.outS, from + 2 * p.speed)
         edit { subtitleLines += [line] }

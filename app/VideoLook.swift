@@ -55,7 +55,7 @@ enum SafeArea: String, CaseIterable, Identifiable {
         }
     }
     /// How much of the height the app that covers most of it lays over the bottom.
-    static var covered: Double { allCases.map(\.margins.bottom).max() ?? 0 }
+    static var covered: Double { allCases.map { $0.margins.bottom }.max() ?? 0 }
     /// The free part of a frame drawn at `video`.
     func free(in video: CGRect) -> CGRect {
         let m = margins
