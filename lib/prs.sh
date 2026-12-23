@@ -294,7 +294,7 @@ prs_main() {
             : > "$CONFIG_DIR/prs-first-run"   # its own file: a running pass writes its state over prs-state.json
             echo "deploys prs runs every $((PRS_EVERY / 60)) minutes (log: ~/Library/Logs/DeployCenter-prs.log). The first pass only reports what it would do." ;;
         off) job_off "$PRS_LABEL"; echo "deploys prs no longer runs by itself." ;;
-        ""|status) if prs_scheduled; then echo on; else echo off; fi ;;
+        ""|status) on_json prs_scheduled || if prs_scheduled; then echo on; else echo off; fi ;;
         *) die_usage "deploys prs schedule on|off" ;;
       esac
       return ;;

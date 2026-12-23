@@ -390,6 +390,8 @@ deploys list                            # every project on every provider that i
 `freeze` writes only the `deny` list of `window.json` (its `tz` and other keys stay) and starts nothing. In observer mode `freeze add` and `import` are allowed, since they only close times; `freeze clear` and `remove`, `unlock` and `limit <project> off` open one again and are refused. A `window.json` that cannot be read is never overwritten.
 `--json` is on every command that lists something: `list`, `idle`, `certs`, `creds`, `plan`, `history`, `providers`, `window`, `freeze`, `digest`, `timeline`, `recovery`, `outages`, `quiet-days`, `journal-check`, `failing`, `pairs`, `bursts`, `by-platform`, `after-hours`, `heatmap`, `trend`, `shortcuts`, `handover`, `flaky`, `besttime`, `slo`, `overdue`, `buildtimes`, `slowbuilds`, `when`, `health`, `weeks`, `export --format json`, `streak`, `doctor --fix`, `ignore --list`, `team list`, `scan list` and `autofix list`.
 
+What can be switched on and off answers `{"on": true|false}` with `--json`: `schedule status` of `repos`, `repos clean`, `repos rescue`, `clean`, `disk`, `prs` and `night-queue`, `nightly schedule`, `guard schedule`, `status` of `pg-idle`, `cloud-move` and `idle-archive`, `prs claude auto status`, `env-diff warn status`, `disk auto-all`. Where there is more to say it is next to it: the `minutes`, `minFreeGB`, the `last` run. `autofix engine --json` is `{"engine": "local"|"cloud"}`, `mcp-shared status --json` is `{"registered", "shared", "answers", "processes", "mb"}`, `settings list --json` is `{"files": […]}`.
+
 ## Disk: what is gone for good, what can come back
 
 `deploys disk free` and `disk clear <id>` delete nothing without `--yes`.

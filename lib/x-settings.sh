@@ -132,7 +132,8 @@ x_settings_main() {
   local sub="${1:-}" out="" src="" yes=0
   [ "$#" -gt 0 ] && shift
   case "$sub" in
-    list) for f in $SETTINGS_FILES; do if [ -s "$CONFIG_DIR/$f" ]; then echo "$f"; fi; done ;;
+    list) if [ "${json:-0}" = 1 ]; then for f in $SETTINGS_FILES; do [ ! -s "$CONFIG_DIR/$f" ] || echo "$f"; done | jq -Rnc '{files:[inputs]}'; return 0; fi
+      for f in $SETTINGS_FILES; do if [ -s "$CONFIG_DIR/$f" ]; then echo "$f"; fi; done ;;
     export)
       while [ "$#" -gt 0 ]; do
         case "$1" in --out) [ -n "${2:-}" ] || die_usage "--out takes a file"; out="$2"; shift ;; *) die_usage "Usage: deploys settings export [--out <file>]" ;; esac

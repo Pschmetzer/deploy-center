@@ -370,6 +370,8 @@ deploys list   # jedes Projekt bei jedem eingeschalteten Anbieter
 `freeze` schreibt nur die `deny`-Liste von `window.json` (`tz` und andere Schlüssel bleiben) und startet nichts; im Beobachter-Modus ist es erlaubt, weil es nur Zeiten sperrt. Eine `window.json`, die nicht lesbar ist, wird nie überschrieben.
 `--json` gibt es bei jedem Befehl, der etwas auflistet: `list`, `idle`, `certs`, `creds`, `plan`, `history`, `providers`, `window`, `freeze`, `digest`, `timeline`, `recovery`, `outages`, `quiet-days`, `journal-check`, `failing`, `pairs`, `bursts`, `by-platform`, `after-hours`, `heatmap`, `trend`, `shortcuts`, `handover`, `flaky`, `besttime`, `slo`, `overdue`, `buildtimes`, `slowbuilds`, `when`, `health`, `weeks`, `export --format json`, `streak`, `doctor --fix`, `ignore --list`, `team list`, `scan list` und `autofix list`.
 
+Was sich an- und ausschalten lässt, antwortet mit `--json` als `{"on": true|false}`: `schedule status` von `repos`, `repos clean`, `repos rescue`, `clean`, `disk`, `prs` und `night-queue`, `nightly schedule`, `guard schedule`, `status` von `pg-idle`, `cloud-move` und `idle-archive`, `prs claude auto status`, `env-diff warn status`, `disk auto-all`. Was es dazu noch zu sagen gibt, steht daneben: `minutes`, `minFreeGB`, der letzte Lauf (`last`). `autofix engine --json` ist `{"engine": "local"|"cloud"}`, `mcp-shared status --json` ist `{"registered", "shared", "answers", "processes", "mb"}`, `settings list --json` ist `{"files": […]}`.
+
 ## Platte: was für immer weg ist, was zurückkommen kann
 
 `deploys disk free` und `disk clear <id>` löschen ohne `--yes` nichts.

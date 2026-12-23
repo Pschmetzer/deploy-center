@@ -435,6 +435,9 @@ repos_schedule() {
       echo "Repo upkeep runs every 30 minutes and at login, at low priority. Log: ~/Library/Logs/deploys-repos.log" ;;
     off) job_off "$REPOS_LABEL"; echo "Repo upkeep schedule is off." ;;
     status)
+      if [ "${json:-0}" = 1 ]; then
+        on_json [ -f "$(job_plist "$REPOS_LABEL")" ] | jq -c --slurpfile l <(cat "$CONFIG_DIR/repos-last.json" 2>/dev/null || true) '. + {last:($l[0] | if . then {ranAt, summary} else null end)}'; return
+      fi
       if [ -f "$(job_plist "$REPOS_LABEL")" ]; then echo "on (every 30 minutes and at login)"; else echo "off"; fi
       [ ! -f "$CONFIG_DIR/repos-last.json" ] || jq -r '"last run \(.ranAt): \(.summary.repos) repos, \(.summary.needsHand) need you",
         (.repos[] | select(.state == "error") | "  failed: \(.name): \(.note)")' "$CONFIG_DIR/repos-last.json" 2>/dev/null || true ;;
@@ -587,6 +590,9 @@ repos_clean_schedule() {
         echo "The daily cleanup runs at 04:00. Log: ~/Library/Logs/deploys-repos-clean.log" ;;
     off) job_off "$REPOS_CLEAN_LABEL"; echo "The daily cleanup is off." ;;
     status)
+      if [ "${json:-0}" = 1 ]; then
+        on_json [ -f "$(job_plist "$REPOS_CLEAN_LABEL")" ] | jq -c --slurpfile l <(cat "$CONFIG_DIR/repos-clean-last.json" 2>/dev/null || true) '. + {last:($l[0] | if . then {ranAt, summary} else null end)}'; return
+      fi
       if [ -f "$(job_plist "$REPOS_CLEAN_LABEL")" ]; then echo "on (daily at 04:00)"; else echo "off"; fi
       [ ! -f "$CONFIG_DIR/repos-clean-last.json" ] || jq -r '"last run \(.ranAt)\(if .applied then "" else " (dry run)" end): \(.summary.worktrees) worktrees, \(.summary.branches) branches"' "$CONFIG_DIR/repos-clean-last.json" 2>/dev/null || true ;;
     *) die "Usage: deploys repos clean schedule on|off|status" ;;

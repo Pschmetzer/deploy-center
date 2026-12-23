@@ -779,7 +779,8 @@ disk_main() {
          if [ "${json:-0}" = 1 ]; then disk_map "$rf"; else disk_map "$rf" | disk_map_print; fi; return ;;
     auto-all)
       case "${2:-}" in
-        "") [ "$(disk_cfg .autoAll)" = true ] && echo on || echo off; return 0 ;;
+        "") if [ "${json:-0}" = 1 ]; then on_json [ "$(disk_cfg .autoAll)" = true ]; return 0; fi
+            [ "$(disk_cfg .autoAll)" = true ] && echo on || echo off; return 0 ;;
         # On also turns on the automatic run below the free-space limit; off turns that off again only when on did it.
         on|off) disk_cfg_set --argjson v "$([ "$2" = on ] && echo true || echo false)" '.autoAll = $v | if $v then (if .auto == true then . else .auto = true | .autoByAll = true end) else (if .autoByAll then .auto = false else . end) | del(.autoByAll) end'
           [ "$2" = on ] && echo "On: once a day, and when space runs low, the perf agent also deletes old Claude transcripts (kept packed for 7 days), unused and merged worktrees (changes and .env backed up), node_modules of idle projects, idle extra clones of a repo (bundle first), old logs and Mail attachment copies, and moves old app copies and installers older than 14 days to the Trash. What goes where: docs/CLI.md, Disk." || echo "Off: those go only by click."

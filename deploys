@@ -4707,7 +4707,7 @@ case "${1:-} ${2:-}" in
     case "${3:-}" in
       on) guard_schedule_on; if command -v launchctl >/dev/null 2>&1; then echo "The guard runs every 30 minutes (log: ~/Library/Logs/DeployCenter-guard.log). Its first run only reports."; fi ;;
       off) guard_schedule_off; echo "The guard no longer runs by itself." ;;
-      *) guard_reload; if guard_scheduled; then echo on; else echo off; fi ;;
+      *) guard_reload; on_json guard_scheduled || if guard_scheduled; then echo on; else echo off; fi ;;
     esac ;;
   "guard status")
     guard_reload

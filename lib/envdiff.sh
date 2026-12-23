@@ -41,7 +41,7 @@ envdiff_warn() {
       [ ! -f "$ENVDIFF_CONF" ] || f="$(jq -c 'if type == "object" then . else {} end' "$ENVDIFF_CONF" 2>/dev/null || echo '{}')"
       mkdir -p "$(dirname "$ENVDIFF_CONF")" && jq --argjson v "$v" '.warn = $v' <<<"$f" > "$ENVDIFF_CONF.tmp.$$" && mv "$ENVDIFF_CONF.tmp.$$" "$ENVDIFF_CONF" || die "Cannot write $ENVDIFF_CONF"
       echo "Before a deploy, name projects whose production and preview variable names differ: $1" ;;
-    status) echo "Before a deploy, name projects whose production and preview variable names differ: $(envdiff_warn_on && echo on || echo off)" ;;
+    status) on_json envdiff_warn_on || echo "Before a deploy, name projects whose production and preview variable names differ: $(envdiff_warn_on && echo on || echo off)" ;;
     *) die_usage "Usage: deploys env-diff warn on|off|status" ;;
   esac
 }

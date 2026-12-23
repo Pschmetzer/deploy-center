@@ -186,7 +186,7 @@ prs_profiles_main() {
       case "${2:-status}" in
         on) cp_set auto true && echo "Deploy Center switches by itself to the account with room whose week resets soonest." ;;
         off) cp_set auto false && echo "The Claude account stays as picked." ;;
-        status) if cp_auto_on; then echo on; else echo off; fi ;;
+        status) on_json cp_auto_on || if cp_auto_on; then echo on; else echo off; fi ;;
         run) prs_claude_probe; cp_switch; [ -n "$CP_SWITCHED" ] || echo "Staying with $(cp_active)." ;;
         *) die_usage "deploys prs claude auto on|off|status|run" ;;
       esac ;;

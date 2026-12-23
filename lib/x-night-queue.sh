@@ -261,7 +261,7 @@ x_night_queue_main() {
             job_on "$NQ_LABEL" "@$(nq_conf | jq -r '.window | split("-")[0]')" DeployCenter-nightqueue night-queue run --yes
             ! command -v launchctl >/dev/null 2>&1 || echo "The night queue runs every night at $(nq_conf | jq -r '.window | split("-")[0]') (log: ~/Library/Logs/DeployCenter-nightqueue.log)." ;;
         off) job_off "$NQ_LABEL"; echo "The night queue no longer runs by itself." ;;
-        status) if nq_scheduled; then echo on; else echo off; fi ;;
+        status) on_json nq_scheduled || if nq_scheduled; then echo on; else echo off; fi ;;
         *) die "Usage: deploys night-queue schedule on | off | status" ;;
       esac ;;
     window)

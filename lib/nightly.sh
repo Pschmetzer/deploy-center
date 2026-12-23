@@ -318,7 +318,7 @@ nightly_main() {  # nightly_main <run|status|schedule|fix|skip|unskip|list> ...
             job_on "$NIGHTLY_LABEL" "@$at" DeployCenter-nightly nightly run
             echo "The nightly check runs every day at $at (log: ~/Library/Logs/DeployCenter-nightly.log). A Mac that sleeps then runs it when it wakes." ;;
         off) job_off "$NIGHTLY_LABEL"; echo "The nightly check no longer runs by itself." ;;
-        "") if ng_scheduled; then echo on; else echo off; fi ;;
+        "") on_json ng_scheduled || if ng_scheduled; then echo on; else echo off; fi ;;
         *) die "Usage: deploys nightly schedule [on [HH:MM]|off]" ;;
       esac ;;
     fix)

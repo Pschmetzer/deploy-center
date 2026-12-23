@@ -142,7 +142,7 @@ x_pg_idle_main() {
   case "$act" in
     on) pgidle_set true && echo "Local Postgres servers unused for $(pgidle_minutes) min are stopped by the perf agent." ;;
     off) pgidle_set false && echo "Postgres servers are no longer stopped by themselves." ;;
-    status) if pgidle_on; then echo on; else echo off; fi ;;
+    status) on_json pgidle_on || if pgidle_on; then echo on; else echo off; fi ;;
     "") pgidle_run "$yes" ;;
   esac
 }

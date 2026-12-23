@@ -25,6 +25,10 @@ disk_schedule() {
       [ ! -f "$f" ] || disk_cfg_set '.auto = false | del(.autoByAll)' || return 1
       echo "Off: disk space is freed only by hand (deploys disk free --yes)." ;;
     status)
+      if [ "${json:-0}" = 1 ]; then
+        jq -nc --argjson on "$([ "$(disk_cfg .auto)" = true ] && echo true || echo false)" --argjson min "$min" --argjson agent "$([ "$agent" = yes ] && echo true || echo false)" \
+          --arg l "$(cat "$DISK_DIR/last-free" 2>/dev/null || true)" '{on:$on, minFreeGB:$min, agent:$agent, lastRunAt:($l | tonumber? // null)}'; return
+      fi
       if [ "$(disk_cfg .auto)" = true ]; then
         echo "on: below $min GB free, perf agent $([ "$agent" = yes ] && echo installed || echo "NOT installed (deploys perf install --yes)")$([ -f "$DISK_DIR/last-free" ] && echo ", last run $(date -r "$(cat "$DISK_DIR/last-free")" '+%Y-%m-%d %H:%M' 2>/dev/null)")"
       else echo "off"; fi
