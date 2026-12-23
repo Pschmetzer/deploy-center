@@ -85,6 +85,9 @@ commands then start at once, from the hook and from `perf gate`. It switches its
 `deploys perf brake on` does it now and `deploys perf brake` shows the state. Shortcuts has the same ("Pause the load
 brake").
 
+The Shortcuts action "How busy is my Mac?" reads the level, load, swap, temperature and the waiting checks aloud and gives
+the level (`green`, `yellow`, `red`, `unknown`) to the next action. Put it into a shortcut of that name and Siri answers to it.
+
 ```bash
 deploys perf hook    # prints the entry for ~/.claude/settings.json; nothing is changed
 ```

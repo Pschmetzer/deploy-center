@@ -35,6 +35,10 @@ Cloud-Sitzung weiterzumachen.
 Befehle starten dann sofort. Danach ist sie von selbst wieder an; `deploys perf brake on` schaltet sie gleich wieder
 ein, `deploys perf brake` zeigt den Stand. Dasselbe geht in Kurzbefehle („Lastbremse anhalten“).
 
+Die Aktion „Wie ausgelastet ist mein Mac?“ in Kurzbefehle liest Stufe, Last, Swap, Temperatur und die wartenden Checks vor
+und gibt die Stufe (`green`, `yellow`, `red`, `unknown`) an die nächste Aktion weiter. In einem Kurzbefehl mit diesem Namen
+antwortet Siri darauf.
+
 `deploys perf gate [--max-wait 10m] [--fail-open] [--quiet] -- <befehl>` und `deploys perf wait [--max-wait 10m] [--fail-open]`
 (ohne Befehl) starten einen schweren Befehl erst, wenn alle Bedingungen gelten: Speicherdruck normal oder „warn“ mit weniger
 als 20 MB/min Swap-Ausgabe und mindestens 2 GB freiem Swap; Last unter 1 je Kern (jetzt oder in den letzten fünf Minuten);

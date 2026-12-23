@@ -319,3 +319,22 @@ struct HowIsItGoingIntent: AppIntent {
         return .result(value: failed, dialog: IntentDialog(stringLiteral: s.spoken))
     }
 }
+
+// MARK: - How busy is my Mac?
+
+/// The Mac's load in a few spoken sentences (app/MacBusy.swift). Read only. No App Shortcut phrase either: all ten are
+/// taken. Siri runs it by name once it is in a shortcut called "How busy is my Mac?".
+struct HowBusyIntent: AppIntent {
+    static let title: LocalizedStringResource = "How busy is my Mac?"
+    static let description = IntentDescription("Reads out how full this Mac is: level, load, swap, temperature and the checks that wait. Changes nothing. Gives the level: green, yellow, red or unknown.")
+
+    @MainActor func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
+        let perf = PerfMonitor.shared
+        // A fresh reading first: the app may have just been started by this action.
+        await perf.refresh()
+        perf.refreshThermal()
+        let waiting = await PerfQueue.read().count
+        let level = PerfHealth.of(perf.status).known?.rawValue ?? "unknown"
+        return .result(value: level, dialog: IntentDialog(stringLiteral: MacBusyText.spoken(perf.status, celsius: perf.cpuCelsius, waiting: waiting)))
+    }
+}
