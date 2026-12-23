@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # lib/x-settings.sh — `deploys settings export|import`: move this Mac's settings (rules, deploy window, budget, groups, prices,
-# ignored projects, project names, autoship, tasks ...) to another Mac in one JSON file.
+# ignored projects, project names, autoship, tasks, pins, cards, subscriptions ...) to another Mac in one JSON file.
 #
 #   deploys settings export [--out <file>]       one JSON document (stdout without --out; the file is 0600)
 #   deploys settings import <file> [--yes]       without --yes: says which files would be new, changed or the same
@@ -16,7 +16,7 @@
 # keeps the file it replaces as <name>.bak. Nothing is deployed. Sourced by deploys; uses CONFIG_DIR, af_mask, atomic_write, die.
 # x-command: settings | export, import and back up this Mac's settings (rules, window, budget, groups ...) without keys | deploys settings export [--out <file>] | import <file> [--yes] | list | backup [--keep 14] | backups | diff <file>
 
-SETTINGS_FILES="providers.json rules.json window.json budget.json prices.json groups.json ignored.json autoship.json overrides.json names.json tasks.json prepare.json guard.json nightly.json autofix-limits.json schedule.json project-locks.json team-budgets.json project-budgets.json owners.json limits.json checklists.json slo.json oncall.json zones.json merges.json prs.json speed.json disk.json deputies.json mcp-policy.json"
+SETTINGS_FILES="providers.json rules.json window.json budget.json prices.json groups.json ignored.json autoship.json overrides.json names.json tasks.json prepare.json guard.json nightly.json autofix-limits.json schedule.json project-locks.json team-budgets.json project-budgets.json owners.json limits.json checklists.json slo.json oncall.json zones.json merges.json prs.json speed.json disk.json deputies.json mcp-policy.json stars.json cards.json subscriptions.json retire.json health-paths.json sys-watch.json stuck-checks.json tasks-routines vercel-repos.json pins.json cost-centers.json sessions.json memos.json parked.json promises.json"
 
 # 0 when nothing in the pretty-printed JSON on stdin would be masked. af_mask cuts a line over 4000 characters, which is
 # no secret: a long line is checked in overlapping windows (a key is far shorter than the 1000 characters they overlap).
@@ -39,8 +39,8 @@ settings_export_doc() {  # the document on stdout; skipped files on stderr; no c
     if ! settings_clean < "$d/$f"; then echo "Left out $f: it holds something that looks like a key" >&2; rm -f "$d/$f"; fi
   done
   local rc=0
-  if ls "$d"/*.json >/dev/null 2>&1; then
-    jq -n '{deployCenterSettings:1, files:(reduce inputs as $x ({}; . + {(input_filename | sub(".*/"; "")): $x}))}' "$d"/*.json || rc=$?
+  if [ -n "$(ls "$d")" ]; then
+    jq -n '{deployCenterSettings:1, files:(reduce inputs as $x ({}; . + {(input_filename | sub(".*/"; "")): $x}))}' "$d"/* || rc=$?
   else jq -n '{deployCenterSettings:1, files:{}}' || rc=$?; fi
   rm -rf "$d"
   return "$rc"
