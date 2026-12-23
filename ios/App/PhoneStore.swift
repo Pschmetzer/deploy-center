@@ -942,6 +942,62 @@ final class PhoneStore: ObservableObject {
         }
     }
 
+    /// Vercel Rolling Release: approves the next stage. More visitors get the new deploy, so it counts as a promote for
+    /// the role and as a deploy of that commit for the team rules and approvals, then Face ID.
+    func advanceRolling(_ p: PhoneProject, _ seen: Vercel.RollingRelease) async {
+        guard p.provider == .vercel, running[p.key] == nil, !demo,
+              let canary = seen.canaryId, let stage = seen.nextStage else { return }
+        guard !refusedByRole(.promote, p) else { return }
+        running[p.key] = "service"; defer { running[p.key] = nil }
+        guard requireOnline() else { return }
+        do {
+            let v = try await vercel()
+            let c = try await v.commit(of: canary)
+            // Approvals belong to a commit: without one the rules would be asked about the branch head instead.
+            if !p.foreignRepo && c.sha == nil {
+                say(L("Vercel names no commit for this rollout, so the team rules cannot be checked. Advance it in the Vercel dashboard.",
+                      "Vercel nennt für diesen Rollout keinen Commit, die Teamregeln lassen sich nicht prüfen. Schalte ihn im Vercel-Dashboard weiter."), error: true)
+                return
+            }
+            guard await passGate(p, .deploy, sha: p.foreignRepo ? nil : c.sha, message: c.message) != nil else { return }
+            guard await authenticate(L("Advance the rollout of \(p.shownName)", "Rollout von \(p.shownName) weiterschalten")) else { return }
+            guard await waitOutUndo(p) else { return }
+            // Read again: someone else may have moved or ended it while the question was open.
+            guard let now = try await v.rollingRelease(p), now.sameStep(as: seen) else {
+                say(L("The rollout changed meanwhile. Nothing was done.", "Der Rollout hat sich inzwischen geändert. Es wurde nichts getan."), error: true)
+                return
+            }
+            Haptics.play(.deploy)
+            try await v.advanceRolling(p, canary: canary, to: stage)
+            say(L("\(p.shownName): the rollout moves to the next stage.", "\(p.shownName): Der Rollout geht zur nächsten Stufe."), project: p.key, success: true)
+        } catch { say(describe(error, p.provider), error: true) }
+    }
+
+    /// Vercel Rolling Release: aborts it. Vercel has no abort call; a rollback to the deploy the other visitors still get
+    /// ends the rollout, so role, team rules and Face ID are those of a rollback.
+    func abortRolling(_ p: PhoneProject, _ seen: Vercel.RollingRelease) async {
+        guard p.provider == .vercel, running[p.key] == nil, !demo, let live = seen.liveId else { return }
+        guard !refusedByRole(.rollback, p) else { return }
+        running[p.key] = "rollback"; defer { running[p.key] = nil }
+        guard requireOnline() else { return }
+        do {
+            let v = try await vercel()
+            let c = try await v.commit(of: live)
+            guard await passGate(p, .rollback, sha: c.sha, message: c.message) != nil else { return }
+            guard await authenticate(L("Abort the rollout of \(p.shownName)", "Rollout von \(p.shownName) abbrechen")) else { return }
+            guard await waitOutUndo(p) else { return }
+            guard let now = try await v.rollingRelease(p), now.canaryId == seen.canaryId, now.liveId == live else {
+                say(L("The rollout changed meanwhile. Nothing was done.", "Der Rollout hat sich inzwischen geändert. Es wurde nichts getan."), error: true)
+                return
+            }
+            Haptics.play(.rollback)
+            IncidentStore.record(.rollback, project: p.key, text: L("Rollout aborted", "Rollout abgebrochen"))
+            try await v.rollback(p, to: live)
+            say(L("\(p.shownName): rollout aborted, all visitors go back to the deploy before.",
+                  "\(p.shownName): Rollout abgebrochen, alle Besucher bekommen wieder den Deploy davor."), project: p.key, success: true)
+        } catch { say(describe(error, p.provider), error: true) }
+    }
+
     /// Render: pause, resume or restart, after Face ID.
     func serviceAction(_ p: PhoneProject, _ a: RenderAction) async {
         guard p.provider == .render, running[p.key] == nil else { return }

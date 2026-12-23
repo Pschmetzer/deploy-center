@@ -2339,7 +2339,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamPolicy.stagingLine`) Hinweis im Detail „Auf Staging seit 2 h, ohne Fehler“. (`ProjectDetail.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; `Result.recheckAt`) Bake-Countdown im Detail.
 - (Netzabruf im Client, nur mit Xcode testbar; Text `TeamDaily.rolling`) Canary-Hinweis: Vercel Rolling Releases (Prozent) anzeigen, wenn aktiv. (`ClientVercel.swift`) Status: PR (Zeile im Status des Projektdetails) [dc-task:0929113794]
-- (Schreib-Aufruf mit Face ID: Xcode) Rolling-Release vorantreiben/abbrechen nur mit Face ID (Schreib-Aufruf) – Policy greift. (`ClientVercel.swift`)
+- [x] (Schreib-Aufruf mit Face ID: Xcode) Rolling-Release vorantreiben/abbrechen nur mit Face ID (Schreib-Aufruf) – Policy greift. (`ClientVercel.swift`) Status: PR (Knöpfe in den Projektdetails) [dc-task:1131190802]
 - (solange es nur Version 1 gibt, bringt eine Höchstversion per MDM nichts) MDM `policyVersionMax` für kontrollierte Einführung. (`ManagedConfig.swift`)
 - (eigenes Skript (M); Hilfe steht in docs/TEAM.md) Policy-Erklärung je Feld als Hilfe-Text (aus Schema-Beschreibungen erzeugt).
 - (das Schema hat englische Beschreibungen; deutsche Texte stehen in docs/TEAM.de.md) Prüfung: jede Schema-Beschreibung hat en/de. (`check-team-schema.py`)

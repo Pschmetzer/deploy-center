@@ -55,6 +55,9 @@ Nichts startet ohne Face ID (oder den Gerätecode):
   wartende Projekt und deployt alle nach einer Bestätigung und einer Face-ID-Frage.
 - **Wieder live …** bei einem gebauten Deploy im Verlauf ist ein Rollback dorthin; **Zurückrollen …** geht
   zum Deploy davor zurück.
+- **Rolling Release (Vercel):** Die Projektdetails zeigen den Rollout. „Auf … % weiterschalten“ gibt die nächste Stufe
+  frei, wenn Vercel darauf wartet; „Rollout abbrechen …“ rollt auf den Deploy davor zurück. Beides fragt nach Face ID,
+  und die Teamregeln gelten wie bei einem Deploy oder Rollback.
 - **Render:** „Dienst pausieren …“, „Dienst fortsetzen …“ und „Dienst neu starten …“, jeweils mit Face ID.
 
 Ein hier gestarteter Deploy oder Rollback steht auf dem Sperrbildschirm und in der Dynamic Island, solange die App läuft.
@@ -162,7 +165,8 @@ vorher nach Face ID oder dem Code.
 | Liste, Status, Verlauf, Build-Log, Vorschauen, Build-Minuten | Vercel | liest Projekte und Deployments (`GET /v10/projects`, `/v6/deployments`, `/v3/deployments/…/events`) |
 | Deployen, neu deployen | Vercel | `POST /v13/deployments` |
 | Build abbrechen | Vercel | `PATCH /v12/deployments/…/cancel` |
-| Zurückrollen | Vercel | `POST /v1/projects/…/rollback/…` |
+| Zurückrollen, Rollout abbrechen | Vercel | `POST /v1/projects/…/rollback/…` |
+| Rollout weiterschalten | Vercel | `POST /v1/projects/…/rolling-release/approve-stage` |
 | Liste, Status, Verlauf, Build-Log | Render | liest Dienste, Deploys und Logs (`GET /services`, `/services/…/deploys`, `/logs`) |
 | Deployen, abbrechen, zurückrollen | Render | `POST /services/…/deploys`, `…/deploys/…/cancel`, `…/rollback` |
 | Dienst pausieren, fortsetzen, neu starten | Render | `POST /services/…/suspend`, `resume`, `restart` |

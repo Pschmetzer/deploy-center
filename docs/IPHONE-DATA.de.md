@@ -48,6 +48,7 @@ nur nach einem Tipp und Face ID (oder dem Gerätecode); `ios/Tests/check-securit
 | `POST` | api.vercel.com | `/v13/deployments` | Produktions-Deploy starten | Tipp, Bestätigung und Face ID |
 | `PATCH` | api.vercel.com | `/v12/deployments/{}/cancel` | laufenden Build abbrechen | Tipp, Bestätigung und Face ID |
 | `POST` | api.vercel.com | `/v1/projects/{}/rollback/{}` | auf ein früheres Deployment zurückrollen | Tipp, Bestätigung und Face ID |
+| `POST` | api.vercel.com | `/v1/projects/{}/rolling-release/approve-stage` | die nächste Stufe eines Rolling Release freigeben | Tipp, Bestätigung und Face ID |
 | `GET` | api.render.com | `/owners` | die Namen der Workspaces | - |
 | `GET` | api.render.com | `/services` | die Dienste | - |
 | `GET` | api.render.com | `/services/{}` | ein Dienst | - |

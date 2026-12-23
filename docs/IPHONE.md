@@ -55,6 +55,9 @@ Nothing starts without Face ID (or the device code):
   and deploys them all after one confirmation and one Face ID question.
 - **Live again …** on a built deploy in the history is a rollback to it; **Roll back …** goes back to the
   deploy before.
+- **Rolling Release (Vercel):** the project's details show the rollout. "Advance to … %" approves the next stage when
+  Vercel waits for that; "Abort the rollout …" rolls back to the deploy before. Each asks for Face ID, and the team
+  rules count as for a deploy or a rollback.
 - **Render:** "Pause the service …", "Resume the service …" and "Restart the service …", each with Face ID.
 
 A deploy or rollback started here shows on the lock screen and in the Dynamic Island while the app runs. "Cancel the
@@ -152,7 +155,8 @@ code first.
 | List, status, history, build log, previews, build minutes | Vercel | reads projects and deployments (`GET /v10/projects`, `/v6/deployments`, `/v3/deployments/…/events`) |
 | Deploy, redeploy | Vercel | `POST /v13/deployments` |
 | Cancel a build | Vercel | `PATCH /v12/deployments/…/cancel` |
-| Roll back | Vercel | `POST /v1/projects/…/rollback/…` |
+| Roll back, abort a rollout | Vercel | `POST /v1/projects/…/rollback/…` |
+| Advance a rollout | Vercel | `POST /v1/projects/…/rolling-release/approve-stage` |
 | List, status, history, build log | Render | reads services, deploys and logs (`GET /services`, `/services/…/deploys`, `/logs`) |
 | Deploy, cancel, roll back | Render | `POST /services/…/deploys`, `…/deploys/…/cancel`, `…/rollback` |
 | Pause, resume, restart a service | Render | `POST /services/…/suspend`, `resume`, `restart` |

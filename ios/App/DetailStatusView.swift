@@ -11,7 +11,9 @@ struct DetailStatusSection: View {
     @State private var typical: TimeInterval?
     @State private var records: [DeployRecord] = []
     @State private var hiddenUntil: Date?
-    @State private var rolling: String?
+    @State private var rolling: Vercel.RollingRelease?
+    @State private var askAdvance: Vercel.RollingRelease?
+    @State private var askAbort: Vercel.RollingRelease?
     @AppStorage("notify") private var notify = false
 
     var body: some View {
@@ -35,7 +37,7 @@ struct DetailStatusSection: View {
                 rolling = nil
                 rolling = await store.rollingRelease(p)
             }
-            if let rolling { Label(rolling, systemImage: "chart.pie").foregroundStyle(Color.warningText) }
+            if let rolling { rollingRows(rolling, p) }
             LabeledContent(L("Platform", "Plattform")) {
                 iconText(p.provider.rawValue, DetailStatus.platformSymbol(p.provider))
             }
@@ -167,6 +169,39 @@ struct DetailStatusSection: View {
             }
         }
         .labeledContentStyle(StackedWhenLarge())
+    }
+
+    /// The rollout with its two buttons. Each asks first, then Face ID (PhoneStore.advanceRolling, abortRolling).
+    @ViewBuilder private func rollingRows(_ r: Vercel.RollingRelease, _ p: PhoneProject) -> some View {
+        Label(r.text, systemImage: "chart.pie").foregroundStyle(Color.warningText)
+        if r.canaryId != nil, r.nextStage != nil {
+            let title = r.nextPercent.map { L("Advance to \($0) % …", "Auf \($0) % weiterschalten …") } ?? L("Advance the rollout …", "Rollout weiterschalten …")
+            Button(title) { askAdvance = r }
+                .disabled(store.running[p.key] != nil)
+                .confirmationDialog(L("Advance the rollout of \(p.shownName)?", "Rollout von \(p.shownName) weiterschalten?"),
+                                    isPresented: Binding(get: { askAdvance != nil }, set: { if !$0 { askAdvance = nil } }),
+                                    titleVisibility: .visible, presenting: askAdvance) { seen in
+                    Button(L("Advance", "Weiterschalten")) {
+                        Task { await store.advanceRolling(p, seen); rolling = await store.rollingRelease(p) }
+                    }
+                } message: { _ in
+                    Text(L("More visitors get the new deploy. Asks for Face ID.", "Mehr Besucher bekommen den neuen Deploy. Fragt nach Face ID."))
+                }
+        }
+        if r.canaryId != nil, r.liveId != nil {
+            Button(L("Abort the rollout …", "Rollout abbrechen …"), role: .destructive) { askAbort = r }
+                .disabled(store.running[p.key] != nil)
+                .confirmationDialog(L("Abort the rollout of \(p.shownName)?", "Rollout von \(p.shownName) abbrechen?"),
+                                    isPresented: Binding(get: { askAbort != nil }, set: { if !$0 { askAbort = nil } }),
+                                    titleVisibility: .visible, presenting: askAbort) { seen in
+                    Button(L("Abort the rollout", "Rollout abbrechen"), role: .destructive) {
+                        Task { await store.abortRolling(p, seen); rolling = await store.rollingRelease(p) }
+                    }
+                } message: { _ in
+                    Text(L("This is a rollback: all visitors get the deploy before, and Vercel keeps it until you promote a newer one in the dashboard. Asks for Face ID.",
+                           "Das ist ein Rollback: Alle Besucher bekommen den Deploy davor, und Vercel behält ihn, bis du im Dashboard einen neueren beförderst. Fragt nach Face ID."))
+                }
+        }
     }
 
     static let vercelOff = "deploys vercel off"

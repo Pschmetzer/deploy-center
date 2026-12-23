@@ -35,7 +35,7 @@ import re
 import sys
 
 FOLDERS = ["ios/App", "ios/Common", "shared", "widgets"]
-MUTATING_CLIENT = ("deploy", "cancel", "rollback", "service", "setAutoDeploy", "promote", "redeploy", "restart", "suspend", "resume")
+MUTATING_CLIENT = ("deploy", "cancel", "rollback", "advanceRolling", "service", "setAutoDeploy", "promote", "redeploy", "restart", "suspend", "resume")
 ENTITLEMENTS = {
     # time-sensitive: "I am on call" lets a production failure through a Focus (IDEEN-74 1053); it reads and sends nothing.
     "ios/Config/DeployCenter.entitlements": {"com.apple.security.application-groups", "keychain-access-groups",

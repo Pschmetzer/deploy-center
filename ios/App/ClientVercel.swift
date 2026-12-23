@@ -263,8 +263,41 @@ struct Vercel {
         return TeamDaily.rolling(percent: r.int("currentCanaryPercentage") ?? r.int("activeStage.targetPercentage"),
                                  stage: r.int("activeStage.index").map { $0 + 1 }, stages: (r["stages"] as? [JSON])?.count, state: r.str("state"))
     }
-    func rollingRelease(_ p: PhoneProject) async throws -> String? {
-        Self.rollingText(try await http.get(t("/v1/projects/\(p.id)/rolling-release?state=ACTIVE")))
+    /// An active Rolling Release: the words for it, and what advancing or aborting it needs.
+    struct RollingRelease: Equatable {
+        var text: String
+        /// The deploy being rolled out.
+        var canaryId: String?
+        /// The deploy the other visitors still get: an abort goes back to it.
+        var liveId: String?
+        /// The stage a person may approve next; nil when Vercel advances by itself or none is left.
+        var nextStage: Int?
+        var nextPercent: Int?
+
+        /// The same release at the same step: what was confirmed still holds (the percentage may move on its own).
+        func sameStep(as o: RollingRelease) -> Bool { canaryId == o.canaryId && liveId == o.liveId && nextStage == o.nextStage }
+    }
+    static func rollingState(_ answer: Any?) -> RollingRelease? {
+        guard let text = rollingText(answer), let r = (answer as? JSON)?["rollingRelease"] as? JSON else { return nil }
+        var x = RollingRelease(text: text, canaryId: r.str("canaryDeployment.id"), liveId: r.str("currentDeployment.id"))
+        if r.str("advancementType") == "manual-approval" {
+            x.nextStage = r.int("nextStage.index")
+            x.nextPercent = r.int("nextStage.targetPercentage")
+        }
+        return x
+    }
+    func rollingRelease(_ p: PhoneProject) async throws -> RollingRelease? {
+        Self.rollingState(try await http.get(t("/v1/projects/\(p.id)/rolling-release?state=ACTIVE")))
+    }
+    /// Approves the next stage of a Rolling Release that waits for a person: more visitors get the new deploy.
+    func advanceRolling(_ p: PhoneProject, canary: String, to stage: Int) async throws {
+        _ = try await http.request("POST", t("/v1/projects/\(p.id)/rolling-release/approve-stage"),
+                                   body: ["nextStageIndex": stage, "canaryDeploymentId": canary])
+    }
+    /// The commit of one deploy, for the team rules before an advance or an abort.
+    func commit(of id: String) async throws -> (sha: String?, message: String?) {
+        let r = try await http.get(t("/v13/deployments/\(id)")) as? JSON
+        return (r?.str("meta.githubCommitSha") ?? r?.str("gitSource.sha"), firstLine(r?.str("meta.githubCommitMessage")))
     }
     /// The deploy that has the production domains now.
     func productionId(_ p: PhoneProject) async throws -> String? {
