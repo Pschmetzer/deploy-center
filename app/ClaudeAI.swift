@@ -175,6 +175,8 @@ enum ClaudeAI {
 struct ClaudeAISettings: View {
     @AppStorage(ClaudeAI.enabledKey) private var enabled = false
     @State private var status: ClaudeAIStatus?
+    @State private var unread = false
+    @State private var askForget = false
     /// The projects, so the script's output shows stand-ins in demo mode.
     let items: [Item]
     /// Read so the output redraws at once when demo mode is switched (⇧⌘D).
@@ -218,7 +220,13 @@ struct ClaudeAISettings: View {
                     Spacer()
                     if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                     if status?.source == "keychain" {
-                        Button(L("Forget key", "Schlüssel löschen"), role: .destructive) { Task { await run(["ai", "forget-key"]) } }
+                        Button(L("Forget key …", "Schlüssel löschen …"), role: .destructive) { askForget = true }
+                            .confirmationDialog(L("Delete the saved key?", "Den gespeicherten Schlüssel löschen?"), isPresented: $askForget) {
+                                Button(L("Forget key", "Schlüssel löschen"), role: .destructive) { Task { await run(["ai", "forget-key"]) } }
+                            } message: {
+                                Text(L("It is removed from the keychain; to use Claude here again, you enter a key again.",
+                                       "Er wird aus dem Schlüsselbund entfernt; um Claude hier wieder zu nutzen, gibst du erneut einen Schlüssel ein."))
+                            }
                     }
                 }
                 if let s = status {
@@ -242,6 +250,9 @@ struct ClaudeAISettings: View {
                         }
                     }
                 }
+                if unread {
+                    ErrorText(L("The state of the key could not be read (deploys ai status).", "Der Stand des Schlüssels ließ sich nicht lesen (deploys ai status)."))
+                }
                 if let message {
                     if failed { ErrorText(Demo.scrub(message, items: items)) }
                     else { Text(Demo.scrub(message, items: items)).font(.caption).textSelection(.enabled).foregroundStyle(.secondary) }
@@ -256,6 +267,7 @@ struct ClaudeAISettings: View {
     private func reload() async {
         let had = status?.key
         status = await ClaudeAI.status()
+        unread = status == nil
         if status?.key != had { ClaudeAI.forgetAnswers(); ClaudeAI.forgetKeyCheck(); NotificationCenter.default.post(name: ClaudeAI.keyChanged, object: nil) }
     }
 

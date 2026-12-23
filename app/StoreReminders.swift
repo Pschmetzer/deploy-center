@@ -13,7 +13,7 @@ extension Store {
         let hour = d.integer(forKey: "reminderHour")   // 0 = off
         // From the hour for three hours: a Mac started at 23:50 does not say "time for the daily deploy".
         let now = Calendar.current.component(.hour, from: Date())
-        guard hour > 0, now >= hour, now < hour + 3 else { return }
+        guard hour > 0, now >= hour, now < hour + 3, Self.reminderDay(Date(), weekdaysOnly: d.bool(forKey: "reminderWeekdays")) else { return }
         let today = localDay()
         guard d.string(forKey: "lastReminder") != today else { return }
         let w = waiting
@@ -21,6 +21,12 @@ extension Store {
         Notify.remind(L("Time for the daily deploy", "Zeit für den täglichen Deploy"), Self.reminderText(w)) { sent in
             if sent { UserDefaults.standard.set(today, forKey: "lastReminder") }
         }
+    }
+
+    /// False on Saturday and Sunday when the reminder is for working days only. Pure.
+    nonisolated static func reminderDay(_ date: Date, weekdaysOnly: Bool, calendar: Calendar = .current) -> Bool {
+        let day = calendar.component(.weekday, from: date)   // 1 = Sunday, 7 = Saturday
+        return !weekdaysOnly || (day != 1 && day != 7)
     }
 
     /// "3 PRs in 2 projects wait to go live."; commits when no PR is counted.

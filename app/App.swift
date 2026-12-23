@@ -41,6 +41,7 @@ struct SettingsView: View {
     @State private var language = AppLanguage.chosen
     @AppStorage("maxParallel") private var maxParallel = 3
     @AppStorage("reminderHour") private var reminderHour = 0
+    @AppStorage("reminderWeekdays") private var reminderWeekdays = false
     @AppStorage("summaryHour") private var summaryHour = 0
     @AppStorage("weeklySummary") private var weeklySummary = false
     @AppStorage(Speech.resultsKey) private var speakResults = false
@@ -309,6 +310,9 @@ struct SettingsView: View {
             .onChange(of: reminderHour) { _, h in if h > 0 { Notify.ask() } }
             .help(L("Only a reminder, and only when something waits. Nothing is deployed by itself.",
                     "Nur eine Erinnerung, und nur wenn etwas wartet. Es wird nichts von selbst deployt."))
+            if reminderHour > 0 {
+                Toggle(L("Remind only Monday to Friday", "Nur Montag bis Freitag erinnern"), isOn: $reminderWeekdays)
+            }
             Picker(L("Summary of the day", "Tagesabschluss"), selection: $summaryHour) {
                 Text(L("Off", "Aus")).tag(0)
                 ForEach(12...23, id: \.self) { Text(L("from \(uiHour($0))", "ab \(uiHour($0)) Uhr")).tag($0) }
