@@ -31,25 +31,60 @@ enum NewCloudSession {
     }
 
     /// The script Terminal runs. It starts from a small copy of the project of its own, so no branch or unsaved change
-    /// in the person's folders goes along. A sign-in can have been revoked although the CLI still lists it: then it signs
-    /// in again and tries once more.
-    static func script(repo: String, account: String?, promptFile: String, copies: String) -> String {
+    /// in the person's folders goes along. When Claude says that too many sessions run, the next account gets the task.
+    /// A sign-in can have been revoked although the CLI still lists it: then it signs in again and tries once more.
+    static func script(repo: String, accounts: [String?], promptFile: String, copies: String, fullLog: String = NewCloudSession.fullLog.path) -> String {
         let q = ChatGPTHandover.quoted
-        let dir = q(copies + "/" + repo)
-        let env = account.map { "export CLAUDE_CONFIG_DIR=" + q($0) } ?? "unset CLAUDE_CONFIG_DIR"
+        let dir = q(copies + "/" + repo), log = q(promptFile + ".log")
+        // An empty word is the CLI's own login.
+        let list = accounts.map { q($0 ?? "") }.joined(separator: " ")
         return """
         #!/bin/zsh -l
-        \(env)
         if [ -d \(dir)/.git ]; then git -C \(dir) pull -q --ff-only
         else gh repo clone \(q(repo)) \(dir) -- -q --depth 1 --sparse || exit 1; fi
         cd \(dir) || exit 1
-        claude --cloud "$(cat \(q(promptFile)))" && exit 0
+        umask 077
+        for account in \(list); do
+          if [ -n "$account" ]; then export CLAUDE_CONFIG_DIR="$account"; else unset CLAUDE_CONFIG_DIR; fi
+          script -q \(log) claude --cloud "$(cat \(q(promptFile)))" && { rm -f \(log); exit 0; }
+          grep -qiE '\(fullPattern)' \(log) || break
+          print -r -- "$(date +%s)	$account" >> \(q(fullLog))
+          echo; echo \(q(L("This account is full, trying the next one …", "Dieses Konto ist voll, das nächste wird versucht …")))
+        done
+        rm -f \(log)
         echo
         echo \(q(L("Not started. Return: sign in again and retry. Or close this window.",
                    "Nicht gestartet. Eingabetaste: neu anmelden und noch einmal versuchen. Oder Fenster schließen.")))
         read -r && claude auth login && exec claude --cloud "$(cat \(q(promptFile)))"
 
         """
+    }
+    /// How a full account is recognized in what Claude printed when it refused to start.
+    static let fullPattern = "too many|concurrent|simultaneous|(session|usage|rate|weekly) limit|limit reached|zu viele"
+
+    /// One line per refusal: seconds, tab, the account's CLI folder (empty: the CLI's own login).
+    static var fullLog: URL { directory.appendingPathComponent("full.tsv") }
+    /// The last refusal per CLI folder.
+    static func refusals(_ text: String) -> [String: Double] {
+        var out: [String: Double] = [:]
+        for l in text.split(separator: "\n") {
+            let p = l.split(separator: "\t", maxSplits: 1, omittingEmptySubsequences: false)
+            if p.count == 2, let t = Double(p[0]) { out[String(p[1])] = max(t, out[String(p[1])] ?? 0) }
+        }
+        return out
+    }
+    static var directory: URL { QuitApps.configDir.appendingPathComponent("cloud-start") }
+
+    /// Starts the session in Terminal.
+    static func launch(repo: String, accounts: [String], prompt: String) throws {
+        let file = try ChatGPTHandover.write(prompt, name: ChatGPTHandover.stamp() + ".prompt", into: directory)
+        try openTerminal(script(repo: repo, accounts: accounts.map { folder($0) }, promptFile: file.path, copies: directory.appendingPathComponent("repos").path))
+    }
+
+    static func openTerminal(_ script: String) throws {
+        let file = try ChatGPTHandover.write(script, name: ChatGPTHandover.stamp() + ".command", into: directory, mode: 0o700)
+        NSWorkspace.shared.open([file], withApplicationAt: URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"),
+                                configuration: NSWorkspace.OpenConfiguration())
     }
 
     /// The signed-in account that was used here longest ago (never comes first).
@@ -118,15 +153,8 @@ struct NewCloudSessionView: View {
     private var used: [String: Double] { UserDefaults.standard.dictionary(forKey: Self.usedKey) as? [String: Double] ?? [:] }
 
     private func start() {
-        let dir = QuitApps.configDir.appendingPathComponent("cloud-start"), name = ChatGPTHandover.stamp()
         do {
-            let prompt = try ChatGPTHandover.write(NewCloudSession.prompt(tasks), name: name + ".prompt", into: dir)
-            let script = try ChatGPTHandover.write(
-                NewCloudSession.script(repo: repo, account: NewCloudSession.folder(account), promptFile: prompt.path,
-                                       copies: dir.appendingPathComponent("repos").path),
-                name: name + ".command", into: dir, mode: 0o700)
-            NSWorkspace.shared.open([script], withApplicationAt: URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"),
-                                    configuration: NSWorkspace.OpenConfiguration())
+            try NewCloudSession.launch(repo: repo, accounts: [account], prompt: NewCloudSession.prompt(tasks))
             var u = used; u[account] = Date().timeIntervalSince1970
             UserDefaults.standard.set(u, forKey: Self.usedKey)
             dismiss()
