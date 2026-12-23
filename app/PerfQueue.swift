@@ -69,6 +69,11 @@ enum PerfQueue {
         return s < 60 ? L("about a minute or less", "etwa eine Minute oder weniger") : L("about \(s / 60) min", "etwa \(s / 60) min")
     }
 
+    /// How many wait now, without asking what they are.
+    static func count() -> Int {
+        line((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []) { pid in Tool.startTime(pid).map { Int($0 / 1_000_000) } }.count
+    }
+
     static func read() async -> [PerfWaiting] {
         let dir = Self.dir
         let line = await Task.detached {

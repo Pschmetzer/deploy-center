@@ -32,12 +32,20 @@ extension Store {
     private static let queue = DispatchQueue(label: "autopilot-phone", qos: .utility)
 
     static func push(_ state: DeploySnapshot.Autopilot?, now: Date = Date()) {
-        guard let state, UserDefaults.standard.bool(forKey: "phoneLink"), PhoneLink.group != nil, due(state, sent: sent, at: sentAt, now: now) else { return }
+        // The waiting checks are only counted when something may go out.
+        guard var state, UserDefaults.standard.bool(forKey: "phoneLink"), PhoneLink.group != nil, now.timeIntervalSince(sentAt) >= 600 else { return }
+        state.mac = mac(PerfMonitor.shared.status, waiting: PerfQueue.count(), now: now)
+        guard due(state, sent: sent, at: sentAt, now: now) else { return }
+        let out = state
         sent = state; sentAt = now
         queue.async {
-            let s = PhoneLink.writeAutopilot(.init(at: now, autopilot: state, mac: Host.current().localizedName))
+            let s = PhoneLink.writeAutopilot(.init(at: now, autopilot: out, mac: Host.current().localizedName))
             if s != errSecSuccess { Log.write("phone link: autopilot write \(s)") }
         }
+    }
+    /// The level of a fresh reading and the checks that wait; nil without one, so the iPhone says "unknown", not "green".
+    nonisolated static func mac(_ s: PerfStatus?, waiting: Int, now: Date) -> DeploySnapshot.MacState? {
+        PerfHealth.of(s, now: now).known.map { .init(level: $0.rawValue, waitingChecks: waiting) }
     }
     /// The trend and the free space alone are no news; unchanged numbers are sent again after an hour, so "as of" stays true.
     nonisolated static func due(_ state: DeploySnapshot.Autopilot, sent: DeploySnapshot.Autopilot?, at: Date, now: Date) -> Bool {

@@ -18,6 +18,13 @@ import Foundation
     expect("i33 phone: not twice within ten minutes", AutopilotPhone.due(a, sent: none, at: now, now: now.addingTimeInterval(60)), false)
     expect("i33 phone: a change goes out later", AutopilotPhone.due(a, sent: none, at: now, now: now.addingTimeInterval(700)), true)
     expect("i33 phone: unchanged waits an hour", [AutopilotPhone.due(a, sent: a, at: now, now: now.addingTimeInterval(700)), AutopilotPhone.due(a, sent: a, at: now, now: now.addingTimeInterval(3700))], [false, true])
+    // How busy the Mac is goes along: only from a fresh reading, and a new level is news.
+    func perf(_ level: String) -> PerfStatus { try! JSONDecoder().decode(PerfStatus.self, from: Data("{\"time\":1700000000,\"level\":\"\(level)\"}".utf8)) }
+    expect("phone mac: level and waiting checks", AutopilotPhone.mac(perf("red"), waiting: 4, now: now) == .init(level: "red", waitingChecks: 4), true)
+    expect("phone mac: an old reading is none", AutopilotPhone.mac(perf("red"), waiting: 4, now: now.addingTimeInterval(600)) == nil, true)
+    expect("phone mac: no reading and no level are none", AutopilotPhone.mac(nil, waiting: 0, now: now) == nil && AutopilotPhone.mac(perf("odd"), waiting: 0, now: now) == nil, true)
+    var busy = a; busy.mac = .init(level: "red", waitingChecks: 4)
+    expect("phone mac: a new level goes out", AutopilotPhone.due(busy, sent: a, at: now, now: now.addingTimeInterval(700)), true)
     var snap = DeploySnapshot.sample
     snap.autopilot = nil
     let old = try! DeploySnapshot.decoder.decode(DeploySnapshot.self, from: try! DeploySnapshot.encoder.encode(snap))
