@@ -1,0 +1,6 @@
+- Security: the Claude Code skills no longer pre-approve `deploys freeze`, `providers` and `checklist` as a whole (`freeze clear` or `providers disable` could have run without asking); only the reading forms are left.
+- Security: the MCP server marks commit messages and risk texts inside its JSON answers as data, not instructions.
+- MCP server: the question before a production deploy also names the risk check, the deploy window and the CI state of the commit.
+- MCP server: a start that timed out is remembered across a server restart, so the status is read before the project is started again.
+- MCP server: `deploys_doctor` names entries of `DEPLOYS_MCP_ALLOW_PROJECTS` that fit no project or several platforms.
+- Claude Code plugin: new command `/deploy-center:deploys-cost` (month's build cost, projection, price of the next deploy; read-only).
