@@ -261,6 +261,8 @@ Grund in Worten statt Codes; Codes stehen in der Diagnose und im Audit-Log. Für
 
 - Eine Mitteilungsaktion, ein Link oder ein Handoff für einen Commit öffnet nur das Projekt, wenn jetzt ein anderer wartet.
 - Bricht die Verbindung ab, während ein Deploy angefragt wird, schreibt das Audit-Log „unklar“ und ergänzt das Ergebnis später.
+- **Einstellungen → Audit-Log** listet, was auf diesem iPhone getan wurde, ein Abschnitt je Tag. Es öffnet mit heute;
+  „Alle“ zeigt die älteren Tage. Es liest nur. Mit verborgenen Namen fehlen Projekt, Login und Einzelheiten.
 - Ein schwacher Akku ist kein Grund zum Abbrechen: Hat der Host die Anfrage, läuft der Deploy dort, nicht auf dem iPhone.
 
 ## Was die iPhone-App nicht kann

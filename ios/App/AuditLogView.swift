@@ -9,10 +9,13 @@ struct AuditLogView: View {
     @State private var rows: [AuditLog.Row]?
     /// There are log files, but nothing could be read from them: that is not "no entries".
     @State private var unreadable = false
+    /// Opens on today; "All" shows the older days.
+    @State private var todayOnly = true
 
     var body: some View {
         List {
             if let rows {
+                let shown = todayOnly ? AuditLog.today(rows, now: Date(), calendar: .current) : rows
                 if unreadable {
                     Label(L("The audit log could not be read.", "Das Audit-Log konnte nicht gelesen werden."), systemImage: "exclamationmark.triangle")
                         .foregroundStyle(Color.warningText)
@@ -21,8 +24,14 @@ struct AuditLogView: View {
                     ContentUnavailableView(L("No entries yet", "Noch keine Einträge"), systemImage: "list.bullet.rectangle",
                                            description: Text(L("What you do on this iPhone, such as a deploy or a new key, is listed here.",
                                                                "Was du auf diesem iPhone tust, etwa ein Deploy oder ein neuer Schlüssel, steht hier.")))
+                } else if shown.isEmpty {
+                    ContentUnavailableView {
+                        Label(L("Nothing today", "Heute nichts"), systemImage: "calendar")
+                    } actions: {
+                        Button(L("Show all entries", "Alle Einträge zeigen")) { todayOnly = false }
+                    }
                 }
-                ForEach(AuditLog.days(rows, calendar: .current), id: \.day) { d in
+                ForEach(AuditLog.days(shown, calendar: .current), id: \.day) { d in
                     Section(header(d.day)) {
                         ForEach(Array(d.rows.enumerated()), id: \.offset) { _, r in row(r) }
                     }
@@ -33,6 +42,17 @@ struct AuditLogView: View {
         }
         .navigationTitle(L("Audit log", "Audit-Log"))
         .navigationBarTitleDisplayMode(.inline)
+        .safeAreaInset(edge: .top) {
+            Picker(L("Show", "Zeigen"), selection: $todayOnly) {
+                Text(L("Today", "Heute")).tag(true)
+                Text(L("All", "Alle")).tag(false)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal)
+            .padding(.vertical, 6)
+            .background(.bar)
+        }
         .task { await load() }
         .refreshable { await load() }
     }

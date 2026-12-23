@@ -93,6 +93,12 @@ extension AuditLog {
         }
     }
 
+    /// Only the rows of `now`'s day; a row without a readable time is not "today".
+    static func today(_ rows: [Row], now: Date, calendar: Calendar) -> [Row] {
+        let iso = ISO8601DateFormatter()
+        return rows.filter { r in iso.date(from: r.at).map { calendar.isDate($0, inSameDayAs: now) } ?? false }
+    }
+
     /// What happened, in words; an event this version does not know stays its code.
     static func title(_ code: String) -> String {
         guard let e = Event(rawValue: code) else { return code }
