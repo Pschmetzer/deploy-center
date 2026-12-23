@@ -29,6 +29,11 @@ private func unwrapped(_ x: Any) -> Any {
                            conflicts: [PRsReport.Row(repo: "o/r", pr: 1, title: "x", url: nil, state: nil, why: nil, key: nil)], events: nil, errors: nil)
     expect("prs news: seen conflict is not repeated", PRsNews.notes(report, seen: ["conflict:o/r#1"]).count, 0)
     expect("prs news: a new conflict is told", PRsNews.notes(report, seen: []).count, 1)
+    // Only ready pull requests: the menu line, and with it "Resolve and merge now", must still be there.
+    let onlyReady = PRsReport(claude: nil, settings: nil, schedule: nil,
+                              summary: PRsReport.Summary(open: 5, conflicts: 0, unknown: 0, ready: 5, red: 0, behind: 0, resolving: 0, mergedToday: 0, resolvedToday: 0, failedToday: 0),
+                              conflicts: nil, events: nil, errors: nil)
+    expect("prs line: only ready ones still give a line", PRsNews.line(onlyReady), "PRs: " + L("5 ready to merge", "5 bereit zum Mergen"))
 
     // Commits: a short sha equals its long form in both directions
     expect("same commit: short vs long", Item.sameCommit("abc1234", "abc1234def56"), true)
