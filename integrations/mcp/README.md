@@ -416,7 +416,8 @@ and tells you to deploy in Deploy Center or with `deploys vercel deploy app-web`
   refused.
 - **The server asks you itself.** Before a deploy or rollback starts, the server sends an MCP
   elicitation (a question with one "Yes, do it" box) to your client, naming the project, the
-  platform and how many commits wait. Decline, cancel or no tick, and nothing starts. This holds
+  platform and how many commits wait, and before a production deploy also the risk check, the deploy
+  window and the CI state of the commit, as far as they can be read. Decline, cancel or no tick, and nothing starts. This holds
   even when the agent's tool calls are auto-approved or a build log tries to talk the agent into
   a deploy. An agent talked into it cannot answer for you.
 - **A client that cannot ask is refused.** Claude Code supports elicitation (since 2.1.76). A client
@@ -512,7 +513,7 @@ and tells you to deploy in Deploy Center or with `deploys vercel deploy app-web`
 | `DEPLOYS_MCP_MAX_DEPLOYS` | `3` | Deploys plus rollbacks one server process may start. |
 | `DEPLOYS_MCP_VIDEO_EDIT` | off | `1`: also offer `deploys_video_write_cuts`, which writes the clips of a video cut. |
 | `DEPLOYS_MCP_MAX_PER_HOUR` | `10` | The same across restarts of the server (a client that reconnects starts a new process) and across servers running at once (two clients): the last hour's starts are kept in `<config>/mcp-starts.json` (mode 0600), and a start takes its place there under a lock before it runs. A start the CLI refused gives its place back. While another server holds the lock for more than about 2 s the start is refused (never started without its place); a lock older than 10 s is taken over. `0` turns it off. |
-| `DEPLOYS_MCP_ALLOW_PROJECTS` | any | Comma list (`web,vercel:api`): only these may be deployed or rolled back. |
+| `DEPLOYS_MCP_ALLOW_PROJECTS` | any | Comma list (`web,vercel:api`): only these may be deployed or rolled back. A bare name allows that name on every platform; `deploys_doctor` lists entries that fit no project or several (`allowProjectsCheck`). |
 
 The same rules can live in `<config>/mcp-policy.json`, next to the CLI's settings, so they hold for every client without
 editing each one's config: `{"writes": "preview", "allowProjects": ["web", "vercel:api"], "maxDeploys": 2, "maxPerHour": 5}`.

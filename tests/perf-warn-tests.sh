@@ -20,7 +20,8 @@ part=0; fresh() { part=$((part + 1)); export DEPLOYS_CONFIG="$tmp/config$part"; 
 fx="$tmp/fx"; cp -R tests/fixtures/perf-guard "$fx"; export DEPLOYS_PERF_FIXTURE="$fx"; : > "$fx/ps-leak"
 # lines <minutes> <jq fields; $m = minutes before now, 0 = now>: the history, on top of a calm line
 lines() { jq -nc --argjson now "$now" --argjson n "$1" "range(\$n - 1; -1; -1) as \$m | {t: (\$now - \$m * 60), lvl: \"green\", lr: \"green\", lpc: 0.3, swap: 500, free: 60, checks: 0, adm: 1, g: [[\"claude\", 4000], [\"chrome\", 2000]]} + $2" > "$P/history.jsonl"; }
-status() { jq -nc --argjson t "$now" "{time: \$t, level: \"green\", admit: true, reasons: [], load: {perCore: 0.3}, checks: {running: 0, runs: []}, groups: [{key: \"claude\", label: \"Claude Code sessions\", mb: 4000}, {key: \"chrome\", label: \"Chrome\", mb: 2000}], top: [{name: \"Editor\", mb: 900}]} + ${1:-{\}}" > "$P/status.json"; }
+status() { local x="${1:-}"; [ -n "$x" ] || x="{}"   # bash 3.2 keeps the backslash of ${1:-{\}}
+  jq -nc --argjson t "$now" "{time: \$t, level: \"green\", admit: true, reasons: [], load: {perCore: 0.3}, checks: {running: 0, runs: []}, groups: [{key: \"claude\", label: \"Claude Code sessions\", mb: 4000}, {key: \"chrome\", label: \"Chrome\", mb: 2000}], top: [{name: \"Editor\", mb: 900}]} + $x" > "$P/status.json"; }
 warn() { DEPLOYS_PERF_NOW=$now bash ./deploys perf warn "$@"; }
 keys() { warn --json | jq -c '[.warnings[].key]'; }
 # shellcheck source=/dev/null

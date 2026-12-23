@@ -82,6 +82,10 @@ und des Freigabe-Workflows `ruby` und die VS-Code-Tests `npm ci` in `vscode/`; j
 | vercel-Shim | welches `vercel` es startet (auch über einen Symlink und mit zwei Kopien im PATH), wann es das Token aus dem Schlüsselbund liest, kein Token für `build` und `dev`, keine Schleife, wenn es sich selbst aufrufen würde | auf einem Mac mit echtem Schlüsselbund und der echten Vercel-CLI |
 | Docker-Image | baut und führt `doctor` aus (von Hand) | ein Lauf gegen echte Konten |
 
+Fehlt einem Teil sein Werkzeug (nvim, emacs, fzf, die Pakete von VS Code oder MCP), wird er übersprungen und am Ende von
+`tests/run.sh` gezählt; ebenso die Prüfung des Plugin-Hooks ohne `deploys` im PATH, wo Deploy Center.app installiert ist.
+Mit `REQUIRE_ALL=1` zählt jedes Überspringen als Fehler.
+
 ## Jedes Projekt lesen
 
 Badge, Notify, die Statusseite und der Hook brauchen jedes Projekt, auch die, die auf dem neuesten Stand

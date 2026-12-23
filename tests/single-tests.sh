@@ -14,6 +14,7 @@ is "" repos rescue --auto
 is "" repos rescue /some/folder --yes
 is "900 idle-archive" idle-archive --yes
 is "900 perf-tick" perf tick
+is "3600 perf-upkeep" perf tick --upkeep
 is "3600 disk-refresh" disk --refresh
 is "" disk --refresh --json
 is "600 -" changed --json
@@ -31,6 +32,10 @@ kill "$holder" 2>/dev/null
 # A holder that is gone does not block; the run happens and keeps the exit code.
 out="$(bash "$ROOT/deploys" idle-archive --yes --bogus 2>&1)"; rc=$?
 case "$rc:$out" in 2:*Usage*) ok "a dead holder is taken over; the exit code is the run's" ;; *) bad "takeover: rc $rc, $out" ;; esac
+
+# As launchd starts it (DEPLOYS_LOG_ROTATE): the time limit for scheduled jobs must not start it again into its own lock.
+out="$(DEPLOYS_LOG_ROTATE=1 bash "$ROOT/deploys" idle-archive --yes --bogus 2>&1)"; rc=$?
+case "$rc:$out" in 2:*Usage*) ok "a scheduled run does not skip itself" ;; *) bad "scheduled run: rc $rc, $out" ;; esac
 
 # A run over its time is ended with its whole tree.
 printf '#!/bin/bash\nsleep 30\n' > "$T/slow"; chmod +x "$T/slow"

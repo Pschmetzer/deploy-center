@@ -384,8 +384,15 @@ extension Store {
             return captiveAnswerIsOpen(code: (resp as? HTTPURLResponse)?.statusCode, body: String(decoding: data.prefix(4096), as: UTF8.self),
                                        redirected: resp.url?.host != url.host)
         } catch {
-            // An error or a timeout says nothing about a portal: "production broken" is not silenced by it.
-            return true
+            return !probeSaysOffline(error)
+        }
+    }
+    /// The site gave no answer and Apple's page cannot be found or reached either: this Mac is offline, also when the
+    /// Wi-Fi itself is connected. Any other error (TLS, say) proves nothing, so the site still counts as broken. Pure.
+    nonisolated static func probeSaysOffline(_ error: Error) -> Bool {
+        switch (error as? URLError)?.code {
+        case .timedOut, .cannotFindHost, .dnsLookupFailed, .cannotConnectToHost, .networkConnectionLost, .notConnectedToInternet: return true
+        default: return false
         }
     }
     /// False only for what a captive portal answers: a redirect, or a 200 that is not Apple's "Success".

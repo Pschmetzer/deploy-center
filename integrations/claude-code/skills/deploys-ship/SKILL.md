@@ -2,7 +2,7 @@
 description: Deploy one project to production after asking the user to confirm.
 argument-hint: <project>
 disable-model-invocation: true
-allowed-tools: Bash(deploys changed *) Bash(deploys notes *) Bash(deploys risk *) Bash(deploys window *) Bash(deploys ci *) Bash(deploys checklist *)
+allowed-tools: Bash(deploys changed *) Bash(deploys notes *) Bash(deploys risk *) Bash(deploys window *) Bash(deploys ci *)
 ---
 
 Deploy the project **$ARGUMENTS** to production, but only after the user confirms.

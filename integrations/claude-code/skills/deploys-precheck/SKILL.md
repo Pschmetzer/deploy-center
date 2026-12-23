@@ -2,7 +2,7 @@
 description: Check before a deploy, read-only: what waits, the plan, risk, deploy window, CI, secrets in the diff. Ends with ship now, check first or wait. Never deploys.
 argument-hint: <project>
 disable-model-invocation: true
-allowed-tools: Bash(deploys changed *) Bash(deploys plan *) Bash(deploys risk *) Bash(deploys window *) Bash(deploys freeze *) Bash(deploys ci *) Bash(deploys secrets *) Bash(deploys notes *) Bash(deploys explain *) Bash(deploys status *) Bash(deploys doctor *)
+allowed-tools: Bash(deploys changed *) Bash(deploys plan *) Bash(deploys risk *) Bash(deploys window *) Bash(deploys freeze status *) Bash(deploys ci *) Bash(deploys secrets *) Bash(deploys notes *) Bash(deploys explain *) Bash(deploys status *) Bash(deploys doctor *)
 ---
 
 Check the project **$ARGUMENTS** before it is deployed. Read only: this command never deploys, rolls back or changes anything.
