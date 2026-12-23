@@ -57,9 +57,11 @@ enum AutoLogins {
     const label = /^(sign ?in|log ?in|log ?on|continue|next|submit|anmelden|einloggen|weiter|fortfahren|absenden)$/i;
     const clean = s => norm(s).replace(/^[^\\p{L}]+|[^\\p{L}]+$/gu, '');
     const words = e => [e.innerText, e.tagName === 'INPUT' ? e.value : '', e.getAttribute('aria-label')].map(clean).filter(Boolean);
-    if (inputs.some(e => /one-time-code/i.test(e.autocomplete || '') || names(e).some(n => /otp|one.?time|2fa|mfa|totp|passcode|verif|bestätigungscode|sicherheitscode|^code$/i.test(n)))) return {result: 'code'};
+    const codes = inputs.filter(e => /one-time-code/i.test(e.autocomplete || '') || names(e).some(n => /otp|one.?time|2fa|mfa|totp|passcode|verif|bestätigungscode|sicherheitscode|^code$/i.test(n)));
     if ([...document.querySelectorAll('iframe')].some(f => /recaptcha|hcaptcha|challenges\\.cloudflare|arkoselabs/i.test(f.src) && vis(f) && f.getBoundingClientRect().height > 60)) return {result: 'captcha'};
     const pw = [...document.querySelectorAll('input[type=password]')].filter(e => !e.disabled && !e.readOnly && vis(e));
+    // An optional code field next to the password is for those who have a second factor; the site says when it wants one.
+    if (codes.some(e => e.required || !pw.length)) return {result: 'code'};
     if (pw.length > 1 || pw.some(e => /new-password/i.test(e.autocomplete || ''))) return {result: 'new-password'};
     const field = pw[0] || inputs.filter(e => /^(text|email|tel|)$/.test(e.type) && /user|mail|login|email/i.test((e.name || '') + (e.id || '') + (e.autocomplete || '') + (e.type || '')))[0];
     if (!field) return {result: 'none'};
@@ -70,7 +72,16 @@ enum AutoLogins {
     const away = (e, a) => e && e.hasAttribute(a) && new URL(e.getAttribute(a) || location.href, location.href).origin !== location.origin;
     if (away(field.form, 'action') || away(hits[0], 'formaction')) return {result: 'host'};
     if (go) { if (hits[0].disabled) return {result: 'no-button'}; hits[0].click(); }
-    return {result: pw.length ? 'password' : 'user'};
+    return {result: pw.length ? 'password' : 'user', code: codes.length > 0};
+    """
+
+    /// Whether the site keeps a sign-in in its local storage (Supabase without cookies). Only yes or no, never the value.
+    static let inStorage = "return Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k) && !!localStorage.getItem(k))"
+
+    /// A page in a tab nobody sees gets no animation frames, and React shows streamed parts (a form, say) only in one.
+    static let framesWhileHidden = """
+    (() => { const frame = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = f => document.hidden ? setTimeout(() => f(performance.now()), 16) : frame(f); })();
     """
 
     /// Why the automatic sign-in stopped, for the person; nil when there is nothing to do for them.
