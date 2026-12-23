@@ -40,7 +40,7 @@ cat > "$tmp/bin/claude" <<SH
 case "\$1" in
   agents) echo '[]' ;;
   -p) if [ -n "\$(grep -rlE '^<<<<<<<' . --exclude-dir=.git)" ]; then
-        for f in \$(grep -rlE '^<<<<<<<' . --exclude-dir=.git); do perl -i -ne 'print unless /^(<<<<<<<|=======|>>>>>>>)/' "\$f"; done
+        for f in \$(grep -rlE '^<<<<<<<' . --exclude-dir=.git); do perl -i -ne '\$b = 1 if /^[|]{7}/; \$b = 0 if /^=======/; print unless \$b || /^(<<<<<<<|=======|>>>>>>>)/' "\$f"; done
       else echo fixed >> fix.txt; fi
       echo '{"result":"RESULT: PASS"}' ;;
 esac
