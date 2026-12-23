@@ -21,7 +21,7 @@ hygiene_from() {
          items:(if $p then [$p.projects[]? | select((.findings | length) > 0) | "\(.name): \([.findings[].id] | join(", "))"] else [] end)},
         {id:"keys", looked:($k != null),
          items:(if $k then ((if $k.due then ["the access review is due (deploys keys review)"] else [] end)
-           + [($k.old // [])[] | "\(.platform // .name // .) key older than \($k.maxAge // 90) days" ]) else [] end)},
+           + [($k.old // [])[] | "\(.) key older than \($k.maxAge // 90) days" ]) else [] end)},
         {id:"branches", looked:($b != null),
          items:(if $b then [$b.repos[]? | select(.state == "unprotected") | "\(.repo): \(.branch // "default branch") not protected"] else [] end)},
         {id:"previews", looked:($v != null),
