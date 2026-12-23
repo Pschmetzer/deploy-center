@@ -110,6 +110,7 @@ import Foundation
     expect("cooling reader: only the new line is added", reader.read(f).count, 6)
     expect("cooling reader: nothing new", reader.read(f).count, 6)
     expect("cooling: time of a line", CoolingLog.lineTime(Substring(#"{"t":1000300,"st":0}"#)), 1_000_300)
+    expect("cooling: the time need not come first", CoolingLog.lineTime(Substring(#"{"st":2,"pad":true,"t":1000300}"#)), 1_000_300)
     expect("cooling: no time in a foreign line", CoolingLog.lineTime(Substring("junk")) == nil, true)
     try? FileManager.default.removeItem(at: f.deletingLastPathComponent())
 }

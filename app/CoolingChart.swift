@@ -7,14 +7,16 @@ import AppKit
 import UniformTypeIdentifiers
 
 enum CoolingExport {
-    /// One line per minute: time (ISO 8601, UTC), CPU °C, fan RPM, thermal state 0-3, load per core, pad on 1/0.
+    /// One line per minute: time (ISO 8601, UTC), CPU °C, fan RPM, thermal state 0-3, load per core, pad on 1/0,
+    /// room °C (typed in by hand) and the position marks.
     nonisolated static func csv(_ samples: [CoolingSample]) -> String {
         func n(_ v: Double?, _ f: String) -> String { v.map { String(format: f, locale: Locale(identifier: "en_US_POSIX"), $0) } ?? "" }
         let f = ISO8601DateFormatter()
         let rows = samples.sorted { $0.t < $1.t }.map { s in
-            [f.string(from: Date(timeIntervalSince1970: TimeInterval(s.t))), n(s.c, "%.1f"), n(s.fan, "%.0f"), String(s.st), n(s.lpc, "%.2f"), s.pad ? "1" : "0"].joined(separator: ",")
+            [f.string(from: Date(timeIntervalSince1970: TimeInterval(s.t))), n(s.c, "%.1f"), n(s.fan, "%.0f"), String(s.st), n(s.lpc, "%.2f"), s.pad ? "1" : "0",
+             n(s.room, "%.1f"), s.pos ?? ""].joined(separator: ",")
         }
-        return (["time,cpu_celsius,fan_rpm,thermal_state,load_per_core,pad_on"] + rows).joined(separator: "\n") + "\n"
+        return (["time,cpu_celsius,fan_rpm,thermal_state,load_per_core,pad_on,room_celsius,position"] + rows).joined(separator: "\n") + "\n"
     }
 
     /// The samples of the last `hours`, thinned to at most `maxPoints` (every n-th) so a week does not draw 10 000 marks.
@@ -24,6 +26,25 @@ enum CoolingExport {
         guard recent.count > maxPoints else { return recent }
         let step = Int((Double(recent.count) / Double(maxPoints)).rounded(.up))
         return recent.enumerated().filter { $0.offset % step == 0 }.map(\.element)
+    }
+}
+
+/// The line in pieces: it ends where minutes are missing or the pad was switched, so a hole is not drawn over.
+struct CoolingPiece: Equatable, Identifiable {
+    let piece: Int
+    let sample: CoolingSample
+    var id: Int { sample.t }
+
+    static func pieces(_ points: [CoolingSample]) -> [CoolingPiece] {
+        let runs = PerfStats.runs(points.map { PerfHistoryPoint(t: $0.t, lvl: nil, lpc: $0.c, swap: nil, free: nil, checks: nil, disk: nil) }) { $0.lpc }
+        let starts = Set(runs.compactMap { $0.samples.first.map { Int($0.date.timeIntervalSince1970) } })
+        var out: [CoolingPiece] = []
+        for s in points where s.c != nil {
+            let last = out.last
+            let new = starts.contains(s.t) || last?.sample.pad != s.pad
+            out.append(CoolingPiece(piece: (last?.piece ?? 0) + (new ? 1 : 0), sample: s))
+        }
+        return out
     }
 }
 
@@ -52,8 +73,9 @@ struct CoolingChart: View {
     var body: some View {
         let pts = CoolingExport.chartPoints(samples, hours: 24)
         if pts.count >= 2 {
-            Chart(pts, id: \.t) { s in
-                LineMark(x: .value(L("Time", "Zeit"), Date(timeIntervalSince1970: TimeInterval(s.t))), y: .value(L("Temperature °C", "Temperatur °C"), s.c ?? 0), series: .value(L("Cooling pad", "Kühlpad"), s.pad ? L("with pad", "mit Pad") : L("without pad", "ohne Pad")))
+            Chart(CoolingPiece.pieces(pts)) { p in
+                let s = p.sample
+                LineMark(x: .value(L("Time", "Zeit"), Date(timeIntervalSince1970: TimeInterval(s.t))), y: .value(L("Temperature °C", "Temperatur °C"), s.c ?? 0), series: .value(L("Stretch", "Abschnitt"), p.piece))
                     .foregroundStyle(by: .value(L("Cooling pad", "Kühlpad"), s.pad ? L("with pad", "mit Pad") : L("without pad", "ohne Pad")))
             }
             .chartYScale(domain: .automatic(includesZero: false))

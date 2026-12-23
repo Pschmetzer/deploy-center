@@ -498,6 +498,17 @@ click takes the highest value close by; another click closes it.
 
 VoiceOver reads each chart's highest value, the limit and the gaps, and plays it as an audio graph.
 
+The panel's "Cooling pad" part compares minutes with and without the pad at similar load: minutes and the middle half of
+the temperatures for each side, a note when the difference lies within that spread, and "not enough data yet" until both
+sides have the minutes you chose. When the Mac gets clearly cooler or warmer, or its fans slower or faster, at the same
+load and the switch does not fit, the card asks whether you forgot it; nothing switches by itself. The room temperature is
+typed in by hand and counts for 12 hours; with it on both sides, the card also compares the degrees above the room. You
+can mark where the Mac stands (lid closed, external display, on a stand) and compare only minutes in that position. Two more
+charts show the temperature against the fan speed, one dot per minute, and the minutes per day in which macOS called the
+heat serious or critical, with their share of the measured minutes. All of it comes from `perf/thermal.jsonl`, which the
+app writes once a minute while the Mac has a readable temperature sensor and which goes back about a week. A minute
+without a sensor is missing, never 0.
+
 While heavy commands wait at the gate, the panel and the window list them: the place in the line, how long they have
 waited, why the gate is closed, and about how long it still takes, judged by how long it was closed in the last 24 hours.
 The command is shown up to its first option, path or assignment; a wait started by the Claude Code hook does not know it.

@@ -1,0 +1,2 @@
+- The cooling pad card shows minutes and spread for each side and asks when the switch looks forgotten. New are the room temperature typed in by hand, marks for where the Mac stands, a chart of temperature against fan speed, and the throttled minutes per day with their share. The temperature line no longer draws over missing minutes.
+- Fixed: trimming the cooling log no longer depends on the order of the fields in a line.

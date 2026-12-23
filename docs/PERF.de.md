@@ -300,6 +300,17 @@ die Lastbremse von Hand pausiert war, ist schraffiert (die letzte Pause; ältere
 Spitze zeigt, was dann lief: Stufe, Last, Swap, Speicherdruck, Checks, Bremse, Sitzungen, die größten Prozesse und Gruppen
 und was in den 5 Minuten davor und danach geschah. Der Klick nimmt den höchsten Wert in der Nähe; noch ein Klick schließt es.
 
+Der Teil „Kühlpad“ im Fenster vergleicht Minuten mit und ohne Pad bei ähnlicher Last: je Seite die Minuten und die
+mittlere Hälfte der Temperaturen, ein Hinweis, wenn der Unterschied in dieser Streuung liegt, und „noch zu wenig Daten“,
+bis beide Seiten die gewählten Minuten haben. Wird der Mac bei gleicher Last deutlich kühler oder wärmer oder drehen die
+Lüfter langsamer oder schneller, und der Schalter passt nicht dazu, fragt die Karte, ob du ihn vergessen hast; von selbst
+schaltet nichts um. Die Raumtemperatur trägst du von Hand ein, sie gilt 12 Stunden; kennen beide Seiten sie, vergleicht die
+Karte auch die Grad über Raumtemperatur. Du kannst markieren, wie der Mac steht (Deckel zu, externer Monitor, auf Ständer),
+und nur Minuten in dieser Position vergleichen. Zwei weitere Diagramme zeigen die Temperatur gegen die Lüfterdrehzahl, ein
+Punkt pro Minute, und die Minuten pro Tag, in denen macOS die Wärme ernst oder kritisch nannte, mit ihrem Anteil an den
+gemessenen Minuten. Alles kommt aus `perf/thermal.jsonl`, das die App einmal pro Minute schreibt, solange der Mac einen
+lesbaren Temperatursensor hat, und das etwa eine Woche zurückreicht. Eine Minute ohne Sensor fehlt, sie ist nie 0.
+
 Warten schwere Befehle an der Bremse, zeigen Panel und Fenster sie mit Platz in der Schlange, Wartezeit, Grund und geschätzter Dauer (danach, wie lange die Bremse in den letzten 24 Stunden zu war). Ist der messende Agent älter als die App, steht das dort mit dem Weg zum Aktualisieren. „Mac entlasten“ misst 30 Sekunden nach einem Klick neu und zeigt vorher und nachher; die Liste „Nie vorschlagen“ hat Datum und Grund und fragt nach 30 Tagen, ob der Eintrag noch nötig ist.
 
 ### Das Leistungsfenster
