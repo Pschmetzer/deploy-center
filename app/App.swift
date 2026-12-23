@@ -895,6 +895,8 @@ struct DeployCenterApp: App {
         Window(L("Cloud Sessions", "Cloud-Sessions"), id: "sessions") { SessionsView().panelHelp(.cloudSessions) }
         // Claude Code sessions on this Mac: message, stop, end a hung test (app/SessionControl.swift).
         Window(L("Claude Code Sessions", "Claude-Code-Sitzungen"), id: "control") { SessionControlView().panelHelp(.localSessions) }
+        // The pull requests that need you: review asked, changes requested, new comments, conflicts (app/PRInbox.swift).
+        Window(L("Review Inbox", "Review-Eingang"), id: "prinbox") { PRInboxView() }
         // Agents: give a task to a Claude agent and chat with it, and with the running sessions (app/Agents.swift).
         Window(L("Agents", "Agents"), id: "agents") { AgentsView() }
         // Free disk space: a report of old worktrees, deleted only after a click and a confirmation.

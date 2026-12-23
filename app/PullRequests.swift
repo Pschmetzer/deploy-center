@@ -253,7 +253,11 @@ struct PRsDeadCheckLine: View {
 
 struct PRsMenuSection: View {
     @ObservedObject var watch = PRsWatch.shared
+    @Environment(\.openWindow) private var openWindow
     var body: some View {
+        if watch.pollable {
+            Button(L("Review inbox …", "Review-Eingang …")) { openWindow(id: "prinbox"); NSApp.activate(ignoringOtherApps: true) }
+        }
         if let r = watch.report, let line = PRsNews.line(r) {
             Text(line)
             if (r.summary?.conflicts ?? 0) > 0 || (r.summary?.ready ?? 0) > 0 {
