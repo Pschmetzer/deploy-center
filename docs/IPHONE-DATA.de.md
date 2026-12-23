@@ -105,6 +105,7 @@ Wie die App mit ihnen spricht:
 | Stand für die Widgets | `snapshot.json` (App Group) | bis zur ersten Entsperrung, nicht im Backup | bei jedem Abruf ersetzt |
 | Deploy-Verlauf (Metadaten, kein Log-Text), bis zu 40 Projekte | `historyCache.v1` | App-Einstellungen | ältestes fällt weg; nach 30 Tagen (7/30/90 in den Einstellungen, MDM retentionDays); „Alle Schlüssel entfernen“ |
 | Namen der Umgebungsvariablen je Projekt (nie ein Wert), für offline | `envNameCache.v1` | App-Einstellungen | ersetzt beim nächsten Lesen; „Alle Schlüssel entfernen“ |
+| Profilpunkte je Projekt und Monat (nur Zahlen), höchstens 24 Monate | `profileHistory` | App-Einstellungen | älteste Monate fallen weg; „Alle Schlüssel entfernen“ |
 | Mitteilungsverlauf, höchstens 100 Einträge | `noteInbox` | App-Einstellungen | nach 30 Tagen; „Alle Schlüssel entfernen“ |
 | Vorfälle (Zeitachse, Notizen, Auswirkung, Ursache; maskiert), höchstens 50 | `incidents` | App-Einstellungen | die ältesten beendeten zuerst; „Alle Schlüssel entfernen“ |
 | Welche Vorfälle heute erinnert wurden | `incidentsReminded` | App-Einstellungen | letzte 100 |

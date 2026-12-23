@@ -51,6 +51,7 @@
     <string keyName="workHours"/>
     <string keyName="timeZone"/>
     <string keyName="jailbreakPolicy"/>
+    <string keyName="complianceProfile"/>
     <string keyName="minimumOSVersion"/>
     <boolean keyName="screenshotProtection"/>
     <boolean keyName="managedPasteboard"/>
@@ -550,6 +551,16 @@
         <description>
           <language value="en-US">warn (a banner) or block (no deploys) when the phone shows signs of a jailbreak.</language>
           <language value="de-DE">warn (Hinweis) oder block (keine Deploys), wenn das iPhone Anzeichen eines Jailbreaks zeigt.</language>
+        </description>
+      </field>
+      <field keyName="complianceProfile" type="input">
+        <label>
+          <language value="en-US">Policy profile</language>
+          <language value="de-DE">Regelprofil</language>
+        </label>
+        <description>
+          <language value="en-US">small, agency or regulated: "Policy in force" shows how many points of this profile the team file meets. Blocks nothing.</language>
+          <language value="de-DE">small, agency oder regulated: „Geltende Regeln“ zeigt, wie viele Punkte dieses Profils die Teamdatei erfüllt. Blockiert nichts.</language>
         </description>
       </field>
       <field keyName="minimumOSVersion" type="input">

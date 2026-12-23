@@ -72,6 +72,8 @@ struct ManagedConfig: Equatable {
     var workHours: TeamRules.Window?
     var timeZone: String?
     var jailbreakPolicy: String?
+    /// "small", "agency" or "regulated": the profile the page Policy in force measures the team file against.
+    var complianceProfile: String?
     var minimumOSVersion: String?
     var screenshotProtection: Bool?
     var managedPasteboard: Bool?
@@ -113,12 +115,13 @@ struct ManagedConfig: Equatable {
         ("feedbackDisabled", "boolean"), ("allowedDeployTargets", "string[]"), ("readOnlyProjects", "string[]"), ("requireApprovals", "integer"),
         ("freezeCalendar", "string[]"), ("showCosts", "boolean"),
         ("retentionDays", "integer"), ("requestTimeoutSeconds", "integer"), ("minRefreshMinutes", "integer"), ("maskIPs", "boolean"),
-        ("reportRecipients", "string[]"),
+        ("reportRecipients", "string[]"), ("complianceProfile", "string"),
     ]
     static let providers = ["vercel", "render", "github"]
     static let previews = ["none", "counts", "full"]
     static let targets = ["preview", "production"]
     static let jailbreakPolicies = ["warn", "block"]
+    static let complianceProfiles = ["small", "agency", "regulated"]
 
     var isManaged: Bool { self != ManagedConfig() }
     /// What the MDM set for this app now (an empty configuration when none).
@@ -249,6 +252,10 @@ struct ManagedConfig: Equatable {
         }
         if let j = text("jailbreakPolicy", max: 10) {
             if jailbreakPolicies.contains(j.lowercased()) { c.jailbreakPolicy = j.lowercased() } else { c.problems.append("jailbreakPolicy: must be warn or block") }
+        }
+        if let v = text("complianceProfile", max: 20) {
+            if complianceProfiles.contains(v.lowercased()) { c.complianceProfile = v.lowercased() }
+            else { c.problems.append("complianceProfile: must be small, agency or regulated") }
         }
         if let v = text("minimumOSVersion", max: 20) {
             if osVersion(v) != nil { c.minimumOSVersion = v } else { c.problems.append("minimumOSVersion: must look like 17, 17.4 or 17.4.1") }

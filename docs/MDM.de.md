@@ -71,6 +71,7 @@ Menünamen ändern sich zwischen Versionen der Konsolen; gemeint ist immer die v
 | `workHours` | Text | Wie mon-fri 08:00-18:00: Produktions-Deploys vom iPhone nur dann. |
 | `timeZone` | Text | Wie Europe/Berlin, für Arbeitszeit und Freeze-Kalender. Leer: UTC für Freezes, die des iPhones für die Arbeitszeit. |
 | `jailbreakPolicy` | Text | warn (Hinweis) oder block (keine Deploys), wenn das iPhone Anzeichen eines Jailbreaks zeigt. |
+| `complianceProfile` | Text | small, agency oder regulated: „Geltende Regeln“ zeigt, wie viele Punkte dieses Profils die Teamdatei erfüllt ([POLICY.de.md](POLICY.de.md)). Ohne den Schlüssel werden alle drei gezeigt. Blockiert nichts. |
 | `minimumOSVersion` | Text | Wie 17.5. Ein älteres iOS deployt nicht und sagt, dass ein Update nötig ist. |
 | `screenshotProtection` | true/false | An: Namen und Logs werden verdeckt, solange der Bildschirm aufgenommen oder gespiegelt wird. |
 | `managedPasteboard` | true/false | An: Kopien aus der App laufen nach 2 statt bis zu 10 Minuten ab (nicht die aus der Build-Log-Ansicht: 10 Minuten); zusätzlich die iOS-Einschränkung für verwaltetes Einfügen setzen. |

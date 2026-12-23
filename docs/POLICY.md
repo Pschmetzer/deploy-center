@@ -105,6 +105,8 @@ safe. Device management cannot lift this, because a managed value only tightens.
 | `agency` | a studio with several clients | one approval valid 72 hours, weekdays 09:00 to 17:00, per-project overrides, a limit for bulk deploys, groups |
 | `regulated` | a team that has to show who approved what | one approval valid 24 hours, changes-requested blocks, stale approvals dismissed, a ticket required, Monday to Thursday 09:00 to 16:00, a year-end freeze, restricted iPhone hours |
 
+The points of each profile are listed in [policy-profiles.json](policy-profiles.json). On the iPhone, Settings › Policy in force shows how many of them a project's team file meets and shares a monthly report; MDM can pick one profile with `complianceProfile` ([MDM.md](MDM.md)).
+
 `deploys team init --strict` prints `regulated`. The values are examples: check the dates of the freeze and the time zone
 before you use one.
 

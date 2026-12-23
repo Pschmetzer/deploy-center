@@ -322,7 +322,7 @@ final class PhoneStore: ObservableObject {
         if let url = DeploySnapshot.groupURL { try? FileManager.default.removeItem(at: url) }
         let d = UserDefaults.standard
         for k in [Background.providerTimesKey, Background.lastRunKey, RateGate.key, FollowedRuns.defaultsKey, "widgetReloadAt", Notes.mutedKey, "usedQRCodes", NoteChoice.mutedKey, Snooze.defaultsKey, Pins.defaultsKey, ProjectNotes.defaultsKey, SinceVisit.defaultsKey, QueueAlarm.notedKey, RefreshPlan.changedKey, FocusNotes.key, NoteInbox.defaultsKey, StaleWaiting.notedKey, CauseMemo.key, FailureReminder.notedKey, FeedNotes.notedKey, IncidentStore.key, IncidentStore.remindedKey, OnCallMode.untilKey, Tenants.labelsKey, Tenants.sensitiveKey,
-                  EnvNameCache.key, HealthTrend.defaultsKey, HealthCardRules.seenKey, KeyReminder.key] { d.removeObject(forKey: k) }
+                  EnvNameCache.key, WeeklyReport.profileHistoryKey, HealthTrend.defaultsKey, HealthCardRules.seenKey, KeyReminder.key] { d.removeObject(forKey: k) }
         WidgetCenter.shared.reloadAllTimelines()
         QuickActions.update([]); Spotlight.index([], demo: demo)
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
