@@ -324,8 +324,8 @@ enum NudgeSetting {
     /// `nudge due` notes `lastRun`; without it no task of the user has ever nudged, and the switch alone does nothing.
     static func everRun(_ o: [String: Any]) -> Bool { o["lastRun"] != nil }
     static var taskText: String {
-        L("Run `deploys desktop-sessions nudge due`. Unless it prints “due”, stop here. Otherwise send “keep going” to each of my idle Claude sessions that still has open work.",
-          "Führe `deploys desktop-sessions nudge due` aus. Gibt es nicht „due“ aus, hör hier auf. Sonst schick jeder meiner untätigen Claude-Sitzungen mit offener Arbeit „weiter“.")
+        L("Run `deploys desktop-sessions nudge due`. It prints exactly “due” when it is time; on any other output (“not due: …”) stop here. Otherwise send “keep going” to each of my idle Claude sessions that still has open work.",
+          "Führe `deploys desktop-sessions nudge due` aus. Es gibt genau „due“ aus, wenn es Zeit ist; bei jeder anderen Ausgabe („not due: …“) hör hier auf. Sonst schick jeder meiner untätigen Claude-Sitzungen mit offener Arbeit „weiter“.")
     }
     /// The interval and window the nudge task honours (`deploys desktop-sessions nudge due`): every 30 min, always, when missing.
     static var object: [String: Any] {
