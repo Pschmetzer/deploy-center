@@ -136,8 +136,8 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Fortschritt der Claude-Übergabe: Toast nach `fixWithClaude` (Store.swift) zeigt nur die letzte Skriptzeile; Link zur Session/PR als klickbare Toast-Aktion.
 - Kosten-Prognose in der Bestätigung pro Plattform auch für Render (heute nur Vercel `perBuild`, Store.swift) mit "unbekannt"-Hinweis; oder "Budget-Rest" statt nur Warnung …
 - [x] Rückfrage "Freitag 16:40 – wirklich?" lässt sich nur über das Deploy-Fenster hart sperren; ein weicher Hinweis in der Bestätigung (konfigurierbare "heikle Zeiten" … (Status: PR, weicher Hinweis aus „Heikle Zeiten“ (RiskyTimes.swift, Einstellungen > Deploy-Fenster), standardmäßig leer, [dc-task:4113108980])
-- Vorschau der Mitteilungen: in Einstellungen
-- `Store.checkStale` warnt einmal täglich mit den ältesten fünf Namen; ein Klick auf die Mitteilung sollte die Liste "Wartet länger als n Tage" im Fenster filtern …
+- [x] Vorschau der Mitteilungen: in Einstellungen (Status: PR, Vorschau und Test-Knopf in Einstellungen > Mitteilungen, `NotifyPreview.swift`, [dc-task:1127541886])
+- [x] `Store.checkStale` warnt einmal täglich mit den ältesten fünf Namen; ein Klick auf die Mitteilung sollte die Liste "Wartet länger als n Tage" im Fenster filtern … (schon umgesetzt: `staleClick` = `search:is:stale` in StaleReminder.swift, `is:stale` in SavedSearches.swift, [dc-task:2416580166])
 - Jedem Projekt eine "Verantwortlich/Kunde"-Beschriftung geben (Etikett, frei wählbar) und danach gruppieren/filtern/Kosten summieren – ergänzt Farbmarken (Store.swift) …
 - Deploy-Warteschlange pausieren, solange der Mac im Akkubetrieb unter 20 % ist oder eine VPN-Verbindung (Firmennetz) fehlt – `holdAwake()` (Store.swift) hält den Mac …
 - Nach einem Rollback (Vercel) die Zeile mit dem Grund beschriften ("zurückgerollt um 14:03, weil Check 503") bis zum nächsten Deploy; `markBehind` (Store.swift) setzt nur …
@@ -250,7 +250,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - QuietDigest.swift: Die Sammelmeldung zählt nur, fasst nicht zusammen („api: 4× live, web: 1× Vorschau“) und kennt keinen „Ruhe verlängern“-Knopf.
 - DeployWindowSettings.swift: Zeiten als Freitext mit Fehlermeldung erst nach dem Tippen.
 - ClaudeConnect.swift: Die Erweiterung (mcpb) installiert sich per `open`, ohne zu zeigen, ob es geklappt hat.
-- Kosten-Erklärer: Knopf „Warum teurer?“ im Kosten-Sheet.
+- [x] Kosten-Erklärer: Knopf „Warum teurer?“ im Kosten-Sheet. (schon umgesetzt: CostsSheet.swift, `CostExtras.whyPrompt`, [dc-task:1726177341])
 - CostsSheet.swift: „Gesamt inkl. sonstiger Nutzung“ ist nur eine Summe.
 - [x] Kosten der Fehlbuilds im Kosten-Sheet. `JournalStats.costlyFailures` gibt es nur im Verlauf unter „Zahlen“; im Kosten-Sheet wäre „davon 4,20 $ für Builds, die … [dc-task:0550526579]
 - [rejected: das Journal speichert keinen Auslöser (nur `by` = Person); er müsste erst in Skript und App erfasst werden, sonst wäre jede Aufteilung geraten] [dc-task:0520091147] Kosten pro Deploy-Auslöser: manuell, Regel, Auto-Deploy, Claude/MCP.
