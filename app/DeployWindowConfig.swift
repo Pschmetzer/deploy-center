@@ -163,14 +163,22 @@ struct DeployWindowConfig: Equatable {
         }
         return start.addingTimeInterval(14 * 86400)   // closed for two weeks and more: say so much
     }
+    /// The file no longer says what was loaded from it (`deploys freeze`, an editor): saving would drop that.
+    static func changedOutside(_ data: Data?, since loaded: DeployWindowConfig) -> Bool {
+        parse(data).normalized != loaded.normalized
+    }
     /// Writes the rules (none: `"deny": []`, other keys stay). An error text when it failed.
-    func save() -> String? {
+    func save(over loaded: DeployWindowConfig) -> String? {
         if let p = problem { return p }
         let u = Self.url
         let old = try? Data(contentsOf: u)
         if Self.unreadable(old) {
             return L("window.json is not valid JSON; nothing was changed. Fix it by hand first.",
                      "window.json ist kein gültiges JSON; es wurde nichts geändert. Erst von Hand korrigieren.")
+        }
+        if Self.changedOutside(old, since: loaded) {
+            return L("window.json was changed in the meantime; nothing was saved. Revert loads it, then make your change again.",
+                     "window.json wurde inzwischen geändert; nichts wurde gespeichert. Zurücksetzen lädt sie, danach bitte erneut ändern.")
         }
         // No file and no rules: nothing to write.
         if deny.isEmpty && old == nil { return nil }

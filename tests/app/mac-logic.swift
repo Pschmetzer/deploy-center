@@ -211,6 +211,10 @@ import AppKit
     var badWin = win; badWin.deny[0].to = "7pm"
     expect("window: a bad time is named", badWin.problem != nil, true)
     expect("window: unreadable file is no rules", DeployWindowConfig.parse(Data("nope".utf8)).deny.count, 0)
+    // Saving must not drop a freeze added from outside; "9:00" against the "09:00" on disk is no change.
+    let loaded = DeployWindowConfig(deny: [.init(days: ["fri"], from: "9:00")])
+    expect("window: saved file unchanged", DeployWindowConfig.changedOutside(Data(#"{"deny":[{"days":["fri"],"from":"09:00"}]}"#.utf8), since: loaded), false)
+    expect("window: freeze added meanwhile", DeployWindowConfig.changedOutside(Data(#"{"deny":[{"days":["fri"],"from":"09:00"},{"dates":["2026-12-24"]}]}"#.utf8), since: loaded), true)
     let fol = Store.Followed(platform: "render", id: "srv-1", deployId: "dep-1", startedAt: 100, preview: false, rolledBack: true, sha: "abc")
     expect("followed deploy round trip", (try? JSONDecoder().decode(Store.Followed.self, from: JSONEncoder().encode(fol))) == fol, true)
 
