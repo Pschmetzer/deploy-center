@@ -35,7 +35,31 @@ extension PhoneStore {
                               failed: rows.filter { $0.status == .failed }.count, byPlatform: DeploySnapshot.platformCounts(rows), saving: saving, projects: Array(sorted.prefix(10)),
                               language: appLanguage, connected: demo || hasAccount,
                               catalog: Self.hideNames || !details ? nil : projects.map { .init(key: $0.key, name: $0.name, platform: $0.provider.rawValue) },
-                              upToDate: projects.filter(\.upToDate).count, liveAt: projects.compactMap(\.liveAt).max())
+                              upToDate: projects.filter(\.upToDate).count, liveAt: projects.compactMap(\.liveAt).max(), macState: macState)
+    }
+
+    /// How busy the paired Mac is, from the state it sent over the iPhone link; nil without the link or from an older Mac app.
+    var macState: DeploySnapshot.MacState? {
+        if demo { return .init(level: "yellow", waitingChecks: 2, at: loadedAt ?? Date()) }
+        guard !ignoreLink, let s = autopilot else { return nil }
+        return s.autopilot.mac?.sent(s.at)
+    }
+
+    /// Only the Mac's state is new and the list stays as it is: that part of the written snapshot changes, and only the
+    /// "Mac" widget loads again.
+    func writeMacState() {
+        guard !demo, let url = DeploySnapshot.groupURL, var snap = DeploySnapshot.read(url), !snap.demo, snap.macState != macState else { return }
+        snap.macState = macState
+        Self.writeSnapshotFile(snap, to: url)
+        WidgetCenter.shared.reloadTimelines(ofKind: DeploySnapshot.macStateKind)
+    }
+
+    private static func writeSnapshotFile(_ snap: DeploySnapshot, to url: URL) {
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        // After the first unlock (the widget reads it with the phone locked), and out of backups, like the last list.
+        try? DeploySnapshot.encoder.encode(snap).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        var res = url, v = URLResourceValues(); v.isExcludedFromBackup = true
+        try? res.setResourceValues(v)
     }
 
     /// The widget is reloaded only when what it shows changed, or its time is 15 minutes old:
@@ -46,11 +70,7 @@ extension PhoneStore {
         guard let url = DeploySnapshot.groupURL else { return }
         let snap = makeSnapshot()
         let old = DeploySnapshot.read(url)
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        // After the first unlock (the widget reads it with the phone locked), and out of backups, like the last list.
-        try? DeploySnapshot.encoder.encode(snap).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        var res = url, v = URLResourceValues(); v.isExcludedFromBackup = true
-        try? res.setResourceValues(v)
+        Self.writeSnapshotFile(snap, to: url)
         // Widget reloads have a daily budget: only when the picture changed, or every 15 minutes so its
         // "as of" time stays true.
         let last = UserDefaults.standard.object(forKey: "widgetReloadAt") as? Date ?? .distantPast

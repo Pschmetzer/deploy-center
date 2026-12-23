@@ -15,6 +15,7 @@ func runEnterpriseTests(fixtures: String) {
                               saving: DeploySnapshot.Saving(before: 4, after: 1),
                               projects: [DeploySnapshot.Project(name: "shop-web", platform: "Vercel", status: .failed, commits: 1, prs: 0, since: now, message: "Fix checkout (OPS-1)", key: "Vercel/prj_1", account: "Client A"),
                                          DeploySnapshot.Project(name: "shop-api", platform: "Render", status: .waiting, commits: 2, prs: 1, since: now, message: "Add cache")])
+    snap.language = "en" // the hidden names are "Projekt 1" on a German Mac
     snap.team = DeploySnapshot.Team(at: at("2026-12-16T09:30:00Z"), role: "deployer", freezeUntil: nil, windowOpen: true, window: "mon–thu 09:00–16:00",
                                     onCall: "dev-one", budgets: [.init(name: "web", spent: 80, limit: 100)],
                                     approvals: ["Vercel/prj_1": .init(have: 1, need: 2, pr: 12)], owners: ["Vercel/prj_1": .init(owner: "dev-one", costCenter: "CC-7")],

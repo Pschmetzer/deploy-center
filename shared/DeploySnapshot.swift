@@ -102,6 +102,8 @@ struct DeploySnapshot: Codable, Equatable {
     /// Mac: until when `deploys freeze` (window.json) closes production deploys, so the iPhone keeps the same freeze.
     /// Nil: open, or an older app. Last and optional; the iPhone only shows it and refuses, nothing here starts a deploy.
     var freezeUntil: Date? = nil
+    /// iPhone: how busy the paired Mac is, for the "Mac" widget. Nil from the Mac and without the link. Last and optional.
+    var macState: MacState? = nil
 
     struct Ref: Codable, Equatable {
         let key: String, name: String, platform: String
@@ -126,6 +128,8 @@ struct DeploySnapshot: Codable, Equatable {
         var claudeResetsAt: Date? = nil
         /// Projects whose waiting changes the Mac rates as risky, "Vercel/<project name>" or "Render/<service id>" → "red|<why>" or "yellow|<why>".
         var risks: [String: String]? = nil
+        /// How busy the Mac is (DeploySnapshotMac.swift): only in what goes to the paired iPhone. Nil from older apps.
+        var mac: MacState? = nil
 
         func mergedToday(at date: Date, calendar: Calendar = .current) -> Int? {
             calendar.isDate(day, inSameDayAs: date) ? mergedToday : nil
@@ -229,6 +233,8 @@ struct DeploySnapshot: Codable, Equatable {
     static let todayKind = "DeployCenterToday"
     /// The "Mac load" widget's kind: reloaded with "Today", it reads the same part of the snapshot.
     static let macKind = "DeployCenterMac"
+    /// The iPhone's "Mac" widget.
+    static let macStateKind = "DeployCenterMacState"
     /// The "Backlog" widget's kind and the "Speed mode" control's (Mac).
     static let backlogKind = "DeployCenterBacklog"
     static let speedControlKind = "app.deploycenter.control.speed"
