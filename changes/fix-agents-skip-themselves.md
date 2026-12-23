@@ -1,0 +1,1 @@
+- Fixed: the background agents (performance, pull requests, autofix, speed mode, tasks) no longer skip themselves. Since a change on December 23 each of their scheduled runs met its own lock and did nothing.
