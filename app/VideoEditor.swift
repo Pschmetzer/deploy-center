@@ -56,6 +56,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     @Published var looking: UUID?
     /// The picture size of each overlay, noted while the preview is built.
     var overlaySizes: [String: CGSize] = [:]
+    /// The first clip's picture size, the frame while `metadata.resolution` names none; noted with the preview.
+    var firstClipFrame: CGSize?
     /// Set while another list has the keys (VideoSpeechTidy.swift): ⌫ is its own then.
     var deleteKey: (() -> Void)?
     /// The clips chosen together (VideoMoreSelect.swift).
@@ -340,11 +342,13 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         get { (doc["metadata"] as? [String: Any])?["resolution"] as? String }
         set {
             guard newValue != resolution else { return }
+            let old = Self.frame(doc) ?? firstClipFrame ?? overlayFrame
             edit { var m = doc["metadata"] as? [String: Any] ?? [:]; m["resolution"] = newValue
                 // What OpenMontage's ffmpeg renderer reads; "cover" fills the frame as the preview does.
                 let wh = newValue?.split(separator: "x").compactMap { Int($0) } ?? []
                 m["compose_target"] = wh.count == 2 ? ["width": wh[0], "height": wh[1], "fit": "cover"] as [String: Any] : nil
-                doc["metadata"] = m.isEmpty ? nil : m }
+                doc["metadata"] = m.isEmpty ? nil : m
+                moveOverlays(from: old, to: Self.frame(doc) ?? firstClipFrame) }
         }
     }
 
@@ -517,6 +521,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             let shown = CGRect(origin: .zero, size: natural).applying(pref)
             let box = shown.size
             if size == nil { size = box }
+            if placed.isEmpty { firstClipFrame = box }
             placed.append(LookClip(cut: c, start: t, filled: filled, end: end, video: v, has: has, still: still, natural: natural, turn: pref))
             if c.speed != 1 || still {
                 let r = CMTimeRange(start: t, duration: range.duration)

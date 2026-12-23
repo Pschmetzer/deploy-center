@@ -111,6 +111,8 @@ extension VideoProject {
         let c = VideoProject(path: url.path)   // reads the manifests the sources may need
         c.doc = doc; c.cuts = cuts; c.musicVolume = musicVolume
         var m = c.doc["metadata"] as? [String: Any] ?? [:]; m["resolution"] = frame; c.doc["metadata"] = m
+        c.overlaySizes = overlaySizes
+        if let new = Self.frame(c.doc) { c.moveOverlays(from: Self.frame(doc) ?? firstClipFrame ?? overlayFrame, to: new) }
         return c
     }
 
