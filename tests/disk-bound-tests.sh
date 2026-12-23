@@ -49,6 +49,17 @@ expect "size: unknown in JSON" "$(jq -nc "$DISK_KB_JQ"'["?", "12"] | map(kbof)')
 expect "changed lately: no" "$(yn disk_recent 3 "$tmp/a")" no
 expect "changed lately: the search hangs, so yes" "$(PATH="$sfind:$PATH" yn disk_recent 3 "$tmp/a")" yes
 
+# A Go program (docker, gitleaks, osv-scanner, glab) ignores SIGALRM: the limit has to end it all the same.
+mkdir -p "$tmp/go"; printf '#!/bin/bash\ntrap "" ALRM\nexec sleep 30\n' > "$tmp/go/docker"; chmod +x "$tmp/go/docker"
+s=$SECONDS; rc=0; PATH="$tmp/go:$PATH" disk_limit 1 docker info || rc=$?
+expect "limit: a program that ignores SIGALRM is ended" "$rc $([ $((SECONDS - s)) -lt 15 ] && echo soon)" "124 soon"
+s=$SECONDS; rc=0; ( . lib/perfdocker.sh; PATH="$tmp/go:$PATH" perfdocker_to 1 docker ps ) || rc=$?
+expect "limit: the same for the performance agent" "$rc $([ $((SECONDS - s)) -lt 15 ] && echo soon)" "124 soon"
+expect "limit: output and status come through" "$(disk_limit 5 sh -c 'echo out; exit 3'; echo $?)" "out
+3"
+expect "limit: a program that is not there" "$(disk_limit 5 "$tmp/none" 2>/dev/null; echo $?)" 127
+expect "no Go program behind alarm and exec" "$(grep -nE "alarm shift; exec" deploys lib/*.sh providers/*.sh | grep -E 'gitleaks|osv-scanner|docker|glab|CHECK_TIMEOUT|"\$d"')" ""
+
 # --- checks before a deletion ---------------------------------------------------------------------------------------
 expect "junk: idle" "$(yn disk_junk_idle "$tmp/a" 30)" yes
 expect "junk: the search hangs, not idle" "$(PATH="$sfind:$PATH" yn disk_junk_idle "$tmp/a" 30)" no
@@ -86,6 +97,7 @@ done
 # Apps: one that a slow search did not reach must not look removed.
 mkdir -p "$tmp/apps/Tool.app/Contents" "$tmp/half"; echo x > "$tmp/apps/Tool.app/Contents/Info.plist"
 disk_junk_plist() { echo com.example.tool; }
+lsappinfo() { :; }   # not the apps that really run on this Mac
 printf '#!/bin/bash\n"%s" "\x24@"\nexec sleep 30\n' "$real_find" > "$tmp/half/find"; chmod +x "$tmp/half/find"
 expect "leftovers: the installed apps" "$(DEPLOYS_APP_ROOTS="$tmp/apps" disk_installed_ids 2>/dev/null)" com.example.tool
 expect "leftovers: half a list of apps is none" "$(DEPLOYS_APP_ROOTS="$tmp/apps" PATH="$tmp/half:$PATH" disk_installed_ids 2>/dev/null)" ""

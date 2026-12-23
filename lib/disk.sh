@@ -147,8 +147,8 @@ disk_measure_one() {  # disk_measure_one <id> <seconds> <dir>
       [ -n "$parts" ] || parts='[]' ;;
     docker)
       d="${DEPLOYS_DOCKER_BIN:-docker}"
-      if command -v "$d" >/dev/null 2>&1 && perl -e 'alarm shift; exec @ARGV' 15 "$d" info >/dev/null 2>&1; then
-        parts="$(perl -e 'alarm shift; exec @ARGV' "$t" "$d" system df --format '{{json .}}' 2>/dev/null | while IFS= read -r line; do
+      if command -v "$d" >/dev/null 2>&1 && disk_limit 15 "$d" info >/dev/null 2>&1; then
+        parts="$(disk_limit "$t" "$d" system df --format '{{json .}}' 2>/dev/null | while IFS= read -r line; do
           typ="$(jq -r '.Type // empty' <<<"$line" 2>/dev/null)"; [ -n "$typ" ] || continue
           sz="$(disk_unit_kb "$(jq -r '.Size // "0B"' <<<"$line")")"; rec="$(disk_unit_kb "$(jq -r '.Reclaimable // "0B"' <<<"$line")")"
           jq -nc --arg n "$typ" --argjson kb "$sz" --argjson r "$rec" '{name:$n, kb:$kb, reclaimableKB:$r}'

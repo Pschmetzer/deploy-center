@@ -2556,7 +2556,7 @@ ck_has() { command -v "$1" >/dev/null 2>&1; }
 CK_SECRET_RE='secret|credential|password|token|api[-_.]?key|private[-_.]?key'
 ck_tools() { jq -nc --argjson o "$(ck_has osv-scanner && echo true || echo false)" --argjson g "$(ck_has gitleaks && echo true || echo false)" \
   --argjson s "$(ck_has semgrep && echo true || echo false)" '{osv:$o, gitleaks:$g, semgrep:$s}'; }
-ck_limit() { perl -e 'alarm shift; exec @ARGV or die' "$CHECK_TIMEOUT" "$@"; }
+ck_limit() { limit_run "$CHECK_TIMEOUT" "" "$@"; }   # not alarm and exec: osv-scanner and gitleaks are Go, which ignores SIGALRM
 
 # Each prints {status: clean|found|error|missing, count, items, error?}. The exit codes:
 # osv-scanner 0 none, 1 found; gitleaks 0 none, 2 found (--exit-code 2); semgrep 0 (findings are in the JSON).
