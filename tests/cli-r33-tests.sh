@@ -45,6 +45,7 @@ expect "history --failed table" "$(fake history shop --failed | grep -c -e READY
 expect "history --failed table has both" "$(fake history shop 3 --failed | grep -c -i -e error -e failed)" 2
 
 # --- logs --grep ---
+expect "logs --errors: from before the first error line, secrets masked" "$(fake logs shop --errors | tr '\n' ' ' | cut -c1-34)|$(fake logs shop --errors | grep -c abcdefghijklmnop)" "installing Error: module not found|0"
 expect "logs --grep: only matching lines, case does not count" "$(fake logs shop --grep error | tr '\n' ' ')" "Error: module not found "
 fake logs shop --grep nothing-here >/dev/null 2>&1; expect "logs --grep: no match is exit 1" "$?" 1
 fake logs shop --grep abcdefghij >/dev/null 2>&1; expect "logs --grep: searches the masked text" "$?" 1

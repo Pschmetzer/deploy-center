@@ -1341,7 +1341,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - team.sh `team_gate` + deploys `start`: Ein Projekt, dem Approvals fehlen, endet in `deploy-changed --yes` als "failed to start" (Exit 1 für den ganzen Lauf, auch bei … [Rest offen: kein Fehler]
 - `status --watch` (deploys): Fest 10 s, `clear` bei jedem Bild (Flackern), GitHub nur jede zehnte Runde. [Rest offen]
 - `deploys serve` (lokaler Empfänger für Webhooks von GitHub, Vercel, Render, Netlify): Statt jede 6 bis 15 s zu pollen (`watch`, deploys) und alle 15 Minuten die Heads zu …
-- `metrics` (deploys): Reihen für `deploycenter_provider_up{platform}` (Liste lesbar), `deploycenter_last_deploy_timestamp_seconds` (`lastAt`), `deploycenter_open_prs` … [Rest offen: fehlt jede Reihe, an der ein Alarm "Plattform nicht lesbar" hängen könnte (]
 - deploys `certs`: Hosts nacheinander, je `openssl s_client` (bis 10 s Zeitlimit) und doppelt, wenn `domain` und `url` verschieden sind. [Rest offen]
 - `creds` (deploys): Nur Alter eines Schlüsselbundeintrags.
 - `deploys limits`: Die Rate-Limits aller Dienste in einer Tabelle (GitHub `github-budget`, deploys; Netlify/Cloudflare lesen ihre Header nur im `doctor`; Render, Vercel …
@@ -1357,7 +1356,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - `deploys` und `:2631-2645`: Die Aufrufe an die Routine-API und Anthropic setzen `--proto`/`--max-redirs` ebenfalls nicht; Aufruf mit `-K -` aber ohne `--proto =https`.
 - `deploys` `journal_add`: Die Hash-Kette (`prevHash`) schützt nur gegen Einzelzeilen-Änderung; wer die Datei neu schreibt, schreibt auch die Kette neu. Das Ende der Kette …
 - `--fields a,b` für `--json` (Spaltenauswahl wie `gh --json`); `--jq '<filter>'` gibt es als Idee (2 Treffer), `--fields` 0.
-- `deploys list --state failed|building|live`, `--sort name|age|state`, `--limit n` (`deploys`; `--state` und `--sort` ohne Treffer, #-Eintrag nur zu Spalten).
 - Ein globales `--no-header`/`--plain` für Tabellen (`table`-Funktion): TSV ohne Kopf, ohne Farben, ohne Spaltenpolsterung; heute nur `list --format tsv`.
 - `COLUMNS`/`tput cols`: Tabellen (`table`) kürzen nie lange Namen; auf schmalen Terminals brechen Zeilen um.
 - Pager: Lange Ausgaben (`history`, `journal search`, `config`) bei Terminal-Ausgabe durch `${PAGER:-less -FRX}` leiten (PAGER: 1 Treffer, nur CLICOLOR).
@@ -1393,7 +1391,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Nix-Flake/`mise`-Plugin/`asdf` für das CLI (nix/mise je 2 Treffer, sonst nichts), `oh-my-zsh`-Plugin (0 Treffer).
 - GitHub-Action `deploy-center/cli` (wrapper, `action.yml` hat 20 Treffer: meist `digest/examples`); eine Composite-Action, die das CLI installiert und `deploys` …
 - `deploys env pull <p>`/`env push` für Variablennamen mit Werten in eine `.env`-Datei 0600 (nur `env-diff` für Namen; "env pull" 0 Treffer).
-- `deploys verify --security-headers` (HSTS, CSP, X-Content-Type-Options; HSTS 1 Treffer) und `--links` (kaputte Links; "broken link" 0 Treffer) als zusätzliche …
 - `deploys prune <p> --older-than 90d --keep 20` für alte Vorschau-Deployments (prune 3 Treffer, aber App); Vercel/Netlify/Cloudflare bieten Löschen (immer `--yes`, nie …
 - `deploys webhook-listen --port 8787` (lokaler Empfänger für Anbieter-Webhooks
 - RSS/Atom-Feed des Journals (`export --format atom`; RSS 0 Treffer) für Chat-Tools ohne Webhook.
@@ -1402,9 +1399,6 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - GitHub Deployments API: Beim Start `POST /repos/{repo}/deployments` und `statuses` setzen, damit PRs den Stand zeigen (1 Treffer; `commit status` 0 in IDEEN).
 - Git-Tag nach Erfolg (`deploys deploy --tag v1.2.3` oder `release-YYYY-MM-DD`); `git tag` 2 Treffer (nur Release-Skript).
 - Canary/gestaffelt: Anbieter mit Prozent-Traffic (Vercel Rolling Releases) über `deploy --rollout 10,50,100 --every 10m` (canary 2 Treffer, kein Befehl).
-- DORA-Zahlen aus dem Journal: Deploy-Frequenz, Lead Time (Commit bis live), Fehlerrate, MTTR (`recovery` hat MTTR-Teile, DORA 4 Treffer als Idee): `deploys dora [--days` …
-- Flaky-Build-Erkennung: derselbe Commit schlägt fehl und läuft beim zweiten Start durch (`flaky` 2 Treffer, `retry`-Muster im Journal erkennbar).
-- `deploys holidays DE-BY` (Feiertage als `freeze`-Regeln; "Feiertag" 2 Treffer, kein Import außer `.ics`): eingebaute Listen oder `freeze import --holidays <land>`.
 - `deploys redeploy <p>` (gleicher Commit noch einmal, ohne neuen Push; `redeploy` 6 Treffer, aber nur Teil von `rollback`).
 - `deploys promote <p> [<id>]` (Vorschau-Deploy nach Production befördern, Vercel `promote`, Netlify "publish deploy"); `promote` 6 Treffer als Idee, kein Befehl.
 - Token-Ablauf auslesen: GitHub liefert `github-authentication-token-expiration` im Header; `creds` kann so das Datum zeigen (`expiration` 3 Treffer, `creds` kennt nur das …

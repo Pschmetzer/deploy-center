@@ -1,0 +1,3 @@
+- `deploys metrics` adds `deploycenter_provider_up`, `deploycenter_last_deploy_timestamp_seconds` and `deploycenter_open_prs`.
+- `deploys list` takes `--state failed|building|live`, `--sort name|age` and `--limit <n>`.
+- `deploys logs <project> --errors` shows the part of the build log around the first error line.
