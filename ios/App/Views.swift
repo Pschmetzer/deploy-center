@@ -48,13 +48,14 @@ struct RootView: View {
     /// Back after a while: the list is read again (IDEEN-74 ui 1518).
     @State private var updating = false
     @State private var unread = NoteInbox.load().unread
+    @State private var approvalsPage = false
     /// When the app was last unlocked: a deploy question right after it explains its own Face ID (IDEEN-74 ui 1594).
     @State private var unlockedAt = Date.distantPast
     @AccessibilityFocusState private var barFocus: BarButton?
-    private enum BarButton: Hashable { case recent, settings, insights, history }
+    private enum BarButton: Hashable { case recent, settings, insights, history, approvals }
 
     private var selected: PhoneProject? { selection.flatMap { key in store.projects.first { $0.key == key } } }
-    private var anySheet: Bool { settings || connect || recent || guide || insightsPage || historyPage || shortcutsPage }
+    private var anySheet: Bool { settings || connect || recent || guide || insightsPage || historyPage || approvalsPage || shortcutsPage }
     private var hasData: Bool { store.demo || store.hasAccount }
     private var loadingFirst: Bool { !store.booted && store.projects.isEmpty && !store.demo }
     private var welcome: Bool { !loadingFirst && !store.demo && !store.hasAccount }
@@ -230,6 +231,7 @@ struct RootView: View {
         }
         .sheet(isPresented: $insightsPage) { NavigationStack { InsightsView(store: store) }.sheetExtras(store) }
         .sheet(isPresented: $historyPage, onDismiss: { unread = NoteInbox.load().unread }) { NavigationStack { NoteInboxView(store: store) }.sheetExtras(store) }
+        .sheet(isPresented: $approvalsPage) { NavigationStack { ApprovalInboxView(store: store) }.sheetExtras(store) }
         .sheet(isPresented: $shortcutsPage) {
             NavigationStack {
                 ShortcutsView().toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Done", "Fertig")) { shortcutsPage = false } } }
@@ -241,6 +243,7 @@ struct RootView: View {
         .onChange(of: recent) { _, on in if !on { barFocus = .recent } }
         .onChange(of: insightsPage) { _, on in if !on { barFocus = .insights } }
         .onChange(of: historyPage) { _, on in if !on { barFocus = .history } }
+        .onChange(of: approvalsPage) { _, on in if !on { barFocus = .approvals } }
         // Our own sentence first, then the system's question (IDEEN-12 C12).
         .alert(L("Get notified when a deploy is done?", "Benachrichtigen, wenn ein Deploy fertig ist?"), isPresented: $store.askNotes) {
             Button(L("Continue", "Weiter")) { Task { await Notes.askOnce() } }
@@ -327,6 +330,8 @@ struct RootView: View {
             case .insights: if !store.locked { insightsPage = true }
             case .history: if !store.locked { historyPage = true }
             case .recent: if !store.locked && hasData { recent = true }
+            // Kept until the app is unlocked (takeIncoming).
+            case .approvals: store.openPage = AppPage.approvals
             case .reload:
                 if phase == .active { store.say(L("Reloading …", "Wird neu geladen …")) }
                 Task { await store.reload() }
@@ -394,6 +399,7 @@ struct RootView: View {
             #if DEBUG
             if args.contains("-settings") { try? await Task.sleep(for: .seconds(1)); settings = true }
             if args.contains("-insights") { try? await Task.sleep(for: .seconds(1)); insightsPage = true }
+            if args.contains("-approvals") { try? await Task.sleep(for: .seconds(1)); approvalsPage = true }
             if args.contains("-history") { try? await Task.sleep(for: .seconds(1)); historyPage = true }
             // -keepalive: runs the background-time helper once, without a deploy (a check that it does not crash).
             if args.contains("-keepalive") {
@@ -459,6 +465,12 @@ struct RootView: View {
                         .help(L("Insights", "Einblicke"))
                         .accessibilityFocused($barFocus, equals: .insights)
                 }
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { approvalsPage = true } label: { Image(systemName: "checkmark.seal") }
+                        .accessibilityLabel(L("Approvals waiting for you", "Freigaben, die auf dich warten"))
+                        .help(L("Approvals", "Freigaben"))
+                        .accessibilityFocused($barFocus, equals: .approvals)
+                }
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { recent.toggle() } label: { Image(systemName: "clock.arrow.circlepath") }
@@ -523,13 +535,14 @@ struct RootView: View {
             case AppPage.keys: store.settingsSection = SettingsPart.keys; settings = true
             case AppPage.insights: insightsPage = true
             case AppPage.recent: if hasData { recent = true }
+            case AppPage.approvals: if hasData { approvalsPage = true }
             default: historyPage = true
             }
         }
     }
 
     private func closeSheets() {
-        settings = false; connect = false; recent = false; guide = false; insightsPage = false; historyPage = false; shortcutsPage = false
+        settings = false; connect = false; recent = false; guide = false; insightsPage = false; historyPage = false; approvalsPage = false; shortcutsPage = false
     }
     /// The lock takes everything with names away: sheets, questions and the log (IDEEN-74 ui 1555).
     private func closeForLock() {

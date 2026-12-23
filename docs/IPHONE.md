@@ -49,7 +49,8 @@ hidden once the state is a day old.
 
 ## Deploy and roll back
 
-Nothing starts without Face ID (or the device code):
+Nothing starts without Face ID (or the device code). The deploy question shows the target, **Production**, large and
+in red: every deploy from the iPhone goes there.
 
 - **Deploy …** on a waiting project deploys its newest commit; "Deploy all … waiting …" names every waiting project
   and deploys them all after one confirmation and one Face ID question.
@@ -96,6 +97,10 @@ rollback question. **I am on call** in Settings lets production failures through
   lock screen and the Action button: what waits, "Failed deploys", "Project state" for one project you choose, and "Refresh now". Widgets
   hold no keys. A waiting project in the widget has a deploy button that only opens the app's question for it; the
   deploy starts after a tap there and Face ID.
+- **Approvals.** The seal button above the list shows the open pull requests of your projects that ask you, by name or
+  through a GitHub team (the token needs `read:org` for teams), each with its change class (emergency, normal or
+  standard, from its title and files). "Only my clients and teams" keeps team requests and the clients you pick. A tap
+  opens the pull request on GitHub; nothing is approved in the app. The small "Approvals" widget shows their number.
 - **Siri and Shortcuts.** "What waits in Deploy Center", "Failed deploys in Deploy Center" and "Live today in Deploy
   Center" answer from the last saved state, with its age. "Is <project> live in Deploy Center" also says why a deploy
   is locked ("Freeze until Monday"): for that it asks the team rules on GitHub as the deploy button does (at most 5
@@ -246,6 +251,9 @@ diagnostics and the audit log. For companies: [ENTERPRISE.md](ENTERPRISE.md) and
 
 - A notification action, a link or a handoff made for one commit only opens the project when another commit waits now.
 - If the connection breaks while a deploy is asked for, the audit log says "unclear" and adds the outcome later.
+- **Settings → Audit log** lists what was done on this iPhone, a section per day. It opens on today; "All" shows the
+  older days. Tap an entry to see all of it; a refused one folds out why. It only reads. With names hidden, project,
+  login and details are left out.
 - Low battery is no reason to stop: once the host has the request, the deploy runs on the host, not on the phone.
 
 ## What the iPhone app does not do

@@ -31,7 +31,7 @@ extension AuditLog {
         let entries: [Entry] = [
             Entry(at: now - 30 * h, event: .teamLoaded, platform: "GitHub", name: "", detail: "deploy-center.json from acme/platform-config at 3f2a9c1d4e5b", teamFile: "3f2a9c1d4e5b"),
             Entry(at: now - 26 * h, event: .deployStarted, platform: "Vercel", name: "shop-web", detail: "Started from the iPhone", by: "dev-one", sha: "9b1d2e4"),
-            Entry(at: now - 20 * h, event: .refused, platform: "Render", name: "shop-api", detail: "Waiting for approval: 0 of 1", by: "dev-two"),
+            Entry(at: now - 20 * h, event: .refused, platform: "Render", name: "shop-api", detail: "deploy refused: freeze.active, approval.missing; policy 3f2a9c1d4e5b", by: "dev-two"),
             Entry(at: now - 8 * h, event: .keyChecked, platform: "Vercel", name: "", detail: "Works, expires in 41 days"),
             Entry(at: now - 3 * h, event: .incidentStarted, platform: "Render", name: "shop-api", detail: "Checkout errors", by: "dev-one"),
             Entry(at: now - 2 * h, event: .rollbackStarted, platform: "Render", name: "shop-api", detail: "To 7c4e2a1", by: "dev-one", sha: "7c4e2a1"),
@@ -40,6 +40,15 @@ extension AuditLog {
         var t = ""
         for e in entries { if let n = appending(e, to: t) { t = n } }
         return t
+    }
+
+    /// What a refusal's detail says, as Policy.auditEntry writes it ("deploy refused: a.b, c.d; policy <hash>"): the codes
+    /// of its reasons and the policy version. nil for any other detail: it is then shown as written.
+    static func refusal(_ detail: String) -> (codes: [String], version: String)? {
+        guard let start = detail.range(of: " refused: "), !detail[..<start.lowerBound].contains(" "),
+              let end = detail.range(of: "; policy ", range: start.upperBound..<detail.endIndex) else { return nil }
+        let codes = detail[start.upperBound..<end.lowerBound].components(separatedBy: ", ").filter { !$0.isEmpty }
+        return codes.isEmpty ? nil : (codes, String(detail[end.upperBound...]))
     }
 
     /// Item 310: the line the check at start shows under "Limits and keys"; ok is false while a link does not match.
@@ -76,6 +85,71 @@ extension AuditLog {
             out.hashes.append(hash(ofLine: String(l)))
         }
         return out
+    }
+
+    /// One block of the audit view: a calendar day of this phone, or (`day` nil, last) the lines without a readable time.
+    struct DayRows: Equatable { var day: Date?; var rows: [Row] }
+
+    /// The rows by day, newest day and newest entry first (the log is written in UTC; the day is the one of `calendar`).
+    static func days(_ rows: [Row], calendar: Calendar) -> [DayRows] {
+        let iso = ISO8601DateFormatter()
+        // Later in the file is newer: that settles two entries of the same second.
+        let timed = rows.enumerated().map { (i: $0.offset, at: iso.date(from: $0.element.at), row: $0.element) }
+        let by = Dictionary(grouping: timed) { $0.at.map { calendar.startOfDay(for: $0) } }
+        let order: [Date?] = by.keys.compactMap { $0 }.sorted(by: >).map { $0 } + (by[nil] == nil ? [] : [nil])
+        return order.map { day in
+            DayRows(day: day, rows: by[day]!.sorted { a, b in (a.at ?? .distantPast, a.i) > (b.at ?? .distantPast, b.i) }.map { $0.row })
+        }
+    }
+
+    /// Only the rows of `now`'s day; a row without a readable time is not "today".
+    static func today(_ rows: [Row], now: Date, calendar: Calendar) -> [Row] {
+        let iso = ISO8601DateFormatter()
+        return rows.filter { r in iso.date(from: r.at).map { calendar.isDate($0, inSameDayAs: now) } ?? false }
+    }
+
+    /// What happened, in words; an event this version does not know stays its code.
+    static func title(_ code: String) -> String {
+        guard let e = Event(rawValue: code) else { return code }
+        switch e {
+        case .deployStarted: return L("Deploy started", "Deploy gestartet")
+        case .rollbackStarted: return L("Rollback started", "Zurückrollen gestartet")
+        case .cancelled: return L("Deploy cancelled", "Deploy abgebrochen")
+        case .verified: return L("Live state confirmed", "Live-Stand bestätigt")
+        case .refused: return L("Refused by the policy", "Von den Regeln abgelehnt")
+        case .keyAdded: return L("Key added", "Schlüssel hinzugefügt")
+        case .keyRemoved: return L("Key removed", "Schlüssel entfernt")
+        case .keyChecked: return L("Key checked", "Schlüssel geprüft")
+        case .keyReplaced: return L("Key replaced", "Schlüssel ersetzt")
+        case .keysRewritten: return L("Keys written again", "Schlüssel neu geschrieben")
+        case .keySuspected: return L("Key reported as known", "Schlüssel als bekannt gemeldet")
+        case .accessReviewed: return L("Access reviewed", "Zugriffe geprüft")
+        case .identityChanged: return L("Login changed", "Anmeldung geändert")
+        case .accessLost: return L("Access lost", "Zugriff verloren")
+        case .settingsImported: return L("Settings imported", "Einstellungen importiert")
+        case .settingsExported: return L("Settings exported", "Einstellungen exportiert")
+        case .managedChanged: return L("Managed configuration changed", "Verwaltete Konfiguration geändert")
+        case .lockChanged: return L("App lock changed", "App-Sperre geändert")
+        case .unlockFailed: return L("Unlock failed", "Entsperren fehlgeschlagen")
+        case .exported: return L("Audit log exported", "Audit-Log exportiert")
+        case .incidentStarted: return L("Incident started", "Vorfall begonnen")
+        case .incidentEnded: return L("Incident ended", "Vorfall beendet")
+        case .roleChanged: return L("Role changed", "Rolle geändert")
+        case .breakGlass: return L("Emergency deploy", "Notfall-Deploy")
+        case .followup: return L("Note on an emergency deploy", "Notiz zum Notfall-Deploy")
+        case .dataDeleted: return L("Data deleted", "Daten gelöscht")
+        case .chainRestarted: return L("Broken chain noted", "Bruch der Kette vermerkt")
+        case .appUpdated: return L("App updated", "App aktualisiert")
+        case .teamLoaded: return L("Team rules read", "Teamregeln gelesen")
+        case .observerChanged: return L("Observer mode changed", "Beobachter-Modus geändert")
+        case .note: return L("Note", "Notiz")
+        case .unclear: return L("Start unclear", "Start unklar")
+        case .clarified: return L("Start clarified", "Start geklärt")
+        case .accountRelabeled: return L("Account label changed", "Konto umbenannt")
+        case .approvalSeen: return L("Approvals checked", "Freigaben geprüft")
+        case .macPaired: return L("Mac paired", "Mac gekoppelt")
+        case .diagnosticsExported: return L("Diagnostics shared", "Diagnose geteilt")
+        }
     }
 
     /// The manifest of a project export (kind `deploy-center-audit-export-project`), next to the full log's manifest.

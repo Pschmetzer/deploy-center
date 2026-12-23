@@ -138,6 +138,56 @@ j="$("$D" dispatch tick --yes --json)"
 expect "429: the other account's routine takes it" "$(tail -n 1 "$tmp/fire.log")" "trig_bbbb2222"
 expect "the account at its limit waits" "$("$D" dispatch status --json | jq -r '.cooldown | keys | join(",")')" "acct-one-0001"
 
+# --- a cloud bundle gives its place back once its items are in a pull request, on main or out of the list ---
+rm -f "$tmp"/fire-429-*; : > "$tmp/fire.log"; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
+"$D" dispatch set cloudMax 2 >/dev/null
+expect "two places, two cloud bundles" "$("$D" dispatch tick --yes --json | jq -r '[.started[].place] | join(",")')" "cloud,cloud"
+expect "both still out: no room" "$("$D" dispatch tick --yes --json | jq -r '"\(.started | length) \(.running.cloud)"')" "0 2"
+id="$(jq -r '.bundles[] | select(.repo == "acme/mac") | .tasks[0]' "$DEPLOYS_CONFIG/dispatch-state.json")"
+git clone -q "$tmp/remotes/acme/mac.git" "$tmp/other-mac"
+git -C "$tmp/other-mac" commit -q --allow-empty -m "readme [dc-task:$id]"; git -C "$tmp/other-mac" push -q origin main
+expect "its item is on main: the place is free" "$("$D" dispatch tick --yes --json | jq -r .running.cloud)" 1
+expect "status: the finished bundle no longer counts" "$("$D" dispatch status --json | jq -r '[.running.cloud, (.last | map(select(.status == "done")) | length)] | join(",")')" "1,1"
+"$D" dispatch set cloudMax 25 >/dev/null
+
+# --- done, however the list writes it; and the order of the list ---
+mk notes IDEEN.md "# Ideen
+## Erledigt
+- Zebra export of the finished section is no open item
+### A sub-section of it
+- Still inside the finished section, no open item
+## Verworfene Ideen
+- Yet another item the list turned down
+## Offen
+1. Zweiter Punkt im Alphabet, aber der erste der Liste
+2. [erledigt: main.js buildMenu()] Neuer Tab mit Tastenkürzel öffnen
+3. [verworfen] (bricht die Synchronisierung) Ansicht nach zehn Minuten einfrieren
+4. [x] Nummerierter Punkt mit Haken ist fertig
+5. Suche nach Tags in der Liste (M) – erledigt – getestet
+6. Farben je Status in der Liste. **S** erledigt (Feld color)
+7. Kurzbefehle anzeigen (Status: schon erledigt, Hilfe-Fenster)
+8. [Safety][S] Warnung vor dem Senden (chat.js:12) [erledigt: chat.js]
+9. Auto-Speichern im Editor [teils erledigt: nur Notizen]
+10. Bilder verkleinern [erledigt: JPG] [Rest offen]
+11. Als erledigt markieren per Wischgeste in der Liste
+12. Aufgaben nach Datum sortieren, auch rückwärts
+13. Brotkrumen über der Seite zeigen. **S** [dc-task:2584148567]
+14. Server aufteilen [teilweise: Auth fertig] [dc-task:3224749576]"
+printf '%s\n' '- Archived idea that was built long ago' > "$tmp/seed-notes/IDEEN-archiv.md"
+git -C "$tmp/seed-notes" add -A; git -C "$tmp/seed-notes" commit -qm archive; git -C "$tmp/seed-notes" push -q "$tmp/remotes/acme/notes.git" main
+printf '{"repos":["%s"]}' "$tmp/code/notes" > "$DEPLOYS_CONFIG/dispatch.json"; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
+expect "only what is open, in the order of the list" "$("$D" dispatch list --json | jq -r '[.[].text | split(" ")[0]] | join(" ")')" "Zweiter Auto-Speichern Bilder Als Aufgaben Server"
+expect "a marker is no part of the text" "$("$D" dispatch list --json | jq '[.[] | select(.text | test("dc-task"))] | length')" 0
+: > "$tmp/fire.log"
+expect "what stands first goes out first" "$("$D" dispatch tick --yes --json | jq -r '.started[0].items[0].text | split(" ")[0]')" "Zweiter"
+jq -c '.bundles[0].at -= 90000 | .tasks |= map_values(.at -= 90000)' "$DEPLOYS_CONFIG/dispatch-state.json" > "$tmp/state.old"
+jq -c '.bundles |= .[:1] | .bundles[0].tasks |= .[:1]' "$tmp/state.old" > "$DEPLOYS_CONFIG/dispatch-state.json"
+expect "an item that went out without a result goes last" "$("$D" dispatch tick --dry-run --json | jq -r '[.started[].items[].text | split(" ")[0]] | join(" ")')" "Auto-Speichern Bilder Als Aufgaben Server Zweiter"
+git clone -q "$tmp/remotes/acme/notes.git" "$tmp/code/notes-2"; git -C "$tmp/code/notes-2" remote set-url origin "git@github.com:Acme/notes.git"
+printf '{"repos":["%s","%s"]}' "$tmp/code/notes" "$tmp/code/notes-2" > "$DEPLOYS_CONFIG/dispatch.json"
+expect "two checkouts of one repo: its list once" "$(DEPLOYS_DISPATCH_NOFETCH=1 "$D" dispatch list --json | jq length)" 6
+printf '{"repos":["%s","%s"]}' "$tmp/code/shop" "$tmp/code/mac" > "$DEPLOYS_CONFIG/dispatch.json"
+
 # --- the bundle size ---
 "$D" dispatch set perSession 4 >/dev/null 2>&1; expect "perSession above 3 is refused" "$?" 2
 expect "journal: one line per bundle" "$(jq -r 'select(.detail | startswith("Dispatched")) | .result' "$DEPLOYS_JOURNAL" | sort -u)" other

@@ -1812,7 +1812,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Apple-Watch-Komplikation mit Fehlerzahl (eigenes Ziel, später).
 - (braucht iCloud-Berechtigung und Entitlement; die Einstellungsdatei F92 deckt den Umzug ab) iCloud-Sync von Anheften/Stumm/Notizen (optional). Status: offen (braucht iCloud-Entitlement und Signatur; kein Code ohne Berechtigung) [dc-task:3733197331]
 - (Netlify/Fly/Railway brauchen neue API-Hosts und Prüfregeln; eigener Auftrag) Weitere Anbieter wie Mac: Netlify, Fly, Railway (nur lesen zuerst).
-- (Mac umgesetzt: `StateLine.swift`, `DesktopSessionsBadge.swift`, `LocalSessions.swift`; Telefon teilweise: der Feed trägt `done` (`lib/x-phone-feed.sh`), `ios/App/FeedWords.swift` zeigt nur „wartet“) Claude-Sessions-Übersicht (wie „Claude: 38 done“) lesend über Mac-Brücke. Status: offen (iPhone zeigt die erledigten Sitzungen noch nicht) [dc-task:0260878681]
+- (Mac umgesetzt: `StateLine.swift`, `DesktopSessionsBadge.swift`, `LocalSessions.swift`; Telefon: der Feed trägt `done` (`lib/x-phone-feed.sh`), `ios/App/FeedWords.swift` zeigt „wartet“ und „fertig“) Claude-Sessions-Übersicht (wie „Claude: 38 done“) lesend über Mac-Brücke. Status: PR (iPhone zeigt jetzt auch die erledigten Sitzungen) [dc-task:0260878681] [dc-task:2381882564]
 - Parallele Abrufe je Anbieter mit TaskGroup und Abbruch.
 - ETag/If-None-Match-Caching wo die APIs es können.
 - Bildcache für Icons mit Größenlimit.
@@ -2087,7 +2087,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Knopf „Freigabe anfragen“ öffnet den PR in GitHub (kein Schreiben aus der App). (`ProjectDetail.swift`)
 - Freigabe-Status je Projekt in der Zeile (Schloss mit 1/2). (`ProjectRow.swift`)
 - Mitteilung „Deine Freigabe wird gebraucht“ (Login ist angefragter Reviewer). (`ClientGitHub.swift`)
-- Liste „Wartet auf meine Freigabe“ als eigene Ansicht. (`ApprovalsView`)
+- Liste „Wartet auf meine Freigabe“ als eigene Ansicht. (`ApprovalsView`) Status: PR (`ApprovalInboxView`, Grundlage der Punkte zur Freigabe-Liste)
 - Freigeben aus der App: PR-Review „APPROVE“ schreiben (nur mit ausdrücklichem Tipp + Face ID, Token braucht Schreibrecht). (`ClientGitHub.swift`)
 - Freigabe nur mit gesehenem Diff-Überblick (Dateizahl, Risiko) vor dem Knopf. (`Asks.swift`)
 - Ablauf der Freigabe im Detail („gilt noch 5 h“). (`ProjectDetail.swift`)
@@ -2361,21 +2361,21 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - (hängt an der Debug-Ansicht (1436); `Policy.describe` liegt bereit) Debug-Text teilbar (ohne Namen). (`Policy.swift`)
 - (hängt an der Debug-Ansicht (1436)) Entwickler-Schalter per MDM gesperrt. (`ManagedConfig.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Sortierung `TeamDaily.sorted`) Freigabe-Liste sortiert nach Alter und Risiko. (`ApprovalsView`)
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Liste zeigt Change-Klasse.
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Liste filtert „nur meine Kunden/Teams“.
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Liste zeigt Change-Klasse. Status: PR (aus den Dateien des Pull Requests nach den Regeln von `lib/risk.sh`) [dc-task:0621538886]
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Liste filtert „nur meine Kunden/Teams“. Status: PR (Anfragen über eigene GitHub-Teams und selbst gewählte Kunden) [dc-task:1373665836]
 - (PhoneStoreNotes nur mit Xcode testbar) Freigabe-Zähler als Badge (Option statt Fehler-Zähler). (`PhoneStoreNotes.swift`) Status: PR (vierte Wahl „Offene Freigaben“ beim Kennzeichen; das iPhone zählt selbst über das Deploy-Tor) [dc-task:3132767736]
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Widget (klein): Zahl offener Anfragen an mich. (`widgets/`)
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Widget (klein): Zahl offener Anfragen an mich. (`widgets/`) Status: PR (`ApprovalsWidget`) [dc-task:0577564303]
 - Freigabe aus Widget? ⏭ Schreib-Aktion nur in der App mit Face ID.
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Kurzbefehl „Meine Freigaben“ (Liste als Text). (`Intents.swift`)
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Audit-Ansicht „Heute“ als Standard. (`AuditLogView`)
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Audit-Ansicht gruppiert nach Tag (wie Verlauf).
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Audit-Eintrag antippen
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Audit-Eintrag mit Policy-Gründen aufklappbar.
+- Audit-Ansicht „Heute“ als Standard. (`AuditLogView`) Status: PR (noch nicht in Xcode gebaut) [dc-task:4189762942]
+- Audit-Ansicht gruppiert nach Tag (wie Verlauf). Status: PR (noch nicht in Xcode gebaut) [dc-task:1105417699]
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Audit-Eintrag antippen Status: PR (Ansicht je Eintrag) [dc-task:1710649505]
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Audit-Eintrag mit Policy-Gründen aufklappbar. Status: PR [dc-task:0434130895]
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Konto-Einrichtung geführt (Anbieter wählen, Rolle prüfen, Testabruf, Etikett) – Assistent. (`SetupGuideView.swift`)
 - (SetupPlan.swift nur mit Xcode testbar) Reine Logik Einrichtungs-Schritte mit Zustand (vorhanden SetupPlan) für weitere Konten erweitern. Status: PR (`AccountSetup`: reine Logik; die Oberfläche des Assistenten fehlt noch) [dc-task:1263606039]
 - (SetupPlan.swift nur mit Xcode testbar) Einrichtung prüft Policy (erlaubte Anbieter/Teams) vor dem Speichern. Status: PR (`SetupPolicy`) [dc-task:1900610199]
 - [x] (SetupPlan.swift nur mit Xcode testbar) Test: Vercel-Team nicht in `vercelTeamIds` Status: PR (schon vorhanden: „setup policy: a Vercel team outside vercelTeamIds is refused“ in `ios/Tests/main.swift`) [dc-task:0974218014]
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Deploy-Dialog zeigt Ziel-Umgebung groß und farbig (Prod rot). (`Asks.swift`)
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Deploy-Dialog zeigt Ziel-Umgebung groß und farbig (Prod rot). (`Asks.swift`) Status: PR (das iPhone deployt nur nach Produktion: rotes Banner in einem Blatt) [dc-task:0477311742]
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Vergleich `TeamDaily.confirms`) Prod-Deploy verlangt Eintippen des Projektnamens (Option/MDM `typeToConfirm`). (`Asks.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; `TeamDaily.confirms(count:)`) Massen-Deploy verlangt Eintippen der Anzahl. (`Asks.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamDaily.someoneElse`) Abbruch eines Builds anderer Personen: Hinweis „gestartet von dev-two“. (`Asks.swift`)

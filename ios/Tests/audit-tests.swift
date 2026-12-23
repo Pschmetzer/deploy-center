@@ -266,4 +266,23 @@ func runAuditExtrasTests() {
     check(mo?["kind"] as? String == "deploy-center-audit-export-project" && mo?["lines"] as? Int == 4
           && (mo?["fullLog"] as? [String: Any])?["chainOK"] as? Bool == true, "audit 336: the manifest")
     check(AuditLog.export(project: "nope", from: demo).lineNumbers.isEmpty, "audit 336: an unknown project")
+    // The audit view: by day of the phone's time zone, newest first.
+    var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(secondsFromGMT: 3600)!
+    func row(_ at: String, _ detail: String) -> AuditLog.Row { .init(at: at, event: "note", result: "note", platform: "iPhone", name: "", by: "", detail: detail) }
+    let byDay = AuditLog.days([row("2027-01-13T10:00:00Z", "a"), row("2027-01-14T23:30:00Z", "b"), row("", "c"),
+                               row("2027-01-15T08:00:00Z", "d"), row("2027-01-15T08:00:00Z", "e")], calendar: cal)
+    check(byDay.map { $0.rows.map(\.detail) } == [["e", "d", "b"], ["a"], ["c"]], "audit view: newest first, 23:30 UTC is the next day here, no time last")
+    check(byDay.map { $0.day.map { cal.component(.day, from: $0) } } == [15, 13, nil], "audit view: one block per day")
+    check(AuditLog.days([], calendar: cal).isEmpty, "audit view: no entries, no days")
+    let noon = ISO8601DateFormatter().date(from: "2027-01-15T12:00:00Z")!
+    check(AuditLog.today([row("2027-01-14T23:30:00Z", "b"), row("2027-01-13T10:00:00Z", "a"), row("", "c")], now: noon, calendar: cal).map(\.detail) == ["b"],
+          "audit view: today is the phone's day, no time is not today")
+    let why = AuditLog.refusal("deploy refused: freeze.active, approval.missing; policy 3f2a9c1d4e5b")
+    check(why?.codes == ["freeze.active", "approval.missing"] && why?.version == "3f2a9c1d4e5b", "audit view: a refusal's codes and version")
+    check(AuditLog.refusal("Waiting for approval: 0 of 1") == nil && AuditLog.refusal("the key was refused: a; policy b") == nil
+          && AuditLog.refusal("deploy refused: ; policy b") == nil, "audit view: any other detail is no refusal")
+    let full = AuditLog.rows(AuditLog.appending(.init(at: noon, event: .deployStarted, platform: "Vercel", name: "shop-web", detail: "x",
+                                                      ticket: "ABC-12", sha: "9b1d2e4", teamFile: "3f2a9c1d4e5b"), to: "") ?? "").first
+    check(full?.sha == "9b1d2e4" && full?.ticket == "ABC-12" && full?.teamFile == "3f2a9c1d4e5b", "audit view: the row keeps what the entry's screen shows")
+    check(AuditLog.Event.allCases.allSatisfy { AuditLog.title($0.rawValue) != $0.rawValue } && AuditLog.title("new.thing") == "new.thing", "audit view: every known event has words")
 }

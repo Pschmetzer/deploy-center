@@ -83,6 +83,7 @@ extension PhoneStore {
 
     /// The number on the app icon, when notifications are on: what Settings picks (waiting PRs unless said otherwise).
     func updateBadge() async {
+        await refreshApprovalCount()    // the widget's number, after every load
         let d = UserDefaults.standard
         var n = 0
         if d.bool(forKey: "notify") && !demo {

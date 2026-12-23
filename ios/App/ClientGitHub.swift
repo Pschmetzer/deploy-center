@@ -304,6 +304,10 @@ extension GitHub: ApprovalSource {
         } catch { return .failed(error.localizedDescription) }
     }
 
+    /// The teams of the token's account (needs read:org), for the approvals list (ApprovalInbox.swift).
+    func userTeams() async -> GitHubAnswer { await answer { try await http.get("/user/teams?per_page=100") } }
+    func openPullRequests(repo: String) async -> GitHubAnswer { await answer { try await http.get("/repos/\(repo)/pulls?state=open&per_page=100") } }
+    func pullFiles(repo: String, number: Int) async -> GitHubAnswer { await answer { try await http.get("/repos/\(repo)/pulls/\(number)/files?per_page=100") } }
     func login() async -> GitHubAnswer { await answer { try await http.get("/user") } }
     func contents(repo: String, name: String) async -> GitHubAnswer { await answer { try await http.get("/repos/\(repo)/contents/\(Self.pathValue(name))") } }
     func commitPulls(repo: String, sha: String) async -> GitHubAnswer { await answer { try await http.get("/repos/\(repo)/commits/\(sha)/pulls") } }
