@@ -25,8 +25,8 @@ enum ProtonPass {
         var out: [BrowserCredentials.Row] = []
         for i in items {
             guard let login = ((i["content"] as? [String: Any])?["content"] as? [String: Any])?["Login"] as? [String: Any],
-                  let password = login["password"] as? String, !password.isEmpty,
-                  let user = [login["username"], login["email"]].compactMap({ $0 as? String }).first(where: { !$0.isEmpty }) else { continue }
+                  let password = login["password"] as? String, !password.isEmpty else { continue }
+            let user = [login["username"], login["email"]].compactMap({ $0 as? String }).first(where: { !$0.isEmpty }) ?? SavedLogin.passwordOnly
             let found = Set((login["urls"] as? [String] ?? []).compactMap { BrowserCredentials.host($0).flatMap { wanted[bare($0)] } })
             out += found.sorted().map { .init(host: $0, user: user, password: password) }
         }
