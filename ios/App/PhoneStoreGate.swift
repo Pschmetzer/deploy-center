@@ -103,6 +103,44 @@ extension PhoneStore {
         return nil
     }
 
+    /// Why a deploy of <p> would be refused right now, so a failure note leaves "Deploy again" out and says why.
+    /// nil: no reason, or no answer by <until> (the tap asks the same again). Says and records nothing.
+    func redeployRefusal(_ p: PhoneProject, until: Date) async -> String? {
+        guard !demo else { return nil }
+        if let why = Roles.refusal(.deploy, Roles.current(), managed: .current, project: p.name, bulk: nil) { return why }
+        if let b = PolicyCheck.banner(policyViolations.filter { $0.severity == .block }) { return b.text }
+        let left = until.timeIntervalSinceNow
+        guard left > 0 else { return nil }
+        return await withTaskGroup(of: String?.self) { g in
+            g.addTask {
+                let o = await HTTP.$inBackground.withValue(true) { await self.gate(p, .deploy, sha: p.foreignRepo ? nil : p.headSha) }
+                return o.allowed ? nil : o.lines.first
+            }
+            g.addTask { try? await Task.sleep(for: .seconds(left)); return nil }
+            let first = await g.next() ?? nil
+            g.cancelAll()
+            return first
+        }
+    }
+
+    /// How many waiting projects are held back by missing approvals: each is asked the deploy gate, and an answer
+    /// counts for 15 minutes per commit. A project whose approvals cannot be read is not counted. Says and records nothing.
+    func approvalsOpen() async -> Int {
+        var n = 0
+        for p in projects where p.group == .waiting && !p.foreignRepo {
+            guard let repo = p.repo, let sha = p.headSha, ManagedConfig.current.repoAllowed(repo) else { continue }
+            let key = p.key + "@" + sha
+            var known = approvalsSeen[key]
+            if !offline, RateGate.until == nil, known.map({ Date().timeIntervalSince($0.at) >= 15 * 60 }) ?? true {
+                let o = await gate(p, .deploy, sha: sha)
+                known = (DeployGate.awaitsApproval(o), Date())
+                approvalsSeen[key] = known
+            }
+            if known?.open == true { n += 1 }
+        }
+        return n
+    }
+
     /// When the deploy question opens: the same gate, so a deploy that will be refused shows its lock before the tap and
     /// nobody is asked for Face ID for it. Writes nothing to the audit log; the tap runs the gate again.
     func precheckDeploy(_ p: PhoneProject) async {

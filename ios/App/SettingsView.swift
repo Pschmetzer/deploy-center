@@ -60,6 +60,7 @@ struct SettingsView: View {
     @AppStorage(NoteChoice.failuresOnlyKey) var failuresOnly = false
     @AppStorage("badgeFailed") var badgeFailed = false
     @AppStorage(SettingsLogic.badgeOffKey) var badgeOff = false
+    @AppStorage(SettingsLogic.badgeApprovalsKey) var badgeApprovals = false
     @State var mutedUntil: Date? = nil
     @State var testResults: [KeyTestResult] = []
     @State var testRun = 0

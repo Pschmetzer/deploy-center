@@ -203,6 +203,7 @@ private func runDeployGateDecisionTests() {
     // Too few approvals: refused with the reason, the lock and an audit entry; only reads were made.
     var gh = github([], now: now, file: #"{"approvals": 1}"#)
     var o = gate(gh)
+    check(DeployGate.awaitsApproval(o), "gate: missing approvals count for the badge")
     check(!o.allowed && o.decision.codes == ["approval.missing"] && o.lock == .needMore(have: 0, need: 1)
           && o.lines.first == Approvals.lockText(.needMore(have: 0, need: 1), now: now) && o.lines.joined().contains("PR #7"),
           "gate: too few approvals refuse with the reason (\(o.decision.codes), \(o.lines))")
@@ -228,6 +229,7 @@ private func runDeployGateDecisionTests() {
     gh = github([("dev-two", "APPROVED", 1)], now: now, file: #"{"approvals": 1}"#); gh.hasToken = false
     o = gate(gh)
     check(o.decision.codes == ["approval.unreadable"] && o.lock == .noToken, "gate: no GitHub token refuses")
+    check(!DeployGate.awaitsApproval(o), "gate: approvals that cannot be read are not counted")
     gh = github([("dev-two", "APPROVED", 1)], now: now, file: #"{"approvals": 1}"#)
     o = gate(gh, sha: nil)
     check(o.decision.codes == ["approval.unreadable"] && o.lock == .unreadable, "gate: no commit to pin refuses")

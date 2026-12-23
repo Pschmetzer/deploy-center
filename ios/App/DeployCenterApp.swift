@@ -91,6 +91,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let key = response.notification.request.content.userInfo["project"] as? String
+        let sha = response.notification.request.content.userInfo["sha"] as? String
         let id = response.notification.request.identifier
         // Seen: the history's unread count agrees with what was read (IDEEN-74 ui 1581).
         await MainActor.run { var box = NoteInbox.load(); box.markRead(noteIdentifier: id, project: key); box.save() }
@@ -108,7 +109,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             return
         }
         if response.actionIdentifier == Notes.deployAction, let key {
-            await MainActor.run { Task { await store.deployFromNote(key: key) } }
+            await MainActor.run { Task { await store.deployFromNote(key: key, madeFor: sha) } }
             return
         }
         // A note about no project leads where it goes on: the key settings, the insights or the history (IDEEN-74 ui 1583).

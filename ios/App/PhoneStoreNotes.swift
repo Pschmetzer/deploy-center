@@ -81,13 +81,20 @@ extension PhoneStore {
         }
     }
 
-    /// The number on the app icon: waiting PRs, when notifications are on.
+    /// The number on the app icon, when notifications are on: what Settings picks (waiting PRs unless said otherwise).
     func updateBadge() async {
-        let on = UserDefaults.standard.bool(forKey: "notify")
-        let n = UserDefaults.standard.bool(forKey: "badgeFailed") ? projects.filter(\.failed).count : waitingPRs
-        // "None" in Settings: no number on the icon at all (IDEEN-74 ui 1134).
-        let off = UserDefaults.standard.bool(forKey: SettingsLogic.badgeOffKey)
-        try? await UNUserNotificationCenter.current().setBadgeCount(on && !demo && !off ? n : 0)
+        let d = UserDefaults.standard
+        var n = 0
+        if d.bool(forKey: "notify") && !demo {
+            switch SettingsLogic.badge(failed: d.bool(forKey: "badgeFailed"), off: d.bool(forKey: SettingsLogic.badgeOffKey),
+                                       approvals: d.bool(forKey: SettingsLogic.badgeApprovalsKey)) {
+            case .waiting: n = waitingPRs
+            case .failed: n = projects.filter(\.failed).count
+            case .approvals: n = await approvalsOpen()    // asks GitHub, so only when picked
+            case .none: break    // no number on the icon at all (IDEEN-74 ui 1134)
+            }
+        }
+        try? await UNUserNotificationCenter.current().setBadgeCount(n)
     }
 
     /// After a background refresh: a note for what newly failed or newly waits. Only local notifications.
@@ -162,7 +169,10 @@ extension PhoneStore {
                 var cause: String?
                 if let p, e.id.hasPrefix("failed:"), !Notes.muted { cause = await HTTP.$inBackground.withValue(true) { await noteCause(p, nil, until: causeBy) } }
                 if let cause, e.id.hasPrefix("failed:") { CauseMemo.set(e.key, cause.components(separatedBy: "\n").last ?? cause) }
-                await Notes.post(e.text, project: e.key, projectName: p?.shownName, id: e.id, news: true, detail: cause)
+                var refusal: String?
+                if let p, e.id.hasPrefix("failed:") || e.id.hasPrefix("reminder:"), !Notes.muted { refusal = await redeployRefusal(p, until: Date().addingTimeInterval(5)) }
+                await Notes.post(e.text, project: e.key, projectName: p?.shownName, id: e.id, news: true, detail: cause,
+                                 sha: p.flatMap { $0.foreignRepo ? nil : $0.headSha }, refusal: refusal)
             }
         } else {
             let more = events.count - 3

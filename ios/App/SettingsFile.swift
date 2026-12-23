@@ -18,6 +18,7 @@ struct SettingsFile: Codable, Equatable {
     var listSort: String?
     var failuresOnly: Bool?
     var badgeFailed: Bool?
+    var badgeApprovals: Bool?
     var quietOn: Bool?
     var quietFrom: Int?
     var quietTo: Int?
@@ -46,7 +47,7 @@ struct SettingsFile: Codable, Equatable {
                             mutedProjects: list(d.stringArray(forKey: NoteChoice.mutedKey) ?? []),
                             projectNotes: Dictionary(uniqueKeysWithValues: notes.sorted { $0.key < $1.key }.prefix(maxEntries).map { ($0.key, $0.value) }),
                             listSort: d.string(forKey: ListSort.defaultsKey).flatMap { ListSort(rawValue: $0)?.rawValue },
-                            failuresOnly: flag(NoteChoice.failuresOnlyKey), badgeFailed: flag("badgeFailed"),
+                            failuresOnly: flag(NoteChoice.failuresOnlyKey), badgeFailed: flag("badgeFailed"), badgeApprovals: flag(SettingsLogic.badgeApprovalsKey),
                             quietOn: flag(QuietHours.onKey), quietFrom: minute(QuietHours.fromKey), quietTo: minute(QuietHours.toKey),
                             summaryOn: flag(MorningSummary.onKey), summaryTime: minute(MorningSummary.timeKey),
                             showTips: flag("showTips"), noSpotlight: flag("noSpotlight"),
@@ -89,6 +90,7 @@ struct SettingsFile: Codable, Equatable {
         put(listSort, ListSort.defaultsKey)
         put(failuresOnly, NoteChoice.failuresOnlyKey)
         put(badgeFailed, "badgeFailed")
+        put(badgeApprovals, SettingsLogic.badgeApprovalsKey)
         put(quietOn, QuietHours.onKey)
         put(quietFrom, QuietHours.fromKey)
         put(quietTo, QuietHours.toKey)
@@ -118,7 +120,7 @@ struct SettingsFile: Codable, Equatable {
     }
 
     var summary: Summary {
-        let values: [Any?] = [listSort, failuresOnly, badgeFailed, quietOn, quietFrom, quietTo, summaryOn, summaryTime, showTips,
+        let values: [Any?] = [listSort, failuresOnly, badgeFailed, badgeApprovals, quietOn, quietFrom, quietTo, summaryOn, summaryTime, showTips,
                               noSpotlight, liveForForeignBuilds, eveningOn, eveningTime, undoSeconds, vibrate]
         return Summary(pins: pins?.count ?? 0, muted: mutedProjects?.count ?? 0, notes: projectNotes?.count ?? 0,
                        settings: values.filter { $0 != nil }.count)
