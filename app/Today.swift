@@ -62,11 +62,12 @@ enum TodaySummary {
                  loadPerCore: perf.flatMap { $0.load.perCore > 0 ? ($0.load.perCore * 10).rounded() / 10 : nil }, celsius: celsius.map { Int($0.rounded()) }, history: history)
     }
 
-    /// Deploys that ended on the day of `now`: live (also rollbacks and forced) and failed.
+    /// Deploys that ended on the day of `now`: live (also rollbacks and forced), and failed builds counted as the
+    /// window's subtitle counts them (JournalStats.todaySummary: no PR merges, no double starts, once per commit).
     static func deploys(_ journal: [JournalEntry], now: Date, calendar: Calendar = .current) -> DeploySnapshot.Today.Deploys {
         let today = journal.filter { calendar.isDate($0.at, inSameDayAs: now) }
         return .init(live: today.filter { [.live, .rollback, .forced].contains($0.kind) }.count,
-                     failed: today.filter { $0.kind == .failed }.count)
+                     failed: JournalStats.todaySummary(journal, now: now, calendar: calendar).failedBuilds)
     }
 
     static func make(now: Date, calendar: Calendar = .current, desktop: DesktopSessionsSnapshot?, cloud: SessionsReport?,

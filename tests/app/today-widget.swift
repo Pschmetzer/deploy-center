@@ -30,6 +30,11 @@ func suite_today() {
     let d = TodaySummary.deploys(journal, now: noon, calendar: cal)
     expect("today: deploys live today", d.live, 3)
     expect("today: deploys failed today", d.failed, 1)
+    let noisy = journal + [entry(noon, "failed"),
+                           JournalEntry(at: noon, platform: "GitHub", name: "shop#4", result: "failed", seconds: 1, detail: nil),
+                           JournalEntry(at: noon, platform: "Vercel", name: "web", result: "failed", seconds: 1, detail: "web is being started already")]
+    expect("today: a second try, a PR merge and a refused double start are no further failed builds",
+           TodaySummary.deploys(noisy, now: noon, calendar: cal).failed, 1)
 
     // The sources: desktop sessions (all accounts), cloud sessions, PRs, the load guard.
     let desktop = try! dec.decode(DesktopSessionsSnapshot.self, from: Data("""
