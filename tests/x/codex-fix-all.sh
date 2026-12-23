@@ -96,7 +96,7 @@ rm "$CALLS.decide" "$CALLS.key"
 
 # Stopped in the second group of a repo: what the first one fixed is pushed and booked.
 rm -f "$DEPLOYS_CONFIG/codex-fixall.json" "$DEPLOYS_CONFIG"/codex/2026-*.json
-scan 06 null "$(for i in $(seq 1 17); do one high "bug $i"; done | jq -sc .)"
+scan 06 null "$(for i in $(seq 1 17); do one high "bug $i" | jq -c --argjson l "$i" '.line = $l'; done | jq -sc .)"
 n="$(wc -l < "$CALLS.claude" | tr -d ' ')"; echo "$((n + 2))" > "$CALLS.hang2"; cli codex fix-all --auto >/dev/null
 i=0; while [ "$i" -lt 150 ] && [ "$(wc -l < "$CALLS.claude")" -lt "$((n + 2))" ]; do sleep 0.2; i=$((i + 1)); done
 cli codex fix-all stop >/dev/null; ended

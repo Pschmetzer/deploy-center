@@ -82,6 +82,13 @@ enum Notify {
         default: return false
         }
     }
+    /// A new high Codex finding: a click opens it in the Info Center. Not in quiet hours: the number is in the menu bar.
+    static func postFinding(_ title: String, _ body: String, id: String) {
+        let d = UserDefaults.standard
+        guard available, !QuietHours.current(d).isQuiet() else { return }
+        let t = neutralText(title, body, failed: false, neutral: d.bool(forKey: PrefKeys.neutralNotifications))
+        add(t.title, t.body, id: "codex-finding", extra: ["finding": id])
+    }
     /// `project`: a click on it shows that project in the window. `key` (Store.key) with `failed`:
     /// the notification has "Show log" (and with `rollBack`, a live site that is broken, "Roll back …"),
     /// which open the window there; nothing runs by itself.
@@ -415,6 +422,9 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
         else if [Self.logAction, Self.rollbackAction, Self.autoOffAction, Self.openSiteAction, Self.retryAction, Self.fixAction].contains(response.actionIdentifier), let key = info["key"] as? String {
             let a = response.actionIdentifier
             Task { @MainActor in self.route(.action(a, key)) }
+        }
+        else if response.actionIdentifier == UNNotificationDefaultActionIdentifier, let f = info["finding"] as? String, let u = URL(string: "deploycenter://info?finding=\(f)") {
+            Task { @MainActor in NSWorkspace.shared.open(u) }
         }
         else if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
             let project = response.notification.request.content.userInfo["project"] as? String

@@ -3,7 +3,9 @@
 #
 #   deploys codex fix-all [--only <repo>] [--auto]   start it (detached): scan the new commits, then repo by repo
 #   deploys codex fix-all status [--json]            what it is doing, how the last run ended
-#   deploys codex fix-all stop                       end the run; what already has a PR stays
+#   deploys codex fix-all --id <id>[,<id>...]         only these findings (no scan before)
+#   deploys codex fix-all --severity high             only findings this severe
+#   deploys codex fix-all stop [--after-repo]         end the run now, or when the current repo is done
 #   deploys codex fix-all auto on|off                start it after every scheduled scan (off until you turn it on)
 #
 # One repo at a time, one fix PR per repo (claude/codexfix-<repo>-<sha7>-<time>; not claude/autofix-, whose merge
@@ -19,6 +21,11 @@
 # Left out: repos without a GitHub origin, without push access, or whose fix-all PR is still open. Merges and deploys
 # nothing itself. No limit on repos or findings; while the Mac is overloaded it waits (lib/perf.sh).
 # Sourced by deploys; uses lib/x-codex.sh, lib/autofixlocal.sh (af_local_tools), sc_*, job_lock, stranded_check.
+
+# A short id out of jq alone (two sums, so two findings do not meet by chance).
+CODEX_JQ_ID='def codex_id: explode as $c
+  | [(reduce $c[] as $x (5381; (. * 33 + $x) % 4294967291)), (reduce $c[] as $x (7; (. * 131 + $x) % 4294967279))]
+  | map(tostring | "0000000000"[length:] + .) | join("") | .[0:10] + .[10:14];'
 
 CFA_CHUNK=15
 cfa_file() { echo "$CONFIG_DIR/codex-fixall.json"; }
@@ -38,27 +45,40 @@ cfa_running() { job_locked "$(cfa_run_lock)"; }
 # One line per repo of the Codex results: {name, path, codex: {at, findings, error}}, findings = the open ones, each with
 # its key and the time of the scan that reported it. pending: fixed, but the fix PR is not merged yet. A file that cannot be
 # read (cut off by a full disk) is left out and named; it does not take the others with it.
-codex_open_findings() {
+# codex_all_findings: the same with every finding and its fate (open, pending, settled, later) in `all`.
+# Each finding: id, first (the scan that saw it first), commit (what was read), note, result and reason of an earlier run.
+# The same place reported twice in other words is one finding: the newest text, and any "no bug" for it counts.
+codex_all_findings() {
   local f files=()
   for f in "$CONFIG_DIR"/codex/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*.json; do [ -s "$f" ] && files+=("$f"); done
   [ "${#files[@]}" -gt 0 ] || return 0
   for f in "${files[@]}"; do jq -c 'objects' "$f" 2>/dev/null || echo "$f could not be read; its findings are left out." >&2; done \
-    | jq -s -c --slurpfile led <(cfa_state) '
+    | jq -s -c --slurpfile led <(cfa_state) "$CODEX_JQ_ID"' def words: ascii_downcase | [scan("[a-z0-9_]{3,}")] | unique;
+    def same($a; $b): ($a.title | tostring | words) as $x | ($b.title | tostring | words) as $y
+      | (($x - ($x - $y)) | length) * 2 >= ([($x | length), ($y | length)] | min) and ($x | length) > 0;
     ($led[0].items // {}) as $items
     | def fate: . as $f | ($items[.key] // null) as $i
-        | if $i == null then "open" elif $i.result == "not-a-bug" then "settled"
+        | if $i == null then "open" elif ($i.result | IN("not-a-bug", "accepted", "gone")) then "settled"
+          elif $i.result == "later" then (if $i.until > (now | strflocaltime("%Y-%m-%d")) then "later" else "open" end)
           elif $i.result != "fixed" then "open" elif $i.merged == null then "pending"
           elif $f.at <= $i.merged then "settled" else "open" end;
     [.[] | objects | select(.dryRun != true) | .at as $at | .repos[]? | {at: $at} + .] | group_by(.path // .repo)[]
     | sort_by(.at) as $all | ($all | map(select(.status == "scanned"))) as $sc | ($all | last) as $l
     | $sc[(($sc | map(.from == null) | rindex(true)) // 0):] as $since
-    | {name: $l.repo, path: $l.path, codex: {at: ($sc[-1].at // null),
-        all: ([$since[] | .at as $at | .findings[]? | . + {at: $at, key: "\($l.path // $l.repo)|\(.file)|\(.title)"}]
-          | group_by(.key) | map(max_by(.at)) | map(. + {fate: fate} | select(.fate != "settled"))
+    | {name: $l.repo, path: $l.path, at: ($sc[-1].at // null), commit: ($sc[-1].to // null), checked: $l.at,
+        all: ([$since[] | .at as $at | .to as $to | .findings[]? | . + {at: $at, commit: $to, key: "\($l.path // $l.repo)|\(.file)|\(.title)"}]
+          | group_by(.key) | map((map(.at) | min) as $first | max_by(.at) | . + {first: $first, fate: fate, id: (.key | codex_id)})
+          | group_by([.file, .line]) | map(sort_by([.at, -({"high":0,"medium":1,"low":2}[.severity // ""] // 3)]) | reverse | reduce .[] as $x ([]; (map(same(.; $x)) | index(true)) as $i
+              | if $i == null then . + [$x] else .[$i] |= (.first = ([.first, $x.first] | min) | if $x.fate == "settled" and ($items[$x.key].result != "fixed") then .fate = "settled" else . end) end)) | add // []
+          | map(($items[.key] // {}) as $i | . + ({note: $i.note, result: $i.result, reason: $i.reason, until: $i.until, by: $i.by, sentAt: $i.sentAt, pr: $i.pr, merged: $i.merged} | with_entries(select(.value != null))))
           | sort_by({"high":0,"medium":1,"low":2}[.severity // ""] // 3)),
-        error: (if $l.status == "error" then $l.error else null end)}}
-    | .codex |= {at, findings: [.all[] | select(.fate == "open") | del(.fate)],
-        pending: [.all[] | select(.fate == "pending") | del(.fate) + {pr: $items[.key].pr}], error}'
+        error: (if $l.status == "error" then $l.error else null end)}'
+}
+codex_open_findings() {
+  codex_all_findings | jq -c '{name, path, codex: ({at, commit, checked} + {
+      findings: [.all[] | select(.fate == "open") | del(.fate, .pr, .merged)],
+      pending: [.all[] | select(.fate == "pending") | del(.fate)], later: [.all[] | select(.fate == "later") | del(.fate)],
+      settled: [.all[] | select(.fate == "settled") | del(.fate, .detail)], error})}'
 }
 
 # `deploys codex open`: every open finding over all scans, and the counts the app, the morning report and MCP show.
@@ -76,7 +96,7 @@ codex_open_list() {
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"; return 0; fi
   jq -r '"\(.findings) open Codex finding(s), \(.high) high; \(.pending) more fixed, PR not merged",
     (.repos[] | "\n\(.repo)", (if .error then "  last scan failed: \(.error)" else empty end),
-      (.findings[] | "  [\(.severity)] \(.file):\(.line)  \(.title)\n      \(.detail)")),
+      (.findings[] | "  \(.id) [\(.severity)] \(.file):\(.line)  \(.title)\n      \(.detail)")),
     (if .findings > 0 then "\nFix them: deploys codex fix-all" else empty end)' <<<"$out"
 }
 
@@ -122,12 +142,12 @@ cfa_sync_single() {
 
 # What a run works on: one line per repo with open findings, most high ones first. Not a repo whose fix PR is open.
 # Pass 2 is for what this run skipped in pass 1: also in a repo whose fix PR is open, and only those findings.
-cfa_todo() {  # cfa_todo <repo path or ""> <auto 0|1> [pass 1|2]
-  codex_open_findings | jq -s -c --arg o "$1" --arg auto "$2" --arg pass "${3:-1}" --slurpfile led <(cfa_state) '
+cfa_todo() {  # cfa_todo <repo path or ""> <auto 0|1> [pass 1|2]; CFA_IDS and CFA_SEV narrow it
+  codex_open_findings | jq -s -c --arg ids "${CFA_IDS:-}" --arg sev "${CFA_SEV:-}" --arg o "$1" --arg auto "$2" --arg pass "${3:-1}" --slurpfile led <(cfa_state) '
     $led[0].items as $i
     | (if $pass == "2" then [] else [$i | to_entries[] | select(.value.result == "fixed" and .value.merged == null) | .value.path] | unique end) as $busy
     | [.[] | select(.path != null and ($o == "" or .path == $o)) | select(.path as $p | $busy | index($p) | not)
-      | {name, path, findings: [.codex.findings[] | select(if $pass == "2" then ($i[.key].result // "") == "skipped" and (($i[.key].at | fromdateiso8601) >= ($led[0].run.at // 0)) else ($auto == "0" or $i[.key] == null or $i[.key].result != "skipped") end)]}
+      | {name, path, findings: [.codex.findings[] | select($ids == "" or (.id as $x | $ids | split(",") | index($x))) | select($sev == "" or .severity == $sev) | select(if $pass == "2" then ($i[.key].result // "") == "skipped" and (($i[.key].at | fromdateiso8601) >= ($led[0].run.at // 0)) else ($auto == "0" or $i[.key] == null or $i[.key].result != "skipped") end)]}
       | select(.findings | length > 0)]
     | sort_by(-([.findings[] | select(.severity == "high")] | length))[]'
 }
@@ -151,6 +171,7 @@ PROMPT
 3. If a fix needs a decision, a secret, a new dependency or a large rewrite, change nothing for it.
 PROMPT
   fi
+  [ "$(codex_setting proof)" != true ] || echo "Before a fix, write the test that fails because of the bug and run it; after the fix it has to pass. Name the test in your line."
   cat <<'PROMPT'
 Never touch .github/workflows, secrets, .env files or deploy settings. Change nothing that is not in the list.
 Check only what you changed: run the tests related to those files. Never a full typecheck, build or test suite.
@@ -187,11 +208,13 @@ cfa_note() {  # cfa_note <repo name> <text>: a repo that could not be done, with
 cfa_group() {
   local work="$1" f="$2" t="$3" ch='[]' bad="" v names file src dropped=()
   jq -r 'def one: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ");
-    range(0; length) as $k | .[$k] | "#\($k + 1) [\(.severity | one)] \(.file | one):\(.line)  \(.title | one)\n    \(.detail | one)\n"' <<<"$f" | af_mask > "$t/findings" || return 1
+    range(0; length) as $k | .[$k] | "#\($k + 1) [\(.severity | one)] \(.file | one):\(.line)  \(.title | one)\n    \(.detail | one)\(if .note then "\n    Note of the owner: \(.note | one)" else "" end)\n"' <<<"$f" | af_mask > "$t/findings" || return 1
   if [ "${DEPLOYS_TESTING:-}" != 1 ]; then
     # Nobody waits for this run, so it never starts Claude on an overloaded Mac (75: still red after 10 minutes).
     local rc=75
+    cfa_change '.run.waiting = true' || true
     while [ "$rc" = 75 ]; do rc=0; perf_wait_main --max-wait 10m --quiet || rc=$?; done
+    cfa_change '.run.waiting = false' || true
   fi
   ( af_local_tools; SCAN_MODEL="$(claude_model autofix "${DEPLOYS_SCAN_MODEL:-sonnet}")" sc_claude "$work" "$(cfa_prompt)" "$t/findings" ) 2>"$t/err" \
     | af_mask > "$t/report" || true
@@ -264,6 +287,7 @@ cfa_publish() {
     # Only what was fixed goes into the PR: a skipped security bug has no place in a public repository.
     { echo "Bugs the Codex scan reported, fixed by Claude Code:"; echo
       jq -r '.[] | select(.result == "fixed") | "- `\(.file)`: \(.reason)"' <<<"$all" | af_mask
+      [ -n "${CFA_STOPPING:-}" ] || codex_review_fix "$CFA_WORK" "origin/$def"
       printf '\n---\nFixed on this Mac by Deploy Center (deploys codex fix-all). Review before merging.\n'; } > "$t/body"
     url="$(git -C "$CFA_WORK" -c core.hooksPath=/dev/null push -q --no-verify origin "$CFA_HEAD:refs/heads/$fb" 2>"$t/err" \
       && sc_pr "$gh" "$fb" "$def" "fix: $(jq '[.[] | select(.result == "fixed")] | length' <<<"$all") bugs from the Codex scan" "$t/body" 2>"$t/err" | grep -Eo 'https://[^ ]+' | tail -n 1)" || url=""
@@ -271,7 +295,7 @@ cfa_publish() {
   fi
   # A fix without a PR is no fix: it stays open.
   cfa_change '. as $root | (if $u == "" then [$v[] | select(.result != "fixed")] else $v end) as $keep
-    | .items += ([$keep[] | {key, value: ({path: $p, file, title, result, reason, at: $at} + (if .result == "fixed" then {pr: $u, merged: null} else {} end))}] | from_entries)
+    | .items += ([$keep[] | {key, value: ((if $root.items[.key].note then {note: $root.items[.key].note} else {} end) + {path: $p, file, title, result, reason, at: $at} + (if .result == "fixed" then {pr: $u, merged: null} else {} end))}] | from_entries)
     | .run.fixed += ([$keep[] | select(.result == "fixed")] | length) | .run.dismissed += ([$keep[] | select(.result == "not-a-bug")] | length)
     | .run.skipped += ([$keep[] | select(.result == "skipped")] | length) - (if $re == 1 then ([$keep[] | .key as $k | select(($root.items[$k].result // "") == "skipped")] | length) else 0 end) | .run.prs += (if $u == "" then [] else [$u] end)' \
     --argjson v "$all" --argjson re "$([ "${CFA_PASS:-1}" = 2 ] && echo 1 || echo 0)" --arg u "$url" --arg p "$path" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" || true
@@ -279,6 +303,7 @@ cfa_publish() {
 
 # At the end of a run, however it ends: marked ended, the checkout and the temp folder away.
 cfa_ended() {
+  CFA_STOPPING=1   # no review any more: only what is done goes out
   trap '' TERM   # a second stop must not cut off the push of what is done
   [ -z "${CFA_WORK:-}" ] || cfa_publish || true
   [ -z "${CFA_WORK:-}" ] || sc_checkin "$CFA_REPO" "$CFA_WORK" 2>/dev/null || true
@@ -286,7 +311,7 @@ cfa_ended() {
   rm -rf "$CFA_TMP"; job_unlock "$(cfa_run_lock)"
 }
 
-cfa_pass() {  # cfa_pass <repo path or ""> <auto 0|1> <pass 1|2>. 1: two repos in a row without an answer
+cfa_pass() {  # cfa_pass <repo path or ""> <auto 0|1> <pass 1|2>. 1: two repos in a row without an answer, 2: asked to stop
   local line lines=() dead=0 rc
   CFA_PASS="$3"
   while IFS= read -r line; do lines+=("$line"); done < <(cfa_todo "$1" "$2" "$3")
@@ -298,25 +323,28 @@ cfa_pass() {  # cfa_pass <repo path or ""> <auto 0|1> <pass 1|2>. 1: two repos i
     # The usage limit or the sign-in: every other repo would fail as well.
     if [ "$rc" = 2 ]; then dead=$((dead + 1)); else dead=0; fi
     [ "$dead" -lt 2 ] || return 1
+    # `stop --after-repo`: what is done has its PR, the rest stays for the next run.
+    if [ -e "$CONFIG_DIR/codex-fixall-stop" ]; then rm -f "$CONFIG_DIR/codex-fixall-stop"; return 2; fi
   done
 }
 cfa_run() {  # cfa_run <repo path or ""> <auto 0|1>: the run itself, detached
-  local why=""
-  mkdir -p "$CONFIG_DIR/locks"; job_lock "$(cfa_run_lock)" || { echo "already running"; return 0; }
+  local why="" rc=0
+  mkdir -p "$CONFIG_DIR/locks"; rm -f "$CONFIG_DIR/codex-fixall-stop"; job_lock "$(cfa_run_lock)" || { echo "already running"; return 0; }
   CFA_WORK=""; CFA_REPO=""; CFA_ALL='[]'; CFA_HEAD=""; CFA_TMP="$(mktemp -d)"; trap_fn cfa_ended
   cfa_change '.run = {at: $t, end: null, step: "scan", repo: null, done: 0, total: 0, fixed: 0, dismissed: 0, skipped: 0, prs: [], errors: []}' --argjson t "$(date +%s)"
   # A run after the scheduled scan has its results; one started by hand looks at the new commits first.
-  if [ "$2" = 0 ]; then
+  if [ "$2" = 0 ] && [ -z "${CFA_IDS:-}" ]; then
     # A scan that is running (the scheduled one, or one from Settings) is waited for, then only what it left is read.
     while job_locked "$(codex_scan_lock)"; do sleep 2; done
     ( json=0; if [ -n "$1" ]; then x_codex_main --no-notify --only "$1"; else x_codex_main --no-notify; fi ) >/dev/null 2>"$CFA_TMP/err" \
       || cfa_note codex "scan: $(tail -n 1 "$CFA_TMP/err")"
   fi
   cfa_sync
-  cfa_pass "$1" "$2" 1 || why=" Stopped early: Claude gives no answer."
+  cfa_pass "$1" "$2" 1 || rc=$?
   # Nothing stays lying around: what pass 1 skipped gets a second try, now with the decision made for it.
-  [ -n "$why" ] || cfa_pass "$1" "$2" 2 || why=" Stopped early: Claude gives no answer."
-  cfa_change '.run += {end: $t, step: (if $w == "" then "done" else "no-claude" end), repo: null}' --argjson t "$(date +%s)" --arg w "$why"
+  [ "$rc" != 0 ] || cfa_pass "$1" "$2" 2 || rc=$?
+  case "$rc" in 1) why=" Stopped early: Claude gives no answer." ;; 2) why=" Stopped after the repo, as asked." ;; esac
+  cfa_change '.run += {end: $t, step: (["done", "no-claude", "stopped"][$rc]), repo: null}' --argjson t "$(date +%s)" --argjson rc "$rc"
   af_notify "$(cfa_state | jq -r --arg w "$why" '.run | "Codex findings: \(.fixed) fixed in \(.prs | length) PR(s), \(.dismissed) no bug, \(.skipped) skipped, \(.errors | length) error(s).\($w)"')"
 }
 
@@ -324,6 +352,7 @@ cfa_start() {  # cfa_start <repo path or ""> <auto 0|1>: detached, in a process 
   local log i=0 a=(codex fix-all --run)
   mkdir -p "$(codex_scan_dir)"; log="$(codex_scan_dir)/fix-all.log"
   [ ! -s "$log" ] || mv -f "$log" "$log.1"   # why the last run ended stays readable
+  [ -z "${CFA_IDS:-}" ] || a+=(--id "$CFA_IDS"); [ -z "${CFA_SEV:-}" ] || a+=(--severity "$CFA_SEV")
   [ -z "$1" ] || a+=(--only "$1"); [ "$2" = 0 ] || a+=(--auto)
   perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' "$SELF" "${a[@]}" </dev/null >"$log" 2>&1 &
   while [ "$i" -lt 50 ] && ! cfa_running && kill -0 "$!" 2>/dev/null; do sleep 0.1; i=$((i + 1)); done
@@ -341,9 +370,9 @@ cfa_status() {
   local out p=""
   ! job_locked "$(codex_scan_lock)" || p="$(jq -c 'objects' "$(codex_scan_dir)/progress.json" 2>/dev/null)" || p=""
   out="$(cfa_state | jq -c --argjson r "$(cfa_running && echo true || echo false)" --argjson a "$(cfa_auto && echo true || echo false)" \
-    --argjson s "$(codex_scan_scheduled && echo true || echo false)" --argjson p "${p:-null}" \
+    --argjson s "$(codex_scan_scheduled && echo true || echo false)" --argjson p "${p:-null}" --argjson lim "$({ f="$(codex_scan_last_file 2>/dev/null)" && jq -c '[.repos[]? | select(.limit == true) | .error][0] // null' "$f"; } 2>/dev/null || echo null)" \
     '(.run.at // 0) as $since | def item: {file, title, reason, at, thisRun: ((.at | fromdateiso8601? // 0) >= $since)};
-    {running: $r, auto: $a, scheduled: $s, scan: $p, run, notABug: [.items[] | select(.result == "not-a-bug") | item], skipped: [.items[] | select(.result == "skipped") | item]}')"
+    {running: $r, auto: $a, scheduled: $s, scan: $p, limit: $lim, run, notABug: [.items[] | select(.result == "not-a-bug") | item], skipped: [.items[] | select(.result == "skipped") | item]}')"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"; return 0; fi
   jq -r '(if .running then "running: \(.run.step) \(.run.repo // "") (\(.run.done)/\(.run.total) repos)" elif .run == null then "never ran" else "last run: \(.run.step)" end)
       + ", after every scheduled scan: \(if .auto then "on" else "off" end)",
@@ -353,10 +382,15 @@ cfa_status() {
 }
 
 codex_fix_all() {
-  local only="" auto=0 run=0 use="Usage: deploys codex fix-all [--only <repo>] [--auto] | status [--json] | stop | auto on|off"
+  local only="" auto=0 run=0 cloud=0 use="Usage: deploys codex fix-all [--only <repo>] [--id <id>,...] [--severity high|medium|low] [--auto] [--cloud] | status [--json] | stop [--after-repo] | auto on|off"
   case "${1:-}" in
     status) [ "${2:-}" != --json ] || json=1; cfa_status; return ;;
-    stop) require_write "codex fix-all"; cfa_stop; return ;;
+    stop) require_write "codex fix-all"
+      if [ "${2:-}" = --after-repo ]; then
+        cfa_running || { echo "No fix-all run is going."; return 0; }
+        : > "$CONFIG_DIR/codex-fixall-stop"; echo "Stops when the current repo is done."; return 0
+      fi
+      cfa_stop; return ;;
     auto) require_write "codex fix-all"
       case "${2:-}" in
         on) : > "$CONFIG_DIR/codex-fixall-auto"
@@ -369,13 +403,20 @@ codex_fix_all() {
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --only) [ -n "${2:-}" ] || die_usage "--only needs a repo name"; only="$2"; shift ;;
+      --id) case "${2:-}" in ''|*[!0-9,]*) die_usage "--id needs the id of a finding (deploys codex open)" ;; esac; CFA_IDS="$2"; shift ;;
+      --severity) case "${2:-}" in high|medium|low) CFA_SEV="$2" ;; *) die_usage "--severity is high, medium or low" ;; esac; shift ;;
       --auto) auto=1 ;;
       --run) run=1 ;;
+      --cloud) cloud=1 ;;
       *) die_usage "$use" ;;
     esac
     shift
   done
   require_write "codex fix-all"
+  if [ "$cloud" = 1 ]; then
+    [ -z "$only" ] || only="$(codex_only_path "$only")" || die "No single repo is named that in deploys repos."
+    codex_fix_cloud "$only"; return
+  fi
   [ -n "$(sc_claude_bin)" ] || die "Claude Code is not installed (claude): it does the fixing."
   command -v gh >/dev/null 2>&1 || die "The GitHub CLI (gh) is missing: it opens the fix PRs."
   if [ -n "$only" ]; then only="$(codex_only_path "$only")" || die "No single repo is named that in deploys repos."; fi

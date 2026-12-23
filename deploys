@@ -2570,18 +2570,9 @@ ck_osv() {
     *) jq -nc --arg e "osv-scanner exited $rc" '{status:"error", count:0, items:[], error:$e}' ;;
   esac
 }
-ck_gitleaks() {
-  ck_has gitleaks || { echo '{"status":"missing","count":0,"items":[]}'; return; }
-  local out rc=0; out="$(cd "$1" && ck_limit gitleaks git --redact --no-banner --report-format json --report-path - --exit-code 2 . 2>/dev/null)" || rc=$?
-  case "$rc" in 0|2) echo "${out:-[]}" | jq -ec '[.[] | {rule:.RuleID, file:.File, line:.StartLine, commit:((.Commit // "")[0:7])}]
-      | unique | {status:(if length > 0 then "found" else "clean" end), count:length, items:.}' 2>/dev/null \
-      || echo '{"status":"error","count":0,"items":[],"error":"gitleaks: unreadable output"}' ;;
-    *) jq -nc --arg e "gitleaks exited $rc" '{status:"error", count:0, items:[], error:$e}' ;;
-  esac
-}
 ck_semgrep() {
   ck_has semgrep || { echo '{"status":"missing","count":0,"items":[]}'; return; }
-  local out rc=0; out="$(cd "$1" && ck_limit semgrep scan --config "$CHECK_SEMGREP_CONFIG" --metrics=off --json --quiet . 2>/dev/null)" || rc=$?
+  local out rc=0; out="$(cd "$1" && ck_limit semgrep scan --config "$CHECK_SEMGREP_CONFIG" ${CK_RULES[@]+"${CK_RULES[@]}"} --metrics=off --json --quiet . 2>/dev/null)" || rc=$?
   # A failed run with no finding is not "clean" (bad config, no network, timeout).
   if [ "$rc" != 0 ] && [ "$(echo "$out" | jq '.results | length' 2>/dev/null)" -gt 0 ] 2>/dev/null; then rc=0; fi
   [ "$rc" = 0 ] || { jq -nc --arg e "semgrep exited $rc" '{status:"error", count:0, items:[], error:$e}'; return; }
@@ -2605,6 +2596,8 @@ check_run() {  # check_run <id> <owner/repo> <branch>: the three tools, then the
     err="$(tail -1 "$SCAN_DIR/logs/$id.err")"; ck_fail "$id" "${err:-checkout failed}"
     trap_pop; return 1
   fi
+  # Rules made from the bugs that were fixed in this repo (deploys codex semgrep <repo> --save).
+  CK_RULES=(); [ ! -s "$CONFIG_DIR/codex/semgrep/$(sc_slug "$repo").yml" ] || CK_RULES=(--config "$CONFIG_DIR/codex/semgrep/$(sc_slug "$repo").yml")
   o="$(ck_osv "$work")"; g="$(ck_gitleaks "$work")"; m="$(ck_semgrep "$work")"
   ck_save "$id" "$repo" "$br" "$sha" "$o" "$g" "$m"; m="$(jq -c .semgrep "$SCAN_DIR/checks/$id.json")"
   sc_edit '.checks = ((.checks // []) | map(if .id == $i then . + {status:"done", sha:$s, osv:$c.osv.count, gitleaks:($c.gitleaks.count + $c.sec), semgrep:$c.semgrep.count,
