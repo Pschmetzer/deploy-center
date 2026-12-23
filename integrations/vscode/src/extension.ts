@@ -859,7 +859,11 @@ export class Controller implements vscode.TreeDataProvider<Project> {
 
   /** A project from a tree item or command argument; asked for when called from the palette. */
   async pick(arg: unknown, filter: (p: Project) => boolean = () => true): Promise<Project | undefined> {
-    if (arg && typeof arg === "object" && "name" in arg && "platform" in arg) return arg as Project;
+    if (arg && typeof arg === "object") {
+      // The "Waiting commits" view hands over its row, not the project.
+      if ("row" in arg) return (arg as { row: PendingRow }).row.project;
+      if ("name" in arg && "platform" in arg) return arg as Project;
+    }
     const list = this.shown.filter(filter);
     if (list.length === 1) return list[0];
     // An empty quick pick would look broken: say why there is nothing to choose.

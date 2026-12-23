@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
-import { activate, Controller } from "../src/extension";
+import { activate, Controller, PendingProvider } from "../src/extension";
 import * as vs from "./fake-vscode";
 
 const FAKE = path.resolve(__dirname, "../../test/fixtures/deploys");
@@ -514,4 +514,11 @@ test("a second rollback while one is open does not start another", async () => {
   await first;
   assert.equal(said("info").filter((m) => /being rolled back already/.test(m)).length, 1);
   assert.equal(said("warning").length, 1);
+});
+
+test("a command from the waiting-commits view takes the clicked row's project", async () => {
+  const c = await ready();
+  const node = new PendingProvider(c).getChildren()[1];
+  // Only one project fits the filter, and it is another one: asking again would silently take it.
+  assert.equal((await c.pick(node, (p) => p.name === "app-web"))?.name, "blog");
 });
