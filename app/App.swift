@@ -753,6 +753,8 @@ struct SettingsView: View {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if !Self.confirmed { guard confirmLeaving() else { return .terminateCancel } }
         flushAll()
+        // A team agent would go on changing files with nobody reading its answer.
+        AgentsStore.shared.stopAll()
         // Sleep with the lid closed that the app turned off goes back on first (asks for the password); quits either way.
         if KeepAwake.shared.lidNeedsRestore {
             KeepAwake.shared.restoreLidBeforeQuit { NSApp.reply(toApplicationShouldTerminate: true) }

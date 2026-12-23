@@ -116,18 +116,18 @@ enum AgentCatalog {
 }
 
 enum AgentRunner {
-    static func claude(_ args: [String], cwd: URL?, timeout: Double) async -> (status: Int32?, out: Data) {
-        await Tool.exec("/usr/bin/env", ["PATH=" + Tool.searchPath, "claude"] + args, cwd: cwd, mergeStderr: true, timeout: timeout)
+    static func claude(_ args: [String], cwd: URL?, timeout: Double, running: Tool.Running? = nil) async -> (status: Int32?, out: Data) {
+        await Tool.exec("/usr/bin/env", ["PATH=" + Tool.searchPath, "claude"] + args, cwd: cwd, mergeStderr: true, timeout: timeout, running: running)
     }
 
     /// One turn: the reply text and the session to resume next time.
-    static func ask(_ t: AgentThread, def: AgentDef?, text: String) async -> (reply: String, session: String?, failed: Bool) {
+    static func ask(_ t: AgentThread, def: AgentDef?, text: String, running: Tool.Running) async -> (reply: String, session: String?, failed: Bool) {
         var args = ["-p", "--output-format", "json", "--agent", t.agent]
         if let inline = def?.inline { args += ["--agents", inline] }
         if let s = t.session { args += ["--resume", s] }
         if t.allowEdits { args += ["--permission-mode", "acceptEdits"] }
         args += ["--", text]
-        let r = await claude(args, cwd: URL(fileURLWithPath: t.folder), timeout: 1800)
+        let r = await claude(args, cwd: URL(fileURLWithPath: t.folder), timeout: 1800, running: running)
         guard let obj = try? JSONSerialization.jsonObject(with: r.out) as? [String: Any] else {
             let raw = String(decoding: r.out, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             return (raw.isEmpty ? L("No answer (time limit or claude not found).", "Keine Antwort (Zeitlimit oder claude nicht gefunden).") : Tool.shorten(raw, max: 800), t.session, true)
@@ -143,6 +143,8 @@ final class AgentsStore: ObservableObject {
     @Published var agents: [AgentDef] = []
     @Published var threads: [AgentThread] = []
     @Published var busy: Set<UUID> = []
+    /// The process of each busy thread, to stop it.
+    private var runs: [UUID: Tool.Running] = [:]
     private var file: URL { QuitApps.configDir.appendingPathComponent("agent-chats.json") }
 
     init() {
@@ -165,25 +167,41 @@ final class AgentsStore: ObservableObject {
         return t.id
     }
 
-    func delete(_ id: UUID) { threads.removeAll { $0.id == id }; save() }
+    func delete(_ id: UUID) { stop(id); threads.removeAll { $0.id == id }; save() }
+    func stop(_ id: UUID) { runs[id]?.cancel() }
+    func stopAll() { runs.values.forEach { $0.cancel() } }
+
+    /// Asks before quitting (or restarting) stops running agents; true when the app may go.
+    func confirmQuit(restart: Bool = false) -> Bool {
+        guard !busy.isEmpty else { return true }
+        NSApp.activate(ignoringOtherApps: true)
+        let a = NSAlert()
+        a.messageText = busy.count == 1 ? L("An agent is still working", "Ein Agent arbeitet noch") : L("\(busy.count) agents are still working", "\(busy.count) Agents arbeiten noch")
+        a.informativeText = L("If Deploy Center closes now, they are stopped and their answers are lost.", "Wird Deploy Center jetzt beendet, werden sie gestoppt und ihre Antworten gehen verloren.")
+        a.addButton(withTitle: L("Keep running", "Weiterlaufen lassen"))
+        a.addButton(withTitle: restart ? L("Restart anyway", "Trotzdem neu starten") : L("Quit anyway", "Trotzdem beenden"))
+        return a.runModal() == .alertSecondButtonReturn
+    }
 
     /// Takes the message into the thread and runs the agent on it; false when the thread is gone or still running.
     @discardableResult func send(_ id: UUID, _ text: String) -> Bool {
         guard let i = threads.firstIndex(where: { $0.id == id }), !busy.contains(id) else { return false }
         threads[i].messages.append(AgentMessage(role: "user", text: text, at: Date())); save()
         busy.insert(id)
-        let t = threads[i]
-        Task { await answer(t, text) }
+        let t = threads[i], run = Tool.Running()
+        runs[id] = run
+        Task { await answer(t, text, run) }
         return true
     }
 
-    private func answer(_ t: AgentThread, _ text: String) async {
+    private func answer(_ t: AgentThread, _ text: String, _ run: Tool.Running) async {
         let id = t.id
-        let r = await AgentRunner.ask(t, def: agents.first { $0.name == t.agent }, text: text)
-        busy.remove(id)
+        let r = await AgentRunner.ask(t, def: agents.first { $0.name == t.agent }, text: text, running: run)
+        busy.remove(id); runs[id] = nil
         guard let j = threads.firstIndex(where: { $0.id == id }) else { return }
         threads[j].session = r.session
-        threads[j].messages.append(AgentMessage(role: "agent", text: (r.failed ? "⚠︎ " : "") + r.reply, at: Date())); save()
+        let reply = run.isCancelled && r.failed ? L("Stopped.", "Gestoppt.") : r.reply
+        threads[j].messages.append(AgentMessage(role: "agent", text: (r.failed ? "⚠︎ " : "") + reply, at: Date())); save()
     }
 }
 
@@ -251,7 +269,10 @@ struct AgentsView: View {
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         .tag(Pick.thread(t.id))
-                        .contextMenu { Button(L("Delete", "Löschen"), role: .destructive) { store.delete(t.id) } }
+                        .contextMenu {
+                            if store.busy.contains(t.id) { Button(L("Stop", "Stoppen")) { store.stop(t.id) } }
+                            Button(L("Delete", "Löschen"), role: .destructive) { askDelete(t) }
+                        }
                     }
                 }
                 Section(L("Running sessions", "Laufende Sessions")) {
@@ -278,6 +299,16 @@ struct AgentsView: View {
         .task { control.window("agents", open: true); control.start(); await control.refresh(); await store.loadAgents() }
         .onAppear { control.window("agents", open: true) }
         .onDisappear { control.window("agents", open: false) }
+    }
+
+    private func askDelete(_ t: AgentThread) {
+        let a = NSAlert()
+        a.messageText = L("Delete “\(t.title)”?", "„\(t.title)“ löschen?")
+        a.informativeText = store.busy.contains(t.id) ? L("The agent is stopped and the chat is gone for good.", "Der Agent wird gestoppt, und der Verlauf ist dann weg.")
+            : L("The chat is gone for good.", "Der Verlauf ist dann weg.")
+        a.addButton(withTitle: L("Cancel", "Abbrechen"))
+        a.addButton(withTitle: L("Delete", "Löschen"))
+        if a.runModal() == .alertSecondButtonReturn { store.delete(t.id) }
     }
 }
 
@@ -376,6 +407,7 @@ struct AgentThreadView: View {
                     Text(t.folder).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
                     Spacer()
                     if t.allowEdits { Text(L("may change files", "darf Dateien ändern")).font(.caption).foregroundStyle(.orange) }
+                    if store.busy.contains(id) { Button(L("Stop", "Stoppen")) { store.stop(id) } }
                 }.padding(10)
                 Divider()
                 ChatList(messages: t.messages, waiting: store.busy.contains(id))

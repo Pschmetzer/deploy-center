@@ -37,6 +37,12 @@ import Foundation
     expect("agents: cli list", AgentCatalog.cliNames("--agent 'x' not found. Available agents: claude, Explore, deploy-center:ship-reviewer\n"),
            ["claude", "Explore", "deploy-center:ship-reviewer"])
 
+    // Stopping an agent ends its process long before the time limit.
+    let run = Tool.Running()
+    run.cancel()
+    let stopped = waitFor { await Tool.exec("/bin/sleep", ["30"], timeout: 10, running: run).status }
+    expect("agents: a stopped run ends at once", stopped != nil && stopped != 0, true)
+
     let store = SessionControlStore()
     store.window("sessions", open: true); store.window("agents", open: true); store.window("agents", open: false)
     expect("agents: closing one window leaves the other open", store.windowOpen, true)
