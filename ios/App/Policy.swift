@@ -449,6 +449,11 @@ enum Policy {
             if m.allowRollbackFromPhone == false { add("MDM", "no rollbacks from the iPhone", "keine Rollbacks vom iPhone") }
             if m.blocked(project) { add("MDM", "this project is blocked", "dieses Projekt ist gesperrt") }
             if let b = m.maxBulkDeploy { add("MDM", "at most \(b) projects at once", "höchstens \(b) Projekte auf einmal") }
+            if m.readOnly(project) { add("MDM", "this project is look only", "dieses Projekt ist „nur ansehen“") }
+            if let a = m.requireApprovals, a > 0 { add("MDM", "at least \(a) approval(s)", "mindestens \(a) Freigabe(n)") }
+            if let t = m.allowedDeployTargets { let s = t.joined(separator: ", "); add("MDM", "deploy targets: \(s)", "Deploy-Ziele: \(s)") }
+            if let w = m.workHours { let s = TeamRules.says(w); add("MDM", "production hours: \(s)", "Produktions-Zeiten: \(s)") }
+            if let f = m.freezeCalendar, !f.isEmpty { let s = f.map { "\($0.from)–\($0.to)" }.joined(separator: ", "); add("MDM", "freezes: \(s)", "Freezes: \(s)") }
         }
         if let r {
             add("team", "approvals: \(r.approvals)", "Freigaben: \(r.approvals)")

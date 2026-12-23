@@ -56,6 +56,36 @@ extension PhoneStore {
         return await DeployGate.run(gh, team: team, repo: repo, input: ready)
     }
 
+    /// For the page "Policy": the gate's input with the team file as it reads now. The demo shows its made-up company.
+    func policyInput(_ p: PhoneProject) async -> DeployGate.Input {
+        var i = gateInput(p, .deploy, sha: p.foreignRepo ? nil : p.headSha, count: 1, message: nil)
+        if demo {
+            i.managed = ManagedConfig.read(DemoEnterprise.managed)
+            i.team = .found(Data(DemoEnterprise.teamFile.utf8))
+        } else if let t = teamRepo(p) {
+            i.team = await ApprovalFetch.teamFile(GitHub(token: token(.github) ?? ""), repo: t)
+        }
+        return i
+    }
+
+    /// "What if I deploy <p> now?": what deploy() asks before Face ID, without saying, recording or starting anything.
+    func simulateDeploy(_ p: PhoneProject) async -> PolicyPreview.Simulation {
+        var blockers: [String] = []
+        let outcome: DeployGate.Outcome
+        if demo {
+            var i = await policyInput(p)
+            i.approvals = ApprovalFetch.Result()    // nobody has approved in the demo
+            outcome = DeployGate.decide(i)
+        } else {
+            if offline { blockers.append(L("This iPhone is offline.", "Dieses iPhone ist offline.")) }
+            if let why = Roles.refusal(.deploy, Roles.current(), managed: .current, project: p.name, bulk: nil) { blockers.append(why) }
+            if let b = PolicyCheck.banner(policyViolations.filter { $0.severity == .block }) { blockers.append(b.text) }
+            outcome = await gate(p, .deploy, sha: p.foreignRepo ? nil : p.headSha)
+        }
+        if running[p.key] != nil || p.building { blockers.append(L("A build of this project is running.", "Ein Build dieses Projekts läuft.")) }
+        return PolicyPreview.simulation(blockers: blockers, gate: outcome, project: p.name, shown: p.shownName)
+    }
+
     /// The gate before Face ID. Allowed: the outcome (its `sha` is the commit to pin). Refused: says why (unless <quiet>),
     /// writes the refusal with its codes to the audit log, and returns nil: nothing may start then.
     func passGate(_ p: PhoneProject, _ kind: Policy.Kind, sha: String?, count: Int = 1, message: String? = nil,

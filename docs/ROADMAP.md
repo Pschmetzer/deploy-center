@@ -2284,8 +2284,8 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Mandanten-Farben im Widget. (`widgets/`)
 - CLI: `deploys --account <label>` (Mac-Konten) – Gleichstand? ⏭ Mac nutzt CLI-Logins; eigener Umbau.
 - Snapshot je Konto getrennt? ⏭ ein Snapshot mit Kontofeld reicht (A20).
-- (Mac: SwiftUI-Ansicht braucht Xcode; die Logik (`Policy.decide`, `Policy.explain`) steht bereit) Policy-Simulation: „Was wäre, wenn ich jetzt shop deploye?“ ohne Aktion.
-- (Mac: SwiftUI-Ansicht braucht Xcode; `Policy.describe` liefert den Inhalt mit Quellen) Admin-Ansicht „Geltende Policy“ (zusammengeführt, mit Quellen).
+- (Mac: SwiftUI-Ansicht braucht Xcode; die Logik (`Policy.decide`, `Policy.explain`) steht bereit) Policy-Simulation: „Was wäre, wenn ich jetzt shop deploye?“ ohne Aktion. Status: PR
+- (Mac: SwiftUI-Ansicht braucht Xcode; `Policy.describe` liefert den Inhalt mit Quellen) Admin-Ansicht „Geltende Policy“ (zusammengeführt, mit Quellen). Status: PR
 - UI-Tests (Mac) für gesperrte Knöpfe je Rolle.
 - Barrierefreiheit der Policy-Hinweise (VoiceOver liest Grund).
 - Dynamic Type für Audit-Ansicht.

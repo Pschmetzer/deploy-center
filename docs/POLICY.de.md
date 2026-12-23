@@ -112,6 +112,12 @@ Vorlage benutzt.
 Profile sind Empfehlungen, keine Zertifizierung. Wer eines benutzt, wird dadurch nicht konform zu einer Norm, und Deploy
 Center zertifiziert niemanden (siehe [COMPLIANCE.de.md](COMPLIANCE.de.md)).
 
+## Am iPhone
+
+Einstellungen › **Geltende Regeln** zeigt je Projekt die Regeln der Geräteverwaltung und der `deploy-center.json` mit ihren
+Quellen und wo das iPhone strenger ist als die Datei. **Was wäre, wenn ich … jetzt deploye?** prüft wie ein Deploy.
+Es wird nur gelesen: kein Build, keine Face-ID-Frage, kein Audit-Eintrag.
+
 ## Am Mac
 
 ```bash
