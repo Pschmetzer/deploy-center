@@ -526,7 +526,7 @@ perf_status_main() {
   if [ "${json:-0}" = 1 ]; then
     echo "$snap"
     if [[ "$ttl" =~ ^[1-9][0-9]*$ ]] && mkdir -p "$PERF_DIR" 2>/dev/null; then echo "$snap" > "$cf_file.$$" && mv -f "$cf_file.$$" "$cf_file" || rm -f "$cf_file.$$"; fi
-  else perf_print <<<"$snap"; fi
+  else perf_print <<<"$snap"; ! declare -F perfwarn_note >/dev/null || perfwarn_note; fi   # lib/x-perf-warn.sh: the agent stopped
 }
 
 # The brake's log (lib/x-perf-gate.sh): deploys has loaded it, the hook's `bash lib/perf.sh wait` loads it here.
@@ -561,11 +561,11 @@ perf_main() {
     shed)
       declare -F perf_shed_main >/dev/null || { echo "perf shed needs lib/perfshed.sh next to perf.sh" >&2; return 1; }
       perf_shed_main ${rest[@]+"${rest[@]}"} ;;
-    history|export|usage|commands|causes|at|builds|gate-stats|balance|calibrate|metrics|advice|selftest) declare -F perf_report_main >/dev/null || { echo "perf $sub runs through deploys (lib/x-perf-report.sh)" >&2; return 1; }; perf_report_main "$sub" ${rest[@]+"${rest[@]}"} ;;
+    history|export|usage|commands|causes|at|builds|gate-stats|balance|calibrate|metrics|advice|selftest|warn) declare -F perf_report_main >/dev/null || { echo "perf $sub runs through deploys (lib/x-perf-report.sh)" >&2; return 1; }; perf_report_main "$sub" ${rest[@]+"${rest[@]}"} ;;
     clean|reap|tick|resume|install|uninstall|hook)
       declare -F perfclean_main >/dev/null || { echo "perf $sub needs lib/perfclean.sh next to perf.sh" >&2; return 1; }
       perfclean_main "$sub" ${rest[@]+"${rest[@]}"} ;;
-    *) echo "Usage: deploys perf status|wait|gate|brake|clean|reap|shed|finished|maint|mcp|consumers|docker|stop|wake|resume|history|export|usage|commands|causes|at|builds|gate-stats|balance|calibrate|metrics|advice|selftest|install|uninstall|hook [--json]" >&2; return 2 ;;
+    *) echo "Usage: deploys perf status|wait|gate|brake|clean|reap|shed|finished|maint|mcp|consumers|docker|stop|wake|resume|history|export|usage|commands|causes|at|builds|gate-stats|balance|calibrate|metrics|advice|selftest|warn|install|uninstall|hook [--json]" >&2; return 2 ;;
   esac
 }
 

@@ -418,6 +418,37 @@ Per repo: `deploys build-cache on <owner/repo>` (or `--all` for the repos of the
 - **In cloud sessions**: `deploys build-cache cloud` lists what to set in the environment: `TURBO_TEAM` (and `TURBO_API`) as variables, `TURBO_TOKEN` only as a stand-in, and the real token as a network secret for the cache's host (`api.vercel.com`), which the proxy puts into the requests. The nightly full tests (`deploys nightly-tests`) use it when these are set.
 - **The token** is in the keychain (service `deploy-center-build-cache`) or in `DEPLOYS_BUILD_CACHE_TOKEN`; it is never printed, never in the repo, never in the journal. `deploys build-cache env <owner/repo>` prints the variables without it.
 
+## Warnings before it gets tight
+
+```bash
+deploys perf warn                     # what holds now; an estimate says so
+deploys perf warn quiet 22-7          # no notice from 22:00 to 6:59 (off: always)
+deploys perf warn off                 # no notices (on is the default)
+deploys perf warn red-message on      # after 15 minutes red a message through `deploys notify` (off by default)
+```
+
+The perf agent looks at its own minute lines and tells, with the cause:
+
+| Key | When |
+| --- | --- |
+| `red-soon` | estimate: a straight line through the last 10 minutes of load or free memory reaches the red limit within 15 minutes |
+| `throttle-soon` | estimate: the CPU gets warmer by over 2 °C a minute and has 65 °C or more (needs the app's temperature) |
+| `throttled` | macOS holds the CPU back, or its thermal state is serious |
+| `disk-full` | estimate of `deploys disk history`, 14 days or less; the notice itself is the one of `deploys disk` (under 7 days) |
+| `unusual` | load or swap is over twice what this Mac has at this weekday and hour (the median of at least 3 weeks in `hourly.jsonl`) |
+| `leak` | a process that only grew for 60 minutes, by 300 MB and a fifth: name, age, MB per hour |
+| `restart` | swap over `maxSwapUsedMB` for 4 hours: a restart empties it |
+| `free` | green for 10 minutes after an hour that was mostly busy: a good time for the full tests |
+| `agent-gap` | the agent did not run for 15 minutes or more although the Mac was awake |
+
+A notice comes when a warning starts, not while it lasts. What starts in the same minute is one notice, and the same cause is told
+at most every 30 minutes. In quiet hours (`DEPLOYS_CONTROL_QUIET` when nothing is set) nothing is told; what still holds is told
+afterwards. When the agent itself stands still, `deploys perf status` and `deploys perf warn` say so with the command that starts
+it. Warnings are advice: nothing is stopped, paused or moved, and no limit is changed.
+
+`"warn"` in perf.json: `enabled`, `quiet`, `everyMin` (30), `redMessage`, `redAfterMin` (15) and `off`, a list of keys you do not want
+(`["free", "unusual"]`).
+
 ## Settings
 
 `~/.config/deploys/perf.json`, every key optional:
@@ -436,7 +467,8 @@ Per repo: `deploys build-cache on <owner/repo>` (or `--all` for the repos of the
   "pauseChecks": { "enabled": false, "maxMin": 10 },
   "quitApps": { "enabled": false, "apps": [], "idleMin": 30, "helpers": false },
   "docker": { "autoStop": false, "always": [], "idleMin": 120, "idleMinYellow": 60, "idleMinRed": 30 },
-  "maintenance": { "enabled": true, "everyDays": 7, "dockerImageDays": 30, "claudeDays": 30 }
+  "maintenance": { "enabled": true, "everyDays": 7, "dockerImageDays": 30, "claudeDays": 30 },
+  "warn": { "enabled": true, "everyMin": 30, "redMessage": false, "redAfterMin": 15, "off": [] }
 }
 ```
 
