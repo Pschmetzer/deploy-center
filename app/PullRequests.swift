@@ -981,6 +981,7 @@ struct PrsUsageList: View {
                 }
             }
         }
+        .alwaysThere()
         .task { usage = try? await Tool.json(["prs-usage", "--json"], as: PrsUsage.self, timeout: 30) }
     }
 }

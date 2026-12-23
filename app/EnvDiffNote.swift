@@ -55,6 +55,7 @@ struct EnvDiffNote: View {
                 .padding(.horizontal, 16).padding(.vertical, 6)
             }
         }
+        .alwaysThere()
         .task(id: item.id) {
             guard item.platform == .vercel, EnvDiffSetting.on else { note = nil; return }
             let r = try? await Tool.json(["env-diff", item.name, "--cached", "--json"], as: EnvDiffResult.self, timeout: 60)
