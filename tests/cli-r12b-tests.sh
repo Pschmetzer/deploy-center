@@ -220,6 +220,26 @@ expect "verify: without --path, the path health-paths --save found" "$(vm; grep 
 rm -f "$CONFIG_DIR/health-paths.json"
 expect "verify: --not-contains with text that is not there passes" "$(vm --not-contains "Application error")" "rc=0"
 expect "verify: --not-contains with text that is there fails" "$(vm --not-contains world; grep -c 'contains "world"' "$tmp/vm.err")" $'rc=2\n1'
+# --json-path / --json-equals / --bypass
+cp "$tmp/bin/curl" "$tmp/curl.plain"
+cat > "$tmp/bin/curl" <<'C'
+#!/bin/bash
+o=""; p=""; hf=""; for a in "$@"; do [ "$p" = -o ] && o="$a"; [ "$p" = -H ] && case "$a" in @*) hf="${a#@}" ;; esac; p="$a"; done
+[ -z "$hf" ] || cp "$hf" "${VHDR_COPY:-/dev/null}"
+[ -z "$o" ] || [ "$o" = /dev/null ] || printf '{"status":"ok","db":{"up":true},"empty":null}' > "$o"
+if [ -n "${VPROT:-}" ] && [ -z "$hf" ]; then printf 401; else printf 200; fi
+C
+expect "verify: --json-path with a value there passes" "$(vm --json-path .db.up)" "rc=0"
+expect "verify: --json-path with null fails and says so" "$(vm --json-path .empty; grep -c 'is missing or empty' "$tmp/vm.err")" $'rc=2\n1'
+expect "verify: --json-path that is not there fails" "$(vm --json-path .nope)" "rc=2"
+expect "verify: --json-equals with the value passes" "$(vm --json-path .status --json-equals ok)" "rc=0"
+expect "verify: --json-equals with another value fails" "$(vm --json-path .status --json-equals down)" "rc=2"
+expect "verify: --json-equals without --json-path is refused" "$(vm --json-equals ok)" "rc=3"
+expect "verify: --json-path with code in it is refused" "$(vm --json-path '.a|env')" "rc=3"
+expect "verify: a protected page answers 401 without --bypass" "$(VPROT=1 vm --expect 200)" "rc=2"
+expect "verify: --bypass without a token is refused" "$(unset DEPLOYS_BYPASS_TOKEN; VPROT=1 vm --bypass --expect 200)" "rc=3"
+expect "verify: --bypass sends the header from a file, not the command line" "$(DEPLOYS_BYPASS_TOKEN=tok123 VPROT=1 VHDR_COPY="$tmp/hdr" vm --bypass --expect 200; cat "$tmp/hdr")" $'rc=0\nx-vercel-protection-bypass: tok123'
+cp "$tmp/curl.plain" "$tmp/bin/curl"
 expect "verify: --header that is missing fails" "$(vm --header 'X-Other: 1')" "rc=2"
 expect "verify: no answer says why (DNS)" "$(VMODE=dns vm; grep -c 'DNS: the name was not found' "$tmp/vm.err")" $'rc=2\n1'
 expect "verify: --json carries why for a failing check" "$(VMODE=dns json=1 vm >/dev/null; jq -c '.checks[0].why' "$tmp/vm.out")" '["DNS: the name was not found"]'
