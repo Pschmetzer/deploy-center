@@ -14,7 +14,8 @@ extension DeploySnapshot {
         ],
         today: Today(day: Calendar.current.startOfDay(for: Date()),
                      sessions: .init(running: 4, waiting: 2, done: 3, stopped: 1, cloudOpen: 5, cloudWaiting: 1, cloudStuck: 0),
-                     deploys: .init(live: 6, failed: 1), prs: .init(mergedToday: 7, conflicts: 1), mac: .init(level: "green", freeGB: 21, diskFreeGB: 180, thermal: "nominal", checks: 1, checksCap: 3),
+                     deploys: .init(live: 6, failed: 1), prs: .init(mergedToday: 7, conflicts: 1), mac: .init(level: "green", freeGB: 21, diskFreeGB: 180, thermal: "nominal", checks: 1, checksCap: 3,
+                          swapUsedGB: 1, perCore: 0.6, celsius: 58, trend: [0.4, 0.5, 0.5, 0.9, 1.4, 1.2, 0.8, 0.7, 0.6, 0.6]),
                      attention: [
                         .init(kind: .failed, title: "Cedar-551", detail: "Render"),
                         .init(kind: .conflict, title: "Atlas-214#42", detail: "New pricing page"),

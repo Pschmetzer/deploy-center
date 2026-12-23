@@ -29,6 +29,26 @@ enum TodaySummary {
         var checksCap: Int? = nil
         var brakeUntil: Date? = nil
         var swapUsedGB: Int? = nil
+        var live = MacLive()
+    }
+
+    /// What moves with every reading. The snapshot takes it every five minutes, or at once with a new level: each new
+    /// value would write the file and reload the widgets.
+    struct MacLive: Equatable {
+        var perCore: Double? = nil
+        var celsius: Int? = nil
+        var trend: [Double?]? = nil
+    }
+    static let liveHold: TimeInterval = 5 * 60
+    static func holdsLive(taken: Date?, level: String?, current: String?, now: Date) -> Bool {
+        guard let taken, level == current else { return false }
+        let age = now.timeIntervalSince(taken)
+        return age >= 0 && age < liveHold
+    }
+
+    static func macLive(perf: PerfStatus?, celsius: Double?, recent: [PerfHistoryPoint], now: Date) -> MacLive {
+        MacLive(perCore: perf.map { ($0.load.perCore * 10).rounded() / 10 }, celsius: celsius.map { Int($0.rounded()) },
+                trend: MacTrend.steps(recent.map { (t: $0.t, load: $0.peakLoad) }, now: now))
     }
 
     /// The thermal state as the snapshot names it.
@@ -108,7 +128,8 @@ enum TodaySummary {
         var mac: DeploySnapshot.Today.Mac?
         if let level, ["green", "yellow", "red"].contains(level) {
             mac = .init(level: level, freeGB: memory?.freeGB, diskFreeGB: extra.diskFreeGB, thermal: extra.thermal,
-                        checks: extra.checks, checksCap: extra.checksCap, brakeUntil: extra.brakeUntil, swapUsedGB: extra.swapUsedGB)
+                        checks: extra.checks, checksCap: extra.checksCap, brakeUntil: extra.brakeUntil, swapUsedGB: extra.swapUsedGB,
+                        perCore: extra.live.perCore, celsius: extra.live.celsius, trend: extra.live.trend)
             if level == "red" {
                 items.append(Item(kind: .mac, title: L("Mac is overloaded", "Mac ist überlastet"),
                                   detail: memory?.freeGB.map { L("\($0) GB free", "\($0) GB frei") } ?? L("load is red", "Last ist rot")))
@@ -122,6 +143,7 @@ enum TodaySummary {
 
 extension Store {
     private static var todayWatch: AnyCancellable?
+    private static var macLive: (at: Date, level: String?, live: TodaySummary.MacLive)?
     private static var journalCache: (stamp: Date?, size: Int, entries: [JournalEntry])?
 
     /// The sources the "Today" widget shows change on their own clocks: write the snapshot after each (it is
@@ -159,7 +181,11 @@ extension Store {
         let freshMemory = memory.flatMap { m in m.time.map { now.timeIntervalSince1970 - Double($0) < TodaySummary.fresh } ?? false ? m : nil }
         let freshPerf = perf.flatMap { now.timeIntervalSince1970 - Double($0.time) < TodaySummary.fresh ? $0 : nil }
         let brake = try? String(contentsOf: PerfMonitor.agentFile.deletingLastPathComponent().appendingPathComponent("brake-paused-until"), encoding: .utf8)
-        let extra = TodaySummary.macExtra(perf: freshPerf, thermal: ProcessInfo.processInfo.thermalState, brakeFile: brake, now: now)
+        var extra = TodaySummary.macExtra(perf: freshPerf, thermal: ProcessInfo.processInfo.thermalState, brakeFile: brake, now: now)
+        if !TodaySummary.holdsLive(taken: Self.macLive?.at, level: Self.macLive?.level, current: level, now: now) {
+            Self.macLive = (now, level, TodaySummary.macLive(perf: freshPerf, celsius: PerfMonitor.shared.cpuCelsius, recent: PerfMonitor.shared.recent, now: now))
+        }
+        extra.live = Self.macLive?.live ?? TodaySummary.MacLive()
         var today = TodaySummary.make(now: now, desktop: DesktopSessionsMonitor.shared.snapshot, cloud: SessionsWatch.shared.report,
                                  prs: PRsWatch.shared.report, level: level, memory: freshMemory, journal: Self.todayJournal(),
                                  failed: failed, demo: Demo.on, extra: extra)

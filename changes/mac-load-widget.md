@@ -1,0 +1,1 @@
+- The "Mac state" widget now shows the load per core with a line of the last half hour, swap and the temperature in °C. The level is a shape and a word as well as a color, and a level from before the app was closed is no longer shown as current.

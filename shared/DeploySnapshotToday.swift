@@ -34,6 +34,11 @@ extension DeploySnapshot {
             var brakeUntil: Date? = nil
             /// Swap in use, in whole GB (the guard's reading); nil when not known.
             var swapUsedGB: Int? = nil
+            /// Load per core with one decimal and the hottest CPU sensor in whole °C; nil without a reading or a sensor.
+            var perCore: Double? = nil
+            var celsius: Int? = nil
+            /// The highest load per core of every three minutes of the last half hour, oldest first; nil in it is a gap.
+            var trend: [Double?]? = nil
         }
         /// One Claude account for the "Claude state" widget: how full its week is and when it resets.
         /// `name` is already masked when the Mac app was in demo mode. Nil values are unknown, never 0.
