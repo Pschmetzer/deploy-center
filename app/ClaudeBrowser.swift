@@ -175,6 +175,7 @@ struct ClaudeBrowserView: View {
             }
             .controlSize(.small)
             .padding(8)
+            BrowserStatusRows(web: browser.account.flatMap { browser.view($0) })
             Divider()
             if let a = browser.account, let v = browser.view(a) {
                 ClaudeBrowserWeb(view: v).id(a)

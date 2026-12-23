@@ -20,6 +20,7 @@ import UniformTypeIdentifiers
     let web: WKWebView
     @Published var title = ""
     @Published var url: URL?
+    @Published var loading = false
     /// Which plain cookie store the tab was made with (BrowserGitHub.swift); a tab is only reused for the same one.
     var storeKey = ""
     private var watch: Set<AnyCancellable> = []
@@ -29,6 +30,7 @@ import UniformTypeIdentifiers
         self.account = account
         web.publisher(for: \.title).sink { [weak self] t in self?.title = t ?? "" }.store(in: &watch)
         web.publisher(for: \.url).sink { [weak self] u in self?.url = u }.store(in: &watch)
+        web.publisher(for: \.isLoading).sink { [weak self] l in self?.loading = l }.store(in: &watch)
     }
 
     var label: String { title.isEmpty ? (url?.host ?? L("New tab", "Neuer Tab")) : title }
@@ -380,6 +382,7 @@ struct AppBrowserView: View {
                 Text(note).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8).padding(.bottom, 4)
             }
+            BrowserStatusRows(web: browser.tab?.web)
             Divider()
             HStack(spacing: 0) {
                 if let t = browser.tab {
@@ -476,6 +479,7 @@ struct BrowserToolbar: View {
                 .accessibilityLabel(L("Forward", "Vor"))
             Button { tab.web.reload() } label: { Image(systemName: "arrow.clockwise") }.help(L("Reload", "Neu laden"))
                 .accessibilityLabel(L("Reload", "Neu laden"))
+            if tab.loading { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             TextField(L("Address or search", "Adresse oder Suche"), text: $address)
                 .textFieldStyle(.roundedBorder).focused($typing)
                 .onSubmit { typing = false; browser.go(address) }
