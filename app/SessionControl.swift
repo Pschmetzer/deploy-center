@@ -1565,7 +1565,7 @@ final class SessionControlStore: ObservableObject {
     /// True when `control send` took it; the message sheet keeps the text as a draft otherwise.
     @discardableResult
     func send(_ s: ControlSession, text: String, reread: Bool = true) async -> Bool {
-        let ok = await act(["control", "send", s.session, text], done: SessionControlText.sentDone(s), reread: reread)
+        let ok = await act(["control", "send", s.session, text], done: SessionControlText.sentDone(live.first { $0.session == s.session } ?? s), reread: reread)
         if ok { lastSent[s.session] = (text, Date()); sentTools[s.session] = s.tools ?? 0 }
         return ok
     }
@@ -2195,7 +2195,7 @@ struct SessionControlView: View {
                         drafts = SessionControlText.keepDraft("", for: s.session, in: drafts)
                         // A refused message (too long, no inbox) comes back as the draft, so the text is not lost.
                         if !t.isEmpty { Task { if !(await store.send(s, text: t)) { drafts = SessionControlText.restoreDraft(t, for: s.session, in: drafts) } } }
-                    }.keyboardShortcut(.return, modifiers: .command).help(L("Send (⌘↩)", "Senden (⌘↩)")).disabled(!SessionControlText.canSend(text))
+                    }.keyboardShortcut(.return, modifiers: .command).help(waiting ? L("Queue (⌘↩)", "Vormerken (⌘↩)") : L("Send (⌘↩)", "Senden (⌘↩)")).disabled(!SessionControlText.canSend(text))
                 }
             }.padding(16).frame(width: 420)
             .task {
