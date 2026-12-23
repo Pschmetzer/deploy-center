@@ -57,6 +57,13 @@ printf '%s' '[{"platform":"railway","name":"api","lastState":"CRASHED","phase":"
 bash integrations/badge/badge.sh "$tmp/badges" "$tmp/list.json" >/dev/null 2>&1
 has "badge: CRASHED is a failed build" "$(cat "$tmp"/badges/*.svg 2>/dev/null)" "build failed"
 
+# badge: a state that could not be read is a grey "unknown", not "up to date" and not "never deployed".
+printf '%s' '[{"name":"nohead","deployable":true,"headSha":null,"headAt":null,"headError":"HTTP 401","liveAt":1765600000,"changed":false},{"name":"nolive","deployable":true,"fetchError":"HTTP 500","changed":false},{"name":"image","deployable":true,"noRepo":"no git repo","headSha":null,"headAt":null,"liveAt":1765600000,"changed":false}]' > "$tmp/list.json"
+DEPLOYS_LANG=en bash integrations/badge/badge.sh "$tmp/unk" "$tmp/list.json" >/dev/null 2>&1
+expect "badge: no branch head is unknown and grey" "$(jq -r '[.message, .color] | join(" | ")' "$tmp/unk/nohead.json")" "2025-12-13 · unknown | 6e6e6e"
+expect "badge: an unreadable live deploy is not 'not yet'" "$(jq -r .message "$tmp/unk/nolive.json")" "unknown"
+expect "badge: a project without a repo stays up to date" "$(jq -r .color "$tmp/unk/image.json")" "2e7d32"
+
 # approve-deploy.yml: both platforms of a name approved is fine; one of two is refused.
 both() { jq -nr --argjson req "$1" --argjson list "$2" "$(sed -n "/both=\"\$(echo \"\$list\" | jq -r --argjson req \"\$req\" '/,/' --argjson list/p" integrations/digest/examples/approve-deploy.yml | sed "1s/.*jq -r --argjson req \"\$req\" '//; \$s/' --argjson list.*//")"; }
 l='[{"name":"web","platform":"vercel"},{"name":"web","platform":"render"}]'
