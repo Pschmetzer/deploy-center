@@ -153,6 +153,8 @@ struct SpeechTranscript: View {
             // ⌫ goes to the editor's key monitor, which would take it for the selected clip.
             .focused($inList)
             .onChange(of: inList) { p.deleteKey = inList ? { cut(SpeechText.sentences(SpeechText.timelineWords(p.shownSubtitles))) } : nil }
+            // A click on a clip does not take the keyboard from the list, but ⌫ means the clip then.
+            .onChange(of: p.picked) { inList = false }
             .onDisappear { p.deleteKey = nil }
             Button(L("Cut the selected out of the video", "Ausgewählte aus dem Video schneiden")) { cut(sentences) }
                 .disabled(!p.ready || !sentences.contains { selected.contains($0.id) && $0.cuttable })

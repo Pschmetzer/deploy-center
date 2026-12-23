@@ -1,0 +1,1 @@
+- Video editor: after a click on a clip, ⌫ removes the clip and no longer the sentence chosen in the transcript.
