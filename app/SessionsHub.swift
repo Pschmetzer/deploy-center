@@ -508,7 +508,7 @@ struct SessionsHubView: View {
                     if HubText.readAgain(last: listRead, working: hub.local.contains { $0.status == .working }, factor: factor, now: Date()) {
                         listRead = Date()
                         await hub.refreshLocal()
-                        if case .session? = pick { await hub.refreshReporting() }
+                        if case .session(_)? = pick { await hub.refreshReporting() }
                     }
                     // On its own task: it may take two minutes, and the local list goes on.
                     if Date().timeIntervalSince(cloudRead) >= Double(120 * factor) {
