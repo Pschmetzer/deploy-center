@@ -27,6 +27,13 @@ INSIGHTS_JQ='
   def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
   def started: (.result == "live") or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
   def kind: if started then "deploy" else (.result // "other" | clean) end;
+  # The starts from a terminal (result other) that no later line of that project on that host says the end of. Platform
+  # "cli" is the upkeep of Deploy Center itself (disk, repos), never a deploy.
+  def open_starts:
+    def host: .platform // "" | tostring | ascii_downcase;
+    . as $l | [ $l[] | select(.result == "other" and started and host != "cli") | . as $s | ($s | host) as $h
+      | select(any($l[]; (.result | IN("live", "forced", "failed", "cancelled", "rollback")) and .name == $s.name
+          and .t >= $s.t and .t <= $s.t + 7200 and (host as $o | ($o | startswith($h)) or ($h | startswith($o)))) | not) ];
   def lines($now; $days): ($now - $days * 86400) as $since
     | [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts}
         | select(.t != null and .t >= $since and .t <= $now) ];

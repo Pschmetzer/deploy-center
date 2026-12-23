@@ -26,6 +26,10 @@ func suite_wrapped() {
     let md = Wrapped.markdown(w, mask: { $0.uppercased() })
     expect("wrapped: markdown heading", md.hasPrefix("## " + L("2026 in deploys", "2026 in Deploys")), true)
     expect("wrapped: names through the mask", md.contains("SHOP (3)") && !md.contains("shop"), true)
+    let term = [JournalEntry(at: iso.date(from: "2026-04-01T08:00:00Z")!, platform: "vercel", name: "shop", result: "other", seconds: nil, detail: "Started from the terminal"),
+                JournalEntry(at: iso.date(from: "2026-04-01T09:00:00Z")!, platform: "cli", name: "disk", result: "live", seconds: nil, detail: "Freed 2 GB")]
+    let t = Wrapped.compute(term, year: 2026, calendar: cal)
+    expect("wrapped: a terminal start counts, upkeep does not", "\(t.live) \(t.started) \(t.projects)", "0 1 1")
     expect("wrapped: an empty year", Wrapped.markdown(Wrapped.compute(entries, year: 2024, calendar: cal)),
            L("No deploy went live in 2024.", "2024 ging kein Deploy live."))
 }

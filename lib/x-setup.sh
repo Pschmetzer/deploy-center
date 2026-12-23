@@ -46,9 +46,10 @@ setup_steps() {
   # 5. a first deploy by hand
   jf="$(journal_file)"
   # one jq, no pipe: grep -q would end jq with SIGPIPE, and pipefail made it "nothing went live"
-  if [ -s "$jf" ] && jq -Rne 'any(inputs | fromjson? | objects; .result == "live" or .result == "forced")' "$jf" >/dev/null 2>&1; then
-    setup_row first-deploy "done" "A deploy by hand" "the journal has deploys that went live"
-  else setup_row first-deploy todo "A deploy by hand" "nothing went live from here yet: see what waits, then deploy it" "deploys deploy-changed   (shows the list; add --yes to start it)"; fi
+  if [ -s "$jf" ] && jq -Rne 'any(inputs | fromjson? | objects; .platform != "cli" and (.result == "live" or .result == "forced"
+      or (.result == "other" and (.detail // "" | tostring | startswith("Started")))))' "$jf" >/dev/null 2>&1; then
+    setup_row first-deploy "done" "A deploy by hand" "the journal has deploys from here"
+  else setup_row first-deploy todo "A deploy by hand" "nothing was deployed from here yet: see what waits, then deploy it" "deploys deploy-changed   (shows the list; add --yes to start it)"; fi
   # 6. a deploy window (yours to choose)
   if [ -s "$CONFIG_DIR/window.json" ]; then setup_row window "done" "A deploy window" "window.json says when deploys are closed"
   else setup_row window optional "A deploy window" "up to you: close deploys at times nobody watches (Friday afternoon, the night)" "deploys freeze add fri 15:00"; fi
