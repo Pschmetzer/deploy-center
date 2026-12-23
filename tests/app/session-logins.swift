@@ -35,7 +35,8 @@ func suite_session_logins() {
     // The automatic sign-in: what is ticked at first, one login a host, the log, the script.
     let shop = SavedLogin(host: "shop.example.com", user: "a"), shop2 = SavedLogin(host: "shop.example.com", user: "b")
     let all = [shop, shop2] + ["my-bank.example.com", "mail.example.com", "www.paypal.com", "github.com"].map { SavedLogin(host: $0, user: "a") }
-    expect("automatic: bank, mail, payment and closed hosts are not ticked", AutoLogins.preselection(all), [shop])
+    expect("automatic: bank, mail, payment and closed hosts are not ticked", AutoLogins.preselection(all, own: Set(all.map(\.host))), [shop])
+    expect("automatic: a site that is not one of the own apps is not ticked", AutoLogins.preselection(all, own: ["other.example.com"]), [])
     expect("automatic: a closed host cannot be chosen", AutoLogins.possible(all).contains { $0.host == "github.com" }, false)
     expect("automatic: one login a host", AutoLogins.toggled(shop2, true, in: [shop]), [shop2])
     expect("automatic: unticked", AutoLogins.toggled(shop, false, in: [shop]), [])

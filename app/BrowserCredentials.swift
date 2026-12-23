@@ -138,11 +138,22 @@ protocol LoginStore {
     func setAutomatic(_ logins: [SavedLogin], reason: String) async -> String?
     /// The password without asking; nil unless the login is automatic.
     func automaticPassword(for login: SavedLogin) -> String?
+    /// Logins saved before the index existed: list() cannot see them until reindex().
+    var needsReindex: Bool { get }
+    /// Touch ID once, then every saved login is in list(). False when the person cancels.
+    func reindex(reason: String) async -> Bool
+}
+
+extension LoginStore {
+    var needsReindex: Bool { false }
+    func reindex(reason: String) async -> Bool { true }
 }
 
 struct KeychainLogins: LoginStore {
     private static let label = "Deploy Center browser login"
     private static let automaticLabel = "Deploy Center automatic login"
+    private static let indexLabel = "Deploy Center login index"
+    private static let indexedKey = "loginsIndexed"
 
     private func base(_ host: String, _ user: String? = nil) -> [String: Any] {
         var q: [String: Any] = [kSecClass as String: kSecClassInternetPassword, kSecAttrServer as String: host,
@@ -152,7 +163,56 @@ struct KeychainLogins: LoginStore {
     }
 
     /// Hosts and user names only. This never returns a password and never asks for Touch ID.
-    func list() -> [SavedLogin] { list(Self.label) }
+    /// The protected keychain hides an item with a Touch ID lock altogether, host and user name too, so each has an index item without
+    /// the lock and without a password. The first query finds the unlocked items of the login keychain.
+    func list() -> [SavedLogin] {
+        Array(Set(list(Self.label) + list(Self.indexLabel))).sorted { ($0.host, $0.user) < ($1.host, $1.user) }
+    }
+
+    private func indexBase(_ host: String, _ user: String) -> [String: Any] {
+        var q = base(host, user)
+        q[kSecAttrLabel as String] = Self.indexLabel
+        q[kSecAttrPath as String] = "index"   // part of the item's identity, unlike the label
+        return q
+    }
+
+    private func index(_ host: String, _ user: String) {
+        var add = indexBase(host, user)
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        add[kSecUseDataProtectionKeychain as String] = true
+        SecItemAdd(add as CFDictionary, nil)   // there already, or no protected keychain (then list() sees the item itself)
+    }
+
+    private func protectedItems(_ ctx: LAContext) -> (status: OSStatus, logins: [SavedLogin]) {
+        let q: [String: Any] = [kSecClass as String: kSecClassInternetPassword, kSecAttrLabel as String: Self.label,
+                                kSecReturnAttributes as String: true, kSecMatchLimit as String: kSecMatchLimitAll,
+                                kSecUseDataProtectionKeychain as String: true, kSecUseAuthenticationContext as String: ctx]
+        var out: CFTypeRef?
+        let s = SecItemCopyMatching(q as CFDictionary, &out)
+        return (s, (out as? [[String: Any]] ?? []).compactMap(Self.login))
+    }
+
+    private static func login(_ i: [String: Any]) -> SavedLogin? {
+        guard let h = i[kSecAttrServer as String] as? String, let u = i[kSecAttrAccount as String] as? String else { return nil }
+        return SavedLogin(host: h, user: u)
+    }
+
+    var needsReindex: Bool {
+        guard !UserDefaults.standard.bool(forKey: Self.indexedKey) else { return false }
+        let ctx = LAContext()
+        ctx.interactionNotAllowed = true
+        return protectedItems(ctx).status == errSecInteractionNotAllowed
+    }
+
+    func reindex(reason: String) async -> Bool {
+        let ctx = LAContext()
+        guard (try? await ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) == true else { return false }
+        let found = protectedItems(ctx)
+        guard found.status == errSecSuccess else { return false }
+        found.logins.forEach { index($0.host, $0.user) }
+        UserDefaults.standard.set(true, forKey: Self.indexedKey)
+        return true
+    }
 
     private func list(_ label: String) -> [SavedLogin] {
         var q: [String: Any] = [kSecClass as String: kSecClassInternetPassword, kSecAttrLabel as String: label,
@@ -163,10 +223,7 @@ struct KeychainLogins: LoginStore {
             q[kSecUseDataProtectionKeychain as String] = dataProtection
             var out: CFTypeRef?
             guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let items = out as? [[String: Any]] else { continue }
-            found += items.compactMap { i in
-                guard let h = i[kSecAttrServer as String] as? String, let u = i[kSecAttrAccount as String] as? String else { return nil }
-                return SavedLogin(host: h, user: u)
-            }
+            found += items.compactMap(Self.login)
         }
         return Array(Set(found)).sorted { ($0.host, $0.user) < ($1.host, $1.user) }
     }
@@ -176,7 +233,7 @@ struct KeychainLogins: LoginStore {
         guard let data = password.data(using: .utf8), !user.isEmpty, !host.isEmpty else { return L("Host, user and password are needed.", "Host, Benutzer und Passwort sind nötig.") }
         update(automaticBase(host, user), data)   // a changed password counts for the automatic sign-in too
         // Replace in place: a failed add must never cost the password that is already stored.
-        if update(base(host, user), data) { return nil }
+        if update(base(host, user), data) { index(host, user); return nil }
         var add = base(host, user)
         add[kSecValueData as String] = data
         var err: Unmanaged<CFError>?
@@ -185,7 +242,7 @@ struct KeychainLogins: LoginStore {
             protected[kSecAttrAccessControl as String] = access
             protected[kSecUseDataProtectionKeychain as String] = true
             let s = SecItemAdd(protected as CFDictionary, nil)
-            if s == errSecSuccess { return nil }
+            if s == errSecSuccess { index(host, user); return nil }
             if s != errSecMissingEntitlement { return L("The keychain refused (\(s)).", "Der Schlüsselbund hat abgelehnt (\(s)).") }
         }
         // An app without the keychain-access-groups entitlement cannot use the protected keychain: the item goes into the
@@ -227,7 +284,7 @@ struct KeychainLogins: LoginStore {
     }
 
     func remove(_ login: SavedLogin) {
-        delete(base(login.host, login.user)); delete(automaticBase(login.host, login.user))
+        delete(base(login.host, login.user)); delete(automaticBase(login.host, login.user)); delete(indexBase(login.host, login.user))
     }
 
     private func delete(_ query: [String: Any]) {
