@@ -47,6 +47,7 @@ struct RemoteView: View {
                 NavigationLink(L("All commands", "Alle Befehle")) { RemoteCommandsView() }
                 NavigationLink(L("Terminal", "Terminal")) { RemoteTerminalView() }
                 NavigationLink(L("Mac screen", "Mac-Bildschirm")) { RemoteScreenView() }
+                NavigationLink(L("Videos", "Videos")) { RemoteVideosView() }
             }
             if let e = box.problem { Section { Text(e).foregroundStyle(.red) } }
             Section(L("Sent", "Gesendet")) {

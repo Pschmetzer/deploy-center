@@ -34,6 +34,7 @@ enum RemoteCatalog {
         "shortcut.list": ("Shortcuts you may start", "Freigegebene Kurzbefehle"), "shortcut.run": ("Start a shared shortcut", "Einen freigegebenen Kurzbefehl starten"),
         "file.find": ("Find files in a shared folder", "Dateien in einem freigegebenen Ordner suchen"), "file.get": ("Fetch a small file (up to 12 KB)", "Eine kleine Datei holen (bis 12 KB)"),
         "file.put": ("Put a small new file on the Mac (up to 6 KB)", "Eine kleine neue Datei auf den Mac legen (bis 6 KB)"),
+        "video.export": ("Export a video (see Videos)", "Ein Video exportieren (siehe Videos)"),
         "session.stopall": ("Ask every session to stop", "Alle Sessions bitten zu stoppen"),
         "screenshot": ("Screenshot of the Mac", "Bildschirmfoto vom Mac"), "panic": ("Emergency: lock, stop all sessions, remote off", "Notfall: sperren, alle Sessions stoppen, Fernsteuerung aus"),
         "mac.lock": ("Lock the Mac", "Mac sperren"), "mac.sleep": ("Put the Mac to sleep", "Mac in den Ruhezustand"),

@@ -66,6 +66,7 @@ final class RemoteModel: ObservableObject {
                 writeAck(id, o)
                 if o["state"] as? String == "done", let v = Self.verb(of: text) {
                     if v.verb == "screen.open" { await RemoteScreen.shared.open(dev: v.dev) } else if v.verb == "screen.close" { await RemoteScreen.shared.stop("ended from the iPhone") }
+                    else if v.verb == "video.export", let cut = v.args["cut"] { VideoPhone.shared.export(cut) }
                 }
             }
             else { writeAck(id, ["id": id, "state": "failed", "reason": "no answer"]) }
@@ -75,10 +76,10 @@ final class RemoteModel: ObservableObject {
     }
 
     /// The verb and device named in an envelope that `deploys remote exec` has just accepted (its signature was checked there).
-    nonisolated static func verb(of envelope: String) -> (verb: String, dev: String)? {
+    nonisolated static func verb(of envelope: String) -> (verb: String, dev: String, args: [String: String])? {
         guard let e = try? JSONSerialization.jsonObject(with: Data(envelope.utf8)) as? [String: Any], let c = e["c"] as? String,
               let o = try? JSONSerialization.jsonObject(with: Data(c.utf8)) as? [String: Any], let v = o["verb"] as? String, let d = o["dev"] as? String else { return nil }
-        return (v, d)
+        return (v, d, o["args"] as? [String: String] ?? [:])
     }
 
     private func writeAck(_ id: String, _ o: [String: Any]) {
@@ -95,9 +96,12 @@ final class RemoteModel: ObservableObject {
     }
 
     /// The phone shows "Mac last seen" from this item; it also says which classes are on.
-    private func writeState() {
+    func writeState() {
+        guard on else { return }
         stateWritten = Date()
-        let o: [String: Any] = ["v": 1, "at": Int(Date().timeIntervalSince1970), "classes": classes, "wol": wol]
+        var o: [String: Any] = ["v": 1, "at": Int(Date().timeIntervalSince1970), "classes": classes, "wol": wol]
+        // Names of cuts only when the person lets the phone have files.
+        if classes["files"] == true { o["video"] = VideoPhone.shared.cuts }
         if let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys]) { PhoneLink.writeItem("remote.state", d, label: "Deploy Center: Mac state for the iPhone") }
     }
 
@@ -189,7 +193,7 @@ struct RemoteSettings: View {
         case "screen": return L("Share the screen (the iPhone watches this Mac)", "Bildschirm teilen (das iPhone sieht diesen Mac)")
         case "mac": return L("Apps, volume, brightness, Do Not Disturb, keep awake", "Apps, Lautstärke, Helligkeit, Nicht stören, Wach bleiben")
         case "power": return L("Lock, sleep, restart, shut down (the iPhone asks first)", "Sperren, Ruhezustand, Neustart, Ausschalten (das iPhone fragt vorher)")
-        case "files": return L("Find files, fetch them to the iPhone, send files to the Mac (only shared folders, small files)", "Dateien suchen, aufs iPhone holen, auf den Mac legen (nur freigegebene Ordner, kleine Dateien)")
+        case "files": return L("Find files, fetch them to the iPhone, send files to the Mac (only shared folders, small files); see and export your latest video cuts to iCloud Drive", "Dateien suchen, aufs iPhone holen, auf den Mac legen (nur freigegebene Ordner, kleine Dateien); deine letzten Videoschnitte sehen und nach iCloud Drive exportieren")
         case "panic": return L("Emergency button: lock, stop all sessions, remote control off", "Notfall-Knopf: sperren, alle Sessions stoppen, Fernsteuerung aus")
         case "control": return L("Control the screen from the iPhone (mouse, keys)", "Bildschirm vom iPhone steuern (Maus, Tasten)")
         default: return L("Live (deploy and roll back)", "Live (deployen und zurückrollen)")

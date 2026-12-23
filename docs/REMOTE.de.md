@@ -68,7 +68,7 @@ Jede ist am Mac ein- oder ausschaltbar (`deploys remote classes set <klasse> on|
 | `mac` | **aus** | `app.list`, `app.open|front|quit <App>`, `volume.set <0-100>`, `brightness.set <0-100>` (braucht `brew install brightness`), `dnd.set on|off` (startet die Kurzbefehle „Deploy Center DND on“ / „Deploy Center DND off“, die du anlegst), `awake.set on|off` (caffeinate, höchstens 8 Stunden), `awake.status`. Jedes wird zu `deploys mac …`, ein fester Befehl; der App-Name ist ein Argument (Buchstaben, Ziffern, Leerzeichen, `. _ + & -`). |
 | `power` | **aus** | `mac.lock` (Display aus; sperrt sofort, wenn macOS das Passwort sofort verlangt), `mac.sleep`, `mac.restart`, `mac.shutdown`. Das iPhone fragt „Das jetzt am Mac tun?“ und dann Face ID. Neustart und Ausschalten kann eine App aufhalten, die zum Sichern fragt. |
 | `mac` (mehr) | **aus** | `clip.get`, `clip.set <Text>` (2000 Zeichen), `sys.stats` (CPU, RAM, Swap, Platte, Akku, Top-Prozesse), `proc.kill <pid>` (nur eigene Prozesse, ab Id 100), `shortcut.list`, `shortcut.run <Kurzbefehl>` (nur Kurzbefehle auf deiner Liste: `deploys mac shortcuts add <Name>`). |
-| `files` | **aus** | `file.find <Name>`, `file.get <Ordner/Pfad>`, `file.put <Ordner/Pfad> <base64>` in den Ordnern, die du freigibst (`deploys mac folders add <Name> <Ordner>`; zuerst keiner). Kein `..`, kein Link aus dem Ordner, nie überschreiben. Der Kanal trägt Text: eine Datei bis 12 KB kommt aufs iPhone, bis 6 KB auf den Mac. Größere Dateien: ⏭, sie brauchen einen zweiten Transport. |
+| `files` | **aus** | `file.find <Name>`, `file.get <Ordner/Pfad>`, `file.put <Ordner/Pfad> <base64>` in den Ordnern, die du freigibst (`deploys mac folders add <Name> <Ordner>`; zuerst keiner). Kein `..`, kein Link aus dem Ordner, nie überschreiben. Der Kanal trägt Text: eine Datei bis 12 KB kommt aufs iPhone, bis 6 KB auf den Mac. Größere Dateien: ⏭, sie brauchen einen zweiten Transport. `video.export <Schnitt>`: exportiert einen der letzten Videoschnitte des Mac; siehe unten. |
 | `screen` (mehr) | **aus** | `screenshot`: ein kleines JPEG (bis 16 KB) vom Bildschirm; braucht Bildschirmaufnahme für Deploy Center. |
 | `panic` | **an** | `panic`: Display sperren, alle Claude-Sessions bitten zu stoppen, alle Klassen aus außer `read` und `panic`. Das iPhone fragt vorher, dann Face ID. Die Klassen schaltest du am Mac wieder ein. |
 
@@ -89,6 +89,16 @@ Der Beobachtermodus (`deploys readonly on`) gilt weiter: der Kindbefehl lehnt ab
 `dry-run` (`--dry-run` prüft und führt nichts aus und verbraucht kein `seq`). Die Ausgabe ist maskiert und bei 4000 Zeichen gekürzt.
 
 Das iPhone zeigt jeden Befehl als gesendet, angenommen, erledigt oder abgelehnt (mit Grund) und wann der Mac zuletzt gesehen wurde.
+
+## Videos vom Mac
+
+Einstellungen → Mac fernsteuern → **Videos** am iPhone zeigt die letzten Videoschnitte des Mac (bis zu zwölf, mit Ordnernamen)
+mit einem Knopf **Exportieren**. Das braucht die Klasse `files`; ist sie aus, nennt der Mac dem iPhone keine Namen. Der Befehl
+trägt eine Kennung, nie einen Pfad, und nur ein zuletzt geöffneter Schnitt lässt sich exportieren. Der Mac schreibt den zuletzt
+gesicherten Stand in der dort gewählten Qualität und legt das fertige Video in iCloud Drive in den Ordner `Deploy Center`, mit
+Datum im Namen; überschrieben wird nichts. **Dateien öffnen** am iPhone führt dorthin. Das Video geht in deine eigene iCloud und
+zählt zu deren Speicher; lösche es dort, wenn du fertig bist. Deploy Center muss am Mac offen und iCloud Drive eingeschaltet
+sein. macOS fragt am Mac eventuell einmal, ob Deploy Center iCloud Drive nutzen darf; bis du es erlaubst, schlägt der Export fehl.
 
 ## Siri, Mac aufwecken, Widgets, Watch
 

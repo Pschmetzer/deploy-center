@@ -37,6 +37,7 @@ public struct RemoteVerb: Equatable, Sendable {
         ("clip.get", .mac, []), ("clip.set", .mac, ["text"]), ("sys.stats", .mac, []), ("proc.kill", .mac, ["pid"]),
         ("shortcut.list", .mac, []), ("shortcut.run", .mac, ["shortcut"]),
         ("file.find", .files, ["query"]), ("file.get", .files, ["path"]), ("file.put", .files, ["path", "data"]),
+        ("video.export", .files, ["cut"]),
         ("screenshot", .screen, []), ("panic", .panic, []),
         ("mac.lock", .power, []), ("mac.sleep", .power, []), ("mac.restart", .power, []), ("mac.shutdown", .power, []),
     ] as [(String, RemoteClass, [String])]).map { RemoteVerb(name: $0.0, cls: $0.1, args: $0.2) }
@@ -103,6 +104,7 @@ public struct RemoteCommand: Equatable, Sendable {
         case "query", "shortcut": return matches(value, "^[A-Za-z0-9][A-Za-z0-9 ._-]{0,59}$")
         case "path": return matches(value, "^[A-Za-z0-9][A-Za-z0-9 ._-]{0,59}(/[A-Za-z0-9][A-Za-z0-9 ._-]{0,59}){0,8}$")
         case "data": return matches(value, "^[A-Za-z0-9+/=]{1,8000}$")
+        case "cut": return matches(value, "^[0-9a-f]{16}$")
         case "pid": return matches(value, "^[1-9][0-9]{2,6}$")
         case "level": return matches(value, "^(100|[1-9]?[0-9])$")
         case "name": return RemoteVerb.jobs.contains(value)

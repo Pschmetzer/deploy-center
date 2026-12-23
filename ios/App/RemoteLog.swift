@@ -66,6 +66,17 @@ struct RemoteLog: Codable, Equatable {
     }
 }
 
+/// The Mac's recent cuts and what became of an export asked for, from `remote.state` (class files switched on there).
+struct RemoteVideo: Decodable, Equatable, Identifiable {
+    let id: String, name: String
+    var state: String?, note: String?
+    /// nil when the Mac says nothing about videos: the class is off, or its Deploy Center is older.
+    static func list(_ item: Data?) -> [RemoteVideo]? {
+        struct State: Decodable { let video: [RemoteVideo]? }
+        return item.flatMap { try? JSONDecoder().decode(State.self, from: $0) }?.video
+    }
+}
+
 /// Wake-on-LAN: the Mac puts its card's address and its network's broadcast address into `remote.state`; the phone sends the magic packet
 /// (6 x 0xFF, then the address 16 times) as a UDP datagram to port 9 on the local network.
 enum RemoteWake {

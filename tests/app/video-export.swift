@@ -56,6 +56,24 @@ import AVFoundation
     expectSame("export: a range within the cut", r.span(1.5), 0...1.5)
     r.mark(5, start: true)
     expectSame("export: nothing left of it", r.span(4) == nil, true)
+    // From the iPhone
+    let phone = VideoPhone(), path = silent.url.path, id = VideoPhone.id(path), busy = ExportQueue.shared.busy
+    var told: [String] = []
+    ExportQueue.shared.busy = { false }
+    phone.recent = { [path] }; phone.changed = { told.append(phone.cuts[0]["state"] ?? "-") }
+    phone.drive = out("no-drive")
+    phone.export(id)
+    phone.drive = out("drive")
+    try? FileManager.default.createDirectory(at: phone.drive, withIntermediateDirectories: true)
+    await phone.export(id)?.value
+    phone.export("0123456789abcdef")
+    ExportQueue.shared.busy = busy
+    expectSame("phone export: without iCloud Drive it fails, then it runs and is done", Array(told.prefix(3)), ["failed", "running", "done"])
+    let landed = (try? FileManager.default.contentsOfDirectory(atPath: phone.drive.appendingPathComponent("Deploy Center").path)) ?? []
+    expectSame("phone export: the video is in the folder, under the name the phone is told", landed, [phone.cuts[0]["note"] ?? ""])
+    expectSame("phone export: the phone gets no path", phone.cuts[0].values.contains { $0.contains("/") }, false)
+    expectSame("phone export: an unknown id exports nothing", phone.states["0123456789abcdef"]?.state, .failed)
+
     silent.range.start = 0.5
     expectSame("export: a GIF of the range", await silent.writeGIF(to: out("r.gif")), ExportEnd.done)
     expectSame("export: half as long", count(out("r.gif")), 5)

@@ -170,17 +170,20 @@ printf 'aGk=' | cli mac fileput docs/new.txt >/dev/null; expect "fileput writes 
 has "fileput never overwrites" "$(printf 'aGk=' | cli mac fileput docs/a.txt 2>&1)" "exists already"
 expect "file.get through the channel" "$(mk id-000921 $((now+40)) file.get '{"path":"docs/a.txt"}' | run --dry-run | jq -c .argv)" '["mac","fileget","docs/a.txt"]'
 expect "file.put refuses a path with .." "$(mk id-000922 $((now+41)) file.put '{"path":"docs/../x","data":"aGk="}' | run | st)" "rejected:argument path has no valid value"
+expect "video.export through the channel" "$(mk id-000931 $((now+42)) video.export '{"cut":"0123456789abcdef"}' | run --dry-run | jq -c .argv)" '["remote","video","0123456789abcdef"]'
+expect "video.export takes an id, never a path" "$(mk id-000932 $((now+42)) video.export '{"cut":"/tmp/a.json"}' | run | st)" "rejected:argument cut has no valid value"
+has "a video export outside a command is refused" "$(cli remote video 0123456789abcdef 2>&1)" "from the iPhone"
 expect "files is off again" "$(cli remote classes set files off --json | jq -r .files)" "false"
 expect "no shortcut is allowed at first" "$(cli mac shortcut-list)" ""
 cli mac shortcuts add "Say Hi" >/dev/null
 has "a shortcut on the list runs" "$(DEPLOYS_MAC_DRY=1 cli mac shortcut-run "Say Hi")" "shortcuts run Say Hi"
 has "a shortcut off the list is refused" "$(cli mac shortcut-run Other 2>&1)" "not on the list"
-expect "clip.set reaches stdin of the Mac action" "$(mk id-000923 $((now+42)) clip.set '{"text":"x"}' | run --dry-run | jq -c .argv)" '["mac","clip","set"]'
-expect "proc.kill refuses a low pid" "$(mk id-000924 $((now+43)) proc.kill '{"pid":"1"}' | run | st)" "rejected:argument pid has no valid value"
+expect "clip.set reaches stdin of the Mac action" "$(mk id-000923 $((now+43)) clip.set '{"text":"x"}' | run --dry-run | jq -c .argv)" '["mac","clip","set"]'
+expect "proc.kill refuses a low pid" "$(mk id-000924 $((now+44)) proc.kill '{"pid":"1"}' | run | st)" "rejected:argument pid has no valid value"
 expect "screenshot is class screen" "$(cli remote verbs --json | jq -r '[.[] | select(.verb == "screenshot") | .class] | .[0]')" "screen"
-expect "panic needs no other class" "$(mk id-000925 $((now+44)) panic '{}' | run --dry-run | jq -c .argv)" '["mac","panic","--yes"]'
+expect "panic needs no other class" "$(mk id-000925 $((now+45)) panic '{}' | run --dry-run | jq -c .argv)" '["mac","panic","--yes"]'
 has "sys.stats has the fields" "$(cli mac stats | jq -r 'keys | join(",")')" "cpuPercent"
-expect "session.stopall is one fixed command" "$(mk id-000926 $((now+45)) session.stopall '{}' | run --dry-run | jq -c .argv)" '["mac","stopall"]'
+expect "session.stopall is one fixed command" "$(mk id-000926 $((now+46)) session.stopall '{}' | run --dry-run | jq -c .argv)" '["mac","stopall"]'
 expect "wolinfo is JSON" "$(DEPLOYS_MAC_DRY=1 cli mac wolinfo | jq -r .mac)" "aa:bb:cc:dd:ee:ff"
 cli remote classes set screen off >/dev/null
 cli remote classes set mac off >/dev/null; cli remote classes set power off >/dev/null

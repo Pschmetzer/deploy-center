@@ -63,6 +63,7 @@ rm_verb_info() {
     file.find) echo "files query" ;;
     file.get) echo "files path" ;;
     file.put) echo "files path,data" ;;
+    video.export) echo "files cut" ;;
     screenshot) echo "screen -" ;;
     panic) echo "panic -" ;;
     session.stopall) echo "session -" ;;
@@ -71,7 +72,7 @@ rm_verb_info() {
     *) return 1 ;;
   esac
 }
-RM_VERBS="status list changed prs speed.status freeze.status phone-feed jobs doctor perf.status failing sim.status local-sessions remote.journal diagnose why explain error-kind logs session.list session.show session.send session.stop session.stopall prs.run speed.on speed.off sim.test feed.refresh control.abort autofix.dismiss jobs.set shell.run screen.open screen.close deploy rollback app.list app.open app.front app.quit volume.set brightness.set dnd.set awake.set awake.status clip.get clip.set sys.stats proc.kill shortcut.list shortcut.run file.find file.get file.put screenshot panic mac.lock mac.sleep mac.restart mac.shutdown"
+RM_VERBS="status list changed prs speed.status freeze.status phone-feed jobs doctor perf.status failing sim.status local-sessions remote.journal diagnose why explain error-kind logs session.list session.show session.send session.stop session.stopall prs.run speed.on speed.off sim.test feed.refresh control.abort autofix.dismiss jobs.set shell.run screen.open screen.close deploy rollback app.list app.open app.front app.quit volume.set brightness.set dnd.set awake.set awake.status clip.get clip.set sys.stats proc.kill shortcut.list shortcut.run file.find file.get file.put video.export screenshot panic mac.lock mac.sleep mac.restart mac.shutdown"
 
 # rm_argv <verb> <args JSON>: the fixed argv (one word a line, after "deploys"); the text of a message is not in it (stdin).
 rm_argv() {
@@ -124,6 +125,7 @@ rm_argv() {
     file.find) printf '%s\n' mac find "$(jq -r '.query' <<<"$a")" ;;
     file.get) printf '%s\n' mac fileget "$(jq -r '.path' <<<"$a")" ;;
     file.put) printf '%s\n' mac fileput "$(jq -r '.path' <<<"$a")" ;;
+    video.export) printf '%s\n' remote video "$(jq -r '.cut' <<<"$a")" ;;
     screenshot) printf '%s\n' mac screenshot ;;
     panic) printf '%s\n' mac panic --yes ;;
     session.stopall) printf '%s\n' mac stopall ;;
@@ -146,6 +148,7 @@ rm_arg_ok() {
     query) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9\ ._-]{0,59}$ ]] ;;
     path) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9\ ._-]{0,59}(/[A-Za-z0-9][A-Za-z0-9\ ._-]{0,59}){0,8}$ ]] ;;
     data) [[ "$2" =~ ^[A-Za-z0-9+/=]+$ ]] && [ "${#2}" -le 8000 ] ;;
+    cut) [[ "$2" =~ ^[0-9a-f]{16}$ ]] ;;
     pid) [[ "$2" =~ ^[1-9][0-9]{2,6}$ ]] ;;
     shortcut) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9\ ._-]{0,59}$ ]] ;;
     level) [[ "$2" =~ ^(100|[1-9]?[0-9])$ ]] ;;
@@ -431,6 +434,13 @@ x_remote_screen() {
   esac
 }
 
+# `video.export` (class files): the export itself is the Mac app's, which reads the cut's id from the command it just had checked.
+x_remote_video() {
+  [ -n "${DEPLOYS_REMOTE_DEV:-}" ] || die "A video export is asked for from the iPhone (deploys remote exec)."
+  rm_arg_ok cut "$1" || die "That is not the id of a cut."
+  echo "Export requested; the video goes to iCloud Drive, folder Deploy Center."
+}
+
 x_remote_main() {
   local sub="${1:-}" usage="Usage: deploys remote verbs|exec [--dry-run]|fingerprint|pair <device> --name <n> --fingerprint <fp>|devices|unpair <device>|classes [set <class> on|off]|screen grant|revoke|status|journal [--last N] [--json]"
   [ "$#" = 0 ] || shift
@@ -466,6 +476,7 @@ x_remote_main() {
       echo "Paired $a ($name)." ;;
     devices) x_remote_devices ;;
     screen) x_remote_screen "$a" ;;
+    video) x_remote_video "$a" ;;
     unpair)
       rm_dev_ok "$a" && [ -f "$(rm_dev_file "$a")" ] || die "No such device: $a"
       rm -f "$(rm_dev_file "$a")" "$(rm_dir)/devices/$a.pem"; echo "Removed $a." ;;

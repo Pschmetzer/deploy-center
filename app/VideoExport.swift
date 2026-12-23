@@ -214,12 +214,12 @@ extension VideoProject {
         case .done:
             note = L("Exported: ", "Exportiert: ") + names
             exported = all
-            // Finder comes to the front only when the person is still here.
-            if NSApp.isActive { NSWorkspace.shared.activateFileViewerSelecting(all) }
-            else { Notify.remind(L("Export is ready", "Export ist fertig"), out.lastPathComponent, id: "video-export") }
+            // Finder comes to the front only when the person is still here; an export without a window was asked for elsewhere.
+            if window != nil, NSApp.isActive { NSWorkspace.shared.activateFileViewerSelecting(all) }
+            else if Bundle.main.bundleIdentifier != nil { Notify.remind(L("Export is ready", "Export ist fertig"), out.lastPathComponent, id: "video-export") }
         case .failed(let why):
             note = L("Export failed: ", "Export fehlgeschlagen: ") + why
-            if !NSApp.isActive { Notify.remind(L("Video export failed", "Video-Export fehlgeschlagen"), out.lastPathComponent, id: "video-export") }
+            if Bundle.main.bundleIdentifier != nil, window == nil || !NSApp.isActive { Notify.remind(L("Video export failed", "Video-Export fehlgeschlagen"), out.lastPathComponent, id: "video-export") }
         }
     }
 

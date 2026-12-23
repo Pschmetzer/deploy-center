@@ -334,6 +334,13 @@
     ]
   },
   {
+    "verb": "video.export",
+    "class": "files",
+    "args": [
+      "cut"
+    ]
+  },
+  {
     "verb": "screenshot",
     "class": "screen",
     "args": []
