@@ -20,11 +20,11 @@ RAILWAY_API="${RAILWAY_API:-https://backboard.railway.com/graphql/v2}"
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
 case "$RAILWAY_API" in https://*) ;; *) echo "Railway: RAILWAY_API must be an https:// address; it is not used" >&2; RAILWAY_API="https://refused.invalid" ;; esac
 
-_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
+_sl="${BASH_SOURCE[0]%/*}/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
 [ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # shellcheck source=../lib/http.sh
-declare -F curl_cfg_quote >/dev/null || { _ra_h="$(dirname "${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "$_ra_h" ] || . "$_ra_h"; unset _ra_h; }
+declare -F curl_cfg_quote >/dev/null || { _ra_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_ra_h" ] || . "$_ra_h"; unset _ra_h; }
 
 railway_key() {
   local k=""

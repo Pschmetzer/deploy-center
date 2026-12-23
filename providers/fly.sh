@@ -19,11 +19,11 @@ FLY_API="${FLY_API:-https://api.machines.dev/v1}"
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
 case "$FLY_API" in https://*) ;; *) echo "Fly.io: FLY_API must be an https:// address; it is not used" >&2; FLY_API="https://refused.invalid" ;; esac
 
-_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
+_sl="${BASH_SOURCE[0]%/*}/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
 [ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # shellcheck source=../lib/http.sh
-declare -F http_call >/dev/null || { _fly_h="$(dirname "${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "$_fly_h" ] || . "$_fly_h"; unset _fly_h; }
+declare -F http_call >/dev/null || { _fly_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_fly_h" ] || . "$_fly_h"; unset _fly_h; }
 
 fly_config_dir() { echo "${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"; }
 

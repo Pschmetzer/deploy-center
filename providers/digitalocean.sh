@@ -36,7 +36,7 @@ DIGITALOCEAN_DASHBOARD="https://cloud.digitalocean.com/apps"
 
 # What `deploys` defines (PRV-131). These stand in only when this file is sourced on its own
 # (the provider tests do that); under `deploys` its own die, mtime and start_lock are used.
-_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
+_sl="${BASH_SOURCE[0]%/*}/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
 [ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # GNU first: on Linux `stat -f` means the file system and "succeeds" with the wrong answer.
@@ -368,7 +368,7 @@ digitalocean_off_one() {
 # digitalocean_on <app>: the deploy_on_push flags from the saved spec put back on the current
 # spec. Only the flags: other changes made since `off` (env, sizes, domains) are kept.
 # shellcheck source=../lib/onmany.sh
-declare -F on_many >/dev/null || [ ! -f "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh" ] || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
+declare -F on_many >/dev/null || [ ! -f "${BASH_SOURCE[0]%/*}/../lib/onmany.sh" ] || . "${BASH_SOURCE[0]%/*}/../lib/onmany.sh"
 digitalocean_on() { on_many digitalocean "DigitalOcean" digitalocean_on_one "$(for f in "$(digitalocean_specs_dir)"/*.json; do [ ! -e "$f" ] || basename "$f" .json; done)" "$@"; }
 digitalocean_on_one() {
   local app="$1" id info spec back new

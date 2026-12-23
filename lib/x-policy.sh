@@ -397,9 +397,10 @@ if [ -n "${TEAM_VALIDATE:-}" ]; then
   _m='def common($at):'; _n='  (select(has("version") and .version != 1)'
   case "$TEAM_VALIDATE" in *"$_m"*"$_n"*|*"$_n"*"$_m"*) ;; *) TEAM_VALIDATE='"the policy keys cannot be checked: lib/x-policy.sh no longer matches lib/team.sh"' ;; esac
   # Cut and join: bash 3.2 keeps the quotes of a quoted ${v/a/b} replacement as text.
-  TEAM_VALIDATE="${TEAM_VALIDATE%%"$_m"*}$POLICY_VALIDATE_DEFS$_m$POLICY_VALIDATE_COMMON${TEAM_VALIDATE#*"$_m"}"
-  TEAM_VALIDATE="${TEAM_VALIDATE%%"$_n"*}$POLICY_VALIDATE_TOP$_n${TEAM_VALIDATE#*"$_n"}"
-  unset _m _n
+  # The rest by length, not with ${v#*"$_m"}: that takes 100 ms on a text of this size (lib/x-identity.sh).
+  _p="${TEAM_VALIDATE%%"$_m"*}"; TEAM_VALIDATE="$_p$POLICY_VALIDATE_DEFS$_m$POLICY_VALIDATE_COMMON${TEAM_VALIDATE:$((${#_p} + ${#_m}))}"
+  _p="${TEAM_VALIDATE%%"$_n"*}"; TEAM_VALIDATE="$_p$POLICY_VALIDATE_TOP$_n${TEAM_VALIDATE:$((${#_p} + ${#_n}))}"
+  unset _m _n _p
 fi
 
 # team doctor, per repo with a file (lib/team.sh): where the file is read from, its protection and CODEOWNERS.

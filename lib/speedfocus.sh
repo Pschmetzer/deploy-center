@@ -25,7 +25,7 @@
 
 # The session helpers (lsess_snapshot, lsess_end, lsess_start, lsess_same_start).
 # shellcheck source=lib/localsessions.sh
-declare -F lsess_end >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/localsessions.sh"
+declare -F lsess_end >/dev/null || . "${BASH_SOURCE[0]%/*}/localsessions.sh"
 
 speed_fsay() { echo "speed focus: $*"; declare -F speed_jlog >/dev/null && speed_jlog focus "$*"; return 0; }
 speed_conf_raw() { { cat "$(speed_file)" 2>/dev/null || echo '{}'; } | jq -c 'if type == "object" then . else {} end' 2>/dev/null || echo '{}'; }

@@ -23,10 +23,11 @@ printf '#!/bin/sh\necho "curl $*" >> "%s/called"\necho "curl: (7) no network in 
 chmod +x "$tmp/bin"/*
 
 # Commands that follow, watch or wait until stopped: they would only time out here.
-SKIP=" control watch "
+# whatsnew prints the change log, which quotes old shell errors.
+SKIP=" control watch journal-tail whatsnew "
 
 names="$( { grep -E '^  "[a-z]' deploys | sed 's/).*//' | grep -oE '"[a-z][a-z-]*[ "*]' | sed 's/^"//; s/.$//'
-  sed -n 's/^# x-command: \([a-z][a-z-]*\).*/\1/p' lib/x-*.sh; } | sort -u)"
+  sed -n 's/^# x-command: \([a-z][a-z-]*\).*/\1/p' lib/x-*.sh; } | grep .. | sort -u)"
 n="$(wc -w <<<"$names" | tr -d ' ')"
 [ "$n" -ge 100 ] && ok "found $n commands" || fail "the command list" "only $n found"
 

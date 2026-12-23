@@ -17,7 +17,7 @@ TEAM_OVERRIDES="$CONFIG_DIR/overrides.json"
 TEAM_JOURNAL="$CONFIG_DIR/team-journal.jsonl"
 # The stricter rules (blockOnCriticalAlerts, requireStaging, maxDeploysPerDay …): lib/teampolicy.sh.
 # shellcheck source=lib/teampolicy.sh
-. "$(dirname "${BASH_SOURCE[0]}")/teampolicy.sh"
+. "${BASH_SOURCE[0]%/*}/teampolicy.sh"
 
 # Reads one repo's shared file into the cache. Runs under xargs, so it uses nothing but its
 # arguments: <owner/repo> <cache dir> <ttl seconds> [cache-only].
@@ -510,7 +510,7 @@ team_journal() {  # team_journal <json object>
 # add a label with someone else's name, and that does not count).
 # Who approved a commit (team_can_write, team_label_fresh, team_approvals): lib/team-approvals.sh.
 # shellcheck source=lib/team-approvals.sh
-. "$(dirname "${BASH_SOURCE[0]}")/team-approvals.sh" || . "$(dirname "${BASH_SOURCE[0]}")/team-approvals.sh" || . "$(dirname "${BASH_SOURCE[0]}")/team-approvals.sh"
+. "${BASH_SOURCE[0]%/*}/team-approvals.sh" || . "${BASH_SOURCE[0]%/*}/team-approvals.sh" || . "${BASH_SOURCE[0]%/*}/team-approvals.sh"
 
 # Whether <project> may go live, and with which commit. Prints the commit to deploy (pinned, so
 # what was approved is what goes live), or nothing when no approval is needed; stops with what

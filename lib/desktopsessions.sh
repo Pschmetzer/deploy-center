@@ -34,7 +34,7 @@
 DSESS_CONF="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/desktop-sessions.json"
 # close ends processes the way local-sessions stop does (lsess_end).
 # shellcheck source=lib/localsessions.sh
-declare -F lsess_end >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/localsessions.sh"
+declare -F lsess_end >/dev/null || . "${BASH_SOURCE[0]%/*}/localsessions.sh"
 
 dsess_now() { if [ -n "${DEPLOYS_DESKTOP_SESSIONS_NOW:-}" ]; then echo "$DEPLOYS_DESKTOP_SESSIONS_NOW"; else date +%s; fi; }
 dsess_base() { echo "${DEPLOYS_DESKTOP_SESSIONS_BASE:-$HOME/Library/Application Support/Claude/claude-code-sessions}"; }
@@ -825,7 +825,7 @@ desktopsessions_main() {
 
 # The cloud sessions part (deploys desktop-sessions cloud) lives in lib/dsesscloud.sh (line ceiling).
 # shellcheck source=lib/dsesscloud.sh
-. "$(dirname "${BASH_SOURCE[0]}")/dsesscloud.sh"
+. "${BASH_SOURCE[0]%/*}/dsesscloud.sh"
 
 # Run on its own: `bash lib/desktopsessions.sh --json`.
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then desktopsessions_main "$@"; exit $?; fi

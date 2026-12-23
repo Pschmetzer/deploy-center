@@ -23,11 +23,11 @@ FIREBASE_API="${FIREBASE_API:-https://firebasehosting.googleapis.com/v1beta1}"
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
 case "$FIREBASE_API" in https://*) ;; *) echo "Firebase: FIREBASE_API must be an https:// address; it is not used" >&2; FIREBASE_API="https://refused.invalid" ;; esac
 
-_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
+_sl="${BASH_SOURCE[0]%/*}/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
 [ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # shellcheck source=../lib/http.sh
-declare -F http_call >/dev/null || { _fb_h="$(dirname "${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "$_fb_h" ] || . "$_fb_h"; unset _fb_h; }
+declare -F http_call >/dev/null || { _fb_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_fb_h" ] || . "$_fb_h"; unset _fb_h; }
 
 firebase_config_dir() { echo "${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"; }
 

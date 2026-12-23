@@ -11,12 +11,9 @@
 
 # more_rows: one tab-separated row per extra command: name, summary, usage (sorted by name).
 more_rows() {
-  local f t=$'\t'
-  for f in "$LIB_DIR"/x-*.sh; do
-    [ -f "$f" ] || continue
-    # The tab itself, not \t: the sed of macOS writes a "t" for it.
-    sed -n 's/^# x-command: *\([a-z][a-z0-9-]*\) *| *\([^|]*[^| ]\) *| *\(.*[^ ]\) *$/\1'"$t"'\2'"$t"'\3/p' "$f"
-  done | sort
+  local t=$'\t'
+  # One sed for all files: one each took most of a second. The tab itself, not \t: the sed of macOS writes a "t" for it.
+  { sed -n 's/^# x-command: *\([a-z][a-z0-9-]*\) *| *\([^|]*[^| ]\) *| *\(.*[^ ]\) *$/\1'"$t"'\2'"$t"'\3/p' "$LIB_DIR"/x-*.sh 2>/dev/null || true; } | sort
 }
 
 x_more_main() {
