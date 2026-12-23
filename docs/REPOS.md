@@ -15,7 +15,7 @@ German: [REPOS.de.md](REPOS.de.md)
 deploys repos status            # fetch, then what each checkout is and what a sync would do; nothing changes
 deploys repos sync --yes        # do it (without --yes: the same report as status)
 deploys repos status --only needs-hand   # show one state only (also --name <repo>: that checkout only)
-deploys repos unpushed          # local branches whose commits are on no remote and not merged
+deploys repos unpushed          # branches, stashes, detached checkouts on no remote and not merged
 deploys repos last --json       # the last result, without git or network (the app and the MCP server read it)
 deploys repos schedule on       # every 30 minutes and at login, at low priority (a LaunchAgent)
 deploys repos schedule off

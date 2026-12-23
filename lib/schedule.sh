@@ -155,6 +155,10 @@ sched_named_save() {  # sched_named_save <named JSON>: the unnamed daily stays a
   jq -n --argjson o "$old" --argjson n "$1" '$o + {named:$n} | if .named == {} then del(.named) else . end' | atomic_write "$f" || die "Could not write $f"
   [ "$(jq 'length' "$f")" != 0 ] || rm -f "$f"
 }
+sched_every_off() {
+  [ -f "$(sched_every_file)" ] || return 0
+  job_off "$EVERY_LABEL" >/dev/null; rm -f "$(sched_every_file)"; echo "The interval deploy is off; the daily one replaces it."
+}
 sched_named_on() {  # sched_named_on <name> <HH:MM> <weekdays: 1 or empty> [<deploy-changed options>…]
   local n="$1" at="$2" wkd="$3" entry; shift 3
   JOB_WEEKDAYS="$wkd" job_on "app.deploycenter.daily.$n" "@$at" "DeployCenter-daily-$n" deploy-changed --yes "$@"
@@ -215,11 +219,12 @@ schedule_main() {
       # A damaged schedule.json ends here, before any job changes, never rewritten as if it were empty.
       local named; named="$(sched_named)"
       # One automatic deploy at a time: a daily one (named or not) replaces the interval one.
-      if [ -f "$(sched_every_file)" ]; then job_off "$EVERY_LABEL" >/dev/null; rm -f "$(sched_every_file)"; echo "The interval deploy is off; the daily one replaces it."; fi
       # --name: one more daily deploy next to the others, with its own time and options.
-      if [ -n "$sname" ]; then sched_named_on "$sname" "$at" "$wkd" ${extra[@]+"${extra[@]}"}; return; fi
+      # The interval job goes only after the daily one is there (job_on ends the command when it fails): never neither.
+      if [ -n "$sname" ]; then sched_named_on "$sname" "$at" "$wkd" ${extra[@]+"${extra[@]}"}; sched_every_off; return; fi
       JOB_WEEKDAYS="$wkd" job_on "$DAILY_LABEL" "@$at" DeployCenter-daily deploy-changed --yes ${extra[@]+"${extra[@]}"}
       jq -n --arg at "$at" --argjson wd "$([ -n "$wkd" ] && echo true || echo false)" --argjson named "$named" --args '{daily:({at:$at, args:$ARGS.positional} + (if $wd then {weekdays:true} else {} end))} + (if $named == {} then {} else {named:$named} end)' -- ${extra[@]+"${extra[@]}"} | atomic_write "$sf" || die "Could not write $sf"
+      sched_every_off
       ! command -v launchctl >/dev/null 2>&1 || echo "deploy-changed --yes${extra[*]:+ ${extra[*]}} runs every $([ -n "$wkd" ] && echo "weekday (Monday to Friday)" || echo day) at $at (log: ~/Library/Logs/DeployCenter-daily.log)." ;;
     every) sched_every "${@:3}" ;;
     off)
@@ -259,6 +264,7 @@ schedule_main() {
       else
         jq -n --argjson old "$(sched_skip_load)" --arg w "$want" '{dates:(($old + ($w | split("\n") | map(select(. != "")))) | unique)}' | atomic_write "$(sched_skip_file)" || die "Could not write $(sched_skip_file)"
         echo "The daily deploy skips $(printf '%s' "$want" | paste -sd ',' - | sed 's/,/, /g')$([ -f "$sf" ] || echo ' once it is on (deploys schedule daily)'). Undo: deploys schedule skip <date> --undo"
+        [ ! -f "$(sched_every_file)" ] || echo "Note: the interval deploy (deploys schedule every) is on and does not skip any day; stop it with: deploys schedule every off"
       fi ;;
     skip-clear) rm -f "$(sched_skip_file)"; echo "No day is skipped." ;;
     ""|status)
