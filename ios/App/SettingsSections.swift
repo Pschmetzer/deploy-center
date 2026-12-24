@@ -547,7 +547,7 @@ extension SettingsView {
             // A managed phone asks its own IT first, not the project's issues (IDEEN-74 E405).
             if let it = ManagedConfig.current.supportLink {
                 external(L("Contact your IT …", "IT kontaktieren …"), it)
-            } else if ManagedConfig.current.feedbackDisabled != true, let u = store.reportURL {
+            } else if ManagedConfig.current.refusal(.feedback) == nil, let u = store.reportURL {
                 external(L("Report a problem …", "Fehler melden …"), u)
                 Text(L("Opens a prefilled form without project names or keys.", "Öffnet ein vorausgefülltes Formular ohne Projektnamen und Schlüssel."))    // IDEEN-74 ui 1186
                     .font(.footnote).foregroundStyle(.secondary)

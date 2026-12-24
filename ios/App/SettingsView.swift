@@ -298,6 +298,7 @@ struct SettingsView: View {
             let provider = switch k { case .vercel, .vercelTeam: "vercel"; case .render: "render"; case .github: "github" }
             return (provider, fields[k] ?? "")
         }, vercelTeam: fields[.vercelTeam] ?? "", managed: ManagedConfig.current)
+        if let why = changed.compactMap({ store.keyLock($0, fields[$0] ?? "") }).first { refused.append(why) }
         if !refused.isEmpty { return false }
         // Only what was changed: a key that could not be read (locked keychain) shows as an empty field,
         // and writing that field back would delete it.
