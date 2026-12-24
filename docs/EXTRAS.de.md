@@ -293,6 +293,53 @@ Die Läufe aus [`deploys agenda`](CLI.de.md) (täglicher Deploy, prepare, deploy
 und ein Lauf, den das Deploy-Fenster ablehnen würde, sagt es. [`deploys freeze import`](SAFE-DEPLOY.de.md) liest eine
 Kalenderdatei in die andere Richtung.
 
+## sentry: fertige Deploys
+
+```bash
+pbpaste | deploys sentry set-token                              # oder SENTRY_AUTH_TOKEN; Recht project:releases oder org:ci
+deploys sentry set my-project --org my-org --project web        # --environment staging, --url https://de.sentry.io
+deploys sentry report my-project [--yes]                        # der Live-Stand; ohne --yes nur, was gesendet würde
+deploys sentry list | off my-project | forget-token
+```
+
+Aus, bis ein Projekt eingerichtet ist. Für so ein Projekt meldet `deploys watch` (auch `deploy --wait`, `follow`) einen
+Production-Build, den es fertig werden sieht: ein [Release](https://docs.sentry.io/api/releases/) mit dem Namen des
+Live-Commits und dazu einen Deploy. Jeder Commit wird einmal gemeldet. Schlägt die Meldung fehl, wird das gesagt; am
+Deploy ändert sich nichts. Einen Deploy, dem niemand zusieht, meldet nichts von selbst: danach `deploys sentry report`.
+Im Beobachter-Modus wird nichts gesendet.
+
+## vitals: vor und nach einem Deploy
+
+```bash
+deploys vitals my-project --save          # vor dem Deploy (--runs 1..9, ab Werk 3: der Median zählt)
+deploys vitals my-project [--json]        # danach: mit dem Gemerkten vergleichen
+deploys vitals --before <url> --after <url>   # zwei Adressen gegeneinander
+```
+
+Braucht die [lighthouse](https://github.com/GoogleChrome/lighthouse)-CLI (`npm i -g lighthouse`) und Chrome. Verglichen
+werden Performance-Wert, LCP, FCP, Total Blocking Time und Layout-Verschiebung. Das sind Laborwerte, nicht die der
+Besucher; INP braucht einen Menschen, dafür steht die Blocking Time. Schlechter heißt: Wert -5, LCP oder FCP +10 % und
+200 ms, Blocking Time +10 % und 100 ms, Verschiebung +0,02. Exit 0 nichts schlechter, 1 schlechter, 3 nicht gemessen. Die
+Seite wird nur geladen; beim Host wird nichts gestartet oder geändert.
+
+## ticket-status: Linear und Jira
+
+```bash
+pbpaste | deploys ticket-status set-token linear            # oder LINEAR_API_KEY; jira: JIRA_API_TOKEN
+deploys ticket-status set my-project --linear --status Done [--auto]
+deploys ticket-status set my-project --jira https://acme.atlassian.net --email dev@acme.example --status Done
+deploys ticket-status my-project                            # Probelauf: welche Tickets sich ändern würden
+deploys ticket-status my-project --yes                      # ändern
+deploys ticket-status list | off my-project | forget-token linear
+```
+
+Aus, bis ein Projekt eingerichtet ist. Die Tickets sind die Schlüssel (`OPS-123`) in den Titeln und Commit-Texten der
+Pull Requests, die der neueste Deploy live genommen hat (aus dem Journal, vom Host bestätigt; die Commit-Texte brauchen
+`gh`). Mit `--auto` setzt sie `deploys watch` (auch `deploy --wait`, `follow`), sobald es einen Production-Build fertig
+werden sieht; sonst nur `--yes`. Ein Ticket, das für einen Commit gesetzt wurde, wird dafür nicht noch einmal gesetzt.
+Jira mit `--email` ist Jira Cloud (E-Mail und API-Token), ohne ein persönliches Zugriffstoken von Data Center. Ein Ticket,
+das sich nicht ändern lässt, wird genannt; am Deploy ändert sich nichts. Im Beobachter-Modus wird nichts geändert.
+
 ## Einen neuen hinzufügen
 
 `lib/x-<name>.sh` neben `deploys` legen. Die Datei definiert `x_<name>_main` (Bindestriche im Namen werden zu Unterstrichen)

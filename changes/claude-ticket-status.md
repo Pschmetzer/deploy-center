@@ -1,0 +1,1 @@
+- `deploys ticket-status`: Linear or Jira tickets of the pull requests that went live get a chosen status. Off until set up per project; without `--yes` a dry run.

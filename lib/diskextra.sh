@@ -5,10 +5,13 @@
 #   deploys disk clear sim-runtimes [--yes] [--json]   simulator runtimes that are not the newest of their platform
 #   deploys disk clear docker-volumes [--yes] [--json] docker volume prune -f: volumes no container uses (their data
 #                                                      is lost); never automatic
+#   deploys disk clear tm-snapshots [--yes] [--json]   local Time Machine snapshots (com.apple.TimeMachine.*) one by
+#                                                      one with tmutil deletelocalsnapshots <date>; the snapshots of
+#                                                      macOS updates and anything else stay
 #
 # Sourced by deploys; uses die, journal_add, DISK_DIR, disk_free_kb, disk_gb (lib/disk.sh).
 
-DISK_CLEAR_MORE="sim-runtimes docker-volumes"
+DISK_CLEAR_MORE="sim-runtimes docker-volumes tm-snapshots"
 
 # Whether Xcode, xcodebuild or swift build runs: then simulators, their runtimes and DerivedData are left alone.
 # Read whole before grep: under pipefail `ps | grep -q` fails with SIGPIPE when grep stops at an early match while ps
@@ -62,8 +65,16 @@ disk_sim_old_runtimes() {
     "\(.id)\t\(.kb)\t\(.p | split(".") | last) \(.v)"' 2>/dev/null || true
 }
 
+# Local Time Machine snapshot dates, one per line: only com.apple.TimeMachine.<date>.local (the date as tmutil takes it).
+# Update snapshots (com.apple.os.update-...) and everything else never match.
+disk_tm_snapshots() {
+  command -v tmutil >/dev/null 2>&1 || return 0
+  disk_limit 20 tmutil listlocalsnapshots / 2>/dev/null | sed -n 's/^com\.apple\.TimeMachine\.\([0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}-[0-9]\{6\}\)\.local$/\1/p' || true
+}
+
 disk_clear_more_what() {
   case "$1" in
+    tm-snapshots) echo "local Time Machine snapshots (tmutil deletelocalsnapshots <date>), one by one; Time Machine makes new ones, backups on the disk are not touched, and the snapshots of macOS updates stay. Their size is not known (macOS does not say), and deleting may need an administrator: then the command is shown, nothing is run with sudo" ;;
     sim-runtimes) echo "simulator runtimes that are not the newest of their platform (xcrun simctl runtime delete); Xcode downloads one again when you need it" ;;
     docker-volumes) echo "docker volume prune -f: anonymous Docker volumes that no container uses, with the data in them (databases too); this cannot be undone. Volumes of containers, also stopped ones, and named volumes stay (Docker 23 and later)" ;;
     *) if declare -F disk_junk_is >/dev/null && disk_junk_is "$1"; then disk_junk_what "$1"; elif declare -F disk_apps_what >/dev/null; then disk_apps_what "$1"; fi ;;
@@ -71,6 +82,7 @@ disk_clear_more_what() {
 }
 disk_clear_more_list() {
   case "$1" in
+    tm-snapshots) disk_tm_snapshots | while IFS= read -r v; do [ -n "$v" ] && printf '%s\t?\t%s\n' "$v" "$v"; done || true ;;
     sim-runtimes) disk_sim_old_runtimes ;;
     docker-volumes) disk_docker_up || return 0
       # What `volume prune -f` removes (Docker 23 and later): unused anonymous volumes, named ones stay. Each with its
@@ -89,6 +101,14 @@ disk_clear_more_list() {
 disk_clear_more_run() {
   local l rid rc=0
   case "$1" in
+    tm-snapshots)
+      # Only dates the list above names (a fixed shape), never sudo: without the right, the command is said and it fails.
+      l="$(disk_tm_snapshots)"
+      if [ -n "$l" ]; then while IFS= read -r rid; do
+        [ -n "$rid" ] || continue
+        if ! tmutil deletelocalsnapshots "$rid"; then echo "Could not delete the snapshot $rid: this may need an administrator (sudo tmutil deletelocalsnapshots $rid)." >&2; rc=1; fi
+      done <<<"$l"; fi
+      return "$rc" ;;
     sim-runtimes)
       if disk_xcode_busy; then echo "Xcode or xcodebuild runs: simulator runtimes left alone. Quit Xcode and try again." >&2; return 1; fi
       l="$(disk_sim_old_runtimes)"

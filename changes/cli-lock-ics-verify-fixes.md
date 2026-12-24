@@ -1,0 +1,3 @@
+- `deploys doctor --fix` no longer suggests removing the lock folder of a job that is still running (its process in `pid` is alive).
+- `deploys freeze ics`: a rule over midnight (for example 22:00 to 06:00) now ends on the next day, so calendars accept the event.
+- `deploys journal verify` also looks in `journal-archive-*.jsonl` before it says the end looks cut off, after the app moved the last line there.

@@ -308,7 +308,9 @@ freeze_ics() {
     def span($d; $from; $to; $tz):
       if ($from // "00:00") == "00:00" and ($to // "24:00") == "24:00" then ["DTSTART;VALUE=DATE:" + ($d | d8), "DTEND;VALUE=DATE:" + ($d | addday | d8)]
       else ["DTSTART" + zone($tz) + ":" + ($d | d8) + "T" + (($from // "00:00") | hm),
-            (if ($to // "24:00") == "24:00" then "DTEND" + zone($tz) + ":" + ($d | addday | d8) + "T000000" else "DTEND" + zone($tz) + ":" + ($d | d8) + "T" + ($to | hm) end)] end;
+            (if ($to // "24:00") == "24:00" then "DTEND" + zone($tz) + ":" + ($d | addday | d8) + "T000000"
+             elif $to < ($from // "00:00") then "DTEND" + zone($tz) + ":" + ($d | addday | d8) + "T" + ($to | hm)
+             else "DTEND" + zone($tz) + ":" + ($d | d8) + "T" + ($to | hm) end)] end;
     def byday: {"mon":"MO","tue":"TU","wed":"WE","thu":"TH","fri":"FR","sat":"SA","sun":"SU"};
     def first($days): [range(0; 7) as $i | ($today + "T00:00:00Z" | fromdateiso8601 + $i * 86400 | gmtime) | (strftime("%a") | ascii_downcase | .[0:3]) as $wd
       | select(($days | length) == 0 or ($days | index($wd))) | strftime("%Y-%m-%d")][0];

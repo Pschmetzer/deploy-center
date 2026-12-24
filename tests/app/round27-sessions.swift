@@ -25,7 +25,7 @@ import AppKit
     expect("27-1 one key per wait", SessionControlText.newlyLongWaiting([reminded("input")], seen: [], muted: []).keep, ["r:1000"])
     expect("27-1 a permission question is not a wait", SessionControlText.newlyLongWaiting([reminded("permission")], seen: [], muted: []).announce.count, 0)
     // The session-automation window lists what an action touches before it runs.
-    let flowJSON = Data(#"{"waiting":3,"sessions":[{"id":"a","title":"Fix shop","folder":"/w/shop","account":"x","idleMin":5,"prs":["#1 merged"],"suggest":"archive"},{"id":"b","title":"Docs","folder":"/w/docs","prs":[],"suggest":"nudge"},{"id":"c","title":"Open","folder":"/w/o","suggest":"open"}]}"#.utf8)
+    let flowJSON = Data(##"{"waiting":3,"sessions":[{"id":"a","title":"Fix shop","folder":"/w/shop","account":"x","idleMin":5,"prs":["#1 merged"],"suggest":"archive"},{"id":"b","title":"Docs","folder":"/w/docs","prs":[],"suggest":"nudge"},{"id":"c","title":"Open","folder":"/w/o","suggest":"open"}]}"##.utf8)
     let flowRows = SessionFlowRules.rows(flowJSON)
     expect("session flow: archive lists only the done ones", SessionFlowRules.affected(flowRows, action: ["waiting-sessions", "--archive"]).map(\.id), ["a"])
     expect("session flow: nudge lists only the nudges", SessionFlowRules.affected(flowRows, action: ["waiting-sessions", "--nudge"]).map(\.id), ["b"])

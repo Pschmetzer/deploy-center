@@ -299,7 +299,7 @@ echo '{"cloudMax":' > "$DEPLOYS_CONFIG/dispatch.json"
 o="$("$D" dispatch set perSession 2 2>&1)"; case "$o" in *"could not be read"*) ok "set: damaged dispatch.json is told" ;; *) fail "set: damaged dispatch.json is told" "$o" ;; esac
 expect "set: and the file stays" "$(cat "$DEPLOYS_CONFIG/dispatch.json")" '{"cloudMax":'
 eval "$(sed -n '/^atomic_write() {/,/^}/p' "$D")"
-eval "$(sed -n '/^link_target() {/,/^}/p' "$D")"
+eval "$(sed -n '/^real_path() {/,/^}/p' "$D")"
 mkdir -p "$tmp/dot" "$tmp/cfg"; echo '{"old":1}' > "$tmp/dot/r.json"; ln -s "$tmp/dot/r.json" "$tmp/cfg/r.json"
 echo '{"new":2}' | atomic_write "$tmp/cfg/r.json"
 expect "atomic_write: a symlink stays a link, the target is replaced" "$([ -L "$tmp/cfg/r.json" ] && echo link) $(cat "$tmp/dot/r.json")" 'link {"new":2}'

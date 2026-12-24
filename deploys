@@ -46,6 +46,9 @@
 #   deploys status [--watch] [--interval 10] [--no-github]    what is building or failed (--no-github: no GitHub calls)
 #   deploys watch <p> [<id>] [--preview] [--timeout 30m] [--notify] [--then <cmd>]   follow a deploy until it is live or failed
 #     [--and <p2>]...                         several at once, each line starting with its project
+#   deploys sentry set <p> --org <o> --project <s> | off <p> | list | report <p> [--yes]   finished deploys told to Sentry (off by default)
+#   deploys vitals <p|url> [--save] [--json]  Lighthouse before and after a deploy: what got worse (--before/--after: two URLs)
+#   deploys ticket-status <p> [--yes]         Linear/Jira tickets of what went live get a status (set up first; dry run without --yes)
 #   deploys logs <project> [lines] [--id <d>] the end of the newest build log (or of deploy <d>), keys masked
 #   deploys logs <project> --errors           the part around the first error line of that log
 #     [--grep <text>]                       only the lines with that text (case does not count); exit 1: none
@@ -447,19 +450,19 @@ die() {
 dbg() { [ -z "${DEPLOYS_DEBUG:-}" ] || { printf 'debug: %s\n' "$*" | af_mask >&2 2>/dev/null || true; }; }
 die_usage() { local _dm="$*"; ! declare -F err_text >/dev/null || err_text _dm "$*"; echo "${ERED:-}Error:${EPLAIN:-} $_dm" >&2; ! declare -F die_json >/dev/null || DIE_CODE=usage die_json "$_dm"; exit 2; }
 # atomic_write <file>: stdin becomes the whole file or nothing (temp file, then mv), mode 600; a .json never an empty one.
-# A symlink (a config kept in a dotfiles repo) is followed: the target is replaced, the link stays; the temp file sits next to the target.
-link_target() {  # link_target <path>: the file a chain of symlinks ends at (at most 20 hops; bash 3.2, no readlink -f)
-  local f="$1" n=0 l
+# real_path <file>: a symlink (a dotfiles repo) followed to its target, so a replace writes the target and keeps the link.
+real_path() {
+  local f="$1" d n=0
   while [ -L "$f" ] && [ "$n" -lt 20 ]; do
-    l="$(readlink "$f")" || break
-    case "$l" in /*) f="$l" ;; *) f="$(dirname "$f")/$l" ;; esac
+    d="$(readlink "$f")" || break
+    case "$d" in /*) f="$d" ;; *) f="$(dirname "$f")/$d" ;; esac
     n=$((n + 1))
   done
   printf '%s' "$f"
 }
 atomic_write() {
-  local dst t; dst="$(link_target "$1")"; mkdir -p "$(dirname "$dst")" 2>/dev/null; t="$(mktemp "$dst.XXXXXX")" || return 1
-  if cat > "$t" && { [[ "$dst" != *.json ]] || [ -s "$t" ]; } && mv "$t" "$dst"; then return 0; fi
+  local f t; f="$(real_path "$1")"; mkdir -p "$(dirname "$f")" 2>/dev/null; t="$(mktemp "$f.XXXXXX")" || return 1
+  if cat > "$t" && { [[ "$f" != *.json ]] || [ -s "$t" ]; } && mv "$t" "$f"; then return 0; fi
   rm -f "$t"; return 1
 }
 # json_keep <file> [jq test]: asked before a file is rewritten. One that is there but cannot be read ends the command, so it
@@ -1812,6 +1815,21 @@ af_mask() {
     if ($tail ne "") { chomp; $_ .= $tail }'
 }
 
+# JSON on stdin with every object key that is a project or file name made neutral (k0, k1 ...), pretty-printed with the same
+# line count. The masker reads `"my-auth": {` as a secret named auth; only a key that is exactly token, secret, password or
+# apiKey keeps its name and so stays suspect. Used before a settings file is checked for keys (config import, settings export).
+mask_neutral_keys() {
+  local doc keys kept
+  doc="$(cat)"
+  # A key the masker would change by itself (a token used as a name) keeps its name and so stays a finding.
+  keys="$(jq -r '[.. | objects | keys_unsorted[]] | unique | .[] | select(test("\n") | not)' <<<"$doc")" || return 1
+  kept="$(printf '%s\n' "$keys" | while IFS= read -r k; do
+    [ -n "$k" ] || continue
+    [ "$(printf '%s\n' "$k" | AF_MASK_SCAN=1 af_mask 2>/dev/null)" = "$k" ] || printf '%s\n' "$k"
+  done | jq -Rsc 'split("\n") | map(select(length > 0))')" || return 1
+  jq --argjson keep "${kept:-[]}" 'def neutral: if type == "object" then . as $o | reduce (keys_unsorted | to_entries[]) as $e ({}; . + {(if ($e.value | ascii_downcase | IN("token","secret","password","apikey")) or ($keep | index($e.value)) then $e.value else "k\($e.key)" end): ($o[$e.value] | neutral)}) elif type == "array" then map(neutral) else . end; neutral' <<<"$doc"
+}
+
 # Open (or merged) autofix PRs of one project: gh REST only, branch claude/autofix-<project>-*.
 af_prs() {  # af_prs <owner/repo> <project> <open|closed>
   # By its branch (claude/autofix-<project>-<sha7>), or by the title the routine is told to use
@@ -2599,6 +2617,7 @@ ONCE_SAFETY_HOURS=24
 GUARD_STATE="$CONFIG_DIR/guard.json"
 GUARD_LABEL="app.deploycenter.guard"
 GUARD_HISTORY="$CONFIG_DIR/guard-history.json"   # every time the guard switched auto-deploy off (a real run), 90 days: `guard report`
+: "$GUARD_HISTORY"  # read by lib/guardreport.sh
 
 # {"vercel:web": <expiry epoch>, "render:*": …, "*": …}. A broken file counts as "no allowance".
 allow_read() {
