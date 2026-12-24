@@ -72,6 +72,7 @@ details p{color:var(--muted);margin:10px 0 0}
 .ctabox{margin:56px 0 0;background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 14%,var(--card)),var(--card));border:1px solid var(--line);border-radius:var(--radius);padding:26px 22px;text-align:center}
 .ctabox h2{margin:0 0 8px}
 .ctabox p{color:var(--muted);margin:0 auto 20px;max-width:560px}
+.ctabox p.cli{margin:14px auto 0;font-size:14px}
 .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
 .btn{display:inline-flex;align-items:center;gap:10px;padding:12px 20px;border-radius:12px;font-weight:600;font-size:16px;border:1px solid var(--line);color:var(--text);background:var(--card)}
 .btn:hover{text-decoration:none;border-color:color-mix(in srgb,var(--accent) 60%,var(--line))}
