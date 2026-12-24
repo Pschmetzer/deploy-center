@@ -4,6 +4,9 @@
 import AppKit
 
 enum CriticalRunCheck {
+    /// Set by tests to answer the question without a dialog; nil in the app.
+    @MainActor static var testAnswer: (([String]) -> Bool)?
+
     /// The number of projects, or "DEPLOY".
     nonisolated static func matches(_ typed: String, count: Int) -> Bool {
         let t = typed.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -13,6 +16,7 @@ enum CriticalRunCheck {
     /// One critical project: its name, as before. Several: one dialog with the list for the whole run.
     /// `names` are as shown (masked in the demo). False on Cancel.
     @MainActor static func confirm(_ names: [String]) -> Bool {
+        if let answer = testAnswer { return answer(names) }   // tests only: a modal dialog would block them
         guard names.count > 1 else { return names.allSatisfy { NameCheck.confirm($0) } }
         let n = names.count
         let a = NSAlert()

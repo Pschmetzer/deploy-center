@@ -79,6 +79,8 @@ final class StrandedMonitor: ObservableObject {
     @Published private(set) var message: String?
     @Published private(set) var scanning = false
     @Published private(set) var scanError: String?
+    /// Folders being rescued right now: the menu entry is locked and says so, a second click cannot start a parallel push.
+    @Published private(set) var rescuing: Set<String> = []
     private var task: Task<Void, Never>?
     /// Archived folders already told about (not every folder: an idle one that gets archived later is news).
     private let seenKey = "strandedToldArchived"
@@ -137,9 +139,12 @@ final class StrandedMonitor: ObservableObject {
 
     /// Rescue one folder: first what would happen, then the person says yes.
     func rescue(_ i: StrandedReport.Item) async {
+        guard !rescuing.contains(i.path) else { return }
+        rescuing.insert(i.path)
+        defer { rescuing.remove(i.path) }
         let plan: StrandedPlan
         do { plan = try await Tool.json(["repos", "rescue", i.path, "--json"], as: StrandedPlan.self, timeout: 120) }
-        catch { message = LogTools.maskSecrets((error as? ToolError)?.message ?? error.localizedDescription); return }
+        catch { fail(error, i); return }
         let a = NSAlert()
         NSApp.activate(ignoringOtherApps: true)
         guard plan.state == "plan" else {
@@ -166,8 +171,19 @@ final class StrandedMonitor: ObservableObject {
                 b.runModal()
             }
             if let pr = r.pr, let u = URL(string: pr), u.scheme == "https" { NSWorkspace.shared.open(u) }
-        } catch { message = LogTools.maskSecrets((error as? ToolError)?.message ?? error.localizedDescription) }
+        } catch { fail(error, i) }
         await scan()
+    }
+
+    /// A failed plan or push is shown at once (an alert), not only as a grey line in a menu that has to be opened again.
+    private func fail(_ error: Error, _ i: StrandedReport.Item) {
+        let text = LogTools.maskSecrets((error as? ToolError)?.message ?? error.localizedDescription)
+        message = text
+        NSApp.activate(ignoringOtherApps: true)
+        let a = NSAlert()
+        a.messageText = L("Not rescued", "Nicht gerettet")
+        a.informativeText = "\(Demo.mask(i.name)): \(Demo.mask(text))"
+        a.runModal()
     }
 }
 
@@ -182,7 +198,8 @@ struct StrandedMenuSection: View {
                 Divider()
                 ForEach(r.items.prefix(20)) { i in
                     Menu(StrandedText.line(i)) {
-                        Button(L("Rescue as a draft pull request …", "Als Entwurfs-PR retten …")) { Task { await mon.rescue(i) } }
+                        Button(mon.rescuing.contains(i.path) ? L("Rescuing …", "Rette …") : L("Rescue as a draft pull request …", "Als Entwurfs-PR retten …")) { Task { await mon.rescue(i) } }
+                            .disabled(mon.rescuing.contains(i.path))
                         Button(L("Let Claude finish it", "Von Claude fertigstellen lassen")) { ClaudeOpen.open(prompt: ClaudeOpen.finishPrompt(i)) }
                         Button(L("Open in Terminal", "Im Terminal öffnen")) { ClaudeOpen.openInTerminal(i.path) }
                         Button(L("Show in Finder", "Im Finder zeigen")) { ClaudeOpen.showInFinder(i.path) }
