@@ -64,8 +64,10 @@ expect "--version: one line, a version number" "$(bash ./deploys --version | gre
 expect "--version matches VERSION" "$(bash ./deploys --version)" "$(tr -d '[:space:]' < VERSION)"
 
 # The test guard knows this account's home folder, whatever HOME says: the real history is refused.
-g="$(DEPLOYS_TESTING=1 DEPLOYS_JOURNAL="$DEPLOYS_TEST_REAL_HOME/.config/deploys/journal.jsonl" bash ./deploys --version 2>&1)"
-has "test run: the real history is refused" "$g" "must not write the real history"
+if [ "$DEPLOYS_TEST_REAL_HOME" = "$(eval "echo ~$(id -un)")" ]; then   # not in a container that moved HOME
+  g="$(DEPLOYS_TESTING=1 DEPLOYS_JOURNAL="$DEPLOYS_TEST_REAL_HOME/.config/deploys/journal.jsonl" bash ./deploys --version 2>&1)"
+  has "test run: the real history is refused" "$g" "must not write the real history"
+fi
 
 # --- time limits, locks, journal ---
 lib() {  # lib <script>: run it with deploys sourced as a library
