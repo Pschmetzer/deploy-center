@@ -996,6 +996,9 @@ struct DeployCenterApp: App {
             // Over the monthly budget at this pace: a dollar sign, unless something more urgent shows.
             let budget = UserDefaults.standard.double(forKey: "monthlyBudget")
             let overBudget = budget > 0 && (store.monthPace ?? 0) > budget
+            // What the icon shows beyond deploys, for VoiceOver: the dollar sign and the dot for this Mac's load.
+            let spokenBudget: String = overBudget ? ", " + L("over budget", "über Budget") : ""
+            let spokenLoad: String = perfIndicator && (perf.shown != nil || perf.tried) && perf.health != .green ? ", " + perf.health.text : ""
             // One image: the menu bar shows only the first image of the label, so the performance guard's dot is
             // drawn into the icon (PerfMonitor.icon) instead of standing next to it.
             Image(nsImage: PerfMonitor.icon(active ? "paperplane.fill" : (failed ? "exclamationmark.triangle.fill" : (overBudget ? "dollarsign.circle.fill" : "paperplane")),
@@ -1004,10 +1007,10 @@ struct DeployCenterApp: App {
                 .task { appDelegate.attach(store); store.boot(); SpeedWatch.shared.start(); PerfMonitor.shared.start(); LocalSessionsMonitor.shared.start(); SessionControlStore.shared.start(); ClaudeUsageWatch.shared.start(); InfoWatch.shared.start() }
                 .modifier(OpensSettingsOnRequest(store: store))
                 .accessibilityLabel("Deploy Center")
-                .accessibilityValue(active ? L("deploying", "deployt gerade")
+                .accessibilityValue((active ? L("deploying", "deployt gerade")
                     : failed ? L("a deploy failed", "ein Deploy ist fehlgeschlagen")
                     : MenuBarSummary.text(waiting: n, failed: MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).count)
-                        ?? MenuBarSummary.muted(store.waiting.projects - n) ?? store.liveDoubt() ?? L("everything is live", "alles ist live"))
+                        ?? MenuBarSummary.muted(store.waiting.projects - n) ?? store.liveDoubt() ?? L("everything is live", "alles ist live")) + spokenBudget + spokenLoad)
             MenuCounterText(choice: MenuBarSummary.Counter(rawValue: menuCounter) ?? .waiting, waiting: n,
                             failed: MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).count,
                             critical: MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).filter { store.isCritical($0) }.count,
