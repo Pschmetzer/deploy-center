@@ -222,9 +222,20 @@ enum LogCache {
     nonisolated(unsafe) static var url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("failed-logs.json")
 
+    /// The decoded file, so a row's cause line does not read and decode every log at every redraw. Only while the
+    /// file is unchanged: a wipe removes it from outside.
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var memory: (path: String, written: Date, entries: [String: Entry])?
+
     private static func all() -> [String: Entry] {
-        (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode([String: Entry].self, from: $0) } ?? [:]
+        lock.lock(); defer { lock.unlock() }
+        guard let written = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date else { memory = nil; return [:] }
+        if let m = memory, m.path == url.path, m.written == written { return m.entries }
+        let entries = (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode([String: Entry].self, from: $0) } ?? [:]
+        memory = (url.path, written, entries)
+        return entries
     }
+    private static func forget() { lock.lock(); memory = nil; lock.unlock() }
     static func save(_ log: BuildLog, project: String, deploy: String, now: Date = Date()) {
         var a = all()
         a[project] = Entry(deploy: deploy, at: now, lines: log.lines, errorAt: log.errorAt, full: String(log.full.suffix(longest)))
@@ -238,13 +249,14 @@ enum LogCache {
         #endif
         var u = url, v = URLResourceValues(); v.isExcludedFromBackup = true
         try? u.setResourceValues(v)
+        forget()
     }
     /// The saved log of that deploy; with no deploy named, the project's saved one.
     static func load(_ project: String, deploy: String?) -> BuildLog? {
         guard let e = all()[project], deploy == nil || deploy == e.deploy else { return nil }
         return BuildLog(lines: e.lines, errorAt: e.errorAt, full: e.full, savedAt: e.at)
     }
-    static func clear() { try? FileManager.default.removeItem(at: url) }
+    static func clear() { try? FileManager.default.removeItem(at: url); forget() }
     /// How many failure logs are saved (one per project, at most `limit`).
     static var count: Int { all().count }
 }
