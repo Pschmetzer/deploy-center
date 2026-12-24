@@ -935,6 +935,7 @@ final class PhoneStore: ObservableObject, DeployStage {
         // Policy: a cancel only stops something, so only the device, the role and observers can hold it back (no request).
         guard await passGate(p, .cancel, sha: nil) != nil else { return }
         guard await authenticate(L("Cancel the build of \(p.shownName)", "Build von \(p.shownName) abbrechen")) else { return }
+        guard !refusedByRole(.cancel, p) else { return }
         // Marked before the cancel goes out: the followed deploy may see "canceled" before this call returns.
         let followed = running[p.key] != nil
         if followed { userCanceled.insert(p.key) }
@@ -1006,6 +1007,7 @@ final class PhoneStore: ObservableObject, DeployStage {
                 say(L("The rollout changed meanwhile. Nothing was done.", "Der Rollout hat sich inzwischen geändert. Es wurde nichts getan."), error: true)
                 return
             }
+            guard !refusedByRole(.promote, p) else { return }
             Haptics.play(.deploy)
             try await v.advanceRolling(p, canary: canary, to: stage)
             say(L("\(p.shownName): the rollout moves to the next stage.", "\(p.shownName): Der Rollout geht zur nächsten Stufe."), project: p.key, success: true)
@@ -1029,6 +1031,7 @@ final class PhoneStore: ObservableObject, DeployStage {
                 say(L("The rollout changed meanwhile. Nothing was done.", "Der Rollout hat sich inzwischen geändert. Es wurde nichts getan."), error: true)
                 return
             }
+            guard !refusedByRole(.rollback, p) else { return }
             Haptics.play(.rollback)
             do { try await v.rollback(p, to: live) } catch let e where deployMayHaveStarted(e) {
                 runUnclear(p, sha: c.sha, detail: "Rollout abort: the answer got lost")
@@ -1054,6 +1057,7 @@ final class PhoneStore: ObservableObject, DeployStage {
         guard requireOnline() else { return }
         guard await passServiceGate(p) else { return }
         guard await authenticate(L("\(a.verb): \(p.shownName)", "\(a.verb): \(p.shownName)")) else { return }    // verb is translated
+        guard !refusedByRole(.deploy, p) else { return }
         do {
             try await Render(key: token(.render) ?? "").service(p, a)
             say("\(p.shownName): \(a.done).", project: p.key, success: true)
@@ -1073,6 +1077,7 @@ final class PhoneStore: ObservableObject, DeployStage {
         guard await passServiceGate(p) else { return }
         guard await authenticate(on ? L("Turn on auto-deploy: \(p.shownName)", "Auto-Deploy einschalten: \(p.shownName)")
                                     : L("Turn off auto-deploy: \(p.shownName)", "Auto-Deploy abschalten: \(p.shownName)")) else { return }
+        guard !refusedByRole(.deploy, p) else { return }
         do {
             try await Render(key: token(.render) ?? "").setAutoDeploy(p, on: on)
             say(L("\(p.shownName): auto-deploy \(word).", "\(p.shownName): Auto-Deploy \(word)."))
