@@ -56,7 +56,8 @@ esac
 SH
 cat > "$tmp/bin/claude" <<SH
 #!/bin/bash
-printf '%s\n' "\$@" > "$tmp/claude-args"; env | sed 's/=.*//' > "$tmp/claude-env"
+# Two sessions start at once: each writes its own file and moves it into place, so their lines never mix.
+printf '%s\n' "\$@" > "$tmp/args.\$\$"; mv "$tmp/args.\$\$" "$tmp/claude-args"; env | sed 's/=.*//' > "$tmp/env.\$\$"; mv "$tmp/env.\$\$" "$tmp/claude-env"
 pwd > "$tmp/claude-cwd"; printf '%s' "\$2" > "$tmp/claude-prompt"; sleep 30
 SH
 cat > "$tmp/fire" <<SH
@@ -113,12 +114,12 @@ expect "nothing twice" "$("$D" dispatch tick --yes --json | jq '.started | lengt
 
 # --- green: the local bundles start in a worktree ---
 export DEPLOYS_LOADGUARD_SNAPSHOT="$green"
-j="$(DATABASE_URL=postgres://fake ANTHROPIC_API_KEY=fake GH_TOKEN=fake SSH_AUTH_SOCK=/nowhere "$D" dispatch tick --yes --json)"
+j="$(DATABASE_URL=postgres://fake ANTHROPIC_API_KEY=fake GH_TOKEN=fake SSH_AUTH_SOCK=/nowhere CLAUDE_CODE_OAUTH_TOKEN=fake JAVA_HOME=/nowhere "$D" dispatch tick --yes --json)"
 expect "green: both local bundles" "$(jq -r '[.started[] | select(.result == "started") | .place] | join(",")' <<<"$j")" "local,local"
 sleep 1
 case "$(cat "$tmp/claude-cwd")" in "$DEPLOYS_CONFIG/dispatch/work/"*) ok "the session runs in its own worktree" ;; *) fail "the session runs in its own worktree" "$(cat "$tmp/claude-cwd")" ;; esac
 expect "the session gets no MCP server of yours" "$(grep -cx -- --strict-mcp-config "$tmp/claude-args")" 1
-expect "nor the secrets of the shell, but what push and pull request need" "$(grep -xE 'DATABASE_URL|ANTHROPIC_API_KEY|GH_TOKEN|SSH_AUTH_SOCK' "$tmp/claude-env" | sort | tr '\n' ' ')" "GH_TOKEN SSH_AUTH_SOCK "
+expect "nor the secrets of the shell, but the CLI's login, toolchains and what push and pull request need" "$(grep -xE 'DATABASE_URL|ANTHROPIC_API_KEY|CLAUDE_CODE_OAUTH_TOKEN|GH_TOKEN|JAVA_HOME|SSH_AUTH_SOCK' "$tmp/claude-env" | sort | tr '\n' ' ')" "CLAUDE_CODE_OAUTH_TOKEN GH_TOKEN JAVA_HOME SSH_AUTH_SOCK "
 expect "on a dc/ branch" "$(git -C "$(cat "$tmp/claude-cwd")" branch --show-current | cut -c1-3)" "dc/"
 [ -z "${DEBUG_DISPATCH:-}" ] || jq -c '.bundles[-2:]' "$DEPLOYS_CONFIG/dispatch-state.json"
 expect "running: two on this Mac" "$("$D" dispatch status --json | jq -r '.running.local')" 2
