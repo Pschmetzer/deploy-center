@@ -157,7 +157,11 @@ final class PhoneStore: ObservableObject {
 
     var hasAccount: Bool { token(.vercel) != nil || token(.render) != nil }
     /// A key typed (or scanned) on this phone wins; otherwise the one from the Mac.
-    func token(_ k: TokenKey) -> String? { ownToken(k) ?? linkedToken(k) }
+    /// A key of a provider the MDM's allowedProviders leaves out is not used, also when it was stored before (DC-P007).
+    func token(_ k: TokenKey) -> String? {
+        guard k == .vercelTeam || ManagedConfig.current.providerAllowed(k.rawValue) else { return nil }
+        return ownToken(k) ?? linkedToken(k)
+    }
     /// The Vercel team goes with the token it belongs to: a token typed here never goes out with the Mac's team.
     func vercelTeamToken() -> String? { ownToken(.vercel) != nil ? ownToken(.vercelTeam) : linkedToken(.vercelTeam) }
 
@@ -407,6 +411,8 @@ final class PhoneStore: ObservableObject {
 
     /// The resolved Vercel team, per token: asked once, not on every status poll.
     var teamCache: (token: String, team: String?, teams: Int)?
+    /// The Vercel teams and Render workspaces the keys reach, read only when the MDM lists allowed ones (DC-P011).
+    var reachedTeams: [String] = [], reachedOwners: [String] = []
     func vercelTeam(_ v: String) async throws -> (id: String?, teams: Int) {
         if let t = vercelTeamToken() { return (t, 1) }
         if let c = teamCache, c.token == v { return (c.team, c.teams) }
@@ -422,6 +428,7 @@ final class PhoneStore: ObservableObject {
         var notes: [String] = []
         var teamNote: String? = nil
         var error: Error? = nil
+        var reached: [String] = []
     }
 
     func loadVercel(_ v: String?) async -> ProviderLoad? {
@@ -430,6 +437,16 @@ final class PhoneStore: ObservableObject {
         do {
             teamCache = nil   // a new load may follow a new team; the polls in between reuse it
             let team = try await vercelTeam(v)
+            let m = ManagedConfig.current
+            if m.vercelTeamIds != nil {
+                out.reached = ((try? await Vercel.teamDetails(token: v)) ?? []).map(\.id)
+                // Only listed teams are read: not the personal account either (docs/MDM.md).
+                if !m.teamAllowed(team.id ?? "") {
+                    out.teamNote = L("Vercel: your organization allows only listed teams. Enter one of their ids in Settings.",
+                                     "Vercel: Deine Organisation erlaubt nur gelistete Teams. Trage eine ihrer IDs in den Einstellungen ein.")
+                    return out
+                }
+            }
             if team.id == nil && team.teams > 1 {
                 out.teamNote = L("Vercel: \(team.teams) teams, so only the personal account is shown. Enter a team id in Settings.",
                                  "Vercel: \(team.teams) Teams, darum nur das persönliche Konto. Team-ID in den Einstellungen eintragen.")
@@ -445,7 +462,9 @@ final class PhoneStore: ObservableObject {
         var out = ProviderLoad(provider: .render)
         do {
             let x = try await Render(key: r).projects()
-            out.list = x.list; out.notes = x.notes
+            let m = ManagedConfig.current
+            out.reached = Set(x.list.compactMap(\.owner)).sorted()
+            out.list = x.list.filter { m.ownerAllowed($0.owner ?? "") }; out.notes = x.notes
         } catch { out.error = error }
         return out
     }
@@ -473,6 +492,7 @@ final class PhoneStore: ObservableObject {
             if let t = l.teamNote { errs.append(t) }
             if let e = l.error { note(l.provider, e); continue }
             read.insert(l.provider)
+            if l.provider == .vercel { reachedTeams = l.reached } else { reachedOwners = l.reached }
             all += l.list; errs += l.notes.map { l.provider.rawValue + ": " + $0 }
         }
         // iOS ended the background time: keep what was there, write nothing half-done.
@@ -500,6 +520,7 @@ final class PhoneStore: ObservableObject {
         projects = Self.sorted(all)
         errors = errs; stale = failed; keyRefused = refused; refusedBy = refusedHosts
         loadedAt = times.values.min() ?? now
+        if ManagedConfig.current.vercelTeamIds != nil || ManagedConfig.current.renderOwnerIds != nil { DeviceFacts.refresh(self) }
         writeSnapshot()
         // What the person has seen; the background refresh only notes what is new after this.
         Background.writeLast(projects)
