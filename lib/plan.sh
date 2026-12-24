@@ -1,21 +1,27 @@
 # shellcheck shell=bash
 # lib/plan.sh — what the daily deploy would do and cost, before it does it:
 #   deploys plan [--when-green] [--json]   the deploy-changed preview with a price per build
-#   deploys price [set <vercel|render> <usd per minute> | unset <vercel|render>]
+#   deploys price [set <provider> <usd per minute> | unset <provider>]
 #   deploys budget [set <usd a month> [--strict] | off]   the budget brake of deploy-changed --yes
 # Sourced by deploys, after lib/savings.sh (price(), mins(), sv_builds, sv_costs come from there).
 #
 # Files in the config folder:
-#   prices.json  {"vercelUsdPerMinute":0.0, "renderUsdPerMinute":0.0}   (the env variables win)
+#   prices.json  {"vercelUsdPerMinute":0.0, "<provider id>UsdPerMinute":0.0, …}   (the env variables win)
 #   budget.json  {"monthlyUsd":50, "strict":false}
 
 BUDGET="$CONFIG_DIR/budget.json"
 
+# A provider id that has a file in providers/ (or is loaded): the only ids a price can be stored for.
+price_known_id() {
+  case "$1" in ''|*[!a-z0-9-]*) return 1 ;; esac
+  [ -f "$LIB_DIR/../providers/$1.sh" ] || declare -F "${1//-/_}_meta" >/dev/null
+}
+
 price_main() {  # price_main [set <p> <usd> | unset <p>]
-  local p="${2:-}" v="${3:-}"
+  local p="${2:-}" v="${3:-}" id up out
   case "${1:-}" in
     set|unset)
-      case "$p" in vercel|render) ;; *) die "Usage: deploys price set <vercel|render> <usd per build minute> | unset <vercel|render>" ;; esac
+      price_known_id "$p" || die "Usage: deploys price set <provider> <usd per build minute> | unset <provider> (a provider id such as vercel, render or netlify)"
       [ -f "$PRICES" ] || echo '{}' > "$PRICES"
       json_keep "$PRICES"
       if [ "$1" = set ]; then
@@ -28,15 +34,15 @@ price_main() {  # price_main [set <p> <usd> | unset <p>]
         echo "No price set for $p."
       fi ;;
     "")
-      local out; out="$(jq -n --arg v "$(sv_rate vercel)" --arg r "$(sv_rate render)" \
-        --arg ve "${DEPLOYS_VERCEL_USD_PER_MIN:-}" --arg re "${DEPLOYS_RENDER_USD_PER_MIN:-}" \
-        '{vercelUsdPerMinute:($v | tonumber? // null), renderUsdPerMinute:($r | tonumber? // null),
-          source:{vercel:(if $ve != "" then "env" elif $v != "" then "file" else null end),
-                  render:(if $re != "" then "env" elif $r != "" then "file" else null end)}}')"
+      out="$(sv_rates_json | jq -c --slurpfile f <(cat "$PRICES" 2>/dev/null || echo '{}') '. as $r
+        | $r + {source:([$r | keys[] | sub("UsdPerMinute$"; "")] | map({(.): (if ($f[0][. + "UsdPerMinute"] // null) != null then "file" else null end)}) | add)}')"
+      for id in $(jq -r '.source | keys[]' <<<"$out"); do
+        up="$(printf '%s' "$id" | tr 'a-z-' 'A-Z_')"
+        [ -z "$(printenv "DEPLOYS_${up}_USD_PER_MIN" 2>/dev/null)" ] || out="$(jq -c --arg i "$id" '.source[$i] = "env"' <<<"$out")"
+      done
       if [ "${json:-0}" = 1 ]; then echo "$out"
-      else echo "$out" | jq -r '"vercel: \(.vercelUsdPerMinute // "not set")\(if .source.vercel == "env" then " (DEPLOYS_VERCEL_USD_PER_MIN)" else "" end)",
-                                 "render: \(.renderUsdPerMinute // "not set")\(if .source.render == "env" then " (DEPLOYS_RENDER_USD_PER_MIN)" else "" end)"'; fi ;;
-    *) die "Usage: deploys price [set <vercel|render> <usd per build minute> | unset <vercel|render>]" ;;
+      else echo "$out" | jq -r '. as $o | .source | keys[] | . as $i | "\($i): \($o[$i + "UsdPerMinute"] // "not set")\(if $o.source[$i] == "env" then " (DEPLOYS_\($i | ascii_upcase | gsub("-"; "_"))_USD_PER_MIN)" else "" end)"'; fi ;;
+    *) die "Usage: deploys price [set <provider> <usd per build minute> | unset <provider>]" ;;
   esac
 }
 
@@ -47,7 +53,12 @@ PLAN_METHOD_DE='Schätzung. Jedes Projekt, das starten würde, ist ein Build zum
 
 # The facts price() needs, for the projects of a preview only: their builds, and billing when one is on Vercel.
 plan_facts() {  # plan_facts <preview list JSON>
-  local list="$1" t n i costs=null
+  local list="$1" t n i costs=null pl billing='{}'
+  # What an unpriced host charges for, as its provider says (_meta.billing), to show where a "?" would be.
+  for pl in $(echo "$list" | jq -r '[.[].platform] | unique[]'); do
+    declare -F "${pl//-/_}_meta" >/dev/null || continue
+    billing="$(jq -c --arg p "$pl" --arg b "$("${pl//-/_}_meta" 2>/dev/null | jq -r '.billing // empty' 2>/dev/null)" 'if $b == "" then . else . + {($p): $b} end' <<<"$billing")"
+  done
   t="$(mktemp -d)"; n="$(echo "$list" | jq length)"
   if [ "$(echo "$list" | jq 'any(.[]; .platform == "vercel")')" = true ]; then costs="$(sv_costs)"; fi
   for ((i = 0; i < n; i++)); do
@@ -59,8 +70,8 @@ plan_facts() {  # plan_facts <preview list JSON>
     ) &
   done
   wait
-  cat_all "$t"/*.json | jq -sc --argjson costs "${costs:-null}" --arg vr "$(sv_rate vercel)" --arg rr "$(sv_rate render)" \
-    '{costs:$costs, projects:., rates:{vercelUsdPerMinute:($vr | tonumber? // null), renderUsdPerMinute:($rr | tonumber? // null)}}'
+  cat_all "$t"/*.json | jq -sc --argjson costs "${costs:-null}" --argjson rates "$(sv_rates_json)" --argjson billing "$billing" \
+    '{costs:$costs, projects:., rates:$rates, billing:$billing}'
   rm -rf "$t"
 }
 
@@ -70,7 +81,8 @@ plan_from() {  # plan_from <preview rows JSON> <facts JSON>  (rows as deploy-cha
     teamrate($f) as $team
     | [ $rows[] | . as $r | (($f.projects // []) | map(select(.platform == $r.platform and .name == $r.name)) | .[0] // {platform:$r.platform}) as $p
         | price($f; $p; $team) as $pr
-        | $r + {minutes:(mins($p) | r1), usd:($pr.usd | r2), priceSource:$pr.source} ] as $out
+        | $r + {minutes:(mins($p) | r1), usd:($pr.usd | r2), priceSource:$pr.source}
+          + (if $pr.usd == null and (($f.billing // {})[$r.platform] // null) != null then {billing:$f.billing[$r.platform]} else {} end) ] as $out
     | ($out | map(select(.action != "would-skip" and .action != "held-by-rule"))) as $go
     | {estimate:true, kind:"plan", currency:"USD", method:$method, methodDe:$methodDe,
        projects:$out,
@@ -81,7 +93,7 @@ plan_from() {  # plan_from <preview rows JSON> <facts JSON>  (rows as deploy-cha
 
 plan_print() {  # stdin: plan JSON
   jq -r 'def usd: if . == null then "?" else "$\(. * 100 | round / 100)" end;
-    (.projects[] | ("  \(.platform)  \(.name)  \(.action)\(if .commits then "  (\(.commits) commit\(if .commits == 1 then "" else "s" end))" else "" end)  ≈ \(.usd | usd)\(if .minutes then ", \(.minutes) min" else "" end)\(if .rule then "  rule: \(.rule.name // "#\(.rule.index + 1)") -> \(.rule.then)" else "" end)\(if .ci then "  checks: \(.ci.state)" else "" end)\(if .reason then "  (\(.reason))" else "" end)"),
+    (.projects[] | ("  \(.platform)  \(.name)  \(.action)\(if .commits then "  (\(.commits) commit\(if .commits == 1 then "" else "s" end))" else "" end)  ≈ \(.usd | usd)\(if .usd == null and .billing then " (billed by: \(.billing); set a minute price: deploys price set \(.platform) <usd>)" else "" end)\(if .minutes then ", \(.minutes) min" else "" end)\(if .rule then "  rule: \(.rule.name // "#\(.rule.index + 1)") -> \(.rule.then)" else "" end)\(if .ci then "  checks: \(.ci.state)" else "" end)\(if .reason then "  (\(.reason))" else "" end)"),
       (if .envDiff then "      env names: production and preview differ" + ([(if (.envDiff.onlyProduction | length) > 0 then " — only in production: \(.envDiff.onlyProduction | join(", "))" else empty end),
          (if (.envDiff.onlyPreview | length) > 0 then " — only in preview: \(.envDiff.onlyPreview | join(", "))" else empty end)] | join("")) else empty end)),
     (if any(.projects[]; .envDiff != null) then "Variable names differ between production and preview in \([.projects[] | select(.envDiff != null)] | length) project(s): names only, see deploys env-diff <project>." else empty end),

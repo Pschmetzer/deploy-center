@@ -1,0 +1,1 @@
+- Autofix's Prisma retry checks the database connection first and says so when it cannot be reached or prisma fails to run, instead of claiming the migration did not fail on an existing object.

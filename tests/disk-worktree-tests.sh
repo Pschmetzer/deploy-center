@@ -48,6 +48,13 @@ expect "retire: ignored file copied" "$(cat "$DISK_DIR/backup/app-goes/secret.en
 expect "retire: changes in the backup ref" "$(git -C "$repo" show refs/deploy-center/backup/app-goes:a) $(git -C "$repo" show 'refs/deploy-center/backup/app-goes^3:u')" "three new"
 expect "retire: only the user's stash is left" "$(git -C "$repo" stash list | wc -l | tr -d ' ') $(git -C "$repo" stash list | grep -c "the user's own")" "1 1"
 
+expect "retire: the backup is written to the list (repo, name, ref, branch)" "$(awk -F'\t' -v r="$repo" '$2 == r && $3 == "app-goes" { print $4, $5 }' "$DISK_DIR/backups.tsv")" "refs/deploy-center/backup/app-goes goes"
+bl="$(bash ./deploys disk backups --json 2>/dev/null)"
+expect "retire: disk backups finds the ref without knowing the repo" "$(jq -r '.stashes[] | select(.name == "app-goes") | [.ref, .branch, (.restore | contains("stash apply refs/deploy-center/backup/app-goes"))] | join(" ")' <<<"$bl")" "refs/deploy-center/backup/app-goes goes true"
+w2="$(wt clean-one)"
+disk_retire_worktree "$w2" "$repo" >/dev/null 2>&1
+expect "retire: a worktree without anything to keep adds no line" "$(grep -c 'clean-one' "$DISK_DIR/backups.tsv")" 0
+
 # Sessions: a broken file hides nothing, and a session in a subfolder protects the worktree.
 old() { find "$@" -exec touch -h -t 202001010000 {} + 2>/dev/null; }
 w="$(wt held)"; mkdir -p "$w/sub" "$tmp/sessions/a"
