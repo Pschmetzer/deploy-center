@@ -26,7 +26,7 @@ extension ClaudeConfig {
 
 struct ClaudeBackupButton: View {
     /// Called after a restore: the settings read the configuration again.
-    let restored: () async -> Void
+    let restored: @MainActor () async -> Void
     @State private var backup: String?
     @State private var message: String?
     @State private var failed = false
