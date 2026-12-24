@@ -1023,6 +1023,7 @@ expect "autofix: schedule off removes it" "$([ -f "$af/agents/app.deploycenter.a
 # Dry run writes nothing; a held lock stops a second run.
 af_reset; ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"ERROR","latestId":"d1","latestSha":"aaaa111"}]'
 expect "autofix: dry run fires and saves nothing" "$(afrun dry | grep -c 'would hand'):$(fired):$([ -f "$AUTOFIX_STATE" ] && echo saved || echo none)" "1:0:none"
+expect "autofix: dry run shows what Claude would receive" "$(afrun dry | grep -c '^Claude would receive:')" "1"
 mkdir -p "$DEPLOYS_CONFIG/locks/autofix"
 expect "autofix: a held lock stops a second run" "$(afrun | grep -c 'running already'):$(fired)" "1:0"
 rmdir "$DEPLOYS_CONFIG/locks/autofix"

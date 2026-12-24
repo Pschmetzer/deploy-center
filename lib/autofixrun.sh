@@ -103,7 +103,9 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
     if [ "$AUTOFIX_PER_DAY" -gt 0 ] && [ "$day_count" -ge "$AUTOFIX_PER_DAY" ]; then echo "autofix: the daily cap ($AUTOFIX_PER_DAY) is reached."; [ -z "$oname" ] || out="$AF_CAP"; [ -n "$dry$oname" ] || af_cap_tell; break; fi
     local open; af_ask_prs "$plat" "$p" "$repo" open || { rc=1; continue; }; open="$AF_PRS"
     if [ "$(echo "$open" | jq length)" != 0 ]; then echo "autofix: $p has an open autofix PR (#$(echo "$open" | jq '.[0].number')); waiting for it."; [ -z "$oname" ] || out="$AF_BUSY"; continue; fi
-    if [ -n "$dry" ]; then echo "autofix (dry run): would hand $plat $p (deploy $did, ${sha:0:7}) to the routine"; break; fi
+    if [ -n "$dry" ]; then echo "autofix (dry run): would hand $plat $p (deploy $did, ${sha:0:7}) to the routine"
+      # What Claude would get, masked like the real hand-over (af_payload), so it can be read before the first one.
+      echo "Repo: $repo"; echo "Claude would receive:"; head -c 4000 "$text"; echo; rm -f "$text"; break; fi
     # Local: Claude runs on this Mac, so it waits while memory or swap is tight (the next run tries again).
     if [ "$eng" = local ]; then brake="$(prs_brake 2>/dev/null || true)"
       if [ -n "$brake" ]; then echo "autofix: $p waits, the Mac is busy ($brake)."; [ -z "$oname" ] || out=1; break; fi
