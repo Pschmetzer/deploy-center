@@ -16,7 +16,7 @@ struct BalanceEntry: Decodable, Equatable, Identifiable {
     let seen: Double?
     let projects: [String]
     let hits: [String]      // projects the service refused for lack of credit
-    let state: String       // empty | expired | low | expiring | unknown | old | ok
+    let state: String       // empty | key |  expired | low | expiring | unknown | old | ok
     let checked: Double?    // last complete look at the logs
 
     /// What `deploys balances list --json` prints; nil for anything else. Pure.
@@ -31,6 +31,7 @@ struct BalanceEntry: Decodable, Equatable, Identifiable {
     var stateText: String {
         switch state {
         case "empty": return L("empty", "leer")
+        case "key": return L("check the key", "Key prüfen")
         case "expired": return L("expired", "verfallen")
         case "low": return L("low", "fast leer")
         case "expiring": return L("expires soon", "verfällt bald")
@@ -40,7 +41,7 @@ struct BalanceEntry: Decodable, Equatable, Identifiable {
         }
     }
 
-    /// The usable credit per currency, e.g. ["USD": 177.5]; empty and expired accounts do not count. Pure.
+    /// The usable credit per currency, e.g. ["USD": 177.5]; empty and expired accounts do not count; "check the key" does, because its amount was read from the billing page after the last refusal. Pure.
     static func totals(_ entries: [BalanceEntry]) -> [String: Double] {
         entries.filter { $0.state != "empty" && $0.state != "expired" }
             .reduce(into: [:]) { sum, e in if let a = e.amount { sum[e.currency, default: 0] += a } }
@@ -104,7 +105,7 @@ struct BalancesCard: View {
                     .font(.caption).foregroundStyle(.secondary)
                 if !e.hits.isEmpty {
                     Text(L("Refused in: ", "Abgelehnt bei: ") + e.hits.map(Demo.mask).joined(separator: ", ")).font(.caption).foregroundStyle(Color.warningText)
-                    if (e.amount ?? 0) > 0 {
+                    if e.state == "key" {
                         Text(L("There is credit here, so the key there is probably another account's.", "Hier ist Guthaben, der Key dort gehört also wohl zu einem anderen Konto."))
                             .font(.caption).foregroundStyle(.secondary)
                     }

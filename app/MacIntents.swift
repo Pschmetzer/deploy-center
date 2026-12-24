@@ -19,6 +19,16 @@ struct BrakeState: Decodable, Equatable {
                  "Die Lastbremse ist angehalten: Schwere Befehle starten sofort. In \(m) Min. ist sie wieder an.")
     }
 
+    /// Without minutes the session runs until it is ended; a number below 1 counts as none.
+    static func startKeepAwake(minutes: Int?) {
+        if let m = minutes, m >= 1 { KeepAwake.shared.begin(minutes: m) } else { KeepAwake.shared.begin(.forever) }
+    }
+
+    static func keepAwake(minutes: Int?) -> String {
+        guard let m = minutes, m >= 1 else { return L("The Mac stays awake until you end it.", "Der Mac bleibt wach, bis du es beendest.") }
+        return L("The Mac stays awake for \(m) min.", "Der Mac bleibt \(m) Min. wach.")
+    }
+
     /// What Shortcuts may run: no hints, and no Claude Code session is ended from here (the panel asks for that itself).
     static func runnable(_ plan: [ReliefSuggestion]) -> [ReliefSuggestion] { plan.filter { $0.action != .hint && $0.action != .endSession } }
 
@@ -71,6 +81,31 @@ struct ResumeBrakeIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
         let s = try await Brake.run(["on"])
         return .result(dialog: IntentDialog(stringLiteral: MacIntentText.brake(s)))
+    }
+}
+
+/// Keeps the Mac awake, for a number of minutes or until it is ended. Like the weekly report it has no Siri phrase of its
+/// own (macOS allows ten): it is in the Shortcuts app and in automations. The lid-closed mode is not offered here.
+struct KeepAwakeIntent: AppIntent {
+    static let title: LocalizedStringResource = "Keep the Mac awake"
+    static let description = IntentDescription("Keeps the Mac from sleeping, for the minutes you give or until you end it. Does not keep it awake with the lid closed.")
+    @Parameter(title: "Minutes (empty: until ended)", inclusiveRange: (1, 1440)) var minutes: Int?
+    static var parameterSummary: some ParameterSummary { Summary("Keep the Mac awake for \(\.$minutes) minutes") }
+
+    @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
+        MacIntentText.startKeepAwake(minutes: minutes)
+        return .result(dialog: IntentDialog(stringLiteral: MacIntentText.keepAwake(minutes: minutes)))
+    }
+}
+
+/// Ends the keep-awake session started in the app or by "Keep the Mac awake".
+struct StopKeepAwakeIntent: AppIntent {
+    static let title: LocalizedStringResource = "Stop keeping the Mac awake"
+    static let description = IntentDescription("Ends keeping the Mac awake: it may sleep again.")
+
+    @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
+        KeepAwake.shared.end()
+        return .result(dialog: IntentDialog(stringLiteral: L("The Mac may sleep again.", "Der Mac darf wieder schlafen.")))
     }
 }
 
