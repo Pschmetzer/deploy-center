@@ -1365,46 +1365,46 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - app/CostsSheet.swift — Kosten-Sprung bleibt unerklärt
 - app/CostsSheet.swift — Diagramm zeigt Budgetlinie ohne Prognose
 - widgets/LiveActivityWidget.swift — Live Activity nur zum Ansehen
-- widgets/WidgetControls.swift — Kein Steuerelement für Fehlgeschlagene
-- widgets/WidgetControls.swift — Controls nicht konfigurierbar
-- app/CommandPalette.swift — „Zuletzt benutzt“ der Palette nicht löschbar
-- app/WeekGoals.swift — Liste ruhender Projekte ist gekürzt und ohne Aktion
-- app/Row.swift — Deploys von Teamkollegen unsichtbar
-- app/Report.swift — Wochenbericht nur auf Abruf
-- app/Shipped.swift, lib/x-merges.sh — „Heute: N PRs gemergt“ zählt den UTC-Tag, „Heute erledigt“ den Ortstag
-- (Zeilen eines Repos stehen zusammen und sagen „wie oben“; Kopfzeile je Repo fehlt) Drei Projekte desselben Repos wiederholen dieselbe Zeile: „107 Commits · 107 PRs … [Rest offen: fehlt] Status: PR (schon umgesetzt: `Row.sharedChanges` sagt „Dieselben Änderungen wie oben“, `repoHeader` in `MainWindow.swift`) [dc-task:0541540100]
-- (bei gleichem Repo entfallen ältester Commit und offene PRs; Dichte-Regler: `compactRows`) Zu viele Abzeichen pro Zeile: Letzter Deploy, Commits, PRs, ältester Commit, offene … [Rest offen: fehlt] Status: PR (schon umgesetzt: `Row.keyFigure` zeigt eine Hauptzahl je Zeile, bei gleichem Repo steht „Dieselben Änderungen wie oben“; der Dichte-Regler ist „Kompakte Liste und Kopfzeile“ (`compactRows`) unter Einstellungen) [dc-task:0167687173]
-- Nur ein Wert pro Zeile hervorheben: „wartet seit …“ oder „X PRs“, nicht beides gleich laut.
-- Cron-Jobs stehen in der Deploy-Liste wie Dienste („Zuletzt deployt vor 1 Tag · 107 PRs warten“).
-- Tab „Alle“ ohne Plattform-Kennung am Namen (nur kleiner Kreis-Buchstabe im Logo).
-- Fortschritt „baut · 1:05“ zeigt Zeit, nicht „von etwa“.
-- Banner „252 PRs warten“ ist eine riesige Zahl ohne Bezug.
-- „Auto-Deploy ausschalten“ ohne Vorschau, was passiert.
-- Fenster-Mindestgröße auf das Banner-Layout abstimmen; bei 600 px Breite sind die Zeilen unlesbar.
-- Bei Fehlern in einer Plattform steht nur ein roter Text im Tab.
-- Filterleiste speichert „Nur mit Änderungen“ nicht pro Tab (nur global).
-- Zeilen-Rechtsklickmenü ist lang (Vorschau, Commit wählen, Cache leeren, Notiz, Pin, Ausblenden …).
-- Doppelklick auf eine Zeile öffnet die Details nicht (Idee 106 offen); Leertaste = Quick-Look-Fenster mit Commits, so wie im Finder.
-- Sortierung „Wartezeit“ (älteste zuerst) ergänzen, die Reihenfolge „Änderungen nach Commits“ trifft nicht „was brennt“.
-- Beim Anhaken nach „Deploy“ zeigt der Knopf nur „Deployen“.
-- Dunkelmodus: der orangefarbene Banner „Jeder Push kostet Build-Minuten“ hat im Screenshot gutes Kontrastverhältnis; die graue Zeile „Projekte anhaken, die live gehen …
-- Sprache pro App wählbar, nicht nur vom System.
-- Zeitangaben gemischt: „vor 1 Tag“, „vor 6 Stunden“, „1:05“.
-- (Hinweis und Störungen im Menü, kein Symbol-Punkt) Menüleistensymbol: Zahl der Projekte mit Änderungen, zusätzlich ein Strich/Punkt wenn Auto-Deploy irgendwo noch an ist … [erledigt: ein Punkt hinter der Zahl, solange Auto-Deploy bei einem sichtbaren Projekt an ist] [dc-task:0152123438]
+- [x] (schon gelöst: `FailedControl`) widgets/WidgetControls.swift — Kein Steuerelement für Fehlgeschlagene
+- [x] (schon gelöst: `ProjectControl` ist konfigurierbar) widgets/WidgetControls.swift — Controls nicht konfigurierbar
+- [x] (schon gelöst: Befehl „Liste ‚Zuletzt‘ leeren“) app/CommandPalette.swift — „Zuletzt benutzt“ der Palette nicht löschbar
+- [x] (schon gelöst: „Alle zeigen“, jede Zeile öffnet das Projekt) app/WeekGoals.swift — Liste ruhender Projekte ist gekürzt und ohne Aktion
+- [x] app/Row.swift — Deploys von Teamkollegen unsichtbar
+- [x] (schon gelöst: Mitteilung „Letzte Woche“ am Montag, Einstellung `weeklySummary`) app/Report.swift — Wochenbericht nur auf Abruf
+- [x] app/Shipped.swift, lib/x-merges.sh — „Heute: N PRs gemergt“ zählt den UTC-Tag, „Heute erledigt“ den Ortstag
+- [x] (Zeilen eines Repos stehen zusammen und sagen „wie oben“; Kopfzeile je Repo fehlt) Drei Projekte desselben Repos wiederholen dieselbe Zeile: „107 Commits · 107 PRs … [Rest offen: fehlt] Status: PR (schon umgesetzt: `Row.sharedChanges` sagt „Dieselben Änderungen wie oben“, `repoHeader` in `MainWindow.swift`) [dc-task:0541540100]
+- [x] (bei gleichem Repo entfallen ältester Commit und offene PRs; Dichte-Regler: `compactRows`) Zu viele Abzeichen pro Zeile: Letzter Deploy, Commits, PRs, ältester Commit, offene … [Rest offen: fehlt] Status: PR (schon umgesetzt: `Row.keyFigure` zeigt eine Hauptzahl je Zeile, bei gleichem Repo steht „Dieselben Änderungen wie oben“; der Dichte-Regler ist „Kompakte Liste und Kopfzeile“ (`compactRows`) unter Einstellungen) [dc-task:0167687173]
+- [x] Nur ein Wert pro Zeile hervorheben: „wartet seit …“ oder „X PRs“, nicht beides gleich laut.
+- [x] Cron-Jobs stehen in der Deploy-Liste wie Dienste („Zuletzt deployt vor 1 Tag · 107 PRs warten“).
+- [x] (schon gelöst: die Zeile nennt unter „Alle“ die Plattform) Tab „Alle“ ohne Plattform-Kennung am Namen (nur kleiner Kreis-Buchstabe im Logo).
+- [x] (schon gelöst: „meist ~N Min“) Fortschritt „baut · 1:05“ zeigt Zeit, nicht „von etwa“.
+- [x] (schon gelöst: „X von Y Projekten · N gemergte PRs nicht live“) Banner „252 PRs warten“ ist eine riesige Zahl ohne Bezug.
+- [x] (schon gelöst: Rückfrage nennt Projekte und Folge) „Auto-Deploy ausschalten“ ohne Vorschau, was passiert.
+- [x] (schon gelöst: Mindestbreite 680) Fenster-Mindestgröße auf das Banner-Layout abstimmen; bei 600 px Breite sind die Zeilen unlesbar.
+- [x] (schon gelöst: Fehlerkarte bzw. Banner mit „Nochmal versuchen“) Bei Fehlern in einer Plattform steht nur ein roter Text im Tab.
+- [x] Filterleiste speichert „Nur mit Änderungen“ nicht pro Tab (nur global).
+- [x] (Untermenü „Mehr zu diesem Projekt“, dazu „Kopieren“) Zeilen-Rechtsklickmenü ist lang (Vorschau, Commit wählen, Cache leeren, Notiz, Pin, Ausblenden …).
+- [x] (Doppelklick öffnet die Details; die Leertaste bleibt beim Anhaken) Doppelklick auf eine Zeile öffnet die Details nicht (Idee 106 offen); Leertaste = Quick-Look-Fenster mit Commits, so wie im Finder.
+- [x] (schon gelöst: „Am längsten wartende zuerst“) Sortierung „Wartezeit“ (älteste zuerst) ergänzen, die Reihenfolge „Änderungen nach Commits“ trifft nicht „was brennt“.
+- [x] (schon gelöst: „N live schalten“) Beim Anhaken nach „Deploy“ zeigt der Knopf nur „Deployen“.
+- [rejected: die Zeile nutzt die Sekundärfarbe des Systems, die sich dem Dunkelmodus anpasst] Dunkelmodus: der orangefarbene Banner „Jeder Push kostet Build-Minuten“ hat im Screenshot gutes Kontrastverhältnis; die graue Zeile „Projekte anhaken, die live gehen …
+- [x] (schon gelöst: Einstellungen → Allgemein → Sprache) Sprache pro App wählbar, nicht nur vom System.
+- [rejected: „1:05“ ist die laufende Bau-Uhr, die übrigen Angaben kommen aus einer Funktion] Zeitangaben gemischt: „vor 1 Tag“, „vor 6 Stunden“, „1:05“.
+- [x] (Hinweis und Störungen im Menü, kein Symbol-Punkt) Menüleistensymbol: Zahl der Projekte mit Änderungen, zusätzlich ein Strich/Punkt wenn Auto-Deploy irgendwo noch an ist … [erledigt: ein Punkt hinter der Zahl, solange Auto-Deploy bei einem sichtbaren Projekt an ist] [dc-task:0152123438]
 - Fenster merkt sich Scroll-Position nach einem Neuladen; heute springt die Liste nach oben, wenn die Reihenfolge sich ändert (Sortierung nach Commits verschiebt Zeilen …
-- Tastatur: ↑/↓ Auswahl, Leertaste anhaken, Return Details (Idee 84 „teilweise“): Fokusring für Zeilen sichtbar machen, VoiceOver-Rotor-Aktionen.
+- [x] (schon gelöst: Listen-Auswahl, VoiceOver-Aktionen und -Rotoren) Tastatur: ↑/↓ Auswahl, Leertaste anhaken, Return Details (Idee 84 „teilweise“): Fokusring für Zeilen sichtbar machen, VoiceOver-Rotor-Aktionen.
 - Swift-Tests ohne `main.swift`-Trick: ein Swift-Paket mit Testtarget (`swift test`).
-- app/MainWindow.swift — mit `pr:` in der Suche liest `visible` bei jedem Neuzeichnen alle Journal-Archive (`Journal.load(limit: 3000)`), mehrmals pro Durchgang, im …
-- app/MainWindow.swift — `pr:`-Suche liest alle Archive bei jedem Neuzeichnen (IDEEN-41).
+- [x] (schon gelöst: `SearchJournal` hält die Zeilen vor) app/MainWindow.swift — mit `pr:` in der Suche liest `visible` bei jedem Neuzeichnen alle Journal-Archive (`Journal.load(limit: 3000)`), mehrmals pro Durchgang, im …
+- [x] (schon gelöst: `SearchJournal`) app/MainWindow.swift — `pr:`-Suche liest alle Archive bei jedem Neuzeichnen (IDEEN-41).
 - Das Einstellungsfenster überdeckt das Hauptfenster. [Rest offen]
-- Verbindungsstatus pro Plattform in den Einstellungen. [Rest offen]
+- [x] (schon gelöst: Zeile je Plattform unter Plattformen) Verbindungsstatus pro Plattform in den Einstellungen. [Rest offen]
 - Hinweis-Punkte an den Tabs. Ein roter Punkt an „Plattformen“, wenn eine nicht verbunden ist, an „Claude“, wenn Autofix halb eingerichtet ist, an „Allgemein“, wenn …
-- Suchfeld in den Einstellungen. Bei sechs Tabs und über 30 Optionen findet man „Budget“ oder „Hotkey“ schneller per Suche, die Tab und Abschnitt hervorhebt. (App.swift)
-- Reihenfolge der Plattform-Tabs per Ziehen. Damit bestimmt man auch ⌘1–⌘4; heute stehen Vercel und Render fest vorn. (App.swift; Providers.swift)
-- Kopieren-Untermenü in der Zeile. Domain, Repo, Projekt-ID, Live-SHA und Vorschau-URL kopieren, praktisch für Tickets und Chat. (MainWindow.swift)
-- Repo-Überschrift mit Aktionen. Ein Klick auf die Überschrift hakt alle Projekte des Repos an, ein Rechtsklick öffnet das Repo oder den Vergleich. (MainWindow.swift)
-- Paletten-Zeilen ohne Hinweis auf die Tastatur.
-- `autofixState` zweimal pro Zeile. Für Zeile und Hintergrund getrennt abgefragt; einmal lesen und weiterreichen. (MainWindow.swift) — (Welle 4: schon erledigt: `row()` …
+- [x] (schon gelöst: `SettingsSearchBar`) Suchfeld in den Einstellungen. Bei sechs Tabs und über 30 Optionen findet man „Budget“ oder „Hotkey“ schneller per Suche, die Tab und Abschnitt hervorhebt. (App.swift)
+- [x] (gezogen wird in Einstellungen → Plattformen) Reihenfolge der Plattform-Tabs per Ziehen. Damit bestimmt man auch ⌘1–⌘4; heute stehen Vercel und Render fest vorn. (App.swift; Providers.swift)
+- [x] (ohne Vorschau-URL: die App kennt sie nicht) Kopieren-Untermenü in der Zeile. Domain, Repo, Projekt-ID, Live-SHA und Vorschau-URL kopieren, praktisch für Tickets und Chat. (MainWindow.swift)
+- [x] (angehakt wird mit dem Knopf, der Klick klappt weiter zu) Repo-Überschrift mit Aktionen. Ein Klick auf die Überschrift hakt alle Projekte des Repos an, ein Rechtsklick öffnet das Repo oder den Vergleich. (MainWindow.swift)
+- [x] (schon gelöst: Fußzeile „↑ ↓ wählen · ↩ ausführen · esc schließen“) Paletten-Zeilen ohne Hinweis auf die Tastatur.
+- [x] `autofixState` zweimal pro Zeile. Für Zeile und Hintergrund getrennt abgefragt; einmal lesen und weiterreichen. (MainWindow.swift) — (Welle 4: schon erledigt: `row()` …
 - MainWindow.swift ist zu groß (1716 Zeilen). `CostsSheet`/`SavingShare`/`SavingCard`, `Row`/`AgentChips`, `Setup`/`RenderKeySetup` und die Hinweise in eigene Dateien; der … [Rest offen]
 - Die Einrichtung ist fest auf Vercel und Render verdrahtet.
 - `Platform` mit zwei Fällen blockiert neue Provider.
