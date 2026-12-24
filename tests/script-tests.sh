@@ -749,6 +749,13 @@ expect "autofix: the fire notes the kind of failure (FEA-017)" "$(jq -r '.fires[
 expect "autofix: the same failed deploy does not fire twice; the next project does" "$(fired):$(jq -c '[.fires[].deployId]' "$AUTOFIX_STATE")" '1:["d1","r1"]'
 : > "$CALLS"; afrun >/dev/null
 expect "autofix: nothing new, nothing fired" "$(fired)" "0"
+af_reset
+out="$( af_logs() { [ "${1:-}" != web ] || return 1; echo 'npm ERR! build failed'; }; afrun )"
+expect "autofix: an unreadable log is said and the next project is handed over" \
+  "$(fired) $(jq -r '[.fires[].project] | join(",")' "$AUTOFIX_STATE") $(grep -c 'log of web could not be read' <<<"$out")" "1 api 1"
+af_reset
+( af_logs() { echo 'npm warn deprecated left-pad'; }; afrun >/dev/null )
+expect "autofix: a log of npm warnings only is still handed over" "$(fired)" "1"
 # A database-state failure (Prisma P3009) needs a person: no Claude run, no retry of that commit.
 af_reset; rm -f "$DEPLOYS_CONFIG/failed-shas.json"
 ALL='[{"platform":"vercel","name":"web","repo":"me/web","ref":"main","latestState":"ERROR","latestId":"db1","latestSha":"dbdbdb1"}]'

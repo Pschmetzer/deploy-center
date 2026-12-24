@@ -1821,7 +1821,7 @@ af_payload() {  # af_payload <candidate row json>
   did="$(echo "$c" | jq -r .latestId)"; sha="$(echo "$c" | jq -r '.latestSha // ""')"
   # Masked first: the error line is taken from what leaves this Mac, never from the raw log.
   # Without npm warnings and repeated lines: every turn of the session carries the log along.
-  log="$(af_logs "$p" "$did" 2>/dev/null </dev/null | af_mask | grep -Eiv 'npm warn ' | awk '!seen[$0]++' | tail -c 30000)" || return 1
+  log="$(af_logs "$p" "$did" 2>/dev/null </dev/null | af_mask | { grep -Eiv 'npm warn ' || true; } | awk '!seen[$0]++' | tail -c 30000)" || return 1
   err="$(printf '%s\n' "$log" | af_errline)"
   state="$(echo "$c" | jq -r '.lastState // ""')"; case "$state" in pre_deploy_failed) head="Pre-deploy log" ;; update_failed) head="Deploy log" ;; *) state="" ;; esac
   local fid="${sha:0:7}"; [ -n "$fid" ] || fid="${did:0:7}"   # no commit known: the deploy id keeps the branch name apart

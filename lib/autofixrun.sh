@@ -74,7 +74,8 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
     fi
     text="$(mktemp)"
     trap_fn exit_rm "$text"
-    af_payload "$c" > "$text"
+    # Unguarded, set -e would end the run here, and every run after it, before the other projects.
+    af_payload "$c" > "$text" || { echo "autofix: the build log of $p could not be read; the next run tries again" >&2; rm -f "$text"; rc=1; [ -z "$oname" ] || out=1; continue; }
     # A failed migration or an unreachable database: a code session cannot fix it (lib/x-error-kind.sh). No cap: said once
     # for this build, and its commit is not built again by itself (lib/shafail.sh); a later commit is looked at again.
     local human; if declare -F error_kind_needs_human >/dev/null && human="$(error_kind_needs_human < "$text")"; then
