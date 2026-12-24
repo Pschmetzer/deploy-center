@@ -247,6 +247,8 @@ final class RemoteScreen: NSObject, ObservableObject {
                 d?.keyboardSetUnicodeString(stringLength: 1, unicodeString: &c); up?.keyboardSetUnicodeString(stringLength: 1, unicodeString: &c)
                 d?.post(tap: .cghidEventTap); up?.post(tap: .cghidEventTap)
             }
+        case let .key(key):
+            for down in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: key.code, keyDown: down)?.post(tap: .cghidEventTap) }
         }
     }
 

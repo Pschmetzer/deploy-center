@@ -239,7 +239,8 @@ struct ProjectList: View {
             if let t = toast {
                 UndoToast(text: t.text) { t.undo(); toast = nil }
                     .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .task(id: t.text) { try? await Task.sleep(for: .seconds(6)); toast = nil }
+                    // Cancelled by the next toast: that one stays (`try?` swallows the cancellation).
+                    .task(id: t.text) { try? await Task.sleep(for: .seconds(6)); if !Task.isCancelled { toast = nil } }
             }
         }
         .task(id: firstRead) {

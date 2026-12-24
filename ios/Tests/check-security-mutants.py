@@ -25,6 +25,8 @@ MUTANTS = [
     ("links", "ios/App/Views.swift", "if let key { store.confirmDeployKey = key }",
      "if let p = store.projects.first { Task { await store.deploy(p) } }"),
     ("intents", "ios/Common/CancelBuildIntent.swift", "static let openAppWhenRun = true", "static let openAppWhenRun = false"),
+    ("intents", "ios/App/RemoteIntents.swift", 'at the Mac). Face ID first.")\n    static let openAppWhenRun = true',
+     'at the Mac). Face ID first.")\n    static let openAppWhenRun = false'),
     ("intents", "ios/Common/CancelBuildIntent.swift", "static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication",
      "static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed"),
     ("keychain", "ios/App/Keychain.swift", "kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", "kSecAttrAccessibleAfterFirstUnlock"),

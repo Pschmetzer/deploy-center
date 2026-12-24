@@ -157,8 +157,8 @@ extension PhoneStore {
             return !OnCallMode.wanted(kind: kind, production: true, onCall: onCall,
                                       usual: NoteChoice.wanted(id: e.id, key: e.key, failuresOnly: failuresOnly, muted: muted, hidden: hidden[e.key] != nil, quiet: quiet))
         }
-        // Once per deploy, marked only when it is really told.
-        events.removeAll { e in (e.id.hasPrefix("cert:") || e.id.hasPrefix("budget:")) && (Notes.muted || !FeedNotes.take(e.id)) }
+        // Once per deploy, marked only when it is really told. Every note of the feed: its id names the day, month or step.
+        events.removeAll { e in e.key == "feed" && (Notes.muted || !FeedNotes.take(e.id)) }
         events.removeAll { e in e.id.hasPrefix("reminder:") && (Notes.muted || !FailureReminder.take(projects.first { $0.key == e.key }?.latestId ?? e.key)) }
         events.removeAll { e in e.id.hasPrefix("stale:") && (Notes.muted || !StaleWaiting.take(e.key)) }
         events.removeAll { e in e.id.hasPrefix("queued:") && (Notes.muted || !QueueAlarm.take(projects.first { $0.key == e.key }?.latestId ?? e.key)) }

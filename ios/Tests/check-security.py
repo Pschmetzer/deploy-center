@@ -131,7 +131,7 @@ def check(root):
                     bad.append(f"links: {name}: the deep link handler calls store.{verb}(): a link may only open a question")
 
         # 4 intents
-        for m in re.finditer(r"struct (\w*(?:Deploy|Rollback|Cancel)\w*Intent)\s*:\s*(\w+)", text):
+        for m in re.finditer(r"struct (\w*(?:Deploy|Rollback|Cancel|StopAll|LockMac)\w*Intent)\s*:\s*(\w+)", text):
             end = text.find("\nstruct ", m.end())
             block = text[m.end(): end if end > 0 else len(text)]
             if m.group(2) in ("WidgetConfigurationIntent", "ControlConfigurationIntent"):

@@ -34,6 +34,8 @@ tj="$DEPLOYS_CONFIG/team-journal.jsonl"
 expect "ticket: key" "$(lib 'change_ticket_in "$1"' "Hotfix OPS-12 for the cart")" "OPS-12"
 expect "ticket: issue number" "$(lib 'change_ticket_in "$1"' "fixes #42 today")" "#42"
 expect "ticket: UTF-8 is none" "$(lib 'change_ticket_in "$1"' "UTF-8 and ISO-8601 only")" ""
+expect "ticket: the pull request's own number is none" "$(lib 'change_ticket_in "$1"' $'Fix (#12)\r\n\r\nMore words')$(lib 'change_ticket_in "$1"' "Merge pull request #42 from acme/fix")" ""
+expect "ticket: a real one beside it" "$(lib 'change_ticket_in "$1"' $'Fix (#12)\n\ncloses #7') $(lib 'change_ticket_in "$1"' "Fix (OPS-5) (#12)") $(lib 'change_ticket_in "$1"' "Undo (#12) by hand")" "#7 OPS-5 #12"
 expect "rules: project replaces top" "$(lib 'change_rules_from "$1" shop' '{"requireTicket":true,"cooldownMinutes":30,"projects":{"shop":{"requireTicket":false}}}')" '{"requireTicket":false,"cooldownMinutes":30,"ticketExcepted":false}'
 expect "rules: exception lifts the ticket" "$(lib 'change_rules_from "$1" shop | jq -r .ticketExcepted' '{"requireTicket":true,"exceptions":[{"project":"shop","rule":"ticket","reason":"migration week","until":"2099-01-01"}]}')" "true"
 expect "rules: exception without a reason counts not" "$(lib 'change_rules_from "$1" shop | jq -r .ticketExcepted' '{"requireTicket":true,"exceptions":[{"project":"shop","rule":"ticket","until":"2099-01-01"}]}')" "false"

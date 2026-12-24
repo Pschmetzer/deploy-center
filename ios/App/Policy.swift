@@ -291,6 +291,7 @@ enum Policy {
     static var notTickets: Set<String> { Ticket.notTickets }   // ios/App/ChangeRecord.swift
 
     static func hasTicket(_ text: String) -> Bool {
+        let text = Ticket.withoutPRNumber(text)
         if text.range(of: #"#[0-9]+\b"#, options: .regularExpression) != nil { return true }
         let re = try? NSRegularExpression(pattern: #"\b([A-Z][A-Z0-9]{1,9})-[0-9]+\b"#)
         let ns = text as NSString

@@ -41,6 +41,7 @@ Menünamen ändern sich zwischen Versionen der Konsolen; gemeint ist immer die v
 | `hideProjectNames` | true/false | Namen werden in App, Widgets und Mitteilungen maskiert. |
 | `allowSpotlight` | true/false | false: Projekte bleiben aus Spotlight heraus. |
 | `allowMacLink` | true/false | false: Schlüssel werden nicht über den iCloud-Schlüsselbund vom Mac übernommen. |
+| `allowMacRemote` | true/false | false: die [Mac-Fernsteuerung](REMOTE.de.md) ist aus: keine Befehle an einen Mac, keine Kopplung. Ist sie an, gelten für Deploy und Rollback über den Mac Rolle, `allowDeployFromPhone`, `allowRollbackFromPhone`, `blockedProjects`, `freezeCalendar` und `workHours` wie beim direkten, und sie stehen im Audit-Protokoll. |
 | `allowDemoMode` | true/false | false: der Demo-Modus mit erfundenen Projekten ist aus. |
 | `allowedProviders` | Liste | Beliebige aus vercel, render, github. Schlüssel für andere werden nicht genutzt. |
 | `vercelTeamIds` | Liste | Nur diese Team-IDs werden gelesen (keine privaten Projekte). |

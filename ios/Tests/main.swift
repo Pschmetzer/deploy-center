@@ -1679,6 +1679,18 @@ do {
     let wt = RemoteWake.target(Data(#"{"wol":{"mac":"aa:bb:cc:dd:ee:0f","bcast":"192.168.1.255"}}"#.utf8))
     check(wt?.mac == [0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0x0f] && wt?.broadcast == "192.168.1.255" && RemoteWake.packet(wt!.mac).count == 102
           && RemoteWake.packet(wt!.mac).prefix(6).allSatisfy { $0 == 0xFF } && RemoteWake.target(Data(#"{"wol":{"mac":"zz","bcast":"1.2.3.4"}}"#.utf8)) == nil, "remote wake: magic packet")
+    // The send itself, to a listener on this machine; an address the system refuses is told.
+    do {
+        let listener = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP); defer { close(listener) }
+        var a = sockaddr_in(); a.sin_len = UInt8(MemoryLayout<sockaddr_in>.size); a.sin_family = sa_family_t(AF_INET); inet_pton(AF_INET, "127.0.0.1", &a.sin_addr)
+        var size = socklen_t(MemoryLayout<sockaddr_in>.size)
+        _ = withUnsafeMutablePointer(to: &a) { p in p.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(listener, $0, size) == 0 && getsockname(listener, $0, &size) == 0 } }
+        var wait = timeval(tv_sec: 2, tv_usec: 0); setsockopt(listener, SOL_SOCKET, SO_RCVTIMEO, &wait, socklen_t(MemoryLayout<timeval>.size))
+        let why = RemoteWake.send(Data("wake".utf8), to: "127.0.0.1", ports: [UInt16(bigEndian: a.sin_port)])
+        var buffer = [UInt8](repeating: 0, count: 16)
+        let n = recv(listener, &buffer, buffer.count, 0)
+        check(why == nil && n == 4 && RemoteWake.send(Data("wake".utf8), to: "not an address") != nil, "remote wake: sent, and a failure is told")
+    }
     let seen = RemoteLog.macSeen(Data(#"{"v":1,"at":1797606000,"classes":{"read":true,"live":false}}"#.utf8))
     check(seen?.at == t0 && seen?.classes["live"] == false && RemoteLog.macSeen(nil) == nil, "remote log: Mac last seen and its classes")
     let rows = RemoteRows.parse(#"{"sessions":[{"id":"s1","folder":"atlas","state":"working"},{"id":"s2","title":"api-demo"},{"x":1}]}"#)
@@ -1710,7 +1722,8 @@ do {
     check(ok(), "screen: the paired phone's answer is accepted")
     check(!ok("tok2") && !ok("tok", Data(repeating: 9, count: 16)) && !ok("tok", nonce, "other") && !ok("tok", nonce, fp, "xx") && !ok(k: P256.Signing.PrivateKey().publicKey), "screen: another token, challenge, certificate, device or key is refused")
     check(ScreenAuth.newToken().count == 48 && ScreenAuth.newToken() != ScreenAuth.newToken(), "screen: a token is long and new each time")
-    for i in [ScreenInput.tap(x: 0.5, y: 0.25), .drag(x: 0, y: 0, x2: 1, y2: 1), .scroll(dy: -40), .text("ls")] { check(ScreenInput.parse(i.json) == i, "screen: input \(i) survives the wire") }
+    for i in [ScreenInput.tap(x: 0.5, y: 0.25), .drag(x: 0, y: 0, x2: 1, y2: 1), .scroll(dy: -40), .text("ls"), .key(.return), .key(.delete), .key(.escape), .key(.tab)] { check(ScreenInput.parse(i.json) == i, "screen: input \(i) survives the wire") }
+    check(ScreenInput.parse(Data(#"{"k":"key","key":"f4"}"#.utf8)) == nil && ScreenKey.allCases.map(\.code) == [36, 51, 53, 48], "screen: only the four keys, by the Mac's key codes")
     check(ScreenInput.parse(Data(#"{"k":"tap","x":1.5,"y":0}"#.utf8)) == nil && ScreenInput.parse(Data(#"{"k":"key","t":"x"}"#.utf8)) == nil && ScreenInput.parse(Data(#"{"k":"scroll","dy":99999}"#.utf8)) == nil && ScreenInput.parse(Data("x".utf8)) == nil, "screen: a position outside the screen or an unknown input is dropped")
     let info = ScreenInfo(dev: "ph", hosts: ["192.168.1.5"], port: 50000, fp: fp, token: "t", exp: 100, control: false)
     check(info.usable(now: 99) && !info.usable(now: 100) && !ScreenInfo(dev: "ph", hosts: ["8.8.8.8"], port: 50000, fp: fp, token: "t", exp: 100, control: false).usable(now: 1) && !ScreenInfo(dev: "ph", hosts: [], port: 1, fp: fp, token: "t", exp: 100, control: false).usable(now: 1), "screen: the connection data holds 60 s and only own-network addresses")
