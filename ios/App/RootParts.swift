@@ -124,6 +124,11 @@ struct PrivacyShield: View {
 }
 
 extension View {
+    /// "Done" on a page that Settings also pushes, where the back button is enough.
+    func doneButton(_ shown: Binding<Bool>) -> some View {
+        toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Done", "Fertig")) { shown.wrappedValue = false } } }
+    }
+
     /// The filled button in a list row. A list tints a label's symbol in the accent color, which is the button's own color: the
     /// symbol was there but could not be seen. With the label style named, it is drawn like the text.
     func prominentRow() -> some View { labelStyle(.titleAndIcon).buttonStyle(.borderedProminent) }
