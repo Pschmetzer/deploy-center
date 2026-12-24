@@ -52,13 +52,10 @@ words_guard() {  # words_guard <the command line, without the global options>
     prev="$w"
     case "$w" in
       -*)
-        local f known=""
-        set -f
-        for f in $flags; do
-          # shellcheck disable=SC2254  # the flag list holds patterns (-*, --dry-run=*)
-          case "$w" in $f) known=1 ;; esac
-        done
-        set +f
+        local known=""
+        case " $flags " in *" $w "*) known=1 ;; esac
+        case "$w: $flags " in --dry-run=*:*" --dry-run=* "*) known=1 ;; esac
+        [ "$flags" != "-*" ] || known=1   # hook deploy
         if [ -z "$known" ]; then
           # --all is a target of off and on, in the place of the name.
           case "$w:$use" in --all:*"|--all"*) n=$((n + 1)) ;; *) die_usage "Unknown option $w. Usage: deploys $use" ;; esac

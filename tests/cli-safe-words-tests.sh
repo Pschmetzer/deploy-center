@@ -130,6 +130,9 @@ run freeze remove --match "fri 15:00"; [ "$rc" = 0 ] && ok "goes: freeze remove 
 run unlock shop; [ "$rc" = 0 ] && ok "goes: unlock shop" || fail "unlock shop" "rc=$rc $(head -n 1 "$tmp/err")"
 refused autofix forget-token --dry-run
 refused ai forget-key --dry-run
+refused rollback vercel:shop dpl_1 dpl_2
+refused cancel vercel:shop dpl_1 --to dpl_2
+refused vercel cancel shop dpl_1 dpl_2
 goes "vercel cancel" cancel vercel:shop dpl_7
 
 # cancel looks at the newest production deploy; a running preview is named, not "no deploy is running".

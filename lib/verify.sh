@@ -462,6 +462,8 @@ rollback_args() {
       *) RB_ARGS+=("$1") ;;
     esac; shift
   done
+  local w n=0; for w in ${RB_ARGS[@]+"${RB_ARGS[@]}"}; do [ "$w" = --dry-run ] || n=$((n + 1)); done
+  [ "$n" -le 1 ] || die_usage "One deploy at a time. $use"
 }
 
 # provider_rb_words <verb> <platform> <id> <name> [<words>...]: `deploys <host> rollback|cancel <name> ...` reads its
