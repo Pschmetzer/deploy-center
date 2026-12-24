@@ -62,7 +62,7 @@ struct ActionsSecretsCard: View {
                         Text(r.secrets.prefix(4).map(ActionsSecretsReport.line).joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    if let u = ActionsSecretsReport.url(r.repo) { Link(L("Open", "Öffnen"), destination: u).font(.caption) }
+                    if let u = ActionsSecretsReport.url(r.repo), !Demo.on { Link(L("Open", "Öffnen"), destination: u).font(.caption) }
                 }
                 .accessibilityElement(children: .combine)
             }

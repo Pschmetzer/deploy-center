@@ -74,7 +74,7 @@ struct VulnsCard: View {
                             .foregroundStyle(r.counts.critical + r.counts.high > 0 ? Color.warningText : Color.secondary)
                     }
                     Spacer()
-                    if let u = VulnsReport.url(r.repo) { Link(L("Open", "Öffnen"), destination: u).font(.caption) }
+                    if let u = VulnsReport.url(r.repo), !Demo.on { Link(L("Open", "Öffnen"), destination: u).font(.caption) }
                 }
                 .accessibilityElement(children: .combine)
             }

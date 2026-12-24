@@ -91,7 +91,7 @@ struct BranchProtectionCard: View {
                             .foregroundStyle(r.state == "unprotected" ? Color.warningText : Color.secondary)
                     }
                     Spacer()
-                    if let u = BranchProtectionReport.url(r.repo) { Link(L("Open", "Öffnen"), destination: u).font(.caption) }
+                    if let u = BranchProtectionReport.url(r.repo), !Demo.on { Link(L("Open", "Öffnen"), destination: u).font(.caption) }
                 }
                 .accessibilityElement(children: .combine)
             }
