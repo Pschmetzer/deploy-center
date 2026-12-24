@@ -79,8 +79,10 @@ struct ProjectDetail: View {
             DetailActionSection(store: store, asks: asks, project: p, confirmCancel: $confirmCancel, renderAction: $renderAction)
         }
         .navigationTitle(p.shownName)
+        .navigationBarTitleDisplayMode(.inline)
         // Sharing lives where iOS keeps it (B505), in the demo too: its data is made up (B506), with the state as text beside the picture (B507).
         .toolbar {
+            ToolbarItem(placement: .principal) { DetailTitle(project: p, demo: store.demo) }
             // The picture is made when the button is tapped, not on every change (IDEEN-74 B 587, 1047).
             ToolbarItem(placement: .primaryAction) { StatusCardShare(project: p) }
         }

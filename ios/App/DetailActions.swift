@@ -64,6 +64,29 @@ struct DetailActionSection: View {
     }
 }
 
+/// The title of the detail: the name (cut in the middle when long), platform and state below it, and a menu on a tap.
+struct DetailTitle: View {
+    let project: PhoneProject
+    let demo: Bool
+
+    var body: some View {
+        let p = project
+        Menu {
+            Button { Clip.copy(p.shownName) } label: { Label(L("Copy name", "Namen kopieren"), systemImage: "doc.on.doc") }
+            if !demo, let u = p.dashboardURL { Link(destination: u) { Label(L("Open dashboard", "Dashboard öffnen"), systemImage: "arrow.up.right.square") } }
+            ShareLink(item: p.shownName + ": " + p.stateText) { Label(L("Share status", "Status teilen"), systemImage: "square.and.arrow.up") }.managedShare()
+        } label: {
+            VStack(spacing: 0) {
+                Text(p.shownName).font(.headline).lineLimit(1).truncationMode(.middle)
+                Text(p.provider.rawValue + " · " + p.stateText).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            .foregroundStyle(Color.primary)
+        }
+        .accessibilityLabel(p.shownName + ", " + p.provider.rawValue + ", " + p.stateText)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
 /// The questions before a service change, an auto-deploy change and a cancel.
 struct DetailDialogs: ViewModifier {
     let store: PhoneStore
