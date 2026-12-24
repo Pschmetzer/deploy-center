@@ -287,8 +287,8 @@ struct Logo: View {
                     .background(RoundedRectangle(cornerRadius: 8).fill(lightOnClear ? Color(white: 0.18) : (scheme == .dark ? Color(white: 0.88) : Color.white)))
             } else {
                 RoundedRectangle(cornerRadius: 8).fill(color.gradient)
-                Text(String(name.prefix(1)).uppercased())
-                    .font(.system(size: size * 0.47, weight: .bold, design: .rounded))
+                Text(Self.initials(name))
+                    .font(.system(size: size * (Self.initials(name).count > 1 ? 0.38 : 0.47), weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
             }
         }
@@ -317,9 +317,15 @@ struct Logo: View {
         }
     }
 
+    /// Up to two letters, one per word ("acme-web" → "AW"), so projects of one family do not all look alike.
+    nonisolated static func initials(_ name: String) -> String {
+        name.split(whereSeparator: { "-_. /".contains($0) }).prefix(2).compactMap(\.first).map { String($0).uppercased() }.joined()
+    }
+
+    /// Follows the order of the letters too: two names with the same letters get different colors more often.
     private var color: Color {
         let palette: [Color] = [.blue, .purple, .pink, .orange, .teal, .indigo, .green, .red, .mint, .cyan]
-        let sum = name.unicodeScalars.reduce(0) { $0 &+ Int($1.value) }
-        return palette[sum % palette.count]
+        let sum = name.unicodeScalars.reduce(0) { $0 &* 31 &+ Int($1.value) }
+        return palette[Int(sum.magnitude % UInt(palette.count))]
     }
 }
