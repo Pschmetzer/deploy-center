@@ -5,6 +5,7 @@
 #   deploys sentry set <project> --org <slug> --project <slug> [--environment production] [--url https://de.sentry.io]
 #   deploys sentry off <project> | list
 #   deploys sentry report <project> [--yes]     without --yes only what would be sent
+# `deploys verify` also says how many issues are new since the live deploy (token scope event:read); it only informs.
 #   pbpaste | deploys sentry set-token | forget-token
 #
 # A project that is set up is also reported when `deploys watch` (deploy --wait, follow) sees its build become ready.
@@ -71,6 +72,53 @@ sentry_live() {
   ! sentry_sent "$k" || return 0
   if sentry_send "$c" "$sha" >&2; then sentry_remember "$k" || true; echo "Sentry: reported ${sha:0:7} of $2." >&2
   else echo "Sentry: the report of $2 failed; the deploy itself is not affected. Again: deploys sentry report $2 --yes" >&2; fi
+  return 0
+}
+
+# When what is live went live (Unix seconds): liveAt; else lastAt, which off Vercel is the newest attempt, so
+# only when that one is ready.
+sentry_live_since() {
+  DEPLOYS_ONLY="$2" "$SELF" "$1" json </dev/null 2>/dev/null \
+    | jq -r --arg n "$2" --arg plat "$1" '[.[] | select(.name == $n or .id == $n)][0]
+        | (.liveAt // (if $plat == "vercel" or .phase == "ready" then .lastAt else null end)) // empty | numbers | floor' 2>/dev/null
+}
+
+# How many issues Sentry first saw after <since> (ISO): a number, or "100+" for a full page.
+sentry_new_count() (
+  local c="$1" since="$2" base org proj env token out
+  token="$(sentry_token)"
+  [ -n "$token" ] || die "No Sentry token: set SENTRY_AUTH_TOKEN, or pbpaste | deploys sentry set-token"
+  key_shape_ok "$token" || die "The Sentry token holds a space or a quote"
+  base="$(jq -r .url <<<"$c")"; org="$(jq -r .org <<<"$c")"; proj="$(jq -r .project <<<"$c")"; env="$(jq -r .environment <<<"$c")"
+  # shellcheck disable=SC2034  # read by http_call (lib/http.sh)
+  { HTTP_AUTH="Authorization: Bearer $token"; HTTP_FIX="deploys sentry set-token (scope event:read)"; HTTP_MAX_TIME=10; }
+  out="$(http_call Sentry GET "$base/api/0/projects/$org/$proj/issues/?query=firstSeen%3A%3E$since&environment=$env&limit=100")" || exit 1
+  jq -r 'if type == "array" then (if length >= 100 then "100+" else length end) else error("not a list") end' <<<"$out" 2>/dev/null \
+    || die "Sentry did not answer with a list of issues"
+)
+
+# sentry_new <platform id> <name>: for verify. Only informs: prints one line (stderr with --json), sets SENTRY_NEW
+# to {newIssues, since} (newIssues null: unreadable, never 0) or leaves it empty when the project is not set up.
+# Always returns 0.
+sentry_new() {
+  local c since="" at="" n="" line
+  SENTRY_NEW=""
+  [ -s "$CONFIG_DIR/sentry.json" ] || return 0
+  if c="$(sentry_config)"; then
+    c="$(jq -c --arg p "$2" '.[$p] // empty' <<<"$c")" || return 0
+    [ -n "$c" ] || return 0
+    at="$(sentry_live_since "$1" "$2")" || at=""
+    if [ -n "$at" ]; then
+      since="$(date -u -r "$at" +%Y-%m-%dT%H:%M:%S 2>/dev/null || date -u -d "@$at" +%Y-%m-%dT%H:%M:%S 2>/dev/null)" || since=""
+    fi
+    if [ -n "$since" ]; then n="$(sentry_new_count "$c" "$since")" || n=""
+    else echo "Sentry: $1 does not say when what is live of $2 went live." >&2; fi
+  fi
+  if [ -n "$n" ]; then line="Sentry: $n new issue$([ "$n" = 1 ] || echo s) since the live deploy (${since/T/ } UTC, $(jq -r .environment <<<"$c"))."
+  else line="Sentry: new issues since the deploy could not be read (not the same as none)."; fi
+  SENTRY_NEW="$(jq -nc --arg n "$n" --arg s "$since" '{newIssues: (if $n == "" then null elif $n == "100+" then 100 else ($n | tonumber) end),
+    atLeast: ($n == "100+"), since: (if $s == "" then null else $s + "Z" end)}')"
+  if [ "${json:-0}" = 1 ]; then echo "$line" >&2; else echo "$line"; fi
   return 0
 }
 
