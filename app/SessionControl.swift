@@ -2518,17 +2518,3 @@ struct SessionControlView: View {
         .background(RoundedRectangle(cornerRadius: 8).fill(s.stuck ? Color.orange.opacity(0.12) : Color.secondary.opacity(0.08)))
     }
 }
-
-/// One line in the menu, only when sessions report in; it opens the window.
-struct SessionControlMenuSection: View {
-    @ObservedObject var store = SessionControlStore.shared
-    @Environment(\.openWindow) private var openWindow
-    var body: some View {
-        if !store.live.isEmpty {
-            Button(SessionControlText.summary(store.sessions) + " …") { openWindow(id: "control"); NSApp.activate(ignoringOtherApps: true) }
-            ForEach(SessionControlText.menuItems(store.sessions), id: \.id) { line in
-                Button("   " + line.text) { openWindow(id: "control"); NSApp.activate(ignoringOtherApps: true) }
-            }
-        }
-    }
-}
