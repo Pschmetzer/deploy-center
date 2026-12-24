@@ -905,6 +905,7 @@ struct DeployCenterApp: App {
             CommandGroup(after: .toolbar) {
                 Toggle(L("Demo Mode", "Demo-Modus"), isOn: $demoMode).keyboardShortcut("d", modifiers: [.command, .shift])
                 Button(L("All Sessions …", "Alle Sitzungen …")) { openWindow(id: "hub") }
+                Button(L("Project Table …", "Projekt-Tabelle …")) { openWindow(id: "projecttable") }
                 Button(L("Claude Browser", "Claude-Browser")) { ClaudeBrowser.shared.open() }
                 Button(L("New Cloud Session …", "Neue Cloud-Sitzung …")) { ClaudeBrowser.shared.open(); ClaudeBrowser.shared.composing = true }
                 Button(L("Browser with Claude and ChatGPT", "Browser mit Claude und ChatGPT")) { AppBrowser.shared.open() }
@@ -964,6 +965,8 @@ struct DeployCenterApp: App {
         // How full this Mac was: large charts, the week, a table and an export (app/PerfWindow.swift).
         Window(L("Performance", "Leistung"), id: "performance") { PerfWindowView() }
             .defaultSize(width: 980, height: 820)
+        Window(L("Project Table", "Projekt-Tabelle"), id: "projecttable") { ProjectTableView(store: store) }
+            .defaultSize(width: 900, height: 520)
         Window(L("Startup Items", "Startdienste"), id: "startup") { StartupItemsView() }
         Window(L("App Updates", "App-Updates"), id: "updates") { AppUpdatesView() }
         Window(L("Free Disk Space", "Speicher freigeben"), id: "clean") { DiskCleanView().panelHelp(.disk) }
