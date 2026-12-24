@@ -104,6 +104,7 @@ import AppKit
     } else { expect("simulate fixture decodes", false, true) }
     if let led = try? JSONDecoder().decode(LedgerReport.self, from: savingsData("ledger-report.json")) {
         expect("ledger: since", led.since ?? "", "2026-01-20")
+        expect("ledger: the folded line names the amount", led.foldedTitle, L("Savings", "Ersparnis") + " " + SavingsFormat.usdShort(0.8))
         expect("ledger: total", "\(led.usd ?? -1) \(led.skipped) \(led.vercelMinutes) \(led.renderMinutes)", "0.8 6.0 12.0 10.0")
         expect("ledger: skipped pushes", led.projects[0].skippedPushes.map(\.sha), ["a4", "a3", "a2", "a1"])
         // (0.8 + 0.2) / 11 days before, 0.2 / 11 since: the share card gets per-day numbers.
