@@ -62,4 +62,5 @@ func runDetailChecks() {
           && links.contains("https://github.com/acme/shop-web/actions?query=branch:main"), "detail: issue title, live commit and actions links")
     gh.liveSha = "bbbbbbb"
     check(!DetailCommits.gitHubLinks(gh, name: "x").contains { $0.1.path.contains("compare") || $0.1.path.hasSuffix("bbbbbbb") }, "detail: no live link when live is the newest")
+    check(DetailCommits.offlineText(readAt: d0, now: d0, calendar: cal) != DetailCommits.offlineText(readAt: nil), "detail: the offline banner names the time")
 }

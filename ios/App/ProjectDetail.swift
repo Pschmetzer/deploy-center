@@ -24,7 +24,12 @@ struct ProjectDetail: View {
         ScrollViewReader { proxy in
         List {
             // An old state is a banner on top, with the time it was read, not a line in a footer (B496, B497).
-            if store.stale.contains(p.provider) {
+            if store.offline && !store.demo {
+                Section {
+                    Label(DetailCommits.offlineText(readAt: store.loadedAt), systemImage: "wifi.slash")
+                        .font(.callout).foregroundStyle(Color.warningText)
+                }
+            } else if store.stale.contains(p.provider) {
                 Section {
                     Label(DetailCommits.staleText(provider: p.provider.rawValue, readAt: Background.providerTimes[p.provider.rawValue]), systemImage: "wifi.exclamationmark")
                         .font(.callout).foregroundStyle(Color.warningText)

@@ -52,6 +52,15 @@ enum DetailCommits {
         return L("\(provider) could not be reached just now. Showing the state last read at \(t).", "\(provider) war gerade nicht erreichbar. Gezeigt wird der Stand von \(t).")
     }
 
+    /// The banner of an open detail without a network; with the day when the state is not from today.
+    static func offlineText(readAt: Date?, now: Date = Date(), calendar: Calendar = .current) -> String {
+        guard let d = readAt else { return L("Offline.", "Offline.") }
+        var st = calendar.isDate(d, inSameDayAs: now) ? Date.FormatStyle(date: .omitted, time: .shortened) : Date.FormatStyle(date: .abbreviated, time: .shortened)
+        st = st.locale(appLocale); st.timeZone = calendar.timeZone
+        let t = d.formatted(st)
+        return L("Offline – last state from \(t).", "Offline – Stand von \(t).")
+    }
+
     /// The same commit, also when one side has only the short id (B502).
     static func same(_ a: String?, _ b: String?) -> Bool {
         guard let a, let b, !a.isEmpty, !b.isEmpty else { return false }
