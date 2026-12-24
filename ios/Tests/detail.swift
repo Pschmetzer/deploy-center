@@ -68,4 +68,6 @@ func runDetailChecks() {
     check(DetailStatus.leftText(started: d0, records: long, typical: typical, now: d0.addingTimeInterval(60), calendar: cal) == DeployPlan.eta(records: long, started: d0, now: d0.addingTimeInterval(60), calendar: cal)
           && DetailStatus.leftText(started: d0, records: long, typical: typical, now: d0.addingTimeInterval(800), calendar: cal) == HistoryInsight.remaining(elapsed: 800, typical: typical),
           "detail: a long wait is given as a clock time")
+    check(PrivacyMode.shownTitle("Fix acme checkout", masked: true) == nil && PrivacyMode.shownTitle("Fix it", masked: false) == "Fix it",
+          "detail: hidden names hide commit titles")
 }
