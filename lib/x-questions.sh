@@ -7,7 +7,7 @@
 #                                                     session reads it only once you send something there.
 #
 # From the end of each resting Claude desktop session's transcript: an AskUserQuestion with its choices, or a last
-# paragraph that asks. unread: an answer is kept that the session has not read. Secrets are masked. Without --yes
+# paragraph that asks. unread: a message (your answer or one of Deploy Center's) waits in its inbox.Secrets are masked. Without --yes
 # nothing is sent. Sourced by deploys; uses dsess_snapshot,
 # dsess_projects (lib/desktopsessions.sh), CONTROL_ASKS_RE, control_send (lib/x-control.sh), wsess_beats
 # (lib/x-waiting-sessions.sh), sleep_session_map (lib/x-sleep-session.sh), CONTROL_DIR (lib/x-control.sh), clip_copy
@@ -79,6 +79,6 @@ x_questions_main() {
       else "\(.questions | length) open question(s), \(.waitingHours) h of waiting in all:",
         (.questions[] | "", "\(.title) — \(.folder) (\(.waitingMin // "?") min)  \(.id)", "  \(.text | gsub("[\\x00-\\x08\\x0b-\\x1f\\x7f]"; " ") | gsub("\n"; "\n  "))",
           (.options | to_entries[] | "    \(.key + 1). \(.value)"),
-          (if .unread then "  an answer is saved but not read yet: send something in that session" else empty end)), "", "Answer: deploys questions --answer <id> \"text\" --yes" end' <<<"$out"
+          (if .unread then "  a message is saved for it and not read yet: send something in that session" else empty end)), "", "Answer: deploys questions --answer <id> \"text\" --yes" end' <<<"$out"
   fi
 }
