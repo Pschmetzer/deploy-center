@@ -2233,6 +2233,7 @@ struct ContentView: View {
             mainRedSince: item.platform == .vercel ? store.autofix?.mainRed[item.name] : nil,
             colorTag: store.projectColor(item), unread: SeenHeads.isNew(item), symbol: ProjectSymbol.of(item),
             slower: store.buildSlowdown(item), slowerTimes: store.buildSlowdownTimes(item)) { tick(item) }
+            .accessibilityActions { spokenRowActions(item) }
             // A merged fix waits for a click: the row stands out until it is live.
             .listRowBackground(isMerged(fix) ? ground(Color.good, 0.12) : nil)
             // From a list that could not be loaded again: grey (no colour, the text keeps its contrast).
@@ -2364,6 +2365,7 @@ struct ContentView: View {
             }
         }
         .padding(12)
+        .onChange(of: count) { _, n in AccessibilityNotification.Announcement(n == 0 ? L("Nothing is ticked", "Nichts ist angehakt") : L("\(n) ticked", "\(n) angehakt")).post() }
         .background { savedSearchKeys }
         // ⌘A works with the menu closed too; the menu item shows the shortcut.
         .background {
