@@ -271,6 +271,12 @@ dispatch_cloud() {
           break ;;
       429) st="$(jq -c --arg a "$acct" --argjson t "$((now + 3600))" '.cooldown = ((.cooldown // {}) + {($a): $t})' <<<"$st")"
            DISPATCH_WHY="the account $(tasks_account_label "$acct" 2>/dev/null) is at its limit" ;;
+      # A dead token or a routine that is gone is that account's problem alone: the next one, and said once a day.
+      401|403|404) DISPATCH_WHY="the routine answered HTTP $code"
+           if [ "$(jq -r --arg a "$acct" '.broken[$a] // 0' <<<"$st")" != "$((now / 86400))" ]; then
+             ! declare -F af_notify >/dev/null || af_notify "Dispatch: the routine of the Claude account $(tasks_account_label "$acct" 2>/dev/null) answered HTTP $code, so backlog items skip it. Renew its token (pbpaste | deploys tasks set-token --routine $routine), or name a new routine (deploys tasks routine <trig_id> --account $acct)." >/dev/null || true
+             st="$(jq -c --arg a "$acct" --argjson d "$((now / 86400))" '.broken = ((.broken // {}) + {($a): $d})' <<<"$st")"
+           fi ;;
       *) DISPATCH_WHY="the routine answered HTTP $code"; break ;;
     esac
   done

@@ -61,6 +61,7 @@ cat > "$tmp/fire" <<SH
 #!/bin/bash
 echo "\$1" >> "$tmp/fire.log"; cat "\$2" > "$tmp/fire-\$(wc -l < "$tmp/fire.log" | tr -d ' ').txt"
 code=200; [ -f "$tmp/fire-429-\$1" ] && code=429
+[ -f "$tmp/fire-401-\$1" ] && code=401
 n="\$(wc -l < "$tmp/fire.log" | tr -d ' ')"
 printf '%s\t{"claude_code_session_url":"https://claude.ai/code/session_x%s"}' "\$code" "\$n"
 SH
@@ -137,6 +138,12 @@ expect "no room: nothing starts" "$("$D" dispatch tick --yes --json | jq '.start
 j="$("$D" dispatch tick --yes --json)"
 expect "429: the other account's routine takes it" "$(tail -n 1 "$tmp/fire.log")" "trig_bbbb2222"
 expect "the account at its limit waits" "$("$D" dispatch status --json | jq -r '.cooldown | keys | join(",")')" "acct-one-0001"
+
+rm -f "$tmp"/fire-429-*; : > "$tmp/fire.log"; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"; touch "$tmp/fire-401-trig_aaaa1111"
+DEPLOYS_NOTIFY_CMD="cat >> '$tmp/notes'" "$D" dispatch tick --yes --json >/dev/null
+expect "401: the other account's routine takes it" "$(tail -n 1 "$tmp/fire.log")" "trig_bbbb2222"
+expect "401: told once, with the renewal command" "$(grep -c 'set-token --routine trig_aaaa1111' "$tmp/notes")" "1"
+rm -f "$tmp"/fire-401-*
 
 # --- a cloud bundle gives its place back once its items are in a pull request, on main or out of the list ---
 rm -f "$tmp"/fire-429-*; : > "$tmp/fire.log"; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
