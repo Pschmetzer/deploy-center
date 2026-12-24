@@ -443,13 +443,23 @@ struct ClaudeMenu: View {
     }
 }
 
+/// The clicks on "Ask again" / "Try again": each asks past the kept answers once, not every request after it
+/// (a language switch would pay again for an answer already there).
+struct AskAttempt {
+    private(set) var count = 0
+    private var fresh = false
+    mutating func again() { count += 1; fresh = true }
+    /// True for the one request the click asked for.
+    mutating func takeFresh() -> Bool { defer { fresh = false }; return fresh }
+}
+
 struct ClaudeAnswerSheet: View {
     let item: Item
     @State var ask: ClaudeAI.Ask
     @Environment(\.dismiss) private var dismiss
     @State private var answer: ClaudeAnswer?
     @State private var error: String?
-    @State private var attempt = 0
+    @State private var attempt = AskAttempt()
     /// The text field for your own question; sent with Return or "Ask".
     @State private var draft = ""
     /// Hands this failed build to Autofix (`Store.fixWithClaude`); nil when Autofix cannot take it.
@@ -499,7 +509,7 @@ struct ClaudeAnswerSheet: View {
                 } else if let error {
                     VStack(alignment: .leading, spacing: 8) {
                         ErrorText(Demo.scrub(error, items: [item]))
-                        Button(L("Try again", "Nochmal versuchen")) { attempt += 1 }
+                        Button(L("Try again", "Nochmal versuchen")) { attempt.again() }
                     }
                 } else {
                     VStack(spacing: 8) {
@@ -532,7 +542,7 @@ struct ClaudeAnswerSheet: View {
             HStack {
                 if let answer {
                     CopyButton(title: L("Copy", "Kopieren")) { answer.text }
-                    Button(L("Ask again", "Neu fragen")) { attempt += 1 }
+                    Button(L("Ask again", "Neu fragen")) { attempt.again() }
                         .help(L("Asks Claude anew and costs tokens; without it the kept answer is shown", "Fragt Claude neu und kostet Tokens; sonst bleibt die gemerkte Antwort"))
                     if case .notes = ask {
                         ShareLink(item: answer.text) { Label(L("Share", "Teilen"), systemImage: "square.and.arrow.up") }
@@ -548,15 +558,16 @@ struct ClaudeAnswerSheet: View {
         }
         .padding(16)
         .frame(minWidth: 460, idealWidth: 540, minHeight: 260, idealHeight: 340)
-        .task(id: "\(ask.id)|\(attempt)") {
+        .task(id: "\(ask.id)|\(attempt.count)") {
             if preset { return }
             answer = nil; error = nil
             if awaitingQuestion { return }
             // The same question about the same build is answered from the cache (no tokens);
-            // "Ask again" / "Try again" asks anew and keeps the new answer.
+            // "Ask again" / "Try again" asks anew, once, and keeps the new answer.
+            let fresh = attempt.takeFresh()
             do {
                 if let version = ClaudeAI.cacheVersion(ask, item: item) {
-                    answer = try await ClaudeAI.ask(ask, project: item.id, version: version, fresh: attempt > 0)
+                    answer = try await ClaudeAI.ask(ask, project: item.id, version: version, fresh: fresh)
                 } else {
                     answer = try await ClaudeAI.ask(ask, project: item.id)
                 }

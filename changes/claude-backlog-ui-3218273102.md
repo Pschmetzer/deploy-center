@@ -1,3 +1,4 @@
 - Shortcuts and Siri say "1 open finding" for a single Codex finding, not "1 open findings".
 - "Copy the CI health" says at once that it is reading, and asks GitHub once instead of twice. `deploys ci-health --json --markdown` gives the table along with the numbers.
 - Claude's answers keep the "#" of a pull request number at the start of a line.
+- After "Ask again", switching the release notes between EN and DE shows the kept answer again instead of spending tokens.

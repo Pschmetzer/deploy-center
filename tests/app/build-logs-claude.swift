@@ -131,4 +131,10 @@ import AppKit
     expect("markdown: six marks are a heading", MarkdownText.isHeading("###### a"), true)
     expect("markdown: seven are not", MarkdownText.isHeading("####### a"), false)
     expect("markdown: a list line gets a bullet", MarkdownText.plainLine("- #42 merged"), "• #42 merged")
+
+    var attempt = AskAttempt()
+    expect("ask again: the first question uses the kept answer", attempt.takeFresh(), false)
+    attempt.again()
+    expect("ask again: the click asks anew", attempt.takeFresh(), true)
+    expect("ask again: the next language switch does not", attempt.takeFresh(), false)
 }
