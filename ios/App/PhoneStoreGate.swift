@@ -242,6 +242,11 @@ extension PhoneStore {
         }
     }
 
+    /// For is:needs-approval: known only once `approvalsOpen` found approvals missing for the waiting commit.
+    func approvalStatus(_ p: PhoneProject) -> Approvals.Status? {
+        p.headSha.flatMap { approvalsSeen[p.key + "@" + $0]?.open == true ? .needed(have: 0, need: 1) : nil }
+    }
+
     /// How many waiting projects are held back by missing approvals: each is asked the deploy gate, and an answer
     /// counts for 15 minutes per commit. A project whose approvals cannot be read is not counted. Says and records nothing.
     func approvalsOpen() async -> Int {
