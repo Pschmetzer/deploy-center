@@ -221,7 +221,7 @@ deploys prs claude auto on|off|status               # switch to the Claude accou
 deploys prs drop-check <owner/repo> <branch> <check> --yes   # take a required check that never runs (GitHub Actions off) out of the branch protection; only by hand
 deploys cloud-move [--yes] | on|off                   # ask sessions that need nothing of this Mac to continue in the cloud; the list shows what is still to commit or push
 deploys best-account [--json]                         # the Claude account with the most free 7-day limit: start new sessions there
-deploys waiting-sessions [--json] [--archive|--nudge --yes]   # sessions that wait for you: archive those with a merged or closed PR, send the rest a "continue"
+deploys waiting-sessions [--json] [--archive|--nudge --yes]   # sessions that wait for you: archive those with a merged or closed PR, send a "continue" to those that still take a step (one whose turn ended reads a message only once you type there)
 deploys done-check [--hours 72] [--json] [--nudge --yes]   # sessions that claim "done" but left files uncommitted, unpushed or without a pull request (exit 1)
 deploys since-incident <"YYYY-MM-DD HH:MM"|HH:MM|3h> [--project <p>] [--hours 48] [--offline] [--json]   # which deploys and commits went live before a bug was reported
 deploys questions [--json] [--answer <id> "text" --yes]   # every open question of your sessions, longest wait first; answer one
@@ -559,7 +559,7 @@ deploys control alert --asking-min 10  # also once per permission question open 
 deploys control history --days 7 [--summary] [--csv]   # only what ended in the last 7 days; --csv: a table for a spreadsheet; --summary ends with a total
 deploys control history [--last N] [--folder shop]   # the sessions that ended and were cleaned: folder, start, how long, tool calls and prompts (read only)
 deploys control history --summary --last 200   # per folder: sessions, time, tool calls and failed ones, the most time first
-deploys control nudge [--yes]          # act on sessions that hang on their own: "go on" to one whose turn ended 10 min ago without a question to you, "stop repeating" to one that makes the same call 4 times, a Bash call over its limit ended; still no step 30 min later: journal (stalled) and a notification. Never one that waits for your answer. Without --yes it only shows
+deploys control nudge [--yes]          # act on sessions that hang on their own: "stop repeating" to one that makes the same call 4 times, a Bash call over its limit ended; still no step 30 min later: journal (stalled) and a notification. Never one that waits for your answer or whose turn ended: that one reads a message only once you type there. Without --yes it only shows
 deploys control watch --nudge          # the same each round; nudge --on-stop on: the plugin hook lets a turn that ends right after announcing its next step go on once
 deploys control show <session>         # everything about one session: folder, state, steps, Bash calls with pid and age, its limit, unread messages, the last handover (read only)
 deploys control log <session> [--last N]   # what Deploy Center handed that session, when and at which step (read only)
@@ -956,7 +956,6 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_COMPRESS_DAYS` | days a project must be untouched before `deploys disk clear compress` compresses its files (default 30) |
 | `DEPLOYS_CONTROL_QUIET` | hours in which `deploys control alert` (and `watch --notify`) tells nothing, e.g. `22-7` (22:00 to 6:59) or `12-13`; a hang that lasts is told once they are over. The Mac app has its own hours for session notifications (Settings) and starts with this value when it is set |
 | `DEPLOYS_CONTROL_LOOP_N`, `DEPLOYS_CONTROL_LOOP_MIN` | when `deploys control loops`, `list` and `alert` count a session as turning in circles: the same error or tool call this many times (3) within this many minutes (10); `DEPLOYS_CONTROL_LOOP_NOW` fixes their clock for tests |
-| `DEPLOYS_CONTROL_NUDGE_IDLE_MIN` | minutes after which `deploys control nudge` (and `watch --nudge`) tells a session whose turn ended without a question to you to go on (default 10) |
 | `DEPLOYS_CONTROL_WAITING_MIN` | minutes after which `deploys control alert` (and `watch --notify`) tells once that a session finished its turn and waits for you; off when not set (`alert --waiting-min N` sets it for one run) |
 | `DEPLOYS_CONTROL_STUCK_MIN` | minutes after which `deploys control list` calls a session stuck (default 20; a command with its own rule in `deploys control limit` gets that) |
 | `DEPLOYS_PRSCHECK_MERGE_RETRY` | `deploys prs check`: seconds a pull request GitHub refused to merge (a required review, a rule, a merge queue) waits before it is built again, unless a new push comes (default 21600) |

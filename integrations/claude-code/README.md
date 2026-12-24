@@ -177,7 +177,7 @@ and reports. When a session is about to end its turn, the message makes it go on
   or approves a permission.
 - **Ending a hung call** (`deploys control abort <session> --yes`, or `/deploy-center:deploys-sessions`
   after your yes) ends that call and its processes, and the session is told why. Without `--yes` it only lists them.
-- **Limits.** An idle session (waiting for you) reads a message only at its next step. Cloud sessions cannot
+- **Limits.** An idle session (waiting for you) reads a message only once you type there: no hook runs before that. Cloud sessions cannot
   be reached, because their files are not on this Mac. The inbox files are readable by you only.
 
 ## Status line

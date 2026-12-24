@@ -283,7 +283,7 @@ enum HubText {
     }
 
     /// To a background session that rests: stopped first, since `--resume` of a running one makes a copy. Any other gets
-    /// the message at its next step.
+    /// the message at its next step; a resting one takes none until someone types there.
     func send(_ text: String, to s: HubSession) async -> Bool {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !busy, !text.isEmpty, !s.isCloud else { return false }
@@ -298,7 +298,8 @@ enum HubText {
         }
         do {
             _ = try await Tool.run(["control", "send", s.id, "--stdin"], stdin: text, timeout: 30)
-            note = L("Sent; the session reads it at its next step.", "Gesendet; die Sitzung liest es bei ihrem nächsten Schritt.")
+            note = s.status == .idle ? L("Queued; the session waits for you and reads it only once you type there.", "Vorgemerkt; die Sitzung wartet auf dich und liest es erst, wenn du dort tippst.")
+                : L("Sent; the session reads it at its next step.", "Gesendet; die Sitzung liest es bei ihrem nächsten Schritt.")
             return true
         } catch { note = error.localizedDescription; return false }
     }

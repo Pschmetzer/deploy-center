@@ -1,6 +1,6 @@
 #!/bin/bash
-# Tests for `deploys control nudge` (lib/x-control.sh): sessions that wait without a reason, turn in circles or stand
-# still. Made-up heartbeats and transcripts, one stand-in process for "alive"; no Claude Code, no network.
+# Tests for `deploys control nudge` (lib/x-control.sh): sessions that turn in circles or stand still; one whose turn
+# ended is left alone. Made-up heartbeats and transcripts, one stand-in process for "alive"; no Claude Code, no network.
 # Run: tests/control-nudge-tests.sh
 . "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
@@ -45,8 +45,7 @@ beat done7777 ended "$tmp/idle.jsonl" $((now - 1200))
 
 j="$("$D" control nudge --json)"
 expect "without --yes nothing is done" "$(jq -r .done <<<"$j")" "false"
-expect "the sessions to nudge" "$(jq -r '[.nudges[] | .session] | sort | join(" ")' <<<"$j")" "idle1111 loop4444 ping5555"
-expect "a turn that ended without a question: go on" "$(jq -r '.nudges[] | select(.session == "idle1111") | .action' <<<"$j")" "note"
+expect "the sessions to nudge, not the one whose turn ended" "$(jq -r '[.nudges[] | .session] | sort | join(" ")' <<<"$j")" "loop4444 ping5555"
 case "$(jq -r '.nudges[] | select(.session == "loop4444") | .why' <<<"$j")" in *"npm test"*) ok "the circle names the call" ;; *) fail "the circle names the call" "$j" ;; esac
 expect "nothing written yet" "$(ls "$DEPLOYS_CONFIG/control/inbox" 2>/dev/null | wc -l | tr -d ' ')" "0"
 
@@ -58,7 +57,8 @@ expect "a missing transcript says nothing" "$f" "{}"
 
 out="$("$D" control nudge --yes)"
 case "$out" in Nudged:*) ok "with --yes it nudges" ;; *) fail "with --yes it nudges" "$out" ;; esac
-expect "a message in the inbox of the idle one" "$(jq -r .kind "$DEPLOYS_CONFIG/control/inbox/idle1111.jsonl")" "note"
+expect "a message in the inbox of the circling one" "$(jq -r .kind "$DEPLOYS_CONFIG/control/inbox/loop4444.jsonl")" "note"
+expect "none for the one whose turn ended" "$([ -e "$DEPLOYS_CONFIG/control/inbox/idle1111.jsonl" ] && echo yes || echo no)" "no"
 expect "none for the one that asks" "$([ -e "$DEPLOYS_CONFIG/control/inbox/ask22222.jsonl" ] && echo yes || echo no)" "no"
 expect "none for the permission question" "$([ -e "$DEPLOYS_CONFIG/control/inbox/perm3333.jsonl" ] && echo yes || echo no)" "no"
 expect "the same cause only once" "$("$D" control nudge --json | jq '.nudges | length')" "0"
@@ -68,9 +68,16 @@ jq -c 'with_entries(.value.at -= 1860)' "$DEPLOYS_CONFIG/control/nudged.json" > 
 # loop4444 made a step since its nudge; the others did not
 jq -c --argjson at "$((now + 1))" '.lastAt = $at' "$S/loop4444.json" > "$tmp/b" && mv "$tmp/b" "$S/loop4444.json"
 j="$("$D" control nudge --yes --json)"
-expect "standstill after the nudge, not for one that moved" "$(jq -r '[.nudges[] | select(.action == "standstill") | .session] | sort | join(" ")' <<<"$j")" "idle1111 ping5555"
-expect "the standstill is in the journal" "$(find "$tmp" -name journal.jsonl -exec cat {} + 2>/dev/null | jq -s '[.[] | select(.result == "stalled")] | length')" "2"
+expect "standstill after the nudge, not for one that moved" "$(jq -r '[.nudges[] | select(.action == "standstill") | .session] | sort | join(" ")' <<<"$j")" "ping5555"
+expect "the standstill is in the journal" "$(find "$tmp" -name journal.jsonl -exec cat {} + 2>/dev/null | jq -s '[.[] | select(.result == "stalled")] | length')" "1"
 expect "a standstill only once" "$("$D" control nudge --json | jq '[.nudges[] | select(.action == "standstill")] | length')" "0"
+
+out="$("$D" control send idle1111 "status?")"
+case "$out" in *"only once you type there"*) ok "send: a session whose turn ended is said to read it later" ;; *) fail "send: a session whose turn ended is said to read it later" "$out" ;; esac
+case "$("$D" control send fine6666 "status?")" in *"at its next step"*) ok "send: a working session reads it at its next step" ;; *) fail "send: a working session reads it at its next step" "" ;; esac
+expect "send --json says it" "$("$D" control send idle1111 --json "status?" | jq .waiting)" "true"
+expect "list marks the unread message of a waiting one" "$("$D" control list | grep -c 'idle1111.*read only once you type there')" "1"
+expect "--idle-min of an old script is still taken" "$("$D" control nudge --idle-min 1 >/dev/null 2>&1; echo $?)" "0"
 
 expect "--loop below 2 is refused" "$("$D" control nudge --loop 1 >/dev/null 2>&1; echo $?)" "2"
 

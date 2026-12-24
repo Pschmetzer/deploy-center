@@ -48,7 +48,8 @@ x_questions_main() {
       | [$b[] | select(.pid as $x | ($p | index($x)) != null and .state != "ended")] | max_by(.lastAt // 0) | .session // empty' <<<"$snap")"
     [[ "$sid" =~ ^[A-Za-z0-9_-]+$ ]] || die "No running session $answer the control channel reaches: answer it in the app."
     control_send "$sid" note "$text"
-    echo "Sent to $answer; it gets the answer at its next step."
+    if control_rests "$sid"; then echo "Queued for $answer: it waits for you and reads the answer only once you type there."
+    else echo "Sent to $answer; it gets the answer at its next step."; fi
     return 0
   fi
   while IFS= read -r row; do

@@ -58,8 +58,8 @@ struct SessionFlowMenuSection: View {
             Button(L("Send the other waiting sessions “continue” …", "Den übrigen wartenden Sitzungen „weiter“ schicken …")) {
                 Task {
                     await SessionFlow.confirmAndRun(L("Send “continue”?", "„weiter“ schicken?"),
-                        detail: L("Each session gets one message at its next step (once per 6 hours). Permission questions are never answered.",
-                                  "Jede Sitzung bekommt einmal eine Nachricht bei ihrem nächsten Schritt (höchstens alle 6 Stunden). Rückfragen zu Berechtigungen werden nie beantwortet."),
+                        detail: L("Only a session that still takes a step gets one (at most once per 6 hours). One that ended its turn reads nothing until you type there, so it gets none. Permission questions are never answered.",
+                                  "Nur eine Sitzung, die noch einen Schritt macht, bekommt eine (höchstens alle 6 Stunden). Wessen Zug endete, liest erst, wenn du dort tippst, und bekommt keine. Rückfragen zu Berechtigungen werden nie beantwortet."),
                         ["waiting-sessions", "--nudge"])
                 }
             }

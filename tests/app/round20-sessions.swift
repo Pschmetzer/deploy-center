@@ -33,6 +33,8 @@ func controlSession20(_ id: String = "cccc3333", state: String = "working", bash
     expect("20-2 waits 3 min", SessionControlText.pendingText(controlSession20(pending: true, extra: #","pendingS":180"#)) ?? "nil",
            L("message waiting 3 min", "Nachricht wartet seit 3 min"))
     expect("20-2 no age", SessionControlText.pendingText(controlSession20(pending: true)) ?? "nil", L("message waiting", "Nachricht wartet"))
+    expect("20-2 a waiting session says when it reads", SessionControlText.pendingText(controlSession20(state: "waiting", pending: true)) ?? "nil",
+           L("message waiting", "Nachricht wartet") + L(", read once you type there", ", wird gelesen, wenn du dort tippst"))
     expect("20-2 just now", SessionControlText.pendingText(controlSession20(pending: true, extra: #","pendingS":2"#)) ?? "nil", L("message waiting", "Nachricht wartet"))
 }
 

@@ -3,15 +3,16 @@
 #
 #   deploys waiting-sessions [--json]            the waiting sessions, each with a suggestion
 #   deploys waiting-sessions --archive --yes     queue those whose pull requests are all merged or closed for archiving
-#   deploys waiting-sessions --nudge --yes       send the others a "continue" through `deploys control send`
+#   deploys waiting-sessions --nudge --yes       send a "continue" to those that still take a step
 #
 # Suggestion per session: "archive" when it has pull requests and every one is merged or closed (nothing is left to
 # answer), else "nudge" when a heartbeat of the control channel (deploy-center plugin, session_control) reaches it and it
-# is not waiting on a permission question, else "open" (answer it in the app). Without --yes nothing is sent or queued.
+# neither waits on a permission question nor ended its turn (then no hook runs and a message is read only once you type
+# there), else "open" (answer it in the app). Without --yes nothing is sent or queued.
 # Archiving goes into the queue of `deploys desktop-sessions archive` (the Claude app archives it); no branch and no pull
 # request is touched. Each session is nudged once per waiting spell. Sourced by deploys; uses dsess_snapshot,
 # dsess_queue_read, dsess_queue_write, dsess_now (lib/desktopsessions.sh), control_send, CONTROL_DIR, journal_add.
-# x-command: waiting-sessions | sessions that wait for you: archive the ones with a merged/closed PR, nudge the rest | deploys waiting-sessions [--json] [--archive|--nudge --yes]
+# x-command: waiting-sessions | sessions that wait for you: archive the ones with a merged/closed PR, nudge those a message reaches | deploys waiting-sessions [--json] [--archive|--nudge --yes]
 
 wsess_text() { printf '%s' "Deploy Center: this session waited for an answer. If nothing is open for you to decide, continue with the task and finish it (commit, push, pull request). If you need a decision, ask it in one short question."; }
 
@@ -24,7 +25,7 @@ wsess_list() {
      | {id: $s.id, account: $l, accountId: $aid, title: ($s.title | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:80]), folder: $s.folder, idleMin: $s.idleMin,
         prs: [$s.prs[] | "#\(.number // "?") \(.state | ascii_downcase)"], pinned: $s.pinned,
         control: ($b.session // null), asking: (($b.asking // null) != null and ($b.asking.kind // "") == "permission"),
-        suggest: (if $done and ($s.pinned | not) then "archive" elif $b != null and (($b.asking.kind // "") != "permission") then "nudge" else "open" end)}]' <<<"$1"
+        suggest: (if $done and ($s.pinned | not) then "archive" elif $b != null and $b.state != "waiting" and (($b.asking.kind // "") != "permission") then "nudge" else "open" end)}]' <<<"$1"
 }
 
 wsess_beats() {
@@ -48,7 +49,8 @@ x_waiting_sessions_main() {
     if [ "${json:-0}" = 1 ]; then jq -c '{waiting: length, sessions: .}' <<<"$rows"; return 0; fi
     [ "$(jq length <<<"$rows")" -gt 0 ] || { echo "No session waits for you."; return 0; }
     jq -r '"Sessions waiting for you: \(length)", (.[] | "  \(.suggest)  \(.title) — \(.folder)" + (if (.prs | length) > 0 then " (\(.prs | join(", ")))" else "" end)),
-      "Archive the done ones: deploys waiting-sessions --archive --yes · send the rest a continue: deploys waiting-sessions --nudge --yes"' <<<"$rows"
+      "Archive the done ones: deploys waiting-sessions --archive --yes. A session that ended its turn reads a message only once you type there: open it in the app.",
+      (if any(.[]; .suggest == "nudge") then "Send those marked nudge a continue: deploys waiting-sessions --nudge --yes" else empty end)' <<<"$rows"
     return 0
   fi
   if [ "$yes" != 1 ]; then echo "Nothing is $act""d without --yes; list: deploys waiting-sessions"; return 0; fi
@@ -81,4 +83,5 @@ x_waiting_sessions_main() {
     n=$((n + 1)); echo "  nudged: $(jq -r .title <<<"$row")"
   done < <(jq -c '.[] | select(.suggest == "nudge")' <<<"$rows")
   echo "Nudged $n (each session once per 6 hours; it gets the message at its next step)."
+  echo "A session that ended its turn gets none: it reads a message only once you type there."
 }

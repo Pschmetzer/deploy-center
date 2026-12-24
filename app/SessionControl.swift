@@ -239,6 +239,14 @@ enum SessionControlText {
                  "\(name) wartet auf eine Eingabe: Der Stopp ist vorgemerkt, wird aber erst gelesen, wenn die Sitzung weitermacht (in ihrem Terminal antworten).")
     }
 
+    /// The line after a message was queued; a waiting session reads it only once someone types there.
+    static func sentDone(_ s: ControlSession) -> String {
+        let name = Demo.mask(s.folder)
+        guard s.state == "waiting" else { return L("Message sent to \(name); it arrives at the next step.", "Nachricht an \(name) gesendet; sie kommt beim nächsten Schritt an.") }
+        return L("Message queued for \(name): it waits for you and reads it only once you type there.",
+                 "Nachricht für \(name) vorgemerkt: Die Sitzung wartet auf dich und liest sie erst, wenn du dort tippst.")
+    }
+
     /// What to do when the list cannot be read; `deploys doctor` names what is missing.
     static func failedHint(_ error: String) -> String {
         let e = error.lowercased()
@@ -484,9 +492,9 @@ enum SessionControlText {
     static func sendAllSummary(total: Int, failed: [(folder: String, reason: String)]) -> String {
         let ok = total - failed.count
         if failed.isEmpty {
-            return total == 1 ? L("Message sent to 1 session; it reads it at its next step.", "Nachricht an 1 Sitzung gesendet; sie liest sie beim nächsten Schritt.")
-                              : L("Message sent to \(total) sessions; each reads it at its next step.",
-                                  "Nachricht an \(total) Sitzungen gesendet; jede liest sie beim nächsten Schritt.")
+            return total == 1 ? L("Message queued for 1 session; it reads it only once you type there.", "Nachricht für 1 Sitzung vorgemerkt; sie liest sie erst, wenn du dort tippst.")
+                              : L("Message queued for \(total) sessions; each reads it only once you type there.",
+                                  "Nachricht für \(total) Sitzungen vorgemerkt; jede liest sie erst, wenn du dort tippst.")
         }
         let list = failed.map { $0.reason.isEmpty ? Demo.mask($0.folder) : "\(Demo.mask($0.folder)) (\(Demo.text(String($0.reason.prefix(80)))))" }.joined(separator: ", ")
         return L("Sent to \(ok) of \(total) sessions. Failed: \(list)", "An \(ok) von \(total) Sitzungen gesendet. Fehlgeschlagen: \(list)")
@@ -699,13 +707,17 @@ enum SessionControlText {
     /// "message waiting 3 min" (IDEEN-20 2), from the age of the oldest unread message; nil when none waits.
     static func pendingText(_ s: ControlSession) -> String? {
         guard s.pending else { return nil }
-        guard let p = s.pendingS, p >= 5 else { return L("message waiting", "Nachricht wartet") }
-        return L("message waiting \(span(Int(p)))", "Nachricht wartet seit \(span(Int(p)))")
+        let later = s.state == "waiting" ? L(", read once you type there", ", wird gelesen, wenn du dort tippst") : ""
+        guard let p = s.pendingS, p >= 5 else { return L("message waiting", "Nachricht wartet") + later }
+        return L("message waiting \(span(Int(p)))", "Nachricht wartet seit \(span(Int(p)))") + later
     }
 
     /// A message unread for 10 minutes (IDEEN-31 2): the session takes no step, so it may be stuck or idle.
     static func pendingStale(_ s: ControlSession) -> Bool { s.live && s.pending && (s.pendingS ?? 0) >= 600 }
     static func pendingHelp(_ s: ControlSession) -> String {
+        if s.state == "waiting" {
+            return L("The session waits for you: it reads the message only once you type there.", "Die Sitzung wartet auf dich: Sie liest die Nachricht erst, wenn du dort tippst.")
+        }
         pendingStale(s) ? L("Unread for over 10 minutes: the session takes no step. It reads the message at its next one.",
                             "Seit über 10 Minuten ungelesen: die Sitzung macht keinen Schritt. Sie liest die Nachricht beim nächsten.")
                         : L("The session reads the message at its next step.", "Die Sitzung liest die Nachricht beim nächsten Schritt.")
@@ -1097,7 +1109,7 @@ enum SessionControlText {
     static func allQuestion(_ targets: [ControlSession]) -> (title: String, info: String) {
         let names = targets.map { "• " + Demo.mask($0.folder) }.joined(separator: "\n")
         return (L("Send this message to \(targets.count) waiting sessions?", "Diese Nachricht an \(targets.count) wartende Sitzungen senden?"),
-                L("Each reads it at its next step:\n\(names)", "Jede liest sie beim nächsten Schritt:\n\(names)"))
+                L("They wait for you: each reads it only once you type there.\n\(names)", "Sie warten auf dich: Jede liest sie erst, wenn du dort tippst.\n\(names)"))
     }
 
     /// How many live sessions work in each folder (by full path), only where two or more do (IDEEN-21 3).
@@ -1544,8 +1556,7 @@ final class SessionControlStore: ObservableObject {
     /// True when `control send` took it; the message sheet keeps the text as a draft otherwise.
     @discardableResult
     func send(_ s: ControlSession, text: String, reread: Bool = true) async -> Bool {
-        let ok = await act(["control", "send", s.session, text], done: L("Message sent to \(Demo.mask(s.folder)); it arrives at the next step.",
-                                                               "Nachricht an \(Demo.mask(s.folder)) gesendet; sie kommt beim nächsten Schritt an."), reread: reread)
+        let ok = await act(["control", "send", s.session, text], done: SessionControlText.sentDone(s), reread: reread)
         if ok { lastSent[s.session] = (text, Date()); sentTools[s.session] = s.tools ?? 0 }
         return ok
     }
