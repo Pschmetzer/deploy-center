@@ -1,0 +1,1 @@
+- The start page of the video editor keeps each cut's summary and picture in memory (by file and day saved), so scrolling a long list no longer reads the JSON and grabs a video frame again.
