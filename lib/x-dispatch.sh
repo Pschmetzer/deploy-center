@@ -8,7 +8,8 @@
 #                                                   handed out already)
 #   deploys dispatch tick --yes [--dry-run] [--json]
 #                                                   start as many bundles as there is room for now: 1 to perSession
-#                                                   items (default 3) of one repo per session
+#                                                   items (default 3) of one repo per session; with no place free it
+#                                                   ends without reading the queue
 #   deploys dispatch status [--json]                what runs: local and cloud bundles, the room left, the cooldowns, and what was
 #                                                   refused to the sessions here (with the line for localTools)
 #                                                   (a cloud bundle gives its place back once every item is in a pull
@@ -186,15 +187,15 @@ dispatch_prs() {
     | tr '[:upper:]' '[:lower:]'
 }
 
-# dispatch_queue: JSON {items: [...], repos: n}. Each item: id, repo, dir, file, text, place, placeWhy, status (queued,
-# main, pr, running, failed, held) and why.
+# dispatch_queue [<repos, one a line: folder, name or owner/name>]: JSON {items: [...], repos: n}. Each item: id, repo,
+# dir, file, text, place, placeWhy, status (queued, main, pr, running, failed, held) and why.
 dispatch_queue() {
   local st now ttl d ref slug items prs ghok log macwhy next key seen=" " out='[]' only="${1:-}"
   st="$(dispatch_state)"; now="$(dispatch_now)"; ttl="$(dispatch_conf | jq -r '.ttlHours')"
   while IFS= read -r d; do
     [ -n "$d" ] || continue
     slug="$(dispatch_slug "$d")"
-    if [ -n "$only" ] && [ "$only" != "$d" ] && [ "$only" != "${d##*/}" ] && [ "$(printf '%s' "$only" | tr '[:upper:]' '[:lower:]')" != "$(printf '%s' "$slug" | tr '[:upper:]' '[:lower:]')" ]; then continue; fi
+    [ -z "$only" ] || printf '%s\n' "$only" | grep -qixF -e "$d" -e "${d##*/}" -e "${slug:-$d}" || continue
     # A second checkout of the same repo has the same list: its items would go out twice.
     key="$(printf '%s' "$slug" | tr '[:upper:]' '[:lower:]')"
     if [ -n "$key" ]; then case "$seen" in *" $key "*) continue ;; esac; seen="$seen$key "; fi
@@ -425,23 +426,49 @@ dispatch_clean() {
   done < <(jq -r '.bundles // [] | .[] | select(.place == "local" and (.judged == true or .status == "failed") and (.pid // 0) > 1) | [.dir, .worktree, .pid, (.at // 0)] | @tsv' <<<"$1")
 }
 
+# dispatch_look <only>: for dispatch_tick, on its variables: reads the queue (of these repos, "none" for no repo, "" for all),
+# lets finished cloud sessions give their place back, tells of the ended ones and counts the places again.
+dispatch_look() {
+  q='[]'
+  # Nothing read is nothing known: no bundle is marked done then.
+  if [ "$1" != none ]; then
+    q="$(dispatch_queue "$1")"
+    st="$(dispatch_settle "$st" "$q")"; [ -n "$dry" ] || printf '%s\n' "$st" | dispatch_state_save
+  fi
+  run="$(dispatch_running "$st" "$now" "$(jq -r .ttlHours <<<"$conf")")"
+  cfree=$((cmax - $(jq -r .cloud <<<"$run"))); [ "$cfree" -ge 0 ] || cfree=0
+}
+
 # dispatch_tick <dry>: hands out bundles while there is room. Prints JSON {started: [...], waiting: n, room: {...}}.
 dispatch_tick() {
-  local dry="$1" conf st now q run per cmax lmax lfree cfree green gwhy bundles b out='[]' place lock result why
+  local dry="$1" conf st now q run per cmax lmax lfree cfree green gwhy bundles b out='[]' only place lock result why
   conf="$(dispatch_conf)"; now="$(dispatch_now)"
   mkdir -p "$CONFIG_DIR/locks"; lock="$CONFIG_DIR/locks/dispatch"
   if [ -z "$dry" ]; then job_lock "$lock" || { jq -cn '{started: [], note: "a tick is running already"}'; return 0; }; trap_fn job_unlock "$lock"; fi
   st="$(dispatch_state)"
   # Judged before the queue is read (it takes the released items from the file) and before a worktree is removed.
   [ -n "$dry" ] || { st="$(dispatch_reap "$st" "$now")"; printf '%s\n' "$st" | dispatch_state_save; dispatch_clean "$st"; }
-  q="$(dispatch_queue)"
-  st="$(dispatch_settle "$st" "$q")"; [ -n "$dry" ] || printf '%s\n' "$st" | dispatch_state_save
-  run="$(dispatch_running "$st" "$now" "$(jq -r .ttlHours <<<"$conf")")"
   per="$(jq -r .perSession <<<"$conf")"; cmax="$(jq -r .cloudMax <<<"$conf")"; lmax="$(jq -r .localMax <<<"$conf")"
+  run="$(dispatch_running "$st" "$now" "$(jq -r .ttlHours <<<"$conf")")"
   cfree=$((cmax - $(jq -r .cloud <<<"$run"))); [ "$cfree" -ge 0 ] || cfree=0
   lfree=$((lmax - $(jq -r .local <<<"$run"))); [ "$lfree" -ge 0 ] || lfree=0
   green=1; gwhy="$(dispatch_green)" || green=0
   [ "$green" = 1 ] || lfree=0
+  # Room first: the whole queue takes minutes (every repo fetched, GitHub asked), for nothing while no place is free.
+  if [ "$cfree" = 0 ] && [ "$lfree" = 0 ]; then
+    # Only the repos with a cloud session still out are read: it may be done and free its place.
+    only=""
+    [ "$cmax" = 0 ] || only="$(jq -r --argjson now "$now" --argjson ttl "$(jq -r .ttlHours <<<"$conf")" '[.bundles // [] | .[]
+      | select(.place == "cloud" and (.status == "fired" or .status == "unclear" or .status == "pending") and ($now - .at) < $ttl * 3600) | .repo] | unique | .[]' <<<"$st")"
+    dispatch_look "${only:-none}"
+    if [ "$cfree" = 0 ]; then
+      jq -c --argjson run "$run" --argjson cmax "$cmax" --argjson lmax "$lmax" --arg g "$gwhy" --argjson dry "$([ -n "$dry" ] && echo true || echo false)" '
+        {dry: $dry, started: [], note: "no place is free", queued: (.queued // null), queuedBefore: true,
+         running: $run, room: {cloud: $cmax, local: $lmax}, localHeld: (if $g == "" then null else $g end)}' <<<"$st"
+      return 0
+    fi
+  fi
+  dispatch_look ""
   # Bundles: per repo and place, up to perSession items, in the order of the files (never handed out before goes first); repos
   # take turns, the one served longest ago first. Every other bundle first: neighbours in a list edit neighbouring lines of
   # it and would collide in the merge.
@@ -474,6 +501,8 @@ dispatch_tick() {
     fi
     if [ "$place" = cloud ]; then cfree=$((cfree - 1)); else lfree=$((lfree - 1)); fi
   done < <(jq -c '.[]' <<<"$bundles")
+  # Kept for the ticks that do not read the queue.
+  [ -n "$dry" ] || jq -c --slurpfile q <(printf '%s' "$q") --argjson s "$out" '.queued = (([$q[0][] | select(.status == "queued")] | length) - ([$s[] | .items | length] | add // 0))' <<<"$st" | dispatch_state_save
   jq -cn --argjson s "$out" --slurpfile q <(printf '%s' "$q") --argjson run "$run" --argjson cmax "$cmax" --argjson lmax "$lmax" --arg g "$gwhy" --argjson dry "$([ -n "$dry" ] && echo true || echo false)" '
     {dry: $dry, started: $s, queued: (([$q[0][] | select(.status == "queued")] | length) - ([$s[] | .items | length] | add // 0)),
      running: $run, room: {cloud: $cmax, local: $lmax}, localHeld: (if $g == "" then null else $g end)}'
@@ -517,7 +546,7 @@ x_dispatch_main() {
       if [ "${json:-0}" = 1 ]; then printf '%s\n' "$q"; return 0; fi
       jq -r '(if .dry then "Would start:" else "Started:" end),
         (if (.started | length) == 0 then "  nothing\(if .note then " (\(.note))" else "" end)" else (.started[] | "  \(.place)  \(.repo // (.dir | split("/") | last))  \(.items | length) item(s)\(if .result == "not started" or .result == "unclear" then "  (\(.result): \(.why // "?"))" else "" end)") end),
-        "\(.queued) still queued; running: \(.running.local) of \(.room.local) on this Mac, \(.running.cloud) of \(.room.cloud) in the cloud\(if .localHeld then "; on this Mac nothing starts: \(.localHeld)" else "" end)"' <<<"$q"
+        "\(if .queued == null then "" else "\(.queued) still queued\(if .queuedBefore then " at the last full run" else "" end); " end)running: \(.running.local) of \(.room.local) on this Mac, \(.running.cloud) of \(.room.cloud) in the cloud\(if .localHeld then "; on this Mac nothing starts: \(.localHeld)" else "" end)"' <<<"$q"
       ;;
     status)
       [ "$#" -eq 0 ] || die_usage "Usage: deploys dispatch status [--json]"

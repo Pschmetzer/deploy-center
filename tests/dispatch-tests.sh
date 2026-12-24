@@ -141,6 +141,27 @@ rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
 expect "no room: nothing starts" "$("$D" dispatch tick --yes --json | jq '.started | length')" 0
 "$D" dispatch set cloudMax 31 >/dev/null 2>&1; expect "cloudMax above 30 is refused" "$?" 2
 
+# --- no place free: the queue is not read; a repo with a session still out is, since it may be done ---
+"$D" dispatch set cloudMax 1 >/dev/null; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
+full="$("$D" dispatch tick --yes --json)"
+: > "$tmp/gh.log"; j="$("$D" dispatch tick --yes --json)"
+expect "cloud full: only the repo of the session out is read" "$(grep -c '/pulls' "$tmp/gh.log")" 1
+expect "and it ends there" "$(jq -r '"\(.note) \(.started | length) \(.queued)"' <<<"$j")" "no place is free 0 $(jq .queued <<<"$full")"
+"$D" dispatch set cloudMax 0 >/dev/null; : > "$tmp/gh.log"; t="$("$D" dispatch tick --yes)"
+expect "no places at all: nothing is read" "$(wc -l < "$tmp/gh.log" | tr -d ' ')" 0
+expect "and no cloud session is called done unread" "$(jq -r '.bundles[0].status' "$DEPLOYS_CONFIG/dispatch-state.json")" fired
+case "$t" in *"nothing (no place is free)"*"still queued at the last full run; running:"*) ok "a short line says so" ;; *) fail "a short line says so" "$t" ;; esac
+
+# --- no place free: the queue is not read; a repo with a session still out is, since it may be done ---
+"$D" dispatch set cloudMax 1 >/dev/null; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
+full="$("$D" dispatch tick --yes --json)"
+: > "$tmp/gh.log"; j="$("$D" dispatch tick --yes --json)"
+expect "cloud full: only the repo of the session out is read" "$(grep -c '/pulls' "$tmp/gh.log")" 1
+expect "and it ends there" "$(jq -r '"\(.note) \(.started | length) \(.queued)"' <<<"$j")" "no place is free 0 $(jq .queued <<<"$full")"
+"$D" dispatch set cloudMax 0 >/dev/null; : > "$tmp/gh.log"; t="$("$D" dispatch tick --yes)"
+expect "no places at all: nothing is read" "$(wc -l < "$tmp/gh.log" | tr -d ' ')" 0
+case "$t" in *"nothing (no place is free)"*"still queued at the last full run; running:"*) ok "a short line says so" ;; *) fail "a short line says so" "$t" ;; esac
+
 # --- an account at its limit: the next account ---
 "$D" dispatch set cloudMax 25 >/dev/null; : > "$tmp/fire.log"; touch "$tmp/fire-429-trig_aaaa1111"
 j="$("$D" dispatch tick --yes --json)"
