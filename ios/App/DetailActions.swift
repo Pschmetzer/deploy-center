@@ -10,18 +10,23 @@ struct DetailActionSection: View {
     @Binding var confirmCancel: Bool
     @Binding var renderAction: RenderAction?
     @State private var showHow = false
+    /// Counts taps on "Follow the build", for their haptic.
+    @State private var followTaps = 0
 
     /// Where VoiceOver's "Actions" rotor jumps to.
     static let deployRow = "action.deploy", cancelRow = "action.cancel", rollbackRow = "action.rollback"
 
     /// A build of this project runs and can be stopped from here.
     static func canCancel(_ p: PhoneProject, _ store: PhoneStore) -> Bool {
-        store.buildId(p) != nil && (p.building || store.running[p.key].map { !["rollback", "starting", "service"].contains($0) } == true)
+        DetailStatus.canCancel(buildId: store.buildId(p), building: p.building, running: store.running[p.key])
     }
 
     var body: some View {
         let p = project
         let busy = store.running[p.key] != nil
+        // Known once it was looked up; not shown any more after something else went live.
+        let target = asks.found[p.key].flatMap { $0.live == p.liveId ? DetailStatus.rollbackLabel($0.target) : nil }
+        let deployOff = p.deployBlocked(running: busy, offline: store.offline)
         Section {
             // Deploy and roll back keep their place, whatever else the project offers.
             Button {
@@ -29,19 +34,24 @@ struct DetailActionSection: View {
             } label: {
                 HStack {
                     if busy { ProgressView() } else { Image(systemName: "paperplane") }
-                    Text(p.failed ? L("Deploy the newest commit again …", "Neuesten Commit erneut deployen …") : L("Deploy the newest commit …", "Neuesten Commit deployen …"))
+                    Text(DetailStatus.deployTitle(sha: p.headSha, failed: p.failed, changed: p.changed))
                 }
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .disabled(!asks.canDeploy(p, store))
+            .accessibilityHint(deployOff ?? "")
+            .sensoryFeedback(trigger: followTaps) { _, _ -> SensoryFeedback? in Haptics.on ? .success : nil }
             .id(Self.deployRow)
             Button {
                 asks.askRollback(p, store)
             } label: {
                 HStack {
-                    Label(L("Roll back …", "Zurückrollen …"), systemImage: "arrow.uturn.backward")
-                    if asks.finding == p.key { Spacer(); ProgressView() }
+                    Label(target.map { L("Roll back to \($0) …", "Zurückrollen auf \($0) …") } ?? L("Roll back …", "Zurückrollen …"), systemImage: "arrow.uturn.backward")
+                    if asks.finding == p.key {
+                        Spacer()
+                        ProgressView().accessibilityLabel(L("Finding the deploy to go back to", "Suche den Deploy zum Zurückrollen"))
+                    }
                 }
             }
             .disabled(!asks.canRollBack(p, store))
@@ -49,8 +59,12 @@ struct DetailActionSection: View {
         } footer: {
             let how = store.unlockName
             VStack(alignment: .leading, spacing: 4) {
-                if let why = p.deployBlocked(running: busy, offline: store.offline) {
+                if let why = deployOff {
                     Text(L("Deploy is off: ", "Deploy ist aus: ") + why)
+                }
+                // Offline is said once, above; an open question is no reason to name.
+                if !store.offline && !asks.busy, !asks.canRollBack(p, store), let why = asks.rollbackBlocked(p, store) {
+                    Text(L("Roll back is off: ", "Zurückrollen ist aus: ") + why)
                 }
                 Button { showHow = true } label: { Label(L("How it is confirmed", "So wird bestätigt"), systemImage: "info.circle") }
                     .buttonStyle(.borderless)
@@ -66,24 +80,30 @@ struct DetailActionSection: View {
         }
         // Pausing and restarting touch what is live: apart from Deploy, so a slip does not hit them.
         if p.provider == .render {
-            Section(L("Service", "Dienst")) {
+            Section {
                 ForEach(p.paused ? [RenderAction.resume] : [.restart, .suspend], id: \.self) { a in
                     Button(role: a == .suspend ? .destructive : nil) { renderAction = a } label: { Label(a.title, systemImage: a.icon) }
                         .disabled(busy || p.building || store.offline)
                 }
+            } header: { Text(L("Service", "Dienst")) } footer: {
+                if busy || p.building { Text(L("Service actions are off while a build runs.", "Dienst-Aktionen sind aus, solange ein Build läuft.")) }
+                else if store.offline { Text(L("Service actions are off while offline.", "Dienst-Aktionen sind offline aus.")) }
             }
         }
         // A build that a push started: watch it here for the end note and the Live Activity.
         let follow = p.building && store.running[p.key] == nil && p.latestId != nil && !store.offline
-        if follow || Self.canCancel(p, store) {
+        let following = p.building && DetailStatus.isDeployRun(store.running[p.key])
+        if follow || following || Self.canCancel(p, store) {
             Section {
                 if follow {
-                    Button { Task { await store.followBuild(p) } } label: { Label(L("Follow the build", "Build verfolgen"), systemImage: "eye") }
+                    Button { followTaps += 1; Task { await store.followBuild(p) } } label: { Label(L("Follow the build", "Build verfolgen"), systemImage: "eye") }
                 }
+                if following { Label(L("Following", "Wird verfolgt"), systemImage: "checkmark").foregroundStyle(.secondary) }
                 if Self.canCancel(p, store) {
                     Button(role: .destructive) { Haptics.warning(); confirmCancel = true } label: {
                         Label(L("Cancel the build …", "Build abbrechen …"), systemImage: "stop.circle")
                     }
+                    .disabled(store.offline)
                     .id(Self.cancelRow)
                 }
             }

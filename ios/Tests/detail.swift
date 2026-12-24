@@ -57,6 +57,15 @@ func runDetailChecks() {
           "detail: the service question names the project")
     check(DetailStatus.domainURL("shop.example")?.absoluteString == "https://shop.example" && DetailStatus.domainURL("http://shop.example")?.absoluteString == "http://shop.example"
           && DetailStatus.domainURL("javascript://x") == nil && DetailStatus.domainURL("") == nil, "detail: a domain link gets https only without a scheme")
+    check(DetailStatus.deployTitle(sha: "a1b2c3d4e5", failed: false, changed: true) == L("Deploy a1b2c3d …", "a1b2c3d deployen …")
+          && DetailStatus.deployTitle(sha: "a1b2c3d4e5", failed: true, changed: true) == L("Deploy a1b2c3d again …", "a1b2c3d erneut deployen …")
+          && DetailStatus.deployTitle(sha: "a1b2c3d4e5", failed: false, changed: false) == L("Deploy again (nothing new) …", "Erneut deployen (nichts Neues) …")
+          && DetailStatus.deployTitle(sha: nil, failed: false, changed: true) == L("Deploy the newest commit …", "Neuesten Commit deployen …"), "detail: deploy button names the commit")
+    check(DetailStatus.canCancel(buildId: "b", building: true, running: nil) && DetailStatus.canCancel(buildId: "b", building: false, running: "building")
+          && !DetailStatus.canCancel(buildId: "b", building: false, running: "rollback") && !DetailStatus.canCancel(buildId: nil, building: true, running: nil)
+          && !DetailStatus.canCancel(buildId: "b", building: false, running: nil), "detail: when the build can be canceled")
+    check(DetailStatus.rollbackLabel(RollbackTarget(id: "d", sha: "a1b2c3d4")) == "a1b2c3d"
+          && DetailStatus.rollbackLabel(RollbackTarget(id: "d", sha: nil)) == nil, "detail: rollback target on the button")
     var gh = PhoneProject(provider: .render, id: "srv", name: "shop-web")
     gh.repo = "acme/shop-web"; gh.branch = "main"; gh.liveSha = "aaaaaaa1"; gh.headSha = "bbbbbbb2"
     let links = DetailCommits.gitHubLinks(gh, name: "shop-web").map(\.1.absoluteString)
