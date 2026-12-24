@@ -425,11 +425,13 @@ render-job|render-job web "npm run seed"
 render-scale|render-scale web 3
 repos rescue --auto --yes|repos rescue --auto --yes
 repos rescue --yes|repos rescue d --yes
+rollback-prs --revert|rollback-prs web --revert 12 --yes
 scan|scan start
 schedule daily|schedule daily 09:00
 schedule every|schedule every 4
 schedule skip|schedule skip 2026-01-01
 schedule skip-next|schedule skip-next
+sentry report|sentry report web --yes
 settings backup schedule on|settings backup schedule on
 settings import|settings import f --yes
 slo off|slo off
@@ -448,6 +450,7 @@ tasks save|tasks save n
 tasks schedule|tasks schedule on
 tasks set-token|tasks set-token
 tasks template add|tasks template add n
+ticket-status|ticket-status web --yes
 vercel promote|vercel promote web
 vercel unpause|vercel unpause web
 vercel-budget --set|vercel-budget --set 20;vercel-budget web --set 5 --yes
@@ -486,6 +489,11 @@ claude status
 netlify lock web
 render restart web
 tag-live web
+rollback-prs web --revert 12
+sentry report web
+sentry list
+ticket-status web
+ticket-status list
 dispatch tick --dry-run
 night-queue list
 nightly-tests window
