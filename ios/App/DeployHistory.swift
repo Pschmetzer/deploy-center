@@ -12,6 +12,10 @@ struct DeployHistoryView: View {
     var deploy: (() -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var width
+    /// iPad with a keyboard: the row the arrows marked, and the log Return opened.
+    @State private var selected: String?
+    @State private var opened: String?
     @State private var records: [DeployRecord]?
     /// When the list was read: coming back from a log within a minute reads nothing again (IDEEN-74 689).
     @State private var loadedAt: Date?
@@ -61,7 +65,7 @@ struct DeployHistoryView: View {
         let current = store.projects.first { $0.key == project.key } ?? project
         let blocked = block(current)
         let typical = BuildTime.typical(records ?? [])
-        return List {
+        return List(selection: width == .regular ? $selected : .constant(nil)) {
             if let records {
                 if records.isEmpty && loadFailed {
                     ContentUnavailableView {
@@ -121,7 +125,10 @@ struct DeployHistoryView: View {
         .searchSuggestions {
             ForEach(HistoryRows.suggestions(records ?? [], query: query), id: \.self) { s in Text(s).searchCompletion(s) }
         }
-        .background { Button("") { searchFocus = true }.keyboardShortcut("f").opacity(0).accessibilityHidden(true) }
+        .background { keys }
+        .navigationDestination(item: $opened) { id in
+            if let r = records?.first(where: { $0.id == id }) { BuildLogView(store: store, project: project, record: r) }
+        }
         .toolbar { toolbarContent }
         .task { if records == nil || (loadedAt.map { Date().timeIntervalSince($0) > 60 } ?? true) { await load() } }
         .refreshable {
@@ -141,6 +148,18 @@ struct DeployHistoryView: View {
         } message: { r in
             Text(HistoryRows.rollbackText(records: records, target: r, unlock: store.unlockName))
         }
+    }
+
+    /// ⌘F searches; on a marked row Return opens its log and ⌘C copies the commit.
+    private var keys: some View {
+        ZStack {
+            Button("") { searchFocus = true }.keyboardShortcut("f")
+            if width == .regular, !searchFocus, let r = records?.first(where: { $0.id == selected }) {
+                Button("") { opened = r.id }.keyboardShortcut(.return, modifiers: [])
+                if let s = r.sha { Button("") { Clip.copy(s) }.keyboardShortcut("c") }
+            }
+        }
+        .opacity(0).accessibilityHidden(true)
     }
 
     /// The title with the project, so a split view on iPad says whose history this is.
