@@ -111,7 +111,8 @@ struct ProjectDetail: View {
     private func handoff(_ a: NSUserActivity, _ p: PhoneProject) {
         let hidden = PhoneStore.hideNames
         a.title = hidden ? NameMask.alias(p.key) : p.shownName
-        a.userInfo = ["project": p.key]
+        // The commit goes along: the other device asks only when that one still waits.
+        a.userInfo = ["project": p.key].merging(p.headSha.map { ["sha": $0] } ?? [:]) { a, _ in a }
         a.isEligibleForHandoff = true; a.isEligibleForSearch = false
         // A Mac continues with the project's dashboard in its browser (IDEEN-12 C35); nothing is started by it.
         a.webpageURL = hidden ? nil : p.dashboardURL

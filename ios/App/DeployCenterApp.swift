@@ -17,7 +17,9 @@ struct DeployCenterApp: App {
                 .onContinueUserActivity(Spotlight.deployActivity) { a in
                     if let k = Spotlight.key(a) {
                         delegate.store.say(L("Handed over from the Mac", "Vom Mac übernommen"))
-                        delegate.store.confirmDeployKey = k
+                        // Another commit waits by now: it only opens the project, as a tap on an old notification does.
+                        let sha = a.userInfo?["sha"] as? String
+                        Task { await delegate.store.deployFromNote(key: k, madeFor: sha) }
                     }
                 }
                 // Links and notifications use the window that is there instead of opening a new, empty one (IDEEN-74 ui 1574).
