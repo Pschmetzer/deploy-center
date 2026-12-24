@@ -279,12 +279,19 @@ mk wrapped IDEEN.md '# Ideen
 - [x] A finished item
   - its open-looking sub-item is not handed out alone
 - A long title of an item that is finished – done
-  and has a line of detail below'
+  and has a line of detail below
+- Dark mode for the order pages
+  - and for the print view'
 printf '{"repos":["%s"]}' "$tmp/code/wrapped" > "$DEPLOYS_CONFIG/dispatch.json"
 w="$("$D" dispatch list --json)"
 expect "one item with its lines and open sub-items; nothing else" "$(jq -r '.[].text' <<<"$w")" "Export the orders as a spreadsheet for the accountant with the dates in the local time zone. - a column for the tax rate of each line - a button in the order list
 Settings: - remember the window size
-Sibling with a single space before it stays its own item"
+Sibling with a single space before it stays its own item
+Dark mode for the order pages - and for the print view"
+cp "$tmp/bin/gh" "$tmp/gh.small"
+printf '#!/bin/bash\ncase "$*" in *acme/wrapped/pulls*) printf "Dark mode for the order pages\\n" ;; esac\n' > "$tmp/bin/gh"
+expect "a pull request with the first line has the whole item" "$("$D" dispatch list --json | jq -r '.[-1].status')" pr
+cp "$tmp/gh.small" "$tmp/bin/gh"
 expect "the id is of the first line: it stays when the lines under it change" "$(jq -r '.[0].id' <<<"$w")" \
   "$(DEPLOYS_LIB=1 bash -c '. ./deploys; dispatch_plan_id acme/wrapped "Export the orders as a spreadsheet for the accountant"')"
 printf '{"repos":["%s","%s"]}' "$tmp/code/shop" "$tmp/code/mac" > "$DEPLOYS_CONFIG/dispatch.json"

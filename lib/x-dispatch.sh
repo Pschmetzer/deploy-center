@@ -135,7 +135,7 @@ dispatch_join() {
     END { out() }'
 }
 
-# dispatch_items <dir> <ref> <slug>: JSON [{id, repo, dir, file, text}] of the open items of the repo's backlogs at <ref>, in the
+# dispatch_items <dir> <ref> <slug>: JSON [{id, repo, dir, file, title, text}] of the open items of the repo's backlogs at <ref>, in the
 # order of the lists.
 dispatch_items() {
   local d="$1" ref="$2" slug="$3" files f out='' key
@@ -157,13 +157,13 @@ dispatch_items() {
           | tidy) as $key
       | ($key + ($more + $subs | tidy) | sub("\\s+$"; "")) as $t
       | select(($t | length) >= 12 and ($t | test("^\\[[^]]*\\]\\([^)]*\\)$") | not))
-      # key: the first line alone, which names the item (its id stays when the lines under it change).
-      | {file: $f, key: $key[0:400], text: $t[0:1500]}')"$'\n'
+      # title: the first line alone, which names the item (its id stays when the lines under it change).
+      | {file: $f, title: $key[0:400], text: $t[0:1500]}')"$'\n'
   done
   printf '%s' "$out" | jq -sc --arg r "$key" --arg d "$d" --arg s "$slug" '
-    map(select(type == "object")) | to_entries | unique_by(.value.key) | sort_by(.key) | map(.value)
-    | map(. + {repo: $s, dir: $d, id: ("\($r)\u0000\(.key)" | @base64 | explode | reduce .[] as $c (5381; (. * 33 + $c) % 4294967296)
-          | tostring | ("0000000000" + .) | .[-10:])} | del(.key))'
+    map(select(type == "object")) | to_entries | unique_by(.value.title) | sort_by(.key) | map(.value)
+    | map(. + {repo: $s, dir: $d, id: ("\($r)\u0000\(.title)" | @base64 | explode | reduce .[] as $c (5381; (. * 33 + $c) % 4294967296)
+          | tostring | ("0000000000" + .) | .[-10:])})'
 }
 
 # dispatch_places <slug> <repo needs the Mac: reasons, one a line>: stdin the items of a repo: each with place ("local" or "cloud") and
@@ -210,7 +210,7 @@ dispatch_queue() {
     next="$(jq -c --slurpfile cur <(printf '%s' "$out") --slurpfile st <(printf '%s' "$st") --argjson now "$now" --argjson ttl "$ttl" --argjson ghok "$ghok" --rawfile prs <(printf '%s' "$prs") --rawfile log <(printf '%s' "$log") '
       (reduce ($st[0].bundles // [])[].tasks[]? as $id ({}; .[$id] += 1)) as $tries
       | $cur[0] + map(. as $i
-        | ($i.text | ascii_downcase | .[0:40]) as $head
+        | ($i.title | ascii_downcase | .[0:40]) as $head
         | ($st[0].tasks[$i.id] // null) as $t
         | . + (if ($tries[$i.id] // 0) > 0 then {tries: $tries[$i.id]} else {} end) + (
           if ($log | contains("dc-task:\($i.id)")) then {status: "main", why: "a commit on the default branch carries its marker"}
