@@ -38,6 +38,7 @@ struct Row: View {
     @State private var hoverLines: [String] = []
     @State private var showHover = false
     @State private var hoverTask: Task<Void, Never>?
+    @State private var overPopover = false
     /// After the popover was closed, no row opens one again until this time: a tall popover
     /// leaves the pointer over another row, which would open the next one at once.
     @MainActor static var hoverQuietUntil = Date.distantPast
@@ -258,7 +259,18 @@ struct Row: View {
         .contentShape(Rectangle())
         .onHover { inside in
             hoverTask?.cancel()
-            guard inside, item.hasNewCommits, let loadHover else { showHover = false; return }
+            guard inside, item.hasNewCommits, let loadHover else {
+                // Leaving the row on the way into the popover must not close it: wait a moment and
+                // stay open when the pointer is in the popover (`overPopover`).
+                if showHover {
+                    hoverTask = Task {
+                        try? await Task.sleep(nanoseconds: 300_000_000)
+                        guard !Task.isCancelled, !overPopover else { return }
+                        showHover = false
+                    }
+                }
+                return
+            }
             hoverTask = Task {
                 try? await Task.sleep(nanoseconds: 700_000_000)
                 guard !Task.isCancelled, Date() >= Self.hoverQuietUntil else { return }
@@ -283,6 +295,17 @@ struct Row: View {
             }
             .padding(10)
             .frame(maxWidth: 560)
+            .onHover { inside in
+                overPopover = inside
+                hoverTask?.cancel()
+                if !inside {
+                    hoverTask = Task {
+                        try? await Task.sleep(nanoseconds: 300_000_000)
+                        guard !Task.isCancelled, !overPopover else { return }
+                        showHover = false
+                    }
+                }
+            }
         }
         .onChange(of: showHover) { _, open in
             if !open { hoverTask?.cancel(); Self.hoverQuietUntil = Date().addingTimeInterval(3) }
