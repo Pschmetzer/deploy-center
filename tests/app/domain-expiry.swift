@@ -21,6 +21,8 @@ func suite_expiry_alerts() {
     expect("expiry alerts: not again", ExpiryAlerts.due([dom("a.example", 12)], said: a.said).alerts.count, 0)
     expect("expiry alerts: next step", ExpiryAlerts.due([dom("a.example", 6)], said: a.said).alerts.map(\.step), [7])
     expect("expiry alerts: renewed forgets", ExpiryAlerts.due([dom("a.example", 90)], said: a.said).said["a.example"] == nil, true)
+    expect("expiry alerts: demo mode masks only the domain", ExpiryAlerts.text(dom("a.example", 6), step: 7, demo: true).title,
+           L("\(Demo.standIn("a.example")): the registration ends in 6 days", "\(Demo.standIn("a.example")): die Registrierung endet in 6 Tagen"))
     expect("cloud hint: green is silent", CloudHint.line(level: .green, claudeSessions: 3) == nil, true)
     expect("cloud hint: red", CloudHint.line(level: .red, claudeSessions: 0) != nil, true)
 }
