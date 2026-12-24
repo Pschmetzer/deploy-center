@@ -9,7 +9,6 @@ struct DetailActionSection: View {
     let project: PhoneProject
     @Binding var confirmCancel: Bool
     @Binding var renderAction: RenderAction?
-    @Binding var confirmAuto: Bool
 
     var body: some View {
         let p = project
@@ -57,11 +56,6 @@ struct DetailActionSection: View {
                     Button(role: a == .suspend ? .destructive : nil) { renderAction = a } label: { Label(a.title, systemImage: a.icon) }
                         .disabled(busy || p.building || store.offline)
                 }
-                Button { confirmAuto = true } label: {
-                    Label(p.autoDeploy ? L("Turn off auto-deploy …", "Auto-Deploy abschalten …") : L("Turn on auto-deploy …", "Auto-Deploy einschalten …"),
-                          systemImage: p.autoDeploy ? "bolt.slash" : "bolt")
-                }
-                .disabled(busy || p.paused || store.offline)
             }
         }
     }

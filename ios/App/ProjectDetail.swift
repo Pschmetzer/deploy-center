@@ -32,7 +32,7 @@ struct ProjectDetail: View {
             WhyNotLiveSection(store: store, asks: asks, project: p) { renderAction = .resume }
             DetailStatusSection(store: store, project: p, showPending: {
                 withAnimation { proxy.scrollTo(PendingSection.anchor, anchor: .top) }
-            })
+            }, toggleAuto: { confirmAuto = true })
             CommitPairSection(project: p)
             if p.repo != nil && p.headSha != nil && !p.foreignRepo { TagSection(store: store, project: p).id(p.key + (p.headSha ?? "")) }
             SupplySection(store: store, project: p)
@@ -76,7 +76,7 @@ struct ProjectDetail: View {
             if !store.demo, let links = links(p), !links.isEmpty {
                 Section(L("Open", "Öffnen")) { ForEach(links, id: \.1) { Link($0.0, destination: $0.1) } }
             }
-            DetailActionSection(store: store, asks: asks, project: p, confirmCancel: $confirmCancel, renderAction: $renderAction, confirmAuto: $confirmAuto)
+            DetailActionSection(store: store, asks: asks, project: p, confirmCancel: $confirmCancel, renderAction: $renderAction)
         }
         .navigationTitle(p.shownName)
         // Sharing lives where iOS keeps it (B505), in the demo too: its data is made up (B506), with the state as text beside the picture (B507).

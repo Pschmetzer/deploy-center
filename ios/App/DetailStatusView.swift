@@ -7,6 +7,8 @@ struct DetailStatusSection: View {
     let project: PhoneProject
     /// Jumps to the waiting commits; set by the detail (B488).
     var showPending: (() -> Void)? = nil
+    /// Opens the detail's question before auto-deploy changes; the switch itself never flips on its own.
+    var toggleAuto: () -> Void = {}
     @State private var mutedNotes = UserDefaults.standard.stringArray(forKey: NoteChoice.mutedKey) ?? []
     @State private var typical: TimeInterval?
     @State private var records: [DeployRecord] = []
@@ -41,15 +43,19 @@ struct DetailStatusSection: View {
             LabeledContent(L("Platform", "Plattform")) {
                 iconText(p.provider.rawValue, DetailStatus.platformSymbol(p.provider))
             }
-            LabeledContent(L("Auto-deploy", "Auto-Deploy")) {
-                let text = p.provider == .vercel
-                    ? (p.autoDeploy ? L("on (Git connected): pushes can build", "an (Git verbunden): Pushes können bauen") : L("off (Git not connected)", "aus (Git nicht verbunden)"))
-                    : (p.autoDeploy ? L("on: every push builds", "an: jeder Push baut") : L("off", "aus"))
-                // The icon says it without the colour; the warning colour only where minutes are scarce.
-                iconText(text, p.autoDeploy ? "bolt.fill" : "bolt.slash")
-                    // The phone cannot know whether build minutes are scarce, so no alarm colour: the Mac's autopilot card warns about that.
-                    .foregroundStyle(.primary)
+            // No alarm colour: the phone cannot know whether build minutes are scarce, the Mac's autopilot card warns about that.
+            Toggle(isOn: Binding(get: { p.autoDeploy }, set: { _ in toggleAuto() })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("Auto-deploy", "Auto-Deploy"))
+                    Text(p.provider == .vercel
+                         ? (p.autoDeploy ? L("on (Git connected): pushes can build", "an (Git verbunden): Pushes können bauen") : L("off (Git not connected)", "aus (Git nicht verbunden)"))
+                         : (p.autoDeploy ? L("on: every push builds", "an: jeder Push baut") : L("off", "aus")))
+                        .font(.footnote).foregroundStyle(.secondary)
+                    // Vercel is switched by disconnecting Git, which the Mac app does and remembers the repository for.
+                    if p.provider == .vercel { Text(L("Change it in the Mac app only.", "Nur in der Mac-App änderbar.")).font(.footnote).foregroundStyle(.secondary) }
+                }
             }
+            .disabled(p.provider == .vercel || p.paused || store.offline || store.running[p.key] != nil)
             // The repository names the project: not while "Hide names" is on.
             if let r = p.repo {
                 if NameMask.on {
