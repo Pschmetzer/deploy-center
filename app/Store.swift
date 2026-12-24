@@ -450,25 +450,6 @@ final class Store: ObservableObject {
         return !scanStarting.contains("check:" + r) && checkRun(i)?.running != true
     }
 
-    /// "Security check": OSV-Scanner, gitleaks and Semgrep on the repo, read-only, in the background.
-    func securityCheck(_ i: Item) async {
-        guard let repo = i.repo, canCheck(i) else { return }
-        let key = Self.key(i), name = Demo.mask(i.name)
-        guard Self.safeArg(repo), Self.safeArg(i.ref ?? "main") else {
-            tell(L("\(name): security check not started", "\(name): Sicherheits-Check nicht gestartet"), L("The repo or branch name starts with \"-\".", "Repo- oder Branchname beginnt mit \"-\"."), ok: false, key: key)
-            return
-        }
-        scanStarting.insert("check:" + repo); defer { scanStarting.remove("check:" + repo) }
-        do {
-            _ = try await Tool.run(["check", "start", repo, i.ref ?? "main"], timeout: 60)
-            tell(L("\(name): security check started", "\(name): Sicherheits-Check gestartet"),
-                 L("OSV-Scanner, gitleaks and Semgrep, read-only", "OSV-Scanner, gitleaks und Semgrep, nur lesend"), ok: true, key: key)
-        } catch {
-            tell(L("\(name): security check not started", "\(name): Sicherheits-Check nicht gestartet"), error.localizedDescription, ok: false, key: key)
-        }
-        await loadScanStatus()
-    }
-
     /// The secrets of a check, for the details sheet. Never sent anywhere.
     func loadLeaks(_ c: ScanReport.Check) async {
         guard (c.gitleaks ?? 0) > 0, checkLeaks[c.id] == nil else { return }
@@ -670,7 +651,7 @@ final class Store: ObservableObject {
     }
 
     /// A toast and a line in the messages, names scrubbed in demo mode.
-    private func tell(_ title: String, _ body: String, ok: Bool, key: String, command: String? = nil) {
+    func tell(_ title: String, _ body: String, ok: Bool, key: String, command: String? = nil) {
         let b = Demo.scrub(body, items: allItems)
         let text = LogTools.maskSecrets(title + (b.isEmpty ? "" : " – " + b))
         // Once, masked: show() would log a second copy (without the project) when not told it is logged.
