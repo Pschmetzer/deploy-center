@@ -12,6 +12,7 @@ struct ProjectDetail: View {
     @State private var confirmCancel = false
     @State private var renderAction: RenderAction?
     @State private var confirmAuto = false
+    @State private var showHow = false
 
     var body: some View {
         let p = project
@@ -119,13 +120,17 @@ struct ProjectDetail: View {
                     }
                 }
             } footer: {
-                let how = store.unlockName
                 VStack(alignment: .leading, spacing: 4) {
                     if let why = p.deployBlocked(running: busy, offline: store.offline) {
                         Text(L("Deploy is off: ", "Deploy ist aus: ") + why)
                     }
-                    Text(L("Each deploy, cancel, rollback and service change asks for \(how). It goes straight from this device to \(p.provider.rawValue).",
-                           "Jeder Deploy, Abbruch, jedes Zurückrollen und jede Dienständerung fragt nach \(how). Es geht direkt von diesem Gerät an \(p.provider.rawValue)."))
+                    Button { showHow = true } label: { Label(L("How it is confirmed", "So wird bestätigt"), systemImage: "info.circle") }
+                        .buttonStyle(.borderless)
+                        .popover(isPresented: $showHow) {
+                            Text(L("Each deploy, cancel, rollback and service change asks for \(store.unlockName). It goes straight from this device to \(p.provider.rawValue).",
+                                   "Jeder Deploy, Abbruch, jedes Zurückrollen und jede Dienständerung fragt nach \(store.unlockName). Es geht direkt von diesem Gerät an \(p.provider.rawValue)."))
+                                .font(.callout).fixedSize(horizontal: false, vertical: true).padding().frame(idealWidth: 300).presentationCompactAdaptation(.popover)
+                        }
                 }
             }
         }
