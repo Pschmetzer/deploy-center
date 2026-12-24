@@ -134,9 +134,7 @@ clean_main() {
   # The folders of the Claude app sessions that are not archived: their worktrees stay, with no process in them too.
   local sessions=""
   if [ "$wts" = 1 ] && declare -F disk_wt_sessions >/dev/null; then
-    # Both as written and with symlinks resolved, as git names a worktree.
     sessions="$(disk_wt_sessions)" || wts=0
-    sessions="$(printf '%s\n' "$sessions" | while IFS= read -r d; do printf '%s\n' "$d"; (cd -P "$d" 2>/dev/null && pwd -P) || true; done)"
   fi
   local repo wt br lk head main kb d n_kept=0
   for r in "${roots[@]}"; do
@@ -161,7 +159,9 @@ clean_main() {
           head="$(git -C "$wt" rev-parse HEAD 2>/dev/null)"
           # Ignored files that do not come back with a build (a test database, vendor/) over 50 MB: retiring would
           # refuse it (lib/diskworktrees.sh), so it is not offered; its build folders still go.
-          if [ -n "$head" ] && clean_merged "$repo" "$main" "$head" && clean_backup_fits "$wt"; then
+          # Detached: no branch keeps its commits, so "the same content as main" is not enough; they must be in main.
+          if [ -n "$head" ] && clean_merged "$repo" "$main" "$head" && clean_backup_fits "$wt" \
+             && { [ "$br" != "(detached)" ] || git -C "$repo" merge-base --is-ancestor "$head" "$main" 2>/dev/null; }; then
             printf 'worktree\t%s\t%s\t%s\t%s\n' "$(disk_kb "$wt")" "$repo" "$wt" "$br" >> "$items"; continue
           fi
         fi
