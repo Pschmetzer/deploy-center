@@ -17,6 +17,7 @@ import base64
 import concurrent.futures
 import datetime
 import functools
+import glob
 import hashlib
 import html
 import json
@@ -160,6 +161,8 @@ PAGES = [
      "Move Deploy Center to a new Mac: export the settings, import them, make the keys again."),
     ("uninstall", "Uninstall", "Using it", "docs/UNINSTALL.md",
      "Remove Deploy Center, its Render key, its settings and its scheduled jobs from your Mac."),
+    ("upgrading", "Upgrading", "Using it", "docs/UPGRADING.md",
+     "What behaves differently after a Deploy Center update, release by release, what to check before and after it, and the command to turn a new default back."),
     ("migrating", "Moving from auto-deploy", "Start", "docs/MIGRATING.md",
      "A plan for moving from every-push deploys to one deploy a day: find what builds, agree a rule, turn it off, set up the daily deploy."),
     ("recipes", "Recipes", "Using it", "docs/RECIPES.md",
@@ -641,6 +644,7 @@ DESC_DE = {
     "settings": "Jeder Reiter der Einstellungen mit einem Beispiel: Allgemein, Plattformen, Deploy, Kosten, Claude, iPhone und Team.",
     "team": "Team-Modus ohne Server: gemeinsame Konfiguration im Repo, Beobachter-Modus und eine Zwei-Personen-Regel für Production.",
     "troubleshooting": "Fehlermeldungen von Deploy Center und der deploys-CLI und was dagegen hilft (Kurzfassung, Deutsch).",
+    "upgrading": "Was sich nach einem Update von Deploy Center anders verhält, Release für Release, was du vorher und nachher prüfst und wie du einen neuen Standard zurückstellst.",
     "uninstall": "Deinstallieren: was bleibt, wo Keys und Einstellungen liegen, wie du Auto-Deploy zurückholst und Zugänge widerrufst.",
     "iphone": "Die iPhone- und iPad-App: mit dem Mac verbinden, was sie zeigt, mit Face ID deployen und zurückrollen, Mitteilungen, Widgets und Siri.",
     "widgets-ios": "Mac-Widgets und iPhone-App: was sie zeigen, wie sie Daten bekommen und welche Entscheidungen dahinterstehen.",
@@ -903,6 +907,13 @@ def jsonld(page, crumbs):
         "itemListElement": [{"@type": "ListItem", "position": k + 1, "name": name, "item": BASE + href}
                             for k, (name, href) in enumerate(crumbs)],
     }]
+    if page.slug == "glossary":   # each term has its own address: /docs/glossary/#rollback
+        terms = re.findall(r'<h2 id="([^"]+)">(.*?)<a class="anchor".*?</h2>\s*<p>(.*?)</p>', page.body, re.S)
+        flat = lambda s: re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", s))).strip()
+        data.append({"@context": "https://schema.org", "@type": "DefinedTermSet", "@id": url, "name": page.title, "url": url,
+                     "inLanguage": page.lang, "hasDefinedTerm": [
+                         {"@type": "DefinedTerm", "@id": f"{url}#{a}", "url": f"{url}#{a}", "name": flat(t), "description": flat(d),
+                          "inDefinedTermSet": url} for a, t, d in terms]})
     if page.faq:
         data.append({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
             {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in page.faq]})
@@ -1506,8 +1517,11 @@ def main():
         os.makedirs(d, exist_ok=True)
         with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
             f.write(render(p, de_pages, assets))
-    with open(os.path.join(OUT, "search-index.json"), "w", encoding="utf-8") as f:
-        json.dump(search_index(pages + de_pages), f, ensure_ascii=False, separators=(",", ":"))
+    # one index per language: a page loads its own, and the other only when a search finds nothing there
+    entries = search_index(pages + de_pages)
+    for lang in ("en", "de"):
+        with open(os.path.join(OUT, f"search-index.{lang}.json"), "w", encoding="utf-8") as f:
+            json.dump([e for e in entries if e["u"].startswith("/de/") == (lang == "de")], f, ensure_ascii=False, separators=(",", ":"))
     with open(os.path.join(OUT, "llms-full.txt"), "w", encoding="utf-8") as f:
         f.write(llms_full(pages, version))
     update_sitemap([(x.url, x.updated) for x in [index, index_de] + pages + de_pages])
@@ -1517,6 +1531,7 @@ def main():
     sync_article_ld()
     sync_markdown_twins()
     sync_search_link()
+    sync_head_images()
     sync_sitemap_extras()
     sync_blog_feed()
     sync_blog_feed("de/blog", "Deploy Center Blog (Deutsch)", "de")
@@ -1807,6 +1822,43 @@ def sync_article_ld():
             break
 
 
+# The preview picture of each part of the site (scripts/og-images.mjs draws them) and its alt text, English and German.
+OG_PARTS = {
+    "guides": ("Deploy Center guides: stop builds nobody asked for. Vercel, Render, Netlify, Cloudflare and more.",
+               "Deploy Center Anleitungen: Builds stoppen, die keiner wollte. Vercel, Render, Netlify, Cloudflare und mehr."),
+    "compare": ("Deploy Center comparisons: which way fits your setup? Switches, scripts, schedules and tools side by side.",
+                "Deploy Center Vergleiche: Welcher Weg passt zu dir? Schalter, Skripte, Zeitpläne und Tools nebeneinander."),
+    "blog": ("Deploy Center blog: deploying on purpose. Builds, coding agents, freezes and rollbacks.",
+             "Deploy Center Blog: Mit Absicht deployen. Builds, Coding-Agenten, Sperrzeiten und Rollbacks."),
+    "docs": ("Deploy Center docs: the app, the CLI and every host.", "Deploy Center Doku: die App, die CLI und jeder Host."),
+    "calculator": ("Build cost calculator: what does auto-deploy cost you?", "Build-Kosten-Rechner: Was kostet dich Auto-Deploy?"),
+}
+OG_FOLDERS = {"guides": "guides", "de/anleitungen": "guides", "compare": "compare", "de/vergleich": "compare", "blog": "blog",
+              "de/blog": "blog", "docs": "docs", "de/docs": "docs", "vercel-build-cost-calculator": "calculator",
+              "de/vercel-build-kosten-rechner": "calculator"}
+
+
+def sync_head_images():
+    """og:image and twitter:image of the part a page belongs to, with an alt text that says what is on it; and the sharp
+    icon (SVG) for browsers that take one."""
+    docs = [os.path.join(d, f) for d, _, files in os.walk(OUT) for f in files if f.endswith(".html")]
+    for path in [*_site_pages(), *docs]:
+        with open(path, encoding="utf-8") as f:
+            text = new = f.read()
+        rel = os.path.relpath(path, SITE).replace(os.sep, "/")
+        de = rel.startswith("de/")
+        part = OG_FOLDERS.get("/".join(rel.split("/")[:2 if de else 1]))
+        if part:
+            url, alt = f"{BASE}/img/og-{part}{'-de' if de else ''}.png", html.escape(OG_PARTS[part][de])
+            new = new.replace(f"{BASE}/img/og.png", url)
+            new = re.sub(r'(<meta (?:property="og|name="twitter):image:alt" content=")[^"]*', lambda m: m.group(1) + alt, new)
+        if "/img/icon.svg" not in new:
+            new = re.sub(r'(<link rel="icon" href=")', '<link rel="icon" href="/img/icon.svg" type="image/svg+xml">\n\\1', new, count=1)
+        if new != text:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(new)
+
+
 def sync_search_link():
     """The browser can offer the site search in its address bar (OpenSearch): one <link> per page, in its language."""
     for path in _site_pages():
@@ -1988,6 +2040,9 @@ def sync_schema_copy():
         src = os.path.join(ROOT, "integrations", "statuspage", name)
         if os.path.isfile(src):
             shutil.copy(src, os.path.join(d, out))
+    # What `deploys … --json` answers, one schema per command (tests/json-schema-tests.sh holds them to the real answers).
+    for src in sorted(glob.glob(os.path.join(ROOT, "docs", "schema", "*.schema.json"))):
+        shutil.copy(src, os.path.join(d, os.path.basename(src)))
 
 
 if __name__ == "__main__":

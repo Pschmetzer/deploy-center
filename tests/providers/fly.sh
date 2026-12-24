@@ -100,6 +100,7 @@ expect "deploy --group: an odd name is refused" "$( (fly_deploy_json gone --grou
 printf '%s\n' "$res"; fails=$((fails + $(printf '%s\n' "$res" | grep -c '^FAIL')))
 
 expect "phase: a started machine with a critical check is failed" "$(echo '[{"id":"a","state":"started","checks":[{"name":"http","status":"critical"}]},{"id":"b","state":"started","checks":[{"status":"passing"}]}]' | jq -c "$FLY_JQ"'map(mphase)')" '["failed","ready"]'
+expect "phase: restarting, creating and launch_failed are not ready, an unknown state has no phase (fly.io/docs/machines/machine-states)" "$(echo '["restarting","creating","launch_failed","archived","replaced","newstate"]' | jq -c "$FLY_JQ"'map(phase)')" '["building","building","failed","ready","canceled",null]' 
 
 doc="$(fly_doctor)"
 expect "doctor: key works, org and count" "$(echo "$doc" | jq -c '[.key, .keyOk, .org, .apps, .expiresAt, .rateLimit]')" '["env",true,"fixture-org",4,null,null]'
