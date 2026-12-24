@@ -464,11 +464,22 @@ disk_backups_main() {
       rows="$rows$(jq -nc --arg n "${d##*/}" --arg k "$kb" --argjson a "$days" "$DISK_KB_JQ"'{name:$n} + ($k | kbof) + {days:$a}')"$'\n'
     done
     rows="$(printf '%s' "$rows" | jq -sc --arg d "$dir" '{folder:$d, totalKB:(map(.kb) | add // 0), backups:(sort_by(-.kb))}')"
+    # Stashed changes of retired worktrees (a ref in the repo, often no folder here): listed from backups.tsv, only while the ref exists.
+    local sl="" t r n ref br f
+    if [ -f "$DISK_DIR/backups.tsv" ]; then
+      while IFS=$'\t' read -r t r n ref br f; do
+        [ "$ref" != "-" ] && [ -n "$ref" ] && git -C "$r" rev-parse -q --verify "$ref" >/dev/null 2>&1 || continue
+        sl="$sl$(jq -nc --argjson t "${t:-0}" --arg r "$r" --arg n "$n" --arg ref "$ref" --arg b "${br:-}" '{time:$t, repo:$r, name:$n, ref:$ref, branch:$b, restore:("git -C " + ($r | @sh) + " stash apply " + $ref)}')"$'\n'
+      done < "$DISK_DIR/backups.tsv"
+    fi
+    rows="$(jq -c --argjson s "$(printf '%s' "$sl" | jq -sc 'sort_by(-.time)')" '. + {stashes:$s}' <<<"$rows")"
     if [ "${json:-0}" = 1 ]; then printf '%s\n' "$rows"; return 0; fi
     jq -r 'if (.backups | length) == 0 then "No backups in \(.folder)." else
         "Backups in \(.folder) (\(.totalKB / 1024 | round) MB):",
         (.backups[] | "  \(if .sizeUnknown then "?" else (.kb / 1024 | round) end) MB  \(.days) days old  \(.name)"),
-        "They may hold the only copy of .env files and databases. To the Trash: deploys disk backups trash <name> --yes" end' <<<"$rows"
+        "They may hold the only copy of .env files and databases. To the Trash: deploys disk backups trash <name> --yes" end,
+      (if (.stashes | length) > 0 then "", "Stashed changes of retired worktrees (a ref in the repository):",
+        (.stashes[] | "  \(.name)  branch \(if .branch == "" then "?" else .branch end)  \(.time | strftime("%Y-%m-%d"))  \(.restore)") else empty end)' <<<"$rows"
     return 0
   fi
   [ "${#names[@]}" -gt 0 ] || die "Usage: deploys disk backups trash <name>... [--yes]"

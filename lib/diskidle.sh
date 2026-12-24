@@ -354,16 +354,21 @@ disk_idle_measure() {  # disk_idle_measure <days>
 }
 
 disk_idle() {  # disk_idle <days> <refresh 0|1>
-  local days="$1" f="$DISK_DIR/idle.json" age=999999 cached=true
+  local days="$1" f="$DISK_DIR/idle.json" age=999999 cached=true failed=false
   mkdir -p "$DISK_DIR"
   [ -f "$f" ] && age=$(( $(disk_now) - $(jq -r '.time // 0' "$f" 2>/dev/null || echo 0) ))
   if [ "$2" = 1 ] || [ "$age" -ge 21600 ] || [ "$(jq -r '.days // 0' "$f" 2>/dev/null)" != "$days" ]; then
     echo "$$" > "$DISK_DIR/idle.pid"
-    if disk_idle_measure "$days" > "$f.$$" && jq -e .folders "$f.$$" >/dev/null 2>&1; then mv -f "$f.$$" "$f"; fi
-    rm -f "$DISK_DIR/idle.pid" "$f.$$"; age=0; cached=false
-    [ -f "$f" ] || die "Could not rate the idle folders."
+    if disk_idle_measure "$days" > "$f.$$" && jq -e .folders "$f.$$" >/dev/null 2>&1; then mv -f "$f.$$" "$f"; age=0; cached=false
+    else
+      # A failed search keeps the real age of the old list and says so (like disk_large): never shown as fresh.
+      rm -f "$f.$$"; failed=true
+      [ -f "$f" ] || { rm -f "$DISK_DIR/idle.pid"; die "Could not rate the idle folders."; }
+      echo "The search for idle folders failed; this is the previous result." >&2
+    fi
+    rm -f "$DISK_DIR/idle.pid" "$f.$$"
   fi
-  jq -c --argjson a "$age" --argjson c "$cached" '. + {cached:$c, ageSec:$a}' "$f"
+  jq -c --argjson a "$age" --argjson c "$cached" --argjson x "$failed" '. + {cached:$c, ageSec:$a, searchFailed:$x}' "$f"
 }
 
 disk_idle_print() {
@@ -381,7 +386,7 @@ disk_idle_print() {
       "",
       "Nothing was moved. deploys disk idle apply <folder> --yes moves a green plan to the Trash (yellow: --include-yellow)."
     end,
-    (if .cached then "(searched \(.ageSec / 60 | floor) min ago; --refresh searches again)" else empty end)'
+    (if .searchFailed then "(the search failed; this is the old list from \(.ageSec / 60 | floor) min ago)" elif .cached then "(searched \(.ageSec / 60 | floor) min ago; --refresh searches again)" else empty end)'
 }
 
 # Moves one path to the Trash under a name not taken there. Only on the same volume (a move, never a copy).

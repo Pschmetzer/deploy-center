@@ -21,7 +21,7 @@ tu() { printf '{"cwd":"%s","message":{"content":[{"type":"tool_use","id":"t%s","
 { printf '{"cwd":"/work/blog","type":"user"}\n'; tu /work/blog example-hub; } > "$tmp/projects/-work-blog/c.jsonl"
 printf '{"cwd":"/work/blog"}\n{"type":"tool_use","id":"old","name":"mcp__geo__x"}\n' > "$tmp/projects/-work-blog/old.jsonl"
 touch -t 202001010000 "$tmp/projects/-work-blog/old.jsonl"
-echo '{"mcpServers":{"example-hub":{"command":"secret-should-not-be-read"}},"projects":{"/work/shop":{"mcpServers":{"seo-tool":{},"geo":{}}},"/work/blog":{"mcpServers":{"seo-tool":{},"geo":{}}}}}' > "$HOME/.claude.json"
+echo '{"mcpServers":{"example-hub":{"command":"node","args":["secret-should-not-be-read"],"env":{"K":"secret-env"}}},"projects":{"/work/shop":{"mcpServers":{"seo-tool":{},"geo":{}}},"/work/blog":{"mcpServers":{"seo-tool":{},"geo":{}}}}}' > "$HOME/.claude.json"
 . lib/perf.sh; . lib/perfmcp.sh
 
 p="$(perf_mcp_procs)"
@@ -52,5 +52,16 @@ expect "shrunk transcript: read whole, not added to the old counts" "$(awk -F'\t
 out="$(json=0 perf_mcp_main)"
 expect "text: the suggestion and that nothing was changed" "$(grep -c 'suggestion: off in blog, shop\|Nothing was changed' <<<"$out")" "2"
 expect "--json" "$(json=1 perf_mcp_main | jq -r .days)" "7"
+
+# configured servers: program or host only, and whether an npx/uvx package has a fixed version
+mkdir -p "$tmp/proj-a"
+echo '{"mcpServers":{"proj":{"command":"npx","args":["-y","@scope/pkg"],"env":{"K":"secret-env"}}}}' > "$tmp/proj-a/.mcp.json"
+echo '{"mcpServers":{"a":{"command":"npx","args":["-y","@scope/pkg@1.2.3"]},"b":{"command":"/usr/bin/uvx","args":["tool==2.0"]},"c":{"type":"http","url":"https://u:secret-tok@mcp.example.invalid/v1?x=secret-q","headers":{"Authorization":"Bearer secret-h"}},"d":{"command":"node","args":["secret-arg.js"]},"e":{"command":"uvx","args":["tool@latest"]},"f":{"command":"pnpm","args":["dlx","pkg"]}},"projects":{"'"$tmp/proj-a"'":{}}}' > "$HOME/.claude.json"
+c="$(perf_mcp_config)"
+expect "config: pinned is true, false or null by the start line" "$(jq -r 'sort_by(.name) | map("\(.name)=\(.launcher):\(.pinned)") | join(" ")' <<<"$c")" "a=npx:true b=uvx:true c=mcp.example.invalid:null d=node:null e=uvx:false f=pnpm:false proj=npx:false"
+expect "config: a project's .mcp.json is read too" "$(jq -r '.[] | select(.name == "proj") | .where' <<<"$c")" "proj-a"
+r="$(json=1 perf_mcp_main)"
+expect "report: no argument, header, env value or address path in it" "$(grep -c secret <<<"$r")" "0"
+expect "report: the configured servers are in the text, unpinned ones with a note" "$(json=0 perf_mcp_main | grep -c 'no fixed version')" "3"
 
 [ "$fails" = 0 ] && echo "perf-mcp: all passed" || { echo "perf-mcp: $fails failed"; exit 1; }

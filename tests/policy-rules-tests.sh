@@ -234,6 +234,7 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
   expect "roles: a deployer in another file is no observer everywhere" "$rc" "0"
   out="$(gate)"; rc=$?
   expect "roles: but a viewer for the projects of this file" "$rc:$(echo "$out" | grep -c 'Deploying web is refused')" "1:1"
+  # shellcheck disable=SC2034  # args is read by require_write (dynamic scope)
   back() { rm -f "$DEPLOYS_CONFIG/team-cache/eff."*; (args=("$@"); require_write "$1 $2") 2>&1; }
   out="$(back rollback vercel:web)"; rc=$?
   expect "roles: and may not roll them back" "$rc:$(echo "$out" | grep -c 'viewer by "roles" in the deploy-center.json of web')" "1:1"
