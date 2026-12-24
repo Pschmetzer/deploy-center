@@ -8,7 +8,21 @@
 # live after all (a --force that worked) is forgotten; so is one seen failed more than 30 days ago.
 # Sourced by deploys; uses CONFIG_DIR, AUTOFIX_FAILED, af_rule, atomic_write, meta_str and SELF from there.
 
-shafail_file() { echo "$CONFIG_DIR/failed-shas.json"; }
+shafail_file() { echo "${SHAFAIL_FILE:-$CONFIG_DIR/failed-shas.json}"; }
+
+# rolled-back.json, the same shape: the commits a rollback took off production. deploy-changed (so the schedules too),
+# plan, autoship and the app's "Deploy all" leave exactly those out; `deploys deploy <p>` on its own still starts one.
+# Written and read with shafail_note/shafail_load/shafail_hit and SHAFAIL_FILE; nothing expires: a new commit is not held.
+rolledback_file() { echo "$CONFIG_DIR/rolled-back.json"; }
+# rolledback_remember <platform> <name or id> <label>: note the commit that is live, before a rollback takes it off.
+# Never stops the rollback: a project that cannot be read in 30 s is only said.
+rolledback_remember() {
+  local was
+  was="$(DEPLOYS_ONLY="$2" DEPLOYS_ONLY_ID="$2" DEPLOYS_NO_GITHUB=1 with_timeout 30 "$SELF" "$1" json </dev/null 2>/dev/null \
+    | jq -r --arg n "$2" '[.[] | select(.name == $n or .id == $n)][0] | select(.lastSha != null) | "\(.name)\t\(.lastSha)"' 2>/dev/null)" \
+    || { echo "Warning: the live commit of $3 could not be read, so deploy-changed may build it again." >&2; return 0; }
+  [ -z "$was" ] || SHAFAIL_FILE="$(rolledback_file)" shafail_note "$1" "${was%%$'\t'*}" "${was#*$'\t'}"
+}
 
 shafail_load() {  # the memory; {} when there is none or it cannot be read (it only ever holds starts back)
   jq -c 'if type == "object" then . else {} end' "$(shafail_file)" 2>/dev/null || echo '{}'

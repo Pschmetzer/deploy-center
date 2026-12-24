@@ -1389,11 +1389,19 @@ final class Store: ObservableObject {
     /// the window shows, so a search or filter does not tick rows the person cannot see.
     func selectChanged(_ p: Platform, only keys: Set<String>? = nil) {
         guard var rows = items[p] else { return }
-        var touched = false
+        var touched = false, held: [String] = []
+        let back = try? Data(contentsOf: RolledBack.url)
         for i in rows.indices where isWaiting(rows[i]) && (keys?.contains(Self.key(rows[i])) ?? true) {
+            if RolledBack.holds(back, platform: p.cli, name: rows[i].name, head: rows[i].headSha) { held.append(rows[i].name); continue }
             rows[i].selected = true; touched = true
         }
         if touched { items[p] = rows }
+        if !held.isEmpty {
+            let names = held.joined(separator: ", ")
+            say(L("Left out: rolled back", "Ausgelassen: zurückgerollt"),
+                L("\(names): the newest commit was rolled back. It goes out with a newer one, or tick the project and deploy it.",
+                  "\(names): Der neueste Commit wurde zurückgerollt. Er geht mit einem neueren raus, oder du hakst das Projekt an und deployst es."), ok: true, silent: true)
+        }
     }
 
     func turnOffAutoDeploy(_ p: Platform) async {

@@ -42,7 +42,7 @@ x_autofix_stale_main() {
   repos="$(jq -r '[.[] | select(.phase == "ready") | .repo // empty | select(test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))] | unique[]' <<<"$all")"
   for r in $repos; do
     page="$(gh api --cache 2m --paginate "repos/$r/pulls?state=open&per_page=100" 2>/dev/null \
-      | jq -cs '[(add // empty)[] | select(((.head.ref // "") | startswith("claude/autofix-")) or ((.title // "") | startswith("autofix("))) | {number, title, html_url, created_at, head:{ref:.head.ref}}]' 2>/dev/null)" || page=""
+      | jq -cs '[(add // empty)[] | select(.head.repo.full_name == .base.repo.full_name and (((.head.ref // "") | startswith("claude/autofix-")) or ((.title // "") | startswith("autofix(")))) | {number, title, html_url, created_at, head:{ref:.head.ref}}]' 2>/dev/null)" || page=""
     # A repo GitHub did not answer for is no "nothing stale": it is named at the end, exit 1.
     [ -n "$page" ] || { unread="$unread${unread:+, }$r"; page='[]'; }
     prs="$(jq -c --arg r "$r" --argjson p "$page" '. + {($r): $p}' <<<"$prs")"

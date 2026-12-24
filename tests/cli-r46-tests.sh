@@ -26,7 +26,7 @@ cat > "$tmp/bin/gh" <<'SH'
 #!/bin/bash
 case "$*" in *--paginate*) ;; *) echo "no --paginate: $*" >&2; exit 1 ;; esac
 echo '[{"number":1,"html_url":"u1","head":{"ref":"claude/scan-web-aaa"}},{"number":2,"html_url":"u2","head":{"ref":"other"}}]'
-echo '[{"number":101,"html_url":"u101","head":{"ref":"claude/scan-web-bbb"}}]'
+echo '[{"number":101,"html_url":"u101","head":{"ref":"claude/scan-web-bbb"}},{"number":102,"html_url":"u102","base":{"repo":{"full_name":"acme/web"}},"head":{"ref":"claude/scan-web-ccc","repo":{"full_name":"other/web"}}}]'
 SH
 chmod +x "$tmp/bin/gh"
 expect "sc_open_prs: scan PRs of every page" "$(PATH="$tmp/bin:$PATH" lib sc_open_prs acme/web | jq -c 'map(.number)')" "[1,101]"

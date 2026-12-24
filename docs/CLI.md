@@ -117,7 +117,7 @@ deploys env-diff warn on|off|status     # off by default: deploys preview and de
 deploys env-check <project> [--json]   # names the waiting code reads (process.env.X, os.environ, os.Getenv, env::var, getenv …) that production does not have; names only, exit 1 as a gate, 3 when not every file could be searched (Vercel, Render)
 deploys group list | add <name> <p>... | remove <name> | run <name> [--preview] [--yes]   # your own ordered groups (groups.json in the config folder): `run` deploys one member after the other, waits until each is live and stops at the first failure. Without --yes it asks on a terminal and otherwise only shows the order. Team groups: `deploys deploy group:<name>`
 deploys prepare on [HH:MM] [--weekdays] [--when-green] [--no-freeze] [--yes] [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>] | off | status | show | run   # a conditional morning job: it checks its conditions (CI green, no closed deploy window), saves what would go live (`prepare show`) and starts NOTHING, unless --yes is stored in the entry; then it runs `deploy-changed --yes`. It never uses --force through a closed window
-deploys creds [--max-age 90] [--json]   # per platform: where its key comes from (environment, keychain, login), if it works, how old a keychain key is. Reads only; never shows a key.
+deploys creds [--max-age 90] [--json]   # per platform: where its key comes from (environment, keychain, login), whether the host accepts it (asked there; `state`: ok, missing, rejected, unreachable, incomplete), how old a keychain key is. Reads only; never shows a key.
 deploys keys [age] [--json]             # per platform that is on: where its key comes from (environment, keychain, the platform's login, missing) and how old a keychain key is; offline, never a value (whether a key is accepted: creds)
 deploys keys review [--every 90] [--max-age 90] [--json] [--exit-zero]   # the access review: that list, when it was last confirmed and by whom, what changed since; exit 1 when a review is due (never confirmed or --every days ago) or a keychain key is older than --max-age
 deploys keys confirm --yes [--note "..."]   # record that you looked at the list and it is right: who, when, which keys and how old, in access-review.json (0600, the last 50) and as a note in the journal. The iPhone app keeps the same rule
@@ -580,6 +580,7 @@ deploys history my-project [n]          # the last n deploys
 deploys history my-project 30 --failed  # only the failed ones among the last 30
 deploys logs my-project [lines] [--follow]  # the end of the newest build log; --follow reads it again (DEPLOYS_FOLLOW_EVERY) until the build ends
 deploys rollback my-project [<id>]      # production back to the deploy before, on whichever platform it is on (starts at once: the command is the yes; run --dry-run first)
+                                        # a rollback notes the commit it took off (rolled-back.json): deploy-changed, the schedules, autoship and "Deploy all" leave exactly that commit out until there is a newer one; `deploys deploy my-project` still starts it
 deploys rollback my-project --dry-run   # which deploy that would be (id, commit, age, whether it was live) and what is live now; rolls nothing back, allowed in observer mode (--json)
 deploys pin my-project --live ["before the refactor"]   # remember the commit of the newest production deploy that worked as known good (or `pin my-project <sha>`); `rollback --dry-run` and the app's rollback question name it; `pin` lists them, `pin my-project --remove` forgets one (pins.json)
 deploys pin restore my-project [--yes]   # back to the pin: a rollback to its deploy when the journal knows the deploy id and the platform can roll back to it, else a new build of that commit (deploy --sha); without --yes it only says what it would do
@@ -590,7 +591,7 @@ deploys repo-match my-project | --all [--json]   # which of your GitHub repos (a
 deploys cancel my-project [<id>]        # stop a build that is running, on whichever platform
 deploys metrics --out /var/lib/node_exporter/deploys.prom   # waiting commits, their age, failures: Prometheus text
 deploys gitlab set-token                # a GitLab token into the keychain, read from stdin (GITLAB.md)
-deploys costs [days]                    # Vercel charges per day (Vercel only)
+deploys costs [days]                    # Vercel charges per day (Vercel only); names each service and project far above usual (3 times the median of the 14 days before and $1 more; needs 8 days), as does `deploys morning`
 deploys simulate [--days 30]            # estimate: auto-deploy a month vs. once a day, see SAVINGS.md
 deploys ledger                          # estimate: builds and money saved since auto-deploy was off
 deploys ledger --project web            # one project only (simulate and ledger; also --platform vercel)
@@ -904,7 +905,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `self-update --check` | `0` up to date, `10` a newer release exists, `1` the release list could not be read (offline, proxy); it only checks and prints, it installs nothing |
 | `env-check` | `1` a name is missing in production; `3` none is, but not every file could be searched |
 | `certs` | `1` a certificate ends soon |
-| `creds` | `1` a key is not accepted |
+| `creds` | `1` a key is there but not confirmed: refused, the host not reachable, or the setup incomplete |
 | `secrets` | `1` something that looks like a secret was found, `3` none, but GitHub sent no patch for some file (too large, binary, or past 300 files), so it was not scanned |
 | `journal verify` | `1` the hash chain is broken |
 | `doctor --text --strict` | `1` when a line says `FIX`; without `--strict` (and with the JSON) always `0` |

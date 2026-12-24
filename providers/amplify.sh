@@ -558,19 +558,23 @@ amplify_set_key() {
 }
 
 amplify_doctor() {
-  local cli=false ver="" src prof region="" arn="" valid=false
+  local cli=false ver="" src prof region="" arn="" valid=false e err=""
   if command -v aws >/dev/null 2>&1; then
     cli=true; ver="$(aws --version 2>&1 | head -n 1 | awk '{print $1}')"
     src="$(amp_profile_source)"; prof="$(amp_profile)"
     region="${AWS_REGION:-$(aws configure get region ${prof:+--profile "$prof"} 2>/dev/null)}" || region=""
-    arn="$( (amp_aws sts get-caller-identity | jq -r '.Arn // empty') 2>/dev/null)" && [ -n "$arn" ] && valid=true
+    e="$(mktemp)"
+    arn="$( (amp_aws sts get-caller-identity | jq -r '.Arn // empty') 2>"$e")" && [ -n "$arn" ] && valid=true
+    # No answer is not a refused sign-in (creds reads .error).
+    ! grep -q '(no answer' "$e" || err="AWS: no answer (network or timeout)"
+    rm -f "$e"
   else src="$(amp_profile_source)"; prof="$(amp_profile)"; fi
   jq -nc --argjson cli "$cli" --arg ver "$ver" --arg src "$src" --arg prof "$prof" --arg region "$region" \
-    --arg arn "$arn" --argjson valid "$valid" --argjson ready "$(amplify_ready && echo true || echo false)" '
+    --arg arn "$arn" --arg err "$err" --argjson valid "$valid" --argjson ready "$(amplify_ready && echo true || echo false)" '
     {provider:"amplify", cli:$cli, cliVersion:(if $ver == "" then null else $ver end),
      profile:(if $prof == "" then null else $prof end), profileSource:$src,
      region:(if $region == "" then null else $region end), identity:(if $arn == "" then null else $arn end),
-     credentialsValid:$valid, enabled:$ready,
+     credentialsValid:$valid, enabled:$ready, error:(if $err == "" then null else $err end),
      # FEA-078: the aws CLI shows neither; an SSO session end would need the credentials read out.
      expiresAt:null, rateLimit:null,
      note:(if $cli | not then "install the aws CLI: brew install awscli"

@@ -574,7 +574,9 @@ async function jsonListOf(args, filter, { timeoutMs = TIMEOUT_MS, cache = false 
   } else {
     out = fitJson(list, args);
   }
-  if (r.code !== 0) out += exitNote(r);
+  // A host that was left out (on, but not set up) is said also when the exit code is 0: the list alone looks complete.
+  const skipped = r.stderr.split("\n").filter((l) => / is on but not set up, so it was not read/.test(l)).join("\n");
+  if (r.code !== 0 || skipped) out += exitNote(r.code !== 0 ? r : { ...r, stderr: skipped });
   return out;
 }
 
@@ -2187,8 +2189,8 @@ const tools = [
     name: "deploys_costs",
     description:
       "What Vercel charged per day over the last days, the build share, per calendar month, and per project over the last 7 days (deploys costs N). " +
-      "Vercel only; the CLI refuses when Vercel is off. Read-only. Returns {currency, offDay, buildsComplete, days: [{day, total, build}], missingDays, months, projects: [{name, build, builds}]}. " +
-      "These are Vercel's billed amounts, unlike deploys_cost's estimate. A day that could not be read is left out and counted in `missingDays`, not shown as $0; " +
+      "Vercel only; the CLI refuses when Vercel is off. Read-only. Returns {currency, offDay, buildsComplete, days: [{day, total, build}], missingDays, months, projects: [{name, build, builds}], spikes: [{day, service, project, cost, usual}]}. " +
+      "`spikes` (8 days or more) are services far above their usual day. These are Vercel's billed amounts, unlike deploys_cost's estimate. A day that could not be read is left out and counted in `missingDays`, not shown as $0; " +
       "`offDay` is the first day auto-deploy was turned off here, the line between before and since.",
     inputSchema: {
       type: "object",
@@ -3075,7 +3077,7 @@ const tools = [
   {
     name: "deploys_creds",
     description:
-      "For each host that is on: where its key comes from (environment, keychain, the host's own login), whether the host accepts it, and how old a keychain key is " +
+      "For each host that is on: where its key comes from (environment, keychain, the host's own login), whether the host accepts it (`accepted`; `state`: ok, missing, rejected, unreachable, incomplete), and how old a keychain key is " +
       "(deploys creds --json). Read-only. The key itself is never shown. `rotate` is true for a key older than `max_age` days.",
     inputSchema: {
       type: "object",
@@ -3084,7 +3086,7 @@ const tools = [
     },
     annotations: { title: "Which keys are in use", ...READ },
     json: true,
-    run: (a) => jsonListOf(["creds", "--max-age", String(checkRange(a.max_age, "max_age", 90, 3650)), "--json"]),
+    run: (a) => jsonListOf(["creds", "--max-age", String(checkRange(a.max_age, "max_age", 90, 3650)), "--json"], null, { timeoutMs: SLOW_TIMEOUT_MS }),
   },
   {
     name: "deploys_logins",
