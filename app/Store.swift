@@ -773,7 +773,7 @@ final class Store: ObservableObject {
             UserDefaults.standard.set(true, forKey: "migratedCacheV2")
         }
         Journal.migrate()
-        Notify.record = { [weak self] m in self?.messages = Message.noting(m, in: self?.messages ?? []) }
+        Notify.record = { [weak self] m in if let list = Message.noting(m, in: self?.messages ?? []) { self?.messages = list } }
         // The Cancel of the rollback countdown (see countDownToRollback).
         NotifyRouter.shared.install()
         AwayWatch.shared.start(self)

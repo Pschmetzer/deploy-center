@@ -595,7 +595,7 @@ struct HubConversation: View {
                        "Cloud-Sitzungen laufen auf claude.ai. Öffne sie, um mitzulesen und zu antworten."))
                     .foregroundStyle(.secondary).padding().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ChatList(messages: messages, waiting: s.status == .working, withdraw: { Task { await SessionControlStore.shared.unsend(s.id, folder: s.folder); await reload() } })
+                ChatList(messages: messages, waiting: s.status == .working, withdraw: { Task { await SessionControlStore.shared.unsend(s.id, folder: s.project); await reload() } })
                 let silent = HubText.silent(s, reporting: hub.reporting)
                 if s.status == .asks {
                     Text(L("The session asks something. Answer it in its own window.", "Die Sitzung fragt etwas. Antworte in ihrem eigenen Fenster."))

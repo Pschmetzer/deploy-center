@@ -55,9 +55,10 @@ extension Store {
             project = try c.decodeIfPresent(String.self, forKey: .project)
             link = try c.decodeIfPresent(String.self, forKey: .link)
         }
-        /// A note that says what the list already holds from the last day moves up instead of standing there twice.
-        static func noting(_ m: Message, in list: [Message]) -> [Message] {
-            [m] + list.filter { $0.text != m.text || m.date.timeIntervalSince($0.date) > 86400 }
+        /// The list with a note added; nil when it says what a line of the last day already says (a caller repeats a
+        /// note until the Mac takes it).
+        static func noting(_ m: Message, in list: [Message]) -> [Message]? {
+            list.contains { $0.text == m.text && m.date.timeIntervalSince($0.date) < 86400 } ? nil : [m] + list
         }
     }
 

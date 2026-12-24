@@ -93,7 +93,7 @@ import AppKit
     // Every notification leaves a line, with where it leads; said again within a day it is one line.
     MainActor.assumeIsolated {
         var got: [Store.Message] = []
-        Notify.record = { got = Store.Message.noting($0, in: got) }
+        Notify.record = { got = Store.Message.noting($0, in: got) ?? got }
         defer { Notify.record = nil }
         Notify.post("Mac is throttling", "slow")
         Notify.post("Mac is throttling", "slow")

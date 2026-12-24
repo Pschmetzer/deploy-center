@@ -23,6 +23,10 @@ import AppKit
     let marked = ["control-asking-5f0c-11aa", "control-stuck-5f0c-11aa:no output for # min", "control-loop-5f0c-11aa:bash:npm test", "control-memory", "control-test"]
         .map { NotifyTarget.url(id: $0, info: [:]).flatMap { DeepLink.session($0) } ?? "-" }
     expect("click: the sessions window marks the session of the note", marked, ["5f0c-11aa", "5f0c-11aa", "5f0c-11aa", "-", "-"])
+    let rows = [controlSession("shop"), controlSession("docs")]
+    expect("click: the marked session shows although a filter leaves it out",
+           [SessionControlText.withMarked("docs", [rows[0]], of: rows), SessionControlText.withMarked(nil, [rows[0]], of: rows)].map { $0.map(\.session).joined(separator: " ") },
+           ["docs shop", "shop"])
     expect("click: the list and window links are read", ["control", "hub", "prs"].allSatisfy { DeepLink.panel(URL(string: "deploycenter://" + $0)!) != nil }, true)
 
     let seen: Set<String> = ["a#1:merged", "b#2:merged"], live: Set<String> = ["a#1:merged"]

@@ -39,7 +39,7 @@ enum Notify {
     /// A reminder the person set up themselves: shown whether or not the window is in front.
     /// Quiet hours hold it back too. `then` (main actor) gets whether the notification was really
     /// handed to the system, so a caller marks it as sent only then.
-    static func remind(_ title: String, _ body: String, id: String = NotifyRouter.reminderId, then: (@MainActor (Bool) -> Void)? = nil) {
+    static func remind(_ title: String, _ body: String, id: String = NotifyRouter.reminderId, failed: Bool = false, then: (@MainActor (Bool) -> Void)? = nil) {
         let d = UserDefaults.standard
         // Held back: not listed either, the caller tells it again afterwards.
         guard !held(d) else { then?(false); return }
@@ -51,7 +51,7 @@ enum Notify {
             category = NotifyRouter.sessionCategory
             info = ["repo": s.repo, "url": row?.url ?? s.searchURL?.absoluteString ?? ""]
         }
-        keep(title, body, ok: true, link: NotifyTarget.url(id: id, info: info))
+        keep(title, body, ok: !failed, link: NotifyTarget.url(id: id, info: info))
         guard available else { then?(false); return }
         // "Neutral notifications" holds for reminders, sessions and the day and week summaries too: they carry
         // project names, pull request titles and branches of private repos.
