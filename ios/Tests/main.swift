@@ -453,10 +453,13 @@ do {
     s.failed = 1
     check(!s.spokenAge(stale: true).isEmpty, "widgets: an old failure count is said to be old")
 }
-check(lostCancelText(URLError(.timedOut), "shop-web")?.contains("shop-web") == true && lostCancelText(APIError(status: 502, message: ""), "shop-web") != nil,
+check(cancelLostText(URLError(.timedOut), "shop-web")?.contains("shop-web") == true && cancelLostText(APIError(status: 502, message: ""), "shop-web") != nil,
       "cancel: a lost answer is not said as a failed cancel")
-check(lostCancelText(APIError(status: 409, message: "finished"), "shop-web") == nil && lostCancelText(APIError(status: 401, message: ""), "shop-web") == nil,
+check(cancelLostText(APIError(status: 409, message: "finished"), "shop-web") == nil && cancelLostText(APIError(status: 401, message: ""), "shop-web") == nil,
       "cancel: a host's answer stays its own error")
+check(cancelLostText(URLError(.cannotConnectToHost), "shop-web") == nil && cancelLostText(URLError(.notConnectedToInternet), "shop-web") == nil,
+      "cancel: a request that never left keeps its plain reason")
+check(AppLink.parse(URL(string: "deploycenter://info")!) == .home, "links: the Codex widget's link opens the app")
 
 // An error body is masked before it reaches a toast
 check(!(LogMask.mask("vercel deploy --token abcdefSECRET123456 --prod") ?? "").contains("abcdefSECRET123456"), "error body: a token is masked")

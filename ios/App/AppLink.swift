@@ -53,7 +53,7 @@ enum AppLink: Equatable {
         case "reload": return .reload
         case "deploy": return .deploy(value("key"))
         case "search": return .search(value("q") ?? "")
-        case "setup", "sessions", "disk", "log": return .home
+        case "setup", "sessions", "disk", "log", "info": return .home
         case "", "select", "open", "project":
             if let k = value("key") { return .show(key: k) }
             if let n = value("project") { return .showName(n, platform: value("platform")) }

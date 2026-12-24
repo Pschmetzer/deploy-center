@@ -932,7 +932,7 @@ final class PhoneStore: ObservableObject, DeployStage {
             say(L("Build of \(p.shownName) canceled.", "Build von \(p.shownName) abgebrochen."))
             if !followed { await reload() }    // a followed deploy ends its loop itself ("canceled" by this mark, not a failure)
         } catch {
-            if let lost = lostCancelText(error, p.shownName) {
+            if let lost = cancelLostText(error, p.shownName) {
                 // The mark stays: a "canceled" end of the followed build is then not reported as a failure.
                 say(lost, error: true)
                 if !followed { await reload() }
