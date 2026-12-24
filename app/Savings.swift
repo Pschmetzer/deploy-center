@@ -729,7 +729,8 @@ struct SimulatorView: View {
                     }
                     // VoiceOver reads the row as one sentence, not five loose cells.
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(rowSentence(r))
+                    .accessibilityLabel([rowSentence(r), r.problem.map(SavingsFormat.problem) ?? SavingsFormat.basis(r.basis)]
+                        .compactMap { $0 }.joined(separator: ". "))
                     Text(SavingsFormat.approx(r.pushesPerDay)).monospacedDigit().accessibilityHidden(true)
                     Text(SavingsFormat.approx(r.avgBuildMinutes, suffix: " min")).monospacedDigit().accessibilityHidden(true)
                     amount(r.autoMonth, unit: r.unit).accessibilityHidden(true)
