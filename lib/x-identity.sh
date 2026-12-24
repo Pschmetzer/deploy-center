@@ -86,8 +86,7 @@ identity_policy_file() {
 identity_teams() {
   local login="$1" f t
   f="${TEAM_CACHE:-$CONFIG_DIR/team-cache}/teams-$(printf '%s' "$login" | tr -c 'A-Za-z0-9-' '_')"
-  # Without the network the saved list counts at any age, as the saved team files do.
-  if [ -s "$f" ] && { [ -n "${DEPLOYS_NO_GITHUB:-}" ] || [ $(( $(date +%s) - $(mtime "$f" 2>/dev/null || echo 0) )) -lt 3600 ]; }; then cat "$f"; return; fi
+  if [ -s "$f" ] && [ $(( $(date +%s) - $(mtime "$f" 2>/dev/null || echo 0) )) -lt 3600 ]; then cat "$f"; return; fi
   if [ -z "${DEPLOYS_NO_GITHUB:-}" ] && command -v gh >/dev/null 2>&1 \
      && t="$(gh api 'user/teams?per_page=100' 2>/dev/null | jq -c '[.[] | "@\(.organization.login)/\(.slug)" | ascii_downcase] | sort' 2>/dev/null)" && [ -n "$t" ]; then
     mkdir -p "$(dirname "$f")" 2>/dev/null && printf '%s\n' "$t" > "$f" 2>/dev/null
