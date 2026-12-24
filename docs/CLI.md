@@ -269,7 +269,7 @@ deploys route-check <domain> [--save] [--path /p]... [--json]   # status codes o
 deploys sibling-hold <backend> <web> [--json]   # whether the web stays out of the queue because the backend newest build failed (exit 1: hold, 2: unknown); starts and stops nothing
 deploys undo-window <project> [--seconds 60] [--json]   # whether the deploy just started can still be taken back, cancel while building or rollback within the window; prints the command, runs nothing (exit 1: closed, 2: unknown)
 deploys launch-check <domain> [--json]   # the traffic light before a new site goes live: imprint, privacy, favicon, a real 404, analytics, robots.txt, sitemap (exit 1: red)
-deploys dns-watch [<domain>...] [--save] [--json]   # DNS records (A, AAAA, CNAME, MX, TXT, NS) of every custom domain against the saved copy, before and after; --save accepts a change (exit 1: changed)
+deploys dns-watch [<domain>...] [--save] [--json]   # DNS records (A, AAAA, CNAME, MX, TXT, NS) of every custom domain (of a name with a CNAME only the CNAME) against the saved copy, before and after; --save accepts a change (exit 1: changed)
 deploys release-name [<seed>] [--days 7] [--json]   # a short stable name (like "Calm Heron") for a deploy or any SHA, from the journal; the same seed always gives the same name
 deploys move-cost --minutes N --gb N --current-min R --current-gb R --target-min R --target-gb R [--json]   # the same month priced at another host from your own rates, difference and percent (exit 1: target costs more); no network
 deploys api-shape [<url>] [--save] [--json]   # does each saved JSON endpoint still answer with the same fields and types? --save remembers the shape (names and types, no values); a missing field or changed type is exit 1
