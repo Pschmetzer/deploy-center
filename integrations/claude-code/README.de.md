@@ -183,6 +183,9 @@ zweimal hintereinander.
 - **Grenzen.** Eine untätige Sitzung (sie wartet auf dich) liest eine Nachricht erst bei ihrem nächsten Schritt.
   Cloud-Sitzungen sind nicht erreichbar, weil ihre Dateien nicht auf diesem Mac liegen. Die Posteingangsdateien kannst
   nur du lesen.
+- **Alte Nachrichten.** Was du getippt hast, kommt auch später an und sagt, wie alt es ist. Ein Stopp verfällt nach einer
+  Stunde, wenn er mit einem neuen Auftrag ankäme, und spätestens nach einem Tag. Was Deploy Center selbst geschrieben hat
+  (Anstöße, Hinweise), verfällt nach einer Stunde. Verworfenes steht in `deploys control log <session>`.
 
 ## Statuszeile
 

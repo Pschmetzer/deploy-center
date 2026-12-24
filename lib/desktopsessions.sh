@@ -737,7 +737,7 @@ dsess_wake_run() {
   while IFS=$'\t' read -r id key cli; do
     [ -n "$id" ] || continue
     case "$cli" in *[!0-9A-Za-z-]*) continue ;; esac
-    ( control_send "$cli" note "$DSESS_WAKE_TEXT" ) || { echo "Could not hand the message to $id." >&2; continue; }
+    ( control_send "$cli" note "$DSESS_WAKE_TEXT" auto ) || { echo "Could not hand the message to $id." >&2; continue; }
     sent=$((sent + 1))
     mkdir -p "$(dirname "$DSESS_WAKE_STATE")"
     { [ -s "$DSESS_WAKE_STATE" ] && cat "$DSESS_WAKE_STATE" || echo '{}'; } \

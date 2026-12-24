@@ -156,7 +156,7 @@ opussaver_run() {
       else continue; fi
       back=$((back + 1))
       if [ "$yes" != 1 ]; then echo "  would ask back to Opus: $title"; continue; fi
-      control_send "$sid" note "$(opussaver_text_up "$from" "$why")"
+      control_send "$sid" note "$(opussaver_text_up "$from" "$why")" auto
       state="$(jq -c --arg s "$sid" --argjson now "$now" --argjson red "$red" '.sessions[$s] += {back: $now, red: $red}' <<<"$state")"
       journal_add claude "$title" other "Asked to switch back to Opus ($why), session ${sid:0:8}" 2>/dev/null || true
       echo "  asked back to Opus: $title"
@@ -165,7 +165,7 @@ opussaver_run() {
       why="$(opussaver_keep "$row")"; [ -z "$why" ] || continue
       n=$((n + 1))
       if [ "$yes" != 1 ]; then echo "  would ask: $title"; continue; fi
-      control_send "$sid" note "$(opussaver_text_down)"
+      control_send "$sid" note "$(opussaver_text_down)" auto
       state="$(jq -c --arg s "$sid" --arg h "$(jq -r .host <<<"$row")" --arg m "$model" --argjson now "$now" \
         '.sessions[$s] = {at: $now, host: $h, from: $m, back: null, red: false}' <<<"$state")"
       journal_add claude "$title" other "Asked to switch to Sonnet (week's usage ahead of schedule), session ${sid:0:8}" 2>/dev/null || true

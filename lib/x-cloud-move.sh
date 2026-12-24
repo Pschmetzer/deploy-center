@@ -82,7 +82,7 @@ cloudmove_run() {  # cloudmove_run <yes 0|1>
       echo "  would ask: $title${gs:+ ($gs)}"; continue
     fi
     # In a subshell: control_send ends the shell when it fails; only a message that went out counts as asked.
-    (control_send "$sid" note "$(cloudmove_text)") || { echo "  not asked: $title"; n=$((n - 1)); rc=1; continue; }
+    (control_send "$sid" note "$(cloudmove_text)" auto) || { echo "  not asked: $title"; n=$((n - 1)); rc=1; continue; }
     state="$(cloudmove_state)"; locked=""
     ! declare -F job_lock_wait >/dev/null || { job_lock_wait "$state.lock" 20 && locked=1; }
     new="$(jq -c --arg s "$sid" --argjson t "$now" '(if type == "object" then . else {} end) | with_entries(select(.value >= $t - 1209600)) | .[$s] = $t' "$state" 2>/dev/null)" || new=""

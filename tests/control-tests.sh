@@ -270,6 +270,29 @@ expect "doctor: none for 9 days is a NOTE" "$("$D" doctor --text 2>/dev/null | g
 jq '.lastAt += 9 * 86400' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
 expect "doctor: no line without session control" "$(DEPLOYS_CONFIG="$tmp/none" "$D" doctor --text 2>/dev/null | grep -c 'session control')" "0"
 
+# Old messages (they wait while a session sits idle): Deploy Center's own go after an hour, a stop after an hour when a
+# new prompt would carry it (after a day anyway); what you typed stays and says how old it is.
+old="$tmp/oldmsg" obox="$tmp/oldmsg/control/inbox/old1.jsonl"; mkdir -p "$(dirname "$obox")"
+ohook() { DEPLOYS_CONFIG="$old" hook '{"session_id":"old1","hook_event_name":"'"$1"'","tool_name":"Read","cwd":"/w/shop"}'; }
+omsg() { ( umask 077; jq -cn --arg f "$1" --arg k "$2" --arg t "$3" --argjson at "$(($(date +%s) - $4))" '{at: $at, from: $f, kind: $k, text: $t}' >> "$obox" ); }
+omsg deploy-center stop "halt-two-days" 172900
+expect "old: a stop from two days ago denies nothing" "$(ohook PreToolUse)" ""
+omsg auto note "go-on-nudge" 3700
+omsg deploy-center note "my-note" 172900
+out="$(ohook UserPromptSubmit | jq -r .hookSpecificOutput.additionalContext)"
+expect "old: your own note says how old it is" "$(grep -c '^- (written 2 days ago) my-note$' <<<"$out")" "1"
+expect "old: no old stop and no old nudge with it" "$(grep -c -e halt-two-days -e go-on-nudge -e 'stop what you are doing' <<<"$out")" "0"
+expect "old: what was dropped is in the delivery log" "$(grep -c 'dropped as too old: .*halt-two-days.*go-on-nudge' "$old/control/delivered-old1.log")" "1"
+omsg deploy-center stop "halt-before-prompt" 3700
+expect "old: an hour-old stop does not go out with a new prompt" "$(ohook UserPromptSubmit):$([ -f "$obox" ] && echo kept || echo gone)" ":gone"
+omsg deploy-center stop "halt-long-build" 3700
+expect "old: an hour-old stop still ends a turn that runs" "$(ohook PreToolUse | jq -r .hookSpecificOutput.permissionDecision)" "deny"
+omsg auto note "fresh-nudge" 60
+expect "old: a fresh nudge arrives, without an age" "$(ohook PostToolUse | jq -r .hookSpecificOutput.additionalContext | tail -n 1)" "- fresh-nudge"
+"$D" control send "$sid" "typed" >/dev/null
+expect "send: what you type is not marked automatic" "$(jq -r .from "$DEPLOYS_CONFIG/control/inbox/$sid.jsonl")" "deploy-center"
+"$D" control unsend "$sid" >/dev/null
+
 # show: one session, everything (read only)
 hook '{"session_id":"'"$sid"'","hook_event_name":"Stop","stop_hook_active":true}' >/dev/null
 sh="$("$D" control show shop --json)"

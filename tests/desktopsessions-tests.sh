@@ -185,6 +185,7 @@ bw="$(sum)"
 o="$(d wake run --yes)"
 case "$o" in *"Left \"weiter\" for 3. No session was started"*) ok "wake --yes wakes the three due" ;; *) fail "wake --yes wakes the three due" "$o" ;; esac
 expect "wake: one inbox message each, the word weiter" "$(cat "$DEPLOYS_CONFIG/control/inbox/$(cid 21).jsonl" "$DEPLOYS_CONFIG/control/inbox/$(cid 22).jsonl" "$DEPLOYS_CONFIG/control/inbox/$(cid 29).jsonl" | jq -r '.text[0:6]' | sort -u)" "weiter"
+expect "wake: marked as written by Deploy Center (dropped when old)" "$(jq -r .from "$DEPLOYS_CONFIG/control/inbox/$(cid 21).jsonl")" "auto"
 expect "wake: the inbox is the user's own" "$(stat -c %a "$DEPLOYS_CONFIG/control/inbox/$(cid 21).jsonl" 2>/dev/null || stat -f %Lp "$DEPLOYS_CONFIG/control/inbox/$(cid 21).jsonl")" 600
 [ ! -e "$DEPLOYS_CONFIG/control/inbox/$(cid 23).jsonl" ] && ok "wake: the user-stopped one got nothing" || fail "wake: the user-stopped one got nothing" "inbox file"
 expect "wake: the Claude app's files are untouched" "$(sum)" "$bw"
