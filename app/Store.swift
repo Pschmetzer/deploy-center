@@ -1248,6 +1248,7 @@ final class Store: ObservableObject {
             }
             return n
         }
+        announcePaused(Self.newlyPaused(old: had, fresh: fresh))
     }
 
     /// A word and, outside observer mode, "Turn off" in the toast and the notification; one click,
@@ -1288,6 +1289,7 @@ final class Store: ObservableObject {
                                note: r.paused ? L("suspended", "pausiert") : (r.auto ? L("deploys on every push", "deployt bei jedem Push") : nil),
                                link: r.url, latestState: r.lastState)
                 i.kind = r.type
+                i.paused = r.paused
                 i.failReason = DeployState.startFailure(r.failReason)
                 return i
             }
