@@ -197,6 +197,22 @@ dj='{"jq":true,"githubCli":true,"githubLoggedIn":false,"perl":true,"curl":false,
 fx="$(fixes_from "$dj")"
 expect "fixes_from: problems and commands" "$(jq -c '[.[] | .command]' <<<"$fx")" \
   '["gh auth login","install curl","deploys autofix schedule on","deploys netlify set-key","deploys render set-key","deploys readonly off"]'
+# A rejected Render key arrives as keyOk, a logged-out Vercel as keyOk too; no network must not ask for a new key.
+hosts() { fixes_from "{\"jq\":true,\"githubCli\":true,\"githubLoggedIn\":true,\"perl\":true,\"curl\":true,\"configWritable\":true,\"providers\":$1}" | jq -r 'map(.command | split("   ")[0]) | join(",")'; }
+expect "fixes_from: a key that is not accepted" "$(hosts '{"render":{"keyOk":false},"vercel":{"keyOk":false,"error":"Error: No existing credentials found"},"netlify":{"keyOk":true},"hook":{"keyOk":null}}')" "deploys render set-key,deploys vercel set-key"
+expect "fixes_from: no network is no key problem" "$(hosts '{"render":{"keyOk":false,"error":"Render GET /owners?limit=1 -> HTTP 000 (no answer: network or timeout)"}}')" "deploys doctor"
+# The same through doctor itself, with a Vercel CLI and a curl that answer for the hosts.
+printf '{"enabled":["vercel","render"]}' > "$DEPLOYS_CONFIG/providers.json"
+printf '#!/bin/bash\necho "Error: The specified token is not valid." >&2\nexit 1\n' > "$tmp/bin/vercel"
+printf '#!/bin/bash\ncat >/dev/null\nprintf %s\n' "'{\"message\":\"Unauthorized\"}\\n401'" > "$tmp/bin/curl"; chmod +x "$tmp/bin/vercel" "$tmp/bin/curl"
+out="$(RENDER_API_KEY=made-up cli doctor --text 2>&1)"
+expect "doctor --text: one FIX line per host with a rejected key" "$(grep -c '^FIX  render: .*-> deploys render set-key$' <<<"$out") $(grep -c '^FIX  vercel: .*-> deploys vercel set-key$' <<<"$out")" "1 1"
+expect "doctor --fix: names the rejected Render key" "$(RENDER_API_KEY=made-up cli doctor --fix 2>&1 | grep -c 'deploys render set-key')" 1
+printf '#!/bin/bash\nexit 0\n' > "$tmp/bin/vercel"
+printf '#!/bin/bash\ncat >/dev/null\nprintf %s\n' "'[]\\n200'" > "$tmp/bin/curl"
+out="$(RENDER_API_KEY=made-up cli doctor --text 2>&1)"
+expect "doctor --text: ok lines for keys that work" "$(grep -c '^ok   render: the key works$' <<<"$out") $(grep -c '^ok   vercel: the key works$' <<<"$out")" "1 1"
+rm -f "$tmp/bin/vercel" "$tmp/bin/curl" "$DEPLOYS_CONFIG/providers.json"
 expect "fixes_from: a healthy machine has none" "$(fixes_from '{"jq":true,"githubCli":true,"githubLoggedIn":true,"perl":true,"curl":true,"configWritable":true,"jobsMissing":[],"readonly":false,"providers":{}}')" "[]"
 expect "fixes_from: no gh means no login hint, only the install" "$(fixes_from '{"jq":true,"githubCli":false,"perl":true,"curl":true,"configWritable":true}' | jq -c 'map(.command)')" '["brew install gh"]'
 expect "fixes_from: not JSON gives []" "$(fixes_from 'nope')" "[]"
