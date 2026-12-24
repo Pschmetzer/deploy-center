@@ -96,6 +96,8 @@ struct GoalsSection: View {
     /// The goal the other way round: nothing older than 7 days waits. Display only.
     @AppStorage("freshGoal") private var freshGoal = false
     @State private var allIdle = false
+    /// A project without a deploy for this many days counts as idle.
+    @AppStorage("idleDays") private var idleDays = 90
     @AppStorage("weeklyGoal") private var goal = 0
     /// 0 = off. "At least this many deploys a week".
     @AppStorage("weeklyMinGoal") private var minGoal = 0
@@ -159,11 +161,12 @@ struct GoalsSection: View {
                     Text(L("The 7 days before: ", "Die 7 Tage davor: ") + before).font(.caption).foregroundStyle(.secondary)
                 }
             }
+            Stepper(L("Idle after \(idleDays) days without a deploy", "Ruhend nach \(idleDays) Tagen ohne Deploy"), value: $idleDays, in: 30...365, step: 30)
             let live = Set(store.allItems.filter { !store.isHidden($0) }.map { WeekGoals.canonical("\($0.platform.rawValue)/\($0.name)") })
             let idle = WeekGoals.existing(figures.idle, keys: live,
                                           loaded: Set(Platform.allCases.filter { store.loadedAt[$0] != nil }.map { $0.rawValue.lowercased() }))
             if !idle.isEmpty {
-                Text(L("No deploy for 90 days (consider pausing):", "Seit 90 Tagen kein Deploy (Pausieren erwägen):")).font(.caption)
+                Text(L("No deploy for \(idleDays) days (consider pausing):", "Seit \(idleDays) Tagen kein Deploy (Pausieren erwägen):")).font(.caption)
                 ForEach(idle.prefix(allIdle ? idle.count : 8), id: \.project) { i in
                     // "platform/name": only the name is a project's, so only it is masked in demo mode.
                     let parts = i.project.split(separator: "/", maxSplits: 1).map(String.init)
@@ -179,14 +182,14 @@ struct GoalsSection: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: Journal.didAppend)) { _ in appended += 1 }
-        .task(id: "\(failGoal)/\(appended)") {
-            let max = failGoal
+        .task(id: "\(failGoal)/\(idleDays)/\(appended)") {
+            let max = failGoal, days = idleDays
             let f = await Task.detached(priority: .userInitiated) {
                 let entries = Journal.load(limit: .max), p = JournalStats.periods(entries, days: 7)
                 return GoalFigures(thisWeek: WeekGoals.thisWeek(entries), failedThisWeek: WeekGoals.failedThisWeek(entries),
                                    streak: WeekGoals.cleanStreak(entries, maxFailed: max),
                                    line: JournalStats.summaryLine(p.recent), before: JournalStats.summaryLine(p.before),
-                                   idle: WeekGoals.idle(entries))
+                                   idle: WeekGoals.idle(entries, days: days))
             }.value
             // Goal stepped again meanwhile: the newer task brings the figures for the goal on screen.
             guard !Task.isCancelled else { return }
