@@ -36,7 +36,7 @@ MUTANTS = [
     ("mdm", "ios/App/PhoneStore.swift", "if let why = Self.codeRefusal {", "if false, let why = Self.codeRefusal {"),
     ("mdm", "ios/App/PhoneStore.swift", "if demo, let why = ManagedConfig.current.refusal(.demoMode)", "if demo, false, let why = Optional(\"\")"),
     ("mdm", "ios/App/PhoneStore.swift", 'if demoRefused { d.set(false, forKey: "demo") }', ""),
-    ("mdm", "ios/App/RootParts.swift","ManagedConfig.current.screenshotGuard(user: false)", "false"),
+    ("mdm", "ios/App/RootParts.swift", "ManagedConfig.current.screenshotGuard(user: false)", "false"),
     ("widgets", "widgets/ProblemWidgets.swift", "Text(p.name).font(.caption).lineLimit(1).privacySensitive()", "Text(p.name).font(.caption).lineLimit(1)"),
     ("logs", "ios/App/StartTimer.swift", "Logger(subsystem:", "print(line); Logger(subsystem:"),
     ("share", "ios/App/PhoneStoreHistory.swift", "LogMask.mask(raw)", "Optional(raw)"),
