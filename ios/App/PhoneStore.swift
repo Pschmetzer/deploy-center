@@ -89,6 +89,8 @@ final class PhoneStore: ObservableObject {
 
     enum TokenKey: String, CaseIterable {
         case vercel, vercelTeam, render, github
+        /// The host it belongs to, as allowedProviders names it.
+        var provider: String { self == .vercelTeam ? "vercel" : rawValue }
         /// The same key in what the Mac hands over.
         var linked: WritableKeyPath<LinkedKeys, String> {
             switch self {
@@ -124,7 +126,7 @@ final class PhoneStore: ObservableObject {
         ignoreLink = d.bool(forKey: "ignoreLink") || d.bool(forKey: "ignoreMacLink")
         locked = Self.lockOnOpen && !demo
         // The last state at once, then the network: the list is never empty only because it is loading.
-        if !demo, let last = Background.loadLast() { projects = Self.sorted(last.projects); loadedAt = last.at }
+        if !demo, let last = Background.loadLast() { projects = Self.sorted(last.projects.filter(ManagedConfig.current.lists)); loadedAt = last.at }
         path.pathUpdateHandler = { p in
             let off = p.status != .satisfied
             Task { @MainActor in
@@ -156,8 +158,9 @@ final class PhoneStore: ObservableObject {
     @Published var inbox = ApprovalInboxState()
 
     var hasAccount: Bool { token(.vercel) != nil || token(.render) != nil }
-    /// A key typed (or scanned) on this phone wins; otherwise the one from the Mac.
-    func token(_ k: TokenKey) -> String? { ownToken(k) ?? linkedToken(k) }
+    /// A key typed (or scanned) on this phone wins; otherwise the one from the Mac. A host the MDM's allowedProviders
+    /// leaves out gets none: its key is not used (DC-P007).
+    func token(_ k: TokenKey) -> String? { ManagedConfig.current.providerAllowed(k.provider) ? ownToken(k) ?? linkedToken(k) : nil }
     /// The Vercel team goes with the token it belongs to: a token typed here never goes out with the Mac's team.
     func vercelTeamToken() -> String? { ownToken(.vercel) != nil ? ownToken(.vercelTeam) : linkedToken(.vercelTeam) }
 
@@ -438,6 +441,12 @@ final class PhoneStore: ObservableObject {
         do {
             teamCache = nil   // a new load may follow a new team; the polls in between reuse it
             let team = try await vercelTeam(v)
+            // vercelTeamIds: another team, or the personal account, is not read at all.
+            if !ManagedConfig.current.vercelTeamReadable(team.id) {
+                out.teamNote = L("Vercel: your company allows only certain teams. Enter one of their ids in Settings.",
+                                 "Vercel: Deine Firma erlaubt nur bestimmte Teams. Trag eine ihrer Team-IDs in den Einstellungen ein.")
+                return out
+            }
             if team.id == nil && team.teams > 1 {
                 out.teamNote = L("Vercel: \(team.teams) teams, so only the personal account is shown. Enter a team id in Settings.",
                                  "Vercel: \(team.teams) Teams, darum nur das persönliche Konto. Team-ID in den Einstellungen eintragen.")
@@ -485,7 +494,8 @@ final class PhoneStore: ObservableObject {
         }
         // iOS ended the background time: keep what was there, write nothing half-done.
         if Task.isCancelled { return false }
-        await fillFromGitHub(&all)
+        let managed = ManagedConfig.current
+        if managed.providerAllowed("github") { await fillFromGitHub(&all) }
         if Task.isCancelled { return false }
         // A provider that failed keeps its last rows: an outage or a spent limit is not "nothing waits".
         // But not for ever: rows older than a day are dropped, and the time shown is the oldest provider's, not now.
@@ -505,7 +515,7 @@ final class PhoneStore: ObservableObject {
             }
         }
         Background.providerTimes = times
-        projects = Self.sorted(all)
+        projects = Self.sorted(all.filter(managed.lists))    // also the rows kept from before a rule changed
         errors = errs; stale = failed; keyRefused = refused; refusedBy = refusedHosts
         loadedAt = times.values.min() ?? now
         writeSnapshot()
@@ -673,8 +683,15 @@ final class PhoneStore: ObservableObject {
     func refusedByRole(_ a: Roles.Action, _ p: PhoneProject? = nil, bulk: Int? = nil) -> Bool {
         if let why = Roles.refusal(a, Roles.current(), managed: .current, project: p?.name, bulk: bulk) { say(why, error: true); return true }
         // A violation of the MDM's rules with severity "block" (PolicyCheck, IDEEN-74 E407) rests what changes a host.
-        if !demo, [.deploy, .rollback, .bulkDeploy, .redeploy, .promote].contains(a),
-           let b = PolicyCheck.banner(policyViolations.filter { $0.severity == .block }) { say(b.text, error: true); return true }
+        if !demo, [.deploy, .rollback, .bulkDeploy, .redeploy, .promote].contains(a) {
+            // allowedProviders, vercelTeamIds, renderOwnerIds: what is not listed is not touched either.
+            if let p, !ManagedConfig.current.lists(p) {
+                say(L("Your company does not allow this host or team on this iPhone. Nothing was started.",
+                      "Deine Firma erlaubt diesen Anbieter oder dieses Team auf diesem iPhone nicht. Es wurde nichts gestartet."), error: true)
+                return true
+            }
+            if let b = PolicyCheck.banner(policyViolations.filter { $0.severity == .block }) { say(b.text, error: true); return true }
+        }
         return false
     }
 

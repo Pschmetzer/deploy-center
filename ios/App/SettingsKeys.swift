@@ -240,8 +240,9 @@ extension SettingsView {
 
     // MARK: Test
 
-    /// The typed key, else the Mac's.
+    /// The typed key, else the Mac's; none for a host the MDM's allowedProviders leaves out.
     func pick(_ k: Key) -> String? {
+        guard ManagedConfig.current.providerAllowed(k.provider) else { return nil }
         let typed = (fields[k] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return typed.isEmpty ? store.linkedToken(k) : typed
     }

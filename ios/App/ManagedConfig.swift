@@ -418,7 +418,10 @@ struct ManagedConfig: Equatable {
 
     func providerAllowed(_ provider: String) -> Bool { allowedProviders.map { $0.contains(provider.lowercased()) } ?? true }
     func teamAllowed(_ vercelTeam: String) -> Bool { vercelTeamIds.map { $0.contains(vercelTeam) } ?? true }
-    func ownerAllowed(_ renderOwner: String) -> Bool { renderOwnerIds.map { $0.contains(renderOwner) } ?? true }
+    /// renderOwnerIds left empty: all workspaces (docs/MDM.md).
+    func ownerAllowed(_ renderOwner: String) -> Bool { renderOwnerIds.map { $0.isEmpty || $0.contains(renderOwner) } ?? true }
+    /// The team a Vercel token reads; nil is the personal account, which vercelTeamIds leaves out.
+    func vercelTeamReadable(_ team: String?) -> Bool { vercelTeamIds == nil || team.map(teamAllowed) == true }
     /// A project in readOnlyProjects: looked at, never deployed or rolled back from the phone.
     func readOnly(_ project: String) -> Bool { Self.matches(project, readOnlyProjects ?? []) }
     func targetAllowed(_ target: String) -> Bool { allowedDeployTargets.map { $0.contains(target.lowercased()) } ?? true }
