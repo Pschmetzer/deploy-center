@@ -10,6 +10,7 @@ case "$u" in
   *githubstatus*) echo '{"status":{"indicator":"none","description":"All Systems Operational"}}' ;;
   *vercel-status*) echo '{"status":{"indicator":"major","description":"Major System Outage\u001b[31m"}}' ;;
   *status.render*) echo 'not json' ;;
+  *status.claude*) echo '{"status":{"indicator":"minor","description":"Elevated errors"}}' ;;
   *) exit 22 ;;
 esac
 C
@@ -22,9 +23,12 @@ has "unexpected body is unknown" "$o" "unknown  render"
 has "no answer is unknown" "$o" "unknown  netlify"
 expect "exit 1 on an incident" "$rc" "1"
 expect "no escape code" "$(grep -c $'\x1b' <<<"$o")" "0"
+o="$(PATH="$tmp/bin:$PATH" cli provider-status)"; has "Claude is asked without being named" "$o" "INCIDENT claude  Elevated errors"
 expect "json" "$(PATH="$tmp/bin:$PATH" cli provider-status github vercel --json | jq -c '[.incidents, (.providers | length)]')" "[1,2]"
 expect "only status.json pages are asked" "$(grep -vc '/api/v2/status.json$' "$CURL_LOG")" "0"
 cli provider-status nope >/dev/null 2>&1; expect "an unknown provider exits 2" "$?" "2"
+o="$(bash -c '. lib/x-provider-status.sh; pstatus_row claude ""')"
+expect "an unreadable Claude page is unknown" "$(jq -r .indicator <<<"$o")" "unknown"
 # --components / --uses: only a component you use counts
 cat > "$tmp/bin/curl" <<'C'
 #!/bin/bash

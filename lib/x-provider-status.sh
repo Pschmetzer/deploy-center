@@ -1,15 +1,16 @@
 # shellcheck shell=bash
 # lib/x-provider-status.sh — `deploys provider-status [<provider>...] [--all] [--json]`: is the host in trouble right now?
 # (IDEEN-NEU #184) A build that fails during an outage costs minutes all the same. This asks the public status page of
-# each provider that is on (and GitHub, which every deploy of a repository depends on), before you start something.
+# each provider that is on (GitHub, which every deploy of a repository depends on, and Claude, which autofix and your
+# sessions depend on), before you start something.
 #
 # The pages are Atlassian Statuspage ones: GET <page>/api/v2/status.json answers {"status":{"indicator","description"}}
 # with the indicator none, minor, major or critical. No key is sent, nothing of yours leaves the machine. A page that
 # does not answer is "unknown", not a problem. Exit 1 when one reports minor or worse. Starts and changes nothing.
 # --all asks every page this knows. Sourced by deploys; uses enabled_providers, die_usage, json.
-# x-command: provider-status | is a host in trouble now? asks the public status pages of your providers and GitHub (no key; exit 1 on an incident) | deploys provider-status [<provider>...] [--all] [--components [--uses Builds,Git]] [--json]
+# x-command: provider-status | is a host in trouble now? asks the public status pages of your providers, GitHub and Claude (no key; exit 1 on an incident) | deploys provider-status [<provider>...] [--all] [--components [--uses Builds,Git]] [--json]
 
-PSTATUS_PAGES="github=https://www.githubstatus.com vercel=https://www.vercel-status.com render=https://status.render.com netlify=https://www.netlifystatus.com cloudflare=https://www.cloudflarestatus.com heroku=https://status.heroku.com digitalocean=https://status.digitalocean.com"
+PSTATUS_PAGES="github=https://www.githubstatus.com vercel=https://www.vercel-status.com render=https://status.render.com netlify=https://www.netlifystatus.com cloudflare=https://www.cloudflarestatus.com heroku=https://status.heroku.com digitalocean=https://status.digitalocean.com claude=https://status.claude.com"
 
 pstatus_url() {  # <id>: the page of a provider, or nothing
   local e; for e in $PSTATUS_PAGES; do [ "${e%%=*}" = "$1" ] && { echo "${e#*=}"; return 0; }; done; return 1
@@ -54,7 +55,7 @@ x_provider_status_main() {
   command -v curl >/dev/null 2>&1 || die "deploys provider-status needs curl"
   if [ "$all" = 1 ]; then for e in $PSTATUS_PAGES; do names+=("${e%%=*}"); done
   elif [ "${#names[@]}" -eq 0 ]; then
-    names+=(github)
+    names+=(github claude)
     while IFS= read -r p; do [ -z "$p" ] || { pstatus_url "$p" >/dev/null && names+=("$p"); }; done < <(enabled_providers 2>/dev/null)
   fi
   for p in $(printf '%s\n' "${names[@]}" | awk '!s[$0]++'); do
