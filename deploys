@@ -180,6 +180,7 @@
 #   deploys autodeploy allowed [--json] | revoke <platform|all> <p>|--all
 #   deploys guard [--dry-run]                 auto-deploy off wherever it is on without an allowance
 #   deploys guard status [--json] | schedule on|off   (every 30 minutes; see docs/GUARD.md)
+#   deploys guard report [--days N] [--json]   how often the guard stepped in (default 7 days), per project and reason, from the history it keeps for 90 days
 #
 #   deploys config [--json] [--refresh]       the effective config, and where each value came from
 #   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file> | doctor [--json] | whoami | init --strict|--template t | invite [<repo>] | ack <at|last> "note"   shared repos; ack: a follow-up to a forced deploy; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
@@ -192,6 +193,8 @@
 #
 #   deploys autofix [--dry-run] [--only <platform> <p> [--again]]   a failed build goes to Claude on this Mac (or a cloud routine), which opens a fix PR; once merged, a still-failed build is deployed at the fix commit
 #   deploys autofix dismiss <platform> <project>   no more automatic hand-overs until it is green
+#   deploys autofix groups [--json]   the failed builds that fail the same way (same error line without paths, hashes, numbers), several projects in one group = one cause; reads only
+#   deploys autofix never add|remove <platform> <project> | list [--json]   a project that is never handed over automatically (stays after green; `--only` still works)
 #   deploys autofix stats [--days N] [--json]   the balance: hand-overs per project, how many ended in a merged fix, how long, which kinds of error Claude solves
 #   deploys autofix main on|off|status [--json]   preview build of main after merges, red goes to autofix (on; off stops these builds)
 #   deploys autofix engine [local|cloud]   where the fix runs: local (default, the claude CLI) or cloud (needs routine and set-token)
@@ -597,7 +600,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh" || . "$LIB_DIR/http.sh" 
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in locking netbound names cliout ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prstypecheck prscheck claudeprofiles autocompact confirm vercellive autofixcfg autofixstats autofixhang autofixmain autofixbisect autofixroot autofixlocal autofixdedup schedule shafail morning autoship diskbound disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
+for _l in locking netbound names cliout ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prstypecheck prscheck claudeprofiles autocompact confirm vercellive autofixcfg guardreport autofixstats autofixhang autofixmain autofixbisect autofixroot autofixlocal autofixdedup schedule shafail morning autoship diskbound disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -2660,6 +2663,7 @@ ONCE_FILE="$CONFIG_DIR/autodeploy-once.json"
 ONCE_SAFETY_HOURS=24
 GUARD_STATE="$CONFIG_DIR/guard.json"
 GUARD_LABEL="app.deploycenter.guard"
+GUARD_HISTORY="$CONFIG_DIR/guard-history.json"   # every time the guard switched auto-deploy off (a real run), 90 days: `guard report`
 
 # {"vercel:web": <expiry epoch>, "render:*": …, "*": …}. A broken file counts as "no allowance".
 allow_read() {
@@ -2862,6 +2866,7 @@ guard_main() {
   local before; before="$(guard_state | jq -r '[(.lastActions // [])[] | select(.action == "failed" or .action == "error") | "\(.platform)\(if .project then " " + .project else "" end)"] | sort | join(", ")')"
   guard_state | jq --argjson t "$(date +%s)" --argjson a "$GUARD_ACTIONS" --argjson d "$([ -n "$dry" ] && echo true || echo false)" \
     '. + {lastRun:$t, lastDry:$d, lastActions:$a} | del(.firstRunPending)' | guard_save
+  [ -n "$dry" ] || guard_history_add
   names="$(echo "$GUARD_ACTIONS" | jq -r '[.[] | select(.action == "off" or .action == "wouldOff") | "\(.platform) \(.project)\(if .reason then " (" + .reason + ")" else "" end)"] | join(", ")')"
   if [ "$first" = true ]; then
     af_notify "Auto-deploy guard is on. First run, nothing changed. ${names:+From the next run it turns off: $names}"
@@ -4770,6 +4775,7 @@ case "${1:-} ${2:-}" in
         (.allowances[] | "  \(.platform) \(.project) until \(if .expiresAt >= 9999999999 then "revoked" else (.expiresAt | strftime("%Y-%m-%d %H:%M UTC")) end)"),
         (if (.pathMissing | length) > 0 then "warning      the job no longer finds \(.pathMissing | join(", ")) on its PATH; run: deploys guard schedule on" else empty end)'
     fi ;;
+  "guard report") guard_report_main "${@:3}" ;;
   "guard "*)
     # guard [--dry-run]: auto-deploy off wherever it is on without a running allowance. For launchd.
     dry=""
@@ -4850,7 +4856,7 @@ case "${1:-} ${2:-}" in
     else r="$(af_routine)"; echo "${r:-none}"; fi ;;
   "autofix prompt")
     af_prompt ;;
-  "autofix persist"|"autofix dismiss"|"autofix main") declare -F af_cfg_persist >/dev/null || die "lib/autofixcfg.sh is not next to deploys."; if [ "$2" = dismiss ]; then af_cfg_dismiss "${@:3}"; elif [ "$2" = main ]; then af_cfg_main "${@:3}"; else af_cfg_persist "${@:3}"; fi ;;
+  "autofix persist"|"autofix dismiss"|"autofix main"|"autofix never"|"autofix groups") declare -F af_cfg_persist >/dev/null || die "lib/autofixcfg.sh is not next to deploys."; if [ "$2" = dismiss ]; then af_cfg_dismiss "${@:3}"; elif [ "$2" = never ]; then af_cfg_never "${@:3}"; elif [ "$2" = groups ]; then af_cfg_groups "${@:3}"; elif [ "$2" = main ]; then af_cfg_main "${@:3}"; else af_cfg_persist "${@:3}"; fi ;;
   "autofix stats") declare -F af_cfg_stats >/dev/null || die "lib/autofixstats.sh is not next to deploys."; af_cfg_stats "${@:3}" ;;
   "autofix schedule"|"autofix limits") declare -F af_cfg_limits >/dev/null || die "lib/autofixcfg.sh is not next to deploys."; if [ "$2" = schedule ]; then af_cfg_schedule "${@:3}"; else af_cfg_limits "${@:3}"; fi ;;
   "autofix sync")
