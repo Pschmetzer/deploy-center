@@ -3,6 +3,7 @@
 
     python3 -I scripts/check-schema.py [--schema docs/deploy-center.schema.json] file.json [file.json ...]
     python3 -I scripts/check-schema.py --examples        every examples/**/deploy-center*.json
+    python3 -I scripts/check-schema.py --named --schema docs/schema/status.schema.json out.json   also: every field is in the schema
 
 Understands the keywords the schema uses: type, enum, const, properties, additionalProperties, required, items, minItems,
 uniqueItems, minLength, maxLength, minimum, maximum, pattern, propertyNames, oneOf and $ref to #/$defs/<name>. A keyword it does not
@@ -17,6 +18,7 @@ from pathlib import Path
 KNOWN = {"$schema", "$id", "$defs", "$ref", "title", "description", "type", "enum", "const", "properties", "additionalProperties", "required",
          "items", "minItems", "uniqueItems", "minLength", "maxLength", "minimum", "maximum", "pattern", "propertyNames", "oneOf", "default",
          "examples", "format"}
+NAMED = False  # --named: a field the schema does not name is an error (the answers of the CLI, where a reader ignores new ones)
 TYPES = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
 
 
@@ -86,6 +88,8 @@ def check(value, schema, root, path, errors):
                 check(v, props[name], root, f"{path}.{name}", errors)
             elif "additionalProperties" in schema:
                 check(v, schema["additionalProperties"], root, f"{path}.{name}", errors)
+            elif NAMED and props:
+                errors.append(f"{path}: \"{name}\" is not in the schema")
     if "oneOf" in schema:
         fits = 0
         for sub in schema["oneOf"]:
@@ -100,8 +104,11 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--schema", default="docs/deploy-center.schema.json")
     ap.add_argument("--examples", action="store_true", help="every examples/**/deploy-center*.json")
+    ap.add_argument("--named", action="store_true", help="a field the schema does not name is an error")
     ap.add_argument("files", nargs="*")
     a = ap.parse_args(argv)
+    global NAMED
+    NAMED = a.named
     files = list(a.files)
     if a.examples:
         files += sorted(str(p) for p in Path("examples").rglob("deploy-center*.json"))

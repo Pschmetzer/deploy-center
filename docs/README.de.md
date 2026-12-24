@@ -54,6 +54,7 @@ Einstieg nach Ziel:
 | [CLAUDE-CODE.de.md](CLAUDE-CODE.de.md) | Deploy Center mit Claude Code: das Plugin, ein CLAUDE.md-Block, das Sicherheitsmodell |
 | [ARCHITECTURE.de.md](ARCHITECTURE.de.md) | Wie die Teile zusammenpassen: App, CLI, Hosts, Schlüsselbund, iPhone, Widgets, MCP, auf einer Seite |
 | [NEW-MAC.de.md](NEW-MAC.de.md) | Umzug auf einen neuen Mac: Einstellungen exportieren, importieren, Schlüssel neu anlegen |
+| [UPGRADING.de.md](UPGRADING.de.md) | Nach einem Update: was sich seit welchem Release anders verhält, und wie du es zurückstellst |
 | [UNINSTALL.de.md](UNINSTALL.de.md) | Die App, den Schlüssel und alles, was sie gespeichert hat, entfernen |
 | [GITLAB.de.md](GITLAB.de.md) | GitLab als Quelle neben GitHub: `glab` oder `GITLAB_TOKEN`, dein eigenes GitLab |
 | [providers/README.de.md](providers/README.de.md) | Welcher Hoster was kann: eine Tabelle, dann eine Seite je Hoster, etwa [Vercel](providers/vercel.de.md) und [Render](providers/render.de.md) |
