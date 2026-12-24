@@ -2118,6 +2118,9 @@ struct ContentView: View {
             if let first = items.first, let r = first.repo, !Demo.on, let u = URL(string: GitHost.web(r)) {
                 Button(L("Open the repo on \(GitHost(first).name)", "Repo auf \(GitHost(first).name) öffnen")) { SafeLink.open(u) }
             }
+            if !Demo.on, let u = items.lazy.filter(\.hasNewCommits).compactMap(\.compareURL).first {
+                Button(L("Compare the waiting commits", "Wartende Commits vergleichen")) { SafeLink.open(u) }
+            }
             if !favorite { Button(collapsed ? L("Expand", "Aufklappen") : L("Collapse", "Zuklappen")) { toggleCollapsed(repo) } }
             Divider()
             Button(favorite ? L("Remove from favourites", "Aus Favoriten entfernen") : L("Mark as favourite (always open, on top)", "Als Favorit markieren (immer offen, oben)")) { toggleFavorite(repo) }
