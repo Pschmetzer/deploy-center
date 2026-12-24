@@ -191,6 +191,9 @@ struct DetailStatusSection: View {
                 if let h = FailureHint.hint(for: e), let u = FailureHint.url(for: h, german: appIsGerman) {
                     Link(L("Open the troubleshooting guide", "Fehlerhilfe öffnen"), destination: u).font(.footnote)
                 }
+                if p.githubKeyRejected == true {
+                    Button(L("Set the GitHub token …", "GitHub-Token einrichten …")) { store.openPage = AppPage.keys }.font(.footnote)
+                }
                 Button(L("Try again", "Erneut versuchen")) { Task { await store.refreshByHand() } }.font(.footnote)
             }
         } footer: {

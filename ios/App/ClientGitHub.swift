@@ -64,7 +64,7 @@ struct GitHub {
             p.fetchError = L("GitHub does not show this repository to your token. Give the token access to \(repo).",
                              "GitHub zeigt deinem Token dieses Repository nicht. Gib dem Token Zugriff auf \(repo).")
             return
-        } catch { RateGate.note(error); p.fetchError = explain(error); return }
+        } catch { RateGate.note(error); Self.failed(&p, error); return }
         if let known { p.openPRs = known.0; p.openPRsCapped = known.1 }
         // Only the ones against this branch: pull requests into other branches do not wait for this deploy.
         else if let open = try? await http.get("/repos/\(repo)/pulls?state=open&per_page=100&base=\(Self.queryValue(branch))") as? [JSON] {
@@ -125,8 +125,14 @@ struct GitHub {
         } catch {
             // A rate limit or an outage: say "state unknown", never "0 commits waiting".
             RateGate.note(error)
-            p.fetchError = explain(error)
+            Self.failed(&p, error)
         }
+    }
+
+    /// The row stands under a Vercel or Render project: the message says that it is GitHub's answer.
+    private static func failed(_ p: inout PhoneProject, _ error: Error) {
+        p.fetchError = "GitHub: " + explain(error)
+        p.githubKeyRejected = (error as? APIError)?.status == 401
     }
 
     /// A file path inside a URL: a folder name with a space, "?" or "#" must not end the path.

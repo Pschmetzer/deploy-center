@@ -54,6 +54,8 @@ struct PhoneProject: Identifiable, Equatable, Codable {
     var rewritten = false
     var openPRs: Int? = nil
     var fetchError: String? = nil
+    /// GitHub refused its token on the last read: the detail page offers to set it.
+    var githubKeyRejected: Bool? = nil
     var kind: String? = nil            // Render's service type ("web_service", "static_site", …)
     /// Titles of the commits that wait (oldest first), at most 20: what goes live with the next deploy.
     var pendingTitles: [String]? = nil
@@ -237,6 +239,7 @@ extension PhoneProject {
         x.compareStatus = filled.compareStatus; x.rewritten = filled.rewritten; x.openPRs = filled.openPRs
         x.pendingTitles = filled.pendingTitles; x.pendingInfo = filled.pendingInfo; x.openPRsCapped = filled.openPRsCapped; x.pendingCapped = filled.pendingCapped; x.pendingPRsAtLeast = filled.pendingPRsAtLeast
         x.fetchError = own.fetchError ?? filled.fetchError
+        x.githubKeyRejected = own.fetchError == nil ? filled.githubKeyRejected : nil
         return x
     }
 }
