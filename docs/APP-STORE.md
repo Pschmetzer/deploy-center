@@ -79,8 +79,8 @@ itself.
 | API key `AuthKey_<id>.p8` | App Store Connect → Users and Access → Integrations → App Store Connect API (download once, role Admin or App Manager) | `deploys apple import-key ~/Downloads/AuthKey_<id>.p8` |
 | Issuer ID (a UUID) | the same page, above the key list | `deploys apple set issuer <id>` |
 
-The menu of the Mac app has the same under "iPhone apps: Apple data" (choose the key, enter the IDs, see what is
-missing). `deploys apple status` says what is still missing. The values live in `~/.config/deploys/apple.json`; the
+The Mac app has the same under Settings → iPhone → "iPhone app uploads (Apple data)" (choose the key, enter the IDs,
+see what is missing). Once something is saved, the menu bar menu shows it too. `deploys apple status` says what is still missing. The values live in `~/.config/deploys/apple.json`; the
 key is copied to `~/.appstoreconnect/private_keys/` with mode 600 and is never printed. Nothing of it belongs in a repo.
 
 Then: `ios/build.sh --archive && ios/build.sh --upload`. Another app's build script gets the three flags with
