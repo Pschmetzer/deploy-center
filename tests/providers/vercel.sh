@@ -27,6 +27,8 @@ fi
 if [ -n "${VFAIL:-}" ] && [ "${1:-}" = api ] && case "${2:-}" in *"$VFAIL"*) true;; *) false;; esac; then
   if [ -z "${VFAIL_ONCE:-}" ] || [ ! -f "$VSTATE" ]; then
     : > "$VSTATE"; echo "vercel $* (failed)" >> "${CALLS:-/dev/null}"
+    # VNEW: the file that is the newest-deploy list once a call has failed (the POST started a build after all).
+    [ -z "${VNEW:-}" ] || cp "$VNEW" "$FIXTURES/vercel/GET_v6_deployments_app_alpha_limit_1.json"
     echo "${VFAIL_MSG:-Error: fetch failed}" >&2; exit 1
   fi
 fi
@@ -115,6 +117,29 @@ expect "BLOCKED: the app gets the reason as its error" "$(lib 'vercel_cli_status
 fresh; PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" NO_COLOR=1 /bin/bash ./deploys watch alpha dpl_alpha2 </dev/null >/dev/null 2>"$tmp/err"; rc=$?
 expect "BLOCKED: watch ends as failed and shows the reason" "$rc:$(grep -c 'the commit author has no access' "$tmp/err")" "1:1"
 cp "$tmp/status.bak" "$blocked"
+
+# --- a deploy's POST without a good answer: asked again only while the newest deploy is still the one from before ---
+newest_any="$tmp/fx/vercel/GET_v6_deployments_app_alpha_limit_1.json"
+one_deploy() { printf '{"deployments":[{"uid":"%s"}]}\n200\n' "$1"; }
+posts() { calls '/v13/deployments.*--method POST'; }
+locks() { ls "$tmp/config/locks" 2>/dev/null | grep -c vercel-alpha; }
+start() { VFAIL=/v13/deployments lib 'vercel_start alpha "" ""' >/dev/null; }
+fresh; one_deploy dpl_alpha1 > "$newest_any"; one_deploy dpl_new > "$tmp/after.json"
+VNEW="$tmp/after.json" start; rc=$?
+expect "POST failed, a new deploy is in the list: never sent twice" "$rc:$(posts)" "1:1"
+fresh; one_deploy dpl_alpha1 > "$newest_any"
+start; rc=$?
+expect "POST failed, the list is unchanged: at most three tries, the lock goes" "$rc:$(posts):$(locks)" "1:3:0"
+fresh; rm -f "$newest_any"
+start; rc=$?
+expect "POST failed, the list cannot be read: one try" "$rc:$(posts)" "1:1"
+fresh; one_deploy dpl_alpha1 > "$newest_any"
+VFAIL_MSG='Error: Bad request (400)' start; rc=$?
+expect "POST refused (4xx): one try, the lock goes" "$rc:$(posts):$(locks)" "1:1:0"
+fresh; rm -f "$newest_any"
+VHANG=/v13/deployments DEPLOYS_VERCEL_TIMEOUT=1 lib 'vercel_start alpha "" ""' >/dev/null; rc=$?
+expect "POST without an answer (a hung CLI): one try, the lock stays" \
+  "$rc:$(calls '(hung)'):$(locks):$(grep -c 'may have started anyway' "$tmp/err")" "1:1:1:1"
 
 # --- runtime logs: `vercel logs`, newest first as JSON lines, printed oldest first and masked ---
 export VLOG="$tmp/runtime.jsonl"

@@ -438,9 +438,9 @@ vercel_start() {
   if [ "$rc" != 0 ]; then
     # The CLI's own hint lines (<claude-code-hint .../>) are not the reason.
     local e; e="$(grep -v 'claude-code-hint' "$errf" | tail -c 400)"; rm -f "$errf" "$body"
-    # No answer: a build may be under way, so the lock stays until it ages out.
-    [ "$rc" = 142 ] || rm -f "$lock"
-    [ "$rc" != 142 ] || die "Vercel: no answer within ${VERCEL_TIMEOUT} s. A build may have started anyway: look at the list before starting another"
+    # No answer (142, or 124 from deploys' cli_limit): a build may be under way, so the lock stays until it ages out.
+    case "$rc" in 142|124) die "Vercel: no answer within ${VERCEL_TIMEOUT} s. A build may have started anyway: look at the list before starting another" ;; esac
+    rm -f "$lock"
     die "Vercel: $e $(echo "$out" | jq -r '.error.message // empty' 2>/dev/null)"
   fi
   rm -f "$errf" "$body"
