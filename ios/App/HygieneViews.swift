@@ -116,9 +116,14 @@ struct RepoProtectionView: View {
             let facts = try await github.protection(repo, branch: p.branch)
             let v = BranchProtection.verdict(facts)
             out.append((BranchProtection.summary(v, repo: repo, branch: facts.defaultBranch), v.state != .ok))
+            out += v.notes.map { ($0.text, true) }
         } catch { out.append((L("Branch protection: \(notReadable)", "Branch-Schutz: \(notReadable)"), false)) }
         if let keys = await github.deployKeys(repo) {
-            out.append((ProviderAccess.deployKeyHint(keys) ?? L("No deploy keys.", "Keine Deploy-Schlüssel."), keys.contains { !$0.readOnly }))
+            // The hint speaks only of old or writing keys: the others are counted here.
+            let count = keys.isEmpty ? L("No deploy keys.", "Keine Deploy-Schlüssel.")
+                : L("\(keys.count) deploy key(s), the oldest \(keys.map(\.ageDays).max() ?? 0) days old.",
+                    "\(keys.count) Deploy-Schlüssel, der älteste \(keys.map(\.ageDays).max() ?? 0) Tage alt.")
+            out.append((ProviderAccess.deployKeyHint(keys) ?? count, keys.contains { !$0.readOnly }))
         } else { out.append((L("Deploy keys: \(notReadable)", "Deploy-Schlüssel: \(notReadable)"), false)) }
         if let hosts = await github.webhookHosts(repo) {
             let allowed = DeployGate.rules(await store.policyInput(p)).extras.directory.allowedWebhookHosts

@@ -319,7 +319,7 @@ struct SettingsView: View {
         // Keys that replace one: asked at their host after the save, the old one comes back when the new one is refused.
         let replaced: [(key: Key, old: String, new: String)] = changed.compactMap { k in
             guard let old = saved[k], !old.isEmpty, let new = fields[k], !new.isEmpty else { return nil }
-            return (k, old, new)
+            return (key: k, old: old, new: new)
         }
         let ok = changed.map { store.setOwnToken($0, fields[$0] ?? "") }.allSatisfy { $0 }
         Background.schedule()
