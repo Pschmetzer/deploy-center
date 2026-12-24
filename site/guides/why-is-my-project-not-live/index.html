@@ -91,7 +91,7 @@
     "name": "Why does it say nothing holds it back, but the project is still not live?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Then nobody started a deploy yet. Deploy Center deploys only when you click or run a command; nothing deploys by itself unless you turned on a schedule."
+     "text": "Then nobody started a deploy yet. Deploy Center deploys only when you click or run a command; nothing deploys by itself unless you turned on an automation (a schedule, autoship, speed mode with deploy on, or Autofix)."
     }
    },
    {
@@ -219,7 +219,7 @@ deploys why shop-web --json</code></pre>
 
 <h2 id="faq">Questions</h2>
   <details><summary>Does deploys why change anything?</summary><p>No. It reads and prints. Nothing starts a build, a deploy or a rollback without a click or a command with <code>--yes</code>.</p></details>
-  <details><summary>Why does it say nothing holds it back, but the project is still not live?</summary><p>Then nobody started a deploy yet. Deploy Center deploys only when you click or run a command; nothing deploys by itself unless you turned on a schedule.</p></details>
+  <details><summary>Why does it say nothing holds it back, but the project is still not live?</summary><p>Then nobody started a deploy yet. Deploy Center deploys only when you click or run a command; nothing deploys by itself unless you turned on an automation (a schedule, autoship, speed mode with deploy on, or Autofix).</p></details>
   <details><summary>What is the difference to deploys explain?</summary><p><code>deploys explain</code> says why a project counts as changed: which commits and files are not live. <code>deploys why</code> says what stands between those changes and production.</p></details>
   <details><summary>Why does a project never show waiting commits?</summary><p>It may have no Git source at your host, so Deploy Center cannot tell which commits wait. <code>deploys repo-match &lt;project&gt;</code> names the three GitHub repos it most likely deploys from, by name, and the command that links one (<code>deploys vercel map</code>, or "Link repo" in the app). It links nothing by itself.</p></details>
 
