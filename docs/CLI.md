@@ -1095,7 +1095,7 @@ stops instead. Render has no billing API, so its month-to-date charges are not i
 estimate counts Render builds with a known price). `deploys costs --json` names days it could not read (`missingDays`) and
 sums per month (`months`).
 
-`DEPLOYS_NOW` (the time the window rules read) counts only with `DEPLOYS_TESTING=1`: it is for tests. The same holds for `DEPLOYS_TEST_TODAY` (the UTC day `costs` and the budget count from).
+`DEPLOYS_NOW` (the time the window rules read) counts only with `DEPLOYS_TESTING=1`: it is for tests. The same holds for `DEPLOYS_TEST_TODAY` (the UTC day `costs` and the budget count from). `DEPLOYS_DISK_BG=1` lets a test start the disk runs in the background, which tests otherwise leave out.
 
 `deploys hooks install` puts a small `pre-push` into the repo's hooks folder (git's own, or
 `core.hooksPath`). A `pre-push` that was there is kept as `pre-push.local` and runs first; its
