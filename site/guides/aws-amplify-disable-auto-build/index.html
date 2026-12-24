@@ -185,6 +185,8 @@
 <h2>AWS Amplify in Deploy Center</h2>
 <p><a href="/">Deploy Center</a> supports Amplify as an opt-in host. It calls the <code>aws</code> CLI, so it never holds an AWS key: <code>echo my-profile | deploys amplify set-key</code> stores a profile name, <code>deploys amplify off &lt;app&gt;</code> runs the command above for the production branch (<code>--all</code> for the other branches and the new-branch setting), and <code>deploys amplify deploy &lt;app&gt;</code> starts the RELEASE job. <code>deploys amplify on &lt;app&gt;</code> turns it back on. Only apps in one region are listed at a time. Details: <a href="/docs/aws-amplify/">the AWS Amplify provider docs</a>.</p>
 
+<p>An example: 3 projects × 30 pushes a day are 90 builds a day, about 1,980 in a month of 22 working days. One deploy a day per project makes 66. If your plan bills builds, multiply by your own price per build: <a href="/vercel-build-cost-calculator/?p=3&amp;u=30&amp;d=1&amp;w=22">the calculator with these numbers</a>.</p>
+
 <h2 id="faq">Questions</h2>
   <details><summary>Which command turns off Amplify auto-build?</summary><p>aws amplify update-branch with --no-enable-auto-build, once per branch. update-app with --no-enable-branch-auto-build covers branches created later.</p></details>
   <details><summary>How do I start an Amplify build by hand?</summary><p>aws amplify start-job with --job-type RELEASE builds the newest commit of the branch. It works with auto-build off.</p></details>

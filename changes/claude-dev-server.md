@@ -1,0 +1,1 @@
+- `deploys dev start|list|stop`: runs a project's dev server ("run" in your own settings, never from the repository) in a worktree on a free port, and stops what it started.

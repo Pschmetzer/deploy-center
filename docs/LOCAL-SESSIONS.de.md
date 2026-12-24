@@ -52,6 +52,13 @@ und beendet dann die Sitzung. Ohne diesen Klick wird nichts beendet.
 Der MCP-Server hat das reine Lesewerkzeug `deploys_local_sessions` mit demselben JSON, sodass eine Sitzung die Zahl
 prüfen kann, bevor sie neue startet. Sie kann keine Sitzung beenden.
 
+## Codex CLI und Gemini CLI
+
+`deploys local-sessions` listet auch laufende Sitzungen der Codex CLI und der Gemini CLI, mit Ordner, Branch und Alter
+(`others` im JSON). Nur lesend: gelesen werden die Prozessliste und der Arbeitsordner jedes Prozesses, nie die Dateien
+dieser Werkzeuge, also weder Unterhaltungen noch Anmeldungen; die Befehlszeile wird nicht ausgegeben. Der Server der
+Codex-Desktop-App und MCP-Server werden nicht aufgeführt. Sie zählen nicht zu den Schwellen.
+
 ## Woher die Zahlen kommen
 
 Alles nur lesend:
