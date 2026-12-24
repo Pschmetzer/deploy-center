@@ -1,0 +1,1 @@
+- Northflank: builds are read from the addresses in Northflank's API docs (`…/build`, not `…/builds`), and the branch to build is read from `vcsData.projectBranch`, so a deploy no longer stops with "no branch to build".
