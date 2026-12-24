@@ -21,11 +21,12 @@ prisma_heal_migration() {
 # Exit 0 when every statement of the migration SQL (stdin) can run twice: CREATE/ADD with IF NOT EXISTS, DROP with
 # IF EXISTS, types and constraints only inside a DO block that catches duplicate_object; no RENAME, no plain INSERT.
 prisma_idempotent() {
-  local sql
+  local sql all
   sql="$(sed 's/--.*$//' | tr '[:lower:]' '[:upper:]' | tr '\n' ' ')"
   local st n=0
   sql="$(tr -s ' \t' ' ' <<<"$sql")"
   # A DO block that only creates a type or adds a constraint and catches duplicate_object can run twice.
+  all="$sql"
   sql="$(sed -E 's/DO +\$\$ +BEGIN +(CREATE +TYPE [^;]*|ALTER +TABLE [^;]* ADD +CONSTRAINT [^;]*) *; +EXCEPTION +WHEN +DUPLICATE_OBJECT +THEN +NULL *; +END +\$\$/;/g' <<<"$sql")"
   # Every remaining statement must be one known idempotent operation; anything else is refused.
   while IFS= read -r st; do
@@ -42,7 +43,7 @@ prisma_idempotent() {
     elif grep -qE '^INSERT +INTO .* ON +CONFLICT ' <<<"$st" && ! grep -qE 'ON +CONFLICT .*DO +UPDATE' <<<"$st"; then :
     else return 1; fi
   done < <(tr ';' '\n' <<<"$sql")
-  [ "$n" -gt 0 ]
+  [ "$n" -gt 0 ] || [ "$sql" != "$all" ]   # nothing but such blocks is fine too
 }
 
 # prisma_heal <platform> <project> <repo> <sha> <masked log file>: 0 = resolved and a deploy of <sha> asked for;

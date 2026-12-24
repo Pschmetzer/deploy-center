@@ -258,14 +258,6 @@ enum SessionControlText {
                  "\(name) wartet auf eine Eingabe: Der Stopp ist vorgemerkt, wird aber erst gelesen, wenn die Sitzung weitermacht (in ihrem Terminal antworten).")
     }
 
-    /// The line after a message was queued; a waiting session reads it only once someone types there.
-    static func sentDone(_ s: ControlSession) -> String {
-        let name = Demo.mask(s.folder)
-        guard s.state == "waiting" else { return L("Message sent to \(name); it arrives at the next step.", "Nachricht an \(name) gesendet; sie kommt beim nächsten Schritt an.") }
-        return L("Message queued for \(name): it waits for you and reads it only once you type there.",
-                 "Nachricht für \(name) vorgemerkt: Die Sitzung wartet auf dich und liest sie erst, wenn du dort tippst.")
-    }
-
     /// What to do when the list cannot be read; `deploys doctor` names what is missing.
     static func failedHint(_ error: String) -> String {
         let e = error.lowercased()
