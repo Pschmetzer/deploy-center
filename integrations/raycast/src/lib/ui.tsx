@@ -284,7 +284,7 @@ export async function confirmAndDeployUnlisted(p: StatusProject, otherwise: stri
   const row = rows.find((x) => x.name === p.name && x.changed === true);
   if (!row) return confirmAndDeploy(p, otherwise, onDone);
   const hidden = { ...row, platform: p.platform, projectRef: p.projectRef };
-  return confirmAndDeploy(hidden, `Ignored or snoozed, so not in Waiting Deploys. ${waitingSentence(hidden)}`, onDone);
+  return confirmAndDeploy(hidden, `Not in Waiting Deploys (ignored, snoozed or new since it was read). ${waitingSentence(hidden)}`, onDone);
 }
 
 async function askAndDeploy(
