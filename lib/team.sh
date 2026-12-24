@@ -185,6 +185,8 @@ journal_source() {
 . "${BASH_SOURCE[0]%/*}/teamlinks.sh"   # team_link_jq (the links and severities of the file) and team_link
 # shellcheck source=lib/teaminvite.sh
 . "${BASH_SOURCE[0]%/*}/teaminvite.sh"  # team_invite (deploys team invite)
+# shellcheck source=lib/teampropose.sh
+. "${BASH_SOURCE[0]%/*}/teampropose.sh"  # team_init_json, team_propose (deploys team init|propose)
 TEAM_VALIDATE='
 def unknown($ok; $at): keys[] | select(. as $k | $ok | index([$k]) | not) | "\($at)\(.): unknown key";'"$(team_link_jq)"'
 def int($min; $max; $at): if type == "number" and floor == . and . >= $min and . <= $max then empty else "\($at): must be a whole number from \($min) to \($max)" end;

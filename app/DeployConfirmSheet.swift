@@ -30,6 +30,9 @@ struct DeployConfirmSheet: View {
     var onLater: (([Item]) -> Void)? = nil
     /// Where main is red: go live with the last commit that built instead (offered for a single project only).
     var onLastGreen: ((Item, String) -> Void)? = nil
+    /// Which projects the person marked critical (`Store.isCritical`): for one of them, with "Check critical projects" on
+    /// in Settings, Claude's "Is this safe to ship?" is asked as the dialog opens. A traffic light, never a stop.
+    var critical: (Item) -> Bool = { _ in false }
     @Environment(\.dismiss) private var dismiss
     /// Projects taken off this one deploy; the ticks themselves stay as they are.
     @State private var removed: Set<String> = []
@@ -74,6 +77,13 @@ struct DeployConfirmSheet: View {
             }
             .frame(maxHeight: 300)
             ConfirmExtras(items: kept, atHead: atHead)
+            if atHead, kept.count == 1, let one = kept.first, critical(one), ClaudeAI.enabled, ShipVerdict.auto {
+                ShipVerdictView(item: one)
+            }
+            // A soft hint, never a stop: the times come from Settings > Deploy window (RiskyTimes).
+            if let risky = RiskyTimes.hint(UserDefaults.standard.string(forKey: RiskyTimes.key) ?? "") {
+                Label(risky, systemImage: "clock.badge.exclamationmark").font(.callout).foregroundStyle(.orange)
+            }
             if atHead {
                 MainRedNote(items: kept, onLastGreen: items.count == 1 && onLastGreen != nil ? { i, sha in
                     onLastGreen?(i, sha); dismiss()

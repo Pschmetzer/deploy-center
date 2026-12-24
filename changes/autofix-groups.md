@@ -1,0 +1,1 @@
+- `deploys autofix groups [--json]` zeigt, welche fehlgeschlagenen Builds auf dieselbe Weise fehlschlagen (Fehlerzeile ohne Pfade, Hashes und Zahlen, wie `LogGroups.signature` in der App): mehrere Projekte in einer Gruppe sind eine Ursache. Liest nur; die gebündelte Übergabe mit allen Repos steht noch aus, jedes Projekt bekommt weiter seine eigene. [dc-task:2968849015]

@@ -19,6 +19,7 @@ deploys render autodeploy-on my-service       # auto-deploy "On Commit" again (o
 deploys autodeploy allow vercel my-project 4  # on for 4 hours, then the guard turns it off
 deploys autodeploy allow render --all 1       # every Render service, 1 hour
 deploys autodeploy allow all --all 24         # everything, 24 hours
+deploys autodeploy allow vercel my-project once      # for exactly one build: ends as soon as a build started (24 h at the latest)
 deploys autodeploy allow vercel cheap-site forever   # a standing exception: stays on until you revoke it
 deploys autodeploy allowed [--json]           # running allowances
 deploys autodeploy revoke vercel my-project   # withdraw now (and turn off what nothing else allows)
@@ -27,6 +28,7 @@ deploys guard --dry-run                       # what it would turn off; changes 
 deploys guard                                 # one run
 deploys guard schedule on|off                 # every 30 minutes through launchd
 deploys guard status [--json]                 # on/off, last run, what it did, allowances
+deploys guard report [--days N] [--json]       # how often the guard stepped in (7 days by default), per project and reason
 ```
 
 In the app: **Settings → Deploy → Auto-deploy guard** has the same: the switch, the last run, running

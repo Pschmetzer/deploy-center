@@ -19,6 +19,7 @@ deploys render autodeploy-on my-service       # Auto-Deploy wieder „On Commit�
 deploys autodeploy allow vercel my-project 4  # 4 Stunden an, dann schaltet der Wächter es aus
 deploys autodeploy allow render --all 1       # jeder Render-Dienst, 1 Stunde
 deploys autodeploy allow all --all 24         # alles, 24 Stunden
+deploys autodeploy allow vercel my-project once      # für genau einen Build: endet, sobald ein Build startete (spätestens nach 24 h)
 deploys autodeploy allow vercel cheap-site forever   # dauerhafte Ausnahme: bleibt an, bis du sie zurücknimmst
 deploys autodeploy allowed [--json]           # laufende Freigaben
 deploys autodeploy revoke vercel my-project   # jetzt zurücknehmen (und ausschalten, was nichts anderes erlaubt)
@@ -27,6 +28,7 @@ deploys guard --dry-run                       # was er ausschalten würde; ände
 deploys guard                                 # ein Lauf
 deploys guard schedule on|off                 # alle 30 Minuten über launchd
 deploys guard status [--json]                 # an/aus, letzter Lauf, was er tat, Freigaben
+deploys guard report [--days N] [--json]       # wie oft der Wächter eingegriffen hat (Standard 7 Tage), je Projekt und Grund
 ```
 
 In der App hat **Einstellungen → Deploy → Auto-Deploy-Wächter** dasselbe: den Schalter, den letzten Lauf, laufende Freigaben mit Restzeit und **Jetzt widerrufen** sowie **Auto-Deploy erlauben …** für ein Projekt oder alle, für 1, 4 oder 24 Stunden.

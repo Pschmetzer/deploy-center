@@ -1,0 +1,2 @@
+- History > Evaluation: a sentence under "When deploys happen" names the weekday that fails at least twice as often as the other days ("On Friday 3× as many deploys fail …"); shown only with enough deploys and failures.
+- Journal comments: a "Template" menu ("Hotfix for ticket …", "Customer approval from …") and a web address in a comment (ticket, pull request) shows as a link in the row.

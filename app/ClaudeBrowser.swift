@@ -92,6 +92,12 @@ enum WebPolicy {
         window = nil
     }
 
+    /// Drops one account's web view (before its cookie store is removed: a store still in use cannot be deleted).
+    func closeView(_ id: String) {
+        guard let v = views.removeValue(forKey: id) else { return }
+        v.stopLoading(); v.removeFromSuperview()
+    }
+
     func reload() { if let a = account { views[a]?.reload() } }
     func home() { if let a = account { views[a]?.load(URLRequest(url: URL(string: "https://claude.ai/code")!)) } }
     func back() { if let a = account { views[a]?.goBack() } }

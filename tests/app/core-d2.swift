@@ -152,6 +152,14 @@ import AppKit
     expect("advice: names the best hour", line?.contains("10:00") ?? line?.contains("10 Uhr") ?? false, true)
     expect("advice: thin data gives nothing", DeployAdvice.bestTimeLine(Array(hist.prefix(5)), now: noon, calendar: cal) == nil, true)
 
+    // Weekday hint: a day that fails twice as often as the rest, thin data gives nothing.
+    var wk: [JournalEntry] = []
+    for d in 1...5 { for i in 0..<6 { wk.append(JournalEntry(at: cal.date(from: DateComponents(year: 2026, month: 12, day: d, hour: 9 + i))!, platform: "vercel", name: "p", result: d == 4 && i < 3 ? "failed" : "live", seconds: nil, detail: nil)) } }
+    let wl = DeployAdvice.weekdayLine(wk, calendar: cal, locale: Locale(identifier: "en"))
+    expect("weekday hint: names the day that fails most", wl?.contains(cal.weekdaySymbols[cal.component(.weekday, from: cal.date(from: DateComponents(year: 2026, month: 12, day: 4))!) - 1]) ?? false, true)
+    expect("weekday hint: thin data gives nothing", DeployAdvice.weekdayLine(Array(wk.prefix(10)), calendar: cal, locale: Locale(identifier: "en")) == nil, true)
+    expect("weekday hint: even failures give nothing", DeployAdvice.weekdayLine(wk.map { JournalEntry(at: $0.at, platform: "vercel", name: "p", result: "live", seconds: nil, detail: nil) }, calendar: cal, locale: Locale(identifier: "en")) == nil, true)
+
     // Same cause again.
     func f(_ d: Double, _ cause: String) -> JournalEntry { JournalEntry(at: wed.addingTimeInterval(-d * 86400), platform: "vercel", name: "p", result: "failed", seconds: nil, detail: cause) }
     let rs = JournalStats.recurrences([f(4, "Module not found: x 12"), f(3, "Module not found: x 77"), f(2, "Other"), f(1, "Module not found: x 5")])

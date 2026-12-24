@@ -443,6 +443,20 @@ c3="$(DEPLOYS_PERF_CACHE_SECS=1 DEPLOYS_PERF_NORECORD=1 perf status --json | jq 
 [ "$c3" != "$c1" ] && ok "perf status --json: an old answer is measured again" || fail "perf status --json: an old answer is measured again" "same time $c3"
 rm -f "$DEPLOYS_CONFIG/perf/status-json.cache"
 expect "perf status --json: no cache in a test run unless asked" "$(DEPLOYS_PERF_NORECORD=1 perf status --json >/dev/null; [ -e "$DEPLOYS_CONFIG/perf/status-json.cache" ] && echo cached || echo none)" none
+# The fast way of deploys (lib/perffast.sh): a fresh answer without lib/perf.sh, and one caller at a time measures anew.
+pfc="$DEPLOYS_CONFIG/perf/status-json.cache"; pfl="$DEPLOYS_CONFIG/perf/status-json.lock"
+fast() { DEPLOYS_PERF_CACHE_SECS="$1" DEPLOYS_PERF_NORECORD=1 ./deploys perf status --json | jq -r '.fast // "measured"'; }
+echo '{"fast":"cache"}' > "$pfc"
+expect "deploys perf status --json: a fresh answer comes from the cache" "$(fast 60)" cache
+touch -t "$(date -v-20S +%Y%m%d%H%M.%S 2>/dev/null || date -d '20 seconds ago' +%Y%m%d%H%M.%S)" "$pfc"; mkdir -p "$pfl"
+expect "while one caller measures, the others get the last answer" "$(fast 5)" cache
+rmdir "$pfl"
+expect "nobody measures: this call does, and gives the lock back" "$(fast 5):$([ -d "$pfl" ] && echo locked || echo free)" measured:free
+echo '{"fast":"cache"}' > "$pfc"; touch -t 202601010000 "$pfc"; mkdir -p "$pfl"
+expect "an answer older than a minute is never given out" "$(fast 5)" measured
+mkdir -p "$pfl"; touch -t 202601010000 "$pfl"; echo '{"fast":"cache"}' > "$pfc"; touch -t "$(date -v-20S +%Y%m%d%H%M.%S 2>/dev/null || date -d '20 seconds ago' +%Y%m%d%H%M.%S)" "$pfc"
+expect "a lock left over from an ended caller holds nobody up" "$(fast 5):$([ -d "$pfl" ] && echo locked || echo free)" measured:free
+rm -f "$pfc"
 
 echo
 [ "$fails" = 0 ] && echo "perf-guard: all passed" || echo "perf-guard: $fails failed"

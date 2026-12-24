@@ -1,0 +1,1 @@
+- `deploys digest --format sentences` tells the week in three plain sentences (deploys and failures with their days, the busiest day, the cost) for a customer or the team.

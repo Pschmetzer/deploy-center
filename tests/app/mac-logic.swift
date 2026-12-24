@@ -108,6 +108,8 @@ import AppKit
     expect("journal: filter by kind", Journal.filter(jk, text: "", kind: .failed).count, 1)
     expect("journal: newest day first", Journal.byDay(jk).first?.entries.first?.result ?? "", "brand-new")
     expect("journal: since drops the older ones", Journal.filter(jk, text: "", kind: nil, since: Date(timeIntervalSince1970: 1_800_100_000)).map(\.result), ["brand-new"])
+    var viaClaude = JournalEntry(platform: "Vercel", name: "mcp-shop", result: "live", seconds: nil, detail: nil); viaClaude.source = "mcp"
+    expect("journal: filter started by Claude", Journal.filter([viaClaude, JournalEntry(platform: "Vercel", name: "by-hand", result: "live", seconds: nil, detail: nil)], text: "", kind: nil, fromClaude: true).map(\.name), ["mcp-shop"])
     expect("journal: filter by platform", Journal.filter(jk, text: "", kind: nil, platform: "Vercel").map(\.name), ["shop"])
     // The commit and deploy id travel with the entry; an older line without them still reads.
     let withSha = JournalEntry(platform: "Vercel", name: "shop", result: "live", seconds: 3, detail: nil, sha: "abc1234def", deployId: "dpl_1")

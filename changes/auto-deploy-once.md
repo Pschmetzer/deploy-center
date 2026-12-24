@@ -1,0 +1,1 @@
+- `deploys autodeploy allow <vercel|render> <projekt> once` erlaubt Auto-Deploy für genau einen Build: Die Erlaubnis endet, sobald ein Build des Projekts startete (spätestens nach 24 Stunden); der Wächter schaltet Auto-Deploy dann wieder ab. `autodeploy allowed --json` nennt sie mit `once: true`.

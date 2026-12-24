@@ -8,6 +8,13 @@ It is opt-in and off by default.
 | **Explain this failure** | detail sheet and build log, when the last build failed: *Ask Claude* | the part of the build log around the first error, masked |
 | **Release notes for humans** (EN/DE) | detail sheet, when commits are waiting: *Ask Claude* | the titles of the waiting commits and PRs (no authors, no ids) |
 | **Is this safe to ship?** | detail sheet, when commits are waiting: *Ask Claude* | the diff stats, the risky file names (migrations, env files, lockfiles, build config, workflows), the commit titles, whether auto-deploy is on |
+| **Ask your own question** | detail sheet and build log: *Ask Claude*, then type it in the field under the answer (up to 2000 characters) | the project's facts, the waiting commits and the end of the newest build log, masked as above; `deploys ai ask` |
+
+**Ship check in the deploy question.** With *Check critical projects before going live* on (Settings, off by default),
+the "Put this live now?" dialog of a project marked critical asks "Is this safe to ship?" as it opens and shows a
+traffic light (low, medium, high; an answer that cannot be read is grey, never green) with the answer. It never holds
+a deploy back: Deploy and Cancel work while Claude is still answering. It uses tokens each time the dialog opens
+(the same question about the same commit is kept for 30 minutes).
 
 *Explain this failure* also offers **Fix with Claude**, the same button as on the row: the failed
 build goes to your [Autofix](AUTOFIX.md) routine (`deploys autofix --only <platform> <project>`),
@@ -50,13 +57,21 @@ deploys ai verify                     # the key works and the model is available
 deploys ai explain my-project         # why the newest build failed, and the likely fix
 deploys ai notes my-project --lang de # plain release notes, English (default) or German
 deploys ai ship my-project            # Risk: low, medium or high, and what to check
-deploys ai model claude-sonnet-5-5    # claude-haiku-5-5 (default), claude-sonnet-5-5, claude-opus-5-5
+deploys ai model claude-sonnet-5-5    # one model for every question: claude-haiku-5-5, claude-sonnet-5-5, claude-opus-5-5
+deploys ai model ship claude-opus-5-5 # one question's own model (explain, notes, ship, ask, slow); `auto` clears it
+deploys ai ask my-project --question "why was the build slower yesterday?"
 deploys ai cap 500000                 # tokens per month
 deploys ai status                     # key set (never the key) and from where, model, cap, used this month
 deploys ai forget-key
 ```
 
-Add `--json` to `explain`, `notes` and `ship` for `{text, model, tokens, used, cap}`.
+**Which model answers.** Without a choice, each question uses the model that fits it: the small one (Haiku) explains
+a failed build, writes notes and answers your own questions, the large one (Opus) judges "Is this safe to ship?" and
+costs more per token. `deploys ai model <id>` picks one model for everything instead; `deploys ai model <question> <id>`
+sets it for one question and wins over both; `deploys ai model <question> auto` goes back. `deploys ai model --json`
+lists the model each question uses, and the answer says which one it came from.
+
+Add `--json` to `explain`, `notes`, `ship` and `ask` for `{text, model, tokens, used, cap}`.
 
 The request is the Messages API (`anthropic-version: 2026-10-21`) at low effort. On Opus and Sonnet
 the server-side fallback is on (`fallbacks: "default"`): if a safety classifier declines, the API

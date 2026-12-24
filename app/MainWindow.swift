@@ -447,7 +447,7 @@ struct ContentView: View {
             Divider()
             DoneTodayBar()   // Claude sessions finished today (DoneToday.swift)
             ControlRoom(store: store, changedProjects: allItems.filter { $0.changed == true }.count)   // ControlRoom.swift
-            noticeArea
+            noticeArea; UpdateNoticeLine()   // a found update stays as a line (UpdateNoticeLine.swift)
             if let err = store.doctorError, !scopes.allSatisfy({ (store.items[$0] ?? []).isEmpty }) {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
@@ -673,7 +673,7 @@ struct ContentView: View {
             if let i = confirmedItem { confirmedItem = nil; deployOne(i, sha: job?.sha, clearCache: job?.clearCache ?? false) }
         }) { i in DeployConfirmSheet(items: [i], platforms: false, marks: store.confirmMarks,
                                      note: MainTexts.confirmNote(sha: retryJob?.sha, clearCache: retryJob?.clearCache ?? false),
-                                     onDeploy: { confirmedItem = i }, atHead: retryJob?.sha == nil, onLater: laterAction,
+                                     onDeploy: { confirmedItem = i }, atHead: retryJob?.sha == nil, onLater: laterAction, critical: { store.isCritical($0) },
                                      onLastGreen: { item, sha in retryJob = Store.Job(item: item, sha: sha); confirmedItem = item }) }
         .sheet(isPresented: $confirming, onDismiss: {
             if confirmedAll { confirmedAll = false; startDeploy() }

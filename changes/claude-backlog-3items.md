@@ -1,0 +1,1 @@
+- New: Project details list the last ten deploys from the journal (result, duration, commit). Also ready as text builders, not yet wired to buttons: a Markdown summary of a batch run and a pre-deploy HTTP check.

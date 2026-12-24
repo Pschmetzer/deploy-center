@@ -327,6 +327,7 @@ struct SettingsView: View {
                 .help(L("Glass when it is live, Basso when it failed, Pop when you cancelled.",
                         "Glass bei live, Basso bei Fehler, Pop beim Abbrechen."))
             NotifySoundToggles()
+            NotifyPreview(neutral: neutralNotifications)
             SessionMuteList()
             Toggle(L("Say when a deploy ends", "Ansagen, wenn ein Deploy fertig ist"), isOn: $speakResults)
                 .help(L("Spoken by VoiceOver when it is on, else by the Mac's voice.", "Mit VoiceOver von VoiceOver, sonst von der Stimme des Macs."))
@@ -735,7 +736,7 @@ struct SettingsView: View {
         // At most four times a second: every published change fires, and each count walks all rows.
         badge = s.objectWillChange.receive(on: RunLoop.main).throttle(for: .milliseconds(250), scheduler: RunLoop.main, latest: true).sink { [weak s] _ in
             guard let s else { return }
-            let n = s.waiting.projects
+            let n = s.menuWaitingProjects
             let label = n > 0 ? "\(n)" : nil
             if NSApp.dockTile.badgeLabel != label { NSApp.dockTile.badgeLabel = label }
         }
@@ -802,6 +803,12 @@ struct DeployCenterApp: App {
                     guard url.scheme == "deploycenter" else { return }
                     if let tab = SettingsNav.tab(from: url) { store.openSettings(tab); return }
                     if let info = DeepLink.info(url) { InfoWatch.shared.target = info; openWindow(id: "info"); NSApp.activate(ignoringOtherApps: true); return }
+                    // deploycenter://agents?thread=<id>: the Agents window, on that thread (only shows).
+                    if url.host?.lowercased() == "agents" {
+                        let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "thread" })?.value.flatMap { UUID(uuidString: $0) }
+                        AgentsStore.shared.requested = id
+                        openWindow(id: "agents"); NSApp.activate(ignoringOtherApps: true); return
+                    }
                     if url.host?.lowercased() == "video" { openWindow(id: "video", value: DeepLink.videoPath(url) ?? ""); NSApp.activate(ignoringOtherApps: true); return }
                     if let panel = DeepLink.panel(url) {
                         switch panel {
@@ -941,10 +948,10 @@ struct DeployCenterApp: App {
         } label: {
             let w = store.waiting
             // Projects, as on the Dock badge and in the window's title.
-            let n = w.projects
+            let n = store.menuWaitingProjects
             // No array of all items: this label is built on every change of the store.
             let active = store.items.values.contains { $0.contains { $0.state.isActive } }
-            let failed = !active && store.hasFailedDeploy
+            let failed = !active && store.hasFailedDeploy && !MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).isEmpty   // a muted failure shows no warning
             // Over the monthly budget at this pace: a dollar sign, unless something more urgent shows.
             let budget = UserDefaults.standard.double(forKey: "monthlyBudget")
             let overBudget = budget > 0 && (store.monthPace ?? 0) > budget
@@ -958,10 +965,10 @@ struct DeployCenterApp: App {
                 .accessibilityLabel("Deploy Center")
                 .accessibilityValue(active ? L("deploying", "deployt gerade")
                     : failed ? L("a deploy failed", "ein Deploy ist fehlgeschlagen")
-                    : MenuBarSummary.text(waiting: n, failed: MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) }).count) ?? L("everything is live", "alles ist live"))
+                    : MenuBarSummary.text(waiting: n, failed: MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).count) ?? L("everything is live", "alles ist live"))
             MenuCounterText(choice: MenuBarSummary.Counter(rawValue: menuCounter) ?? .waiting, waiting: n,
-                            failed: MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) }).count,
-                            critical: MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) }).filter { store.isCritical($0) }.count,
+                            failed: MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).count,
+                            critical: MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).filter { store.isCritical($0) }.count,
                             autoOn: store.allItems.contains { $0.auto && !store.isHidden($0) })
         }
     }
@@ -1011,13 +1018,13 @@ struct MenuBarContent: View {
     var body: some View {
         let w = store.waiting
         // The same rule as the count (Store.isWaiting): hidden projects stay out.
-        let changed = store.allItems.filter { store.isWaiting($0) }
+        let changed = store.allItems.filter { store.isWaiting($0) && !store.isMenuMuted($0) }
             .sorted { ($0.pendingCommits ?? 0) > ($1.pendingCommits ?? 0) }
         let connected = Platform.allCases.filter { p in
             guard store.isEnabled(p), let d = store.doctor else { return false }
             return p == .vercel ? d.vercelLoggedIn : d.renderKey
         }
-        let failedRows = MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) })
+        let failedRows = MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) })
         let failed = connected.filter { store.lastLoadError[$0] != nil }
         let unread = connected.filter { store.listState($0) == .notLoaded }
         MenuStateLine(store: store, failedRows: failedRows, openMain: openMain)
@@ -1042,19 +1049,19 @@ struct MenuBarContent: View {
         if !unread.isEmpty && failed.isEmpty {
             Text(L("Not loaded yet: ", "Noch nicht geladen: ") + unread.map(\.rawValue).joined(separator: ", "))
         }
-        if w.projects == 0 {
+        if changed.count == 0 {
             // Only said when it is known: every connected list was read and none failed.
             if !connected.isEmpty && failed.isEmpty && unread.isEmpty {
                 Label(L("Everything merged is live", "Alles Gemergte ist live"), systemImage: "checkmark.circle")
             }
             // Nothing waits any more, but builds still run (the last waiting project was started).
-            if let line = MenuBarSummary.text(waiting: 0, failed: 0, building: MenuBarSummary.building(store.allItems, hidden: { store.isHidden($0) })) {
+            if let line = MenuBarSummary.text(waiting: 0, failed: 0, building: MenuBarSummary.building(store.allItems, hidden: { store.menuHidden($0) })) {
                 Text(line).font(.caption).foregroundStyle(.secondary)
             }
         } else {
-            Text(L(plural(w.projects, "project", "projects") + " · " + plural(w.prs, "PR", "PRs") + " waiting",
-                   plural(w.projects, "Projekt", "Projekte") + " · " + plural(w.prs, "PR", "PRs") + (w.projects == 1 ? " wartet" : " warten")))
-            if let line = MenuBarSummary.text(waiting: w.projects, failed: failedRows.count, building: MenuBarSummary.building(store.allItems, hidden: { store.isHidden($0) })) { Text(line).font(.caption).foregroundStyle(.secondary) }
+            Text(L(plural(changed.count, "project", "projects") + " · " + plural(w.prs, "PR", "PRs") + " waiting",
+                   plural(changed.count, "Projekt", "Projekte") + " · " + plural(w.prs, "PR", "PRs") + (changed.count == 1 ? " wartet" : " warten")))
+            if let line = MenuBarSummary.text(waiting: changed.count, failed: failedRows.count, building: MenuBarSummary.building(store.allItems, hidden: { store.menuHidden($0) })) { Text(line).font(.caption).foregroundStyle(.secondary) }
             Divider()
             // ⌘1 – ⌘9 while the menu is open: the first nine show their project in the window (never a deploy).
             ForEach(Array(changed.prefix(12).enumerated()), id: \.element.id) { n, i in
@@ -1071,7 +1078,7 @@ struct MenuBarContent: View {
                 }
             }
         }
-        if let last = MenuBarSummary.lastLive(store.allItems, hidden: { store.isHidden($0) }), let at = last.lastAt {
+        if let last = MenuBarSummary.lastLive(store.allItems, hidden: { store.menuHidden($0) }), let at = last.lastAt {
             let line = MenuBarSummary.lastLiveLine(Demo.mask(last.name), at: at)
             if let u = last.link.flatMap(URL.init(string:)) {
                 Menu(line) { Button(L("Open site", "Seite öffnen")) { SafeLink.open(u) } }

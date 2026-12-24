@@ -1,0 +1,1 @@
+- The costs sheet shows what failed builds cost in the last 7 days (an estimate), and a project's budget light now also shows in its detail sheet.

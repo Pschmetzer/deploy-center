@@ -176,10 +176,11 @@
 #   deploys render set-key | forget-key       the Render API key in the keychain (set-key reads stdin)
 #   deploys gitlab set-token | forget-token   a GitLab token in the keychain (read from stdin; docs/GITLAB.md)
 #
-#   deploys autodeploy allow <platform|all> <p>|--all <hours|forever>   auto-deploy on for a while (1-168 h) or until revoked
+#   deploys autodeploy allow <platform|all> <p>|--all <hours|once|forever>   auto-deploy on for a while (1-168 h), for one build, or until revoked
 #   deploys autodeploy allowed [--json] | revoke <platform|all> <p>|--all
 #   deploys guard [--dry-run]                 auto-deploy off wherever it is on without an allowance
 #   deploys guard status [--json] | schedule on|off   (every 30 minutes; see docs/GUARD.md)
+#   deploys guard report [--days N] [--json]   how often the guard stepped in (default 7 days), per project and reason, from the history it keeps for 90 days
 #
 #   deploys config [--json] [--refresh]       the effective config, and where each value came from
 #   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file> | doctor [--json] | whoami | init --strict|--template t | invite [<repo>] | ack <at|last> "note"   shared repos; ack: a follow-up to a forced deploy; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
@@ -192,6 +193,8 @@
 #
 #   deploys autofix [--dry-run] [--only <platform> <p> [--again]]   a failed build goes to Claude on this Mac (or a cloud routine), which opens a fix PR; once merged, a still-failed build is deployed at the fix commit
 #   deploys autofix dismiss <platform> <project>   no more automatic hand-overs until it is green
+#   deploys autofix groups [--json]   the failed builds that fail the same way (same error line without paths, hashes, numbers), several projects in one group = one cause; reads only
+#   deploys autofix never add|remove <platform> <project> | list [--json]   a project that is never handed over automatically (stays after green; `--only` still works)
 #   deploys autofix stats [--days N] [--json]   the balance: hand-overs per project, how many ended in a merged fix, how long, which kinds of error Claude solves
 #   deploys autofix main on|off|status [--json]   preview build of main after merges, red goes to autofix (on; off stops these builds)
 #   deploys autofix engine [local|cloud]   where the fix runs: local (default, the claude CLI) or cloud (needs routine and set-token)
@@ -207,7 +210,7 @@
 #                                             plain release notes (--lang en|de|fr|...), is it safe to ship
 #   deploys ai ask <p> --question "…"         your own question about a project (its commits and log go along)
 #   deploys ai slow <p> | risk <p>            why its builds take long; risk = ship
-#   deploys ai set-key | verify | model [<id>] | cap [<n>] | status | forget-key   (see docs/CLAUDE-IN-APP.md)
+#   deploys ai set-key | verify | model [<id> | <question> <id|auto>] | cap [<n>] | status | forget-key   (see docs/CLAUDE-IN-APP.md)
 #
 #   deploys costs [days]                      Vercel charges per day and kind of service (Vercel only)
 #   deploys netlify lock|unlock <s> [--yes]   lock or unlock the published deploy
@@ -576,13 +579,13 @@ deploys_dir() { printf '%s\n' "$SELF_DIR"; }
 # This script as it was called (a symlink stays a symlink), for the commands that run it again and
 # for launchd jobs. Not $0: that is the caller's name when the file is sourced (tests, bash -c).
 SELF="$(cd "$(dir_of "${BASH_SOURCE[0]}")" && pwd)/${BASH_SOURCE[0]##*/}"
-# lib/ (team.sh, githost.sh, savings.sh) next to the script, as in a checkout and the app. Without
-# one there, the lib/ under a DEPLOYS_DIR from the environment (the Docker image keeps the files
-# apart). A copy of the script without either still deploys, and says so where it matters.
+# lib/ next to the script, as in a checkout and the app; else the lib/ under a DEPLOYS_DIR from the environment (the Docker
+# image keeps the files apart). A copy of the script without either still deploys, and says so where it matters.
 LIB_DIR="$SELF_DIR/lib"
 if [ ! -d "$LIB_DIR" ] && [ -n "${DEPLOYS_DIR:-}" ] && [[ "$(declare -p DEPLOYS_DIR 2>/dev/null)" == "declare -x"* ]]; then
   LIB_DIR="$DEPLOYS_DIR/lib"
 fi
+if [ "$*" = "perf status --json" ] && [ -f "$LIB_DIR/perffast.sh" ]; then . "$LIB_DIR/perffast.sh"; fi   # a fresh answer needs nothing below
 # Shared config and two-person rule: lib/team.sh. Files are read thrice: macOS may break off a read ("Interrupted system call").
 TEAM_LIB="$LIB_DIR/team.sh"; [ "${DEPLOYS_TESTING:-}" != 1 ] || TEAM_LIB="${DEPLOYS_TEAM_LIB:-$TEAM_LIB}"   # the override only in tests
 # shellcheck source=lib/team.sh
@@ -597,7 +600,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh" || . "$LIB_DIR/http.sh" 
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in locking netbound names cliout ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prstypecheck prscheck claudeprofiles autocompact confirm vercellive autofixcfg autofixstats autofixhang autofixmain autofixbisect autofixroot autofixlocal autofixdedup schedule shafail morning autoship diskbound disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
+for _l in locking netbound names cliout ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prstypecheck prscheck claudeprofiles autocompact confirm vercellive autofixcfg guardreport autofixstats autofixhang autofixmain autofixbisect autofixroot autofixlocal autofixdedup autofixrun schedule shafail morning autoship diskbound disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -1690,6 +1693,9 @@ AUTOFIX_PER_DAY="$(af_limit "${DEPLOYS_AUTOFIX_PER_DAY:-}" perDay 6)"           
 AUTOFIX_FAILED='((.platform == "vercel" and ((.latestState // .lastState) == "ERROR"))
   or (.platform == "render" and (.lastState | IN("build_failed", "pre_deploy_failed", "update_failed"))))'
 AUTOFIX_REPORT_ONLY='false'
+# Exit codes of `autofix --only`; a normal run only uses 0 and 1.
+AF_NOT_FAILED=2; AF_BUSY=3; AF_CAP=4; AF_NO_ROUTINE=5; AF_LOCKED=6
+: "$AUTOFIX_PER_PROJECT" "$AUTOFIX_PER_DAY" "$AUTOFIX_REPORT_ONLY" "$AF_BUSY" "$AF_CAP" "$AF_LOCKED"   # read by autofix_run (lib/autofixrun.sh)
 
 af_state() { [ -s "$AUTOFIX_STATE" ] || { echo '{"fires":[]}'; return 0; }; jq -e 'type == "object"' "$AUTOFIX_STATE" >/dev/null 2>&1 || die "$AUTOFIX_STATE is damaged (no JSON object): fix it or move it away"; cat "$AUTOFIX_STATE"; }
 af_save() { atomic_write "$AUTOFIX_STATE"; }
@@ -2161,141 +2167,6 @@ af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that o
   done <<< "$open_fires"
 }
 
-# Exit codes of `autofix --only` (AF_* below); a normal run only uses 0 and 1.
-AF_NOT_FAILED=2; AF_BUSY=3; AF_CAP=4; AF_NO_ROUTINE=5; AF_LOCKED=6
-
-autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: --only, this one failure now)
-  af_rule
-  local dry="${1:-}" oplat="${2:-}" oname="${3:-}" again="${4:-}" lock all now trig st rc=0
-  lock="$(af_lock)" || { [ -n "$oname" ] && return "$AF_LOCKED"; return 1; }
-  log_rotate DeployCenter-autofix
-  # Whatever ends the run (set -e, a signal), the lock goes with it: else every run for 30 minutes
-  # says "running already".
-  AF_RUN_LOCK="$lock"; trap_fn job_unlock "$AF_RUN_LOCK" 
-  now="$(date +%s)"; trig="$(af_routine)"
-  all="$(af_all)" || rc=1
-  st="$(af_state)"
-
-  af_sync_fires "$oplat" "$oname"
-  AF_MAIN_CANDS=""; [ -n "$oname" ] || af_main_check; af_green_sweep; [ -n "$oname" ] || { af_hang_sweep; af_root_check; }
-  # 2. Report what a build log cannot fix.
-  [ -n "$oname" ] || echo "$all" | jq -r ".[] | select($AUTOFIX_REPORT_ONLY) | \"autofix: \(.platform) \(.name) is \(.lastState): not a build failure, left to you.\""
-
-  # 3. Fire: at most one per run, within the caps. With --only: that one project, now, same rules.
-  local cands c sha day_count proj_count text code resp prev out=0
-  cands="$(echo "$all" | jq -c --arg pl "$oplat" --arg n "$oname" ".[] | select(\$n == \"\" or (.name == \$n and .platform == \$pl)) | select($AUTOFIX_FAILED and .latestId != null and .repo != null)")"; [ -z "$AF_MAIN_CANDS" ] || cands+=$'\n'"$AF_MAIN_CANDS"
-  if [ -n "$oname" ] && [ -z "$cands" ]; then
-    if [ "$(echo "$all" | jq --arg pl "$oplat" --arg n "$oname" '[.[] | select(.name == $n and .platform == $pl)] | length')" = 0 ]; then
-      if [ "$rc" != 0 ]; then echo "autofix: $oplat could not be read; $oname is unknown for now." >&2; out=1
-      else echo "autofix: no $oplat project named $oname." >&2; out="$AF_NOT_FAILED"; fi
-    else echo "autofix: $oplat $oname has no failed build to fix."; out="$AF_NOT_FAILED"; fi
-    job_unlock "$lock"; return "$out"
-  fi
-  day_count="$(echo "$st" | jq --argjson t "$now" '[.fires[] | select(.status != "ratelimited" and .status != "unsupported" and (.kind // "") == "" and .at > ($t - 86400))] | length')"
-  local pat af_run eng brake; af_run="$(af_local_alive 2>/dev/null || echo '[]')"; eng="$(af_engine)"
-  while IFS= read -r c; do
-    [ -n "$c" ] || continue
-    p="$(echo "$c" | jq -r .name)"; plat="$(echo "$c" | jq -r .platform)"; repo="$(echo "$c" | jq -r .repo)"
-    did="$(echo "$c" | jq -r .latestId)"; sha="$(echo "$c" | jq -r '.latestSha // ""')"; local fdid; fdid="$(echo "$st" | af_fire_of "$plat" "$p" "$did" "$sha")"   # the same commit built again is the same failure (lib/autofixdedup.sh)
-    prev="$(echo "$st" | jq -r --arg d "$fdid" '[.fires[] | select(.deployId == $d)][0].status // ""')"
-    pat="$(echo "$st" | jq -r --arg d "$fdid" '[.fires[] | select(.deployId == $d)][0].at // 0')"
-    # Tried again: a rate limit, and with --only a hand-over that never finished (the run died
-    # after "pending") once it is 15 minutes old. A 5xx or no answer is not: the API has no
-    # idempotency, so the session may have started.
-    case "$prev" in
-      ""|ratelimited) ;;
-      pending)
-        if [ -n "$oname" ] && [ $(( now - pat )) -ge 900 ]; then echo "autofix: the hand-over of $p from $(( (now - pat) / 60 )) min ago never finished; trying again."
-        else
-          if [ -n "$oname" ]; then echo "autofix: this failed build of $p is being handed over right now; not again."; out="$AF_BUSY"
-          elif [ $(( now - pat )) -ge 900 ]; then echo "autofix: the hand-over of $p never finished. To try again: deploys autofix --only $plat $p"; fi
-          continue
-        fi ;;
-      *) # --again (with --only): 90 minutes on, the same build once more. Persist: by itself, until green (af_due).
-         local pst; pst="$(echo "$st" | jq -r --arg d "$fdid" '[.fires[] | select(.deployId == $d)][0].prState // ""')"
-         local peng; peng="$(echo "$st" | jq -r --arg d "$fdid" '[.fires[] | select(.deployId == $d)][0].engine // "cloud"')"
-         if [ -n "$again" ] && [ "$prev" = fired ] && [ $(( now - pat )) -ge 5400 ]; then echo "autofix: handing $p over again (--again)."
-         elif [ "$prev" = fired ] && [ -z "$pst" ] && [ "$eng" = local ] && [ "$peng" = cloud ] && echo "$st" | af_takeover "$fdid" "$now"; then
-           echo "autofix: $p was with the cloud routine, which opened no PR; Claude on this Mac takes it over."
-         elif [ -n "$oname" ] && [ "$prev" = fired ] && [ -z "$pst" ] && [ "$peng" = local ] && [ "$(echo "$af_run" | jq --arg d "$fdid" 'index($d)')" = null ]; then
-           echo "autofix: the last local run for $p ended without a PR; trying again."
-         elif [ -z "$oname" ] && [ "$prev" = fired ] && af_persist_on && [ "$(echo "$af_run" | jq --arg d "$fdid" 'index($d)')" = null ] && echo "$st" | af_due "$fdid" "$now"; then
-           echo "autofix: no working fix for $p yet; handing it over again (persist)."
-         else
-           [ -z "$oname" ] || { echo "autofix: this failed build of $p was handed over already ($prev, $(af_clock "$pat")); not again.$(af_again_hint "$prev" "$pat" "$now" "$again")"; out="$AF_BUSY"; }
-           continue
-         fi ;;
-    esac
-    [ -n "$oname" ] || ! af_stopped "$plat" "$p" || continue   # dismissed by hand
-    # Fix PRs are opened on GitHub only. Said once (recorded), not every ten minutes.
-    if [ "$(githost_of "$repo")" != github ]; then
-      echo "autofix: $p deploys from $repo; autofix opens fixes on GitHub repos only. Left to you."
-      [ -n "$dry" ] || st="$(echo "$st" | jq --arg d "$did" --arg p "$p" --arg pl "$plat" --argjson t "$now" \
-        '.fires += [{deployId:$d, project:$p, platform:$pl, at:$t, status:"unsupported", reason:"autofix works with GitHub repos only"}]')"
-      [ -z "$oname" ] || out="$AF_NOT_FAILED"; continue
-    fi
-    text="$(mktemp)"
-    trap_fn exit_rm "$text"
-    af_payload "$c" > "$text"
-    # A failed migration or an unreachable database: a code session cannot fix it (lib/x-error-kind.sh). No cap: said once
-    # for this build, and its commit is not built again by itself (lib/shafail.sh); a later commit is looked at again.
-    local human; if declare -F error_kind_needs_human >/dev/null && human="$(error_kind_needs_human < "$text")"; then
-      if [ -z "$dry" ] && declare -F prisma_heal >/dev/null; then prisma_heal "$plat" "$p" "$repo" "$sha" "$text" && { rm -f "$text"; continue; }; human="${PRISMA_HEAL_WHY:+$PRISMA_HEAL_WHY. }$human"; fi
-      rm -f "$text"; echo "autofix: $p needs you, code cannot fix it: $human"; [ -z "$dry" ] || continue
-      st="$(echo "$st" | jq --arg d "$did" --arg p "$p" --arg pl "$plat" --arg l "${human:0:200}" --argjson t "$now" --arg s "$sha" --arg fx "$(! declare -F error_kind_fix >/dev/null || error_kind_fix database-state)" \
-        '.fires |= map(select(.deployId != $d)) | .fires += [{deployId:$d, project:$p, platform:$pl, sha:$s, at:$t, status:"unsupported", needsHuman:true, errorKind:"database-state", fix:(if $fx == "" then null else $fx end), reason:("needs a person (database): " + $l)}]')"
-      echo "$st" | af_save; ! declare -F shafail_note >/dev/null || shafail_note "$plat" "$p" "$sha"; af_notify "Autofix: $p needs you: the database step failed (prisma migrate resolve, or check that the database is reachable)."
-      [ -z "$oname" ] || out="$AF_NOT_FAILED"; continue
-    fi
-    # One session per project at a time: while the last hand-over of this project still works (no PR, under 90 min), a newer failure waits.
-    if [ -z "$again" ] && [ "$(echo "$st" | jq --arg p "$p" --arg pl "$plat" --arg d "$did" --argjson t "$now" --argjson run "$af_run" --arg eng "$eng" '[.fires[] | select(.project == $p and .platform == $pl and .status == "fired" and (.done | not) and .prState == null and .mergedSha == null
-        and (if .engine == "local" then (.deployId as $d | $run | index($d)) != null else ((.deployId != $d or $eng == "cloud") and .at > ($t - (if .bisect then 21600 else 5400 end))) end))] | length')" != 0 ]; then echo "autofix: a Claude session still works on the last failure of $p; this one waits."; [ -z "$oname" ] || out="$AF_BUSY"; continue; fi
-    proj_count="$(echo "$st" | jq --arg p "$p" --argjson t "$now" '[.fires[] | select(.project == $p and (.platform // $pl) == $pl and (.status == "fired" or .status == "failed") and (.kind // "") != "codex" and .at > ($t - 86400))] | length' --arg pl "$plat")"
-    if [ "$AUTOFIX_PER_PROJECT" -gt 0 ] && [ "$proj_count" -ge "$AUTOFIX_PER_PROJECT" ]; then echo "autofix: $p already had $proj_count fix$([ "$proj_count" = 1 ] || echo es) today; skipped."; [ -z "$oname" ] || out="$AF_CAP"; continue; fi
-    if [ "$AUTOFIX_PER_DAY" -gt 0 ] && [ "$day_count" -ge "$AUTOFIX_PER_DAY" ]; then echo "autofix: the daily cap ($AUTOFIX_PER_DAY) is reached."; [ -z "$oname" ] || out="$AF_CAP"; break; fi
-    local open; open="$(af_prs "$repo" "$p" open 2>/dev/null)" || { echo "autofix: could not ask GitHub about $p; not firing" >&2; rc=1; continue; }
-    if [ "$(echo "$open" | jq length)" != 0 ]; then echo "autofix: $p has an open autofix PR (#$(echo "$open" | jq '.[0].number')); waiting for it."; [ -z "$oname" ] || out="$AF_BUSY"; continue; fi
-    if [ -n "$dry" ]; then echo "autofix (dry run): would hand $plat $p (deploy $did, ${sha:0:7}) to the routine"; break; fi
-    # Local: Claude runs on this Mac, so it waits while memory or swap is tight (the next run tries again).
-    if [ "$eng" = local ]; then brake="$(prs_brake 2>/dev/null || true)"
-      if [ -n "$brake" ]; then echo "autofix: $p waits, the Mac is busy ($brake)."; [ -z "$oname" ] || out=1; break; fi
-    fi
-    [ "$eng" = local ] || [ -n "$trig" ] || { echo "autofix: no routine set. Run: deploys autofix routine <trig_id>" >&2; rc=1; [ -z "$oname" ] || out="$AF_NO_ROUTINE"; break; }
-    local att; att="$(echo "$st" | af_attempt "$plat" "$p")"; local akind; akind="$(af_kind_of "$text")"; if [ -z "$oname" ] && [ -n "$akind" ] && [ "$(echo "$st" | af_kind_streak "$plat" "$p" "$akind")" -ge 2 ]; then rm -f "$text"; [ -n "$dry" ] || { st="$(echo "$st" | af_kind_pause "$plat" "$p" "$did" "$sha" "$akind" "$now")"; echo "$st" | af_save; af_notify "Autofix: $p failed with the same kind of error ($akind) a third time; paused, it needs you (deploys error-kind $p). deploys autofix --only $plat $p hands it over anyway."; }; echo "autofix: $p: $akind a third time in a row; paused for you, no new Claude run."; continue; fi   # the third same kind: a person (lib/autofixdedup.sh)
-    att="$(af_level "$att" "$text" "$c")"; { printf '%s\n' "$st" | af_escalation "$plat" "$p" "$att" "$sha" >> "$text"; } 2>/dev/null || true
-    af_bisect_step "$plat" "$p" "$att" "$sha" "$text" "$c" || { rm -f "$text"; continue; }
-    eng="$(af_bisect_engine "$eng" "$plat" "$att")"
-    # FEA-017: what kind of failure it looks like, from the masked log (a hint for the app, not a gate).
-    local cls; cls="$(af_class "$text")"
-    # Recorded before the call: the API has no idempotency, a crash must not fire twice.
-    # tries: how often this build went out (persist and --again count up); firstAt: the first hand-over.
-    st="$(echo "$st" | jq --arg d "$did" --arg f "$fdid" --argjson t "$now" '([.fires[] | select(.deployId == $d or .deployId == $f)][0]) as $o
-        | .fires |= map(select(.deployId != $d and .deployId != $f)) | .prev = {tries: (if $o.status == "fired" then ($o.tries // 1) + 1 else ($o.tries // 1) end), firstAt: ($o.firstAt // $o.at // $t)}' \
-      | jq --arg d "$did" --arg p "$p" --arg pl "$plat" --arg r "$repo" --arg s "$sha" --argjson t "$now" \
-        --arg k "${cls%%$'\t'*}" --arg why "${cls#*$'\t'}" \
-        --arg br "$(echo "$c" | jq -r '.ref // "main"')" --arg eng "$eng" \
-        --arg ek "${akind:-}" '.prev as $v | del(.prev) | .fires += [{deployId:$d, project:$p, platform:$pl, repo:$r, sha:$s, branch:$br, engine:$eng, at:$t, status:"pending", class:$k, classReason:(if $why == "" then null else $why end), tries:$v.tries, firstAt:$v.firstAt} + (if $ek == "" then {} else {errorKind:$ek} end)]' | af_mark "$did" "$att" "$c")"
-    echo "$st" | af_save
-    # Local: every failed project in this run, not one per run (the memory brake above is checked before each).
-    if [ "$eng" = local ]; then st="$(af_local_fire "$st" "$did" "$text" "$p" "$now")"; rm -f "$text"; day_count=$((day_count + 1)); continue; fi
-    resp="$(af_fire "$trig" "$text")"; rm -f "$text"; code="${resp%%$'\t'*}"; resp="${resp#*$'\t'}"
-    case "$code" in
-      2*) local url; url="$(echo "$resp" | jq -r '.claude_code_session_url // empty' 2>/dev/null)"
-          st="$(echo "$st" | jq --arg d "$did" --arg u "$url" '(.fires[] | select(.deployId == $d)) |= . + {status:"fired", session:$u}')"
-          af_notify "Autofix: $p failed to build; a Claude session is fixing it. ${url}" ;;
-      429) st="$(echo "$st" | jq --arg d "$did" '(.fires[] | select(.deployId == $d)).status = "ratelimited"')"
-          echo "autofix: rate limited; $p is tried again on the next run."; [ -z "$oname" ] || out=1 ;;
-      *)  st="$(echo "$st" | jq --arg d "$did" --arg e "HTTP $code: $resp" '(.fires[] | select(.deployId == $d)) |= . + {status:"failed", error:$e}')"
-          af_notify "Autofix: could not start a session for $p (HTTP $code)."; rc=1 ;;
-    esac
-    break
-  done <<< "$cands"
-  [ -n "$dry" ] || echo "$st" | af_save
-  job_unlock "$lock"
-  if [ -n "$oname" ] && [ "$out" != 0 ]; then return "$out"; fi
-  return "$rc"
-}
-
 # ---------- Bug scan: Claude Code on this Mac looks for bugs in a repo and opens one fix PR ----------
 # Runs the local `claude` CLI (its own login, e.g. a Claude subscription; no routine, nothing in
 # claude.ai) in a fresh worktree of the repo. Only real bugs, build and tests must pass, one PR on
@@ -2654,8 +2525,13 @@ ck_findings_prompt() {
 
 ALLOW_FILE="$CONFIG_DIR/autodeploy-allow.json"
 ALLOW_FOREVER=9999999999   # the expiry of an allowance that never ends (shown as "until revoked")
+# One-time allowances ("once"): {"vercel:web": <epoch it was given>}. The allowance itself sits in ALLOW_FILE with a
+# 24-hour safety expiry; it ends as soon as a build of the project started after that moment (once_spent).
+ONCE_FILE="$CONFIG_DIR/autodeploy-once.json"
+ONCE_SAFETY_HOURS=24
 GUARD_STATE="$CONFIG_DIR/guard.json"
 GUARD_LABEL="app.deploycenter.guard"
+GUARD_HISTORY="$CONFIG_DIR/guard-history.json"   # every time the guard switched auto-deploy off (a real run), 90 days: `guard report`
 
 # {"vercel:web": <expiry epoch>, "render:*": …, "*": …}. A broken file counts as "no allowance".
 allow_read() {
@@ -2673,11 +2549,15 @@ allow_covers() {
   allow_read | jq -e --arg k "$1:$2" --arg pk "$1:*" --argjson t "${3:-$(date +%s)}" \
     '[.[$k], .[$pk], .["*"]] | map(select(. != null and . > $t)) | length > 0' >/dev/null
 }
-# The running allowances for people and the app: [{platform, project, expiresAt}], "all"/"*" for wildcards.
+# The one-time allowances still on file ({key: since}); a missing or broken file is "none".
+once_read() {
+  if [ -s "$ONCE_FILE" ] && jq -e 'type == "object"' "$ONCE_FILE" >/dev/null 2>&1; then cat "$ONCE_FILE"; else echo '{}'; fi
+}
+# The running allowances for people and the app: [{platform, project, expiresAt, once}], "all"/"*" for wildcards.
 allow_list() {
-  allow_read | jq --argjson t "$(date +%s)" '[to_entries[] | select(.value > $t)
+  allow_read | jq --argjson t "$(date +%s)" --argjson o "$(once_read)" '[to_entries[] | select(.value > $t)
     | (if .key == "*" then {platform:"all", project:"*"} else {platform:(.key | split(":")[0]), project:(.key | split(":")[1:] | join(":"))} end)
-      + {expiresAt:.value}] | sort_by(.expiresAt)'
+      + {expiresAt:.value, once:($o[.key] != null)}] | sort_by(.expiresAt)'
 }
 
 # One lock for every switch of auto-deploy (allow, revoke, guard): waited for, never stolen while
@@ -2704,6 +2584,37 @@ ad_list() { if declare -F "ad_list_$1" >/dev/null; then "ad_list_$1"; else ad_li
 # Whether auto-deploy of <p> can be switched on again from here (Netlify has no such switch).
 # Netlify's _on only takes the build hook away: its ignore rule in netlify.toml still skips every push.
 ad_can_on() { case "$1" in vercel|render) return 0 ;; netlify) return 1 ;; esac; declare -F "${1}_on" >/dev/null; }
+# ad_build_since <platform> <name> <id> <epoch>: succeeds when a build of the project started after that moment.
+# A seam the tests replace. Only Vercel and Render are read; for any other platform it fails (a one-time allowance is refused there).
+ad_build_since() {
+  case "$1" in
+    vercel) vercel_call "/v6/deployments?app=$(vuri "$2")&since=$(( $4 * 1000 + 1 ))&limit=1" 2>/dev/null \
+              | jq -e '(.deployments | type) == "array" and (.deployments | length) > 0' >/dev/null ;;
+    render) render_call GET "/services/$3/deploys?limit=5" 2>/dev/null \
+              | jq -e --argjson s "$4" '[.[]? | (.deploy // .) | .createdAt | sub("\\.[0-9]+";"") | sub("Z$";"") + "Z" | (try fromdateiso8601 catch 0) | select(. > $s)] | length > 0' >/dev/null ;;
+    *) return 1 ;;
+  esac
+}
+# once_spent [<dry>]: ends every one-time allowance whose project started a build since it was given. A project that
+# cannot be read keeps its allowance (the 24-hour expiry ends it at the latest). Sets ONCE_ENDED (the keys). Under the lock.
+ONCE_ENDED=""
+once_spent() {
+  local key since plat name id ended=""
+  while IFS=$'\t' read -r key since; do
+    [ -n "$key" ] || continue
+    plat="${key%%:*}"; name="${key#*:}"; id="$name"
+    [ "$plat" = render ] && { id="$( (render_id_of "$name") 2>/dev/null)" || continue; }
+    ad_build_since "$plat" "$name" "$id" "$since" && ended="$ended $key"
+  done < <(once_read | jq -r 'to_entries[] | "\(.key)\t\(.value)"')
+  ONCE_ENDED="${ended# }"
+  [ -n "$ONCE_ENDED" ] && [ -z "${1:-}" ] || return 0
+  ad_lock || return 0
+  for key in $ONCE_ENDED; do
+    allow_read | jq --arg k "$key" 'del(.[$k])' | allow_write || true
+    once_read | jq --arg k "$key" 'del(.[$k])' | atomic_write "$ONCE_FILE" || true
+  done
+  ad_unlock
+}
 # Read back after every switch: an answer that cannot be read is not "turned off" (it used to count as off).
 ad_verify_off() {  # <platform> <name> <id>
   local lst; lst="$(ad_list "$1" 2>/dev/null)" || die "$(meta_str "$1" label): could not read back whether auto-deploy of $2 is off"
@@ -2754,6 +2665,8 @@ guard_run() {
   local dry="$1" sp="${2:-all}" sn="${3:-*}" now rc=0 plat list name id err out
   now="$(date +%s)"; GUARD_ACTIONS='[]'; GUARD_NOW="$now"
   GUARD_EXPIRED="$(allow_read | jq -r --argjson t "$now" '[to_entries[] | select(.value <= $t and .value > ($t - 86400)) | .key] | join(" ")')"
+  # A one-time allowance whose build has started is over (not in a dry run, which changes nothing).
+  once_spent "$dry"
   # Expired allowances go first, under the lock.
   if [ -z "$dry" ] && ad_lock; then
     allow_read | jq --argjson t "$now" 'with_entries(select(.value > $t))' | allow_write || true; ad_unlock
@@ -2821,6 +2734,7 @@ guard_main() {
   local before; before="$(guard_state | jq -r '[(.lastActions // [])[] | select(.action == "failed" or .action == "error") | "\(.platform)\(if .project then " " + .project else "" end)"] | sort | join(", ")')"
   guard_state | jq --argjson t "$(date +%s)" --argjson a "$GUARD_ACTIONS" --argjson d "$([ -n "$dry" ] && echo true || echo false)" \
     '. + {lastRun:$t, lastDry:$d, lastActions:$a} | del(.firstRunPending)' | guard_save
+  [ -n "$dry" ] || guard_history_add
   names="$(echo "$GUARD_ACTIONS" | jq -r '[.[] | select(.action == "off" or .action == "wouldOff") | "\(.platform) \(.project)\(if .reason then " (" + .reason + ")" else "" end)"] | join(", ")')"
   if [ "$first" = true ]; then
     af_notify "Auto-deploy guard is on. First run, nothing changed. ${names:+From the next run it turns off: $names}"
@@ -2856,7 +2770,14 @@ allow_main() {
   local scope key plat name hours until bad=0 skipped=0 list p id
   hours="${3:-}"
   # "forever": a standing exception for a project that is cheap enough to build on every push; revoke ends it.
-  if [ "$hours" = forever ]; then hours=0; else
+  local once=0
+  if [ "$hours" = forever ]; then hours=0
+  elif [ "$hours" = once ]; then
+    # "once": auto-deploy for exactly one build of one project. It ends when that build started (see once_spent).
+    once=1; hours="$ONCE_SAFETY_HOURS"
+    case "${1:-}:${2:-}" in all:*|*:--all|*:) die "A one-time allowance is for one project: allow <vercel|render> <project> once";; esac
+    case "${1:-}" in vercel|render) ;; *) die "A one-time allowance needs a platform whose builds can be read (vercel or render)";; esac
+  else
     case "$hours" in ''|*[!0-9]*) die "Hours must be a whole number (1 to 168) or forever";; esac
     hours="$((10#$hours))"
     [ "$hours" -ge 1 ] && [ "$hours" -le 168 ] || die "Hours must be between 1 and 168 (or forever)"
@@ -2869,7 +2790,11 @@ allow_main() {
   # Written before switching on: a guard run in between must already see it.
   ad_lock || die "Could not take the auto-deploy lock; nothing changed"
   local before; before="$(allow_read | jq -c --arg k "$key" '.[$k] // null')"
+  local oncebefore; oncebefore="$(once_read | jq -c --arg k "$key" '.[$k] // null')"
   allow_read | jq --arg k "$key" --argjson u "$until" '.[$k] = $u' | allow_write || { ad_unlock; exit 1; }
+  # A new allowance for the same project replaces an older one-time mark (a plain allowance is not "once").
+  if [ "$once" = 1 ]; then once_read | jq --arg k "$key" --argjson s "$(date +%s)" '.[$k] = $s' | atomic_write "$ONCE_FILE"
+  elif [ "$oncebefore" != null ]; then once_read | jq --arg k "$key" 'del(.[$k])' | atomic_write "$ONCE_FILE"; fi
   ad_unlock
   if [ "$name" != "*" ]; then
     id="$name"
@@ -2880,6 +2805,7 @@ allow_main() {
     esac
     if [ "$bad" = 0 ] && ( ad_on "$plat" "$name" "$id" ); then :; else
       ad_lock && { allow_read | jq --arg k "$key" --argjson b "${before:-null}" 'if $b == null then del(.[$k]) else .[$k] = $b end' | allow_write || true; ad_unlock; }
+      ad_lock && { once_read | jq --arg k "$key" --argjson b "${oncebefore:-null}" 'if $b == null then del(.[$k]) else .[$k] = $b end' | atomic_write "$ONCE_FILE" || true; ad_unlock; }
       die "Auto-deploy of $plat $name was not turned on; the allowance is withdrawn"
     fi
   else
@@ -2897,7 +2823,9 @@ allow_main() {
     done
     [ "$skipped" = 0 ] || echo "$skipped Vercel project$([ "$skipped" = 1 ] || echo s) left manual: their repo is not known (deploys vercel map)."
   fi
-  if [ "$until" = "$ALLOW_FOREVER" ]; then
+  if [ "$once" = 1 ]; then
+    echo "Auto-deploy allowed for $key for exactly one build: it ends when a build starts (at the latest after $ONCE_SAFETY_HOURS hours)."
+  elif [ "$until" = "$ALLOW_FOREVER" ]; then
     echo "Auto-deploy allowed for $( [ "$key" = "*" ] && echo everything || echo "$key") until revoked."
   else
     echo "Auto-deploy allowed for $( [ "$key" = "*" ] && echo everything || echo "$key") until $(date -u -r "$until" '+%Y-%m-%d %H:%M UTC' 2>/dev/null || date -u -d "@$until" '+%Y-%m-%d %H:%M UTC')."
@@ -2916,6 +2844,8 @@ revoke_main() {
   if [ "$key" = "*" ]; then echo '{}' | atomic_write "$ALLOW_FILE"
   elif [ "$name" = "*" ]; then allow_read | jq --arg p "$plat:" 'with_entries(select(.key | startswith($p) | not))' | allow_write || { ad_unlock; exit 1; }
   else allow_read | jq --arg k "$key" 'del(.[$k])' | allow_write || { ad_unlock; exit 1; }; fi
+  if [ "$key" = "*" ] && [ "$plat" = all ]; then echo '{}' | atomic_write "$ONCE_FILE"
+  else once_read | jq --arg k "$key" --arg p "$plat:" 'with_entries(select((.key == $k or (($k | endswith(":*")) and (.key | startswith($p)))) | not))' | atomic_write "$ONCE_FILE" || true; fi
   ad_unlock
   echo "Allowance withdrawn: $( [ "$key" = "*" ] && echo everything || echo "$key")."
   # Only what nothing else allows any more (guard_run checks every allowance).
@@ -2933,6 +2863,7 @@ ai_api_check() { api_url_ok "$AI_API" || die "DEPLOYS_ANTHROPIC_API must be an h
 AI_VERSION="2026-10-21"
 AI_DEFAULT_MODEL="claude-haiku-5-5"
 AI_MODELS="claude-opus-5-5 claude-sonnet-5-5 claude-haiku-5-5"
+AI_SHIP_MODEL="claude-opus-5-5"
 AI_DEFAULT_CAP=300000
 AI_USAGE="$CONFIG_DIR/ai-usage.json"
 
@@ -2949,6 +2880,17 @@ ai_key_source() {
   elif [ -n "$(ai_key)" ]; then echo keychain; else echo none; fi
 }
 ai_model() { local m; m="$(cat "$CONFIG_DIR/ai-model" 2>/dev/null || true)"; echo "${m:-$AI_DEFAULT_MODEL}"; }
+# The model for one question: its own choice (`deploys ai model <question> <id>`), else the one model chosen for
+# everything, else the built-in split: the small model explains, the large one judges "is this safe to ship?".
+AI_QUESTIONS="explain notes ship ask slow"
+ai_model_for() {  # ai_model_for <question>
+  local m="" q="${1:-}"
+  case " $AI_QUESTIONS " in *" $q "*) m="$(cat "$CONFIG_DIR/ai-model-$q" 2>/dev/null || true)";; esac
+  case " $AI_MODELS " in *" $m "*) echo "$m"; return;; esac
+  m="$(cat "$CONFIG_DIR/ai-model" 2>/dev/null || true)"
+  case " $AI_MODELS " in *" $m "*) echo "$m"; return;; esac
+  [ "$q" = ship ] && echo "$AI_SHIP_MODEL" || echo "$AI_DEFAULT_MODEL"
+}
 ai_cap() { local c; c="$(cat "$CONFIG_DIR/ai-cap" 2>/dev/null || true)"; case "$c" in ''|*[!0-9]*) echo "$AI_DEFAULT_CAP";; *) echo "$c";; esac; }
 ai_month() { date -u +%Y-%m; }
 ai_used() { local u; u="$(jq -r --arg m "$(ai_month)" '.[$m] // 0' "$AI_USAGE" 2>/dev/null || true)"; echo "${u:-0}"; }
@@ -2987,7 +2929,7 @@ ai_http() {  # ai_http <GET|POST> <path> [body file]
 ai_ask() {  # ai_ask <system file> <user file>
   [ -n "$(ai_key)" ] || die "No Anthropic API key. Run: pbpaste | deploys ai set-key (or set ANTHROPIC_API_KEY)"
   local used cap model body resp code text tokens stop beta=""
-  used="$(ai_used)"; cap="$(ai_cap)"; model="$(ai_model)"
+  used="$(ai_used)"; cap="$(ai_cap)"; model="$(ai_model_for "${AI_WHAT:-}")"
   [ "$used" -lt "$cap" ] || die "This month's Claude cap is reached ($used of $cap tokens). Raise it in Settings > Claude in the app, or: deploys ai cap <tokens>"
   # A refusal on Opus or Sonnet is answered by a fallback model on the server; Haiku has none.
   case "$model" in claude-opus-*|claude-sonnet-*) beta="server-side-fallback-2026-07-01";; esac
@@ -3059,6 +3001,7 @@ ai_project() {  # ai_project <project>: {row, d}
 ai_run() {  # ai_run <explain|notes|ship> <project> [--json] [--lang en|de|fr|…]
   local what="${1:-}" p="${2:-}" lang=en sys usr q="" lg=""
   [ -n "$p" ] || die "Usage: deploys ai $what <project> [--json]"
+  export AI_WHAT="$what"
   shift 2
   while [ $# -gt 0 ]; do case "$1" in --json) export AI_JSON=1;; --question) [ $# -ge 2 ] || die_usage "--question needs the question: deploys ai ask <project> --question \"…\""; q="$2"; shift;; --lang) [ $# -ge 2 ] || die_usage "--lang needs a language code (en, de, fr …): deploys ai notes <project> --lang de"; lang="$2"; shift;; *) die "Unknown option $1";; esac; shift; done
   sys="$(mktemp)"; usr="$(mktemp)"
@@ -3704,21 +3647,10 @@ case "${1:-} ${2:-}" in
         # health, window, approvals, ignored, groups), printed only: you commit it yourself.
         case "${3:-}" in --strict) policy_template regulated; exit $? ;; --template) policy_template "${4:-}"; exit $? ;; esac; r="${3:-}"; [ -n "$r" ] || die "Usage: deploys team init <owner/repo> | --strict | --template small|regulated|agency  (prints a deploy-center.json; writes nothing)"
         case "$r" in */*/*|*[!A-Za-z0-9._/-]*) die "Give the repo as owner/name";; */*) ;; *) die "Give the repo as owner/name";; esac
-        DEPLOYS_NO_GITHUB=1 team_effective | jq --arg r "$r" '
-          [.projects | to_entries[] | select(.value.repo.value == $r)] as $mine
-          | ($mine | map(.key)) as $names
-          | {"$schema":"https://raw.githubusercontent.com/Pschmetzer/deploy-center/main/docs/deploy-center.schema.json", version:1,
-             projects:($mine | map(select(.value.ignored.value != true) | {key, value:(.value
-               | {platform:(.platform.value // (if .repo.from == "vercel-repos.json" then "vercel" else null end)),
-                  branch:(.branch.value // null), health:(.health.value // null), window:(.window.value // null | if type == "object" and has("deny") then null else . end),
-                  approvals:(if (.approvals.value // 0) > 0 then .approvals.value else null end)}
-               | with_entries(select(.value != null)))}) | from_entries),
-             ignored:($mine | map(select(.value.ignored.value == true) | .key)),
-             groups:(.groups | with_entries(.value.value as $g | ($g | if type == "array" then . else (.order // .projects // []) end) as $m
-               | select(($m | length) > 0 and ($m | all(. as $x | $names | index($x))))) | map_values(.value))}
-          | if (.ignored | length) == 0 then del(.ignored) else . end
-          | if (.groups | length) == 0 then del(.groups) else . end' ;;
-      validate) [ -n "${3:-}" ] || die "Usage: deploys team validate <file>"; team_validate "$3" ;; doctor) team_doctor ;; whoami) identity_whoami "${@:3}" ;; invite) team_invite "${3:-}" ;; ask) team_ask "${3:-}" "$( [ "$json" = 1 ] && echo 1)" ;; ack) team_ack "${3:-}" "${4:-}" ;; *) die "Usage: deploys team add|remove <owner/repo> | init <owner/repo> | invite [<owner/repo>] | ask <project> | list | refresh | journal | validate <file> | doctor | whoami | ack <at|last> \"note\"" ;;
+        team_init_json "$r" ;;
+      propose) [ -n "${3:-}" ] || die "Usage: deploys team propose <owner/repo> [--yes]  (checks the file "team init" prints; --yes opens a draft pull request that adds it)"
+               case "${4:-}" in ""|--yes) team_propose "$3" "$([ "${4:-}" = --yes ] && echo 1)" ;; *) die_usage "Unknown option $4. Usage: deploys team propose <owner/repo> [--yes]" ;; esac ;;
+      validate) [ -n "${3:-}" ] || die "Usage: deploys team validate <file>"; team_validate "$3" ;; doctor) team_doctor ;; whoami) identity_whoami "${@:3}" ;; invite) team_invite "${3:-}" ;; ask) team_ask "${3:-}" "$( [ "$json" = 1 ] && echo 1)" ;; ack) team_ack "${3:-}" "${4:-}" ;; *) die "Usage: deploys team add|remove <owner/repo> | init <owner/repo> | propose <owner/repo> [--yes] | invite [<owner/repo>] | ask <project> | list | refresh | journal | validate <file> | doctor | whoami | ack <at|last> \"note\"" ;;
     esac ;;
 
   "hooks "*)
@@ -4690,7 +4622,7 @@ case "${1:-} ${2:-}" in
     [ -z "$strict" ] || [ "$skip" = 0 ] || exit 2 ;;
 
   "autodeploy allow")
-    # autodeploy allow <vercel|render|all> <project>|--all <hours|forever>
+    # autodeploy allow <vercel|render|all> <project>|--all <hours|once|forever>
     allow_main "${3:-}" "${4:-}" "${5:-}" ;;
   "autodeploy revoke")
     revoke_main "${3:-}" "${4:-}" ;;
@@ -4701,7 +4633,7 @@ case "${1:-} ${2:-}" in
         | (printf 'PLATFORM\tPROJECT\tUNTIL\tLEFT\n'; cat) | table
     fi ;;
   "autodeploy "*)
-    die "Usage: deploys autodeploy allow <vercel|render|all> <project>|--all <hours|forever> | allowed [--json] | revoke <vercel|render|all> <project>|--all" ;;
+    die "Usage: deploys autodeploy allow <vercel|render|all> <project>|--all <hours|once|forever> | allowed [--json] | revoke <vercel|render|all> <project>|--all" ;;
 
   "guard schedule")
     case "${3:-}" in
@@ -4724,6 +4656,7 @@ case "${1:-} ${2:-}" in
         (.allowances[] | "  \(.platform) \(.project) until \(if .expiresAt >= 9999999999 then "revoked" else (.expiresAt | strftime("%Y-%m-%d %H:%M UTC")) end)"),
         (if (.pathMissing | length) > 0 then "warning      the job no longer finds \(.pathMissing | join(", ")) on its PATH; run: deploys guard schedule on" else empty end)'
     fi ;;
+  "guard report") guard_report_main "${@:3}" ;;
   "guard "*)
     # guard [--dry-run]: auto-deploy off wherever it is on without a running allowance. For launchd.
     dry=""
@@ -4755,10 +4688,18 @@ case "${1:-} ${2:-}" in
       *) die "Anthropic API answered $code." ;;
     esac ;;
   "ai model")
-    if [ -n "${3:-}" ]; then
+    # `ai model <id>`: one model for everything. `ai model <question> <id|auto>`: one question's own model
+    # (auto = back to the default: the small model, and the large one for ship).
+    if [ -n "${4:-}" ]; then
+      case " $AI_QUESTIONS " in *" $3 "*) ;; *) die "Choose a question: $AI_QUESTIONS";; esac
+      if [ "$4" = auto ]; then rm -f "$CONFIG_DIR/ai-model-$3"; echo "Claude model for $3: automatic ($(ai_model_for "$3"))"
+      else case " $AI_MODELS " in *" $4 "*) ;; *) die "Choose one of: $AI_MODELS, or auto";; esac
+        printf '%s' "$4" > "$CONFIG_DIR/ai-model-$3"; echo "Claude model for $3 set to $4"; fi
+    elif [ -n "${3:-}" ]; then
       case " $AI_MODELS " in *" $3 "*) ;; *) die "Choose one of: $AI_MODELS";; esac
       printf '%s' "$3" > "$CONFIG_DIR/ai-model"; echo "Claude model set to $3"
-    elif [ "$json" = 1 ]; then jq -nc --arg m "$(ai_model)" --arg all "$AI_MODELS" '{model:$m, models:($all | split(" ") | map(select(length > 0)))}'; else ai_model; fi ;;
+    elif [ "$json" = 1 ]; then jq -nc --arg m "$(ai_model)" --arg all "$AI_MODELS" --arg qs "$AI_QUESTIONS" --arg e "$(ai_model_for explain)" --arg n "$(ai_model_for notes)" --arg s "$(ai_model_for ship)" --arg a "$(ai_model_for ask)" --arg l "$(ai_model_for slow)" \
+      '{model:$m, models:($all | split(" ") | map(select(length > 0))), questions:{explain:$e, notes:$n, ship:$s, ask:$a, slow:$l}}'; else ai_model; fi ;;
   "ai cap")
     if [ -n "${3:-}" ]; then
       case "$3" in ''|*[!0-9]*|0) die "The cap is a number of tokens per month, above 0";; esac
@@ -4770,8 +4711,8 @@ case "${1:-} ${2:-}" in
     hides=false
     if [ -z "${DEPLOYS_ANTHROPIC_API_KEY:-}" ] && [ -n "${ANTHROPIC_API_KEY:-}" ] \
       && [ -n "$(security find-generic-password -a "$USER" -s "$AI_KEYCHAIN" -w 2>/dev/null || true)" ]; then hides=true; fi
-    jq -n --arg s "$(ai_key_source)" --arg m "$(ai_model)" --argjson c "$(ai_cap)" --argjson u "$(ai_used)" --arg mo "$(ai_month)" --arg ms "$AI_MODELS" --argjson h "$hides" \
-      '{key:($s != "none"), source:$s, model:$m, models:($ms | split(" ")), cap:$c, used:$u, month:$mo, envHidesKeychain:$h}' ;;
+    jq -n --arg s "$(ai_key_source)" --arg m "$(ai_model)" --arg qe "$(ai_model_for explain)" --arg qs "$(ai_model_for ship)" --argjson c "$(ai_cap)" --argjson u "$(ai_used)" --arg mo "$(ai_month)" --arg ms "$AI_MODELS" --argjson h "$hides" \
+      '{key:($s != "none"), source:$s, model:$m, models:($ms | split(" ")), questionModels:{explain:$qe, ship:$qs}, cap:$c, used:$u, month:$mo, envHidesKeychain:$h}' ;;
   "ai risk")
     # FEA-019: the same as ai ship (deploys risk is the rule-based verdict without Claude).
     [ "${json:-0}" != 1 ] || export AI_JSON=1
@@ -4804,7 +4745,7 @@ case "${1:-} ${2:-}" in
     else r="$(af_routine)"; echo "${r:-none}"; fi ;;
   "autofix prompt")
     af_prompt ;;
-  "autofix persist"|"autofix dismiss"|"autofix main") declare -F af_cfg_persist >/dev/null || die "lib/autofixcfg.sh is not next to deploys."; if [ "$2" = dismiss ]; then af_cfg_dismiss "${@:3}"; elif [ "$2" = main ]; then af_cfg_main "${@:3}"; else af_cfg_persist "${@:3}"; fi ;;
+  "autofix persist"|"autofix dismiss"|"autofix main"|"autofix never"|"autofix groups") declare -F af_cfg_persist >/dev/null || die "lib/autofixcfg.sh is not next to deploys."; if [ "$2" = dismiss ]; then af_cfg_dismiss "${@:3}"; elif [ "$2" = never ]; then af_cfg_never "${@:3}"; elif [ "$2" = groups ]; then af_cfg_groups "${@:3}"; elif [ "$2" = main ]; then af_cfg_main "${@:3}"; else af_cfg_persist "${@:3}"; fi ;;
   "autofix stats") declare -F af_cfg_stats >/dev/null || die "lib/autofixstats.sh is not next to deploys."; af_cfg_stats "${@:3}" ;;
   "autofix schedule"|"autofix limits") declare -F af_cfg_limits >/dev/null || die "lib/autofixcfg.sh is not next to deploys."; if [ "$2" = schedule ]; then af_cfg_schedule "${@:3}"; else af_cfg_limits "${@:3}"; fi ;;
   "autofix sync")

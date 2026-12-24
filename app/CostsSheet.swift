@@ -177,6 +177,13 @@ struct CostsSheet: View {
                 Text(L("Dearest project: ", "Teuerstes Projekt: ") + Demo.mask(top.name) + " · " + money(top.build))
                     .font(.caption).foregroundStyle(.secondary)
             }
+            if let f = CostInsights.failedBuildCost(Journal.load(limit: Journal.maxEntries), since: Date().addingTimeInterval(-7 * 86_400), perBuild: costs.perBuild) {
+                Text(L("of which \(money(f.usd)) for \(plural(f.count, "build", "builds")) that failed (estimate)",
+                       "davon \(money(f.usd)) für \(plural(f.count, "Build", "Builds")), die fehlschlugen (geschätzt)"))
+                    .font(.caption).foregroundStyle(.secondary)
+                    .help(L("Failed builds × an average build of that project; the history's \"Costliest failures\" lists them",
+                            "Fehlgeschlagene Builds × ein durchschnittlicher Build des Projekts; der Verlauf nennt sie unter „Teuerste Fehlschläge“"))
+            }
             let once = CostInsights.onceADaySaving(costs)
             if once >= 0.01 {
                 Text(L("What if: one build a day per project would have saved ≈ \(money(once)) this week",
@@ -228,11 +235,7 @@ struct CostsSheet: View {
                         HStack {
                             if let b = budgets[BudgetKey.key(platform: "vercel", name: p.name)],
                                let l = CostInsights.light(month: CostForecast.month(of: p.build, costs: costs, daysInMonth: Self.daysInMonth(Self.today())), budget: b) {
-                                // A shape of its own per state, not only a colour.
-                                Image(systemName: l == .green ? "checkmark.circle.fill" : (l == .yellow ? "exclamationmark.circle.fill" : "exclamationmark.triangle.fill"))
-                                    .foregroundStyle(l == .green ? Color.good : (l == .yellow ? Color.orange : Color.red)).imageScale(.small)
-                                    .help(L("Budget \(uiMoney(b)) a month", "Budget \(uiMoney(b)) im Monat"))
-                                    .accessibilityLabel(l == .green ? L("within budget", "im Budget") : (l == .yellow ? L("near the budget", "nahe am Budget") : L("over budget", "über dem Budget")))
+                                BudgetLightMark(light: l, budget: b)
                             }
                             Text(Demo.mask(p.name)).lineLimit(1)
                             Spacer()

@@ -31,4 +31,14 @@ expect "lint: project-budgets.json {} prints no jq error" "$(grep -c 'jq: error'
 expect "lint: project-budgets.json {} is ok" "$(grep -c 'ok .*project-budgets.json' <<<"$lo")" 1
 rm -f "$DEPLOYS_CONFIG/project-budgets.json"
 
+# digest --format sentences: the week in three plain sentences
+dj="$tmp/dj.jsonl"; : > "$dj"; nowe="$(date +%s)"
+for i in 1 2 3; do printf '{"at":"%s","platform":"vercel","name":"web","result":"live"}\n' "$(date -u -d "@$((nowe-i*86400))" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "$((nowe-i*86400))" +%Y-%m-%dT%H:%M:%SZ)" >> "$dj"; done
+printf '{"at":"%s","platform":"vercel","name":"web","result":"failed","detail":"build"}\n' "$(date -u -d "@$((nowe-3600))" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "$((nowe-3600))" +%Y-%m-%dT%H:%M:%SZ)" >> "$dj"
+ds="$(DEPLOYS_JOURNAL="$dj" ./deploys digest --no-savings --format sentences 2>&1)"
+expect "digest sentences: three lines" "$(grep -c . <<<"$ds")" 3
+expect "digest sentences: counts deploys and the failure" "$(grep -c '3 deploys and 1 failure' <<<"$ds")" 1
+expect "digest sentences: no cost is said so" "$(grep -c 'No costs are recorded' <<<"$ds")" 1
+expect "digest --format bogus exits 2" "$(rc ./deploys digest --format bogus)" 2
+
 echo; [ "$fails" = 0 ] && echo "cli r54 tests: all ok" || { echo "cli r54 tests: $fails failed"; exit 1; }

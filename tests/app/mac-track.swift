@@ -257,4 +257,15 @@ import AppKit
     expect("confirmation names the platform", DeployConfirm.line(item(.render, changed: true, commits: 1), platform: true),
            "app (Render) – " + L("1 commit waiting", "1 Commit wartet"))
 
+    // Status pages: a minor incident of a part no deploy needs stays quiet.
+    func parts(_ list: [(String, String)]) -> Bool {
+        Store.onlyForeignComponents(try! JSONSerialization.data(withJSONObject: ["components": list.map { ["name": $0.0, "status": $0.1] }]))
+    }
+    expect("only email and dashboard", parts([("E-mail delivery", "degraded_performance"), ("Dashboard", "partial_outage"), ("Builds", "operational")]), true)
+    expect("builds are hit too", parts([("Dashboard", "partial_outage"), ("Builds", "degraded_performance")]), false)
+    expect("an unknown part counts", parts([("Edge Network", "major_outage")]), false)
+    expect("maintenance is no trouble", parts([("Builds", "under_maintenance"), ("Docs", "partial_outage")]), true)
+    expect("nothing flagged: the page's word counts", parts([("Builds", "operational")]), false)
+    expect("unreadable components", Store.onlyForeignComponents(Data("<html>".utf8)), false)
+
 }
