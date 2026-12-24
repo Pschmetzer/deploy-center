@@ -2,3 +2,4 @@
 - "Copy the CI health" says at once that it is reading, and asks GitHub once instead of twice. `deploys ci-health --json --markdown` gives the table along with the numbers.
 - Claude's answers keep the "#" of a pull request number at the start of a line.
 - After "Ask again", switching the release notes between EN and DE shows the kept answer again instead of spending tokens.
+- Claude's cost of today and of the repo agents is written as your language writes money ("3,40 $" in German).

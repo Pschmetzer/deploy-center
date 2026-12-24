@@ -80,8 +80,9 @@ func runCostTests(fixtures: String) {
     check(report.contains("• marketing: $5.00 (56 %) – shop-web") && report.hasSuffix("price per minute set on the Mac."), "costs: the center report")
 
     // Spend limit (971)
-    check(CostLogic.spendStatus(limit: 200, spent: 150, paused: false) == "Pauses at $200 ($50.00 left)"
-          && CostLogic.spendStatus(limit: 200, spent: nil, paused: true) == "Paused: the spend limit of $200 is reached"
+    check(CostLogic.spendStatus(limit: 200, spent: 150, paused: false, locale: en) == "Pauses at $200 ($50.00 left)"
+          && CostLogic.spendStatus(limit: 200, spent: 150, paused: false, locale: Locale(identifier: "de_DE")) == "Pauses at 200\u{a0}$ (50,00\u{a0}$ left)"
+          && CostLogic.spendStatus(limit: 200, spent: nil, paused: true, locale: en) == "Paused: the spend limit of $200 is reached"
           && CostLogic.spendStatus(limit: nil, spent: 1, paused: true) == nil, "costs: spend status")
 
     // Spike (975, 976)
