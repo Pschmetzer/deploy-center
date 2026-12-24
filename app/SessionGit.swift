@@ -8,6 +8,7 @@ struct SessionFacts: Equatable {
     var branch: String?
     var worktree: String?
     var startBranch: String?
+    var context: SessionContext?
 }
 
 struct SessionChange: Identifiable, Equatable {
