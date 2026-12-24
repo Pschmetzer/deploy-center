@@ -40,7 +40,7 @@ x_preflight_main() {
   echo "Preflight in $dir: $c"
   start="$(date +%s)"
   # Vercel finds programs of the project's node_modules/.bin (next, tsc ...); a bare bash -c does not.
-  local abs; abs="$(cd "$dir" && pwd)"
+  local abs; abs="$(CDPATH= cd "$dir" && pwd)"
   rc=0; ( cd "$dir" && PATH="$abs/node_modules/.bin:$PATH" with_timeout "$to" bash -c "$c" ) || rc=$?
   if [ "$rc" = 0 ]; then echo "Preflight passed in $(( $(date +%s) - start )) s: the paid build has a better chance now."
   elif [ "$rc" = 124 ]; then echo "Preflight stopped after $to s."

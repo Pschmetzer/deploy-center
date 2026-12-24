@@ -355,6 +355,8 @@ jobs:
         run: /bin/bash tests/stranded-tests.sh
       - name: Left-over CLI fixes of the backlog
         run: /bin/bash tests/cli-backlog-tests.sh
+      - name: Backlog batch (preflight, provider-status, parallel checks, session-actions, settings)
+        run: bash tests/cli-backlog-b-tests.sh
       - name: Deploy windows, cancel and --timeout
         run: /bin/bash tests/cli-deploy-safety-tests.sh
       - name: Forecast, status, costs and triggers count right

@@ -15,7 +15,7 @@
 # does not know (and says which) and may switch observer mode on, never off. Only the files named in SETTINGS_FILES travel, never keys, tokens, webhook URLs, the journal or caches. A file whose text
 # holds something the secret mask would change is left out and said so. Import accepts only those names, only valid JSON, and
 # keeps each file it replaces as <name>.bak.<time> (and as <name>.bak when there is none yet, so the first original stays). Every file is
-# written aside and backed up first, then all are renamed: a full disk or a stop in between leaves the settings as they were. Nothing is deployed. Sourced by deploys; uses CONFIG_DIR, af_mask, atomic_write, die.
+# written aside and backed up first, then renamed one after the other: a full disk while writing leaves the settings as they were (a stop during the renames can leave some replaced; the dated backups are the way back). Nothing is deployed. Sourced by deploys; uses CONFIG_DIR, af_mask, atomic_write, die.
 # x-command: settings | export, import and back up this Mac's settings (rules, window, budget, groups ...) without keys | deploys settings export [--out <file>] | import <file> [--yes] | list | backup [--keep 14] | backups | diff <file>
 
 SETTINGS_FILES="providers.json rules.json window.json budget.json prices.json groups.json ignored.json autoship.json overrides.json names.json tasks.json prepare.json guard.json nightly.json autofix-limits.json schedule.json project-locks.json team-budgets.json project-budgets.json owners.json limits.json checklists.json slo.json oncall.json zones.json merges.json prs.json speed.json disk.json deputies.json mcp-policy.json stars.json cards.json subscriptions.json retire.json health-paths.json sys-watch.json stuck-checks.json tasks-routines vercel-repos.json pins.json cost-centers.json sessions.json memos.json parked.json promises.json env-diff.json model-rule.json long-sessions.json autofix-never.json claude-prices.json muted-errors.json"
@@ -34,7 +34,11 @@ settings_clean() {
 
 settings_team_repos() {  # the valid owner/name lines of the team-repos file, one per line
   [ -s "$CONFIG_DIR/team-repos" ] || return 0
-  grep -E '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' "$CONFIG_DIR/team-repos" 2>/dev/null | grep -v -E '(^|/)\.\.?(/|$)' || true
+  local l
+  grep -E '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' "$CONFIG_DIR/team-repos" 2>/dev/null | grep -v -E '(^|/)\.\.?(/|$)' | while IFS= read -r l; do
+    # a line that looks like a key stays out of an export, like in a JSON file
+    if [ "$(printf '%s\n' "$l" | AF_MASK_SCAN=1 af_mask 2>/dev/null)" = "$l" ]; then echo "$l"; else echo "Left out a team repo line: it looks like a key" >&2; fi
+  done || true
 }
 
 # settings_export_doc: the document on stdout; skipped files on stderr (and their names in $SETTINGS_LEFTOUT, a file, when
@@ -75,10 +79,14 @@ settings_check_extra() {
   jq -e '(.text["team-repos"] // "") | type == "string"' "$src" >/dev/null 2>&1 || die "The team repos in $src are not text. Nothing was changed."
   bad="$(jq -r '.text["team-repos"] // "" | split("\n")[] | select(length > 0) | select(test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$") | not) | @json' "$src" | head -n 1)"
   [ -z "$bad" ] || die "The team repos in $src hold a line that is not owner/name: $bad. Nothing was changed."
+  while IFS= read -r bad; do
+    [ -n "$bad" ] || continue
+    [ "$(printf '%s\n' "$bad" | AF_MASK_SCAN=1 af_mask 2>/dev/null)" = "$bad" ] || die "A team repo line in $src looks like a key. Nothing was changed."
+  done < <(jq -r '.text["team-repos"] // "" | split("\n")[]' "$src")
 }
 
 settings_import() {  # settings_import <file> <yes>
-  local src="$1" yes="$2" f bad n=0 new=0 chg=0 same=0 cur added todo="" stamp bak target t r
+  local src="$1" yes="$2" f bad n=0 new=0 chg=0 same=0 cur added todo="" stamp bak target t r tl=""
   [ -f "$src" ] || die "No such file: $src"
   jq -e '.deployCenterSettings == 1 and (.files | type == "object")' "$src" >/dev/null 2>&1 || die "$src is not a Deploy Center settings file (deploys settings export)"
   bad="$(jq -r --arg ok "$SETTINGS_FILES" '($ok | split(" ")) as $a | .files | keys[] | select(. as $k | ($a | map(. == $k) | any) | not) | @json' "$src")"
@@ -109,23 +117,27 @@ settings_import() {  # settings_import <file> <yes>
   if [ "$yes" = 1 ] && [ -n "$todo" ]; then
     # Everything is written aside and backed up first, then renamed: a stop in between leaves the settings as they were.
     mkdir -p "$CONFIG_DIR" || die "Cannot write $CONFIG_DIR"
+    # Like `team add`: hold the lock from the read to the rename, so an addition made meanwhile is not overwritten.
+    case " $todo " in *" team-repos "*) config_lock "$CONFIG_DIR/team-repos"; tl=1; added="$(settings_new_repos "$src")" ;; esac
     for f in $todo; do
       target="$(real_path "$CONFIG_DIR/$f")"; t="$target.tmp.$$"; bak="$target.bak.$stamp"; [ ! -e "$bak" ] || bak="$bak.$$"
       if ! { { [ ! -s "$target" ] || cp "$target" "$bak"; } && ( umask 077
           case "$f" in
-            team-repos) { [ ! -s "$target" ] || cat "$target"; printf '%s\n' "$added"; } | awk 'NF' > "$t" ;;
+            team-repos) { [ ! -s "$target" ] || { cat "$target"; echo; }; printf '%s\n' "$added"; } | awk 'NF' > "$t" ;;
             readonly) : > "$t" ;;
             *) jq --arg f "$f" '.files[$f]' "$src" > "$t" && [ -s "$t" ] ;;
           esac ); }; then
         for r in $todo; do rm -f "$(real_path "$CONFIG_DIR/$r")".tmp.$$; done
+        [ -z "$tl" ] || file_unlock "$CONFIG_DIR/team-repos"
         die "Cannot write the settings in $CONFIG_DIR; nothing was changed"
       fi
     done
     for f in $todo; do
       target="$(real_path "$CONFIG_DIR/$f")"
       [ ! -s "$target" ] || [ -e "$target.bak" ] || cp "$target" "$target.bak" 2>/dev/null || true
-      mv -f "$target.tmp.$$" "$target" || die "Cannot write $target"
+      mv -f "$target.tmp.$$" "$target" || { [ -z "$tl" ] || file_unlock "$CONFIG_DIR/team-repos"; die "Cannot write $target"; }
     done
+    [ -z "$tl" ] || file_unlock "$CONFIG_DIR/team-repos"
   fi
   echo "$n file(s): $new new, $chg changed, $same the same."
   if [ "$yes" = 1 ]; then echo "Imported. A replaced file is kept as <name>.bak.<time> (and as <name>.bak when there was none)."; elif [ $((new+chg)) -gt 0 ]; then echo "Nothing written. To import: deploys settings import $src --yes"; fi
@@ -141,7 +153,7 @@ settings_backup_problem_file() { echo "$CONFIG_DIR/settings-backup-problem.json"
 # it, so the good copy does not run out after <keep> more backups; the gap is said (stderr, notification, doctor) and the
 # command ends with 1. A complete backup clears the note.
 settings_backup() {
-  local dir="$1" keep="$2" f new last n lo left carried="" lost="" m
+  local dir="$1" keep="$2" f new last n lo left carried="" lost="" m src b
   ( umask 077; mkdir -p "$dir" ) || die "Could not make $dir"
   new="$(mktemp "$dir/.new.XXXXXX")" || die "Could not write in $dir"
   lo="$(mktemp)" || { rm -f "$new"; die "Could not write a temporary file"; }
@@ -149,11 +161,16 @@ settings_backup() {
   last="$(settings_backup_files "$dir" | head -n 1)"
   left="$(sort -u "$lo")"; rm -f "$lo"
   for f in $left; do
-    if [ -n "$last" ] && jq -e --arg f "$f" '.files | has($f)' "$dir/$last" >/dev/null 2>&1 \
-       && m="$(mktemp "$dir/.merge.XXXXXX")" \
-       && jq --arg f "$f" --slurpfile o "$dir/$last" '.files[$f] = $o[0].files[$f]' "$new" > "$m" 2>/dev/null && [ -s "$m" ]; then
+    # the newest retained backup that still holds a good copy, not only the newest one
+    src=""
+    while IFS= read -r b; do
+      if jq -e --arg f "$f" '.files | has($f)' "$dir/$b" >/dev/null 2>&1; then src="$b"; break; fi
+    done < <(settings_backup_files "$dir")
+    m=""
+    if [ -n "$src" ] && m="$(mktemp "$dir/.merge.XXXXXX")" \
+       && jq --arg f "$f" --slurpfile o "$dir/$src" '.files[$f] = $o[0].files[$f]' "$new" > "$m" 2>/dev/null && [ -s "$m" ]; then
       mv "$m" "$new"; carried="$carried $f"
-    else rm -f "${m:-}"; lost="$lost $f"; fi
+    else rm -f "$m"; lost="$lost $f"; fi
   done
   if [ -n "$last" ] && [ "$(jq -S '{files, text, observer}' "$dir/$last" 2>/dev/null)" = "$(jq -S '{files, text, observer}' "$new")" ]; then
     rm -f "$new"; echo "Nothing changed since $last: no new backup."

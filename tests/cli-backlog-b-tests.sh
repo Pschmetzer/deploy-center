@@ -151,4 +151,30 @@ n=0; { for c in "deploys deploy-diff shop" "deploys rollback-prs" "deploys deplo
   n=$((n+1)); sbash "i$n" "$c"; sres "i$n"; done; } > "$sa/p/s1.jsonl"
 out="$(run x_session_actions_main --json 2>/dev/null)"
 expect "only the real ones count" "$(jq -c '.actions | map(.command) | sort' <<<"$out")" '["deploys deploy","deploys deploy shop --yes","deploys deploy-changed --yes","deploys vercel rollback shop","git push origin main"]'
+
+# --- review follow-ups
+printf '{"buildCommand":"fakebuild"}' > "$p/vercel.json"; here="$PWD"
+out="$(cd "$tmp" && CDPATH=. DEPLOYS_LIB=1 bash -c ". '$here/deploys' 2>/dev/null; x_preflight_main proj --yes" 2>&1)"
+has "preflight with CDPATH set" "$out" "fakebuild-ran"
+out="$(run x_provider_status_main --all --json 2>/dev/null)"
+expect "--all names link-only hosts" "$(jq -r '[.providers[].provider] | index("heroku") != null' <<<"$out")" true
+run x_provider_status_main add pages https://x.example.com >/dev/null 2>&1; expect "a command name is no page name" "$?" 2
+run x_provider_status_main add keep1 https://a.example.com >/dev/null 2>&1; run x_provider_status_main add keep2 https://b.example.com >/dev/null 2>&1
+run x_provider_status_main remove '.*' >/dev/null 2>&1; expect "remove takes no pattern" "$(wc -l < "$DEPLOYS_CONFIG/status-pages.txt" | tr -d ' ')" 2
+sb() { sbash "$1" "$2"; sres "$1"; }
+{ sb p1 "git push origin main
+git stash push -m saved"; sb p2 "git -C stash push origin main"; sb p3 "git stash push -m x"; sb p4 "deploys deploy; echo done"; sb p5 "git -c user.name=x push --force origin x"; } > "$sa/p/s1.jsonl"
+out="$(run x_session_actions_main --json 2>/dev/null)"
+expect "push next to a stash, -C stash dir, separators, -c option" "$(jq -c '.actions | map(.kind) | sort' <<<"$out")" '["deploy","force","push","push"]'
+cfg e; printf 'acme/team' > "$DEPLOYS_CONFIG/team-repos"
+printf '{"deployCenterSettings":1,"files":{},"text":{"team-repos":"acme/docs\\n"}}' > "$st/nl.json"; run settings_import "$st/nl.json" 1 >/dev/null
+expect "no trailing newline: repos stay apart" "$(tr '\n' ' ' < "$DEPLOYS_CONFIG/team-repos")" "acme/team acme/docs "
+printf '{"deployCenterSettings":1,"files":{},"text":{"team-repos":"acme/ghp_abcdefgh12345678\\n"}}' > "$st/key.json"; run settings_import "$st/key.json" 1 >/dev/null 2>&1; expect "a key-like repo line is refused" "$?" 1
+printf 'acme/ghp_abcdefgh12345678\nacme/ok\n' > "$DEPLOYS_CONFIG/team-repos"
+expect "export leaves a key-like repo line out" "$(run settings_export_doc 2>/dev/null | jq -j '.text["team-repos"]' | tr '\n' ' ')" "acme/ok "
+# a damaged file whose good copy is only in an older backup
+cfg f; bd="$st/f/bk"; echo '{"rules":[1]}' > "$DEPLOYS_CONFIG/rules.json"; run settings_backup "$bd" 14 >/dev/null 2>&1; sleep 1
+rm "$DEPLOYS_CONFIG/rules.json"; echo '{"budget":1}' > "$DEPLOYS_CONFIG/budget.json"; run settings_backup "$bd" 14 >/dev/null 2>&1; sleep 1
+echo 'damaged {' > "$DEPLOYS_CONFIG/rules.json"; DEPLOYS_NOTIFY=0 run settings_backup "$bd" 14 >/dev/null 2>&1
+expect "older backup used for the good copy" "$(jq -c '.files["rules.json"]' "$bd/$(ls "$bd" | sort | tail -n 1)")" '{"rules":[1]}'
 exit "$fails"

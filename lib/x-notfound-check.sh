@@ -41,7 +41,7 @@ nf_site() {
   local pl nm u b code status final redirects links
   IFS=$'\x1f' read -r pl nm u <<<"$1"
   [ -n "$u" ] || return 0
-  b="$(mktemp)" || return 0
+  b="$(mktemp 2>/dev/null)" || { x_partial; jq -nc --arg p "$pl" --arg n "$nm" --arg u "$u" --arg pa "$NF_PATH" '{platform: $p, name: $n, url: $u, path: $pa, status: 0, final: "", redirects: 0, links: false}'; return 0; }
   code="$(curl -sSL --max-redirs 5 --max-time 20 -A 'deploys-notfound-check' -o "$b" -w '%{http_code} %{num_redirects} %{url_effective}' "$u$NF_PATH" 2>/dev/null)" || code="000 0 $u$NF_PATH"
   status="${code%% *}"; code="${code#* }"; redirects="${code%% *}"; final="${code#* }"
   case "$status" in ''|*[!0-9]*) status=0 ;; esac

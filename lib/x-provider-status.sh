@@ -24,7 +24,7 @@ pstatus_custom() {  # your own pages as "name=url" words, one per line of the fi
   grep -E '^[a-z0-9][a-z0-9-]{0,30}=https://[^ ]+$' "$(pstatus_custom_file)" 2>/dev/null || true
 }
 pstatus_ids() {  # the built-in feed ids, then your own
-  local e; for e in $PSTATUS_PAGES $(pstatus_custom); do echo "${e%%=*}"; done
+  local e; for e in $PSTATUS_PAGES $PSTATUS_LINKS $(pstatus_custom); do echo "${e%%=*}"; done
 }
 pstatus_url() {  # <id>: the page of a provider, or nothing
   local e; for e in $PSTATUS_PAGES $(pstatus_custom); do [ "${e%%=*}" = "$1" ] && { echo "${e#*=}"; return 0; }; done; return 1
@@ -46,11 +46,13 @@ pstatus_manage() {  # add <name> <url> | remove <name> | pages | suggest
       [[ "$n" =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]] || die_usage "The name is lowercase letters, digits and dashes, like my-database"
       [[ "$u" =~ ^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~/-]*)?$ ]] || die_usage "The address must be https://host[/path], no login in it, no query"
       for e in $PSTATUS_PAGES $PSTATUS_LINKS; do [ "${e%%=*}" != "$n" ] || die_usage "\"$n\" is a built-in name; choose another"; done
+      case "$n" in add|remove|pages|suggest) die_usage "\"$n\" is a command of provider-status; choose another name" ;; esac
       cur="$(grep -v -E "^$n=" "$f" 2>/dev/null || true)"
       { [ -z "$cur" ] || printf '%s\n' "$cur"; printf '%s=%s\n' "$n" "$u"; } | atomic_write "$f"
       echo "Added $n: $u (asked at <page>/api/v2/status.json, Statuspage format). Check: deploys provider-status $n" ;;
     remove)
       [ "$#" -eq 1 ] || die_usage "Usage: deploys provider-status remove <name>"
+      [[ "$1" =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]] || die_usage "The name is lowercase letters, digits and dashes"
       grep -q -E "^$1=" "$f" 2>/dev/null || die "No page of your own called \"$1\". See: deploys provider-status pages"
       { grep -v -E "^$1=" "$f" 2>/dev/null || true; } | atomic_write "$f"; echo "Removed $1." ;;
     pages)

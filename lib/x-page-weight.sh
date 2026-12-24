@@ -74,7 +74,7 @@ pw_site() {
   local pl nm u t code eff html js css nj nc kind a n lost problem commit
   IFS=$'\x1f' read -r pl nm u <<<"$1"
   [ -n "$u" ] || return 0
-  t="$(mktemp -d)" || return 0
+  t="$(mktemp -d 2>/dev/null)" || { x_partial; jq -nc --arg p "$pl" --arg n "$nm" --arg u "$u" '{platform: $p, name: $n, url: $u, html: 0, js: 0, css: 0, files: {js: 0, css: 0}, commit: null, problem: "no temporary file"}'; return 0; }
   read -r html code eff <<<"$(pw_size "$u/" "$t/page")"; js=0; css=0; nj=0; nc=0; lost=0; problem=""
   # An error page is not the home page: its bytes are not counted.
   case "$code" in 2*) ;; 000) html=0; problem="no answer" ;; *) html=0; problem="answers $code" ;; esac

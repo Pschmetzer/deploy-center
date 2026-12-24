@@ -2,5 +2,5 @@
 - `deploys provider-status` names every known host in an error, lists enabled hosts without a status feed (Heroku, Railway, Koyeb ...) as "not checked", asks Fly, and takes your own pages: `provider-status add|remove|pages|suggest`.
 - `notfound-check`, `redirect-check`, `page-weight`, `preview-links` and `stale-previews` ask six sites or projects at once, and `stale-previews` reads the pull request states with one call per repo.
 - `session-actions` no longer counts `deploy-diff`, `rollback-prs`, `deploy-changed` without `--yes` or `git stash push` as damage.
-- `settings export` and `import` carry the team repos and observer mode (an import only adds repos and never switches observer mode off); an import keeps every replaced file as `<name>.bak.<time>` and writes all files or none.
+- `settings export` and `import` carry the team repos and observer mode (an import only adds repos and never switches observer mode off); an import writes every file aside and backs it up as `<name>.bak.<time>` before it renames them.
 - `settings backup` takes a damaged file over from the last backup, says so (message, notification, `doctor`) and ends with exit 1.
