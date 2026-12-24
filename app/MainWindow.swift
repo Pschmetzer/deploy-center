@@ -481,6 +481,7 @@ struct ContentView: View {
             if !allItems.isEmpty {
                 ActiveFilterChips(store: store, search: $search, onlyChanged: Binding(get: { onlyChanged }, set: { onlyChanged = $0 }),
                                   platformChip: chipPlatforms.count > 1)
+                SavedSearchBar(search: $search)
             }
             if !nothingConnected { SavingsEntry(store: store) }
             content
@@ -2025,6 +2026,7 @@ struct ContentView: View {
 
     /// Searches kept by the person (one per line), e.g. `is:failed host:render`. Only text; nothing runs.
     @AppStorage("savedSearches") private var savedSearchesRaw = ""
+    @AppStorage(SavedSearches.barKey) private var savedBar = false
     @State private var savedCounts = SavedCounts()
     private var savedSearches: [String] { SavedSearches.parse(savedSearchesRaw) }
 
@@ -2050,6 +2052,7 @@ struct ContentView: View {
         }
         if !savedSearches.isEmpty {
             Divider()
+            Toggle(L("Show as a bar above the list", "Als Leiste über der Liste zeigen"), isOn: $savedBar)
             Menu(L("Remove a saved search", "Gespeicherte Suche entfernen")) {
                 ForEach(savedSearches, id: \.self) { q in
                     Button(q, role: .destructive) { savedSearchesRaw = SavedSearches.removing(q, from: savedSearchesRaw) }
@@ -2320,6 +2323,7 @@ struct ContentView: View {
             }
             FreezeNote(reply: $store.freezeReply)
             ThrottleNotice()
+            if !store.loading.isEmpty { SlowReadNote() }
             PollStamp(loadedAt: scopes.compactMap { store.loadedAt[$0] }.min(), refresh: reloadNow)
             // In power-saving mode the line above says it already.
             if PollPace.now <= 1, let at = scopes.compactMap({ store.loadedAt[$0] }).min() {
