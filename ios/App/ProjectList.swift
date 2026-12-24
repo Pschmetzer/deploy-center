@@ -32,7 +32,7 @@ struct ProjectList: View {
             case .all: return L("All", "Alle")
             case .waiting: return L("Waiting", "Wartend")
             case .building: return L("Building", "Baut")
-            case .failed: return L("Failed", "Fehler")
+            case .failed: return L("Failed", "Fehlgeschlagen")
             case .vercel: return "Vercel"
             case .render: return "Render"
             }
@@ -185,7 +185,7 @@ struct ProjectList: View {
             Text(L("All", "Alle")).tag(Scope.all)
             Text(L("Waiting", "Wartet")).tag(Scope.waiting)
             Text(L("Building", "Baut")).tag(Scope.building)
-            Text(L("Failed", "Fehler")).tag(Scope.failed)
+            Text(L("Failed", "Fehlgeschlagen")).tag(Scope.failed)
         }
         .searchFocused($searchFocus)
         .searchSuggestions {
