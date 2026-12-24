@@ -20,12 +20,14 @@ APPROVALS_USAGE="Usage: deploys approvals [--min 2] [--notify] [--json]"
 
 # approvals_from <control rows> <marks> <now> <min>: {min, waiting: [{session, folder, kind, since, waitingMin, source, due}]}.
 # A mark whose session the heartbeats show as working again is left out. Pure.
+# since is the recorded start where there is one: askingS was measured by another call of date, and a second between
+# the two made a new "told" key, so the same wait was pushed again.
 approvals_from() {
   jq -cn --argjson rows "$1" --argjson marks "$2" --argjson now "$3" --argjson min "$4" '
     [$rows[] | select((.alive // true) and .state != "ended" and .state != "gone")
       | if .askingS != null and (.asking.kind // "") == "permission" then
-          {session: .session, folder: (.folder // ""), kind: "permission", since: ($now - .askingS), source: "control", message: (.asking.message // "")}
-        elif .waitingS != null then {session: .session, folder: (.folder // ""), kind: "input", since: ($now - .waitingS), source: "control", message: ""}
+          {session: .session, folder: (.folder // ""), kind: "permission", since: (.asking.since // ($now - .askingS)), source: "control", message: (.asking.message // "")}
+        elif .waitingS != null then {session: .session, folder: (.folder // ""), kind: "input", since: (.waitingSince // .lastAt // ($now - .waitingS)), source: "control", message: ""}
         else empty end] as $c
     | ([$rows[] | select(.state == "working" and .askingS == null) | .session]) as $busy
     | [$marks[] | select((.session // "") != "" and ((.since // 0) | type) == "number")

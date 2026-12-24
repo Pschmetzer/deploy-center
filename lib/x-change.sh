@@ -157,8 +157,36 @@ change_since() {   # change_since <days>: the entries of the last days
   jq -c --argjson s "$(( $(date +%s) - $1 * 86400 ))" '[.[] | select((.at | type) == "number" and .at >= $s)]' <<< "$(change_entries)"
 }
 
+# change_sod_ranges_from <all entries> <since epoch>: "repo, sha, sha of the project's deploy before" (TSV, the last
+# one empty for a first deploy), for each deploy since then whose repo is named. Pure.
+change_sod_ranges_from() {
+  jq -r --argjson s "$2" '[.[] | select((.kind == "approved" or .kind == "forced") and (.sha // "") != "" and (.at | type) == "number")] as $d
+    | [$d[] | select(.at >= $s and (.repo // "") != "") | . as $e
+       | ([$d[] | select(.project == $e.project and (.repo // $e.repo) == $e.repo and .at < $e.at and .sha != $e.sha)] | max_by(.at)) as $p
+       | [$e.repo, $e.sha, ($p.sha // "")]] | unique[] | @tsv' <<< "$1"
+}
+
+# change_sod_authors <repo> <sha> [<sha deployed before>]: who wrote what this deploy brought: the commit, the commits
+# of its pull request and every commit since the deploy before (a merge commit alone names only who merged). Prints
+# the logins as JSON, nothing when the commit cannot be read; status 1 when a part is missing.
+change_sod_authors() {
+  local repo="$1" sha="$2" prev="${3:-}" q='(.author.login // empty), (.committer.login // empty)' all more nums n rc=0
+  # A commit whose e-mail is linked to no account names nobody: still read, its pull request is asked too.
+  all="$(gh api "repos/$repo/commits/$sha" --jq "$q" 2>/dev/null)" || return 1
+  if nums="$(gh api "repos/$repo/commits/$sha/pulls" --jq '.[].number' 2>/dev/null)"; then
+    for n in $nums; do
+      if more="$(gh api "repos/$repo/pulls/$n/commits?per_page=100" --paginate --jq ".[] | $q" 2>/dev/null)"; then all="$all"$'\n'"$more"; else rc=1; fi
+    done
+  else rc=1; fi
+  if [ -n "$prev" ]; then
+    if more="$(gh api "repos/$repo/compare/$prev...$sha?per_page=100" --paginate --jq ".commits[] | $q" 2>/dev/null)"; then all="$all"$'\n'"$more"; else rc=1; fi
+  fi
+  jq -Rsc 'split("\n") | map(select(. != "" and . != "web-flow")) | unique' <<< "$all"
+  return "$rc"
+}
+
 change_sod() {
-  local days=90 es repo sha au authors='{}' out unread=0
+  local days=90 es repo sha prev au authors='{}' out unread=0
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number, 1 or more" ;; esac; days="$2"; shift ;;
@@ -168,15 +196,13 @@ change_sod() {
   done
   es="$(change_since "$days")"
   type -P gh >/dev/null 2>&1 || die "deploys change sod reads the commit authors from GitHub and needs the gh CLI."
-  # One question per deployed commit: its author and the authors of the commits of its pull request.
-  while IFS=$'\t' read -r repo sha; do
+  while IFS=$'\t' read -r repo sha prev; do
     [ -n "$repo" ] && [ -n "$sha" ] || continue
-    au="$(gh api "repos/$repo/commits/$sha" --jq '[.author.login // empty, .committer.login // empty] | map(select(. != "web-flow")) | unique' 2>/dev/null | head -n 1)"
-    [ -n "$au" ] || { unread=$((unread + 1)); continue; }
-    authors="$(jq -c --arg s "$sha" --argjson a "$au" '.[$s] = $a' <<< "$authors")"
-  done < <(jq -r '[.[] | select((.kind == "approved" or .kind == "forced") and (.sha // "") != "" and (.repo // "") != "") | [.repo, .sha]] | unique[] | @tsv' <<< "$es")
+    au="$(change_sod_authors "$repo" "$sha" "$prev")" || unread=$((unread + 1))
+    [ -z "$au" ] || authors="$(jq -c --arg s "$sha" --argjson a "$au" '.[$s] = ((.[$s] // []) + $a | unique)' <<< "$authors")"
+  done < <(change_sod_ranges_from "$(change_entries)" "$(( $(date +%s) - days * 86400 ))")
   out="$(change_sod_from "$es" "$authors")"
-  [ "$unread" = 0 ] || echo "$unread deployed commit(s) could not be read from GitHub (gh) and were not checked." >&2
+  [ "$unread" = 0 ] || echo "$unread deployed commit(s) could not be read from GitHub (gh) and were not fully checked." >&2
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"; [ "$unread" = 0 ]; return; fi
   if [ "$unread" != 0 ] && [ "$(jq length <<< "$out")" = 0 ]; then return 1; fi
   jq -r 'if length == 0 then "Nobody deployed a commit of their own in the period, or the team journal does not name the repos." else

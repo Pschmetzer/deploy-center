@@ -229,7 +229,7 @@ deploys new-errors <project> [--json]               # runtime errors never seen 
 deploys twin-check <web> <api> [--json]             # does the waiting frontend use routes or fields the live backend lacks (exit 1: backend first)
 deploys diff-check <project> [--json]                # debug leftovers, new external hosts, test keys and cron changes in the waiting code (exit 1)
 deploys leak-check <domain> [--json]                # are .env, .git or source maps public, or test keys in the live scripts (exit 1)
-deploys backup-check supabase|render <id> [--max-age <hours>] [--json]   # how old is the newest database backup (green, yellow, red; exit 1 if not green)
+deploys backup-check supabase|render <id> [--max-age <hours>] [--json]   # how old is the newest database backup (green, yellow, red; exit 1 if not green); at Render, point-in-time recovery is green
 deploys price-radar [--days 30] [--json]   # has the host changed its prices? billed price per build minute against the one you set (exit 1: it differs)
 deploys mail-check <domain> [--selector <name>] [--json]   # SPF, DKIM and DMARC of a mail domain (exit 1: missing or weak)
 deploys memo [<project>] ["text"|--clear] [--json]   # a sticky note per project ("do not deploy until the client says so")
@@ -525,7 +525,7 @@ deploys audit export --from <date> --to <date> [--project <p>]   # the audit lis
 deploys change verify [--json]          # the hash chain of the team journal (each line carries prevHash, as the deploy journal); exit 1 on a broken link
 deploys change breakglass [--hours 48] [--all] [--json]   # --force deploys without a follow-up note; exit 1 when one is older than --hours (the emergency policy in COMPLIANCE.md)
 deploys change ack <id> "what was checked"   # the follow-up note of a --force deploy (the id from breakglass), in the team journal
-deploys change sod [--days 90] [--json]  # deploys of a commit of one's own without a second person's approval (segregation of duties; asks GitHub for the authors)
+deploys change sod [--days 90] [--json]  # deploys of a commit of one's own without a second person's approval (segregation of duties; asks GitHub for the authors of everything since the deploy before)
 deploys change tickets [--days 90] [--json]   # the approved and forced deploys of the team journal grouped by ticket
 deploys deploy <p> --ticket OPS-123     # name the change ticket of a deploy (or DEPLOYS_TICKET): written into the team journal; needed when deploy-center.json says requireTicket
 deploys journal-tail [--project shop] [--result failed] [--lines 20] [--no-follow]   # read the journal live like tail -f: one coloured line per entry (time, result, platform/project, detail), filtered; for a second screen. Reads only

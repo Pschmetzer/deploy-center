@@ -4,8 +4,8 @@
 // who may push. TeamRules counts what comes back (fromReviews, fromLabels, changesRequested, counted).
 //
 // Fail closed: no token, no network, GitHub's rate limit or an answer that cannot be read is `problem`, never "no
-// approvals". Stricter than the CLI in one place: where the CLI reads a failed list of reviews, events or permissions
-// as empty, this reads it as "could not be checked" (an empty list of reviews would also hide a request for changes).
+// approvals". Stricter than the CLI in one place: where the CLI reads a failed list of events or an approver's permission
+// as empty, this reads it as "could not be checked".
 //
 // Only reads; GitHub is asked through `ApprovalSource`, so ios/Tests hands in made-up answers (never the network).
 // Foundation only. The team file is read here too (`teamFile`), with "no file" and "could not read" kept apart.

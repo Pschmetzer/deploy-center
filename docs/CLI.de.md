@@ -228,7 +228,7 @@ deploys new-errors <project> [--json]               # Laufzeitfehler, die vor de
 deploys twin-check <web> <api> [--json]             # nutzt das wartende Frontend Routen oder Felder, die dem Live-Backend fehlen (Exit 1: erst das Backend)
 deploys diff-check <project> [--json]                # Debug-Reste, neue externe Hosts, Test-Keys und Cron-Änderungen im wartenden Code (Exit 1)
 deploys leak-check <domain> [--json]                # sind .env, .git oder Source Maps öffentlich, oder Test-Keys in den Live-Skripten (Exit 1)
-deploys backup-check supabase|render <id> [--max-age <Stunden>] [--json]   # wie alt ist das neueste Datenbank-Backup (grün, gelb, rot; Exit 1, wenn nicht grün)
+deploys backup-check supabase|render <id> [--max-age <Stunden>] [--json]   # wie alt ist das neueste Datenbank-Backup (grün, gelb, rot; Exit 1, wenn nicht grün); bei Render ist Point-in-Time-Recovery grün
 deploys price-radar [--days 30] [--json]   # hat der Anbieter die Preise geändert? abgerechneter Preis je Build-Minute gegen den von dir gesetzten (Exit 1: weicht ab)
 deploys mail-check <domain> [--selector <name>] [--json]   # SPF, DKIM und DMARC einer Mail-Domain (Exit 1: fehlt oder schwach)
 deploys memo [<project>] ["text"|--clear] [--json]   # ein Klebezettel je Projekt („nicht deployen, bis der Kunde es sagt“)
@@ -505,7 +505,7 @@ deploys audit export --from <date> --to <date> [--project <p>]   # die Audit-Lis
 deploys change verify [--json]          # die Hash-Kette des Team-Journals (jede Zeile trägt prevHash, wie das Deploy-Journal); Exit 1 bei einem gebrochenen Glied
 deploys change breakglass [--hours 48] [--all] [--json]   # --force-Deploys ohne Folgenotiz; Exit 1, wenn einer älter als --hours ist (die Notfallregel in COMPLIANCE.md)
 deploys change ack <id> "what was checked"   # die Folgenotiz eines --force-Deploys (die Id aus breakglass), im Team-Journal
-deploys change sod [--days 90] [--json]  # Deploys eines eigenen Commits ohne Freigabe einer zweiten Person (Funktionstrennung; fragt GitHub nach den Autoren)
+deploys change sod [--days 90] [--json]  # Deploys eines eigenen Commits ohne Freigabe einer zweiten Person (Funktionstrennung; fragt GitHub nach den Autoren von allem seit dem Deploy davor)
 deploys change tickets [--days 90] [--json]   # die freigegebenen und erzwungenen Deploys des Team-Journals nach Ticket gruppiert
 deploys deploy <p> --ticket OPS-123     # das Änderungsticket eines Deploys nennen (oder DEPLOYS_TICKET): wird ins Team-Journal geschrieben; nötig, wenn deploy-center.json requireTicket sagt
 deploys journal-tail [--project shop] [--result failed] [--lines 20] [--no-follow]   # das Journal live mitlesen wie tail -f: eine farbige Zeile je Eintrag (Zeit, Ergebnis, Plattform/Projekt, Detail), gefiltert; für einen zweiten Bildschirm. Liest nur

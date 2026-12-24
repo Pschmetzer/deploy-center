@@ -167,7 +167,8 @@ Menü). Es bittet den Speed-Job, nicht den Befehl selbst, die Claude-App zu been
 bis zu 3 Minuten, um ihren Zug zu beenden; Transkripte und Dateien bleiben) und Claude-Code-Sitzungen in einem
 Terminal zu beenden (`claude --resume <id>` setzt sie fort; `focus status` listet die Befehle). Ist der Rückstau 0,
 oder brachten zwei Runden hintereinander, die die Bremse nicht anhielt, nichts, öffnet es die Apps wieder und schaltet
-Speed aus, wenn focus ihn eingeschaltet hat. `focus off` tut das sofort; `focus apps Claude,OtherApp` nennt weitere
+Speed aus, wenn focus ihn eingeschaltet hat. Dasselbe passiert, mit dem Fehler in der Meldung, wenn GitHub 30 Minuten
+lang nicht gelesen werden konnte (zum Beispiel `gh` abgemeldet). `focus off` tut das sofort; `focus apps Claude,OtherApp` nennt weitere
 Apps zum Beenden.
 
 ## Repos ohne CI
