@@ -147,9 +147,25 @@ extension Store {
         return (bad + rest).sorted().map { rows[$0] }
     }
 
-    /// The daily deploy (`deploys schedule daily`): its file and its launchd job. Read only; this starts nothing.
+    /// The earlier of the daily deploy and the next one-time `deploys deploy-at`. Read only; this starts nothing.
     nonisolated static func nextScheduled(german: Bool, now: Date = Date(), home: URL = FileManager.default.homeDirectoryForCurrentUser,
                                           env: [String: String] = ProcessInfo.processInfo.environment) -> DeploySnapshot.NextRun? {
+        let config = env["DEPLOYS_CONFIG"].map { URL(fileURLWithPath: $0) } ?? home.appendingPathComponent(".config/deploys")
+        return [dailyRun(german: german, now: now, home: home, env: env),
+                plannedRun((try? Data(contentsOf: config.appendingPathComponent("deploy-at.json"))) ?? Data(), now: now)]
+            .compactMap { $0 }.min { $0.at < $1.at }
+    }
+
+    /// The first of deploy-at.json's runs that is still ahead.
+    nonisolated static func plannedRun(_ data: Data, now: Date = Date()) -> DeploySnapshot.NextRun? {
+        let list = (try? JSONDecoder().decode([PlannedDeploy].self, from: data)) ?? []
+        guard let p = list.filter({ $0.at > now.timeIntervalSince1970 }).min(by: { $0.at < $1.at }) else { return nil }
+        return .init(name: Demo.mask(p.name), platform: Platform.allCases.first { $0.cli == p.platform }?.rawValue ?? p.platform,
+                     at: Date(timeIntervalSince1970: p.at))
+    }
+
+    /// The daily deploy (`deploys schedule daily`): its file and its launchd job.
+    nonisolated private static func dailyRun(german: Bool, now: Date, home: URL, env: [String: String]) -> DeploySnapshot.NextRun? {
         let config = env["DEPLOYS_CONFIG"].map { URL(fileURLWithPath: $0) } ?? home.appendingPathComponent(".config/deploys")
         let launch = env["DEPLOYS_LAUNCH_DIR"].map { URL(fileURLWithPath: $0) } ?? home.appendingPathComponent("Library/LaunchAgents")
         guard FileManager.default.fileExists(atPath: launch.appendingPathComponent("app.deploycenter.daily.plist").path),
