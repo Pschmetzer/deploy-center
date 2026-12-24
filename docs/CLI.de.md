@@ -699,7 +699,7 @@ deploys speed set deploy off   # nach einer Runde: kein Deploy (`set autofix off
 deploys speed set loadguard on          # solange `deploys perf` ROT sagt oder der Speicher knapp wird: ein Viertel der Speed-Worker, Konflikte an die Claude-Routine (`prs set cloudResolve`) oder pausiert, lokale Prüfungen pausiert; wieder volle Kraft, wenn Platz ist (standardmäßig aus; [PRS.md](PRS.md))
 deploys autofix schedule on 30m   # den Autofix-Job alle 30 Minuten (5m bis 24h; standardmäßig 10 Minuten; in autofix-schedule.json gespeichert)
 deploys autofix limits [--json] | limits perProject 3 | limits perDay 0   # die Autofix-Obergrenzen je 24 h, in autofix-limits.json geschrieben (0 = keine Obergrenze)
-deploys autofix stats [--days N] [--json]   # die Bilanz aus autofix.json: Übergaben je Projekt, wie viele in einem gemergten Fix endeten, mittlere Zeit bis zum Merge, und dasselbe je Fehlerart (env, auth, quota, outage, dependency, code)
+deploys autofix stats [--days N] [--json]   # die Bilanz aus autofix.json: Übergaben je Projekt, wie viele in einem gemergten Fix endeten, mittlere Zeit bis zum Merge, wie viele Fixes deployt wurden und nach wie langer Zeit, und dasselbe je Fehlerart (env, auth, quota, outage, dependency, code)
 deploys autofix dismiss <platform> <project>         # keine automatischen Übergaben dieses Projekts mehr, bis sein Build grün ist
 deploys autofix never add|remove <platform> <project> | list [--json]   # ein Projekt, das nie automatisch übergeben wird; bleibt auch bei grünem Build, `--only` geht weiter
 deploys autofix main on | off | status [--json]   # Preview-Build von main nach Merges, ein roter geht an Autofix (an; kostet Build-Minuten, aus stoppt sie)
