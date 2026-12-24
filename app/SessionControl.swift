@@ -1762,7 +1762,7 @@ struct SessionControlView: View {
         return { await store.send(s, text: $0) }
     }
 
-    var body: some View {
+    private var listView: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(L("Claude Code sessions", "Claude-Code-Sitzungen")).font(.title2.bold())
@@ -2062,6 +2062,16 @@ struct SessionControlView: View {
             Text(L("Messages are plain text the session reads at its next step; a waiting one once you type in its terminal. Nothing here approves a permission prompt.",
                    "Nachrichten sind Text, den die Sitzung beim nächsten Schritt liest; eine wartende, wenn du in ihrem Terminal etwas eingibst. Hier wird keine Berechtigungsabfrage bestätigt."))
                 .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    /// "list" or "board" (app/SessionBoard.swift); remembered.
+    @AppStorage("sessionControlView") private var viewMode = "list"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SessionViewSwitch(mode: $viewMode)
+            if viewMode == "board" { SessionBoardView(store: store) { viewMode = "list" } } else { listView }
         }
         .padding(16).frame(minWidth: 520, minHeight: 320)
         .navigationTitle(SessionControlText.windowTitle(store.live, paused: SessionControlText.isPaused(until: pausedUntil, now: Date())))
