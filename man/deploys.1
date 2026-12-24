@@ -216,7 +216,7 @@ No key is ever printed.
                                             plain release notes (\-\-lang en|de|fr|...), is it safe to ship
   deploys ai ask <p> \-\-question "…"         your own question about a project (its commits and log go along)
   deploys ai slow <p> | risk <p>            why its builds take long; risk = ship
-  deploys ai set\-key | verify | model [<id>] | cap [<n>] | status | forget\-key   (see docs/CLAUDE\-IN\-APP.md)
+  deploys ai set\-key | verify | model [<id> | <question> <id|auto>] | cap [<n>] | status | forget\-key   (see docs/CLAUDE\-IN\-APP.md)
 
   deploys costs [days]                      Vercel charges per day and kind of service (Vercel only)
   deploys netlify lock|unlock <s> [\-\-yes]   lock or unlock the published deploy
@@ -374,7 +374,7 @@ seconds a session that was ended waits for its place in the archive queue (defau
 seconds deploys clean waits for one git fetch (default 120)
 .TP
 .B DEPLOYS_PERF_CACHE_SECS
-seconds perf status \-\-json reuses its last answer (default 5, 0 in test runs; 0 turns the cache off)
+seconds perf status \-\-json reuses its last answer (default 10, 0 in test runs; 0 turns the cache off)
 .TP
 .B DEPLOYS_CHROME_DIR
 the Chrome folder deploys logins reads cookie names and expiry dates from (default ~/Library/Application Support/Google/Chrome)

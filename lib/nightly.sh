@@ -68,7 +68,7 @@ ng_repos() {
 ng_prints() {
   jq -c '{osv:[.osv.items[]? | {fp:"osv|\(.file)|\(.package)|\(.version)|\(.ids | join(","))", item:.}],
           code:[.semgrep.items[]? | select((.severity // "") | IN("ERROR", "CRITICAL", "HIGH")) | {fp:"sg|\(.rule)|\(.file)|\(.message)", item:.}],
-          leaks:([(.gitleaks.items[]?, .semgrep.secrets[]?) | "lk|\(.rule)|\(.file)|\(.commit // "")"] | unique)}' "$1"
+          leaks:([(.gitleaks.items[]?, .semgrep.secrets[]?) | "lk|\(.rule)|\(.file)|\(.commit // "")"] | unique), lint:(.semgrep.lint // [])}' "$1"
 }
 # ck_save <id> <owner/repo> <branch> <sha> <osv> <gitleaks> <semgrep>: the results of a check into checks/<id>.json. The
 # lists can be long (every hit, not the first 100), so they go through files, never as an argument. A secret both tools
@@ -216,7 +216,7 @@ nightly_run() {
     if [ "$base" = yes ]; then
       st="$(echo "$st" | jq --arg r "$repo" --arg b "$br" --argjson t "$now" --arg c "$cid" --argjson p "$prints" \
         '.repos[$r] = (.repos[$r] // {}) + {at:$t, branch:$b, checkId:$c, seen:([$p.osv[].fp, $p.code[].fp] | unique), reported:([$p.osv[].fp, $p.code[].fp] | unique), leaks:$p.leaks,
-          allItems:true, newFindings:0, newLeaks:0, scanId:null, code:"baseline", note:null, known:(($p.osv | length) + ($p.code | length)), knownLeaks:($p.leaks | length)}')"
+          allItems:true, lint:$p.lint, newFindings:0, newLeaks:0, scanId:null, code:"baseline", note:null, known:(($p.osv | length) + ($p.code | length)), knownLeaks:($p.leaks | length)}')"
       echo "nightly: $repo: baseline ($(echo "$prints" | jq '(.osv | length) + (.code | length)') finding(s) known)"
       ng_checkpoint; continue
     fi
@@ -224,6 +224,10 @@ nightly_run() {
       st="$({ echo "$st"; ng_beyond "$SCAN_DIR/checks/$cid.json"; } | jq -sc --arg r "$repo" '.[1] as $b | .[0] | .repos[$r] |= (.allItems = true
         | .reported = (((.reported // .seen) + $b.seen) | unique) | .seen = ((.seen + $b.seen) | unique) | .leaks = (((.leaks // []) + $b.leaks) | unique))')"
     fi
+    # A linter that runs here for the first time: what it finds now was there before, so it is baseline, not news.
+    st="$(printf '%s\n%s\n' "$st" "$prints" | jq -sc --arg r "$repo" '.[1] as $p | .[0] | .repos[$r] |= (($p.lint - (.lint // [])) as $new
+      | [$p.code[].fp | select(. as $f | any($new[]; . as $t | $f | startswith("sg|\($t)/")))] as $old
+      | .reported = (((.reported // .seen) + $old) | unique) | .seen = ((.seen + $old) | unique) | .lint = ((.lint // []) + $new))')"
     seen="$(echo "$st" | jq -c --arg r "$repo" '.repos[$r].seen // []')"
     rep="$(echo "$st" | jq -c --arg r "$repo" '.repos[$r].reported // .repos[$r].seen // []')"
     # newfix: not yet given to Claude (or reported, with fix off). fresh: not yet in a notification.
