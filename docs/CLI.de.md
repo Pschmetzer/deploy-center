@@ -484,6 +484,7 @@ deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove
 ```bash
 deploys config [--json] [--refresh]     # die gültige Konfiguration und woher jeder Wert kommt
 deploys team add|remove owner/repo | list | refresh | journal | ask <project>
+deploys team ask <project> [--no-journal] [--json]   # welche Freigaben ein Deploy noch braucht, zum Schicken an die, die sie geben können; --no-journal schaut nur nach, ins Team-Journal kommt nichts
 deploys team validate deploy-center.json    # unbekannte Schlüssel und falsche Typen, bevor du die Datei committest
 deploys team doctor   # jedes gemeinsame Repo: Anmeldung, Datei lesbar, was darin nicht stimmt
 deploys team invite [me/my-repo]            # die Zeilen, die du einem Teammitglied schickst: install, team add, team doctor (installiert nichts)

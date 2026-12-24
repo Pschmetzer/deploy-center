@@ -83,6 +83,9 @@ final class Store: ObservableObject {
     }
     /// Projects that need others' approval (deploy-center.json), by name: set where Settings → Team reads the config.
     @Published var teamApprovals: [String: Int] = [:]
+    /// What `team ask` answered, and when it was last asked, by project and commit (ApprovalRead.swift).
+    @Published var approvalReads: [String: TeamAsk] = [:]
+    var approvalsAsked: [String: Date] = [:]
     /// Observer mode: the window shows no deploy buttons, and the script would refuse anyway.
     var observer: Bool { doctor?.readonly == true || teamObserver == true }
     @Published var busyMessage: String?

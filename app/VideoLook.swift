@@ -171,13 +171,20 @@ extension VideoCut {
             extra["zoom_end"] = moving ? LookMath.round(newValue.to) : nil
         }
     }
-    /// The placement when `progress` (0 to 1) of the clip has passed.
-    func placement(at progress: Double) -> Placement {
+    /// The placement when `progress` (0 to 1) of the clip has passed. `box` is the clip's picture size and `frame`
+    /// the video's: a followed face was looked for in the frame of back then, another one allows less movement.
+    func placement(at progress: Double, box: CGSize? = nil, frame: CGSize = .zero) -> Placement {
         var p = placement
         let r = ramp
         let k = min(1, max(0, progress))
         p.zoom = r.from + (r.to - r.from) * k
-        if follows, let at = LookMath.position(faceKeys, at: inS + (outS - inS) * k) { p.x = at.x; p.y = at.y }
+        if follows, let at = LookMath.position(faceKeys, at: inS + (outS - inS) * k) {
+            p.x = at.x; p.y = at.y
+            if let box, box.width > 0, box.height > 0, frame.width > 0, frame.height > 0 {
+                let most = LookMath.slack(box: box, frame: frame, p)
+                p.x = min(most.x, max(-most.x, p.x)); p.y = min(most.y, max(-most.y, p.y))
+            }
+        }
         return p
     }
 }
