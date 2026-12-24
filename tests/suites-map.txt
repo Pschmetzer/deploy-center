@@ -590,3 +590,12 @@ tests/x-sleep-session-tests.sh lib/x-sleep-session.sh
 tests/x-rebuilds-tests.sh lib/x-rebuilds.sh
 integrations/alfred/test.sh integrations/alfred/*
 integrations/alfred/test.sh deploys
+tests/json-schema-tests.sh deploys
+tests/json-schema-tests.sh lib/githost.sh
+tests/json-schema-tests.sh lib/risk.sh
+tests/json-schema-tests.sh lib/x-shipped.sh
+tests/json-schema-tests.sh providers/render.sh
+tests/json-schema-tests.sh providers/vercel.sh
+tests/json-schema-tests.sh docs/schema/*
+tests/json-schema-tests.sh docs/CLI.md
+tests/json-schema-tests.sh scripts/check-schema.py

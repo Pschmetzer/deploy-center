@@ -96,6 +96,13 @@ swiftc -parse-as-library -swift-version 5 -typecheck app/*.swift shared/*.swift
 
 `script-tests.sh` prüft die Regeln in `deploys` mit einem Ersatz für `gh`, ohne Netz. Es führt auch `tests/providers/*.sh` aus, den Provider-Vertrag, gegen die Fixtures in `tests/fixtures/<p>/`. `app-tests.sh` übersetzt die Quellen der App (ohne `App.swift`) mit den Dateien in `tests/app/` (eine je Thema, `main.swift` führt sie aus; `tests/cli/` enthält die CLI-Ende-zu-Ende-Tests auf dieselbe Weise).
 
+Die Regeln der [sicheren Deploys](docs/SAFE-DEPLOY.de.md) (`--when-green`, das Fenster, `verify`, die Risiko-Ampel) laufen in `script-tests.sh`
+mit Attrappen für `gh`, `curl` und `vercel`. `DEPLOYS_NOW="fri 16:00 2026-11-13"` setzt die Zeit, die die Fenster-Regeln lesen (nur mit
+`DEPLOYS_TESTING=1`), `DEPLOYS_JOURNAL`, wohin die Journalzeilen gehen.
+
+Ein neues oder umbenanntes Feld in einer `--json`-Antwort gehört auch in ihr Schema in `docs/schema/`: `bash tests/json-schema-tests.sh`
+vergleicht beide mit dem, was die Befehle ausgeben.
+
 ## Website
 
 `site/` ist die statische Website (deploycenter.app), veröffentlicht vom Workflow „Website“. Die Doku-Seiten unter `site/docs/` werden aus dem Markdown dieses Repos erzeugt und nicht versioniert.
@@ -127,7 +134,7 @@ Die Ratgeberliste im Fußbereich ist eine feste Auswahl und wächst nicht mit je
 
 ## Übersetzen
 
-Für Übersetzungen brauchst du kein Swift:
+Für Übersetzungen brauchst du kein Swift. Welches deutsche Wort zu welchem englischen gehört, und wann „Deploy Center“ oder `deploys` steht: [docs/i18n/TERMS.md](docs/i18n/TERMS.md).
 
 - **Ein deutscher Text in der App klingt falsch:** Den englischen Text in `app/`, `shared/`, `widgets/` oder `ios/App/` suchen. Daneben steht der deutsche in `L("English", "Deutsch")`; ändere die deutsche Hälfte. `python3 -I scripts/check-strings.py` prüft, dass beide da sind.
 - **Einer Doku-Seite fehlt die deutsche Fassung:** `docs/X.md` nach `docs/X.de.md` kopieren, übersetzen und im deutschen Teil von `docs/README.md` aufführen. `scripts/build-docs.py` veröffentlicht sie unter `/de/docs/`. Befehle, Optionen und Dateinamen bleiben, nur der Fließtext wird übersetzt.

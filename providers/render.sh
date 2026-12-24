@@ -531,6 +531,12 @@ render_logs() {
   # Render's logs have no deploy filter: the deploy's own time window stands in for it.
   case "$did" in ''|dep-[a-z0-9]*) ;; *) die "Render: \"$did\" is not a deploy id (dep-...)";; esac
   case "$did" in *[!a-z0-9-]*) die "Render: \"$did\" is not a deploy id (dep-...)";; esac
+  # Without a time window Render's log API answers for the last hour only, so an older build's log came back
+  # empty: the newest deploy's window is used. https://api-docs.render.com/reference/list-logs
+  if [ -z "$did" ] && [ "$type" = build ]; then
+    did="$(render_call GET "/services/$id/deploys?limit=1" | jq -r '.[0].deploy.id // empty')" || return 1
+    case "$did" in *[!a-z0-9-]*) did="" ;; esac
+  fi
   if [ -n "$did" ]; then
     local dep state
     dep="$(render_call GET "/services/$id/deploys/$did")" || return 1

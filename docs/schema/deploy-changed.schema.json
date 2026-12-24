@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://deploycenter.app/schema/deploy-changed.schema.json",
+  "title": "deploys deploy-changed --json",
+  "description": "One object per project with something waiting: the plan without --yes, what was done with it. Fields may be added; ignore the ones you do not know.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "platform",
+      "name",
+      "action"
+    ],
+    "properties": {
+      "platform": {
+        "type": "string",
+        "description": "The host's id: vercel, render, netlify …"
+      },
+      "name": {
+        "type": "string",
+        "description": "The project's name at the host."
+      },
+      "action": {
+        "enum": [
+          "would-deploy",
+          "would-wait",
+          "would-skip",
+          "started",
+          "skipped",
+          "failed"
+        ],
+        "description": "would-…: a dry run. started, skipped or failed: with --yes."
+      },
+      "reason": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Why it was skipped or failed."
+      },
+      "id": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "The started deploy."
+      },
+      "url": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Its address."
+      },
+      "sha": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Dry run: the commit that would go out."
+      },
+      "commits": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Dry run: commits waiting."
+      },
+      "risk": {
+        "enum": [
+          "green",
+          "yellow",
+          "red",
+          null
+        ],
+        "description": "Dry run: the risk light."
+      }
+    }
+  }
+}

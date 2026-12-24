@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://deploycenter.app/schema/ci.schema.json",
+  "title": "deploys ci <project> --json",
+  "description": "The checks on the newest commit of the project's branch. Fields may be added; ignore the ones you do not know.",
+  "type": "object",
+  "required": [
+    "repo",
+    "ref",
+    "state",
+    "reason"
+  ],
+  "properties": {
+    "repo": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "owner/name."
+    },
+    "ref": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The production branch."
+    },
+    "sha": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The commit."
+    },
+    "state": {
+      "enum": [
+        "green",
+        "red",
+        "pending",
+        "none",
+        "unknown"
+      ],
+      "description": "none: no checks on it."
+    },
+    "reason": {
+      "type": "string",
+      "description": "In words."
+    },
+    "checks": {
+      "type": "integer",
+      "description": "All checks."
+    },
+    "failed": {
+      "type": "integer",
+      "description": "Failed ones."
+    },
+    "running": {
+      "type": "integer",
+      "description": "Running ones."
+    }
+  }
+}

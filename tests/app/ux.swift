@@ -27,6 +27,7 @@ import AppKit
     var first = Item(id: "n", name: "n", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil)
     first.latestState = "ERROR"
     expect("menu bar: a failed first deploy counts", MenuBarSummary.failed([first, ok], hidden: { _ in false }).map(\.id), ["n"])
+    expect("row: a failed first deploy is not \"never deployed\"", Row.keyFigure(first), Row.KeyFigure.failed)
     expect("menu bar: ⌘1 for the first waiting project", MenuBarSummary.digit(0).map(String.init) ?? "", "1")
     expect("menu bar: ⌘9 for the ninth", MenuBarSummary.digit(8).map(String.init) ?? "", "9")
     expect("menu bar: none after the ninth", MenuBarSummary.digit(9) == nil && MenuBarSummary.digit(-1) == nil, true)

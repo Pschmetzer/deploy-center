@@ -22,8 +22,8 @@ Passt bestens zu Claude Code: Der Agent pusht, du entscheidest, was live geht.</
 
 | | |
 |---|---|
-| <img src="docs/images/main-dark.webp" width="430" alt="Hauptfenster im Dunkelmodus: Projekte mit wartenden Commits und die Buildkosten der letzten 14 Tage"><br><sub>Was wartet, und was Builds kosten</sub> | <img src="docs/images/details-dark.png" width="430" alt="Detailfenster eines Projekts: der Commit, der live ist, der CI-Status und die drei wartenden Commits"><br><sub>Details: was live ist, was wartet, CI-Status</sub> |
-| <img src="docs/images/log-dark.webp" width="430" alt="Build-Log mit hervorgehobenem ersten Fehler und den Knöpfen Zum ersten Fehler springen und Für Claude kopieren"><br><sub>Build-Log: zum ersten Fehler springen, für Claude kopieren</sub> | <img src="docs/images/settings-dark.png" width="430" alt="Einstellungen, Bereich Autofix: Routine, API-Token, Prüfung alle 10 Minuten, Test ohne Senden"><br><sub>Autofix: Ein fehlgeschlagener Build wird zum Fix-PR</sub> |
+| <img src="docs/images/main-dark.webp" width="430" alt="Hauptfenster im Dunkelmodus: Projekte mit wartenden Commits und die Buildkosten der letzten 14 Tage"><br><sub>Was wartet, und was Builds kosten</sub> | <img src="docs/images/details-dark.webp" width="430" alt="Detailfenster eines Projekts: der Commit, der live ist, der CI-Status und die drei wartenden Commits"><br><sub>Details: was live ist, was wartet, CI-Status</sub> |
+| <img src="docs/images/log-dark.webp" width="430" alt="Build-Log mit hervorgehobenem ersten Fehler und den Knöpfen Zum ersten Fehler springen und Für Claude kopieren"><br><sub>Build-Log: zum ersten Fehler springen, für Claude kopieren</sub> | <img src="docs/images/settings-dark.webp" width="430" alt="Einstellungen, Bereich Autofix: Routine, API-Token, Prüfung alle 10 Minuten, Test ohne Senden"><br><sub>Autofix: Ein fehlgeschlagener Build wird zum Fix-PR</sub> |
 | <img src="docs/images/menu-dark.webp" width="300" alt="Menüleisten-Menü: wartende Commits pro Projekt, Deploy Center öffnen, Alles mit Änderungen deployen"><br><sub>Die Menüleiste: was wartet, auf einen Blick</sub> | |
 
 <sub>Demo-Modus: Die Projektnamen sind Platzhalter.</sub>
@@ -188,6 +188,13 @@ Welche Plattform soll als Nächstes kommen? [Stimm per Issue ab](https://github.
 - **Menüleisten-Apps, die nur den Status zeigen.** Sie zeigen den Deploy-Status, manche für mehr Anbieter, als
   Deploy Center unterstützt. Auto-Deploy lassen sie, wie es ist. Wenn du Builds nur beobachten willst, reicht das vielleicht schon.
 
+| Du hast | Nimm |
+|---|---|
+| ein oder zwei Projekte | den Schalter im Dashboard |
+| ein Monorepo auf Vercel, das unberührte Apps baut | den Ignored Build Step |
+| nur den Wunsch, Builds zu sehen | eine Status-App |
+| viele Projekte, mehrere Hosts oder Agenten, die den ganzen Tag pushen | Deploy Center, auch zusammen mit dem Ignored Build Step |
+
 ## FAQ
 
 **Was kostet es?** Nichts. Deine Hosts (Vercel, Render, …) bezahlst du für die Builds, die du startest, und davon gibt es weniger.
@@ -225,7 +232,7 @@ Die vollständige Liste (Team-, Install- und Integrationstests, die Prüfung auf
 
 ## Lizenz
 
-MIT, siehe [LICENSE](LICENSE). Nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub oder GitLab.
+MIT, siehe [LICENSE](LICENSE). Du schreibst darüber? [CITATION.cff](CITATION.cff) sagt, wie du es zitierst. Nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub oder GitLab.
 Claude ist eine Marke von Anthropic; keine Verbindung.
 
 [Impressum](https://deploycenter.app/impressum.html) · [Datenschutz](https://deploycenter.app/datenschutz.html)
