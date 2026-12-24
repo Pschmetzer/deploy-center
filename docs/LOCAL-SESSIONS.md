@@ -54,6 +54,13 @@ the twins, the sessions in one folder and the idle ones; a click on one asks fir
 The MCP server has a read-only tool `deploys_local_sessions` with the same JSON, so a session can check the count before
 it starts new ones. It cannot end a session.
 
+## Codex CLI and Gemini CLI
+
+`deploys local-sessions` also lists running Codex CLI and Gemini CLI sessions, with folder, branch and age (`others` in
+the JSON). Read-only: it reads the process list and each process's working folder, never those tools' files, so no
+conversation or sign-in; the command line is not printed. The Codex desktop app's server and MCP servers are not listed.
+They do not count towards the thresholds.
+
 ## Where the figures come from
 
 All read-only:

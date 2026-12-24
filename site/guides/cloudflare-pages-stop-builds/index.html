@@ -186,6 +186,8 @@
 <h2>Cloudflare Pages in Deploy Center</h2>
 <p><a href="/">Deploy Center</a> supports Cloudflare Pages as an opt-in host: <code>deploys providers enable cloudflare</code>, then <code>pbpaste | deploys cloudflare set-key</code> with an API token that has <b>Cloudflare Pages: Edit</b>. <code>deploys cloudflare off &lt;project&gt;</code> sets both switches off and remembers what they were, <code>deploys cloudflare selftest &lt;project&gt; --yes</code> runs the one real build described above, and <code>deploys cloudflare deploy &lt;project&gt;</code> deploys the newest commit of the production branch. <code>deploys cloudflare on &lt;project&gt;</code> puts the old values back. Details: <a href="/docs/cloudflare-pages/">the Cloudflare Pages provider docs</a>.</p>
 
+<p>An example: 3 projects × 30 pushes a day are 90 builds a day, about 1,980 in a month of 22 working days. One deploy a day per project makes 66. If your plan bills builds, multiply by your own price per build: <a href="/vercel-build-cost-calculator/?p=3&amp;u=30&amp;d=1&amp;w=22">the calculator with these numbers</a>.</p>
+
 <h2 id="faq">Questions</h2>
   <details><summary>Does Cloudflare charge for each build?</summary><p>No. Pages plans have a build count limit per month instead. Every push to a connected repository uses one build, and so does each preview branch push.</p></details>
   <details><summary>Which settings stop push builds?</summary><p>Production deployments and Preview deployments under Settings, Builds and deployments. Both have to be off for a push to build nothing.</p></details>

@@ -121,7 +121,7 @@ northflank_services() {
 # One service's newest build (the full object), or null.
 northflank_newest_build() {
   local out
-  out="$(northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")/builds?per_page=1")" || return 1
+  out="$(northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")/build?per_page=1")" || return 1
   printf '%s' "$out" | jq -e '(.data.builds | type) == "array"' >/dev/null 2>&1 || { echo "Northflank answered without a build list for $1" >&2; return 1; }
   printf '%s' "$out" | jq -c '.data.builds[0] // null'
 }
@@ -129,7 +129,7 @@ northflank_newest_build() {
 # northflank_live_build <project/service>: the newest build that succeeded among the last 10, null without one.
 northflank_live_build() {
   local out
-  out="$(northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")/builds?per_page=100")" || return 1
+  out="$(northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")/build?per_page=100")" || return 1
   printf '%s' "$out" | jq -c '.data.builds | if type == "array" then first(.[] | select(.status == "SUCCESS")) // null else error("no build list") end' 2>/dev/null
 }
 
@@ -197,7 +197,7 @@ northflank_cancel() {
   local s="${1:-}" d="${2:-}" base m st
   northflank_valid "$s" && northflank_slug "$d" || die "Usage: cancel <project/service> <build id>"
   base="/projects/$(northflank_proj "$s")/services/$(northflank_svc "$s")"
-  m="$(northflank_call GET "$base/builds/$d")" || die "Northflank: could not read build $d"
+  m="$(northflank_call GET "$base/build/$d")" || die "Northflank: could not read build $d"
   st="$(printf '%s' "$m" | jq -r '.data.status // empty')"
   [ -n "$st" ] || die "Northflank answered without a build for $d"
   case "$(jq -nr --arg s "$st" "$NORTHFLANK_JQ"'$s | phase')" in
@@ -223,7 +223,7 @@ northflank_logs() {
     [ -n "$d" ] || die "Northflank: $s has no builds yet"
   else
     northflank_slug "$d" || die "Northflank: \"$d\" is not a build id"
-    b="$(northflank_call GET "$base/builds/$d")" || die "Northflank: could not read build $d"
+    b="$(northflank_call GET "$base/build/$d")" || die "Northflank: could not read build $d"
     b="$(printf '%s' "$b" | jq -c '.data')"
   fi
   northflank_slug "$d" || die "Northflank: odd build id \"$d\""
@@ -255,7 +255,7 @@ northflank_deploy_json() {
   printf '%s' "$out" | jq -e '.data.id' >/dev/null 2>&1 || { rm -f "$lock"; die "Northflank answered without a service for $id"; }
   printf '%s' "$out" | jq -e '(.data.serviceType // "combined") == "combined"' >/dev/null 2>&1 \
     || { rm -f "$lock"; die "Northflank: $id runs an image and has no build to start"; }
-  branch="$(printf '%s' "$out" | jq -r '.data.vcs.projectBranch // .data.branch // empty')"
+  branch="$(printf '%s' "$out" | jq -r '.data.vcsData.projectBranch // .data.vcs.projectBranch // .data.branch // empty')"
   if [ -n "$sha" ]; then body="$(jq -nc --arg s "$sha" --arg b "$branch" '{sha:$s} + (if $b == "" then {} else {branch:$b} end)')"
   elif [ -n "$branch" ]; then body="$(jq -nc --arg b "$branch" '{branch:$b}')"
   else rm -f "$lock"; die "Northflank: $id has no branch to build"; fi
@@ -273,13 +273,13 @@ northflank_tsv() { jq -r "$NORTHFLANK_JQ"'if . == null then "none\t\tnone" else 
 northflank_status() {
   local s="${1:-}" d="${2:-}" m
   northflank_valid "$s" && northflank_slug "$d" || die "Usage: status <project/service> <build id>"
-  m="$(northflank_call GET "/projects/$(northflank_proj "$s")/services/$(northflank_svc "$s")/builds/$d")" || die "Northflank: could not read build $d"
+  m="$(northflank_call GET "/projects/$(northflank_proj "$s")/services/$(northflank_svc "$s")/build/$d")" || die "Northflank: could not read build $d"
   printf '%s' "$m" | jq -e '.data | type == "object" and has("id") and has("status")' >/dev/null 2>&1 || die "Northflank answered without a build for $d"
   printf '%s\n' "$m" | jq -c '.data' | northflank_tsv
 }
 northflank_cli_status() {
   northflank_valid "${1:-}" && northflank_slug "${2:-}" || die "Usage: status <project/service> <build id>"
-  northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")/builds/$2" || die "Northflank: could not read build $2"
+  northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")/build/$2" || die "Northflank: could not read build $2"
 }
 
 northflank_latest() {
@@ -290,7 +290,7 @@ northflank_latest() {
 }
 northflank_cli_latest() {
   northflank_valid "${1:-}" || die "Northflank: \"${1:-}\" is not a service id (project/service)"
-  northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")/builds?per_page=1" || die "Northflank: could not read the builds of $1"
+  northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")/build?per_page=1" || die "Northflank: could not read the builds of $1"
 }
 
 # northflank_history <project/service> [n]: the last n builds as a table for `deploys history`.
@@ -300,7 +300,7 @@ northflank_history() {
   [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
   [ "$n" -le 100 ] || n=100
   northflank_valid "${1:-}" || die "Northflank: \"${1:-}\" is not a service id (project/service)"
-  out="$(northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")/builds?per_page=$n")" || die "Northflank: could not read the builds of $1"
+  out="$(northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")/build?per_page=$n")" || die "Northflank: could not read the builds of $1"
   printf '%s' "$out" | jq -e '(.data.builds | type) == "array"' >/dev/null 2>&1 || die "Northflank answered without a build list for $1"
   printf '%s' "$out" | jq -r "$NORTHFLANK_JQ"'.data.builds[] | [(.createdAt | t | if . then strftime("%Y-%m-%d %H:%M") else null end), (.status // "?"),
       ((.sha // "") | tostring | .[0:7]), ((.createdAt | t) as $x | (.buildConcludedAt | at) as $y | if $x and $y then "\($y - $x)s" else "" end),

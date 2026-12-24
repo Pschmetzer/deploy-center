@@ -1,13 +1,13 @@
 #!/bin/bash
 # deploys-notes.sh — the ⌃↵ action of the Alfred filter on a waiting project: "notes <platform>:<name>" (or "notes <name>")
 # → its release notes (`deploys notes`: what is merged but not live, as Markdown) on stdout, for Alfred's
-# "Copy to Clipboard". Read-only. Only a project name passes (letters, digits, . _ : -); anything else is refused.
+# "Copy to Clipboard". Read-only. Only a project name passes (letters, digits, . _ : -, one / for project/service); anything else is refused.
 #
 # Env: DEPLOYS  the CLI (default: the app bundle, then deploys on PATH)
 set -uo pipefail
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 arg="${1:-}"; ref="${arg#notes }"
-[[ "$arg" == "notes "* && "$ref" =~ ^[A-Za-z0-9._:-]+$ ]] || { echo "Not a project: $arg" >&2; exit 1; }
+[[ "$arg" == "notes "* && "$ref" =~ ^[A-Za-z0-9._:-]+(/[A-Za-z0-9._-]+)?$ && "$ref" != *..* ]] || { echo "Not a project: $arg" >&2; exit 1; }
 # shellcheck source=find-cli.sh
 . "$(dirname "$0")/find-cli.sh"
 bin="$(alfred_cli)"; [ -n "$bin" ] || bin="deploys"
