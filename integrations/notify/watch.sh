@@ -18,7 +18,7 @@
 #      {"to": "DEPLOYS_NOTIFY_URL"}],
 #    "quiet": {"from": "22:00", "to": "07:00", "except": ["failed"]}}
 # Every route that matches gets the message. projects: names, `*` matches any text (default: all). events: live,
-# failed, rolledback, failed-twice, slower, waiting, approval, escalated (default: all). A route may have its own "quiet" (null: never quiet).
+# failed, rolledback, failed-twice, slower, waiting, approval, escalated, forced (default: all). A route may have its own "quiet" (null: never quiet).
 # Quiet hours: what is not in "except" waits and comes as one message after the quiet hours. The clock is
 # DEPLOYS_NOTIFY_TZ, else DEPLOYS_TZ, else UTC.
 # A burst: DEPLOYS_NOTIFY_BURST (default 3) or more messages for one target in one run become one list.
@@ -68,7 +68,7 @@ lang="${DEPLOYS_LANG:-en}"; case "$lang" in en|de) ;; *) echo "DEPLOYS_LANG must
 if [ -n "$routes_file" ]; then
   [ -f "$routes_file" ] || { echo "Routes file not found: $routes_file" >&2; exit 1; }
   routes="$(jq -c '
-    def kind: . == "live" or . == "failed" or . == "rolledback" or . == "failed-twice" or . == "slower" or . == "waiting" or . == "approval" or . == "escalated";
+    def kind: . == "live" or . == "failed" or . == "rolledback" or . == "failed-twice" or . == "slower" or . == "waiting" or . == "approval" or . == "escalated" or . == "forced";
     def hhmm: type == "string" and test("^([01][0-9]|2[0-3]):[0-5][0-9]$");
     def quietok: . == null or (type == "object" and (.from | hhmm) and (.to | hhmm)
       and ((.except // []) | type == "array" and all(.[]; kind)));
@@ -79,7 +79,7 @@ if [ -n "$routes_file" ]; then
     | .routes | to_entries | map(.key as $i | .value
       | if type != "object" or ((.to // "") | test("^[A-Z][A-Z0-9_]{0,63}$") | not) then error("route \($i + 1): \"to\" must name an environment variable, like OPS_CHAT_URL")
         elif ((.projects // []) | type != "array" or any(.[]; type != "string" or (test("^[A-Za-z0-9._:*-]{1,100}$") | not))) then error("route \($i + 1): \"projects\" must be a list of names (* for any text)")
-        elif ((.events // []) | type != "array" or any(.[]; kind | not)) then error("route \($i + 1): \"events\" may hold live, failed, rolledback, failed-twice, slower, waiting, approval, escalated")
+        elif ((.events // []) | type != "array" or any(.[]; kind | not)) then error("route \($i + 1): \"events\" may hold live, failed, rolledback, failed-twice, slower, waiting, approval, escalated, forced")
         elif (.format != null and ((.format | type) != "string" or (.format | test("^[a-z]{1,20}$") | not))) then error("route \($i + 1): \"format\" must be a format name like slack")
         elif (has("quiet") and (.quiet | quietok | not)) then error("route \($i + 1): \"quiet\" needs \"from\" and \"to\" as HH:MM")
         else {id:({to, format:(.format // ""), projects:(.projects // []), events:(.events // [])} | tojson), n:($i + 1), to, format:(.format // ""), projects:(.projects // []), events:(.events // []),
@@ -132,7 +132,13 @@ while [ -s "$journal" ] && [ "$take" -lt 96000 ] && [ "$(wc -l < "$journal" | tr
 done
 [ ! -s "$journal" ] || lines="$(tail -n "$take" "$journal" | jq -cRs '[split("\n")[] | select(length > 0) | . as $raw
   | (try fromjson catch null) | select(type == "object" and (.at | type) == "string")
-  | {raw:$raw, at, t:(.at | try fromdateiso8601 catch null)} + . | select(.t != null)] | to_entries | map(.value + {i:.key})')"
+  | {raw:$raw, at, t:(.at | try fromdateiso8601 catch null)} + . | select(.t != null)
+  # A deploy forced past a gate (--force "why"). The app writes "forced" instead of "live" once it is live, and says so
+  # inside the detail of a failed one (app/Store.swift); a "forced" line of the CLI only says it was started.
+  | (.detail // "" | tostring) as $d
+  | if .result == "forced" and ($d | test("^(Deployed inside the deploy window|Im Deploy-Fenster deployt): ")) then . + {result:"live", forced:true}
+    elif .result == "failed" and ($d | test("(Forced inside the deploy window|Im Deploy-Fenster erzwungen) \\(")) then . + {forced:true}
+    else .forced = (.result == "forced") end] | to_entries | map(.value + {i:.key})')"
 
 if [ "$(jq -r 'has("lastAt")' <<<"$old")" != true ]; then
   [ "$dry" = 1 ] || { jq -c '{lastAt:(map(.t) | max // 0), seen:((map(.t) | max // 0) as $m | map(select(.t > $m - 600) | .raw)), held:[]}' <<<"$lines" > "$state.$$" \
@@ -153,19 +159,22 @@ found="$(jq -c --argjson old "$old" --argjson now "$now" '
   | ([$last] + ($new | map(.t)) | max) as $mark
   | {lastAt:$mark,
      # What is older than a day (the Mac slept) is not posted any more; it is counted and said.
-     expired:([$new[] | select(.t < $now - 86400 and (.result == "live" or .result == "failed" or .result == "rollback" or .result == "rolledback") and .platform != "cli")] | length),
+     expired:([$new[] | select(.t < $now - 86400 and (.result == "live" or .result == "failed" or .result == "rollback" or .result == "rolledback" or .result == "forced") and .platform != "cli")] | length),
      seen:([$all[] | select(.t > $mark - 600) | .raw] | unique),
      events:[$new[] | select(.t >= $now - 86400)
       # A production deploy refused for missing approvals (lib/team.sh writes it as skipped, with what it needs):
       # event approval, with the pull request to approve as its link (", from g of N groups" with approvalsFromGroups).
       | (if .result == "skipped" then ((.detail // "") | tostring
           | capture("^Waiting for approval: (?<h>[0-9]+) of (?<n>[0-9]+)(, from [0-9]+ of [0-9]+ groups)? for (?<c>[0-9a-f]{7,40})( \\((?<u>[^ ()]*)\\))?$")?) else null end) as $ap
-      | (if $ap then "approval" else {live:"live", failed:"failed", rollback:"rolledback", rolledback:"rolledback"}[.result // ""] end) as $s
+      | (if $ap then "approval" else {live:"live", failed:"failed", rollback:"rolledback", rolledback:"rolledback", forced:"forced"}[.result // ""] end) as $s
       # "cli" lines are chores of the CLI (disk, clean), not deploys.
       | select($s != null and (.name | type) == "string" and .platform != "cli")
       | select(.name | test("^[A-Za-z0-9._:-]{1,100}$"))
       | . as $line
-      | {project:.name, status:$s, t:.t, alerts:[]}
+      | {project:.name, status:$s, t:.t, alerts:(if .forced then ["forced"] else [] end)}
+        # Why it was forced, with the gate it passed, as the journal has it: keys and logins in a URL are masked again.
+        + (if .forced then {forcedReason:(.detail // "" | tostring | gsub("[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]+"; " ")
+             | gsub("://[^/@ ]*@"; "://[masked]@") | gsub("[A-Za-z0-9_-]{24,}"; "[masked]") | .[0:240])} else {} end)
         + (if (.platform | type) == "string" then {platform:(.platform | plat)} else {} end)
         + (if (.seconds | type) == "number" and .seconds > 0 then {duration:(.seconds | floor)} else {} end)
         + (if (.sha | type) == "string" and (.sha | test("^[0-9a-fA-F]{4,40}$")) then {commit:.sha} else {} end)
@@ -181,7 +190,7 @@ found="$(jq -c --argjson old "$old" --argjson now "$now" '
           ([$all[] | select(.name == $line.name and ((.platform // "") | tostring | plat) == (($line.platform // "") | tostring | plat)
               and .i <= $line.i and (.result == "live" or .result == "failed"))] | map(.result) | reverse
            | (map(. == "failed") | index(false) // length)) as $n
-          | if $n >= 2 then . + {failedInARow:$n, alerts:["failed-twice"]} else . end end]}' <<<"$lines")"
+          | if $n >= 2 then .failedInARow = $n | .alerts += ["failed-twice"] else . end end]}' <<<"$lines")"
 
 expired="$(jq -r '.expired // 0' <<<"$found")"
 [ "$expired" = 0 ] || echo "$expired event(s) older than 24 h were not posted." >&2
@@ -321,8 +330,8 @@ title() {  # title <event json>: the one line of a list
   jq -r --arg lang "$lang" "$WEBHOOK_SHIPPED_DEF"'
     def pad: tostring | if length < 2 then "0" + . else . end;
     def dur: floor as $s | if $s >= 60 then "\($s / 60 | floor) min \($s % 60 | pad) s" else "\($s) s" end;
-    (if $lang == "de" then {live:"ist live", failed:"fehlgeschlagen", rolledback:"zurückgerollt", waiting:"wartet seit", approval:"wartet auf Freigabe"}
-     else {live:"is live", failed:"failed", rolledback:"rolled back", waiting:"has waited for", approval:"waits for approval"} end) as $w
+    (if $lang == "de" then {live:"ist live", failed:"fehlgeschlagen", rolledback:"zurückgerollt", waiting:"wartet seit", approval:"wartet auf Freigabe", forced:"wurde erzwungen"}
+     else {live:"is live", failed:"failed", rolledback:"rolled back", waiting:"has waited for", approval:"waits for approval", forced:"was forced"} end) as $w
     | "\(.project) \($w[.status])" + (if .status == "waiting" then " \(.waitingHours) h" + (if .pendingCommits then
         (if $lang == "de" then " (\(.pendingCommits) Commits)" else " (\(.pendingCommits) commits)" end) else "" end) else "" end) + (if .duration then " (\(.duration | dur))" else "" end)
       + (if .approvalsNeeded then " (\(.approvalsHave) / \(.approvalsNeeded))" else "" end)
@@ -330,6 +339,7 @@ title() {  # title <event json>: the one line of a list
       + (if .failedInARow then (if $lang == "de" then " – \(.failedInARow) Mal in Folge" else " – \(.failedInARow) times in a row" end) else "" end)
       + (if .failingMinutes then (if $lang == "de" then " – seit \(.failingMinutes) min nicht behoben" else " – still failing after \(.failingMinutes) min" end) else "" end)
       + (if .usualDuration then (if $lang == "de" then " – langsamer, sonst \(.usualDuration | dur)" else " – slower, usually \(.usualDuration | dur)" end) else "" end)
+      + (if .forcedReason then (if $lang == "de" then " – erzwungen: " else " – forced: " end) + .forcedReason else "" end)
       + (shipped($lang) | map("\n    " + .) | join(""))' <<<"$1"
 }
 

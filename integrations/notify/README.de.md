@@ -39,7 +39,7 @@ Ein `live`-Ereignis kann `prs` tragen (`[{"n": 12, "title": "New cart"}]`): Jede
 höchstens 10, dann „+N weitere“; mit `"prsPartial": true` steht dabei, dass die Liste unvollständig ist. `watch.sh`
 nimmt sie aus dem Journal.
 
-`status` ist `live`, `failed`, `building` oder `rolledback`; `duration` ist in Sekunden („2 min 05 s“); `url` (nur https) oder
+`status` ist `live`, `failed`, `building`, `rolledback` oder `forced`; `duration` ist in Sekunden („2 min 05 s“); `url` (nur https) oder
 `--link` wird zum Knopf. Eine Nachricht zu `live` oder `failed` trägt einen Hinweis zum Rollback: die Befehle, die man zuerst
 ansieht (`deploys history web`, dann `deploys rollback web --yes`), und die Zeile „This message rolls nothing back.“ Das Schicken
 rollt nichts zurück und deployt nichts. Ein fehlgeschlagenes Ereignis setzt die Priorität bei ntfy auf hoch. Ein ungültiges
@@ -109,6 +109,13 @@ Standardmäßig aus. Lässt sich `deploys changed` nicht lesen, sagt es das und 
 Projekts 30 Minuten später immer noch dieser Fehlschlag ist, mit „Nicht behoben seit 31 min“ und dem Hinweis `escalated`:
 eine Route mit `"events": ["escalated"]` schickt nur diese, etwa an die Person in Bereitschaft. Einmal je Fehlschlag;
 standardmäßig aus.
+
+**Erzwungene Deploys.** Ein Deploy, der mit `--force "warum"` (in der App: der Dialog für den Grund) an einem
+geschlossenen Fenster oder einem Budget vorbeigegangen ist, wird geschickt mit dem, der ihn gestartet hat, und dem Fakt
+„Erzwungen: …“, also Regel und Grund, wie sie im Journal stehen, Schlüssel maskiert. Standardmäßig an. Ein erzwungener
+Deploy, den die App bis live oder fehlgeschlagen verfolgt hat, ist diese Nachricht (`live` oder `failed`) mit dem Hinweis
+`forced`; von einem im Terminal gestarteten ist nur der Start bekannt (Status `forced`). Eine Route mit
+`"events": ["forced"]` schickt nur diese.
 
 **Zuständige.** Ein Projekt mit einem Eintrag in `owners.json` (`deploys owners set shop team-web`) trägt in jeder Nachricht die Angabe „Zuständig“, damit die richtige Person sieht, dass es ihres ist.
 

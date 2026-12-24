@@ -354,4 +354,30 @@ add '{"at":"2026-12-11T09:59:10Z","platform":"Vercel","name":"pr-a","result":"li
 w --now $t0 >/dev/null
 expect "now live: a burst names them under their line, not for a failure" "$(posts | cut -d' ' -f2- | jq -r .text)" $'Deploy Center: 3 deploys\n- pr-a is live\n    #7 New cart\n- pr-b is live\n- pr-c failed'
 
+# A deploy forced past a gate: said with who and why. The app writes "forced" for the live deploy itself.
+export DEPLOYS_CONFIG="$tmp/cfg-force"; j="$tmp/j-force.jsonl"; : > "$j"; : > "$tmp/posts"
+add '{"at":"2026-12-11T09:00:00Z","platform":"Vercel","name":"f-web","result":"failed"}'
+w --now $t0 >/dev/null
+add '{"at":"2026-12-11T09:59:00Z","platform":"Vercel","name":"f-web","result":"forced","seconds":40,"by":"dev-one","detail":"Deployed inside the deploy window: hotfix key FAKE-TOKEN-aaaaaaaaaaaaaaaaaaaaaaaa","prs":[{"n":3,"title":"Fix pay"}]}'
+DEPLOYS_NOTIFY_ESCALATE_AFTER=1 w --now $t0 >/dev/null
+fp="$(posts | cut -d' ' -f2- | jq -r '[.blocks[0].text.text] + [.blocks[1].fields[] | .text | gsub("\n"; " ")] + [.blocks[2].text.text // ""] | join("|")')"
+expect "forced: one message (the live deploy ends the failure, nothing is escalated)" "$(posts | wc -l | tr -d ' ')" 1
+contains "forced: it is live" "$fp" 'f-web is Live'
+contains "forced: who" "$fp" '*Started by* dev-one'
+contains "forced: why, keys masked" "$fp" '*Forced* Deployed inside the deploy window: hotfix key [masked]'
+contains "forced: and what went live" "$fp" '#3 Fix pay'
+: > "$tmp/posts"
+printf '%s' '{"routes":[{"to":"LEAD_URL","events":["forced"]}],"quiet":{"from":"00:00","to":"23:59","except":["forced"]}}' > "$tmp/r-force.json"
+add '{"at":"2026-12-11T09:59:30Z","platform":"Vercel","name":"f-api","result":"forced","by":"dev-two","detail":"Deployed in the window \"Friday\": incident"}' \
+    '{"at":"2026-12-11T09:59:31Z","platform":"Vercel","name":"f-shop","result":"failed","detail":"Forced inside the deploy window (incident): build broke"}' \
+    '{"at":"2026-12-11T09:59:32Z","platform":"Vercel","name":"f-doc","result":"live"}'
+LEAD_URL=https://lead.example.test/h w --now $t0 --routes "$tmp/r-force.json" >/dev/null
+expect "forced: a route of its own gets the start of the CLI and the failed one, through quiet hours" "$(posts | wc -l | tr -d ' ')" 2
+contains "forced: the start of the CLI says the rule and the reason, not that it is live" "$(posts | grep f-api | cut -d' ' -f2- | jq -r '.blocks[0].text.text + "|" + (.blocks[1].fields[-1].text | gsub("\n"; " "))')" 'f-api: deploy forced|*Forced* Deployed in the window "Friday": incident'
+contains "forced: a failed one stays failed" "$(posts | grep f-shop | cut -d' ' -f2- | jq -r '.blocks[0].text.text')" 'f-shop is Failed'
+: > "$tmp/posts"
+add '{"at":"2026-12-11T09:59:40Z","platform":"Vercel","name":"f-a","result":"forced","detail":"Deployed in the window \"Friday\": x"}' '{"at":"2026-12-11T09:59:41Z","platform":"Vercel","name":"f-b","result":"live"}' '{"at":"2026-12-11T09:59:42Z","platform":"Vercel","name":"f-c","result":"live"}'
+expect "forced: in a list too" "$(w --now $t0 >/dev/null; posts | cut -d' ' -f2- | jq -r .text | sed -n 2p)" '- f-a was forced – forced: Deployed in the window "Friday": x'
+expect "forced: the app still writes the two texts watch.sh knows" "$(grep -c -e 'L("Deployed inside the deploy window: ", "Im Deploy-Fenster deployt: ")' -e 'L("Forced inside the deploy window (\\($0)): ", "Im Deploy-Fenster erzwungen (\\($0)): ")' ../app/Store.swift)" 2
+
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

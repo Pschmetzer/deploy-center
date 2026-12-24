@@ -272,7 +272,8 @@ mail_send() {
 #    "commit":"abc1234", "by":"dev-one", "url":"https://…"}   (project and status are required; duration in
 #    seconds; "by" is who started it: a login or a name; optional "failedInARow" (a count) and "usualDuration"
 #    (seconds) add the facts "In a row" and "Usually ... slower"; "failingMinutes" (an escalation of watch.sh) adds
-#    "Still failing after"; "owner" (from owners.json) adds "Owner")
+#    "Still failing after"; "owner" (from owners.json) adds "Owner"; "forcedReason" (watch.sh) adds "Forced": why a
+#    gate was passed. Status "forced": only known to have been started that way, no result yet)
 #    Status "approval" (a deploy refused until someone approves it) takes "approvalsHave" and "approvalsNeeded"
 #    (the fact "Approvals: 0 of 1"); its url is the pull request to approve.
 #    A live event may carry "prs" ([{"n":12, "title":"…"}], listed under "Now live": 10 at most, then "+N more"),
@@ -299,19 +300,20 @@ webhook_event_body() {
     def pad: tostring | if length < 2 then "0" + . else . end;
     def dur: floor as $s | if $s >= 3600 then "\($s / 3600 | floor) h \(($s % 3600) / 60 | floor | pad)"
       elif $s >= 60 then "\($s / 60 | floor) min \($s % 60 | pad) s" else "\($s) s" end;
-    (if $lang == "de" then {live:"Live", failed:"Fehlgeschlagen", building:"Baut", rolledback:"Zurückgerollt", waiting:"Wartet", approval:"Freigabe gesucht",
+    (if $lang == "de" then {live:"Live", failed:"Fehlgeschlagen", building:"Baut", rolledback:"Zurückgerollt", waiting:"Wartet", approval:"Freigabe gesucht", forced:"Erzwungen", forcedtitle:"Deploy erzwungen",
         waits:"wartet", waitfor:"Wartet seit", awaits:"wartet auf Freigabe", approvals:"Freigaben", approvalsv:"%s von %s", hours:"%s h", commits:"Commits",
         project:"Projekt", status:"Status", duration:"Dauer", commit:"Commit", platform:"Plattform", by:"Gestartet von",
         nowlive:"Jetzt live", row:"In Folge", rowv:"%s Fehlschläge", usual:"Sonst", slower:"langsamer", still:"Nicht behoben seit", stillv:"%s min", owner:"Zuständig",
         is:"ist", hint:"Rollback nur nach Prüfung: deploys history %s, dann deploys rollback %s --yes. Diese Nachricht rollt nichts zurück."}
-     else {live:"Live", failed:"Failed", building:"Building", rolledback:"Rolled back", waiting:"Waiting", approval:"Approval wanted",
+     else {live:"Live", failed:"Failed", building:"Building", rolledback:"Rolled back", waiting:"Waiting", approval:"Approval wanted", forced:"Forced", forcedtitle:"deploy forced",
         waits:"is waiting", waitfor:"Waiting for", awaits:"waits for approval", approvals:"Approvals", approvalsv:"%s of %s", hours:"%s h", commits:"Commits",
         project:"Project", status:"Status", duration:"Duration", commit:"Commit", platform:"Platform", by:"Started by",
         nowlive:"Now live", row:"In a row", rowv:"%s failures", usual:"Usually", slower:"slower", still:"Still failing after", stillv:"%s min", owner:"Owner",
         is:"is", hint:"Roll back only after checking: deploys history %s, then deploys rollback %s --yes. This message rolls nothing back."} end) as $t
     | if type != "object" then error("the event must be a JSON object") else . end
     | if (.project | type) != "string" or (.project | test("^[A-Za-z0-9._:-]{1,100}$") | not) then error("event.project must be a project name") else . end
-    | if ([.status] | inside(["live", "failed", "building", "rolledback", "waiting", "approval"]) | not) then error("event.status must be live, failed, building, rolledback, waiting or approval") else . end
+    | if ([.status] | inside(["live", "failed", "building", "rolledback", "waiting", "approval", "forced"]) | not) then error("event.status must be live, failed, building, rolledback, waiting, approval or forced") else . end
+    | if .forcedReason != null and (.forcedReason | type) != "string" then error("event.forcedReason must be text") else . end
     | if .duration != null and ((.duration | type) != "number" or .duration < 0) then error("event.duration must be seconds (a number)") else . end
     | if .commit != null and ((.commit | type) != "string" or (.commit | test("^[0-9a-fA-F]{4,40}$") | not)) then error("event.commit must be a commit id") else . end
     | if .platform != null and ((.platform | type) != "string" or (.platform | test("^[a-z0-9]{1,30}$") | not)) then error("event.platform must be a platform id like vercel") else . end
@@ -328,14 +330,15 @@ webhook_event_body() {
     | (if $link == null or $link == "" then ""
        elif ($link | test("^https://[^ \"\\\\<>]+$")) or ($link | test("^http://(localhost|127\\.0\\.0\\.1)([:/][^ \"\\\\<>]*)?$")) then $link
        else error("event.url must be an https:// address") end) as $url
-    | {shipped: shipped($lang), shippedTitle: $t.nowlive, project, status, title: (if .status == "waiting" then "\(.project) \($t.waits)" elif .status == "approval" then "\(.project) \($t.awaits)" else "\(.project) \($t.is) \($t[.status])" end),
-       color: ({live: 3066993, failed: 15158332, building: 15844367, rolledback: 9807270, waiting: 3447003, approval: 10181046}[.status]),
+    | {shipped: shipped($lang), shippedTitle: $t.nowlive, project, status, title: (if .status == "forced" then "\(.project): \($t.forcedtitle)" elif .status == "waiting" then "\(.project) \($t.waits)" elif .status == "approval" then "\(.project) \($t.awaits)" else "\(.project) \($t.is) \($t[.status])" end),
+       color: ({live: 3066993, failed: 15158332, building: 15844367, rolledback: 9807270, waiting: 3447003, approval: 10181046, forced: 15105570}[.status]),
        fields: ([[$t.project, .project], [$t.status, $t[.status]]]
          + (if .platform then [[$t.platform, .platform]] else [] end)
          + (if .duration != null then [[$t.duration, (.duration | dur)]] else [] end)
          + (if .commit then [[$t.commit, .commit[0:7]]] else [] end)
          + (if .by then [[$t.by, .by]] else [] end)
          + (if .owner then [[$t.owner, .owner]] else [] end)
+         + (if .forcedReason then [[$t.forced, (.forcedReason | gsub("[\u0000-\u001f\u007f]+"; " ") | .[0:240])]] else [] end)
          + (if .waitingHours != null then (.waitingHours | floor | tostring) as $h | [[$t.waitfor, ($t.hours | sub("%s"; $h))]] else [] end)
          + (if .approvalsNeeded != null then ((.approvalsHave // 0) | floor | tostring) as $h | (.approvalsNeeded | floor | tostring) as $n
              | [[$t.approvals, ($t.approvalsv | sub("%s"; $h) | sub("%s"; $n))]] else [] end)
@@ -362,7 +365,7 @@ webhook_event_body() {
     discord) WEBHOOK_TYPE="application/json"
              # A field value takes 1024 characters; [ ] would make a link of a pull request title.
              WEBHOOK_BODY="$(jq -c '{allowed_mentions:{parse:[]}, embeds:[{title:.title, color:.color,
-               fields: ((.fields | map({name:.[0], value:.[1], inline:true}))
+               fields: ((.fields | map({name:.[0], value:(.[1] | gsub("\\["; "(") | gsub("\\]"; ")")), inline:true}))
                  + (if .shipped != [] then [{name:.shippedTitle, value:(.shipped | join("\n") | gsub("\\["; "(") | gsub("\\]"; ")") | .[0:1024]), inline:false}] else [] end))}
                + (if .hint != "" then {footer:{text:.hint}} else {} end)
                + (if .url != "" then {url:.url} else {} end)]}' <<<"$norm")" ;;
@@ -370,8 +373,8 @@ webhook_event_body() {
              WEBHOOK_BODY="$(jq -c --arg l "$label" '{type:"message", attachments:[{contentType:"application/vnd.microsoft.card.adaptive", contentUrl:null, content:({
                "$schema":"http://adaptivecards.io/schemas/adaptive-card.json", type:"AdaptiveCard", version:"1.4",
                body: ([{type:"TextBlock", text:.title, weight:"Bolder", size:"Medium", wrap:true,
-                         color:({live:"Good", failed:"Attention", building:"Warning", rolledback:"Default", waiting:"Accent", approval:"Accent"}[.status])},
-                       {type:"FactSet", facts:(.fields | map({title:.[0], value:.[1]}))}]
+                         color:({live:"Good", failed:"Attention", building:"Warning", rolledback:"Default", waiting:"Accent", approval:"Accent", forced:"Warning"}[.status])},
+                       {type:"FactSet", facts:(.fields | map({title:.[0], value:(.[1] | gsub("\\["; "(") | gsub("\\]"; ")"))}))}]
                       + (if .shipped != [] then [{type:"TextBlock", text:.shippedTitle, weight:"Bolder", wrap:true}]
                           + (.shipped | map({type:"TextBlock", text:(gsub("\\["; "(") | gsub("\\]"; ")")), spacing:"None", wrap:true})) else [] end)
                       + (if .hint != "" then [{type:"TextBlock", text:.hint, isSubtle:true, wrap:true, size:"Small"}] else [] end))}
