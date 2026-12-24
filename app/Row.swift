@@ -98,6 +98,11 @@ struct Row: View {
 
     var body: some View { forVoiceOver(layout) }
 
+    /// The row's texts: under each other, or in the compact view side by side, one line per project.
+    private var lines: AnyLayout {
+        compact ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
+    }
+
     private var layout: some View {
         HStack(spacing: 12) {
             Button(action: toggle) {
@@ -123,7 +128,7 @@ struct Row: View {
             }
 
             // "3 minutes ago" is kept fresh by one timer around the whole list, not one per row.
-            VStack(alignment: .leading, spacing: 3) {
+            lines {
                 HStack(spacing: 6) {
                     if pinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.secondary).accessibilityHidden(true) }  // "pinned" is in `spoken`
                     if let c = colorTag { Circle().fill(Self.tagColor(c)).frame(width: 8, height: 8).accessibilityHidden(true) }
@@ -160,7 +165,7 @@ struct Row: View {
                    Self.matches(item.detail, search) {
                     Text(highlighted(item.detail)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
-                if let note { Label(note, systemImage: "note.text").font(.caption.italic()).foregroundStyle(.secondary).lineLimit(2).help(note) }
+                if let note { Label(note, systemImage: "note.text").font(.caption.italic()).foregroundStyle(.secondary).lineLimit(compact ? 1 : 2).help(note) }
                 // One figure per row; the rest is in the tooltip and for VoiceOver.
                 HStack(spacing: 6) {
                     keyFigure
