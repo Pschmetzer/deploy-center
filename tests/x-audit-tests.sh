@@ -9,6 +9,7 @@ fails=0
 ok()   { echo "ok   $1"; }
 fail() { echo "FAIL $1: $2"; fails=$((fails+1)); }
 expect() { [ "$2" = "$3" ] && ok "$1" || fail "$1" "expected [$3], got [$2]"; }
+has() { case "$2" in *"$3"*) ok "$1" ;; *) fail "$1" "no [$3] in [$2]" ;; esac; }
 
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 export HOME="$tmp/home" NO_COLOR=1 DEPLOYS_TESTING=1 TZ=UTC DEPLOYS_NOTIFY=0 DEPLOYS_NO_GITHUB=1
@@ -19,6 +20,7 @@ mac() {
   ( export DEPLOYS_LIB=1 DEPLOYS_CONFIG="$tmp/$1" DEPLOYS_JOURNAL="$tmp/$1/journal.jsonl"; mkdir -p "$tmp/$1"
     . ./deploys; set +e; json=1
     team_effective() { echo '{"projects":{"shop":{"approvals":{"value":1}}}}'; }
+    audit_host_history() { cat "$tmp/host.json" 2>/dev/null || echo '[]'; }
     eval "$2" )
 }
 
@@ -45,5 +47,36 @@ expect "compliance: the imported deploy has its approval" "$(jq -r '.controls[] 
 mac kim "x_audit_main import '$tmp/kim.jsonl'" >/dev/null
 expect "your own export imported back counts once" "$(mac kim 'x_audit_main list --days 2' | jq length)" 2
 expect "and once in the approvals" "$(mac kim 'x_audit_main approvals' | jq .approvals)" 1
+
+# gaps asks the host too: a deploy in its dashboard or from another Mac is in no journal here
+now="$(date +%s)"
+hrow() {  # hrow <seconds ago> <sha> <target> <state> [trigger]
+  jq -nc --argjson at "$((now - $1))" --arg c "$2" --arg t "$3" --arg s "$4" --arg tr "${5:-}" \
+    '{when:"x", at:$at, target:$t, commit:$c, state:$s, by:"lee", platform:"vercel"} + (if $tr == "" then {} else {trigger:$tr} end)'
+}
+{ hrow 20 abc1234 production READY     # kim's approved deploy, in the journal too
+  hrow 7200 bbbbbbb production READY   # only the host knows it
+  hrow 7300 ccccccc preview READY
+  hrow 7400 ddddddd production ERROR
+  hrow 7500 eeeeeee production READY rollback; } | jq -s . > "$tmp/host.json"
+out="$(mac admin 'x_audit_main gaps --days 2')"; rc=$?
+expect "gaps: a deploy only the host knows is one, the journal's counts once" \
+  "$(jq -c '[.checked, .gaps, [.rows[] | .source, .by]]' <<<"$out")" '[2,1,["host","lee"]]'
+expect "and exit 1" "$rc" 1
+mac admin 'journal_add vercel shop rollback "Rolled back"'
+expect "a rollback without a commit hides no host deploy" "$(mac admin 'x_audit_main gaps --days 2' | jq .gaps)" 1
+
+jq -n --argjson at "$((now - 7200))" '[range(100) | {at:$at, target:"preview", commit:"f", state:"READY"}]' > "$tmp/host.json"
+out="$(mac admin 'x_audit_main gaps --days 2')"; rc=$?
+expect "a full page that starts inside the period is said" "$(jq -r '.partial[0].project' <<<"$out")" shop
+expect "and is exit 3, not all clear" "$rc" 3
+has "in text too" "$(mac admin 'json=0; x_audit_main gaps --days 2')" "the host lists its last 100 deploys"
+
+out="$(mac admin 'audit_host_history() { return 1; }; x_audit_main gaps --days 2')"; rc=$?
+expect "a host that cannot be read is named" "$(jq -c .unread <<<"$out")" '["shop"]'
+expect "with exit 3" "$rc" 3
+expect "an empty answer is not an empty history" "$(mac admin 'audit_host_history() { :; }; x_audit_main gaps --days 2' | jq -c .unread)" '["shop"]'
+expect "compliance says it checked the journals only" \
+  "$(mac admin 'compliance_report 2' | jq -r '.controls[] | select(.id == "change.unapproved") | .detail | contains("audit gaps")')" true
 
 echo; [ "$fails" = 0 ] && echo "audit tests: all ok" || { echo "audit tests: $fails failed"; exit 1; }

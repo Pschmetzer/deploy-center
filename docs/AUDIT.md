@@ -72,10 +72,12 @@ runs).
 
 `deploys audit gaps` lists the production deploys of projects that need approvals (`"approvals"` in deploy-center.json)
 with no approval near them in the team journal: from 15 minutes before the deploy to 5 minutes after it, the same rule as
-`deploys compliance`. Such a deploy was started past Deploy Center: in the host dashboard, on another Mac, or from an
-iPhone whose log was not imported. A deploy with `--force` is listed apart, with its reason. Imported iPhone logs count
-like the journal. The command exits 1 when there is a gap (`--exit-zero` for a report only), so a scheduled job can hold
-on it. The app has the same rule (`ApprovalGaps`); its screen is still to come.
+`deploys compliance`. The deploys come from the journals (this Mac's and imported ones) and from the host of each such
+project, as `deploys history <project> 100` reads it, so one started in the host's dashboard or on another Mac counts
+too. A deploy with `--force` is listed apart, with its reason. The command ends with exit 1 when there is a gap, and with
+exit 3 when there is none but a host could not be read or its last 100 deploys do not reach back to the start of the
+period: it says which, and there only the journals were checked (`--exit-zero` for a report only). `deploys compliance`
+asks no host and checks the journals only. The app has the same approval rule (`ApprovalGaps`); its screen is still to come.
 
 ```bash
 deploys audit gaps --days 90

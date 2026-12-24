@@ -12,9 +12,11 @@
 #   deploys audit summary [--month YYYY-MM] [--json]   counts per action and source, refusals and --force deploys
 #   deploys audit gaps [--days 30 | --since <date>] [--until <date>] [--project <p>] [--json] [--exit-zero]
 #                                               production deploys of projects that need approvals (deploy-center.json
-#                                               "approvals") with no approval near them in the team journal: started in
-#                                               the host dashboard, on another Mac or from an iPhone. A --force is listed
-#                                               apart (deliberate, with its reason). Exit 1 when there is a gap.
+#                                               "approvals") with no approval near them in the team journal. The deploys
+#                                               come from the journals and from each host (its last 100), so those
+#                                               started in a dashboard or on another Mac count too. A --force is listed
+#                                               apart (deliberate, with its reason). Exit 1 when there is a gap, 3 when
+#                                               there is none but a host could not be read for the whole period.
 #   deploys audit approvals [--days 90] [--names] [--json|--csv]
 #                                               approvals from the team journal: per project how many and how long the
 #                                               wait was (from the first "Waiting for approval" of a commit in the journal
@@ -31,7 +33,7 @@
 # field that would start a formula; --ecs writes one JSON line per entry with Elastic Common Schema names, for a SIEM.
 # Imported logs live in <config>/audit (folder 0700, files 0600). Nothing is deployed and the journal is not changed.
 # Sourced by deploys; uses CONFIG_DIR, TEAM_JOURNAL, journal_file, journal_verify_main, af_mask, atomic_write, die,
-# die_usage, json, file_lock, file_unlock, team_effective.
+# die_usage, json, file_lock, file_unlock, team_effective, SELF (history).
 # x-command: audit | one view of who did what: this Mac's journal, the team journal and imported logs (iPhones, other Macs); verify, import, list (filters, CSV, ECS), summary | deploys audit verify <file> | import <file> | imports | list [--days 30] [--since <date>] [--by <login>] [--project <p>] [--action a,b] [--source <s>] [--json|--csv|--ecs] | summary [--month YYYY-MM] | gaps [--days 30] [--project <p>] [--exit-zero] | approvals [--days 90] [--names] [--csv] | retention [--days 365] [--prune --yes] | export --from <date> --to <date> [--project <p>] / --logs [--out <file>]
 
 audit_dir() { echo "$CONFIG_DIR/audit"; }
@@ -233,7 +235,8 @@ audit_masked() {
   m="${m%.}"; m="${m%$'\n'}"
   n="$(jq length "$tmp")"
   if [ "$n" = 0 ]; then echo '[]'
-  else jq -c --arg m "$m" '($m | split("\n")) as $d | if ($d | length) != length then error("masking changed the number of lines")
+  # One entry with no detail leaves "": split makes no line of that, so it is one empty line here.
+  else jq -c --arg m "$m" '(if $m == "" then [""] else $m | split("\n") end) as $d | if ($d | length) != length then error("masking changed the number of lines")
          else to_entries | map(.value + {detail: ($d[.key] | .[0:1000])}) end' "$tmp" \
          || { rm -f "$tmp"; die "The details could not be masked, so nothing is listed."; }
   fi
@@ -331,8 +334,24 @@ AUDIT_NEAR_JQ='def near($mt; $ms; $dt; $ds): $mt >= ($dt - 900) and $mt <= ($dt 
   and (($ms // "" | tostring | ascii_downcase) as $m | ($ds // "" | tostring | ascii_downcase) as $d
        | $m == "" or $d == "" or ($d | startswith($m)) or ($m | startswith($d)));'
 
+# What a host knows of a project's deploys (dashboard, other Macs and auto-deploy too). Its own call, for the tests.
+audit_host_history() { "$SELF" history "$1" 100 --json </dev/null; }
+
+# audit_host_entries <history JSON> <project>: the production deploys in it that did not fail, as audit entries. Pure.
+# Hosts name the target "target" (Vercel), "env" (Cloudflare, Coolify) or, on Netlify, the trigger's context.
+# Anything but one list (an empty answer) fails: that is "not read", never "no deploys".
+audit_host_entries() {
+  jq -cs --arg p "$2" 'if length != 1 or (.[0] | type) != "array" then error("no history") else .[0] end
+    | map(select(.at != null
+      and ((.target // .env // (if .platform == "netlify" then .trigger else null end) // "production") == "production")
+      and ((.state // "") | test("fail|error|cancel|skip|abort|reject"; "i") | not)
+      and ((.trigger // "") | IN("rollback", "config", "addon", "restart") | not))
+    | {t:.at, at:(.at | todate), source:"host", by:(.by // ""), project:$p, platform, sha:(.commit // ""), action:"deploy",
+       outcome:(.state // ""), detail:"", event:"", origin:"host"})' <<<"$1"
+}
+
 audit_gaps() {
-  local days=30 since="" until_="" project="" zero=0 from to r eff need out
+  local days=30 since="" until_="" project="" zero=0 from to r eff need out p raw h old host="" unread=() partial=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; days="$2"; shift ;;
@@ -350,11 +369,29 @@ audit_gaps() {
   [ -n "$eff" ] || eff='{}'
   need="$(jq -c '[(.projects // {}) | to_entries[] | select((.value.ignored.value // false) != true)
                   | {key, value:((.value.approvals.value // 0) | tonumber? // 0)} | select(.value >= 1)] | from_entries' <<<"$eff" 2>/dev/null)" && [ -n "$need" ] || die "The team rules could not be read (deploys team show), so no gaps are listed."
-  out="$(audit_entries | jq -c --argjson from "$from" --argjson to "$to" --arg p "$project" --argjson need "$need" "$AUDIT_NEAR_JQ"'
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    if raw="$(audit_host_history "$p" 2>/dev/null)" && h="$(audit_host_entries "$raw" "$p" 2>/dev/null)"; then
+      host="$host$h"$'\n'
+      # A full page whose oldest deploy is younger than the start of the period: what came before was not seen.
+      old="$(jq -r --argjson from "$from" 'select(length >= 100) | ([.[].at | numbers] | min) | select(. != null and . > $from) | todate[0:10]' <<<"$raw")" || old=""
+      [ -z "$old" ] || partial+=("$p"$'\t'"$old")
+    else unread+=("$p"); fi
+  done < <(jq -r --arg p "$project" 'keys[] | select($p == "" or . == $p)' <<<"$need")
+  out="$(audit_entries | jq -c --argjson from "$from" --argjson to "$to" --arg p "$project" --argjson need "$need" --slurpfile host <(printf '%s' "$host") "$AUDIT_NEAR_JQ"'
+    def ran: .action == "deploy" and ((.outcome | IN("preview", "failed", "cancelled", "skipped")) | not);
     [ .[] | select(.source == "team" and (.action == "approval" or .action == "force")) ] as $marks
-    | [ .[] | select(.t >= $from and .t <= $to and .source != "team" and .action == "deploy"
-                     and ((.outcome | IN("preview", "failed", "cancelled", "skipped")) | not)
-                     and $need[.project] != null and ($p == "" or .project == $p)) ] as $deploys
+    # A deploy a journal holds is the host deploy nearest to it (journals write when it started or when it was done).
+    # near() with the host time on both sides asks only for the same commit.
+    # A rollback takes a host deploy only when both name the commit: one without it must not hide the deploy it rolled back.
+    | (reduce (.[] | select(.source != "team" and (ran or (.action == "rollback" and (.sha // "") != "")))) as $j (($host | add) // []; . as $h
+         | ([ range(0; length) | . as $i | $h[$i] as $x
+              | select($x.project == $j.project and $j.t >= ($x.t - 900) and $j.t <= ($x.t + 7200)
+                       and near($x.t; $j.sha; $x.t; $x.sha)) | $i ] | min_by(($h[.].t - $j.t) | fabs)) as $i
+         | if $i == null then . else del(.[$i]) end)) as $elsewhere
+    | [ (.[] | select(.source != "team" and ran)), $elsewhere[]
+        | select(.t >= $from and .t <= $to and $need[.project] != null and ($p == "" or .project == $p)) ] | sort_by(.t)
+    | . as $deploys
     | [ $deploys[] | . as $d
         | [ $marks[] | select(.project == $d.project and near(.t; .sha; $d.t; $d.sha)) ] as $near
         | if any($near[]; .action == "approval") then empty
@@ -365,16 +402,23 @@ audit_gaps() {
     | {from:($from | todate), to:([$to, now | floor] | min | todate), projects:($need | keys), checked:($deploys | length),
        gaps:($rows | map(select(.kind == "gap")) | length), forced:($rows | map(select(.kind == "forced")) | length), rows:$rows}')" \
     || die "The audit entries could not be read, so no gaps are listed."
-  out="$(jq -c --argjson r "$(jq -c .rows <<<"$out" | audit_masked)" '.rows = $r' <<<"$out")"
+  out="$(jq -c --argjson r "$(jq -c .rows <<<"$out" | audit_masked)" \
+      --argjson u "$(printf '%s\n' ${unread[@]+"${unread[@]}"} | jq -Rnc '[inputs | select(. != "")]')" \
+      --argjson s "$(printf '%s\n' ${partial[@]+"${partial[@]}"} | jq -Rnc '[inputs | select(. != "") | split("\t") | {project:.[0], since:.[1]}]')" \
+      '.rows = $r | .unread = $u | .partial = $s' <<<"$out")"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"
   else jq -r '
       if (.projects | length) == 0 then "No project needs approvals (deploy-center.json \"approvals\"), so no deploy can be outside the rule."
       else "Production deploys of \(.projects | join(", ")) from \(.from[0:10]) to \(.to[0:10]): \(.checked) checked",
         (.rows[] | "  \(if .kind == "gap" then "NO APPROVAL" else "--force    " end)  \(.at)  \(.project)  \(.source)\(if .by != "" then "  by " + .by else "" end)\(if .kind == "forced" then "  (" + (.detail | .[0:100]) + ")" else "" end)"),
         "\(.gaps) without an approval, \(.forced) with --force (a reason in the team journal)."
-        + (if .gaps > 0 then " A deploy without one was started past Deploy Center: in the host dashboard, on another Mac or from an iPhone whose log is not imported." else "" end) end' <<<"$out"
+        + (if .gaps > 0 then " A deploy without one was started past Deploy Center: in the host dashboard, on another Mac or from an iPhone whose log is not imported." else "" end),
+        (.unread[] | "Could not read the host\u0027s deploys of \(.) (try: deploys history \(.)): only the journals were checked for it."),
+        (.partial[] | "\(.project): the host lists its last 100 deploys, back to \(.since): before that only the journals were checked.") end' <<<"$out"
   fi
-  [ "$zero" = 1 ] || [ "$(jq .gaps <<<"$out")" = 0 ] || exit 1
+  [ "$zero" = 1 ] && return 0
+  [ "$(jq .gaps <<<"$out")" = 0 ] || exit 1
+  [ "$(jq '.unread + .partial | length' <<<"$out")" = 0 ] || exit 3
 }
 
 # The wait of an approval: from the first refusal "Waiting for approval: … for <sha>" of that project and commit in this Mac's

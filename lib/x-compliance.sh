@@ -75,8 +75,8 @@ compliance_controls_from() {
         ( [ $j[] | select((.result == "live" or .result == "forced") and ((.name // "") as $n | $gnames | index($n)))
             | . as $d | select(any($tjp[]; (.kind == "approved" or .kind == "forced") and .project == $d.name and near(.at; .sha; $d.t; $d.sha)) | not) ] as $u |
           {id:"change.unapproved", title:"Production deploys with a recorded approval", status:(if ($gnames | length) == 0 then "info" elif ($u | length) == 0 then "ok" else "fail" end),
-           detail:(if ($gnames | length) == 0 then "No project needs approvals." elif ($u | length) == 0 then "Every production deploy of a project that needs approvals has an approval or a --force in the team journal."
-                   else "\($u | length) production deploy(s) of projects that need approvals have no approval and no --force near them in the team journal (started on another Mac, in the host dashboard, or from the iPhone app)." end),
+           detail:(if ($gnames | length) == 0 then "No project needs approvals." elif ($u | length) == 0 then "Every production deploy in the journals, of projects that need approvals, has an approval or a --force. Deploys only the host knows: deploys audit gaps."
+                   else "\($u | length) production deploy(s) of projects that need approvals have no approval and no --force near them in the team journal (started on another Mac, in the host dashboard, or from the iPhone app). Only the journals are checked here: deploys audit gaps also asks the hosts." end),
            items:($u | map("\(.at) \(.platform // "?") \(.name) \(.by // "")") | .[0:20])} )
       ]
     | map(. + {controls:({
