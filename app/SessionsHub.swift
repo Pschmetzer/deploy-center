@@ -22,7 +22,7 @@ struct HubSession: Identifiable, Equatable {
     var prs = 0
     var started: Double = 0
     var isCloud: Bool { cloudURL != nil }
-    var project: String { URL(fileURLWithPath: folder).lastPathComponent }
+    var project: String { folder.isEmpty ? "" : DesktopSessionsText.project(folder) }
 }
 
 /// What the form asks for; everything `claude` gets is built from it.
@@ -298,7 +298,8 @@ enum HubText {
         }
         do {
             _ = try await Tool.run(["control", "send", s.id, "--stdin"], stdin: text, timeout: 30)
-            note = L("Sent; the session reads it at its next step.", "Gesendet; die Sitzung liest es bei ihrem nächsten Schritt.")
+            note = s.status == .working ? L("Sent; the session reads it at its next step.", "Gesendet; die Sitzung liest es bei ihrem nächsten Schritt.")
+                                        : L("Queued. ", "Vorgemerkt. ") + SessionControlText.waitingNote
             return true
         } catch { note = error.localizedDescription; return false }
     }

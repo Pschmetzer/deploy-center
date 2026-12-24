@@ -28,14 +28,23 @@ struct SecurityTxtReport: Decodable, Equatable {
     /// The headline after a check. Pure.
     var summary: String {
         if sites.isEmpty { return L("No production address to check.", "Keine Produktionsadresse zum Prüfen.") }
+        // Status 0: no answer, so nothing is known about the file.
+        let n = sites.filter { $0.status == 0 }.count
+        let silent = n == 0 ? nil : n == 1 ? L("1 site not checked (no answer).", "1 Seite nicht geprüft (keine Antwort).")
+                                           : L("\(n) sites not checked (no answer).", "\(n) Seiten nicht geprüft (keine Antwort).")
+        if n == sites.count, let silent { return silent }
+        let head: String
         if problems > 0 {
-            return problems == 1 ? L("1 thing to fix in a security.txt.", "1 Sache in einer security.txt zu beheben.")
+            head = problems == 1 ? L("1 thing to fix in a security.txt.", "1 Sache in einer security.txt zu beheben.")
                                  : L("\(problems) things to fix in the security.txt files.", "\(problems) Sachen in den security.txt-Dateien zu beheben.")
+        } else {
+            switch missing {
+            case 0: head = silent == nil ? L("Every site has a valid security.txt.", "Jede Seite hat eine gültige security.txt.")
+                                         : L("Every checked site has a valid security.txt.", "Jede geprüfte Seite hat eine gültige security.txt.")
+            case 1: head = L("Valid where there is one; 1 site has none.", "Gültig, wo es eine gibt; 1 Seite hat keine.")
+            default: head = L("Valid where there is one; \(missing) sites have none.", "Gültig, wo es eine gibt; \(missing) Seiten haben keine.")
+            }
         }
-        switch missing {
-        case 0: return L("Every site has a valid security.txt.", "Jede Seite hat eine gültige security.txt.")
-        case 1: return L("Valid where there is one; 1 site has none.", "Gültig, wo es eine gibt; 1 Seite hat keine.")
-        default: return L("Valid where there is one; \(missing) sites have none.", "Gültig, wo es eine gibt; \(missing) Seiten haben keine.")
-        }
+        return silent.map { head + " " + $0 } ?? head
     }
 }

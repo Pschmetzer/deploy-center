@@ -2048,7 +2048,11 @@ final class Store: ObservableObject {
     }
     /// The same runs again: a preview stays a preview; commit, cache and reason are kept.
     func retry(_ jobs: [Job]) {
-        for j in jobs { deployOne(j.item, preview: j.preview, sha: j.sha, clearCache: j.clearCache, force: j.force) }
+        let live = jobs.filter { !$0.preview }.map(\.item)
+        Task {
+            guard await OwnerCheck.confirmLive(live.count, critical: live.contains(where: isCritical)) else { return }
+            for j in jobs { deployOne(j.item, preview: j.preview, sha: j.sha, clearCache: j.clearCache, force: j.force) }
+        }
     }
 
     func itemNow(_ i: Item) -> Item? { items[i.platform]?.first { $0.id == i.id } }

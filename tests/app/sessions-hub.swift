@@ -14,6 +14,12 @@ import Foundation
     expect("hub name falls back to the folder", l[0].name, "web")
     expect("hub only background sessions have a job", l.map { $0.job ?? "-" }.joined(separator: " "), "c1 b1 -")
     expect("hub search by project", HubText.sorted(l, search: "SHOP").map(\.id).joined(), "a")
+    let wt = HubText.local(Data(#"[{"sessionId":"w","cwd":"/x/shop/.claude/worktrees/calm-owl-1","status":"busy"}]"#.utf8), account: "work") ?? []
+    expect("hub: a worktree session belongs to its project", wt.map(\.project), ["shop"])
+    expect("hub search finds it by project", HubText.sorted(wt, search: "shop").map(\.id), ["w"])
+    let row = #"{"session":"w","cwd":"/x/shop/.claude/worktrees/calm-owl-1","pid":1,"state":"working","lastAt":1,"lastEvent":"Stop","lastTool":null,"bash":null,"alive":true,"calls":[],"idleS":1,"bashS":null,"pending":false,"reason":null,"stuck":false}"#
+    let live = (try? JSONDecoder().decode(ControlSession.self, from: Data(row.utf8))).map { [$0] } ?? []
+    expect("project hint: a worktree session counts for its repo", SessionLinks.here(live, repo: "acme/shop", name: "web").count, 1)
     expect("hub bad list", HubText.local(Data("error".utf8), account: "work") == nil, true)
 
     let snap = #"{"cloud":{"sessions":[{"id":"s1","title":"A","url":"https://claude.ai/code/s1","prs":[{"state":"OPEN"}]},{"id":"s2","url":"https://evil.example/s2"},{"id":"s3","url":"https://claude.ai/code/s3","gone":true}]}}"#

@@ -31,7 +31,8 @@ struct SiteCheckResult: Equatable, Identifiable {
 
     static func seo(_ r: SEOCheckReport?) -> SiteCheckResult {
         SiteCheckResult(id: "seo", title: L("Search engines", "Suchmaschinen"), summary: r?.summary ?? failedText("seo-check"),
-                        rows: (r?.sites ?? []).filter { $0.state == "hidden" }.map { Row(title: "\($0.platform):\($0.name)", detail: SEOCheckReport.reason($0), warn: true) },
+                        rows: (r?.sites ?? []).filter { $0.state == "hidden" || $0.state == "down" }
+                            .map { Row(title: "\($0.platform):\($0.name)", detail: $0.state == "down" ? SEOCheckReport.unchecked($0) : SEOCheckReport.reason($0), warn: true) },
                         failed: r == nil)
             .unchecked((r?.sites ?? []).filter { $0.state == "down" }.map { unread("\($0.platform):\($0.name)") }, found: (r?.hidden ?? 0) > 0)
     }
@@ -109,7 +110,8 @@ struct SiteCheckResult: Equatable, Identifiable {
 
     static func securityTxt(_ r: SecurityTxtReport?) -> SiteCheckResult {
         SiteCheckResult(id: "securitytxt", title: "security.txt", summary: r?.summary ?? failedText("security-txt"),
-                        rows: (r?.sites ?? []).filter { !$0.problems.isEmpty }.map { Row(title: $0.project, detail: $0.problems.joined(separator: "; "), warn: true) },
+                        rows: (r?.sites ?? []).filter { !$0.problems.isEmpty || $0.status == 0 }
+                            .map { Row(title: $0.project, detail: $0.status == 0 ? L("not checked: no answer", "nicht geprüft: keine Antwort") : $0.problems.joined(separator: "; "), warn: true) },
                         failed: r == nil)
             .unchecked((r?.sites ?? []).filter { $0.status == 0 }.map { unread($0.project) }, found: (r?.problems ?? 0) + (r?.missing ?? 0) > 0)
     }

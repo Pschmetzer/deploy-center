@@ -11,4 +11,9 @@ func suite_runtimes() {
     expect("runtimes: python", RuntimesReport.line(r!.projects[1]).hasPrefix("Python 3.12"), true)
     expect("runtimes: the keys differ per runtime", r!.projects[0].key, "vercel:shop:node")
     expect("runtimes: the headline", r!.summary, L("1 runtime is out of support or soon will be.", "1 Laufzeit wird nicht mehr oder bald nicht mehr unterstützt."))
+    let gap = RuntimesReport.parse(Data(#"{"warnDays":90,"projects":[],"problems":0,"noRepo":0,"unreadable":["acme/shop"]}"#.utf8))
+    expect("runtimes: an unreadable repo is said", gap?.summary ?? "", L("1 repo could not be read.", "1 Repo ließ sich nicht lesen."))
+    var some = r!
+    some.unreadable = ["acme/a", "acme/b"]
+    expect("runtimes: the headline names what is missing", some.summary.hasSuffix(L("2 repos could not be read.", "2 Repos ließen sich nicht lesen.")), true)
 }

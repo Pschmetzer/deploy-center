@@ -48,8 +48,14 @@ enum OwnerCheck {
         a.runModal()
     }
 
-    /// When several projects go live at once, it asks; one project alone does not.
-    nonisolated static func needed(projects: Int) -> Bool { projects > 1 }
+    /// When several projects go live at once, or one marked critical, it asks; one other project alone does not.
+    nonisolated static func needed(projects: Int, critical: Bool = false) -> Bool { projects > 1 || critical }
+
+    /// Before live deploys, however they were started: true when nothing needs asking, or the person confirmed.
+    @MainActor static func confirmLive(_ count: Int, critical: Bool) async -> Bool {
+        guard needed(projects: count, critical: critical) else { return true }
+        return await confirm(L("put \(plural(count, "project", "projects")) live", "\(plural(count, "Projekt", "Projekte")) live schalten"))
+    }
 }
 
 /// Keeps an alert's first button off until its condition holds (a typed name, a ticked box).

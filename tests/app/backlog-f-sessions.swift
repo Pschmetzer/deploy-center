@@ -7,6 +7,13 @@ import Foundation
     expect("f stop: working", SessionControlText.stopDone(controlSession(state: "working")),
            L("shop was asked to stop and report.", "shop soll anhalten und berichten."))
     expect("f stop: waiting says so", SessionControlText.stopDone(controlSession(state: "waiting")).contains(L("waiting for input", "wartet auf eine Eingabe")), true)
+    // A message or stop for a waiting session is queued, not delivered: say when it is read.
+    expect("f send: working", SessionControlText.sentDone(controlSession(state: "working")),
+           L("Message sent to shop; it arrives at the next step.", "Nachricht an shop gesendet; sie kommt beim nächsten Schritt an."))
+    expect("f send: waiting says so", SessionControlText.sentDone(controlSession(state: "waiting")),
+           L("Queued for shop. ", "Für shop vorgemerkt. ") + SessionControlText.waitingNote)
+    expect("f send: waiting badge", SessionControlText.pendingHelp(controlSession(state: "waiting")), SessionControlText.waitingNote)
+    expect("f stop question: waiting takes no step", SessionControlText.stopQuestion(controlSession(state: "waiting")).info.contains(L("takes no step", "keinen Schritt")), true)
     expect("f hint: jq", SessionControlText.failedHint("jq: command not found").contains("brew install jq"), true)
     expect("f hint: other", SessionControlText.failedHint("boom").contains("deploys doctor"), true)
     let q = SessionControlText.stopAllQuestion([controlSession("a", bash: "npm test", stuck: true), controlSession("b", stuck: true)])

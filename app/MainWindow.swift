@@ -1235,8 +1235,7 @@ struct ContentView: View {
         }
         Task {
             defer { startingDeploy = false }
-            if OwnerCheck.needed(projects: count) || (OwnerCheck.on && critical),
-               !(await OwnerCheck.confirm(L("put \(plural(count, "project", "projects")) live", "\(plural(count, "Projekt", "Projekte")) live schalten"))) { return }
+            guard await OwnerCheck.confirmLive(count, critical: critical) else { return }
             if let w = await store.deployWindow(), w.denied {
                 frozenRun = { why in restore(); store.deploySelected(chosen, force: why) }
                 freezeReason = w.reason ?? ""; return
