@@ -141,20 +141,9 @@ struct ProjectDetail: View {
             ToolbarItem(placement: .primaryAction) { StatusCardShare(project: p) }
         }
         .refreshable { await store.refreshByHand() }
-        // With the app lock on, the project's name does not leave for other devices through Handoff.
-        .userActivity(Spotlight.activity, isActive: !store.demo && !PhoneStore.hideNames && asks.deploy?.key != p.key) { a in
-            a.title = p.shownName; a.userInfo = ["project": p.key]
-            a.isEligibleForHandoff = true; a.isEligibleForSearch = false
-            // A Mac continues with the project's dashboard in its browser (IDEEN-12 C35); nothing is started by it.
-            a.webpageURL = p.dashboardURL
-        }
+        .userActivity(Spotlight.activity, isActive: !store.demo && asks.deploy?.key != p.key) { handoff($0, p) }
         // While the deploy question is open, the other device continues with that question; it starts nothing by itself.
-        .userActivity(Spotlight.deployActivity, isActive: !store.demo && !PhoneStore.hideNames && asks.deploy?.key == p.key) { a in
-            a.title = p.shownName; a.userInfo = ["project": p.key]
-            a.isEligibleForHandoff = true; a.isEligibleForSearch = false
-            // A device without this type (the Mac today) still gets the dashboard in its browser.
-            a.webpageURL = p.dashboardURL
-        }
+        .userActivity(Spotlight.deployActivity, isActive: !store.demo && asks.deploy?.key == p.key) { handoff($0, p) }
         .confirmationDialog(renderAction.map { $0.title.replacingOccurrences(of: " …", with: "?") } ?? "",
                             isPresented: Binding(get: { renderAction != nil }, set: { if !$0 { renderAction = nil } }), titleVisibility: .visible) {
             Button(renderAction?.title.replacingOccurrences(of: " …", with: "") ?? "", role: renderAction == .suspend ? .destructive : nil) {
@@ -182,6 +171,17 @@ struct ProjectDetail: View {
             Text(L("What is live stays live. Build minutes used so far still count.", "Was live ist, bleibt live. Bisher verbrauchte Build-Minuten zählen trotzdem."))
         }
         }
+    }
+
+    /// What another device gets. With the app lock or masked names, the project's name does not leave: the key,
+    /// a stand-in title and no dashboard address (it can carry the name).
+    private func handoff(_ a: NSUserActivity, _ p: PhoneProject) {
+        let hidden = PhoneStore.hideNames
+        a.title = hidden ? NameMask.alias(p.key) : p.shownName
+        a.userInfo = ["project": p.key]
+        a.isEligibleForHandoff = true; a.isEligibleForSearch = false
+        // A Mac continues with the project's dashboard in its browser (IDEEN-12 C35); nothing is started by it.
+        a.webpageURL = hidden ? nil : p.dashboardURL
     }
 
     private func links(_ p: PhoneProject) -> [(String, URL)]? {
