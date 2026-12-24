@@ -96,6 +96,7 @@ struct OutagesView: View {
                                 if p.autofix == true {
                                     Label(w("Autofix is on it", "Autofix ist dran"), systemImage: "wrench.and.screwdriver").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                                 }
+                                if let o = p.owner { Label(o, systemImage: "person").font(.caption2).foregroundStyle(.secondary).lineLimit(1).privacySensitive() }
                             }
                         }
                         .accessibilityElement(children: .combine)
