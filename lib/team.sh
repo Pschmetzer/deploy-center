@@ -341,7 +341,7 @@ def resolve($n):
         # This Mac can only turn it on, never off.
         (if $e.value == true then .dismissStale = {value:true, from:$l.from} else . end)
       elif $e.key == "freezeExempt" and ($l.from | userfile) then .
-      elif $e.key == "window" and ($l.from | userfile) and .window != null and ($e.value | type == "object" and (has("deny") or length == 0)) then .
+      elif $e.key == "window" and ($l.from | userfile) and .window != null and ($e.value | type == "object" and (has("deny") or ((has("days") or has("dates") or has("from") or has("to")) | not))) then .
         # This Mac'"'"'s closed times (freeze_check reads them itself) never replace the shared window, which would open it.
       elif $e.key == "requireRollbackPlan" and ($l.from | userfile) then
         # This Mac can only tighten it: turn it on, or ask for a younger rollback target.

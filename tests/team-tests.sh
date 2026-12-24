@@ -140,7 +140,7 @@ expect "window.json wins over the repo file's window" "$(q '.projects.web.window
 expect "a higher local approvals number tightens" "$(q '.projects.web.approvals | "\(.value) \(.from)"')" "3 overrides.json"
 expect "a higher local number for one project tightens it" "$(q '.projects.docs.approvals | "\(.value) \(.from)"')" "3 overrides.json"
 # A local freeze (a deny list, also an emptied one) leaves the shared window in place.
-for w in '{"deny":[]}' '{"deny":[{"days":["sun"]}]}' '{}'; do
+for w in '{"deny":[]}' '{"deny":[{"days":["sun"]}]}' '{}' '{"tz":"UTC"}'; do
   echo "$w" > "$DEPLOYS_CONFIG/window.json"; cfg="$("${D[@]}" config --json)"
   expect "window.json $w keeps the shared window" "$(q '.projects.web.window | "\(.value.from)-\(.value.to) \(.from)"')" "09:00-16:00 acme/shop:deploy-center.json"
 done
