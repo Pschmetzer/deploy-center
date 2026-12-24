@@ -85,6 +85,8 @@ struct ProjectDetail: View {
             }
             DetailActionSection(store: store, asks: asks, project: p, confirmCancel: $confirmCancel, renderAction: $renderAction)
         }
+        // The same grouped look in the iPad's detail column as on the iPhone.
+        .listStyle(.insetGrouped)
         .navigationTitle(p.shownName)
         .navigationBarTitleDisplayMode(.inline)
         // Sharing lives where iOS keeps it (B505), in the demo too: its data is made up (B506), with the state as text beside the picture (B507).
