@@ -891,7 +891,7 @@ Beispiele für Skripte: [deploys in Skripten benutzen: Exit-Codes und JSON](http
 | `DEPLOYS_CODEX_WAIT` | Sekunden, die `codex fix-all` auf einen laufenden Bug-Scan wartet (Standard 7200) |
 | `DEPLOYS_QUEUE_WAIT` | Sekunden, die eine beendete Sitzung auf ihren Platz in der Archiv-Warteschlange wartet (Standard 30) |
 | `DEPLOYS_GIT_FETCH_SECS` | Sekunden, die `deploys clean` auf ein `git fetch` wartet (Standard 120) |
-| `DEPLOYS_PERF_CACHE_SECS` | Sekunden, die `perf status --json` seine letzte Antwort wiederverwendet (Standard 5, 0 in Testläufen; 0 schaltet den Zwischenspeicher ab) |
+| `DEPLOYS_PERF_CACHE_SECS` | Sekunden, die `perf status --json` seine letzte Antwort wiederverwendet (Standard 10, 0 in Testläufen; 0 schaltet den Zwischenspeicher ab) |
 | `DEPLOYS_CHROME_DIR` | der Chrome-Ordner, aus dem `deploys logins` Namen und Ablaufzeiten der Cookies liest (Standard `~/Library/Application Support/Google/Chrome`). |
 | `DEPLOYS_JOURNAL` | die Journal-Datei der Deploys (Standard: die der App, unter Linux im Konfigordner) |
 | `DEPLOYS_NOTIFY` | `0`: keine macOS-Mitteilungen von Autofix und Guard |
