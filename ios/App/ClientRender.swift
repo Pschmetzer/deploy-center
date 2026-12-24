@@ -105,7 +105,12 @@ struct Render: Sendable {
         // the last ten minutes stands in, so one bad call does not blank a row that was fine (IDEEN-12 C16).
         let deps: [JSON]
         do {
-            deps = ((try await http.get("/services/\(id)/deploys?limit=10")) as? [JSON] ?? []).compactMap { $0["deploy"] as? JSON }
+            var read = ((try await http.get("/services/\(id)/deploys?limit=10")) as? [JSON] ?? []).compactMap { $0["deploy"] as? JSON }
+            // Ten failed or canceled tries in a row push the live deploy off the page: one longer read (as the CLI's 50).
+            if read.count == 10, !read.contains(where: { $0.str("status") == "live" }) {
+                read = ((try await http.get("/services/\(id)/deploys?limit=50")) as? [JSON] ?? []).compactMap { $0["deploy"] as? JSON }
+            }
+            deps = read
             RenderDeps.shared.set(id, deps)
         } catch {
             // The last good deploys keep the row useful, but the failed read is still said (the row is not "freshly read").
