@@ -183,7 +183,7 @@ extension PhoneStore {
     /// nobody is asked for Face ID for it. Writes nothing to the audit log; the tap runs the gate again.
     func precheckDeploy(_ p: PhoneProject) async {
         guard !demo, !offline, running[p.key] == nil else { return }
-        let o = await gate(p, .deploy, sha: p.foreignRepo ? nil : p.headSha)
+        let o = await gate(p, .deploy, sha: p.foreignRepo ? nil : p.headSha, checkLog: true)
         gateLocks[p.key] = o.allowed ? nil : o
     }
 }
