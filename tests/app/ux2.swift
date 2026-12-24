@@ -13,6 +13,10 @@ import AppKit
     let c2 = Details.Commit(sha: "b", full: nil, url: nil, msg: "m", author: "Ann", bot: nil, at: 1_700_000_100, pr: nil)
     let d = Details(commits: [c, c2], files: 3, additions: 10, deletions: 2, risky: [], onlyBots: false, compareUrl: nil, checks: nil, open: [])
     let hl = WaitingHover.lines(d)
+    let prs = (1...7).map { ShippedPR(n: $0, title: "change \($0)") }
+    expect("hover: PR titles first five", WaitingHover.titles(prs).first ?? "", "#1 change 1")
+    expect("hover: the rest is counted", WaitingHover.titles(prs).count, 6)
+    expect("hover: no list, no lines", WaitingHover.titles(nil), [])
     expect("hover: three lines", hl.count, 3)
     expect("hover: authors once", hl[0].contains("Ann") && !hl[0].contains("Ann, Ann"), true)
     expect("hover: files", hl[2].contains("+10"), true)

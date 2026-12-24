@@ -4,3 +4,4 @@
 - "Deploy repo acme/shop" in the command palette ticks the waiting projects of one repo and asks, as for any tick.
 - File paths in a build log ("src/app/page.tsx:42") are links to that line at the built commit.
 - An open pull request that is green, approved and no draft is marked "ready to merge" in the project details.
+- Hovering a waiting row also lists the titles of its waiting pull requests.
