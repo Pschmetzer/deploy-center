@@ -101,7 +101,7 @@ struct DeployWindowSettings: View {
                     }
                     HStack {
                         TimeChoice(title: L("from", "ab"), end: false, time: $rule.from)
-                        Text("–")
+                        Text("–").accessibilityHidden(true)
                         TimeChoice(title: L("to", "bis"), end: true, time: $rule.to)
                         TextField(L("Reason", "Grund"), text: Binding(get: { rule.reason ?? "" }, set: { rule.reason = $0.isEmpty ? nil : $0 }),
                                   prompt: Text(L("e.g. weekend", "z. B. Wochenende")))
