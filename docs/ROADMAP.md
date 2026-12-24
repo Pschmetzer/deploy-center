@@ -1257,8 +1257,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] app/ListKeys.swift — Kein Blick per Tastatur — already there: "i" opens a short look
 - [x] app/CommandPalette.swift — Palette kann nur anhaken — already there: deploy, log, open, roll back and more per project
 - [x] app/CommandPalette.swift — Palette zeigt keine Zahlen — already there: waiting and running counts in its lines
-- [x] app/DiskSpace.swift — Rote Pille ohne Ursache — already there: the pill says low or critical and when the disk is full
-- [x] app/DiskSpace.swift — Prognose sagt nicht, was wächst — already there: what grew since yesterday and last week, in the disk panel
+- app/DiskSpace.swift — Rote Pille ohne Ursache
+- app/DiskSpace.swift — Prognose sagt nicht, was wächst
 - [x] app/DiskSpace.swift — GB-Zahlen mit Punkt neben Euro-Komma
 - [x] app/Tool.swift — Sprache weicht von der Mac-Sprache ab, ohne dass man es merkt
 - [x] app/PullRequests.swift — E-Mail steht dauerhaft in der Fußzeile — already there: the address is only in the popover
@@ -1271,10 +1271,10 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] app/SpeedLive.swift — PRs, die nie durchgehen, verschwinden im Protokoll — already there: the list of stuck pull requests
 - [x] app/PullRequests.swift — Kontowechsel bei Limit ist Handarbeit — already there: "Switch by itself"
 - [x] app/PullRequests.swift — Nur das vollste Fenster sichtbar
-- [x] app/MenuBarSummary.swift — Menüleiste kann nicht deployen ohne Fenster — skipped: on purpose, deploying asks in the window; the menu opens it with that question
-- [x] app/MenuBarSummary.swift — Speed-Zustand fehlt im Mini-Menü — already there: the speed section of the menu
+- app/MenuBarSummary.swift — Menüleiste kann nicht deployen ohne Fenster
+- app/MenuBarSummary.swift — Speed-Zustand fehlt im Mini-Menü
 - app/MenuBarSummary.swift — Nur ein Zähler wählbar
-- [x] app/MenuBarSummary.swift — Letzter Live-Gang unsichtbar — already there: "Last live" in the menu
+- app/MenuBarSummary.swift — Letzter Live-Gang unsichtbar
 - [x] app/Tips.swift — Tipps unabhängig vom Zustand — already there: a failure or backlog picks the tip
 - [x] app/Notify.swift — Kein „alles live“-Abschluss
 - [x] app/Notify.swift — Mitteilung ohne Seitenlink — already there: "Open site" on the notification
