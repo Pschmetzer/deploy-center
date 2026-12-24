@@ -1,0 +1,1 @@
+- `deploys bot-prs` no longer calls a pull request green when its checks could not be read, `deploys conflicts` says when only part of the list was read, and `stale-branches --markdown` names the repos it could not read.

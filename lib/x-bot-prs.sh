@@ -84,8 +84,12 @@ x_bot_prs_main() {
           ci=none
           if [[ "$sha" =~ ^[0-9a-f]{7,40}$ ]]; then
             # Check runs and commit statuses (a host's preview build reports through the status API).
-            ci="$(bp_ci "$(gh api --paginate "repos/$r/commits/$sha/check-runs?per_page=100" --jq '.check_runs[] | (.conclusion // .status // "pending")' 2>/dev/null
-              gh api "repos/$r/commits/$sha/status" --jq '.statuses[]?.state' 2>/dev/null)")"
+            local runs stat read=1
+            runs="$(gh api --paginate "repos/$r/commits/$sha/check-runs?per_page=100" --jq '.check_runs[] | (.conclusion // .status // "pending")' 2>/dev/null)" || read=""
+            stat="$(gh api --paginate "repos/$r/commits/$sha/status?per_page=100" --jq '.statuses[]?.state' 2>/dev/null)" || read=""
+            ci="$(bp_ci "$runs"$'\n'"$stat")"
+            # Half an answer is not "green": only a failure that was read still counts.
+            [ -n "$read" ] || [ "$ci" = failing ] || ci=unknown
           fi
           prs="$(jq -c --argjson n "$n" --arg ci "$ci" --argjson l "$list" '. + [$l[] | select(.number == $n) | del(.sha) + {ci: $ci}]' <<<"$prs")"
         done < <(jq -r '.[] | [(.number | tostring), (.sha // "")] | join("\u001f")' <<<"$list")
