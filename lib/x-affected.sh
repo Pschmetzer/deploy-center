@@ -48,12 +48,14 @@ affected_pnpm() {
       else if (d == want) { if (five) sub(/_.*/, "", v); print v "\tdirect" }
     }
     /^lockfileVersion:/ { v = $0; sub(/^[^:]*: */, "", v); five = (unq(v) ~ /^5/) }
-    /^[^ ]/ { top = $0; sub(/:.*/, "", top); mine = (top ~ /^(dependencies|devDependencies|optionalDependencies)$/); dep = ""; next }
+    /^[^ ]/ { top = $0; sub(/:.*/, "", top); mine = (top ~ /^(dependencies|devDependencies|optionalDependencies)$/); dep = ""; sec = 0; next }
     { match($0, /^ */); ind = RLENGTH; line = substr($0, ind + 1) }
     line == "" { next }
     top == "packages" && ind == 2 { k = line; sub(/:( .*)?$/, "", k); cut(unq(k)); if (N == want) print V "\t"; next }
-    top == "importers" && ind == 2 { k = line; sub(/:( .*)?$/, "", k); k = unq(k); mine = (k == "." || k == imp); dep = ""; next }
-    mine && ((top == "importers" && ind == 6) || (top != "importers" && top != "packages" && ind == 2)) {
+    top == "importers" && ind == 2 { k = line; sub(/:( .*)?$/, "", k); k = unq(k); mine = (k == "." || k == imp); dep = ""; sec = 0; next }
+    # of an importer only its dependency blocks count: lockfile 5 also has "specifiers" (the ranges) at this depth
+    top == "importers" && ind == 4 { sec = (line ~ /^(dependencies|devDependencies|optionalDependencies):/); dep = ""; next }
+    mine && ((top == "importers" && sec && ind == 6) || (top != "importers" && top != "packages" && ind == 2)) {
       k = line; sub(/:( .*)?$/, "", k); dep = unq(k); if (line ~ /: +[^ ]/) { v = line; sub(/^.*: +/, "", v); took(dep, v) } next }
     mine && dep != "" && line ~ /^version:/ { v = line; sub(/^version: */, "", v); took(dep, v) }
   ' | jq -Rnc '[inputs | split("\t") | {version:.[0], direct:(.[1] == "direct")}]

@@ -148,4 +148,18 @@ packages:
 
   /@acme/pad/1.0.0:
     dev: false")" "1.0.0:false 1.3.0:true"
+expect "pnpm 5 workspace: the specifiers are no versions" "$( (export DEPLOYS_LIB=1; . ./deploys; set +e; affected_pnpm lodash apps/web <<<"lockfileVersion: 5.4
+
+importers:
+
+  apps/web:
+    specifiers:
+      lodash: ^4.17.0
+    dependencies:
+      lodash: 4.17.21
+
+packages:
+
+  /lodash/4.17.21:
+    dev: false" | jq -r 'map("\(.version):\(.direct)") | join(" ")') )" "4.17.21:true"
 exit "$fails"
