@@ -965,86 +965,86 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Store.swift – gehaltener `.done` nimmt alten `lastSha`, „N Commits warten“ kehrt zurück (prüfen).
 - Store.swift – veraltete Kommentare.
 - Store.swift – gemeinsame Meldung bei „baut vielleicht schon“.
-- Store.swift – ab drei Projekten „live“-Mitteilungen `silent`.
-- Store.swift – „keine Checks gefunden, startet“ anzeigen.
-- Store.swift – ein Namensdialog für alle kritischen Projekte.
-- Store.swift – „Diesen zuerst“ in der Warteschlange.
-- Store.swift – `queueText` mit geschätzter Zeit.
-- MainWindow.swift – Deploy-Fenster-Hinweis im Bestätigungsblatt vorab.
-- MainWindow.swift – Einzel-Bestätigung ohne `costNote`.
-- MainWindow.swift – `Trigger.id`/`ignoredTriggers` fragil (prüfen).
-- MainWindow.swift – Tagesüberschriften in Meldungen.
-- MainWindow.swift – „Leeren“+Rückgängig überschreibt neue Zeilen.
-- MainWindow.swift – `LazyVStack`, Scrub nur im Demo-Modus (prüfen).
-- MainWindow.swift – Knopf „Neu verbinden“ im Anmeldefehler-Banner.
-- MainWindow.swift – `visible` je Render mehrfach; cachen.
-- MainWindow.swift – `SearchQuery`/`canFixWithClaude` je Zeile.
-- MainWindow.swift – „Alle Fehlgeschlagenen anhaken“ global.
-- Row.swift – `keyFigure` verlangt `lastAt != nil`; nur-ERROR-Projekt zeigt „Noch nie deployt“ (prüfen).
-- Row.swift – `lineLimit` für 40-Min-Text.
-- DeployState.swift – `pre_deploy_in_progress` ≠ „geht live“.
-- Store.swift – Median statt Mittelwert, `clearCache`-Builds ausnehmen.
-- Store.swift – `durations` aus Journal auffüllen.
-- Store.swift – erste Fehlerzeile (maskiert) als `detail` im Journal.
-- Store.swift – Rollback-Ziel im Journal.
-- Journal.swift – `rewrite` verliert unlesbare Zeilen (prüfen).
-- Journal.swift – verwaister `journal.jsonl.lock` nie entfernt (prüfen).
-- Journal.swift – Einträge/Verlauf löschen mit Undo.
-- Journal.swift – Verlaufszeilen: Hauptfenster, Build-Log, „nochmal deployen“.
-- JournalStats.swift – SHA, Deploy-ID, Dauer in Markdown/Postmortem.
-- JournalStats.swift – Tagesmeldung nennt bis zu drei fehlgeschlagene Namen.
-- Journal.swift – `shown` cachen.
+- [x] Store.swift – ab drei Projekten „live“-Mitteilungen `silent`.
+- [x] Store.swift – „keine Checks gefunden, startet“ anzeigen. (in `deploy-changed --when-green`; die App wartet selbst nicht auf Checks)
+- [x] Store.swift – ein Namensdialog für alle kritischen Projekte. (schon gelöst: `CriticalRunCheck`)
+- [x] Store.swift – „Diesen zuerst“ in der Warteschlange. (schon gelöst: „Diesen zuerst deployen“)
+- [x] Store.swift – `queueText` mit geschätzter Zeit. (schon gelöst: „etwa N Min“)
+- [x] MainWindow.swift – Deploy-Fenster-Hinweis im Bestätigungsblatt vorab.
+- [x] MainWindow.swift – Einzel-Bestätigung ohne `costNote`.
+- [x] MainWindow.swift – `Trigger.id`/`ignoredTriggers` fragil (prüfen).
+- [x] MainWindow.swift – Tagesüberschriften in Meldungen.
+- [x] MainWindow.swift – „Leeren“+Rückgängig überschreibt neue Zeilen.
+- [x] MainWindow.swift – `LazyVStack`, Scrub nur im Demo-Modus (prüfen). (geprüft: die Liste ist eine `List`, `Demo.scrub` tut nur im Demo-Modus etwas)
+- [x] MainWindow.swift – Knopf „Neu verbinden“ im Anmeldefehler-Banner. (schon gelöst)
+- [x] MainWindow.swift – `visible` je Render mehrfach; cachen. (schon gelöst: der Listenaufbau rechnet es einmal)
+- [x] MainWindow.swift – `SearchQuery`/`canFixWithClaude` je Zeile. (schon gelöst: die Suche wird einmal je Liste gelesen)
+- [x] MainWindow.swift – „Alle Fehlgeschlagenen anhaken“ global. (schon gelöst: über alle Repos)
+- [x] Row.swift – `keyFigure` verlangt `lastAt != nil`; nur-ERROR-Projekt zeigt „Noch nie deployt“ (prüfen). (schon gelöst: Fehler zählt zuerst)
+- [x] Row.swift – `lineLimit` für 40-Min-Text.
+- [x] DeployState.swift – `pre_deploy_in_progress` ≠ „geht live“.
+- [x] Store.swift – Median statt Mittelwert, `clearCache`-Builds ausnehmen.
+- [x] Store.swift – `durations` aus Journal auffüllen.
+- [x] Store.swift – erste Fehlerzeile (maskiert) als `detail` im Journal. (schon gelöst: der Fehlertext steht maskiert im Eintrag)
+- [x] Store.swift – Rollback-Ziel im Journal. (Vercel; Render nennt beim Rollback kein Ziel)
+- [x] Journal.swift – `rewrite` verliert unlesbare Zeilen (prüfen). (geprüft: kein `rewrite` mehr, das Archivieren verschiebt Bytes)
+- [x] Journal.swift – verwaister `journal.jsonl.lock` nie entfernt (prüfen). (schon gelöst: `clearStaleLock`)
+- [x] Journal.swift – Einträge/Verlauf löschen mit Undo. (falsch: Löschen bricht die Hash-Kette, die `deploys journal verify` prüft)
+- [x] Journal.swift – Verlaufszeilen: Hauptfenster, Build-Log, „nochmal deployen“.
+- [x] JournalStats.swift – SHA, Deploy-ID, Dauer in Markdown/Postmortem.
+- [x] JournalStats.swift – Tagesmeldung nennt bis zu drei fehlgeschlagene Namen.
+- [x] Journal.swift – `shown` cachen.
 - Savings.swift – Backoff nach fehlgeschlagenem Ledger-Lauf.
 - Savings.swift – Abbrechen-Knopf und Laufzeit für Bilanz.
 - Savings.swift – SHA anklickbar (prüfen `repo` je Ledger-Zeile).
-- Model.swift – `Doctor.flag` Dictionary-Reihenfolge (prüfen).
-- Model.swift – `AutoDeployAllowance.expiry` ohne Zeitzone (prüfen).
-- Model.swift – `covers` case-sensitiv.
+- [x] Model.swift – `Doctor.flag` Dictionary-Reihenfolge (prüfen).
+- [x] Model.swift – `AutoDeployAllowance.expiry` ohne Zeitzone (prüfen). (geprüft: das Skript schickt Epoch-Sekunden, Text ohne Zone wird abgelehnt)
+- [x] Model.swift – `covers` case-sensitiv. (falsch: das Skript vergleicht exakt, `allow_covers`)
 - Model.swift – `Costs.perBuild` bei unvollständiger Woche als „≈ (unvollständig)“.
 - Tests für: Toast-Nachrücken/`tell` (je eine Zeile), Journal.rewrite/withNote, merge mit `.done` und `decodeLossy` 25 %, `checkProviders` (injizierbar) …
-- app/HealthCard.swift – `Health`-Regeln ohne Tests.
+- [x] app/HealthCard.swift – `Health`-Regeln ohne Tests. (schon gelöst: tests/app/rows.swift)
 - Kundentext-Changelog via app/ClaudeAI.swift, Statusseite.
-- Notify.swift – Snooze-Aktion „In 1 Stunde erinnern“.
-- Zeitleiste im Verlauf – dieselbe Sicht wie `deploys timeline` als Seite im Verlaufsfenster, Filter je Projekt.
+- [x] Notify.swift – Snooze-Aktion „In 1 Stunde erinnern“. (schon gelöst: 15 Min, 1 h, morgen früh)
+- [x] Zeitleiste im Verlauf – dieselbe Sicht wie `deploys timeline` als Seite im Verlaufsfenster, Filter je Projekt. (schon gelöst: Verlaufsliste nach Tagen mit `DayTimeline`, Suche je Projekt)
 - Erholungszeit-Karte im Wochenbericht („typisch 1 h 20 m, 1 offen“).
-- Shortcuts/Intents „Status teilen“ und „Was wartet?“ (nur lesen; ein Deploy bleibt ein Klick mit Bestätigung).
-- DetailViews.swift (Menü „Kopieren") – Mit gehaltener ⌥-Taste wird das Log mit Tokens kopiert; die Option ist nur im Menütext versteckt und lässt sich unbeabsichtigt …
-- Store.swift – Fällt eine Statusseite aus, bleibt ihre alte Meldung stehen (`kept`), auch wenn der Ausfall seit Stunden vorbei ist; ohne Zeitstempel kann die Meldung …
-- Store.swift – `follow` meldet nach 80 Fehlversuchen (~20 Min.) „Status nicht abrufbar" als `.failed` mit rotem Zustand, obwohl der Deploy live gehen kann; im Journal … [Rest offen]
-- Store.swift – `readTeamObserver` lässt bei Fehler `teamObserver` auf altem Wert; die UI zeigt den Beobachter-Modus erst nach dem ersten erfolgreichen Lesen (Standard … [Rest offen]
-- DetailViews.swift, Controls.swift, App.swift, Autofix.swift, Guard.swift, Sessions.swift, DetailViews.swift, FirstStart.swift – Texte mit `.red`/`.orange` statt … [Rest offen]
-- MainWindow.swift – Wird ein Repo-Kopf eingeklappt, verschwinden dessen Zeilen, aber angehakte Projekte bleiben ausgewählt und zählen in „N ausgewählt“ und im Lauf; der …
-- HealthScore.swift, WeekGoals.swift – `.task { … Journal.load(limit: .max) }` dekodiert das Journal im Hauptakteur beim Öffnen der Tabs; auf einen Hintergrund-Task …
+- [x] Shortcuts/Intents „Status teilen“ und „Was wartet?“ (nur lesen; ein Deploy bleibt ein Klick mit Bestätigung).
+- [x] DetailViews.swift (Menü „Kopieren") – Mit gehaltener ⌥-Taste wird das Log mit Tokens kopiert; die Option ist nur im Menütext versteckt und lässt sich unbeabsichtigt … (schon gelöst: die ⌥-Kopie gibt es nicht mehr)
+- [x] Store.swift – Fällt eine Statusseite aus, bleibt ihre alte Meldung stehen (`kept`), auch wenn der Ausfall seit Stunden vorbei ist; ohne Zeitstempel kann die Meldung … (schon gelöst: höchstens 30 Minuten, `providerReadAt`)
+- [x] Store.swift – `follow` meldet nach 80 Fehlversuchen (~20 Min.) „Status nicht abrufbar" als `.failed` mit rotem Zustand, obwohl der Deploy live gehen kann; im Journal … [Rest offen]
+- [x] Store.swift – `readTeamObserver` lässt bei Fehler `teamObserver` auf altem Wert; die UI zeigt den Beobachter-Modus erst nach dem ersten erfolgreichen Lesen (Standard … [Rest offen] (schon gelöst: der letzte Wert wird gespeichert, ein zweiter Versuch folgt)
+- [x] DetailViews.swift, Controls.swift, App.swift, Autofix.swift, Guard.swift, Sessions.swift, DetailViews.swift, FirstStart.swift – Texte mit `.red`/`.orange` statt … [Rest offen]
+- [x] MainWindow.swift – Wird ein Repo-Kopf eingeklappt, verschwinden dessen Zeilen, aber angehakte Projekte bleiben ausgewählt und zählen in „N ausgewählt“ und im Lauf; der … (schon gelöst: die Fußzeile nennt sie, „sie werden mit deployt“)
+- [x] HealthScore.swift, WeekGoals.swift – `.task { … Journal.load(limit: .max) }` dekodiert das Journal im Hauptakteur beim Öffnen der Tabs; auf einen Hintergrund-Task … (schon gelöst: `Task.detached`)
 - Store.swift – Jeder laufende Deploy startet alle 6 s ein eigenes `deploys <host> status` (bash + node); drei Deploys = ein Prozess alle 2 s.
 - Model.swift – `Item` ist ein Struct mit ~40 Feldern in `@Published items: [Platform:[Item]]`; jeder Status-Tick eines Deploys (alle 6 s) invalidiert die gesamte Liste.
-- Team.swift, Store.swift – Nach jedem Lauf wird zusätzlich `autoRefresh` ausgelöst, auch nach vollständig abgebrochenen Läufen (`hadRun` zählt jeden Eintrag in `batch`) … [Rest offen]
-- ShortcutSheet.swift / MainWindow.swift – Schließen-Knöpfe (xmark) tragen verschiedene Beschriftungen („Schließen" für „Banner bis zur Änderung ausblenden"); der Zweck …
-- PerfGuard.swift – Das Menü „Prozesse“ setzt „⚠︎“ als Zeichen vor flaggte Einträge im Text; VoiceOver liest „Warnung“ nur über das Symbol, und die Farb-Punkte …
+- [x] Team.swift, Store.swift – Nach jedem Lauf wird zusätzlich `autoRefresh` ausgelöst, auch nach vollständig abgebrochenen Läufen (`hadRun` zählt jeden Eintrag in `batch`) … [Rest offen] (schon gelöst: nur Plattformen mit Gelaufenem werden neu gelesen)
+- [x] ShortcutSheet.swift / MainWindow.swift – Schließen-Knöpfe (xmark) tragen verschiedene Beschriftungen („Schließen" für „Banner bis zur Änderung ausblenden"); der Zweck …
+- [x] PerfGuard.swift – Das Menü „Prozesse“ setzt „⚠︎“ als Zeichen vor flaggte Einträge im Text; VoiceOver liest „Warnung“ nur über das Symbol, und die Farb-Punkte …
 - SetupViews.swift – Der Render-Key-Dialog bietet nur Render an; Netlify, Fly, Railway u. a. (Providers.swift) brauchen ihre Schlüssel in den Einstellungen, ohne geführte …
-- Guard.swift, Nightly.swift, Autofix.swift – `Date.formatted(date:time:)` ohne `.locale(uiLocale)`: Datum folgt der Systemsprache, nicht der gewählten App-Sprache (gleich … [Rest offen: ohne `]
-- Store.swift – Im Beobachtermodus sind Deploy-Knöpfe sichtbar und lösen erst beim Klick eine Meldung aus; besser deaktivieren mit Erklärung.
-- Store.swift – `cleanPaths` schneidet still auf fünf Pfade ab (`prefix(5)`); der Nutzer tippt sechs Pfade und erfährt nicht, dass der sechste nie geprüft wird.
-- Feature – Wiederholungs-Button „Letzten Deploy-Lauf wiederholen" (dieselben Projekte, dieselben Optionen) in Menüleiste und Palette; heute nur „Fehlgeschlagene nochmal" … [Rest offen]
+- [x] Guard.swift, Nightly.swift, Autofix.swift – `Date.formatted(date:time:)` ohne `.locale(uiLocale)`: Datum folgt der Systemsprache, nicht der gewählten App-Sprache (gleich … [Rest offen: ohne `]
+- [x] Store.swift – Im Beobachtermodus sind Deploy-Knöpfe sichtbar und lösen erst beim Klick eine Meldung aus; besser deaktivieren mit Erklärung. (schon gelöst: die Knöpfe fehlen, „Beobachter“ steht mit Erklärung da)
+- [x] Store.swift – `cleanPaths` schneidet still auf fünf Pfade ab (`prefix(5)`); der Nutzer tippt sechs Pfade und erfährt nicht, dass der sechste nie geprüft wird.
+- [x] Feature – Wiederholungs-Button „Letzten Deploy-Lauf wiederholen" (dieselben Projekte, dieselben Optionen) in Menüleiste und Palette; heute nur „Fehlgeschlagene nochmal" … [Rest offen] (schon gelöst: `repeatLastRun` in Menü und Palette)
 - Feature (Notify.swift) – Benachrichtigungston je Ereignisart (live, Fehler, Rollback-Countdown) und „Erinnerung beim Fokuswechsel": heute nur ein Schalter `resultSounds` … [Rest offen]
-- Feature (LogSearch.swift) – Log-Suche über die letzten erfolgreichen Builds hinweg (Regression finden: „ab wann taucht die Warnung auf") statt nur fehlgeschlagener. [Rest offen]
+- [x] Feature (LogSearch.swift) – Log-Suche über die letzten erfolgreichen Builds hinweg (Regression finden: „ab wann taucht die Warnung auf") statt nur fehlgeschlagener. [Rest offen] (schon gelöst: „Neueste, auch erfolgreiche“ und „erstmals gesehen“)
 - Feature (Guard.swift) – Wächter-Verlauf als Liste „wer hat Auto-Deploy wieder eingeschaltet" (Quelle: Dashboard, Blueprint, Teammitglied) mit Link auf das Audit-Log des …
-- Feature – Deploy für später einplanen („heute 22:00 deployen“) direkt an der Zeile; das Zeitplan-Fenster kennt nur das tägliche Deploy (`schedule.json`, Snapshot.swift). [Rest offen]
-- Feature (Controls.swift SafeLink) – „Link kopieren“ statt „Öffnen“ für Seiten-, PR- und Session-Links im Kontextmenü (macOS 15 Datenschutz: nicht jeder Link soll im … [Rest offen]
-- Feature (Store.swift) – Menüleisten-Befehl „Aktualisierung pausieren“ (1 h/bis morgen) für Präsentationen und Flüge: stoppt Polling, Seitenwächter und Sessions; heute … [Rest offen]
-- Feature (Journal.swift) – Journal-Eintrag „warum“ beim Rollback und beim erzwungenen Deploy als Pflichtfeld mit Vorlagenliste („Hotfix“, „Kunde wartet“); `force` kennt … [Rest offen]
-- Nightly.swift – Je Repo gibt es „Auslassen/Aufnehmen“, aber kein „Dieses Repo jetzt prüfen“ (`nightly start <repo>`) und keinen eigenen Schalter „Claude behebt“ je Repo … [Rest offen: kein „Dieses Repo jetzt prüfen“ (`nightly start <repo>`]
-- tests/app (PerfGuard.swift) – `PerfStatus`/`CheckRun`-Dekodierung, `PerfText.gb/top` und `PerfMonitor.refresh` (veraltete Datei >180 s) ohne Test.
-- tests/app (Model.swift) – `RowAutofix.of` hat viele Zweige (`done`, `closed`, `merged` mit fremdem Sha); Tabellentest mit allen Kombinationen aus `status` × `prState` × …
-- tests/app (ClaudeAI.swift) – `parseCap` (Grenzfälle „1,5m", „1.000k", Überlauf) und `modelName` ohne Test (nicht auffindbar in `tests/app`).
-- tests/app (QuickFilters.swift) – `SearchQuery.toggled/cycledPlatform` und `FreezeReply.footerText` ohne Test.
-- tests/app (SettingsSupport.swift) – Kein Test, dass `defaultsKeys` keine Sicherheits- oder Datenschutzschalter (`ownerCheck`, `demoMode`) enthält; ein Vertrags-Test …
-- tests/app (Speech.swift) – `Speech.summary` hat keinen Test mit 1/2 Projekten (EN/DE); der Plural-Fehler wäre aufgefallen.
-- tests/app (JournalStats.swift) – `JournalStats.dora` (Rollback nach Fehler, offene Fehler pro Projekt, `days == 0`) und `cause` (Normalisierung von IDs/Hashes) mit … [Rest offen]
-- Tool.swift – Die beiden `readabilityHandler` für stdout und stderr sind bis auf `c.out`/`c.err` identisch; eine gemeinsame Funktion `drain(handle, into:)` verhindert …
+- [x] Feature – Deploy für später einplanen („heute 22:00 deployen“) direkt an der Zeile; das Zeitplan-Fenster kennt nur das tägliche Deploy (`schedule.json`, Snapshot.swift). [Rest offen]
+- [x] Feature (Controls.swift SafeLink) – „Link kopieren“ statt „Öffnen“ für Seiten-, PR- und Session-Links im Kontextmenü (macOS 15 Datenschutz: nicht jeder Link soll im … [Rest offen] (schon gelöst: `copyLinkMenu` und „Kopieren“ im Zeilenmenü)
+- [x] Feature (Store.swift) – Menüleisten-Befehl „Aktualisierung pausieren“ (1 h/bis morgen) für Präsentationen und Flüge: stoppt Polling, Seitenwächter und Sessions; heute … [Rest offen]
+- [x] Feature (Journal.swift) – Journal-Eintrag „warum“ beim Rollback und beim erzwungenen Deploy als Pflichtfeld mit Vorlagenliste („Hotfix“, „Kunde wartet“); `force` kennt … [Rest offen] (schon gelöst: `ReasonPrompt`)
+- [x] Nightly.swift – Je Repo gibt es „Auslassen/Aufnehmen“, aber kein „Dieses Repo jetzt prüfen“ (`nightly start <repo>`) und keinen eigenen Schalter „Claude behebt“ je Repo … [Rest offen: kein „Dieses Repo jetzt prüfen“ (`nightly start <repo>`] (schon gelöst in der App: „Jetzt prüfen“ je Repo)
+- [x] tests/app (PerfGuard.swift) – `PerfStatus`/`CheckRun`-Dekodierung, `PerfText.gb/top` und `PerfMonitor.refresh` (veraltete Datei >180 s) ohne Test. (schon gelöst: Tests vorhanden, `outdated`)
+- [x] tests/app (Model.swift) – `RowAutofix.of` hat viele Zweige (`done`, `closed`, `merged` mit fremdem Sha); Tabellentest mit allen Kombinationen aus `status` × `prState` × …
+- [x] tests/app (ClaudeAI.swift) – `parseCap` (Grenzfälle „1,5m", „1.000k", Überlauf) und `modelName` ohne Test (nicht auffindbar in `tests/app`).
+- [x] tests/app (QuickFilters.swift) – `SearchQuery.toggled/cycledPlatform` und `FreezeReply.footerText` ohne Test. (schon gelöst: rounds-cost-quiet.swift)
+- [x] tests/app (SettingsSupport.swift) – Kein Test, dass `defaultsKeys` keine Sicherheits- oder Datenschutzschalter (`ownerCheck`, `demoMode`) enthält; ein Vertrags-Test … (schon gelöst: round15-security.swift, `protectedKeys`)
+- [x] tests/app (Speech.swift) – `Speech.summary` hat keinen Test mit 1/2 Projekten (EN/DE); der Plural-Fehler wäre aufgefallen. (schon gelöst: tests/app, läuft EN und DE)
+- [x] tests/app (JournalStats.swift) – `JournalStats.dora` (Rollback nach Fehler, offene Fehler pro Projekt, `days == 0`) und `cause` (Normalisierung von IDs/Hashes) mit … [Rest offen]
+- [x] Tool.swift – Die beiden `readabilityHandler` für stdout und stderr sind bis auf `c.out`/`c.err` identisch; eine gemeinsame Funktion `drain(handle, into:)` verhindert … (schon gelöst: gemeinsames `read`)
 - Store.swift – Persistente Dictionaries (`healthPaths`, `notes`, `autoRollback`, `criticalProjects`, `pinned`, `waitingHistory`) liegen als lose `UserDefaults`-Schlüssel …
-- Row.swift – `Row.relative` (RelativeDateTimeFormatter) setzt die Sprache einmal beim Start; Hinweis im Code fehlt, dass ein Sprachwechsel erst nach Neustart gilt, und …
-- Handover als Fenster („Übergabe"): derselbe Text wie `deploys handover`, kopierbar.
-- Heatmap im Verlauf-Fenster (der CLI-Befehl liefert `--json`).
+- [x] Row.swift – `Row.relative` (RelativeDateTimeFormatter) setzt die Sprache einmal beim Start; Hinweis im Code fehlt, dass ein Sprachwechsel erst nach Neustart gilt, und …
+- [x] Handover als Fenster („Übergabe"): derselbe Text wie `deploys handover`, kopierbar.
+- [x] Heatmap im Verlauf-Fenster (der CLI-Befehl liefert `--json`). (schon gelöst: `JournalStatsView`)
 - [x] Checkliste vor dem Bestätigen: Punkte aus `checklists.json` als Häkchen im Bestätigungsblatt, ohne dass ein Haken den Deploy sperrt.
 - [x] Einstellungen sichern und zurückspielen im Einstellungsfenster (ruft `backup`/`restore` auf). (schon da: Export/Import in Einstellungen > Allgemein, app/SettingsTransfer.swift)
 - [x] Onboarding-Assistent für einen neuen Anbieter: Schlüssel, Prüfung (`creds`), erstes Projekt, erste Trockenübung. (schon da: app/FirstStart.swift)
