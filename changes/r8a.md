@@ -1,0 +1,1 @@
+- The latest messages are grouped by day, and "Undo" after "Clear" keeps the messages that arrived in between.
