@@ -39,6 +39,7 @@ private struct Framed<Content: View>: View {
             if let s = entry.snap, s.connected != false { content(s.forWidgets(s.widgetPolicy), Words(s)) }
             else { NoSnapshotView(notConnected: entry.snap?.connected == false, problem: entry.problem) }
         }
+        .environment(\.words, Words(entry.snap))
         .containerBackground(.fill.tertiary, for: .widget)
     }
 }

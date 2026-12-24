@@ -161,7 +161,7 @@ struct DeployActivityView: View {
                 Link(w("Open \(d)", "\(d) öffnen"), destination: u).font(.subheadline)
             }
         }
-        .tint(ctx.attributes.rollback ? .orange : nil)
+        .tint(ctx.attributes.rollback ? Color.orange : nil)
         }
     }
 }
