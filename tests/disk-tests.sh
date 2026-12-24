@@ -274,7 +274,7 @@ cli disk cache-keep add offline.music other.app >/dev/null 2>&1
 cli disk cache-keep remove other.app >/dev/null 2>&1
 expect "cache-keep: the list" "$(cli disk cache-keep)" offline.music
 expect "cache-keep: a path is refused" "$(cli disk cache-keep add ../x >/dev/null 2>&1 && echo ran || echo refused)" refused
-plan="$(json=1 cli disk clear caches --json)"
+plan="$(cli disk clear caches --json)"   # as the app calls it
 expect "clear caches plan: a kept folder is marked" "$(jq -r '.items[] | select(.name == "offline.music") | .keep' <<<"$plan")" true
 expect "clear caches plan: the others go, with a size" "$(jq -r '.items[] | select(.name == "some.app") | (.keep == false and .kb != null)' <<<"$plan")" true
 expect "clear caches plan: the total is what goes" "$(jq -r '.kb == ([.items[] | select(.keep | not) | .kb // 0] | add)' <<<"$plan")" true
