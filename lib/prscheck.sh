@@ -359,6 +359,7 @@ prscheck_refused() {  # <repo> <base> <row json> <what gh said>
   local why n=1; why="gh pr merge: $(printf '%s' "$4" | head -1 | cut -c1-160)"
   case "$4" in
     *"Base branch was modified"*) prs_skip "$3" "$2 moved while merging; the next pass checks again"; return 0 ;;
+    "network: "*) prs_skip "$3" "$(prs_later "$4")"; return 0 ;;
     *"not up to date"*|*"out of date"*|*"out-of-date"*)
       if gh api -X PUT "repos/$1/pulls/$(jq -r .pr <<<"$3")/update-branch" -f expected_head_sha="$(jq -r .headOid <<<"$3")" </dev/null >/dev/null 2>&1; then
         prs_event update "$3" pushed "$2 had to be in the branch first; GitHub merged it in, checked again in the next pass"; return 0
@@ -607,7 +608,7 @@ prscheck_red() {  # <repo> <row json> <dir with the failed run's log> <cfg> [<it
     fi
     sha="$(git -C "$wt" rev-parse HEAD)"
     # A normal push: if someone pushed in the meantime it is refused, and nothing of theirs is lost.
-    if ! why="$(prscheck_verified "$wt" "$cfg" "$(git -C "$wt" diff --name-only --diff-filter=ACMR "$before" HEAD)")"; then prs_event fix "$row" failed "not pushed: $why"
+    if ! why="$(prscheck_verified "$wt" "$cfg" "$(git -c core.quotepath=off -C "$wt" diff --name-only --diff-filter=ACMR "$before" HEAD)")"; then prs_event fix "$row" failed "not pushed: $why"
     elif prs_git -C "$wt" push -q origin "HEAD:refs/heads/$head" </dev/null >/dev/null 2>&1; then prs_event fix "$row" pushed "Claude fixed it, pushed ${sha:0:7}"
     else prs_event fix "$row" failed "the push was refused (the branch moved?)"; fi
   else prs_event fix "$row" failed "Claude did not fix it: $(printf '%s\n' "$report" | grep -E '^RESULT:' | tail -1 | cut -c1-120)"; fi
@@ -636,7 +637,7 @@ prscheck_basefix() {  # <repo> <base> <base sha> <dir with the base's failed log
       commit -qm "fix: $base fails the local check of Deploy Center ($(prscheck_why "$dir" | cut -c1-60))"; } </dev/null >/dev/null 2>&1; then
       echo "  check $repo: the fix for $base could not be committed; the fix is kept in $(prscheck_keep "$dir" "$wt")"; return 0
     fi
-    if ! why="$(prscheck_verified "$wt" "$cfg" "$(git -C "$wt" diff --name-only --diff-filter=ACMR "$sha" HEAD)")"; then echo "  check $repo: the fix for $base is not pushed: $why"
+    if ! why="$(prscheck_verified "$wt" "$cfg" "$(git -c core.quotepath=off -C "$wt" diff --name-only --diff-filter=ACMR "$sha" HEAD)")"; then echo "  check $repo: the fix for $base is not pushed: $why"
     elif prs_git -C "$wt" push -q origin "HEAD:refs/heads/$branch" </dev/null >/dev/null 2>&1 \
        && url="$(gh pr create --repo "$repo" --base "$base" --head "$branch" --title "fix: $base passes the local check again" \
             --body "$base failed the check of Deploy Center on ${sha:0:7} and no waiting pull request fixed it. Claude made this fix; Deploy Center checks it first and merges it, then the queue moves again." </dev/null 2>&1)"; then

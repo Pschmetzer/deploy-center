@@ -642,5 +642,30 @@ expect "notify: a probe with no answer is not called signed out" "$(grep -c '^Cl
 expect "merge: repo names do not look like network or stack errors" "$(grep -c '^policy refused for acme/timeouts and acme/fullstack rc=1' <<<"$res")" 1
 expect "merge: stack refusal is named" "$(grep -c 'stack: part of a stack, merge it in GitHub' <<<"$res")" 1
 
+# --- a fork's ready pull request: the train cannot fetch its branch, so it is merged as GitHub has it ---
+printf '#!/bin/bash\necho "$*" >> "%s/gh.log"\ncase "$*" in *"api graphql"*) cat "%s/answer.json" ;; "pr merge"*) [ -f "%s/merge-says" ] && { cat "%s/merge-says" >&2; exit 1; }; exit 0 ;; "auth git-credential"*) exit 0 ;; *) exit 1 ;; esac\n' "$tmp" "$tmp" "$tmp" "$tmp" > "$tmp/bin/gh"
+one() { jq -sc '{data: {viewer: {login: "octo"}, search: {issueCount: length, nodes: .}}}' > "$tmp/answer.json"; rm -rf "$DEPLOYS_CONFIG/locks"; rm -f "$DEPLOYS_CONFIG/prs-state.json"; : > "$tmp/gh.log"
+  DEPLOYS_PRS_FORCE=1 cli prs run --yes >/dev/null; state="$(cat "$DEPLOYS_CONFIG/prs-state.json")"; }
+echo '[]' > "$tmp/agents.json"; rm -f "$tmp/sessions/1.json"
+cli prs set autoMerge on >/dev/null; cli prs set train on >/dev/null
+one < <(node 50 fork-only-branch MERGEABLE CLEAN SUCCESS false true)
+expect "train: a fork's ready pull request is merged" "$(act merge 50)" merged
+cli prs set train off >/dev/null
+# --- GitHub cannot take the merge just now: no refusal, so no six hours of waiting ---
+for says in 'GraphQL: API rate limit exceeded for user ID 1.' 'GraphQL: was submitted too quickly (mergePullRequest)' 'GraphQL: Base branch was modified. Review and try the merge again. (mergePullRequest)'; do
+  echo "$says" > "$tmp/merge-says"
+  one < <(node 51 feat/t5 MERGEABLE CLEAN SUCCESS)
+  expect "merge: '${says:9:24}' is no attempt" "$(act merge 51)$(jq -r '.attempts | keys | length' <<<"$state" 2>/dev/null)" "0"
+done
+rm -f "$tmp/merge-says"; cli prs set autoMerge off >/dev/null
+
+# --- a conflict in a file whose name git quotes (an umlaut): resolved like any other ---
+G -C "$seed" checkout -q main; printf 'base\n' > "$seed/Übersicht.txt"; G -C "$seed" add -A; G -C "$seed" commit -qm umlaut; G -C "$seed" push -q origin main
+br feat/umlaut "Übersicht.txt" "from the branch"
+printf 'from main\n' > "$seed/Übersicht.txt"; G -C "$seed" commit -qam "main edits it"; G -C "$seed" push -q origin main
+cli prs set autoResolve on >/dev/null
+one < <(node 52 feat/umlaut CONFLICTING DIRTY SUCCESS)
+expect "a conflict in a file with an umlaut is resolved and pushed" "$(act resolve 52)" pushed
+
 [ "$fails" = 0 ] && echo "prs-tests: all ok" || echo "prs-tests: $fails failed"
 [ "$fails" = 0 ]

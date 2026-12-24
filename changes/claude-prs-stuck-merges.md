@@ -1,0 +1,1 @@
+- `deploys prs`: ready pull requests from a fork are merged again, conflicts in files with umlauts can be resolved, and a rate limit or a base that moved during a merge no longer holds a pull request for six hours.

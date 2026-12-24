@@ -419,7 +419,7 @@ prs_resolve() {  # prs_resolve <row json>
   prs_step "merging"
   # diff3: the markers show the common base too, else a line one side deleted looks like one the other side added.
   if ! out="$(prs_git ${ident[@]+"${ident[@]}"} -c merge.conflictStyle=diff3 -C "$wt" merge -q --no-ff --no-edit -m "Merge $base into $head (deploys prs)" "refs/remotes/origin/$base" </dev/null 2>&1)"; then
-    files="$(git -C "$wt" diff --name-only --diff-filter=U 2>/dev/null)"
+    files="$(git -c core.quotepath=off -C "$wt" diff --name-only --diff-filter=U 2>/dev/null)"
     if [ -z "$files" ] && grep -qE 'not our ref|promisor|unable to read|missing (blob|tree)' <<<"$out"; then
       PRS_R=moved; PRS_D="the local clone was incomplete; cloned again next pass"
       # The clone goes under its lock: another shard of this repo may be fetching or adding a worktree.
@@ -441,7 +441,7 @@ prs_resolve() {  # prs_resolve <row json>
       if [ -n "$cfg" ]; then
         prscheck_deps "$PRSCHECK_DIR/$slug" "$wt"
       fi
-      local had; had="$(git -C "$wt" ls-files --others --exclude-standard 2>/dev/null)"
+      local had; had="$(git -c core.quotepath=off -C "$wt" ls-files --others --exclude-standard 2>/dev/null)"
       if [ -n "$cfg" ]; then
         report="$(prscheck_claude "$wt" "$(prs_prompt "$base" "$head" "$files")
 The check that has to pass before the merge: $run (run its parts one at a time, exactly as written)." "$run" </dev/null 2>/dev/null)" || report=""
@@ -455,7 +455,7 @@ The check that has to pass before the merge: $run (run its parts one at a time, 
       # Tracked files only: notes, logs or a .env Claude left behind stay out of the merge commit. New files are
       # removed, so the check runs on what is pushed (they sit in a throwaway worktree).
       git -C "$wt" add -u 2>/dev/null || true
-      git -C "$wt" ls-files --others --exclude-standard 2>/dev/null | while IFS= read -r f; do
+      git -c core.quotepath=off -C "$wt" ls-files --others --exclude-standard 2>/dev/null | while IFS= read -r f; do
         grep -qxF -- "$f" <<<"$had" || rm -f -- "$wt/$f"
       done
       if [ -z "$report" ]; then
@@ -503,10 +503,10 @@ prs_gh_merge() {  # <row json> <repo>
   local m out pr oid; m="$(prs_merge_method "$1")"; pr="$(jq -r .pr <<<"$1")"; oid="$(jq -r .headOid <<<"$1")"
   local rc=0; out="$(gh pr merge "$pr" --repo "$2" "--$m" --match-head-commit "$oid" </dev/null 2>&1)" || rc=$?
   [ "$rc" != 0 ] || { echo "$m"; return 0; }
-  # No answer in time or a dropped connection: the merge may have gone through, so GitHub is asked before it counts as
+  # No answer in time, a dropped connection, a rate limit or a base that just moved: the merge may have gone through, so GitHub is asked before it counts as
   # refused. If it did not, the answer starts with "network: ": no attempt, the next pass tries again.
   local net=0
-  if [ "$rc" = 124 ]; then net=1; else case "$out" in *"connection reset"*|*"read tcp"*|*"i/o timeout"*|*"timed out"*|*"context deadline exceeded"*|*"unexpected EOF"*|*"HTTP 502"*|*"HTTP 503"*|*"HTTP 504"*|*"Bad Gateway"*|*"Service Unavailable"*|*"could not resolve"*|*"connection refused"*) net=1 ;; esac; fi
+  if [ "$rc" = 124 ]; then net=1; else case "$out" in *"connection reset"*|*"read tcp"*|*"i/o timeout"*|*"timed out"*|*"context deadline exceeded"*|*"unexpected EOF"*|*"HTTP 502"*|*"HTTP 503"*|*"HTTP 504"*|*"Bad Gateway"*|*"Service Unavailable"*|*"could not resolve"*|*"connection refused"*|*"ate limit"*|*"submitted too quickly"*|*"HTTP 429"*|*"Base branch was modified"*) net=1 ;; esac; fi
   if [ "$net" = 1 ]; then
     if [ "$(gh api "repos/$2/pulls/$pr" --jq .merged </dev/null 2>/dev/null)" = true ]; then echo "$m"; return 0; fi
     printf 'network: %s' "$out"; return 1
@@ -522,6 +522,12 @@ prs_gh_merge() {  # <row json> <repo>
   printf '%s' "$out"; return 1
 }
 
+# What a skip says for an answer of prs_gh_merge that is no refusal.
+prs_later() { case "$1" in
+  *"ate limit"*|*"submitted too quickly"*|*"HTTP 429"*) echo "GitHub's rate limit held the merge; the next pass tries again" ;;
+  *"Base branch was modified"*) echo "the base moved while merging; the next pass tries again" ;;
+  *) echo "GitHub did not answer the merge (network); the next pass tries again" ;; esac; }
+
 # A merge train (prs set train on, the default): several pull requests of one base merged one after the other in a pass.
 # Before each merge the base is merged into the branch (a merge commit, never a rebase or a force push; conflicts as
 # in any resolve), then the pull request is merged at exactly that commit. GitHub may take a moment to see the push:
@@ -536,7 +542,7 @@ prs_train_merge() {  # <row json> <repo> <sha>: merges the row at <sha>; 0 when 
     i=$((i + 1)); [ "$i" -lt "$tries" ] || break
     sleep "$wait"
   done
-  if [ "${out#network: }" != "$out" ]; then prs_skip "$1" "GitHub did not answer the merge (network); the next pass tries again"; return 1; fi
+  if [ "${out#network: }" != "$out" ]; then prs_skip "$1" "$(prs_later "$out")"; return 1; fi
   prs_event merge "$1" failed "gh pr merge: $(printf '%s' "$out" | head -1 | cut -c1-160) (merge train)"; return 1
 }
 # prs_train_prepare <row json> <repo>: the base merged into the branch (pushed when it changed); the head to merge is
@@ -652,7 +658,8 @@ prs_run() {  # prs_run <dry: 1 or "">
     merges=$((merges + 1)); bases="$bases $repo:$(jq -r .base <<<"$row")"
     if [ -n "$dry" ]; then prs_put --argjson r "$row" '.run.actions += [{kind: "merge", repo: $r.repo, pr: $r.pr, key: $r.key, result: "would", detail: ""}]'
       echo "  would merge $repo#$pr"; continue; fi
-    if [ "$train" = 1 ]; then
+    # A fork's branch is not in the repo, so the train cannot fetch it: merged as GitHub has it.
+    if [ "$train" = 1 ] && [ "$(jq -r .cross <<<"$row")" != true ]; then
       # the base into the branch first; a branch that moved or a conflict that could not be resolved waits
       prs_put --argjson r "$row" --argjson now "$(prs_now)" '.running = {key: $r.key, repo: $r.repo, pr: $r.pr, at: $now}'
       if prs_train_prepare "$row" "$repo"; then prs_put '.running = null'
@@ -671,7 +678,7 @@ prs_run() {  # prs_run <dry: 1 or "">
     fi
     if why="$(prs_gh_merge "$row" "$repo")"; then m="$why"
       prs_event merge "$row" merged "merged into $(jq -r .base <<<"$row") ($m)"
-    elif [ "${why#network: }" != "$why" ]; then prs_skip "$row" "GitHub did not answer the merge (network); the next pass tries again"
+    elif [ "${why#network: }" != "$why" ]; then prs_skip "$row" "$(prs_later "$why")"
     else prs_event merge "$row" failed "gh pr merge: $(printf '%s' "$why" | head -1 | cut -c1-160)"; fi
   done 3< <(jq -c '.prs[] | select(.state == "ready")' <<<"$report")
 
