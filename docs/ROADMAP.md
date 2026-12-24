@@ -1165,46 +1165,46 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - app/QuickFilters.swift — `FreezeReply.Rule` liest `dates` nicht (lib/freeze.sh liefert es): ein einmaliger Sperrtag steht im Tooltip als „täglich“, und `opensAt` wendet …
 - app/QuickFilters.swift — `opensAt` rechnet in der Zeitzone des Macs und prüft bei Fenstern über Mitternacht den heutigen statt den Starttag (Verdacht); `tz` aus der …
 - app/QuickFilters.swift — Scheitert ein Abruf von `freeze --json`, wird `reply` auf nil gesetzt: Schloss-Hinweis und „gesperrt“-Grund der Zeilen verschwinden bis zum …
-- app/QuickFilters.swift — Der Chip „Fehler“ zählt nach `Row.keyFigure`, `is:failed` filtert nach `Item.failed` (SearchFilter.swift): Zeilen, die in diesem Lauf …
-- app/QuickFilters.swift — Der Chip „Wartend“ zählt nur ruhende deploybare Zeilen, `is:waiting` zeigt auch nicht deploybare und laufende (SearchFilter.swift)
-- app/DeployConfirmSheet.swift — `costNote` und `marks` werden für alle Projekte berechnet und bleiben nach „Entfernen“ unverändert stehen, auch `careful` rechnet mit …
-- app/DetailViews.swift — Das Log ist auf N Zeilen gekappt, die Zeilenzahl bleibt dann gleich: die Nachlade-Logik hält ein wachsendes Log für „ruhig“ und bremst auf 20 s
-- app/Model.swift — `Risk.text` kennt die Art `runtime` (lib/risk.sh) nicht, deutsche Oberfläche zeigt englischen Skripttext
-- app/MainWindow.swift — Eine nicht lesbare Budgeteingabe („50 $“) liefert nil und löscht das vorhandene Projektbudget still
-- app/Store.swift — Beim Vercel-Rollback verspricht „Abbrechen“ „wird abgebrochen, sobald gestartet“, aber `cancelIfAsked` läuft nur im Render-Zweig
-- app/Store.swift — Beim Neustart wird ein verfolgter Deploy endgültig vergessen, wenn seine Liste (noch) nicht gelesen werden konnte
-- app/Store.swift — Verfolgte Deploys älter als 2 h werden ohne Journalzeile verworfen (Verfolgung läuft sonst bis 12 h)
-- app/Store.swift — Ist die Zeile beim Ende schon aus der Liste, werden auch Vorschau und Rollback als „… ist live“ gemeldet und eine Vorschau als „rollback“ journaliert
-- app/MainWindow.swift — Jeder spätere Erfolgs-Toast setzt `stickyError` auf nil, ein Fehlerhinweis verschwindet nach Sekunden statt nach Schließen
-- app/Store.swift — Die Namens-/Migrationsfrage läuft je Plattform nacheinander: „Abbrechen“ bei der zweiten lässt die erste schon deployen
-- app/MainWindow.swift — Unter „Nur mit Änderungen“ steht „Alles ist live“, auch wenn eine sichtbare Plattform nicht geladen werden konnte oder noch lädt
-- app/App.swift — `deploycenter://journal` öffnet den Verlauf nicht, ohne `project` passiert außer Aktivieren nichts (laut Kommentar so gebaut)
-- app/App.swift — Die Menüleiste nimmt alle Plattformen mit Zugang, auch abgeschaltete: sie meldet dauerhaft „Noch nicht geladen“ (und `loadedAt.min()` kann ein alter …
-- app/Store.swift — „Mit Claude beheben“ wird im Beobachter-Modus in Zeile, Menü und Details angeboten, das Skript lehnt dann ab
-- app/MainWindow.swift — „Auto-Deploy ausschalten“ ist auch im Beobachter-Modus und während eines laufenden Abschaltens klickbar
-- app/MainWindow.swift — Tastaturbefehle und `HiddenTicks` arbeiten auf `visible`, das eingeklappte Repo-Gruppen enthält: ⌥⌘↩, ⌥⌘H, Leertaste treffen eine unsichtbare Zeile
-- app/FirstStart.swift — „Zurück“ auf den Verbinden-Schritt sagt VoiceOver „Schritt 0 von 3“ an
-- app/SoftwareUpdate.swift — „Jetzt trotzdem installieren“ verwirft den Install-Handler vor der Rückfrage; bei „Weiterlaufen lassen“ verschwindet das Angebot (Verdacht)
-- app/Store.swift — Ist die Menüleiste aus und kein Fenster offen, hört niemand auf `windowRequest` (beide Empfänger fehlen): Klick auf eine Mitteilung tut nichts …
-- app/DetailViews.swift — „Log kopieren (⌥: mit Tokens)“ ist wirkungslos, `deploys logs` maskiert immer
-- app/MainWindow.swift — „Details“ am Fehler-Toast öffnet die rohe Logdatei; der Grund steht nicht im Toast
-- app/Store.swift — Nach einem Vercel-Rollback zeigt die Zeile grün „Live“ wie nach einem Deploy
-- app/Store.swift — Bei geschlossenem Fenster aus Palette oder Projektfenster heißt es „Zeile anhaken und unten auf Deploy“; für einen gewählten Commit deployt das aber …
-- app/MainWindow.swift — „Warum jetzt deployen?“ schließt bei leerem Grund und `whyMissing` wird nie true (toter Text)
-- app/MainWindow.swift — „Nicht verwenden“/„abschalten“ verwirft den Fehlertext von `setProvider` (auch Zeile 1548, SetupViews.swift)
-- app/MainWindow.swift — Nach „Neu verbinden“ bleibt der Einrichtungsbildschirm ohne „Abbrechen“, die letzte Liste ist nicht erreichbar
-- app/MainWindow.swift — Ein einzelner `doctor`-Fehler ersetzt das ganze Fenster durch „Etwas fehlt“, obwohl die gespeicherten Listen geladen sind
-- app/MainWindow.swift — Für `gh auth login` und `claude login` gibt es nur „Terminal öffnen“ bzw. Text, für die anderen Befehle „Im Terminal ausführen“
-- app/MainWindow.swift — Die Kopierkürzel für Commits, Fehler, Notiz, Name piepen nur, die übrigen zeigen `keyHint()`
-- app/MainWindow.swift — ⇧⌘C kopiert ohne jede Rückmeldung
-- app/MainWindow.swift — „Seite jetzt prüfen“ zeigt bis zu 20 s nichts, mehrfaches Klicken startet parallele Anfragen
-- app/Row.swift — Projektname und Domain haben keine `lineLimit`, lange Namen brechen im schmalen Fenster um (Verdacht)
-- app/App.swift — „Update wartet/fehlgeschlagen“ steht nur im App-Menü; ohne Dock-Symbol gibt es keins
-- app/StoreReminders.swift — Läuft ein Rollback-Countdown im Beobachter-Modus, wird er gezeigt und erst am Ende abgelehnt
-- app/Row.swift — Ablaufende Auto-Deploy-Erlaubnis: Banner und Chip werden erst beim nächsten zufälligen Neuzeichnen entfernt (Verdacht)
-- app/MainWindow.swift — ⇥ im Suchfeld springt in die Liste, die Kopfzeilen-Knöpfe sind per Tab von dort nicht erreichbar
-- app/DetailViews.swift — „Größere Schrift“ liegt nur auf `+`, auf US-Layout braucht das Umschalt (Verdacht)
-- app/MainWindow.swift — Ein Mausklick hakt die Zeile an, setzt aber vermutlich nicht die Tastaturmarkierung; ⌘L/⌥⌘-Kürzel wirken dann auf eine andere Zeile (Verdacht)
+- [x] app/QuickFilters.swift — Der Chip „Fehler“ zählt nach `Row.keyFigure`, `is:failed` filtert nach `Item.failed` (SearchFilter.swift): Zeilen, die in diesem Lauf … (schon gelöst: Chip zählt `Item.failed`)
+- [x] app/QuickFilters.swift — Der Chip „Wartend“ zählt nur ruhende deploybare Zeilen, `is:waiting` zeigt auch nicht deploybare und laufende (SearchFilter.swift) (schon gelöst: beide nutzen `waitsOnYou`)
+- [x] app/DeployConfirmSheet.swift — `costNote` und `marks` werden für alle Projekte berechnet und bleiben nach „Entfernen“ unverändert stehen, auch `careful` rechnet mit … (schon gelöst: beide rechnen mit `kept`; `careful` nutzt absichtlich die ganze Liste, damit Return nicht wandert)
+- [x] app/DetailViews.swift — Das Log ist auf N Zeilen gekappt, die Zeilenzahl bleibt dann gleich: die Nachlade-Logik hält ein wachsendes Log für „ruhig“ und bremst auf 20 s (schon gelöst: vergleicht den Inhalt)
+- [x] app/Model.swift — `Risk.text` kennt die Art `runtime` (lib/risk.sh) nicht, deutsche Oberfläche zeigt englischen Skripttext
+- [x] app/MainWindow.swift — Eine nicht lesbare Budgeteingabe („50 $“) liefert nil und löscht das vorhandene Projektbudget still (schon gelöst: Budget bleibt, Hinweis erscheint)
+- [x] app/Store.swift — Beim Vercel-Rollback verspricht „Abbrechen“ „wird abgebrochen, sobald gestartet“, aber `cancelIfAsked` läuft nur im Render-Zweig (schon gelöst: `vercelRollbacks` sagt, dass es nicht abbrechbar ist)
+- [x] app/Store.swift — Beim Neustart wird ein verfolgter Deploy endgültig vergessen, wenn seine Liste (noch) nicht gelesen werden konnte (schon gelöst: `resumeFollowed` wartet auf die gelesene Liste)
+- [x] app/Store.swift — Verfolgte Deploys älter als 2 h werden ohne Journalzeile verworfen (Verfolgung läuft sonst bis 12 h) (schon gelöst: `journalLate`)
+- [x] app/Store.swift — Ist die Zeile beim Ende schon aus der Liste, werden auch Vorschau und Rollback als „… ist live“ gemeldet und eine Vorschau als „rollback“ journaliert (schon gelöst: `set` unterscheidet alle drei)
+- [x] app/MainWindow.swift — Jeder spätere Erfolgs-Toast setzt `stickyError` auf nil, ein Fehlerhinweis verschwindet nach Sekunden statt nach Schließen (schon gelöst: nur ein neuerer Fehler ersetzt ihn)
+- [x] app/Store.swift — Die Namens-/Migrationsfrage läuft je Plattform nacheinander: „Abbrechen“ bei der zweiten lässt die erste schon deployen (schon gelöst: `deploySelected` fragt für den ganzen Lauf)
+- [x] app/MainWindow.swift — Unter „Nur mit Änderungen“ steht „Alles ist live“, auch wenn eine sichtbare Plattform nicht geladen werden konnte oder noch lädt (schon gelöst: `incomplete`)
+- [x] app/App.swift — `deploycenter://journal` öffnet den Verlauf nicht, ohne `project` passiert außer Aktivieren nichts (laut Kommentar so gebaut) (schon gelöst: der Link öffnet den Verlauf)
+- [x] app/App.swift — Die Menüleiste nimmt alle Plattformen mit Zugang, auch abgeschaltete: sie meldet dauerhaft „Noch nicht geladen“ (und `loadedAt.min()` kann ein alter …
+- [x] app/Store.swift — „Mit Claude beheben“ wird im Beobachter-Modus in Zeile, Menü und Details angeboten, das Skript lehnt dann ab (schon gelöst: `canFixWithClaude` prüft `observer`)
+- [x] app/MainWindow.swift — „Auto-Deploy ausschalten“ ist auch im Beobachter-Modus und während eines laufenden Abschaltens klickbar (schon gelöst: Knopf ist dann gesperrt)
+- [x] app/MainWindow.swift — Tastaturbefehle und `HiddenTicks` arbeiten auf `visible`, das eingeklappte Repo-Gruppen enthält: ⌥⌘↩, ⌥⌘H, Leertaste treffen eine unsichtbare Zeile (schon gelöst: `shownRows`, Markierung wird beim Zuklappen gelöst)
+- [x] app/FirstStart.swift — „Zurück“ auf den Verbinden-Schritt sagt VoiceOver „Schritt 0 von 3“ an (schon gelöst: Schritt 0 hat eine eigene Ansage)
+- [x] app/SoftwareUpdate.swift — „Jetzt trotzdem installieren“ verwirft den Install-Handler vor der Rückfrage; bei „Weiterlaufen lassen“ verschwindet das Angebot (Verdacht) (schon gelöst: der Handler bleibt)
+- [x] app/Store.swift — Ist die Menüleiste aus und kein Fenster offen, hört niemand auf `windowRequest` (beide Empfänger fehlen): Klick auf eine Mitteilung tut nichts … (schon gelöst: ein Reopen öffnet das Fenster)
+- [x] app/DetailViews.swift — „Log kopieren (⌥: mit Tokens)“ ist wirkungslos, `deploys logs` maskiert immer (schon gelöst: die Wahl gibt es nicht mehr)
+- [x] app/MainWindow.swift — „Details“ am Fehler-Toast öffnet die rohe Logdatei; der Grund steht nicht im Toast (schon gelöst: Details öffnet das Build-Log im Fenster oder die Meldungen)
+- [x] app/Store.swift — Nach einem Vercel-Rollback zeigt die Zeile grün „Live“ wie nach einem Deploy (schon gelöst: „Zurückgerollt“)
+- [x] app/Store.swift — Bei geschlossenem Fenster aus Palette oder Projektfenster heißt es „Zeile anhaken und unten auf Deploy“; für einen gewählten Commit deployt das aber … (schon gelöst: der Text ist weg, der Commit geht an `deployOne`)
+- [x] app/MainWindow.swift — „Warum jetzt deployen?“ schließt bei leerem Grund und `whyMissing` wird nie true (toter Text) (schon gelöst: Knopf ist bei leerem Grund gesperrt)
+- [x] app/MainWindow.swift — „Nicht verwenden“/„abschalten“ verwirft den Fehlertext von `setProvider` (auch Zeile 1548, SetupViews.swift) (schon gelöst: alle Aufrufer zeigen den Fehler)
+- [x] app/MainWindow.swift — Nach „Neu verbinden“ bleibt der Einrichtungsbildschirm ohne „Abbrechen“, die letzte Liste ist nicht erreichbar (schon gelöst: `back`)
+- [x] app/MainWindow.swift — Ein einzelner `doctor`-Fehler ersetzt das ganze Fenster durch „Etwas fehlt“, obwohl die gespeicherten Listen geladen sind (schon gelöst: nur noch ein Hinweis, solange Listen da sind)
+- [x] app/MainWindow.swift — Für `gh auth login` und `claude login` gibt es nur „Terminal öffnen“ bzw. Text, für die anderen Befehle „Im Terminal ausführen“
+- [x] app/MainWindow.swift — Die Kopierkürzel für Commits, Fehler, Notiz, Name piepen nur, die übrigen zeigen `keyHint()` (schon gelöst: alle zeigen `keyHint()`)
+- [x] app/MainWindow.swift — ⇧⌘C kopiert ohne jede Rückmeldung (schon gelöst: Toast)
+- [x] app/MainWindow.swift — „Seite jetzt prüfen“ zeigt bis zu 20 s nichts, mehrfaches Klicken startet parallele Anfragen (schon gelöst: Toast und `checkingSite`)
+- [x] app/Row.swift — Projektname und Domain haben keine `lineLimit`, lange Namen brechen im schmalen Fenster um (Verdacht) (schon gelöst: beide haben `lineLimit(1)`)
+- [x] app/App.swift — „Update wartet/fehlgeschlagen“ steht nur im App-Menü; ohne Dock-Symbol gibt es keins (schon gelöst: `UpdateMenuSection` in der Menüleiste)
+- [x] app/StoreReminders.swift — Läuft ein Rollback-Countdown im Beobachter-Modus, wird er gezeigt und erst am Ende abgelehnt (schon gelöst: startet dann gar nicht)
+- [x] app/Row.swift — Ablaufende Auto-Deploy-Erlaubnis: Banner und Chip werden erst beim nächsten zufälligen Neuzeichnen entfernt (Verdacht) (schon gelöst: `watchAllowanceEnd`)
+- [x] app/MainWindow.swift — ⇥ im Suchfeld springt in die Liste, die Kopfzeilen-Knöpfe sind per Tab von dort nicht erreichbar (schon gelöst: nur ↓ springt; Kurzbefehl-Liste nachgezogen)
+- [x] app/DetailViews.swift — „Größere Schrift“ liegt nur auf `+`, auf US-Layout braucht das Umschalt (Verdacht) (schon gelöst: auch ⌘=)
+- [x] app/MainWindow.swift — Ein Mausklick hakt die Zeile an, setzt aber vermutlich nicht die Tastaturmarkierung; ⌘L/⌥⌘-Kürzel wirken dann auf eine andere Zeile (Verdacht) (schon gelöst: der Klick setzt `cursor`)
 - [x] app/MainWindow.swift — Gespeicherte Suchen zählen bei jedem Neuzeichnen alle Zeilen je Suche (dank `ViewThatFits` doppelt) (war schon gelöst: `SavedCounts` zählt einmal je Listenstand)
 - [x] app/CommandPalette.swift — Für die VoiceOver-Ansage wird die ganze Fuzzy-Sortierung nach `reorder()` ein zweites Mal gerechnet (war schon gelöst: `reorder()` gibt die Trefferzahl zurück)
 - [x] app/Store.swift — `rulesConfig` liest die Regeldatei synchron aus dem Neuzeichnen der Zeilen (alle 30 s) (war schon gelöst: nachgelesen wird im Hintergrund)
