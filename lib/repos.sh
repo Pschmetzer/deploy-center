@@ -156,7 +156,7 @@ repos_fresh_branch() {  # repos_fresh_branch <repo> <branch>
   local log
   [ "$(git -C "$1" config "branch.$2.merge" 2>/dev/null)" != "refs/heads/$2" ] || return 1
   log="$(git -C "$1" reflog show --format=%gs "refs/heads/$2" 2>/dev/null)" && [ -n "$log" ] || return 1
-  ! grep -qv -e '^branch: Created from' -e ': Fast-forward$' -e '^reset: moving to' -e '^rebase (finish)' <<< "$log"
+  ! grep -qv -e '^branch: Created from' -e '^Branch: renamed ' -e ': Fast-forward$' -e '^reset: moving to' -e '^rebase (finish)' <<< "$log"
 }
 # Used within REPOS_IDLE_MIN minutes: its HEAD log or a top-level entry changed. Not the index: looking
 # (git status, git diff) may rewrite it, so the check itself would count as use.

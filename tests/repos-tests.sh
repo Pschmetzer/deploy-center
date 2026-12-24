@@ -62,7 +62,7 @@ echo z > "$tmp/root/mainahead/z.txt"; g "$tmp/root/mainahead" add -A; g "$tmp/ro
 clone envfile; echo secret > "$tmp/root/envfile/.env"; echo n > "$tmp/root/envfile/.env.local"; echo .env.local >> "$tmp/root/envfile/.git/info/exclude"           # an ignored .env that the new main tracks
 clone hooked; mkdir -p "$tmp/root/hooked/.git/hooks"; printf '#!/bin/sh\ntouch "%s"\n' "$tmp/hook-ran" > "$tmp/root/hooked/.git/hooks/post-merge"; chmod +x "$tmp/root/hooked/.git/hooks/post-merge"
 clone offline
-clone fresh; g "$tmp/root/fresh" switch -qc new origin/main    # a new branch without a commit
+clone fresh; g "$tmp/root/fresh" switch -qc tmp origin/main; g "$tmp/root/fresh" branch -m new   # a new branch without a commit, renamed
 g "$tmp/seed" push -q origin main:refs/heads/rb 2>/dev/null    # a checkout of origin's merged branch is not new
 clone remoteco; g "$tmp/root/remoteco" switch -q rb
 mkdir -p "$HOME/.claude/sessions"                              # two done branches, a running session in or beside them
