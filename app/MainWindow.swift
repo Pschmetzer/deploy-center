@@ -2270,6 +2270,12 @@ struct ContentView: View {
         return selectedAll.filter { !keys.contains(Store.key($0)) }
     }
 
+    /// " · 2 Vercel, 1 Render" beside the count, when more than one platform is ticked.
+    private var platformSplit: String {
+        let per = scopes.map { (name: $0.rawValue, n: store.selected($0).count) }.filter { $0.n > 0 }
+        return per.count > 1 ? " · " + per.map { "\($0.n) \($0.name)" }.joined(separator: ", ") : ""
+    }
+
     /// "≈ $0.40" and the split per platform, for the deploy button's tooltip.
     private var goLiveSplit: String {
         let per = scopes.map { (name: $0.rawValue, n: store.selected($0).count) }.filter { $0.n > 0 }
@@ -2286,7 +2292,7 @@ struct ContentView: View {
             Text(nothingConnected ? Connection.footerHint
                  : count == 0 && store.observer ? L("Observer mode: nothing is deployed from here", "Beobachter-Modus: von hier wird nichts deployt")
                  : count == 0 ? L("Tick the projects that should go live", "Projekte anhaken, die live gehen sollen")
-                            : L("\(count) ticked", "\(count) angehakt"))
+                            : L("\(count) ticked", "\(count) angehakt") + platformSplit)
                 .foregroundStyle(.secondary).lineLimit(1)
                 .help((count > 0 ? L("\(count) ticked", "\(count) angehakt") + "\n" : "")
                       + L("Shift-click ticks everything between the last tick and this one", "Mit ⇧-Klick wird alles zwischen dem letzten Haken und diesem angehakt"))

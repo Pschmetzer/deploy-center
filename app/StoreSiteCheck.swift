@@ -344,7 +344,7 @@ extension Store {
                 if timed {
                     var took = Date().timeIntervalSince(t0)
                     // The first request after a deploy often pays a cold start: ask again before calling it slower.
-                    if let before = Self.median(responseTimes[Self.key(item)] ?? []), Self.slower(before: before, after: took) {
+                    if let before = Self.median(answerTimes(Self.key(item))), Self.slower(before: before, after: took) {
                         let t1 = Date()
                         if Self.siteVerdict(code: await Self.probe(url, timeout: 20).code, networkUp: true) == .fine { took = min(took, Date().timeIntervalSince(t1)) }
                     }
@@ -379,11 +379,17 @@ extension Store {
 
     // MARK: After the first check: the answer time against the last deploy's, and a watch for a while
 
+    /// This run's last answer times; after a restart, the ones the site log kept, so there is a baseline at once.
+    private func answerTimes(_ k: String) -> [TimeInterval] {
+        responseTimes[k] ?? Array(SiteLog.checks(k).compactMap { c in c.ok ? c.ms.map { Double($0) / 1000 } : nil }.suffix(5))
+    }
+
     private func noteResponseTime(_ item: Item, _ t: TimeInterval) {
         let k = Self.key(item)
         // Against the median of the last five: one odd measurement before does not decide.
-        let before = Self.median(responseTimes[k] ?? [])
-        responseTimes[k] = Array(((responseTimes[k] ?? []) + [t]).suffix(5))
+        let earlier = answerTimes(k)
+        let before = Self.median(earlier)
+        responseTimes[k] = Array((earlier + [t]).suffix(5))
         if let b = before, Self.slower(before: b, after: t) {
             say(L("\(item.name) answers slower since this deploy", "\(item.name) antwortet seit diesem Deploy langsamer"),
                 L("\(Int(b * 1000)) ms before, \(Int(t * 1000)) ms now", "vorher \(Int(b * 1000)) ms, jetzt \(Int(t * 1000)) ms"), ok: false)

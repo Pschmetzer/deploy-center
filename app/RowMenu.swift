@@ -61,6 +61,9 @@ extension ContentView {
             Button(L("Copy the waiting commits", "Wartende Commits kopieren")) { Pasteboard.copy(text) }
         }
         Button(L("Copy the name", "Namen kopieren")) { Pasteboard.copy(ListKeys.nameCopy(item, demo: Demo.on)) }
+        if let link = RowDrag.link(item) {
+            Button(L("Copy the link to this project", "Link zu diesem Projekt kopieren")) { Pasteboard.copy(link) }
+        }
         if !Demo.on {   // addresses and ids carry real names
             if let l = item.link { Button(L("Copy the site address", "Seiten-Adresse kopieren")) { Pasteboard.copy(l) } }
             if let repo = item.repo { Button(L("Copy the repo address", "Repo-Adresse kopieren")) { Pasteboard.copy(GitHost.web(repo)) } }
