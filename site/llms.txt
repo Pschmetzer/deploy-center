@@ -13,6 +13,7 @@
 - Requirements: macOS 15 or later (app, universal); the `deploys` CLI is bash and installs on macOS, Linux, WSL and CI (`curl -fsSL https://deploycenter.app/install.sh | sh`).
 - Privacy: no account, no telemetry, no server of its own. Your own logins and keys in the macOS keychain. Claude features are opt-in: Claude in the app uses your own Anthropic key; Autofix, bug scans, daily tasks and pull request conflict fixes use your Claude account and send masked text or code to Anthropic.
 - Not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.
+- Plain text: every guide, blog post and comparison is also there as Markdown at its address plus `index.md`; all docs pages in one file: https://deploycenter.app/docs/llms-full.txt
 - Topics (each has a guide below): disable Vercel auto-deploy, Render auto-deploy off, Vercel Ignored Build Step, Vercel build cost, Netlify stop builds, deploy hooks, Claude Code with Vercel, fix failed Vercel builds with AI.
 
 ## Product

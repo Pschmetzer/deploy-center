@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vercel-Build-Kosten-Rechner: was Auto-Deploy kostet · Deploy Center</title>
+<title>Build-Kosten-Rechner für Vercel und Render · Deploy Center</title>
 <meta name="description" content="Schätze, was Auto-Deploy bei Vercel oder Render im Monat kostet: Projekte × Pushes × Kosten je Build gegen Handdeploy. Kostenlos, läuft in deinem Browser.">
 <meta name="author" content="Deploy Center">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
@@ -18,7 +18,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
-<meta property="og:title" content="Vercel-Build-Kosten-Rechner: was Auto-Deploy kostet · Deploy Center">
+<meta property="og:title" content="Build-Kosten-Rechner für Vercel und Render · Deploy Center">
 <meta property="og:description" content="Schätze, was Auto-Deploy bei Vercel oder Render im Monat kostet: Projekte × Pushes × Kosten je Build gegen Handdeploy. Kostenlos, läuft in deinem Browser.">
 <meta property="og:url" content="https://deploycenter.app/de/vercel-build-kosten-rechner/">
 <meta property="og:image" content="https://deploycenter.app/img/og.png">
@@ -27,13 +27,14 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Vercel-Build-Kosten-Rechner: was Auto-Deploy kostet · Deploy Center">
+<meta name="twitter:title" content="Build-Kosten-Rechner für Vercel und Render · Deploy Center">
 <meta name="twitter:description" content="Schätze, was Auto-Deploy bei Vercel oder Render im Monat kostet: Projekte × Pushes × Kosten je Build gegen Handdeploy. Kostenlos, läuft in deinem Browser.">
 <meta name="twitter:image" content="https://deploycenter.app/img/og.png">
 <meta name="twitter:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
 <link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="alternate" type="application/json+oembed" title="Deploy Center" href="https://deploycenter.app/oembed/rechner.json">
 <link rel="manifest" href="/site.de.webmanifest">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <link rel="stylesheet" href="/css/tokens.css">
@@ -181,6 +182,11 @@
     <div class="field"><div class="fh"><label for="bm">Oder: Minuten pro Build</label><input class="num" id="bm" type="text" inputmode="decimal" autocomplete="off" aria-label="Minuten pro Build"></div><div class="fh"><label for="br">Preis pro Build-Minute, in Cent</label><input class="num" id="br" type="text" inputmode="decimal" autocomplete="off" aria-label="Preis pro Build-Minute in Cent"></div><div class="hint">Optional, für jeden Anbieter mit Build-Minuten (Vercel, Render, Netlify …): Minuten mal Cent pro Minute füllt die Kosten pro Build oben. Den Preis pro Minute nimmst du von der Preisseite deines Anbieters; diese Seite kennt keinen Preis.</div></div>
     <div class="field"><div class="fh"><label for="d">Deploys von Hand pro Projekt und Tag</label><input class="num" id="dn" type="number" inputmode="numeric" step="1" aria-label="Deploys von Hand pro Projekt und Tag, als Zahl"></div><input id="d" type="range" min="1" max="5" value="1"><div class="hint"><label><input type="checkbox" id="dweek"> Pro Woche statt pro Tag (ein Deploy am Freitag ist 1)</label></div></div>
     <div class="field"><div class="fh"><label for="w">Arbeitstage im Monat</label><input class="num" id="wn" type="number" inputmode="numeric" step="1" aria-label="Arbeitstage im Monat, als Zahl"></div><input id="w" type="range" min="5" max="31" value="22"></div>
+    <details class="field" id="real"><summary>Meine echten Zahlen nehmen</summary>
+      <p class="hint">Führe <code>deploys simulate --json</code> im Terminal aus und füge ein, was es ausgibt. Es wird nur in diesem Browser gelesen und nirgendwohin geschickt; Projektnamen werden weder angezeigt noch in den Link geschrieben.</p>
+      <textarea id="sim" rows="4" spellcheck="false" autocomplete="off" aria-label="Ausgabe von deploys simulate --json"></textarea>
+      <button class="btn" id="simbtn" type="button">Übernehmen</button>
+      <p class="hint" id="simsay" role="status"></p></details>
   </div>
   <div class="card result">
     <p class="sr" id="said" aria-live="polite"></p>
@@ -190,7 +196,7 @@
     <p class="next"><a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest" target="_blank" rel="noopener">Schluss damit: Deploy Center holen (kostenlos)</a> <a class="byhand" href="/de/anleitungen/vercel-auto-deploy-abschalten/">Oder Auto-Deploy von Hand abschalten</a></p>
     <div class="row"><span>Mit Auto-Deploy</span><b id="now">–</b></div>
     <div class="row"><span>Deploy von Hand</span><b id="after">–</b></div>
-    <div class="share"><a class="btn" id="tweet" target="_blank" rel="noopener">Auf X teilen</a> <button class="btn" id="copylink" type="button">Link kopieren</button> <button class="btn" id="resetbtn" type="button">Zurücksetzen</button> <button class="btn" id="sharebtn" type="button" hidden>Teilen …</button> <button class="btn" id="mdbtn" type="button">Bericht kopieren (Markdown)</button> <button class="btn" id="csvbtn" type="button">CSV herunterladen</button></div>
+    <div class="share"><a class="btn" id="tweet" target="_blank" rel="noopener">Auf X teilen</a> <a class="btn" id="bsky" target="_blank" rel="noopener">Auf Bluesky teilen</a> <a class="btn" id="linkedin" target="_blank" rel="noopener">Auf LinkedIn teilen</a> <button class="btn" id="copylink" type="button">Link kopieren</button> <button class="btn" id="resetbtn" type="button">Zurücksetzen</button> <button class="btn" id="sharebtn" type="button" hidden>Teilen …</button> <button class="btn" id="mdbtn" type="button">Bericht kopieren (Markdown)</button> <button class="btn" id="csvbtn" type="button">CSV herunterladen</button> <button class="btn" id="pngbtn" type="button">Bild herunterladen</button> <button class="btn" id="bossbtn" type="button">Text fürs Team kopieren</button></div>
   </div>
 </div>
 
@@ -218,7 +224,7 @@ Ersparnis          = mit Auto-Deploy − Deploy von Hand</code></pre>
   <li><b>Minuten statt Cent.</b> Rechnet dein Anbieter Build-Minuten ab, trage die Minuten eines durchschnittlichen Builds und den Preis pro Minute in Cent ein (von der Preisseite des Anbieters): Die Seite multipliziert beides zu den Kosten pro Build und hängt <code>m</code> und <code>r</code> an den Teilen-Link. Das geht genauso für Render, Netlify und jeden anderen Anbieter; die Seite selbst kennt keine Preise.</li>
   <li><b>Previews zählen.</b> Pushes auf jeden Branch bauen bei Vercel eine Vorschau. Rechne sie mit ein oder stelle die Regler nur für Produktion ein.</li>
   <li><b>Freikontingent nicht abgezogen.</b> Enthaltene Build-Minuten deines Tarifs (z. B. bei Vercel Pro) sind in der Rechnung nicht abgezogen; die Zahlen sind eine Obergrenze. Nimm bei den Kosten pro Build nur den Teil, den du wirklich bezahlst.</li>
-  <li><b>Nichts verlässt deinen Browser.</b> Die Zahlen bleiben auf dieser Seite; der Teilen-Link enthält nur die fünf Reglerwerte.</li>
+  <li><b>Nichts verlässt deinen Browser.</b> Die Zahlen bleiben auf dieser Seite, auch die eingefügte Ausgabe von <code>deploys simulate --json</code> und das geladene Bild; der Teilen-Link enthält nur die fünf Reglerwerte.</li>
 </ul>
 
 <h2>Deine Kosten pro Build finden</h2>
@@ -248,7 +254,7 @@ Manche Seiten entfernen Frames (Newsletter-Archive zum Beispiel). Diese Fassung 
   title="Vercel-Build-Kosten-Rechner" width="100%" height="620"
   loading="lazy" allow="clipboard-write; web-share" style="border:0"&gt;&lt;/iframe&gt;
 &lt;p&gt;Quelle: &lt;a href="https://deploycenter.app/de/vercel-build-kosten-rechner/"&gt;Deploy-Center-Kostenrechner&lt;/a&gt;&lt;/p&gt;</code></pre>
-<p> Die englische Fassung: <a href="/de/vercel-build-kosten-rechner/">Vercel-Build-Kosten-Rechner: was Auto-Deploy kostet</a>.</p>
+<p>Die englische Fassung: <a href="/vercel-build-cost-calculator/" hreflang="en" lang="en">Build cost calculator for Vercel and Render</a>.</p>
 
 <h2 id="faq">Fragen</h2>
   <details><summary>Was kostet ein Vercel-Build?</summary><p>Das hängt von deinem Tarif, der Build-Maschine und der Laufzeit des Builds ab. Teile die Build-Kosten des letzten Monats auf deiner Nutzungsseite durch die Zahl der Builds, dann hast du deine eigene Zahl.</p></details>
