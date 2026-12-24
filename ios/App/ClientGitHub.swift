@@ -251,9 +251,17 @@ struct GitHub {
         let list = (try await http.get("/repos/\(repo)/pulls?state=open&per_page=50&base=\(Self.queryValue(branch))") as? [JSON]) ?? []
         var out: [OpenPull] = list.compactMap(Self.pull)
         guard !http.token.isEmpty else { return out }
-        for i in out.indices.prefix(10) {
-            guard let sha = out[i].sha else { continue }
-            out[i].checks = await checks(repo: repo, sha: sha)
+        // At most four pull requests at a time, as in fill().
+        let api = self
+        await withTaskGroup(of: (Int, OpenPull.Checks?).self) { g in
+            var n = 0
+            for i in out.indices.prefix(10) {
+                guard let sha = out[i].sha else { continue }
+                if n >= 4, let done = await g.next() { out[done.0].checks = done.1; n -= 1 }
+                g.addTask { (i, await api.checks(repo: repo, sha: sha)) }
+                n += 1
+            }
+            for await done in g { out[done.0].checks = done.1 }
         }
         return out
     }
