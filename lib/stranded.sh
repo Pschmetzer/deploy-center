@@ -121,14 +121,20 @@ stranded_one() {  # stranded_one <tree> <now> <live cwds, newline separated> <se
   repos_under "$t" "$t/.claude/worktrees" <<<"$3" && return 0
   repo="$(git -C "$t" rev-parse --path-format=absolute --git-common-dir 2>/dev/null | sed 's#/\.git$##' || true)"
   br="$(git -C "$t" symbolic-ref -q --short HEAD 2>/dev/null || echo "")"
+  # Rescued before? stranded-rescued.json (written by `repos rescue --yes`) names the branch and pull request; "newSince"
+  # says whether the folder changed after that (unknown for an entry from before the time was recorded).
+  local resc='null' rec="$CONFIG_DIR/stranded-rescued.json"
+  [ ! -s "$rec" ] || resc="$(jq -c --arg p "$t" '(.[$p] // null) | if . == null then null else {branch, pr: (.pr // null), at: (.at // null)} end' "$rec" 2>/dev/null || echo null)"
+  [ -n "$resc" ] || resc='null'
   jq -nc --arg path "$t" --arg repo "$repo" --arg branch "$br" --argjson changed "$n" --argjson unpushed "$up" \
-    --argjson stashes "$stashes" --argjson other "$other" --argjson last "$last" --argjson now "$now" --argjson s "$4" --arg remote "$([ -n "$remotes" ] && echo yes)" '
+    --argjson stashes "$stashes" --argjson other "$other" --argjson last "$last" --argjson now "$now" --argjson s "$4" --arg remote "$([ -n "$remotes" ] && echo yes)" --argjson resc "$resc" '
     ($s[$path] // null) as $x
     | {path: $path, name: ($path | split("/") | last), repo: $repo, repoName: ($repo | split("/") | last),
        branch: $branch, changed: $changed, unpushed: $unpushed, stashes: $stashes, otherUnpushed: $other, hasRemote: ($remote == "yes"),
        lastChange: $last, idleHours: ((($now - $last) / 3600) | floor),
        session: (if $x == null then "none" elif $x.archived then "archived" else "open" end),
-       title: ($x.title // "")}
+       title: ($x.title // ""),
+       rescued: (if $resc == null then null else $resc + {newSince: (if $resc.at == null then null else ($last > $resc.at) end)} end)}
     | . + {class: (if .session == "archived" then "archived" elif .session == "none" then "no-session" else "idle" end)}'
 }
 
@@ -165,7 +171,7 @@ stranded_print() {
   jq -r '
     (if .skipped then "Note: \(.skipped)." else empty end),
     "Work left behind: \(.summary.folders) folder\(if .summary.folders == 1 then "" else "s" end), \(.summary.files) changed file\(if .summary.files == 1 then "" else "s" end), \(.summary.unpushed) commit\(if .summary.unpushed == 1 then "" else "s" end) on no remote",
-    (.items[] | "  \(.class | if . == "archived" then "archived  " elif . == "no-session" then "no session" else "idle      " end)  \(.name) [\(.branch // "-")]  \(.changed) files, \(.unpushed) unpushed\(if (.otherUnpushed // 0) > 0 then ", \(.otherUnpushed) on other branches" else "" end)\(if (.stashes // 0) > 0 then ", \(.stashes) stashes" else "" end)\(if .hasRemote == false then ", only local (no remote)" else "" end), idle \(.idleHours) h  \(.path)"),
+    (.items[] | "  \(.class | if . == "archived" then "archived  " elif . == "no-session" then "no session" else "idle      " end)  \(.name) [\(.branch // "-")]  \(.changed) files, \(.unpushed) unpushed\(if (.otherUnpushed // 0) > 0 then ", \(.otherUnpushed) on other branches" else "" end)\(if (.stashes // 0) > 0 then ", \(.stashes) stashes" else "" end)\(if .rescued then ", rescued to \(.rescued.branch)\(if .rescued.pr then " (\(.rescued.pr))" else " (open a pull request by hand)" end)\(if .rescued.newSince then ", new changes since" else "" end)" else "" end)\(if .hasRemote == false then ", only local (no remote)" else "" end), idle \(.idleHours) h  \(.path)"),
     (if .summary.folders > 0 then "Rescue one to a draft pull request: deploys repos rescue <folder> (shows first; --yes does it)" else empty end)'
 }
 
@@ -357,8 +363,8 @@ stranded_rescue() {
   mkdir -p "$CONFIG_DIR"
   # A record that cannot be read is kept as .bad and started again: else no entry is ever written and the same state is rescued at every run.
   if [ -s "$rec" ] && ! jq -e 'type == "object"' "$rec" >/dev/null 2>&1; then cp -f "$rec" "$rec.bad" 2>/dev/null || true; echo "Warning: $rec cannot be read; kept as $rec.bad and started again." >&2; echo '{}' > "$rec"; fi
-  jq -n --argjson cur "$( [ -s "$rec" ] && cat "$rec" || echo '{}')" --arg p "$t" --arg k "$tree:$head" --arg b "$branch" --arg pr "$pr" \
-    '$cur + {($p): {key: $k, branch: $b, pr: $pr}}' > "$rec.tmp" 2>/dev/null && mv -f "$rec.tmp" "$rec"
+  jq -n --argjson cur "$( [ -s "$rec" ] && cat "$rec" || echo '{}')" --arg p "$t" --arg k "$tree:$head" --arg b "$branch" --arg pr "$pr" --argjson at "$now" \
+    '$cur + {($p): {key: $k, branch: $b, pr: $pr, at: $at}}' > "$rec.tmp" 2>/dev/null && mv -f "$rec.tmp" "$rec"
   journal_add cli repos live "rescued $(basename "$t") to $branch${pr:+ ($pr)}" 2>/dev/null || true
   local tail="; draft pull request: $pr"; [ -n "$pr" ] || tail=" (no pull request: gh failed; open one for $branch by hand)"
   say rescued "Pushed $what to $branch$tail" "$pr"
