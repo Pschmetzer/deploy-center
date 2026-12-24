@@ -1,4 +1,4 @@
-// Deploy Center — "Test question" in Settings → Claude: starts the MCP server the way Claude would, asks it to
+// Deploy Center — "Check connection" in Settings → Claude: starts the MCP server the way Claude would, asks it to
 // introduce itself and to list its tools, and says how long the answer took. No tool is called, nothing is read from
 // an account.
 
@@ -28,6 +28,15 @@ enum ClaudeProbe {
             return tools.compactMap { $0["name"] as? String }
         }
         return nil
+    }
+
+    /// One line on what the server is started with: Node, the server file and the `deploys` it is given (DEPLOYS_BIN).
+    static func setup(node: String, server: String, deploys: String, isExecutable: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> (ok: Bool, text: String) {
+        let name = { (p: String) in (p as NSString).lastPathComponent }
+        let bin = isExecutable(deploys)
+        let text = L("Node: \(node) · Server: \(name(server)) · DEPLOYS_BIN: \(deploys)\(bin ? "" : " (not executable)")",
+                     "Node: \(node) · Server: \(name(server)) · DEPLOYS_BIN: \(deploys)\(bin ? "" : " (nicht ausführbar)")")
+        return (bin, text)
     }
 
     /// `seconds` until the introduction was answered; `tools` is nil when the list did not come.
@@ -71,7 +80,7 @@ struct ClaudeProbeButton: View {
 
     var body: some View {
         HStack {
-            Button(busy ? L("Asking …", "Frage …") : L("Test question", "Testfrage")) {
+            Button(busy ? L("Checking …", "Prüfe …") : L("Check connection", "Verbindung prüfen")) {
                 busy = true
                 Task { await test(); busy = false }
             }
@@ -88,17 +97,18 @@ struct ClaudeProbeButton: View {
         let server = ClaudeEnv.server()
         guard let path = server.path else { result = (false, server.problem ?? ""); return }
         guard let node = await ClaudeEnv.node() else { result = (false, L("Node.js was not found.", "Node.js wurde nicht gefunden.")); return }
+        let setup = ClaudeProbe.setup(node: node, server: path, deploys: Tool.path)
         if let a = await ClaudeProbe.run(node: node, server: path, deploys: Tool.path) {
             let t = DiskText.number(a.seconds)
             let answered = L("The server answered in \(t) s.", "Der Server hat in \(t) s geantwortet.")
             if let names = a.tools, !names.isEmpty {
                 let first = names.prefix(5).joined(separator: ", ") + (names.count > 5 ? ", …" : "")
-                result = (true, answered + " " + L("Tools: \(names.count) (\(first))", "Werkzeuge: \(names.count) (\(first))"))
+                result = (setup.ok, answered + " " + L("Tools: \(names.count) (\(first))", "Werkzeuge: \(names.count) (\(first))") + "\n" + setup.text)
             } else {
-                result = (false, answered + " " + L("But it listed no tools.", "Es hat aber keine Werkzeuge genannt."))
+                result = (false, answered + " " + L("But it listed no tools.", "Es hat aber keine Werkzeuge genannt.") + "\n" + setup.text)
             }
         } else {
-            result = (false, L("The server did not answer within 10 seconds.", "Der Server hat nicht innerhalb von 10 Sekunden geantwortet."))
+            result = (false, L("The server did not answer within 10 seconds.", "Der Server hat nicht innerhalb von 10 Sekunden geantwortet.") + "\n" + setup.text)
         }
     }
 }

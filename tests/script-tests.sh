@@ -1131,6 +1131,7 @@ ad_list_vercel() { [ "$VLIST" = down ] && { echo "Error: vercel: not logged in" 
 ad_list_render() { echo "$RLIST"; }
 ad_off() { [ "$2" = "$GFAIL" ] && { echo "Error: Vercel: could not disconnect $2" >&2; exit 1; }; echo "off $1 $2 $3" >> "$CALLS"; echo "$1: $2 no longer deploys on push"; }
 ad_on() { [ "$2" = "$GFAIL" ] && { echo "Error: no" >&2; exit 1; }; echo "on $1 $2 $3 allowed=$(jq -c 'keys' "$ALLOW_FILE" 2>/dev/null)" >> "$CALLS"; }
+ad_build_since() { grep -qx "$2" "$gd/built" 2>/dev/null; }   # a build of <name> started since the allowance
 # guard_run in $(…) runs in a subshell: its GUARD_ACTIONS come back through a file.
 gr() { : > "$CALLS"; guard_run "$@" >/dev/null 2>&1; local r=$?; echo "$GUARD_ACTIONS" > "$gd/actions"; echo "$r"; }
 gacts() { cat "$gd/actions"; }
@@ -1209,6 +1210,19 @@ out="$( ( allow_main vercel web 0 ) 2>&1)"; rc=$?
 expect "autodeploy allow: hours outside 1-168 are refused" "$rc:$(echo "$out" | grep -c 'between 1 and 168')" "1:1"
 out="$( ( allow_main heroku web 2 ) 2>&1)"; rc=$?
 expect "autodeploy allow: a wrong platform is refused" "$rc" "1"
+# once: one project, one build. The allowance ends as soon as a build started; before that the guard leaves it on.
+rm -f "$ALLOW_FILE" "$ONCE_FILE" "$gd/built"; VLIST='[{"name":"web","id":"web","auto":true}]'; RLIST='[]'
+out="$( ( allow_main vercel web once ) 2>&1)"; rc=$?
+expect "autodeploy allow once: allowance with a 24 h safety end, marked once" "$rc:$(( ($(jq '."vercel:web"' "$ALLOW_FILE") - now + 30) / 3600 )):$(jq -c 'keys' "$ONCE_FILE"):$(allow_list | jq -c '[.[].once]'):$(echo "$out" | grep -c 'exactly one build')" '0:24:["vercel:web"]:[true]:1'
+expect "autodeploy allow once: no build yet, the guard leaves auto-deploy on" "$(gr ""):$(offs):$(jq -c 'keys' "$ALLOW_FILE")" '0::["vercel:web"]'
+echo web > "$gd/built"
+expect "autodeploy allow once: a build started, the allowance ends and auto-deploy goes off" "$(gr ""):$(offs):$(jq -c 'keys' "$ALLOW_FILE"):$(jq -c 'keys' "$ONCE_FILE")" '0:vercel web,:[]:[]'
+rm -f "$gd/built"
+expect "autodeploy allow once: all, --all, forever platforms are refused" "$( ( allow_main all web once ) >/dev/null 2>&1; echo $?)$( ( allow_main vercel --all once ) >/dev/null 2>&1; echo $?)$( ( allow_main heroku web once ) >/dev/null 2>&1; echo $?)" "111"
+( allow_main vercel web once ) >/dev/null 2>&1; ( allow_main vercel web 3 ) >/dev/null 2>&1
+expect "autodeploy allow: a plain allowance replaces a one-time mark" "$(jq -c 'keys' "$ONCE_FILE")" '[]'
+( allow_main vercel web once ) >/dev/null 2>&1; ( revoke_main vercel web ) >/dev/null 2>&1
+expect "autodeploy revoke: also withdraws the one-time mark" "$(jq -c 'keys' "$ONCE_FILE"):$(jq -c 'keys' "$ALLOW_FILE")" '[]:[]'
 out="$( ( allow_main vercel web forever ) 2>&1)"; rc=$?
 expect "autodeploy allow: forever is a standing exception that never ends" "$rc:$(jq '."vercel:web" == 9999999999' "$ALLOW_FILE"):$(echo "$out" | grep -c 'until revoked'):$(allow_covers vercel web $(( $(date +%s) + 99999999 )) && echo covered)" "0:true:1:covered"
 # --all: only Vercel projects whose repo is remembered are connected again.

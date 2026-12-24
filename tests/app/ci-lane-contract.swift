@@ -128,6 +128,12 @@ import AppKit
         expect("light none", CostInsights.light(week: 30, budget: 0) == nil, true)
         let c = try! JSONDecoder().decode(Costs.self, from: Data(#"{"days":[{"day":"2026-11-01","total":2,"build":1},{"day":"2026-11-02","total":3,"build":2}],"projects":[{"name":"a","build":10,"builds":10},{"name":"b","build":4,"builds":2}],"offDay":null,"buildsComplete":true}"#.utf8))
         expect("once a day saving", CostInsights.onceADaySaving(c), 3.0)
+        let now = Date(), fl = [JournalEntry(at: now, platform: "vercel", name: "a", result: "failed", seconds: nil, detail: nil),
+                                JournalEntry(at: now.addingTimeInterval(-9 * 86_400), platform: "vercel", name: "a", result: "failed", seconds: nil, detail: nil),
+                                JournalEntry(at: now, platform: "vercel", name: "x", result: "failed", seconds: nil, detail: nil)]
+        let fc = CostInsights.failedBuildCost(fl, since: now.addingTimeInterval(-7 * 86_400), perBuild: { $0 == "a" ? 0.5 : nil })
+        expect("failed build cost: old and unpriced left out", "\(fc?.count ?? 0) \(fc?.usd ?? 0)", "1 0.5")
+        expect("failed build cost: none", CostInsights.failedBuildCost([], since: now, perBuild: { _ in 1 }) == nil, true)
         expect("series", CostInsights.series(c.days), [1.0, 2.0])
         expect("report escapes a pipe in a name", CostInsights.mdCell("a|b\nc"), "a\\|b c")
         expect("plural one", plural(1, "project", "projects"), "1 project")

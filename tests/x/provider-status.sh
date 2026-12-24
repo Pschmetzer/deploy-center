@@ -25,4 +25,24 @@ expect "no escape code" "$(grep -c $'\x1b' <<<"$o")" "0"
 expect "json" "$(PATH="$tmp/bin:$PATH" cli provider-status github vercel --json | jq -c '[.incidents, (.providers | length)]')" "[1,2]"
 expect "only status.json pages are asked" "$(grep -vc '/api/v2/status.json$' "$CURL_LOG")" "0"
 cli provider-status nope >/dev/null 2>&1; expect "an unknown provider exits 2" "$?" "2"
+# --components / --uses: only a component you use counts
+cat > "$tmp/bin/curl" <<'C'
+#!/bin/bash
+u="${*: -1}"
+case "$u" in
+  *vercel-status*/status.json) echo '{"status":{"indicator":"minor","description":"Partially Degraded Service"}}' ;;
+  *vercel-status*/components.json) echo '{"components":[{"name":"Dashboard","status":"degraded_performance"},{"name":"Builds","status":"operational"},{"name":"Edge Network","status":"operational"},{"name":"Group","group":true,"status":"degraded_performance"}]}' ;;
+  *githubstatus*/status.json) echo '{"status":{"indicator":"minor","description":"Minor Service Outage"}}' ;;
+  *githubstatus*/components.json) echo '{"components":[{"name":"Git Operations","status":"partial_outage"}]}' ;;
+  *) exit 22 ;;
+esac
+C
+o="$(PATH="$tmp/bin:$PATH" cli provider-status vercel --components)"; rc=$?
+has "components: the affected one is listed" "$o" "- Dashboard: degraded_performance"; expect "components: still an incident without --uses" "$rc" "1"
+o="$(PATH="$tmp/bin:$PATH" cli provider-status vercel --uses Builds,Edge)"; rc=$?
+has "uses: an incident outside your components is quiet" "$o" "none of the components you use is affected"; expect "uses: exit 0" "$rc" "0"
+o="$(PATH="$tmp/bin:$PATH" cli provider-status github --uses 'git operations')"; rc=$?
+has "uses: a component you use alarms" "$o" "INCIDENT github"; expect "uses: exit 1" "$rc" "1"
+expect "pstatus_components: a body that is not JSON is null" "$(bash -c '. lib/x-provider-status.sh; pstatus_components "nope" ""')" "null"
+
 exit "$fails"

@@ -266,6 +266,18 @@ final class Store: ObservableObject {
         UserDefaults.standard.set(Array(critical).sorted(), forKey: "criticalProjects")
         objectWillChange.send()
     }
+    /// Projects kept out of the menu bar number, its list and the Dock badge (the window still shows them).
+    /// Kept on this Mac; a different mark from "hide" and from "no notifications".
+    @Published var menuMuted: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "menuMuted") ?? [])
+    func isMenuMuted(_ i: Item) -> Bool { menuMuted.contains(Self.key(i)) }
+    /// What the menu bar and the Dock badge leave out: hidden or muted for the menu bar.
+    func menuHidden(_ i: Item) -> Bool { isHidden(i) || isMenuMuted(i) }
+    /// The number on the menu bar and the Dock badge: `waiting.projects` without the muted projects.
+    var menuWaitingProjects: Int { allItems.filter { isWaiting($0) && !isMenuMuted($0) }.count }
+    func toggleMenuMuted(_ i: Item) {
+        if menuMuted.remove(Self.key(i)) == nil { menuMuted.insert(Self.key(i)) }
+        UserDefaults.standard.set(menuMuted.sorted(), forKey: "menuMuted")
+    }
     /// A live deploy of a critical project asks for its name; previews and observers do not.
     /// Migrations in what waits ask for a tick first (FEA-036), in the same places.
     /// The questions a live deploy asks first (migrations, critical names), for a deploy planned for later.
