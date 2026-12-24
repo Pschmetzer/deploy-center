@@ -12,7 +12,7 @@ func runManagedConfigTests() {
         "organizationName": "Acme IT", "supportURL": "https://help.example.com/deploy", "role": "Deployer",
         "requireAppLock": true, "maxLockGraceMinutes": 1, "biometricsOnly": true, "allowDeployFromPhone": true,
         "allowRollbackFromPhone": true, "allowSettingsExport": false, "allowDiagnosticsShare": false, "hideProjectNames": true,
-        "allowSpotlight": false, "allowMacLink": false, "allowDemoMode": false, "allowedProviders": ["Vercel", "github"],
+        "allowSpotlight": false, "allowMacLink": false, "allowMacRemote": false, "allowDemoMode": false, "allowedProviders": ["Vercel", "github"],
         "vercelTeamIds": ["team_acme"], "githubOrgs": ["Acme"], "blockedProjects": ["billing", "shop-*"],
         "keyMaxAgeDays": 90, "maxBulkDeploy": 3, "undoWindowMinSeconds": 5, "minimumAppVersion": "1.4",
         "notificationPreview": "counts",
@@ -30,6 +30,18 @@ func runManagedConfigTests() {
     check(strict.preview(user: "full") == "counts" && strict.preview(user: "none") == "none" && none.preview(user: "full") == "full",
           "managed: the stricter notification preview")
     check(ManagedConfig.read(["requireAppLock": false]).appLock(user: true), "managed: false does not turn the person's lock off")
+
+    // The Mac remote (RemoteLog.swift): off by the MDM, else a deploy, rollback or free command as a direct one
+    let verb = { (n: String) in RemoteVerb.named(n)! }
+    let all = Roles.effective([]), looker = Roles.effective([(.local, .viewer)]), oncall = Roles.effective([(.local, .emergency)])
+    check(Roles.remoteRefusal(verb("status"), all, managed: strict)?.contains("Acme IT") == true && Roles.remoteRefusal(verb("status"), looker, managed: none) == nil,
+          "managed: the Mac remote off stops every command; a viewer still looks")
+    check(["deploy", "rollback", "shell.run"].allSatisfy { Roles.remoteRefusal(verb($0), project: "shop", looker, managed: none) != nil && Roles.remoteRefusal(verb($0), project: "shop", all, managed: none) == nil }
+          && Roles.remoteRefusal(verb("rollback"), project: "shop", oncall, managed: none) == nil && Roles.remoteRefusal(verb("deploy"), project: "shop", oncall, managed: none) != nil,
+          "remote: the role holds a deploy, a rollback and a free command")
+    check(Roles.remoteRefusal(verb("deploy"), project: "vercel:billing", all, managed: ManagedConfig.read(["blockedProjects": ["billing"]])) != nil
+          && Roles.remoteRefusal(verb("deploy"), project: "shop", all, managed: ManagedConfig.read(["freezeCalendar": ["2000-01-01/2999-01-01"]])) != nil,
+          "remote: a blocked project and a freeze of the MDM")
 
     // What may be done
     check(strict.refusal(.deploy, project: "api") == nil, "managed: a deploy of an allowed project")

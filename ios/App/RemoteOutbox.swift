@@ -84,6 +84,7 @@ final class RemoteOutbox: ObservableObject {
 
     /// Asks the Mac to pair: the public key goes out as `pair.<device>`; the person compares the fingerprint on both screens.
     func requestPairing(name: String) {
+        if let why = ManagedConfig.current.refusal(.macRemote) { problem = why; return }
         do {
             let pem = try RemoteIdentity.publicKeyPEM()
             pairingFingerprint = try RemoteKey.fingerprint(pem: pem)
@@ -93,11 +94,42 @@ final class RemoteOutbox: ObservableObject {
         } catch { problem = L("The key could not be made.", "Der Schlüssel konnte nicht erzeugt werden.") }
     }
 
-    /// Signs and writes a command. Face ID first for a class from `session` on.
+    /// Why this iPhone may not send <v>: the MDM and the role as for a direct deploy, and for a project the phone lists,
+    /// the MDM's block and the team rules (deploy-center.json). A refusal goes into the audit log.
+    private func remoteRefusal(_ v: RemoteVerb, _ args: [String: String]) async -> String? {
+        let store = PhoneStore.shared
+        let named = args["project"].map { $0.split(separator: ":").last.map(String.init) ?? $0 }
+        if let why = Roles.remoteRefusal(v, project: named, Roles.current(), managed: .current) {
+            if v.cls == .live || v.cls == .shell { audit(.refused, v, named, "refused by the role or the device management") }
+            return why
+        }
+        guard v.cls == .live, !store.demo else { return nil }
+        if let b = PolicyCheck.banner(store.policyViolations.filter { $0.severity == .block }) {
+            audit(.refused, v, named, "refused by the device management's rules")
+            return b.text
+        }
+        let kind: Policy.Kind = v.name == "rollback" ? .rollback : .deploy
+        for p in store.projects where p.name.caseInsensitiveCompare(named ?? "") == .orderedSame {
+            let sha = args["sha"].map { s in p.headSha.flatMap { $0.hasPrefix(s) ? $0 : nil } ?? s }
+            // Another commit than the newest: its ticket is read from its own pull request, not from the newest message.
+            if await store.passGate(p, kind, sha: sha, message: sha == p.headSha ? nil : "", quiet: true) == nil {
+                return store.gateLocks[p.key].map { DeployGate.message($0, name: p.shownName, kind: kind) }
+                    ?? L("The team rules do not allow this.", "Die Team-Regeln erlauben das nicht.")
+            }
+        }
+        return nil
+    }
+
+    private func audit(_ event: AuditLog.Event, _ v: RemoteVerb, _ project: String?, _ what: String, sha: String? = nil) {
+        AuditTrail.record(.init(at: Date(), event: event, platform: "iPhone", name: project ?? "", detail: "remote \(v.name) \(what)", sha: sha))
+    }
+
+    /// Signs and writes a command. Role and MDM first, then Face ID for a class from `session` on.
     @discardableResult
     func send(_ verb: String, _ args: [String: String] = [:], pin: RemotePin? = nil, title: String? = nil) async -> String? {
         guard available else { problem = L("No iCloud Keychain link in this build.", "Kein iCloud-Schlüsselbund in diesem Build."); return nil }
         guard let v = RemoteVerb.named(verb) else { problem = "?"; return nil }
+        if let why = await remoteRefusal(v, args) { problem = why; return nil }
         if v.cls.needsFaceID {
             let ok = (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: L("Send a command to your Mac", "Einen Befehl an deinen Mac senden"))) == true
             guard ok else { problem = L("Face ID was not confirmed.", "Face ID wurde nicht bestätigt."); return nil }
@@ -110,6 +142,8 @@ final class RemoteOutbox: ObservableObject {
             guard s == errSecSuccess else { problem = L("iCloud Keychain refused the command (error \(s)).", "Der iCloud-Schlüsselbund hat den Befehl abgelehnt (Fehler \(s))."); return nil }
             RemoteIdentity.keepSeq(seq)
             log.add(RemoteEntry(id: c.id, verb: verb, title: title ?? verb, sentAt: Date())); persist(); problem = nil
+            // A note: the Mac journals the deploy itself. A free command's text stays out of the log.
+            if v.cls == .live || v.cls == .shell { audit(.note, v, args["project"], "sent to the Mac", sha: args["sha"]) }
             watch()
             return c.id
         } catch { problem = L("The command could not be built.", "Der Befehl konnte nicht gebaut werden."); return nil }

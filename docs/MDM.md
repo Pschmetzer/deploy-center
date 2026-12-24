@@ -41,6 +41,7 @@ Menu names change between versions of the consoles; the key is always the manage
 | `hideProjectNames` | true/false | Names are masked in the app, widgets and notifications. |
 | `allowSpotlight` | true/false | false: projects stay out of Spotlight. |
 | `allowMacLink` | true/false | false: keys are not taken from a Mac over iCloud Keychain. |
+| `allowMacRemote` | true/false | false: the [Mac remote](REMOTE.md) is off: no commands to a Mac and no pairing. When it is on, a remote deploy or rollback follows the role, `allowDeployFromPhone`, `allowRollbackFromPhone`, `blockedProjects`, `freezeCalendar` and `workHours` as a direct one does, and is written to the audit log. |
 | `allowDemoMode` | true/false | false: the demo mode with made-up projects is off. |
 | `allowedProviders` | list | Any of vercel, render, github. Keys for others are not used. |
 | `vercelTeamIds` | list | Only these team IDs are read (no personal projects). |

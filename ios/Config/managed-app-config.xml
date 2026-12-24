@@ -21,6 +21,7 @@
     <boolean keyName="hideProjectNames"/>
     <boolean keyName="allowSpotlight"/>
     <boolean keyName="allowMacLink"/>
+    <boolean keyName="allowMacRemote"/>
     <boolean keyName="allowDemoMode"/>
     <stringArray keyName="allowedProviders"/>
     <stringArray keyName="vercelTeamIds"/>
@@ -211,6 +212,16 @@
         <description>
           <language value="en-US">false: keys are not taken from a Mac over iCloud Keychain.</language>
           <language value="de-DE">false: Schlüssel werden nicht über den iCloud-Schlüsselbund vom Mac übernommen.</language>
+        </description>
+      </field>
+      <field keyName="allowMacRemote" type="checkbox">
+        <label>
+          <language value="en-US">Allow the Mac remote</language>
+          <language value="de-DE">Mac-Fernsteuerung erlauben</language>
+        </label>
+        <description>
+          <language value="en-US">false: this iPhone sends no commands to a Mac and does not pair with one.</language>
+          <language value="de-DE">false: dieses iPhone schickt keine Befehle an einen Mac und koppelt sich mit keinem.</language>
         </description>
       </field>
       <field keyName="allowDemoMode" type="checkbox">

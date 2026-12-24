@@ -42,6 +42,12 @@ store = "".join(open(os.path.join(root, "ios/App", f), encoding="utf-8").read() 
 for action in sorted(set(re.findall(r"refusedByRole\(\.(\w+)", store))):
     if not re.search(r"\.%s\b" % action, tests) or "Roles." not in tests:
         bad.append("refusedByRole(.%s) has no check in ios/Tests" % action)
+# The other way to a host: a command for the Mac. The function that writes it asks the role and the MDM first.
+outbox = open(os.path.join(root, "ios/App/RemoteOutbox.swift"), encoding="utf-8").read()
+send = outbox[outbox.find("func send("):]
+ask, write = send.find("await remoteRefusal("), send.find("PhoneLink.writeItem(")
+if ask < 0 or write < 0 or ask > write or "Roles.remoteRefusal(" not in outbox:
+    bad.append("ios/App/RemoteOutbox.swift: send() must ask remoteRefusal (Roles.remoteRefusal) before it writes the command")
 if writes == 0:
     bad.append("no write found: the pattern no longer matches the store")
 for b in bad:

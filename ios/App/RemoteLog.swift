@@ -115,6 +115,23 @@ enum RemoteWake {
     }
 }
 
+extension Roles {
+    /// Why this iPhone may not send <v> to the Mac (the MDM, then the role), or nil. A deploy or rollback through the Mac
+    /// is held to what a direct one is; a free command can deploy as well, so it needs that right too.
+    static func remoteRefusal(_ v: RemoteVerb, project: String? = nil, _ e: Effective, managed: ManagedConfig, now: Date = Date()) -> String? {
+        if let why = managed.refusal(.macRemote) { return why }
+        switch v.cls {
+        case .shell: return refusal(.deploy, e, managed: managed)
+        case .live:
+            let back = v.name == "rollback"
+            let name = project.map { $0.split(separator: ":").last.map(String.init) ?? $0 }    // "vercel:shop" is "shop"
+            return refusal(back ? .rollback : .deploy, e, managed: managed, project: name)
+                ?? managed.refusal(back ? .rollback : .deploy, project: name, now: now)    // freezes and work hours
+        default: return nil
+        }
+    }
+}
+
 /// The rows of a JSON answer (a list of sessions, projects ...): an array, or an object holding one; each element with an id.
 enum RemoteRows {
     struct Row: Equatable, Identifiable { let id: String; let title: String; let detail: String }

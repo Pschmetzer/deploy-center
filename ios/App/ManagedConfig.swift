@@ -29,6 +29,7 @@ struct ManagedConfig: Equatable {
     var hideProjectNames: Bool?
     var allowSpotlight: Bool?
     var allowMacLink: Bool?
+    var allowMacRemote: Bool?
     var allowDemoMode: Bool?
     var allowedProviders: [String]?
     var vercelTeamIds: [String]?
@@ -101,7 +102,7 @@ struct ManagedConfig: Equatable {
         ("requireAppLock", "boolean"), ("maxLockGraceMinutes", "integer"), ("biometricsOnly", "boolean"),
         ("strictKeyProtection", "boolean"), ("allowDeployFromPhone", "boolean"), ("allowRollbackFromPhone", "boolean"),
         ("allowSettingsExport", "boolean"), ("allowDiagnosticsShare", "boolean"), ("hideProjectNames", "boolean"),
-        ("allowSpotlight", "boolean"), ("allowMacLink", "boolean"), ("allowDemoMode", "boolean"),
+        ("allowSpotlight", "boolean"), ("allowMacLink", "boolean"), ("allowMacRemote", "boolean"), ("allowDemoMode", "boolean"),
         ("allowedProviders", "string[]"), ("vercelTeamIds", "string[]"), ("githubOrgs", "string[]"), ("blockedProjects", "string[]"),
         ("keyMaxAgeDays", "integer"), ("maxBulkDeploy", "integer"), ("undoWindowMinSeconds", "integer"),
         ("minimumAppVersion", "string"), ("notificationPreview", "string"),
@@ -190,6 +191,7 @@ struct ManagedConfig: Equatable {
         c.hideProjectNames = bool("hideProjectNames")
         c.allowSpotlight = bool("allowSpotlight")
         c.allowMacLink = bool("allowMacLink")
+        c.allowMacRemote = bool("allowMacRemote")
         c.allowDemoMode = bool("allowDemoMode")
         c.allowedProviders = list("allowedProviders", allowed: providers)
         c.vercelTeamIds = list("vercelTeamIds")
@@ -429,7 +431,7 @@ struct ManagedConfig: Equatable {
     }
 
     enum Action: Equatable {
-        case deploy, rollback, bulkDeploy(Int), exportSettings, shareDiagnostics, demoMode, linkMac, linkQR, share, feedback
+        case deploy, rollback, bulkDeploy(Int), exportSettings, shareDiagnostics, demoMode, linkMac, macRemote, linkQR, share, feedback
         /// Saving or replacing a key, using keys that came with the Mac link. Deleting a key is never refused (an emergency).
         case saveKey, linkedKeys, deleteKey
         /// Starts, stops or switches something on a host.
@@ -478,6 +480,8 @@ struct ManagedConfig: Equatable {
             if allowDemoMode == false { return L("\(org) turned the demo mode off.", "\(org) hat den Demo-Modus ausgeschaltet.") }
         case .linkMac:
             if allowMacLink == false { return L("\(org) does not allow the link to a Mac over iCloud.", "\(org) erlaubt die Verbindung zum Mac über iCloud nicht.") }
+        case .macRemote:
+            if allowMacRemote == false { return L("\(org) turned the Mac remote off.", "\(org) hat die Mac-Fernsteuerung ausgeschaltet.") }
         case .saveKey:
             if allowKeyEdit == false { return L("\(org) set up the keys of this iPhone; they cannot be changed here.", "\(org) hat die Schlüssel dieses iPhones eingerichtet; sie lassen sich hier nicht ändern.") }
         case .linkedKeys:
