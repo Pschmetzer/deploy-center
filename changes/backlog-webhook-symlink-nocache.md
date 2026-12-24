@@ -1,0 +1,1 @@
+- Autofix, hung-session and guard notices now also reach the push webhook; linked `~/.zshrc` and settings files keep their link when deploys rewrites them; tab completion offers `--no-cache` only after `deploys <provider> deploy`.
