@@ -186,7 +186,7 @@ af_local_run() {
       patch="$dir/$did.patch"
       ( umask 077; git -C "$work" diff --cached --binary "${base:-HEAD}" > "$patch" ) 2>/dev/null || true
       why="commit, push or PR failed"; [ ! -s "$patch" ] || why="$why; the fix is saved as $patch"
-      af_local_gave_up "$did" error "$why" "Autofix: $p needs you, $why."
+      af_local_gave_up "$did" push "$why" "Autofix: $p needs you, $why."   # its own kind: the patch path is always said
     fi
     rm -f "$body"
   fi

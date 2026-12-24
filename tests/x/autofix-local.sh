@@ -36,6 +36,11 @@ expect "no fix: the wait grows, it never ends" "$(due 0 1001) $(due 1 1599) $(du
 ( FIX=1; sc_pr() { return 1; }; af_notify() { echo "$*" >> "$tmp/told"; }; fire 3; cp "$tmp/pay" "$(af_local_dir)/d1.payload"; af_local_run d1 >/dev/null 2>&1 )
 has "no PR: the fix is kept as a patch" "$(cat "$(af_local_dir)/d1.patch")" "+x=2"
 has "no PR: said, with where the patch is" "$(cat "$tmp/told")" "the fix is saved as $(af_local_dir)/d1.patch"
+# Also when an earlier run of the same commit already reported another error.
+: > "$tmp/told"
+jq -c '.fires[0] |= (del(.localEnd) | .told = ["error"])' "$AUTOFIX_STATE" > "$tmp/s" && cp "$tmp/s" "$AUTOFIX_STATE"
+( FIX=1; sc_pr() { return 1; }; af_notify() { echo "$*" >> "$tmp/told"; }; cp "$tmp/pay" "$(af_local_dir)/d1.payload"; af_local_run d1 >/dev/null 2>&1 )
+has "no PR after another error: the patch is still named" "$(cat "$tmp/told")" "the fix is saved as"
 # The next hand-over of the same commit keeps the count.
 ( af_all() { echo '[{"platform":"vercel","name":"web","repo":"me/web","latestId":"d1","latestSha":"abcdef1234","lastState":"ERROR","ref":"main"}]'; }
   af_prs() { echo '[]'; }; af_payload() { echo 'project: web'; }; af_local_start() { echo 1; }; prs_brake() { :; }; af_local_alive() { echo '[]'; }

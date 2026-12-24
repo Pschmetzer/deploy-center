@@ -161,6 +161,10 @@ autoship_one() {
     ! declare -F shafail_hit >/dev/null || { ! shafail_hit "$plat" "$name" "$head" >/dev/null && ! SHAFAIL_FILE="$(rolledback_file)" shafail_hit "$plat" "$name" "$head" >/dev/null; } || tried="$head"
     d="$(autoship_decide "$facts" "$cfg" "$today" "$tried" "$(date +%s)")" || d='{"deploy":false,"code":"error","detail":"","reason":"the check failed"}'
   fi
+  # A rolled-back head stops at "already-tried" above; say that it was rolled back, not that it was started.
+  if [ "$(jq -r .code <<<"$d")" = already-tried ] && SHAFAIL_FILE="$(rolledback_file)" shafail_hit "$plat" "$name" "$(jq -r '.headSha // ""' <<<"$facts")" >/dev/null 2>&1; then
+    d="$(jq -c '.code = "rolled-back" | .reason = "\(.detail) was rolled back; a new commit, or deploying it by hand, starts it"' <<<"$d")"
+  fi
   code="$(jq -r .code <<<"$d")"; detail="$(jq -r .detail <<<"$d")"; reason="$(jq -r .reason <<<"$d")"
   [ "${json:-0}" != 1 ] || jq -c --arg k "$key" --argjson dry "$([ "$dry" = 1 ] && echo true || echo false)" '{project:$k, dryRun:$dry} + .' <<<"$d"
   if [ "$code" != deploy ]; then

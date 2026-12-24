@@ -3080,7 +3080,7 @@ const tools = [
     },
     annotations: { title: "Which keys are in use", ...READ },
     json: true,
-    run: (a) => jsonListOf(["creds", "--max-age", String(checkRange(a.max_age, "max_age", 90, 3650)), "--json"]),
+    run: (a) => jsonListOf(["creds", "--max-age", String(checkRange(a.max_age, "max_age", 90, 3650)), "--json"], null, { timeoutMs: SLOW_TIMEOUT_MS }),
   },
   {
     name: "deploys_logins",

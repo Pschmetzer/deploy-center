@@ -104,6 +104,11 @@ expect "creds: no answer, a missing setting, no key" "$(st env true '{"keyOk":fa
 mkdir -p "$tmp/v401"; printf '#!/bin/bash\necho "Error: The specified token is not valid." >&2; exit 1\n' > "$tmp/v401/vercel"; chmod +x "$tmp/v401/vercel"
 vd() { ( export DEPLOYS_LIB=1 VERCEL_TOKEN=made-up PATH="$tmp/v401:$PATH"; . ./deploys 2>/dev/null; creds_state login true <<<"$(vercel_doctor)" | jq -r .state ); }
 expect "creds: the Vercel CLI refuses the login" "$(vd)" "rejected"
+# A vercel that fails without a word (a time limit): the doctor still answers under set -e, and creds says no "ok".
+printf '#!/bin/bash\nexit 1\n' > "$tmp/v401/vercel"
+expect "doctor: a silent vercel failure still answers" "$( ( export DEPLOYS_LIB=1 VERCEL_TOKEN=made-up PATH="$tmp/v401:$PATH"; . ./deploys 2>/dev/null; set -euo pipefail; ( vercel_doctor >"$tmp/vd.json" ) & wait; jq -r .vercelLoggedIn "$tmp/vd.json" ) )" "false"
+echo '{"enabled":["vercel"]}' > "$tmp/c401cfg/providers.json"
+expect "creds: a silent vercel failure is not ok" "$(VERCEL_TOKEN=made-up DEPLOYS_CONFIG="$tmp/c401cfg" PATH="$tmp/v401:$PATH" cli creds --json 2>/dev/null | jq -r '.[0].accepted')" "false"
 
 # A host you turned on that is not set up is named, not left out in silence; a default one is not.
 mkdir -p "$tmp/nrcfg"; echo '{"enabled":["vercel","netlify"]}' > "$tmp/nrcfg/providers.json"

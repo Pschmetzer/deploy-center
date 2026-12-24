@@ -744,7 +744,7 @@ vercel_doctor() {
     # Both at once: two Node starts side by side take the time of one.
     local af; af="$(mktemp)"
     ( vercel_run api --help </dev/null >/dev/null 2>&1 && echo ok > "$af" ) &
-    if e="$(vercel_run whoami </dev/null 2>&1 >/dev/null)"; then vlogin=true; else why=",\"vercelError\":\"$(printf '%s' "$e" | grep -v '^Vercel CLI ' | tail -n 1 | tr -d '"\\\001-\037' | cut -c1-200)\""; fi
+    if e="$(vercel_run whoami </dev/null 2>&1 >/dev/null)"; then vlogin=true; else why=",\"vercelError\":\"$(printf '%s' "$e" | sed '/^Vercel CLI /d' | tail -n 1 | tr -d '"\\\001-\037' | cut -c1-200)\""; fi
     wait
     [ ! -s "$af" ] || vapi=true
     rm -f "$af"

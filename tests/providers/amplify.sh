@@ -403,6 +403,8 @@ expect "doctor: ready" "$(echo "$out" | jq -c '[.cli, .credentialsValid, .profil
 expect "doctor: identity" "$(echo "$out" | jq -r .identity)" "arn:aws:iam::123456789012:user/deployer"
 routes "sts get-caller-identity . err-creds.txt:253"
 has "doctor: cannot sign in" "$(amp doctor | jq -r .note)" "cannot sign in"
+routes "sts get-caller-identity . err-offline.txt:255"
+has "doctor: no answer is said, not a refused sign-in (creds reads it)" "$(amp doctor | jq -r .error)" "no answer"
 expect "doctor: without the CLI" "$(PATH=/usr/bin:/bin amp doctor | jq -c '[.cli, .note]')" '[false,"install the aws CLI: brew install awscli"]'
 
 echo

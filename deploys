@@ -785,7 +785,7 @@ creds_state() {
     | {accepted:$acc, state:(
         if $acc then (if $ready then "ok" else "incomplete" end)
         elif $src == "missing" then "missing"
-        elif $e | test("HTTP (000|429|5[0-9][0-9])|no answer|timed out|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|ECONN|could not resolve|failed to connect|network"; "i") then "unreachable"
+        elif $e | test("HTTP (000|429|5[0-9][0-9])|no answer|timed out|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|ECONN|could not resolve|failed to connect|fetch failed|network"; "i") then "unreachable"
         elif $e | test("HTTP 40[13]|unauthori[sz]ed|not authori[sz]ed|forbidden|bad credentials|(token|key|credential)[^.]*(invalid|expired|revoked|not valid|wrong)|invalid (token|api key|key)|no existing credentials|cannot sign in|not logged in"; "i") then "rejected"
         else "incomplete" end)}'
 }
@@ -5001,7 +5001,7 @@ case "${1:-} ${2:-}" in
       [ "$src" != missing ] || [ "$ready" != true ] || src="keychain (older name)"
       old=false; [ -z "$age" ] || [ "$age" -lt "$cmax" ] || old=true
       doc="$(jq -c 'objects' "$cdir/$p" 2>/dev/null)" || doc=""
-      [ -n "$doc" ] || doc='{}'
+      [ -n "$doc" ] || doc='{"keyOk":false,"error":"no answer from the check"}'   # a check that died confirmed nothing
       cs="$(creds_state "$src" "$ready" <<<"$doc")" || cs='{"accepted":false,"state":"incomplete"}'
       # A provider without any key is not set up, not rejected: only a key that could not be confirmed sets exit 1.
       [ "$(jq -r '.accepted or .state == "missing"' <<<"$cs")" = true ] || crc=1
