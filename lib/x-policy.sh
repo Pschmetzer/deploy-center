@@ -421,7 +421,7 @@ team_doctor_json() {
   src="$(DEPLOYS_TEAM_REFRESH=1 team_sources)"
   while IFS= read -r r; do
     [ -n "$r" ] || continue
-    if [ "$(jq -r 'has("config")' <<< "$r")" = true ]; then
+    if [ "$(jq -r 'has("config") and (has("error") | not)' <<< "$r")" = true ]; then
       o="$(jq -c .config <<< "$r" | jq -r "$TEAM_VALIDATE" 2>/dev/null | jq -R -s -c 'split("\n") | map(select(. != ""))')" || o='["the file could not be checked"]'
       if declare -F policy_doctor_repo >/dev/null; then
         o="$(policy_doctor_repo "$(jq -r .repo <<< "$r")" "$(jq -r .path <<< "$r")" "$(jq -c .config <<< "$r")" | jq -c --argjson e "$o" '. + {errors:$e, ok:($e == [])}')"

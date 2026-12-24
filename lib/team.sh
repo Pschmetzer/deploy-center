@@ -29,6 +29,11 @@ team_get() {  # team_get <cache dir> <path>: like `gh api <path>`
   if declare -F gh_etag >/dev/null && mkdir -p "$1/etag" 2>/dev/null; then DEPLOYS_ETAG_DIR="$1/etag" gh_etag "$2"
   else gh api "$2"; fi
 }
+# A broken file never replaces a good copy (its approvals, observers and freezes keep counting): the copy gets the error.
+team_keep_good() {  # team_keep_good <cached file> <the new answer>
+  jq -e 'has("error")' "$2" >/dev/null 2>&1 && jq -e 'has("config")' "$1" >/dev/null 2>&1 || return 0
+  jq -c --slurpfile new "$2" '. + {fetchedAt:$new[0].fetchedAt, error:"\($new[0].error) (the last good copy still counts)"}' "$1" > "$2.k" && mv "$2.k" "$2"
+}
 team_fetch_one() {
   local repo="$1" dir="$2" ttl="$3" only="${4:-}" f now age p out err raw
   f="$dir/$(cache_name "$repo").json"; now="$(date +%s)"
@@ -52,7 +57,7 @@ team_fetch_one() {
           {repo:$r, path:$p, sha:(.sha // null), fetchedAt:$now}
           + ((try (.content // "" | gsub("\\s"; "") | @base64d | fromjson) catch null) as $c
              | if ($c | type) == "object" then {config:$c} else {error:"\($p) is not a JSON object"} end)' \
-        > "$f.$$" 2>/dev/null && mv "$f.$$" "$f" && rm -f "$f.err"
+        > "$f.$$" 2>/dev/null && team_keep_good "$f" "$f.$$" && mv "$f.$$" "$f" && rm -f "$f.err"
       rm -f "$f.$$" "$err"; return 0
     fi
     grep -q 'HTTP 404' "$err" || break
@@ -68,6 +73,7 @@ team_fetch_one() {
     # Why there is no file, in words (the .err note is shown by `deploys team list`): a rate limit, no access, or a
     # repo that is gone are different things to do something about. Not cached: the next read asks again.
     if grep -qiE 'rate limit|secondary rate|HTTP 429' "$err"; then echo "GitHub's rate limit is reached; try again later" > "$f.err"
+    elif grep -q 'To get started with GitHub CLI' "$err"; then echo "gh is not signed in (gh auth login)" > "$f.err"
     elif grep -qE 'HTTP 40[13]|Bad credentials|auth login' "$err"; then echo "no access to the repo (HTTP 401/403): gh auth login, or ask for access" > "$f.err"
     else grep -v '^[[:space:]]*$' "$err" | tail -n 1 | cut -c1-200 > "$f.err"; fi
   elif ! gh api "repos/$repo" >/dev/null 2>&1; then
@@ -79,7 +85,7 @@ team_fetch_one() {
   fi
   rm -f "$err"
 }
-par_fn team_fetch_one team_get cache_name cache_name_v
+par_fn team_fetch_one team_keep_good team_get cache_name cache_name_v
 
 # The repos whose shared file counts here: every remembered Vercel repo, the repos added with
 # `deploys team add`, and any given as arguments (a Render service's repo, for one deploy).
@@ -289,7 +295,7 @@ team_doctor() {
   src="$(DEPLOYS_TEAM_REFRESH=1 team_sources)"
   while IFS= read -r r; do
     [ -n "$r" ] || continue
-    if [ "$(jq -r 'has("config")' <<< "$r")" = true ]; then
+    if [ "$(jq -r 'has("config") and (has("error") | not)' <<< "$r")" = true ]; then
       out="$(jq -c .config <<< "$r" | jq -r "$TEAM_VALIDATE" 2>/dev/null)" || out="the file could not be checked"
       if [ -z "$out" ]; then jq -r '"\(.repo): \(.path) ok"' <<< "$r"
       else bad=1; printf '%s\n' "$out" | sed "s|^|$(jq -r '"\(.repo): \(.path): "' <<< "$r")|"; fi; ! declare -F policy_doctor_lines >/dev/null || policy_doctor_lines "$r"   # lib/x-policy.sh
@@ -647,6 +653,7 @@ team_gate() {
   if [ "$(jq -r '.readonly.value' <<< "$eff")" = true ]; then
     die "Observer mode ($(jq -r '.readonly.from' <<< "$eff")): $me may look, not deploy. Deploying $p is refused."
   fi
+  team_unread_gate "$plat" "$p" "$repo" "$eff"
   ! declare -F identity_gate >/dev/null || identity_gate "$me" "$p" "$repo" "${sha:-${ref:-main}}"; ! declare -F change_gate >/dev/null || change_gate "$me" "$p" "$repo" "${sha:-${ref:-main}}"   # lib/x-identity.sh: breakGlassTeams, requireSignedCommits; lib/x-change.sh: requireTicket, cooldownMinutes
   # The freeze and the window once more, with the name and repo the platform answered: freeze_check
   # saw the name as typed (a Render srv- id finds no project), and a repo known only now was not read.

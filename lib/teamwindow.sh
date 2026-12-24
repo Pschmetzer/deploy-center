@@ -1,7 +1,23 @@
 # shellcheck shell=bash
 # lib/teamwindow.sh — what holds a deploy back by time and history: requireRollbackPlan, the shared freeze and window of
-# deploy-center.json. Sourced by lib/team.sh (moved out of it for its line ceiling). Uses team_now, team_effective,
+# deploy-center.json, and a shared file that cannot be read. Sourced by lib/team.sh (moved out of it for its line ceiling). Uses team_now, team_effective,
 # team_on, die, journal_add, journal_file, is_provider, now_parts.
+
+# team_unread_gate <platform> <project> <owner/repo> <effective JSON>: a shared file that was never read well (broken, rate
+# limit, no access) leaves approvals, observers and freezes unknown: refused; --force goes past it, journaled. Counted are
+# the repo of the project and the repos named on this Mac (team add, overrides.json). A gh never signed in is no team setup.
+team_unread_gate() {
+  local mine why
+  mine="$({ printf '%s\n' "$3"; cat "$TEAM_REPOS" 2>/dev/null; jq -r '.projects // {} | .[] | .repo // empty' "$TEAM_OVERRIDES" 2>/dev/null; } \
+    | jq -Rsc 'split("\n") | map(select(. != "") | ascii_downcase)')"
+  why="$(jq -r --arg p "$2" --argjson mine "$mine" '($mine + [.projects[$p].repo.value // empty | ascii_downcase]) as $m
+    | [.sources[] | select((.found | not) and .error != null and (.error | contains("gh is not signed in") | not)
+        and (.repo | ascii_downcase | IN($m[]))) | "\(.repo): \(.error)"] | join("; ")' <<< "$4")"
+  [ -n "$why" ] || return 0
+  [ -n "${DEPLOYS_FORCE_REASON:-}" ] || die "$2 is not deployed: the shared deploy-center.json cannot be read and there is no good copy ($why), so its approvals, observers and freezes are unknown. Fix it (deploys team doctor), or: --force \"why\""
+  team_journal "$(jq -nc --arg p "$2" --arg pl "$1" --arg w "$why" --arg why "$DEPLOYS_FORCE_REASON" '{kind:"forced", project:$p, platform:$pl, rule:"unreadable", held:$w, reason:$why}')"
+  echo "$2: the shared deploy-center.json cannot be read ($why); deploying anyway (--force: $DEPLOYS_FORCE_REASON)." >&2
+}
 
 # requireRollbackPlan (docs/CHANGE-MANAGEMENT.md): a production deploy needs a successful production deploy of the project
 # in the journal to roll back to (no older than N days with a number). team_rollback_target <project> [<days>]: its time.

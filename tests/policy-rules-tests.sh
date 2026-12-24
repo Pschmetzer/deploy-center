@@ -181,6 +181,20 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
   out="$(gate)"; rc=$?
   expect "revertsNeedApproval incident: a SEV1 is open: the revert goes" "$rc" "0"
 
+  # A broken deploy-center.json: the last good copy keeps counting; without one the deploy stays shut.
+  api "repos/acme/shop/issues?state=open&per_page=100" '[]'
+  rules '{"approvals":1}'; out="$(gate)"
+  echo '{"version":1,' > "$FIX/files/acme/shop/deploy-center.json"
+  touch -t 202001010000 "$DEPLOYS_CONFIG/team-cache/acme_shop.json"
+  out="$(gate)"; rc=$?
+  expect "broken file: the rules of the last good copy still count" "$rc:$(echo "$out" | grep -c 'needs 1 approval')" "1:1"
+  expect "broken file: the error is named beside the copy" "$(team_doctor 2>&1 | grep -c 'not a JSON object (the last good copy still counts)')" "1"
+  rm -rf "$DEPLOYS_CONFIG/team-cache"
+  out="$(gate)"; rc=$?
+  expect "broken file, no good copy: refused, with repo and error" "$rc:$(echo "$out" | grep -c 'no good copy (acme/shop: deploy-center.json is not a JSON object)')" "1:1"
+  out="$(DEPLOYS_FORCE_REASON="outage" gate)"; rc=$?
+  expect "broken file, no good copy: --force goes past it, journaled" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '"\(.kind) \(.rule)"')" "0:forced unreadable"
+
   # overrides.json can only tighten these rules, never loosen them.
   merged() { rm -f "$DEPLOYS_CONFIG/team-cache/eff."*; team_effective | jq -c '.projects.web | [.sensitivePaths, .revertsNeedApproval, .maxDeploysPerDay, .bakeMinutes, .minMinutesBetweenDeploys, .noDeployAfterFailureMinutes, .requireStaging] | map(.value)'; }
   rules '{"sensitivePaths":["migrations/**"],"revertsNeedApproval":true,"maxDeploysPerDay":3,"bakeMinutes":30,"minMinutesBetweenDeploys":10,"noDeployAfterFailureMinutes":15,"requireStaging":"Staging"}'

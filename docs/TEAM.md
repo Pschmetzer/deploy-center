@@ -186,7 +186,10 @@ host is not shown.
 
 Each file is read with `gh api repos/<repo>/contents/deploy-center.json` and kept for ten minutes
 in `~/.config/deploys/team-cache/`. If GitHub cannot be reached, the saved copy is used and
-marked as stale. Read again now with `deploys team refresh` or `deploys config --refresh` (or `DEPLOYS_TEAM_REFRESH=1` in any command); the cache age is `DEPLOYS_TEAM_TTL` seconds (default 600). Asking again about an unchanged file costs no GitHub budget (ETag). The folder is yours only (mode 700), because what is in it sets approvals and observers. `deploys team refresh` also names a remembered repo that is not a GitHub `owner/name` (a GitLab path), with the reason.
+marked as stale. A file that turns out broken (not a JSON object) never replaces a good copy: the copy keeps counting,
+and `config`, `team doctor` and the app name the error. Without any good copy (broken, rate limit, no access) a production
+deploy is refused when the file is in the project's repo or in a repo named on this Mac (`team add`, `overrides.json`);
+`--force "reason"` goes past it, written to the team journal. A `gh` that was never signed in does not count. Read again now with `deploys team refresh` or `deploys config --refresh` (or `DEPLOYS_TEAM_REFRESH=1` in any command); the cache age is `DEPLOYS_TEAM_TTL` seconds (default 600). Asking again about an unchanged file costs no GitHub budget (ETag). The folder is yours only (mode 700), because what is in it sets approvals and observers. `deploys team refresh` also names a remembered repo that is not a GitHub `owner/name` (a GitLab path), with the reason.
 
 The deploy gates (`breakGlassTeams`, `requireSignedCommits`, `requireTicket`, `cooldownMinutes`) read only these shared files, never a `deploy-center.json` in the folder you run `deploys` from: a checkout of the code to deploy could otherwise switch its own rules off. `deploys team whoami` and the other identity commands still accept a file in the current folder.
 
