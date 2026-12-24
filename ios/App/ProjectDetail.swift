@@ -87,6 +87,14 @@ struct ProjectDetail: View {
         }
         // The same grouped look in the iPad's detail column as on the iPhone.
         .listStyle(.insetGrouped)
+        // VoiceOver's rotor jumps straight to the actions at the bottom.
+        .accessibilityRotor(L("Actions", "Aktionen")) {
+            AccessibilityRotorEntry(L("Deploy", "Deployen"), id: DetailActionSection.deployRow) { proxy.scrollTo(DetailActionSection.deployRow) }
+            if DetailActionSection.canCancel(p, store) {
+                AccessibilityRotorEntry(L("Cancel the build", "Build abbrechen"), id: DetailActionSection.cancelRow) { proxy.scrollTo(DetailActionSection.cancelRow) }
+            }
+            AccessibilityRotorEntry(L("Roll back", "Zurückrollen"), id: DetailActionSection.rollbackRow) { proxy.scrollTo(DetailActionSection.rollbackRow) }
+        }
         .navigationTitle(p.shownName)
         .navigationBarTitleDisplayMode(.inline)
         // Sharing lives where iOS keeps it (B505), in the demo too: its data is made up (B506), with the state as text beside the picture (B507).

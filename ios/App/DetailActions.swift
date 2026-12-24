@@ -10,6 +10,14 @@ struct DetailActionSection: View {
     @Binding var confirmCancel: Bool
     @Binding var renderAction: RenderAction?
 
+    /// Where VoiceOver's "Actions" rotor jumps to.
+    static let deployRow = "action.deploy", cancelRow = "action.cancel", rollbackRow = "action.rollback"
+
+    /// A build of this project runs and can be stopped from here.
+    static func canCancel(_ p: PhoneProject, _ store: PhoneStore) -> Bool {
+        store.buildId(p) != nil && (p.building || store.running[p.key].map { !["rollback", "starting", "service"].contains($0) } == true)
+    }
+
     var body: some View {
         let p = project
         let busy = store.running[p.key] != nil
@@ -21,14 +29,16 @@ struct DetailActionSection: View {
                       systemImage: "paperplane")
             }
             .disabled(!asks.canDeploy(p, store))
+            .id(Self.deployRow)
             // A build that a push started: watch it here for the end note and the Live Activity.
             if p.building, store.running[p.key] == nil, p.latestId != nil, !store.offline {
                 Button { Task { await store.followBuild(p) } } label: { Label(L("Follow the build", "Build verfolgen"), systemImage: "eye") }
             }
-            if store.buildId(p) != nil && (p.building || store.running[p.key].map { !["rollback", "starting", "service"].contains($0) } == true) {
+            if Self.canCancel(p, store) {
                 Button(role: .destructive) { confirmCancel = true } label: {
                     Label(L("Cancel the build …", "Build abbrechen …"), systemImage: "stop.circle")
                 }
+                .id(Self.cancelRow)
             }
             Button(role: .destructive) {
                 asks.askRollback(p, store)
@@ -39,6 +49,7 @@ struct DetailActionSection: View {
                 }
             }
             .disabled(!asks.canRollBack(p, store))
+            .id(Self.rollbackRow)
         } footer: {
             let how = store.unlockName
             VStack(alignment: .leading, spacing: 4) {
