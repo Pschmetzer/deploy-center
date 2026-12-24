@@ -20,6 +20,7 @@ import UniformTypeIdentifiers
     let web: WKWebView
     @Published var title = ""
     @Published var url: URL?
+    @Published var loading = false
     /// Which plain cookie store the tab was made with (BrowserGitHub.swift); a tab is only reused for the same one.
     var storeKey = ""
     private var watch: Set<AnyCancellable> = []
@@ -29,6 +30,7 @@ import UniformTypeIdentifiers
         self.account = account
         web.publisher(for: \.title).sink { [weak self] t in self?.title = t ?? "" }.store(in: &watch)
         web.publisher(for: \.url).sink { [weak self] u in self?.url = u }.store(in: &watch)
+        web.publisher(for: \.isLoading).sink { [weak self] l in self?.loading = l }.store(in: &watch)
     }
 
     var label: String { title.isEmpty ? (url?.host ?? L("New tab", "Neuer Tab")) : title }
@@ -332,35 +334,37 @@ extension WKWebsiteDataStore {
 }
 
 /// http and https stay in the browser; a mail link goes to the mail program; nothing else starts an app.
-final class BrowserNav: NSObject, WKNavigationDelegate, WKUIDelegate {
+final class BrowserNav: WebPageDelegate {
     private weak var browser: AppBrowser?
     init(_ browser: AppBrowser) { self.browser = browser }
 
     nonisolated static func allowed(_ u: URL?) -> Bool {
         ["http", "https", "about", "blob", "data"].contains(u?.scheme?.lowercased() ?? "about")
     }
-    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+    override func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        let own = ["data", "blob"].contains(action.request.url?.scheme?.lowercased() ?? "")
+        // A data: or blob: file is the page's own content; a web address goes through the tab's rules first.
+        if own && action.shouldPerformDownload { return .download }
         // A data: or blob: page as the whole tab is how a phishing page hides its address.
-        if (action.targetFrame?.isMainFrame ?? true), ["data", "blob"].contains(action.request.url?.scheme?.lowercased() ?? ""),
-           !action.shouldPerformDownload { return .cancel }
+        if (action.targetFrame?.isMainFrame ?? true), own { return .cancel }
         // A Vercel or Render tab stays on the dashboards and their sign-in pages (HostBrowser.swift).
         if (action.targetFrame?.isMainFrame ?? true), await MainActor.run(body: { HostBrowser.blocks(webView, action.request.url) }) {
             if action.navigationType == .linkActivated, let u = action.request.url { await MainActor.run { SafeLink.open(u) } }
             return .cancel
         }
-        if Self.allowed(action.request.url) { return .allow }
+        if Self.allowed(action.request.url) { return action.shouldPerformDownload ? .download : .allow }
         if let u = action.request.url, u.scheme?.lowercased() == "mailto" { await MainActor.run { _ = NSWorkspace.shared.open(u) } }
         return .cancel
     }
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    override func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         Task { @MainActor [weak browser] in browser?.loaded(webView) }
     }
-    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction,
-                 windowFeatures: WKWindowFeatures) -> WKWebView? {
+    override func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction,
+                          windowFeatures: WKWindowFeatures) -> WKWebView? {
         guard Self.allowed(navigationAction.request.url) else { return nil }
         return MainActor.assumeIsolated { browser?.popup(configuration, from: webView) }
     }
-    func webViewDidClose(_ webView: WKWebView) {
+    override func webViewDidClose(_ webView: WKWebView) {
         Task { @MainActor [weak browser] in
             if let t = browser?.tabs.first(where: { $0.web === webView }) { browser?.close(t.id) }
         }
@@ -380,6 +384,7 @@ struct AppBrowserView: View {
                 Text(note).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8).padding(.bottom, 4)
             }
+            BrowserStatusRows(web: browser.tab?.web)
             Divider()
             HStack(spacing: 0) {
                 if let t = browser.tab {
@@ -476,6 +481,7 @@ struct BrowserToolbar: View {
                 .accessibilityLabel(L("Forward", "Vor"))
             Button { tab.web.reload() } label: { Image(systemName: "arrow.clockwise") }.help(L("Reload", "Neu laden"))
                 .accessibilityLabel(L("Reload", "Neu laden"))
+            if tab.loading { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             TextField(L("Address or search", "Adresse oder Suche"), text: $address)
                 .textFieldStyle(.roundedBorder).focused($typing)
                 .onSubmit { typing = false; browser.go(address) }

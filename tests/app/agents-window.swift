@@ -19,8 +19,36 @@ import Foundation
     let def = a.first?.inline.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: [String: Any]] }?["team:recherche"]
     expect("agents: tools in --agents", def?["tools"] as? [String], ["Read", "WebSearch"])
     expect("agents: escaped quote", def?["prompt"] as? String, "Du recherchierst. Aendere nichts, auch nicht 'x'.")
+    let brackets = """
+    await $.agent.register({
+      name: 'pruefer', // the mod's own (strict) one
+      description: 'Prueft (streng).',
+      /* isn't ) the end */
+      prompt: 'Lies alles (auch Tests) }) und berichte.',
+      schema: z.object({ tief: 1 }),
+      tools: ['Read'],
+      model: 'haiku',
+    })
+    """
+    let b = AgentCatalog.modAgents(brackets, mod: "team").first
+    let bdef = b?.inline.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: [String: Any]] }?["team:pruefer"]
+    expect("agents: brackets in the text", bdef?["prompt"] as? String, "Lies alles (auch Tests) }) und berichte.")
+    expect("agents: brackets keep the tool limit", bdef?["tools"] as? [String], ["Read"])
+    expect("agents: brackets keep the model", b?.model, "haiku")
     expect("agents: cli list", AgentCatalog.cliNames("--agent 'x' not found. Available agents: claude, Explore, deploy-center:ship-reviewer\n"),
            ["claude", "Explore", "deploy-center:ship-reviewer"])
+
+    // Stopping an agent ends its process long before the time limit.
+    let run = Tool.Running()
+    run.cancel()
+    let stopped = waitFor { await Tool.exec("/bin/sleep", ["30"], timeout: 10, running: run).status }
+    expect("agents: a stopped run ends at once", stopped != nil && stopped != 0, true)
+
+    let store = SessionControlStore()
+    store.window("sessions", open: true); store.window("agents", open: true); store.window("agents", open: false)
+    expect("agents: closing one window leaves the other open", store.windowOpen, true)
+    store.window("sessions", open: false)
+    expect("agents: no window left", store.windowOpen, false)
 
     let f = FileManager.default.temporaryDirectory.appendingPathComponent("agents-\(UUID().uuidString).jsonl")
     let lines = [
@@ -28,9 +56,11 @@ import Foundation
         #"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash"}]}}"#,
         #"{"type":"user","message":{"content":[{"type":"tool_result","content":"ok"}]}}"#,
         #"{"type":"user","isMeta":true,"message":{"content":"meta"}}"#,
-        #"{"type":"assistant","message":{"content":[{"type":"text","text":"Fertig."}]}}"#,
+        #"{"type":"assistant","timestamp":"2026-01-02T03:04:05.678Z","message":{"content":[{"type":"text","text":"Fertig."}]}}"#,
     ]
     try? lines.joined(separator: "\n").write(to: f, atomically: true, encoding: .utf8)
     defer { try? FileManager.default.removeItem(at: f) }
     expect("agents: transcript chat", Transcript.messages(f).map { "\($0.role):\($0.text)" }, ["user:Bau X", "agent:Fertig."])
+    expect("agents: a second read is the same", Transcript.messages(f), Transcript.messages(f))
+    expect("agents: the line's own time", Transcript.messages(f).last.map { Int($0.at.timeIntervalSince1970) }, 1_767_323_045)
 }

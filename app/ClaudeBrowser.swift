@@ -99,23 +99,24 @@ enum WebPolicy {
 }
 
 /// Keeps the visible browser on claude.ai and its sign-in pages; anything else opens in the default browser.
-final class ClaudeBrowserNav: NSObject, WKNavigationDelegate, WKUIDelegate {
+final class ClaudeBrowserNav: WebPageDelegate {
     var finished: ((WKWebView) -> Void)?
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finished?(webView) }
+    override func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finished?(webView) }
     static func allowed(_ u: URL?) -> Bool {
         guard let h = u?.host?.lowercased() else { return true }
         return WebPolicy.under(h, "claude.ai") || WebPolicy.under(h, "anthropic.com")
             || h == "accounts.google.com" || h == "appleid.apple.com" || h.hasSuffix(".cloudflare.com") || h == "challenges.cloudflare.com"
     }
-    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+    override func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        if action.shouldPerformDownload && Self.allowed(action.request.url) { return .download }
         guard action.targetFrame?.isMainFrame ?? true else { return .allow }
         if Self.allowed(action.request.url) { return .allow }
         // Only a click goes on to the default browser: a redirect or a script does not.
         if action.navigationType == .linkActivated, let u = action.request.url { await MainActor.run { SafeLink.open(u) } }
         return .cancel
     }
-    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction,
-                 windowFeatures: WKWindowFeatures) -> WKWebView? {
+    override func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction,
+                          windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let u = navigationAction.request.url {
             if Self.allowed(u) { webView.load(URLRequest(url: u)) } else { SafeLink.open(u) }
         }
@@ -175,6 +176,7 @@ struct ClaudeBrowserView: View {
             }
             .controlSize(.small)
             .padding(8)
+            BrowserStatusRows(web: browser.account.flatMap { browser.view($0) })
             Divider()
             if let a = browser.account, let v = browser.view(a) {
                 ClaudeBrowserWeb(view: v).id(a)

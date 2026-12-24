@@ -9,4 +9,10 @@ func suite_actions_secrets() {
     expect("actions secrets: a line", ActionsSecretsReport.line(r!.repos[0].secrets[0]), L("VERCEL_TOKEN · 912 days", "VERCEL_TOKEN · 912 Tage"))
     expect("actions secrets: the link", ActionsSecretsReport.url("acme/shop")?.absoluteString ?? "", "https://github.com/acme/shop/settings/secrets/actions")
     expect("actions secrets: the headline", r!.summary, L("2 Actions secrets unchanged for 365 days or more.", "2 Actions-Secrets sind seit 365 Tagen oder länger unverändert."))
+    let closed = ActionsSecretsReport.parse(Data(#"{"days":365,"repos":[],"old":0,"unreadable":["acme/api"]}"#.utf8))
+    expect("actions secrets: no all-clear for unread repos", closed?.summary,
+           L("No old Actions secret found, but not every repo could be read (not readable: 1).", "Kein altes Actions-Secret gefunden, aber nicht alle Repos waren lesbar (nicht lesbar: 1)."))
+    // Branch protection (BranchProtection.swift) says the same about repos it could not read.
+    let branches = BranchProtectionReport.parse(Data(#"{"repos":[],"unprotected":0,"partial":0,"unreadable":["acme/api","acme/web"]}"#.utf8))
+    expect("branch protection: no all-clear for unread repos", branches?.summary, L("Repos checked: 0, not readable: 2.", "Repos geprüft: 0, nicht lesbar: 2."))
 }

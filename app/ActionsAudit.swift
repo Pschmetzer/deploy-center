@@ -20,6 +20,10 @@ struct ActionsAuditReport: Decodable, Equatable {
 
     /// The headline after a check. Pure.
     var summary: String {
+        // No all-clear for repos nobody could look into.
+        if problems + warnings == 0 && !unreadable.isEmpty {
+            return L("Repos checked: \(repos.count), not readable: \(unreadable.count).", "Repos geprüft: \(repos.count), nicht lesbar: \(unreadable.count).")
+        }
         if repos.isEmpty { return L("No GitHub repo to check.", "Kein GitHub-Repo zum Prüfen.") }
         if problems + warnings == 0 { return L("No risky pattern in the workflows.", "Kein riskantes Muster in den Workflows.") }
         return L("\(problems) problems, \(warnings) warnings in the workflows.", "\(problems) Probleme, \(warnings) Warnungen in den Workflows.")
@@ -76,6 +80,7 @@ struct ActionsAuditCard: View {
                 }
                 .accessibilityElement(children: .combine)
             }
+            UnreadableRepos(repos: report?.unreadable)
         }
     }
 
