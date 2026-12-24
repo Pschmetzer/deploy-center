@@ -924,7 +924,7 @@ check(ListHeadline.line([unread]) == [unread].unreadNote() && ListHeadline.line(
       && ListHeadline.line([up]) == L("Your project is up to date.", "Dein Projekt ist aktuell."), "unread: the headline says what is unknown")
 check(Spoken.waiting([unread], at: nil) == [unread].unreadNote() && Spoken.waiting([behind, unread], at: nil).contains([unread].unreadNote()!), "unread: Siri does not say nothing waits")
 var lost = DeploySnapshot.sample
-lost.failed = 0; lost.unread = ["Render"]
+lost.failed = 0; lost.unread = ["Render"]; lost.projects.removeAll { $0.platform == "Render" }   // an unread host has no rows
 check(lost.failures(stale: false) == .unknown && lost.filtered(platform: "Vercel", onlyFailed: true).failures(stale: false) == .none
       && lost.filtered(platform: "Render", onlyFailed: true).failures(stale: false) == .unknown, "widgets: an unread host is not \"nothing failed\"")
 check(Spoken.cardRows([up, behind, broken]).map(\.group) == [.attention, .waiting], "card: failed first, live left out")
