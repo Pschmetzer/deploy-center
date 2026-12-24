@@ -120,7 +120,9 @@ def main():
     cases = re.search(r"enum Action: Equatable \{(.*?)var changesAHost", swift, re.S).group(1)
     actions = [n.split("(")[0].strip() for line in re.findall(r"^\s*case (.+)$", cases, re.M) for n in line.split(",")]
     for a in actions:
-        if a != "deleteKey" and not re.search(r"(?:refusal|refusedByRole|managedShare)\(\.%s\b" % a, app):
+        # saveKey is asked through keyEditRefusal, which first looks whether a key would be replaced at all.
+        asked = r"\.keyEditRefusal\(" if a == "saveKey" else r"(?:refusal|refusedByRole|managedShare)\(\.%s\b" % a
+        if a != "deleteKey" and not re.search(asked, app):
             problems.append(f"ManagedConfig.Action.{a}: nobody in ios/App asks for it")
     for helper in ("spotlight", "undoSeconds", "screenshotGuard", "widgetDetails", "liveActivities", "costs"):
         if f".{helper}(user:" not in app:

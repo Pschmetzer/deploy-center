@@ -247,7 +247,7 @@ func runAuditExtrasTests() {
     check(AuditLog.startCheck("") == (true, "Audit log: no entries yet."), "audit 310: empty")
     check(AuditLog.startCheck(demo) == (true, "Audit log: 7 entries, the chain holds."), "audit 310: intact")
     var ls = demo.split(separator: "\n").map(String.init)
-    ls[2] = ls[2].replacingOccurrences(of: "Waiting", with: "waiting")
+    ls[2] = ls[2].replacingOccurrences(of: "approval.missing", with: "approval.changed")
     let broken = ls.joined(separator: "\n") + "\n"
     let b = AuditLog.startCheck(broken)
     check(!b.ok && b.text.contains("before line 4") && b.text.contains("changed or removed"), "audit 310: broken")
