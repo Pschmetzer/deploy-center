@@ -10,6 +10,7 @@ import Security
     r9aKeychainAge()
     r9aWriteLevel()
     r9aBackup()
+    r9aWeekHistory()
     expect("allow one hour: the call", Store.allowHourArgs(item(named: "shop")) ?? [], ["autodeploy", "allow", "vercel", "shop", "1"])
     expect("allow one hour: never a name read as an option", Store.allowHourArgs(item(named: "--all")) == nil, true)
     expect("digest: the same title is counted",
@@ -56,4 +57,14 @@ private func r9aTimeChoices() {
     expect("time choices: half hours of a day", TimeChoices.list(end: false, current: nil).count, 48)
     expect("time choices: an end may be 24:00", TimeChoices.list(end: true, current: nil).last ?? "", "24:00")
     expect("time choices: a time of the file stays", Array(TimeChoices.list(end: false, current: "00:15").prefix(3)), ["00:00", "00:15", "00:30"])
+}
+
+private func r9aWeekHistory() {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "UTC")!
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    let entries = [0.0, 7.0].map { days in
+        JournalEntry(at: now.addingTimeInterval(-days * 86_400), platform: "vercel", name: "web", result: "live", seconds: nil, detail: nil)
+    }
+    expect("weekly history: oldest first, the running week last", WeekGoals.history(entries, count: 3, now: now, calendar: cal), [0, 1, 1])
 }
