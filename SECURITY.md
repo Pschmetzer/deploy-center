@@ -102,6 +102,7 @@ Each of these is off until you turn it on:
 | Autofix: project, repo, branch, commit, deploy id and the last 60 KB of the build log, masked | `api.anthropic.com` (your routine) | `curl` over HTTPS; the token on stdin; only after you set up a routine and a token |
 | The security check (`deploys check`, the app's "Security check"): the package names and versions found in the lockfiles; the Semgrep rule set (`p/default`, downloaded, metrics off) | `api.osv.dev` (OSV-Scanner), `semgrep.dev` (rules) | the tools' own HTTPS requests from this Mac; no code of the repo and no secrets are sent; gitleaks works offline |
 | The bug scan (`deploys scan`): the repo, in a Claude Code session started on this Mac | Anthropic, through the `claude` CLI and your login | only when you start a scan |
+| Archiving finished cloud sessions (on by default once you signed in there): the clicks in your session list | `claude.ai` | the app's built-in Claude browser with your own sign-in, once an hour, and `deploys claude` |
 | A daily summary of project names and counts | the webhook you set in `DEPLOYS_NOTIFY_URL` | `integrations/notify/notify.sh`, only when you run it |
 | The agent digest: project names, commit titles and authors, PR titles, risk hints | the webhook you set, and an issue in a GitHub repo of yours | `integrations/digest/`, only when you run it (usually from your own GitHub workflow) |
 
@@ -243,6 +244,9 @@ does not make a copied key useless.
 | `clean` (`com.`) | deletes build folders in old worktrees at 04:30 when the disk is low | `deploys clean schedule off` |
 
 Remove all of them at once as described in [UNINSTALL.md](docs/UNINSTALL.md).
+
+The Mac app itself also **archives finished cloud sessions** at claude.ai once an hour, for every Claude account signed in
+to its Claude browser. On by default, never deletes; rules, switch and undo: [LOCAL-SESSIONS.md](docs/LOCAL-SESSIONS.md#the-claude-browser-archiving-cloud-sessions).
 - The GitHub Action deploys only with `deploy: true`. Its inputs reach the scripts through `env:`,
   never as `${{ … }}` inside a `run:` script (a test checks this). It has no
   `pull_request_target` trigger. The examples set `permissions: contents: read` (or none) and
