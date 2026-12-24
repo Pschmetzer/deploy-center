@@ -259,7 +259,8 @@ final class PhoneStore: ObservableObject, DeployStage {
         // The MDM's rules (QR codes, key changes, hosts and teams), before anything is written: a code with one refused
         // key is not taken at all.
         let managed = ManagedConfig.current
-        var refused = [Self.codeRefusal].compactMap { $0 }
+        var refused: [String] = []
+        if let why = Self.codeRefusal { refused.append(why) }
         if let why = managed.keyEditRefusal([(ownToken(.vercel), k.vercel), (ownToken(.vercelTeam), given(k.vercel) ? k.vercelTeam : ""),
                                               (ownToken(.render), k.render), (ownToken(.github), k.github)]) { refused.append(why) }
         refused += SetupPolicy.refusals(saving: [("vercel", k.vercel), ("render", k.render), ("github", k.github)],
