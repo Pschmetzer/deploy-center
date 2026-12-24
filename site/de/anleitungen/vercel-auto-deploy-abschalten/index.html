@@ -268,6 +268,8 @@ deploys deploy-changed --yes           # den neuesten Commit von jedem ausliefer
 deploys autodeploy allowed                  # die laufenden Freigaben
 deploys autodeploy revoke vercel shop-web   # sofort zurückziehen</code></pre>
 
+<p>Ein Beispiel: 3 Projekte × 30 Pushes am Tag sind 90 Builds am Tag, rund 1.980 in einem Monat mit 22 Arbeitstagen. Ein Deploy pro Projekt und Tag macht daraus 66. Rechnet dein Tarif Builds ab, nimm das mal deinen eigenen Preis pro Build: <a href="/de/vercel-build-kosten-rechner/?p=3&amp;u=30&amp;d=1&amp;w=22">der Rechner mit diesen Zahlen</a>.</p>
+
 <h2 id="fragen">Fragen</h2>
   <details><summary>Löscht das Trennen von Git meine Vercel-Deployments?</summary><p>Nein. Bestehende Deployments, Domains und Umgebungsvariablen bleiben. Nur neue Builds durch Git-Pushes hören auf.</p></details>
   <details><summary>Kann ich Vorschau-Deployments behalten und nur Produktion stoppen?</summary><p>Ja. Setze <code>"deploymentEnabled": {"main": false}</code> in vercel.json, oder nimm einen Ignored Build Step, der abbricht, wenn <code>VERCEL_ENV</code> <code>production</code> ist.</p></details>

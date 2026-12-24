@@ -1,0 +1,1 @@
+- Control: the loop detection counts the same call again after each Edit or Write (test, change, test is no loop); `control send` to an ended or gone session is refused instead of queued; `cost-centers set` and `remove` leave a damaged cost-centers.json untouched and say so.

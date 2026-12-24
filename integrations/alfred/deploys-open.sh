@@ -1,10 +1,10 @@
 #!/bin/bash
 # deploys-open.sh — the ⌘↵ action of the Alfred filter: "open <platform>:<name>" (or "open <name>") → deploys open.
-# Only a project name passes (letters, digits, . _ : -); anything else is refused.
+# Only a project name passes (letters, digits, . _ : -, one / for project/service); anything else is refused.
 set -euo pipefail
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 arg="${1:-}"; name="${arg#open }"
-[[ "$arg" == "open "* && "$name" =~ ^[A-Za-z0-9._:-]+$ ]] || { echo "Not a project: $arg" >&2; exit 1; }
+[[ "$arg" == "open "* && "$name" =~ ^[A-Za-z0-9._:-]+(/[A-Za-z0-9._-]+)?$ && "$name" != *..* ]] || { echo "Not a project: $arg" >&2; exit 1; }
 # shellcheck source=find-cli.sh
 . "$(dirname "$0")/find-cli.sh"
 bin="$(alfred_cli)"; [ -n "$bin" ] || bin="deploys"

@@ -46,6 +46,36 @@ expect('calculator: a next step sits under the saving', String(await page.isVisi
 await page.goto(`${base}/vercel-build-cost-calculator/?embed=1`);
 expect('calculator: embedded, only the small link is left', `${await page.isVisible('.result .next a.btn')} ${await page.isVisible('.result .next .byhand')}`, 'true false');
 
+// "Use my real numbers": the output of `deploys simulate --json`. 2 of 3 projects had pushes: 440 + 220 pushes in 30 days
+// over 22 working days are 15 a project and day; $33 for 660 builds is 5 cents a build. No project name reaches the page or the link.
+const sim = { kind: 'simulate', days: 30, projects: [
+  { name: 'acme-web', pushes: 440, autoMonth: { builds: 440, usd: 22 }, dailyMonth: { builds: 22, usd: 1.1 } },
+  { name: 'acme-api', pushes: 220, autoMonth: { builds: 220, usd: 11 }, dailyMonth: { builds: 20, usd: 1 } },
+  { name: 'acme-old', pushes: 0, autoMonth: { builds: 0, usd: 0 }, dailyMonth: { builds: 0, usd: 0 } }] };
+await page.goto(`${base}/vercel-build-cost-calculator/`);
+await page.click('#real summary');
+await page.fill('#sim', JSON.stringify(sim));
+await page.click('#simbtn');
+expect('real numbers: the sliders take them', (await Promise.all(['#p', '#u', '#c', '#d'].map((x) => page.inputValue(x)))).join(' '), '2 15 5 1');
+has('real numbers: what simulate itself says', await page.textContent('#simsay'), 'about 660 builds a month. deploys simulate itself says: auto-deploy \u2248 $33.00, once a day \u2248 $2.10');
+expect('real numbers: no project name in the link or the text', String((await page.evaluate(() => location.href + document.querySelector('#simsay').textContent)).includes('acme')), 'false');
+await page.fill('#sim', JSON.stringify({ ...sim, projects: [{ name: 'a', pushes: 60, autoMonth: { builds: 60, usd: null }, dailyMonth: { usd: null } }] }));
+await page.click('#simbtn');
+has('real numbers: no price known keeps the cost', `${await page.inputValue('#c')} ${await page.textContent('#simsay')}`, 'No price is known');
+await page.fill('#p', '7');
+await page.fill('#sim', JSON.stringify({ ...sim, projects: [{ name: 'a', pushes: 6, autoMonth: { builds: 6, usd: 1.2 }, dailyMonth: { usd: 0.4 } }] }));
+await page.click('#simbtn');
+has('real numbers: under one push a day the sliders stay', `${await page.inputValue('#p')} ${await page.textContent('#simsay')}`, '7 About 6 builds a month, so less than one push');
+await page.fill('#sim', '{"kind":"ledger"}');
+await page.click('#simbtn');
+has('real numbers: other JSON is refused', await page.textContent('#simsay'), 'not the output of deploys simulate');
+// The picture, and the links for sharing.
+await page.goto(`${base}/vercel-build-cost-calculator/?p=10&u=5&c=10&d=1&w=20`);
+const [picture] = await Promise.all([page.waitForEvent('download'), page.click('#pngbtn')]);
+expect('picture: a PNG with a neutral name', picture.suggestedFilename(), 'build-cost-estimate.png');
+has('share: Bluesky gets the text', decodeURIComponent(await page.getAttribute('#bsky', 'href')), 'about $100/month');
+has('share: LinkedIn gets the link', decodeURIComponent(await page.getAttribute('#linkedin', 'href')), '?p=10&u=5&c=10&d=1&w=20');
+
 await page.goto(`${base}/de/vercel-build-kosten-rechner/?p=10&u=5&c=10&d=1&w=20`);
 expect('Rechner: Ersparnis auf Deutsch', (await page.textContent('#save')).replace(/ /g, ' '), '80 $');
 expect('Rechner: die Zeile fürs Handy', (await page.textContent('.peek')).replace(/\u00a0/g, ' '), 'Du sparst 80 $ im Monat');
@@ -113,6 +143,15 @@ if (count > 1) {
   const panel = await tabs.first().getAttribute('aria-controls');
   expect('tabs: the first panel is hidden', await page.locator(`#${panel}`).isHidden(), true);
 }
+
+// The search page takes its question from the address, as the browser's own search box sends it, and shows more than eight hits.
+await page.goto(`${base}/search/?q=vercel`);
+await page.waitForSelector('#site-results li a');
+expect('search page: the question from the address', await page.inputValue('#site-q'), 'vercel');
+expect('search page: more than the eight of the small boxes', String((await page.locator('#site-results li').count()) > 8), 'true');
+await page.goto(`${base}/de/suche/?q=rollback`);
+await page.waitForSelector('#site-results li a');
+has('Suche: deutsche Seiten zuerst', await page.getAttribute('#site-results li a', 'href'), '/de/');
 
 // The calculator by keyboard: Tab reaches the slider, arrow keys change it and the result, and the focus ring shows.
 await page.goto(`${base}/vercel-build-cost-calculator/?p=10&u=5&c=10&d=1&w=20`);

@@ -125,4 +125,15 @@ has "prompt: old cache shows its age (de)" "$(DEPLOYS_LANG=de DEPLOYS_PROMPT_DIR
 echo "{\"failed\":1,\"building\":0,\"waiting\":0,\"known\":true,\"at\":$(date +%s)}" > "$tmp/pold/prompt.json"
 expect "prompt: fresh cache has no age" "$(DEPLOYS_PROMPT_DIR="$tmp/pold" bash integrations/prompt/deploys-prompt.sh --waybar | jq -r .tooltip)" "Deploy Center: 1 failed"
 
+
+# Railway and Northflank names can be project/service: not left out of the menu, not refused.
+slash='[{"platform":"railway","name":"shop/web","phase":"failed","state":"CRASHED","building":false,"changed":false}]'
+o="$(FAKE_STATUS="$slash" bash integrations/swiftbar/deploys.5m.sh 2>&1)"
+has "swiftbar: a failed project/service counts" "$(head -n 1 <<<"$o")" "✗1"
+has "swiftbar: a project/service is listed" "$o" "shop/web — "
+o="$(DEPLOYS="$tmp/none" bash integrations/alfred/deploys-open.sh "open railway:shop/web" 2>&1)"
+expect "alfred open: project/service is a project" "$(grep -c 'Not a project' <<<"$o")" "0"
+o="$(bash integrations/alfred/deploys-open.sh "open ../x" 2>&1)"
+has "alfred open: a path is not a project" "$o" "Not a project"
+
 [ "$fails" -eq 0 ] && echo "All round 71 tests passed." || { echo "$fails failed"; exit 1; }

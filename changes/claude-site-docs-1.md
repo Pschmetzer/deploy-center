@@ -1,0 +1,2 @@
+- The home page shows the date of the current version. The cost calculator says in its title that it covers Render as well as Vercel, and the German calculator links to the English one instead of to itself.
+- Troubleshooting lists the 404 message that names what was not found (`no service "srv-1"`).

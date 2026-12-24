@@ -36,7 +36,9 @@ import AppKit
         }
         let oldUndo = UserDefaults.standard.object(forKey: "undoSeconds")
         UserDefaults.standard.set(0, forKey: "undoSeconds")
+        UserDefaults.standard.removeObject(forKey: "followedDeploys")   // of an earlier suite or run
         Store.pollNanos = 20_000_000
+        UserDefaults.standard.removeObject(forKey: "followedDeploys")   // what an earlier suite left
         Tool.testRunner = { args in
             switch (args.first ?? "", args.dropFirst().first ?? "") {
             case ("window", _): return Data(#"{"denied":false}"#.utf8)
@@ -54,6 +56,7 @@ import AppKit
         let i = st.items[.vercel]![0]
         expect("deploy followed to live", "\(i.state)", "done(nil)")
         expect("live row is current", "\(i.hasNewCommits) \(i.lastFailed)", "false false")
+        spin { Store.readFollowed().isEmpty }   // forgotten once the follow task has ended, just after the row says so
         expect("nothing left to follow after the end", Store.readFollowed().isEmpty, true)
 
         // The follow deadline (40 minutes, 12 hours), on a short clock: a deploy that never ends frees the row.
@@ -78,6 +81,7 @@ import AppKit
         expect("follow: overdue said before giving up", sawOverdue, true)
         expect("follow: no result after the deadline", "\(slow.items[.vercel]![0].state)",
                "failed(\"\(L("No result after 12 hours – check the dashboard", "Kein Ergebnis nach 12 Stunden – im Dashboard nachsehen"))\")")
+        spin { Store.readFollowed().isEmpty }
         expect("follow: nothing left to follow after the deadline", Store.readFollowed().isEmpty, true)
         Store.followLimits = (.seconds(40 * 60), .seconds(12 * 3600))
 
