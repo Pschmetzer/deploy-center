@@ -315,9 +315,14 @@ struct SettingsView: View {
         // Only what was changed: a key that could not be read (locked keychain) shows as an empty field,
         // and writing that field back would delete it.
         Keychain.lastFailure = nil
+        // Keys that replace one: asked at their host after the save, the old one comes back when the new one is refused.
+        let replaced: [(key: Key, old: String, new: String)] = changed.compactMap { k in
+            guard let old = saved[k], !old.isEmpty, let new = fields[k], !new.isEmpty else { return nil }
+            return (k, old, new)
+        }
         let ok = changed.map { store.setOwnToken($0, fields[$0] ?? "") }.allSatisfy { $0 }
         Background.schedule()
-        Task { await store.reload() }
+        Task { await store.reload(); await store.keepOldIfRefused(replaced) }
         if !ok { saveFailed = true; return false }
         // A token pasted into a field must not wait on the clipboard (Universal Clipboard, clipboard managers) (IDEEN-12 C39).
         clearPastedKey(Key.allCases)

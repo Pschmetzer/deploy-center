@@ -425,6 +425,13 @@ struct ProjectList: View {
             } else if store.offline {
                 Text(L("Offline", "Offline"))
             }
+            // Lists can be incomplete without an error: GitHub leaves out organisations the token is not authorised for.
+            if case .partial(let ids) = KeyHealth.sso, !ids.isEmpty {
+                Text(L("\(ids.count) organisation(s) hidden: authorise the token for their SAML SSO.",
+                       "\(ids.count) Organisation(en) ausgeblendet: das Token für deren SAML-SSO autorisieren.")).foregroundStyle(Color.warningText)
+            } else if case .required(let url?) = KeyHealth.sso {
+                Link(L("Authorise the GitHub token for SAML SSO", "GitHub-Token für SAML-SSO autorisieren"), destination: url)
+            }
             if store.loading && !store.projects.isEmpty { ProgressView().controlSize(.small).accessibilityLabel(L("Reading", "Lese")) }
             // By position: two notes with the same wording are two rows, not one id twice.
             ForEach(Array(store.errors.enumerated()), id: \.offset) { errorLine($0.element) }

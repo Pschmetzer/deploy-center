@@ -87,6 +87,7 @@ nur nach einem Tipp und Face ID (oder dem Gerätecode); `ios/Tests/check-securit
 | `GET` | api.github.com | `/repos/{}/rules/branches/{}` | die geltenden Rulesets | - |
 | `GET` | api.github.com | `/repos/{}/keys` | Zahl der Deploy-Schlüssel, Alter und Schreibrecht | - |
 | `GET` | api.github.com | `/repos/{}/hooks` | die Hostnamen der Webhooks (Adressen werden nicht behalten) | - |
+| `GET` | api.vercel.com | `/v5/user/tokens/current` | ob der Schlüssel einem Team oder dem Konto gehört und wann er endet (Schlüssel-Test) | - |
 | `GET` | api.vercel.com | `/v3/events` | die neuesten Konto- oder Team-Ereignisse, mit maskierten Geheimnissen | - |
 | `GET` | api.vercel.com | `/v3/teams/{}/members` | Mitglieder des Teams, je Rolle gezählt (keine Namen) | - |
 

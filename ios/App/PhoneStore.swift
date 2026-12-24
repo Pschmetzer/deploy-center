@@ -196,7 +196,9 @@ final class PhoneStore: ObservableObject, DeployStage {
         if let why = keyLock(k, value) { say(why, error: true); return false }
         let old = ownToken(k)
         let ok = Keychain.set(k.rawValue, value)
-        if ok { KeyHealth.saved(k.rawValue) }
+        if ok { KeyHealth.saved(k.rawValue); KeyWritten.note(k.rawValue, strict: Keychain.strict) }
+        // What the old key's host said about it does not hold for the new one.
+        if ok, value != old { if k == .github { KeyHealth.forgetSSO() } else if k == .vercel { KeyHealth.noteExpiry(host: "api.vercel.com", nil) } }
         let host = k == .github ? "GitHub" : k == .render ? "Render" : "Vercel"
         if ok, k != .vercelTeam, let e = AuditLog.keyChanged(platform: host, old: old, new: value, at: Date()) { AuditTrail.record(e) }
         // A limit belongs to the token that hit it: a new GitHub token is tried at once.

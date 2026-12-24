@@ -94,6 +94,7 @@ after a tap and Face ID (or the device code); `ios/Tests/check-security.py` chec
 | `GET` | api.github.com | `/repos/{}/rules/branches/{}` | the rulesets that apply | - |
 | `GET` | api.github.com | `/repos/{}/keys` | how many deploy keys, their age and whether they can write | - |
 | `GET` | api.github.com | `/repos/{}/hooks` | the webhooks' host names (addresses are not kept) | - |
+| `GET` | api.vercel.com | `/v5/user/tokens/current` | whether the key is a team's or a personal one, and when it ends (key test) | - |
 | `GET` | api.vercel.com | `/v3/events` | the newest account or team events, shown with secrets masked | - |
 | `GET` | api.vercel.com | `/v3/teams/{}/members` | the team's members counted by role (no names kept) | - |
 

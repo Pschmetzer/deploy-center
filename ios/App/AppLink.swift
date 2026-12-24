@@ -114,7 +114,7 @@ enum AppPage {
     static let keyNote = "key-refused"
     /// A tapped note about no project: its id says where it goes on.
     static func forNote(_ id: String) -> String {
-        if id == keyNote { return keys }
+        if id == keyNote || id.hasPrefix(keyNote + ".") { return keys }
         if id == "morning-summary" || id == "evening-summary" { return insights }
         return history
     }
