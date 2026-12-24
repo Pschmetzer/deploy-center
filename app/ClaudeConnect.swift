@@ -397,12 +397,14 @@ final class ClaudeLink: ObservableObject {
 
     /// The major version of `node`, when it could be read.
     @Published var nodeMajor: Int?
-    var canConnect: Bool { node != nil && server != nil && (nodeMajor ?? 18) >= 18 }
+    /// What the MCP server declares (integrations/mcp/package.json, engines.node).
+    static let minNode = 22
+    var canConnect: Bool { node != nil && server != nil && (nodeMajor ?? Self.minNode) >= Self.minNode }
     var missing: String? {
         if let serverProblem { return serverProblem }
-        if node == nil { return L("Node.js 18 or newer is needed (brew install node).", "Node.js 18 oder neuer wird gebraucht (brew install node).") }
-        if let m = nodeMajor, m < 18 {
-            return L("Node.js \(m) is too old: 18 or newer is needed (brew upgrade node).", "Node.js \(m) ist zu alt: 18 oder neuer wird gebraucht (brew upgrade node).")
+        if node == nil { return L("Node.js \(Self.minNode) or newer is needed (brew install node).", "Node.js \(Self.minNode) oder neuer wird gebraucht (brew install node).") }
+        if let m = nodeMajor, m < Self.minNode {
+            return L("Node.js \(m) is too old: \(Self.minNode) or newer is needed (brew upgrade node).", "Node.js \(m) ist zu alt: \(Self.minNode) oder neuer wird gebraucht (brew upgrade node).")
         }
         return nil
     }
