@@ -97,6 +97,11 @@ expect "folder untouched (HEAD, status, index, files)" "$(state "$root/dirty")" 
 if grep -q -- '--draft' "$GH_LOG"; then ok "draft pull request"; else fail "draft pull request" "$(cat "$GH_LOG")"; fi
 expect "second rescue does nothing" "$(D repos rescue "$root/dirty" --yes --json | jq -r .state)" done-before
 if grep -q 'rescued dirty to rescue/dirty-' "$tmp/journal.jsonl" 2>/dev/null; then ok "journal"; else fail "journal" "no line"; fi
+# [dc-task:1385504394] a rescued folder is marked in the list: branch, pull request, and whether it changed since
+j2="$(D repos stranded --json)"
+expect "listed: rescued folder names its branch and PR" "$(jq -r '.items[] | select(.name == "dirty") | "\(.rescued.branch == "'"$b"'") \(.rescued.pr) \(.rescued.newSince)"' <<<"$j2")" "true https://example.invalid/pull/7 false"
+expect "listed: a folder never rescued has no mark" "$(jq -r '.items[] | select(.name == "ahead") | .rescued' <<<"$j2")" null
+case "$(D repos stranded)" in *"rescued to rescue/dirty-"*"(https://example.invalid/pull/7)"*) ok "text: rescued folder is marked" ;; *) fail "text: rescued folder is marked" "$(D repos stranded)" ;; esac
 
 # unpushed commits only: pushed as they are
 r="$(D repos rescue "$root/ahead" --yes --json)"
@@ -113,7 +118,7 @@ expect "token in a quoted file name refused" "$(D repos rescue "$root/odd" --yes
 D repos rescue "$root/secret" --yes >/dev/null 2>&1; expect "refusal exits 1 without --json" "$?" 1
 expect "unstaged rename does not hide the next file" "$(D repos rescue "$root/ren" --yes --json | jq -r '"\(.state) \(.problems | join(","))"')" "refused looks like a key or token inside: zz.txt"
 expect "too many files refused" "$(DEPLOYS_STRANDED_MAX_FILES=10 D repos rescue "$root/many" --yes --json | jq -r '.state')" refused
-expect "over the limit no file is read" "$(. ./lib/stranded.sh 2>/dev/null; STRANDED_MAX_FILES=2; stranded_check /nonexistent $'a\nb\nc')" "too many files: 3 (at most 2; build output or node_modules not ignored?)"
+expect "over the limit no file is read" "$(. ./lib/stranded.sh 2>/dev/null; export STRANDED_MAX_FILES=2; stranded_check /nonexistent $'a\nb\nc')" "too many files: 3 (at most 2; build output or node_modules not ignored?)"
 expect "big file refused" "$(DEPLOYS_STRANDED_MAX_KB=0 D repos rescue "$root/dirty" --json | jq -r '.problems | length > 0')" true
 D repos rescue "$root/live" --yes >/dev/null 2>&1; expect "live session refused" "$?" 1
 expect "nothing pushed when refused" "$(git -C "$tmp/origin-secret.git" branch --list 'rescue/*' | wc -l | tr -d ' ')" 0

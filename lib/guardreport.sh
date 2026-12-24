@@ -39,3 +39,22 @@ guard_report_main() {  # guard_report_main [--days N] [--json]
   { [ "$gdays" -ge 1 ] && [ "$gdays" -le 90 ]; } || die_usage "deploys guard report --days takes a number from 1 to 90"
   if [ "${json:-0}" = 1 ]; then guard_report_json "$gdays"; else guard_report_json "$gdays" | guard_report_print; fi
 }
+
+# revoke_main <vercel|render|all> <project>|--all: the allowance goes, and what it alone kept on goes off.
+revoke_main() {
+  local scope key plat name rc=0
+  scope="$(ad_scope "$1" "${2:-}")" || exit 1
+  IFS=$'\t' read -r key plat name <<< "$scope"
+  ad_lock || die "Could not take the auto-deploy lock; nothing changed"
+  # "disallow all" starts the file anew, a damaged one too.
+  if [ "$key" = "*" ]; then echo '{}' | atomic_write "$ALLOW_FILE"
+  elif [ "$name" = "*" ]; then allow_read | jq --arg p "$plat:" 'with_entries(select(.key | startswith($p) | not))' | allow_write || { ad_unlock; exit 1; }
+  else allow_read | jq --arg k "$key" 'del(.[$k])' | allow_write || { ad_unlock; exit 1; }; fi
+  if [ "$key" = "*" ] && [ "$plat" = all ]; then echo '{}' | atomic_write "$ONCE_FILE"
+  else once_read | jq --arg k "$key" --arg p "$plat:" 'with_entries(select((.key == $k or (($k | endswith(":*")) and (.key | startswith($p)))) | not))' | atomic_write "$ONCE_FILE" || true; fi
+  ad_unlock
+  echo "Allowance withdrawn: $( [ "$key" = "*" ] && echo everything || echo "$key")."
+  # Only what nothing else allows any more (guard_run checks every allowance).
+  guard_run "" "$plat" "$name" || rc=1
+  return "$rc"
+}

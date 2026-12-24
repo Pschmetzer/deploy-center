@@ -28,6 +28,8 @@ Jede Zahl ist eine Schätzung und trägt „≈“. Das JSON sagt, wie sie entst
 
 **ledger**: ab dem Tag, an dem Auto-Deploy aus ging (pro Projekt), zählt jeder Push, dessen Commit nie gebaut wurde, als gesparter Build. Projekte, deren Auto-Deploy hier nie abgeschaltet wurde, fehlen.
 
+**Was nicht lesbar ist**, steht in `problem` beim Projekt. Ohne die Build-Historie eines Projekts zählt keiner seiner Pushes als übersprungen. GitHub liefert die Aktivität nur für das letzte Jahr, einem älteren Ledger können also Pushes fehlen. Lässt sich gar kein Projekt lesen, scheitert der Befehl, statt null zu melden.
+
 **GitLab-Projekte**: Als Pushes zählen die Push-Ereignisse des Projekts auf dem Deploy-Branch (ein gemergter Merge Request ist eines); das Token braucht `read_api`.
 
 **Ein Projekt oder eine Plattform**: `--project NAME` und `--platform vercel` (beide Befehle) zeigen nur diese; die Pushes der anderen werden nicht gelesen.

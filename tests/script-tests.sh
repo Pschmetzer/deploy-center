@@ -2152,7 +2152,7 @@ expect "price set: leading zeros are dropped (007 is no JSON number)" "$(run "$O
 expect "FEA-010: a price that is no number is refused" "$(run "$O" "$E" price set vercel cheap; grep -c 'a number like' "$E")" $'1\n1'
 run "$O" "$E" price unset render >/dev/null
 expect "price set: any provider id is stored" "$(run "$O" "$E" price set netlify 0.007; run "$O" "$E" price --json; jq -c '[.netlifyUsdPerMinute, .source.netlify]' "$O")" $'0\n0\n[0.007,"file"]'
-expect "price set: an unknown provider is refused" "$(run "$O" "$E" price set nosuchhost 1; grep -c 'a provider id' "$E")" $'1\n1'
+expect "price set: an unknown provider is refused" "$(run "$O" "$E" price set nosuchhost 1; grep -c 'a provider id' "$E")" $'2\n1'
 expect "price: DEPLOYS_<P>_USD_PER_MIN wins for any provider" "$(DEPLOYS_NETLIFY_USD_PER_MIN=0.5 run "$O" "$E" price --json; jq -c '[.netlifyUsdPerMinute, .source.netlify]' "$O")" $'0\n[0.5,"env"]'
 run "$O" "$E" price unset netlify >/dev/null
 # FEA-009: costs says which days it could not read, and sums per month.

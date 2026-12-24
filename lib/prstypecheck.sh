@@ -105,15 +105,21 @@ prs_tc_gate() {
   prs_tc_put "$f" "$rec"; return 1
 }
 
-# A red preview: to the routine (which is asked again every 90 minutes while the head has not moved), else fixed here.
+# A red preview: to the routine (which is asked again every 90 minutes while the head has not moved), else fixed here,
+# also when the routine could not start. Nothing pushes while claude agents gives no answer ($busy of the pass).
 prs_tc_red() {  # <file> <row> <record>
   local f="$1" row="$2" rec="$3" why
   row="$(jq -c --arg s "$(jq -r .sha <<<"$rec")" '.headOid = $s | .key = "\(.repo)#\(.pr):\($s)"' <<<"$row")"
   why="the preview build of $(jq -r .p <<<"$rec") failed (the base is merged already): fix this build error on the head branch. End of the log:
 $(jq -r .err <<<"$rec")"
   PRS_TC_WHY="its preview build failed; being fixed"
-  if declare -F prs_cloud_ready >/dev/null && prs_cloud_ready; then
-    PRS_TC_RED=1 prs_cloud_handover "$row" "$why" && return 1
+  if grep -qxF '?' <<<"${busy:-}"; then
+    PRS_TC_WHY="its preview build failed; claude agents gave no answer, so nothing is pushed to a branch a session may be on"; return 1
+  fi
+  local routine=""
+  if declare -F prs_cloud_ready >/dev/null && prs_cloud_ready && PRS_TC_RED=1 prs_cloud_handover "$row" "$why"; then
+    [ "$(jq -r --arg k "$(jq -r .key <<<"$row")" '(.cloud // {})[$k].status // ""' <<<"$PRS_RUN_STATE")" = failed ] || return 1
+    routine=failed
   fi
   if jq -e '.autoResolve' <<<"$(prs_conf)" >/dev/null 2>&1 && [ "$(jq -r .cross <<<"$row")" != true ] && [ -n "$(sc_claude_bin 2>/dev/null)" ]; then
     # Tried again after 30 minutes, as a failed resolve.
@@ -123,6 +129,8 @@ $(jq -r .err <<<"$rec")"
     prs_tc_fix "$row" "$why"
     return 1
   fi
+  # A routine that did not start is tried again, so the pull request is held, not merged red.
+  [ -z "$routine" ] || { PRS_TC_WHY="its preview build failed and the Claude routine did not start"; return 1; }
   af_notify "$(jq -r '"\(.repo)#\(.pr)"' <<<"$row"): preview build red and nothing can fix it, merged as before. / Preview-Build rot und niemand kann ihn beheben, gemergt wie bisher." >/dev/null
   prs_tc_pass "$f" "$row" skipped "preview build red, no routine and no local resolve: merged as before"
 }
