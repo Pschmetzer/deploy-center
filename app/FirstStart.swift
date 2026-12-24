@@ -192,8 +192,8 @@ struct FirstStartView: View {
             }
             BackgroundJobsSettings(only: ["speed", "autofix", "morning"])
             Section {
-                Text(L("There are more: scheduled deploys, the pull request merger, the auto-deploy guard, reports and watchers. All are off until you turn them on.",
-                       "Es gibt mehr: geplante Deploys, das Mergen von Pull Requests, den Auto-Deploy-Wächter, Berichte und Wächter. Alle sind aus, bis du sie einschaltest."))
+                Text(L("There are more: scheduled deploys, the pull request merger, the auto-deploy guard, reports and watchers. All are off until you turn them on, except opus-saver.",
+                       "Es gibt mehr: geplante Deploys, das Mergen von Pull Requests, den Auto-Deploy-Wächter, Berichte und Wächter. Alle sind aus, bis du sie einschaltest, außer opus-saver."))
                     .font(.caption).foregroundStyle(.secondary)
                 Button(L("Show all background jobs …", "Alle Hintergrund-Jobs zeigen …")) {
                     finish(); SettingsNav.prepare(.deploy, anchor: "jobs"); openSettings()

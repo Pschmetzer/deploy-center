@@ -83,14 +83,15 @@ import SwiftUI
     }
 
     // A finished session's row: live, merged but waiting, or nothing when git cannot tell or the commit is older.
-    var said: String?
+    final class Said { var text: String? }
+    let said = Said()
     Task {
         let older = await SessionLive.judge(head: "aaa", committedAt: 5, startedAt: 10, lastSha: "aaa", headSha: "aaa") { _, _ in true }
         let live = await SessionLive.judge(head: "aaa", committedAt: 20, startedAt: 10, lastSha: "bbb", headSha: "ccc") { _, b in b == "bbb" }
         let waiting = await SessionLive.judge(head: "aaa", committedAt: 20, startedAt: 10, lastSha: "bbb", headSha: "ccc") { _, b in b == "ccc" }
         let unknown = await SessionLive.judge(head: "aaa", committedAt: 20, startedAt: 10, lastSha: "bbb", headSha: "ccc") { _, _ in nil }
-        said = [older, live, waiting, unknown].map { $0.map { "\($0)" } ?? "-" }.joined(separator: " ")
+        said.text = [older, live, waiting, unknown].map { $0.map { "\($0)" } ?? "-" }.joined(separator: " ")
     }
-    spin { said != nil }
-    expect("session live state", said ?? "", "- live waiting -")
+    spin { said.text != nil }
+    expect("session live state", said.text ?? "", "- live waiting -")
 }
