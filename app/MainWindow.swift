@@ -85,7 +85,8 @@ struct ContentView: View {
     @State var linkRepoItem: Item?
     @State var linkRepoText = ""
     @State var linkRepoError: String?
-    @State private var showShortcuts = false, showPreviews = false
+    @State private var showShortcuts = false
+    @State private var showPreviews = false
     @State var pathItem: Item?
     @State var budgetItem: Item?
     @State var budgetText = ""

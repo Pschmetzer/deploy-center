@@ -610,6 +610,9 @@ disk_tick() {
   [ $(( now - last )) -ge 600 ] || return 0
   mkdir -p "$DISK_DIR"; echo "$now" > "$DISK_DIR/last-check"
   ! declare -F disk_history_record >/dev/null || { disk_history_record; disk_history_warn; } || true  # lib/diskhistory.sh
+  # In a test nothing real is measured: the perf suites call `perf tick` dozens of times, and each one measured the whole
+  # real disk in the background (over 200 scans at once).
+  [ "${DEPLOYS_TESTING:-}" != 1 ] || [ "${DEPLOYS_DISK_BG:-}" = 1 ] || return 0
   if ! job_locked "$DISK_DIR/lock" && ! job_locked "$DISK_DIR/auto-run" && disk_auto_due; then
     disk_detach "$DISK_DIR/free.log" disk free --yes --auto
     return 0

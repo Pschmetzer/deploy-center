@@ -1140,7 +1140,7 @@ expect "disk free --auto: the lock of a dead process does not block" "$(grep -c 
 rm -rf "$DEPLOYS_CONFIG/disk/auto-run"
 
 # the perf tick starts no new --auto run while one is planning (its run lock only exists after the plan)
-tk() { ( CONFIG_DIR="$DEPLOYS_CONFIG"; . lib/x-joblock.sh; . lib/disk.sh 2>/dev/null; disk_auto_due() { return 0; }; disk_detach() { shift; echo "started $1 $2"; }
+tk() { ( CONFIG_DIR="$DEPLOYS_CONFIG"; DEPLOYS_DISK_BG=1; . lib/x-joblock.sh; . lib/disk.sh 2>/dev/null; disk_auto_due() { return 0; }; disk_detach() { shift; echo "started $1 $2"; }
   rm -f "$DISK_DIR/last-check"; disk_tick 2>/dev/null | head -1 ); }
 mkdir -p "$DEPLOYS_CONFIG/disk"; rm -rf "$DEPLOYS_CONFIG/disk/auto-run"
 expect "disk tick: starts an --auto run when none runs" "$(tk)" "started disk free"
