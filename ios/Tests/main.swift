@@ -393,6 +393,10 @@ Snooze.hide("Vercel/a", now: sNow, snoozeStore)
 check(Snooze.active(now: sNow, snoozeStore)["Vercel/a"] != nil && Snooze.active(now: sNow.addingTimeInterval(33 * 3600), snoozeStore).isEmpty, "hide until tomorrow ends with the day")
 Snooze.clear(snoozeStore)
 check(PhoneProject.vercelProjectPage(inspector: "https://vercel.com/team/web/abc") == "https://vercel.com/team/web" && PhoneProject.vercelProjectPage(inspector: "http://evil.example/a/b/c") == nil, "Vercel project page from the inspector address")
+var costTeam = PhoneProject(provider: .vercel, id: "c1", name: "web"); costTeam.vercelDashboard = "https://vercel.com/acme/web"
+var costOther = costTeam; costOther.vercelDashboard = "https://vercel.com/other/web"
+check(PhoneProject.vercelCosts([costTeam])?.absoluteString == "https://vercel.com/acme/~/usage"
+      && PhoneProject.vercelCosts([costTeam, costOther])?.absoluteString == "https://vercel.com/dashboard", "Vercel costs: the one team's usage page")
 // Widgets: what a failure widget may say, and which run is "next".
 var ws = DeploySnapshot.sample
 ws.failed = 2
@@ -1261,7 +1265,9 @@ do {
     check(!ListSearch("platform:vercel").matches(a, pinned: false, masked: false), "query: platform differs")
     check(!ListSearch("repo:web").matches(a, pinned: false, masked: true), "query: repo hidden when names are hidden")
     check(ListSearch("is:pinned").matches(a, pinned: true, masked: false) && !ListSearch("is:pinned").matches(a, pinned: false, masked: false), "query: pinned")
-    check(ListSearch.suggestions(for: "foo is:fa") == ["is:failed"] && ListSearch.suggestions(for: "foo ").isEmpty, "query: suggestions")
+    check(ListSearch.suggestions(for: "foo is:fa") == ["is:failed"] && ListSearch.suggestions(for: "").isEmpty, "query: suggestions")
+    let after = ListSearch.suggestions(for: "is:failed ")
+    check(after.contains("repo:") && after.contains("is:waiting") && !after.contains("is:failed"), "query: after a space every unused term")
     check(ListSearch.completing("foo is:fa", with: "is:failed") == "foo is:failed " && ListSearch.completing("re", with: "repo:") == "repo:", "query: completing")
     let now = Date()
     let old = proj("old", oldest: now.addingTimeInterval(-9000)), new = proj("new", oldest: now.addingTimeInterval(-60)), none = proj("calm", live: now)
@@ -1531,11 +1537,16 @@ do {
     Stub.routes["/v9/projects/prj_9"] = (200, [:], #"{"targets":{"production":{"id":"dpl_b"}},"newField":{"deep":[1,2]}}"#)
     Stub.routes["/v6/deployments?projectId=prj_9&target=production&limit=15"] = (200, [:], #"""
     {"deployments":[{"uid":"dpl_a","state":"SOMETHING_NEW","created":"not a number","futureField":[1]},{"uid":7,"state":"READY"},{"state":"READY"},
-                    {"uid":"dpl_b","readyState":"READY","created":1800000000000,"ready":null,"meta":{"githubCommitSha":5}}]}
+                    {"uid":"dpl_b","readyState":"READY","created":1800000000000,"ready":null,"creator":{"username":"sam"},"meta":{"githubCommitSha":5}}]}
     """#)
     let v = Vercel(token: "t", team: nil, session: Stub.session)
     let h = try? await v.history(PhoneProject(provider: .vercel, id: "prj_9", name: "odd"))
     check(h?.map(\.id) == ["dpl_a", "dpl_b"] && h?[0].state == "SOMETHING_NEW" && h?[0].at == nil && h?[1].sha == nil, "vercel history: unknown fields, wrong types and rows without id are tolerated")
+    check(h?.map(\.creator) == [nil, "sam"], "vercel history: who started it")
+    let at = Date(timeIntervalSince1970: 1_800_000_000)
+    let busy = RecentDeploys.running([("web", [DeployRecord(id: "1", state: "BUILDING", at: at, creator: "sam"), DeployRecord(id: "0", state: "READY", at: at)]),
+                                      ("api", [DeployRecord(id: "2", state: "queued", at: at)])], shown: { $0.uppercased() })
+    check(TeamDaily.byStarter(busy).map(\.0) == ["?", "SAM"] && busy.map(\.project) == ["web", "api"], "who builds what: running ones only, grouped by starter")
     Stub.routes["/v6/deployments?projectId=prj_8&target=production&limit=15"] = (200, [:], #"{"deployments":null}"#)
     Stub.routes["/v9/projects/prj_8"] = (200, [:], #"[]"#)
     let none = try? await v.history(PhoneProject(provider: .vercel, id: "prj_8", name: "empty"))

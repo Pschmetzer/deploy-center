@@ -2858,46 +2858,46 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - (hängt an der Karte (1502)) Text dieser Karte en/de. (`GuideCards.swift`)
 - (Diagnostics.swift nur mit Xcode testbar) Audit, Policy und MDM im Diagnose-Paket als je eine Zeile Zusammenfassung.
 - (Diagnostics.swift nur mit Xcode testbar) Diagnose nennt Teamdatei-SHA (gekürzt), nie Inhalt.
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Gruppierung `TeamDaily.byStarter`) „Wer arbeitet gerade woran“: laufende Builds mit Starter (`creator`) in einer Liste. (`RecentDeploysView.swift`)
+- [x] „Wer arbeitet gerade woran“: laufende Builds mit Starter (`creator`) in einer Liste. (`RecentDeploysView.swift`)
 - (`deploys new-projects` vergleicht mit seiner eigenen Liste; eine geteilte Fixture brächte wenig) CLI `deploys new-projects` (vorhanden) – gleiche Regel, Fixture teilen.
 - (die CLI kennt Konten nur je Anbieter-Login; `TeamDaily.ambiguous` liegt bereit) Hinweis in `team lint`: Name mehrdeutig über Konten (`lib/team.sh`)
-- (Incident.swift hat schon `escalation`; die Kette aus der Teamdatei bräuchte TeamSync (Xcode)) Vorfall-Vorlage füllt Eskalationskette ein. Status: PR (`escalation` der Teamdatei in Eskalations-Text und Postmortem-Vorlage) [dc-task:1793475181]
-- `ios/App/ProjectList.swift` — Text EN „Show 2 hidden projects“ / DE „2 ausgeblendete Projekte zeigen“. [Rest offen]
+- [x] (schon gelöst: `startIncident` liest die Kette aus der Teamdatei) Vorfall-Vorlage füllt Eskalationskette ein. Status: PR (`escalation` der Teamdatei in Eskalations-Text und Postmortem-Vorlage) [dc-task:1793475181]
+- [x] (schon gelöst) `ios/App/ProjectList.swift` — Text EN „Show 2 hidden projects“ / DE „2 ausgeblendete Projekte zeigen“. [Rest offen]
 - `ios/App/ProjectList.swift` — Mehrfachauswahl auf dem iPad zusätzlich direkt in der Liste (EditMode, `List(selection: Set)`), mit Zwei-Finger-Wisch und ⇧-Klick.
-- `ios/App/ProjectList.swift` — Zeile per Drag & Drop als URL der Domain ziehbar machen (`.draggable`), z. B. in Notizen/Mail im Split View. [Rest offen]
-- `ios/App/Clients.swift` — `PreviewDeploy` um `state: String?` erweitern und in ClientVercel/ClientRender aus der Antwort füllen; Fixture-Test.
-- `ios/App/ListExtras.swift` — Link „Echte Kosten im Vercel-Dashboard“ führt zum persönlichen Dashboard, nicht zum Team (bei gesetzter Team-ID); Team-URL bauen.
-- `ios/App/ListQuery.swift` — Vorschläge leer, wenn der Text mit Leerzeichen endet; dann alle Begriffe vorschlagen, die noch nicht im Text stehen.
-- `ios/App/ProjectDetail.swift` — „Last own deploy“ zeigt relative Zeit `.abbreviated`, sonst überall `.named` über `relative()`; vereinheitlichen.
-- `ios/App/ProjectDetail.swift` — Fehlerfarbe `Color.red` statt `Color.errorText` (Kontrast 4,5:1 in Hell/Dunkel).
-- `ios/App/ProjectDetail.swift` — „Letzter eigener Deploy“ ist nicht tippbar; als NavigationLink zum Log dieses Deploys.
-- `ios/App/ProjectDetail.swift` — Abschnitt „Deploys“ enthält auch Variablen, PRs und Vorschauen; umbenennen in „More“ / „Mehr“ oder zwei Abschnitte „Deploys“ und …
-- `ios/App/ProjectDetail.swift` — Log-Link „Why it failed (log)“ steht im Deploys-Abschnitt unten; bei `p.failed` als erste Zeile direkt unter Status (rot) zeigen.
-- `ios/App/ProjectDetail.swift` — Link-Text um die wahrscheinliche Ursache ergänzen, wenn `CauseMemo` sie kennt: „Out of memory – open log“ / „Kein Speicher – Log öffnen“.
-- `ios/App/ProjectDetail.swift` — Auch für nicht fehlgeschlagene Projekte einen Link „Build log“ / „Build-Log“ des letzten Deploys anbieten (Warnungen prüfen).
-- `ios/App/ProjectDetail.swift` — „History“-Link ohne Vorschau; letzte drei Zustände als farbige Punkte rechts (`HistoryCache.load`).
-- `ios/App/ProjectDetail.swift` — Variablen-Link ohne Hinweis; wenn `HistoryInsight.recentEnvChanges` Treffer im Cache hat, Badge „changed recently“ / „kürzlich geändert“.
-- `ios/App/ProjectDetail.swift` — Link heißt „Environment variables“, Zielansicht „Variables“; Titel angleichen.
-- `ios/App/ProjectDetail.swift` — PR-Link ohne Zahl; `badge(p.openPRs ?? 0)`.
-- `ios/App/ProjectDetail.swift` — PR-Link fehlt ganz, wenn Branch unbekannt; stattdessen deaktiviert mit Grund „Branch unknown“ / „Branch unbekannt“.
-- `ios/App/ProjectDetail.swift` — „Previews“-Link nur Vercel; bei Render Preview-Environments (PR-Previews) prüfen, sonst Fußnote.
-- `ios/App/ProjectDetail.swift` — `NoteSection` steht zwischen Deploys und Öffnen; Notizen mit Inhalt höher (nach Status), leere unten.
-- `ios/App/ProjectDetail.swift` — Öffnen-Links ohne Symbole; je Link Icon (globe, rectangle.on.rectangle, ladybug, arrow.triangle.branch) und `arrow.up.right` als Hinweis …
-- `ios/App/ProjectDetail.swift` — `ForEach(links, id: \.1)` nutzt die URL als ID; doppelte URLs (Domain = Dashboard) würden kollidieren.
-- `ios/App/ProjectDetail.swift` — Kontextmenü je Link: „Copy link“ / „Link kopieren“ und „Share“ / „Teilen“.
-- `ios/App/ProjectDetail.swift` — Links öffnen Safari außerhalb der App; Dashboard/GitHub in `SFSafariViewController` öffnen (Einstellung).
-- `ios/App/ProjectDetail.swift` — Aktions-Abschnitt (Deploy, Rollback) ganz unten: bei vielen Commits muss man weit scrollen.
-- `ios/App/ProjectDetail.swift` — Deploy-Text „Deploy the newest commit …“ nennt den Commit nicht; Kurz-SHA anhängen „Deploy a1b2c3d …“ / „a1b2c3d deployen …“.
-- `ios/App/ProjectDetail.swift` — Deaktivierter Deploy-Knopf erklärt sich nur in der Fußzeile; `accessibilityHint(p.deployBlocked(…) ?? "")`.
-- `ios/App/ProjectDetail.swift` — Ist nichts zu deployen (`!p.changed`), Deploy-Text „Deploy again (nothing new) …“ / „Erneut deployen (nichts Neues) …“.
-- `ios/App/ProjectDetail.swift` — „Follow the build“ hat keinen Zustand; nach Tipp zu „Following“ / „Wird verfolgt“ mit Häkchen wechseln und deaktivieren.
-- `ios/App/ProjectDetail.swift` — Haptik `.sensoryFeedback(.success)` beim Start des Folgens.
-- `ios/App/ProjectDetail.swift` — Bedingung für „Cancel the build“ in eine Eigenschaft `canCancel` (PhoneStore oder PhoneProject) ziehen und testen.
-- `ios/App/ProjectDetail.swift` — Abbrechen-Knopf ohne Offline-Prüfung; `.disabled(store.offline)` wie die anderen.
-- `ios/App/ProjectDetail.swift` — „Roll back …“ ohne Ziel; das Ziel (Kurz-SHA, Alter) im Knopf zeigen, sobald `rollbackTarget` bekannt ist: „Roll back to a1b2c3d (2 days) …
-- `ios/App/ProjectDetail.swift` — Kreisel beim Suchen des Rollback-Ziels ohne Label; `accessibilityLabel(L("Finding the deploy to go back to", "Suche den Deploy zum` …
-- `ios/App/ProjectDetail.swift` — Rollback deaktiviert ohne Grund am Knopf (Fußzeile nennt nur Deploy-Gründe); Grund in Fußzeile ergänzen: „Roll back is off: …“ / …
-- `ios/App/ProjectDetail.swift` — Render-Knöpfe (Neu starten, Pausieren) deaktiviert ohne Grund; Fußzeile „Service actions are off while a build runs“ / „Dienst-Aktionen …
+- [x] (schon gelöst: `DomainDrag`) `ios/App/ProjectList.swift` — Zeile per Drag & Drop als URL der Domain ziehbar machen (`.draggable`), z. B. in Notizen/Mail im Split View. [Rest offen]
+- [x] (schon gelöst, mit Test; Render-Vorschauen liest die App nicht) `ios/App/Clients.swift` — `PreviewDeploy` um `state: String?` erweitern und in ClientVercel/ClientRender aus der Antwort füllen; Fixture-Test.
+- [x] `ios/App/ListExtras.swift` — Link „Echte Kosten im Vercel-Dashboard“ führt zum persönlichen Dashboard, nicht zum Team (bei gesetzter Team-ID); Team-URL bauen.
+- [x] `ios/App/ListQuery.swift` — Vorschläge leer, wenn der Text mit Leerzeichen endet; dann alle Begriffe vorschlagen, die noch nicht im Text stehen.
+- [x] `ios/App/ProjectDetail.swift` — „Last own deploy“ zeigt relative Zeit `.abbreviated`, sonst überall `.named` über `relative()`; vereinheitlichen.
+- [x] `ios/App/ProjectDetail.swift` — Fehlerfarbe `Color.red` statt `Color.errorText` (Kontrast 4,5:1 in Hell/Dunkel).
+- [x] `ios/App/ProjectDetail.swift` — „Letzter eigener Deploy“ ist nicht tippbar; als NavigationLink zum Log dieses Deploys.
+- [x] `ios/App/ProjectDetail.swift` — Abschnitt „Deploys“ enthält auch Variablen, PRs und Vorschauen; umbenennen in „More“ / „Mehr“ oder zwei Abschnitte „Deploys“ und …
+- [x] (schon gelöst: „Warum nicht live?“ ganz oben hat den roten Log-Link) `ios/App/ProjectDetail.swift` — Log-Link „Why it failed (log)“ steht im Deploys-Abschnitt unten; bei `p.failed` als erste Zeile direkt unter Status (rot) zeigen.
+- [x] `ios/App/ProjectDetail.swift` — Link-Text um die wahrscheinliche Ursache ergänzen, wenn `CauseMemo` sie kennt: „Out of memory – open log“ / „Kein Speicher – Log öffnen“.
+- [x] `ios/App/ProjectDetail.swift` — Auch für nicht fehlgeschlagene Projekte einen Link „Build log“ / „Build-Log“ des letzten Deploys anbieten (Warnungen prüfen).
+- [x] `ios/App/ProjectDetail.swift` — „History“-Link ohne Vorschau; letzte drei Zustände als farbige Punkte rechts (`HistoryCache.load`).
+- [x] `ios/App/ProjectDetail.swift` — Variablen-Link ohne Hinweis; wenn `HistoryInsight.recentEnvChanges` Treffer im Cache hat, Badge „changed recently“ / „kürzlich geändert“.
+- [x] (schon gelöst) `ios/App/ProjectDetail.swift` — Link heißt „Environment variables“, Zielansicht „Variables“; Titel angleichen.
+- [x] `ios/App/ProjectDetail.swift` — PR-Link ohne Zahl; `badge(p.openPRs ?? 0)`.
+- [x] `ios/App/ProjectDetail.swift` — PR-Link fehlt ganz, wenn Branch unbekannt; stattdessen deaktiviert mit Grund „Branch unknown“ / „Branch unbekannt“.
+- [x] `ios/App/ProjectDetail.swift` — „Previews“-Link nur Vercel; bei Render Preview-Environments (PR-Previews) prüfen, sonst Fußnote.
+- [x] `ios/App/ProjectDetail.swift` — `NoteSection` steht zwischen Deploys und Öffnen; Notizen mit Inhalt höher (nach Status), leere unten.
+- [x] `ios/App/ProjectDetail.swift` — Öffnen-Links ohne Symbole; je Link Icon (globe, rectangle.on.rectangle, ladybug, arrow.triangle.branch) und `arrow.up.right` als Hinweis …
+- [x] `ios/App/ProjectDetail.swift` — `ForEach(links, id: \.1)` nutzt die URL als ID; doppelte URLs (Domain = Dashboard) würden kollidieren.
+- [x] `ios/App/ProjectDetail.swift` — Kontextmenü je Link: „Copy link“ / „Link kopieren“ und „Share“ / „Teilen“.
+- [x] `ios/App/ProjectDetail.swift` — Links öffnen Safari außerhalb der App; Dashboard/GitHub in `SFSafariViewController` öffnen (Einstellung).
+- [x] `ios/App/ProjectDetail.swift` — Aktions-Abschnitt (Deploy, Rollback) ganz unten: bei vielen Commits muss man weit scrollen.
+- [x] `ios/App/ProjectDetail.swift` — Deploy-Text „Deploy the newest commit …“ nennt den Commit nicht; Kurz-SHA anhängen „Deploy a1b2c3d …“ / „a1b2c3d deployen …“.
+- [x] `ios/App/ProjectDetail.swift` — Deaktivierter Deploy-Knopf erklärt sich nur in der Fußzeile; `accessibilityHint(p.deployBlocked(…) ?? "")`.
+- [x] `ios/App/ProjectDetail.swift` — Ist nichts zu deployen (`!p.changed`), Deploy-Text „Deploy again (nothing new) …“ / „Erneut deployen (nichts Neues) …“.
+- [x] `ios/App/ProjectDetail.swift` — „Follow the build“ hat keinen Zustand; nach Tipp zu „Following“ / „Wird verfolgt“ mit Häkchen wechseln und deaktivieren.
+- [x] `ios/App/ProjectDetail.swift` — Haptik `.sensoryFeedback(.success)` beim Start des Folgens.
+- [x] `ios/App/ProjectDetail.swift` — Bedingung für „Cancel the build“ in eine Eigenschaft `canCancel` (PhoneStore oder PhoneProject) ziehen und testen.
+- [x] `ios/App/ProjectDetail.swift` — Abbrechen-Knopf ohne Offline-Prüfung; `.disabled(store.offline)` wie die anderen.
+- [x] `ios/App/ProjectDetail.swift` — „Roll back …“ ohne Ziel; das Ziel (Kurz-SHA, Alter) im Knopf zeigen, sobald `rollbackTarget` bekannt ist: „Roll back to a1b2c3d (2 days) …
+- [x] `ios/App/ProjectDetail.swift` — Kreisel beim Suchen des Rollback-Ziels ohne Label; `accessibilityLabel(L("Finding the deploy to go back to", "Suche den Deploy zum` …
+- [x] `ios/App/ProjectDetail.swift` — Rollback deaktiviert ohne Grund am Knopf (Fußzeile nennt nur Deploy-Gründe); Grund in Fußzeile ergänzen: „Roll back is off: …“ / …
+- [x] `ios/App/ProjectDetail.swift` — Render-Knöpfe (Neu starten, Pausieren) deaktiviert ohne Grund; Fußzeile „Service actions are off while a build runs“ / „Dienst-Aktionen …
 - [x] `ios/App/ProjectDetail.swift` — „Pause the service …“ (destruktiv) und „Restart …“ stehen direkt unter Deploy/Rollback; in eigenen Abschnitt „Service“ / „Dienst“ trennen.
 - [x] `ios/App/ProjectDetail.swift` — Auto-Deploy-Schalter als Knopf mit „…“ zwischen Aktionen; besser als `Toggle` in der Status-Zeile 36 (mit gleichem Bestätigungsdialog).
 - [x] `ios/App/ProjectDetail.swift` — Auto-Deploy-Knopf bei Vercel fehlt ganz (nur Fußzeilen-Hinweis); deaktivierten Knopf mit Hinweis „Mac app only“ / „Nur in der Mac-App“ …

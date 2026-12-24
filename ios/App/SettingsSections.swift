@@ -180,6 +180,7 @@ extension SettingsView {
                 Toggle(L("Always hide in the app switcher", "Im App-Umschalter immer verdecken"), isOn: $alwaysCover)
             }
             // Shared build logs and error texts hide IP addresses too (IDEEN-74 J759; DEPLOYS_MASK_IPS on the Mac).
+            Toggle(L("Open dashboards and GitHub inside the app", "Dashboards und GitHub in der App öffnen"), isOn: $linksInApp)
             Toggle(L("Mask IP addresses in shared logs", "IP-Adressen in geteilten Logs maskieren"), isOn: $maskIPs)
                 .onChange(of: maskIPs) { _, on in LogMask.maskIPs = on || ManagedConfig.current.maskIPs == true }
             // How long the deploy history of a project stays for offline reading (IDEEN-74 J761); the company's period wins.

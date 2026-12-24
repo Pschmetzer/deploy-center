@@ -83,6 +83,29 @@ enum DetailStatus {
         return URL(string: "https://github.com/" + repo)
     }
 
+    /// The deploy button: it names the commit and says when there is nothing new.
+    static func deployTitle(sha: String?, failed: Bool, changed: Bool) -> String {
+        let s = sha.map { String($0.prefix(7)) }
+        if failed { return s.map { L("Deploy \($0) again …", "\($0) erneut deployen …") } ?? L("Deploy the newest commit again …", "Neuesten Commit erneut deployen …") }
+        if !changed { return L("Deploy again (nothing new) …", "Erneut deployen (nichts Neues) …") }
+        return s.map { L("Deploy \($0) …", "\($0) deployen …") } ?? L("Deploy the newest commit …", "Neuesten Commit deployen …")
+    }
+
+    /// A build runs that "Cancel the build" can stop: a rollback, a service change and a deploy not yet started cannot.
+    static func canCancel(buildId: String?, building: Bool, running: String?) -> Bool {
+        buildId != nil && (building || isDeployRun(running))
+    }
+    /// `running` (the state of what is followed here) belongs to a build.
+    static func isDeployRun(_ running: String?) -> Bool {
+        running.map { !["rollback", "starting", "service"].contains($0) } == true
+    }
+
+    /// "a1b2c3d (2 days ago)" on the Roll back button; nil without a commit or a time.
+    static func rollbackLabel(_ t: RollbackTarget) -> String? {
+        let parts = [t.sha.map { String($0.prefix(7)) }, t.at.map { "(" + relative($0) + ")" }].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    }
+
     /// "100+" read aloud as "more than 100".
     static func prCountSpoken(_ n: Int, capped: Bool) -> String {
         capped ? L("more than \(n)", "mehr als \(n)") : "\(n)"

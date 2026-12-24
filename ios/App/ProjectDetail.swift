@@ -15,6 +15,8 @@ struct ProjectDetail: View {
     @State private var width: CGFloat = 0
     /// Counts pulls to refresh, for the haptic at their end.
     @State private var refreshes = 0
+    /// A project with a note shows it under the status; an empty field stays further down.
+    @State private var noteOnTop = false
 
     var body: some View {
         let p = project
@@ -41,6 +43,7 @@ struct ProjectDetail: View {
             DetailStatusSection(store: store, project: p, showPending: {
                 withAnimation { proxy.scrollTo(PendingSection.anchor, anchor: .top) }
             }, toggleAuto: { confirmAuto = true })
+            if noteOnTop { NoteSection(key: p.key).id(p.key) }
             CommitPairSection(project: p)
             if p.repo != nil && p.headSha != nil && !p.foreignRepo { TagSection(store: store, project: p).id(p.key + (p.headSha ?? "")) }
             SupplySection(store: store, project: p)
@@ -49,46 +52,19 @@ struct ProjectDetail: View {
                     ForEach(look, id: \.self) { Label($0, systemImage: "eye").font(.callout) }
                 }
             }
-            if !titles.isEmpty { PendingSection(project: p, titles: titles, risks: risks) }
-            Section(L("Deploys", "Deploys")) {
-                if let o = store.lastOwn[p.key] {
-                    Label(L("Last own deploy: ", "Letzter eigener Deploy: ") + o.text + " · "
-                          + o.at.formatted(.relative(presentation: .named, unitsStyle: .abbreviated)),
-                          systemImage: o.ok ? "checkmark.circle" : "exclamationmark.triangle")
-                        .font(.footnote).foregroundStyle(o.ok ? Color.secondary : Color.red)
-                }
-                if p.failed {
-                    NavigationLink { BuildLogView(store: store, project: p, record: nil) } label: {
-                        Label(L("Why it failed (log)", "Warum es fehlschlug (Log)"), systemImage: "exclamationmark.bubble")
-                    }
-                }
-                NavigationLink { DeployHistoryView(store: store, project: p, deploy: deployAsk(p)) } label: {
-                    Label(L("History", "Verlauf"), systemImage: "clock.arrow.circlepath")
-                }
-                NavigationLink { EnvNamesView(store: store, project: p) } label: {
-                    Label(L("Environment variables", "Umgebungsvariablen"), systemImage: "key")
-                }
-                if p.repo != nil && p.branch != nil {
-                    NavigationLink { PullListView(store: store, project: p) } label: {
-                        Label(L("Pull requests", "Pull Requests"), systemImage: "arrow.triangle.pull")
-                    }
-                }
-                if p.provider == .vercel {
-                    NavigationLink { PreviewListView(store: store, project: p) } label: {
-                        Label(L("Previews", "Vorschauen"), systemImage: "eye.square")
-                    }
-                }
-            }
-            IncidentSection(store: store, asks: asks, project: p).id("incident-" + p.key)
-            NoteSection(key: p.key).id(p.key)
-            if !store.demo, let links = links(p), !links.isEmpty {
-                Section(L("Open", "Öffnen")) { ForEach(links, id: \.1) { Link($0.0, destination: $0.1) } }
-            }
+            // Before the commit list, so many commits do not push the buttons far down; the warnings stay above them.
             DetailActionSection(store: store, asks: asks, project: p, confirmCancel: $confirmCancel, renderAction: $renderAction)
+            if !titles.isEmpty { PendingSection(project: p, titles: titles, risks: risks) }
+            DetailMoreSection(store: store, project: p, deploy: deployAsk(p))
+            IncidentSection(store: store, asks: asks, project: p).id("incident-" + p.key)
+            if !noteOnTop { NoteSection(key: p.key).id(p.key) }
+            if !store.demo { DetailOpenSection(project: p) }
         }
         // The same grouped look in the iPad's detail column as on the iPhone.
         .listStyle(.insetGrouped)
-        // VoiceOver's rotor jumps straight to the actions at the bottom.
+        // Decided when the project is shown, not while typing: a note moving under the cursor would lose the keyboard.
+        .onChange(of: p.key, initial: true) { noteOnTop = !ProjectNotes.get(p.key).isEmpty }
+        // VoiceOver's rotor jumps straight to the actions.
         .accessibilityRotor(L("Actions", "Aktionen")) {
             AccessibilityRotorEntry(L("Deploy", "Deployen"), id: DetailActionSection.deployRow) { proxy.scrollTo(DetailActionSection.deployRow) }
             AccessibilityRotorEntry(L("Roll back", "Zurückrollen"), id: DetailActionSection.rollbackRow) { proxy.scrollTo(DetailActionSection.rollbackRow) }
@@ -135,12 +111,5 @@ struct ProjectDetail: View {
         a.isEligibleForHandoff = true; a.isEligibleForSearch = false
         // A Mac continues with the project's dashboard in its browser (IDEEN-12 C35); nothing is started by it.
         a.webpageURL = hidden ? nil : p.dashboardURL
-    }
-
-    private func links(_ p: PhoneProject) -> [(String, URL)]? {
-        var out: [(String, URL)] = []
-        if let d = p.shownDomain, let u = DetailStatus.domainURL(d) { out.append((d, u)) }
-        if let u = p.dashboardURL { out.append((p.provider == .vercel ? L("Vercel dashboard", "Vercel-Dashboard") : L("Render dashboard", "Render-Dashboard"), u)) }
-        return out + DetailCommits.gitHubLinks(p, name: p.shownName)
     }
 }

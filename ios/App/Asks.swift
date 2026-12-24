@@ -15,6 +15,8 @@ final class Asks: ObservableObject {
     @Published var rollback: (project: PhoneProject, target: RollbackTarget)?
     /// The project whose rollback target is being looked up.
     @Published var finding: String?
+    /// Rollback targets already looked up, with what was live then; the button names them.
+    @Published var found: [String: (live: String?, target: RollbackTarget)] = [:]
 
     /// The project the window shows; a rollback target found after it changed is not asked about any more (IDEEN-74 ui 1659).
     /// Set by the window whenever its selection changes; not published, nothing redraws for it.
@@ -38,6 +40,7 @@ final class Asks: ObservableObject {
             if store.message == nil { store.say(looking, project: p.key) }
             let t = await store.rollbackTarget(p)
             if store.message == looking { store.clearMessage() }
+            found[p.key] = t.map { (p.liveId, $0) }
             // Locked meanwhile, another question open or another project opened: no late question out of context.
             guard !store.locked, !busy, shownKey == before else { return }
             if let t { rollback = (p, t) }

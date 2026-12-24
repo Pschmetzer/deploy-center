@@ -166,7 +166,7 @@ struct BuildTimeView: View {
                     } else if !store.demo, store.linked == nil || store.ignoreLink {
                         Text(L("Connect your Mac to see the saving.", "Verbinde deinen Mac, um die Ersparnis zu sehen.")).foregroundStyle(.secondary)
                     }
-                    if let url = URL(string: "https://vercel.com/dashboard") {
+                    if let url = PhoneProject.vercelCosts(store.projects) {
                         Link(L("Real costs in the Vercel dashboard", "Echte Kosten im Vercel-Dashboard"), destination: url)
                     }
                 }
