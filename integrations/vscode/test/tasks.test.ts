@@ -7,6 +7,9 @@ test("taskArgs: read-only commands only; logs needs a project; odd projects are 
   assert.deepEqual(taskArgs({ command: "changed" }), ["changed"]);
   assert.deepEqual(taskArgs({ command: "status", project: "vercel:web" }), ["status", "vercel:web"]);
   assert.deepEqual(taskArgs({ command: "logs", project: "vercel:web" }), ["logs", "vercel:web"]);
+  // Railway and Northflank names can be project/service.
+  assert.deepEqual(taskArgs({ command: "logs", project: "railway:shop/web" }), ["logs", "railway:shop/web"]);
+  assert.equal(taskArgs({ command: "logs", project: "shop/../web" }), null);
   assert.equal(taskArgs({ command: "logs" }), null);
   assert.equal(taskArgs({ command: "deploy", project: "vercel:web" }), null);
   assert.equal(taskArgs({ command: "rollback" }), null);

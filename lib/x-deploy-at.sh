@@ -138,8 +138,26 @@ deployat_take_due() {
 
 deployat_tell() { ! declare -F af_notify >/dev/null || af_notify "$1" || true; }
 
+# deployat_check: a damaged list is not an empty one. Reading it as [] let a tick switch the job off and a new plan overwrite it.
+# Dies with a sentence; the tick tells the user once per state of the file (a marker beside it) and leaves the job on.
+deployat_check() {
+  local f; f="$(deployat_file)"
+  [ -s "$f" ] || return 0
+  jq -e 'type == "array"' "$f" >/dev/null 2>&1 && { rm -f "$f.broken" 2>/dev/null; return 0; }
+  return 1
+}
+
 deployat_tick() {
-  local now due e n pl sha grace at row head pin why rc=0
+  local now due e n pl sha grace at row head pin why rc=0 f stamp
+  f="$(deployat_file)"
+  if ! deployat_check; then
+    stamp="$(cksum <"$f" 2>/dev/null | cut -d' ' -f1)"
+    if [ "$(cat "$f.broken" 2>/dev/null)" != "$stamp" ]; then
+      printf '%s\n' "$stamp" >"$f.broken" 2>/dev/null || true
+      deployat_tell "Planned deploys cannot be read: $f is damaged. Nothing was started and nothing was changed; fix the file or move it away."
+    fi
+    die "$f could not be read (damaged JSON): fix it or move it away; nothing was changed, the job stays on."
+  fi
   now="$(deployat_now)"
   # Off the list before anything starts: a plan runs once, also when this run is cut off.
   due="$(deployat_take_due "$now")" || die "Could not write $(deployat_file)"
@@ -183,6 +201,10 @@ deployat_tick() {
 }
 
 x_deploy_at_main() {
+  case "${1:-}" in
+    tick) ;;
+    *) json_keep "$(deployat_file)" 'type == "array"' ;;
+  esac
   case "${1:-}" in
     ""|list|--list) deployat_list ;;
     tick) deployat_tick ;;

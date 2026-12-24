@@ -24,7 +24,7 @@ ddrift_from() {
       else ([match("[0-9]+(\\.[0-9]+)?"; "g").string][0] // null)
         | if . == null then null else (split(".")) as $p | if $p[0] == "0" and ($p | length) > 1 then "0.\($p[1])" else $p[0] end end end;
     def num: split(".") | map(tonumber);
-    [ .[] | select(.deps != null) | . as $r
+    . as $all | [ .[] | select(.deps != null) | . as $r
       | ((.deps.dependencies // {}) + (if $dev == "1" then (.deps.devDependencies // {}) else {} end)) | to_entries[]
       | {package: .key, spec: .value, major: (.value | major), repo: $r.repo, projects: $r.projects} | select(.major != null) ]
     | group_by(.package)
@@ -34,11 +34,19 @@ ddrift_from() {
                  behind: ([.majors[1:][].repos[]] | unique)})
     | map(select(if $pkg != "" then .package == $pkg else (.repos >= 2 and (.majors | length) >= 2) end))
     | sort_by([-(.majors | length), -(.behind | length), .package])
-    | {dev: ($dev == "1"), packages: ., drifting: ([.[] | select((.majors | length) >= 2)] | length)}' <<<"$1"
+    | {dev: ($dev == "1"), packages: ., drifting: ([.[] | select((.majors | length) >= 2)] | length),
+      unreadable: [$all[] | select(.unreadable == true) | .repo]}' <<<"$1"
 }
 
 ddrift_print() {
-  if [ "$(jq '.packages | length' <<<"$1")" = 0 ]; then echo "No drift: every package your repos share is on the same major version."; return 0; fi
+  if [ "$(jq '.unreadable | length' <<<"$1")" -gt 0 ]; then
+    echo "Could not read package.json of: $(jq -r '.unreadable | join(", ")' <<<"$1") (run again; nothing was saved for them)."
+  fi
+  if [ "$(jq '.packages | length' <<<"$1")" = 0 ]; then
+    if [ "$(jq '.unreadable | length' <<<"$1")" -gt 0 ]; then echo "No drift among the repos that could be read; the list is incomplete, so this is no all-clear."
+    else echo "No drift: every package your repos share is on the same major version."; fi
+    return 0
+  fi
   # With --package a package on one major is shown too: then the header does not call it drift.
   if [ "$(jq '[.packages[] | select((.majors | length) < 2)] | length' <<<"$1")" = 0 ]; then
     echo "Packages on more than one major version, the widest spread first:"
@@ -49,13 +57,14 @@ ddrift_print() {
 
 ddrift_markdown() {
   jq -r '"## Dependency drift", "",
-    if (.packages | length) == 0 then "Every package the repos share is on the same major version." else
+    (if (.unreadable | length) > 0 then "Could not read package.json of: \(.unreadable | join(", ")). The list is incomplete.", "" else empty end),
+    if (.packages | length) == 0 then (if (.unreadable | length) > 0 then "No drift among the repos that could be read; no all-clear." else "Every package the repos share is on the same major version." end) else
     "| Package | Newest | Behind |", "| --- | --- | --- |",
     (.packages[] | "| `\(.package)` | \(.newest) | \([.majors[1:][] | "\(.major): \(.repos | join(", "))"] | join("; ") | if . == "" then "–" else . end) |") end' <<<"$1"
 }
 
 x_deps_drift_main() {
-  local pkg="" dev=0 refresh=0 md=0 all repos rows="[]" r ps d cache cf now out usage="Usage: deploys deps-drift [--package <name>] [--dev] [--refresh] [--markdown] [--json]"
+  local un raw ghe pkg="" dev=0 refresh=0 md=0 all repos rows="[]" r ps d cache cf now out usage="Usage: deploys deps-drift [--package <name>] [--dev] [--refresh] [--markdown] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --package) pkg="${2:-}"; [[ "$pkg" =~ ^(@[a-z0-9._~-]+/)?[a-z0-9._~-]+$ ]] || die_usage "--package takes an npm package name"; shift ;;
@@ -79,14 +88,20 @@ x_deps_drift_main() {
   [ -n "$cache" ] || cache="{}"
   while IFS=$'\x1f' read -r r ps; do
     [ -n "$r" ] || continue
-    d="$(jq -c --arg r "$r" --argjson now "$now" --arg re "$refresh" '.[$r] | select(type == "object" and ((.at // 0) | type) == "number" and ((.deps | type) == "object" or .deps == null)
+    un=""
+    d="$(jq -c --arg r "$r" --argjson now "$now" --arg re "$refresh" '.[$r] | select(type == "object" and ((.at // 0) | type) == "number" and ((.deps | type) == "object" or (.deps == null and .none == true))
       and $re == "0" and ($now - (.at // 0)) < 86400) | .deps' <<<"$cache" 2>/dev/null)" || d=""  # an entry of the wrong shape is asked again
     if [ -z "$d" ]; then
-      d="$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$r/contents/package.json" 2>/dev/null)" && d="$(ddrift_deps "$d")" || d=""
-      [ -n "$d" ] || d="null"
-      cache="$(jq -c --arg r "$r" --argjson d "$d" --argjson now "$now" '. + {($r): {deps: $d, at: $now}}' <<<"$cache")"
+      # Only a real answer is kept: package.json, or a 404 (the repo has none). A network, rate-limit or login error is not.
+      ghe="$(mktemp 2>/dev/null)" || ghe=/dev/null
+      if raw="$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$r/contents/package.json" 2>"$ghe")"; then
+        d="$(ddrift_deps "$raw")"; if [ -z "$d" ]; then d="null"; un=1; else cache="$(jq -c --arg r "$r" --argjson d "$d" --argjson now "$now" '. + {($r): {deps: $d, at: $now}}' <<<"$cache")"; fi
+      elif grep -q 'HTTP 404\|Not Found' "$ghe" 2>/dev/null; then
+        d="null"; cache="$(jq -c --arg r "$r" --argjson now "$now" '. + {($r): {deps: null, none: true, at: $now}}' <<<"$cache")"
+      else d="null"; un=1; fi
+      [ "$ghe" = /dev/null ] || rm -f "$ghe"
     fi
-    rows="$(jq -c --arg r "$r" --argjson ps "$ps" --argjson d "$d" '. + [{repo: $r, projects: $ps, deps: $d}]' <<<"$rows")"
+    rows="$(jq -c --arg r "$r" --argjson ps "$ps" --argjson d "$d" --arg un "${un:-}" '. + [{repo: $r, projects: $ps, deps: $d, unreadable: ($un == "1")}]' <<<"$rows")"
   done < <(jq -r '.[] | [.repo, (.projects | tojson)] | join("\u001f")' <<<"$repos")
   mkdir -p "$CONFIG_DIR" 2>/dev/null && printf '%s\n' "$cache" | atomic_write "$cf" 2>/dev/null || true
   out="$(ddrift_from "$rows" "$dev" "$pkg")"

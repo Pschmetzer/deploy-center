@@ -322,6 +322,8 @@ kill "$fake" 2>/dev/null; wait "$fake" 2>/dev/null; fake=""
 hook '{"session_id":"'"$sid"'","hook_event_name":"SessionEnd"}'
 expect "ended" "$("$D" control list --json | jq -r '.[0].state')" "ended"
 expect "cpu and mb: null when the session is gone" "$("$D" control list --json | jq -c '.[0] | [.cpu, .mb]')" "[null,null]"
+"$D" control send "$sid" 'too late' >/dev/null 2>&1; expect "send to an ended session: refused" "$?" "1"
+expect "send to an ended session: nothing queued" "$(cat "$DEPLOYS_CONFIG/control/inbox/$sid.jsonl" 2>/dev/null | grep -c 'too late')" "0"
 expect "clean removes ended" "$("$D" control clean --days 0 --json | jq -r .removed)" "1"
 
 # history: clean leaves one line per session it removes
