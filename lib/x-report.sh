@@ -13,14 +13,14 @@
 
 # report_from <now epoch> <days>: stdin is the journal (JSON lines); prints the report as one JSON object.
 report_from() {
-  jq -cRs --argjson now "$1" --argjson days "$2" '
+  jq -cRs --argjson now "$1" --argjson days "$2" "$PRMERGE_JQ"'
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
     def started: (.result == "live" and (.platform | IN("cli", "claude", "disk") | not)) or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
     def secs: if (.seconds | type) == "number" and .seconds > 0 then .seconds else 0 end;
     def rate($d; $f): if $d + $f == 0 then null else ($f * 1000 / ($d + $f) | round / 10) end;
     def mins: map(secs) | add // 0 | . / 6 | round / 10;
-    [split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t <= $now)] as $all
+    [split("\n")[] | fromjson? | select(type == "object") | select(prmerge_failed | not) | . + {t: ts} | select(.t != null and .t <= $now)] as $all
     | ($now - $days * 86400) as $since
     | ($all | map(select(.t >= $since))) as $l
     | ($all | map(select(.t >= $since - $days * 86400 and .t < $since))) as $p
