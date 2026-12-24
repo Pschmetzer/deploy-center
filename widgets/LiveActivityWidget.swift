@@ -68,6 +68,9 @@ private func phaseIcon(_ p: DeployActivity.ContentState.Phase, _ w: Words, rollb
         Text(timerInterval: ctx.attributes.started...Date.distantFuture, countsDown: false)
             .accessibilityLabel(w("Running for", "Läuft seit"))
             .accessibilityValue(Text(timerInterval: ctx.attributes.started...Date.distantFuture, countsDown: false))
+    } else if ctx.state.phase == .running {
+        // Stale while running: the last update is no end, so no "took".
+        Text("–").accessibilityLabel(w("Duration unknown", "Dauer unbekannt"))
     } else {
         let t = Duration.seconds(max(0, ctx.state.updated.timeIntervalSince(ctx.attributes.started))).formatted(.time(pattern: .minuteSecond))
         Text(t).accessibilityLabel(w("Took \(t)", "Dauerte \(t)"))

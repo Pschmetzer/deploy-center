@@ -14,6 +14,8 @@ extension DeploySnapshot {
             var cloudOpen: Int? = nil
             var cloudWaiting: Int? = nil
             var cloudStuck: Int? = nil
+            /// Waiting on you, this Mac's and the cloud's; nil when neither is known. Both widgets count with it.
+            var allWaiting: Int? { waiting == nil && cloudWaiting == nil ? nil : (waiting ?? 0) + (cloudWaiting ?? 0) }
         }
         /// Deploys that ended today (the journal); the running ones are `building` of the snapshot.
         struct Deploys: Codable, Equatable { let live: Int; let failed: Int }
