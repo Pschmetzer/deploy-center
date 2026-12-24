@@ -153,7 +153,7 @@ enum SettingsSection: String, CaseIterable, Hashable {
         switch self {
         case .mac: ["mac", "connect", "verbinden", "qr", "icloud"]
         case .keys: ["key", "token", "schlüssel", "vercel", "render", "github", "team", "test"]
-        case .protection: ["lock", "sperre", "sperren", "face id", "touch id", "code", "passcode", "names", "namen", "verbergen", "hide",
+        case .protection: ["wall", "wand", "lock", "sperre","sperren", "face id", "touch id", "code", "passcode", "names", "namen", "verbergen", "hide",
                            "strict", "streng", "undo", "bedenkzeit", "vibrate", "vibrieren", "haptic", "spotlight"]
         case .demo: ["demo", "made-up", "erfunden"]
         case .notifications: ["notification", "mitteilung", "notify", "melden", "badge", "kennzeichen", "mute", "stumm", "background", "hintergrund"]

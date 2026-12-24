@@ -8,7 +8,7 @@ import AppIntents
 /// Control Center and the Action button: reads the list again. A tap opens the app, which reads it (the extension holds no keys).
 struct RefreshControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
-        let w = Words(DeploySnapshot.read())
+        let w = galleryWords
         return StaticControlConfiguration(kind: "app.deploycenter.ios.control.refresh") {
             ControlWidgetButton(action: OpenURLIntent(URL(string: "deploycenter://reload")!)) {
                 Label(w("Refresh now", "Jetzt aktualisieren"), systemImage: "arrow.clockwise")
@@ -21,6 +21,20 @@ struct RefreshControl: ControlWidget {
 
 /// Control Center, lock screen and Action button (iOS 18): the waiting PRs, a tap opens the app.
 /// Only reads the snapshot: the extension holds no keys, so it cannot read the accounts itself.
+/// Private mode before a presentation: one tap hides project names, authors and commit titles everywhere.
+struct PrivateModeControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        let w = galleryWords
+        return StaticControlConfiguration(kind: "app.deploycenter.ios.control.private") {
+            ControlWidgetButton(action: OpenURLIntent(URL(string: "deploycenter://private")!)) {
+                Label(w("Hide names", "Namen verbergen"), systemImage: "eye.slash")
+            }
+        }
+        .displayName(LocalizedStringResource(String.LocalizationValue(w("Hide names", "Namen verbergen"))))
+        .description(LocalizedStringResource(String.LocalizationValue(w("Hides project names, authors and commit titles for a presentation.", "Verbirgt Projektnamen, Autoren und Commit-Titel für eine Präsentation."))))
+    }
+}
+
 struct WaitingControl: ControlWidget {
     struct Value: ControlValueProvider {
         var previewValue: Int { 3 }
@@ -31,7 +45,7 @@ struct WaitingControl: ControlWidget {
         }
     }
     var body: some ControlWidgetConfiguration {
-        let w = Words(DeploySnapshot.read())
+        let w = galleryWords
         return StaticControlConfiguration(kind: "app.deploycenter.ios.control.waiting", provider: Value()) { n in
             ControlWidgetButton(action: OpenURLIntent(URL(string: "deploycenter://")!)) {
                 if n < 0 { Label(w("Open Deploy Center", "Deploy Center öffnen"), systemImage: "paperplane") }
@@ -55,7 +69,7 @@ struct SpeedStateControl: ControlWidget {
         }
     }
     var body: some ControlWidgetConfiguration {
-        let w = Words(DeploySnapshot.read())
+        let w = galleryWords
         return StaticControlConfiguration(kind: DeploySnapshot.speedStateControlKind, provider: Value()) { v in
             ControlWidgetButton(action: OpenURLIntent(URL(string: "deploycenter://")!)) {
                 if v < 0 { Label(w("Speed mode unknown", "Speed-Modus unbekannt"), systemImage: "bolt.badge.clock") }

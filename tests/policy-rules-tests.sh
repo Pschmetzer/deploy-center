@@ -332,4 +332,14 @@ expect "validate: a bad exception is told once, not twice" "$(bash ./deploys tea
 python3 -I scripts/check-schema.py "$tmp/good.json" >/dev/null && ok "schema: the good file fits docs/deploy-center.schema.json" || fail "schema: the good file" "does not fit"
 python3 -I scripts/check-schema.py "$tmp/bad.json" >/dev/null 2>&1 && fail "schema: the bad file" "fits" || ok "schema: the bad file does not fit"
 
+# deploys compliance check --profile: the same points as the iPhone app's profile fulfilment.
+expect "profiles: the CLI's points are docs/policy-profiles.json" \
+  "$( (. lib/x-compliance.sh; jq -S . <<<"$COMPLIANCE_PROFILES") )" "$(jq -S . docs/policy-profiles.json)"
+jq -n '{approvals:1, approvalsValidHours:48, window:"mon-fri 09:00-17:00", bulkPolicy:{max:5}, projects:{web:{}, api:{approvals:0}}}' > "$tmp/prof.json"
+out="$(bash ./deploys compliance check --profile agency --file "$tmp/prof.json" 2>&1)"; rc=$?
+expect "profiles: a missing point exits 1" "$rc" 1
+has "profiles: the project's own value counts" "$out" "api: meets 3 of 4 points; missing: approvals at least 1"
+has "profiles: the default reaches a project" "$out" "web: meets 4 of 4 points"
+expect "profiles: --exit-zero" "$(bash ./deploys compliance --profile regulated --file "$tmp/prof.json" --exit-zero --json 2>/dev/null | jq -c '[.total, (.projects | length)]')" "[9,2]"
+
 [ "$fails" = 0 ] && echo && echo "All passed." || { echo; echo "$fails failed."; exit 1; }

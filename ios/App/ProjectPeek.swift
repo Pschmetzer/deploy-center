@@ -7,6 +7,8 @@ struct ProjectPeek: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(p.shownName).font(.headline).lineLimit(2)
+            // The row's own words first: a failed build or a first deploy has no commits to list.
+            Text(p.stateText).font(.subheadline).foregroundStyle(p.failed ? Color.errorText : .secondary)
             if let branch = p.branch {
                 Label(branch, systemImage: "arrow.triangle.branch").font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
             }
@@ -18,7 +20,7 @@ struct ProjectPeek: View {
                 }
             } else if let msg = p.liveMsg {
                 Text(L("Live: ", "Live: ") + TextSafety.clean(msg)).font(.footnote).lineLimit(3)
-            } else {
+            } else if p.group == .live {
                 Text(L("Nothing waiting.", "Nichts wartet.")).font(.footnote).foregroundStyle(.secondary)
             }
         }

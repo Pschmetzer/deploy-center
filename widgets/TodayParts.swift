@@ -66,3 +66,17 @@ private struct TintedIcon: LabelStyle {
     }
 }
 #endif
+
+/// How long `deploys freeze` still closes production deploys; the time counts down by itself (SystemViews.swift).
+struct FreezeLine: View {
+    let end: Date
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "snowflake").accessibilityHidden(true)
+            Text(verbatim: "Freeze")
+            Text(end, style: .relative)
+        }
+        .font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+        .accessibilityElement(children: .combine)
+    }
+}

@@ -8,6 +8,15 @@ func suite_keep_awake_lid() {
     expect("lid: sleep on, nothing to do", KeepAwake.lidEnd(lidOff: false, setByApp: true) == .none, true)
     expect("lid: the app turned it off, back on", KeepAwake.lidEnd(lidOff: true, setByApp: true) == .restore, true)
     expect("lid: turned off elsewhere, a warning", KeepAwake.lidEnd(lidOff: true, setByApp: false) == .warn, true)
+    let held = AwakeHolder.parse("""
+    Assertion status system-wide:
+       PreventUserIdleSystemSleep    1
+    Listed by owning process:
+       pid 412(caffeinate): [0x0000a1b2000700d1] 01:12:34 PreventUserIdleSystemSleep named: "caffeinate command-line tool"
+       pid 98(powerd): [0x0000a1b2000700d2] 00:00:05 UserIsActive named: "a key was pressed"
+    """)
+    expect("awake: who holds it, what keeps nothing awake left out", held.map { "\($0.pid) \($0.name) \($0.since) \($0.reason)" },
+           ["412 caffeinate 01:12:34 caffeinate command-line tool"])
 }
 
 func suite_keep_awake_watcher() {

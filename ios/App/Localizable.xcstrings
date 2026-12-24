@@ -2,6 +2,19 @@
   "sourceLanguage": "en",
   "version": "1.0",
   "strings": {
+    "How is the Mac": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Wie geht es dem Mac"}}}},
+    "Asks your Mac how full it is (load, memory, swap).": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Fragt deinen Mac, wie voll er ist (Last, Speicher, Swap)."}}}},
+    "Stop all sessions": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Alle Sitzungen anhalten"}}}},
+    "Asks every Claude session on your Mac to stop and report. Face ID first.": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Bittet jede Claude-Sitzung auf deinem Mac, anzuhalten und zu berichten. Zuerst Face ID."}}}},
+    "Lock the Mac": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Mac sperren"}}}},
+    "Locks your Mac (the class Lock, sleep, restart must be on at the Mac). Face ID first.": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Sperrt deinen Mac (die Klasse Sperren, Ruhe, Neustart muss am Mac an sein). Zuerst Face ID."}}}},
+    "Cancel the build": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Build abbrechen"}}}},
+    "Cancels a running build after Face ID. Starts nothing.": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Bricht nach Face ID einen laufenden Build ab. Startet nichts."}}}},
+    "Check now": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Jetzt prüfen"}}}},
+    "Reads your projects again without opening the app. Starts nothing.": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Liest deine Projekte neu, ohne die App zu öffnen. Startet nichts."}}}},
+    "Close the activity": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Aktivität schließen"}}}},
+    "Removes a deploy from the lock screen. Changes nothing at the host.": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Entfernt einen Deploy vom Sperrbildschirm. Ändert beim Anbieter nichts."}}}},
+    "Activity": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Aktivität"}}}},
     "What waits to deploy": {
       "extractionState": "manual",
       "localizations": {
@@ -138,6 +151,40 @@
         }
       }
     },
+    "Take over on call": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bereitschaft übernehmen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take over on call"
+          }
+        }
+      }
+    },
+    "For 12 hours, production failures come through mutes, quiet hours and Focus on this iPhone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "12 Stunden lang kommen Prod-Fehler auf diesem iPhone trotz Stummschaltung, Ruhezeit und Fokus durch."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For 12 hours, production failures come through mutes, quiet hours and Focus on this iPhone."
+          }
+        }
+      }
+    },
     "Prepare a deploy": {
       "extractionState": "manual",
       "localizations": {
@@ -170,6 +217,20 @@
             "value": "Opens the confirmation for a deploy. Nothing starts until you confirm it with Face ID."
           }
         }
+      }
+    },
+    "Approval status": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Freigabe-Status" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Approval status" } }
+      }
+    },
+    "Whether a project's next deploy has the approvals it needs, as text.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Ob der nächste Deploy eines Projekts die nötigen Freigaben hat, als Text." } },
+        "en": { "stringUnit": { "state": "translated", "value": "Whether a project's next deploy has the approvals it needs, as text." } }
       }
     },
     "My approvals": {
@@ -423,6 +484,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Is it live?"
+          }
+        }
+      }
+    },
+    "Deploy report as text": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deploy-Bericht als Text"
+          }
+        }
+      }
+    },
+    "The report of the last seven days as text, from the histories Deploy Center has read.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Bericht der letzten sieben Tage als Text, aus den Verläufen, die Deploy Center gelesen hat."
+          }
+        }
+      }
+    },
+    "How was the week?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie lief die Woche?"
+          }
+        }
+      }
+    },
+    "The deploys and failures of the last seven days in one sentence.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deploys und Fehler der letzten sieben Tage in einem Satz."
           }
         }
       }

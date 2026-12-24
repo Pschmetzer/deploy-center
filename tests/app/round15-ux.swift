@@ -26,6 +26,8 @@ import AppKit
     expect("cap: a bare t is no suffix", ClaudeAI.parseCap("2t") == nil, true)
     expect("cap: T is no suffix", ClaudeAI.parseCap("2T") == nil, true)
     expect("cap: plain number with a trailing dot", ClaudeAI.parseCap("1000.") ?? 0, 1000)
+    expect("cap: a dot before three digits groups thousands", ClaudeAI.parseCap("1.000k") ?? 0, 1_000_000)
+    expect("cap: too large is refused, not trapped", ClaudeAI.parseCap("99999999999999999m") == nil, true)
 
     let t0 = Date(timeIntervalSince1970: 1_000)
     let list = [Store.Message(date: t0.addingTimeInterval(10), text: "a", ok: false), Store.Message(date: t0.addingTimeInterval(20), text: "b", ok: true),

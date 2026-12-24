@@ -59,7 +59,12 @@ enum SettingsSearch {
         Entry(en: "Observer mode", de: "Beobachter-Modus", tab: .team, words: "read only nur lesen viewer"),
         Entry(en: "Hidden projects", de: "Ausgeblendete Projekte", tab: .projects, words: "hide ausblenden show zeigen archive archiv"),
         Entry(en: "Account tags", de: "Konto-Markierungen", tab: .platforms, words: "label color farbe account konto"),
-        Entry(en: "Team", de: "Team", tab: .team, words: "shared repo gemeinsam"),
+        Entry(en: "Team", de: "Team", tab: .team, words: "shared repo gemeinsam approval freigabe two-person vier-augen freeze sperrzeit roles rollen policy regeln deploy-center.json"),
+        Entry(en: "Certificates", de: "Zertifikate", tab: .platforms, anchor: "certs", words: "certificate zertifikat ssl tls https expiry ablauf"),
+        Entry(en: "Site checks", de: "Seiten-Checks", tab: .platforms, anchor: "siteChecks", words: "dns tls seo sitemap headers links security.txt website seite check"),
+        Entry(en: "Previews to clean up", de: "Vorschauen zum Aufräumen", tab: .platforms, anchor: "previews", words: "preview vorschau stale alt cleanup"),
+        Entry(en: "Pictures of the site", de: "Bilder der Seite", tab: .projects, anchor: "siteShot", words: "screenshot bildschirmfoto picture bild vorher nachher"),
+        Entry(en: "iOS Simulator", de: "iOS-Simulator", tab: .general, anchor: "general", words: "simulator xcode ios sim"),
         Entry(en: "Help and shortcuts", de: "Hilfe und Kurzbefehle", tab: .help, words: "keyboard tastatur shortcut diagnostics diagnose"),
     ]
 

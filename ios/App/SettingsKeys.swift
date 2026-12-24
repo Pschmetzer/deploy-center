@@ -152,6 +152,9 @@ extension SettingsView {
         if value.isEmpty, k != .vercelTeam, let u = SettingsLogic.tokenPage(host(k)) {
             external(L("Create a \(host(k)) token …", "\(host(k))-Token erstellen …"), u).font(.footnote)
         }
+        if value.isEmpty, k == .github, let id = ManagedConfig.current.githubOAuthClientId {
+            GitHubSignIn(clientId: id) { fields[.github] = $0 }
+        }
     }
 
     /// One line: where each key comes from right now ("Vercel: from the Mac · Render: typed · GitHub: none").
@@ -237,7 +240,7 @@ extension SettingsView {
         .accessibilityLabel((r.ok ? L("OK: ", "OK: ") : L("Problem: ", "Problem: ")) + r.line)
         .accessibilityFocused($resultFocus, equals: index)
         // A refused key: straight to where a new one is made (IDEEN-74 ui 1220).
-        if let u = r.fixURL { external(L("Create a new key …", "Neuen Schlüssel erstellen …"), u).font(.footnote) }
+        if let u = r.fixURL { external(r.ok ? L("Authorise the token …", "Token autorisieren …") : L("Create a new key …", "Neuen Schlüssel erstellen …"), u).font(.footnote) }
     }
 
     // MARK: Test
@@ -258,11 +261,22 @@ extension SettingsView {
         let typedVercel = !(fields[.vercel] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let typedTeam = (fields[.vercelTeam] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let t: String? = typedVercel ? (typedTeam.isEmpty ? nil : typedTeam) : pick(.vercelTeam)
-        async let vr = vercelTest(v, team: t)
-        async let rr = renderTest(r)
-        async let gr = githubTest(g)
-        let all = [await vr, await rr, await gr].compactMap { $0 }
+        // After three refused keys in a row a host rests for a minute.
+        var resting: [KeyTestResult] = []
+        func open(_ host: String, _ key: String?) -> String? {
+            guard key != nil, let seconds = KeyTestLock.wait(host) else { return key }
+            resting.append(KeyTestResult(host: host, ok: false, text: L("Refused three times. Try again in \(seconds) s.", "Dreimal abgelehnt. In \(seconds) s erneut versuchen."), at: Date()))
+            return nil
+        }
+        // Decided before the child tasks: an async let's arguments run inside them.
+        let ov = open("Vercel", v), or = open("Render", r), og = open("GitHub", g)
+        async let vr = vercelTest(ov, team: t)
+        async let rr = renderTest(or)
+        async let gr = githubTest(og)
+        let asked = [await vr, await rr, await gr].compactMap { $0 }
         if Task.isCancelled { return }    // the page was closed
+        for a in asked { KeyTestLock.note(a.host, refused: !a.ok && a.fixURL != nil) }
+        let all = asked + resting
         testResults = all.isEmpty
             ? [KeyTestResult(host: "", ok: false, text: L("No key to test. Enter one above or connect the Mac.", "Kein Schlüssel zum Testen. Trag oben einen ein oder verbinde den Mac."), at: Date())]
             : KeyTestResult.merged(all)
@@ -291,33 +305,77 @@ extension SettingsView {
                     teamChoices = (try? await Vercel.teams(token: v)) ?? []
                 }
             }
-            let who = try await Vercel(token: v, team: team).whoami()
+            let client = Vercel(token: v, team: team)
+            let start = Date()
+            let who = try await client.whoami()
+            let took = timing(start)
             // A typed team id is asked about too: a typo would otherwise only show as an empty list.
             if let id = t {
                 do { note = " · " + L("Team: ", "Team: ") + (try await Vercel(token: v, team: id).teamName()) }
                 catch { return KeyTestResult(host: "Vercel", ok: false, text: SettingsLogic.testError(error, teamLookup: true), at: Date()) }
             }
+            if let info = await client.tokenInfo() {
+                note += " · " + (info.scope == "team" ? L("Token of a team", "Token eines Teams") : L("Personal token: the whole account", "Persönliches Token: das ganze Konto"))
+                if let end = info.expires { note += " · " + L("Token ", "Token ") + KeyHealth.expiryText(KeyHealth.expiry(of: end)) }
+                // Only the saved key's expiry is remembered and warned about, not a typed one's.
+                if v == store.ownToken(.vercel) { KeyHealth.noteExpiry(host: "api.vercel.com", info.expires) }
+            }
+            if await client.requiresSSO() {
+                note += " · " + L("The team asks for SAML SSO: a token made without it is refused, create a new one after signing in with SSO.",
+                                  "Das Team verlangt SAML-SSO: Ein ohne SSO erstelltes Token wird abgelehnt, nach der Anmeldung mit SSO neu erstellen.")
+            }
             // Separate lines instead of " · ": a long team name wraps in Split View (IDEEN-74 ui 1243).
-            return KeyTestResult(host: "Vercel", ok: true, text: SettingsLogic.lines(who + note), at: Date())
-        } catch { return failure("Vercel", error) }
+            return KeyTestResult(host: "Vercel", ok: true, text: SettingsLogic.lines(who + note) + "\n" + took, at: Date())
+        } catch {
+            var r = failure("Vercel", error)
+            // A team with SAML refuses a token made without it, and then nothing about the team can be asked.
+            if (error as? APIError)?.status == 403 {
+                r.text += "\n" + L("If the team uses SAML SSO, create a new token after signing in with SSO.",
+                                   "Nutzt das Team SAML-SSO, nach der Anmeldung mit SSO ein neues Token erstellen.")
+            }
+            return r
+        }
     }
 
     func renderTest(_ r: String?) async -> KeyTestResult? {
         guard let r else { return nil }
-        do { return KeyTestResult(host: "Render", ok: true, text: SettingsLogic.lines(try await Render(key: r).whoami()), at: Date()) }
-        catch { return failure("Render", error) }
+        do {
+            let start = Date()
+            let who = try await Render(key: r).whoami()
+            return KeyTestResult(host: "Render", ok: true, text: SettingsLogic.lines(who) + "\n" + timing(start), at: Date())
+        } catch { return failure("Render", error) }
     }
+
+    /// How long the host took: a slow answer is the network, not the key.
+    func timing(_ start: Date) -> String { KeyPolicy.diagnosis(status: 200, milliseconds: Int(Date().timeIntervalSince(start) * 1000)) }
 
     func githubTest(_ g: String?) async -> KeyTestResult? {
         guard let g else { return nil }
         do {
+            let start = Date()
             var text = try await GitHub(token: g).whoami()
+            text += "\n" + timing(start)
+            // The list of organisations carries GitHub's word about single sign-on.
+            // Which organisations the token sees: a missing one explains missing repositories.
+            if let orgs = try? await GitHub(token: g).orgs(), !orgs.isEmpty {
+                text += "\n" + L("Organisations: ", "Organisationen: ") + orgs.joined(separator: ", ")
+            }
+            var authorize: URL?
+            switch KeyHealth.sso {
+            case .required(let url):
+                authorize = url
+                text += "\n" + L("An organisation asks to authorise this token for SAML SSO.", "Eine Organisation verlangt, dieses Token für SAML-SSO zu autorisieren.")
+            case .partial(let ids):
+                text += "\n" + L("\(ids.count) organisation(s) hidden: the token is not authorised for their SAML SSO.",
+                                 "\(ids.count) Organisation(en) ausgeblendet: Das Token ist für deren SAML-SSO nicht autorisiert.")
+            case nil: break
+            }
             // When the token ends, if GitHub said so (IDEEN-74 ui 1246).
             if let end = KeyHealth.expires(host: "api.github.com") { text += "\n" + KeyHealth.expiryText(KeyHealth.expiry(of: end)) }
             // A typed token's rights are checked before it is saved (IDEEN-74 ui 1205).
             let typed = (fields[.github] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             if !typed.isEmpty, typed != saved[.github] { typedScopes = await GitHub(token: typed).scopes() ?? [] }
-            return KeyTestResult(host: "GitHub", ok: true, text: text, at: Date())
+            return KeyTestResult(host: "GitHub", ok: true, text: text, at: Date(), fixURL: authorize)
         } catch { return failure("GitHub", error) }
     }
 

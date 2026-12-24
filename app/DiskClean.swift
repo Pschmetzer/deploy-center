@@ -111,6 +111,8 @@ struct DiskCleanView: View {
     @State private var confirming = false
     @State private var done: String?
     @State private var checkedAt: Date?
+    /// What the running work does now; deleting takes up to an hour and the report stays on screen.
+    @State private var step = ""
 
     private static func gb(_ kb: Int) -> String { DiskText.gb(kb) }
 
@@ -136,7 +138,7 @@ struct DiskCleanView: View {
                 .disabled(busy)
                 .onChange(of: worktrees) { _, _ in Task { await load() } }
             if let e = error { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
-            if let d = done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+            if let d = done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(Color.good) }
             if let r = report {
                 HStack {
                     Text(L("Can go: ", "Kann weg: ") + CleanRepo.total(r.totalKB ?? 0, partial: r.items.contains { $0.sizeUnknown == true })).font(.headline)
@@ -173,6 +175,7 @@ struct DiskCleanView: View {
             }
             HStack {
                 Button(L("Check again", "Neu prüfen")) { Task { await load() } }.disabled(busy)
+                if busy && report != nil { ProgressView().controlSize(.small); Text(step).font(.callout).foregroundStyle(.secondary) }
                 if FileManager.default.fileExists(atPath: CleanBackup.folder.path) {
                     // The saved .env copies hold secrets: kept until the person says so.
                     Button(L("Move .env backups to the Trash", ".env-Sicherungen in den Papierkorb")) {
@@ -202,12 +205,14 @@ struct DiskCleanView: View {
 
     private func load() async {
         busy = true; error = nil; defer { busy = false }
+        step = L("Checking again …", "Prüfe neu …")
         do { report = try JSONDecoder().decode(CleanReport.self, from: try await Tool.run(args([]), timeout: 1800)); checkedAt = Date() }
         catch { report = nil; self.error = "\(error.localizedDescription)" }
     }
 
     private func clean() async {
         busy = true; error = nil; defer { busy = false }
+        step = L("Checking again …", "Prüfe neu …")
         do {
             // Look again first: what was confirmed must still be what goes (a worktree may have got changes since).
             let fresh = try JSONDecoder().decode(CleanReport.self, from: try await Tool.run(args([]), timeout: 1800))
@@ -216,13 +221,22 @@ struct DiskCleanView: View {
                 self.error = L("The list changed since you looked. Check it and press Delete again.", "Die Liste hat sich seit deinem Blick geändert. Prüfe sie und drücke noch einmal Löschen.")
                 return
             }
+            step = L("Saving .env files …", "Sichere .env …")
             let saved = await CleanBackup.save(fresh.items)
             // A worktree whose .env files could not be saved is not deleted.
             if (saved?.count ?? 0) < CleanBackup.worktrees(fresh.items).count {
                 self.error = L("Nothing was deleted: the .env backup failed (disk full?).", "Nichts wurde gelöscht: Die .env-Sicherung ist fehlgeschlagen (Platte voll?).")
                 return
             }
+            step = L("Deleting …", "Lösche …")
             let r = try JSONDecoder().decode(CleanReport.self, from: try await Tool.run(args(["--yes"]), timeout: 3600))
+            // Counts in "freed this month" and marks the history chart, like the cleanups of the disk panel.
+            if let freed = r.freedKB, freed > 0 {
+                CleanupLog.record(id: "worktrees", kb: freed)
+                let disk = DiskModel.shared
+                disk.cleanups.append(Date())
+                UserDefaults.standard.set(disk.cleanups.map(\.timeIntervalSince1970), forKey: "diskCleanups")
+            }
             done = L("Freed \(Self.gb(r.freedKB ?? 0))", "\(Self.gb(r.freedKB ?? 0)) freigegeben") + ((r.failed ?? 0) > 0 ? L(", \(r.failed!) not removed", ", \(r.failed!) nicht entfernt") : "")
                 + (saved.map { L(". .env files of \($0.count) worktrees saved in Application Support/clean-backup.", ". .env-Dateien von \($0.count) Worktrees gesichert in Application Support/clean-backup.") } ?? "")
         } catch { self.error = "\(error.localizedDescription)" }

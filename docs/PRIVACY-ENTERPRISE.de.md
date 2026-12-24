@@ -83,7 +83,7 @@ prüfen):
 |---|---|---|
 | Schlüssel | bis zum Entfernen | Einstellungen → „Alle Schlüssel von diesem Gerät entfernen“, App löschen, MDM entfernt die App |
 | Projektliste, Widget-Stand | bis zum nächsten Abruf | ersetzt; „Alle Schlüssel entfernen“ |
-| Deploy-Verlauf (Metadaten) | die letzten Einträge von bis zu 40 Projekten | ältestes fällt weg; „Alle Schlüssel entfernen“ |
+| Deploy-Verlauf (Metadaten) | die letzten Einträge von bis zu 300 Projekten | ältestes fällt weg; „Alle Schlüssel entfernen“ |
 | Letzte fehlgeschlagene Build-Logs (maskiert) | bis zu 8 Projekte | ältestes fällt weg; „Alle Schlüssel entfernen“ |
 | Mitteilungsverlauf | 30 Tage, höchstens 100 Einträge | automatisch; „Alle Schlüssel entfernen“ |
 | Notizen | bis zum Löschen | die Person; „Alle Schlüssel entfernen“ |

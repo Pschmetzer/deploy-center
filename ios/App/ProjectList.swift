@@ -148,7 +148,7 @@ struct ProjectList: View {
         // VoiceOver hears when the first read is done (ui 146).
         .onChange(of: firstRead) { was, now in
             if was && !now && !store.projects.isEmpty {
-                AccessibilityNotification.Announcement(L("\(store.projects.count) projects loaded", "\(store.projects.count) Projekte geladen")).post()
+                AccessibilityNotification.Announcement(plural(store.projects.count, ("project loaded", "Projekt geladen"), ("projects loaded", "Projekte geladen"))).post()
             }
         }
         .onChange(of: store.offline) { _, off in
@@ -189,7 +189,7 @@ struct ProjectList: View {
         }
         .searchFocused($searchFocus)
         .searchSuggestions {
-            ForEach(ListSearch.suggestions(for: query), id: \.self) { s in
+            ForEach(ListSearch.suggestions(for: query).filter { !ListSearch.unanswerable.contains($0) }, id: \.self) { s in
                 // The term and what it finds (ui 72).
                 VStack(alignment: .leading, spacing: 2) {
                     Text(s)
@@ -337,6 +337,10 @@ struct ProjectList: View {
             // The first heading of the screen looks like one (ui 134).
             let feed = store.demo ? DemoData.feed() : (store.ignoreLink ? nil : store.feed)
             Text(ListHeadline.line(store.projects, today: ListHeadline.today(feed), stale: store.stale)).font(.headline).accessibilityAddTraits(.isHeader)
+            if UserDefaults.standard.bool(forKey: "costLine"), let usd = store.weekCost {
+                Text(L("Builds 7 days: \(CostLogic.money(usd, currency: feed?.costs?.currency))", "Builds 7 Tage: \(CostLogic.money(usd, currency: feed?.costs?.currency))"))
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
         }
         // Hidden projects are not counted; the PR number has a filter of its own (IDEEN-74 ui 170, 171, 187).
         Summary(store: store, active: scope, hidden: Set(store.projects.filter(away).map(\.key)), prsActive: query == "is:pr",
@@ -421,6 +425,13 @@ struct ProjectList: View {
             } else if store.offline {
                 Text(L("Offline", "Offline"))
             }
+            // Lists can be incomplete without an error: GitHub leaves out organisations the token is not authorised for.
+            if case .partial(let ids) = KeyHealth.sso, !ids.isEmpty {
+                Text(L("\(ids.count) organisation(s) hidden: authorise the token for their SAML SSO.",
+                       "\(ids.count) Organisation(en) ausgeblendet: das Token für deren SAML-SSO autorisieren.")).foregroundStyle(Color.warningText)
+            } else if case .required(let url?) = KeyHealth.sso {
+                Link(L("Authorise the GitHub token for SAML SSO", "GitHub-Token für SAML-SSO autorisieren"), destination: url)
+            }
             if store.loading && !store.projects.isEmpty { ProgressView().controlSize(.small).accessibilityLabel(L("Reading", "Lese")) }
             // By position: two notes with the same wording are two rows, not one id twice.
             ForEach(Array(store.errors.enumerated()), id: \.offset) { errorLine($0.element) }
@@ -434,6 +445,7 @@ struct ProjectList: View {
     /// An error with a way to copy it into a ticket and to try again (ui 31).
     private func errorLine(_ text: String) -> some View {
         Text(text).foregroundStyle(Color.errorText)
+            .accessibilityLabel(L("Error: \(text)", "Fehler: \(text)"))    // the red alone says nothing to VoiceOver
             .contextMenu {
                 Button { Clip.copy(text, log: true) } label: { Label(L("Copy", "Kopieren"), systemImage: "doc.on.doc") }
                 Button { Task { await store.refreshByHand() } } label: { Label(L("Try again", "Erneut versuchen"), systemImage: "arrow.clockwise") }
@@ -588,7 +600,8 @@ struct ProjectList: View {
             } description: {
                 // A typo in a term, or repo: while names are hidden, is said (ui 59).
                 Text(L("Nothing matches ", "Nichts passt zu ") + QueryDescription.text(search) + "."
-                     + (QueryDescription.hint(search, masked: NameMask.on).map { "\n" + $0 } ?? ""))
+                     + (QueryDescription.hint(search, masked: NameMask.on).map { "\n" + $0 } ?? "")
+                     + (search.missingData.map { "\n" + $0 } ?? ""))
             } actions: {
                 Button(L("Clear search", "Suche löschen")) { query = "" }
                 if scope != .all { Button(L("Search all projects", "In allen Projekten suchen")) { scope = .all } }
@@ -632,8 +645,8 @@ struct ProjectList: View {
             }
             // The hosts are here, not in the scope bar (ui 69).
             if Set(store.projects.map(\.provider)).count > 1 {
-                Picker(L("Host", "Anbieter"), selection: Binding(get: { scope == .vercel || scope == .render ? scope : .all }, set: { scope = $0 })) {
-                    Text(L("All hosts", "Alle Anbieter")).tag(Scope.all)
+                Picker(L("Platform", "Plattform"), selection: Binding(get: { scope == .vercel || scope == .render ? scope : .all }, set: { scope = $0 })) {
+                    Text(L("All platforms", "Alle Plattformen")).tag(Scope.all)
                     Text("Vercel").tag(Scope.vercel)
                     Text("Render").tag(Scope.render)
                 }
@@ -797,9 +810,12 @@ struct ProjectList: View {
                 .accessibilityInputLabels([L("Roll back", "Zurückrollen")])
             // Greyed out is no answer: say why.
             if !asks.canDeploy(p, store) {
-                Text(store.offline ? L("Offline: deploying is off.", "Offline: Deployen ist aus.") : p.building ? L("A build is running.", "Ein Build läuft.") : L("Nothing to deploy right now.", "Gerade gibt es nichts zu deployen."))
+                Text(p.deployBlocked(running: store.running[p.key] != nil, offline: store.offline) ?? L("Nothing to deploy right now.", "Gerade gibt es nichts zu deployen."))
             }
-            if !asks.canRollBack(p, store) { Text(store.offline ? L("Offline: rolling back is off.", "Offline: Zurückrollen ist aus.") : L("No earlier deploy known.", "Kein früherer Deploy bekannt.")) }
+            if !asks.canRollBack(p, store) {
+                Text(HistoryRows.goBackBlock(offline: store.offline, paused: p.paused, building: p.building, working: store.running[p.key] != nil, neverDeployed: p.neverDeployed)
+                     ?? L("Rolling back is not possible right now.", "Zurückrollen geht gerade nicht."))
+            }
         }
         if let d = p.shownDomain, let url = DetailStatus.domainURL(d) {
             Button { menuUsed(); openURL(url) } label: { Label(L("Open domain", "Domain öffnen"), systemImage: "safari") }
@@ -846,8 +862,8 @@ struct ProjectList: View {
         if onlyChanged && p.group == .live && !pins.contains(p.key) { return false }
         let client = search.clients.isEmpty && search.notClients.isEmpty ? nil : store.client(p, labels: Tenants.labels())
         if store.clientLocked(client, search) { return false }
-        return search.isEmpty || search.matches(p, pinned: pins.contains(p.key), center: CostLogic.center(p.name, in: store.feed?.costs?.centers),
-                                                client: client, alerts: store.alerts(of: p))
+        return search.isEmpty || search.matches(p, pinned: pins.contains(p.key), approval: store.approvalStatus(p),
+                                                center: CostLogic.center(p.name, in: store.feed?.costs?.centers), client: client, alerts: store.alerts(of: p))
     }
 }
 

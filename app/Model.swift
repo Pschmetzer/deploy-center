@@ -44,7 +44,7 @@ struct Doctor: Decodable {
         let nested = ((try? c.decodeIfPresent([String: Flags].self, forKey: .providers)) ?? nil) ?? [:]
         func flag(_ k: CodingKeys, of provider: String? = nil) -> Bool {
             if let provider, let v = nested[provider]?.values[k.stringValue] { return v }
-            return ((try? c.decodeIfPresent(Bool.self, forKey: k)) ?? nil) ?? nested.values.lazy.compactMap { $0.values[k.stringValue] }.first ?? false
+            return ((try? c.decodeIfPresent(Bool.self, forKey: k)) ?? nil) ?? nested.sorted { $0.key < $1.key }.lazy.compactMap { $0.value.values[k.stringValue] }.first ?? false
         }
         jobsMissing = ((try? c.decodeIfPresent([String].self, forKey: .jobsMissing)) ?? nil) ?? []
         jq = flag(.jq)
@@ -299,7 +299,8 @@ struct Costs: Decodable {
 }
 struct Trigger: Decodable, Identifiable {
     let kind: String; let `where`: String; let detail: String
-    var id: String { kind + `where` + detail }
+    /// Ignored ids are kept one per line, so a line break in the detail must not split one.
+    var id: String { (kind + `where` + detail).components(separatedBy: .newlines).joined(separator: " ") }
 }
 /// One repo in detail, read when the details are opened (`deploys details`).
 struct Details: Decodable {
@@ -354,6 +355,15 @@ struct Risk: Decodable, Equatable {
         case "runtime": return L("Runtime version changed: ", "Laufzeitversion geändert: ") + f
         case "env": return L("Environment files: ", "Umgebungsdateien: ") + f
         case "config": return L("Build or platform config: ", "Build- oder Plattform-Konfiguration: ") + f
+        case "destructive": return L("Destructive database change (drops or empties data), back up first: ",
+                                     "Zerstörende Datenbank-Änderung (löscht oder leert Daten), vorher sichern: ") + f
+        case "selfdeploy": return L("A CI workflow that deploys by itself: ", "Ein CI-Workflow, der selbst deployt: ") + f
+        case "lockonly": return L("A lockfile changed without its manifest: ", "Lockfile geändert ohne sein Manifest: ") + f
+        case "api": return L("API description loses lines (clients may break): ", "API-Beschreibung verliert Zeilen (Clients könnten brechen): ") + f
+        case "revert":
+            // No files: the script's text ends with the reverted commits.
+            let commits = r.text.range(of: ": ").map { String(r.text[$0.upperBound...]) } ?? r.text
+            return L("Reverts the live commit: ", "Macht den Live-Commit rückgängig: ") + commits
         case "size":
             let n = files ?? 0, l = lines ?? 0
             let size = L("\(plural(n, "file", "files")), \(plural(l, "line", "lines"))", "\(plural(n, "Datei", "Dateien")), \(plural(l, "Zeile", "Zeilen"))")
@@ -466,6 +476,7 @@ struct Item: Identifiable {
     var deployId: String? = nil      // the deploy being followed, for cancelling
     var previewId: String? = nil     // a finished preview, for promoting it
     var rolledBack = false           // the finished run was a rollback, not a deploy
+    var rolledBackNote: String? = nil   // "14:03" and the reason given, if any
 
     /// GitHub's page of the commits between what is live and the branch.
     var compareURL: URL? {

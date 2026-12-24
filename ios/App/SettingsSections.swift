@@ -75,6 +75,9 @@ extension SettingsView {
             NavigationLink { SecurityCheckView(store: store) } label: { Label(L("Security check", "Sicherheits-Check"), systemImage: "checkmark.shield") }
             NavigationLink { PolicyView(store: store) } label: { Label(L("Policy in force", "Geltende Regeln"), systemImage: "checklist") }
             NavigationLink { AuditLogView(store: store) } label: { Label(L("Audit log", "Audit-Log"), systemImage: "list.bullet.rectangle") }
+            NavigationLink { OrgHygieneView(store: store) } label: { Label(L("Organisation hygiene", "Org-Hygiene"), systemImage: "building.2") }
+            // Here and not under notifications: it must be switched off again with notifications off too.
+            WallModeToggle()
             Toggle(L("Lock the app", "App sperren"), isOn: held.contains(.lock) ? .constant(true) : lockBinding)
                 .disabled(held.contains(.lock))
                 .id(SettingsSection.protection)
@@ -136,6 +139,7 @@ extension SettingsView {
                    isOn: managed.typeToConfirm == true ? .constant(true) : guarded($typeToConfirm, L("Deploy without typing the name", "Ohne Eintippen deployen")))
                 .disabled(managed.typeToConfirm == true)
             if managed.typeToConfirm == true { heldNote(managed) }
+            Toggle(L("Press and hold to deploy", "Zum Deployen gedrückt halten"), isOn: guarded($holdToConfirm, L("Deploy with a single tap", "Mit einem Tipp deployen")))
             // The side effect shows before it surprises (IDEEN-74 ui 1111).
             if Keychain.strict && notify {
                 Label(L("Notifications from the background no longer come.", "Mitteilungen im Hintergrund kommen dann nicht mehr."), systemImage: "bell.slash")
@@ -179,6 +183,13 @@ extension SettingsView {
             if !managed.spotlight(user: true) { heldNote(managed) }
             // Commit and pull request authors as initials, for showing the phone to others (IDEEN-74 J744).
             Toggle(L("Show authors as initials", "Autoren nur als Initialen zeigen"), isOn: $hideAuthors)
+            // Commit titles often name customers: on screen while read, never in the saved list or histories.
+            Toggle(L("Do not store commit texts", "Commit-Texte nicht speichern"), isOn: $noCommitCache)
+                .onChange(of: noCommitCache) { _, on in
+                    guard on else { return }
+                    HistoryCache.clear()
+                    try? FileManager.default.removeItem(at: Background.lastURL)
+                }
             // The app switcher shows a plain cover, also without the lock (IDEEN-74 J777).
             if !lockOnOpen {
                 Toggle(L("Always hide in the app switcher", "Im App-Umschalter immer verdecken"), isOn: $alwaysCover)
@@ -353,7 +364,7 @@ extension SettingsView {
     func showExample(evening: Bool) {
         let c = counts(), asOf = (store.loadedAt ?? Date()).formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))
         let text = evening ? EveningSummary.text(live: c.live, waiting: c.waiting, failed: c.failed, asOf: asOf)
-                           : MorningSummary.text(waiting: c.waiting, failed: c.failed, asOf: asOf)
+                           : MorningSummary.text(waiting: c.waiting, failed: c.failed, asOf: asOf, closed: store.feed?.closed(at: Date()))
         example = text ?? L("Nothing waits and nothing failed: no summary would come now.", "Nichts wartet und nichts ist fehlgeschlagen: Jetzt käme kein Bericht.")
     }
     @ViewBuilder func quietWarning(_ minute: Int) -> some View {
@@ -372,7 +383,6 @@ extension SettingsView {
     @ViewBuilder var quietSection: some View {
         Section {
             OnCallToggle(store: store)
-            WallModeToggle()
             Toggle(L("Quiet hours", "Ruhezeiten"), isOn: $quietOn).id(SettingsSection.quiet)
             if quietOn {
                 clockPicker(L("Quiet from", "Ruhe ab"), $quietFrom)
@@ -409,8 +419,8 @@ extension SettingsView {
                 Text(L("A Focus is on that reports failures only (set in iOS Focus settings).", "Ein Fokus ist an, der nur Fehler meldet (in den iOS-Fokus-Einstellungen)."))
             }
         } header: { Text(L("Quiet hours and summaries", "Ruhezeiten und Berichte")) } footer: {
-            Text(L("In quiet hours the background check reports only failed builds. Both summaries count what waited and failed at the last check.",
-                   "In den Ruhezeiten meldet die Prüfung im Hintergrund nur fehlgeschlagene Builds. Morgen- und Abendbericht zählen, was bei der letzten Prüfung wartete und fehlschlug."))
+            Text(L("In quiet hours the background check reports only failed builds. Both summaries count what waited and failed at the last check. With the evening summary, Friday 16:00 also says the weekly report is ready.",
+                   "In den Ruhezeiten meldet die Prüfung im Hintergrund nur fehlgeschlagene Builds. Morgen- und Abendbericht zählen, was bei der letzten Prüfung wartete und fehlschlug. Mit dem Abendbericht meldet sich freitags um 16:00 auch der Wochenbericht."))
         }
     }
 
@@ -455,6 +465,8 @@ extension SettingsView {
     @ViewBuilder var helpSection: some View {
         Section {
             Toggle(L("Tips in the list", "Tipps in der Liste"), isOn: $showTips).id(SettingsSection.help)
+            // Needs the Mac's feed with a price per build minute; without one the line stays away.
+            Toggle(L("Build costs of 7 days in the list", "Build-Kosten der letzten 7 Tage in der Liste"), isOn: $costLine)
                 // On again: the demo tour starts over too (GuideCards).
                 .onChange(of: showTips) { _, on in if on { DemoTour.reset() } }
             Toggle(L("Show health card", "Gesundheitskarte zeigen"), isOn: $showHealthCard)

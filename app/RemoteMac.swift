@@ -26,6 +26,7 @@ final class RemoteModel: ObservableObject {
     private var handled = Set<String>()
     private var running = Set<String>()
     private var stateWritten = Date.distantPast
+    private var cleanedAt = Date.distantPast
 
     func start() {
         guard task == nil else { return }
@@ -42,7 +43,9 @@ final class RemoteModel: ObservableObject {
     func poll() async {
         guard on else { return }
         lastPoll = Date()
-        for item in PhoneLink.channelItems(prefix: "cmd.") {
+        // One look at the keychain per round, off the main thread: securityd can be slow on a busy Mac.
+        let all = await Task.detached { PhoneLink.channelItems(prefix: "") }.value
+        for item in all where item.account.hasPrefix("cmd.") {
             let id = String(item.account.dropFirst(4))
             guard !handled.contains(id) else { continue }
             // Handled only once the command was read, or an answer to it exists: a read that fails now is tried again.
@@ -51,8 +54,17 @@ final class RemoteModel: ObservableObject {
             handled.insert(id)
             await start(id: id, item: data)
         }
-        pending = Self.pairs(PhoneLink.channelItems(prefix: "pair.").compactMap { PhoneLink.readItem($0.account) }, known: Set(devices.map(\.id)))
-        clean()
+        let asking = Self.pairs(all.filter { $0.account.hasPrefix("pair.") }.compactMap { PhoneLink.readItem($0.account) }, known: Set(devices.map(\.id)))
+        if asking != pending {
+            // A request only shows in Settings: say so, and a click opens them.
+            for p in asking where !pending.contains(where: { $0.dev == p.dev }) {
+                Notify.remind(L("\(p.name) wants to pair", "\(p.name) möchte sich koppeln"),
+                              L("Compare the fingerprint in Settings, then pair or decline.", "Vergleiche den Fingerabdruck in den Einstellungen, dann koppeln oder ablehnen."),
+                              id: "pair-" + p.dev)
+            }
+            pending = asking
+        }
+        if Date().timeIntervalSince(cleanedAt) >= 3600 { cleanedAt = Date(); clean(all) }
         if Date().timeIntervalSince(stateWritten) >= 120 { await refresh(); writeState() }
     }
 
@@ -123,9 +135,9 @@ final class RemoteModel: ObservableObject {
     }
 
     /// Items older than a day go: commands, answers and pairing requests nobody answered.
-    private func clean() {
+    private func clean(_ items: [PhoneLink.ChannelItem]) {
         let old = Date().addingTimeInterval(-86400)
-        for p in ["cmd.", "ack.", "pair."] { for i in PhoneLink.channelItems(prefix: p) where i.modified < old { PhoneLink.deleteItem(i.account) } }
+        for i in items where i.modified < old && ["cmd.", "ack.", "pair."].contains(where: i.account.hasPrefix) { PhoneLink.deleteItem(i.account) }
         if handled.count > 2000 { handled.removeAll() }
     }
 
@@ -165,14 +177,20 @@ final class RemoteModel: ObservableObject {
     func confirm(_ p: Pair) async {
         do {
             _ = try await Tool.run(["remote", "pair", p.dev, "--name", p.name, "--fingerprint", p.fingerprint], stdin: p.pem, timeout: 30)
-            PhoneLink.deleteItem("pair." + p.dev); problem = nil
+            PhoneLink.deleteItem("pair." + p.dev); Notify.remove("pair-" + p.dev); problem = nil
         } catch { problem = (error as? ToolError)?.message ?? "error" }
         await refresh(); pending.removeAll { $0.dev == p.dev }
     }
-    func reject(_ p: Pair) { PhoneLink.deleteItem("pair." + p.dev); pending.removeAll { $0.dev == p.dev } }
-    func unpair(_ d: Device) async { _ = try? await Tool.run(["remote", "unpair", d.id], timeout: 20); await refresh() }
+    func reject(_ p: Pair) { PhoneLink.deleteItem("pair." + p.dev); Notify.remove("pair-" + p.dev); pending.removeAll { $0.dev == p.dev } }
+    func unpair(_ d: Device) async {
+        do { _ = try await Tool.run(["remote", "unpair", d.id], timeout: 20); problem = nil }
+        catch { problem = L("Removing failed: \(d.name) still has access.", "Entfernen gescheitert: \(d.name) hat weiter Zugriff.") + " " + ((error as? ToolError)?.message ?? "error") }
+        await refresh()
+    }
     func setClass(_ c: String, on v: Bool, confirmed: Bool = false) async {
-        _ = try? await Tool.run(["remote", "classes", "set", c, v ? "on" : "off"] + (confirmed ? ["--yes"] : []), timeout: 20); await refresh()
+        do { _ = try await Tool.run(["remote", "classes", "set", c, v ? "on" : "off"] + (confirmed ? ["--yes"] : []), timeout: 20); problem = nil }
+        catch { problem = L("The change failed: the iPhone's rights are as before.", "Änderung gescheitert: Die Rechte des iPhones sind wie vorher.") + " " + ((error as? ToolError)?.message ?? "error") }
+        await refresh()
     }
 }
 

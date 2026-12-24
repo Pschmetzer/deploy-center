@@ -235,6 +235,16 @@ func runAuditExtrasTests() {
     let c = AuditLog.verify(demo)
     check(c.ok && c.lines == 7 && c.linked == 6, "audit 307: the demo log has 7 entries and a chain that holds")
     check(!demo.contains("@") && AuditLog.rows(demo).allSatisfy { ["shop-web", "shop-api", ""].contains($0.name) }, "audit 307: invented projects only")
+    // The log screen's filter and search.
+    let all = AuditLog.rows(demo)
+    let show = { (period: AuditLog.Period, event: String, project: String, search: String) in
+        AuditLog.filtered(all, period: period, event: event, project: project, search: search, now: now, calendar: Calendar(identifier: .gregorian))
+    }
+    check(show(.all, "", "", "") == all, "audit filter: nothing chosen shows all")
+    check(!show(.all, "", "shop-web", "").isEmpty && show(.all, "", "shop-web", "").allSatisfy { $0.name == "shop-web" }, "audit filter: one project")
+    check(show(.all, "incident.started", "", "").map(\.event) == ["incident.started"], "audit filter: one action")
+    check(show(.all, "", "", "SHOP-API").allSatisfy { $0.name == "shop-api" } && !show(.all, "", "", "SHOP-API").isEmpty, "audit filter: search ignores case")
+    check(show(.all, "", "", "no-such-words").isEmpty, "audit filter: a search without a hit")
     // 306
     var t = demo
     t = AuditLog.appending(AuditLog.Entry(at: Date(timeIntervalSince1970: 1_798_000_000), event: .note, platform: "iPhone", name: "", detail: "older"), to: t)!

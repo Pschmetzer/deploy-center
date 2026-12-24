@@ -220,16 +220,17 @@ final class DiskLargeModel: ObservableObject {
     }
 
     func trash(_ f: DiskLarge.File) async {
-        filesError = nil; filesUndo = nil
+        filesError = nil
         let before = large
         let r = await recycle([f.path])
         filesError = r.problem
-        if !r.items.isEmpty { filesUndo = Undo(items: r.items, large: before, apps: nil) }
+        // Moves add up until the bar is closed; the list from before the first one stays.
+        if !r.items.isEmpty { filesUndo = Undo(items: (filesUndo?.items ?? []) + r.items, large: filesUndo?.large ?? before, apps: nil) }
     }
 
     /// The whole app bundle goes to the Trash as it is (nothing inside it is changed).
     func trash(_ a: DiskApps.App) async {
-        appsError = nil; appsUndo = nil
+        appsError = nil
         if DiskLargeText.isRunning(a.path, in: DiskLargeText.runningBundles()) {
             appsError = L("\(Demo.file(a.name)) is running. Quit it first.", "\(Demo.file(a.name)) läuft noch. Beende die App zuerst.")
             return
@@ -237,16 +238,20 @@ final class DiskLargeModel: ObservableObject {
         let before = apps
         let r = await recycle([a.path])
         appsError = r.problem
-        if !r.items.isEmpty { appsUndo = Undo(items: r.items, large: nil, apps: before) }
+        addUndo(r.items, before: before)
+    }
+
+    private func addUndo(_ items: [TrashedItem], before: DiskApps?) {
+        if !items.isEmpty { appsUndo = Undo(items: (appsUndo?.items ?? []) + items, large: nil, apps: appsUndo?.apps ?? before) }
     }
 
     /// Only what lies outside the bundle: its cache and old updater downloads.
     func trashExtras(_ a: DiskApps.App) async {
-        appsError = nil; appsUndo = nil
+        appsError = nil
         let before = apps
         let r = await recycle(a.extras.map(\.path))
         appsError = r.problem
-        if !r.items.isEmpty { appsUndo = Undo(items: r.items, large: nil, apps: before) }
+        addUndo(r.items, before: before)
     }
 }
 

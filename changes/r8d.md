@@ -1,0 +1,8 @@
+- Health card: a Render key added later is counted, fix commands can be copied, and a new check says its result.
+- Settings: how many days make a project "idle" can be chosen.
+- Log search reads several logs at once, and an error group can narrow the search to its projects.
+- iPhone settings check the Vercel token before saving it and say which keys were handed over.
+- Widgets show how long a project has been waiting; the widget file no longer holds commit messages.
+- "Connect Claude" now asks for Node.js 22 or newer, as the MCP server does (before: 18).
+- Autofix "Run now" names the failing projects; demo mode hides the session link.
+- Team settings show when the config was read and flag a saved copy; an unreadable repo shows as an error.

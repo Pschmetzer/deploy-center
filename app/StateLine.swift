@@ -39,9 +39,10 @@ struct StateSummary: Equatable {
     var line: String {
         [macDot + " " + macWord, claudeWord,
          L(waiting == 1 ? "1 session waiting" : "\(waiting) sessions waiting", waiting == 1 ? "1 Sitzung wartet" : "\(waiting) Sitzungen warten"),
+         stuck > 0 ? L("\(stuck) stuck", stuck == 1 ? "1 hängt" : "\(stuck) hängen") : nil,
          failedBuilds == 0 && unread != nil ? L("red builds ?", "rote Builds ?")
             : L(failedBuilds == 1 ? "1 red build" : "\(failedBuilds) red builds", failedBuilds == 1 ? "1 roter Build" : "\(failedBuilds) rote Builds")]
-            .joined(separator: " · ")
+            .compactMap { $0 }.joined(separator: " · ")
     }
 
     /// A sentence to read aloud.

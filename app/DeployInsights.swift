@@ -73,17 +73,18 @@ enum CleanupLog {
 // MARK: - Who eats my space? (this week against last week)
 
 enum DiskWeekly {
-    struct Snapshot: Codable, Equatable { let t: Int; let kb: [String: Int] }
+    /// `skipped`: categories whose measuring ran out of time. Their number is no reading, so nothing compares with it.
+    struct Snapshot: Codable, Equatable { let t: Int; let kb: [String: Int]; var skipped: [String]? = nil }
     struct Change: Equatable { let id: String; let now: Int; let before: Int; var delta: Int { now - before } }
     static let key = "diskWeeklySnapshots"
 
     /// Adds today's reading (at most one per 12 hours), keeps 6 weeks.
-    nonisolated static func adding(_ cats: [String: Int], to list: [Snapshot], now: Date = Date()) -> [Snapshot] {
+    nonisolated static func adding(_ cats: [String: Int], skipped: [String] = [], to list: [Snapshot], now: Date = Date()) -> [Snapshot] {
         let t = Int(now.timeIntervalSince1970)
         var out = list
         // The first reading of a window stays: replacing it with every later one would never keep an older one.
         if let last = out.last, t - last.t < 12 * 3600 { return out.filter { t - $0.t < 42 * 86400 } }
-        out.append(Snapshot(t: t, kb: cats))
+        out.append(Snapshot(t: t, kb: cats.filter { !skipped.contains($0.key) }, skipped: skipped.isEmpty ? nil : skipped))
         return out.filter { t - $0.t < 42 * 86400 }
     }
 
@@ -93,7 +94,7 @@ enum DiskWeekly {
         let t = Int(at.timeIntervalSince1970), week = 7 * 86400
         let candidates = snapshots.filter { (5 * 86400)...(10 * 86400) ~= t - $0.t }
         guard let ref = candidates.min(by: { abs(t - $0.t - week) < abs(t - $1.t - week) }) else { return nil }
-        return cats.map { Change(id: $0.key, now: $0.value, before: ref.kb[$0.key] ?? 0) }
+        return cats.filter { ref.skipped?.contains($0.key) != true }.map { Change(id: $0.key, now: $0.value, before: ref.kb[$0.key] ?? 0) }
             .filter { $0.delta >= 50 * 1024 }.sorted { $0.delta > $1.delta }
     }
 
@@ -102,7 +103,7 @@ enum DiskWeekly {
         let t = Int(at.timeIntervalSince1970), day = 86400
         guard let ref = snapshots.filter({ (12 * 3600)...(2 * day) ~= t - $0.t })
             .min(by: { abs(t - $0.t - day) < abs(t - $1.t - day) }) else { return nil }
-        return cats.map { Change(id: $0.key, now: $0.value, before: ref.kb[$0.key] ?? 0) }
+        return cats.filter { ref.skipped?.contains($0.key) != true }.map { Change(id: $0.key, now: $0.value, before: ref.kb[$0.key] ?? 0) }
             .filter { $0.delta >= 50 * 1024 }.sorted { $0.delta > $1.delta }
     }
 
@@ -111,7 +112,8 @@ enum DiskWeekly {
     }
     static func record(_ report: DiskReport, _ d: UserDefaults = .standard, now: Date = Date()) {
         let cats = Dictionary(report.categories.map { ($0.id, $0.kb) }, uniquingKeysWith: max)
-        if let data = try? JSONEncoder().encode(adding(cats, to: load(d), now: now)) { d.set(data, forKey: key) }
+        let late = report.categories.filter { $0.timedOut == true }.map(\.id)
+        if let data = try? JSONEncoder().encode(adding(cats, skipped: late, to: load(d), now: now)) { d.set(data, forKey: key) }
     }
 }
 
@@ -120,7 +122,8 @@ struct DiskInsightsCard: View {
     @ObservedObject var disk = DiskModel.shared
     var body: some View {
         let month = CleanupLog.monthLine(CleanupLog.cached())
-        let cats = Dictionary((disk.report?.categories ?? []).map { ($0.id, $0.kb) }, uniquingKeysWith: max)
+        // A category that ran out of time now has no number to compare either.
+        let cats = Dictionary((disk.report?.categories ?? []).filter { $0.timedOut != true }.map { ($0.id, $0.kb) }, uniquingKeysWith: max)
         let grew = DiskWeekly.changes(now: cats, snapshots: DiskWeekly.load())
         if month != nil || grew != nil {
             VStack(alignment: .leading, spacing: 4) {

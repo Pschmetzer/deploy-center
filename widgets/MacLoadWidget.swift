@@ -106,7 +106,7 @@ struct MacLoadText {
         var s = "Mac: " + level(m.level)
         if let l = m.loadPerCore { s += w(", load per core \(load(l))", ", Last pro Kern \(load(l))") }
         if let c = m.celsius { s += w(", CPU \(c) degrees", ", CPU \(c) Grad") }
-        if let g = m.freeGB { s += w(", \(g) GB memory free", ", \(g) GB Speicher frei") }
+        if let g = m.freeGB { s += w(", \(g) GB memory free", ", \(g) GB Arbeitsspeicher frei") }
         if let d = m.diskFreeGB { s += w(", \(d) GB disk free", ", \(d) GB Platte frei") }
         if let t = m.thermal, t != "nominal" { s += w(", runs \(thermal(t))", ", läuft \(thermal(t))") }
         if let sw = m.swapUsedGB { s += w(", \(sw) GB swap used", ", \(sw) GB Swap belegt") }
@@ -217,7 +217,7 @@ struct MacLoadContent: View {
         let m = mac
         Grid(alignment: .topLeading, horizontalSpacing: 10, verticalSpacing: 6) {
             GridRow {
-                TodayTile(title: w("Memory", "Speicher"), icon: "memorychip", tint: t.levelColor(m?.level),
+                TodayTile(title: "RAM", icon: "memorychip", tint: t.levelColor(m?.level),
                           value: num(m?.freeGB), unit: w("GB free", "GB frei"), parts: [])
                 TodayTile(title: w("Disk", "Platte"), icon: "internaldrive", tint: .gray,
                           value: num(m?.diskFreeGB), unit: w("GB free", "GB frei"), parts: fullInDays.map { [(t.fullIn($0), $0 < 7 ? Color.orange : nil)] } ?? [])

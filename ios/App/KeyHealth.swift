@@ -36,17 +36,44 @@ enum KeyHealth {
         loadIfNeeded()
         if let r = headers("x-ratelimit-remaining").flatMap(Int.init), let l = headers("x-ratelimit-limit").flatMap(Int.init) {
             let before = limits[host]
+            let reset = headers("x-ratelimit-reset") ?? ""
+            own[host] = (reset, own[host]?.reset == reset ? (own[host]?.calls ?? 0) + 1 : 1)
             limits[host] = Limit(remaining: r, limit: l, resetAt: headers("x-ratelimit-reset").flatMap(Double.init).map { Date(timeIntervalSince1970: $0) }, seen: now)
             // Written at most once a minute per host: answers come in bursts.
             if before.map({ now.timeIntervalSince($0.seen) >= 60 || $0.limit != l }) ?? true, let d = try? JSONEncoder().encode(limits) { defaults.set(d, forKey: limitsKey) }
         }
         if let e = headers("github-authentication-token-expiration"), let d = expiry(e) { expiries[host] = d }
+        // Only answers that carry the header say something: a "required" one is not undone by a public request.
+        if let s = GitHubSSO.parse(headers("x-github-sso")) { ssoState = s }
         if let s = headers("x-oauth-scopes") {
             scopeLists[host] = s.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         }
     }
     static func limit(host: String) -> Limit? { lock.lock(); defer { lock.unlock() }; loadIfNeeded(); return limits[host] }
-    static func expires(host: String) -> Date? { lock.lock(); defer { lock.unlock() }; return expiries[host] }
+    /// The answers this device got in the current window, since the app started (lock held in `note`).
+    nonisolated(unsafe) private static var own: [String: (reset: String, calls: Int)] = [:]
+    /// The key is often the team's: said when this device alone used more than 30 % of the window.
+    static func shareNote(host: String) -> String? {
+        lock.lock(); defer { lock.unlock() }
+        guard let l = limits[host], l.limit > 0, let calls = own[host]?.calls, calls * 10 > l.limit * 3 else { return nil }
+        let p = min(100, calls * 100 / l.limit)
+        return L("This device alone used \(p) % of the limit: others with the same key get less.",
+                 "Dieses Gerät allein hat \(p) % des Limits verbraucht: für andere mit demselben Schlüssel bleibt weniger.")
+    }
+    static func expires(host: String) -> Date? {
+        lock.lock(); defer { lock.unlock() }
+        return expiries[host] ?? (defaults.object(forKey: "keyHealth.expiry." + host) as? Date)
+    }
+    /// An expiry a host says only when asked (Vercel): kept, so the background check can warn. nil forgets it.
+    static func noteExpiry(host: String, _ end: Date?) {
+        lock.lock(); defer { lock.unlock() }
+        expiries[host] = end
+        defaults.set(end, forKey: "keyHealth.expiry." + host)
+    }
+    /// GitHub's answer about single sign-on (X-GitHub-SSO), until the app restarts or the key changes.
+    nonisolated(unsafe) private static var ssoState: GitHubSSO?
+    static var sso: GitHubSSO? { lock.lock(); defer { lock.unlock() }; return ssoState }
+    static func forgetSSO() { lock.lock(); defer { lock.unlock() }; ssoState = nil }
     /// The scopes of the token last used for a host ("repo", "read:org"); nil when the host did not say.
     static func scopes(host: String) -> [String]? { lock.lock(); defer { lock.unlock() }; return scopeLists[host] }
     /// The scopes of a classic GitHub token that can change repos: more than the phone needs, since it only reads (IDEEN-74 ui 1083).
@@ -56,8 +83,14 @@ enum KeyHealth {
     static func writeScopes(_ scopes: [String]) -> [String] {
         scopes.filter { writeScopeNames.contains($0) || $0.hasPrefix("write:") || $0.hasPrefix("admin:") || $0.hasPrefix("delete") || $0.hasPrefix("manage_") }
     }
+    /// A replaced token: what the host said about the old one's end and rights does not hold.
+    static func forgetToken(host: String) {
+        noteExpiry(host: host, nil)
+        lock.lock(); defer { lock.unlock() }
+        scopeLists[host] = nil
+    }
     static func reset() {
-        lock.lock(); limits = [:]; expiries = [:]; scopeLists = [:]; loaded = true; defaults.removeObject(forKey: limitsKey); lock.unlock()
+        lock.lock(); limits = [:]; own = [:]; expiries = [:]; scopeLists = [:]; ssoState = nil; loaded = true; defaults.removeObject(forKey: limitsKey); lock.unlock()
     }
     /// Forgets what is in memory and keeps the saved copy: as after a new start of the app.
     static func dropMemory() { lock.lock(); limits = [:]; expiries = [:]; scopeLists = [:]; loaded = false; lock.unlock() }

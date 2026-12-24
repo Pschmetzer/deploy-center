@@ -48,6 +48,7 @@ expect "costs: both priced" "$(jq -c '.costs | [.usd, .complete]' <<<"$o")" '[4.
 expect "costs: failed builds of 7 days" "$(jq -c '.costs | [.failedMinutes, .failedUsd, .currency]' <<<"$o")" '[1,1,"USD"]'
 expect "costs: a price a day, 14 days" "$(jq -c '.costs.perDayUsd' <<<"$o")" '[0.5,0,0,0,0,5,0,0,0,0.5,0,0,0.5,3.5]'
 expect "costs: 30 days" "$(jq -c '.costs.days30' <<<"$o")" '{"builds":7,"minutes":18.5,"usd":10}'
+expect "costs: the 30 days before" "$(jq -c '.costs.prev30' <<<"$o")" '{"builds":1,"minutes":1,"usd":0.5}'
 expect "costs: the dearest projects, no center set" "$(jq -c '[.costs.top[] | [.name, .center, .builds, .failed, .minutes, .usd, .failedUsd]]' <<<"$o")" \
   '[["atlas",null,3,0,6,3,0],["api-demo",null,2,1,1.5,1.5,1]]'
 o="$(DEPLOYS_VERCEL_USD_PER_MIN=0.5 cli phone-feed --json)"

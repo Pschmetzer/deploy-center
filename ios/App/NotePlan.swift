@@ -50,7 +50,7 @@ enum NoteChoice {
         let kind = id.split(separator: ":").first.map(String.init) ?? ""
         if hidden && (kind == "waiting" || kind == "stale") { return false }
         if quiet { return kind == "failed" }    // quiet hours: only red builds
-        return !failuresOnly || kind == "failed" || kind == "recovered" || kind == "reminder"
+        return !failuresOnly || kind == "failed" || kind == "recovered" || kind == "reminder" || kind == "incident"
     }
 }
 

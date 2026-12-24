@@ -55,6 +55,7 @@ private final class CallLog: @unchecked Sendable {
     expect("c1 comma in a query", Store.cleanPaths("/a?x=1&y=2,3"), ["/a?x=1&y=2,3"])
     expect("c1 link with path and query", Store.checkLinks("https://shop.example.com/de?x=1#top", ["/health?c=1"]), ["https://shop.example.com/health?c=1"])
     expect("c1 five paths at most", Store.cleanPaths("/a\n/b\n/c\n/d\n/e\n/f"), ["/a", "/b", "/c", "/d", "/e"])
+    expect("c1 the sixth path is known to be left out", Store.allPaths("/a\n/b\n/c\n/d\n/e\n/f").count, 6)
 
     // 144: two calls at once start one simulation, and cancel ends it.
     let sims = CallLog()

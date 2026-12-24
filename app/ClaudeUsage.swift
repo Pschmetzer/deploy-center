@@ -21,8 +21,7 @@ struct ClaudeUsageDay: Decodable, Equatable {
     var line: String {
         let t = ClaudeUsageDay.short(total.tokens)
         guard let usd = total.usd else { return L("Claude today: \(t) tokens", "Claude heute: \(t) Tokens") }
-        let d = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), usd)
-        return L("Claude today: \(t) tokens · about $\(d)", "Claude heute: \(t) Tokens · etwa $\(d)")
+        return L("Claude today: \(t) tokens · about \(uiMoney(usd))", "Claude heute: \(t) Tokens · etwa \(uiMoney(usd))")
     }
 }
 

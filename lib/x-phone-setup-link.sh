@@ -9,7 +9,8 @@
 #   deploycenter://setup?v=1&providers=vercel,github&vercelTeam=team_x1&teamRepo=acme%2Fshop&label=Acme%20web
 #
 # A link is refused whole when a name sounds like a key (token, key, secret, password, auth), a value looks like one
-# (a known key prefix such as ghp_ or vercel_, or 32 and more letters, digits, _ and - in a row), a name is unknown or a
+# (a known key prefix such as ghp_ or vercel_, or, outside org and repo names, 32 and more letters, digits, _ and - in a
+# row), a name is unknown or a
 # value does not fit. Each person still adds their own keys on the phone. For a QR code: qrencode -t ansiutf8 '<link>'.
 # The same rules as ios/App/SetupLink.swift; both are tested against ios/Tests/fixtures/setup-link/cases.json.
 # Sourced by deploys; uses enabled_providers, team_repo_named, die, die_usage, json.
@@ -21,11 +22,14 @@ SETUP_LINK_PROVIDERS="vercel render github"
 # a key-like name or value, an unknown name, then version, providers, vercelTeam, githubOrg, teamRepo, label.
 SETUP_LINK_JQ='
   def keyname: ascii_downcase | test("token|key|secret|password|passwd|auth");
-  def keyvalue: test("^(vercel_|rnd_|ghp_|gho_|ghu_|ghs_|ghr_|github_pat_|sk-|xox[abpr]-)") or test("[A-Za-z0-9_-]{32,}");
+  def keyprefix: test("^(vercel_|rnd_|ghp_|gho_|ghu_|ghs_|ghr_|github_pat_|sk-|xox[abpr]-)");
+  def keyvalue: keyprefix or test("[A-Za-z0-9_-]{32,}");
+  # Organization and repository names may be long: there only a known prefix counts (their form is checked below).
+  def lookslikekey: if .[0] == "githubOrg" or .[0] == "teamRepo" then (.[1] | split("/") | any(keyprefix)) else (.[1] | keyvalue) end;
   def known: IN("v","providers","vercelTeam","githubOrg","teamRepo","label");
   def all($n): [.[] | select(.[0] == $n) | .[1]];
   . as $p
-  | ([$p[] | select(.[0] | keyname) | "key"] + [$p[] | select(.[1] | keyvalue) | "key"]
+  | ([$p[] | select(.[0] | keyname) | "key"] + [$p[] | select(lookslikekey) | "key"]
      + [$p[] | select(.[0] | known | not) | "unknown:" + .[0]]) as $early
   | if $early != [] then {ok:false, code:$early[0]}
     else

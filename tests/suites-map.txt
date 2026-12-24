@@ -305,6 +305,9 @@ ios/Tests/run.sh lib/*
 ios/Tests/run.sh deploys
 ios/test.sh ios/*
 ios/test.sh shared/*
+tests/ios-mutants.sh shared/DeployRule.swift
+tests/ios-mutants.sh ios/App/Policy.swift
+tests/ios-mutants.sh ios/Tests/*
 integrations/tests/run.sh integrations/*
 integrations/tests/run.sh deploys
 integrations/tests/run.sh lib/*

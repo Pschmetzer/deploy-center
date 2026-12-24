@@ -22,6 +22,12 @@ Deploy Center (this Mac, every 10 minutes)
 - **Retries**: a 429 is tried again on the next run (10 minutes later). When no connection came up at all (nothing was sent), it is also tried again while the slot is in its window, and does not count toward the caps. Any other error is recorded and that slot is not tried again, since a session may have started. An hour that passed while the Mac slept is not made up for. A send that was cut off is listed as unclear: look at claude.ai/code before you send it again.
 - **Journal**: every send is a line in the journal (platform `claude`, the repo as name), with the link to the Cloud session.
 
+## The Daily Tasks window
+
+The app's **Daily Tasks** window shows the daily tasks as a grid, repo by block, with presets (a named set of blocks, a
+time, days and a model). Open it with "Daily Tasks …" in the menu or search for it in the command palette (⌘K). A tick
+saves at once. "Send now" starts Claude routine runs for real; "Send by themselves every day" turns the schedule on.
+
 ## Several Claude accounts
 
 A routine belongs to one Claude account. With several accounts, each one gets its own routine and token. A task goes to the routine of the account **signed in now** (the account of `~/.claude.json`; only its id is read). Sign in to another account, and the next tasks go there. A task can also name a fixed account (`"account": "<id>"` in `tasks.json`, or `--account`).

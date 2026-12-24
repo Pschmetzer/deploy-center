@@ -39,6 +39,13 @@ enum OwnCommits {
         guard !m.isEmpty else { return (0, authors.count) }
         return (authors.filter { $0.lowercased() == m }.count, authors.count)
     }
+    /// The line in the deploy question: "You wrote 3 of the 4 commits."; nil when none is the person's.
+    static func note(authors: [String], me: String) -> String? {
+        let s = share(authors: authors, me: me)
+        guard s.own > 0 else { return nil }
+        return s.total == 1 ? L("You wrote this commit.", "Diesen Commit hast du geschrieben.")
+                            : L("You wrote \(s.own) of the \(s.total) commits.", "Du hast \(s.own) der \(s.total) Commits geschrieben.")
+    }
     /// The line before a production deploy of one's own commits without a second person's approval (K868); nil otherwise.
     static func hint(authors: [String], me: String, approvedByOther: Bool) -> String? {
         let s = share(authors: authors, me: me)

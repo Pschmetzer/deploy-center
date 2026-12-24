@@ -139,6 +139,11 @@ def main():
                         bad.append(f"{where}: a file written without isExcludedFromBackup")
             if ("vercel-status.com" in text or "status.render.com" in text) and re.search(r"URLSession|\.data\(from:|HTTP\(base:", text):
                 bad.append(f"{rel}: names a status page and makes a request; status pages are only opened")
+    # A text a person sees names a project by shownName, so "Hide names" holds there too (IDEEN-74 J).
+    for f in sorted((root / "ios/App").glob("*.swift")):
+        for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            if re.search(r"\bL\(\".*\\\(p\.name\)", line) or re.match(r"\s*\"[^\"]*\\\(p\.name\)[^\"]*\"\)", line):
+                bad.append(f"ios/App/{f.name}:{i}: a text shows p.name; use p.shownName")
     # The widgets read only the snapshot, and never one over its size limit (IDEEN-74 I713); the API answers have theirs (I704).
     snap = (root / "shared/DeploySnapshot.swift").read_text(encoding="utf-8")
     if not re.search(r"static let maxBytes\s*=", snap) or "size > maxBytes" not in snap:

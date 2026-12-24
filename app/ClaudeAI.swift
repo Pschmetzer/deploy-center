@@ -288,9 +288,11 @@ struct ClaudeAISettings: View {
     }
 
     private func reload() async {
-        let had = status?.key
+        let had = status?.key, model = status?.model
         status = await ClaudeAI.status()
         unread = status == nil
+        // A kept answer came from the model before.
+        if status?.model != model { ClaudeAI.forgetAnswers() }
         if status?.key != had { ClaudeAI.forgetAnswers(); ClaudeAI.forgetKeyCheck(); NotificationCenter.default.post(name: ClaudeAI.keyChanged, object: nil) }
     }
 
@@ -299,6 +301,8 @@ struct ClaudeAISettings: View {
         do {
             _ = try await Tool.run(["ai", "set-key"], stdin: key.trimmingCharacters(in: .whitespacesAndNewlines), timeout: 20)
             key = ""; message = L("Key saved in the keychain.", "Schlüssel im Schlüsselbund gespeichert."); failed = false
+            // Another key in place of one: "a key is there" does not change, the kept answers go all the same.
+            ClaudeAI.forgetAnswers()
             await PhoneLinkModel.shared.pushIfOn()
         } catch { message = LogTools.maskSecrets(error.localizedDescription); failed = true }
         await reload()
@@ -324,9 +328,10 @@ struct ClaudeAISettings: View {
 struct MarkdownText: View {
     let text: String
 
-    private struct Block: Identifiable { let id: Int; let code: Bool; let text: String }
+    struct Block: Identifiable, Equatable { let id: Int; let code: Bool; let text: String }
 
-    private var blocks: [Block] {
+    /// Code fences (also one never closed) and the text between them. Pure.
+    nonisolated static func blocks(_ text: String) -> [Block] {
         var out: [Block] = [], buf: [String] = [], inCode = false
         func flush() {
             let t = buf.joined(separator: "\n")
@@ -341,27 +346,28 @@ struct MarkdownText: View {
         return out
     }
 
-    private func inline(_ s: String) -> AttributedString {
-        // Headings and bullets read as plain lines; the rest is Markdown inside a line.
-        let lines = s.components(separatedBy: "\n").map { l -> String in
-            var t = l
-            while t.hasPrefix("#") { t.removeFirst() }
-            if t.hasPrefix("- ") || t.hasPrefix("* ") { t = "• " + t.dropFirst(2) }
-            return t == l ? l : t.trimmingCharacters(in: .whitespaces)
+    /// A "## Title" line reads bold, a list dash as a bullet; "#12 is fixed" is no heading and stays. Pure.
+    nonisolated static func lines(_ s: String) -> String {
+        s.components(separatedBy: "\n").map { l -> String in
+            let rest = l.drop { $0 == "#" }
+            if rest.count < l.count, rest.hasPrefix(" ") {
+                let title = rest.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "**", with: "")
+                return title.isEmpty ? "" : "**\(title)**"
+            }
+            return l.hasPrefix("- ") || l.hasPrefix("* ") ? "• " + l.dropFirst(2) : l
         }.joined(separator: "\n")
-        return ClaudeAI.rendered(lines)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(blocks) { b in
+            ForEach(Self.blocks(text)) { b in
                 if b.code {
                     Text(b.text).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
                         .accessibilityLabel(L("Code: ", "Code: ") + b.text)
                         .padding(8).frame(maxWidth: .infinity, alignment: .leading)
                         .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.1)))
                 } else {
-                    Text(inline(b.text)).textSelection(.enabled)
+                    Text(ClaudeAI.rendered(Self.lines(b.text))).textSelection(.enabled)
                         .accessibilityAddTraits(b.text.hasPrefix("#") ? .isHeader : [])
                 }
             }
@@ -443,6 +449,8 @@ struct ClaudeAnswerSheet: View {
     @State private var answer: ClaudeAnswer?
     @State private var error: String?
     @State private var attempt = 0
+    /// Set by "Ask again" / "Try again" for the one request that click starts.
+    @State private var fresh = false
     /// The text field for your own question; sent with Return or "Ask".
     @State private var draft = ""
     /// Hands this failed build to Autofix (`Store.fixWithClaude`); nil when Autofix cannot take it.
@@ -476,6 +484,11 @@ struct ClaudeAnswerSheet: View {
                     .accessibilityLabel(L("Language", "Sprache"))
                 }
             }
+            if case .notes = ask {
+                Text(L("Each language is a question of its own and costs tokens; an answer is kept for 30 minutes.",
+                       "Jede Sprache ist eine eigene Frage und kostet Tokens; eine Antwort bleibt 30 Minuten erhalten."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Group {
                 if awaitingQuestion {
                     Text(L("Ask anything about this project, for example: Why was the build slower yesterday? Claude gets the same masked facts, commits and build log as for the fixed questions.",
@@ -492,7 +505,7 @@ struct ClaudeAnswerSheet: View {
                 } else if let error {
                     VStack(alignment: .leading, spacing: 8) {
                         ErrorText(Demo.scrub(error, items: [item]))
-                        Button(L("Try again", "Nochmal versuchen")) { attempt += 1 }
+                        Button(L("Try again", "Nochmal versuchen")) { fresh = true; attempt += 1 }
                     }
                 } else {
                     VStack(spacing: 8) {
@@ -525,7 +538,7 @@ struct ClaudeAnswerSheet: View {
             HStack {
                 if let answer {
                     CopyButton(title: L("Copy", "Kopieren")) { answer.text }
-                    Button(L("Ask again", "Neu fragen")) { attempt += 1 }
+                    Button(L("Ask again", "Neu fragen")) { fresh = true; attempt += 1 }
                         .help(L("Asks Claude anew and costs tokens; without it the kept answer is shown", "Fragt Claude neu und kostet Tokens; sonst bleibt die gemerkte Antwort"))
                     if case .notes = ask {
                         ShareLink(item: answer.text) { Label(L("Share", "Teilen"), systemImage: "square.and.arrow.up") }
@@ -546,10 +559,12 @@ struct ClaudeAnswerSheet: View {
             answer = nil; error = nil
             if awaitingQuestion { return }
             // The same question about the same build is answered from the cache (no tokens);
-            // "Ask again" / "Try again" asks anew and keeps the new answer.
+            // "Ask again" / "Try again" asks anew and keeps the new answer; a later language change reads the kept ones.
+            let anew = fresh
+            fresh = false
             do {
                 if let version = ClaudeAI.cacheVersion(ask, item: item) {
-                    answer = try await ClaudeAI.ask(ask, project: item.id, version: version, fresh: attempt > 0)
+                    answer = try await ClaudeAI.ask(ask, project: item.id, version: version, fresh: anew)
                 } else {
                     answer = try await ClaudeAI.ask(ask, project: item.id)
                 }

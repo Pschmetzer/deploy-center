@@ -141,7 +141,7 @@ enum DesktopSessionsText {
 
     /// The sessions the "End" question names, at most 12, each with its folder and account; the rest is counted.
     static func closeList(_ list: [DesktopSessionsSnapshot.Candidate]) -> String {
-        var lines = list.map { c -> String in
+        var lines = list.prefix(12).map { c -> String in
             let folder = c.title.isEmpty || c.folder.isEmpty ? "" : " – " + Demo.mask((c.folder as NSString).lastPathComponent)
             return "• " + Demo.mask(c.title.isEmpty ? c.folder : c.title) + folder + " (" + Demo.mask(c.account) + ")"
         }

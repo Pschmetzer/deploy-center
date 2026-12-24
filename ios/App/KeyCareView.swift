@@ -38,7 +38,11 @@ struct KeyCareView: View {
             handInSection
         }
         .navigationTitle(L("Key care", "Schlüsselpflege"))
-        .onAppear { rotation = Self.loadRotation(rotating) }
+        // A rotation left open for another host is the one to see.
+        .onAppear {
+            if Self.loadRotation(rotating) == nil, let k = keys.first(where: { Self.loadRotation($0) != nil }) { rotating = k }
+            rotation = Self.loadRotation(rotating)
+        }
         .onChange(of: rotating) { _, k in rotation = Self.loadRotation(k) }
         .confirmationDialog(L("Delete this key and revoke it?", "Diesen Schlüssel löschen und widerrufen?"),
                             isPresented: Binding(get: { suspect != nil }, set: { if !$0 { suspect = nil } }),

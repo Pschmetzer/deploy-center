@@ -105,7 +105,12 @@ struct Render: Sendable {
         // the last ten minutes stands in, so one bad call does not blank a row that was fine (IDEEN-12 C16).
         let deps: [JSON]
         do {
-            deps = ((try await http.get("/services/\(id)/deploys?limit=10")) as? [JSON] ?? []).compactMap { $0["deploy"] as? JSON }
+            var read = ((try await http.get("/services/\(id)/deploys?limit=10")) as? [JSON] ?? []).compactMap { $0["deploy"] as? JSON }
+            // Ten failed or canceled tries in a row push the live deploy off the page: one longer read (as the CLI's 50).
+            if read.count == 10, !read.contains(where: { $0.str("status") == "live" }) {
+                read = ((try await http.get("/services/\(id)/deploys?limit=50")) as? [JSON] ?? []).compactMap { $0["deploy"] as? JSON }
+            }
+            deps = read
             RenderDeps.shared.set(id, deps)
         } catch {
             // The last good deploys keep the row useful, but the failed read is still said (the row is not "freshly read").
@@ -153,8 +158,8 @@ struct Render: Sendable {
     func rollbackTarget(_ p: PhoneProject) async throws -> RollbackTarget? {
         let deps = ((try await http.get("/services/\(p.id)/deploys?limit=100")) as? [JSON] ?? []).compactMap { $0["deploy"] as? JSON }
         guard let i = deps.firstIndex(where: { $0.str("status") == "live" }) else {
-            throw APIError(status: 0, message: L("No live deploy of \(p.name) among the last \(deps.count). Roll back in the Render dashboard.",
-                                                 "Kein Live-Deploy von \(p.name) unter den letzten \(deps.count). Bitte im Render-Dashboard zurückrollen."))
+            throw APIError(status: 0, message: L("No live deploy of \(p.shownName) among the last \(deps.count). Roll back in the Render dashboard.",
+                                                 "Kein Live-Deploy von \(p.shownName) unter den letzten \(deps.count). Bitte im Render-Dashboard zurückrollen."))
         }
         let cur = deps[i].str("commit.id")
         // Behind the oldest deploy of the live commit, as the CLI does: after a rollback the newer, broken one is no
@@ -179,7 +184,7 @@ struct Render: Sendable {
     func buildLog(_ p: PhoneProject, _ d: DeployRecord) async throws -> [String] {
         var owner = p.owner
         if owner == nil { owner = (try await http.get("/services/\(p.id)") as? JSON)?.str("ownerId") }
-        guard let owner else { throw APIError(status: 0, message: L("Render did not name the workspace of \(p.name).", "Render hat den Workspace von \(p.name) nicht genannt.")) }
+        guard let owner else { throw APIError(status: 0, message: L("Render did not name the workspace of \(p.shownName).", "Render hat den Workspace von \(p.shownName) nicht genannt.")) }
         func q(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? s }
         let base = "/logs?ownerId=\(q(owner))&resource=\(q(p.id))&type=build&limit=200&direction=backward"
         let iso = ISO8601DateFormatter()

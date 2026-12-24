@@ -198,6 +198,7 @@ extension VideoProject {
     /// The sound of a clip at that level, as a file of its own that starts with the clip; nil to take the clip's own.
     func levelledSound(_ file: URL, _ range: CMTimeRange) async -> URL? {
         guard let target = voiceLevel else { return nil }
+        Self.removeOldFiles()
         let day = (try? FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
         let key = "\(file.path)|\(day)|\(range.start.seconds)|\(range.duration.seconds)|\(target)"
         if let u = Self.levelled[key], FileManager.default.fileExists(atPath: u.path) { return u }

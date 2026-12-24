@@ -322,7 +322,7 @@ struct AgentsView: View {
                         }
                     }
                 }
-                Section(L("Running sessions", "Laufende Sessions")) {
+                Section(L("Running sessions", "Laufende Sitzungen")) {
                     // Not the ended ones; the last good answer, so one failed read does not close the open chat.
                     ForEach(control.lastLive) { s in
                         VStack(alignment: .leading, spacing: 2) {
@@ -338,7 +338,7 @@ struct AgentsView: View {
             case .thread(let id)?: AgentThreadView(id: id).id(id)
             case .session(let id)?:
                 if let s = control.lastLive.first(where: { $0.session == id }) { SessionChatView(s: s).id(id) }
-                else { Text(L("The session has ended.", "Die Session ist beendet.")).foregroundStyle(.secondary) }
+                else { Text(L("The session has ended.", "Die Sitzung ist beendet.")).foregroundStyle(.secondary) }
             default: NewAgentTaskView { pick = .thread($0) }
             }
         }

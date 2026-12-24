@@ -83,7 +83,7 @@ struct OutagesView: View {
                         HStack(spacing: 6) {
                             Image(systemName: "xmark.octagon.fill").foregroundStyle(.red).font(.caption).widgetAccentable().accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 0) {
-                                Text(p.name).font(.caption.weight(.semibold)).lineLimit(1).privacySensitive()
+                                Text(p.name).font(.caption.weight(.semibold)).lineLimit(1).privacySensitive().nightPrivate()
                                 if let since = p.since {
                                     Text("\(w("since", "seit")) \(since, style: .relative)").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                                 } else {
@@ -136,7 +136,7 @@ struct ProblemsAccessoryView: View {
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 1) {
                 Label(spoken, systemImage: icon).font(.headline).widgetAccentable()
-                if let p = snap.projects.first(where: { $0.status == .failed }) { Text(p.name).font(.caption).lineLimit(1).privacySensitive() }
+                if snap.widgetPolicy?.redacted != true, let p = snap.projects.first(where: { $0.status == .failed }) { Text(p.name).font(.caption).lineLimit(1).privacySensitive() }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore).accessibilityLabel(spoken)
@@ -173,7 +173,7 @@ struct ProblemsWidgetView: View {
         .environment(\.words, Words(entry.snap))
         .containerBackground(.fill.tertiary, for: .widget)
         // A small widget has no Link: the one tap opens the first project that needs a look (the app otherwise).
-        .widgetURL(family == .systemSmall ? entry.snap?.projects.first(where: { $0.status != .waiting }).map(link)
+        .widgetURL(family == .systemSmall ? entry.snap.flatMap { ProblemsView.bad($0).first }.map(link)
                    ?? URL(string: "deploycenter://") : URL(string: "deploycenter://"))
     }
 }
@@ -183,8 +183,12 @@ struct ProblemsView: View {
     let date: Date
     let rows: Int
     @Environment(\.words) private var w
+    /// Failed ones first, then the running builds: two builds must not push the error out of a small widget.
+    static func bad(_ snap: DeploySnapshot) -> [DeploySnapshot.Project] {
+        snap.projects.filter { $0.status == .failed } + snap.projects.filter { $0.status != .failed && $0.status != .waiting }
+    }
     var body: some View {
-        let bad = snap.projects.filter { $0.status != .waiting }
+        let bad = Self.bad(snap)
         VStack(alignment: .leading, spacing: 6) {
             Header(snap: snap, date: date, compact: true)
             if bad.isEmpty && snap.failures(stale: snap.isStale(at: date)) == .unknown {

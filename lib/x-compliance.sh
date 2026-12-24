@@ -164,6 +164,28 @@ compliance_write() {   # compliance_write <file>: stdin into a 0600 file
 
 compliance_sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
 
+# compliance_github <dir> <since YYYY-MM-DD>: the two files that need GitHub, left out without gh or with
+# DEPLOYS_NO_GITHUB: the branch protection of each repo as it is now, and the commits that changed a team file since
+# then. Prints the names written.
+compliance_github() {
+  local d="$1" since="$2" out r p c rows="[]"
+  [ -z "${DEPLOYS_NO_GITHUB:-}" ] && command -v gh >/dev/null 2>&1 || return 0
+  # Exit 1 only says that a branch is unprotected or unreadable: the report is evidence either way.
+  if out="$("$SELF" branch-protection --exit-zero --json 2>/dev/null)" && jq -e '.repos' >/dev/null 2>&1 <<<"$out"; then
+    jq . <<<"$out" | compliance_write "$d/branch-protection.json" && echo branch-protection.json
+  fi
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue
+    for p in deploy-center.json .deploy-center.json; do
+      c="$(gh api "repos/$r/commits?path=$p&since=${since}T00:00:00Z&per_page=100" \
+        --jq '[.[] | {sha: .sha, at: .commit.committer.date, by: (.author.login // .commit.author.name), title: (.commit.message | split("\n")[0])}]' 2>/dev/null)" || c=null
+      # An unreadable repo is named with commits null: not the same as no change.
+      rows="$(jq -c --arg r "$r" --arg p "$p" --argjson c "${c:-null}" 'if $c == [] then . else . + [{repo: $r, path: $p, commits: $c}] end' <<<"$rows")"
+    done
+  done < <(team_repo_list)
+  jq . <<<"$rows" | { if declare -F af_mask >/dev/null; then af_mask; else cat; fi; } | compliance_write "$d/team-file-changes.json" && echo team-file-changes.json
+}
+
 compliance_evidence() {
   local dir="" days=90 size=10 seed="" since eff tj g f out extra="" tar=""
   while [ "$#" -gt 0 ]; do
@@ -202,6 +224,7 @@ compliance_evidence() {
       split("\n")[] | fromjson? | select(type == "object") | select((ts // 0) >= $since)' < <(audit_all journal) \
     | compliance_sample_from "$seed" "$size" "$tj" "$g" | compliance_write "$dir/sample.csv"
   ! declare -F change_evidence >/dev/null || extra="$(change_evidence "$dir" "$days")"
+  extra="$extra $(compliance_github "$dir" "$since")"
   {
     echo "Deploy Center evidence, written $(date -u +%Y-%m-%dT%H:%M:%SZ) for the $days day(s) since $since."
     echo "A help for an audit, not a certification. Nothing here holds a key; reasons and details are masked."
@@ -227,12 +250,66 @@ compliance_evidence() {
   fi
 }
 
+# The points of each profile: docs/policy-profiles.json, which the iPhone app reads the same way (PolicyCheck). Kept here
+# too because the installed CLI carries no docs/; tests/policy-rules-tests.sh compares both.
+COMPLIANCE_PROFILES='{"small":[{"id":"window"},{"id":"rollbackAllowed"}],
+"agency":[{"id":"approvals","atLeast":1},{"id":"approvalsValidHours","atMost":72},{"id":"window"},{"id":"bulkMax","atMost":10}],
+"regulated":[{"id":"approvals","atLeast":1},{"id":"approvalsValidHours","atMost":24},{"id":"blockOnChangesRequested"},{"id":"dismissStale"},{"id":"requireTicket"},{"id":"window"},{"id":"freeze"},{"id":"iphoneHours"},{"id":"bulkApprovals","atLeast":2}]}'
+
+# compliance_profile <name> [--file f] [--json] [--exit-zero]: which points of a profile each project of a team file
+# misses. Reads one file, offline. Profiles are recommendations, not a certification.
+compliance_profile() {
+  local name="${1:-}" file="deploy-center.json" js="${json:-0}" zero="" out
+  [ "$#" = 0 ] || shift
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --file) file="${2:-}"; shift ;;
+      --json) js=1 ;;
+      --exit-zero) zero=1 ;;
+      *) die_usage "Usage: deploys compliance check --profile small|agency|regulated [--file deploy-center.json] [--json] [--exit-zero]" ;;
+    esac
+    shift
+  done
+  case "$name" in small|agency|regulated) ;; *) die_usage "--profile is small, agency or regulated" ;; esac
+  [ -f "$file" ] || die "No file $file (--file <deploy-center.json>)"
+  . "$LIB_DIR/x-policy.sh"
+  out="$(jq -c --arg name "$name" --argjson profiles "$COMPLIANCE_PROFILES" "$POLICY_FILE_JQ"'
+    def within($v; $pt): ($v | type) == "number" and $v >= ($pt.atLeast // $v) and $v <= ($pt.atMost // $v);
+    def filled: if type == "array" then length > 0 else . != null end;
+    . as $c | (names | if . == [] then [""] else . end) as $all
+    | {profile:$name, total:($profiles[$name] | length), projects:[$all[] as $n
+      | ($c | rules($n)) as $r | select($r.ignored != true)
+      | ($c.projects[$n] // {}) as $p
+      | (if ($p | has("dismissStale")) then $p.dismissStale else $c.dismissStale end) as $stale
+      | {project:(if $n == "" then "(defaults)" else $n end), missing:[$profiles[$name][] as $pt | select(($pt.id as $id
+          | if $id == "approvals" then within($r.approvals; $pt)
+            elif $id == "approvalsValidHours" then within($r.approvalsValidHours; $pt)
+            elif $id == "blockOnChangesRequested" then $r.blockOnChangesRequested
+            elif $id == "dismissStale" then $stale == true
+            elif $id == "requireTicket" then $r.requireTicket
+            elif $id == "window" then ($r.window | filled)
+            elif $id == "freeze" then ($r.freeze | filled)
+            elif $id == "iphoneHours" then ($r.iphone.allowDeploy == false) or ($r.iphone.hours | filled)
+            elif $id == "bulkMax" then within($r.bulkPolicy.max; $pt)
+            elif $id == "bulkApprovals" then within($r.bulkPolicy.approvals; $pt)
+            elif $id == "rollbackAllowed" then $r.rollbackPolicy.allow != false and $r.iphone.allowRollback != false
+            else false end) | not) | $pt]}]}' "$file")" || die "$file is not a JSON object"
+  if [ "$js" = 1 ]; then printf '%s\n' "$out"; else
+    jq -r '.total as $t | .projects[] | "\(.project): meets \($t - (.missing | length)) of \($t) points"
+      + (if .missing == [] then "" else "; missing: " + ([.missing[] | .id + (if .atLeast then " at least \(.atLeast)" elif .atMost then " at most \(.atMost)" else "" end)] | join(", ")) end)' <<<"$out"
+    echo "Profiles are recommendations, not a certification (docs/POLICY.md)."
+  fi
+  [ -n "$zero" ] || jq -e '[.projects[].missing[]] == []' <<<"$out" >/dev/null || return 1
+}
+
 x_compliance_main() {
   local sub="${1:-check}"
+  [ "$sub" != check ] || [ "${2:-}" != --profile ] || { shift 2; compliance_profile "$@"; return; }
   case "$sub" in
     check) [ "$#" = 0 ] || shift; compliance_check "$@" ;;
     evidence) shift; compliance_evidence "$@" ;;
+    --profile) shift; compliance_profile "$@" ;;
     -*) compliance_check "$@" ;;
-    *) die_usage "Usage: deploys compliance [check] [--days 90] [--json] [--exit-zero] | evidence --dir <new folder> [--days 90] [--sample 10] [--seed <n>] [--tar]" ;;
+    *) die_usage "Usage: deploys compliance [check] [--days 90] [--json] [--exit-zero] | check --profile small|agency|regulated [--file f] | evidence --dir <new folder> [--days 90] [--sample 10] [--seed <n>] [--tar]" ;;
   esac
 }

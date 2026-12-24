@@ -121,6 +121,8 @@ struct CodexScanSettings: View {
     @State private var open: CodexOpenCount?
     @State private var busy = false
     @State private var scanning = false
+    /// A scan that runs now, also one this view did not start (it was rebuilt, or the schedule or a terminal started it).
+    @State private var other: CodexFixAllStatus.Scan?
     @State private var message: String?
 
     var body: some View {
@@ -130,7 +132,7 @@ struct CodexScanSettings: View {
                 // The path, not the name: two owners can have a repo of the same name.
                 ForEach(repos, id: \.self) { Text(Demo.mask($0.name ?? "?")).tag($0.path ?? $0.name ?? "") }
             }
-            .disabled(scanning)
+            .disabled(scanning || other != nil)
             scanRow
             Toggle(L("Every morning at 06:00: scan the new commits", "Jeden Morgen um 06:00: die neuen Commits prüfen"),
                    isOn: Binding(get: { on }, set: { v in Task { await schedule(v) } }))
@@ -144,7 +146,17 @@ struct CodexScanSettings: View {
         } header: {
             Text(L("Codex bug scan", "Codex-Bugsuche"))
         }
-        .task { await reload() }
+        .task {
+            await reload()
+            // Follows the running scan while the view is open; the result appears when it ends.
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 10_000_000_000)
+                let now = (try? await Tool.json(["codex", "fix-all", "status", "--json"], as: CodexFixAllStatus.self, timeout: 30))?.scan
+                let ended = other != nil && now == nil
+                other = now
+                if ended { await reload() }
+            }
+        }
     }
 
     private var hint: String {
@@ -158,11 +170,16 @@ struct CodexScanSettings: View {
     private var scanRow: some View {
         HStack {
             Button(L("Check with Codex now", "Jetzt mit Codex prüfen")) { Task { await scanNow() } }
-                .disabled(busy || scanning || !installed)
-            if scanning {
+                .disabled(busy || scanning || other != nil || !installed)
+            if scanning || other != nil {
                 ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
-                Text(L("Codex is reading … a few minutes per repo.", "Codex liest … ein paar Minuten je Repo."))
-                    .font(.caption).foregroundStyle(.secondary)
+                if let done = other?.done, let total = other?.total, total > 0 {
+                    Text(L("Codex is reading repo \(min(done + 1, total)) of \(total) …", "Codex liest Repo \(min(done + 1, total)) von \(total) …"))
+                        .font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Text(L("Codex is reading … a few minutes per repo.", "Codex liest … ein paar Minuten je Repo."))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
         }
     }
@@ -195,6 +212,7 @@ struct CodexScanSettings: View {
            let l = try? JSONDecoder().decode(RepoList.self, from: d) {
             repos = (l.repos ?? []).filter { $0.name != nil }.sorted { ($0.name ?? "").localizedCaseInsensitiveCompare($1.name ?? "") == .orderedAscending }
         }
+        other = (try? await Tool.json(["codex", "fix-all", "status", "--json"], as: CodexFixAllStatus.self, timeout: 30))?.scan
         open = try? await Tool.json(["codex", "open", "--json"], as: CodexOpenCount.self, timeout: 30)
         if let d = try? await Tool.run(["codex", "last", "--json"], timeout: 30) {
             result = try? JSONDecoder().decode(CodexScanResult.self, from: d)

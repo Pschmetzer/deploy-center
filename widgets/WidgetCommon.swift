@@ -115,6 +115,24 @@ extension DeploySnapshot {
 }
 
 /// "Deploy Center", "Demo", and the time of the snapshot (orange once it is old).
+/// StandBy at night (a phone on a team-room desk) draws small widgets vibrant and without their background: project
+/// names are hidden then, the numbers stay.
+struct NightPrivate: ViewModifier {
+    @Environment(\.widgetRenderingMode) private var mode
+    @Environment(\.showsWidgetContainerBackground) private var background
+    @Environment(\.widgetFamily) private var family
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if family == .systemSmall && mode == .vibrant && !background { content.hidden() } else { content }
+        #else
+        content
+        #endif
+    }
+}
+extension View {
+    func nightPrivate() -> some View { modifier(NightPrivate()) }
+}
+
 struct Header: View {
     let snap: DeploySnapshot
     let date: Date
@@ -125,9 +143,15 @@ struct Header: View {
             Image(systemName: "paperplane.fill").accessibilityLabel(w.appName)
             if !compact { Text(w.appName).lineLimit(1) }
             if snap.demo { Text(w.demoMark).padding(.horizontal, 4).background(.quaternary, in: Capsule()) }
+            if snap.widgetPolicy?.managed == true {
+                Image(systemName: "building.2").foregroundStyle(.tertiary).accessibilityLabel(w("Managed by your company", "Vom Unternehmen verwaltet"))
+            }
             Spacer(minLength: 2)
-            // The time of the data, only on iOS (see isStale): with the day when it is not today.
-            #if os(iOS)
+            // The time of the data, only on iOS (see isStale): with the day when it is not today. The Mac's time
+            // is only the last change, so there just the mark once the app stopped confirming the numbers.
+            #if os(macOS)
+            if snap.isStale(at: date) { Text(w("out of date", "veraltet")).warnText(true).lineLimit(1) }
+            #else
             let when = Calendar.current.isDate(snap.at, inSameDayAs: date) ? snap.at.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(w.locale))
                                                                            : snap.at.formatted(Date.FormatStyle().day().month().hour().minute().locale(w.locale))
             Text(snap.isStale(at: date) ? w("old: ", "alt: ") + when : when)

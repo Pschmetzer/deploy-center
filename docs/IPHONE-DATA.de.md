@@ -37,6 +37,7 @@ nur nach einem Tipp und Face ID (oder dem Gerätecode); `ios/Tests/check-securit
 | Methode | Host | Pfad | Was | Fragt vorher |
 |---|---|---|---|---|
 | `GET` | api.vercel.com | `/v2/user` | wem der Schlüssel gehört | - |
+| `GET` | api.vercel.com | `/v2/teams` | deine Rolle im gewählten Team und sein Tarif, wenn du den Schlüssel testest | - |
 | `GET` | api.vercel.com | `/v2/teams/{}` | der Name des Teams | - |
 | `GET` | api.vercel.com | `/v10/projects` | die Projekte | - |
 | `GET` | api.vercel.com | `/v9/projects/{}` | das Live-Deployment der Produktion | - |
@@ -78,6 +79,21 @@ nur nach einem Tipp und Face ID (oder dem Gerätecode); `ios/Tests/check-securit
 | `GET` | api.github.com | `/repos/{}/issues/{}/events` | wer ein deploy-approved-by:-Label gesetzt hat | - |
 | `GET` | api.github.com | `/repos/{}/collaborators/{}/permission` | ob jemand, der freigibt, pushen darf (nur dann zählt es) | - |
 | `GET` | api.github.com | `/orgs/{}/members/{}` | ob die Person eines Labels Mitglied ist (nur mit membersOnly) | - |
+| `GET` | api.github.com | `/orgs/{}` | 2FA-Pflicht und Basisrechte, unter „Org-Hygiene“ | - |
+| `GET` | api.github.com | `/orgs/{}/members` | Zahl der Mitglieder, Inhaber und Mitglieder ohne 2FA; wer der wartenden Autoren Mitglied ist | - |
+| `GET` | api.github.com | `/orgs/{}/outside_collaborators` | Zahl der externen Mitarbeiter | - |
+| `GET` | api.github.com | `/orgs/{}/installations` | Zahl der installierten GitHub-Apps und derer mit allen Repositories | - |
+| `GET` | api.github.com | `/repos/{}/branches/{}` | ob der Produktionszweig geschützt ist, unter „Repository-Schutz“ | - |
+| `GET` | api.github.com | `/repos/{}/branches/{}/protection` | die klassischen Schutzregeln | - |
+| `GET` | api.github.com | `/repos/{}/rules/branches/{}` | die geltenden Rulesets | - |
+| `GET` | api.github.com | `/repos/{}/keys` | Zahl der Deploy-Schlüssel, Alter und Schreibrecht | - |
+| `GET` | api.github.com | `/repos/{}/hooks` | die Hostnamen der Webhooks (Adressen werden nicht behalten) | - |
+| `GET` | api.vercel.com | `/v5/user/tokens/current` | ob der Schlüssel einem Team oder dem Konto gehört und wann er endet (Schlüssel-Test) | - |
+| `GET` | api.vercel.com | `/v3/events` | die neuesten Konto- oder Team-Ereignisse, mit maskierten Geheimnissen | - |
+| `GET` | api.vercel.com | `/v3/teams/{}/members` | Mitglieder des Teams, je Rolle gezählt (keine Namen) | - |
+
+Die Org- und Repository-Abfragen brauchen mehr, als der empfohlene Nur-Lese-Schlüssel haben mag; dann steht dort
+„mit diesem Schlüssel nicht lesbar“. Nach einem weiteren Schlüssel wird nie gefragt.
 
 Die vollständige Antwort auf „was kann die App bei den Hostern ändern“: einen Deploy starten, abbrechen und zurückrollen, einen
 Render-Dienst pausieren, fortsetzen und neu starten, und Renders Auto-Deploy schalten. Sie kann keine Projekte anlegen
@@ -109,7 +125,8 @@ Wie die App mit ihnen spricht:
 | Stand für die Widgets | `snapshot.json` (App Group) | bis zur ersten Entsperrung, nicht im Backup | bei jedem Abruf ersetzt |
 | Zahl der Pull Requests, die auf deine Freigabe warten, und wann sie gelesen wurde (keine Namen) | `approvals.json` (App Group) | bis zur ersten Entsperrung | beim nächsten Lesen ersetzt; ohne GitHub-Token; „Alle Schlüssel entfernen“ |
 | Freigabe-Liste: der Filter „nur meine“ und die gewählten Kunden | `approvalsOnlyMine`, `approvalsMyClients` | App-Einstellungen | durch dich; „Alle Schlüssel entfernen“ |
-| Deploy-Verlauf (Metadaten wie wer den Deploy gestartet hat, kein Log-Text), bis zu 40 Projekte | `historyCache.v1` | App-Einstellungen | ältestes fällt weg; nach 30 Tagen (7/30/90 in den Einstellungen, MDM retentionDays); „Alle Schlüssel entfernen“ |
+| Der Deploy-Bericht, den du teilst | `deploy-report.pdf` | temporärer Ordner, nicht in Backups | der nächste Bericht ersetzt ihn; iOS leert den Ordner |
+| Deploy-Verlauf (Metadaten wie wer den Deploy gestartet hat, kein Log-Text), bis zu 300 Projekte | `historyCache.v1` | App-Einstellungen | ältestes fällt weg; nach 30 Tagen (7/30/90 in den Einstellungen, MDM retentionDays); „Alle Schlüssel entfernen“ |
 | Namen der Umgebungsvariablen je Projekt (nie ein Wert), für offline | `envNameCache.v1` | App-Einstellungen | ersetzt beim nächsten Lesen; „Alle Schlüssel entfernen“ |
 | Profilpunkte je Projekt und Monat (nur Zahlen), höchstens 24 Monate | `profileHistory` | App-Einstellungen | älteste Monate fallen weg; „Alle Schlüssel entfernen“ |
 | Mitteilungsverlauf, höchstens 100 Einträge | `noteInbox` | App-Einstellungen | nach 30 Tagen; „Alle Schlüssel entfernen“ |
@@ -121,14 +138,14 @@ Wie die App mit ihnen spricht:
 | Wandanzeige: Bildschirm bleibt an, und ob das Angebot beantwortet ist | `wallMode`, `wallModeOffered` | App-Einstellungen | bis geändert |
 | Audit-Log dieses iPhones (was hier getan wurde, Vorfälle), mit Hash-Kette, maskiert | `audit-YYYY-MM.jsonl` (ältere Versionen: `audit.jsonl`); kurz `audit.probe`, nur Leerzeichen, um zu sehen, ob sich das Log schreiben lässt | Application Support, nicht im Backup | bleibt; bei gewählten 90 oder 365 Tagen (oder per MDM) gehen ältere Monatsdateien |
 | Notizen je Projekt und ihre Daten | `projectNotes`, `projectNotesAt` | App-Einstellungen | durch dich; „Alle Schlüssel entfernen“ |
-| Mac-Fernsteuerung: Ausgang, ausgeführte Befehle, Favoriten | `remoteLog`, `remoteShellHistory`, `remoteFavs` | App-Einstellungen | App löschen |
+| Mac-Fernsteuerung: Ausgang, ausgeführte Befehle, Favoriten | `remoteLog`, `remoteShellHistory`, `remoteFavs` | App-Einstellungen | „Verlauf löschen“, „Leeren“ bei den Daten der App, „Alle Schlüssel entfernen“ (Favoriten: App löschen) |
 | Verfolgte Builds | `followedRuns` | App-Einstellungen | wenn der Build endet |
 | Letzte Suchen | `recentSearches` | App-Einstellungen | durch dich |
-| Sperre und Datenschutz | `lockGraceMinutes`, `lockOnOpen`, `biometricsOnly`, `strictKeys`, `typeToConfirm`, `maskNames`, `noSpotlight`, `maskIPs`, `historyRetentionDays`, `hideAuthors`, `alwaysCover`, `roleLocal`, `undoSeconds`, `idleLockMinutes`, `biometryStateHash`, `auditLogCommitTitles`, `auditRetentionDays`, `screenshotHintAt`, `securityCheckLast` (Ampeln des Sicherheits-Checks beim letzten App-Update) | App-Einstellungen | App löschen |
+| Sperre und Datenschutz | `lockGraceMinutes`, `lockOnOpen`, `biometricsOnly`, `strictKeys`, `typeToConfirm`, `holdToConfirm`, `lastSeenRole` (um einen Rollenwechsel zu melden), `keyStrict.*` (ob ein Schlüssel mit strengem Schutz geschrieben wurde), `keyTestAttempts.*` (abgelehnte Schlüssel-Tests), `keyHealth.expiry.*` und `keyExpiryNoted.*` (wann ein Token endet und was gemeldet wurde), `maskNames`, `noSpotlight`, `maskIPs`, `historyRetentionDays`, `hideAuthors`, `noCommitCache` (Commit-Texte werden nicht auf dem Gerät gespeichert), `alwaysCover`, `roleLocal`, `undoSeconds`, `idleLockMinutes`, `biometryStateHash`, `auditLogCommitTitles`, `auditRetentionDays`, `auditInstallID` (eine Zufalls-Kennung; ihr Hash benennt dieses Gerät in einem Audit-Export), `screenshotHintAt`, `securityCheckLast` (Ampeln des Sicherheits-Checks beim letzten App-Update) | App-Einstellungen | App löschen |
 | Mitteilungen | `notify`, `backgroundWifiOnly`, `notifyFailuresOnly`, `notifyMutedProjects`, `notesMutedUntil`, `quietOn`, `quietFrom`, `quietTo`, `quietWeekend`, `summaryOn`, `summaryTime`, `eveningOn`, `eveningTime`, `focusFailuresOnlySince`, `liveForForeignBuilds`, `badgeFailed`, `badgeApprovals`, `notesAskDeclined`, `enterpriseNotesOff` | App-Einstellungen | App löschen |
 | Was schon gemeldet wurde (damit nichts doppelt kommt) | `failureReminded`, `staleNoted`, `queueNoted`, `feedNoted`, `causeMemo`, `lastChangeAt`, `lastSeenAt`, `healthSeenOutages`, `healthTrend` | App-Einstellungen | überschrieben; „Alle Schlüssel entfernen“ |
-| Listen-Einstellungen | `listSort`, `recentDays`, `linksInApp`, `envSort`, `envGrouping`, `logWrap`, `logLineNumbers`, `logFontStep`, `logJumpToError`, `hintFeedback`, `badgeOff`, `resetTipsOnLaunch`, `groupByRepo`, `onlyChanged`, `collapsedRepos`, `rowDensity`, `pinnedProjects`, `snoozedProjects`, `todayCardDark`, `hapticsOff`, `showTips`, `showHealthCard`, `liveSectionCollapsed`, `autopilotCollapsed`, `insightsTipHidden`, `pullsHideBots`, `pullsOrder`, `autoHintDismissedCount` | App-Einstellungen | App löschen |
-| Zustand von Schlüsseln und Limits | `keyHealth.limits`, `accessReview.confirmedAt`, `keySavedAt.<host>`, `githubLimitUntil`, `keyRefusedNotedOn`, `leakedKeys` (Host und Fingerabdruck von Schlüsseln, die du als bekannt gemeldet hast, nie ein Schlüssel), `providerLoadedAt`, `keyHealth.reminderAt` | App-Einstellungen | mit dem Schlüssel; „Alle Schlüssel entfernen“ |
+| Listen-Einstellungen | `costLine`, `listSort`, `recentDays`, `linksInApp`, `envSort`, `envGrouping`, `logWrap`, `logLineNumbers`, `logFontStep`, `logJumpToError`, `hintFeedback`, `badgeOff`, `resetTipsOnLaunch`, `groupByRepo`, `onlyChanged`, `collapsedRepos`, `rowDensity`, `pinnedProjects`, `snoozedProjects`, `todayCardDark`, `hapticsOff`, `showTips`, `showHealthCard`, `liveSectionCollapsed`, `autopilotCollapsed`, `insightsTipHidden`, `pullsHideBots`, `pullsOrder`, `autoHintDismissedCount` | App-Einstellungen | App löschen |
+| Zustand von Schlüsseln und Limits | `keyHealth.limits`, `accessReview.confirmedAt`, `keySavedAt.<host>`, `githubLimitUntil`, `keyRefusedNotedOn`, `leakedKeys` (Host und Fingerabdruck von Schlüsseln, die du als bekannt gemeldet hast, nie ein Schlüssel), `providerLoadedAt`, `keyHealth.reminderAt`, `keyHealth.expiry.` + host (wann ein Token endet), `keyExpiryNoted.` + host (welche Erinnerung kam), `keyStrict.` + key (ob ein Schlüssel unter strengem Schutz gesichert wurde) | App-Einstellungen | mit dem Schlüssel; „Alle Schlüssel entfernen“ |
 | Einrichtung und Rundgang | `setupPending`, `setupLaterNoted`, `demo`, `demoTourDone`, `demoTourOpened`, `demoTourLog`, `adminCardClosed`, `whatsNewSeen`, `ignoreLink`, `ignoreMacLink`, `usedQRCodes` (IDs der letzten 20 QR-Codes, keine Schlüssel) | App-Einstellungen | App löschen |
 | Zeitpunkte für Hintergrund und Widgets | `backgroundLastRun`, `widgetReloadAt` | App-Einstellungen | überschrieben |
 | Vorgaben deiner Firma (MDM) | `com.apple.configuration.managed` (gelesen), `com.apple.feedback.managed` (geschrieben: Probleme mit diesen Vorgaben und das Ergebnis des Sicherheits-Checks) | App-Einstellungen, von iOS gesetzt | mit dem MDM-Profil |

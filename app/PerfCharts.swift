@@ -147,6 +147,7 @@ enum PerfTone {
 struct PerfGauges: View {
     let s: PerfStatus
     @ObservedObject private var perf = PerfMonitor.shared
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var withoutColor
 
     private var tiles: [(String, Double, String, PerfTone)] {
         var out: [(String, Double, String, PerfTone)] = []
@@ -181,6 +182,8 @@ struct PerfGauges: View {
                     Text(t.0).font(.caption2).foregroundStyle(.secondary)
                     Text(t.2).font(.callout.monospacedDigit().weight(.semibold))
                     Gauge(value: t.1) { EmptyView() }.gaugeStyle(.accessoryLinearCapacity).tint(t.3.color)
+                    // The bar's color alone says how full; in words when the Mac asks for that.
+                    if withoutColor { Text(t.3.text).font(.caption2) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
@@ -362,7 +365,17 @@ struct PerfLineChart: View {
     var body: some View {
         let runs = PerfStats.runs(data.points, value), day = data.to.timeIntervalSince(data.from) > 90_000
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(large ? .callout.weight(.medium) : .caption2).foregroundStyle(.secondary)
+            HStack {
+                Text(title).font(large ? .callout.weight(.medium) : .caption2).foregroundStyle(.secondary)
+                Spacer()
+                // "What ran there?" for the keyboard and VoiceOver; a click into the chart does the same for one spot.
+                Button { pinned = PerfMoment.spike(near: data.to, data.raw, within: .greatestFiniteMagnitude, value) } label: {
+                    Image(systemName: "arrow.up.to.line").font(.caption2)
+                }
+                .buttonStyle(.borderless)
+                .help(L("Show the highest peak", "Höchste Spitze zeigen"))
+                .accessibilityLabel(L("Show the highest peak: \(title)", "Höchste Spitze zeigen: \(title)"))
+            }
             Chart {
                 if let b = data.brake {
                     RectangleMark(xStart: .value(L("Time", "Zeit"), b.lowerBound), xEnd: .value(L("Time", "Zeit"), b.upperBound)).foregroundStyle(PerfHatch.style)

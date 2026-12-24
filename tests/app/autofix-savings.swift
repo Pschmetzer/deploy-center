@@ -33,6 +33,10 @@ import AppKit
     expect("no PR chip links the session", AgentChips.link(.noPR(session: URL(string: "https://claude.ai/code/s1")))?.absoluteString ?? "", "https://claude.ai/code/s1")
     expect("fixing ends when green again", RowAutofix.of(green, F(at: 1, project: "app", platform: "vercel", status: "fired")) == nil, true)
     expect("PR open", RowAutofix.of(failedItem(), F(at: 1, project: "app", platform: "vercel", status: "fired", prNumber: 4, prState: "open")) == .prOpen(number: 4, url: nil), true)
+    var finished = F(at: 1, project: "app", platform: "vercel", status: "fired", prNumber: 4, prState: "open"); finished.done = true
+    expect("PR of a finished hand-over ages out", RowAutofix.of(failedItem(), finished, now: Date(timeIntervalSince1970: 2 + RowAutofix.doneOpenFor)) == nil, true)
+    var over = F(at: 1, project: "app", platform: "vercel", status: "fired"); over.done = true
+    expect("a finished hand-over says nothing about the failure now", RowAutofix.of(failedItem(), over) == nil, true)
     var waiting = failedItem(); waiting.changed = true; waiting.headSha = "bbbbbbb2"
     expect("merged, not live", RowAutofix.of(waiting, F(at: 1, project: "app", platform: "vercel", status: "fired", prNumber: 4, mergedSha: "bbbbbbb2ffff")) == .merged(sha: "bbbbbbb2ffff", pr: 4, url: nil), true)
     var brokeAgain = waiting; brokeAgain.latestSha = "ccccccc3"

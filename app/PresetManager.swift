@@ -128,6 +128,26 @@ enum PresetRules {
         repos.enumerated().map { k, r in (r, shifted(p.at, by: k * step(of: p)) ?? p.at) }
     }
 
+    /// A task's schedule and model as they are now: "weekly 09:00 · Mo · opus". Pure.
+    static func oldPlan(_ t: ScheduledTask, like p: TaskPreset) -> String {
+        let kind: String
+        switch t.schedule.kind {
+        case "once": kind = L("once", "einmal")
+        case "hourly": kind = L("hourly", "stündlich")
+        case "weekly": kind = L("weekly", "wöchentlich")
+        default: kind = L("daily", "täglich")
+        }
+        var q = p; q.days = t.schedule.days
+        let time = t.schedule.at.map { " " + $0 } ?? ""
+        return kind + time + " · " + daysText(q) + " · " + (t.model ?? "sonnet")
+    }
+
+    /// Would applying `p` at `at` change the task's schedule or model? Pure.
+    static func replacesPlan(_ t: ScheduledTask, with p: TaskPreset, at: String) -> Bool {
+        var q = p; q.days = t.schedule.days
+        return t.schedule.kind != "daily" || t.schedule.at != at || days(of: q) != days(of: p) || (t.model ?? "sonnet") != p.model
+    }
+
     /// "Mo–Fr", "every day", "Mo, We, Fr": the weekdays of a preset in short.
     static func daysText(_ p: TaskPreset) -> String {
         let d = days(of: p)
@@ -336,7 +356,7 @@ struct PresetManagerView: View {
         // Back in front: Settings > Tasks or the CLI may have changed the tasks meanwhile.
         .onChange(of: windowState) { _, s in if s == .key { Task { await reload() } } }
         .sheet(item: $editPreset) { p in
-            PresetEditor(preset: p, blocks: blocks) { saved, delete in
+            PresetEditor(preset: p, blocks: blocks, isNew: !presets.contains { $0.id == p.id }) { saved, delete in
                 editPreset = nil
                 guard let saved else { return }
                 var list = presets
@@ -411,8 +431,8 @@ struct PresetManagerView: View {
     private var presetBar: some View {
         HStack(spacing: 6) {
             Text(L("Presets:", "Presets:")).font(.callout.weight(.semibold))
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+            // Wraps instead of scrolling: with a plain mouse nobody saw the presets on the right.
+            FlowRow(gap: 6) {
                     ForEach(presets) { p in
                         HStack(spacing: 0) {
                             Button { applying = p } label: {
@@ -442,9 +462,10 @@ struct PresetManagerView: View {
                                 Button(L("Duplicate", "Duplizieren")) {
                                     var c = p; c.id = UUID().uuidString; c.name += L(" (copy)", " (Kopie)"); storePresets(presets + [c])
                                 }
+                                Button(L("Move left", "Nach links")) { movePreset(p, by: -1) }.disabled(presets.first?.id == p.id)
+                                Button(L("Move right", "Nach rechts")) { movePreset(p, by: 1) }.disabled(presets.last?.id == p.id)
                             }
                     }
-                }
             }
             Button(L("New preset …", "Neues Preset …")) {
                 editPreset = TaskPreset(id: UUID().uuidString, name: "", blocks: blocks.first.map { [$0.id] } ?? [], model: "sonnet", at: "01:00")
@@ -623,7 +644,16 @@ struct PresetManagerView: View {
 
     /// Sends the tasks one after the other; the message shows the last answer.
     private func sendAll(_ list: [ScheduledTask]) async {
-        for t in list { await run(["tasks", "run", t.id, "--yes"], timeout: 90); if failed { return } }
+        for (sent, t) in list.enumerated() {
+            await run(["tasks", "run", t.id, "--yes"], timeout: 90)
+            guard failed else { continue }
+            // Say what is out already and leave only the rest ticked: sending all again would start sessions twice.
+            let open = Set(list.dropFirst(sent).map(\.repo))
+            picked.subtract(Set(list.prefix(sent).map(\.repo)).subtracting(open))
+            let why = message ?? ""
+            message = L("\(sent) of \(list.count) sent, failed at \(Demo.mask(t.repo)): \(why)", "\(sent) von \(list.count) gesendet, Fehler bei \(Demo.mask(t.repo)): \(why)")
+            return
+        }
         message = L("Sent \(list.count) tasks to Claude.", "\(list.count) Aufgaben an Claude gesendet.")
     }
 
@@ -687,6 +717,13 @@ struct PresetManagerView: View {
         failed = false
     }
 
+    private func movePreset(_ p: TaskPreset, by step: Int) {
+        var list = presets
+        guard let i = list.firstIndex(where: { $0.id == p.id }), list.indices.contains(i + step) else { return }
+        list.swapAt(i, i + step)
+        storePresets(list)
+    }
+
     private func storePresets(_ list: [TaskPreset]) {
         guard status != nil else { return }
         stored = list
@@ -741,7 +778,10 @@ struct PresetEditor: View {
     @State var preset: TaskPreset
     @State private var showText = false
     let blocks: [TaskBlock]
+    /// Not saved yet: there is nothing to delete.
+    var isNew = false
     let done: (TaskPreset?, Bool) -> Void
+    @State private var askDelete = false
 
     private var ok: Bool {
         !preset.name.trimmingCharacters(in: .whitespaces).isEmpty && !preset.blocks.isEmpty && PresetRules.shifted(preset.at, by: 0) != nil
@@ -797,9 +837,15 @@ struct PresetEditor: View {
         }
         .formStyle(.grouped)
         .frame(width: 480)
+        .confirmationDialog(L("Delete the preset “\(preset.name)”?", "Preset „\(preset.name)“ löschen?"), isPresented: $askDelete, titleVisibility: .visible) {
+            Button(L("Delete", "Löschen"), role: .destructive) { done(preset, true) }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+        } message: {
+            Text(L("The tasks of the repos stay as they are.", "Die Aufgaben der Repos bleiben, wie sie sind."))
+        }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button(L("Cancel", "Abbrechen")) { done(nil, false) } }
-            ToolbarItem(placement: .destructiveAction) { Button(L("Delete", "Löschen"), role: .destructive) { done(preset, true) } }
+            if !isNew { ToolbarItem(placement: .destructiveAction) { Button(L("Delete", "Löschen"), role: .destructive) { askDelete = true } } }
             ToolbarItem(placement: .confirmationAction) { Button(L("Save", "Speichern")) { done(preset, false) }.disabled(!ok) }
         }
     }
@@ -821,8 +867,8 @@ struct PresetApplySheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(L("Apply “\(preset.name)” to \(plan.count) repos?", "„\(preset.name)“ auf \(plan.count) Repos anwenden?")).font(.headline)
-            Text(L("Model \(preset.model) · \(PresetRules.daysText(preset)) · blocks: \(names(preset.blocks)). Their old blocks are replaced.",
-                   "Modell \(preset.model) · \(PresetRules.daysText(preset)) · Bausteine: \(names(preset.blocks)). Die bisherigen Bausteine werden ersetzt."))
+            Text(L("Model \(preset.model) · \(PresetRules.daysText(preset)) · blocks: \(names(preset.blocks)). Their old blocks, time, days and model are replaced; what changes is orange.",
+                   "Modell \(preset.model) · \(PresetRules.daysText(preset)) · Bausteine: \(names(preset.blocks)). Die bisherigen Bausteine, Zeit, Tage und Modell werden ersetzt; was sich ändert, ist orange."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             ScrollView {
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
@@ -835,8 +881,15 @@ struct PresetApplySheet: View {
                         GridRow {
                             Text(Demo.mask(item.repo))
                             Text(item.at).monospacedDigit()
-                            Text(old.map { ($0.on == false ? L("off · ", "aus · ") : "") + names($0.blocks) } ?? L("no task yet", "noch keine Aufgabe"))
-                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(old.map { ($0.on == false ? L("off · ", "aus · ") : "") + names($0.blocks) } ?? L("no task yet", "noch keine Aufgabe"))
+                                    .foregroundStyle(.secondary)
+                                if let old {
+                                    Text(PresetRules.oldPlan(old, like: preset))
+                                        .foregroundStyle(PresetRules.replacesPlan(old, with: preset, at: item.at) ? AnyShapeStyle(Color.warningText) : AnyShapeStyle(.secondary))
+                                }
+                            }
+                            .font(.caption).lineLimit(1)
                         }
                     }
                 }

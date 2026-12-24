@@ -38,10 +38,10 @@ struct Overview: Decodable, Sendable {
         var reasons: [String] {
             let high = codexCount("high"), new = nightly?.newLeaks ?? 0, found = nightly?.newFindings ?? 0
             let shown = `private` == false ? max(0, (leaks?.inHead ?? 0) - (leaks?.example ?? 0)) : 0
-            return [shown > 0 ? L("\(shown) secret(s) in a public repo", "\(shown) Secrets in einem öffentlichen Repo") : nil,
-                    high > 0 ? L("\(high) high Codex finding(s)", "\(high) hohe Codex-Funde") : nil,
-                    new > 0 ? L("\(new) new secret(s)", "\(new) neue Secrets") : nil,
-                    found > 0 ? L("\(found) new finding(s) of the nightly check", "\(found) neue Funde der Nachtprüfung") : nil].compactMap { $0 }
+            return [shown > 0 ? L(plural(shown, "secret in a public repo", "secrets in a public repo"), plural(shown, "Secret in einem öffentlichen Repo", "Secrets in einem öffentlichen Repo")) : nil,
+                    high > 0 ? L(plural(high, "high Codex finding", "high Codex findings"), plural(high, "hoher Codex-Fund", "hohe Codex-Funde")) : nil,
+                    new > 0 ? L(plural(new, "new secret", "new secrets"), plural(new, "neues Secret", "neue Secrets")) : nil,
+                    found > 0 ? L(plural(found, "new finding of the nightly check", "new findings of the nightly check"), plural(found, "neuer Fund der Nachtprüfung", "neue Funde der Nachtprüfung")) : nil].compactMap { $0 }
         }
         /// What "Fix all" can work on: not without a GitHub origin or push access, not while its last fix PR is open.
         var fixable: Int {
@@ -426,7 +426,7 @@ struct InfoCenterView: View {
         guard let c = r.codex, let at = InfoText.date(c.at) else { return r.codex == nil ? nil : L("Codex has not read this repo yet.", "Codex hat dieses Repo noch nicht gelesen.") }
         var t = L("Codex read it on ", "Codex las es am ") + uiDate(at, date: .abbreviated, time: .shortened)
         if let s = c.commit { t += L(" up to ", " bis ") + s.prefix(7) }
-        if let n = c.newCommits { t += n == 0 ? L(", nothing new since", ", seitdem nichts Neues") : L(", \(n) commit(s) since", ", seitdem \(n) Commits") }
+        if let n = c.newCommits { t += n == 0 ? L(", nothing new since", ", seitdem nichts Neues") : L(", " + plural(n, "commit since", "commits since"), ", seitdem " + plural(n, "Commit", "Commits")) }
         return t
     }
 

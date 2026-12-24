@@ -3,11 +3,12 @@
 import Foundation
 
 /// The last history of each project, metadata only (no log text), so the list reads offline.
-/// Kept in UserDefaults; at most 40 projects, oldest dropped. Read from UserDefaults once and then held in memory:
+/// Kept in UserDefaults; at most `limit` projects (more than an account usually has), oldest dropped. Read from UserDefaults once and then held in memory:
 /// the health card asks for every project at every redraw, and each of those asks must not decode the whole dictionary.
 /// Writes go to UserDefaults on a background queue, in order.
 enum HistoryCache {
     private static let key = "historyCache.v1"
+    static let limit = 300
     private struct Entry: Codable { var at: Date; var records: [DeployRecord] }
 
     private static let lock = NSLock()
@@ -24,11 +25,15 @@ enum HistoryCache {
         memory = m
         return m
     }
+    /// "Do not store commit texts": shown while they are read, never written to this device.
+    static let noTitlesKey = "noCommitCache"
+    static var keepsTitles: Bool { !UserDefaults.standard.bool(forKey: noTitlesKey) }
+
     static func save(_ r: [DeployRecord], for project: String) {
         lock.lock(); defer { lock.unlock() }
         var a = all()
-        a[project] = Entry(at: Date(), records: r)
-        if a.count > 40 { for k in a.sorted(by: { $0.value.at < $1.value.at }).prefix(a.count - 40).map(\.key) { a[k] = nil } }
+        a[project] = Entry(at: Date(), records: keepsTitles ? r : r.map { (d: DeployRecord) -> DeployRecord in var x = d; x.title = nil; return x })
+        if a.count > limit { for k in a.sorted(by: { $0.value.at < $1.value.at }).prefix(a.count - limit).map(\.key) { a[k] = nil } }
         memory = a
         let snapshot = a
         writer.async { if let d = try? JSONEncoder().encode(snapshot) { UserDefaults.standard.set(d, forKey: key) } }

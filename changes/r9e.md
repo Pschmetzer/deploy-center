@@ -1,0 +1,6 @@
+- The history's CSV has columns for the commit, the deploy id and the source, and uses semicolons where decimals are written with a comma.
+- Ask Claude forgets kept answers after a new model or key and in demo mode; headings in answers are bold.
+- Log search: copy all hit lines, or a group of equal errors as a prompt.
+- Easier to read: letter icons, the project colour dot, the health card with VoiceOver, headings in the first start.
+- Rules: pick projects from a menu, duplicate a rule, and check which rule matches what waits.
+- Team settings show observers and where each setting comes from; the auto-deploy guard can allow 2 or 8 hours too.

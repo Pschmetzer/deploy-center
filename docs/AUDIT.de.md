@@ -62,7 +62,7 @@ Ein Export eines einzelnen Projekts enthält dessen Zeilen genau so, wie sie ges
 hält für sich allein nicht, weil die Zeilen dazwischen fehlen: Prüfe einmal das ganze Log und finde dann jede Zeile des
 Teils über ihren Hash darin.
 
-Die App prüft ihr Log beim Start; das Ergebnis steht als eine Zeile unter „Limits und Schlüssel“ (`AuditLog.startCheck`).
+Die App prüft ihr Log beim Öffnen; das Ergebnis steht als erste Zeile im Audit-Log (`AuditLog.summary`).
 
 Um mehrere Macs zusammenzuführen, führt jeder `deploys audit export --logs --out <datei>` aus: eine Datei mit seinem
 Journal und seinem Team-Journal, die Zeilen wie geschrieben. `deploys audit import` prüft beide Ketten, bevor es eine
@@ -118,7 +118,7 @@ noch nicht.
 | `key.removed` | `key` | ja | Ein Schlüssel wurde entfernt. |
 | `key.checked` | `key` | noch nicht | Ein Schlüssel wurde beim Anbieter geprüft (geht, Rechte, Ablauf). |
 | `key.replaced` | `key` | ja | Eine Rotation: der alte Fingerabdruck durch den neuen ersetzt. |
-| `key.rewritten` | `key` | noch nicht | Der strenge Schutz wurde umgeschaltet: Alle Schlüssel wurden neu geschrieben. |
+| `key.rewritten` | `key` | ja | Der strenge Schutz wurde umgeschaltet: Alle Schlüssel wurden neu geschrieben. |
 | `key.suspected` | `key` | noch nicht | „Dieser Schlüssel ist vielleicht bekannt“: Er wurde gelöscht und die Seite zum Widerrufen geöffnet. |
 | `access.reviewed` | `review` | noch nicht | Die Liste der Schlüssel wurde angesehen und bestätigt (Zugriffsprüfung). |
 | `identity.changed` | `key` | noch nicht | Ein Anbieter nennt einen anderen Login als beim letzten Mal. |
@@ -128,18 +128,19 @@ noch nicht.
 | `managed.changed` | `settings` | noch nicht | Die verwaltete Konfiguration (MDM) hat sich geändert. |
 | `lock.changed` | `settings` | noch nicht | Die App-Sperre oder der strenge Schutz wurde ein- oder ausgeschaltet. |
 | `unlock.failed` | `unlock` | noch nicht | Face ID oder der Code schlug vor einer Aktion fehl (eine Anzahl, nie biometrische Daten). |
-| `role.changed` | `settings` | noch nicht | Die Rolle auf diesem Handy hat sich geändert. |
+| `role.changed` | `settings` | ja | Die Rolle auf diesem Handy hat sich geändert. |
 | `incident.started` | `incident` | ja | Ein Incident wurde vom Handy begonnen. |
 | `incident.ended` | `incident` | ja | Ein Incident wurde beendet. |
-| `audit.exported` | `export` | noch nicht | Dieses Audit-Log wurde exportiert (JSON Lines oder CSV). |
+| `audit.exported` | `export` | ja | Dieses Audit-Log wurde exportiert (JSON Lines oder CSV). |
 | `data.deleted` | `delete` | noch nicht | Daten, die die App nach ihren Fristen oder auf Wunsch gelöscht hat: was und wie viele. |
 | `deploy.unclear` | `deploy` | ja | Die Verbindung brach ab, während ein Deploy angefragt wurde: Er kann gestartet sein oder nicht. Mit Versuchs-ID. |
 | `deploy.clarified` | `deploy` | noch nicht | Was aus einem unklaren Start wurde, mit derselben Versuchs-ID. |
 | `account.relabeled` | `settings` | noch nicht | Das Etikett eines Kontos wurde geändert: altes und neues Etikett. |
-| `chain.restarted` | `chain` | noch nicht | Die App hat die Kette ihres Logs gebrochen gefunden: Diese Zeile nennt die gebrochenen Zeilen, und das Log geht von dort weiter. |
+| `chain.restarted` | `chain` | ja | Die App hat die Kette ihres Logs gebrochen gefunden: Diese Zeile nennt die gebrochenen Zeilen, und das Log geht von dort weiter. |
 | `app.updated` | `update` | noch nicht | Die App wurde aktualisiert: die Version davor und jetzt. |
 | `team.loaded` | `settings` | noch nicht | Die Teamdatei wurde gelesen: ihr Repository und der Commit der Datei, damit klar ist, welche Regeln galten. |
 | `observer.changed` | `settings` | noch nicht | Der Beobachter-Modus wurde ein- oder ausgeschaltet, und von wo. |
+| `autodeploy.on` | `settings` | ja | Auto-Deploy eines Projekts wurde außerhalb der App wieder eingeschaltet. |
 | `approval.seen` | `approval` | ja | Die Freigaben, mit denen ein Produktions-Deploy geprüft wurde: wer, wie (Review oder Label), wann, und der Commit. |
 | `mac.paired` | `settings` | noch nicht | Dieses iPhone wurde mit einem Mac gekoppelt (iCloud oder QR-Code); der Hash des Macs, nie sein Name. |
 | `diagnostics.exported` | `export` | noch nicht | Die Diagnose wurde geteilt: wie viele Zeilen, nie ihr Text. |

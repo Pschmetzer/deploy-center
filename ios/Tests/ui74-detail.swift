@@ -121,7 +121,7 @@ func runUI74DetailChecks() {
     check(FailureHint.hint(for: "heap out of memory")?.en.contains("NODE_OPTIONS=--max-old-space-size=4096") == true && FailureHint.hint(for: "ENOSPC")?.en.contains("without cache in the dashboard") == true
           && FailureHint.hint(for: "error TS2304")?.en.contains("tsc --noEmit") == true, "hint: concrete steps")
     check(FailureHint.hint(for: "env var API_URL is not set")?.action == .envNames && FailureHint.hint(for: "ENOSPC")?.action == .dashboard && FailureHint.hint(for: "command not found")?.action == nil, "hint: actions")
-    check(FailureHint.hint(for: "several Vercel teams")?.en.hasPrefix("Several Vercel teams: choose one.") == true && FailureHint.topics.allSatisfy { FailureHint.topicTexts[$0.needle] != nil }, "hint: a sentence per topic")
+    check(FailureHint.hint(for: "several Vercel teams")?.en.hasPrefix("Several Vercel teams: choose one.") == true && FailureHint.topics.allSatisfy { t in FailureHint.hint(for: t.needle)?.anchor == t.anchor }, "hint: a sentence per topic")
     let lines = (1...40).map { $0 == 20 ? "Error: heap out of memory" : "line \($0)" }
     let shared = FailureHint.shareText(project: "shop-web", platform: "Vercel", lines: lines, errorAt: 19, german: true,
                                        at: utc.date(from: DateComponents(year: 2026, month: 12, day: 16, hour: 14, minute: 5)), sha: "a1b2c3d4e5", timeZone: TimeZone(identifier: "UTC")!)
@@ -167,7 +167,8 @@ func runUI74DetailChecks() {
     check(PhoneHealth.sinceText(d0, now: d0.addingTimeInterval(3 * 3600 + 60)) == L("for 3 h", "seit 3 Std.") && PhoneHealth.sinceText(d0, now: d0.addingTimeInterval(2 * 86_400 + 5)) == L("for 2 days", "seit 2 Tagen")
           && PhoneHealth.sinceText(d0, now: d0.addingTimeInterval(20)) == L("for 1 min", "seit 1 Min."), "health: since text")
     let pa = PhoneProject(provider: .vercel, id: "a", name: "shop-web"), pb = PhoneProject(provider: .vercel, id: "b", name: "api-core")
-    check(PhoneHealth.unread([pa, pb], history: { $0 == pa.key ? [r("1", "READY", 0)] : nil }, now: d0.addingTimeInterval(600)) == 1, "health: projects left out of the average")
+    check(PhoneHealth.unread([pa, pb], history: { $0 == pa.key ? [r("1", "READY", 0)] : nil }) == 1, "health: projects without a history")
+    check(PhoneHealth.unread([pa], history: { _ in [] }) == 0, "health: a read history without a finished deploy is not unread")
 
     // LogMask excerpt positions
     let log = (0..<200).map { $0 == 10 ? "Error: first" : $0 == 150 ? "Error: last" : "step \($0)" }

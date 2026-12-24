@@ -25,6 +25,9 @@ expect "by deploys: csv" "$(costc_csv <<<"$d" | sed -n 1,2p | tr '\n' '|')" 'cen
 expect "by deploys: nothing" "$(costc_deploys_from '{}' 7 1797606000 < /dev/null | costc_print | sed -n 2p)" "  No deploys in this time."
 expect "a center that looks like a formula is defused" "$(costc_from '{"blog":"=SUM(A1)"}' 7 <<<"$costs" | costc_csv | grep -c "\"'=SUM")" 1
 expect "no charges" "$(costc_from '{}' 7 <<<'{"projects":[]}' | costc_print | sed -n 2p)" "  No charges in this time."
+expect "--month: that month's deploys instead of the last days" "$(costc_deploys_from '{}' 30 1797606000 2026-10 < "$tmp/j.jsonl" | jq -c '[.month, .total]')" '["2026-10",1]'
+has "--month: printed" "$(costc_from '{}' 30 2026-11 <<<"$costs" | costc_print)" "per cost center, in 2026-11"
+cli cost-centers --month 2026-13 >/dev/null 2>&1; expect "--month 2026-13: exit 2" "$?" 2
 cli cost-centers set 'shop-*' marketing >/dev/null; cli cost-centers set api platform >/dev/null
 expect "set and list" "$(cli --json cost-centers list | jq -c .)" '{"shop-*":"marketing","api":"platform"}'
 cli cost-centers remove api >/dev/null

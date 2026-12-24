@@ -32,6 +32,7 @@ private final class Answers: @unchecked Sendable {
 
     // 4: unknown is no success.
     let sum = Store.summary([(.done(nil), false)], unknown: 1)
+    expect("d44 previews are not counted as live", Store.summary([], previews: 3).title, L("0 live, 0 failed, 3 previews ready", "0 live, 0 fehlgeschlagen, 3 Vorschauen fertig"))
     expect("d44 unknown run is not ok", sum.ok, false)
     expect("d44 unknown run is named", sum.title, L("1 live, 0 failed, 1 unknown", "1 live, 0 fehlgeschlagen, 1 unbekannt"))
 

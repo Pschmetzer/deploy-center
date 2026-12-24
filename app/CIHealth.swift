@@ -11,6 +11,7 @@ enum CIHealth {
         let repos: [Repo]
         let red: Int
         let flaky: Int
+        var markdown: String? = nil
     }
 
     /// What `deploys ci-health --json` prints; nil for anything else. Pure.
@@ -34,16 +35,16 @@ enum CIHealth {
         return L("\(r.red) red now (\(first)) – copied", "\(r.red) gerade rot (\(first)) – kopiert")
     }
 
-    /// Runs `deploys ci-health --markdown` and `--json --exit-zero`, copies the Markdown, says what is red.
+    /// Runs `deploys ci-health --json` once, copies its Markdown, says what is red.
     @MainActor static func copy(_ store: Store) async {
+        store.show(Store.Toast(text: L("Reading the CI runs …", "CI-Läufe werden gelesen …"), ok: true))
         // --exit-zero: a red workflow is an answer here, not a failure.
-        let a = await Tool.answer(["ci-health", "--markdown", "--exit-zero"], timeout: 240)
-        guard let md = a.data, let text = String(data: md, encoding: .utf8), !text.isEmpty else {
+        let a = await Tool.answer(["ci-health", "--json", "--exit-zero"], timeout: 240)
+        guard let r = parse(a.data), let text = r.markdown, !text.isEmpty else {
             store.show(Store.Toast(text: Tool.failure(L("Could not read the CI runs. In the terminal: deploys ci-health", "Die CI-Läufe ließen sich nicht lesen. Im Terminal: deploys ci-health"), a.why), ok: false))
             return
         }
         Pasteboard.copy(text)
-        let r = parse(try? await Tool.run(["ci-health", "--json", "--exit-zero"], timeout: 240))
-        store.show(Store.Toast(text: line(r), ok: (r?.red ?? 0) == 0))
+        store.show(Store.Toast(text: line(r), ok: r.red == 0))
     }
 }

@@ -19,7 +19,7 @@ The window Settings has the tabs General, Platforms, Projects, Deploy, Costs, Cl
 
 | Option | Example |
 | --- | --- |
-| Notify when a deploy ends | A notification "my-shop is live" when the build finishes. |
+| Notify when a deploy ends | A notification "my-shop is live" when the build finishes. Switched off, nothing about deploys notifies, not even a failed build or a broken live site. |
 | Daily reminder to deploy | 09:00: one notification with the number of commits waiting. |
 | Summary of the day | 17:00: what went live today and what still waits. |
 | Week in review on Mondays | A Monday note: the last 7 days against the 7 before. The same review is shown in Settings → Costs. |

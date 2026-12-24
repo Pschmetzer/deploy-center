@@ -120,7 +120,7 @@ struct ClaudeApprovalsSettings: View {
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: {
             Text(L("New sessions then run commands, delete files and deploy without a question and without the check Auto does. Auto is the safer choice.",
-                   "Neue Sessions führen dann Befehle aus, löschen Dateien und deployen ohne Nachfrage und ohne die Prüfung, die Auto macht. Auto ist die sicherere Wahl."))
+                   "Neue Sitzungen führen dann Befehle aus, löschen Dateien und deployen ohne Nachfrage und ohne die Prüfung, die Auto macht. Auto ist die sicherere Wahl."))
         }
     }
 
@@ -139,7 +139,7 @@ struct ClaudeApprovalsSettings: View {
         })) {
             ForEach(ClaudeApprovals.modes + (ClaudeApprovals.modes.contains(s.mode) ? [] : [s.mode]), id: \.self) { Text(ClaudeApprovals.title($0)).tag($0) }
         } label: {
-            Text(L("New sessions start with", "Neue Sessions starten mit"))
+            Text(L("New sessions start with", "Neue Sitzungen starten mit"))
             Text(L("A mode you picked in the Claude app for a folder stays.", "Ein Modus, den du in der Claude-App für einen Ordner gewählt hast, bleibt."))
         }
     }

@@ -40,7 +40,7 @@ struct DetailActionSection: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(!asks.canDeploy(p, store))
-            .accessibilityHint(deployOff ?? "")
+            .accessibilityHint(deployOff ?? store.gateLocks[p.key]?.lines.joined(separator: " ") ?? "")
             .sensoryFeedback(trigger: followTaps) { _, _ -> SensoryFeedback? in Haptics.on ? .success : nil }
             .id(Self.deployRow)
             Button {
@@ -60,14 +60,16 @@ struct DetailActionSection: View {
             let how = store.unlockName
             VStack(alignment: .leading, spacing: 4) {
                 if let why = deployOff {
-                    Text(L("Deploy is off: ", "Deploy ist aus: ") + why)
+                    ReasonText(text: L("Deploy is off: ", "Deploy ist aus: ") + why)
                 } else if let lock = store.gateLocks[p.key] {
                     // The button stays: its question asks the gate again and names the same reasons.
-                    Label(([L("Deploy is locked:", "Deploy ist gesperrt:")] + lock.lines).joined(separator: "\n"), systemImage: "lock")
+                    ReasonText(text: ([L("Deploy is locked:", "Deploy ist gesperrt:")] + lock.lines).joined(separator: "\n"))
+                    // The rules in force and the file they come from.
+                    NavigationLink(L("Why locked?", "Warum gesperrt?")) { PolicyView(store: store) }
                 }
                 // Offline is said once, above; an open question is no reason to name.
                 if !store.offline && !asks.busy, !asks.canRollBack(p, store), let why = asks.rollbackBlocked(p, store) {
-                    Text(L("Roll back is off: ", "Zurückrollen ist aus: ") + why)
+                    ReasonText(text: L("Roll back is off: ", "Zurückrollen ist aus: ") + why)
                 }
                 Button { showHow = true } label: { Label(L("How it is confirmed", "So wird bestätigt"), systemImage: "info.circle") }
                     .buttonStyle(.borderless)
