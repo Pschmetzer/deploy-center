@@ -228,6 +228,7 @@ struct PhoneLinkSettings: View {
     @AppStorage("phoneLink") private var on = false
     @State private var vercel = ""
     @State private var hasVercel = false
+    @State private var vercelSaved: Date?
     /// The token just removed, so the click can be taken back while this pane is open.
     @State private var removedVercel: String?
     @State private var checkingVercel = false
@@ -268,7 +269,11 @@ struct PhoneLinkSettings: View {
                 SecureField(hasVercel ? L("Vercel token for the iPhone: saved", "Vercel-Token fürs iPhone: gespeichert")
                                       : L("Vercel token for the iPhone", "Vercel-Token fürs iPhone"), text: $vercel)
                     .accessibilityValue(hasVercel ? L("saved", "gespeichert") : L("not saved", "nicht gespeichert"))
-                if hasVercel { Text(L("Saved", "Gespeichert")).font(.caption).foregroundStyle(.secondary) }
+                if hasVercel {
+                    Text(vercelSaved.map { L("Saved on \($0.formatted(.dateTime.day().month().year().locale(uiLocale)))",
+                                             "Gesichert am \($0.formatted(.dateTime.day().month().year().locale(uiLocale)))") }
+                         ?? L("Saved", "Gespeichert")).font(.caption).foregroundStyle(.secondary)
+                }
                 Button(L("Save", "Sichern")) {
                     // Vercel is asked first: a wrong token never reaches the keychain or the iPhone.
                     checkingVercel = true; vercelAccount = nil; vercelRefused = nil
@@ -281,6 +286,7 @@ struct PhoneLinkSettings: View {
                         keychainFailed = !MacSecret.set(PhoneLinkModel.vercelPhoneKey, typed)
                         if !keychainFailed { vercel = "" }
                         hasVercel = MacSecret.get(PhoneLinkModel.vercelPhoneKey) != nil
+                        vercelSaved = KeychainAge.saved(PhoneLinkModel.vercelPhoneKey)
                         await link.pushIfOn()
                     }
                 }.disabled(vercel.isEmpty || checkingVercel)
@@ -362,6 +368,7 @@ struct PhoneLinkSettings: View {
         // The keychain is asked when the pane appears, not on every redraw of the settings.
         .onAppear {
             hasVercel = MacSecret.get(PhoneLinkModel.vercelPhoneKey) != nil
+            vercelSaved = KeychainAge.saved(PhoneLinkModel.vercelPhoneKey)
             hasGitHub = MacSecret.get(PhoneLinkModel.githubOwnKey) != nil
         }
     }
@@ -369,6 +376,7 @@ struct PhoneLinkSettings: View {
     private func setVercel(_ token: String, undo: String?) {
         keychainFailed = !MacSecret.set(PhoneLinkModel.vercelPhoneKey, token)
         hasVercel = MacSecret.get(PhoneLinkModel.vercelPhoneKey) != nil
+        vercelSaved = KeychainAge.saved(PhoneLinkModel.vercelPhoneKey)
         if !keychainFailed { removedVercel = undo }
         Task { await link.pushIfOn() }
     }

@@ -561,7 +561,8 @@ struct ProjectDetail: View {
     /// The release notes for the clipboard; in demo mode with stand-ins, as the screen shows them.
     static func releaseNotes(_ item: Item, _ commits: [Details.Commit], all: [Item]) -> String {
         let notes = LogTools.releaseNotes(name: Demo.mask(item.name), commits: Demo.on ? commits.map {
-            Details.Commit(sha: $0.sha, full: $0.full, url: $0.url, msg: Demo.scrub($0.msg, items: all), author: Demo.person($0.author),
+            // No address: it names the real repo, and the notes would link to it.
+            Details.Commit(sha: $0.sha, full: $0.full, url: nil, msg: Demo.scrub($0.msg, items: all), author: Demo.person($0.author),
                            bot: $0.bot, at: $0.at, pr: $0.pr)
         } : commits, prMark: GitHost(item) == .github ? "#" : "!")
         return notes
@@ -844,6 +845,9 @@ struct ProjectDetail: View {
                 Text(L("Up in \(decimal(up * 100)) % of \(plural(checks.count, "check", "checks")) after deploys (30 days, this Mac)",
                        "Erreichbar bei \(decimal(up * 100)) % von \(plural(checks.count, "Prüfung", "Prüfungen")) nach Deploys (30 Tage, dieser Mac)"))
                     .font(.caption).foregroundStyle(up < 0.99 ? Color.warningText : .secondary)
+            }
+            if let slow = SiteLog.p95(checks) {
+                Text(L("95 % of the answers within \(slow) ms", "95 % der Antworten in höchstens \(slow) ms")).font(.caption).foregroundStyle(.secondary)
             }
             SiteHourBar(checks: checks)
             SiteShotButton(project: Store.key(item))

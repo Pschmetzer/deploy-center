@@ -76,6 +76,7 @@ extension Store {
             return
         }
         weeklySummaryIfDue(now: now)
+        goalNoticeIfDue(now: now)
     }
 
     private func weeklySummaryIfDue(now: Date) {

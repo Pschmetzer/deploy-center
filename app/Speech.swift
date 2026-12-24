@@ -49,10 +49,22 @@ struct SpeechQueue: Equatable {
     func speak(_ text: String, language: String) {
         synth.delegate = self
         let u = AVSpeechUtterance(string: text)
-        u.voice = AVSpeechSynthesisVoice(language: language) ?? AVSpeechSynthesisVoice(language: AVSpeechSynthesisVoice.currentLanguageCode())
+        u.voice = SpeechPrefs.voice(language: language)
+        u.rate = SpeechPrefs.rate(UserDefaults.standard.double(forKey: SpeechPrefs.rateKey))
+        stopOnEscape()
         synth.speak(u)
     }
     func cutOff() { synth.stopSpeaking(at: .immediate) }
+
+    private var escape: Any?
+    /// While the Mac speaks, Esc in one of the app's windows ends it; the key still does what it did.
+    private func stopOnEscape() {
+        guard escape == nil else { return }
+        escape = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            if event.keyCode == 53 { MainActor.assumeIsolated { Speech.stop() } }
+            return event
+        }
+    }
     nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { Task { @MainActor in Speech.next() } }
     nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) { Task { @MainActor in Speech.next() } }
 }
@@ -81,6 +93,12 @@ enum Speech {
             return
         }
         next()
+    }
+
+    /// Silence now: nothing that waited is said afterwards.
+    static func stop() {
+        queue = SpeechQueue()
+        if voice.speaking { voice.cutOff() }
     }
 
     static func next() {

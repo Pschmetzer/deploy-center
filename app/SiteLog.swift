@@ -38,6 +38,12 @@ enum SiteLog {
         let from = now.timeIntervalSince1970 - days * 86_400
         return Array(list.filter { $0.t >= from }.suffix(keep))
     }
+    /// 95 of 100 answers came this fast or faster, in milliseconds; nil without a measured answer. Pure.
+    static func p95(_ list: [Check]) -> Int? {
+        let ms = list.compactMap { $0.ok ? $0.ms : nil }.sorted()
+        return ms.isEmpty ? nil : ms[(ms.count * 95 + 99) / 100 - 1]
+    }
+
     /// The share of time the site was up: each check counts for the time until the next one (at most
     /// `gapCap`), the last one as long as the one before. Ten quick checks after a deploy weigh
     /// ten seconds, not ten days. Nil without any check.

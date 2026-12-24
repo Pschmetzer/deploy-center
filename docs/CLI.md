@@ -738,7 +738,7 @@ deploys speed set deploy off             # after a round: no deploy (`set autofi
 deploys speed set loadguard on          # while `deploys perf` says RED or memory gets tight: a quarter of the speed workers, conflicts to the Claude routine (`prs set cloudResolve`) or paused, local checks paused; full power again with room (off by default; [PRS.md](PRS.md))
 deploys autofix schedule on 30m          # the autofix job every 30 minutes (5m to 24h; 10 minutes by default; kept in autofix-schedule.json)
 deploys autofix limits [--json] | limits perProject 3 | limits perDay 0   # the autofix caps per 24 h, written to autofix-limits.json (0 = no cap)
-deploys autofix stats [--days N] [--json]   # the balance from autofix.json: hand-overs per project, how many ended in a merged fix, median time to the merge, and the same per kind of error (env, auth, quota, outage, dependency, code)
+deploys autofix stats [--days N] [--json]   # the balance from autofix.json: hand-overs per project, how many ended in a merged fix, median time to the merge, how many fixes were deployed and after how long, and the same per kind of error (env, auth, quota, outage, dependency, code)
 deploys autofix dismiss <platform> <project>         # no more automatic hand-overs of this project until its build is green
 deploys autofix never add|remove <platform> <project> | list [--json]   # a project that is never handed over automatically; it stays when the build is green, `--only` still works
 deploys autofix main on | off | status [--json]      # preview build of main after merges, a red one goes to autofix (on; costs build minutes, off stops them)

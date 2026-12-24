@@ -100,11 +100,9 @@ struct DeployWindowSettings: View {
                             .accessibilityLabel(L("Remove this rule", "Diese Regel entfernen"))
                     }
                     HStack {
-                        TextField(L("from", "ab"), text: Binding(get: { rule.from ?? "" }, set: { rule.from = $0.isEmpty ? nil : $0 }), prompt: Text("00:00"))
-                            .frame(width: 70)
+                        TimeChoice(title: L("from", "ab"), end: false, time: $rule.from)
                         Text("–")
-                        TextField(L("to", "bis"), text: Binding(get: { rule.to ?? "" }, set: { rule.to = $0.isEmpty ? nil : $0 }), prompt: Text("24:00"))
-                            .frame(width: 70)
+                        TimeChoice(title: L("to", "bis"), end: true, time: $rule.to)
                         TextField(L("Reason", "Grund"), text: Binding(get: { rule.reason ?? "" }, set: { rule.reason = $0.isEmpty ? nil : $0 }),
                                   prompt: Text(L("e.g. weekend", "z. B. Wochenende")))
                     }

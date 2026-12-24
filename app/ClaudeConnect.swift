@@ -594,6 +594,9 @@ struct ClaudeSettings: View {
             Text(L("Lets Claude see what is waiting to go live and read release notes and build logs. Read only, unless you turn on deploying below.",
                    "Damit sieht Claude, was auf den Livegang wartet, und liest Release Notes und Build-Logs. Nur lesend, außer du schaltest unten das Deployen ein."))
                 .font(.caption).foregroundStyle(.secondary)
+            Link(L("Which tools Claude gets", "Welche Werkzeuge Claude bekommt"),
+                 destination: URL(string: ErrorHelp.base.replacingOccurrences(of: "/docs/", with: "/integrations/mcp/") + (isGerman ? "README.de.md" : "README.md"))!)
+                .font(.caption)
 
             desktopRow
             codeRow
@@ -618,12 +621,14 @@ struct ClaudeSettings: View {
                         "Claude kann ein Produktions-Deploy oder einen Rollback eines Projekts starten. Es fragt vor jedem; ein Deploy kostet Build-Minuten und ändert, was live ist."),
                       systemImage: "exclamationmark.triangle.fill")
                     .font(.caption).foregroundStyle(Color.warningText)
+                McpWriteLevelPicker()
                 if !link.allowedIn.isEmpty {
                     Text(L("Allowed now in: \(link.allowedIn.joined(separator: ", "))", "Gerade erlaubt in: \(link.allowedIn.joined(separator: ", "))"))
                         .font(.caption).foregroundStyle(Color.warningText)
                 }
             }
 
+            ClaudeBackupButton { await link.refresh() }
             if let m = link.message {
                 if link.failed { ErrorText(m) }
                 else { Text(m).font(.caption).textSelection(.enabled).foregroundStyle(.secondary) }

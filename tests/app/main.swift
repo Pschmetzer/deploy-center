@@ -419,6 +419,7 @@ suite_ideen33_autopilot()
     suite_failed_reads()
     suite_r3_setup()
     suite_r8d()
+    suite_r9a()
 }
 
 clearTestSuites()

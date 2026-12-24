@@ -89,6 +89,7 @@ struct GoalFigures {
     var thisWeek = 0, failedThisWeek = 0, streak = 0
     var line: String?, before: String?
     var idle: [(project: String, last: Date)] = []
+    var weeks: [Int] = []
 }
 
 struct GoalsSection: View {
@@ -118,6 +119,7 @@ struct GoalsSection: View {
                 Text(L("This week (Mon–today): \(n) of \(goal)", "Diese Woche (Mo–heute): \(n) von \(goal)")
                      + (s == .over ? L(" · over the goal", " · über dem Ziel") : (s == .last ? L(" · goal reached", " · Ziel erreicht") : "")))
                     .foregroundStyle(s == .over ? Color.warningText : (s == .last ? Color.warningText : Color.secondary))
+                if figures.weeks.contains(where: { $0 > 0 }) { WeekSparkline(weeks: figures.weeks) }
             }
             HStack {
                 Text(L("At least this many deploys a week (0 = off)", "Mindestens so viele Deploys pro Woche (0 = aus)"))
@@ -189,7 +191,7 @@ struct GoalsSection: View {
                 return GoalFigures(thisWeek: WeekGoals.thisWeek(entries), failedThisWeek: WeekGoals.failedThisWeek(entries),
                                    streak: WeekGoals.cleanStreak(entries, maxFailed: max),
                                    line: JournalStats.summaryLine(p.recent), before: JournalStats.summaryLine(p.before),
-                                   idle: WeekGoals.idle(entries, days: days))
+                                   idle: WeekGoals.idle(entries, days: days), weeks: WeekGoals.history(entries))
             }.value
             // Goal stepped again meanwhile: the newer task brings the figures for the goal on screen.
             guard !Task.isCancelled else { return }

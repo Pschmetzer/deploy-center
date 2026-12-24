@@ -24,14 +24,18 @@ af_cfg_stats() {  # af_cfg_stats [--days N] [--json]
     if [ -n "$line" ] && declare -F af_classify >/dev/null; then cls="$(printf '%s\n' "$line" | af_classify | head -n 1)"; cls="${cls%%$'\t'*}"; fi
     [ -n "$cls" ] || cls=unknown
     rows="$rows$(jq -c --arg c "$cls" '{platform, project, at, class:$c, merged:((.prState // "") == "merged"),
-      minutes:(if (.prState // "") == "merged" and .mergedSeenAt != null and .at != null and .mergedSeenAt >= .at then ((.mergedSeenAt - .at) / 60 | floor) else null end)}' <<<"$f")"$'\n'
+      minutes:(if (.prState // "") == "merged" and .mergedSeenAt != null and .at != null and .mergedSeenAt >= .at then ((.mergedSeenAt - .at) / 60 | floor) else null end),
+      deployed:(.redeployedSha != null),
+      deployMinutes:(if .redeployedAt != null and .at != null and .redeployedAt >= .at then ((.redeployedAt - .at) / 60 | floor) else null end)}' <<<"$f")"$'\n'
   done < <(jq -c --argjson d "$days" --argjson now "$now" '.fires[] | select((.kind // "") != "codex" and (.preview // false) != true and (.status // "fired") == "fired")
     | select($d == 0 or (.at // 0) >= $now - $d * 86400)' <<<"$st")
   local out
   out="$(printf '%s' "$rows" | jq -cs --argjson d "$days" '
     def med: sort | if length == 0 then null elif length % 2 == 1 then .[length / 2 | floor] else ((.[length / 2 - 1] + .[length / 2]) / 2 | floor) end;
     def agg: {handovers: length, merged: ([.[] | select(.merged)] | length),
-              medianMinutes: ([.[] | .minutes | select(. != null)] | med)};
+              medianMinutes: ([.[] | .minutes | select(. != null)] | med),
+              deployed: ([.[] | select(.deployed)] | length),
+              medianDeployMinutes: ([.[] | .deployMinutes | select(. != null)] | med)};
     {days: $d, total: agg,
      projects: (group_by(.platform + "/" + .project) | map({platform: .[0].platform, project: .[0].project} + agg) | sort_by(-.handovers)),
      kinds: (group_by(.class) | map({kind: .[0].class} + agg) | sort_by(-.handovers))}')"
@@ -43,6 +47,7 @@ af_cfg_stats() {  # af_cfg_stats [--days N] [--json]
     else
       "Autofix\(if .days > 0 then ", last \(.days) days" else "" end): \(.total.handovers) hand-overs, \(.total.merged) ended in a merged fix (\(.total | rate)), median \(.total | mins) to the merge.",
       "(the time runs to the sync that first saw the merge, so it is an upper bound)",
+      "The fix was deployed after \(.total.deployed) of them\(if .total.medianDeployMinutes == null then "" else ", median \(.total.medianDeployMinutes) min after the hand-over" end). A routine run has no price, so no cost per fix.",
       "",
       "By project:",
       (.projects[] | "  \(.platform)/\(.project): \(.handovers) hand-overs, \(.merged) merged (\(rate)), median \(mins)"),

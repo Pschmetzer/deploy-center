@@ -117,7 +117,7 @@ enum LogTools {
     /// The files changed since the last green deploy as a fenced list; "" without any.
     static func filesBlock(_ files: [String], limit: Int = 50) -> String {
         guard !files.isEmpty else { return "" }
-        var list = files.prefix(limit).map { maskPlaces(maskSecrets(clean($0))) }.joined(separator: "\n")
+        var list = files.prefix(limit).map { maskPlaces(clean(maskSecrets($0))) }.joined(separator: "\n")
         if files.count > limit { list += "\n… +\(files.count - limit)" }
         let f = fence(for: list)
         return "\(f)\n\(list)\n\(f)"
@@ -172,8 +172,16 @@ extension LogTools {
                   let k = Range(m.range(at: 1), in: msg), let rest = Range(m.range(at: 2), in: msg) else { return (nil, msg) }
             return (msg[k].lowercased(), String(msg[rest]))
         }
+        /// "#3", as a link to the pull request where the commit's own address tells the GitHub repo.
+        func pr(_ c: Details.Commit, _ n: Int) -> String {
+            guard let url = c.url, url.hasPrefix("https://github.com/"), let cut = url.range(of: "/commit/") else { return "\(prMark)\(n)" }
+            return "[\(prMark)\(n)](\(url[..<cut.lowerBound])/pull/\(n))"
+        }
         func line(_ c: Details.Commit, _ text: String) -> String {
-            "- \(text)" + (c.pr.map { " (\(prMark)\($0))" } ?? "") + (c.author.map { " – \($0)" } ?? "")
+            "- \(text)" + (c.pr.map { " (\(pr(c, $0)))" } ?? "") + (c.author.map { " – \($0)" } ?? "")
+        }
+        func breaking(_ msg: String) -> Bool {
+            msg.contains("BREAKING CHANGE") || msg.range(of: #"^[A-Za-z]+(\([^)]*\))?!:"#, options: .regularExpression) != nil
         }
         let parsed = human.map { ($0, split($0.msg)) }
         // Without any prefix the list stays as it was: one plain list.
@@ -183,13 +191,20 @@ extension LogTools {
             return out
         }
         var out = "## \(name)"
-        for (title, kinds) in [(L("Features", "Neue Funktionen"), ["feat"]), (L("Fixes", "Fehlerbehebungen"), ["fix"])] {
-            let these = parsed.filter { kinds.contains($0.1.kind ?? "") }
-            if !these.isEmpty { out += "\n\n### \(title)\n" + these.map { line($0.0, $0.1.text) }.joined(separator: "\n") }
+        func section(_ title: String, _ these: [(Details.Commit, (kind: String?, text: String))]) {
+            if !these.isEmpty { out += "\n\n### \(title)\n" + these.map { line($0.0, $0.1.kind == nil ? $0.0.msg : $0.1.text) }.joined(separator: "\n") }
         }
-        let rest = parsed.filter { !["feat", "fix"].contains($0.1.kind ?? "") }
-        if !rest.isEmpty { out += "\n\n### " + L("Other", "Sonstiges") + "\n" + rest.map { line($0.0, $0.1.kind == nil ? $0.0.msg : $0.1.text) }.joined(separator: "\n") }
+        section(L("Breaking changes", "Inkompatible Änderungen"), parsed.filter { breaking($0.0.msg) })
+        let others = parsed.filter { !breaking($0.0.msg) }
+        let groups: [(String, [String])] = [(L("Features", "Neue Funktionen"), ["feat"]), (L("Fixes", "Fehlerbehebungen"), ["fix"]),
+                                            (L("Performance", "Leistung"), ["perf"]), (L("Documentation", "Dokumentation"), ["docs"]),
+                                            (L("Maintenance", "Wartung"), ["chore", "build", "ci", "style"])]
+        for (title, kinds) in groups { section(title, others.filter { kinds.contains($0.1.kind ?? "") }) }
+        let named = Set(groups.flatMap { $0.1 })
+        section(L("Other", "Sonstiges"), others.filter { !named.contains($0.1.kind ?? "") })
         if !bots.isEmpty { out += "\n\n### " + L("Dependency updates", "Abhängigkeits-Updates") + "\n" + bots.map { line($0, $0.msg) }.joined(separator: "\n") }
+        let authors = Set(human.compactMap(\.author)).sorted()
+        if !authors.isEmpty { out += "\n\n" + L("Thanks to ", "Danke an ") + authors.joined(separator: ", ") }
         return out
     }
     private static let conventional = try! NSRegularExpression(pattern: #"^([A-Za-z]+)(?:\([^)]*\))?!?:\s*(.+)$"#)
