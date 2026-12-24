@@ -1,0 +1,1 @@
+- Shortcuts and Siri say "1 open finding" for a single Codex finding, not "1 open findings".

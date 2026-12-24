@@ -12,6 +12,12 @@ import Foundation
                                "\(s.backlog ?? 0) Pull Requests übrig, \(s.mergedLastHour ?? 0) in der letzten Stunde gemergt.")
     }
 
+    /// "1 open finding, 1 high." / "1 offener Fund, davon 1 hoch."
+    static func codexFindings(open: Int, high: Int) -> String {
+        open == 1 ? L("1 open finding, \(high) high.", "1 offener Fund, davon \(high) hoch.")
+                  : L("\(open) open findings, \(high) high.", "\(open) offene Funde, davon \(high) hoch.")
+    }
+
     /// How many names a spoken answer lists before "and 3 more".
     static let maxNames = 5
 
