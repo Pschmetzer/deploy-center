@@ -288,6 +288,20 @@ The runs of [`deploys agenda`](CLI.md) (the daily deploy, prepare, deploy-at, th
 events of 15 minutes, "Deploy Center: daily" and so on, in UTC; a day left out with `schedule skip-next` is not in it, and a run
 the deploy window would refuse says so. [`deploys freeze import`](SAFE-DEPLOY.md) reads a calendar file the other way.
 
+## sentry: finished deploys
+
+```bash
+pbpaste | deploys sentry set-token                              # or SENTRY_AUTH_TOKEN; scope project:releases or org:ci
+deploys sentry set my-project --org my-org --project web        # --environment staging, --url https://de.sentry.io
+deploys sentry report my-project [--yes]                        # what is live now; without --yes only what would be sent
+deploys sentry list | off my-project | forget-token
+```
+
+Off until a project is set up. For such a project, `deploys watch` (and `deploy --wait`, `follow`) reports a production
+build it sees become ready: a [release](https://docs.sentry.io/api/releases/) named after the live commit, then a deploy of
+it. Each commit is reported once. A report that fails is printed and changes nothing about the deploy. A deploy nobody
+watches is not reported by itself: run `deploys sentry report` afterwards. Observer mode sends nothing.
+
 ## Adding one
 
 Put `lib/x-<name>.sh` next to `deploys`. It defines `x_<name>_main` (dashes in the name become underscores) and says what it
