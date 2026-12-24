@@ -147,6 +147,8 @@ struct InfoSetup: View {
     @State private var plan: Plan?
     @State private var night = false
     @State private var planFailed = false
+    /// The picker takes the stored time once, when the window opens; later reloads keep what the person chose.
+    @State private var timeRead = false
 
     private var own: Repo? { repo?.path.flatMap { v?.repos?[$0] } }
 
@@ -207,7 +209,8 @@ struct InfoSetup: View {
         plan = p
         night = n.flatMap { String(data: $0, encoding: .utf8) }?.trimmingCharacters(in: .whitespacesAndNewlines) == "on"
         // Show the set time in the picker, so the window never claims 06:00 while another time runs.
-        if let at = p?.at, p?.scheduled == true, let t = Self.parse(at) { time = t }
+        if !timeRead, let at = p?.at, p?.scheduled == true, let t = Self.parse(at) { time = t }
+        if p != nil { timeRead = true }
     }
     private static func parse(_ hm: String) -> Date? {
         let parts = hm.split(separator: ":").compactMap { Int($0) }
