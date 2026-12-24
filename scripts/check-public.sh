@@ -79,8 +79,8 @@ email_ok='cursoragent@cursor\.com|git@[A-Za-z0-9.-]+|[A-Za-z0-9._%+-]+@([A-Za-z0
 email_files='^site/(impressum|datenschutz|privacy)\.html$'
 
 words_file="${DEPLOYS_PRIVATE_WORDS:-$HOME/.config/deploys/private-words}"
-words="" t=""
-trap 'rm -f ${words:+"$words"} ${t:+"$t"}' EXIT
+words="" t="" texts=""
+trap 'rm -f ${words:+"$words"} ${t:+"$t"} ${texts:+"$texts" "$texts.hits"}' EXIT
 if [ -f "$words_file" ]; then
   # Without empty and comment lines: an empty pattern for grep -F matches every line.
   words="$(mktemp)"
@@ -88,25 +88,23 @@ if [ -f "$words_file" ]; then
   [ -s "$words" ] || { rm -f "$words"; words=""; }
 fi
 
+# One expression per group: a process per pattern and file adds up over a whole repo.
+either() { local IFS='|'; echo "$*"; }
+paths_re="$(either "${patterns[@]}")" tokens_re="$(either "${tokens[@]}")"
+
 found=0
 report() { while IFS= read -r line; do echo "$1:$line"; done <<<"$2"; found=1; }
 
 # check <name> <file>: every rule against one file (or the text from stdin, saved to a file).
 check() {
-  local name="$1" file="$2" p hits
-  for p in "${patterns[@]}"; do
-    # Only the allowed paths are taken out of a line, so another path on the same line is still found.
-    if hits="$(grep -nIE -e "$p" "$file" | sed -E "s#${allowed}#<ok>\\4#g" | grep -E -e "$p")"; then report "$name" "$hits"; fi
-  done
+  local name="$1" file="$2" hits
+  # Only the allowed paths are taken out of a line, so another path on the same line is still found.
+  if hits="$(grep -nIE -e "$paths_re" "$file" | sed -E "s#${allowed}#<ok>\\4#g" | grep -E -e "$paths_re")"; then report "$name" "$hits"; fi
   if hits="$(grep -nIE -e "$climb" "$file")"; then report "$name" "$hits"; fi
   if is_test_path "$name"; then
-    for p in "${tokens[@]}"; do
-      if hits="$(grep -noIE -e "$p" "$file" | grep -viE "$fake_token")"; then report "$name" "$(cut -d: -f1 <<<"$hits" | sed 's/$/: a token that does not look made up/')"; fi
-    done
+    if hits="$(grep -noIE -e "$tokens_re" "$file" | grep -viE "$fake_token")"; then report "$name" "$(cut -d: -f1 <<<"$hits" | sed 's/$/: a token that does not look made up/')"; fi
   else
-    for p in "${tokens[@]}" "$key_block"; do
-      if hits="$(grep -nIE -e "$p" "$file")"; then report "$name" "$hits"; fi
-    done
+    if hits="$(grep -nIE -e "$tokens_re|$key_block" "$file")"; then report "$name" "$hits"; fi
     if [ -n "$mask_re" ] && command -v perl >/dev/null 2>&1 \
       && hits="$(RE="$mask_re" perl -ne 'BEGIN { $re = qr/\b($ENV{RE})/ } print "$.:$_" if -T $ARGV && /$re/' "$file")" && [ -n "$hits" ]; then
       report "$name" "$hits"
@@ -209,6 +207,17 @@ case "$mode" in
     finish "the history" ;;
 esac
 
+# Every rule in check() needs a line that one of these finds, so one pass over all files names the few that
+# check() has to look at. (Each file on its own took some fifteen processes: minutes on a busy Mac.)
+raw="$paths_re|$climb|$tokens_re|$key_block|$email${mask_re:+|\\b($mask_re)}"
+# shellcheck disable=SC2016 # perl and the inner shell read these; grep's 1 is "nothing found", more is an error
+suspects() {  # suspects <file with NUL separated names>
+  command -v perl >/dev/null 2>&1 || { cat "$1"; return; }
+  RE="$raw" xargs -0 perl -ne 'BEGIN { $re = qr/$ENV{RE}/ } if (/$re/) { print "$ARGV\0"; close ARGV }' -- < "$1" || return 1
+  [ -z "$words" ] || xargs -0 sh -c 'grep "$@"; [ $? -lt 2 ]' sh --null -lIiF -f "$words" -- < "$1"
+}
+
+texts="$(mktemp)"
 while IFS= read -r -d '' file; do
   case "${file##*/}" in *PRIVAT*) echo "$file: a private file is tracked (its name says PRIVAT)"; found=1 ;; esac
   [ "$file" = scripts/check-public.sh ] && continue
@@ -223,8 +232,12 @@ while IFS= read -r -d '' file; do
       continue ;;
     *.icns|*.ico) continue ;;
   esac
-  check "$file" "$file"
+  printf '%s\0' "$file" >> "$texts"
 done < <(git ls-files -z)
+if [ -s "$texts" ]; then
+  suspects "$texts" > "$texts.hits" || { echo "check-public.sh: could not search the files" >&2; exit 2; }
+  while IFS= read -r -d '' file; do check "$file" "$file"; done < <(LC_ALL=C sort -zu "$texts.hits")
+fi
 
 if [ "$found" = 1 ]; then
   echo "check-public.sh: personal data in tracked files (above). Replace it with a placeholder." >&2
