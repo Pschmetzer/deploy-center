@@ -399,8 +399,9 @@ struct ErrorHintCard: View {
             .onAppear { FailureCauses.record(project: project, cause: first.id) }
         } else {
             Button(L("Remember as pattern …", "Als Muster merken …")) {
-                let lines = log.components(separatedBy: "\n").map { LogTools.clean($0) }
-                needle = LogTools.firstErrorLine(lines).map { LogTools.maskSecrets(lines[$0].trimmingCharacters(in: .whitespaces)) } ?? ""
+                // No cut per line: the suggestion must stand in the log as it is, so it can be found again.
+                let lines = log.components(separatedBy: "\n").map { LogTools.clean($0, max: .max) }
+                needle = LogTools.firstErrorLine(lines).map { LogTools.suggestion(lines[$0]) } ?? ""
                 title = ""; command = ""; saving = true
             }
             .buttonStyle(.link).font(.caption).padding(.horizontal, 12).padding(.vertical, 4)
@@ -416,6 +417,10 @@ struct ErrorHintCard: View {
             TextField(L("Command that fixes it (optional)", "Befehl, der es behebt (optional)"), text: $command)
             HStack {
                 Spacer()
+                if !LogTools.occurs(needle, in: log) {
+                    Text(L("This text is not in the log, so it will not match.", "Dieser Text steht nicht im Log, er wird also nichts finden."))
+                        .font(.caption).foregroundStyle(Color.warningText)
+                }
                 Button(L("Save", "Speichern")) {
                     if ErrorPatterns.remember(needle: needle, title: title, command: command) { Self.seen = nil; saving = false }
                 }
