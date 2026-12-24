@@ -1,0 +1,3 @@
+- Signing a Claude account out now closes that account's views in the Claude browser and the app browser first, so the browser data can be removed; if it still fails, the message says to close the Claude browser and try again. The hidden page's 40-second timer no longer outlives it.
+- The "see" tile of the control room says "1 session running" and no longer counts open cloud pull requests as running; they appear in the detail line as "N cloud PRs open".
+- The cooling pad card reads the log once, off the main thread, and hands the samples and the count of unreadable lines to the chart, which is renewed with the card.
