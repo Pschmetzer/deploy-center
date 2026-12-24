@@ -455,10 +455,14 @@ codex_scan_schedule() {
       echo "The bug scan runs every day at $at (results: deploys codex last)." ;;
     off) job_off "$CODEX_LABEL"; echo "The bug scan no longer runs by itself." ;;
     status)
-      local on=false codex=false
+      local on=false codex=false at=null p
       ! codex_scan_scheduled || on=true
       ! codex_scan_codex >/dev/null || codex=true
-      if [ "${json:-0}" = 1 ]; then jq -n --argjson on "$on" --argjson codex "$codex" '{scheduled:$on, codex:$codex}'
+      # The time of day is only in the plist (StartCalendarInterval); null when there is none.
+      p="$(job_plist "$CODEX_LABEL")"
+      [ ! -f "$p" ] || at="$(sed -n 's|.*<key>Hour</key><integer>\([0-9]*\)</integer><key>Minute</key><integer>\([0-9]*\)</integer>.*|\1 \2|p' "$p" | head -n 1 | awk '{printf "\"%02d:%02d\"", $1, $2}')"
+      [ -n "$at" ] || at=null
+      if [ "${json:-0}" = 1 ]; then jq -n --argjson on "$on" --argjson codex "$codex" --argjson at "$at" '{scheduled:$on, codex:$codex, at:$at}'
       else echo "$([ "$on" = true ] && echo on || echo off), codex $([ "$codex" = true ] && echo installed || echo "not installed")"; fi ;;
     *) die_usage "Usage: deploys codex schedule on [HH:MM] | off | status [--json]" ;;
   esac
