@@ -87,7 +87,8 @@ deploys scan start <owner/repo> [branch] --findings <id>
 | Variable | Default | |
 |---|---|---|
 | `DEPLOYS_SEMGREP_CONFIG` | `p/default` | Semgrep rules |
-| `DEPLOYS_CHECK_TIMEOUT` | `900` | seconds per tool |
+| `DEPLOYS_CHECK_TIMEOUT` | `900` | seconds per tool; Semgrep checks a large repo in parts, then per part |
+| `DEPLOYS_SEMGREP_PART` | `3000` | files per part |
 
 ## Nightly check: every repo, only what is new
 

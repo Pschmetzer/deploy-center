@@ -89,7 +89,8 @@ deploys scan start <owner/repo> [branch] --findings <id>
 | Variable | Standard | |
 |---|---|---|
 | `DEPLOYS_SEMGREP_CONFIG` | `p/default` | Semgrep-Regeln |
-| `DEPLOYS_CHECK_TIMEOUT` | `900` | Sekunden pro Werkzeug |
+| `DEPLOYS_CHECK_TIMEOUT` | `900` | Sekunden pro Werkzeug; Semgrep prüft ein großes Repo in Teilen, dann pro Teil |
+| `DEPLOYS_SEMGREP_PART` | `3000` | Dateien pro Teil |
 
 ## Nächtliche Prüfung: jedes Repo, nur was neu ist
 
