@@ -13,6 +13,11 @@ func runUI74HistoryChecks() {
           "history: offline is said first")
     check(HistoryRows.goBackBlock(offline: false, paused: true, building: false, working: false, neverDeployed: false) == L("The project is paused.", "Das Projekt ist pausiert."), "history: paused is a reason")
 
+    let byId = HistoryInsight.describe(RollbackTarget(id: "d1", sha: nil), now: now)
+    let bySha = HistoryInsight.describe(RollbackTarget(id: "d1", sha: "a1b2c3d4e5", title: "Fix the header", at: now.addingTimeInterval(-3 * 86_400)), now: now)
+    check(byId.contains(L("the deploy before", "der Deploy davor")) && !byId.contains("d1") && bySha.contains("a1b2c3d ") && !bySha.contains("a1b2c3d4")
+          && bySha.contains(L("“Fix the header”", "„Fix the header“")) && bySha.contains(L(", from ", ", vom ")), "history: the rollback target in words")
+
     let long = String(repeating: "x", count: 120)
     check(HistoryRows.shortTitle(long).count == 80 && HistoryRows.shortTitle(long).hasSuffix("…") && HistoryRows.shortTitle(" fix\nlogin ") == "fix login", "history: titles shortened to 80")
     check(HistoryRows.rollbackTitle(r("a", "READY", ago: 0, sha: "a1b2c3d4e5")) == L("Make a1b2c3d live again?", "a1b2c3d wieder live schalten?")
