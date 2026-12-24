@@ -252,7 +252,10 @@ struct LogSearchView: View {
                             }
                             .buttonStyle(.plain)
                             .help(L("Open the log at this line", "Log an dieser Zeile öffnen"))
-                            .contextMenu { Button(L("Copy the line", "Zeile kopieren")) { Pasteboard.copy(shown(h.text)) } }
+                            .contextMenu {
+                                Button(L("Show in log", "Im Log zeigen")) { if sources.indices.contains(h.log) { opened = Opened(item: sources[h.log], line: h.line) } }
+                                Button(L("Copy the line", "Zeile kopieren")) { Pasteboard.copy(shown(h.text)) }
+                            }
                         }
                     }
                 }

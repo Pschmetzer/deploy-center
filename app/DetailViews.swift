@@ -366,7 +366,8 @@ struct LogText: NSViewRepresentable {
 
     final class Coordinator { var follow = true; var shown: [String]?; var filter = false; var noColour = false; var jump = 0; var errorRange: NSRange?; var size = 0.0; var marked = false
         // Error flags are worked out once per text, not on every update; the ranges serve next/previous.
-        var firstError: Int?; var flagsFor: [String]?; var flags: [Bool] = []; var errorRanges: [NSRange] = []; var cursor = -1; var next = 0; var prev = 0 }
+        var firstError: Int?; var flagsFor: [String]?; var flags: [Bool] = []; var errorRanges: [NSRange] = []; var cursor = -1; var next = 0; var prev = 0
+        @MainActor lazy var rotor = LogErrorRotor { [weak self] in self?.errorRanges ?? [] } }
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     /// How many lines went from the front of `old` when `new` continues it (0: none, it only grew); nil when it does not.
@@ -396,6 +397,7 @@ struct LogText: NSViewRepresentable {
             tv.textContainerInset = NSSize(width: 8, height: 8)
             tv.isAutomaticLinkDetectionEnabled = false
             tv.usesFindBar = true; tv.isIncrementalSearchingEnabled = true
+            context.coordinator.rotor.attach(to: tv)
         }
         sv.drawsBackground = false
         return sv
