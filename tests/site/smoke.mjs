@@ -113,7 +113,7 @@ if (await page.locator('pre').count()) {
 }
 
 // Search: needs the docs index (python3 scripts/build-docs.py).
-const index = await page.request.get(`${base}/docs/search-index.json`);
+const index = await page.request.get(`${base}/docs/search-index.en.json`);
 if (index.ok()) {
   await page.goto(`${base}/blog/`);
   const q = page.locator('input[data-site-search]');
@@ -126,7 +126,7 @@ if (index.ok()) {
   await page.keyboard.press('Escape');
   expect('search: Esc closes the list', await page.locator('#site-results').isHidden(), true);
   expect('search: Esc goes back to the field', await page.evaluate(() => document.activeElement.matches('input[data-site-search]')), true);
-} else console.log('skip search: site/docs/search-index.json is not built');
+} else console.log('skip search: site/docs/search-index.en.json is not built');
 
 // Install tabs on the home page: arrows, Home and End.
 await page.goto(`${base}/`);
@@ -143,6 +143,32 @@ if (count > 1) {
   const panel = await tabs.first().getAttribute('aria-controls');
   expect('tabs: the first panel is hidden', await page.locator(`#${panel}`).isHidden(), true);
 }
+
+// A long guide: a folded table of contents made from its headings, and a link on each heading.
+await page.goto(`${base}/guides/disable-vercel-auto-deploy/`);
+const heads = await page.locator('main article h2[id]').count();
+expect('contents: one line per heading', await page.locator('details.toc li a').count(), heads);
+expect('contents: a link on each heading', await page.locator('main article h2 a.anchor').count(), heads);
+await page.click('details.toc summary');
+await page.locator('details.toc li a').nth(1).click();
+expect('contents: a click goes to the section', new URL(page.url()).hash.length > 1, true);
+
+// The troubleshooting page: a pasted message leaves the sections about it; an empty field brings the page back.
+await page.goto(`${base}/docs/troubleshooting/`);
+const all = await page.locator('.prose h3:visible').count();
+await page.fill('#errtext', 'Error: brew asks to trust the tap');
+const some = await page.locator('.prose h3:visible').count();
+expect('error finder: fewer sections', some > 0 && some < all, true);
+expect('error finder: the right one stays', await page.isVisible('#homebrew-asks-you-to-trust-the-tap'), true);
+await page.fill('#errtext', 'zzqqxx');
+has('error finder: nothing found says so', await page.textContent('.finder [role=status]'), 'No section matches');
+await page.fill('#errtext', '');
+expect('error finder: empty shows everything', await page.locator('.prose h3:visible').count(), all);
+
+// Nothing in the page's own language: the other one is asked.
+await page.goto(`${base}/search/?q=zur%C3%BCckrollen`);
+await page.waitForSelector('#site-results li a', { timeout: 5000 }).catch(() => {});
+has('search: falls back to the other language', await page.getAttribute('#site-results li a', 'href').catch(() => ''), '/de/');
 
 // The search page takes its question from the address, as the browser's own search box sends it, and shows more than eight hits.
 await page.goto(`${base}/search/?q=vercel`);

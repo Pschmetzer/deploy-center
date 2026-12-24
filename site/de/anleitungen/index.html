@@ -900,7 +900,17 @@
 <ul id="site-results" hidden></ul>
 </div>
 
-<nav aria-label="Themen"><p><a href="#stop">Unnötige Builds stoppen</a> · <a href="#cost">Build-Kosten</a> · <a href="#ship">Sicher deployen</a> · <a href="#history">Deploy-Verlauf und Kennzahlen</a> · <a href="#sites">Produktionsseiten prüfen</a> · <a href="#repos">Repos, Schlüssel und Abhängigkeiten</a> · <a href="#agents">Claude, Agenten und Pull Requests</a> · <a href="#app">Die App, das iPhone und dein Mac</a> · <a href="#hosts">Weitere Anbieter im Terminal</a></p></nav>
+<nav aria-label="Themen"><p><a href="#which">Welcher Weg passt?</a> · <a href="#stop">Unnötige Builds stoppen</a> · <a href="#cost">Build-Kosten</a> · <a href="#ship">Sicher deployen</a> · <a href="#history">Deploy-Verlauf und Kennzahlen</a> · <a href="#sites">Produktionsseiten prüfen</a> · <a href="#repos">Repos, Schlüssel und Abhängigkeiten</a> · <a href="#agents">Claude, Agenten und Pull Requests</a> · <a href="#app">Die App, das iPhone und dein Mac</a> · <a href="#hosts">Weitere Anbieter im Terminal</a></p></nav>
+<h2 id="which">Welcher Weg passt?</h2>
+<p>Such links deinen Fall; die Anleitung rechts braucht kein Tool.</p>
+<div class="tablewrap" tabindex="0" role="region" aria-label="Welcher Weg passt?"><table>
+<tr><th scope="col">Du willst</th><th scope="col">Der Weg</th><th scope="col">Anleitung</th></tr>
+<tr><td>Kein Push baut etwas; du deployst, wann du willst</td><td>Auto-Deploy aus</td><td><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel</a> · <a href="/de/anleitungen/render-auto-deploy-abschalten/">Render</a> · <a href="/de/anleitungen/netlify-builds-stoppen/">Netlify</a> · <a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare Pages</a> · <a href="/de/anleitungen/aws-amplify-auto-build-abschalten/">Amplify</a> · <a href="/de/anleitungen/digitalocean-app-platform-builds-stoppen/">DigitalOcean</a> · <a href="/de/anleitungen/coolify-auto-deploy-aus/">Coolify</a></td></tr>
+<tr><td>Pushes auf main deployen weiter, aber nicht jeder</td><td>Eine Ignore-Regel im Build</td><td><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a> · <a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Regel oder Schalter?</a></td></tr>
+<tr><td>Ein Monorepo baut nur die App, die sich geändert hat</td><td>Eine Pfadregel pro Projekt</td><td><a href="/de/anleitungen/monorepo-unveraenderte-builds-ueberspringen/">Ignore-Regeln fürs Monorepo</a></td></tr>
+<tr><td>Vorschauen für Menschen, keine für Bots und Agenten</td><td>Eine Regel auf den Branch-Namen</td><td><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel</a> · <a href="/de/anleitungen/preview-builds-fuer-bots-vermeiden/">Netlify, Cloudflare, Render</a></td></tr>
+<tr><td>Deine Pipeline entscheidet, wann deployt wird</td><td>Ein Deploy-Hook oder ein Workflow</td><td><a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/">Deploy-Hooks</a> · <a href="/de/anleitungen/vercel-aus-github-actions-deployen/">Aus GitHub Actions</a></td></tr>
+</table></div>
 <h2 id="stop">Unnötige Builds stoppen</h2>
 <div class="cards">
   <a href="/de/anleitungen/vercel-auto-deploy-abschalten/"><b>Vercel Auto-Deploy abschalten: drei Wege</b><span>Vercel soll nicht bei jedem Push deployen: Git trennen, git.deploymentEnabled in vercel.json setzen oder einen Ignored Build Step anlegen. Schritte, Code und Abwägungen.</span></a>
