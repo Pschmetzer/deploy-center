@@ -15,6 +15,13 @@ struct WeekDigest {
     var projects: [(name: String, count: Int)] = []
     /// The newest failures, newest first (at most three).
     var latestFailures: [JournalEntry] = []
+    /// What went live: the pull requests of the period's deploys, newest first, each once (at most eight).
+    var shipped: [Shipped] = []
+    struct Shipped: Equatable, Identifiable {
+        let name: String
+        let pr: ShippedPR
+        var id: String { "\(name)#\(pr.n)" }
+    }
     var days = 7
 
     /// Failed share of the deploys, 0...1; nil without a deploy.
@@ -42,6 +49,12 @@ struct WeekDigest {
         d.projects = perProject.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
             .prefix(5).map { (name: $0.key, count: $0.value) }
         d.latestFailures = Array(recent.filter { $0.kind == .failed }.sorted { $0.at > $1.at }.prefix(3))
+        var seen = Set<String>()
+        for e in recent.sorted(by: { $0.at > $1.at }) where e.kind == .live || e.kind == .forced {
+            for pr in e.prs ?? [] where seen.insert("\(e.name)#\(pr.n)").inserted && d.shipped.count < 8 {
+                d.shipped.append(Shipped(name: e.name, pr: pr))
+            }
+        }
         return d
     }
 
@@ -80,6 +93,10 @@ struct WeekDigest {
         if !projects.isEmpty {
             l += ["", "### " + L("Projects", "Projekte")]
             l += projects.map { "- \(mask($0.name)): \($0.count)" }
+        }
+        if !shipped.isEmpty {
+            l += ["", "### " + L("What went live", "Was live ging")]
+            l += shipped.map { "- \(mask($0.name)): #\($0.pr.n) \(scrub($0.pr.title))" }
         }
         if !latestFailures.isEmpty {
             l += ["", "### " + L("Latest failures", "Letzte Fehler")]
@@ -136,6 +153,12 @@ struct WeekDigestView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(L("Projects", "Projekte")).font(.subheadline.weight(.semibold))
                             ForEach(d.projects, id: \.name) { p in Text("\(mask(p.name)): \(p.count)").font(.callout) }
+                        }
+                    }
+                    if !d.shipped.isEmpty {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(L("What went live", "Was live ging")).font(.subheadline.weight(.semibold))
+                            ForEach(d.shipped) { s in Text("\(mask(s.name)): #\(s.pr.n) \(scrub(s.pr.title))").font(.callout).lineLimit(1) }
                         }
                     }
                     if !d.latestFailures.isEmpty {
