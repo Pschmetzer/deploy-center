@@ -977,7 +977,8 @@ struct DeployCenterApp: App {
                 .accessibilityLabel("Deploy Center")
                 .accessibilityValue(active ? L("deploying", "deployt gerade")
                     : failed ? L("a deploy failed", "ein Deploy ist fehlgeschlagen")
-                    : MenuBarSummary.text(waiting: n, failed: MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).count) ?? store.liveDoubt() ?? L("everything is live", "alles ist live"))
+                    : MenuBarSummary.text(waiting: n, failed: MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).count)
+                        ?? MenuBarSummary.muted(store.waiting.projects - n) ?? store.liveDoubt() ?? L("everything is live", "alles ist live"))
             MenuCounterText(choice: MenuBarSummary.Counter(rawValue: menuCounter) ?? .waiting, waiting: n,
                             failed: MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).count,
                             critical: MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).filter { store.isCritical($0) }.count,
@@ -1028,7 +1029,8 @@ struct MenuBarContent: View {
     private func openMain() { MainWindowFront.bringUp(openWindow) }
 
     var body: some View {
-        let w = store.waiting
+        let w = store.menuWaiting
+        let all = store.waiting.projects   // muted ones included: they are still not live, and "deploy all" takes them
         // The same rule as the count (Store.isWaiting): hidden projects stay out.
         let changed = store.allItems.filter { store.isWaiting($0) && !store.isMenuMuted($0) }
             .sorted { ($0.pendingCommits ?? 0) > ($1.pendingCommits ?? 0) }
@@ -1063,7 +1065,9 @@ struct MenuBarContent: View {
         }
         if changed.count == 0 {
             // Only said when it is known: every list in use is connected, read and current; else what is missing.
-            if !connected.isEmpty || !store.loadedAt.isEmpty {
+            if let muted = MenuBarSummary.muted(all) {
+                Button(muted + " …") { showAll = true; onlyChanged = true; openMain() }
+            } else if !connected.isEmpty || !store.loadedAt.isEmpty {
                 if let doubt = store.liveDoubt() { Label(doubt, systemImage: "questionmark.circle") }
                 else { Label(L("Everything merged is live", "Alles Gemergte ist live"), systemImage: "checkmark.circle") }
             }
@@ -1179,7 +1183,7 @@ struct MenuBarContent: View {
         .keyboardShortcut("o")
         Button(sessions.menuTitle) { openWindow(id: "sessions"); NSApp.activate(ignoringOtherApps: true) }
         Button(L("Browser with Claude and ChatGPT …", "Browser mit Claude und ChatGPT …")) { AppBrowser.shared.open() }
-        if w.projects > 0 && !store.observer {
+        if all > 0 && !store.observer {
             Button(L("Deploy everything with changes …", "Alles mit Änderungen deployen …")) {
                 openMain()
                 store.pendingDeployAll = true

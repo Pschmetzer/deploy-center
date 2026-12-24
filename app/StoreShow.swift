@@ -29,6 +29,19 @@ extension Store {
         let hits = items.filter { $0.name == name && (platform == nil || $0.platform.cli == platform) }
         return ShowRequest(name: name, key: hits.count == 1 ? "\(hits[0].platform.cli)/\(hits[0].id)" : nil)   // = Store.key
     }
+    /// A click on a notification can be what started the app: its project is not read yet. Waits for the row, then
+    /// runs `then`; a row that never comes is said, not dropped in silence.
+    func withRow(_ key: String, timeout: Double = 20, then: @escaping @MainActor (Item) -> Void) {
+        if let i = item(key: key) { then(i); return }
+        Task {
+            let end = Date().addingTimeInterval(timeout)
+            while Date() < end {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                if let i = item(key: key) { then(i); return }
+            }
+            show(Toast(text: L("That project is not in the lists.", "Dieses Projekt ist nicht in den Listen."), ok: false))
+        }
+    }
     func show(_ i: Item) { pendingShow = ShowRequest(name: i.name, key: Self.key(i)) }
 
     /// States the app knows; any other is shown as the platform sent it, and logged once.
