@@ -44,7 +44,7 @@ struct ControlRoom: View {
 
     @ViewBuilder private func tiles(_ t: DeploySnapshot.Today) -> some View {
         let s = ControlRoomText.see(t), c = ControlRoomText.collect(t)
-        let st = ControlRoomText.steer(t, cause: perf.shown.flatMap { PerfPillText.cause($0, perf.level) })
+        let st = ControlRoomText.steer(t, cause: perf.status.flatMap { PerfPillText.cause($0, perf.level) })
         let sh = ControlRoomText.ship(changed: changedProjects, deploys: t.deploys)
         tile(L("See", "Sehen"), "eye", s.value, s.detail, s.alert) { openWindow(id: "control") }
         tile(L("Steer", "Steuern"), "slider.horizontal.3", st.value, st.detail, st.alert, action: nil)
