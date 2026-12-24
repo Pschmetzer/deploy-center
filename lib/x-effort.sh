@@ -14,7 +14,7 @@ effort_events() { # effort_events <days>: "<iso time>\t<project>"
     find "$d" -maxdepth 2 -name '*.jsonl' -mtime -"$(($1 + 1))" -exec cat {} + 2>/dev/null \
       | jq -rR 'fromjson? | objects | select(.timestamp and .cwd) | "\(.timestamp)\t\(.cwd | sub("/\\.claude/worktrees/.*"; "") | split("/") | last)"' 2>/dev/null || true
   fi
-  j="$(journal_file)"
+  j="$(journal_all_file)"
   [ ! -s "$j" ] || jq -rR 'fromjson? | objects | select(.at and .name) | "\(.at)\t\(.name)"' "$j" 2>/dev/null || true
 }
 

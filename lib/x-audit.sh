@@ -70,7 +70,7 @@ AUDIT_NORM_JQ='
   [ split("\n")[] | fromjson? | select(type == "object") | entry($origin) | select(.t != null) ]'
 
 audit_entries() {   # all entries as one JSON array, oldest first
-  local jf f tmp; jf="$(journal_file)"; tmp="$(mktemp)"
+  local jf f tmp; jf="$(journal_all_file)"; tmp="$(mktemp)"
   { if [ -s "$jf" ]; then jq -cRs --arg origin mac "$AUDIT_NORM_JQ" "$jf"; else echo '[]'; fi
     if [ -s "$TEAM_JOURNAL" ]; then jq -cRs --arg origin team "$AUDIT_NORM_JQ" "$TEAM_JOURNAL"; else echo '[]'; fi
     for f in "$(audit_dir)"/*.jsonl; do [ -s "$f" ] || continue; jq -cRs --arg origin "audit/${f##*/}" "$AUDIT_NORM_JQ" "$f"; done
@@ -83,7 +83,7 @@ audit_entries() {   # all entries as one JSON array, oldest first
 # audit_all team|journal: the lines of this Mac's team journal (or journal) and of that kind in the imported logs, each once.
 audit_all() {
   local own f files=()
-  if [ "$1" = team ]; then own="$TEAM_JOURNAL"; else own="$(journal_file)"; fi
+  if [ "$1" = team ]; then own="$TEAM_JOURNAL"; else own="$(journal_all_file)"; fi  # with the monthly archives
   [ ! -s "$own" ] || files+=("$own")
   for f in "$(audit_dir)"/*.jsonl; do [ ! -s "$f" ] || files+=("$f"); done
   [ "${#files[@]}" -gt 0 ] || return 0

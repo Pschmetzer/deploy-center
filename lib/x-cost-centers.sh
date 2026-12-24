@@ -99,7 +99,7 @@ x_cost_centers_main() {
   [ "${json:-0}" != 1 ] || fmt=json
   local costs out jf
   if [ "$by" = deploys ]; then
-    jf="$(journal_file)"
+    jf="$(journal_all_file)"
     out="$( { [ ! -s "$jf" ] || cat "$jf"; } | costc_deploys_from "$(costc_map)" "$days" "$(date +%s)")" || die "The journal could not be read."
     case "$fmt" in json) jq . <<<"$out" ;; csv) costc_csv <<<"$out" ;; *) costc_print <<<"$out" ;; esac
     return 0

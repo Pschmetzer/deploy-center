@@ -123,7 +123,7 @@ x_evening_main() {
   fi
   d="$(prs_state 2>/dev/null)" || d='{}'; jq -e 'type == "object"' <<<"$d" >/dev/null 2>&1 || d='{}'
   f="$(af_state 2>/dev/null)" || f='{"fires":[]}'; jq -e 'type == "object"' <<<"$f" >/dev/null 2>&1 || f='{"fires":[]}'
-  local jf; jf="$(journal_file)"
+  local jf; jf="$(journal_all_file)"
   if [ -s "$jf" ]; then out="$(evening_from "$now" "$since" "$d" "$f" "$gh" "$open" < "$jf")"; else out="$(evening_from "$now" "$since" "$d" "$f" "$gh" "$open" < /dev/null)"; fi
   [ -n "$out" ] || die "The evening report could not be made (a state file is not JSON?)."
   # The Mac's day (lib/x-perf-out.sh); today's figures, so not with --hours.

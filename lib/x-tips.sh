@@ -50,7 +50,7 @@ tips_used() {
       file:*) f="$CONFIG_DIR/${part#file:}"
         if [ -d "$f" ]; then [ -z "$(ls -A "$f" 2>/dev/null)" ] || return 0
         elif [ -s "$f" ]; then case "$(tr -d ' \n\t' < "$f" 2>/dev/null)" in ""|"[]"|"{}") ;; *) return 0 ;; esac; fi ;;
-      journal:*) j="$(journal_file)"
+      journal:*) j="$(journal_all_file)"
         [ ! -s "$j" ] || ! grep -iqE -- "\"(result|detail)\":\"[^\"]*${part#journal:}" "$j" 2>/dev/null || return 0 ;;
     esac
   done

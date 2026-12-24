@@ -18,7 +18,7 @@ x_on_this_day_main() {
     shift
   done
   [ -n "$day" ] || day="$(date -u +%m-%d)"
-  j="$(journal_file)"; [ -s "$j" ] || j=/dev/null
+  j="$(journal_all_file)"; [ -s "$j" ] || j=/dev/null
   out="$(jq -Rnc --arg d "$day" --arg year "$(date -u +%Y)" '{day: $d, deploys: [inputs | fromjson? | objects
     | select((.at // "" | .[5:10]) == $d and .at[0:4] < $year
         and (.result == "live" or (.result == "other" and (.detail // "" | tostring | test("^Started")))))

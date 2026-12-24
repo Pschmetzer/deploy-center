@@ -22,7 +22,7 @@ x_change_log_main() {
   done
   [[ "$days" =~ ^[0-9]+$ ]] && [ "$days" -ge 1 ] && [ "$days" -le 3650 ] || die_usage "--days is a number from 1 to 3650"
   if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_CHANGE_LOG_NOW:-}" ]; then now="$DEPLOYS_CHANGE_LOG_NOW"; else now="$(date +%s)"; fi
-  jf="$(journal_file)"
+  jf="$(journal_all_file)"
   r="$( { [ -s "$jf" ] && cat "$jf" || true; } | jq -R 'try fromjson catch null' | jq -s -c --arg p "$project" \
         --argjson since "$((now - days * 86400))" --argjson days "$days" '
       def t: (.at // "") | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null;

@@ -114,7 +114,7 @@ x_dora_main() {
     shift
   done
   now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
-  jf="$(journal_file)"
+  jf="$(journal_all_file)"
   if [ -s "$jf" ]; then merged="$(dora_merged "$jf" "$now" "$days" "$p" "$offline")"; else merged="{}"; fi
   w="$( { [ ! -s "$jf" ] || cat "$jf"; } | dora_from "$now" "$days" "$p" "$merged")" || w=""
   [ -n "$w" ] || die "Could not read the journal $jf."

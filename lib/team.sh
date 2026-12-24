@@ -751,7 +751,7 @@ team_gate() {
 # requireRollbackPlan (docs/CHANGE-MANAGEMENT.md): a production deploy needs a successful production deploy of the project
 # in the journal to roll back to (no older than N days with a number). team_rollback_target <project> [<days>]: its time.
 team_rollback_target() {
-  local f; f="$(journal_file 2>/dev/null)"; [ -s "$f" ] || return 0
+  local f; f="$(journal_all_file 2>/dev/null)"; [ -s "$f" ] || return 0
   jq -Rrn --arg n "$1" --arg d "${2:-}" --argjson now "$(team_now)" '[inputs | fromjson? | select(type == "object" and .name == $n
       and (.result == "live" or .result == "rollback")) | .at | strings | select(test("^[0-9]{4}-"))] | sort | last // empty
     | select($d == "" or (((sub("\\.[0-9]+"; "") | fromdateiso8601? // 0)) >= $now - (($d | tonumber) * 86400)))' "$f" 2>/dev/null

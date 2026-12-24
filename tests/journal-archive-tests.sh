@@ -1,0 +1,39 @@
+#!/bin/bash
+# The reading commands count the lines the app moved to journal-archive-YYYY-MM.jsonl; `journal verify` and writing
+# stay on the live file. No network, no real projects.
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
+set -uo pipefail
+cd "$(dirname "$0")/.." || exit 1
+exec </dev/null
+fails=0
+ok()   { echo "ok   $1"; }
+fail() { echo "FAIL $1: $2"; fails=$((fails+1)); }
+expect() { [ "$2" = "$3" ] && ok "$1" || fail "$1" "expected [$3], got [$2]"; }
+
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+export DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_TESTING=1 TZ=UTC DEPLOYS_NOTIFY=0
+export DEPLOYS_JOURNAL="$tmp/data/journal.jsonl"
+mkdir -p "$HOME" "$DEPLOYS_CONFIG" "$tmp/data"
+
+line() { printf '{"at":"%s","platform":"Vercel","name":"%s","result":"live","detail":""}' "$1" "$2"; }
+names() { ./deploys journal export 2>/dev/null | tail -n +2 | cut -d, -f3 | tr -d '"' | paste -sd, -; }
+
+line 2026-03-01T10:00:00Z now-web > "$DEPLOYS_JOURNAL"; echo >> "$DEPLOYS_JOURNAL"
+expect "without an archive: the journal alone" "$(names)" "now-web"
+expect "without an archive: no copy is made" "$([ -e "$tmp/data/.journal-all.jsonl" ] && echo yes || echo no)" no
+
+# The older month is cut off without its last newline: it must not glue to the next file.
+line 2026-01-05T10:00:00Z old-web > "$tmp/data/journal-archive-2026-01.jsonl"
+line 2026-02-05T10:00:00Z mid-web > "$tmp/data/journal-archive-2026-02.jsonl"; echo >> "$tmp/data/journal-archive-2026-02.jsonl"
+expect "export: archives first, then the journal" "$(names)" "old-web,mid-web,now-web"
+expect "wrapped: counts the archived deploys" "$(./deploys wrapped --year 2026 --json 2>/dev/null | grep -c 'old-web')" \
+  "$(./deploys wrapped --year 2026 --json 2>/dev/null | grep -c 'now-web')"
+expect "report: a month that is only in an archive" "$(./deploys journal report --month 2026-01 2>/dev/null | grep -c 'old-web')" 1
+expect "the copy is private" "$(ls -l "$tmp/data/.journal-all.jsonl" | cut -c1-10)" "-rw-------"
+expect "journal verify reads the live file only" "$(./deploys journal verify --json 2>/dev/null | jq -r .lines)" 1
+
+rm "$tmp"/data/journal-archive-*.jsonl
+expect "archives gone: the journal alone again" "$(names)" "now-web"
+expect "archives gone: the copy goes too" "$([ -e "$tmp/data/.journal-all.jsonl" ] && echo yes || echo no)" no
+
+[ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }

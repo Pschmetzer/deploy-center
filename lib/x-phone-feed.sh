@@ -294,7 +294,7 @@ pf_readonly() {
 # pf_build <now>: the whole feed.
 pf_build() {
   local now="$1" jf local_ parts="{}" p cc
-  jf="$(journal_file)"
+  jf="$(journal_all_file)"
   cc="$(jq -c '(.centers // {}) | if type == "object" then with_entries(select((.value | type) == "string" and (.key | length) <= 80) | .value |= .[0:60]) else {} end' \
     "$CONFIG_DIR/cost-centers.json" 2>/dev/null)" || cc=""
   [ -n "$cc" ] || cc='{}'

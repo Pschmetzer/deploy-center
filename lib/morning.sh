@@ -223,7 +223,7 @@ morning_main() {
   fi
   d="$(prs_state 2>/dev/null)" || d='{}'; jq -e 'type == "object"' <<<"$d" >/dev/null 2>&1 || d='{}'
   f="$(af_state 2>/dev/null)" || f='{"fires":[]}'; jq -e 'type == "object"' <<<"$f" >/dev/null 2>&1 || f='{"fires":[]}'
-  local jf; jf="$(journal_file)"
+  local jf; jf="$(journal_all_file)"
   if [ -s "$jf" ]; then out="$(morning_from "$now" "$hours" "$d" "$f" "$w" < "$jf")"; else out="$(morning_from "$now" "$hours" "$d" "$f" "$w" < /dev/null)"; fi
   out="$(morning_people <<<"$out")"
   out="$(morning_sessions <<<"$out")"

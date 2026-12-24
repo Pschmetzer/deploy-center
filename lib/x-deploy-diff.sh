@@ -95,7 +95,7 @@ x_deploy_diff_main() {
   [ -n "$b" ] || b=1
   [ "$a" != "$b" ] || die_usage "Deploy $a against itself shows nothing: name two deploys (deploys deploy-diff $p 2 1)"
   declare -F deploy_diff_list >/dev/null && [ -n "${RISK_DEF:-}" ] || die "deploy-diff needs lib/risk.sh next to deploys"
-  j="$(journal_file)"; [ -f "$j" ] || j=/dev/null
+  j="$(journal_all_file)"; [ -f "$j" ] || j=/dev/null
   list="$(deploy_diff_list "$p" "$(date +%s)" < "$j")" || die "Could not read the journal"
   [ "$(jq length <<<"$list")" -ge 1 ] || die "The journal has no deploy of $p with a commit."
   ea="$(deploy_diff_pick "$list" "$a")"; [ -n "$ea" ] || die "No deploy $a of $p in the journal ($(jq length <<<"$list") with a commit: deploys history $p)."

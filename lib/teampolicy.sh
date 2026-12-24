@@ -156,7 +156,7 @@ team_policy_gate() {
   # The journal rules first: they need no network.
   local c lim
   if [ "$(jq -r '[.maxDeploysPerDay, .minMinutesBetweenDeploys, .noDeployAfterFailureMinutes] | map(select(. != null)) | length' <<< "$r")" -gt 0 ]; then
-    c="$(team_journal_counts "$p" "$now" "$(journal_file 2>/dev/null)")"
+    c="$(team_journal_counts "$p" "$now" "$(journal_all_file 2>/dev/null)")"
     lim="$(jq -r '.maxDeploysPerDay // empty' <<< "$r")"
     if [ -n "$lim" ] && [ "$(jq -r .today <<< "$c")" -ge "$lim" ]; then
       team_policy_refuse "$plat" "$p" maxDeploysPerDay "$(jq -r .today <<< "$c") deploys today already (at most $lim a day, UTC)"

@@ -64,7 +64,7 @@ x_since_incident_main() {
   now="${DEPLOYS_NOW:-}"; [ -n "$now" ] && [ "${DEPLOYS_TESTING:-}" = 1 ] || now="$(date +%s)"
   at="$(incident_epoch "$when" "$now" 2>/dev/null)" || at=""
   [ -n "$at" ] || die_usage "$SINCE_INCIDENT_USAGE"
-  jf="$(journal_file)"; [ -s "$jf" ] || jf=/dev/null
+  jf="$(journal_all_file)"; [ -s "$jf" ] || jf=/dev/null
   out="$(incident_from "${at%.*}" "$hours" "$p" < "$jf")" || die "Could not read the journal"
   if [ "$offline" = 0 ] && command -v gh >/dev/null 2>&1; then
     n="$(jq '.deploys | length' <<<"$out")"; i=0

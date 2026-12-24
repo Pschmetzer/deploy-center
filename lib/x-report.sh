@@ -102,7 +102,7 @@ x_report_main() {
     esac
     shift
   done
-  jf="$(journal_file)"; now="$(date +%s)"
+  jf="$(journal_all_file)"; now="$(date +%s)"
   if [ -s "$jf" ]; then out="$(report_from "$now" "$days" < "$jf")"; else out="$(report_from "$now" "$days" < /dev/null)"; fi
   # The CSV is per project; it needs no savings, so it never asks the network.
   if [ "$savings" = 1 ] && [ "$fmt" != csv ] && declare -F digest_savings >/dev/null; then

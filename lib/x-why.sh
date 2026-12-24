@@ -50,7 +50,7 @@ why_checks() {
     [ -z "$t" ] || why_row team-window true "the shared window of deploy-center.json: $t" "deploys config (or --force \"why\" once)"
   fi
   if declare -F failing_from >/dev/null; then
-    jf="$(journal_file)"; [ -s "$jf" ] || jf=/dev/null
+    jf="$(journal_all_file)"; [ -s "$jf" ] || jf=/dev/null
     r="$(failing_from "$now" < "$jf" 2>/dev/null | jq -c --arg p "$p" --arg b "$bare" '[.projects[] | select(.name == $b or .project == $p or ((.platform | ascii_downcase) + ":" + .name) == $p)][0] // empty')" || r=""
     if [ -n "$r" ]; then
       why_row failed true "$(jq -r '"the newest deploy failed \(.sinceHours) h ago\(if .detail != "" then " (\(.detail))" else "" end)\(if .ack then "; acknowledged: \(.ack.text)" else "" end)"' <<<"$r")" "deploys logs $bare"

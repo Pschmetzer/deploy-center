@@ -3561,7 +3561,7 @@ case "${1:-} ${2:-}" in
     # line shows as a broken link. The first line is not checked (the app shortens the file from the front).
     jf="$(journal_file)"
     case "${2:-}" in
-    export)
+    export) jf="$(journal_all_file)"
       # journal export [--since YYYY-MM-DD] [--project <name>]: the journal as CSV (idea 27). Text that a spreadsheet
       # could read as a formula (= + - @ first) gets a ' in front.
       since=""; proj=""; shift 2
@@ -3576,7 +3576,7 @@ case "${1:-} ${2:-}" in
         | select($since == "" or ((.at // "") >= $since)) | select($proj == "" or .name == $proj)
         | [.at, .platform, .name, .result, .detail] | map(. // "" | tostring | if test("^[=+@\t\r-]") then "\u0027" + . else . end) | @csv' "$jf"
       exit 0 ;;
-    report)
+    report) jf="$(journal_all_file)"
       # journal report [--month YYYY-MM]: what happened in a month (local time, as the default month), as Markdown (idea 38).
       mon="$(date +%Y-%m)"; shift 2
       while [ $# -gt 0 ]; do case "$1" in

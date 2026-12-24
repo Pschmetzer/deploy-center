@@ -44,7 +44,7 @@ owners_kgroup() {
 
 # owners_digest <days>: the digest per owner, text or JSON (json=1). Called by digest_main for --by-owner.
 owners_digest() {
-  local days="$1" jf out; jf="$(journal_file)"; [ -s "$jf" ] || jf=/dev/null
+  local days="$1" jf out; jf="$(journal_all_file)"; [ -s "$jf" ] || jf=/dev/null
   out="$(owners_digest_from "$(date +%s)" "$days" "$(owners_load)" < "$jf")" || die "Could not read the journal"
   out="$(owners_kgroup "$out" "${OWNERS_MIN_GROUP:-0}")"
   ! jq -e '.[0].grouped' <<<"$out" >/dev/null 2>&1 || [ "${json:-0}" = 1 ] || echo "Fewer than $OWNERS_MIN_GROUP owners: only the totals (--min-group)."
