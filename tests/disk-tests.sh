@@ -319,7 +319,18 @@ rm -f "$tmp/bin/cp"
 
 # transcript-days: a 5-day-old transcript goes with 3 days, stays with 14.
 P2="$HOME/.claude/projects/-x-days"; mkdir -p "$P2"; echo '{}' > "$P2/s5.jsonl"; touch -t "$(date -v-5d +%Y%m%d%H%M 2>/dev/null || date -d "5 days ago" +%Y%m%d%H%M)" "$P2/s5.jsonl"
-expect "transcript-days default" "$(cli disk transcript-days)" 14
+expect "transcript-days default" "$(cli disk transcript-days)" 30
+mkdir -p "$HOME/.claude"; [ ! -f "$HOME/.claude/settings.json" ] || cp "$HOME/.claude/settings.json" "$tmp/claude-settings.bak"
+for v in 0 '"3650"' 1.5; do
+  echo "{\"cleanupPeriodDays\":$v}" > "$HOME/.claude/settings.json"
+  expect "doctor: cleanupPeriodDays $v is invalid" "$(cli doctor --text | grep -c 'cleanupPeriodDays is invalid')" 1
+done
+expect "invalid cleanupPeriodDays: the default is shown" "$(cli disk transcript-days)" 30
+echo '{"cleanupPeriodDays":2}' > "$HOME/.claude/settings.json"
+expect "doctor: a very short period is named" "$(cli doctor --text | grep -c 'after 2 day(s)')" 1
+echo '{"cleanupPeriodDays":90}' > "$HOME/.claude/settings.json"
+expect "doctor: nothing to say about 90 days" "$(cli doctor --text | grep -c cleanupPeriodDays)" 0
+rm "$HOME/.claude/settings.json"; [ ! -f "$tmp/claude-settings.bak" ] || cp "$tmp/claude-settings.bak" "$HOME/.claude/settings.json"
 cli disk free --yes >/dev/null 2>&1
 expect "5 days old stays with 14" "$([ -e "$P2/s5.jsonl" ] && echo kept)" kept
 cli disk transcript-days 3 >/dev/null
