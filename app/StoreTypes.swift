@@ -41,8 +41,10 @@ extension Store {
     /// `project` is the row's `Store.key` when the line is about one project: a click opens its log.
     struct Message: Identifiable, Codable {
         var id = UUID(); let date: Date; let text: String; let ok: Bool; var project: String? = nil
+        /// Where the notification of this line led (`NotifyTarget`): the list offers "Open".
+        var link: String? = nil
         init(date: Date, text: String, ok: Bool, project: String? = nil) { self.date = date; self.text = text; self.ok = ok; self.project = project }
-        private enum CodingKeys: String, CodingKey { case id, date, text, ok, project }
+        private enum CodingKeys: String, CodingKey { case id, date, text, ok, project, link }
         /// Files written before the id was kept get a new one.
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -51,6 +53,11 @@ extension Store {
             text = try c.decode(String.self, forKey: .text)
             ok = try c.decode(Bool.self, forKey: .ok)
             project = try c.decodeIfPresent(String.self, forKey: .project)
+            link = try c.decodeIfPresent(String.self, forKey: .link)
+        }
+        /// A note that says what the list already holds from the last day moves up instead of standing there twice.
+        static func noting(_ m: Message, in list: [Message]) -> [Message] {
+            [m] + list.filter { $0.text != m.text || m.date.timeIntervalSince($0.date) > 86400 }
         }
     }
 

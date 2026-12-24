@@ -90,6 +90,19 @@ import AppKit
         let back = try! dec.decode([Store.Message].self, from: try! enc.encode([m]))
         expect("messages: kept across a restart", "\(back[0].text) \(back[0].ok) \(back[0].project ?? "") \(back[0].date.timeIntervalSince1970)", "app failed false vercel/app 1000.0")
     }
+    // Every notification leaves a line, with where it leads; said again within a day it is one line.
+    MainActor.assumeIsolated {
+        var got: [Store.Message] = []
+        Notify.record = { got = Store.Message.noting($0, in: got) }
+        defer { Notify.record = nil }
+        Notify.post("Mac is throttling", "slow")
+        Notify.post("Mac is throttling", "slow")
+        Notify.post("acme-shop failed", "", failed: true, listed: false)
+        Notify.remind("A session waits", "shop", id: "control-wait-abc", then: nil)
+        expect("messages: notes are listed once, say's own line is not doubled", got.map(\.text), ["A session waits – shop", "Mac is throttling – slow"])
+        let back = try! JSONDecoder().decode(Store.Message.self, from: try! JSONEncoder().encode(got[0]))
+        expect("messages: the line keeps where the note led", back.link?.hasPrefix("deploycenter://control") ?? false, true)
+    }
     func pump(_ seconds: Double = 20, _ work: @escaping @MainActor () async -> Void) {
         nonisolated(unsafe) var done = false
         Task { @MainActor in await work(); done = true }
