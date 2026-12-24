@@ -31,6 +31,10 @@ has "loops: text" "$t" "the same error 3x in 10 min"
 has "loops: only shown" "$t" "nothing was stopped"
 expect "loops: none" "$(DEPLOYS_CLAUDE_PROJECTS="$tmp/none" cli control loops)" "No session turns in circles (the same error or call 3 times within 10 min)."
 cli control loops --n 1 >/dev/null 2>&1; expect "loops: --n 1 is refused" "$?" 2
+# test, change, test, change, test: the same call three times, but an Edit between each → no loop; without edits it is one
+{ for i in 1 2 3; do call s6-edit "t$i" "2027-01-05T11:5$i:00Z" Bash "npm test"; [ "$i" = 3 ] || call s6-edit "e$i" "2027-01-05T11:5$i:30Z" Edit "/work/shop/a.ts"; done; } > "$p/s6-edit.jsonl"
+expect "loops: an edit between the calls ends the count" "$(cli control loops --json | jq -c '[.[] | .session] | index("s6-edit")')" null
+rm "$p/s6-edit.jsonl"
 # a key in an error text is masked
 fake="ghp_$(printf 'a%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20)"
 { for i in 1 2 3; do err s5-key "$i" "2027-01-05T11:5$i:00Z" "fatal: auth failed for $fake"; done; } > "$p/s5-key.jsonl"

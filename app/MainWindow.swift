@@ -253,7 +253,7 @@ struct ContentView: View {
         // The list's own scope (the tab, or every platform under "All"): the same count as the summary bar and the
         // "Waiting" chip (Store.isWaiting), in the same words.
         let n = store.waiting(for: scopes).projects
-        let failed = store.failedCount()
+        let failed = store.failedCount(scopes)
         let waits = n == 0 ? "" : waitingProjectsText(n)
         let bad = failed == 0 ? "" : L("\(failed) with a failed build", "\(failed) mit fehlgeschlagenem Build")
         let did = HeaderRules.todayText(JournalStats.todaySummary(SearchJournal.recent()))

@@ -3,13 +3,13 @@
 # → the first error block of its newest build log as a prompt for Claude Code, Cursor or a chat, on stdout, for Alfred's
 # "Copy to Clipboard". Read-only: it reads `deploys logs`, which masks keys, tokens and passwords itself.
 # The excerpt is the CLI's own (deploys ai): from 10 lines before the first error line, 80 lines at most; without an
-# error line, the last 80 lines. Only a project name passes (letters, digits, . _ : -); anything else is refused.
+# error line, the last 80 lines. Only a project name passes (letters, digits, . _ : -, one / for project/service); anything else is refused.
 #
 # Env: DEPLOYS  the CLI (default: the app bundle, then deploys on PATH)
 set -uo pipefail
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 arg="${1:-}"; ref="${arg#error }"
-[[ "$arg" == "error "* && "$ref" =~ ^[A-Za-z0-9._:-]+$ ]] || { echo "Not a project: $arg" >&2; exit 1; }
+[[ "$arg" == "error "* && "$ref" =~ ^[A-Za-z0-9._:-]+(/[A-Za-z0-9._-]+)?$ && "$ref" != *..* ]] || { echo "Not a project: $arg" >&2; exit 1; }
 # shellcheck source=find-cli.sh
 . "$(dirname "$0")/find-cli.sh"
 bin="$(alfred_cli)"; [ -n "$bin" ] || bin="deploys"

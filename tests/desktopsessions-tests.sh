@@ -92,7 +92,7 @@ expect "an idle process is done" "$(st 'Idle process')" "done"
 expect "lower-case state is read" "$(st '')" "done"
 expect "deleted_ and broken files are skipped" "$(jq -r '[.accounts[].sessions[] | select(.title == "Not a local file")] | length' <<<"$j")" 0
 
-expect "totals" "$(jq -c '.totals' <<<"$j")" '{"accounts":3,"open":14,"done":5,"waiting":3,"running":2,"stopped":0,"closable":1,"accountsWithDone":3}'
+expect "totals" "$(jq -c '.totals' <<<"$j")" '{"accounts":3,"open":14,"done":5,"waiting":3,"running":2,"stopped":0,"scheduledNotes":0,"closable":1,"accountsWithDone":3}'
 expect "per account" "$(jq -c '[.accounts[] | [.open, .done, .waiting, .running, .idle]]' <<<"$j")" '[[8,2,1,1,1],[5,2,2,1,0],[1,1,0,0,0]]'
 expect "idle hours" "$(jq -r '[.accounts[].sessions[] | select(.title == "No PR, idle") | .idleHours][0]' <<<"$j")" 30
 expect "fallback labels, sorted" "$(jq -c '[.accounts[].label]' <<<"$j")" '["Account 1 (11111111)","Account 2 (22222222)","Account 3 (33333333)"]'
@@ -117,7 +117,23 @@ expect "deploys desktop-sessions --json" "$(./deploys desktop-sessions --json | 
 ./deploys desktop-sessions nonsense >/dev/null 2>&1; expect "unknown subcommand" "$?" 2
 
 # no folder at all
-expect "no base folder" "$(DEPLOYS_DESKTOP_SESSIONS_BASE="$tmp/none" d --json | jq -c '.totals')" '{"accounts":0,"open":0,"done":0,"waiting":0,"running":0,"stopped":0,"closable":0,"accountsWithDone":0}'
+expect "no base folder" "$(DEPLOYS_DESKTOP_SESSIONS_BASE="$tmp/none" d --json | jq -c '.totals')" '{"accounts":0,"open":0,"done":0,"waiting":0,"running":0,"stopped":0,"scheduledNotes":0,"closable":0,"accountsWithDone":0}'
+
+# A scheduled run that ended and left a note waits on nobody: idle, never stopped and never closable. One whose
+# process is still there, or that asked a question, waits.
+keep="$base"; base="$tmp/notes"
+note='"scheduledTaskId":"nightly","postTurnSummary":{"status_category":"blocked","needs_action":"Sign in again"}'
+old30="\"lastActivityAt\":$(( (now - 30 * 3600) * 1000 ))"
+desk $A1 $O1 41 "{\"title\":\"Ended run\",$note,$old30}"
+desk $A1 $O1 42 "{\"title\":\"Live run\",$note,$old30}"; live "$$" 42 "cccccccc-0000-4000-8000-000000000042" idle
+desk $A1 $O1 43 "{\"title\":\"Asking run\",$note,$old30,\"interruptedAwaitingPerson\":{\"kind\":\"q\"}}"
+echo "$$" >> "$tmp/fx/alive"
+notes="$(DEPLOYS_DESKTOP_SESSIONS_BASE="$base" d --json)"
+expect "scheduled notes: states" "$(jq -c '[.accounts[].sessions[] | {(.title): [.state, .closable]}] | add | [."Ended run", ."Live run", ."Asking run"]' <<<"$notes")" \
+  '[["idle",false],["waiting",false],["waiting",false]]'
+expect "scheduled notes: counted apart" "$(jq -c '[.totals.waiting, .totals.scheduledNotes]' <<<"$notes")" '[2,1]'
+rm -f "$tmp/live/$$.json"; base="$keep"
+
 expect "no fixture answers" "$(rm -f "$tmp/fx/agents.json" "$tmp/fx/auth.json"; d --json | jq -c '[.accounts[].active]')" '[false,false,false]'
 
 # Stopped sessions: a fourth account with transcripts (DEPLOYS_CLAUDE_PROJECTS).

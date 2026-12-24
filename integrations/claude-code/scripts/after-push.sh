@@ -185,7 +185,7 @@ one="$(jq -r --arg repo "$repo" --arg br "$branch" "
   | map((if (.pendingCommits | type) == \"number\"
         then \"\\(.pendingCommits) commit\\(if .pendingCommits == 1 then \"\" else \"s\" end) waiting on \\(.name | clean)\"
         else \"changes waiting on \\(.name | clean)\" end)
-        + (if ((.lastState // \"\") | tostring | test(\"fail|error\"; \"i\")) and (.name | tostring | test(\"\\\\A[A-Za-z0-9._:-]{1,60}\\\\z\"))
+        + (if ((.lastState // \"\") | tostring | test(\"fail|error\"; \"i\")) and (.name | tostring | test(\"\\\\A(?=.{1,60}\\\\z)[A-Za-z0-9._:-]+(/[A-Za-z0-9._-]+)?\\\\z\"))
            then \" (its last build failed: /deploy-center:deploys-fix \\(.name))\" else \"\" end))
   | if length == 0 then empty else \"\\(join(\", \")): deploy when ready (deploys changed)\" end
   end" "$tmp/out" 2>/dev/null)"
