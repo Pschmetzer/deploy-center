@@ -299,6 +299,12 @@ echo '{"cloudMax":' > "$DEPLOYS_CONFIG/dispatch.json"
 o="$("$D" dispatch set perSession 2 2>&1)"; case "$o" in *"could not be read"*) ok "set: damaged dispatch.json is told" ;; *) fail "set: damaged dispatch.json is told" "$o" ;; esac
 expect "set: and the file stays" "$(cat "$DEPLOYS_CONFIG/dispatch.json")" '{"cloudMax":'
 eval "$(sed -n '/^atomic_write() {/,/^}/p' "$D")"
+eval "$(sed -n '/^link_target() {/,/^}/p' "$D")"
+mkdir -p "$tmp/dot" "$tmp/cfg"; echo '{"old":1}' > "$tmp/dot/r.json"; ln -s "$tmp/dot/r.json" "$tmp/cfg/r.json"
+echo '{"new":2}' | atomic_write "$tmp/cfg/r.json"
+expect "atomic_write: a symlink stays a link, the target is replaced" "$([ -L "$tmp/cfg/r.json" ] && echo link) $(cat "$tmp/dot/r.json")" 'link {"new":2}'
+ln -s ../dot/r2.json "$tmp/cfg/r2.json"; echo '{"x":1}' | atomic_write "$tmp/cfg/r2.json"
+expect "atomic_write: a relative, dangling link is followed" "$([ -L "$tmp/cfg/r2.json" ] && echo link) $(cat "$tmp/dot/r2.json")" 'link {"x":1}'
 echo '{"a":1}' > "$tmp/k.json"; : | atomic_write "$tmp/k.json"; expect "atomic_write: nothing never replaces a .json" "$? $(cat "$tmp/k.json")" '1 {"a":1}'
 echo a > "$tmp/k.txt"; : | atomic_write "$tmp/k.txt"; expect "atomic_write: a text list may get empty" "$? $(wc -c < "$tmp/k.txt" | tr -d ' ')" "0 0"
 

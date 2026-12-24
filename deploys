@@ -447,9 +447,19 @@ die() {
 dbg() { [ -z "${DEPLOYS_DEBUG:-}" ] || { printf 'debug: %s\n' "$*" | af_mask >&2 2>/dev/null || true; }; }
 die_usage() { local _dm="$*"; ! declare -F err_text >/dev/null || err_text _dm "$*"; echo "${ERED:-}Error:${EPLAIN:-} $_dm" >&2; ! declare -F die_json >/dev/null || DIE_CODE=usage die_json "$_dm"; exit 2; }
 # atomic_write <file>: stdin becomes the whole file or nothing (temp file, then mv), mode 600; a .json never an empty one.
+# A symlink (a config kept in a dotfiles repo) is followed: the target is replaced, the link stays; the temp file sits next to the target.
+link_target() {  # link_target <path>: the file a chain of symlinks ends at (at most 20 hops; bash 3.2, no readlink -f)
+  local f="$1" n=0 l
+  while [ -L "$f" ] && [ "$n" -lt 20 ]; do
+    l="$(readlink "$f")" || break
+    case "$l" in /*) f="$l" ;; *) f="$(dirname "$f")/$l" ;; esac
+    n=$((n + 1))
+  done
+  printf '%s' "$f"
+}
 atomic_write() {
-  local t; mkdir -p "$(dirname "$1")" 2>/dev/null; t="$(mktemp "$1.XXXXXX")" || return 1
-  if cat > "$t" && { [[ "$1" != *.json ]] || [ -s "$t" ]; } && mv "$t" "$1"; then return 0; fi
+  local dst t; dst="$(link_target "$1")"; mkdir -p "$(dirname "$dst")" 2>/dev/null; t="$(mktemp "$dst.XXXXXX")" || return 1
+  if cat > "$t" && { [[ "$dst" != *.json ]] || [ -s "$t" ]; } && mv "$t" "$dst"; then return 0; fi
   rm -f "$t"; return 1
 }
 # json_keep <file> [jq test]: asked before a file is rewritten. One that is there but cannot be read ends the command, so it
