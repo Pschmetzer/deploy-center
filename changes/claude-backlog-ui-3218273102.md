@@ -4,3 +4,4 @@
 - After "Ask again", switching the release notes between EN and DE shows the kept answer again instead of spending tokens.
 - Claude's cost of today and of the repo agents is written as your language writes money ("3,40 $" in German).
 - The cloud cleaner says when pull requests can't be checked (gh not signed in), in the app and in `deploys claude cleanup`, and archives none of those sessions.
+- A cloud session archived with `deploys claude archive` keeps its title in the history.
