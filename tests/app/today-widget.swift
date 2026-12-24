@@ -176,9 +176,6 @@ func suite_today() {
     """.utf8))
     expect("done today: a pull request counts once", sameTwice.merged, 2)
     expect("done today: a list from another day is not shown", DoneTodayText.isToday(sameTwice, now: noon, calendar: cal), false)
-    var cloudOnly = none
-    cloudOnly.sessions = .init()
-    cloudOnly.sessions?.cloudOpen = 2
     expect("control room: cloud only, running is not known", ControlRoomText.see(cloudOnly).value, "–")
     expect("control room: a conflict opens Speed Mode, a waiting session none", [ControlRoomText.window(.conflict), ControlRoomText.window(.waiting)], ["speed", nil])
     var busy = none
