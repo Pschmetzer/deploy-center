@@ -17,6 +17,9 @@ struct DiskCachesPlan: Decodable, Equatable {
     /// What goes: every folder that is not kept.
     func kb(keeping: Set<String>) -> Int { items.reduce(0) { keeping.contains($1.name) ? $0 : $0 + ($1.kb ?? 0) } }
 
+    /// Ticked folders that could not be measured: the total is a floor then.
+    func partial(keeping: Set<String>) -> Bool { items.contains { $0.kb == nil && !keeping.contains($0.name) } }
+
     /// The `cache-keep` calls that save new ticks. A kept folder that is not listed now (its app runs) stays kept.
     func changes(to keeping: Set<String>) -> [[String]] {
         let before = Set(items.filter(\.keep).map(\.name))
@@ -50,7 +53,7 @@ struct DiskCachesSheet: View {
                 }
                 .frame(height: 320)
                 Divider()
-                HStack { Text(L("About", "Etwa")).bold(); Spacer(); Text(DiskText.gb(p.kb(keeping: keeping))).bold().monospacedDigit() }
+                HStack { Text(p.partial(keeping: keeping) ? L("At least", "Mindestens") : L("About", "Etwa")).bold(); Spacer(); Text(DiskText.gb(p.kb(keeping: keeping))).bold().monospacedDigit() }
             } else if error == nil {
                 ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
             }
