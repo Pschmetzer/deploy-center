@@ -57,7 +57,7 @@ x_questions_main() {
     [[ "$sid" =~ ^[A-Za-z0-9_-]+$ ]] || die "No running session $answer the control channel reaches: answer it in the app."
     control_send "$sid" note "$text"
     echo "Saved for $answer. A resting session reads it only once you send something there."
-    if printf '%s' "$text" | clip_copy; then echo "The answer is on the clipboard: paste it there and send it."; fi
+    if printf '%s' "$text" | clip_copy; then echo "The answer is also on the clipboard."; fi
     local url; url="$(jq -r --arg id "$answer" 'first(.accounts[].sessions[] | select(.id == $id) | .openUrl // "") // ""' <<<"$snap")"
     case "$url" in claude://*) ! command -v open >/dev/null 2>&1 || open "$url" >/dev/null 2>&1 || true ;; esac
     return 0
