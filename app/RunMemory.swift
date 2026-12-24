@@ -68,10 +68,10 @@ extension Store {
         if DeployConfirm.careful(live, marks: marks) {
             deploy.keyEquivalent = "d"; deploy.keyEquivalentModifierMask = .command
             cancel.keyEquivalent = "\r"
-            // A button has one key, so Esc needs its own way to cancel.
+            // A button has one key, so Esc needs its own way to cancel: the same click.
             esc = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
                 guard e.keyCode == 53 else { return e }
-                MainActor.assumeIsolated { NSApp.abortModal() }
+                MainActor.assumeIsolated { cancel.performClick(nil) }
                 return nil
             }
         }

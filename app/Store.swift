@@ -1017,7 +1017,11 @@ final class Store: ObservableObject {
     private func journalLate(_ item: Item, _ f: Followed) async {
         guard let s = await status(item, f.deployId).reply, let state = s.state?.lowercased() else { return }
         let result: String
+        // Held back by Vercel's Deployment Checks: not live. Still running: nothing to write down yet.
+        let held = state == "ready" && s.checks != nil && !f.preview
+        if held, s.checks == "pending" { return }
         switch state {
+        case "ready" where held: result = "skipped"
         case "ready", "live", "succeeded": result = f.preview ? "preview" : f.rolledBack ? "rollback" : "live"
         case "error", "build_failed", "update_failed", "pre_deploy_failed", "deactivated": result = "failed"
         case "canceled": result = "cancelled"
@@ -2408,7 +2412,10 @@ final class Store: ObservableObject {
         switch (p, state) {
         case (.vercel, "ready") where s.checks != nil && !preview:
             // Deployment Checks hold the domain: the site still serves the build before.
-            if s.checks == "pending" { set(p, item.id, .running(L("waiting for checks", "wartet auf Checks"))); return false }
+            if s.checks == "pending" {
+                if !cancelled.contains(Self.key(item)) { set(p, item.id, .running(L("waiting for checks", "wartet auf Checks"))) }
+                return false
+            }
             set(p, item.id, .skipped(L("Built, but not live: a deployment check failed", "Gebaut, aber nicht live: ein Deployment Check ist fehlgeschlagen")))
             Task { await load(p, fresh: true) }
             return true
