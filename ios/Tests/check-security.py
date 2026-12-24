@@ -13,7 +13,7 @@ A line-by-line reading, not a parser: full-line `//` comments are left out. Each
  4 intents  An intent named for a deploy, a rollback or a cancel opens the app and needs the device unlocked.
  5 keychain Keys stay on the device: every `kSecAttrAccessible…` in the iPhone app is a `…ThisDeviceOnly` value
             (shared/PhoneLink.swift syncs on purpose and is the Mac's item).
- 6 lock     Notifications hide project names with "Unlock on open" or masked names; the morning and evening
+ 6 lock     Notifications hide project names with "Unlock on open", the MDM's requireAppLock or masked names; the morning and evening
             summaries carry numbers only.
  7 widgets  Widgets and Live Activities mark project names, titles and details as `.privacySensitive()`, so the
             locked screen can redact them.
@@ -194,10 +194,15 @@ def check(root):
     notes = root / "ios/App/Notes.swift"
     if notes.exists():
         t = notes.read_text(encoding="utf-8")
-        if not ("lockOnOpen" in t and "NameMask.on" in t and re.search(r"\(hide \?", t)):
-            bad.append("lock: ios/App/Notes.swift: notifications must hide names with Unlock on open or masked names")
+        if not ("let hide = await PhoneStore.hideNames" in t and re.search(r"\(hide \?", t)):
+            bad.append("lock: ios/App/Notes.swift: notifications must hide names by PhoneStore.hideNames (app lock of the person or the MDM, masked names)")
         if "NoteEnterprise.masked(" not in t:
             bad.append("lock: ios/App/Notes.swift: notifications must follow the MDM's notificationPreview (NoteEnterprise.masked)")
+    rule = root / "ios/App/PhoneStore.swift"
+    if rule.exists():
+        t = rule.read_text(encoding="utf-8")
+        if not ('managedFlag("requireAppLock")' in t and "var hideNames: Bool { lockOnOpen || NameMask.on }" in t):
+            bad.append("lock: ios/App/PhoneStore.swift: hideNames must hold with the lock, also the MDM's requireAppLock, and masked names")
     summary = root / "ios/App/MorningSummaryNote.swift"
     if summary.exists():
         for number, line in code_lines(summary):

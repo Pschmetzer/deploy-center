@@ -29,6 +29,8 @@ MUTANTS = [
      "static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed"),
     ("keychain", "ios/App/Keychain.swift", "kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", "kSecAttrAccessibleAfterFirstUnlock"),
     ("lock", "ios/App/Notes.swift", "(hide ?", "(false ?"),
+    ("lock", "ios/App/Notes.swift", "await PhoneStore.hideNames", 'UserDefaults.standard.bool(forKey: "lockOnOpen") || NameMask.on'),
+    ("lock", "ios/App/PhoneStore.swift", '|| managedFlag("requireAppLock")', ""),
     ("lock", "ios/App/Notes.swift", "NoteEnterprise.masked(", "Optional<(title: String, body: String)>.none ?? nothing("),
     ("mdm", "ios/App/PhoneStore.swift", "!ignoreLink, Self.linkRefusal == nil", "!ignoreLink"),
     ("mdm", "ios/App/PhoneStore.swift", "if let why = Self.codeRefusal {", "if false, let why = Self.codeRefusal {"),
