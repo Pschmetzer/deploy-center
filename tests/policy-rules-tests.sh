@@ -181,6 +181,18 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
   out="$(gate)"; rc=$?
   expect "revertsNeedApproval incident: a SEV1 is open: the revert goes" "$rc" "0"
 
+  # overrides.json can only tighten these rules, never loosen them.
+  merged() { rm -f "$DEPLOYS_CONFIG/team-cache/eff."*; team_effective | jq -c '.projects.web | [.sensitivePaths, .revertsNeedApproval, .maxDeploysPerDay, .bakeMinutes, .minMinutesBetweenDeploys, .noDeployAfterFailureMinutes, .requireStaging] | map(.value)'; }
+  rules '{"sensitivePaths":["migrations/**"],"revertsNeedApproval":true,"maxDeploysPerDay":3,"bakeMinutes":30,"minMinutesBetweenDeploys":10,"noDeployAfterFailureMinutes":15,"requireStaging":"Staging"}'
+  echo '{"projects":{"web":{"sensitivePaths":[],"revertsNeedApproval":false,"maxDeploysPerDay":1000,"bakeMinutes":1,"minMinutesBetweenDeploys":1,"noDeployAfterFailureMinutes":1,"requireStaging":"Preview"}}}' > "$DEPLOYS_CONFIG/overrides.json"
+  expect "overrides: looser values do not count" "$(merged)" '[["migrations/**"],true,3,30,10,15,"Staging"]'
+  echo '{"projects":{"web":{"sensitivePaths":["infra/**"],"maxDeploysPerDay":2,"bakeMinutes":60,"minMinutesBetweenDeploys":20,"noDeployAfterFailureMinutes":30}}}' > "$DEPLOYS_CONFIG/overrides.json"
+  expect "overrides: stricter values count, paths add up" "$(merged)" '[["migrations/**","infra/**"],true,2,60,20,30,"Staging"]'
+  rules '{"revertsNeedApproval":false}'
+  echo '{"revertsNeedApproval":"incident"}' > "$DEPLOYS_CONFIG/overrides.json"
+  expect "overrides: incident is stricter than false" "$(merged | jq -r '.[1]')" "incident"
+  rm -f "$DEPLOYS_CONFIG/overrides.json"
+
   # quietDays: a freeze of that day, from the merge.
   rules '{"quietDays":["2026-11-10"]}'
   out="$(gate)"; rc=$?

@@ -364,8 +364,22 @@ def resolve($n):
                      from:(if .freeze then "\(.freeze.from), \($l.from)" else $l.from end)}
       elif ($e.key | IN("hotfixApprovals","production")) and ($l.from | userfile) then .
       elif ($e.key | IN("blockOnCriticalAlerts","requireGreenMain","requireNoOpenIncident","lockWhileBuilding","requireStaging","requireCodeOwner")) and ($l.from | userfile) then
-        # This Mac can only turn these on, never off.
-        (if $e.value != false and $e.value != null then .[$e.key] = {value:$e.value, from:$l.from} else . end)
+        # This Mac can only turn these on, never off, nor name another environment than the team did.
+        (if $e.value != false and $e.value != null and (.[$e.key].value // false) == false then .[$e.key] = {value:$e.value, from:$l.from} else . end)
+      elif $e.key == "sensitivePaths" and ($l.from | userfile) then
+        # This Mac can only add paths.
+        ((($e.value | arrays) // []) - ((.sensitivePaths.value | arrays) // [])) as $more
+        | (if ($more | length) == 0 then . else .sensitivePaths = {value:(((.sensitivePaths.value | arrays) // []) + $more),
+             from:(if .sensitivePaths then "\(.sensitivePaths.from), \($l.from)" else $l.from end)} end)
+      elif $e.key == "maxDeploysPerDay" and ($l.from | userfile) then
+        # This Mac can only allow fewer.
+        (if ($e.value | type) == "number" and (.[$e.key].value == null or $e.value < .[$e.key].value) then .[$e.key] = {value:$e.value, from:$l.from} else . end)
+      elif ($e.key | IN("bakeMinutes","minMinutesBetweenDeploys","noDeployAfterFailureMinutes")) and ($l.from | userfile) then
+        # This Mac can only make the wait longer.
+        (if ($e.value | type) == "number" and $e.value > .[$e.key].value then .[$e.key] = {value:$e.value, from:$l.from} else . end)
+      elif $e.key == "revertsNeedApproval" and ($l.from | userfile) then
+        # Strictest first: true (also when unset), "incident", false. This Mac can only move up.
+        (if $e.value == true or ($e.value == "incident" and .revertsNeedApproval.value == false) then .revertsNeedApproval = {value:$e.value, from:$l.from} else . end)
       elif $e.key == "blockOnChangesRequested" and ($l.from | userfile) then
         # This Mac can only turn it on, never off.
         (if $e.value == true then .blockOnChangesRequested = {value:true, from:$l.from} else . end)

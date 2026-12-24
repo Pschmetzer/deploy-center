@@ -213,6 +213,9 @@ Die Ausnahmen: Diese Werte lassen sich auf diesem Mac nur **verschärfen**, nie 
 - `dismissStale`, `membersOnly`, `approvalComment`, `blockOnChangesRequested` und die `true`/`false`-Regeln unter
   „Weitere Regeln“: nur an.
 - `iphone`: nur Deploys oder Rollbacks vom Telefon ausschalten, Biometrie verlangen oder `approvals` setzen.
+- `sensitivePaths`: nur mehr Pfade. `maxDeploysPerDay`: nur weniger. `bakeMinutes`, `minMinutesBetweenDeploys`,
+  `noDeployAfterFailureMinutes`: nur länger. `revertsNeedApproval`: nur strenger (`true`, dann `"incident"`, dann `false`).
+  Eine Umgebung, die das Team nennt (`requireStaging`, `lockWhileBuilding`), bleibt.
 - `observers`, `freeze`, `quietDays`: Sie addieren sich. Ein Mac kann etwas hinzufügen, aber nichts entfernen.
 - Sperrzeiten in `window.json` (`deny`, das schreibt `deploys freeze`) gelten zusätzlich zum gemeinsamen `window`; sie
   ersetzen es nie.

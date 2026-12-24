@@ -212,6 +212,9 @@ The exceptions: these can only be **tightened** on this Mac, never loosened.
 - `dismissStale`, `membersOnly`, `approvalComment`, `blockOnChangesRequested` and the `true`/`false` rules under
   [More rules](#more-rules): only on.
 - `iphone`: only turn phone deploys or rollbacks off, ask for biometrics, or set `approvals`.
+- `sensitivePaths`: only more paths. `maxDeploysPerDay`: only fewer. `bakeMinutes`, `minMinutesBetweenDeploys`,
+  `noDeployAfterFailureMinutes`: only longer. `revertsNeedApproval`: only stricter (`true`, then `"incident"`, then `false`).
+  An environment the team names (`requireStaging`, `lockWhileBuilding`) stays.
 - `observers`, `freeze`, `quietDays`: they add up. A Mac can add to them but not remove.
 - Closed times in `window.json` (`deny`, what `deploys freeze` writes) apply on top of the shared `window`; they never
   replace it.
