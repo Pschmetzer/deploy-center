@@ -92,7 +92,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     init(path: String) {
         url = URL(fileURLWithPath: path)
         player = AVPlayer(); clock = PlayClock(player)
-        _ = Self.oldFiles
+        Self.removeOldFiles()
         watching = clock.$now.sink { [weak self] t in MainActor.assumeIsolated { self?.playhead(at: t); self?.loopStep(at: t) } }
         if !path.isEmpty { load() }
     }
@@ -438,13 +438,17 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     }
 
     /// Films and sounds this editor made for earlier runs go, a day old at least: another copy of the app may be open.
-    private static let oldFiles: Void = {
+    /// Once a day, not once a start: the app runs for days, and every new trim writes another copy (a missing one is made again).
+    private static var cleanedAt = Date.distantPast
+    static func removeOldFiles() {
+        guard Date().timeIntervalSince(cleanedAt) > 86_400 else { return }
+        cleanedAt = Date()
         let dir = FileManager.default.temporaryDirectory
         for u in (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
         where ["dc-still-", "dc-level-", "dc-clean-"].contains(where: u.lastPathComponent.hasPrefix) {
             if let d = try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, d.timeIntervalSinceNow < -86_400 { try? FileManager.default.removeItem(at: u) }
         }
-    }()
+    }
     /// A picture as a one-second movie (AVFoundation's compositions take no pictures), kept while the app runs.
     private static var stillMovies: [String: URL] = [:]
     static func stillMovie(_ u: URL) async -> URL? {
