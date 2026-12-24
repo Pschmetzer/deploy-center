@@ -178,4 +178,21 @@ one() { cli logins test list --json | jq -r '.[].project' | grep -ix gone; }
 echo '[{"name":"gone"},{"name":"Gone"}]' > "$DEPLOYS_CONFIG/names.json"; a="$(one)"; echo '[{"name":"Gone"},{"name":"gone"}]' > "$DEPLOYS_CONFIG/names.json"
 expect "names: the order does not change the spelling" "$a $(one)" "Gone Gone"
 expect "names: the other spelling is a project too" "$(kind gone)" "no-checkout"
+# one account per repo: a project deployed from the same repo shares it, by the repo in names.json or vercel-repos.json, or by sameAs; login:false has none
+clear_kc; echo "[\"$tmp/code/shop\"]" | jq -c '{repos: .}' > "$DEPLOYS_CONFIG/repos.json"
+echo '[{"name":"shop","repo":"Acme/Shop"},{"name":"shop-api","repo":"acme/shop"},{"name":"shop-web"},{"name":"other","repo":"acme/other"},{"name":"front"},{"name":"flyer"}]' > "$DEPLOYS_CONFIG/names.json"
+echo '{"shop-web":{"org":"acme","repo":"shop"}}' > "$DEPLOYS_CONFIG/vercel-repos.json"
+echo '{"front":{"sameAs":"shop"},"flyer":{"login":false}}' > "$DEPLOYS_CONFIG/test-logins-config.json"
+t remove shop >/dev/null; expect "shared: nothing is shared before the account exists" "$(state shop-api)" "no-description"
+t approve shop --yes >/dev/null; t create shop >/dev/null
+expect "shared: same repo and sameAs, not another repo" "$(state shop) $(state shop-api) $(state shop-web) $(state front) $(state other)" "ready shared shared shared no-description"
+expect "login false: no sign-in" "$(state flyer)" "no-login"
+has "shared: counts as ready" "$(t list)" "4 ready, 2 open, 1 without sign-in"
+has "shared: create makes nothing" "$(t create shop-api)" "nothing to make: it uses the test account of shop"
+# the worktree an account was made in is locked, so no cleanup removes its local settings
+git -C "$tmp/code/shop" -c user.name=t -c user.email=t@example.test commit -q --allow-empty -m x; git -C "$tmp/code/shop" worktree add -q "$tmp/code/shop-wt" 2>/dev/null
+echo "{\"other\":{\"command\":\"true\",\"url\":\"http://localhost:3000\",\"path\":\"$tmp/code/shop-wt\"}}" > "$DEPLOYS_CONFIG/test-logins-config.json"
+t approve other --yes >/dev/null; t create other >/dev/null
+has "worktree of an account: locked" "$(git -C "$tmp/code/shop" worktree list --porcelain)" "locked Deploy Center test account"
+clear_kc; expect "shared: not without the password" "$(state shop-api)" "no-description"
 [ "$fails" = 0 ]
