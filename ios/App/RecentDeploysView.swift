@@ -86,6 +86,12 @@ struct RecentDeploysView: View {
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(L("Loading history", "Verlauf wird geladen"))
+                } else if store.projects.isEmpty {
+                    ContentUnavailableView {
+                        Label(L("No projects yet", "Noch keine Projekte"), systemImage: "key")
+                    } description: {
+                        Text(L("Add a key in Settings.", "Schlüssel in den Einstellungen hinzufügen."))
+                    }
                 } else if !search.isEmpty { ContentUnavailableView.search(text: search) }
                 else {
                     ContentUnavailableView {
