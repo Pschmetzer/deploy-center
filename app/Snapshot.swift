@@ -64,7 +64,8 @@ extension Store {
                     WidgetCenter.shared.reloadTimelines(ofKind: DeploySnapshot.todayKind)
                     WidgetCenter.shared.reloadTimelines(ofKind: DeploySnapshot.macKind)
                     WidgetCenter.shared.reloadTimelines(ofKind: DeploySnapshot.backlogKind)
-                    WidgetCenter.shared.reloadTimelines(ofKind: "DeployCenterCodex")
+                    WidgetCenter.shared.reloadTimelines(ofKind: DeploySnapshot.codexKind)
+                    WidgetCenter.shared.reloadTimelines(ofKind: DeploySnapshot.claudeKind)
                 }
                 else { WidgetCenter.shared.reloadAllTimelines() }
                 if #available(macOS 26.0, *) { ControlCenter.shared.reloadControls(ofKind: DeploySnapshot.speedControlKind) }

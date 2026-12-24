@@ -80,7 +80,7 @@ preview_main() {  # preview_main <project> [--json handled globally]
   rules="$(jq -c --arg n "$name" --arg pl "$plat" 'if type == "array" then [.[] | select(.name == $n and .platform == $pl)] else error("no list") end' 2>/dev/null <<<"$raw")" || rules=""
   if [ -z "$rules" ] || { [ "$rrc" != 0 ] && [ "$rules" = '[]' ]; }; then rules='[]'; unk="${unk:+$unk; }the rules could not be checked"; fi
   # A damaged window or budget file is no "open" or "none": the verdict says unknown, with the reason.
-  win="$(window_json 2>/dev/null)" || { win='{"denied":false}'; unk="${unk:+$unk; }the deploy window could not be read"; }
+  win="$(window_json "$name" 2>/dev/null)" || { win='{"denied":false}'; unk="${unk:+$unk; }the deploy window could not be read"; }
   if team_on; then
     local why; why="$(team_window_denied "$name" 2>/dev/null || true)"
     [ -z "$why" ] || win="$(jq -nc --arg r "$why" '{denied:true, reason:$r}')"

@@ -23,7 +23,7 @@ project_hygiene_from() {
     ($eff.projects // {}) as $team
     | [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts}
         | select(.t != null and .t <= $now and .t >= ($now - 365 * 86400))
-        | select(((.name // "") | tostring | length) > 0) ] as $j
+        | select((.platform | IN("cli", "claude", "disk") | not) and ((.name // "") | tostring | length) > 0) ] as $j
     | [ $j | group_by((.platform // "" | tostring | ascii_downcase) + ":" + (.name | tostring))[]
         | (map(select(deploy)) | sort_by(.t)) as $d
         | (.[0] | {platform: (.platform // ""), name: .name}) as $p
@@ -75,7 +75,7 @@ x_project_hygiene_main() {
   o="$(owners_load)"
   eff="$(DEPLOYS_NO_GITHUB=1 team_effective 2>/dev/null)" || eff=""
   jq -e 'type == "object"' >/dev/null 2>&1 <<<"$eff" || eff='{}'
-  local jf; jf="$(journal_file)"
+  local jf; jf="$(journal_all_file)"
   r="$( { [ ! -s "$jf" ] || cat "$jf"; } | project_hygiene_from "$(date +%s)" "$days" "$fdays" "$o" "$eff")" || die "the journal could not be read"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$r"; else project_hygiene_text <<<"$r"; fi
   if [ -n "$min" ] && [ "$(jq -r '.score' <<<"$r")" -lt "$min" ]; then return 1; fi

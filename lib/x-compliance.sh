@@ -93,7 +93,7 @@ compliance_sample_from() {
   jq -sr --argjson seed "$1" --argjson k "$2" --argjson tj "$3" --argjson g "$4" "$AUDIT_NEAR_JQ"'
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def csv: tostring | if test("^[=+@-]") then "\u0027" + . else . end | "\"" + gsub("\""; "\"\"") + "\"";
-    [ .[] | select(type == "object" and (.result == "live" or .result == "forced")) | . + {t: ts} | select(.t != null) ] as $d
+    [ .[] | select(type == "object" and (.platform | IN("cli", "claude", "disk") | not) and (.result == "live" or .result == "forced")) | . + {t: ts} | select(.t != null) ] as $d
     # A linear congruential generator, so the sample is the same on every Mac for the same seed.
     | (reduce range(0; $d | length) as $i ({s:$seed, r:[]}; .s = ((.s * 1103515245 + 12345) % 2147483648) | .r += [{i:$i, k:.s}])
        | .r | sort_by(.k) | .[0:$k] | map(.i) | sort) as $pick

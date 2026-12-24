@@ -29,6 +29,11 @@ team_get() {  # team_get <cache dir> <path>: like `gh api <path>`
   if declare -F gh_etag >/dev/null && mkdir -p "$1/etag" 2>/dev/null; then DEPLOYS_ETAG_DIR="$1/etag" gh_etag "$2"
   else gh api "$2"; fi
 }
+# A broken file never replaces a good copy (its approvals, observers and freezes keep counting): the copy gets the error.
+team_keep_good() {  # team_keep_good <cached file> <the new answer>
+  jq -e 'has("error")' "$2" >/dev/null 2>&1 && jq -e 'has("config")' "$1" >/dev/null 2>&1 || return 0
+  jq -c --slurpfile new "$2" '. + {fetchedAt:$new[0].fetchedAt, error:"\($new[0].error) (the last good copy still counts)"}' "$1" > "$2.k" && mv "$2.k" "$2"
+}
 team_fetch_one() {
   local repo="$1" dir="$2" ttl="$3" only="${4:-}" f now age p out err raw
   f="$dir/$(cache_name "$repo").json"; now="$(date +%s)"
@@ -52,7 +57,7 @@ team_fetch_one() {
           {repo:$r, path:$p, sha:(.sha // null), fetchedAt:$now}
           + ((try (.content // "" | gsub("\\s"; "") | @base64d | fromjson) catch null) as $c
              | if ($c | type) == "object" then {config:$c} else {error:"\($p) is not a JSON object"} end)' \
-        > "$f.$$" 2>/dev/null && mv "$f.$$" "$f" && rm -f "$f.err"
+        > "$f.$$" 2>/dev/null && team_keep_good "$f" "$f.$$" && mv "$f.$$" "$f" && rm -f "$f.err"
       rm -f "$f.$$" "$err"; return 0
     fi
     grep -q 'HTTP 404' "$err" || break
@@ -68,6 +73,7 @@ team_fetch_one() {
     # Why there is no file, in words (the .err note is shown by `deploys team list`): a rate limit, no access, or a
     # repo that is gone are different things to do something about. Not cached: the next read asks again.
     if grep -qiE 'rate limit|secondary rate|HTTP 429' "$err"; then echo "GitHub's rate limit is reached; try again later" > "$f.err"
+    elif grep -q 'To get started with GitHub CLI' "$err"; then echo "gh is not signed in (gh auth login)" > "$f.err"
     elif grep -qE 'HTTP 40[13]|Bad credentials|auth login' "$err"; then echo "no access to the repo (HTTP 401/403): gh auth login, or ask for access" > "$f.err"
     else grep -v '^[[:space:]]*$' "$err" | tail -n 1 | cut -c1-200 > "$f.err"; fi
   elif ! gh api "repos/$repo" >/dev/null 2>&1; then
@@ -79,7 +85,7 @@ team_fetch_one() {
   fi
   rm -f "$err"
 }
-par_fn team_fetch_one team_get cache_name cache_name_v
+par_fn team_fetch_one team_keep_good team_get cache_name cache_name_v
 
 # The repos whose shared file counts here: every remembered Vercel repo, the repos added with
 # `deploys team add`, and any given as arguments (a Render service's repo, for one deploy).
@@ -289,7 +295,7 @@ team_doctor() {
   src="$(DEPLOYS_TEAM_REFRESH=1 team_sources)"
   while IFS= read -r r; do
     [ -n "$r" ] || continue
-    if [ "$(jq -r 'has("config")' <<< "$r")" = true ]; then
+    if [ "$(jq -r 'has("config") and (has("error") | not)' <<< "$r")" = true ]; then
       out="$(jq -c .config <<< "$r" | jq -r "$TEAM_VALIDATE" 2>/dev/null)" || out="the file could not be checked"
       if [ -z "$out" ]; then jq -r '"\(.repo): \(.path) ok"' <<< "$r"
       else bad=1; printf '%s\n' "$out" | sed "s|^|$(jq -r '"\(.repo): \(.path): "' <<< "$r")|"; fi; ! declare -F policy_doctor_lines >/dev/null || policy_doctor_lines "$r"   # lib/x-policy.sh
@@ -314,7 +320,7 @@ def keep: with_entries(select(.key as $k | (["repo","branch","health","checks","
 def layers($n): fileof($n) as $f | [
   ($extra[$n] // null | if . then {from:"platform", v:(keep | with_entries(select(.value != null)))} else empty end),
   # freezeExempt: true in the entry of a project lifts the top freeze of the same file for it (others still hold).
-  (if $f then {from:($f | src), v:($f.config | ({window, approvals, approvalsByDay, approvalsValidHours, approvalsFromGroups, approverGroups, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, membersOnly, requireRollbackPlan, runbookUrl, monitoringUrl, dashboardUrl, incidentUrl, contactUrl} + with_entries(select(.key as $k | '"$TEAM_POLICY_KEYS"' | index($k)))) | with_entries(select(.value != null))
+  (if $f then {from:($f | src), v:($f.config | ({window, approvals, approvalsByDay, approvalsValidHours, approvalsFromGroups, approverGroups, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, membersOnly, requireRollbackPlan, runbookUrl, monitoringUrl, dashboardUrl, incidentUrl, contactUrl, exceptions} + with_entries(select(.key as $k | '"$TEAM_POLICY_KEYS"' | index($k)))) | with_entries(select(.value != null))
       | if (($f.config.projects // {})[$n].freezeExempt // false) == true then del(.freeze) else . end
       | with_entries(select(.value != null)))} else empty end),
   (if $f then {from:($f | src), v:(
@@ -325,6 +331,9 @@ def layers($n): fileof($n) as $f | [
   (if $win != null then {from:"window.json", v:{window:$win}} else empty end),
   ($ov | ({window, approvals, approvalsByDay, approvalsValidHours, approvalsFromGroups, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, membersOnly, requireRollbackPlan} + with_entries(select(.key as $k | '"$TEAM_POLICY_KEYS"' | index($k)))) | with_entries(select(.value != null)) | if length > 0 then {from:"overrides.json", v:.} else empty end),
   (($ov.projects // {})[$n] // null | if . then {from:"overrides.json", v:keep} else empty end)];
+# "roles" of one file, as the iPhone app reads them (lib/x-identity.sh role_of); a name it does not know gives nothing.
+def roles_of: (.config.roles | objects | with_entries(select((.value | type) == "string" and (.value | ascii_downcase | IN("viewer","deployer","admin"))))) // {};
+def viewer_by: (roles_of | length) > 0 and role_of({roles:roles_of}; $me; $teams).role == "viewer";
 def userfile: . as $f | ["vercel-repos.json","ignored.json","window.json","overrides.json"] | index($f);
 def resolve($n):
   reduce (layers($n)[]) as $l ({approvals:{value:0, from:"default"}, ignored:{value:false, from:"default"}};
@@ -364,8 +373,22 @@ def resolve($n):
                      from:(if .freeze then "\(.freeze.from), \($l.from)" else $l.from end)}
       elif ($e.key | IN("hotfixApprovals","production")) and ($l.from | userfile) then .
       elif ($e.key | IN("blockOnCriticalAlerts","requireGreenMain","requireNoOpenIncident","lockWhileBuilding","requireStaging","requireCodeOwner")) and ($l.from | userfile) then
-        # This Mac can only turn these on, never off.
-        (if $e.value != false and $e.value != null then .[$e.key] = {value:$e.value, from:$l.from} else . end)
+        # This Mac can only turn these on, never off, nor name another environment than the team did.
+        (if $e.value != false and $e.value != null and (.[$e.key].value // false) == false then .[$e.key] = {value:$e.value, from:$l.from} else . end)
+      elif $e.key == "sensitivePaths" and ($l.from | userfile) then
+        # This Mac can only add paths.
+        ((($e.value | arrays) // []) - ((.sensitivePaths.value | arrays) // [])) as $more
+        | (if ($more | length) == 0 then . else .sensitivePaths = {value:(((.sensitivePaths.value | arrays) // []) + $more),
+             from:(if .sensitivePaths then "\(.sensitivePaths.from), \($l.from)" else $l.from end)} end)
+      elif $e.key == "maxDeploysPerDay" and ($l.from | userfile) then
+        # This Mac can only allow fewer.
+        (if ($e.value | type) == "number" and (.[$e.key].value == null or $e.value < .[$e.key].value) then .[$e.key] = {value:$e.value, from:$l.from} else . end)
+      elif ($e.key | IN("bakeMinutes","minMinutesBetweenDeploys","noDeployAfterFailureMinutes")) and ($l.from | userfile) then
+        # This Mac can only make the wait longer.
+        (if ($e.value | type) == "number" and $e.value > .[$e.key].value then .[$e.key] = {value:$e.value, from:$l.from} else . end)
+      elif $e.key == "revertsNeedApproval" and ($l.from | userfile) then
+        # Strictest first: true (also when unset), "incident", false. This Mac can only move up.
+        (if $e.value == true or ($e.value == "incident" and .revertsNeedApproval.value == false) then .revertsNeedApproval = {value:$e.value, from:$l.from} else . end)
       elif $e.key == "blockOnChangesRequested" and ($l.from | userfile) then
         # This Mac can only turn it on, never off.
         (if $e.value == true then .blockOnChangesRequested = {value:true, from:$l.from} else . end)
@@ -403,6 +426,8 @@ def resolve($n):
            (($ov.observers // [])[] | obs | {login:., from:"overrides.json"})) as $o
      ({}; if .[$o.login] then . else .[$o.login] = $o.from end)) as $obs
 | ($obs | to_entries | map(select((.key | ascii_downcase) == ($me | ascii_downcase))) | .[0].value // null) as $meObs
+# Observer mode by role: every file with "roles" says viewer (one that gives more counts for its own projects, below).
+| [cf[] | select((roles_of | length) > 0)] as $rf
 | {me:(if $me == "" then null else $me end),
    # The highest format version of the files read (lib/teampolicy.sh refuses one it does not know).
    version:{value:([cf[] | .config.version | numbers] | max // 1), from:"deploy-center.json"},
@@ -411,7 +436,11 @@ def resolve($n):
               elif $meObs then {value:true, from:"observers in \($meObs)", source:"team"}
               # Fail closed: with an observers list and no login, nobody can tell whether you are on it.
               elif $me == "" and ($obs | length) > 0 then {value:true, from:"observers listed, and gh cannot tell who you are (gh auth login)", source:"team"}
+              elif ($rf | length) > 0 and all($rf[]; viewer_by) then {value:true, source:"team", from:(($rf | map(src) | join(", ")) as $in
+                | if $me == "" then "roles in \($in), and gh cannot tell who you are (gh auth login)"
+                  else "viewer by \"roles\" in \($in)\(if $teams == null then "; your GitHub teams cannot be read: gh auth refresh -s read:org" else "" end)" end)}
               else {value:false, from:"default", source:null} end),
+   viewerIn:[$names[] as $n | fileof($n) | select(. != null and viewer_by) | $n],
    observers:{value:($obs | keys), from:$obs},
    groups:(reduce ((cf[] as $f | ($f.config.groups // {}) | to_entries[] | {k:.key, v:.value, from:($f | src)}),
                    (($ov.groups // {}) | to_entries[] | {k:.key, v:.value, from:"overrides.json"})) as $g
@@ -462,9 +491,13 @@ team_merge() {
   [ -s "$CONFIG_DIR/ignored.json" ] && ign="$(jq -c 'if type == "array" then . else [] end' "$CONFIG_DIR/ignored.json" 2>/dev/null || echo '[]')"
   [ -s "$CONFIG_DIR/window.json" ] && win="$(jq -c . "$CONFIG_DIR/window.json" 2>/dev/null || echo null)"
   [ -s "$TEAM_OVERRIDES" ] && ov="$(jq -c 'if type == "object" then . else {} end' "$TEAM_OVERRIDES" 2>/dev/null || echo '{}')"
-  jq -n --argjson files "$files" --slurpfile repos "$REPOS" --argjson ign "$ign" --argjson win "$win" \
-    --argjson ov "$ov" --argjson extra "$extra" --arg ro "$(readonly_from)" --arg me "$(team_me)" \
-    --arg dir "$CONFIG_DIR" '$repos[0] as $repos | '"$TEAM_MERGE"
+  # Who you are by "roles": your GitHub teams, asked only when a file has that key.
+  local me teams=null
+  me="$(team_me)"
+  if [ -n "$me" ] && jq -e 'any(.[]; (.config.roles | type) == "object")' <<< "$files" >/dev/null; then teams="$(identity_teams "$me")"; fi
+  jq -n --argjson teams "$teams" --argjson files "$files" --slurpfile repos "$REPOS" --argjson ign "$ign" --argjson win "$win" \
+    --argjson ov "$ov" --argjson extra "$extra" --arg ro "$(readonly_from)" --arg me "$me" \
+    --arg dir "$CONFIG_DIR" "$IDENTITY_ROLE_JQ"'$repos[0] as $repos | '"$TEAM_MERGE"
 }
 
 # vercel-repos.json as the commands read it: the remembered repos, and below them the projects a
@@ -480,14 +513,21 @@ team_repos_json() {
 # Names the effective config leaves out of `changed` and `deploy-changed`.
 team_ignored() { team_effective | jq -c '[.projects | to_entries[] | select(.value.ignored.value == true) | .key]'; }
 
-# Observer by the shared lists (cache only, no network): prints where it comes from, or nothing.
-# With an observers list and no login known yet, gh is asked once who you are (team_me keeps it).
+# Observer by the shared lists or "roles" (cache only, no network): prints where it comes from, or nothing. With no login
+# known yet, or a viewer by the saved teams, gh is asked once (team_me and identity_teams keep the answer).
+# rollback and cancel do not pass team_gate, so a viewer of the named project's file is stopped here (args: deploys' own).
 team_observer_from() {
-  local r f='select(.readonly.value and (.readonly.from | startswith("observers"))) | .readonly.from'
-  r="$(DEPLOYS_NO_GITHUB=1 team_effective 2>/dev/null | jq -r "$f" 2>/dev/null || true)"
-  case "$r" in *"cannot tell who you are"*)
-    team_me >/dev/null 2>&1 || true
-    r="$(DEPLOYS_NO_GITHUB=1 team_effective 2>/dev/null | jq -r "$f" 2>/dev/null || true)" ;;
+  local r p="" f='if .readonly.value and .readonly.source == "team" then .readonly.from elif (.viewerIn // [] | index($p)) != null then "viewer by \"roles\" in the deploy-center.json of \($p)" else empty end'
+  case "${args[0]:-} ${args[1]:-}" in
+    "vercel rollback"|"vercel cancel"|"render rollback"|"render cancel") p="${args[2]:-}" ;;
+    "rollback "*|"cancel "*) p="${args[1]:-}" ;;
+  esac
+  p="${p#*:}"
+  r="$(DEPLOYS_NO_GITHUB=1 team_effective 2>/dev/null | jq -r --arg p "$p" "$f" 2>/dev/null || true)"
+  case "$r" in *"cannot tell who you are"*|viewer*)
+    identity_teams "$(team_me 2>/dev/null)" >/dev/null 2>&1 || true
+    team_eff_forget
+    r="$(DEPLOYS_NO_GITHUB=1 team_effective 2>/dev/null | jq -r --arg p "$p" "$f" 2>/dev/null || true)" ;;
   esac
   printf '%s' "$r"
 }
@@ -641,6 +681,11 @@ team_gate() {
   if [ "$(jq -r '.readonly.value' <<< "$eff")" = true ]; then
     die "Observer mode ($(jq -r '.readonly.from' <<< "$eff")): $me may look, not deploy. Deploying $p is refused."
   fi
+  if jq -e --arg p "$p" '.viewerIn // [] | index($p)' <<< "$eff" >/dev/null; then
+    ! declare -F journal_add >/dev/null || journal_add "$plat" "$p" skipped "Refused: viewer by \"roles\" in deploy-center.json" 2>/dev/null || true
+    die "Observer mode (viewer by \"roles\" in the deploy-center.json of $p): $me may look, not deploy. Deploying $p is refused."
+  fi
+  team_unread_gate "$plat" "$p" "$repo" "$eff"
   ! declare -F identity_gate >/dev/null || identity_gate "$me" "$p" "$repo" "${sha:-${ref:-main}}"; ! declare -F change_gate >/dev/null || change_gate "$me" "$p" "$repo" "${sha:-${ref:-main}}"   # lib/x-identity.sh: breakGlassTeams, requireSignedCommits; lib/x-change.sh: requireTicket, cooldownMinutes
   # The freeze and the window once more, with the name and repo the platform answered: freeze_check
   # saw the name as typed (a Render srv- id finds no project), and a repo known only now was not read.
@@ -756,83 +801,6 @@ team_gate() {
   exit 1
 }
 
-# requireRollbackPlan (docs/CHANGE-MANAGEMENT.md): a production deploy needs a successful production deploy of the project
-# in the journal to roll back to (no older than N days with a number). team_rollback_target <project> [<days>]: its time.
-team_rollback_target() {
-  local f; f="$(journal_file 2>/dev/null)"; [ -s "$f" ] || return 0
-  jq -Rrn --arg n "$1" --arg d "${2:-}" --argjson now "$(team_now)" '[inputs | fromjson? | select(type == "object" and .name == $n
-      and (.result == "live" or .result == "rollback")) | .at | strings | select(test("^[0-9]{4}-"))] | sort | last // empty
-    | select($d == "" or (((sub("\\.[0-9]+"; "") | fromdateiso8601? // 0)) >= $now - (($d | tonumber) * 86400)))' "$f" 2>/dev/null
-}
-# team_rollback_gate <platform> <project> <effective JSON>: refuses (exit) without a rollback target; --force goes past it, journaled.
-team_rollback_gate() {
-  local need days="" why
-  need="$(jq -r --arg p "$2" '.projects[$p].requireRollbackPlan.value // false' <<< "$3")"
-  case "$need" in false|null|'') return 0 ;; true) ;; *[!0-9]*) die "\"requireRollbackPlan\" for $2 is \"$need\": true, false or a number of days. Fix the file; until then $2 is not deployed." ;; *) days="$need" ;; esac
-  [ -z "$(team_rollback_target "$2" "$days")" ] || return 0
-  why="no successful production deploy of $2 in the history to roll back to$([ -z "$days" ] || echo " from the last $days days") (requireRollbackPlan, $(jq -r --arg p "$2" '.projects[$p].requireRollbackPlan.from' <<< "$3"))"
-  if [ "${forced:-}" != 1 ] && [ -z "${DEPLOYS_FORCE_REASON:-}" ]; then die "No rollback plan for $2: $why. A first deploy, deliberately: --force \"why\""; fi
-  ! declare -F journal_add >/dev/null || journal_add "$1" "$2" forced "Deployed without a rollback target ($why): ${DEPLOYS_FORCE_REASON:-${force_reason:-}}"
-}
-
-# The shared window of deploy-center.json (docs/TEAM.md) is the other way round: when deploys
-# are allowed, {"days":["mon",…], "from":"09:00", "to":"16:00", "tz":"Europe/Berlin"} (or a
-# list of them: any one open is enough). Outside it is closed. A window.json-style {"deny":…}
-# that reaches a project through overrides is the local window, checked by window_json.
-TEAM_WINDOW_RULE='def hm: split(":") | (.[0] | tonumber) * 60 + ((.[1] // "0") | tonumber);
-  def on($d; $dt): ((.days == null) or (.days | map(ascii_downcase | .[0:3]) | index($d)))
-      and ((.dates == null) or (.dates | index($dt)));
-  def prev($dt): (($dt + "T00:00:00Z") | fromdateiso8601 - 86400) as $y
-      | {date: ($y | strftime("%Y-%m-%d")), day: ($y | strftime("%a") | ascii_downcase)};
-  def open1: ($nows[.tz // ""] // $nows[""]) as $n | ($n.time | hm) as $t | prev($n.date) as $p
-      | ((.from // "00:00") | hm) as $f | ((.to // "24:00") | hm) as $u
-      | if $f <= $u then on($n.day; $n.date) and $t >= $f and $t < $u
-        else (on($n.day; $n.date) and $t >= $f) or (on($p.day; $p.date) and $t < $u) end;
-  def says: "\((.days // ["every day"]) | join(", ")) \(.from // "00:00")–\(.to // "24:00")\(if .tz then " " + .tz else "" end)";
-  (if type == "array" then . else [.] end) as $w
-  | if any($w[]; open1) then {denied:false} else {denied:true, reason:"outside the shared deploy window (\($w | map(says) | join("; ")))"} end'
-# A shared freeze of deploy-center.json (docs/TEAM.md): closed from "from" to "to", both included, in "tz" (default UTC).
-# Each is a date (2026-12-20: the whole day) or a date and time (2026-12-20 15:00). Prints why it is closed now, or nothing.
-TEAM_FREEZE_RULE='def at($z): ($nows[$z] // $nows[""]) | "\(.date) \(.time)";
-  def start: (.from // "0000-01-01") | tostring | if test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") then . + " 00:00" else sub("T"; " ") | .[0:16] end;
-  # Both ends included: "to" as a date is that whole day, with HH:MM that whole minute (the clock reads to the minute).
-  def stop: (.to // "9999-12-31") | tostring | if test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") then . + " 24:00" else sub("T"; " ") | .[0:16] end;
-  [.[] | at(.tz // "UTC") as $n | select(start <= $n and $n <= stop)][0] // empty
-  | "the shared deploy freeze\(if .reason then " \"" + (.reason | tostring | gsub("[\\x00-\\x1f\"]"; " ") | .[0:80]) + "\"" else "" end) (until \(.to // "further notice")\(if .tz then " " + .tz else "" end), \(.source // "deploy-center.json"))"'
-TEAM_EFF_CACHE=""
-team_eff_once() { if [ -z "$TEAM_EFF_CACHE" ]; then TEAM_EFF_CACHE="$(team_effective 2>/dev/null)" || TEAM_EFF_CACHE='{}'; fi; echo "$TEAM_EFF_CACHE"; }
-# team_window_denied <name> [<epoch>]: why the shared window of that project is closed now (at <epoch>), or nothing.
-team_window_denied() {
-  team_on || return 0
-  local n="${1#*:}" w now fz
-  is_provider "${1%%:*}" || n="$1"
-  w="$(team_eff_once | jq -c --arg n "$n" '.projects[$n].window.value // null | if type == "object" and has("deny") then null else . end' 2>/dev/null)"
-  fz="$(team_eff_once | jq -c --arg n "$n" '.projects[$n].freeze.value // [] | if type == "array" then . else [] end' 2>/dev/null)" || fz='[]'
-  [ -n "$fz" ] || fz='[]'
-  { [ -n "$w" ] && [ "$w" != null ]; } || [ "$fz" != '[]' ] || return 0
-  [ -n "$w" ] || w=null
-  # DEPLOYS_NOW counts only with DEPLOYS_TESTING=1, as in now_parts.
-  local testnow=""; [ -z "${DEPLOYS_NOW:-}" ] || [ "${DEPLOYS_TESTING:-}" != 1 ] || testnow=1
-  # Every window reads the clock in its own zone ("" = this machine's).
-  local nows='{}' z
-  while IFS= read -r z; do
-    # An unknown zone would silently read as UTC: refused instead.
-    if [ -n "$z" ] && [ -z "$testnow" ] && [ ! -f "/usr/share/zoneinfo/$z" ]; then
-      echo "the shared deploy window of $n names an unknown time zone \"$z\""; return 0
-    fi
-    if [ -n "${2:-}" ]; then
-      now="$([ -z "$z" ] || export TZ="$z"; LC_ALL=C date -r "$2" '+%a %H:%M %Y-%m-%d' 2>/dev/null || LC_ALL=C date -d "@$2" '+%a %H:%M %Y-%m-%d')"
-      now="$(tr '[:upper:]' '[:lower:]' <<<"$now")"
-    elif [ -n "$testnow" ] || [ -z "$z" ]; then now="$(now_parts)"
-    else now="$(TZ="$z" LC_ALL=C date '+%a %H:%M %Y-%m-%d' | tr '[:upper:]' '[:lower:]')"; fi
-    nows="$(jq -c --arg z "$z" --arg d "${now%% *}" --arg t "$(echo "$now" | cut -d' ' -f2)" --arg dt "${now##* }" \
-      '. + {($z): {day:$d, time:$t, date:$dt}}' <<<"$nows")"
-  done < <({ echo "$w" | jq -r 'if . == null then empty else (if type == "array" then . else [.] end)[] | (.tz // "") end'
-              echo "$fz" | jq -r '.[] | (.tz // "UTC")'; } | sort -u)
-  # A freeze first: it closes whatever the window says.
-  local why
-  why="$(echo "$fz" | jq -r --argjson nows "$nows" "$TEAM_FREEZE_RULE" 2>/dev/null)" || why="the shared deploy freeze of $n could not be read"
-  if [ -n "$why" ]; then echo "$why"; return 0; fi
-  [ "$w" != null ] || return 0
-  echo "$w" | jq -r --argjson nows "$nows" "$TEAM_WINDOW_RULE"' | if .denied then .reason else empty end' 2>/dev/null || echo "the shared deploy window of $n could not be read"
-}
+# requireRollbackPlan, the shared freeze and the shared window: lib/teamwindow.sh.
+# shellcheck source=lib/teamwindow.sh
+. "${BASH_SOURCE[0]%/*}/teamwindow.sh"

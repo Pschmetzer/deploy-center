@@ -19,6 +19,15 @@ enum PrefKeys {
 enum Notify {
     /// Notifications need an app bundle; a bare binary (the tests) would crash asking for them.
     static var available: Bool { Bundle.main.bundleIdentifier != nil }
+    /// "Latest messages": every note goes there too, so one that was swiped away is still found. Set at launch.
+    static var record: (@MainActor (Store.Message) -> Void)?
+    static func keep(_ title: String, _ body: String, ok: Bool, key: String? = nil, link: URL? = nil) {
+        var m = Store.Message(date: Date(), text: LogTools.maskSecrets(title + (body.isEmpty ? "" : " – " + body)), ok: ok, project: key)
+        m.link = link?.absoluteString
+        record?(m)
+    }
+    /// A click on a note or on its line in the list.
+    static func follow(_ u: URL) { if u.scheme == "deploycenter" { NSWorkspace.shared.open(u) } else { SafeLink.open(u) } }
     static func ask(then: (@Sendable (Bool) -> Void)? = nil) {
         guard available else { then?(false); return }
         // The same single request as `add`: the first deploy asks from both places at once.
@@ -30,14 +39,11 @@ enum Notify {
     /// A reminder the person set up themselves: shown whether or not the window is in front.
     /// Quiet hours hold it back too. `then` (main actor) gets whether the notification was really
     /// handed to the system, so a caller marks it as sent only then.
-    static func remind(_ title: String, _ body: String, id: String = NotifyRouter.reminderId, then: (@MainActor (Bool) -> Void)? = nil) {
+    static func remind(_ title: String, _ body: String, id: String = NotifyRouter.reminderId, failed: Bool = false, then: (@MainActor (Bool) -> Void)? = nil) {
         let d = UserDefaults.standard
-        guard available, !held(d) else {
-            then?(false); return
-        }
-        // "Neutral notifications" holds for reminders, sessions and the day and week summaries too: they carry
-        // project names, pull request titles and branches of private repos.
-        let n = neutralText(title, body, failed: false, neutral: d.bool(forKey: PrefKeys.neutralNotifications))
+        let quiet = held(d)
+        // Held back with `then`: not listed either, the caller tells it again afterwards.
+        guard !quiet || then == nil else { then?(false); return }
         // A note about a cloud session offers its pull request and muting the repo.
         var category: String?, info: [String: String] = [:]
         if let s = SessionNote.parse(id) {
@@ -46,6 +52,12 @@ enum Notify {
             category = NotifyRouter.sessionCategory
             info = ["repo": s.repo, "url": row?.url ?? s.searchURL?.absoluteString ?? ""]
         }
+        keep(title, body, ok: !failed, link: NotifyTarget.url(id: id, info: info))
+        // Without `then` nobody tells it again: listed above, but it does not ring.
+        guard available, !quiet else { then?(false); return }
+        // "Neutral notifications" holds for reminders, sessions and the day and week summaries too: they carry
+        // project names, pull request titles and branches of private repos.
+        let n = neutralText(title, body, failed: false, neutral: d.bool(forKey: PrefKeys.neutralNotifications))
         add(n.title, n.body, id: id, category: category, extra: info, then: then)
     }
     /// A note for later (the end of an allowance); the same id replaces the one that waits.
@@ -86,6 +98,7 @@ enum Notify {
     }
     /// A new high Codex finding: a click opens it in the Info Center. Not in quiet hours: the number is in the menu bar.
     static func postFinding(_ title: String, _ body: String, id: String) {
+        keep(title, body, ok: true, link: URL(string: "deploycenter://info?finding=\(id)"))
         let d = UserDefaults.standard
         guard available, !QuietHours.current(d).isQuiet() else { return }
         let t = neutralText(title, body, failed: false, neutral: d.bool(forKey: PrefKeys.neutralNotifications))
@@ -96,7 +109,9 @@ enum Notify {
     /// which open the window there; nothing runs by itself.
     /// `autoOn` with `key`: auto-deploy came back on; the notification offers "Turn off".
     /// With the window in front nothing is posted and no second reminder is made: the person sees the failure.
-    static func post(_ title: String, _ body: String, project: String? = nil, key: String? = nil, failed: Bool = false, rollBack: Bool = false, autoOn: Bool = false, silent: Bool = false, unknown: Bool = false) {
+    static func post(_ title: String, _ body: String, project: String? = nil, key: String? = nil, failed: Bool = false, rollBack: Bool = false, autoOn: Bool = false, silent: Bool = false, unknown: Bool = false, listed: Bool = true) {
+        // Before anything holds it back. `listed: false`: the caller writes its own line.
+        if listed { keep(title, body, ok: !failed, key: key) }
         let d = UserDefaults.standard
         let inQuiet = QuietHours.current(d).isQuiet()
         let decision = delivery(available: available, windowInFront: windowInFront,
@@ -267,10 +282,12 @@ enum Notify {
     }
     /// A session waits for the person (SessionAsks): shown even with the app in front; a click brings the window forward.
     static func sessionAsk(_ title: String, _ body: String) {
+        keep(title, body, ok: true)
         add(title, body, id: NotifyRouter.askCategory, category: NotifyRouter.askCategory)
     }
     /// A team agent answered (or failed): a click opens its thread in the Agents window. The link only shows, it sends nothing.
     static func agentReply(_ title: String, _ body: String, thread: UUID, failed: Bool) {
+        keep(title, String(body.prefix(200)), ok: !failed, link: URL(string: "deploycenter://agents?thread=\(thread.uuidString)"))
         add(title, String(body.prefix(200)), id: "agent-reply-" + thread.uuidString, extra: ["agentThread": thread.uuidString])
     }
     /// Ids taken back since their last `add`: `add` waits for the permission first, so a countdown
@@ -468,7 +485,7 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
             Task { @MainActor in NSWorkspace.shared.open(u) }
         }
         else if response.actionIdentifier == UNNotificationDefaultActionIdentifier, let u = NotifyTarget.url(id: id, info: info) {
-            Task { @MainActor in if u.scheme == "deploycenter" { NSWorkspace.shared.open(u) } else { SafeLink.open(u) } }
+            Task { @MainActor in Notify.follow(u) }
         }
         else if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
             let project = response.notification.request.content.userInfo["project"] as? String

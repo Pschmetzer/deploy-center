@@ -23,7 +23,8 @@ evening_from() {
   jq -cRs --argjson now "$1" --argjson since "$2" --slurpfile prs <(printf '%s' "$3") --argjson af "$4" --argjson gh "$5" --argjson open "$6" '
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
-    def started: (.result == "live") or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
+    def prmerge: .platform == "github" and ((.name // "") | tostring | contains("#"));
+    def started: (.result == "live" and (.platform | IN("cli", "claude", "disk") | not)) or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
     [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t >= $since and .t <= $now) ] as $l
     | [($prs[0].events // [])[] | select(type == "object" and .kind == "merge" and .result == "merged" and (.at // 0) >= $since and (.at // 0) <= $now)
         | {repo: (.repo // "" | clean), pr: (.pr // null)}] | unique_by(.repo + "#" + (.pr | tostring)) as $dc
@@ -36,7 +37,7 @@ evening_from() {
                 else {total: ($dc | length), source: "deploy-center", day: null, owners: ($dcOwners | sort_by(-.merged)),
                       byDeployCenter: ($dc | length)} end),
        live: ($l | map(select(started)) | map({name: (.name // "" | clean), platform: (.platform // "" | clean)}) | unique),
-       failed: ($l | map(select(.result == "failed")) | sort_by(-.t)
+       failed: ($l | map(select(.result == "failed" and (prmerge | not))) | sort_by(-.t)
          | map({name: (.name // "" | clean), platform: (.platform // "" | clean), detail: ((.detail // "") | clean)}) | unique_by(.name + .platform)),
        autofixed: [($af.fires // [])[] | select(type == "object" and .prState == "merged")
          | select(((.mergedSeenAt // .at // 0) >= $since) and ((.mergedSeenAt // .at // 0) <= $now))
@@ -123,7 +124,7 @@ x_evening_main() {
   fi
   d="$(prs_state 2>/dev/null)" || d='{}'; jq -e 'type == "object"' <<<"$d" >/dev/null 2>&1 || d='{}'
   f="$(af_state 2>/dev/null)" || f='{"fires":[]}'; jq -e 'type == "object"' <<<"$f" >/dev/null 2>&1 || f='{"fires":[]}'
-  local jf; jf="$(journal_file)"
+  local jf; jf="$(journal_all_file)"
   if [ -s "$jf" ]; then out="$(evening_from "$now" "$since" "$d" "$f" "$gh" "$open" < "$jf")"; else out="$(evening_from "$now" "$since" "$d" "$f" "$gh" "$open" < /dev/null)"; fi
   [ -n "$out" ] || die "The evening report could not be made (a state file is not JSON?)."
   # The Mac's day (lib/x-perf-out.sh); today's figures, so not with --hours.

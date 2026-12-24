@@ -20,9 +20,10 @@ digest_from() {
   jq -cRs --argjson now "$1" --argjson days "$2" '
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
-    def started: (.result == "live") or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
+    def prmerge: .platform == "github" and ((.name // "") | tostring | contains("#"));
+    def started: (.result == "live" and (.platform | IN("cli", "claude", "disk") | not)) or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
     ($now - $days * 86400) as $since
-    | [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t >= $since and .t <= $now) ] as $l
+    | [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t >= $since and .t <= $now and ((.result == "failed" and prmerge) | not)) ] as $l
     | ($l | map(select(started))) as $d
     | ($l | map(select(.result == "failed"))) as $f
     | def n($r): $l | map(select(.result == $r)) | length;
@@ -161,7 +162,7 @@ digest_main() {
     [ "$fmt" != json ] || json=1
     OWNERS_MIN_GROUP="$kmin" owners_digest "$days"; return $?
   fi
-  jf="$(journal_file)"; now="$(date +%s)"
+  jf="$(journal_all_file)"; now="$(date +%s)"
   if [ -s "$jf" ]; then out="$(digest_from "$now" "$days" < "$jf")"; else out="$(digest_from "$now" "$days" < /dev/null)"; fi
   # The approvals of the team (lib/team.sh writes team-journal.jsonl): approved, forced, asked, and by whom.
   if [ -n "${TEAM_JOURNAL:-}" ] && [ -s "$TEAM_JOURNAL" ]; then

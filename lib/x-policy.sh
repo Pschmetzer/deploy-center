@@ -170,8 +170,8 @@ policy_explain() {
   facts="$(jq -c --arg p "$p" --arg k "$kind" --argjson n "$count" --argjson failed "$failed" --argjson now "$now" --argjson cfg "$cfg" "$POLICY_EXTRAS_JQ"'
     ($cfg | ext($p; $now)) as $x
     | {kind:$k, count:$n, failed:$failed,
-       observer:((.readonly.source // "") == "team" and ((.readonly.from // "") | startswith("observers in"))),
-       loginUnknown:((.readonly.source // "") == "team" and ((.readonly.from // "") | startswith("observers listed"))),
+       observer:(((.readonly.source // "") == "team" and ((.readonly.from // "") | test("^(observers in|viewer)"))) or ((.viewerIn // []) | index($p) != null)),
+       loginUnknown:((.readonly.source // "") == "team" and ((.readonly.from // "") | contains("cannot tell who you are"))),
        need:(.projects[$p].approvals.value // 0 | if type == "number" then . else 0 end),
        groupsNeed:(.projects[$p].approvalsFromGroups.value // 0 | if type == "number" then . else 0 end),
        fileProblems:((.projects[$p].approvals.value // 0 | type) != "number"),
@@ -203,11 +203,15 @@ policy_explain() {
     else facts="$(jq -c '.approvalsUnreadable = true' <<< "$facts")"; fi
   fi
   local d; d="$(policy_decide_facts <<< "$facts")" || die "The decision could not be made for $p"
-  local out; out="$(jq -c --arg p "$p" --argjson f "$facts" --argjson codes "$(policy_codes_json)" \
-    '{project:$p, action:$f.kind, allowed, reasons:[.codes[] as $c | $codes[] | select(.code == $c)], facts:$f}' <<< "$d")"
+  # previewPolicy, rollbackPolicy and bulkPolicy are the iPhone app's rules so far: said when the answer here leans on one.
+  local out; out="$(jq -c --arg p "$p" --argjson f "$facts" --argjson codes "$(policy_codes_json)" --arg phone "$phone" \
+    '{project:$p, action:$f.kind, allowed, reasons:[.codes[] as $c | $codes[] | select(.code == $c)], facts:$f}
+     + (if $phone == "" and ({preview:($f.previewNeed > 0 or $f.previewWindow), rollback:($f.rollbackNeed > 0 or ($f.rollbackAllowed | not)),
+          bulk:($f.bulkNeed > 0 or $f.bulkMax != null)}[$f.kind] == true) then {macSkips:"\($f.kind)Policy"} else {} end)' <<< "$d")"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"; return 0; fi
   jq -r '"\(.project), \(.action): " + (if .allowed then "would go ahead." else "refused." end),
     (.reasons[] | "  \(.code)  \(.text) \(.todo)"),
+    (if .macSkips then "  (on this Mac the real command does not apply \(.macSkips) yet; the iPhone app does)" else empty end),
     (if (.facts.approvalsUnreadable // false) then "  (approvals were not checked; without --offline they are asked of GitHub)" else empty end)' <<< "$out"
 }
 
@@ -421,7 +425,7 @@ team_doctor_json() {
   src="$(DEPLOYS_TEAM_REFRESH=1 team_sources)"
   while IFS= read -r r; do
     [ -n "$r" ] || continue
-    if [ "$(jq -r 'has("config")' <<< "$r")" = true ]; then
+    if [ "$(jq -r 'has("config") and (has("error") | not)' <<< "$r")" = true ]; then
       o="$(jq -c .config <<< "$r" | jq -r "$TEAM_VALIDATE" 2>/dev/null | jq -R -s -c 'split("\n") | map(select(. != ""))')" || o='["the file could not be checked"]'
       if declare -F policy_doctor_repo >/dev/null; then
         o="$(policy_doctor_repo "$(jq -r .repo <<< "$r")" "$(jq -r .path <<< "$r")" "$(jq -c .config <<< "$r")" | jq -c --argjson e "$o" '. + {errors:$e, ok:($e == [])}')"

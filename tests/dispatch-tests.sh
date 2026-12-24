@@ -66,6 +66,7 @@ cat > "$tmp/fire" <<SH
 echo "\$1" >> "$tmp/fire.log"; cat "\$2" > "$tmp/fire-\$(wc -l < "$tmp/fire.log" | tr -d ' ').txt"
 code=200; [ -f "$tmp/fire-429-\$1" ] && code=429
 [ -f "$tmp/fire-401-\$1" ] && code=401
+[ ! -f "$tmp/fire-code" ] || code="\$(cat "$tmp/fire-code")"
 n="\$(wc -l < "$tmp/fire.log" | tr -d ' ')"
 printf '%s\t{"claude_code_session_url":"https://claude.ai/code/session_x%s"}' "\$code" "\$n"
 SH
@@ -122,6 +123,7 @@ sleep 1
 case "$(cat "$tmp/claude-cwd")" in "$DEPLOYS_CONFIG/dispatch/work/"*) ok "the session runs in its own worktree" ;; *) fail "the session runs in its own worktree" "$(cat "$tmp/claude-cwd")" ;; esac
 expect "the session gets no MCP server of yours" "$(grep -cx -- --strict-mcp-config "$tmp/claude-args")" 1
 expect "nor the secrets of the shell, but the CLI's login, toolchains and what push and pull request need" "$(grep -xE 'DATABASE_URL|ANTHROPIC_API_KEY|CLAUDE_CODE_OAUTH_TOKEN|GH_TOKEN|JAVA_HOME|SSH_AUTH_SOCK' "$tmp/claude-env" | sort | tr '\n' ' ')" "CLAUDE_CODE_OAUTH_TOKEN GH_TOKEN JAVA_HOME SSH_AUTH_SOCK "
+case "$(cat "$tmp/claude-prompt")" in *"Bash(git"*) fail "a local session is told what runs" "raw rule" ;; *"only commands that start like this run: git, gh pr create,"*"no cd"*) ok "a local session is told what runs" ;; *) fail "a local session is told what runs" "$(cat "$tmp/claude-prompt")" ;; esac
 expect "on a dc/ branch" "$(git -C "$(cat "$tmp/claude-cwd")" branch --show-current | cut -c1-3)" "dc/"
 [ -z "${DEBUG_DISPATCH:-}" ] || jq -c '.bundles[-2:]' "$DEPLOYS_CONFIG/dispatch-state.json"
 expect "running: two on this Mac" "$("$D" dispatch status --json | jq -r '.running.local')" 2
@@ -138,6 +140,27 @@ mv "$tmp/state.keep" "$DEPLOYS_CONFIG/dispatch-state.json"
 rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
 expect "no room: nothing starts" "$("$D" dispatch tick --yes --json | jq '.started | length')" 0
 "$D" dispatch set cloudMax 31 >/dev/null 2>&1; expect "cloudMax above 30 is refused" "$?" 2
+
+# --- no place free: the queue is not read; a repo with a session still out is, since it may be done ---
+"$D" dispatch set cloudMax 1 >/dev/null; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
+full="$("$D" dispatch tick --yes --json)"
+: > "$tmp/gh.log"; j="$("$D" dispatch tick --yes --json)"
+expect "cloud full: only the repo of the session out is read" "$(grep -c '/pulls' "$tmp/gh.log")" 1
+expect "and it ends there" "$(jq -r '"\(.note) \(.started | length) \(.queued)"' <<<"$j")" "no place is free 0 $(jq .queued <<<"$full")"
+"$D" dispatch set cloudMax 0 >/dev/null; : > "$tmp/gh.log"; t="$("$D" dispatch tick --yes)"
+expect "no places at all: nothing is read" "$(wc -l < "$tmp/gh.log" | tr -d ' ')" 0
+expect "and no cloud session is called done unread" "$(jq -r '.bundles[0].status' "$DEPLOYS_CONFIG/dispatch-state.json")" fired
+case "$t" in *"nothing (no place is free)"*"still queued at the last full run; running:"*) ok "a short line says so" ;; *) fail "a short line says so" "$t" ;; esac
+
+# --- no place free: the queue is not read; a repo with a session still out is, since it may be done ---
+"$D" dispatch set cloudMax 1 >/dev/null; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
+full="$("$D" dispatch tick --yes --json)"
+: > "$tmp/gh.log"; j="$("$D" dispatch tick --yes --json)"
+expect "cloud full: only the repo of the session out is read" "$(grep -c '/pulls' "$tmp/gh.log")" 1
+expect "and it ends there" "$(jq -r '"\(.note) \(.started | length) \(.queued)"' <<<"$j")" "no place is free 0 $(jq .queued <<<"$full")"
+"$D" dispatch set cloudMax 0 >/dev/null; : > "$tmp/gh.log"; t="$("$D" dispatch tick --yes)"
+expect "no places at all: nothing is read" "$(wc -l < "$tmp/gh.log" | tr -d ' ')" 0
+case "$t" in *"nothing (no place is free)"*"still queued at the last full run; running:"*) ok "a short line says so" ;; *) fail "a short line says so" "$t" ;; esac
 
 # --- an account at its limit: the next account ---
 "$D" dispatch set cloudMax 25 >/dev/null; : > "$tmp/fire.log"; touch "$tmp/fire-429-trig_aaaa1111"
@@ -168,6 +191,24 @@ git -C "$tmp/other-mac" commit -q --allow-empty -m "readme [dc-task:$id]"; git -
 expect "its item is on main: the place is free" "$("$D" dispatch tick --yes --json | jq -r .running.cloud)" 1
 expect "status: the finished bundle no longer counts" "$("$D" dispatch status --json | jq -r '[.running.cloud, (.last | map(select(.status == "done")) | length)] | join(",")')" "1,1"
 "$D" dispatch set cloudMax 25 >/dev/null
+
+# --- a send without a clear answer is not sent again; one that never arrived is ---
+"$D" dispatch set localMax 0 >/dev/null
+sends() {  # sends <code>: one tick from an empty state, then a second one; prints the result, the bundle's state and both ticks' sends
+  rm -f "$DEPLOYS_CONFIG/dispatch-state.json"; : > "$tmp/fire.log"; printf '%s' "$1" > "$tmp/fire-code"
+  r="$("$D" dispatch tick --yes --json 2>/dev/null | jq -r '.started[0].result')"; n1="$(wc -l < "$tmp/fire.log" | tr -d ' ')"
+  s="$(jq -r '.bundles[0].status // "none"' "$DEPLOYS_CONFIG/dispatch-state.json" 2>/dev/null)"
+  rm "$tmp/fire-code"; "$D" dispatch tick --yes >/dev/null 2>&1
+  echo "$r $s $n1 $(($(wc -l < "$tmp/fire.log") - n1))"
+}
+# After a send that did not go through, a tick sends no more to the cloud; the next one sends what is not locked.
+left="$(rm -f "$DEPLOYS_CONFIG/dispatch-state.json"; "$D" dispatch tick --dry-run --json | jq '[.started[] | select(.place == "cloud")] | length')"
+expect "timeout: unclear, and only the other bundle goes out next" "$(sends 000)" "unclear unclear 1 $((left - 1))"
+case "$("$D" dispatch status)" in *"unclear: no clear answer (HTTP 000)"*) ok "status shows the unclear send" ;; *) fail "status shows the unclear send" "$("$D" dispatch status)" ;; esac
+expect "server error: the same" "$(sends 500)" "unclear unclear 1 $((left - 1))"
+expect "offline: nothing noted, sent again" "$(sends offline)" "not started none 1 $left"
+expect "a refusal: sent again too" "$(sends 400)" "not started none 1 $left"
+"$D" dispatch set localMax 2 >/dev/null; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
 
 # --- done, however the list writes it; and the order of the list ---
 mk notes IDEEN.md "# Ideen
@@ -207,9 +248,73 @@ printf '{"repos":["%s","%s"]}' "$tmp/code/notes" "$tmp/code/notes-2" > "$DEPLOYS
 expect "two checkouts of one repo: its list once" "$(DEPLOYS_DISPATCH_NOFETCH=1 "$D" dispatch list --json | jq length)" 6
 printf '{"repos":["%s","%s"]}' "$tmp/code/shop" "$tmp/code/mac" > "$DEPLOYS_CONFIG/dispatch.json"
 
+# --- the repos take turns across ticks, not only within one ---
+"$D" dispatch set localMax 0 >/dev/null; "$D" dispatch set cloudMax 1 >/dev/null; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
+cp "$DEPLOYS_CONFIG/dispatch.json" "$tmp/dispatch.keep"
+jq -c --arg a "$tmp/code/notes" --arg b "$tmp/code/shop" '.repos = [$a, $b]' "$tmp/dispatch.keep" > "$DEPLOYS_CONFIG/dispatch.json"
+turn() {  # one bundle goes out; then its hand-out is made older than ttlHours, so the place and the items are free again
+  "$D" dispatch tick --yes --json | jq -r '.started[0].repo'
+  jq -c '.bundles |= map(if .at > (now - 3600) then .at -= 90000 else . end) | .tasks |= map_values(.at -= 90000)' \
+    "$DEPLOYS_CONFIG/dispatch-state.json" > "$tmp/state.turn"; mv "$tmp/state.turn" "$DEPLOYS_CONFIG/dispatch-state.json"; sleep 1
+}
+expect "one place: the repos take turns" "$(turn) $(turn) $(turn)" "acme/notes acme/shop acme/notes"
+mv "$tmp/dispatch.keep" "$DEPLOYS_CONFIG/dispatch.json"
+"$D" dispatch set cloudMax 25 >/dev/null; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
+
+# --- an item is the whole of it: wrapped lines and sub-items go with it, code blocks are no items ---
+mk wrapped IDEEN.md '# Ideen
+- Export the orders as a spreadsheet for the accountant
+  with the dates in the local time zone. Status: offen
+  - a column for the tax rate
+    of each line
+  - [x] the sub-item that is built already
+  - a button in the order list
+
+```
+- not an item, a line of a code block
+```
+- Settings:
+  - remember the window size
+ - Sibling with a single space before it stays its own item
+- [x] A finished item
+  - its open-looking sub-item is not handed out alone
+- A long title of an item that is finished – done
+  and has a line of detail below
+- Dark mode for the order pages
+  - and for the print view'
+printf '{"repos":["%s"]}' "$tmp/code/wrapped" > "$DEPLOYS_CONFIG/dispatch.json"
+w="$("$D" dispatch list --json)"
+expect "one item with its lines and open sub-items; nothing else" "$(jq -r '.[].text' <<<"$w")" "Export the orders as a spreadsheet for the accountant with the dates in the local time zone. - a column for the tax rate of each line - a button in the order list
+Settings: - remember the window size
+Sibling with a single space before it stays its own item
+Dark mode for the order pages - and for the print view"
+cp "$tmp/bin/gh" "$tmp/gh.small"
+printf '#!/bin/bash\ncase "$*" in *acme/wrapped/pulls*) echo %s ;; esac\n' "'[{\"title\":\"Dark mode for the order pages\",\"head\":{\"ref\":\"x\",\"repo\":{\"full_name\":\"acme/wrapped\"}},\"base\":{\"repo\":{\"full_name\":\"acme/wrapped\"}}}]'" > "$tmp/bin/gh"
+expect "a pull request with the first line has the whole item" "$("$D" dispatch list --json | jq -r '.[-1].status')" pr
+cp "$tmp/gh.small" "$tmp/bin/gh"
+expect "the id is of the first line: it stays when the lines under it change" "$(jq -r '.[0].id' <<<"$w")" \
+  "$(DEPLOYS_LIB=1 bash -c '. ./deploys; dispatch_plan_id acme/wrapped "Export the orders as a spreadsheet for the accountant"')"
+
+# a mark in a wrapped line is only mentioned there; two lines that only head a group are two items
+mk groups IDEEN.md '# Ideen
+- Show in the order list which rows are finished
+  with a ✅ next to the number
+- Settings:
+  - remember the window size
+- Settings:
+  - follow the system language'
+printf '{"repos":["%s"]}' "$tmp/code/groups" > "$DEPLOYS_CONFIG/dispatch.json"
+w="$("$D" dispatch list --json)"
+expect "a tick mark in a wrapped line does not drop the item; both groups stay" "$(jq -r '"\(length) \([.[].id] | unique | length)"' <<<"$w")" "3 3"
+printf '{"repos":["%s","%s"]}' "$tmp/code/shop" "$tmp/code/mac" > "$DEPLOYS_CONFIG/dispatch.json"
+
 # --- the bundle size ---
 "$D" dispatch set perSession 4 >/dev/null 2>&1; expect "perSession above 3 is refused" "$?" 2
 expect "journal: one line per bundle" "$(jq -r 'select(.detail | startswith("Dispatched")) | .result' "$DEPLOYS_JOURNAL" | sort -u)" other
+
+# --- every page of pull requests ---
+: > "$tmp/gh.log"; "$D" dispatch list --json >/dev/null 2>&1
+expect "all pages are read" "$(grep -c -- '--paginate repos/acme/shop/pulls' "$tmp/gh.log")" 1
 
 # --- pull requests longer than the system allows as arguments (the first night: "Argument list too long") ---
 cp "$tmp/bin/gh" "$tmp/gh.small"
@@ -293,6 +398,19 @@ rm -f "$DEPLOYS_CONFIG/dispatch-state.json"; "$D" dispatch set localMax 1 >/dev/
 "$D" dispatch tick --yes --json >/dev/null; sleep 1
 "$D" dispatch set localMax 0 >/dev/null; "$D" dispatch tick --yes --json >/dev/null
 expect "a session that committed is not failed" "$(jq -r '.bundles[0] | "\(.status) \(.judged)"' "$DEPLOYS_CONFIG/dispatch-state.json")" "started true"
+
+# refused calls: status gives the line for localTools; never the command itself, nothing that deploys or deletes
+deny() { printf '{"tool_name":"Bash","tool_input":{"command":"%s"}}' "$1"; }
+d="$(deny 'cargo test'),$(deny 'bash scripts/precheck.sh'),$(deny 'cd /tmp && git status'),$(deny 'vercel --prod')"
+d="$d,$(deny 'bash scripts/deploy.sh'),$(deny 'API_TOKEN=abc123 ./run'),$(deny 'timeout 5 make x'),{\"tool_name\":\"WebFetch\"}"
+printf '#!/bin/bash\necho %s\n' "'{\"type\":\"result\",\"is_error\":false,\"permission_denials\":[$d]}'" > "$tmp/bin/claude"
+rm -f "$DEPLOYS_CONFIG/dispatch-state.json"; "$D" dispatch set localMax 1 >/dev/null
+"$D" dispatch tick --yes --json >/dev/null; sleep 1
+"$D" dispatch set localMax 0 >/dev/null; "$D" dispatch tick --yes --json >/dev/null
+st="$("$D" dispatch status)"
+case "$st" in *"8 calls refused"*) ok "status counts the refused calls" ;; *) fail "status counts the refused calls" "$st" ;; esac
+expect "what would allow them" "$("$D" dispatch status --json | jq -c '.localToolsToAllow - .settings.localTools')" '["Bash(bash scripts/precheck.sh:*)","Bash(cargo:*)"]'
+case "$st" in *abc123*|*vercel:*) fail "no command text and no deploy tool in status" "$st" ;; *'"localTools": ["Read"'*) ok "no command text and no deploy tool in status" ;; *) fail "no command text and no deploy tool in status" "$st" ;; esac
 
 # --- a damaged file is never written over ---
 echo '{"cloudMax":' > "$DEPLOYS_CONFIG/dispatch.json"

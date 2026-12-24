@@ -27,4 +27,9 @@ HEADS='[{"platform":"vercel","name":"web","repo":"me/web","headSha":"aaaa111","l
 expect "production green at the head" "$(jq -r '.web | "\(.green) \(.since != null)"' "$S")" "aaaa111 true"
 HEADS='[{"platform":"vercel","name":"web","repo":"me/web","headSha":"bbbb222","latestSha":"bbbb222","latestState":"ERROR"}]' check
 expect "production red at the head" "$(jq -r '.web | "\(.redSince) \(.green)"' "$S")" "bbbb222 aaaa111"
+# The real af_heads: with_heads (deploys) takes the list as its argument, not on stdin.
+heads() { run 'set -u; with_heads() { jq -c "map(. + {headSha:\"cccc333\"})" <<<"$1"; }; st="{\"fires\":[]}"; dry=; all="$ALL"; '"$1"'af_main_check'; }
+ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestSha":"cccc333","latestState":"READY"}]' heads ""
+expect "the real af_heads hands the list on" "$(jq -r .web.green "$S")" cccc333
+expect "heads that cannot be read are said" "$(ALL='[]' heads 'with_heads() { return 1; }; ' 2>&1)" "autofix main: the branch heads could not be read; no preview builds in this run"
 exit "$fails"

@@ -91,7 +91,7 @@
     "name": "Nimmt ein Redeploy einen neuen Commit?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Nein. Es ist Railways Redeploy des neuesten Deployments: dieselbe Quelle, noch einmal gebaut."
+     "text": "Ja, bei einem Service aus einem Repository: Der neueste Commit seines Branches wird gebaut. Ohne Repository ist es Railways Redeploy derselben Quelle."
     }
    },
    {
@@ -179,7 +179,7 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Railway-Service im Terminal neu deployen und zurückrollen</h1>
-<p class="answer">Railway deployt einen Service, wenn sein verbundener Branch einen Push bekommt. Deploy Center deployt einen Service neu, bricht ein laufendes Deployment ab, geht zu einem früheren zurück und liest ein Build-Log. Es kann den Push-Auslöser nicht abschalten und nimmt nie einen Commit.</p>
+<p class="answer">Railway deployt einen Service, wenn sein verbundener Branch einen Push bekommt. Deploy Center deployt einen Service neu, bricht ein laufendes Deployment ab, geht zu einem früheren zurück und liest ein Build-Log. Es kann den Push-Auslöser nicht abschalten.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-18">18. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/railway-redeploy-and-roll-back-from-the-terminal/" hreflang="en" lang="en">English version</a></p>
 
@@ -191,7 +191,7 @@ pbpaste | deploys railway set-key</code></pre><p>Der Token wird zuerst probiert 
 <h2 id="push">3. Push-Deploys in Railway stoppen</h2>
 <p>Das geht von hier aus nicht: <code>deploys railway autodeploy-off</code> wird ohne Aufruf abgelehnt. Trenne in Railway den Branch in den Service-Einstellungen.</p>
 <h2 id="deploy">4. Einen Service neu deployen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel: Einen Service neu deployen"><code class="language-bash">deploys railway deploy my-service --yes</code></pre><p>Das ist Railways Redeploy des neuesten Deployments des Services: dieselbe Quelle, noch einmal gebaut. Das neue Deployment wird mehrmals gesucht (<code>DEPLOYS_RAILWAY_POLLS</code>, Standard 5, im Abstand von 2 s). Ist es noch nicht gelistet, hat die Antwort keine ID und sagt das; <code>deploys railway latest my-service</code> zeigt es später.</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Einen Service neu deployen"><code class="language-bash">deploys railway deploy my-service --yes</code></pre><p>Bei einem Service aus einem Repository wird der neueste Commit seines Branches gebaut (<code>--sha</code> mit der vollen Commit-ID baut genau diesen). Ohne Repository, oder wenn <code>gh</code> den Branch nicht lesen kann, ist es Railways Redeploy derselben Quelle.Das neue Deployment wird mehrmals gesucht (<code>DEPLOYS_RAILWAY_POLLS</code>, Standard 5, im Abstand von 2 s). Ist es noch nicht gelistet, hat die Antwort keine ID und sagt das; <code>deploys railway latest my-service</code> zeigt es später.</p>
 <h2 id="more">5. Abbrechen, zurückrollen, Log lesen</h2>
 <ul><li><code>deploys railway cancel my-service &lt;deployment id&gt;</code> bricht ein Deployment ab, das wartet oder baut.</li><li><code>deploys railway rollback my-service</code> geht zum neuesten Deployment nach dem laufenden zurück, das Railway noch erlaubt (<code>canRollback</code>).</li><li><code>deploys railway logs my-service 100 [deployment id]</code> gibt das Ende des Build-Logs aus.</li><li><code>deploys railway status my-service &lt;deployment id&gt;</code> verfolgt ein Deployment.</li></ul>
 <h2 id="errors">Fehlerbilder</h2>
@@ -199,7 +199,7 @@ pbpaste | deploys railway set-key</code></pre><p>Der Token wird zuerst probiert 
   <thead><tr><th scope="col">Symptom</th><th scope="col">Ursache</th><th scope="col">Was tun</th></tr></thead>
   <tbody>
     <tr><th scope="row"><code>deploys railway autodeploy-off</code> wird abgelehnt</th><td>Der Push-Auslöser ist eine Einstellung des Services in Railway</td><td>In Railway den Branch in den Service-Einstellungen trennen.</td></tr>
-    <tr><th scope="row"><code>--sha</code>, <code>--preview</code> oder <code>--no-cache</code> wird abgelehnt</th><td>Ein Redeploy nutzt die Quelle des neuesten Deployments</td><td>Auf den verbundenen Branch pushen oder wie oben neu deployen.</td></tr>
+    <tr><th scope="row"><code>--preview</code> oder <code>--no-cache</code> wird abgelehnt</th><td>Beides bietet Railway von hier aus nicht</td><td>Auf den verbundenen Branch pushen oder wie oben neu deployen.</td></tr>
     <tr><th scope="row">Ein Redeploy antwortet ohne Deployment-ID</th><td>Das neue Deployment ist nach den Abfragen noch nicht gelistet</td><td>Später <code>deploys railway latest &lt;service&gt;</code>; bei Wiederholung <code>DEPLOYS_RAILWAY_POLLS</code> erhöhen.</td></tr>
     <tr><th scope="row">Der Schlüssel wird abgelehnt oder keine Projekte erscheinen</th><td>Es wurde ein Projekt-Token benutzt; nur Account- oder Workspace-Token listen Projekte</td><td>Einen Account- oder Workspace-Token anlegen und <code>pbpaste | deploys railway set-key</code> ausführen.</td></tr>
     <tr><th scope="row">Ein Timeout wird gemeldet und nichts wiederholt</th><td>Jeder Aufruf ist ein einzelner POST, der nie wiederholt wird</td><td>Mit <code>deploys railway latest &lt;service&gt;</code> prüfen, bevor du es erneut versuchst.</td></tr>
@@ -213,7 +213,7 @@ pbpaste | deploys railway set-key</code></pre><p>Der Token wird zuerst probiert 
 
 <h2 id="faq">Fragen</h2>
   <details><summary>Kann Deploy Center Railways Push-Deploys abschalten?</summary><p>Nein. <code>deploys railway autodeploy-off</code> wird ohne Aufruf abgelehnt. Trenne den Branch in den Service-Einstellungen in Railway.</p></details>
-  <details><summary>Nimmt ein Redeploy einen neuen Commit?</summary><p>Nein. Es ist Railways Redeploy des neuesten Deployments: dieselbe Quelle, noch einmal gebaut.</p></details>
+  <details><summary>Nimmt ein Redeploy einen neuen Commit?</summary><p>Ja, bei einem Service aus einem Repository: Der neueste Commit seines Branches wird gebaut. Ohne Repository ist es Railways Redeploy derselben Quelle.</p></details>
   <details><summary>Wurde das an einem echten Railway-Konto getestet?</summary><p>An einem echten Konto nicht geprüft. Die GraphQL-Feldnamen folgen Railways öffentlichem Schema und sind mit Fixtures getestet.</p></details>
 
 <div class="ctabox">

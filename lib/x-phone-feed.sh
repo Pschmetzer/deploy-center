@@ -70,7 +70,7 @@ pf_local_from() {
     def center($n): $cc[$n] // ([$cc | to_entries[] | select(.key | endswith("*")) | select(.key[:-1] as $p | $n | startswith($p))]
       | max_by(.key | length) | .value?) // null;
     ($now | dayno) as $today | ($today - 13) as $start
-    | [split("\n")[] | fromjson? | select(type == "object" and ended) | . + {t: ts}
+    | [split("\n")[] | fromjson? | select(type == "object" and (.platform | IN("cli", "claude", "disk") | not) and ended) | . + {t: ts}
         | select(.t != null and .t <= $now) | . + {d: (.t | dayno)} | select(.d >= $today - 29)
         | {d, t, ok: (.result == "live" or .result == "forced"), failed: (.result == "failed"),
            name: ((.name // "") | tostring | .[0:80]), platform: ((.platform // "") | tostring | ascii_downcase),
@@ -294,7 +294,7 @@ pf_readonly() {
 # pf_build <now>: the whole feed.
 pf_build() {
   local now="$1" jf local_ parts="{}" p cc
-  jf="$(journal_file)"
+  jf="$(journal_all_file)"
   cc="$(jq -c '(.centers // {}) | if type == "object" then with_entries(select((.value | type) == "string" and (.key | length) <= 80) | .value |= .[0:60]) else {} end' \
     "$CONFIG_DIR/cost-centers.json" 2>/dev/null)" || cc=""
   [ -n "$cc" ] || cc='{}'

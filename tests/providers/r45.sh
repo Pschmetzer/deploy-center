@@ -12,7 +12,7 @@ run() {
   local p="$1" defs="$2"; shift 2
   # shellcheck source=/dev/null
   ( die() { echo "Error: $*" >&2; exit 1; }
-    export DEPLOYS_VERCEL_TEAM=""; . "providers/$p.sh"; eval "$defs"; "$@" ) 2>&1
+    export DEPLOYS_VERCEL_TEAM=""; [ "$p" != vercel ] || . lib/vercellive.sh; . "providers/$p.sh"; eval "$defs"; "$@" ) 2>&1
 }
 
 # Netlify: two deploys of the live commit in a row (the build hook rebuilds the newest): go to the commit before.

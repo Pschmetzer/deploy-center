@@ -67,6 +67,7 @@ disk_copies_block() {  # disk_copies_block <repo>
   local r="$1" gd
   gd="$(git -C "$r" rev-parse --absolute-git-dir 2>/dev/null)" || { echo "not a git checkout"; return; }
   [ -z "$(git -C "$r" status --porcelain --untracked-files=all 2>/dev/null | head -n 1)" ] || { echo "uncommitted changes"; return; }
+  ! git_hidden_changes "$r" || { echo "changes git status does not show (skip-worktree, assume-unchanged)"; return; }
   ! git -C "$r" rev-parse -q --verify refs/stash >/dev/null 2>&1 || { echo "a stash"; return; }
   [ "$(git -C "$r" worktree list 2>/dev/null | wc -l | tr -d ' ')" = 1 ] || { echo "worktrees"; return; }
   git -C "$r" symbolic-ref -q HEAD >/dev/null || [ -z "$(git -C "$r" rev-list -n 1 HEAD --not --remotes 2>/dev/null)" ] || { echo "a detached HEAD with commits of its own"; return; }
@@ -94,8 +95,8 @@ disk_copies_repo_list() {
     case "$mp/" in "$p"/*) continue ;; esac
     clean_recent "$p" "$days" && continue
     [ -z "$(disk_copies_block "$p")" ] || continue
-    printf '%s\n' "$cwds" | grep -qxF "$p" && continue
-    printf '%s\n' "$cwds" | grep -qF "$p/" && continue
+    grep -qxF "$p" <<<"$cwds" && continue
+    grep -qF "$p/" <<<"$cwds" && continue
     printf '%s\t%s\t%s\n' "$(disk_kb "$p")" "$p" "$mp"
   done <<<"$all"
   return 0
@@ -154,7 +155,7 @@ disk_copies_app_list() {
         case "$n" in .DS_Store|.localized|Icon$'\r') continue ;; esac
         case "$n" in *.app) [ -d "$e" ] && [ ! -L "$e" ] || { ok=0; break; } ;; *) ok=0; break ;; esac
         ar="$(cd "$e" && pwd -P)"
-        if printf '%s\n' "$procs" | grep -qF "$ar/Contents/" || printf '%s\n' "$procs" | grep -qF "$e/Contents/"; then ok=0; break; fi
+        if grep -qF "$ar/Contents/" <<<"$procs" || grep -qF "$e/Contents/" <<<"$procs"; then ok=0; break; fi
         apps="$apps${apps:+,}$n"
       done
       [ "$ok" = 1 ] && [ -n "$apps" ] || continue
@@ -192,7 +193,7 @@ disk_copies_run() {  # disk_copies_run <id>
       repo-copies) disk_copies_repo_one "$p" "$x" || rc=1 ;;
       app-copies)  # checked again: nothing may have started or changed since the list
         procs="$(ps -axwwo args= 2>/dev/null)"   # in a variable: grep's own command line names the folder too
-        if printf '%s\n' "$procs" | grep -qF "$p/" || printf '%s\n' "$procs" | grep -qF "$(cd "$p" && pwd -P)/"; then echo "kept $p: an app in it runs"; rc=1
+        if grep -qF "$p/" <<<"$procs" || grep -qF "$(cd "$p" && pwd -P)/" <<<"$procs"; then echo "kept $p: an app in it runs"; rc=1
         elif disk_recent "$days" "$p"; then echo "kept $p: changed recently"; rc=1
         else disk_copies_trash "$p" || rc=1; fi ;;
     esac

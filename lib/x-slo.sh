@@ -108,7 +108,7 @@ x_slo_main() {
     goal="$(jq -c '.percent | select(type == "number" and . > 0 and . <= 100)' "$f" 2>/dev/null)" || goal=""
     [ -n "$goal" ] || { echo "Warning: $f holds no goal between 0 and 100; set one with deploys slo set 95" >&2; goal=null; }
   fi
-  jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
+  jf="$(journal_all_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   if [ "$months" != 0 ]; then
     out="$(slo_months_from "$now" "$months" "$goal" "$project" < "$jf")" || die "Could not read the journal"
     if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else printf '%s\n' "$out" | slo_months_print; fi

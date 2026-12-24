@@ -6,7 +6,8 @@
 # redeploy of the newest deployment. So "deploy" here means "redeploy the newest deployment as
 # production", never "build another commit" (docs/providers/deno.md).
 #
-# Deno Deploy Classic (api.deno.com/v1): Deno has announced that it ends. This provider speaks only that API.
+# Discontinued: Deno announced the end of Deploy Classic and its v1 API (api.deno.com/v1) for 20 July 2026, and of
+# Deno Deploy as a whole for April 2027. This provider speaks only v1; it says so when it is turned on (deno_notice).
 # Contract (docs/PROVIDERS.md): deno_meta, _ready, _json, _has, _off, _deploy_json, _status,
 # _latest, _cancel, _rollback, _logs, _url, _set_key, _doctor. Phases: queued | building | ready | failed | canceled.
 #
@@ -332,6 +333,8 @@ deno_url() {
   deno_valid "$1" || die "Deno Deploy: \"$1\" is not a project name"
   if [ "${2:-}" = --dashboard ]; then echo "https://dash.deno.com/projects/$1"; else echo "https://$1.deno.dev"; fi
 }
+
+deno_notice() { echo "Note: Deno announced that the API this provider uses (Deploy Classic, v1) shuts down on 20 July 2026, and that Deno Deploy ends in April 2027. Expect Deno calls to fail."; }
 
 deno_setup_hint() { echo "create an organization access token in the Deno Deploy dashboard, then: pbpaste | deploys deno set-key   (or set DENO_DEPLOY_TOKEN; DENO_DEPLOY_ORG names the organization id)"; }
 

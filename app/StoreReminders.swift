@@ -95,6 +95,8 @@ extension Store {
     }
 
     static let rollbackSeconds = 10
+    /// The countdown's real wait, shortened in tests.
+    nonisolated(unsafe) static var rollbackNanos: UInt64?
     nonisolated static let rollbackPrefix = "rollback|"
 
     /// Ten seconds to say no, in a notification and a toast, then production goes back.
@@ -111,7 +113,7 @@ extension Store {
         let checkedId = itemNow(item)?.deployId
         rollbackCountdowns[key] = Task { [weak self] in
             defer { self?.holdAwake() }
-            try? await Task.sleep(nanoseconds: UInt64(n) * 1_000_000_000)
+            try? await Task.sleep(nanoseconds: Self.rollbackNanos ?? UInt64(n) * 1_000_000_000)
             guard !Task.isCancelled, let self, self.rollbackCountdowns.removeValue(forKey: key) != nil else { return }
             Notify.remove(id)
             let now = self.itemNow(item)

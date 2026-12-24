@@ -1,6 +1,6 @@
 # Railway in Deploy Center
 
-Railway deployt einen Service, wenn sein verbundener Branch einen Push bekommt. Deploy Center listet deine Services mit dem Zustand ihres neuesten Deployments und kann einen Service **neu deployen**, ein laufendes Deployment abbrechen, zu einem früheren zurückgehen und ein Build-Log lesen. Den Push-Auslöser abschalten kann es nicht (das ist eine Einstellung des Service in Railway), und es nimmt nie einen Commit.
+Railway deployt einen Service, wenn sein verbundener Branch einen Push bekommt. Deploy Center listet deine Services mit dem Zustand ihres neuesten Deployments und kann einen Service **neu deployen**, ein laufendes Deployment abbrechen, zu einem früheren zurückgehen und ein Build-Log lesen. Den Push-Auslöser abschalten kann es nicht (das ist eine Einstellung des Service in Railway).
 
 ## Was du brauchst
 
@@ -30,7 +30,7 @@ Geht nicht von hier: `deploys railway autodeploy-off` wird ohne Aufruf abgelehnt
 deploys railway deploy <service> --yes
 ```
 
-Das ist Railways Redeploy des neuesten Deployments des Service (dieselbe Quelle, neu gebaut). Das neue Deployment wird ein paarmal gesucht (`DEPLOYS_RAILWAY_POLLS`, Standard 5, 2 s Abstand); steht es noch nicht in der Liste, hat die Antwort keine ID und sagt das, und `deploys railway latest <service>` zeigt es später. `--sha`, `--preview` und `--no-cache` werden abgelehnt.
+Bei einem Service aus einem Repository wird der neueste Commit seines Branches gebaut (`serviceInstanceDeployV2`; `--sha` mit der vollen Commit-ID baut genau diesen). Der Branch wird mit `gh` gelesen; ohne das, oder ohne Repository, ist es Railways Redeploy des neuesten Deployments (dieselbe Quelle, neu gebaut). Das neue Deployment wird ein paarmal gesucht (`DEPLOYS_RAILWAY_POLLS`, Standard 5, 2 s Abstand); steht es noch nicht in der Liste, hat die Antwort keine ID und sagt das, und `deploys railway latest <service>` zeigt es später. `--preview` und `--no-cache` werden abgelehnt.
 
 - `deploys railway cancel <service> <deployment id>` bricht ein Deployment ab, das wartet oder baut.
 - `deploys railway rollback <service>` geht zurück auf das neueste Deployment, das älter ist als das aktuelle und bei dem Railway es noch erlaubt (`canRollback`). `deploys rollback <service> --dry-run` nennt es vorher und ändert nichts.

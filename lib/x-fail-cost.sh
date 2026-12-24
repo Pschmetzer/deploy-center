@@ -15,7 +15,7 @@ failcost_from() {
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def r2: . * 100 | round / 100;
     def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
-    def ended: .result == "live" or .result == "forced" or .result == "failed" or .result == "cancelled";
+    def ended: (.platform | IN("cli", "claude", "disk") | not) and (.result == "live" or .result == "forced" or .result == "failed" or .result == "cancelled");
     ($now - $days * 86400) as $since
     | [split("\n")[] | fromjson? | select(type == "object") | . + {t: ts}
         | select(.t != null and .t >= $since and .t <= $now and ended)
@@ -75,7 +75,7 @@ x_fail_cost_main() {
     done
   fi
   now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
-  jf="$(journal_file)"
+  jf="$(journal_all_file)"
   w="$( { [ ! -s "$jf" ] || cat "$jf"; } | failcost_from "$now" "$days" "$p" "$rates" "$top")" || w=""
   [ -n "$w" ] || die "Could not read the journal $jf."
   if [ "${json:-0}" = 1 ]; then echo "$w"; return 0; fi

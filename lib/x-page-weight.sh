@@ -103,7 +103,7 @@ x_page_weight_main() {
     # The journal names the platform by its label ("Vercel", "Cloudflare Pages"), older lines by its id.
     commit="$(jq -rRs --arg p "$pl" --arg l "$(meta_str "$pl" label 2>/dev/null || true)" --arg n "$nm" '[split("\n")[] | fromjson? | select(type == "object" and .name == $n
         and (((.platform // $p) | ascii_downcase) as $x | $x == ($p | ascii_downcase) or $x == ($l | ascii_downcase))
-        and (.result == "live" or .result == "forced")) | (.commit // .sha // empty)] | last // ""' "$(journal_file)" 2>/dev/null)" || commit=""
+        and (.result == "live" or .result == "forced")) | (.commit // .sha // empty)] | last // ""' "$(journal_all_file)" 2>/dev/null)" || commit=""
     rows="$(jq -c --arg p "$pl" --arg n "$nm" --arg u "$u" --argjson h "$html" --argjson j "$js" --argjson c "$css" --argjson nj "$nj" --argjson nc "$nc" --arg cm "$commit" \
       '. + [{platform: $p, name: $n, url: $u, html: $h, js: $j, css: $c, files: {js: $nj, css: $nc}, commit: (if $cm == "" then null else $cm[0:12] end)}]' <<<"$rows")"
   done <<<"$list"
