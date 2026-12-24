@@ -250,6 +250,8 @@ struct BuildLog: View {
         }
         // Not wider than the main window may be (680), so the sheet never sticks out of it.
         .frame(minWidth: 640, idealWidth: 760, maxWidth: .infinity, minHeight: 420, idealHeight: 520, maxHeight: .infinity)
+        // Opened from a search hit: the same window the search read (LogSearchView.linesPerProject), so the hit's line number is this log's line.
+        .onAppear { if line != nil, lineCount < LogSearchView.linesPerProject { lineCount = LogSearchView.linesPerProject } }
         .task(id: reloadKey) {
             await load()
             // While the build runs, the log follows it: read again every 5 seconds.
