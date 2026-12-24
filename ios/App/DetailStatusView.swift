@@ -39,7 +39,7 @@ struct DetailStatusSection: View {
             }
             if let rolling { rollingRows(rolling, p) }
             LabeledContent(L("Platform", "Plattform")) {
-                iconText(p.provider.rawValue, DetailStatus.platformSymbol(p.provider))
+                iconText(DetailStatus.platformText(p.provider, kind: p.kind), DetailStatus.platformSymbol(p.provider))
             }
             LabeledContent(L("Auto-deploy", "Auto-Deploy")) {
                 let text = p.provider == .vercel
@@ -59,7 +59,7 @@ struct DetailStatusSection: View {
                     LabeledContent(L("Repository", "Repository")) {
                         if let u = DetailStatus.repoURL(rb.repo) {
                             Link(rb.repo, destination: u).lineLimit(2).truncationMode(.middle)
-                        } else { Text(rb.repo) }
+                        } else { Text(rb.repo).lineLimit(2).truncationMode(.middle) }
                     }
                     .contextMenu {
                         Button { Clip.copy(rb.repo) } label: { Label(L("Copy", "Kopieren"), systemImage: "doc.on.doc") }

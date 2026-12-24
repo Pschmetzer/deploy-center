@@ -12,6 +12,8 @@ struct ProjectDetail: View {
     @State private var confirmCancel = false
     @State private var renderAction: RenderAction?
     @State private var confirmAuto = false
+    @State private var showHow = false
+    @State private var width: CGFloat = 0
 
     var body: some View {
         let p = project
@@ -55,7 +57,7 @@ struct ProjectDetail: View {
                         Label(L("Why it failed (log)", "Warum es fehlschlug (Log)"), systemImage: "exclamationmark.bubble")
                     }
                 }
-                NavigationLink { DeployHistoryView(store: store, project: p) } label: {
+                NavigationLink { DeployHistoryView(store: store, project: p, deploy: deployAsk(p)) } label: {
                     Label(L("History", "Verlauf"), systemImage: "clock.arrow.circlepath")
                 }
                 NavigationLink { EnvNamesView(store: store, project: p) } label: {
@@ -81,20 +83,15 @@ struct ProjectDetail: View {
                 Button {
                     asks.deploy = p
                 } label: {
-                    Label(p.failed ? L("Deploy the newest commit again …", "Neuesten Commit erneut deployen …") : L("Deploy the newest commit …", "Neuesten Commit deployen …"),
-                          systemImage: "paperplane")
-                }
-                .disabled(!asks.canDeploy(p, store))
-                // A build that a push started: watch it here for the end note and the Live Activity.
-                if p.building, store.running[p.key] == nil, p.latestId != nil, !store.offline {
-                    Button { Task { await store.followBuild(p) } } label: { Label(L("Follow the build", "Build verfolgen"), systemImage: "eye") }
-                }
-                if store.buildId(p) != nil && (p.building || store.running[p.key].map { !["rollback", "starting", "service"].contains($0) } == true) {
-                    Button(role: .destructive) { confirmCancel = true } label: {
-                        Label(L("Cancel the build …", "Build abbrechen …"), systemImage: "stop.circle")
+                    HStack {
+                        if busy { ProgressView() } else { Image(systemName: "paperplane") }
+                        Text(p.failed ? L("Deploy the newest commit again …", "Neuesten Commit erneut deployen …") : L("Deploy the newest commit …", "Neuesten Commit deployen …"))
                     }
+                    .frame(maxWidth: .infinity)
                 }
-                Button(role: .destructive) {
+                .buttonStyle(.borderedProminent)
+                .disabled(!asks.canDeploy(p, store))
+                Button {
                     asks.askRollback(p, store)
                 } label: {
                     HStack {
@@ -114,17 +111,32 @@ struct ProjectDetail: View {
                     }
                     .disabled(busy || p.paused || store.offline)
                 }
+                // A build that a push started: watch it here for the end note and the Live Activity.
+                if p.building, store.running[p.key] == nil, p.latestId != nil, !store.offline {
+                    Button { Task { await store.followBuild(p) } } label: { Label(L("Follow the build", "Build verfolgen"), systemImage: "eye") }
+                }
+                if store.buildId(p) != nil && (p.building || store.running[p.key].map { !["rollback", "starting", "service"].contains($0) } == true) {
+                    Button(role: .destructive) { Haptics.warning(); confirmCancel = true } label: {
+                        Label(L("Cancel the build …", "Build abbrechen …"), systemImage: "stop.circle")
+                    }
+                }
             } footer: {
-                let how = store.unlockName
                 VStack(alignment: .leading, spacing: 4) {
                     if let why = p.deployBlocked(running: busy, offline: store.offline) {
                         Text(L("Deploy is off: ", "Deploy ist aus: ") + why)
                     }
-                    Text(L("Each deploy, cancel, rollback and service change asks for \(how). It goes straight from this device to \(p.provider.rawValue).",
-                           "Jeder Deploy, Abbruch, jedes Zurückrollen und jede Dienständerung fragt nach \(how). Es geht direkt von diesem Gerät an \(p.provider.rawValue)."))
+                    Button { showHow = true } label: { Label(L("How it is confirmed", "So wird bestätigt"), systemImage: "info.circle") }
+                        .buttonStyle(.borderless)
+                        .popover(isPresented: $showHow) {
+                            Text(L("Each deploy, cancel, rollback and service change asks for \(store.unlockName). It goes straight from this device to \(p.provider.rawValue).",
+                                   "Jeder Deploy, Abbruch, jedes Zurückrollen und jede Dienständerung fragt nach \(store.unlockName). Es geht direkt von diesem Gerät an \(p.provider.rawValue)."))
+                                .font(.callout).fixedSize(horizontal: false, vertical: true).padding().frame(idealWidth: 300).presentationCompactAdaptation(.popover)
+                        }
                 }
             }
         }
+        .contentMargins(.horizontal, AdaptiveLayout.readableMargin(width), for: .scrollContent)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .navigationTitle(p.shownName)
         // Sharing lives where iOS keeps it (B505), in the demo too: its data is made up (B506), with the state as text beside the picture (B507).
         .toolbar {
@@ -132,20 +144,9 @@ struct ProjectDetail: View {
             ToolbarItem(placement: .primaryAction) { StatusCardShare(project: p) }
         }
         .refreshable { await store.refreshByHand() }
-        // With the app lock on, the project's name does not leave for other devices through Handoff.
-        .userActivity(Spotlight.activity, isActive: !store.demo && !PhoneStore.hideNames && asks.deploy?.key != p.key) { a in
-            a.title = p.shownName; a.userInfo = ["project": p.key]
-            a.isEligibleForHandoff = true; a.isEligibleForSearch = false
-            // A Mac continues with the project's dashboard in its browser (IDEEN-12 C35); nothing is started by it.
-            a.webpageURL = p.dashboardURL
-        }
+        .userActivity(Spotlight.activity, isActive: !store.demo && asks.deploy?.key != p.key) { handoff($0, p) }
         // While the deploy question is open, the other device continues with that question; it starts nothing by itself.
-        .userActivity(Spotlight.deployActivity, isActive: !store.demo && !PhoneStore.hideNames && asks.deploy?.key == p.key) { a in
-            a.title = p.shownName; a.userInfo = ["project": p.key]
-            a.isEligibleForHandoff = true; a.isEligibleForSearch = false
-            // A device without this type (the Mac today) still gets the dashboard in its browser.
-            a.webpageURL = p.dashboardURL
-        }
+        .userActivity(Spotlight.deployActivity, isActive: !store.demo && asks.deploy?.key == p.key) { handoff($0, p) }
         .confirmationDialog(renderAction.map { $0.title.replacingOccurrences(of: " …", with: "?") } ?? "",
                             isPresented: Binding(get: { renderAction != nil }, set: { if !$0 { renderAction = nil } }), titleVisibility: .visible) {
             Button(renderAction?.title.replacingOccurrences(of: " …", with: "") ?? "", role: renderAction == .suspend ? .destructive : nil) {
@@ -173,6 +174,22 @@ struct ProjectDetail: View {
             Text(L("What is live stays live. Build minutes used so far still count.", "Was live ist, bleibt live. Bisher verbrauchte Build-Minuten zählen trotzdem."))
         }
         }
+    }
+
+    private func deployAsk(_ p: PhoneProject) -> (() -> Void)? {
+        guard asks.canDeploy(p, store) else { return nil }
+        return { asks.deploy = p }
+    }
+
+    /// What another device gets. With the app lock or masked names, the project's name does not leave: the key,
+    /// a stand-in title and no dashboard address (it can carry the name).
+    private func handoff(_ a: NSUserActivity, _ p: PhoneProject) {
+        let hidden = PhoneStore.hideNames
+        a.title = hidden ? NameMask.alias(p.key) : p.shownName
+        a.userInfo = ["project": p.key]
+        a.isEligibleForHandoff = true; a.isEligibleForSearch = false
+        // A Mac continues with the project's dashboard in its browser (IDEEN-12 C35); nothing is started by it.
+        a.webpageURL = hidden ? nil : p.dashboardURL
     }
 
     private func links(_ p: PhoneProject) -> [(String, URL)]? {

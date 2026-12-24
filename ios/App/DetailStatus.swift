@@ -50,6 +50,13 @@ enum DetailStatus {
     /// SF Symbol that stands for the platform.
     static func platformSymbol(_ p: ProviderKind) -> String { p == .vercel ? "triangle.fill" : "r.square.fill" }
 
+    /// The platform with Render's service type, in Render's own words: "Render · Static Site".
+    static func platformText(_ p: ProviderKind, kind: String?) -> String {
+        let names = ["web_service": "Web Service", "static_site": "Static Site", "cron_job": "Cron Job",
+                     "private_service": "Private Service", "background_worker": "Background Worker"]
+        return names[kind ?? ""].map { p.rawValue + " · " + $0 } ?? p.rawValue
+    }
+
     /// "acme/shop-web" and "main" apart, so a long name wraps in one place only.
     static func repoAndBranch(_ repo: String, _ branch: String?) -> (repo: String, branch: String?) {
         (repo, branch.flatMap { $0.isEmpty ? nil : $0 })

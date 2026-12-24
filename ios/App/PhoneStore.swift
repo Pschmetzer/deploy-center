@@ -1034,7 +1034,7 @@ final class PhoneStore: ObservableObject, DeployStage {
         guard await authenticate(a.title.replacingOccurrences(of: " …", with: "") + ": " + p.shownName) else { return }
         do {
             try await Render(key: token(.render) ?? "").service(p, a)
-            say("\(p.shownName): \(a.done).")
+            say("\(p.shownName): \(a.done).", project: p.key, success: true)
             try? await Task.sleep(for: .seconds(2)); await reload()
         } catch { say(describe(error, p.provider), error: true) }
     }

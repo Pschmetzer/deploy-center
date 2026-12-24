@@ -86,6 +86,12 @@ struct RecentDeploysView: View {
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(L("Loading history", "Verlauf wird geladen"))
+                } else if store.projects.isEmpty {
+                    ContentUnavailableView {
+                        Label(L("No projects yet", "Noch keine Projekte"), systemImage: "key")
+                    } description: {
+                        Text(L("Add a key in Settings.", "Schlüssel in den Einstellungen hinzufügen."))
+                    }
                 } else if !search.isEmpty { ContentUnavailableView.search(text: search) }
                 else {
                     ContentUnavailableView {
@@ -306,7 +312,7 @@ struct RecentDeploysView: View {
                 if running >= RecentDeploys.parallel, let answer = await group.next() { take(answer); running -= 1 }
                 group.addTask { @MainActor in
                     var bad = false
-                    let r = await phone.history(p, quiet: true, failed: { bad = true })
+                    let r = await phone.history(p, quiet: true, failed: { _ in bad = true })
                     return (p, r, bad)
                 }
                 running += 1

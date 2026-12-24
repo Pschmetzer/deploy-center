@@ -30,7 +30,9 @@ func runDetailChecks() {
     check(HistoryInsight.recentEnvChanges(names, now: d0) == ["A"], "insight: recently changed variables")
     let info = PendingInfo(commits: [.init(author: "Bo", at: nil, title: "a"), .init(author: "Ann", at: nil, title: "b"), .init(author: "Bo", at: nil, title: "c")], files: 1, additions: 1, deletions: 0, filesCapped: false)
     check(info.authors == ["Bo", "Ann"], "insight: authors by commits")
+    check(AdaptiveLayout.readableMargin(390) == nil && AdaptiveLayout.readableMargin(900) == 100, "detail: readable lines on a wide screen")
     // IDEEN-74 B: the status section of the detail.
+    check(DetailStatus.platformText(.render, kind: "static_site") == "Render · Static Site" && DetailStatus.platformText(.vercel, kind: nil) == "Vercel", "detail: the platform with its service type")
     check(DetailStatus.progress(elapsed: 30, typical: 120) == 0.25 && DetailStatus.progress(elapsed: 500, typical: 120) == 1 && DetailStatus.progress(elapsed: 5, typical: nil) == nil && DetailStatus.progress(elapsed: 5, typical: 0) == nil, "detail: build progress")
     check(DetailStatus.slow(elapsed: 200, typical: 120) && !DetailStatus.slow(elapsed: 100, typical: 120) && !DetailStatus.slow(elapsed: 900, typical: nil), "detail: slower than usual")
     let old = Date(timeIntervalSince1970: 1_000), began = Date(timeIntervalSince1970: 50_000)
