@@ -162,7 +162,7 @@ archiving is not done by ending. There is no timer, LaunchAgent or loop; nothing
 
 #### Archiving (a queue, then the Claude app)
 
-Deploy Center does not write the Claude app's files. The capsule "Claude: N done, ready to archive" in the main window
+Deploy Center does not write the Claude app's files. The capsule "Claude: N done" in the main window
 (and `deploys desktop-sessions archive <local_id…>|--finished`, MCP `deploys_desktop_archive`) only writes a queue,
 `archive-queue.json` in the config folder, and only for finished sessions (all pull requests merged or closed; never
 running, waiting, pinned, stopped or with an open pull request). `deploys desktop-sessions archive --prompt` prints the

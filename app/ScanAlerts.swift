@@ -20,6 +20,8 @@ struct ScanAlertsReport: Decodable, Equatable {
     let high: Int
     let secretsOff: [String]
     let codeOff: [String]
+    /// Repos where at least one of the two kinds could be read.
+    var readable: Int? = nil
 
     /// What `deploys scan-alerts --json` prints; nil for anything else. Pure.
     static func parse(_ data: Data?) -> ScanAlertsReport? {
@@ -29,7 +31,14 @@ struct ScanAlertsReport: Decodable, Equatable {
 
     /// The headline after a check. Pure.
     var summary: String {
-        if secrets + code == 0 { return L("No open secret-scanning or code-scanning alert.", "Keine offene Secret- oder Code-Scanning-Warnung.") }
+        let n = Set(secretsOff + codeOff).count
+        let off = n == 0 ? nil : n == 1 ? L("1 repo: scanning off or not readable.", "1 Repo: Scanning aus oder nicht lesbar.")
+                                        : L("\(n) repos: scanning off or not readable.", "\(n) Repos: Scanning aus oder nicht lesbar.")
+        if secrets + code == 0 {
+            guard let off else { return L("No open secret-scanning or code-scanning alert.", "Keine offene Secret- oder Code-Scanning-Warnung.") }
+            // Not one repo could be read: no word about alerts at all.
+            return readable == 0 ? off : L("No open alert where it could be read.", "Keine offene Warnung, soweit lesbar.") + " " + off
+        }
         var parts: [String] = []
         if secrets > 0 {
             parts.append(secrets == 1 ? L("1 leaked secret", "1 geleaktes Secret") : L("\(secrets) leaked secrets", "\(secrets) geleakte Secrets"))
@@ -37,7 +46,8 @@ struct ScanAlertsReport: Decodable, Equatable {
         if code > 0 {
             parts.append(code == 1 ? L("1 code alert", "1 Code-Warnung") : L("\(code) code alerts", "\(code) Code-Warnungen"))
         }
-        return parts.joined(separator: ", ") + (high > 0 ? L(" (\(high) critical or high)", " (\(high) kritisch oder hoch)") : "") + "."
+        let head = parts.joined(separator: ", ") + (high > 0 ? L(" (\(high) critical or high)", " (\(high) kritisch oder hoch)") : "") + "."
+        return off.map { head + " " + $0 } ?? head
     }
 
     /// One repo, one line: "Stripe API Key (still valid) · 1 high, 1 note". Pure.
@@ -72,6 +82,8 @@ struct ScanAlertsCard: View {
                 Text(L("Could not read the alerts. In the terminal: deploys scan-alerts", "Die Warnungen ließen sich nicht lesen. Im Terminal: deploys scan-alerts"))
                     .font(.caption).foregroundStyle(Color.warningText)
             }
+            if let r = report, !r.secretsOff.isEmpty { off(L("Secret scanning off or not readable: ", "Secret-Scanning aus oder nicht lesbar: "), r.secretsOff) }
+            if let r = report, !r.codeOff.isEmpty { off(L("Code scanning off or not readable: ", "Code-Scanning aus oder nicht lesbar: "), r.codeOff) }
             ForEach(report?.repos ?? [], id: \.repo) { r in
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -80,7 +92,7 @@ struct ScanAlertsCard: View {
                             .foregroundStyle(!r.secrets.isEmpty || r.high > 0 ? Color.warningText : Color.secondary)
                     }
                     Spacer()
-                    if let u = ScanAlertsReport.url(r.repo) { Link(L("Open", "Öffnen"), destination: u).font(.caption) }
+                    if let u = ScanAlertsReport.url(r.repo), !Demo.on { Link(L("Open", "Öffnen"), destination: u).font(.caption) }
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -90,6 +102,10 @@ struct ScanAlertsCard: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
+    }
+
+    private func off(_ label: String, _ repos: [String]) -> some View {
+        Text(label + repos.map { Demo.mask($0) }.joined(separator: ", ")).font(.caption).foregroundStyle(Color.warningText)
     }
 
     private func check() async {

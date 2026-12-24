@@ -223,6 +223,7 @@ enum PresetRules {
 struct PresetManagerView: View {
     @ObservedObject var store: Store
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.controlActiveState) private var windowState
     @State private var status: TasksStatus?
     @State private var known: [String] = []
     @State private var readError: String?
@@ -246,8 +247,10 @@ struct PresetManagerView: View {
     private var tasks: [ScheduledTask] { status?.tasks ?? [] }
     private var presets: [TaskPreset] { stored.map { PresetRules.clean($0, blocks: blocks) } ?? PresetRules.defaults(blocks) }
     private var rows: [String] { PresetRules.filter(PresetRules.rows(tasks: tasks, known: known, query: query), by: rowFilter, tasks: tasks, presets: presets) }
-    /// The picked repos that have a task, in the order of the grid.
-    private var pickedTasks: [ScheduledTask] { rows.filter { picked.contains($0) }.compactMap { PresetRules.task(for: $0, in: tasks) } }
+    /// The ticked repos the grid shows: what every bulk action works on. A search or filter hides, it does not include.
+    private var shownPicked: [String] { rows.filter { picked.contains($0) } }
+    /// Those of them that have a task.
+    private var pickedTasks: [ScheduledTask] { shownPicked.compactMap { PresetRules.task(for: $0, in: tasks) } }
     private var sites: [(repo: String?, domain: String?)] { store.allItems.map { ($0.repo, $0.domain) } }
 
     /// Nothing goes out while the account signed in now has no routine (the tasks then say "needs-setup").
@@ -272,6 +275,8 @@ struct PresetManagerView: View {
             stored = try? JSONDecoder().decode([TaskPreset].self, from: UserDefaults.standard.data(forKey: "taskPresets") ?? Data())
             await reload(); await loadRepos()
         }
+        // Back in front: Settings > Tasks or the CLI may have changed the tasks meanwhile.
+        .onChange(of: windowState) { _, s in if s == .key { Task { await reload() } } }
         .sheet(item: $editPreset) { p in
             PresetEditor(preset: p, blocks: blocks) { saved, delete in
                 editPreset = nil
@@ -284,9 +289,10 @@ struct PresetManagerView: View {
             }
         }
         .sheet(item: $applying) { p in
-            PresetApplySheet(preset: p, plan: PresetRules.plan(p, repos: rows.filter { picked.contains($0) }), tasks: tasks, blocks: blocks) { ok in
+            PresetApplySheet(preset: p, plan: PresetRules.plan(p, repos: shownPicked), tasks: tasks, blocks: blocks) { ok in
                 applying = nil
-                if ok { Task { await save(PresetRules.apply(p, to: rows.filter { picked.contains($0) }, in: tasks)) } }
+                let repos = shownPicked
+                if ok { Task { await save { PresetRules.apply(p, to: repos, in: $0) } } }
             }
         }
         .confirmationDialog(L("Send \(pickedTasks.filter { $0.on != false }.count) tasks to Claude now?", "\(pickedTasks.filter { $0.on != false }.count) Aufgaben jetzt an Claude senden?"),
@@ -359,7 +365,7 @@ struct PresetManagerView: View {
                                     if n > 0 { Text("\(n)").font(.caption2.monospacedDigit()).foregroundStyle(.secondary) }
                                 }
                             }
-                                .disabled(busy || picked.isEmpty)
+                                .disabled(busy || shownPicked.isEmpty)
                                 .help(L("Apply to the ticked repos (left column). Right-click to edit.", "Auf die angehakten Repos anwenden (linke Spalte). Rechtsklick zum Bearbeiten."))
                             Button { showPrompts = p } label: { Image(systemName: "text.magnifyingglass") }
                                 .accessibilityLabel(L("Show prompts", "Prompts zeigen"))
@@ -410,13 +416,16 @@ struct PresetManagerView: View {
     /// What can be done with the ticked repos at once.
     private var bulkBar: some View {
         HStack(spacing: 10) {
-            Text(L("\(picked.count) ticked:", "\(picked.count) angehakt:")).font(.callout.weight(.semibold))
-            Button(L("Switch on", "Einschalten")) { Task { await save(PresetRules.setOn(true, repos: picked, in: tasks)) } }
+            let hidden = picked.count - shownPicked.count
+            Text(hidden == 0 ? L("\(picked.count) ticked:", "\(picked.count) angehakt:")
+                 : L("\(picked.count) ticked, \(hidden) hidden and left alone:", "\(picked.count) angehakt, \(hidden) ausgeblendet und außen vor:"))
+                .font(.callout.weight(.semibold))
+            Button(L("Switch on", "Einschalten")) { let repos = Set(shownPicked); Task { await save { PresetRules.setOn(true, repos: repos, in: $0) } } }
                 .disabled(busy || pickedTasks.isEmpty)
-            Button(L("Switch off", "Ausschalten")) { Task { await save(PresetRules.setOn(false, repos: picked, in: tasks)) } }
+            Button(L("Switch off", "Ausschalten")) { let repos = Set(shownPicked); Task { await save { PresetRules.setOn(false, repos: repos, in: $0) } } }
                 .disabled(busy || pickedTasks.isEmpty)
             Menu(L("Model", "Modell")) {
-                ForEach(TasksSettings.models, id: \.self) { m in Button(m) { Task { await save(PresetRules.setModel(m, repos: picked, in: tasks)) } } }
+                ForEach(TasksSettings.models, id: \.self) { m in Button(m) { let repos = Set(shownPicked); Task { await save { PresetRules.setModel(m, repos: repos, in: $0) } } } }
             }
             .fixedSize().disabled(busy || pickedTasks.isEmpty)
             Button(L("Send now …", "Jetzt senden …")) { sendMany = true }
@@ -495,7 +504,8 @@ struct PresetManagerView: View {
             }
             ForEach(blocks) { b in
                 Toggle("", isOn: Binding(get: { PresetRules.isOn(b.id, repo: repo, in: tasks) },
-                                         set: { _ in Task { await save(PresetRules.toggle(b.id, repo: repo, in: tasks)) } }))
+                                         // To what was clicked: a box someone else ticked meanwhile is not toggled back.
+                                         set: { v in Task { await save { PresetRules.isOn(b.id, repo: repo, in: $0) == v ? $0 : PresetRules.toggle(b.id, repo: repo, in: $0) } } }))
                     .labelsHidden().disabled(busy).frame(maxWidth: 110)
             }
             Text(t.map { TasksSettings.scheduleText($0.schedule) } ?? "–").font(.caption).foregroundStyle(.secondary)
@@ -536,7 +546,7 @@ struct PresetManagerView: View {
 
     /// A ready-made preset: its templates join the blocks (saved through `deploys tasks save`), then the preset joins the bar.
     private func addReady(_ r: TaskTemplates.Ready) async {
-        guard let s = status else { return }
+        guard await reload(), let s = status else { return }
         let (newBlocks, ids) = TaskTemplates.install(r, into: s.blocks)
         let list = presets
         if newBlocks != s.blocks {
@@ -581,10 +591,12 @@ struct PresetManagerView: View {
         if let d = try? JSONEncoder().encode(list) { UserDefaults.standard.set(d, forKey: "taskPresets") }
     }
 
-    /// The whole file through `deploys tasks save`, which checks it first (as Settings > Tasks does).
-    private func save(_ newTasks: [ScheduledTask]) async {
-        guard let s = status else { return }
-        let file = TasksFileOut(perDay: s.perDay, perTask: s.perTask, blocks: s.blocks, tasks: newTasks.map(\.saved))
+    /// The whole file through `deploys tasks save`, which checks it first (as Settings > Tasks does). The change is made
+    /// to a fresh read, so what was added elsewhere since this window last read stays.
+    private func save(_ change: ([ScheduledTask]) -> [ScheduledTask]) async {
+        busy = true; defer { busy = false }
+        guard await reload(), let s = status else { return }
+        let file = TasksFileOut(perDay: s.perDay, perTask: s.perTask, blocks: s.blocks, tasks: change(s.tasks).map(\.saved))
         guard let data = try? JSONEncoder().encode(file), let text = String(data: data, encoding: .utf8) else { return }
         await run(["tasks", "save"], stdin: text)
     }
@@ -600,9 +612,10 @@ struct PresetManagerView: View {
         await reload()
     }
 
-    private func reload() async {
-        do { status = try await Tool.json(["tasks", "status", "--json"], as: TasksStatus.self, timeout: 20); readError = nil }
-        catch { readError = error.localizedDescription }
+    /// False when the tasks could not be read: then nothing is written from the old state.
+    @discardableResult private func reload() async -> Bool {
+        do { status = try await Tool.json(["tasks", "status", "--json"], as: TasksStatus.self, timeout: 20); readError = nil; return true }
+        catch { readError = error.localizedDescription; return false }
     }
 
     private func loadRepos() async {

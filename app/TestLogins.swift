@@ -327,6 +327,8 @@ enum TestLoginKeychain {
 /// The section in the window Logins.
 struct TestAccountsSection: View {
     @ObservedObject var model = TestAccounts.shared
+    /// The account whose Remove waits for the answer: the password is gone for good.
+    @State private var removing: TestAccount?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -381,7 +383,7 @@ struct TestAccountsSection: View {
                                     .help(L("Stores it as a login of the built-in browser, so it can be ticked under Automatic sign-in. That stays off until you tick it.",
                                             "Hinterlegt es als Zugang des eingebauten Browsers, damit es unter Automatisch anmelden angehakt werden kann. Das bleibt aus, bis du es anhakst."))
                             }
-                            if r.exists { Button(L("Remove", "Entfernen")) { Task { await model.remove(r) } }.disabled(model.busy) }
+                            if r.exists { Button(L("Remove", "Entfernen")) { removing = r }.disabled(model.busy) }
                         }
                         .controlSize(.small)
                         .accessibilityElement(children: .combine)
@@ -391,5 +393,13 @@ struct TestAccountsSection: View {
             .frame(maxHeight: 150)
         }
         .task { await model.load() }
+        .alert(L("Remove the test account of \(Demo.mask(removing?.project ?? ""))?", "Testkonto von \(Demo.mask(removing?.project ?? "")) entfernen?"),
+               isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { r in
+            Button(L("Remove", "Entfernen"), role: .destructive) { Task { await model.remove(r) } }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+        } message: { _ in
+            Text(L("The password in the keychain is deleted. The account in your app stays, so making it again can fail because the user exists already.",
+                   "Das Passwort im Schlüsselbund wird gelöscht. Das Konto in deiner App bleibt, ein neues Anlegen kann deshalb scheitern, weil es den Nutzer schon gibt."))
+        }
     }
 }

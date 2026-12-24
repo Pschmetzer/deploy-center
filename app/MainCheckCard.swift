@@ -34,6 +34,21 @@ enum MainCheck {
         return L("Suspects: ", "Verdächtige: ") + e.suspects.prefix(5).map { "#\($0.pr)" }.joined(separator: ", ")
     }
 
+    /// What a run of `deploys main-check` said, in words: it ends without an error also when it checked nothing.
+    /// `busy`: only the load of this Mac held it back. Pure.
+    static func outcome(_ out: String, config: String) -> (note: String, busy: Bool) {
+        if out.contains("the Mac is not green") {
+            return (L("This Mac is busy, so nothing was checked.", "Der Mac ist ausgelastet, deshalb wurde nichts geprüft."), true)
+        }
+        if out.contains("nothing configured") {
+            return (L("Nothing was checked: no repo is set up. Name your repos in \(config).", "Nichts geprüft: Es ist kein Repo eingerichtet. Trage deine Repos in \(config) ein."), false)
+        }
+        if out.contains("nothing new to check") {
+            return (L("Nothing new: the newest main was checked already.", "Nichts Neues: Der neueste main ist schon geprüft."), false)
+        }
+        return (L("Checked.", "Geprüft."), false)
+    }
+
     /// The pull request's page, for a suspect. Nil when the repo name is not owner/name. Pure.
     static func prURL(repo: String, pr: Int) -> URL? {
         let parts = repo.split(separator: "/", omittingEmptySubsequences: false)
@@ -46,6 +61,7 @@ struct MainCheckCard: View {
     @State private var results: [String: MainCheckEntry]?
     @State private var checking = false
     @State private var note: String?
+    @State private var busy = false
 
     var body: some View {
         Section(L("Is main still green?", "Ist main noch grün?")) {
@@ -57,7 +73,8 @@ struct MainCheckCard: View {
                 if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check now", "Jetzt prüfen")) { Task { await run() } }.disabled(checking)
             }
-            if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
+            if let note { Text(note).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
+            if busy { Button(L("Check anyway", "Trotzdem prüfen")) { Task { await run(force: true) } }.disabled(checking) }
             ForEach((results ?? [:]).sorted { $0.key < $1.key }, id: \.key) { repo, e in
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(Demo.mask(repo)) · " + (e.ok ? L("green", "grün") : L("red", "rot"))).font(.callout)
@@ -97,11 +114,17 @@ struct MainCheckCard: View {
         note = L("Job for \(repo) copied.", "Auftrag für \(repo) kopiert.")
     }
 
-    private func run() async {
-        checking = true; note = nil
-        _ = try? await Tool.run(["main-check"], timeout: 1800)
+    private func run(force: Bool = false) async {
+        checking = true; note = nil; busy = false
+        do {
+            let out = try await Tool.run(force ? ["main-check", "--force"] : ["main-check"], timeout: 1800)
+            let config = (QuitApps.configDir.appendingPathComponent("main-check-config.json").path as NSString).abbreviatingWithTildeInPath
+            let said = MainCheck.outcome(String(decoding: out, as: UTF8.self), config: config)
+            note = said.note; busy = said.busy
+        } catch {
+            note = L("The check did not run through. ", "Die Prüfung lief nicht durch. ") + (Demo.on ? "" : Tool.shorten(error.localizedDescription))
+        }
         await load()
-        note = L("Checked. When the Mac is busy, nothing runs: deploys main-check --force.", "Geprüft. Ist der Mac ausgelastet, läuft nichts: deploys main-check --force.")
         checking = false
     }
 }

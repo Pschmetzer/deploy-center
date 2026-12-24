@@ -111,6 +111,7 @@ struct TwinAhead: View {
         Group {
             if let line { Label(line, systemImage: "arrow.left.arrow.right").font(.caption).foregroundStyle(.secondary) }
         }
+        .alwaysThere()
         .task(id: item.id) {
             line = nil
             guard let o = Self.twin(item, all), let repo = item.repo, let base = o.lastSha, let branch = item.ref else { return }

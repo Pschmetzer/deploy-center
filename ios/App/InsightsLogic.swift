@@ -15,19 +15,23 @@ enum HealthGrade {
     }
 }
 
-/// "Can I deploy today?" at a glance: red when something failed, yellow when a build runs or it is a bad time
+/// "Can I deploy today?" at a glance: red when deploys are frozen or something failed, unknown while no project is
+/// loaded, yellow when a build runs or it is a bad time
 /// (Friday from 16:00 as in `DeployWarnings.fridayFromHour`, weekend), else green. It only advises; deploying stays a tap with Face ID.
 enum DayLight {
-    enum Light: Int { case green, yellow, red }
-    enum Reason: Equatable { case failed(Int), building(Int), lateWeek, weekend, night }
-    static func verdict(failed: Int, building: Int, now: Date = Date(), calendar: Calendar = .current) -> (light: Light, reasons: [Reason]) {
+    enum Light: Int { case green, yellow, red, unknown }
+    enum Reason: Equatable { case frozen, notLoaded, failed(Int), building(Int), lateWeek, weekend, night }
+    static func verdict(failed: Int, building: Int, frozen: Bool = false, loaded: Bool = true, now: Date = Date(),
+                        calendar: Calendar = .current) -> (light: Light, reasons: [Reason]) {
         var reasons: [Reason] = []
+        if frozen { reasons.append(.frozen) }
+        if !loaded { reasons.append(.notLoaded) }
         if failed > 0 { reasons.append(.failed(failed)) }
         if building > 0 { reasons.append(.building(building)) }
         let wd = calendar.component(.weekday, from: now), hour = calendar.component(.hour, from: now)
         if wd == 1 || wd == 7 { reasons.append(.weekend) } else if wd == 6 && hour >= DeployWarnings.fridayFromHour { reasons.append(.lateWeek) }
         if wd != 1 && wd != 7 && (hour >= 20 || hour < 6) { reasons.append(.night) }
-        let light: Light = failed > 0 ? .red : reasons.isEmpty ? .green : .yellow
+        let light: Light = frozen || failed > 0 ? .red : !loaded ? .unknown : reasons.isEmpty ? .green : .yellow
         return (light, reasons)
     }
 }

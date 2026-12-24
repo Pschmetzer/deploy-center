@@ -99,6 +99,7 @@ enum PRsNews {
         var parts: [String] = []
         if let n = s.conflicts, n > 0 { parts.append(n == 1 ? L("1 conflict", "1 Konflikt") : L("\(n) conflicts", "\(n) Konflikte")) }
         if let n = s.resolving, n > 0 { parts.append(L("\(n) resolving", "\(n) \(n == 1 ? "wird" : "werden") gelöst")) }
+        if let n = s.ready, n > 0 { parts.append(L("\(n) ready to merge", "\(n) bereit zum Mergen")) }
         if let n = s.mergedToday, n > 0 { parts.append(L("\(n) merged today", "\(n) heute gemergt")) }
         if let n = s.failedToday, n > 0 { parts.append(L("\(n) failed", "\(n) fehlgeschlagen")) }
         return parts.isEmpty ? nil : "PRs: " + parts.joined(separator: ", ")
@@ -981,6 +982,7 @@ struct PrsUsageList: View {
                 }
             }
         }
+        .alwaysThere()
         .task { usage = try? await Tool.json(["prs-usage", "--json"], as: PrsUsage.self, timeout: 30) }
     }
 }

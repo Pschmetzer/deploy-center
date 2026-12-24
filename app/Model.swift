@@ -333,7 +333,16 @@ enum RunState: Equatable {
 extension Item {
     /// Waits on the person: changes on GitHub, nothing under way, deployable. The one rule behind every
     /// "waiting" count (Store.isWaiting adds "not hidden"); `waitingProjectsText` gives its words.
-    var waitsOnYou: Bool { hasNewCommits && state == .idle && deployable }
+    var waitsOnYou: Bool { hasNewCommits && notShipping && deployable }
+
+    /// The row's state has put nothing live: never started, skipped, or only a preview was built.
+    var notShipping: Bool {
+        switch state {
+        case .idle, .skipped: return true
+        case .done: return previewId != nil
+        case .queued, .starting, .running, .failed: return false
+        }
+    }
 }
 
 /// "3 projects waiting" / "3 Projekte warten": the same words wherever the waiting count is shown.

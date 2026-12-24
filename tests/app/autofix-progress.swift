@@ -36,4 +36,8 @@ import AppKit
     expect("newest per project, old dropped", recent.map(\.project), ["a", "b"])
     expect("summary decodes", "\(r.summary?.handedOver ?? 0) \(r.summary?.merged ?? 0)", "9 2")
     expect("headline counts", AutofixMenuSection.headline(recent, now: now).contains("1"), true)
+    // Claude still building on this Mac and a hand-over behind the rate limit are not "need you".
+    let busy = [f(#"{"at":1,"project":"m","status":"fired","engine":"local","alive":true}"#), f(#"{"at":1,"project":"r","status":"ratelimited"}"#)]
+    expect("local work counts as working, rate limit as waiting", AutofixMenuSection.headline(busy, now: soon),
+           L("1 working", "1 in Arbeit") + " · " + L("1 waiting", "1 wartet"))
 }

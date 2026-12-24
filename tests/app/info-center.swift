@@ -1,7 +1,7 @@
 // The Info Center (InfoCenter.swift, CodexFixAll.swift): what counts as fixable and urgent, and the line on a run.
 import Foundation
 
-func suite_info_center() {
+@MainActor func suite_info_center() {
     func repo(_ extra: String, findings: Int = 2, pending: String = "[]") -> Overview.Repo {
         let f = Array(repeating: #"{"severity":"high","file":"a.js","line":1,"title":"t","detail":"d"}"#, count: findings).joined(separator: ",")
         let json = #"{"name":"shop","codex":{"at":"x","findings":[\#(f)],"pending":\#(pending)}\#(extra)}"#
@@ -25,6 +25,9 @@ func suite_info_center() {
     expect("info center: a finding Claude doubts does not alarm", doubt.urgent, false)
     let open = try! JSONDecoder().decode(Overview.Repo.self, from: Data(#"{"repo":"a/pub","private":false,"codex":{"at":"x"},"leaks":{"open":3,"inHead":2,"example":0}}"#.utf8))
     expect("info center: secrets in a public repo are urgent", open.reasons.count, 1)
+    let sel = InfoText.selection(["a", "b", "gone"], shown: ["a", "c", nil], all: ["a", "b", "c"])
+    expect("info center: bulk actions take only shown picks", sel.shown.sorted(), ["a"])
+    expect("info center: the filtered picks are counted", sel.hidden, 1)
     expect("info center: grades", [doubt, open].map { InfoText.grade($0) ?? "-" }.joined(), "AC")
     expect("info center: search finds a title", Overview.filtered([repo(#","repo":"acme/shop""#)], search: "a.js", filter: .all).count, 1)
     expect("info center: repos without push access go last", InfoText.sorted([repo(#","repo":"z/z","push":false"#), repo(#","repo":"a/a""#)], by: .urgency).first?.id ?? "", "a/a")
@@ -36,4 +39,10 @@ func suite_info_center() {
     expect("info center: a link to a finding", DeepLink.info(URL(string: "deploycenter://info?finding=01234567890123")!)?.finding ?? "", "01234567890123")
     expect("info center: anything else is no id", DeepLink.info(URL(string: "deploycenter://info?finding=--all")!)?.finding == nil, true)
     expect("info center: demo mode hides the name", s.line(hideNames: true)?.contains("blog") ?? true, false)
+    // The wait belongs to the app, not to the open window.
+    let due = Date().addingTimeInterval(3600)
+    CodexResume.shared.schedule(due)
+    expect("info center: going on later is kept app-wide", CodexResume.shared.at == due, true)
+    CodexResume.shared.cancel()
+    expect("info center: cancelled", CodexResume.shared.at == nil, true)
 }

@@ -18,7 +18,8 @@
 # speed job and its workers are never touched.
 # Again: when the backlog is 0, or two rounds in a row that were not held by the brake brought nothing (what is left is
 # stuck: conflicts, refusals), or on `focus off` / `speed off`, the apps that were closed are opened again (open -b) and
-# speed goes back to off if focus turned it on. No time limit.
+# speed goes back to off if focus turned it on. The same after 30 minutes in which every round ended with an error
+# (gh signed out, a repo that cannot be read): the message names the error. No time limit otherwise.
 # Tests: DEPLOYS_SPEED_FOCUS_APPS_DIR (where apps are looked up, instead of /Applications and ~/Applications),
 # DEPLOYS_SPEED_FOCUS_GRACE and DEPLOYS_SPEED_FOCUS_WAIT (seconds), stand-in osascript, open and launchctl on PATH;
 # sessions via DEPLOYS_LOCAL_SESSIONS_DIR.
@@ -128,7 +129,7 @@ sf_reopen_late() { open -g -b "$(jq -r .bundleId <<<"$1")" >/dev/null 2>&1 || op
 
 # sf_restore <reason>: opens again what was closed, gives speed back its earlier state, notes it. Safe to call anywhere.
 sf_restore() {
-  local f reopened="[]" a resume
+  local f reopened="[]" a resume sync=""
   f="$(sf_state)"
   [ "$(jq -r '.wanted // false' <<<"$f")" = true ] || return 0
   sf_put '.wanted = false'
@@ -140,12 +141,13 @@ sf_restore() {
   done < <(jq -c '.closed[]? | select(.kind == "app" and .closed == true)' <<<"$f")
   resume="$(jq -c '[.closed[]? | select(.kind == "cli") | {title, cwd, command: "cd \(.cwd | @sh) && claude --resume \(.sessionId)"}]' <<<"$f")"
   if [ "$(jq -r '.speedWasOn == false' <<<"$f")" = true ] && speed_conf | jq -e .on >/dev/null; then
-    speed_conf | jq '.on = false | .since = null' | speed_save; speed_job_sync
+    speed_conf | jq '.on = false | .since = null' | speed_save; sync=1
   fi
   speed_put --argjson now "$(speed_now)" --arg r "$1" --argjson o "$reopened" --argjson res "$resume" --argjson f "$f" '
     .focus = {wanted: false, last: {since: ($f.since // null), closedAt: ($f.closedAt // null), at: $now, reason: $r,
               reopened: $o, resume: $res, endedSessions: ($f.endedSessions // 0)}}'
   af_notify "Speed focus ended ($1). Started again: $(jq -r 'if length == 0 then "nothing" else join(", ") end' <<<"$reopened").$([ "$(jq length <<<"$resume")" = 0 ] || echo " Terminal sessions to resume: $(jq length <<<"$resume") (deploys speed focus status).")"
+  [ -z "$sync" ] || speed_job_sync   # last: in the speed job this unloads the very job that runs it
 }
 
 # speed_focus_step: in the speed job before a round: close when focus is wanted and not done yet.
@@ -158,13 +160,19 @@ speed_focus_step() {
 # that were not held by the brake brought nothing) or speed is no longer active. A round held by the brake never ends it:
 # the load takes minutes to fall after the closing.
 speed_focus_after() {
-  local st out b
+  local st out b now
   sf_wanted && [ "$(sf_state | jq -r '.phase // ""')" = closed ] || return 0
   st="$(speed_state)"; out="$(jq -r '.outcome // ""' <<<"$st")"; b="$(jq -r '.backlog // -1' <<<"$st")"
   case "$out" in
     inactive) sf_restore "speed mode off"; return 0 ;;
-    error|brake) return 0 ;;
+    error)
+      now="$(speed_now)"; sf_put --argjson now "$now" '.errorSince //= $now'
+      [ $((now - $(sf_state | jq -r '.errorSince | floor'))) -lt 1800 ] ||
+        sf_restore "GitHub could not be read for 30 minutes: $(jq -r '.error // "unknown error"' <<<"$st")"
+      return 0 ;;
   esac
+  sf_put 'del(.errorSince)'
+  [ "$out" != brake ] || return 0
   if [ "$b" = 0 ]; then sf_restore "backlog worked off"; return 0; fi
   case "$out" in
     worked) sf_put '.idleRounds = 0' ;;

@@ -50,6 +50,15 @@ import AVFoundation
     expectSame("export: a GIF", await silent.writeGIF(to: out("g.gif")), ExportEnd.done)
     expectSame("export: ten pictures a second", count(out("g.gif")), 10)
     expectSame("export: a small GIF", size(out("g.gif")), CGSize(width: 270, height: 480))
+    let line: [String: Any] = ["id": "l", "source": movie.path, "in": 0.0, "out": 0.5, "text": "HELLO"]
+    let worded = await open("worded.json", ["metadata": ["resolution": "320x320"], "subtitles": ["lines": [line]]])
+    let bare = await open("bare.json", ["metadata": ["resolution": "320x320"], "subtitles": ["lines": [line], "burn": false]])
+    for (p, name) in [(worded, "w"), (bare, "b")] {
+        _ = await p.writePicture(to: out(name + ".png"), at: 0.2)
+        _ = await p.writeGIF(to: out(name + ".gif"))
+    }
+    func bytes(_ name: String) -> Data { (try? Data(contentsOf: out(name))) ?? Data() }
+    expectSame("export: a picture and a GIF carry the subtitle", [bytes("w.png") != bytes("b.png"), bytes("w.gif") != bytes("b.gif")], [true, true])
     var r = CutRange()
     r.mark(3, start: true); r.mark(2, start: false)
     expectSame("export: an end before the start takes the start away", [r.start, r.end], [nil, 2.0])

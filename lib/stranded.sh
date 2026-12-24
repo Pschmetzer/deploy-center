@@ -36,6 +36,8 @@ declare -F job_lock >/dev/null || . "${BASH_SOURCE[0]%/*}/x-joblock.sh"
 STRANDED_MAX_FILES="${DEPLOYS_STRANDED_MAX_FILES:-300}"
 STRANDED_MAX_KB="${DEPLOYS_STRANDED_MAX_KB:-5120}"
 STRANDED_RECENT_MIN="${DEPLOYS_STRANDED_RECENT_MIN:-60}"
+# The worktrees under a main checkout are folders of their own, not changes of it.
+STRANDED_NOT_WT=':(exclude).claude/worktrees'
 
 stranded_now() { if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_STRANDED_NOW:-}" ]; then echo "$DEPLOYS_STRANDED_NOW"; else date +%s; fi; }
 stranded_mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || true; }
@@ -92,7 +94,7 @@ stranded_sessions() {
 stranded_one() {  # stranded_one <tree> <now> <live cwds, newline separated> <sessions JSON>
   local t="$1" now="$2" st n up last m f i=0 repo br remotes
   [ -d "$t" ] || return 0
-  st="$(stranded_git -C "$t" status --porcelain 2>/dev/null)" || return 0
+  st="$(stranded_git -C "$t" status --porcelain -- . "$STRANDED_NOT_WT" 2>/dev/null)" || return 0
   n=0; [ -z "$st" ] || n="$(printf '%s\n' "$st" | wc -l | tr -d ' ')"
   remotes="$(git -C "$t" remote 2>/dev/null)"
   up=0
@@ -115,8 +117,8 @@ stranded_one() {  # stranded_one <tree> <now> <live cwds, newline separated> <se
   done <<<"$(stranded_paths "$t")"
   [ "$last" -gt 0 ] || last="$(git -C "$t" log -1 --format=%ct 2>/dev/null || echo 0)"
   [ $(( (now - last) / 60 )) -ge "$STRANDED_RECENT_MIN" ] || return 0
-  printf '%s\n' "$3" | grep -qxF "$t" && return 0
-  printf '%s\n' "$3" | awk -v t="$t/" 'index($0 "/", t) == 1 { f = 1 } END { exit !f }' && return 0
+  # A session in the tree or below it. One in a worktree under .claude/worktrees works there, not in <tree>.
+  repos_under "$t" "$t/.claude/worktrees" <<<"$3" && return 0
   repo="$(git -C "$t" rev-parse --path-format=absolute --git-common-dir 2>/dev/null | sed 's#/\.git$##' || true)"
   br="$(git -C "$t" symbolic-ref -q --short HEAD 2>/dev/null || echo "")"
   jq -nc --arg path "$t" --arg repo "$repo" --arg branch "$br" --argjson changed "$n" --argjson unpushed "$up" \
@@ -215,7 +217,14 @@ stranded_has_secret() {
   [ "${n:-0}" -gt 0 ]
 }
 stranded_secret_name() {  # stranded_secret_name <path>
-  case "${1##*/}" in
+  local n="${1##*/}"
+  # A template or source code of such a name holds no secret by its name; what is inside is still scanned.
+  case "$n" in
+    .env.example|.env.*.example|.env.sample|.env.*.sample|.env.template|.env.*.template|.env.dist|.env.*.dist) return 1 ;;
+    credentials.example|credentials.sample|credentials.template|credentials.dist|credentials.*.example|credentials.*.sample|credentials.*.template|credentials.*.dist) return 1 ;;
+    credentials.ts|credentials.tsx|credentials.js|credentials.jsx|credentials.mjs|credentials.cjs|credentials.swift|credentials.py|credentials.rb|credentials.go|credentials.rs|credentials.java|credentials.kt|credentials.php|credentials.cs) return 1 ;;
+  esac
+  case "$n" in
     .env|.env.*|*.pem|*.key|*.p12|*.pfx|id_rsa|id_rsa*|id_ed25519*|id_ecdsa*|credentials|credentials.*|.npmrc|.pypirc|.netrc|*.keychain*|*.env|service-account*.json|serviceaccount*.json|*.jks|*.keystore) return 0 ;;
   esac
   return 1
@@ -257,7 +266,7 @@ stranded_check() {  # stranded_check <tree> <changed paths, one per line>
 # after it (the old name) is skipped. A name with a newline in it is refused by stranded_check (it cannot be listed).
 stranded_paths() {  # stranded_paths <tree>
   local rec skip=0
-  stranded_git -C "$1" status --porcelain -z -uall 2>/dev/null | while IFS= read -r -d '' rec; do
+  stranded_git -C "$1" status --porcelain -z -uall -- . "$STRANDED_NOT_WT" 2>/dev/null | while IFS= read -r -d '' rec; do
     if [ "$skip" = 1 ]; then skip=0; continue; fi
     case "${rec:0:2}" in R?|?R|C?|?C) skip=1 ;; esac   # a rename or copy, staged or not: its old name follows
     rec="${rec:3}"
@@ -277,7 +286,7 @@ stranded_rescue() {
   [ "$(cd "$top" && pwd -P)" = "$t" ] || die "$t is not the top of its work tree ($top)"
   git -C "$t" remote get-url origin >/dev/null 2>&1 || die "$t has no remote named origin"
   local live; live="$(stranded_live_cwds)" || die "Could not ask claude agents --json which sessions are running; $t is left alone."
-  if printf '%s\n' "$live" | awk -v t="$t" '$0 == t || index($0 "/", t "/") == 1 { f = 1 } END { exit !f }'; then
+  if repos_under "$t" "$t/.claude/worktrees" <<<"$live"; then
     die "A Claude Code session is working in $t; rescue it after that session ends."
   fi
   local files head base tree commit name branch vis problems now
@@ -309,7 +318,10 @@ stranded_rescue() {
   # The commit, built beside the folder's own index.
   local idx; idx="$(mktemp "$(tmp_base)/stranded-idx.XXXXXX")"
   if [ -n "$head" ]; then GIT_INDEX_FILE="$idx" git -C "$t" read-tree HEAD; else rm -f "$idx"; fi
-  GIT_INDEX_FILE="$idx" git -C "$t" add -A . 2>/dev/null || { rm -f "$idx"; say error "Could not stage the changes in $t."; return 1; }
+  # Only when there is something to leave out: with an ignored folder named in it, git add refuses.
+  local not_wt=()
+  [ -z "$(git -C "$t" ls-files --others --exclude-standard -- .claude/worktrees 2>/dev/null)" ] || not_wt=("$STRANDED_NOT_WT")
+  GIT_INDEX_FILE="$idx" git -C "$t" add -A . ${not_wt[@]+"${not_wt[@]}"} 2>/dev/null || { rm -f "$idx"; say error "Could not stage the changes in $t."; return 1; }
   tree="$(GIT_INDEX_FILE="$idx" git -C "$t" write-tree)"; rm -f "$idx"
   local rec="$CONFIG_DIR/stranded-rescued.json" prev
   prev="$( [ -f "$rec" ] && jq -r --arg p "$t" --arg k "$tree:$head" '.[$p] | select(.key == $k) | .branch' "$rec" 2>/dev/null || true)"

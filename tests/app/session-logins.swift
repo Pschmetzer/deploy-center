@@ -9,9 +9,20 @@ func suite_session_logins() {
               "https://vercel.com", "https://dashboard.render.com", "https://claude.ai", "https://chatgpt.com", "file:///etc/hosts", ""] {
         expect("session target refused: \(u)", host(u), "-")
     }
+    // Every dashboard a provider links to is closed (read from providers/, so a new one is not forgotten).
+    let files = (try? FileManager.default.contentsOfDirectory(atPath: "providers")) ?? []
+    let text = files.compactMap { try? String(contentsOfFile: "providers/" + $0, encoding: .utf8) }.joined(separator: "\n")
+    let line = try! NSRegularExpression(pattern: #"(?:dashboardUrl:|_DASHBOARD=|--dashboard).*?(https://[A-Za-z0-9.-]+\.[a-z]+)"#)
+    let dashboards = Set(line.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { Range($0.range(at: 1), in: text).map { String(text[$0]) } })
+    expect("provider dashboards: found", dashboards.count >= 10, true)
+    expect("provider dashboards: all closed to sessions", dashboards.filter { host($0 + "/x") != "-" }.sorted(), [String]())
     expect("session name: control and direction characters go", SessionAccess.name("a\u{202E}b\nc"), "abc")
     expect("session name: short", SessionAccess.name(String(repeating: "x", count: 200)).count, 60)
     for w in ["Delete", "Löschen", "Pay now", "Jetzt bezahlen", "Absenden", "Send", "Publish", "Veröffentlichen", "Zahlungspflichtig bestellen", "Save → https://x.test/users/delete"] {
+        expect("asked each time: \(w)", SessionAccess.isSensitive(w), true)
+    }
+    for w in ["Redeploy", "Rollback", "Roll back", "Rolling back", "Promote to Production", "Restart", "Scale", "Disable", "Deactivate", "Rotate key",
+              "Regenerate", "Archive", "Suspend", "Restore", "Zurückrollen", "Wiederherstellen", "Deaktivieren", "Neu starten", "Neustart", "Archivieren"] {
         expect("asked each time: \(w)", SessionAccess.isSensitive(w), true)
     }
     for w in ["Next", "Weiter", "Settings", "Einstellungen", "Open menu"] { expect("covered by the approval: \(w)", SessionAccess.isSensitive(w), false) }

@@ -14,6 +14,8 @@ enum PhoneFeedPhone {
         Task {
             defer { running = false }
             guard let data = try? await Tool.run(["phone-feed", "--refresh", "--json"], timeout: 120), let feed = PhoneFeed.read(data) else { return }
+            // Switched off while the feed was built: its item is removed, writing now would put it back.
+            guard UserDefaults.standard.bool(forKey: "phoneLink") else { return }
             // The time of the feed moves on by itself: unchanged content is sent again only after an hour.
             var a = feed, b = sent; a.at = nil; b?.at = nil
             guard a != b || now.timeIntervalSince(sentSince) >= 3600 else { return }
@@ -22,4 +24,5 @@ enum PhoneFeedPhone {
         }
     }
     private static var sentSince = Date.distantPast
+    @MainActor static func forget() { sent = nil; sentAt = .distantPast }
 }

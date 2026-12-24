@@ -82,8 +82,10 @@ anderen Clips, gemessen an ein paar Bildern von beiden; ein Rückgängig-Schritt
 
 **Untertitel** entstehen aus dem, was im Schnitt gesprochen wird, mit Apples Spracherkennung. Kann dieser Mac die
 Sprache nicht selbst erkennen, fragt der Editor, bevor er den Ton an Apple schickt. Text und Zeiten lassen sich
-ändern, der Stil ist wählbar (umrandet, im Kasten, Wort für Wort), sie können im Bild erscheinen oder nicht
-und als `.srt` gesichert werden.
+ändern, wählbar sind Stil (umrandet, im Kasten, Wort für Wort), Position (unten, über den App-Einblendungen,
+Mitte) und Größe, sie können im Bild erscheinen oder nicht und als `.srt` gesichert werden. In einem hochkanten
+9:16-Video stehen sie ohne eigene Wahl über den App-Einblendungen. **Zeile am Abspielkopf**
+legt eine Zeile von zwei Sekunden an, für Worte, die die Erkennung überhört hat.
 
 Die Untertitel haben auch eine Zeile auf der Timeline: ein Klick auf eine Zeile springt dorthin und zu ihr im Panel,
 ziehen verschiebt sie, ziehen an den Enden ändert Anfang und Ende.
@@ -120,11 +122,12 @@ Sichern schreibt dieselbe Datei. Felder, die der Editor nicht kennt, bleiben.
 
 | In der Datei | Was |
 | --- | --- |
-| `cuts` | Die Clips: Quelle, Ein, Aus, Tempo, Ebene, Lautstärke, Blenden, Übergänge, `transform` |
+| `cuts` | Die Clips: Quelle, Ein, Aus, Tempo, Ebene, Übergänge, `transform` |
 | `audio` oder `music`, `audio.narration` | Musik und Sprecher |
-| `subtitles` | Die Untertitelzeilen und ob sie im Bild sind |
+| `metadata.subtitles` | Die Untertitelzeilen, ihr Stil und ob sie im Bild sind |
 | `metadata.resolution`, `metadata.fps` | Format und Bildrate |
-| `metadata.look` | Je Clip-ID, wofür das Schema von OpenMontage kein Feld hat: Farbe, Hintergrund, Gesicht folgen, Ende eines langsamen Zooms, Geräusche entfernen |
+| `metadata.look` | Je Clip-ID, wofür das Schema von OpenMontage kein Feld hat: Lautstärke, Blenden, Farbe, Hintergrund, Gesicht folgen, Ende eines langsamen Zooms, Geräusche entfernen |
+| `metadata.voice_level_db` | Auf diesen Pegel wird der Clip-Ton gebracht |
 | `metadata.markers` | Marker |
 | `metadata.clips_set_aside` | Beiseitegelegte Clips; sie stehen nicht in `cuts`, also spielt sie kein Renderer |
 

@@ -3,6 +3,23 @@
 import AppKit
 
 @MainActor func suite_queue_phone_link() {
+    // Screen share on a slow network: one frame under way, the newest one waits.
+    var slot = FrameSlot()
+    let f = (1...4).map { Data([UInt8($0)]) }
+    expect("screen: the first frame goes at once", slot.offer(f[0])?.first, 1)
+    expect("screen: the next ones wait", slot.offer(f[1]) == nil && slot.offer(f[2]) == nil, true)
+    expect("screen: only the newest is sent after it", slot.sent()?.first, 3)
+    expect("screen: nothing left over", slot.sent() == nil, true)
+    expect("screen: free again", slot.offer(f[3])?.first, 4)
+
+    // A long remote command holds the next one only until its number is booked.
+    let envelope = #"{"c":"{\"verb\":\"shell.run\",\"dev\":\"phone\",\"seq\":8,\"args\":{\"command\":\"sleep 60\"}}","s":"x"}"#
+    let sent = RemoteModel.verb(of: envelope)
+    expect("remote: verb and number of an envelope", "\(sent?.verb ?? "") \(sent?.seq ?? 0)", "shell.run 8")
+    expect("remote: shell.run is a long one, panic is not", RemoteModel.longVerbs.contains("shell.run") && !RemoteModel.longVerbs.contains("panic"), true)
+    expect("remote: not booked yet", RemoteModel.booked(8, device: Data(#"{"id":"phone","seq":7}"#.utf8)), false)
+    expect("remote: booked", RemoteModel.booked(8, device: Data(#"{"id":"phone","seq":8}"#.utf8)), true)
+    expect("remote: no file, not booked", RemoteModel.booked(8, device: nil), false)
     // LOG-116: the queue and following, with the script answered by the test (no network).
     // The main run loop turns while waiting, so the store's tasks (main actor) run.
     MainActor.assumeIsolated {
@@ -56,6 +73,42 @@ import AppKit
                "failed(\"\(L("No result after 12 hours – check the dashboard", "Kein Ergebnis nach 12 Stunden – im Dashboard nachsehen"))\")")
         expect("follow: nothing left to follow after the deadline", Store.readFollowed().isEmpty, true)
         Store.followLimits = (.seconds(40 * 60), .seconds(12 * 3600))
+
+        // A start without an answer may be building: the row says so, but it counts as unknown, not as failed.
+        Tool.testRunner = { args in
+            switch (args.first ?? "", args.dropFirst().first ?? "") {
+            case ("window", _): return Data(#"{"denied":false}"#.utf8)
+            case ("vercel", "deploy-json"): throw ToolError(message: "no answer", timedOut: true)
+            case ("vercel", "json"): return Data(#"[{"name":"app","deployable":true}]"#.utf8)
+            default: throw ToolError(message: "not in this test")
+            }
+        }
+        let silent = Store()
+        var q = item(changed: true, commits: 1); q.repo = "me/app"
+        silent.items[.vercel] = [q]
+        silent.deployOne(q, preview: false)
+        spin { if case .failed = silent.items[.vercel]![0].state { return true } else { return false } }
+        expect("start without an answer: the row says so", "\(silent.items[.vercel]![0].state)".hasPrefix("failed("), true)
+        expect("start without an answer is not a failed deploy", silent.hasFailedDeploy, false)
+
+        // Promote from the app: the row is busy meanwhile, and the history gets its line.
+        Tool.testRunner = { args in
+            switch (args.first ?? "", args.dropFirst().first ?? "") {
+            case ("vercel", "promote"): try await Task.sleep(nanoseconds: 300_000_000); return Data()
+            case ("vercel", "json"): return Data(#"[{"name":"promo","deployable":true}]"#.utf8)
+            default: throw ToolError(message: "not in this test")
+            }
+        }
+        let up = Store()
+        var staged = Item(id: "promo", name: "promo", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil)
+        staged.staged = "dpl_s"
+        up.items[.vercel] = [staged]
+        up.promote(staged)
+        spin { up.items[.vercel]![0].state.isActive }
+        expect("promote: the row is busy meanwhile", up.items[.vercel]![0].state.isActive, true)
+        spin { up.items[.vercel]![0].state == .idle }
+        Journal.flush()
+        expect("promote: written to the history", Journal.load(limit: 200).contains { $0.name == "promo" && $0.result == "live" && $0.deployId == "dpl_s" }, true)
 
         Tool.testRunner = nil
         Store.pollNanos = nil

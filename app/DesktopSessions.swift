@@ -110,15 +110,25 @@ enum DesktopSessionsText {
     /// Claude opens only sessions of the account signed in now; for any other it does nothing at all. So for those
     /// say which account to switch to instead of sending a link that is silently dropped.
     @MainActor static func open(_ s: DesktopSessionsSnapshot.Session, in a: DesktopSessionsSnapshot.Account) {
-        guard a.active else {
-            let n = NSAlert()
-            n.messageText = L("Signed in to another account", "Anderes Konto angemeldet")
-            n.informativeText = L("“\(name(s))” belongs to \(Demo.mask(a.label)). Claude only opens sessions of the account that is signed in. Switch to that account in Claude (profile, bottom left), then click again.",
-                                  "„\(name(s))“ gehört zu \(Demo.mask(a.label)). Claude öffnet nur Sitzungen des angemeldeten Kontos. In Claude zu diesem Konto wechseln (Profil unten links), dann noch einmal klicken.")
-            NSApp.activate(ignoringOtherApps: true)
-            n.runModal(); return
-        }
+        guard a.active else { otherAccount(name(s), a.label); return }
         if let u = URL(string: s.openUrl), u.scheme == "claude" { NSWorkspace.shared.open(u) }
+    }
+
+    /// The account to switch to for a session known only by its account id; nil when Claude opens it: its account is
+    /// the one signed in, or the list cannot tell (not read yet, no account marked as signed in).
+    static func accountToSwitchTo(_ id: String?, in list: [DesktopSessionsSnapshot.ClaudeAccount]) -> String? {
+        guard let a = list.first(where: { $0.id == id }), !a.active, list.contains(where: \.active) else { return nil }
+        return a.label
+    }
+
+    /// `name` is ready for the screen (masked in demo mode).
+    @MainActor static func otherAccount(_ name: String, _ label: String) {
+        let n = NSAlert()
+        n.messageText = L("Signed in to another account", "Anderes Konto angemeldet")
+        n.informativeText = L("“\(name)” belongs to \(Demo.mask(label)). Claude only opens sessions of the account that is signed in. Switch to that account in Claude (profile, bottom left), then click again.",
+                              "„\(name)“ gehört zu \(Demo.mask(label)). Claude öffnet nur Sitzungen des angemeldeten Kontos. In Claude zu diesem Konto wechseln (Profil unten links), dann noch einmal klicken.")
+        NSApp.activate(ignoringOtherApps: true)
+        n.runModal()
     }
 
     /// Done or PR-less sessions idle for the threshold (default 4 h) that still have a process: what "End finished sessions" ends.
@@ -240,10 +250,12 @@ final class DesktopSessionsMonitor: ObservableObject {
                 let key = x.state == "stopped" ? "stopped:\(x.id):\(x.stopKey ?? "")" : "\(x.state):\(x.id)"
                 live.insert(key)
                 guard !seen.contains(key) else { continue }
+                let tells = !first && d.object(forKey: "sessionNotifications") as? Bool ?? true && (x.state != "stopped" || d.bool(forKey: Self.stoppedKey))
+                // Held back (quiet hours, a Focus): not marked, so a later look tells it.
+                if tells && Notify.held(d) { continue }
                 seen.insert(key)
-                guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true else { continue }
+                guard tells else { continue }
                 if x.state == "stopped" {
-                    guard d.bool(forKey: Self.stoppedKey) else { continue }
                     stoppedNow += 1
                     // Never dropped: past three in one look, the rest is one summary.
                     if stoppedNow > 3 { continue }
@@ -311,6 +323,12 @@ enum NudgeSetting {
             }
             o["enabled"] = on
             return write(o)
+    }
+    /// `nudge due` notes `lastRun`; without it no task of the user has ever nudged, and the switch alone does nothing.
+    static func everRun(_ o: [String: Any]) -> Bool { o["lastRun"] != nil }
+    static var taskText: String {
+        L("Run `deploys desktop-sessions nudge due`. It prints exactly “due” when it is time; on any other output (“not due: …”) stop here. Otherwise send “keep going” to each of my idle Claude sessions that still has open work.",
+          "Führe `deploys desktop-sessions nudge due` aus. Es gibt genau „due“ aus, wenn es Zeit ist; bei jeder anderen Ausgabe („not due: …“) hör hier auf. Sonst schick jeder meiner untätigen Claude-Sitzungen mit offener Arbeit „weiter“.")
     }
     /// The interval and window the nudge task honours (`deploys desktop-sessions nudge due`): every 30 min, always, when missing.
     static var object: [String: Any] {
@@ -448,6 +466,10 @@ struct DesktopSessionsMenuSection: View {
                 Toggle(L("Keep idle sessions going automatically", "Untätige Sitzungen automatisch weiterlaufen lassen"), isOn: Binding(
                     get: { nudge },
                     set: { if NudgeSetting.save($0) { nudge = $0 } else { Self.notSaved() } }))
+                if nudge && !NudgeSetting.everRun(NudgeSetting.object) {
+                    Text(L("  Nothing has nudged yet: this needs a scheduled task of yours.", "  Noch hat nichts angestupst: dafür braucht es eine eigene geplante Aufgabe."))
+                    Button(L("  Copy the task text", "  Aufgabentext kopieren")) { Pasteboard.copy(NudgeSetting.taskText) }
+                }
                 Picker(L("  Every", "  Alle"), selection: Binding(
                     get: { nudgeEvery },
                     set: { if NudgeSetting.set(["everyMin": $0]) { nudgeEvery = $0 } else { Self.notSaved() } })) {

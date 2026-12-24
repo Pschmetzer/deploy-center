@@ -110,6 +110,17 @@ extension Demo {
         return standIn(name)
     }
 
+    /// A system error about a file in demo mode: paths masked, and the name it quotes (“notes.txt”) too.
+    static func fileError(_ t: String, demo: Bool = on) -> String {
+        guard demo else { return t }
+        var s = text(t, demo: true)
+        for m in quotedRE.matches(in: s, range: NSRange(s.startIndex..., in: s)).reversed() {
+            if let r = Range(m.range(at: 1), in: s) { s.replaceSubrange(r, with: file(String(s[r]), demo: true)) }
+        }
+        return s
+    }
+    private static let quotedRE = try! NSRegularExpression(pattern: #"[“„]([^“”„]+)[”“]"#)
+
     private static let urlRE = try! NSRegularExpression(pattern: #"https?://[^\s)>\]"'`]+"#)
     private static let pathRE = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}._/~:-])(?:~|/Users|/Volumes|/private|/tmp|/opt|/var)?/[^\s,;:'"`()<>\[\]]+"#)
     private static let prRE = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}._/-])([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#([0-9]+)"#)

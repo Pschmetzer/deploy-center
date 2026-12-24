@@ -105,7 +105,13 @@ final class ReliefCenter: ObservableObject {
         inp.paused = Set(ledger.entries.map(\.target))
         inp.cooling = ledger.cooling()
         inp.ownBundle = Bundle.main.bundleIdentifier ?? ""
-        let plan = ReliefPlanner.plan(inp)
+        var plan = ReliefPlanner.plan(inp)
+        // lsof only when something would be paused: this runs every 30 s on a Mac that is already overloaded.
+        if plan.contains(where: { $0.action == .pause }) {
+            inp.listening = ReliefPlanner.listeningPids(await Self.listeningText())
+            inp.paused = Set(ledger.entries.map(\.target))
+            plan = ReliefPlanner.plan(inp)
+        }
         if plan != suggestions { suggestions = plan }
         ticked = ticked.intersection(plan.map(\.id))
     }

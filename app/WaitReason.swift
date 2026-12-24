@@ -18,6 +18,8 @@ enum WaitReason {
         var holdRule: String? = nil
         /// The project needs this many approvals from others (deploy-center.json), and who sets it ("from").
         var approvals: Int? = nil
+        /// What GitHub has of them (`team ask`); nil while not known.
+        var approvalRead: TeamAsk? = nil
         /// When the closed time ends today, "HH:MM".
         var opensAt: String? = nil
         /// Speed mode is on and deploys what a merged pull request brought (`speed status`).
@@ -49,7 +51,7 @@ enum WaitReason {
         if c.keyMissing { return .access }
         if c.observer { return nil }
         if c.freezeClosed { return .window }
-        if let n = c.approvals, n > 0 { return nil }
+        if approvalText(c) != nil { return nil }
         return c.holdRule == nil ? nil : .rules
     }
 
@@ -67,10 +69,7 @@ enum WaitReason {
             return why.isEmpty ? L("Waiting: deploys are closed right now", "Wartet: Deploys sind gerade gesperrt")
                                : L("Waiting: deploys are closed (\(why))", "Wartet: Deploys sind gesperrt (\(why))")
         }
-        if let n = c.approvals, n > 0 {
-            return n == 1 ? L("Waiting for approval from 1 other person", "Wartet auf Freigabe von 1 weiteren Person")
-                          : L("Waiting for approval from \(n) other people", "Wartet auf Freigabe von \(n) weiteren Personen")
-        }
+        if let approval = approvalText(c) { return approval }
         if let r = c.holdRule { return L("Waiting: the rule “\(r)” may hold it back", "Wartet: die Regel „\(r)“ hält es womöglich zurück") }
         if let q = c.queue { return L("Waiting: \(q)", "Wartet: \(q)") }
         if c.speedDeploys {
@@ -79,6 +78,19 @@ enum WaitReason {
                 : L("Waiting: speed mode deploys it after the next merged pull request", "Wartet: der Speed-Modus liefert es nach dem nächsten gemergten Pull Request aus")
         }
         return nil
+    }
+
+    /// Only what is still open: nothing once the commit is approved, and only the number asked for while unknown.
+    private static func approvalText(_ c: Context) -> String? {
+        guard let n = c.approvals, n > 0 else { return nil }
+        guard let a = c.approvalRead else {
+            return n == 1 ? L("Waiting: needs 1 approval", "Wartet: braucht 1 Freigabe") : L("Waiting: needs \(n) approvals", "Wartet: braucht \(n) Freigaben")
+        }
+        if a.ready { return nil }
+        let m = a.missing
+        if m == 0 { return L("Waiting: changes were requested on this commit", "Wartet: für diesen Commit wurden Änderungen verlangt") }
+        return m == 1 ? L("Waiting for approval from 1 other person", "Wartet auf Freigabe von 1 weiteren Person")
+                      : L("Waiting for approval from \(m) other people", "Wartet auf Freigabe von \(m) weiteren Personen")
     }
 
     /// The name of the first enabled "hold" rule that names this project, or that names none (every project).

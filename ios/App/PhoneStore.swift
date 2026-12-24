@@ -53,7 +53,11 @@ final class PhoneStore: ObservableObject {
     /// The iCloud Keychain item was read once (off the main thread); until then "no account" is not sure.
     @Published var booted = false
     @Published var demo: Bool {
-        didSet { UserDefaults.standard.set(demo, forKey: "demo"); Task { await reload() } }
+        didSet {
+            // allowDemoMode (MDM): every way into the demo ends here.
+            if demo, let why = ManagedConfig.current.refusal(.demoMode) { demo = false; say(why, error: true) }
+            UserDefaults.standard.set(demo, forKey: "demo"); Task { await reload() }
+        }
     }
     /// "Do not use the Mac's keys on this iPhone": a local choice, the Mac keeps sharing them.
     /// Also set by "Remove all keys from this device", until the person connects again.
@@ -119,7 +123,10 @@ final class PhoneStore: ObservableObject {
         let argDemo = false
         #endif
         let d = UserDefaults.standard
-        demo = argDemo || d.bool(forKey: "demo")
+        // allowDemoMode (MDM): a demo left on ends here, also in the setting that Siri and Shortcuts read.
+        let demoRefused = ManagedConfig.current.refusal(.demoMode) != nil
+        if demoRefused { d.set(false, forKey: "demo") }
+        demo = !demoRefused && (argDemo || d.bool(forKey: "demo"))
         // "ignoreMacLink" was the key of the switch before it and "Remove all keys" became one setting.
         ignoreLink = d.bool(forKey: "ignoreLink") || d.bool(forKey: "ignoreMacLink")
         locked = Self.lockOnOpen && !demo
@@ -189,15 +196,20 @@ final class PhoneStore: ObservableObject {
     /// The keychain may have changed while the app was away (or was locked): read it again.
     func forgetKeptTokens() { ownCache = [:]; failedReadAt = [:] }
     func linkedToken(_ k: TokenKey) -> String? {
-        guard let l = linked, !ignoreLink else { return nil }
+        guard let l = linked, !ignoreLink, Self.linkRefusal == nil else { return nil }
         let v: String
         switch k { case .vercel: v = l.vercel; case .vercelTeam: v = l.vercelTeam; case .render: v = l.render; case .github: v = l.github }
         return v.isEmpty ? nil : v
     }
+    /// Why the MDM keeps the Mac's iCloud keys off this iPhone (allowMacLink, allowLinkedKeys), or nil.
+    static var linkRefusal: String? { let m = ManagedConfig.current; return m.refusal(.linkMac) ?? m.refusal(.linkedKeys) }
+    /// The same for the keys in the code the Mac shows (allowQRLink, allowLinkedKeys).
+    static var codeRefusal: String? { let m = ManagedConfig.current; return m.refusal(.linkQR) ?? m.refusal(.linkedKeys) }
     /// iCloud Keychain can take a minute after the Mac wrote: read again when the app comes back.
     /// Synced items can be slow to read, so never on the main thread.
     func refreshLink() async {
-        let l = await Task.detached { PhoneLink.read() }.value
+        // allowMacLink = false: the Mac's item is not even read.
+        let l = ManagedConfig.current.refusal(.linkMac) != nil ? nil : await Task.detached { PhoneLink.read() }.value
         if l != linked { linked = l }
         let a = l == nil ? nil : await Task.detached { PhoneLink.readAutopilot() }.value
         if a != autopilot { autopilot = a; writeMacState() }
@@ -215,6 +227,7 @@ final class PhoneStore: ObservableObject {
     @discardableResult
     func adopt(_ k: LinkedKeys) -> Bool {
         func given(_ v: String) -> Bool { !v.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        if let why = Self.codeRefusal { say(why, error: true); return false }
         // The MDM's hosts and teams, before anything is written: a code with one refused key is not taken at all.
         let refused = SetupPolicy.refusals(saving: [("vercel", k.vercel), ("render", k.render), ("github", k.github)],
                                            vercelTeam: k.vercelTeam, managed: ManagedConfig.current)
@@ -915,24 +928,30 @@ final class PhoneStore: ObservableObject {
         guard await authenticate(L("Roll back \(p.shownName)", "\(p.shownName) zurückrollen")) else { return }
         guard await waitOutUndo(p) else { return }
         Haptics.play(.rollback)
-        IncidentStore.record(.rollback, project: p.key, text: L("To \(target.sha.map { String($0.prefix(7)) } ?? target.id)", "Auf \(target.sha.map { String($0.prefix(7)) } ?? target.id)"))
+        // Noted only once the host took the call: the incident's texts read it as "rolled back".
+        let noteTaken = { IncidentStore.record(.rollback, project: p.key, text: L("To \(target.sha.map { String($0.prefix(7)) } ?? target.id)", "Auf \(target.sha.map { String($0.prefix(7)) } ?? target.id)")) }
         do {
             switch p.provider {
             case .vercel:
                 let v = try await vercel()
                 try await v.rollback(p, to: target.id)
+                noteTaken()
                 say(L("\(p.shownName) is rolling back.", "\(p.shownName) wird zurückgerollt."))
                 await followTarget(p, target.id, sha: target.sha)
             case .render:
                 let r = Render(key: token(.render) ?? "")
                 let id = try await r.rollback(p, to: target.id)
+                noteTaken()
                 say(L("\(p.shownName) is rolling back.", "\(p.shownName) wird zurückgerollt."))
                 if let id { await follow(p, id, rollback: true, sha: target.sha) } else {
                     // No id to follow: wait for the old commit to be live again (Render builds it anew), at most 5 minutes.
                     await followTarget(p, target.id, sha: target.sha)
                 }
             }
-        } catch { say(describe(error, p.provider), error: true) }
+        } catch {
+            IncidentStore.record(.note, project: p.key, text: L("Rollback failed", "Rollback fehlgeschlagen"))
+            say(describe(error, p.provider), error: true)
+        }
     }
 
     /// A rollback without a deploy of its own to watch: done when the target is what is live, at most 5 minutes.
@@ -997,8 +1016,11 @@ final class PhoneStore: ObservableObject {
                 return
             }
             Haptics.play(.rollback)
+            do { try await v.rollback(p, to: live) } catch {
+                IncidentStore.record(.note, project: p.key, text: L("Rollback failed", "Rollback fehlgeschlagen"))
+                throw error
+            }
             IncidentStore.record(.rollback, project: p.key, text: L("Rollout aborted", "Rollout abgebrochen"))
-            try await v.rollback(p, to: live)
             say(L("\(p.shownName): rollout aborted, all visitors go back to the deploy before.",
                   "\(p.shownName): Rollout abgebrochen, alle Besucher bekommen wieder den Deploy davor."), project: p.key, success: true)
         } catch { say(describe(error, p.provider), error: true) }

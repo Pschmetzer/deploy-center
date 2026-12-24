@@ -36,6 +36,11 @@ enum SessionsNews {
     static func kept(seen: Set<String>, live: Set<String>, complete: Bool) -> Set<String> {
         complete ? seen.intersection(live) : seen
     }
+    /// The keys of `news` that count as told after this look. While notes are held back, only the "waiting" and
+    /// "stuck" rows of muted repos do (unmuting would bring them all at once); the others come with a later look.
+    static func remembered(_ news: [SessionsReport.Row], held: Bool, muted: [String]) -> [String] {
+        news.filter { !held || (muted.contains($0.repo) && ["waiting", "stuck"].contains($0.state)) }.map(key)
+    }
     /// "2 warten", "1 hängt": the count words, singular and plural.
     static func waitingText(_ n: Int) -> String {
         n == 1 ? L("\(n) waiting", "\(n) wartet") : L("\(n) waiting", "\(n) warten")
@@ -145,10 +150,12 @@ enum SessionsNews {
         var seen = Set(d.stringArray(forKey: seenKey) ?? [])
         let news = SessionsNews.fresh(r.sessions, seen: seen)
         guard !news.isEmpty || first else { return }
-        if !first && d.object(forKey: PrefKeys.sessionNotifications) as? Bool ?? true {
+        let tells = !first && d.object(forKey: PrefKeys.sessionNotifications) as? Bool ?? true
+        let held = tells && Notify.held(d)
+        if tells && !held {
             for n in SessionsNews.notes(news, hold: r.settings.idle) { Notify.remind(n.title, n.body, id: n.id) }
         }
-        news.forEach { seen.insert(SessionsNews.key($0)) }
+        seen.formUnion(SessionsNews.remembered(news, held: held, muted: SessionMute.all(d)))
         // Only keys of rows still in the window are kept, so the memory does not grow without end.
         let live = Set(r.sessions.map(SessionsNews.key))
         d.set(Array(SessionsNews.kept(seen: seen, live: live, complete: r.errors.isEmpty)), forKey: seenKey)

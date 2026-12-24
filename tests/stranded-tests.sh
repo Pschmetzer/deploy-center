@@ -207,6 +207,13 @@ echo
 for v in 'apiKey: "'"$a40"'"' "client_secret = '$a40'" '"token": "'"$a40"'"'; do
   hit "$v" && ok "secret pattern: ${v%%$a20*}" || fail "secret pattern" "missed $v"
 done
+eval "$(sed -n '/^stranded_secret_name() {/,/^}/p' lib/stranded.sh)"
+for n in .env.example web/.env.local.sample .env.template .env.dist credentials.ts Sources/credentials.swift credentials.example; do
+  stranded_secret_name "$n" && fail "secret name" "refused $n" || ok "no secret by its name: $n"
+done
+for n in .env web/.env.local prod.env credentials credentials.json credentials.yml deploy.pem id_rsa; do
+  stranded_secret_name "$n" && ok "secret by its name: $n" || fail "secret name" "let through $n"
+done
 hit 'const apiKey: string = loadTheKeyFromTheEnvironment' && fail "secret pattern" "a variable name alone" || ok "no hit on code that only names one"
 
 # Stashes, other branches and repos without a remote are listed.
@@ -216,5 +223,25 @@ old "$root/localonly"
 GIT_COMMITTER_DATE="2020-01-01T00:00:00Z" git -C "$root/localonly" -c user.email=t@t -c user.name=t commit -q --amend --no-edit --allow-empty --date=2020-01-01T00:00:00Z
 j="$(D repos stranded --json)"
 expect "only local commits are listed" "$(jq -r '.items[] | select(.name == "localonly") | "\(.unpushed) \(.hasRemote)"' <<<"$j")" "1 false"
+
+# A session in a worktree under .claude/worktrees: the main checkout around it is still listed and rescued.
+repo around; git -C "$root/around" worktree add -q -b claude/a "$root/around/.claude/worktrees/in-use" 2>/dev/null
+echo mine >> "$root/around/a.txt"; echo theirs >> "$root/around/.claude/worktrees/in-use/a.txt"; old "$root/around"
+jq -n --arg c "$root/around/.claude/worktrees/in-use" --argjson p $$ '{pid: $p, cwd: $c, sessionId: "w"}' > "$tmp/live/9.json"
+j="$(D repos stranded --json)"
+expect "the main checkout around a session's worktree is listed, the worktree is not" \
+  "$(jq -r '[.items[] | select(.repoName == "around") | "\(.name):\(.changed)"] | join(" ")' <<<"$j")" "around:1"
+r="$(D repos rescue "$root/around" --yes --json)"
+expect "  and rescued, without the worktrees" \
+  "$(jq -r .state <<<"$r"):$(git -C "$tmp/origin-around.git" ls-tree -r --name-only "$(jq -r .branch <<<"$r")" | tr '\n' ' ')" "rescued:a.txt "
+case "$(D repos rescue "$root/around/.claude/worktrees/in-use" 2>&1)" in
+  *"session is working"*) ok "  the session's own worktree is left alone" ;; *) fail "the session's worktree" "not refused" ;; esac
+mkdir "$root/around/sub"; jq -n --arg c "$root/around/sub" --argjson p $$ '{pid: $p, cwd: $c, sessionId: "w"}' > "$tmp/live/9.json"
+case "$(D repos rescue "$root/around" 2>&1)" in
+  *"session is working"*) ok "  a session in a plain subfolder still counts" ;; *) fail "session in a subfolder" "not refused" ;; esac
+git init -q "$root/around/sub"   # a submodule or a clone inside the checkout
+case "$(D repos rescue "$root/around" 2>&1)" in
+  *"session is working"*) ok "  and in a repo of its own inside it" ;; *) fail "session in a nested repo" "not refused" ;; esac
+rm -f "$tmp/live/9.json"
 
 if [ "$fails" = 0 ]; then echo "all stranded tests passed"; else echo "$fails failed"; exit 1; fi

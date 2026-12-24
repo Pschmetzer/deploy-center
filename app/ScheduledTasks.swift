@@ -325,7 +325,7 @@ struct TasksSettings: View {
         .sheet(item: $importing) { i in
             TasksImportPreview(blocks: i.blocks, tasks: i.tasks) { yes in
                 importing = nil
-                if yes, let s = status { Task { await save(blocks: s.blocks + i.blocks, tasks: s.tasks + i.tasks) } }
+                if yes { Task { await save { s in (s.blocks + i.blocks, s.tasks + i.tasks) } } }
             }
         }
         .sheet(item: $editBlock) { b in
@@ -470,9 +470,9 @@ struct TasksSettings: View {
     }
 
     private func undoDelete() async {
-        guard let u = undoTask, let s = status else { return }
+        guard let u = undoTask else { return }
         undoTask = nil
-        await save(blocks: s.blocks, tasks: TaskRules.restore(u.task.saved, at: u.index, in: s.tasks))
+        await save { s in (s.blocks, TaskRules.restore(u.task.saved, at: u.index, in: s.tasks)) }
     }
 
     /// The tasks and blocks as a JSON file (the same shape `deploys tasks save` takes).
@@ -662,49 +662,57 @@ struct TasksSettings: View {
 
     // MARK: - writing
 
-    private func save(blocks: [TaskBlock], tasks: [ScheduledTask]) async {
-        let file = TasksFile(perDay: status?.perDay, perTask: status?.perTask, blocks: blocks, tasks: tasks.map(\.saved))
-        guard let data = try? JSONEncoder().encode(file), let text = String(data: data, encoding: .utf8) else { return }
+    /// The change is made to a fresh read, so what the daily tasks window or the CLI added since this page read stays.
+    /// False when the tasks could not be read or saved.
+    @discardableResult
+    private func save(_ change: (TasksStatus) -> (blocks: [TaskBlock], tasks: [ScheduledTask])) async -> Bool {
+        busy = true; defer { busy = false }
+        guard await reload(), let s = status else { return false }
+        let new = change(s)
+        let file = TasksFile(perDay: s.perDay, perTask: s.perTask, blocks: new.blocks, tasks: new.tasks.map(\.saved))
+        guard let data = try? JSONEncoder().encode(file), let text = String(data: data, encoding: .utf8) else { return false }
         await run(["tasks", "save"], stdin: text)
+        return !failed
     }
 
     private func saveTask(_ t: ScheduledTask, afterFail: Bool) async {
-        guard let s = status else { return }
-        var t = t, tasks = s.tasks
-        if t.id.isEmpty {
-            let base = Self.slug(String(t.repo.split(separator: "/").last ?? ""), or: "task")
-            var id = base, k = 2
-            while tasks.contains(where: { $0.id == id }) { id = "\(base)-\(k)"; k += 1 }
-            t.id = id
-            tasks.append(t)
-        } else if let i = tasks.firstIndex(where: { $0.id == t.id }) { tasks[i] = t }
-        else { tasks.append(t) }
-        await save(blocks: s.blocks, tasks: tasks)
+        var t = t
+        let saved = await save { s in
+            var tasks = s.tasks
+            if t.id.isEmpty {
+                let base = Self.slug(String(t.repo.split(separator: "/").last ?? ""), or: "task")
+                var id = base, k = 2
+                while tasks.contains(where: { $0.id == id }) { id = "\(base)-\(k)"; k += 1 }
+                t.id = id
+                tasks.append(t)
+            } else if let i = tasks.firstIndex(where: { $0.id == t.id }) { tasks[i] = t }
+            else { tasks.append(t) }
+            return (s.blocks, tasks)
+        }
         // Only now: the id is final, and "Cancel" or a refused save changes nothing.
-        if !failed { TaskTriggers.set(t.id, on: afterFail) }
+        if saved { TaskTriggers.set(t.id, on: afterFail) }
     }
 
     private func saveBlock(_ b: TaskBlock) async {
-        guard let s = status else { return }
-        var b = b, blocks = s.blocks
-        if b.id.isEmpty {
-            let base = Self.slug(b.name, or: "block")
-            var id = base, k = 2
-            while blocks.contains(where: { $0.id == id }) { id = "\(base)-\(k)"; k += 1 }
-            b.id = id
-            blocks.append(b)
-        } else if let i = blocks.firstIndex(where: { $0.id == b.id }) { blocks[i] = b }
-        await save(blocks: blocks, tasks: s.tasks)
+        await save { s in
+            var b = b, blocks = s.blocks
+            if b.id.isEmpty {
+                let base = Self.slug(b.name, or: "block")
+                var id = base, k = 2
+                while blocks.contains(where: { $0.id == id }) { id = "\(base)-\(k)"; k += 1 }
+                b.id = id
+                blocks.append(b)
+            } else if let i = blocks.firstIndex(where: { $0.id == b.id }) { blocks[i] = b }
+            return (blocks, s.tasks)
+        }
     }
 
     private func addTemplate(_ t: TaskBlock) async {
-        guard let s = status, let blocks = TaskTemplates.adding(t, to: s.blocks) else { return }
-        await save(blocks: blocks, tasks: s.tasks)
+        await save { s in (TaskTemplates.adding(t, to: s.blocks) ?? s.blocks, s.tasks) }
     }
 
     private func deleteBlock(_ b: TaskBlock) async {
-        guard let s = status else { return }
-        await save(blocks: s.blocks.filter { $0.id != b.id }, tasks: s.tasks)
+        await save { s in (s.blocks.filter { $0.id != b.id }, s.tasks) }
     }
 
     /// Opens the routine on claude.ai and watches the clipboard for up to 5 minutes. A newly copied text that looks
@@ -787,7 +795,7 @@ struct TasksSettings: View {
         await reload()
     }
 
-    private func reload() async {
+    @discardableResult private func reload() async -> Bool {
         do {
             status = try await Tool.json(["tasks", "status", "--json"], as: TasksStatus.self, timeout: 20)
             readError = nil
@@ -795,7 +803,8 @@ struct TasksSettings: View {
                 runs = TaskRules.record(runs, tasks: t)
                 if let d = try? JSONEncoder().encode(runs) { UserDefaults.standard.set(d, forKey: "taskRunHistory") }
             }
-        } catch { readError = error.localizedDescription }
+            return true
+        } catch { readError = error.localizedDescription; return false }
     }
 }
 

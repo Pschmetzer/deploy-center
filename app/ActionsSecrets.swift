@@ -20,6 +20,11 @@ struct ActionsSecretsReport: Decodable, Equatable {
 
     /// The headline after a check. Pure.
     var summary: String {
+        // No all-clear for repos nobody could look into.
+        if old == 0 && !unreadable.isEmpty {
+            return L("No old Actions secret found, but not every repo could be read (not readable: \(unreadable.count)).",
+                     "Kein altes Actions-Secret gefunden, aber nicht alle Repos waren lesbar (nicht lesbar: \(unreadable.count)).")
+        }
         switch old {
         case 0: return L("No Actions secret unchanged for \(days) days.", "Kein Actions-Secret ist seit \(days) Tagen unverändert.")
         case 1: return L("1 Actions secret unchanged for \(days) days or more.", "1 Actions-Secret ist seit \(days) Tagen oder länger unverändert.")
@@ -62,10 +67,11 @@ struct ActionsSecretsCard: View {
                         Text(r.secrets.prefix(4).map(ActionsSecretsReport.line).joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    if let u = ActionsSecretsReport.url(r.repo) { Link(L("Open", "Öffnen"), destination: u).font(.caption) }
+                    if let u = ActionsSecretsReport.url(r.repo), !Demo.on { Link(L("Open", "Öffnen"), destination: u).font(.caption) }
                 }
                 .accessibilityElement(children: .combine)
             }
+            UnreadableRepos(repos: report?.unreadable)
         }
     }
 

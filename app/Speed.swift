@@ -60,6 +60,12 @@ struct SpeedStatus: Decodable, Equatable {
 
 /// Pure: the short line next to the switch, e.g. "1.4 merges/min · 3 deploys/h · load 62 %".
 enum SpeedText {
+    /// Whether a switch asks first: the speed mode or its auto mode going on, and "deploy after each round", which puts
+    /// every later round into production.
+    static func asks(_ args: [String], autoOn: Bool) -> Bool {
+        args == ["on"] || args == ["set", "deploy", "on"] || (!autoOn && args.starts(with: ["auto", "on"]))
+    }
+
     static func line(_ s: SpeedStatus) -> String {
         var parts: [String] = []
         let m = s.mergesPerMinute ?? 0
@@ -222,18 +228,26 @@ enum SpeedText {
         } while again
     }
 
-    /// Turning it (or its auto mode) on deploys and merges without asking from then on: the owner check and a question.
+    /// Turning it (or its auto mode or deploying) on deploys and merges without asking from then on: the owner check
+    /// and a question.
     private func confirmed(_ args: [String]) async -> Bool {
-        let on = args == ["on"] || (args.first == "auto" && args.count >= 2 && args[1] == "on" && status?.auto?.enabled != true)
-        guard on else { return true }
-        guard await OwnerCheck.confirm(L("switch on the speed mode", "den Speed-Modus einschalten")) else { return false }
+        guard SpeedText.asks(args, autoOn: status?.auto?.enabled == true) else { return true }
+        let deploy = args.first == "set"
+        guard await OwnerCheck.confirm(deploy ? L("let the speed mode deploy to production", "den Speed-Modus in Produktion deployen lassen")
+                                              : L("switch on the speed mode", "den Speed-Modus einschalten")) else { return false }
         let a = NSAlert()
-        a.messageText = args == ["on"] ? L("Switch on the speed mode?", "Speed-Modus einschalten?")
-                                       : L("Switch the speed mode on by itself at a backlog?", "Speed-Modus bei Rückstau selbst einschalten?")
-        a.informativeText = L("Pull requests are merged in parallel rounds without a pause, as deploys prs allows (autoMerge, autoResolve), with no caps. ",
-                              "Pull Requests werden in parallelen Runden ohne Pause gemergt, so weit deploys prs es erlaubt (autoMerge, autoResolve), ohne Grenzen. ")
-            + ((status?.deploy ?? true) ? L("After each round everything changed is deployed to production. ", "Nach jeder Runde wird alles Geänderte in Produktion deployt. ") : "")
-            + ((status?.autofix ?? true) ? L("Failed builds go to autofix without caps.", "Kaputte Builds gehen ohne Grenzen an Autofix.") : "")
+        if deploy {
+            a.messageText = L("Deploy to production after each round?", "Nach jeder Runde in Produktion deployen?")
+            a.informativeText = L("From then on, every speed mode round that merged something deploys everything changed to production, without asking again.",
+                                  "Ab dann deployt jede Speed-Modus-Runde, die etwas gemergt hat, alles Geänderte in Produktion, ohne noch einmal zu fragen.")
+        } else {
+            a.messageText = args == ["on"] ? L("Switch on the speed mode?", "Speed-Modus einschalten?")
+                                           : L("Switch the speed mode on by itself at a backlog?", "Speed-Modus bei Rückstau selbst einschalten?")
+            a.informativeText = L("Pull requests are merged in parallel rounds without a pause, as deploys prs allows (autoMerge, autoResolve), with no caps. ",
+                                  "Pull Requests werden in parallelen Runden ohne Pause gemergt, so weit deploys prs es erlaubt (autoMerge, autoResolve), ohne Grenzen. ")
+                + ((status?.deploy ?? true) ? L("After each round everything changed is deployed to production. ", "Nach jeder Runde wird alles Geänderte in Produktion deployt. ") : "")
+                + ((status?.autofix ?? true) ? L("Failed builds go to autofix without caps.", "Kaputte Builds gehen ohne Grenzen an Autofix.") : "")
+        }
         // The safe answer is the default (Return): switching on is the second button.
         a.addButton(withTitle: L("Cancel", "Abbrechen")); a.addButton(withTitle: L("Switch on", "Einschalten"))
         NSApp.activate(ignoringOtherApps: true)

@@ -76,6 +76,7 @@ after a tap and Face ID (or the device code); `ios/Tests/check-security.py` chec
 | `GET` | api.github.com | `/repos/{}/code-scanning/alerts` | how many code scanning alerts are open (only counted), while the search has `is:vulnerable` | - |
 | `GET` | api.github.com | `/repos/{}/releases/tags/{}` | the digests of that release's files | - |
 | `GET` | api.github.com | `/repos/{}/attestations/{}` | whether such a file is attested | - |
+| `GET` | api.github.com | `/repos/{}` | whether the repo can be read, when it shows no team file | - |
 | `GET` | api.github.com | `/repos/{}/contents/{}` | the repo's deploy-center.json (in the project's folder, else at the root): team rules checked before a deploy, runbook, monitoring and incident links, severities | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/check-runs` | CI checks | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/status` | commit statuses | - |

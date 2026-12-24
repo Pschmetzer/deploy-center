@@ -108,6 +108,7 @@ struct PRToSessionSheet: View {
             }
             if let n = SessionControlText.lengthNote(text) { Text(n).font(.caption).foregroundStyle(.secondary) }
             if let problem { Text(problem).font(.caption).foregroundStyle(.red) }
+            if chosen?.state == "waiting" { Text(SessionControlText.waitingNote).font(.caption).foregroundStyle(.blue) }
             if Demo.on {
                 Text(L("Demo mode: nothing is sent.", "Demo-Modus: Es wird nichts gesendet.")).font(.caption).foregroundStyle(.secondary)
             }

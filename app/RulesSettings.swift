@@ -6,7 +6,7 @@
 //            "when":{"projects":["vercel/site"],"ciGreen":true,"paths":["docs/**","*.md"],"onlyPaths":true,
 //                    "labels":["ship"],"minAgeHours":2},
 //            "then":"deploy"}]}
-// then: "deploy" (start it), "hold" (keep it back, also from deploy-changed), "notify" (only say so).
+// then: "deploy" (start it), "hold" (keep it back, also from deploy-changed), "notify" (only named in the plan).
 // Every condition given must hold; one not given holds always.
 
 import SwiftUI
@@ -19,7 +19,7 @@ struct RulesConfig: Equatable {
             switch self {
             case .deploy: return L("deploy it", "deployen")
             case .hold: return L("hold it back", "zurückhalten")
-            case .notify: return L("only notify", "nur melden")
+            case .notify: return L("only show in plan", "nur im Plan anzeigen")
             }
         }
     }
@@ -280,7 +280,7 @@ struct RulesSettings: View {
             }
             HStack {
                 Button(L("Add a rule", "Regel hinzufügen")) {
-                    config.rules.append(.init(name: L("Docs changed: tell me", "Doku geändert: melden"), ciGreen: true,
+                    config.rules.append(.init(name: L("Docs changed: show in plan", "Doku geändert: im Plan zeigen"), ciGreen: true,
                                               paths: ["docs/**", "*.md"], onlyPaths: true, then: .notify))
                 }
                 Spacer()
@@ -301,8 +301,8 @@ struct RulesSettings: View {
             Text(L("For each project the first rule that is on and matches decides; the ones below it are not looked at.",
                    "Je Projekt entscheidet die erste eingeschaltete Regel, die passt; die darunter werden nicht mehr geprüft."))
                 .font(.caption).foregroundStyle(.secondary)
-            Text(L("The deploys script applies these rules; a script that does not know them yet ignores the file. The app never deploys by a rule itself. A rule that deploys still follows the deploy window.",
-                   "Das deploys-Skript wendet diese Regeln an; ein Skript, das sie noch nicht kennt, lässt die Datei liegen. Die App deployt nie selbst nach einer Regel. Eine Regel, die deployt, hält sich weiter an das Deploy-Fenster."))
+            Text(L("The deploys script applies these rules; a script that does not know them yet ignores the file. A rule that deploys acts only with deploy-changed --by-rules: under Automatic deploy, \"Only what a rule allows\". It still follows the deploy window.",
+                   "Das deploys-Skript wendet diese Regeln an; ein Skript, das sie noch nicht kennt, lässt die Datei liegen. Eine Regel, die deployt, wirkt nur mit deploy-changed --by-rules: unter „Automatischer Deploy“ der Schalter „Nur was eine Regel freigibt“. Sie hält sich weiter an das Deploy-Fenster."))
                 .font(.caption).foregroundStyle(.secondary)
         }
     }

@@ -212,6 +212,8 @@ Die Ausnahmen: Diese Werte lassen sich auf diesem Mac nur **verschärfen**, nie 
   „Weitere Regeln“: nur an.
 - `iphone`: nur Deploys oder Rollbacks vom Telefon ausschalten, Biometrie verlangen oder `approvals` setzen.
 - `observers`, `freeze`, `quietDays`: Sie addieren sich. Ein Mac kann etwas hinzufügen, aber nichts entfernen.
+- Sperrzeiten in `window.json` (`deny`, das schreibt `deploys freeze`) gelten zusätzlich zum gemeinsamen `window`; sie
+  ersetzen es nie.
 
 `freezeExempt`, `hotfixApprovals`, `production` und `approverGroups` in den Dateien dieses Macs werden ignoriert.
 

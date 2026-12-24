@@ -13,7 +13,7 @@ extension VideoProject {
         // Only written anew: nothing to ask, and Save need not either. A change too small for the list to name
         // (a trim under 0.005) is still a change: the documents themselves must be equal.
         if changes.isEmpty {
-            if NSDictionary(dictionary: whole).isEqual(to: doc) { diskSeen(data); return nil }
+            if LookStore.same(whole, doc) { diskSeen(data); return nil }
             return (data, [CutChange(kind: .changed, name: L("small timing changes", "kleine Zeitänderungen"))])
         }
         return (data, changes)
@@ -23,7 +23,7 @@ extension VideoProject {
     func diskSeen(_ data: Data) {
         guard let doc = CutDiff.parse(data) else { return }
         onDisk = data; saved = doc
-        dirty = !NSDictionary(dictionary: whole).isEqual(to: doc)
+        dirty = !LookStore.same(whole, doc)
         keepDraft()
     }
 

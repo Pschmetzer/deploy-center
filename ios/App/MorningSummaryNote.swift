@@ -26,7 +26,8 @@ enum MorningSummaryNote {
         let c = UNMutableNotificationContent()
         // Yesterday's build cost from the Mac's feed (IDEEN-74 M 961), unless costs are hidden; known only when priced.
         let cost = ManagedConfig.current.costs(user: true) ? PhoneStore.shared.feed.flatMap { $0.fresh() ? CostLogic.yesterday($0) : nil } : nil
-        c.title = "Deploy Center"; c.body = text + (cost.map { "\n" + $0 } ?? ""); c.sound = .default
+        c.title = "Deploy Center"; c.sound = .default
+        c.body = NoteEnterprise.summary(text + (cost.map { "\n" + $0 } ?? ""), mode: ManagedConfig.current.preview(user: "full"))
         c.categoryIdentifier = Notes.generalCategory
         let when = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at)
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: MorningSummary.id, content: c,
@@ -55,7 +56,8 @@ enum EveningSummaryNote {
                                    from: d.object(forKey: QuietHours.fromKey) as? Int ?? QuietHours.defaultFrom, to: d.object(forKey: QuietHours.toKey) as? Int ?? QuietHours.defaultTo) else { return }
         if let until = d.object(forKey: Notes.mutedKey) as? Date, at < until { return }
         let c = UNMutableNotificationContent()
-        c.title = "Deploy Center"; c.body = text; c.sound = .default
+        c.title = "Deploy Center"; c.sound = .default
+        c.body = NoteEnterprise.summary(text, mode: ManagedConfig.current.preview(user: "full"))
         c.categoryIdentifier = Notes.generalCategory
         let when = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at)
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: EveningSummary.id, content: c,

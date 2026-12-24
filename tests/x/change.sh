@@ -7,13 +7,22 @@ mkdir -p "$tmp/bin"
 cat > "$tmp/bin/gh" <<'G'
 #!/bin/bash
 # repos/<r>/commits/<sha>: author and message of made-up commits; --jq is applied like gh does.
-path="$2"; q=""; [ "${3:-}" = --jq ] && q="$4"
+path="${2%%\?*}"; q=""; while [ $# -gt 0 ]; do [ "$1" != --jq ] || { q="$2"; break; }; shift; done
+who() { a="[{\"author\":{\"login\":\"$1\"},\"committer\":{\"login\":\"web-flow\"}}]"; }
 case "$path" in
+  repos/acme/shop/commits/ccc333) a='{"author":{"login":"dev-two"},"committer":{"login":"web-flow"}}' ;;
+  repos/acme/shop/commits/ccc333/pulls) a='[{"number":7}]' ;;
+  repos/acme/shop/pulls/7/commits) who dev-pr ;;
+  repos/acme/shop/compare/bbb222...ccc333) who dev-old; a="{\"commits\":$a}" ;;
+  repos/acme/shop/commits/ddd444) a='{"author":null,"committer":null}' ;;
+  repos/acme/shop/commits/ddd444/pulls) a='[{"number":7}]' ;;
+  repos/*/pulls) a='[]' ;;
+  repos/*/compare/*) a='{"commits":[]}' ;;
   repos/acme/shop/commits/aaa111) a='{"sha":"aaa111","author":{"login":"dev-one"},"committer":{"login":"web-flow"},"commit":{"message":"Fix the cart total","committer":{"date":"'"$GH_DATE"'"}}}' ;;
   repos/acme/shop/commits/bbb222) a='{"sha":"bbb222","author":{"login":"dev-two"},"committer":{"login":"web-flow"},"commit":{"message":"OPS-77 new checkout","committer":{"date":"'"$GH_DATE"'"}}}' ;;
   *) exit 1 ;;
 esac
-if [ -n "$q" ]; then jq -c "$q" <<<"$a"; else echo "$a"; fi
+if [ -n "$q" ]; then jq -rc "$q" <<<"$a"; else echo "$a"; fi
 G
 chmod +x "$tmp/bin/gh"
 export GH_DATE="2026-12-01T10:00:00Z"
@@ -58,6 +67,13 @@ expect "ack: chain still holds" "$(lib 'json=1; x_change_main verify' | jq -c .b
 s="$(lib 'json=1; x_change_main sod')"
 expect "sod: own commit alone" "$(jq -c '[.[] | [.by, .alone, .kind]]' <<<"$s")" '[["dev-one",true,"forced"]]'
 expect "sod pure: approved by someone else is not alone" "$(lib 'change_sod_from "$1" "$2" | jq -c "[.[] | .alone]"' '[{"at":1,"kind":"approved","project":"shop","sha":"bbb222","by":"dev-two","approvals":[{"user":"dev-one"}]}]' '{"bbb222":["dev-two"]}')" "[false]"
+
+# A merge commit: the pull request's authors and those of every commit since the project's deploy before count.
+expect "sod: the commit, its pull request and all since the deploy before" "$(lib 'change_sod_authors acme/shop ccc333 bbb222')" '["dev-old","dev-pr","dev-two"]'
+expect "sod: a commit without a linked account still reads its pull request" "$(lib 'change_sod_authors acme/shop ddd444')" '["dev-pr"]'
+expect "sod ranges: the sha the project deployed before" \
+  "$(lib 'change_sod_ranges_from "$1" 5' '[{"at":1,"kind":"approved","project":"shop","sha":"bbb222"},{"at":2,"kind":"approved","project":"blog","sha":"zzz999","repo":"acme/blog"},{"at":9,"kind":"forced","project":"shop","sha":"ccc333","repo":"acme/shop"}]')" \
+  "$(printf 'acme/shop\tccc333\tbbb222')"
 
 # tickets: grouped.
 t="$(lib 'json=1; x_change_main tickets')"

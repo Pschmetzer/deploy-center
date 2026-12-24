@@ -77,6 +77,20 @@ func expectSame<T: Equatable>(_ name: String, _ got: T, _ want: T) {
     expectSame("video: a missing file is named", p.missing, ["no.mp4"])
     expectSame("video: a picture is on the timeline as long as its cut", ((p.player.currentItem?.asset.duration.seconds ?? 0) * 10).rounded(), 20.0)
     expectSame("video: the format is the frame", p.player.currentItem?.videoComposition?.renderSize ?? .zero, CGSize(width: 1080, height: 1920))
+    let shown = p.version
+    step { p.addMarker(at: 1) }
+    step { p.edit { p.subtitles = ["lines": [["text": "Hi"]]] } }
+    expectSame("video: a marker and a subtitle leave the preview as it is", [p.version == shown, p.ready, p.dirty], [true, true, true])
+    undo.undo(); undo.undo()
+    expectSame("video: nor does taking them back", p.version, shown)
+    step { p.edit { p.cuts[0].outS += 0.5 } }
+    expectSame("video: a changed cut builds it anew", [p.version > shown, p.ready], [true, false])
+    undo.undo()
+    let plain = p.previewWaitText
+    step { p.edit { p.voiceLevel = -18 } }
+    expectSame("video: the wait names the sound only when it is worked on",
+               [plain, p.previewWaitText], [L("Preparing the preview", "Vorschau wird vorbereitet"), L("Preparing the preview (cleaning the sound)", "Vorschau wird vorbereitet (Ton wird bereinigt)")])
+    undo.undo()
 
     // An out point behind the end of a one-second movie: what is there plays, it is not called missing.
     let movie = await VideoProject.stillMovie(png)!

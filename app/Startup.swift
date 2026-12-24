@@ -83,14 +83,17 @@ struct StartupItemsView: View {
 
     private func change(_ i: StartupItem) async {
         busy = true; note = nil
+        var failed: String?
         do {
             var args = ["startup", i.disabled ? "on" : "off", i.label, "--yes", "--json"]
             if i.security && !i.disabled { args.append("--force") }
             let a = try await Tool.json(args, as: StartupAnswer.self, timeout: 60)
-            note = a.command; error = nil
-        } catch { self.error = "\(error.localizedDescription)" }
+            note = a.command
+        } catch { failed = "\(error.localizedDescription)" }
         busy = false
         await load()
+        // After the reload, which clears the error line: the failed switch has to stay said.
+        if let failed { error = failed }
     }
 }
 

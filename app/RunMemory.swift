@@ -65,6 +65,7 @@ extension Store {
         guard a.runModal() == .alertFirstButtonReturn else { return }
         let live = jobs.filter { !$0.preview }.map(\.item)
         Task {
+            guard await OwnerCheck.confirmLive(live.count, critical: live.contains(where: isCritical)) else { return }
             var why: String?
             if !live.isEmpty, let w = await deployWindow(), w.denied {
                 guard let reason = ReasonPrompt.force(w.reason ?? "") else { return }

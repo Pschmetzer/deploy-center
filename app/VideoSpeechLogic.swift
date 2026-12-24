@@ -13,7 +13,7 @@ struct SpeechWord {
     var end: Double { get { SpeechText.number(raw["out"]) } set { raw["out"] = SpeechText.rounded(newValue) } }
 }
 
-/// One subtitle as the JSON keeps it under `subtitles.lines`; fields this app does not know stay.
+/// One subtitle as the JSON keeps it under `metadata.subtitles.lines`; fields this app does not know stay.
 struct SpeechLine {
     var raw: [String: Any]
     init(raw: [String: Any]) { self.raw = raw }
@@ -123,6 +123,26 @@ enum SpeechText {
 
 enum SubtitleLook: String, CaseIterable { case plain, box, word }
 
+/// Where the subtitles sit in the picture.
+enum SubtitlePlace: String, CaseIterable {
+    case bottom, safe, middle
+    /// Until one is chosen: an upright picture has the apps' text and buttons over its lower part.
+    static func standard(_ frame: CGSize) -> SubtitlePlace { frame.width < frame.height * 0.6 ? .safe : .bottom }
+    /// The lower edge of a subtitle `height` high, in pixels from the bottom of the frame.
+    func lower(_ height: CGFloat, in frame: CGSize) -> CGFloat {
+        switch self {
+        case .bottom: frame.height * 0.08
+        case .safe: frame.height * CGFloat(SafeArea.covered)
+        case .middle: (frame.height - height) / 2
+        }
+    }
+}
+
+enum SubtitleSize: String, CaseIterable {
+    case small, normal, large
+    var factor: CGFloat { switch self { case .small: 0.75; case .normal: 1; case .large: 1.35 } }
+}
+
 extension SpeechText {
     /// The line said at `t`.
     static func line(at t: Double, _ shown: [ShownLine]) -> ShownLine? { shown.last { $0.start <= t && t < $0.end } }
@@ -182,9 +202,10 @@ extension SpeechText {
     }
 
     /// One line at a time: where two speak at once, the later one takes over. `shown` is in the order of the starts.
+    /// A line nothing is written in yet is left out: no empty box in the picture, and it cuts no other line short.
     static func single(_ shown: [ShownLine]) -> [ShownLine] {
         var out: [ShownLine] = []
-        for s in shown {
+        for s in shown where !s.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             if let last = out.last, last.end > s.start { out[out.count - 1].end = s.start }
             if let last = out.last, last.end <= last.start { out.removeLast() }
             out.append(s)

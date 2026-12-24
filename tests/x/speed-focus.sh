@@ -9,7 +9,7 @@ for a in Claude:com.example.claude Heavy:com.example.heavy; do
   printf '<plist><dict><key>CFBundleIdentifier</key>\n<string>%s</string>\n<key>CFBundleExecutable</key>\n<string>%s</string>\n</dict></plist>\n' \
     "${a#*:}" "${a%%:*}" > "$apps/${a%%:*}.app/Contents/Info.plist"
 done
-printf '#!/bin/bash\nexit 0\n' > "$bin/launchctl"
+printf '#!/bin/bash\n[ "$1" != print ]\n' > "$bin/launchctl"   # nothing stays loaded, so a job can be turned off
 # plutil -extract <key> raw -o - <file>; anything else (job_on's -lint) to the real one, where there is one (not on Linux)
 printf '#!/bin/bash\nif [ "$1" != -extract ]; then [ -x /usr/bin/plutil ] && exec /usr/bin/plutil "$@"; exit 0; fi\nsed -n "/<key>$2<\\/key>/{n;s/.*<string>\\(.*\\)<\\/string>.*/\\1/p;}" "$6"\n' > "$bin/plutil"
 cat > "$bin/osascript" <<EOF
@@ -64,6 +64,16 @@ c speed on >/dev/null; c speed focus on --yes >/dev/null; c speed focus-step >/d
 step nothing 40; step nothing 40
 expect "two rounds with nothing: stuck, starts again" "$(st '[.focus.wanted, .focus.last.reason]')" '[false,"nothing more to merge, 40 pull requests are stuck"]'
 expect "  speed stays on (it was on before)" "$(c speed status --json | jq .on)" "true"
+
+c speed focus on --yes >/dev/null; c speed focus-step >/dev/null; : > "$log"
+jq '.error = "gh: not logged in"' "$DEPLOYS_CONFIG/speed-state.json" > "$tmp/s" && mv "$tmp/s" "$DEPLOYS_CONFIG/speed-state.json"
+DEPLOYS_NOW=1000 step error 40; DEPLOYS_NOW=2500 step error 40
+expect "errors for less than 30 minutes: it waits" "$(st .focus.wanted)" "true"
+DEPLOYS_NOW=2600 step nothing 40; DEPLOYS_NOW=3000 step error 40; DEPLOYS_NOW=4700 step error 40
+expect "  a round that read GitHub starts the count again" "$(st .focus.wanted)" "true"
+DEPLOYS_NOW=4800 step error 40
+expect "only errors for 30 minutes: everything opens again, naming the error" "$(st '[.focus.wanted, .focus.last.reason]')$(grep -c '^open' "$log")" \
+  '[false,"GitHub could not be read for 30 minutes: gh: not logged in"]1'
 
 c speed focus apps "Claude, Heavy" >/dev/null
 expect "apps setting" "$(c speed focus status --json | jq -c .apps)" '["Claude","Heavy"]'

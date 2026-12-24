@@ -20,6 +20,8 @@ struct RuntimesReport: Decodable, Equatable {
     let projects: [Row]
     let problems: Int
     let noRepo: Int
+    /// Repos gh could not read; their projects are not in `projects`. An older CLI has none.
+    var unreadable: [String]? = nil
 
     /// What `deploys runtimes --json` prints; nil for anything else. Pure.
     static func parse(_ data: Data?) -> RuntimesReport? {
@@ -29,14 +31,21 @@ struct RuntimesReport: Decodable, Equatable {
 
     /// The headline after a check. Pure.
     var summary: String {
-        if projects.isEmpty { return L("No project with a GitHub repo.", "Kein Projekt mit GitHub-Repo.") }
+        let n = unreadable?.count ?? 0
+        let missed = n == 0 ? nil : n == 1 ? L("1 repo could not be read.", "1 Repo ließ sich nicht lesen.")
+                                           : L("\(n) repos could not be read.", "\(n) Repos ließen sich nicht lesen.")
+        if projects.isEmpty { return missed ?? L("No project with a GitHub repo.", "Kein Projekt mit GitHub-Repo.") }
+        let head: String
         switch problems {
-        case 0: return L("Every pinned version is supported for \(warnDays) days or more.",
-                         "Jede festgelegte Version wird noch mindestens \(warnDays) Tage unterstützt.")
-        case 1: return L("1 runtime is out of support or soon will be.", "1 Laufzeit wird nicht mehr oder bald nicht mehr unterstützt.")
-        default: return L("\(problems) runtimes are out of support or soon will be.",
+        case 0: head = missed == nil ? L("Every pinned version is supported for \(warnDays) days or more.",
+                                         "Jede festgelegte Version wird noch mindestens \(warnDays) Tage unterstützt.")
+                                     : L("Every version that could be read is supported for \(warnDays) days or more.",
+                                         "Jede lesbare Version wird noch mindestens \(warnDays) Tage unterstützt.")
+        case 1: head = L("1 runtime is out of support or soon will be.", "1 Laufzeit wird nicht mehr oder bald nicht mehr unterstützt.")
+        default: head = L("\(problems) runtimes are out of support or soon will be.",
                           "\(problems) Laufzeiten werden nicht mehr oder bald nicht mehr unterstützt.")
         }
+        return missed.map { head + " " + $0 } ?? head
     }
 
     /// The rows worth showing: ended and soon. Pure.
@@ -71,6 +80,10 @@ struct RuntimesCard: View {
             }
             if failed {
                 Text(L("Could not read the runtimes. In the terminal: deploys runtimes", "Die Laufzeiten ließen sich nicht lesen. Im Terminal: deploys runtimes"))
+                    .font(.caption).foregroundStyle(Color.warningText)
+            }
+            if let u = report?.unreadable, !u.isEmpty {
+                Text(L("Not readable: ", "Nicht lesbar: ") + u.map { Demo.mask($0) }.joined(separator: ", "))
                     .font(.caption).foregroundStyle(Color.warningText)
             }
             ForEach(report?.shown ?? [], id: \.key) { r in

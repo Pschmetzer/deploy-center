@@ -40,6 +40,14 @@ has "run needs --yes" "$(d run)" "Add --yes"
 o="$(night 14:00)"
 has "run: outside the window nothing starts" "$o" "outside the window 01:00-06:00"
 expect "run: still queued" "$(q '[.jobs[] | select(.status == "queued")] | length')" "3"
+# The scheduled job that starts after the window (the Mac slept) says so, once a day; a run by hand does not.
+expect "by hand: no missed window" "$(q '.missed')" "null"
+# env, not `XPC_SERVICE_NAME=x`: the bash 3.2 of a Mac hands on the value macOS set.
+late() { env XPC_SERVICE_NAME=app.deploycenter.nightqueue DEPLOYS_TASKS_CLOCK="2026-12-15 $1 2" bash ./deploys night-queue run --yes 2>&1; }
+o="$(late 07:10)"
+has "missed window: said with the ways out" "$o" "was missed (was the Mac asleep?), 3 run(s) wait. Run them now: deploys night-queue run --yes --now"
+hasnt "missed window: once a day" "$(late 09:00)" "was missed"
+has "list: the missed window" "$(d list)" "Last ran: never; window missed: 2026-12-15 07:10"
 
 # --- a night: one after the other, the gate off, the journal, a fix order and task ---
 o="$(night 01:05)"
@@ -47,6 +55,7 @@ has "run: the first passes" "$o" "Mac app tests passed"
 has "run: the second fails with its exit code" "$o" "failed (exit 3)"
 has "run: a summary" "$o" "Night queue: 3 run(s), 1 failed."
 expect "run: statuses" "$(q '[.jobs[] | .status] | join(",")')" "ok,failed,ok"
+has "list: when it last ran" "$(d list)" "Last ran: 2026-12-15 01:05"
 has "run: the gate is off at night" "$(cat "$(q '.jobs[0].log')")" "gate=0"
 expect "journal: one line per run, ok and failed" "$(J '[.[] | select(.platform == "local") | .result] | join(",")')" "ok,failed,ok"
 id2="$(q '.jobs[1].id')"
@@ -59,6 +68,8 @@ expect "fix task: a one-time task now, on, for the repo" "$(jq -c --arg id "nq-$
   '[["acme/mac-app",true,"once","2026-12-15","01:05"]]'
 expect "fix task: the file passes the tasks check" "$(bash ./deploys tasks list --json >/dev/null 2>&1; DEPLOYS_LIB=1 bash -c '. ./deploys; tasks_problems' < "$t")" ""
 has "journal: the failed line names the fix task" "$(J '[.[] | select(.result == "failed") | .detail] | join(" ")')" "fix task nq-$id2"
+has "no tasks schedule: the line says it was not sent" "$(J '[.[] | select(.result == "failed") | .detail] | join(" ")')" "written, not sent: deploys tasks schedule on"
+has "... and so does the summary" "$o" "1 failed. Fix tasks were not sent: deploys tasks schedule on."
 [ ! -d "$DEPLOYS_CONFIG/tasks.lock" ] && ok "fix task: the tasks lock is given back" || fail "tasks lock" "left behind"
 
 # --- the time limit (timeoutSec: seconds, for this test), autofix off, a folder without GitHub ---
@@ -69,6 +80,8 @@ o="$(night 02:00)"
 has "limit: a run over its time is ended" "$o" "slow failed (exit 142)"
 expect "autofix off: no new task" "$(jq '[.tasks[] | select(.id | startswith("nq-"))] | length' "$t")" "1"
 expect "autofix" "$(d autofix)" "off"
+has "autofix on: says tasks are not sent yet" "$(d autofix on)" "deploys tasks schedule on"
+d autofix off >/dev/null
 
 # --- window, remove, clear, list ---
 has "window: a bad one is refused" "$(d window 07:00-07:00)" "Usage"

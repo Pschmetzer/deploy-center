@@ -31,6 +31,8 @@ enum DeployGate {
         var sha: String?
         var managed = ManagedConfig()
         var team: TeamRead = .none
+        /// The Mac's phone feed: while it says deploys are closed (`deploys freeze`), that is a freeze here too.
+        var feed: PhoneFeed? = nil
         /// The Mac's team block and this project's key in it, for when the phone could not read the file itself.
         var mac: DeploySnapshot.Team? = nil
         var macKey: String? = nil
@@ -95,6 +97,10 @@ enum DeployGate {
         c.passcode = i.passcode; c.auditUnwritable = i.auditUnwritable
         c.ticketText = ([i.message] + (i.approvals?.titles ?? i.titles)).joined(separator: "\n")
         c.count = i.count; c.now = i.now; c.local = i.local; c.failed = failed
+        // Closed without a next change: until further notice.
+        if let f = i.feed, f.closed(at: i.now) == true {
+            c.macFreezeUntil = f.freeze?.changesAt.flatMap { ISO8601DateFormatter().date(from: $0) } ?? .distantFuture
+        }
         return c
     }
 
@@ -157,6 +163,12 @@ enum DeployGate {
                 let n = r?.approvalsFromGroups ?? 0
                 lines.append(L("Locked: approvals from \(covered.count) of \(n) groups. Still open: \(open).",
                                "Gesperrt: Freigaben aus \(covered.count) von \(n) Gruppen. Noch offen: \(open)."))
+            case "freeze.active":
+                lines.append("\(reason.text) \(reason.todo)")
+                if let end = c.macFreezeUntil {
+                    let span = Freeze.Span(start: i.now, end: end, sources: [.mac], reason: i.feed?.freeze?.reason)
+                    lines.append(Freeze.banner(span, now: i.now, zone: i.local))
+                }
             case "check.failed":
                 lines.append("\(reason.text) \(reason.todo)")
                 if case .unreadable(let why) = i.team {

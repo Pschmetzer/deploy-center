@@ -164,7 +164,9 @@ struct IncidentView: View {
             }
         }
         .navigationTitle(L("Incident", "Vorfall"))
-        .onAppear(perform: load)
+        // The fields are filled when the page opens only: a later load() must not overwrite what is being typed.
+        .onAppear { load(); impact = incident?.impact ?? ""; cause = incident?.cause ?? "" }
+        .onChange(of: [impact, cause]) { _, _ in change { $0.draft(impact: impact, cause: cause) } }
         .onChange(of: store.running[project.key]) { _, _ in load() }
         .confirmationDialog(L("End the incident?", "Vorfall beenden?"), isPresented: $confirmEnd, titleVisibility: .visible) {
             Button(L("End", "Beenden")) { store.endIncident(id, impact: impact, cause: cause); load() }

@@ -4,7 +4,7 @@
 # and the morning report when their launchd job is there. A run that would deploy at a time the deploy window is closed is
 # marked with the rule, so a plan that would only be refused shows before it is refused. Read only.
 # Times are this machine's; a window with its own "tz" is read in that zone. Sourced by deploys; uses CONFIG_DIR, WINDOW,
-# WINDOW_RULE, now_parts, job_plist, die_usage, json.
+# WINDOW_RULE, now_parts, job_plist, die_usage, json, team_on, team_eff_once and team_window_denied (lib/team.sh).
 # x-command: agenda | everything planned (daily deploy, prepare, deploy-at, nightly) for the next days, with closed-window marks | deploys agenda [--days 7] [--zones [<a,b>]] [--json]
 
 # agenda_epoch <YYYY-MM-DD> <HH:MM> [tz]: epoch seconds of that wall clock time (BSD date -j with seconds, or GNU date -d).
@@ -129,11 +129,15 @@ x_agenda_main() {
       # A damaged file is no plan (as deployat_load), not a silent end of the whole agenda.
       jq -r --argjson now "$now" --argjson end "$((now + days * 86400))" 'if type == "array" then .[] else empty end
         | select(type == "object" and (.at | type) == "number" and .at > $now and .at <= $end)
-        | "\(.at)\tdeploy-at\t\(.platform):\(.name)\(if (.sha | type) == "string" then " if the branch is still at \(.sha[0:7])" else "" end)\ttrue\t"' "$CONFIG_DIR/deploy-at.json" 2>/dev/null || true
+        | "\(.at)\tdeploy-at\t\(.platform):\(.name)\(if (.sha | type) == "string" then " if the branch is still at \(.sha[0:7])" else "" end)\ttrue\t\(.platform):\(.name)"' "$CONFIG_DIR/deploy-at.json" 2>/dev/null || true
     fi
   )"
-  rows="$(printf '%s\n' "$rows" | { grep . || true; } | sort -n | while IFS=$'\t' read -r e k w dep _; do
+  # Read once in this shell: team_window_denied runs in $(…), where a cache would be lost.
+  ! team_on || team_eff_once >/dev/null
+  rows="$(printf '%s\n' "$rows" | { grep . || true; } | sort -n | while IFS=$'\t' read -r e k w dep p; do
     why=""; [ "$dep" != true ] || why="$(agenda_window "$e" | head -n 1)"
+    # A run for one project: the shared freeze and window of deploy-center.json at that time too.
+    [ -n "$why" ] || [ -z "$p" ] || why="$(team_window_denied "$p" "$e" | head -n 1)"
     zs=""; for z in ${zlist[@]+"${zlist[@]}"}; do zs="$zs${zs:+, }$z $(zones_day "$z" "$e" '%a %H:%M')"; done
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$e" "$(agenda_fmt "$e" '%a %Y-%m-%d %H:%M')" "$k" "$w" "$dep" "${why:--}" "${zs:--}"
   done)"

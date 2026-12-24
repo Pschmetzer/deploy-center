@@ -125,6 +125,19 @@ import AVFoundation
     let square = CGSize(width: 1000, height: 1000)
     expectSame("look: an overlay in pixels", LookMath.overlayRect(["x": 10, "y": 20, "width": 500], natural: CGSize(width: 2, height: 1), frame: square), CGRect(x: 10, y: 20, width: 500, height: 250))
     expectSame("look: or in parts of the frame", LookMath.overlayRect(["x": 0.5, "y": 0, "width": 0.5, "height": 0.25], natural: .zero, frame: square), CGRect(x: 500, y: 0, width: 500, height: 250))
+    // Another format: a logo stays in its corner and inside the picture, pixels or parts.
+    let portrait = CGSize(width: 1080, height: 1920), landscape = CGSize(width: 1920, height: 1080)
+    let logo = LookMath.moved(["x": 840, "y": 1760, "width": 200, "height": 100], natural: .zero, from: portrait, to: landscape)
+    expectSame("look: a logo bottom right stays bottom right", LookMath.overlayRect(logo, natural: .zero, frame: landscape), CGRect(x: 1642, y: 948, width: 200, height: 100))
+    let back = LookMath.overlayRect(LookMath.moved(logo, natural: .zero, from: landscape, to: portrait), natural: .zero, frame: portrait)
+    expectSame("look: and comes back with its size", [back.width, back.height], [200, 100])
+    let double = CGSize(width: 2000, height: 1000)
+    let part = LookMath.moved(["x": 0.5, "y": 0.0, "width": 0.5, "height": 0.25], natural: .zero, from: square, to: double)
+    expectSame("look: parts of the frame stay parts and keep the shape", LookMath.overlayRect(part, natural: .zero, frame: double), CGRect(x: 1500, y: 0, width: 500, height: 250))
+    let over = LookMath.moved(["x": 0, "y": 0, "width": 1], natural: CGSize(width: 1, height: 2), from: landscape, to: portrait)
+    expectSame("look: what outgrows the new frame is written in pixels", LookMath.overlayRect(over, natural: .zero, frame: portrait).width, 1920)
+    let full = LookMath.overlayRect(LookMath.moved(["x": 0, "y": 0, "width": 1080, "height": 1920], natural: .zero, from: portrait, to: landscape), natural: .zero, frame: landscape)
+    expectSame("look: a full-height overlay is made to fit", [full.height, full.minY], [1080, 0])
     try! Data(#"{"version":"1.0","metadata":{"resolution":"320x320"},"cuts":[{"id":"r","source":"red.png","in_seconds":0,"out_seconds":1},{"id":"r2","source":"red.png","in_seconds":0,"out_seconds":1},{"id":"b","source":"blue.png","in_seconds":0,"out_seconds":1,"layer":"overlay"}],"overlays":[{"asset_id":"b","start_seconds":1,"end_seconds":2,"position":{"x":160,"y":160,"width":160}}]}"#.utf8).write(to: file)
     let o = VideoProject(path: file.path)
     expectSame("look: an entry finds its cut", o.overlays.map { [$0.cut?.id ?? "", "\($0.start)", "\($0.length)"] }, [["b", "1.0", "1.0"]])
@@ -132,6 +145,11 @@ import AVFoundation
     await o.rebuild(); _ = await o.write(to: out, .best)
     let before = await lookPixel(out, at: 0.5, 0.75, 0.75), inside = await lookPixel(out, at: 1.5, 0.75, 0.75), beside = await lookPixel(out, at: 1.5, 0.25, 0.25)
     expectSame("look: the overlay at its time and place", [before, inside, beside], [[1, 0, 0], [0, 0, 1], [1, 0, 0]])
+    func fits(_ p: VideoProject, _ height: CGFloat) -> Bool { p.overlays.first.map { CGRect(x: 0, y: 0, width: 320, height: height).contains(p.overlayBox($0)) } ?? false }
+    let lower = o.copy(frame: "320x160")
+    expectSame("look: a copy in a lower format keeps the overlay in the picture", fits(lower, 160), true)
+    lower.resolution = "320x120"
+    expectSame("look: so does choosing another format", fits(lower, 120), true)
     o.remove(o.cuts[0].uid)
     expectSame("look: an overlay moves with the clips", o.overlays[0].start, 0.0)
     o.showAsOverlay(o.cuts[0].uid)
@@ -159,6 +177,10 @@ import AVFoundation
     var f = VideoCut(raw: ["in_seconds": 1, "out_seconds": 2])
     f.setFace([[1, 0, 0], [2, 1, 0]])
     expectSame("look: the picture follows the keys", f.placement(at: 0.5).x, 0.5)
+    // Keys looked for in portrait allow more than a landscape frame has: there the picture stays edge to edge.
+    let shape = CGSize(width: 1920, height: 1080)
+    expectSame("look: in a wider frame the followed picture shows no black", f.placement(at: 0.5, box: shape, frame: shape).x, 0.0)
+    expectSame("look: in the frame it was looked for it moves as before", f.placement(at: 0.5, box: shape, frame: CGSize(width: 1080, height: 1920)).x, 0.5)
     f.follows = false
     expectSame("look: switched off it stays", [f.placement(at: 0.5).x, Double(f.faceKeys.count)], [0, 2])
 

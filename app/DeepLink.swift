@@ -24,9 +24,9 @@ enum DeepLink {
     }
 
     /// Links that open a panel, read only: `deploycenter://disk`, `waiting`, `speed`, `report?days=7`, `costs`, `sessions`,
-    /// `journal?project=name`. Anything else (and a `days` that is not a number from 1 to 366) is nil or
+    /// `control`, `hub`, `prs`, `journal?project=name`. Anything else (and a `days` that is not a number from 1 to 366) is nil or
     /// dropped: the link is never trusted further than "look here".
-    enum Panel: Equatable { case disk, report(days: Int?), costs, sessions, journal(project: String?), waiting, speed }
+    enum Panel: Equatable { case disk, report(days: Int?), costs, sessions, journal(project: String?), waiting, speed, control, hub, prs }
     static func panel(_ url: URL) -> Panel? {
         guard url.scheme?.lowercased() == "deploycenter", let host = url.host?.lowercased() else { return nil }
         let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
@@ -37,6 +37,9 @@ enum DeepLink {
         case "speed": return .speed
         case "costs": return .costs
         case "sessions": return .sessions
+        case "control": return .control
+        case "hub": return .hub
+        case "prs": return .prs
         case "report":
             let d = value("days").flatMap { Int($0) }.flatMap { (1...366).contains($0) ? $0 : nil }
             return .report(days: d)

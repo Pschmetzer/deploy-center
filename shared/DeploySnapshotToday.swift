@@ -62,6 +62,8 @@ extension DeploySnapshot {
             let detail: String
             /// Set by `sorted` for a second entry with the same kind and title, so the ids stay apart in a list.
             var seq: Int? = nil
+            /// The session this row is about (desktop session id or cloud "repo#branch"), so the app can open it; nil in demo mode.
+            var ref: String? = nil
             /// Kind and title only: a changed detail ("2 h" → "3 h") is the same row, not a new one.
             var id: String { kind.rawValue + "/" + title + (seq.map { "#\($0)" } ?? "") }
         }
