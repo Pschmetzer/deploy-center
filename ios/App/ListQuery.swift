@@ -228,7 +228,7 @@ enum ListHeadline {
     }
 
     static func line(_ all: [PhoneProject], today: (total: Int, failed: Int)? = nil) -> String {
-        let waiting = all.filter { $0.group == .waiting }.count
+        let waiting = all.waitingOnly.count
         let failed = all.filter(\.failed).count
         let building = all.filter(\.building).count
         var parts: [String] = []

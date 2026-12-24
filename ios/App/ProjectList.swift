@@ -224,7 +224,7 @@ struct ProjectList: View {
         }
         // VoiceOver's rotor: from one failed project to the next.
         .accessibilityRotor(L("Failed projects", "Fehlgeschlagene Projekte"), entries: sort.sorted(shown.filter(\.failed)), entryLabel: \.shownName)
-        .accessibilityRotor(L("Waiting projects", "Wartende Projekte"), entries: sort.sorted(shown.filter { $0.group == .waiting && hidden[$0.key] == nil }),
+        .accessibilityRotor(L("Waiting projects", "Wartende Projekte"), entries: sort.sorted(shown.filter { $0.waits && hidden[$0.key] == nil }),
                             entryLabel: \.shownName)
         .accessibilityRotor(L("Pinned projects", "Angeheftete Projekte"), entries: Pins.inOrder(shown), entryLabel: \.shownName)
         .refreshable {

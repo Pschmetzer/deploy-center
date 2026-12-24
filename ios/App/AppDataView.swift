@@ -363,7 +363,7 @@ struct AppDataView: View {
         return Diagnostics.report(.init(
             version: info?["CFBundleShortVersionString"] as? String ?? "?", build: info?["CFBundleVersion"] as? String ?? "?",
             system: ProcessInfo.processInfo.operatingSystemVersionString, language: appLanguage,
-            projects: s.projects.count, failed: s.projects.filter(\.failed).count, waiting: s.projects.filter { $0.group == .waiting }.count,
+            projects: s.projects.count, failed: s.projects.filter(\.failed).count, waiting: s.projects.waitingOnly.count,
             histories: histories, pins: pins, hidden: hidden, listAt: s.loadedAt, offline: s.offline, demo: s.demo,
             vercelKey: s.token(.vercel) != nil, renderKey: s.token(.render) != nil, githubKey: s.token(.github) != nil,
             errors: s.errors, cacheBytes: bytes,

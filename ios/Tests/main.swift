@@ -229,6 +229,8 @@ var c1 = w1; c1.pendingCommits = 4
 var c3 = w3; c3.pendingCommits = 2
 check([c1, c3].waitingCommitCount == 4 && Spoken.cardRows([w2]).count == 1,
       "one repo counts its commits once; a broken project with changes is listed once on the card")
+check(ListHeadline.line([w2]) == L("1 failed · 1 waiting", "1 Fehler · 1 warten") && SidebarGroup.waiting.contains(w2, pinned: false, running: false),
+      "headline and sidebar count a broken project with newer commits as waiting too")
 
 // MARK: Snapshot compatibility and the schedule
 do {
