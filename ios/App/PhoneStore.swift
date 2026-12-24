@@ -665,6 +665,8 @@ final class PhoneStore: ObservableObject, DeployStage {
 
     /// The last refusal of the deploy gate per project key (PhoneStoreGate.swift): the deploy question shows its lock.
     @Published var gateLocks: [String: DeployGate.Outcome] = [:]
+    /// When the gate last checked a project, and who had approved: said in the deploy question.
+    @Published var gateChecks: [String: (at: Date, approvers: [String])] = [:]
 
     var lockout = AuthLockout()
 

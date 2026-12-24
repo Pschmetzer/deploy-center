@@ -64,6 +64,8 @@ struct DetailActionSection: View {
                 } else if let lock = store.gateLocks[p.key] {
                     // The button stays: its question asks the gate again and names the same reasons.
                     ReasonText(text: ([L("Deploy is locked:", "Deploy ist gesperrt:")] + lock.lines).joined(separator: "\n"))
+                    // The rules in force and the file they come from.
+                    NavigationLink(L("Why locked?", "Warum gesperrt?")) { PolicyView(store: store) }
                 }
                 // Offline is said once, above; an open question is no reason to name.
                 if !store.offline && !asks.busy, !asks.canRollBack(p, store), let why = asks.rollbackBlocked(p, store) {
