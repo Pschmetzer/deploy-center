@@ -86,8 +86,8 @@ struct DeployHistoryView: View {
                 if let live = records.first(where: \.current), query.isEmpty {
                     Section(L("Live now", "Jetzt live")) { rowLink(live, blocked: blocked, typical: typical) }
                 }
-                ForEach(HistoryInsight.days(visible(records)), id: \.day) { day in
-                    Section(day.day.formatted(Date.FormatStyle(date: .abbreviated).locale(appLocale))) {
+                ForEach(HistoryInsight.dayGroups(visible(records)), id: \.day) { day in
+                    Section(HistoryRows.dayTitle(day)) {
                         ForEach(day.items) { r in rowLink(r, blocked: blocked, typical: typical) }
                     }
                 }

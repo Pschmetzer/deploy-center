@@ -43,6 +43,10 @@ func runUI74HistoryChecks() {
     check(HistoryRows.percent(0.12, locale: Locale(identifier: "en_US")) == "12%" && HistoryRows.percent(0.12, locale: Locale(identifier: "de_DE")).hasPrefix("12"),
           "history: a percentage in the app's language")
     check(HistoryRows.nothingShown(.failed) == L("No failed deploys", "Keine fehlgeschlagenen Deploys") && Set(HistoryFilter.allCases.map(HistoryRows.nothingShown)).count == 4, "history: an empty filter says what is missing")
+    let todays = HistoryInsight.Day(day: now, items: [r("a", "READY", ago: 1), r("b", "ERROR", ago: 2)])
+    check(HistoryRows.dayTitle(todays, now: now) == L("Today", "Heute") + " · " + plural(2, ("deploy", "Deploy"), ("deploys", "Deploys")) + ", " + L("1 failed", "1 fehlgeschlagen"), "history: today's heading with counts")
+    check(HistoryRows.dayTitle(.init(day: now.addingTimeInterval(-86_400), items: []), now: now).hasPrefix(L("Yesterday", "Gestern"))
+          && HistoryRows.dayTitle(.init(day: nil, items: []), now: now).hasPrefix(HistoryInsight.undatedTitle), "history: yesterday and undated headings")
     check(HistoryRows.highFailureRate(0.2) && !HistoryRows.highFailureRate(0.19), "history: from 20 % the failure rate is marked")
     check(HistoryRows.liveAnnouncement(project: "shop-web", record: r("a", "READY", ago: 1, sha: "a1b2c3d999")) == L("shop-web: a1b2c3d is live", "shop-web: a1b2c3d ist live"), "history: the rollback result said")
 

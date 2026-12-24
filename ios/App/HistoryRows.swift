@@ -76,6 +76,22 @@ enum HistoryRows {
         }
     }
 
+    /// "Today · 4 deploys, 1 failed"; the year only when it is not this one.
+    static func dayTitle(_ d: HistoryInsight.Day, now: Date = Date(), calendar: Calendar = .current, locale: Locale = appLocale) -> String {
+        var name = HistoryInsight.undatedTitle
+        if let day = d.day {
+            if calendar.isDate(day, inSameDayAs: now) { name = L("Today", "Heute") }
+            else if let y = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(day, inSameDayAs: y) { name = L("Yesterday", "Gestern") }
+            else {
+                let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated).day().month(.abbreviated)
+                name = day.formatted(calendar.isDate(day, equalTo: now, toGranularity: .year) ? style : style.year())
+            }
+        }
+        var out = name + " · " + plural(d.items.count, ("deploy", "Deploy"), ("deploys", "Deploys"))
+        if d.failed > 0 { out += ", " + L("\(d.failed) failed", "\(d.failed) fehlgeschlagen") }
+        return out
+    }
+
     static func stateIcon(_ r: DeployRecord) -> String {
         let s = r.state.lowercased()
         if r.failed { return "xmark.circle" }
