@@ -44,6 +44,8 @@ Everything that comes from outside (project names, commit messages, build logs, 
 | `rdap.org` (forwards to the domain's registry) | the names of your own domains | `deploys domains-expiry` when you run it; once a day with the iPhone link on |
 | `registry.npmjs.org` | the names of newly added npm packages | only `deploys new-deps` |
 | OSV and Semgrep | package names and versions; the rule set is downloaded | only for the security check ([SCAN.md](SCAN.md)) |
+| OpenAI | the code of your repos that Codex reads, and the findings it already knows | only when you start `deploys codex`, or daily once you schedule it; its second opinion, explanations and fixes send that code to Anthropic through the `claude` CLI |
+| `rdap.org`, `registry.npmjs.org`, Supabase or Render | domain names; names of newly added packages; a project ref or database id | `deploys domains-expiry` (also “Check” in the app, and daily with the iPhone link on), `new-deps`, `backup-check` |
 | a webhook you chose | project names and counts | only when you run the daily summary |
 
 Also the GitHub and GitLab calls of `deploys prs` and `deploys repos rescue` (which pushes a branch and opens a draft pull request), and your scheduled prompts to a Claude routine (`deploys tasks`). Nothing else leaves the Mac. Masking of build logs (tokens, passwords, keys) is a help, not a guarantee: if a build can print secrets in an odd shape, do not turn Autofix on.
