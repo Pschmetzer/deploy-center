@@ -14,4 +14,6 @@ func suite_main_check() {
     expect("main check: a busy Mac offers to check anyway", said("main-check: the Mac is not green (red), nothing was checked.").busy, true)
     expect("main check: nothing set up names the file", said("main-check: nothing configured. Put {} into /x").note.contains("~/c.json"), true)
     expect("main check: nothing new is not \"checked\"", said("main-check: nothing new to check.").note == said("acme/web: main is green at 1").note, false)
+    expect("main check: suspect link", MainCheck.prURL(repo: "acme/web", pr: 9)?.absoluteString, "https://github.com/acme/web/pull/9")
+    expect("main check: odd repo name has no link", MainCheck.prURL(repo: "acme/web/../x", pr: 9) == nil, true)
 }

@@ -111,7 +111,9 @@ enum Notify {
             let held = QuietDigest.adding(line, to: d.stringArray(forKey: QuietDigest.key) ?? [])
             d.set(held, forKey: QuietDigest.key)
             let n = QuietDigest.note(held, neutral: d.bool(forKey: PrefKeys.neutralNotifications))
-            add(n.title, n.body, id: QuietDigest.id, after: QuietDigest.seconds(until: d.integer(forKey: "quietTo")))
+            let wait = QuietDigest.seconds(until: d.integer(forKey: "quietTo"))
+            d.set(Date().timeIntervalSince1970 + wait, forKey: QuietDigest.dueKey)
+            add(n.title, n.body, id: QuietDigest.id, after: wait)
             return
         }
         // Outside the quiet hours the earlier note has been delivered: start the next night empty.
@@ -208,14 +210,25 @@ enum Notify {
         let from = d.integer(forKey: "quietFrom"), to = d.integer(forKey: "quietTo")
         guard !held.isEmpty, from != to else { remove(QuietDigest.id); return }
         let n = QuietDigest.note(held, neutral: d.bool(forKey: PrefKeys.neutralNotifications))
-        add(n.title, n.body, id: QuietDigest.id, after: QuietDigest.seconds(until: to))
+        let wait = QuietDigest.seconds(until: to)
+        d.set(Date().timeIntervalSince1970 + wait, forKey: QuietDigest.dueKey)
+        add(n.title, n.body, id: QuietDigest.id, after: wait)
     }
     /// After wake: a digest whose quiet hours ended in sleep is delivered now (see `QuietDigest.catchUp`), once.
     static func catchUpDigest() {
         guard available else { return }
         let d = UserDefaults.standard
         let held = d.stringArray(forKey: QuietDigest.key) ?? []
-        guard QuietDigest.catchUp(held: held, quiet: QuietHours.current(d)) else { return }
+        let due = d.object(forKey: QuietDigest.dueKey) as? Double
+        let slept = d.object(forKey: QuietDigest.sleptKey) as? Double
+        guard QuietDigest.catchUp(held: held, quiet: QuietHours.current(d), due: due, sleptAt: slept) else {
+            // Delivered on time while awake: the held lines are done, so they never come a second time.
+            if QuietDigest.stale(due: due, sleptAt: slept), !held.isEmpty, !QuietHours.current(d).isQuiet() {
+                d.removeObject(forKey: QuietDigest.key); d.removeObject(forKey: QuietDigest.dueKey)
+            }
+            return
+        }
+        d.removeObject(forKey: QuietDigest.dueKey)
         let n = QuietDigest.note(held, neutral: d.bool(forKey: PrefKeys.neutralNotifications))
         add(n.title, n.body, id: QuietDigest.id, after: 1)
         d.removeObject(forKey: QuietDigest.key)

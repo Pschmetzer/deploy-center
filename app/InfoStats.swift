@@ -142,6 +142,13 @@ struct InfoSetup: View {
     @State private var time = Calendar.current.date(bySettingHour: 6, minute: 0, second: 0, of: Date()) ?? Date()
     @State private var model = ""
     @State private var skip = ""
+    /// What runs by itself now, read from the CLI (`codex schedule status --json`, `codex night status`); nil: not read yet.
+    struct Plan: Decodable { let scheduled: Bool?; let at: String? }
+    @State private var plan: Plan?
+    @State private var night = false
+    @State private var planFailed = false
+    /// The picker takes the stored time once, when the window opens; later reloads keep what the person chose.
+    @State private var timeRead = false
 
     private var own: Repo? { repo?.path.flatMap { v?.repos?[$0] } }
 
@@ -157,11 +164,13 @@ struct InfoSetup: View {
                     ForEach(1...4, id: \.self) { Text("\($0)").tag($0) }
                 }.fixedSize()
                 Divider()
+                Text(planText).font(.callout).foregroundStyle(planFailed ? Color.dangerText : Color.secondary)
+                    .accessibilityLabel(planText)
                 DatePicker(L("Every day at", "Täglich um"), selection: $time, displayedComponents: .hourAndMinute).fixedSize()
                 HStack {
-                    Button(L("Scan daily", "Täglich prüfen")) { actions.run(L("Saving …", "Sichere …"), ["codex", "schedule", "on", clock]) }
+                    Button(L("Scan daily", "Täglich prüfen")) { actions.run(L("Saving …", "Sichere …"), ["codex", "schedule", "on", clock]) { await load() } }
                     Button(L("Night shift: scan, fix, cross-check", "Nachtschicht: prüfen, beheben, gegenprüfen")) { actions.run(L("Saving …", "Sichere …"), ["codex", "night", "on", clock]) { await load() } }
-                    Button(L("Off", "Aus")) { actions.run(L("Saving …", "Sichere …"), ["codex", "night", "off"]) }
+                    Button(L("Off", "Aus")) { actions.run(L("Saving …", "Sichere …"), ["codex", "night", "off"]) { await load() } }
                 }
             }
             Picker(L("How thorough", "Gründlichkeit"), selection: Binding(get: { (repo == nil ? v?.effort : own?.effort) ?? "" }, set: { set("effort", $0) })) {
@@ -186,7 +195,30 @@ struct InfoSetup: View {
     private func set(_ key: String, _ value: String) {
         actions.run(L("Saving …", "Sichere …"), ["codex", "set", key, value] + (repo?.path.map { ["--repo", $0] } ?? [])) { await load() }
     }
+    private var planText: String {
+        if planFailed { return L("Could not read what runs at night.", "Was nachts läuft, ließ sich nicht lesen.") }
+        guard let plan else { return L("Reading …", "Lese …") }
+        guard plan.scheduled == true else { return L("Now: off", "Jetzt: aus") }
+        let at = plan.at ?? "?"
+        return night ? L("Now: night shift at \(at)", "Jetzt: Nachtschicht um \(at)") : L("Now: daily at \(at)", "Jetzt: täglich um \(at)")
+    }
+    private func loadPlan() async {
+        let p = try? await Tool.json(["codex", "schedule", "status", "--json"], as: Plan.self, timeout: 20)
+        let n = try? await Tool.run(["codex", "night", "status"])
+        planFailed = p == nil || n == nil
+        plan = p
+        night = n.flatMap { String(data: $0, encoding: .utf8) }?.trimmingCharacters(in: .whitespacesAndNewlines) == "on"
+        // Show the set time in the picker, so the window never claims 06:00 while another time runs.
+        if !timeRead, let at = p?.at, p?.scheduled == true, let t = Self.parse(at) { time = t }
+        if p != nil { timeRead = true }
+    }
+    private static func parse(_ hm: String) -> Date? {
+        let parts = hm.split(separator: ":").compactMap { Int($0) }
+        guard parts.count == 2 else { return nil }
+        return Calendar.current.date(bySettingHour: parts[0], minute: parts[1], second: 0, of: Date())
+    }
     private func load() async {
+        await loadPlan()
         v = try? await Tool.json(["codex", "settings", "--json"], as: Values.self, timeout: 20)
         model = (repo == nil ? v?.model : own?.model) ?? ""
         skip = ((repo == nil ? v?.skip : own?.skip) ?? []).joined(separator: ", ")

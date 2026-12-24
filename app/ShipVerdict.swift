@@ -89,6 +89,7 @@ struct ShipVerdictView: View {
                 .accessibilityElement(children: .contain)
             }
         }
+        .alwaysThere()
         // Closing the sheet ends this task and with it the call.
         .task(id: attempt) {
             hasKey = await ClaudeAI.hasKey()

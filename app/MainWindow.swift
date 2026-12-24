@@ -989,7 +989,7 @@ struct ContentView: View {
     /// No tabs for one provider, a segmented control for two or three, a menu from four on.
     @ViewBuilder private var tabPicker: some View {
         let keys = ProviderTab.shortcuts(tabs).values.sorted()
-        let hint = L("Projects · of them with changes waiting", "Projekte · davon mit wartenden Änderungen")
+        let hint = L("Projects with changes waiting", "Projekte mit wartenden Änderungen")
             + (keys.isEmpty ? "" : " (" + keys.map { "⌘\($0)" }.joined(separator: ", ") + ")")
             + "\n" + providers.compactMap(\.platform).map { Self.tabLabel(store, $0) }.joined(separator: "\n")
         switch tabLayout {
@@ -1467,10 +1467,11 @@ struct ContentView: View {
         if m.contains("invalid json") || m.contains("jq: error") || m.contains("parse error") {
             return L("\(platform)'s answer could not be read. Try again in a moment.", "Die Antwort von \(platform) war nicht lesbar. Gleich nochmal versuchen.")
         }
-        if m.contains("timed out") || word("timeout") {
+        if m.contains("timed out") || word("timeout") || m.contains("etimedout") || m.contains("no answer within") {
             return L("\(platform) did not answer in time.", "\(platform) hat nicht rechtzeitig geantwortet.")
         }
-        if m.contains("could not resolve host") || m.contains("network is unreachable") || word("offline") || m.contains("connection refused") {
+        if m.contains("could not resolve host") || m.contains("network is unreachable") || word("offline") || m.contains("connection refused")
+            || m.contains("enotfound") || m.contains("eai_again") || m.contains("econnrefused") || m.contains("fetch failed") {
             return L("No connection to \(platform). Is the Mac online?", "Keine Verbindung zu \(platform). Ist der Mac online?")
         }
         // Status codes as words around them, so "4013" in some id is not taken for a 401.

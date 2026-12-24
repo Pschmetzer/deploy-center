@@ -122,6 +122,9 @@ import AppKit
     expect("digest: caught up after the quiet hours", QuietDigest.catchUp(held: ["1|x"], quiet: q, now: noon, calendar: cal), true)
     expect("digest: not while quiet", QuietDigest.catchUp(held: ["1|x"], quiet: q, now: night, calendar: cal), false)
     expect("digest: nothing held", QuietDigest.catchUp(held: [], quiet: q, now: noon, calendar: cal), false)
+    let dueAt = noon.timeIntervalSince1970 - 3600
+    expect("digest: due while awake, slept later: not again", QuietDigest.catchUp(held: ["1|x"], quiet: q, due: dueAt, sleptAt: dueAt + 60, now: noon, calendar: cal), false)
+    expect("digest: due in sleep: made up", QuietDigest.catchUp(held: ["1|x"], quiet: q, due: dueAt, sleptAt: dueAt - 60, now: noon, calendar: cal), true)
 
     // Speech queue.
     var sq = SpeechQueue(); sq.limit = 3

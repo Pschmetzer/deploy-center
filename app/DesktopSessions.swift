@@ -196,7 +196,8 @@ final class DesktopSessionsMonitor: ObservableObject {
         let list = DesktopSessionsText.closable(s)
         guard !list.isEmpty else { return }
         let a = NSAlert()
-        a.messageText = L("End \(list.count) finished sessions?", "\(list.count) fertige Sitzungen beenden?")
+        a.messageText = list.count == 1 ? L("End the finished session?", "Die fertige Sitzung beenden?")
+            : L("End \(list.count) finished sessions?", "\(list.count) fertige Sitzungen beenden?")
         a.informativeText = DesktopSessionsText.closeList(list)
             + L("\n\nOnly the sessions' processes end (this frees memory). Archiving stays with the Claude app.",
                 "\n\nNur die Prozesse der Sitzungen werden beendet (das spart Arbeitsspeicher). Archivieren bleibt Sache der Claude-App.")
@@ -280,13 +281,13 @@ final class DesktopSessionsMonitor: ObservableObject {
         }
         // Only keys still shown are kept, so the memory does not grow without end.
         if stoppedNow > 3 {
-            Notify.remind(L("More sessions stopped", "Weitere Sitzungen stehen"), L("\(stoppedNow - 3) more sessions stopped.", "\(stoppedNow - 3) weitere Sitzungen sind stehen geblieben."), id: "desktop-sessions-more")
+            Notify.remind(L("More sessions stopped", "Weitere Sitzungen stehen"), stoppedNow - 3 == 1 ? L("1 more session stopped.", "1 weitere Sitzung ist stehen geblieben.") : L("\(stoppedNow - 3) more sessions stopped.", "\(stoppedNow - 3) weitere Sitzungen sind stehen geblieben."), id: "desktop-sessions-more")
         }
         if doneNow > 3 {
-            Notify.remind(L("More sessions done", "Weitere Sitzungen fertig"), L("\(doneNow - 3) more sessions are done and still open.", "\(doneNow - 3) weitere Sitzungen sind fertig und noch offen."), id: "desktop-sessions-done-more")
+            Notify.remind(L("More sessions done", "Weitere Sitzungen fertig"), doneNow - 3 == 1 ? L("1 more session is done and still open.", "1 weitere Sitzung ist fertig und noch offen.") : L("\(doneNow - 3) more sessions are done and still open.", "\(doneNow - 3) weitere Sitzungen sind fertig und noch offen."), id: "desktop-sessions-done-more")
         }
         if waitingNow > 3 {
-            Notify.remind(L("More sessions wait on you", "Weitere Sitzungen warten auf dich"), L("\(waitingNow - 3) more sessions wait on you.", "\(waitingNow - 3) weitere Sitzungen warten auf dich."), id: "desktop-sessions-waiting-more")
+            Notify.remind(L("More sessions wait on you", "Weitere Sitzungen warten auf dich"), waitingNow - 3 == 1 ? L("1 more session waits on you.", "1 weitere Sitzung wartet auf dich.") : L("\(waitingNow - 3) more sessions wait on you.", "\(waitingNow - 3) weitere Sitzungen warten auf dich."), id: "desktop-sessions-waiting-more")
         }
         // A session missing from one scan keeps its "already told": only after two scans in a row is it forgotten.
         let missingKey = seenKey + "Missing"
