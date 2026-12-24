@@ -434,6 +434,7 @@ struct ProjectList: View {
     /// An error with a way to copy it into a ticket and to try again (ui 31).
     private func errorLine(_ text: String) -> some View {
         Text(text).foregroundStyle(Color.errorText)
+            .accessibilityLabel(L("Error: \(text)", "Fehler: \(text)"))    // the red alone says nothing to VoiceOver
             .contextMenu {
                 Button { Clip.copy(text, log: true) } label: { Label(L("Copy", "Kopieren"), systemImage: "doc.on.doc") }
                 Button { Task { await store.refreshByHand() } } label: { Label(L("Try again", "Erneut versuchen"), systemImage: "arrow.clockwise") }
