@@ -1,0 +1,4 @@
+- iPhone and iPad: Settings, recent deploys and a "More" menu (notification history, insights, approvals) are in the bar again. With eight buttons iOS folded them into one menu without names and left Settings out.
+- iPhone and iPad: a project's page starts with why it is not live and the button for it (Deploy, open the log), above the facts instead of far below.
+- iPad: held upright, the project list is beside the details from the start instead of hidden.
+- iPhone and iPad: the symbols on filled buttons in lists can be seen, the notification history and insights have a "Done" button, and the demo can be ended at the top of the list.

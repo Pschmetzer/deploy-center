@@ -52,7 +52,7 @@ struct RootView: View {
     /// When the app was last unlocked: a deploy question right after it explains its own Face ID (IDEEN-74 ui 1594).
     @State private var unlockedAt = Date.distantPast
     @AccessibilityFocusState private var barFocus: BarButton?
-    private enum BarButton: Hashable { case recent, settings, insights, history, approvals }
+    private enum BarButton: Hashable { case recent, settings, more }
 
     private var selected: PhoneProject? { selection.flatMap { key in store.projects.first { $0.key == key } } }
     private var anySheet: Bool { settings || connect || recent || guide || insightsPage || historyPage || approvalsPage || shortcutsPage }
@@ -73,7 +73,8 @@ struct RootView: View {
             case "all": return .all
             case "double": return .doubleColumn
             case "detail": return .detailOnly
-            default: return .automatic
+            // Not .automatic: upright, an iPad hid the list and started with an empty page.
+            default: return .doubleColumn
             }
         }, set: { v in
             columnsRaw = v == .all ? "all" : v == .doubleColumn ? "double" : v == .detailOnly ? "detail" : ""
@@ -238,21 +239,18 @@ struct RootView: View {
         .inspector(isPresented: $recent) {
             RecentDeploysView(store: store).inspectorColumnWidth(min: 320, ideal: 380, max: 480).sheetExtras(store)
         }
-        .sheet(isPresented: $insightsPage) { NavigationStack { InsightsView(store: store) }.sheetExtras(store) }
-        .sheet(isPresented: $historyPage, onDismiss: { unread = NoteInbox.load().unread }) { NavigationStack { NoteInboxView(store: store) }.sheetExtras(store) }
+        .sheet(isPresented: $insightsPage) { NavigationStack { InsightsView(store: store).doneButton($insightsPage) }.sheetExtras(store) }
+        .sheet(isPresented: $historyPage, onDismiss: { unread = NoteInbox.load().unread }) { NavigationStack { NoteInboxView(store: store).doneButton($historyPage) }.sheetExtras(store) }
         .sheet(isPresented: $approvalsPage) { NavigationStack { ApprovalInboxView(store: store) }.sheetExtras(store) }
         .sheet(isPresented: $shortcutsPage) {
-            NavigationStack {
-                ShortcutsView().toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Done", "Fertig")) { shortcutsPage = false } } }
-            }
-            .presentationSizing(.form).sheetExtras(store)
+            NavigationStack { ShortcutsView().doneButton($shortcutsPage) }.presentationSizing(.form).sheetExtras(store)
         }
         // VoiceOver goes back to the button that opened the sheet, not to the top of the page (IDEEN-74 ui 1562).
         .onChange(of: settings) { _, on in if !on { barFocus = .settings } }
         .onChange(of: recent) { _, on in if !on { barFocus = .recent } }
-        .onChange(of: insightsPage) { _, on in if !on { barFocus = .insights } }
-        .onChange(of: historyPage) { _, on in if !on { barFocus = .history } }
-        .onChange(of: approvalsPage) { _, on in if !on { barFocus = .approvals } }
+        .onChange(of: insightsPage) { _, on in if !on { barFocus = .more } }
+        .onChange(of: historyPage) { _, on in if !on { barFocus = .more } }
+        .onChange(of: approvalsPage) { _, on in if !on { barFocus = .more } }
         // Our own sentence first, then the system's question (IDEEN-12 C12).
         .alert(L("Get notified when a deploy is done?", "Benachrichtigen, wenn ein Deploy fertig ist?"), isPresented: $store.askNotes) {
             Button(L("Continue", "Weiter")) { Task { await Notes.askOnce() } }
@@ -446,56 +444,36 @@ struct RootView: View {
                     .transition(.opacity)
             }
         }
+        // Three buttons here and one in the list, no more: with eight, an iPhone folded all of them into one menu without names
+        // and left out the plain buttons, Settings among them.
         .toolbar {
-            if store.demo {
-                // Nobody takes made-up data for real (IDEEN-74 ui 1495).
-                ToolbarItem(placement: .topBarLeading) {
-                    Menu {
-                        Button(L("End demo", "Demo beenden"), systemImage: "xmark.circle") { store.demo = false }
-                    } label: {
-                        Text(verbatim: "Demo").font(.caption.weight(.semibold)).padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(Color.orange.opacity(0.25), in: Capsule())
-                    }
-                    .accessibilityLabel(L("Demo data", "Demodaten"))
-                    .accessibilityHint(L("Opens a menu to end the demo", "Öffnet ein Menü zum Beenden der Demo"))
-                }
-            }
-            if hasData && !store.locked {
-                // Both pages were only in Settings before (IDEEN-74 ui 1500).
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { historyPage = true } label: { Image(systemName: unread > 0 ? "bell.badge" : "bell") }
-                        .accessibilityLabel(unread > 0 ? L("Notification history, \(unread) unread", "Mitteilungsverlauf, \(unread) ungelesen")
-                                                       : L("Notification history", "Mitteilungsverlauf"))
-                        .help(L("Notification history", "Mitteilungsverlauf"))
-                        .accessibilityFocused($barFocus, equals: .history)
-                }
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { insightsPage = true } label: { Image(systemName: "chart.bar") }
-                        .accessibilityLabel(L("Insights", "Einblicke"))
-                        .help(L("Insights", "Einblicke"))
-                        .accessibilityFocused($barFocus, equals: .insights)
-                }
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { approvalsPage = true } label: { Image(systemName: "checkmark.seal") }
-                        .accessibilityLabel(L("Approvals waiting for you", "Freigaben, die auf dich warten"))
-                        .help(L("Approvals", "Freigaben"))
-                        .accessibilityFocused($barFocus, equals: .approvals)
-                }
-            }
             ToolbarItem(placement: .topBarTrailing) {
-                Button { recent.toggle() } label: { Image(systemName: "clock.arrow.circlepath") }
-                    .accessibilityLabel(L("Recent deploys", "Letzte Deploys"))
+                Button { recent.toggle() } label: { Label(L("Recent deploys", "Letzte Deploys"), systemImage: "clock.arrow.circlepath") }
                     .accessibilityInputLabels([L("Recent deploys", "Letzte Deploys"), L("Timeline", "Zeitleiste")])
                     // A pointer on an iPad shows what it is (IDEEN-74 ui 1496); nothing to show before an account (IDEEN-74 ui 1497).
                     .help(L("Recent deploys", "Letzte Deploys"))
                     .disabled(!hasData)
                     .accessibilityFocused($barFocus, equals: .recent)
             }
+            if hasData && !store.locked {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button { historyPage = true } label: {
+                            Label(unread > 0 ? L("Notification history (\(unread) unread)", "Mitteilungsverlauf (\(unread) ungelesen)")
+                                             : L("Notification history", "Mitteilungsverlauf"), systemImage: unread > 0 ? "bell.badge" : "bell")
+                        }
+                        Button { insightsPage = true } label: { Label(L("Insights", "Einblicke"), systemImage: "chart.bar") }
+                        Button { approvalsPage = true } label: { Label(L("Approvals waiting for you", "Freigaben, die auf dich warten"), systemImage: "checkmark.seal") }
+                    } label: {
+                        Label(L("More", "Mehr"), systemImage: "ellipsis").overlay(alignment: .topTrailing) { if unread > 0 { dot(.accentColor) } }
+                    }
+                    .accessibilityLabel(unread > 0 ? L("More, \(unread) unread notifications", "Mehr, \(unread) ungelesene Mitteilungen") : L("More", "Mehr"))
+                    .accessibilityFocused($barFocus, equals: .more)
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { settings = true } label: {
-                    Image(systemName: "gearshape").overlay(alignment: .topTrailing) {
-                        if keysNeedLook { Circle().fill(Color.red).frame(width: 8, height: 8).offset(x: 3, y: -3).accessibilityHidden(true) }
-                    }
+                    Label(L("Settings", "Einstellungen"), systemImage: "gearshape").overlay(alignment: .topTrailing) { if keysNeedLook { dot(.red) } }
                 }
                 .accessibilityLabel(keysNeedLook ? L("Settings, a key needs a look", "Einstellungen, ein Schlüssel braucht einen Blick") : L("Settings", "Einstellungen"))
                 .accessibilityInputLabels([L("Settings", "Einstellungen"), L("Preferences", "Optionen")])
@@ -507,6 +485,10 @@ struct RootView: View {
                 }
             }
         }
+    }
+
+    private func dot(_ color: Color) -> some View {
+        Circle().fill(color).frame(width: 8, height: 8).offset(x: 3, y: -3).accessibilityHidden(true)
     }
 
     // MARK: Actions of the window

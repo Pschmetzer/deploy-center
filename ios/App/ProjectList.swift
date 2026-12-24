@@ -249,16 +249,7 @@ struct ProjectList: View {
             while !Task.isCancelled { try? await Task.sleep(for: .seconds(1)); loadSeconds = Date().timeIntervalSince(loadStart) }
         }
         .toolbar {
-            // One share button for the three ways to share (ui 86).
-            ToolbarItem(placement: .topBarLeading) {
-                Menu {
-                    ShareLink(item: store.shareText) { Label(L("Status summary", "Statusübersicht"), systemImage: "text.alignleft") }.managedShare()
-                    ShareLink(item: ListMarkdown.text(store.projects)) { Label(L("List as Markdown", "Liste als Markdown"), systemImage: "text.badge.checkmark") }.managedShare()
-                    ShareLink(item: ListMarkdown.text(shown)) { Label(L("Visible as Markdown", "Sichtbare als Markdown"), systemImage: "text.badge.checkmark") }.managedShare()
-                } label: { Image(systemName: "square.and.arrow.up") }
-                .accessibilityLabel(L("Share", "Teilen"))
-            }
-            ToolbarItem(placement: .topBarLeading) { options }
+            ToolbarItem(placement: .topBarLeading) { options(shown) }
         }
         .modifier(ClientLabelEditor(project: $clientFor))
         .sheet(item: $sheet, onDismiss: {
@@ -294,8 +285,12 @@ struct ProjectList: View {
     @ViewBuilder private func top(_ shown: [PhoneProject]) -> some View {
         // Demo data is said at the top, not only in the small footer (ui 30).
         if store.demo {
-            Label(L("Demo data · nothing is deployed", "Demodaten · nichts wird deployt"), systemImage: "theatermasks")
-                .font(.footnote.weight(.semibold)).foregroundStyle(Color.activeText)
+            HStack {
+                Label(L("Demo data · nothing is deployed", "Demodaten · nichts wird deployt"), systemImage: "theatermasks").foregroundStyle(Color.activeText)
+                Spacer()
+                Button(L("End", "Beenden")) { store.demo = false }.buttonStyle(.borderless).accessibilityLabel(L("End demo", "Demo beenden"))
+            }
+            .font(.footnote.weight(.semibold))
         }
         // The most important state first: a refused key, not a small line under all projects.
         if store.keyRefused {
@@ -400,11 +395,11 @@ struct ProjectList: View {
             Button { asks.deployAll = ready } label: {
                 Label(DeployAllLabel.text(store.offline ? waitingShown.count : ready.count, host: scope == .vercel ? "Vercel" : scope == .render ? "Render" : nil), systemImage: "paperplane.fill")
             }
-            .buttonStyle(.borderedProminent).disabled(ready.count < 2)
+            .prominentRow().disabled(ready.count < 2)
             if store.offline { Text(L("Off while offline", "Aus, solange offline")).font(.footnote).foregroundStyle(.secondary) }
         } else if ready.count == 1, let one = ready.first {
             Button { asks.deploy = one } label: { Label(DeployAllLabel.one(one.shownName), systemImage: "paperplane.fill") }
-                .buttonStyle(.borderedProminent)
+                .prominentRow()
         }
     }
 
@@ -619,7 +614,7 @@ struct ProjectList: View {
 
     // MARK: Menu
 
-    private var options: some View {
+    private func options(_ shown: [PhoneProject]) -> some View {
         Menu {
             Picker(L("Sort: \(sort.title)", "Sortierung: \(sort.title)"), selection: $sort) {
                 ForEach(ListSort.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -666,8 +661,15 @@ struct ProjectList: View {
                 Button { sheet = .buildTime } label: { Label(L("Build time …", "Build-Zeit …") + (vercelKey ? "" : L(" (Vercel only)", " (nur Vercel)")), systemImage: "gauge.with.needle") }
                     .disabled(!vercelKey)
             }
-        } label: { Image(systemName: sort == .standard ? "ellipsis.circle" : "ellipsis.circle.fill") }
-        .accessibilityLabel(L("List options", "Listenoptionen"))
+            // One entry for the three ways to share (ui 86).
+            Menu {
+                ShareLink(item: store.shareText) { Label(L("Status summary", "Statusübersicht"), systemImage: "text.alignleft") }.managedShare()
+                ShareLink(item: ListMarkdown.text(store.projects)) { Label(L("List as Markdown", "Liste als Markdown"), systemImage: "text.badge.checkmark") }.managedShare()
+                ShareLink(item: ListMarkdown.text(shown)) { Label(L("Visible as Markdown", "Sichtbare als Markdown"), systemImage: "text.badge.checkmark") }.managedShare()
+            } label: { Label(L("Share", "Teilen"), systemImage: "square.and.arrow.up") }
+        } label: {
+            Label(L("List options", "Listenoptionen"), systemImage: sort == .standard ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
+        }
     }
 
     // MARK: Helpers
