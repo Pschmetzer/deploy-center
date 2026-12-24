@@ -155,6 +155,10 @@ struct ProjectRow: View {
         if p.status == .building, let s = p.since, s <= Date(), Date().timeIntervalSince(s) < 6 * 3600 {
             return Text(detail + " · ") + Text(s, style: .timer)
         }
+        // How long the oldest commit has waited, first so that a narrow row does not cut it off.
+        if p.status == .waiting, let s = p.since, s <= Date() {
+            return Text(w("for ", "seit ")) + Text(s, style: .relative) + Text(" · " + detail)
+        }
         return Text(detail)
     }
     private var icon: String {

@@ -98,7 +98,7 @@ struct SpeedControl: ControlWidget {
         }
     }
     var body: some ControlWidgetConfiguration {
-        let w = Words(DeploySnapshot.read())
+        let w = galleryWords
         return StaticControlConfiguration(kind: DeploySnapshot.speedControlKind, provider: Value()) { on in
             ControlWidgetButton(action: OpenURLIntent(URL(string: "deploycenter://")!)) {
                 Label(on == true ? w("Speed mode on", "Speed-Modus an") : on == false ? w("Speed mode off", "Speed-Modus aus") : w("Speed mode", "Speed-Modus"),

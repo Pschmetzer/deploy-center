@@ -36,7 +36,7 @@ struct ApprovalsProvider: TimelineProvider {
 
 struct ApprovalsWidgetView: View {
     let entry: ApprovalsEntry
-    private let w = Words(DeploySnapshot.read())
+    private let w = galleryWords
     @ScaledMetric(relativeTo: .largeTitle) private var bigSize: CGFloat = 44
 
     var body: some View {
