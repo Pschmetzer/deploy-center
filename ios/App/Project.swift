@@ -106,6 +106,11 @@ struct PhoneProject: Identifiable, Equatable, Codable {
         guard let s = inspector, let u = URL(string: s), u.scheme == "https", u.host == "vercel.com", u.pathComponents.count == 4 else { return nil }
         return u.deletingLastPathComponent().absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
     }
+    /// Where the real Vercel costs are: the team's usage page when all projects share one team, else the own dashboard.
+    static func vercelCosts(_ projects: [PhoneProject]) -> URL? {
+        let teams = Set(projects.compactMap { $0.vercelDashboard.flatMap { URL(string: $0)?.pathComponents.dropFirst().first } })
+        return URL(string: teams.count == 1 ? "https://vercel.com/\(teams.first!)/~/usage" : "https://vercel.com/dashboard")
+    }
     /// "Deploy" would build what is already live: nothing new, failed or unknown.
     var upToDate: Bool { !changed && !neverDeployed && !failed && !building && !unknown && liveSha != nil && liveSha == headSha }
     var unknown: Bool { deployable && !paused && !foreignRepo && (fetchError != nil || (headSha == nil && headAt == nil)) }
