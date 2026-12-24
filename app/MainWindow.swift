@@ -2236,7 +2236,7 @@ struct ContentView: View {
                 confirming = true
             } : nil,
             onPromote: item.staged != nil && !store.observer && !item.state.isActive ? { store.promote(item) } : nil,
-            onUnpause: item.paused && item.platform == .vercel && !store.observer ? { store.unpause(item) } : nil,
+            onUnpause: item.paused && item.platform == .vercel && !store.observer ? { store.unpause(item) } : nil, onRedeploy: ListKeys.canDeploy(item, observer: store.observer) ? { store.pendingAskDeploy = item } : nil,
             onDismissAutofix: AgentChips.dismissable(fix) ? { store.dismissAutofix(item) } : nil,
             mainRedSince: item.platform == .vercel ? store.autofix?.mainRed[item.name] : nil,
             colorTag: store.projectColor(item), unread: SeenHeads.isNew(item), symbol: ProjectSymbol.of(item),

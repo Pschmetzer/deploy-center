@@ -52,6 +52,8 @@ struct Row: View {
     var onPromote: (() -> Void)? = nil
     @State private var confirmingPromote = false
     var onUnpause: (() -> Void)? = nil
+    /// Variables changed since the live deploy (EnvChanged): "Redeploy …" opens the deploy question.
+    var onRedeploy: (() -> Void)? = nil
     @State private var confirmingUnpause = false
     var onDismissAutofix: (() -> Void)? = nil
     /// The first commit at which main stopped building (preview builds after merges).
@@ -179,6 +181,7 @@ struct Row: View {
                             .font(.caption.weight(.semibold)).foregroundStyle(Color.warningText).lineLimit(1)
                             .help(L("The preview build of main fails. Production is not affected.", "Der Preview-Build von main schlägt fehl. Die Live-Seite ist nicht betroffen."))
                     }
+                    EnvChangedNote(item: item, onRedeploy: onRedeploy)
                     if item.paused {
                         Label(L("Paused", "Pausiert"), systemImage: "pause.circle.fill")
                             .font(.caption.weight(.semibold)).foregroundStyle(Color.warningText).lineLimit(1)

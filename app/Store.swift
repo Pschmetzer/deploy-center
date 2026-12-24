@@ -1129,6 +1129,7 @@ final class Store: ObservableObject {
             }
             droppedRows[p] = dropped
             fromCache.remove(p); loadedAt[p] = Date(); lastLoadError[p] = nil; listAccount[p] = account
+            if p == .vercel { EnvChanged.shared.check(items[p] ?? []) }
             recordHistory()
             writeSnapshot()
             resumeWatches()
