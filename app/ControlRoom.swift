@@ -84,11 +84,14 @@ struct ControlRoom: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(L("Needs a look", "Braucht einen Blick")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             let shown = t.attention.prefix(ControlRoomText.rows)
+            // Every row is a way to what it names; nothing is started by it.
             ForEach(shown) { i in
                 if let run = opener(i.ref) {
-                    Button { run() } label: { row(i) }.buttonStyle(.plain).help(L("Open the session", "Sitzung öffnen"))
+                    entry(i, help: L("Open the session", "Sitzung öffnen"), action: run)
+                } else if i.kind == .failed, let p = ControlRoomText.failedItem(i, in: store.allItems) {
+                    entry(i, help: L("Open the build log", "Build-Log öffnen")) { store.pendingLog = Store.key(p) }
                 } else if let window = ControlRoomText.window(i.kind) {
-                    Button { openWindow(id: window) } label: { row(i) }.buttonStyle(.plain).help(L("Show more about it", "Mehr dazu zeigen"))
+                    entry(i, help: L("Show more about it", "Mehr dazu zeigen")) { openWindow(id: window) }
                 } else {
                     row(i)
                 }
@@ -97,6 +100,18 @@ struct ControlRoom: View {
                 Button(more) { openWindow(id: "control") }.buttonStyle(.link).font(.caption)
             }
         }
+    }
+
+    /// A row that leads somewhere: a button with a sign that says so.
+    private func entry(_ i: DeploySnapshot.Today.Item, help: String, action: @escaping @MainActor () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                row(i)
+                Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary).accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).help(help).accessibilityHint(help)
     }
 
     private func row(_ i: DeploySnapshot.Today.Item) -> some View {
@@ -203,13 +218,20 @@ enum ControlRoomText {
         }
     }
 
-    /// The window that says more about a row that is no session; nil when there is none (a failed build is in the list below).
+    /// The window for a row without a session of its own to open (demo mode, a session gone since); nil for a failed
+    /// build, which opens its log.
     static func window(_ k: DeploySnapshot.Today.Item.Kind) -> String? {
         switch k {
         case .conflict: return "speed"
         case .mac: return "performance"
-        default: return nil
+        case .waiting, .stopped, .stuck: return "hub"
+        case .failed: return nil
         }
+    }
+
+    /// The project behind a failed-build row: the same shown name on the same host.
+    static func failedItem(_ row: DeploySnapshot.Today.Item, in items: [Item]) -> Item? {
+        items.first { Demo.mask($0.name) == row.title && $0.platform.rawValue == row.detail }
     }
 
     static func urgent(_ k: DeploySnapshot.Today.Item.Kind) -> Bool { k == .failed || k == .mac }

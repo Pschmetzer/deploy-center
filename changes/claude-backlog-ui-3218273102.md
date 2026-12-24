@@ -7,3 +7,4 @@
 - A cloud session archived with `deploys claude archive` keeps its title in the history.
 - Settings → Claude shows a running Codex scan and its progress after the view was reopened, and does not offer a second one.
 - New, off by default: a global shortcut (Settings → General) that opens the message field of the Claude Code session waiting longest.
+- Control room: every "Needs a look" row is a button; a failed build opens its log.
