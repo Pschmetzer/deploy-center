@@ -65,6 +65,12 @@ enum WeekGoals {
         let limit = now.addingTimeInterval(-Double(days) * 86400)
         return last.filter { $0.value < limit }.map { (project: $0.key, last: $0.value) }.sorted { $0.last < $1.last }
     }
+
+    /// Idle projects that still exist and are not hidden, as the journal remembers deleted and renamed ones for good.
+    /// `loaded` false (lists not read yet): nothing can be said, so the list stays as it is. Pure.
+    nonisolated static func existing(_ idle: [(project: String, last: Date)], keys: Set<String>, loaded: Bool) -> [(project: String, last: Date)] {
+        loaded ? idle.filter { keys.contains($0.project) } : idle
+    }
 }
 
 /// What the goals section shows, worked out from the history in one go.
@@ -129,7 +135,8 @@ struct GoalsSection: View {
                     Text(L("The 7 days before: ", "Die 7 Tage davor: ") + before).font(.caption).foregroundStyle(.secondary)
                 }
             }
-            let idle = figures.idle
+            let live = Set(store.allItems.filter { !store.isHidden($0) }.map { "\($0.platform.rawValue)/\($0.name)" })
+            let idle = WeekGoals.existing(figures.idle, keys: live, loaded: !store.loadedAt.isEmpty && !store.allItems.isEmpty)
             if !idle.isEmpty {
                 Text(L("No deploy for 90 days (consider pausing):", "Seit 90 Tagen kein Deploy (Pausieren erwägen):")).font(.caption)
                 ForEach(idle.prefix(allIdle ? idle.count : 8), id: \.project) { i in

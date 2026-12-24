@@ -1,0 +1,1 @@
+- The wall display says "Paused until …" while updating is paused and always shows when the lists were last read; "Idle projects" no longer lists deleted or hidden projects; the "Project state" control says "State unknown" for an old snapshot or when signed out.
