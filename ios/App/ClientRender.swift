@@ -23,7 +23,7 @@ enum RenderAction: String, CaseIterable {
     }
 }
 
-struct Render {
+struct Render: Sendable {
     let http: HTTP
     init(key: String, session: URLSession = HTTP.defaultSession) {
         http = HTTP(base: "https://api.render.com/v1", token: key, session: session)

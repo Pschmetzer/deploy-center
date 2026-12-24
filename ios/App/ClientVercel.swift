@@ -4,7 +4,7 @@ import Foundation
 
 // MARK: - Vercel
 
-struct Vercel {
+struct Vercel: Sendable {
     let http: HTTP
     let team: String?
     init(token: String, team: String?, session: URLSession = HTTP.defaultSession) {

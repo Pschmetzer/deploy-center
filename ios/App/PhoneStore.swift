@@ -9,7 +9,7 @@ import UserNotifications
 import WidgetKit
 
 @MainActor
-final class PhoneStore: ObservableObject {
+final class PhoneStore: ObservableObject, DeployStage {
     @Published var projects: [PhoneProject] = []
     @Published var loading = false
     @Published var loadedAt: Date?
@@ -798,68 +798,33 @@ final class PhoneStore: ObservableObject {
         }
     }
 
-    /// `clearCache` (Render only): the build skips the build cache. `gated`: the gate's outcome when a bulk deploy already
-    /// asked it for this project (else it is asked here, before Face ID).
-    func deploy(_ p: PhoneProject, authenticated: Bool = false, clearCache: Bool = false, gated: DeployGate.Outcome? = nil) async {
-        // Taken before Face ID: a second tap meanwhile must not start a second build.
-        guard running[p.key] == nil else { return }
-        guard !refusedByRole(.deploy, p) else { return }
-        running[p.key] = "starting"; defer { running[p.key] = nil; deployIds[p.key] = nil }
-        // The demo deploys nothing: no device code needed (App Review devices may have none).
-        // It waits out the undo window too, so "Undo" can be tried without risk.
-        if demo {
-            guard await waitOutUndo(p) else { return }
-            await simulate(p, L("Deploy started (demo).", "Deploy gestartet (Demo)."), L("\(p.shownName) is live (demo).", "\(p.shownName) ist live (Demo).")); return
+    func deployClient(_ p: PhoneProject) async throws -> any DeployClient {
+        switch p.provider {
+        case .vercel: return try await vercel()
+        case .render: return Render(key: token(.render) ?? "")
         }
-        guard requireOnline(missed: [p.shownName]) else { return }
-        // The team rules and approvals of deploy-center.json, before Face ID: a deploy that will be refused asks for nothing.
-        let pass: DeployGate.Outcome
-        if let gated { pass = gated } else {
-            guard let o = await passGate(p, .deploy, sha: p.foreignRepo ? nil : p.headSha) else { return }
-            pass = o
-        }
-        // Pinned: exactly the commit the gate checked (and that was approved) goes live, not a newer head.
-        var target = p
-        if let sha = pass.sha { target.headSha = sha }
-        if !authenticated { guard await authenticate(L("Deploy \(p.shownName)", "\(p.shownName) deployen")) else { return } }
-        guard await waitOutUndo(p) else { return }
+    }
+
+    func deployConfirmed(_ p: PhoneProject) {
         // "Deploy all" vibrates once for the batch, not once per project.
         if batchHaptic != true { Haptics.play(.deploy); if batchHaptic == false { batchHaptic = true } }
         // Only a confirmed deploy teaches Siri a habit; a question that was cancelled does not.
         Donations.prepared(p)
-        let started = Date()
-        do {
-            let id: String
-            switch p.provider {
-            case .vercel: id = try await vercel().deploy(target)
-            case .render: id = try await Render(key: token(.render) ?? "").deploy(target, clearCache: clearCache)
-            }
-            say(L("Deploy of \(p.shownName) started.", "Deploy von \(p.shownName) gestartet."))
-            IncidentStore.record(.redeploy, project: p.key, text: L("Started from the iPhone", "Vom iPhone gestartet"))
-            await follow(p, id)
-        } catch let e where deployMayHaveStarted(e) {
-            // The request may have arrived although its answer did not (a lost connection, a 502 or 504 from a gateway):
-            // look before calling it failed, so a second tap does not start a second build.
-            if let id = try? await recentDeploy(p, since: started) {
-                say(L("The answer got lost, but a deploy of \(p.shownName) runs. Following it.",
-                      "Die Antwort ging verloren, aber ein Deploy von \(p.shownName) läuft. Er wird verfolgt."))
-                await follow(p, id)
-            } else {
-                // Not "try again": the build may run all the same, and a second tap would start a second one.
-                say(L("Unclear whether the deploy of \(p.shownName) started. Check its history first.",
-                      "Unklar, ob der Deploy von \(p.shownName) gestartet ist. Prüfe zuerst den Verlauf."), error: true, project: p.key, reload: true)
-            }
-        } catch { say(describe(error, p.provider), error: true) }
     }
 
-    func recentDeploy(_ p: PhoneProject, since: Date) async throws -> String? {
-        switch p.provider {
-        case .vercel: try await vercel().recentDeploy(p, since: since)
-        case .render: try await Render(key: token(.render) ?? "").recentDeploy(p, since: since)
-        }
+    func deploySent(_ p: PhoneProject) {
+        IncidentStore.record(.redeploy, project: p.key, text: L("Started from the iPhone", "Vom iPhone gestartet"))
     }
 
-    /// The build this app follows, else the newest attempt the list shows.
+    func rollbackConfirmed(_ p: PhoneProject, to target: RollbackTarget) {
+        Haptics.play(.rollback)
+        IncidentStore.record(.rollback, project: p.key, text: L("To \(target.sha.map { String($0.prefix(7)) } ?? target.id)", "Auf \(target.sha.map { String($0.prefix(7)) } ?? target.id)"))
+    }
+
+    func followRun(_ p: PhoneProject, _ id: String, rollback: Bool, sha: String?) async {
+        await follow(p, id, rollback: rollback, sha: sha)
+    }
+
     /// A build that a push started (nobody pressed "Deploy" here): follow it like one started here, so the end is
     /// reported and the Live Activity runs (IDEEN-12 C20). Starts nothing; it only watches.
     func followBuild(_ p: PhoneProject) async {
@@ -884,6 +849,7 @@ final class PhoneStore: ObservableObject {
         }
     }
 
+    /// The build this app follows, else the newest attempt the list shows.
     func buildId(_ p: PhoneProject) -> String? { deployIds[p.key] ?? (p.building ? p.latestId : nil) }
 
     /// Keys of followed deploys the person canceled in the app: their "canceled" end is not a failure.
@@ -930,44 +896,6 @@ final class PhoneStore: ObservableObject {
             case .render: return try await Render(key: token(.render) ?? "").rollbackTarget(p)
             }
         } catch { say(describe(error, p.provider), error: true); return nil }
-    }
-
-    func rollback(_ p: PhoneProject, to target: RollbackTarget) async {
-        guard running[p.key] == nil else { return }
-        guard !refusedByRole(.rollback, p) else { return }
-        running[p.key] = "rollback"; defer { running[p.key] = nil; deployIds[p.key] = nil }
-        // A rollback weighs at least as much as a deploy: it waits out the undo window too.
-        if demo {
-            guard await waitOutUndo(p) else { return }
-            await simulate(p, L("Rolling back (demo).", "Wird zurückgerollt (Demo)."), L("Rolled back (demo).", "Zurückgerollt (Demo).")); return
-        }
-        guard requireOnline() else { return }
-        // rollbackPolicy of deploy-center.json (off, or approvals of the commit it goes back to), before Face ID.
-        guard await passGate(p, .rollback, sha: target.sha, message: target.title) != nil else { return }
-        guard await authenticate(L("Roll back \(p.shownName)", "\(p.shownName) zurückrollen")) else { return }
-        guard await waitOutUndo(p) else { return }
-        Haptics.play(.rollback)
-        IncidentStore.record(.rollback, project: p.key, text: L("To \(target.sha.map { String($0.prefix(7)) } ?? target.id)", "Auf \(target.sha.map { String($0.prefix(7)) } ?? target.id)"))
-        do {
-            switch p.provider {
-            case .vercel:
-                let v = try await vercel()
-                try await v.rollback(p, to: target.id)
-                say(L("\(p.shownName) is rolling back.", "\(p.shownName) wird zurückgerollt."))
-                await followTarget(p, target.id, sha: target.sha)
-            case .render:
-                let r = Render(key: token(.render) ?? "")
-                let id = try await r.rollback(p, to: target.id)
-                say(L("\(p.shownName) is rolling back.", "\(p.shownName) wird zurückgerollt."))
-                if let id { await follow(p, id, rollback: true, sha: target.sha) } else {
-                    // No id to follow: wait for the old commit to be live again (Render builds it anew), at most 5 minutes.
-                    await followTarget(p, target.id, sha: target.sha)
-                }
-            }
-        } catch let e where deployMayHaveStarted(e) {
-            say(L("Unclear whether the rollback of \(p.shownName) started. Check its history first.",
-                  "Unklar, ob der Rollback von \(p.shownName) gestartet ist. Prüfe zuerst den Verlauf."), error: true, project: p.key, reload: true)
-        } catch { say(describe(error, p.provider), error: true) }
     }
 
     /// A rollback without a deploy of its own to watch: done when the target is what is live, at most 5 minutes.
