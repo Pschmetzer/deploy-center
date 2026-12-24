@@ -247,7 +247,7 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
   expect "exception: a freeze still holds" "$rc:$(echo "$out" | grep -c 'shared deploy freeze')" "1:1"
   # The policies only the iPhone app applies: explain says so on this Mac.
   excepted window 2026-11-12 '{"rollbackPolicy":{"approvals":1}}'
-  explain() { DEPLOYS_LIB= bash ./deploys policy explain web --action "$1" --offline --json ${2:-} 2>/dev/null | jq -r '.macSkips // "-"'; }
+  explain() { DEPLOYS_LIB='' bash ./deploys policy explain web --action "$1" --offline --json ${2:-} 2>/dev/null | jq -r '.macSkips // "-"'; }
   expect "explain: says the Mac does not apply rollbackPolicy" "$(explain rollback) $(explain rollback --phone) $(explain deploy)" "rollbackPolicy - -"
 
   # overrides.json can only tighten these rules, never loosen them.
