@@ -2,7 +2,7 @@
 // repos (security alerts, secret and code scanning, branch protection, Actions, runtimes, hygiene, bot pull requests)
 // in one run, copied as Markdown from the command palette. Reads only.
 
-import Foundation
+import AppKit
 
 enum RepoCheck {
     /// The number of problems in the Markdown's heading ("## Repo checks: 4 problems"); nil when there is none. Pure.
@@ -21,10 +21,28 @@ enum RepoCheck {
         }
     }
 
+    /// The toast when the clipboard changed while the checks ran: the report waits behind a button. Pure.
+    static func changedToast(_ markdown: String) -> String {
+        L("Repo checks done – the clipboard changed meanwhile", "Repo-Checks fertig – die Zwischenablage hat sich inzwischen geändert")
+    }
+
     @MainActor static func copy(_ store: Store) async {
+        // Says at once that it is checking (up to five minutes); a failure is a failure, not an empty answer.
+        store.show(Store.Toast(text: L("Checking the repos …", "Prüfe die Repos …"), ok: true, urgent: true))
+        let before = NSPasteboard.general.changeCount
+        let data: Data
         // --exit-zero: a problem is an answer here, not a failure.
-        guard let md = try? await Tool.run(["repo-check", "--markdown", "--exit-zero"], timeout: 300), let text = String(data: md, encoding: .utf8), !text.isEmpty else {
-            store.show(Store.Toast(text: L("Could not check the repos. In the terminal: deploys repo-check", "Die Repos ließen sich nicht prüfen. Im Terminal: deploys repo-check"), ok: false))
+        do { data = try await Tool.run(["repo-check", "--markdown", "--exit-zero"], timeout: 300) } catch {
+            let reason = (error as? ToolError)?.message ?? error.localizedDescription
+            store.show(Store.Toast(text: L("Could not check the repos: \(reason)", "Die Repos ließen sich nicht prüfen: \(reason)"), ok: false))
+            return
+        }
+        guard let text = String(data: data, encoding: .utf8), !text.isEmpty else {
+            store.show(Store.Toast(text: L("The repo check returned nothing. In the terminal: deploys repo-check", "Die Repo-Prüfung lieferte nichts. Im Terminal: deploys repo-check"), ok: false))
+            return
+        }
+        if NSPasteboard.general.changeCount != before {
+            store.show(Store.Toast(text: changedToast(text), ok: (problems(text) ?? 0) == 0, undoLabel: L("Copy", "Kopieren"), undo: { Pasteboard.copy(text) }))
             return
         }
         Pasteboard.copy(text)
