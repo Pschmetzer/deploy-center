@@ -178,6 +178,7 @@ expect "completion: the path of the names file is quoted for the shell (%q)" "$(
 
 # --- watch: with a fake platform (a function), in a subshell because it exits ---
 resolve() { export PLAT=fake PID=x PNAME=x; }
+fake_meta() { printf '{"id":"fake","label":"Fake","caps":{"rollback":%s}}\n' "${FAKE_ROLLBACK:-true}"; }
 FAKE_MODE=ready
 fake_latest() { case "$FAKE_MODE" in
   ready) printf 'd1\tready\tready\n' ;; failed) printf 'd1\tfailed\tfailed\n' ;; canceled) printf 'd1\tcanceled\tcanceled\n' ;;
@@ -194,6 +195,14 @@ expect "watch: a 429 is waited for, not counted as a miss (ready on the third as
 expect "watch --quiet: no progress lines" "$(FAKE_MODE=ready wm --quiet >/dev/null; wc -l < "$tmp/wm.err" | tr -d ' ')" "0"
 expect "watch --interval: under 2 seconds is refused" "$(FAKE_MODE=ready wm --interval 1s | tail -n 1)" "rc=2"
 expect "watch_jitter: between the wait and a third more" "$(for _ in 1 2 3 4 5 6; do watch_jitter 6; done | awk '$1 < 6 || $1 > 8 { bad = 1 } END { print bad + 0 }')" "0"
+# watch a --and b --json: one array, no [project] prefix; the sub-calls get --json.
+SELF="$tmp/fake-self-w"; cat > "$SELF" <<'W'
+#!/bin/bash
+[ "$1" = watch ] || exit 0
+case " $* " in *" --json "*) printf '{"project":"%s","phase":"ready"}\n' "$2" ;; *) echo "plain $2" ;; esac
+W
+chmod +x "$SELF"
+expect "watch --and --json: one array of each project's line" "$( ( json=1; watch_main watch a --and b ) 2>/dev/null | jq -c 'map(.project)')" '["a","b"]'
 ( sleep 30 ) & sp1=$!; ( sleep 30 ) & sp2=$!
 watch_stop_all; sleep 0.3
 expect "watch_stop_all: Ctrl-C of --and ends the background watches" "$(kill -0 $sp1 2>/dev/null && echo alive || echo gone):$(kill -0 $sp2 2>/dev/null && echo alive || echo gone)" "gone:gone"
@@ -260,6 +269,12 @@ for c in 6 7 28; do
 done
 expect "verify: one check of two answers, so the probe is not asked" \
   "$(team_on() { return 0; }; team_effective() { echo '{"projects":{"x":{"checks":{"value":["/dead","/up"]}}}}'; }; PROBE=28 vr)" "rc=1 rolled"
+# A host that cannot roll back says so at once: no countdown, no rollback call, the journal names only the failed check.
+vnr() { rm -f "$tmp/rolled"; ( export FAKE_ROLLBACK=false; journal_add() { echo "$4" >> "$tmp/jn"; }; verify_main verify x --tries 1 --every 0 --rollback-after 5 ) 2>"$tmp/vnr.err" >/dev/null; echo "rc=$? $([ -f "$tmp/rolled" ] && echo rolled || echo kept)"; }
+rm -f "$tmp/jn"
+expect "verify: a host without rollback is not counted down to" "$(VRC=28 vnr; grep -c 'Rolling back' "$tmp/vnr.err")" $'rc=2 kept\n0'
+expect "verify: a host without rollback says so" "$(grep -c 'cannot roll back from here, so you have to do it yourself' "$tmp/vnr.err")" "1"
+expect "verify: a host without rollback journals only the failed check" "$(grep -c 'rollback failed too' "$tmp/jn" || true)" "0"
 unset DEPLOYS_NET_PROBE
 cp "$tmp/curl.ok" "$tmp/bin/curl"
 

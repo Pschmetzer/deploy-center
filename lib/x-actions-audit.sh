@@ -88,6 +88,8 @@ x_actions_audit_main() {
   fi
   err="$(mktemp)"
   cf="$CONFIG_DIR/actions-audit-cache.json"
+  # The rules are part of the cache key: a file that did not change is read again after an update with new rules.
+  rv="$(declare -f aa_scan | cksum | cut -d' ' -f1)"
   cache="$(jq -c 'if type == "object" then . else {} end' "$cf" 2>/dev/null)" || cache=""
   [ -n "$cache" ] || cache="{}"
   while IFS=$'\x1f' read -r r ps; do
@@ -105,7 +107,7 @@ x_actions_audit_main() {
     wf="[]"
     while IFS=$'\x1f' read -r f sha; do
       [ -n "$f" ] || continue
-      k="$r@$sha"; keep="$(jq -c --arg k "$k" '. + [$k]' <<<"$keep")"
+      k="$r@$sha@$rv"; keep="$(jq -c --arg k "$k" '. + [$k]' <<<"$keep")"
       found="$(jq -c --arg k "$k" '.[$k] // empty' <<<"$cache")"
       if [ -z "$found" ]; then
         body="$(gh api "repos/$r/contents/.github/workflows/$f" --jq '.content // empty' 2>/dev/null | tr -d '\n' | base64 -d 2>/dev/null)" || body=""
@@ -120,7 +122,7 @@ x_actions_audit_main() {
   rm -f "$err"
   # Of the repos read now, only the findings of files as they are now are kept; other repos keep theirs.
   cache="$(jq -c --argjson keep "$keep" --argjson read "$(jq -c '[.[] | select(.unreadable | not) | .repo]' <<<"$rows")" \
-    'with_entries(select(.key as $k | ($keep | index($k)) or ($read | index($k | sub("@[^@]*$"; "")) | not)))' <<<"$cache")"
+    'with_entries(select(.key as $k | ($keep | index($k)) or ($read | index($k | sub("@.*$"; "")) | not)))' <<<"$cache")"
   mkdir -p "$CONFIG_DIR" 2>/dev/null && printf '%s\n' "$cache" | atomic_write "$cf" 2>/dev/null || true
   out="$(aa_from "$rows")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; else aa_print "$out"; fi
