@@ -227,12 +227,66 @@ compliance_evidence() {
   fi
 }
 
+# The points of each profile: docs/policy-profiles.json, which the iPhone app reads the same way (PolicyCheck). Kept here
+# too because the installed CLI carries no docs/; tests/policy-rules-tests.sh compares both.
+COMPLIANCE_PROFILES='{"small":[{"id":"window"},{"id":"rollbackAllowed"}],
+"agency":[{"id":"approvals","atLeast":1},{"id":"approvalsValidHours","atMost":72},{"id":"window"},{"id":"bulkMax","atMost":10}],
+"regulated":[{"id":"approvals","atLeast":1},{"id":"approvalsValidHours","atMost":24},{"id":"blockOnChangesRequested"},{"id":"dismissStale"},{"id":"requireTicket"},{"id":"window"},{"id":"freeze"},{"id":"iphoneHours"},{"id":"bulkApprovals","atLeast":2}]}'
+
+# compliance_profile <name> [--file f] [--json] [--exit-zero]: which points of a profile each project of a team file
+# misses. Reads one file, offline. Profiles are recommendations, not a certification.
+compliance_profile() {
+  local name="${1:-}" file="deploy-center.json" js="${json:-0}" zero="" out
+  [ "$#" = 0 ] || shift
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --file) file="${2:-}"; shift ;;
+      --json) js=1 ;;
+      --exit-zero) zero=1 ;;
+      *) die_usage "Usage: deploys compliance check --profile small|agency|regulated [--file deploy-center.json] [--json] [--exit-zero]" ;;
+    esac
+    shift
+  done
+  case "$name" in small|agency|regulated) ;; *) die_usage "--profile is small, agency or regulated" ;; esac
+  [ -f "$file" ] || die "No file $file (--file <deploy-center.json>)"
+  . "$LIB_DIR/x-policy.sh"
+  out="$(jq -c --arg name "$name" --argjson profiles "$COMPLIANCE_PROFILES" "$POLICY_FILE_JQ"'
+    def within($v; $pt): ($v | type) == "number" and $v >= ($pt.atLeast // $v) and $v <= ($pt.atMost // $v);
+    def filled: if type == "array" then length > 0 else . != null end;
+    . as $c | (names | if . == [] then [""] else . end) as $all
+    | {profile:$name, total:($profiles[$name] | length), projects:[$all[] as $n
+      | ($c | rules($n)) as $r | select($r.ignored != true)
+      | ($c.projects[$n] // {}) as $p
+      | (if ($p | has("dismissStale")) then $p.dismissStale else $c.dismissStale end) as $stale
+      | {project:(if $n == "" then "(defaults)" else $n end), missing:[$profiles[$name][] as $pt | select(($pt.id as $id
+          | if $id == "approvals" then within($r.approvals; $pt)
+            elif $id == "approvalsValidHours" then within($r.approvalsValidHours; $pt)
+            elif $id == "blockOnChangesRequested" then $r.blockOnChangesRequested
+            elif $id == "dismissStale" then $stale == true
+            elif $id == "requireTicket" then $r.requireTicket
+            elif $id == "window" then ($r.window | filled)
+            elif $id == "freeze" then ($r.freeze | filled)
+            elif $id == "iphoneHours" then ($r.iphone.allowDeploy == false) or ($r.iphone.hours | filled)
+            elif $id == "bulkMax" then within($r.bulkPolicy.max; $pt)
+            elif $id == "bulkApprovals" then within($r.bulkPolicy.approvals; $pt)
+            elif $id == "rollbackAllowed" then $r.rollbackPolicy.allow != false and $r.iphone.allowRollback != false
+            else false end) | not) | $pt]}]}' "$file")" || die "$file is not a JSON object"
+  if [ "$js" = 1 ]; then printf '%s\n' "$out"; else
+    jq -r '.total as $t | .projects[] | "\(.project): meets \($t - (.missing | length)) of \($t) points"
+      + (if .missing == [] then "" else "; missing: " + ([.missing[] | .id + (if .atLeast then " at least \(.atLeast)" elif .atMost then " at most \(.atMost)" else "" end)] | join(", ")) end)' <<<"$out"
+    echo "Profiles are recommendations, not a certification (docs/POLICY.md)."
+  fi
+  [ -n "$zero" ] || jq -e '[.projects[].missing[]] == []' <<<"$out" >/dev/null || return 1
+}
+
 x_compliance_main() {
   local sub="${1:-check}"
+  [ "$sub" != check ] || [ "${2:-}" != --profile ] || { shift 2; compliance_profile "$@"; return; }
   case "$sub" in
     check) [ "$#" = 0 ] || shift; compliance_check "$@" ;;
     evidence) shift; compliance_evidence "$@" ;;
+    --profile) shift; compliance_profile "$@" ;;
     -*) compliance_check "$@" ;;
-    *) die_usage "Usage: deploys compliance [check] [--days 90] [--json] [--exit-zero] | evidence --dir <new folder> [--days 90] [--sample 10] [--seed <n>] [--tar]" ;;
+    *) die_usage "Usage: deploys compliance [check] [--days 90] [--json] [--exit-zero] | check --profile small|agency|regulated [--file f] | evidence --dir <new folder> [--days 90] [--sample 10] [--seed <n>] [--tar]" ;;
   esac
 }
