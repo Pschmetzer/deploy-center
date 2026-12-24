@@ -594,7 +594,8 @@ Diese Schlüssel ändern stattdessen die Freigaben:
   Die Pfade sind die der Pull Requests, zu denen der Commit gehört, sonst die des Commits selbst.
 - `revertsNeedApproval: false`: ein Revert-Commit (`Revert "…"`, `This reverts commit …`) braucht keine Freigabe, der
   schnelle Weg zurück. `"incident"`: nur solange ein Vorfall mit Label `sev1` offen ist. Ein Rollback auf der Plattform
-  braucht nie eine.
+  braucht nie eine. Die Nachricht allein zählt nicht: Der Commit muss genau den Commit davor zurücknehmen (dieselben
+  Dateien wie vor diesem), und beim Anbieter muss einer der beiden live sein. Sonst gelten die Freigaben.
 - `hotfixApprovals: 1`: Ein Commit, dessen Pull Request das Label `hotfix` oder `emergency` trägt, braucht stattdessen
   so viele Freigaben (nur je weniger; `approvalsByDay` gilt weiter). Im Journal als Art `hotfix`. Wer Labels setzen
   darf, kann es nutzen; also nur Leuten geben, denen ihr einen Notfall anvertraut.

@@ -66,6 +66,19 @@ team_is_revert() {
   printf '%s' "$1" | grep -Eq '^Revert "|This reverts commit [0-9a-f]{7,40}'
 }
 
+# team_revert_clean <platform> <project> <repo> <sha>: the commit only takes back the one before it (its files are those
+# of the commit before that one), and the host serves one of those two, so nothing goes live that was not live before. A
+# message alone proves nothing: anyone can write it. What cannot be read counts as no.
+team_revert_clean() {
+  local c x w live
+  c="$(gh api "repos/$3/commits/$4" 2>/dev/null)" || return 1
+  x="$(jq -r '.parents[0].sha // empty' <<< "$c")"; [ -n "$x" ] || return 1
+  w="$(gh api "repos/$3/commits/$x" --jq '.parents[0].sha // empty' 2>/dev/null)"; [ -n "$w" ] || return 1
+  [ "$(gh api "repos/$3/commits/$w" --jq '.commit.tree.sha // empty' 2>/dev/null)" = "$(jq -r '.commit.tree.sha // "unknown"' <<< "$c")" ] || return 1
+  live="$(team_live_deploy "$1" "$2" | jq -r '.sha // empty')"
+  [ "$live" = "$x" ] || [ "$live" = "$w" ]
+}
+
 # team_journal_counts <name> <now epoch> <journal file>: {today, lastStart, lastFailure} of one project in the journal:
 # starts (from the terminal or live in the app; one per deploy id) on the day of now (UTC), and the newest start and failure.
 team_journal_counts() {
@@ -239,7 +252,8 @@ team_policy_gate() {
   if [[ " $gh_rules " == *" revertsNeedApproval "* ]] && [ -n "$sha" ] && [ "$need" -gt 0 ]; then
     local msg rv; msg="$(gh api "repos/$repo/commits/$sha" --jq '.commit.message' 2>/dev/null)"
     rv="$(jq -r '.revertsNeedApproval' <<< "$r")"
-    if team_is_revert "$msg" && { [ "$rv" = false ] || jq -e '[.[] | select((.sev // 9) <= 1)] | length > 0' <<< "${inc:-[]}" >/dev/null 2>&1; }; then
+    if team_is_revert "$msg" && { [ "$rv" = false ] || jq -e '[.[] | select((.sev // 9) <= 1)] | length > 0' <<< "${inc:-[]}" >/dev/null 2>&1; } \
+      && { team_revert_clean "$plat" "$p" "$repo" "$sha" || { echo "$p: ${sha:0:7} is named a revert, but it is not just the commit before it taken back from what is live: the approvals count." >&2; false; }; }; then
       echo "$p: ${sha:0:7} is a revert; it needs no approval (revertsNeedApproval: $rv)." >&2
       team_journal "$(jq -nc --arg p "$p" --arg pl "$plat" --arg sha "$sha" --arg me "$TEAM_POLICY_ME" --argjson need "$need" '{kind:"revert", project:$p, platform:$pl, sha:$sha, by:$me, need:$need}')"
       TEAM_POLICY_NEED=0; TEAM_POLICY_WHY=revertsNeedApproval; return 0

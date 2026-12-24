@@ -579,7 +579,9 @@ These keys change the approvals instead:
   style: `/x` from the repo root, `dir/` everything below, `**` across folders) needs one approval more. The paths are
   those of the pull requests the commit belongs to, else of the commit itself.
 - `revertsNeedApproval: false`: a revert commit (`Revert "…"`, `This reverts commit …`) needs no approval, the fast way
-  back. `"incident"`: only while an incident labelled `sev1` is open. A rollback on the platform never needs one.
+  back. `"incident"`: only while an incident labelled `sev1` is open. A rollback on the platform never needs one. The
+  message alone does not count: the commit must take back exactly the commit before it (the same files as before that
+  one), and the host must serve one of those two. Otherwise the approvals count.
 - `hotfixApprovals: 1`: a commit whose pull request carries the label `hotfix` or `emergency` needs that many
   approvals instead (only ever fewer; `approvalsByDay` still holds). Journaled as kind `hotfix`. Whoever may set labels
   may use it, so keep it to people you trust with an emergency.

@@ -171,8 +171,19 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
 
   # revertsNeedApproval: false lets a revert through without the approval the file asks for.
   rules '{"approvals":1,"revertsNeedApproval":false}'
-  api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"Revert \"feat: a change\"\n\nThis reverts commit 0123abcd."}}'
-  out="$(gate)"; rc=$?
+  # H takes back X, the commit before it: its files are those of W, the one before X. The host serves X.
+  X=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb W=cccc333cccc333cccc333cccc333cccc333cccc
+  commit() { api "repos/acme/shop/commits/$1" "{\"commit\":{\"message\":\"$4\",\"tree\":{\"sha\":\"$2\"}},\"parents\":[{\"sha\":\"$3\"}]}"; }
+  revert() { commit "$H" "$1" "$X" 'Revert \"feat: a change\"\n\nThis reverts commit bbbb222.'; }
+  commit "$X" t1 "$W" "feat: a change"; commit "$W" t0 dddd444 "chore: before"
+  LIVE="$X"; vercel_call() { echo "{\"targets\":{\"production\":{\"id\":\"d1\",\"meta\":{\"githubCommitSha\":\"$LIVE\"}}}}"; }
+  revert t2; out="$(gate)"; rc=$?
+  expect "revertsNeedApproval false: a message alone is no revert" "$rc:$(echo "$out" | grep -c 'is named a revert, but'):$(echo "$out" | grep -c 'needs 1 approval')" "1:1:1"
+  revert t0; LIVE=eeee555; out="$(gate)"; rc=$?
+  expect "revertsNeedApproval false: another commit since what is live: the approval counts" "$rc:$(echo "$out" | grep -c 'needs 1 approval')" "1:1"
+  LIVE="$W"; out="$(gate)"; rc=$?
+  expect "revertsNeedApproval false: a revert to what is live needs none" "$rc" "0"
+  LIVE="$X"; out="$(gate)"; rc=$?
   expect "revertsNeedApproval false: a revert needs none, journaled" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r .kind)" "0:revert"
   rules '{"approvals":1,"revertsNeedApproval":"incident"}'
   api "repos/acme/shop/issues?state=open&labels=incident&per_page=20" '[]'
