@@ -213,12 +213,26 @@ agents_change() {  # agents_change install|update|remove <args>
 agents_health() {  # per repo: agents that differ from their template, recorded agents missing on the default branch
   local slug d out="[]"
   while IFS=$'\t' read -r slug d; do out="$(jq -c --argjson r "$(agents_one "$slug" "$d")" '. + [$r]' <<<"$out")"; done < <(agents_repos)
-  out="$(jq -c 'map({repo, outdated: [.agents[] | select(.state == "changed") | .name], missing, own: [.agents[] | select(.state == "own") | .name]}
+  local i=0 n row m pend p
+  while IFS= read -r row; do
+    m="$(jq -c .missing <<<"$row")"; pend='[]'
+    if [ "$m" != "[]" ]; then
+      while IFS= read -r n; do
+        [ -n "$n" ] || continue
+        p=0; agents_pending "$(jq -r .repo <<<"$row")" ".claude/agents/$n.md" </dev/null || p=$?
+        [ "$p" != 0 ] || pend="$(jq -c --arg n "$n" '. + [$n]' <<<"$pend")"
+      done < <(jq -r '.[]' <<<"$m")
+    fi
+    out="$(jq -c --argjson i "$i" --argjson pe "$pend" '.[$i].pending = $pe | .[$i].missing -= $pe' <<<"$out")"
+    i=$((i + 1))
+  done < <(jq -c '.[]' <<<"$out")
+  out="$(jq -c 'map({repo, outdated: [.agents[] | select(.state == "changed") | .name], missing, pending: (.pending // []), own: [.agents[] | select(.state == "own") | .name]}
     | .ok = ((.outdated | length) == 0 and (.missing | length) == 0))' <<<"$out")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; return; fi
-  jq -r '.[] | select((.outdated + .missing + .own | length) > 0) | "\(.repo): " + ([
+  jq -r '.[] | select((.outdated + .missing + .pending + .own | length) > 0) | "\(.repo): " + ([
       (if (.outdated | length) > 0 then "differ from template: " + (.outdated | join(", ")) else empty end),
       (if (.missing | length) > 0 then "missing: " + (.missing | join(", ")) else empty end),
+      (if (.pending | length) > 0 then "waiting for merge (PR): " + (.pending | join(", ")) else empty end),
       (if (.own | length) > 0 then "own (no template): " + (.own | join(", ")) else empty end)] | join("; "))' <<<"$out"
   jq -r 'if all(.ok) then "All recorded agents are there and match their templates." else "\(map(select(.ok | not)) | length) repos to match: deploys agents sync --yes" end' <<<"$out"
 }

@@ -1,0 +1,1 @@
+- The rescue stops at once with "too many files" instead of checking every file first, `tasks export --blocks` names an unknown block id and stops instead of writing an empty file, and CODEOWNERS lines separated by a tab are read like on GitHub.

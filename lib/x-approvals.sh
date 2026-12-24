@@ -60,6 +60,7 @@ approvals_marks() {
 # approvals_tell <report>: each due wait not told before; prints the report with "told".
 approvals_tell() {
   local f="$CONFIG_DIR/approvals-state.json" st new sent='[]' t k msg
+  if declare -F control_quiet >/dev/null && control_quiet; then jq -c '. + {told: []}' <<<"$1"; return 0; fi  # quiet hours: send nothing, remember nothing
   st="$(jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null || echo '{}')"
   new="$(jq -c --argjson s "$st" '[.waiting[] | select(.due) | . + {key: "\(.session):\(.since)"} | select(.key as $k | ($s.told // []) | index($k) | not)]' <<<"$1")"
   while IFS= read -r t; do
