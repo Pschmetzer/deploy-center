@@ -11,6 +11,16 @@ import AppKit
     expect("neutral hides the body", n.body.contains("private-repo"), false)
     expect("neutral failure says a deploy needs a look", Notify.neutralText("x", "y", failed: true, neutral: true).title.isEmpty, false)
 
+    func to(_ id: String, _ info: [AnyHashable: Any] = [:]) -> String { NotifyTarget.url(id: id, info: info)?.absoluteString ?? "main" }
+    expect("click: a cloud session opens its pull request",
+           to("sessions-acme/shop#claude/x:waiting", ["url": "https://github.com/acme/shop/pull/4"]), "https://github.com/acme/shop/pull/4")
+    expect("click: local sessions open their window, a pull request note the pull request or the list",
+           [to("sessions-acme/shop#claude/x:orphaned"), to("control-wait-abc"), to("desktop-session-waiting:abc"),
+            to("prs-conflict:acme/shop#12:f00"), to("prs-merge:merged:acme/shop.example#3:f00"), to("prs-group"), to("daily-reminder")],
+           ["deploycenter://sessions", "deploycenter://control", "deploycenter://hub",
+            "https://github.com/acme/shop/pull/12", "https://github.com/acme/shop.example/pull/3", "deploycenter://prs", "main"])
+    expect("click: the list and window links are read", ["control", "hub", "prs"].allSatisfy { DeepLink.panel(URL(string: "deploycenter://" + $0)!) != nil }, true)
+
     let seen: Set<String> = ["a#1:merged", "b#2:merged"], live: Set<String> = ["a#1:merged"]
     expect("seen: pruned when all repos were read", SessionsNews.kept(seen: seen, live: live, complete: true), live)
     expect("seen: kept when a repo failed", SessionsNews.kept(seen: seen, live: live, complete: false), seen)

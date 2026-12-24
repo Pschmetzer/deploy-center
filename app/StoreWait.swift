@@ -11,7 +11,7 @@ extension Store {
         return (fix.title, { [weak self] in self?.openSettings(fix.tab) })
     }
     private func waitContext(_ i: Item) -> WaitReason.Context? {
-        guard i.hasNewCommits, i.state == .idle else { return nil }
+        guard i.hasNewCommits, i.notShipping else { return nil }
         // The same rule as canLoad: Vercel needs its API too, not only the login.
         let keyOK: Bool? = doctor.map { i.platform == .vercel ? ($0.vercelLoggedIn && $0.vercelApi) : $0.renderKey }
         let f = freezeReply, speed = SpeedWatch.shared.status

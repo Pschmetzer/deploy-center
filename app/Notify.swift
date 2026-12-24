@@ -445,6 +445,9 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
         else if response.actionIdentifier == UNNotificationDefaultActionIdentifier, let f = info["finding"] as? String, let u = URL(string: "deploycenter://info?finding=\(f)") {
             Task { @MainActor in NSWorkspace.shared.open(u) }
         }
+        else if response.actionIdentifier == UNNotificationDefaultActionIdentifier, let u = NotifyTarget.url(id: id, info: info) {
+            Task { @MainActor in if u.scheme == "deploycenter" { NSWorkspace.shared.open(u) } else { SafeLink.open(u) } }
+        }
         else if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
             let project = response.notification.request.content.userInfo["project"] as? String
             Task { @MainActor in self.route(.open(project)) }
