@@ -182,7 +182,7 @@ struct SessionChangesView: View {
                                 Text(f.path).lineLimit(1).truncationMode(.head).help(f.path)
                                 Spacer(minLength: 6)
                                 if let a = f.added, let r = f.removed {
-                                    Text("+\(a)").foregroundStyle(.green)
+                                    Text("+\(a)").foregroundStyle(Color.good)
                                     Text("−\(r)").foregroundStyle(.red)
                                 } else {
                                     Text(f.untracked ? L("new", "neu") : L("binary", "binär")).foregroundStyle(.secondary)
@@ -262,6 +262,6 @@ struct SessionChangesView: View {
 
     private func color(_ l: String) -> Color {
         if l.hasPrefix("+++") || l.hasPrefix("---") { return .secondary }
-        return l.hasPrefix("+") ? .green : l.hasPrefix("-") ? .red : l.hasPrefix("@@") ? .blue : .primary
+        return l.hasPrefix("+") ? Color.good :l.hasPrefix("-") ? .red : l.hasPrefix("@@") ? .blue : .primary
     }
 }

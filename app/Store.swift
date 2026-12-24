@@ -1033,7 +1033,7 @@ final class Store: ObservableObject {
         default: return
         }
         Journal.append(JournalEntry(platform: item.platform.rawValue, name: item.name, result: result, seconds: nil,
-                                    detail: s.error, sha: f.sha, deployId: f.deployId))
+                                    detail: state == "deactivated" ? L("Replaced by a newer deploy", "Durch einen neueren Deploy ersetzt") : s.error, sha: f.sha, deployId: f.deployId))
     }
 
     /// The platform is on and its login is there: the same rule at start and on every refresh.
@@ -1675,8 +1675,9 @@ final class Store: ObservableObject {
     }
     /// When the list of messages was last opened: failures after it are "unread" (the red number on "More").
     @Published var messagesSeenAt: Date = {
-        let t = UserDefaults.standard.object(forKey: "messagesSeenAt") as? Double
-        return t.map { Date(timeIntervalSince1970: $0) } ?? Date()
+        let t = UserDefaults.standard.object(forKey: "messagesSeenAt") as? Double ?? Date().timeIntervalSince1970
+        UserDefaults.standard.set(t, forKey: "messagesSeenAt") // the first start counts too, not every start anew
+        return Date(timeIntervalSince1970: t)
     }()
     /// `rollBack`: production is live and broken, so the notification offers "Roll back …" (a failed
     /// build never replaced production: there it offers only the log). `row` (`Store.key`) ties the
@@ -2021,8 +2022,9 @@ final class Store: ObservableObject {
         defer { batch = [] }
         guard batch.count >= 2 else { return }
         let known = batch.filter { (p, id) in !unknownRuns.contains("\(p.cli)/\(id)") }, unknown = batch.count - known.count
-        let states = known.compactMap { (p, id) in items[p]?.first(where: { $0.id == id }).map { ($0.state, endedByCancel.contains("\(p.cli)/\(id)")) } }
-        let r = Self.summary(states, unknown: unknown)
+        let states = known.compactMap { (p, id) in items[p]?.first(where: { $0.id == id }).map { ($0.state, endedByCancel.contains("\(p.cli)/\(id)"), { () -> Bool in if case .deploy(let j)? = lastAttempts["\(p.cli)/\(id)"] { return j.preview } else { return false } }()) } }
+        let previews = states.filter { if case .done = $0.0 { return $0.2 } else { return false } }.count
+        let r = Self.summary(states.filter { if case .done = $0.0 { return !$0.2 } else { return true } }.map { ($0.0, $0.1) }, unknown: unknown, previews: previews)
         // The ones that failed (not stopped by the person) are named, and one click starts them again.
         let failedNow = known.compactMap { (p, id) in
             items[p]?.first(where: { $0.id == id }).flatMap { i -> Item? in

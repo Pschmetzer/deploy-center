@@ -345,6 +345,13 @@ enum SavingsFormat {
         guard let v else { return "–" }
         return "≈ " + uiMoney(v, digits: v >= 100 ? 0 : 2)
     }
+    /// The slider's result. `usdShort` brings its own "≈"; with no priced project a sum of 0 would read as "costs nothing".
+    static func whatIfLine(builds: Double, usd: Double, complete: Bool) -> String {
+        let n = count(builds.rounded())
+        if !complete && usd == 0 { return L("\(n) builds a month, price unknown", "\(n) Builds im Monat, Preis unbekannt") }
+        return L("\(usdShort(usd)) a month, \(n) builds", "\(usdShort(usd)) im Monat, \(n) Builds")
+            + (complete ? "" : L(" (priced projects only)", " (nur Projekte mit Preis)"))
+    }
     static func minutes(_ v: Double?) -> String {
         guard let v else { return "–" }
         return "≈ " + uiInt(Int(v.rounded()))
@@ -667,9 +674,7 @@ struct SimulatorView: View {
                     .frame(width: 180)
                     .accessibilityLabel(L("Deploys a day", "Deploys am Tag")).accessibilityValue("\(perDay)")
             }
-            Text(L("≈ \(SavingsFormat.usdShort(w.usd)) a month, \(SavingsFormat.count(w.builds.rounded())) builds",
-                   "≈ \(SavingsFormat.usdShort(w.usd)) im Monat, \(SavingsFormat.count(w.builds.rounded())) Builds")
-                 + (w.complete ? "" : L(" (priced projects only)", " (nur Projekte mit Preis)")))
+            Text(SavingsFormat.whatIfLine(builds: w.builds, usd: w.usd, complete: w.complete))
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(.top, 4)

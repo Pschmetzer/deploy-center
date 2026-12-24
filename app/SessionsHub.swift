@@ -97,6 +97,14 @@ enum HubText {
             }.map(\.element)
     }
 
+    /// Marked: what was at work and now rests, except the one on screen. An empty first list (app start) keeps the marks.
+    static func unread(old: [HubSession], new: [HubSession], marked: Set<String>, open: String?) -> Set<String> {
+        let worked = Set(old.filter { $0.status == .working }.map(\.id))
+        var out = marked.union(new.filter { $0.status == .idle && worked.contains($0.id) }.map(\.id))
+        if let open { out.remove(open) }
+        return old.isEmpty ? out : out.intersection(new.map(\.id))
+    }
+
     /// "owner/name" of a GitHub remote.
     static func repo(remote: String) -> String? {
         guard let r = remote.range(of: "github\\.com[:/]", options: .regularExpression) else { return nil }
@@ -190,6 +198,12 @@ enum HubText {
     @Published private(set) var busy = false
     /// The line under a text field, per field as in `HubDrafts`: what happened to one session is not said under another.
     @Published var notes: [String: String] = [:]
+    /// Sessions that finished an answer nobody has looked at yet; kept across a restart.
+    @Published private(set) var unread = Set(UserDefaults.standard.stringArray(forKey: "hubUnread") ?? []) {
+        didSet { if unread != oldValue { UserDefaults.standard.set(unread.sorted(), forKey: "hubUnread") } }
+    }
+    /// The session the window shows: reading it clears its mark.
+    var open: String? { didSet { if let open { unread.remove(open) } } }
     /// Links of the Claude app's own sessions, by title.
     private var appLinks: [String: URL] = [:]
 
@@ -232,6 +246,7 @@ enum HubText {
             let r = await Self.claude(["agents", "--json", "--all"], account: p)
             if let l = HubText.local(r.data, account: p) { out += l } else { failed = true; out += local.filter { $0.account == p } }
         }
+        unread = HubText.unread(old: local, new: out, marked: unread, open: open)
         if out != local { local = out }
         if failed, !loaded { notes[""] = L("The session list could not be read. Is Claude Code installed?", "Die Sitzungsliste ließ sich nicht lesen. Ist Claude Code installiert?") }
         loaded = true
@@ -484,6 +499,7 @@ struct SessionsHubView: View {
     @State private var pick: Pick? = .starter
     @State private var search = ""
     @State private var allCloud = false
+    @State private var unreadOnly = false
     @State private var sight = WindowSight()
     private static let cloudShown = 30
 
@@ -492,11 +508,15 @@ struct SessionsHubView: View {
             List(selection: $pick) {
                 Label(L("Hand out tasks", "Aufgaben verteilen"), systemImage: "square.stack.3d.up").tag(Pick.starter)
                 Label(L("New session", "Neue Sitzung"), systemImage: "plus").tag(Pick.new)
-                let local = HubText.sorted(hub.local, search: search)
+                if unreadOnly || !hub.unread.isEmpty {
+                    Toggle(L("Unread only", "Nur ungelesene"), isOn: $unreadOnly).toggleStyle(.checkbox).font(.caption)
+                }
+                let local = HubText.sorted(hub.local, search: search).filter { !unreadOnly || hub.unread.contains($0.id) }
                 section(L("Needs you", "Braucht dich"), local.filter { $0.status == .asks })
                 section(L("Working", "Arbeitet"), local.filter { $0.status == .working })
                 section(L("Resting", "Ruht"), local.filter { $0.status == .idle })
-                let cloud = HubText.sorted(hub.cloud, search: search)
+                // The cloud list carries no answer state, so it has no unread marks.
+                let cloud = unreadOnly ? [] : HubText.sorted(hub.cloud, search: search)
                 section("Cloud (\(cloud.count))", allCloud ? cloud : Array(cloud.prefix(Self.cloudShown)))
                 if !allCloud, cloud.count > Self.cloudShown {
                     Button(L("Show all", "Alle zeigen")) { allCloud = true }.buttonStyle(.link)
@@ -517,6 +537,8 @@ struct SessionsHubView: View {
             }
         }
         .frame(minWidth: 860, minHeight: 540)
+        .onChange(of: pick) { _, new in if case .session(let id)? = new { hub.open = id } else { hub.open = nil } }
+        .onDisappear { hub.open = nil }
         .background(WindowSightProbe(view: sight))
         .task {
             async let cloud: Void = hub.refreshCloud()
@@ -566,22 +588,26 @@ struct SessionsHubView: View {
 
     @ViewBuilder private func section(_ title: String, _ rows: [HubSession]) -> some View {
         if !rows.isEmpty {
-            Section(title) { ForEach(rows) { HubRow(s: $0).tag(Pick.session($0.id)) } }
+            Section(title) { ForEach(rows) { HubRow(s: $0, unread: hub.unread.contains($0.id)).tag(Pick.session($0.id)) } }
         }
     }
 }
 
 struct HubRow: View {
     let s: HubSession
+    var unread = false
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: s.isCloud ? "cloud" : (s.job == nil ? "macwindow" : "terminal")).foregroundStyle(.secondary).frame(width: 18)
             VStack(alignment: .leading, spacing: 1) {
-                Text(Demo.mask(s.name)).lineLimit(1)
+                Text(Demo.mask(s.name)).fontWeight(unread ? .bold : .regular).lineLimit(1)
                 if !s.project.isEmpty, !s.isCloud { Text(Demo.mask(s.project)).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
             }
             Spacer(minLength: 4)
             if s.prs > 0 { Label("\(s.prs)", systemImage: "arrow.triangle.pull").font(.caption).foregroundStyle(.secondary) }
+            if unread, s.status == .idle {
+                Circle().fill(Color.accentColor).frame(width: 7, height: 7).accessibilityLabel(L("Unread", "Ungelesen"))
+            }
             if !s.isCloud, s.status != .idle {
                 Circle().fill(s.status == .asks ? Color.orange : Color.blue).frame(width: 7, height: 7)
                     .accessibilityLabel(s.status == .asks ? L("Needs you", "Braucht dich") : L("Working", "Arbeitet"))

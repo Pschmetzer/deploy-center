@@ -34,6 +34,10 @@ import Foundation
     expect("c2 bool kept", d.bool(forKey: "compactRows"), true)
     expect("c2 protected never travels", SettingsTransfer.keys.contains("demoMode"), false)
     expect("c2 other file refused", SettingsTransfer.merged(Data("{}".utf8), preferences: [:]) == nil, true)
+    let preset = TaskPreset(id: "p1", name: "Morning", blocks: ["a"], model: "", at: "08:30")
+    let withPresets = SettingsTransfer.merged(export, preferences: [:], presets: [preset]) ?? Data()
+    SettingsTransfer.apply(withPresets, to: d)
+    expect("c2 presets travel", SettingsTransfer.savedPresets(d) == [preset], true)
     d.removePersistentDomain(forName: testSuite("ideen15-c2"))
 
     expect("c2 deploy-at time", PlannedDeploy.argument(Date(timeIntervalSince1970: 0), zone: TimeZone(identifier: "UTC")!), "1970-01-01 00:00")

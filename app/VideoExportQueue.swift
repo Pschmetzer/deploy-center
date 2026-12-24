@@ -31,6 +31,10 @@ import SwiftUI
         return a.runModal() == .alertSecondButtonReturn
     }
 
+    /// The waiting job the person wants now, however busy the Mac is.
+    private var forced: UUID?
+    func startAnyway(_ id: UUID) { forced = id }
+
     /// Runs `work` when its turn comes. It is called once even when cancelled before that, and told so.
     func add(_ name: String, _ work: @escaping @MainActor (_ cancelled: Bool) async -> Void) -> Task<Void, Never> {
         var job = Job(name: name)
@@ -39,7 +43,7 @@ import SwiftUI
             while !Task.isCancelled {
                 if jobs.first?.id == id {
                     held = busy()
-                    if !held { break }
+                    if !held || forced == id { break }
                 }
                 try? await Task.sleep(for: .milliseconds(500))
             }
@@ -64,6 +68,9 @@ struct ExportQueueList: View {
             HStack {
                 Text(state(j) + " " + Demo.mask(j.name)).foregroundStyle(.secondary).lineLimit(1)
                 Spacer()
+                if q.held && !j.running && j.id == q.jobs.first?.id {
+                    Button(L("Start anyway", "Trotzdem starten")) { q.startAnyway(j.id) }
+                }
                 Button(L("Cancel", "Abbrechen")) { j.cancel() }
                     .accessibilityLabel(L("Cancel the export of \(Demo.mask(j.name))", "Export von \(Demo.mask(j.name)) abbrechen"))
             }

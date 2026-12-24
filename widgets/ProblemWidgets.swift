@@ -173,7 +173,7 @@ struct ProblemsWidgetView: View {
         .environment(\.words, Words(entry.snap))
         .containerBackground(.fill.tertiary, for: .widget)
         // A small widget has no Link: the one tap opens the first project that needs a look (the app otherwise).
-        .widgetURL(family == .systemSmall ? entry.snap?.projects.first(where: { $0.status != .waiting }).map(link)
+        .widgetURL(family == .systemSmall ? entry.snap.flatMap { ProblemsView.bad($0).first }.map(link)
                    ?? URL(string: "deploycenter://") : URL(string: "deploycenter://"))
     }
 }
@@ -183,8 +183,12 @@ struct ProblemsView: View {
     let date: Date
     let rows: Int
     @Environment(\.words) private var w
+    /// Failed ones first, then the running builds: two builds must not push the error out of a small widget.
+    static func bad(_ snap: DeploySnapshot) -> [DeploySnapshot.Project] {
+        snap.projects.filter { $0.status == .failed } + snap.projects.filter { $0.status != .failed && $0.status != .waiting }
+    }
     var body: some View {
-        let bad = snap.projects.filter { $0.status != .waiting }
+        let bad = Self.bad(snap)
         VStack(alignment: .leading, spacing: 6) {
             Header(snap: snap, date: date, compact: true)
             if bad.isEmpty && snap.failures(stale: snap.isStale(at: date)) == .unknown {

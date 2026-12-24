@@ -16,6 +16,8 @@ enum NotifyTarget {
             return link?.url
         }
         if id.hasPrefix("desktop-session") { return URL(string: "deploycenter://hub") }
+        // A pairing request of an iPhone: it is answered in Settings.
+        if id.hasPrefix("pair-") { return URL(string: "deploycenter://settings/iphone") }
         guard id.hasPrefix("prs-") else { return nil }
         // "prs-conflict:owner/name#12:<head>"; a bundle of several has no such part.
         guard let r = id.range(of: "[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+", options: .regularExpression) else { return URL(string: "deploycenter://prs") }

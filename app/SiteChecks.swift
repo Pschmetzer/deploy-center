@@ -140,14 +140,65 @@ struct SiteCheckResult: Equatable, Identifiable {
             .unchecked((r?.sites ?? []).filter { !$0.reached }.map { unread($0.project) }, found: (r?.problems ?? 0) > 0)
     }
 
+    /// The line over the results: a check that did not run is not "nothing to look at".
+    static func headline(_ results: [SiteCheckResult]) -> String {
+        let n = results.reduce(0) { $0 + $1.rows.count }, f = results.filter(\.failed).count
+        let things = L("\(n) things to look at", "\(n) Dinge zum Ansehen")
+        return f == 0 ? things + "." : things + L(", \(plural(f, "check", "checks")) did not run.", ", \(plural(f, "Check", "Checks")) nicht gelaufen.")
+    }
+
     static func failedText(_ cmd: String) -> String {
         L("Could not check. In the terminal: deploys \(cmd)", "Ließ sich nicht prüfen. Im Terminal: deploys \(cmd)")
     }
 }
 
+/// One round of all site checks; lives outside the card, so it survives a change of tab.
+@MainActor final class SiteChecksRun: ObservableObject {
+    static let shared = SiteChecksRun()
+    /// The finished checks, in the order of `jobs`.
+    @Published private(set) var results: [SiteCheckResult] = []
+    @Published private(set) var checking = false
+
+    static let jobs: [(args: String, timeout: Double, make: (Data?) -> SiteCheckResult)] = [
+        ("dns-check", 120, { .dns(DNSCheckReport.parse($0)) }),
+        ("seo-check", 180, { .seo(SEOCheckReport.parse($0)) }),
+        ("headers-check", 180, { .headers(HeadersCheckReport.parse($0)) }),
+        ("redirect-check", 240, { .redirects(RedirectCheckReport.parse($0)) }),
+        ("mixed-content", 180, { .mixed(MixedContentReport.parse($0)) }),
+        ("cookie-check", 180, { .cookies(CookieCheckReport.parse($0)) }),
+        ("cache-check", 240, { .cache(CacheCheckReport.parse($0)) }),
+        ("compress-check", 240, { .compression(CompressCheckReport.parse($0)) }),
+        ("meta-check", 180, { .meta(MetaCheckReport.parse($0)) }),
+        ("tls-check", 180, { .tls(TLSCheckReport.parse($0)) }),
+        ("notfound-check", 120, { .notFound(NotFoundCheckReport.parse($0)) }),
+        ("security-txt", 120, { .securityTxt(SecurityTxtReport.parse($0)) }),
+        ("image-check", 240, { .images(ImageCheckReport.parse($0)) }),
+        ("sitemap-check", 240, { .sitemap(SitemapCheckReport.parse($0)) }),
+        ("access-check", 180, { .a11y(A11yCheckReport.parse($0)) }),
+    ]
+
+    func checkAll() async {
+        guard !checking else { return }
+        checking = true; results = []
+        var done: [Int: SiteCheckResult] = [:]
+        await withTaskGroup(of: (Int, Data?, String).self) { group in
+            for (i, job) in Self.jobs.enumerated() {
+                let args = [job.args, "--json", "--exit-zero"], timeout = job.timeout
+                group.addTask { let a = await Tool.answer(args, timeout: timeout); return (i, a.data, a.why) }
+            }
+            for await (i, data, why) in group {
+                done[i] = Self.jobs[i].make(data).because(why)
+                results = done.keys.sorted().compactMap { done[$0] }
+            }
+        }
+        checking = false
+    }
+}
+
 struct SiteChecksCard: View {
-    @State private var results: [SiteCheckResult] = []
-    @State private var checking = false
+    @ObservedObject private var run = SiteChecksRun.shared
+    private var results: [SiteCheckResult] { run.results }
+    private var checking: Bool { run.checking }
 
     var body: some View {
         Section(L("Site checks", "Seiten-Checks")) {
@@ -155,11 +206,14 @@ struct SiteChecksCard: View {
                 Text(results.isEmpty
                      ? L("DNS, search engines, security headers, redirects, mixed content, cookies, caching, compression, head tags, TLS, missing pages, security.txt, images, sitemaps and accessibility of the production sites, in one go.",
                          "DNS, Suchmaschinen, Sicherheits-Header, Weiterleitungen, gemischte Inhalte, Cookies, Caching, Komprimierung, Head-Tags, TLS, fehlende Seiten, security.txt, Bilder, Sitemaps und Barrierefreiheit der Produktionsseiten, in einem Rutsch.")
-                     : L("\(results.reduce(0) { $0 + $1.rows.count }) things to look at.", "\(results.reduce(0) { $0 + $1.rows.count }) Dinge zum Ansehen."))
+                     : SiteCheckResult.headline(results))
                     .font(.callout).foregroundStyle(results.isEmpty ? .secondary : .primary)
                 Spacer()
-                if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
-                Button(L("Check all", "Alle prüfen")) { Task { await checkAll() } }.disabled(checking)
+                if checking {
+                    Text(L("\(results.count) of \(SiteChecksRun.jobs.count)", "\(results.count) von \(SiteChecksRun.jobs.count)")).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
+                }
+                Button(L("Check all", "Alle prüfen")) { Task { await run.checkAll() } }.disabled(checking)
             }
             ForEach(results) { r in
                 VStack(alignment: .leading, spacing: 3) {
@@ -175,42 +229,5 @@ struct SiteChecksCard: View {
                 }
             }
         }
-    }
-
-    private func checkAll() async {
-        checking = true
-        async let dns = Tool.answer(["dns-check", "--json", "--exit-zero"], timeout: 120)
-        async let seo = Tool.answer(["seo-check", "--json", "--exit-zero"], timeout: 180)
-        async let headers = Tool.answer(["headers-check", "--json", "--exit-zero"], timeout: 180)
-        async let redirects = Tool.answer(["redirect-check", "--json", "--exit-zero"], timeout: 240)
-        async let mixed = Tool.answer(["mixed-content", "--json", "--exit-zero"], timeout: 180)
-        async let cookies = Tool.answer(["cookie-check", "--json", "--exit-zero"], timeout: 180)
-        async let cache = Tool.answer(["cache-check", "--json", "--exit-zero"], timeout: 240)
-        async let compression = Tool.answer(["compress-check", "--json", "--exit-zero"], timeout: 240)
-        async let meta = Tool.answer(["meta-check", "--json", "--exit-zero"], timeout: 180)
-        async let tls = Tool.answer(["tls-check", "--json", "--exit-zero"], timeout: 180)
-        async let notFound = Tool.answer(["notfound-check", "--json", "--exit-zero"], timeout: 120)
-        async let securityTxt = Tool.answer(["security-txt", "--json", "--exit-zero"], timeout: 120)
-        async let images = Tool.answer(["image-check", "--json", "--exit-zero"], timeout: 240)
-        async let sitemap = Tool.answer(["sitemap-check", "--json", "--exit-zero"], timeout: 240)
-        async let a11y = Tool.answer(["access-check", "--json", "--exit-zero"], timeout: 180)
-        results = [
-            SiteCheckResult.dns(DNSCheckReport.parse(await dns.data)).because(await dns.why),
-            SiteCheckResult.seo(SEOCheckReport.parse(await seo.data)).because(await seo.why),
-            SiteCheckResult.headers(HeadersCheckReport.parse(await headers.data)).because(await headers.why),
-            SiteCheckResult.redirects(RedirectCheckReport.parse(await redirects.data)).because(await redirects.why),
-            SiteCheckResult.mixed(MixedContentReport.parse(await mixed.data)).because(await mixed.why),
-            SiteCheckResult.cookies(CookieCheckReport.parse(await cookies.data)).because(await cookies.why),
-            SiteCheckResult.cache(CacheCheckReport.parse(await cache.data)).because(await cache.why),
-            SiteCheckResult.compression(CompressCheckReport.parse(await compression.data)).because(await compression.why),
-            SiteCheckResult.meta(MetaCheckReport.parse(await meta.data)).because(await meta.why),
-            SiteCheckResult.tls(TLSCheckReport.parse(await tls.data)).because(await tls.why),
-            SiteCheckResult.notFound(NotFoundCheckReport.parse(await notFound.data)).because(await notFound.why),
-            SiteCheckResult.securityTxt(SecurityTxtReport.parse(await securityTxt.data)).because(await securityTxt.why),
-            SiteCheckResult.images(ImageCheckReport.parse(await images.data)).because(await images.why),
-            SiteCheckResult.sitemap(SitemapCheckReport.parse(await sitemap.data)).because(await sitemap.why),
-            SiteCheckResult.a11y(A11yCheckReport.parse(await a11y.data)).because(await a11y.why),
-        ]
-        checking = false
     }
 }

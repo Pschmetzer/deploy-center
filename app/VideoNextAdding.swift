@@ -17,7 +17,16 @@ import SwiftUI
         let new = await task.value
         tasks[id] = nil
         if tasks.isEmpty { progress = nil }
-        return task.isCancelled ? nil : new
+        guard !task.isCancelled else { return nil }
+        // Unreadable files are left out: say which. All of them is said by the caller.
+        if !new.isEmpty, let note = Self.skippedNote(files, read: new) { Notify.post(L("Not all files were added", "Nicht alle Dateien hinzugefügt"), note) }
+        return new
+    }
+    static func skippedNote(_ files: [URL], read: [VideoCut]) -> String? {
+        let done = Set(read.map(\.source))
+        let names = files.filter { !done.contains($0.path) }.map { Demo.mask($0.lastPathComponent) }
+        guard !names.isEmpty else { return nil }
+        return L("\(plural(names.count, "file", "files")) not readable: ", "\(plural(names.count, "Datei", "Dateien")) nicht lesbar: ") + names.joined(separator: ", ")
     }
     func cancel() { tasks.values.forEach { $0.cancel() } }
 }

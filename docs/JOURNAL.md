@@ -63,7 +63,7 @@ deploys report --json          # for scripts; --csv is one line per project
 
 The report counts deploys and failures (with the rate), the build minutes (the measured seconds of builds that ran), the five slowest builds and the projects, each against the same span before. It adds what auto-deploy off saved: the estimate of `deploys ledger`, which asks GitHub and the hosts (`--no-savings` leaves it out).
 
-In the Mac app the same report is **View → Report …** (⌥⌘R): a week or a month, exported as CSV (one line per project) or PDF. It reads this Mac's journal and the savings ledger the app already keeps; nothing is sent anywhere.
+In the Mac app the same report is **View → Report …** (⌃⌘B): a week or a month, exported as CSV (one line per project) or PDF. It reads this Mac's journal and the savings ledger the app already keeps; nothing is sent anywhere.
 
 ## Reports on the iPhone
 

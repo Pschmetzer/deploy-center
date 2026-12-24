@@ -137,8 +137,8 @@ struct SettingsView: View {
     var body: some View {
         TabView(selection: tab) {
             page(.general) { _ in generalSection.id("general"); notificationsSection.id("notifications"); updatesSection.id("updates"); CommandPaletteSettings(); StartupItemsCard(); SettingsTransferSection(store: store) }
-            page(.platforms) { _ in platformsSection; HealthCard(store: store); CertificateList(store: store); HealthScoreCard(store: store); AccountsCard(store: store); FailureGroupsCard(store: store); StalePreviewsCard(); EnvAgeCard(); DomainExpiryCard(); SiteChecksCard(); RuntimesCard(); VulnsCard(); BotPRsCard(); RepoAgentsCard(); ScanAlertsCard(); ActionsSecretsCard(); BranchProtectionCard(); RepoHygieneCard(); ActionsAuditCard(); LoginsCard() }
-            page(.projects) { _ in projectsSection; SiteShotSettings() }
+            page(.platforms) { _ in platformsSection; HealthCard(store: store); CertificateList(store: store).id("certs"); HealthScoreCard(store: store); AccountsCard(store: store); FailureGroupsCard(store: store); StalePreviewsCard().id("previews"); EnvAgeCard(); DomainExpiryCard(); SiteChecksCard().id("siteChecks");RuntimesCard(); VulnsCard(); BotPRsCard(); RepoAgentsCard(); ScanAlertsCard(); ActionsSecretsCard(); BranchProtectionCard(); RepoHygieneCard(); ActionsAuditCard(); LoginsCard() }
+            page(.projects) { _ in projectsSection; SiteShotSettings().id("siteShot") }
             page(.deploy) { _ in
                 deploySection.id("deploy"); AutoDeploySettings().id("autoDeploy"); DeployWindowSettings().id("window"); RulesSettings(items: store.allItems).id("rules")
                 AutoshipSettings(store: store).id("autoship"); GuardSettings(store: store).id("guard"); PRsSettingsSection().id("prs")
@@ -761,7 +761,7 @@ struct SettingsView: View {
         // The login shell's PATH takes seconds: read on a thread of its own, not on one of the async pool.
         Thread.detachNewThread { _ = Tool.searchPath }
         FocusRule.scheduleExpiry()
-        SessionsWatch.shared.start(); DesktopSessionsMonitor.shared.start(); CloudCleaner.shared.start(); PRsWatch.shared.start(); StatusAlertsWatch.shared.start(); StrandedMonitor.shared.start(); ReportAuto.start()
+        SessionsWatch.shared.start(); DesktopSessionsMonitor.shared.start(); CloudCleaner.shared.start(); PRsWatch.shared.start(); StatusAlertsWatch.shared.start(); StrandedMonitor.shared.start(); ReportAuto.start(); SelfWatch.start()
         ScheduledExports.shared.watch()
         KeepAwake.shared.start()
     }

@@ -138,7 +138,7 @@ struct DiskCleanView: View {
                 .disabled(busy)
                 .onChange(of: worktrees) { _, _ in Task { await load() } }
             if let e = error { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
-            if let d = done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+            if let d = done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(Color.good) }
             if let r = report {
                 HStack {
                     Text(L("Can go: ", "Kann weg: ") + CleanRepo.total(r.totalKB ?? 0, partial: r.items.contains { $0.sizeUnknown == true })).font(.headline)

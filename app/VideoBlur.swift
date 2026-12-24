@@ -246,6 +246,7 @@ private struct CoverSheet: View {
                 if looking != nil { ProgressView().controlSize(.small) }
                 else if looked, found.isEmpty { Text(L("Nothing found.", "Nichts gefunden.")).foregroundStyle(.secondary) }
                 Spacer()
+                Button(L("Add an area", "Bereich hinzufügen")) { p.setCovers(cut.source, areas + [CoverArea(CGRect(x: 0.3, y: 0.4, width: 0.4, height: 0.2))]) }
                 if !found.isEmpty { Button(L("Cover the ticked ones", "Angekreuzte abdecken")) { add() }.disabled(ticked.isEmpty) }
                 Button(L("Done", "Fertig")) { dismiss() }.keyboardShortcut(.defaultAction)
             }
@@ -263,7 +264,21 @@ private struct CoverSheet: View {
             guard all.indices.contains(i) else { return }
             edit(&all[i]); p.setCovers(cut.source, all)
         }
-        return HStack {
+        // In percent of the picture, so an area can be placed without the mouse; it stays inside the picture.
+        func percent(_ name: String, _ get: CGFloat, _ set: @escaping (inout CGRect, CGFloat) -> Void) -> AnyView {
+            let value = Binding<Double>(get: { Double(get) * 100 }, set: { v in change { (a: inout CoverArea) in
+                set(&a.rect, CGFloat(min(100, max(0, v)) / 100))
+                a.rect.origin.x = min(a.rect.origin.x, 1 - a.rect.width); a.rect.origin.y = min(a.rect.origin.y, 1 - a.rect.height)
+            } })
+            return AnyView(TextField(name, value: value, format: .number.precision(.fractionLength(0))).frame(width: 110))
+        }
+        let box = HStack {
+            percent(L("Left %", "Links %"), a.rect.minX) { $0.origin.x = $1 }
+            percent(L("Top %", "Oben %"), a.rect.minY) { $0.origin.y = $1 }
+            percent(L("Width %", "Breite %"), a.rect.width) { $0.size.width = max(0.01, $1) }
+            percent(L("Height %", "Höhe %"), a.rect.height) { $0.size.height = max(0.01, $1) }
+        }.font(.caption)
+        let head = HStack {
             Text(CoverMath.name(a.what) + " \(i + 1)")
             Spacer()
             if !still {
@@ -276,6 +291,7 @@ private struct CoverSheet: View {
             Button { var all = areas; if all.indices.contains(i) { all.remove(at: i); p.setCovers(cut.source, all) } } label: { Image(systemName: "trash") }
                 .buttonStyle(.borderless).accessibilityLabel(L("Remove area", "Bereich entfernen"))
         }
+        return VStack(alignment: .leading, spacing: 4) { head; box }
     }
 
     private func look() {

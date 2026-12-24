@@ -19,6 +19,8 @@ import AppKit
             to("prs-conflict:acme/shop#12:f00"), to("prs-merge:merged:acme/shop.example#3:f00"), to("prs-group"), to("daily-reminder")],
            ["deploycenter://sessions", "deploycenter://control?session=abc", "deploycenter://hub",
             "https://github.com/acme/shop/pull/12", "https://github.com/acme/shop.example/pull/3", "deploycenter://prs", "main"])
+    expect("click: a pairing request opens the iPhone settings",
+           SettingsNav.tab(from: URL(string: to("pair-abc"))!) == .iphone, true)
     // The session id out of every kind of control note; a note about no session marks none.
     let marked = ["control-asking-5f0c-11aa", "control-stuck-5f0c-11aa:no output for # min", "control-loop-5f0c-11aa:bash:npm test", "control-memory", "control-test"]
         .map { NotifyTarget.url(id: $0, info: [:]).flatMap { DeepLink.session($0) } ?? "-" }

@@ -31,9 +31,7 @@ struct AppUpdatesView: View {
                         Text("\(i.installed) → \(i.latest)").font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button(L("Copy command", "Befehl kopieren")) {
-                        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(i.command, forType: .string)
-                    }
+                    CopyButton(title: L("Copy command", "Befehl kopieren")) { i.command }
                 }
             }
             if let l = list {

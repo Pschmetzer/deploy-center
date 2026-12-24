@@ -301,7 +301,7 @@ struct RulesSettings: View {
                     projectMenu($r.projects)
                     Toggle(L("CI is green", "CI ist grün"), isOn: $r.ciGreen)
                     RuleListField(title: L("Changed files (globs, e.g. docs/**, *.md)", "Geänderte Dateien (Muster, z. B. docs/**, *.md)"), list: $r.paths)
-                    Toggle(L("Only these files changed", "Nur diese Dateien geändert"), isOn: $r.onlyPaths).disabled(r.paths.isEmpty)
+                    Toggle(L("Only these files changed", "Nur diese Dateien geändert"), isOn: $r.onlyPaths).disabled(r.paths.isEmpty && !r.onlyPaths)
                     RuleListField(title: L("PR labels (e.g. ship)", "PR-Labels (z. B. ship)"), list: $r.labels)
                     Picker(L("Waiting at least", "Wartet mindestens"), selection: $r.minAgeHours) {
                         Text(L("any time", "beliebig")).tag(Double?.none)

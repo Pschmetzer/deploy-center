@@ -13,7 +13,17 @@ struct VideoStartView: View {
     /// The files of a new cut being read.
     @StateObject private var adding = AddJob()
 
-    private var list: [String] { _ = removed; return VideoProject.listed(recent: recent, found: found, hidden: VideoProject.hidden) }
+    @State private var search = ""
+    @State private var pins = UserDefaults.standard.stringArray(forKey: "videoPinned") ?? []
+
+    private var list: [String] {
+        _ = removed
+        return VideoProject.matching(VideoProject.listed(recent: recent, found: found, hidden: VideoProject.hidden), search: search, pinned: pins)
+    }
+    private func pin(_ path: String) {
+        pins = pins.contains(path) ? pins.filter { $0 != path } : pins + [path]
+        UserDefaults.standard.set(pins, forKey: "videoPinned")
+    }
 
     private func show(_ path: String) { openWindow(id: "video", value: path); dismiss() }
 
@@ -32,8 +42,15 @@ struct VideoStartView: View {
                 Button(L("Open …", "Öffnen …")) { if let path = VideoProject.pick() { show(path) } }
                 folderMenu
             }
-            Text(L("Recent cuts", "Zuletzt bearbeitet")).font(.headline)
-            if list.isEmpty {
+            HStack {
+                Text(L("Recent cuts", "Zuletzt bearbeitet")).font(.headline)
+                Spacer()
+                TextField(L("Search", "Suchen"), text: $search).textFieldStyle(.roundedBorder).frame(width: 180)
+            }
+            if list.isEmpty && !search.isEmpty {
+                Text(L("Nothing found.", "Nichts gefunden.")).foregroundStyle(.secondary)
+                Spacer()
+            } else if list.isEmpty {
                 Text(L("None yet. Cuts that Claude makes with OpenMontage show up here once they were opened.", "Noch keine. Schnitte, die Claude mit OpenMontage macht, stehen hier, sobald sie einmal offen waren."))
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -42,6 +59,7 @@ struct VideoStartView: View {
                     Button { show(path) } label: { CutRow(path: path) }
                         .buttonStyle(.plain)
                         .contextMenu {
+                            Button(pins.contains(path) ? L("Unpin", "Lösen") : L("Pin", "Anpinnen")) { pin(path) }
                             Button(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) }
                             Button(L("Remove from the list", "Aus der Liste entfernen")) { VideoProject.forget(path); recent.removeAll { $0 == path }; removed += 1 }
                         }
@@ -54,7 +72,7 @@ struct VideoStartView: View {
         .onAppear { recent = VideoProject.recent() }
         .task(id: folders) {
             let folders = folders
-            found = await Task.detached { folders.flatMap { VideoProject.cuts(below: $0) } }.value
+            found = await Task.detached { VideoProject.newestFirst(folders.flatMap { VideoProject.cuts(below: $0) }) }.value
         }
     }
 

@@ -65,7 +65,7 @@ deploys report --json          # für Skripte; --csv ist eine Zeile je Projekt
 
 Der Bericht zählt Deploys und Fehler (mit Quote), die Build-Minuten (die gemessenen Sekunden der Builds, die liefen), die fünf langsamsten Builds und die Projekte, jeweils gegenüber der gleichen Spanne davor. Dazu kommt, was Auto-Deploy aus gespart hat: die Schätzung von `deploys ledger`, die GitHub und die Hosts fragt (`--no-savings` lässt sie weg).
 
-In der Mac-App ist derselbe Bericht **Darstellung → Bericht …** (⌥⌘R): eine Woche oder ein Monat, als CSV (eine Zeile je Projekt) oder PDF exportiert. Er liest das Journal dieses Macs und das Spar-Ledger, das die App schon hat; nichts wird verschickt.
+In der Mac-App ist derselbe Bericht **Darstellung → Bericht …** (⌃⌘B): eine Woche oder ein Monat, als CSV (eine Zeile je Projekt) oder PDF exportiert. Er liest das Journal dieses Macs und das Spar-Ledger, das die App schon hat; nichts wird verschickt.
 
 ## Berichte auf dem iPhone
 

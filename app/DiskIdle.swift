@@ -51,7 +51,7 @@ enum DiskIdleText {
 
     static func badge(_ rating: String) -> (title: String, color: Color, icon: String) {
         switch rating {
-        case "green": return (L("Safe", "Sicher"), .green, "checkmark.circle.fill")
+        case "green": return (L("Safe", "Sicher"), Color.good, "checkmark.circle.fill")
         case "red": return (L("Keep", "Behalten"), .red, "hand.raised.fill")
         default: return (L("Your call", "Deine Entscheidung"), .orange, "questionmark.circle.fill")
         }
@@ -157,7 +157,7 @@ struct DiskIdleSection: View {
                    "Projektordner unter den Aufräum-Ordnern, in denen sich \(model.idle?.days ?? 14) Tage nichts geändert hat, jeder mit einer Empfehlung: Grün kann sicher aufgeräumt werden, Gelb entscheidest du, Rot bleibt. Von selbst wird nichts gelöscht; der Plan legt Dateien nur auf deinen Klick in den Papierkorb."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let e = model.error { Text(Demo.text(e)).foregroundStyle(Color.dangerText).font(.callout).textSelection(.enabled) }
-            if let d = model.done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+            if let d = model.done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(Color.good) }
             if let i = model.idle {
                 if i.folders.isEmpty {
                     Text(L("No idle folders found.", "Keine ruhenden Ordner gefunden.")).font(.callout).foregroundStyle(.secondary)
@@ -193,7 +193,7 @@ struct DiskIdleSection: View {
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Label(b.title, systemImage: b.icon)
-                    .font(.caption.bold()).foregroundStyle(.white)
+                    .font(.caption.bold()).foregroundStyle(b.color == .orange ? Color.black : Color.white)
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(Capsule().fill(b.color))
                 Text(DiskMapText.short(f.path)).bold().lineLimit(1).truncationMode(.middle)

@@ -29,7 +29,7 @@ struct BacklogWidgetView: View {
         }
         .environment(\.words, Words(entry.snap))
         .containerBackground(.fill.tertiary, for: .widget)
-        .widgetURL(URL(string: "deploycenter://"))
+        .widgetURL(URL(string: "deploycenter://speed"))
     }
 }
 
@@ -52,7 +52,7 @@ struct BacklogContent: View {
             if family == .systemMedium, let t = a?.trend { TrendLine(values: t).frame(height: 28).accessibilityHidden(true) }
             Spacer(minLength: 0)
             if a?.claudeLimited == true {
-                Label(w("Claude at its limit", "Claude am Limit"), systemImage: "hourglass").font(.caption2.weight(.semibold)).warnText().lineLimit(1)
+                Label(limited(a?.claudeResetsAt), systemImage: "hourglass").font(.caption2.weight(.semibold)).warnText().lineLimit(1).minimumScaleFactor(0.7)
             } else if let on = a?.speedOn {
                 Label(on ? w("Speed mode on", "Speed-Modus an") : w("Speed mode off", "Speed-Modus aus"),
                       systemImage: on ? "bolt.fill" : "bolt.slash").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
@@ -60,6 +60,13 @@ struct BacklogContent: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .combine)
+    }
+    /// "Claude at its limit until 18:00", with the day when that is not today.
+    private func limited(_ until: Date?) -> String {
+        guard let d = until, d > date else { return w("Claude at its limit", "Claude am Limit") }
+        let style = Date.FormatStyle(date: Calendar.current.isDate(d, inSameDayAs: date) ? .omitted : .abbreviated, time: .shortened)
+        let t = d.formatted(style.locale(w.locale))
+        return w("Claude at its limit until \(t)", "Claude am Limit bis \(t)")
     }
     private func line(_ a: DeploySnapshot.Autopilot?) -> String {
         guard let a else { return w("Open Deploy Center to read the pull requests.", "Öffne Deploy Center, um die Pull Requests zu lesen.") }
@@ -100,7 +107,7 @@ struct SpeedControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         let w = galleryWords
         return StaticControlConfiguration(kind: DeploySnapshot.speedControlKind, provider: Value()) { on in
-            ControlWidgetButton(action: OpenURLIntent(URL(string: "deploycenter://")!)) {
+            ControlWidgetButton(action: OpenURLIntent(URL(string: "deploycenter://speed")!)) {
                 Label(on == true ? w("Speed mode on", "Speed-Modus an") : on == false ? w("Speed mode off", "Speed-Modus aus") : w("Speed mode", "Speed-Modus"),
                       systemImage: on == true ? "bolt.fill" : "bolt.slash")
             }

@@ -161,7 +161,7 @@ enum ControlRoomText {
         // Only sessions that run count; open cloud PRs are young pull requests and pushed branches, named in the detail.
         let running = s.running ?? 0
         let prs = s.cloudOpen ?? 0
-        var detail = waiting > 0 ? L("\(waiting) waiting on you", "\(waiting) warten auf dich") : L("none waiting on you", "keine wartet auf dich")
+        var detail = waiting > 0 ? L("\(waiting) waiting on you", waiting == 1 ? "1 wartet auf dich" : "\(waiting) warten auf dich") : L("none waiting on you", "keine wartet auf dich")
         if prs > 0 { detail += " · " + (prs == 1 ? L("1 cloud PR open", "1 Cloud-PR offen") : L("\(prs) cloud PRs open", "\(prs) Cloud-PRs offen")) }
         return Tile(value: s.running == nil ? "–" : running == 1 ? L("1 session running", "1 Sitzung läuft") : L("\(running) sessions running", "\(running) Sitzungen laufen"),
                     detail: detail, alert: waiting > 0 ? .detail : nil)
@@ -193,7 +193,7 @@ enum ControlRoomText {
         let live = deploys?.live ?? 0, failed = deploys?.failed ?? 0
         // The tab below may show one host only; this counts them all.
         let today = failed > 0 ? L("\(failed) failed today", "\(failed) heute fehlgeschlagen") : L("\(live) live today", "\(live) heute live")
-        return Tile(value: L("\(changed) waiting", "\(changed) warten"), detail: L("on all hosts", "auf allen Hostern") + " · " + today, alert: failed > 0 ? .detail : nil)
+        return Tile(value: L("\(changed) waiting", changed == 1 ? "1 wartet" : "\(changed) warten"), detail: L("on all hosts", "auf allen Hostern") + " · " + today, alert: failed > 0 ? .detail : nil)
     }
 
     static func symbol(_ k: DeploySnapshot.Today.Item.Kind) -> String {

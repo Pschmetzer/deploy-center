@@ -283,7 +283,11 @@ enum SpeedText {
         do {
             let out = try await Tool.run(["speed"] + args, timeout: 60)
             message = String(decoding: out, as: UTF8.self).split(separator: "\n").first.map(String.init)
-        } catch { message = (error as? ToolError)?.message ?? error.localizedDescription }
+        } catch {
+            message = (error as? ToolError)?.message ?? error.localizedDescription
+            // Nothing is starting then: no spinner for 90 s with the button hidden.
+            if args == ["kick"] || args == ["on"] { startingSince = nil }
+        }
         await refresh()
         // The job needs a moment to take the lock after a start; read the status once more so the header follows.
         if args == ["kick"] || args == ["on"] { try? await Task.sleep(for: .seconds(4)); await refresh() }
@@ -323,7 +327,7 @@ struct SpeedBadge: View {
             openWindow(id: "speed")
         } label: {
             HStack(spacing: 4) {
-                Image(systemName: active ? "bolt.fill" : "bolt").accessibilityHidden(true)
+                Image(systemName: stalled ? "exclamationmark.triangle.fill" : active ? "bolt.fill" : "bolt").accessibilityHidden(true)
                 if s?.focus?.active == true { Image(systemName: "moon.zzz.fill").accessibilityHidden(true) }
                 Text(L("Speed", "Speed")).font(.caption.weight(.semibold))
                 if active, let s { Text(SpeedText.badge(s)).font(.caption.monospacedDigit()) }
@@ -331,7 +335,8 @@ struct SpeedBadge: View {
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, 6).padding(.vertical, 2)
-            .foregroundStyle(stalled ? Color.black : active ? Color.white : Color.secondary)
+            // Dark on orange and yellow: white on system orange has about 2:1.
+            .foregroundStyle(stalled || active ? Color.black : Color.secondary)
             .background(Capsule().fill(stalled ? Color.yellow : active ? Color.orange : Color.clear))
             .overlay(Capsule().stroke(active ? Color.clear : Color.secondary.opacity(0.4)))
         }

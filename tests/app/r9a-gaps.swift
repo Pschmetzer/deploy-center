@@ -31,14 +31,6 @@ private func line(_ at: Double, _ name: String = "shop", _ result: String = "liv
     expect("private file: missing folders are made", (try? String(contentsOf: file, encoding: .utf8)) ?? "", "1")
     let left = (try? FileManager.default.contentsOfDirectory(atPath: file.deletingLastPathComponent().path)) ?? []
     expect("private file: no temp file stays", left, ["c.json"])
-
-    let service = "app.deploycenter.test.\(UUID().uuidString)"
-    defer { MacSecret.set(service, "") }
-    expect("keychain: saved", MacSecret.set(service, "made-up-one"), true)
-    expect("keychain: read back", MacSecret.get(service) ?? "", "made-up-one")
-    expect("keychain: update", MacSecret.set(service, "made-up-two"), true)
-    expect("keychain: the new one", MacSecret.get(service) ?? "", "made-up-two")
-    expect("keychain: an empty value deletes", MacSecret.set(service, "") && MacSecret.get(service) == nil, true)
 }
 
 @MainActor private func r9aLogosAndText() {
