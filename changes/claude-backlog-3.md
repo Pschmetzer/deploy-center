@@ -1,0 +1,1 @@
+- `agents health` shows "waiting for merge (PR)" for an agent whose install PR is still open; `answers` no longer builds a list per message (faster on long sessions); `notify check` and `approvals --notify` respect `DEPLOYS_CONTROL_QUIET` (nothing sent, nothing marked as told).
