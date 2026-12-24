@@ -786,14 +786,14 @@ vercel_cli_list() {
     | table
 }
 
-# vercel deploy <project> [--preview] [--sha <commit>] [--wait [--timeout <seconds>]]
+# vercel deploy <project> [--preview] [--sha <commit>] [--wait [--timeout <time, like 90s or 30m>]]
 vercel_cli_deploy() {
   local target="$1" pv="" sha="" wait_="" tmo="" out did; shift
   while [ $# -gt 0 ]; do
     case "$1" in
       --preview) pv=1;; --wait) wait_=1;;
       --sha) [[ "${2:-}" =~ ^[0-9a-fA-F]{4,40}$ ]] || die "--sha needs a commit hash (4 to 40 hex characters)"; sha="$2"; shift;;
-      --timeout) case "${2:-}" in ''|*[!0-9]*) die "Usage: deploys vercel deploy <project> --wait --timeout <seconds>";; esac; tmo="$2"; shift;;
+      --timeout) tmo="$(duration_s "${2:-}")" || die "Usage: deploys vercel deploy <project> --wait --timeout <time, like 90s or 30m>"; shift;;
       *) die "Unknown option $1. Usage: deploys vercel deploy <project> [--preview] [--sha <commit>] [--wait [--timeout <seconds>]]";;
     esac; shift
   done

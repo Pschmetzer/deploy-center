@@ -433,7 +433,8 @@ rollback_args() {
 cancel_pick() {
   local name="$1" plat="$2" pid="$3" lt lid lph; shift 3
   [ -z "$(printf '%s\n' "$@" | grep -v '^-' | head -n 1 || true)" ] || return 0
-  lt="$("$SELF" "$plat" latest "$pid" 2>/dev/null | head -n 1)" || lt=""; [ -n "$lt" ] || return 0
+  # watch_line: some hosts answer in tabs, others in JSON (which may be several lines).
+  lt="$(watch_line "$("$SELF" "$plat" latest "$pid" 2>/dev/null)")" || lt=""; [ -n "$lt" ] || return 0
   lid="${lt%%$'\t'*}"; lph="${lt#*$'\t'}"; lph="${lph%%$'\t'*}"
   case "$lph" in
     queued|building) RB_ARGS=("$lid" ${RB_ARGS[@]+"${RB_ARGS[@]}"}) ;;

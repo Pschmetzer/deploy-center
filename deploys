@@ -257,7 +257,7 @@
 #   window           0 open, 1 closed, 2 window.json could not be read
 #   deploy-changed   with --strict also 2 when something was skipped (red or pending CI)
 #   autofix --only   2 not failed, 3 handed over already or busy, 4 a cap, 5 no routine (cloud engine only), 6 locked
-#   deploy           with --wait or a group, 3 started but its deploy id is unknown (not followed)
+#   deploy           with --wait or a group, 3 started but its deploy id is unknown (not followed), 4 --timeout passed first
 #   env-check        1 a name is missing, 3 none is but not every file could be searched
 #
 # Config lives in ${DEPLOYS_CONFIG:-~/.config/deploys}:
@@ -1423,7 +1423,8 @@ window_json() {  # window_json [<project>]: with a project, the rules that name 
     die "$WINDOW: the time zone \"$tz\" is not known on this machine (like Europe/Berlin); fix \"tz\" or the window would be read in UTC"
   fi
   n="$(now_parts "$tz")"
-  jq -c --arg proj "${1:-}" --arg day "${n%% *}" --arg time "$(echo "$n" | cut -d' ' -f2)" --arg date "${n##* }" "$WINDOW_RULE" "$WINDOW" 2>/dev/null \
+  local proj="${1:-}"; ! is_provider "${proj%%:*}" || proj="${proj#*:}"   # vercel:shop is the project shop
+  jq -c --arg proj "$proj" --arg day "${n%% *}" --arg time "$(echo "$n" | cut -d' ' -f2)" --arg date "${n##* }" "$WINDOW_RULE" "$WINDOW" 2>/dev/null \
     || die "$WINDOW could not be read (see docs/SAFE-DEPLOY.md for the format)"
 }
 
@@ -3482,6 +3483,8 @@ case "${1:-} ${2:-}" in
           rest=""; [ "$i" -ge "$count" ] || rest="; the rest of the group was not started"
           # 3 is watch's "the platform could not be asked": the deploy itself may be fine.
           if [ "$wrc" = 3 ]; then echo "${ERED}Error:${EPLAIN} could not follow $p to the end$rest" >&2; exit 3; fi
+          # 4 is --timeout: it may still go live, which is no failure.
+          if [ "$wrc" = 4 ]; then echo "${ERED}Error:${EPLAIN} $p is not live yet (--timeout)$rest" >&2; exit 4; fi
           die "$p did not go live$rest"
         fi
       fi
@@ -4562,7 +4565,7 @@ case "${1:-} ${2:-}" in
         sleep "$step"; ww=$((ww + step))
       done
     fi
-    freeze_check
+    freeze_check; window_all="$frozen"
     # The budget brake (budget.json): over it, this run needs --force "why" as a closed window does.
     if [ -f "$CONFIG_DIR/budget.json" ]; then load_savings; budget_check "$(echo "$list" | jq -c 'map(. + {action:"would-deploy"})')"; fi
     res="$(mktemp)"; ok=0; bad=0; skip=0
@@ -4582,9 +4585,16 @@ case "${1:-} ${2:-}" in
       esac
     }
     start() {  # start <platform> <name> <sha or empty> <reason> [<id>]
-      local st sha="$3" why="$4" note shut
+      local st sha="$3" why="$4" note shut w
+      frozen="$window_all"   # --force: the reason of this project only, not of one started before it
       # The shared deploy window of this project (deploy-center.json): closed means skipped, unless --force.
-      shut="$(team_window_denied "$2")"; [ -n "$shut" ] || shut="$(lock_denied "$2")"
+      shut="$(team_window_denied "$2")"
+      # A window rule that names projects (window.json); a closed window for all is already in $window_all.
+      if [ -z "$shut" ] && [ -z "$window_all" ]; then
+        w="$(window_json "$2")" || exit 1
+        [ "$(jq -r .denied <<<"$w")" != true ] || shut="the deploy window says \"$(jq -r .reason <<<"$w")\" for it"
+      fi
+      [ -n "$shut" ] || shut="$(lock_denied "$2")"
       if [ -n "$shut" ]; then
         if [ "$forced" != 1 ]; then skip=$((skip+1)); say "$1" "$2" skipped "$shut (--force \"why\" to deploy anyway)"; return 0; fi
         frozen="${frozen:+$frozen; }$2: $shut"
