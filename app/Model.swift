@@ -19,6 +19,8 @@ struct Doctor: Decodable {
     /// perl masks secrets before `ai`/`autofix` send a log; curl does every API call. Nil: an older
     /// script that does not say (not "missing").
     let perl: Bool?; let curl: Bool?
+    /// Without npm the Vercel CLI cannot be installed. Nil: an older script that does not say.
+    let npm: Bool?
     /// A field the script does not send (older or newer script) counts as "no", instead of the
     /// whole answer failing and the app showing nothing.
     /// Scheduled jobs whose PATH no longer finds a tool ("autofix:gh"); newer scripts only.
@@ -52,10 +54,11 @@ struct Doctor: Decodable {
         githubLoggedIn = (try? c.decodeIfPresent(Bool.self, forKey: .githubLoggedIn)) ?? nil
         perl = (try? c.decodeIfPresent(Bool.self, forKey: .perl)) ?? nil
         curl = (try? c.decodeIfPresent(Bool.self, forKey: .curl)) ?? nil
+        npm = (try? c.decodeIfPresent(Bool.self, forKey: .npm)) ?? nil
     }
     /// Tools the script needs that this Mac lacks (only what the script reported as missing).
     var missingTools: [String] { [perl == false ? "perl" : nil, curl == false ? "curl" : nil].compactMap { $0 } }
-    private enum CodingKeys: String, CodingKey { case jq, vercelCli, vercelApi, vercelLoggedIn, githubCli, githubLoggedIn, gitlabCli, gitlabLoggedIn, renderKey, readonly, perl, curl, jobsMissing, providers }
+    private enum CodingKeys: String, CodingKey { case jq, vercelCli, vercelApi, vercelLoggedIn, githubCli, githubLoggedIn, gitlabCli, gitlabLoggedIn, renderKey, readonly, perl, curl, npm, jobsMissing, providers }
 }
 
 /// How many rows of the last answer per label were dropped by `decodeLossy` (read once by the Store, shown as a notice).

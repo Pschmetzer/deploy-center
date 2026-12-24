@@ -52,7 +52,7 @@ func suite_ui_setup() {
     expect("vercel setup: brew.sh only without Homebrew", bare.link == nil && VercelSteps(cli: false, npm: false, brew: false).link != nil, true)
     expect("vercel setup: npm is there", VercelSteps(cli: false, npm: true, brew: false).commands, ["npm i -g vercel", "vercel login"])
     expect("vercel setup: the CLI is there", VercelSteps(cli: true, npm: false, brew: false).commands, ["vercel login"])
-    expect("tool on the path", "\(Tool.has("sh", path: "/nowhere:/bin")) \(Tool.has("sh", path: "/nowhere"))", "true false")
+    expect("doctor: npm read, unknown with an older script", "\(doctor(#"{"npm":false}"#)?.npm == false) \(doctor(#"{"jq":true}"#)?.npm == nil)", "true true")
 
     // First start also without anything to turn off, once nothing is connected.
     expect("first start: nothing connected", "\(FirstStart.due(done: false, autoOn: 0, nothingConnected: true)) \(FirstStart.due(done: true, autoOn: 0, nothingConnected: true))", "true false")

@@ -1597,7 +1597,7 @@ struct ContentView: View {
                   text: L("Your Vercel CLI is too old (it has no `vercel api`).", "Deine Vercel-CLI ist zu alt (ihr fehlt `vercel api`)."),
                   commands: ["npm i -g vercel@latest"]) { await store.recheckSetup { $0.vercelApi } }
         } else if !showsAll, platform == .vercel, let d = store.doctor, !d.vercelLoggedIn || forceSetup == .vercel {
-            let steps = VercelSteps(cli: d.vercelCli, npm: d.vercelCli || Tool.has("npm"), brew: TerminalRun.hasBrew)
+            let steps = VercelSteps(cli: d.vercelCli, npm: d.npm != false, brew: TerminalRun.hasBrew)
             Setup(title: L("Connect Vercel", "Vercel verbinden"), text: steps.text, commands: steps.commands, link: steps.link,
                   back: forceSetup == .vercel ? { forceSetup = nil } : nil) {
                 forceSetup = nil

@@ -34,5 +34,6 @@ func suite_risky_times() {
     expect("clock: English on a 12 hour Mac", shown(false, Locale(identifier: "en_US")).hasSuffix("PM"), true)
     expect("clock: German on a 12 hour Mac", shown(true, Locale(components: de12)).hasSuffix("PM"), true)
     let week = ClaudeLimitText.when(fri.timeIntervalSince1970, locale: Locale(identifier: "en_US"))
-    expect("clock: the Claude reset follows the clock", week.hasSuffix("PM"), true)
+    // AM or PM: the time is shown in the zone of the Mac that runs this.
+    expect("clock: the Claude reset follows the clock", week.hasSuffix("AM") || week.hasSuffix("PM"), true)
 }

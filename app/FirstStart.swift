@@ -136,7 +136,7 @@ struct FirstStartView: View {
                "Die App zu öffnen ändert nichts bei Vercel, Render oder GitHub. Es ändert sich erst etwas, wenn du einen Knopf drückst und bestätigst."))
         Text(autoOn.count == 1 ? L("1 project still builds on every push.", "1 Projekt baut noch bei jedem Push.")
                                 : L("\(autoOn.count) projects still build on every push.", "\(autoOn.count) Projekte bauen noch bei jedem Push."))
-        let bad = Health.checks(store.doctor, budget: store.githubBudget, on: Set(store.enabledProviders.map(\.id)), npm: Tool.has("npm")).filter { !$0.ok }
+        let bad = Health.checks(store.doctor, budget: store.githubBudget, on: Set(store.enabledProviders.map(\.id))).filter { !$0.ok }
         if bad.isEmpty {
             Label(L("Everything needed is connected.", "Alles Nötige ist verbunden."), systemImage: "checkmark.circle.fill").foregroundStyle(Color.good)
         } else {

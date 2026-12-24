@@ -15,7 +15,7 @@ struct HealthCheck: Identifiable, Equatable {
 
 enum Health {
     /// The checklist, from what is known. `on` are the platforms switched on (`providers`).
-    nonisolated static func checks(_ d: Doctor?, budget: Store.Budget?, on: Set<String>, now: Date = Date(), seen: [String: Double] = [:], npm: Bool = true) -> [HealthCheck] {
+    nonisolated static func checks(_ d: Doctor?, budget: Store.Budget?, on: Set<String>, now: Date = Date(), seen: [String: Double] = [:]) -> [HealthCheck] {
         guard let d else {
             return [HealthCheck(id: "script", group: "deploys", ok: false,
                                 text: L("The deploys script did not answer.", "Das deploys-Skript hat nicht geantwortet."),
@@ -55,7 +55,7 @@ enum Health {
         }
         if on.contains("vercel") {
             add("vercelcli", "Vercel", d.vercelCli, L("The Vercel CLI is installed.", "Die Vercel-CLI ist installiert."),
-                L("The Vercel CLI is missing.", "Die Vercel-CLI fehlt."), npm ? "npm i -g vercel" : "brew install node && npm i -g vercel")
+                L("The Vercel CLI is missing.", "Die Vercel-CLI fehlt."), d.npm == false ? "brew install node && npm i -g vercel" : "npm i -g vercel")
             add("vercellogin", "Vercel", d.vercelLoggedIn, L("Logged in to Vercel.", "Bei Vercel angemeldet."),
                 L("Not logged in to Vercel: no projects show.", "Nicht bei Vercel angemeldet: keine Projekte erscheinen."), "vercel login")
             if d.vercelCli && d.vercelLoggedIn {
@@ -107,7 +107,7 @@ struct HealthCard: View {
 
     var body: some View {
         let _ = ageTick
-        let checks = Health.checks(store.doctor, budget: store.githubBudget, on: Set(store.enabledProviders.map(\.id)), seen: TokenAge.load(), npm: Tool.has("npm"))
+        let checks = Health.checks(store.doctor, budget: store.githubBudget, on: Set(store.enabledProviders.map(\.id)), seen: TokenAge.load())
         Section(L("Health", "Zustand")) {
             ForEach(checks) { c in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
