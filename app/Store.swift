@@ -1228,8 +1228,10 @@ final class Store: ObservableObject {
             self.offlineSince = nil
             self.askDoctorSoon()
             if !RefreshPause.active { await self.autoRefresh() }
+            await self.recheckUnreached()
         }
     }
+    var unreachedSites: [String: (Item, String)] = [:]
 
     /// After a load failed for its login: the doctor again, so the setup view appears. One at a
     /// time and at most every 5 minutes, since both platforms can fail at once.
