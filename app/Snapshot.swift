@@ -96,8 +96,8 @@ extension Store {
     func makeSnapshot() -> DeploySnapshot {
         let w = waiting
         let all = allItems
-        // Each row without its message: only the ten shown get one (scrubbing it walks every item).
-        var found: [(row: DeploySnapshot.Project, message: String?)] = []
+        // No commit text: no widget shows it, so it is not written to the shared container (`message` stays nil).
+        var rows: [DeploySnapshot.Project] = []
         let owners = Demo.on ? [:] : Owners.map(try? Data(contentsOf: QuitApps.configDir.appendingPathComponent("owners.json")))
         for i in all where i.deployable && !isHidden(i) {
             let status: DeploySnapshot.Project.Status
@@ -113,29 +113,21 @@ extension Store {
                 row.autofix = autofixOnIt(i)
                 row.owner = Owners.owner(platform: i.platform.rawValue, name: i.name, in: owners)
             }
-            found.append((row, i.headMsg))
+            rows.append(row)
         }
         let order: [DeploySnapshot.Project.Status: Int] = [.building: 0, .failed: 1, .waiting: 2]
-        found.sort { x, y in
-            let a = x.row, b = y.row
+        rows.sort { a, b in
             let oa: Int = order[a.status] ?? 3, ob: Int = order[b.status] ?? 3
             if oa != ob { return oa < ob }
             if a.prs != b.prs { return a.prs > b.prs }
             if a.commits != b.commits { return a.commits > b.commits }
             return a.name < b.name
         }
-        let rows = found.map { $0.row }
         let byPlatform = DeploySnapshot.platformCounts(rows) { name in
             let p = waiting(for: Platform.allCases.filter { $0.rawValue == name })
             return (p.projects, p.commits, p.prs)
         }
-        // Neutral notifications: no commit text on the widget either (a screen share shows it).
-        let neutral = UserDefaults.standard.bool(forKey: PrefKeys.neutralNotifications)
-        let shown: [DeploySnapshot.Project] = Self.tenShown(found) { $0.row.status == .failed }.map { f in
-            let r = f.row
-            return DeploySnapshot.Project(name: r.name, platform: r.platform, status: r.status, commits: r.commits, prs: r.prs, since: r.since,
-                                          message: neutral ? nil : f.message.map { Demo.scrub($0, items: all) }, autofix: r.autofix, owner: r.owner)
-        }
+        let shown = Self.tenShown(rows) { $0.status == .failed }
         var snap = DeploySnapshot(at: Date(), demo: Demo.on, waitingProjects: w.projects, waitingCommits: w.commits,
                               waitingPRs: w.prs, building: rows.filter { $0.status == .building }.count,
                               failed: rows.filter { $0.status == .failed }.count, byPlatform: byPlatform, saving: snapshotSaving,
