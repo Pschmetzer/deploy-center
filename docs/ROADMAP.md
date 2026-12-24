@@ -627,86 +627,86 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Journal.swift: Die ID besteht aus Zeit (Sekundenauflösung nach ISO8601), Plattform, Name, Ergebnis, Deploy-ID und SHA.
 - WeekGoals.swift gegen Kommentar „„last one“ bei N−1“: Der Code gibt `.last` ab `count >= goal`, also bei N, nicht bei N−1. Entweder Kommentar oder Logik angleichen (der …
 - WeekGoals.swift und Journal.swift: „Seit 90 Tagen kein Deploy“ liest nur das auf 500 Einträge gekappte Journal.
-- Journal.swift / JournalStats: „90 Tage“, Monatsbericht und Trends rechnen auf höchstens 500 Einträgen.
-- ErrorHelp.swift: Standardsprache aus `Locale.preferredLanguages` statt aus `isGerman` (App-Sprache).
-- ClaudeConnect.swift `merge`: Ersetzt den ganzen Eintrag `mcpServers["deploy-center"]`.
-- ClaudeConnect.swift: `allowDeploy = true` wird sofort gesetzt, auch wenn `applyAllowDeploy` scheitert (kaputte Konfig, CLI fehlt).
-- ClaudeConnect.swift: `ClaudeNudge.refresh` läuft nur einmal pro Programmlauf.
-- ClaudeAI.swift: Der Antwort-Cache (30 Min) kennt Modell und Schlüssel nicht.
-- LogSearch.swift: `try?` je Projekt: Schlägt das Laden eines Logs fehl, fehlt das Projekt still in Gruppen und Suche.
-- Journal.swift: `rewrite` und `setNoteLocked` schreiben mit `.atomic` (Standardrechte 0644) und setzen 0600 erst danach.
-- HealthCard.swift: Schlägt der Doctor-Aufruf fehl (`try?`), passiert nichts: Knopf wird wieder aktiv, kein Fehlertext.
-- CertificateProbe.swift: Bei einer Weiterleitung (apex
-- Speech.swift: Mit VoiceOver wird nur eine Ansage gepostet, ohne Priorität oder Wiederholung.
-- Savings.swift: `LedgerView.task` lädt die Bilanz beim Öffnen neu, wenn sie älter als 12 h ist, ohne Fortschrittsanzeige außer dem `loadingLedger`-Footer.
-- ClaudeConnect.swift `find`: Der Fallback `zsh -lc "command -v …"` läuft bei jedem `refresh` neu (node und claude je bis 3 s).
-- Journal.swift (`Pasteboard.copy(Journal.csv(...))`) und L432: Der CSV-Export wird im Demo-Modus nicht maskiert.
-- JournalStats.swift: `markdown` und `postmortem` maskieren nur den Projektnamen, nicht `e.detail`.
-- LogSearch.swift: Die Log-Suche zeigt Rohzeilen ohne `LogTools.maskSecrets`.
-- ClaudeAI.swift: `MarkdownText` macht Links aus Modellantworten anklickbar (`AttributedString(markdown:)`), ohne `SafeLink.ok`.
-- ClaudeAnswerSheet (ClaudeAI.swift): Kein Hinweis „KI-Antwort, bitte prüfen“.
-- ClaudeConnect.swift: Der Schalter „Claude deployen lassen“ gibt Claude Produktionsrechte, ist aber nicht hinter `OwnerCheck.confirm` (Guard.swift nutzt es für kleinere …
-- ClaudeConnect.swift `write`: Backups übernehmen die Rechte des Originals (oft 0644).
-- ClaudeConnect.swift: Die Temp-Datei `.<name>.<uuid>.tmp` enthält die ganze Claude-Konfiguration samt fremder Tokens.
-- LogTools.swift: Es fehlen Muster für gängige Schlüsselformate: Shopify `shpat_`/`shpss_`, Hugging Face `hf_`, Groq `gsk_`, Replicate `r8_`, Telegram-Bot …
-- LogTools.swift `clean`: Entfernt nur CSI-Sequenzen.
-- Guard.swift, Autofix.swift, Team.swift: Die Skriptausgabe wird nur durch `Demo.scrub`, nicht durch `LogTools.maskSecrets` gezogen und im Fenster angezeigt.
-- Autofix.swift: Im Demo-Modus wird der PR-Knopf versteckt, der „Sitzung“-Link (claude.ai/code/…) bleibt.
-- PhoneLinkMac.swift: Die Zwischenablage mit den Schlüsseln wird nur beim normalen Schließen des Sheets geleert.
-- PhoneLinkMac.swift `MacSecret`: Keine `kSecAttrAccessible`-Klasse.
-- PhoneLinkMac.swift und 178-182: Ein Fehler beim Schreiben ins Schlüsselbund (Status ≠ 0) wird nur geloggt; die Oberfläche zeigt „gespeichert“ an, wenn ein altes Token …
+- [x] (schon gelöst: Verlauf und Zahlen lesen die Monatsarchive mit) Journal.swift / JournalStats: „90 Tage“, Monatsbericht und Trends rechnen auf höchstens 500 Einträgen.
+- [x] (schon gelöst: Standard ist isGerman) ErrorHelp.swift: Standardsprache aus `Locale.preferredLanguages` statt aus `isGerman` (App-Sprache).
+- [x] (schon gelöst: keepingExtras behält eigene env und args) ClaudeConnect.swift `merge`: Ersetzt den ganzen Eintrag `mcpServers["deploy-center"]`.
+- [x] (schon gelöst: der Schalter folgt danach der geschriebenen Konfiguration) ClaudeConnect.swift: `allowDeploy = true` wird sofort gesetzt, auch wenn `applyAllowDeploy` scheitert (kaputte Konfig, CLI fehlt).
+- [x] (schon gelöst: ClaudeLink.refresh speichert den Hinweis-Stand neu) ClaudeConnect.swift: `ClaudeNudge.refresh` läuft nur einmal pro Programmlauf.
+- [x] ClaudeAI.swift: Der Antwort-Cache (30 Min) kennt Modell und Schlüssel nicht.
+- [x] (schon gelöst: die Fußzeile zählt unlesbare Logs) LogSearch.swift: `try?` je Projekt: Schlägt das Laden eines Logs fehl, fehlt das Projekt still in Gruppen und Suche.
+- [x] (schon gelöst: PrivateFile.write legt mit 0600 an) Journal.swift: `rewrite` und `setNoteLocked` schreiben mit `.atomic` (Standardrechte 0644) und setzen 0600 erst danach.
+- [x] (schon gelöst: der Fehler steht als ErrorText darunter) HealthCard.swift: Schlägt der Doctor-Aufruf fehl (`try?`), passiert nichts: Knopf wird wieder aktiv, kein Fehlertext.
+- [x] (schon gelöst: frühestes Ende über die ganze Weiterleitung) CertificateProbe.swift: Bei einer Weiterleitung (apex
+- [x] (schon gelöst: Ansage mit Priorität) Speech.swift: Mit VoiceOver wird nur eine Ansage gepostet, ohne Priorität oder Wiederholung.
+- [x] (schon gelöst: EstimateFooter zeigt das Laden) Savings.swift: `LedgerView.task` lädt die Bilanz beim Öffnen neu, wenn sie älter als 12 h ist, ohne Fortschrittsanzeige außer dem `loadingLedger`-Footer.
+- [x] (schon gelöst: Fund der Login-Shell wird gemerkt) ClaudeConnect.swift `find`: Der Fallback `zsh -lc "command -v …"` läuft bei jedem `refresh` neu (node und claude je bis 3 s).
+- [x] (schon gelöst: csv maskiert über mask und scrub) Journal.swift (`Pasteboard.copy(Journal.csv(...))`) und L432: Der CSV-Export wird im Demo-Modus nicht maskiert.
+- [x] (schon gelöst: detail wird maskiert und gescrubbt) JournalStats.swift: `markdown` und `postmortem` maskieren nur den Projektnamen, nicht `e.detail`.
+- [x] (schon gelöst: Anzeige läuft durch maskSecrets) LogSearch.swift: Die Log-Suche zeigt Rohzeilen ohne `LogTools.maskSecrets`.
+- [x] (schon gelöst: nur http(s), SafeLink, Domain dahinter) ClaudeAI.swift: `MarkdownText` macht Links aus Modellantworten anklickbar (`AttributedString(markdown:)`), ohne `SafeLink.ok`.
+- [x] (schon gelöst: Hinweis steht unter der Antwort) ClaudeAnswerSheet (ClaudeAI.swift): Kein Hinweis „KI-Antwort, bitte prüfen“.
+- [x] (schon gelöst: OwnerCheck.confirm vor dem Erlauben) ClaudeConnect.swift: Der Schalter „Claude deployen lassen“ gibt Claude Produktionsrechte, ist aber nicht hinter `OwnerCheck.confirm` (Guard.swift nutzt es für kleinere …
+- [x] (schon gelöst: Backup wird mit 0600 angelegt) ClaudeConnect.swift `write`: Backups übernehmen die Rechte des Originals (oft 0644).
+- [x] (schon gelöst: von Anfang an 0600, Reste werden entfernt) ClaudeConnect.swift: Die Temp-Datei `.<name>.<uuid>.tmp` enthält die ganze Claude-Konfiguration samt fremder Tokens.
+- [x] (schon gelöst: die Muster stehen in LogTools.secrets) LogTools.swift: Es fehlen Muster für gängige Schlüsselformate: Shopify `shpat_`/`shpss_`, Hugging Face `hf_`, Groq `gsk_`, Replicate `r8_`, Telegram-Bot …
+- [x] (schon gelöst: clean entfernt auch OSC) LogTools.swift `clean`: Entfernt nur CSI-Sequenzen.
+- [x] (Ausgaben waren schon maskiert; Fehlertexte jetzt auch) Guard.swift, Autofix.swift, Team.swift: Die Skriptausgabe wird nur durch `Demo.scrub`, nicht durch `LogTools.maskSecrets` gezogen und im Fenster angezeigt.
+- [x] (schon gelöst: der Sitzung-Link ist im Demo-Modus versteckt) Autofix.swift: Im Demo-Modus wird der PR-Knopf versteckt, der „Sitzung“-Link (claude.ai/code/…) bleibt.
+- [x] (schon gelöst: auch bei onDisappear und Beenden) PhoneLinkMac.swift: Die Zwischenablage mit den Schlüsseln wird nur beim normalen Schließen des Sheets geleert.
+- [x] (nicht umgesetzt: der Anmelde-Schlüsselbund ignoriert kSecAttrAccessible, es gilt nur im Data-Protection-Schlüsselbund) PhoneLinkMac.swift `MacSecret`: Keine `kSecAttrAccessible`-Klasse.
+- [x] (schon gelöst: keychainFailed zeigt den Fehler) PhoneLinkMac.swift und 178-182: Ein Fehler beim Schreiben ins Schlüsselbund (Status ≠ 0) wird nur geloggt; die Oberfläche zeigt „gespeichert“ an, wenn ein altes Token …
 - Logos.swift: `resolvesPublic` prüft die DNS-Antwort, die Anfrage löst den Namen danach erneut auf (DNS-Rebinding, TOCTOU).
-- CertificateProbe.swift: Anders als `LogoCache` gibt es keinen SSRF-Schutz. Eine Weiterleitung auf eine private Adresse oder `localhost` wird ohne Prüfung angesprochen …
-- Autofix.swift: `token`/`routineId` bleiben bei Fehlern im `@State` (Klartext im Speicher) und werden bei Abbruch der Ansicht nicht geleert; in `onDisappear` leeren.
-- ClaudeAI.swift: Gecachte Antworten mit Log-Inhalten bleiben 30 Min im Speicher, auch nach „Schlüssel löschen“ oder Demo-Modus-Einschalten (`get` räumt nur bei Demo auf).
-- SiteLog.swift: Jeder Check schreibt das gesamte Dictionary aller Projekte als JSON in `UserDefaults`.
-- Journal.swift: `names` baut bei jeder Zeile im Demo-Modus eine Menge aus allen Einträgen neu (O(n²)).
-- LogSearch.swift: Die Logs der fehlgeschlagenen Projekte werden nacheinander geladen.
-- Guard.swift: Nach jeder Guard-Aktion (auch „Widerrufen“) lädt `run` alle Plattformen vollständig neu. Nur die betroffene Plattform neu laden.
+- [x] (schon gelöst: PublicRedirect prüft jede Weiterleitung) CertificateProbe.swift: Anders als `LogoCache` gibt es keinen SSRF-Schutz. Eine Weiterleitung auf eine private Adresse oder `localhost` wird ohne Prüfung angesprochen …
+- [x] (schon gelöst: Token wird in onDisappear geleert; die Routinen-ID ist kein Geheimnis) Autofix.swift: `token`/`routineId` bleiben bei Fehlern im `@State` (Klartext im Speicher) und werden bei Abbruch der Ansicht nicht geleert; in `onDisappear` leeren.
+- [x] ClaudeAI.swift: Gecachte Antworten mit Log-Inhalten bleiben 30 Min im Speicher, auch nach „Schlüssel löschen“ oder Demo-Modus-Einschalten (`get` räumt nur bei Demo auf).
+- [x] SiteLog.swift: Jeder Check schreibt das gesamte Dictionary aller Projekte als JSON in `UserDefaults`.
+- [x] (schon gelöst: die Menge entsteht einmal je Neuladen) Journal.swift: `names` baut bei jeder Zeile im Demo-Modus eine Menge aus allen Einträgen neu (O(n²)).
+- [x] (schon gelöst: LogRead lädt bis zu 4 gleichzeitig) LogSearch.swift: Die Logs der fehlgeschlagenen Projekte werden nacheinander geladen.
+- [x] (schon gelöst: run(only:) lädt nur die betroffene Plattform) Guard.swift: Nach jeder Guard-Aktion (auch „Widerrufen“) lädt `run` alle Plattformen vollständig neu. Nur die betroffene Plattform neu laden.
 - Savings.swift: Die Projektliste im Simulator ist ein `Grid` mit allen Zeilen ohne Lazy-Verhalten.
-- Logos.swift: `cache: [String: NSImage?]` wächst ohne Grenze; ein 1-MB-Icon bleibt bis zum Beenden als dekodiertes Bitmap.
-- HealthCard.swift: Zeilen nicht zusammengefasst; die Gruppe („Vercel“) steht rechts außen und wird zuletzt gelesen.
+- [x] Logos.swift: `cache: [String: NSImage?]` wächst ohne Grenze; ein 1-MB-Icon bleibt bis zum Beenden als dekodiertes Bitmap.
+- [x] HealthCard.swift: Zeilen nicht zusammengefasst; die Gruppe („Vercel“) steht rechts außen und wird zuletzt gelesen.
 - SetupViews.swift und FirstStart.swift: Überschriften („Render verbinden“, „Sicher ausprobieren“) ohne `.accessibilityAddTraits(.isHeader)`; CostsSheet.swift macht es …
-- FirstStart.swift: „Schritt 1 von 3“ ist ein loser Text.
-- JournalStats.swift: In der Heatmap trennt nur Rot/Blau Fehlschläge; die Anzahl im Feld ist die Gesamtzahl.
-- WeekGoals.swift: Der Zustand („über dem Ziel“, „letzter erlaubter“) wird nur durch Rot/Orange gezeigt.
-- Logos.swift: Weißer Buchstabe auf `.mint`, `.cyan`, `.orange`, `.green` unterschreitet 4,5:1. Palette abdunkeln oder Textfarbe je nach Luminanz.
-- ProjectColor.swift: Die Projektfarbe ist nur Farbe (Gelb auf Weiß kaum sichtbar).
+- [x] (schon gelöst: jeder Schrittwechsel wird angesagt) FirstStart.swift: „Schritt 1 von 3“ ist ein loser Text.
+- [x] (schon gelöst: das Feld zeigt die Fehlschläge mit ✕) JournalStats.swift: In der Heatmap trennt nur Rot/Blau Fehlschläge; die Anzahl im Feld ist die Gesamtzahl.
+- [x] (schon gelöst: Text „über dem Ziel“ und „Ziel erreicht“) WeekGoals.swift: Der Zustand („über dem Ziel“, „letzter erlaubter“) wird nur durch Rot/Orange gezeigt.
+- [x] Logos.swift: Weißer Buchstabe auf `.mint`, `.cyan`, `.orange`, `.green` unterschreitet 4,5:1. Palette abdunkeln oder Textfarbe je nach Luminanz.
+- [x] ProjectColor.swift: Die Projektfarbe ist nur Farbe (Gelb auf Weiß kaum sichtbar).
 - CostsSheet.swift: `CostChartDescriptor` hat `summary: nil`.
-- CostsSheet.swift: Die Sparkarte (`SavingCard`) und das `ShareLink`-Bild haben kein Zugänglichkeitslabel; die Zahlen stehen nur im Bild.
-- ClaudeAI.swift `MarkdownText`: Überschriften werden zu normalen Zeilen (L251), Codeblöcke sind nicht als solche gekennzeichnet.
-- PhoneLinkMac.swift: Die Restzeit steht nur im Fließtext.
+- [x] (schon gelöst: derselbe Satz mit den Zahlen steht als Text darunter) CostsSheet.swift: Die Sparkarte (`SavingCard`) und das `ShareLink`-Bild haben kein Zugänglichkeitslabel; die Zahlen stehen nur im Bild.
+- [x] ClaudeAI.swift `MarkdownText`: Überschriften werden zu normalen Zeilen (L251), Codeblöcke sind nicht als solche gekennzeichnet.
+- [x] (schon gelöst: Balken in den letzten 10 s und Ansagen) PhoneLinkMac.swift: Die Restzeit steht nur im Fließtext.
 - Savings.swift und CostsSheet.swift: Der Standardknopf „Fertig“ (`defaultAction`) wird auch durch Return im Zielfeld (L753) ausgelöst und schließt das Sheet, bevor die …
-- DeployWindowSettings.swift: Der Strich „–“ zwischen den Zeitfeldern wird von VoiceOver als „Gedankenstrich“ gelesen; `accessibilityHidden(true)`.
+- [x] DeployWindowSettings.swift: Der Strich „–“ zwischen den Zeitfeldern wird von VoiceOver als „Gedankenstrich“ gelesen; `accessibilityHidden(true)`.
 - CostInsights.swift `Sparkline`: Verlauf nur als Linie, ohne markierten letzten Punkt.
-- Guard.swift, Autofix.swift, Team.swift: `.task { reload }` einmalig.
-- Guard.swift: Erlaubnis nur für 1, 4 oder 24 Stunden.
+- [x] (Guard und Autofix lasen schon wiederholt; Team jetzt beim Aktivieren) Guard.swift, Autofix.swift, Team.swift: `.task { reload }` einmalig.
+- [x] Guard.swift: Erlaubnis nur für 1, 4 oder 24 Stunden.
 - Guard.swift: Das Ergebnis des Tests („Testen“) erscheint als Rohtext (`caption.monospaced`).
-- ClaudeAI.swift: Der Antwortdialog hat keinen Abbrechen-/Stopp-Knopf, nur Schließen.
-- ClaudeAI.swift: Das Limit steht in Tokens, der Zähler zeigt Tokens.
-- ClaudeAI.swift: Das Feld „Monatslimit“ lehnt „1.000.000“ oder „1 Mio“ still ab (`Int(cap)`).
-- Autofix.swift: Routine-ID und Token werden nicht geprüft (nur Präfix).
-- Autofix.swift: Die Planung lässt sich ohne Rückfrage ausschalten, während der Guard (Guard.swift) nach Owner-Check fragt.
+- [x] (schon gelöst: „Frage abbrechen“) ClaudeAI.swift: Der Antwortdialog hat keinen Abbrechen-/Stopp-Knopf, nur Schließen.
+- [x] (nicht umgesetzt: Limit und Zähler nennen beide Tokens, das passt zusammen) ClaudeAI.swift: Das Limit steht in Tokens, der Zähler zeigt Tokens.
+- [x] (schon gelöst: parseCap) ClaudeAI.swift: Das Feld „Monatslimit“ lehnt „1.000.000“ oder „1 Mio“ still ab (`Int(cap)`).
+- [x] Autofix.swift: Routine-ID und Token werden nicht geprüft (nur Präfix).
+- [x] (nicht umgesetzt: Ausschalten sendet keine Logs mehr, dabei ist nichts zu schützen) Autofix.swift: Die Planung lässt sich ohne Rückfrage ausschalten, während der Guard (Guard.swift) nach Owner-Check fragt.
 - Autofix.swift: „Jetzt ausführen“ hat bis zu 300 s Timeout ohne Abbrechen und ohne Fortschritt („2 von 5 Projekten“).
-- CostsSheet.swift: Feste Breite 520 und keine `ScrollView`.
+- [x] (schon gelöst: ScrollView, die Höhe passt sich an) CostsSheet.swift: Feste Breite 520 und keine `ScrollView`.
 - CostInsights.swift `ProjectBudgetEditor`: Nach „Sichern“ bleibt das Popover offen (kein `dismiss`), negative Werte werden erst in `set` ignoriert, ohne Rückmeldung.
-- SetupViews.swift: Die Setup-Kommandos lassen sich nur kopieren.
-- RulesSettings.swift: Projekte werden als Freitext (`vercel/name`) getippt.
-- RulesSettings.swift: Es gibt keine Vorschau „Was würde diese Regel jetzt tun?“ gegen die wartenden Commits.
-- RulesSettings.swift: Die Reihenfolge und der Vorrang der Regeln (hold gegen deploy) sind weder erklärt noch einstellbar; keine Duplizieren/Verschieben-Knöpfe.
-- Team.swift: `from`-Angaben (woher stammt jede Einstellung: Datei, Repo, Umgebung) sind dekodiert (`Value.from`, `Approvals.from`), aber nur für „Beobachter“ sichtbar.
-- Team.swift: `TeamConfig.observers` wird dekodiert, aber nirgends angezeigt.
-- FirstStart.swift: Nach „Auto-Deploy für ein Projekt aus“ fehlt der Hinweis auf den Wächter (`guard schedule on`), der das Ausgeschaltete auch wirklich ausgeschaltet hält.
-- FirstStart.swift: Schritt 2 startet die teure Simulation (viele GitHub-Aufrufe) ohne vorherige Erklärung der Dauer und des API-Budgets; „Überspringen“ setzt `done =` …
-- WeekGoals.swift: Es werden nur 8 ruhende Projekte gezeigt, ohne „und N weitere“.
+- [x] (schon gelöst: „Im Terminal ausführen“) SetupViews.swift: Die Setup-Kommandos lassen sich nur kopieren.
+- [x] RulesSettings.swift: Projekte werden als Freitext (`vercel/name`) getippt.
+- [x] RulesSettings.swift: Es gibt keine Vorschau „Was würde diese Regel jetzt tun?“ gegen die wartenden Commits.
+- [x] (Reihenfolge und Verschieben gab es schon; Duplizieren ist neu) RulesSettings.swift: Die Reihenfolge und der Vorrang der Regeln (hold gegen deploy) sind weder erklärt noch einstellbar; keine Duplizieren/Verschieben-Knöpfe.
+- [x] Team.swift: `from`-Angaben (woher stammt jede Einstellung: Datei, Repo, Umgebung) sind dekodiert (`Value.from`, `Approvals.from`), aber nur für „Beobachter“ sichtbar.
+- [x] Team.swift: `TeamConfig.observers` wird dekodiert, aber nirgends angezeigt.
+- [x] FirstStart.swift: Nach „Auto-Deploy für ein Projekt aus“ fehlt der Hinweis auf den Wächter (`guard schedule on`), der das Ausgeschaltete auch wirklich ausgeschaltet hält.
+- [x] FirstStart.swift: Schritt 2 startet die teure Simulation (viele GitHub-Aufrufe) ohne vorherige Erklärung der Dauer und des API-Budgets; „Überspringen“ setzt `done =` …
+- [x] (schon gelöst: „Alle N zeigen“) WeekGoals.swift: Es werden nur 8 ruhende Projekte gezeigt, ohne „und N weitere“.
 - Savings.swift: Simulator-Projekte stehen in Skript-Reihenfolge.
 - Savings.swift: Die Bilanz zeigt nur USD. Währungswahl (EUR) und der Monatsvergleich fehlen (IDEEN-6 819 betrifft die Kosten-Ansicht; hier Simulator und Bilanz ebenso …
-- Journal.swift: Der Knopf „Ältere Einträge laden“ lädt alles auf einmal (`limit = .max`), nicht in Schritten.
-- Journal.swift `csv`: Komma als Trennzeichen; deutsches Excel erwartet Semikolon, Zahlen sind mit Punkt formatiert.
-- Journal.swift: Die CSV-Datei enthält weder SHA noch Deploy-ID noch Notiz-Quelle.
-- LogSearch.swift: Kein „Mehr“-Hinweis, wenn 20 Treffer je Projekt erreicht sind; die Treffer sind weder klickbar (Projekt öffnen) noch kopierbar als Block.
-- LogSearch.swift: Eine Fehlergruppe hat keine Aktion: „Claude fragen“, „Bei allen betroffenen Projekten Fix starten“, „Als Prompt kopieren“.
-- HealthCard.swift: Der Satz „Ablauf der Schlüssel … meldet das Skript noch nicht“ ist veraltet, seit `TokenAge` Hinweise nach 90 Tagen gibt; Text und Wirklichkeit passen …
+- [x] (schon gelöst: je 500 weitere) Journal.swift: Der Knopf „Ältere Einträge laden“ lädt alles auf einmal (`limit = .max`), nicht in Schritten.
+- [x] Journal.swift `csv`: Komma als Trennzeichen; deutsches Excel erwartet Semikolon, Zahlen sind mit Punkt formatiert.
+- [x] Journal.swift: Die CSV-Datei enthält weder SHA noch Deploy-ID noch Notiz-Quelle.
+- [x] (Hinweis und Klick gab es schon; Block kopieren ist neu) LogSearch.swift: Kein „Mehr“-Hinweis, wenn 20 Treffer je Projekt erreicht sind; die Treffer sind weder klickbar (Projekt öffnen) noch kopierbar als Block.
+- [x] (Fix für alle gab es schon; „Als Prompt kopieren“ ist neu) LogSearch.swift: Eine Fehlergruppe hat keine Aktion: „Claude fragen“, „Bei allen betroffenen Projekten Fix starten“, „Als Prompt kopieren“.
+- [x] HealthCard.swift: Der Satz „Ablauf der Schlüssel … meldet das Skript noch nicht“ ist veraltet, seit `TokenAge` Hinweise nach 90 Tagen gibt; Text und Wirklichkeit passen …
 - [x] ClaudeConnect.swift: Der Einstieg nennt „lesend“, listet aber nicht, welche Werkzeuge Claude danach hat.
 - [x] PhoneLinkMac.swift: Das Vercel-Token fürs iPhone wird nicht geprüft („Token testen“ gegen `/v2/user`), und es gibt keine Anzeige, wann es erzeugt wurde; ein falsch …
 - [x] (gab es schon: `Tips.entry(failed:backlog:speedOn:)` und die Tipps der ersten Woche) Tips.swift: Zehn feste Tipps, kein Bezug zum Zustand.
