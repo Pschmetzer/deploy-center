@@ -359,6 +359,7 @@ cloud refresh >/dev/null 2>&1
 expect "cloud: a readable repo gives done" "$(cloud --json 2>/dev/null | jq -r '.sessions[0].state')" "done"
 printf '#!/bin/sh\nexit 1\n' > "$tmp/ghbin/gh"
 cloud refresh >/dev/null 2>&1
-expect "cloud: an unreadable repo keeps done, marked stale" "$(cloud --json 2>/dev/null | jq -r '.sessions[0] | [.state, .stale] | join(" ")')" "done true"
+expect "cloud: the sessions of an unreadable repo are named" "$(cloud --json 2>/dev/null | jq -c '.unreadable')" '["session_Done1"]'
+expect "cloud: an unreadable repo keeps done, marked stale""$(cloud --json 2>/dev/null | jq -r '.sessions[0] | [.state, .stale] | join(" ")')" "done true"
 
 [ "$fails" = 0 ] && echo "all desktop-sessions tests passed" || { echo "$fails failed"; exit 1; }

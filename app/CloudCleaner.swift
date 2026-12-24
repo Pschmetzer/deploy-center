@@ -211,11 +211,12 @@ struct CloudCleanerRow: Decodable, Equatable {
         defer { runAllActive = false }
         if accounts.isEmpty { await DesktopSessionsMonitor.shared.refresh() }
         let cli = await cliStates()
-        if cliFailed && !test { return [] }   // open pull requests could not be checked: archive nothing
+        if cliFailed && !test { lastNow = Self.notChecked; return [] }   // open pull requests could not be checked: archive nothing
         var all: [CloudCleanerJournalEntry] = []
         for a in accounts where signedIn(a.id) {
             all += await run(a.id, test: test, cli: cli)
         }
+        if unreadable { lastNow = Self.partlyChecked }
         return all
     }
     /// One signed-in account only (`deploys claude cleanup --account`); nothing of any other account is touched.
@@ -225,9 +226,20 @@ struct CloudCleanerRow: Decodable, Equatable {
         runAllActive = true
         defer { runAllActive = false }
         let cli = await cliStates()
-        if cliFailed && !test { return [] }
-        return await run(id, test: test, cli: cli)
+        if cliFailed && !test { lastNow = Self.notChecked; return [] }
+        let made = await run(id, test: test, cli: cli)
+        if unreadable { lastNow = Self.partlyChecked }
+        return made
     }
+    static var notChecked: String {
+        L("Pull requests could not be checked; nothing was archived.", "Pull Requests ließen sich nicht prüfen; nichts wurde archiviert.")
+    }
+    static var partlyChecked: String {
+        L("Pull requests not checkable (sign in with gh); those sessions were not archived.",
+          "Pull Requests nicht prüfbar (gh anmelden); diese Sitzungen wurden nicht archiviert.")
+    }
+    /// The last lookup could not read every repository.
+    private(set) var unreadable = false
     private var runAllActive = false
     /// A cleanup (all accounts, or one) is under way or reserved.
     var busy: Bool { running != nil || runAllActive }
@@ -242,8 +254,12 @@ struct CloudCleanerRow: Decodable, Equatable {
               let s = o["sessions"] as? [[String: Any]] else { return [:] }
         cliFailed = false
         var m: [String: String] = [:], done: [String: Int] = [:], nopr: [String: Int] = [:]
+        // Sessions of repositories gh could not read: an open pull request cannot be ruled out, so they count as open.
+        let bad = Set(o["unreadable"] as? [String] ?? [])
+        unreadable = !bad.isEmpty
+        for i in bad { m[i] = "open" }
         for x in s {
-            guard let i = x["id"] as? String, let st = x["state"] as? String else { continue }
+            guard let i = x["id"] as? String, let st = x["state"] as? String, !bad.contains(i) else { continue }
             m[i] = st
             if (x["gone"] as? Bool) == true { continue }
             let a = (x["account"] as? String ?? "").lowercased()
@@ -265,7 +281,7 @@ struct CloudCleanerRow: Decodable, Equatable {
         defer { running = nil }
         let cli = await cliStates()
         if cliFailed {
-            lastNow = L("Pull requests could not be checked; nothing was archived.", "Pull Requests ließen sich nicht prüfen; nichts wurde archiviert.")
+            lastNow = Self.notChecked
             return
         }
         let res: (Int, Int, Int)? = await withPage(id) { page, scan in
