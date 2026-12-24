@@ -1,5 +1,6 @@
 // Deploy Center — keeps this Mac awake and unlocked: for good, for a while, until a time,
-// while an app runs, while a download grows or while Claude sessions work.
+// while an app runs, while a download grows or while Claude sessions work. A low battery or heat under
+// a closed lid ends any of them.
 
 import SwiftUI
 import AppKit
@@ -157,6 +158,7 @@ import ServiceManagement
             else { error = L("macOS refused to keep the Mac awake.", "macOS hat das Wachhalten abgelehnt.") }
         }
         step()
+        guard on else { return }   // ended at once: time up, battery low
         tick = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { _ in
             Task { @MainActor in KeepAwake.shared.step() }
         }
@@ -174,6 +176,10 @@ import ServiceManagement
         now = Date()
         guard on else { return }
         if finished() { tellEnded(); end(); return }
+        if let strain = Self.strain(onBattery: PollPace.onBattery, percent: Self.batteryPercent,
+                                    thermal: ProcessInfo.processInfo.thermalState, lidClosed: Self.lidClosed) {
+            tellEnded(strain); end(); return
+        }
         guard !allowDisplayOff else { return }
         // A locked screen is left to go dark.
         let session = CGSessionCopyCurrentDictionary() as? [String: Any]
@@ -199,15 +205,18 @@ import ServiceManagement
         return sum
     }
 
-    /// A session that ended by itself (time, app, download, sessions at rest) says so: the Mac may fall asleep from now on. Not for a switch turned off by hand.
-    private func tellEnded() {
+    /// A session that ended by itself (time, app, download, sessions at rest, battery, heat) says so: the Mac may
+    /// fall asleep from now on. Not for a switch turned off by hand.
+    private func tellEnded(_ strain: Strain? = nil) {
         let why: String
-        switch until {
-        case .forever: return
-        case .date: why = L("The time is up.", "Die Zeit ist um.")
-        case .app(_, let name): why = L("\(name) was closed.", "\(name) wurde beendet.")
-        case .download: why = L("The download is finished.", "Der Download ist fertig.")
-        case .sessions: why = L("No Claude session has worked for 5 minutes.", "Seit 5 Minuten arbeitet keine Claude-Session mehr.")
+        switch (strain, until) {
+        case (.battery?, _): why = L("The battery is below 20 %.", "Der Akku ist unter 20 %.")
+        case (.heat?, _): why = L("The Mac got too hot with the lid closed.", "Der Mac wurde zugeklappt zu heiß.")
+        case (nil, .forever): return
+        case (nil, .date): why = L("The time is up.", "Die Zeit ist um.")
+        case (nil, .app(_, let name)): why = L("\(name) was closed.", "\(name) wurde beendet.")
+        case (nil, .download): why = L("The download is finished.", "Der Download ist fertig.")
+        case (nil, .sessions): why = L("No Claude session has worked for 5 minutes.", "Seit 5 Minuten arbeitet keine Claude-Session mehr.")
         }
         Notify.remind(L("Keeping the Mac awake ended", "Wachhalten beendet"), why + " " + L("It may sleep now.", "Der Mac darf jetzt schlafen."), id: "keep-awake-ended")
     }
@@ -398,8 +407,8 @@ struct KeepAwakeToggles: View {
     var body: some View {
         Toggle(L("Keep this Mac awake and unlocked", "Mac wach und entsperrt halten"),
                isOn: Binding(get: { awake.on }, set: { awake.setOn($0) }))
-            .help(L("No sleep, no screen saver, no automatic lock while Deploy Center runs. Anyone at this Mac can use it. Also turns on “Open at login” once. Timed sessions are in the menu bar.",
-                    "Kein Ruhezustand, kein Bildschirmschoner, keine automatische Sperre, solange Deploy Center läuft. Jeder am Mac kann ihn benutzen. Schaltet einmalig „Beim Anmelden öffnen“ ein. Zeitlich begrenzte Sitzungen gibt es in der Menüleiste."))
+            .help(L("No sleep, no screen saver, no automatic lock while Deploy Center runs. Anyone at this Mac can use it. Also turns on “Open at login” once. Timed sessions are in the menu bar. Ends below 20 % battery, or when the Mac gets too hot with the lid closed.",
+                    "Kein Ruhezustand, kein Bildschirmschoner, keine automatische Sperre, solange Deploy Center läuft. Jeder am Mac kann ihn benutzen. Schaltet einmalig „Beim Anmelden öffnen“ ein. Zeitlich begrenzte Sitzungen gibt es in der Menüleiste. Endet unter 20 % Akku oder wenn der Mac zugeklappt zu heiß wird."))
         if awake.on {
             Text(awake.statusLine).font(.caption).foregroundStyle(.secondary)
         }
