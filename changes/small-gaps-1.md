@@ -1,0 +1,1 @@
+- `deploys overlap` also names two pull requests or branches that add a migration with the same number to the same folder.
