@@ -12,6 +12,12 @@ import Foundation
     let prompt = LogGroups.prompt(g, logs: [("docs", "error: out of disk")])
     expect("r9e logs: the group's prompt names both and carries a log",
            prompt.contains("shop, docs") && prompt.contains("out of disk"), true)
+    // WCAG contrast of a white letter on each tile.
+    let low = LogoDecode.tiles.filter { c in
+        func lin(_ v: Double) -> Double { v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        return 1.05 / (0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b) + 0.05) < 4.5
+    }
+    expect("r9e logos: every letter tile carries white text", low.count, 0)
 }
 
 @MainActor private func r9eCSV() {
