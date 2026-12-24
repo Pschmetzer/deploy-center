@@ -2850,7 +2850,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (Schlüsselbund: nur mit Xcode testbar) Schlüsselbund-Zugriff im Hintergrund nur ohne strengen Schutz; mit strengem Schutz Hintergrundabruf aus und erklärt (vorhanden … (`KeepAlive.swift`) Status: PR [dc-task:0862883404]
 - [x] (Schlüsselbund: nur mit Xcode testbar) Prüfung: Hintergrund-Code liest keine Schlüssel, wenn `strict` gesetzt. Status: PR (`check-security.py`, Regel `strict`) [dc-task:3218871692]
 - (App-Store-Texte pflegt der Release (scripts/bump.sh)) Sicherheits-Changelog der iPhone-App (Abschnitt in What's New). (`ios/AppStore`)
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Sicherheitskontakt in der App (SECURITY.md-Weg) für Firmenkunden.
+- [x] (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Sicherheitskontakt in der App (SECURITY.md-Weg) für Firmenkunden.
 - („verwaltet“ ist nur auf dem Gerät lesbar: Xcode) „Sicher ab Werk“-Ziel: strenger Schutz für neue Installationen auf verwalteten Geräten automatisch. (`ManagedConfig.swift`)
 - (SecurityCheck-Anzeige: Xcode) Sicherheits-Selbsttest bei jedem App-Update einmal (Hinweis bei Verschlechterung). (`SecurityCheck.swift`) Status: PR [dc-task:1399603878]
 - (MDM-Feedback: nur auf dem Gerät) Sicherheits-Selbsttest-Ergebnis im MDM-Feedback. (`ManagedConfig.swift`) Status: PR
