@@ -21,6 +21,7 @@ struct FirstStartView: View {
     @State private var turnedOff: String?
     @State private var offFailed = false
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
     /// The projects ticked in step 3 (`Store.key`).
     @State private var picks: Set<String> = []
     @State private var confirming = false
@@ -190,6 +191,14 @@ struct FirstStartView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             BackgroundJobsSettings(only: ["speed", "autofix", "morning"])
+            Section {
+                Text(L("There are more: scheduled deploys, the pull request merger, the auto-deploy guard, reports and watchers. All are off until you turn them on.",
+                       "Es gibt mehr: geplante Deploys, das Mergen von Pull Requests, den Auto-Deploy-Wächter, Berichte und Wächter. Alle sind aus, bis du sie einschaltest."))
+                    .font(.caption).foregroundStyle(.secondary)
+                Button(L("Show all background jobs …", "Alle Hintergrund-Jobs zeigen …")) {
+                    finish(); SettingsNav.prepare(.deploy, anchor: "jobs"); openSettings()
+                }.buttonStyle(.link)
+            }
         }.formStyle(.grouped)
     }
 
