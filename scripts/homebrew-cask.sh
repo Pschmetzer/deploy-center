@@ -93,8 +93,10 @@ ${livecheck}
   zap trash: [
     "~/Library/Application Support/app.deploycenter.mac",
     "~/Library/Caches/app.deploycenter.mac",
+    "~/Library/HTTPStorages/app.deploycenter.mac",
     "~/Library/Logs/DeployCenter.log",
     "~/Library/Preferences/app.deploycenter.mac.plist",
+    "~/Library/WebKit/app.deploycenter.mac",
   ]
 
   caveats <<~EOS
