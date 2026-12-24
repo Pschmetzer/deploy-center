@@ -102,7 +102,7 @@ struct GuardSettings: View {
                 // A call started before Settings were closed and opened again has ended.
                 .onChange(of: job.busy) { _, b in if !b { Task { await reload() } } }
 
-            GuardLastRun(status: status, readFailed: readError != nil)
+            GuardLastRun(status: status, readFailed: readError != nil, builds: store.costs?.projects ?? [])
             if let n = status?.unreadable, n > 0 {
                 Text(n == 1 ? L("1 entry of the guard status could not be read (see the log).", "1 Eintrag des Wächter-Status ist nicht lesbar (siehe Log).")
                             : L("\(n) entries of the guard status could not be read (see the log).", "\(n) Einträge des Wächter-Status sind nicht lesbar (siehe Log)."))
@@ -219,6 +219,8 @@ extension GuardStatus {
 private struct GuardLastRun: View {
     let status: GuardStatus?
     var readFailed = false
+    /// What each Vercel project's builds cost in the last 14 days.
+    var builds: [Costs.Project] = []
     @ObservedObject private var savings = SavingsModel.shared
 
     var body: some View {
@@ -247,7 +249,7 @@ private struct GuardLastRun: View {
                             .font(.caption2).foregroundStyle(.secondary)
                     }
                     // The price of leaving it on: what this project's builds cost lately (Vercel names them).
-                    if a.platform == "vercel", let c = store.costs?.projects.first(where: { $0.name == a.project }), c.build >= 0.01 {
+                    if a.platform == "vercel", let c = builds.first(where: { $0.name == a.project }), c.build >= 0.01 {
                         Text(L("Its builds cost \(uiMoney(c.build)) in the last 14 days.", "Seine Builds kosteten \(uiMoney(c.build)) in den letzten 14 Tagen."))
                             .font(.caption2).foregroundStyle(.secondary)
                     }
