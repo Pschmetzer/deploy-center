@@ -321,7 +321,10 @@ struct ContentView: View {
         let others = rest.filter { !($0.hasNewCommits && $0.deployable) }
         // Projects of one repo stay together, so they can sit under one repo header.
         let usual = store.fixPRLifted(pins + changed + others.sorted(by: byName), after: pins.count, on: sortOrder == "waiting")
-        guard sortOrder == "failed" else { return RepoGroup.cluster(usual) }
+        guard sortOrder == "failed" else {
+            return RepoGroup.cluster(sortOrder != "waiting" || !appliedSearch.isEmpty ? usual
+                                     : ParkedRows.arranged(usual, show: showParked, pinned: { store.isPinned($0) }))
+        }
         // Failed last deploys first, otherwise as usual; a repo goes where its first row is.
         let failed = usual.filter { Row.keyFigure($0) == .failed }
         return RepoGroup.cluster(failed + usual.filter { Row.keyFigure($0) != .failed })
@@ -329,6 +332,7 @@ struct ContentView: View {
 
     /// How the list is sorted, remembered. "waiting" is the usual order.
     @AppStorage("sortOrder") private var sortOrder = "waiting"
+    @AppStorage("showParked") private var showParked = false
 
     @ViewBuilder private var sortChoices: some View {
         Text(L("Waiting first", "Wartende zuerst")).tag("waiting")
@@ -1709,6 +1713,8 @@ struct ContentView: View {
                         ForEach(g.items) { item in row(item, costRows, complete, found, failedLists) }
                     }
                 }
+                let parked = sortOrder == "waiting" && appliedSearch.isEmpty ? listable.filter { !store.isPinned($0) && ParkedRows.parks($0) }.count : 0
+                if parked > 0 { ParkedToggle(count: parked, shown: $showParked) }
             }
             .listStyle(.inset)
             .modifier(StateRotors(rows: shownRows))

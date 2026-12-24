@@ -7,6 +7,10 @@ import AppKit
     var f = failedItem(); f.lastAt = Date(timeIntervalSince1970: 1_000)
     var w = item(.render, changed: true, commits: 2); w.lastAt = Date(timeIntervalSince1970: 1_000)
     let lines = ListMarkdown.text([f, w]).components(separatedBy: "\n")
+    var p = item(.render, changed: false, commits: 0); p.paused = true
+    expect("a paused row is folded away", ParkedRows.arranged([p, w], show: false, pinned: { _ in false }).count, 1)
+    expect("shown, it sits at the bottom", ParkedRows.arranged([p, w], show: true, pinned: { _ in false }).last?.paused, true)
+    expect("alone it still shows", ParkedRows.arranged([p], show: false, pinned: { _ in false }).count, 1)
     expect("20-9 two lines", lines.count, 2)
     expect("20-9 failed row", lines[0], "- **app** · Vercel · " + L("failed", "fehlgeschlagen"))
     expect("20-9 waiting row", lines[1], "- **app** · Render · " + L("changes waiting", "Änderungen warten"))

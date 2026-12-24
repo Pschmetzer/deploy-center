@@ -1464,7 +1464,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Commits und PRs in einer Zahl, wenn beide gleich sind.
 - [x] Tooltip am roten Punkt („Domain nicht erreichbar“ / „letzter Build fehlgeschlagen“). (der rote Punkt ist der letzte Build; Domain-Hinweise stehen als Text in der Zeile)
 - [x] Sortierung „Zuletzt deployt“ und „Teuerste Builds zuerst“. (schon da: Sortierung "recent" und "cost")
-- Abschnitte: „Mit Änderungen" oben, „Pausiert/unbekannt" eingeklappt unten.
+- [x] Abschnitte: „Mit Änderungen" oben, „Pausiert/unbekannt" eingeklappt unten.
 - [x] Tab, Filter und Fenstergröße merken. (schon da: Tab, Filter und Fensterrahmen bleiben erhalten)
 - [x] Leerer Zustand, wenn ein Konto keine Projekte hat. (schon da: EmptyAccountView)
 - [x] Kompakte Ansicht mit einer Zeile pro Projekt.
@@ -1477,7 +1477,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Offline vs. abgemeldet unterscheiden: deploys doctor sagt es (providers/vercel.sh)
 - Freigabe-Handshake für Claude-Deploys braucht neues Protokoll im MCP-Server (integrations/mcp)
 - [x] Logo-Abruf mit DNS-Prüfung über eigene URLSession-Konfiguration absichern (app/) (schon da: eigene ephemere Session, DNS-Prüfung je Anfrage und Redirect)
-- Leitstand-Startseite: vier Kacheln (Sehen, Steuern, Einsammeln, Ausliefern), je eine Zahl und nächste Aktion (app/)
+- [x] Leitstand-Startseite: vier Kacheln (Sehen, Steuern, Einsammeln, Ausliefern), je eine Zahl und nächste Aktion (app/) (schon da: ControlRoom.swift)
 - Eingang „Wartet auf dich“: Rückfragen, PR-Konflikte, rote Builds, wartende Deploys in einer Liste, Antwort auch vom iPhone (app/, ios/)
 - Einrichtung in fünf Minuten: Assistent findet Claude Code, Repos und Hosts, erst nur lesend (app/)
 - Agent-Setup-Zentrale: CLAUDE.md, Hooks, Skills, MCP, Rechte aller Repos sehen und angleichen (x-mcp-policy, x-mcp-shared)
