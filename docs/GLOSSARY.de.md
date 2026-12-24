@@ -3,7 +3,7 @@
 Die deutsche Fassung von [GLOSSARY.md](GLOSSARY.md). Verlinkte Seiten ohne eigene deutsche Fassung sind englisch.
 
 ## Speed-Modus
-`deploys speed`: führt die PR-Runden ohne die fünfminütige Pause parallel aus. Nach einer Runde, die etwas gemergt hat, deployt er die geänderten Projekte und lässt Autofix fehlgeschlagene Builds bearbeiten, außer du schaltest das aus. Standardmäßig aus.
+`deploys speed`: führt die PR-Runden ohne die fünfminütige Pause parallel aus. Nach einer Runde, die etwas gemergt hat, lässt er Autofix fehlgeschlagene Builds bearbeiten, außer du schaltest das aus, und deployt die geänderten Projekte nur mit `deploys speed set deploy on`. Standardmäßig aus.
 
 ## Lastbremse
 `deploys perf`: beobachtet Speicher, Swap und CPU und hält schwere Arbeit (Builds, Scans, Runden) zurück, solange dem Mac das davon knapp ist.
@@ -135,7 +135,7 @@ GitHubs Stundenlimit an API-Aufrufen für deinen Login. Bei weniger als 300 übr
 `deploys verify <project>` fragt nach einem Deploy die Live-Seite ab und macht bei einer 5xx-Antwort einen Rollback, außer du gibst `--no-rollback` an.
 
 ## Autofix-Routine
-Eine Claude-Code-Routine, die du einmal einrichtest. Schlägt ein Build fehl, schickt `deploys autofix` ihr das maskierte Build-Log, und die Routine öffnet einen Fix-Pull-Request. Sie mergt nie und deployt nie. Siehe [AUTOFIX.de.md](AUTOFIX.de.md).
+Eine Claude-Code-Routine, die du einmal einrichtest. Schlägt ein Build fehl, schickt `deploys autofix` ihr das maskierte Build-Log, und die Routine öffnet einen Fix-Pull-Request. Die Routine mergt und deployt nie; Deploy Center deployt ihren gemergten Fix, solange der Build noch rot ist. Siehe [AUTOFIX.de.md](AUTOFIX.de.md).
 
 ## Guard
 `deploys guard` bemerkt, wenn Auto-Deploy von selbst wieder an ist, und schaltet es erneut aus; es kann Auto-Deploy auch absichtlich für ein paar Stunden erlauben. Siehe [GUARD.de.md](GUARD.de.md).

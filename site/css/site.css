@@ -103,6 +103,8 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .result .row{display:flex;justify-content:space-between;gap:12px;font-size:15px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px;margin-top:10px;text-align:left}
 .result .row b{color:var(--text);font-variant-numeric:tabular-nums}
 .share{margin-top:18px}
+.result .next{display:flex;flex-direction:column;align-items:center;gap:8px;margin:14px 0 6px;font-size:14px}
+.result .next .btn{justify-content:center;text-decoration:none}
 
 /* footer */
 footer.site{border-top:1px solid var(--line);margin-top:80px;padding:36px 0 44px;color:var(--muted);font-size:14px}
@@ -179,6 +181,8 @@ html.embed article>h2,html.embed article>pre,html.embed article>ul,html.embed ar
 html.embed article>.ctabox,html.embed article>.related,html.embed article>p:not(.embed-credit){display:none}
 html.embed main{padding-top:0}
 html.embed .embed-credit{display:block;text-align:center;font-size:13px;margin:8px 0 12px}
+html.embed .result .next .btn{background:none;box-shadow:none;padding:0;color:var(--accent);font-size:13px;font-weight:500;text-decoration:underline}
+html.embed .result .next .byhand{display:none}
 
 /* what used to be style="" attributes, so a strict Content-Security-Policy needs no 'unsafe-inline' */
 article h1.top-gap{margin-top:56px}
