@@ -440,6 +440,8 @@ final class DiskModel: ObservableObject {
         guard let f = freeBytes, let t = totalBytes, t > 0 else { return 0 }
         return min(1, max(0, 1 - Double(f) / Double(t)))
     }
+    /// "Free up space" waits for whatever deletes right now.
+    var freeBlocked: Bool { freeing || preparing || clearing != nil }
     /// What the button frees, per the last report.
     var autoKB: Int { report?.categories.filter { $0.action == "auto" }.reduce(0) { $0 + ($1.freeableKB ?? $1.kb) } ?? 0 }
 
@@ -758,6 +760,7 @@ struct DiskFreeConfirm: View {
                 Button(L("Cancel", "Abbrechen"), role: .cancel) { shown = false }.keyboardShortcut(.cancelAction)
                 // No default button: Return must not delete.
                 Button(L("Free up space", "Platz freigeben"), role: .destructive) { shown = false; Task { if await disk.free() { shown = true } } }
+                    .disabled(disk.freeBlocked)
             }
         }
         .padding(20).frame(width: 480)
@@ -815,7 +818,7 @@ struct DiskPill: View {
                     else { freeButton.buttonStyle(.borderedProminent).tint(disk.color) }
                 }
                 .controlSize(.small)
-                .disabled(disk.preparing)
+                .disabled(disk.freeBlocked)
                 if disk.preparing { DiskElapsed(op: "prepare", short: true) }
             }
             if let e = disk.error {
@@ -906,7 +909,7 @@ struct DiskSpaceSection: View {
                 if disk.freeing || disk.preparing { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Free up space …", "Platz freigeben …")) { Task { if await disk.prepare() { confirming = true } } }
                     .buttonStyle(.borderedProminent).controlSize(.large)
-                    .disabled(disk.freeing || disk.preparing)
+                    .disabled(disk.freeBlocked)
             }
             .padding(12)
             .background(RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(0.10)))
