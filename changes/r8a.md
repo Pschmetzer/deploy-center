@@ -9,3 +9,4 @@
 - The confirm sheet says when the deploy window is closed, and the one-project sheet shows the build cost too.
 - A project this Mac has not timed yet takes its usual build time from the history, and a Vercel rollback notes its target there.
 - `deploys deploy-changed --when-green` says when a commit has no checks and starts anyway.
+- A deploy whose result could not be read shows "Status unknown" in orange instead of a red "Failed", and the row menu has "Deploy later".

@@ -10,6 +10,11 @@ extension Store {
         return why.map { $0 + " · " + back } ?? back
     }
 
+    /// The two ends where following gave up: the deploy may be live, so the row says "status unknown", not "failed".
+    nonisolated static var unknownEndNotAvailable: String { L("Status not available – check the dashboard", "Status nicht abrufbar – im Dashboard nachsehen") }
+    nonisolated static var unknownEndTooLong: String { L("No result after 12 hours – check the dashboard", "Kein Ergebnis nach 12 Stunden – im Dashboard nachsehen") }
+    nonisolated static func isUnknownEnd(_ message: String) -> Bool { message == unknownEndNotAvailable || message == unknownEndTooLong }
+
     /// A new Mac or a new project row: the usual build time comes from the history, read off the main thread.
     func seedDurations(_ rows: [Item]) {
         guard rows.contains(where: { durations[Self.key($0)] == nil }) else { return }

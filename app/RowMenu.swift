@@ -134,6 +134,8 @@ extension ContentView {
             Menu(L("Copy", "Kopieren")) { copyMenu(item) }
             if item.repo != nil {
                 Button(L("Details …", "Details …")) { detailItem = item }
+                // The time is chosen in the details ("Deploy later"); this click only opens them.
+                if canDeploy { Button(L("Deploy later …", "Später deployen …")) { detailItem = item } }
                 Button(L("Open in its own window", "In eigenem Fenster öffnen")) { openWindow(id: "project", value: Store.key(item)) }
             }
             if canDeploy {

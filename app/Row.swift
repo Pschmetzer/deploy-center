@@ -334,7 +334,8 @@ struct Row: View {
     @ViewBuilder private var reasonLine: some View {
         switch item.state {
         case .failed(let m) where !m.isEmpty:
-            Text(Self.errorLine(LogTools.maskSecrets(Demo.scrub(m, items: [item])))).font(.caption).foregroundStyle(Color.dangerText).lineLimit(compact ? 1 : 2)
+            Text(Self.errorLine(LogTools.maskSecrets(Demo.scrub(m, items: [item])))).font(.caption)
+                .foregroundStyle(Store.isUnknownEnd(m) ? Color.warningText : Color.dangerText).lineLimit(compact ? 1 : 2)
                 .help(LogTools.maskSecrets(Demo.scrub(m, items: [item])))
         case .skipped(let m) where !m.isEmpty:
             Text(Self.firstLine(Demo.scrub(m, items: [item]))).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -828,8 +829,9 @@ struct Row: View {
                 .help(Demo.scrub(msg, items: [item]))
         case .failed(let msg):
             HStack(spacing: 4) {
-                Label(L("Failed", "Fehlgeschlagen"), systemImage: "xmark.octagon.fill")
-                    .foregroundStyle(Color.dangerText).font(.caption.weight(.semibold))
+                Label(Store.isUnknownEnd(msg) ? L("Status unknown", "Status unbekannt") : L("Failed", "Fehlgeschlagen"),
+                      systemImage: Store.isUnknownEnd(msg) ? "questionmark.diamond.fill" : "xmark.octagon.fill")
+                    .foregroundStyle(Store.isUnknownEnd(msg) ? Color.warningText : Color.dangerText).font(.caption.weight(.semibold))
                     .help(Demo.scrub(msg, items: [item]))
                 CopyButton(title: L("Copy the error", "Fehler kopieren"), systemImage: "doc.on.doc") { Self.errorCopy(item, msg) }
                     .buttonStyle(.borderless)

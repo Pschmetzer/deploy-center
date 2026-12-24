@@ -2375,7 +2375,7 @@ final class Store: ObservableObject {
                 if let f = firstMiss, f.duration(to: clock.now) >= .seconds(20 * 60) {
                     unsureStarts[Self.key(item)] = Date()
                     unknownRuns.insert(Self.key(item))
-                    set(p, item.id, .failed(L("Status not available – check the dashboard", "Status nicht abrufbar – im Dashboard nachsehen")))
+                    set(p, item.id, .failed(Self.unknownEndNotAvailable))
                     return
                 }
                 continue
@@ -2388,7 +2388,7 @@ final class Store: ObservableObject {
         // Still no end after 12 hours: the button frees, but a start right away is held (see enqueue).
         unsureStarts[Self.key(item)] = Date()
         unknownRuns.insert(Self.key(item))
-        set(p, item.id, .failed(L("No result after 12 hours – check the dashboard", "Kein Ergebnis nach 12 Stunden – im Dashboard nachsehen")))
+        set(p, item.id, .failed(Self.unknownEndTooLong))
     }
 
     /// The answer, or why there was none (an expired login is told apart from a network that is down).
