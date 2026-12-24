@@ -42,7 +42,7 @@ import AppKit
     let t = SessionControlText.waitingTargets(all)
     expect("21-4 only waiting and live", t.map(\.session), ["a", "c"])
     let q = SessionControlText.allQuestion(t)
-    expect("21-4 title counts", q.title, L("Send this message to 2 waiting sessions?", "Diese Nachricht an 2 wartende Sitzungen senden?"))
+    expect("21-4 title counts", q.title, L("Queue this message for 2 waiting sessions?", "Diese Nachricht für 2 wartende Sitzungen vormerken?"))
     expect("21-4 names each folder", q.info.components(separatedBy: "\n").filter { $0 == "• shop" }.count, 2)
 }
 

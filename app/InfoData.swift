@@ -86,6 +86,13 @@ struct CodexOpen: Decodable, Sendable {
 
 /// Pure: words and sorting of the window.
 enum InfoText {
+    /// The picked findings the list shows (what a bulk action applies to) and how many its search or severity hides.
+    /// Ids that are no longer findings count in neither.
+    static func selection(_ picked: Set<String>, shown: [String?], all: [String?]) -> (shown: Set<String>, hidden: Int) {
+        let visible = picked.intersection(shown.compactMap { $0 })
+        return (visible, picked.intersection(all.compactMap { $0 }).subtracting(visible).count)
+    }
+
     enum Sort: String, CaseIterable {
         case urgency, name, findings, scanned
         var title: String {

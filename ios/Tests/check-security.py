@@ -13,7 +13,7 @@ A line-by-line reading, not a parser: full-line `//` comments are left out. Each
  4 intents  An intent named for a deploy, a rollback or a cancel opens the app and needs the device unlocked.
  5 keychain Keys stay on the device: every `kSecAttrAccessible…` in the iPhone app is a `…ThisDeviceOnly` value
             (shared/PhoneLink.swift syncs on purpose and is the Mac's item).
- 6 lock     Notifications hide project names with "Unlock on open" or masked names; the morning and evening
+ 6 lock     Notifications hide project names with "Unlock on open", the MDM's requireAppLock or masked names; the morning and evening
             summaries carry numbers only.
  7 widgets  Widgets and Live Activities mark project names, titles and details as `.privacySensitive()`, so the
             locked screen can redact them.
@@ -26,6 +26,9 @@ A line-by-line reading, not a parser: full-line `//` comments are left out. Each
             559, 561, 562: the App Group holds the snapshot only, see shared/DeploySnapshot.swift).
 12 strict   With strict protection no key is read in the background: the background refresh, the "Check now" shortcut,
             KeepAlive and the deploy follow ask `Keychain.mayRead(` before they read a key or ask for background time.
+13 mdm      A company's off switch is asked where the thing happens: screenshotProtection by the recording cover and
+            its "show for this recording" button; allowMacLink, allowQRLink and allowLinkedKeys by the Mac's keys and the
+            code; allowDemoMode by the demo switch itself.
 
     python3 -I ios/Tests/check-security.py [repo root]
 """
@@ -191,13 +194,37 @@ def check(root):
     notes = root / "ios/App/Notes.swift"
     if notes.exists():
         t = notes.read_text(encoding="utf-8")
-        if not ("lockOnOpen" in t and "NameMask.on" in t and re.search(r"\.body = hide \?", t)):
-            bad.append("lock: ios/App/Notes.swift: notifications must hide names with Unlock on open or masked names")
+        if not ("let hide = await PhoneStore.hideNames" in t and re.search(r"\(hide \?", t)):
+            bad.append("lock: ios/App/Notes.swift: notifications must hide names by PhoneStore.hideNames (app lock of the person or the MDM, masked names)")
+        if "NoteEnterprise.masked(" not in t:
+            bad.append("lock: ios/App/Notes.swift: notifications must follow the MDM's notificationPreview (NoteEnterprise.masked)")
+    rule = root / "ios/App/PhoneStore.swift"
+    if rule.exists():
+        t = rule.read_text(encoding="utf-8")
+        if not ('managedFlag("requireAppLock")' in t and "var hideNames: Bool { lockOnOpen || NameMask.on }" in t):
+            bad.append("lock: ios/App/PhoneStore.swift: hideNames must hold with the lock, also the MDM's requireAppLock, and masked names")
     summary = root / "ios/App/MorningSummaryNote.swift"
     if summary.exists():
         for number, line in code_lines(summary):
             if re.search(r"\.(name|shownName|message|domain)\b", line) and "text" in line:
                 bad.append(f"lock: ios/App/MorningSummaryNote.swift:{number}: a summary on the lock screen names a project")
+
+    # 13 mdm
+    for name, needle in (("RootParts.swift", "captureShown"), ("Overlays.swift", "showWhileCaptured = true")):
+        p = root / "ios/App" / name
+        if p.exists():
+            t = p.read_text(encoding="utf-8")
+            if needle in t and "screenshotGuard(user: false)" not in t:
+                bad.append(f"mdm: ios/App/{name}: names during a recording must ask screenshotGuard (MDM screenshotProtection)")
+    store = root / "ios/App/PhoneStore.swift"
+    if store.exists():
+        t = store.read_text(encoding="utf-8")
+        for needle, what in (("!ignoreLink, Self.linkRefusal == nil", "the Mac's iCloud keys (allowMacLink, allowLinkedKeys)"),
+                             ("if let why = Self.codeRefusal {", "keys from a code (allowQRLink, allowLinkedKeys)"),
+                             ("if demo, let why = ManagedConfig.current.refusal(.demoMode)", "the demo (allowDemoMode)"),
+                             ('if demoRefused { d.set(false, forKey: "demo") }', "a demo left on at launch (allowDemoMode)")):
+            if needle not in t:
+                bad.append(f"mdm: ios/App/PhoneStore.swift: the MDM's switch for {what} is not asked")
 
     # 9 share
     history = root / "ios/App/PhoneStoreHistory.swift"
@@ -268,7 +295,7 @@ def main():
     for problem in bad:
         print("FAIL", problem)
     if not bad:
-        print("ok   security rules: writes, Face ID, links, intents, keychain, lock screen, widgets, logs, sharing, plist, keys, strict protection")
+        print("ok   security rules: writes, Face ID, links, intents, keychain, lock screen, widgets, logs, sharing, plist, keys, strict protection, MDM switches")
     return 1 if bad else 0
 
 

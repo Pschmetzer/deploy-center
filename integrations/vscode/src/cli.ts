@@ -206,10 +206,14 @@ export async function loadProjects(run: Runner, timeoutMs: number): Promise<Load
   const warnings: string[] = [];
   if (c.code !== 0 || !changed) warnings.push(errorLine(c, "deploys changed"));
   if (s.code !== 0 || !status) warnings.push(errorLine(s, "deploys status"));
+  const projects = mergeProjects(changed, status);
+  // `changed` names what it left out only as prose on stderr: then no project it did not list is known to be up to date.
+  if (c.code !== 0 || !changed) for (const p of projects) if (!p.waiting) p.waitingUnknown = true;
   return {
-    projects: mergeProjects(changed, status),
+    projects,
     warning: warnings.length ? [...new Set(warnings)].join(" ") : null,
-    failed: !changed && !status,
+    // An empty list from a `status` that failed is not "no projects": no host answered.
+    failed: !projects.length && (!status || s.code !== 0),
   };
 }
 

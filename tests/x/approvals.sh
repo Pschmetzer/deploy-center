@@ -46,5 +46,8 @@ rm -rf "$DEPLOYS_CONFIG/hooks" "$DEPLOYS_CONFIG/control"
 has "none" "$(cli approvals)" "No Claude Code session waits for you."
 cli approvals --min x >/dev/null 2>&1; expect "--min needs minutes" "$?" "2"
 cli approvals --bogus >/dev/null 2>&1; expect "unknown option" "$?" "2"
+# control_rows measured askingS / waitingS a second before approvals took its own time: since stays the recorded one
+rows='[{"session":"a","state":"working","askingS":10,"asking":{"kind":"permission","since":1000}},{"session":"b","state":"waiting","waitingS":20,"waitingSince":990}]'
+expect "since does not move with the clock" "$(. ./lib/x-approvals.sh; approvals_from "$rows" '[]' 1011 2 | jq -c '[.waiting[].since]')" '[990,1000]'
 has "more lists it" "$(cli more)" "approvals"
 [ "$fails" = 0 ] && echo "approvals: all ok"; exit "$fails"

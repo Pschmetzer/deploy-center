@@ -34,7 +34,8 @@ enum CutDiff {
         return o
     }
 
-    static func changes(_ old: [String: Any], _ new: [String: Any]) -> [CutChange] {
+    static func changes(_ first: [String: Any], _ second: [String: Any]) -> [CutChange] {
+        let old = LookStore.open(first), new = LookStore.open(second)
         let a = old["cuts"] as? [[String: Any]] ?? [], b = new["cuts"] as? [[String: Any]] ?? []
         let ka = keys(a), kb = keys(b)
         let was = Dictionary(uniqueKeysWithValues: ka.enumerated().map { ($0.element, $0.offset) })

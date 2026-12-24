@@ -30,6 +30,7 @@ extension Store {
     private static var sent: DeploySnapshot.Autopilot?
     private static var sentAt = Date.distantPast
     private static let queue = DispatchQueue(label: "autopilot-phone", qos: .utility)
+    static func forget() { sent = nil; sentAt = .distantPast }
 
     static func push(_ state: DeploySnapshot.Autopilot?, now: Date = Date()) {
         // The waiting checks are only counted when something may go out.
@@ -39,6 +40,7 @@ extension Store {
         let out = state
         sent = state; sentAt = now
         queue.async {
+            guard UserDefaults.standard.bool(forKey: "phoneLink") else { return }   // switched off meanwhile
             let s = PhoneLink.writeAutopilot(.init(at: now, autopilot: out, mac: Host.current().localizedName))
             if s != errSecSuccess { Log.write("phone link: autopilot write \(s)") }
         }

@@ -40,6 +40,24 @@ enum NoteEnterprise {
         text(kind, count: count, project: project, mode: managed.preview(user: user))
     }
 
+    /// What Notes.post shows instead of its own words under <mode>: nil under "full". Under "counts" the kind of the
+    /// note's id ("failed:…") says how many of what; a note of no such kind, and every note under "none", says only
+    /// that something happened.
+    static func masked(id: String?, mode: String) -> (title: String, body: String)? {
+        guard mode != "full" else { return nil }
+        let kind: Kind?
+        switch (id ?? "").split(separator: ":").first.map(String.init) {
+        case "failed", "reminder": kind = .failed
+        case "live", "recovered": kind = .live
+        case "waiting", "stale": kind = .waiting
+        default: kind = nil
+        }
+        return text(kind ?? .failed, count: 1, project: nil, mode: kind == nil ? "none" : mode)
+    }
+
+    /// The morning and evening summary carry numbers only: "counts" keeps them, "none" does not.
+    static func summary(_ text: String, mode: String) -> String { mode == "none" ? masked(id: nil, mode: mode)?.body ?? text : text }
+
     // MARK: Categories (1247, 1260)
 
     enum Category: String, CaseIterable {

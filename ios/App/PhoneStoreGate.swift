@@ -22,6 +22,7 @@ extension PhoneStore {
         i.count = count
         i.passcode = LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)
         i.macKey = p.key
+        i.feed = demo || ignoreLink ? nil : feed
         let token = token(.github) ?? ""
         if let l = GateCache.login, l.token == token, !token.isEmpty { i.login = l.login }
         return i

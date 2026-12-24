@@ -157,7 +157,8 @@ When the speed mode only waits because the load is high (many Claude Code sessio
 command itself, to quit the Claude app (busy sessions get up to 3 minutes to finish their turn; transcripts and files stay)
 and to end Claude Code sessions in a terminal (`claude --resume <id>` continues them; `focus status` lists the commands).
 Once the backlog is 0, or two rounds in a row that the brake did not hold brought nothing, it opens the apps again and
-turns speed off if focus turned it on. `focus off` does that at once; `focus apps Claude,OtherApp` names more apps to quit.
+turns speed off if focus turned it on. It does the same, and names the error, after 30 minutes in which GitHub
+could not be read (for example `gh` signed out). `focus off` does that at once; `focus apps Claude,OtherApp` names more apps to quit.
 
 ## Repos without CI
 

@@ -1,6 +1,6 @@
 // Deploy Center — Tidy-up suggestion: Claude sessions whose pull requests are all merged or closed, as a list with one
-// "Archive all" click. The click only queues them (`deploys desktop-sessions archive --finished`); the archiving itself
-// happens in the Claude app, which confirms it. No pull request is closed and no branch deleted from here.
+// "Archive all" click. The click goes the same way as the one in the toolbar (DesktopArchive): it asks, queues them and
+// opens Claude with the prompt; a Claude session does the archiving. No pull request is closed and no branch deleted from here.
 
 import SwiftUI
 
@@ -22,8 +22,6 @@ enum SessionCleanup {
 
 struct SessionCleanupCard: View {
     @ObservedObject var mon = DesktopSessionsMonitor.shared
-    @State private var queued = false
-    @State private var failed = false
 
     var body: some View {
         let list = SessionCleanup.finished(mon.snapshot)
@@ -31,28 +29,15 @@ struct SessionCleanupCard: View {
             HStack {
                 Text(SessionCleanup.summary(list.count)).font(.callout)
                 Spacer()
-                Button(L("Archive all (\(list.count))", "Alle archivieren (\(list.count))")) { Task { await queue() } }
+                Button(L("Archive all (\(list.count))", "Alle archivieren (\(list.count))")) { Task { await DesktopArchive.queue(nil, count: list.count) } }
                     .disabled(list.isEmpty)
             }
             ForEach(list, id: \.session.id) { x in
                 Text("\(Demo.mask(DesktopSessionsText.name(x.session))) · \(DesktopSessionsText.prs(x.session))")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            if queued {
-                Text(L("Queued. The Claude app archives them and asks you first.", "Eingereiht. Die Claude-App archiviert sie und fragt vorher nach."))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            if failed {
-                Text(L("Could not queue them. In the terminal: deploys desktop-sessions archive --finished", "Das Einreihen ging nicht. Im Terminal: deploys desktop-sessions archive --finished"))
-                    .font(.caption).foregroundStyle(Color.warningText)
-            }
             Text(L("Pull requests are never closed and branches never deleted from here.", "Von hier aus werden nie Pull Requests geschlossen oder Branches gelöscht."))
                 .font(.caption).foregroundStyle(.secondary)
         }
-    }
-
-    private func queue() async {
-        queued = false; failed = false
-        do { _ = try await Tool.run(["desktop-sessions", "archive", "--finished"], timeout: 60); queued = true } catch { failed = true }
     }
 }

@@ -73,6 +73,8 @@ final class PhoneLinkModel: ObservableObject {
         busy = true
         defer { busy = false; if pendingPush { pendingPush = false; Task { await pushIfOn() } } }
         var keys = await Self.collect()
+        // Switched off while collecting: turnOff() has removed the keys, writing now would put them back.
+        guard on else { return false }
         keys.savingPerMonth = savingPerMonth
         if onlyIfChanged, !keys.isEmpty, let old = PhoneLink.read(), Self.sameKeys(old, keys) {
             if lastPush == nil { lastPush = old.updated }
@@ -98,6 +100,8 @@ final class PhoneLinkModel: ObservableObject {
     func turnOff() {
         let s = PhoneLink.remove()
         lastPush = nil; problem = nil
+        // What was sent is gone: a new connection sends it again.
+        PhoneFeedPhone.forget(); AutopilotPhone.forget()
         // Nothing there (or no keychain group in this build) is fine; anything else leaves the keys in iCloud.
         guard s != errSecSuccess, s != errSecItemNotFound, s != errSecMissingEntitlement else { return }
         problem = L("The keys could not be removed from iCloud Keychain (error \(s)).", "Die Schlüssel konnten nicht aus dem iCloud-Schlüsselbund gelöscht werden (Fehler \(s)).")
@@ -106,49 +110,84 @@ final class PhoneLinkModel: ObservableObject {
 
     /// The keys as the phone needs them. Vercel: the token made for the phone (the vercel CLI's own
     /// login is short-lived). Render: the key `deploys` uses. GitHub: the gh CLI's token, if any.
+    /// A key that could not be read now stays as the phone has it.
     nonisolated static func collect() async -> LinkedKeys {
         var k = LinkedKeys()
-        k.vercel = MacSecret.get(vercelPhoneKey) ?? ""
+        let old = PhoneLink.read()
+        k.vercel = MacSecret.read(vercelPhoneKey).or(old?.vercel)
         let teamFile = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/deploys/vercel-team")
         k.vercelTeam = ((try? String(contentsOf: teamFile, encoding: .utf8)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        k.render = ""
+        var render = KeyRead.absent
         for service in renderServices {
-            if let r = await output("/usr/bin/security", ["find-generic-password", "-a", NSUserName(), "-s", service, "-w"]) { k.render = r; break }
+            // 44: no such item.
+            let r = await run("/usr/bin/security", ["find-generic-password", "-a", NSUserName(), "-s", service, "-w"], absent: [44])
+            if r == .failed { render = .failed }
+            // A later entry counts after a failed one only while the phone has no Render key yet.
+            if case .value = r { if render != .failed || (old?.render ?? "").isEmpty { render = r }; break }
         }
+        k.render = render.or(old?.render)
         // Only when asked for (Settings → iPhone): the gh token's scopes are wider than the phone needs.
         // Normally decided at launch already (`migrateGitHubAtLaunch`); here only the keychain counts.
-        migrateGitHub(linkExists: { PhoneLink.read() != nil })
-        let own = MacSecret.get(githubOwnKey)
-        if githubSource(own: own, shareGh: UserDefaults.standard.bool(forKey: githubKey)) == .gh {
-            k.github = await output("/usr/bin/env", ["gh", "auth", "token"]) ?? ""
-        } else { k.github = own ?? "" }
+        migrateGitHub(linkExists: { old != nil })
+        var github = MacSecret.read(githubOwnKey)
+        if github != .failed, githubSource(own: github.or(nil), shareGh: UserDefaults.standard.bool(forKey: githubKey)) == .gh {
+            // 1: gh is not signed in, 127: there is no gh.
+            github = await run("/usr/bin/env", ["gh", "auth", "token"], absent: [1, 127])
+        }
+        k.github = github.or(old?.github)
         k.updated = Date()
         return k
     }
 
-    /// stdout of a command, trimmed; nil when it fails, prints nothing or takes longer than 15 s
-    /// (`gh` asking the keychain, say). No thread waits for it. Nothing is logged.
-    nonisolated private static func output(_ tool: String, _ args: [String]) async -> String? {
+    /// A key printed by a command; `.failed` also after 15 s (`gh` asking the keychain, say). No thread waits for
+    /// it. Nothing is logged.
+    nonisolated private static func run(_ tool: String, _ args: [String], absent: Set<Int32>) async -> KeyRead {
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = Tool.searchPath   // the one tool path, as for every other command
         let r = await Tool.exec(tool, args, env: env, timeout: 15)
-        guard r.status == 0 else { return nil }
-        let s = String(decoding: r.out, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-        return s.isEmpty ? nil : s
+        return .of(status: r.status, out: r.out, absent: absent)
     }
 }
 
 /// A secret of this app in the login keychain (the app created it, so reading it asks nothing).
+/// What reading a key gave: the key, that there is none, or that it could not be read (a busy Mac, a locked keychain).
+enum KeyRead: Equatable {
+    case value(String), absent, failed
+
+    /// What a command that prints a key gave; `absent`: its exit codes for "there is none", status nil: no answer. Pure.
+    static func of(status: Int32?, out: Data, absent: Set<Int32>) -> KeyRead {
+        guard let status else { return .failed }
+        if absent.contains(status) { return .absent }
+        guard status == 0 else { return .failed }
+        let s = String(decoding: out, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        return s.isEmpty ? .absent : .value(s)
+    }
+    /// The key to hand over: after a failed read the one from before. Pure.
+    func or(_ previous: String?) -> String {
+        switch self {
+        case .value(let s): return s
+        case .absent: return ""
+        case .failed: return previous ?? ""
+        }
+    }
+}
+
 enum MacSecret {
     private static func base(_ service: String) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: NSUserName()]
     }
-    static func get(_ service: String) -> String? {
+    static func read(_ service: String) -> KeyRead {
         var q = base(service); q[kSecReturnData as String] = true; q[kSecMatchLimit as String] = kSecMatchLimitOne
         var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
+        let status = SecItemCopyMatching(q as CFDictionary, &out)
+        if status == errSecItemNotFound { return .absent }
+        guard status == errSecSuccess, let d = out as? Data else { return .failed }
         let s = String(decoding: d, as: UTF8.self)
-        return s.isEmpty ? nil : s
+        return s.isEmpty ? .absent : .value(s)
+    }
+    static func get(_ service: String) -> String? {
+        if case .value(let s) = read(service) { return s }
+        return nil
     }
     /// Updates in place (the old token stays if writing fails); an empty value deletes.
     /// True when the keychain took it.
@@ -196,16 +235,14 @@ struct PhoneLinkSettings: View {
                     .onChange(of: on) { _, v in
                         if !v, resettingSwitch { resettingSwitch = false; return }
                         Task {
-                            if v { if !(await link.push()) { resettingSwitch = true; on = false } }
+                            // Already off again: leave the switch, or the next "off" would be taken for this reset.
+                            if v { if !(await link.push()), on { resettingSwitch = true; on = false } }
                             else { link.turnOff() }
                         }
                     }
             } else {
-                HStack {
-                    Text(L("This build cannot use iCloud Keychain. Use the QR code.", "Dieser Build kann den iCloud-Schlüsselbund nicht nutzen. Nimm den QR-Code."))
-                        .foregroundStyle(.secondary)
-                    Button(L("Show the QR code …", "QR-Code zeigen …")) { qr = true }.disabled(demoMode)
-                }
+                Text(L("This build cannot use iCloud Keychain. Use the QR code below.", "Dieser Build kann den iCloud-Schlüsselbund nicht nutzen. Nimm den QR-Code weiter unten."))
+                    .foregroundStyle(.secondary)
             }
             HStack {
                 SecureField(hasVercel ? L("Vercel token for the iPhone: saved", "Vercel-Token fürs iPhone: gespeichert")

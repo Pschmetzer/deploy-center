@@ -223,7 +223,9 @@ struct DetailStatusSection: View {
         // A deploy followed here shows its live state, like the row does (IDEEN-12 C9).
         if let r = store.running[p.key] {
             TimelineView(.periodic(from: .now, by: 15)) { ctx in
-                let elapsed = p.latestAt.map { ctx.date.timeIntervalSince($0) }
+                let start = DetailStatus.runStart(state: r, building: p.building, latestAt: p.latestAt,
+                                                  followed: FollowedRuns.fresh(now: ctx.date).first { $0.key == p.key }?.started)
+                let elapsed = start.map { ctx.date.timeIntervalSince($0) }
                 let left = elapsed.flatMap { HistoryInsight.remaining(elapsed: $0, typical: typical) }
                 VStack(alignment: .trailing, spacing: 4) {
                     HStack(spacing: 6) {

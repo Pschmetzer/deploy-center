@@ -754,6 +754,8 @@ struct SettingsView: View {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if !Self.confirmed { guard confirmLeaving() else { return .terminateCancel } }
         flushAll()
+        // A team agent would go on changing files with nobody reading its answer.
+        AgentsStore.shared.stopAll()
         // Sleep with the lid closed that the app turned off goes back on first (asks for the password); quits either way.
         if KeepAwake.shared.lidNeedsRestore {
             KeepAwake.shared.restoreLidBeforeQuit { NSApp.reply(toApplicationShouldTerminate: true) }
@@ -821,6 +823,9 @@ struct DeployCenterApp: App {
                             if let days { let r = DeepLink.reportSettings(days: days); UserDefaults.standard.set(r.choice, forKey: "reportDays"); UserDefaults.standard.set(r.custom, forKey: "reportCustomDays") }
                             openWindow(id: "report")
                         case .costs: store.openSettings(.costs); return
+                        case .control: openWindow(id: "control")
+                        case .hub: openWindow(id: "hub")
+                        case .prs: store.openSettings(.deploy, anchor: "prs"); return
                         case .journal(let project):
                             // The history is a sheet of the main window: the link shows the project it names there.
                             if let project, let req = Store.showRequest(project, items: store.allItems) { store.pendingShow = req }
@@ -1146,7 +1151,7 @@ struct MenuBarContent: View {
                 Button(L("Cancel \(Demo.mask(i.name))", "\(Demo.mask(i.name)) abbrechen")) { store.cancel(i) }
             }
             if active.count > 8 { Text(L("and \(active.count - 8) more", "und \(active.count - 8) weitere")) }
-            if active.count > 1 {
+            if active.count > 1, !store.observer {
                 Button(L("Cancel all \(active.count) deploys …", "Alle \(active.count) Deploys abbrechen …")) {
                     let a = NSAlert()
                     a.messageText = L("Cancel all \(active.count) deploys?", "Alle \(active.count) Deploys abbrechen?")

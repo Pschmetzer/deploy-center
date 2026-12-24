@@ -9,6 +9,13 @@ enum DetailStatus {
         return min(elapsed / t, 1)
     }
 
+    /// Since when the run followed here builds; nil: not known, so no time left and no bar. `latestAt` belongs to the
+    /// build before until the host shows the new one, and a rollback builds nothing.
+    static func runStart(state: String, building: Bool, latestAt: Date?, followed: Date?) -> Date? {
+        guard state != "rollback" else { return nil }
+        return [followed, building ? latestAt : nil].compactMap { $0 }.min()
+    }
+
     /// True once a build runs clearly longer than usual (the text then says "taking longer than usual").
     static func slow(elapsed: TimeInterval, typical: TimeInterval?) -> Bool {
         guard let t = typical, t > 0 else { return false }

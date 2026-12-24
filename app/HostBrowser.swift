@@ -178,7 +178,10 @@ extension AppBrowser {
             p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true
             p.message = L("Claude fixes the failed build in this folder (in Terminal).", "Claude behebt den fehlgeschlagenen Build in diesem Ordner (im Terminal).")
             p.prompt = L("Start fixing here", "Hier beheben")
-            if let s = UserDefaults.standard.string(forKey: Self.folderKey) { p.directoryURL = URL(fileURLWithPath: s, isDirectory: true) }
+            // This project's checkout first: the last folder is often another project's, one Return from a wrong fix.
+            await LocalCheckouts.shared.loadIfOld()
+            if let s = LocalCheckout.path(for: known?.repo, in: LocalCheckouts.shared.origins)
+                ?? UserDefaults.standard.string(forKey: Self.folderKey) { p.directoryURL = URL(fileURLWithPath: s, isDirectory: true) }
             NSApp.activate(ignoringOtherApps: true)
             guard p.runModal() == .OK, let dir = p.url else {
                 note = L("Saved as \(file.lastPathComponent); not started.", "Als \(file.lastPathComponent) gespeichert; nicht gestartet."); return

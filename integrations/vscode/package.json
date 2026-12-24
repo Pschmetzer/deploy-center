@@ -233,7 +233,38 @@
       },
       {
         "view": "deployCenter.pending",
-        "contents": "%welcome.pending%"
+        "contents": "%welcome.missing%",
+        "when": "deployCenter.state == missing"
+      },
+      {
+        "view": "deployCenter.pending",
+        "contents": "%welcome.empty%",
+        "when": "deployCenter.state == empty"
+      },
+      {
+        "view": "deployCenter.pending",
+        "contents": "%welcome.nomatch%",
+        "when": "deployCenter.state == nomatch"
+      },
+      {
+        "view": "deployCenter.pending",
+        "contents": "%welcome.error%",
+        "when": "deployCenter.state == error"
+      },
+      {
+        "view": "deployCenter.pending",
+        "contents": "%welcome.loading%",
+        "when": "!deployCenter.state || deployCenter.state == loading"
+      },
+      {
+        "view": "deployCenter.pending",
+        "contents": "%welcome.pending%",
+        "when": "deployCenter.state == ok && !deployCenter.waitingUnknown"
+      },
+      {
+        "view": "deployCenter.pending",
+        "contents": "%welcome.pendingUnknown%",
+        "when": "deployCenter.state == ok && deployCenter.waitingUnknown"
       }
     ],
     "menus": {

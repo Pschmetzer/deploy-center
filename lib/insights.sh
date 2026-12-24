@@ -416,6 +416,9 @@ journal_backup_main() {
     ( umask 077; cp "$jf" "$dir/$f.tmp" ) && chmod 600 "$dir/$f.tmp" 2>/dev/null && mv "$dir/$f.tmp" "$dir/$f" || { rm -f "$dir/$f.tmp"; die "Could not write $dir/$f"; }
     echo "Backed up the journal ($(wc -l < "$jf" | tr -d ' ') lines) to $dir/$f"
   fi
+  # The app's comments on entries lie beside the journal; the newest copy of them goes along.
+  f="$(dirname "$jf")/journal-notes.json"
+  [ ! -s "$f" ] || ( umask 077; cp "$f" "$dir/journal-notes.json" ) || die "Could not write $dir/journal-notes.json"
   journal_backup_files "$dir" | tail -n +"$((keep + 1))" | while IFS= read -r f; do rm -f "$dir/$f"; echo "Removed the old copy $f"; done
   if [ "$broken" != 0 ]; then
     echo "Warning: the chain of the journal is broken at $broken place(s) (deploys journal verify): the copy says so in its name." >&2

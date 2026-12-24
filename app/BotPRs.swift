@@ -65,6 +65,17 @@ struct BotPRsReport: Decodable, Equatable {
     }
 }
 
+/// The repos a check could not read, under its findings; nothing when it read them all.
+struct UnreadableRepos: View {
+    let repos: [String]?
+    var body: some View {
+        if let u = repos, !u.isEmpty {
+            Text(L("Not readable (no access): ", "Nicht lesbar (kein Zugriff): ") + u.map { Demo.mask($0) }.joined(separator: ", "))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
 struct BotPRsCard: View {
     @State private var report: BotPRsReport?
     @State private var checking = false
@@ -95,7 +106,7 @@ struct BotPRsCard: View {
                                     .foregroundStyle(p.ci == "failing" || p.stale ? Color.warningText : Color.secondary)
                             }
                             Spacer()
-                            if let s = p.url, let u = URL(string: s) { Link(L("Open", "Öffnen"), destination: u).font(.caption) }
+                            if let s = p.url, let u = URL(string: s), !Demo.on { Link(L("Open", "Öffnen"), destination: u).font(.caption) }
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -104,10 +115,7 @@ struct BotPRsCard: View {
                     }
                 }
             }
-            if let u = report?.unreadable, !u.isEmpty {
-                Text(L("Not readable (no access): ", "Nicht lesbar (kein Zugriff): ") + u.map { Demo.mask($0) }.joined(separator: ", "))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
+            UnreadableRepos(repos: report?.unreadable)
         }
     }
 

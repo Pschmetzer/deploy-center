@@ -64,6 +64,28 @@ struct CodexFixAllStatus: Decodable, Sendable {
     }
 }
 
+/// "Go on then": waits for the end of Codex's limit for as long as the app runs, not only while the Info Center is open.
+@MainActor final class CodexResume: ObservableObject {
+    static let shared = CodexResume()
+    @Published private(set) var at: Date?
+    /// The start at that time did not work: shown where the offer was.
+    @Published var failed: String?
+    private var task: Task<Void, Never>?
+
+    func schedule(_ when: Date) {
+        cancel()
+        at = when
+        task = Task {
+            try? await Task.sleep(nanoseconds: UInt64(max(60, when.timeIntervalSinceNow + 60) * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            at = nil
+            do { _ = try await Tool.run(["codex", "fix-all"], timeout: 60) }
+            catch { failed = (error as? ToolError)?.message ?? error.localizedDescription }
+        }
+    }
+    func cancel() { task?.cancel(); task = nil; at = nil; failed = nil }
+}
+
 struct CodexFixAllBar: View {
     /// Open findings a fix pull request can reach; at 0 the button still scans the new commits.
     let open: Int
@@ -78,8 +100,7 @@ struct CodexFixAllBar: View {
     /// When the current phase was first seen, for the time that is left.
     @State private var phase: (step: String, since: Date)?
     @State private var asking = false
-    @State private var resume: Task<Void, Never>?
-    @State private var resumeAt: Date?
+    @ObservedObject private var resume = CodexResume.shared
     @State private var status: CodexFixAllStatus?
     @State private var busy = false
     @State private var failed: String?
@@ -127,27 +148,26 @@ struct CodexFixAllBar: View {
                     Button(L("Scan every day at 06:00", "Täglich um 06:00 prüfen")) { call(["codex", "schedule", "on"]) }.controlSize(.small).disabled(busy)
                 }
             }
-            if let at = resumeAt {
+            if let at = resume.at {
                 HStack(spacing: 8) {
                     Text(L("Goes on at \(uiTime(at)), while the app is open.", "Macht um \(uiTime(at)) weiter, solange die App offen ist.")).font(.caption)
-                    Button(L("Cancel", "Abbrechen")) { resume?.cancel(); resumeAt = nil }.controlSize(.small)
+                    Button(L("Cancel", "Abbrechen")) { resume.cancel() }.controlSize(.small)
                 }
             } else if !running, let at = limitEnds {
                 HStack(spacing: 8) {
                     Text(L("Codex is at its usage limit until \(uiTime(at)).", "Codex ist bis \(uiTime(at)) am Limit.")).font(.caption).foregroundStyle(Color.warningText)
-                    Button(L("Go on then", "Dann weitermachen")) { goOn(at) }.controlSize(.small)
+                    Button(L("Go on then", "Dann weitermachen")) { resume.schedule(at) }.controlSize(.small)
                 }
             }
             if blocked > 0 {
                 Text(L("\(blocked) more finding(s) are in repos without push access; no fix pull request is possible there.",
                        "\(blocked) weitere Funde liegen in Repos ohne Schreibrecht, dort ist kein Fix-PR möglich.")).font(.caption).foregroundStyle(.secondary)
             }
-            if let failed { Text(failed).font(.caption).foregroundStyle(Color.dangerText).textSelection(.enabled) }
+            if let failed = failed ?? resume.failed { Text(failed).font(.caption).foregroundStyle(Color.dangerText).textSelection(.enabled) }
             Text(L("Codex findings only. A secret hit cannot be fixed by a commit: replace the key where it was issued.",
                    "Nur Codex-Funde. Einen Secret-Treffer behebt kein Commit: den Schlüssel dort ersetzen, wo er ausgestellt wurde."))
                 .font(.caption).foregroundStyle(.secondary)
         }
-        .onDisappear { resume?.cancel() }
         .task {
             while !Task.isCancelled {
                 await read()
@@ -161,13 +181,6 @@ struct CodexFixAllBar: View {
           "Codex liest zuerst die neuen Commits. Dann bearbeitet Claude \(open) offene Funde in \(repos) Repos und öffnet je Repo einen Pull Request. \(blocked) in Repos ohne Schreibrecht bleiben außen vor. Deployt wird nichts.")
     }
     private var limitEnds: Date? { (status?.run?.errors ?? []).compactMap { InfoText.resumeAt($0.error) }.first ?? InfoText.resumeAt(status?.limit) }
-    private func goOn(_ at: Date) {
-        resumeAt = at
-        resume = Task {
-            try? await Task.sleep(nanoseconds: UInt64(max(60, at.timeIntervalSinceNow + 60) * 1_000_000_000))
-            if !Task.isCancelled { resumeAt = nil; call(["codex", "fix-all"]) }
-        }
-    }
 
     /// What needs a look: errors, what Claude skipped and what it called no bug, each with the reason.
     private var items: [String] { (status?.run?.errors ?? []).map { L("Error", "Fehler") + " · \($0.repo ?? "?"): \($0.error ?? "")" } + settled(thisRun: true) }
@@ -213,6 +226,7 @@ struct CodexFixAllBar: View {
             do {
                 _ = try await Tool.run(args, timeout: 60)
                 failed = nil
+                resume.failed = nil   // what was done since clears the report of a later start that failed
             } catch {
                 failed = (error as? ToolError)?.message ?? error.localizedDescription
             }

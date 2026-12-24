@@ -204,12 +204,14 @@ extension InfoText {
 
 /// One finding after the other: B fix, K no bug, S later (14 days), arrow right skips.
 struct InfoTidyUp: View {
-    let list: [(repo: Overview.Repo, finding: CodexScanResult.Finding)]
+    /// As it was on opening: the window reloads meanwhile, and `at` would then jump over unseen findings.
+    @State var list: [(repo: Overview.Repo, finding: CodexScanResult.Finding)]
     @ObservedObject var actions: InfoActions
     let changed: () async -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var at = 0
     @State private var fix: [String] = []
+    @State private var leaving = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -244,10 +246,23 @@ struct InfoTidyUp: View {
                     else { Task { await changed() } }
                     dismiss()
                 }.keyboardShortcut(.defaultAction)
+                    // `run` does nothing while another action runs; the picks would be lost.
+                    .disabled(!fix.isEmpty && actions.busy != nil)
             }
         }
         .padding(18).frame(width: 600, height: 380)
-        .onExitCommand { dismiss() }
+        .onExitCommand { if fix.isEmpty { close() } else { leaving = true } }
+        .confirmationDialog(L("Close without fixing what you picked (\(fix.count))?", "Schließen, ohne das Ausgewählte (\(fix.count)) zu beheben?"),
+                            isPresented: $leaving, titleVisibility: .visible) {
+            Button(L("Close without fixing", "Ohne Beheben schließen"), role: .destructive) { close() }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+        }
+    }
+
+    /// Marks are saved already; the window behind reads them.
+    private func close() {
+        Task { await changed() }
+        dismiss()
     }
 
     private func mark(_ f: CodexScanResult.Finding, _ verdict: [String]) {

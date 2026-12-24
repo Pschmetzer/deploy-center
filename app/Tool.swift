@@ -72,7 +72,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 /// Asks before quitting (or restarting) while deploys run; true when the app may go. No question
 /// when nothing runs. The menu bar's Quit and `relaunchApp` share it.
 @MainActor func confirmQuit(running: Int, rollbacks: Int = 0, restart: Bool = false) -> Bool {
-    guard ExportQueue.shared.confirmQuit(restart: restart) else { return false }
+    guard ExportQueue.shared.confirmQuit(restart: restart), AgentsStore.shared.confirmQuit(restart: restart) else { return false }
     guard running > 0 || rollbacks > 0 else { return true }
     NSApp.activate(ignoringOtherApps: true)
     let a = NSAlert()
@@ -382,7 +382,7 @@ enum Tool {
                 Log.write("deploys \(Tool.loggable(args)): \(json.map { $0 + (msg.isEmpty ? "" : " | " + msg) } ?? plain)")
                 // The whole text is in the log; a toast or a row gets the end, where the cause usually is.
                 // Masked here: the text reaches banners, row details and loadError.
-                c.deliver(.failure(ToolError(message: shorten(LogTools.maskSecrets(CLIText.shown(text))), exitCode: p.terminationStatus)))
+                c.deliver(.failure(ToolError(message: shorten(LogTools.maskSecrets(CLIText.shown(text))), exitCode: p.terminationStatus, output: data)))
             }
             let read: @Sendable (FileHandle, Bool) -> Void = { h, isError in
                 let d = h.availableData
@@ -444,7 +444,7 @@ enum Tool {
     /// `status` is nil when it could not start or ran out of time.
     /// Without `env`, the program gets the filtered environment (see `execEnvironment`), not the app's own.
     static func exec(_ exe: String, _ args: [String], env: [String: String]? = nil, cwd: URL? = nil,
-                     mergeStderr: Bool = false, timeout: Double = 30) async -> (status: Int32?, out: Data) {
+                     mergeStderr: Bool = false, timeout: Double = 30, running: Running? = nil) async -> (status: Int32?, out: Data) {
         await withCheckedContinuation { cont in
             let p = Process()
             p.executableURL = URL(fileURLWithPath: exe)
@@ -477,6 +477,7 @@ enum Tool {
                 if d.isEmpty { h.readabilityHandler = nil; done(false) }
             }
             p.terminationHandler = { _ in
+                running?.finished()
                 c.lock.lock(); c.exited = true; c.lock.unlock()
                 done(false)
                 DispatchQueue.global().asyncAfter(deadline: .now() + 3) { done(true) }
@@ -485,6 +486,7 @@ enum Tool {
                 pipe.fileHandleForReading.readabilityHandler = nil
                 _ = c.claim(); cont.resume(returning: (nil, Data())); return
             }
+            if let running, !running.started(p.processIdentifier) { killTree(p.processIdentifier) }
             c.after(timeout) {
                 c.lock.lock(); let open = !c.answered; if open { c.timedOut = true }; c.lock.unlock()
                 guard open else { return }
@@ -573,6 +575,9 @@ struct ToolError: LocalizedError {
     var timedOut = false
     /// The script's exit code, when it ended by itself with one other than 0.
     var exitCode: Int32? = nil
+    /// What it printed on stdout before it failed, unmasked: a command that does several things says there which
+    /// ones worked. Data, so that printing the error never prints it.
+    var output: Data? = nil
     var errorDescription: String? { message }
 }
 

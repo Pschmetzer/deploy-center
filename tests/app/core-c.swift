@@ -29,6 +29,11 @@ private func unwrapped(_ x: Any) -> Any {
                            conflicts: [PRsReport.Row(repo: "o/r", pr: 1, title: "x", url: nil, state: nil, why: nil, key: nil)], events: nil, errors: nil)
     expect("prs news: seen conflict is not repeated", PRsNews.notes(report, seen: ["conflict:o/r#1"]).count, 0)
     expect("prs news: a new conflict is told", PRsNews.notes(report, seen: []).count, 1)
+    // Only ready pull requests: the menu line, and with it "Resolve and merge now", must still be there.
+    let onlyReady = PRsReport(claude: nil, settings: nil, schedule: nil,
+                              summary: PRsReport.Summary(open: 5, conflicts: 0, unknown: 0, ready: 5, red: 0, behind: 0, resolving: 0, mergedToday: 0, resolvedToday: 0, failedToday: 0),
+                              conflicts: nil, events: nil, errors: nil)
+    expect("prs line: only ready ones still give a line", PRsNews.line(onlyReady), "PRs: " + L("5 ready to merge", "5 bereit zum Mergen"))
 
     // Commits: a short sha equals its long form in both directions
     expect("same commit: short vs long", Item.sameCommit("abc1234", "abc1234def56"), true)
@@ -98,6 +103,15 @@ private func unwrapped(_ x: Any) -> Any {
 
     // Wait reasons, error patterns, token age, accounts
     expect("wait: approvals", WaitReason.text(.init(approvals: 2))?.contains("2") ?? false, true)
+    let answer = try! JSONDecoder().decode(TeamAsk.self, from: Data("""
+    {"project":"web","need":2,"ready":false,"sha":"aaaa1111","have":[{"user":"dev-two","via":"review"}],"phone":null}
+    """.utf8))
+    expect("wait: only the missing approvals are counted", [answer.missing, answer.covers("aaaa1111") ? 1 : 0, answer.covers("bbbb2222") ? 1 : 0], [1, 1, 0])
+    expect("wait: one of two given", WaitReason.text(.init(approvals: 2, approvalRead: answer)), WaitReason.text(.init(approvals: 1, approvalRead: TeamAsk(need: 1, ready: false))))
+    expect("wait: unknown does not claim that they are missing", WaitReason.text(.init(approvals: 1)) != WaitReason.text(.init(approvals: 1, approvalRead: TeamAsk(need: 1, ready: false))), true)
+    let approved = TeamAsk(need: 2, ready: true)
+    expect("wait: approved, so the rule behind it shows again", WaitReason.text(.init(holdRule: "x", approvals: 2, approvalRead: approved)), WaitReason.text(.init(holdRule: "x")))
+    expect("wait: approved, the rule button too", WaitReason.fix(.init(holdRule: "x", approvals: 2, approvalRead: approved)), WaitReason.Fix.rules)
     expect("wait: opens at", WaitReason.text(.init(freezeClosed: true, opensAt: "16:00"))?.contains("16:00") ?? false, true)
     expect("wait: speed", WaitReason.text(.init(speedDeploys: true)) != WaitReason.text(.init(speedDeploys: true, commitFailed: true)), true)
     expect("wait: rule button", WaitReason.fix(.init(holdRule: "x")), WaitReason.Fix.rules)

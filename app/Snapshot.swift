@@ -99,7 +99,7 @@ extension Store {
             let status: DeploySnapshot.Project.Status
             if i.building || i.state.isActive { status = .building }
             else if i.failed { status = .failed }
-            else if i.hasNewCommits && i.state == .idle { status = .waiting }
+            else if i.hasNewCommits && i.notShipping { status = .waiting }
             else { continue }
             var row = DeploySnapshot.Project(name: Demo.mask(i.name), platform: i.platform.rawValue, status: status,
                                              commits: i.pendingCommits ?? 0, prs: i.pendingPRs ?? 0,

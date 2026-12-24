@@ -331,13 +331,22 @@ final class DiskModel: ObservableObject {
     /// Merged worktrees next to the projects (`disk clear worktrees-merged`), checked against GitHub; slow, so on its own.
     @Published var extras: [String: DiskReport.Category] = [:]
     @Published var checkingMerged = false
+    /// When the slow checks last ran through; their numbers are from then, not from the last measurement.
+    @Published var checkedAt: Date?
     /// Which slow check runs now ("7 of 20: Old installers").
     @Published var checkProgress: String?
     /// 0…1: the share of the slow checks that have been started (the bar next to `checkProgress`).
     @Published var checkFraction = 0.0
     var merged: DiskReport.Category? { extras["worktrees-merged"] }
     /// After how many days Claude Code transcripts go with the button (`deploys disk transcript-days`).
-    @Published var transcriptDays = UserDefaults.standard.integer(forKey: "diskTranscriptDays") == 0 ? 14 : UserDefaults.standard.integer(forKey: "diskTranscriptDays")
+    @Published var transcriptDays = 14
+    /// The days the CLI will really use (disk.json, else cleanupPeriodDays, else 14): the confirmation names them.
+    func loadTranscriptDays() async {
+        if let d = try? await Tool.run(["disk", "transcript-days"], timeout: 30), let n = Self.days(d) { transcriptDays = n }
+    }
+    nonisolated static func days(_ d: Data) -> Int? { Int(String(decoding: d, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)) }
+    /// The fixed choices and a value set elsewhere, so the picker never shows an empty selection.
+    nonisolated static func dayChoices(_ current: Int) -> [Int] { Set([3, 7, 14, 30, current]).sorted() }
     /// "Clean up automatically": the perf agent also clears old Claude things, daily (`deploys disk auto-all`).
     @Published var autoAll = false
     func loadAutoAll() async {
@@ -354,7 +363,6 @@ final class DiskModel: ObservableObject {
         transcriptDays = d; error = nil; messageAtMap = false
         do {
             _ = try await Tool.run(["disk", "transcript-days", String(d)], timeout: 30)
-            UserDefaults.standard.set(d, forKey: "diskTranscriptDays")
         } catch { transcriptDays = old; self.error = error.localizedDescription }
         await load(refresh: false)
     }
@@ -465,6 +473,7 @@ final class DiskModel: ObservableObject {
         do {
             plan = try DiskDecode.decode(DiskFreeResult.self, from: try await Tool.run(["disk", "free", "--json"], timeout: 600))
             planAt = Date()
+            await loadTranscriptDays()
             return true
         } catch { self.error = "\(error.localizedDescription)"; return false }
     }
@@ -484,6 +493,7 @@ final class DiskModel: ObservableObject {
         let t = Task { await runChecks() }
         checkTask = t
         await t.value
+        if !t.isCancelled { checkedAt = Date() }
         checkTask = nil; checkingMerged = false; end("merged")
     }
 
@@ -871,7 +881,7 @@ struct DiskSpaceSection: View {
                         Text(L("Measuring what can go …", "Wird gemessen, was weg kann …")).font(.headline)
                     }
                     Picker(L("Delete old Claude things after", "Alte Claude-Sachen löschen nach"), selection: Binding(get: { disk.transcriptDays }, set: { d in Task { await disk.setTranscriptDays(d) } })) {
-                        ForEach([3, 7, 14, 30], id: \.self) { d in Text(L("\(d) days", "\(d) Tagen")).tag(d) }
+                        ForEach(DiskModel.dayChoices(disk.transcriptDays), id: \.self) { d in Text(L("\(d) days", "\(d) Tagen")).tag(d) }
                     }
                     .pickerStyle(.menu).fixedSize().font(.caption)
                     Toggle(L("Clean up automatically every day (with backups)", "Jeden Tag automatisch aufräumen (mit Sicherung)"),
@@ -909,7 +919,7 @@ struct DiskSpaceSection: View {
 
             if let r = disk.report {
                 group(L("Freed by the button", "Räumt der Knopf"), "arrow.3.trianglepath", cats(r, ["auto"]))
-                group(L("You decide", "Entscheidest du"), "hand.raised", disk.extras.values.filter { $0.kb > 0 }.sorted { $0.kb > $1.kb } + cats(r, Set(r.categories.map(\.action)).subtracting(["auto", "never"])))
+                group(Self.decideTitle(checked: disk.checkedAt), "hand.raised", disk.extras.values.filter { $0.kb > 0 }.sorted { $0.kb > $1.kb } + cats(r, Set(r.categories.map(\.action)).subtracting(["auto", "never"])))
                 if disk.checkingMerged {
                     HStack {
                         ProgressView(value: disk.checkFraction) { Text(disk.checkProgress ?? L("Checking …", "Wird geprüft …")).font(.caption) }
@@ -934,14 +944,14 @@ struct DiskSpaceSection: View {
                     DiskElapsed(op: "measure")
                 }
             }
-            Button(L("Measure again", "Neu messen")) { Task { await disk.load(refresh: true) } }.disabled(disk.measuring || disk.freeing)
+            Button(L("Measure again", "Neu messen")) { Task { await disk.load(refresh: true); await disk.loadMerged() } }.disabled(disk.measuring || disk.freeing)
         }
         // Tasks of their own: scrolling the section out of the lazy list must not cancel a measurement.
         .onAppear {
             disk.start()
             if disk.report == nil && !disk.measuring { Task { await disk.load(refresh: false) } }
             if disk.extras.isEmpty { Task { await disk.loadMerged() } }
-            Task { await disk.loadAutoAll() }
+            Task { await disk.loadAutoAll(); await disk.loadTranscriptDays() }
         }
         .sheet(isPresented: $confirming) { DiskFreeConfirm(shown: $confirming) }
         .sheet(isPresented: Binding(get: { listing != nil }, set: { if !$0 { listing = nil } })) {
@@ -953,6 +963,12 @@ struct DiskSpaceSection: View {
             Button(DiskText.clearConfirm(c.id, c.kb), role: DiskText.keepsFiles.contains(c.id) ? nil : .destructive) { Task { await disk.clear(c.id) } }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: { c in Text(DiskText.clearWhat(c.id)) }
+    }
+
+    nonisolated static func decideTitle(checked: Date?) -> String {
+        guard let checked else { return L("You decide", "Entscheidest du") }
+        let t = uiTimeOrDay(checked)
+        return L("You decide · checked \(t)", "Entscheidest du · geprüft \(t)")
     }
 
     @ViewBuilder private func group(_ title: String, _ icon: String, _ items: [DiskReport.Category]) -> some View {

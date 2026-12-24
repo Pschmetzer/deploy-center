@@ -14,6 +14,16 @@ struct SiteCheckResult: Equatable, Identifiable {
     let rows: [Row]
     let failed: Bool
 
+    static func unread(_ title: String) -> Row { Row(title: title, detail: L("no usable answer, not checked", "keine brauchbare Antwort, nicht geprüft"), warn: true) }
+
+    /// A page the check could not read never counts as in order: the headline says how many, each gets a warning row.
+    /// `found`: the report has findings too, so its headline stays in front. Pure.
+    func unchecked(_ pages: [Row], found: Bool) -> SiteCheckResult {
+        if pages.isEmpty { return self }
+        let note = pages.count == 1 ? L("1 page not checked.", "1 Seite nicht geprüft.") : L("\(pages.count) pages not checked.", "\(pages.count) Seiten nicht geprüft.")
+        return SiteCheckResult(id: id, title: title, summary: found ? "\(summary) \(note)" : note, rows: rows + pages, failed: failed)
+    }
+
     static func dns(_ r: DNSCheckReport?) -> SiteCheckResult {
         SiteCheckResult(id: "dns", title: L("DNS records", "DNS-Einträge"), summary: r?.summary ?? failedText("dns-check"),
                         rows: (r?.shown ?? []).map { Row(title: $0.host, detail: DNSCheckReport.line($0), warn: $0.state != "unknown") }, failed: r == nil)
@@ -21,7 +31,8 @@ struct SiteCheckResult: Equatable, Identifiable {
 
     static func seo(_ r: SEOCheckReport?) -> SiteCheckResult {
         SiteCheckResult(id: "seo", title: L("Search engines", "Suchmaschinen"), summary: r?.summary ?? failedText("seo-check"),
-                        rows: (r?.sites ?? []).filter { $0.state == "hidden" }.map { Row(title: "\($0.platform):\($0.name)", detail: SEOCheckReport.reason($0), warn: true) },
+                        rows: (r?.sites ?? []).filter { $0.state == "hidden" || $0.state == "down" }
+                            .map { Row(title: "\($0.platform):\($0.name)", detail: $0.state == "down" ? SEOCheckReport.unchecked($0) : SEOCheckReport.reason($0), warn: true) },
                         failed: r == nil)
     }
 
@@ -30,6 +41,7 @@ struct SiteCheckResult: Equatable, Identifiable {
                         rows: (r?.sites ?? []).filter { $0.grade != nil && $0.grade != "A" }
                             .map { Row(title: "\($0.grade ?? "–")  \($0.platform):\($0.name)", detail: L("Missing: ", "Fehlt: ") + HeadersCheckReport.missing($0), warn: $0.state == "weak") },
                         failed: r == nil)
+            .unchecked((r?.sites ?? []).filter { $0.state == "down" }.map { unread("\($0.platform):\($0.name)") }, found: (r?.sites ?? []).contains { $0.grade != nil })
     }
 
     static func redirects(_ r: RedirectCheckReport?) -> SiteCheckResult {
@@ -37,6 +49,7 @@ struct SiteCheckResult: Equatable, Identifiable {
                         rows: (r?.domains ?? []).filter { $0.state == "problem" }
                             .map { Row(title: $0.host, detail: $0.problems.map(RedirectCheckReport.problem).joined(separator: "; "), warn: true) },
                         failed: r == nil)
+            .unchecked((r?.domains ?? []).filter { $0.state == "down" }.map { unread($0.host) }, found: (r?.problems ?? 0) > 0)
     }
 
     static func mixed(_ r: MixedContentReport?) -> SiteCheckResult {
@@ -44,24 +57,28 @@ struct SiteCheckResult: Equatable, Identifiable {
                         rows: (r?.sites ?? []).filter { !$0.blocked.isEmpty || !$0.warned.isEmpty }
                             .map { Row(title: $0.project, detail: MixedContentReport.line($0), warn: !$0.blocked.isEmpty) },
                         failed: r == nil)
+            .unchecked((r?.sites ?? []).filter { !$0.reached }.map { unread($0.project) }, found: (r?.blocked ?? 0) + (r?.warned ?? 0) > 0)
     }
 
     static func cookies(_ r: CookieCheckReport?) -> SiteCheckResult {
         SiteCheckResult(id: "cookies", title: L("Cookies", "Cookies"), summary: r?.summary ?? failedText("cookie-check"),
                         rows: (r?.sites ?? []).filter { $0.weak > 0 }.map { Row(title: $0.project, detail: CookieCheckReport.line($0), warn: true) },
                         failed: r == nil)
+            .unchecked((r?.sites ?? []).filter { !$0.reached }.map { unread($0.project) }, found: (r?.weak ?? 0) > 0)
     }
 
     static func cache(_ r: CacheCheckReport?) -> SiteCheckResult {
         SiteCheckResult(id: "cache", title: L("Caching", "Caching"), summary: r?.summary ?? failedText("cache-check"),
                         rows: (r?.sites ?? []).filter { $0.problems > 0 }.map { Row(title: $0.project, detail: CacheCheckReport.line($0), warn: true) },
                         failed: r == nil)
+            .unchecked((r?.sites ?? []).filter { !$0.reached }.map { unread($0.project) }, found: (r?.problems ?? 0) > 0)
     }
 
     static func compression(_ r: CompressCheckReport?) -> SiteCheckResult {
         SiteCheckResult(id: "compression", title: L("Compression", "Komprimierung"), summary: r?.summary ?? failedText("compress-check"),
                         rows: (r?.sites ?? []).filter { $0.problems > 0 }.map { Row(title: $0.project, detail: CompressCheckReport.line($0), warn: true) },
                         failed: r == nil)
+            .unchecked((r?.sites ?? []).filter { !$0.reached }.map { unread($0.project) }, found: (r?.problems ?? 0) > 0)
     }
 
     static func meta(_ r: MetaCheckReport?) -> SiteCheckResult {
@@ -69,23 +86,31 @@ struct SiteCheckResult: Equatable, Identifiable {
                         rows: (r?.sites ?? []).filter { !$0.problems.isEmpty }
                             .map { Row(title: $0.project, detail: $0.problems.map(MetaCheckReport.problem).joined(separator: "; "), warn: true) },
                         failed: r == nil)
+            .unchecked((r?.sites ?? []).filter { !$0.reached }.map { unread($0.project) }, found: (r?.problems ?? 0) > 0)
     }
 
     static func tls(_ r: TLSCheckReport?) -> SiteCheckResult {
         SiteCheckResult(id: "tls", title: "TLS", summary: r?.summary ?? failedText("tls-check"),
                         rows: (r?.sites ?? []).filter { !$0.problems.isEmpty }.map { Row(title: $0.project, detail: TLSCheckReport.line($0), warn: true) },
                         failed: r == nil)
+            // A site that answers only over TLS 1.0 is a finding, not an unread one.
+            .unchecked((r?.sites ?? []).filter { !$0.reached && $0.problems.isEmpty }.map { unread($0.project) }, found: (r?.problems ?? 0) > 0)
     }
 
     static func notFound(_ r: NotFoundCheckReport?) -> SiteCheckResult {
         SiteCheckResult(id: "notfound", title: L("Missing pages", "Fehlende Seiten"), summary: r?.summary ?? failedText("notfound-check"),
                         rows: (r?.sites ?? []).filter { !$0.problems.isEmpty }.map { Row(title: $0.project, detail: NotFoundCheckReport.line($0), warn: true) },
                         failed: r == nil)
+            .unchecked((r?.sites ?? []).filter { $0.state == "unreached" }.map { unread($0.project) }
+                + (r?.sites ?? []).filter { $0.state == "other" }.map {
+                    Row(title: $0.project, detail: L("answers \($0.status), not a 404", "antwortet \($0.status), kein 404"), warn: true)
+                }, found: (r?.problems ?? 0) > 0)
     }
 
     static func securityTxt(_ r: SecurityTxtReport?) -> SiteCheckResult {
         SiteCheckResult(id: "securitytxt", title: "security.txt", summary: r?.summary ?? failedText("security-txt"),
-                        rows: (r?.sites ?? []).filter { !$0.problems.isEmpty }.map { Row(title: $0.project, detail: $0.problems.joined(separator: "; "), warn: true) },
+                        rows: (r?.sites ?? []).filter { !$0.problems.isEmpty || $0.status == 0 }
+                            .map { Row(title: $0.project, detail: $0.status == 0 ? L("not checked: no answer", "nicht geprüft: keine Antwort") : $0.problems.joined(separator: "; "), warn: true) },
                         failed: r == nil)
     }
 
@@ -93,18 +118,21 @@ struct SiteCheckResult: Equatable, Identifiable {
         SiteCheckResult(id: "images", title: L("Images", "Bilder"), summary: r?.summary ?? failedText("image-check"),
                         rows: (r?.sites ?? []).filter { $0.problems > 0 }.map { Row(title: $0.project, detail: ImageCheckReport.line($0), warn: true) },
                         failed: r == nil)
+            .unchecked((r?.sites ?? []).filter { !$0.reached }.map { unread($0.project) }, found: (r?.problems ?? 0) > 0)
     }
 
     static func sitemap(_ r: SitemapCheckReport?) -> SiteCheckResult {
         SiteCheckResult(id: "sitemap", title: "Sitemap", summary: r?.summary ?? failedText("sitemap-check"),
                         rows: (r?.sites ?? []).filter { !$0.problems.isEmpty }.map { Row(title: $0.project, detail: $0.problems.joined(separator: "; "), warn: true) },
                         failed: r == nil)
+            .unchecked((r?.sites ?? []).filter { $0.state == "unreached" }.map { unread($0.project) }, found: (r?.problems ?? 0) + (r?.without ?? 0) > 0)
     }
 
     static func a11y(_ r: A11yCheckReport?) -> SiteCheckResult {
         SiteCheckResult(id: "a11y", title: L("Accessibility", "Barrierefreiheit"), summary: r?.summary ?? failedText("access-check"),
                         rows: (r?.sites ?? []).filter { !$0.problems.isEmpty }.map { Row(title: $0.project, detail: $0.problems.joined(separator: "; "), warn: true) },
                         failed: r == nil)
+            .unchecked((r?.sites ?? []).filter { !$0.reached }.map { unread($0.project) }, found: (r?.problems ?? 0) > 0)
     }
 
     static func failedText(_ cmd: String) -> String {

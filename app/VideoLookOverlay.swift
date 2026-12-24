@@ -31,6 +31,29 @@ extension LookMath {
         if h <= 0 { h = w / shape }
         return CGRect(x: x, y: y, width: w, height: h)
     }
+
+    /// `position` in a frame of `old` pixels, carried over into one of `new`: corners stay corners and the middle
+    /// the middle, the picture keeps its shape and (between frames with the same short side) its size, and what was
+    /// inside stays inside. Written as it was read, in pixels or in parts of the frame.
+    static func moved(_ position: [String: Any], natural: CGSize, from old: CGSize, to new: CGSize) -> [String: Any] {
+        let r = overlayRect(position, natural: natural, frame: old)
+        var k = min(new.width, new.height) / min(old.width, old.height)
+        if r.width <= old.width && r.height <= old.height { k = min(k, new.width / r.width, new.height / r.height) }
+        let w = r.width * k, h = r.height * k
+        func along(_ at: CGFloat, _ free: CGFloat, _ room: CGFloat) -> CGFloat { (free > 0 ? at / free : 0.5) * room }
+        let x = along(r.minX, old.width - r.width, new.width - w), y = along(r.minY, old.height - r.height, new.height - h)
+        // A part above 1 would read as pixels: what outgrows the new frame is written in pixels.
+        let parts = ["x", "y", "width", "height"].allSatisfy { num(position[$0]) <= 1 }
+            && max(x / new.width, y / new.height, w / new.width, h / new.height) <= 1
+        func written(_ v: CGFloat, _ whole: CGFloat) -> Any { parts ? Double(v / whole) as Any : Int(v.rounded()) as Any }
+        var out = position
+        out["x"] = written(x, new.width); out["y"] = written(y, new.height)
+        if num(position["width"]) > 0 { out["width"] = written(w, new.width) }
+        if num(position["height"]) > 0 { out["height"] = written(h, new.height) }
+        // Without a size the picture has its own: one that had to shrink needs it written down.
+        if k < 1, num(position["width"]) <= 0, num(position["height"]) <= 0 { out["width"] = written(w, new.width) }
+        return out
+    }
 }
 
 extension VideoProject {
@@ -53,6 +76,17 @@ extension VideoProject {
             out.append(LookOverlay(cut: c, entry: nil, source: c.source, start: c.inS, length: c.length, position: nil, opacity: 1))
         }
         return out
+    }
+
+    /// The overlays' places count in the frame: another format carries them over.
+    func moveOverlays(from old: CGSize, to new: CGSize?) {
+        // A frame without a size (a clip whose picture size did not load) gives nothing to count from.
+        guard let new, new != old, min(old.width, old.height, new.width, new.height) > 0, !entries.isEmpty else { return }
+        var all = entries
+        for o in overlays {
+            if let i = o.entry, let p = o.position { all[i]["position"] = LookMath.moved(p, natural: overlaySizes[o.source] ?? old, from: old, to: new) }
+        }
+        entries = all
     }
 
     /// Writes an overlay's time or place into its entry, making one for a cut that had none. One step for ⌘Z.

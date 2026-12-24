@@ -184,7 +184,7 @@ struct LookPreview: View {
                                 guard let o = over else {
                                     let start = p.starts()[uid] ?? 0
                                     p.look(uid) {
-                                        let at = $0.placement(at: (p.clock.now - start) / max(0.001, $0.length))
+                                        let at = $0.placement(at: (p.clock.now - start) / max(0.001, $0.length), box: p.clipBoxes[uid], frame: p.overlayFrame)
                                         $0.follows = false; $0.placement.x = at.x + dx; $0.placement.y = at.y + dy
                                     }
                                     return

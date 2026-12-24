@@ -212,6 +212,8 @@ The exceptions: these can only be **tightened** on this Mac, never loosened.
   [More rules](#more-rules): only on.
 - `iphone`: only turn phone deploys or rollbacks off, ask for biometrics, or set `approvals`.
 - `observers`, `freeze`, `quietDays`: they add up. A Mac can add to them but not remove.
+- Closed times in `window.json` (`deny`, what `deploys freeze` writes) apply on top of the shared `window`; they never
+  replace it.
 
 `freezeExempt`, `hotfixApprovals`, `production` and `approverGroups` in this Mac's files are ignored.
 

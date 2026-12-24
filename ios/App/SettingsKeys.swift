@@ -20,7 +20,9 @@ extension SettingsView {
 
     @ViewBuilder var macSection: some View {
         Section {
-            if store.linked != nil && !store.ignoreLink {
+            if let why = PhoneStore.linkRefusal {
+                Label(why, systemImage: "lock.shield").foregroundStyle(.secondary)
+            } else if store.linked != nil && !store.ignoreLink {
                 Label(L("Connected to the Mac (iCloud Keychain)", "Mit dem Mac verbunden (iCloud-Schlüsselbund)"), systemImage: "checkmark.circle.fill")
                     .foregroundStyle(Color.successText)
                 if let at = store.linked?.updated {

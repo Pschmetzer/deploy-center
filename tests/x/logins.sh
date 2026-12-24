@@ -20,6 +20,16 @@ echo "{\"crm\": $(( $(date +%s) - 12*86400 ))}" > "$DEPLOYS_CONFIG/logins-state.
 expect "close to the end is expiring" "$(cli logins list --json | jq -r '.[]|select(.id=="crm")|.state')" "expiring"
 has "watch warns" "$(cli logins watch 2>&1)" "crm: expiring"
 expect "watch exit 1" "$(cli logins watch >/dev/null 2>&1; echo $?)" "1"
+# One notification per state, not one per run.
+rm -f "$DEPLOYS_CONFIG/logins-notified.json"
+watch() { DEPLOYS_NOTIFY=0 DEPLOYS_NOTIFY_CMD="cat >> '$tmp/said'" cli logins watch >/dev/null 2>&1; }
+said() { grep -c 'Sign in again' "$tmp/said" 2>/dev/null; }
+watch; watch; expect "watch: the same state is told once" "$(said)" "1"
+echo "{\"crm\": $(( $(date +%s) - 40*86400 ))}" > "$DEPLOYS_CONFIG/logins-state.json"; watch; watch
+expect "watch: expired is news once more" "$(said)" "2"
+cli logins mark crm >/dev/null; watch
+echo "{\"crm\": $(( $(date +%s) - 40*86400 ))}" > "$DEPLOYS_CONFIG/logins-state.json"; watch
+expect "watch: after signing in again it is told again" "$(said)" "3"
 # Which account belongs to which service.
 echo '[{"id":"crm","url":"https://crm.example.test","profile":"P1"}]' > "$DEPLOYS_CONFIG/logins.json"
 expect "account: nothing known, nothing printed" "$(cli logins account)" ""
@@ -57,7 +67,8 @@ echo '[{"id":"crm","url":"https://crm.example.test/start"}]' > "$DEPLOYS_CONFIG/
 export DEPLOYS_TESTING=1 DEPLOYS_CLAUDE_BROWSER_DIR="$tmp/cb" DEPLOYS_CLAUDE_BROWSER_NOAPP=1
 expect "access: unknown without the app" "$(cli logins list --json | jq -r '.[]|select(.id=="crm")|.access')" "unknown"
 mkdir -p "$tmp/cb/inbox" "$tmp/cb/outbox"
-( for _ in $(seq 1 300); do for f in "$tmp"/cb/inbox/*.json; do [ -f "$f" ] || continue
+# It answers as long as the suite runs: a fixed number of rounds was over too soon on a busy Mac, and each question then waited 12 minutes.
+( while [ -d "$tmp" ]; do for f in "$tmp"/cb/inbox/*.json; do [ -f "$f" ] || continue
     id="$(basename "$f" .json)"; c="$(jq -r .cmd "$f")"; mv "$f" "$tmp/asked-$c.json"
     case "$c" in
       login-stored) a='{"ok":true,"stored":{"crm":true},"browser":{"crm":"connected"}}' ;;
@@ -89,7 +100,7 @@ echo '[{"id":"crm","url":"https://crm.example.test/start"}]' > "$DEPLOYS_CONFIG/
 export DEPLOYS_CLAUDE_BROWSER_DIR="$tmp/cb2"; mkdir -p "$tmp/cb2/inbox" "$tmp/cb2/outbox"
 restart() {  # <command> [args]: takes the request, "restarts", answers a second one
   local n=0 g i; echo 1 > "$tmp/cb2/pid"; : > "$tmp/cb2/n"
-  ( for i in $(seq 1 80); do for g in "$tmp"/cb2/inbox/*.json; do [ -f "$g" ] || continue
+  ( while [ -d "$tmp" ]; do for g in "$tmp"/cb2/inbox/*.json; do [ -f "$g" ] || continue
       n=$((n + 1)); echo "$n" > "$tmp/cb2/n"; mv "$g" "$tmp/again.json"
       if [ "$n" = 1 ]; then echo 2 > "$tmp/cb2/pid"; else printf '{"ok":true,"result":"signed-in"}' > "$tmp/cb2/outbox/$(basename "$g")"; exit; fi
     done; sleep 0.1; done ) & g=$!

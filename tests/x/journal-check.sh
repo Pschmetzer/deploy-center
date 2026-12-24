@@ -36,5 +36,10 @@ echo "$good" > "$DEPLOYS_JOURNAL"; cli journal-check >/dev/null 2>&1; expect "cl
 echo "$bad" > "$DEPLOYS_JOURNAL"; cli journal-check >/dev/null 2>&1; expect "cli: a bad one exits 1" "$?" "1"
 expect "cli: --json names the file" "$(cli journal-check --json | jq -r '.file == env.DEPLOYS_JOURNAL')" "true"
 expect "cli: the journal is not changed" "$(printf '%s\n' "$bad" | cmp - "$DEPLOYS_JOURNAL" >/dev/null && echo same)" "same"
+# Every result lib/ writes is known: journal_add and journal_cli, and the PR run's events (a "pushed" one is journalled as resolved, updated or fixed).
+written="$( { grep -hE 'journal_(add|cli) ' deploys lib/*.sh | grep -v '^[[:space:]]*#' | sed 's|declare -F journal_add >/dev/null||' | sed -nE 's/.*journal_(add|cli) ("\$[^"]*"|"[^"]*"|[^" ]+) ("\$\([^)]*\)[^"]*"|"[^"]*"|[^" ]+) ([a-z][a-z-]*)( .*|$)/\4/p'
+  grep -hoE '(prs_event [a-z]+|prs_tc_pass) "\$[^ ]+" "?[a-z]+' lib/*.sh | awk '{w=$NF; gsub(/"/,"",w); if (w == "pushed") w = ($2 == "fix" ? "fixed" : $2 == "resolve" ? "resolved" : "updated"); print w}'; } | sort -u)"
+expect "the search sees the writers" "$(grep -cxE 'ended|ok|migration-resolved|check-removed|resolved|fixed|red|handed|stalled' <<<"$written")" "9"
+expect "every result the CLI writes is known" "$(jq -Rsc --argjson k "$JOURNAL_RESULTS" 'split("\n") - [""] - $k' <<<"$written")" "[]"
 has "more lists it" "$(cli more)" "journal-check"
 exit "$fails"

@@ -33,6 +33,12 @@ func runDetailChecks() {
     // IDEEN-74 B: the status section of the detail.
     check(DetailStatus.progress(elapsed: 30, typical: 120) == 0.25 && DetailStatus.progress(elapsed: 500, typical: 120) == 1 && DetailStatus.progress(elapsed: 5, typical: nil) == nil && DetailStatus.progress(elapsed: 5, typical: 0) == nil, "detail: build progress")
     check(DetailStatus.slow(elapsed: 200, typical: 120) && !DetailStatus.slow(elapsed: 100, typical: 120) && !DetailStatus.slow(elapsed: 900, typical: nil), "detail: slower than usual")
+    let old = Date(timeIntervalSince1970: 1_000), began = Date(timeIntervalSince1970: 50_000)
+    check(DetailStatus.runStart(state: "starting", building: false, latestAt: old, followed: nil) == nil
+          && DetailStatus.runStart(state: "building", building: false, latestAt: old, followed: began) == began
+          && DetailStatus.runStart(state: "building", building: true, latestAt: old, followed: began) == old
+          && DetailStatus.runStart(state: "rollback", building: false, latestAt: old, followed: began) == nil,
+          "detail: a followed run counts from its own start, not from the build before; a rollback has none")
     check(DetailStatus.span(30).contains("minute") || DetailStatus.span(30).contains("Minute"), "detail: span under a minute")
     check(DetailStatus.span(7200).contains("2") && DetailStatus.span(86_400 * 3).contains("3") && !DetailStatus.span(86_400 * 3).lowercased().contains("ago"), "detail: span in days and hours")
     check(DetailStatus.riskKey(provider: .vercel, name: "shop-web", id: "prj_1") == "Vercel/shop-web" && DetailStatus.riskKey(provider: .render, name: "api", id: "srv-1") == "Render/srv-1", "detail: risk key")

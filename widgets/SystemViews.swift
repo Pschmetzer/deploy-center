@@ -68,8 +68,13 @@ struct ListView: View {
                             Spacer(minLength: 0)
                             // Only opens the app's question for this project; a tap there and Face ID start it.
                             if p.status == .waiting, let url = deployLink(p) {
-                                Link(destination: url) { Image(systemName: "paperplane.circle.fill").font(.title3) }
-                                    .accessibilityLabel(w("Deploy \(p.name) …", "\(p.name) deployen …"))
+                                if snap.widgetMayDeploy {
+                                    Link(destination: url) { Image(systemName: "paperplane.circle.fill").font(.title3) }
+                                        .accessibilityLabel(w("Deploy \(p.name) …", "\(p.name) deployen …"))
+                                } else {
+                                    Image(systemName: "lock.circle").font(.title3).foregroundStyle(.secondary)
+                                        .accessibilityLabel(w("Your role does not deploy", "Deine Rolle darf nicht deployen"))
+                                }
                             }
                             #endif
                         }

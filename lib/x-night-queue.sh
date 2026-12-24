@@ -26,6 +26,8 @@
 NQ_FILE="$CONFIG_DIR/night-queue.json"   # {window, autofix, jobs:[{id, name, dir, cmd, timeout, added, status, …}]}
 NQ_DIR="$CONFIG_DIR/night-queue"
 NQ_LABEL="app.deploycenter.nightqueue"
+# Started by its own launchd job? Kept at once: macOS sets XPC_SERVICE_NAME to 0 in forked children, and run is one.
+[ "${XPC_SERVICE_NAME:-}" != "$NQ_LABEL" ] || export NQ_BY_JOB=1
 NQ_WIN_RE='^([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]$'
 
 nq_conf() {
@@ -90,11 +92,12 @@ nq_list() {
   local c; c="$(nq_conf)"
   if [ "${json:-0}" = 1 ]; then
     local s=false; nq_scheduled && s=true
-    jq -c --argjson s "$s" '{window, autofix, scheduled:$s, jobs}' <<<"$c"; return 0
+    jq -c --argjson s "$s" '{window, autofix, scheduled:$s, lastRun, missed, jobs}' <<<"$c"; return 0
   fi
   if [ "$(jq '.jobs | length' <<<"$c")" = 0 ]; then echo "The night queue is empty. Queue a run: deploys night-queue add -- xcodebuild … (in its folder)"; return 0; fi
   jq -r '.jobs[] | [.id, .status, (.rc // "-" | tostring), .name] | @tsv' <<<"$c" | (printf 'ID\tSTATUS\tEXIT\tNAME\n'; cat) | table
   echo "Window $(jq -r .window <<<"$c"); $(nq_scheduled && echo "starts by itself" || echo "not scheduled (deploys night-queue schedule on)")."
+  jq -r '"Last ran: \(.lastRun // "never")" + (if (.missed // "") > (.lastRun // "") then "; window missed: \(.missed)" else "" end)' <<<"$c"
 }
 
 # nq_repo_of <folder>: owner/repo of its GitHub origin, or nothing.
@@ -146,7 +149,8 @@ nq_fix_order() {
       | .blocks += [{id:$id, name:"Night queue fix", text:($t | .[0:19000])}]
       | .tasks += [{id:$id, repo:$r, name:"Fix a failed night run", blocks:[$id], schedule:{kind:"once", date:$d, at:$hm}, model:"sonnet", on:true}]' \
       | tasks_write ) >/dev/null || { echo "the fix task could not be written (tasks.json)"; return 0; }
-  echo "fix task nq-$id for $repo (sent by deploys tasks with the Claude account in use)"
+  if nt_scheduled; then echo "fix task nq-$id for $repo (sent by deploys tasks with the Claude account in use)"
+  else echo "fix task nq-$id for $repo written, not sent: deploys tasks schedule on"; fi
 }
 
 # nq_run_one <job json>: runs it, prints "<rc>\t<seconds>\t<log>".
@@ -167,6 +171,7 @@ nq_run_one() {
     rm -f "$rcf"
     { ( cd "$dir" || exit 66
       export DEPLOYS_PERF_GATE=0
+      unset NQ_BY_JOB   # the queued command is not the scheduled job (a queued test run of this repo)
       if [ -n "$repo" ] && [ -n "$(bc_vars "$repo")" ] && [ -n "$(bc_token)" ]; then
         while IFS= read -r l; do [ -z "$l" ] || export "${l?}"; done < <(bc_vars "$repo")
         TURBO_TOKEN="$(bc_token)"; export TURBO_TOKEN
@@ -188,8 +193,19 @@ nq_run_one() {
   printf '%s\t%s\t%s\n' "$rc" "$(( $(date +%s) - start ))" "$log"
 }
 
+# nq_missed <window>: runs wait and the night's window went by (the Mac slept). Said once a day, and kept for the list.
+nq_missed() {
+  local now_ left msg
+  now_="$(nq_clock)"; left="$(nq_conf | jq '[.jobs[] | select(.status == "queued")] | length')"
+  [ "$left" -gt 0 ] && [ "$(nq_conf | jq -r '(.missed // "")[0:10]')" != "${now_%% *}" ] || return 0
+  nq_edit '.missed = $t' --arg t "$now_"
+  msg="Night queue: the window $1 was missed (was the Mac asleep?), $left run(s) wait. Run them now: deploys night-queue run --yes --now, or keep the Mac on power and awake in that window."
+  echo "$msg"
+  ! declare -F af_notify >/dev/null || af_notify "$msg" >/dev/null 2>&1 || true
+}
+
 nq_run() {
-  local now_="" yes="" lock="$CONFIG_DIR/locks/night-queue" win job id name rc secs log n=0 bad=0 fixmsg
+  local now_="" yes="" lock="$CONFIG_DIR/locks/night-queue" win job id name rc secs log n=0 bad=0 fixmsg unsent=""
   while [ "$#" -gt 0 ]; do case "$1" in --yes) yes=1 ;; --now) now_=1 ;; *) die "Usage: deploys night-queue run --yes [--now]" ;; esac; shift; done
   [ -n "$yes" ] || die "This runs every queued command on this Mac now, at full load. Add --yes (the scheduled job does)."
   require_write "night-queue run"
@@ -202,6 +218,8 @@ nq_run() {
   while :; do
     if [ -z "$now_" ] && ! nq_in_window "$win"; then
       [ "$n" -gt 0 ] || echo "night-queue: outside the window $win; nothing started (--now runs it anyway)."
+      # The scheduled job started too late: launchd catches up when the Mac wakes. A run by hand is no missed window.
+      [ "$n" -gt 0 ] || [ -z "${NQ_BY_JOB:-}" ] || nq_missed "$win"
       break
     fi
     # Pick and claim under one lock, so a remove or clear in between cannot leave a stale copy to run.
@@ -225,14 +243,16 @@ nq_run() {
     else
       bad=$((bad + 1))
       fixmsg="$(nq_fix_order "$(nq_conf | jq -c --arg id "$id" '.jobs[] | select(.id == $id)')" "$log" | tail -n 1)"
+      case "$fixmsg" in *"not sent"*) unsent=" Fix tasks were not sent: deploys tasks schedule on." ;; esac
       journal_add local "$name" failed "Night queue: exit $rc after $((secs / 60)) min; $fixmsg" 2>/dev/null || true
       echo "night-queue: $name failed (exit $rc); $fixmsg"
     fi
   done
   if [ "$n" -gt 0 ]; then
+    nq_edit '.lastRun = $t' --arg t "$(nq_clock)"
     local left; left="$(nq_conf | jq '[.jobs[] | select(.status == "queued")] | length')"
     local msg
-    msg="Night queue: $n run(s), $bad failed$([ "$left" = 0 ] || echo ", $left wait for the next night")."
+    msg="Night queue: $n run(s), $bad failed$([ "$left" = 0 ] || echo ", $left wait for the next night").$unsent"
     echo "$msg"
     if [ "$bad" -gt 0 ] && declare -F af_notify >/dev/null; then af_notify "$msg" >/dev/null 2>&1 || true; fi
   fi
@@ -271,7 +291,8 @@ x_night_queue_main() {
       echo "Night window $1.$(nq_scheduled && echo " Run deploys night-queue schedule on again for the new start time.")" ;;
     autofix)
       case "${1:-}" in
-        on) nq_edit '.autofix = true'; echo "A failed night run becomes a fix task (sent by deploys tasks with the Claude account in use)." ;;
+        on) nq_edit '.autofix = true'; echo "A failed night run becomes a fix task (sent by deploys tasks with the Claude account in use)."
+            nt_scheduled || echo "Tasks do not go out by themselves yet: deploys tasks schedule on" ;;
         off) nq_edit '.autofix = false'; echo "A failed night run only leaves a fix order file and a journal line." ;;
         "") nq_conf | jq -r 'if .autofix then "on" else "off" end' ;;
         *) die "Usage: deploys night-queue autofix [on|off]" ;;

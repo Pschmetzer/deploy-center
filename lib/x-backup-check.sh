@@ -4,8 +4,9 @@
 #   deploys backup-check supabase <project ref> [--max-age <hours>] [--json]     key: SUPABASE_ACCESS_TOKEN
 #   deploys backup-check render <postgres id> [--max-age <hours>] [--json]       key: RENDER_API_KEY
 #
-# Reads only (one GET). Green: the newest backup is at most --max-age hours old (default 24). Yellow: up to three times
-# that. Red: older, or there is none. The key comes from the environment and goes to curl on stdin, never on a command
+# Reads only (GET). Green: the newest backup is at most --max-age hours old (default 24). Yellow: up to three times
+# that. Red: older, or there is none. Render: a paid database is backed up by point-in-time recovery, which leaves no
+# export; when Render reports it available that is green, else the exports are what counts. The key comes from the environment and goes to curl on stdin, never on a command
 # line. Exit 0 green, 1 yellow or red, 2 when it could not be read. Sourced by deploys; uses die_usage.
 # x-command: backup-check | how old is the newest database backup at Supabase or Render (green, yellow, red; exit 1 if not green) | deploys backup-check supabase|render <id> [--max-age <hours>] [--json]
 
@@ -36,6 +37,15 @@ x_backup_check_main() {
     *) die_usage "$usage" ;;
   esac
   [ -n "$key" ] || { echo "Error: no key for $host (set $([ "$host" = supabase ] && echo SUPABASE_ACCESS_TOKEN || echo RENDER_API_KEY))" >&2; return 2; }
+  local since
+  if [ "$host" = render ] && since="$(backup_get "https://api.render.com/v1/postgres/$id/recovery" "$key" \
+    | jq -er 'select(.recoveryStatus == "AVAILABLE") | .startsAt // ""' 2>/dev/null)"; then
+    if [ "${json:-0}" = 1 ]; then
+      jq -nc --arg id "$id" --arg s "$since" --argjson max "$max" '{host:"render", id:$id, ageHours:null, maxAgeHours:$max,
+        light:"green", pitr:true, recoverySince:(if $s == "" then null else $s end)}'
+    else echo "green: point-in-time recovery of $id is available at render${since:+ (back to $since)}."; fi
+    return 0
+  fi
   body="$(backup_get "$url" "$key")" || { echo "Error: $host did not answer with the backups of $id" >&2; return 2; }
   # The newest finished backup, as epoch seconds (empty: none).
   t="$(jq -r '
@@ -53,7 +63,8 @@ x_backup_check_main() {
        light:(if $age == null then "red" elif $age <= $max then "green" elif $age <= $max * 3 then "yellow" else "red" end)}')"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"
   else
-    jq -r 'if .ageHours == null then "red: \(.host) has no backup of \(.id): back up before a migration."
+    jq -r 'if .ageHours == null and .host == "render" then "red: render has no export of \(.id) and reports no point-in-time recovery: back up before a migration."
+      elif .ageHours == null then "red: \(.host) has no backup of \(.id): back up before a migration."
       else "\(.light): the newest backup of \(.id) at \(.host) is \(.ageHours) hour(s) old (limit \(.maxAgeHours))." end' <<<"$out"
   fi
   [ "$(jq -r .light <<<"$out")" = green ]

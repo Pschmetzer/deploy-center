@@ -77,12 +77,29 @@ struct RepoAgentsReport: Equatable {
         return "\(a.name) (\(a.model ?? "–"), \(state))"
     }
 
+    /// The question before a pull request is opened ("install" or "update" one agent). Pure.
+    static func question(_ repo: String, _ verb: String, _ name: String, demo: Bool = Demo.on) -> String {
+        let r = demo ? Demo.standIn(repo) : repo
+        return verb == "install" ? L("Open a pull request in \(r) that adds \(name)?", "Pull Request in \(r) öffnen, der \(name) hinzufügt?")
+            : L("Open a pull request in \(r) that brings \(name) back to its template?", "Pull Request in \(r) öffnen, der \(name) an die Vorlage angleicht?")
+    }
+
     /// The pull request addresses in what `deploys agents install|update --yes` printed. Pure.
     static func prLinks(_ out: String) -> [URL] {
         out.split(separator: "\n").compactMap { l in
             guard let r = l.range(of: "https://") else { return nil }
             return URL(string: String(l[r.lowerBound...]).trimmingCharacters(in: .whitespaces))
         }
+    }
+
+    /// What the window says after a run that opens pull requests. `error`: why the run failed, nil when it did not. Pure.
+    static func resultText(_ out: String, error: String?) -> String {
+        let said = LogTools.maskSecrets(out.trimmingCharacters(in: .whitespacesAndNewlines))
+        if prLinks(out).isEmpty {
+            return L("No pull request was opened: ", "Kein Pull Request geöffnet: ") + (said.isEmpty ? error ?? "" : said)
+        }
+        return error == nil ? L("Pull request opened.", "Pull Request geöffnet.")
+                            : L("Pull request opened, but not everything worked:", "Pull Request geöffnet, aber nicht alles hat geklappt:") + "\n" + said
     }
 }
 
@@ -196,8 +213,7 @@ struct RepoAgentsCard: View {
                 .accessibilityElement(children: .contain)
             }
         }
-        .confirmationDialog(L("Open a pull request in \(asking?.repo ?? "") that does: \(asking?.verb ?? "") \(asking?.name ?? "")?",
-                              "Pull Request in \(asking?.repo ?? "") öffnen: \(asking?.verb ?? "") \(asking?.name ?? "")?"),
+        .confirmationDialog(asking.map { RepoAgentsReport.question($0.repo, $0.verb, $0.name) } ?? "",
                             isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } })) {
             Button(L("Open PR", "PR öffnen")) { if let a = asking { Task { await open(a) } } }
         } message: {
@@ -234,11 +250,16 @@ struct RepoAgentsCard: View {
 
     private func run(_ args: [String]) async {
         checking = true
-        let out = (try? await Tool.run(args, timeout: 600)).map { String(decoding: $0, as: UTF8.self) } ?? ""
-        let links = RepoAgentsReport.prLinks(out)
-        result = links.isEmpty ? L("No pull request was opened: ", "Kein Pull Request geöffnet: ") + out.trimmingCharacters(in: .whitespacesAndNewlines)
-                               : L("Pull request opened.", "Pull Request geöffnet.")
-        links.forEach { NSWorkspace.shared.open($0) }
+        var printed = Data(), error: String?
+        do { printed = try await Tool.run(args, timeout: 600) }
+        catch let e {
+            // A run over several repos fails when one of them did: what it opened before is still on stdout.
+            printed = (e as? ToolError)?.output ?? Data()
+            error = LogTools.maskSecrets((e as? ToolError)?.message ?? e.localizedDescription)
+        }
+        let out = String(decoding: printed, as: UTF8.self)
+        result = Demo.text(RepoAgentsReport.resultText(out, error: error), words: Demo.words(repos: report?.repos.map(\.repo) ?? []))
+        RepoAgentsReport.prLinks(out).forEach { NSWorkspace.shared.open($0) }
         checking = false
         await check()
     }

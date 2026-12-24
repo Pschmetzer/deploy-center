@@ -44,7 +44,7 @@ struct ConnectMacView: View {
                     status
                     if store.linked == nil && found == nil { choices(proxy) }
                     if let k = found { preview(k).id("preview") }
-                    icloud.id("icloud")
+                    if PhoneStore.linkRefusal == nil { icloud.id("icloud") }
                     codeSection
                     forget
                 }
@@ -113,7 +113,9 @@ struct ConnectMacView: View {
     }
 
     @ViewBuilder private var status: some View {
-        if let l = store.linked {
+        if let why = PhoneStore.linkRefusal {
+            Section { Label(why, systemImage: "lock.shield").foregroundStyle(.secondary) }
+        } else if let l = store.linked {
             Section {
                 if store.ignoreLink {
                     Label(L("Connected, paused on this iPhone", "Verbunden, auf diesem iPhone pausiert"), systemImage: "pause.circle.fill").foregroundStyle(.secondary)
@@ -160,9 +162,9 @@ struct ConnectMacView: View {
                     card(L("Scan the QR code", "QR-Code scannen"), L("Quickest: the Mac shows it under Settings → iPhone.", "Am schnellsten: der Mac zeigt ihn unter Einstellungen → iPhone."), "qrcode.viewfinder")
                 }
             }
-            Button { withAnimation { proxy.scrollTo("icloud", anchor: .top) } } label: {
+            if PhoneStore.linkRefusal == nil { Button { withAnimation { proxy.scrollTo("icloud", anchor: .top) } } label: {
                 card(L("Via iCloud Keychain", "Über iCloud-Schlüsselbund"), L("Automatic with the same Apple ID; can take a minute.", "Automatisch mit derselben Apple-ID; kann eine Minute dauern."), "key.icloud")
-            }
+            } }
         }
     }
 
@@ -455,6 +457,8 @@ struct ConnectMacView: View {
     /// Takes a good code into the preview (`found`) and returns nil; else why it was not taken.
     private func reason(_ text: String) -> String? {
         lastRefusal = .none
+        // Refused by the company: no preview, the scanned or pasted code says why.
+        if let why = PhoneStore.codeRefusal { return why }
         switch PhoneLink.read(qr: text.trimmingCharacters(in: .whitespacesAndNewlines)) {
         case .keys(let k):
             // A code carries a fresh id: one that was used here is refused (a photo of the screen, a second scan).

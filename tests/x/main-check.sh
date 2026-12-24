@@ -41,6 +41,19 @@ expect "forced while not green: it runs" "$(run 1 --force 2>&1 | jq -c 'map(.ok)
 echo green > "$tmp/level"; (cd "$c" && merge 11 feat-e "bad 11")
 run 0 >/dev/null 2>&1
 run 0 prompt acme/web >/dev/null 2>&1; expect "prompt of a red main is fine" "$?" "0"
+# As deploys runs it (set -e): a repo already checked, or one that cannot be read, does not end the run.
+printf '{"repos":{"acme/aaa":{"dir":"%s","cmd":"true"},"acme/bbb":{"dir":"%s/gone","cmd":"true"},"acme/web":{"dir":"%s","cmd":"grep -q GOOD check.txt"}}}' "$c" "$tmp" "$c" > "$DEPLOYS_CONFIG/main-check-config.json"
+strict() { DEPLOYS_LIB=1 bash -c ' a=("$@"); set --; . ./deploys 2>/dev/null; set -euo pipefail; SELF="${a[0]}"; json=0; x_main_check_main "${a[@]:1}"' _ "$tmp/self" "$@" 2>&1; }
+strict --repo acme/aaa >/dev/null
+(cd "$c" && merge 12 feat-f "GOOD 12"); strict --repo acme/aaa >/dev/null
+has "set -e: the repos after a checked and an unreadable one are checked" "$(strict)" "acme/web: main is green"
+# A missing tool or a hanging command proves nothing about main: not red, and the run says so.
+printf '{"repos":{"acme/web":{"dir":"%s","cmd":"no-such-tool-acme"}}}' "$c" > "$DEPLOYS_CONFIG/main-check-config.json"
+out="$(run 0 --force 2>&1)"; rc=$?
+has "a command that is not found: not checked" "$out" "acme/web: could not be checked (exit 127"
+expect "... exit 1, and main stays as it was" "$rc:$(run 1 status | jq -r '.["acme/web"].ok')" "1:true"
+printf '{"repos":{"acme/web":{"dir":"%s","cmd":"sleep 30"}}}' "$c" > "$DEPLOYS_CONFIG/main-check-config.json"
+has "a command that hangs is stopped" "$(DEPLOYS_MAIN_CHECK_SECS=1 run 0 --force 2>&1)" "could not be checked (exit 124: over 1s)"
 rm "$DEPLOYS_CONFIG/main-check-config.json"
 has "nothing configured" "$(run 0 --force 2>&1)" "nothing configured"
 run 0 --bogus >/dev/null 2>&1; expect "unknown option" "$?" "2"

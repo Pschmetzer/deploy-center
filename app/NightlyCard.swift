@@ -12,14 +12,17 @@ enum NightlyCard {
     }
 
     static func lines(_ r: NightlyReport, mask: (String) -> String = { $0 }) -> [String] {
-        let found = r.repos.filter { $0.newFindings > 0 || $0.newLeaks > 0 }.map { repo in
-            var line = mask(repo.repo) + ": " + L("\(repo.newFindings) new findings", "\(repo.newFindings) neue Funde")
-            if repo.newLeaks > 0 { line += L(", \(repo.newLeaks) new leaks", ", \(repo.newLeaks) neue Lecks") }
-            return line
+        // Only what this run checked (as in `Nightly.summary`): a repo left out keeps its old counts.
+        let last = r.repos.filter { $0.at == r.lastRun }
+        let found = last.filter { $0.newFindings > 0 || $0.newLeaks > 0 }.map { repo in
+            var parts: [String] = []
+            if repo.newFindings > 0 { parts.append(L(plural(repo.newFindings, "new finding", "new findings"), plural(repo.newFindings, "neuer Fund", "neue Funde"))) }
+            if repo.newLeaks > 0 { parts.append(L(plural(repo.newLeaks, "new leak", "new leaks"), plural(repo.newLeaks, "neues Leck", "neue Lecks"))) }
+            return mask(repo.repo) + ": " + parts.joined(separator: ", ")
         }
         let failed = (r.failing ?? []).map { mask($0) + ": " + L("check failed", "Prüfung fehlgeschlagen") }
         let all = found + failed
-        return all.isEmpty ? [L("\(r.repos.count) repos checked, nothing new.", "\(r.repos.count) Repos geprüft, nichts Neues.")] : all
+        return all.isEmpty ? [L("\(plural(last.count, "repo", "repos")) checked, nothing new.", "\(plural(last.count, "Repo", "Repos")) geprüft, nichts Neues.")] : all
     }
 }
 

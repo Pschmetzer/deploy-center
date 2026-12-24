@@ -341,6 +341,8 @@ def resolve($n):
         # This Mac can only turn it on, never off.
         (if $e.value == true then .dismissStale = {value:true, from:$l.from} else . end)
       elif $e.key == "freezeExempt" and ($l.from | userfile) then .
+      elif $e.key == "window" and ($l.from | userfile) and .window != null and ($e.value | type == "object" and (has("deny") or ((has("days") or has("dates") or has("from") or has("to")) | not))) then .
+        # This Mac'"'"'s closed times (freeze_check reads them itself) never replace the shared window, which would open it.
       elif $e.key == "requireRollbackPlan" and ($l.from | userfile) then
         # This Mac can only tighten it: turn it on, or ask for a younger rollback target.
         (.requireRollbackPlan.value // false) as $c
@@ -526,9 +528,10 @@ team_expire() {
 
 # team_ask <project> [json]: what a production deploy of <project> still needs, to send to the people who
 # can approve it (integrations/notify/notify.sh --ask posts it, with the pull request as the button).
-# The branch head is the commit asked about; the ask is written to the team journal. Starts nothing.
+# The branch head is the commit asked about; the ask is written to the team journal (not with --no-journal, a look
+# only, as the app's waiting line takes one). Starts nothing.
 team_ask() {
-  local p="$1" js="${2:-}" eff plat repo ref need sha me a
+  local p="$1" js="${2:-}" nj="${3:-}" eff plat repo ref need sha me a
   [ -n "$p" ] || die "Usage: deploys team ask <project> [--json]"
   eff="$(team_effective)" || die "Could not work out the team config (see above)"
   jq -e --arg p "$p" '.projects | has($p)' <<< "$eff" >/dev/null || die "$p is not in the team config (deploys config lists the projects)"
@@ -575,7 +578,7 @@ team_ask() {
      + (if .unexplained then {approvalComment:true, unexplained} else {} end)
      + (if $blk then {blockOnChangesRequested:true, changesRequested:$cr} else {} end)' <<< "$a")"
   local journal_a; journal_a="$a"; a="$(jq -c --argjson ph "$phone" '. + {phone:$ph}' <<< "$a")"
-  team_journal "$(jq -c '{kind:"asked", project, platform, sha, by, need, approvals:.have} + (if (.changesRequested // []) != [] then {changesRequested} else {} end)' <<< "$journal_a")"
+  [ "$nj" = --no-journal ] || team_journal "$(jq -c '{kind:"asked", project, platform, sha, by, need, approvals:.have} + (if (.changesRequested // []) != [] then {changesRequested} else {} end)' <<< "$journal_a")"
   if [ -n "$js" ]; then printf '%s\n' "$a"; return 0; fi
   jq -r '"\(.project) at \(.sha[0:7]) (\(.repo) \(.branch)): \(.have | length) of \(.need) approval(s)" + (if .ready then ", ready to deploy." else "." end),
     (if (.have | length) > 0 then "  Approved by: " + ([.have[] | "\(.user) (\(.via))"] | join(", ")) else empty end),
@@ -790,7 +793,7 @@ TEAM_FREEZE_RULE='def at($z): ($nows[$z] // $nows[""]) | "\(.date) \(.time)";
   | "the shared deploy freeze\(if .reason then " \"" + (.reason | tostring | gsub("[\\x00-\\x1f\"]"; " ") | .[0:80]) + "\"" else "" end) (until \(.to // "further notice")\(if .tz then " " + .tz else "" end), \(.source // "deploy-center.json"))"'
 TEAM_EFF_CACHE=""
 team_eff_once() { if [ -z "$TEAM_EFF_CACHE" ]; then TEAM_EFF_CACHE="$(team_effective 2>/dev/null)" || TEAM_EFF_CACHE='{}'; fi; echo "$TEAM_EFF_CACHE"; }
-# team_window_denied <name>: why the shared window of that project is closed now, or nothing.
+# team_window_denied <name> [<epoch>]: why the shared window of that project is closed now (at <epoch>), or nothing.
 team_window_denied() {
   team_on || return 0
   local n="${1#*:}" w now fz
@@ -809,7 +812,10 @@ team_window_denied() {
     if [ -n "$z" ] && [ -z "$testnow" ] && [ ! -f "/usr/share/zoneinfo/$z" ]; then
       echo "the shared deploy window of $n names an unknown time zone \"$z\""; return 0
     fi
-    if [ -n "$testnow" ] || [ -z "$z" ]; then now="$(now_parts)"
+    if [ -n "${2:-}" ]; then
+      now="$([ -z "$z" ] || export TZ="$z"; LC_ALL=C date -r "$2" '+%a %H:%M %Y-%m-%d' 2>/dev/null || LC_ALL=C date -d "@$2" '+%a %H:%M %Y-%m-%d')"
+      now="$(tr '[:upper:]' '[:lower:]' <<<"$now")"
+    elif [ -n "$testnow" ] || [ -z "$z" ]; then now="$(now_parts)"
     else now="$(TZ="$z" LC_ALL=C date '+%a %H:%M %Y-%m-%d' | tr '[:upper:]' '[:lower:]')"; fi
     nows="$(jq -c --arg z "$z" --arg d "${now%% *}" --arg t "$(echo "$now" | cut -d' ' -f2)" --arg dt "${now##* }" \
       '. + {($z): {day:$d, time:$t, date:$dt}}' <<<"$nows")"

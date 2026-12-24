@@ -71,6 +71,7 @@ struct ChromeSignInFile: Codable, Equatable {
     var file = ChromeSignInFile.load()
     private var task: Task<Void, Never>?
     private var told = Set<String>()
+    private var forgotten = Set<String>()
 
     func start() {
         guard task == nil else { return }
@@ -95,12 +96,14 @@ struct ChromeSignInFile: Codable, Equatable {
 
     func checkAll() async {
         let cleaner = CloudCleaner.shared
+        forgotten = []
         if cleaner.accounts.isEmpty { await DesktopSessionsMonitor.shared.refresh() }
         var found: [Problem] = []
         for a in cleaner.accounts {
             if let k = await check(a.id) { found.append(Problem(id: a.id, name: name(a.id), kind: k)) }
         }
         if let k = await checkChatGPT() { found.append(Problem(id: Self.chatGPTID, name: "ChatGPT", kind: k)) }
+        found.removeAll { forgotten.contains($0.id) }   // signed out while this round was asking
         problems = found
         for p in found where told.insert(p.id + "\(p.kind)").inserted {
             Notify.remind(p.title, L("Button in the browser bar and the menu bar; the keychain asks first.", "Knopf in der Browser-Leiste und der Menüleiste; der Schlüsselbund fragt zuerst."))
@@ -140,6 +143,13 @@ struct ChromeSignInFile: Codable, Equatable {
         }
         if live { return noteEnd(Self.chatGPTID, Self.earliest(cookies.filter { $0.name.lowercased().contains("session-token") })) }
         return file.known[Self.chatGPTID] != nil ? .signedOut : nil
+    }
+
+    /// The person signed out on purpose, or does not want to hear of it again: not "was signed in" any more, no notice.
+    func forget(_ id: String) {
+        forgotten.insert(id)
+        if file.known.removeValue(forKey: id) != nil { file.save() }
+        problems.removeAll { $0.id == id }
     }
 
     /// The result of a click: kept for the window and shown as a notification (the menu bar has no place for an alert).
@@ -257,6 +267,13 @@ struct ChromeSignInTools: View {
                 } label: {
                     Label(p.title, systemImage: "exclamationmark.triangle.fill")
                 }
+            }
+        }
+        // Only for a lost sign-in: an ending one is still there and would be noted again within the hour.
+        let gone = s.problems.filter { $0.kind == .signedOut }
+        if !gone.isEmpty {
+            Menu(L("Stop reminding", "Nicht mehr erinnern")) {
+                ForEach(gone) { p in Button(p.name) { s.forget(p.id) } }
             }
         }
     }

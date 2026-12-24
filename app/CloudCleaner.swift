@@ -191,6 +191,7 @@ struct CloudCleanerRow: Decodable, Equatable {
                                           "Abmelden fehlgeschlagen: die Browserdaten wurden nicht entfernt. Claude-Browser schließen und noch einmal versuchen") }
             return
         }
+        ChromeSignIn.shared.forget(id)
         update(id) { $0.signedIn = false; $0.firstSeenDone = [:]; $0.waiting = 0 }
     }
     private static func forget(_ id: String) async -> Bool {

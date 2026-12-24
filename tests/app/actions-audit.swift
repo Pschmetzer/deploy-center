@@ -11,5 +11,7 @@ func suite_actions_audit() {
     expect("actions audit: an unknown finding stays", ActionsAuditReport.finding("odd"), "odd")
     expect("actions audit: only files with findings", ActionsAuditReport.line(r!.repos[0]).hasPrefix("greet.yml: "), true)
     expect("actions audit: a clean repo has no line", ActionsAuditReport.line(r!.repos[1]), "")
+    let closed = ActionsAuditReport.parse(Data(#"{"repos":[],"problems":0,"warnings":0,"unreadable":["acme/api"]}"#.utf8))
+    expect("actions audit: no all-clear for unread repos", closed?.summary, L("Repos checked: 0, not readable: 1.", "Repos geprüft: 0, nicht lesbar: 1."))
     expect("actions audit: the folder", ActionsAuditReport.url("acme/shop")?.absoluteString ?? "nil", "https://github.com/acme/shop/tree/HEAD/.github/workflows")
 }

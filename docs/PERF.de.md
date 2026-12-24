@@ -450,7 +450,8 @@ Bestätigung aus, die sie auflistet.
 
 - Apps, seit 15 Minuten nicht im Vordergrund, mit 300 MB oder 10 % CPU: Beenden wie ⌘Q (dasselbe Beenden wie oben).
 - Dev-Server und Test-Browser ohne Terminal, Checks und `npm exec` ohne Claude-Code-Sitzung darüber: Pausieren
-  (SIGSTOP für den Baum) oder Beenden. MCP-Server, alles mit Terminal und Checks unter einer Sitzung: nur Beenden.
+  (SIGSTOP für den Baum) oder Beenden. Was auf einem Port lauscht (die meisten Dev-Server), MCP-Server, alles mit
+  Terminal und Checks unter einer Sitzung: nur Beenden.
 - Ungenutzte Docker-Stacks: Stoppen. Die geschäftigste wartende Claude-Code-Sitzung: Pausieren ohne Terminal, sonst
   „Beenden …“ mit der üblichen Rückfrage.
 - Spotlight, Time Machine, Foto-Analyse, Downloads, iCloud Drive: nur ein Hinweis, was du tun kannst.

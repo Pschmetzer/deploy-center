@@ -211,7 +211,7 @@ struct RootView: View {
         }
         .deployQuestions(store: store, asks: asks)
         // The tap after Face ID comes at once (Siri's suggestion is given after the deploy is confirmed, in PhoneStore.deploy).
-        .onChange(of: roleLocal) { _, _ in asks.dropRefused(store) }
+        .onChange(of: roleLocal) { _, _ in asks.dropRefused(store); store.writeSnapshot() }
         .onChange(of: asks.deploy?.key) { _, k in if k != nil { Haptics.prepare(.deploy) } }
         .onChange(of: asks.rollback?.project.key) { _, k in if k != nil { Haptics.prepare(.rollback) } }
         // "View log" from a note: a sheet already open would swallow it, so it closes first and the log follows.
@@ -555,6 +555,8 @@ struct RootView: View {
 
     /// Back in front: read the Mac's keys again, and the list when it is old, after a dead spot, or when a host failed.
     private func refreshOnReturn() async {
+        // A profile that arrived while the demo runs ends it.
+        if store.demo, ManagedConfig.current.refusal(.demoMode) != nil { store.demo = false }
         guard !store.demo, !store.loading else { return }
         store.forgetKeptTokens()    // the keychain may have changed while the app was away
         let had = store.linked

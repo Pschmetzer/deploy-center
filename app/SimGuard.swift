@@ -60,30 +60,38 @@ struct SimGuardSettings: View {
 
     var body: some View {
         Group {
-            if g.hasXcode, let s = g.status {
+            if g.hasXcode {
+                // One row that is there before the answer: a task on an empty Group never runs, and this one asks.
                 HStack(spacing: 8) {
-                    Circle().fill(s.ok ? Color.green : Color.orange).frame(width: 9, height: 9).accessibilityHidden(true)
-                    Text(SimGuard.line(s)).font(.callout)
-                }
-                HStack {
-                    if !s.ok {
-                        Button(L("Download the simulator …", "Simulator nachladen …")) { askDownload = true }.disabled(g.busy)
+                    if let s = g.status {
+                        Circle().fill(s.ok ? Color.green : Color.orange).frame(width: 9, height: 9).accessibilityHidden(true)
+                        Text(SimGuard.line(s)).font(.callout)
+                    } else {
+                        ProgressView().controlSize(.small)
+                        Text(L("Checking the iOS simulator …", "iOS-Simulator wird geprüft …")).font(.callout).foregroundStyle(.secondary)
                     }
-                    Button(L("Test iOS", "iOS testen")) { Task { await g.run(["sim", "test"], timeout: 1800) } }.disabled(g.busy || !s.ok)
-                    if g.busy { ProgressView().controlSize(.small) }
                 }
-                if let m = g.message, !m.isEmpty {
-                    if g.failed { ErrorText(m) } else { Text(m).font(.caption).foregroundStyle(.secondary).lineLimit(8) }
+                .task { await g.refresh() }
+                .confirmationDialog(L("Download an iOS runtime?", "iOS-Runtime laden?"), isPresented: $askDownload) {
+                    Button(L("Download (several GB)", "Laden (mehrere GB)")) { Task { await g.run(["sim", "ensure", "--yes"], timeout: 7200) } }
+                    Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+                } message: {
+                    Text(L("Xcode downloads the runtime that fits (several GB) and the fixed iPhone simulator is created on it.",
+                           "Xcode lädt die passende Runtime (mehrere GB), danach wird darauf der feste iPhone-Simulator angelegt."))
+                }
+                if let s = g.status {
+                    HStack {
+                        if !s.ok {
+                            Button(L("Download the simulator …", "Simulator nachladen …")) { askDownload = true }.disabled(g.busy)
+                        }
+                        Button(L("Test iOS", "iOS testen")) { Task { await g.run(["sim", "test"], timeout: 1800) } }.disabled(g.busy || !s.ok)
+                        if g.busy { ProgressView().controlSize(.small) }
+                    }
+                    if let m = g.message, !m.isEmpty {
+                        if g.failed { ErrorText(m) } else { Text(m).font(.caption).foregroundStyle(.secondary).lineLimit(8) }
+                    }
                 }
             }
-        }
-        .task { await g.refresh() }
-        .confirmationDialog(L("Download an iOS runtime?", "iOS-Runtime laden?"), isPresented: $askDownload) {
-            Button(L("Download (several GB)", "Laden (mehrere GB)")) { Task { await g.run(["sim", "ensure", "--yes"], timeout: 7200) } }
-            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
-        } message: {
-            Text(L("Xcode downloads the runtime that fits (several GB) and the fixed iPhone simulator is created on it.",
-                   "Xcode lädt die passende Runtime (mehrere GB), danach wird darauf der feste iPhone-Simulator angelegt."))
         }
     }
 }

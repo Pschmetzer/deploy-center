@@ -62,8 +62,12 @@ import ServiceManagement
     }
 
     func start() {
-        apply()
-        readLid(afterRead: { KeepAwake.shared.warnLidLeftOff() })
+        // The lid is read first: a session that ran out meanwhile ends inside apply(), and only a known "sleep is off"
+        // is turned back on. With nothing on, sleep still off from a run that did not end cleanly is handled the same.
+        readLid(afterRead: {
+            let me = KeepAwake.shared
+            if me.on { me.apply() } else { me.endLid() }
+        })
     }
 
     // MARK: Sessions
@@ -296,12 +300,6 @@ import ServiceManagement
             if !ok { KeepAwake.shared.warnLid(setElsewhere: false) }
             done()
         }
-    }
-
-    /// At launch: still off from an earlier run that did not end cleanly, with nothing keeping the Mac awake now.
-    private func warnLidLeftOff() {
-        guard !on, lidSleepOff else { return }
-        warnLid(setElsewhere: !d.bool(forKey: K.lidByApp))
     }
 
     private func warnLid(setElsewhere: Bool) {

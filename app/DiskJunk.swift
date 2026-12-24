@@ -43,7 +43,7 @@ struct DiskListSheet: View {
                  : L("Deploy Center does not delete models. Remove one with the command of its tool (copied with the button), or in the app.",
                      "Deploy Center löscht keine Modelle. Entferne eins mit dem Befehl seines Tools (der Knopf kopiert ihn) oder in der App."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            if let e = error { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
+            if let e = error { Text(Demo.fileError(e)).foregroundStyle(Color.dangerText).font(.callout) }
             if let p = plan {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 6) {
@@ -68,16 +68,16 @@ struct DiskListSheet: View {
             Button(L("Move to the Trash (\(i.sizeText))", "In den Papierkorb (\(i.sizeText))"), role: .destructive) { Task { await trash(i) } }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: { i in
-            Text(L("\(i.name). Only if this device is backed up elsewhere or not used any more. Emptying the Trash deletes it for good.",
-                   "\(i.name). Nur, wenn dieses Gerät anderswo gesichert ist oder nicht mehr genutzt wird. Den Papierkorb zu leeren, löscht es endgültig."))
+            Text(L("\(Demo.file(i.name)). Only if this device is backed up elsewhere or not used any more. Emptying the Trash deletes it for good.",
+                   "\(Demo.file(i.name)). Nur, wenn dieses Gerät anderswo gesichert ist oder nicht mehr genutzt wird. Den Papierkorb zu leeren, löscht es endgültig."))
         }
     }
 
     @ViewBuilder private func row(_ i: DiskListPlan.Item) -> some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(isBackups ? (i.device.flatMap { $0.isEmpty ? nil : $0 } ?? L("Unknown device", "Unbekanntes Gerät")) : i.name)
-                Text(isBackups ? [i.model ?? "", i.date.map(Self.day) ?? ""].filter { !$0.isEmpty }.joined(separator: " · ") : (i.remove ?? ""))
+                Text(isBackups ? (i.device.flatMap { $0.isEmpty ? nil : Demo.mask($0) } ?? L("Unknown device", "Unbekanntes Gerät")) : Demo.file(i.name))
+                Text(isBackups ? [i.model ?? "", i.date.map(Self.day) ?? ""].filter { !$0.isEmpty }.joined(separator: " · ") : Demo.text(i.remove ?? "", words: [i.name]))
                     .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
             }
             Spacer()
@@ -85,11 +85,11 @@ struct DiskListSheet: View {
             if isBackups {
                 Button(L("To the Trash …", "In den Papierkorb …"), role: .destructive) { toTrash = i }
                     .controlSize(.small).disabled(working)
-                    .accessibilityLabel(L("Move the backup of \(i.name) to the Trash", "Backup von \(i.name) in den Papierkorb legen"))
+                    .accessibilityLabel(L("Move the backup of \(Demo.file(i.name)) to the Trash", "Backup von \(Demo.file(i.name)) in den Papierkorb legen"))
             } else if let cmd = i.remove, !cmd.isEmpty {
                 Button { Pasteboard.copy(cmd) } label: { Image(systemName: "doc.on.doc") }
                     .buttonStyle(.borderless).help(L("Copy", "Kopieren"))
-                    .accessibilityLabel(L("Copy the command for \(i.name)", "Befehl für \(i.name) kopieren"))
+                    .accessibilityLabel(L("Copy the command for \(Demo.file(i.name))", "Befehl für \(Demo.file(i.name)) kopieren"))
             }
         }
     }

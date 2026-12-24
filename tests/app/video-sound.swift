@@ -86,6 +86,31 @@ private func tone(_ url: URL, seconds: Double, level: (Double) -> Float) {
     expectSame("sound: cut points go to the beat, the end stays", p.cuts.map(\.outS), [1.8, 1.8, 2])
     undo.undo()
     expectSame("sound: in one step", p.cuts.map(\.outS), before)
+
+    // OpenMontage's schema takes no new key in a cut, in `subtitles` or in `audio`; files saved before have them there.
+    let old = dir.appendingPathComponent("old.json")
+    try! Data(#"{"version":"1.0","cuts":[{"id":"a","source":"a.png","in_seconds":0,"out_seconds":2,"volume":0,"volume_unmuted":0.5,"fade_in_seconds":1}],"subtitles":{"lines":[{"source":"a.png","text":"Hi","in":0,"out":1}],"look":"box","burn":false},"audio":{"voice_level_db":-18}}"#.utf8).write(to: old)
+    let was = VideoProject.read(old)!
+    let q = VideoProject(path: old.path)
+    q.undo = undo
+    step { q.setSound(q.cuts[0].uid, "fade_out_seconds", 0.5) }
+    undo.undo()
+    expectSame("schema: undone on an old file, nothing is unsaved", q.dirty, false)
+    step { q.setSound(q.cuts[0].uid, "fade_out_seconds", 0.5) }
+    q.save()
+    let written = VideoProject.read(old) ?? [:]
+    expectSame("schema: no new key in a cut", (written["cuts"] as? [[String: Any]])?.first?.keys.sorted() ?? [], ["id", "in_seconds", "out_seconds", "source"])
+    expectSame("schema: none in subtitles or audio", [written["subtitles"] == nil, written["audio"] == nil], [true, true])
+    expectSame("schema: after Save all is still there", [q.dirty, q.subtitleLines.count == 1, q.voiceLevel == -18, q.cuts[0].volume == 0], [false, true, true, true])
+    let r = VideoProject(path: old.path)
+    expectSame("schema: the sound comes back from metadata", [r.cuts[0].volume, r.cuts[0].fadeIn, r.cuts[0].fadeOut, r.voiceLevel ?? 0], [0, 1, 0.5, -18])
+    expectSame("schema: the subtitles too", [r.subtitleLines.map(\.text).joined(), r.subtitleLook.rawValue, "\(r.subtitlesInPicture)"], ["Hi", "box", "false"])
+    expectSame("schema: the change list reads both layouts alike", CutDiff.changes(was, r.whole).map(\.name), ["a · fade_out_seconds"])
+    r.mute([r.cuts[0].uid], false)
+    expectSame("schema: unmute finds the level from before", r.cuts[0].volume, 0.5)
+    r.edit { r.subtitles["place"] = "middle"; r.subtitles["size"] = "large" }
+    expectSame("schema: place and size of the subtitles go to metadata too", [r.whole["subtitles"] == nil, r.subtitlePlace(for: .zero) == .middle, r.subtitleSize == .large], [true, true, true])
+    r.dropDraft()
 }
 
 private extension VideoProject {

@@ -334,13 +334,20 @@ struct InfoCenterView: View {
 
     private var all: some View {
         let e = entries
+        let sel = InfoText.selection(picked, shown: e.map(\.finding.id), all: (data?.repos ?? []).flatMap { ($0.codex?.findings ?? []).map(\.id) })
+        let ids = sel.shown.sorted().joined(separator: ",")
         return VStack(spacing: 0) {
-            if !picked.isEmpty {
+            if !sel.shown.isEmpty || sel.hidden > 0 {
                 HStack {
-                    Text(L("\(picked.count) selected", "\(picked.count) ausgewählt")).font(.callout)
-                    Button(L("Fix these", "Diese beheben")) { act(["codex", "fix-all", "--id", ids]) }
-                    Button(L("No bug", "Kein Bug")) { act(["codex", "mark", ids, "not-a-bug"]) }
-                    Button(L("Accept", "Akzeptieren")) { act(["codex", "mark", ids, "accepted"]) }
+                    Text(L("\(sel.shown.count) selected", "\(sel.shown.count) ausgewählt")).font(.callout)
+                    if sel.hidden > 0 {
+                        Text(L("(\(sel.hidden) more filtered out, left alone)", "(\(sel.hidden) weitere ausgefiltert, bleiben unberührt)")).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Group {
+                        Button(L("Fix these", "Diese beheben")) { act(["codex", "fix-all", "--id", ids], on: sel.shown) }
+                        Button(L("No bug", "Kein Bug")) { act(["codex", "mark", ids, "not-a-bug"], on: sel.shown) }
+                        Button(L("Accept", "Akzeptieren")) { act(["codex", "mark", ids, "accepted"], on: sel.shown) }
+                    }.disabled(sel.shown.isEmpty)
                     Button(L("Clear", "Leeren")) { picked = [] }
                     Spacer()
                 }.padding(8).disabled(actions.busy != nil)
@@ -349,7 +356,7 @@ struct InfoCenterView: View {
             if Demo.on { Text(L("Findings are hidden in demo mode.", "Funde sind im Demo-Modus ausgeblendet.")).foregroundStyle(.secondary).frame(maxHeight: .infinity) }
             else if e.isEmpty { Text(data == nil ? L("Loading …", "Lädt …") : L("No open finding fits.", "Kein offener Fund passt.")).foregroundStyle(.secondary).frame(maxHeight: .infinity) }
             else {
-                List(Array(e.enumerated()), id: \.offset) { _, x in
+                List(e, id: \.finding.id) { x in
                     InfoFindingRow(finding: x.finding, repo: x.repo, fate: .open, actions: actions, showRepo: true, marked: Binding(
                         get: { picked.contains(x.finding.id ?? "") },
                         set: { on in if let id = x.finding.id { if on { picked.insert(id) } else { picked.remove(id) } } })) { await reload(repo: x.repo.repo) }
@@ -357,8 +364,7 @@ struct InfoCenterView: View {
             }
         }
     }
-    private var ids: String { picked.sorted().joined(separator: ",") }
-    private func act(_ args: [String]) { actions.run(L("Working …", "Arbeite …"), args) { picked = []; await reload(local: true) } }
+    private func act(_ args: [String], on ids: Set<String>) { actions.run(L("Working …", "Arbeite …"), args) { picked.subtract(ids); await reload(local: true) } }
 
     // MARK: One repo
 
@@ -516,7 +522,7 @@ struct InfoCenterView: View {
         if !all.isEmpty {
             DisclosureGroup("\(title) (\(all.count))") {
                 LazyVStack(alignment: .leading, spacing: 4) {
-                    ForEach(Array(all.enumerated()), id: \.offset) { _, x in InfoFindingRow(finding: x, repo: r, fate: fate, actions: actions) { await reload(repo: r.repo) } }
+                    ForEach(all, id: \.id) { x in InfoFindingRow(finding: x, repo: r, fate: fate, actions: actions) { await reload(repo: r.repo) } }
                 }
             }.font(.callout)
         }

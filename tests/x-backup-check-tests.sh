@@ -16,6 +16,7 @@ cfg="$(cat)"; url="${!#}"; echo "curl $* | cfg[$cfg]" >> "$CALLS"
 case "$url" in
   https://api.supabase.com/v1/projects/*/database/backups) id="${url#https://api.supabase.com/v1/projects/}"; f="$FX/supabase-${id%%/*}" ;;
   https://api.render.com/v1/postgres/*/export) id="${url#https://api.render.com/v1/postgres/}"; f="$FX/render-${id%%/*}" ;;
+  https://api.render.com/v1/postgres/*/recovery) id="${url#https://api.render.com/v1/postgres/}"; f="$FX/recovery-${id%%/*}" ;;
   *) f=/nonexistent ;;
 esac
 [ -f "$f" ] || { printf '{}\n404'; exit 0; }
@@ -40,7 +41,14 @@ r="$(run render dpg-1 --max-age 48 --json)"
 expect "render: the newest export, 24 hours, within 48" "$(sed -n 1p <<<"$r" | jq -c '[.light,.ageHours,.maxAgeHours]') $(sed -n 2p <<<"$r")" '["green",24,48] rc=0'
 echo '[]' > "$FX/render-dpg-2"
 r="$(run render dpg-2)"
-expect "render: no export at all is red" "$(sed -n 1p <<<"$r" | cut -c1-34) $(sed -n 2p <<<"$r")" 'red: render has no backup of dpg-2 rc=1'
+expect "render: no export at all is red" "$(sed -n 1p <<<"$r" | cut -c1-34) $(sed -n 2p <<<"$r")" 'red: render has no export of dpg-2 rc=1'
+echo '{"recoveryStatus":"NOT_AVAILABLE"}' > "$FX/recovery-dpg-2"
+r="$(run render dpg-2)"
+expect "render: recovery not available changes nothing" "$(sed -n 2p <<<"$r")" "rc=1"
+echo '{"recoveryStatus":"AVAILABLE","startsAt":"2026-11-02T10:00:00Z"}' > "$FX/recovery-dpg-2"
+r="$(run render dpg-2)"
+expect "render: point-in-time recovery needs no export" "$r" "$(printf 'green: point-in-time recovery of dpg-2 is available at render (back to 2026-11-02T10:00:00Z).\nrc=0')"
+expect "  in JSON too" "$(run render dpg-2 --json | sed -n 1p | jq -c '[.light,.pitr,.recoverySince]')" '["green",true,"2026-11-02T10:00:00Z"]'
 r="$(run render dpg-404)"
 expect "an unknown id is not a clean result (exit 2)" "$(sed -n 2p <<<"$r")" "rc=2"
 r="$(SUPABASE_ACCESS_TOKEN="" run supabase prjabc)"

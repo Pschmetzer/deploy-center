@@ -71,7 +71,10 @@ struct PrivacyCovers: ViewModifier {
         // Not while Face ID asks: its sheet makes the app inactive too, and the cover would flicker over the question (IDEEN-12 C8).
         store.locked || (PhoneStore.lockOnOpen && !store.demo && ((phase != .active && !store.authenticating) || store.graceExpired))
     }
-    private var captureShown: Bool { captured && !store.demo && !store.showWhileCaptured }
+    private var captureShown: Bool {
+        // screenshotProtection (MDM) holds, also against a "show" given before the profile arrived.
+        captured && !store.demo && (!store.showWhileCaptured || ManagedConfig.current.screenshotGuard(user: false))
+    }
     @AppStorage(PrivacyShield.key) private var alwaysCover = false
     /// "Always hide in the app switcher" without the lock: a plain cover while the app is not active (IDEEN-74 J777).
     private var shieldShown: Bool { alwaysCover && !store.demo && phase != .active && !store.authenticating }

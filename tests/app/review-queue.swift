@@ -9,6 +9,10 @@ func suite_review_queue() {
     expect("review queue: the Markdown", ReviewQueue.markdown(q),
            "- [acme/shop#42](https://github.com/acme/shop/pull/42) New cart — @ana\n  - shop: https://shop-feat-cart.example.dev\n- [me/blog#7]() A draft post (draft)\n  - no preview yet")
     expect("review queue: toast", ReviewQueue.toast(2), L("2 pull requests with their previews copied", "2 Pull Requests mit Vorschauen kopiert"))
+    expect("review queue: an error is not an empty queue", ReviewQueue.toast(0, unread: "gh did not answer"),
+           L("Review queue not read: gh did not answer", "Review-Liste nicht gelesen: gh did not answer"))
+    expect("review queue: what was read is copied, the rest named", ReviewQueue.toast(1, unread: "acme/web"),
+           L("1 pull request with its previews copied, but not everything was read: acme/web", "1 Pull Request mit Vorschauen kopiert, aber nicht alles gelesen: acme/web"))
     MainActor.assumeIsolated {
         expect("review queue: in the palette", PaletteCommands.all(Store()).map(\.id).contains("action.reviewQueue"), true)
     }

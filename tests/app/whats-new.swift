@@ -40,6 +40,12 @@ func suite_whats_new() {
     expect("whatsnew: not for the same version", WhatsNew.due(seen: "0.10.0", running: "0.10.0"), false)
     expect("whatsnew: not after a downgrade", WhatsNew.due(seen: "0.10.0", running: "0.9.1"), false)
     expect("whatsnew: Windows line ends", WhatsNew.sections("## 1.0.0 - 2026-01-01\r\n- one\r\n").first?.lines ?? [], ["- one"])
+    let long = ["### Highlights", "", "- a", "- b", "", "- c", "### More", "- d"]
+    expect("whatsnew: the highlights come first", WhatsNew.split(long).shown, ["### Highlights", "", "- a", "- b"])
+    expect("whatsnew: the rest waits", WhatsNew.split(long).rest, ["- c", "### More", "- d"])
+    expect("whatsnew: the All changes heading is the button", WhatsNew.split(["### Highlights", "- a", "### All changes", "", "- c"]).rest, ["- c"])
+    expect("whatsnew: a short version is shown whole", WhatsNew.split(s.first?.lines ?? []).rest, [String]())
+    expect("whatsnew: many lines without highlights are folded", WhatsNew.split((1...20).map { "- \($0)" }).shown.count, 12)
     // The CHANGELOG of this repository parses: the version in VERSION has its section.
     let here = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)  // tests/app-tests.sh runs from the root
     if let text = try? String(contentsOf: here.appendingPathComponent("CHANGELOG.md"), encoding: .utf8),

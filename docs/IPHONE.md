@@ -194,8 +194,6 @@ keys and what they do are in [KEYS.md](KEYS.md) and `ios/Config/managed-app-conf
   with the managed app and go when the company removes it. They are never in a backup.
 - On a personal phone, a link to a personal Mac mixes private and company keys. Turn it off for managed devices:
   `allowMacLink = false` (and `allowLinkedKeys = false` so a key from an earlier link is not used).
-- `allowedEmailDomains` lets only accounts with a company address in; a private Vercel or Render account is named in
-  Settings and not used.
 - `showCosts = false` hides build costs, budgets and savings on the device, for people who should not see what the
   hosts charge.
 - `reportRecipients` (up to 20 e-mail addresses) fills in who a shared deploy report is addressed to.
@@ -245,8 +243,10 @@ not see an organization leaves its pull requests empty; the app names the organi
 ## Policy and security
 
 The rules a deploy goes through, in one place: the device (passcode), your organization's device management, your role,
+the freeze set on the Mac (`deploys freeze`, as of the last feed from the Mac; rollbacks stay free),
 the team file (`deploy-center.json`: freeze, window, approvals, and the further rules of [the team page](TEAM.md#more-rules)),
-then the ticket. A refused button stays visible with a lock and the reason, in words, not codes; codes are in the
+then the ticket. A project of a private repository needs a GitHub token that can read it: without one the phone cannot
+tell whether a team file exists, and a deploy is locked. A refused button stays visible with a lock and the reason, in words, not codes; codes are in the
 diagnostics and the audit log. For companies: [ENTERPRISE.md](ENTERPRISE.md) and [SECURITY-MODEL.md](SECURITY-MODEL.md).
 
 - A notification action, a link or a handoff made for one commit only opens the project when another commit waits now.

@@ -11,7 +11,7 @@ fail() { echo "FAIL $1: $2"; fails=$((fails+1)); }
 expect() { [ "$2" = "$3" ] && ok "$1" || fail "$1" "expected [$3], got [$2]"; }
 
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
-export DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_TESTING=1 DEPLOYS_REPOS_NO_LSOF=1
+export DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_TESTING=1 DEPLOYS_REPOS_NO_LSOF=1 DEPLOYS_STRANDED_NO_AGENTS=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 export GIT_CONFIG_GLOBAL="$tmp/gitconfig"; printf '[init]\n\tdefaultBranch = main\n' > "$GIT_CONFIG_GLOBAL"
 mkdir -p "$HOME" "$DEPLOYS_CONFIG" "$tmp/root" "$tmp/bin"
@@ -58,9 +58,20 @@ echo q > "$tmp/root/prmoved/q.txt"; g "$tmp/root/prmoved" add -A; g "$tmp/root/p
 clone mainahead; g "$tmp/root/mainahead" switch -qc feat2       # branch merged, but local main has own commits
 echo o > "$tmp/root/mainahead/o.txt"; g "$tmp/root/mainahead" switch -q main; g "$tmp/root/mainahead" add -A; g "$tmp/root/mainahead" commit -qm own
 g "$tmp/root/mainahead" switch -q feat2
+echo z > "$tmp/root/mainahead/z.txt"; g "$tmp/root/mainahead" add -A; g "$tmp/root/mainahead" commit -qm z; g "$tmp/root/mainahead" revert --no-edit HEAD >/dev/null
 clone envfile; echo secret > "$tmp/root/envfile/.env"; echo n > "$tmp/root/envfile/.env.local"; echo .env.local >> "$tmp/root/envfile/.git/info/exclude"           # an ignored .env that the new main tracks
 clone hooked; mkdir -p "$tmp/root/hooked/.git/hooks"; printf '#!/bin/sh\ntouch "%s"\n' "$tmp/hook-ran" > "$tmp/root/hooked/.git/hooks/post-merge"; chmod +x "$tmp/root/hooked/.git/hooks/post-merge"
 clone offline
+clone fresh; g "$tmp/root/fresh" switch -qc tmp origin/main; g "$tmp/root/fresh" branch -m new   # a new branch without a commit, renamed
+g "$tmp/seed" push -q origin main:refs/heads/rb 2>/dev/null    # a checkout of origin's merged branch is not new
+clone remoteco; g "$tmp/root/remoteco" switch -q rb
+mkdir -p "$HOME/.claude/sessions"                              # two done branches, a running session in or beside them
+for r in insession wtsession; do
+  clone "$r"; g "$tmp/root/$r" switch -qc done-b
+  echo t > "$tmp/root/$r/t.txt"; g "$tmp/root/$r" add -A; g "$tmp/root/$r" commit -qm t; g "$tmp/root/$r" revert --no-edit HEAD >/dev/null
+done
+printf '{"pid":%s,"cwd":"%s"}' "$$" "$(cd "$tmp/root/insession" && pwd -P)" > "$HOME/.claude/sessions/1.json"
+printf '{"pid":%s,"cwd":"%s/.claude/worktrees/w"}' "$$" "$(cd "$tmp/root/wtsession" && pwd -P)" > "$HOME/.claude/sessions/2.json"
 # worktrees of "behind": one merged and clean (goes), one with a change (stays), one fresh (stays)
 g "$tmp/root/behind" worktree add -q -b wt-done "$tmp/wt-done" origin/main 2>/dev/null
 g "$tmp/root/behind" worktree add -q -b wt-dirty "$tmp/wt-dirty" origin/main 2>/dev/null; echo y >> "$tmp/wt-dirty/a.txt"
@@ -120,10 +131,16 @@ expect "worktree branch deleted" "$(g "$tmp/root/behind" branch --list wt-done |
 expect "gone: back on main, the branch kept" "$(st gone):$(g "$tmp/root/gone" branch --show-current):$(g "$tmp/root/gone" branch --list gone-b | wc -l | tr -d ' ')" "switched:main:1"
 expect "conflicted checkout: its worktree is left too" "$([ -d "$tmp/wt-conf" ] && echo there):$(g "$tmp/root/conflict" branch --list wt-conf | wc -l | tr -d ' ')" "there:1"
 expect "every repo has a row" "$(jq -r '.summary.repos' "$tmp/out.json")" "$(ls -d "$tmp"/root/*/.git | wc -l | tr -d ' ')"
-expect "summary counts" "$(jq -r '.summary | "\(.updated)/\(.worktrees)"' "$tmp/out.json")" "5/1"
+expect "summary counts" "$(jq -r '.summary | "\(.updated)/\(.worktrees)"' "$tmp/out.json")" "7/1"
 expect "last: the same result, no git" "$(cli repos last --json | jq -r .ranAt)" "$(jq -r .ranAt "$tmp/out.json")"
 expect "journal has the upkeep line" "$(grep -c 'Repo upkeep' "$tmp/journal.jsonl")" "1"
 expect "text output" "$(cli repos status --no-fetch | tail -n 1 | grep -c 'need you')" "1"
+
+br() { g "$tmp/root/$1" branch --show-current; }
+expect "a new branch without a commit: stays" "$(st fresh):$(br fresh)" "unmerged:new"
+expect "origin's merged branch checked out: switched" "$(st remoteco):$(br remoteco)" "switched:main"
+expect "a session in the checkout: the switch waits" "$(st insession):$(br insession)" "merged:done-b"
+expect "a session in its .claude/worktrees: no obstacle" "$(st wtsession):$(br wtsession)" "switched:main"
 
 # a second run changes nothing more
 cli repos sync --yes --json > "$tmp/out.json" 2>/dev/null
