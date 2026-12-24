@@ -197,7 +197,7 @@ codex_revert() {
   [ "$(gh pr view "$1" --json state --jq .state 2>/dev/null)" = MERGED ] || die "Only a merged pull request can be taken back."
   gh pr revert "$1" || die "GitHub could not make the revert (a conflict with later changes?)."
   # Its findings are open again.
-  cfa_change '.items |= with_entries(select(.value.pr != $u))' --arg u "$1" || true
+  cfa_change '.items |= with_entries(if .value.pr == $u then .value |= del(.result, .pr, .merged) else . end)' --arg u "$1" || true
 }
 
 # `codex fix-all --cloud`: the open findings of each repo go to the autofix routine, one session per repo. They stay open

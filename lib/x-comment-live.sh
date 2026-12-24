@@ -13,8 +13,18 @@ comment_live_todo() {
   jq -c --argjson d "$2" '. as $l | [ .prs[] | . + {key: "\($l.repo)#\(.n)@\($l.sha[0:12])"} | select(($d[.key] // null) == null) ]' <<<"$1"
 }
 
+# cl_site_url <live json>: the production address of the project when the host names one and it is https, else nothing.
+cl_site_url() {
+  local plat name u
+  plat="$(jq -r .platform <<<"$1")"; name="$(jq -r .name <<<"$1")"
+  is_provider "$(pin_id "$plat")" || return 0
+  u="$(DEPLOYS_ONLY="$name" "$SELF" "$(pin_id "$plat")" json </dev/null 2>/dev/null \
+    | jq -r --arg n "$name" '[.[] | select(.name == $n or .id == $n)][0].url // empty' 2>/dev/null)" || return 0
+  case "$u" in https://*[!A-Za-z0-9._~:/?#@!$\&\'\(\)*+,\;=%-]*|*[[:space:]]*) return 0 ;; https://?*) echo "$u" ;; esac
+}
+
 x_comment_live_main() {
-  local p="" yes=0 l seen todo repo body n k f
+  local p="" yes=0 l seen todo repo body n k f site
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --yes) yes=1 ;;
@@ -34,7 +44,8 @@ x_comment_live_main() {
   fi
   todo="$(comment_live_todo "$l" "$seen")"
   repo="$(jq -r .repo <<<"$l")"
-  body="$(jq -r '"Live on \(.platform)/\(.name) since \(.at) (commit \(.sha[0:7])).\n\n---\n_Written by `deploys comment-live`._"' <<<"$l")"
+  site="$(cl_site_url "$l")"
+  body="$(jq -r --arg u "$site" '"Live on \(.platform)/\(.name) since \(.at) (commit \(.sha[0:7]))." + (if $u != "" then "\n\nSite: \($u)" else "" end) + "\n\n---\n_Written by `deploys comment-live`._"' <<<"$l")"
   if [ "$(jq length <<<"$todo")" = 0 ]; then
     echo "Nothing to comment: $(if [ "$(jq '.prs | length' <<<"$l")" = 0 ]; then echo "the newest deploy of $p names no pull request"; else echo "every pull request of this deploy has its comment"; fi)."
     return 0
@@ -42,7 +53,7 @@ x_comment_live_main() {
   if [ "$yes" != 1 ]; then
     echo "Would comment on $(jq length <<<"$todo") pull request(s) of $repo:"
     jq -r '.[] | "  #\(.n)\(if .title then " \(.title)" else "" end)"' <<<"$todo"
-    echo "Text: $(head -n 1 <<<"$body")"
+    echo "Text:"; sed 's/^/  /' <<<"$body"
     echo "Do it: deploys comment-live $p --yes"
     return 0
   fi

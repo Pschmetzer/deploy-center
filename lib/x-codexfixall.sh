@@ -111,7 +111,7 @@ cfa_sync() {
     v="$(gh pr view "$u" --json state,mergedAt 2>/dev/null)" || continue
     case "$(jq -r '.state // ""' <<<"$v")" in
       MERGED) cfa_change '(.items[] | select(.pr == $u)).merged = $m' --arg u "$u" --arg m "$(jq -r .mergedAt <<<"$v")" || true ;;
-      CLOSED) cfa_change '.items |= with_entries(select(.value.pr != $u))' --arg u "$u" || true ;;
+      CLOSED) cfa_change '.items |= with_entries(if .value.pr == $u then .value |= del(.result, .pr, .merged) else . end)' --arg u "$u" || true ;;
     esac
   done < <(cfa_state | jq -r '[.items[] | select(.result == "fixed" and .merged == null) | .pr] | unique[]')
 }
@@ -131,7 +131,7 @@ cfa_sync_single() {
     pr="$(gh pr list --repo "$gh" --head "$fb" --state all --limit 1 --json url,state,mergedAt 2>/dev/null | jq -c '.[0] // empty')" || continue
     [ -n "$pr" ] || continue
     if [ "$(jq -r .state <<<"$pr")" != CLOSED ]; then
-      cfa_change '.items[$o.key] = {path: $o.path, file: $o.file, title: $o.title, result: "fixed", reason: "deploys codex fix", at: $r.at, pr: $p.url, merged: $p.mergedAt}' \
+      cfa_change '.items[$o.key] = ((.items[$o.key] // {}) | with_entries(select(.key == "note"))) + {path: $o.path, file: $o.file, title: $o.title, result: "fixed", reason: "deploys codex fix", at: $r.at, pr: $p.url, merged: $p.mergedAt}' \
         --argjson o "$one" --argjson r "$rec" --argjson p "$pr" || continue
     fi
     done_="$(jq -c --argjson r "$rec" '. + [[$r.scan, $r.n]]' <<<"$done_")"
