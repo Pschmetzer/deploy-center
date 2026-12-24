@@ -57,6 +57,25 @@ struct LiveTodayIntent: AppIntent {
     }
 }
 
+/// Asks GitHub, as the page "Waiting for your approval" does; approving stays a review on GitHub. Without a spoken
+/// phrase of its own: iOS allows ten App Shortcuts, the action is found in the Shortcuts app.
+struct MyApprovalsIntent: AppIntent {
+    static let title: LocalizedStringResource = "My approvals"
+    static let description = IntentDescription("The pull requests that wait for your approval, as text.")
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
+    @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
+        let store = PhoneStore.shared
+        if store.loadedAt == nil { _ = await store.reload() }
+        await store.loadApprovals()
+        let s = store.inbox
+        guard !s.noToken else { throw IntentRejected(text: L("No GitHub token: add one in Deploy Center.", "Kein GitHub-Token: hinterlege einen in Deploy Center.")) }
+        guard s.at != nil else { throw IntentRejected(text: s.problems.first ?? L("Nothing read yet: open Deploy Center once.", "Noch nichts gelesen: öffne Deploy Center einmal.")) }
+        let text = ApprovalInbox.text(ApprovalInbox.sorted(s.entries, now: Date()), hideNames: PhoneStore.hideNames, partial: !s.problems.isEmpty)
+        return .result(value: text, dialog: IntentDialog(stringLiteral: text))
+    }
+}
+
 /// A project as Shortcuts and Siri know it: from the last state read. With "Lock the app" none is offered (the names stay behind the lock).
 struct ProjectEntity: AppEntity {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Project"

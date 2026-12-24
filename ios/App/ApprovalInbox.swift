@@ -103,6 +103,18 @@ enum ApprovalInbox {
         onlyMine ? list.filter { isMine($0, clients: clients) } : list
     }
 
+    // MARK: As text
+
+    /// For the shortcut "My approvals": one line per request. With names hidden only the number is said. <partial>: the
+    /// read missed something, so there can be more.
+    static func text(_ list: [Entry], hideNames: Bool, partial: Bool) -> String {
+        var head = list.isEmpty ? L("No pull request waits for your approval.", "Kein Pull Request wartet auf deine Freigabe.")
+                                : L("Waiting for your approval: \(list.count).", "Warten auf deine Freigabe: \(list.count).")
+        if partial { head += " " + L("Not everything could be read.", "Nicht alles konnte gelesen werden.") }
+        if hideNames { return head }
+        return ([head] + list.map { "\($0.waiting.pull.repo) #\($0.waiting.pull.number): \($0.waiting.pull.title)" }).joined(separator: "\n")
+    }
+
     // MARK: Order
 
     /// Age times risk (TeamDaily.sorted): an old or risky request comes first.

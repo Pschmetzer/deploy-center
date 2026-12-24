@@ -54,6 +54,10 @@ func runApprovalInboxTests(fixtures: String) {
     let waiting = [aged(1, hours: nil, .emergency), aged(2, hours: 10, .standard), aged(3, hours: 4, .emergency), aged(4, hours: 20, .standard)]
     check(ApprovalInbox.sorted(waiting, now: Date(timeIntervalSince1970: 1_800_000_000)).map(\.waiting.pull.number) == [4, 3, 2, 1], "inbox order: age times risk, no time last")
 
+    let hidden = ApprovalInbox.text(all, hideNames: true, partial: false)
+    check(hidden.contains("4") && !hidden.contains("acme"), "inbox text: hidden names leave only the number")
+    check(ApprovalInbox.text(all, hideNames: false, partial: false).components(separatedBy: "\n").count == 5, "inbox text: a line each")
+
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("approvals-\(UUID().uuidString).json")
     let value = ApprovalCount(count: 2, at: Date(timeIntervalSince1970: 1_800_000_000))
     ApprovalCount.write(value, to: url)
