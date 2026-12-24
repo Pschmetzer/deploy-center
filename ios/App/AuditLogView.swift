@@ -12,6 +12,8 @@ struct AuditLogView: View {
     @State private var unreadable = false
     /// Opens on today; "All" shows the older days.
     @State private var todayOnly = true
+    /// The files of the export, once made.
+    @State private var exported: [URL] = []
     /// The refused entries that are folded out.
     @State private var open: Set<String> = []
 
@@ -45,6 +47,19 @@ struct AuditLogView: View {
         }
         .navigationTitle(L("Audit log", "Audit-Log"))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // The device's part of the evidence (IDEEN-74 266): the lines as written and a manifest beside them.
+            if !store.demo, rows?.isEmpty == false {
+                ToolbarItem(placement: .topBarTrailing) {
+                    if exported.isEmpty {
+                        Button { exported = Self.export() } label: { Label(L("Export", "Export"), systemImage: "square.and.arrow.up") }
+                            .disabled(ManagedConfig.current.refusal(.share) != nil)
+                    } else {
+                        ShareLink(items: exported) { Label(L("Share the export", "Export teilen"), systemImage: "paperplane") }.managedShare()
+                    }
+                }
+            }
+        }
         .safeAreaInset(edge: .top) {
             Picker(L("Show", "Zeigen"), selection: $todayOnly) {
                 Text(L("Today", "Heute")).tag(true)
@@ -58,6 +73,26 @@ struct AuditLogView: View {
         }
         .task { await load() }
         .refreshable { await load() }
+    }
+
+    /// audit.jsonl and manifest.json in the temporary folder; empty when they could not be written. The export is
+    /// written into the log first, so it is part of what leaves.
+    private static func export() -> [URL] {
+        AuditTrail.record(.init(at: Date(), event: .exported, platform: "iPhone", name: "", detail: "audit log"))
+        let text = AuditTrail.read()
+        let id = UserDefaults.standard.string(forKey: "auditInstallID") ?? UUID().uuidString
+        UserDefaults.standard.set(id, forKey: "auditInstallID")
+        let manifest = AuditLog.manifest(text, device: AuditLog.deviceHash(installID: id),
+                                         appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+        let files = [("audit.jsonl", text), ("manifest.json", AuditLog.manifestJSON(manifest, exportedAt: Date()))]
+        var urls: [URL] = []
+        for (name, content) in files {
+            var url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+            do { try Data(content.utf8).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) } catch { return [] }
+            var v = URLResourceValues(); v.isExcludedFromBackup = true; try? url.setResourceValues(v)
+            urls.append(url)
+        }
+        return urls
     }
 
     private func load() async {

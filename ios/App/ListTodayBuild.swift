@@ -163,6 +163,13 @@ struct BuildTimeView: View {
                     if !store.demo, !store.ignoreLink, let m = store.linked?.savingPerMonth, m > 0 {
                         LabeledContent(L("Saved by auto-deploy off", "Gespart durch Auto-Deploy aus"),
                                        value: m.formatted(.currency(code: "USD").locale(appLocale)) + L(" a month", " im Monat"))
+                        // A year at the same rate, and what the Mac's ledger counted in all.
+                        LabeledContent(L("At this rate", "In diesem Tempo"),
+                                       value: (m * 12).formatted(.currency(code: "USD").locale(appLocale)) + L(" a year", " im Jahr"))
+                        if let s = store.feed?.savings, s.complete == true, let usd = s.usd, usd >= 1, let since = s.since {
+                            LabeledContent(L("Since \(String(since.prefix(10)))", "Seit \(String(since.prefix(10)))"),
+                                           value: usd.formatted(.currency(code: "USD").locale(appLocale)))
+                        }
                     } else if !store.demo, store.linked == nil || store.ignoreLink {
                         Text(L("Connect your Mac to see the saving.", "Verbinde deinen Mac, um die Ersparnis zu sehen.")).foregroundStyle(.secondary)
                     }
