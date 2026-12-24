@@ -353,7 +353,7 @@ struct LoginsOverviewView: View {
                     Button(L("Log", "Protokoll")) { NSWorkspace.shared.open(AutoLogins.logFile) }
                 }
                 Spacer()
-                if !sessions.grants.isEmpty { Button(L("End session access", "Session-Zugriff beenden")) { sessions.revoke() } }
+                if !sessions.grants.isEmpty || !sessions.always.isEmpty { Button(L("End session access", "Session-Zugriff beenden")) { sessions.revoke() } }
                 if !overview.unneeded.isEmpty { Button(L("Show hidden apps", "Ausgeblendete Apps zeigen")) { overview.setUnneeded([]) } }
                 Button(L("Import CSV …", "CSV importieren …")) { if let said = BrowserLogins.pickCSV() { overview.note = said; Task { await overview.update() } } }
             }

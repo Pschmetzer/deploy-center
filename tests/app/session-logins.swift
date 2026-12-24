@@ -34,6 +34,10 @@ func suite_session_logins() {
         expect("handover refused: \(c)", plan(c) == nil, true)
     }
 
+    func always(_ kind: SessionAsk.Kind, _ host: String) -> Bool { SessionAsk(kind: kind, host: host, session: "s").canBeAlways }
+    expect("always: reading and clicking", always(.read, "admin.shopify.com") && always(.act, "ads.example.com"), true)
+    expect("always: not for one click, a sign-in, a bank or a mailbox", always(.click("Send"), "a.example.com") || always(.signIn, "a.example.com")
+        || always(.read, "www.sparkasse.de") || always(.act, "mail.example.com"), false)
     let now = Date(timeIntervalSince1970: 1_000_000), day = 86_400.0
     func state(_ name: String, _ domain: String, _ left: Double?, seen: Bool = false) -> String {
         SessionAccess.state(host: "shop.example.com", cookies: [(name, domain, left.map { now.addingTimeInterval($0) })], seenBefore: seen, now: now)

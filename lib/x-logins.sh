@@ -134,12 +134,12 @@ logins_propose() {  # <host> <url> <session> <discarded true|false>: a site a se
 }
 
 logins_session() {  # <request|page|click|type> <json 0|1> <session name> <id> [args…]: one request to the app
-  local sub="$1" js="$2" who="$3" id="${4:-}" acc="" path="" field="" text="" url="" host="" new=false re req u="Usage: deploys logins request <id>|https://… [/path] | page <id> [/path] | click <id> <text> | type <id> <field> <text>"
+  local sub="$1" js="$2" who="$3" id="${4:-}" acc="" path="" field="" text="" url="" host="" new=false re req u="Usage: deploys logins request <id>|https://… [/path] | page <id> [/path] | click <id> <text> [<text in the same row>] | type <id> <field> <text>"
   [ "$#" -ge 4 ] && [ -n "$id" ] || die_usage "$u"
   shift 4
   case "$sub" in
     request|page) [ "$#" -le 1 ] || die_usage "$u"; path="${1:-}"; case "$path" in ''|/*) ;; *) die_usage "The path starts with /. $u" ;; esac ;;
-    click) [ "$#" -eq 1 ] && [ -n "$1" ] || die_usage "$u"; text="$1" ;;
+    click) [ "$#" -ge 1 ] && [ "$#" -le 2 ] && [ -n "$1" ] || die_usage "$u"; text="$1"; field="${2:-}" ;;
     type) [ "$#" -eq 2 ] && [ -n "$1" ] || die_usage "$u"; field="$1"; text="$2" ;;
   esac
   [ "$sub" = page ] || require_write "logins $sub"
