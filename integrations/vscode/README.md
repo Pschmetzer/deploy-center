@@ -23,7 +23,8 @@ A walk-through: [Deploy from VS Code, Cursor or Windsurf](https://deploycenter.a
 - **Tree "Deploy Center"** in the Explorer: each project with its waiting commits and PRs, how
   long they have waited, and whether it is building or failed. Refresh is in the view's title bar.
 - **Failed builds:** **Show log** opens the build log as a read-only document (the "Deploy Center" output channel keeps its warnings and deploy results).
-  **Copy for AI** copies the first error and the lines around it, with tokens and keys masked.
+  **Copy for AI** copies the first error and the lines around it, with tokens and keys masked. A build that fails
+  while you work is reported once, whoever started it.
 
 ## Commands
 

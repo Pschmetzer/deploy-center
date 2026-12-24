@@ -31,6 +31,8 @@ export interface Project {
   /** Unix seconds of the oldest waiting commit. */
   oldestPendingAt: number | null;
   waiting: boolean;
+  /** `changed` failed and this project is not in its list: it may or may not have waiting commits. */
+  waitingUnknown?: boolean;
   building: boolean;
   failed: boolean;
   /** The newest attempt was canceled (neither building nor failed). */
@@ -147,6 +149,8 @@ export interface Summary {
   commitsPartial: boolean;
   building: number;
   failed: number;
+  /** Some project's waiting commits could not be read. */
+  unknown?: boolean;
 }
 
 export function summarize(projects: Project[]): Summary {
@@ -157,6 +161,7 @@ export function summarize(projects: Project[]): Summary {
     commitsPartial: w.some((p) => p.pendingCommits === null),
     building: projects.filter((p) => p.building).length,
     failed: projects.filter((p) => p.failed).length,
+    ...(projects.some((p) => p.waitingUnknown) ? { unknown: true } : {}),
   };
 }
 
@@ -169,6 +174,7 @@ export function statusText(s: Summary): string {
     if (s.commits > 0 && !s.commitsPartial) parts.push(s.commits === 1 ? t("⏳ {0} commit waiting", s.commits) : t("⏳ {0} commits waiting", s.commits));
     else parts.push(t("⏳ {0} waiting", s.waiting));
   }
+  if (s.unknown) parts.push(t("$(warning) waiting unknown"));
   return parts.length ? parts.join("  ") : t("$(check) up to date");
 }
 
@@ -185,7 +191,7 @@ export function describe(p: Project, now = Date.now() / 1000): string {
     if (p.oldestPendingAt) w += ` (${age(now - p.oldestPendingAt)})`;
     bits.push(w);
   }
-  if (!bits.length) bits.push(t("up to date"));
+  if (!bits.length) bits.push(p.waitingUnknown ? t("waiting unknown") : t("up to date"));
   bits.push(platformLabel(p.platform));
   return bits.join(" · ");
 }
