@@ -17,6 +17,7 @@ import base64
 import concurrent.futures
 import datetime
 import functools
+import glob
 import hashlib
 import html
 import json
@@ -160,6 +161,8 @@ PAGES = [
      "Move Deploy Center to a new Mac: export the settings, import them, make the keys again."),
     ("uninstall", "Uninstall", "Using it", "docs/UNINSTALL.md",
      "Remove Deploy Center, its Render key, its settings and its scheduled jobs from your Mac."),
+    ("upgrading", "Upgrading", "Using it", "docs/UPGRADING.md",
+     "What behaves differently after a Deploy Center update, release by release, what to check before and after it, and the command to turn a new default back."),
     ("migrating", "Moving from auto-deploy", "Start", "docs/MIGRATING.md",
      "A plan for moving from every-push deploys to one deploy a day: find what builds, agree a rule, turn it off, set up the daily deploy."),
     ("recipes", "Recipes", "Using it", "docs/RECIPES.md",
@@ -641,6 +644,7 @@ DESC_DE = {
     "settings": "Jeder Reiter der Einstellungen mit einem Beispiel: Allgemein, Plattformen, Deploy, Kosten, Claude, iPhone und Team.",
     "team": "Team-Modus ohne Server: gemeinsame Konfiguration im Repo, Beobachter-Modus und eine Zwei-Personen-Regel für Production.",
     "troubleshooting": "Fehlermeldungen von Deploy Center und der deploys-CLI und was dagegen hilft (Kurzfassung, Deutsch).",
+    "upgrading": "Was sich nach einem Update von Deploy Center anders verhält, Release für Release, was du vorher und nachher prüfst und wie du einen neuen Standard zurückstellst.",
     "uninstall": "Deinstallieren: was bleibt, wo Keys und Einstellungen liegen, wie du Auto-Deploy zurückholst und Zugänge widerrufst.",
     "iphone": "Die iPhone- und iPad-App: mit dem Mac verbinden, was sie zeigt, mit Face ID deployen und zurückrollen, Mitteilungen, Widgets und Siri.",
     "widgets-ios": "Mac-Widgets und iPhone-App: was sie zeigen, wie sie Daten bekommen und welche Entscheidungen dahinterstehen.",
@@ -2036,6 +2040,9 @@ def sync_schema_copy():
         src = os.path.join(ROOT, "integrations", "statuspage", name)
         if os.path.isfile(src):
             shutil.copy(src, os.path.join(d, out))
+    # What `deploys … --json` answers, one schema per command (tests/json-schema-tests.sh holds them to the real answers).
+    for src in sorted(glob.glob(os.path.join(ROOT, "docs", "schema", "*.schema.json"))):
+        shutil.copy(src, os.path.join(d, os.path.basename(src)))
 
 
 if __name__ == "__main__":

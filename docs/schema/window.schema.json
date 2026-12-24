@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://deploycenter.app/schema/window.schema.json",
+  "title": "deploys window --json",
+  "description": "Whether the deploy window is closed right now. Fields may be added; ignore the ones you do not know.",
+  "type": "object",
+  "required": [
+    "denied",
+    "configured"
+  ],
+  "properties": {
+    "denied": {
+      "type": "boolean",
+      "description": "true: a start is refused without --force."
+    },
+    "configured": {
+      "type": "boolean",
+      "description": "false: there is no window.json."
+    },
+    "reason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The rule's reason."
+    },
+    "rule": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "The rule that closes it."
+    },
+    "now": {
+      "type": "string",
+      "description": "The time the rules were read with."
+    },
+    "file": {
+      "type": "string",
+      "description": "Where window.json is or would be."
+    }
+  }
+}

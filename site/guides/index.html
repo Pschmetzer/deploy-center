@@ -862,6 +862,30 @@
      "position": 133,
      "url": "https://deploycenter.app/guides/deno-deploy-redeploy-as-production-from-the-terminal/",
      "name": "Redeploy a Deno Deploy project as production"
+    },
+    {
+     "@type": "ListItem",
+     "position": 134,
+     "url": "https://deploycenter.app/guides/nightly-security-check-for-all-your-repos/",
+     "name": "Nightly security check for all your repos"
+    },
+    {
+     "@type": "ListItem",
+     "position": 135,
+     "url": "https://deploycenter.app/guides/several-accounts-per-host-on-one-mac/",
+     "name": "Several accounts per host"
+    },
+    {
+     "@type": "ListItem",
+     "position": 136,
+     "url": "https://deploycenter.app/guides/common-build-errors-and-what-fixes-them/",
+     "name": "Common build errors and their fix"
+    },
+    {
+     "@type": "ListItem",
+     "position": 137,
+     "url": "https://deploycenter.app/guides/iphone-live-activity-shortcuts-and-focus-for-deploys/",
+     "name": "Live Activity, Siri and Shortcuts for deploys"
     }
    ]
   }
@@ -1027,6 +1051,7 @@
   <a href="/guides/find-stale-branches-to-delete/"><b>Find stale branches to delete, across repos</b><span>Find the branches in your repos that are merged or untouched for 90 days, merged first, leaving out default, protected and open pull request branches.</span></a>
   <a href="/guides/what-is-not-released-yet/"><b>What is not released yet, across repos</b><span>See how many commits wait on each repo's default branch since its last release or tag, with the pull requests among them, most first. deploys unreleased.</span></a>
   <a href="/guides/merged-pull-requests-per-day/"><b>Merged pull requests a day, and how many went live</b><span>Count the pull requests merged each day per GitHub owner and repo, next to those that went out in a deploy: deploys merges and the line in the Mac app's header.</span></a>
+  <a href="/guides/nightly-security-check-for-all-your-repos/"><b>Nightly security check for all your repos</b><span>OSV-Scanner, gitleaks and Semgrep on every repo, on your Mac. Only new findings are reported.</span></a>
 </div>
 <h2 id="agents">Claude, agents and pull requests</h2>
 <div class="cards">
@@ -1063,6 +1088,9 @@
   <a href="/guides/what-deploy-center-reads-stores-and-sends/"><b>What Deploy Center reads, stores and sends</b><span>No server, no account, no telemetry: Deploy Center runs as you with your own logins. Where your keys live, what leaves your Mac, and what it never does on its own.</span></a>
   <a href="/guides/verify-a-deploy-center-download/"><b>Verify a Deploy Center download before you open it</b><span>Three commands tell you the app is the release: the SHA-256 matches the release notes, the signature is the project's own, and Gatekeeper accepts it as notarized.</span></a>
   <a href="/guides/uninstall-deploy-center-completely/"><b>Uninstall Deploy Center completely</b><span>Removing the app does not turn auto-deploy back on. Decide that first, stop the background jobs, remove the app and the CLI, then the keys and the config folder.</span></a>
+  <a href="/guides/several-accounts-per-host-on-one-mac/"><b>Several accounts per host</b><span>Switch between two Vercel, Render or Netlify accounts with one click. Every key stays in the keychain.</span></a>
+  <a href="/guides/common-build-errors-and-what-fixes-them/"><b>Common build errors and their fix</b><span>Lockfile, memory, Node version, missing variable: the line in the log, what it means and the command.</span></a>
+  <a href="/guides/iphone-live-activity-shortcuts-and-focus-for-deploys/"><b>Live Activity, Siri and Shortcuts for deploys</b><span>Follow a deploy on the lock screen, ask Siri what waits, and stay quiet unless something failed.</span></a>
 </div>
 <h2>More hosts</h2>
 <p>These hosts are opt-in in the CLI (<code>deploys providers enable &lt;host&gt;</code>). Each page says what Deploy Center does there, what it cannot do and how to undo it; the <a href="/docs/hosts/">table of all hosts</a> compares them.</p>

@@ -1,0 +1,1 @@
+- Render: `deploys logs <service>` shows the newest build's log even when it is more than an hour old; it came back empty before.

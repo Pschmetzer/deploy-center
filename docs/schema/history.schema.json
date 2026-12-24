@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://deploycenter.app/schema/history.schema.json",
+  "title": "deploys history <project> --json",
+  "description": "The last deploys, newest first. The columns are those of the host's table. Fields may be added; ignore the ones you do not know.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "platform",
+      "when",
+      "at",
+      "state"
+    ],
+    "properties": {
+      "platform": {
+        "type": "string",
+        "description": "The host's id: vercel, render, netlify …"
+      },
+      "when": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "UTC, YYYY-MM-DD HH:MM."
+      },
+      "at": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "The same in Unix seconds."
+      },
+      "state": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "The host's own word."
+      },
+      "commit": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Short commit."
+      },
+      "trigger": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Who or what started it."
+      },
+      "took": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Build time."
+      }
+    }
+  }
+}
