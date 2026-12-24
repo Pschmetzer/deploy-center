@@ -425,7 +425,7 @@ vercel_start() {
   # A POST without an answer may have started a build already, so it is asked again only after the
   # list's newest deploy is still the one from before the first try (a list that cannot be read: no retry).
   # Ids, not times: this Mac's clock and Vercel's need not agree.
-  local try newest before; before="$(vercel_newest_id "$target")"
+  local try newest="" before; before="$(vercel_newest_id "$target")"
   for try in 1 2 3; do
     rc=0; out="$(vercel_api_write "$u" --method POST --input "$body" 2>"$errf")" || rc=$?
     [ "$rc" != 0 ] || break
@@ -437,10 +437,10 @@ vercel_start() {
   if [ "$rc" != 0 ]; then
     # The CLI's own hint lines (<claude-code-hint .../>) are not the reason.
     local e; e="$(grep -v 'claude-code-hint' "$errf" | tail -c 400)"; rm -f "$errf" "$body"
-    # No answer: a build may be under way, so the lock stays until it ages out.
-    [ "$rc" = 142 ] || rm -f "$lock"
-    [ "$rc" != 142 ] || die "Vercel: no answer within ${VERCEL_TIMEOUT} s. A build may have started anyway: look at the list before starting another"
-    die "Vercel: $e $(echo "$out" | jq -r '.error.message // empty' 2>/dev/null)"
+    # No answer (124: deploys' own limit, 142: perl's), an unclear failure, or a new build in the list: the lock stays until it ages out.
+    case "$rc" in 124|142) die "Vercel: no answer within ${VERCEL_TIMEOUT} s. A build may have started anyway: look at the list before starting another" ;; esac
+    local note; note="$(start_note "$e")"; [ "${newest:-$before}" = "$before" ] || note="A build may have started anyway: look at the list before starting another"; [ -n "$note" ] || rm -f "$lock"
+    die "Vercel: $e $(echo "$out" | jq -r '.error.message // empty' 2>/dev/null)${note:+. $note}"
   fi
   rm -f "$errf" "$body"
   echo "$out" | jq -e '.id' >/dev/null 2>&1 || { rm -f "$lock"; die "Vercel: $(echo "$out" | head -c 400)"; }

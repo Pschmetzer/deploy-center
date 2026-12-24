@@ -102,6 +102,18 @@ start=$(date +%s)
 VHANG=/v13/deployments DEPLOYS_VERCEL_TIMEOUT=1 lib 'vercel_status alpha dpl_alpha2' >/dev/null; rc=$?
 took=$(( $(date +%s) - start ))
 expect "hung CLI: ends, and says it" "$([ "$took" -lt 15 ] && echo fast):$(grep -c 'no answer within 1 s' "$tmp/err")" "fast:1"
+# A deploy POST without an answer (124 is what deploys' own time limit ends with) may have started a build.
+for fail in 'return 124' 'echo "Error: HTTP 502" >&2; return 1'; do
+  fresh
+  lib 'vercel_api_write() { '"$fail"'; }; vercel_deploy_json alpha' >/dev/null; rc=$?
+  expect "deploy, $fail: says it may have started, keeps the lock" "$rc:$(grep -c 'may have started anyway' "$tmp/err"):$(find "$tmp/config/locks" -mindepth 1 -maxdepth 1 ! -name '.*' 2>/dev/null | grep -c .)" "1:1:1"
+done
+fresh
+lib 'vercel_api_write() { echo "Error: fetch failed" >&2; return 1; }; vercel_newest_id() { if [ -e "$TMPDIR/n" ]; then echo dpl_new; else : > "$TMPDIR/n"; echo dpl_old; fi; }; TMPDIR="$(mktemp -d)"; vercel_deploy_json alpha' >/dev/null
+expect "deploy: a new build in the list is said" "$(grep -c 'may have started anyway' "$tmp/err")" 1
+fresh
+lib 'vercel_api_write() { echo "Error: Not allowed (403)" >&2; return 1; }; vercel_deploy_json alpha' >/dev/null
+expect "deploy: a clear refusal frees the lock" "$(grep -c 'may have started' "$tmp/err"):$(find "$tmp/config/locks" -mindepth 1 -maxdepth 1 ! -name '.*' 2>/dev/null | grep -c .)" "0:0"
 
 # --- a finished build that does not serve (readySubstate STAGED) and promote ---
 fx="$tmp/fx/vercel"; list=GET_v6_deployments_limit_100_target_production.json
