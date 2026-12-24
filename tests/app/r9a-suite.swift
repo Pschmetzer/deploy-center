@@ -11,6 +11,11 @@ import Security
     r9aWriteLevel()
     r9aBackup()
     r9aWeekHistory()
+    let breaking = Details.Commit(sha: "a", full: nil, url: "https://github.com/acme/shop/commit/abc", msg: "feat!: new login", author: "ann", bot: false, at: 0, pr: 4)
+    let speed = Details.Commit(sha: "b", full: nil, url: nil, msg: "perf: faster list", author: nil, bot: false, at: 0, pr: nil)
+    expect("release notes: breaking first, PR link, thanks", LogTools.releaseNotes(name: "web", commits: [speed, breaking]),
+           "## web\n\n### " + L("Breaking changes", "Inkompatible Änderungen") + "\n- new login ([#4](https://github.com/acme/shop/pull/4)) – ann\n\n### "
+           + L("Performance", "Leistung") + "\n- faster list\n\n" + L("Thanks to ", "Danke an ") + "ann")
     let answers = (1...20).map { SiteLog.Check(t: Double($0), ok: true, ms: $0 * 10) }
     expect("p95: the 19th of 20 answers", SiteLog.p95(answers) ?? 0, 190)
     expect("p95: one answer", SiteLog.p95([answers[0]]) ?? 0, 10)
