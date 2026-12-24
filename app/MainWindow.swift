@@ -1640,7 +1640,7 @@ struct ContentView: View {
             }
             .padding(30).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if scopes.contains(where: { store.loading.contains($0) }) && scopes.allSatisfy({ (store.items[$0] ?? []).isEmpty }) {
-            ProgressView(L("Loading \(scopes.map(\.rawValue).joined(separator: ", ")) …", "Lade \(scopes.map(\.rawValue).joined(separator: ", ")) …")).frame(maxWidth: .infinity, maxHeight: .infinity)
+            SkeletonRows(label: L("Loading \(scopes.map(\.rawValue).joined(separator: ", ")) …", "Lade \(scopes.map(\.rawValue).joined(separator: ", ")) …"))
         } else if visible.isEmpty && (onlyChanged || !appliedSearch.isEmpty) {
             let inScope = scopes.flatMap { store.items[$0] ?? [] }
             // Nothing waits here, but maybe on another tab: say where, instead of "everything is live".
