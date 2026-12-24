@@ -39,7 +39,7 @@ enum SettingsTransfer {
 
     /// Every option that travels with its default, which says what type a value from a file must have.
     static var defaults: [String: Any] {
-        let off = ["hideDock", "paletteHotKey", "spotlightProjects", "compactRows", "colorBlind", "weeklySummary", "speakResults",
+        let off = ["hideDock", "paletteHotKey", "nextWaitingShortcut", "spotlightProjects", "compactRows", "colorBlind", "weeklySummary", "speakResults",
                    "remindFailures", "resultSounds"]
         let on = ["showMenuBar", "notifications", "checkUpdates", "tipOfTheDay", "loadLogos", "sound.live", "sound.failed",
                   "sound.rollback", LocalSessionsMonitor.key, StatusAlerts.enabledKey]

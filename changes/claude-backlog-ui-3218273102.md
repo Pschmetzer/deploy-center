@@ -6,3 +6,4 @@
 - The cloud cleaner says when pull requests can't be checked (gh not signed in), in the app and in `deploys claude cleanup`, and archives none of those sessions.
 - A cloud session archived with `deploys claude archive` keeps its title in the history.
 - Settings → Claude shows a running Codex scan and its progress after the view was reopened, and does not offer a second one.
+- New, off by default: a global shortcut (Settings → General) that opens the message field of the Claude Code session waiting longest.

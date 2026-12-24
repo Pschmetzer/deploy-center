@@ -91,6 +91,8 @@ struct OpensSettingsOnRequest: ViewModifier {
                 NSApp.activate(ignoringOtherApps: true); openSettings()
             }
             .onChange(of: store.windowRequest) { MainWindowFront.bringUp(openWindow) }
+            // The global "next waiting session" key: the sessions window comes forward.
+            .onReceive(NotificationCenter.default.publisher(for: SessionControlStore.openWindowRequest)) { _ in openWindow(id: "control") }
     }
 }
 

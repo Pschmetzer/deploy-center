@@ -722,7 +722,7 @@ struct CommandPaletteHost: ViewModifier {
             }
             .onAppear {
                 center.hosts += 1
-                PaletteHotKey.update()
+                GlobalHotKey.palette.update()
                 if center.pendingOpen { center.pendingOpen = false; showing = true }
             }
             .onDisappear { center.hosts = max(0, center.hosts - 1) }
@@ -923,33 +923,46 @@ enum PaletteAlias {
     }
 }
 
-// MARK: - Global hot key (Settings → General, off by default)
+// MARK: - Global hot keys (Settings → General, off by default)
 
-/// ⌥⌘K from any app brings Deploy Center forward with the palette open. A Carbon hot key:
-/// it needs no accessibility permission and sees only this one key combination.
+/// A key that works from any app. A Carbon hot key: it needs no accessibility permission and sees only this one key
+/// combination. ⌥⌘K (or another choice) opens the palette; a second one opens the next waiting session.
 @MainActor
-enum PaletteHotKey {
-    static let defaultsKey = "paletteHotKey"
-    static let choiceKey = "paletteHotKeyChoice"
-    private static var ref: EventHotKeyRef?
+final class GlobalHotKey {
+    typealias Choice = (label: String, key: Int, mods: Int)
+    let id: UInt32
+    let defaultsKey: String
+    let choiceKey: String
+    /// The keys to choose from (FEA-123); the first is the default.
+    let choices: [Choice]
+    private var ref: EventHotKeyRef?
+    private var registered: Int?
+    /// The last attempt to take the key failed (another app holds it, say).
+    private(set) var failed = false
     private static var handler: EventHandlerRef?
-    private static var registered: Int?
 
-    /// The keys to choose from (FEA-123); ⌥⌘K stays the default.
-    static let choices: [(label: String, key: Int, mods: Int)] = [
+    private init(id: UInt32, defaultsKey: String, choiceKey: String, choices: [Choice]) {
+        self.id = id; self.defaultsKey = defaultsKey; self.choiceKey = choiceKey; self.choices = choices
+    }
+
+    static let palette = GlobalHotKey(id: 1, defaultsKey: "paletteHotKey", choiceKey: "paletteHotKeyChoice", choices: [
         ("⌥⌘K", kVK_ANSI_K, cmdKey | optionKey),
         ("⌃⌥⌘K", kVK_ANSI_K, cmdKey | optionKey | controlKey),
         ("⌃⌥⌘D", kVK_ANSI_D, cmdKey | optionKey | controlKey),   // ⌥⌘D alone is the system's "Hide Dock"
         ("⌃⌥Space", kVK_Space, controlKey | optionKey),
-    ]
-    static var choice: Int { let c = UserDefaults.standard.integer(forKey: choiceKey); return choices.indices.contains(c) ? c : 0 }
-    static var label: String { choices[choice].label }
+    ])
+    static let nextWaiting = GlobalHotKey(id: 2, defaultsKey: "nextWaitingShortcut", choiceKey: "nextWaitingShortcutChoice", choices: [
+        ("⌃⌥⌘J", kVK_ANSI_J, cmdKey | optionKey | controlKey),
+        ("⌃⌥⌘N", kVK_ANSI_N, cmdKey | optionKey | controlKey),
+        ("⌃⌥⌘W", kVK_ANSI_W, cmdKey | optionKey | controlKey),
+        ("⌥⌘J", kVK_ANSI_J, cmdKey | optionKey),   // not the default: browsers open their console with it
+    ])
 
-    /// The last attempt to take ⌥⌘K failed (another app holds it, say).
-    private(set) static var failed = false
+    var choice: Int { let c = UserDefaults.standard.integer(forKey: choiceKey); return choices.indices.contains(c) ? c : 0 }
+    var label: String { choices[choice].label }
 
     /// Takes or frees the key as the setting says. False when it is wanted but could not be taken.
-    @discardableResult static func update() -> Bool {
+    @discardableResult func update() -> Bool {
         let on = UserDefaults.standard.bool(forKey: defaultsKey)
         // Another key chosen: the old one goes first.
         if let r = ref, !on || registered != choice { UnregisterEventHotKey(r); ref = nil; registered = nil }
@@ -957,50 +970,83 @@ enum PaletteHotKey {
         return !failed
     }
 
-    private static func register() -> Bool {
-        if handler == nil {
-            var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-            let status = InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
-                Task { @MainActor in PaletteCenter.shared.summon() }
-                return noErr
-            }, 1, &spec, nil, &handler)
-            guard status == noErr else { Log.write("palette hot key: handler \(status)"); return false }
-        }
+    /// One handler for every key: it reads which one was pressed.
+    private static func install() -> Bool {
+        if handler != nil { return true }
+        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        let status = InstallEventHandler(GetApplicationEventTarget(), { _, event, _ in
+            var pressed = EventHotKeyID()
+            GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
+                              MemoryLayout<EventHotKeyID>.size, nil, &pressed)
+            let id = pressed.id
+            Task { @MainActor in
+                if id == GlobalHotKey.nextWaiting.id { SessionControlStore.shared.showNextWaiting() } else { PaletteCenter.shared.summon() }
+            }
+            return noErr
+        }, 1, &spec, nil, &handler)
+        if status != noErr { Log.write("hot key: handler \(status)") }
+        return status == noErr
+    }
+
+    private func register() -> Bool {
+        guard Self.install() else { return false }
         var r: EventHotKeyRef?
-        let id = EventHotKeyID(signature: OSType(0x4443_4B50), id: 1)   // "DCKP"
+        let hotKey = EventHotKeyID(signature: OSType(0x4443_4B50), id: id)   // "DCKP"
         let c = choices[choice]
-        let status = RegisterEventHotKey(UInt32(c.key), UInt32(c.mods), id, GetApplicationEventTarget(), 0, &r)
+        let status = RegisterEventHotKey(UInt32(c.key), UInt32(c.mods), hotKey, GetApplicationEventTarget(), 0, &r)
         if status == noErr { ref = r; registered = choice; return true }
-        Log.write("palette hot key: register \(status)")
+        Log.write("hot key \(id): register \(status)")
         return false
+    }
+}
+
+/// The switch and the key of one global hot key.
+private struct HotKeyRows: View {
+    let hotKey: GlobalHotKey
+    let title: String
+    @AppStorage private var on: Bool
+    @AppStorage private var choice: Int
+    @State private var taken: Bool
+
+    init(_ hotKey: GlobalHotKey, title: String) {
+        self.hotKey = hotKey; self.title = title
+        _on = AppStorage(wrappedValue: false, hotKey.defaultsKey)
+        _choice = AppStorage(wrappedValue: 0, hotKey.choiceKey)
+        _taken = State(initialValue: hotKey.failed)
+    }
+
+    var body: some View {
+        Toggle(title, isOn: $on)
+            .onChange(of: on) { _, v in
+                // Taken by another app: the switch goes back and says why, instead of staying "on".
+                if !hotKey.update() && v { on = false; taken = true } else if v { taken = false }
+            }
+        Picker(L("Key", "Taste"), selection: $choice) {
+            ForEach(hotKey.choices.indices, id: \.self) { Text(hotKey.choices[$0].label).tag($0) }
+        }
+        .disabled(!on)
+        .onChange(of: choice) { _, _ in
+            if on, !hotKey.update() { on = false; taken = true } else { taken = false }
+        }
+        if taken {
+            ErrorText(L("\(hotKey.label) is already used by another app.", "\(hotKey.label) wird schon von einer anderen App benutzt."))
+        }
     }
 }
 
 /// The section in Settings.
 struct CommandPaletteSettings: View {
-    @AppStorage(PaletteHotKey.defaultsKey) private var hotKey = false
-    @AppStorage(PaletteHotKey.choiceKey) private var choice = 0
-    @State private var taken = PaletteHotKey.failed
-
     var body: some View {
         Section(L("Command palette", "Befehlspalette")) {
-            Toggle(L("A key opens the command palette from any app", "Eine Taste öffnet die Befehlspalette aus jeder App"), isOn: $hotKey)
-                .onChange(of: hotKey) { _, on in
-                    // Taken by another app: the switch goes back and says why, instead of staying "on".
-                    if !PaletteHotKey.update() && on { hotKey = false; taken = true } else if on { taken = false }
-                }
-            Picker(L("Key", "Taste"), selection: $choice) {
-                ForEach(PaletteHotKey.choices.indices, id: \.self) { Text(PaletteHotKey.choices[$0].label).tag($0) }
-            }
-            .disabled(!hotKey)
-            .onChange(of: choice) { _, _ in
-                if hotKey, !PaletteHotKey.update() { hotKey = false; taken = true } else { taken = false }
-            }
-            if taken {
-                ErrorText(L("\(PaletteHotKey.label) is already used by another app.", "\(PaletteHotKey.label) wird schon von einer anderen App benutzt."))
-            }
+            HotKeyRows(.palette, title: L("A key opens the command palette from any app", "Eine Taste öffnet die Befehlspalette aus jeder App"))
             Text(L("In the window, ⌘K always opens it. Deploys and rollbacks from the palette still ask first.",
                    "Im Fenster öffnet ⌘K sie immer. Deploys und Rollbacks aus der Palette fragen trotzdem vorher."))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        Section(L("Waiting sessions", "Wartende Sitzungen")) {
+            HotKeyRows(.nextWaiting, title: L("A key opens the next waiting session from any app", "Eine Taste öffnet die nächste wartende Sitzung aus jeder App"))
+            Text(L("Brings the Claude Code sessions window forward with the message field of the session that has waited longest. Nothing is sent without your click.",
+                   "Holt das Fenster der Claude-Code-Sitzungen nach vorne, mit dem Nachrichtenfeld der Sitzung, die am längsten wartet. Ohne deinen Klick wird nichts gesendet."))
                 .font(.caption).foregroundStyle(.secondary)
         }
     }

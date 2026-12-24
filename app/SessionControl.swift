@@ -1266,7 +1266,22 @@ final class SessionControlStore: ObservableObject {
     }
     private var messageTimer: Task<Void, Never>?
     func clearMessage() { message = nil }
+    /// A line under the list, gone after 15 s like every other.
+    func say(_ line: String) { message = line }
     @Published var marked: String?   // the session a notification click asked for (SessionMark.swift)
+    /// When the global key asked for the next waiting session; the window answers it with its next read.
+    @Published var nextWaitingAsked: Date?
+    static let openWindowRequest = Notification.Name("deployCenterOpenSessions")
+    /// The global key (GlobalHotKey.nextWaiting): the sessions window comes forward with the message field of the
+    /// session that has waited longest. Nothing is sent.
+    func showNextWaiting() {
+        nextWaitingAsked = Date()
+        NSApp.activate(ignoringOtherApps: true)
+        NotificationCenter.default.post(name: Self.openWindowRequest, object: nil)
+        // Without a menu bar icon and a main window nobody hears that: the app's own link opens one, which opens it.
+        if MainWindowFront.existing == nil, !(UserDefaults.standard.object(forKey: "showMenuBar") as? Bool ?? true),
+           let u = URL(string: "deploycenter://control") { NSWorkspace.shared.open(u) }
+    }
     /// The last message sent to each session in this run of the app (IDEEN-19 6); only in memory.
     /// The step count of a session when the last message went to it (IDEEN-28 1).
     @Published private(set) var sentTools: [String: Double] = [:]
@@ -1757,6 +1772,15 @@ struct SessionControlView: View {
         return { await store.send(s, text: $0) }
     }
 
+    /// Only a list read after the key was pressed counts; a message already being written stays as it is.
+    private func answerNextWaiting(readAt: Date?) {
+        guard let asked = store.nextWaitingAsked, let readAt, readAt >= asked else { return }
+        store.nextWaitingAsked = nil
+        guard Date().timeIntervalSince(asked) < 60, composing == nil, !composingAll else { return }
+        if let next = SessionControlText.longestWaiting(store.live) { text = drafts[next.session] ?? ""; composing = next }
+        else { store.say(L("No session is waiting.", "Keine Sitzung wartet.")) }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -2059,6 +2083,9 @@ struct SessionControlView: View {
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(16).frame(minWidth: 520, minHeight: 320)
+        // The global key: a fresh read, then the message field of the one waiting longest.
+        .task(id: store.nextWaitingAsked) { if store.nextWaitingAsked != nil { await store.refresh() } }
+        .onChange(of: store.loadedAt, initial: true) { _, at in answerNextWaiting(readAt: at) }
         .navigationTitle(SessionControlText.windowTitle(store.live, paused: SessionControlText.isPaused(until: pausedUntil, now: Date())))
         .task { store.window("sessions", open: true); store.start(); await store.refresh() }
         .alert(L("Name this session", "Diese Sitzung benennen"), isPresented: Binding(get: { labelFor != nil }, set: { if !$0 { labelFor = nil } })) {
