@@ -19,6 +19,11 @@ enum ProjectGroups {
 
     static func table(_ d: UserDefaults = .standard) -> [String: String] { (d.dictionary(forKey: key) as? [String: String]) ?? [:] }
     @MainActor static func of(_ i: Item, _ d: UserDefaults = .standard) -> String? { table(d)[Store.key(i)] }
+    /// A group's colour, from its name (the same on every launch), so groups are told apart at a glance.
+    nonisolated static func colorName(_ group: String) -> String {
+        let names = ProjectColor.allCases.map(\.rawValue)
+        return names[group.lowercased().unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) % 9973 } % names.count]
+    }
     /// The group names in use, sorted.
     static func names(_ d: UserDefaults = .standard) -> [String] { Array(Set(table(d).values)).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending } }
 
