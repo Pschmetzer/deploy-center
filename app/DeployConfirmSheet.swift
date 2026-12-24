@@ -76,6 +76,7 @@ struct DeployConfirmSheet: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxHeight: 300)
+            DeployWindowHint()
             EnvChangedConfirm(items: kept)
             DeployChecklist(items: kept)
             ConfirmExtras(items: kept, atHead: atHead)

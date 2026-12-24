@@ -679,7 +679,7 @@ struct ProjectDetail: View {
             if let full = confirmedCommit { confirmedCommit = nil; deployCommit?(full); dismiss() }
         }) {
             let c = commitToDeploy
-            DeployConfirmSheet(items: [live], platforms: false, marks: store.confirmMarks,
+            DeployConfirmSheet(items: [live], platforms: false, costNote: store.costNote(for:), marks: store.confirmMarks,
                                note: L("This commit goes live: \(c?.sha ?? "") – \(scrub(c?.msg ?? "")). Newer commits stay waiting.\n\n",
                                        "Dieser Commit geht live: \(c?.sha ?? "") – \(scrub(c?.msg ?? "")). Neuere Commits warten weiter.\n\n")) {
                 confirmedCommit = c?.full

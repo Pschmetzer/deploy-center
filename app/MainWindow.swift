@@ -688,7 +688,7 @@ struct ContentView: View {
         .sheet(item: $askDeployItem, onDismiss: {
             let job = retryJob; retryJob = nil
             if let i = confirmedItem { confirmedItem = nil; deployOne(i, sha: job?.sha, clearCache: job?.clearCache ?? false) }
-        }) { i in DeployConfirmSheet(items: [i], platforms: false, marks: store.confirmMarks,
+        }) { i in DeployConfirmSheet(items: [i], platforms: false, costNote: store.costNote(for:), marks: store.confirmMarks,
                                      note: MainTexts.confirmNote(sha: retryJob?.sha, clearCache: retryJob?.clearCache ?? false),
                                      onDeploy: { confirmedItem = i }, atHead: retryJob?.sha == nil, onLater: laterAction,
                                      onLastGreen: { item, sha in retryJob = Store.Job(item: item, sha: sha); confirmedItem = item }, critical: { store.isCritical($0) }) }
@@ -698,8 +698,7 @@ struct ContentView: View {
             else if previewAfterConfirm { previewAfterConfirm = false; previewScopes.forEach { store.deploySelected($0, preview: true) } }
         }) {
             DeployConfirmSheet(items: selectedAll, platforms: showsAll,
-                               costNote: { kept in Store.costNote(perBuild: kept.map { $0.platform == .vercel ? store.costs?.perBuild($0.name) : nil },
-                                                                  month: store.monthPace, budget: UserDefaults.standard.double(forKey: "monthlyBudget")) },
+                               costNote: store.costNote(for:),
                                marks: store.confirmMarks,
                                onDeploy: { confirmedKeys = Set(selectedAll.map { Store.key($0) }); confirmedAll = true },
                                onPreview: previewScopes.isEmpty ? nil : { previewAfterConfirm = true },
