@@ -41,7 +41,7 @@ shot_take() {
   if [[ "$(shot_public "$final")" =~ $login ]] && ! [[ "$(shot_public "$url")" =~ $login ]]; then echo "leads to a sign-in page"; return 1; fi
   case "$type" in ''|*html*) ;; *) echo "is not a web page (${type%%;*})"; return 1 ;; esac
   [ -s "$w/body" ] || { echo "sent an empty answer"; return 1; }
-  with_timeout "${DEPLOYS_SHOT_SECS:-60}" "$b" --headless=new --user-data-dir="$w/profile" --no-first-run \
+  with_timeout 60 "$b" --headless=new --user-data-dir="$w/profile" --no-first-run \
     --no-default-browser-check --use-mock-keychain --disable-extensions --disable-sync --disable-background-networking \
     --hide-scrollbars --force-device-scale-factor=1 --window-size=1280,1600 --virtual-time-budget=8000 \
     --screenshot="$w/shot.png" --dump-dom "$url" >"$w/dom" 2>/dev/null </dev/null || { echo "could not be drawn (the browser failed or took too long)"; return 1; }
