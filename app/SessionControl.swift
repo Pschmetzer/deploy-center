@@ -1751,6 +1751,12 @@ struct SessionControlView: View {
     @AppStorage("sessionControlSearches") private var recentSearches = ""
     @FocusState private var searchFocused: Bool
 
+    /// Sends the comments on a diff; nil once the session has ended.
+    private func sender(_ s: ControlSession) -> (@MainActor (String) async -> Bool)? {
+        guard s.live else { return nil }
+        return { await store.send(s, text: $0) }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -2062,7 +2068,7 @@ struct SessionControlView: View {
         } message: {
             Text(L("Kept on this Mac only and hidden in demo mode. Empty removes it.", "Bleibt nur auf diesem Mac und ist im Demo-Modus verborgen. Leer entfernt ihn."))
         }
-        .sheet(item: $changesFor) { s in SessionChangesView(folder: s.folder, cwd: s.cwd, send: s.live ? { await store.send(s, text: $0) } : nil) }
+        .sheet(item: $changesFor) { s in SessionChangesView(folder: s.folder, cwd: s.cwd, send: sender(s)) }
         .sheet(item: $logFor) { s in
             VStack(alignment: .leading, spacing: 10) {
                 Text(L("Handed to \(Demo.mask(s.folder))", "An \(Demo.mask(s.folder)) übergeben")).font(.headline)

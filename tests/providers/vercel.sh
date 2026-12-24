@@ -354,9 +354,10 @@ expect "on --all --dry-run: the same" "$(tail -n 1 <<< "$out" | jq -c '[.items[]
 cat > "$tmp/bin/gh" <<'SH'
 #!/bin/bash
 echo "gh $*" >> "${CALLS:-/dev/null}"
+case "$*" in *"/compare/"*) ;; *) exit 0 ;; esac   # the shared team file has its own gate (tests/team-tests.sh)
 [ "${GHCMP:-}" != down ] || exit 1
 [ "${GHCMP:-}" != 404 ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
-case "$*" in *"/compare/"*) echo "${GHCMP:-behind}" ;; esac
+echo "${GHCMP:-behind}"
 SH
 chmod +x "$tmp/bin/gh"
 fresh
