@@ -59,6 +59,8 @@ enum Policy {
              todoEn: "Pull to refresh, so the phone reads them itself.", todoDe: "Zum Aktualisieren ziehen, damit das iPhone sie selbst liest."),
         Code(code: "phone.off", stage: "projects", source: "team", en: "deploy-center.json does not allow production deploys from the iPhone.", de: "deploy-center.json erlaubt keine Produktions-Deploys vom iPhone.",
              todoEn: "Deploy from a Mac.", todoDe: "Vom Mac deployen."),
+        Code(code: "rollback.plan", stage: "projects", source: "team", en: "No successful production deploy in the history to roll back to (requireRollbackPlan).", de: "Kein erfolgreicher Produktions-Deploy im Verlauf, auf den man zurückrollen kann (requireRollbackPlan).",
+             todoEn: "Deploy from a Mac with --force and a reason.", todoDe: "Vom Mac mit --force und Begründung deployen."),
         Code(code: "rollback.off", stage: "projects", source: "team", en: "deploy-center.json does not allow rollbacks from the iPhone (rollbackPolicy).", de: "deploy-center.json erlaubt keine Rollbacks vom iPhone (rollbackPolicy).",
              todoEn: "Roll back from a Mac.", todoDe: "Vom Mac zurückrollen."),
         Code(code: "bulk.max", stage: "projects", source: "team", en: "More projects at once than the team allows (bulkPolicy).", de: "Mehr Projekte auf einmal, als das Team erlaubt (bulkPolicy).",
@@ -103,6 +105,7 @@ enum Policy {
         var observer = false, loginUnknown = false
         var fileProblems = false, teamStale = false, phoneOff = false
         var rollbackAllowed = true
+        var noRollbackTarget = false
         var bulkMax: Int?
         var freeze = false
         var windowOpen = true, hoursOpen = true, previewWindow = false
@@ -168,6 +171,7 @@ enum Policy {
                     if f.teamStale { add("team.stale") }
                 }
                 if ships, f.phoneOff { add("phone.off") }
+                if ships, f.noRollbackTarget { add("rollback.plan") }
                 if k == .rollback, !f.rollbackAllowed { add("rollback.off") }
                 if k == .bulk, let m = f.bulkMax, f.count > m { add("bulk.max") }
             case "freeze":
@@ -316,6 +320,8 @@ enum Policy {
         var failed: [String] = []
         /// The Mac's freeze from the snapshot (`deploys freeze`), so the phone keeps it too (IDEEN-74 E 421).
         var macFreezeUntil: Date?
+        /// The newest successful production deploy in the history (requireRollbackPlan); nil: none, or not readable.
+        var lastLive: Date?
     }
 
     static func facts(_ kind: Kind, project: String, _ c: Context) -> Facts {
@@ -337,6 +343,7 @@ enum Policy {
             else { f.loginUnknown = !r.observers.isEmpty }
             f.fileProblems = !r.problems.isEmpty || !c.extras.problems.isEmpty
             f.phoneOff = !r.phoneDeploy
+            if kind == .deploy || kind == .bulk { f.noRollbackTarget = TeamRules.rollbackMissing(r, lastLive: c.lastLive, now: c.now) != nil }
             if TeamRules.activeFreeze(r.freeze, now: c.now) != nil { f.freeze = true }
             if let w = r.window, !w.isEmpty { f.windowOpen = TeamRules.windowOpen(w, now: c.now, local: c.local) }
             if let h = r.phoneHours, !h.isEmpty, !TeamRules.windowOpen(h, now: c.now, local: c.local) { f.hoursOpen = false }
@@ -378,7 +385,7 @@ enum Policy {
             ("auditUnwritable", f.auditUnwritable, false), ("mdmViewer", f.mdmViewer, false), ("mdmDeployOff", f.mdmDeployOff, false), ("mdmRollbackOff", f.mdmRollbackOff, false),
             ("mdmBlocked", f.mdmBlocked, false), ("observer", f.observer, false), ("loginUnknown", f.loginUnknown, false),
             ("fileProblems", f.fileProblems, false), ("teamStale", f.teamStale, false), ("phoneOff", f.phoneOff, false),
-            ("rollbackAllowed", f.rollbackAllowed, true), ("freeze", f.freeze, false), ("windowOpen", f.windowOpen, true),
+            ("rollbackAllowed", f.rollbackAllowed, true), ("noRollbackTarget", f.noRollbackTarget, false), ("freeze", f.freeze, false), ("windowOpen", f.windowOpen, true),
             ("hoursOpen", f.hoursOpen, true), ("previewWindow", f.previewWindow, false), ("approvalsUnreadable", f.approvalsUnreadable, false),
             ("approvalsBlocked", f.approvalsBlocked, false), ("ticketRequired", f.ticketRequired, false), ("ticketPresent", f.ticketPresent, false)]
         for (k, v, def) in flags where v != def { o[k] = v }
@@ -396,7 +403,7 @@ enum Policy {
     static func facts(json o: [String: Any]) -> Facts? {
         var f = Facts()
         let known: Set<String> = ["kind", "count", "passcode", "auditUnwritable", "mdmViewer", "mdmDeployOff", "mdmRollbackOff", "mdmBlocked", "mdmBulkMax",
-                                  "observer", "loginUnknown", "fileProblems", "teamStale", "phoneOff", "rollbackAllowed", "bulkMax", "freeze",
+                                  "observer", "loginUnknown", "fileProblems", "teamStale", "phoneOff", "rollbackAllowed", "noRollbackTarget", "bulkMax", "freeze",
                                   "windowOpen", "hoursOpen", "previewWindow", "need", "previewNeed", "rollbackNeed", "bulkNeed", "have", "groupsNeed", "groupsHave",
                                   "approvalsUnreadable", "approvalsBlocked", "ticketRequired", "ticketPresent", "excepted", "failed"]
         guard Set(o.keys).isSubset(of: known), let k = (o["kind"] as? String).flatMap(Kind.init) else { return nil }
@@ -411,6 +418,7 @@ enum Policy {
         f.observer = b("observer", false); f.loginUnknown = b("loginUnknown", false)
         f.fileProblems = b("fileProblems", false); f.teamStale = b("teamStale", false); f.phoneOff = b("phoneOff", false)
         f.rollbackAllowed = b("rollbackAllowed", true); f.bulkMax = o["bulkMax"] as? Int
+        f.noRollbackTarget = b("noRollbackTarget", false)
         f.freeze = b("freeze", false); f.windowOpen = b("windowOpen", true); f.hoursOpen = b("hoursOpen", true); f.previewWindow = b("previewWindow", false)
         f.need = n("need"); f.previewNeed = n("previewNeed"); f.rollbackNeed = n("rollbackNeed"); f.bulkNeed = n("bulkNeed"); f.have = n("have")
         f.groupsNeed = n("groupsNeed"); f.groupsHave = n("groupsHave")

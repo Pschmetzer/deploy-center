@@ -52,6 +52,10 @@ extension PhoneStore {
         } else { team = .none }
         var i = input
         i.team = team
+        // requireRollbackPlan: the history says when production last worked; a history that cannot be read says nothing.
+        if kind == .deploy || kind == .bulk, DeployGate.rules(i).rules?.requireRollbackPlan == true {
+            i.lastLive = DeployRecord.lastLive(await history(p, quiet: true, limit: 50))
+        }
         // No request for a cancel: the approvals are never asked (Policy needs none), the login only from before.
         if kind == .cancel { return DeployGate.decide(i) }
         if i.login == nil, !token.isEmpty, let l = await ApprovalFetch.me(gh).0 {

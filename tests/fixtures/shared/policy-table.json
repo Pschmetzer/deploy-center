@@ -333,6 +333,24 @@
    ]
   },
   {
+   "case": "no deploy to roll back to",
+   "facts": {
+    "kind": "deploy",
+    "noRollbackTarget": true
+   },
+   "want": [
+    "rollback.plan"
+   ]
+  },
+  {
+   "case": "a rollback needs no rollback plan",
+   "facts": {
+    "kind": "rollback",
+    "noRollbackTarget": true
+   },
+   "want": []
+  },
+  {
    "case": "team bulk max",
    "facts": {
     "kind": "bulk",

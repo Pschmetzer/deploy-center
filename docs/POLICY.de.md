@@ -76,6 +76,7 @@ Die Codes bleiben stabil: Audit-Log, Support und Skripte nutzen sie. `deploys po
 | `team.file` | projects | team | deploy-center.json hat Fehler. | Die Datei reparieren (deploys team validate). |
 | `team.stale` | projects | team | Die Teamregeln vom Mac sind älter als eine Stunde. | Zum Aktualisieren ziehen, damit das iPhone sie selbst liest. |
 | `phone.off` | projects | team | deploy-center.json erlaubt keine Produktions-Deploys vom iPhone. | Vom Mac deployen. |
+| `rollback.plan` | projects | team | Kein erfolgreicher Produktions-Deploy im Verlauf, auf den man zurückrollen kann (requireRollbackPlan). | Vom Mac mit --force und Begründung deployen. |
 | `rollback.off` | projects | team | deploy-center.json erlaubt keine Rollbacks vom iPhone (rollbackPolicy). | Vom Mac zurückrollen. |
 | `bulk.max` | projects | team | Mehr Projekte auf einmal, als das Team erlaubt (bulkPolicy). | Weniger Projekte wählen. |
 | `freeze.active` | freeze | team | Deploys sind eingefroren. | Bis zum Ende des Freeze warten oder einen Team-Admin fragen. |

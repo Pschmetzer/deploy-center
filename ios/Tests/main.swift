@@ -1391,6 +1391,10 @@ do {
     check(i?.commits.map(\.title) == ["new", "old"] && i?.commits.first?.author == "Bo" && i?.commits.first?.at != nil, "pending info: commits newest first with author and time")
     check(i?.files == 2 && i?.additions == 15 && i?.deletions == 2 && i?.big == false, "pending info: diff sums")
     check(PendingInfo.parse(nil, newest: []) == nil, "pending info: no compare answer")
+    let day = { (n: Double) in Date(timeIntervalSince1970: n * 86400) }
+    check(DeployRecord.lastLive([DeployRecord(id: "a", state: "ERROR", at: day(3)), DeployRecord(id: "b", state: "READY", at: day(1), finishedAt: day(2))]) == day(2)
+          && DeployRecord.lastLive([DeployRecord(id: "a", state: "build_failed", at: day(3))]) == nil && DeployRecord.lastLive(nil) == nil,
+          "history: when production last worked")
     let risky: JSON = ["files": [["filename": "ci/old.yml", "previous_filename": ".github/workflows/build.yml"], ["filename": "package-lock.json"]]]
     let bot: [JSON] = [["commit": ["message": "bump\n\n[skip ci]", "author": ["name": "dependabot[bot]"]]]]
     let r = PendingInfo.parse(risky, newest: bot)

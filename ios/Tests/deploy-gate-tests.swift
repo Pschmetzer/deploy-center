@@ -200,9 +200,9 @@ private func runApprovalFetchFailTests() {
 private func runDeployGateDecisionTests() {
     let now = ISO8601DateFormatter().date(from: "2026-12-21T10:00:00Z")!   // a Monday
     func gate(_ gh: FakeGitHub, _ kind: Policy.Kind = .deploy, managed: ManagedConfig = ManagedConfig(), mac: DeploySnapshot.Team? = nil,
-              sha s: String? = sha, count: Int = 1) -> DeployGate.Outcome {
+              sha s: String? = sha, count: Int = 1, lastLive: Date? = nil) -> DeployGate.Outcome {
         var i = DeployGate.Input(kind: kind, project: "shop", sha: s, managed: managed)
-        i.mac = mac; i.macKey = "Vercel/prj_shop"; i.count = count; i.now = now; i.local = TimeZone(identifier: "UTC")!
+        i.mac = mac; i.macKey = "Vercel/prj_shop"; i.count = count; i.lastLive = lastLive; i.now = now; i.local = TimeZone(identifier: "UTC")!
         let input = i
         return waitFor { await DeployGate.run(gh, teamRepo: repo, repo: repo, input: input) }
     }
@@ -317,6 +317,12 @@ private func runDeployGateDecisionTests() {
     o = gate(gh, .cancel)
     check(o.allowed && !gh.calls.contains { $0.hasPrefix("pulls") }, "gate: cancel is never held back by a freeze or approvals")
     check(gate(gh).decision.codes == ["freeze.active", "approval.missing"], "gate: a freeze and the approvals both named")
+
+    // requireRollbackPlan: a production deploy needs a successful one in the history, young enough with a number.
+    gh = github([], now: now, file: #"{"requireRollbackPlan": 30}"#)
+    check(gate(gh).decision.codes == ["rollback.plan"] && gate(gh, lastLive: now.addingTimeInterval(-40 * 86400)).decision.codes == ["rollback.plan"],
+          "gate: no deploy to roll back to (none, unreadable or too old) refuses")
+    check(gate(gh, lastLive: now.addingTimeInterval(-86400)).allowed && gate(gh, .rollback).allowed, "gate: with a way back it goes; a rollback needs none")
 
     // Observers: the login matters, and without a token it cannot be told.
     gh = github([], now: now, file: #"{"observers": ["dev-one"]}"#)

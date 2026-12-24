@@ -42,6 +42,8 @@ enum DeployGate {
         var titles: [String] = []
         /// The commit message, for requireTicket (the pull request titles come with `approvals`).
         var message = ""
+        /// The newest successful production deploy in the history, for requireRollbackPlan; nil: none or not readable.
+        var lastLive: Date? = nil
         var count = 1
         var passcode: Bool? = nil
         var auditUnwritable = false
@@ -95,6 +97,7 @@ enum DeployGate {
         c.passcode = i.passcode; c.auditUnwritable = i.auditUnwritable
         c.ticketText = ([i.message] + (i.approvals?.titles ?? i.titles)).joined(separator: "\n")
         c.count = i.count; c.now = i.now; c.local = i.local; c.failed = failed
+        c.lastLive = i.lastLive
         return c
     }
 

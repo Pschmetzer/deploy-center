@@ -84,5 +84,5 @@ its result and writes nothing. On the iPhone, the confirmation that a deploy was
 
 The iPhone app reads the same `deploy-center.json` (`ios/App/TeamRules.swift`): observers, freeze (with
 `freezeExempt`), window and approvals refuse a production deploy from the phone as they do on the Mac, `requireRollbackPlan`
-is read with the same rules (`TeamRules.rollbackMissing`, tested against the CLI's file), and `iphone` limits what the phone may do at all. It never deploys on its own: every deploy is a tap and Face
+holds back a deploy with no successful one to roll back to in the history the host keeps (there is no `--force` on the phone: the first deploy goes from a Mac), and `iphone` limits what the phone may do at all. It never deploys on its own: every deploy is a tap and Face
 ID.
