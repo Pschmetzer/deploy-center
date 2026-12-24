@@ -3,7 +3,6 @@
 
 import AppKit
 import WebKit
-import UniformTypeIdentifiers
 
 /// The methods the two browsers have of their own are declared here too and overridden there: an optional
 /// method that only a subclass declares is not reliably seen by WebKit.

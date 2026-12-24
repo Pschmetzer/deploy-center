@@ -2,7 +2,7 @@
 import Foundation
 import SQLite3
 
-func suite_chrome_signin() {
+@MainActor func suite_chrome_signin() {
     let ps = [ChromeProfile(id: "Default", name: "A", email: "one@example.test"), ChromeProfile(id: "Profile 1", name: "B", email: "Two@Example.test")]
     expect("chrome: match by e-mail, case ignored", ChromeSignIn.suggest(email: "two@example.test", label: nil, in: ps)?.id ?? "-", "Profile 1")
     expect("chrome: the label counts when it is an address", ChromeSignIn.suggest(email: nil, label: "one@example.test", in: ps)?.id ?? "-", "Default")
