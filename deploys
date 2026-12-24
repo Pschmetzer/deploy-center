@@ -1781,10 +1781,10 @@ af_mask() {
 # Open (or merged) autofix PRs of one project: gh REST only, branch claude/autofix-<project>-*.
 af_prs() {  # af_prs <owner/repo> <project> <open|closed>
   # By its branch (claude/autofix-<project>-<sha7>), or by the title the routine is told to use
-  # ("autofix(<project>): …") when the session named its branch differently.
+  # ("autofix(<project>): …") when the session named its branch differently. Never a fork's PR: a stranger can open one.
   # The project name goes to jq as --arg, never into the filter text.
   gh api --cache 2m "repos/$1/pulls?state=$3&per_page=100&sort=updated&direction=desc" \
-    | jq -c --arg b "claude/autofix-$2-" --arg t "autofix($2):" '[.[] | select((.head.ref | startswith($b)) or ((.title // "") | startswith($t))) | {number, merged_at, closed_at, merge_commit_sha, ref:.head.ref, title:(.title // ""), url:.html_url}]'
+    | jq -c --arg b "claude/autofix-$2-" --arg t "autofix($2):" '[.[] | select(.head.repo.full_name == .base.repo.full_name and ((.head.ref | startswith($b)) or ((.title // "") | startswith($t)))) | {number, merged_at, closed_at, merge_commit_sha, ref:.head.ref, title:(.title // ""), url:.html_url}]'
 }
 
 # One fire. The token goes to curl on stdin, never as an argument. Prints "<code>\t<body>".
@@ -2241,7 +2241,7 @@ sc_claude() {  # sc_claude <dir> <prompt> [<stdin file>]: the report on stdout. 
 }
 sc_open_prs() {  # open scan PRs of a repo
   # --paginate: from the 101st open PR on the page would not show our own scan PRs, and they would be opened twice.
-  gh api --paginate "repos/$1/pulls?state=open&per_page=100" | jq -cs --arg b "claude/scan-$(sc_slug "${1#*/}")-" '[.[][] | select(.head.ref | startswith($b)) | {number, url:.html_url}]'
+  gh api --paginate "repos/$1/pulls?state=open&per_page=100" | jq -cs --arg b "claude/scan-$(sc_slug "${1#*/}")-" '[.[][] | select(.head.repo.full_name == .base.repo.full_name and (.head.ref | startswith($b))) | {number, url:.html_url}]'
 }
 sc_pr() { gh pr create --repo "$1" --head "$2" --base "$3" --title "$4" --body-file "$5"; }
 
