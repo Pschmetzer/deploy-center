@@ -106,13 +106,32 @@ struct StoreLoginButton: View {
     static let startKey = "loginsOverviewAtStart"
     private static let seenKey = "loginsSeenHosts", unneededKey = "loginsNotNeeded"
 
-    struct Row: Identifiable, Equatable { let id: String; let label: String; let url: URL; let host: String; let state: String; let stored: Bool }
+    struct Row: Identifiable, Equatable {
+        let ids: [String]; let label: String; let url: URL; let host: String; let state: String; let stored: Bool; let tested: Bool
+        var id: String { ids[0] }
+        var signedOut: Bool { state == "missing" || state == "expired" }
+        /// A test account is enough for an app of your own: its live sign-in is an offer then, not something to do.
+        var needsSignIn: Bool { signedOut && !tested }
+
+        /// One row per site: several entries on one host (three shops, one sign-in) have the same cookies.
+        static func merged(_ rows: [Row]) -> [Row] {
+            var out: [Row] = []
+            for r in rows {
+                guard let i = out.firstIndex(where: { $0.host == r.host }) else { out.append(r); continue }
+                let o = out[i], known = o.label.lowercased().components(separatedBy: ", ").contains(r.label.lowercased())
+                out[i] = Row(ids: o.ids + r.ids, label: known ? o.label : o.label + ", " + r.label, url: o.url, host: o.host, state: o.state,
+                             stored: o.stored, tested: o.tested || r.tested)
+            }
+            return out
+        }
+    }
 
     @Published private(set) var rows: [Row] = []
     @Published var note: String?
     @Published private(set) var copying = false
     private var entries: [LoginEntry] = []
     private var noLogin: Set<String> = []   // apps whose code has no sign-in
+    private var tested: Set<String> = []    // apps with a test account
     private var window: NSWindow?
     private var closing: NSObjectProtocol?
     private var task: Task<Void, Never>?
@@ -122,11 +141,11 @@ struct StoreLoginButton: View {
     static func storedHosts() -> Set<String> { Set(BrowserLogins.store.list().map(\.host)) }
     var unneeded: Set<String> { Set(UserDefaults.standard.stringArray(forKey: Self.unneededKey) ?? []) }
     /// False until a list was read, and for an empty one: `allSatisfy` is true for no rows.
-    var allConnected: Bool { !rows.isEmpty && rows.allSatisfy { $0.state == "connected" } }
+    var allConnected: Bool { !rows.isEmpty && rows.allSatisfy { $0.state == "connected" || ($0.signedOut && $0.tested) } }
     var expiringSoon: Int { rows.filter { $0.state == "expiring" }.count }
     @Published private(set) var loaded = false
     @Published private(set) var loadFailed = false
-    var needSignIn: Int { rows.filter { $0.state == "missing" || $0.state == "expired" }.count }
+    var needSignIn: Int { rows.filter(\.needsSignIn).count }
 
     func setUnneeded(_ ids: Set<String>) {
         UserDefaults.standard.set(ids.sorted(), forKey: Self.unneededKey)
@@ -142,7 +161,7 @@ struct StoreLoginButton: View {
             while !Task.isCancelled {
                 if !Demo.on, await load() {
                     await renew()
-                    let now = Dictionary(rows.map { ($0.id, $0.state) }, uniquingKeysWith: { a, _ in a })
+                    let now = Dictionary(rows.filter { !$0.tested }.map { ($0.id, $0.state) }, uniquingKeysWith: { a, _ in a })
                     let atStart = last == nil && UserDefaults.standard.object(forKey: Self.startKey) as? Bool ?? true
                     if !rows.isEmpty, atStart || SessionAccess.newlyBad(old: last ?? [:], new: now) { present(brief: allConnected) }
                     last = now
@@ -155,7 +174,7 @@ struct StoreLoginButton: View {
     /// Signs in again where the person chose the automatic sign-in and it is missing or has run out.
     private func renew() async {
         let hosts = Set(BrowserLogins.store.automatic().map(\.host)), sessions = SessionLogins.shared
-        for r in rows where hosts.contains(r.host) && (r.state == "missing" || r.state == "expired") && sessions.stuck[r.host] == nil {
+        for r in rows where hosts.contains(r.host) && r.signedOut && sessions.stuck[r.host] == nil {
             _ = await sessions.automatic(r.url, r.host, background: true)
         }
         await update()
@@ -169,7 +188,9 @@ struct StoreLoginButton: View {
         loadFailed = false; loaded = true
         let apps = all.filter { $0.kind == "app" }
         // Unreadable: the last answer stays.
-        if let accounts = TestAccount.parse(try? await Tool.run(["logins", "test", "list", "--json"], timeout: 60)) { noLogin = TestAccount.withoutLogin(apps, accounts) }
+        if let accounts = TestAccount.parse(try? await Tool.run(["logins", "test", "list", "--json"], timeout: 180)) {
+            noLogin = TestAccount.withoutLogin(apps, accounts); tested = TestAccount.withAccount(apps, accounts)
+        }
         entries = apps
         await update()
         return true
@@ -179,14 +200,14 @@ struct StoreLoginButton: View {
     func update() async {
         let cookies = await SessionLogins.cookies(), stored = Self.storedHosts(), skip = unneeded
         var seen = Self.seen
-        let new: [Row] = entries.compactMap { e in
+        let new = Row.merged(entries.compactMap { e -> Row? in
             guard !skip.contains(e.id), let (url, host) = SessionAccess.target(e.url) else { return nil }
             let s = SessionAccess.state(host: host, cookies: cookies, seenBefore: seen.contains(host), inStorage: SessionLogins.shared.inStorage(host))
             // "missing" only: a site that was signed in once has a sign-in, whatever its code looks like
             if s == "missing", noLogin.contains(e.id) { return nil }
             if s == "connected" || s == "expiring" { seen.insert(host) }
-            return Row(id: e.id, label: e.label, url: url, host: host, state: s, stored: stored.contains(host))
-        }
+            return Row(ids: [e.id], label: e.label, url: url, host: host, state: s, stored: stored.contains(host), tested: tested.contains(e.id))
+        })
         if seen != Self.seen { UserDefaults.standard.set(seen.sorted(), forKey: Self.seenKey) }
         if new != rows { rows = new }
     }
@@ -195,7 +216,7 @@ struct StoreLoginButton: View {
     func fromChrome() async {
         guard !copying else { return }
         copying = true; defer { copying = false }
-        let hosts = Array(Set(rows.filter { ($0.state == "missing" || $0.state == "expired") && $0.url.scheme == "https" }.map(\.host))).sorted()
+        let hosts = Array(Set(rows.filter { $0.signedOut && $0.url.scheme == "https" }.map(\.host))).sorted()
         let r = await ChromeCookieImport.takeOver(hosts: hosts, into: AppBrowser.store)
         await update()
         note = r.error ?? L("Taken over from Chrome: \(r.hosts.count) of \(hosts.count). You are not signed in to the others there.",
@@ -289,8 +310,9 @@ struct LoginsOverviewView: View {
     @AppStorage(LoginsOverview.startKey) private var atStart = true
     @State private var setup = false
 
-    private static func look(_ state: String) -> (text: String, icon: String, color: Color) {
-        switch state {
+    private static func look(_ r: LoginsOverview.Row) -> (text: String, icon: String, color: Color) {
+        if r.signedOut, r.tested { return (L("test account ready", "Testkonto bereit"), "checkmark.circle", .secondary) }
+        switch r.state {
         case "connected": return (L("connected", "verbunden"), "checkmark.circle.fill", .secondary)
         case "expiring": return (L("expires soon", "läuft bald ab"), "clock.badge.exclamationmark", .warningText)
         case "expired": return (L("expired", "abgelaufen"), "exclamationmark.circle.fill", .warningText)
@@ -310,18 +332,19 @@ struct LoginsOverviewView: View {
             return soon > 0 ? base + L(", \(soon) expire soon", ", \(soon) laufen bald ab") : base
         }
         if soon > 0 { return L("\(soon) of \(rows.count) sign-ins expire soon", "\(soon) von \(rows.count) Anmeldungen laufen bald ab") }
-        return L("All apps are connected.", "Alle Apps sind verbunden.")
+        return rows.contains(where: \.signedOut) ? L("Nothing to sign in to: every app is connected or has a test account.", "Nichts anzumelden: Jede App ist verbunden oder hat ein Testkonto.")
+            : L("All apps are connected.", "Alle Apps sind verbunden.")
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(headline).font(.headline)
-            Text(L("Sign-ins of the built-in browser, read from the presence and expiry of its cookies. A site may have ended one earlier. Apps without a sign-in in their code are not listed.",
-                   "Anmeldungen im eingebauten Browser, abgelesen an Vorhandensein und Ablauf seiner Cookies. Eine Seite kann sie schon früher beendet haben. Apps ohne Anmeldung im Code stehen nicht in der Liste."))
+            Text(L("Sign-ins of the built-in browser, read from the presence and expiry of its cookies. A site may have ended one earlier. Apps without a sign-in in their code are not listed; an app with a test account does not count as open.",
+                   "Anmeldungen im eingebauten Browser, abgelesen an Vorhandensein und Ablauf seiner Cookies. Eine Seite kann sie schon früher beendet haben. Apps ohne Anmeldung im Code stehen nicht in der Liste; eine App mit Testkonto zählt nicht als offen."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let n = overview.note { Text(n).font(.callout) }
             List(overview.rows) { r in
-                let look = Self.look(r.state)
+                let look = Self.look(r)
                 HStack {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(Demo.mask(r.label))
@@ -333,7 +356,7 @@ struct LoginsOverviewView: View {
                     if r.state != "connected" { Button(L("Sign in", "Anmelden")) { overview.signIn(r) } }
                     if !r.stored { StoreLoginButton(host: r.host) { overview.note = $0; Task { await overview.update() } } }
                     if r.state != "connected" {
-                        Button(L("Needs no sign-in", "Braucht keine Anmeldung")) { overview.setUnneeded(overview.unneeded.union([r.id])) }
+                        Button(L("Needs no sign-in", "Braucht keine Anmeldung")) { overview.setUnneeded(overview.unneeded.union(r.ids)) }
                     }
                 }
                 .controlSize(.small)
@@ -341,7 +364,7 @@ struct LoginsOverviewView: View {
             HStack {
                 Toggle(L("Show at start", "Beim Start zeigen"), isOn: $atStart)
                 Button(L("Sign in everywhere from Chrome", "Überall aus Chrome anmelden")) { Task { await overview.fromChrome() } }
-                    .disabled(overview.copying || overview.needSignIn == 0)
+                    .disabled(overview.copying || !overview.rows.contains(where: \.signedOut))
                     .help(L("Copies the sign-ins of these apps from all your Chrome profiles. The keychain asks first.",
                             "Übernimmt die Anmeldungen dieser Apps aus allen deinen Chrome-Profilen. Der Schlüsselbund fragt vorher."))
                 Button(L("From Proton Pass …", "Aus Proton Pass …")) { Task { await overview.fromProtonPass() } }

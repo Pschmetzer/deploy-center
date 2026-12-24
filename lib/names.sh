@@ -4,7 +4,7 @@
 
 # Names for tab completion and lookups, kept up to date by every list read: `names` (one per
 # line, read by the completion scripts already in people's shell profiles, and by `ignore`) and
-# names.json ([{name, platform, id}], read by lookup).
+# names.json ([{name, platform, id, repo when known}], read by lookup).
 remember_names() {  # remember_names <p>, the list on stdin
   # In names.json this provider's entries are replaced by the fresh list, so a deleted project
   # goes with the next read; `names` is made from names.json (it used to keep every name for ever).
@@ -20,7 +20,7 @@ remember_names() {  # remember_names <p>, the list on stdin
   jq -cn --arg p "$p" --rawfile l /dev/stdin --rawfile n "$n" '
     def arr: (try fromjson catch []) | if type == "array" then . else [] end;
     ($l | arr) as $l | $n | arr
-    | map(select(.platform != $p)) + ($l | map({name, platform:$p, id:(.id // .name)}))' \
+    | map(select(.platform != $p)) + ($l | map({name, platform:$p, id:(.id // .name)} + (if (.repo | type) == "string" then {repo} else {} end)))' \
     > "$t" 2>/dev/null && mv -f "$t" "$CONFIG_DIR/names.json" 2>/dev/null
   # Only plain names: the completion scripts read `names`, and a name like $(cmd) from a platform
   # list must never reach a shell. Each character is looked up in $ok (A-Z a-z 0-9 ._:@ +,=-):
