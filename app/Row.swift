@@ -716,7 +716,7 @@ struct Row: View {
                 } else {
                     Circle().fill(ok ? Color.good : failed ? Color.red : look == .cancelled ? Color.secondary : Color.orange).frame(width: 7, height: 7)
                 }
-                Text(L("Last deploy ", "Zuletzt deployt ") + Self.ago(at) + (Demo.person(deployedBy).map { L(" by ", " von ") + $0 } ?? "") + (ok ||(saidRight && failed) ? "" : " · " + (item.failReason ?? Self.stateText(s))))
+                Text(L("Last deploy ", "Zuletzt deployt ") + Self.ago(at) + (Demo.person(deployedBy).map { L(" by ", " von ") + $0 } ?? "") + (ok || (saidRight && failed) ? "" : " · " + (item.failReason ?? Self.stateText(s))))
                     .font(.caption).foregroundStyle(.secondary)
                 if failed, !saidRight, let showLog {
                     Button(action: showLog) { Image(systemName: "text.alignleft").font(.caption2) }
