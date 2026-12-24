@@ -151,8 +151,11 @@ struct DeployHistoryView: View {
         // The approvals this iPhone saw when a deploy went out, from its audit log.
         .task {
             let name = project.shownName
-            approvals = await Task.detached {
-                Array(AuditLog.rows(AuditTrail.read()).filter { $0.event == AuditLog.Event.approvalSeen.rawValue && $0.name == name }.suffix(10).reversed())
+            approvals = await Task.detached { () -> [AuditLog.Row] in
+                let seen = AuditLog.rows(AuditTrail.read()).filter { (r: AuditLog.Row) -> Bool in
+                    r.event == AuditLog.Event.approvalSeen.rawValue && r.name == name
+                }
+                return Array(seen.suffix(10).reversed())
             }.value
         }
         .refreshable {

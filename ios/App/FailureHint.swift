@@ -46,7 +46,7 @@ enum FailureHint {
         (["heap out of memory", "out of memory", "oomkilled", "exit code 137", "exited with 137"],
          "The build ran out of memory. Try a bigger build machine, or fewer tasks at the same time. On Vercel, set NODE_OPTIONS=--max-old-space-size=4096.",
          "Dem Build ging der Speicher aus. Eine größere Build-Maschine oder weniger parallele Aufgaben helfen. Bei Vercel NODE_OPTIONS=--max-old-space-size=4096 setzen."),
-        (["enospc", "no space left on device"],
+        (["enospc", "no space left"],
          "The build machine ran out of disk space. Redeploy without cache in the dashboard.",
          "Auf der Build-Maschine ist kein Platz mehr. Im Dashboard ohne Cache neu deployen."),
         (["saml_required", "saml required", "saml enforcement", "sso_required"],
@@ -126,6 +126,10 @@ enum FailureHint {
     static let topicTexts: [String: (en: String, de: String)] = [
         "install the vercel cli": ("The Vercel CLI is missing on your Mac: install it, then log in once.", "Auf dem Mac fehlt die Vercel CLI: installieren, dann einmal anmelden."),
         "log in once in terminal": ("Log in to Vercel once in Terminal on your Mac.", "Einmal im Terminal am Mac bei Vercel anmelden."),
+        "output directory": ("The build ended without the folder the host serves: check the output directory in the project's settings.", "Der Build endete ohne den Ordner, den der Anbieter ausliefert: Ausgabeordner in den Projekteinstellungen prüfen."),
+        "rate limit exceeded": ("The host's limit for requests is used up: try again later.", "Das Anfrage-Limit des Anbieters ist aufgebraucht: später noch einmal versuchen."),
+        "http 401": ("The key was refused: it is wrong or expired.", "Der Schlüssel wurde abgelehnt: Er ist falsch oder abgelaufen."),
+        "http 403": ("The key may not do this: it lacks a right.", "Der Schlüssel darf das nicht: Ihm fehlt ein Recht."),
         "several vercel teams": ("Several Vercel teams: choose one.", "Mehrere Vercel-Teams: eines auswählen."),
         "ignored build step": ("Vercel's ignored build step skipped or canceled this build.", "Vercels „Ignored Build Step“ hat diesen Build übersprungen oder abgebrochen."),
         "github cli is not logged in": ("The GitHub CLI on your Mac is not logged in: run “gh auth login”.", "Die GitHub CLI am Mac ist nicht angemeldet: „gh auth login“ ausführen."),
@@ -140,20 +144,20 @@ enum FailureHint {
     /// The troubleshooting page on the website: easier to read on a phone than the Markdown on GitHub.
     static let base = "https://deploycenter.app/"
 
-    /// The hint for one text (an error line or a message): a documented topic first, then a typical cause. nil when nothing matches.
+    /// The hint for one text (an error line or a message): a documented topic with its own sentence first, then a typical cause,
+    /// with the topic's section when there is one. nil when nothing matches.
     static func hint(for text: String) -> Hint? {
         let m = text.lowercased()
         guard !m.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        if let t = topics.first(where: { m.contains($0.needle) }) {
-            let s = topicTexts[t.needle]
-            return Hint(en: (s.map { $0.en + " " } ?? "") + "More in the troubleshooting guide.",
-                        de: (s.map { $0.de + " " } ?? "") + "Mehr dazu in der Fehlerhilfe.", anchor: t.anchor)
+        let topic = topics.first(where: { m.contains($0.needle) })
+        if let t = topic, let s = topicTexts[t.needle] {
+            return Hint(en: s.en + " More in the troubleshooting guide.", de: s.de + " Mehr dazu in der Fehlerhilfe.", anchor: t.anchor)
         }
         let setting = undefinedSetting(text)
         if let cause = causes.first(where: { c in
             c.needles.contains(where: { n in matches(m, n) }) || (setting && c.needles.first == "environment variable")
         }) {
-            return Hint(en: cause.en, de: cause.de, anchor: nil, action: cause.needles.first.flatMap { actions[$0] })
+            return Hint(en: cause.en, de: cause.de, anchor: topic?.anchor, action: cause.needles.first.flatMap { actions[$0] })
         }
         return nil
     }
