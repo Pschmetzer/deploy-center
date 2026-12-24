@@ -75,4 +75,12 @@ printf 'http://insecure.example.test/x\n' > "$T/c/notify-webhook"
 $N 'x' >/dev/null 2>&1; [ $? = 0 ] && [ "$($N status --json | jq -r .webhook.set)" = false ] && ok "an http URL is not used" || bad "http url"
 $N check --hours 0 >/dev/null 2>&1; [ $? = 2 ] && ok "--hours 0 is a usage error" || bad "--hours 0"
 $N >/dev/null 2>&1; [ $? = 2 ] && ok "no text: usage, exit 2" || bad "no args"
+# A broken webhook: the own command says each finding once; only the webhook is tried again on the next run.
+rm -rf "$T/c2" "$T/cmdlog" "$T/curl-stdin"; mkdir -p "$T/c2"; rm -f "$T/c/notify-webhook"
+printf '{"accounts":[{"sessions":[]}]}' > "$T/fx/waiting.json"; echo '[]' > "$T/fx/accounts.json"
+for i in 1 2; do FAKE_CODE=500 DEPLOYS_CONFIG="$T/c2" DEPLOYS_NOTIFY_URL=$URL DEPLOYS_NOTIFY_CMD="cat >> $T/cmdlog" $N check >/dev/null 2>&1; done
+[ "$(wc -l < "$T/cmdlog" | tr -d ' ')" = 1 ] && ok "a broken webhook: the own command ran once for the finding" || bad "command ran $(wc -l < "$T/cmdlog" | tr -d ' ') times"
+[ "$(grep -c '^url' "$T/curl-stdin")" = 2 ] && ok "the webhook is tried again on the next run" || bad "webhook tries: $(grep -c '^url' "$T/curl-stdin")"
+DEPLOYS_CONFIG="$T/c2" DEPLOYS_NOTIFY_URL=$URL DEPLOYS_NOTIFY_CMD="cat >> $T/cmdlog" $N check >/dev/null 2>&1
+[ "$(wc -l < "$T/cmdlog" | tr -d ' ')" = 1 ] && [ "$(jq -c '.local' "$T/c2/notify-state.json")" = '[]' ] && ok "once the webhook works, the finding is told and the local mark is gone" || bad "state: $(cat "$T/c2/notify-state.json")"
 exit "$fail"

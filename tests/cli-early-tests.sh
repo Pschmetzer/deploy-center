@@ -221,6 +221,7 @@ expect "checklist: the before points stay apart" "$(d checklist web --json | jq 
 np="$(lib new_projects_from null '[{"platform":"vercel","name":"shop","id":"p1","auto":false}]')"
 expect "new-projects: first look" "$(jq -c '[.first, (.new | length), .seen]' <<<"$np")" '[true,0,["vercel:p1"]]'
 expect "new-projects: a new one with auto-deploy" "$(lib new_projects_from '["vercel:p1"]' '[{"platform":"vercel","name":"shop","id":"p1","auto":false},{"platform":"vercel","name":"blog","id":"p2","auto":true}]' | jq -c '[.new[] | [.name, .auto]]')" '[["blog",true]]'
+expect "new-projects: auto-deploy off stays false, not unknown" "$(lib new_projects_from '["vercel:p1"]' '[{"platform":"vercel","name":"blog","id":"p2","auto":false},{"platform":"vercel","name":"x","id":"p3"}]' | jq -c '[.new[] | .auto]')" '[false,null]'
 
 # rollback-prs: the pull requests of the deploys after the target
 printf '%s\n' '{"at":"2026-12-10T10:00:00Z","platform":"vercel","name":"web","result":"live","sha":"aaaaaaa1","prs":[{"n":10,"title":"Old"}]}' \

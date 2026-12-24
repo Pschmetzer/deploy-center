@@ -890,6 +890,11 @@ struct ClaudeProfilesList: View {
                         } else {
                             Text(L("not signed in", "nicht angemeldet")).font(.caption).foregroundStyle(Color.dangerText)
                         }
+                        if p.loggedIn == true, let w = p.usage?.week {
+                            Text(quota(w, resetsAt: p.usage?.resetsAt))
+                                .font(.caption.monospacedDigit()).fixedSize(horizontal: false, vertical: true)
+                                .foregroundStyle(w >= 0.9 ? Color.dangerText : (w >= 0.8 ? Color.warningText : Color.secondary))
+                        }
                         if duplicate(p) {
                             Text(L("Same account as another entry: sign in again and pick the other account in the browser.",
                                    "Gleiches Konto wie ein anderer Eintrag: neu anmelden und im Browser das andere Konto wählen."))
@@ -897,10 +902,6 @@ struct ClaudeProfilesList: View {
                         }
                     }
                     Spacer()
-                    if let w = p.usage?.week {
-                        Text(L("week: \(ClaudeLimitText.percent(w)) used", "Woche: \(ClaudeLimitText.percent(w)) verbraucht"))
-                            .font(.caption.monospacedDigit()).foregroundStyle(w >= 0.9 ? Color.dangerText : (w >= 0.8 ? Color.warningText : Color.secondary))
-                    }
                     if p.name == leastUsed {
                         Text(L("most left", "am meisten frei")).font(.caption2.bold()).foregroundStyle(.green)
                             .help(L("Of the signed-in accounts, this one has used the least of its week. Use switches to it.",
@@ -1000,6 +1001,13 @@ struct ClaudeProfilesList: View {
                 await load()
             }
         }
+    }
+    /// "Week: 94 % used · new quota Mon, Dec 28 at 14:00"
+    private func quota(_ week: Double, resetsAt: Double?) -> String {
+        let used: String = L("Week: \(ClaudeLimitText.percent(week)) used", "Woche: \(ClaudeLimitText.percent(week)) verbraucht")
+        guard let r = resetsAt, r > 0 else { return used }
+        let when: String = ClaudeLimitText.when(r)
+        return used + " · " + L("new quota \(when)", "neues Kontingent \(when)")
     }
     private func login(_ name: String) {
         Task {

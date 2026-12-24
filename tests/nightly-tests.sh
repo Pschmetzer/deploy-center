@@ -270,4 +270,30 @@ expect "cli review on 8: a wrong call, the day stays" "$(ncli review on 8 >/dev/
 expect "cli review off" "$(ncli review off >/dev/null; ncli review)" "off"
 expect "cli: no scan was started" "$([ -e "$tmp/cfg-cli/scan" ] && echo started || echo none)" "none"
 
+# --- backlog and limit: old findings go to Claude once, and "off" means no cap at all ---
+expect "limit: the default" "$(nightly_main limit)" "at most 2 a night"
+expect "limit: 0 is not a number of scans" "$( (nightly_main limit 0) >/dev/null 2>&1; echo $?)" "2"
+check_run() {
+  mkdir -p "$SCAN_DIR/checks"; echo "$FINDINGS" > "$SCAN_DIR/checks/$1.json"
+  sc_edit '.checks = ((.checks // []) | map(if .id == $i then . + {status:"done"} else . end))' --arg i "$1"
+}
+ng_projects() { echo '[{"name":"docs","platform":"vercel","repo":"acme/docs","ref":"main"}]'; }
+rm -f "$(ng_state_file)"; : > "$SCANS"; ng_set '.fix = true | .review = false'; SCAN_STATUS=clean; unset SCAN_REFUSE SCAN_REFUSE_REPO
+FINDINGS="$(jq -nc '{osv:{items:[]}, gitleaks:{items:[]}, semgrep:{secrets:[], items:[range(20) | {rule:"old\(.)", file:"a.js", line:1, severity:"ERROR", message:"m"}]}}')"
+nightly_run >/dev/null 2>&1; nightly_run >/dev/null 2>&1
+expect "backlog off: what was there before stays" "$(wc -l < "$SCANS" | tr -d ' ')" "0"
+nightly_main backlog on >/dev/null
+for _ in 1 2 3; do nightly_run >/dev/null 2>&1; done
+expect "backlog on: 15, then the other 5, then nothing" "$(sed 's/^[^ ]* //' "$SCANS" | jq -c length | xargs)" "15 5"
+ng_projects() { jq -nc '[range(6) | {name:"p\(.)", platform:"vercel", repo:"acme/p\(.)", ref:"main"}]'; }
+nightly_run >/dev/null 2>&1; : > "$SCANS"; nightly_run >/dev/null 2>&1
+expect "limit: two scans a night" "$(wc -l < "$SCANS" | tr -d ' ')" "2"
+nightly_main limit off >/dev/null; : > "$SCANS"
+scan_cap() { echo "$SCAN_PER_DAY $SCAN_MAX_FIXES" > "$tmp/cap"; }
+eval "$(declare -f scan_start | sed '1s/scan_start/scan_start_fake/')"; scan_start() { scan_cap; scan_start_fake "$@"; }
+nightly_run >/dev/null 2>&1
+expect "limit off: every repo gets its scan" "$(wc -l < "$SCANS" | tr -d ' ')" "6"
+expect "limit off: no daily cap in the run, all 15 may be fixed" "$(cat "$tmp/cap")" "999999 15"
+expect "limit off: a scan by hand keeps its cap" "$SCAN_PER_DAY" "4"
+
 [ "$fails" = 0 ] && echo "nightly: all passed" || { echo "nightly: $fails failed"; exit 1; }
