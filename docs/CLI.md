@@ -236,6 +236,7 @@ deploys memo [<project>] ["text"|--clear] [--json]   # a sticky note per project
 deploys new-deps <project> [--json]                  # new npm packages in the waiting code, with licence and age (exit 1: very new or risky licence, or a lockfile changed without any package.json)
 deploys affected <package>[@version] [--json]       # which live projects hold an npm package: resolved versions, direct or indirect, from the npm or pnpm lockfile at the live commit (gh; exit 1: found, 3: none found but a project could not be checked)
 deploys build-machines [--json]                     # the build machine of each Vercel project and on-demand concurrent builds, the costly settings marked with their settings page (reads only; the app marks them in the Costs sheet)
+deploys claude-perms [--accept] [--json]            # did Claude Code's permissions get looser: a deny rule gone, Bash(*) or mcp__* allowed for good, bypass as the default mode (user and project settings files, only read; exit 1: found; --accept takes the present state as meant)
 deploys subs [add <name> <amount> month|year [--renews <date>]|remove <name>] [--json]   # the services you pay for, per month and by renewal date
 deploys cache-cost [--days 7] [--minutes 60] [--json]   # tokens spent re-reading long sessions after the prompt cache went cold
 deploys card [<project>] [set <field> <value>|todo "text"|drop <n>|remove] [--json]   # a profile per project: purpose, domain, revenue, contact, level (critical|normal|playground), goal date and what is left; critical first
