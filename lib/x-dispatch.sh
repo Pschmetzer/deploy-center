@@ -194,6 +194,11 @@ dispatch_prs() {
 dispatch_queue() {
   local st now ttl d ref slug items prs ghok log macwhy next key seen=" " out='[]' only="${1:-}"
   st="$(dispatch_state)"; now="$(dispatch_now)"; ttl="$(dispatch_conf | jq -r '.ttlHours')"
+  # The items of a local session whose process still lives stay "running", also past ttlHours: else they went out a second time.
+  local live="" lp lat lids
+  while IFS=$'\t' read -r lp lat lids; do dispatch_alive "$lp" "$lat" && live="$live $lids"; done \
+    < <(jq -r '.bundles // [] | .[] | select(.place == "local" and .status == "started" and (.pid // 0) > 1) | [.pid, (.at // 0), (.tasks | join(" "))] | @tsv' <<<"$st")
+  live="$(printf '%s\n' $live | jq -Rc '[., inputs] | map(select(. != ""))')" || live='[]'
   while IFS= read -r d; do
     [ -n "$d" ] || continue
     slug="$(dispatch_slug "$d")"
@@ -209,7 +214,7 @@ dispatch_queue() {
     macwhy=""; ! declare -F cloudfit_repo >/dev/null || macwhy="$(cloudfit_repo "$d" 2>/dev/null | grep -vE '^no GitHub remote$')" || true
     items="$(dispatch_places "$slug" "$macwhy" <<<"$items")"
     # On pipes, not in the arguments: together they pass the system's limit ("Argument list too long").
-    next="$(jq -c --slurpfile cur <(printf '%s' "$out") --slurpfile st <(printf '%s' "$st") --argjson now "$now" --argjson ttl "$ttl" --argjson ghok "$ghok" --rawfile prs <(printf '%s' "$prs") --rawfile log <(printf '%s' "$log") '
+    next="$(jq -c --slurpfile cur <(printf '%s' "$out") --slurpfile st <(printf '%s' "$st") --argjson now "$now" --argjson ttl "$ttl" --argjson ghok "$ghok" --argjson live "$live" --rawfile prs <(printf '%s' "$prs") --rawfile log <(printf '%s' "$log") '
       (reduce ($st[0].bundles // [])[].tasks[]? as $id ({}; .[$id] += 1)) as $tries
       | $cur[0] + map(. as $i
         | ($i.title | ascii_downcase | .[0:40]) as $head
@@ -218,7 +223,7 @@ dispatch_queue() {
           if ($log | contains("dc-task:\($i.id)")) then {status: "main", why: "a commit on the default branch carries its marker"}
           elif ($prs | contains("dc-task:\($i.id)")) or (($head | length) >= 24 and ($prs | contains($head))) then {status: "pr", why: "an open pull request has it"}
           elif $t.failed != null and ($now - $t.failed) < 3600 then {status: "failed", why: "its session ended without a result; it goes out again an hour later (deploys dispatch status)"}
-          elif $t != null and $t.failed == null and ($now - ($t.at // 0)) < $ttl * 3600 then {status: "running", why: "handed out \(($now - $t.at) / 60 | floor) min ago (\($t.place))"}
+          elif $t != null and $t.failed == null and (($live | index($i.id | tostring)) != null or ($now - ($t.at // 0)) < $ttl * 3600) then {status: "running", why: "handed out \(($now - $t.at) / 60 | floor) min ago (\($t.place))"}
           elif $ghok | not then {status: "held", why: "GitHub did not answer, so an open pull request for it would not be seen"}
           else {status: "queued", why: ""} end))' <<<"$items")" || { echo "dispatch: the backlog of ${slug:-${d##*/}} could not be read; skipped." >&2; continue; }
     out="$next"
@@ -229,6 +234,8 @@ dispatch_queue() {
 # dispatch_alive <pid> <handed out at>: the session still runs. A program that started more than 10 minutes after the hand-out only has
 # its number: macOS gives numbers out again within days, and such a one held the place of a session for good.
 dispatch_alive() {
+  # An ended session nobody has collected yet (a zombie) has an elapsed time too, but it does not run.
+  case "$(ps -o stat= -p "$1" 2>/dev/null)" in *Z*) return 1 ;; esac
   ps -o etime= -p "$1" 2>/dev/null | awk -v at="$2" -v now="$(date +%s)" '{ n = split($1, p, /[-:]/); s = p[n] + p[n-1] * 60 + (n > 2 ? p[n-2] * 3600 : 0) + (n > 3 ? p[n-3] * 86400 : 0); ok = now - s <= at + 600 } END { exit !ok }'
 }
 
@@ -358,7 +365,12 @@ dispatch_local() {
   local tools=() t cleanenv=(-u ANTHROPIC_API_KEY)
   while IFS= read -r t; do [ -z "$t" ] || cleanenv+=(-u "$t"); done < <(build_secret_env | grep -vxE 'SSH_AUTH_SOCK|GH_TOKEN|GITHUB_TOKEN')
   while IFS= read -r t; do [ -z "$t" ] || tools+=("$t"); done < <(dispatch_conf | jq -r '.localTools[]')
-  ( cd "$wt" && umask 077 && exec perl -MPOSIX -e 'POSIX::setsid(); exec { $ARGV[0] } @ARGV; exit 127' env "${cleanenv[@]}" nohup "$cmd" -p "$prompt" --model "$(dispatch_conf | jq -r .model)" --strict-mcp-config \
+  # A hung session must not hold one of the places for good: limit_run ends it (and its children) after ttlHours, the point at which
+  # its items would count as open again. The time limit says so in the log, and dispatch_reap tells you.
+  local secs; secs="$(( $(dispatch_conf | jq -r .ttlHours) * 3600 ))"
+  [ "${DEPLOYS_TESTING:-}" = 1 ] && [[ "${DEPLOYS_DISPATCH_LIMIT_SECS:-}" =~ ^[1-9][0-9]{0,3}$ ]] && secs="$DEPLOYS_DISPATCH_LIMIT_SECS"
+  ( cd "$wt" && umask 077 && exec perl -MPOSIX -e 'POSIX::setsid(); exec { $ARGV[0] } @ARGV; exit 127' /bin/bash -c "$(declare -f limit_run)"'
+      limit_run "$1" "dispatch: time limit reached, session stopped" "${@:2}"' _ "$secs" env "${cleanenv[@]}" nohup "$cmd" -p "$prompt" --model "$(dispatch_conf | jq -r .model)" --strict-mcp-config \
       --permission-mode acceptEdits --allowedTools ${tools[@]+"${tools[@]}"} --output-format json </dev/null >"$log" 2>&1 ) </dev/null >/dev/null 2>&1 &
   pid=$!
   st="$(jq -c --arg b "$bid" --arg r "${repo:-${d##*/}}" --arg d "$d" --arg w "$wt" --argjson it "$items" --argjson pid "$pid" --argjson now "$now" '
@@ -393,12 +405,13 @@ dispatch_denied() {
 # dispatch_reap <state> <now>: the state with each ended local session judged once. One whose log ends in an error, or that
 # committed nothing (a CLI that is not signed in or at its limit), is "failed": its items wait an hour and go out again.
 dispatch_reap() {
-  local st="$1" now="$2" bid wt pid at repo log
+  local st="$1" now="$2" bid wt pid at repo log timedout
   while IFS=$'\t' read -r bid wt pid at repo; do
     [ -d "$wt" ] && ! dispatch_alive "$pid" "$at" || continue
     log="$CONFIG_DIR/dispatch/logs/$bid.log"
     st="$(jq -c --arg b "$bid" --argjson o "$(dispatch_denied "$log")" '.bundles |= map(if .id == $b then . + $o else . end)' <<<"$st")"
-    if ! jq -Re 'fromjson? | .. | objects | select(.type == "result" and (.is_error == true or (.subtype // "success") != "success"))' "$log" >/dev/null 2>&1 \
+    timedout=""; ! grep -q 'dispatch: time limit reached' "$log" 2>/dev/null || timedout=1
+    if [ -z "$timedout" ] && ! jq -Re 'fromjson? | .. | objects | select(.type == "result" and (.is_error == true or (.subtype // "success") != "success"))' "$log" >/dev/null 2>&1 \
       && [ "$(git -C "$wt" log -g --format=%gs HEAD 2>/dev/null | grep -c '^commit')" != 0 ]; then
       st="$(jq -c --arg b "$bid" '.bundles |= map(if .id == $b then .judged = true else . end)' <<<"$st")"
       continue
@@ -407,7 +420,11 @@ dispatch_reap() {
       | reduce (.bundles[] | select(.id == $b) | .tasks[]) as $id (.; if .tasks[$id].bundle == $b then .tasks[$id].failed = $now else . end)' <<<"$st")"
     journal_add claude "$repo" other "A dispatched session on this Mac (dc/$bid) ended without a result: $log" 2>/dev/null || true
     if [ "$(jq -r '.failedTold // 0' <<<"$st")" != "$((now / 86400))" ]; then
-      ! declare -F af_notify >/dev/null || af_notify "Dispatch: the session for $repo on this Mac ended without a result; its items go out again in an hour. Log: $log" >/dev/null || true
+      if [ -n "$timedout" ]; then
+        ! declare -F af_notify >/dev/null || af_notify "Dispatch: the session for $repo on this Mac was stopped at its time limit; its items go out again in an hour. Log: $log" >/dev/null || true
+      else
+        ! declare -F af_notify >/dev/null || af_notify "Dispatch: the session for $repo on this Mac ended without a result; its items go out again in an hour. Log: $log" >/dev/null || true
+      fi
       st="$(jq -c --argjson d "$((now / 86400))" '.failedTold = $d' <<<"$st")"
     fi
   done < <(jq -r '.bundles // [] | .[] | select(.place == "local" and .status == "started" and .judged != true and (.pid // 0) > 1) | [.id, .worktree, .pid, (.at // 0), .repo] | @tsv' <<<"$st")
