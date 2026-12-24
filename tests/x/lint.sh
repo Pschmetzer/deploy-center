@@ -1,0 +1,51 @@
+#!/bin/bash
+# The linters of the security check (lib/lint.sh): oxlint and ruff next to Semgrep, and their first night (lib/nightly.sh).
+. "$(dirname "$0")/lib.sh"
+export DEPLOYS_NOTIFY=0 DEPLOYS_LIB=1
+# shellcheck source=/dev/null
+. ./deploys
+set +e
+mkdir -p "$tmp/bin" "$tmp/w/src"; W="$tmp/w"
+printf '{ "extends": "expo/tsconfig.base", "compilerOptions": { "types": ["node"], "strict": true } }' > "$W/tsconfig.json"
+cat > "$tmp/bin/oxlint" <<'SH'
+#!/bin/bash
+echo "$*" >> "$OX_ARGS"
+case " $* " in *" --type-aware "*) [ -z "${OX_NO_TYPES:-}" ] || { echo "Failed to find tsgolint executable"; exit 1; } ;; esac
+[ -z "${OX_BROKEN:-}" ] || { echo oops; exit 1; }
+cat <<'J'
+{"diagnostics":[
+ {"code":"eslint(no-dupe-keys)","severity":"error","message":"Duplicate key","filename":"src/a.ts","labels":[{"span":{"line":3}}]},
+ {"code":"typescript(no-floating-promises)","severity":"warning","message":"Promises must be awaited","filename":"src/b.ts","labels":[{"span":{"line":7}}]},
+ {"code":"eslint(no-dupe-keys)","severity":"error","message":"Duplicate key","filename":"src/a.test.ts","labels":[]},
+ {"code":"typescript(tsconfig-error)","severity":"error","message":"Invalid tsconfig","filename":"tsconfig.json","labels":[]},
+ {"severity":"error","message":"Unexpected token","filename":"src/c.ts","labels":[]}]}
+J
+exit 1
+SH
+cat > "$tmp/bin/ruff" <<'SH'
+#!/bin/bash
+echo '[{"code":"F821","filename":"'"$(pwd -P)"'/app/x.py","location":{"row":4},"message":"Undefined name"},{"code":"F811","filename":"'"$(pwd -P)"'/app/tests/x.py","location":{"row":1},"message":"Redefinition"}]'
+SH
+chmod +x "$tmp/bin/"*; export PATH="$tmp/bin:$PATH" OX_ARGS="$tmp/ox-args"
+clean='{"status":"clean","count":0,"items":[],"secrets":[]}'
+o="$(ck_lint "$W" <<<"$clean")"
+expect "both linters: findings without tests and tsconfig noise" "$(jq -c '[.status, .count, .lint]' <<<"$o")" '["found",4,["oxlint","ruff"]]'
+expect "rule, place and severity" "$(jq -c '[.items[] | "\(.severity) \(.rule) \(.file):\(.line)"]' <<<"$o")" \
+  '["ERROR oxlint/no-dupe-keys src/a.ts:3","WARNING oxlint/no-floating-promises src/b.ts:7","WARNING oxlint/syntax src/c.ts:1","ERROR ruff/F821 app/x.py:4"]'
+has "no config of the repo is read" "$(cat "$OX_ARGS")" "--disable-nested-config"
+expect "tsconfig: nothing only an install could resolve" "$(jq -c . "$W/tsconfig.json")" '{"compilerOptions":{"types":[],"strict":true}}'
+expect "without tsgolint: the rules that need no types" "$(OX_NO_TYPES=1 ck_lint "$W" <<<"$clean" | jq -c .lint)" '["oxlint","ruff"]'
+expect "a linter that fails is not listed" "$(OX_BROKEN=1 ck_lint "$W" <<<"$clean" | jq -c '[.count, .lint]')" '[1,["ruff"]]'
+expect "Semgrep's error stays an error" "$(ck_lint "$W" <<<'{"status":"error","count":0,"items":[],"error":"semgrep exited 142"}' | jq -c '[.status, .count]')" '["error",4]'
+expect "no linter: Semgrep's result as it was" "$( (ck_has() { return 1; }; ck_lint "$W" <<<"$clean") | jq -c '[.status, .count, .lint]')" '["clean",0,[]]'
+
+# The first night with a linter: what it finds was there before. From the next night on it counts.
+ng_projects() { echo '[{"name":"docs","platform":"vercel","repo":"acme/docs","ref":"main"}]'; }
+ck_has() { return 0; }; af_notify() { :; }
+found() { jq -nc --argjson l "$1" --argjson r "$2" '{osv:{items:[]}, gitleaks:{items:[]}, semgrep:{lint:$l, secrets:[], items:($r | map({rule:., file:"a.ts", line:1, severity:"ERROR", message:"m"}))}}'; }
+check_run() { mkdir -p "$SCAN_DIR/checks"; echo "$F" > "$SCAN_DIR/checks/$1.json"; sc_edit '.checks = ((.checks // []) | map(if .id == $i then . + {status:"done"} else . end))' --arg i "$1"; }
+news() { nightly_run 2>&1 | sed -n 's/^Nightly check: \([0-9]*\) new finding.*/\1/p'; }
+F="$(found '[]' '["js.eval"]')"; nightly_run >/dev/null 2>&1
+F="$(found '["oxlint"]' '["js.eval","js.new","oxlint/no-dupe-keys"]')"; expect "first night of a linter: only Semgrep's new finding is news" "$(news)" "1"
+F="$(found '["oxlint"]' '["js.eval","js.new","oxlint/no-dupe-keys","oxlint/use-isnan"]')"; expect "the night after: a new linter finding is news" "$(news)" "1"
+exit "$fails"

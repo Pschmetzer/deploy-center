@@ -318,7 +318,7 @@ struct InfoCenterView: View {
             HStack(spacing: 0) {
                 cell("Codex", r.codex?.at == nil ? "–" : "\(r.codex?.findings?.count ?? 0) (\(r.codexCount("high")))", 90)
                 cell(L("Secrets", "Secrets"), r.leaks.map { "\($0.open ?? 0)" } ?? count(r.check?.gitleaks, "gitleaks", r), 88)
-                cell("Semgrep", count(r.check?.semgrep, "semgrep", r), 92)
+                cell("Code", count(r.check?.semgrep, "semgrep", r), 92)
                 cell("OSV", count(r.check?.osv, "osv", r), 60)
                 cell("PRs", r.prs.map { "\($0.count)" } ?? "–", 56)
             }
@@ -538,7 +538,7 @@ struct InfoCenterView: View {
                             ("Semgrep", OverviewCheckDetails.verdict(d.semgrep?.status, d.semgrep?.error)),
                             ("OSV", OverviewCheckDetails.verdict(d.osv?.status, d.osv?.error))].compactMap { n, v in v.map { "\(n): \($0)" } }
                 if !gone.isEmpty { Text(verbatim: gone.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
-                lines("Semgrep", (d.semgrep?.items ?? []).map { "[\($0.severity ?? "?")] \($0.file ?? "?"):\($0.line ?? 0)  \($0.rule ?? "")" })
+                lines("Code", (d.semgrep?.items ?? []).map { "[\($0.severity ?? "?")] \($0.file ?? "?"):\($0.line ?? 0)  \($0.rule ?? "")" })
                 lines("OSV", (d.osv?.items ?? []).map { "\($0.package ?? "?") \($0.version ?? "") – \($0.file ?? "")" })
             } else if detailsFailed {
                 Text(L("The saved check could not be read.", "Die gespeicherte Prüfung ist nicht lesbar.")).font(.caption).foregroundStyle(Color.warningText)
