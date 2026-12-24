@@ -25,7 +25,7 @@ struct ClientOverview: View {
         let groups = Tenants.groups(store.projects.map { p in
             Tenants.Item(client: store.client(p, labels: labels), failed: p.failed, waiting: p.group == .waiting, building: p.building)
         })
-        if Tenants.shows(groups) && ListSearch(query).clients.isEmpty && !PhoneStore.hideNames {
+        if Tenants.shows(groups) && ListSearch(query).clients.isEmpty && !NameMask.on {
             if let line = Tenants.failingLine(groups), let first = groups.first(where: { $0.failed > 0 && $0.name != Tenants.none }) {
                 Button { show(first.name) } label: {
                     Label(line, systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(Color.errorText)
