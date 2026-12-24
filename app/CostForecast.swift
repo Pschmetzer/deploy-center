@@ -172,6 +172,7 @@ struct CostForecastCard: View {
     /// The history is read once, off the main thread, not on every redraw.
     @State private var bundled: (prs: Int, builds: Int)?
     @State private var speedStarted: [(platform: String, name: String)] = []
+    @State private var history: [JournalEntry] = []
 
     var body: some View {
         let days = CostsSheet.daysInMonth(CostsSheet.today())
@@ -194,6 +195,9 @@ struct CostForecastCard: View {
                     }
                     .font(.callout)
                     .accessibilityElement(children: .combine)
+                    if let why = CostInsights.cause(l.name, costs: costs, journal: history, money: money) {
+                        Text(why).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 ForEach(Array(renders), id: \.name) { r in
                     HStack {
@@ -225,6 +229,7 @@ struct CostForecastCard: View {
             }
             .task {
                 let list = await Task.detached { Journal.load(limit: 500) }.value
+                history = list
                 bundled = CostExtras.bundled(list)
                 let speed = await Task.detached { SpeedStats.entries(from: Date().addingTimeInterval(-7 * 86_400)) }.value
                 speedStarted = CostExtras.speedStarted(speed)
