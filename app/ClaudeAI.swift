@@ -340,15 +340,23 @@ struct MarkdownText: View {
         return out
     }
 
+    /// A heading is one to six # and then a space; "#42 adds a migration" is not one.
+    static func isHeading(_ line: String) -> Bool {
+        let marks = line.prefix { $0 == "#" }.count
+        return (1...6).contains(marks) && line.dropFirst(marks).first == " "
+    }
+
+    /// One line as shown: a heading without its marks, a list line with a bullet. Pure.
+    static func plainLine(_ l: String) -> String {
+        var t = l
+        if isHeading(t) { t = String(t.drop { $0 == "#" }.drop { $0 == " " }) }
+        if t.hasPrefix("- ") || t.hasPrefix("* ") { t = "• " + t.dropFirst(2) }
+        return t == l ? l : t.trimmingCharacters(in: .whitespaces)
+    }
+
     private func inline(_ s: String) -> AttributedString {
         // Headings and bullets read as plain lines; the rest is Markdown inside a line.
-        let lines = s.components(separatedBy: "\n").map { l -> String in
-            var t = l
-            while t.hasPrefix("#") { t.removeFirst() }
-            if t.hasPrefix("- ") || t.hasPrefix("* ") { t = "• " + t.dropFirst(2) }
-            return t == l ? l : t.trimmingCharacters(in: .whitespaces)
-        }.joined(separator: "\n")
-        return ClaudeAI.rendered(lines)
+        ClaudeAI.rendered(s.components(separatedBy: "\n").map(Self.plainLine).joined(separator: "\n"))
     }
 
     var body: some View {
@@ -361,7 +369,7 @@ struct MarkdownText: View {
                         .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.1)))
                 } else {
                     Text(inline(b.text)).textSelection(.enabled)
-                        .accessibilityAddTraits(b.text.hasPrefix("#") ? .isHeader : [])
+                        .accessibilityAddTraits(Self.isHeading(b.text) ? .isHeader : [])
                 }
             }
         }
