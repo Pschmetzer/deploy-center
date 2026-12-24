@@ -562,7 +562,7 @@ struct ProjectDetail: View {
         scrubItems.items = Demo.on ? allItems : []
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                Logo(domain: Demo.on ? nil : item.domain, name: Demo.mask(item.name))
+                Logo(domain: Demo.on ? nil : item.domain, name: Demo.mask(item.name), repo: Demo.on ? nil : item.repo)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Demo.mask(item.name)).font(.title3.weight(.semibold))
                     Text(demoMode ? item.platform.rawValue : item.detail).font(.caption).foregroundStyle(.secondary)

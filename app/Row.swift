@@ -119,7 +119,7 @@ struct Row: View {
             if let symbol {
                 Text(symbol).font(.system(size: 24)).frame(width: 34, height: 34).accessibilityHidden(true)
             } else {
-                Logo(domain: Demo.on ? nil : item.domain, name: Demo.mask(item.name))
+                Logo(domain: Demo.on ? nil : item.domain, name: Demo.mask(item.name), repo: Demo.on ? nil : item.repo)
             }
 
             // "3 minutes ago" is kept fresh by one timer around the whole list, not one per row.

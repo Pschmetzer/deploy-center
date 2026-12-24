@@ -1470,7 +1470,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Kompakte Ansicht mit einer Zeile pro Projekt.
 - Projekt-Detailseite: Domains, Repo, Branch, letzte 10 Deploys, Umgebung.
 - Einführung beim ersten Start mit einer Spar-Rechnung („Du pushst X-mal am Tag …").
-- Logos als Fallback über den GitHub-Avatar der Organisation.
+- [x] Logos als Fallback über den GitHub-Avatar der Organisation.
 - Hell/Dunkel sauber testen. Die Farben der Abzeichen sind nur auf dunkel geprüft.
 - Weitere Sprachen (Spanisch, Französisch), wenn die Texte in einer Tabelle liegen.
 - Plattform-übergreifende Projekt-ID in der Mac-App, erst nötig wenn ein dritter Anbieter dazukommt (app/)

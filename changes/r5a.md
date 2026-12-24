@@ -1,0 +1,1 @@
+- A project whose site has no icon now shows the picture of its GitHub owner.
