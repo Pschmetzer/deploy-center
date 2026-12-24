@@ -42,7 +42,7 @@ S
 chmod +x "$tmp/blind"
 blind() { DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; SELF="$1"; shift; json="$1"; shift; x_repo_check_main "$@"' _ "$tmp/blind" "$@"; }
 o="$(blind 0)"; rc=$?
-expect "unread repos: exit 3" "$rc" "3"
+expect "unread repos are named, not an exit code" "$rc" "0"
 has "unread repos: named and marked" "$o" "Security alerts   ! not readable: acme/api; the rest: none open"
 has "scanning off: named" "$o" "Scanning          ! off or not readable: acme/api; the rest:"
 has "an info line is marked too" "$o" "Hygiene           ! not readable: acme/api"

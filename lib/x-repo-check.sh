@@ -10,7 +10,7 @@
 # named in its line. --markdown: the same as a
 # Markdown list to paste. --json: {vulns, scan, branches, actions, runtimes, hygiene, botPrs, problems, failed}, each
 # the check's own JSON (null when it could not run). Exit 1 when one found a problem, else 3 when a check could not run
-# or a repo could not be read (--exit-zero: 0 all the same).
+# (--exit-zero: 0 all the same).
 # Reads only. Sourced by deploys; uses SELF, die_usage, json.
 # x-command: repo-check | the security-alert, secret and code scanning, branch-protection, Actions, runtime, hygiene and bot pull request checks of the repos in one run | deploys repo-check [--markdown] [--exit-zero] [--json]
 
@@ -97,5 +97,6 @@ x_repo_check_main() {
   if [ "${json:-0}" = 1 ]; then echo "$out"; elif [ "$md" = 1 ]; then repo_check_markdown "$out"; else repo_check_print "$out"; fi
   [ "$zero" = 1 ] && return 0
   [ "$(jq .problems <<<"$out")" = 0 ] || return 1
-  [ "$(jq .incomplete <<<"$out")" != true ] || return 3
+  # only a check that did not run: "alerts off" reads as unreadable for good on many repos, and is named in its line
+  [ "$(jq '.failed | length' <<<"$out")" = 0 ] || return 3
 }
