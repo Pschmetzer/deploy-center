@@ -11,13 +11,13 @@
 
 # failcost_from <now> <days> <project> <rates JSON {"vercel": usd/min}> <top>: stdin is the journal. Pure.
 failcost_from() {
-  jq -cRs --argjson now "$1" --argjson days "$2" --arg p "$3" --argjson rate "$4" --argjson top "$5" '
+  jq -cRs --argjson now "$1" --argjson days "$2" --arg p "$3" --argjson rate "$4" --argjson top "$5" "$PRMERGE_JQ"'
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def r2: . * 100 | round / 100;
     def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
     def ended: (.platform | IN("cli", "claude", "disk") | not) and (.result == "live" or .result == "forced" or .result == "failed" or .result == "cancelled");
     ($now - $days * 86400) as $since
-    | [split("\n")[] | fromjson? | select(type == "object") | . + {t: ts}
+    | [split("\n")[] | fromjson? | select(type == "object") | select(prmerge_failed | not) | . + {t: ts}
         | select(.t != null and .t >= $since and .t <= $now and ended)
         | select($p == "" or ((.name // "") | tostring) == $p)
         | {platform: ((.platform // "") | clean | ascii_downcase), name: ((.name // "") | clean), failed: (.result == "failed"),
