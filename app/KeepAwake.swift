@@ -460,6 +460,8 @@ struct KeepAwakePill: View {
         VStack(alignment: .leading, spacing: 10) {
             KeepAwakeToggles()
             Menu(L("Start a session", "Sitzung starten")) { KeepAwakeMenuItems() }.fixedSize()
+            Divider()
+            AwakeHoldersView()
         }
         .padding(14).frame(width: 380)
     }

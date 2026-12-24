@@ -504,7 +504,10 @@ struct ContentView: View {
                 HStack(spacing: 10) {
                     Label(Demo.scrub(t.text, items: allItems), systemImage: t.ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
                     if let label = t.undoLabel, let undo = t.undo {
-                        Button(label) { undo(); store.toast = nil }.buttonStyle(.link)
+                        // ⌘Z too, but not while a text field has the keyboard: there it undoes typing.
+                        let typing = searchFocused || SelectAllTarget.isText(NSApp.keyWindow?.firstResponder)
+                        Button(typing ? label : label + " (⌘Z)") { undo(); store.toast = nil }.buttonStyle(.link)
+                            .keyboardShortcut(typing ? nil : KeyboardShortcut("z"))
                     } else if !t.ok {
                         // A failure says where to look next, not only that it failed.
                         Button(L("Details", "Details")) {
@@ -549,7 +552,7 @@ struct ContentView: View {
         .onChange(of: store.toast) { _, t in
             guard let t else { return }
             // Said out loud once, instead of a region that "updates frequently".
-            AccessibilityNotification.Announcement(Demo.scrub(t.text, items: allItems)).post()
+            AccessibilityNotification.Announcement(Demo.scrub(t.text, items: allItems) + (t.undo == nil ? "" : ". " + (t.undoLabel ?? "") + ": " + L("Command Z", "Befehl Z"))).post()
             // Only a newer failure replaces it. A countdown never stays: its "Cancel" would do nothing afterwards.
             if !t.ok, t.until == nil { stickyError = t }
             // A failure that stays until it is closed is a stale one after a while: it lets go after two minutes
