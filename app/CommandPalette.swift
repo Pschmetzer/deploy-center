@@ -739,7 +739,7 @@ struct CommandPaletteHost: ViewModifier {
                 guard !store.observer else { refuse(nil); return }
                 // The window ticks everything with changes and asks "Put this live now?".
                 if store.waiting.projects > 0 { store.pendingDeployAll = true }
-                else { store.show(Store.Toast(text: L("Everything merged is live", "Alles Gemergte ist live"), ok: true)) }
+                else { store.show(Store.Toast(text: store.liveCaveat ?? L("Everything merged is live", "Alles Gemergte ist live"), ok: store.liveCaveat == nil)) }
             case .reload: Task { await store.autoRefresh() }
             case .repeatRun: store.repeatLastRun()
             case .saveSelectionSet: setName = ""; savingSet = true

@@ -97,6 +97,18 @@ import AppKit
 
     // The summary line ("saved" has its own place in the Savings line).
     var wait = Store.Waiting(); wait.projects = 3; wait.prs = 12
+    let netlify = ProviderInfo(id: "netlify", label: "Netlify", enabled: true)
+    let fly = ProviderInfo(id: "fly", label: "Fly.io", enabled: true)
+    let off = ProviderInfo(id: "railway", label: "Railway", enabled: false)
+    expect("live: Vercel and Render alone may say it", MainTexts.liveCaveat(providers: ProviderInfo.builtIn + [off]) == nil, true)
+    let caveat = MainTexts.liveCaveat(providers: ProviderInfo.builtIn + [netlify, off]) ?? ""
+    expect("live: a host the app cannot list is named", caveat,
+           L("Vercel and Render are live; Netlify is not shown here", "Vercel und Render sind live; Netlify wird hier nicht gezeigt"))
+    expect("live: only such hosts, nothing claimed", MainTexts.liveCaveat(providers: [netlify, fly]) ?? "",
+           L("Netlify and Fly.io are not shown here", "Netlify und Fly.io werden hier nicht gezeigt"))
+    expect("live: the summary says the caveat", waitingSummary(Store.Waiting(), caveat: caveat), caveat)
+    expect("live: Shortcuts says it too", IntentText.waiting([], caveat: caveat), caveat + ".")
+    expect("live: and the spoken summary", Speech.summary(waiting: 0, failed: 0, running: 0, caveat: caveat), caveat + ".")
     expect("summary with the total", waitingSummary(wait, total: 56), L("3 of 56 projects waiting · 12 merged PRs not live", "3 von 56 Projekten warten · 12 gemergte PRs nicht live"))
     expect("summary with a single project", waitingSummary(Store.Waiting(projects: 1, commits: 2, prs: 0, openPRs: 0), total: 1), L("1 of 1 project waiting", "1 von 1 Projekt wartet"))
     expect("summary with PRs", waitingSummary(wait), L("3 projects waiting · 12 merged PRs not live", "3 Projekte warten · 12 gemergte PRs nicht live"))

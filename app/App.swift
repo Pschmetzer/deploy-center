@@ -969,7 +969,7 @@ struct DeployCenterApp: App {
                 .accessibilityLabel("Deploy Center")
                 .accessibilityValue(active ? L("deploying", "deployt gerade")
                     : failed ? L("a deploy failed", "ein Deploy ist fehlgeschlagen")
-                    : MenuBarSummary.text(waiting: n, failed: MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).count) ?? L("everything is live", "alles ist live"))
+                    : MenuBarSummary.text(waiting: n, failed: MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).count) ?? store.liveCaveat ?? L("everything is live", "alles ist live"))
             MenuCounterText(choice: MenuBarSummary.Counter(rawValue: menuCounter) ?? .waiting, waiting: n,
                             failed: MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).count,
                             critical: MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).filter { store.isCritical($0) }.count,
@@ -1056,7 +1056,7 @@ struct MenuBarContent: View {
         if changed.count == 0 {
             // Only said when it is known: every connected list was read and none failed.
             if !connected.isEmpty && failed.isEmpty && unread.isEmpty {
-                Label(L("Everything merged is live", "Alles Gemergte ist live"), systemImage: "checkmark.circle")
+                Label(store.liveCaveat ?? L("Everything merged is live", "Alles Gemergte ist live"), systemImage: store.liveCaveat == nil ? "checkmark.circle" : "questionmark.circle")
             }
             // Nothing waits any more, but builds still run (the last waiting project was started).
             if let line = MenuBarSummary.text(waiting: 0, failed: 0, building: MenuBarSummary.building(store.allItems, hidden: { store.menuHidden($0) })) {

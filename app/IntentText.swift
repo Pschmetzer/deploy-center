@@ -17,8 +17,8 @@ import Foundation
 
     /// "3 projects wait to go live: shop (2 commits waiting), docs, api." or "Everything merged is live."
     /// `rows` are the waiting rows already (Store.isWaiting), in the order to name them.
-    static func waiting(_ rows: [Item]) -> String {
-        guard !rows.isEmpty else { return L("Everything merged is live.", "Alles Gemergte ist live.") }
+    static func waiting(_ rows: [Item], caveat: String? = nil) -> String {
+        guard !rows.isEmpty else { return caveat.map { $0 + "." } ?? L("Everything merged is live.", "Alles Gemergte ist live.") }
         let names = rows.prefix(maxNames).map { Demo.mask($0.name) + " (" + Row.waitingText($0) + ")" }
         let more = rows.count > maxNames ? L(" and \(rows.count - maxNames) more", " und \(rows.count - maxNames) weitere") : ""
         let head = rows.count == 1 ? L("1 project waits to go live: ", "1 Projekt wartet darauf, live zu gehen: ")
