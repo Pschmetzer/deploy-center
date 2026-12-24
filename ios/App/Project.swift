@@ -163,10 +163,13 @@ struct PhoneProject: Identifiable, Equatable, Codable {
             }
         }
     }
-    var group: Group { building || failed ? .attention : (changed || neverDeployed ? .waiting : .live) }
+    var group: Group { building || failed ? .attention : (waits ? .waiting : .live) }
+    /// Waits to go live: something newer than what is live, or a first deploy. A failed attempt does not take that
+    /// away (the Mac and `deploys changed` count such a project too); the list still shows it under "Needs attention".
+    var waits: Bool { changed || neverDeployed }
 
     var snapshotStatus: DeploySnapshot.Project.Status? {
-        building ? .building : failed ? .failed : changed || neverDeployed ? .waiting : nil
+        building ? .building : failed ? .failed : waits ? .waiting : nil
     }
 }
 
@@ -247,16 +250,19 @@ extension PhoneProject {
 }
 
 extension Array where Element == PhoneProject {
-    /// The projects the app counts as "waiting" (not building, not failed): one rule for the app, the widgets and Siri.
-    var waitingOnly: [PhoneProject] { filter { $0.group == .waiting } }
+    /// The projects the app counts as "waiting": one rule for the app, the widgets and Siri.
+    var waitingOnly: [PhoneProject] { filter(\.waits) }
     /// PRs that wait. Projects of one repo share commits and PRs: each repo counts once.
-    var waitingPRCount: Int {
+    var waitingPRCount: Int { perRepo { $0.pendingPRs ?? 0 } }
+    /// Commits that wait, counted like the PRs.
+    var waitingCommitCount: Int { perRepo { $0.pendingCommits ?? 0 } }
+    private func perRepo(_ value: (PhoneProject) -> Int) -> Int {
         // One repo, one live commit: the same PRs wait for both projects. A project at another live commit
         // of the same repo has its own count (the PRs since that commit differ), so the key holds the commit too.
         var perRepo: [String: Int] = [:]
         for p in waitingOnly {
             let k = p.repo.map { $0 + "@" + (p.liveSha ?? "") } ?? p.key
-            perRepo[k] = Swift.max(perRepo[k] ?? 0, p.pendingPRs ?? 0)
+            perRepo[k] = Swift.max(perRepo[k] ?? 0, value(p))
         }
         return perRepo.values.reduce(0, +)
     }

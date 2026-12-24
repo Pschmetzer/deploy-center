@@ -96,8 +96,13 @@ x_now_main() {
   ! declare -F disk_history_json >/dev/null || days="$(disk_history_json 2>/dev/null | jq -r '.daysUntilFull // empty' 2>/dev/null)" || days=""
   local out
   out="$(jq -nc --argjson l "$list" --argjson f "$fail" --argjson s "$speed" --argjson free "${free:-0}" --arg days "$days" --argjson ok "$([ "$rc" = 0 ] && echo true || echo false)" '
+    # Projects of one repo and branch share their waiting commits: counted once, as the app does.
+    def repokey: ascii_downcase | sub("^(https://)?(http://)?(git@github\\.com:)?(github\\.com/)?"; "") | sub("/+$"; "") | sub("\\.git$"; "");
+    def commits: [to_entries[] | .key as $n | .value | {c: (.pendingCommits // 0),
+        k: (if .repo then (.repo | repokey) + "#" + ((.ref // "") | sub("^refs/heads/"; "") | if . == "" then "main" else . end) else "row \($n)" end)}]
+      | group_by(.k) | map(map(.c) | max) | add // 0;
     {complete:$ok,
-     waiting:{projects:($l | length), commits:($l | map(.pendingCommits // 0) | add // 0), names:($l | sort_by(.oldestPendingAt // 9999999999999) | map(.name))},
+     waiting:{projects:($l | length), commits:($l | commits), names:($l | sort_by(.oldestPendingAt // 9999999999999) | map(.name))},
      failing:{projects:($f.failing // 0), names:[($f.projects // [])[] | .name]},
      speed:$s, disk:{freeKB:$free, daysUntilFull:($days | tonumber? // null)}}')"
   if [ "${json:-0}" = 1 ]; then echo "$out"; return 0; fi

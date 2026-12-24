@@ -142,7 +142,7 @@ struct ProjectList: View {
         }
         // The window's name in the app switcher and Stage Manager says what waits (ui 135).
         .onChange(of: ListHeadline.line(store.projects), initial: true) { _, _ in
-            let title = ListPick.windowTitle(waiting: store.projects.filter { $0.group == .waiting }.count, failed: store.projects.filter(\.failed).count)
+            let title = ListPick.windowTitle(waiting: store.waiting.count, failed: store.projects.filter(\.failed).count)
             for case let scene as UIWindowScene in UIApplication.shared.connectedScenes { scene.title = title }
         }
         // VoiceOver hears when the first read is done (ui 146).
@@ -224,7 +224,7 @@ struct ProjectList: View {
         }
         // VoiceOver's rotor: from one failed project to the next.
         .accessibilityRotor(L("Failed projects", "Fehlgeschlagene Projekte"), entries: sort.sorted(shown.filter(\.failed)), entryLabel: \.shownName)
-        .accessibilityRotor(L("Waiting projects", "Wartende Projekte"), entries: sort.sorted(shown.filter { $0.group == .waiting && hidden[$0.key] == nil }),
+        .accessibilityRotor(L("Waiting projects", "Wartende Projekte"), entries: sort.sorted(shown.filter { $0.waits && hidden[$0.key] == nil }),
                             entryLabel: \.shownName)
         .accessibilityRotor(L("Pinned projects", "Angeheftete Projekte"), entries: Pins.inOrder(shown), entryLabel: \.shownName)
         .refreshable {
@@ -837,7 +837,7 @@ struct ProjectList: View {
         if !inGroup(p) { return false }
         switch scope {
         case .all: break
-        case .waiting: if p.group != .waiting { return false }
+        case .waiting: if !p.waits { return false }
         case .building: if !p.building && store.running[p.key] == nil { return false }
         case .failed: if !p.failed { return false }
         case .vercel: if p.provider != .vercel { return false }

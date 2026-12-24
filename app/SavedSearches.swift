@@ -171,6 +171,9 @@ struct SearchQuery {
 @MainActor enum SearchJournal {
     private static var cached: (at: Date, entries: [JournalEntry])?
     private static var observer: NSObjectProtocol?
+    /// How far back the `pr:` search, the window's figures and "today" look. Every pull request event is a line too,
+    /// so a few hundred would not reach back to the morning.
+    nonisolated static let limit = 3000
     static func recent() -> [JournalEntry] {
         if observer == nil {
             observer = NotificationCenter.default.addObserver(forName: Journal.didAppend, object: nil, queue: .main) { _ in
@@ -178,7 +181,7 @@ struct SearchQuery {
             }
         }
         if let c = cached, Date().timeIntervalSince(c.at) < 30 { return c.entries }
-        let e = Journal.load(limit: 3000)
+        let e = Journal.load(limit: limit)
         cached = (Date(), e)
         return e
     }

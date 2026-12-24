@@ -353,6 +353,10 @@ extension Item {
     /// "waiting" count (Store.isWaiting adds "not hidden"); `waitingProjectsText` gives its words.
     var waitsOnYou: Bool { hasNewCommits && notShipping && deployable }
 
+    /// A build is under way, started here or elsewhere (dashboard, terminal). What "Running" shows and counts;
+    /// cancelling stays with the deploys this app knows (`state.isActive`).
+    var isRunning: Bool { building || state.isActive }
+
     /// The row's state has put nothing live: never started, skipped, or only a preview was built.
     var notShipping: Bool {
         switch state {

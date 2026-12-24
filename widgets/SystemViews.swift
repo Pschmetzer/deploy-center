@@ -82,7 +82,7 @@ struct ListView: View {
                         }
                     }
                     // The list may hold fewer rows than there are: the rest is counted from the totals.
-                    let more = snap.waitingProjects + snap.building + snap.failed - min(rows, snap.projects.count)
+                    let more = snap.rowTotal - min(rows, snap.projects.count)
                     if more > 0 {
                         Text(w("+\(more) more", "+\(more) weitere")).font(.caption2).foregroundStyle(.secondary)
                     }

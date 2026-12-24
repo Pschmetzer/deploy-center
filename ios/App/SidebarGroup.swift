@@ -36,7 +36,7 @@ enum SidebarGroup: Hashable {
     func contains(_ p: PhoneProject, pinned: Bool, running: Bool) -> Bool {
         switch self {
         case .all: true
-        case .waiting: p.group == .waiting
+        case .waiting: p.waits
         case .building: p.building || running
         case .failed: p.failed
         case .pinned: pinned

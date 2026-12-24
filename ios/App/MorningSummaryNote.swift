@@ -14,7 +14,7 @@ enum MorningSummaryNote {
         let muted = Set(d.stringArray(forKey: NoteChoice.mutedKey) ?? []), snoozed = Snooze.active()
         let mine = projects.filter { !muted.contains($0.key) }
         let asOf = (PhoneStore.shared.loadedAt ?? Date()).formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))
-        guard let text = MorningSummary.text(waiting: mine.filter { $0.group == .waiting && snoozed[$0.key] == nil }.count,
+        guard let text = MorningSummary.text(waiting: mine.filter { $0.waits && snoozed[$0.key] == nil }.count,
                                              failed: mine.filter(\.failed).count, asOf: asOf),
               let at = MorningSummary.next(after: Date(), minute: d.object(forKey: MorningSummary.timeKey) as? Int ?? MorningSummary.defaultTime)
         else { return }
@@ -47,7 +47,7 @@ enum EveningSummaryNote {
         let mine = projects.filter { !muted.contains($0.key) }
         let asOf = (PhoneStore.shared.loadedAt ?? Date()).formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))
         guard let text = EveningSummary.text(live: EveningSummary.liveToday(mine.map(\.liveAt)),
-                                             waiting: mine.filter { $0.group == .waiting && snoozed[$0.key] == nil }.count,
+                                             waiting: mine.filter { $0.waits && snoozed[$0.key] == nil }.count,
                                              failed: mine.filter(\.failed).count, asOf: asOf),
               let at = MorningSummary.next(after: Date(), minute: d.object(forKey: EveningSummary.timeKey) as? Int ?? EveningSummary.defaultTime)
         else { return }
