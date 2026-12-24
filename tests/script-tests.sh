@@ -319,6 +319,7 @@ expect "everything readable: both changed" "$(run "$O" "$E" changed --json; jq -
 expect "changed --platform render --json keeps the filter" "$(run "$O" "$E" changed --platform render --json; jq -c 'map(.name)' "$O")" $'0\n["api"]'
 expect "changed --json --platform vercel too" "$(run "$O" "$E" changed --json --platform vercel; jq -c 'map(.name)' "$O")" $'0\n["web"]'
 expect "changed --min-age 10y leaves out what has not waited that long" "$(run "$O" "$E" changed --json --min-age 3650d; jq -c 'length' "$O")" $'0\n0'
+expect "changed --since keeps only what got a commit in that time" "$(run "$O" "$E" changed --json --since 1m; jq -c 'length' "$O")" $'0\n0'
 expect "changed --sort name keeps every project" "$(run "$O" "$E" changed --json --sort name; jq -c 'map(.name)' "$O")" $'0\n["api","web"]'
 expect "changed --sort bogus is refused" "$(run "$O" "$E" changed --sort bogus; head -c 30 "$E")" $'2\nError: --sort takes age, commi'
 
@@ -1918,7 +1919,7 @@ expect "CLI-033: an unknown command is named" "$(run "$O" "$E" deplyo; grep -ci 
 expect "CLI-034: vercel map without arguments is a usage line" "$(run "$O" "$E" vercel map; grep -c 'Usage: deploys vercel map' "$E"; grep -c 'unbound' "$E")" $'2\n1\n0'
 fresh
 expect "CLI-048: changed --platform with a typo is refused, nothing read" "$(run "$O" "$E" changed --platform verzel; grep -c 'takes one of' "$E"; wc -l < "$e2e/calls.log" | tr -d ' ')" $'2\n1\n0'
-expect "CLI-050: status --watch --json is refused" "$(run "$O" "$E" status --watch --json; grep -c 'watch draws a table' "$E")" $'1\n1'
+expect "CLI-050: status --watch --json is refused" "$(run "$O" "$E" status --watch --json; grep -c 'watch draws a table' "$E")" $'2\n1'
 
 # CLI-076: deploy-changed --when-green --strict says so when something was skipped.
 fresh

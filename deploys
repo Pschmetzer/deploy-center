@@ -14,7 +14,7 @@
 #   deploys doctor [--text [--strict]]        check tools and access (JSON; --text: one line each, with the fix, and the settings files as lint does; --strict: exit 1 on a FIX)
 #   deploys setup [--offline] [--json]        a first-run checklist: tools, a platform, auto-deploy off, the guard, a deploy by hand, a window, a daily deploy; the command for each next step (reads only)
 #   deploys star [<project>...] [--off] [--json]   favourites: first in changed, plan and deploy-changed (--starred: only them), pinned in the app
-#   deploys changed [--why] [--min-age 1d] [--sort age|commits|name] [--json]          what has commits on GitHub that are not live
+#   deploys changed [--why] [--min-age 1d] [--since 6h] [--sort age|commits|name] [--json]  what has commits on GitHub that are not live
 #   deploys deploy-changed [--yes]            deploy all of those (shows the list without --yes; --dry-run says so too)
 #     [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>]   narrow what it looks at
 #     [--by-rules]                            only what a "deploy" rule matches; "hold" rules always count
@@ -3901,7 +3901,7 @@ case "${1:-} ${2:-}" in
     while [ $# -gt 0 ]; do case "$1" in --watch) watch=1;; --no-github) nogh=1;; --interval) every="${2:-}"; case "$every" in *[!0-9]*) every="" ;; esac; case "$every" in *[1-9]*) ;; *) die_usage "--interval takes seconds, 1 or more";; esac; shift;; *) die "Unknown option $1. Usage: deploys status [--watch] [--interval <s>] [--no-github] [--json]";; esac; shift; done
     if [ "$watch" = 1 ]; then
       # A screen that refreshes is for a person; for a program, ask status --json in a loop.
-      [ "$json" = 0 ] || die "--watch draws a table for a person; for JSON, call deploys status --json again each time"
+      [ "$json" = 0 ] || die_usage "--watch draws a table for a person; for JSON, call deploys status --json again each time"
       round=0
       while :; do
         g="$nogh"; [ $((round % 10)) = 0 ] || g=1
@@ -4265,23 +4265,25 @@ case "${1:-} ${2:-}" in
 
   "changed "*)
     # Everything with commits on GitHub that are not live, and how many of them.
-    # changed [--json] [--platform <p>] [--min-age 1d] [--sort age|commits|name]. Checked before anything is read: a typo must not read as "nothing to deploy".
-    only=""; minage=0; csort=""; why=""; shift
+    # changed [--json] [--platform <p>] [--min-age 1d] [--since 6h] [--sort age|commits|name]. Checked before anything is read: a typo must not read as "nothing to deploy".
+    only=""; minage=0; csince=0; csort=""; why=""; shift
     while [ $# -gt 0 ]; do
       case "$1" in
         --platform) is_provider "${2:-}" || die_usage "--platform takes one of: ${PROVIDERS[*]}"; only="$2"; shift
           is_enabled "$only" || die "$(meta_str "$only" label) is off. Turn it on: deploys providers enable $only" ;;
         --min-age) minage="$(duration_s "${2:-}")" || die_usage "--min-age takes a time like 90m, 6h or 1d"; shift ;;
+        --since) csince="$(duration_s "${2:-}")" && [ "$csince" -gt 0 ] || die_usage "--since takes a time like 90m, 6h or 1d"; shift ;;
         --sort) csort="${2:-}"; case "$csort" in age|commits|name) ;; *) die_usage "--sort takes age, commits or name" ;; esac; shift ;;
         --why) why=1 ;;
         --starred) starred=1 ;;   # lib/x-star.sh
-        *) die "Unknown option $1. Usage: deploys changed [--why] [--platform <provider>] [--min-age 1d] [--sort age|commits|name] [--json]" ;;
+        *) die "Unknown option $1. Usage: deploys changed [--why] [--platform <provider>] [--min-age 1d] [--since 6h] [--sort age|commits|name] [--json]" ;;
       esac; shift
     done
     [ "$forced" = 0 ] || die "--force is for starting a deploy; changed only looks"
     rc=0; list="$(changed_json)" || rc=$?
     nonblank "$list" || list="[]"   # a read that printed nothing: jq on empty input prints nothing too, and every check below would misfire
     [ -z "$only" ] || list="$(echo "$list" | jq --arg p "$only" 'map(select(.platform == $p))')"; list="$(changed_filter "$minage" "$csort" <<<"$list")"   # lib/insights.sh
+    [ "$csince" = 0 ] || list="$(jq -c --argjson cut "$(($(date +%s) - csince))" 'map(select((.headAt // 0) >= $cut))' <<<"$list")"   # --since: the newest commit is not older
     [ -z "$why" ] || list="$(changed_why <<<"$list")"   # lib/x-now.sh
     ! declare -F memo_hint_list >/dev/null || memo_hint_list "$list"   # sticky notes of deploys memo, on stderr (lib/x-memo.sh)
     if [ "$json" = 1 ]; then echo "$list"; exit "$rc"; fi
@@ -4300,7 +4302,7 @@ case "${1:-} ${2:-}" in
     # Exit 0 green (or no checks), 1 red, 2 still pending or GitHub not reachable; with --json
     # always 0 (the verdict is in the answer, the app reads it) unless --exit-code is given.
     repo="$2"; ref=""; maxw=0; cexitcode=""; shift 2
-    case "$repo" in */*) ;; *) repo="$(all_json 2>/dev/null | jq -r --arg n "$repo" 'first(.[] | select(.name == $n or "\(.platform):\(.name)" == $n) | .repo // empty)' 2>/dev/null)" || true; [ -n "$repo" ] || die "Give the repo as owner/name, or a project with a known repo (deploys list)";; esac
+    case "$repo" in */*) ;; *) repo="$(all_json 2>/dev/null | jq -r --arg n "$repo" 'first(.[] | select(.name == $n or "\(.platform):\(.name)" == $n) | .repo // empty)' 2>/dev/null)" || true; [ -n "$repo" ] || die_usage "Give the repo as owner/name, or a project with a known repo (deploys list)";; esac
     while [ $# -gt 0 ]; do
       case "$1" in
         --exit-code) cexitcode=1 ;;
