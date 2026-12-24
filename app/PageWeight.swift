@@ -28,6 +28,12 @@ enum PageWeight {
         return "\(Int((b / 1024).rounded())) KB"
     }
 
+    /// True while a run is going: a second one would only repeat the wait. Main actor only.
+    @MainActor private static var running = false
+
+    /// Only a run that measured a page counts as done. Pure.
+    static func measured(_ r: Report?) -> Bool { r?.sites.contains { $0.total > 0 } ?? false }
+
     /// The toast after measuring: the biggest growth since the last run, else the heaviest page. Pure.
     static func line(_ r: Report?) -> String {
         guard let r, let heaviest = r.sites.first(where: { $0.total > 0 }) else {
@@ -45,7 +51,13 @@ enum PageWeight {
 
     /// Runs `deploys page-weight --json` (which keeps the run) and says the result.
     @MainActor static func measure(_ store: Store) async {
+        guard !running else {
+            store.show(Store.Toast(text: L("Pages are already being measured …", "Die Seiten werden schon gemessen …"), ok: true)); return
+        }
+        running = true
+        defer { running = false }
+        store.show(Store.Toast(text: L("Measuring pages …", "Seiten werden gemessen …"), ok: true))
         let r = parse(try? await Tool.run(["page-weight", "--json"], timeout: 300))
-        store.show(Store.Toast(text: line(r), ok: r != nil))
+        store.show(Store.Toast(text: line(r), ok: measured(r)))
     }
 }
