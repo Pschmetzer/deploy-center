@@ -8,7 +8,7 @@
 # name: the API takes either, and every command people type uses the name.
 
 vercel_meta() {
-  printf '%s\n' '{"id":"vercel","label":"Vercel","noun":"project","defaultOn":true,"keyEnv":["VERCEL_TOKEN"],"keychain":null,"auth":"token (VERCEL_TOKEN or keychain), else vercel CLI login","onDryRun":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":true}}'
+  printf '%s\n' '{"id":"vercel","label":"Vercel","noun":"project","defaultOn":true,"keyEnv":["VERCEL_TOKEN"],"keychain":null,"auth":"token (VERCEL_TOKEN or keychain), else vercel CLI login","onDryRun":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":true},"runtimeLogs":true}'
 }
 
 # Set up here: the CLI is installed, or projects are remembered. Under launchd's PATH the vercel

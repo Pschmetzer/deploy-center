@@ -66,11 +66,13 @@ vercel_expires() {
     | jq -r --arg d "$2" '(.deployments // [])[] | select(.uid == $d and (.expiration | type) == "number") | .expiration / 1000 | floor'
 }
 
-# vercel_logs <project> <lines> [deployId]: the end of a build log (newest production by default).
+# vercel_logs <project> <lines> [deployId | --runtime]: the end of a build log (newest production by default), or with
+# --runtime what the running production site logged in the last hour.
 vercel_logs() {
   local p="$1" n="${2:-80}" d="${3:-}"
   # jq's .[-0:] is the whole array: 0 lines must not print the whole log.
   case "$n" in ''|*[!0-9]*|0) die "lines must be a number, 1 or more";; esac
+  [ "$d" != --runtime ] || { vercel_runtime_logs "$p" "$n"; return; }
   [ -n "$d" ] || d="$(vercel_call "/v6/deployments?app=$(vuri "$p")&limit=1&target=production" \
     | jq -r 'if (.deployments | type) == "array" then .deployments[0].uid // empty else error("no list") end')" \
     || die "Vercel: could not read the deployments of $p"
@@ -83,4 +85,25 @@ vercel_logs() {
 # vercel_blocked_note: a deployment as JSON on stdin; for a BLOCKED one, Vercel's reason on stderr (`watch` shows it).
 vercel_blocked_note() {
   jq -r 'select((.readyState // .status) == "BLOCKED") | "Vercel blocked this deploy: \(.readyStateReason // .errorMessage // "no reason given"). Check that the commit email belongs to someone with access to the Vercel team."' >&2
+}
+
+# vercel_runtime_logs <project> <lines>: `vercel logs` answers newest first as JSON lines that end with a summary (an
+# answer without one is not a log, never "no errors"). Printed oldest first: time level method path message.
+vercel_runtime_logs() {
+  local p="$1" n="$2" team out err args rc=0
+  valid_project "$p" || die "Vercel: \"$p\" is not a project name"
+  # 10000 is the most the CLI gives.
+  args=(logs --project "$p" --environment production --since 1h --limit "$((n < 10000 ? n : 10000))" --json)
+  team="$(vercel_team)" || return 1; [ -z "$team" ] || args+=(--scope "$team")
+  err="$(mktemp)"
+  out="$(vercel_run "${args[@]}" 2>"$err")" || rc=$?
+  if [ "$rc" != 0 ] || ! jq -Rse '[split("\n")[] | fromjson? | objects | select(.type == "summary")] | length > 0' <<< "$out" >/dev/null; then
+    out="$(vercel_reason "$rc" "$err")"; rm -f "$err"
+    die "Vercel: could not read the runtime log of $p: $out"
+  fi
+  rm -f "$err"
+  jq -Rrs --argjson n "$n" '[split("\n")[] | fromjson? | objects | select(.type == "log") | .data // .] | reverse
+    | [.[] | [(.timestamp | if type == "number" then (. / 1000 | floor | todate) else . end), .level, .requestMethod, .requestPath, .message]
+        | map(select(. != null and . != "") | tostring) | join(" ") | split("\n")[] | select(test("\\S"))]
+    | .[-$n:][]' <<< "$out"
 }

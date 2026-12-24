@@ -30,6 +30,8 @@ if [ -n "${VFAIL:-}" ] && [ "${1:-}" = api ] && case "${2:-}" in *"$VFAIL"*) tru
     echo "${VFAIL_MSG:-Error: fetch failed}" >&2; exit 1
   fi
 fi
+# `vercel logs`: the file VLOG holds (the stand-in behind knows `vercel api` only).
+if [ "${1:-}" = logs ]; then echo "vercel $*" >> "${CALLS:-/dev/null}"; cat "${VLOG:?}"; exit 0; fi
 exec "$(dirname "$0")/vercel-fake" "$@"
 SH
 printf '#!/bin/bash\nexit 44\n' > "$tmp/bin/security"
@@ -113,6 +115,25 @@ expect "BLOCKED: the app gets the reason as its error" "$(lib 'vercel_cli_status
 fresh; PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" NO_COLOR=1 /bin/bash ./deploys watch alpha dpl_alpha2 </dev/null >/dev/null 2>"$tmp/err"; rc=$?
 expect "BLOCKED: watch ends as failed and shows the reason" "$rc:$(grep -c 'the commit author has no access' "$tmp/err")" "1:1"
 cp "$tmp/status.bak" "$blocked"
+
+# --- runtime logs: `vercel logs`, newest first as JSON lines, printed oldest first and masked ---
+export VLOG="$tmp/runtime.jsonl"
+cat > "$VLOG" <<'J'
+{"type":"log","data":{"timestamp":1767312060000,"level":"error","requestMethod":"GET","requestPath":"/api/pay","message":"Unhandled: token=abcd1234efgh5678\n    at pay (api/pay.js:3)"}}
+{"type":"log","data":{"timestamp":"2026-01-02T00:00:00Z","level":"info","requestMethod":"GET","requestPath":"/","message":"ok"}}
+{"type":"summary","recordsReturned":2}
+J
+fresh
+expect "runtime log: oldest first, one line per message line" "$(lib 'vercel_logs alpha 10 --runtime' | sed 's/ Unhandled.*//')" \
+  "$(printf '2026-01-02T00:00:00Z info GET / ok\n2026-01-02T00:01:00Z error GET /api/pay\n    at pay (api/pay.js:3)')"
+expect "runtime log: production of the team, the last hour, limited" \
+  "$(calls 'logs --project alpha --environment production --since 1h --limit 10 --json --scope team_fixture')" "1"
+expect "runtime log: the last n lines" "$(lib 'vercel_logs alpha 1 --runtime')" "    at pay (api/pay.js:3)"
+fresh; out="$(PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" NO_COLOR=1 /bin/bash ./deploys logs alpha --runtime </dev/null 2>"$tmp/err")"; rc=$?
+expect "deploys logs --runtime: read, secrets masked" "$rc:$(echo "$out" | grep -c 'error GET /api/pay'):$(echo "$out" | grep -c abcd1234efgh5678)" "0:1:0"
+printf 'Error: not a log\n' > "$VLOG"
+lib 'vercel_logs alpha 10 --runtime' >/dev/null; rc=$?
+expect "runtime log: an answer without a summary is an error" "$rc:$(grep -c 'could not read the runtime log of alpha' "$tmp/err")" "1:1"
 
 # --- a finished build that does not serve (readySubstate STAGED) and promote ---
 fx="$tmp/fx/vercel"; list=GET_v6_deployments_limit_100_target_production.json

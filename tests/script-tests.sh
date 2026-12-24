@@ -2200,7 +2200,8 @@ fresh
 expect "FEA-110: vercel autodeploy-on --dry-run is a plan, nothing posted" \
   "$(run "$O" "$E" vercel autodeploy-on web --dry-run; grep -c 'Dry run: nothing changed' "$O"; grep -c 'no dry run' "$E"; grep -c 'POST' "$e2e/calls.log")" $'0\n1\n0\n0'
 fresh
-expect "logs --runtime: refused where the provider has no runtime log" "$(run "$O" "$E" logs web --runtime; grep -c 'no runtime log' "$E")" $'1\n1'
+expect "logs --runtime: Vercel asks vercel logs; an answer that is no log is an error" \
+  "$(run "$O" "$E" logs web --runtime; grep -c 'could not read the runtime log' "$E"; grep -c 'vercel logs --project web' "$e2e/calls.log")" $'1\n1\n1'
 # ===== end CLI track =====
 # --- bump.sh: VERSION, changelog, site, and the MCP server and plugin that ship in the app ---
 bp="$tmp/bump"; mkdir -p "$bp/scripts" "$bp/site" "$bp/integrations/mcp" "$bp/integrations/claude-code/.claude-plugin"
