@@ -707,14 +707,14 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - LogSearch.swift: Kein „Mehr“-Hinweis, wenn 20 Treffer je Projekt erreicht sind; die Treffer sind weder klickbar (Projekt öffnen) noch kopierbar als Block.
 - LogSearch.swift: Eine Fehlergruppe hat keine Aktion: „Claude fragen“, „Bei allen betroffenen Projekten Fix starten“, „Als Prompt kopieren“.
 - HealthCard.swift: Der Satz „Ablauf der Schlüssel … meldet das Skript noch nicht“ ist veraltet, seit `TokenAge` Hinweise nach 90 Tagen gibt; Text und Wirklichkeit passen …
-- ClaudeConnect.swift: Der Einstieg nennt „lesend“, listet aber nicht, welche Werkzeuge Claude danach hat.
-- PhoneLinkMac.swift: Das Vercel-Token fürs iPhone wird nicht geprüft („Token testen“ gegen `/v2/user`), und es gibt keine Anzeige, wann es erzeugt wurde; ein falsch …
-- Tips.swift: Zehn feste Tipps, kein Bezug zum Zustand.
-- ErrorHelp.swift: Nur 11 Themen. Häufige Meldungen fehlen: HTTP 401/403, „No Output Directory“, „Module not found“, „out of memory“, „ENOSPC“, „rate limit exceeded“ …
-- Speech.swift: Keine Wahl der Stimme (Premium-/Erweiterte Stimmen), keine Geschwindigkeit, kein Stopp-Kürzel (Esc).
+- [x] ClaudeConnect.swift: Der Einstieg nennt „lesend“, listet aber nicht, welche Werkzeuge Claude danach hat.
+- [x] PhoneLinkMac.swift: Das Vercel-Token fürs iPhone wird nicht geprüft („Token testen“ gegen `/v2/user`), und es gibt keine Anzeige, wann es erzeugt wurde; ein falsch …
+- [x] (gab es schon: `Tips.entry(failed:backlog:speedOn:)` und die Tipps der ersten Woche) Tips.swift: Zehn feste Tipps, kein Bezug zum Zustand.
+- [x] ErrorHelp.swift: Nur 11 Themen. Häufige Meldungen fehlen: HTTP 401/403, „No Output Directory“, „Module not found“, „out of memory“, „ENOSPC“, „rate limit exceeded“ …
+- [x] Speech.swift: Keine Wahl der Stimme (Premium-/Erweiterte Stimmen), keine Geschwindigkeit, kein Stopp-Kürzel (Esc).
 - QuietDigest.swift: Die Sammelmeldung zählt nur, fasst nicht zusammen („api: 4× live, web: 1× Vorschau“) und kennt keinen „Ruhe verlängern“-Knopf.
-- DeployWindowSettings.swift: Zeiten als Freitext mit Fehlermeldung erst nach dem Tippen.
-- ClaudeConnect.swift: Die Erweiterung (mcpb) installiert sich per `open`, ohne zu zeigen, ob es geklappt hat.
+- [x] DeployWindowSettings.swift: Zeiten als Freitext mit Fehlermeldung erst nach dem Tippen.
+- [x] (übersprungen: kein Build liefert eine .mcpb mit, build.sh nimmt sie nur aus git, der Knopf erscheint also nie) ClaudeConnect.swift: Die Erweiterung (mcpb) installiert sich per `open`, ohne zu zeigen, ob es geklappt hat.
 - [x] Kosten-Erklärer: Knopf „Warum teurer?“ im Kosten-Sheet. (schon umgesetzt: CostsSheet.swift, `CostExtras.whyPrompt`, [dc-task:1726177341])
 - CostsSheet.swift: „Gesamt inkl. sonstiger Nutzung“ ist nur eine Summe.
 - [x] Kosten der Fehlbuilds im Kosten-Sheet. `JournalStats.costlyFailures` gibt es nur im Verlauf unter „Zahlen“; im Kosten-Sheet wäre „davon 4,20 $ für Builds, die … [dc-task:0550526579]
@@ -725,19 +725,19 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Savings: Jahreshochrechnung und Monatsdiagramm der Bilanz („gespart pro Monat“); die Bilanz zeigt heute nur eine Summe seit Beginn (Savings.swift).
 - Simulator-Szenarien: neben „1× am Tag“ auch „nur Merges auf main“, „Sammel-Deploy um 17 Uhr“, „nur Projekte mit Commit in src/“.
 - Savings-Sheet ohne Export: „Als Markdown kopieren / als Datei sichern“ für Simulator und Bilanz (heute nur Kosten und Verlauf).
-- Kosten-Prognosekurve im Diagramm (CostsSheet.swift): gestrichelte Linie bis Monatsende neben der Budgetlinie, damit man das Überschreiten vor dem Tag sieht (IDEEN nennt …
+- [x] (gab es schon: `CostsSheet.forecastLine`, gestrichelt bis Monatsende) Kosten-Prognosekurve im Diagramm (CostsSheet.swift): gestrichelte Linie bis Monatsende neben der Budgetlinie, damit man das Überschreiten vor dem Tag sieht (IDEEN nennt …
 - Plattform-Kosten über Vercel hinaus: Render-Pipelineminuten und GitHub-Actions-Minuten gegen das Freikontingent in einer Ansicht (CostsSheet.swift sagt „aus Vercels …
 - Teilen: neben dem PNG eine Textfassung für Slack/Mail und die Wahl „Zahlen verbergen, nur Prozent“ (`SavingCard` zeigt immer Dollarbeträge).
-- Guard-Verlauf der letzten 30 Tage („was hat der Wächter wann getan“): `GuardStatus` kennt nur `lastActions` des letzten Laufs (Guard.swift).
+- [x] Guard-Verlauf der letzten 30 Tage („was hat der Wächter wann getan“): `GuardStatus` kennt nur `lastActions` des letzten Laufs (Guard.swift).
 - [x] Einmal-Erlaubnis: „Auto-Deploy für genau einen Build“ (läuft ab, sobald ein Build startete). (CLI: `deploys autodeploy allow <vercel|render> <projekt> once`; Knopf in der App folgt) [dc-task:1157428135]
 - Guard für Vorschau-Deployments: Vercel baut Preview-Builds jedes Branches/jeder PR.
-- Menüleiste: „Auto-Deploy für <Projekt> 1 Stunde erlauben“ als Schnellbefehl im Kontextmenü der Zeile, ohne Einstellungen zu öffnen; die Erlaubnis-Liste dort mit Restzeit.
+- [x] Menüleiste: „Auto-Deploy für <Projekt> 1 Stunde erlauben“ als Schnellbefehl im Kontextmenü der Zeile, ohne Einstellungen zu öffnen; die Erlaubnis-Liste dort mit Restzeit.
 - [x] Guard-Bericht pro Woche: „Der Wächter hat 3-mal eingegriffen, das hat ≈ 12 $ gekostet, weil jemand Auto-Deploy wieder eingeschaltet hatte“ (Verknüpfung mit … (Status: PR, `deploys guard report`: Zähler und Gründe; die Kostenverknüpfung bleibt offen) [dc-task:4260566762]
-- Autofix-Statistik: Quote „Fix-PR gemergt“, „wieder grün“, Median bis grün, Kosten je Fix (aus `fires` mit `prState`, `mergedSha`, `redeployedSha`; Autofix.swift).
+- [x] (Kosten je Fix nicht: ein Routine-Lauf hat keinen Preis) Autofix-Statistik: Quote „Fix-PR gemergt“, „wieder grün“, Median bis grün, Kosten je Fix (aus `fires` mit `prState`, `mergedSha`, `redeployedSha`; Autofix.swift).
 - [x] Autofix-Ausnahmen je Projekt (Schalter „nie automatisch übergeben“): Produktionsprojekte mit Kundendaten vs. (Status: PR, `deploys autofix never`) [dc-task:0862035272]
 - [ ] Autofix bündeln: Schlägt derselbe Fehler (`LogGroups.signature`) in mehreren Projekten fehl, eine einzige Übergabe mit allen Repos statt N Routine-Läufe (spart Limit … (Status: PR teilweise, `deploys autofix groups` erkennt gleiche Fehler; die eine gemeinsame Übergabe steht aus) [dc-task:2968849015]
-- „Vorschau, was Claude sieht“: Vor der ersten Übergabe den maskierten Log-Auszug und die Repo-Liste anzeigen (heute nur der Prompt-Text, Autofix.swift).
-- Autofix-Limit pro Tag/Woche (z. B. höchstens 5 Übergaben/Tag) und eine Mitteilung, wenn es erreicht ist; `ratelimited` taucht nur als Status auf (Autofix.swift).
+- [x] „Vorschau, was Claude sieht“: Vor der ersten Übergabe den maskierten Log-Auszug und die Repo-Liste anzeigen (heute nur der Prompt-Text, Autofix.swift).
+- [x] Autofix-Limit pro Tag/Woche (z. B. höchstens 5 Übergaben/Tag) und eine Mitteilung, wenn es erreicht ist; `ratelimited` taucht nur als Status auf (Autofix.swift).
 - Autofix für Laufzeit-Fehler: Schlägt der Check nach dem Livegang fehl (`SiteLog` „broken“), kann derselbe Weg einen Fix-PR anstoßen, nicht nur ein fehlgeschlagener Build.
 - „Mergen, wenn grün“ im Autofix-Verlauf: Ist der Fix-PR grün und ändert nur wenige Zeilen, ein Knopf „Mergen“ (mit Owner-Check), nicht nur Link zum PR.
 - Postmortem mit Claude: `JournalStats.postmortem` (JournalStats.swift) liefert eine leere Vorlage; ein Knopf „Entwurf mit Claude“ füllt „Was passiert / Auswirkung / …
@@ -748,60 +748,60 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Release-Notes mit Ton und Länge (Kunde/intern/kurz), Speichern als GitHub-Release oder CHANGELOG-Eintrag; heute nur EN/DE (ClaudeAI.swift).
 - Tageslimit zusätzlich zum Monatslimit und „teuerste Anfrage“ in der Statistik (ClaudeAI.swift); Antworten verlauflich als Verlauf („Was habe ich gefragt?“) mit Token je …
 - [x] MCP-Selbsttest: Ein Knopf „Verbindung prüfen“ startet `server.mjs` kurz, listet die Werkzeuge und meldet, ob Node, Pfade und `DEPLOYS_BIN` stimmen (heute nur … (Status: PR, [dc-task:0657924653])
-- Backup-Verwaltung: „Letzte Sicherung der Claude-Konfiguration wiederherstellen“ (die drei `.bak-*`-Dateien existieren, ClaudeConnect.swift, sind aber nirgends …
+- [x] Backup-Verwaltung: „Letzte Sicherung der Claude-Konfiguration wiederherstellen“ (die drei `.bak-*`-Dateien existieren, ClaudeConnect.swift, sind aber nirgends …
 - [x] Claude-Aktionen im Journal kenntlich machen: Deploys und Rollbacks per MCP bekommen ein Symbol und einen Filter „von Claude gestartet“ (Quelle, IDEEN-6 576, aber … (Status: PR, [dc-task:0936231063])
-- Rechte-Übersicht „Was darf Claude?“ mit Schalter je Werkzeug (nur lesen / Vorschau / Produktion) statt eines einzigen „deployen“-Schalters (ClaudeConnect.swift).
+- [x] (drei Stufen über `mcp-policy`, nicht je Werkzeug) Rechte-Übersicht „Was darf Claude?“ mit Schalter je Werkzeug (nur lesen / Vorschau / Produktion) statt eines einzigen „deployen“-Schalters (ClaudeConnect.swift).
 - Einheitliche Zeitleiste: Deploys, Guard-Eingriffe, Allowances, Autofix-Übergaben, Regel-Treffer, Einstellungsänderungen in einem Strom.
 - [x] „Wackelige Builds“: derselbe Commit scheitert und läuft beim Wiederholen durch (Fehler (Status: schon da – `deploys flaky`, lib/x-flaky.sh, tests/x/flaky.sh; [dc-task:1893792247])
 - [x] Wochentag-Hinweis aus der Heatmap: „Freitags scheitern 3× mehr Deploys“ als Satz (die Daten liegen in `JournalStats.grid`, nur die Kacheln werden gezeigt). (Status: PR, [dc-task:4272577016])
-- Aufbewahrung einstellbar (heute fest 500 Einträge, Journal.swift) mit Archivdatei für ältere Monate; monatliche Berichte bleiben dann vollständig.
+- [x] (gab es schon: ältere Zeilen wandern in Monatsarchive, die `Journal.load` mitliest; nichts geht verloren) Aufbewahrung einstellbar (heute fest 500 Einträge, Journal.swift) mit Archivdatei für ältere Monate; monatliche Berichte bleiben dann vollständig.
 - Journal-Export als JSON/NDJSON und Import auf einem zweiten Mac (oder iCloud-Dokument); die Auswertung geräteübergreifend, nicht nur „dieses Macs“ (JournalStats.swift).
 - [x] Notizvorlagen („Hotfix für Ticket …“, „Kundenfreigabe von …“) und Verknüpfung mit PR/Ticket-URL im Journal-Eintrag; heute ein Freitext bis 500 Zeichen. (Status: PR, [dc-task:0210867192]; Link aus der Webadresse im Kommentar, kein eigenes Feld)
 - [x] Erfolgsserie („12 saubere Deploys in Folge“) und „Tage seit letztem Fehlschlag“ im Fenstertitel oder Verlauf; leicht aus `outcomes`. (Status: PR, [dc-task:0330962250])
 - [x] Build-Zeit-Verteilung pro Projekt (p50/p95) als kleines Diagramm; `JournalStats.trends` nennt nur „langsamer“. (Status: PR, [dc-task:2014932557])
-- SiteLog erweitern: Antwortzeit und Statuscode je Check speichern (heute nur `t`, `ok`, SiteLog.swift), p95 und Verlauf im Projekt anzeigen; Voraussetzung für eine …
+- [x] SiteLog erweitern: Antwortzeit und Statuscode je Check speichern (heute nur `t`, `ok`, SiteLog.swift), p95 und Verlauf im Projekt anzeigen; Voraussetzung für eine …
 - Zertifikatsansicht: Aussteller, Ablaufdatum aller Domains eines Projekts als Liste im Detail; heute nur eine Mitteilung ≤ 14 Tage vorher (Store.swift).
-- Release-Notes (LogTools.swift): Abschnitt „Breaking Changes“ für `feat!:`/`BREAKING CHANGE`, Gruppen für `perf`, `docs`, `chore`, Link auf den PR und „Danke an“-Liste …
+- [x] Release-Notes (LogTools.swift): Abschnitt „Breaking Changes“ für `feat!:`/`BREAKING CHANGE`, Gruppen für `perf`, `docs`, `chore`, Link auf den PR und „Danke an“-Liste …
 - [x] Einrichtungs-Assistent für `deploy-center.json`: aus lokalen Regeln, Fenstern und Gruppen eine Datei erzeugen, validieren (Zeilenfehler) und als PR vorschlagen; die … (Status: PR, [dc-task:2875439306])
 - Freigabe-Warteschlange: Projekte mit Vier-Augen-Regel zeigen „wartet auf Freigabe von …“ mit Link zu PR/Review, ohne die Einstellungen zu öffnen (Team.swift zeigt nur …
 - Team-Hinweis in der Zeile: „Deploy von X vor 12 Minuten“, wenn die Plattform es hergibt; die lokale Historie (Journal) kennt nur eigene Deploys.
 - Prüfbericht für die gemeinsame Konfiguration: welche Repos wurden gelesen, wann zuletzt, Abweichungen zwischen Mac und Team („dein Mac überschreibt: window.json“).
 - HealthCard: Fehlende Prüfpunkte: Anthropic-Schlüssel gültig, Autofix-Token vorhanden/alt, Guard geplant, MCP-Eintrag aktuell, Plattenplatz für Journal …
-- TokenAge aus dem Schlüsselbund: `kSecAttrModificationDate`/`kSecAttrCreationDate` des Render-Eintrags und des iPhone-Vercel-Tokens liefern das echte Alter, statt „seit …
-- Logo-Fallback: Wenn die Seite kein Icon hat, Buchstaben auf stabiler Farbe (vorhanden), zusätzlich das Favicon aus der Projekt-URL im Repo (Repo-Avatar von GitHub) …
+- [x] TokenAge aus dem Schlüsselbund: `kSecAttrModificationDate`/`kSecAttrCreationDate` des Render-Eintrags und des iPhone-Vercel-Tokens liefern das echte Alter, statt „seit …
+- [x] (gab es schon: `LogoCache.ownerKey`, das Bild des Repo-Eigentümers auf GitHub) Logo-Fallback: Wenn die Seite kein Icon hat, Buchstaben auf stabiler Farbe (vorhanden), zusätzlich das Favicon aus der Projekt-URL im Repo (Repo-Avatar von GitHub) …
 - ErrorHelp: Der Fehlertext könnte lokal passende Lösungen aus gebündelten Hilfetexten zeigen (offline), statt nur auf GitHub zu verlinken (ErrorHelp.swift).
-- Zwischenablage-Hilfe: `Pasteboard.copy` mit automatischem Leeren nach N Sekunden für Schlüssel (`expiresAfter`), nicht nur im QR-Sheet (Pasteboard.swift).
-- Wochenziel-Mitteilung („Du hast dein Limit erreicht“) beim Überschreiten und ein Wochenverlauf als Sparkline (WeekGoals.swift zeigt nur den aktuellen Stand).
+- [x] (gab es schon: `Pasteboard.copy(concealed:)` leert nach `clearAfter` = 60 s) Zwischenablage-Hilfe: `Pasteboard.copy` mit automatischem Leeren nach N Sekunden für Schlüssel (`expiresAfter`), nicht nur im QR-Sheet (Pasteboard.swift).
+- [x] Wochenziel-Mitteilung („Du hast dein Limit erreicht“) beim Überschreiten und ein Wochenverlauf als Sparkline (WeekGoals.swift zeigt nur den aktuellen Stand).
 - Tipp des Tages: Tipps aus der Anwendungsstatistik („Du hast 5-mal ⌘K nicht benutzt“), schaltbare Kategorien und „Nie wieder diesen Tipp“ (Tips.swift wählt nur nach Tag).
-- `PrivateFile.write` ohne Test: Modus 0600, Ersetzen einer vorhandenen Datei, Aufräumen der Temp-Datei bei Fehler, Verhalten bei fehlendem Ordner.
-- `Pasteboard.copy(concealed:)` ohne Test: Typ `org.nspasteboard.ConcealedType` gesetzt, ohne `concealed` nicht.
-- `MacSecret.get/set` roundtrip (mit eigenem Test-Servicenamen, im Test aufräumen): Update ändert, leerer Wert löscht, Fehler liefert `false`.
-- `LogoCache.allowed`, `resolvesPublic`, `iconLinks` (0 Treffer in den Tests): IPv4-Bereiche, `::ffff:127.0.0.1`, `100.64/10`, Redirect auf `http`, `<link>`-Reihenfolge …
-- `MarkdownText.blocks` (privat, deshalb ungetestet): ungeschlossene ```-Fences, verschachtelte Backticks, `#`-Überschriften, Listen, Link-Schemata (nach Fix 46: `file:`` …
-- `ClaudeLink.majorVersion` (0 Treffer): „v20.11.1“, „20“, leer, „v18.0“; `ClaudeAI.modelName` mit alten Namen („claude-3-5-sonnet-20241022“) und unbekannten.
-- `ClaudeConfig.merge` mit zusätzlichem `env`-Schlüssel im vorhandenen Eintrag (nach Fix 28): bleibt erhalten; mit `args` mit zwei Elementen.
-- `RulesConfig` Roundtrip mit unbekanntem `then` und Dezimalwerten (Bugs 13/14); `DeployWindowConfig` Roundtrip mit Regel-Schlüsseln, die die App nicht kennt (Bug 17).
+- [x] `PrivateFile.write` ohne Test: Modus 0600, Ersetzen einer vorhandenen Datei, Aufräumen der Temp-Datei bei Fehler, Verhalten bei fehlendem Ordner.
+- [x] `Pasteboard.copy(concealed:)` ohne Test: Typ `org.nspasteboard.ConcealedType` gesetzt, ohne `concealed` nicht.
+- [x] `MacSecret.get/set` roundtrip (mit eigenem Test-Servicenamen, im Test aufräumen): Update ändert, leerer Wert löscht, Fehler liefert `false`.
+- [x] `LogoCache.allowed`, `resolvesPublic`, `iconLinks` (0 Treffer in den Tests): IPv4-Bereiche, `::ffff:127.0.0.1`, `100.64/10`, Redirect auf `http`, `<link>`-Reihenfolge …
+- [x] `MarkdownText.blocks` (privat, deshalb ungetestet): ungeschlossene ```-Fences, verschachtelte Backticks, `#`-Überschriften, Listen, Link-Schemata (nach Fix 46: `file:`` …
+- [x] `ClaudeLink.majorVersion` (0 Treffer): „v20.11.1“, „20“, leer, „v18.0“; `ClaudeAI.modelName` mit alten Namen („claude-3-5-sonnet-20241022“) und unbekannten.
+- [x] `ClaudeConfig.merge` mit zusätzlichem `env`-Schlüssel im vorhandenen Eintrag (nach Fix 28): bleibt erhalten; mit `args` mit zwei Elementen.
+- [x] `RulesConfig` Roundtrip mit unbekanntem `then` und Dezimalwerten (Bugs 13/14); `DeployWindowConfig` Roundtrip mit Regel-Schlüsseln, die die App nicht kennt (Bug 17).
 - `JournalStats.postmortem`, `monthReport`, `grid` (Zeitzone, Sommerzeitwechsel, `firstWeekday`) haben keine Tests; `heat` rechnet Blöcke aus Stunden, hier ist ein …
-- `JournalStats.dora` mit Sequenz `failed → rollback → live` (Bug 22) und mit gleichzeitigen Fehlern mehrerer Projekte; `cause()` mit „ES2022“, „node20“, UUIDs.
+- [x] `JournalStats.dora` mit Sequenz `failed → rollback → live` (Bug 22) und mit gleichzeitigen Fehlern mehrerer Projekte; `cause()` mit „ES2022“, „node20“, UUIDs.
 - `Journal.withNote` bei doppelten IDs (Bug 23) und bei Zeilen mit unbekannten Schlüsseln (Byte-genaue Erhaltung); `csv` mit Formelzeichen am Anfang, Zeilenumbruch …
 - `Journal.append` Nebenläufigkeit: zwei Prozesse (App und Skript) hängen gleichzeitig an; Sperrordner `.lock` wird nicht gestohlen, Trimmen bei > 550 Zeilen.
-- `CostInsights.trend` mit heutigem Teiltag (Bug 3), `onceADaySaving` mit Builds an wenigen Tagen (Bug 4), `light` bei Grenzwerten 0,8 und 1,0, `report` mit `names: false`.
-- `CostsSheet.axisLabel` (0 Treffer): Monatserster, erste Säule, ungültiger String, UTC-Mitternacht in Zeitzone UTC−8.
-- `Team.ownerRepo` mit GitLab-/Bitbucket-URLs (Bug 19), `git@host:o/r.git`, `…/tree/main`, Unicode-Namen, führendem Bindestrich im Besitzer.
+- [x] `CostInsights.trend` mit heutigem Teiltag (Bug 3), `onceADaySaving` mit Builds an wenigen Tagen (Bug 4), `light` bei Grenzwerten 0,8 und 1,0, `report` mit `names: false`.
+- [x] `CostsSheet.axisLabel` (0 Treffer): Monatserster, erste Säule, ungültiger String, UTC-Mitternacht in Zeitzone UTC−8.
+- [x] `Team.ownerRepo` mit GitLab-/Bitbucket-URLs (Bug 19), `git@host:o/r.git`, `…/tree/main`, Unicode-Namen, führendem Bindestrich im Besitzer.
 - `SiteLog` mit mehreren Projekten gleichzeitig (Bug 66), `keep` gegen die 30-Tage-Grenze, `uptime` zeitgewichtet (nach Fix).
-- `TokenAge.update` mit flackerndem `signedIn` (Bug 9); `Health.checks` mit Grenzfall `remaining == limit * 0.1`, `d.perl == nil`, `jobsMissing` leer/gefüllt.
-- `QuietDigest.seconds(until:)` über den Sommerzeitwechsel und bei Ruhezeit über Mitternacht; `adding` mit > 50 Zeilen (Bug 12), `note(neutral:)`.
-- `WeekGoals.thisWeek` an der Wochengrenze (Montag 00:00, Sonntag 23:59), `.last`-Schwelle (Bug 24), `idle` mit leerem Journal und Einträgen ohne `platform`.
-- `GuardStatus.Allowance` Dekodierung mit Sekunden, Millisekunden und ISO-8601 (Kommentar Guard.swift nennt alle drei); fehlerhafte Einträge werden übersprungen (`Lossy`).
-- `SavingsFormat.methodGerman` mit beiden bekannten Texten und einem unbekannten; `SimulateReport.whatIf` mit `days == 0` und Projekten ohne Preis; `LedgerReport.perDay` …
-- `PhoneLinkModel.collect` (Schlüsselquellen: eigenes Token, gh-Token, nichts) und `PhoneQRSheet.make` mit zu langem Text (Bug 21); `clearClipboard` löscht nur den eigenen …
-- `LogTools.maskSecrets`: jedes Muster aus Fund 51, mehrzeiliger Schlüssel, abgeschnittene Zeile in `clean(max:)` (Schlüssel auf der Kürzungsgrenze), Fälle „author: Anna“ …
-- `ErrorHelp.url` mit `german:` und `isGerman` (Bug 27) sowie alle Anker gegen beide Dokumente (vorhanden); `slug` mit Umlauten und Sonderzeichen.
+- [x] `TokenAge.update` mit flackerndem `signedIn` (Bug 9); `Health.checks` mit Grenzfall `remaining == limit * 0.1`, `d.perl == nil`, `jobsMissing` leer/gefüllt.
+- [x] `QuietDigest.seconds(until:)` über den Sommerzeitwechsel und bei Ruhezeit über Mitternacht; `adding` mit > 50 Zeilen (Bug 12), `note(neutral:)`.
+- [x] `WeekGoals.thisWeek` an der Wochengrenze (Montag 00:00, Sonntag 23:59), `.last`-Schwelle (Bug 24), `idle` mit leerem Journal und Einträgen ohne `platform`.
+- [x] `GuardStatus.Allowance` Dekodierung mit Sekunden, Millisekunden und ISO-8601 (Kommentar Guard.swift nennt alle drei); fehlerhafte Einträge werden übersprungen (`Lossy`).
+- [x] `SavingsFormat.methodGerman` mit beiden bekannten Texten und einem unbekannten; `SimulateReport.whatIf` mit `days == 0` und Projekten ohne Preis; `LedgerReport.perDay` …
+- [x] (`collect` liest den echten Schlüsselbund; getestet ist die Quellenwahl `githubSource`) `PhoneLinkModel.collect` (Schlüsselquellen: eigenes Token, gh-Token, nichts) und `PhoneQRSheet.make` mit zu langem Text (Bug 21); `clearClipboard` löscht nur den eigenen …
+- [x] `LogTools.maskSecrets`: jedes Muster aus Fund 51, mehrzeiliger Schlüssel, abgeschnittene Zeile in `clean(max:)` (Schlüssel auf der Kürzungsgrenze), Fälle „author: Anna“ …
+- [x] `ErrorHelp.url` mit `german:` und `isGerman` (Bug 27) sowie alle Anker gegen beide Dokumente (vorhanden); `slug` mit Umlauten und Sonderzeichen.
 - UI-Snapshots (`Snapshot.swift` vorhanden) für Guard-Zeilen mit Fehlern, Autofix-Verlauf, Savings-Simulator mit Problemzeilen und CostsSheet im Dark Mode/Hoher Kontrast.
-- Savings.swift und 396-398: Doppelte, verirrte Doc-Kommentare (`"2026-01-20" as a date …` zweimal; der Kommentar „Under the cost bar …“ steht über `counted`, nicht über …
+- [x] (gab es schon: der Kommentar steht nur noch einmal und über der richtigen Stelle) Savings.swift und 396-398: Doppelte, verirrte Doc-Kommentare (`"2026-01-20" as a date …` zweimal; der Kommentar „Under the cost bar …“ steht über `counted`, nicht über …
 - Savings.swift: `EstimateFooter.kind` wird nirgends benutzt; entfernen oder nutzen (z. B. für unterschiedliche Texte).
 - CostsSheet.swift: `NSPasteboard.general` direkt statt `Pasteboard.copy`; so fehlt eine zentrale Stelle für Sonderbehandlung (Markierung, spätere Auto-Löschung).
-- DeployWindowSettings.swift: Der Kopfkommentar nennt „DeployWindowConfig in Model.swift“; die Datei heißt `DeployWindowConfig.swift`.
+- [x] (gab es schon: der Kopfkommentar nennt `DeployWindowConfig.swift`) DeployWindowSettings.swift: Der Kopfkommentar nennt „DeployWindowConfig in Model.swift“; die Datei heißt `DeployWindowConfig.swift`.
 - Hardcodierte Adressen verstreut: `console.anthropic.com` (ClaudeAI.swift), `claude.ai/code/routines` (Autofix.swift), `dashboard.render.com` (SetupViews.swift) …
 - „USD“ ist an vielen Stellen als Literal (CostInsights, CostsSheet, Savings, Guard).
 - Zwei Tagesformatierer für UTC-Tage (`CostsSheet.dayFormat` und `SavingsFormat.dayParser`) mit denselben Einstellungen; zusammenlegen.
