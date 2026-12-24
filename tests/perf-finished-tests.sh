@@ -18,7 +18,7 @@ fx="$tmp/fx"; cp -R tests/fixtures/perf-shed "$fx"
 printf '/nonexistent-shed/plain\tMERGED\n/nonexistent-shed/plain2\tOPEN\n/nonexistent-shed/plain3\tCLOSED\n/nonexistent-shed/plain4\tNONE\n' > "$fx/branchpr"
 export DEPLOYS_PERF_FIXTURE="$fx" DEPLOYS_DESKTOP_SESSIONS_BASE="$fx/sessions" DEPLOYS_DESKTOP_SESSIONS_FIXTURE="$tmp/ds"
 export DEPLOYS_LOCAL_SESSIONS_DIR="$tmp/live" DEPLOYS_CLAUDE_PROJECTS="$tmp/projects"
-export DEPLOYS_PERF_KILL_AFTER=0 DEPLOYS_PERF_NOTIFY_CMD="$tmp/notify"
+export LC_ALL=en_US.UTF-8 DEPLOYS_PERF_KILL_AFTER=0 DEPLOYS_PERF_NOTIFY_CMD="$tmp/notify"
 mkdir -p "$tmp/ds" "$tmp/live" "$tmp/projects"; echo '[]' > "$tmp/ds/agents.json"; echo '{}' > "$tmp/ds/auth.json"; : > "$tmp/ds/alive"
 printf '#!/bin/sh\necho "$1 | $2" >> "%s/notified"\n' "$tmp" > "$tmp/notify"; chmod +x "$tmp/notify"
 echo '{}' > "$DEPLOYS_CONFIG/perf.json"
@@ -52,7 +52,7 @@ journal_add() { printf '%s\t%s\t%s\t%s\n' "$@" >> "$tmp/journal"; }
 perf_finished_tick
 for _ in $(seq 1 100); do pid_alive "$dummy" || break; sleep 0.05; done   # until it is gone
 expect "past the grace time, green Mac: stopped" "$(pid_alive "$dummy" && echo alive || echo gone)" "gone"
-expect "a notification" "$(grep -c 'Stopped 1 dev server(s) of finished work' "$tmp/notified")" "1"
+expect "a notification" "$(grep -c 'Stopped 1 dev server of finished work' "$tmp/notified")" "1"
 expect "a journal entry" "$(cut -f1,3 "$tmp/journal")" "$(printf 'local\tshed')"
 expect "the next pass waits 5 minutes" "$(perf_finished_tick; grep -c 'finished: stopped' "$DEPLOYS_CONFIG/perf/clean.log")" "1"
 expect "one that comes back is left alone" "$(perf_finished_list | grep -c .)" "0"

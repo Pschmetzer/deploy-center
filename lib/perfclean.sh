@@ -258,7 +258,10 @@ perf_reap_main() {
   [ "$n" = 0 ] && return 0
   local gb; gb="$(awk -v m="$freed" 'BEGIN { printf "%.1f", m / 1024 }')"
   [ "$quiet" = 1 ] || [ "${json:-0}" = 1 ] || echo "Stopped $n process tree(s), about $gb GB RSS."
-  [ "$notify" = 0 ] || perf_notify "Stopped $n hung or orphaned process tree(s)" "About $gb GB RSS. Details: ~/.config/deploys/perf/clean.log"
+  [ "$notify" != 0 ] || return 0
+  if declare -F disk_de >/dev/null && disk_de; then
+    perf_notify "$n $([ "$n" = 1 ] && echo "hängenden oder verwaisten Prozessbaum" || echo "hängende oder verwaiste Prozessbäume") gestoppt" "Etwa ${gb/./,} GB. Details: ~/.config/deploys/perf/clean.log"
+  else perf_notify "Stopped $n hung or orphaned process tree$([ "$n" = 1 ] || echo s)" "About $gb GB. Details: ~/.config/deploys/perf/clean.log"; fi
 }
 
 perf_notify() {  # perf_notify <title> <text>
@@ -291,7 +294,11 @@ perf_tick_main() {
     if [ $(( now - since )) -ge $(( $(jq -r '.notifyAfterMin | floor' <<<"$conf") * 60 )) ] \
        && [ $(( now - last )) -ge $(( $(jq -r '.notifyEveryMin | floor' <<<"$conf") * 60 )) ]; then
       top="$(jq -r '[.groups[] | select(.key != "other")][:3] | map("\(.label) \(.mb / 1024 * 10 | round / 10) GB") | join(", ")' <<<"$snap")"
-      perf_notify "Mac overloaded for $(( (now - since) / 60 )) min" "Biggest: $top. $(jq -r '.reasons[0] // ""' <<<"$snap")"
+      if declare -F disk_de >/dev/null && disk_de; then   # perf_judge's red reasons, in German
+        perf_notify "Mac seit $(( (now - since) / 60 )) Min. überlastet" "Größte: $top. $(jq -r '.reasons[0] // ""
+          | sub("^kernel memory pressure is critical$"; "Arbeitsspeicher kritisch knapp") | sub("^swap almost full and still growing$"; "Auslagerungsspeicher fast voll und wächst")
+          | sub("^load (?<l>\\S+) is over (?<m>\\S+) per core$"; "Last \(.l), mehr als \(.m) pro Kern") | sub("^only (?<f>\\S+) % memory free$"; "nur \(.f) % Arbeitsspeicher frei")' <<<"$snap")"
+      else perf_notify "Mac overloaded for $(( (now - since) / 60 )) min" "Biggest: $top. $(jq -r '.reasons[0] // ""' <<<"$snap")"; fi
       echo "$now" > "$PERF_DIR/last-notify"; perf_log "notify: red for $(( (now - since) / 60 )) min ($top)"
     fi
   else
