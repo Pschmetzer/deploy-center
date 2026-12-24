@@ -108,9 +108,8 @@ struct DeployConfirmSheet: View {
                     Button(previewCount < kept.count ? L("Preview \(previewCount) of \(kept.count) instead", "Stattdessen Vorschau für \(previewCount) von \(kept.count)") : L("Preview instead", "Stattdessen Vorschau")) { onRemoved(items.filter { removed.contains(Store.key($0)) }); onPreview(); dismiss() }
                         .help(L("Builds a preview that is not live", "Baut eine Vorschau, die nicht live ist"))
                 }
-                // Many projects or a red risk: Return must not be the way to go live; Cancel is the default then.
                 // From the list as it opened (items), not what is left: removing a project must not move Return onto "Go live".
-                let careful = items.count > 3 || items.contains { $0.risk?.isRed == true } || !marks(items).isEmpty
+                let careful = DeployConfirm.careful(items, marks: marks(items))
                 Button(L("Cancel", "Abbrechen")) { dismiss() }.keyboardShortcut(careful ? .defaultAction : .cancelAction)
                 Button(Wording.goLive) { onRemoved(items.filter { removed.contains(Store.key($0)) }); onDeploy(); dismiss() }
                     .disabled(kept.isEmpty)

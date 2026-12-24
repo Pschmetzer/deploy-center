@@ -122,8 +122,28 @@ alpha_new() {  # alpha_new <readySubstate or ""> : alpha's newest ready build is
   jq -n --arg s "$1" '{deployments:[{uid:"dpl_alpha2",name:"alpha",state:"READY",created:1767312000000,meta:{}} + (if $s == "" then {} else {readySubstate:$s} end)]}' | { cat; echo 200; } > "$fx/$list"
 }
 staged() { lib 'vercel_json' | jq -r '.[] | select(.name == "alpha") | .staged // "-"'; }
+checks() { lib 'vercel_json' | jq -r '.[] | select(.name == "alpha") | "\(.staged // "-"):\(.stagedChecks // "-")"'; }
 fresh; alpha_new STAGED
-expect "staged: the list says so, without another call" "$(staged):$(calls 'v7/deployments')" "dpl_alpha2:0"
+expect "staged: the list says so; checks unreadable: none claimed" "$(staged):$(calls 'v7/deployments')" "dpl_alpha2:1"
+printf '{"deployments":[{"uid":"dpl_alpha2","readySubstate":"STAGED","checks":{"deployment-alias":{"state":"failed"}}}]}\n200\n' > "$fx/$v7"
+fresh; expect "staged: a failed deployment check is named" "$(checks)" "dpl_alpha2:failed"
+printf '{"deployments":[{"uid":"dpl_alpha2","readySubstate":"STAGED","checksState":"running"}]}\n200\n' > "$fx/$v7"
+fresh; expect "staged: checks still running" "$(checks)" "dpl_alpha2:pending"
+# A deployment id of its own, so no other case reads these answers.
+held() {  # held <more JSON fields>: the phase and state of a ready production build
+  printf '{"id":"dpl_held","url":"alpha.example.app","readyState":"READY","target":"production",%s}\n200\n' "$1" > "$fx/GET_v13_deployments_dpl_held.json"
+  fresh; lib 'vercel_status alpha dpl_held' | cut -f2,3 | tr '\t' '|'
+}
+expect "status: checks running, not over yet" "$(held '"readySubstate":"STAGED","checksState":"running"')" "building|READY, waiting for deployment checks"
+expect "status: a failed check, built but not live" "$(held '"readySubstate":"STAGED","checksConclusion":"failed"')" "ready|READY, not live: a deployment check failed"
+expect "status: promoted, the checks do not matter" "$(held '"readySubstate":"PROMOTED","checksConclusion":"failed"')" "ready|READY"
+held '"readySubstate":"STAGED","checksConclusion":"failed"' >/dev/null
+expect "status JSON for the app: the checks" "$(lib 'vercel_cli_status dpl_held' | jq -r .checks)" "failed"
+out="$(PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" /bin/bash ./deploys watch vercel:alpha dpl_held --timeout 20s 2>&1 </dev/null)"; rc=$?
+expect "watch: a held build warns and is not called Live" "$rc:$(echo "$out" | grep -c 'Live:'):$(echo "$out" | grep -c 'Warning: .*not live')" "0:0:1"
+printf '{"deployments":[{"uid":"dpl_held","checksConclusion":"failed"}]}\n200\n' > "$fx/GET_v7_deployments_projectId_alpha_ids_dpl_held_limit_1.json"
+fresh; lib 'vercel_cli_promote alpha dpl_held --dry-run' >/dev/null
+expect "promote: warns about a failed check" "$(grep -c 'deployment check of dpl_held failed' "$tmp/err")" "1"
 fresh; alpha_new PROMOTED
 expect "rolled back (newest was promoted once): not staged" "$(staged):$(calls 'v7/deployments')" "-:0"
 fresh; alpha_new ""; printf '{"deployments":[{"uid":"dpl_alpha2","readySubstate":"STAGED"}]}\n200\n' > "$fx/$v7"
