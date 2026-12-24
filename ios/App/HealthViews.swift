@@ -99,7 +99,7 @@ struct PhoneHealthCard: View {
                 Text(L("All good", "Alles gut") + (saved.map { " " + $0 } ?? "")).font(.subheadline.weight(.semibold))
             } else {
                 VStack(alignment: .leading, spacing: 2) {
-                    Label(L("Health \(avg.score) of 100", "Zustand \(avg.score) von 100") + " (" + HealthCardRules.word(avg.score) + ")",
+                    Label(L("Health \(avg.score) of 100", "Gesundheit \(avg.score) von 100") + " (" + HealthCardRules.word(avg.score) + ")",
                           systemImage: HealthCardRules.icon(avg.score))
                         .font(.subheadline.weight(.semibold)).foregroundStyle(tint)
                     Text([read, HealthTrend.text(v.trend), saved].compactMap { $0 }.joined(separator: " · "))

@@ -81,8 +81,8 @@ struct InsightsView: View {
                 }
                 if let avg = PhoneHealth.average(store.projects, history: { k in histories[k] }) {
                     HStack {
-                        Text(L("Health grade ", "Zustandsnote ") + HealthGrade.letter(avg.score) + " (\(avg.score)/100)")
-                            .accessibilityLabel(L("Health grade \(HealthGrade.letter(avg.score)), \(avg.score) of 100", "Zustandsnote \(HealthGrade.letter(avg.score)), \(avg.score) von 100"))
+                        Text(L("Health grade ", "Gesundheitsnote ") + HealthGrade.letter(avg.score) + " (\(avg.score)/100)")
+                            .accessibilityLabel(L("Health grade \(HealthGrade.letter(avg.score)), \(avg.score) of 100", "Gesundheitsnote \(HealthGrade.letter(avg.score)), \(avg.score) von 100"))
                         Spacer()
                         Button { gradeInfo.toggle() } label: { Image(systemName: "info.circle").frame(minWidth: 44, minHeight: 44) }
                             .buttonStyle(.borderless)

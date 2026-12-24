@@ -452,7 +452,7 @@ extension SettingsView {
             Toggle(L("Tips in the list", "Tipps in der Liste"), isOn: $showTips).id(SettingsSection.help)
                 // On again: the demo tour starts over too (GuideCards).
                 .onChange(of: showTips) { _, on in if on { DemoTour.reset() } }
-            Toggle(L("Show health card", "Zustandskarte zeigen"), isOn: $showHealthCard)
+            Toggle(L("Show health card", "Gesundheitskarte zeigen"), isOn: $showHealthCard)
             // Tips shown once are gone for good otherwise (IDEEN-74 ui 1171).
             Button(L("Show tips again", "Tipps erneut zeigen")) {
                 UserDefaults.standard.set(true, forKey: Self.resetTipsKey)
