@@ -121,7 +121,11 @@ struct SettingsView: View {
             .onAppear { scroll(proxy, on: t) }
             .onChange(of: anchor) { _, _ in scroll(proxy, on: t) }
         }
-        .tabItem { Label(t.title, systemImage: t.symbol) }.tag(t)
+        // A tab item cannot carry a red dot of its own: the title gets one.
+        .tabItem {
+            Label(t.title + (SettingsText.needsLook(t, platforms: store.enabledProviders.map(\.id), doctor: store.doctor, autofix: store.autofix) ? " •" : ""),
+                  systemImage: t.symbol)
+        }.tag(t)
     }
     private func scroll(_ proxy: ScrollViewProxy, on t: SettingsTab) {
         guard !anchor.isEmpty, SettingsTab.resolve(tabRaw) == t else { return }
@@ -272,10 +276,10 @@ struct SettingsView: View {
                 .help(L("Also in the View menu: ⇧⌘D", "Auch im Menü Darstellung: ⇧⌘D"))
                 .onChange(of: demoMode) { _, _ in Spotlight.update(store.allItems.filter { !store.isHidden($0) }) }
             Toggle(L("Find projects in Spotlight", "Projekte in Spotlight finden"), isOn: $spotlight)
-                .help(L("Only names and platforms, kept on this Mac; never in demo mode.", "Nur Namen und Plattformen, auf diesem Mac; nie im Demo-Modus."))
+                .help(L("Names, platforms, state, repo, domain and branch, kept on this Mac; never in demo mode.", "Namen, Plattformen, Stand, Repo, Domain und Branch, auf diesem Mac; nie im Demo-Modus."))
                 .onChange(of: spotlight) { _, _ in Spotlight.update(store.allItems.filter { !store.isHidden($0) }) }
             Toggle(L("Tip of the day in the menu bar", "Tipp des Tages in der Menüleiste"), isOn: $tipOn)
-            Toggle(L("Compact list and header (less space between rows, tabs in the toolbar)", "Kompakte Liste und Kopfzeile (weniger Abstand, Tabs in der Symbolleiste)"), isOn: $compactRows)
+            Toggle(L("Compact list and header (one line per project, tabs in the toolbar)", "Kompakte Liste und Kopfzeile (eine Zeile pro Projekt, Tabs in der Symbolleiste)"), isOn: $compactRows)
             Toggle(L("Colour-blind friendly (blue instead of green)", "Farbenblind-freundlich (Blau statt Grün)"), isOn: $colorBlind)
                 .help(L("Live and merged show in blue, failures stay red; the symbols differ as well.",
                         "Live und Gemergt erscheinen blau, Fehler bleiben rot; die Symbole unterscheiden sich ebenfalls."))
@@ -289,6 +293,10 @@ struct SettingsView: View {
                 ForEach(AppLanguage.allCases) { Text($0.title).tag($0) }
             }
             .onChange(of: language) { _, l in l.save() }
+            if language.resolved != AppLanguage.system.resolved {
+                Text(L("Your Mac uses another language; this app has its own choice.", "Dein Mac nutzt eine andere Sprache; diese App hat ihre eigene Wahl."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if language.resolved != AppLanguage.running {
                 HStack {
                     Text(L("Takes effect after a restart.", "Gilt nach einem Neustart."))
@@ -329,6 +337,7 @@ struct SettingsView: View {
                 .help(L("Glass when it is live, Basso when it failed, Pop when you cancelled.",
                         "Glass bei live, Basso bei Fehler, Pop beim Abbrechen."))
             NotifySoundToggles()
+            AchievementsToggle()
             NotifyPreview(neutral: neutralNotifications)
             SessionMuteList()
             Toggle(L("Say when a deploy ends", "Ansagen, wenn ein Deploy fertig ist"), isOn: $speakResults)
@@ -422,7 +431,7 @@ struct SettingsView: View {
     /// Which platforms the main window shows. Vercel and Render are on; others are switched on here,
     /// once the `deploys` script knows them. The ones still to come are listed apart, without a switch.
     @ViewBuilder private var platformsSection: some View {
-        let rows = ProviderInfo.settingsRows(store.providers)
+        let rows = ProviderInfo.settingsRows(TabOrder.apply(store.providers))
         Section(L("Platforms", "Plattformen")) {
             let on = store.enabledProviders.count
             ForEach(rows.filter(\.available)) { row in
@@ -449,7 +458,14 @@ struct SettingsView: View {
                 }
                 // Switches need `deploys providers`; the last platform that is on stays on.
                 .disabled(!store.providersFromScript || switching != nil || last || (cliOnly && !isOn))
-                .help(last ? L("At least one platform stays on.", "Mindestens eine Plattform bleibt an.") : "")
+                .help(last ? L("At least one platform stays on.", "Mindestens eine Plattform bleibt an.")
+                           : L("Drag onto another platform to change the order of the tabs.", "Auf eine andere Plattform ziehen, um die Reihenfolge der Tabs zu ändern."))
+                .draggable(info.id)
+                .dropDestination(for: String.self) { ids, _ in
+                    guard let id = ids.first else { return false }
+                    store.moveTab(id, onto: info.id)
+                    return true
+                }
             }
             if !store.providersFromScript {
                 Text(L("This version of the deploys script always shows Vercel and Render.",
@@ -565,6 +581,7 @@ struct SettingsView: View {
             Picker(L("Builds at the same time", "Builds gleichzeitig"), selection: $maxParallel) {
                 ForEach(SettingsChoice.maxParallel, id: \.self) { Text("\($0)").tag($0) }
             }
+            PlatformLimitPickers()
             Picker(L("Wait before a deploy starts", "Warten, bevor ein Deploy startet"), selection: $undoSeconds) {
                 Text(L("No wait", "Nicht warten")).tag(0)
                 ForEach(SettingsChoice.undoSeconds.filter { $0 > 0 }, id: \.self) { Text(L("\($0) seconds (cancel possible)", "\($0) Sekunden (Abbrechen möglich)")).tag($0) }
@@ -824,7 +841,7 @@ struct DeployCenterApp: App {
                         switch panel {
                         case .disk: openWindow(id: "clean")
                         // Only the window with its filter and the live view: nothing is ticked or switched.
-                        case .waiting: UserDefaults.standard.set(true, forKey: "showAll"); UserDefaults.standard.set(true, forKey: "onlyChanged"); store.windowRequest += 1
+                        case .waiting: UserDefaults.standard.set(true, forKey: "showAll"); UserDefaults.standard.set(true, forKey: "onlyChanged"); TabFilter.reset(); store.windowRequest += 1
                         case .speed: openWindow(id: "speed")
                         case .sessions: openWindow(id: "sessions")
                         case .report(let days):
@@ -977,7 +994,8 @@ struct DeployCenterApp: App {
                 .accessibilityLabel("Deploy Center")
                 .accessibilityValue(active ? L("deploying", "deployt gerade")
                     : failed ? L("a deploy failed", "ein Deploy ist fehlgeschlagen")
-                    : MenuBarSummary.text(waiting: n, failed: MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).count) ?? store.liveDoubt() ?? L("everything is live", "alles ist live"))
+                    : MenuBarSummary.text(waiting: n, failed: MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).count)
+                        ?? MenuBarSummary.muted(store.waiting.projects - n) ?? store.liveDoubt() ?? L("everything is live", "alles ist live"))
             MenuCounterText(choice: MenuBarSummary.Counter(rawValue: menuCounter) ?? .waiting, waiting: n,
                             failed: MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).count,
                             critical: MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).filter { store.isCritical($0) }.count,
@@ -1028,7 +1046,8 @@ struct MenuBarContent: View {
     private func openMain() { MainWindowFront.bringUp(openWindow) }
 
     var body: some View {
-        let w = store.waiting
+        let w = store.menuWaiting
+        let all = store.waiting.projects   // muted ones included: they are still not live, and "deploy all" takes them
         // The same rule as the count (Store.isWaiting): hidden projects stay out.
         let changed = store.allItems.filter { store.isWaiting($0) && !store.isMenuMuted($0) }
             .sorted { ($0.pendingCommits ?? 0) > ($1.pendingCommits ?? 0) }
@@ -1063,7 +1082,9 @@ struct MenuBarContent: View {
         }
         if changed.count == 0 {
             // Only said when it is known: every list in use is connected, read and current; else what is missing.
-            if !connected.isEmpty || !store.loadedAt.isEmpty {
+            if let muted = MenuBarSummary.muted(all) {
+                Button(muted + " …") { showAll = true; onlyChanged = true; openMain() }
+            } else if !connected.isEmpty || !store.loadedAt.isEmpty {
                 if let doubt = store.liveDoubt() { Label(doubt, systemImage: "questionmark.circle") }
                 else { Label(L("Everything merged is live", "Alles Gemergte ist live"), systemImage: "checkmark.circle") }
             }
@@ -1072,8 +1093,8 @@ struct MenuBarContent: View {
                 Text(line).font(.caption).foregroundStyle(.secondary)
             }
         } else {
-            Text(L(plural(changed.count, "project", "projects") + " · " + plural(w.prs, "PR", "PRs") + " waiting",
-                   plural(changed.count, "Projekt", "Projekte") + " · " + plural(w.prs, "PR", "PRs") + (changed.count == 1 ? " wartet" : " warten")))
+            Text(L(plural(changed.count, "project", "projects") + " waiting · " + plural(w.prs, "merged PR", "merged PRs") + " not live",
+                   plural(changed.count, "Projekt wartet", "Projekte warten") + " · " + plural(w.prs, "gemergter PR", "gemergte PRs") + " nicht live"))
             if let line = MenuBarSummary.text(waiting: changed.count, failed: failedRows.count, building: MenuBarSummary.building(store.allItems, hidden: { store.menuHidden($0) })) { Text(line).font(.caption).foregroundStyle(.secondary) }
             Divider()
             // ⌘1 – ⌘9 while the menu is open: the first nine show their project in the window (never a deploy).
@@ -1087,7 +1108,7 @@ struct MenuBarContent: View {
             if changed.count > 12 {
                 // Opens the window with everything that waits, not only the first twelve.
                 Button(L("and \(changed.count - 12) more …", "und \(changed.count - 12) weitere …")) {
-                    showAll = true; onlyChanged = true; openMain()
+                    TabFilter.reset(); showAll = true; onlyChanged = true; openMain()
                 }
             }
         }
@@ -1114,7 +1135,7 @@ struct MenuBarContent: View {
             }
             if failedRows.count > 8 {
                 Button(L("and \(failedRows.count - 8) more …", "und \(failedRows.count - 8) weitere …")) {
-                    showAll = true; onlyChanged = false; openMain()
+                    TabFilter.reset(); showAll = true; onlyChanged = false; openMain()
                 }
             }
             Divider()
@@ -1143,7 +1164,9 @@ struct MenuBarContent: View {
         SpeedMenuSection()
         UpdateMenuSection()
         if tipOn {
-            let tip = Tips.entry(failed: failedRows.count, backlog: SpeedWatch.shared.status?.backlog ?? 0, speedOn: SpeedWatch.shared.status?.on == true)
+            let week = Tips.firstWeek(start: UserDefaults.standard.object(forKey: Tips.firstDayKey) as? Date, hasCheckPath: store.healthPathCount > 0,
+                                      hasBudget: UserDefaults.standard.double(forKey: "monthlyBudget") > 0, autoOn: store.allItems.filter(\.auto).count)
+            let tip = Tips.entry(failed: failedRows.count, backlog: SpeedWatch.shared.status?.backlog ?? 0, speedOn: SpeedWatch.shared.status?.on == true, firstWeek: week)
             if let action = tip.action {
                 // A tip about something the app can do shows it: the window opens and does it.
                 Button(L("Tip: ", "Tipp: ") + tip.text) { openMain(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { Tips.run(action) } }
@@ -1179,7 +1202,7 @@ struct MenuBarContent: View {
         .keyboardShortcut("o")
         Button(sessions.menuTitle) { openWindow(id: "sessions"); NSApp.activate(ignoringOtherApps: true) }
         Button(L("Browser with Claude and ChatGPT …", "Browser mit Claude und ChatGPT …")) { AppBrowser.shared.open() }
-        if w.projects > 0 && !store.observer {
+        if all > 0 && !store.observer {
             Button(L("Deploy everything with changes …", "Alles mit Änderungen deployen …")) {
                 openMain()
                 store.pendingDeployAll = true
@@ -1204,6 +1227,7 @@ struct MenuBarContent: View {
             Text(L("As of ", "Stand ") + uiTime(at)
                  + (store.fromCache.isEmpty ? "" : L(" (saved copy)", " (gespeicherte Kopie)")))
         }
+        if let n = store.saverNote { Text(n) }
         Button(L("Settings …", "Einstellungen …")) {
             // Menu bar only: without activating, the window opens behind the other apps.
             NSApp.activate(ignoringOtherApps: true); openSettings()

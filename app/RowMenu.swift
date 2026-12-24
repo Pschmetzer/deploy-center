@@ -49,6 +49,8 @@ extension ContentView {
     }
 
     @ViewBuilder private func copyMenu(_ item: Item) -> some View {
+        // One line for a chat or a ticket: name, platform, what waits (names masked in demo mode).
+        Button(L("Copy summary", "Zusammenfassung kopieren")) { Pasteboard.copy(DeployConfirm.line(item, platform: true)) }
         if let text = ListKeys.errorText(item) {
             Button(L("Copy the error", "Fehler kopieren")) { Pasteboard.copy(text) }
             Button(L("Copy the error as a ticket", "Fehler als Ticket kopieren")) {
@@ -59,6 +61,15 @@ extension ContentView {
             Button(L("Copy the waiting commits", "Wartende Commits kopieren")) { Pasteboard.copy(text) }
         }
         Button(L("Copy the name", "Namen kopieren")) { Pasteboard.copy(ListKeys.nameCopy(item, demo: Demo.on)) }
+        if !Demo.on {   // addresses and ids carry real names
+            if let l = item.link { Button(L("Copy the site address", "Seiten-Adresse kopieren")) { Pasteboard.copy(l) } }
+            if let repo = item.repo { Button(L("Copy the repo address", "Repo-Adresse kopieren")) { Pasteboard.copy(GitHost.web(repo)) } }
+            // Vercel's id in the app is the project's name, copied above.
+            if item.id != item.name { Button(L("Copy the service ID", "Service-ID kopieren")) { Pasteboard.copy(item.id) } }
+            if let sha = item.lastSha, !sha.isEmpty, !item.triggered { Button(L("Copy the live commit (SHA)", "Live-Commit (SHA) kopieren")) { Pasteboard.copy(sha) } }
+            if let u = item.compareURL { Button(L("Copy the link to the waiting commits", "Link zu den wartenden Commits kopieren")) { Pasteboard.copy(u.absoluteString) } }
+            if let a = store.autofixState(item), let u = AgentChips.link(a) { Button(L("Copy the link to the fix", "Link zum Fix kopieren")) { Pasteboard.copy(u.absoluteString) } }
+        }
     }
 
     /// Deploy, Log, Open site; the rest under More.
@@ -115,31 +126,12 @@ extension ContentView {
         }
         Divider()
         Menu(L("More for this project", "Mehr zu diesem Projekt")) {
-            // One line for a chat or a ticket: name, platform, what waits (names masked in demo mode).
-            Button(L("Copy summary", "Zusammenfassung kopieren")) { Pasteboard.copy(DeployConfirm.line(item, platform: true)) }
-            copyMenu(item)
             if let repo = item.repo, !Demo.on {
                 Button(L("Open the repo on \(GitHost(item).name)", "Repo auf \(GitHost(item).name) öffnen")) {
                     if let u = URL(string: GitHost.web(repo)) { SafeLink.open(u) }
                 }
-                Button(L("Copy the repo address", "Repo-Adresse kopieren")) {
-                    Pasteboard.copy(GitHost.web(repo))
-                }
             }
-            if let l = item.link, !Demo.on {
-                Button(L("Copy the site address", "Seiten-Adresse kopieren")) {
-                    Pasteboard.copy(l)
-                }
-            }
-            if let u = item.compareURL, !Demo.on {
-                Button(L("Copy the link to the waiting commits", "Link zu den wartenden Commits kopieren")) { Pasteboard.copy(u.absoluteString) }
-            }
-            if let a = store.autofixState(item), let u = AgentChips.link(a), !Demo.on {
-                Button(L("Copy the link to the fix", "Link zum Fix kopieren")) { Pasteboard.copy(u.absoluteString) }
-            }
-            if let sha = item.lastSha, !sha.isEmpty, !item.triggered, !Demo.on {
-                Button(L("Copy the live commit (SHA)", "Live-Commit (SHA) kopieren")) { Pasteboard.copy(sha) }
-            }
+            Menu(L("Copy", "Kopieren")) { copyMenu(item) }
             if item.repo != nil {
                 Button(L("Details …", "Details …")) { detailItem = item }
                 Button(L("Open in its own window", "In eigenem Fenster öffnen")) { openWindow(id: "project", value: Store.key(item)) }

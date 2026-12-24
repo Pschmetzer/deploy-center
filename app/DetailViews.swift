@@ -233,7 +233,8 @@ struct BuildLog: View {
                             errorPosition = text
                             NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.low.rawValue])
                         },
-                        label: L("Build log of \(Demo.mask(live.name))", "Build-Log von \(Demo.mask(live.name))"), follow: follow)
+                        label: L("Build log of \(Demo.mask(live.name))", "Build-Log von \(Demo.mask(live.name))"), follow: follow,
+                        linkBase: demoMode ? nil : LogLinks.base(repo: live.repo, sha: live.latestSha ?? live.headSha))
                 // The error buttons sit in a bar under the log, so they never cover its last lines.
                 if firstError != nil {
                     Divider()
@@ -356,6 +357,8 @@ struct LogText: NSViewRepresentable {
     var label = ""
     /// Keep the newest line in view.
     var follow = true
+    /// The repo at the deployed commit (LogLinks.base): file paths in the log open there.
+    var linkBase: URL? = nil
     @Environment(\.accessibilityDifferentiateWithoutColor) private var noColour
 
     /// An error line as the log shows it: with "Differentiate without colour" a mark in front, not red alone.
@@ -445,7 +448,9 @@ struct LogText: NSViewRepresentable {
                                                             .foregroundColor: bad ? NSColor.dangerText : NSColor.textColor]
                 if n == firstError { attrs[.backgroundColor] = NSColor.systemRed.withAlphaComponent(0.12) }
                 let start = base + out.length
-                out.append(NSAttributedString(string: line + "\n", attributes: attrs))
+                let text = NSMutableAttributedString(string: line + "\n", attributes: attrs)
+                if let linkBase { LogLinks.mark(text, base: linkBase) }
+                out.append(text)
                 if bad { c.errorRanges.append(NSRange(location: start, length: (line as NSString).length)) }
                 if n == firstError { c.errorRange = NSRange(location: start, length: (line as NSString).length) }
             }
@@ -530,6 +535,10 @@ struct ProjectDetail: View {
     @State private var reloadFailed: Date?
     /// Set while an older cached answer is on screen and the fresh one is not there yet.
     @State private var staleSince: Date?
+    /// Which repo, live commit and branch the list on screen answers.
+    @State private var askedKey: String?
+    /// The list on screen answers an older question (a deploy ended, a commit came in): no deploy from it.
+    static func showsOlder(shown: String?, asked: String) -> Bool { shown.map { $0 != asked } ?? false }
     @State private var showAllCommits = false
     /// Waiting commits listed at first; the rest behind "Show … more".
     static let commitsShown = 30
@@ -562,10 +571,11 @@ struct ProjectDetail: View {
         scrubItems.items = Demo.on ? allItems : []
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                Logo(domain: Demo.on ? nil : item.domain, name: Demo.mask(item.name))
+                Logo(domain: Demo.on ? nil : item.domain, name: Demo.mask(item.name), repo: Demo.on ? nil : item.repo)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Demo.mask(item.name)).font(.title3.weight(.semibold))
                     Text(demoMode ? item.platform.rawValue : item.detail).font(.caption).foregroundStyle(.secondary)
+                    SameRepoLine(item: item, store: store)
                     if let b = store.budgetLight(item) {
                         HStack(spacing: 4) {
                             BudgetLightMark(light: b.light, budget: b.budget)
@@ -683,10 +693,13 @@ struct ProjectDetail: View {
                 // compare the wrong branch in a repo on "master" or "develop".
                 let ck = "\(repo)|\(item.lastSha ?? "")|\(item.ref ?? item.headSha ?? "main")"
                 // Opened again within a minute (a sheet closed and reopened): the same answer, no new GitHub requests.
-                if attempt == 0, let hit = DetailsCache.hit(ck) { details = hit; error = nil; loadedAt = DetailsCache.when(ck); reloadFailed = nil; staleSince = nil; return }
+                if attempt == 0, let hit = DetailsCache.hit(ck) { details = hit; askedKey = ck; error = nil; loadedAt = DetailsCache.when(ck); reloadFailed = nil; staleSince = nil; return }
                 if details == nil, let old = DetailsCache.stale(ck) { details = old; loadedAt = DetailsCache.when(ck); staleSince = loadedAt }
+                else if Self.showsOlder(shown: askedKey, asked: ck) { staleSince = loadedAt }
+                askedKey = ck
                 details = try await Tool.json(["details", repo, item.lastSha ?? "", item.ref ?? item.headSha ?? "main"], as: Details.self, timeout: 60)
-                if let d = details { DetailsCache.put(ck, d) }
+                // A half-read answer is not kept: opening the sheet again asks again.
+                if let d = details, d.complete { DetailsCache.put(ck, d) }
                 error = nil; loadedAt = Date(); reloadFailed = nil; staleSince = nil
             } catch {
                 // Replaced by a newer read (what is live or the branch moved): not a failed reload.
@@ -715,7 +728,7 @@ struct ProjectDetail: View {
                     }
                 }
                 if state != nil, let f = store.autofixFire(item) {
-                    Text(scrub(f.detailLines().joined(separator: "\n"))).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                    Text(scrub(f.detailLines(autoMerge: AutofixMenuSection.autoMergeOn).joined(separator: "\n"))).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                 }
                 if let result {
                     Text(scrub(result.text)).font(.caption).foregroundStyle(result.ok ? Color.secondary : Color.dangerText).textSelection(.enabled)
@@ -1020,6 +1033,9 @@ struct ProjectDetail: View {
                     moreOnGitHub(commits.count - listLimit, d.compareUrl.flatMap(URL.init(string:)), host: GitHost(item))
                 }
             }
+        } else if let why = d.compareError {
+            Label(scrub(Details.unread(L("Could not compare what is live with the branch:", "Live-Stand und Branch ließen sich nicht vergleichen:"), why)),
+                  systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(Color.warningText).textSelection(.enabled)
         } else if item.hasNewCommits {
             Text(L("\(GitHost(item).name) could not compare what is live with the branch (rewritten branch, or the live commit is unknown).",
                    "\(GitHost(item).name) konnte Live-Stand und Branch nicht vergleichen (Branch umgeschrieben oder Live-Commit unbekannt)."))
@@ -1061,7 +1077,10 @@ struct ProjectDetail: View {
                     Button(L("All on \(GitHost(live).name)", "Alle auf \(GitHost(live).name)")) { SafeLink.open(u) }.buttonStyle(.link)
                 }
             }
-            if d.open.isEmpty {
+            if let why = d.openError {
+                Label(scrub(Details.unread(L("Could not read the open pull requests:", "Die offenen Pull Requests ließen sich nicht lesen:"), why)),
+                      systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(Color.warningText).textSelection(.enabled)
+            } else if d.open.isEmpty {
                 Text(L("None", "Keine")).font(.callout).foregroundStyle(.secondary)
             }
             LazyVStack(alignment: .leading, spacing: 6) {
@@ -1079,6 +1098,7 @@ struct ProjectDetail: View {
                         }
                     if pr.draft { tag(L("draft", "Entwurf")) }
                     if pr.bot == true { tag(L("bot", "Bot")) }
+                    if pr.mergeReady { tag(L("ready to merge", "merge-bereit")) }
                     Spacer(minLength: 8)
                     Image(systemName: pr.ci == "failed" ? "xmark.circle.fill" : pr.ci == "running" ? "clock" : pr.ci == "passed" ? "checkmark.circle.fill" : "minus.circle")
                         .foregroundStyle(pr.ci == "failed" ? Color.dangerText : pr.ci == "passed" ? Color.good : Color.secondary)

@@ -146,7 +146,7 @@ enum MainTexts {
     static func windowClosed(_ reason: String) -> String {
         let r = reason.trimmingCharacters(in: .whitespacesAndNewlines)
         let head = r.isEmpty ? L("No deploys now.", "Gerade keine Deploys.") : L("No deploys now: \(r).", "Gerade keine Deploys: \(r).")
-        return head + " " + L("The times are in Settings → Deploy → Deploy window.", "Die Zeiten stehen unter Einstellungen → Deploy → Deploy-Fenster.")
+        return head + " " + L("The times are in \(SettingsTab.deploy.path) → Deploy window.", "Die Zeiten stehen unter \(SettingsTab.deploy.path) → Deploy-Fenster.")
     }
 
     /// Every missing tool that matters, curl first.

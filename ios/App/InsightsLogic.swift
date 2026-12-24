@@ -20,14 +20,16 @@ enum HealthGrade {
 /// (Friday from 16:00 as in `DeployWarnings.fridayFromHour`, weekend), else green. It only advises; deploying stays a tap with Face ID.
 enum DayLight {
     enum Light: Int { case green, yellow, red, unknown }
-    enum Reason: Equatable { case frozen, notLoaded, failed(Int), building(Int), lateWeek, weekend, night }
-    static func verdict(failed: Int, building: Int, frozen: Bool = false, loaded: Bool = true, now: Date = Date(),
+    enum Reason: Equatable { case frozen, notLoaded, failed(Int), building(Int), bigQueue(Int), lateWeek, weekend, night }
+    static func verdict(failed: Int, building: Int, bigQueue: Int = 0, frozen: Bool = false, loaded: Bool = true, now: Date = Date(),
                         calendar: Calendar = .current) -> (light: Light, reasons: [Reason]) {
         var reasons: [Reason] = []
         if frozen { reasons.append(.frozen) }
         if !loaded { reasons.append(.notLoaded) }
         if failed > 0 { reasons.append(.failed(failed)) }
         if building > 0 { reasons.append(.building(building)) }
+        // Many commits wait and one of them migrates (DeployWarnings.migrationInBigQueue).
+        if bigQueue > 0 { reasons.append(.bigQueue(bigQueue)) }
         let wd = calendar.component(.weekday, from: now), hour = calendar.component(.hour, from: now)
         if wd == 1 || wd == 7 { reasons.append(.weekend) } else if wd == 6 && hour >= DeployWarnings.fridayFromHour { reasons.append(.lateWeek) }
         if wd != 1 && wd != 7 && (hour >= 20 || hour < 6) { reasons.append(.night) }

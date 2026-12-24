@@ -102,4 +102,29 @@ enum ApprovalInbox {
     static func filtered(_ list: [Entry], onlyMine: Bool, clients: [String]) -> [Entry] {
         onlyMine ? list.filter { isMine($0, clients: clients) } : list
     }
+
+    // MARK: As text
+
+    /// For the shortcut "My approvals": one line per request. With names hidden only the number is said. <partial>: the
+    /// read missed something, so there can be more.
+    static func text(_ list: [Entry], hideNames: Bool, partial: Bool) -> String {
+        var head = list.isEmpty ? L("No pull request waits for your approval.", "Kein Pull Request wartet auf deine Freigabe.")
+                                : L("Waiting for your approval: \(list.count).", "Warten auf deine Freigabe: \(list.count).")
+        if partial { head += " " + L("Not everything could be read.", "Nicht alles konnte gelesen werden.") }
+        if hideNames { return head }
+        return ([head] + list.map { "\($0.waiting.pull.repo) #\($0.waiting.pull.number): \($0.waiting.pull.title)" }).joined(separator: "\n")
+    }
+
+    // MARK: Order
+
+    /// Age times risk (TeamDaily.sorted): an old or risky request comes first.
+    static func sorted(_ list: [Entry], now: Date) -> [Entry] {
+        let iso = ISO8601DateFormatter()
+        let order = TeamDaily.sorted(list.map {
+            TeamDaily.Asking(id: $0.id, waitingSince: $0.waiting.pull.createdAt.flatMap { iso.date(from: $0) },
+                             risk: $0.changeClass == .emergency ? 2 : $0.changeClass == .normal ? 1 : 0)
+        }, now: now).map(\.id)
+        let byId = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return order.compactMap { byId[$0] }
+    }
 }

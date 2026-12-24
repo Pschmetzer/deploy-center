@@ -106,6 +106,9 @@ struct RepoCareView: View {
                 }
                 if !r.action.isEmpty { Text(hidden(r.action, r)).font(.caption) }
                 if !r.note.isEmpty { Text(hidden(r.note, r)).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
+                if let owner = LocalCheckout.belongs(folder: r.path, projects: (Store.current?.allItems ?? []).map { ($0.name, $0.repo, $0.domain ?? $0.link) }, mask: Demo.mask) {
+                    Text(owner).font(.caption).foregroundStyle(.secondary)
+                }
             }
         }
         .contextMenu {
