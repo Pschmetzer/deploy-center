@@ -23,7 +23,11 @@ ignored_list() {
   printf '%s' "${l:-[]}"
 }
 
-INSIGHTS_JQ='
+# A pull request merge that failed (lib/prsfix.sh: platform github, owner/repo#N) is no failed deploy: the figures leave it
+# out. `failing` still lists it and `timeline` still shows it.
+PRMERGE_JQ='def prmerge_failed: .result == "failed" and .platform == "github" and ((.name // "") | tostring | contains("#"));'
+
+INSIGHTS_JQ="$PRMERGE_JQ"'
   def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
   def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
   def started: (.result == "live" and (.platform | IN("cli", "claude", "disk") | not)) or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
@@ -35,9 +39,10 @@ INSIGHTS_JQ='
     . as $l | [ $l[] | select(.result == "other" and started and host != "cli") | . as $s | ($s | host) as $h
       | select(any($l[]; (.result | IN("live", "forced", "failed", "cancelled", "rollback")) and .name == $s.name
           and .t >= $s.t and .t <= $s.t + 7200 and (host as $o | ($o | startswith($h)) or ($h | startswith($o)))) | not) ];
-  def lines($now; $days): ($now - $days * 86400) as $since
+  def every_line($now; $days): ($now - $days * 86400) as $since
     | [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts}
         | select(.t != null and .t >= $since and .t <= $now) ];
+  def lines($now; $days): every_line($now; $days) | map(select(prmerge_failed | not));
   def outage_spans: reduce .[] as $e ({open: null, done: []};
     if $e.result == "failed" then (if .open == null then .open = $e.t else . end)
     elif ($e | started | not) then .
@@ -71,7 +76,7 @@ TIMELINE_JQ='
 # kind keeps one kind (deploy, failed, rollback ...); text keeps entries whose name or detail contains it (not case-sensitive).
 timeline_from() {
   insights_window "$1" "$2" | jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" --argjson limit "$4" --arg kind "${5:-}" --arg text "${6:-}" --arg platform "${TIMELINE_PLATFORM:-}" "$INSIGHTS_JQ$TIMELINE_JQ"'
-    timeline(lines($now; $days); $days; $project; $limit; $kind; $text; false)'
+    timeline(every_line($now; $days); $days; $project; $limit; $kind; $text; false)'
 }
 
 # timeline_cost_from <now> <days> <project> <limit> <kind> <text> <vercel spend this month or null> <vercel $/min or ""> <render $/min or "">:
@@ -85,7 +90,7 @@ timeline_cost_from() {
     --argjson spent "$7" --arg vr "${8:-}" --arg rr "${9:-}" "$INSIGHTS_JQ$TIMELINE_JQ"'
     def r2: (. * 100 | round) / 100;
     . as $in
-    | ($in | timeline(lines($now; $days); $days; $project; $limit; $kind; $text; true)) as $all
+    | ($in | timeline(every_line($now; $days); $days; $project; $limit; $kind; $text; true)) as $all
     | ($in | lines($now; 40) | map(select(started) | {platform:((.platform // "") | tostring | ascii_downcase), at:.at})) as $raw
     | ($now | strftime("%Y-%m")) as $month
     | ([$raw[] | select(.platform == "vercel" and (.at // "" | tostring | .[0:7]) == $month)] | length) as $vn

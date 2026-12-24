@@ -16,7 +16,7 @@ wrapped_from() {
   jq -cRs --argjson y "$1" "$INSIGHTS_JQ"'
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def top(f): group_by(f) | map({key: (.[0] | f), n: length}) | sort_by([-.n, .key]) | .[0] // null;
-    [split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null)
+    [split("\n")[] | fromjson? | select(type == "object") | select(prmerge_failed | not) | . + {t: ts} | select(.t != null)
       | . + {day: (.t | strflocaltime("%Y-%m-%d")), month: (.t | strflocaltime("%Y-%m")), wd: (.t | strflocaltime("%A")),
              year: (.t | strflocaltime("%Y") | tonumber)}
       | select(.year == $y and (.platform | IN("cli", "claude", "disk") | not))] | sort_by(.t) as $all

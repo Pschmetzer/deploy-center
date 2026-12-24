@@ -81,7 +81,8 @@ cim_from() {
 
 cim_print() {
   jq -r 'def money: if . == null then "" else "  $\(. * 100 | round / 100)" end;
-    if (.repos | length) == 0 then "No GitHub Actions runs in the last \(.days) day\(if .days == 1 then "" else "s" end)."
+    if (.repos | length) == 0 and (.unreadable | length) > 0 then "GitHub Actions minutes unknown: no repo could be read."
+    elif (.repos | length) == 0 then "No GitHub Actions runs in the last \(.days) day\(if .days == 1 then "" else "s" end)."
     else "GitHub Actions, last \(.days) day\(if .days == 1 then "" else "s" end): \(.minutes) min in \(.runs) run\(if .runs == 1 then "" else "s" end)\(.usd | money)",
       (.repos[] | "  \(.repo)  \(if .truncated then "at least " else "" end)\(.minutes) min, \(.runs) run\(if .runs == 1 then "" else "s" end)\(if .failed > 0 then ", \(.failed) failed" else "" end)\(.usd | money)",
         (.workflows[0:5][] | "    \(.name)  \(.minutes) min, \(.runs) run\(if .runs == 1 then "" else "s" end), \(.average) min each\(if .failed > 0 then ", \(.failed) failed" else "" end)\(.usd | money)"))
@@ -128,4 +129,5 @@ x_ci_minutes_main() {
   fi
   out="$(cim_from "$rows" "$days" "$price" "$fac")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; else cim_print "$out"; fi
+  jq -e '(.repos | length) > 0 or (.unreadable | length) == 0' <<<"$out" >/dev/null   # nothing read: exit 1
 }
