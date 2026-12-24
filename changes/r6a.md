@@ -3,4 +3,5 @@
 - "Changed only" is remembered for each tab on its own.
 - A row's right-click menu keeps all copy actions in one "Copy" submenu, now also with a Render service ID.
 - Settings marks the Platforms tab with a dot when a platform is not connected, and the Claude tab when autofix is half set up.
+- Drag platforms in Settings → Platforms to change the order of the tabs (and of ⌘1, ⌘2 …).
 - Render cron jobs no longer count commits as waiting; their row says each run takes the newest commit.

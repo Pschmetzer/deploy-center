@@ -426,7 +426,7 @@ struct SettingsView: View {
     /// Which platforms the main window shows. Vercel and Render are on; others are switched on here,
     /// once the `deploys` script knows them. The ones still to come are listed apart, without a switch.
     @ViewBuilder private var platformsSection: some View {
-        let rows = ProviderInfo.settingsRows(store.providers)
+        let rows = ProviderInfo.settingsRows(TabOrder.apply(store.providers))
         Section(L("Platforms", "Plattformen")) {
             let on = store.enabledProviders.count
             ForEach(rows.filter(\.available)) { row in
@@ -453,7 +453,14 @@ struct SettingsView: View {
                 }
                 // Switches need `deploys providers`; the last platform that is on stays on.
                 .disabled(!store.providersFromScript || switching != nil || last || (cliOnly && !isOn))
-                .help(last ? L("At least one platform stays on.", "Mindestens eine Plattform bleibt an.") : "")
+                .help(last ? L("At least one platform stays on.", "Mindestens eine Plattform bleibt an.")
+                           : L("Drag onto another platform to change the order of the tabs.", "Auf eine andere Plattform ziehen, um die Reihenfolge der Tabs zu ändern."))
+                .draggable(info.id)
+                .dropDestination(for: String.self) { ids, _ in
+                    guard let id = ids.first else { return false }
+                    store.moveTab(id, onto: info.id)
+                    return true
+                }
             }
             if !store.providersFromScript {
                 Text(L("This version of the deploys script always shows Vercel and Render.",

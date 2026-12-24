@@ -29,6 +29,12 @@ import AppKit
     expect("settings dot: routine without token, token without routine", [half("r", false), half(nil, true)], [true, true])
     expect("settings dot: none when complete or not started", [half("r", true), half(nil, false)], [false, false])
 
+    // Platform tabs, dragged into another order.
+    expect("tab order: dropped further left", TabOrder.moved(["a", "b", "c"], "c", onto: "a"), ["c", "a", "b"])
+    expect("tab order: dropped further right", TabOrder.moved(["a", "b", "c"], "a", onto: "c"), ["b", "c", "a"])
+    expect("tab order: unknown ids change nothing", TabOrder.moved(["a", "b"], "x", onto: "a"), ["a", "b"])
+    expect("tab order: saved first, new ones after", TabOrder.apply(ProviderInfo.builtIn, ["render", "gone"]).map(\.id).first ?? "-", "render")
+
     // A cron job runs the newest commit by itself: nothing waits on it.
     let json = #"[{"id":"crn-1","name":"acme","type":"cron_job","paused":false,"auto":false,"deployable":false,"changed":true,"pendingCommits":107,"pendingPRs":107}]"#
     let cron = (try? Store.decode(.render, Data(json.utf8)))?.first
