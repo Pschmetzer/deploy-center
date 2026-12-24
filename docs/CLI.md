@@ -469,7 +469,7 @@ deploys providers [--json]              # every platform: on or off, set up or n
 deploys providers enable netlify        # on; says the next step when it is not set up yet
 deploys <p> list                        # its projects (JSON where it has no table)
 deploys <p> autodeploy-off <name>|--all # pushes stop building
-deploys <p> autodeploy-on <name>        # back on
+deploys <p> autodeploy-on <name>        # back on (--all: only what Deploy Center switched off)
 deploys <p> deploy <name> [--preview]   # start one deploy
 deploys <p> rollback <name>
 deploys <vercel|netlify|cloudflare|firebase> previews <project>   # newest preview per pull request (Cloudflare: per branch; Firebase: per preview channel, with its expiry), with its URL (JSON, read only)

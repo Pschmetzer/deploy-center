@@ -244,6 +244,14 @@ expect "FEA-110: _meta says onDryRun (older copies would really switch on)" "$(l
 out="$(lib 'vercel_on --all --dry-run')"
 expect "FEA-110: the text form ends with nothing changed" "$(echo "$out" | tail -n 1)" "Dry run: nothing changed."
 
+# --all connects only what was switched off here (offAt): a mapped or hand-disconnected project stays off.
+fresh
+out="$(lib 'vercel_projects() { echo "[{\"name\":\"ours\"},{\"name\":\"mine\"}]"; }; vercel_on_one() { echo "connect $1"; }
+  printf "%s" "{\"ours\":{\"org\":\"me\",\"repo\":\"a\",\"offAt\":1},\"mine\":{\"org\":\"me\",\"repo\":\"b\"}}" > "$TMPDIR/r.json"; REPOS="$TMPDIR/r.json"; vercel_on --all
+  vercel_on --all --dry-run --json')"
+expect "on --all: only what was switched off here" "$(grep -o '^connect .*' <<< "$out" | tr '\n' ' '):$(grep -c 'mine stays off' <<< "$out")" "connect ours :1"
+expect "on --all --dry-run: the same" "$(tail -n 1 <<< "$out" | jq -c '[.items[] | [.name, .action]]')" '[["ours","on"],["mine","skip"]]'
+
 # --- FEA-042: a production build of a given commit must be on the remembered branch ---
 # gh: compare <ref>...<sha> answers GHCMP (identical, behind, ahead, diverged); GHCMP=down fails.
 cat > "$tmp/bin/gh" <<'SH'

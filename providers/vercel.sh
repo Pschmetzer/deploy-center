@@ -297,9 +297,8 @@ vercel_on_one() {
   echo "Vercel: $p deploys on push again ($r)"
 }
 
-# FEA-110: what `autodeploy-on` would do, without changing anything (reads only). Items are
-# "name<TAB>id<TAB>action<TAB>reason" on stdin (action on|skip|already); --json prints
-# {provider, dryRun:true, items:[{name, id, action, reason}], on, skipped}, otherwise one line each.
+# FEA-110: what `autodeploy-on` would do (reads only). Items are "name<TAB>id<TAB>action<TAB>reason" on stdin (action
+# on|skip|already); --json prints {provider, dryRun:true, items:[{name, id, action, reason}], on, skipped}, else one line each.
 vercel_on_plan() {  # [--json]
   local items; items="$(jq -R -s -c 'split("\n") | map(select(length > 0) | split("\t")
     | {name:.[0], id:.[1], action:.[2], reason:(if (.[3] // "") == "" then null else .[3] end)})')" || return 1
@@ -319,17 +318,17 @@ vercel_on() {
   # `deploys <p> autodeploy-on … --json` takes --json off the line and sets its json=1.
   [ "${json:-0}" != 1 ] || j=--json
   if [ -n "$dry" ]; then vercel_on_dry "${args[0]:-}" $j; return; fi
-  set -- "${args[@]+"${args[@]}"}"
-  local target="${1:-}" bad=0 skipped=0 names p
+  local target="${args[0]:-}" bad=0 skipped=0 names p
   [ -n "$target" ] || die "Give a project name or --all"
   if [ "$target" = "--all" ]; then
     names="$(vercel_projects | jq -r '.[] | select(.link | not) | .name')"
     for p in $names; do
       if ! jq -e --arg n "$p" '.[$n].repo != null' "$REPOS" >/dev/null; then skipped=$((skipped + 1)); echo "Vercel: $p skipped, its repo is not known (deploys vercel map)"; continue; fi
+      jq -e --arg n "$p" '.[$n].offAt != null' "$REPOS" >/dev/null || { echo "Vercel: $p stays off (not switched off here); switch it on by its name: deploys vercel autodeploy-on $p"; continue; }
       ( vercel_on_one "$p" ) || bad=$((bad + 1))
     done
     [ "$bad" = 0 ] || die "$bad Vercel project$([ "$bad" = 1 ] || echo s) could not be connected (see above); the others are done"
-    echo "Done. Every remembered Vercel project deploys on push again."
+    echo "Done. Every Vercel project switched off here deploys on push again."
   else
     vercel_on_one "$target"
   fi
@@ -353,6 +352,7 @@ vercel_on_dry() {  # <project>|--all [--json]
   while IFS=$'\t' read -r p linked; do
     [ -n "$p" ] || continue
     if [ "$linked" = true ]; then [ "$target" = --all ] || printf '%s\t%s\talready\tGit is connected\n' "$p" "$p"
+    elif [ "$target" = --all ] && ! jq -e --arg n "$p" '.[$n].offAt != null' "$REPOS" >/dev/null; then printf '%s\t%s\tskip\tstays off (not switched off here); switch it on by its name\n' "$p" "$p"
     elif [ -n "$(vercel_on_repo "$p")" ]; then printf '%s\t%s\ton\tconnect %s\n' "$p" "$p" "$(vercel_on_repo "$p")"
     else printf '%s\t%s\tskip\tthe repo is not known (deploys vercel map %s <owner/repo>)\n' "$p" "$p" "$p"; fi
   done < <(echo "$list" | jq -r '.[] | "\(.name)\t\(.link)"') | vercel_on_plan "${2:-}"
