@@ -352,7 +352,13 @@ contains "now live: German more" "$(jq -r .text <<<"$WEBHOOK_BODY")" '+2 weitere
 : > "$tmp/posts"
 add '{"at":"2026-12-11T09:59:10Z","platform":"Vercel","name":"pr-a","result":"live","prs":[{"n":7,"title":"New cart"}]}' '{"at":"2026-12-11T09:59:11Z","platform":"Vercel","name":"pr-b","result":"live"}' '{"at":"2026-12-11T09:59:12Z","platform":"Vercel","name":"pr-c","result":"failed","prs":[{"n":8,"title":"Not live"}]}'
 w --now $t0 >/dev/null
-expect "now live: a burst names them under their line, not for a failure" "$(posts | cut -d' ' -f2- | jq -r .text)" $'Deploy Center: 3 deploys\n- pr-a is live\n    #7 New cart\n- pr-b is live\n- pr-c failed'
+expect "now live: a burst names them after all its lines, not for a failure" "$(posts | cut -d' ' -f2- | jq -r .text)" $'Deploy Center: 3 deploys\n- pr-a is live\n- pr-b is live\n- pr-c failed\nNow live, pr-a:\n    #7 New cart'
+long="$(jq -cn '[range(10) | {n: ., title: ("A long pull request title, number \(.) of this release " * 2)}]')"
+: > "$tmp/posts"; printf '%s' '{"routes":[{"to":"DC_URL","format":"discord"}]}' > "$tmp/r-dc.json"
+add "{\"at\":\"2026-12-11T09:59:20Z\",\"platform\":\"Vercel\",\"name\":\"big-a\",\"result\":\"live\",\"prs\":$long}" "{\"at\":\"2026-12-11T09:59:21Z\",\"platform\":\"Vercel\",\"name\":\"big-b\",\"result\":\"live\",\"prs\":$long}" \
+    "{\"at\":\"2026-12-11T09:59:22Z\",\"platform\":\"Vercel\",\"name\":\"big-c\",\"result\":\"failed\"}"
+DC_URL=https://dc.example.test/h w --now $t0 --routes "$tmp/r-dc.json" >/dev/null
+contains "now live: titles cut off for Discord never take a failure with them" "$(posts | cut -d' ' -f2- | jq -r .content)" '- big-c failed'
 
 # A deploy forced past a gate: said with who and why. The app writes "forced" for the live deploy itself.
 export DEPLOYS_CONFIG="$tmp/cfg-force"; j="$tmp/j-force.jsonl"; : > "$j"; : > "$tmp/posts"

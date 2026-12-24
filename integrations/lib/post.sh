@@ -281,7 +281,7 @@ mail_send() {
 # Its link ("url") wins over the link argument. Nothing here deploys or rolls back: for a live or failed deploy the
 # message carries a rollback HINT (the commands to look and decide), as text. DEPLOYS_LANG=de for German.
 # Sets $WEBHOOK_BODY and $WEBHOOK_TYPE like webhook_body; returns 1 with a message for a bad event.
-# shipped($lang): the pull requests a live event took out, as lines; used here and by the burst list of watch.sh.
+# shipped($lang): the pull requests a live event took out, as lines; used here and under the burst list of watch.sh.
 # shellcheck disable=SC2016  # $p and $more are jq's
 WEBHOOK_SHIPPED_DEF='def shipped($lang): . as $e
   | [(if $e.status == "live" and ($e.prs | type) == "array" then $e.prs[] else empty end)

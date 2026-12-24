@@ -327,7 +327,7 @@ plan="$(TZ="$tz" jq -c --argjson old "$old" --argjson routes "$routes" --argjson
 plan="$(jq -c --argjson rem "$reminded" --argjson at "$remind_at" --argjson sent "$asked" --argjson esc "$escalated" '. + {reminded:$rem, remindCheckedAt:$at, approvalSent:$sent, escalated:$esc}' <<<"$plan")"
 
 title() {  # title <event json>: the one line of a list
-  jq -r --arg lang "$lang" "$WEBHOOK_SHIPPED_DEF"'
+  jq -r --arg lang "$lang" '
     def pad: tostring | if length < 2 then "0" + . else . end;
     def dur: floor as $s | if $s >= 60 then "\($s / 60 | floor) min \($s % 60 | pad) s" else "\($s) s" end;
     (if $lang == "de" then {live:"ist live", failed:"fehlgeschlagen", rolledback:"zurückgerollt", waiting:"wartet seit", approval:"wartet auf Freigabe", forced:"wurde erzwungen"}
@@ -339,8 +339,7 @@ title() {  # title <event json>: the one line of a list
       + (if .failedInARow then (if $lang == "de" then " – \(.failedInARow) Mal in Folge" else " – \(.failedInARow) times in a row" end) else "" end)
       + (if .failingMinutes then (if $lang == "de" then " – seit \(.failingMinutes) min nicht behoben" else " – still failing after \(.failingMinutes) min" end) else "" end)
       + (if .usualDuration then (if $lang == "de" then " – langsamer, sonst \(.usualDuration | dur)" else " – slower, usually \(.usualDuration | dur)" end) else "" end)
-      + (if .forcedReason then (if $lang == "de" then " – erzwungen: " else " – forced: " end) + .forcedReason else "" end)
-      + (shipped($lang) | map("\n    " + .) | join(""))' <<<"$1"
+      + (if .forcedReason then (if $lang == "de" then " – erzwungen: " else " – forced: " end) + .forcedReason else "" end)' <<<"$1"
 }
 
 post_one() {  # posts $WEBHOOK_BODY to $url as $format (or prints it in a dry run)
@@ -375,6 +374,12 @@ while IFS='|' read -r rid rto rformat; do
       if [ "$lang" = de ]; then text="Deploy Center: $n Deploys"; else text="Deploy Center: $n deploys"; fi
       while IFS= read -r ev; do text="$text
 - $(title "$ev")"; done < <(jq -c '.[]' <<<"$batch")
+      # The pull requests come after every line: a list too long for the target is cut there, never a failure.
+      shipped="$(jq -r --arg lang "$lang" "$WEBHOOK_SHIPPED_DEF"'
+        .[] | shipped($lang) as $s | select($s != [])
+        | (if $lang == "de" then "Jetzt live, " else "Now live, " end) + .project + ":", ($s[] | "    " + .)' <<<"$batch")"
+      [ -z "$shipped" ] || text="$text
+$shipped"
       if webhook_body "$format" "$text" "${DEPLOYS_NOTIFY_LINK:-}" "Open" && post_one; then ok="${ok//0/1}"; else rc=1; fi
     else
       k=0
