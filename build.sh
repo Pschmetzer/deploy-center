@@ -110,7 +110,7 @@ STRICT_FLAGS_TC=(); [ "$strict" = 0 ] || STRICT_FLAGS_TC=(-warnings-as-errors)
 if [ "$typecheck" = 1 ]; then
   tc_modules="${DC_MODULE_CACHE:-$HOME/Library/Caches/deploy-center-build}"
   mkdir -p "$tc_modules" 2>/dev/null && [ -w "$tc_modules" ] || tc_modules="$(mktemp -d)"
-  swiftc -typecheck -parse-as-library -swift-version 5 -module-name DeployCenter -F "$SPARKLE" \
+  swiftc -typecheck -wmo -parse-as-library -swift-version 5 -module-name DeployCenter -F "$SPARKLE" \
     -target "$(uname -m)-apple-macosx$MIN_OS" -module-cache-path "$tc_modules/ModuleCache-$(uname -m)" \
     ${STRICT_FLAGS_TC[@]+"${STRICT_FLAGS_TC[@]}"} app/*.swift shared/*.swift || die "the type check failed (see above)"
   echo "build.sh: type check passed (app/ and shared/, $(uname -m))"

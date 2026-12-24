@@ -22,7 +22,8 @@ key="$( { swiftc -version 2>&1; for f in "${srcs[@]}" tests/app/*.swift; do echo
 if [ -z "${DC_TEST_NO_CACHE:-}" ] && [ -x "$cache_dir/tests-$key" ]; then
   cp "$cache_dir/tests-$key" "$out/tests"; echo "--- test binary from the cache (same sources, same compiler)"
 else
-  swiftc -swift-version 5 -o "$out/tests" "${srcs[@]}" tests/app/*.swift
+  # As one module (-wmo): without it swiftc works through 640 files one by one and reads all the others each time.
+  swiftc -swift-version 5 -wmo -num-threads 4 -o "$out/tests" "${srcs[@]}" tests/app/*.swift
   if [ -z "${DC_TEST_NO_CACHE:-}" ] && mkdir -p "$cache_dir" 2>/dev/null; then
     rm -f "$cache_dir"/tests-* 2>/dev/null; cp "$out/tests" "$cache_dir/tests-$key" 2>/dev/null || true
   fi
@@ -30,7 +31,7 @@ fi
 # The app's sources in Swift 5 mode with Swift 6's concurrency checks: data races show up as
 # warnings (counted here, listed with DC_CONCURRENCY=1), nothing fails on them. Not the test file:
 # its top-level code would need main-actor annotations only for this check.
-swiftc -swift-version 5 -strict-concurrency=complete -typecheck "${srcs[@]}" 2> "$out/warnings" || { cat "$out/warnings" >&2; exit 1; }
+swiftc -swift-version 5 -wmo -strict-concurrency=complete -typecheck "${srcs[@]}" 2> "$out/warnings" || { cat "$out/warnings" >&2; exit 1; }
 warn_count="$(grep -c ': warning:' "$out/warnings" || true)"
 echo "--- concurrency warnings in the app: $warn_count"
 # The road to Swift 6: the count may fall, never rise. tests/concurrency-baseline.txt holds the number to hold (a first line
