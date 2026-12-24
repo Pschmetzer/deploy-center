@@ -94,3 +94,20 @@ echo '{broken' > "$DEPLOYS_CONFIG/balances.json"
 has "a damaged file is not replaced" "$(cli balances set x --amount 1 2>&1)" "could not be read"
 expect "and stays as it is" "$(cat "$DEPLOYS_CONFIG/balances.json")" "{broken"
 [ "$fails" = 0 ]
+
+# A Mac that slept: the check reads back to the last complete check (plus a margin, at most 3 days), and a key saved
+# meanwhile is not lost (backlog 2652553828).
+printf '%s\n' '{"checked":1800000000,"keyed":{"shop:anthropic":1799999000}}' > "$DEPLOYS_CONFIG/balances-state.json"
+since() { DEPLOYS_NOW="$1" DEPLOYS_LIB=1 bash -c '. ./deploys; . lib/x-balances.sh; balances_since'; }
+expect "since: a short gap reads 2h at least" "$(since 1800003600)" "3h"
+expect "since: a night's sleep is read back" "$(since $((1800000000 + 10 * 3600)))" "12h"
+expect "since: at most 3 days" "$(since $((1800000000 + 30 * 86400)))" "72h"
+rm -f "$DEPLOYS_CONFIG/balances-state.json"
+expect "since: no earlier check, 2h" "$(since 1800003600)" "2h"
+echo '[{"id":"anthropic-main","service":"anthropic","projects":["shop","blog"],"amount":50,"seen":1800000000}]' > "$DEPLOYS_CONFIG/balances.json"
+# a refusal found while the state is rewritten keeps a key saved at the same time
+printf '%s\n' '{"checked":1800000000,"keyed":{"shop:anthropic":1799999000},"hits":{"shop:anthropic":1}}' > "$DEPLOYS_CONFIG/balances-state.json"
+echo '{"type":"log","data":{"timestamp":"2027-01-15T08:30:00Z","message":"400 Your credit balance is too low to access"}}' > "$DEPLOYS_BALANCES_FIXTURE/shop.log"; : > "$DEPLOYS_BALANCES_FIXTURE/blog.log"
+DEPLOYS_NOW=1800030000 cli balances watch >/dev/null 2>&1
+expect "watch keeps keyed" "$(jq -c '.keyed' "$DEPLOYS_CONFIG/balances-state.json")" '{"shop:anthropic":1799999000}'
+expect "watch sets checked" "$(jq .checked "$DEPLOYS_CONFIG/balances-state.json")" "1800030000"
