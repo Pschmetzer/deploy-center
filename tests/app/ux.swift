@@ -8,10 +8,10 @@ import AppKit
                                        timeZone: TimeZone(identifier: "UTC")!)
     expect("messages export: oldest first, one line each", exported.split(separator: "\n").count, 2)
     expect("messages export: status words", exported.contains("OK") && exported.contains("FAILED  b failed"), true)
-    expect("menu bar: both", MenuBarSummary.text(waiting: 5, failed: 2) ?? "", L("5 waiting, 2 failed", "5 warten, 2 fehlgeschlagen"))
+    expect("menu bar: both", MenuBarSummary.text(waiting: 5, failed: 2) ?? "", L("5 projects waiting, 2 failed", "5 Projekte warten, 2 fehlgeschlagen"))
     expect("menu bar: only failed", MenuBarSummary.text(waiting: 0, failed: 1) ?? "", L("1 failed", "1 fehlgeschlagen"))
     expect("menu bar: nothing", MenuBarSummary.text(waiting: 0, failed: 0) == nil, true)
-    expect("menu bar: running builds come first", MenuBarSummary.text(waiting: 2, failed: 0, building: 1) ?? "", L("1 building, 2 waiting", "1 baut, 2 warten"))
+    expect("menu bar: running builds come first", MenuBarSummary.text(waiting: 2, failed: 0, building: 1) ?? "", L("1 building, 2 projects waiting", "1 baut, 2 Projekte warten"))
     var runI = Item(id: "r", name: "r", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil); runI.state = .running("x")
     var queI = runI; queI = Item(id: "q", name: "q", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil); queI.state = .queued
     expect("menu bar: a queued deploy is not building", MenuBarSummary.building([runI, queI], hidden: { _ in false }), 1)
