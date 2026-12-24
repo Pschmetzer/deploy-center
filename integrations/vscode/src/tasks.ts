@@ -13,7 +13,7 @@ export interface DeploysTaskDefinition extends vscode.TaskDefinition { command: 
 export function taskArgs(d: { command?: unknown; project?: unknown }): string[] | null {
   if (typeof d.command !== "string" || !(TASK_COMMANDS as readonly string[]).includes(d.command)) return null;
   const project = typeof d.project === "string" ? d.project.trim() : "";
-  if (project && !/^[A-Za-z0-9._][A-Za-z0-9._:-]*$/.test(project)) return null;
+  if (project && (project.includes("..") || !/^[A-Za-z0-9._][A-Za-z0-9._:-]*(\/[A-Za-z0-9._-]+)?$/.test(project))) return null;
   if (d.command === "logs") return project ? ["logs", project] : null;
   return project && d.command !== "changed" ? [d.command, project] : [d.command];
 }

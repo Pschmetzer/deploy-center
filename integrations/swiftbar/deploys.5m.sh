@@ -53,7 +53,7 @@ jq -e 'type == "array"' >/dev/null 2>&1 <<<"$waiting" || { waiting='[]'; known=f
 jq -r --argjson waiting "$waiting" --argjson known "$known" --argjson de "$de" --arg bin "$bin" --argjson now "$(date +%s)" '
   def t(en; dee): if $de then dee else en end;
   # Only plain names reach a menu line or a parameter: "|" would start the line'"'"'s options.
-  def plain: select((.name // "") | test("^[A-Za-z0-9._-]+$")) | select((.platform // "") | test("^[a-z0-9-]+$"));
+  def plain: select((.name // "") | test("^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$")) | select((.platform // "") | test("^[a-z0-9-]+$"));
   # The phase the CLI gives decides (CRASHED, UNHEALTHY, ABANDONED and rejected are failed too); else the raw state.
   def failed: if (.phase | type) == "string" then .phase == "failed" else (.state // .lastState // "") | test("fail|error|crash|unhealthy|degraded|abandon|reject"; "i") end;
   def ref: "\(.platform):\(.name)";
