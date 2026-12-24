@@ -2818,46 +2818,46 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - (Profil-Erfüllung braucht 1423 als Datei) Bericht „Profil-Erfüllung über Zeit“ (monatlich). (`WeeklyReport.swift`) Status: PR [dc-task:0706395871]
 - (vorhanden ähnlich: `deploys policy`) CLI `deploys compliance check --profile`.
 - (Profil-Erfüllung braucht 1423 als Datei) Tests der Profile (bash/Swift). Status: PR (bash-Teil schon vorhanden: `tests/ios-rule-tests.sh` prüft die drei Profile mit `team validate` und Schema; ein Test der Profil-Erfüllung wartet auf die Funktion selbst, Swift nicht baubar auf Linux) [dc-task:0813446100]
-- (das Audit-Log wird als Ganzes gekürzt (AuditTrail, keep)) Datenhaltung bei Policy-Ablehnungen begrenzt (letzte 500). (`AuditLog.swift`)
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Policy-Prüfung beim Öffnen des Details vorab (Knopf-Zustand sofort richtig). (`ProjectDetail.swift`)
-- (die Entscheidung ist rein und billig; ein Cache wäre nur eine Fehlerquelle) Policy-Ergebnis gecacht 30 s, invalidiert bei Teamdatei-, MDM-, Zeitfenster-Wechsel. (`Policy.swift`)
+- [x] (⏭ falsch: einzelne Ablehnungen zu streichen bricht die Hash-Kette; das Log wird nur als Ganzes nach Aufbewahrungsfrist gekürzt, `AuditRotation`) Datenhaltung bei Policy-Ablehnungen begrenzt (letzte 500). (`AuditLog.swift`)
+- [x] (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Policy-Prüfung beim Öffnen des Details vorab (Knopf-Zustand sofort richtig). (`ProjectDetail.swift`)
+- [x] (⏭ die Entscheidung ist rein und billig; ein Cache wäre nur eine Fehlerquelle) Policy-Ergebnis gecacht 30 s, invalidiert bei Teamdatei-, MDM-, Zeitfenster-Wechsel. (`Policy.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Timer im Detail, der zum Änderungszeitpunkt neu prüft.
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Policy-Debug-Ansicht (Eingaben, Zwischenschritte) hinter Entwickler-Schalter.
 - (hängt an der Debug-Ansicht (1436); `Policy.describe` liegt bereit) Debug-Text teilbar (ohne Namen). (`Policy.swift`)
 - (hängt an der Debug-Ansicht (1436)) Entwickler-Schalter per MDM gesperrt. (`ManagedConfig.swift`)
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Sortierung `TeamDaily.sorted`) Freigabe-Liste sortiert nach Alter und Risiko. (`ApprovalsView`)
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Liste zeigt Change-Klasse. Status: PR (aus den Dateien des Pull Requests nach den Regeln von `lib/risk.sh`) [dc-task:0621538886]
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Liste filtert „nur meine Kunden/Teams“. Status: PR (Anfragen über eigene GitHub-Teams und selbst gewählte Kunden) [dc-task:1373665836]
-- (PhoneStoreNotes nur mit Xcode testbar) Freigabe-Zähler als Badge (Option statt Fehler-Zähler). (`PhoneStoreNotes.swift`) Status: PR (vierte Wahl „Offene Freigaben“ beim Kennzeichen; das iPhone zählt selbst über das Deploy-Tor) [dc-task:3132767736]
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Widget (klein): Zahl offener Anfragen an mich. (`widgets/`) Status: PR (`ApprovalsWidget`) [dc-task:0577564303]
+- [x] (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Sortierung `TeamDaily.sorted`) Freigabe-Liste sortiert nach Alter und Risiko. (`ApprovalsView`)
+- [x] (schon da: `ApprovalInboxView`, Zeile je Anfrage) Freigabe-Liste zeigt Change-Klasse. Status: PR (aus den Dateien des Pull Requests nach den Regeln von `lib/risk.sh`) [dc-task:0621538886]
+- [x] (schon da: `ApprovalInbox.filtered`, Schalter in `ApprovalInboxView`) Freigabe-Liste filtert „nur meine Kunden/Teams“. Status: PR (Anfragen über eigene GitHub-Teams und selbst gewählte Kunden) [dc-task:1373665836]
+- [x] (schon da: `SettingsLogic.badge`, `approvalsOpen()`) Freigabe-Zähler als Badge (Option statt Fehler-Zähler). (`PhoneStoreNotes.swift`) Status: PR (vierte Wahl „Offene Freigaben“ beim Kennzeichen; das iPhone zählt selbst über das Deploy-Tor) [dc-task:3132767736]
+- [x] (schon da: `widgets/ApprovalsWidget.swift`, im Bundle) Freigabe-Widget (klein): Zahl offener Anfragen an mich. (`widgets/`) Status: PR (`ApprovalsWidget`) [dc-task:0577564303]
 - Freigabe aus Widget? ⏭ Schreib-Aktion nur in der App mit Face ID.
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Kurzbefehl „Meine Freigaben“ (Liste als Text). (`Intents.swift`)
-- Audit-Ansicht „Heute“ als Standard. (`AuditLogView`) Status: PR (noch nicht in Xcode gebaut) [dc-task:4189762942]
-- Audit-Ansicht gruppiert nach Tag (wie Verlauf). Status: PR (noch nicht in Xcode gebaut) [dc-task:1105417699]
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Audit-Eintrag antippen Status: PR (Ansicht je Eintrag) [dc-task:1710649505]
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Audit-Eintrag mit Policy-Gründen aufklappbar. Status: PR [dc-task:0434130895]
+- [x] (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Kurzbefehl „Meine Freigaben“ (Liste als Text). (`Intents.swift`)
+- [x] (schon da: `AuditLogView.todayOnly`) Audit-Ansicht „Heute“ als Standard. (`AuditLogView`) Status: PR (noch nicht in Xcode gebaut) [dc-task:4189762942]
+- [x] (schon da: `AuditLog.days` in `AuditLogView`) Audit-Ansicht gruppiert nach Tag (wie Verlauf). Status: PR (noch nicht in Xcode gebaut) [dc-task:1105417699]
+- [x] (schon da: `AuditEntryView`) Audit-Eintrag antippen Status: PR (Ansicht je Eintrag) [dc-task:1710649505]
+- [x] (schon da: `DisclosureGroup` mit `AuditReasons`) Audit-Eintrag mit Policy-Gründen aufklappbar. Status: PR [dc-task:0434130895]
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Konto-Einrichtung geführt (Anbieter wählen, Rolle prüfen, Testabruf, Etikett) – Assistent. (`SetupGuideView.swift`)
-- (SetupPlan.swift nur mit Xcode testbar) Reine Logik Einrichtungs-Schritte mit Zustand (vorhanden SetupPlan) für weitere Konten erweitern. Status: PR (`AccountSetup`: reine Logik; die Oberfläche des Assistenten fehlt noch) [dc-task:1263606039]
-- (SetupPlan.swift nur mit Xcode testbar) Einrichtung prüft Policy (erlaubte Anbieter/Teams) vor dem Speichern. Status: PR (`SetupPolicy`) [dc-task:1900610199]
+- [x] (schon da: `AccountSetup` mit Test in `ios/Tests/main.swift`; die Oberfläche ist der Punkt darüber) Reine Logik Einrichtungs-Schritte mit Zustand (vorhanden SetupPlan) für weitere Konten erweitern. Status: PR (`AccountSetup`: reine Logik; die Oberfläche des Assistenten fehlt noch) [dc-task:1263606039]
+- [x] (schon da: `SetupPolicy.refusals` vor dem Speichern in `SettingsView` und `PhoneStore`) Einrichtung prüft Policy (erlaubte Anbieter/Teams) vor dem Speichern. Status: PR (`SetupPolicy`) [dc-task:1900610199]
 - [x] (SetupPlan.swift nur mit Xcode testbar) Test: Vercel-Team nicht in `vercelTeamIds` Status: PR (schon vorhanden: „setup policy: a Vercel team outside vercelTeamIds is refused“ in `ios/Tests/main.swift`) [dc-task:0974218014]
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Deploy-Dialog zeigt Ziel-Umgebung groß und farbig (Prod rot). (`Asks.swift`) Status: PR (das iPhone deployt nur nach Produktion: rotes Banner in einem Blatt) [dc-task:0477311742]
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Vergleich `TeamDaily.confirms`) Prod-Deploy verlangt Eintippen des Projektnamens (Option/MDM `typeToConfirm`). (`Asks.swift`)
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session; `TeamDaily.confirms(count:)`) Massen-Deploy verlangt Eintippen der Anzahl. (`Asks.swift`)
+- [x] (schon da: rotes Banner in `AskSheet`) Deploy-Dialog zeigt Ziel-Umgebung groß und farbig (Prod rot). (`Asks.swift`) Status: PR (das iPhone deployt nur nach Produktion: rotes Banner in einem Blatt) [dc-task:0477311742]
+- [x] (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Vergleich `TeamDaily.confirms`) Prod-Deploy verlangt Eintippen des Projektnamens (Option/MDM `typeToConfirm`). (`Asks.swift`)
+- [x] (SwiftUI/Xcode: bleibt für die lokale iOS-Session; `TeamDaily.confirms(count:)`) Massen-Deploy verlangt Eintippen der Anzahl. (`Asks.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamDaily.someoneElse`) Abbruch eines Builds anderer Personen: Hinweis „gestartet von dev-two“. (`Asks.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamDaily.someoneElse`) Rollback anderer Personen-Deploys: gleicher Hinweis. (`Asks.swift`)
 - Kein Deploy während Gespräch (CallKit aktiv)? ⏭ geringer Nutzen.
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Handoff mit veraltetem Zustand
+- [x] (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Handoff mit veraltetem Zustand
 - [x] (Schlüsselbund: nur mit Xcode testbar) Schlüsselbund-Zugriff im Hintergrund nur ohne strengen Schutz; mit strengem Schutz Hintergrundabruf aus und erklärt (vorhanden … (`KeepAlive.swift`) Status: PR [dc-task:0862883404]
 - [x] (Schlüsselbund: nur mit Xcode testbar) Prüfung: Hintergrund-Code liest keine Schlüssel, wenn `strict` gesetzt. Status: PR (`check-security.py`, Regel `strict`) [dc-task:3218871692]
 - (App-Store-Texte pflegt der Release (scripts/bump.sh)) Sicherheits-Changelog der iPhone-App (Abschnitt in What's New). (`ios/AppStore`)
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Sicherheitskontakt in der App (SECURITY.md-Weg) für Firmenkunden.
+- [x] (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Sicherheitskontakt in der App (SECURITY.md-Weg) für Firmenkunden.
 - („verwaltet“ ist nur auf dem Gerät lesbar: Xcode) „Sicher ab Werk“-Ziel: strenger Schutz für neue Installationen auf verwalteten Geräten automatisch. (`ManagedConfig.swift`)
-- (SecurityCheck-Anzeige: Xcode) Sicherheits-Selbsttest bei jedem App-Update einmal (Hinweis bei Verschlechterung). (`SecurityCheck.swift`) Status: PR [dc-task:1399603878]
-- (MDM-Feedback: nur auf dem Gerät) Sicherheits-Selbsttest-Ergebnis im MDM-Feedback. (`ManagedConfig.swift`) Status: PR
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Kurze „Für Admins“-Karte beim ersten Start auf verwalteten Geräten. (`GuideCards.swift`)
-- (hängt an der Karte (1502)) Text dieser Karte en/de. (`GuideCards.swift`)
-- (Diagnostics.swift nur mit Xcode testbar) Audit, Policy und MDM im Diagnose-Paket als je eine Zeile Zusammenfassung.
-- (Diagnostics.swift nur mit Xcode testbar) Diagnose nennt Teamdatei-SHA (gekürzt), nie Inhalt.
+- [x] (schon da: `SecurityViews.selfTest`, einmal je Version) Sicherheits-Selbsttest bei jedem App-Update einmal (Hinweis bei Verschlechterung). (`SecurityCheck.swift`) Status: PR [dc-task:1399603878]
+- [x] (schon da: `securityCheck` in `ManagedConfig.feedback`) Sicherheits-Selbsttest-Ergebnis im MDM-Feedback. (`ManagedConfig.swift`) Status: PR
+- [x] (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Kurze „Für Admins“-Karte beim ersten Start auf verwalteten Geräten. (`GuideCards.swift`)
+- [x] (hängt an der Karte (1502)) Text dieser Karte en/de. (`GuideCards.swift`)
+- [x] (Diagnostics.swift nur mit Xcode testbar) Audit, Policy und MDM im Diagnose-Paket als je eine Zeile Zusammenfassung.
+- [x] (Diagnostics.swift nur mit Xcode testbar) Diagnose nennt Teamdatei-SHA (gekürzt), nie Inhalt.
 - [x] „Wer arbeitet gerade woran“: laufende Builds mit Starter (`creator`) in einer Liste. (`RecentDeploysView.swift`)
 - (`deploys new-projects` vergleicht mit seiner eigenen Liste; eine geteilte Fixture brächte wenig) CLI `deploys new-projects` (vorhanden) – gleiche Regel, Fixture teilen.
 - (die CLI kennt Konten nur je Anbieter-Login; `TeamDaily.ambiguous` liegt bereit) Hinweis in `team lint`: Name mehrdeutig über Konten (`lib/team.sh`)

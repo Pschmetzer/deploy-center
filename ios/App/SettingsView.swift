@@ -42,6 +42,7 @@ struct SettingsView: View {
     @AppStorage(DetailOpenSection.inAppKey) var linksInApp = false
     @AppStorage(PrivacyMode.hideAuthorsKey) var hideAuthors = false
     @AppStorage(Keychain.strictKey) var strictKeys = false
+    @AppStorage("typeToConfirm") var typeToConfirm = false
     @AppStorage("showTips") var showTips = true
     @AppStorage(QuietHours.onKey) var quietOn = false
     @AppStorage(QuietHours.fromKey) var quietFrom = QuietHours.defaultFrom

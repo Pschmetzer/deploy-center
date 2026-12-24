@@ -83,6 +83,11 @@ struct ProjectDetail: View {
             ToolbarItem(placement: .primaryAction) { StatusCardShare(project: p) }
         }
         .refreshable { await store.refreshByHand(); refreshes += 1 }
+        // The deploy gate is asked as soon as a waiting project is shown, so a lock shows before the tap. Reads only.
+        .task(id: p.key + (p.headSha ?? "") + "\(refreshes)") {
+            // Without the audit log's write probe: the question and the tap still make it.
+            if p.changed && p.deployable && RateGate.until == nil { await store.precheckDeploy(p, checkLog: false) }
+        }
         // The pull is felt when it ends: an error when this project's provider could not be read.
         .sensoryFeedback(trigger: refreshes) { _, _ -> SensoryFeedback? in
             Haptics.on ? (store.offline || store.stale.contains(p.provider) ? .error : .success) : nil
@@ -107,7 +112,10 @@ struct ProjectDetail: View {
     private func handoff(_ a: NSUserActivity, _ p: PhoneProject) {
         let hidden = PhoneStore.hideNames
         a.title = hidden ? NameMask.alias(p.key) : p.shownName
-        a.userInfo = ["project": p.key]
+        // The commit goes along: the other device asks only when that one still waits.
+        var info = ["project": p.key]
+        if let sha = p.headSha { info["sha"] = sha }
+        a.userInfo = info
         a.isEligibleForHandoff = true; a.isEligibleForSearch = false
         // A Mac continues with the project's dashboard in its browser (IDEEN-12 C35); nothing is started by it.
         a.webpageURL = hidden ? nil : p.dashboardURL

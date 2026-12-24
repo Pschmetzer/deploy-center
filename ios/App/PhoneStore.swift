@@ -727,8 +727,8 @@ final class PhoneStore: ObservableObject, DeployStage {
         }
         // A note for one commit never leads to deploying another: then the project only opens.
         if let sha, TeamDaily.action(madeFor: sha, headNow: p.headSha) == .openOnly {
-            say(L("\(p.shownName) waits on another commit than the notification named. Nothing was started.",
-                  "\(p.shownName) wartet auf einen anderen Commit als den der Mitteilung. Es wurde nichts gestartet."))
+            say(L("\(p.shownName) waits on another commit than the one asked for. Nothing was started.",
+                  "\(p.shownName) wartet auf einen anderen Commit als den angefragten. Es wurde nichts gestartet."))
             return
         }
         // The same checks as the deploy itself, before the question opens: a refusal says why instead.

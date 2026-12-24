@@ -61,6 +61,9 @@ struct DetailActionSection: View {
             VStack(alignment: .leading, spacing: 4) {
                 if let why = deployOff {
                     Text(L("Deploy is off: ", "Deploy ist aus: ") + why)
+                } else if let lock = store.gateLocks[p.key] {
+                    // The button stays: its question asks the gate again and names the same reasons.
+                    Label(([L("Deploy is locked:", "Deploy ist gesperrt:")] + lock.lines).joined(separator: "\n"), systemImage: "lock")
                 }
                 // Offline is said once, above; an open question is no reason to name.
                 if !store.offline && !asks.busy, !asks.canRollBack(p, store), let why = asks.rollbackBlocked(p, store) {

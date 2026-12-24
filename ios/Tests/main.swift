@@ -1428,6 +1428,12 @@ do {
     check(Diagnostics.report(fm).contains("Managed: yes · 2 wrong values · unknown keys: requireAppLok · policy: DC-P003") && !r.contains("Managed:"),
           "diagnostics: the managed line, only when managed")
     check(Diagnostics.bytes(of: [URL(fileURLWithPath: "/nonexistent-x")]) == 0, "diagnostics: missing file")
+    let rows = [AuditLog.Row(at: "2026-01-02T10:00:00Z", event: "teamfile.loaded", result: "", platform: "GitHub", name: "secret-project", by: "", detail: "",
+                             teamFile: "3f2a9c1d4e5b6a7f8899"),
+                AuditLog.Row(at: "2026-01-03T10:00:00Z", event: AuditLog.Event.refused.rawValue, result: "", platform: "Vercel", name: "secret-project", by: "", detail: "")]
+    check(Diagnostics.auditLines(rows) == ["Audit log: 2 entries, newest 2026-01-03", "Policy: 1 refused in the log, team file 3f2a9c1d4e5b"],
+          "diagnostics: audit and team file in one line each, no name")
+    check(Diagnostics.auditLines([]) == ["Audit log: 0 entries, newest none", "Policy: 0 refused in the log, team file not seen"], "diagnostics: an empty log")
 }
 
 runListTests()

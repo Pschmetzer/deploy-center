@@ -159,7 +159,8 @@ struct DeployQuestions: ViewModifier {
                 AskSheet(title: L("Deploy \(plural(fresh.count, ("project", "Projekt"), ("projects", "Projekte")))?", "\(plural(fresh.count, ("project", "Projekt"), ("projects", "Projekte"))) deployen?"),
                          target: plural(fresh.count, ("project", "Projekt"), ("projects", "Projekte")),
                          lines: Self.allLines(fresh, skipped: skipped, store: store), names: fresh.map(\.shownName),
-                         confirm: L("Deploy \(fresh.count)", "\(fresh.count) deployen"), disabled: fresh.isEmpty) {
+                         confirm: L("Deploy \(fresh.count)", "\(fresh.count) deployen"), disabled: fresh.isEmpty,
+                         mustType: Self.typing(L("Type \(fresh.count) to confirm", "Zum Bestätigen \(fresh.count) eintippen")) { TeamDaily.confirms(typed: $0, count: fresh.count) }) {
                     asks.deployAll = nil; Task { await store.deployMany(fresh) }
                 } cancel: { asks.deployAll = nil }
             }
@@ -170,6 +171,11 @@ struct DeployQuestions: ViewModifier {
             } message: { r in
                 Text(Self.rollbackText(r.project, r.target))
             }
+    }
+
+    /// What the sheet asks to type, when the switch in Settings or the MDM's typeToConfirm wants it; else nil.
+    static func typing(_ prompt: String, _ matches: @escaping (String) -> Bool) -> (prompt: String, matches: (String) -> Bool)? {
+        ManagedConfig.current.typesToConfirm(user: UserDefaults.standard.bool(forKey: "typeToConfirm")) ? (prompt, matches) : nil
     }
 
     /// Hints start with "Note:" rather than an emoji, which VoiceOver reads as a word of its own.
@@ -237,7 +243,10 @@ private struct DeploySheet: View {
                                  : L("Deploy with \(store.unlockName)", "Mit \(store.unlockName) deployen")
         return AskSheet(title: nothingNew ? L("Nothing new to deploy", "Nichts Neues zu deployen") : L("Deploy \(p.shownName) on \(p.provider.rawValue)?", "\(p.shownName) auf \(p.provider.rawValue) deployen?"),
                         target: p.shownName + " · " + p.provider.rawValue, lines: question + (locked?.lines ?? []), names: [],
-                        confirm: locked == nil ? confirm : nil, extra: cache) {
+                        confirm: locked == nil ? confirm : nil, extra: cache,
+                        mustType: DeployQuestions.typing(L("Type \(p.shownName) to confirm", "Zum Bestätigen \(p.shownName) eintippen")) {
+                            TeamDaily.confirms(typed: $0, project: p.shownName)
+                        }) {
             close(); Task { await store.deploy(p) }
         } cancel: { close() }
     }
