@@ -38,6 +38,14 @@ extension PhoneStore {
     /// The project's folder in that repository. A central teamFileRepo has no such folder: only its root is read.
     private func teamFolder(_ p: PhoneProject) -> String? { ManagedConfig.current.teamFileRepo == nil ? p.rootDir : nil }
 
+    /// The team's freeze times of the file as last read for this project: no request, nothing written; empty when unread.
+    func cachedTeamFreezes(_ p: PhoneProject) -> [TeamRules.Freeze] {
+        guard let repo = teamRepo(p), let c = GateCache.team[repo + "\n" + (teamFolder(p) ?? "")] else { return [] }
+        var input = gateInput(p, .deploy, sha: nil, count: 1, message: nil)
+        input.team = c.read
+        return DeployGate.rules(input).rules?.freeze ?? []
+    }
+
     /// The decision for <kind> on <p>, reading GitHub (a cancel takes a team file read in the last hour). `service`:
     /// pause, restart or auto-deploy, asked like a cancel but with the file read anew. `checkLog`: a change is about to be
     /// made or shown, so the audit log is tried (it writes a file as large as the log: not for the badges and background

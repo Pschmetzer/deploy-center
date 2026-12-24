@@ -315,12 +315,8 @@ struct DeployHistoryView: View {
         loadedAt = Date()
         // For the timeline and the marks: rollbacks this iPhone recorded, and the freezes it knows about.
         rollbacks = IncidentStore.all().filter { $0.project == project.key }.flatMap(\.events).filter { $0.kind == .rollback }.map(\.at)
-        var team: [TeamRules.Freeze] = []
-        if !store.demo && !store.offline {
-            let outcome = await store.gate(project, .deploy, sha: nil)
-            team = outcome.rules?.freeze ?? []
-        }
-        freezes = Freeze.timeline(mdm: ManagedConfig.current.freezeCalendar ?? [], team: team, macUntil: nil, now: Date()).spans
+        freezes = Freeze.timeline(mdm: ManagedConfig.current.freezeCalendar ?? [], team: store.demo ? [] : store.cachedTeamFreezes(project),
+                                  macUntil: nil, now: Date()).spans
     }
 
     /// A number with its label, beside it while it fits and below it at accessibility sizes, with an info button
