@@ -280,7 +280,8 @@ if [ ! -f "$journal" ]; then
       | select((.target // "production") == "production" and ((.env // "") | test("^(preview|pr-[0-9]+)$") | not)
           and .trigger != "deploy-preview" and .trigger != "branch-deploy")
       | ((.state // "") | ascii_downcase) as $s
-      | (if ($s | test("fail|error|crash|unhealthy|degraded|abandon|reject")) then "failed" elif ($s | test("^(ready|live|success|succeeded|deployed|active)$")) then "live" else empty end) as $r
+      # deactivated (Render) and superseded (DigitalOcean) were live once, so not the phase: it calls them canceled.
+      | (if ($s | test("fail|error|crash|unhealthy|degraded|abandon|reject")) then "failed" elif ($s | test("^(ready|live|success|succeeded|succeed|deployed|active|healthy|finished|finalized|deactivated|superseded)$")) then "live" else empty end) as $r
       | {at, name: $n, platform: $p, result: $r, seconds: null, label: $l}' <<<"$h" >> "$tmp_hist" 2>/dev/null || true
   done < <(jq -r '.[] | select(.found) | [.name, .platform, .label] | @tsv' <<<"$picked")
   allrows="$(jq -s -c '.' "$tmp_hist")"

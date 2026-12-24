@@ -98,6 +98,10 @@ o="$(page "$rows")"
 expect "statuspage: no failed preview on the page" "$(grep -o 'deploy failed<' <<<"$o" | wc -l | tr -d ' ')" "0"
 expect "statuspage: the two production deploys are" "$(grep -o 'went live' <<<"$o" | wc -l | tr -d ' ')" "2"
 
+# statuspage.sh without a journal: every host's word for a deploy that went live counts.
+o="$(page "$(printf '{"at":17656%s,"state":"%s"},' 00000 deactivated 01000 SUCCEED 02000 HEALTHY 03000 finished 04000 FINALIZED 05000 SUPERSEDED | sed 's/,$//')")"
+expect "statuspage: older live deploys stay on the page" "$(grep -o 'went live' <<<"$o" | wc -l | tr -d ' ')" "6"
+
 # approve-deploy.yml: both platforms of a name approved is fine; one of two is refused.
 both() { jq -nr --argjson req "$1" --argjson list "$2" "$(sed -n "/both=\"\$(echo \"\$list\" | jq -r --argjson req \"\$req\" '/,/' --argjson list/p" integrations/digest/examples/approve-deploy.yml | sed "1s/.*jq -r --argjson req \"\$req\" '//; \$s/' --argjson list.*//")"; }
 l='[{"name":"web","platform":"vercel"},{"name":"web","platform":"render"}]'
