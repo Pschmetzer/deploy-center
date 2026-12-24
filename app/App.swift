@@ -824,7 +824,7 @@ struct DeployCenterApp: App {
                         switch panel {
                         case .disk: openWindow(id: "clean")
                         // Only the window with its filter and the live view: nothing is ticked or switched.
-                        case .waiting: UserDefaults.standard.set(true, forKey: "showAll"); UserDefaults.standard.set(true, forKey: "onlyChanged"); store.windowRequest += 1
+                        case .waiting: UserDefaults.standard.set(true, forKey: "showAll"); UserDefaults.standard.set(true, forKey: "onlyChanged"); TabFilter.reset(); store.windowRequest += 1
                         case .speed: openWindow(id: "speed")
                         case .sessions: openWindow(id: "sessions")
                         case .report(let days):
@@ -1087,7 +1087,7 @@ struct MenuBarContent: View {
             if changed.count > 12 {
                 // Opens the window with everything that waits, not only the first twelve.
                 Button(L("and \(changed.count - 12) more …", "und \(changed.count - 12) weitere …")) {
-                    showAll = true; onlyChanged = true; openMain()
+                    TabFilter.reset(); showAll = true; onlyChanged = true; openMain()
                 }
             }
         }
@@ -1114,7 +1114,7 @@ struct MenuBarContent: View {
             }
             if failedRows.count > 8 {
                 Button(L("and \(failedRows.count - 8) more …", "und \(failedRows.count - 8) weitere …")) {
-                    showAll = true; onlyChanged = false; openMain()
+                    TabFilter.reset(); showAll = true; onlyChanged = false; openMain()
                 }
             }
             Divider()

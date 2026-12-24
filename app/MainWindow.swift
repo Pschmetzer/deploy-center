@@ -67,9 +67,11 @@ struct ContentView: View {
     /// filter and tab stay what the person chose (a click on the filter or a tab takes over again).
     @State private var onlyChangedNow: Bool?
     @State private var showAllNow: Bool?
+    @AppStorage(TabFilter.key) private var onlyChangedTabs = ""
+    private var filterTab: String { showsAll ? "all" : currentId }
     private var onlyChanged: Bool {
-        get { onlyChangedNow ?? savedOnlyChanged }
-        nonmutating set { savedOnlyChanged = newValue; onlyChangedNow = nil }
+        get { onlyChangedNow ?? TabFilter.value(onlyChangedTabs, tab: filterTab, fallback: savedOnlyChanged) }
+        nonmutating set { onlyChangedTabs = TabFilter.setting(onlyChangedTabs, tab: filterTab, on: newValue); onlyChangedNow = nil }
     }
     private var showAll: Bool {
         get { showAllNow ?? savedShowAll }

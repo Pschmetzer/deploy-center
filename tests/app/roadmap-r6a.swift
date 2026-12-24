@@ -16,6 +16,12 @@ import AppKit
     expect("row: a teammate's deploy is named", Row.teamDeployer("alice", among: ["alice", "bob", nil]) ?? "-", "alice")
     expect("row: one person alone is not", Row.teamDeployer("alice", among: ["alice", "alice", nil, ""]) ?? "-", "-")
 
+    // "Changed only" is remembered per tab.
+    let tabs = TabFilter.setting(TabFilter.setting("", tab: "vercel", on: true), tab: "all", on: false)
+    expect("filter per tab", [TabFilter.value(tabs, tab: "vercel", fallback: false), TabFilter.value(tabs, tab: "all", fallback: true),
+                              TabFilter.value(tabs, tab: "render", fallback: true)], [true, false, true])
+    expect("filter per tab: a new choice replaces the old", TabFilter.value(TabFilter.setting(tabs, tab: "vercel", on: false), tab: "vercel", fallback: true), false)
+
     // A cron job runs the newest commit by itself: nothing waits on it.
     let json = #"[{"id":"crn-1","name":"acme","type":"cron_job","paused":false,"auto":false,"deployable":false,"changed":true,"pendingCommits":107,"pendingPRs":107}]"#
     let cron = (try? Store.decode(.render, Data(json.utf8)))?.first

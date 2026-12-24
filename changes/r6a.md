@@ -1,3 +1,4 @@
 - The header's "live today" counts your local day, like the merged count next to it.
 - With more than one person deploying, a row says who made the last deploy.
+- "Changed only" is remembered for each tab on its own.
 - Render cron jobs no longer count commits as waiting; their row says each run takes the newest commit.
