@@ -15,7 +15,7 @@
 #   deploys disk map [--refresh] [--json]      where all the space goes: every folder of 0.5 GB and more, with its kind; dupes: lib/diskdupes.sh
 #   deploys disk idle [--days 14] [--json] | disk idle apply <folder> [--yes]   idle project folders, rated, with a plan: lib/diskidle.sh
 #   deploys disk auto-all [on|off]             the perf agent also clears old Claude things, daily
-#   deploys disk transcript-days [<n>]         after how many days Claude Code transcripts go (default 14)
+#   deploys disk transcript-days [<n>]         after how many days Claude Code transcripts go (default 30)
 #   deploys disk history [--json]              the free space once an hour (90 days), GB/day over 7 days, days until full
 #   deploys disk schedule on|off|status [--min-free 100] [--yes]   the perf agent runs `disk free --yes` when less is free
 #
@@ -28,7 +28,7 @@
 #   images), npm cache clean --force, pnpm store prune, yarn cache clean, brew cleanup -s, Xcode DerivedData older
 #   than 7 days (not while Xcode runs), xcrun simctl delete unavailable and test devices, entries in this user's TMPDIR older than
 #   3 days that no running process uses (lsof), node_modules/.next/.turbo/__pycache__ of projects under the clean
-#   roots unchanged for 14 days, merged unchanged worktrees, Claude Code transcripts older than cleanupPeriodDays (14).
+#   roots unchanged for 14 days, merged unchanged worktrees, Claude Code transcripts older than cleanupPeriodDays (30).
 # Never, only shown: the Trash, Docker volumes and containers, newer Claude Code transcripts and memory, the Claude
 # app's own folders, ~/.cache (huggingface never; folders you list in "scratchDirs" go after transcriptDays), bun and pip
 # caches, /Applications and /Library.
@@ -263,14 +263,33 @@ disk_print() {  # the text report from JSON on stdin
     "Measured: \(.measuredKB | gb). `deploys disk free` frees up to about \(.autoKB | gb) of it (only what comes back by itself)."'
 }
 
+# cleanupPeriodDays of ~/.claude/settings.json (read only): the number, "invalid" (the file cannot be read as JSON, or
+# the value is no whole number of 1 or more; Claude Code then pauses its own clean-up), or nothing when it is not set.
+# https://code.claude.com/docs/en/settings-reference#cleanupperioddays: default 30, minimum 1.
+claude_cleanup_days() {
+  [ -f "$HOME/.claude/settings.json" ] || return 0
+  jq -r 'if has("cleanupPeriodDays") then (.cleanupPeriodDays | if type == "number" and . >= 1 and . == floor then . else "invalid" end) else empty end' \
+    "$HOME/.claude/settings.json" 2>/dev/null || echo invalid
+}
+
+# A note for `doctor --text` when session histories are about to go sooner than meant.
+disk_doctor_lines() {
+  local d; d="$(claude_cleanup_days)"
+  case "$d" in
+    "") ;;
+    invalid) echo "NOTE ~/.claude/settings.json: cleanupPeriodDays is invalid or the file cannot be read; Claude Code pauses its clean-up   -> a whole number of 1 or more (default 30)" ;;
+    *) [ "$d" -ge 7 ] 2>/dev/null || echo "NOTE Claude Code deletes session histories after $d day(s) (cleanupPeriodDays, default 30; Claude Desktop's are kept)   -> raise it in ~/.claude/settings.json" ;;
+  esac
+}
+
 # Claude Code transcripts older than this many days go with the button: "transcriptDays" in disk.json
-# (`deploys disk transcript-days <n>`), else cleanupPeriodDays, else 14.
+# (`deploys disk transcript-days <n>`), else cleanupPeriodDays, else 30.
 disk_transcript_days() {
   local d=""
   d="$(disk_cfg .transcriptDays)"
   if [[ "$d" =~ ^[0-9]+$ ]] && [ "$d" -gt 0 ]; then echo "$d"; return 0; fi
-  [ ! -f "$HOME/.claude/settings.json" ] || d="$(jq -r '.cleanupPeriodDays // empty' "$HOME/.claude/settings.json" 2>/dev/null || true)"
-  [[ "$d" =~ ^[0-9]+$ ]] && [ "$d" -gt 0 ] || d=14
+  d="$(claude_cleanup_days)"
+  [[ "$d" =~ ^[0-9]+$ ]] || d=30
   echo "$d"
 }
 
@@ -279,6 +298,8 @@ disk_transcript_days() {
 disk_transcripts_old() {
   local root="$HOME/.claude/projects" days f
   [ -d "$root" ] || return 0
+  # An invalid cleanupPeriodDays with no number of our own: delete nothing, as Claude Code does.
+  [ "$(claude_cleanup_days)" != invalid ] || [[ "$(disk_cfg .transcriptDays)" =~ ^[1-9][0-9]*$ ]] || return 0
   days="$(disk_transcript_days)"
   { disk_find "$root" -mindepth 2 -maxdepth 2 -type f -name '*.jsonl' -mtime "+$days" ! -path $'*\n*' || true; } | while IFS= read -r f; do
     printf '%s\n' "$f"
