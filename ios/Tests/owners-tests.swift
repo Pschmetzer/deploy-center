@@ -1,4 +1,4 @@
-// Checks of ios/App/Owners.swift against ios/Tests/fixtures/owners/cases.json, the files and projects
+// Checks of shared/Owners.swift against ios/Tests/fixtures/owners/cases.json, the files and projects
 // `deploys deputies who` (tests/x/deputies.sh) is checked with too. Called from main.swift; ios/Tests/team-rules.sh runs
 // them alone.
 

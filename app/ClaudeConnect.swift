@@ -553,9 +553,13 @@ final class ClaudeLink: ObservableObject {
     /// What the switch must show: on while any connection may deploy. nil: nothing is connected, the choice stays.
     var allowsNow: Bool? { desktop == .connected || code == .connected ? !allowedIn.isEmpty : nil }
 
-    /// The switch, written into whatever is connected.
+    /// The switch, written into whatever is connected. `failed` then means this attempt only: an older error
+    /// (a connect that failed, a stale path) must not keep the switch on, and the second write must not hide the first one's.
     func applyAllowDeploy(_ on: Bool) async {
+        message = nil; failed = false
         if desktop == .connected && desktopAllows != on { await connectDesktop(allowDeploy: on) }
+        let first = failed ? message : nil
+        defer { if let first { say(first, failed: true) } }
         if code == .connected && codeAllows != on {
             if cli != nil { await connectCode(allowDeploy: on) }
             else { say(L("Claude Code was not changed: the claude CLI was not found.", "Claude Code wurde nicht geändert: Die claude-CLI wurde nicht gefunden."), failed: true) }

@@ -150,6 +150,16 @@ import AppKit
     expect("spotlight entries sorted", Spotlight.entries([(key: "vercel/b", name: "b", platform: "Vercel"), (key: "render/a", name: "a", platform: "Render")]),
            ["render/a\ta\tRender", "vercel/b\tb\tVercel"])
     expect("goal share", [SavingsModel.goalShare(saved: 25, goal: 100), SavingsModel.goalShare(saved: 300, goal: 100), SavingsModel.goalShare(saved: 5, goal: 0), SavingsModel.goalShare(saved: nil, goal: 50)].map { $0.map { String($0) } ?? "nil" }, ["0.25", "1.0", "nil", "nil"])
+    do {
+        let now = Date(timeIntervalSince1970: 10_000_000)
+        func live(_ days: Double) -> JournalEntry {
+            JournalEntry(at: now.addingTimeInterval(-days * 86400), platform: "vercel", name: "web", result: "live", seconds: nil, detail: nil)
+        }
+        expect("no badge yet", Achievements.earned(usd: 0.5, skipped: 99, entries: [live(1)], now: now), [] as [Achievements.Badge])
+        expect("all three badges", Achievements.earned(usd: 1, skipped: 100, entries: [live(40), live(2)], now: now), Achievements.Badge.allCases)
+        expect("first look says nothing", Achievements.fresh([.firstDollar], already: nil), [] as [Achievements.Badge])
+        expect("only the new badge", Achievements.fresh([.firstDollar, .cleanMonth], already: ["firstDollar"]), [Achievements.Badge.cleanMonth])
+    }
     expect("milestones", [5, 10, 99, 100, 1999, 2500].map { SavingsModel.milestone(saved: $0).map { Int($0) } ?? 0 }, [0, 10, 50, 100, 1000, 2000])
     expect("lenient: an empty object is an empty simulation",
            (try? JSONDecoder().decode(SimulateReport.self, from: Data("{}".utf8)))?.projects.count ?? -1, 0)

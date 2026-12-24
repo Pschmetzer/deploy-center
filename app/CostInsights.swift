@@ -29,12 +29,36 @@ enum CostInsights {
         }
     }
 
+    /// What this Mac's history knows about a project on the day its cost jumped (`day` in UTC, "2026-11-01").
+    static func spikeWhy(_ list: [JournalEntry], project: String?, day: String) -> String? {
+        guard let project else { return nil }
+        let iso = ISO8601DateFormatter(); iso.formatOptions = [.withFullDate]
+        let outcomes = JournalStats.outcomes(list).filter { $0.platform.lowercased() == "vercel" && $0.name == project && iso.string(from: $0.at) == day }
+        if outcomes.isEmpty { return L("No deploy of it from this Mac that day: look for pushes or starts in the dashboard.",
+                                       "An dem Tag kein Deploy davon von diesem Mac: nach Pushes oder Starts im Dashboard sehen.") }
+        let failed = outcomes.filter { $0.result == "failed" }.count
+        return L("This Mac's history that day: \(plural(outcomes.count, "deploy", "deploys")) of it, \(failed) failed.",
+                 "Im Verlauf dieses Macs an dem Tag: \(plural(outcomes.count, "Deploy", "Deploys")) davon, \(failed) fehlgeschlagen.")
+    }
+
     /// What the failed Vercel builds since `since` cost (failed × an average build), for the costs sheet.
     /// Only projects whose price per build is known are counted; nil when nothing failed or nothing is priced.
     static func failedBuildCost(_ list: [JournalEntry], since: Date, perBuild: (String) -> Double?) -> (count: Int, usd: Double)? {
         let f = JournalStats.costlyFailures(list.filter { $0.at >= since }, perBuild: perBuild)
         let usd = f.map(\.usd).reduce(0, +), n = f.map(\.failed).reduce(0, +)
         return n > 0 && usd.isFinite && usd > 0 ? (n, usd) : nil
+    }
+
+    /// Why a project costs what it costs: its builds of the week, what one costs, and how many failed
+    /// in this Mac's history. Nil without a counted build.
+    static func cause(_ name: String, costs c: Costs, journal: [JournalEntry], now: Date = Date(), money: (Double) -> String) -> String? {
+        guard let p = c.projects.first(where: { $0.name == name }), let n = p.builds, n > 0 else { return nil }
+        var parts = [plural(n, L("build", "Build"), L("builds", "Builds")) + L(" in 7 days", " in 7 Tagen")]
+        if let each = c.perBuild(name) { parts.append(L("\(money(each)) each", "je \(money(each))")) }
+        let from = now.addingTimeInterval(-7 * 86_400)
+        let failed = JournalStats.outcomes(journal.filter { $0.at >= from }).filter { $0.kind == .failed && $0.name == name && $0.platform.lowercased() == "vercel" }.count
+        if failed > 0 { parts.append(L("\(failed) failed", "\(failed) fehlgeschlagen")) }
+        return parts.joined(separator: " · ")
     }
 
     /// The last 7 days against the 7 before: the change in percent, nil with fewer than 14 days or a

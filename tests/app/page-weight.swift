@@ -10,4 +10,11 @@ func suite_page_weight() {
     expect("page weight: MB", PageWeight.size(1_572_864), "1.5 MB")
     expect("page weight: the toast names the growth", PageWeight.line(r).contains("59 KB"), true)
     expect("page weight: no report", PageWeight.line(nil).contains("deploys page-weight"), true)
+    let bad = PageWeight.parse(Data(#"{"sites":[{"project":"vercel:half","total":999999,"js":1,"sincePrevious":null,"problem":"2 files did not load"},{"project":"vercel:ok","total":2048,"js":0,"sincePrevious":null,"problem":null}]}"#.utf8))
+    let l = PageWeight.line(bad)
+    expect("page weight: a half-loaded page is no figure", l.contains("2 KB") && !l.contains("977 KB"), true)
+    expect("page weight: and is named", l.contains("half"), true)
+    let none = PageWeight.parse(Data(#"{"sites":[{"project":"vercel:down","total":0,"js":0,"sincePrevious":null,"problem":"answers 500"}]}"#.utf8))
+    expect("page weight: nothing measured is not done", PageWeight.measured(none), false)
+    expect("page weight: and says why", PageWeight.line(none).contains("500"), true)
 }

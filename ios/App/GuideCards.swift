@@ -87,6 +87,8 @@ struct GuideCards: View {
     @AppStorage(DemoTour.doneKey) private var tourDone = false
     @AppStorage(DemoTour.openedKey) private var tourOpened = false
     @AppStorage(DemoTour.logKey) private var tourLog = false
+    /// "For admins", on a managed device until it is closed once.
+    @AppStorage("adminCardClosed") private var adminCardClosed = false
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var tips = TipGroup(.ordered) { SwipeTip(); MenuTip(); SearchTip(); KeyboardTip(); WidgetTip() }
 
@@ -99,6 +101,7 @@ struct GuideCards: View {
     }
 
     var body: some View {
+        if !screenshots && !adminCardClosed && ManagedConfig.current.isManaged { adminCard }
         if screenshots {
             // No tour and no tips in pictures: not even the placeholder names of "Hide project names".
             EmptyView()
@@ -132,12 +135,29 @@ struct GuideCards: View {
         }
     }
 
+    private var adminCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L("For admins", "Für Admins")).font(.headline).accessibilityAddTraits(.isHeader)
+            Text(L("Your organization manages this app. What it sets, and values it could not read, are under Settings → Managed settings.",
+                   "Deine Organisation verwaltet diese App. Was sie festlegt und welche Werte nicht lesbar waren, steht unter Einstellungen → Verwaltete Einstellungen."))
+            Link(L("All keys for your MDM", "Alle Schlüssel für dein MDM"),
+                 destination: URL(string: "https://github.com/Pschmetzer/deploy-center/blob/main/docs/" + (appIsGerman ? "MDM.de.md" : "MDM.md"))!)
+                .frame(minHeight: 44)
+            Button(L("Got it", "Verstanden")) { adminCardClosed = true }
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .font(.subheadline)
+        .buttonStyle(.borderless)
+        .padding(.vertical, 4)
+        .listRowBackground(Color.accentColor.opacity(0.08))
+    }
+
     private func tour(_ failed: PhoneProject?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(L("Demo tour", "Demo-Rundgang")).font(.headline).accessibilityAddTraits(.isHeader)
             if let failed {
                 step(1, done: tourOpened, L("Open \(failed.shownName): its last build failed.", "Öffne \(failed.shownName): der letzte Build ist fehlgeschlagen."))
-                step(2, done: tourLog, L("Tap “Why it failed (log)”: the error is marked and keys are masked.", "Tippe auf „Warum es fehlschlug (Log)“: der Fehler ist markiert, Schlüssel sind maskiert."))
+                step(2, done: tourLog, L("Tap “Open the log”: the error is marked and keys are masked.", "Tippe auf „Log öffnen“: der Fehler ist markiert, Schlüssel sind maskiert."))
                 step(3, done: false, L("Go back and deploy a waiting project: swipe left on it. The demo starts nothing real.", "Geh zurück und deploye ein wartendes Projekt: nach links wischen. Die Demo startet nichts Echtes."))
                 // Large text or a long name: the two buttons go below each other instead of off the edge.
                 ViewThatFits(in: .horizontal) {

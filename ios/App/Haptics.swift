@@ -23,6 +23,8 @@ enum Haptics {
     static func prepare(_ e: HapticEvent) { if on { generator(e).prepare() } }
     /// A small success tick for a confirmed settings change (same switch as the others).
     static func success() { if on { UINotificationFeedbackGenerator().notificationOccurred(.success) } }
+    /// Before a question that stops something.
+    static func warning() { if on { UINotificationFeedbackGenerator().notificationOccurred(.warning) } }
     static func play(_ e: HapticEvent) {
         guard on else { return }
         generator(e).impactOccurred()

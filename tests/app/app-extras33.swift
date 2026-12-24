@@ -63,6 +63,9 @@ import Foundation
     let line = ClaudeLimitText.line(c)
     expect("33 footer: no e-mail address", line.contains("@"), false)
     expect("33 footer: what the percentage is", line.contains("0 % used") || line.contains("0 % verbraucht"), true)
+    let two = #"{"signedIn":true,"limit":{"unifiedWindows":{"seven_day":{"utilization":0},"five_hour":{"utilization":0.5}}}}"#
+    let both = ClaudeLimitText.windows(try! JSONDecoder().decode(PRsReport.Claude.self, from: Data(two.utf8)))
+    expect("footer tooltip: every limit window", both.split(separator: "\n").count, 2)
     let n = NightlyReport(scheduled: true, at: "03:00", fix: false, skip: [], review: nil, reviewDay: nil, maxScans: 1, pathMissing: [], lastRun: 5, failing: ["o/shop"], repos: [])
     expect("33 nightly: the failed repo is named", NightlySettings.summary(n, at: 5).contains("o/shop"), true)
 }

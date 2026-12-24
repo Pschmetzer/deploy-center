@@ -15,6 +15,8 @@ enum DeepLink {
         return (project, platform)
     }
     /// No platform asked, or the same one, whatever its case.
+    /// Names in links are typed by people: "Shop-Web" from a note is "shop-web".
+    static func sameName(_ a: String, _ b: String) -> Bool { a.lowercased() == b.lowercased() }
     static func samePlatform(_ raw: String, _ asked: String?) -> Bool { asked.map { raw.lowercased() == $0.lowercased() } ?? true }
     /// A link that arrived before the list was read waits this long for it; later it is dropped.
     static let patience: TimeInterval = 60
@@ -30,6 +32,7 @@ struct PhoneProject: Identifiable, Equatable, Codable {
     var rootDir: String? = nil
     var branch: String? = nil
     var domain: String? = nil
+    var moreDomains: [String]? = nil   // further own domains, when the provider names several; Optional for stored lists
     var autoDeploy = false
     var paused = false
     var deployable = false
@@ -102,6 +105,11 @@ struct PhoneProject: Identifiable, Equatable, Codable {
     static func vercelProjectPage(inspector: String?) -> String? {
         guard let s = inspector, let u = URL(string: s), u.scheme == "https", u.host == "vercel.com", u.pathComponents.count == 4 else { return nil }
         return u.deletingLastPathComponent().absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    }
+    /// Where the real Vercel costs are: the team's usage page when all projects share one team, else the own dashboard.
+    static func vercelCosts(_ projects: [PhoneProject]) -> URL? {
+        let teams = Set(projects.compactMap { $0.vercelDashboard.flatMap { URL(string: $0)?.pathComponents.dropFirst().first } })
+        return URL(string: teams.count == 1 ? "https://vercel.com/\(teams.first!)/~/usage" : "https://vercel.com/dashboard")
     }
     /// "Deploy" would build what is already live: nothing new, failed or unknown.
     var upToDate: Bool { !changed && !neverDeployed && !failed && !building && !unknown && liveSha != nil && liveSha == headSha }
@@ -209,6 +217,7 @@ extension PhoneProject {
     var shownName: String { NameMask.on ? NameMask.alias(key) : TextSafety.clean(name) }
     /// The domain names the project too: hidden while "Hide names" is on.
     var shownDomain: String? { NameMask.on ? nil : domain }
+    var shownMoreDomains: [String] { NameMask.on ? [] : moreDomains ?? [] }
 }
 
 func L(_ en: String, _ de: String) -> String { DeploySnapshot.localized(appLanguage, en, de) }
@@ -251,6 +260,18 @@ extension PhoneProject {
 }
 
 extension Array where Element == PhoneProject {
+    /// Why "nothing waits" cannot be said: a host that could not be read (`unread`: PhoneStore.stale), or projects whose
+    /// branch could not be read (GitHub's rate limit, a refused token, a private repository). Nil when all of it is known.
+    func unreadNote(_ unread: Set<ProviderKind> = []) -> String? {
+        if !unread.isEmpty {
+            let names = unread.map(\.rawValue).sorted().joined(separator: ", ")
+            return L("\(names) could not be read.", "\(names) konnte nicht gelesen werden.")
+        }
+        let n = filter(\.unknown).count
+        return n == 0 ? nil : n == 1 ? L("The state of 1 project is unknown.", "Der Stand von 1 Projekt ist unbekannt.")
+            : L("The state of \(n) projects is unknown.", "Der Stand von \(n) Projekten ist unbekannt.")
+    }
+
     /// The projects the app counts as "waiting": one rule for the app, the widgets and Siri.
     var waitingOnly: [PhoneProject] { filter(\.waits) }
     /// PRs that wait. Projects of one repo share commits and PRs: each repo counts once.
@@ -280,7 +301,11 @@ enum TokenShape {
         return L("A Vercel team id starts with team_ (Team Settings → General), not the team's name.",
                  "Eine Vercel-Team-ID beginnt mit team_ (Team-Einstellungen → Allgemein), nicht mit dem Namen des Teams.")
     }
-    static func problem(_ value: String, render: Bool) -> String? {
+    /// Which field a value was typed into: each has its own shape.
+    enum Kind { case vercel, team, render, github }
+
+    static func problem(_ value: String, kind: Kind) -> String? {
+        if kind == .team { return teamProblem(value) }
         let v = value.trimmingCharacters(in: .whitespacesAndNewlines)
         if v.isEmpty { return nil }
         // The Mac's connection code (the QR code's text) pasted here: it holds keys, but goes to "Connect to the Mac".
@@ -300,13 +325,18 @@ enum TokenShape {
                      "Der Schlüssel enthält ein Leerzeichen oder einen Zeilenumbruch. Füge ihn noch einmal als ein Stück ein.")
         }
         // The most common copy mistake: a key in the wrong field.
-        if render, v.hasPrefix("ghp_") || v.hasPrefix("github_pat_") {
+        if kind == .render, v.hasPrefix("ghp_") || v.hasPrefix("github_pat_") {
             return L("That looks like a GitHub token. It belongs in the GitHub field.", "Das sieht nach einem GitHub-Token aus. Es gehört ins GitHub-Feld.")
         }
-        if !render, v.hasPrefix("rnd_") {
+        if kind != .render, v.hasPrefix("rnd_") {
             return L("That looks like a Render key. It belongs in the Render field.", "Das sieht nach einem Render-Schlüssel aus. Er gehört ins Render-Feld.")
         }
-        if render, !v.hasPrefix("rnd_") {
+        // Classic, fine-grained and app tokens have a prefix; tokens from before 2021 are 40 hex characters.
+        if kind == .github, !["ghp_", "github_pat_", "gho_", "ghu_", "ghs_"].contains(where: v.hasPrefix), !(v.count == 40 && v.allSatisfy(\.isHexDigit)) {
+            return L("A GitHub token starts with ghp_, github_pat_ or gho_, or is 40 characters of 0-9 and a-f.",
+                     "Ein GitHub-Token beginnt mit ghp_, github_pat_ oder gho_, oder es sind 40 Zeichen aus 0-9 und a-f.")
+        }
+        if kind == .render, !v.hasPrefix("rnd_") {
             return L("A Render key starts with rnd_. Check that it is the whole key.",
                      "Ein Render-Schlüssel beginnt mit rnd_. Prüfe, ob es der ganze Schlüssel ist.")
         }

@@ -91,6 +91,10 @@ struct CleanRepo: Identifiable {
     var id: String { repo }
     var name: String { (repo as NSString).lastPathComponent }
     var kb: Int { items.reduce(0) { $0 + $1.kb } }
+    /// A folder could not be measured (it counts 0 in `kb`): the sum is a floor.
+    var partial: Bool { items.contains { $0.sizeUnknown == true } }
+    /// "≥ 1.2 GB" for a sum that leaves a folder out.
+    @MainActor static func total(_ kb: Int, partial: Bool) -> String { (partial ? "≥ " : "") + DiskText.gb(kb) }
     static func group(_ items: [CleanReport.Item]) -> [CleanRepo] {
         Dictionary(grouping: items, by: \.repo)
             .map { CleanRepo(repo: $0.key, items: $0.value.sorted { $0.kb > $1.kb }) }
@@ -135,7 +139,7 @@ struct DiskCleanView: View {
             if let d = done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
             if let r = report {
                 HStack {
-                    Text(L("Can go: ", "Kann weg: ") + Self.gb(r.totalKB ?? 0)).font(.headline)
+                    Text(L("Can go: ", "Kann weg: ") + CleanRepo.total(r.totalKB ?? 0, partial: r.items.contains { $0.sizeUnknown == true })).font(.headline)
                     Spacer()
                     Text(L("\(r.freeGB) GB free", "\(r.freeGB) GB frei")).foregroundStyle(.secondary)
                 }
@@ -157,7 +161,7 @@ struct DiskCleanView: View {
                                 }
                             }
                         } label: {
-                            HStack { Text(Demo.mask(row.name)); Spacer(); Text("\(row.items.count)").foregroundStyle(.secondary); Text(Self.gb(row.kb)).monospacedDigit().frame(width: 80, alignment: .trailing) }
+                            HStack { Text(Demo.mask(row.name)); Spacer(); Text("\(row.items.count)").foregroundStyle(.secondary); Text(CleanRepo.total(row.kb, partial: row.partial)).monospacedDigit().frame(width: 80, alignment: .trailing) }
                         }
                     }
                 }

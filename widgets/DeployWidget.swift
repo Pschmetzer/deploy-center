@@ -107,9 +107,11 @@ struct DeployWidgets: WidgetBundle {
         FailedControl()
         ProjectControl()
         RefreshControl()
+        SpeedStateControl()
         FilteredWidget()
         MacStateWidget()      // the paired Mac's load (MacStateWidget.swift)
         ApprovalsWidget()     // pull requests waiting for my review (ApprovalsWidget.swift)
+        SavingsWidget()       // what was saved, also on the lock screen (SavingsWidget.swift)
         #endif
     }
 }

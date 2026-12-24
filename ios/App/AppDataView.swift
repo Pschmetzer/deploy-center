@@ -40,6 +40,8 @@ struct AppDataView: View {
     @State private var recent = 0
     /// Nil while it is measured off the main thread (IDEEN-74 ui 1307).
     @State private var cacheBytes: Int?
+    /// Diagnostics.auditLines, read off the main thread.
+    @State private var auditLines: [String] = []
     @State private var hidden = 0
     @State private var muted = 0
     @State private var notes = 0
@@ -375,7 +377,7 @@ struct AppDataView: View {
             // The last calls, normalized, and which privacy switches are on (IDEEN-74 I668, J796).
             network: NetLog.report(NetLog.shared.calls),
             privacy: PrivacyMode(maskNames: d.bool(forKey: "maskNames"), maskIPs: LogMask.maskIPs, noSpotlight: d.bool(forKey: "noSpotlight")).diagnosisLine,
-            proxy: NetGuard.proxyOn(CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any])))
+            proxy: NetGuard.proxyOn(CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any]), audit: auditLines))
     }
 
     private var inventory: String {
@@ -403,6 +405,9 @@ struct AppDataView: View {
                 Diagnostics.bytes(of: files) + (UserDefaults.standard.data(forKey: "historyCache.v1")?.count ?? 0)
             }.value
             cacheBytes = size
+        }
+        Task {
+            auditLines = await Task.detached(priority: .userInitiated) { Diagnostics.auditLines(AuditLog.rows(AuditTrail.read())) }.value
         }
     }
 }

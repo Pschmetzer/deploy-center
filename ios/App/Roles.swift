@@ -421,3 +421,15 @@ enum Roles {
         return r == .admin ? row.admin : r == .deployer ? row.deployer : row.viewer
     }
 }
+
+extension Owners {
+    /// One line for the screen.
+    static func summary(_ w: Who, project: String) -> String {
+        guard let o = w.owner else { return L("\(project) has no owner.", "\(project) hat keinen Besitzer.") }
+        if let d = w.deputy {
+            return L("\(project): \(o), today \(d) stands in\(w.until.map { " until \($0)" } ?? "")",
+                     "\(project): \(o), heute vertritt \(d)\(w.until.map { " bis \($0)" } ?? "")")
+        }
+        return L("\(project): \(o)", "\(project): \(o)")
+    }
+}

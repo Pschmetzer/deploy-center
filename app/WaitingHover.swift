@@ -24,6 +24,13 @@ enum WaitingHover {
         return out
     }
 
+    /// The waiting pull requests by title, five at most; the list already carries them, so this needs no read.
+    static func titles(_ list: [ShippedPR]?, scrub: (String) -> String = { $0 }) -> [String] {
+        let all = list ?? []
+        return all.prefix(5).map { "#\($0.n) " + scrub($0.title) }
+            + (all.count > 5 ? [L("+ \(all.count - 5) more", "+ \(all.count - 5) weitere")] : [])
+    }
+
     /// The same read the details sheet makes (shared one-minute cache), only for a project with a repo and waiting commits.
     /// Below this many GitHub requests left in the hour, hovering does not spend any: the details sheet and the counts need them.
     static let budgetFloor = 500
@@ -32,15 +39,16 @@ enum WaitingHover {
 
     @MainActor static func load(_ item: Item, budgetRemaining: Int? = nil) async -> [String] {
         guard let repo = item.repo, item.hasNewCommits else { return [] }
+        let prs = titles(item.pendingList) { Demo.on ? Demo.scrub($0, items: [item]) : $0 }
         let ck = "\(repo)|\(item.lastSha ?? "")|\(item.ref ?? item.headSha ?? "main")"
-        if let hit = DetailsCache.hit(ck) { return lines(hit, person: Demo.person) }
-        if let r = budgetRemaining, r < budgetFloor { return [] }
-        if let until = failedUntil[ck], until > Date() { return [] }
+        if let hit = DetailsCache.hit(ck) { return prs + lines(hit, person: Demo.person) }
+        if let r = budgetRemaining, r < budgetFloor { return prs }
+        if let until = failedUntil[ck], until > Date() { return prs }
         guard let d = try? await Tool.json(["details", repo, item.lastSha ?? "", item.ref ?? item.headSha ?? "main"], as: Details.self) else {
             failedUntil[ck] = Date().addingTimeInterval(300)
-            return []
+            return prs
         }
         DetailsCache.put(ck, d)
-        return lines(d, person: Demo.person)
+        return prs + lines(d, person: Demo.person)
     }
 }
