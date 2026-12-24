@@ -177,6 +177,10 @@ struct Row: View {
     var pinned = false
     /// "1/2": approvals given of those needed, while they hold the deploy back (known after the rules were checked).
     var approvals: String?
+    /// The Mac's rating of what waits: "red" or "yellow".
+    var risk: String?
+    /// An own note is kept for this project; only its symbol, never its text.
+    var hasNote = false
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .title3) private var iconWidth = 24.0
@@ -225,6 +229,13 @@ struct Row: View {
                     if stale {
                         Image(systemName: "clock.badge.exclamationmark").font(.caption).foregroundStyle(Color.warningText)
                             .accessibilityLabel(L("last known state", "letzter bekannter Stand"))
+                    }
+                    if let risk {
+                        Image(systemName: "circle.fill").font(.caption2).foregroundStyle(risk == "red" ? Color.errorText : Color.warningText)
+                            .accessibilityLabel(risk == "red" ? L("Risk: high", "Risiko: hoch") : L("Risk: medium", "Risiko: mittel"))
+                    }
+                    if hasNote {
+                        Image(systemName: "note.text").font(.caption).foregroundStyle(.secondary).accessibilityLabel(L("has a note", "hat eine Notiz"))
                     }
                     if let approvals {
                         Label(approvals, systemImage: "lock.fill").font(.caption2).foregroundStyle(.secondary)
