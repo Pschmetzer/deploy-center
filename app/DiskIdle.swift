@@ -193,7 +193,7 @@ struct DiskIdleSection: View {
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Label(b.title, systemImage: b.icon)
-                    .font(.caption.bold()).foregroundStyle(.white)
+                    .font(.caption.bold()).foregroundStyle(b.color == .orange ? Color.black : Color.white)
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(Capsule().fill(b.color))
                 Text(DiskMapText.short(f.path)).bold().lineLimit(1).truncationMode(.middle)
