@@ -424,3 +424,19 @@ struct SessionRow: View {
         }
     }
 }
+
+extension SessionControlText {
+    /// How long a permission question or a wait goes unannounced: now, 1, 5 or 15 minutes. The defaults are what the
+    /// notifications always used; quiet hours and muting still apply on top.
+    static let delayChoices = [0, 1, 5, 15]
+    static let askDelayKey = "sessionControlAskDelayMin", askDelayDefault = 5
+    static let longWaitDelayKey = "sessionControlLongWaitDelayMin", longWaitDelayDefault = 15
+    /// The saved choice, or the default for a missing or foreign value.
+    static func delay(_ d: UserDefaults, key: String, fallback: Int) -> Int {
+        guard let v = d.object(forKey: key) as? Int, delayChoices.contains(v) else { return fallback }
+        return v
+    }
+    static func delayLabel(_ m: Int) -> String {
+        m == 0 ? L("right away", "sofort") : L("\(m) min", "\(m) Min.")
+    }
+}

@@ -1229,19 +1229,6 @@ enum SessionControlText {
         return (waits.filter { !seen.contains(key($0)) && !muted.contains($0.session) }, keep)
     }
     static let longWaitNotifyKey = "sessionControlLongWaitNotify"
-    /// How long a permission question or a wait goes unannounced: now, 1, 5 or 15 minutes. The defaults are what the
-    /// notifications always used; quiet hours and muting still apply on top.
-    static let delayChoices = [0, 1, 5, 15]
-    static let askDelayKey = "sessionControlAskDelayMin", askDelayDefault = 5
-    static let longWaitDelayKey = "sessionControlLongWaitDelayMin", longWaitDelayDefault = 15
-    /// The saved choice, or the default for a missing or foreign value.
-    static func delay(_ d: UserDefaults, key: String, fallback: Int) -> Int {
-        guard let v = d.object(forKey: key) as? Int, delayChoices.contains(v) else { return fallback }
-        return v
-    }
-    static func delayLabel(_ m: Int) -> String {
-        m == 0 ? L("right away", "sofort") : L("\(m) min", "\(m) Min.")
-    }
 
     /// The keys to announce now, and the keys to remember (only what is still stuck, so the memory stays small).
     static func newlyStuck(_ all: [ControlSession], seen: Set<String>) -> (announce: [ControlSession], keep: Set<String>) {
@@ -1530,8 +1517,7 @@ final class SessionControlStore: ObservableObject {
     private var waitSeen: Set<String>?
     /// "shop has waited 15 min for you": once per wait, only when switched on (off at first).
     private func tellLongWaiting(_ s: [ControlSession], muted: Set<String>) {
-        let d = UserDefaults.standard
-        let mins = SessionControlText.delay(d, key: SessionControlText.longWaitDelayKey, fallback: SessionControlText.longWaitDelayDefault)
+        let d = UserDefaults.standard, mins = SessionControlText.delay(d, key: SessionControlText.longWaitDelayKey, fallback: SessionControlText.longWaitDelayDefault)
         let r = SessionControlText.newlyLongWaiting(s, seen: waitSeen, muted: muted, minutes: mins)
         if waitSeen != nil && blocked(d) { return }
         waitSeen = r.keep
@@ -1746,7 +1732,6 @@ struct SessionControlView: View {
     @AppStorage(SessionControlText.longWaitNotifyKey) private var longWaitNotify = false
     /// A notification when a session ends (IDEEN-23 3); off at first.
     @AppStorage(SessionControlText.endedNotifyKey) private var endedNotify = false
-    /// Minutes before a permission question / a wait is announced (0 = right away).
     @AppStorage(SessionControlText.askDelayKey) private var askDelay = SessionControlText.askDelayDefault
     @AppStorage(SessionControlText.longWaitDelayKey) private var longWaitDelay = SessionControlText.longWaitDelayDefault
     @AppStorage(SessionControlText.memoryNotifyKey) private var memoryNotify = false
@@ -1857,9 +1842,7 @@ struct SessionControlView: View {
                     Picker(L("Remind after", "Erinnern nach"), selection: $longWaitDelay) {
                         ForEach(SessionControlText.delayChoices, id: \.self) { Text(SessionControlText.delayLabel($0)).tag($0) }
                     }
-                    Picker(L("Permission question after", "Berechtigungsfrage nach"), selection: $askDelay) {
-                        ForEach(SessionControlText.delayChoices, id: \.self) { Text(SessionControlText.delayLabel($0)).tag($0) }
-                    }
+                    Picker(L("Permission question after", "Berechtigungsfrage nach"), selection: $askDelay) { ForEach(SessionControlText.delayChoices, id: \.self) { Text(SessionControlText.delayLabel($0)).tag($0) } }
                     Toggle(L("Tell me when a session ends", "Melden, wenn eine Sitzung endet"), isOn: $endedNotify)
                     Toggle(L("Tell me about high memory (over 8 GB together)", "Bei viel Speicher melden (zusammen über 8 GB)"), isOn: $memoryNotify)
                     Divider()
