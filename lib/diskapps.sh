@@ -7,11 +7,15 @@
 #                                                and Transcoded Media/Proxy Media in Final Cut Pro libraries, Previews and
 #                                                Smart Previews next to Lightroom catalogs. Only of libraries and catalogs
 #                                                not changed for 30 days, never while the app runs.
+#   deploys disk clear dev-caches [--yes] [--json]     Gradle, Cargo and Go module caches, Xcode's documentation cache
+#                                                and SwiftUI preview simulators; a tool is skipped while it builds.
+#   deploys disk clear android-avds [--json]     Android virtual devices; only one at a time goes, to the Trash
+#                       [--yes --only <folder>]
 #
 # The ids run through disk_clear_more (lib/diskextra.sh): disk_apps_list / disk_apps_run / disk_apps_what.
 # Sourced by deploys.
 
-disk_apps_ids() { echo "hf-old media-caches"; }  # the ids disk_clear_more (lib/diskextra.sh) takes from here
+disk_apps_ids() { echo "hf-old media-caches dev-caches"; }  # the ids disk_clear_more (lib/diskextra.sh) takes from here
 
 # Whether rm may take <path>: no newline or tab (a list line would split it), and its folder (literally, no pattern)
 # is one of <dir>... or, with a leading "+", inside it.
@@ -221,18 +225,114 @@ disk_wtdeps_run() {
   return "$rc"
 }
 
+# "<tool>\t<folder>\t<name>" for the caches build tools download or make again.
+disk_dev_dirs() {
+  local go x="$HOME/Library/Developer/Xcode"
+  printf 'gradle\t%s\t%s\n' "${GRADLE_USER_HOME:-$HOME/.gradle}/caches" "Gradle caches"
+  printf 'cargo\t%s\t%s\n' "${CARGO_HOME:-$HOME/.cargo}/registry" "Cargo registry (Rust)"
+  if command -v go >/dev/null 2>&1; then
+    go="$(go env GOMODCACHE 2>/dev/null </dev/null)" || go=""
+    [ -z "$go" ] || printf 'go\t%s\t%s\n' "$go" "Go module cache"
+  fi
+  printf 'xcode-docs\t%s\t%s\n' "$x/DocumentationCache" "Xcode documentation cache"
+  ! command -v xcrun >/dev/null 2>&1 || printf 'previews\t%s\t%s\n' "$x/UserData/Previews" "SwiftUI preview simulators"
+}
+# Whether the tool's build runs now (ps read whole first: see disk_xcode_busy).
+disk_dev_busy() {  # disk_dev_busy <tool>
+  local p re
+  case "$1" in
+    gradle) re='GradleDaemon|GradleWrapperMain|(^|/)gradlew?( |$)' ;;
+    cargo) re='(^|/)(cargo|rustc)( |$)' ;;
+    go) re='(^|/)go (build|test|run|install|mod|get|generate|vet)( |$)|/pkg/tool/[^ ]+/(compile|link)( |$)' ;;
+    *) disk_xcode_busy; return ;;
+  esac
+  p="$(ps -axwwo args= 2>/dev/null)" || true
+  grep -Eq "$re" <<<"$p"
+}
+disk_dev_list() {
+  local t d n kb
+  disk_dev_dirs | while IFS=$'\t' read -r t d n; do
+    [ -d "$d" ] && [ ! -L "$d" ] || continue
+    kb="$(disk_kb "$d")"
+    [ "$kb" = 0 ] || printf '%s\t%s\t%s\n' "$t" "$kb" "$n"
+  done
+}
+disk_dev_run() {
+  local t d n rc=0
+  while IFS=$'\t' read -r t d n; do
+    [ -d "$d" ] && [ ! -L "$d" ] || continue
+    if disk_dev_busy "$t"; then echo "kept the $n: a build runs (idle Gradle daemons stop with: gradle --stop)"; rc=1; continue; fi
+    case "$t" in
+      go) go clean -modcache </dev/null || rc=1 ;;
+      previews) xcrun simctl --set previews delete all </dev/null || rc=1 ;;
+      *) rm -rf -- "$d" || rc=1 ;;
+    esac
+  done < <(disk_dev_dirs)
+  return "$rc"
+}
+
+# Android virtual devices hold app data, so they go one at a time, like iOS backups (lib/diskjunk.sh).
+disk_avd_dir() { printf '%s' "${ANDROID_AVD_HOME:-${ANDROID_USER_HOME:-$HOME/.android}/avd}"; }
+disk_avds_list() {  # "<folder>\t<kb>\t<name>"
+  local d n
+  for d in "$(disk_avd_dir)"/*.avd; do
+    [ -d "$d" ] && [ ! -L "$d" ] || continue
+    disk_junk_ok "$d" || continue
+    n="${d##*/}"
+    printf '%s\t%s\t%s\n' "$n" "$(disk_kb "$d")" "${n%.avd}"
+  done
+}
+disk_avds_main() {
+  local yes=0 only="" l names n kb p ps_out ok=true
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --yes) yes=1 ;; --json|android-avds) ;;
+      --only) only="${2:-}"; shift ;;
+      *) die "Usage: deploys disk clear android-avds [--json] | --yes --only <folder>" ;;
+    esac; shift
+  done
+  l="$(disk_avds_list)"
+  if [ "$yes" != 1 ]; then
+    n="$(printf '%s' "$l" | grep -c . || true)"; kb="$(printf '%s\n' "$l" | awk -F'\t' '{s+=$2} END{print s+0}')"
+    if [ "${json:-0}" = 1 ]; then
+      jq -nc --argjson k "$kb" --argjson n "${n:-0}" --arg l "$l" --arg w "Android virtual devices with their app data; only one at a time goes, to the Trash" \
+        "$DISK_KB_JQ"'{deleted:false, id:"android-avds", kb:$k, count:$n, what:$w, items:($l | split("\n") | map(select(length > 0) | split("\t") | {id:.[0]} + (.[1] | kbof) + {name:.[2]}))}'
+    else
+      echo "Android virtual devices: $(disk_gb "$kb") GB$(printf '%s\n' "$l" | disk_kb_note 2). Nothing was deleted; one goes with --yes --only <folder>."
+      [ -z "$l" ] || printf '%s\n' "$l" | awk -F'\t' "$DISK_GB_AWK"'{printf "  %s  %s  (%s)\n", gb($2), $3, $1}'
+    fi
+    return 0
+  fi
+  [ -n "$only" ] || die "Virtual devices go only one at a time: deploys disk clear android-avds --yes --only <folder> (without --yes they are listed)."
+  names="$(cut -f1 <<<"$l")"
+  case "$only" in */*|.*|*[[:cntrl:]]*) die "No such virtual device: $only" ;; esac
+  grep -qxF "$only" <<<"$names" || die "No such virtual device: $only"
+  ps_out="$(ps -axwwo args= 2>/dev/null)" || true
+  ! grep -Eq '^[^ ]*/emulator/qemu/|^([^ ]*/)?emulator( |$)' <<<"$ps_out" || die "An Android emulator runs: quit it first."
+  p="$(disk_avd_dir)/$only"; kb="$(disk_kb "$p")"
+  mkdir -p "$DISK_DIR"
+  { disk_to_trash "$p" && disk_to_trash "${p%.avd}.ini"; } >> "$DISK_DIR/free.log" 2>&1 || ok=false
+  journal_add cli disk live "Moved an Android virtual device to the Trash: $(disk_gb "$kb") GB" 2>/dev/null || true
+  if [ "${json:-0}" = 1 ]; then jq -nc --argjson ok "$ok" --argjson k "${kb/\?/0}" --argjson a "$(disk_free_kb)" '{deleted:true, id:"android-avds", ok:$ok, freedKB:0, trashedKB:$k, freeKB:$a, failed:(if $ok then 0 else 1 end), steps:[]}'
+  elif [ "$ok" = true ]; then echo "Moved the virtual device ($(disk_gb "$kb") GB) to the Trash. Empty the Trash to get the space."
+  else echo "The virtual device could not be moved to the Trash (log: $DISK_DIR/free.log)."; fi
+  [ "$ok" = true ]
+}
+
 disk_apps_what() {
   case "$1" in
+    dev-caches) echo "Gradle caches, the Cargo registry, the Go module cache (go clean -modcache), Xcode's documentation cache and the SwiftUI preview simulators; all are downloaded or made again, so the next build takes longer. A tool is skipped while it builds" ;;
     hf-old) echo "old revisions of Hugging Face models and datasets that no ref points to; the current revision of each stays, so a model in use keeps working" ;;
     media-caches) echo "render files and proxies of Final Cut Pro libraries and previews of Lightroom catalogs not changed for $(disk_media_days) days; the app makes them again, which can take time (proxies and smart previews only while the original media is there)" ;;
   esac
 }
 disk_apps_list() {
-  case "$1" in hf-old) disk_hf_old_list ;; media-caches) disk_media_list ;; esac
+  case "$1" in hf-old) disk_hf_old_list ;; media-caches) disk_media_list ;; dev-caches) disk_dev_list ;; esac
 }
 disk_apps_run() {
   local l repo p rc=0 hub
   case "$1" in
+    dev-caches) disk_dev_run ;;
     hf-old)
       hub="$(disk_hf_hub)"; l="$(disk_hf_old_list)"
       if [ -n "$l" ]; then while IFS=$'\t' read -r repo _ _; do

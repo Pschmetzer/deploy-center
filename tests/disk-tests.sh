@@ -865,6 +865,25 @@ DEPLOYS_DISK_NOW=$(( $(date +%s) + 9999999 )) cli disk free --yes --auto >/dev/n
 expect "auto: the run moves the old installer to the Trash" "$([ -f "$HOME/.Trash/auto.dmg" ] && [ ! -e "$HOME/Downloads/auto.dmg" ] && echo yes)" yes
 rm -f "$tmp/bin/hdiutil"
 printf '#!/bin/bash\necho p1\necho "n%s/busy/sock.log"\n' "$TMPDIR" > "$tmp/bin/lsof"; chmod +x "$tmp/bin/lsof"
+# dev-caches: the caches build tools make again, a tool skipped while it builds. android-avds: one at a time, to the Trash.
+fill "$HOME/.gradle/caches/x" 32; fill "$HOME/.cargo/registry/x" 32; fill "$HOME/go/pkg/mod/x" 32
+fill "$HOME/Library/Developer/Xcode/DocumentationCache/x" 32; fill "$HOME/Library/Developer/Xcode/UserData/Previews/x" 32
+printf '#!/bin/bash\n[ "$1" = env ] && echo "%s/go/pkg/mod"\n[ "$1" = clean ] && echo "go $*" >> "%s"\nexit 0\n' "$HOME" "$calls" > "$tmp/bin/go"; chmod +x "$tmp/bin/go"
+expect "dev-caches: plan" "$(json=1 cli disk clear dev-caches --json | jq -r '[.items[].id] | join(",")')" "gradle,cargo,go,xcode-docs,previews"
+printf '#!/bin/bash\necho "/opt/homebrew/bin/cargo build"\nseq 1 300000\n' > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"
+cli disk clear dev-caches --yes >/dev/null 2>&1
+expect "dev-caches: a tool that builds is left alone, the others go" "$([ -d "$HOME/.cargo/registry" ] && [ ! -e "$HOME/.gradle/caches" ] && [ ! -e "$HOME/Library/Developer/Xcode/DocumentationCache" ] && echo yes)" yes
+expect "dev-caches: go and simctl clean their own" "$(grep -cE '^(go clean -modcache|xcrun simctl --set previews delete all)$' "$calls")" 2
+AV="$HOME/.android/avd"; fill "$AV/Pixel.avd" 32; fill "$AV/Tablet.avd" 32; echo x > "$AV/Pixel.ini"
+expect "android-avds: plan" "$(json=1 cli disk clear android-avds --json | jq -r '[.items[].name] | join(",")')" "Pixel,Tablet"
+expect "android-avds: --yes alone and odd names are refused" "$(cli disk clear android-avds --yes >/dev/null 2>&1 && echo ran || echo refused) $(cli disk clear android-avds --yes --only ../avd >/dev/null 2>&1 && echo ran || echo refused)" "refused refused"
+printf '#!/bin/bash\necho "/sdk/emulator/qemu/darwin-aarch64/qemu-system-aarch64 -avd Pixel"\n' > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"
+expect "android-avds: not while an emulator runs" "$(cli disk clear android-avds --yes --only Pixel.avd >/dev/null 2>&1 && echo ran || echo refused) $([ -d "$AV/Pixel.avd" ] && echo kept)" "refused kept"
+printf '#!/bin/bash\necho /sbin/launchd\n' > "$tmp/bin/ps"; cli disk clear android-avds --yes --only Pixel.avd >/dev/null 2>&1
+expect "android-avds: one goes to the Trash with its .ini" "$([ -d "$HOME/.Trash/Pixel.avd" ] && [ -f "$HOME/.Trash/Pixel.ini" ] && [ -d "$AV/Tablet.avd" ] && echo yes)" yes
+expect "map: kinds for developer caches and virtual devices" "$(bash -c '. lib/diskmap.sh; for p in "$@"; do disk_map_kind "$p"; done' _ /u/.gradle/caches /u/go/pkg/mod /u/.android/avd | tr '\n' ' ')" "dev-caches dev-caches android-avds "
+rm -f "$tmp/bin/go"
+
 # media-caches: render files, proxies and previews of libraries and catalogs unchanged for 30 days, not while the app runs.
 printf '#!/bin/bash\ncase "$*" in *Final*) [ -n "${FAKE_FCP_RUNS:-}" ] ;; *) exit 1 ;; esac\n' > "$tmp/bin/pgrep"; chmod +x "$tmp/bin/pgrep"
 M="$HOME/Movies"; L="$HOME/Pictures/Lightroom"

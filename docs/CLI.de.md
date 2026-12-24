@@ -300,6 +300,8 @@ deploys disk clear installers|app-leftovers|mail-downloads|ios-leftovers|xcode-a
 deploys disk clear ios-backups [--json] | --yes --only <folder>   # iPhone- und iPad-Sicherungen mit Gerät und Datum; eine nach der anderen in den Papierkorb
 deploys disk clear ai-models [--json]   # lokale KI-Modelle (Ollama, LM Studio, torch, Whisper, Hugging Face) mit dem Befehl jedes Werkzeugs, eines zu entfernen; nur angezeigt
 deploys disk clear media-caches [--yes] [--json]   # Render Files und Proxy Media in Final-Cut-Pro-Bibliotheken, Previews und Smart Previews neben Lightroom-Katalogen, von denen, die 30 Tage unverändert sind (DEPLOYS_MEDIA_DAYS); nie, solange die App läuft; die App erzeugt sie neu
+deploys disk clear dev-caches [--yes] [--json]   # Gradle-Caches, Cargo-Registry, Go-Modul-Cache (go clean -modcache), Xcodes Dokumentations-Cache und SwiftUI-Vorschau-Simulatoren; ein Werkzeug wird übersprungen, solange es baut (ohne --yes ein Plan)
+deploys disk clear android-avds [--json] | --yes --only <folder>   # virtuelle Android-Geräte mit ihren App-Daten; einzeln in den Papierkorb, nicht solange ein Emulator läuft
 deploys worktree-deps <worktree> | --hook [--json]   # ein verknüpfter Worktree bekommt die node_modules des Haupt-Checkouts als APFS-Klon (cp -c -R), wenn seine Lockfiles byte-identisch sind (macOS; docs/CLAUDE-CODE.md hat den Hook)
 deploys disk clear docker-volumes [--yes] [--json]   # docker volume prune -f: Volumes, die kein Container nutzt, mit ihren Daten (ohne --yes ein Plan; nie automatisch)
 deploys disk clear repo-copies [--yes] [--json]   # zusätzliche Klone eines Repositorys unter den Clean-Roots (gleicher Ursprung wie ein anderer Checkout; die zuletzt berührte Kopie bleibt), 14 Tage unberührt, ohne Änderungen, Stash oder Worktrees; Commits auf keinem Remote-Branch kommen zuerst in ein geprüftes Git-Bundle in <config>/disk/backup/ (Notizen und nur im Reflog stehende Commits auch), .env in den Backup-Ordner; `deploys disk restore <name>` klont es mit dem Bundle zurück (auch im Tageslauf mit auto-all)
@@ -391,7 +393,7 @@ Was sich an- und ausschalten lässt, antwortet mit `--json` als `{"on": true|fal
 
 | Was (`id`) | Was passiert | Wie man es zurückbekommt |
 | --- | --- | --- |
-| Paket- und Build-Caches: `npm`, `pnpm`, `yarn`, `brew`, `pip`, `bun`, `caches`, `xcode`, `node-cache`, `hf-old`, `media-caches` | gelöscht | neu heruntergeladen oder gebaut |
+| Paket- und Build-Caches: `npm`, `pnpm`, `yarn`, `brew`, `pip`, `bun`, `caches`, `xcode`, `node-cache`, `hf-old`, `media-caches`, `dev-caches` | gelöscht | neu heruntergeladen oder gebaut |
 | Docker: `docker` (Images und Build-Cache), `clean` (Docker-Reste; mit gesetzten `clean`-Roots auch Build-Ordner alter Worktrees und gemergter, unveränderter Worktrees) | gelöscht | neu gezogen oder gebaut |
 | Docker-Volumes (`docker-volumes`, nur für sich allein) | mit ihren Daten gelöscht | nicht möglich |
 | `simulators`, `sim-runtimes` | gelöscht | in Xcode neu angelegt oder geladen |

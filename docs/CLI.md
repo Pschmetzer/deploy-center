@@ -320,6 +320,8 @@ deploys disk clear installers|app-leftovers|mail-downloads|ios-leftovers|xcode-a
 deploys disk clear ios-backups [--json] | --yes --only <folder>   # iPhone and iPad backups with device and date; one at a time to the Trash
 deploys disk clear ai-models [--json]   # local AI models (Ollama, LM Studio, torch, Whisper, Hugging Face) with the command of each tool to remove one; shown only
 deploys disk clear media-caches [--yes] [--json]   # Render Files and Proxy Media in Final Cut Pro libraries, Previews and Smart Previews next to Lightroom catalogs, of those unchanged for 30 days (DEPLOYS_MEDIA_DAYS); never while the app runs; the app makes them again
+deploys disk clear dev-caches [--yes] [--json]   # Gradle caches, Cargo registry, Go module cache (go clean -modcache), Xcode documentation cache and SwiftUI preview simulators; a tool is skipped while it builds (a plan without --yes)
+deploys disk clear android-avds [--json] | --yes --only <folder>   # Android virtual devices with their app data; one at a time to the Trash, not while an emulator runs
 deploys worktree-deps <worktree> | --hook [--json]   # a linked worktree gets the main checkout's node_modules as an APFS clone (cp -c -R) when its lockfiles are byte-identical (macOS; docs/CLAUDE-CODE.md has the hook)
 deploys disk clear docker-volumes [--yes] [--json]   # docker volume prune -f: volumes no container uses, with their data (a plan without --yes; never automatic)
 deploys disk clear repo-copies [--yes] [--json]   # extra clones of a repository under the clean roots (same origin as another checkout; the newest-touched copy stays), untouched for 14 days, without changes, stash or worktrees; commits on no remote branch go into a verified git bundle in <config>/disk/backup/ first (notes and reflog-only commits too), .env into the backup folder; `deploys disk restore <name>` clones it back with the bundle (also in the daily run with auto-all)
@@ -411,7 +413,7 @@ What can be switched on and off answers `{"on": true|false}` with `--json`: `sch
 
 | What (`id`) | What happens | How to get it back |
 | --- | --- | --- |
-| Package and build caches: `npm`, `pnpm`, `yarn`, `brew`, `pip`, `bun`, `caches`, `xcode`, `node-cache`, `hf-old`, `media-caches` | deleted | downloaded or built again |
+| Package and build caches: `npm`, `pnpm`, `yarn`, `brew`, `pip`, `bun`, `caches`, `xcode`, `node-cache`, `hf-old`, `media-caches`, `dev-caches` | deleted | downloaded or built again |
 | Docker: `docker` (images and build cache), `clean` (Docker leftovers; with `clean` roots set also build folders of old worktrees and merged, unchanged worktrees) | deleted | pulled or built again |
 | Docker volumes (`docker-volumes`, only by itself) | deleted with their data | not possible |
 | `simulators`, `sim-runtimes` | deleted | made or downloaded again in Xcode |

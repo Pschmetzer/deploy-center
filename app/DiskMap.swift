@@ -142,6 +142,8 @@ enum DiskMapText {
         case "models": return (L("AI models", "KI-Modelle"), L("Downloaded again when needed; check for copies. The disk section lists them with the command to remove one (Local AI models).", "Werden bei Bedarf neu geladen; auf Kopien prüfen. Der Speicher-Bereich listet sie mit dem Befehl zum Entfernen (Lokale KI-Modelle)."))
         case "ios-leftovers": return (L("iOS device support", "iOS-Gerätesupport"), L("Xcode copies it again from a device; all but the newest can go.", "Xcode kopiert ihn vom Gerät neu; alle bis auf den neuesten dürfen weg."))
         case "ios-backups": return (L("iPhone and iPad backups", "iPhone- und iPad-Backups"), L("Often the only copy: the disk section lists them by device and date.", "Oft die einzige Kopie: Der Speicher-Bereich listet sie nach Gerät und Datum."))
+        case "dev-caches": return (L("Developer caches", "Entwickler-Caches"), L("Downloaded or made again by the next build.", "Kommen mit dem nächsten Build wieder."))
+        case "android-avds": return (L("Android virtual devices", "Virtuelle Android-Geräte"), L("They hold app data: the disk section lists them one by one.", "Sie enthalten App-Daten: Der Speicher-Bereich listet sie einzeln."))
         case "mail-downloads": return (L("Opened Mail attachments", "Geöffnete Mail-Anhänge"), L("Copies; the mails keep the attachments.", "Kopien; die Mails behalten die Anhänge."))
         case "logs": return (L("Logs and crash reports", "Logs und Absturzberichte"), L("Old ones can go; programs write new ones.", "Alte dürfen weg; Programme schreiben neue."))
         case "apps": return (L("Apps", "Programme"), L("Uninstall apps you no longer use.", "Nicht mehr genutzte Programme deinstallieren."))
@@ -168,6 +170,7 @@ enum DiskMapText {
         case "ios-leftovers": return .clear("ios-leftovers")
         case "mail-downloads": return .clear("mail-downloads")
         case "logs": return .clear("logs")
+        case "dev-caches": return .clear("dev-caches")
         case "deploys-scan", "transcripts": return .plan
         case "your-files":
             // Only folders inside the standard ones (Downloads, Movies …), never those folders themselves.

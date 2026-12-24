@@ -26,6 +26,8 @@ disk_map_kind() {  # disk_map_kind <path>: a short kind for a folder, from gener
     */Mail\ Downloads*) echo mail-downloads ;;
     */Library/Logs|*/Library/Logs/*) echo logs ;;
     */.ollama*|*/.lmstudio*|*/.cache/lm-studio*|*/.cache/torch*|*/.cache/whisper*) echo models ;;
+    */.gradle/caches*|*/.cargo/registry*|*/go/pkg/mod*|*/Developer/Xcode/DocumentationCache*|*/Developer/Xcode/UserData/Previews*) echo dev-caches ;;
+    */.android/avd*) echo android-avds ;;
     */Developer/CoreSimulator*|*/Developer/XCTestDevices|*/Developer/Xcode*) echo simulators ;;
     */.config/deploys/scan*) echo deploys-scan ;;
     */.cache/huggingface*|*/huggingface*|*/models|*/lora*|*/checkpoints) echo models ;;

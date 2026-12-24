@@ -20,8 +20,8 @@ struct DiskListPlan: Decodable {
     let items: [Item]
 }
 
-/// The list behind "Show …" in the disk section: backups with device and date, each moved to the Trash after a
-/// question of its own; AI models with the command of their tool to remove one (copied, never run).
+/// The list behind "Show …" in the disk section: backups with device and date and Android virtual devices, each moved
+/// to the Trash after a question of its own; AI models with the command of their tool to remove one (copied, never run).
 @MainActor
 struct DiskListSheet: View {
     @ObservedObject var disk = DiskModel.shared
@@ -33,6 +33,7 @@ struct DiskListSheet: View {
     @State private var working = false
 
     private var isBackups: Bool { id == "ios-backups" }
+    private var isAVDs: Bool { id == "android-avds" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -40,6 +41,9 @@ struct DiskListSheet: View {
             Text(isBackups
                  ? L("A backup is often the only copy of a device's data. Delete one only when the device is backed up elsewhere (iCloud) or gone. It goes to the Trash.",
                      "Ein Backup ist oft die einzige Kopie der Daten eines Geräts. Lösche eins nur, wenn das Gerät anderswo gesichert ist (iCloud) oder nicht mehr da ist. Es kommt in den Papierkorb.")
+                 : isAVDs
+                 ? L("A virtual device holds the apps and data installed on it. Delete one only when you do not need them any more. It goes to the Trash.",
+                     "Ein virtuelles Gerät enthält die darauf installierten Apps und Daten. Lösche eins nur, wenn du sie nicht mehr brauchst. Es kommt in den Papierkorb.")
                  : L("Deploy Center does not delete models. Remove one with the command of its tool (copied with the button), or in the app.",
                      "Deploy Center löscht keine Modelle. Entferne eins mit dem Befehl seines Tools (der Knopf kopiert ihn) oder in der App."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -63,13 +67,17 @@ struct DiskListSheet: View {
         }
         .padding(20).frame(width: 560)
         .task { await load() }
-        .alert(L("Move this backup to the Trash?", "Dieses Backup in den Papierkorb legen?"),
+        .alert(isAVDs ? L("Move this virtual device to the Trash?", "Dieses virtuelle Gerät in den Papierkorb legen?")
+                      : L("Move this backup to the Trash?", "Dieses Backup in den Papierkorb legen?"),
                isPresented: Binding(get: { toTrash != nil }, set: { if !$0 { toTrash = nil } }), presenting: toTrash) { i in
             Button(L("Move to the Trash (\(i.sizeText))", "In den Papierkorb (\(i.sizeText))"), role: .destructive) { Task { await trash(i) } }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: { i in
-            Text(L("\(Demo.file(i.name)). Only if this device is backed up elsewhere or not used any more. Emptying the Trash deletes it for good.",
-                   "\(Demo.file(i.name)). Nur, wenn dieses Gerät anderswo gesichert ist oder nicht mehr genutzt wird. Den Papierkorb zu leeren, löscht es endgültig."))
+            Text(isAVDs
+                 ? L("\(Demo.file(i.name)). Its apps and data go with it. Emptying the Trash deletes it for good.",
+                     "\(Demo.file(i.name)). Seine Apps und Daten gehen mit. Den Papierkorb zu leeren, löscht es endgültig.")
+                 : L("\(Demo.file(i.name)). Only if this device is backed up elsewhere or not used any more. Emptying the Trash deletes it for good.",
+                     "\(Demo.file(i.name)). Nur, wenn dieses Gerät anderswo gesichert ist oder nicht mehr genutzt wird. Den Papierkorb zu leeren, löscht es endgültig."))
         }
     }
 
@@ -82,10 +90,11 @@ struct DiskListSheet: View {
             }
             Spacer()
             Text(i.sizeText).monospacedDigit()
-            if isBackups {
+            if isBackups || isAVDs {
                 Button(L("To the Trash …", "In den Papierkorb …"), role: .destructive) { toTrash = i }
                     .controlSize(.small).disabled(working)
-                    .accessibilityLabel(L("Move the backup of \(Demo.file(i.name)) to the Trash", "Backup von \(Demo.file(i.name)) in den Papierkorb legen"))
+                    .accessibilityLabel(isAVDs ? L("Move the virtual device \(Demo.file(i.name)) to the Trash", "Virtuelles Gerät \(Demo.file(i.name)) in den Papierkorb legen")
+                                               : L("Move the backup of \(Demo.file(i.name)) to the Trash", "Backup von \(Demo.file(i.name)) in den Papierkorb legen"))
             } else if let cmd = i.remove, !cmd.isEmpty {
                 Button { Pasteboard.copy(cmd) } label: { Image(systemName: "doc.on.doc") }
                     .buttonStyle(.borderless).help(L("Copy", "Kopieren"))
@@ -108,12 +117,12 @@ struct DiskListSheet: View {
     private func trash(_ i: DiskListPlan.Item) async {
         working = true; error = nil
         do {
-            let r = try JSONDecoder().decode(DiskFreeResult.self, from: try await Tool.run(["disk", "clear", "ios-backups", "--yes", "--only", i.id, "--json"], timeout: 1800))
-            if (r.failed ?? 0) > 0 { error = L("The backup could not be moved to the Trash.", "Das Backup ließ sich nicht in den Papierkorb legen.") }
+            let r = try JSONDecoder().decode(DiskFreeResult.self, from: try await Tool.run(["disk", "clear", id, "--yes", "--only", i.id, "--json"], timeout: 1800))
+            if (r.failed ?? 0) > 0 { error = L("It could not be moved to the Trash.", "Es ließ sich nicht in den Papierkorb legen.") }
         } catch { self.error = error.localizedDescription }
         working = false
         await load()
-        disk.extras["ios-backups"] = nil
-        await disk.check("ios-backups")
+        disk.extras[id] = nil
+        await disk.check(id)
     }
 }
