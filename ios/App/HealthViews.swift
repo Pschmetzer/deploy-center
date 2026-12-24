@@ -100,7 +100,7 @@ struct PhoneHealthCard: View {
             } else {
                 VStack(alignment: .leading, spacing: 2) {
                     Label(L("Health \(avg.score) of 100", "Zustand \(avg.score) von 100") + " (" + HealthCardRules.word(avg.score) + ")",
-                          systemImage: avg.score >= 80 ? "heart.fill" : (avg.score >= 50 ? "heart" : "heart.slash"))
+                          systemImage: HealthCardRules.icon(avg.score))
                         .font(.subheadline.weight(.semibold)).foregroundStyle(tint)
                     Text([read, HealthTrend.text(v.trend), saved].compactMap { $0 }.joined(separator: " · "))
                         .font(.caption).foregroundStyle(.secondary)

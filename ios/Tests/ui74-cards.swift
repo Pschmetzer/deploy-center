@@ -81,6 +81,7 @@ func runUI74HealthKeyChecks() {
     check(v.items == [1, 2, 3] && v.more == 17 && HealthCardRules.visible([1]).more == 0, "ui74 health: three outages and how many more")
     check(HealthCardRules.fresh(["a", "b"], seen: ["a"]) == ["b"] && HealthCardRules.fresh(["a"], seen: nil).isEmpty, "ui74 health: new outages, none on the first look")
     check(HealthCardRules.allGood(score: 95, outages: 0) && !HealthCardRules.allGood(score: 95, outages: 1) && !HealthCardRules.allGood(score: nil, outages: 0), "ui74 health: all good")
+    check([80, 50, 49].map(HealthCardRules.icon) == ["heart.fill", "heart", "heart.slash"] && HealthCardRules.word(80) == "good" && HealthCardRules.word(49) == "poor", "ui74 health: word and heart share the steps")
     check(HealthCardRules.unreadText(3) == "3 projects without history yet" && HealthCardRules.unreadText(0) == nil, "ui74 health: projects without history")
     check(Contrast.ratio(Contrast.success, Contrast.groupedLight) >= 4.5 && Contrast.ratio(Contrast.darkSuccess, Contrast.RGB(r: 0, g: 0, b: 0)) >= 4.5, "ui74 health: grade colour on the grouped background")
 
