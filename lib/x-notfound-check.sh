@@ -36,8 +36,24 @@ nf_print() {
     (if .problems > 0 then "Answer unknown paths with status 404 (for a single-page app: a 404 rewrite for paths the app does not know). Nothing was changed here." else empty end) end' <<<"$1"
 }
 
+# nf_site <platform\x1fname\x1furl>: one row for nf_from; run by probe_par, so up to six sites at a time (NF_PATH from the caller).
+nf_site() {
+  local pl nm u b code status final redirects links
+  IFS=$'\x1f' read -r pl nm u <<<"$1"
+  [ -n "$u" ] || return 0
+  b="$(mktemp)" || return 0
+  code="$(curl -sSL --max-redirs 5 --max-time 20 -A 'deploys-notfound-check' -o "$b" -w '%{http_code} %{num_redirects} %{url_effective}' "$u$NF_PATH" 2>/dev/null)" || code="000 0 $u$NF_PATH"
+  status="${code%% *}"; code="${code#* }"; redirects="${code%% *}"; final="${code#* }"
+  case "$status" in ''|*[!0-9]*) status=0 ;; esac
+  case "$redirects" in ''|*[!0-9]*) redirects=0 ;; esac
+  links=false; grep -qiE '<a[[:space:]][^>]*href' < <(head -c 400000 "$b") && links=true  # no pipe: grep -q ends head
+  rm -f "$b"
+  jq -nc --arg p "$pl" --arg n "$nm" --arg u "$u" --arg pa "$NF_PATH" --argjson s "$((10#$status))" --arg f "$final" --argjson r "$redirects" --argjson l "$links" \
+    '{platform: $p, name: $n, url: $u, path: $pa, status: $s, final: $f, redirects: $r, links: $l}'
+}
+
 x_notfound_check_main() {
-  local zero=0 names=() all list rows="[]" pl nm u b code status final redirects links path out usage="Usage: deploys notfound-check [<project>...] [--exit-zero] [--json]"
+  local zero=0 names=() all list rows out usage="Usage: deploys notfound-check [<project>...] [--exit-zero] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --exit-zero) zero=1 ;;
@@ -57,20 +73,8 @@ x_notfound_check_main() {
       | [.platform, .name, ($u | sub("/+$"; "") | sub("^http://"; "https://"))] | join("\u001f")' <<<"$all")"
   if [ "${#names[@]}" -gt 0 ] && [ -z "$list" ]; then die "No production address for ${names[*]}. The projects: deploys list"; fi
   # A path no site has: fixed words and a number that changes each run, so no cache answers it.
-  path="/deploys-notfound-check-$(date +%s)$$"
-  b="$(mktemp)"
-  while IFS=$'\x1f' read -r pl nm u; do
-    [ -n "$u" ] || continue
-    : > "$b"
-    code="$(curl -sSL --max-redirs 5 --max-time 20 -A 'deploys-notfound-check' -o "$b" -w '%{http_code} %{num_redirects} %{url_effective}' "$u$path" 2>/dev/null)" || code="000 0 $u$path"
-    status="${code%% *}"; code="${code#* }"; redirects="${code%% *}"; final="${code#* }"
-    case "$status" in ''|*[!0-9]*) status=0 ;; esac
-    case "$redirects" in ''|*[!0-9]*) redirects=0 ;; esac
-    links=false; grep -qiE '<a[[:space:]][^>]*href' < <(head -c 400000 "$b") && links=true  # no pipe: grep -q ends head
-    rows="$(jq -c --arg p "$pl" --arg n "$nm" --arg u "$u" --arg pa "$path" --argjson s "$((10#$status))" --arg f "$final" --argjson r "$redirects" --argjson l "$links" \
-      '. + [{platform: $p, name: $n, url: $u, path: $pa, status: $s, final: $f, redirects: $r, links: $l}]' <<<"$rows")"
-  done <<<"$list"
-  rm -f "$b"
+  NF_PATH="/deploys-notfound-check-$(date +%s)$$"
+  rows="$(probe_par 6 nf_site <<<"$list" | jq -sc .)"
   out="$(nf_from "$rows")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; else nf_print "$out"; fi
   [ "$zero" = 1 ] || [ "$(jq .problems <<<"$out")" = 0 ] || return 1

@@ -49,4 +49,19 @@ echo '[{"id":"openai-unassigned","service":"openai","projects":["a"]}]' > "$DEPL
 out="$(run x_provider_status_main suggest 2>&1)"; has "suggest from balances scan" "$out" "add openai https://status.openai.com"
 out="$(run x_provider_status_main remove my-db 2>&1)"; has "remove" "$out" "Removed"
 expect "removed" "$(grep -c my-db "$DEPLOYS_CONFIG/status-pages.txt")" 0
+
+# --- 6 the three site checks ask six sites at once
+mkdir -p "$tmp/slow"
+printf '#!/bin/bash\nsleep 1\nfor a in "$@"; do u="$a"; done\nprintf "404 0 %%s" "$u"\n' > "$tmp/slow/curl"; chmod +x "$tmp/slow/curl"
+sites='['; for i in 1 2 3 4 5 6; do sites="$sites{\"platform\":\"vercel\",\"name\":\"s$i\",\"domain\":\"s$i.example.com\",\"url\":null},"; done; sites="${sites%,}]"
+t0="$(date +%s)"
+out="$(PATH="$tmp/slow:$PATH" DEPLOYS_LIB=1 bash -c ". ./deploys 2>/dev/null; set +e; all_json() { echo '$sites'; }; json=1; x_notfound_check_main --exit-zero" 2>&1)"
+el=$(( $(date +%s) - t0 ))
+expect "notfound-check: six sites in one wave" "$([ "$el" -le 3 ] && echo fast || echo "slow ${el}s")" fast
+expect "notfound-check: all six rows" "$(jq '.sites | length' <<<"$out" 2>/dev/null || jq -c . <<<"$out" | head -c 200)" 6
+t0="$(date +%s)"
+out="$(PATH="$tmp/slow:$PATH" DEPLOYS_LIB=1 bash -c ". ./deploys 2>/dev/null; set +e; all_json() { echo '$sites'; }; json=1; x_redirect_check_main --exit-zero" 2>&1)"
+el=$(( $(date +%s) - t0 ))
+expect "redirect-check: six domains, four addresses each, in one wave" "$([ "$el" -le 3 ] && echo fast || echo "slow ${el}s")" fast
+expect "redirect-check: six domains listed" "$(jq '.domains | length' <<<"$out" 2>/dev/null)" 6
 exit "$fails"
