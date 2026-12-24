@@ -11,6 +11,10 @@ import AppKit
     expect("21-1 not twice", SessionControlText.newlyAsking([asks(100, 460)], seen: r1.keep).announce.count, 0)
     expect("21-1 a new question is news", SessionControlText.newlyAsking([asks(900, 400)], seen: r1.keep).announce.count, 1)
     expect("21-1 under 5 min", SessionControlText.newlyAsking([asks(100, 200)], seen: []).announce.count, 0)
+    expect("21-1 choice: 1 minute announces a 200 s question", SessionControlText.newlyAsking([asks(100, 200)], seen: [], minutes: 1).announce.count, 1)
+    expect("21-1 choice: 15 minutes holds a 400 s question back", SessionControlText.newlyAsking([asks(100, 400)], seen: [], minutes: 15).announce.count, 0)
+    expect("21-1 choice: right away", SessionControlText.newlyAsking([asks(100, 0)], seen: [], minutes: 0).announce.count, 1)
+    expect("21-1 choice: default is 5", SessionControlText.askDelayDefault, 5)
     expect("21-1 input is no permission question",
            SessionControlText.newlyAsking([controlSession20(extra: #","asking":{"kind":"input","since":1},"askingS":900"#)], seen: []).announce.count, 0)
     expect("21-1 answered: forgotten", SessionControlText.newlyAsking([controlSession20()], seen: r1.keep).keep.isEmpty, true)
