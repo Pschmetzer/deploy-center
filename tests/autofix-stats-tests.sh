@@ -29,6 +29,7 @@ af_notify() { echo "$1" >>"$tmp/told"; }
 # shellcheck disable=SC2034  # read by af_cap_tell, sourced above
 AUTOFIX_PER_DAY=5 now=1000000 st='{"fires":[]}'
 af_cap_tell; af_cap_tell
+# shellcheck disable=SC2034
 now=1100000; af_cap_tell
 got="$(wc -l <"$tmp/told" | tr -d ' ')"
 if [ "$got" != 2 ]; then echo "FAIL autofix cap note: told $got times"; exit 1; fi
