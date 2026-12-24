@@ -121,6 +121,9 @@ import AppKit
         expect("observer: no stop all in the palette", PaletteCommands.all(st).map(\.id).contains("action.stopAll"), false)
         st.cancelAll()
         expect("observer: stop all is refused", st.toast?.text ?? "", L("Observer mode", "Beobachter-Modus"))
+        st.toast = nil
+        if let i = st.items[.vercel]?.first { st.cancel(i) }
+        expect("observer: stopping one is refused", st.toast?.text ?? "", L("Observer mode", "Beobachter-Modus"))
     }
 
 

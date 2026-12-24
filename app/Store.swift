@@ -2120,6 +2120,8 @@ final class Store: ObservableObject {
         if let k = queue.firstIndex(where: { Self.key($0.item) == Self.key(item) }) {
             queue.remove(at: k); set(item.platform, item.id, .idle, cancelled: true); pump(); return
         }
+        // The single "Cancel" buttons (menu bar, row, detail) end here: an observer stops nothing on a host.
+        guard !refusedAsObserver() else { return }
         // `vercel rollback` moves production at once: there is no deploy that could be cancelled.
         if vercelRollbacks.contains(Self.key(item)) {
             show(Toast(text: L("A Vercel rollback of \(item.name) cannot be cancelled", "Ein Vercel-Rollback von \(item.name) lässt sich nicht abbrechen"), ok: false))
