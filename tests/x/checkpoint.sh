@@ -26,5 +26,13 @@ cli checkpoint restore "$id" --to "$tmp/out" "$r" >/dev/null 2>&1; expect "a fol
 cli checkpoint restore "$id" --to "$r" >/dev/null 2>&1; expect "the working folder is refused" "$?" "1"
 cli checkpoint diff "../x" "$r" >/dev/null 2>&1; expect "a bad id" "$?" "1"
 cli checkpoint save "$tmp" >/dev/null 2>&1; expect "outside git" "$?" "1"
+printf 'secret\n' > "$r/hidden"; printf 'hidden export-ignore\n' > "$r/.gitattributes"
+cli checkpoint save "$r" >/dev/null; hid="$(cli checkpoint list "$r" --json | jq -r '.[-1].id')"
+cli checkpoint restore "$hid" --to "$tmp/out2" "$r" >/dev/null
+expect "restore keeps an export-ignore file" "$(cat "$tmp/out2/hidden" 2>&1)" "secret"
+cli checkpoint restore "$hid" --to "$r/inside" "$r" >/dev/null 2>&1; expect "a folder inside the working tree is refused" "$?" "1"
+for i in 1 2 3 4 5 6 7 8 9 10 11; do printf '%s\n' "$i" > "$r/n.txt"; cli checkpoint save "$r" >/dev/null; done
+expect "ids sort in order past 9 saves in one second" "$(cli checkpoint list "$r" --json | jq -c '[.[].id] == ([.[].id] | sort)')" "true"
+expect "no parent link: pruning can release old ones" "$(git -C "$r" rev-list --count "$(git -C "$r" for-each-ref --sort=-refname --count=1 --format='%(refname)' refs/deploys/checkpoints/)")" "1"
 has "off" "$(cli checkpoint off)" "off"
 echo "fails: $fails"; exit "$fails"

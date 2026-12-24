@@ -21,7 +21,7 @@ bestacct_pick() {
 }
 
 bestacct_print() {  # stdin: bestacct_pick
-  jq -r '
+  LC_ALL=C jq -r '
     def when: if . == null then "reset unknown" else "resets \(strflocaltime("%a %d %b %H:%M"))" end;
     .best as $b
     | (.accounts[] | "\(if .name == $b then "best" else "    " end)  \(.name)\(if .active then " (in use)" else "" end): "
