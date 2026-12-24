@@ -345,6 +345,10 @@ final class Store: ObservableObject {
                           let indicator = st["indicator"] as? String else { return (k, nil, true) }
                     // Planned maintenance is no outage.
                     guard indicator != "none", indicator != "maintenance" else { return (k, nil, false) }
+                    // "minor" is often a part no deploy needs (email, the dashboard): the components say which.
+                    if indicator == "minor", let parts = URL(string: feed.1.replacingOccurrences(of: "/status.json", with: "/components.json")),
+                       let (body, answer) = try? await Self.statusSession.data(for: URLRequest(url: parts, cachePolicy: .reloadRevalidatingCacheData, timeoutInterval: 10)),
+                       (answer as? HTTPURLResponse)?.statusCode == 200, Self.onlyForeignComponents(body) { return (k, nil, false) }
                     return (k, "\(feed.0): \(st["description"] as? String ?? indicator)", false)
                 }
             }
@@ -358,6 +362,22 @@ final class Store: ObservableObject {
         let kept = recent.compactMap { r in providerIssues.first { $0.hasPrefix(feeds[r.0].0 + ":") }.map { (r.0, $0) } }
         let issues = (found.compactMap { r in r.1.map { (r.0, $0) } } + kept).sorted { $0.0 < $1.0 }.map(\.1)
         if providerIssues != issues { providerIssues = issues }
+    }
+
+    /// Words in a status page component's name that no build or deploy depends on. A name not listed here counts.
+    nonisolated private static let foreignComponentWords: Set<String> = [
+        "email", "emails", "mail", "dashboard", "documentation", "docs", "support", "billing", "marketing", "community", "forum",
+        "notifications", "copilot", "codespaces", "issues"]
+    /// True when a `components.json` names trouble and all of it is foreign to deploys (planned maintenance
+    /// is no trouble). False when nothing is flagged or the answer cannot be read: then the page's word counts.
+    nonisolated static func onlyForeignComponents(_ data: Data) -> Bool {
+        guard let list = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["components"] as? [[String: Any]] else { return false }
+        // A group only repeats the worst of its children.
+        let hit = list.filter { ($0["group"] as? Bool) != true && !["operational", "under_maintenance"].contains($0["status"] as? String ?? "operational") }
+        return !hit.isEmpty && hit.allSatisfy { c in
+            let words = (c["name"] as? String ?? "").lowercased().replacingOccurrences(of: "e-mail", with: "email").split { !$0.isLetter }
+            return words.contains { foreignComponentWords.contains(String($0)) }
+        }
     }
 
     // MARK: Autofix and auto-deploy allowances, read with the lists (both are local and cheap)
@@ -1688,7 +1708,7 @@ final class Store: ObservableObject {
     @Published var pinned: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "pinned") ?? [])
     @Published var hidden: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "hidden") ?? []) { didSet { waitingCache = [:] } }
     @Published var notes: [String: String] = (UserDefaults.standard.dictionary(forKey: "notes") as? [String: String]) ?? [:]
-    static func key(_ i: Item) -> String { "\(i.platform.cli)/\(i.id)" }
+    nonisolated static func key(_ i: Item) -> String { "\(i.platform.cli)/\(i.id)" }
     /// Every row of every platform, in one list. Use this instead of joining `items` by hand.
     var allItems: [Item] { allItemsCache }
     /// The row with this `Store.key`, if the lists hold it.
