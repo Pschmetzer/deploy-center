@@ -98,8 +98,18 @@ balances_scan() {  # adds each service a Vercel project uses and no account of t
   balances_unlock
 }
 
+# balances_since: how far back the hourly check reads the logs: since the last complete check plus an hour of margin, at least
+# 2h, at most 72h. A Mac that slept overnight would otherwise miss the refusals of the night and still set "checked" to now.
+balances_since() {
+  local st c now h; st="$(balances_state_read)" || { echo 2h; return 0; }
+  c="$(jq -r '.checked // 0 | if type == "number" then floor else 0 end' <<<"$st" 2>/dev/null)"; now="${DEPLOYS_NOW:-$(date +%s)}"
+  case "$c" in ''|*[!0-9]*|0) echo 2h; return 0 ;; esac
+  h=$(( (now - c) / 3600 + 2 )); [ "$h" -ge 2 ] || h=2; [ "$h" -le 72 ] || h=72
+  echo "${h}h"
+}
+
 balances_check() {  # <since>: asks the logs of every project on the list, keeps the time of the newest refusal per project and service
-  local rows st p s says line t asked=0 bad=0
+  local rows st p s says line t asked=0 bad=0 newhits='{}'
   rows="$(balances_read)" || return 1; st="$(balances_state_read)" || return 1
   while IFS=$'\t' read -r p s says; do
     [ -n "$p" ] || continue
@@ -108,9 +118,13 @@ balances_check() {  # <since>: asks the logs of every project on the list, keeps
     [ -n "$line" ] || continue
     t="$(jq -rs 'map(.data.timestamp | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) | max' <<<"$line" 2>/dev/null)" || continue
     case "$t" in ''|*[!0-9]*) continue ;; esac
-    st="$(jq -c --arg k "$p:$s" --argjson t "$t" '.hits[$k] = ([.hits[$k] // 0, $t] | max)' <<<"$st")"
+    newhits="$(jq -c --arg k "$p:$s" --argjson t "$t" '.[$k] = ([.[$k] // 0, $t] | max)' <<<"$newhits")"
   done < <(jq -r --argjson svc "$BALANCES_SERVICES" '[.[] | . as $r | $svc[] | select(.id == $r.service) as $s | ($r.projects // [])[] | [., $s.id, $s.says]] | unique[] | @tsv' <<<"$rows")
   # Only a check that saw every project counts as one: "checked" must not calm anyone after a failure.
+  # The state is read again before it is saved and only hits and checked are mixed in: a key saved while the logs were asked
+  # (balances_key writes keyed) must not be overwritten with the old state.
+  st="$(balances_state_read)" || return 1
+  st="$(jq -c --argjson h "$newhits" '.hits = ((.hits // {}) as $o | reduce ($h | keys[]) as $k ($o; .[$k] = ([.[$k] // 0, $h[$k]] | max)))' <<<"$st")"
   [ "$bad" != 0 ] || [ "$asked" = 0 ] || st="$(jq -c --argjson n "${DEPLOYS_NOW:-$(date +%s)}" '.checked = $n' <<<"$st")"
   atomic_write "$(balances_state)" <<<"$st"
   [ "$bad" = 0 ]
@@ -254,7 +268,7 @@ x_balances_main() {
       echo "Opened $url. Sign in there yourself, then enter the credit: deploys balances set $id --amount <n>" ;;
     scan) balances_scan || return 1; balances_check 20h || true; rows="$(balances_rows)" || return 1; balances_print "$js" <<<"$rows" ;;
     watch)
-      balances_check 2h || true
+      balances_check "$(balances_since)" || true
       rows="$(balances_rows)" || return 1
       msg="$(jq -r '[.[] | select(.state == "empty" or .state == "key" or .state == "expired" or .state == "low" or .state == "expiring")
         | "\(.label)\(if .account then " (\(.account))" else "" end): \(.state)\(if (.hits | length) > 0 then ", refused in \(.hits | join(", "))" else "" end)"] | join("; ")' <<<"$rows")"
