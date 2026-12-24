@@ -1232,6 +1232,23 @@ check("a platform without caps.sha: no --sha, and the question says the newest c
   r.text + " | " + JSON.stringify(s.asked.at(-1)));
 s.stop();
 
+// An ignored or snoozed project is not in `changed`, yet its new commits would go live: said, and pinned, no force.
+s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", FAKE_HIDDEN: "app-web" }, { elicit: yes });
+await s.init();
+writeFileSync(calls, "");
+r = await s.call("deploys_deploy", { project: "app-web" });
+check("a hidden project with new commits: the question says so, with the count and the commit",
+  !r.error && /4 commits waiting \(hidden from the waiting list: ignored or snoozed\), commit cccc333/.test(s.asked.at(-1)?.message ?? "") &&
+  callLog().includes("vercel json --one app-web") && callLog().includes("vercel deploy-json app-web --sha cccc333333333333333333333333333333333333"),
+  r.text + " | " + JSON.stringify(s.asked.at(-1)) + " | " + callLog());
+s.stop();
+s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", FAKE_NOTHING: "1", FAKE_ONE: '[{"name":"app-web","deployable":true,"changed":false,"fetchError":"timeout"}]' }, { elicit: yes });
+await s.init();
+r = await s.call("deploys_deploy", { project: "app-web" });
+check("a hidden project that cannot be read is not called up to date", !r.error && /could not check what is waiting/.test(s.asked.at(-1)?.message ?? ""),
+  r.text + " | " + JSON.stringify(s.asked.at(-1)));
+s.stop();
+
 // A name on two platforms is not guessed; a Render rollback goes to render.
 s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", FAKE_RENDER_KEY: "true", FAKE_DUP: "1" }, { elicit: yes });
 await s.init();

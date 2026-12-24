@@ -13,6 +13,7 @@ import {
   WarningItem,
   confirmAndCancel,
   confirmAndDeploy,
+  confirmAndDeployUnlisted,
   copyBuildError,
   platformIcon,
   platformTag,
@@ -36,11 +37,9 @@ function deployAction(r: Row, w: ChangedProject | null, onDone: () => void) {
       icon={Icon.Upload}
       shortcut={{ modifiers: ["cmd", "shift"], key: "d" }}
       onAction={() =>
-        confirmAndDeploy(
-          w ?? r,
-          w ? waitingSentence(w) : "Nothing is known to be waiting; this deploys the newest commit again.",
-          onDone,
-        )
+        w
+          ? confirmAndDeploy(w, waitingSentence(w), onDone)
+          : confirmAndDeployUnlisted(r, "Nothing is known to be waiting; this deploys the newest commit again.", onDone)
       }
     />
   );

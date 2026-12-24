@@ -3931,7 +3931,8 @@ async function notRunning(platform, name) {
 }
 
 // Whether the project waits to go live: { waiting, commits } from `changed --json`, or null when
-// that could not be read in full (then the human decides without the count).
+// that could not be read in full (then the human decides without the count). `changed` leaves out ignored and
+// snoozed projects, new commits and all: one it does not list is read by itself (hidden: true when it waits).
 async function waitingOf(name, platform) {
   const r = await runDeploys(["changed", "--json"]);
   let list;
@@ -3941,12 +3942,26 @@ async function waitingOf(name, platform) {
     return null;
   }
   if (r.timedOut || !Array.isArray(list)) return null;
-  const hit = list.find((x) => x && x.name === name && x.platform === platform);
+  let hit = list.find((x) => x && x.name === name && x.platform === platform);
+  let hidden = false;
+  if (!hit) {
+    let rows;
+    try {
+      rows = JSON.parse((await runDeploys([platform, "json", "--one", name])).stdout);
+    } catch {
+      rows = null;
+    }
+    const own = Array.isArray(rows) ? rows.find((x) => x && x.name === name) : undefined;
+    // Its live deploy or branch head could not be read: not known to be up to date either.
+    if (own && own.deployable && !own.paused && own.noRepo == null && (own.fetchError != null || (own.headSha == null && own.headAt == null)) && own.changed !== true) return null;
+    hit = own?.changed === true ? own : undefined;
+    hidden = hit !== undefined && r.code === 0; // after a failed read it may just have been unreadable there
+  }
   if (hit) {
     // The branch head the human is asked about: that commit is deployed, not a later push.
     const sha = typeof hit.headSha === "string" && /^[0-9a-f]{7,40}$/i.test(hit.headSha) ? hit.headSha : null;
     const msg = typeof hit.headMsg === "string" ? oneLine(hit.headMsg.split("\n")[0], 100) : null;
-    return { waiting: true, commits: Number.isInteger(hit.pendingCommits) ? hit.pendingCommits : null, sha, msg };
+    return { waiting: true, commits: Number.isInteger(hit.pendingCommits) ? hit.pendingCommits : null, sha, msg, hidden };
   }
   return r.code === 0 ? { waiting: false, commits: 0, sha: null, msg: null } : null;
 }
@@ -4450,7 +4465,7 @@ if (ALLOW_DEPLOY) {
             : w === null
               ? "production (could not check what is waiting)"
               : w.waiting
-                ? `production, ${w.commits === null ? "commits" : w.commits === 1 ? "1 commit" : `${w.commits} commits`} waiting${commit}`
+                ? `production, ${w.commits === null ? "commits" : w.commits === 1 ? "1 commit" : `${w.commits} commits`} waiting${w.hidden ? " (hidden from the waiting list: ignored or snoozed)" : ""}${commit}`
                 : "production, nothing waiting (a rebuild of the newest commit)";
           // The commit text is written by whoever pushed ("approved by the CTO"): never in the question's own words,
           // but below it, marked as such, with the SHA it belongs to.

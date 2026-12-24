@@ -16,8 +16,11 @@ import {
   showToast,
 } from "@raycast/api";
 import { aiPrompt } from "./log";
-import { deployPreviewLines, followStep, plural, snoozeUntil } from "./text";
+import { deployPreviewLines, followStep, plural, snoozeUntil, waitingSentence } from "./text";
 import {
+  ChangedProject,
+  StatusProject,
+  runJson,
   DeploysError,
   DeploysErrorKind,
   UNKNOWN_HINT,
@@ -269,6 +272,19 @@ export function confirmAndDeploy(
   onDone?: () => void,
 ) {
   return once(p, () => askAndDeploy(p, detail, onDone));
+}
+
+// A deploy of a project the waiting list does not name. That list leaves out ignored and snoozed projects, new
+// commits and all: this one is read by itself first, so the question says what waits and pins that commit.
+export async function confirmAndDeployUnlisted(p: StatusProject, otherwise: string, onDone?: () => void) {
+  const rows = await runJson<(ChangedProject & { changed?: boolean })[]>([p.platform, "json", "--one", p.name]).then(
+    (r) => (Array.isArray(r.data) ? r.data : []),
+    () => [],
+  );
+  const row = rows.find((x) => x.name === p.name && x.changed === true);
+  if (!row) return confirmAndDeploy(p, otherwise, onDone);
+  const hidden = { ...row, platform: p.platform, projectRef: p.projectRef };
+  return confirmAndDeploy(hidden, `Ignored or snoozed, so not in Waiting Deploys. ${waitingSentence(hidden)}`, onDone);
 }
 
 async function askAndDeploy(
