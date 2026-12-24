@@ -1,0 +1,3 @@
+- New: `deploys checkpoint` saves the working folder before each order into a private git ref (opt-in with `checkpoint on`, as a UserPromptSubmit hook `deploys checkpoint hook`), shows what an order changed (`diff`) and restores into a new folder only. The index, the branch and the files are never touched.
+- `deploys ci-health` counts a run that passed only after a re-run (run_attempt above 1) as flaky.
+- `deploys best-account` and `deploys prs claude plan` print the reset time as "Thu 24 Dec 14:00" instead of "Thu 24.12. 14:00".
