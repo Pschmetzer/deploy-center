@@ -49,6 +49,7 @@ cat > "$tmp/bin/deploys" <<SH
 #!/bin/bash
 [ -n "\${FAKE_SLEEP:-}" ] && [ "\$1" = vercel ] && sleep "\$FAKE_SLEEP"
 [ -n "\${FAKE_SLEEP_ALL:-}" ] && sleep "\$FAKE_SLEEP_ALL"
+case "\$1" in watch|follow) [ -n "\${FAKE_SLEEP_WAIT:-}" ] && sleep "\$FAKE_SLEEP_WAIT" ;; esac
 [ -n "\${FAKE_MCP_CALLS:-}" ] && echo "\$*" >> "\$FAKE_MCP_CALLS"
 case "\$*" in
   "vercel list --json"|"vercel json") cat "$tmp/vercel.json" ;;

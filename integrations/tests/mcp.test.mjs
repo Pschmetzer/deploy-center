@@ -1041,6 +1041,15 @@ s.stop();
   const three = await Promise.all([1, 2, 3].map(() => s.call("deploys_doctor")));
   check("three reads run together by default", three.every((x) => !x.error) && Date.now() - t2 < 1150, `${Date.now() - t2} ms`);
   s.stop();
+  // A wait for a deploy takes no place: a read answers while deploys_wait and deploys_follow still sit.
+  s = start({ DEPLOYS_MCP_MAX_PARALLEL: "1", FAKE_SLEEP_WAIT: "3" });
+  await s.init();
+  const waits = [s.call("deploys_wait", { project: "app-web" }), s.call("deploys_follow")];
+  const t3 = Date.now();
+  const read = await s.call("deploys_doctor");
+  const readTook = Date.now() - t3;
+  check("a read does not wait behind deploys_wait and deploys_follow", !read.error && readTook < 2500 && (await Promise.all(waits)).every((x) => !x.error), `${readTook} ms ${read.text}`);
+  s.stop();
 }
 
 // Completion: a name on two platforms is offered as platform:name.

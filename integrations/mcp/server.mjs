@@ -230,6 +230,7 @@ const callSignal = new AsyncLocalStorage();
 // At most DEPLOYS_MCP_MAX_PARALLEL (default 3) reading `deploys` at once: an agent that calls ten tools together
 // would otherwise start ten CLIs, each with jq, gh and curl. The others wait their turn; the timeout starts with
 // the run. A deploy, rollback or cancel does not wait behind reads (queue: false); writes are one at a time anyway.
+// deploys_wait and deploys_follow take no place either: each sits up to 30 minutes, and three would block all reads.
 const MAX_PARALLEL = posInt(process.env.DEPLOYS_MCP_MAX_PARALLEL, HTTP ? 8 : 3);
 // How long output may still arrive after `deploys` exited (from a child it waited for), before the pipes are let go.
 const EXIT_GRACE_MS = 1500;
@@ -3540,7 +3541,7 @@ const tools = [
       const m = a.timeout_minutes === undefined ? 15 : a.timeout_minutes;
       if (!Number.isInteger(m) || m < 1 || m > 30) throw new ToolError("timeout_minutes must be a whole number from 1 to 30.");
       // The CLI ends the wait itself; the process limit is a minute above it, so its own answer comes first.
-      return untrusted("deploy state", await textOf(["watch", p, "--timeout", `${m}m`, "--quiet", "--json"], { timeoutMs: (m + 1) * 60000, mask: true }));
+      return untrusted("deploy state", await textOf(["watch", p, "--timeout", `${m}m`, "--quiet", "--json"], { timeoutMs: (m + 1) * 60000, mask: true, queue: false }));
     },
   },
   {
@@ -3563,7 +3564,7 @@ const tools = [
       const m = a.timeout_minutes === undefined ? 15 : a.timeout_minutes;
       if (!Number.isInteger(s) || s < 1 || s > 1440) throw new ToolError("since_minutes must be a whole number from 1 to 1440.");
       if (!Number.isInteger(m) || m < 1 || m > 30) throw new ToolError("timeout_minutes must be a whole number from 1 to 30.");
-      return untrusted("deploy states", await textOf(["follow", "--since", `${s}m`, "--timeout", `${m}m`, "--json"], { timeoutMs: (m + 1) * 60000, mask: true }));
+      return untrusted("deploy states", await textOf(["follow", "--since", `${s}m`, "--timeout", `${m}m`, "--json"], { timeoutMs: (m + 1) * 60000, mask: true, queue: false }));
     },
   },
   {
