@@ -92,7 +92,7 @@ struct ScanAlertsCard: View {
                             .foregroundStyle(!r.secrets.isEmpty || r.high > 0 ? Color.warningText : Color.secondary)
                     }
                     Spacer()
-                    if let u = ScanAlertsReport.url(r.repo) { Link(L("Open", "Öffnen"), destination: u).font(.caption) }
+                    if let u = ScanAlertsReport.url(r.repo), !Demo.on { Link(L("Open", "Öffnen"), destination: u).font(.caption) }
                 }
                 .accessibilityElement(children: .combine)
             }

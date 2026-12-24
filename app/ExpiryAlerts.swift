@@ -31,10 +31,12 @@ enum ExpiryAlerts {
         return (out, memory)
     }
 
-    static func text(_ d: DomainExpiryReport.Domain, step: Int) -> (title: String, body: String) {
+    static func text(_ d: DomainExpiryReport.Domain, step: Int, demo: Bool = Demo.on) -> (title: String, body: String) {
         let n = d.daysLeft ?? 0
-        let title = step == 0 ? L("\(d.domain): the registration has run out", "\(d.domain): die Registrierung ist abgelaufen")
-            : L("\(d.domain): the registration ends in \(n) \(n == 1 ? "day" : "days")", "\(d.domain): die Registrierung endet in \(n) \(n == 1 ? "Tag" : "Tagen")")
+        // Only the domain gets a stand-in, so the warning still says what it is about.
+        let domain = demo ? Demo.standIn(d.domain) : d.domain
+        let title = step == 0 ? L("\(domain): the registration has run out", "\(domain): die Registrierung ist abgelaufen")
+            : L("\(domain): the registration ends in \(n) \(n == 1 ? "day" : "days")", "\(domain): die Registrierung endet in \(n) \(n == 1 ? "Tag" : "Tagen")")
         return (title, d.expires.map { String($0.prefix(10)) } ?? "")
     }
 
@@ -48,7 +50,7 @@ enum ExpiryAlerts {
         save(memory)
         for a in alerts {
             let t = text(a.domain, step: a.step)
-            Notify.post(Demo.on ? Demo.mask(t.title) : t.title, t.body, failed: true)
+            Notify.post(t.title, t.body, failed: true)
         }
     }
 }

@@ -308,9 +308,9 @@ struct AgentsView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 4) {
                                 if store.unread.contains(t.id) { Circle().fill(Color.accentColor).frame(width: 8, height: 8).accessibilityLabel(L("unread answer", "ungelesene Antwort")) }
-                                Text(t.title).lineLimit(1)
+                                Text(Demo.mask(t.title)).lineLimit(1)
                             }
-                            Text("\(t.agent) · \(URL(fileURLWithPath: t.folder).lastPathComponent)" + (store.busy.contains(t.id) ? " · …" : ""))
+                            Text("\(t.agent) · \(Demo.mask(URL(fileURLWithPath: t.folder).lastPathComponent))" + (store.busy.contains(t.id) ? " · …" : ""))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         .tag(Pick.thread(t.id))
@@ -324,8 +324,8 @@ struct AgentsView: View {
                     // Not the ended ones; the last good answer, so one failed read does not close the open chat.
                     ForEach(control.lastLive) { s in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(control.labels[s.session] ?? s.folder).lineLimit(1)
-                            Text("\(s.folder) · \(SessionControlText.state(s))").font(.caption).foregroundStyle(.secondary)
+                            Text(Demo.mask(control.labels[s.session] ?? s.folder)).lineLimit(1)
+                            Text("\(Demo.mask(s.folder)) · \(SessionControlText.state(s))").font(.caption).foregroundStyle(.secondary)
                         }.tag(Pick.session(s.session))
                     }
                 }
@@ -375,7 +375,8 @@ struct NewAgentTaskView: View {
                 Text(d).font(.caption).foregroundStyle(.secondary)
             }
             HStack {
-                TextField(L("Folder", "Ordner"), text: $folder)
+                if Demo.on { LabeledContent(L("Folder", "Ordner"), value: Demo.path(folder)) }
+                else { TextField(L("Folder", "Ordner"), text: $folder) }
                 Button(L("Choose …", "Wählen …")) {
                     let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false
                     if p.runModal() == .OK, let u = p.url { folder = u.path }
@@ -397,6 +398,12 @@ struct NewAgentTaskView: View {
 struct ChatList: View {
     let messages: [AgentMessage]
     let waiting: Bool
+    /// An answer may quote a log or a web page (prompt injection): only web links stay clickable, each with its domain.
+    /// Chat texts quote files, paths and names, too many to replace one by one: demo mode hides them.
+    static func shown(_ text: String, demo: Bool = Demo.on) -> AttributedString {
+        demo ? AttributedString(L("Hidden in demo mode", "Im Demo-Modus ausgeblendet")) : ClaudeAI.rendered(text)
+    }
+
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
@@ -404,7 +411,7 @@ struct ChatList: View {
                     ForEach(Array(messages.enumerated()), id: \.offset) { i, m in
                         HStack {
                             if m.role == "user" { Spacer(minLength: 60) }
-                            Text((try? AttributedString(markdown: m.text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(m.text)).textSelection(.enabled).padding(8)
+                            Text(Self.shown(m.text)).textSelection(.enabled).padding(8)
                                 .background(RoundedRectangle(cornerRadius: 8).fill(m.role == "user" ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.1)))
                             if m.role != "user" { Spacer(minLength: 60) }
                         }.id(i)
@@ -416,6 +423,7 @@ struct ChatList: View {
             .onChange(of: messages.last) { _, _ in withAnimation { proxy.scrollTo(waiting ? -1 : messages.count - 1, anchor: .bottom) } }
             .onAppear { proxy.scrollTo(messages.count - 1, anchor: .bottom) }
         }
+        .environment(\.openURL, OpenURLAction { SafeLink.ok($0) ? .systemAction : .discarded })
     }
 }
 
@@ -450,7 +458,7 @@ struct AgentThreadView: View {
             VStack(spacing: 0) {
                 HStack {
                     Text(t.agent).font(.headline)
-                    Text(t.folder).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+                    Text(Demo.path(t.folder)).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
                     Spacer()
                     if t.allowEdits { Text(L("may change files", "darf Dateien ändern")).font(.caption).foregroundStyle(.orange) }
                     if store.busy.contains(id) { Button(L("Stop", "Stoppen")) { store.stop(id) } }
@@ -485,15 +493,18 @@ struct SessionChatView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                TextField(L("Assignment (label)", "Zuteilung (Label)"), text: $label).textFieldStyle(.roundedBorder).frame(maxWidth: 260)
-                    .onSubmit { control.setLabel(s, label) }
-                Text("\(s.folder) · \(SessionControlText.state(s))").font(.caption).foregroundStyle(.secondary)
+                if Demo.on { Text(Demo.mask(label)).lineLimit(1) }
+                else {
+                    TextField(L("Assignment (label)", "Zuteilung (Label)"), text: $label).textFieldStyle(.roundedBorder).frame(maxWidth: 260)
+                        .onSubmit { control.setLabel(s, label) }
+                }
+                Text("\(Demo.mask(s.folder)) · \(SessionControlText.state(s))").font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button(L("Reload", "Neu laden")) { reload(force: true) }
             }.padding(10)
             Divider()
             ChatList(messages: messages, waiting: false)
-            if let m = control.message { Text(m).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 10) }
+            if let m = control.message { Text(Demo.text(m, words: [s.folder, label])).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 10) }
             Divider()
             ChatInput(disabled: false) { text in
                 let ok = await control.send(s, text: text)

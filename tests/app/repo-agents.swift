@@ -23,4 +23,8 @@ func suite_repo_agents() {
     let half = "acme/shop: https://github.com/acme/shop/pull/7\nacme/web: could not make a worktree"
     expect("agents: one repo failed, the rest is named", RepoAgentsReport.resultText(half + "\n", error: "Exit code 1"),
            L("Pull request opened, but not everything worked:", "Pull Request geöffnet, aber nicht alles hat geklappt:") + "\n" + half)
+    let ask = RepoAgentsReport.question("acme/shop", "update", "prepush-coach", demo: true)
+    expect("agents: demo mode asks with a stand-in", ask.contains("acme/shop") || !ask.contains(Demo.standIn("acme/shop")), false)
+    expect("agents: the verb is translated", RepoAgentsReport.question("acme/shop", "install", "x", demo: false),
+           L("Open a pull request in acme/shop that adds x?", "Pull Request in acme/shop öffnen, der x hinzufügt?"))
 }

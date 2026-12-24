@@ -106,7 +106,7 @@ struct BotPRsCard: View {
                                     .foregroundStyle(p.ci == "failing" || p.stale ? Color.warningText : Color.secondary)
                             }
                             Spacer()
-                            if let s = p.url, let u = URL(string: s) { Link(L("Open", "Öffnen"), destination: u).font(.caption) }
+                            if let s = p.url, let u = URL(string: s), !Demo.on { Link(L("Open", "Öffnen"), destination: u).font(.caption) }
                         }
                         .accessibilityElement(children: .combine)
                     }

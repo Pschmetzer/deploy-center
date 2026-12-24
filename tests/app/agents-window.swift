@@ -1,6 +1,7 @@
 // App tests: the Agents window (app/Agents.swift): reading mod agents, the CLI's agent list and a transcript.
 
 import Foundation
+import Security
 
 @MainActor func suite_agents() {
     let ts = """
@@ -63,4 +64,13 @@ import Foundation
     expect("agents: transcript chat", Transcript.messages(f).map { "\($0.role):\($0.text)" }, ["user:Bau X", "agent:Fertig."])
     expect("agents: a second read is the same", Transcript.messages(f), Transcript.messages(f))
     expect("agents: the line's own time", Transcript.messages(f).last.map { Int($0.at.timeIntervalSince1970) }, 1_767_323_045)
+
+    let links = ChatList.shown("[harmless](file:///tmp/x) [app](myapp://run) [docs](https://example.com/x)", demo: false)
+    expect("agents: only web links in a chat", links.runs.compactMap { $0.link?.scheme }, ["https"])
+    expect("agents: demo mode hides chat texts", String(ChatList.shown("acme-shop in ~/acme", demo: true).characters).contains("acme"), false)
+}
+
+/// The screen sharing identity (app/RemoteScreen.swift) lives for one session: nothing of it may reach the keychain.
+@MainActor func suite_screen_identity() {
+    expect("screen identity: stays in memory", RemoteScreen.importOptions("x")[kSecImportToMemoryOnly as String] as? Bool, true)
 }

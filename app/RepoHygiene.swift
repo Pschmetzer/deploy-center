@@ -78,7 +78,7 @@ struct RepoHygieneCard: View {
                         Text(RepoHygieneReport.line(r)).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    if let u = RepoHygieneReport.url(r.repo) { Link(L("Open", "Öffnen"), destination: u).font(.caption) }
+                    if let u = RepoHygieneReport.url(r.repo), !Demo.on { Link(L("Open", "Öffnen"), destination: u).font(.caption) }
                 }
                 .accessibilityElement(children: .combine)
             }

@@ -2021,9 +2021,11 @@ final class Store: ObservableObject {
         let waiting = queue
         queue.removeAll()
         for j in waiting { set(j.item.platform, j.item.id, .idle, cancelled: true) }
+        // An observer's own queue is emptied all the same; builds on the hosts are not this Mac's to stop.
+        defer { pump() }
+        guard !refusedAsObserver() else { return }
         let gone = Set(waiting.map { Self.key($0.item) })
         for i in allItems where i.state.isActive && !gone.contains(Self.key(i)) { cancel(i) }
-        pump()
     }
 
     private func summarize() {
@@ -2126,6 +2128,8 @@ final class Store: ObservableObject {
         if let k = queue.firstIndex(where: { Self.key($0.item) == Self.key(item) }) {
             queue.remove(at: k); set(item.platform, item.id, .idle, cancelled: true); pump(); return
         }
+        // The single "Cancel" buttons (menu bar, row, detail) end here: an observer stops nothing on a host.
+        guard !refusedAsObserver() else { return }
         // `vercel rollback` moves production at once: there is no deploy that could be cancelled.
         if vercelRollbacks.contains(Self.key(item)) {
             show(Toast(text: L("A Vercel rollback or promote of \(item.name) cannot be cancelled", "Ein Vercel-Rollback oder Live-Schalten von \(item.name) lässt sich nicht abbrechen"), ok: false))

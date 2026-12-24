@@ -76,7 +76,7 @@ struct ActionsAuditCard: View {
                         Text(ActionsAuditReport.line(r)).font(.caption).foregroundStyle(r.problems > 0 ? Color.warningText : Color.secondary)
                     }
                     Spacer()
-                    if let u = ActionsAuditReport.url(r.repo) { Link(L("Open", "Öffnen"), destination: u).font(.caption) }
+                    if let u = ActionsAuditReport.url(r.repo), !Demo.on { Link(L("Open", "Öffnen"), destination: u).font(.caption) }
                 }
                 .accessibilityElement(children: .combine)
             }

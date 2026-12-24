@@ -14,4 +14,6 @@ import Foundation
     expect("asks: auto mode on", SpeedText.asks(["auto", "on"], autoOn: false), true)
     expect("asks: auto mode already on", SpeedText.asks(["auto", "on", "--backlog", "5"], autoOn: true), false)
     expect("asks: not for switching off", SpeedText.asks(["set", "deploy", "off"], autoOn: false) || SpeedText.asks(["off"], autoOn: false), false)
+    let row = SpeedPriority.shown("acme/shop", among: ["acme/shop"], demo: true)
+    expect("priority: demo mode masks without a word list", row, Demo.standIn("acme/shop"))
 }
