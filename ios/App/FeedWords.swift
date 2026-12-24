@@ -20,7 +20,7 @@ enum FeedWords {
     static func lines(_ f: PhoneFeed, hideNames: Bool, now: Date = Date(), locale: Locale = .current, showCosts: Bool = true) -> [Line] {
         guard f.fresh(now: now) else { return [] }
         var out: [Line] = []
-        if f.freeze?.closedNow == true {
+        if f.closed(at: now) == true {
             let reason = f.freeze?.reason.flatMap { $0.isEmpty ? nil : $0 }
             out.append(.init(tone: .alert, symbol: "lock.fill",
                              text: L("Closed for deploys", "Für Deploys gesperrt") + (reason.map { ": " + $0 } ?? "")))
