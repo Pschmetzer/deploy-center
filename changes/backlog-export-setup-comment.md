@@ -1,0 +1,3 @@
+- Fixed: "Export settings" now includes your saved error patterns; the import preview lists them and warns that a pattern can carry a command.
+- Fixed: "Check the setup" shows the failure (with `deploys setup`, and `brew install jq` when jq is missing) and keeps the old list.
+- New: in a project's history, "Comment "live" on these PRs …" shows the list and text first, then writes with `--yes` after you confirm; off in observer mode and only for a deploy known to be live.

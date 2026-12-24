@@ -1,0 +1,1 @@
+- Fixed: Video editor — closing with "Save" no longer loses the message when nothing was written (the cut opens again with the reason). Quitting names planned exports; the Mac is kept awake shortly before a planned export, and a missed one offers "Export now". "Earlier versions" shows what each save changed, labelled "replaced on …", read once in the background.

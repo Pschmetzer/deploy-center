@@ -60,29 +60,58 @@ private struct VideoUnused: View {
 private struct VideoVersions: View {
     let p: VideoProject
     let done: () -> Void
-    @State private var all: [URL] = []
+    /// One state, read once in the background: its length and what the save that replaced it changed.
+    struct Entry: Identifiable {
+        let url: URL, replaced: Date?, length: Double?, changes: [CutChange]
+        var id: URL { url }
+    }
+    @State private var all: [Entry] = []
+    @State private var loaded = false
 
     var body: some View {
         Text(L("Earlier versions", "Frühere Stände")).font(.title3.bold())
-        if all.isEmpty {
+        if !loaded {
+            ProgressView().controlSize(.small)
+        } else if all.isEmpty {
             Text(L("None yet. Every save keeps the state before it, at most 50.", "Noch keine. Jedes Sichern behält den Stand davor, höchstens 50.")).foregroundStyle(.secondary)
             Spacer()
         } else {
-            List(all, id: \.self) { u in
-                HStack {
+            List(all) { e in
+                HStack(alignment: .top) {
                     VStack(alignment: .leading) {
-                        if let s = VideoProject.summary(u.path) {
-                            Text(s.date?.formatted(date: .abbreviated, time: .standard) ?? u.lastPathComponent)
-                            Text(Duration.seconds(s.length).formatted(.time(pattern: .minuteSecond))).font(.caption).foregroundStyle(.secondary)
-                        } else { Text(u.lastPathComponent) }
+                        Text(e.replaced.map { L("replaced ", "ersetzt am ") + $0.formatted(date: .abbreviated, time: .standard) } ?? e.url.lastPathComponent)
+                        if let n = e.length { Text(Duration.seconds(n).formatted(.time(pattern: .minuteSecond))).font(.caption).foregroundStyle(.secondary) }
+                        if e.changes.isEmpty {
+                            Text(L("Nothing changed in the cut itself", "Am Schnitt selbst nichts geändert")).font(.caption).foregroundStyle(.secondary)
+                        } else {
+                            ForEach(Array(e.changes.prefix(3).enumerated()), id: \.offset) { _, c in Text(Demo.mask(c.line)).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                            if e.changes.count > 3 { Text(L("… and \(e.changes.count - 3) more", "… und \(e.changes.count - 3) weitere")).font(.caption).foregroundStyle(.secondary) }
+                        }
                     }
                     Spacer()
-                    Button(L("Take back", "Zurückholen")) { if let o = VideoProject.read(u) { p.adopt(o); done() } }
+                    Button(L("Take back", "Zurückholen")) { if let o = VideoProject.read(e.url) { p.adopt(o); done() } }
                         .help(L("Shows this state; ⌘Z undoes it, Save keeps it", "Zeigt diesen Stand; ⌘Z macht es rückgängig, „Sichern“ behält ihn"))
                 }
             }
         }
-        Color.clear.frame(height: 0).onAppear { all = VideoProject.versions(of: p.url) }
+        Color.clear.frame(height: 0).task {
+            let url = p.url
+            all = await Task.detached { Self.load(url) }.value
+            loaded = true
+        }
+    }
+
+    /// Newest first. Each state is compared with the one that replaced it (the file itself for the newest).
+    nonisolated static func load(_ url: URL) -> [Entry] {
+        let urls = VideoProject.versions(of: url)
+        let docs = urls.map { VideoProject.read($0) }
+        let current = VideoProject.read(url)
+        return urls.enumerated().map { i, u in
+            let successor = i == 0 ? current : docs[i - 1]
+            let changes = docs[i].flatMap { was in successor.map { CutDiff.changes(was, $0) } } ?? []
+            let s = VideoProject.summary(u.path)
+            return Entry(url: u, replaced: s?.date, length: s?.length, changes: changes)
+        }
     }
 }
 

@@ -52,3 +52,15 @@ import Foundation
     Notify.toggleMuted("vercel/atlas", d)
     expect("ideen: unmuted", Notify.allowed(key: "vercel/atlas", failed: true, d), true)
 }
+
+func suite_settings_transfer_patterns() {
+    let export = Data(#"{"deployCenterSettings":1}"#.utf8)
+    let saved = [ErrorPatterns.Saved(needle: "disk full", title: "Disk", command: "df -h")]
+    guard let doc = SettingsTransfer.merged(export, preferences: [:], patterns: saved) else { expect("patterns: merged", false, true); return }
+    expect("patterns: they travel", SettingsTransfer.patterns(doc), saved)
+    expect("patterns: the preview shows the command", SettingsTransfer.previewLines(doc).contains("df -h"), true)
+    let bad = Data(#"{"deployCenterSettings":1,"customErrorPatterns":[{"needle":"ab","title":"x","command":""},{"needle":"fine text","title":"T","command":5}]}"#.utf8)
+    expect("patterns: a wrong shape is dropped", SettingsTransfer.patterns(bad), [])
+    let merged = SettingsTransfer.mergedPatterns(saved: saved, imported: [ErrorPatterns.Saved(needle: "disk full", title: "New", command: "")])
+    expect("patterns: the same text is replaced", merged.map(\.title), ["New"])
+}

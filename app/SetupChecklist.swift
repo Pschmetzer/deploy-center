@@ -72,6 +72,19 @@ struct SetupReport: Decodable, Equatable {
         }
     }
 
+    static let unreadable = L("The result of deploys setup could not be read. Run deploys setup in the terminal.",
+                              "Das Ergebnis von deploys setup ist nicht lesbar. Führe deploys setup im Terminal aus.")
+    /// The message under the button when the check fails: the reason and the command to try by hand. Pure.
+    static func failureText(_ reason: String) -> String {
+        L("The setup check failed: \(reason). Try deploys setup in the terminal.",
+          "Die Einrichtungsprüfung ist fehlgeschlagen: \(reason). Versuche deploys setup im Terminal.")
+    }
+    /// True when the failure is a missing jq, which the script needs for every line. Pure.
+    static func jqMissing(_ message: String) -> Bool {
+        let m = message.lowercased()
+        return m.contains("jq") && (m.contains("not found") || m.contains("missing") || m.contains("fehlt") || m.contains("no such file"))
+    }
+
     /// The line under the section. Pure.
     var summary: String {
         todo == 0 ? L("Everything needed is set up. Dashed circles are up to you.", "Alles Nötige ist eingerichtet. Gestrichelte Kreise sind dir überlassen.")
@@ -82,6 +95,7 @@ struct SetupReport: Decodable, Equatable {
 struct SetupChecklistSection: View {
     @State private var report: SetupReport?
     @State private var loading = false
+    @State private var failure: String?
 
     var body: some View {
         Section {
@@ -104,6 +118,21 @@ struct SetupChecklistSection: View {
             } else if loading {
                 ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
             }
+            if let f = failure {
+                VStack(alignment: .leading, spacing: 4) {
+                    ErrorText(f)
+                    if SetupReport.jqMissing(f) {
+                        HStack(spacing: 6) {
+                            Text("brew install jq").font(.caption.monospaced()).textSelection(.enabled)
+                            CopyButton(title: L("Copy", "Kopieren")) { "brew install jq" }
+                        }
+                    }
+                    HStack(spacing: 6) {
+                        Text("deploys setup").font(.caption.monospaced()).textSelection(.enabled)
+                        CopyButton(title: L("Copy", "Kopieren")) { "deploys setup" }
+                    }
+                }
+            }
             Button(report == nil ? L("Check the setup", "Einrichtung prüfen") : L("Check again", "Erneut prüfen")) { Task { await load() } }
                 .disabled(loading)
         } header: {
@@ -116,7 +145,14 @@ struct SetupChecklistSection: View {
 
     private func load() async {
         loading = true
+        failure = nil
         defer { loading = false }
-        if let d = try? await Tool.run(["setup", "--json"], timeout: 90) { report = SetupReport.parse(d) }
+        do {
+            let d = try await Tool.run(["setup", "--json"], timeout: 90)
+            // An unreadable answer keeps the old list and says so.
+            if let r = SetupReport.parse(d) { report = r } else { failure = SetupReport.unreadable }
+        } catch {
+            failure = SetupReport.failureText(LogTools.maskSecrets(error.localizedDescription))
+        }
     }
 }
