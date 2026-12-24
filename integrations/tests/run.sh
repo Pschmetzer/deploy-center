@@ -1632,6 +1632,7 @@ git init -q -b main "$tmp/cc-alias" && git -C "$tmp/cc-alias" remote add origin 
 contains "claude-code hook: an ssh host alias remote is the GitHub repo" "$(hk "git push" "$tmp/cc-alias" | head -1)" "app-web"
 hk_err() { jq -nc --arg c "git push" --arg d "$tmp/cc" --arg e "$1" '{hook_event_name:"PostToolUse",tool_name:"Bash",cwd:$d,tool_input:{command:$c},tool_response:{stdout:"",stderr:$e,interrupted:false}}' | "$hook"; echo "exit=$?"; }
 expect "claude-code hook: a rejected push, silent" "$(hk_err $' ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs')" "exit=0"
+expect "claude-code hook: a rejected push piped to stdout, silent" "$(jq -nc --arg d "$tmp/cc" '{tool_input:{command:"git push 2>&1 | tail"},cwd:$d,tool_response:{stdout:" ! [rejected]        main -> main (fetch first)\n",stderr:""}}' | "$hook"; echo "exit=$?")" "exit=0"
 contains "claude-code hook: a normal push's stderr still counts" "$(hk_err $'To github.com:me/app.git\n   abc..def  main -> main' | head -1)" "app-web"
 expect "claude-code hook: silent without deploys" "$(DEPLOYS=/nonexistent hk "git push")" "exit=0"
 if [ ! -e "/Applications/Deploy Center.app" ] && [ ! -e "$HOME/Applications/Deploy Center.app" ]; then
