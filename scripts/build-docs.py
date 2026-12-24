@@ -1376,6 +1376,20 @@ def appcast_enclosure(version):
     return None, 0
 
 
+def release_day(version):
+    """'<time …>20 December 2026</time> · ' for '## <version> - 2026-12-20' in CHANGELOG.md, else ''."""
+    path = os.path.join(ROOT, "CHANGELOG.md")
+    if not os.path.exists(path):
+        return ""
+    with open(path, encoding="utf-8") as f:
+        m = re.search(r"^## " + re.escape(version) + r" - (\d{4})-(\d\d)-(\d\d)$", f.read(), flags=re.M)
+    if not m:
+        return ""
+    months = ("January February March April May June July August September October November December").split()
+    y, mo, d = m.groups()
+    return f'<time datetime="{y}-{mo}-{d}">{int(d)} {months[int(mo) - 1]} {y}</time> · '
+
+
 def sync_site_version(version):
     """Put VERSION into site/index.html: the line under the download button and the JSON-LD.
 
@@ -1391,6 +1405,10 @@ def sync_site_version(version):
     new, n2 = re.subn(r'(id="version">Version )' + VERSION_RE, r"\g<1>" + version, new)
     if not (n1 and n2):
         raise BuildError("site/index.html: softwareVersion or the Version line is missing")
+    # The date of that version, from its heading in CHANGELOG.md; none there, none on the page.
+    day = release_day(version)
+    new = re.sub(r'(id="version">Version ' + VERSION_RE + r" · )(?:<time [^>]*>[^<]*</time> · )?",
+                 lambda m: m.group(1) + day, new)
     # downloadUrl and fileSize in the JSON-LD: the zip of this version, as site/appcast.xml lists it.
     # Before the release is in the appcast, they keep pointing at the previous one.
     zip_url, size = appcast_enclosure(version)
