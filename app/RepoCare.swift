@@ -18,7 +18,7 @@ struct RepoCareReport: Decodable {
 }
 
 /// Window "Repo Upkeep": every checkout, the ones that need a person on top, "Sync now" and the schedule.
-/// Sync only does what cannot lose work (fast-forward, back to main from a merged branch); the click is the --yes.
+/// Sync only does what cannot lose work (fast-forward, back to main from a merged branch, remove a finished worktree and its merged branch); the click is the --yes.
 struct RepoCareView: View {
     @State private var report: RepoCareReport?
     @State private var busy = false
@@ -33,10 +33,12 @@ struct RepoCareView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L("Repo upkeep", "Repo-Pflege")).font(.title2.bold())
-            Text(L("Keeps the local checkouts on top of origin/main: a clean main is fast-forwarded, a merged branch goes back to main. Changes, conflicts and branches with work of their own are never touched.",
-                   "Hält die lokalen Checkouts auf dem Stand von origin/main: ein sauberer main wird vorgespult, ein gemergter Branch geht zurück auf main. Änderungen, Konflikte und Branches mit eigener Arbeit werden nie angefasst."))
+            Text(L("Keeps the local checkouts on top of origin/main: a clean main is fast-forwarded, a merged branch goes back to main. Also removes finished worktrees and their merged branches; ignored files are saved first. Changes, conflicts and branches with work of their own are never touched.",
+                   "Hält die lokalen Checkouts auf dem Stand von origin/main: ein sauberer main wird vorgespult, ein gemergter Branch geht zurück auf main. Entfernt auch fertige Worktrees und ihre gemergten Branches; ignorierte Dateien werden vorher gesichert. Änderungen, Konflikte und Branches mit eigener Arbeit werden nie angefasst."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Toggle(L("Every 30 minutes and at login", "Alle 30 Minuten und beim Anmelden"), isOn: $scheduled)
+                .help(L("Each run also removes finished worktrees and their merged branches; ignored files are saved first.",
+                        "Jeder Lauf entfernt auch fertige Worktrees und ihre gemergten Branches; ignorierte Dateien werden vorher gesichert."))
                 .onChange(of: scheduled) { _, on in if let d = scheduleOnDisk, d != on { Task { await setSchedule(on) } } }
             if let e = error { Text(Demo.mask(e)).foregroundStyle(Color.dangerText).font(.callout) }
             if let d = done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }

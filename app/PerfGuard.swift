@@ -124,6 +124,11 @@ final class PerfMonitor: ObservableObject {
     /// Stacks the guard stopped (perf/docker-stopped.json): these get "Wake".
     @Published private(set) var stopped: [String] = []
     @Published private(set) var message: String?
+    /// When `message` was set; it is shown with the time and cleared after `messageLife` seconds.
+    @Published private(set) var messageAt: Date?
+    /// Rows with a stop or wake under way ("run:<pid>", "stack:<name>"): shown with a spinner, button locked.
+    @Published private(set) var busy: Set<String> = []
+    static let messageLife: Double = 300
     @Published private(set) var runs: [CheckRun] = []
     /// The hottest CPU sensor in °C (Thermal.swift), read on the same 30 s beat; nil when the Mac gives none.
     @Published private(set) var cpuCelsius: Double?
@@ -268,20 +273,43 @@ final class PerfMonitor: ObservableObject {
         await stopRun(r)
     }
 
+    /// Sets the line under the lists, stamps it and drops it after a few minutes (if nothing newer replaced it).
+    private func say(_ text: String) {
+        let at = Date()
+        message = text; messageAt = at
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(Self.messageLife * 1_000_000_000))
+            guard let self, self.messageAt == at else { return }
+            self.message = nil; self.messageAt = nil
+        }
+    }
+
+    /// The message with its time, for the menu and the panel. Pure.
+    static func stamped(_ text: String, at: Date?) -> String {
+        guard let at else { return text }
+        let f = DateFormatter(); f.dateFormat = "HH:mm"
+        return f.string(from: at) + "  " + text
+    }
+
+    var messageLine: String? { message.map { Self.stamped($0, at: messageAt) } }
+
     /// Stop one run with its whole process tree: only from a click. True when it was stopped.
     @discardableResult
     func stopRun(_ r: CheckRun) async -> Bool {
+        let busyKey = "run:\(r.pid)"
+        guard !busy.contains(busyKey) else { return false }
+        busy.insert(busyKey); defer { busy.remove(busyKey) }
         // The list on screen can be two minutes old: looked at again right before.
         await refreshRuns(force: true)
         guard runs.contains(where: { Self.sameRun(r, $0) }) else {
-            message = L("\(r.key) is no longer running; nothing was stopped.", "\(r.key) läuft nicht mehr; nichts wurde beendet.")
+            say(L("\(r.key) is no longer running; nothing was stopped.", "\(r.key) läuft nicht mehr; nichts wurde beendet."))
             return false
         }
         var ok = false
         do {
             _ = try await Tool.run(["perf", "reap", "--pid", String(r.pid), "--yes"], timeout: 60)
-            message = L("Stopped \(r.key)", "\(r.key) beendet"); ok = true
-        } catch { message = LogTools.maskSecrets(error.localizedDescription) }
+            say(L("Stopped \(r.key)", "\(r.key) beendet")); ok = true
+        } catch { say(LogTools.maskSecrets(error.localizedDescription)) }
         await refreshRuns(force: true)
         return ok
     }
@@ -289,13 +317,16 @@ final class PerfMonitor: ObservableObject {
     /// Stop or wake one stack: only from a click. Containers, volumes and data stay.
     @discardableResult
     func act(_ stack: String, wake: Bool) async -> Bool {
-        guard Store.safeArg(stack) else { message = L("The name starts with \"-\": not handed to the script.", "Der Name beginnt mit \"-\": nicht ans Skript übergeben."); return false }
+        guard Store.safeArg(stack) else { say(L("The name starts with \"-\": not handed to the script.", "Der Name beginnt mit \"-\": nicht ans Skript übergeben.")); return false }
         let args = wake ? ["perf", "wake", stack] : ["perf", "stop", stack, "--yes"]
+        let busyKey = "stack:\(stack)"
+        guard !busy.contains(busyKey) else { return false }
+        busy.insert(busyKey); defer { busy.remove(busyKey) }
         var ok = false
         do {
             _ = try await Tool.run(args, timeout: 120)
-            message = wake ? L("Started \(stack)", "\(stack) gestartet") : L("Stopped \(stack)", "\(stack) gestoppt"); ok = true
-        } catch { message = LogTools.maskSecrets(error.localizedDescription) }
+            say(wake ? L("Started \(stack)", "\(stack) gestartet") : L("Stopped \(stack)", "\(stack) gestoppt")); ok = true
+        } catch { say(LogTools.maskSecrets(error.localizedDescription)) }
         await refreshDocker(force: true)
         return ok
     }
@@ -365,6 +396,7 @@ struct PerfMenuSection: View {
             Menu(L("Processes (\(flagged.count) hung or unused)", "Prozesse (\(flagged.count) hängen oder ungenutzt)")) {
                 ForEach(shown) { r in
                     Button((r.flagged ? "⚠︎ " : "") + L("Stop ", "Beenden: ") + r.line + " …") { Task { await perf.confirmStopRun(r) } }
+                        .disabled(perf.busy.contains("run:\(r.pid)"))
                 }
                 Divider()
                 Text(L("Stops the process with everything under it.", "Beendet den Prozess mit allem darunter."))
@@ -377,7 +409,7 @@ struct PerfMenuSection: View {
                     Button(L("Stop ", "Stoppen: ") + Demo.mask(d.stack) + " – \(PerfText.gb(d.memMB))" + (d.active ? L(" (in use)", " (in Benutzung)") : "")) {
                         Task { await perf.act(d.stack, wake: false) }
                     }
-                    .disabled(d.always)
+                    .disabled(d.always || perf.busy.contains("stack:\(d.stack)"))
                 }
                 if !perf.stopped.isEmpty { Divider() }
                 ForEach(perf.stopped, id: \.self) { k in
@@ -387,7 +419,7 @@ struct PerfMenuSection: View {
                 Text(L("Stop keeps containers, volumes and data.", "Stoppen behält Container, Volumes und Daten."))
             }
         }
-        if let m = perf.message { Text(m).font(.caption).foregroundStyle(.secondary) }
+        if let m = perf.messageLine { Text(m).font(.caption).foregroundStyle(.secondary) }
     }
 }
 
@@ -528,7 +560,9 @@ struct PerfPanel: View {
                 HStack {
                     Text((r.flagged ? "⚠︎ " : "") + r.line).font(.callout).lineLimit(1).truncationMode(.middle)
                     Spacer()
+                    if perf.busy.contains("run:\(r.pid)") { ProgressView().controlSize(.small) }
                     Button(L("Stop", "Beenden")) { Task { await perf.stopRun(r) } }.controlSize(.small)
+                        .disabled(perf.busy.contains("run:\(r.pid)"))
                 }
             }
         }
@@ -541,21 +575,24 @@ struct PerfPanel: View {
                     Text(Demo.mask(d.stack) + " – \(PerfText.gb(d.memMB))" + (d.active ? L(" (in use)", " (in Benutzung)") : L(" (idle)", " (ungenutzt)")))
                         .font(.callout).lineLimit(1)
                     Spacer()
+                    if perf.busy.contains("stack:\(d.stack)") { ProgressView().controlSize(.small) }
                     // A stack in use says so on the button itself; "Wake" below brings a stopped one back.
                     Button(d.active ? L("Stop anyway", "Trotzdem stoppen") : L("Stop", "Stoppen")) { Task { await perf.act(d.stack, wake: false) } }
-                        .controlSize(.small).disabled(d.always).tint(d.active ? .orange : nil)
+                        .controlSize(.small).disabled(d.always || perf.busy.contains("stack:\(d.stack)")).tint(d.active ? .orange : nil)
                 }
             }
             ForEach(perf.stopped, id: \.self) { k in
                 HStack {
                     Text(Demo.mask(k) + L(" (stopped)", " (gestoppt)")).font(.callout)
                     Spacer()
+                    if perf.busy.contains("stack:\(k)") { ProgressView().controlSize(.small) }
                     Button(L("Wake", "Wecken")) { Task { await perf.act(k, wake: true) } }.controlSize(.small)
+                        .disabled(perf.busy.contains("stack:\(k)"))
                 }
             }
         }
         PerfMCPSection()
-        if let m = perf.message { Text(m).font(.caption).foregroundStyle(.secondary) }
+        if let m = perf.messageLine { Text(m).font(.caption).foregroundStyle(.secondary) }
         Divider()
         Text(L("Stopping keeps data. Hung and orphaned checks are stopped on their own every 5 minutes (deploys perf install).",
                "Beenden behält Daten. Hängende und verwaiste Prüfläufe werden alle 5 Minuten selbst beendet (deploys perf install)."))

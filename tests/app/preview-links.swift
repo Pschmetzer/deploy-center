@@ -11,6 +11,8 @@ func suite_preview_links() {
            "- **shop** (vercel): https://shop-feat-cart.example.dev — PR #42\n- **docs** (cloudflare): https://next.docs.example.dev — `next` (building)")
     expect("preview links: toast for none", PreviewLinks.toast(0), L("No ready preview to copy", "Keine fertige Vorschau zum Kopieren"))
     expect("preview links: toast for two", PreviewLinks.toast(2), L("2 preview links copied", "2 Vorschau-Links kopiert"))
+    expect("preview links: a failure names its reason", PreviewLinks.failureToast("No answer after 120 seconds"),
+           L("Could not read the previews: No answer after 120 seconds", "Die Vorschauen ließen sich nicht lesen: No answer after 120 seconds"))
     MainActor.assumeIsolated {
         expect("preview links: in the palette", PaletteCommands.all(Store()).map(\.id).contains("action.previewLinks"), true)
     }
