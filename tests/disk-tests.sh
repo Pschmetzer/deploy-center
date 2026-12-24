@@ -46,7 +46,10 @@ calm_ps() { printf '#!/bin/bash\n/bin/ps "$@" | grep -vE "xcodebuild|swift-build
 calm_ps
 printf '#!/bin/bash\necho "notify $*" >> "%s"\n' "$calls" > "$tmp/bin/notify"; chmod +x "$tmp/bin/notify"
 cli() { env DEPLOYS_JOURNAL="$tmp/journal.jsonl" bash ./deploys "$@"; }
-fill() { mkdir -p "$1"; dd if=/dev/zero of="$1/blob" bs=1024 count="$2" 2>/dev/null; }
+# <kb> of zeros, at least, in few large writes: written in 1 KB blocks, APFS keeps up to 15 % of extra blocks for a
+# while (du says more, then less), and the map's "unchanged" and "grew by" checks fail.
+zeros() { if [ "$2" -ge 1024 ]; then dd if=/dev/zero of="$1" bs=1048576 count=$(( ($2 + 1023) / 1024 )) 2>/dev/null; else dd if=/dev/zero of="$1" bs=$(( $2 * 1024 )) count=1 2>/dev/null; fi; }
+fill() { mkdir -p "$1"; zeros "$1/blob" "$2"; }
 
 # A made-up home: caches, models, transcripts, the Trash, old and new DerivedData.
 fill "$HOME/.npm/_cacache" 2048
@@ -358,7 +361,7 @@ expect "tick: with the map fresh, large files and apps in the background" "$(jq 
 
 unset DEPLOYS_DISK_BG
 # Growth: the previous map stays; each node gets deltaKB against it, new nodes null.
-dd if=/dev/zero of="$M/proj/node_modules/more" bs=1024 count=200000 2>/dev/null; fill "$M/new/big" 600000
+zeros "$M/proj/node_modules/more" 200000; fill "$M/new/big" 600000
 out="$(DEPLOYS_DISK_MAP_ROOTS="$M" json=1 cli disk map --refresh --json)"
 expect "growth: previous map kept" "$(jq -r .time "$D/map.prev.json")" "$t1"
 expect "growth: prevTime" "$(echo "$out" | jq -r .prevTime)" "$t1"
