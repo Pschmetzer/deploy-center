@@ -117,7 +117,7 @@ enum LogTools {
     /// The files changed since the last green deploy as a fenced list; "" without any.
     static func filesBlock(_ files: [String], limit: Int = 50) -> String {
         guard !files.isEmpty else { return "" }
-        var list = files.prefix(limit).map { maskPlaces(maskSecrets(clean($0))) }.joined(separator: "\n")
+        var list = files.prefix(limit).map { maskPlaces(clean(maskSecrets($0))) }.joined(separator: "\n")
         if files.count > limit { list += "\n… +\(files.count - limit)" }
         let f = fence(for: list)
         return "\(f)\n\(list)\n\(f)"

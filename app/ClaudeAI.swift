@@ -324,9 +324,10 @@ struct ClaudeAISettings: View {
 struct MarkdownText: View {
     let text: String
 
-    private struct Block: Identifiable { let id: Int; let code: Bool; let text: String }
+    struct Block: Identifiable, Equatable { let id: Int; let code: Bool; let text: String }
 
-    private var blocks: [Block] {
+    /// Code fences (also one never closed) and the text between them. Pure.
+    nonisolated static func blocks(_ text: String) -> [Block] {
         var out: [Block] = [], buf: [String] = [], inCode = false
         func flush() {
             let t = buf.joined(separator: "\n")
@@ -354,7 +355,7 @@ struct MarkdownText: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(blocks) { b in
+            ForEach(Self.blocks(text)) { b in
                 if b.code {
                     Text(b.text).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
                         .accessibilityLabel(L("Code: ", "Code: ") + b.text)

@@ -5,6 +5,7 @@ import Foundation
 import Security
 
 @MainActor func suite_r9a() {
+    suite_r9aGaps()
     r9aTimeChoices()
     r9aErrorHelp()
     r9aKeychainAge()
