@@ -47,6 +47,30 @@ struct PRsReport: Decodable, Equatable {
     let conflicts: [Row]?; let events: [Event]?; let errors: [Failure]?
     /// Every open pull request of yours, with its state.
     var prs: [Row]? = nil
+    /// What the last automatic pass did: `error` = GitHub not read, `brake` = the Mac was busy, `off` = switched off (newer scripts).
+    struct LastRun: Decodable, Equatable {
+        let at: Double?; let error: String?; let brake: String?; var off: Bool? = nil; var dry: Bool? = nil
+    }
+    var lastRun: LastRun? = nil
+}
+
+/// Pure: why the last automatic pass did nothing, or nil when it ran (or there is nothing to say).
+enum PRsLastRun {
+    static func line(_ r: PRsReport, now: Date = Date()) -> (text: String, failed: Bool)? {
+        guard let l = r.lastRun else { return nil }
+        let first: (String) -> String = { String($0.split(separator: "\n", omittingEmptySubsequences: true).first ?? "") }
+        let when = l.at.map { Row.ago(Date(timeIntervalSince1970: $0)) } ?? ""
+        let suffix = when.isEmpty ? "" : " (\(when))"
+        if let e = l.error, !e.isEmpty {
+            return (L("Last automatic pass: GitHub could not be read – nothing was merged\(suffix). \(first(e)) Next: check the GitHub login (deploys prs).",
+                      "Letzter automatischer Durchlauf: GitHub ließ sich nicht lesen – nichts wurde gemergt\(suffix). \(first(e)) Nächster Schritt: GitHub-Anmeldung prüfen (deploys prs)."), true)
+        }
+        if let b = l.brake, !b.isEmpty {
+            return (L("Last automatic pass skipped, the Mac was busy\(suffix): \(first(b)). It tries again at the next pass.",
+                      "Letzter automatischer Durchlauf übersprungen, der Mac war ausgelastet\(suffix): \(first(b)). Der nächste Durchlauf versucht es erneut."), false)
+        }
+        return nil
+    }
 }
 
 /// Pure: the notifications not yet sent. One per repo#pr:headOid for a conflict, one per event (merged, failed).
@@ -250,6 +274,19 @@ struct PRsDeadCheckLine: View {
                     }.disabled(watch.busy)
                 }
             }.font(.caption)
+        }
+    }
+}
+
+/// One line above the pull requests when the last automatic pass failed or was held back, with the reason.
+struct PRsLastRunLine: View {
+    @ObservedObject var watch = PRsWatch.shared
+    var body: some View {
+        if let r = watch.report, let l = PRsLastRun.line(r) {
+            Label(l.text, systemImage: l.failed ? "exclamationmark.triangle" : "pause.circle")
+                .font(.caption).foregroundStyle(l.failed ? Color.orange : Color.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel(l.text)
         }
     }
 }

@@ -1,0 +1,3 @@
+- Waiting questions from sessions: the time to answer starts when a question is in front (never past the 12 minutes `deploys` waits), and the window says "1 of 3".
+- Browser tabs that sessions opened for a login close after 15 minutes without a command, unless the login waits for you, a sign-in runs or the tab is in front.
+- Watching a new repo (or pressing Undo after removing one) reads its sessions silently the first time instead of sending one notification per branch.
