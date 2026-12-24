@@ -89,6 +89,8 @@ out="$(cli logins page crm /x --session "My task" 2>&1)"; has "page: text" "$out
 expect "page: address and name sent" "$(jq -r '.url+" "+.session' "$tmp/asked-login-page.json")" "https://crm.example.test/x My task"
 cli logins type crm Search -- "-a b" >/dev/null 2>&1
 expect "type: field and text sent" "$(jq -r '.field+"|"+.text' "$tmp/asked-login-type.json")" "Search|-a b"
+cli logins click crm More "Order paid" >/dev/null 2>&1
+expect "click: text and row sent" "$(jq -r '.text+"|"+.field' "$tmp/asked-login-click.json")" "More|Order paid"
 # A key from one page to another: both addresses and the names go to the app, never a value.
 echo '[{"id":"crm","url":"https://crm.example.test/start"},{"id":"shop","url":"https://shop.example.test/x"}]' > "$DEPLOYS_CONFIG/logins.json"
 has "handover: says what it did" "$(cli logins handover shop /hooks crm /settings --show "Show key" --field Secret --save Save 2>&1)" "Handed over"
