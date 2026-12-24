@@ -148,6 +148,14 @@ notes_of() {
     f' CHANGELOG.md
 }
 
+# GitHub refuses a release text over 125,000 characters: stop at a line before and link the rest. Counts bytes (never fewer).
+notes_cap() {  # notes_cap <max bytes> <link>; stdin: the notes
+  LC_ALL=C awk -v max="$1" -v link="$2" '
+    { n += length($0) + 1 }
+    n <= max { print }
+    END { if (n > max) print "\n[All changes](" link ")" }'
+}
+
 publishing() { [ "$mode" != build ]; }
 
 # NOTARY_DEADLINE: the longest the whole wait for Apple may take (the loop below is 30 rounds of up to 30 minutes).
@@ -494,7 +502,7 @@ fi
 notes="$(mktemp)"; TMPS+=("$notes")
 # The brew name follows the tap repository (owner/homebrew-tap is owner/tap), as written further down.
 _tap="${TAP_REPO:-${REPO%%/*}/homebrew-tap}"; BREW_TAP="${_tap%%/*}/${_tap#*/homebrew-}"
-{ notes_of
+{ notes_of | notes_cap 120000 "https://github.com/$REPO/blob/$TAG/CHANGELOG.md"
   printf '\nNotarized by Apple: opens without a warning.\n\nSHA-256 of the zip: `%s`\n' "$SHA"
   printf '\nThe CLI on its own (macOS, Linux, CI): `curl -fsSL https://deploycenter.app/install.sh | sh` or `brew install %s/deploys`. SHA-256 of %s: `%s`\n' "$BREW_TAP" "$(basename "$CLI")" "$CLI_SHA"; } > "$notes"
 # The zip as it is about to go up, unpacked: seal, architectures and ticket are read before the upload (the check on the
