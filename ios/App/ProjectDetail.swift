@@ -89,16 +89,7 @@ struct ProjectDetail: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(!asks.canDeploy(p, store))
-                // A build that a push started: watch it here for the end note and the Live Activity.
-                if p.building, store.running[p.key] == nil, p.latestId != nil, !store.offline {
-                    Button { Task { await store.followBuild(p) } } label: { Label(L("Follow the build", "Build verfolgen"), systemImage: "eye") }
-                }
-                if store.buildId(p) != nil && (p.building || store.running[p.key].map { !["rollback", "starting", "service"].contains($0) } == true) {
-                    Button(role: .destructive) { Haptics.warning(); confirmCancel = true } label: {
-                        Label(L("Cancel the build …", "Build abbrechen …"), systemImage: "stop.circle")
-                    }
-                }
-                Button(role: .destructive) {
+                Button {
                     asks.askRollback(p, store)
                 } label: {
                     HStack {
@@ -117,6 +108,15 @@ struct ProjectDetail: View {
                               systemImage: p.autoDeploy ? "bolt.slash" : "bolt")
                     }
                     .disabled(busy || p.paused || store.offline)
+                }
+                // A build that a push started: watch it here for the end note and the Live Activity.
+                if p.building, store.running[p.key] == nil, p.latestId != nil, !store.offline {
+                    Button { Task { await store.followBuild(p) } } label: { Label(L("Follow the build", "Build verfolgen"), systemImage: "eye") }
+                }
+                if store.buildId(p) != nil && (p.building || store.running[p.key].map { !["rollback", "starting", "service"].contains($0) } == true) {
+                    Button(role: .destructive) { Haptics.warning(); confirmCancel = true } label: {
+                        Label(L("Cancel the build …", "Build abbrechen …"), systemImage: "stop.circle")
+                    }
                 }
             } footer: {
                 let how = store.unlockName
