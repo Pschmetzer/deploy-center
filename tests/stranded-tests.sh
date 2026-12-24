@@ -97,6 +97,11 @@ expect "folder untouched (HEAD, status, index, files)" "$(state "$root/dirty")" 
 if grep -q -- '--draft' "$GH_LOG"; then ok "draft pull request"; else fail "draft pull request" "$(cat "$GH_LOG")"; fi
 expect "second rescue does nothing" "$(D repos rescue "$root/dirty" --yes --json | jq -r .state)" done-before
 if grep -q 'rescued dirty to rescue/dirty-' "$tmp/journal.jsonl" 2>/dev/null; then ok "journal"; else fail "journal" "no line"; fi
+# [dc-task:1385504394] a rescued folder is marked in the list: branch, pull request, and whether it changed since
+j2="$(D repos stranded --json)"
+expect "listed: rescued folder names its branch and PR" "$(jq -r '.items[] | select(.name == "dirty") | "\(.rescued.branch == "'"$b"'") \(.rescued.pr) \(.rescued.newSince)"' <<<"$j2")" "true https://example.invalid/pull/7 false"
+expect "listed: a folder never rescued has no mark" "$(jq -r '.items[] | select(.name == "ahead") | .rescued' <<<"$j2")" null
+case "$(D repos stranded)" in *"rescued to rescue/dirty-"*"(https://example.invalid/pull/7)"*) ok "text: rescued folder is marked" ;; *) fail "text: rescued folder is marked" "$(D repos stranded)" ;; esac
 
 # unpushed commits only: pushed as they are
 r="$(D repos rescue "$root/ahead" --yes --json)"

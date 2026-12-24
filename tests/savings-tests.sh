@@ -119,7 +119,13 @@ expect "facts for simulate: a project without a repo is named" \
   "$(DEPLOYS_RENDER_USD_PER_MIN=0.02 sv_facts simulate 30 | jq -c '{bare:(.projects[] | select(.name == "bare") | .pushes.error), r:.rates.renderUsdPerMinute}')" \
   '{"bare":"no GitHub repo and branch known","r":0.02}'
 expect "print: a line a person can read" "$(echo "$led" | sv_print | head -n 1)" \
-  'Since 2026-01-20: ≈ $0.8 saved, 6 builds skipped (12 Vercel build minutes, 10 Render pipeline minutes).'
+  'Since 2026-01-20: ≈ at least $0.8 (some projects have no price: deploys price set) saved, 6 builds skipped (12 Vercel build minutes, 10 Render pipeline minutes).'
+# [dc-task:1682190267] an incomplete total is a lower bound, no price at all is "?", a missing duration is "?", never null
+none="$(echo "$sim" | jq -c '.projects |= map(.autoMonth.usd = null | .dailyMonth.usd = null) | .total.autoMonth.usd = 0 | .total.dailyMonth.usd = 0')"
+expect "print: simulate with no price at all says ?, not \$0" "$(echo "$none" | sv_print | grep -c 'would cost ≈ ? a month; deploying once a day ≈ ?\.')" "1"
+expect "print: simulate with some prices says at least" "$(echo "$sim" | sv_print | grep -c 'would cost ≈ at least \$3.2 (some projects have no price')" "1"
+expect "markdown: simulate with some prices says at least" "$(echo "$sim" | sv_markdown | grep -c 'about at least \$3.2')" "1"
+expect "print: ledger with no known minutes prints ?, not null" "$(echo "$led" | jq -c '.total.vercelMinutes = null' | sv_print | grep -c 'null')" "0"
 
 # --- the commands ---
 cli() { env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" NO_COLOR=1 /bin/bash ./deploys "$@" 2>&1; }
