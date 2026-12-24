@@ -214,6 +214,9 @@ extension Store {
         show(Toast(text: text, ok: fine && away == nil))
     }
 
+    /// The picture is of the site itself: a health path only answers "ok" or JSON. Pure.
+    nonisolated static func shotURL(_ link: String?, checked: URL) -> URL { link.flatMap(URL.init(string:)) ?? checked }
+
     /// After going live: every address in turn; the first is timed and watched.
     func checkSite(_ item: Item, _ links: [String], mayRollBack: Bool) async {
         // Every address is asked, also after one failed (its warning is its own), all at once: each
@@ -232,7 +235,8 @@ extension Store {
         await checkCertificate(item, url)
         // Beside the checks, not before them: a picture takes a while.
         let shotKey = Self.key(item)
-        Task { await SiteShot.take(url, project: shotKey) }
+        let shot = Self.shotURL(item.link, checked: url)
+        Task { await SiteShot.take(shot, project: shotKey) }
         // The text is a person's words on the front page, not in /health's JSON.
         let want = siteText(item)
         if let rule = SiteHistory.jsonRule(want) {
