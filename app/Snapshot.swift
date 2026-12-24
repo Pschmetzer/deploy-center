@@ -98,7 +98,7 @@ extension Store {
         let all = allItems
         // Each row without its message: only the ten shown get one (scrubbing it walks every item).
         var found: [(row: DeploySnapshot.Project, message: String?)] = []
-        let owners = Demo.on ? [:] : Owners.map(try? Data(contentsOf: QuitAppsConfig.configDir.appendingPathComponent("owners.json")))
+        let owners = Demo.on ? [:] : Owners.map(try? Data(contentsOf: QuitApps.configDir.appendingPathComponent("owners.json")))
         for i in all where i.deployable && !isHidden(i) {
             let status: DeploySnapshot.Project.Status
             if i.building || i.state.isActive { status = .building }
