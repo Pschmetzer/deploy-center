@@ -42,7 +42,6 @@ struct SettingsView: View {
     @AppStorage(PrivacyMode.hideAuthorsKey) var hideAuthors = false
     @AppStorage(Keychain.strictKey) var strictKeys = false
     @AppStorage("showTips") var showTips = true
-    @State var guide = false
     @AppStorage(QuietHours.onKey) var quietOn = false
     @AppStorage(QuietHours.fromKey) var quietFrom = QuietHours.defaultFrom
     @AppStorage(QuietHours.toKey) var quietTo = QuietHours.defaultTo
@@ -188,7 +187,6 @@ struct SettingsView: View {
             .sheet(isPresented: $connect, onDismiss: reloadChangedFields) {
                 ConnectMacView(store: store).presentationSizing(.form)    // IDEEN-74 ui 1251
             }
-            .sheet(isPresented: $guide) { SetupGuideView(store: store) }
             .confirmationDialog(L("Switch to demo data?", "Zu Demodaten wechseln?"), isPresented: $confirmDemo, titleVisibility: .visible) {
                 Button(L("Show demo projects", "Demo-Projekte zeigen")) { store.demo = true }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
