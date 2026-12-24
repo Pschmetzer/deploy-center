@@ -228,7 +228,7 @@ prs_claude_probe() {
 # reason: at its limit, signed out, or no answer.
 prs_claude_down_text() {
   local why="${1#Claude is not available: }" kind=none
-  case "$why" in *[Ll]imit*) kind=limit ;; *[Ss]igned\ out*|*[Ll]ogin*|*[Ll]ogged\ in*|*[Ll]og\ in*|*[Aa]uth*|*[Ss]ign\ in*) kind=out ;; esac
+  case "$why" in *"no answer"*) kind=none ;; *[Ll]imit*) kind=limit ;; *[Ss]igned\ out*|*[Ll]ogin*|*[Ll]ogged\ in*|*[Ll]og\ in*|*[Aa]uth*|*[Ss]ign\ in*) kind=out ;; esac
   if declare -F disk_de >/dev/null && disk_de; then
     case "$kind" in
       limit) echo "Claude im Limit: Konflikte warten. In Deploy Center unten auf das Konto klicken und mit einem anderen anmelden." ;;
@@ -504,7 +504,7 @@ prs_gh_merge() {  # <row json> <repo>
   # No answer in time or a dropped connection: the merge may have gone through, so GitHub is asked before it counts as
   # refused. If it did not, the answer starts with "network: ": no attempt, the next pass tries again.
   local net=0
-  if [ "$rc" = 124 ]; then net=1; else case "$out" in *"connection reset"*|*"read tcp"*|*"i/o timeout"*|*"timeout"*|*"timed out"*|*"EOF"*|*"HTTP 502"*|*"HTTP 503"*|*"HTTP 504"*|*"Bad Gateway"*|*"Service Unavailable"*|*"could not resolve"*|*"connection refused"*) net=1 ;; esac; fi
+  if [ "$rc" = 124 ]; then net=1; else case "$out" in *"connection reset"*|*"read tcp"*|*"i/o timeout"*|*"timed out"*|*"context deadline exceeded"*|*"unexpected EOF"*|*"HTTP 502"*|*"HTTP 503"*|*"HTTP 504"*|*"Bad Gateway"*|*"Service Unavailable"*|*"could not resolve"*|*"connection refused"*) net=1 ;; esac; fi
   if [ "$net" = 1 ]; then
     if [ "$(gh api "repos/$2/pulls/$pr" --jq .merged </dev/null 2>/dev/null)" = true ]; then echo "$m"; return 0; fi
     printf 'network: %s' "$out"; return 1
@@ -516,7 +516,7 @@ prs_gh_merge() {  # <row json> <repo>
       fi ;;
   esac
   # Part of a native GitHub stack: only GitHub's own merge takes it. Said so, with no new tries (see prs_stack_refused).
-  case "$out" in *[Ss]tack*) printf 'stack: part of a stack, merge it in GitHub: %s' "$out"; return 1 ;; esac
+  case "$out" in *"part of a stack"*|*"in a stack"*|*"stacked pull request"*) printf 'stack: part of a stack, merge it in GitHub: %s' "$out"; return 1 ;; esac
   printf '%s' "$out"; return 1
 }
 
