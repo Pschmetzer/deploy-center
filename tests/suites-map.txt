@@ -2,6 +2,16 @@
 # A suite also runs when its own file, tests/lib/, tests/all.sh or tests/suites*.txt changed. Be generous: a missed suite is worse than an extra one.
 # Every suite in tests/suites.txt has a row here (tests/welle10-tests.sh checks it).
 
+tests/cli-backlog-tests.sh deploys
+tests/cli-backlog-tests.sh lib/*
+tests/journal-archive-tests.sh deploys
+tests/journal-archive-tests.sh lib/*
+tests/cli-deploy-safety-tests.sh deploys
+tests/cli-deploy-safety-tests.sh lib/*
+tests/cli-deploy-safety-tests.sh providers/*
+tests/cli-right-figures-tests.sh deploys
+tests/cli-right-figures-tests.sh lib/*
+tests/cli-right-figures-tests.sh providers/*
 tests/script-tests.sh deploys
 tests/script-tests.sh lib/*
 tests/script-tests.sh providers/*
