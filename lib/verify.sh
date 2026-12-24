@@ -70,7 +70,7 @@ watch_main() {
           while [ "$(jobs -r | wc -l | tr -d ' ')" -ge 6 ]; do sleep 0.2; done
           if [ "$json" = 1 ]; then
             # --json: each watch writes its one JSON line to its own file (no prefix); the lines leave as one array.
-            ( "$SELF" watch "$wn" ${wshared[@]+"${wshared[@]}"} --json > "$wd/$wi.json" 2>/dev/null; echo $? > "$wd/$wi" ) &
+            ( "$SELF" watch "$wn" ${wshared[@]+"${wshared[@]}"} --json > "$wd/$wi.json" 2>"$wd/$wi.err"; echo $? > "$wd/$wi" ) &
           else
             ( "$SELF" watch "$wn" ${wshared[@]+"${wshared[@]}"} 2>&1; echo $? > "$wd/$wi" ) | WNAME="$wn" perl -pe 'BEGIN { $| = 1 } s/^/[$ENV{WNAME}] /' &
           fi
@@ -78,6 +78,8 @@ watch_main() {
         wait
         if [ "$json" = 1 ]; then
           for ((wi = 1; wi <= ${#wnames[@]}; wi++)); do cat "$wd/$wi.json" 2>/dev/null; done | jq -sc '.'
+          # Why one is missing or failed, said per project on stderr (stdout stays the array).
+          for ((wi = 1; wi <= ${#wnames[@]}; wi++)); do [ ! -s "$wd/$wi.err" ] || WNAME="${wnames[wi - 1]}" perl -pe 's/^/[$ENV{WNAME}] /' "$wd/$wi.err" >&2; done
         fi
         wrc=0
         for ((wi = 1; wi <= ${#wnames[@]}; wi++)); do
@@ -460,6 +462,8 @@ rollback_args() {
       *) RB_ARGS+=("$1") ;;
     esac; shift
   done
+  local w n=0; for w in ${RB_ARGS[@]+"${RB_ARGS[@]}"}; do [ "$w" = --dry-run ] || n=$((n + 1)); done
+  [ "$n" -le 1 ] || die_usage "One deploy at a time. $use"
 }
 
 # provider_rb_words <verb> <platform> <id> <name> [<words>...]: `deploys <host> rollback|cancel <name> ...` reads its
@@ -481,7 +485,9 @@ cancel_pick() {
   lid="${lt%%$'\t'*}"; lph="${lt#*$'\t'}"; lph="${lph%%$'\t'*}"
   case "$lph" in
     queued|building) RB_ARGS=("$lid" ${RB_ARGS[@]+"${RB_ARGS[@]}"}) ;;
-    *) die "$name: no deploy is running (the newest one is ${lph:-none}); nothing was canceled." ;;
+    *) lt="$(watch_line "$("$SELF" "$plat" latest "$pid" --preview 2>/dev/null)")" || lt=""   # a preview is canceled by its id only
+      case "${lt#*$'\t'}" in queued*|building*) die "$name: no production deploy is running, but a preview is; nothing was canceled. To cancel it: deploys cancel $name ${lt%%$'\t'*}" ;; esac
+      die "$name: no deploy is running (the newest one is ${lph:-none}); nothing was canceled." ;;
   esac
 }
 
