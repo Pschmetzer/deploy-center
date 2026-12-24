@@ -194,8 +194,10 @@ def check(root):
     notes = root / "ios/App/Notes.swift"
     if notes.exists():
         t = notes.read_text(encoding="utf-8")
-        if not ("lockOnOpen" in t and "NameMask.on" in t and re.search(r"\.body = hide \?", t)):
+        if not ("lockOnOpen" in t and "NameMask.on" in t and re.search(r"\(hide \?", t)):
             bad.append("lock: ios/App/Notes.swift: notifications must hide names with Unlock on open or masked names")
+        if "NoteEnterprise.masked(" not in t:
+            bad.append("lock: ios/App/Notes.swift: notifications must follow the MDM's notificationPreview (NoteEnterprise.masked)")
     summary = root / "ios/App/MorningSummaryNote.swift"
     if summary.exists():
         for number, line in code_lines(summary):
