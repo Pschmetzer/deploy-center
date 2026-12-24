@@ -22,6 +22,13 @@ Deploy Center (dieser Mac, alle 10 Minuten)
 - **Wiederholungen**: Ein 429 wird beim nächsten Lauf (10 Minuten später) erneut versucht. Kam gar keine Verbindung zustande (nichts wurde gesendet), wird ebenfalls erneut versucht, solange der Termin im Zeitfenster liegt; das zählt nicht zu den Obergrenzen. Jeder andere Fehler wird festgehalten, und dieser Termin wird nicht noch einmal versucht, weil eine Sitzung gestartet sein kann. Eine Stunde, die der Mac verschlafen hat, wird nicht nachgeholt. Ein abgebrochener Versand steht als unklar in der Liste: erst auf claude.ai/code nachsehen, dann erneut senden.
 - **Journal**: Jede Sendung ist eine Zeile im Journal (Plattform `claude`, das Repo als Name), mit dem Link zur Cloud-Sitzung.
 
+## Das Fenster Tägliche Aufgaben
+
+Das Fenster **Tägliche Aufgaben** der App zeigt die täglichen Aufgaben als Raster, Repo mal Baustein, mit Presets (ein
+benannter Satz aus Bausteinen, Uhrzeit, Tagen und Modell). Öffnen: „Tägliche Aufgaben …“ im Menü oder in der
+Befehlspalette (⌘K) danach suchen. Ein Haken speichert sofort. „Jetzt senden“ startet echte Claude-Routinen-Läufe;
+„Jeden Tag selbst senden“ schaltet den Zeitplan ein.
+
 ## Mehrere Claude-Konten
 
 Eine Routine gehört zu einem Claude-Konto. Mit mehreren Konten bekommt jedes seine eigene Routine und sein eigenes Token. Eine Aufgabe geht an die Routine des **gerade angemeldeten** Kontos (das Konto aus `~/.claude.json`; gelesen wird nur seine ID). Meldest du dich bei einem anderen Konto an, gehen die nächsten Aufgaben dorthin. Eine Aufgabe kann auch ein festes Konto nennen (`"account": "<id>"` in `tasks.json` oder `--account`).

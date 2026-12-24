@@ -282,3 +282,13 @@ every one it left alone.
 The menu shows one line such as "PRs: 2 conflicts, 1 resolving, 3 merged today" and a "Resolve and merge now" item.
 A notification goes out once per `repo#pr:headOid` for a conflict and once for each merge or failure. Settings > Deploy
 has the toggles for resolving, merging and the 5-minute schedule.
+
+**Review Inbox** lists the open pull requests that need you: your review is asked, changes were requested, someone wrote
+since you last looked, or there is a conflict. Open it with "Review inbox …" in the pull request menu or search for
+"Review Inbox" in the command palette (⌘K). It reads GitHub only when the window opens and on Reload. "Open" shows the
+pull request, "Mark as read" clears it, "To a session …" hands it to a Claude session you pick. It merges nothing.
+
+**Speed Mode Live** shows the running speed mode (see above): what it collects and merges right now. Open it with ⌘K or
+with the "Collect" tile in the control room. Its switches act for real: switched on, speed mode merges in parallel
+rounds, and if "Deploy after each round" is on, it deploys. "Clear the Mac for the speed mode" asks first, then quits
+the Claude app and all Claude Code sessions on this Mac.
