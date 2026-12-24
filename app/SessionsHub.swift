@@ -57,7 +57,7 @@ enum HubText {
         let startedAt: Double?
     }
     struct Snapshot: Decodable {
-        struct Cloud: Decodable { let sessions: [Row]? }
+        struct Cloud: Decodable { let sessions: [Row]?; let checkedAt: Double? }
         struct Row: Decodable { let id: String; let title: String?; let account: String?; let url: String?; let state: String?; let gone: Bool?; let prs: [PR]? }
         struct PR: Decodable {}
         struct Account: Decodable { let sessions: [App]? }
@@ -124,6 +124,24 @@ enum HubText {
         output.range(of: "not trusted|not logged in|/login|token has been revoked|limit reached|hit your .*limit", options: [.regularExpression, .caseInsensitive]) != nil
     }
 
+    /// A message to this session would go to `control send` (only a resting background job is resumed instead), and
+    /// the session does not report in there. Nil `reporting`: not read, so nothing is locked.
+    static func silent(_ s: HubSession, reporting: Set<String>?) -> Bool {
+        guard let reporting, s.job == nil || s.status != .idle else { return false }
+        return !reporting.contains(s.id)
+    }
+
+    /// How old the cloud list is.
+    static func stand(_ at: Date?) -> String {
+        at.map { L("Cloud as of \(uiTimeOrDay($0))", "Cloud: Stand \(uiTimeOrDay($0))") } ?? L("Cloud: not read yet", "Cloud: noch nicht gelesen")
+    }
+
+    /// Whether the session list is read again. Every read starts `claude` once per account: every 10 seconds while a
+    /// session works, every 30 while all rest, stretched by PollPace.
+    static func readAgain(last: Date?, working: Bool, factor: Int, now: Date) -> Bool {
+        last.map { now.timeIntervalSince($0) >= Double((working ? 10 : 30) * factor) } ?? true
+    }
+
     static func load(running: Int?, limit: Int?) -> String {
         guard let running else { return L("running: not counted", "laufend: nicht gezählt") }
         return limit.map { L("\(running) of about \($0) running", "\(running) von etwa \($0) laufen") } ?? L("\(running) running", "\(running) laufen")
@@ -161,6 +179,12 @@ enum HubText {
     static let shared = SessionsHub()
     @Published private(set) var local: [HubSession] = []
     @Published private(set) var cloud: [HubSession] = []
+    /// When the CLI last read the cloud sessions (its cache), why the last read failed, and whether one runs.
+    @Published private(set) var cloudAt: Date?
+    @Published private(set) var cloudError: String?
+    @Published private(set) var cloudBusy = false
+    /// The sessions `deploys control list` knows: only they can be sent a message while they run. Nil until read.
+    @Published private(set) var reporting: Set<String>?
     @Published private(set) var profiles: [String] = ["default"]
     @Published private(set) var loaded = false
     @Published private(set) var busy = false
@@ -194,12 +218,28 @@ enum HubText {
         loaded = true
     }
 
-    func refreshCloud() async {
-        guard let s = try? await Tool.json(["desktop-sessions", "--json"], as: HubText.Snapshot.self, timeout: 120) else { return }
-        cloud = HubText.cloud(s)
-        appLinks = Dictionary((s.accounts ?? []).flatMap { $0.sessions ?? [] }.compactMap { a in
-            a.openUrl.flatMap(URL.init(string:)).flatMap { $0.scheme == "claude" ? (a.title, $0) : nil }
-        }, uniquingKeysWith: { a, _ in a })
+    /// The cloud list of `desktop-sessions`. The CLI answers from its cache, which it renews by itself every 15 minutes;
+    /// `renew` (the button) has it read the sessions and their pull requests again first.
+    func refreshCloud(renew: Bool = false) async {
+        guard !cloudBusy else { return }
+        cloudBusy = true; defer { cloudBusy = false }
+        do {
+            if renew { _ = try await Tool.run(["desktop-sessions", "cloud", "refresh"], timeout: 300) }
+            let s = try await Tool.json(["desktop-sessions", "--json"], as: HubText.Snapshot.self, timeout: 120)
+            cloud = HubText.cloud(s)
+            cloudAt = s.cloud?.checkedAt.map { Date(timeIntervalSince1970: $0) }
+            appLinks = Dictionary((s.accounts ?? []).flatMap { $0.sessions ?? [] }.compactMap { a in
+                a.openUrl.flatMap(URL.init(string:)).flatMap { $0.scheme == "claude" ? (a.title, $0) : nil }
+            }, uniquingKeysWith: { a, _ in a })
+            cloudError = nil
+        } catch { cloudError = LogTools.maskSecrets(error.localizedDescription) }
+    }
+
+    func refreshReporting() async {
+        struct Row: Decodable { let session: String }
+        guard let rows = try? await Tool.json(["control", "list", "--json"], as: [Row].self, timeout: 30, background: true) else { return }
+        let ids = Set(rows.map(\.session))
+        if ids != reporting { reporting = ids }
     }
 
     func appLink(_ s: HubSession) -> URL? { s.job == nil ? appLinks[s.name] : nil }
@@ -268,7 +308,8 @@ enum HubText {
                 note = L("This folder has no GitHub repo, and the cloud needs one.", "Dieser Ordner hat kein GitHub-Repo, und die Cloud braucht eins."); return false
             }
             do { try NewCloudSession.launch(repo: repo, accounts: accounts, prompt: d.prompt) } catch { note = error.localizedDescription; return false }
-            note = L("The cloud session starts in Terminal, account \(Demo.mask(d.account)).", "Die Cloud-Sitzung startet im Terminal, Konto \(Demo.mask(d.account)).")
+            note = L("The cloud session starts in Terminal, account \(Demo.mask(d.account)). This list only holds cloud sessions the Claude app started; find this one on claude.ai.",
+                     "Die Cloud-Sitzung startet im Terminal, Konto \(Demo.mask(d.account)). Diese Liste zeigt nur Cloud-Sitzungen, die die Claude-App gestartet hat; diese findest du auf claude.ai.")
             return true
         }
         for a in accounts {
@@ -328,6 +369,28 @@ enum HubText {
         let t = String(decoding: d, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         return t.isEmpty ? L("Claude did not answer.", "Claude hat nicht geantwortet.") : Tool.shorten(t, max: 400)
     }
+}
+
+/// Whether anybody can see the window this view sits in: not minimized, hidden or fully covered.
+final class WindowSight: NSView {
+    var seen: Bool { window?.occlusionState.contains(.visible) ?? false }
+}
+struct WindowSightProbe: NSViewRepresentable {
+    let view: WindowSight
+    func makeNSView(context: Context) -> WindowSight { view }
+    func updateNSView(_ nsView: WindowSight, context: Context) {}
+}
+
+/// What was typed and not sent yet, per field: "" for a new session, else the session's id. A view goes as soon as
+/// another session is picked; the text must not go with it.
+@MainActor final class HubDrafts: ObservableObject {
+    static let shared = HubDrafts()
+    @Published private(set) var texts: [String: String] = [:]
+    func text(_ key: String) -> Binding<String> {
+        Binding(get: { self.texts[key] ?? "" }, set: { self.texts[key] = $0 })
+    }
+    /// After `text` was sent: empties its field, unless something else was typed meanwhile.
+    func sent(_ text: String, from key: String) { if texts[key] == text { texts[key] = nil } }
 }
 
 /// Speech to text while you talk. The microphone runs only between the two clicks.
@@ -402,6 +465,7 @@ struct SessionsHubView: View {
     @State private var pick: Pick? = .new
     @State private var search = ""
     @State private var allCloud = false
+    @State private var sight = WindowSight()
     private static let cloudShown = 30
 
     var body: some View {
@@ -420,6 +484,7 @@ struct SessionsHubView: View {
             }
             .searchable(text: $search, placement: .sidebar, prompt: L("Search", "Suchen"))
             .navigationSplitViewColumnWidth(min: 240, ideal: 270)
+            .safeAreaInset(edge: .bottom) { cloudStand }
             .overlay { if !hub.loaded { ProgressView() } }
         } detail: {
             if case .session(let id)? = pick {
@@ -430,19 +495,51 @@ struct SessionsHubView: View {
             }
         }
         .frame(minWidth: 860, minHeight: 540)
+        .background(WindowSightProbe(view: sight))
         .task {
             async let cloud: Void = hub.refreshCloud()
             await hub.refreshLocal()
             await hub.loadProfiles()
             await cloud
-            var round = 0
+            var listRead: Date?, accountsRead: Date?, cloudRead = Date()
             while !Task.isCancelled {
-                await hub.refreshLocal()
-                if round % 6 == 0 { await hub.refreshAccounts() }
-                round += 1
-                try? await Task.sleep(nanoseconds: 10_000_000_000)
+                // Nothing is read for a window nobody can see; a short beat, so it is fresh soon after it shows again.
+                if !PollPace.screensAsleep, sight.seen {
+                    let factor = PollPace.now
+                    if HubText.readAgain(last: listRead, working: hub.local.contains { $0.status == .working }, factor: factor, now: Date()) {
+                        listRead = Date()
+                        await hub.refreshLocal()
+                        if case .session(_)? = pick { await hub.refreshReporting() }
+                    }
+                    // On its own task: it may take two minutes, and the local list goes on.
+                    if Date().timeIntervalSince(cloudRead) >= Double(120 * factor) {
+                        cloudRead = Date()
+                        Task { await hub.refreshCloud() }
+                    }
+                    if accountsRead.map({ Date().timeIntervalSince($0) >= Double(60 * factor) }) ?? true {
+                        accountsRead = Date()
+                        await hub.refreshAccounts()
+                    }
+                }
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
             }
         }
+    }
+
+    private var cloudStand: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(HubText.stand(hub.cloudAt)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Spacer(minLength: 4)
+                if hub.cloudBusy { ProgressView().controlSize(.small) }
+                else { Button(L("Reload", "Neu laden")) { Task { await hub.refreshCloud(renew: true) } }.controlSize(.small) }
+            }
+            if let e = hub.cloudError {
+                Text(L("The cloud list could not be read: \(e)", "Die Cloud-Liste ließ sich nicht lesen: \(e)"))
+                    .font(.caption).foregroundStyle(.orange).lineLimit(3).help(e)
+            }
+        }
+        .padding(8)
     }
 
     @ViewBuilder private func section(_ title: String, _ rows: [HubSession]) -> some View {
@@ -475,7 +572,7 @@ struct HubConversation: View {
     let s: HubSession
     @ObservedObject private var hub = SessionsHub.shared
     @State private var messages: [AgentMessage] = []
-    @State private var text = ""
+    @ObservedObject private var drafts = HubDrafts.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -498,23 +595,32 @@ struct HubConversation: View {
                     .foregroundStyle(.secondary).padding().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ChatList(messages: messages, waiting: s.status == .working)
+                let silent = HubText.silent(s, reporting: hub.reporting)
                 if s.status == .asks {
                     Text(L("The session asks something. Answer it in its own window.", "Die Sitzung fragt etwas. Antworte in ihrem eigenen Fenster."))
                         .font(.caption).foregroundStyle(.orange).padding(6)
+                }
+                if silent {
+                    Text(L("This session does not report in. Turn on the option session_control in the Claude Code plugin deploy-center; then you can write to it here.",
+                           "Diese Sitzung meldet sich nicht. Schalte im Claude-Code-Plugin deploy-center die Option session_control ein; dann kannst du ihr hier schreiben."))
+                        .font(.caption).foregroundStyle(.orange).padding(6)
+                    if s.job != nil { Button(L("Open in Terminal", "Im Terminal öffnen")) { hub.attach(s) }.controlSize(.small) }
                 } else if s.job == nil, s.status == .idle {
                     Text(L("This session rests in another program; it reads a message only once it goes on there.",
                            "Diese Sitzung ruht in einem anderen Programm; eine Nachricht liest sie erst, wenn sie dort weiterläuft."))
                         .font(.caption).foregroundStyle(.secondary).padding(6)
                 }
-                HubInput(text: $text, prompt: L("Message", "Nachricht")) {
-                    let t = text
-                    Task { if await hub.send(t, to: s), text == t { text = "" }; await reload() }
+                HubInput(text: drafts.text(s.id), prompt: L("Message", "Nachricht")) {
+                    let t = drafts.texts[s.id] ?? ""
+                    Task { if await hub.send(t, to: s) { drafts.sent(t, from: s.id) }; await reload() }
                 }
                 .padding(12)
+                .disabled(silent)
             }
         }
         .task {
             guard !s.isCloud else { return }
+            Task { await hub.refreshReporting() }   // on its own: the messages do not wait for it
             while !Task.isCancelled { await reload(); try? await Task.sleep(nanoseconds: 3_000_000_000) }
         }
     }
@@ -597,7 +703,7 @@ struct HubComposer: View {
     /// The id of the started local session, or nil when it runs in the cloud.
     var onStart: (String?) -> Void
     @ObservedObject private var hub = SessionsHub.shared
-    @State private var draft = HubDraft()
+    @ObservedObject private var drafts = HubDrafts.shared
     @AppStorage("hubFolder") private var folder = ""
     @AppStorage("hubPlace") private var place = HubDraft.Place.local.rawValue
     @AppStorage("hubAccount") private var account = ""
@@ -615,7 +721,7 @@ struct HubComposer: View {
         VStack(alignment: .leading, spacing: 12) {
             Spacer()
             Text(L("What should be done?", "Was soll erledigt werden?")).font(.title2)
-            HubInput(text: $draft.text, prompt: L("Describe the task", "Beschreibe die Aufgabe")) { start() }
+            HubInput(text: drafts.text(""), prompt: L("Describe the task", "Beschreibe die Aufgabe")) { start() }
             // Two rows: in one they were wider than the window and cut off both sides.
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 10) {
@@ -658,7 +764,7 @@ struct HubComposer: View {
     }
 
     private var current: HubDraft {
-        HubDraft(text: draft.text, folder: folder, place: HubDraft.Place(rawValue: place) ?? .local, account: account, model: model, effort: effort, mode: mode)
+        HubDraft(text: drafts.texts[""] ?? "", folder: folder, place: HubDraft.Place(rawValue: place) ?? .local, account: account, model: model, effort: effort, mode: mode)
     }
 
     private func choose() {
@@ -673,7 +779,7 @@ struct HubComposer: View {
         let d = current, before = Set(hub.local.map(\.id))
         Task {
             guard await hub.start(d) else { return }
-            draft.text = ""
+            drafts.sent(d.text, from: "")
             onStart(hub.local.first { !before.contains($0.id) && $0.job != nil }?.id)
         }
     }
