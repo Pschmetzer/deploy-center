@@ -803,6 +803,12 @@ struct DeployCenterApp: App {
                     guard url.scheme == "deploycenter" else { return }
                     if let tab = SettingsNav.tab(from: url) { store.openSettings(tab); return }
                     if let info = DeepLink.info(url) { InfoWatch.shared.target = info; openWindow(id: "info"); NSApp.activate(ignoringOtherApps: true); return }
+                    // deploycenter://agents?thread=<id>: the Agents window, on that thread (only shows).
+                    if url.host?.lowercased() == "agents" {
+                        let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "thread" })?.value.flatMap { UUID(uuidString: $0) }
+                        AgentsStore.shared.requested = id
+                        openWindow(id: "agents"); NSApp.activate(ignoringOtherApps: true); return
+                    }
                     if url.host?.lowercased() == "video" { openWindow(id: "video", value: DeepLink.videoPath(url) ?? ""); NSApp.activate(ignoringOtherApps: true); return }
                     if let panel = DeepLink.panel(url) {
                         switch panel {

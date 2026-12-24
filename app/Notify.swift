@@ -254,6 +254,10 @@ enum Notify {
     static func sessionAsk(_ title: String, _ body: String) {
         add(title, body, id: NotifyRouter.askCategory, category: NotifyRouter.askCategory)
     }
+    /// A team agent answered (or failed): a click opens its thread in the Agents window. The link only shows, it sends nothing.
+    static func agentReply(_ title: String, _ body: String, thread: UUID, failed: Bool) {
+        add(title, String(body.prefix(200)), id: "agent-reply-" + thread.uuidString, extra: ["agentThread": thread.uuidString])
+    }
     /// Ids taken back since their last `add`: `add` waits for the permission first, so a countdown
     /// cancelled at once would otherwise still be delivered after its removal.
     private static var withdrawn: Set<String> = []
@@ -441,6 +445,9 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
         else if [Self.logAction, Self.rollbackAction, Self.autoOffAction, Self.openSiteAction, Self.retryAction, Self.fixAction].contains(response.actionIdentifier), let key = info["key"] as? String {
             let a = response.actionIdentifier
             Task { @MainActor in self.route(.action(a, key)) }
+        }
+        else if response.actionIdentifier == UNNotificationDefaultActionIdentifier, let t = info["agentThread"] as? String, let u = URL(string: "deploycenter://agents?thread=\(t)") {
+            Task { @MainActor in NSWorkspace.shared.open(u) }
         }
         else if response.actionIdentifier == UNNotificationDefaultActionIdentifier, let f = info["finding"] as? String, let u = URL(string: "deploycenter://info?finding=\(f)") {
             Task { @MainActor in NSWorkspace.shared.open(u) }
