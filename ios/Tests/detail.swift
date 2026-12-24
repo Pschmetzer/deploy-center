@@ -53,4 +53,6 @@ func runDetailChecks() {
     check(DetailStatus.prCountSpoken(100, capped: true).contains("100") && DetailStatus.prCountSpoken(3, capped: false) == "3", "detail: capped PR count read aloud")
     check(RenderAction.allCases.allSatisfy { $0.confirmTitle("shop-web").contains("shop-web") && $0.confirmTitle("shop-web").hasSuffix("?") && !$0.verb.contains("…") },
           "detail: the service question names the project")
+    check(DetailStatus.domainURL("shop.example")?.absoluteString == "https://shop.example" && DetailStatus.domainURL("http://shop.example")?.absoluteString == "http://shop.example"
+          && DetailStatus.domainURL("javascript://x") == nil && DetailStatus.domainURL("") == nil, "detail: a domain link gets https only without a scheme")
 }

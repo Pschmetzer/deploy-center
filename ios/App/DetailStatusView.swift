@@ -76,12 +76,22 @@ struct DetailStatusSection: View {
             }
             if let h = p.otherHost { LabeledContent(L("Host", "Host"), value: L("on \(h): commits are not read (GitHub only)", "auf \(h): Commits werden nicht gelesen (nur GitHub)")) }
             if let d = p.shownDomain {
+                let u = DetailStatus.domainURL(d), more = p.shownMoreDomains
                 LabeledContent(L("Domain", "Domain")) {
-                    if let u = URL(string: "https://" + d) { Link(d, destination: u).lineLimit(1).truncationMode(.middle) } else { Text(d).lineLimit(1).truncationMode(.middle) }
+                    HStack(spacing: 6) {
+                        if let u { Link(d, destination: u).lineLimit(1).truncationMode(.middle) } else { Text(d).lineLimit(1).truncationMode(.middle) }
+                        if !more.isEmpty {
+                            Text("+\(more.count)").foregroundStyle(.secondary)
+                                .accessibilityLabel(L("\(more.count) more in the menu of this row", "\(more.count) weitere im Menü dieser Zeile"))
+                        }
+                    }
                 }
                 .contextMenu {
-                    Button { Clip.copy("https://" + d) } label: { Label(L("Copy URL", "URL kopieren"), systemImage: "doc.on.doc") }
+                    if let u { Button { Clip.copy(u.absoluteString) } label: { Label(L("Copy URL", "URL kopieren"), systemImage: "doc.on.doc") } }
                     Button { Clip.copy(d) } label: { Label(L("Copy the name", "Namen kopieren"), systemImage: "textformat") }
+                    ForEach(more, id: \.self) { m in
+                        if let u = DetailStatus.domainURL(m) { Link(destination: u) { Label(m, systemImage: "globe") } }
+                    }
                 }
             }
             if let n = p.openPRs {

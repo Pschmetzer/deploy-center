@@ -113,7 +113,7 @@ struct ProjectDetail: View {
 
     private func links(_ p: PhoneProject) -> [(String, URL)]? {
         var out: [(String, URL)] = []
-        if let d = p.shownDomain, let u = URL(string: "https://" + d) { out.append((d, u)) }
+        if let d = p.shownDomain, let u = DetailStatus.domainURL(d) { out.append((d, u)) }
         if let u = p.dashboardURL { out.append((p.provider == .vercel ? L("Vercel dashboard", "Vercel-Dashboard") : L("Render dashboard", "Render-Dashboard"), u)) }
         if let r = p.repo, let u = URL(string: "https://github.com/" + r) {
             // An idea on the go: GitHub's own form, nothing is sent from here.

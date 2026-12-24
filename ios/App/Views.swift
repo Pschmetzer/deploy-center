@@ -505,7 +505,7 @@ struct RootView: View {
         return { asks.askRollback(p, store) }
     }
     private func domainAction() -> (() -> Void)? {
-        guard !store.locked, let d = selected?.shownDomain, let url = URL(string: "https://" + d) else { return nil }
+        guard !store.locked, let d = selected?.shownDomain, let url = DetailStatus.domainURL(d) else { return nil }
         return { openURL(url) }
     }
     /// ⌘, while another sheet is open: that one goes first (IDEEN-74 ui 1565).

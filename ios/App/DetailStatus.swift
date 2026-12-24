@@ -48,6 +48,13 @@ enum DetailStatus {
     }
 
     /// SF Symbol that stands for the platform.
+    /// A provider's domain as a link: https is added only when it names no scheme of its own. Nil for anything but a web address.
+    static func domainURL(_ domain: String) -> URL? {
+        guard let c = URLComponents(string: domain.contains("://") ? domain : "https://" + domain),
+              ["https", "http"].contains(c.scheme?.lowercased() ?? ""), c.host?.isEmpty == false else { return nil }
+        return c.url
+    }
+
     static func platformSymbol(_ p: ProviderKind) -> String { p == .vercel ? "triangle.fill" : "r.square.fill" }
 
     /// "acme/shop-web" and "main" apart, so a long name wraps in one place only.
