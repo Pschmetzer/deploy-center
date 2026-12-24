@@ -63,11 +63,13 @@ as they are, even when Claude touched them.
 | Semgrep CE | bug and security patterns in the code (`p/default`, metrics off) | free CLI; downloads the `p/default` rules from the Semgrep registry |
 | oxlint (optional) | JavaScript and TypeScript: a missing `await`, a key twice in an object, comparisons that are always wrong | free, open source, offline |
 | ruff (optional) | Python: undefined names, a loop variable caught by a function, a key twice in a dict | free, open source, offline |
+| fallow (optional) | JavaScript and TypeScript: exports and packages nothing uses, imports that lead nowhere; unused files, types and dev packages are shown only | free, open source, offline |
+| shellcheck (optional) | shell scripts: errors only, no style | free, open source, offline |
 
 ```bash
 brew install osv-scanner gitleaks semgrep
 npm install -g oxlint oxlint-tsgolint        # optional; oxlint-tsgolint finds the missing await
-brew install ruff                            # optional
+brew install ruff fallow shellcheck          # optional
 ```
 
 oxlint and ruff run with Deploy Center's own short list of rules that name a bug, no style, and read no config of the repo. Their findings are in the list of code findings next to Semgrep's (`oxlint/…`, `ruff/…`); tests, build output and vendored files are left out. The first nightly check with a new linter is its baseline: only what appears later counts as new. A missing `await` is a warning, which the nightly check does not hand to Claude.
@@ -97,6 +99,8 @@ Settings > Claude > "Nightly check", or `deploys nightly schedule on`, runs the 
 - **The first check of a repo is its starting point.** What is there already is noted, not reported and not sent to Claude; use "Fix with Claude" on a check for that.
 - **Only new findings count.** Each finding gets a fingerprint (OSV: file, package, version and advisories; Semgrep: rule, file and message, without the line, since lines move). A finding is reported once, not every night.
 - **"Claude fixes new findings"** (`deploys nightly fix on`): new vulnerable packages and new Semgrep findings of severity `ERROR` (or `CRITICAL`, `HIGH`) go to a bug scan (above) with **only those findings**, at most 2 a night (`DEPLOYS_NIGHTLY_MAX_SCANS`) and within the daily scan cap. A scan that is refused (an open scan PR of the repo, the cap) keeps its findings new for the next night. It opens a PR; it never merges or deploys.
+- **Without a limit:** `deploys nightly limit off` lets one night start a scan for every repo that has findings (`limit 5`: at most 5); the daily scan cap does not apply to the nightly check then.
+- **What was there before** (`deploys nightly backlog on`, with `fix on`): each scan is filled up to 15 findings with old ones Claude never had, vulnerable packages first, dead code last. Each goes to Claude once; one it leaves is not tried again.
 - **Leaked keys are only reported**, as for the manual check: rotate them.
 - **One notification** at the end, and none when nothing is new. A finding is in a notification once, also while it waits for a scan; a check that keeps failing is notified when it starts failing.
 - Paused and ignored projects are left out, and so is a repo you skip (`deploys nightly skip <owner/repo>`, or "Skip" in the app). GitHub repos only.
@@ -125,6 +129,8 @@ The nightly check above does not run builds or tests. `deploys nightly-tests` (a
 ```
 deploys nightly schedule on [HH:MM] | off     the launchd job (log: ~/Library/Logs/DeployCenter-nightly.log)
 deploys nightly fix on | off                  new findings to a Claude bug scan
+deploys nightly backlog on | off              also what was there before, 15 per repo and night
+deploys nightly limit <N> | off               scans one night may start
 deploys nightly history [--limit N]           what the last runs did (90 are kept)
 deploys nightly review on [1-7] | off         the weekly review of the week's changes
 deploys nightly skip | unskip <owner/repo>

@@ -27,7 +27,7 @@ deploys settings diff ~/Desktop/deploy-center-settings.json   # was sich ändern
 deploys settings import ~/Desktop/deploy-center-settings.json --yes
 ```
 
-Ohne `--yes` zeigt der Import nur, was er schreiben würde. Eine ersetzte Datei bleibt als `<name>.bak` erhalten.
+Ohne `--yes` zeigt der Import nur, was er schreiben würde. Eine ersetzte Datei bleibt als `<name>.bak.<Zeit>` erhalten (und als `<name>.bak`, wenn es noch keine gibt). Auch die Team-Repos und der Beobachter-Modus reisen mit.
 
 ## 4. Die Schlüssel neu anlegen
 
