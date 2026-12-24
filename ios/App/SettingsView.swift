@@ -236,8 +236,16 @@ struct SettingsView: View {
 
     /// Cancel with typed keys: a key pasted into a field must not wait on the clipboard either (IDEEN-74 ui 1193).
     func cancel() {
-        if let c = UIPasteboard.general.string, !c.isEmpty, Key.allCases.contains(where: { fields[$0] == c && saved[$0] != c }) { UIPasteboard.general.items = [] }
+        clearPastedKey(Key.allCases.filter { fields[$0] != saved[$0] })
         dismiss()
+    }
+
+    /// The clipboard is emptied when it holds what one of these fields holds, also with the spaces or newline it was
+    /// copied with (the field has them trimmed).
+    func clearPastedKey(_ keys: [Key]) {
+        guard let c = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines), !c.isEmpty,
+              keys.contains(where: { fields[$0]?.trimmingCharacters(in: .whitespacesAndNewlines) == c }) else { return }
+        UIPasteboard.general.items = []
     }
 
     /// A switch that protects: turning it ON is free, turning it OFF asks for Face ID, Touch ID or the code first.
@@ -252,7 +260,8 @@ struct SettingsView: View {
     func rewriteKeys() {
         Keychain.lastFailure = nil
         let ok = Key.allCases.compactMap { k in store.ownToken(k).map { store.setOwnToken(k, $0) } }.allSatisfy { $0 }
-        if !ok { saveFailed = true }
+        if !ok { saveFailed = true; return }
+        AuditTrail.record(.init(at: Date(), event: .keysRewritten, platform: "iPhone", name: "", detail: "strict key protection switched"))
     }
 
     func loadFields() {
@@ -311,7 +320,7 @@ struct SettingsView: View {
         Task { await store.reload() }
         if !ok { saveFailed = true; return false }
         // A token pasted into a field must not wait on the clipboard (Universal Clipboard, clipboard managers) (IDEEN-12 C39).
-        if let c = UIPasteboard.general.string, !c.isEmpty, Key.allCases.contains(where: { fields[$0] == c }) { UIPasteboard.general.items = [] }
+        clearPastedKey(Key.allCases)
         saved = fields
         savedThisVisit = true
         store.message = nil    // an old error must not stay at the top (IDEEN-74 ui 1053)

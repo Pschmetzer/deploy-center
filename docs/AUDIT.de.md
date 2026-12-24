@@ -118,7 +118,7 @@ noch nicht.
 | `key.removed` | `key` | ja | Ein Schlüssel wurde entfernt. |
 | `key.checked` | `key` | noch nicht | Ein Schlüssel wurde beim Anbieter geprüft (geht, Rechte, Ablauf). |
 | `key.replaced` | `key` | ja | Eine Rotation: der alte Fingerabdruck durch den neuen ersetzt. |
-| `key.rewritten` | `key` | noch nicht | Der strenge Schutz wurde umgeschaltet: Alle Schlüssel wurden neu geschrieben. |
+| `key.rewritten` | `key` | ja | Der strenge Schutz wurde umgeschaltet: Alle Schlüssel wurden neu geschrieben. |
 | `key.suspected` | `key` | noch nicht | „Dieser Schlüssel ist vielleicht bekannt“: Er wurde gelöscht und die Seite zum Widerrufen geöffnet. |
 | `access.reviewed` | `review` | noch nicht | Die Liste der Schlüssel wurde angesehen und bestätigt (Zugriffsprüfung). |
 | `identity.changed` | `key` | noch nicht | Ein Anbieter nennt einen anderen Login als beim letzten Mal. |

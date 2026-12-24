@@ -180,6 +180,11 @@ await GitHub(token: nil, session: Stub.session).fill(&priv)
 check(priv.fetchError?.contains("GitHub") == true, "GitHub: 404 without a token asks for a token")
 
 Stub.reset()
+var hidden = PhoneProject(provider: .vercel, id: "prj_4", name: "epsilon"); hidden.repo = "o/private"; hidden.branch = "main"
+await GitHub(token: "made-up", session: Stub.session).fill(&hidden)
+check(hidden.fetchError?.contains("o/private") == true, "GitHub: 404 with a token says the token has no access to the repository")
+
+Stub.reset()
 Stub.routes["/repos/o/r/commits/main"] = (200, [:], #"{"sha":"new","commit":{"message":"x","committer":{"date":"2026-01-02T03:04:05Z"}}}"#)
 Stub.routes["/repos/o/r/compare/old...main"] = (404, [:], #"{"message":"No common ancestor"}"#)
 var rw = PhoneProject(provider: .vercel, id: "prj_4", name: "epsilon"); rw.repo = "o/r"; rw.branch = "main"; rw.liveSha = "old"

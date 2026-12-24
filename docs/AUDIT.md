@@ -111,7 +111,7 @@ log, its checks and `deploys audit`, and the app builds their lines, but its scr
 | `key.removed` | `key` | yes | A key was removed. |
 | `key.checked` | `key` | not yet | A key was checked against its host (works, rights, expiry). |
 | `key.replaced` | `key` | yes | A rotation: the old fingerprint replaced by the new one. |
-| `key.rewritten` | `key` | not yet | Strict protection was switched: every key written again. |
+| `key.rewritten` | `key` | yes | Strict protection was switched: every key written again. |
 | `key.suspected` | `key` | not yet | "This key might be known": the key was deleted and the host's page to revoke it opened. |
 | `access.reviewed` | `review` | not yet | The list of keys was looked at and confirmed (access review). |
 | `identity.changed` | `key` | not yet | A host names another login than last time. |
