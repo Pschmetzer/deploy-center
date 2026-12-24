@@ -106,7 +106,7 @@ struct HealthCard: View {
     @State private var ageTick = 0
 
     var body: some View {
-        _ = ageTick
+        let _ = ageTick
         let checks = Health.checks(store.doctor, budget: store.githubBudget, on: Set(store.enabledProviders.map(\.id)), seen: TokenAge.load())
         Section(L("Health", "Zustand")) {
             ForEach(checks) { c in
