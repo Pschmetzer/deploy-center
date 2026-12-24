@@ -291,9 +291,10 @@ nightly_start() {
 }
 nightly_status() {
   local sch=false; ng_scheduled && sch=true
-  ng_state | jq --argjson cfg "$(ng_settings)" --argjson sch "$sch" --argjson max "$NIGHTLY_MAX_SCANS" --arg miss "$(job_missing "$NIGHTLY_LABEL" "$NIGHTLY_TOOLS")" \
+  ng_state | jq --argjson cfg "$(ng_settings)" --argjson sch "$sch" --argjson max "$NIGHTLY_MAX_SCANS" --arg tools "$(ck_missing)" --arg miss "$(job_missing "$NIGHTLY_LABEL" "$NIGHTLY_TOOLS")" \
     --argjson runs "$(sc_state | jq -c '[.runs[] | {id, status, prUrl:(.prUrl // null)}]')" \
     '{scheduled:$sch, at:$cfg.at, fix:$cfg.fix, skip:$cfg.skip, review:$cfg.review, reviewDay:$cfg.reviewDay, maxScans:$max, pathMissing:($miss | split(" ") | map(select(. != ""))),
+      toolsMissing:($tools | split("\n") | map(select(. != ""))),
       lastRun:(.lastRun // null), summary:(.summary // null), failing:((.failing // "") | split(" ") | map(select(. != ""))),
       repos:[(.repos // {}) | to_entries[] | .key as $r | .value | (.scanId // "") as $sid
         | {repo:$r, at:(.at // null), checkId:(.checkId // null), newFindings:(.newFindings // 0), newLeaks:(.newLeaks // 0),

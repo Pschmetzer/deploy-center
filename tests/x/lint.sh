@@ -39,6 +39,7 @@ expect "a linter that fails is not listed" "$(OX_BROKEN=1 ck_lint "$W" <<<"$clea
 expect "Semgrep's error stays an error" "$(ck_lint "$W" <<<'{"status":"error","count":0,"items":[],"error":"semgrep exited 142"}' | jq -c '[.status, .count]')" '["error",4]'
 expect "no linter: Semgrep's result as it was" "$( (ck_has() { return 1; }; ck_lint "$W" <<<"$clean") | jq -c '[.status, .count, .lint]')" '["clean",0,[]]'
 
+expect "ck_missing: what is not installed" "$( (ck_has() { case "$1" in (ruff|tsgolint) return 1 ;; esac; }; ck_missing) | xargs)" "ruff tsgolint"
 # The first night with a linter: what it finds was there before. From the next night on it counts.
 ng_projects() { echo '[{"name":"docs","platform":"vercel","repo":"acme/docs","ref":"main"}]'; }
 ck_has() { return 0; }; af_notify() { :; }

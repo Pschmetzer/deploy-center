@@ -6,7 +6,8 @@ import AppKit
 /// Opens Terminal with one of the few commands the setup screens offer (a `.command` file in the temp folder,
 /// so Terminal shows it running). Anything not on the list is refused: a setup screen never runs free text.
 enum TerminalRun {
-    static let allowed: Set<String> = ["vercel login", "brew install jq", "xcode-select --install", "npm i -g vercel", "npm i -g vercel@latest", "gh auth login", "claude login"]
+    static let allowed: Set<String> = ["vercel login", "brew install jq", "xcode-select --install", "npm i -g vercel", "npm i -g vercel@latest", "gh auth login", "claude login",
+                                       CheckTools.brew, CheckTools.npm]
     @discardableResult static func open(_ command: String) -> Bool {
         guard allowed.contains(command) else { return false }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("deploy-center-setup", isDirectory: true)
@@ -18,6 +19,16 @@ enum TerminalRun {
         NSWorkspace.shared.open([file], withApplicationAt: URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"),
                                 configuration: NSWorkspace.OpenConfiguration())
         return true
+    }
+}
+
+/// The tools of the security check (docs/SCAN.md) and the commands that install the missing ones.
+enum CheckTools {
+    static let brew = "brew install osv-scanner gitleaks semgrep ruff"
+    static let npm = "npm install -g oxlint oxlint-tsgolint"
+    static func commands(_ missing: [String]) -> [String] {
+        let node = missing.filter { ["oxlint", "tsgolint"].contains($0) }
+        return (missing.count > node.count ? [brew] : []) + (node.isEmpty ? [] : [npm])
     }
 }
 

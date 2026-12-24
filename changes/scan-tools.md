@@ -1,0 +1,1 @@
+- Settings > Claude > Nightly check names the check tools that are not installed and offers their install command in Terminal.
