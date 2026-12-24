@@ -385,6 +385,8 @@ freeze_write_locked() {
     case "$op" in remove) die "There is no rule $2 (deploys freeze shows the numbers)" ;; *) die "$WINDOW is not a JSON object: not changed" ;; esac
   fi
   jq . <<<"$new" | atomic_write "$WINDOW" || die "Could not write $WINDOW"
+  # Opening a closed time leaves a line in the team journal: who, how many rules before and after. [dc-task:3121039225]
+  case "$op" in remove|match|clear) ! declare -F rule_trace >/dev/null || rule_trace "freeze $op" "$(jq '.deny // [] | length' <<<"$cur") rule(s)" "$(jq '.deny // [] | length' <<<"$new") rule(s)" ;; esac
   [ "$op" != add ] || echo "Closed: $what${5:+ ($5)}"
 }
 
