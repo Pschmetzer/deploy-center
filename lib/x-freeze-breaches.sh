@@ -44,7 +44,7 @@ fb_freezes() {
 # FREEZE_BREACH_JQ on the slurped journal with $fz (fb_freezes), $names (the file's projects, [] = all), $since, $until.
 FREEZE_BREACH_JQ='
   def t: (.at // "") | tostring | sub("\\.[0-9]+"; "") | (try fromdateiso8601 catch null);
-  [.[] | select(type == "object") | . + {t: t} | select(.t != null and .t >= $since and .t <= $until)] as $j
+  [.[] | select(type == "object") | . + {t: t} | select(.t != null and .t >= $since and .t <= $until and (.platform | IN("cli", "claude", "disk") | not))] as $j
   | def holds($f; $n): ($f.project == $n) or ($f.project == null and ($names == [] or ($names | index([$n]))));
     def hit: (.name // "") as $n | .t as $tt | [$fz[] | select(holds(.; $n) and .start <= $tt and $tt < .stop)][0];
     def glass($d): any($j[]; .result == "forced" and (.name // "") == ($d.name // "") and .t >= ($d.t - 21600) and .t <= ($d.t + 300));
@@ -75,7 +75,7 @@ x_freeze_breaches_main() {
   [ -z "$probs" ] || die "$file has problems (deploys team validate):
 $probs"
   fz="$(fb_freezes "$f")" || exit 1
-  now="$(fb_now)"; jf="$(journal_file)"
+  now="$(fb_now)"; jf="$(journal_all_file)"
   r="$( { [ -s "$jf" ] && cat "$jf" || true; } | jq -R 'try fromjson catch null' | jq -s -c --argjson fz "$fz" \
         --argjson names "$(jq -c '.projects // {} | keys' <<<"$f")" --argjson since "$((now - days * 86400))" --argjson until "$now" \
         "$FREEZE_BREACH_JQ")" || die "the journal could not be read"

@@ -87,6 +87,21 @@ bash deploys journal verify >/dev/null 2>&1; expect "journal verify: a shortened
 echo '{"entry":"why"}' > "$tmp/journal-notes.json"
 bash deploys journal backup --dir "$tmp/bk" >/dev/null 2>&1
 expect "journal backup: the comments go along" "$(cat "$tmp/bk/journal-notes.json" 2>/dev/null)" '{"entry":"why"}'
+# The app moves older lines into journal-archive-*.jsonl: they are history too.
+arch="$(dirname "$J")/journal-archive-2020-01.jsonl"; printf '{"n":1}\n' > "$arch"
+bash deploys journal backup --dir "$tmp/bk" >/dev/null 2>&1
+expect "journal backup: the archives go along" "$(cat "$tmp/bk/journal-archive-2020-01.jsonl" 2>/dev/null)" '{"n":1}'
+printf '{"n":2}\n' >> "$arch"; bash deploys journal backup --dir "$tmp/bk" >/dev/null 2>&1
+expect "journal backup: a grown archive is copied again, --keep leaves it" "$(bash deploys journal backup --dir "$tmp/bk" --keep 1 >/dev/null 2>&1; wc -l < "$tmp/bk/journal-archive-2020-01.jsonl" | tr -d ' ')" 2
+printf '{"n":1}\n' > "$arch"; bash deploys journal backup --dir "$tmp/bk" >/dev/null 2>&1
+expect "journal backup: a cut-off archive keeps the good copy" "$(wc -l < "$tmp/bk/journal-archive-2020-01.jsonl" | tr -d ' ')" 2
+bash deploys journal restore latest --dir "$tmp/bk" --yes --allow-broken >/dev/null 2>&1
+expect "journal restore: a cut-off archive comes back" "$(wc -l < "$arch" | tr -d ' ')" 2
+: > "$arch"; bash deploys journal restore latest --dir "$tmp/bk" --yes --allow-broken >/dev/null 2>&1
+expect "journal restore: an emptied archive comes back" "$(wc -l < "$arch" | tr -d ' ')" 2
+rm -f "$arch"; bash deploys journal restore latest --dir "$tmp/bk" --yes --allow-broken >/dev/null 2>&1
+expect "journal restore: a missing archive comes back" "$(wc -l < "$arch" 2>/dev/null | tr -d ' ')" 2
+rm -f "$arch" "$tmp/bk/journal-archive-2020-01.jsonl"
 rm -f "$tmp/journal-notes.json"
 
 # doctor: a key in plain text in a profile or .env (the name is said, never the value).

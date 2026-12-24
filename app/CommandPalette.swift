@@ -477,11 +477,18 @@ struct CommandPalette: View {
         .buttonStyle(.plain)
         .padding(.horizontal, 6)
         .accessibilityLabel(cmd.title + (cmd.detail.map { ", " + $0 } ?? ""))
-        .accessibilityHint(isAsking(cmd) ? L("Asks before anything starts", "Fragt, bevor etwas startet") : "")
+        .accessibilityHint(Self.isAsking(cmd) ? Self.asksHint : "")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private func isAsking(_ cmd: PaletteCommand) -> Bool {
+    private static var asksHint: String { L("Asks before anything starts", "Fragt, bevor etwas startet") }
+
+    /// What VoiceOver is told when ↑/↓ move: the focus stays in the search field, so the row is not read by itself.
+    static func announcement(_ cmd: PaletteCommand) -> String {
+        [cmd.title, cmd.detail, isAsking(cmd) ? asksHint : nil].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    private static func isAsking(_ cmd: PaletteCommand) -> Bool {
         if case .project(let v, _) = cmd.kind { return v.asks }
         if case .action(.deployChanged) = cmd.kind { return true }
         return false
@@ -500,8 +507,9 @@ struct CommandPalette: View {
         guard !shown.isEmpty else { return }
         let at = shown.firstIndex { $0.id == selection } ?? 0
         let next = shown[max(0, min(shown.count - 1, at + by))]
-        // VoiceOver hears the row through its "selected" trait; no extra announcement on top.
         selection = next.id
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: Self.announcement(next), .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
 
     private func run(_ cmd: PaletteCommand) {

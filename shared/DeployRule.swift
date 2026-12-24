@@ -7,7 +7,7 @@ import Foundation
 enum DeployRule {
     static let buildingStates: Set<String> = ["building", "queued", "initializing", "created", "build_in_progress",
                                              "update_in_progress", "pre_deploy_in_progress"]
-    static let failedStates: Set<String> = ["error", "build_failed", "update_failed", "pre_deploy_failed", "canceled"]
+    static let failedStates: Set<String> = ["error", "build_failed", "update_failed", "pre_deploy_failed", "canceled", "blocked"]
 
     /// Whether a deploy in <state> has ended. An unknown word does not count: following goes on.
     static func over(_ state: String) -> Bool {

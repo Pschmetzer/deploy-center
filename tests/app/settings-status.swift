@@ -90,6 +90,28 @@ import AppKit
         let back = try! dec.decode([Store.Message].self, from: try! enc.encode([m]))
         expect("messages: kept across a restart", "\(back[0].text) \(back[0].ok) \(back[0].project ?? "") \(back[0].date.timeIntervalSince1970)", "app failed false vercel/app 1000.0")
     }
+    // Every notification leaves a line, with where it leads; said again within a day it is one line.
+    MainActor.assumeIsolated {
+        var got: [Store.Message] = []
+        Notify.record = { got = Store.Message.noting($0, in: got) ?? got }
+        defer { Notify.record = nil }
+        Notify.post("Mac is throttling", "slow")
+        Notify.post("Mac is throttling", "slow")
+        Notify.post("acme-shop failed", "", failed: true, listed: false)
+        Notify.remind("A session waits", "shop", id: "control-wait-abc", then: nil)
+        expect("messages: notes are listed once, say's own line is not doubled", got.map(\.text), ["A session waits – shop", "Mac is throttling – slow"])
+        let back = try! JSONDecoder().decode(Store.Message.self, from: try! JSONEncoder().encode(got[0]))
+        expect("messages: the line keeps where the note led", back.link?.hasPrefix("deploycenter://control") ?? false, true)
+        // Held back: a note whose caller tells it again is listed then; any other is listed now.
+        let d = UserDefaults.standard, before = (d.object(forKey: "quietFrom"), d.object(forKey: "quietTo"))
+        defer { d.set(before.0, forKey: "quietFrom"); d.set(before.1, forKey: "quietTo") }
+        got = []
+        let hour = Calendar.current.component(.hour, from: Date())
+        d.set(hour, forKey: "quietFrom"); d.set((hour + 2) % 24, forKey: "quietTo")
+        Notify.remind("Credit is no longer read", "shop", id: "balance-x", failed: true)
+        Notify.remind("Today", "one deploy", id: "day-summary") { _ in }
+        expect("messages: held by quiet hours, listed unless the caller tells it again", got.map { "\($0.text):\($0.ok)" }, ["Credit is no longer read – shop:false"])
+    }
     func pump(_ seconds: Double = 20, _ work: @escaping @MainActor () async -> Void) {
         nonisolated(unsafe) var done = false
         Task { @MainActor in await work(); done = true }

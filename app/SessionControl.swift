@@ -79,6 +79,8 @@ struct ControlSession: Decodable, Equatable, Identifiable {
     /// nil when it does not turn in circles, or from an older CLI.
     struct Loop: Decodable, Equatable { let kind: String; let count: Int; let what: String }
     let loop: Loop?
+    /// Read from the transcript while the window is open (SessionContext.swift).
+    var context: SessionContext? = nil
     enum CodingKeys: String, CodingKey {
         case session, cwd, pid, state, lastAt, lastEvent, lastTool, bash, alive, calls, idleS, bashS, pending, reason, stuck
         case asking, askingS, pendingS, stuckAfterMin, cpu, mb, startedAt, tools, entrypoint, transcript, waitingSince, waitingS
@@ -910,8 +912,8 @@ enum SessionControlText {
     }
     /// `is:stuck`, `is:waiting`, `is:working` in the search (IDEEN-28 6): a test of the state, not of the text;
     /// `is:asking` (a permission question open) and `is:quiet` (over two hours still) since IDEEN-29 1; `is:heavy`
-    /// (the orange usage) and `is:unread` (a message still waits) since IDEEN-31 1; `is:long` (over eight hours, as
-    /// the hint to start afresh) since IDEEN-31 8; `is:bash` (a Bash call runs now) since IDEEN-32 2.
+    /// (the orange usage) and `is:unread` (a message still waits) since IDEEN-31 1; `is:long` (the hint to start
+    /// afresh shows) since IDEEN-31 8; `is:bash` (a Bash call runs now) since IDEEN-32 2.
     static func isToken(_ w: String) -> ((ControlSession) -> Bool)? {
         switch w {
         case "is:stuck": return { $0.stuck }
@@ -1180,15 +1182,6 @@ enum SessionControlText {
         return L("\(r) steps/h", "\(r) Schritte/h")
     }
 
-    /// A quiet hint after eight hours (IDEEN-24 7): a long session carries a long context, and a fresh start is often
-    /// quicker. Only a hint; nothing is ended. Nil before eight hours or without a start time.
-    static func longHint(_ s: ControlSession, now: Date) -> String? {
-        guard s.live, let start = s.startedAt, start > 0 else { return nil }
-        let run = Int(now.timeIntervalSince1970 - start)
-        guard run >= 8 * 3600 else { return nil }
-        return L("Running for \(span(run)) – maybe time to start afresh", "Läuft seit \(span(run)) – vielleicht neu beginnen")
-    }
-
     /// Permission questions open for 5 minutes or more that were not announced yet (IDEEN-21 1), and the keys to
     /// remember: one per session and question (its start), so a new question later is news again.
     static func newlyAsking(_ all: [ControlSession], seen: Set<String>, minutes: Int = askDelayDefault) -> (announce: [ControlSession], keep: Set<String>) {
@@ -1273,6 +1266,7 @@ final class SessionControlStore: ObservableObject {
     }
     private var messageTimer: Task<Void, Never>?
     func clearMessage() { message = nil }
+    @Published var marked: String?   // the session a notification click asked for (SessionMark.swift)
     /// The last message sent to each session in this run of the app (IDEEN-19 6); only in memory.
     /// The step count of a session when the last message went to it (IDEEN-28 1).
     @Published private(set) var sentTools: [String: Double] = [:]
@@ -1290,9 +1284,12 @@ final class SessionControlStore: ObservableObject {
             var all: [String: SessionFacts] = [:]
             for s in live {
                 all[s.session] = await SessionGit.facts(cwd: s.cwd, transcript: s.transcript, knownStart: known[s.session])
+                all[s.session]?.context = await SessionContext.read(s.transcript, known: facts[s.session]?.context)
             }
             startBranches = all.compactMapValues(\.startBranch)
             if all != facts { facts = all }
+            let filled = sessions.map { $0.with(facts[$0.session]?.context) }
+            if filled != sessions { sessions = filled }
             readingFacts = false
         }
     }
@@ -1424,7 +1421,8 @@ final class SessionControlStore: ObservableObject {
         generation += 1
         let mine = generation
         do {
-            let s = try await Tool.json(["control", "list", "--json"], as: [ControlSession].self, timeout: 30, background: true)
+            let list = try await Tool.json(["control", "list", "--json"], as: [ControlSession].self, timeout: 30, background: true)
+            let s = list.map { $0.with(facts[$0.session]?.context) }
             guard mine == generation else { return }
             if s != sessions { sessions = s }
             readFacts(SessionControlText.live(s))
@@ -1652,18 +1650,18 @@ final class SessionControlStore: ObservableObject {
     }
 
     /// Takes back the messages the session has not read yet (IDEEN-20 2): asks first, then `deploys control unsend`.
-    func unsend(_ s: ControlSession) async {
+    func unsend(_ session: String, folder: String) async {
         let a = NSAlert()
-        a.messageText = L("Withdraw the unread message to “\(Demo.mask(s.folder))”?", "Ungelesene Nachricht an „\(Demo.mask(s.folder))“ zurückziehen?")
+        a.messageText = L("Withdraw the unread message to “\(Demo.mask(folder))”?", "Ungelesene Nachricht an „\(Demo.mask(folder))“ zurückziehen?")
         a.informativeText = L("Messages the session has not read yet are removed. One it has already read stays read.",
                               "Nachrichten, die die Sitzung noch nicht gelesen hat, werden entfernt. Eine schon gelesene bleibt gelesen.")
         a.addButton(withTitle: L("Keep it", "Behalten"))
         a.addButton(withTitle: L("Withdraw", "Zurückziehen"))
         NSApp.activate(ignoringOtherApps: true)
         guard a.runModal() == .alertSecondButtonReturn else { return }
-        let ok = await act(["control", "unsend", s.session], done: L("Unread messages to \(Demo.mask(s.folder)) withdrawn (if any still waited).",
-                                                                   "Ungelesene Nachrichten an \(Demo.mask(s.folder)) zurückgezogen (falls noch welche warteten)."))
-        if ok { lastSent[s.session] = nil }
+        let ok = await act(["control", "unsend", session], done: L("Unread messages to \(Demo.mask(folder)) withdrawn (if any still waited).",
+                                                                 "Ungelesene Nachrichten an \(Demo.mask(folder)) zurückgezogen (falls noch welche warteten)."))
+        if ok { lastSent[session] = nil }
     }
 
     /// Ends the Bash calls running over 60 s: only after a click and a confirmation listing them.
@@ -1752,6 +1750,12 @@ struct SessionControlView: View {
     /// The last searches (IDEEN-32 3), newest first, one per line; only on this Mac.
     @AppStorage("sessionControlSearches") private var recentSearches = ""
     @FocusState private var searchFocused: Bool
+
+    /// Sends the comments on a diff; nil once the session has ended.
+    private func sender(_ s: ControlSession) -> (@MainActor (String) async -> Bool)? {
+        guard s.live else { return nil }
+        return { await store.send(s, text: $0) }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -1956,7 +1960,7 @@ struct SessionControlView: View {
                 Text(L("No session reports in. To see every session here:", "Keine Sitzung meldet sich. So erscheint hier jede Sitzung:")).foregroundStyle(.secondary)
                 SessionControlSetup { await store.refresh() }
             } else {
-                ScrollView {
+                MarkedScroll(marked: store.marked, loaded: store.loaded) {
                     VStack(spacing: 8) {
                         let ordered = SessionControlText.waitingFirst(SessionControlText.pinnedFirst(SessionControlText.ordered(store.live, by: sortOrder, labels: store.labels, demo: Demo.on), pinned: store.pinned), waitingFirstOn)
                         let found = SessionControlText.onlyPinned(SessionControlText.byOrigin(SessionControlText.onlyWaiting(SessionControlText.shown(ordered, onlyStuck: onlyStuck), onlyWaitingOn), originFilter), onlyPinnedOn, pinned: store.pinned)
@@ -1964,9 +1968,9 @@ struct SessionControlView: View {
                                 SessionControlText.matches($0, search, label: SessionControlText.label($0, labels: store.labels, demo: Demo.on),
                                                            pinned: store.pinned.contains($0.session), muted: store.muted.contains($0.session))
                             }
-                        let quiet = SessionControlText.hidingQuiet(found, hideQuiet, pinned: store.pinned)
-                        let shown = quiet.shown
-                        ForEach(shown) { row($0) }
+                        let quiet = SessionControlText.hidingQuiet(found, hideQuiet, pinned: store.pinned.union([store.marked ?? ""]))
+                        let shown = SessionControlText.withMarked(store.marked, quiet.shown, of: ordered)
+                        ForEach(shown) { row($0).background(store.marked == $0.session ? Color.accentColor.opacity(0.15) : .clear) }
                         if quiet.hidden > 0 {
                             HStack {
                                 Text(SessionControlText.quietHidden(quiet.hidden)).font(.caption).foregroundStyle(.secondary)
@@ -2064,7 +2068,7 @@ struct SessionControlView: View {
         } message: {
             Text(L("Kept on this Mac only and hidden in demo mode. Empty removes it.", "Bleibt nur auf diesem Mac und ist im Demo-Modus verborgen. Leer entfernt ihn."))
         }
-        .sheet(item: $changesFor) { s in SessionChangesView(folder: s.folder, cwd: s.cwd) }
+        .sheet(item: $changesFor) { s in SessionChangesView(folder: s.folder, cwd: s.cwd, send: sender(s)) }
         .sheet(item: $logFor) { s in
             VStack(alignment: .leading, spacing: 10) {
                 Text(L("Handed to \(Demo.mask(s.folder))", "An \(Demo.mask(s.folder)) übergeben")).font(.headline)
@@ -2430,11 +2434,7 @@ struct SessionControlView: View {
                     }
                 }
             }
-            if let h = SessionControlText.longHint(s, now: Date()) {
-                Label(h, systemImage: "clock.arrow.circlepath").font(.caption).foregroundStyle(.secondary)
-                    .help(L("A long session carries a long context; a new one is often quicker. Nothing is ended here.",
-                            "Eine lange Sitzung trägt viel Kontext; eine neue ist oft schneller. Hier wird nichts beendet."))
-            }
+            SessionContextLine(session: s)
             if drafts[s.session] != nil {
                 Label(L("An unsent draft waits in Message …", "Ein ungesendeter Entwurf liegt in Nachricht …"), systemImage: "pencil")
                     .font(.caption).foregroundStyle(.secondary)
@@ -2464,7 +2464,7 @@ struct SessionControlView: View {
                 Button(L("Handed over", "Übergeben")) { logLines = nil; logError = nil; logFor = s }
                     .help(L("What Deploy Center handed this session, newest first", "Was Deploy Center dieser Sitzung übergeben hat, neueste zuerst"))
                 if s.pending {
-                    Button(L("Withdraw …", "Zurückziehen …")) { Task { await store.unsend(s) } }
+                    Button(L("Withdraw …", "Zurückziehen …")) { Task { await store.unsend(s.session, folder: s.folder) } }
                         .help(L("Take back the messages this session has not read yet", "Die Nachrichten zurücknehmen, die diese Sitzung noch nicht gelesen hat"))
                 }
                 if !SessionControlText.abortCalls(s).isEmpty { Button(L("Abort test …", "Test abbrechen …")) { Task { await store.abort(s) } } }

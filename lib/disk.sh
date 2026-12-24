@@ -5,9 +5,10 @@
 #   deploys disk free [--yes] [--json]         what can go; without --yes nothing is deleted (--dry-run, --top <n>)
 #   deploys disk clear <category> [--yes]      one category left to you: docker, caches, pip, bun, trash
 #   deploys disk clear dedupe [--yes]          identical files in node_modules and worktrees become APFS clones: lib/diskdedupe.sh
-#   deploys disk clear hf-old|media-caches     old Hugging Face revisions, Final Cut Pro and Lightroom caches: lib/diskapps.sh
+#   deploys disk clear hf-old|media-caches|dev-caches|android-avds   old Hugging Face revisions, media and build tool caches, Android virtual devices: lib/diskapps.sh
 #   deploys disk clear installers|app-leftovers|mail-downloads|ios-leftovers|xcode-archives|ios-backups|logs|ai-models
 #                                              installers, data of removed apps, Mail, iOS, logs, AI models: lib/diskjunk.sh
+#   deploys disk clear derived-data [--yes]    DerivedData by project; --yes takes those of removed projects: lib/diskextra.sh
 #   deploys disk clear compress [--yes]        transparent APFS compression of projects idle for 30 days: lib/diskcompress.sh
 #   deploys disk clear archive-projects [--yes] | disk restore [<name>]   idle, fully pushed checkouts: lib/diskarchive.sh
 #   deploys disk clear repo-copies|app-copies [--yes]   extra clones of a repo, folders of old app copies: lib/diskcopies.sh
@@ -121,7 +122,7 @@ disk_tmp_old() {
   used="$(printf '%s\n' "$used" | DISK_P="n$t/" awk 'BEGIN { p = ENVIRON["DISK_P"] } index($0, p) == 1 { r = substr($0, length(p) + 1); sub(/\/.*/, "", r); if (r != "") print r }' | sort -u)"
   { disk_find "$t" -mindepth 1 -maxdepth 1 -mtime +3 -user "$(id -u)" ! -name 'com.apple.*' ! -type s ! -type l ! -name $'*\n*' || true; } | while IFS= read -r e; do
     disk_recent 3 "$e" && continue
-    printf '%s\n' "$used" | grep -qxF "$(basename "$e")" && continue
+    grep -qxF "$(basename "$e")" <<<"$used" && continue
     printf '%s\n' "$e"
   done
 }
@@ -305,7 +306,7 @@ disk_deps_old() {
       clean_recent "$repo" "$days" && continue
       local rp; rp="$(cd "$repo" && pwd -P)"
       ! declare -F disk_wt_used >/dev/null || ! disk_wt_used "$cwds" "$rp" || continue
-      ! printf '%s\n' "$procs" | grep -qF -e "$repo/" -e "$rp/" || continue
+      ! grep -qF -e "$repo/" -e "$rp/" <<<"$procs" || continue
       # Up to four levels down (monorepos: apps/web/node_modules), never into .git or .claude (worktrees).
       { disk_find "$repo" -maxdepth 4 \( -name .git -o -name .claude \) -prune -o -type d \( -name node_modules -o -name .next -o -name .turbo -o -name __pycache__ \) -prune ! -path $'*\n*' -print || true; } |
         while IFS= read -r d; do
@@ -644,11 +645,11 @@ disk_map_bg() { disk_detach "$DISK_DIR/map.log" disk map --refresh; }
 #   docker   every unused image and the whole build cache (containers and volumes stay)
 #   caches   ~/Library/Caches, except folders of apps that run and Apple's own
 #   pip|bun  their download caches          trash   the Trash (for good)
-DISK_CLEAR_IDS="docker caches pip bun trash worktrees-merged worktrees-idle git-repack sim-runtimes docker-volumes tm-snapshots installers app-leftovers mail-downloads ios-leftovers xcode-archives ios-backups logs ai-models repo-copies app-copies"
+DISK_CLEAR_IDS="docker caches pip bun trash worktrees-merged worktrees-idle git-repack sim-runtimes docker-volumes tm-snapshots installers app-leftovers mail-downloads ios-leftovers xcode-archives ios-backups logs ai-models repo-copies app-copies dev-caches android-avds derived-data"
 disk_clear_what() {
   case "$1" in
     docker) echo "every unused Docker image and the whole build cache; containers and volumes stay" ;;
-    caches) echo "app caches in ~/Library/Caches, except those of running apps and Apple's; apps rebuild them" ;;
+    caches) echo "app caches in ~/Library/Caches, except those of running apps, Apple's, JetBrains and Google; apps rebuild them" ;;
     pip) echo "pip cache purge" ;; bun) echo "bun pm cache rm" ;;
     trash) echo "everything in the Trash, for good" ;;
     worktrees-idle) echo "worktree folders next to your projects unused for the set days and not held by an open session; changes and .env are backed up first, branches stay" ;;
@@ -656,20 +657,46 @@ disk_clear_what() {
     worktrees-merged) echo "worktree folders next to your projects whose PR is merged on GitHub, without changes and not in use; branches stay" ;;
   esac
 }
-disk_caches_list() {
-  local running names e n
+# Names of the ~/Library/Caches folders you unticked ("cacheKeep" in disk.json): `disk clear caches` leaves them.
+disk_caches_list() {  # disk_caches_list [all]: with "all" also the folders you keep
+  local running names e n keep=""
+  # A disk.json that cannot be read hides what you keep: then nothing goes.
+  if [ -f "$CONFIG_DIR/disk.json" ] && ! jq -e . "$CONFIG_DIR/disk.json" >/dev/null 2>&1; then
+    echo "disk.json cannot be read: the app caches are left alone." >&2; return 0
+  fi
+  [ "${1:-}" = all ] || keep="$(disk_cfg '.cacheKeep[]?')"
   running="$(lsappinfo list 2>/dev/null | sed -n 's/.*bundleID="\([^"]*\)".*/\1/p' | sort -u)"
   # Some caches are named after the app, not its bundle id: the names of the running programs count too.
   names="$(ps -axco comm= 2>/dev/null | sort -u)"
   for e in "$HOME/Library/Caches"/* "$HOME/Library/Caches"/.[!.]*; do
     [ -e "$e" ] && [ ! -L "$e" ] && disk_one_line "$e" || continue
     n="${e##*/}"
-    case "$n" in com.apple.*|CloudKit|FamilyCircle|GeoServices|*Spotlight*) continue ;; esac
-    printf '%s\n' "$running" | grep -qxF "$n" && continue
-    [ -z "$names" ] || ! printf '%s\n' "$names" | grep -qixF -- "$n" || continue
+    # JetBrains and Google are folders of several IDEs and apps, so no name matches a running one; JetBrains IDEs and
+    # Android Studio keep their LocalHistory in them, which nothing rebuilds.
+    case "$n" in com.apple.*|CloudKit|FamilyCircle|GeoServices|*Spotlight*|JetBrains|Google) continue ;; esac
+    grep -qxF "$n" <<<"$running" && continue
+    [ -z "$names" ] || ! grep -qixF -- "$n" <<<"$names" || continue
+    [ -z "$keep" ] || ! grep -qxF -- "$n" <<<"$keep" || continue
     printf '%s\n' "$e"
   done
   return 0
+}
+# The plan of `disk clear caches`: every folder with its size (null: not measured in time), the kept ones marked;
+# the total is what would go.
+disk_caches_plan() {
+  local p paths=() sizes="" keep items='[]' kb
+  while IFS= read -r p; do [ -z "$p" ] || paths+=("$p"); done <<<"$(disk_caches_list all)"
+  if [ "${#paths[@]}" -gt 0 ]; then
+    sizes="$(disk_limit "$(disk_secs "${DEPLOYS_DISK_DU_SECS:-}" 60)" nice -n 19 du -sk -- "${paths[@]}" 2>/dev/null)" || true
+    keep="$(disk_cfg '.cacheKeep[]?' | jq -Rnc '[inputs]')"
+    items="$(printf '%s\n' "${paths[@]}" | jq -Rnc --arg s "$sizes" --argjson keep "$keep" '
+      ($s | split("\n") | map(split("\t") | select(length == 2) | {key: .[1], value: (.[0] | tonumber)}) | from_entries) as $kb
+      | [inputs | (split("/") | last) as $n | {name: $n, kb: $kb[.], keep: ($keep | index([$n]) != null)}]
+      | sort_by(-(.kb // 0))')"
+  fi
+  kb="$(jq '[.[] | select(.keep | not) | .kb // 0] | add // 0' <<<"$items")"
+  if [ "${json:-0}" = 1 ]; then jq -nc --argjson k "$kb" --argjson it "$items" --arg w "$(disk_clear_what caches)" '{deleted:false, id:"caches", kb:$k, count:null, what:$w, items:$it}'
+  else echo "Would delete about $(disk_gb "$kb") GB: $(disk_clear_what caches). Nothing was deleted; add --yes."; fi
 }
 disk_clear_run() {
   case "$1" in
@@ -710,11 +737,12 @@ disk_clear_run() {
 disk_clear_main() {
   local id="" yes=0 a rep kb before after freed
   # lib/diskjunk.sh: installers, app leftovers, Mail, iOS, logs (through disk_clear_more), backups and AI models.
-  case " $* " in *" ios-backups "*) disk_ios_backups_main "$@"; return ;; *" ai-models "*) disk_ai_models_main "$@"; return ;; esac
+  case " $* " in *" ios-backups "*) disk_ios_backups_main "$@"; return ;; *" android-avds "*) disk_avds_main "$@"; return ;; *" derived-data "*) disk_dd_main "$@"; return ;; *" ai-models "*) disk_ai_models_main "$@"; return ;; esac
   for a in "$@"; do case "$a" in -*) ;; *) if declare -F disk_junk_is >/dev/null && disk_junk_is "$a"; then disk_clear_more "$@"; return; fi ;; esac; done
   for a in "$@"; do case "$a" in --yes) yes=1 ;; --json) ;; -*) die "Usage: deploys disk clear <$(echo "$DISK_CLEAR_IDS" | tr ' ' '|')> [--yes] [--json]" ;; *) id="$a" ;; esac; done
   case " $DISK_CLEAR_IDS " in *" $id "*) [ -n "$id" ] ;; *) false ;; esac || die "Usage: deploys disk clear <$(echo "$DISK_CLEAR_IDS" | tr ' ' '|')> [--yes] [--json]"
   local n=""
+  if [ "$id" = caches ] && [ "$yes" != 1 ]; then disk_caches_plan; return; fi
   case "$id" in
     docker|caches|pip|bun|trash)   # only the chosen one is measured, unless a fresh report has it
       if [ -f "$DISK_DIR/report.json" ] && [ $(( $(disk_now) - $(disk_json_time "$DISK_DIR/report.json") )) -lt 21600 ] 2>/dev/null; then rep="$(cat "$DISK_DIR/report.json")"
@@ -757,7 +785,7 @@ disk_clear_main() {
 
 # `disk clear <id>`: each id to the file that knows it.
 disk_clear_any() {
-  case " $* " in *" sim-runtimes "*|*" docker-volumes "*|*" tm-snapshots "*|*" hf-old "*|*" media-caches "*) disk_clear_more "$@" ;; *" dedupe "*) disk_dedupe_main "$@" ;; *" git-share "*) disk_gitshare_main "$@" ;; *" compress "*) disk_compress_main "$@" ;; *" archive-projects "*) disk_archive_main "$@" ;; *" repo-copies "*|*" app-copies "*) disk_copies_main "$@" ;; *) disk_clear_main "$@" ;; esac
+  case " $* " in *" sim-runtimes "*|*" docker-volumes "*|*" tm-snapshots "*|*" hf-old "*|*" media-caches "*|*" dev-caches "*) disk_clear_more "$@" ;; *" dedupe "*) disk_dedupe_main "$@" ;; *" git-share "*) disk_gitshare_main "$@" ;; *" compress "*) disk_compress_main "$@" ;; *" archive-projects "*) disk_archive_main "$@" ;; *" repo-copies "*|*" app-copies "*) disk_copies_main "$@" ;; *) disk_clear_main "$@" ;; esac
 }
 
 disk_main() {
@@ -795,6 +823,15 @@ disk_main() {
       [[ "$2" =~ ^[0-9]+$ ]] && [ "$2" -ge 1 ] && [ "$2" -le 365 ] || die "Usage: deploys disk transcript-days <1-365>"
       disk_cfg_set --argjson d "$2" '.transcriptDays = $d' || return 1
       echo "Claude Code transcripts older than $2 days now go with disk free."; return 0 ;;
+    cache-keep)
+      local op="${2:-}" n names
+      if [ -z "$op" ]; then disk_cfg '.cacheKeep[]?'; return 0; fi
+      { [ "$op" = add ] || [ "$op" = remove ]; } && [ $# -ge 3 ] || die "Usage: deploys disk cache-keep [add|remove <folder name>...]"
+      shift 2
+      for n in "$@"; do case "$n" in ''|.|..|*/*|*$'\n'*) die "Not a folder name in ~/Library/Caches: $n" ;; esac; done
+      names="$(printf '%s\n' "$@" | jq -Rnc '[inputs]')"
+      disk_cfg_set --arg op "$op" --argjson n "$names" '.cacheKeep = (if $op == "add" then ((.cacheKeep // []) + $n | unique) else (.cacheKeep // []) - $n end)' || return 1
+      echo "disk clear caches keeps: $(disk_cfg '.cacheKeep | join(", ")')"; return 0 ;;
     schedule) shift; disk_schedule "$@"; return ;;
     tick) disk_tick; return ;;
     history) shift; declare -F disk_history_main >/dev/null || die "lib/diskhistory.sh is missing next to deploys."; disk_history_main "$@"; return ;;

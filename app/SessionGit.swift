@@ -8,6 +8,7 @@ struct SessionFacts: Equatable {
     var branch: String?
     var worktree: String?
     var startBranch: String?
+    var context: SessionContext?
 }
 
 struct SessionChange: Identifiable, Equatable {
@@ -150,10 +151,14 @@ enum SessionGit {
     }
 }
 
-/// A session's changed files and the diff of the chosen one. Only shown.
+/// A session's changed files and the diff of the chosen one; a live session can be sent comments on lines.
 struct SessionChangesView: View {
     let folder: String
     let cwd: String
+    /// Sends a message to the session; nil: it has ended.
+    var send: (@MainActor (String) async -> Bool)?
+    @State private var comments: [DiffComment] = []
+    @State private var target: DiffComment?
     @Environment(\.dismiss) private var dismiss
     @State private var loaded = false
     @State private var changes: SessionChanges?
@@ -198,6 +203,9 @@ struct SessionChangesView: View {
             } else {
                 ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
             }
+            if let send, changes != nil {
+                DiffCommentBar(comments: $comments, target: $target, send: send) { dismiss() }
+            }
             Spacer(minLength: 0)
             HStack {
                 Spacer()
@@ -231,14 +239,25 @@ struct SessionChangesView: View {
             }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array((diff?.lines ?? []).enumerated()), id: \.offset) { _, l in
+                    let places = DiffComment.places(diff?.lines ?? [])
+                    ForEach(Array((diff?.lines ?? []).enumerated()), id: \.offset) { i, l in
                         Text(l.isEmpty ? " " : l).font(.system(.caption, design: .monospaced)).foregroundStyle(color(l))
-                            .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                            .onTapGesture { comment(places[i], l) }
+                            .contextMenu {
+                                Button(L("Copy the line", "Zeile kopieren")) { Pasteboard.copy(l) }
+                                if send != nil, places[i] != nil { Button(L("Comment …", "Kommentieren …")) { comment(places[i], l) } }
+                            }
                     }
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func comment(_ place: DiffPlace?, _ line: String) {
+        guard send != nil, let place, let path = selected else { return }
+        target = DiffComment(path: path, place: place, quote: String(line.dropFirst()), text: "")
     }
 
     private func color(_ l: String) -> Color {

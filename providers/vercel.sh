@@ -8,7 +8,7 @@
 # name: the API takes either, and every command people type uses the name.
 
 vercel_meta() {
-  printf '%s\n' '{"id":"vercel","label":"Vercel","noun":"project","defaultOn":true,"keyEnv":["VERCEL_TOKEN"],"keychain":null,"auth":"token (VERCEL_TOKEN or keychain), else vercel CLI login","onDryRun":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":true}}'
+  printf '%s\n' '{"id":"vercel","label":"Vercel","noun":"project","defaultOn":true,"keyEnv":["VERCEL_TOKEN"],"keychain":null,"auth":"token (VERCEL_TOKEN or keychain), else vercel CLI login","onDryRun":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":true},"runtimeLogs":true}'
 }
 
 # Set up here: the CLI is installed, or projects are remembered. Under launchd's PATH the vercel
@@ -361,7 +361,8 @@ vercel_on_dry() {  # <project>|--all [--json]
 # Raw Vercel states to the shared phase (docs/PROVIDERS.md). Unknown or none: null.
 VERCEL_PHASE='def vphase: (. // "" | ascii_upcase) as $s
   | if $s == "QUEUED" or $s == "INITIALIZING" then "queued" elif $s == "BUILDING" then "building"
-    elif $s == "READY" then "ready" elif $s == "ERROR" then "failed" elif $s == "CANCELED" then "canceled" else null end;'
+    elif $s == "READY" then "ready" elif $s == "ERROR" or $s == "BLOCKED" then "failed" elif $s == "CANCELED" then "canceled" else null end;
+  def vraw: (.readyState // .status) as $s | if $s == "READY" and .readySubstate == "STAGED" and .target == "production" then "STAGED" else $s end;'
 # The commit of a deployment's .meta, whichever git host it came from.
 VERCEL_META='def vsha: (.githubCommitSha // .gitlabCommitSha // .bitbucketCommitSha // null);
   def vmsg: (.githubCommitMessage // .gitlabCommitMessage // .bitbucketCommitMessage // null);'
@@ -533,14 +534,14 @@ vercel_json() {
     | ([.latestState, .lastState] | map(vphase)) as $ph
     | . + {phase:(if ($ph | index("building")) then "building" elif ($ph | index("queued")) then "queued"
                   else ((.latestState // .lastState) | vphase) end)}] | sort_by((.name // "") | ascii_downcase)')" || return 1
-  # Only after a rollback or with the domains' auto-assignment off; so usually no call at all.
-  local n d
-  while IFS= read -r n; do
+  # Only after a rollback, with auto-assignment off or behind Deployment Checks; so usually no call at all.
+  local n was d
+  while IFS=$'\t' read -r n was; do
     [ -n "$n" ] || continue
     # Unreadable: the "?" stays (not live yet, id unknown), never a build that looks live.
-    d="$(vercel_staged_of "$n" 2>/dev/null)" || { echo "Vercel: could not tell which build of $n is staged" >&2; continue; }
-    rows="$(jq --arg n "$n" --arg d "$d" 'map(if .name != $n then . elif $d == "" then del(.staged) else .staged = $d end)' <<<"$rows")"
-  done < <(jq -r '.[] | select(.staged == "?") | .name' <<<"$rows")
+    d="$(vercel_staged_of "$n" 2>/dev/null)" || { echo "Vercel: could not tell which build of $n is staged, or about its checks" >&2; continue; }
+    rows="$(jq --arg n "$n" --arg w "$was" --arg d "${d%%$'\t'*}" --arg c "${d#*$'\t'}" "$VERCEL_CHECKS"'vstaged($n; $w; $d; $c)' <<<"$rows")"
+  done < <(jq -r '.[] | select(.staged) | "\(.name)\t\(.staged)"' <<<"$rows")
   printf '%s\n' "$rows"
 }
 
@@ -574,20 +575,24 @@ vercel_env_ages() {
     || return 1
 }
 
-# deployId<TAB>phase<TAB>raw state of one deployment.
+# deployId<TAB>phase<TAB>raw state of one deployment. A blocked one also says why, on stderr.
 vercel_status() {
   case "${2:-}" in ''|*[!A-Za-z0-9_-]*) die "Vercel: \"${2:-}\" is not a deployment id" ;; esac
-  vercel_call "/v13/deployments/${2:?deployment id}" \
-    | jq -r "$VERCEL_PHASE"'if (.id // .uid) == null then error("Vercel: no deployment in the answer") else
-        "\(.id // .uid)\t\((.readyState // .status) | vphase // "")\t\(.readyState // .status // "?")" end'
+  local d; d="$(vercel_call "/v13/deployments/${2:?deployment id}")" || return
+  printf '%s' "$d" | jq -r "$VERCEL_PHASE$VERCEL_CHECKS"'if (.id // .uid) == null then error("Vercel: no deployment in the answer") else
+        vraw as $r | vheld as $h | "\(.id // .uid)\t\(vline((.readyState // .status) | vphase // "") | if $r == "STAGED" and $h == "" then sub("\tREADY"; "\tSTAGED") else . end)" end' || return
+  vercel_blocked_note <<< "$d"
 }
 
 # The newest deployment of a project: production, or any target with --preview. "none" if there is none.
 vercel_latest() {
   local tgt="&target=production"; [ "${2:-}" = --preview ] && tgt=""
-  vercel_call "/v6/deployments?app=$(vuri "$1")&limit=1$tgt" \
+  local line; line="$(vercel_call "/v6/deployments?app=$(vuri "$1")&limit=1$tgt" \
     | jq -r "$VERCEL_PHASE"'if (.deployments | type) != "array" then error("Vercel: no deployment list in the answer") else . end
-        | .deployments[0] // null | if . == null then "none\t\tnone" else "\(.uid)\t\(.state | vphase // "")\t\(.state // "?")" end'
+        | .deployments[0] // null | if . == null then "none\t\tnone" else "\(.uid)\t\(.state | vphase // "")\t\(.state // "?")" end')" || return
+  # The list does not say why one is blocked, nor whether production serves a ready one (STAGED); the deployment does.
+  local st="${line##*$'\t'}"
+  if [ "$st" = BLOCKED ] || { [ "$st" = READY ] && [ -n "$tgt" ]; }; then vercel_status "$1" "${line%%$'\t'*}"; else printf '%s\n' "$line"; fi
 }
 
 # vercel_cli_previews <project>: the newest preview deployment per pull request (per branch when
@@ -608,13 +613,13 @@ vercel_cancel() {
   case "${2:-}" in ''|*[!A-Za-z0-9_-]*) die "Vercel: \"${2:-}\" is not a deployment id" ;; esac
   if ! out="$(vercel_call "/v12/deployments/${2}/cancel" --method PATCH)"; then
     st="$( (vercel_status "" "$2") 2>/dev/null | cut -f3)"
-    case "$st" in READY|ERROR|CANCELED) die "Vercel: ${2} is already $st, there is nothing to cancel" ;; esac
+    case "$st" in READY*|STAGED*|ERROR|CANCELED|BLOCKED) die "Vercel: ${2} is already $st, there is nothing to cancel" ;; esac
     die "Vercel: could not cancel ${2}"
   fi
   # The answer is the deployment: one that had already finished was not canceled, whatever the PATCH said.
   st="$(echo "$out" | jq -r '.readyState // .status // empty' 2>/dev/null)"
   case "$st" in
-    READY|ERROR) die "Vercel: ${2} is already $st, there is nothing to cancel" ;;
+    READY|ERROR|BLOCKED) die "Vercel: ${2} is already $st, there is nothing to cancel" ;;
   esac
   jq -nc --arg i "$2" --arg s "${st:-CANCELED}" "$VERCEL_PHASE"'{id:$i, state:$s, phase:($s | vphase)}'
 }
@@ -676,20 +681,6 @@ vercel_rollback() {
   done
   if [ "$now" = "$prev" ]; then jq -nc --arg i "$prev" '{id:$i, state:"READY", phase:"ready"}'
   else jq -nc --arg i "$prev" '{id:$i, state:"ROLLING_BACK", phase:"building"}'; fi
-}
-
-# vercel_logs <project> <lines> [deployId]: the end of a build log (newest production by default).
-vercel_logs() {
-  local p="$1" n="${2:-80}" d="${3:-}"
-  # jq's .[-0:] is the whole array: 0 lines must not print the whole log.
-  case "$n" in ''|*[!0-9]*|0) die "lines must be a number, 1 or more";; esac
-  [ -n "$d" ] || d="$(vercel_call "/v6/deployments?app=$(vuri "$p")&limit=1&target=production" \
-    | jq -r 'if (.deployments | type) == "array" then .deployments[0].uid // empty else error("no list") end')" \
-    || die "Vercel: could not read the deployments of $p"
-  [ -n "$d" ] || die "No deployment of $p"
-  case "$d" in *[!A-Za-z0-9_-]*) die "Vercel: \"$d\" is not a deployment id" ;; esac
-  vercel_call "/v3/deployments/$d/events?builds=1&direction=backward&limit=2000" \
-    | jq -r --argjson n "$n" 'sort_by(.created) | map(.payload.text // .text // "" | select(test("\\S"))) | .[-$n:][]'
 }
 
 # The team's slug, or a personal account's user name: the path of the dashboard pages. Kept with the
@@ -811,7 +802,7 @@ vercel_cli_deploy() {
 vercel_cli_status() {
   case "${1:-}" in ''|*[!A-Za-z0-9_-]*) die "Usage: deploys vercel status <deployment id>" ;; esac
   vercel_call "/v13/deployments/${1:?deployment id}" \
-    | jq '{id, url:("https://" + .url), state:(.readyState // .status), error:(.errorMessage // null)}'
+    | jq "$VERCEL_PHASE$VERCEL_CHECKS"'{id, url:("https://" + .url), state:vraw, error:((if (.readyState // .status) == "BLOCKED" then .readyStateReason else null end) // .errorMessage // null), checks:(vheld | if . == "" then null else . end)}'
 }
 
 vercel_cli_cancel() { vercel_cancel "" "${2:-${1:?deployment id}}"; }   # "cancel <project> <id>" passes both

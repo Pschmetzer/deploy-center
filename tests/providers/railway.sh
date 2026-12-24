@@ -24,7 +24,7 @@ cfg="$(cat)"; prev=""; body=""
 for a in "$@"; do [ "$prev" = --data-binary ] && body="$(cat "${a#@}")"; prev="$a"; done
 echo "body $body" >> "$CALLS"; echo "args $*" >> "$CALLS"
 # SWAP: a fixture that takes over once the redeploy mutation has gone out (the new deployment appears).
-case "$body" in *serviceInstanceRedeploy*|*deploymentRollback*) [ ! -f "${SWAP:-/nonexistent}" ] || cp "$SWAP" "$FIXTURES/railway/POST_graphql_v2.json" ;; esac
+case "$body" in *serviceInstanceRedeploy*|*serviceInstanceDeployV2*|*deploymentRollback*) [ ! -f "${SWAP:-/nonexistent}" ] || cp "$SWAP" "$FIXTURES/railway/POST_graphql_v2.json" ;; esac
 # PAGE2: the answer (body, newline, status) for a request that asks for the page after cursor c2.
 case "$body" in *'"a":"c2"'*) [ ! -f "${PAGE2:-/nonexistent}" ] || { cat "$PAGE2"; exit 0; } ;; esac
 # SVC2: the answer for the query that reads a project's services after the first page.
@@ -48,7 +48,7 @@ export RAILWAY_API_TOKEN="rw_secret_token_123"
 
 W=a0000000-0000-4000-8000-000000000002; E=7e3b1d20-2222-4c4d-8e1f-1a2b3c4d5e6f; ID="$W:$E"
 
-expect "meta: one line, the token variable, no push switch" "$(railway_meta | jq -c '[.id, .keyEnv[0], .defaultOn, .caps.off, .caps.sha, .caps.rollback]')" '["railway","RAILWAY_API_TOKEN",false,false,false,true]'
+expect "meta: one line, the token variable, no push switch" "$(railway_meta | jq -c '[.id, .keyEnv[0], .defaultOn, .caps.off, .caps.sha, .caps.rollback]')" '["railway","RAILWAY_API_TOKEN",false,false,true,true]'
 j="$(railway_json)"
 expect "json: phases" "$(echo "$j" | jq -cS 'map({(.name): .phase}) | add')" '{"api":null,"cron":"failed","demo/web":"ready","other/web":"ready","worker":"building"}'
 expect "json: the production environment is used, not the first one" "$(echo "$j" | jq -r '.[] | select(.name == "worker") | .id')" "$ID"
@@ -94,12 +94,14 @@ expect "status: a deployment that is not among the newest is an error" "$( (rail
 expect "latest: the newest" "$(railway_latest "$ID" | cut -f1)" "dep-live-3"
 expect "ids that are not <service>:<env> never reach the API" "$(: > "$CALLS"; (railway_latest 'x y' ) >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
 
+# gh: the branch's newest commit is $HEAD_SHA; without it gh fails, as when it is not signed in.
+printf '#!/bin/bash\n[ -n "${HEAD_SHA:-}" ] && echo "$HEAD_SHA" || exit 1\n' > "$tmp/bin/gh"; chmod +x "$tmp/bin/gh"
 # deploy: one redeploy mutation; the fixture answers with the same newest deployment, so no new one is seen.
 : > "$CALLS"
 d="$(railway_deploy_json "$ID" 2>/dev/null)"
 expect "deploy: one redeploy mutation" "$(grep '^body ' "$CALLS" | grep -c serviceInstanceRedeploy)" "1"
 expect "deploy: not yet listed is queued with no id" "$(echo "$d" | jq -c '[.id, .phase]')" '[null,"queued"]'
-for o in --sha --preview --no-cache; do
+for o in --preview --no-cache; do
   : > "$CALLS"; msg="$( (railway_deploy_json "$ID" $o x) 2>&1 )"
   has "deploy $o is refused" "$msg" "Railway cannot"
   expect "deploy $o sends nothing" "$(grep -c '^curl' "$CALLS")" "0"
@@ -108,6 +110,21 @@ done
 printf '%s\n200\n' "$(head -n 1 tests/fixtures/railway/POST_graphql_v2.json | jq -c '.data.deployments.edges |= ([{"node":{"id":"dep-new-4","status":"INITIALIZING","createdAt":"2026-03-02T11:00:00Z","staticUrl":null,"meta":{}}}] + .)')" > "$tmp/swap.json"
 SWAP="$tmp/swap.json" railway_deploy_json "$ID" > "$tmp/dj" 2>/dev/null
 expect "deploy: the new deployment is named" "$(jq -c '[.id, .phase, .state]' "$tmp/dj")" '["dep-new-4","queued","INITIALIZING"]'
+rm -rf "$tmp/fx"; cp -R tests/fixtures "$tmp/fx"
+# A commit: the given one, else the branch's newest, is what Railway is asked to build, not a redeploy.
+new_sha=cccccccccccccccccccccccccccccccccccccccc
+: > "$CALLS"; msg="$( (railway_deploy_json "$ID" --sha abc1234) 2>&1 )"
+has "deploy --sha: a short id is refused" "$msg" "full 40-character"
+expect "deploy --sha short sends nothing" "$(grep -c '^curl' "$CALLS")" "0"
+printf '%s\n200\n' "$(head -n 1 tests/fixtures/railway/POST_graphql_v2.json | jq -c '.data.serviceInstanceDeployV2 = "dep-v2"')" > "$tmp/fx/railway/POST_graphql_v2.json"
+: > "$CALLS"; d="$(railway_deploy_json "$ID" --sha "$new_sha" 2>/dev/null)"
+expect "deploy --sha: one DeployV2 with that commit, no redeploy" "$(grep -c "serviceInstanceDeployV2.*$new_sha" "$CALLS"):$(grep -c serviceInstanceRedeploy "$CALLS")" "1:0"
+expect "deploy --sha: not yet listed keeps Railway's deployment id" "$(echo "$d" | jq -c '[.id, .phase]')" '["dep-v2","queued"]'
+# Once it is live the row carries that commit: it equals the branch head, so it is not waiting any more.
+printf '%s\n200\n' "$(head -n 1 "$tmp/fx/railway/POST_graphql_v2.json" | jq -c --arg s "$new_sha" '.data.deployments.edges |= ([.[0] | .node.id = "dep-v2" | .node.status = "SUCCESS" | .node.meta.commitHash = $s] + .)')" > "$tmp/swap-v2.json"
+: > "$CALLS"; HEAD_SHA="$new_sha" SWAP="$tmp/swap-v2.json" railway_deploy_json "$ID" >/dev/null 2>&1
+expect "deploy: without --sha the branch head is built" "$(grep -c "serviceInstanceDeployV2.*$new_sha" "$CALLS"):$(grep -c serviceInstanceRedeploy "$CALLS")" "1:0"
+expect "deploy: afterwards the row's live commit is the head" "$(railway_json | jq -r --arg id "$ID" '.[] | select(.id == $id) | .lastSha' 2>/dev/null)" "$new_sha"
 rm -rf "$tmp/fx"; cp -R tests/fixtures "$tmp/fx"
 
 # cancel and rollback

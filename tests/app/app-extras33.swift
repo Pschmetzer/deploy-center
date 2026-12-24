@@ -86,7 +86,8 @@ import Foundation
     let a = JournalEntry(platform: "Vercel", name: "shop", result: "live", seconds: nil, detail: "")
     let b = JournalEntry(platform: "Vercel", name: "shop", result: "live", seconds: nil, detail: "")
     let c = JournalEntry(platform: "Render", name: "api", result: "failed", seconds: nil, detail: "")
-    let d = DayClose.day([a, b, c])
+    let cleanup = JournalEntry(platform: "cli", name: "disk", result: "live", seconds: nil, detail: "")
+    let d = DayClose.day([a, b, c, cleanup])
     expect("48 day close: each project once", d, DayClose.Day(live: ["shop"], failed: ["api"]))
     expect("48 day close: empty day says none", DayClose.text(DayClose.Day(live: [], failed: [])).contains("none") || DayClose.text(DayClose.Day(live: [], failed: [])).contains("keine"), true)
 }

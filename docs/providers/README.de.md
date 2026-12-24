@@ -15,7 +15,7 @@ Vercel und Render sind standardmäßig an; die anderen sind opt-in (`deploys pro
 | [DigitalOcean App Platform](digitalocean.de.md) | ja | nein | ja | ja | ja | nein |
 | [Coolify](coolify.de.md) | ja | ja | ja | ja | ja | nein |
 | [Fly.io](fly.de.md) | nein | nein | nein | nein | nein | nein |
-| [Railway](railway.de.md) | nein | nein | ja | ja | ja | nein |
+| [Railway](railway.de.md) | nein | ja | ja | ja | ja | nein |
 | [Heroku](heroku.de.md) | nein | nein | nein | ja | ja | nein |
 | [Firebase Hosting](firebase.de.md) | nein | nein | nein | ja | nein | nein |
 | [GitHub Pages](ghpages.de.md) | nein | nein | ja | ja | ja | nein |

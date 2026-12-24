@@ -90,6 +90,10 @@ perf_session_pids() {
 # runner with a worker pool (vitest, jest, playwright, next build: the --maxWorkers / --workers / -w flag, else the
 # node processes seen below it, else the runner's default: cores - 1, playwright cores / 2), at least 2 for a tsc with
 # a heap of 4 GB or more (--max-old-space-size) and for a tree over 4 GB RSS. The cap compares against the sum.
+# A process is named after its program's path (a second ps with comm, which keeps spaces: "Google Chrome"; a comm that
+# is no path is a title with arguments, "npm exec … --key …": only the first word of args then), with
+# " (Simulator)" for one in CoreSimulator and " (Build)" for one in .build or DerivedData; a script under node, npm …
+# in runs keeps the script's name.
 # A session is a Claude Code process (by its path: the Claude app's claude-code, the native install's versions folder,
 # npm's @anthropic-ai/claude-code, a `claude` on the PATH) or the pid of a session file; its own claude children (a
 # launcher that starts the real binary) are not counted again. Session files of pids that ps does not show (a sandboxed
@@ -97,7 +101,8 @@ perf_session_pids() {
 perf_procs() {
   local cpu="${1:-}"
   case "$cpu" in ''|*[!0-9]*|0) cpu="$(perf_src ncpu sysctl -n hw.ncpu)"; case "$cpu" in ''|*[!0-9]*|0) cpu=8 ;; esac ;; esac
-  { perf_session_pids | sed 's/^/@S /'; perf_src ps ps -axo pid=,ppid=,rss=,args=; } | awk -v cpu="$cpu" "$PERF_AWK_FN"'
+  { perf_session_pids | sed 's/^/@S /'; perf_src ps-comm ps -axwwo pid=,comm= | sed 's/^/@C /'
+    perf_src ps ps -axo pid=,ppid=,rss=,args=; } | awk -v cpu="$cpu" "$PERF_AWK_FN"'
     function grp(a) {
       if (a ~ /Claude\.app\/Contents\/Helpers\/disclaimer/) return "claudeapp"
       if (a ~ /claude-code\/[^ ]*\/claude( |$)|\/claude\/versions\/[0-9][^ \/]*( |$)|@anthropic-ai\/claude-code\/cli\.js|\/bin\/claude( |$)|^claude( |$)|^claude-[0-9][^ ]*( |$)/) return "claude"
@@ -109,7 +114,11 @@ perf_procs() {
       if (a ~ /next dev|next-server|vite( |$)|webpack-dev|nodemon|esbuild/) return "dev"
       if (a ~ /Xcode\.app|swiftc|swift-frontend|sourcekit|clang|\/ld( |$)/) return "xcode"
       return "other" }
+    function pname(p,   c, s) { c = CM[p]; if (substr(c, 1, 1) != "/") { c = A[p]; sub(/ .*/, "", c) }
+      s = (c ~ /\/CoreSimulator\//) ? " (Simulator)" : (c ~ /\/(\.build|DerivedData)\//) ? " (Build)" : ""
+      sub(/.*\//, "", c); gsub(/[\\"]/, "", c); return c s }
     $1 == "@S" { sf[$2] = $3 + 0; next }
+    $1 == "@C" { c = $0; sub(/^@C +[0-9]+ +/, "", c); CM[$2] = c; next }
     { pid = $1; pp = $2; rss = $3; a = $0; sub(/^ *[0-9]+ +[0-9]+ +[0-9]+ +/, "", a)
       g = grp(a); if ((pid in sf) && g != "claudeapp" && tolower(a) ~ /claude/) g = "claude"
       n[g]++; mb[g] += rss / 1024; par[pid] = pp; G[pid] = g; A[pid] = a; R[pid] = rss }
@@ -137,14 +146,14 @@ perf_procs() {
         if (RM[r] >= 4194304 && wt < 2) wt = 2
         WT[r] = int(wt * 100 + 0.5) / 100; tw += WT[r]; WK[r] = int(wk + 0.5) }
       printf "{\"sessions\":%d,\"checks\":%d,\"weight\":%s,\"runs\":[", ses, roots, int(tw * 100 + 0.5) / 100
-      s = ""; for (r in RM) { nm = base(substr(A[r], 1, index(A[r] " ", " ") - 1)); if (nm ~ /^(node|bun|deno|npm|npx|pnpm|yarn|rtk)$/ && script(A[r]) != "") nm = script(A[r]); gsub(/[\\"]/, "", nm)
+      s = ""; for (r in RM) { nm = base(substr(A[r], 1, index(A[r] " ", " ") - 1)); if (nm ~ /^(node|bun|deno|npm|npx|pnpm|yarn|rtk)$/ && script(A[r]) != "") nm = script(A[r]); else nm = pname(r); gsub(/[\\"]/, "", nm)
         printf "%s{\"pid\":%d,\"name\":\"%s\",\"weight\":%s,\"workers\":%d,\"mb\":%d}", s, r, nm, WT[r], WK[r], RM[r] / 1024; s = "," }
       printf "],\"groups\":["
       s = ""; for (g in n) { printf "%s{\"key\":\"%s\",\"label\":\"%s\",\"count\":%d,\"mb\":%d}", s, g, lab[g], n[g], mb[g]; s = "," }
       printf "],\"top\":["
       s = ""; for (k = 0; k < 5; k++) { best = ""; for (p in R) if (!(p in used) && (best == "" || R[p] > R[best])) best = p
-        if (best == "") break; used[best] = 1; nm = A[best]; sub(/ .*/, "", nm); sub(/.*\//, "", nm); gsub(/[\\"]/, "", nm)
-        printf "%s{\"pid\":%d,\"mb\":%d,\"group\":\"%s\",\"name\":\"%s\"}", s, best, R[best] / 1024, G[best], nm; s = "," }
+        if (best == "") break; used[best] = 1
+        printf "%s{\"pid\":%d,\"mb\":%d,\"group\":\"%s\",\"name\":\"%s\"}", s, best, R[best] / 1024, G[best], pname(best); s = "," }
       print "]}" }' | jq -c '.groups |= sort_by(-.mb) | .runs |= sort_by(-.weight)'
 }
 

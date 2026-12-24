@@ -337,6 +337,8 @@ enum Tool {
             env["PATH"] = searchPath
             // The app journals what it starts itself; the script then writes no second line.
             env["DEPLOYS_CALLER"] = "app"
+            // The app shows its own notification: `notify` then only reaches your other channels.
+            if args.first == "notify" { env["DEPLOYS_NOTIFY"] = "0" }
             p.environment = env
             let out = Pipe(), err = Pipe()
             p.standardOutput = out

@@ -37,6 +37,61 @@ disk_xcode_old_kb() {
   r="$(disk_du "${DEPLOYS_DISK_TIMEOUT:-120}" "${paths[@]}")"; echo "${r% *}"
 }
 
+# DerivedData by project: info.plist names the workspace a folder was made from. Without --yes they are listed; --yes
+# takes those whose project is gone, --yes --only <folder> one of them. Never while Xcode or a build runs.
+disk_dd_dir() { printf '%s' "$HOME/Library/Developer/Xcode/DerivedData"; }
+disk_dd_list() {  # "<folder>\t<kb>\t<project>\t<gone 0|1>\t<project path>"
+  local d p n gone vol
+  for d in "$(disk_dd_dir)"/*; do
+    [ -d "$d" ] && [ ! -L "$d" ] && [ -f "$d/info.plist" ] || continue
+    p="$(disk_junk_plist "$d/info.plist" WorkspacePath)" || continue
+    case "$p" in /*) ;; *) continue ;; esac
+    { disk_junk_ok "$d" && disk_junk_ok "$p"; } || continue
+    gone=0; [ -e "$p" ] || gone=1
+    # A project on a drive that is not plugged in is not gone.
+    case "$p" in /Volumes/*) vol="${p#/Volumes/}"; [ -d "/Volumes/${vol%%/*}" ] || gone=0 ;; esac
+    n="${p##*/}"; n="${n%.xcodeproj}"; n="${n%.xcworkspace}"
+    printf '%s\t%s\t%s\t%s\t%s\n' "${d##*/}" "$(disk_kb "$d")" "$n" "$gone" "$p"
+  done
+}
+disk_dd_main() {
+  local yes=0 only="" l n kb p todo dd before after freed ok=true use="Usage: deploys disk clear derived-data [--json] | --yes [--only <folder>]"
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --yes) yes=1 ;; --json|derived-data) ;;
+      --only) [ -n "${2:-}" ] || die "$use"; only="$2"; shift ;;
+      *) die "$use" ;;
+    esac; shift
+  done
+  l="$(disk_dd_list)"
+  if [ "$yes" != 1 ]; then
+    n="$(printf '%s' "$l" | grep -c . || true)"; kb="$(printf '%s\n' "$l" | awk -F'\t' '{s+=$2} END{print s+0}')"
+    if [ "${json:-0}" = 1 ]; then
+      jq -nc --argjson k "$kb" --argjson n "${n:-0}" --arg l "$l" --arg w "Xcode DerivedData, one folder per project; Xcode builds it again" \
+        "$DISK_KB_JQ"'{deleted:false, id:"derived-data", kb:$k, count:$n, what:$w, items:($l | split("\n") | map(select(length > 0) | split("\t") | {id:.[0]} + (.[1] | kbof) + {name:.[2], gone:(.[3] == "1"), path:.[4]}))}'
+    else
+      echo "Xcode DerivedData by project: $(disk_gb "$kb") GB$(printf '%s\n' "$l" | disk_kb_note 2). Nothing was deleted; --yes removes those of projects that are gone, --yes --only <folder> one of them."
+      [ -z "$l" ] || printf '%s\n' "$l" | awk -F'\t' "$DISK_GB_AWK"'{printf "  %s  %s  %s%s  (%s)\n", gb($2), $3, $5, ($4 == "1" ? "  [project is gone]" : ""), $1}'
+    fi
+    return 0
+  fi
+  if [ -n "$only" ]; then
+    grep -qxF "$only" <<<"$(cut -f1 <<<"$l")" || die "No such DerivedData folder: $only"
+    todo="$(DD="$only" awk -F'\t' '$1 == ENVIRON["DD"]' <<<"$l")"
+  else todo="$(awk -F'\t' '$4 == "1"' <<<"$l")"; fi
+  if disk_xcode_busy || { declare -F perf_xcode_up >/dev/null && perf_xcode_up; }; then die "Xcode or a build runs: DerivedData left alone. Quit Xcode and try again."; fi
+  n="$(printf '%s' "$todo" | grep -c . || true)"; dd="$(disk_dd_dir)"
+  mkdir -p "$DISK_DIR"; before="$(disk_free_kb)"
+  [ -z "$todo" ] || cut -f1 <<<"$todo" | while IFS= read -r p; do printf '%s\n' "$dd/$p"; done | disk_rm_list "$dd" >> "$DISK_DIR/free.log" 2>&1 || ok=false
+  after="$(disk_free_kb)"; freed=$(( ${after:-0} - ${before:-0} )); [ "$freed" -ge 0 ] || freed=0
+  rm -f "$DISK_DIR/report.json"
+  journal_add cli disk live "Cleared DerivedData of $n projects: $(disk_gb "$freed") GB" 2>/dev/null || true
+  if [ "${json:-0}" = 1 ]; then jq -nc --argjson ok "$ok" --argjson f "$freed" --argjson a "${after:-0}" --argjson n "${n:-0}" '{deleted:true, id:"derived-data", ok:$ok, freedKB:$f, freeKB:$a, count:$n, failed:(if $ok then 0 else 1 end), steps:[]}'
+  elif [ "$ok" = true ]; then echo "DerivedData folders deleted: $n, $(disk_gb "$freed") GB freed."
+  else echo "Not every folder could be deleted (log: $DISK_DIR/free.log)."; fi
+  [ "$ok" = true ]
+}
+
 disk_docker_up() { local d="${DEPLOYS_DOCKER_BIN:-docker}"; command -v "$d" >/dev/null 2>&1 && disk_limit 15 "$d" info >/dev/null 2>&1; }
 
 disk_sim_test_dir() { printf '%s' "$HOME/Library/Developer/XCTestDevices"; }

@@ -212,7 +212,7 @@ sessions_midnight() {
 
 sessions_summary() {
   local live='[]' jf today out
-  jf="$(journal_file)"; today="$(sessions_midnight)"
+  jf="$(journal_all_file)"; today="$(sessions_midnight)"
   [ ! -s "$jf" ] || live="$(jq -cRs '[split("\n")[] | fromjson? | objects | select((.prs | type) == "array" and (.repo | type) == "string" and .result != "failed") | .repo as $r | .prs[].n | "\($r | ascii_downcase)#\(.)"] | unique' < "$jf" 2>/dev/null)" || live='[]'
   [ -n "$live" ] || live='[]'
   out="$(jq -c --argjson live "$live" --argjson day "$today" '

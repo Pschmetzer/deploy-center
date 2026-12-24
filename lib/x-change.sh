@@ -70,15 +70,26 @@ change_rules_from() {
        and ((.reason // "") | tostring | gsub("\\s"; "") != "") and ((.until // null) == null or ((.until | end_of) // 0) >= $now))] | length > 0)}' <<< "$1"
 }
 
+# change_rules_all <[{repo, config}]> <project>: the strictest of every team file, so none can switch another's rule off:
+# a ticket if any file asks for one (and does not except it itself), the longest cooldown.
+change_rules_all() {
+  local f one all=""
+  while IFS= read -r f; do
+    one="$(change_rules_from "$f" "$2")" || return 1
+    all="$all$one "
+  done < <(jq -c '.[].config' <<< "$1")
+  jq -cs '{requireTicket:any(.[]; .requireTicket and (.ticketExcepted | not)), cooldownMinutes:([.[].cooldownMinutes] | max // 0)}' <<< "$all"
+}
+
 # change_gate <me> <project> <owner/repo> <sha or branch>: called by team_gate before approvals are read.
 change_gate() {
   local p="$2" repo="$3" ref="${4:-main}" rules need cool t c msg at now
   CHANGE_PROJECT="$p"; CHANGE_REPO="$repo"   # change_seal names the repo on this deploy's journal lines (for sod)
-  if ! rules="$(change_rules_from "$(identity_policy_file 2>/dev/null || echo '{}')" "$p" 2>/dev/null)"; then
+  if ! rules="$(change_rules_all "$(identity_policy_files 2>/dev/null || echo '[]')" "$p" 2>/dev/null)"; then
     [ -n "${DEPLOYS_FORCE_REASON:-}" ] && return 0
     die "$p: the rules in deploy-center.json could not be read (requireTicket, cooldownMinutes). Fix the file (deploys policy rules), or deliberately: --force \"reason\". Nothing was started."
   fi
-  need="$(jq -r '.requireTicket == true and .ticketExcepted == false' <<< "$rules")"
+  need="$(jq -r '.requireTicket' <<< "$rules")"
   cool="$(jq -r '.cooldownMinutes' <<< "$rules")"
   [ "$need" = true ] || [ "$cool" -gt 0 ] || return 0
   c=""; [ -z "$repo" ] || c="$(gh api "repos/$repo/commits/$ref" --jq '{message:.commit.message, at:(.commit.committer.date // .commit.author.date)}' 2>/dev/null | head -n 1)"
@@ -239,7 +250,7 @@ change_evidence() {
   change_breakglass_from "$(change_entries)" "$(date +%s)" 48 | jq --argjson s "$s" 'map(select(.at >= $s or .open))' \
     | { if declare -F af_mask >/dev/null; then af_mask; else cat; fi; } | compliance_write "$d/breakglass.json" && echo breakglass.json
   change_tickets_from "$(change_since "$days")" | jq . | compliance_write "$d/tickets.json" && echo tickets.json
-  change_rollbacks_from "$s" < "$(f="$(journal_file 2>/dev/null)"; [ -s "$f" ] && echo "$f" || echo /dev/null)" | jq . | compliance_write "$d/rollbacks.json" && echo rollbacks.json
+  change_rollbacks_from "$s" < "$(f="$(journal_all_file 2>/dev/null)"; [ -s "$f" ] && echo "$f" || echo /dev/null)" | jq . | compliance_write "$d/rollbacks.json" && echo rollbacks.json
   # Each of these is its own command; one that is missing or has nothing to read leaves its file out.
   change_evidence_one "$d/freeze-breaches.json" freeze-breaches --days "$days" --json --exit-zero
   change_evidence_one "$d/access-review.json" keys review --json --exit-zero

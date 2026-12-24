@@ -60,11 +60,11 @@ What it does instead:
 
 3. Add the `ignore` line to `netlify.toml` and merge it to the production branch. If the site
    has a base directory, the file goes there. If the file already has a `[build]` section, add
-   only the `ignore` line to it. Deploy Center only looks for an `ignore` line that names
-   `INCOMING_HOOK_TITLE` in `netlify.toml` on the production branch (in the base directory it
-   knows, then the root). Which section the line is in, a `[context.production]` section with
-   another `ignore` that wins, or a base directory changed in the Netlify UI is not checked:
-   after such a change, check by hand that a push builds nothing.
+   only the `ignore` line to it. Deploy Center looks for one of the rules it knows (see below) in the
+   `[build]` section of `netlify.toml` on the production branch (in the base directory it
+   knows, then the root). A `[context.production]` section with another `ignore` that wins, or a
+   base directory changed in the Netlify UI, is not checked: after such a change, check by hand
+   that a push builds nothing.
 
 4. Run `autodeploy-off` again. It reads the file through `gh` and, once it finds the rule, marks
    the site as deployable. Until then `deploys netlify deploy <site>` refuses: without the rule,
@@ -107,7 +107,8 @@ Center leaves them out when it shows the last deploy.
     ignore = "[ \"$CONTEXT\" = production ] && [ -z \"$INCOMING_HOOK_TITLE\" ]"
   ```
 
-  Deploy Center accepts exactly these two rules in `[build]`, no other `ignore` line.
+  Deploy Center accepts these two rules in `[build]`, the first one also written with `test -z`, each in
+  double or single TOML quotes. It accepts no other `ignore` line.
 - **The rule replaces Netlify's default ignore.** Normally Netlify skips a build when nothing
   changed in the base directory. A deploy from here always builds.
 - **Other build hooks still build.** A CMS or a scheduled hook sets `INCOMING_HOOK_TITLE` too.

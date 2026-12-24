@@ -91,7 +91,7 @@ etwa für eine Doku-Seite, die auch im Freeze live gehen darf. Ein Freeze im eig
 ### Ein Weg zurück vor jedem Produktions-Deploy
 
 `"requireRollbackPlan": true` (auf oberster Ebene oder unter `projects.<name>`) lehnt einen Produktions-Deploy ab, wenn
-das Journal keinen erfolgreichen Produktions-Deploy dieses Projekts zeigt, zu dem man zurückrollen kann; eine Zahl (`30`)
+weder das Journal noch der Anbieter (was gerade live ist) einen erfolgreichen Produktions-Deploy dieses Projekts zeigt, zu dem man zurückrollen kann; eine Zahl (`30`)
 verlangt zusätzlich, dass er höchstens so viele Tage alt ist. Der erste Deploy eines Projekts geht mit `--force "erster
 Deploy"` durch und landet im Journal. Ein Projekt kann mit `false` den Standard seiner Datei senken; `overrides.json` auf
 deinem Mac kann ihn nur einschalten oder weniger Tage verlangen. Den ganzen Ablauf beschreibt
@@ -187,9 +187,13 @@ erlauben (`allowedLinkHosts`); ein Link zu einem anderen Host wird nicht gezeigt
 
 Jede Datei wird mit `gh api repos/<repo>/contents/deploy-center.json` gelesen und zehn Minuten lang
 in `~/.config/deploys/team-cache/` gehalten. Ist GitHub nicht erreichbar, wird die gespeicherte Kopie benutzt und
-als veraltet markiert. Jetzt neu lesen kannst du mit `deploys team refresh` oder `deploys config --refresh` (oder `DEPLOYS_TEAM_REFRESH=1` bei jedem Befehl); das Alter des Caches ist `DEPLOYS_TEAM_TTL` Sekunden (Standard 600). Die erneute Abfrage einer unveränderten Datei kostet kein GitHub-Kontingent (ETag). Der Ordner gehört nur dir (Modus 700), weil sein Inhalt Freigaben und Beobachter festlegt. `deploys team refresh` nennt auch ein gemerktes Repo, das kein GitHub-`owner/name` ist (ein GitLab-Pfad), mit Grund.
+als veraltet markiert. Eine kaputte Datei (kein JSON-Objekt) ersetzt nie eine gute Kopie: Die Kopie zählt weiter, und
+`config`, `team doctor` und die App nennen den Fehler. Gibt es keine gute Kopie (kaputt, Rate-Limit, kein Zugriff), wird
+ein Produktions-Deploy abgelehnt, wenn die Datei im Repo des Projekts liegt oder in einem an diesem Mac genannten Repo
+(`team add`, `overrides.json`); `--force "reason"` geht darüber hinweg und steht im Team-Journal. Ein nie angemeldetes
+`gh` zählt nicht. Jetzt neu lesen kannst du mit `deploys team refresh` oder `deploys config --refresh` (oder `DEPLOYS_TEAM_REFRESH=1` bei jedem Befehl); das Alter des Caches ist `DEPLOYS_TEAM_TTL` Sekunden (Standard 600). Die erneute Abfrage einer unveränderten Datei kostet kein GitHub-Kontingent (ETag). Der Ordner gehört nur dir (Modus 700), weil sein Inhalt Freigaben und Beobachter festlegt. `deploys team refresh` nennt auch ein gemerktes Repo, das kein GitHub-`owner/name` ist (ein GitLab-Pfad), mit Grund.
 
-Die Deploy-Gates (`breakGlassTeams`, `requireSignedCommits`, `requireTicket`, `cooldownMinutes`) lesen nur diese geteilten Dateien, nie eine `deploy-center.json` aus dem Ordner, in dem du `deploys` startest: Sonst könnte ein Checkout des zu deployenden Codes seine eigenen Regeln abschalten. `deploys team whoami` und die übrigen Identity-Befehle nehmen weiter eine Datei im aktuellen Ordner.
+Die Deploy-Gates (`breakGlassTeams`, `requireSignedCommits`, `requireTicket`, `cooldownMinutes`) lesen nur diese geteilten Dateien, nie eine `deploy-center.json` aus dem Ordner, in dem du `deploys` startest: Sonst könnte ein Checkout des zu deployenden Codes seine eigenen Regeln abschalten. `deploys team whoami` und die übrigen Identity-Befehle nehmen weiter eine Datei im aktuellen Ordner. Bei mehreren geteilten Dateien kann eine nicht abschalten, was eine andere verlangt: Jede Datei kann signierte Commits oder ein Ticket fordern, der längste Cooldown zählt, und `--force` nimmt `breakGlassTeams` aus der Datei des deployten Repos, sonst musst du jede Datei mit dieser Liste erfüllen.
 
 `deploys team validate deploy-center.json` prüft eine Datei vor dem Commit (unbekannte Schlüssel, falsche Typen; ohne Netz). `deploys team doctor` liest jedes gemeinsame Repo neu und sagt, wer du bist, welche Dateien nicht lesbar sind und was darin falsch ist. Beide enden mit 1, wenn etwas nicht stimmt.
 
@@ -213,6 +217,9 @@ Die Ausnahmen: Diese Werte lassen sich auf diesem Mac nur **verschärfen**, nie 
 - `dismissStale`, `membersOnly`, `approvalComment`, `blockOnChangesRequested` und die `true`/`false`-Regeln unter
   „Weitere Regeln“: nur an.
 - `iphone`: nur Deploys oder Rollbacks vom Telefon ausschalten, Biometrie verlangen oder `approvals` setzen.
+- `sensitivePaths`: nur mehr Pfade. `maxDeploysPerDay`: nur weniger. `bakeMinutes`, `minMinutesBetweenDeploys`,
+  `noDeployAfterFailureMinutes`: nur länger. `revertsNeedApproval`: nur strenger (`true`, dann `"incident"`, dann `false`).
+  Eine Umgebung, die das Team nennt (`requireStaging`, `lockWhileBuilding`), bleibt.
 - `observers`, `freeze`, `quietDays`: Sie addieren sich. Ein Mac kann etwas hinzufügen, aber nichts entfernen.
 - Sperrzeiten in `window.json` (`deny`, das schreibt `deploys freeze`) gelten zusätzlich zum gemeinsamen `window`; sie
   ersetzen es nie.
@@ -269,7 +276,8 @@ zeigt, was die Änderung für welches Projekt bedeutet.
 | `observers` | ja | ja (braucht einen GitHub-Token für den Login) |
 | `iphone.allowDeploy`, `iphone.hours` | nein | ja |
 | `requireTicket`, `cooldownMinutes` | ja, bei einem Produktions-Deploy (`--ticket OPS-123`; `deploys change`) | `requireTicket`: ja; `cooldownMinutes`: nicht geprüft (oben) |
-| `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | `deploys policy explain` | ja ([POLICY.de.md](POLICY.de.md)) |
+| `previewPolicy`, `rollbackPolicy`, `bulkPolicy` | nur `deploys policy explain`, noch nicht der Befehl selbst | ja ([POLICY.de.md](POLICY.de.md)) |
+| `exceptions` | Ausnahmen für das Fenster ja, beim Deploy und in `deploys policy explain` | ja |
 | `--force "Grund"` an fehlender Freigabe oder Fenster vorbei | ja, im Team-Journal | nein: das iPhone übergeht nie |
 | `health`, `checks`, `groups` | ja | angezeigt, wo die App sie zeigt |
 | `releaseTrain` | ja | noch nicht |
@@ -366,7 +374,8 @@ Was `deploys deploy <projekt>` vor einem Produktions-Deploy prüft, in dieser Re
 ```
 
 Der freigegebene Commit ist der Commit, der live geht: das Deploy ist auf ihn festgelegt. Ein Preview-Deploy folgt
-`previewPolicy`, ein Rollback `rollbackPolicy`.
+`previewPolicy`, ein Rollback `rollbackPolicy`. Beide wendet wie `bulkPolicy` die iPhone-App an; am Mac kennt sie bisher
+nur `deploys policy explain`.
 
 ### Freigaben, die ablaufen
 
@@ -539,8 +548,10 @@ Ein Mitglied eines `breakGlassTeams`-Teams darf den
 Notfall-Zugang ebenfalls nutzen. Beobachter sind unabhängig von ihrer Rolle Beobachter.
 `scripts/check-roles.py` prüft, dass diese Tabelle (Zeile für Zeile) und die der iPhone-App (`ios/App/Roles.swift`) übereinstimmen.
 
-Diese Rollen wendet die iPhone-App an. Der Mac (`deploys`) verweigert einem Betrachter keinen Deploy: er kennt
-Beobachter und `breakGlassTeams` für `--force`. Ohne `breakGlassTeams` darf auch `--force` nutzen, wer deployen darf.
+Diese Rollen wenden die iPhone-App und der Mac (`deploys`) an. Am Mac ist ein Betrachter im Beobachter-Modus: Alles,
+was etwas ändert, wird abgelehnt, auch mit `--force`, und steht im Journal. Gibt es mehrere Team-Dateien mit `roles`,
+ist Beobachter, wer in jeder davon Betrachter ist; wer in der Datei eines Projekts Betrachter ist, kann dieses Projekt
+nicht deployen, abbrechen oder zurückrollen. Ohne `breakGlassTeams` darf auch `--force` nutzen, wer deployen darf.
 
 ### Warum jeder Punkt von `deploys org-hygiene`
 
@@ -585,7 +596,8 @@ Diese Schlüssel ändern stattdessen die Freigaben:
   Die Pfade sind die der Pull Requests, zu denen der Commit gehört, sonst die des Commits selbst.
 - `revertsNeedApproval: false`: ein Revert-Commit (`Revert "…"`, `This reverts commit …`) braucht keine Freigabe, der
   schnelle Weg zurück. `"incident"`: nur solange ein Vorfall mit Label `sev1` offen ist. Ein Rollback auf der Plattform
-  braucht nie eine.
+  braucht nie eine. Die Nachricht allein zählt nicht: Der Commit muss genau den Commit davor zurücknehmen (dieselben
+  Dateien wie vor diesem), und beim Anbieter muss einer der beiden live sein. Sonst gelten die Freigaben.
 - `hotfixApprovals: 1`: Ein Commit, dessen Pull Request das Label `hotfix` oder `emergency` trägt, braucht stattdessen
   so viele Freigaben (nur je weniger; `approvalsByDay` gilt weiter). Im Journal als Art `hotfix`. Wer Labels setzen
   darf, kann es nutzen; also nur Leuten geben, denen ihr einen Notfall anvertraut.

@@ -58,7 +58,7 @@ they exist). Where a capability is `false` in `_meta`, the function still exists
 | `<p>_cancel <id> <deployId>` | Cancel; print `{id, state, phase}` (a `message` for people may come along). A `deployId` that goes into an API path is checked first (letters, digits, `-`, `_`): `deploys cancel <name> <id>` checks only the name, and `../x` must never reach a POST. `contract.sh` tries `../x` and `a/b?c` on `_cancel`, `_status` and `_cli_status`. |
 | `<p>_rollback <id>` | Production back to the deploy that was live before; print `{id, state}` (and `phase`, `message`). The app reads it from `deploys <p> rollback <id>`, so no `_cli_rollback` with prose. |
 | `<p>_rollback_target <id>` | Optional, reads only: the deploy `_rollback` would go back to, `{id, sha, createdAt (epoch seconds), wasLive, liveId}`; `deploys rollback <p> --dry-run` shows it. Let `_rollback` call it, so the two never pick different deploys. Without it the dry run shows the last deploys instead. Vercel, Render, Netlify, Cloudflare Pages, Amplify, Coolify, Heroku, Railway and Firebase Hosting have it (Amplify and Coolify rebuild or redeploy that deploy's commit). |
-| `<p>_logs <id> <lines> [deployId]` | The end of a build log, plain text. All three positional: `deploys logs` passes an empty `deployId` for the newest. A provider whose `_meta` says `"runtimeLogs":true` (Render, Coolify) takes `--runtime` in the third place for the running app's own log instead. |
+| `<p>_logs <id> <lines> [deployId]` | The end of a build log, plain text. All three positional: `deploys logs` passes an empty `deployId` for the newest. A provider whose `_meta` says `"runtimeLogs":true` (Vercel, Render, Coolify) takes `--runtime` in the third place for the running app's own log instead. |
 | `<p>_env_names <id>` | Optional, reads only: `[{key, targets}]` of the project's environment variable names, never a value (take only the key inside the same jq pipe as the request). `env-check` uses it (Vercel, Render). A host with one environment and no preview also defines `<p>_env_single`, so `env-diff` does not compare it with a preview that does not exist. |
 | `<p>_url <id> [--dashboard]` | The site's address, or the project's page at the platform. |
 | `<p>_set_key` | Read a key from stdin, try it, save it in the keychain as `deploy-center-<p>`. |
@@ -82,7 +82,7 @@ they only read and print what they would switch back on, one line each, or with 
 really switches everything on.
 `<p>_env_ages <id>` (Vercel; optional) prints `[{key, targets, type, updatedAt, createdAt}]` (Unix seconds) of the project's environment variables for `deploys env-age`. Names and dates only: the function keeps just these fields in the same pipe as the request, so a value never leaves it.
 `<p>_cli_previews <id>` (Vercel, Netlify, Cloudflare, Firebase preview channels; optional) prints `[{id, pr, branch, url, phase, at, …}]`: the newest preview deployment per pull request, or per branch where the host names no PR. It only reads, and the host does not say whether a PR is still open.
-Platform extras that are not part of the contract stay where they are: `vercel unpause` (resume a paused project; asks first), `vercel promote` (a finished build that is not live yet, `readySubstate` STAGED; asks first), `vercel map`,
+Platform extras that are not part of the contract stay where they are: `vercel unpause` (resume a paused project; asks first), `vercel promote` (a finished build that is not live yet, `readySubstate` STAGED; asks first and warns when a Deployment Check has not passed; `watch` waits for running checks), `vercel map`,
 `vercel team`, `costs`, `triggers`.
 
 ### Key end and rate limit in the doctor
@@ -159,7 +159,8 @@ where the provider has one, and `list` is `json` where it has no `<p>_cli_list`.
 not have is refused with the list of its commands; `deploys --help` lists them for every
 provider that is on, from the same functions (so a provider's own command, like
 `cloudflare_cli_selftest`, shows up there by being defined). `<p>_setup_hint` (optional) is the
-next step `deploys providers enable <p>` prints while the provider is not set up. `<p> json` adds the branch heads and the
+next step `deploys providers enable <p>` prints while the provider is not set up; `<p>_notice` (optional) is
+printed on every enable (a host that is ending). `<p> json` adds the branch heads and the
 `changed` rule to `<p>_json`. `--json` turns `<p> list` into `<p> json` and `<p> deploy` into
 `<p> deploy-json`. Every older spelling keeps working (`vercel json`, `render deploy-json`, and
 `"$0" "$1" deploy-json` from autofix).
@@ -251,7 +252,7 @@ Not every platform lets an API start a build from a commit. The providers for su
 | Provider | `deploy` is | Refused |
 |---|---|---|
 | `fly` | a restart of the started machines on their current image (a start of the stopped ones when none runs); `--group <process group>` limits it to one group, `FLY_WAIT_SECS` (1 to 600, default 60) is how long each machine may take to start again; a started machine with a critical health check counts as failed | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `rollback`, `logs` |
-| `railway` | `serviceInstanceRedeploy` of the newest deployment | `--sha`, `--preview`, `--no-cache`, `off` |
+| `railway` | `serviceInstanceDeployV2` of the branch's newest commit (or `--sha`); a redeploy of the newest deployment when the service has no repository | `--preview`, `--no-cache`, `off` |
 | `heroku` | a restart of the dynos (a deploy id is a release id; `status` also looks at the dynos) | `--sha`, `--preview`, `--no-cache`, `off`, `cancel` |
 | `firebase` | releasing the newest finished version that is newer than the live one and was live before | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `logs` |
 | `koyeb` | a redeploy of the service with its current definition | `--sha`, `--preview`, `--no-cache`, `off`, `rollback` (`cancel` stops a deployment that is still being made; `logs` reads the build log, `--runtime` the service log) |

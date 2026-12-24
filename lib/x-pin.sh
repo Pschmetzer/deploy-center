@@ -84,7 +84,7 @@ pin_write() {
 # journal; with <sha> (lower case) the newest one of that commit. <platform>:<name> takes that platform's deploys only.
 # Lines that are no JSON are passed over.
 pin_live() {
-  local jf bare="${1#*:}" pre="" lab=""; jf="$(journal_file)"
+  local jf bare="${1#*:}" pre="" lab=""; jf="$(journal_all_file)"
   [ -s "$jf" ] || return 1
   case "$1" in *:*) pre="$(printf '%s' "${1%%:*}" | tr 'A-Z' 'a-z')"; lab="$(pin_label "$pre")" ;; esac
   jq -Rc --arg n "$1" --arg b "$bare" --arg pre "$pre" --arg lab "$lab" --arg want "${2:-}" 'fromjson? | objects
@@ -98,7 +98,7 @@ pin_live() {
 # pin_all_live <note> <now>: pin --all --live, the current commit of every project the journal saw live (before a big
 # round of merges). A name that is on two platforms is pinned as <platform>:<name>.
 pin_all_live() {
-  local jf rows name plat key pin n=0 names="[]"; jf="$(journal_file)"
+  local jf rows name plat key pin n=0 names="[]"; jf="$(journal_all_file)"
   [ -s "$jf" ] || die "The journal has no production deploy that worked with its commit."
   rows="$(jq -Rr 'fromjson? | objects | select((.result == "live" or .result == "forced" or .result == "rollback")
       and (.sha | type) == "string" and (.sha | length) >= 7 and (.name // "") != "" and (.platform // "") != "")

@@ -83,7 +83,7 @@ x_cost_per_pr_main() {
     done
   fi
   now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
-  jf="$(journal_file)"
+  jf="$(journal_all_file)"
   w="$( { [ ! -s "$jf" ] || cat "$jf"; } | cpp_from "$now" "$days" "$p" "$rates" "$top")" || w=""
   [ -n "$w" ] || die "Could not read the journal $jf."
   if [ "${json:-0}" = 1 ]; then echo "$w"; return 0; fi
