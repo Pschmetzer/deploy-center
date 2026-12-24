@@ -863,6 +863,17 @@ hang_start=$((t - 500)); afrun >/dev/null
 expect "autofix hang: a build within the limit runs on" "$(grep -c '^cancel' "$CALLS") $(fired)" "0 0"
 hang_start=$((t - 2000)); afrun >/dev/null
 expect "autofix hang: cancelled and handed over at once" "$(grep -c '^cancel web d9' "$CALLS") $(fired) $(jq -r '.fires[-1] | "\(.class) \(.bisect)"' "$AUTOFIX_STATE")" "1 1 hang true"
+# [dc-task:1462071901] its own switch: off leaves a long build alone; persist off says where the switch is
+rm -f "$DEPLOYS_CONFIG/autofix-hangs.json"; af_reset; : > "$CALLS"
+af_cfg_hang off >/dev/null
+expect "autofix hang off: status says off" "$(af_cfg_hang status --json)" '{"on":false}'
+afrun >/dev/null
+expect "autofix hang off: a long build is not cancelled" "$(grep -c '^cancel' "$CALLS") $(fired)" "0 0"
+af_cfg_hang on >/dev/null
+expect "autofix hang on: status says on" "$(af_cfg_hang status --json)" '{"on":true}'
+out="$(af_cfg_persist off 2>&1)"; rc=$?
+expect "autofix persist off: refused, names the hang switch" "$rc:$(grep -c 'deploys autofix hang off' <<<"$out")" "1:1"
+rm -f "$DEPLOYS_CONFIG/autofix-hang.json"
 rm -f "$DEPLOYS_CONFIG/autofix-persist.json" "$DEPLOYS_CONFIG/autofix-hangs.json"; ALL="$all_before"
 
 # Preview build of main after merges: off unless turned on, one at a time, red goes to autofix.

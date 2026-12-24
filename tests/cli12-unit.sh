@@ -103,6 +103,7 @@ expect "freeze add: a window.json that cannot be read is not overwritten" "$rc $
 cp "$tmp/w.bak" "$DEPLOYS_CONFIG/window.json"
 cli freeze add fri 17 --reason $'bad\001text' >/dev/null; expect "freeze add: control characters leave the reason" "$(jq -r '.deny[-1].reason' "$DEPLOYS_CONFIG/window.json")" "badtext"
 cli freeze clear >/dev/null; expect "freeze clear: no rules, file kept" "$(jq -c '.deny' "$DEPLOYS_CONFIG/window.json")" "[]"
+expect "freeze clear: written to the team journal [dc-task:3121039225]" "$(jq -r 'select(.kind == "rule" and .what == "freeze clear") | .after' "$DEPLOYS_CONFIG/team-journal.jsonl" 2>/dev/null | tail -n 1)" "0 rule(s)"
 expect "freeze: nothing set after clear" "$(cli freeze | head -n 1)" "No closed times set. Deploys are allowed at any time."
 rm -f "$DEPLOYS_CONFIG/window.json"; expect "freeze clear: without a file" "$(cli freeze clear)" "No closed times set."
 # Observer mode may look and set a closed time: it only restricts.
