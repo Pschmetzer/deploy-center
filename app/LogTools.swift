@@ -226,7 +226,11 @@ enum Demo {
                 self?.set(d.bool(forKey: "demoMode"))
             }
         }
-        private func set(_ v: Bool) { lock.lock(); defer { lock.unlock() }; cached = v }
+        private func set(_ v: Bool) {
+            lock.lock(); cached = v; lock.unlock()
+            // Explanations of real logs do not stay in memory once names are to be hidden.
+            if v { ClaudeAI.forgetAnswers() }
+        }
         var value: Bool { lock.lock(); defer { lock.unlock() }; return cached }
     }
     private static let words = ["Atlas", "Birch", "Cedar", "Delta", "Ember", "Fjord", "Garnet", "Harbor", "Iris", "Juno",

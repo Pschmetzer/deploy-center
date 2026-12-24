@@ -4,6 +4,8 @@ import Foundation
 
 @MainActor func suite_r9e() {
     r9eCSV()
+    expect("r9e markdown: a heading is bold, a number sign in text stays",
+           MarkdownText.lines("## Cause\n#12 is fixed\n- one"), "**Cause**\n#12 is fixed\n• one")
 }
 
 @MainActor private func r9eCSV() {

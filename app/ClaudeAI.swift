@@ -288,9 +288,11 @@ struct ClaudeAISettings: View {
     }
 
     private func reload() async {
-        let had = status?.key
+        let had = status?.key, model = status?.model
         status = await ClaudeAI.status()
         unread = status == nil
+        // A kept answer came from the model before.
+        if status?.model != model { ClaudeAI.forgetAnswers() }
         if status?.key != had { ClaudeAI.forgetAnswers(); ClaudeAI.forgetKeyCheck(); NotificationCenter.default.post(name: ClaudeAI.keyChanged, object: nil) }
     }
 
@@ -299,6 +301,8 @@ struct ClaudeAISettings: View {
         do {
             _ = try await Tool.run(["ai", "set-key"], stdin: key.trimmingCharacters(in: .whitespacesAndNewlines), timeout: 20)
             key = ""; message = L("Key saved in the keychain.", "Schlüssel im Schlüsselbund gespeichert."); failed = false
+            // Another key in place of one: "a key is there" does not change, the kept answers go all the same.
+            ClaudeAI.forgetAnswers()
             await PhoneLinkModel.shared.pushIfOn()
         } catch { message = LogTools.maskSecrets(error.localizedDescription); failed = true }
         await reload()
@@ -342,15 +346,16 @@ struct MarkdownText: View {
         return out
     }
 
-    private func inline(_ s: String) -> AttributedString {
-        // Headings and bullets read as plain lines; the rest is Markdown inside a line.
-        let lines = s.components(separatedBy: "\n").map { l -> String in
-            var t = l
-            while t.hasPrefix("#") { t.removeFirst() }
-            if t.hasPrefix("- ") || t.hasPrefix("* ") { t = "• " + t.dropFirst(2) }
-            return t == l ? l : t.trimmingCharacters(in: .whitespaces)
+    /// A "## Title" line reads bold, a list dash as a bullet; "#12 is fixed" is no heading and stays. Pure.
+    nonisolated static func lines(_ s: String) -> String {
+        s.components(separatedBy: "\n").map { l -> String in
+            let rest = l.drop { $0 == "#" }
+            if rest.count < l.count, rest.hasPrefix(" ") {
+                let title = rest.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "**", with: "")
+                return title.isEmpty ? "" : "**\(title)**"
+            }
+            return l.hasPrefix("- ") || l.hasPrefix("* ") ? "• " + l.dropFirst(2) : l
         }.joined(separator: "\n")
-        return ClaudeAI.rendered(lines)
     }
 
     var body: some View {
@@ -362,7 +367,7 @@ struct MarkdownText: View {
                         .padding(8).frame(maxWidth: .infinity, alignment: .leading)
                         .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.1)))
                 } else {
-                    Text(inline(b.text)).textSelection(.enabled)
+                    Text(ClaudeAI.rendered(Self.lines(b.text))).textSelection(.enabled)
                         .accessibilityAddTraits(b.text.hasPrefix("#") ? .isHeader : [])
                 }
             }
