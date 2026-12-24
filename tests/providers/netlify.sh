@@ -171,6 +171,12 @@ expect "rule: a reversed test does not count" "$(rule '[build]\n  ignore = "[ -n
 out="$( netlify_sites() { echo '[{"id":"s-a"},{"id":"s-b"}]'; }; netlify_off_one() { echo "off $1"; [ "$1" = s-b ]; }
         netlify_off --all 2>&1 )"; rc=$?
 expect "off --all: every site, the failure counted" "$rc:$(grep -c '^off s-' <<< "$out"):$(grep -c '1 Netlify site could not' <<< "$out")" "1:2:1"
+# A site without the ignore line still builds on push: named, no "Done", exit 1.
+cp "$hf" "$tmp/hf.keep"
+out="$( netlify_sites() { echo '[{"id":"site-shop","name":"shop"},{"id":"site-blog","name":"blog"}]'; }; netlify_off_one() { :; }
+        echo '{"site-shop":{"rule":true},"site-blog":{"rule":false}}' > "$hf"; netlify_off --all 2>&1 )"; rc=$?
+expect "off --all: a site without the rule is named, not done" "$rc:$(grep -c 'pushes still build for blog,' <<< "$out"):$(grep -c 'Done' <<< "$out")" "1:1:0"
+cp "$tmp/hf.keep" "$hf"
 jq '."site-blog".rule = false' "$hf" > "$tmp/h" && mv "$tmp/h" "$hf"
 # json re-checks unconfirmed sites on GitHub; blog still has no rule there.
 reset
@@ -183,6 +189,19 @@ reset; netlify_json >/dev/null
 expect "json: no second GitHub check within ten minutes" "$(calls 'gh api repos/me/blog/contents')" 0
 reset; DEPLOYS_NETLIFY_RULE_TTL=0 netlify_json >/dev/null
 expect "json: DEPLOYS_NETLIFY_RULE_TTL=0 checks every time" "$(calls 'gh api repos/me/blog/contents/site/netlify.toml')" 1
+# A confirmed rule is read again after a day: a removed line makes the site automatic again.
+cp "$hf" "$tmp/hf.keep"
+jq '."site-blog" |= (.rule = true | .ruleAt = 1 | .ruleCheckedAt = 1)' "$hf" > "$tmp/h" && mv "$tmp/h" "$hf"
+reset; out="$(netlify_json | jq -c '.[] | select(.name=="blog") | .auto')"
+expect "json: a removed rule is noticed" "$out:$(jq -c '."site-blog".rule' "$hf")" "true:false"
+jq '."site-blog" |= (.rule = true | .ruleAt = (now|floor) | del(.ruleCheckedAt))' "$hf" > "$tmp/h" && mv "$tmp/h" "$hf"
+reset; netlify_json >/dev/null
+expect "json: a rule confirmed today is not read again" "$(calls 'gh api repos/me/blog/contents')" 0
+jq '."site-blog".ruleAt = 1' "$hf" > "$tmp/h" && mv "$tmp/h" "$hf"
+reset; ( netlify_rule_in_repo() { echo unknown; }; netlify_json >/dev/null )
+expect "json: an unreadable repo keeps the rule" "$(jq -c '."site-blog".rule' "$hf")" true
+expect "rule in repo: a server error is not a no" "$(gh() { case "$*" in (*contents*) echo "gh: Server Error (HTTP 502)" >&2; return 1 ;; esac; }; netlify_rule_in_repo me/blog trunk site)" unknown
+cp "$tmp/hf.keep" "$hf"
 # PRV-043: the deploys of all four sites are read (in parallel), each one once, every site listed.
 reset; out="$(netlify_json)"
 expect "json: every site's deploys read once" "$(calls '/deploys?production=true'):$(echo "$out" | jq -c '[.[].name]')" '4:["blog","Paused","shop","static"]'
@@ -292,6 +311,10 @@ expect "rollback target: reads only" "$(calls 'curl POST')" "$posts"
 out="$(netlify_rollback shop)"; rc=$?
 expect "rollback: exit 0" "$rc" 0
 expect "rollback: restores the ready deploy before the live one" "$(calls 'curl POST .*/sites/site-shop/deploys/d-shop-1/restore')" 1
+# The lock is deploys' own (start_lock): a second run within its minute must not restore anything.
+out="$( start_lock() { [ ! -e "$tmp/lk-$1" ] || die "$1 is being started already"; : > "$tmp/lk-$1"; echo "$tmp/lk-$1"; }
+        netlify_rollback shop >/dev/null; netlify_rollback shop 2>&1 )"
+expect "rollback: a second run right away is refused, no second restore" "$(grep -c 'being started already' <<< "$out"):$(calls 'curl POST .*/restore')" "1:2"
 out="$(netlify_logs shop 2>&1)"; rc=$?
 expect "logs: refused (the API has no build log)" "$rc:$(echo "$out" | grep -c 'Netlify cannot')" "1:1"
 has "logs: points to the dashboard" "$out" "https://app.netlify.com/sites/shop/deploys/d-shop-3"

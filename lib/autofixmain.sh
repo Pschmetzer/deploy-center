@@ -11,7 +11,6 @@ af_main_state() { [ -s "$(af_main_file)" ] && jq -c 'if type == "object" then . 
 af_main_history_file() { echo "$CONFIG_DIR/autofix-main-history.json"; }
 af_main_history() { [ -s "$(af_main_history_file)" ] && jq -c 'if type == "object" then . else {} end' "$(af_main_history_file)" 2>/dev/null || echo '{}'; }
 # Red seconds from $a to $b added to {day: seconds}, by local day (in steps of at most one hour).
-# shellcheck disable=SC2016  # jq code
 AF_MAIN_SPAN='def span($a; $b): {x:$a, r:.} | until(.x >= $b; .x as $x | ([$b, $x - ($x % 3600) + 3600] | min) as $y | .r[$x | strflocaltime("%F")] += $y - $x | .x = $y) | .r;'
 # The new entry of a project with "since" (when its main turned green or red) and "tick" (last seen).
 af_main_mark() {  # <old entry> <new entry> <now>

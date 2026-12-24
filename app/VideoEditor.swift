@@ -29,7 +29,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
 
 @MainActor final class VideoProject: ObservableObject {
     let url: URL
-    @Published var cuts: [VideoCut] = []
+    @Published var cuts: [VideoCut] = [] { didSet { shownMemo = nil } }
     @Published var musicVolume: Double = 1
     @Published var dirty = false
     @Published var note = "" { didSet { exported = [] } }
@@ -72,13 +72,15 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     let clock: PlayClock
     /// The file behind each source and how many seconds it has, noted while the preview is built.
     @Published private(set) var files: [String: URL] = [:]
-    private(set) var seconds: [String: Double] = [:]
+    private(set) var seconds: [String: Double] = [:] { didSet { shownMemo = nil } }
+    /// The subtitle lines as shown, worked out once (VideoSpeech.swift); a change to the cuts, the JSON or the lengths of the files drops them.
+    var shownMemo: (all: [ShownLine], single: [ShownLine])?
     var sound = SoundPlan()
     /// The clip whose sound is being set (VideoSound.swift).
     /// Files being added (VideoNextAdding.swift).
     let adding = AddJob()
     @Published var soundClip: UUID?
-    var doc: [String: Any] = [:]
+    var doc: [String: Any] = [:] { didSet { shownMemo = nil } }
     /// The content of `onDisk`.
     var saved: [String: Any] = [:]
     private var assets: [String: String] = [:]

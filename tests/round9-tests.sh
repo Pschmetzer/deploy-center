@@ -91,6 +91,41 @@ printf '    "cdat"<timedate>=0x32303230303130313132303030305A00  "20200101120000
 SEC
 expect "creds --json: a list with a rotate flag" "$(PATH="$tmp/fakebin:$PATH" cli creds --json 2>/dev/null | jq -r 'map(has("rotate")) | all')" "true"
 expect "creds: a bad --max-age is refused" "$(cli creds --max-age 0 >/dev/null 2>&1; echo $?)" "2"
+# creds asks the host: a key that is there but refused is not "ok".
+mkdir -p "$tmp/c401" "$tmp/c401cfg"; echo '{"enabled":["render"]}' > "$tmp/c401cfg/providers.json"
+printf '#!/bin/bash\ncat >/dev/null; printf %s "${CURL_SAYS}"\n' "'%b'" > "$tmp/c401/curl"; chmod +x "$tmp/c401/curl"
+creds401() { CURL_SAYS="$1" RENDER_API_KEY=made-up DEPLOYS_CONFIG="$tmp/c401cfg" PATH="$tmp/c401:$PATH" cli creds --json 2>/dev/null; echo "$?"; }
+expect "creds: a refused key" "$(creds401 '{"message":"Unauthorized"}\n401' | jq -rs '"\(.[0][0].accepted) \(.[0][0].state) \(.[1])"')" "false rejected 1"
+expect "creds: an accepted key" "$(creds401 '[]\n200' | jq -rs '"\(.[0][0].accepted) \(.[0][0].state) \(.[1])"')" "true ok 0"
+st() { ( export DEPLOYS_LIB=1; . ./deploys 2>/dev/null; creds_state "$1" "$2" <<<"$3" | jq -r .state ); }
+expect "creds: no answer, a missing setting, no key" "$(st env true '{"keyOk":false,"error":"X GET /a -> HTTP 000 (no answer: network or timeout)"}') $(st keychain false '{"keyOk":false,"org":null,"error":null}') $(st keychain false '{"keyOk":true}') $(st missing false '{"keyOk":false}')" \
+  "unreachable incomplete incomplete missing"
+
+mkdir -p "$tmp/v401"; printf '#!/bin/bash\necho "Error: The specified token is not valid." >&2; exit 1\n' > "$tmp/v401/vercel"; chmod +x "$tmp/v401/vercel"
+vd() { ( export DEPLOYS_LIB=1 VERCEL_TOKEN=made-up PATH="$tmp/v401:$PATH"; . ./deploys 2>/dev/null; creds_state login true <<<"$(vercel_doctor)" | jq -r .state ); }
+expect "creds: the Vercel CLI refuses the login" "$(vd)" "rejected"
+# A vercel that fails without a word (a time limit): the doctor still answers under set -e, and creds says no "ok".
+printf '#!/bin/bash\nexit 1\n' > "$tmp/v401/vercel"
+expect "doctor: a silent vercel failure still answers" "$( ( export DEPLOYS_LIB=1 VERCEL_TOKEN=made-up PATH="$tmp/v401:$PATH"; . ./deploys 2>/dev/null; set -euo pipefail; ( vercel_doctor >"$tmp/vd.json" ) & wait; jq -r .vercelLoggedIn "$tmp/vd.json" ) )" "false"
+echo '{"enabled":["vercel"]}' > "$tmp/c401cfg/providers.json"
+expect "creds: a silent vercel failure is not ok" "$(VERCEL_TOKEN=made-up DEPLOYS_CONFIG="$tmp/c401cfg" PATH="$tmp/v401:$PATH" cli creds --json 2>/dev/null | jq -r '.[0].accepted')" "false"
+
+# A host you turned on that is not set up is named, not left out in silence; a default one is not.
+mkdir -p "$tmp/nrcfg"; echo '{"enabled":["vercel","netlify"]}' > "$tmp/nrcfg/providers.json"
+nr() { ( export DEPLOYS_LIB=1 DEPLOYS_CONFIG="$tmp/nrcfg"; . ./deploys 2>/dev/null; vercel_ready() { return 1; }; netlify_ready() { return 1; }; keychain_broken() { return 1; }; all_json 2>"$tmp/nr.err"; echo "$?" ); }
+expect "all_json: an unready host changes neither list nor exit" "$(nr | tr '\n' ' ')" "[] 0 "
+expect "all_json: only the host you turned on is named" "$(cat "$tmp/nr.err")" "Warning: Netlify is on but not set up, so it was not read. See: deploys providers"
+
+# Costs far above usual, per service and project: every charge counts, not only builds; 3 times the median and $1 more.
+mkdir -p "$tmp/cost"
+spikes() { ( export DEPLOYS_LIB=1; . ./deploys 2>/dev/null; rm -f "$tmp/cost"/*
+  for n in 1 2 3 4 5 6 7 8; do
+    big=2; [ "$n" != 8 ] || big=9
+    vercel_cli() { printf '{"BilledCost":%s,"ServiceName":"Functions","Tags":{"ProjectName":"web"}}\n{"BilledCost":2,"ServiceName":"Data Transfer","Tags":{"ProjectName":"web"}}\n{"BilledCost":%s,"ServiceName":"Image Optimization","Tags":{}}\n' "$big" "$([ "$n" = 8 ] && echo 0.9 || echo 0.1)"; }
+    cost_day "2026-01-0$n" "2026-01-0$n" "" "$tmp/cost"
+  done
+  cat "$tmp/cost"/*.json | jq -sc --argjson b '{}' --arg off "" --argjson complete true --argjson want 8 "$COSTS_JQ" ); }
+expect "costs: the one service far above usual is named" "$(spikes | jq -c '.spikes')" '[{"day":"2026-01-08","service":"Functions","project":"web","cost":9,"usual":2}]'
 
 # cert_days_left (idea 34) with a fake openssl
 cat > "$tmp/fakebin/openssl" <<'OSSL'

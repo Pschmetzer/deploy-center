@@ -144,6 +144,7 @@ private func squares() -> CIImage {
     expectSame("subtitles: an empty line is not in the picture", SpeechText.single(p.shownSubtitles).isEmpty, true)
     p.setSubtitleText(p.shownSubtitles[0], "Hi Anna")
     expectSame("subtitles: typed, it is, and the row stays", [SpeechText.single(p.shownSubtitles).count == 1, p.shownSubtitles.first?.key == key], [true, true])
+    expectSame("subtitles: the remembered list follows an edit", p.shownSingle.map(\.key), SpeechText.single(p.shownSubtitles).map(\.key))
     _ = p.addSubtitle(at: 7.9)
     expectSame("subtitles: at the end of a clip it starts early enough to be read", [p.subtitleLines.last?.inS ?? 0, p.subtitleLines.last?.outS ?? 0], [9, 10])
     p.dropDraft()

@@ -15,10 +15,15 @@ import AppKit
                                 "prüfen sie ihre e-mail", "einen moment"]
 
     /// True for a page that asks for a code or a human check: a code field, or one of the known phrases in the title or first lines.
-    nonisolated static func looksLikeCheck(_ text: String, codeField: Bool) -> Bool {
+    /// The phrases count only on sign-in and check pages (by path) or on a bot-check title; on any other page the text may be a chat title.
+    nonisolated static func looksLikeCheck(_ text: String, codeField: Bool, path: String = "/login") -> Bool {
         if codeField { return true }
         let t = text.lowercased()
-        return words.contains { t.contains($0) }
+        let p = path.lowercased()
+        if ["/login", "/auth", "/verify", "/challenge", "/signin", "/sign-in", "/log-in"].contains(where: { p.hasPrefix($0) }) {
+            return words.contains { t.contains($0) }
+        }
+        return ["just a moment", "verify you are human", "einen moment"].contains { t.hasPrefix($0) }
     }
 
     /// After a page load in a visible tab. `front` selects that tab; the window is raised here.
@@ -28,7 +33,7 @@ import AppKit
             let js = "return JSON.stringify({text: document.title + ' ' + (document.body ? document.body.innerText.slice(0, 500) : ''), code: !!document.querySelector('input[autocomplete=\"one-time-code\"]')})"
             guard let raw = (try? await web.callAsyncJavaScript(js, contentWorld: .page)) as? String,
                   let d = raw.data(using: .utf8), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
-                  looksLikeCheck(o["text"] as? String ?? "", codeField: o["code"] as? Bool ?? false) else { return }
+                  looksLikeCheck(o["text"] as? String ?? "", codeField: o["code"] as? Bool ?? false, path: web.url?.path ?? "") else { return }
             // Once per site in ten minutes, so a page that reloads itself does not pull the window forward again and again.
             if let t = lastTold[host], Date().timeIntervalSince(t) < 600 { return }
             lastTold[host] = Date()

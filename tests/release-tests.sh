@@ -311,6 +311,7 @@ contains "cask: version" "$cask" 'version "1.2.3"'
 contains "cask: sha256" "$cask" "sha256 \"$sha\""
 contains "cask: url of the release zip" "$cask" 'releases/download/v#{version}/DeployCenter-#{version}-universal.zip'
 contains "cask: updates itself (Sparkle)" "$cask" "auto_updates true"
+contains "cask: caveats say how to get the deploys command" "$cask" "brew install pschmetzer/tap/deploys"
 contains "cask: zap removes the log and the preferences" "$cask" '"~/Library/Preferences/app.deploycenter.mac.plist"'
 contains "cask: zap removes the app's history and caches" "$cask" '"~/Library/Application Support/app.deploycenter.mac",
     "~/Library/Caches/app.deploycenter.mac",'

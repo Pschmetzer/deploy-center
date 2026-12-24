@@ -287,6 +287,9 @@ expect "tick writes status.json" "$(jq -r .level "$DEPLOYS_CONFIG/perf/status.js
 expect "red: a notification naming the biggest group" "$(grep -c 'Checks and builds' "$tmp/notes")" "1"
 DEPLOYS_PERF_NOTIFY_CMD="$tmp/notify" perf tick
 expect "no second notification within notifyEveryMin" "$(wc -l < "$tmp/notes" | tr -d ' ')" "1"
+rm -f "$DEPLOYS_CONFIG/perf/last-notify"
+env -u LC_ALL LANG=de_DE.UTF-8 DEPLOYS_PERF_NOTIFY_CMD="$tmp/notify" ./deploys perf tick >/dev/null 2>&1
+expect "German: title and reason" "$(grep -c 'Min. überlastet|.*Arbeitsspeicher kritisch knapp' "$tmp/notes")" "1"
 setsys 1 61 3.10 1024.00M
 perf tick
 expect "green again: red-since is cleared" "$([ -f "$DEPLOYS_CONFIG/perf/red-since" ] && echo there || echo gone)" "gone"
@@ -316,9 +319,10 @@ expect "priority: logged" "$(grep -c 'moved to background priority' "$DEPLOYS_CO
 printf '#!/bin/bash\nexit 1\n' > "$tmp/tp"
 echo '{"stagger":0,"lowPriority":"always"}' > "$DEPLOYS_CONFIG/perf.json"
 DEPLOYS_PERF_NOTIFY_CMD=true perf tick
-expect "priority: no taskpolicy for a running process: renice +10" "$(ps -o ni= -p "$c2" | tr -d ' ') $(cut -f3 "$DEPLOYS_CONFIG/perf/lowered.tsv" | sort -u)" "10 nice"
+own="$(ps -o ni= -p $$ | tr -d ' ')"  # the niceness this test itself runs with
+expect "priority: no taskpolicy for a running process: renice +10" "$(ps -o ni= -p "$c2" | tr -d ' ') $(cut -f3 "$DEPLOYS_CONFIG/perf/lowered.tsv" | sort -u)" "$((own + 10)) nice"
 DEPLOYS_PERF_NOTIFY_CMD=true perf tick
-expect "priority: renice only once" "$(ps -o ni= -p "$c2" | tr -d ' ')" "10"
+expect "priority: renice only once" "$(ps -o ni= -p "$c2" | tr -d ' ')" "$((own + 10))"
 kill "$c1" "$c2" "$d1" 2>/dev/null; rm -f "$fx/psl" "$DEPLOYS_CONFIG/perf/lowered.tsv"; unset DEPLOYS_PERF_TASKPOLICY
 echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"
 

@@ -2,8 +2,7 @@
 # deploys speed (lib/x-speed.sh): the settings and the job. The rounds themselves run against a stand-in GitHub in
 # tests/prs-tests.sh ("speed mode"). A stand-in launchctl, no real job.
 . "$(dirname "$0")/lib.sh"
-mkdir -p "$tmp/lc" "$tmp/agents"; printf '#!/bin/bash\nexit 0\n' > "$tmp/lc/launchctl"; chmod +x "$tmp/lc/launchctl"
-export PATH="$tmp/lc:$PATH" DEPLOYS_LAUNCH_DIR="$tmp/agents" DEPLOYS_SPEED_CPUS=6 DEPLOYS_SPEED_LOAD=1
+fake_launchctl; export DEPLOYS_SPEED_CPUS=6 DEPLOYS_SPEED_LOAD=1
 c() { bash ./deploys "$@" 2>&1; }
 p="$tmp/agents/app.deploycenter.speed.plist"
 expect "off by default" "$(c speed status --json | jq -c '[.on, .auto.enabled, .auto.threshold, .deploy, .autofix, .workers, .scheduled]')" '[false,false,50,false,true,6,false]'
@@ -45,4 +44,8 @@ DC
 out="$( ( DEPLOYS_LIB=1 . ./deploys; SELF="$tmp/dc.sh"; speed_conf() { echo '{"deploy":true,"autofix":false}'; }; speed_put '.reason = "on by hand" | .tally = null'; speed_after 100; speed_state | jq -r '.tally.deploys' ) 2>/dev/null)"
 expect "deploy on: two started, counted from the JSON" "$(tail -n 1 <<<"$out")" "2"
 has "deploy on: each record is a line" "$out" "[deploy] zfake/blog skipped: failed at this commit"
+# Collecting the workers' state: more than an argument holds (the drafts marked ready are never dropped).
+mkdir -p "$tmp/collect"; jq -nc '{events: [], readied: ([range(40000) | {key: "acme/web#\(.)", value: 1800000000}] | from_entries)}' > "$tmp/collect/acme__web.json"
+rm -f "$DEPLOYS_CONFIG/prs-state.json"; ( DEPLOYS_LIB=1 . ./deploys; speed_collect "$tmp/collect" ) >/dev/null 2>&1
+expect "collect: a large worker state is kept" "$(jq '.readied | length' "$DEPLOYS_CONFIG/prs-state.json" 2>/dev/null)" "40000"
 echo; [ "$fails" = 0 ] && echo "speed tests: all ok" || { echo "speed tests: $fails failed"; exit 1; }

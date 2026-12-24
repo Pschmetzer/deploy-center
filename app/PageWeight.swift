@@ -57,7 +57,8 @@ enum PageWeight {
         running = true
         defer { running = false }
         store.show(Store.Toast(text: L("Measuring pages …", "Seiten werden gemessen …"), ok: true))
-        let r = parse(try? await Tool.run(["page-weight", "--json"], timeout: 300))
-        store.show(Store.Toast(text: line(r), ok: measured(r)))
+        let a = await Tool.answer(["page-weight", "--json"], timeout: 300)
+        let r = parse(a.data)
+        store.show(Store.Toast(text: r == nil ? Tool.failure(line(r), a.why) : line(r), ok: measured(r)))
     }
 }

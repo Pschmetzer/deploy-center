@@ -30,15 +30,10 @@ enum RepoCheck {
         // Says at once that it is checking (up to five minutes); a failure is a failure, not an empty answer.
         store.show(Store.Toast(text: L("Checking the repos …", "Prüfe die Repos …"), ok: true, urgent: true))
         let before = NSPasteboard.general.changeCount
-        let data: Data
         // --exit-zero: a problem is an answer here, not a failure.
-        do { data = try await Tool.run(["repo-check", "--markdown", "--exit-zero"], timeout: 300) } catch {
-            let reason = (error as? ToolError)?.message ?? error.localizedDescription
-            store.show(Store.Toast(text: L("Could not check the repos: \(reason)", "Die Repos ließen sich nicht prüfen: \(reason)"), ok: false))
-            return
-        }
-        guard let text = String(data: data, encoding: .utf8), !text.isEmpty else {
-            store.show(Store.Toast(text: L("The repo check returned nothing. In the terminal: deploys repo-check", "Die Repo-Prüfung lieferte nichts. Im Terminal: deploys repo-check"), ok: false))
+        let a = await Tool.answer(["repo-check", "--markdown", "--exit-zero"], timeout: 300)
+        guard let md = a.data, let text = String(data: md, encoding: .utf8), !text.isEmpty else {
+            store.show(Store.Toast(text: Tool.failure(L("Could not check the repos. In the terminal: deploys repo-check", "Die Repos ließen sich nicht prüfen. Im Terminal: deploys repo-check"), a.why), ok: false))
             return
         }
         if NSPasteboard.general.changeCount != before {

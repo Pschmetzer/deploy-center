@@ -72,7 +72,7 @@ brew install ruff                            # optional
 
 oxlint and ruff run with Deploy Center's own short list of rules that name a bug, no style, and read no config of the repo. Their findings are in the list of code findings next to Semgrep's (`oxlint/…`, `ruff/…`); tests, build output and vendored files are left out. The first nightly check with a new linter is its baseline: only what appears later counts as new. A missing `await` is a warning, which the nightly check does not hand to Claude.
 
-gitleaks, oxlint and ruff work fully offline. OSV-Scanner sends the names and versions of your dependencies to `api.osv.dev`, and Semgrep fetches its rules from `semgrep.dev`; no source code and no secret leaves the Mac ([SECURITY.md](../SECURITY.md#what-is-sent-where)). A missing tool is shown as missing; the others still run. The check runs **no code of the repo**, so it is safe on any repo.
+gitleaks, oxlint and ruff work fully offline. OSV-Scanner sends the names and versions of your dependencies to `api.osv.dev`, and Semgrep fetches its rules from `semgrep.dev`; no source code and no secret leaves the Mac ([SECURITY.md](../SECURITY.md#what-is-sent-where)). A missing tool is shown as missing (the app offers its install command under Settings > Claude > Nightly check); the others still run. The check runs **no code of the repo**, so it is safe on any repo.
 
 **"Fix with Claude"** next to the result starts a bug scan (above) with the OSV and Semgrep findings: rule, file, line and message, at most 30, no code snippets. For a vulnerable package the scan may raise that package to a fixed version, the one exception to "no new dependencies".
 
@@ -87,7 +87,8 @@ deploys scan start <owner/repo> [branch] --findings <id>
 | Variable | Default | |
 |---|---|---|
 | `DEPLOYS_SEMGREP_CONFIG` | `p/default` | Semgrep rules |
-| `DEPLOYS_CHECK_TIMEOUT` | `900` | seconds per tool |
+| `DEPLOYS_CHECK_TIMEOUT` | `900` | seconds per tool; Semgrep checks a large repo in parts, then per part |
+| `DEPLOYS_SEMGREP_PART` | `3000` | files per part |
 
 ## Nightly check: every repo, only what is new
 

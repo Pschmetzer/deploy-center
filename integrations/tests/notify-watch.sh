@@ -314,4 +314,85 @@ expect "owner: no later stand-in in the text" "$(posts | grep -c 'away: kim')" 0
 rm -f "$DEPLOYS_CONFIG/owners.json" "$DEPLOYS_CONFIG/deputies.json"
 expect "escalate: a bad value is refused" "$(DEPLOYS_NOTIFY_ESCALATE_AFTER=x w --now $((t0 + 2700)) >/dev/null 2>&1; echo $?)" 1
 
+# A journal longer than the 3000 lines read at once (only the app shortens it): the run goes through.
+export DEPLOYS_CONFIG="$tmp/cfg-long"; j="$tmp/j-long.jsonl"; : > "$tmp/posts"
+add '{"at":"2026-12-11T09:00:00Z","platform":"Vercel","name":"long-one","result":"live"}'
+w --now $t0 >/dev/null
+awk 'BEGIN { for (i = 0; i < 3500; i++) print "{\"at\":\"2026-12-11T09:30:00Z\",\"platform\":\"cli\",\"name\":\"disk\",\"result\":\"live\",\"detail\":\"line " i "\"}" }' >> "$j"
+add '{"at":"2026-12-11T09:59:00Z","platform":"Vercel","name":"long-one","result":"failed"}'
+expect "a journal over 3000 lines: the run ends well" "$(w --now $t0 >/dev/null 2>&1; echo $?)" 0
+expect "and the new failure is posted" "$(posts | grep -c 'long-one is Failed')" 1
+
+# PagerDuty is never sent a list: every event opens or closes its own incident.
+export DEPLOYS_CONFIG="$tmp/cfg-pd"; j="$tmp/j-pd.jsonl"; : > "$j"; : > "$tmp/posts"
+w --now $t0 >/dev/null
+add '{"at":"2026-12-11T09:59:00Z","platform":"Vercel","name":"a-one","result":"failed"}' '{"at":"2026-12-11T09:59:01Z","platform":"Vercel","name":"b-two","result":"failed"}' \
+    '{"at":"2026-12-11T09:59:02Z","platform":"Vercel","name":"c-three","result":"live"}'
+printf '%s' '{"routes":[{"to":"PD_URL","format":"pagerduty"}]}' > "$tmp/r-pd.json"
+expect "PagerDuty: a burst stays one event each, each with its incident key" "$(PD_URL=https://events.pagerduty.com/v2/enqueue w --now $t0 --dry-run --routes "$tmp/r-pd.json" 2>&1 | grep '^{' | jq -r '"\(.event_action) \(.dedup_key)"' | tr '\n' ' ')" "trigger deploy-center/a-one trigger deploy-center/b-two resolve deploy-center/c-three "
+
+# A live deploy says what went live: the pull requests of its journal line, 10 at most.
+export DEPLOYS_CONFIG="$tmp/cfg-pr"; j="$tmp/j-pr.jsonl"; : > "$j"; : > "$tmp/posts"
+w --now $t0 >/dev/null
+prs="$(jq -cn '[range(12) | {n: (100 - .), title: "Change \(.)"}] | .[0].title = "Fix <!channel> [x](https://evil.example)\nsecond"')"
+add "{\"at\":\"2026-12-11T09:59:00Z\",\"platform\":\"Vercel\",\"name\":\"pr-web\",\"result\":\"live\",\"prs\":$prs,\"prsPartial\":true}"
+w --now $t0 >/dev/null
+block="$(posts | cut -d' ' -f2- | jq -r '.blocks[2].text.text')"
+expect "now live: the heading, 10 titles, then how many more, and that the list is partial" "$(printf '%s\n' "$block" | wc -l | tr -d ' '):$(head -n 1 <<<"$block"):$(tail -n 2 <<<"$block" | tr '\n' '|')" "13:*Now live*:+2 more|(list incomplete)|"
+contains "now live: Slack cannot be pinged by a title" "$block" '#100 Fix &lt;!channel&gt; [x](https://evil.example) second'
+ev="$(jq -cn --argjson p "$prs" '{project:"pr-web", status:"live", prs:$p}')"
+. lib/post.sh
+webhook_event_body discord "$ev" "" Open
+expect "now live: Discord gets no link of a title" "$(jq -r '.embeds[0].fields[-1] | .name + ":" + (.value | split("\n")[0])' <<<"$WEBHOOK_BODY")" "Now live:#100 Fix <!channel> (x)(https://evil.example) second"
+webhook_event_body teams "$ev" "" Open
+contains "now live: Teams lists them too" "$(jq -r '[.attachments[0].content.body[].text // empty] | join("|")' <<<"$WEBHOOK_BODY")" 'Now live|#100 Fix <!channel> (x)'
+DEPLOYS_LANG=de webhook_event_body plain "$ev" "" Open
+contains "now live: German text" "$(jq -r .text <<<"$WEBHOOK_BODY")" $'Jetzt live:\n#100 Fix'
+contains "now live: German more" "$(jq -r .text <<<"$WEBHOOK_BODY")" '+2 weitere'
+: > "$tmp/posts"
+add '{"at":"2026-12-11T09:59:10Z","platform":"Vercel","name":"pr-a","result":"live","prs":[{"n":7,"title":"New cart"}]}' '{"at":"2026-12-11T09:59:11Z","platform":"Vercel","name":"pr-b","result":"live"}' '{"at":"2026-12-11T09:59:12Z","platform":"Vercel","name":"pr-c","result":"failed","prs":[{"n":8,"title":"Not live"}]}'
+w --now $t0 >/dev/null
+expect "now live: a burst names them after all its lines, not for a failure" "$(posts | cut -d' ' -f2- | jq -r .text)" $'Deploy Center: 3 deploys\n- pr-a is live\n- pr-b is live\n- pr-c failed\nNow live, pr-a:\n    #7 New cart'
+long="$(jq -cn '[range(10) | {n: ., title: ("A long pull request title, number \(.) of this release " * 2)}]')"
+: > "$tmp/posts"; printf '%s' '{"routes":[{"to":"DC_URL","format":"discord"}]}' > "$tmp/r-dc.json"
+add "{\"at\":\"2026-12-11T09:59:20Z\",\"platform\":\"Vercel\",\"name\":\"big-a\",\"result\":\"live\",\"prs\":$long}" "{\"at\":\"2026-12-11T09:59:21Z\",\"platform\":\"Vercel\",\"name\":\"big-b\",\"result\":\"live\",\"prs\":$long}" \
+    "{\"at\":\"2026-12-11T09:59:22Z\",\"platform\":\"Vercel\",\"name\":\"big-c\",\"result\":\"failed\"}"
+DC_URL=https://dc.example.test/h w --now $t0 --routes "$tmp/r-dc.json" >/dev/null
+contains "now live: titles cut off for Discord never take a failure with them" "$(posts | cut -d' ' -f2- | jq -r .content)" '- big-c failed'
+
+# A deploy forced past a gate: said with who and why. The app writes "forced" for the live deploy itself.
+export DEPLOYS_CONFIG="$tmp/cfg-force"; j="$tmp/j-force.jsonl"; : > "$j"; : > "$tmp/posts"
+add '{"at":"2026-12-11T09:00:00Z","platform":"Vercel","name":"f-web","result":"failed"}'
+w --now $t0 >/dev/null
+add '{"at":"2026-12-11T09:59:00Z","platform":"Vercel","name":"f-web","result":"forced","seconds":40,"by":"dev-one","detail":"Deployed inside the deploy window: hotfix key FAKE-TOKEN-aaaaaaaaaaaaaaaaaaaaaaaa","prs":[{"n":3,"title":"Fix pay"}]}'
+DEPLOYS_NOTIFY_ESCALATE_AFTER=1 w --now $t0 >/dev/null
+fp="$(posts | cut -d' ' -f2- | jq -r '[.blocks[0].text.text] + [.blocks[1].fields[] | .text | gsub("\n"; " ")] + [.blocks[2].text.text // ""] | join("|")')"
+expect "forced: one message (the live deploy ends the failure, nothing is escalated)" "$(posts | wc -l | tr -d ' ')" 1
+contains "forced: it is live" "$fp" 'f-web is Live'
+contains "forced: who" "$fp" '*Started by* dev-one'
+contains "forced: why, keys masked" "$fp" '*Forced* Deployed inside the deploy window: hotfix key [masked]'
+contains "forced: and what went live" "$fp" '#3 Fix pay'
+: > "$tmp/posts"
+printf '%s' '{"routes":[{"to":"LEAD_URL","events":["forced"]}],"quiet":{"from":"00:00","to":"23:59","except":["forced"]}}' > "$tmp/r-force.json"
+add '{"at":"2026-12-11T09:59:30Z","platform":"Vercel","name":"f-api","result":"forced","by":"dev-two","detail":"Deployed in the window \"Friday\": incident"}' \
+    '{"at":"2026-12-11T09:59:31Z","platform":"Vercel","name":"f-shop","result":"failed","detail":"Forced inside the deploy window (incident): build broke"}' \
+    '{"at":"2026-12-11T09:59:32Z","platform":"Vercel","name":"f-doc","result":"live"}'
+LEAD_URL=https://lead.example.test/h w --now $t0 --routes "$tmp/r-force.json" >/dev/null
+expect "forced: a route of its own gets the start of the CLI and the failed one, through quiet hours" "$(posts | wc -l | tr -d ' ')" 2
+contains "forced: the start of the CLI says the rule and the reason, not that it is live" "$(posts | grep f-api | cut -d' ' -f2- | jq -r '.blocks[0].text.text + "|" + (.blocks[1].fields[-1].text | gsub("\n"; " "))')" 'f-api: deploy forced|*Forced* Deployed in the window "Friday": incident'
+contains "forced: a failed one stays failed" "$(posts | grep f-shop | cut -d' ' -f2- | jq -r '.blocks[0].text.text')" 'f-shop is Failed'
+: > "$tmp/posts"
+add '{"at":"2026-12-11T09:59:40Z","platform":"Vercel","name":"f-a","result":"forced","detail":"Deployed in the window \"Friday\": x"}' '{"at":"2026-12-11T09:59:41Z","platform":"Vercel","name":"f-b","result":"live"}' '{"at":"2026-12-11T09:59:42Z","platform":"Vercel","name":"f-c","result":"live"}'
+expect "forced: in a list too" "$(w --now $t0 >/dev/null; posts | cut -d' ' -f2- | jq -r .text | sed -n 2p)" '- f-a was forced – forced: Deployed in the window "Friday": x'
+expect "forced: the app still writes the two texts watch.sh knows" "$(grep -c -e 'L("Deployed inside the deploy window: ", "Im Deploy-Fenster deployt: ")' -e 'L("Forced inside the deploy window (\\($0)): ", "Im Deploy-Fenster erzwungen (\\($0)): ")' ../app/Store.swift)" 2
+
+# A forced deploy that went live is timed as itself, not as the build before it.
+export DEPLOYS_CONFIG="$tmp/cfg-fslow" j="$tmp/j-fslow.jsonl"; : > "$j"; : > "$tmp/posts"
+for d in 01 02 03 04 05; do add "{\"at\":\"2026-12-${d}T10:00:00Z\",\"platform\":\"Vercel\",\"name\":\"fs-web\",\"result\":\"live\",\"seconds\":100}"; done
+add '{"at":"2026-12-06T10:00:00Z","platform":"Vercel","name":"fs-web","result":"live","seconds":300}'
+w --now $t0 >/dev/null
+add '{"at":"2026-12-11T09:59:00Z","platform":"Vercel","name":"fs-web","result":"forced","seconds":100,"detail":"Deployed inside the deploy window: x"}'
+w --now $t0 >/dev/null
+case "$(posts)" in *Usually*) fail "forced: a build of usual time is not called slower for the one before it" "marked" ;; *fs-web*) ok "forced: a build of usual time is not called slower for the one before it" ;; *) fail "forced: a build of usual time is not called slower for the one before it" "nothing posted" ;; esac
+
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

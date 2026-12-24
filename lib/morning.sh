@@ -6,7 +6,8 @@
 #
 # From what this Mac already has: the journal (deployed, failed), prs-state.json of `deploys prs` (merged),
 # autofix.json (handed to the routine), the newest bug scan of `deploys codex` (codex/<date>.json, lib/x-codex.sh) and
-# `deploys changed` (still waiting; --offline leaves it out) and yesterday's `deploys claude-report` (lib/x-claude-report.sh). Reads
+# `deploys changed` (still waiting; --offline leaves it out), `deploys costs` (far above usual; also left out offline) and
+# yesterday's `deploys claude-report` (lib/x-claude-report.sh). Reads
 # only; starts nothing. The text goes to $CONFIG_DIR/morning/<date>.txt (the newest 30 are kept) and one line to
 # af_notify (the Mac notification, and DEPLOYS_NOTIFY_CMD when you set one). Sourced by deploys; uses
 # journal_file, af_notify, af_state, job_on, job_off, job_plist, atomic_write, SELF, die and json from there.
@@ -15,7 +16,7 @@ MORNING_KEEP=30
 
 # morning_from <now> <hours> <prs state JSON> <autofix state JSON> <waiting JSON or null>; stdin: the journal.
 morning_from() {
-  jq -cRs --argjson now "$1" --argjson h "$2" --argjson prs "$3" --argjson af "$4" --argjson w "$5" '
+  jq -cRs --argjson now "$1" --argjson h "$2" --slurpfile prs <(printf '%s' "$3") --argjson af "$4" --argjson w "$5" '
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
     def started: (.result == "live") or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
@@ -26,7 +27,7 @@ morning_from() {
        # Open failures only: a later start or live of the same project has repaired it.
        failed:($l | map(select(started or .result == "failed")) | group_by([.platform, .name]) | map(sort_by(.t) | last | select(.result == "failed"))
          | map({name:(.name // "" | clean), platform:(.platform // "" | clean), detail:((.detail // "") | clean)}) | unique_by(.name + .platform)),
-       merged:([($prs.events // [])[] | select(.kind == "merge" and .result == "merged" and (.at // 0) >= $since)
+       merged:([($prs[0].events // [])[] | select(.kind == "merge" and .result == "merged" and (.at // 0) >= $since)
          | {repo:(.repo // "" | clean), pr:(.pr // null), title:((.title // "") | clean)}] | unique_by(.repo + "#" + (.pr | tostring))),
        autofix:([($af.fires // [])[] | select((.at // 0) >= $since and (.status // "") == "fired") | (.project // "" | clean)] as $f
          | {handedOver:($f | length), projects:($f | unique)}),
@@ -104,6 +105,16 @@ morning_claude() {
   jq -c --argjson c "${c:-null}" '. + {claude: $c}'
 }
 
+# morning_costs <offline>: stdin is morning JSON; adds costSpikes: what Vercel billed on the last day far above usual, per
+# service and project (the spikes of `deploys costs`); [] offline, without Vercel or when the charges cannot be read.
+morning_costs() {
+  local c="[]"
+  if [ "${1:-0}" = 0 ] && declare -F is_enabled >/dev/null && is_enabled vercel; then
+    c="$("$SELF" costs 15 --json 2>/dev/null </dev/null | jq -c '(.days[-1].day) as $d | [.spikes[]? | select(.day == $d)]' 2>/dev/null)" || c="[]"
+  fi
+  jq -c --argjson c "${c:-[]}" '. + {costSpikes: $c}'
+}
+
 # morning_todo: stdin is morning JSON; adds todo (at most 3): what no automatic part settles by itself, each with the
 # command that does it. Also onlyHere: checkouts with commits or changes on no remote, idle for 3 days or more
 # (the last `deploys repos stranded`; nothing is scanned here).
@@ -140,6 +151,8 @@ morning_text() {
     "  Handed to autofix: \(.autofix.handedOver)\(if .autofix.handedOver > 0 then " (\(.autofix.projects | join(", ")))" else "" end)",
     (if .waiting == null then "  Still waiting: not read (offline, or the platforms could not be asked)"
      else "  Still waiting: \(.waiting | length)", (.waiting[] | "    \(.name) (\(.platform))\(if .commits then ", \(.commits) commit\(if .commits == 1 then "" else "s" end)" else "" end)") end),
+    (if ((.costSpikes // []) | length) > 0 then "  Cost far above usual on \(.costSpikes[0].day):",
+       (.costSpikes[] | "    \(.service)\(if .project then " (\(.project))" else "" end): $\(.cost * 100 | round / 100), usually $\(.usual * 100 | round / 100)") else empty end),
     (if .codex then "  Codex bugs: \(.codex.findings)"
        + (if .codex.high > 0 then " (\(.codex.high) high)" else "" end)
        + (if (.codex.repos | length) > 0 then " in " + (.codex.repos | map("\(.repo) \(.findings)") | join(", ")) else "" end)
@@ -161,6 +174,7 @@ morning_line() {
   jq -r '"\(.deployed | length) deployed, \(.failed | length) failed, \(.merged | length) PR\(if (.merged | length) == 1 then "" else "s" end) merged"
     + (if .waiting == null then "" else ", \(.waiting | length) waiting" end)
     + (if .autofix.handedOver > 0 then ", \(.autofix.handedOver) to autofix" else "" end)
+    + (if ((.costSpikes // []) | length) > 0 then ", \(.costSpikes | length) cost far above usual" else "" end)
     + (if .codex and .codex.findings > 0 then ", \(.codex.findings) Codex finding\(if .codex.findings > 1 then "s" else "" end)" else "" end)'
 }
 
@@ -217,6 +231,7 @@ morning_main() {
   out="$(morning_cloudfit <<<"$out")"
   out="$(morning_autofix_stale "$offline" <<<"$out")"
   out="$(morning_claude "$offline" <<<"$out")"
+  out="$(morning_costs "$offline" <<<"$out")"
   out="$(morning_todo <<<"$out")"
   txt="$(morning_text <<<"$out")"
   if [ "$file" = 1 ]; then

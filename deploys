@@ -251,7 +251,7 @@
 #   verify           0 healthy, 1 failed and rolled back, 2 failed and not rolled back, 3 nothing checked
 #   ci               0 green or no checks, 1 red, 2 still pending or GitHub not reachable (--json: always 0, unless --exit-code)
 #   doctor --text --strict   1 when a line says FIX
-#   certs 1 a certificate expires soon; creds 1 a key is not accepted; secrets 1 a hit, 3 none but not every file had a patch
+#   certs 1 a certificate expires soon; creds 1 a key is there but not confirmed as accepted; secrets 1 a hit, 3 none but not every file had a patch
 #   journal verify 1 the chain is broken
 #   idle, doctor (without --strict)   always 0
 #   window           0 open, 1 closed, 2 window.json could not be read
@@ -775,6 +775,20 @@ active_providers() {
   return 0
 }
 provider_on() { is_enabled "$1" && ( "${1}_ready" ) >/dev/null 2>&1; }
+# creds_state <key source> <ready true|false>, the <p>_doctor object on stdin: {accepted, state}. state is ok, missing
+# (no key), rejected (the platform refused it), unreachable (no answer) or incomplete (something else is missing).
+creds_state() {
+  jq -c --arg src "$1" --argjson ready "$2" '
+    ([.keyOk, .tokenOk, .tokenValid, .credentialsValid, .renderKeyOk, .vercelLoggedIn] | map(select(. != null)) | .[0]) as $ok
+    | (.error // .renderKeyError // .vercelError // .note // "") as $e
+    | ($ok == true or ($ok == null and $ready)) as $acc
+    | {accepted:$acc, state:(
+        if $acc then (if $ready then "ok" else "incomplete" end)
+        elif $src == "missing" then "missing"
+        elif $e | test("HTTP (000|429|5[0-9][0-9])|no answer|timed out|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|ECONN|could not resolve|failed to connect|fetch failed|network"; "i") then "unreachable"
+        elif $e | test("HTTP 40[13]|unauthori[sz]ed|not authori[sz]ed|forbidden|bad credentials|(token|key|credential)[^.]*(invalid|expired|revoked|not valid|wrong)|invalid (token|api key|key)|no existing credentials|cannot sign in|not logged in"; "i") then "rejected"
+        else "incomplete" end)}'
+}
 # A field of a provider's meta, without jq (doctor runs without it): label, noun.
 meta_str() { "${1}_meta" | grep -Eo "\"$2\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" | head -n 1 | sed -E 's/^"[^"]*"[[:space:]]*:[[:space:]]*"//; s/"$//'; }
 
@@ -1168,16 +1182,23 @@ provider_json() {
 
 # Every project on every active provider, each marked with its platform. All read at once.
 # A provider that is set up here but cannot be read is named on stderr and makes this return 1:
-# an empty list must never stand for "all up to date".
+# an empty list must never stand for "all up to date". One you turned on that is not set up is
+# named too (a warning, same exit code); Vercel and Render, on by default, are not.
 all_json() {
   local t rc=0 p why; t="$(mktemp -d)"
   trap_fn exit_rmrf "$t"
-  for p in $(active_providers); do
-    # Its key sits in a keychain that cannot be read (locked under launchd or SSH): say that, not
-    # the provider's own "no token" (Render says it itself).
-    if [ "$p" != render ] && ! ( "${p}_ready" ) >/dev/null 2>&1 && keychain_broken "$p"; then
-      echo "Error: $(meta_str "$p" label): the keychain could not be read (locked? run it in a logged-in session, or set $(key_env_names "$p"))" > "$t/$p.err"
-      : > "$t/$p.failed"; continue
+  for p in $(enabled_providers); do
+    if ! ( "${p}_ready" ) >/dev/null 2>&1; then
+      if ! keychain_broken "$p"; then
+        meta_flag "$p" defaultOn || echo "Warning: $(meta_str "$p" label) is on but not set up, so it was not read. See: deploys providers" >&2
+        continue
+      fi
+      # Its key sits in a keychain that cannot be read (locked under launchd or SSH): say that, not
+      # the provider's own "no token" (Render says it itself).
+      if [ "$p" != render ]; then
+        echo "Error: $(meta_str "$p" label): the keychain could not be read (locked? run it in a logged-in session, or set $(key_env_names "$p"))" > "$t/$p.err"
+        : > "$t/$p.failed"; continue
+      fi
     fi
     # with_timeout: a provider that hangs must not hang `changed`, the app and `plan` with it.
     ( with_timeout "${DEPLOYS_PROVIDER_TIMEOUT:-600}" "$SELF" "$p" json 2>"$t/$p.err" | jq --arg p "$p" 'map(. + {platform:$p})' > "$t/$p.json" || : > "$t/$p.failed" ) &
@@ -1653,7 +1674,10 @@ cost_day() {
           | map({name:(.[0].ServiceName // .[0].ChargeDescription // "?"), cost:(map(.BilledCost) | add // 0)})),
         build:(map(select(.ServiceCategory=="Build & Deploy" or ((.ServiceName // "")|test("Build")))) | map(.BilledCost) | add // 0),
         projects:(map(select((.ServiceName // "")|test("Build"))) | group_by(.Tags.ProjectName // "?")
-          | map({name:(.[0].Tags.ProjectName // "?"), build:(map(.BilledCost)|add)}))}' \
+          | map({name:(.[0].Tags.ProjectName // "?"), build:(map(.BilledCost)|add)})),
+        items:(group_by([.ServiceName // .ChargeDescription // "?", .Tags.ProjectName])
+          | map({service:(.[0].ServiceName // .[0].ChargeDescription // "?"), project:.[0].Tags.ProjectName, cost:(map(.BilledCost) | add // 0)})
+          | map(select(.cost > 0)))}' \
     > "$out/$from.json" 2>/dev/null || true
 }
 par_fn cost_day days_ago test_today
@@ -1781,10 +1805,10 @@ af_mask() {
 # Open (or merged) autofix PRs of one project: gh REST only, branch claude/autofix-<project>-*.
 af_prs() {  # af_prs <owner/repo> <project> <open|closed>
   # By its branch (claude/autofix-<project>-<sha7>), or by the title the routine is told to use
-  # ("autofix(<project>): …") when the session named its branch differently.
+  # ("autofix(<project>): …") when the session named its branch differently. Never a fork's PR: a stranger can open one.
   # The project name goes to jq as --arg, never into the filter text.
   gh api --cache 2m "repos/$1/pulls?state=$3&per_page=100&sort=updated&direction=desc" \
-    | jq -c --arg b "claude/autofix-$2-" --arg t "autofix($2):" '[.[] | select((.head.ref | startswith($b)) or ((.title // "") | startswith($t))) | {number, merged_at, closed_at, merge_commit_sha, ref:.head.ref, title:(.title // ""), url:.html_url}]'
+    | jq -c --arg b "claude/autofix-$2-" --arg t "autofix($2):" '[.[] | select(.head.repo.full_name == .base.repo.full_name and ((.head.ref | startswith($b)) or ((.title // "") | startswith($t)))) | {number, merged_at, closed_at, merge_commit_sha, ref:.head.ref, title:(.title // ""), url:.html_url}]'
 }
 
 # One fire. The token goes to curl on stdin, never as an argument. Prints "<code>\t<body>".
@@ -2103,7 +2127,7 @@ af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that o
       st="$(echo "$st" | jq --arg d "$did" '(.fires[] | select(.deployId == $d)).done = true')"
       echo "autofix: $p is no longer failed."; continue
     fi
-    prs="$(af_prs "$repo" "$p" closed 2>/dev/null)" || { echo "autofix: could not ask GitHub about $p" >&2; rc=1; continue; }
+    af_ask_prs "$plat" "$p" "$repo" closed || { rc=1; continue; }; prs="$AF_PRS"
     # Only the fire's own PR: its branch, or the PR recorded for it (af_own_prs, lib/autofixcfg.sh); the newest merge of those.
     prs="$(echo "$prs" | af_own_prs "$fb" "$p" "$(echo "$f" | jq -r '.prNumber // ""')")" || { echo "autofix: the PRs of $p could not be read" >&2; rc=1; continue; }
     m="$(echo "$prs" | jq -c --argjson at "$(echo "$f" | jq .at)" '[.[] | select(.merged_at != null and ((.merged_at | fromdateiso8601) > $at))][0] // empty')"
@@ -2241,7 +2265,7 @@ sc_claude() {  # sc_claude <dir> <prompt> [<stdin file>]: the report on stdout. 
 }
 sc_open_prs() {  # open scan PRs of a repo
   # --paginate: from the 101st open PR on the page would not show our own scan PRs, and they would be opened twice.
-  gh api --paginate "repos/$1/pulls?state=open&per_page=100" | jq -cs --arg b "claude/scan-$(sc_slug "${1#*/}")-" '[.[][] | select(.head.ref | startswith($b)) | {number, url:.html_url}]'
+  gh api --paginate "repos/$1/pulls?state=open&per_page=100" | jq -cs --arg b "claude/scan-$(sc_slug "${1#*/}")-" '[.[][] | select(.head.repo.full_name == .base.repo.full_name and (.head.ref | startswith($b))) | {number, url:.html_url}]'
 }
 sc_pr() { gh pr create --repo "$1" --head "$2" --base "$3" --title "$4" --body-file "$5"; }
 
@@ -2424,6 +2448,7 @@ sc_reap() {
 # handed to Claude or put in a PR. A leaked key is fixed by rotating it, not by a commit.
 CHECK_SEMGREP_CONFIG="${DEPLOYS_SEMGREP_CONFIG:-p/default}"
 CHECK_TIMEOUT="${DEPLOYS_CHECK_TIMEOUT:-900}"
+CHECK_SEMGREP_PART="${DEPLOYS_SEMGREP_PART:-3000}"
 ck_has() { command -v "$1" >/dev/null 2>&1; }
 CK_SECRET_RE='secret|credential|password|token|api[-_.]?key|private[-_.]?key'
 ck_tools() { jq -nc --argjson o "$(ck_has osv-scanner && echo true || echo false)" --argjson g "$(ck_has gitleaks && echo true || echo false)" \
@@ -2442,17 +2467,27 @@ ck_osv() {
     *) jq -nc --arg e "osv-scanner exited $rc" '{status:"error", count:0, items:[], error:$e}' ;;
   esac
 }
+# A large repo goes through Semgrep in parts of CHECK_SEMGREP_PART files, each with its own time limit: a part that runs out
+# of time costs only its own findings. The status is "error" then all the same, for not everything was checked.
 ck_semgrep() {
   ck_has semgrep || { echo '{"status":"missing","count":0,"items":[]}'; return; }
-  local out rc=0; out="$(cd "$1" && ck_limit semgrep scan --config "$CHECK_SEMGREP_CONFIG" ${CK_RULES[@]+"${CK_RULES[@]}"} --metrics=off --json --quiet . 2>/dev/null)" || rc=$?
-  # A failed run with no finding is not "clean" (bad config, no network, timeout).
-  if [ "$rc" != 0 ] && [ "$(echo "$out" | jq '.results | length' 2>/dev/null)" -gt 0 ] 2>/dev/null; then rc=0; fi
-  [ "$rc" = 0 ] || { jq -nc --arg e "semgrep exited $rc" '{status:"error", count:0, items:[], error:$e}'; return; }
+  local out rc last=0 bad=0 n=0 i f all="" files=()
+  while IFS= read -r -d '' f; do files+=("./$f"); done < <(git -C "$1" ls-files -z 2>/dev/null | SKIP="$CK_LINT_SKIP" perl -0ne 'chomp; print "$_\0" unless m{$ENV{SKIP}}')
+  [ "${#files[@]}" -gt "$CHECK_SEMGREP_PART" ] || files=(.)
+  for ((i = 0; i < ${#files[@]}; i += CHECK_SEMGREP_PART)); do
+    n=$((n + 1)); rc=0
+    # --timeout: seconds per file and rule. One time-out ends the file; the normal 5 s and 3 tries cost minutes and found no more.
+    out="$(cd "$1" && ck_limit semgrep scan --config "$CHECK_SEMGREP_CONFIG" ${CK_RULES[@]+"${CK_RULES[@]}"} --timeout 2 --timeout-threshold 1 --metrics=off --json --quiet "${files[@]:i:CHECK_SEMGREP_PART}" 2>/dev/null)" || rc=$?
+    # A failed run with no finding is not "clean" (bad config, no network, timeout).
+    if out="$(jq -ec --argjson rc "$rc" '.results | arrays | select($rc == 0 or length > 0)' <<<"$out" 2>/dev/null)"; then all="$all$out"
+    else bad=$((bad + 1)); last="$rc"; fi
+  done
   # Secret rules apart: they are counted with gitleaks as keys to rotate, never as code to fix.
-  echo "$out" | jq -ec --arg re "$CK_SECRET_RE" '[.results[]? | {rule:.check_id, file:.path, line:.start.line, severity:.extra.severity, message:(.extra.message // "" | .[0:300])}]
+  jq -sc --arg re "$CK_SECRET_RE" --argjson n "$n" --argjson bad "$bad" --argjson rc "$last" '
+      [.[][] | {rule:.check_id, file:(.path | ltrimstr("./")), line:.start.line, severity:.extra.severity, message:(.extra.message // "" | .[0:300])}]
       | (map(select(.rule | test($re; "i") | not))) as $code | (map(select(.rule | test($re; "i"))) | map({rule, file, line})) as $sec
-      | {status:(if length > 0 then "found" else "clean" end), count:($code | length), items:$code, secrets:$sec}' 2>/dev/null \
-    || jq -nc --arg e "semgrep exited $rc" '{status:"error", count:0, items:[], error:$e}'
+      | {status:(if $bad > 0 then "error" elif length > 0 then "found" else "clean" end), count:($code | length), items:$code, secrets:$sec}
+        + (if $bad == 0 then {} elif $n == 1 then {error:"semgrep exited \($rc)"} else {error:"semgrep: \($bad) of \($n) parts not checked (exit \($rc))"} end)' <<<"$all"
 }
 
 ck_fail() { sc_edit '.checks = ((.checks // []) | map(if .id == $i then . + {status:"failed", error:$e} else . end))' --arg i "$1" --arg e "$2"; }
@@ -3319,6 +3354,8 @@ provider_cmd() {
   case "$verb" in
     rollback|cancel)
       local prc=0 jr=rollback jd="Rolled back"; [ "$verb" = cancel ] && { jr=cancelled; jd="Cancelled"; }
+      # Noted before the call: one without an answer may have gone through, and a note about a commit still live holds nothing.
+      [ "$verb" != rollback ] || ! declare -F rolledback_remember >/dev/null || rolledback_remember "$p" "$name" "${DEPLOYS_JOURNAL_NAME:-$name}"
       "$fn" "$@" || prc=$?
       if [ "$prc" = 0 ]; then journal_cli "$p" "${DEPLOYS_JOURNAL_NAME:-$name}" "$jr" "$jd from the terminal${2:+ ($2)}"
       else journal_cli "$p" "${DEPLOYS_JOURNAL_NAME:-$name}" failed "$verb failed from the terminal"; fi
@@ -3759,8 +3796,8 @@ case "${1:-} ${2:-}" in
     ro=false; [ -z "$(readonly_from)" ] || ro=true
     cfgw=false; { mkdir -p "$CONFIG_DIR" 2>/dev/null && [ -w "$CONFIG_DIR" ]; } && cfgw=true
     # jobsMissing: "autofix:gh" = the autofix job's PATH no longer finds gh; deploys <job> schedule on renews it.
-    dj="$(printf '{"jq":%s%s,"githubCli":%s,"githubLoggedIn":%s,"gitlabCli":%s,"gitlabLoggedIn":%s,"jqVersion":"%s","bashVersion":"%s","readonly":%s,"perl":%s,"curl":%s,"jobsMissing":%s,"githubRateLimit":%s,"configWritable":%s}' \
-      "$(has jq)" "$pf" "$(has gh)" "$glogin" "$(has glab)" "$gllogin" "$jqv" "${BASH_VERSION%%(*}" "$ro" "$(has perl)" "$(has curl)" "$(job_missing_json)" "$grl" "$cfgw")"
+    dj="$(printf '{"jq":%s%s,"githubCli":%s,"githubLoggedIn":%s,"gitlabCli":%s,"gitlabLoggedIn":%s,"jqVersion":"%s","bashVersion":"%s","readonly":%s,"perl":%s,"curl":%s,"npm":%s,"jobsMissing":%s,"githubRateLimit":%s,"configWritable":%s}' \
+      "$(has jq)" "$pf" "$(has gh)" "$glogin" "$(has glab)" "$gllogin" "$jqv" "${BASH_VERSION%%(*}" "$ro" "$(has perl)" "$(has curl)" "$(has npm)" "$(job_missing_json)" "$grl" "$cfgw")"
     # doctor --text: one line per thing, "ok" or "FIX" with the command that fixes it (the JSON stays the default:
     # the app reads it). Without jq there is nothing to render with, so the JSON is printed.
     dtext=""; dstrict=""; dfix=""
@@ -4961,8 +4998,8 @@ case "${1:-} ${2:-}" in
 
   "creds "*)
     # creds [--max-age 90] [--json]: for each platform that is on: where its key comes from (environment, keychain, the
-    # platform's own login), whether it is accepted, and how old a keychain key is (older than --max-age days: rotate it).
-    # Reads only; the key is never shown.
+    # platform's own login), whether the platform accepts it (asked through <p>_doctor, all at once), and how old a keychain
+    # key is (older than --max-age days: rotate it). Reads only; the key is never shown.
     cmax=90; shift
     while [ $# -gt 0 ]; do
       case "$1" in
@@ -4971,22 +5008,28 @@ case "${1:-} ${2:-}" in
       esac
       shift
     done
-    cj="[]"; crc=0
+    cj="[]"; crc=0; cdir="$(mktemp -d)"
+    for p in $(enabled_providers); do ( "${p}_doctor" </dev/null >"$cdir/$p" 2>/dev/null ) & done
+    wait
     for p in $(enabled_providers); do
       src="login"; age=""
       if key_of_env "$p"; then src="environment"
       elif "${p}_meta" | grep -q '"keychain":"' && security find-generic-password -a "${USER:-$(id -un)}" -s "deploy-center-$p" >/dev/null 2>&1; then src="keychain"; age="$(keychain_age_days "$p")"
       elif "${p}_meta" | grep -q '"keychain":"'; then src="missing"; fi
-      acc=false; ( "${p}_ready" ) >/dev/null 2>&1 && acc=true
-      [ "$src" != missing ] || [ "$acc" != true ] || src="keychain (older name)"
+      ready=false; ( "${p}_ready" ) >/dev/null 2>&1 && ready=true
+      [ "$src" != missing ] || [ "$ready" != true ] || src="keychain (older name)"
       old=false; [ -z "$age" ] || [ "$age" -lt "$cmax" ] || old=true
-      # A provider without any key is not set up, not rejected: only a key that is refused sets exit 1.
-      [ "$acc" = true ] || [ "$src" = missing ] || crc=1
-      cj="$(echo "$cj" | jq -c --arg p "$p" --arg l "$(meta_str "$p" label)" --arg s "$src" --arg a "$age" --argjson acc "$acc" --argjson old "$old" \
-        '. + [{platform:$p, label:$l, source:$s, accepted:$acc, keyAgeDays:(if $a == "" then null else ($a | tonumber) end), rotate:$old}]')"
+      doc="$(jq -c 'objects' "$cdir/$p" 2>/dev/null)" || doc=""
+      [ -n "$doc" ] || doc='{"keyOk":false,"error":"no answer from the check"}'   # a check that died confirmed nothing
+      cs="$(creds_state "$src" "$ready" <<<"$doc")" || cs='{"accepted":false,"state":"incomplete"}'
+      # A provider without any key is not set up, not rejected: only a key that could not be confirmed sets exit 1.
+      [ "$(jq -r '.accepted or .state == "missing"' <<<"$cs")" = true ] || crc=1
+      cj="$(echo "$cj" | jq -c --arg p "$p" --arg l "$(meta_str "$p" label)" --arg s "$src" --arg a "$age" --argjson cs "$cs" --argjson old "$old" \
+        '. + [{platform:$p, label:$l, source:$s} + $cs + {keyAgeDays:(if $a == "" then null else ($a | tonumber) end), rotate:$old}]')"
     done
+    rm -rf "$cdir"
     if [ "$json" = 1 ]; then echo "$cj"; exit "$crc"; fi
-    echo "$cj" | jq -r --argjson m "$cmax" '.[] | [.label, .source, (if .accepted then "ok" elif .source == "missing" then "not set up" else "NOT accepted" end), (if .keyAgeDays == null then "-" else "\(.keyAgeDays) day\(if .keyAgeDays == 1 then "" else "s" end)" end), (if .rotate then "older than \($m) days: rotate it" else "" end)] | @tsv' \
+    echo "$cj" | jq -r --argjson m "$cmax" '.[] | [.label, .source, ({ok:"ok", missing:"not set up", rejected:"NOT accepted", unreachable:"not reachable", incomplete:"setup incomplete"}[.state]), (if .keyAgeDays == null then "-" else "\(.keyAgeDays) day\(if .keyAgeDays == 1 then "" else "s" end)" end), (if .rotate then "older than \($m) days: rotate it" else "" end)] | @tsv' \
       | (printf 'PLATFORM\tKEY FROM\tSTATE\tKEY AGE\tNOTE\n'; cat) | table
     exit "$crc" ;;
 

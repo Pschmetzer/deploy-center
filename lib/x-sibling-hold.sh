@@ -3,23 +3,24 @@
 #
 #   deploys sibling-hold <backend> <web> [--json]
 #
-# Looks at the newest build of the backend. When it failed (ERROR, FAILED, failure), the web that goes with it should
-# stay out of the queue: it would start against a backend that is not there. Prints hold or go. Reads only, starts and
+# Looks at the newest build of the backend (its phase, else its raw state). When it failed or is still queued or
+# building, the web that goes with it should stay out of the queue: it would start against a backend that is not there
+# (yet). Prints hold or go. Reads only, starts and
 # stops nothing; use it in a script before `deploys deploy <web> ...`. Exit 1 on hold, 2 when the state is unknown.
 # Sourced by deploys; uses resolve, safe_name, SELF, die, die_usage, json.
-# x-command: sibling-hold | is the web held back because the backend's newest build failed (exit 1: hold, 2: unknown) | deploys sibling-hold <backend> <web> [--json]
+# x-command: sibling-hold | is the web held back because the backend's newest build failed or still runs (exit 1: hold, 2: unknown) | deploys sibling-hold <backend> <web> [--json]
 
-# sibling_verdict <backend state or empty>: hold | go | unknown
+# sibling_verdict <backend phase, else raw state, or empty>: hold | go | unknown (a state nobody knows is not a go)
 sibling_verdict() {
   case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
-    "") echo unknown ;;
-    error|failed|failure|build_failed|update_failed|canceled_by_new_deploy_failed) echo hold ;;
-    *) echo go ;;
+    failed|error|failure|build_failed|update_failed|canceled_by_new_deploy_failed|queued|building) echo hold ;;
+    ready|canceled|live|succeeded|success) echo go ;;
+    *) echo unknown ;;
   esac
 }
 
 x_sibling_hold_main() {
-  local usage="Usage: deploys sibling-hold <backend> <web> [--json]" be="" web="" j st v out
+  local usage="Usage: deploys sibling-hold <backend> <web> [--json]" be="" web="" j st ph v out
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --json) json=1 ;;
@@ -33,12 +34,14 @@ x_sibling_hold_main() {
   j="$(DEPLOYS_ONLY="$PNAME" DEPLOYS_ONLY_ID="$PID" "$SELF" "$PLAT" json </dev/null | jq -c --arg p "$PNAME" --arg id "$PID" '[.[] | select(.id == $id or .name == $p)][0] // empty')"
   [ -n "$j" ] || die "$PNAME not found"
   st="$(jq -r '.latestState // .lastState // empty' <<<"$j")"
-  v="$(sibling_verdict "$st")"
-  out="$(jq -nc --arg b "$PNAME" --arg w "$web" --arg s "$st" --arg v "$v" '{backend: $b, web: $w, state: (if $s == "" then null else $s end), verdict: $v}')"
+  ph="$(jq -r '.phase // empty' <<<"$j")"
+  v="$(sibling_verdict "${ph:-$st}")"
+  out="$(jq -nc --arg b "$PNAME" --arg w "$web" --arg s "$st" --arg v "$v" --arg ph "$ph" \
+    '{backend: $b, web: $w, state: (if $s == "" then null else $s end), phase: (if $ph == "" then null else $ph end), verdict: $v}')"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"
   else
-    jq -r 'if .verdict == "hold" then "Hold \(.web): the newest build of \(.backend) is \(.state)."
-      elif .verdict == "go" then "Go: the newest build of \(.backend) is \(.state)."
+    jq -r 'if .verdict == "hold" then "Hold \(.web): the newest build of \(.backend) is \(.phase // .state)."
+      elif .verdict == "go" then "Go: the newest build of \(.backend) is \(.phase // .state)."
       else "Unknown: the state of \(.backend) could not be read." end' <<<"$out"
   fi
   case "$v" in hold) return 1 ;; unknown) return 2 ;; esac

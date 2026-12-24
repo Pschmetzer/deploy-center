@@ -105,7 +105,7 @@ struct WaitingIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
         let s = try await IntentStore.ready()
         let rows = s.allItems.filter { s.isWaiting($0) }.sorted { ($0.pendingCommits ?? 0) > ($1.pendingCommits ?? 0) }
-        return .result(value: rows.count, dialog: IntentDialog(stringLiteral: IntentText.waiting(rows) + IntentStore.asOf(s)))
+        return .result(value: rows.count, dialog: IntentDialog(stringLiteral: IntentText.waiting(rows, doubt: s.liveDoubt(dated: false)) + IntentStore.asOf(s)))
     }
 }
 
@@ -118,7 +118,7 @@ struct FailedIntent: AppIntent {
         // The menu bar's rule and list (a failed first deploy included), so both say the same number.
         let rows = MenuBarSummary.failed(s.allItems, hidden: { s.isHidden($0) })
         let text = rows.isEmpty ? L("No deploy failed.", "Kein Deploy ist fehlgeschlagen.")
-            : rows.prefix(IntentText.maxNames).map(IntentText.status).joined(separator: " ")
+            : rows.prefix(IntentText.maxNames).map { IntentText.status($0) }.joined(separator: " ")
               + (rows.count > IntentText.maxNames ? L(" And \(rows.count - IntentText.maxNames) more.", " Und \(rows.count - IntentText.maxNames) weitere.") : "")
         return .result(value: rows.count, dialog: IntentDialog(stringLiteral: text + IntentStore.asOf(s)))
     }

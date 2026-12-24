@@ -3,6 +3,7 @@ access-check
 ack
 actions-audit
 actions-secrets
+affected
 after-hours
 agenda
 ai
@@ -25,6 +26,7 @@ brief
 budget
 build-cache
 build-in-public
+build-machines
 buildtimes
 bursts
 by-platform
@@ -46,6 +48,7 @@ ci-health
 ci-minutes
 claim
 claude-md
+claude-perms
 claude-quality
 claude-report
 claude-usage

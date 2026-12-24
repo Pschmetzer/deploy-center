@@ -33,10 +33,10 @@ struct StateSummary: Equatable {
         return claudePercent.map { "Claude \($0) %" } ?? "Claude –"
     }
 
-    /// "🟡 Mac yellow · Claude 62 % · 3 waiting · 2 red builds"
+    /// "🟡 Mac yellow · Claude 62 % · 3 sessions waiting · 2 red builds"
     var line: String {
         [macDot + " " + macWord, claudeWord,
-         L("\(waiting) waiting", "\(waiting) warten"),
+         L(waiting == 1 ? "1 session waiting" : "\(waiting) sessions waiting", waiting == 1 ? "1 Sitzung wartet" : "\(waiting) Sitzungen warten"),
          L(failedBuilds == 1 ? "1 red build" : "\(failedBuilds) red builds", failedBuilds == 1 ? "1 roter Build" : "\(failedBuilds) rote Builds")]
             .joined(separator: " · ")
     }

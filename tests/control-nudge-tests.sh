@@ -59,6 +59,7 @@ out="$("$D" control nudge --yes)"
 case "$out" in Nudged:*) ok "with --yes it nudges" ;; *) fail "with --yes it nudges" "$out" ;; esac
 expect "a message in the inbox of the circling one" "$(jq -r .kind "$DEPLOYS_CONFIG/control/inbox/loop4444.jsonl")" "note"
 expect "none for the one whose turn ended" "$([ -e "$DEPLOYS_CONFIG/control/inbox/idle1111.jsonl" ] && echo yes || echo no)" "no"
+expect "it is marked as written by Deploy Center (dropped when old)" "$(jq -r .from "$DEPLOYS_CONFIG/control/inbox/loop4444.jsonl")" "auto"
 expect "none for the one that asks" "$([ -e "$DEPLOYS_CONFIG/control/inbox/ask22222.jsonl" ] && echo yes || echo no)" "no"
 expect "none for the permission question" "$([ -e "$DEPLOYS_CONFIG/control/inbox/perm3333.jsonl" ] && echo yes || echo no)" "no"
 expect "the same cause only once" "$("$D" control nudge --json | jq '.nudges | length')" "0"

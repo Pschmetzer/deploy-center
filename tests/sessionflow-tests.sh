@@ -42,6 +42,12 @@ expect "waiting: six rows minus the done one" "$(jq length <<<"$r")" 5
 expect "waiting: suggestions" "$(jq -c '[.[] | {(.id): .suggest}] | add' <<<"$r")" '{"local_aaa":"archive","local_bbb":"nudge","local_ccc":"open","local_eee":"open","local_fff":"open"}'
 expect "waiting: accountId kept for the archive queue" "$(jq -r '.[] | select(.id == "local_aaa") | .accountId' <<<"$r")" acct-1
 expect "waiting: control id of the nudge" "$(jq -r '.[] | select(.id == "local_bbb") | .control' <<<"$r")" s-b
+# all merged, but it asks: never archived, never nudged
+ask='{"accounts":[{"label":"Acc 1","id":"acct-1","sessions":[
+  {"id":"local_q","state":"waiting","title":"Permission","folder":"w","idleMin":1,"pinned":false,"pids":[43],"prs":[{"number":5,"state":"MERGED"}]},
+  {"id":"local_w","state":"waiting","title":"Waits","folder":"w","idleMin":1,"pinned":false,"awaiting":true,"pids":[],"prs":[{"number":5,"state":"MERGED"}]},
+  {"id":"local_n","state":"waiting","title":"Open task","folder":"w","idleMin":1,"pinned":false,"needsAction":true,"pids":[42],"prs":[{"number":5,"state":"MERGED"}]}]}]}'
+expect "waiting: a session that asks is opened" "$(fn x-waiting-sessions.sh wsess_list "$ask" "$beats" | jq -c '[.[].suggest]')" '["open","open","open"]'
 
 # cloud-move: the git check before a move
 git init -q "$tmp/up.git" --bare; git init -q "$tmp/w"; git -C "$tmp/w" -c user.email=a@b.c -c user.name=t commit -q --allow-empty -m one

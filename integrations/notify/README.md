@@ -35,8 +35,10 @@ same facts as text. The event is JSON, `project` and `status` are required:
 ```
 
 `by` (optional) is who started the deploy, a login or a name; it shows as "Started by" in every format.
+A `live` event may carry `prs` (`[{"n": 12, "title": "New cart"}]`): every format lists them under "Now live", 10 at
+most, then "+N more"; with `"prsPartial": true` it says the list is incomplete. `watch.sh` takes them from the journal.
 
-`status` is `live`, `failed`, `building` or `rolledback`; `duration` is in seconds ("2 min 05 s"); `url` (https
+`status` is `live`, `failed`, `building`, `rolledback` or `forced`; `duration` is in seconds ("2 min 05 s"); `url` (https
 only) or `--link` becomes the button. A `live` or `failed` message carries a rollback hint: the commands to look
 at first (`deploys history web`, then `deploys rollback web --yes`) and the line "This message rolls nothing
 back." Nothing is rolled back or deployed by posting it. A failed event sets ntfy's priority to high. A bad
@@ -60,7 +62,8 @@ integrations/notify/watch.sh --journal <file> --routes <file> --state <file>   #
 and `--state` keeps where it stopped in another file, for two watchers side by side.
 
 Three or more deploys in one run (a burst) come as one list instead of three messages (`DEPLOYS_NOTIFY_BURST`, 2 or
-more). Without a routes file every message goes to the targets above (`DEPLOYS_NOTIFY_URL`, `_URLS`, `_URL_FILE`).
+more). PagerDuty never gets a list: every deploy is sent on its own, so each one opens or resolves its incident.
+Without a routes file every message goes to the targets above (`DEPLOYS_NOTIFY_URL`, `_URLS`, `_URL_FILE`).
 
 **Routes and quiet hours.** `~/.config/deploys/notify-routes.json` (or `DEPLOYS_NOTIFY_ROUTES`) says which projects
 and events go where. It names environment *variables* that hold the URLs, never a URL, so the file holds no secret:
@@ -100,6 +103,12 @@ default. When `deploys changed` cannot be read, it says so and reminds of nothin
 **Escalation.** `DEPLOYS_NOTIFY_ESCALATE_AFTER=30` posts a failure once more when the project's newest result is still
 that failure 30 minutes later, with "Still failing after 31 min" and the alert `escalated`: a route with
 `"events": ["escalated"]` sends only these, for example to the person on call. Once per failure; off by default.
+
+**Forced deploys.** A deploy that passed a closed window or a budget with `--force "why"` (in the app: the reason
+dialog) is posted with who started it and the fact "Forced: …", the gate and the reason as the journal has them, keys
+masked. It is on by default. A forced deploy the app followed to live or failed is that message (`live` or `failed`)
+with the alert `forced`; one started in the terminal is only known to have been started (status `forced`). A route with
+`"events": ["forced"]` sends just these.
 
 **Owners.** A project with an owner in `owners.json` (`deploys owners set shop team-web`) carries the fact "Owner" in each message, so the right person sees it is theirs.
 

@@ -217,6 +217,7 @@ expect "TMPDIR with a backslash: entry stays" "$([ -d "$bs/loose" ] && echo yes)
 expect "TMPDIR with a backslash: tmp step failed" "$(echo "$bres" | jq -r '[.steps[] | select(.id == "tmp") | .status][0]')" failed
 printf '#!/bin/bash\necho "lsof ok"\n' > "$tmp/bin/lsof"
 
+export DEPLOYS_DISK_BG=1  # these ticks start their runs in the background for real
 # The schedule: opt-in, writes disk.json, the tick runs free below the minimum and not again within 6 hours.
 expect "schedule on without --yes changes nothing" "$(cli disk schedule on >/dev/null; [ -f "$DEPLOYS_CONFIG/disk.json" ] || echo none)" none
 cli disk schedule on --min-free 100 --yes >/dev/null
@@ -336,6 +337,7 @@ expect "tick: fresh map left alone" "$(jq -r .time "$D/map.json")" "$t1"
 for _ in $(seq 1 180); do [ -f "$D/apps.json" ] && [ -f "$D/large.json" ] && [ ! -f "$D/large.pid" ] && break; sleep 1; done
 expect "tick: with the map fresh, large files and apps in the background" "$(jq -r '.limit' "$D/large.json") $(jq -r '.apps | type' "$D/apps.json")" "100 array"
 
+unset DEPLOYS_DISK_BG
 # Growth: the previous map stays; each node gets deltaKB against it, new nodes null.
 dd if=/dev/zero of="$M/proj/node_modules/more" bs=1024 count=200000 2>/dev/null; fill "$M/new/big" 600000
 out="$(DEPLOYS_DISK_MAP_ROOTS="$M" json=1 cli disk map --refresh --json)"
@@ -1140,7 +1142,7 @@ expect "disk free --auto: the lock of a dead process does not block" "$(grep -c 
 rm -rf "$DEPLOYS_CONFIG/disk/auto-run"
 
 # the perf tick starts no new --auto run while one is planning (its run lock only exists after the plan)
-tk() { ( CONFIG_DIR="$DEPLOYS_CONFIG"; . lib/x-joblock.sh; . lib/disk.sh 2>/dev/null; disk_auto_due() { return 0; }; disk_detach() { shift; echo "started $1 $2"; }
+tk() { ( CONFIG_DIR="$DEPLOYS_CONFIG"; DEPLOYS_DISK_BG=1; . lib/x-joblock.sh; . lib/disk.sh 2>/dev/null; disk_auto_due() { return 0; }; disk_detach() { shift; echo "started $1 $2"; }
   rm -f "$DISK_DIR/last-check"; disk_tick 2>/dev/null | head -1 ); }
 mkdir -p "$DEPLOYS_CONFIG/disk"; rm -rf "$DEPLOYS_CONFIG/disk/auto-run"
 expect "disk tick: starts an --auto run when none runs" "$(tk)" "started disk free"

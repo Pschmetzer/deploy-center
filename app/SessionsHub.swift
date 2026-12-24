@@ -604,6 +604,7 @@ struct HubConversation: View {
                     Text(L("This session does not report in. Turn on the option session_control in the Claude Code plugin deploy-center; then you can write to it here.",
                            "Diese Sitzung meldet sich nicht. Schalte im Claude-Code-Plugin deploy-center die Option session_control ein; dann kannst du ihr hier schreiben."))
                         .font(.caption).foregroundStyle(.orange).padding(6)
+                    DisclosureGroup(L("How to turn it on", "So schaltest du es ein")) { SessionControlSetup() }.font(.caption).padding(.horizontal, 10)
                     if s.job != nil { Button(L("Open in Terminal", "Im Terminal öffnen")) { hub.attach(s) }.controlSize(.small) }
                 } else if s.job == nil, s.status == .idle {
                     Text(L("This session rests in another program; it reads a message only once it goes on there.",

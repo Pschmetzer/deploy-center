@@ -22,8 +22,8 @@ deploys worklog 12 post                                          # the comment i
 
 ## Checks
 
-`rebased`, `typecheck`, `tests`, `lint`, `build`, `precheck` and `note`. A check is `ok` unless it says `failed`; a
-note has no result. `rebased` is measured when it runs in a checkout of the repository: the commit of `origin/main` (or
+`rebased`, `typecheck`, `tests`, `lint`, `build`, `precheck` and `note`. `typecheck`, `tests`, `lint`, `build` and
+`precheck` need `ok` or `failed`; a note has no result. `rebased` is measured when it runs in a checkout of the repository: the commit of `origin/main` (or
 `--base <ref>`) and whether `HEAD` holds it; outside one it is written without a result. Each entry has the time, the
 branch (in a checkout), the model (`--model`, else `ANTHROPIC_MODEL`) and the session (`--session`) when given.
 

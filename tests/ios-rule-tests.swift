@@ -38,5 +38,12 @@ for c in cases {
     else if let k = c.known, k.hasPrefix("ios:") { print("KNOWN \(c.name): iPhone says \(got), the script \(c.want) (\(k))"); known += 1 }
     else { print("FAIL \(c.name): expected [\(c.want)], got [\(got)]"); fails += 1 }
 }
+// The count behind "N waiting": a failed attempt with newer commits still waits (the script lists it as changed),
+// and projects of one repo count their commits once.
+var one = PhoneProject(provider: .vercel, id: "a", name: "a")
+one.deployable = true; one.repo = "acme/shop"; one.liveSha = "1"; one.headSha = "2"; one.liveState = "ready"; one.pendingCommits = 3
+var two = one; two.latestState = "ERROR"; two.pendingCommits = 2
+if two.failed && [one, two].waitingOnly.count == 2 && [one, two].waitingCommitCount == 3 { print("ok   a failed attempt still waits; one repo, its commits once") }
+else { print("FAIL the waiting count: \([one, two].waitingOnly.count) projects, \([one, two].waitingCommitCount) commits"); fails += 1 }
 print("")
 if fails == 0 { print("All iPhone rule tests passed (\(known) known difference(s)).") } else { print("\(fails) failed."); exit(1) }

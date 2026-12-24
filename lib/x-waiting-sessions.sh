@@ -5,10 +5,10 @@
 #   deploys waiting-sessions --archive --yes     queue those whose pull requests are all merged or closed for archiving
 #   deploys waiting-sessions --nudge --yes       send a "continue" to those that still take a step
 #
-# Suggestion per session: "archive" when it has pull requests and every one is merged or closed (nothing is left to
-# answer), else "nudge" when a heartbeat of the control channel (deploy-center plugin, session_control) reaches it and it
-# neither waits on a permission question nor ended its turn (then no hook runs and a message is read only once you type
-# there), else "open" (answer it in the app). Without --yes nothing is sent or queued.
+# Suggestion per session: "open" (answer it in the app) when it asks you something (a permission question, a turn waiting
+# for you, or an open action it noted); else "archive" when it has pull requests and every one is merged or closed; else
+# "nudge" when a heartbeat of the control channel (deploy-center plugin, session_control) reaches it and its turn has not
+# ended (then no hook runs and a message is read only once you type there); else "open". Without --yes nothing is sent or queued.
 # Archiving goes into the queue of `deploys desktop-sessions archive` (the Claude app archives it); no branch and no pull
 # request is touched. Each session is nudged once per waiting spell. Sourced by deploys; uses dsess_snapshot,
 # dsess_queue_read, dsess_queue_write, dsess_now (lib/desktopsessions.sh), control_send, CONTROL_DIR, journal_add.
@@ -22,10 +22,11 @@ wsess_list() {
     [.accounts[] | .label as $l | .id as $aid | .sessions[] | select(.state == "waiting") | . as $s
      | ([$beats[] | select(.pid as $p | ($s.pids | index($p)) != null and .entrypoint == "claude-desktop" and .state != "ended")] | max_by(.lastAt // 0)) as $b
      | (($s.prs | length) > 0 and ($s.prs | all(.state == "MERGED" or .state == "CLOSED"))) as $done
+     | (($b.asking.kind // "") == "permission" or $s.awaiting == true or $s.needsAction == true) as $asks
      | {id: $s.id, account: $l, accountId: $aid, title: ($s.title | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:80]), folder: $s.folder, idleMin: $s.idleMin,
         prs: [$s.prs[] | "#\(.number // "?") \(.state | ascii_downcase)"], pinned: $s.pinned,
         control: ($b.session // null), asking: (($b.asking // null) != null and ($b.asking.kind // "") == "permission"),
-        suggest: (if $done and ($s.pinned | not) then "archive" elif $b != null and $b.state != "waiting" and (($b.asking.kind // "") != "permission") then "nudge" else "open" end)}]' <<<"$1"
+        suggest: (if $asks then "open" elif $done and ($s.pinned | not) then "archive" elif $b != null and $b.state != "waiting" then "nudge" else "open" end)}]' <<<"$1"
 }
 
 wsess_beats() {
@@ -76,7 +77,7 @@ x_waiting_sessions_main() {
     sid="$(jq -r .control <<<"$row")"; id="$(jq -r .id <<<"$row")"
     [[ "$sid" =~ ^[A-Za-z0-9_-]+$ ]] || continue
     if [ "$(jq -r --arg k "$id" '.[$k] // 0' "$state" 2>/dev/null)" -gt $((now - 21600)) ] 2>/dev/null; then continue; fi
-    control_send "$sid" note "$(wsess_text)"
+    control_send "$sid" note "$(wsess_text)" auto
     new="$(jq -c --arg k "$id" --argjson t "$now" '(if type == "object" then . else {} end) | with_entries(select(.value >= $t - 86400)) | .[$k] = $t' "$state" 2>/dev/null)" || new=""
     [ -n "$new" ] || new="$(jq -cn --arg k "$id" --argjson t "$now" '{($k): $t}')"
     printf '%s\n' "$new" > "$state"

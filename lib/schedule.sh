@@ -6,6 +6,7 @@
 # The list of deploy-changed and plan: a project whose newest build failed at the very commit that would go out now
 # (nothing new since), or whose branch head is a commit that failed before (lib/shafail.sh), is left out, so a broken
 # commit is not built again by itself. A newer commit (a fix) still goes; --force "why" builds it anyway.
+# The same for a head that a rollback took off production (rolled-back.json, lib/shafail.sh).
 # --skip-failed ("all") also leaves out a failed build whose commit is not known.
 # The left-out rows go to $failskip (PREVIEW_ROWS, action "would-skip").
 failskip="[]"
@@ -14,13 +15,15 @@ skip_failed() {  # skip_failed [all]
   local fs='{}' known='false' f; ! declare -F shafail_load >/dev/null || fs="$(shafail_load)"
   [ "${1:-}" != all ] || known='((.latestSha // null) == null)'
   f="(($AUTOFIX_FAILED or $AUTOFIX_REPORT_ONLY) and ($known or (.latestSha != null and .latestSha == .headSha)))"
-  local hit='false'; ! declare -F shafail_skip_jq >/dev/null || hit="$(shafail_skip_jq)"
-  f="($f or $hit)"
-  failskip="$(echo "$list" | jq -c --argjson fs "$fs" "[.[] | select($f)] | map(.latestSha // null) as \$ls | map(.headSha // null) as \$hs | map($hit) as \$hit | ($PREVIEW_ROWS)"' | [to_entries[] | .key as $k
-      | .value + {action:"would-skip", reason:(if $ls[$k] and $ls[$k] == $hs[$k] then "its last build failed at \($ls[$k][0:7]) and nothing is new since"
+  local hit='false' back='false' rb='{}'
+  if declare -F shafail_skip_jq >/dev/null; then hit="$(shafail_skip_jq)"; rb="$(SHAFAIL_FILE="$(rolledback_file)" shafail_load)"; back="(\$rb as \$fs | $hit)"; fi
+  f="($f or $hit or $back)"
+  failskip="$(echo "$list" | jq -c --argjson fs "$fs" --argjson rb "$rb" "[.[] | select($f)] | map(.latestSha // null) as \$ls | map(.headSha // null) as \$hs | map($hit) as \$hit | map($back) as \$back | ($PREVIEW_ROWS)"' | [to_entries[] | .key as $k
+      | .value + {action:"would-skip", reason:(if $back[$k] then "\($hs[$k][0:7]) was rolled back; a new commit, or deploying it on its own, starts it"
+                                               elif $ls[$k] and $ls[$k] == $hs[$k] then "its last build failed at \($ls[$k][0:7]) and nothing is new since"
                                                elif $hit[$k] then "its build of \($hs[$k][0:7]) failed before; a new commit or --force \"why\" builds it"
                                                else "its last build failed and its commit is not known" end)}]')"
-  list="$(echo "$list" | jq -c --argjson fs "$fs" "[.[] | select($f | not)]")"
+  list="$(echo "$list" | jq -c --argjson fs "$fs" --argjson rb "$rb" "[.[] | select($f | not)]")"
 }
 
 # --between HH:MM-HH:MM: is the local time now inside it? (17:00-02:00 goes over midnight; the end is not inside.)

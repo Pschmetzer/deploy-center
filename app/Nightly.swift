@@ -14,6 +14,7 @@ struct NightlyReport: Decodable {
     let reviewDay: Int?
     let maxScans: Int
     let pathMissing: [String]
+    let toolsMissing: [String]
     let lastRun: Double?
     let failing: [String]?
     let repos: [Repo]
@@ -22,12 +23,12 @@ struct NightlyReport: Decodable {
         let l = Lax(d)
         scheduled = l.bool("scheduled") ?? false; at = l.str("at") ?? "03:00"; fix = l.bool("fix") ?? false
         skip = l.list("skip"); review = l.bool("review"); reviewDay = l.num("reviewDay").map { Int($0) }
-        maxScans = l.num("maxScans").map { Int($0) } ?? 0; pathMissing = l.list("pathMissing")
+        maxScans = l.num("maxScans").map { Int($0) } ?? 0; pathMissing = l.list("pathMissing"); toolsMissing = l.list("toolsMissing")
         lastRun = l.num("lastRun"); failing = l.obj("failing"); repos = l.list("repos")
     }
-    init(scheduled: Bool, at: String, fix: Bool, skip: [String], review: Bool?, reviewDay: Int?, maxScans: Int, pathMissing: [String], lastRun: Double?, failing: [String]?, repos: [Repo]) {
+    init(scheduled: Bool, at: String, fix: Bool, skip: [String], review: Bool?, reviewDay: Int?, maxScans: Int, pathMissing: [String], toolsMissing: [String] = [], lastRun: Double?, failing: [String]?, repos: [Repo]) {
         self.scheduled = scheduled; self.at = at; self.fix = fix; self.skip = skip; self.review = review; self.reviewDay = reviewDay
-        self.maxScans = maxScans; self.pathMissing = pathMissing; self.lastRun = lastRun; self.failing = failing; self.repos = repos
+        self.maxScans = maxScans; self.pathMissing = pathMissing; self.toolsMissing = toolsMissing; self.lastRun = lastRun; self.failing = failing; self.repos = repos
     }
     struct Repo: Decodable, Identifiable {
         init(from d: Decoder) throws {
@@ -93,8 +94,8 @@ struct NightlySettings: View {
 
     var body: some View {
         Section {
-            Text(L("Every night, OSV-Scanner, gitleaks and Semgrep check each repo of your projects (free, on this Mac, no code of the repo runs). The first check of a repo is its starting point; after that only new findings count. Nothing is merged or deployed.",
-                   "Jede Nacht prüfen OSV-Scanner, gitleaks und Semgrep jedes Repo deiner Projekte (kostenlos, auf diesem Mac, kein Code des Repos läuft). Die erste Prüfung eines Repos ist der Ausgangsstand; danach zählen nur neue Funde. Es wird nichts gemergt oder deployt."))
+            Text(L("Every night, OSV-Scanner, gitleaks, Semgrep, oxlint and ruff check each repo of your projects (free, on this Mac, no code of the repo runs). The first check of a repo is its starting point; after that only new findings count. Nothing is merged or deployed.",
+                   "Jede Nacht prüfen OSV-Scanner, gitleaks, Semgrep, oxlint und ruff jedes Repo deiner Projekte (kostenlos, auf diesem Mac, kein Code des Repos läuft). Die erste Prüfung eines Repos ist der Ausgangsstand; danach zählen nur neue Funde. Es wird nichts gemergt oder deployt."))
                 .font(.caption).foregroundStyle(.secondary)
 
             Toggle(L("Check every night", "Jede Nacht prüfen"), isOn: Binding(
@@ -113,6 +114,20 @@ struct NightlySettings: View {
             }
             if let s = status, s.scheduled, !s.pathMissing.isEmpty {
                 PathMissingLine(missing: s.pathMissing, busy: busy) { Task { await run(["nightly", "schedule", "on"]) } }
+            }
+
+            if let gone = status?.toolsMissing, !gone.isEmpty {
+                Text(L("Not installed: \(gone.joined(separator: ", ")). What they look for is not checked.",
+                       "Nicht installiert: \(gone.joined(separator: ", ")). Wonach sie suchen, wird nicht geprüft."))
+                    .font(.caption).foregroundStyle(Color.warningText)
+                ForEach(CheckTools.commands(gone), id: \.self) { c in
+                    HStack {
+                        Text(c).font(.caption.monospaced()).textSelection(.enabled)
+                        Spacer()
+                        Button(L("Install in Terminal", "Im Terminal installieren")) { TerminalRun.open(c) }
+                    }
+                }
+                Button(L("Check again", "Erneut prüfen")) { Task { Tool.forgetSearchPath(); await reload() } }.disabled(busy)
             }
 
             Toggle(L("Claude fixes new findings", "Claude behebt neue Funde"), isOn: Binding(

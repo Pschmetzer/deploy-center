@@ -898,6 +898,7 @@ final class Store: ObservableObject {
             self.wakeTask = nil   // the round itself is never cancelled
             let due = self.wokeAlways || Self.refreshDue(since: self.lastAutoRefresh, minutes: self.effectiveRefreshMinutes)
             self.wokeAlways = false
+            self.askDoctorSoon()
             // Still offline: the network monitor reads the lists when it is back.
             if due, self.online, !RefreshPause.active { await self.autoRefresh() }
             self.remindIfDue(); self.summaryIfDue(); WindowReminder.checkIfDue(store: self); Notify.catchUpDigest()
@@ -1121,6 +1122,8 @@ final class Store: ObservableObject {
             }
             emptyOnce.remove(p); retryAttempts[p] = nil; retryTasks[p]?.cancel(); retryTasks[p] = nil
             merge(p, fresh)
+            // A login that ran out since the doctor last looked shows only in the rows: ask it again for the hint.
+            if fresh.contains(where: { Self.isAuthFailure($0.unknownWhy ?? "") }) { Task { await recheckDoctor() } }
             pruneDurations(p, keeping: fresh)
             writeCache(p, data)
             let dropped = DecodeStats.take("\(p.cli) json")
@@ -1206,6 +1209,7 @@ final class Store: ObservableObject {
             self.reconnectTask = nil
             if let at = self.offlineSince, Date().timeIntervalSince(at) >= 10 { self.retryAttempts = [:] }
             self.offlineSince = nil
+            self.askDoctorSoon()
             if !RefreshPause.active { await self.autoRefresh() }
         }
     }
@@ -1296,6 +1300,13 @@ final class Store: ObservableObject {
 
     /// Both lists and the agent status, during a deploy too; costs and triggers cost many calls: hourly.
     private var lastDoctor = Date()
+    /// Something was missing (a login, the Render key): ask again, at most every 30 minutes; at once after `askDoctorSoon`
+    /// (the network is back or the Mac woke: an answer from before may only have meant "offline").
+    func doctorDue(now: Date = Date()) -> Bool {
+        guard let d = doctor, !(d.vercelLoggedIn && d.vercelApi && d.renderKey && d.githubLoggedIn != false) else { return false }
+        return now.timeIntervalSince(lastDoctor) > Timing.doctorEvery
+    }
+    func askDoctorSoon() { lastDoctor = .distantPast }
     /// The wake handler and the loop can both call `autoRefresh`; `loading` is set only after the
     /// doctor's await, so this flag keeps a second round from starting meanwhile.
     private var refreshInFlight = false
@@ -1304,12 +1315,7 @@ final class Store: ObservableObject {
         refreshInFlight = true; defer { refreshInFlight = false }
         lastAutoRefresh = Date()
         if doctor == nil { await start(); return }
-        // Something was missing (a login, the Render key): ask again, at most every 30 minutes.
-        if let d = doctor, !(d.vercelLoggedIn && d.vercelApi && d.renderKey && d.githubLoggedIn != false),
-           Date().timeIntervalSince(lastDoctor) > Timing.doctorEvery {
-            lastDoctor = Date()
-            await refreshDoctor(timeout: 60)
-        }
+        if doctorDue() { lastDoctor = Date(); await refreshDoctor(timeout: 60) }
         // Both platforms load, a deploy under way too: `merge` keeps the state of an active row
         // (deploy id, timer, preview id), so the list stays current and the row is not touched.
         // A platform still being read (a slow one) is left alone; the other one is not held up by it.
@@ -1335,7 +1341,7 @@ final class Store: ObservableObject {
     /// The summary as one sentence, for "Read the summary" (FEA-127).
     var spokenSummary: String {
         let all = Platform.allCases.flatMap { (items[$0] ?? []).filter { !isHidden($0) } }
-        return Speech.summary(waiting: waiting.projects, failed: failedCount(), running: all.filter { $0.state.isActive }.count)
+        return Speech.summary(waiting: waiting.projects, failed: failedCount(), running: all.filter(\.isRunning).count, doubt: liveDoubt())
     }
     /// What waits on these platforms only (a tab), or on all of them.
     func waiting(for platforms: [Platform]) -> Waiting {
@@ -1389,11 +1395,19 @@ final class Store: ObservableObject {
     /// the window shows, so a search or filter does not tick rows the person cannot see.
     func selectChanged(_ p: Platform, only keys: Set<String>? = nil) {
         guard var rows = items[p] else { return }
-        var touched = false
+        var touched = false, held: [String] = []
+        let back = try? Data(contentsOf: RolledBack.url)
         for i in rows.indices where isWaiting(rows[i]) && (keys?.contains(Self.key(rows[i])) ?? true) {
+            if RolledBack.holds(back, platform: p.cli, name: rows[i].name, head: rows[i].headSha) { held.append(rows[i].name); continue }
             rows[i].selected = true; touched = true
         }
         if touched { items[p] = rows }
+        if !held.isEmpty {
+            let names = held.joined(separator: ", ")
+            say(L("Left out: rolled back", "Ausgelassen: zurückgerollt"),
+                L("\(names): the newest commit was rolled back. It goes out with a newer one, or tick the project and deploy it.",
+                  "\(names): Der neueste Commit wurde zurückgerollt. Er geht mit einem neueren raus, oder du hakst das Projekt an und deployst es."), ok: true, silent: true)
+        }
     }
 
     func turnOffAutoDeploy(_ p: Platform) async {

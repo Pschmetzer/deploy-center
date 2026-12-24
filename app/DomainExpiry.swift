@@ -35,9 +35,10 @@ struct DomainExpiryReport: Decodable, Equatable {
     static let dailyKey = "domainExpiryDaily"
     /// The run without a click: only when switched on, and once per calendar day. Pure.
     static func dailyDue(on: Bool, last: String?, today: String) -> Bool { on && last != today }
+    // --exit-zero: "one needs renewing" is an answer here, not a failure.
+    static let command = ["domains-expiry", "--json", "--exit-zero"]
     static func read() async -> DomainExpiryReport? {
-        // --exit-zero: "one needs renewing" is an answer here, not a failure.
-        parse(try? await Tool.run(["domains-expiry", "--json", "--exit-zero"], timeout: 180))
+        parse(try? await Tool.run(command, timeout: 180))
     }
 
     /// "example.com – 9 days (2026-10-01)". Pure.
@@ -66,7 +67,7 @@ struct DomainExpiryCard: View {
     @AppStorage(DomainExpiryReport.dailyKey) private var daily = false
     @State private var report: DomainExpiryReport?
     @State private var checking = false
-    @State private var failed = false
+    @State private var failed: String?
 
     var body: some View {
         Section(L("Domain registrations", "Domain-Registrierungen")) {
@@ -80,9 +81,8 @@ struct DomainExpiryCard: View {
             }
             Toggle(L("Check once a day and warn me (sends the domain names to rdap.org)",
                      "Einmal am Tag prüfen und warnen (schickt die Domainnamen an rdap.org)"), isOn: $daily)
-            if failed {
-                Text(L("Could not read the domains. In the terminal: deploys domains-expiry", "Die Domains ließen sich nicht lesen. Im Terminal: deploys domains-expiry"))
-                    .font(.caption).foregroundStyle(Color.warningText)
+            if let why = failed {
+                CardFailure(text: L("Could not read the domains. In the terminal: deploys domains-expiry", "Die Domains ließen sich nicht lesen. Im Terminal: deploys domains-expiry"), why: why) { await check() }
             }
             ForEach(report?.domains ?? [], id: \.domain) { d in
                 VStack(alignment: .leading, spacing: 2) {
@@ -96,9 +96,10 @@ struct DomainExpiryCard: View {
     }
 
     private func check() async {
-        checking = true; failed = false
-        let r = await DomainExpiryReport.read()
-        report = r; failed = r == nil; checking = false
+        checking = true; failed = nil
+        let a = await Tool.answer(DomainExpiryReport.command, timeout: 180)
+        let r = DomainExpiryReport.parse(a.data)
+        report = r; failed = r == nil ? a.why : nil; checking = false
         if let r { ExpiryAlerts.announce(r) }
     }
 }

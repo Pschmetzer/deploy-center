@@ -55,7 +55,7 @@ enum Health {
         }
         if on.contains("vercel") {
             add("vercelcli", "Vercel", d.vercelCli, L("The Vercel CLI is installed.", "Die Vercel-CLI ist installiert."),
-                L("The Vercel CLI is missing.", "Die Vercel-CLI fehlt."), "npm i -g vercel")
+                L("The Vercel CLI is missing.", "Die Vercel-CLI fehlt."), d.npm == false ? "brew install node && npm i -g vercel" : "npm i -g vercel")
             add("vercellogin", "Vercel", d.vercelLoggedIn, L("Logged in to Vercel.", "Bei Vercel angemeldet."),
                 L("Not logged in to Vercel: no projects show.", "Nicht bei Vercel angemeldet: keine Projekte erscheinen."), "vercel login")
             if d.vercelCli && d.vercelLoggedIn {

@@ -19,10 +19,14 @@ struct Doctor: Decodable {
     /// perl masks secrets before `ai`/`autofix` send a log; curl does every API call. Nil: an older
     /// script that does not say (not "missing").
     let perl: Bool?; let curl: Bool?
+    /// Without npm the Vercel CLI cannot be installed. Nil: an older script that does not say.
+    let npm: Bool?
     /// A field the script does not send (older or newer script) counts as "no", instead of the
     /// whole answer failing and the app showing nothing.
     /// Scheduled jobs whose PATH no longer finds a tool ("autofix:gh"); newer scripts only.
     let jobsMissing: [String]
+    /// GitLab's way in (glab, or a token that works): without gh, GitLab repos are still read.
+    let gitlabCli: Bool; let gitlabLoggedIn: Bool
     /// The flags of a provider, under "providers":{"vercel":{…}} in newer scripts.
     private struct Flags: Decodable {
         let values: [String: Bool]
@@ -45,14 +49,16 @@ struct Doctor: Decodable {
         jobsMissing = ((try? c.decodeIfPresent([String].self, forKey: .jobsMissing)) ?? nil) ?? []
         jq = flag(.jq)
         vercelCli = flag(.vercelCli, of: "vercel"); vercelApi = flag(.vercelApi, of: "vercel"); vercelLoggedIn = flag(.vercelLoggedIn, of: "vercel")
+        gitlabCli = flag(.gitlabCli); gitlabLoggedIn = flag(.gitlabLoggedIn)
         githubCli = flag(.githubCli); renderKey = flag(.renderKey, of: "render"); readonly = flag(.readonly)
         githubLoggedIn = (try? c.decodeIfPresent(Bool.self, forKey: .githubLoggedIn)) ?? nil
         perl = (try? c.decodeIfPresent(Bool.self, forKey: .perl)) ?? nil
         curl = (try? c.decodeIfPresent(Bool.self, forKey: .curl)) ?? nil
+        npm = (try? c.decodeIfPresent(Bool.self, forKey: .npm)) ?? nil
     }
     /// Tools the script needs that this Mac lacks (only what the script reported as missing).
     var missingTools: [String] { [perl == false ? "perl" : nil, curl == false ? "curl" : nil].compactMap { $0 } }
-    private enum CodingKeys: String, CodingKey { case jq, vercelCli, vercelApi, vercelLoggedIn, githubCli, githubLoggedIn, renderKey, readonly, perl, curl, jobsMissing, providers }
+    private enum CodingKeys: String, CodingKey { case jq, vercelCli, vercelApi, vercelLoggedIn, githubCli, githubLoggedIn, gitlabCli, gitlabLoggedIn, renderKey, readonly, perl, curl, npm, jobsMissing, providers }
 }
 
 /// How many rows of the last answer per label were dropped by `decodeLossy` (read once by the Store, shown as a notice).
@@ -112,6 +118,8 @@ struct VercelProject: Decodable {
     /// The id of a finished production build that does not serve yet.
     let staged: String?
     let paused: Bool?
+    /// Why the branch state is not known (`Lax.unknownWhy`).
+    let unknownWhy: String?
     /// Tolerant: only the name (and id) is a must; a field an older or newer script leaves out or sends as text is unknown, not a lost row.
     init(from d: Decoder) throws {
         let l = Lax(d)
@@ -130,6 +138,7 @@ struct VercelProject: Decodable {
         headMsg = l.str("headMsg")
         lastSha = l.str("lastSha")
         headSha = l.str("headSha")
+        unknownWhy = l.unknownWhy(repo: l.str("repo"), head: l.str("headSha") != nil || l.num("headAt") != nil)
         changed = l.bool("changed")
         pendingCommits = Item.int(l.num("pendingCommits"))
         pendingPRs = Item.int(l.num("pendingPRs")); pendingList = l.obj("pendingList")
@@ -170,6 +179,7 @@ struct RenderService: Decodable {
     let triggeredSha: String?; let phase: String?
     /// Why a deploy that built failed at start ("oom (exit 134)", "crash (exit 1)", "health-check …"); Render only.
     let failReason: String?
+    let unknownWhy: String?
     /// Tolerant: only the name (and id) is a must; a field an older or newer script leaves out or sends as text is unknown, not a lost row.
     init(from d: Decoder) throws {
         let l = Lax(d)
@@ -191,6 +201,7 @@ struct RenderService: Decodable {
         headMsg = l.str("headMsg")
         lastSha = l.str("lastSha")
         headSha = l.str("headSha")
+        unknownWhy = l.unknownWhy(repo: l.str("repo"), head: l.str("headSha") != nil || l.num("headAt") != nil)
         changed = l.bool("changed")
         pendingCommits = Item.int(l.num("pendingCommits"))
         pendingPRs = Item.int(l.num("pendingPRs")); pendingList = l.obj("pendingList")
@@ -227,6 +238,7 @@ protocol ProjectRow {
     var latestId: String? { get }; var latestSha: String? { get }
     var openPRsPartial: Bool? { get }; var budgetLow: Bool? { get }; var partial: Bool? { get }
     var fetchWarn: String? { get }
+    var unknownWhy: String? { get }
     var triggeredSha: String? { get }; var phase: String? { get }
 }
 extension VercelProject: ProjectRow {}
@@ -246,7 +258,7 @@ extension ProjectRow {
              latestState: latestState, latestId: latestId, latestSha: latestSha,
              openPRsPartial: openPRsPartial ?? false, budgetLow: budgetLow ?? false, partial: partial ?? false,
              fetchWarn: fetchWarn.flatMap { $0.isEmpty ? nil : $0 },
-             triggered: triggeredSha.map { !$0.isEmpty } ?? false)
+             triggered: triggeredSha.map { !$0.isEmpty } ?? false, unknownWhy: unknownWhy)
     }
 }
 
@@ -258,7 +270,13 @@ struct Costs: Decodable {
     /// two weeks after `offDay` the window of `costs 14` no longer holds a day before it.
     struct Baseline: Codable, Equatable { let offDay: String; let perDay: Double; let days: Int }
     var baseline: Baseline? = nil
-    private enum CodingKeys: String, CodingKey { case days, projects, offDay, buildsComplete }
+    /// One service of one project far above its usual day (`spikes` of `deploys costs`): a warning only.
+    struct Spike: Decodable, Identifiable {
+        let day: String; let service: String; let project: String?; let cost: Double; let usual: Double
+        var id: String { day + service + (project ?? "") }
+    }
+    var spikes: [Spike]? = nil
+    private enum CodingKeys: String, CodingKey { case days, projects, offDay, buildsComplete, spikes }
 
     /// What one build of a project cost on average, only when every build of the week was counted.
     func perBuild(_ name: String) -> Double? {
@@ -335,6 +353,10 @@ extension Item {
     /// "waiting" count (Store.isWaiting adds "not hidden"); `waitingProjectsText` gives its words.
     var waitsOnYou: Bool { hasNewCommits && notShipping && deployable }
 
+    /// A build is under way, started here or elsewhere (dashboard, terminal). What "Running" shows and counts;
+    /// cancelling stays with the deploys this app knows (`state.isActive`).
+    var isRunning: Bool { building || state.isActive }
+
     /// The row's state has put nothing live: never started, skipped, or only a preview was built.
     var notShipping: Bool {
         switch state {
@@ -408,6 +430,8 @@ struct Item: Identifiable {
     var paused = false
     /// A deploy hook: `lastSha`/`lastMsg` are what was asked for when it fired, not what is live.
     var triggered = false
+    /// Set when the git host did not say where the branch stands: see `headUnknown`.
+    var unknownWhy: String? = nil
     var selected = false
     var state: RunState = .idle
     var startedAt: Date? = nil

@@ -2,8 +2,7 @@
 # deploys now, changed --why, --only-green-risk and the waiting list (lib/x-now.sh), named daily deploys
 # (lib/schedule.sh) and notes --format (lib/notes.sh).
 . "$(dirname "$0")/lib.sh"
-mkdir -p "$tmp/lc" "$tmp/agents"; printf '#!/bin/bash\nexit 0\n' > "$tmp/lc/launchctl"; chmod +x "$tmp/lc/launchctl"
-export PATH="$tmp/lc:$PATH" DEPLOYS_LAUNCH_DIR="$tmp/agents"
+fake_launchctl
 lib() { DEPLOYS_LIB=1 bash -c 'SELF="$PWD/deploys"; . ./deploys; '"$1"; }
 
 rows='[{"name":"shop","pendingCommits":2,"risk":{"level":"green"},"headSha":"aaa","latestSha":null},
@@ -37,6 +36,10 @@ expect "off: all of them" "$(ls "$tmp/agents" | wc -l | tr -d ' ')" 0
 
 out="$(cli now --json 2>/dev/null)"
 expect "now --json" "$(jq -c '[.waiting.projects, .failing.projects, .speed]' <<<"$out")" '[0,0,{"on":false,"deploy":false}]'
+shared='[{"name":"web","repo":"Acme/Shop","ref":"main","pendingCommits":3},{"name":"api","repo":"https://github.com/acme/shop.git","ref":null,"pendingCommits":2},
+ {"name":"next","repo":"acme/shop","ref":"develop","pendingCommits":4},{"name":"img","pendingCommits":1},{"name":"job","pendingCommits":1}]'
+out="$(ROWS="$shared" lib 'changed_json() { printf "%s\n" "$ROWS"; }; json=1; x_now_main' 2>/dev/null)"
+expect "now: one repo and branch counts its commits once" "$(jq -c '[.waiting.projects, .waiting.commits]' <<<"$out")" '[5,9]'
 
 # deploy --ref: the branch's newest commit, and the hook hears where it goes.
 inst="$tmp/inst"; mkdir -p "$inst" "$tmp/gh" "$DEPLOYS_CONFIG/hooks.d"; cp -R deploys lib providers VERSION "$inst/"

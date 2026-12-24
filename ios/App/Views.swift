@@ -433,7 +433,8 @@ struct RootView: View {
                 }
             }
         }
-        .navigationTitle("Deploy Center")
+        // Beside the groups on an iPad there is no room for more, and the menu bar names the app.
+        .navigationTitle(wide ? L("Projects", "Projekte") : "Deploy Center")
         // At the largest text sizes the large title is cut ("Deploy Cent…"): the small one fits in the bar.
         .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .automatic)
         .overlay(alignment: .top) {

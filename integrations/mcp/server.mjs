@@ -230,6 +230,7 @@ const callSignal = new AsyncLocalStorage();
 // At most DEPLOYS_MCP_MAX_PARALLEL (default 3) reading `deploys` at once: an agent that calls ten tools together
 // would otherwise start ten CLIs, each with jq, gh and curl. The others wait their turn; the timeout starts with
 // the run. A deploy, rollback or cancel does not wait behind reads (queue: false); writes are one at a time anyway.
+// deploys_wait and deploys_follow take no place either: each sits up to 30 minutes, and three would block all reads.
 const MAX_PARALLEL = posInt(process.env.DEPLOYS_MCP_MAX_PARALLEL, HTTP ? 8 : 3);
 // How long output may still arrive after `deploys` exited (from a child it waited for), before the pipes are let go.
 const EXIT_GRACE_MS = 1500;
@@ -573,7 +574,9 @@ async function jsonListOf(args, filter, { timeoutMs = TIMEOUT_MS, cache = false 
   } else {
     out = fitJson(list, args);
   }
-  if (r.code !== 0) out += exitNote(r);
+  // A host that was left out (on, but not set up) is said also when the exit code is 0: the list alone looks complete.
+  const skipped = r.stderr.split("\n").filter((l) => / is on but not set up, so it was not read/.test(l)).join("\n");
+  if (r.code !== 0 || skipped) out += exitNote(r.code !== 0 ? r : { ...r, stderr: skipped });
   return out;
 }
 
@@ -2186,8 +2189,8 @@ const tools = [
     name: "deploys_costs",
     description:
       "What Vercel charged per day over the last days, the build share, per calendar month, and per project over the last 7 days (deploys costs N). " +
-      "Vercel only; the CLI refuses when Vercel is off. Read-only. Returns {currency, offDay, buildsComplete, days: [{day, total, build}], missingDays, months, projects: [{name, build, builds}]}. " +
-      "These are Vercel's billed amounts, unlike deploys_cost's estimate. A day that could not be read is left out and counted in `missingDays`, not shown as $0; " +
+      "Vercel only; the CLI refuses when Vercel is off. Read-only. Returns {currency, offDay, buildsComplete, days: [{day, total, build}], missingDays, months, projects: [{name, build, builds}], spikes: [{day, service, project, cost, usual}]}. " +
+      "`spikes` (8 days or more) are services far above their usual day. These are Vercel's billed amounts, unlike deploys_cost's estimate. A day that could not be read is left out and counted in `missingDays`, not shown as $0; " +
       "`offDay` is the first day auto-deploy was turned off here, the line between before and since.",
     inputSchema: {
       type: "object",
@@ -3074,7 +3077,7 @@ const tools = [
   {
     name: "deploys_creds",
     description:
-      "For each host that is on: where its key comes from (environment, keychain, the host's own login), whether the host accepts it, and how old a keychain key is " +
+      "For each host that is on: where its key comes from (environment, keychain, the host's own login), whether the host accepts it (`accepted`; `state`: ok, missing, rejected, unreachable, incomplete), and how old a keychain key is " +
       "(deploys creds --json). Read-only. The key itself is never shown. `rotate` is true for a key older than `max_age` days.",
     inputSchema: {
       type: "object",
@@ -3083,7 +3086,7 @@ const tools = [
     },
     annotations: { title: "Which keys are in use", ...READ },
     json: true,
-    run: (a) => jsonListOf(["creds", "--max-age", String(checkRange(a.max_age, "max_age", 90, 3650)), "--json"]),
+    run: (a) => jsonListOf(["creds", "--max-age", String(checkRange(a.max_age, "max_age", 90, 3650)), "--json"], null, { timeoutMs: SLOW_TIMEOUT_MS }),
   },
   {
     name: "deploys_logins",
@@ -3545,7 +3548,7 @@ const tools = [
       const m = a.timeout_minutes === undefined ? 15 : a.timeout_minutes;
       if (!Number.isInteger(m) || m < 1 || m > 30) throw new ToolError("timeout_minutes must be a whole number from 1 to 30.");
       // The CLI ends the wait itself; the process limit is a minute above it, so its own answer comes first.
-      return untrusted("deploy state", await textOf(["watch", p, "--timeout", `${m}m`, "--quiet", "--json"], { timeoutMs: (m + 1) * 60000, mask: true }));
+      return untrusted("deploy state", await textOf(["watch", p, "--timeout", `${m}m`, "--quiet", "--json"], { timeoutMs: (m + 1) * 60000, mask: true, queue: false }));
     },
   },
   {
@@ -3568,7 +3571,7 @@ const tools = [
       const m = a.timeout_minutes === undefined ? 15 : a.timeout_minutes;
       if (!Number.isInteger(s) || s < 1 || s > 1440) throw new ToolError("since_minutes must be a whole number from 1 to 1440.");
       if (!Number.isInteger(m) || m < 1 || m > 30) throw new ToolError("timeout_minutes must be a whole number from 1 to 30.");
-      return untrusted("deploy states", await textOf(["follow", "--since", `${s}m`, "--timeout", `${m}m`, "--json"], { timeoutMs: (m + 1) * 60000, mask: true }));
+      return untrusted("deploy states", await textOf(["follow", "--since", `${s}m`, "--timeout", `${m}m`, "--json"], { timeoutMs: (m + 1) * 60000, mask: true, queue: false }));
     },
   },
   {
@@ -3935,7 +3938,8 @@ async function notRunning(platform, name) {
 }
 
 // Whether the project waits to go live: { waiting, commits } from `changed --json`, or null when
-// that could not be read in full (then the human decides without the count).
+// that could not be read in full (then the human decides without the count). `changed` leaves out ignored and
+// snoozed projects, new commits and all: one it does not list is read by itself (hidden: true when it waits).
 async function waitingOf(name, platform) {
   const r = await runDeploys(["changed", "--json"]);
   let list;
@@ -3945,12 +3949,27 @@ async function waitingOf(name, platform) {
     return null;
   }
   if (r.timedOut || !Array.isArray(list)) return null;
-  const hit = list.find((x) => x && x.name === name && x.platform === platform);
+  let hit = list.find((x) => x && x.name === name && x.platform === platform);
+  let hidden = false;
+  if (!hit) {
+    let rows;
+    try {
+      rows = JSON.parse((await runDeploys([platform, "json", "--one", name])).stdout);
+    } catch {
+      rows = null;
+    }
+    if (!Array.isArray(rows)) return null; // the read failed or ran into its time limit
+    const own = rows.find((x) => x && x.name === name);
+    // Its live deploy or branch head could not be read: not known to be up to date either.
+    if (own && own.deployable && !own.paused && own.noRepo == null && (own.fetchError != null || (own.headSha == null && own.headAt == null)) && own.changed !== true) return null;
+    hit = own?.changed === true ? own : undefined;
+    hidden = hit !== undefined && r.code === 0; // after a failed read it may just have been unreadable there
+  }
   if (hit) {
     // The branch head the human is asked about: that commit is deployed, not a later push.
     const sha = typeof hit.headSha === "string" && /^[0-9a-f]{7,40}$/i.test(hit.headSha) ? hit.headSha : null;
     const msg = typeof hit.headMsg === "string" ? oneLine(hit.headMsg.split("\n")[0], 100) : null;
-    return { waiting: true, commits: Number.isInteger(hit.pendingCommits) ? hit.pendingCommits : null, sha, msg };
+    return { waiting: true, commits: Number.isInteger(hit.pendingCommits) ? hit.pendingCommits : null, sha, msg, hidden };
   }
   return r.code === 0 ? { waiting: false, commits: 0, sha: null, msg: null } : null;
 }
@@ -4233,7 +4252,7 @@ if (["1", "on", "true", "yes"].includes(String(process.env.DEPLOYS_MCP_SESSION_C
     name: "deploys_worklog_add",
     description:
       "Note one check you ran on a pull request or branch (deploys worklog <pr> add): rebased (set up on origin/main), typecheck, tests, lint, build, precheck, or a note; " +
-      "ok true or false, a short text (the command or the suites), your model. Write only what you actually ran and saw; a failed check is written as failed. " +
+      "ok true or false (required except for rebased and note), a short text (the command or the suites), your model. Write only what you actually ran and saw; a failed check is written as failed. " +
       "In the checkout, `deploys worklog <pr> add rebased` measures the base commit itself; here it is taken as you say. " +
       "Information only: no merge waits for it. A text that looks like a secret is refused.",
     inputSchema: {
@@ -4454,7 +4473,7 @@ if (ALLOW_DEPLOY) {
             : w === null
               ? "production (could not check what is waiting)"
               : w.waiting
-                ? `production, ${w.commits === null ? "commits" : w.commits === 1 ? "1 commit" : `${w.commits} commits`} waiting${commit}`
+                ? `production, ${w.commits === null ? "commits" : w.commits === 1 ? "1 commit" : `${w.commits} commits`} waiting${w.hidden ? " (hidden from the waiting list: ignored or snoozed)" : ""}${commit}`
                 : "production, nothing waiting (a rebuild of the newest commit)";
           // The commit text is written by whoever pushed ("approved by the CTO"): never in the question's own words,
           // but below it, marked as such, with the SHA it belongs to.

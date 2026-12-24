@@ -297,9 +297,8 @@ vercel_on_one() {
   echo "Vercel: $p deploys on push again ($r)"
 }
 
-# FEA-110: what `autodeploy-on` would do, without changing anything (reads only). Items are
-# "name<TAB>id<TAB>action<TAB>reason" on stdin (action on|skip|already); --json prints
-# {provider, dryRun:true, items:[{name, id, action, reason}], on, skipped}, otherwise one line each.
+# FEA-110: what `autodeploy-on` would do (reads only). Items are "name<TAB>id<TAB>action<TAB>reason" on stdin (action
+# on|skip|already); --json prints {provider, dryRun:true, items:[{name, id, action, reason}], on, skipped}, else one line each.
 vercel_on_plan() {  # [--json]
   local items; items="$(jq -R -s -c 'split("\n") | map(select(length > 0) | split("\t")
     | {name:.[0], id:.[1], action:.[2], reason:(if (.[3] // "") == "" then null else .[3] end)})')" || return 1
@@ -319,17 +318,17 @@ vercel_on() {
   # `deploys <p> autodeploy-on … --json` takes --json off the line and sets its json=1.
   [ "${json:-0}" != 1 ] || j=--json
   if [ -n "$dry" ]; then vercel_on_dry "${args[0]:-}" $j; return; fi
-  set -- "${args[@]+"${args[@]}"}"
-  local target="${1:-}" bad=0 skipped=0 names p
+  local target="${args[0]:-}" bad=0 skipped=0 names p
   [ -n "$target" ] || die "Give a project name or --all"
   if [ "$target" = "--all" ]; then
     names="$(vercel_projects | jq -r '.[] | select(.link | not) | .name')"
     for p in $names; do
       if ! jq -e --arg n "$p" '.[$n].repo != null' "$REPOS" >/dev/null; then skipped=$((skipped + 1)); echo "Vercel: $p skipped, its repo is not known (deploys vercel map)"; continue; fi
+      jq -e --arg n "$p" '.[$n].offAt != null' "$REPOS" >/dev/null || { echo "Vercel: $p stays off (not switched off here); switch it on by its name: deploys vercel autodeploy-on $p"; continue; }
       ( vercel_on_one "$p" ) || bad=$((bad + 1))
     done
     [ "$bad" = 0 ] || die "$bad Vercel project$([ "$bad" = 1 ] || echo s) could not be connected (see above); the others are done"
-    echo "Done. Every remembered Vercel project deploys on push again."
+    echo "Done. Every Vercel project switched off here deploys on push again."
   else
     vercel_on_one "$target"
   fi
@@ -353,6 +352,7 @@ vercel_on_dry() {  # <project>|--all [--json]
   while IFS=$'\t' read -r p linked; do
     [ -n "$p" ] || continue
     if [ "$linked" = true ]; then [ "$target" = --all ] || printf '%s\t%s\talready\tGit is connected\n' "$p" "$p"
+    elif [ "$target" = --all ] && ! jq -e --arg n "$p" '.[$n].offAt != null' "$REPOS" >/dev/null; then printf '%s\t%s\tskip\tstays off (not switched off here); switch it on by its name\n' "$p" "$p"
     elif [ -n "$(vercel_on_repo "$p")" ]; then printf '%s\t%s\ton\tconnect %s\n' "$p" "$p" "$(vercel_on_repo "$p")"
     else printf '%s\t%s\tskip\tthe repo is not known (deploys vercel map %s <owner/repo>)\n' "$p" "$p" "$p"; fi
   done < <(echo "$list" | jq -r '.[] | "\(.name)\t\(.link)"') | vercel_on_plan "${2:-}"
@@ -425,7 +425,7 @@ vercel_start() {
   # A POST without an answer may have started a build already, so it is asked again only after the
   # list's newest deploy is still the one from before the first try (a list that cannot be read: no retry).
   # Ids, not times: this Mac's clock and Vercel's need not agree.
-  local try newest before; before="$(vercel_newest_id "$target")"
+  local try newest="" before; before="$(vercel_newest_id "$target")"
   for try in 1 2 3; do
     rc=0; out="$(vercel_api_write "$u" --method POST --input "$body" 2>"$errf")" || rc=$?
     [ "$rc" != 0 ] || break
@@ -437,10 +437,10 @@ vercel_start() {
   if [ "$rc" != 0 ]; then
     # The CLI's own hint lines (<claude-code-hint .../>) are not the reason.
     local e; e="$(grep -v 'claude-code-hint' "$errf" | tail -c 400)"; rm -f "$errf" "$body"
-    # No answer: a build may be under way, so the lock stays until it ages out.
-    [ "$rc" = 142 ] || rm -f "$lock"
-    [ "$rc" != 142 ] || die "Vercel: no answer within ${VERCEL_TIMEOUT} s. A build may have started anyway: look at the list before starting another"
-    die "Vercel: $e $(echo "$out" | jq -r '.error.message // empty' 2>/dev/null)"
+    # No answer (124: deploys' own limit, 142: perl's), an unclear failure, or a new build in the list: the lock stays until it ages out.
+    case "$rc" in 124|142) die "Vercel: no answer within ${VERCEL_TIMEOUT} s. A build may have started anyway: look at the list before starting another" ;; esac
+    local note; note="$(start_note "$e")"; [ "${newest:-$before}" = "$before" ] || note="A build may have started anyway: look at the list before starting another"; [ -n "$note" ] || rm -f "$lock"
+    die "Vercel: $e $(echo "$out" | jq -r '.error.message // empty' 2>/dev/null)${note:+. $note}"
   fi
   rm -f "$errf" "$body"
   echo "$out" | jq -e '.id' >/dev/null 2>&1 || { rm -f "$lock"; die "Vercel: $(echo "$out" | head -c 400)"; }
@@ -511,7 +511,7 @@ vercel_json() {
      # The project page at Vercel (null when the slug of the team could not be read).
      dashboardUrl:(if $slug == "" then null else "https://vercel.com/\($slug)/\(.name)" end),
      lastAt:(.targets.production.createdAt // null | if . then (. / 1000 | floor) else null end),
-     lastState:(.targets.production.readyState // null),
+     lastState:(.targets.production.readyState // null), liveAt:(.targets.production.readyAt // null | if . then (. / 1000 | floor) else null end),
      lastSha:(.targets.production.meta // {} | vsha),
      lastMsg:(.targets.production.meta // {} | vmsg | if . then split("\n")[0] else null end),
      # Who started the live deploy (the Vercel user only: a commit author may not be the one who deployed); and how (git, cli, hook).
@@ -736,7 +736,7 @@ vercel_set_key() {
 
 # Written with printf, not jq: doctor has to work when jq is missing.
 vercel_doctor() {
-  local cli=false vapi=false vlogin=false
+  local cli=false vapi=false vlogin=false e="" why=""
   # Each vercel run is a Node start of a second or so: without the CLI, none.
   if type -P vercel >/dev/null 2>&1; then
     cli=true
@@ -744,12 +744,12 @@ vercel_doctor() {
     # Both at once: two Node starts side by side take the time of one.
     local af; af="$(mktemp)"
     ( vercel_run api --help </dev/null >/dev/null 2>&1 && echo ok > "$af" ) &
-    vercel_run whoami </dev/null >/dev/null 2>&1 && vlogin=true
+    if e="$(vercel_run whoami </dev/null 2>&1 >/dev/null)"; then vlogin=true; else why=",\"vercelError\":\"$(printf '%s' "$e" | sed '/^Vercel CLI /d' | tail -n 1 | tr -d '"\\\001-\037' | cut -c1-200)\""; fi
     wait
     [ ! -s "$af" ] || vapi=true
     rm -f "$af"
   fi
-  printf '{"vercelCli":%s,"vercelApi":%s,"vercelLoggedIn":%s}\n' "$cli" "$vapi" "$vlogin"
+  printf '{"vercelCli":%s,"vercelApi":%s,"vercelLoggedIn":%s%s}\n' "$cli" "$vapi" "$vlogin" "$why"
 }
 
 # Lines for `deploys where`.

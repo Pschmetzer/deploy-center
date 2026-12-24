@@ -385,9 +385,9 @@ enum ClaudeLimitText {
         default: return key.replacingOccurrences(of: "_", with: " ")
         }
     }
-    static func when(_ t: Double?) -> String {
+    static func when(_ t: Double?, locale: Locale = uiLocale) -> String {
         guard let t, t > 0 else { return "" }
-        let f = DateFormatter(); f.locale = uiLocale; f.setLocalizedDateFormatFromTemplate("EEE d MMM HH:mm")
+        let f = DateFormatter(); f.locale = locale; f.setLocalizedDateFormatFromTemplate("EEE d MMM jmm")
         return f.string(from: Date(timeIntervalSince1970: t))
     }
     /// How long until `t`, short: "in 1 d 23 h", "in 3 h 20 min", "in 12 min"; empty when past or unknown. Pure.

@@ -43,9 +43,9 @@ enum RiskyTimes {
     }
 
     /// The line for the deploy question, or nil outside the marked times (and for a preview, which is harmless).
-    static func hint(_ text: String, at: Date = Date(), local: TimeZone = .current) -> String? {
+    static func hint(_ text: String, at: Date = Date(), local: TimeZone = .current, locale: Locale = uiLocale) -> String? {
         guard isRisky(text, at: at, local: local) else { return nil }
-        let f = DateFormatter(); f.locale = uiLocale; f.timeZone = local; f.dateFormat = "EEEE HH:mm"
+        let f = DateFormatter(); f.locale = locale; f.timeZone = local; f.setLocalizedDateFormatFromTemplate("EEEE jmm")
         let when = f.string(from: at)
         return L("\(when) is a time you marked as risky – deploy anyway?", "\(when) ist eine Zeit, die du als heikel markiert hast – wirklich deployen?")
     }
