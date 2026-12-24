@@ -83,3 +83,27 @@ resolve_service() {  # resolve_service <provider> <verb> <name or id>
   [ "$rc" != 2 ] || die "$(meta_str "$1" label) could not be asked about \"$3\" (network or login); try again${said:+: $said}"
   [ "$rc" = 0 ] && [ -n "$SVC_ID" ] || die "${said:-No $(meta_str "$1" label) $(meta_str "$1" noun) named \"$3\"}"
 }
+
+# left_out_names: the projects `changed` leaves out, as a JSON list: ignored (deploys ignore, or the shared team files)
+# and snoozed. A damaged ignored.json is said and fails.
+left_out_names() {
+  local ign="$CONFIG_DIR/ignored.json" ignl=""  # a read writes no file: without one nothing is left out
+  if [ -s "$ign" ] && ! jq -e 'type == "array"' "$ign" >/dev/null 2>&1; then
+    echo "Error: $ign is damaged (no JSON list): fix it or move it away (deploys ignore --list)." >&2; return 1
+  fi
+  # With team mode: what the shared files leave out too, unless this Mac counts it again.
+  if team_on; then ignl="$(team_ignored 2>/dev/null)" || ignl=""; fi
+  [ -n "$ignl" ] || ignl="$(jq -c . "$ign" 2>/dev/null || echo '[]')"; ! declare -F snooze_names >/dev/null || ignl="$(snooze_names "$ignl")"  # + deploys snooze
+  printf '%s\n' "$ignl"
+}
+# mark_left_out <names JSON>: stdin is the project list; a left-out one gets ignored:true and counts as unchanged.
+mark_left_out() {
+  jq --argjson ign "$1" 'map(if ((.name as $n | $ign | index($n)) or ("\(.platform):\(.name)" as $q | $ign | index($q))) then . + {ignored:true, changed:false} else . end)'
+}
+# status_counts <marked list JSON>: the closing line of `deploys status`; projects of unknown state are named, as `changed` does.
+status_counts() {
+  local unknown
+  unknown="$(echo "$1" | jq -r 'map(select(.ignored | not))' | jq -r "$UNKNOWN_RULE"' | .[] | "  \(.platform) \(.name): state unknown"')"
+  [ -z "$unknown" ] || echo "$unknown" >&2
+  echo "$1" | jq -r --argjson u "$(grep -c . <<<"$unknown")" '"\(map(select(.building)) | length) building, \(map(select(.changed)) | length) with changes\(if $u > 0 then ", \($u) unknown" else "" end)."'
+}

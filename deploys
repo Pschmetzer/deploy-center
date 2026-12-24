@@ -1244,15 +1244,10 @@ changed_json() {
   # No platform on and set up: nothing was read, so nothing is known to be up to date.
   [ -n "$(active_providers)" ] || die "No platform is on and set up, so nothing was read. See: deploys providers"
   all="$(all_json)" || rc=1
-  local ign="$CONFIG_DIR/ignored.json" ignl=""  # a read writes no file: without one nothing is left out
+  local ignl
   # Which projects are left out is unknown: none is listed, so no ignored project is deployed.
-  if [ -s "$ign" ] && ! jq -e 'type == "array"' "$ign" >/dev/null 2>&1; then
-    echo "Error: $ign is damaged (no JSON list): fix it or move it away (deploys ignore --list)." >&2; echo '[]'; return 1
-  fi
-  # With team mode: what the shared files leave out too, unless this Mac counts it again.
-  if team_on; then ignl="$(team_ignored 2>/dev/null)" || ignl=""; fi
-  [ -n "$ignl" ] || ignl="$(jq -c . "$ign" 2>/dev/null || echo '[]')"; ! declare -F snooze_names >/dev/null || ignl="$(snooze_names "$ignl")"  # + deploys snooze
-  all="$(echo "$all" | jq --argjson ign "$ignl" 'map(select(((.name as $n | $ign | index($n)) or ("\(.platform):\(.name)" as $q | $ign | index($q))) | not))')"
+  ignl="$(left_out_names)" || { echo '[]'; return 1; }
+  all="$(echo "$all" | mark_left_out "$ignl" | jq 'map(select(.ignored | not))')"
   unknown="$(echo "$all" | jq -r "$UNKNOWN_RULE"' | .[] | "\(.platform) \(.name): \(.fetchError // (if .headError then "branch head unknown: \(.headError)" elif ((.repo // "") | split("/") | length) > 2 then "branch head unknown (is glab installed and logged in, or GITLAB_TOKEN set?)" else "branch head unknown (is gh installed and logged in?)" end))"')"
   if [ -n "$unknown" ]; then
     rc=1; echo "Error: state unknown, left out:" >&2; echo "$unknown" | sed 's/^/  /' >&2
@@ -1932,6 +1927,22 @@ af_preview() {  # af_preview <platform> <project>
 
 # FEA-007: Vercel builds nobody started from here (stdin: /v6/deployments), each with its minutes
 # and, with a price per minute (<rate>, may be empty), its dollars; null when either is unknown.
+# trig_vercel <since ms> <usd per minute or "">: trig_vercel_rows over every page (ten at most, then said as unchecked).
+trig_vercel() {
+  local page next=""
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    page="$(vercel_call "/v6/deployments?limit=100&since=$1${next:+&until=$next}")" && echo "$page" | trig_vercel_rows "$2" \
+      || { echo '{"kind":"unchecked","where":"vercel","detail":"not checkable: the deployments could not be read"}'; return 0; }
+    next="$(echo "$page" | jq -r '.pagination.next // empty')"; [ -n "$next" ] || return 0
+  done
+  echo '{"kind":"unchecked","where":"vercel","detail":"not checkable: more than 1000 deployments, the older ones were not read"}'
+}
+# trig_render_full <service id> <since s> <file>: stdin passed on; a full page that does not reach back to <since> gets an "unchecked" row in <file>.
+trig_render_full() {
+  local page; page="$(cat)"; printf '%s' "$page"
+  ! printf '%s' "$page" | jq -e --argjson s "$2" 'length >= 100 and (.[-1].deploy.createdAt | sub("\\.[0-9]+Z$";"Z") | fromdateiso8601) > $s' >/dev/null 2>&1 \
+    || printf '{"kind":"unchecked","where":"%s","detail":"not checkable: more than 100 deploys, the older ones were not read"}\n' "$1" > "$3"
+}
 trig_vercel_rows() {  # trig_vercel_rows <usd per minute or "">
   jq -c --slurpfile r "$REPOS" --arg rate "$1" '.deployments[] | select(.source=="git" or .source=="hook" or .source=="deploy-hook" or .source=="import")
       | select(.created/1000 > ($r[0][.name].offAt // 1e12))
@@ -2920,25 +2931,6 @@ allow_main() {
   fi
   echo "Every push (and every merged fix PR) now builds and costs money. Undo: deploys autodeploy revoke $1 ${2}"
   [ "$bad" = 0 ] || die "$bad could not be turned on (see above)"
-}
-
-# revoke_main <vercel|render|all> <project>|--all: the allowance goes, and what it alone kept on goes off.
-revoke_main() {
-  local scope key plat name rc=0
-  scope="$(ad_scope "$1" "${2:-}")" || exit 1
-  IFS=$'\t' read -r key plat name <<< "$scope"
-  ad_lock || die "Could not take the auto-deploy lock; nothing changed"
-  # "disallow all" starts the file anew, a damaged one too.
-  if [ "$key" = "*" ]; then echo '{}' | atomic_write "$ALLOW_FILE"
-  elif [ "$name" = "*" ]; then allow_read | jq --arg p "$plat:" 'with_entries(select(.key | startswith($p) | not))' | allow_write || { ad_unlock; exit 1; }
-  else allow_read | jq --arg k "$key" 'del(.[$k])' | allow_write || { ad_unlock; exit 1; }; fi
-  if [ "$key" = "*" ] && [ "$plat" = all ]; then echo '{}' | atomic_write "$ONCE_FILE"
-  else once_read | jq --arg k "$key" --arg p "$plat:" 'with_entries(select((.key == $k or (($k | endswith(":*")) and (.key | startswith($p)))) | not))' | atomic_write "$ONCE_FILE" || true; fi
-  ad_unlock
-  echo "Allowance withdrawn: $( [ "$key" = "*" ] && echo everything || echo "$key")."
-  # Only what nothing else allows any more (guard_run checks every allowance).
-  guard_run "" "$plat" "$name" || rc=1
-  return "$rc"
 }
 
 # --- Claude in the app (deploys ai …): the user's own Anthropic API key, no server of ours in between.
@@ -3935,11 +3927,12 @@ case "${1:-} ${2:-}" in
     fi
     # What is building right now, on every platform, and what the newest attempt said.
     rc=0; all="$(DEPLOYS_NO_GITHUB="$nogh" all_json)" || rc=$?
+    ignl="$(left_out_names)" || { rc=1; ignl='[]'; }; all="$(echo "$all" | mark_left_out "$ignl")"   # ignored and snoozed are not "with changes"
     if [ "$json" = 1 ]; then echo "$all" | jq 'map({platform, name, repo:(.repo // null), building, phase:(.phase // null), state:(.latestState // .lastState), failed:((.phase // "") == "failed"), changed})'; exit "$rc"; fi
     echo "$all" | jq -r '.[] | select(.building or .phase == "failed") | [.platform, .name, (.latestState // .lastState)] | @tsv' \
       | (printf 'PLATFORM\tPROJECT\tSTATE\n'; cat) | table
     if [ -n "$nogh" ]; then echo "$all" | jq -r '"\(map(select(.building)) | length) building."'
-    else echo "$all" | jq -r '"\(map(select(.building)) | length) building, \(map(select(.changed)) | length) with changes."'; fi
+    else status_counts "$all"; fi
     exit "$rc" ;;
 
   "watch "*)
@@ -4212,24 +4205,13 @@ case "${1:-} ${2:-}" in
     for i in $(seq "$days" -1 1); do
       echo "$(days_ago "$i") $(days_ago "$((i-1))")"
     done | xargs_par -r -P 4 -n 2 bash -c 'cost_day "$2" "$3" "$0" "$1"' "$team" "$tmp"
-    # Builds per project over the last 7 days, to put a price on one build.
-    since=$(( ($(date +%s) - 7*86400) * 1000 ))
-    names="" next="" pgfail=""
-    for _ in 1 2 3 4 5; do   # five pages of 100 at most
-      page="$(vercel_call "/v6/deployments?limit=100&since=$since${next:+&until=$next}")" || { pgfail=1; break; }
-      names="$names$(echo "$page" | jq -r '.deployments[].name')"$'\n'
-      next="$(echo "$page" | jq -r '.pagination.next // empty')"; [ -n "$next" ] || break
-    done
-    # Past five pages the counts are short, and a price per build would be too high.
-    # A page that could not be read leaves the counts short as well (no list at all is not "no builds").
-    complete=true; if [ -n "$next" ] || [ -n "$pgfail" ]; then complete=false; fi
-    builds="$(printf '%s' "$names" | jq -R -s 'split("\n") | map(select(. != "")) | group_by(.) | map({key:.[0], value:length}) | from_entries')"
+    # Builds per project, to put a price on one build: of the same complete days as the dollars (the last 7 at most).
+    from="$(days_ago $(( days < 7 ? days : 7 )))"; builds="$(costs_builds "$from" "$(days_ago 0)")"
     # The day auto-deploy was first turned off here: the line between "before" and "since".
     [ ! -s "$CONFIG_DIR/render-off.json" ] || jq -e . "$CONFIG_DIR/render-off.json" >/dev/null 2>&1 || echo "Warning: $CONFIG_DIR/render-off.json cannot be read; the day auto-deploy went off for Render is not counted." >&2
     offday="$( { jq '[.[] | .offAt? // empty]' "$REPOS"; jq '[.[]]' "$CONFIG_DIR/render-off.json" 2>/dev/null || echo '[]'; } \
       | jq -rs 'add | map(select(type=="number")) | min // empty | strftime("%Y-%m-%d")' 2>/dev/null)"
-    [ -n "$builds" ] || builds='{}'
-    cat_all "$tmp"/*.json | jq -s --argjson b "$builds" --arg off "$offday" --argjson complete "$complete" --argjson want "$days" "$COSTS_JQ" \
+    cat_all "$tmp"/*.json | jq -s --argjson bc "$builds" --arg from "$from" --arg off "$offday" --argjson want "$days" "$COSTS_JQ" \
       | for_people "$COSTS_TEXT"
     rm -rf "$tmp" ;;
 
@@ -4244,8 +4226,7 @@ case "${1:-} ${2:-}" in
     # The builds are read for Vercel and Render only (their own extras, docs/PROVIDERS.md); the
     # workflows of every platform's repos are read.
     trig_read() { rm -f "$tmp"/*.jsonl "$tmp"/r_*.out
-    { if is_enabled vercel; then vercel_call "/v6/deployments?limit=100&since=$since" \
-        | trig_vercel_rows "$vrate" || echo '{"kind":"unchecked","where":"vercel","detail":"not checkable: the deployments could not be read"}'; fi
+    { if is_enabled vercel; then trig_vercel "$since" "$vrate"; fi
       if provider_on render; then
         roff="$CONFIG_DIR/render-off.json"; [ -f "$roff" ] || echo '{}' 2>/dev/null > "$roff" || true
         # The service list once (the workflow check below reuses it), and eight calls at a time:
@@ -4260,7 +4241,7 @@ case "${1:-} ${2:-}" in
         fi
         for id in $(echo "$svcs" | jq -r '.[] | select(.suspended!="suspended") | .id'); do
           if [ "$running" -ge 8 ]; then wait; running=0; fi; running=$((running + 1))
-          ( render_call GET "/services/$id/deploys?limit=5" 2>/dev/null \
+          ( render_call GET "/services/$id/deploys?limit=100" 2>/dev/null | trig_render_full "$id" "$((since/1000))" "$tmp/r_$id.full.out" \
             | jq -c --arg id "$id" --argjson since "$((since/1000))" --slurpfile o "$roff" --arg rate "$rrate" 'def t: sub("\\.[0-9]+Z$";"Z") | fromdateiso8601;
                 .[].deploy
                 | select(.trigger as $t | ["new_commit","deploy_hook","blueprint_sync"] | index($t))
@@ -4604,10 +4585,10 @@ case "${1:-} ${2:-}" in
     # --only / --exclude / --platform / --max narrow what was found (names without a platform: every platform).
     if [ "${#only[@]}" -gt 0 ] || [ "${#excl[@]}" -gt 0 ] || [ -n "$platf" ] || [ "$maxn" != 0 ]; then
       narrow_check "$list"
-      list="$(narrow_list "$list")"
+      list="$(maxn=0 narrow_list "$list")"
     fi
     failskip="[]"; ! declare -F shafail_learn >/dev/null || shafail_learn "$list"; if [ -n "$skipf" ]; then skip_failed all; elif [ "$forced" != 1 ]; then skip_failed; fi   # a commit that failed is not built again (lib/shafail.sh)
-    [ -z "$greenrisk" ] || only_green
+    [ -z "$greenrisk" ] || only_green; [ "$maxn" = 0 ] || list="$(narrow_list "$list")"   # --max last, as in plan: it picks among what can start
     n="$(echo "$list" | jq length)"
     if [ "$held" != "[]" ] && [ "$json" != 1 ]; then
       echo "$held" | jq -r '.[] | "  \(.platform)  \(.name)  held by the rule \"\(.rule.name)\""'

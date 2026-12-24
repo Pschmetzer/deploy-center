@@ -8,7 +8,7 @@
 # The day is since local midnight (--hours N: the last N hours instead). The figures come from what this Mac already
 # has: the journal (went live, failed), prs-state.json of `deploys prs` (merged by Deploy Center, per owner),
 # autofix.json (fix pull requests of the autofix routine that were merged), and, unless --offline, two reads:
-# `deploys merges --days 1` (every pull request merged today per GitHub owner; GitHub's day is UTC) and
+# `deploys merges --days 1` (every pull request merged today per GitHub owner; the local day) and
 # `deploys prs` (your pull requests still open). Reads only; starts, merges and deploys nothing.
 # The report goes to $CONFIG_DIR/evening/<date>.json and .txt (the newest 30 days are kept) and one line to af_notify.
 # Sourced by deploys; uses journal_file, prs_state, af_state, af_notify, job_on, job_off, job_plist, atomic_write,
@@ -51,7 +51,7 @@ evening_text() {
   jq -r '
     def owners: if (.merged.owners | length) > 0 then " (" + ([.merged.owners[] | "\(.owner) \(.merged)"] | join(", ")) + ")" else "" end;
     "Deploy Center, the day so far (\(.since[0:16] | sub("T"; " ")) to \(.until[0:16] | sub("T"; " ")) UTC)",
-    "  PRs merged: \(.merged.total)\(owners)\(if .merged.source == "github" then " — GitHub, UTC day \(.merged.day); \(.merged.byDeployCenter) by Deploy Center" else " — merged by Deploy Center" end)",
+    "  PRs merged: \(.merged.total)\(owners)\(if .merged.source == "github" then " — GitHub, day \(.merged.day); \(.merged.byDeployCenter) by Deploy Center" else " — merged by Deploy Center" end)",
     "  Went live: \(.live | length)\(if (.live | length) > 0 then " (\(.live | map(.name) | join(", ")))" else "" end)",
     "  Failed: \(.failed | length)", (.failed[] | "    \(.name) (\(.platform)): \(.detail)"),
     "  Fixed by autofix: \(.autofixed | length)\(if (.autofixed | length) > 0 then " (\(.autofixed | map(.project) | unique | join(", ")))" else "" end)",

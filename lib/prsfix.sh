@@ -133,8 +133,9 @@ prs_dead_checks() {  # <repo> <base> <head sha>: the required checks with no run
   req="$( { gh api "repos/$1/branches/$2/protection/required_status_checks" --jq '((.checks // []) | map(.context)) + (.contexts // []) | .[]'
             gh api "repos/$1/rules/branches/$2" --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context'; } 2>/dev/null </dev/null | LC_ALL=C sort -u)"
   [ -n "$req" ] || return 0
-  have="$( { gh api "repos/$1/commits/$3/check-runs?per_page=100" --jq '.check_runs[].name'
-             gh api "repos/$1/commits/$3/status" --jq '.statuses[].context'; } 2>/dev/null </dev/null | LC_ALL=C sort -u)"
+  # Every page (as ci_of): a check on page two is not one that never runs.
+  have="$( { gh api --paginate "repos/$1/commits/$3/check-runs?per_page=100" --jq '.check_runs[].name'
+             gh api --paginate "repos/$1/commits/$3/status?per_page=100" --jq '.statuses[].context'; } 2>/dev/null </dev/null | LC_ALL=C sort -u)"
   LC_ALL=C comm -23 <(printf '%s\n' "$req") <(printf '%s\n' "$have") | grep -vx 'deploy-center/verify' || true
 }
 prs_dead_note() {  # <row json> <result> <detail>: remembered per repo and base; a merge into that base clears it

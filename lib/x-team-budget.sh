@@ -28,8 +28,8 @@ tbudget_rows() {
     | (([$g[0], $g[1], 1, 0, 0, 0, 0, 0] | mktime) as $first
        | ((if $g[1] == 11 then [$g[0] + 1, 0, 1, 0, 0, 0, 0, 0] else [$g[0], $g[1] + 1, 1, 0, 0, 0, 0, 0] end) | mktime) as $next
        | (($next - $first) / 86400 | round)) as $dim
-    | map(. + (if .spentUsd == null then {projectedUsd:null, percent:null, warning:null}
-               else ((((.spentUsd / $day * $dim) * 100) | round) / 100) as $p
+    | map(. + (if .spentUsd == null or $day == 1 then {projectedUsd:null, percent:null, warning:null}
+               else ((((.spentUsd / ($day - 1) * $dim) * 100) | round) / 100) as $p
                  | {projectedUsd:$p, percent:(($p / .monthlyUsd * 100) | round),
                     warning:(if $p > .monthlyUsd then "over" elif $p >= .monthlyUsd * $warn / 100 then "near" else null end)} end))'
 }
