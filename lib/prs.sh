@@ -11,7 +11,7 @@
 #   deploys prs set train on|off                          merge train (default on): several pull requests of one base merged
 #                                                         in a pass, the base merged into each branch just before (no rebase,
 #                                                         no force push); with ignoreChecks also right after a resolve
-#   deploys prs set readyDrafts on|off                    drafts are marked ready, then checked and merged like the rest
+#   deploys prs set readyDrafts on|off                    drafts are marked ready (each once), then checked and merged like the rest
 #   deploys prs set cloudResolve on|off                   conflicts this Mac cannot resolve go to a Claude routine (lib/prscloud.sh)
 #   deploys prs set cloudTypecheck on|off                 resolved conflicts: a Vercel preview build first (lib/prstypecheck.sh)
 #   deploys prs cloud routine <trig_id> | set-token | prompt | status [--json]   that routine (off by default)

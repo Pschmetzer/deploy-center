@@ -549,5 +549,14 @@ expect "stack: a base merged earlier is reported, not merged" "$(cli prs --json 
 expect "stack: a long-lived base and an open one merge as before" "$(act merge 33),$(act merge 34),$(act merge 32)" "merged,merged,"
 cli prs set autoMerge off >/dev/null
 
+# --- readyDrafts: a draft is marked ready once; set back to draft, it stays one ---
+printf '#!/bin/bash\necho "$*" >> "%s/gh.log"\ncase "$*" in *"api graphql"*) cat "%s/answer.json" ;; esac\n' "$tmp" "$tmp" > "$tmp/bin/gh"
+node 40 feat/wip MERGEABLE DRAFT SUCCESS true | jq -sc '{data: {viewer: {login: "octo"}, search: {issueCount: length, nodes: .}}}' > "$tmp/answer.json"
+rm -rf "$DEPLOYS_CONFIG/locks"; rm -f "$DEPLOYS_CONFIG/prs-state.json"; : > "$tmp/gh.log"
+cli prs set autoMerge on >/dev/null; cli prs set readyDrafts on >/dev/null
+DEPLOYS_PRS_FORCE=1 cli prs run --yes >/dev/null; DEPLOYS_PRS_FORCE=1 cli prs run --yes >/dev/null
+expect "drafts: marked ready once, not again when it is a draft again" "$(grep -c '^pr ready 40' "$tmp/gh.log")" 1
+cli prs set autoMerge off >/dev/null; cli prs set readyDrafts off >/dev/null
+
 [ "$fails" = 0 ] && echo "prs-tests: all ok" || echo "prs-tests: $fails failed"
 [ "$fails" = 0 ]

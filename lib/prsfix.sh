@@ -114,7 +114,8 @@ prs_event() {
     .attempts = ((.attempts // {}) + {("\($k):\($r.key)"): {at: $now, result: $res}})
     | .events = (((.events // []) + [{at: $now, kind: $k, repo: $r.repo, pr: $r.pr, key: $r.key, title: $r.title, url: $r.url, result: $res, detail: $d}]) | keep($now))
     | .run.actions += [{kind: $k, repo: $r.repo, pr: $r.pr, key: $r.key, result: $res, detail: $d}]
-    | if $k == "merge" and $res == "merged" then .run.merged += ["\($r.repo):\($r.head)"] else . end'
+    | if $k == "merge" and $res == "merged" then .run.merged += ["\($r.repo):\($r.head)"] else . end
+    | if $k == "ready" then .readied["\($r.repo)#\($r.pr)"] = $now else . end'
   local res="$3"; [ "$3" != merged ] && [ "$3" != pushed ] || { res="${1}d"; [ "$1" != fix ] || res=fixed; }   # resolved, updated, merged, fixed
   journal_add github "$(jq -r '"\(.repo)#\(.pr)"' <<<"$2")" "$res" "$4" 2>/dev/null || true
   [ "$1" != merge ] || prs_dead_note "$2" "$3" "$4"
@@ -583,12 +584,14 @@ prs_run() {  # prs_run <dry: 1 or "">
   echo "deploys prs$([ -n "$dry" ] && echo " (dry run$([ -n "$first" ] && echo ", the first pass after turning it on"))"): $(jq -r '"\(.summary.open) open, \(.summary.conflicts) with conflicts, \(.summary.behind) behind, \(.summary.ready) ready"' <<<"$report")"
 
   # Drafts, when readyDrafts is on: marked ready (not one a session on this Mac works on); the next pass takes them.
+  # Each one only once (.readied, never pruned): set back to draft by you or its session, it stays a draft.
   if [ -z "$dry" ] && jq -e '.readyDrafts' <<<"$conf" >/dev/null; then
     while IFS= read -r row <&3; do
       printf '%s\n' "$busy" | grep -qxF "$(jq -r '"\(.repo | ascii_downcase)\t\(.head)"' <<<"$row")" && continue
       gh pr ready "$(jq -r .pr <<<"$row")" --repo "$(jq -r .repo <<<"$row")" </dev/null >/dev/null 2>&1 \
         && prs_event ready "$row" "done" "marked ready for review"
-    done 3< <(jq -c '.prs[] | select(.state == "draft" and (.head // "" | startswith("rescue/") | not))' <<<"$report")
+    done 3< <(jq -c --argjson done "$(jq -c '.readied // {}' <<<"$PRS_RUN_STATE")" '.prs[] | select(.state == "draft" and (.head // "" | startswith("rescue/") | not)
+      and ($done["\(.repo)#\(.pr)"] == null))' <<<"$report")
   fi
 
   # Ready ones first: merged before any conflict is resolved (minutes each), so they never wait a whole pass; the
