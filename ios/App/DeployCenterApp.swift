@@ -305,7 +305,12 @@ enum Background {
     static func writeLast(_ projects: [PhoneProject]) {
         // Application Support does not exist in a fresh sandbox.
         try? FileManager.default.createDirectory(at: lastURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(projects).write(to: lastURL, options: [.atomic, FileProtect.option()])
+        let kept = HistoryCache.keepsTitles ? projects : projects.map { p in
+            var x = p
+            x.liveMsg = nil; x.headMsg = nil; x.pendingTitles = nil; x.pendingInfo = nil
+            return x
+        }
+        try? JSONEncoder().encode(kept).write(to: lastURL, options: [.atomic, FileProtect.option()])
         // Project names, domains and commit titles: not for iCloud or a device backup.
         var url = lastURL, v = URLResourceValues(); v.isExcludedFromBackup = true
         try? url.setResourceValues(v)

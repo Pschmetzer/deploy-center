@@ -179,6 +179,13 @@ extension SettingsView {
             if !managed.spotlight(user: true) { heldNote(managed) }
             // Commit and pull request authors as initials, for showing the phone to others (IDEEN-74 J744).
             Toggle(L("Show authors as initials", "Autoren nur als Initialen zeigen"), isOn: $hideAuthors)
+            // Commit titles often name customers: on screen while read, never in the saved list or histories.
+            Toggle(L("Do not store commit texts", "Commit-Texte nicht speichern"), isOn: $noCommitCache)
+                .onChange(of: noCommitCache) { _, on in
+                    guard on else { return }
+                    HistoryCache.clear()
+                    try? FileManager.default.removeItem(at: Background.lastURL)
+                }
             // The app switcher shows a plain cover, also without the lock (IDEEN-74 J777).
             if !lockOnOpen {
                 Toggle(L("Always hide in the app switcher", "Im App-Umschalter immer verdecken"), isOn: $alwaysCover)

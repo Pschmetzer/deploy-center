@@ -24,10 +24,14 @@ enum HistoryCache {
         memory = m
         return m
     }
+    /// "Do not store commit texts": shown while they are read, never written to this device.
+    static let noTitlesKey = "noCommitCache"
+    static var keepsTitles: Bool { !UserDefaults.standard.bool(forKey: noTitlesKey) }
+
     static func save(_ r: [DeployRecord], for project: String) {
         lock.lock(); defer { lock.unlock() }
         var a = all()
-        a[project] = Entry(at: Date(), records: r)
+        a[project] = Entry(at: Date(), records: keepsTitles ? r : r.map { var x = $0; x.title = nil; return x })
         if a.count > 40 { for k in a.sorted(by: { $0.value.at < $1.value.at }).prefix(a.count - 40).map(\.key) { a[k] = nil } }
         memory = a
         let snapshot = a

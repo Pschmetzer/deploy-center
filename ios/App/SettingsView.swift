@@ -41,6 +41,7 @@ struct SettingsView: View {
     @AppStorage(PrivacyShield.key) var alwaysCover = false
     @AppStorage(DetailOpenSection.inAppKey) var linksInApp = false
     @AppStorage(PrivacyMode.hideAuthorsKey) var hideAuthors = false
+    @AppStorage(HistoryCache.noTitlesKey) var noCommitCache = false
     @AppStorage(Keychain.strictKey) var strictKeys = false
     @AppStorage("typeToConfirm") var typeToConfirm = false
     @AppStorage("showTips") var showTips = true
