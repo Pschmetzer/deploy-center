@@ -2768,7 +2768,7 @@ GUARD_EXPIRED=""
 guard_why() { case " $GUARD_EXPIRED " in *" $1:$2 "*|*" $1:* "*|*" * "*) echo "its allowance ended" ;; *) echo "auto-deploy was on and no allowance covers it" ;; esac; }
 guard_run() {
   local dry="$1" sp="${2:-all}" sn="${3:-*}" now rc=0 plat list name id err out
-  now="$(date +%s)"; GUARD_ACTIONS='[]'; GUARD_NOW="$now"; : "$GUARD_NOW"   # read by guard_act (lib/guardreport.sh)
+  now="$(date +%s)"; GUARD_ACTIONS='[]'; GUARD_NOW="$now"; : "$GUARD_ACTIONS" "$GUARD_NOW"   # read by guard_act (lib/guardreport.sh)
   guard_not_offable
   GUARD_EXPIRED="$(allow_read | jq -r --argjson t "$now" '[to_entries[] | select(.value <= $t and .value > ($t - 86400)) | .key] | join(" ")')"
   # A one-time allowance whose build has started is over (not in a dry run, which changes nothing).
