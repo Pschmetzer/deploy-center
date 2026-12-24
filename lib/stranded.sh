@@ -75,16 +75,6 @@ stranded_agent_cwds() {  # exit 1 when claude is there but its answer is not a l
   jq -r '.[] | .cwd // empty' <<<"$out"
 }
 
-# The work tree each session folder (stdin) belongs to: one in .claude/worktrees/x works there, not in the main
-# checkout around it. A folder that is gone counts by the nearest one above it.
-stranded_live_trees() {
-  local c
-  while IFS= read -r c; do
-    while [ -n "$c" ] && [ ! -d "$c" ]; do c="${c%/*}"; done
-    [ -z "$c" ] || git -C "$c" rev-parse --show-toplevel 2>/dev/null || printf '%s\n' "$c"
-  done
-}
-
 STRANDED_PICK='select(type == "object" and (.cwd | type) == "string")
   | {cwd, archived: (.isArchived == true), title: (.title // "" | tostring), at: (.lastActivityAt // 0)}'
 IFS= read -r -d '' STRANDED_READ <<'SH' || true  # read, not $(cat): no process at every start
@@ -101,7 +91,7 @@ stranded_sessions() {
 }
 
 # One row (JSON) per work tree with something left, or nothing.
-stranded_one() {  # stranded_one <tree> <now> <trees with a live session, newline separated> <sessions JSON>
+stranded_one() {  # stranded_one <tree> <now> <live cwds, newline separated> <sessions JSON>
   local t="$1" now="$2" st n up last m f i=0 repo br remotes
   [ -d "$t" ] || return 0
   st="$(stranded_git -C "$t" status --porcelain -- . "$STRANDED_NOT_WT" 2>/dev/null)" || return 0
@@ -127,7 +117,8 @@ stranded_one() {  # stranded_one <tree> <now> <trees with a live session, newlin
   done <<<"$(stranded_paths "$t")"
   [ "$last" -gt 0 ] || last="$(git -C "$t" log -1 --format=%ct 2>/dev/null || echo 0)"
   [ $(( (now - last) / 60 )) -ge "$STRANDED_RECENT_MIN" ] || return 0
-  grep -qxF "$t" <<<"$3" && return 0
+  # A session in the tree or below it. One in a worktree under .claude/worktrees works there, not in <tree>.
+  repos_under "$t" "$t/.claude/worktrees" <<<"$3" && return 0
   repo="$(git -C "$t" rev-parse --path-format=absolute --git-common-dir 2>/dev/null | sed 's#/\.git$##' || true)"
   br="$(git -C "$t" symbolic-ref -q --short HEAD 2>/dev/null || echo "")"
   jq -nc --arg path "$t" --arg repo "$repo" --arg branch "$br" --argjson changed "$n" --argjson unpushed "$up" \
@@ -150,7 +141,7 @@ stranded_scan() {
       echo '{"ranAt":null,"skipped":"the Mac is overloaded","items":[],"summary":{"folders":0,"archived":0,"noSession":0,"files":0,"unpushed":0}}'; return 0
     fi
   fi
-  live="$(stranded_live_cwds | stranded_live_trees)"; sess="$(stranded_sessions)"; [ -n "$sess" ] || sess='{}'
+  live="$(stranded_live_cwds)"; sess="$(stranded_sessions)"; [ -n "$sess" ] || sess='{}'
   # Eight folders at a time; the rows go out in the order of the list.
   local d i=0 j
   d="$(mktemp -d "$(tmp_base)/stranded.XXXXXX")" || return 1
@@ -295,7 +286,7 @@ stranded_rescue() {
   [ "$(cd "$top" && pwd -P)" = "$t" ] || die "$t is not the top of its work tree ($top)"
   git -C "$t" remote get-url origin >/dev/null 2>&1 || die "$t has no remote named origin"
   local live; live="$(stranded_live_cwds)" || die "Could not ask claude agents --json which sessions are running; $t is left alone."
-  if grep -qxF "$t" <<<"$(stranded_live_trees <<<"$live")"; then
+  if repos_under "$t" "$t/.claude/worktrees" <<<"$live"; then
     die "A Claude Code session is working in $t; rescue it after that session ends."
   fi
   local files head base tree commit name branch vis problems now

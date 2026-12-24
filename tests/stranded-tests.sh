@@ -239,6 +239,9 @@ case "$(D repos rescue "$root/around/.claude/worktrees/in-use" 2>&1)" in
 mkdir "$root/around/sub"; jq -n --arg c "$root/around/sub" --argjson p $$ '{pid: $p, cwd: $c, sessionId: "w"}' > "$tmp/live/9.json"
 case "$(D repos rescue "$root/around" 2>&1)" in
   *"session is working"*) ok "  a session in a plain subfolder still counts" ;; *) fail "session in a subfolder" "not refused" ;; esac
+git init -q "$root/around/sub"   # a submodule or a clone inside the checkout
+case "$(D repos rescue "$root/around" 2>&1)" in
+  *"session is working"*) ok "  and in a repo of its own inside it" ;; *) fail "session in a nested repo" "not refused" ;; esac
 rm -f "$tmp/live/9.json"
 
 if [ "$fails" = 0 ]; then echo "all stranded tests passed"; else echo "$fails failed"; exit 1; fi
