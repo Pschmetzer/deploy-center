@@ -2,3 +2,4 @@
 - `deploys provider-status` also asks Claude's own status page.
 - A preview Vercel blocked no longer counts as building in the autofix main watch: it is reported as blocked and not handed to autofix.
 - `deploys doctor --text` notes an invalid or very short `cleanupPeriodDays`; `deploys disk` falls back to 30 days (not 14) and deletes no transcripts while the value is invalid.
+- `deploys vercel-deployments`: the Vercel deployments of the last 24 hours next to the plan's documented daily limit.
