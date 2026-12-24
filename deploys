@@ -1473,8 +1473,7 @@ freeze_check() {
 }
 # One member of a group: `frozen` is what shuts the whole run and this member, not the other members.
 frozen_for() {  # frozen_for <name>
-  local i
-  frozen="$frozen_all"
+  local i; frozen="$frozen_all"
   for ((i = 0; i < ${#frozen_names[@]}; i++)); do
     [ "${frozen_names[$i]}" != "$1" ] || frozen="${frozen:+$frozen; }$1: ${frozen_whys[$i]}"
   done
