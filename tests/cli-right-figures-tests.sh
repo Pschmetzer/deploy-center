@@ -84,7 +84,7 @@ builds() { ( vercel_call() { echo '{"deployments":[{"name":"web","created":17995
     jq -s --argjson bc "$b" --arg from 2027-01-04 --arg off "" --argjson want 8 "$COSTS_JQ" | jq -r "$1" ); }
 expect "costs: dollars and builds of the last 7 days only" "$(builds '.projects[] | "\(.build) \(.builds)"')" "2 1"
 expect "costs: an incomplete count is said" "$(builds 'if .buildsComplete then "" else "incomplete" end' x)" "incomplete"
-expect "costs: the text says it" "$( . lib/cliout.sh; echo '{"days":[],"months":[],"missingDays":0,"buildsComplete":false,"projects":[{"name":"web","build":1,"builds":3}]}' | jq -r "$COSTS_TEXT" | grep -c -e 'in 3 builds' -e 'could not be read in full')" 1
+expect "costs: the text says it" "$( . lib/cliout.sh; echo '{"days":[],"months":[],"missingDays":0,"buildsComplete":false,"projects":[{"name":"web","build":1,"builds":3}]}' | jq -r "$COSTS_TEXT" | awk '/in 3 builds/ {n++} /could not be read in full/ {s++} END {print n+0 ":" s+0}')" "0:1"
 
 # --- a required check on the second page ---
 dead() { ( gh() { case "$*" in *protection*) echo late ;; *rules/*) : ;; *--paginate*check-runs*) printf 'early\nlate\n' ;; *check-runs*) echo early ;; esac; }; . lib/prsfix.sh; prs_dead_checks acme/shop main abc ); }
