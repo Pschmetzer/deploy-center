@@ -233,6 +233,13 @@ expect "prs claude: the limit, asked now" "$(PRS_CLAUDE_EMAIL=dev@example.com PR
 expect "prs claude --cached: the account now, no Claude call" "$(PRS_CLAUDE_EMAIL=new@example.com PRS_CLAUDE_PROBE=false cli prs claude --cached --json | jq -c '[.email, .down]')" '["new@example.com",false]'
 expect "another account: not down" "$(PRS_CLAUDE_EMAIL=other@example.com cli prs --json | jq -c '.claude.down')" false
 expect "Claude down: no attempt counted" "$(jq '[.attempts // {} | keys[] | select(startswith("resolve:acme/web#11:"))] | length' <<<"$state")" 0
+# The real probe (a fake claude on PATH): in a folder of its own that only this user writes, gone afterwards.
+mkdir "$tmp/probe-bin"
+printf '#!/bin/sh\n{ pwd; ls -ld . | cut -c1-10; } > "%s"\n' "$tmp/probe-cwd" > "$tmp/probe-bin/claude"; chmod +x "$tmp/probe-bin/claude"
+( unset PRS_CLAUDE_PROBE; PATH="$tmp/probe-bin:$PATH" PRS_CLAUDE_EMAIL=other@example.com cli prs claude >/dev/null )
+dir="$(sed -n 1p "$tmp/probe-cwd")"
+expect "claude probe: a private folder, not /tmp" "$(sed -n 2p "$tmp/probe-cwd") $([ "$dir" != /tmp ] && [ "$dir" != /private/tmp ] && echo own)" "drwx------ own"
+expect "claude probe: the folder is removed" "$([ -n "$dir" ] && [ ! -e "$dir" ] && echo gone)" gone
 
 # --- failures of the network are no attempt; a failed update is tried again after 6 hours ---
 rm -f "$DEPLOYS_CONFIG/prs-state.json"; rm -rf "$DEPLOYS_CONFIG/prs-cache"
