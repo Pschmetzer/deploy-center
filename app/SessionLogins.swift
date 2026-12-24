@@ -12,6 +12,7 @@
 
 import SwiftUI
 import AppKit
+import LocalAuthentication
 import WebKit
 
 // MARK: - pure helpers (tested)
@@ -114,16 +115,19 @@ enum SessionAccess {
       buttons: [...new Set(icons)].slice(0, 100), signIn: secret()};
     """
 
-    /// Finds the one element with that text; clicks it only when `expected` is what was found (and approved) before.
+    /// Finds the one element with that text (with `row`: the one whose own row also has that text as a line); clicks it only when `expected` is what was found (and approved) before.
     static let click = common + """
     if (secret()) return {result: 'password-page'};
     const words = e => [e.innerText, e.tagName === 'INPUT' ? e.value : '', e.getAttribute('aria-label'), e.title].map(norm).filter(Boolean);
     const all = [...document.querySelectorAll('a,button,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],[role=switch],'
       + '[role=option],input[type=submit],input[type=button],input[type=checkbox],input[type=radio]')].filter(e => !e.disabled && vis(e))
       .map(e => ({e, w: [...words(e), ...(e.tagName === 'INPUT' ? names(e) : [])]})).filter(x => x.w.some(w => same(w, wanted)));
-    const hits = all.filter(x => !all.some(y => y !== x && x.e.contains(y.e)));
+    const every = all.filter(x => !all.some(y => y !== x && x.e.contains(y.e)));
+    // A row is the largest part of the page around an element that holds no other element of that name.
+    const around = x => { let r = x.e; while (r.parentElement && !every.some(y => y !== x && r.parentElement.contains(y.e))) r = r.parentElement; return r; };
+    const hits = row === '' ? every : every.filter(x => (around(x).innerText || '').split('\\n').some(l => same(l, row)));
     if (hits.length !== 1) return {result: hits.length ? 'several' : 'not-found'};
-    const e = hits[0].e, label = [...new Set(hits[0].w)].join(' · ') + (e.href ? ' → ' + e.href.split(/[?#]/)[0] : '');
+    const e = hits[0].e, label = [...new Set(hits[0].w)].join(' · ') + (e.href ? ' → ' + e.href.split(/[?#]/)[0] : '') + (row === '' ? '' : ' (' + norm(row) + ')');
     if (expected === '') return {result: 'found', label};
     if (label !== expected) return {result: 'changed'};
     e.click();
@@ -167,6 +171,25 @@ enum SessionAccess {
     }
 }
 
+/// What the person allowed for good ("read|host", "act|host"). Only in the app's own protected keychain: a settings file could be
+/// written by the very session that asks. Without that keychain nothing is kept and the person is asked again.
+enum SessionAlways {
+    private static var base: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "Deploy Center session access", kSecUseDataProtectionKeychain as String: true]
+    }
+    static func all() -> Set<String> {
+        var out: CFTypeRef?
+        let q = base.merging([kSecReturnAttributes as String: true, kSecMatchLimit as String: kSecMatchLimitAll]) { $1 }
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess else { return [] }
+        return Set((out as? [[String: Any]] ?? []).compactMap { $0[kSecAttrAccount as String] as? String })
+    }
+    static func add(_ key: String) -> Bool {
+        let s = SecItemAdd(base.merging([kSecAttrAccount as String: key, kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]) { $1 } as CFDictionary, nil)
+        return s == errSecSuccess || s == errSecDuplicateItem
+    }
+    static func clear() { SecItemDelete(base as CFDictionary) }
+}
+
 // MARK: - asking the person
 
 struct SessionAsk: Identifiable {
@@ -181,6 +204,8 @@ struct SessionAsk: Identifiable {
     /// The account kept for this service (`deploys logins account`), so the person sees which one is meant.
     var account = ""
     var isStore: Bool { if case .store = kind { return true } else { return false } }
+    /// Never for a bank or a mailbox, and never for a single click or a key.
+    var canBeAlways: Bool { (kind == .read || kind == .act) && !AutoLogins.isDelicate(host) }
     /// Typing or looking up a password takes longer than a yes; `deploys` waits 12 minutes.
     var seconds: TimeInterval {
         switch kind {
@@ -326,6 +351,11 @@ struct SessionAskForm: View {
                 if isStore {
                     Button(L("Store login", "Zugang hinterlegen")) { Task { await store() } }.disabled(password.isEmpty)
                 } else {
+                    if ask.canBeAlways {
+                        Button(L("Always allow", "Immer erlauben")) { Task { error = await SessionLogins.shared.allowAlways(ask) } }
+                            .help(L("After Touch ID, on this site only, also after a restart. End it in Logins with “End session access”.",
+                                    "Nach Touch ID, nur auf dieser Seite, auch nach einem Neustart. Beenden unter Anmeldungen mit „Session-Zugriff beenden“."))
+                    }
                     Button(ask.kind == .signIn ? L("Fill in", "Ausfüllen") : L("Allow", "Erlauben")) { SessionAsks.shared.answer(ask.id, .yes(login)) }
                 }
             }
@@ -373,7 +403,21 @@ struct SessionAskForm: View {
         return yes
     }
 
-    func revoke() { grants = [:] }
+    @Published private(set) var always = SessionAlways.all()
+    func revoke() { grants = [:]; SessionAlways.clear(); always = SessionAlways.all() }
+    private static func key(_ kind: SessionAsk.Kind, _ host: String) -> String { (kind == .read ? "read|" : "act|") + host }
+
+    /// Keeps the answer for this site after Touch ID and lets the waiting session go on. Returns an error text, or nil.
+    func allowAlways(_ a: SessionAsk) async -> String? {
+        guard a.canBeAlways else { return SessionAccess.explain("refused") }
+        let reason = a.kind == .read ? L("always let sessions read \(a.host)", "Sessions \(a.host) immer lesen lassen")
+            : L("always let sessions click and type on \(a.host)", "Sessions auf \(a.host) immer klicken und tippen lassen")
+        guard (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) == true else { return L("Cancelled.", "Abgebrochen.") }
+        guard SessionAlways.add(Self.key(a.kind, a.host)) else { return L("This could not be kept. “Allow” works for 8 hours.", "Das ließ sich nicht merken. „Erlauben“ gilt 8 Stunden.") }
+        always = SessionAlways.all()
+        SessionAsks.shared.answer(a.id, .yes(nil))
+        return nil
+    }
 
     /// The answer to a `login-…` request; nil for anything else.
     func handle(_ req: [String: Any]) async -> [String: Any]? {
@@ -386,7 +430,7 @@ struct SessionAskForm: View {
         case "login-request": answer = Self.result(await request(url, host, session, proposed: req["proposed"] as? Bool ?? false,
                                                                   account: SessionAccess.name(req["account"] as? String, empty: "")))
         case "login-page": answer = await page(url, host, session, reload: req["reload"] as? Bool ?? false)
-        case "login-click": answer = Self.result(await click(req["text"] as? String ?? "", host, session))
+        case "login-click": answer = Self.result(await click(req["text"] as? String ?? "", row: req["field"] as? String ?? "", host, session))
         case "login-type": answer = Self.result(await type(req["text"] as? String ?? "", into: req["field"] as? String ?? "", host, session))
         default: return ["ok": false, "error": "unknown command"]
         }
@@ -417,7 +461,8 @@ struct SessionAskForm: View {
 
     private func granted(_ kind: SessionAsk.Kind, _ host: String, _ session: String) async -> String? {
         if Self.isAutomatic(host) { return nil }
-        let key = (kind == .read ? "read|" : "act|") + host
+        let key = Self.key(kind, host)
+        if always.contains(key) { return nil }
         if let until = grants[key], until > Date() { return nil }
         switch await SessionAsks.shared.ask(SessionAsk(kind: kind, host: host, session: session)) {
         case .yes: grants[key] = Date().addingTimeInterval(SessionAccess.grantSeconds); return nil
@@ -583,10 +628,10 @@ struct SessionAskForm: View {
                 "buttons": (r["buttons"] as? [String] ?? []).map(LogTools.maskSecrets), "signInForm": r["signIn"] as? Bool ?? false]
     }
 
-    private func click(_ text: String, _ host: String, _ session: String) async -> String {
+    private func click(_ text: String, row: String, _ host: String, _ session: String) async -> String {
         if let no = await granted(.act, host, session) { return no }
         guard let t = tab(host, load: nil) else { return "no-page" }
-        let found = await run(SessionAccess.click, ["host": host, "wanted": text, "expected": ""], in: t.web)
+        let found = await run(SessionAccess.click, ["host": host, "wanted": text, "row": row, "expected": ""], in: t.web)
         guard let label = found["label"] as? String else { return found["result"] as? String ?? "failed" }
         if SessionAccess.isSensitive(label) {
             switch await SessionAsks.shared.ask(SessionAsk(kind: .click(label), host: host, session: session)) {
@@ -595,7 +640,7 @@ struct SessionAskForm: View {
             case .timeout: return "timed-out"
             }
         }
-        return await run(SessionAccess.click, ["host": host, "wanted": text, "expected": label], in: t.web)["result"] as? String ?? "failed"
+        return await run(SessionAccess.click, ["host": host, "wanted": text, "row": row, "expected": label], in: t.web)["result"] as? String ?? "failed"
     }
 
     private func type(_ text: String, into field: String, _ host: String, _ session: String) async -> String {
