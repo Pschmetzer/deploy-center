@@ -169,7 +169,7 @@ found="$(jq -c --argjson old "$old" --argjson now "$now" '
       | (if $ap then "approval" else {live:"live", failed:"failed", rollback:"rolledback", rolledback:"rolledback", forced:"forced"}[.result // ""] end) as $s
       # "cli" lines are chores of the CLI (disk, clean), not deploys.
       | select($s != null and (.name | type) == "string" and .platform != "cli")
-      | select(.name | test("^[A-Za-z0-9._:-]{1,100}$"))
+      | select(.name | test("^(?=.{1,100}$)[A-Za-z0-9._:-]+(/[A-Za-z0-9._-]+)?$"))
       | . as $line
       | {project:.name, status:$s, t:.t, alerts:(if .forced then ["forced"] else [] end)}
         # Why it was forced, with the gate it passed, as the journal has it: keys and logins in a URL are masked again.
@@ -243,7 +243,7 @@ if [ "$remind_h" -gt 0 ] && [ $((now - remind_at)) -ge 3600 ]; then
     # A project listed without its oldest waiting commit (the GitHub budget was low) keeps its record: only a project
     # that no longer waits at all has gone live, and only then is it reminded again later.
     r="$(jq -c --argjson now "$now" --argjson h "$remind_h" --argjson rem "$reminded" '
-      [.[] | select((.name | type) == "string" and (.name | test("^[A-Za-z0-9._:-]{1,100}$"))) | . + {key:"\(.platform // ""):\(.name)"}] as $all
+      [.[] | select((.name | type) == "string" and (.name | test("^(?=.{1,100}$)[A-Za-z0-9._:-]+(/[A-Za-z0-9._-]+)?$"))) | . + {key:"\(.platform // ""):\(.name)"}] as $all
       | [$all[] | select((.oldestPendingAt | type) == "number" and $now - .oldestPendingAt >= $h * 3600)] as $long
       | {reminded:(($long | map({key, value:.oldestPendingAt}) | from_entries)
            + ([$all[] | select((.oldestPendingAt | type) != "number" and $rem[.key] != null) | {key, value:$rem[.key]}] | from_entries)),
@@ -270,7 +270,7 @@ if [ "$esc_min" -gt 0 ]; then
   r="$(jq -c --argjson now "$now" --argjson m "$esc_min" --argjson esc "$escalated" '
     def plat: ascii_downcase | gsub("[^a-z0-9]"; "") | .[0:30];
     [.[] | select((.result == "live" or .result == "failed") and (.name | type) == "string" and .platform != "cli"
-        and (.name | test("^[A-Za-z0-9._:-]{1,100}$")))
+        and (.name | test("^(?=.{1,100}$)[A-Za-z0-9._:-]+(/[A-Za-z0-9._-]+)?$")))
       | . + {key:"\((.platform // "") | tostring | plat):\(.name)"}]
     | group_by(.key) | map(max_by(.t)) | map(select(.result == "failed" and .t >= $now - 86400)) as $open
     | {escalated:($open | map(select($now - .t >= $m * 60 or $esc[.key] == .t) | {key, value:.t}) | from_entries),
