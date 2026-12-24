@@ -10,6 +10,8 @@ import Security
     r9aKeychainAge()
     r9aWriteLevel()
     r9aBackup()
+    expect("digest: the same title is counted",
+           QuietDigest.note(["1|api is live: a", "2|web failed", "3|api is live: b"], neutral: false).body, "2× api is live\nweb failed")
     expect("speech: no stored rate is the system's", SpeechPrefs.rate(0) == AVSpeechUtteranceDefaultSpeechRate, true)
     expect("speech: a rate stays in range", SpeechPrefs.rate(9) == AVSpeechUtteranceMaximumSpeechRate, true)
 }
