@@ -1035,8 +1035,8 @@ final class Store: ObservableObject {
         switch state {
         case "ready" where held: result = "skipped"
         case "ready", "live", "succeeded": result = f.preview ? "preview" : f.rolledBack ? "rollback" : "live"
-        case "error", "blocked", "staged", "build_failed", "update_failed", "pre_deploy_failed", "deactivated": result = "failed"
-        case "canceled": result = "cancelled"
+        case "error", "blocked", "staged", "build_failed", "update_failed", "pre_deploy_failed": result = "failed"
+        case "canceled", "deactivated": result = "cancelled"
         default: return
         }
         Journal.append(JournalEntry(platform: item.platform.rawValue, name: item.name, result: result, seconds: nil,
@@ -1570,6 +1570,8 @@ final class Store: ObservableObject {
         let took = was.isActive && was != .queued ? row.startedAt.map { Date().timeIntervalSince($0) } : nil
         // The commit and deploy this row stands on, written with the entry so the history can say which.
         let entrySha = row.lastSha ?? row.headSha, entryId = row.deployId ?? row.latestId
+        // A run that did not go live left `lastSha` on the old commit: name the one that was tried.
+        let triedSha = { Self.readFollowed()[runKey]?.sha ?? row.headSha ?? entrySha }
         // Why a build failed, for "several projects, one cause"; a build that went live forgets it.
         if case .done = s, countsAsLive { FailureCauses.forget(project: FailureCauses.key(platform: p.cli, name: name)) }
         if case .failed(let m) = s, !byPerson, !unknown, let cause = ErrorPatterns.match(m, platform: p.cli) {
@@ -1591,9 +1593,9 @@ final class Store: ObservableObject {
             if let back = rollbackReasons.removeValue(forKey: rowKey) { detail = L("Rollback (\(back)): ", "Rollback (\(back)): ") + detail }
             if unknown { detail = L("Status unknown: ", "Status unbekannt: ") + detail }
             Journal.append(JournalEntry(platform: p.rawValue, name: name, result: byPerson ? "cancelled" : unknown ? "other" : "failed", seconds: took, detail: detail,
-                                        sha: entrySha, deployId: entryId))
+                                        sha: triedSha(), deployId: entryId))
         case .skipped(let m): Journal.append(JournalEntry(platform: p.rawValue, name: name, result: "skipped", seconds: took, detail: m,
-                                                                            sha: entrySha, deployId: entryId))
+                                                                            sha: triedSha(), deployId: entryId))
         default: break
         }
         // Settings → Notifications: a sound of its own per result (FEA-063), opt-in.
@@ -2456,8 +2458,11 @@ final class Store: ObservableObject {
         case (.vercel, "blocked"):
             // Vercel refuses to build it (often: the commit author is not on the team); nothing follows.
             set(p, item.id, .failed(L("Blocked by Vercel. Does the commit email have access to the team?", "Von Vercel blockiert. Hat die Commit-E-Mail Zugang zum Team?") + (s.error.map { " " + $0 } ?? ""))); return true
-        case (.vercel, "error"), (.render, "build_failed"), (.render, "update_failed"),
-             (.render, "canceled"), (.render, "pre_deploy_failed"), (.render, "deactivated"):
+        case (.render, "canceled"), (.render, "deactivated"):
+            // Render replaces a deploy when a newer one comes: no failure (providers/render.sh says the same).
+            set(p, item.id, .skipped(L("Replaced by a newer deploy or cancelled on Render",
+                                      "Von einem neueren Deploy ersetzt oder auf Render abgebrochen"))); return true
+        case (.vercel, "error"), (.render, "build_failed"), (.render, "update_failed"), (.render, "pre_deploy_failed"):
             set(p, item.id, .failed(s.error ?? Row.stateText(state))); return true
         default:
             if !Self.knownStates.contains(state), Self.loggedStates.insert(state).inserted {
