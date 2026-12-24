@@ -21,6 +21,9 @@ import AppKit
     expect("selection cost partial", Store.selectionCost(perBuild: [0.5, nil]).hasSuffix("+") ? "y" : "n", "y")
     expect("selection cost all", Store.selectionCost(perBuild: [0.5, 0.25]).hasSuffix("+") ? "y" : "n", "n")
     expect("head note empty without changes", DeployConfirm.headNote([item(changed: false)]), "")
+    expect("careful: few, unmarked", DeployConfirm.careful([item(changed: true)], marks: ""), false)
+    expect("careful: more than three", DeployConfirm.careful(Array(repeating: item(changed: true), count: 4), marks: ""), true)
+    expect("careful: marked", DeployConfirm.careful([item(changed: true)], marks: "shop: critical"), true)
     do {
         var raw = SavedSearches.adding("is:failed", to: "")
         raw = SavedSearches.adding("host:render", to: raw)
