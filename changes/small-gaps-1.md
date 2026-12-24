@@ -1,2 +1,3 @@
 - `deploys overlap` also names two pull requests or branches that add a migration with the same number to the same folder.
 - `deploys provider-status` also asks Claude's own status page.
+- A preview Vercel blocked no longer counts as building in the autofix main watch: it is reported as blocked and not handed to autofix.

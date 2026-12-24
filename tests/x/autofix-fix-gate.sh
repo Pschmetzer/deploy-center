@@ -20,4 +20,6 @@ expect "still building" "$(gate aaaaaaa1111)" wait
 expect "another fix waits its turn" "$(gate ccccccc1111)" wait
 echo READY > "$STATE"; expect "green goes out" "$(gate aaaaaaa1111)" deploy
 echo ERROR > "$STATE"; gate ddddddd1111 >/dev/null; expect "red does not" "$(gate ddddddd1111)" red
+echo BUILDING > "$STATE"; gate eeeeeee1111 >/dev/null; echo BLOCKED > "$STATE"
+expect "a blocked preview is not waited for, and not red" "$(gate eeeeeee1111 2>/dev/null)" deploy
 exit "$fails"

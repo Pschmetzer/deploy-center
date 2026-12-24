@@ -32,4 +32,11 @@ heads() { run 'set -u; with_heads() { jq -c "map(. + {headSha:\"cccc333\"})" <<<
 ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestSha":"cccc333","latestState":"READY"}]' heads ""
 expect "the real af_heads hands the list on" "$(jq -r .web.green "$S")" cccc333
 expect "heads that cannot be read are said" "$(ALL='[]' heads 'with_heads() { return 1; }; ' 2>&1)" "autofix main: the branch heads could not be read; no preview builds in this run"
+# A preview Vercel blocked: no longer building, not red, said once, and the next head is built again.
+echo '{"web":{"sha":"dddd444","id":"dpl_1","state":"building","fix":true}}' > "$S"
+printf '#!/bin/bash\necho %s\n' "'{\"state\":\"BLOCKED\"}'" > "$tmp/self"; chmod +x "$tmp/self"
+B='[{"platform":"vercel","name":"web","repo":"me/web","headSha":"dddd444","latestSha":"cccc333","latestState":"READY"}]'
+o="$(HEADS="$B" SELF="$tmp/self" run 'af_notify() { echo "$1"; }; af_heads() { echo "$HEADS"; }; st="{\"fires\":[]}"; all="[]"; dry=; af_main_check')"
+expect "blocked is neither building nor red" "$(jq -r '.web | "\(.state) \(.fix) \(.redSince)"' "$S")" "blocked false null"
+has "blocked is said with the likely cause" "$o" "not a member of the team"
 exit "$fails"
