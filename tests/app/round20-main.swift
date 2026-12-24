@@ -17,6 +17,9 @@ import AppKit
     expect("owner by longest prefix", ListMarkdown.owner("webshop", platform: "render", in: owners), "d")
     expect("no owner", ListMarkdown.owner("api", platform: "render", in: owners), nil)
     let table = ListMarkdown.table([f], checkPath: { _ in "/a|b" }, owners: [:]).components(separatedBy: "\n")
+    let came = try? JSONDecoder().decode(RecurringReport.self, from: Data(#"{"known":[{"when":"2026-03-03","fix":null},{"when":"2026-03-04","fix":"→ set NODE_VERSION"}]}"#.utf8))
+    expect("earlier fix in words", came?.sentence, L("This error came on 2026-03-04. It helped: set NODE_VERSION", "Dieser Fehler kam am 2026-03-04. Geholfen hat: set NODE_VERSION"))
+    expect("nothing known says nothing", RecurringReport(known: []).sentence, nil)
     expect("table has a head, a rule and a row", table.count, 3)
     expect("a pipe in a cell is escaped", table[2].contains("/a\\|b"), true)
 }
