@@ -342,7 +342,8 @@ dispatch_reap() {
 }
 
 # dispatch_clean <state>: drops the worktrees of local bundles whose session has ended, only when nothing in them would be
-# lost: no uncommitted or untracked file and every commit on a remote. The branch stays.
+# lost: no uncommitted or untracked file and every commit on a remote. The branch stays. Only bundles dispatch_reap has
+# judged: a session that ended since would lose the worktree it is judged by.
 dispatch_clean() {
   local d wt pid at
   while IFS=$'\t' read -r d wt pid at; do
@@ -351,7 +352,7 @@ dispatch_clean() {
     [ -z "$(git -c core.fsmonitor=false -C "$wt" status --porcelain 2>/dev/null || echo unreadable)" ] || continue
     [ -z "$(git -C "$wt" log --oneline -1 HEAD --not --remotes -- 2>/dev/null || echo unreadable)" ] || continue
     git -c core.hooksPath=/dev/null -c core.fsmonitor=false -C "$d" worktree remove "$wt" </dev/null >/dev/null 2>&1 || true
-  done < <(jq -r '.bundles // [] | .[] | select(.place == "local" and (.status == "started" or .status == "failed") and (.pid // 0) > 1) | [.dir, .worktree, .pid, (.at // 0)] | @tsv' <<<"$1")
+  done < <(jq -r '.bundles // [] | .[] | select(.place == "local" and (.judged == true or .status == "failed") and (.pid // 0) > 1) | [.dir, .worktree, .pid, (.at // 0)] | @tsv' <<<"$1")
 }
 
 # dispatch_tick <dry>: hands out bundles while there is room. Prints JSON {started: [...], waiting: n, room: {...}}.

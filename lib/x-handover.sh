@@ -5,7 +5,8 @@
 # Four things: projects whose newest start or failure is a failure (so, not fixed yet; an ack from `deploys ack` is
 # shown with it), the notes written with
 # `deploys note` in the period, the counts of the period, and the deploy window: closed now or not, and when it next
-# closes (or opens again), within the next 8 days. It asks no platform and no GitHub; the window is read from
+# closes (or opens again), within the next 8 days. It asks no platform, and GitHub only about failing pull requests
+# (as `deploys failing` does); the window is read from
 # window.json (not the shared window of deploy-center.json, not `deploys lock`). Read-only. Journal times are UTC, the
 # window's times are its own local times, as `deploys window` reads them.
 # Sourced by deploys; uses journal_file, INSIGHTS_JQ (lib/insights.sh), WINDOW, WINDOW_RULE, window_json, now_parts,

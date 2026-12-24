@@ -59,7 +59,7 @@ fsay_parse() {
   done
   # "weekend and friday after 15" would close the weekend only from 15:00.
   [ -z "$wkend" ] || [ -z "$other" ] || [ -z "$from$to" ] || { echo "the weekend and other days with a time: say one rule at a time" >&2; return 1; }
-  [ -z "$open" ] || { echo "from one day on has no end: name the last day too (friday until monday)" >&2; return 1; }
+  [ -z "$open" ] || [ -n "$to" ] || { echo "from one day on has no end: name the last day too (friday until monday)" >&2; return 1; }
   if [ -n "$date" ] && [ -n "$days" ]; then echo "days and dates in one sentence: say them one at a time" >&2; return 1; fi
   [ -n "$date" ] || [ -n "$days" ] || { echo "no day or date found" >&2; return 1; }
   if [ -n "$date" ]; then rest="$date"
