@@ -686,6 +686,7 @@ deploys ai ask my-project --question "will this run a migration?"   # your own q
 deploys ai slow my-project              # why its builds take long (ai risk = ai ship)
 deploys autofix --preview --only vercel my-project --json   # what a hand-over would send; sends nothing
 deploys team init me/my-repo > deploy-center.json   # a shared config from this Mac's settings (writes nothing itself)
+deploys team propose me/my-repo            # the same file, checked; add --yes to open a draft pull request that adds it (an existing deploy-center.json is never touched)
 deploys schedule daily 09:00 [--when-green] [--by-rules]   # deploy-changed --yes once a day (launchd, or the cron line)
 deploys schedule daily 03:00 --when-green --skip-failed --between 03:00-05:00   # a nightly batch: what failed at the same commit waits, and a run launchd starts late (the Mac slept) starts nothing
 deploys schedule daily 09:00 --weekdays   # Monday to Friday only

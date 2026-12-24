@@ -112,6 +112,15 @@ expect "FEA-112: team init: this repo's projects with branch and health, the sch
 expect "FEA-112: team init writes nothing" "$(find "$DEPLOYS_CONFIG" -type f ! -path '*/team-cache/*' ! -path '*/locks/*' | sort | xargs cat 2>/dev/null | cksum)" "$before"
 out="$("${D[@]}" team init 2>&1)"; rc=$?
 expect "FEA-112: team init without a repo is a usage line" "$rc:$(echo "$out" | grep -c 'team init <owner/repo>')" "2:1"
+# team propose: the same file, checked; without --yes nothing is written and no pull request is opened.
+: > "$CALLS"
+out="$("${D[@]}" team propose acme/shop 2>&1)"; rc=$?
+expect "team propose: prints the checked file, writes nothing" "$rc:$(echo "$out" | grep -c 'Checked: ok')" "0:1"
+expect "team propose: without --yes no write call goes to GitHub" "$(grep -cE 'api (-X|--method) (POST|PUT)' "$CALLS")" "0"
+out="$("${D[@]}" team propose 2>&1)"; rc=$?
+expect "team propose without a repo is a usage line" "$rc:$(echo "$out" | grep -c 'team propose <owner/repo>')" "2:1"
+out="$("${D[@]}" team propose acme/nothing-here 2>&1)"; rc=$?
+expect "team propose for a repo with no project here says so" "$rc:$(echo "$out" | grep -c 'nothing to propose')" "1:1"
 expect "approvals: the project entry wins over the file default" "$(q '.projects.api.approvals.value')" "2"
 expect "a project named only in a file deploys from that repo" "$(q '.projects.api.repo | "\(.value) \(.from)"')" "acme/shop acme/shop:deploy-center.json"
 expect "a project in another repo's file takes that repo" "$(q '.projects.cli | "\(.repo.value) \(.branch.value)"')" "acme/tools stable"
