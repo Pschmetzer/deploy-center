@@ -1140,7 +1140,7 @@ struct MenuBarContent: View {
                 Button(L("Cancel \(Demo.mask(i.name))", "\(Demo.mask(i.name)) abbrechen")) { store.cancel(i) }
             }
             if active.count > 8 { Text(L("and \(active.count - 8) more", "und \(active.count - 8) weitere")) }
-            if active.count > 1 {
+            if active.count > 1, !store.observer {
                 Button(L("Cancel all \(active.count) deploys …", "Alle \(active.count) Deploys abbrechen …")) {
                     let a = NSAlert()
                     a.messageText = L("Cancel all \(active.count) deploys?", "Alle \(active.count) Deploys abbrechen?")

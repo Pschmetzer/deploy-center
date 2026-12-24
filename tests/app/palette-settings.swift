@@ -117,6 +117,10 @@ import AppKit
         expect("observer: no deploy or rollback in the palette",
                looking.contains { $0.hasPrefix("deploy|") || $0.hasPrefix("rollback|") || $0 == "action.deployChanged" }, false)
         expect("observer: the log is still there", looking.contains("log|vercel/app"), true)
+        st.items[.vercel]?[0].state = .starting
+        expect("observer: no stop all in the palette", PaletteCommands.all(st).map(\.id).contains("action.stopAll"), false)
+        st.cancelAll()
+        expect("observer: stop all is refused", st.toast?.text ?? "", L("Observer mode", "Beobachter-Modus"))
     }
 
 

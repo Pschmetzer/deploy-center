@@ -2017,9 +2017,11 @@ final class Store: ObservableObject {
         let waiting = queue
         queue.removeAll()
         for j in waiting { set(j.item.platform, j.item.id, .idle, cancelled: true) }
+        // An observer's own queue is emptied all the same; builds on the hosts are not this Mac's to stop.
+        defer { pump() }
+        guard !refusedAsObserver() else { return }
         let gone = Set(waiting.map { Self.key($0.item) })
         for i in allItems where i.state.isActive && !gone.contains(Self.key(i)) { cancel(i) }
-        pump()
     }
 
     private func summarize() {

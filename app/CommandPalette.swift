@@ -171,7 +171,7 @@ enum PaletteCommands {
             add(.pauseTomorrow, "Pause updating until tomorrow", "Aktualisierung bis morgen pausieren", "moon.circle")
         }
         let active = store.allItems.filter { $0.state.isActive }.count
-        if active > 0 { add(.stopAll, "Stop all …", "Alles abbrechen …", "stop.circle", detail: active == 1 ? L("1 running", "1 läuft") : L("\(active) running", "\(active) laufen")) }
+        if !looksOnly && active > 0 { add(.stopAll, "Stop all …", "Alles abbrechen …", "stop.circle", detail: active == 1 ? L("1 running", "1 läuft") : L("\(active) running", "\(active) laufen")) }
         add(.journal, "Open journal (deploy history)", "Journal öffnen (Deploy-Verlauf)", "clock.arrow.circlepath")
         add(.settings, "Settings", "Einstellungen", "gear")
         add(.costs, "Costs", "Kosten", "dollarsign.circle")
