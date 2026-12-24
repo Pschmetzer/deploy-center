@@ -35,6 +35,29 @@ enum MorningSummaryNote {
 }
 
 /// The evening note: what went live today and what is still open. Same rules as the morning one.
+/// The next change of the Mac's closed times as a passive note ("deploys are open again"), from the phone feed. Scheduled
+/// at each load; only the next change is known.
+enum FreezeNote {
+    private static let id = "freeze:change"
+
+    @MainActor static func schedule(_ feed: PhoneFeed?, demo: Bool) async {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id])
+        let d = UserDefaults.standard
+        guard d.bool(forKey: "notify"), !demo, let f = feed, f.fresh(), let closed = f.freeze?.closedNow,
+              let at = f.freeze?.changesAt.flatMap({ ISO8601DateFormatter().date(from: $0) }), at > Date() else { return }
+        guard !QuietHours.active(now: at, d), !FocusNotes.muteAll() else { return }
+        if let until = d.object(forKey: Notes.mutedKey) as? Date, at < until { return }
+        let c = UNMutableNotificationContent()
+        c.title = "Deploy Center"
+        c.body = closed ? L("Deploys are open again.", "Deploys sind wieder möglich.") : L("The deploy freeze starts now.", "Der Deploy-Freeze beginnt jetzt.")
+        c.interruptionLevel = .passive
+        c.categoryIdentifier = Notes.generalCategory
+        let when = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at)
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: c,
+                                                          trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
+    }
+}
+
 enum EveningSummaryNote {
     private static let weeklyID = "weekly-report"
 
@@ -65,7 +88,10 @@ enum EveningSummaryNote {
         if let until = d.object(forKey: Notes.mutedKey) as? Date, at < until { return }
         let c = UNMutableNotificationContent()
         c.title = "Deploy Center"; c.sound = .default
-        c.body = NoteEnterprise.summary(text, mode: ManagedConfig.current.preview(user: "full"))
+        // Today's build cost as of the last load; not where the organization hides costs.
+        let cost: String? = ManagedConfig.current.costs(user: true)
+            ? PhoneStore.shared.feed.flatMap { $0.fresh() ? CostLogic.today($0, shownAt: at) : nil } : nil
+        c.body = NoteEnterprise.summary(cost.map { text + " · " + $0 } ?? text, mode: ManagedConfig.current.preview(user: "full"))
         c.categoryIdentifier = Notes.generalCategory
         let when = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at)
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: EveningSummary.id, content: c,

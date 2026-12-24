@@ -27,6 +27,8 @@ struct DeployActivity: ActivityAttributes {
     var key: String? = nil
     /// The project's domain, for "Open domain" once it is live; nil when unknown.
     var domain: String? = nil
+    /// The commits this deploy takes live; nil when unknown and for a rollback.
+    var commits: Int? = nil
 
     /// After this long without an update iOS marks the activity as stale; the view then says "open the app".
     static let staleAfter: TimeInterval = 90

@@ -78,7 +78,8 @@ struct MyApprovalsIntent: AppIntent {
 }
 
 /// A project as Shortcuts and Siri know it: from the last state read. With "Lock the app" none is offered (the names stay behind the lock).
-struct ProjectEntity: AppEntity {
+/// Indexed: its Spotlight hit is tied to it (`associateAppEntity`), so Siri and Apple Intelligence know which project it is.
+struct ProjectEntity: IndexedEntity {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Project"
     static let defaultQuery = ProjectQuery()
     var id: String
@@ -206,7 +207,7 @@ enum Spotlight {
         let projects = all.filter { !hidden.contains($0.key) }
         // No key (or "Remove all keys"): nothing of the account may stay in the system-wide index.
         let off = demo || projects.isEmpty || keptOut || PhoneStore.hideNames
-        let keys = off ? [] : projects.map { $0.key + "|" + $0.name + "|" + ($0.domain ?? "") }
+        let keys = off ? [] : projects.map { $0.key + "|" + $0.name + "|" + ($0.domain ?? "") + "|" + $0.stateText }
         guard keys != indexed else { return }
         let firstOfLaunch = indexed == nil
         indexed = keys
@@ -223,11 +224,12 @@ enum Spotlight {
         let items = projects.map { p in
             let a = CSSearchableItemAttributeSet(contentType: .text)
             a.title = p.name
-            a.contentDescription = p.provider.rawValue + (p.domain.map { " · " + $0 } ?? "")
+            a.contentDescription = p.stateText + " · " + p.provider.rawValue + (p.domain.map { " · " + $0 } ?? "")
             // Found by "deploy", "vercel" or the like too, not only by the name (IDEEN-12 C36).
             a.keywords = ["deploy", p.provider.rawValue, "Deploy Center"]
             let item = CSSearchableItem(uniqueIdentifier: p.key, domainIdentifier: "projects", attributeSet: a)
             item.expirationDate = .distantFuture   // the default is a month: a project stays findable
+            item.associateAppEntity(ProjectEntity(id: p.key, name: p.name, platform: p.provider.rawValue), priority: 1)
             return item
         }
         // After a start nothing knows what an earlier run left (deleted or renamed projects): the domain is cleared

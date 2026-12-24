@@ -61,15 +61,16 @@ final class Asks: ObservableObject {
     }
     /// Why the rollback question of a notification cannot open now; nil: it can.
     func rollbackBlocked(_ p: PhoneProject, _ store: PhoneStore) -> String? {
+        if let why = Roles.refusal(.rollback, Roles.current(), managed: .current, project: p.name, bulk: nil) { return why }
         if store.offline { return L("This iPhone is offline.", "Dieses iPhone ist offline.") }
         if p.paused { return L("It is paused.", "Es ist pausiert.") }
         if p.building || store.running[p.key] != nil { return L("A build is running.", "Ein Build läuft gerade.") }
         if p.neverDeployed { return L("It was never deployed.", "Es wurde noch nie deployt.") }
         return busy ? L("Another question is open.", "Eine andere Frage ist offen.") : nil
     }
-    func canDeploy(_ p: PhoneProject, _ store: PhoneStore) -> Bool { p.deployable && !p.building && store.running[p.key] == nil && !store.offline && !store.locked }
+    func canDeploy(_ p: PhoneProject, _ store: PhoneStore) -> Bool { p.deployable && !p.building && store.running[p.key] == nil && !store.offline && !store.locked && Roles.current().may(.deploy) }
     func canRollBack(_ p: PhoneProject, _ store: PhoneStore) -> Bool {
-        finding == nil && !p.paused && !p.building && !p.neverDeployed && store.running[p.key] == nil && !store.offline && !store.locked
+        finding == nil && !p.paused && !p.building && !p.neverDeployed && store.running[p.key] == nil && !store.offline && !store.locked && Roles.current().may(.rollback)
     }
 }
 
@@ -88,6 +89,8 @@ struct DeployActions {
     /// Opens the rollback question; Face ID stays (IDEEN-74 ui 1506).
     var rollback: (() -> Void)? = nil
     var openDomain: (() -> Void)? = nil
+    /// Opens the selected project's newest build log; nil without one.
+    var log: (() -> Void)? = nil
     var recent: (() -> Void)? = nil
     /// "Lock now", with the app lock on (IDEEN-74 ui 1566).
     var lock: (() -> Void)? = nil
@@ -118,6 +121,8 @@ struct DeployCommands: Commands {
                 .disabled(actions?.rollback == nil)
             Button(L("Open the domain", "Domain öffnen")) { actions?.openDomain?() }
                 .keyboardShortcut("o").disabled(actions?.openDomain == nil)
+            Button(L("Build log", "Build-Log")) { actions?.log?() }
+                .keyboardShortcut("l").disabled(actions?.log == nil)
         }
         CommandGroup(replacing: .appSettings) {
             Button(L("Settings …", "Einstellungen …")) { actions?.settings() }
@@ -175,7 +180,8 @@ struct DeployQuestions: ViewModifier {
                 Button(L("Roll back with \(store.unlockName)", "Mit \(store.unlockName) zurückrollen"), role: .destructive) { Task { await store.rollback(r.project, to: r.target) } }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             } message: { r in
-                Text(Self.rollbackText(r.project, r.target))
+                // Rolling back stays allowed in a freeze; the question says it first.
+                Text((DetailActionSection.freezeNote(store.feed).map { $0 + "\n" } ?? "") + Self.rollbackText(r.project, r.target))
             }
     }
 
@@ -252,10 +258,13 @@ private struct DeploySheet: View {
                 let names = c.approvers.joined(separator: ", ")
                 checked.append(L("Approved by \(names)", "Freigegeben von \(names)"))
             }
+            if let note = c.note { checked.append(note) }
             let time = c.at.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))
             checked.append(L("Rules checked at \(time)", "Regeln geprüft um \(time)"))
         }
-        let question = summary + [own, budget].compactMap { $0 } + checked
+        // Who is on call today, from the Mac's feed; a name, so not while names are hidden.
+        let oncall = store.feed.flatMap { f in f.fresh() && !NameMask.on ? f.oncall?.name : nil }.map { L("On call today: \($0)", "Bereitschaft heute: \($0)") }
+        let question = summary + [own, budget, oncall].compactMap { $0 } + checked
         // The usual reason for building the same commit again on Render: a stale build cache.
         var cache: (String, () -> Void)?
         if nothingNew && p.provider == .render && locked == nil {

@@ -49,7 +49,7 @@ struct WaitingControl: ControlWidget {
         return StaticControlConfiguration(kind: "app.deploycenter.ios.control.waiting", provider: Value()) { n in
             ControlWidgetButton(action: OpenURLIntent(URL(string: "deploycenter://")!)) {
                 if n < 0 { Label(w("Open Deploy Center", "Deploy Center öffnen"), systemImage: "paperplane") }
-                else { Label(w.n(n, ("PR waiting", "PR wartet"), ("PRs waiting", "PRs warten")), systemImage: n > 0 ? "arrow.up.circle.fill" : "paperplane") }
+                else { Label(w.n(n, ("PR waiting", "PR wartet"), ("PRs waiting", "PRs warten")), systemImage: n > 0 ? "arrow.up.circle.fill" : "checkmark.circle") }
             }
         }
         .displayName(LocalizedStringResource(String.LocalizationValue(w("Waiting PRs", "Wartende PRs"))))

@@ -19,6 +19,7 @@ struct FilterIntent: WidgetConfigurationIntent {
     @Parameter(title: "Platform", default: .all) var platform: WidgetPlatform
     @Parameter(title: "Only failed deploys", default: false) var onlyFailed: Bool
     @Parameter(title: "Only waiting projects", default: false) var onlyWaiting: Bool
+    @Parameter(title: "Only projects with a domain", default: false) var onlyWithDomain: Bool
     @Parameter(title: "Name contains") var nameContains: String?
 }
 
@@ -26,7 +27,8 @@ struct FilteredProvider: AppIntentTimelineProvider {
     private func entry(_ c: FilterIntent, preview: Bool) -> Entry {
         let r = DeploySnapshot.readOutcome()
         let base: DeploySnapshot? = r.snapshot ?? (preview ? DeploySnapshot.sample : nil)
-        let snap = base?.filtered(platform: c.platform.name, onlyFailed: c.onlyFailed).matching(c.nameContains)
+        let named = base?.filtered(platform: c.platform.name, onlyFailed: c.onlyFailed).matching(c.nameContains)
+        let snap = c.onlyWithDomain ? named?.onlyWithDomain() : named
         let shown = c.onlyWaiting && !c.onlyFailed ? snap?.onlyWaiting() : snap
         return Entry(date: Date(), snap: shown, problem: r.problem)
     }

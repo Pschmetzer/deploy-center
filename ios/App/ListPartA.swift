@@ -121,6 +121,17 @@ struct SummaryCounts: Equatable {
         total = all.count
         unread = shown.unreadNote(stale) != nil
     }
+    /// How long nothing has failed, from the Mac's count of failures a day (oldest first, today last).
+    static func sinceFailure(_ failedPerDay: [Int]?) -> String? {
+        guard let days = failedPerDay, !days.isEmpty else { return nil }
+        guard let last = days.lastIndex(where: { $0 > 0 }) else {
+            return L("No failed deploy in \(days.count) days", "Seit \(days.count) Tagen kein fehlgeschlagener Deploy")
+        }
+        let ago = days.count - 1 - last
+        return ago == 0 ? L("Last failure today", "Letzter Fehler heute")
+            : ago == 1 ? L("Last failure yesterday", "Letzter Fehler gestern") : L("Last failure \(ago) days ago", "Letzter Fehler vor \(ago) Tagen")
+    }
+
     /// Nothing waits, builds or failed: one good line instead of four zeros (ui 188).
     var allGood: String? {
         guard total > 0, !unread, prs == 0, waiting == 0, building == 0, failed == 0 else { return nil }

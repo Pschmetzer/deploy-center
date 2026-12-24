@@ -10,6 +10,7 @@ struct StatusCard: View {
     /// The build's usual time, for "about 2 min left" while it builds.
     var typical: TimeInterval? = nil
     var now = Date()
+    var dark = false
 
     var body: some View {
         let p = project
@@ -33,11 +34,11 @@ struct StatusCard: View {
             }
         }
         .padding(20).frame(width: 320, alignment: .leading)
-        .background(Color.white)
+        .background(dark ? Color.black : Color.white)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.black.opacity(0.12), lineWidth: 1))
-        // Always the same picture: light, and the standard text size whatever the phone is set to.
-        .environment(\.colorScheme, .light)
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder((dark ? Color.white : Color.black).opacity(0.12), lineWidth: 1))
+        // Always the same picture: light unless the dark one was asked for, and the standard text size whatever the phone is set to.
+        .environment(\.colorScheme, dark ? .dark : .light)
         .dynamicTypeSize(.large)
     }
 
@@ -54,8 +55,8 @@ struct StatusCard: View {
     }
 
     /// The card as an image at the screen's scale; nil when the renderer gives none.
-    @MainActor static func image(_ p: PhoneProject, typical: TimeInterval? = nil, scale: CGFloat = 3) -> Image? {
-        let r = ImageRenderer(content: StatusCard(project: p, typical: typical).padding(2))
+    @MainActor static func image(_ p: PhoneProject, typical: TimeInterval? = nil, scale: CGFloat = 3, dark: Bool = false) -> Image? {
+        let r = ImageRenderer(content: StatusCard(project: p, typical: typical, dark: dark).padding(2))
         r.scale = scale
         r.isOpaque = false
         return r.uiImage.map { Image(uiImage: $0) }
@@ -68,10 +69,15 @@ struct StatusCardShare: View {
     @Environment(\.displayScale) private var displayScale
     @State private var image: Image?
     @State private var showing = false
+    @State private var dark = false
+
+    private func render() {
+        image = StatusCard.image(project, typical: BuildTime.typical(HistoryCache.load(project.key) ?? []), scale: displayScale, dark: dark)
+    }
 
     var body: some View {
         Button {
-            image = StatusCard.image(project, typical: BuildTime.typical(HistoryCache.load(project.key) ?? []), scale: displayScale)
+            render()
             showing = image != nil
         } label: {
             Label(L("Share the status as a picture", "Status als Bild teilen"), systemImage: "photo")
@@ -84,7 +90,9 @@ struct StatusCardShare: View {
                         img.resizable().scaledToFit().frame(maxWidth: 360).padding()
                             .accessibilityLabel(StatusCardText.shareLabel(name: project.shownName, state: project.stateText))
                     }
+                    Toggle(L("Dark picture", "Dunkles Bild"), isOn: $dark).padding(.horizontal)
                 }
+                .onChange(of: dark) { _, _ in render() }
                 .navigationTitle(L("Preview", "Vorschau")).navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button(L("Close", "Schließen")) { showing = false } }

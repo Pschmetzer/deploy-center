@@ -87,6 +87,16 @@ enum SinceVisit {
     }
 }
 
+/// What changed between two readings of the list. A host that was not read before has no news.
+enum ListNews {
+    static func changes(old: [PhoneProject], new: [PhoneProject]) -> (failed: [PhoneProject], fixed: [PhoneProject]) {
+        let was = Dictionary(old.map { ($0.key, $0.failed) }, uniquingKeysWith: { a, _ in a })
+        let read = Set(old.map(\.provider))
+        return (new.filter { $0.failed && read.contains($0.provider) && was[$0.key] != true },
+                new.filter { !$0.failed && !$0.building && was[$0.key] == true })
+    }
+}
+
 /// The person's own note per project ("not on Fridays"), kept on this device and repeated before a deploy.
 enum ProjectNotes {
     static let defaultsKey = "projectNotes", datesKey = "projectNotesAt"

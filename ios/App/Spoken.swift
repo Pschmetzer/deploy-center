@@ -50,6 +50,51 @@ enum Spoken {
         if !hideNames, let n = f.oncall?.name, !n.isEmpty { out += " " + L("On call: \(n).", "Bereitschaft: \(n).") }
         return out
     }
+    /// "Is there a freeze?" from the Mac's feed; an old or missing feed says it does not know.
+    static func freeze(_ f: PhoneFeed?, now: Date = Date()) -> String {
+        guard let f, f.fresh(now: now), let closed = f.closed(at: now) else {
+            return L("Not known: there is no current news from the Mac.", "Nicht bekannt: vom Mac gibt es nichts Aktuelles.")
+        }
+        guard closed else { return L("No freeze: deploys are open right now.", "Kein Freeze: Deploys sind gerade offen.") }
+        let reason = f.freeze?.reason.flatMap { $0.isEmpty ? nil : $0 }
+        return reason.map { L("Yes, deploys are closed: \($0).", "Ja, Deploys sind gesperrt: \($0).") } ?? L("Yes, deploys are closed.", "Ja, Deploys sind gesperrt.")
+    }
+    /// "Who is on call?"; with hidden names only that somebody is.
+    static func onCall(_ f: PhoneFeed?, now: Date = Date(), hideNames: Bool = false) -> String {
+        guard let f, f.fresh(now: now) else { return L("Not known: there is no current news from the Mac.", "Nicht bekannt: vom Mac gibt es nichts Aktuelles.") }
+        guard let n = f.oncall?.name, !n.isEmpty else { return L("The Mac names nobody on call.", "Der Mac nennt niemanden in Bereitschaft.") }
+        return hideNames ? L("Somebody is on call. Open the app for the name.", "Jemand hat Bereitschaft. Den Namen zeigt die App.") : L("On call: \(n).", "Bereitschaft: \(n).")
+    }
+    /// "How many deploys today?"; nil count when the feed is not of today.
+    static func deploysToday(_ f: PhoneFeed?, now: Date = Date(), timeZone: TimeZone = .current) -> (total: Int?, text: String) {
+        guard let t = f?.today(at: now, timeZone: timeZone) else {
+            return (nil, L("Not known: the Mac has not counted today.", "Nicht bekannt: Der Mac hat heute noch nicht gezählt."))
+        }
+        let n = plural(t.total, ("deploy", "Deploy"), ("deploys", "Deploys"))
+        return (t.total, L("\(n) today, \(t.failed) failed.", "Heute \(n), \(t.failed) fehlgeschlagen."))
+    }
+    /// "What does it cost this month?": the budget's spending of the month, else the last 30 days. Nil: not known.
+    static func monthCost(_ f: PhoneFeed?, now: Date = Date(), locale: Locale = .current) -> (usd: Double?, text: String) {
+        if let f, f.fresh(now: now) {
+            if let v = f.budget?.spentUsd {
+                let m = CostLogic.money(v, currency: f.costs?.currency, locale: locale)
+                return (v, L("Spent this month: \(m).", "Diesen Monat ausgegeben: \(m)."))
+            }
+            if let v = f.costs?.days30?.usd {
+                let m = CostLogic.money(v, currency: f.costs?.currency, locale: locale)
+                return (v, L("Builds of the last 30 days: \(m).", "Builds der letzten 30 Tage: \(m)."))
+            }
+        }
+        return (nil, L("Not known: the Mac has no current figure.", "Nicht bekannt: Der Mac hat keine aktuelle Zahl."))
+    }
+    /// The answer of "Check all accounts": who refused the key, who did not answer.
+    static func accounts(refused: [String], silent: [String]) -> String {
+        if refused.isEmpty && silent.isEmpty { return L("Every key answers.", "Alle Schlüssel antworten.") }
+        var out: [String] = []
+        if !refused.isEmpty { out.append(L("Key refused: \(refused.joined(separator: ", ")).", "Schlüssel abgelehnt: \(refused.joined(separator: ", ")).")) }
+        if !silent.isEmpty { out.append(L("No answer: \(silent.joined(separator: ", ")).", "Keine Antwort: \(silent.joined(separator: ", ")).")) }
+        return out.joined(separator: " ")
+    }
     /// " Likely cause: …" for the first failed project; nothing when none is known or names are hidden.
     static func cause(_ text: String?, hideNames: Bool) -> String {
         guard !hideNames, let t = text, !t.isEmpty else { return "" }

@@ -262,11 +262,10 @@ let oldJSON = #"{"version":1,"at":"2026-01-01T00:00:00Z","demo":false,"waitingPr
 let oldSnap = try? DeploySnapshot.decoder.decode(DeploySnapshot.self, from: Data(oldJSON.utf8))
 check(oldSnap?.waitingProjects == 2 && oldSnap?.language == nil && oldSnap?.connected == nil && oldSnap?.saving == nil, "an old snapshot without the newer fields still decodes")
 var later = DeploySnapshot.sample
-later = DeploySnapshot(at: Date().addingTimeInterval(60), demo: later.demo, waitingProjects: later.waitingProjects,
-                       waitingCommits: later.waitingCommits, waitingPRs: later.waitingPRs, building: later.building,
-                       failed: later.failed, saving: later.saving, projects: later.projects, language: later.language,
-                       today: later.today, autopilot: later.autopilot, macState: later.macState)
+later.at = DeploySnapshot.sample.at.addingTimeInterval(60)
 check(later.sameShown(as: DeploySnapshot.sample), "a snapshot that differs only in time shows the same")
+later.week = [1]
+check(!later.sameShown(as: DeploySnapshot.sample), "a snapshot with another week shows something else")
 
 // The QR code: the Mac shows it for 60 s; a photo of it is good for 90 s, a code from the future for 30 s of clock difference.
 func qrAt(_ updated: Date) -> String { var k = LinkedKeys(); k.vercel = "tok"; k.updated = updated; return PhoneLink.qrText(k) ?? "" }
@@ -341,6 +340,17 @@ check(mkSnap([mkProj(.waiting, 3600)]).relevanceScore(at: rnow) == nil, "relevan
 
 // Spoken: the age is said only for a state older than 15 minutes
 let sNow = Date()
+check(Spoken.freeze(nil).hasPrefix(L("Not known", "Nicht bekannt")), "spoken freeze: no feed is not known")
+let askAt = ISO8601DateFormatter().date(from: "2026-01-02T12:00:00Z")!
+let askFeed = PhoneFeed.read(Data(#"{"format":"deploy-center-phone-feed","at":"2026-01-02T11:00:00Z","freeze":{"closedNow":true,"reason":"Holidays"},"oncall":{"name":"Sam"},"deploys":{"day":"2026-01-02","total":3,"failed":1},"budget":{"spentUsd":12.5}}"#.utf8))
+check(Spoken.freeze(askFeed, now: askAt) == L("Yes, deploys are closed: Holidays.", "Ja, Deploys sind gesperrt: Holidays."), "spoken freeze: closed with its reason")
+check(Spoken.onCall(askFeed, now: askAt) == L("On call: Sam.", "Bereitschaft: Sam."), "spoken on call: the name")
+check(!Spoken.onCall(askFeed, now: askAt, hideNames: true).contains("Sam"), "spoken on call: hidden names stay unsaid")
+check(Spoken.deploysToday(askFeed, now: askAt, timeZone: TimeZone(identifier: "UTC")!).total == 3, "spoken today: the Mac's count")
+check(Spoken.deploysToday(askFeed, now: askAt.addingTimeInterval(86400), timeZone: TimeZone(identifier: "UTC")!).total == nil, "spoken today: yesterday's count is not today's")
+check(Spoken.monthCost(askFeed, now: askAt).usd == 12.5 && Spoken.monthCost(nil, now: askAt).usd == nil, "spoken cost: the budget's month, else not known")
+check(Spoken.accounts(refused: [], silent: []) == L("Every key answers.", "Alle Schlüssel antworten."), "spoken accounts: all fine")
+check(Spoken.accounts(refused: ["Vercel"], silent: ["Render"]) == L("Key refused: Vercel. No answer: Render.", "Schlüssel abgelehnt: Vercel. Keine Antwort: Render."), "spoken accounts: refused and silent")
 check(Spoken.age(sNow.addingTimeInterval(-60), now: sNow) == "", "spoken: a fresh state says no age")
 check(Spoken.age(sNow.addingTimeInterval(-20 * 60), now: sNow) != "", "spoken: an old state says its age")
 check(Spoken.age(nil, now: sNow) == "", "spoken: no time, no age")
@@ -852,6 +862,14 @@ FocusNotes.store(failuresOnly: true, now: rulesT0, rules)
 check(FocusNotes.failuresOnly(now: rulesT0.addingTimeInterval(60), rules) && !FocusNotes.failuresOnly(now: rulesT0.addingTimeInterval(25 * 3600), rules), "focus: runs out after a day")
 FocusNotes.store(failuresOnly: false, now: rulesT0, rules)
 check(!FocusNotes.failuresOnly(now: rulesT0, rules), "focus: off again")
+FocusNotes.store(failuresOnly: false, muteAll: true, now: rulesT0, rules)
+check(FocusNotes.muteAll(now: rulesT0, rules) && !FocusNotes.muteAll(now: rulesT0.addingTimeInterval(25 * 3600), rules), "focus: mute all runs out after a day")
+FocusNotes.store(failuresOnly: false, now: rulesT0, rules)
+check(!FocusNotes.muteAll(now: rulesT0, rules), "focus: mute all off again")
+check(FailureBurst.record(1, now: rulesT0, rules) == 1 && FailureBurst.record(2, now: rulesT0.addingTimeInterval(200), rules) == 3
+      && FailureBurst.record(1, now: rulesT0.addingTimeInterval(400), rules) == 3, "burst: failures of the last five minutes")
+check(NoteDiagnosis.lines(allowed: false, banners: true, sound: true, lockScreen: true, summarized: false, timeSensitive: true).count == 1
+      && NoteDiagnosis.lines(allowed: true, banners: true, sound: false, lockScreen: true, summarized: true, timeSensitive: true).count == 2, "note diagnosis")
 check(QueueAlarm.stuck(state: "QUEUED", since: rulesT0, now: rulesT0.addingTimeInterval(1800)) && !QueueAlarm.stuck(state: "QUEUED", since: rulesT0, now: rulesT0.addingTimeInterval(1799))
       && !QueueAlarm.stuck(state: "BUILDING", since: rulesT0, now: rulesT0.addingTimeInterval(9000)), "queue alarm after 30 minutes")
 check(QueueAlarm.take("dpl_1", rules) && !QueueAlarm.take("dpl_1", rules), "queue alarm once per deploy")
@@ -887,6 +905,19 @@ let rLog = ["==> Cloning from https://github.com/example/app", "==> Running buil
 check(LogSections.sections(rLog) == [.init(kind: .clone, start: 0, end: 1), .init(kind: .build, start: 1, end: 4)], "log parts: Render, a part named once")
 check(LogSections.sections(["npm ERR! missing script: build", "  error: cloning failed"]).isEmpty && LogSections.sections([]).isEmpty, "log parts: none without their lines")
 check(LogSections.sections(DemoData.log(DemoData.projects()[0])).map(\.kind) == [.clone, .install, .build], "log parts: the demo log")
+check(LogSections.folded(Array(0..<vLog.count), vLog, keep: nil) == [0, 1, 2, 4, 5, 6, 7] && LogSections.folded(Array(0..<vLog.count), vLog, keep: 3).count == vLog.count,
+      "log parts: the install folds to its first line, the error line stays")
+let slowCalls = [NetCall(at: t0, method: "GET", host: "api.render.com", path: "/", status: 200, ms: 7200, bytes: 0),
+                 NetCall(at: t0, method: "GET", host: "api.vercel.com", path: "/", status: 200, ms: 900, bytes: 0)]
+check(NetLog.slowest(slowCalls, since: t0)?.name == "Render" && NetLog.slowest(slowCalls, since: t0)?.seconds == 7
+      && NetLog.slowest(slowCalls, since: t0.addingTimeInterval(1)) == nil, "slow host: the longest call of this pull, from five seconds on")
+// The last outage of a history: failed, rolled back, green again.
+func oRec(_ state: String, _ sec: Double) -> DeployRecord { DeployRecord(id: "o\(Int(sec))", state: state, at: t0.addingTimeInterval(sec)) }
+let oRecs = [oRec("READY", 300), oRec("ERROR", 200), oRec("ERROR", 100), oRec("READY", 0)]
+let oBack = [t0.addingTimeInterval(250)]
+check(HistoryOutage.steps(oRecs, rollbacks: oBack)?.map(\.kind) == [.failed, .rollback, .green] && HistoryOutage.steps(oRecs, rollbacks: [])?.first?.at == t0.addingTimeInterval(100), "outage: a run of failures, the rollback and the green")
+check(HistoryOutage.rolledBack(oRecs[2], in: oRecs, rollbacks: oBack) && !HistoryOutage.rolledBack(oRecs[2], in: oRecs, rollbacks: [t0.addingTimeInterval(400)]), "outage: rolled back only before the next good deploy")
+check(HistoryOutage.steps([oRec("READY", 0)], rollbacks: oBack) == nil, "outage: none without a failure")
 check(ActivityWords.batch(live: 3, failed: 0, total: 5).hasPrefix("3 ") && ActivityWords.batch(live: 3, failed: 0, total: 5).hasSuffix("5 live")
       && !ActivityWords.batch(live: 3, failed: 0, total: 5).contains(","), "deploy all: 3 of 5 live, no failures named")
 check(ActivityWords.batch(live: 3, failed: 2, total: 5).contains("5 live, 2 "), "deploy all: the failures follow the count")
@@ -933,6 +964,13 @@ check(SummaryCounts([up]).allGood != nil && SummaryCounts([unread]).allGood == n
 check(ListHeadline.line([unread]) == [unread].unreadNote() && ListHeadline.line([up], stale: [.render]) == [up].unreadNote([.render])
       && ListHeadline.line([up]) == L("Your project is up to date.", "Dein Projekt ist aktuell."), "unread: the headline says what is unknown")
 check(Spoken.waiting([unread], at: nil) == [unread].unreadNote() && Spoken.waiting([behind, unread], at: nil).contains([unread].unreadNote()!), "unread: Siri does not say nothing waits")
+var domains = DeploySnapshot.sample
+domains.projects[1].hasDomain = true
+check(domains.onlyWithDomain().projects.count == 1 && domains.onlyWithDomain().failed == 1 && domains.onlyWithDomain().waitingProjects == 0, "widgets: only projects with a domain, counted from those rows")
+let cert = DeploySnapshot.TLSNote(days: 6, host: nil, at: t0)
+check(cert.left(at: t0.addingTimeInterval(3600)) == 6 && cert.left(at: t0.addingTimeInterval(2 * 86400)) == 4, "widgets: days left count on")
+check(!WidgetRefresh.isOld(.list, readAt: t0, now: t0.addingTimeInterval(29 * 60)) && WidgetRefresh.isOld(.list, readAt: t0, now: t0.addingTimeInterval(30 * 60))
+      && !WidgetRefresh.isOld(.feed, readAt: t0, now: t0.addingTimeInterval(23 * 3600)), "widgets: when a number is old, by its source")
 var lost = DeploySnapshot.sample
 lost.failed = 0; lost.unread = ["Render"]; lost.projects.removeAll { $0.platform == "Render" }   // an unread host has no rows
 check(lost.failures(stale: false) == .unknown && lost.filtered(platform: "Vercel", onlyFailed: true).failures(stale: false) == .none

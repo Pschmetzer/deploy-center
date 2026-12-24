@@ -9,7 +9,18 @@ extension DeploySnapshot {
         }
     }()
     /// Made-up numbers for the widget gallery, the simulator and screenshots.
-    static let sample = DeploySnapshot(
+    static let sample: DeploySnapshot = {
+        var s = base
+        s.upToDate = 7
+        s.liveAt = Date().addingTimeInterval(-1800)
+        s.weekUsd = 4.20
+        s.frozen = false
+        s.team = Team(at: Date(), onCall: "Alex", onCallUntil: Date().addingTimeInterval(86400 * 4))
+        s.tls = TLSNote(days: 6, host: "shop.example", at: Date())
+        s.week = [4, 7, 3, 9, 5, 2, 6]
+        return s
+    }()
+    private static let base = DeploySnapshot(
         at: Date(), demo: true, waitingProjects: 3, waitingCommits: 9, waitingPRs: 5, building: 1, failed: 1,
         saving: Saving(before: 3.40, after: 0.62),
         projects: [
