@@ -35,7 +35,7 @@ enum AccessReview {
         var lines = [L("Keys on \(device), \(f.string(from: now)):", "Schlüssel auf \(device), \(f.string(from: now)):")]
         if keys.isEmpty { lines.append(L("  none", "  keine")) }
         for k in keys.sorted(by: { $0.host < $1.host }) {
-            let age = k.ageDays.map { L("\($0) days old", "\($0) Tage alt") } ?? L("age not known", "Alter unbekannt")
+            let age = k.ageDays.map { $0 == 1 ? L("1 day old", "1 Tag alt") : L("\($0) days old", "\($0) Tage alt") } ?? L("age not known", "Alter unbekannt")
             let from = k.borrowed ? L("from the Mac link", "aus der Mac-Kopplung") : L("saved on this device", "auf diesem Gerät gespeichert")
             lines.append("  \(k.host): \(age), \(from)")
         }
@@ -44,7 +44,9 @@ enum AccessReview {
 
     static func summary(_ s: Status) -> String {
         if s.daysSince == nil { return L("Never confirmed: look at the list and confirm it.", "Nie bestätigt: Liste ansehen und bestätigen.") }
+        if s.due, s.daysSince == 1 { return L("A review is due: confirmed yesterday.", "Eine Prüfung ist fällig: gestern bestätigt.") }
         if s.due { return L("A review is due: confirmed \(s.daysSince ?? 0) days ago.", "Eine Prüfung ist fällig: vor \(s.daysSince ?? 0) Tagen bestätigt.") }
+        if s.dueIn == 1 { return L("Next review tomorrow.", "Nächste Prüfung morgen.") }
         return L("Next review in \(s.dueIn) days.", "Nächste Prüfung in \(s.dueIn) Tagen.")
     }
 }

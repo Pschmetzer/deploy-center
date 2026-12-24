@@ -56,8 +56,8 @@ enum FeedWords {
         if let d = f.expiring(within: 14).first, let left = d.daysLeft {
             let what = d.kind == "tls" ? L("Certificate", "Zertifikat") : L("Domain", "Domain")
             let who = hideNames ? "" : " " + (d.host ?? "")
-            out.append(.init(tone: left <= 3 ? .alert : .warning, symbol: "exclamationmark.shield",
-                             text: L("\(what)\(who) runs out in \(left) days", "\(what)\(who) läuft in \(left) Tagen ab")))
+            let when = left <= 0 ? L("has run out", "ist abgelaufen") : left == 1 ? L("runs out tomorrow", "läuft morgen ab") : L("runs out in \(left) days", "läuft in \(left) Tagen ab")
+            out.append(.init(tone: left <= 3 ? .alert : .warning, symbol: "exclamationmark.shield", text: "\(what)\(who) \(when)"))
         }
         if let s = f.secrets?.found, s > 0 {
             out.append(.init(tone: .alert, symbol: "key.fill", text: s == 1 ? L("1 possible secret in waiting changes", "1 mögliches Geheimnis in wartenden Änderungen") : L("\(s) possible secrets in waiting changes", "\(s) mögliche Geheimnisse in wartenden Änderungen")))

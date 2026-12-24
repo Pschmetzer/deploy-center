@@ -148,7 +148,7 @@ struct ProjectList: View {
         // VoiceOver hears when the first read is done (ui 146).
         .onChange(of: firstRead) { was, now in
             if was && !now && !store.projects.isEmpty {
-                AccessibilityNotification.Announcement(L("\(store.projects.count) projects loaded", "\(store.projects.count) Projekte geladen")).post()
+                AccessibilityNotification.Announcement(plural(store.projects.count, ("project loaded", "Projekt geladen"), ("projects loaded", "Projekte geladen"))).post()
             }
         }
         .onChange(of: store.offline) { _, off in
