@@ -51,6 +51,8 @@ change_seal() {
   mkdir -p "$CONFIG_DIR"
   # Read the last line and append under one lock: two deploys at once would otherwise name the same prevHash.
   file_lock "$TEAM_JOURNAL" || true
+  # A last line cut off by a crash or a full disk: end it first, or this entry would be glued to it and unreadable.
+  if [ -s "$TEAM_JOURNAL" ] && [ -n "$(tail -c 1 "$TEAM_JOURNAL" | tr -d '\n')" ]; then printf '\n' >> "$TEAM_JOURNAL"; fi
   if [ -s "$TEAM_JOURNAL" ]; then last="$(tail -n 1 "$TEAM_JOURNAL")"; prev="$(printf '%s\n' "$last" | change_hasher)"; fi
   jq -c --argjson at "$(date +%s)" --arg h "$prev" --arg t "$(change_ticket)" --arg p "${CHANGE_PROJECT:-}" --arg r "${CHANGE_REPO:-}" \
     '{at:$at} + del(.prevHash) + (if $r != "" and (.repo // "") == "" and .project == $p then {repo:$r} else {} end)

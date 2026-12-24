@@ -315,6 +315,13 @@ The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is 
 | `deploys_window()` | `deploys window next --json` | Open or closed now, and the next change. Read-only. |
 | `deploys_outages(days?, project?, open?)` | `deploys outages --json` | Outages with start, end and length; `open` for those still going. Read-only. |
 | `deploys_failing(unacked?)` | `deploys failing --json` | What fails right now, from the journal, offline. Read-only. |
+| `deploys_sentry_list()` | `deploys sentry list --json` | Which projects report their deploys to Sentry. Read-only. |
+| `deploys_vitals(project, runs?)` | `deploys vitals <project> --json` | Lighthouse now against the kept measurement: what got worse. Saves nothing. |
+| `deploys_provider_status(all?)` | `deploys provider-status --json` | Trouble at a host or GitHub right now, from their status pages. Read-only, framed as untrusted data. |
+| `deploys_repeat_failures(times?, days?)` | `deploys repeat-failures --json` | Projects that failed the same way several times in a row. Read-only, framed as untrusted data. |
+| `deploys_why_expensive(days?)` | `deploys why-expensive --json` | The three biggest causes of the last days' build minutes. Read-only. |
+| `deploys_spikes(days?)` | `deploys spikes --json` | Days a project built far more often than usual. Read-only. |
+| `deploys_since_incident(when, project?, hours?, offline?)` | `deploys since-incident <when> --json` | What went live before a bug was reported. Read-only, framed as untrusted data. |
 | `deploys_share(demo?, offline?)` | `deploys share` | What fails and what waits as one masked Markdown block for a chat or a ticket; `demo` hides the names. Read-only. |
 | `deploys_rollback_prs(project, to?)` | `deploys rollback-prs <project> --json` | The pull requests a rollback would take out again. PR titles, framed as data. Read-only: rolls nothing back. |
 | `deploys_error_kind(project)` | `deploys error-kind <project> --json` | The kind of the newest build failure by fixed rules, with the usual fix. The log line, framed as data. Read-only. |

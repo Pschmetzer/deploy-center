@@ -15,13 +15,13 @@
 
 # project_hygiene_from <now> <days> <failing days> <owners map JSON> <effective team config JSON>: stdin is the journal.
 project_hygiene_from() {
-  jq -cRs --argjson now "$1" --argjson days "$2" --argjson fdays "$3" --argjson o "$4" --argjson eff "$5" "$OWNERS_JQ"'
+  jq -cRs --argjson now "$1" --argjson days "$2" --argjson fdays "$3" --argjson o "$4" --argjson eff "$5" "$OWNERS_JQ""$PRMERGE_JQ"'
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def deploy: (.result == "live" or .result == "forced" or .result == "rollback" or .result == "failed"
                  or (.result == "other" and ((.detail // "") | tostring | test("^Started"))));
     def ago($t): (($now - $t) / 86400 | floor);
     ($eff.projects // {}) as $team
-    | [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts}
+    | [ split("\n")[] | fromjson? | select(type == "object") | select(prmerge_failed | not) | . + {t: ts}
         | select(.t != null and .t <= $now and .t >= ($now - 365 * 86400))
         | select((.platform | IN("cli", "claude", "disk") | not) and ((.name // "") | tostring | length) > 0) ] as $j
     | [ $j | group_by((.platform // "" | tostring | ascii_downcase) + ":" + (.name | tostring))[]

@@ -142,7 +142,13 @@ has "maintenance: exit 1" "$r" "rc=1"
 # --- morning: two lists, no events ---
 : > "$CALLS"
 echo '[{"cursor":"a","postgres":{"id":"dpg-soon","name":"demo-db","plan":"free","expiresAt":"2026-11-07T10:00:00Z"}}]' > "$FX/postgres"
+<<<<<<< HEAD
 morning() { ( DEPLOYS_LIB=1 . ./deploys; provider_on() { return 0; }; export SELF="$PWD/deploys"; morning_render "$1" <<<'{}' ); }
+||||||| 3b9f12ead
+morning() { ( DEPLOYS_LIB=1 . ./deploys; provider_on() { return 0; }; SELF="$PWD/deploys"; morning_render "$1" <<<'{}' ); }
+=======
+morning() { ( DEPLOYS_LIB=1 . ./deploys; provider_on() { return 0; }; SELF="$PWD/deploys"; : "$SELF"; morning_render "$1" <<<'{}' ); }
+>>>>>>> origin/main
 r="$(morning 0)"
 has "morning: the expiring database" "$r" "Render database demo-db: free, expires 2026-11-07"
 has "morning: the planned maintenance" "$r" "Render maintenance: 2 planned or running"

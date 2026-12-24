@@ -2768,7 +2768,13 @@ GUARD_EXPIRED=""
 guard_why() { case " $GUARD_EXPIRED " in *" $1:$2 "*|*" $1:* "*|*" * "*) echo "its allowance ended" ;; *) echo "auto-deploy was on and no allowance covers it" ;; esac; }
 guard_run() {
   local dry="$1" sp="${2:-all}" sn="${3:-*}" now rc=0 plat list name id err out
+<<<<<<< HEAD
   now="$(date +%s)"; GUARD_ACTIONS='[]'; GUARD_NOW="$now"; : "$GUARD_NOW" "$GUARD_ACTIONS"   # read by guard_act (lib/guardreport.sh)
+||||||| 3b9f12ead
+  now="$(date +%s)"; GUARD_ACTIONS='[]'; GUARD_NOW="$now"; : "$GUARD_NOW"   # read by guard_act (lib/guardreport.sh)
+=======
+  now="$(date +%s)"; GUARD_ACTIONS='[]'; GUARD_NOW="$now"; : "$GUARD_ACTIONS" "$GUARD_NOW"   # read by guard_act (lib/guardreport.sh)
+>>>>>>> origin/main
   guard_not_offable
   GUARD_EXPIRED="$(allow_read | jq -r --argjson t "$now" '[to_entries[] | select(.value <= $t and .value > ($t - 86400)) | .key] | join(" ")')"
   # A one-time allowance whose build has started is over (not in a dry run, which changes nothing).
@@ -3631,7 +3637,7 @@ case "${1:-} ${2:-}" in
       while [ $# -gt 0 ]; do case "$1" in
         --month) mon="${2:-}"; shift 2 || die "Usage: deploys journal report [--month YYYY-MM]" ;;
         *) die "Usage: deploys journal report [--month YYYY-MM]" ;; esac; done
-      [[ "$mon" =~ ^[0-9]{4}-[0-9]{2}$ ]] || die_usage "--month wants a month like 2025-01."
+      [[ "$mon" =~ ^[0-9]{4}-(0[1-9]|1[0-2])$ ]] || die_usage "--month wants a month like 2025-01."
       printf '# Deploy Center: %s\n\n' "$mon"
       if [ ! -s "$jf" ]; then echo "No journal yet."; exit 0; fi
       jq -rRs --arg m "$mon" '[split("\n")[] | fromjson? | select(type == "object") | select((.at // "") | tostring | sub("\\.[0-9]+Z$"; "Z") | (try (fromdateiso8601 | strflocaltime("%Y-%m")) catch "") == $m) | .result = (.result // "" | tostring) | .name = (.name // "" | tostring) | .platform = (.platform // "" | tostring)] as $l
@@ -3731,8 +3737,8 @@ case "${1:-} ${2:-}" in
         echo "$r removed" ;;
       list) if [ "$json" = 1 ]; then team_repo_list | jq -R -s -c 'split("\n") | map(select(. != ""))'; else team_repo_list; fi ;;
       refresh) DEPLOYS_TEAM_REFRESH=1 team_sources | jq -r '.[] | "\(.repo): \(.error // if .config then .path else .note // "no file" end)"' ;;
-      journal) if [ "$json" = 1 ]; then jq -s . "$TEAM_JOURNAL" 2>/dev/null || echo '[]'
-               else jq -r '[(.at | strftime("%Y-%m-%d %H:%M")), .kind, .project, ((.sha // "")[0:7]), .by, ([.approvals[]?.user] | join(",") | if . == "" then "-" else . end), (.reason // .note // .rule // "-")] | @tsv' "$TEAM_JOURNAL" 2>/dev/null \
+      journal) if [ "$json" = 1 ]; then jq -Rs '[split("\n")[] | fromjson? | objects]' "$TEAM_JOURNAL" 2>/dev/null || echo '[]'
+               else jq -rR 'fromjson? | objects | [(.at | try strftime("%Y-%m-%d %H:%M") catch "?"), .kind, .project, ((.sha // "")[0:7]), .by, ([.approvals[]?.user] | join(",") | if . == "" then "-" else . end), (.reason // .note // .rule // "-")] | @tsv' "$TEAM_JOURNAL" 2>/dev/null \
                  | (printf 'WHEN (UTC)\tKIND\tPROJECT\tCOMMIT\tBY\tAPPROVED BY\tREASON\n'; cat) | table; fi ;;
       init)
         # FEA-112: a deploy-center.json for one repo from this Mac's settings (repos, branches,
