@@ -31,7 +31,18 @@ extension NSImage {
 /// Without a domain or an icon: a letter on a colour derived from the name.
 actor LogoCache {
     static let shared = LogoCache()
-    private var cache: [String: NSImage?] = [:]
+    /// With the time it was put here: a menu bar app runs for weeks, so memory expires like the file (`freshFor`).
+    private var cache: [String: (image: NSImage?, at: Date)] = [:]
+    private func memo(_ domain: String) -> NSImage?? {
+        guard let hit = cache[domain] else { return nil }
+        if Date().timeIntervalSince(hit.at) >= Self.freshFor(domain) { cache[domain] = nil; return nil }
+        return .some(hit.image)
+    }
+    /// "Reload icon": forgets memory and file, the next `image(for:)` asks the site again.
+    func reload(_ domain: String) {
+        cache[domain] = nil; failedAt[domain] = nil
+        try? FileManager.default.removeItem(at: Self.file(domain))
+    }
 
     /// Logos are kept on disk for a week; an empty file remembers "this site has none".
     private static let dir = Store.cacheDir.appendingPathComponent("logos", isDirectory: true)
@@ -72,7 +83,7 @@ actor LogoCache {
     private var inFlight: [String: Task<NSImage?, Never>] = [:]
 
     func image(for domain: String) async -> NSImage? {
-        if let hit = cache[domain] { return hit }
+        if let hit = memo(domain) { return hit }
         if let running = inFlight[domain] { return await running.value }
         let task = Task { await self.load(domain) }
         inFlight[domain] = task
@@ -82,14 +93,14 @@ actor LogoCache {
     }
 
     private func load(_ domain: String) async -> NSImage? {
-        if let hit = cache[domain] { return hit }
+        if let hit = memo(domain) { return hit }
         if let at = failedAt[domain], Date().timeIntervalSince(at) < Self.retryAfter { return stale(domain) }
         let file = Self.file(domain)
         if let attrs = try? FileManager.default.attributesOfItem(atPath: file.path),
            let at = attrs[.modificationDate] as? Date, Date().timeIntervalSince(at) < Self.freshFor(domain),
            let data = try? Data(contentsOf: file) {
             let img = data.isEmpty ? nil : NSImage(data: data)
-            cache[domain] = img
+            cache[domain] = (img, at)
             return img
         }
         await acquire()
@@ -102,7 +113,7 @@ actor LogoCache {
             return stale(domain)
         }
         failedAt[domain] = nil
-        cache[domain] = img
+        cache[domain] = (img, Date())
         try? FileManager.default.createDirectory(at: Self.dir, withIntermediateDirectories: true)
         try? (data ?? Data()).write(to: file, options: .atomic)
         return img
@@ -285,6 +296,18 @@ struct Logo: View {
         .clipShape(RoundedRectangle(cornerRadius: size * 0.24))
         // Decoration: the name next to it is read out already.
         .accessibilityHidden(true)
+        .contextMenu {
+            if let domain, !demoMode, loadLogos {
+                Button(L("Reload icon", "Icon neu laden")) {
+                    Task {
+                        await LogoCache.shared.reload(domain)
+                        let img = await LogoCache.shared.image(for: domain)
+                        lightOnClear = img?.isLightOnClear ?? false
+                        image = img
+                    }
+                }
+            }
+        }
         // In demo mode no real logo, also not the one fetched before demo mode was switched on.
         .task(id: demoMode || !loadLogos ? nil : domain) {
             guard let domain, !demoMode, loadLogos else { image = nil; return }
