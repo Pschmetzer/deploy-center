@@ -99,13 +99,13 @@ enum TeamPolicy {
     /// lifts an approval the iPhone keeps asking for.
     static func macOnly(_ data: Data, project: String) -> [String] {
         let r = read(data, project: project)
-        let held: [(name: String, set: Bool)] = [("version", r.version > knownVersion), ("blockOnCriticalAlerts", r.blockOnCriticalAlerts),
+        let held: [(name: String, on: Bool)] = [("version", r.version > knownVersion), ("blockOnCriticalAlerts", r.blockOnCriticalAlerts),
                 ("requireGreenMain", r.requireGreenMain), ("requireNoOpenIncident", r.requireNoOpenIncident),
                 ("lockWhileBuilding", r.lockWhileBuilding != nil), ("requireStaging", r.requireStaging != nil),
                 ("maxDeploysPerDay", r.maxDeploysPerDay != nil), ("minMinutesBetweenDeploys", r.minMinutesBetweenDeploys != nil),
                 ("noDeployAfterFailureMinutes", r.noDeployAfterFailureMinutes != nil), ("sensitivePaths", !r.sensitivePaths.isEmpty),
                 ("requireCodeOwner", readExtras(data, project: project).requireCodeOwner)]
-        return held.filter { $0.set }.map { $0.name }
+        return held.filter { $0.on }.map { $0.name }
     }
 
     // MARK: Paths and commits
