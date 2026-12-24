@@ -20,8 +20,8 @@ struct RemoteView: View {
                         Button(L("Wake the Mac (same network)", "Mac aufwecken (gleiches Netz)")) { woke = box.wake() }
                         if woke { Text(L("Sent", "Gesendet")).font(.caption).foregroundStyle(.secondary) }
                     }
-                    ForEach(["read", "session", "ops", "live", "shell"], id: \.self) { c in
-                        LabeledContent(c) { Text((box.macClasses[c] ?? false) ? L("on", "an") : L("off", "aus")).foregroundStyle(.secondary) }
+                    ForEach(RemoteClass.allCases, id: \.self) { c in
+                        LabeledContent(RemoteCommandsView.header(c)) { Text((box.macClasses[c.rawValue] ?? false) ? L("on", "an") : L("off", "aus")).foregroundStyle(.secondary) }
                     }
                 } else {
                     Text(L("The Mac has not been seen yet. Pair this iPhone, with Deploy Center open on the Mac and the iPhone link switched on.",
@@ -108,6 +108,9 @@ struct RemoteResultView: View {
             }.frame(maxWidth: .infinity, alignment: .leading).padding()
         }
         .searchable(text: $query)
+        // The answer may have come since the watching ended: asked again on opening and on pulling down.
+        .task { box.refresh(); box.watch() }
+        .refreshable { box.refresh() }
         .navigationTitle(e?.title ?? "")
         .toolbar { if let o = e?.output { ShareLink(item: o).managedShare() } }
     }
@@ -144,7 +147,17 @@ struct RemoteSessionsView: View {
         .remoteAnswer($answer)
         .alert(L("Message to the session", "Nachricht an die Session"), isPresented: Binding(get: { target != nil }, set: { if !$0 { target = nil } })) {
             TextField(L("Text", "Text"), text: $text)
-            Button(L("Send", "Senden")) { if let t = target, !text.isEmpty { let m = text; Task { answer = await box.send("session.send", ["session": t.id, "text": m], title: t.title) } }; text = ""; target = nil }
+            Button(L("Send", "Senden")) {
+                if let t = target, !text.isEmpty {
+                    let m = text
+                    Task {
+                        if let id = await box.send("session.send", ["session": t.id, "text": m], title: t.title) { answer = id; text = "" }
+                        // Face ID canceled or refused: the message is offered again, not lost.
+                        else { target = t }
+                    }
+                }
+                target = nil
+            }
             Button(L("Cancel", "Abbrechen"), role: .cancel) { text = ""; target = nil }
         }
         .confirmationDialog(L("Ask this session to stop?", "Diese Session bitten zu stoppen?"), isPresented: Binding(get: { confirmStop != nil }, set: { if !$0 { confirmStop = nil } }), titleVisibility: .visible) {
