@@ -105,7 +105,7 @@ struct ProjectDetail: View {
         }
         .refreshable { await store.refreshByHand(); refreshes += 1 }
         // The pull is felt when it ends: an error when this project's provider could not be read.
-        .sensoryFeedback(trigger: refreshes) { _, _ in
+        .sensoryFeedback(trigger: refreshes) { _, _ -> SensoryFeedback? in
             Haptics.on ? (store.offline || store.stale.contains(p.provider) ? .error : .success) : nil
         }
         // With the app lock on, the project's name does not leave for other devices through Handoff.

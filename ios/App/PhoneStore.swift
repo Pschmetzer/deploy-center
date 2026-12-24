@@ -1047,7 +1047,7 @@ final class PhoneStore: ObservableObject, DeployStage {
         if demo { say("\(p.shownName): \(a.done) (demo)."); return }
         guard requireOnline() else { return }
         guard await passServiceGate(p) else { return }
-        guard await authenticate(a.verb + ": " + p.shownName) else { return }
+        guard await authenticate(L("\(a.verb): \(p.shownName)", "\(a.verb): \(p.shownName)")) else { return }    // verb is translated
         do {
             try await Render(key: token(.render) ?? "").service(p, a)
             say("\(p.shownName): \(a.done).")
