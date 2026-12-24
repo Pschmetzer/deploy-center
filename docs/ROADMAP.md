@@ -2323,7 +2323,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Zeile zeigt „autofix arbeitet“ (Feld `autofix` gibt es im Snapshot schon).
 - [x] Zeile zeigt Risiko-Punkt aus `autopilot.risks`.
 - [x] Projekt-Notiz als Symbol in der Zeile, wenn eine offen ist.
-- Pull-to-refresh nennt, welcher Anbieter langsam war.
+- [x] Pull-to-refresh nennt, welcher Anbieter langsam war.
 - Reihenfolge „Fehler, dann Freeze, dann wartend“ als reine Sortierregel mit Test.
 - Schnellfilter per Wischen über die Chips. Ort: `ListExtras.swift`.
 - [x] VoiceOver-Ansage, wenn ein Fehler neu dazukommt (`AccessibilityNotification.Announcement`).
@@ -2334,7 +2334,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Logik dafür: Zeitachse aus Verlaufseinträgen (rein, testbar).
 - [x] Badge „schon zurückgerollt“ an einem fehlgeschlagenen Deploy.
 - Commits zwischen live und dem gewählten Verlaufseintrag (GitHub compare, nur lesen).
-- Build-Log: Zeilen falten (Abhängigkeiten installieren).
+- [x] Build-Log: Zeilen falten (Abhängigkeiten installieren).
 - [x] ✅ (`LogSections` in `ios/App/HistoryInsight.swift`, Tests in `ios/Tests/main.swift`; das Falten (48) folgt auf dem Mac) Logik: Log-Abschnitte erkennen (install, build …
 - [x] Fehlerzeile hervorheben mit Erklärung aus `FailureHint`. (schon da: `BuildLogView.lineRow` und `HintCard`)
 - Kosten dieses Projekts im Monat (aus dem Feed, wenn der Mac es kennt).
