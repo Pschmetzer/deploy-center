@@ -22,12 +22,17 @@ cron_from() {
 # render_cron_last <service id> <since>: {at, status} of the newest run that ended since then, null when none did,
 # "unknown" when the events could not be read.
 render_cron_last() {
-  local ev
-  if ev="$( (render_call GET "/services/$1/events?type=cron_job_run_ended&limit=20&startTime=$(jq -rn --arg t "$2" '$t | @uri')") 2>/dev/null )" \
-    && ev="$(jq -c 'if type != "array" then error("not a list") else [.[].event | select(.type == "cron_job_run_ended")] | max_by(.timestamp)
-         | if . == null then null else {at: .timestamp, status: .details.status} end end' <<<"$ev" 2>/dev/null)" && [ -n "$ev" ]
-  then printf '%s\n' "$ev"
-  else echo '"unknown"'; fi
+  local ev last=null start="$2"
+  while :; do
+    if ! ev="$( (render_call GET "/services/$1/events?type=cron_job_run_ended&limit=100&startTime=$(jq -rn --arg t "$start" '$t | @uri')") 2>/dev/null )" \
+      || ! last="$(jq -c --argjson l "$last" 'if type != "array" then error("not a list") else
+             [$l // empty] + [.[].event | select(.type == "cron_job_run_ended") | {at: .timestamp, status: .details.status}] | max_by(.at) end' <<<"$ev" 2>/dev/null)" \
+      || [ -z "$last" ]; then echo '"unknown"'; return 0; fi
+    # Render does not say in which order it lists: a full page may miss the newest run, so ask again from the newest seen.
+    [ "$(jq length <<<"$ev")" -ge 100 ] && [ "$last" != null ] && [ "$(jq -r .at <<<"$last")" != "$start" ] || break
+    start="$(jq -r .at <<<"$last")"
+  done
+  printf '%s\n' "$last"
 }
 
 # render_crons <services> <names JSON>: Render's cron jobs as entries of the same list, each with its last run.
