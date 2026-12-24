@@ -2,6 +2,8 @@
 # lib/lint.sh - the linters of the security check (oxlint for JavaScript and TypeScript, ruff for Python), sourced by
 # deploys. Only rules that name a bug, no style. No config of the repo is read and none of its code runs. See docs/SCAN.md.
 
+# Every tool of the check that is not installed here, for the app's install button.
+ck_missing() { local t; for t in osv-scanner gitleaks semgrep ruff oxlint tsgolint; do ck_has "$t" || echo "$t"; done; }
 # Tests, build output and vendored files: findings there are not bugs of the app.
 CK_LINT_SKIP='(^|/)(tests?|__tests__|e2e|vendor|dist|build|node_modules)/|[.](test|spec|min)[.]|(^|/)test_[^/]*[.]py$|_test[.]py$'
 # "error" is what the nightly check may hand to Claude; "warn" is shown only.

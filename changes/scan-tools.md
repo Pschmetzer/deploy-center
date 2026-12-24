@@ -1,0 +1,2 @@
+- Settings > Claude > Nightly check names the check tools that are not installed and offers their install command in Terminal.
+- The security check gets through large repos: Semgrep checks them in parts, so one part that runs out of time costs only its own findings. The first complete run counts as the starting point.

@@ -2448,6 +2448,7 @@ sc_reap() {
 # handed to Claude or put in a PR. A leaked key is fixed by rotating it, not by a commit.
 CHECK_SEMGREP_CONFIG="${DEPLOYS_SEMGREP_CONFIG:-p/default}"
 CHECK_TIMEOUT="${DEPLOYS_CHECK_TIMEOUT:-900}"
+CHECK_SEMGREP_PART="${DEPLOYS_SEMGREP_PART:-3000}"
 ck_has() { command -v "$1" >/dev/null 2>&1; }
 CK_SECRET_RE='secret|credential|password|token|api[-_.]?key|private[-_.]?key'
 ck_tools() { jq -nc --argjson o "$(ck_has osv-scanner && echo true || echo false)" --argjson g "$(ck_has gitleaks && echo true || echo false)" \
@@ -2466,17 +2467,27 @@ ck_osv() {
     *) jq -nc --arg e "osv-scanner exited $rc" '{status:"error", count:0, items:[], error:$e}' ;;
   esac
 }
+# A large repo goes through Semgrep in parts of CHECK_SEMGREP_PART files, each with its own time limit: a part that runs out
+# of time costs only its own findings. The status is "error" then all the same, for not everything was checked.
 ck_semgrep() {
   ck_has semgrep || { echo '{"status":"missing","count":0,"items":[]}'; return; }
-  local out rc=0; out="$(cd "$1" && ck_limit semgrep scan --config "$CHECK_SEMGREP_CONFIG" ${CK_RULES[@]+"${CK_RULES[@]}"} --metrics=off --json --quiet . 2>/dev/null)" || rc=$?
-  # A failed run with no finding is not "clean" (bad config, no network, timeout).
-  if [ "$rc" != 0 ] && [ "$(echo "$out" | jq '.results | length' 2>/dev/null)" -gt 0 ] 2>/dev/null; then rc=0; fi
-  [ "$rc" = 0 ] || { jq -nc --arg e "semgrep exited $rc" '{status:"error", count:0, items:[], error:$e}'; return; }
+  local out rc last=0 bad=0 n=0 i f all="" files=()
+  while IFS= read -r -d '' f; do files+=("./$f"); done < <(git -C "$1" ls-files -z 2>/dev/null | SKIP="$CK_LINT_SKIP" perl -0ne 'chomp; print "$_\0" unless m{$ENV{SKIP}}')
+  [ "${#files[@]}" -gt "$CHECK_SEMGREP_PART" ] || files=(.)
+  for ((i = 0; i < ${#files[@]}; i += CHECK_SEMGREP_PART)); do
+    n=$((n + 1)); rc=0
+    # --timeout: seconds per file and rule. One time-out ends the file; the normal 5 s and 3 tries cost minutes and found no more.
+    out="$(cd "$1" && ck_limit semgrep scan --config "$CHECK_SEMGREP_CONFIG" ${CK_RULES[@]+"${CK_RULES[@]}"} --timeout 2 --timeout-threshold 1 --metrics=off --json --quiet "${files[@]:i:CHECK_SEMGREP_PART}" 2>/dev/null)" || rc=$?
+    # A failed run with no finding is not "clean" (bad config, no network, timeout).
+    if out="$(jq -ec --argjson rc "$rc" '.results | arrays | select($rc == 0 or length > 0)' <<<"$out" 2>/dev/null)"; then all="$all$out"
+    else bad=$((bad + 1)); last="$rc"; fi
+  done
   # Secret rules apart: they are counted with gitleaks as keys to rotate, never as code to fix.
-  echo "$out" | jq -ec --arg re "$CK_SECRET_RE" '[.results[]? | {rule:.check_id, file:.path, line:.start.line, severity:.extra.severity, message:(.extra.message // "" | .[0:300])}]
+  jq -sc --arg re "$CK_SECRET_RE" --argjson n "$n" --argjson bad "$bad" --argjson rc "$last" '
+      [.[][] | {rule:.check_id, file:(.path | ltrimstr("./")), line:.start.line, severity:.extra.severity, message:(.extra.message // "" | .[0:300])}]
       | (map(select(.rule | test($re; "i") | not))) as $code | (map(select(.rule | test($re; "i"))) | map({rule, file, line})) as $sec
-      | {status:(if length > 0 then "found" else "clean" end), count:($code | length), items:$code, secrets:$sec}' 2>/dev/null \
-    || jq -nc --arg e "semgrep exited $rc" '{status:"error", count:0, items:[], error:$e}'
+      | {status:(if $bad > 0 then "error" elif length > 0 then "found" else "clean" end), count:($code | length), items:$code, secrets:$sec}
+        + (if $bad == 0 then {} elif $n == 1 then {error:"semgrep exited \($rc)"} else {error:"semgrep: \($bad) of \($n) parts not checked (exit \($rc))"} end)' <<<"$all"
 }
 
 ck_fail() { sc_edit '.checks = ((.checks // []) | map(if .id == $i then . + {status:"failed", error:$e} else . end))' --arg i "$1" --arg e "$2"; }
