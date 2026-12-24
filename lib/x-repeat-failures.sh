@@ -44,7 +44,7 @@ x_repeat_failures_main() {
     esac
     shift
   done
-  jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
+  jf="$(journal_all_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   out="$(set -o pipefail; insights_window "$now" "$days" < "$jf" | repeat_from "$now" "$days" "$times")" || die "Could not read the journal"
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else repeat_print <<<"$out"; fi
   [ "$(jq .count <<<"$out")" = 0 ]

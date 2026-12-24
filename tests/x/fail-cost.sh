@@ -12,6 +12,7 @@ cat > "$DEPLOYS_JOURNAL" <<'J'
 {"at":"2026-09-12T09:00:00Z","platform":"Render","name":"api","result":"failed","seconds":300}
 {"at":"2026-09-12T09:30:00Z","platform":"Vercel","name":"blog","result":"failed"}
 {"at":"2026-09-12T10:00:00Z","platform":"Vercel","name":"blog","result":"live","seconds":120}
+{"at":"2026-09-12T11:00:00Z","platform":"cli","name":"disk","result":"live","detail":"Freed 3 GB"}
 {"at":"2026-01-01T10:00:00Z","platform":"Vercel","name":"shop","result":"failed","seconds":999}
 J
 j="$(cli fail-cost --json)"

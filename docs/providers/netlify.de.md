@@ -61,12 +61,11 @@ Stattdessen:
 
 3. Trag die `ignore`-Zeile in `netlify.toml` ein und merge sie in den Produktions-Branch. Hat die
    Site ein Basisverzeichnis, gehört die Datei dorthin. Hat die Datei schon einen Abschnitt `[build]`,
-   füge dort nur die `ignore`-Zeile hinzu. Deploy Center sucht nur nach einer `ignore`-Zeile, die
-   `INCOMING_HOOK_TITLE` nennt, in `netlify.toml` auf dem Produktions-Branch (im bekannten
-   Basisverzeichnis, dann im Wurzelverzeichnis). Nicht geprüft wird, in welchem Abschnitt die Zeile
-   steht, ob ein Abschnitt `[context.production]` mit eigenem `ignore` gewinnt oder ob das
-   Basisverzeichnis in der Netlify-Oberfläche geändert wurde: Prüf nach so einer Änderung von Hand,
-   dass ein Push nichts baut.
+   füge dort nur die `ignore`-Zeile hinzu. Deploy Center sucht nach einer der Regeln, die es kennt
+   (siehe unten), im Abschnitt `[build]` der `netlify.toml` auf dem Produktions-Branch (im bekannten
+   Basisverzeichnis, dann im Wurzelverzeichnis). Nicht geprüft wird, ob ein Abschnitt
+   `[context.production]` mit eigenem `ignore` gewinnt oder ob das Basisverzeichnis in der
+   Netlify-Oberfläche geändert wurde: Prüf nach so einer Änderung von Hand, dass ein Push nichts baut.
 
 4. Führ `autodeploy-off` noch einmal aus. Es liest die Datei über `gh` und markiert die Site als
    deploybar, sobald es die Regel findet. Bis dahin lehnt `deploys netlify deploy <site>` ab: Ohne die
@@ -110,7 +109,8 @@ change"). Deploy Center lässt sie weg, wenn es das letzte Deploy zeigt.
     ignore = "[ \"$CONTEXT\" = production ] && [ -z \"$INCOMING_HOOK_TITLE\" ]"
   ```
 
-  Deploy Center akzeptiert in `[build]` genau diese zwei Regeln, keine andere `ignore`-Zeile.
+  Deploy Center akzeptiert in `[build]` diese zwei Regeln, die erste auch mit `test -z` geschrieben, jeweils
+  in doppelten oder einfachen TOML-Anführungszeichen. Andere `ignore`-Zeilen akzeptiert es nicht.
 - **Die Regel ersetzt Netlifys Standard-Ignore.** Normalerweise überspringt Netlify einen Build, wenn
   sich im Basisverzeichnis nichts geändert hat. Ein Deploy von hier baut immer.
 - **Andere Build-Hooks bauen weiter.** Ein CMS oder ein geplanter Hook setzt `INCOMING_HOOK_TITLE`

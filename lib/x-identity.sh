@@ -73,13 +73,14 @@ identity_file() {
   else echo '{}'; fi
 }
 
-# identity_policy_file: the team file for the deploy gates (breakGlassTeams, requireSignedCommits, requireTicket, cooldown):
-# only the shared files of the remembered repos, never ./deploy-center.json of the current folder, which a checkout of
-# the code to deploy could carry. Empty object when none.
-identity_policy_file() {
+# identity_policy_files: the team files for the deploy gates (breakGlassTeams, requireSignedCommits, requireTicket,
+# cooldown) as [{repo, config}], never joined: each gate takes the strictest, so one file cannot switch off another's rule.
+# Only the shared files of the remembered repos, never ./deploy-center.json of the current folder, which a checkout of
+# the code to deploy could carry. Empty list when none.
+identity_policy_files() {
   if declare -F team_sources >/dev/null 2>&1; then
-    team_sources 2>/dev/null | jq -c 'reduce (.[] | .config // empty | select(type == "object")) as $c ({}; . * $c)' 2>/dev/null || echo '{}'
-  else echo '{}'; fi
+    team_sources 2>/dev/null | jq -c '[.[] | select(.config | type == "object") | {repo, config}]' 2>/dev/null || echo '[]'
+  else echo '[]'; fi
 }
 
 # identity_teams <login>: the login's teams as a JSON list of "@org/slug", kept an hour; null when gh cannot read them.
@@ -137,26 +138,30 @@ identity_whoami() {
 
 # identity_gate <login> <project> <owner/repo> <sha or branch>: team_gate's call for breakGlassTeams and signed commits.
 identity_gate() {
-  if [ -n "${DEPLOYS_FORCE_REASON:-}" ] && [ -n "$1" ]; then identity_force_ok "$1"; fi
+  if [ -n "${DEPLOYS_FORCE_REASON:-}" ] && [ -n "$1" ]; then identity_force_ok "$1" "$3"; fi
   identity_signed_ok "$2" "$3" "$4"
 }
 
-# identity_force_ok <login>: called by team_gate before --force counts. Refuses (exit 1 with the reason) when the team
-# file has breakGlassTeams and the login is no admin and in none of them.
+# identity_force_ok <login> [<owner/repo>]: called by team_gate before --force counts. The list in the file of the repo
+# that is deployed speaks; without one, the login must pass every file that has breakGlassTeams (with that file's roles).
+# Refuses (exit 1 with the reason) when the login is no admin and in none of the teams.
 identity_force_ok() {
-  local f teams ok
-  f="$(identity_policy_file)"
-  [ "$(jq '(.breakGlassTeams // []) | length' <<<"$f" 2>/dev/null || echo 0)" -gt 0 ] || return 0
+  local files teams need
+  files="$(identity_policy_files | jq -c --arg r "${2:-}" '[.[] | select((.config.breakGlassTeams // []) | length > 0)]
+    | . as $all | [$all[] | select((.repo // "" | ascii_downcase) == ($r | ascii_downcase))] | if length > 0 then . else $all end')"
+  [ "$files" != "[]" ] || return 0
   teams="$(identity_teams "$1")"
-  ok="$(jq -n --argjson file "$f" --arg login "$1" --argjson teams "$teams" "$IDENTITY_ROLE_JQ"'break_glass($file; role_of($file; $login; $teams).role; $teams)')"
-  [ "$ok" = true ] && return 0
-  die "--force is only for an admin or a member of $(jq -r '.breakGlassTeams | join(", ")' <<<"$f") (breakGlassTeams in deploy-center.json); $1 is neither. Nothing was started."
+  need="$(jq -r --arg login "$1" --argjson teams "$teams" "$IDENTITY_ROLE_JQ"'
+    [.[] | .config as $f | select(break_glass($f; role_of($f; $login; $teams).role; $teams) | not) | $f.breakGlassTeams]
+    | if length == 0 then "ok" else .[0] | join(", ") end' <<<"$files")"
+  [ "$need" = ok ] && return 0
+  die "--force is only for an admin or a member of $need (breakGlassTeams in deploy-center.json); $1 is neither. Nothing was started."
 }
 
-# identity_signed_ok <project> <owner/repo> <sha or branch>: with "requireSignedCommits", the commit to deploy must be
-# verified on GitHub; called by team_gate. Not readable is not "signed": the deploy stops (--force goes past it).
+# identity_signed_ok <project> <owner/repo> <sha or branch>: with "requireSignedCommits" in any team file, the commit to
+# deploy must be verified on GitHub; called by team_gate. Not readable is not "signed": the deploy stops (--force goes past it).
 identity_signed_ok() {
-  [ "$(identity_policy_file 2>/dev/null | jq -r '.requireSignedCommits // false' 2>/dev/null)" = true ] || return 0
+  [ "$(identity_policy_files 2>/dev/null | jq -r 'any(.[]; .config.requireSignedCommits | tostring == "true")' 2>/dev/null)" = true ] || return 0
   [ -z "${DEPLOYS_FORCE_REASON:-}" ] || return 0
   [ -n "$2" ] || die "$1: deploy-center.json requires signed commits, but no GitHub repo is known for it"
   local v; v="$(gh api "repos/$2/commits/${3:-main}" --jq '.commit.verification.verified' 2>/dev/null | head -n 1)"

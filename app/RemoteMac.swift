@@ -63,6 +63,7 @@ final class RemoteModel: ObservableObject {
     /// Runs one command and returns once the next may start: at its end, or for a long one already when
     /// `deploys remote exec` has booked its number (it refuses a number below the last one as a replay).
     private func start(id: String, item: Data) async {
+        if Self.othersCommand(String(decoding: item, as: UTF8.self), dir: RemoteScreen.dir) { return }
         guard let c = String(data: item, encoding: .utf8).flatMap(Self.verb(of:)), Self.longVerbs.contains(c.verb), Self.validDev(c.dev), let seq = c.seq else {
             await run(id: id, item: item); return
         }
@@ -72,6 +73,13 @@ final class RemoteModel: ObservableObject {
         while running.contains(id), !Self.booked(seq, device: try? Data(contentsOf: file)) {
             try? await Task.sleep(for: .milliseconds(200))
         }
+    }
+
+    /// The command of a phone this Mac never paired with: maybe another Mac's, which reads the same Keychain items. Not even
+    /// "accepted" or "unknown device" is written then, or our answer would keep that Mac from running it.
+    nonisolated static func othersCommand(_ envelope: String, dir: String) -> Bool {
+        guard let c = verb(of: envelope) else { return false }
+        return !validDev(c.dev) || !FileManager.default.fileExists(atPath: dir + "/devices/\(c.dev).json")
     }
 
     /// Whether the paired phone's file says that this number is used up.

@@ -22,6 +22,10 @@ next step; nothing else changes.
    `<config>/remote/devices/` on this Mac only. It is not synchronised. Without the confirmed fingerprint nothing is paired.
 4. `deploys remote unpair <device>` removes it. The phone is unknown from then on.
 
+With several Macs on one iCloud account, the app of a Mac that never paired the phone leaves its commands alone: no answer,
+so it cannot stand in the way of the Mac that did. A command names no Mac, so pair a phone with one Mac only: two paired
+Macs would both run it.
+
 ## A command
 
 One JSON object, never a secret in it:

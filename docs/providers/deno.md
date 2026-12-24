@@ -2,7 +2,7 @@
 
 Deno Deploy builds from its GitHub integration (or `deployctl` in your CI). Deploy Center shows the projects of one organization with their newest deployment and can **redeploy that deployment as production**. It never builds another commit and never uploads code.
 
-> **Deploy Classic only.** This provider speaks `api.deno.com/v1`, the API of Deno Deploy Classic, which Deno has announced it is ending. Projects on the new Deno Deploy do not show up here.
+> **Discontinued: do not set this up for a new project.** This provider speaks only `api.deno.com/v1`, the API of Deno Deploy Classic. Deno [announced](https://docs.deno.com/deploy/migration_guide/) that Classic and its v1 API shut down on 20 July 2026, so expect every call to fail, and that Deno Deploy as a whole ends in April 2027. Projects on the new Deno Deploy never showed up here.
 
 ## What you need
 

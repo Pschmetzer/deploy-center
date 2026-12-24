@@ -137,6 +137,7 @@ extension SessionLogins {
         let browser = AppBrowser.shared, front = browser.current
         let tabs = [p.from, p.to].map { browser.newTab($0, script: AutoLogins.framesWhileHidden) }
         if let front { browser.current = front }
+        for t in tabs { t.keep = true }
         defer { tabs.forEach { browser.close($0.id) } }
         for t in tabs {
             if t.web.frame.isEmpty { t.web.setFrameSize(NSSize(width: 1280, height: 840)) }

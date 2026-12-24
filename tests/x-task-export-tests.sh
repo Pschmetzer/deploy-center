@@ -16,4 +16,6 @@ expect "linear with link" "$(lib x_task_export_main "x" --to linear --link https
 expect "reminders quote" "$(lib x_task_export_main "it's \"red\"" --to reminders)" "osascript -e 'tell application \"Reminders\" to make new reminder with properties {name:\"it'\\''s \\\"red\\\"\", body:\"\"}'"
 expect "json says nothing was created" "$(lib x_task_export_main x --json | jq -c .created)" "false"
 expect "link must be https" "$(lib x_task_export_main x --link http://x >/dev/null 2>&1; echo $?)" "2"
+expect "unknown block id is named and refused" "$(lib taskshare_export '{"blocks":[{"id":"a","name":"A","text":"t"}],"tasks":[]}' "" '["a","tpyo"]' 0 2>&1 | grep -c 'No such block: tpyo')" "1"
+expect "known block ids still export" "$(lib taskshare_export '{"blocks":[{"id":"a","name":"A","text":"t"}],"tasks":[]}' "" '["a"]' 0 2>&1 | jq -c '.blocks | length')" "1"
 exit "$fails"

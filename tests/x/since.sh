@@ -8,7 +8,7 @@ at() { date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "$1" +%Y-%
 ln() { printf '{"at":"%s","platform":"%s","name":"%s","result":"%s","detail":"x"}\n' "$(at "$1")" "$2" "$3" "$4"; }
 { ln $((now - 30*h)) Vercel old live
   ln $((now - 20*h)) Vercel web live; ln $((now - 10*h)) Render api failed; ln $((now - 9*h)) Vercel web rollback
-  ln $((now - 8*h)) cli api note; ln $((now - 2*h)) Vercel shop live; ln $((now + 5*h)) Vercel future live; } > "$DEPLOYS_JOURNAL"
+  ln $((now - 8*h)) cli api note; ln $((now - 1*h)) cli disk live;ln $((now - 2*h)) Vercel shop live; ln $((now + 5*h)) Vercel future live; } > "$DEPLOYS_JOURNAL"
 j="$(cli since --peek --json)"
 expect "the first look: the last 24 hours" "$(jq -c '[.hours, .lines]' <<<"$j")" "[24,5]"
 expect "the counts" "$(jq -c '[.live, .failed, .rollbacks, .notes]' <<<"$j")" "[2,1,1,1]"

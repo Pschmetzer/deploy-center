@@ -42,7 +42,7 @@ x_rollback_prs_main() {
     shift
   done
   [ -n "$p" ] || die_usage "Usage: deploys rollback-prs <project> [--to <n|commit>] [--json]"
-  j="$(journal_file)"; [ -f "$j" ] || j=/dev/null
+  j="$(journal_all_file)"; [ -f "$j" ] || j=/dev/null
   out="$(rollback_prs_from "$p" "$(date +%s)" "$to" < "$j")" || die "Could not read the journal"
   e="$(jq -r '.error // empty' <<<"$out")"
   case "$e" in

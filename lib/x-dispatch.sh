@@ -8,10 +8,13 @@
 #                                                   handed out already)
 #   deploys dispatch tick --yes [--dry-run] [--json]
 #                                                   start as many bundles as there is room for now: 1 to perSession
-#                                                   items (default 3) of one repo per session
-#   deploys dispatch status [--json]                what runs: local and cloud bundles, the room left, the cooldowns
+#                                                   items (default 3) of one repo per session; with no place free it
+#                                                   ends without reading the queue
+#   deploys dispatch status [--json]                what runs: local and cloud bundles, the room left, the cooldowns, and what was
+#                                                   refused to the sessions here (with the line for localTools)
 #                                                   (a cloud bundle gives its place back once every item is in a pull
-#                                                   request, on main or out of the list; else after ttlHours)
+#                                                   request, on main or out of the list; else after ttlHours; one whose
+#                                                   send got no clear answer counts too and is not sent again that long)
 #   deploys dispatch set perSession|cloudMax|localMax|ttlHours <n> | model <haiku|sonnet|opus>
 #                                                   cloudMax: cloud sessions at once (default 25, at most 30); localMax:
 #                                                   sessions on this Mac (default 2); ttlHours: a handed-out item counts as
@@ -26,7 +29,8 @@
 # what is marked done on main is never handed out. An item is a list line ("- …", "* …", "1. …") that is not done:
 # "- [ ]" and "Status: offen|open|todo|new" are open; "- [x]", "1. [x]", ~~struck~~, ✅, "Status: PR|done|erledigt|umgesetzt",
 # a tag such as "[erledigt: …]" or "[rejected]", a "– done" at the end, a section under "## Erledigt" or "## Done" and a file
-# called …archiv…/…done… are done. The queue keeps the order of the list: what stands first goes out first, an item that went
+# called …archiv…/…done… are done. Lines indented under an item and its open sub-items belong to it; code blocks
+# are no items. The queue keeps the order of the list: what stands first goes out first, an item that went
 # out before without a result last. Each item gets an id from its repo and text; a session is asked to put "[dc-task:<id>]" into its commits and
 # pull request, so before anything goes out Deploy Center checks origin's default branch (git log --grep) and the open
 # pull requests (the marker, or the start of the item in a title or body) and leaves those items out.
@@ -109,30 +113,58 @@ dispatch_open_sections() {
     !skip'
 }
 
-# dispatch_items <dir> <ref> <slug>: JSON [{id, repo, dir, file, text}] of the open items of the repo's backlogs at <ref>, in the
+# dispatch_join: stdin a backlog, stdout one line a list item, tab-separated: its first line, the lines wrapped under it, and
+# its open sub-items with theirs. A session gets the whole item, never a half line or a sub-item without its item. Code
+# blocks are left out.
+dispatch_join() {
+  awk '
+    function out() { if (first != "") print first "\t" more "\t" subs; first = more = subs = ""; insub = skip = 0 }
+    /^[ \t]*(```|~~~)/ { code = !code; next }
+    code || /^[[:space:]]*$/ { next }
+    { gsub(/\t/, "    "); match($0, /^ */); n = RLENGTH; line = substr($0, n + 1); list = line ~ /^([-*]|[0-9]+[.)])[ ]+[^ ]/ }
+    list && n <= 3 && (first == "" || n < ind + 2) { out(); first = $0; ind = n; next }
+    first != "" && n > ind {
+      if (skip && n > skiplv) next
+      skip = 0
+      if (list && line ~ /^([-*]|[0-9]+[.)])[ ]+(\*\*)?(\[[xX-]\]|~~|✅|✔)/) { skip = 1; skiplv = n; next }
+      if (list) insub = 1
+      if (insub) subs = subs " " line; else more = more " " line
+      next
+    }
+    { out() }
+    END { out() }'
+}
+
+# dispatch_items <dir> <ref> <slug>: JSON [{id, repo, dir, file, title, text}] of the open items of the repo's backlogs at <ref>, in the
 # order of the lists.
 dispatch_items() {
   local d="$1" ref="$2" slug="$3" files f out='' key
   key="${slug:-$d}"
   files="$(git -C "$d" ls-tree --name-only "$ref" -- . docs/ 2>/dev/null | grep -iE '^(docs/)?(ideen|ideas|backlog|todo|roadmap)[^/]*\.md$' | grep -viE '(archiv|erledigt|done)[^/]*\.md$')" || true
   for f in $files; do
-    out="$out$(git -C "$d" show "$ref:$f" 2>/dev/null | dispatch_open_sections | jq -Rc --arg f "$f" --arg w "$DISPATCH_DONE_RE" '
-      select(test("^\\s{0,3}([-*]|[0-9]+[.)])\\s+\\S"))
-      | sub("^\\s+"; "") as $l
-      | select(($l | test("^([-*]|[0-9]+[.)])\\s+(\\*\\*)?\\[[xX-]\\]|~~|✅|✔")) | not)
-      | select(($l | test("[Ss]tatus:\\s*\\**\\s*(PR|pr|done|Done|erledigt|Erledigt|umgesetzt|Umgesetzt|merged|fertig|Fertig|gemergt)\\b")) | not)
-      | select(($l | test("rest offen|teilweise|teils"; "i")) or ($l | test("\\[\\s*" + $w + "\\b[^\\]]*\\](?!\\()"; "i")
-          or test("\\[dc-task:[0-9]{10}\\]")
+    out="$out$(git -C "$d" show "$ref:$f" 2>/dev/null | dispatch_open_sections | dispatch_join | jq -Rc --arg f "$f" --arg w "$DISPATCH_DONE_RE" '
+      # A box, a tick or a strike says it on the first line only: a wrapped line may just mention one.
+      def marked: test("^([-*]|[0-9]+[.)])\\s+(\\*\\*)?\\[[xX-]\\]|~~|✅|✔");
+      def done($some): test("[Ss]tatus:\\s*\\**\\s*(PR|pr|done|Done|erledigt|Erledigt|umgesetzt|Umgesetzt|merged|fertig|Fertig|gemergt)\\b")
+        or (($some | not) and (test("\\[\\s*" + $w + "\\b[^\\]]*\\](?!\\()"; "i") or test("\\[dc-task:[0-9]{10}\\]")
           or test("status:\\s*\\**\\s*((schon|bereits|already)\\s+)?(" + $w + "|(auf|on|in)\\s+`?main)\\b"; "i")
-          or test("(\\s[–—-]|\\*\\*(S|M|L|XL)\\*\\*|\\((S|M|L|XL)\\))\\s+" + $w + "\\s*($|[\\[(–—:,.;])"; "i") | not))
+          or test("(\\s[–—-]|\\*\\*(S|M|L|XL)\\*\\*|\\((S|M|L|XL)\\))\\s+" + $w + "\\s*($|[\\[(–—:,.;])"; "i")));
+      def tidy: gsub("\\s*[Ss]tatus:\\s*\\**\\s*(offen|open|todo|new|neu)\\b\\**\\.?"; "") | gsub("\\s*\\[dc-task:[0-9]{10}\\]"; "") | gsub("\\s+"; " ");
+      split("\t") as [$first, $more, $subs]
+      | ($first | sub("^\\s+"; "")) as $l | ($l + $more) as $all
+      | ($all | test("rest offen|teilweise|teils"; "i")) as $some
+      | select((($l | marked) or ($l | done($some)) or ($all | done($some))) | not)
       | ($l | sub("^([-*]|[0-9]+[.)])\\s+(\\[ \\]\\s+)?"; "") | sub("^\\[[^]]{1,20}\\]\\s+"; "") | sub("\\s*[Ss]tatus:.*$"; "")
-          | gsub("\\s*\\[dc-task:[0-9]{10}\\]"; "") | gsub("\\s+"; " ")) as $t
+          | tidy) as $key
+      | ($key + ($more + $subs | tidy) | sub("\\s+$"; "")) as $t
       | select(($t | length) >= 12 and ($t | test("^\\[[^]]*\\]\\([^)]*\\)$") | not))
-      | {file: $f, text: $t[0:400]}')"$'\n'
+      # title: the first line alone, which names the item (its id stays when the lines under it change). A line that only
+      # heads a group ("Settings:") names nothing: two of them would be one item, so the whole of it is the name.
+      | {file: $f, title: (if $key | endswith(":") then $t else $key end)[0:400], text: $t[0:1500]}')"$'\n'
   done
   printf '%s' "$out" | jq -sc --arg r "$key" --arg d "$d" --arg s "$slug" '
-    map(select(type == "object")) | to_entries | unique_by(.value.text) | sort_by(.key) | map(.value)
-    | map(. + {repo: $s, dir: $d, id: ("\($r)\u0000\(.text)" | @base64 | explode | reduce .[] as $c (5381; (. * 33 + $c) % 4294967296)
+    map(select(type == "object")) | to_entries | unique_by(.value.title) | sort_by(.key) | map(.value)
+    | map(. + {repo: $s, dir: $d, id: ("\($r)\u0000\(.title)" | @base64 | explode | reduce .[] as $c (5381; (. * 33 + $c) % 4294967296)
           | tostring | ("0000000000" + .) | .[-10:])})'
 }
 
@@ -146,26 +178,26 @@ dispatch_places() {
       else {place: "cloud", placeWhy: "needs nothing of this Mac"} end))'
 }
 
-# dispatch_prs <slug>: the open pull requests of the repo as one lower-case text (titles, branches and bodies); 1 when gh
+# dispatch_prs <slug>: all open pull requests of the repo as one lower-case text (titles, branches and bodies); 1 when gh
 # could not read them: no answer is not "no pull requests". Only those whose branch is in the repo itself: a stranger's
 # fork must not claim a task and so keep it from being started. Compared with the base repo GitHub names, not with
 # <slug>: a renamed repo still answers under its old one.
 dispatch_prs() {
   [ -n "$1" ] && command -v gh >/dev/null 2>&1 || return 0
-  gh api "repos/$1/pulls?state=open&per_page=100" </dev/null 2>/dev/null \
+  gh api --paginate "repos/$1/pulls?state=open&per_page=100" </dev/null 2>/dev/null \
     | jq -r '.[] | select(.head.repo.full_name != null and .head.repo.full_name == .base.repo.full_name) | "\(.title)\n\(.head.ref)\n\(.body // "")"' 2>/dev/null \
     | tr '[:upper:]' '[:lower:]'
 }
 
-# dispatch_queue: JSON {items: [...], repos: n}. Each item: id, repo, dir, file, text, place, placeWhy, status (queued,
-# main, pr, running, failed, held) and why.
+# dispatch_queue [<repos, one a line: folder, name or owner/name>]: JSON {items: [...], repos: n}. Each item: id, repo,
+# dir, file, text, place, placeWhy, status (queued, main, pr, running, failed, held) and why.
 dispatch_queue() {
   local st now ttl d ref slug items prs ghok log macwhy next key seen=" " out='[]' only="${1:-}"
   st="$(dispatch_state)"; now="$(dispatch_now)"; ttl="$(dispatch_conf | jq -r '.ttlHours')"
   while IFS= read -r d; do
     [ -n "$d" ] || continue
     slug="$(dispatch_slug "$d")"
-    if [ -n "$only" ] && [ "$only" != "$d" ] && [ "$only" != "${d##*/}" ] && [ "$(printf '%s' "$only" | tr '[:upper:]' '[:lower:]')" != "$(printf '%s' "$slug" | tr '[:upper:]' '[:lower:]')" ]; then continue; fi
+    [ -z "$only" ] || printf '%s\n' "$only" | grep -qixF -e "$d" -e "${d##*/}" -e "${slug:-$d}" || continue
     # A second checkout of the same repo has the same list: its items would go out twice.
     key="$(printf '%s' "$slug" | tr '[:upper:]' '[:lower:]')"
     if [ -n "$key" ]; then case "$seen" in *" $key "*) continue ;; esac; seen="$seen$key "; fi
@@ -180,7 +212,7 @@ dispatch_queue() {
     next="$(jq -c --slurpfile cur <(printf '%s' "$out") --slurpfile st <(printf '%s' "$st") --argjson now "$now" --argjson ttl "$ttl" --argjson ghok "$ghok" --rawfile prs <(printf '%s' "$prs") --rawfile log <(printf '%s' "$log") '
       (reduce ($st[0].bundles // [])[].tasks[]? as $id ({}; .[$id] += 1)) as $tries
       | $cur[0] + map(. as $i
-        | ($i.text | ascii_downcase | .[0:40]) as $head
+        | ($i.title | ascii_downcase | .[0:40]) as $head
         | ($st[0].tasks[$i.id] // null) as $t
         | . + (if ($tries[$i.id] // 0) > 0 then {tries: $tries[$i.id]} else {} end) + (
           if ($log | contains("dc-task:\($i.id)")) then {status: "main", why: "a commit on the default branch carries its marker"}
@@ -205,7 +237,7 @@ dispatch_alive() {
 # place for all of ttlHours.
 dispatch_settle() {
   jq -c --slurpfile q <(printf '%s' "$2") '([$q[0][] | select(.status == "running") | {key: .id, value: true}] | from_entries) as $out
-    | if (.bundles | type) == "array" then .bundles |= map(if .place == "cloud" and .status == "fired" and (any(.tasks[]?; $out[.]) | not) then .status = "done" else . end) else . end' <<<"$1"
+    | if (.bundles | type) == "array" then .bundles |= map(if .place == "cloud" and (.status == "fired" or .status == "unclear" or .status == "pending") and (any(.tasks[]?; $out[.]) | not) then .status = "done" else . end) else . end' <<<"$1"
 }
 
 # dispatch_running <state> <now> <ttl hours>: {local: n, cloud: n} of the bundles that still count as running. A local
@@ -216,7 +248,7 @@ dispatch_running() {
     < <(jq -r '.bundles // [] | .[] | select(.place == "local" and .status == "started" and (.pid // 0) > 1) | [.pid, (.at // 0)] | @tsv' <<<"$1")
   jq -c --argjson now "$2" --argjson ttl "$3" --arg alive " $alive " '
     {local: ([.bundles // [] | .[] | select(.place == "local" and .status == "started" and (.pid as $p | $alive | contains(" \($p) ")))] | length),
-     cloud: ([.bundles // [] | .[] | select(.place == "cloud" and .status == "fired" and ($now - .at) < $ttl * 3600)] | length)}' <<<"$1"
+     cloud: ([.bundles // [] | .[] | select(.place == "cloud" and (.status == "fired" or .status == "unclear" or .status == "pending") and ($now - .at) < $ttl * 3600)] | length)}' <<<"$1"
 }
 
 # dispatch_green: 0 when the load guard says green (perf level green and memory not tight); its reason otherwise.
@@ -230,7 +262,7 @@ dispatch_green() {
 
 # dispatch_prompt <repo> <place> <items JSON array>: the text a session gets.
 dispatch_prompt() {
-  jq -r --arg r "$1" --arg p "$2" '
+  jq -r --arg r "$1" --arg p "$2" --argjson tools "$(dispatch_conf | jq -c .localTools)" '
     "Deploy Center hands you \(length) item\(if length == 1 then "" else "s" end) of the backlog of \($r), one after the other:\n",
     (to_entries[] | "\(.key + 1). [dc-task:\(.value.id)] \(.value.text)  (from \(.value.file))"),
     "",
@@ -238,7 +270,9 @@ dispatch_prompt() {
     "Work on a new branch. Put the marker of the item (for example [dc-task:\(.[0].id)]) into each commit message and list the markers in the pull request body.",
     "Mark the items as done in their backlog file in the same pull request (\"Status: PR\" or [x]).",
     "Run only the tests of what you changed. Open one pull request for the bundle; never deploy, never merge, never force-push.",
-    (if $p == "local" then "You run on the Mac because these items need it (Xcode, a simulator, a local database or service)." else empty end)' <<<"$3"
+    (if $p == "local" then "You run on the Mac because these items need it (Xcode, a simulator, a local database or service).",
+      "Nobody answers a permission question here. Besides reading and editing files, only commands that start like this run: \([$tools[] | select(startswith("Bash(")) | .[5:-1] | rtrimstr(":*")] | join(", ")). Anything else is refused.",
+      "One command per call (no &&, ;, | or $( )), and no cd: you are already in your worktree." else empty end)' <<<"$3"
   # The checklist of the bundle's kind (lib/x-checklist.sh): help for the session, never a gate.
   if declare -F checklist_kind_of >/dev/null; then
     local k; k="$(jq -c '{text: (map(.text) | join("\n")), files: []}' <<<"$3" | checklist_kind_of | jq -r .kind)" || k=""
@@ -254,59 +288,70 @@ dispatch_fire() {
 }
 
 # dispatch_cloud <bundle id> <repo> <items> <state>: fires the bundle at the routine of the first account with room.
-# Prints the new state; DISPATCH_OK=1 when it went out, DISPATCH_WHY why not.
+# Prints the new state; its bundle is in it when it went out ("fired") or may have ("unclear"), else .lastWhy says why not.
 dispatch_cloud() {
-  local bid="$1" repo="$2" items="$3" st="$4" model text acct accts routine resp code url now
-  model="$(dispatch_conf | jq -r .model)"; now="$(dispatch_now)"; DISPATCH_OK=0; DISPATCH_WHY="no Claude account has a routine with a token (deploys tasks routine)"
+  local bid="$1" repo="$2" items="$3" st="$4" model text acct accts routine resp code url now pend why="no Claude account has a routine with a token (deploys tasks routine)"
+  model="$(dispatch_conf | jq -r .model)"; now="$(dispatch_now)"
   text="$(mktemp)"; trap_fn exit_rm "$text"
   { dispatch_prompt "$repo" cloud "$items"; echo; ! declare -F tasks_rules >/dev/null || tasks_rules "$repo"; } > "$text"
   accts="$(tasks_active_account 2>/dev/null)"
   accts="$(printf '%s\n%s\n' "$accts" "$(tasks_routines | jq -r '.accounts | keys[]')" | awk 'NF && !seen[$0]++')"
   for acct in $accts; do
-    if [ "$(jq -r --arg a "$acct" --argjson now "$now" '(.cooldown[$a] // 0) > $now' <<<"$st")" = true ]; then DISPATCH_WHY="every account with a routine is at its limit"; continue; fi
+    if [ "$(jq -r --arg a "$acct" --argjson now "$now" '(.cooldown[$a] // 0) > $now' <<<"$st")" = true ]; then why="every account with a routine is at its limit"; continue; fi
     routine="$(tasks_routine_for "$acct" "$model")"; [ -n "$routine" ] || continue
-    [ -n "$(tasks_token "$routine")" ] || continue
+    # What tasks_fire refuses itself (answered as 000) is ruled out here: a 000 below is a call without an answer.
+    printf '%s\n' "$routine" | grep -Eqx "$TASKS_TRIG_RE" && tasks_token "$routine" | grep -Eqx '[A-Za-z0-9._-]+' || continue
+    # Noted before the call, as `deploys tasks` does: the API has no idempotency, a run that dies here must not send again.
+    pend="$(jq -c --arg b "$bid" --arg r "$repo" --argjson it "$items" --arg a "$acct" --arg m "$model" --argjson now "$now" '
+      .bundles = ((.bundles // []) + [{id: $b, repo: $r, place: "cloud", status: "pending", why: "sent, no answer yet", at: $now, account: $a, model: $m,
+        session: null, tasks: [$it[].id]}])
+      | .tasks = ((.tasks // {}) + ([$it[] | {key: .id, value: {at: $now, bundle: $b, place: "cloud"}}] | from_entries))' <<<"$st")"
+    printf '%s\n' "$pend" | dispatch_state_save
     resp="$(dispatch_fire "$routine" "$text")"; code="${resp%%	*}"; resp="${resp#*	}"
     case "$code" in
       2*) url="$(jq -r '.claude_code_session_url // empty' <<<"$resp" 2>/dev/null || true)"; case "$url" in https://*) ;; *) url="" ;; esac
-          DISPATCH_OK=1; DISPATCH_WHY=""
-          st="$(jq -c --arg b "$bid" --arg r "$repo" --argjson it "$items" --arg a "$acct" --arg m "$model" --arg u "$url" --argjson now "$now" '
-            .bundles = ((.bundles // []) + [{id: $b, repo: $r, place: "cloud", status: "fired", at: $now, account: $a, model: $m,
-              session: (if $u == "" then null else $u end), tasks: [$it[].id]}])
-            | .tasks = ((.tasks // {}) + ([$it[] | {key: .id, value: {at: $now, bundle: $b, place: "cloud"}}] | from_entries))' <<<"$st")"
+          why=""
+          st="$(jq -c --arg b "$bid" --arg u "$url" '.bundles |= map(if .id == $b then del(.why) | .status = "fired" | .session = (if $u == "" then null else $u end) else . end)' <<<"$pend")"
           journal_add claude "$repo" other "Dispatched $(jq length <<<"$items") backlog item(s) to a cloud session ($model)${url:+: $url}" 2>/dev/null || true
           break ;;
       429) st="$(jq -c --arg a "$acct" --argjson t "$((now + 3600))" '.cooldown = ((.cooldown // {}) + {($a): $t})' <<<"$st")"
-           DISPATCH_WHY="the account $(tasks_account_label "$acct" 2>/dev/null) is at its limit" ;;
+           why="the account $(tasks_account_label "$acct" 2>/dev/null) is at its limit" ;;
       # A dead token or a routine that is gone is that account's problem alone: the next one, and said once a day.
-      401|403|404) DISPATCH_WHY="the routine answered HTTP $code"
+      401|403|404) why="the routine answered HTTP $code"
            if [ "$(jq -r --arg a "$acct" '.broken[$a] // 0' <<<"$st")" != "$((now / 86400))" ]; then
              ! declare -F af_notify >/dev/null || af_notify "Dispatch: the routine of the Claude account $(tasks_account_label "$acct" 2>/dev/null) answered HTTP $code, so backlog items skip it. Renew its token (pbpaste | deploys tasks set-token --routine $routine), or name a new routine (deploys tasks routine <trig_id> --account $acct)." >/dev/null || true
              st="$(jq -c --arg a "$acct" --argjson d "$((now / 86400))" '.broken = ((.broken // {}) + {($a): $d})' <<<"$st")"
            fi ;;
-      *) DISPATCH_WHY="the routine answered HTTP $code"; break ;;
+      offline) why="no connection to the routine API"; break ;;
+      4??) why="the routine answered HTTP $code"; break ;;
+      # Sent, but no clear answer (a timeout, a server error): the session may run, so the items are not sent again for ttlHours.
+      *) why="no clear answer (HTTP $code): a session may be running, so its items wait"
+         st="$(jq -c --arg b "$bid" --arg w "$why" '.bundles |= map(if .id == $b then .status = "unclear" | .why = $w else . end)' <<<"$pend")"
+         journal_add claude "$repo" other "Dispatch: $why ($(jq length <<<"$items") item(s))" 2>/dev/null || true
+         ! declare -F af_notify >/dev/null || af_notify "Dispatch: $repo: $why." >&2
+         break ;;
     esac
   done
   rm -f "$text"
-  [ "$DISPATCH_OK" = 1 ] || st="$(jq -c --arg w "$DISPATCH_WHY" '.lastWhy = $w' <<<"$st")"
+  [ -z "$why" ] || st="$(jq -c --arg w "$why" '.lastWhy = $w' <<<"$st")"
   printf '%s\n' "$st"
 }
 
 # dispatch_local <bundle id> <dir> <repo> <items> <state>: a worktree on dc/<bundle> and a headless session in it.
 dispatch_local() {
   local bid="$1" d="$2" repo="$3" items="$4" st="$5" ref wt log pid now prompt cmd
-  now="$(dispatch_now)"; DISPATCH_OK=0; DISPATCH_WHY=""
+  now="$(dispatch_now)"
   ref="$(dispatch_base "$d")"
   mkdir -p "$CONFIG_DIR/dispatch/work" "$CONFIG_DIR/dispatch/logs"; chmod 700 "$CONFIG_DIR/dispatch" 2>/dev/null || true
   wt="$CONFIG_DIR/dispatch/work/$bid"; log="$CONFIG_DIR/dispatch/logs/$bid.log"
   if ! git -c core.hooksPath=/dev/null -C "$d" worktree add -q -b "dc/$bid" "$wt" "$ref" </dev/null >/dev/null 2>&1; then
-    DISPATCH_WHY="could not add a worktree to ${d##*/}"; jq -c --arg w "$DISPATCH_WHY" '.lastWhy = $w' <<<"$st"; return 0
+    jq -c --arg w "could not add a worktree to ${d##*/}" '.lastWhy = $w' <<<"$st"; return 0
   fi
   prompt="$(dispatch_prompt "${repo:-${d##*/}}" local "$items")"
   cmd="${DEPLOYS_DISPATCH_CLAUDE:-}"
   [ -n "$cmd" ] && [ "${DEPLOYS_TESTING:-}" = 1 ] || cmd="$(declare -F sc_claude_bin >/dev/null && sc_claude_bin)"
   [ -n "$cmd" ] || cmd="$(command -v claude 2>/dev/null)"
-  if [ -z "$cmd" ]; then DISPATCH_WHY="the Claude Code CLI is not installed"; git -C "$d" worktree remove --force "$wt" >/dev/null 2>&1; jq -c --arg w "$DISPATCH_WHY" '.lastWhy = $w' <<<"$st"; return 0; fi
+  if [ -z "$cmd" ]; then git -C "$d" worktree remove --force "$wt" >/dev/null 2>&1; jq -c '.lastWhy = "the Claude Code CLI is not installed"' <<<"$st"; return 0; fi
   # Its own session (setsid): launchd ends the process group of the agent with the run, and ended every session seconds after its start.
   # The CLI's own login (never an API key from this shell). Nobody watches it: your MCP servers and the secrets of this shell
   # stay out, as for a scan; what a push and a pull request need stays.
@@ -316,12 +361,33 @@ dispatch_local() {
   ( cd "$wt" && umask 077 && exec perl -MPOSIX -e 'POSIX::setsid(); exec { $ARGV[0] } @ARGV; exit 127' env "${cleanenv[@]}" nohup "$cmd" -p "$prompt" --model "$(dispatch_conf | jq -r .model)" --strict-mcp-config \
       --permission-mode acceptEdits --allowedTools ${tools[@]+"${tools[@]}"} --output-format json </dev/null >"$log" 2>&1 ) </dev/null >/dev/null 2>&1 &
   pid=$!
-  DISPATCH_OK=1
   st="$(jq -c --arg b "$bid" --arg r "${repo:-${d##*/}}" --arg d "$d" --arg w "$wt" --argjson it "$items" --argjson pid "$pid" --argjson now "$now" '
     .bundles = ((.bundles // []) + [{id: $b, repo: $r, dir: $d, worktree: $w, branch: "dc/\($b)", place: "local", status: "started", at: $now, pid: $pid, tasks: [$it[].id]}])
     | .tasks = ((.tasks // {}) + ([$it[] | {key: .id, value: {at: $now, bundle: $b, place: "local"}}] | from_entries))' <<<"$st")"
   journal_add claude "${repo:-${d##*/}}" other "Dispatched $(jq length <<<"$items") backlog item(s) to a session on this Mac (dc/$bid)" 2>/dev/null || true
   printf '%s\n' "$st"
+}
+
+# dispatch_denied <log>: the refused calls of a session: {denied: n, allow: [localTools entries that would let them run]},
+# or {}. Only the program (or the script of bash) is kept, never a command: it may hold a token. Nothing that deploys,
+# deletes, leaves the Mac or runs any command is suggested.
+dispatch_denied() {
+  { cat "$1" 2>/dev/null || true; } | jq -Rsc '
+    def allow: if .tool_name != "Bash" then .tool_name // "" | select(test("^[A-Za-z]+$") and (IN("WebFetch", "WebSearch") | not))
+      else (.tool_input.command // "" | [splits("\\s+") | select(. != "")]) as $w
+      | (if $w[0] == "bash" or $w[0] == "sh" then $w[0:2] else $w[0:1] end) as $c
+      | select(($c | length) > 0 and all($c[]; test("^[A-Za-z0-9_./][A-Za-z0-9_./-]*$")))
+      | ($c[-1] | split("/") | last) as $n
+      | select(($n | test("deploy|release|publish|rollback|ship"; "i") | not) and ($n | IN(".", "source", "cd", "rm", "rmdir",
+          "unlink", "mv", "dd", "shred", "truncate", "trash", "diskutil", "sudo", "curl", "wget", "ssh", "scp", "sftp", "ftp",
+          "rsync", "nc", "bash", "sh", "zsh", "env", "xargs", "eval", "exec", "command", "time", "timeout", "nice", "nohup",
+          "caffeinate", "watch", "perl", "ruby", "docker", "crontab", "find", "kill", "pkill", "killall", "open", "osascript",
+          "security", "launchctl", "defaults", "gh", "vercel", "render", "netlify", "fly", "flyctl", "wrangler", "railway",
+          "heroku", "kubectl", "terraform", "aws", "gcloud", "az", "supabase", "firebase", "psql", "mysql") | not))
+      | "Bash(\($c | join(" ")):*)" end;
+    ([split("\n")[] | fromjson? | if type == "array" then .[] else . end | objects | select(.type == "result")]
+      | last | .permission_denials // []) as $d
+    | if ($d | length) > 0 then {denied: ($d | length), allow: ([$d[] | allow] | unique)} else {} end' 2>/dev/null || echo '{}'
 }
 
 # dispatch_reap <state> <now>: the state with each ended local session judged once. One whose log ends in an error, or that
@@ -331,6 +397,7 @@ dispatch_reap() {
   while IFS=$'\t' read -r bid wt pid at repo; do
     [ -d "$wt" ] && ! dispatch_alive "$pid" "$at" || continue
     log="$CONFIG_DIR/dispatch/logs/$bid.log"
+    st="$(jq -c --arg b "$bid" --argjson o "$(dispatch_denied "$log")" '.bundles |= map(if .id == $b then . + $o else . end)' <<<"$st")"
     if ! jq -Re 'fromjson? | .. | objects | select(.type == "result" and (.is_error == true or (.subtype // "success") != "success"))' "$log" >/dev/null 2>&1 \
       && [ "$(git -C "$wt" log -g --format=%gs HEAD 2>/dev/null | grep -c '^commit')" != 0 ]; then
       st="$(jq -c --arg b "$bid" '.bundles |= map(if .id == $b then .judged = true else . end)' <<<"$st")"
@@ -361,26 +428,56 @@ dispatch_clean() {
   done < <(jq -r '.bundles // [] | .[] | select(.place == "local" and (.judged == true or .status == "failed") and (.pid // 0) > 1) | [.dir, .worktree, .pid, (.at // 0)] | @tsv' <<<"$1")
 }
 
+# dispatch_look <only>: for dispatch_tick, on its variables: reads the queue (of these repos, "none" for no repo, "" for all),
+# lets finished cloud sessions give their place back and counts the places again.
+dispatch_look() {
+  q='[]'
+  # Nothing read is nothing known: no bundle is marked done then.
+  if [ "$1" != none ]; then
+    q="$(dispatch_queue "$1")"
+    st="$(dispatch_settle "$st" "$q")"; [ -n "$dry" ] || printf '%s\n' "$st" | dispatch_state_save
+  fi
+  run="$(dispatch_running "$st" "$now" "$(jq -r .ttlHours <<<"$conf")")"
+  cfree=$((cmax - $(jq -r .cloud <<<"$run"))); [ "$cfree" -ge 0 ] || cfree=0
+}
+
 # dispatch_tick <dry>: hands out bundles while there is room. Prints JSON {started: [...], waiting: n, room: {...}}.
 dispatch_tick() {
-  local dry="$1" conf st now q run per cmax lmax lfree cfree green gwhy bundles b out='[]' place n=0 lock
+  local dry="$1" conf st now q run per cmax lmax lfree cfree green gwhy bundles b out='[]' only place lock result why
   conf="$(dispatch_conf)"; now="$(dispatch_now)"
   mkdir -p "$CONFIG_DIR/locks"; lock="$CONFIG_DIR/locks/dispatch"
   if [ -z "$dry" ]; then job_lock "$lock" || { jq -cn '{started: [], note: "a tick is running already"}'; return 0; }; trap_fn job_unlock "$lock"; fi
   st="$(dispatch_state)"
   # Judged before the queue is read (it takes the released items from the file) and before a worktree is removed.
   [ -n "$dry" ] || { st="$(dispatch_reap "$st" "$now")"; printf '%s\n' "$st" | dispatch_state_save; dispatch_clean "$st"; }
-  q="$(dispatch_queue)"
-  st="$(dispatch_settle "$st" "$q")"; [ -n "$dry" ] || printf '%s\n' "$st" | dispatch_state_save
-  run="$(dispatch_running "$st" "$now" "$(jq -r .ttlHours <<<"$conf")")"
   per="$(jq -r .perSession <<<"$conf")"; cmax="$(jq -r .cloudMax <<<"$conf")"; lmax="$(jq -r .localMax <<<"$conf")"
+  run="$(dispatch_running "$st" "$now" "$(jq -r .ttlHours <<<"$conf")")"
   cfree=$((cmax - $(jq -r .cloud <<<"$run"))); [ "$cfree" -ge 0 ] || cfree=0
   lfree=$((lmax - $(jq -r .local <<<"$run"))); [ "$lfree" -ge 0 ] || lfree=0
   green=1; gwhy="$(dispatch_green)" || green=0
   [ "$green" = 1 ] || lfree=0
+  # Room first: the whole queue takes minutes (every repo fetched, GitHub asked), for nothing while no place is free.
+  if [ "$cfree" = 0 ] && [ "$lfree" = 0 ]; then
+    # Only the repos with a cloud session still out are read: it may be done and free its place.
+    only=""
+    [ "$cmax" = 0 ] || only="$(jq -r --argjson now "$now" --argjson ttl "$(jq -r .ttlHours <<<"$conf")" '[.bundles // [] | .[]
+      | select(.place == "cloud" and (.status == "fired" or .status == "unclear" or .status == "pending") and ($now - .at) < $ttl * 3600) | .repo] | unique | .[]' <<<"$st")"
+    dispatch_look "${only:-none}"
+    if [ "$cfree" = 0 ]; then
+      jq -c --argjson run "$run" --argjson cmax "$cmax" --argjson lmax "$lmax" --arg g "$gwhy" --argjson dry "$([ -n "$dry" ] && echo true || echo false)" '
+        {dry: $dry, started: [], note: "no place is free", queued: (.queued // null), queuedBefore: true,
+         running: $run, room: {cloud: $cmax, local: $lmax}, localHeld: (if $g == "" then null else $g end)}' <<<"$st"
+      return 0
+    fi
+  fi
+  dispatch_look ""
   # Bundles: per repo and place, up to perSession items, in the order of the files (never handed out before goes first); repos
-  # take turns. Every other bundle first: neighbours in a list edit neighbouring lines of it and would collide in the merge.
-  bundles="$(jq -c --argjson per "$per" '[.[] | select(.status == "queued")] | sort_by(.tries // 0) | group_by([.dir, .place])
+  # take turns, the one served longest ago first. Every other bundle first: neighbours in a list edit neighbouring lines of
+  # it and would collide in the merge.
+  bundles="$(jq -c --argjson per "$per" --slurpfile st <(printf '%s' "$st") '
+    (reduce ($st[0].bundles // [])[] as $b ({}; "\($b.place) \($b.repo)" as $k | .[$k] = ([.[$k] // 0, $b.at // 0] | max))) as $last
+    | [.[] | select(.status == "queued")] | sort_by(.tries // 0) | group_by([.dir, .place])
+    | sort_by($last[.[0] | "\(.place) \(if .repo == "" then (.dir | split("/") | last) else .repo end)"] // 0)
     | map(. as $g | [range(0; length; $per) as $i | $g[$i:$i + $per]] | [.[range(0; length; 2)], .[range(1; length; 2)]]) | [range(0; (map(length) | max) // 0) as $k | .[] | .[$k] // empty]' <<<"$q")"
   while IFS= read -r b; do
     [ -n "$b" ] || continue
@@ -392,19 +489,22 @@ dispatch_tick() {
     if [ -n "$dry" ]; then
       out="$(jq -c --argjson b "$b" --arg p "$place" '. + [{place: $p, repo: ($b[0].repo // ""), dir: $b[0].dir, items: [$b[] | {id, text}], result: "would"}]' <<<"$out")"
     else
-      DISPATCH_OK=0; DISPATCH_WHY=""
       if [ "$place" = cloud ]; then st="$(dispatch_cloud "$bid" "$repo" "$b" "$st")"; else st="$(dispatch_local "$bid" "$dir" "$repo" "$b" "$st")"; fi
-      # Not in $( ): the outcome comes back in the state; a bundle that went out is in .bundles.
-      if jq -e --arg b "$bid" '(.bundles // []) | any(.id == $b)' <<<"$st" >/dev/null; then DISPATCH_OK=1; else DISPATCH_OK=0; fi
-      DISPATCH_WHY="$(jq -r '.lastWhy // ""' <<<"$st")"; st="$(jq -c 'del(.lastWhy)' <<<"$st")"
+      # Not in $( ): the outcome comes back in the state; a bundle that went out (or may have) is in .bundles.
+      case "$(jq -r --arg b "$bid" 'first(.bundles[]? | select(.id == $b) | .status) // ""' <<<"$st")" in
+        "") result="not started" ;; unclear) result="unclear" ;; *) result="started" ;;
+      esac
+      why="$(jq -r '.lastWhy // ""' <<<"$st")"; st="$(jq -c 'del(.lastWhy)' <<<"$st")"
       printf '%s\n' "$st" | dispatch_state_save
-      out="$(jq -c --argjson b "$b" --arg p "$place" --arg id "$bid" --argjson ok "$DISPATCH_OK" --arg w "$DISPATCH_WHY" '. + [{bundle: $id, place: $p, repo: ($b[0].repo // ""), dir: $b[0].dir,
-        items: [$b[] | {id, text}], result: (if $ok == 1 then "started" else "not started" end)} + (if $w == "" then {} else {why: $w} end)]' <<<"$out")"
-      [ "$DISPATCH_OK" = 1 ] || { [ "$place" = cloud ] && cfree=0; continue; }
+      out="$(jq -c --argjson b "$b" --arg p "$place" --arg id "$bid" --arg res "$result" --arg w "$why" '. + [{bundle: $id, place: $p, repo: ($b[0].repo // ""), dir: $b[0].dir,
+        items: [$b[] | {id, text}], result: $res} + (if $w == "" then {} else {why: $w} end)]' <<<"$out")"
+      # No more to the cloud in a tick where the routine did not take one.
+      [ "$result" = started ] || { [ "$place" = cloud ] && cfree=0; continue; }
     fi
-    n=$((n + 1))
     if [ "$place" = cloud ]; then cfree=$((cfree - 1)); else lfree=$((lfree - 1)); fi
   done < <(jq -c '.[]' <<<"$bundles")
+  # Kept for the ticks that do not read the queue.
+  [ -n "$dry" ] || jq -c --slurpfile q <(printf '%s' "$q") --argjson s "$out" '.queued = (([$q[0][] | select(.status == "queued")] | length) - ([$s[] | .items | length] | add // 0))' <<<"$st" | dispatch_state_save
   jq -cn --argjson s "$out" --slurpfile q <(printf '%s' "$q") --argjson run "$run" --argjson cmax "$cmax" --argjson lmax "$lmax" --arg g "$gwhy" --argjson dry "$([ -n "$dry" ] && echo true || echo false)" '
     {dry: $dry, started: $s, queued: (([$q[0][] | select(.status == "queued")] | length) - ([$s[] | .items | length] | add // 0)),
      running: $run, room: {cloud: $cmax, local: $lmax}, localHeld: (if $g == "" then null else $g end)}'
@@ -447,18 +547,21 @@ x_dispatch_main() {
       q="$(dispatch_tick "$dry")"
       if [ "${json:-0}" = 1 ]; then printf '%s\n' "$q"; return 0; fi
       jq -r '(if .dry then "Would start:" else "Started:" end),
-        (if (.started | length) == 0 then "  nothing\(if .note then " (\(.note))" else "" end)" else (.started[] | "  \(.place)  \(.repo // (.dir | split("/") | last))  \(.items | length) item(s)\(if .result == "not started" then "  (not started: \(.why // "?"))" else "" end)") end),
-        "\(.queued) still queued; running: \(.running.local) of \(.room.local) on this Mac, \(.running.cloud) of \(.room.cloud) in the cloud\(if .localHeld then "; on this Mac nothing starts: \(.localHeld)" else "" end)"' <<<"$q"
+        (if (.started | length) == 0 then "  nothing\(if .note then " (\(.note))" else "" end)" else (.started[] | "  \(.place)  \(.repo // (.dir | split("/") | last))  \(.items | length) item(s)\(if .result == "not started" or .result == "unclear" then "  (\(.result): \(.why // "?"))" else "" end)") end),
+        "\(if .queued == null then "" else "\(.queued) still queued\(if .queuedBefore then " at the last full run" else "" end); " end)running: \(.running.local) of \(.room.local) on this Mac, \(.running.cloud) of \(.room.cloud) in the cloud\(if .localHeld then "; on this Mac nothing starts: \(.localHeld)" else "" end)"' <<<"$q"
       ;;
     status)
       [ "$#" -eq 0 ] || die_usage "Usage: deploys dispatch status [--json]"
       st="$(dispatch_state)"; run="$(dispatch_running "$st" "$(dispatch_now)" "$(dispatch_conf | jq -r .ttlHours)")"
       q="$(jq -c --argjson run "$run" --argjson c "$(dispatch_conf)" --argjson now "$(dispatch_now)" '{settings: $c, running: $run,
-        cooldown: ((.cooldown // {}) | with_entries(select(.value > $now))), last: ((.bundles // [])[-10:])}' <<<"$st")"
+        cooldown: ((.cooldown // {}) | with_entries(select(.value > $now))), last: ((.bundles // [])[-10:])}
+        | (([.last[].allow[]?] | unique) - .settings.localTools) as $more
+        | .localToolsToAllow = (if ($more | length) > 0 then .settings.localTools + $more else null end)' <<<"$st")"
       if [ "${json:-0}" = 1 ]; then printf '%s\n' "$q"; return 0; fi
-      jq -r '"Running: \(.running.local) of \(.settings.localMax) on this Mac, \(.running.cloud) of \(.settings.cloudMax) in the cloud; bundles of up to \(.settings.perSession) (\(.settings.model))",
+      jq -r --arg file "$DISPATCH_FILE" '"Running: \(.running.local) of \(.settings.localMax) on this Mac, \(.running.cloud) of \(.settings.cloudMax) in the cloud; bundles of up to \(.settings.perSession) (\(.settings.model))",
         (if (.cooldown | length) > 0 then "Accounts at their limit: \(.cooldown | length)" else empty end),
-        (.last | reverse[] | "  \(.at | strflocaltime("%m-%d %H:%M"))  \(.place)  \(.repo)  \(.tasks | length) item(s)\(if .status == "failed" then "  failed, log: \(.log)" elif .session then "  \(.session)" elif .branch then "  \(.branch)" else "" end)")' <<<"$q"
+        (.last | reverse[] | "  \(.at | strflocaltime("%m-%d %H:%M"))  \(.place)  \(.repo)  \(.tasks | length) item(s)\(if .status == "failed" then "  failed, log: \(.log)" elif .session then "  \(.session)" elif .branch then "  \(.branch)" else "" end)\(if .why then "  \(.status): \(.why)" else "" end)\(if .denied then "  \(.denied) call\(if .denied == 1 then "" else "s" end) refused" else "" end)"),
+        (if .localToolsToAllow then "Refused to sessions on this Mac; to allow it, put this line into \($file):", "  \"localTools\": \(.localToolsToAllow | tojson)" else empty end)' <<<"$q"
       ;;
     set) dispatch_set "$@" ;;
     plan) declare -F dispatch_plan_main >/dev/null || die "dispatch plan needs lib/dispatchplan.sh next to deploys."; dispatch_plan_main "$@" ;;

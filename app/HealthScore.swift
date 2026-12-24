@@ -63,7 +63,7 @@ enum HealthScore {
     static func all(_ entries: [JournalEntry], now: Date = Date(), days: Int = 30, ci: [String: String] = [:]) -> (rows: [Result], average: Int?) {
         let year = now.addingTimeInterval(-365 * 86400)
         var seen = Set<String>(), keys: [(String, String)] = []
-        for x in entries where x.at >= year && [.live, .forced, .failed].contains(x.kind) {
+        for x in entries where x.at >= year && !x.isHousekeeping && [.live, .forced, .failed].contains(x.kind) {
             if seen.insert(x.platform + "/" + x.name).inserted { keys.append((x.platform, x.name)) }
         }
         // Grouped once by project: every score then reads its own entries, not the whole journal.

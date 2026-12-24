@@ -81,6 +81,8 @@ struct MessagesPopover: View {
                 Button(L("Log", "Log")) { openLog(i) }
                     .buttonStyle(.link).font(.caption)
                     .accessibilityLabel(L("Open the build log of \(Demo.mask(i.name))", "Build-Log von \(Demo.mask(i.name)) öffnen"))
+            } else if let u = m.link.flatMap(URL.init(string:)) {
+                Button(L("Open", "Öffnen")) { close(); Notify.follow(u) }.buttonStyle(.link).font(.caption)
             }
         }
     }

@@ -11,6 +11,20 @@ import AppKit
 
     // What the row says.
     do {
+        var i = item(changed: true)
+        i.paused = true; i.staged = "dpl_1"
+        let said = Row.stateTexts(i, unread: true, slower: 40, mainRedSince: "0123456789", waitWhy: "window closed").joined(separator: "|")
+        expect("spoken states", said, [L("new commits", "neue Commits"), L("build 40 % longer", "Build 40 % länger"),
+               L("main is red since 0123456", "main ist rot seit 0123456"), L("Paused", "Pausiert"),
+               L("Build not promoted", "Build nicht live geschaltet"), "window closed"].joined(separator: "|"))
+        i.stagedChecks = "failed"
+        expect("staged: a failed check is named", i.stagedTitle, L("Check failed, not live", "Check fehlgeschlagen, nicht live"))
+        expect("staged: the question warns", i.promoteQuestion.contains("Deployment Checks"), true)
+        i.stagedChecks = nil
+        expect("staged: no warning without checks", i.promoteQuestion.contains("Deployment Checks"), false)
+        expect("spoken states: nothing", Row.stateTexts(item(changed: false), unread: false, slower: nil, mainRedSince: nil, waitWhy: "x").count, 0)
+    }
+    do {
         let q = SearchQuery("is:waiting host:render repo:shop api")
         expect("search: waiting", q.waiting ? "y" : "n", "y")
         expect("search: host", q.platform ?? "", "render")
@@ -21,6 +35,9 @@ import AppKit
     expect("selection cost partial", Store.selectionCost(perBuild: [0.5, nil]).hasSuffix("+") ? "y" : "n", "y")
     expect("selection cost all", Store.selectionCost(perBuild: [0.5, 0.25]).hasSuffix("+") ? "y" : "n", "n")
     expect("head note empty without changes", DeployConfirm.headNote([item(changed: false)]), "")
+    expect("careful: few, unmarked", DeployConfirm.careful([item(changed: true)], marks: ""), false)
+    expect("careful: more than three", DeployConfirm.careful(Array(repeating: item(changed: true), count: 4), marks: ""), true)
+    expect("careful: marked", DeployConfirm.careful([item(changed: true)], marks: "shop: critical"), true)
     do {
         var raw = SavedSearches.adding("is:failed", to: "")
         raw = SavedSearches.adding("host:render", to: raw)

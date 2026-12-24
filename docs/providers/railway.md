@@ -1,6 +1,6 @@
 # Railway in Deploy Center
 
-Railway deploys a service when its connected branch gets a push. Deploy Center lists your services with the state of their newest deployment, and can **redeploy** a service, cancel a running deployment, go back to an earlier one and read a build log. It cannot turn the push trigger off (that is a setting of the service in Railway) and never takes a commit.
+Railway deploys a service when its connected branch gets a push. Deploy Center lists your services with the state of their newest deployment, and can **redeploy** a service, cancel a running deployment, go back to an earlier one and read a build log. It cannot turn the push trigger off (that is a setting of the service in Railway).
 
 ## What you need
 
@@ -30,7 +30,7 @@ Not available from here: `deploys railway autodeploy-off` is refused without a c
 deploys railway deploy <service> --yes
 ```
 
-This is Railway's redeploy of the service's newest deployment (the same source, built again). The new deployment is looked up a few times (`DEPLOYS_RAILWAY_POLLS`, default 5, 2 s apart); if it is not listed yet the answer has no id and says so, and `deploys railway latest <service>` shows it later. `--sha`, `--preview` and `--no-cache` are refused.
+For a service from a repository this builds the newest commit of its branch (`serviceInstanceDeployV2`; `--sha` with the full commit id builds that one). The branch is read with `gh`; without it, or without a repository, it is Railway's redeploy of the newest deployment (the same source, built again). The new deployment is looked up a few times (`DEPLOYS_RAILWAY_POLLS`, default 5, 2 s apart); if it is not listed yet the answer has no id and says so, and `deploys railway latest <service>` shows it later. `--preview` and `--no-cache` are refused.
 
 - `deploys railway cancel <service> <deployment id>` cancels a deployment that is queued or building.
 - `deploys railway rollback <service>` goes back to the newest deployment older than the live one that Railway still allows (`canRollback`). `deploys rollback <service> --dry-run` names it first and changes nothing.

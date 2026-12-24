@@ -266,10 +266,11 @@ final class PerfMonitor: ObservableObject {
         let a = NSAlert()
         a.messageText = L("Stop this process?", "Diesen Prozess beenden?")
         a.informativeText = r.line + "\n" + L("Stops the process with everything under it.", "Beendet den Prozess mit allem darunter.")
-        a.addButton(withTitle: L("Stop", "Beenden"))
+        // The safe answer is the default (Return): stopping is the second button.
         a.addButton(withTitle: L("Cancel", "Abbrechen"))
+        a.addButton(withTitle: L("Stop", "Beenden")).hasDestructiveAction = true
         NSApp.activate(ignoringOtherApps: true)
-        guard a.runModal() == .alertFirstButtonReturn else { return }
+        guard a.runModal() == .alertSecondButtonReturn else { return }
         await stopRun(r)
     }
 

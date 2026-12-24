@@ -106,7 +106,7 @@ x_failing_main() {
     esac
     shift
   done
-  jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
+  jf="$(journal_all_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   out="$(failing_from "$now" "$only" < "$jf")" || die "Could not read the journal"
   # Left out on purpose (deploys ignore): not shown and no exit 1, unless --all asks.
   [ "$all" = 1 ] || out="$(failing_unignored "$out")" || die "Could not read the journal"

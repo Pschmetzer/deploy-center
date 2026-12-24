@@ -112,6 +112,11 @@ expect "idle: mentions, out of time" "$(PATH="$tmp/late:$PATH" disk_idle_refs "$
 : > "$tmp/index"; printf 'old-run\t?\n' > "$tmp/refs"
 expect "idle: then it stays" "$(disk_idle_rate "$tmp/idle/old-run" "$tmp/index" "$tmp/refs" | jq -r '"\(.rating), \(.reasons[0].text), \(.goes | length)"')" "red, the search for code that names it ran out of time, 0"
 
+# A change git status does not show keeps the folder, too.
+git init -q "$tmp/idle/marked"; echo a > "$tmp/idle/marked/a"; git -C "$tmp/idle/marked" add a; git -C "$tmp/idle/marked" commit -qm a
+git -C "$tmp/idle/marked" update-index --skip-worktree a; echo local-key > "$tmp/idle/marked/a"
+expect "idle: a hidden change counts as a git change" "$(disk_idle_git "$tmp/idle/marked" | grep -c '^git-changes')" 1
+
 # A Postgres in a scratchpad keeps running when the look for recent files does not end.
 mkdir -p "$tmp/s/scratchpad/pg" "$tmp/s/scratchpad/w"
 expect "postgres: nothing changed lately" "$(yn pgidle_session_uses "$tmp/s/scratchpad/pg" 60 "")" no

@@ -49,7 +49,7 @@ x_new_errors_main() {
   log="$("$SELF" logs "$p" 500 --runtime 2>/dev/null)" || die "Could not read the runtime log of $p (deploys logs $p --runtime)"
   shapes="$(printf '%s\n' "$log" | error_watch_errors | af_mask | newerr_shapes)" || die "Could not read the log of $p"
   now="${DEPLOYS_NOW:-}"; [ -n "$now" ] && [ "${DEPLOYS_TESTING:-}" = 1 ] || now="$(date +%s)"
-  live="$(jq -Rsr --arg p "$p" "$INSIGHTS_JQ"'[split("\n")[] | fromjson? | select(type == "object" and .name == $p and started) | ts | select(. != null)] | max // 0' "$(journal_file)" 2>/dev/null)" || live=0
+  live="$(jq -Rsr --arg p "$p" "$INSIGHTS_JQ"'[split("\n")[] | fromjson? | select(type == "object" and .name == $p and started) | ts | select(. != null)] | max // 0' "$(journal_all_file)" 2>/dev/null)" || live=0
   file="$CONFIG_DIR/errors-seen/$(printf '%s' "$PLAT-$p" | tr -c 'A-Za-z0-9._-' '_').json"
   st="$(jq -c . "$file" 2>/dev/null)" || st='{}'
   [ -n "$st" ] || st='{}'
