@@ -10,6 +10,12 @@ printf '%s\n' '{"at":"2026-12-14T10:00:00Z","platform":"Vercel","result":"live"}
 printf '{"at":"2026-12-14T1' >> "$DEPLOYS_JOURNAL"
 has "issue-report: the good lines stay" "$(cli issue-report 2>/dev/null)" "2026-12-14T11:00:00Z Vercel failed"
 
+# issue-report: from doctor only booleans, versions and key sources get into the public text.
+printf '#!/bin/bash\n[ "$1" = doctor ] && echo %s\n' "'{\"jq\":true,\"jqVersion\":\"1.7\",\"hooks\":[{\"name\":\"acme-shop\"}],\"providers\":{\"coolify\":{\"url\":\"https://coolify.shop.example\",\"keySource\":\"env\",\"keyOk\":false,\"error\":\"no answer from coolify.shop.example\"}}}'" > "$tmp/doc"; chmod +x "$tmp/doc"
+o="$(strict 'SELF="$1"; x_issue_report_main' "$tmp/doc" 2>/dev/null)"
+expect "issue-report: no hook name, URL or error text" "$(grep -cE 'acme-shop|shop\.example' <<<"$o")" "0"
+expect "issue-report: what helps stays" "$(sed -n '/^```json/,/^```$/p' <<<"$o" | sed '1d;$d' | jq -c .)" '{"jq":true,"jqVersion":"1.7","providers":{"coolify":{"keySource":"env","keyOk":false,"error":"yes"}}}'
+
 # host-compare: a price variable that is no number is left out, not a jq error.
 expect "host-compare: a bad price is left out" "$(DEPLOYS_VERCEL_USD_PER_MIN=abc strict 'host_compare_prices' 2>&1)" "{}"
 

@@ -57,16 +57,15 @@ lg_print() {
     (if .missing > 0 then "Add the missing pages (the law of your country decides which ones you need). Nothing was changed here." else empty end) end' <<<"$1"
 }
 
-lg_find() {  # lg_find <base url> <paths>: the first path that answers 2xx, else nothing
-  local p c
-  for p in $2; do
-    c="$(curl -sSL --max-time 20 -A 'deploys-legal-check' -o /dev/null -w '%{http_code}' "$1/$p" 2>/dev/null)" || c=000
-    case "$c" in 2*) echo "/$p"; return 0 ;; esac
-  done
+lg_find() {  # lg_find <base url> <home html> <link words> <paths>: the page linked on the home page or the first path that is a page of its own, else nothing
+  local p paths=() u
+  for p in $4; do paths+=("/$p"); done
+  u="$(launch_page "$1" "$2" "$3" "${paths[@]}")" || return 0
+  echo "${u#"$1"}"
 }
 
 x_legal_check_main() {
-  local zero=0 names=() all list rows="[]" pl nm u t code reached tr im pr out usage="Usage: deploys legal-check [<project>...] [--exit-zero] [--json]"
+  local zero=0 names=() all list rows="[]" pl nm u t code reached home tr im pr out usage="Usage: deploys legal-check [<project>...] [--exit-zero] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --exit-zero) zero=1 ;;
@@ -93,7 +92,8 @@ x_legal_check_main() {
     tr="[]"; im=""; pr=""
     if [ "$reached" = true ]; then
       tr="$(lg_trackers < "$t" | jq -Rnc '[inputs]')"
-      im="$(lg_find "$u" "$LG_IMPRINT")"; pr="$(lg_find "$u" "$LG_PRIVACY")"
+      home="$(tr -d '\000' < "$t")"
+      im="$(lg_find "$u" "$home" 'impressum|imprint|legal-notice' "$LG_IMPRINT")"; pr="$(lg_find "$u" "$home" 'datenschutz|privacy' "$LG_PRIVACY")"
     fi
     rows="$(jq -c --arg p "$pl" --arg n "$nm" --arg u "$u" --argjson r "$reached" --argjson tr "$tr" --arg im "$im" --arg pr "$pr" \
       '. + [{platform: $p, name: $n, url: $u, reached: $r, imprint: $im, privacy: $pr, trackers: $tr}]' <<<"$rows")"
