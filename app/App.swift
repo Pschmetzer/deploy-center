@@ -272,7 +272,7 @@ struct SettingsView: View {
                 .help(L("Also in the View menu: ⇧⌘D", "Auch im Menü Darstellung: ⇧⌘D"))
                 .onChange(of: demoMode) { _, _ in Spotlight.update(store.allItems.filter { !store.isHidden($0) }) }
             Toggle(L("Find projects in Spotlight", "Projekte in Spotlight finden"), isOn: $spotlight)
-                .help(L("Only names and platforms, kept on this Mac; never in demo mode.", "Nur Namen und Plattformen, auf diesem Mac; nie im Demo-Modus."))
+                .help(L("Names, platforms, state, repo, domain and branch, kept on this Mac; never in demo mode.", "Namen, Plattformen, Stand, Repo, Domain und Branch, auf diesem Mac; nie im Demo-Modus."))
                 .onChange(of: spotlight) { _, _ in Spotlight.update(store.allItems.filter { !store.isHidden($0) }) }
             Toggle(L("Tip of the day in the menu bar", "Tipp des Tages in der Menüleiste"), isOn: $tipOn)
             Toggle(L("Compact list and header (less space between rows, tabs in the toolbar)", "Kompakte Liste und Kopfzeile (weniger Abstand, Tabs in der Symbolleiste)"), isOn: $compactRows)
