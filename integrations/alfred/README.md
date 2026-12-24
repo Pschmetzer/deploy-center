@@ -21,7 +21,7 @@ Building comes first, then failed, then waiting (the longest wait first, with it
 
 A second Script Filter, `deploys-plan.sh` (keyword `dcp`), reads `deploys plan --json`: the first
 item is the sum ("3 builds, about $1.20"), then one item per project with its price. The numbers
-are an estimate (minutes times the rate you set with `deploys price set <vercel|render> <usd>`); a project without a price
+are an estimate (minutes times the rate you set with `deploys price set <provider> <usd>`); a project without a price
 is counted apart. ↵ shows the project in Deploy Center. It starts nothing. Set it up like the first
 filter, with its own keyword.
 

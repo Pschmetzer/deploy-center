@@ -11,6 +11,8 @@
 # ~/.claude/projects/<project>/*.jsonl changed in the last --days days; counted per file and kept in perf/mcp-usage.tsv,
 # so a file is read again only after it changed. The tools of the Claude app itself (ccd_*, Claude_Browser ...) run in
 # the app, not as a process of their own, and are never suggested.
+# The configured servers are listed with their program or host (never arguments, headers or env values) and, for npx/uvx,
+# whether the package has a fixed version. Hints only.
 # Tests: DEPLOYS_PERF_FIXTURE/mcpps (ps -axo pid=,ppid=,rss=,args=), DEPLOYS_CLAUDE_PROJECTS (made-up transcripts),
 # DEPLOYS_PERF_NOW.
 
@@ -90,19 +92,36 @@ perf_mcp_usage() {
   awk -F'\t' '$4 != "-" { c[$4 "\t" $6] += $5 } END { for (k in c) print k "\t" c[k] }' "$cache"
 }
 
-# perf_mcp_config: JSON [{name, where}] of the servers in ~/.claude.json: where is "everywhere" or a project's folder
-# name. Only the names are read, never a command, an argument or an env value.
+# A server's start line, as jq: {launcher, pinned}. launcher is the program (its file name only) or, for a server reached by
+# address, the host alone; arguments, headers, env values and the rest of the address are never copied to the output.
+# pinned (npx, uvx, bunx, pnpm dlx, yarn dlx, npm exec only): true when the package carries a fixed version
+# (name@1.2.3, name==1.2.3), false when it has none or a tag such as @latest, null for any other server.
+PERF_MCP_LAUNCH_JQ='
+  def launch:
+    if (.url // "") != "" then {launcher:((.url | capture("^[A-Za-z][A-Za-z0-9+.-]*://(?:[^/@]*@)?(?<h>[^/:?#]+)") | .h) // "?"), pinned:null}
+    else ((.command // "") | split("/") | last) as $c
+      | ((.args // []) | map(select(type == "string"))) as $a
+      | (if $c == "npx" or $c == "uvx" or $c == "bunx" or $c == "pnpx" then $a
+         elif ($c == "pnpm" or $c == "yarn" or $c == "npm" or $c == "bun") and (($a[0] // "") | IN("dlx", "exec", "x")) then $a[1:]
+         else null end) as $r
+      | {launcher:(if $c == "" then "?" else $c end),
+         pinned:(if $r == null then null
+                 else (($r | map(select(startswith("-") | not)) | .[0]) // "") as $pk
+                   | ($pk | test("^(@[^/@]+/)?[^@/=]+(@|==)v?[0-9]")) end)} end;'
+
+# perf_mcp_config: JSON [{name, where, launcher, pinned}] of the servers in ~/.claude.json and in the .mcp.json of its
+# projects: where is "everywhere" or a project's folder name. Never an argument, a header or an env value is output.
 perf_mcp_config() {
   local f="$HOME/.claude.json"
   [ -f "$f" ] || { echo '[]'; return 0; }
   local base dir more=""
-  # The servers a project brings in its own .mcp.json (names only).
+  # The servers a project brings in its own .mcp.json.
   while IFS= read -r dir; do
     [ -f "$dir/.mcp.json" ] || continue
-    more="$more$(jq -c --arg p "${dir##*/}" '(.mcpServers // {}) | keys[] | {name:., where:$p}' "$dir/.mcp.json" 2>/dev/null)"$'\n'
+    more="$more$(jq -c --arg p "${dir##*/}" "$PERF_MCP_LAUNCH_JQ"'(.mcpServers // {}) | to_entries[] | {name:.key, where:$p} + (.value | launch)' "$dir/.mcp.json" 2>/dev/null)"$'\n'
   done < <(jq -r '.projects // {} | keys[]' "$f" 2>/dev/null)
-  base="$(jq -c '[(.mcpServers // {} | keys[] | {name:., where:"everywhere"}),
-          (.projects // {} | to_entries[] | (.key | split("/") | last) as $p | (.value.mcpServers // {}) | keys[] | {name:., where:$p})]' "$f" 2>/dev/null)" || base='[]'
+  base="$(jq -c "$PERF_MCP_LAUNCH_JQ"'[((.mcpServers // {}) | to_entries[] | {name:.key, where:"everywhere"} + (.value | launch)),
+          (.projects // {} | to_entries[] | (.key | split("/") | last) as $p | (.value.mcpServers // {}) | to_entries[] | {name:.key, where:$p} + (.value | launch))]' "$f" 2>/dev/null)" || base='[]'
   printf '%s' "$more" | jq -sc --argjson b "${base:-[]}" '$b + . | unique' 2>/dev/null || echo '[]'
 }
 
@@ -126,6 +145,7 @@ perf_mcp_report() {
                 offIn:(($c | map(.where) | unique) - [$in[].project])})) as $running
     | ($running | map(.tools[]) ) as $taken
     | {days:$d,
+       configured:($cfg | map(select(.launcher != null)) | group_by(.name) | map({name:.[0].name, launcher:.[0].launcher, pinned:(if any(.[]; .pinned == false) then false else .[0].pinned end), where:(map(.where) | unique)})),
        servers:($running | map(. + {suggest:(
            if .calls == 0 then "off\(if (.configuredIn | length) > 0 then " in " + (.configuredIn | join(", ")) else "" end): not one tool call in \($d) days, \(.mb) MB in \(.sessions) sessions"
            elif (.offIn | length) > 0 and (.offIn | index("everywhere")) == null then "off in \(.offIn | join(", ")) (no calls there in \($d) days); keep in \([.usedIn[].project] | join(", "))"
@@ -152,5 +172,7 @@ perf_mcp_main() {
     (if (.servers | length) == 0 then "  none" else empty end),
     (.servers[] | "  \(.mb | tostring | . + " MB      " | .[:9]) \(.name)  \(.processes) processes in \(.sessions) sessions  \(.calls) calls in \(.projects) projects"
        + (if .suggest then "\n      suggestion: \(.suggest)" else "" end)),
+    (if (.configured | length) > 0 then "", "CONFIGURED SERVERS (program or host only; no arguments, headers or env values are read out)" else empty end),
+    (.configured[] | "  \(.name)  \(.launcher)  in \(.where | join(", "))" + (if .pinned == false then "\n      note: no fixed version, every start loads the newest one; pin it (name@1.2.3)" else "" end)),
     "", "Nothing was changed. Turning a server off is yours: claude mcp remove, the plugin or connector settings, or a project'"'"'s .mcp.json."' <<<"$r"
 }
