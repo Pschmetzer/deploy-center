@@ -230,6 +230,12 @@ enum LogSections {
         return nil
     }
 
+    /// <shown> without the lines of the dependency install after its first one; <keep> stays.
+    static func folded(_ shown: [Int], _ lines: [String], keep: Int?) -> [Int] {
+        guard let s = sections(lines).first(where: { $0.kind == .install }) else { return shown }
+        return shown.filter { $0 <= s.start || $0 >= s.end || $0 == keep }
+    }
+
     static func sections(_ lines: [String]) -> [Section] {
         var starts: [(kind: Kind, at: Int)] = []
         for (i, l) in lines.enumerated() {
