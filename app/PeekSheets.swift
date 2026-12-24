@@ -146,7 +146,7 @@ enum DeployGroupSave {
         }
         let a = NSAlert()
         a.messageText = L("Save as deploy group", "Als Deploy-Gruppe speichern")
-        a.informativeText = L("Order: ", "Reihenfolge: ") + items.map { Demo.mask($0.name) }.joined(separator: ", ")
+        a.informativeText = L("Order: ", "Reihenfolge: ") + list.map { Demo.mask(String($0.split(separator: ":", maxSplits: 1).last ?? "")) }.joined(separator: " → ")
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
         field.stringValue = Demo.on ? "" : clean(String(repo.split(separator: "/").last ?? ""))
         a.accessoryView = field
@@ -155,6 +155,15 @@ enum DeployGroupSave {
         let name = clean(field.stringValue.trimmingCharacters(in: .whitespaces))
         guard !name.isEmpty else { return }
         Task {
+            // `group add` replaces a group of the same name without asking: ask here, with the old order.
+            let old = (try? await Tool.json(["group", "list", "--json"], as: [String: [String]].self, timeout: 30))?[name]
+            if let old {
+                let r = NSAlert()
+                r.messageText = L("Replace group \(name)?", "Gruppe \(name) ersetzen?")
+                r.informativeText = L("Old order: ", "Bisherige Reihenfolge: ") + old.map { Demo.mask(String($0.split(separator: ":", maxSplits: 1).last ?? "")) }.joined(separator: " → ")
+                r.addButton(withTitle: L("Replace", "Ersetzen")); r.addButton(withTitle: L("Cancel", "Abbrechen"))
+                guard r.runModal() == .alertFirstButtonReturn else { return }
+            }
             do {
                 _ = try await Tool.run(["group", "add", name] + list, timeout: 60)
                 store.show(Store.Toast(text: L("Group \(name) saved", "Gruppe \(name) gespeichert"), ok: true))

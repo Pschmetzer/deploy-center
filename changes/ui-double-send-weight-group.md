@@ -1,0 +1,3 @@
+- Sending review comments to a session can no longer be triggered twice: the button locks and shows "Sending to the session …" while `control send` runs.
+- Measuring page weight says "Measuring pages …" first, starts no second run in parallel, and only shows a green check when at least one page was measured.
+- "Save as deploy group" shows the order that is saved (deployable projects only, backends first) and asks "Replace group X?" with the old order when the name exists.
