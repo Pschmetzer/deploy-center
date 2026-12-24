@@ -1033,6 +1033,12 @@ expect "autofix --only: hands over exactly the named one" "$(afonly render api):
 : > "$CALLS"
 expect "autofix --only: the same failure again is 3 (already fixing)" "$(afonly render api):$(fired)" "3:0"
 expect "autofix --only: a project that did not fail is 2" "$(afonly vercel ok)" "2"
+for left in '{status:"unsupported", paused:true, needsHuman:true}' '{status:"failed", error:"HTTP 401"}'; do
+  af_reset; jq -n --argjson t "$((now - 600))" "{fires:[{deployId:\"r1\",project:\"api\",platform:\"render\",repo:\"me/api\",sha:\"bbbb222\",at:\$t} + $left]}" > "$AUTOFIX_STATE"
+  expect "autofix --only: hands over what was left: $left" "$(afonly render api):$(fired):$(jq -c '[.fires[].status]' "$AUTOFIX_STATE")" '0:1:["fired"]'
+done
+af_reset; jq -n --argjson t "$((now - 600))" '{fires:[{deployId:"r1",project:"api",platform:"render",at:$t,status:"unsupported",reason:"autofix works with GitHub repos only"}]}' > "$AUTOFIX_STATE"
+expect "autofix --only: a repo autofix cannot work on stays refused" "$(afonly render api):$(fired)" "3:0"
 expect "autofix --only: an unknown project is 2" "$(afonly vercel nope)" "2"
 af_reset; OPENPRS='[{"number":7,"ref":"claude/autofix-web-aaaa111"}]'
 expect "autofix --only: an open autofix PR is 3" "$(afonly vercel web):$(fired)" "3:0"

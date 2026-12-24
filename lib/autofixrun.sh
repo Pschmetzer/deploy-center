@@ -52,7 +52,9 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
       *) # --again (with --only): 90 minutes on, the same build once more. Persist: by itself, until green (af_due).
          local pst; pst="$(echo "$st" | jq -r --arg d "$fdid" '[.fires[] | select(.deployId == $d)][0].prState // ""')"
          local peng; peng="$(echo "$st" | jq -r --arg d "$fdid" '[.fires[] | select(.deployId == $d)][0].engine // "cloud"')"
-         if [ -n "$again" ] && [ "$prev" = fired ] && [ $(( now - pat )) -ge 5400 ]; then echo "autofix: handing $p over again (--again)."
+         # --only takes what is left to you (paused, needs a person) and what never started, as their messages say.
+         if [ -n "$oname" ] && { [ "$prev" = failed ] || echo "$st" | jq -e --arg d "$fdid" 'any(.fires[]; .deployId == $d and (.needsHuman == true or .paused == true))' >/dev/null; }; then echo "autofix: handing $p over again (--only)."
+         elif [ -n "$again" ] && [ "$prev" = fired ] && [ $(( now - pat )) -ge 5400 ]; then echo "autofix: handing $p over again (--again)."
          elif [ "$prev" = fired ] && [ -z "$pst" ] && [ "$eng" = local ] && [ "$peng" = cloud ] && echo "$st" | af_takeover "$fdid" "$now"; then
            echo "autofix: $p was with the cloud routine, which opened no PR; Claude on this Mac takes it over."
          elif [ -n "$oname" ] && [ "$prev" = fired ] && [ -z "$pst" ] && [ "$peng" = local ] && [ "$(echo "$af_run" | jq --arg d "$fdid" 'index($d)')" = null ]; then
