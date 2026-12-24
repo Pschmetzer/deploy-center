@@ -124,6 +124,13 @@ contains "--why: the file and the map line" "$out" "<- lib/clean.sh (tests/suite
 out="$(CHANGED_FILES='tests/lib/fake-curl.sh' bash tests/all.sh --changed --why --list 2>&1 | head -1)"
 contains "--why: a shared file" "$out" "shared by every suite"
 
+# A suite started with a stdin nobody closes: after isolate.sh, reading it ends at once, so a stand-in that does
+# `$(cat)` cannot hang it.
+mkfifo "$tmp/open"; exec 9<>"$tmp/open"
+out="$(perl -e 'alarm 20; exec @ARGV' bash -c '. "$1/tests/isolate.sh"; echo "read [$(cat)]"' _ "$repo" <&9 2>/dev/null)"
+exec 9>&-
+expect "isolate.sh: an open stdin does not hang a stand-in that reads it" "$out" "read []"
+
 # wait_for and free_port (tests/isolate.sh)
 t0=$SECONDS; wait_for 3 false; rc=$?
 expect "wait_for gives up after the time" "$rc" 1
