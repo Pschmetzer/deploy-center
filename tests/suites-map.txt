@@ -536,6 +536,8 @@ tests/x-backup-check-tests.sh lib/x-backup-check.sh
 tests/x-render-health-tests.sh lib/x-render-expiry.sh
 tests/x-render-health-tests.sh providers/render.sh
 tests/x-render-health-tests.sh lib/x-render-failures.sh
+tests/x-render-health-tests.sh lib/morning.sh
+tests/x-render-health-tests.sh lib/x-render-maintenance.sh
 tests/x-price-radar-tests.sh lib/x-price-radar.sh
 tests/x-price-radar-tests.sh lib/savings.sh
 tests/x-leak-check-tests.sh lib/x-leak-check.sh

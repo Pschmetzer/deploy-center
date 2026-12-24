@@ -115,5 +115,43 @@ echo '[]' > "$FX/services"
 has "failures: no service, nothing found" "$(run x_render_failures_main)" "(0 service(s) read)"
 has "failures: a name that is not there" "$(run x_render_failures_main nope)" "no Render service named nope"
 
+# --- render-maintenance ---
+: > "$CALLS"
+echo '[]' > "$FX/maintenance"
+r="$(run x_render_maintenance_main)"
+expect "maintenance: none" "$r" $'No maintenance planned or running at Render.\nrc=0'
+: > "$FX/maintenance"
+r="$(run x_render_maintenance_main)"
+has "maintenance: an empty body is unreadable" "$r" "rc=2"
+hasnt "maintenance: unreadable is never nothing planned" "$r" "No maintenance"
+echo '{"message":"x"}' > "$FX/maintenance"
+has "maintenance: not a list is unreadable" "$(run x_render_maintenance_main)" "rc=2"
+cat > "$FX/maintenance" <<'EOS'
+[{"id":"mrn-1","resourceId":"srv-1","type":"os_upgrade","state":"scheduled","scheduledAt":"2026-11-09T01:00:00Z","pendingMaintenanceBy":"2026-11-12T01:00:00Z"},
+ {"id":"mrn-2","resourceId":"dpg-9"},
+ {"id":"mrn-3","resourceId":"srv-done","state":"succeeded"}]
+EOS
+echo '[{"cursor":"a","service":{"id":"srv-1","name":"demo-api"}}]' > "$FX/services"
+echo '[]' > "$FX/postgres"
+r="$(run x_render_maintenance_main)"
+has "maintenance: named, with its time" "$r" "demo-api: os_upgrade, scheduled, planned for 2026-11-09 01:00 UTC, due by 2026-11-12 01:00 UTC"
+has "maintenance: missing fields are said" "$r" "dpg-9: maintenance, state not given, time not given"
+hasnt "maintenance: finished runs are left out" "$r" "srv-done"
+has "maintenance: exit 1" "$r" "rc=1"
+
+# --- morning: two lists, no events ---
+: > "$CALLS"
+echo '[{"cursor":"a","postgres":{"id":"dpg-soon","name":"demo-db","plan":"free","expiresAt":"2026-11-07T10:00:00Z"}}]' > "$FX/postgres"
+morning() { ( DEPLOYS_LIB=1 . ./deploys; provider_on() { return 0; }; SELF="$PWD/deploys"; morning_render "$1" <<<'{}' ); }
+r="$(morning 0)"
+has "morning: the expiring database" "$r" "Render database demo-db: free, expires 2026-11-07"
+has "morning: the planned maintenance" "$r" "Render maintenance: 2 planned or running"
+expect "morning: no request per service" "$(grep -c '/services' "$CALLS")" 0
+: > "$FX/postgres"; echo 'x' > "$FX/maintenance"
+r="$(morning 0)"
+has "morning: unreadable databases are said" "$r" "Render databases: could not be read"
+has "morning: unreadable maintenance is said" "$r" "Render maintenance: could not be read"
+expect "morning: offline asks nothing" "$(morning 1)" '{"render":[]}'
+
 expect "no call left the stand-in's host" "$(grep -vc '^https://api.render.com/v1/' "$CALLS")" 0
 [ "$fails" = 0 ] && echo "all render health tests passed" || { echo "$fails failed"; exit 1; }

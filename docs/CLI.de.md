@@ -108,6 +108,7 @@ deploys render-job <service> "<command>" [--yes]   # einen einmaligen Job auf ei
 deploys crons [<project>...] [--json]   # Vercel-Cron-Jobs (Pfad, Zeitplan, abgeschaltet oder nicht; abgeschaltet werden sie bei Vercel) und Render-Cron-Jobs mit ihrem letzten Lauf der letzten 30 Tage (Exit 1, wenn er fehlschlug); nur lesend
 deploys render-expiry [--days <n>] [--json]   # deine kostenlosen Render-Postgres-Datenbanken mit der Restzeit bis zum Ablauf (14 Tage danach gelöscht); ohne Datum „unbekannt“; Exit 1 ab 7 Tagen vorher
 deploys render-failures [<service>...] [--days <n>] [--json]   # was bei Render in den letzten 7 Tagen abgestürzt ist (Zeit und Grund), gesperrte Dienste und verbrauchte Build-Minuten; eine Ursache, die Render nicht nennt, ist „nicht bekannt“
+deploys render-maintenance [--json]   # Wartungen, die Render für deine Dienste und Datenbanken plant oder gerade durchführt
 deploys comments <project> [--branch <name>]   # die offenen Vercel-Vorschaukommentare eines Projekts (vercel comments), zum Lesen vor dem Ausliefern; nur lesend
 deploys retention [<project>...] [--json]   # wie lange Vercel die Deployments jedes Projekts aufhebt, je Art (Retention-Einstellungen); nur lesend, geändert wird bei Vercel
 deploys purge <project> [--type cdn|data] [--yes]   # CDN- und Data-Cache eines Vercel-Projekts ohne Deploy leeren (vercel cache purge); fragt vorher
