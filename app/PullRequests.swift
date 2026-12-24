@@ -707,7 +707,7 @@ struct PRsCloudSetup: View {
                 SecureField(L("API token", "API-Token"), text: $token, prompt: Text("sk-ant-…"))
                 // Kept when saving failed, so it can be tried again without pasting anew.
                 Button(L("Save", "Speichern")) { Task { if await call(["prs", "cloud", "set-token"], stdin: token.trimmingCharacters(in: .whitespacesAndNewlines)) { token = "" } } }
-                    .disabled(!token.hasPrefix("sk-ant-"))
+                    .disabled(!token.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("sk-ant-"))
                 if status?.token == true { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel(L("Saved", "Gespeichert")) }
             }
             if let n = status?.handedOver, n > 0 {
