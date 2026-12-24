@@ -594,7 +594,7 @@ deploys ledger --card saved.svg         # die Summen als Karte zum Teilen (SVG, 
 deploys price set vercel 0.008          # dein Preis für eine Build-Minute, wo keine Abrechnung ihn nennt (prices.json)
 deploys budget set 50 [--strict]        # deploy-changed --yes stoppt, bevor es 50 $ im Monat überschreitet
 deploys team-budget set team_abc123 20 --name "Shop team"   # eine Monatsgrenze je Vercel-Team neben dem gemeinsamen Budget; `deploys team-budget` zeigt Ausgaben und Prognose je Team, warnt nahe (--warn 80) und darüber, Exit 1 darüber (nur eine Warnung: hält nichts an)
-deploys project-budget set shop 10       # eine monatliche Warnlinie je Projekt, aus der Prognose von `deploys forecast`; `deploys project-budget [--warn 80] [--json]` zeigt jede, Exit 1 darüber (nur eine Warnung: hält nichts an)
+deploys project-budget set shop 10       # eine monatliche Warnlinie je Projekt, aus der Prognose von `deploys forecast`; `deploys project-budget [--warn 80] [--json]` zeigt jede, Exit 1 darüber (nur eine Warnung: hält nichts an); `set group:acme 15` ist eine Linie für alle Mitglieder dieser `deploys group` (ein Kunde)
 deploys share [--project shop] [--demo]  # was rot ist und was wartet als ein maskierter Markdown-Block für Chat oder Ticket; --demo ersetzt die Projektnamen, --offline liest nur das Journal
 deploys quiet-hours [--days 60]          # die Stunden der Woche ohne Deploy, als `deploys freeze add`-Zeilen zum Kopieren (nur gezeigt, nichts wird geschrieben)
 deploys deploy-diff shop 2 1             # zwei Deploys eines Projekts aus dem Journal (1 = der neueste, oder ein Commit-Anfang): Abstand, Commits und Dateien, Migrationen und Lockfiles genannt; --markdown für ein Ticket oder einen Pull Request

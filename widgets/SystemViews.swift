@@ -2,6 +2,9 @@
 
 import SwiftUI
 import WidgetKit
+#if os(iOS)
+import AppIntents
+#endif
 
 struct SmallView: View {
     let snap: DeploySnapshot
@@ -69,10 +72,18 @@ struct ListView: View {
                          : snap.failed > 0 ? w.n(snap.failed, ("failed deploy", "fehlgeschlagener Deploy"), ("failed deploys", "fehlgeschlagene Deploys"))
                          : snap.failureLine(stale: snap.isStale(at: date)))
                         .font(.callout).foregroundStyle(.secondary)
-                    // Old data (iPhone only, see isStale): the app reads the list again.
-                    if snap.isStale(at: date), let url = URL(string: "deploycenter://reload") {
-                        Link(destination: url) { Label(w("Check now", "Jetzt prüfen"), systemImage: "arrow.clockwise").font(.caption.weight(.semibold)) }
+                    // Old data (iPhone only, see isStale): the app reads the list again, in the background where its keys
+                    // may be read there, else in front.
+                    #if os(iOS)
+                    if snap.isStale(at: date) {
+                        let check = Label(w("Check now", "Jetzt prüfen"), systemImage: "arrow.clockwise").font(.caption.weight(.semibold))
+                        if snap.readsInBackground == true {
+                            Button(intent: ReloadListIntent()) { check }
+                        } else if let url = URL(string: "deploycenter://reload") {
+                            Link(destination: url) { check }
+                        }
                     }
+                    #endif
                     Spacer()
                 } else {
                     ForEach(snap.projects.prefix(rows)) { p in

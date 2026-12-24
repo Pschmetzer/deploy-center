@@ -1445,46 +1445,46 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Live-Check auch für Vorschauen. Nach `ready` einer Vorschau wird nichts geprüft; dieselbe `checkSite`-Prüfung (ohne Rollback) auf die Vorschau-URL. (app/Store.swift)
 - iPhone nach Schlüsselwechsel sofort aktualisieren.
 - Erlaubnis-Ende als Mitteilung. `AutoDeployAllowance.expiresAt` ist bekannt; 10 Minuten vorher „Auto-Deploy für X endet um 14:30 – verlängern?“. (app/Store.swift)
-- Interaktiver Neu-laden-Knopf im Widget. `Button(intent:)` (iOS 17+) holt frische Daten, ohne die App zu öffnen. (widgets/DeployWidget.swift) [Rest offen: ohne die App zu öffnen]
+- [x] Interaktiver Neu-laden-Knopf im Widget. `Button(intent:)` (iOS 17+) holt frische Daten, ohne die App zu öffnen. (widgets/DeployWidget.swift) [Rest offen: ohne die App zu öffnen]
 - MCP-Server mit esbuild in eine Datei bündeln. Statt `node_modules` (Hunderte Dateien) ins App-Bundle zu kopieren: weniger Signier- und Notarisierungsaufwand, kleinerer …
-- Budget pro Projekt oder Kunde. Eigene Monatsgrenzen je Projekt oder Etikett („Kunde A: 15 $“) mit Warnung bei 80 %, damit ein teurer Kunde nicht im Gesamtbudget … [Rest offen]
-- Anbieter-Kostenvergleich. Rechnet die gemessenen Build-Minuten und Builds pro Monat auf die Preise anderer unterstützter Anbieter um („auf Cloudflare Pages ≈ 0 $, auf … [Rest offen]
+- [x] Budget pro Projekt oder Kunde. Eigene Monatsgrenzen je Projekt oder Etikett („Kunde A: 15 $“) mit Warnung bei 80 %, damit ein teurer Kunde nicht im Gesamtbudget … [Rest offen]
+- [x] Anbieter-Kostenvergleich. Rechnet die gemessenen Build-Minuten und Builds pro Monat auf die Preise anderer unterstützter Anbieter um („auf Cloudflare Pages ≈ 0 $, auf … [Rest offen] (schon da mit eigenen Preisen: deploys move-cost und Kostenfenster; feste Preislisten veralten)
 - Touch ID für Production-Deploys. Auf dem Mac verlangt ein Production-Deploy (auch über MCP oder URL-Schema ausgelöst) optional Touch ID, damit kein Agent oder Fehlklick … [Rest offen: kein Agent oder Fehlklick allein live schaltet]
-- Fehler-Gedächtnis. Die App merkt sich lokal Fehlermuster und was danach geholfen hat (Fix-Commit, Autofix-PR) und sagt beim nächsten Mal „Dieser Fehler kam am 3. März … [Rest offen]
+- [x] Fehler-Gedächtnis. Die App merkt sich lokal Fehlermuster und was danach geholfen hat (Fix-Commit, Autofix-PR) und sagt beim nächsten Mal „Dieser Fehler kam am 3. März … [Rest offen]
 - Eskalationskette. Wird ein Ausfall nach dem Deploy nicht binnen 30 Minuten quittiert, geht die Meldung zusätzlich ans iPhone und dann an eine zweite Person. [Rest offen]
-- Ersparnis-Widget für den Sperrbildschirm. Ein kleines Widget mit „≈ 41 $ gespart seit …“, auch auf dem iPhone und nicht nur am Mac. [Rest offen]
-- Erfolge. Kleine Abzeichen wie „erster gesparter Dollar“, „100 Builds gespart“, „ein Monat ohne Fehlschlag“, abschaltbar und nur lokal. [Rest offen: ohne Fehlschlag“, abschaltbar und nur lokal]
+- [x] Ersparnis-Widget für den Sperrbildschirm. Ein kleines Widget mit „≈ 41 $ gespart seit …“, auch auf dem iPhone und nicht nur am Mac. [Rest offen]
+- [x] Erfolge. Kleine Abzeichen wie „erster gesparter Dollar“, „100 Builds gespart“, „ein Monat ohne Fehlschlag“, abschaltbar und nur lokal. [Rest offen: ohne Fehlschlag“, abschaltbar und nur lokal]
 - Übungsprojekt. Ein Knopf legt ein kleines Beispiel-Repo mit Vercel-Projekt an, an dem man Deploy, Rollback und Autofix gefahrlos ausprobiert. [Rest offen]
-- Erste-Woche-Begleiter. In den ersten sieben Tagen täglich ein kurzer Tipp passend zum Stand (heute: Prüfpfad setzen, morgen: Budget). [Rest offen]
-- Projektliste als Markdown. Eine Tabelle aller Projekte mit Plattform, Repo, Prüfpfad und Verantwortlichen zum Einfügen ins Wiki oder README. [Rest offen]
+- [x] Erste-Woche-Begleiter. In den ersten sieben Tagen täglich ein kurzer Tipp passend zum Stand (heute: Prüfpfad setzen, morgen: Budget). [Rest offen]
+- [x] Projektliste als Markdown. Eine Tabelle aller Projekte mit Plattform, Repo, Prüfpfad und Verantwortlichen zum Einfügen ins Wiki oder README. [Rest offen]
 - Hörbarer Status. Ein kurzer Klang beim Öffnen der Menüleiste sagt den Gesamtstand an (alles live, wartet, rot), für blinde Nutzer und als Spielerei. [Rest offen]
 - `Store.swift` und `MainWindow.swift` weiter aufteilen (Zustände „wartend“, „läuft“, „fertig“ als eigene Typen).
 - Stabile Fehlercodes im Skript, damit `CLIText.swift` nicht per Regex übersetzen muss.
-- Den Hinweis „Claude gefunden“ mit „Nie wieder fragen“.
-- Commits und PRs in einer Zahl, wenn beide gleich sind.
-- Tooltip am roten Punkt („Domain nicht erreichbar“ / „letzter Build fehlgeschlagen“).
-- Sortierung „Zuletzt deployt“ und „Teuerste Builds zuerst“.
-- Abschnitte: „Mit Änderungen" oben, „Pausiert/unbekannt" eingeklappt unten.
-- Tab, Filter und Fenstergröße merken.
-- Leerer Zustand, wenn ein Konto keine Projekte hat.
-- Kompakte Ansicht mit einer Zeile pro Projekt.
-- Projekt-Detailseite: Domains, Repo, Branch, letzte 10 Deploys, Umgebung.
-- Einführung beim ersten Start mit einer Spar-Rechnung („Du pushst X-mal am Tag …").
-- Logos als Fallback über den GitHub-Avatar der Organisation.
-- Hell/Dunkel sauber testen. Die Farben der Abzeichen sind nur auf dunkel geprüft.
+- [x] Den Hinweis „Claude gefunden“ mit „Nie wieder fragen“. (schon da: das X am Hinweis blendet ihn dauerhaft aus)
+- [x] Commits und PRs in einer Zahl, wenn beide gleich sind.
+- [x] Tooltip am roten Punkt („Domain nicht erreichbar“ / „letzter Build fehlgeschlagen“). (der einzige rote Punkt in der Zeile ist der letzte Build; er sagt es jetzt)
+- [x] Sortierung „Zuletzt deployt“ und „Teuerste Builds zuerst“. (schon da: Sortierung "recent" und "cost")
+- [x] Abschnitte: „Mit Änderungen" oben, „Pausiert/unbekannt" eingeklappt unten.
+- [x] Tab, Filter und Fenstergröße merken. (schon da: Tab, Filter und Fensterrahmen bleiben erhalten)
+- [x] Leerer Zustand, wenn ein Konto keine Projekte hat. (schon da: EmptyAccountView)
+- [x] Kompakte Ansicht mit einer Zeile pro Projekt.
+- [x] Projekt-Detailseite: Domains, Repo, Branch, letzte 10 Deploys, Umgebung. (schon da: ProjectDetail)
+- [x] Einführung beim ersten Start mit einer Spar-Rechnung („Du pushst X-mal am Tag …"). (schon da: der Simulator-Schritt im Erststart zeigt die Pushes am Tag)
+- [x] Logos als Fallback über den GitHub-Avatar der Organisation.
+- [x] Hell/Dunkel sauber testen. Die Farben der Abzeichen sind nur auf dunkel geprüft.
 - Weitere Sprachen (Spanisch, Französisch), wenn die Texte in einer Tabelle liegen.
 - Plattform-übergreifende Projekt-ID in der Mac-App, erst nötig wenn ein dritter Anbieter dazukommt (app/)
-- Offline vs. abgemeldet unterscheiden: deploys doctor sagt es (providers/vercel.sh)
+- [x] Offline vs. abgemeldet unterscheiden: deploys doctor sagt es (providers/vercel.sh) (doctor trennt es schon über vercelError; neu: deploys where)
 - Freigabe-Handshake für Claude-Deploys braucht neues Protokoll im MCP-Server (integrations/mcp)
-- Logo-Abruf mit DNS-Prüfung über eigene URLSession-Konfiguration absichern (app/)
-- Leitstand-Startseite: vier Kacheln (Sehen, Steuern, Einsammeln, Ausliefern), je eine Zahl und nächste Aktion (app/)
+- [x] Logo-Abruf mit DNS-Prüfung über eigene URLSession-Konfiguration absichern (app/) (schon da: eigene ephemere Session, DNS-Prüfung je Anfrage und Redirect)
+- [x] Leitstand-Startseite: vier Kacheln (Sehen, Steuern, Einsammeln, Ausliefern), je eine Zahl und nächste Aktion (app/) (schon da: ControlRoom.swift)
 - Eingang „Wartet auf dich“: Rückfragen, PR-Konflikte, rote Builds, wartende Deploys in einer Liste, Antwort auch vom iPhone (app/, ios/)
 - Einrichtung in fünf Minuten: Assistent findet Claude Code, Repos und Hosts, erst nur lesend (app/)
 - Agent-Setup-Zentrale: CLAUDE.md, Hooks, Skills, MCP, Rechte aller Repos sehen und angleichen (x-mcp-policy, x-mcp-shared)
 - Aufgaben-Verteiler: bündeln, lokal/Cloud und Modell wählen, Überschneidungen prüfen, starten (x-overlap, x-tasks, x-dispatch)
 - Bilanz pro Sitzung: PR gemergt/live/zurückgerollt und Kosten je gelieferter Änderung (claude-quality, x-cost-per-pr)
 - Limit-Planer über alle Claude-Konten: Prognose und Modellwechsel-Vorschläge (x-opus-saver)
-- Info Center v2: App liest Cache-Datei direkt, frischt nach 5 min auf, „nur Dringendes“ = critical/high (app/InfoCenter.swift)
+- [x] Info Center v2: App liest Cache-Datei direkt, frischt nach 5 min auf, „nur Dringendes“ = critical/high (app/InfoCenter.swift) (schon da: overview --cached, Neuladen alle 5 min, Filter Nur Dringendes)
 
 ## CLI
 

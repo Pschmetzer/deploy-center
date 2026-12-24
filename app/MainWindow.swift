@@ -27,7 +27,12 @@ extension Color {
     /// "Live", "merged", a clean deploy: green, or blue in Settings → General → "Colour-blind
     /// friendly" (FEA-128), so it never hangs on telling red from green. Red stays red; the
     /// symbols (checkmark, octagon) differ as well.
-    static var good: Color { UserDefaults.standard.bool(forKey: colorBlindKey) ? Color(red: 0.0, green: 0.45, blue: 0.70) : .green }
+    static var good: Color { UserDefaults.standard.bool(forKey: colorBlindKey) ? Color(red: 0.0, green: 0.45, blue: 0.70) : Color(nsColor: goodGreen) }
+    /// Darker than the system green in light mode, which is hard to read there as text (≥ 4.5:1 on white).
+    static let goodGreen = NSColor(name: nil) { a in
+        a.bestMatch(from: [.darkAqua, .vibrantDark, .accessibilityHighContrastDarkAqua]) != nil
+            ? .systemGreen : NSColor(srgbRed: 0.10, green: 0.50, blue: 0.20, alpha: 1)
+    }
     static let colorBlindKey = "colorBlind"
 }
 
@@ -321,7 +326,10 @@ struct ContentView: View {
         let others = rest.filter { !($0.hasNewCommits && $0.deployable) }
         // Projects of one repo stay together, so they can sit under one repo header.
         let usual = store.fixPRLifted(pins + changed + others.sorted(by: byName), after: pins.count, on: sortOrder == "waiting")
-        guard sortOrder == "failed" else { return RepoGroup.cluster(usual) }
+        guard sortOrder == "failed" else {
+            return RepoGroup.cluster(sortOrder != "waiting" || !appliedSearch.isEmpty ? usual
+                                     : ParkedRows.arranged(usual, show: showParked, pinned: { store.isPinned($0) }))
+        }
         // Failed last deploys first, otherwise as usual; a repo goes where its first row is.
         let failed = usual.filter { Row.keyFigure($0) == .failed }
         return RepoGroup.cluster(failed + usual.filter { Row.keyFigure($0) != .failed })
@@ -329,6 +337,7 @@ struct ContentView: View {
 
     /// How the list is sorted, remembered. "waiting" is the usual order.
     @AppStorage("sortOrder") private var sortOrder = "waiting"
+    @AppStorage("showParked") private var showParked = false
 
     @ViewBuilder private var sortChoices: some View {
         Text(L("Waiting first", "Wartende zuerst")).tag("waiting")
@@ -1709,6 +1718,8 @@ struct ContentView: View {
                         ForEach(g.items) { item in row(item, costRows, complete, found, failedLists) }
                     }
                 }
+                let parked = sortOrder == "waiting" && appliedSearch.isEmpty ? listable.filter { !store.isPinned($0) && ParkedRows.parks($0) }.count : 0
+                if parked > 0 { ParkedToggle(count: parked, shown: $showParked) }
             }
             .listStyle(.inset)
             .modifier(StateRotors(rows: shownRows))
@@ -2410,6 +2421,11 @@ struct ContentView: View {
                 // The rows shown, as Markdown (IDEEN-20 9).
                 Button(L("Copy the list as Markdown", "Liste als Markdown kopieren")) {
                     copyAndSay(ListMarkdown.text(rows), copiedText(rows.count, ("row", "rows"), ("Zeile", "Zeilen")))
+                }
+                .disabled(rows.isEmpty)
+                Button(L("Copy a project table (repo, check path, owner)", "Projekttabelle kopieren (Repo, Prüfpfad, Verantwortliche)")) {
+                    copyAndSay(ListMarkdown.table(rows, checkPath: { store.healthPath($0) }, owners: ListMarkdown.owners()),
+                               copiedText(rows.count, ("row", "rows"), ("Zeile", "Zeilen")))
                 }
                 .disabled(rows.isEmpty)
                 Button(L("Copy the list as CSV", "Liste als CSV kopieren")) {

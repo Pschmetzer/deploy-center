@@ -22,6 +22,7 @@ f='{"spentUsd":20,"projects":[{"platform":"vercel","name":"shop","deploys":12,"e
 c='{"projects":{"shop":{"monthlyUsd":10},"api":{"monthlyUsd":5},"docs":{"monthlyUsd":4}}}'
 expect "project-budget: over, unknown for Render, 0 for no deploys" "$(lib pbudget_rows "$c" "$f" 80 | jq -c 'map([.project, .warning, .projectedUsd])')" '[["shop","over",15],["api",null,null],["docs",null,0]]'
 expect "project-budget: near at the warn percent" "$(lib pbudget_rows '{"projects":{"shop":{"monthlyUsd":16}}}' "$f" 80 | jq -r '.[0].warning')" "near"
+expect "project-budget: one line for a whole group" "$(lib pbudget_rows '{"projects":{"group:acme":{"monthlyUsd":15}}}' "$f" 80 '{"acme":["vercel:Shop","docs"]}' | jq -c '.[0] | [.project, .deploys, .projectedUsd, .warning]')" '["group:acme",12,15,"near"]'
 expect "project-budget set" "$(d project-budget set shop 12.50 | head -c 22)" "Project budget of shop"
 expect "project-budget set: refuses a bad amount" "$(d project-budget set shop -3 >/dev/null 2>&1; echo $?)" "2"
 expect "project-budget: stored" "$(jq -c . "$DEPLOYS_CONFIG/project-budgets.json")" '{"projects":{"shop":{"monthlyUsd":12.5}}}'

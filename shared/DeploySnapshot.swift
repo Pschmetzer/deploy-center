@@ -8,6 +8,9 @@ struct DeploySnapshot: Codable, Equatable {
         let before: Double   // average build cost a day before auto-deploy was turned off
         let after: Double    // and since, whole days only
         var month: Double { max(0, before - after) * 30 }
+        /// What the ledger says was saved in all, and since which day ("yyyy-MM-dd"); nil without a whole figure.
+        var total: Double? = nil
+        var since: String? = nil
     }
     struct Project: Codable, Equatable, Identifiable {
         enum Status: String, Codable { case waiting, building, failed }
@@ -64,6 +67,8 @@ struct DeploySnapshot: Codable, Equatable {
     var language: String? = nil
     /// false: the iOS app has no account yet, so "nothing waits" would not be true. Nil from the Mac.
     var connected: Bool? = nil
+    /// iPhone: the keys may be read while the app is in the background, so "Check now" works without opening it.
+    var readsInBackground: Bool? = nil
     /// The next deploy that a schedule will start (a deploy window or a timer). Nil: none is planned, or an
     /// older app that does not write it. The widget only shows it; nothing here starts a deploy.
     var nextScheduled: NextRun? = nil

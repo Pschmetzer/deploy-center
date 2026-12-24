@@ -275,7 +275,7 @@ struct SettingsView: View {
                 .help(L("Only names and platforms, kept on this Mac; never in demo mode.", "Nur Namen und Plattformen, auf diesem Mac; nie im Demo-Modus."))
                 .onChange(of: spotlight) { _, _ in Spotlight.update(store.allItems.filter { !store.isHidden($0) }) }
             Toggle(L("Tip of the day in the menu bar", "Tipp des Tages in der Menüleiste"), isOn: $tipOn)
-            Toggle(L("Compact list and header (less space between rows, tabs in the toolbar)", "Kompakte Liste und Kopfzeile (weniger Abstand, Tabs in der Symbolleiste)"), isOn: $compactRows)
+            Toggle(L("Compact list and header (one line per project, tabs in the toolbar)", "Kompakte Liste und Kopfzeile (eine Zeile pro Projekt, Tabs in der Symbolleiste)"), isOn: $compactRows)
             Toggle(L("Colour-blind friendly (blue instead of green)", "Farbenblind-freundlich (Blau statt Grün)"), isOn: $colorBlind)
                 .help(L("Live and merged show in blue, failures stay red; the symbols differ as well.",
                         "Live und Gemergt erscheinen blau, Fehler bleiben rot; die Symbole unterscheiden sich ebenfalls."))
@@ -329,6 +329,7 @@ struct SettingsView: View {
                 .help(L("Glass when it is live, Basso when it failed, Pop when you cancelled.",
                         "Glass bei live, Basso bei Fehler, Pop beim Abbrechen."))
             NotifySoundToggles()
+            AchievementsToggle()
             NotifyPreview(neutral: neutralNotifications)
             SessionMuteList()
             Toggle(L("Say when a deploy ends", "Ansagen, wenn ein Deploy fertig ist"), isOn: $speakResults)
@@ -1143,7 +1144,9 @@ struct MenuBarContent: View {
         SpeedMenuSection()
         UpdateMenuSection()
         if tipOn {
-            let tip = Tips.entry(failed: failedRows.count, backlog: SpeedWatch.shared.status?.backlog ?? 0, speedOn: SpeedWatch.shared.status?.on == true)
+            let week = Tips.firstWeek(start: UserDefaults.standard.object(forKey: Tips.firstDayKey) as? Date, hasCheckPath: store.healthPathCount > 0,
+                                      hasBudget: UserDefaults.standard.double(forKey: "monthlyBudget") > 0, autoOn: store.allItems.filter(\.auto).count)
+            let tip = Tips.entry(failed: failedRows.count, backlog: SpeedWatch.shared.status?.backlog ?? 0, speedOn: SpeedWatch.shared.status?.on == true, firstWeek: week)
             if let action = tip.action {
                 // A tip about something the app can do shows it: the window opens and does it.
                 Button(L("Tip: ", "Tipp: ") + tip.text) { openMain(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { Tips.run(action) } }

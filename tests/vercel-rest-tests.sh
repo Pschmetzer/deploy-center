@@ -48,4 +48,9 @@ api() { ( DEPLOYS_LIB=1 . ./deploys; . providers/vercel.sh; vercel() { echo cli;
 expect "api_raw: the CLI by default" "$(api vercel_api_raw /v2/user)" cli
 expect "api_raw: REST when asked" "$(DEPLOYS_VERCEL_REST=1 FAKE_BODY='{"r":1}' api vercel_api_raw /v2/user)" '{"r":1}'
 
+# `deploys where`: no answer is not "not logged in".
+where_with() { ( DEPLOYS_LIB=1 . ./deploys; . providers/vercel.sh; msg="$1"; vercel_run() { echo "$msg" >&2; return 1; }; vercel_where | tail -n 1 ) 2>/dev/null; }
+expect "where: offline is said as such" "$(where_with 'Error: fetch failed')" "vercel user  unknown, Vercel could not be asked (Error: fetch failed)"
+expect "where: a login problem stays one" "$(where_with 'Error: not logged in')" "vercel user  not logged in"
+
 [ "$fails" = 0 ] && echo "all ok" || { echo "$fails failed"; exit 1; }

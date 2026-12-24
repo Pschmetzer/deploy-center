@@ -67,7 +67,7 @@ struct Row: View {
     var slower: Int? = nil
     var slowerTimes: (last: Int, usual: Int)? = nil
     let toggle: () -> Void
-    /// Settings → General: less space between rows (FEA-130).
+    /// Settings → General: one line per project (FEA-130).
     @AppStorage("compactRows") private var compact = false
     @Environment(\.accessibilityDifferentiateWithoutColor) private var noColour
 
@@ -98,6 +98,11 @@ struct Row: View {
 
     var body: some View { forVoiceOver(layout) }
 
+    /// The row's texts: under each other, or in the compact view side by side, one line per project.
+    private var lines: AnyLayout {
+        compact ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
+    }
+
     private var layout: some View {
         HStack(spacing: 12) {
             Button(action: toggle) {
@@ -119,11 +124,11 @@ struct Row: View {
             if let symbol {
                 Text(symbol).font(.system(size: 24)).frame(width: 34, height: 34).accessibilityHidden(true)
             } else {
-                Logo(domain: Demo.on ? nil : item.domain, name: Demo.mask(item.name))
+                Logo(domain: Demo.on ? nil : item.domain, name: Demo.mask(item.name), repo: Demo.on ? nil : item.repo)
             }
 
             // "3 minutes ago" is kept fresh by one timer around the whole list, not one per row.
-            VStack(alignment: .leading, spacing: 3) {
+            lines {
                 HStack(spacing: 6) {
                     if pinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.secondary).accessibilityHidden(true) }  // "pinned" is in `spoken`
                     if let c = colorTag { Circle().fill(Self.tagColor(c)).frame(width: 8, height: 8).accessibilityHidden(true) }
@@ -160,7 +165,7 @@ struct Row: View {
                    Self.matches(item.detail, search) {
                     Text(highlighted(item.detail)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
-                if let note { Label(note, systemImage: "note.text").font(.caption.italic()).foregroundStyle(.secondary).lineLimit(2).help(note) }
+                if let note { Label(note, systemImage: "note.text").font(.caption.italic()).foregroundStyle(.secondary).lineLimit(compact ? 1 : 2).help(note) }
                 // One figure per row; the rest is in the tooltip and for VoiceOver.
                 HStack(spacing: 6) {
                     keyFigure
@@ -233,6 +238,7 @@ struct Row: View {
                 }
                 reasonLine
             }
+            .lineLimit(compact ? 1 : nil)
 
             Spacer()
 
@@ -322,7 +328,7 @@ struct Row: View {
     @ViewBuilder private var reasonLine: some View {
         switch item.state {
         case .failed(let m) where !m.isEmpty:
-            Text(Self.errorLine(LogTools.maskSecrets(Demo.scrub(m, items: [item])))).font(.caption).foregroundStyle(Color.dangerText).lineLimit(2)
+            Text(Self.errorLine(LogTools.maskSecrets(Demo.scrub(m, items: [item])))).font(.caption).foregroundStyle(Color.dangerText).lineLimit(compact ? 1 : 2)
                 .help(LogTools.maskSecrets(Demo.scrub(m, items: [item])))
         case .skipped(let m) where !m.isEmpty:
             Text(Self.firstLine(Demo.scrub(m, items: [item]))).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -330,7 +336,7 @@ struct Row: View {
         default:
             if let e = earlierError {
                 let shown = LogTools.maskSecrets(Demo.scrub(e, items: [item]))
-                Text(Self.errorLine(shown)).font(.caption).foregroundStyle(Color.dangerText).lineLimit(2)
+                Text(Self.errorLine(shown)).font(.caption).foregroundStyle(Color.dangerText).lineLimit(compact ? 1 : 2)
                     .help(L("From an earlier run:\n", "Aus einem früheren Lauf:\n") + shown)
             }
             if !item.deployable {
@@ -607,6 +613,8 @@ struct Row: View {
             return L("\(c) \(c == 1 ? "commit" : "commits"), at least \(prs) \(prs == 1 ? "PR" : "PRs") waiting",
                      "\(c) \(c == 1 ? "Commit" : "Commits"), mindestens \(prs) \(prs == 1 ? "PR wartet" : "PRs warten")")
         }
+        // As many pull requests as commits (squash merges): one number says both.
+        if prs == c { return L("\(prs) \(prs == 1 ? "PR" : "PRs") waiting", "\(prs) \(prs == 1 ? "PR wartet" : "PRs warten")") }
         let commits = L("\(c) \(c == 1 ? "commit" : "commits")", "\(c) \(c == 1 ? "Commit" : "Commits")")
         return prs > 0 ? commits + " · " + L("\(prs) \(prs == 1 ? "PR" : "PRs") waiting", "\(prs) \(prs == 1 ? "PR wartet" : "PRs warten")")
                        : commits + L(" waiting", c == 1 ? " wartet" : " warten")
@@ -711,7 +719,7 @@ struct Row: View {
                         .accessibilityLabel(L("Build log", "Build-Log"))
                 }
             }
-            .help(lastDeployHelp(at))
+            .help((failed ? L("The last build failed", "Der letzte Build ist fehlgeschlagen") + "\n" : "") + lastDeployHelp(at))
         } else {
             Text(L("Never deployed", "Noch nie deployt")).font(.caption).foregroundStyle(.secondary)
         }

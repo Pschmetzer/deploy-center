@@ -193,5 +193,8 @@ struct FirstStartView: View {
         }.formStyle(.grouped)
     }
 
-    private func finish() { done = true; dismiss() }
+    private func finish() {
+        if !done { UserDefaults.standard.set(Date(), forKey: Tips.firstDayKey) }
+        done = true; dismiss()
+    }
 }
