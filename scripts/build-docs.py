@@ -14,7 +14,9 @@ fenced code (also inside list items), tables, block quotes, rules, `code`, **bol
 and [links](url). Raw HTML is shown as text.
 """
 import base64
+import concurrent.futures
 import datetime
+import functools
 import hashlib
 import html
 import json
@@ -24,6 +26,7 @@ import re
 import shutil
 import subprocess
 import sys
+from html.parser import HTMLParser
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = os.path.join(ROOT, "site")
@@ -246,6 +249,7 @@ class BuildError(Exception):
 
 # ---------------------------------------------------------------- git
 
+@functools.lru_cache(maxsize=None)
 def git(*args):
     try:
         return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
@@ -266,6 +270,16 @@ def _history_warning(path):
     shallow = git("rev-parse", "--is-shallow-repository") == "true"
     why = "this is a shallow checkout (use fetch-depth: 0)" if shallow else "git gave no history for it"
     print(f"build-docs: warning: no git history for {path}: {why}; the date falls back to today ({TODAY})", file=sys.stderr)
+
+
+def warm_dates(paths, created=True):
+    """Ask git for the dates of all pages at once instead of one after the other: a few hundred `git log` calls
+    were most of a build. The answers land in the cache of git(), so the functions below stay as they are."""
+    asks = [("log", "-1", "--format=%cs", "--", x) for x in paths]
+    if created:
+        asks += [("log", "--diff-filter=A", "--follow", "--format=%cs", "--", x) for x in paths]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as pool:
+        list(pool.map(lambda a: git(*a), asks))
 
 
 def last_updated(path):
@@ -793,6 +807,7 @@ def build_pages(pages):
     # Getting started has only some README sections; links to the others go to GitHub.
     gs_ids = {src: set() for src in README_SOURCES}
     anchors = lambda src: gs_ids.get(src)
+    warm_dates({p.source for p in pages})
     for p in pages:
         src_for_links = p.source
         text = open(os.path.join(ROOT, p.source), encoding="utf-8").read()
@@ -959,6 +974,7 @@ def render(page, pages, assets):
 <link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="manifest" href="/site{".de" if page.lang == "de" else ""}.webmanifest">
+<link rel="search" type="application/opensearchdescription+xml" title="Deploy Center" href="/opensearch{".de" if page.lang == "de" else ""}.xml">
 <link rel="stylesheet" href="/docs/assets/docs.css?v={assets["docs.css"]}">
 <script>document.documentElement.classList.add('js');try{{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}}catch(e){{}}</script>
 <script type="application/ld+json">{jsonld(page, crumbs)}</script>
@@ -1126,6 +1142,10 @@ def sync_hand_dates():
     if not os.path.exists(path):
         return
     text = open(path, encoding="utf-8").read()
+
+    warm_dates({os.path.join("site", u.strip("/"), "index.html")
+                for u in re.findall(r"<loc>" + re.escape(BASE) + r"(/[^<]*)</loc>", text)
+                if not u.startswith(("/docs/", "/de/docs/"))}, created=False)
 
     def date_of(url_path):
         rel = os.path.join("site", url_path.strip("/"), "index.html")
@@ -1494,6 +1514,10 @@ def main():
     sync_hand_dates()
     sync_home_faq()
     sync_page_seo()
+    sync_article_ld()
+    sync_markdown_twins()
+    sync_search_link()
+    sync_sitemap_extras()
     sync_blog_feed()
     sync_blog_feed("de/blog", "Deploy Center Blog (Deutsch)", "de")
     sync_changelog_feed()
@@ -1621,6 +1645,220 @@ def sync_page_seo():
             print(f"build-docs: head and JSON-LD updated in {os.path.relpath(path, ROOT)}")
 
 
+# ---------------------------------------------------------------- the same pages for machines
+
+# Section of the hand-written articles -> the name of its index page (JSON-LD isPartOf).
+ARTICLE_SECTIONS = {"guides": "Guides", "blog": "Blog", "compare": "Comparisons",
+                    "de/anleitungen": "Anleitungen", "de/blog": "Blog", "de/vergleich": "Vergleiche"}
+
+
+def _articles():
+    """(section, slug, path, text) of every guide, post and comparison, English and German."""
+    for sub in ARTICLE_SECTIONS:
+        base = os.path.join(SITE, *sub.split("/"))
+        for name in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+            path = os.path.join(base, name, "index.html")
+            if os.path.isfile(path):
+                with open(path, encoding="utf-8") as f:
+                    text = f.read()
+                if 'name="robots" content="noindex' not in text:
+                    yield sub, name, path, text
+
+
+def article_html(text):
+    """What a reader came for: the <article> without breadcrumbs, dates, language switch, download box and link lists."""
+    m = re.search(r"<article>(.*?)</article>", text, re.S)
+    body = m.group(1) if m else ""
+    body = re.sub(r'<p class="(?:crumbs|meta|langnote|reference)">.*?</p>', "", body, flags=re.S)
+    return re.split(r'<div class="(?:ctabox|related)">', body)[0].strip()
+
+
+class _Markdown(HTMLParser):
+    """The few tags the articles use, as Markdown. A tag it does not know keeps its text."""
+
+    def __init__(self):
+        super().__init__()
+        self.out, self.pre, self.lists, self.href, self.row, self.cell = [], False, [], [], None, None
+        self.rows = None   # rows of the table so far; None outside a table
+
+    def put(self, s):
+        (self.cell if self.cell is not None else self.out).append(s)
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag in ("h1", "h2", "h3", "h4"):
+            self.put("\n\n" + "#" * int(tag[1]) + " ")
+        elif tag in ("p", "div", "section", "details", "figure") and self.cell is None:
+            self.put("\n\n" if not self.lists else " ")
+        elif tag == "summary":
+            self.put("### ")
+        elif tag in ("ul", "ol"):
+            self.lists.append([tag, 0])
+            if len(self.lists) == 1:
+                self.put("\n")
+        elif tag == "li":
+            top = self.lists[-1] if self.lists else ["ul", 0]
+            top[1] += 1
+            self.put("\n" + "  " * (len(self.lists) - 1) + (f"{top[1]}. " if top[0] == "ol" else "- "))
+        elif tag == "pre":
+            self.pre = True
+            self.put("\n\n```\n")
+        elif tag == "code" and not self.pre:
+            self.put("`")
+        elif tag in ("b", "strong"):
+            self.put("**")
+        elif tag == "a":
+            self.href.append(a.get("href", ""))
+            self.put("[")
+        elif tag == "br":
+            self.put("\n")
+        elif tag == "img" and a.get("alt"):
+            self.put(f"(picture: {a['alt']})")
+        elif tag == "table":
+            self.put("\n\n")
+            self.rows = 0
+        elif tag == "tr":
+            self.row = []
+        elif tag in ("td", "th"):
+            self.cell = []
+
+    def handle_endtag(self, tag):
+        if tag == "pre":
+            self.pre = False
+            self.put("\n```\n")
+        elif tag == "code" and not self.pre:
+            self.put("`")
+        elif tag in ("b", "strong"):
+            self.put("**")
+        elif tag in ("ul", "ol") and self.lists:
+            self.lists.pop()
+            if not self.lists:
+                self.put("\n\n")
+        elif tag == "a" and self.href:
+            href = self.href.pop()
+            self.put(f"]({BASE + href if href.startswith('/') else href})")
+        elif tag in ("h1", "h2", "h3", "h4", "summary", "caption"):
+            self.put("\n\n")
+        elif tag in ("td", "th") and self.cell is not None:
+            text = re.sub(r"\s+", " ", "".join(self.cell)).strip().replace("|", "\\|")
+            self.cell = None
+            self.row.append(text)
+        elif tag == "tr" and self.row is not None:
+            self.put("| " + " | ".join(self.row) + " |\n")
+            self.rows += 1
+            if self.rows == 1:
+                self.put("|" + " --- |" * len(self.row) + "\n")
+            self.row = None
+        elif tag == "table":
+            self.rows = None
+            self.put("\n")
+
+    def handle_data(self, data):
+        if self.pre:
+            self.put(data)
+        elif self.rows is None or self.cell is not None or data.strip():
+            self.put(re.sub(r"\s+", " ", data))
+
+
+def to_markdown(fragment):
+    p = _Markdown()
+    p.feed(fragment)
+    p.close()
+    parts = re.split(r"(```\n.*?\n```)", "".join(p.out), flags=re.S)
+    clean = [x if x.startswith("```") else re.sub(r"\n{3,}", "\n\n", re.sub(r"[ \t]*\n[ \t]?(?! )", "\n", x)) for x in parts]
+    return re.sub(r"\n{3,}```", "\n\n```", "".join(clean)).strip() + "\n"
+
+
+def sync_markdown_twins():
+    """<page>/index.md next to every guide, post and comparison, and a <link> to it: the same text without the frame,
+    for assistants and scripts. Built, not committed."""
+    n = 0
+    for sub, name, path, text in _articles():
+        updated = re.search(r'"dateModified":\s*"([^"]+)"', text)
+        md = to_markdown(article_html(text))
+        head = f"<!-- {BASE}/{sub}/{name}/" + (f" · {updated.group(1)}" if updated else "") + " · made by scripts/build-docs.py -->\n\n"
+        with open(path[:-len("html")] + "md", "w", encoding="utf-8") as f:
+            f.write(head + md)
+        link = f'<link rel="alternate" type="text/markdown" href="/{sub}/{name}/index.md">\n'
+        if link not in text:
+            new = re.sub(r'(<link rel="manifest"[^>]*>\n)', lambda m: link + m.group(1), text, count=1)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(new)
+        n += 1
+    print(f"build-docs: index.md next to {n} guides, posts and comparisons")
+
+
+def sync_article_ld():
+    """JSON-LD of the articles: the section they belong to, what they are about, and which parts read well aloud."""
+    for sub, _name, path, text in _articles():
+        for m, items in _ld_blocks(text):
+            art = next((it for it in items if it.get("@type") in ("TechArticle", "BlogPosting", "Article")), None)
+            if not art:
+                continue
+            blog = sub.endswith("blog")
+            art["isPartOf"] = {"@type": "Blog" if blog else "CollectionPage", "name": f"Deploy Center: {ARTICLE_SECTIONS[sub]}", "url": f"{BASE}/{sub}/"}
+            art.setdefault("about", {"@type": "SoftwareApplication", "name": "Deploy Center", "url": f"{BASE}/"})
+            if 'class="answer"' in text:
+                art["speakable"] = {"@type": "SpeakableSpecification", "cssSelector": ["h1", ".answer"]}
+            new = text[:m.start(2)] + "\n" + json.dumps(items, indent=1, ensure_ascii=False).replace("</", "<\\/") + "\n" + text[m.end(2):]
+            if new != text:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(new)
+            break
+
+
+def sync_search_link():
+    """The browser can offer the site search in its address bar (OpenSearch): one <link> per page, in its language."""
+    for path in _site_pages():
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        if 'rel="search"' in text:
+            continue
+        de = '<html lang="de"' in text
+        link = ('<link rel="search" type="application/opensearchdescription+xml" title="Deploy Center" '
+                f'href="/opensearch{".de" if de else ""}.xml">\n')
+        new = re.sub(r'(<link rel="manifest"[^>]*>\n)', lambda m: link + m.group(1), text, count=1)
+        if new != text:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(new)
+
+
+def sync_sitemap_extras():
+    """The language versions (xhtml:link) and the larger pictures (image:image) of each page in the sitemap, read
+    from the page itself, so they never differ from its hreflang links and its <img> tags."""
+    path = os.path.join(SITE, "sitemap.xml")
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+
+    def fix(m):
+        entry = re.sub(r"<xhtml:link [^>]*/>|<image:image>.*?</image:image>", "", m.group(0))
+        page = os.path.join(SITE, m.group(1).strip("/"), "index.html") if m.group(1).endswith("/") else os.path.join(SITE, m.group(1).strip("/"))
+        if not os.path.isfile(page):
+            return entry
+        with open(page, encoding="utf-8") as f:
+            src = f.read()
+        extra = "".join(f'<xhtml:link rel="alternate" hreflang="{lang}" href="{href}"/>'
+                        for lang, href in re.findall(r'<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">', src))
+        seen = []
+        for tag in re.findall(r"<img [^>]*>", src):
+            url, width = re.search(r'src="(/?[^":]+)"', tag), re.search(r'width="(\d+)"', tag)
+            if url and width and int(width.group(1)) >= 300 and url.group(1) not in seen:
+                seen.append(url.group(1))
+        # a relative address is only used on the home page
+        extra += "".join(f"<image:image><image:loc>{BASE}/{u.lstrip('/')}</image:loc></image:image>" for u in seen)
+        return entry.replace("</url>", extra + "</url>")
+
+    new = re.sub(r"<url><loc>" + re.escape(BASE) + r"(/[^<]*)</loc>.*?</url>", fix, text)
+    for ns, url in (("xhtml", "http://www.w3.org/1999/xhtml"), ("image", "http://www.google.com/schemas/sitemap-image/1.1")):
+        if f"xmlns:{ns}=" not in new:
+            new = re.sub(r"<urlset ([^>]*)>", lambda m, ns=ns, url=url: f'<urlset {m.group(1)} xmlns:{ns}="{url}">', new, count=1)
+    if new != text:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(new)
+
+
 def sync_blog_feed(sub="blog", title="Deploy Center blog", lang=None):
     """site/blog/feed.xml (Atom) from the posts, and the <link rel="alternate"> in the blog pages. Built, not committed.
     The German blog (site/de/blog) gets its feed the same way: one generator, no feed kept by hand."""
@@ -1637,7 +1875,9 @@ def sync_blog_feed(sub="blog", title="Deploy Center blog", lang=None):
         if not article:
             continue
         posts.append({"url": f"{BASE}/{sub}/{name}/", "title": article.get("headline", name), "summary": article.get("description", ""),
-                      "published": article.get("datePublished", ""), "updated": article.get("dateModified") or article.get("datePublished", "")})
+                      "published": article.get("datePublished", ""), "updated": article.get("dateModified") or article.get("datePublished", ""),
+                      # the whole post, so a feed reader shows more than one sentence; addresses made absolute
+                      "content": re.sub(r'(href|src)="/', rf'\1="{BASE}/', article_html(text))})
     if not posts:
         return
     posts.sort(key=lambda p: p["published"], reverse=True)
@@ -1645,7 +1885,7 @@ def sync_blog_feed(sub="blog", title="Deploy Center blog", lang=None):
     entries = "".join(
         f"  <entry>\n    <title>{html.escape(p['title'])}</title>\n    <link href=\"{p['url']}\"/>\n    <id>{p['url']}</id>\n"
         f"    <published>{p['published']}T00:00:00Z</published>\n    <updated>{p['updated']}T00:00:00Z</updated>\n"
-        f"    <summary>{html.escape(p['summary'])}</summary>\n  </entry>\n" for p in posts)
+        f"    <summary>{html.escape(p['summary'])}</summary>\n    <content type=\"html\">{html.escape(p['content'])}</content>\n  </entry>\n" for p in posts)
     xml_lang = f' xml:lang="{lang}"' if lang else ""
     feed = (f'<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom"{xml_lang}>\n'
             f'  <title>{html.escape(title)}</title>\n  <link href="{BASE}/{sub}/feed.xml" rel="self"/>\n  <link href="{BASE}/{sub}/"/>\n'

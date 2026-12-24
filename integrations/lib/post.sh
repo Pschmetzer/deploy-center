@@ -310,7 +310,7 @@ webhook_event_body() {
         nowlive:"Now live", row:"In a row", rowv:"%s failures", usual:"Usually", slower:"slower", still:"Still failing after", stillv:"%s min", owner:"Owner",
         is:"is", hint:"Roll back only after checking: deploys history %s, then deploys rollback %s --yes. This message rolls nothing back."} end) as $t
     | if type != "object" then error("the event must be a JSON object") else . end
-    | if (.project | type) != "string" or (.project | test("^[A-Za-z0-9._:-]{1,100}$") | not) then error("event.project must be a project name") else . end
+    | if (.project | type) != "string" or (.project | test("^(?=.{1,100}$)[A-Za-z0-9._:-]+(/[A-Za-z0-9._-]+)?$") | not) then error("event.project must be a project name") else . end
     | if ([.status] | inside(["live", "failed", "building", "rolledback", "waiting", "approval", "forced"]) | not) then error("event.status must be live, failed, building, rolledback, waiting, approval or forced") else . end
     | if .forcedReason != null and (.forcedReason | type) != "string" then error("event.forcedReason must be text") else . end
     | if .duration != null and ((.duration | type) != "number" or .duration < 0) then error("event.duration must be seconds (a number)") else . end

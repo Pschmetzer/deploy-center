@@ -102,7 +102,11 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .result .big{font-size:clamp(44px,8vw,64px);font-weight:750;letter-spacing:-.03em;color:var(--green);font-variant-numeric:tabular-nums;line-height:1.05}
 .result .row{display:flex;justify-content:space-between;gap:12px;font-size:15px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px;margin-top:10px;text-align:left}
 .result .row b{color:var(--text);font-variant-numeric:tabular-nums}
-.share{margin-top:18px}
+.share{margin-top:18px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.share .btn{padding:6px 12px;font-size:14px}
+.share .btn[hidden]{display:none}
+.calc textarea{width:100%;box-sizing:border-box;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--text);background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:8px;margin:8px 0;resize:vertical}
+#real summary{font-weight:600;font-size:15px;cursor:pointer}
 .result .next{display:flex;flex-direction:column;align-items:center;gap:8px;margin:14px 0 6px;font-size:14px}
 .result .next .btn{justify-content:center;text-decoration:none}
 .peek{display:none}

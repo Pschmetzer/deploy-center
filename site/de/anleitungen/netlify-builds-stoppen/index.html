@@ -221,6 +221,8 @@ netlify deploy --prod</code></pre>
 <h2 id="deploy-center">Netlify in Deploy Center</h2>
 <p><a href="/de/">Deploy Center</a> unterstützt Netlify als zuschaltbaren Host, aufgebaut auf dem Build-Hook-Weg oben. Schalte ihn mit <code>deploys providers enable netlify</code> ein, speichere ein Personal Access Token mit <code>deploys netlify set-key</code> und führe dann <code>deploys netlify autodeploy-off &lt;site&gt;</code> aus: Es legt einen Build-Hook namens <code>deploy-center</code> an und gibt die <code>ignore</code>-Zeile für <code>netlify.toml</code> aus. Deploy Center akzeptiert die Regel <code>ignore = "[ -z \"$INCOMING_HOOK_TITLE\" ]"</code>, die jeden Build überspringt, den kein Build-Hook gestartet hat, und die Nur-Produktions-Regel oben. Einrichtung, Grenzen und was es nicht kann: <a href="/de/docs/netlify/">die Doku zum Netlify-Provider</a>.</p>
 
+<p>Ein Beispiel: 3 Projekte × 30 Pushes am Tag sind 90 Builds am Tag, rund 1.980 in einem Monat mit 22 Arbeitstagen. Ein Deploy pro Projekt und Tag macht daraus 66. Rechnet dein Tarif Builds ab, nimm das mal deinen eigenen Preis pro Build: <a href="/de/vercel-build-kosten-rechner/?p=3&amp;u=30&amp;d=1&amp;w=22">der Rechner mit diesen Zahlen</a>.</p>
+
 <h2 id="fragen">Fragen</h2>
   <details><summary>Was ist der Unterschied zwischen Stop builds und dem ignore-Befehl?</summary><p>Stop builds stoppt jeden Build, Build-Hooks eingeschlossen; du deployst, indem du einen Build mit der CLI hochlädst. Der ignore-Befehl bricht die Builds ab, die er ablehnt, so kannst du Builds aus Build-Hooks weiter durchlassen.</p></details>
   <details><summary>Welcher Exit-Code überspringt einen Netlify-Build?</summary><p>Exit-Code 0 bricht den Build ab. Exit-Code 1 lässt ihn laufen.</p></details>
