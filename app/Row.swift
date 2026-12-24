@@ -464,8 +464,9 @@ struct Row: View {
                 .help(Self.waitingText(item))
         case .waiting:
             HStack(spacing: 4) {
+                // One loud value: the age once it is a week, else the count.
                 opensDetails(Label(Self.waitingText(item), systemImage: "arrow.up.circle.fill")
-                    .font(.caption.weight(.semibold)))
+                    .font(.caption.weight(Self.waitingDays(item) == nil ? .semibold : .regular)))
                 // A backlog of a week or more should not look like this morning's merge.
                 if let days = Self.waitingDays(item) {
                     Text(L("for \(days) days", "seit \(days) Tagen")).font(.caption).foregroundStyle(Color.warningText)
