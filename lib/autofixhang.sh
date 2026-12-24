@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # lib/autofixhang.sh — a build that hangs: longer than 3x the median of the last green builds (at least
-# 10 minutes) it is cancelled by the autofix run and handed over like a failed one. Only with persist on
-# ("until it is green"). Uses from deploys and lib/autofixcfg.sh: af_history, af_persist_on, af_stopped,
+# 10 minutes) it is cancelled by the autofix run and handed over like a failed one. Only with the switch `autofix hang`
+# (on unless turned off). Uses from deploys and lib/autofixcfg.sh: af_history, af_hang_on, af_stopped,
 # af_notify, af_classify, atomic_write; from autofix_run: all, now, dry, AUTOFIX_FAILED.
 
 af_hang_file() { echo "$CONFIG_DIR/autofix-hangs.json"; }
@@ -24,7 +24,7 @@ af_hang_rule() {
 
 af_hang_sweep() {
   local plat p did h limit start age cur err
-  af_persist_on || return 0
+  af_hang_on || return 0
   while IFS=$'\t' read -r plat p did; do
     [ -n "$did" ] || continue
     af_stopped "$plat" "$p" && continue

@@ -78,8 +78,23 @@ af_cfg_limits() {  # af_cfg_limits [--json] | perProject|perDay <n>
 # red. `autofix dismiss` is the stop. (The command is kept so older apps and scripts get an answer.)
 af_persist_on() { true; }
 af_cfg_persist() {  # af_cfg_persist status [--json]
+  case "${1:-}" in off) echo "persist is always on and cannot be turned off. To stop the cancelling of long builds: deploys autofix hang off" >&2; return 1 ;; esac
   if [ "${2:-}" = --json ] || [ "${json:-0}" = 1 ]; then echo '{"on":true,"afterMinutes":90}'
   else echo "on: always (a project is left alone with: deploys autofix dismiss <platform> <project>)"; fi
+}
+
+# The cancelling of hanging builds (lib/autofixhang.sh) has its own switch, on unless turned off: a build started by hand
+# with an empty cache can run longer than 3x the median and is cancelled otherwise. File autofix-hang.json {"on":false}.
+af_hang_file_cfg() { echo "$CONFIG_DIR/autofix-hang.json"; }
+af_hang_on() { [ "$(jq -r 'if .on == false then "false" else "true" end' "$(af_hang_file_cfg)" 2>/dev/null)" != false ]; }
+af_cfg_hang() {  # af_cfg_hang on|off|status [--json]
+  case "${1:-status}" in
+    on|off) printf '{"on":%s}\n' "$([ "$1" = on ] && echo true || echo false)" | atomic_write "$(af_hang_file_cfg)" || die "Could not write $(af_hang_file_cfg)"
+      echo "Autofix hang cancelling: $1" ;;
+    status) if [ "${2:-}" = --json ] || [ "${json:-0}" = 1 ]; then printf '{"on":%s}\n' "$(af_hang_on && echo true || echo false)"
+      else echo "$(af_hang_on && echo on || echo off) (builds running over 3x the median, at least 10 min, are cancelled when on; deploys autofix hang on|off)"; fi ;;
+    *) die_usage "deploys autofix hang on|off|status" ;;
+  esac
 }
 
 # The line of a build log (stdin, masked) that names the real cause: an error, not the first warning. npm prints
@@ -287,6 +302,7 @@ af_ask_prs() {
   local k="$1/$2" e n why
   e="$(mktemp)"
   if AF_PRS="$(af_prs "$3" "$2" "$4" 2>"$e")"; then
+    : "$AF_PRS"  # read by the callers in deploys and lib/autofixrun.sh
     rm -f "$e"
     [ "$(jq --arg k "$k" '.ghFail[$k] != null' <<<"${st:?}")" != true ] || st="$(jq --arg k "$k" 'del(.ghFail[$k])' <<<"$st")"
     return 0

@@ -22,13 +22,18 @@
 
 change_hasher() { if command -v sha256sum >/dev/null 2>&1; then sha256sum | cut -d' ' -f1; else shasum -a 256 | cut -d' ' -f1; fi; }
 
+# Every ticket key (OPS-123) in a text; UTF-8, ISO-8601 and the like are none. Also used by lib/x-ticket-status.sh.
+CHANGE_KEYS_JQ='def ticket_keys: [scan("\\b([A-Z][A-Z0-9]{1,9}-[0-9]+)\\b")[]]
+  | map(select((split("-")[0]) as $p | ["UTF","ISO","SHA","RFC","TLS","SSL","HTTP","IPV","MD","ES","WCAG"] | index($p) | not));
+'
+
 # change_ticket_in <text>: the first ticket named in the text (OPS-123 or #42; UTF-8, ISO-8601 and the like are none,
 # as policy_has_ticket and Policy.hasTicket). The number of the pull request itself, as GitHub puts it in a squash or merge
 # commit ("(#12)" at the end of a line, "Merge pull request #12"), is none. Pure; prints nothing when there is none.
 change_ticket_in() {
-  jq -nr --arg t "$1" '
+  jq -nr --arg t "$1" "$CHANGE_KEYS_JQ"'
     ($t | gsub("\\(#[0-9]+\\)[ \\t\\r]*(?=\n|$)|Merge pull request #[0-9]+"; "")) as $t
-    | ([$t | scan("\\b([A-Z][A-Z0-9]{1,9}-[0-9]+)\\b")[]] | map(select((split("-")[0]) as $p | ["UTF","ISO","SHA","RFC","TLS","SSL","HTTP","IPV","MD","ES","WCAG"] | index($p) | not)) | .[0])
+    | (($t | ticket_keys) | .[0])
     // ([$t | scan("#[0-9]+\\b")] | .[0]) // empty'
 }
 

@@ -346,6 +346,35 @@ struct KeychainLogins: LoginStore {
 @MainActor enum BrowserLogins {
     static let store: LoginStore = KeychainLogins()
 
+    /// What is asked before a saved login is deleted. Pure.
+    static func removeQuestion(_ login: SavedLogin, automatic: Bool) -> (title: String, text: String) {
+        let host = Demo.mask(login.host)
+        let who = login.user == SavedLogin.passwordOnly ? host : L("\(Demo.mask(login.user)) on \(host)", "\(Demo.mask(login.user)) auf \(host)")
+        var text = L("This cannot be undone.", "Das lässt sich nicht rückgängig machen.")
+        if automatic { text += L(" The automatic sign-in with it ends too.", " Auch die automatische Anmeldung damit endet.") }
+        return (L("Delete the password for \(who)?", "Passwort für \(who) löschen?"), text)
+    }
+
+    /// Deletes a saved login after a yes. True when it was deleted.
+    static func remove(_ login: SavedLogin, store: LoginStore? = nil, confirm: @MainActor (String, String) -> Bool = askDelete) -> Bool {
+        let store = store ?? BrowserLogins.store
+        let q = removeQuestion(login, automatic: store.automatic().contains(login))
+        guard confirm(q.title, q.text) else { return false }
+        store.remove(login)
+        return true
+    }
+
+    private static func askDelete(_ title: String, _ text: String) -> Bool {
+        let a = NSAlert()
+        a.messageText = title
+        a.informativeText = text
+        // The safe answer is the default (Return); deleting is the second button.
+        a.addButton(withTitle: L("Cancel", "Abbrechen"))
+        a.addButton(withTitle: L("Delete", "Löschen")).hasDestructiveAction = true
+        NSApp.activate(ignoringOtherApps: true)
+        return a.runModal() == .alertSecondButtonReturn
+    }
+
     /// Fills the open page with `login`. Only on the person's click; checks the host here and again inside the page.
     static func fill(_ login: SavedLogin, in web: WKWebView, store: LoginStore? = nil) async -> String {
         BrowserCredentials.fillMessage(await fillAnswer(login, in: web, store: store))

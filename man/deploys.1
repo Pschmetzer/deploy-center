@@ -52,6 +52,9 @@ No key is ever printed.
   deploys status [\-\-watch] [\-\-interval 10] [\-\-no\-github]    what is building or failed (\-\-no\-github: no GitHub calls)
   deploys watch <p> [<id>] [\-\-preview] [\-\-timeout 30m] [\-\-notify] [\-\-then <cmd>]   follow a deploy until it is live or failed
     [\-\-and <p2>]...                         several at once, each line starting with its project
+  deploys sentry set <p> \-\-org <o> \-\-project <s> | off <p> | list | report <p> [\-\-yes]   finished deploys told to Sentry (off by default)
+  deploys vitals <p|url> [\-\-save] [\-\-json]  Lighthouse before and after a deploy: what got worse (\-\-before/\-\-after: two URLs)
+  deploys ticket\-status <p> [\-\-yes]         Linear/Jira tickets of what went live get a status (set up first; dry run without \-\-yes)
   deploys logs <project> [lines] [\-\-id <d>] the end of the newest build log (or of deploy <d>), keys masked
   deploys logs <project> \-\-errors           the part around the first error line of that log
     [\-\-grep <text>]                       only the lines with that text (case does not count); exit 1: none
@@ -205,7 +208,7 @@ No key is ever printed.
   deploys autofix main on|off|status [\-\-json]   preview build of main after merges, red goes to autofix (on; off stops these builds)
   deploys autofix engine [local|cloud]   where the fix runs: local (default, the claude CLI) or cloud (needs routine and set\-token)
   deploys autofix \-\-preview \-\-only <platform> <p> [\-\-json]   what a fire would send (masked log, prompt, routine id); sends nothing
-  deploys autofix set\-token | routine <id> | list | forget\-token | prompt | status | sync | schedule on [10m|1h]|off | limits [perProject|perDay <n>] | persist on|off
+  deploys autofix set\-token | routine <id> | list | forget\-token | prompt | status | sync | schedule on [10m|1h]|off | limits [perProject|perDay <n>] | persist on|off | hang on|off
   deploys scan start <owner/repo> [branch] [\-\-findings <check id>]   Claude Code on this Mac looks for bugs and opens one fix PR (never merges)
   deploys scan status [\-\-json] | list | log <id>   the newest scans, their PRs and reports
   deploys check start <owner/repo> [branch] OSV\-Scanner, gitleaks and Semgrep (free, local, read\-only)

@@ -46,6 +46,9 @@
 #   deploys status [--watch] [--interval 10] [--no-github]    what is building or failed (--no-github: no GitHub calls)
 #   deploys watch <p> [<id>] [--preview] [--timeout 30m] [--notify] [--then <cmd>]   follow a deploy until it is live or failed
 #     [--and <p2>]...                         several at once, each line starting with its project
+#   deploys sentry set <p> --org <o> --project <s> | off <p> | list | report <p> [--yes]   finished deploys told to Sentry (off by default)
+#   deploys vitals <p|url> [--save] [--json]  Lighthouse before and after a deploy: what got worse (--before/--after: two URLs)
+#   deploys ticket-status <p> [--yes]         Linear/Jira tickets of what went live get a status (set up first; dry run without --yes)
 #   deploys logs <project> [lines] [--id <d>] the end of the newest build log (or of deploy <d>), keys masked
 #   deploys logs <project> --errors           the part around the first error line of that log
 #     [--grep <text>]                       only the lines with that text (case does not count); exit 1: none
@@ -199,7 +202,7 @@
 #   deploys autofix main on|off|status [--json]   preview build of main after merges, red goes to autofix (on; off stops these builds)
 #   deploys autofix engine [local|cloud]   where the fix runs: local (default, the claude CLI) or cloud (needs routine and set-token)
 #   deploys autofix --preview --only <platform> <p> [--json]   what a fire would send (masked log, prompt, routine id); sends nothing
-#   deploys autofix set-token | routine <id> | list | forget-token | prompt | status | sync | schedule on [10m|1h]|off | limits [perProject|perDay <n>] | persist on|off
+#   deploys autofix set-token | routine <id> | list | forget-token | prompt | status | sync | schedule on [10m|1h]|off | limits [perProject|perDay <n>] | persist on|off | hang on|off
 #   deploys scan start <owner/repo> [branch] [--findings <check id>]   Claude Code on this Mac looks for bugs and opens one fix PR (never merges)
 #   deploys scan status [--json] | list | log <id>   the newest scans, their PRs and reports
 #   deploys check start <owner/repo> [branch] OSV-Scanner, gitleaks and Semgrep (free, local, read-only)
@@ -1802,6 +1805,21 @@ af_mask() {
     if ($tail ne "") { chomp; $_ .= $tail }'
 }
 
+# JSON on stdin with every object key that is a project or file name made neutral (k0, k1 ...), pretty-printed with the same
+# line count. The masker reads `"my-auth": {` as a secret named auth; only a key that is exactly token, secret, password or
+# apiKey keeps its name and so stays suspect. Used before a settings file is checked for keys (config import, settings export).
+mask_neutral_keys() {
+  local doc keys kept
+  doc="$(cat)"
+  # A key the masker would change by itself (a token used as a name) keeps its name and so stays a finding.
+  keys="$(jq -r '[.. | objects | keys_unsorted[]] | unique | .[] | select(test("\n") | not)' <<<"$doc")" || return 1
+  kept="$(printf '%s\n' "$keys" | while IFS= read -r k; do
+    [ -n "$k" ] || continue
+    [ "$(printf '%s\n' "$k" | AF_MASK_SCAN=1 af_mask 2>/dev/null)" = "$k" ] || printf '%s\n' "$k"
+  done | jq -Rsc 'split("\n") | map(select(length > 0))')" || return 1
+  jq --argjson keep "${kept:-[]}" 'def neutral: if type == "object" then . as $o | reduce (keys_unsorted | to_entries[]) as $e ({}; . + {(if ($e.value | ascii_downcase | IN("token","secret","password","apikey")) or ($keep | index($e.value)) then $e.value else "k\($e.key)" end): ($o[$e.value] | neutral)}) elif type == "array" then map(neutral) else . end; neutral' <<<"$doc"
+}
+
 # Open (or merged) autofix PRs of one project: gh REST only, branch claude/autofix-<project>-*.
 af_prs() {  # af_prs <owner/repo> <project> <open|closed>
   # By its branch (claude/autofix-<project>-<sha7>), or by the title the routine is told to use
@@ -2567,6 +2585,7 @@ ONCE_SAFETY_HOURS=24
 GUARD_STATE="$CONFIG_DIR/guard.json"
 GUARD_LABEL="app.deploycenter.guard"
 GUARD_HISTORY="$CONFIG_DIR/guard-history.json"   # every time the guard switched auto-deploy off (a real run), 90 days: `guard report`
+: "$GUARD_HISTORY"  # read by lib/guardreport.sh
 
 # {"vercel:web": <expiry epoch>, "render:*": …, "*": …}. A broken file counts as "no allowance".
 allow_read() {
@@ -3666,6 +3685,10 @@ case "${1:-} ${2:-}" in
       remove)
         r="${3:-}"; [ -n "$r" ] || die "Usage: deploys team remove <owner/repo>"
         r="$(team_repo_arg "$r")" || exit 1
+        # An observer cannot drop the repo that lists them as an observer, and so shed the list. [dc-task:3121039225]
+        if declare -F team_observer_from >/dev/null && [ "$(team_observer_from)" = "observers in $r" ]; then
+          die "Observer mode (observers in $r): \"deploys team remove $r\" would remove the list that makes this Mac an observer, and is refused."
+        fi
         config_lock "$TEAM_REPOS"; tl=1
         kept=""; grc=0
         [ ! -f "$TEAM_REPOS" ] || kept="$(grep -vxF -- "$r" "$TEAM_REPOS")" || grc=$?
@@ -3673,7 +3696,9 @@ case "${1:-} ${2:-}" in
         [ "$grc" -le 1 ] || { [ -z "$tl" ] || file_unlock "$TEAM_REPOS"; die "Could not read $TEAM_REPOS; nothing was changed."; }
         { [ -z "$kept" ] || printf '%s\n' "$kept"; } | atomic_write "$TEAM_REPOS" || die "Could not write $TEAM_REPOS."
         [ -z "$tl" ] || file_unlock "$TEAM_REPOS"
-        rm -f "$TEAM_CACHE/$(cache_name "$r").json"*; echo "$r removed" ;;
+        rm -f "$TEAM_CACHE/$(cache_name "$r").json"*
+        ! declare -F rule_trace >/dev/null || rule_trace "team remove" "$r listed" "$r not listed"
+        echo "$r removed" ;;
       list) if [ "$json" = 1 ]; then team_repo_list | jq -R -s -c 'split("\n") | map(select(. != ""))'; else team_repo_list; fi ;;
       refresh) DEPLOYS_TEAM_REFRESH=1 team_sources | jq -r '.[] | "\(.repo): \(if .config then .path else .error // .note // "no file" end)"' ;;
       journal) if [ "$json" = 1 ]; then jq -s . "$TEAM_JOURNAL" 2>/dev/null || echo '[]'
@@ -3719,7 +3744,9 @@ case "${1:-} ${2:-}" in
     # Observer mode on this Mac (the app's switch in Settings > Team does the same).
     case "${2:-}" in
       on) : > "$CONFIG_DIR/readonly"; echo "Observer mode on: deploys only looks." ;;
-      off) rm -f "$CONFIG_DIR/readonly"
+      off) _ro_was=off; [ ! -e "$CONFIG_DIR/readonly" ] || _ro_was=on
+           rm -f "$CONFIG_DIR/readonly"
+           ! declare -F rule_trace >/dev/null || rule_trace "readonly" "$_ro_was" off   # [dc-task:3121039225]
            if [ -n "$(readonly_from)" ]; then echo "The file is gone, but $(readonly_from): still an observer."
            else echo "Observer mode off."; fi ;;
       "") w="$(readonly_from)"; if [ -z "$w" ] && team_on; then w="$(team_observer_from)"; fi
@@ -4782,7 +4809,7 @@ case "${1:-} ${2:-}" in
     else r="$(af_routine)"; echo "${r:-none}"; fi ;;
   "autofix prompt")
     af_prompt ;;
-  "autofix persist"|"autofix dismiss"|"autofix main"|"autofix never"|"autofix groups") declare -F af_cfg_persist >/dev/null || die "lib/autofixcfg.sh is not next to deploys."; if [ "$2" = dismiss ]; then af_cfg_dismiss "${@:3}"; elif [ "$2" = never ]; then af_cfg_never "${@:3}"; elif [ "$2" = groups ]; then af_cfg_groups "${@:3}"; elif [ "$2" = main ]; then af_cfg_main "${@:3}"; else af_cfg_persist "${@:3}"; fi ;;
+  "autofix hang"|"autofix persist"|"autofix dismiss"|"autofix main"|"autofix never"|"autofix groups") declare -F af_cfg_persist >/dev/null || die "lib/autofixcfg.sh is not next to deploys."; if [ "$2" = dismiss ]; then af_cfg_dismiss "${@:3}"; elif [ "$2" = never ]; then af_cfg_never "${@:3}"; elif [ "$2" = groups ]; then af_cfg_groups "${@:3}"; elif [ "$2" = main ]; then af_cfg_main "${@:3}"; elif [ "$2" = hang ]; then af_cfg_hang "${@:3}"; else af_cfg_persist "${@:3}"; fi ;;
   "autofix stats") declare -F af_cfg_stats >/dev/null || die "lib/autofixstats.sh is not next to deploys."; af_cfg_stats "${@:3}" ;;
   "autofix schedule"|"autofix limits") declare -F af_cfg_limits >/dev/null || die "lib/autofixcfg.sh is not next to deploys."; if [ "$2" = schedule ]; then af_cfg_schedule "${@:3}"; else af_cfg_limits "${@:3}"; fi ;;
   "autofix sync")
@@ -4863,7 +4890,7 @@ case "${1:-} ${2:-}" in
         --only) af_platform_ok "${2:-}" || die "Usage: deploys autofix --only <platform> <project> (vercel, render or a host with build logs)"
                 [ -n "${3:-}" ] || die "Usage: deploys autofix --only <platform> <project>"
                 safe_name "$3" "$2"; oplat="$2"; oname="$3"; shift 2;;
-        *) die "Unknown option $1. Usage: deploys autofix [--dry-run] [--only <platform> <project> [--again]] | set-token | routine [<id>] | list | status | sync | prompt | schedule on [10m|1h]|off | limits [perProject|perDay <n>] | persist on|off|status | engine [local|cloud]";;
+        *) die "Unknown option $1. Usage: deploys autofix [--dry-run] [--only <platform> <project> [--again]] | set-token | routine [<id>] | list | status | sync | prompt | schedule on [10m|1h]|off | limits [perProject|perDay <n>] | persist on|off|status | hang on|off|status | engine [local|cloud]";;
       esac; shift
     done
     # --preview (with --only): the text a fire would send, masked; nothing is sent or noted.

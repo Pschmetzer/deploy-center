@@ -1,0 +1,1 @@
+- `deploys vitals`: Lighthouse figures of a site before and after a deploy, with what got worse (`--json`). Needs the lighthouse CLI and says so when it is missing.

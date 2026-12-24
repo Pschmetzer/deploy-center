@@ -14,7 +14,7 @@ struct TestAccount: Decodable, Equatable, Identifiable, Sendable {
     let project: String
     let user: String?
     let url: String?
-    let state: String   // ready | missing | needs-approval | changed | no-description | no-login | address-refused | lost
+    let state: String   // ready | shared | missing | needs-approval | changed | no-description | no-login | address-refused | lost
     let created: Double?
     var id: String { project }
 
@@ -26,6 +26,7 @@ struct TestAccount: Decodable, Equatable, Identifiable, Sendable {
     var stateText: String {
         switch state {
         case "ready": return L("ready", "bereit")
+        case "shared": return L("ready (same repo or account as another project)", "bereit (Repo oder Konto eines anderen Projekts)")
         case "missing": return L("not made yet", "noch nicht angelegt")
         case "needs-approval": return L("the command needs your OK", "der Befehl braucht dein OK")
         case "changed": return L("the command changed: needs your OK", "der Befehl hat sich geändert: braucht dein OK")
@@ -39,6 +40,8 @@ struct TestAccount: Decodable, Equatable, Identifiable, Sendable {
 
     var needsConfirm: Bool { state == "needs-approval" || state == "changed" }
     var canCreate: Bool { state == "missing" || needsConfirm }
+    /// There is an account to test with: its own, or the one of a project from the same repo.
+    var usable: Bool { state == "ready" || state == "shared" }
     var exists: Bool { state == "ready" || state == "lost" }
 
     /// The host of the built-in browser's sign-in for this account: an https test address on the standard port that a session may
@@ -51,7 +54,7 @@ struct TestAccount: Decodable, Equatable, Identifiable, Sendable {
 
     /// Done (account exists), open (still to do) and without a sign-in (nothing to make: a plain website does not count as open).
     static func counts(_ rows: [TestAccount]) -> (ready: Int, open: Int, none: Int) {
-        (rows.filter { $0.state == "ready" }.count, rows.filter { $0.state != "ready" && $0.state != "no-login" }.count, rows.filter { $0.state == "no-login" }.count)
+        (rows.filter(\.usable).count, rows.filter { !$0.usable && $0.state != "no-login" }.count, rows.filter { $0.state == "no-login" }.count)
     }
 
     static func summary(_ rows: [TestAccount]) -> String {
@@ -60,9 +63,14 @@ struct TestAccount: Decodable, Equatable, Identifiable, Sendable {
     }
 
     /// The apps of `deploys logins list` whose code has no sign-in at all. Compared without case: names.json may hold both spellings.
-    static func withoutLogin(_ apps: [LoginEntry], _ rows: [TestAccount]) -> Set<String> {
-        let none = Set(rows.filter { $0.state == "no-login" }.map { "vercel:" + $0.project.lowercased() })
-        return Set(apps.map(\.id).filter { none.contains($0.lowercased()) })
+    static func withoutLogin(_ apps: [LoginEntry], _ rows: [TestAccount]) -> Set<String> { ids(apps, rows) { $0.state == "no-login" } }
+
+    /// The apps that have a test account: testing them needs no sign-in on the live site.
+    static func withAccount(_ apps: [LoginEntry], _ rows: [TestAccount]) -> Set<String> { ids(apps, rows, \.usable) }
+
+    private static func ids(_ apps: [LoginEntry], _ rows: [TestAccount], _ fits: (TestAccount) -> Bool) -> Set<String> {
+        let names = Set(rows.filter(fits).map { "vercel:" + $0.project.lowercased() })
+        return Set(apps.map(\.id).filter { names.contains($0.lowercased()) })
     }
 
     /// The row has no description yet and could get a suggestion from `deploys logins test suggest`.
@@ -296,7 +304,9 @@ enum TestLoginKeychain {
     var missing: Int { rows.filter { $0.canCreate || $0.canSuggest }.count }
 
     func load() async {
-        let r = await TestAccountsFlow.list()
+        var r = await TestAccountsFlow.list()
+        if r.rows == nil, !Task.isCancelled { r = await TestAccountsFlow.list() }   // a busy Mac or an update of the CLI right now: once more
+        if Task.isCancelled { return }
         if let read = r.rows { rows = read }
         unread = r.rows == nil ? r.why : nil
     }
@@ -373,7 +383,7 @@ struct TestAccountsSection: View {
                                 if let u = r.user, let a = r.url { Text(verbatim: Demo.mask(u) + " · " + Demo.mask(a)).font(.caption).foregroundStyle(.secondary) }
                             }
                             Spacer()
-                            Text(r.stateText).font(.caption).foregroundStyle(r.state == "ready" ? Color.secondary : Color.warningText)
+                            Text(r.stateText).font(.caption).foregroundStyle(r.usable || r.state == "no-login" ? Color.secondary : Color.warningText)
                             if r.canSuggest {
                                 Button(L("Suggestion …", "Vorschlag …")) { Task { await model.suggest(r) } }.disabled(model.busy)
                                     .help(L("Looks at the local checkout only (nothing is run, no .env is read) and shows how this repo could make its test account.",

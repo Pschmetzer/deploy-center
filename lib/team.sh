@@ -500,6 +500,14 @@ team_journal() {  # team_journal <json object>
   if declare -F change_seal >/dev/null; then change_seal "$1"; else jq -c --argjson at "$(date +%s)" '{at:$at} + .' <<< "$1" >> "$TEAM_JOURNAL"; fi   # lib/x-change.sh: prevHash, ticket
 }
 
+# rule_trace <what> <before> <after>: a line in the team journal for a rule that was loosened on this Mac (readonly off,
+# team remove, freeze remove/clear): who, what, before, after. Never fails the command it describes.
+rule_trace() {
+  declare -F team_journal >/dev/null || return 0
+  team_journal "$(jq -nc --arg w "$1" --arg b "$2" --arg a "$3" --arg me "${USER:-$(id -un 2>/dev/null || echo unknown)}" \
+    '{kind:"rule", project:"this Mac", by:$me, note:"\($w): \($b) -> \($a)", what:$w, before:$b, after:$a}')" 2>/dev/null || true
+}
+
 # ---------- the two-person rule ----------
 
 # Approvals of <sha> in <owner/repo> by anyone but <me>, as JSON {have:[{user, via, url}], prs:[...]}.
