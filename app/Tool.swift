@@ -143,6 +143,10 @@ enum Tool {
         if let p = pathCache { return p }
         let p = readSearchPath(); pathCache = p; return p
     }
+    /// Is this program on that PATH?
+    static func has(_ tool: String, path: String = Tool.searchPath) -> Bool {
+        path.split(separator: ":").contains { FileManager.default.isExecutableFile(atPath: "\($0)/\(tool)") }
+    }
     private static let pathLock = NSLock()
     nonisolated(unsafe) private static var pathCache: String?
     /// "Check again" after installing a CLI: it may sit in a folder that is new.

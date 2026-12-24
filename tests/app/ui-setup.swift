@@ -45,6 +45,15 @@ func suite_ui_setup() {
     expect("gh missing: not with gh, nor before the doctor answers", MainTexts.ghMissing(withGh, repos: []) || MainTexts.ghMissing(nil, repos: []), false)
     expect("terminal: gh can be installed", TerminalRun.allowed.contains("brew install gh"), true)
 
+    // The Vercel CLI comes with npm: without it, Node.js goes first.
+    let bare = VercelSteps(cli: false, npm: false, brew: true)
+    expect("vercel setup: Node.js first without npm", bare.commands, ["brew install node", "npm i -g vercel", "vercel login"])
+    expect("vercel setup: every step can run in Terminal", bare.commands.allSatisfy { TerminalRun.allowed.contains($0) }, true)
+    expect("vercel setup: brew.sh only without Homebrew", bare.link == nil && VercelSteps(cli: false, npm: false, brew: false).link != nil, true)
+    expect("vercel setup: npm is there", VercelSteps(cli: false, npm: true, brew: false).commands, ["npm i -g vercel", "vercel login"])
+    expect("vercel setup: the CLI is there", VercelSteps(cli: true, npm: false, brew: false).commands, ["vercel login"])
+    expect("tool on the path", "\(Tool.has("sh", path: "/nowhere:/bin")) \(Tool.has("sh", path: "/nowhere"))", "true false")
+
     // First start also without anything to turn off, once nothing is connected.
     expect("first start: nothing connected", "\(FirstStart.due(done: false, autoOn: 0, nothingConnected: true)) \(FirstStart.due(done: true, autoOn: 0, nothingConnected: true))", "true false")
 
