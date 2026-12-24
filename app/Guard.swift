@@ -246,6 +246,11 @@ private struct GuardLastRun: View {
                                     : L("Still connected, it would have started \(n) builds since.", "Noch verbunden, hätte es seither \(n) Builds ausgelöst."))
                             .font(.caption2).foregroundStyle(.secondary)
                     }
+                    // The price of leaving it on: what this project's builds cost lately (Vercel names them).
+                    if a.platform == "vercel", let c = store.costs?.projects.first(where: { $0.name == a.project }), c.build >= 0.01 {
+                        Text(L("Its builds cost \(uiMoney(c.build)) in the last 14 days.", "Seine Builds kosteten \(uiMoney(c.build)) in den letzten 14 Tagen."))
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
                 }
             }
         } else {
