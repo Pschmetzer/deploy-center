@@ -18,16 +18,31 @@
 
 SV_MAX_JOBS=6
 
-# prices.json: {"vercelUsdPerMinute":0.0, "renderUsdPerMinute":0.0}, written by `deploys price`.
+# prices.json: {"vercelUsdPerMinute":0.0, "<provider id>UsdPerMinute":0.0, …}, written by `deploys price`.
 PRICES="$CONFIG_DIR/prices.json"
 
-# The price of one build minute you set: DEPLOYS_<P>_USD_PER_MIN, else prices.json, else empty.
-sv_rate() {  # sv_rate vercel|render
-  local env
-  case "$1" in vercel) env="${DEPLOYS_VERCEL_USD_PER_MIN:-}" ;; render) env="${DEPLOYS_RENDER_USD_PER_MIN:-}" ;; *) return 0 ;; esac
+# The price of one build minute you set: DEPLOYS_<P>_USD_PER_MIN (dashes become underscores), else prices.json, else empty.
+sv_rate() {  # sv_rate <provider id>
+  local env up
+  case "$1" in ''|*[!a-z0-9-]*) return 0 ;; esac
+  up="$(printf '%s' "$1" | tr 'a-z-' 'A-Z_')"; env="$(printenv "DEPLOYS_${up}_USD_PER_MIN" 2>/dev/null || true)"
   if [ -n "$env" ]; then echo "$env"; return 0; fi
   [ -f "$PRICES" ] || return 0
   jq -r --arg k "${1}UsdPerMinute" '.[$k] // empty | numbers' "$PRICES" 2>/dev/null || true
+}
+
+# Every price you set, as {<id>UsdPerMinute: usd}: all keys of prices.json and DEPLOYS_<P>_USD_PER_MIN (the variables win);
+# vercel and render are always there (null when unset).
+sv_rates_json() {
+  local ids id r out
+  ids="$({ echo vercel; echo render; [ -f "$PRICES" ] && jq -r 'keys[] | select(endswith("UsdPerMinute")) | sub("UsdPerMinute$"; "")' "$PRICES" 2>/dev/null
+    printenv | sed -nE 's/^DEPLOYS_([A-Z0-9_]+)_USD_PER_MIN=.*/\1/p' | tr 'A-Z_' 'a-z-'; } | sort -u)"
+  out='{}'
+  for id in $ids; do
+    r="$(sv_rate "$id")"
+    out="$(jq -c --arg k "${id}UsdPerMinute" --arg v "$r" '. + {($k): ($v | tonumber? // null)}' <<<"$out")"
+  done
+  echo "$out"
 }
 
 
@@ -202,11 +217,11 @@ sv_facts() {  # sv_facts <mode> <days>
   wait
   cached="$(cat "$t"/*.age 2>/dev/null | sort -n | head -n 1)"
   cat_all "$t"/*.json | jq -sc --argjson now "$now" --argjson days "$days" --argjson costs "${costs:-null}" \
-    --arg vr "$(sv_rate vercel)" --arg rr "$(sv_rate render)" --argjson cd "$SV_COST_DAYS" --arg cached "$cached" \
+    --argjson rates "$(sv_rates_json)" --argjson cd "$SV_COST_DAYS" --arg cached "$cached" \
     --arg op "$op" --arg opl "$opl" \
     '{now:$now, days:$days, costs:$costs, costBasisDays:(if $costs then $cd else null end),
       cachedAt:($cached | tonumber? // null), projects:sort_by(.name | ascii_downcase),
-      rates:{vercelUsdPerMinute:($vr | tonumber? // null), renderUsdPerMinute:($rr | tonumber? // null)}}
+      rates:$rates}
      + (if $op + $opl == "" then {} else {filter:{project:(if $op == "" then null else $op end), platform:(if $opl == "" then null else $opl end)}} end)'
   rm -rf "$t"
 }
@@ -232,7 +247,7 @@ def price($f; $p; $team): mins($p) as $m
         elif $m != null and $team != null then {usd:($m * $team), source:"vercel-team-rate"}
         elif $m != null and $f.rates.vercelUsdPerMinute != null then {usd:($m * $f.rates.vercelUsdPerMinute), source:"rate-setting"}
         else {usd:null, source:null} end
-    elif $m != null and $f.rates.renderUsdPerMinute != null then {usd:($m * $f.rates.renderUsdPerMinute), source:"rate-setting"}
+    elif $m != null and ($f.rates[$p.platform + "UsdPerMinute"] // null) != null then {usd:($m * $f.rates[$p.platform + "UsdPerMinute"]), source:"rate-setting"}
     else {usd:null, source:null} end;
 def unit($p): if $p.platform == "vercel" then "build minutes" else "pipeline minutes" end;
 def problem($p): if $p.pushes == null then null

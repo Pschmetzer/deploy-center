@@ -141,6 +141,7 @@ struct SettingsView: View {
             page(.costs) { _ in BalancesCard(); costsSection }
             page(.claude) { proxy in
                 ClaudeSettings { withCalmAnimation { proxy.scrollTo("autofix", anchor: .top) } }
+                ClaudeApprovalsSettings().id("approvals")
                 DesktopSessionsSettings()
                 SessionCleanupCard()
                 AutoCompactCard()

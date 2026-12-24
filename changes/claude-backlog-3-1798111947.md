@@ -1,0 +1,1 @@
+- `disk idle` after a failed search shows the old list with its real age and says the search failed. Retired worktrees are written to a list, and `disk backups` shows the stashed refs with the command to restore them. Cloud sessions of a repo that gh cannot read keep their old state, marked as old, instead of turning into "no PR".

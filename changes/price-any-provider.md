@@ -1,0 +1,1 @@
+- `deploys price set` and `unset` take any provider id (netlify, fly, …); `plan`, `host-compare` and the savings figures read every `<id>UsdPerMinute` and `DEPLOYS_<ID>_USD_PER_MIN`. `plan` shows a host without a price with what it bills by, from its provider.

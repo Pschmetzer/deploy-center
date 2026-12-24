@@ -334,4 +334,15 @@ expect "today: newest first" "$(jq '[.sessions[].time] | . == (sort | reverse)' 
 expect "today: the folder is the last part of cwd" "$(jq -r '.sessions[] | select(.title == "Merged and closed") | .folder' <<<"$tj")" blog
 expect "today: nothing finished says so" "$(DEPLOYS_DESKTOP_SESSIONS_MIDNIGHT=$((now + 60)) d today)" "No Claude session finished today yet."
 
+# cloud sessions: a repo that gh cannot read (offline, not signed in) keeps the old state, marked stale, never "no PR"
+cb="$tmp/cloudbase"; cr="$tmp/cloudrepo"; mkdir -p "$cb/acc/org" "$tmp/ghbin" "$tmp/cloudcfg"; git init -q "$cr"
+jq -n --arg d "$cr" '{cloudSpawnedTasks:[{sessionId:"session_Done1",taskId:"t1",title:"Finished work"}], originCwd:$d}' > "$cb/acc/org/local_cccccccc-0000-4000-8000-000000000001.json"
+printf '#!/bin/sh\necho '"'"'[{"number":7,"state":"MERGED","body":"https://claude.ai/code/session_Done1"}]'"'"'\n' > "$tmp/ghbin/gh"; chmod +x "$tmp/ghbin/gh"
+cloud() { PATH="$tmp/ghbin:$PATH" DEPLOYS_DESKTOP_SESSIONS_BASE="$cb" DEPLOYS_CONFIG="$tmp/cloudcfg" CONFIG_DIR="$tmp/cloudcfg" DEPLOYS_DESKTOP_SESSIONS_FIXTURE="" bash lib/desktopsessions.sh cloud "$@"; }
+cloud refresh >/dev/null 2>&1
+expect "cloud: a readable repo gives done" "$(cloud --json 2>/dev/null | jq -r '.sessions[0].state')" "done"
+printf '#!/bin/sh\nexit 1\n' > "$tmp/ghbin/gh"
+cloud refresh >/dev/null 2>&1
+expect "cloud: an unreadable repo keeps done, marked stale" "$(cloud --json 2>/dev/null | jq -r '.sessions[0] | [.state, .stale] | join(" ")')" "done true"
+
 [ "$fails" = 0 ] && echo "all desktop-sessions tests passed" || { echo "$fails failed"; exit 1; }
