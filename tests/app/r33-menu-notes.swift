@@ -10,7 +10,7 @@ import Foundation
     expect("counter total", MenuBarSummary.counter(.total, waiting: 3, failed: 2, backlog: nil, freeBytes: nil) ?? "", "5")
     expect("counter total none", MenuBarSummary.counter(.total, waiting: 0, failed: 0, backlog: nil, freeBytes: nil) == nil, true)
     expect("counter backlog", MenuBarSummary.counter(.backlog, waiting: 0, failed: 0, backlog: 21, freeBytes: nil) ?? "", "21")
-    expect("free space under a gigabyte keeps a decimal", MenuBarSummary.freeText(400_000_000), "0.4 GB")
+    expect("free space under a gigabyte keeps a decimal", MenuBarSummary.freeText(400_000_000), L("0.4 GB", "0,4 GB"))
     expect("free space of many gigabytes is whole", MenuBarSummary.freeText(120_000_000_000), "120 GB")
     expect("failover is no failure", Item.isFailureState("failover"), false)
     expect("build_failed is a failure", Item.isFailureState("build_failed"), true)
