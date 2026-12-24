@@ -209,7 +209,7 @@ struct RecentDeploysView: View {
 
     /// Who is building what right now, from the lists read in this visit (a saved list may show a build long over).
     @ViewBuilder private var workingNow: some View {
-        let sources = store.projects.compactMap { p in fresh.contains(p.key) ? read[p.key].map { (project: p.shownName, records: $0) } : nil }
+        let sources: [(project: String, records: [DeployRecord])] = store.projects.filter { fresh.contains($0.key) }.map { (project: $0.shownName, records: read[$0.key] ?? []) }
         let groups = TeamDaily.byStarter(RecentDeploys.running(sources, shown: { PrivacyMode.shownAuthor($0) }))
         if !groups.isEmpty {
             Section(L("Building now", "Baut gerade")) {
