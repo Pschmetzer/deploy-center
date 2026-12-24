@@ -434,3 +434,17 @@ window_test_main() {
   else echo "Open at $day $d $t${tz:+ ($tz)}: no rule in $WINDOW applies."; fi
   [ "$(jq -r .denied <<<"$r")" != true ]
 }
+
+# name_denied <name> [<reason the window for all is closed>]: why this project must not start now, or nothing:
+# the shared window of deploy-center.json, a window.json rule that names projects (not asked when the
+# window for all is closed: said already), or a lock. Fails when window.json cannot be read.
+name_denied() {
+  local why w
+  why="$(team_window_denied "$1")"
+  if [ -z "$why" ] && [ -z "${2:-}" ]; then
+    w="$(window_json "$1")" || return 1
+    [ "$(echo "$w" | jq -r .denied)" != true ] || why="the deploy window says \"$(echo "$w" | jq -r .reason)\" for it"
+  fi
+  [ -n "$why" ] || why="$(lock_denied "$1")"
+  [ -z "$why" ] || echo "$why"
+}

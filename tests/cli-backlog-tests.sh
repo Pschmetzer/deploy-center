@@ -33,7 +33,7 @@ cat > "$CURL_IN"; printf 200
 SH
 chmod +x "$tmp/bin/curl"
 export CURL_IN="$tmp/curl-in"
-( export PATH="$tmp/bin:$PATH" DEPLOYS_NOTIFY_URL=https://hook.example.test/x DEPLOYS_LIB=1; . ./deploys; af_notify "Autofix: hello" >/dev/null )
+( PATH="$tmp/bin:$PATH" DEPLOYS_NOTIFY_URL=https://hook.example.test/x DEPLOYS_LIB=1; . ./deploys; af_notify "Autofix: hello" >/dev/null )
 case "$(cat "$CURL_IN" 2>/dev/null)" in *"Autofix: hello"*) ok "af_notify: webhook called" ;; *) fail "af_notify: webhook called" "no text" ;; esac
 
 # completion: --no-cache only for a provider's deploy.

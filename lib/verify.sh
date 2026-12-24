@@ -493,3 +493,11 @@ cron_step() {
   done
   echo "$best"
 }
+
+# follow_stopped <watch's exit code> <project> <what follows>: the end of `deploy --wait` when watch did not end live.
+# 3 is "the platform could not be asked" (the deploy may be fine), 4 is --timeout (it may still go live).
+follow_stopped() {
+  if [ "$1" = 3 ]; then echo "${ERED}Error:${EPLAIN} could not follow $2 to the end$3" >&2; exit 3; fi
+  if [ "$1" = 4 ]; then echo "${ERED}Error:${EPLAIN} $2 is not live yet (--timeout)$3" >&2; exit 4; fi
+  die "$2 did not go live$3"
+}
