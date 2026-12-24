@@ -135,6 +135,25 @@ printf 'Error: not a log\n' > "$VLOG"
 lib 'vercel_logs alpha 10 --runtime' >/dev/null; rc=$?
 expect "runtime log: an answer without a summary is an error" "$rc:$(grep -c 'could not read the runtime log of alpha' "$tmp/err")" "1:1"
 
+# --- following a finished production build that does not serve yet: "built, not live", never "live" ---
+ready() { printf '{"id":"dpl_alpha2","url":"alpha-2.vercel.app","readyState":"READY","target":"%s","readySubstate":"%s"}\n200\n' "$1" "$2" > "$blocked"; }
+watch() { fresh; PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" NO_COLOR=1 /bin/bash ./deploys watch alpha "$@" </dev/null >"$tmp/out" 2>"$tmp/err"; echo $?; }
+ready production STAGED; fresh
+expect "STAGED: phase stays ready, the raw state says it" "$(lib 'vercel_status alpha dpl_alpha2')" "$(printf 'dpl_alpha2\tready\tSTAGED')"
+expect "STAGED: the app gets it too" "$(lib 'vercel_cli_status dpl_alpha2' | jq -r .state)" "STAGED"
+rc="$(watch dpl_alpha2)"
+expect "STAGED: watch asks for a while, then built, not live, with promote" \
+  "$rc:$(calls 'v13/deployments/dpl_alpha2'):$(grep -c 'built, not live.*deploys vercel promote alpha dpl_alpha2' "$tmp/err"):$(grep -c 'Live:' "$tmp/out")" "1:6:1:0"
+ready preview STAGED; fresh
+expect "STAGED is only said of production" "$(lib 'vercel_status alpha dpl_alpha2')" "$(printf 'dpl_alpha2\tready\tREADY')"
+newest=GET_v6_deployments_app_alpha_limit_1_target_production.json
+cp "$tmp/fx/vercel/$newest" "$tmp/newest.bak"
+printf '{"deployments":[{"uid":"dpl_alpha2","state":"READY"}]}\n200\n' > "$tmp/fx/vercel/$newest"
+ready production STAGED
+rc="$(watch)"
+expect "STAGED without a deploy id (verify watches so): not live" "$rc:$(grep -c 'built, not live' "$tmp/err")" "1:1"
+cp "$tmp/newest.bak" "$tmp/fx/vercel/$newest"; cp "$tmp/status.bak" "$blocked"
+
 # --- a finished build that does not serve (readySubstate STAGED) and promote ---
 fx="$tmp/fx/vercel"; list=GET_v6_deployments_limit_100_target_production.json
 v7=GET_v7_deployments_projectId_alpha_target_production_state_READY_limit_1.json
