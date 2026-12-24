@@ -1246,7 +1246,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - app/Providers.swift — „46 PRs waiting“ klingt wie offene PRs
 - app/MainWindow.swift — „56 · 17 wartend“ liest sich wie zwei Projektzahlen ohne Einheit
 - [x] app/DetailViews.swift — Commits lassen sich nicht bis zu einem Stand ausliefern — already there: a waiting commit can be deployed up to
-- [x] app/DetailViews.swift — Risikogrund Migration zeigt nur Dateinamen 
+- [x] app/DetailViews.swift — Risikogrund Migration zeigt nur Dateinamen
 - [x] app/DetailViews.swift — Migrationen werden nicht erklärt — already there: "What does this migration do?"
 - [x] app/Row.swift — „seit 91 Tagen“ ohne Bezug — already there: the tooltip names the oldest waiting commit and the last deploy
 - [x] app/ListMarkdown.swift — Liste kopieren kennt keine PR-Links — already there: copy with pull requests
