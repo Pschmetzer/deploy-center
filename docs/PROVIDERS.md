@@ -159,7 +159,8 @@ where the provider has one, and `list` is `json` where it has no `<p>_cli_list`.
 not have is refused with the list of its commands; `deploys --help` lists them for every
 provider that is on, from the same functions (so a provider's own command, like
 `cloudflare_cli_selftest`, shows up there by being defined). `<p>_setup_hint` (optional) is the
-next step `deploys providers enable <p>` prints while the provider is not set up. `<p> json` adds the branch heads and the
+next step `deploys providers enable <p>` prints while the provider is not set up; `<p>_notice` (optional) is
+printed on every enable (a host that is ending). `<p> json` adds the branch heads and the
 `changed` rule to `<p>_json`. `--json` turns `<p> list` into `<p> json` and `<p> deploy` into
 `<p> deploy-json`. Every older spelling keeps working (`vercel json`, `render deploy-json`, and
 `"$0" "$1" deploy-json` from autofix).

@@ -4896,6 +4896,7 @@ case "${1:-} ${2:-}" in
         job_unlock "$pl"
         if [ "$2" = enable ]; then
           echo "$(meta_str "$p" label) is on."
+          ! declare -F "${p}_notice" >/dev/null || "${p}_notice"   # a host that is ending says so here
           # Not set up yet: the one step that makes it work (a key, or the provider's own setup).
           if ! ( "${p}_ready" ) >/dev/null 2>&1; then
             if declare -F "${p}_setup_hint" >/dev/null; then echo "Next: $("${p}_setup_hint")"
