@@ -24,6 +24,7 @@ await page.goto(`${base}/vercel-build-cost-calculator/?p=10&u=5&c=10&d=1&w=20`);
 expect('calculator: auto-deploy cost from the address', await page.textContent('#now'), '$100');
 expect('calculator: cost by hand', await page.textContent('#after'), '$20');
 expect('calculator: saving', await page.textContent('#save'), '$80');
+expect('calculator: the line for phones shows the same saving', await page.textContent('.peek'), 'You save $80 a month');
 // Under $10 the three results show cents, so they still add up.
 // Deploys by hand per week (?dw=1): one deploy a week is a fifth of one a day.
 await page.goto(`${base}/vercel-build-cost-calculator/?p=10&u=5&c=10&d=1&w=20&dw=1`);
@@ -44,6 +45,7 @@ expect('calculator: cents under $10', await page.textContent('#save'), '$2.00');
 
 await page.goto(`${base}/de/vercel-build-kosten-rechner/?p=10&u=5&c=10&d=1&w=20`);
 expect('Rechner: Ersparnis auf Deutsch', (await page.textContent('#save')).replace(/ /g, ' '), '80 $');
+expect('Rechner: die Zeile fürs Handy', (await page.textContent('.peek')).replace(/\u00a0/g, ' '), 'Du sparst 80 $ im Monat');
 if (await page.$('#bm')) {
   // "1,5" minutes at 4 cents a minute: 6 cents a build
   await page.goto(`${base}/de/vercel-build-kosten-rechner/`);

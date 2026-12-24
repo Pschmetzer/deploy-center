@@ -99,7 +99,7 @@
     "name": "Does Homebrew's zap remove everything?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "It removes the app's settings and error log, but keeps ~/.config/deploys and the keychain items."
+     "text": "It removes the app's settings, error log and the sign-ins of its built-in browsers, but keeps ~/.config/deploys and the keychain items."
     }
    }
   ]
@@ -194,7 +194,7 @@ deploys guard schedule off             # for example; each line names its own of
 <h2 id="addons">3. Disconnect Claude and the add-ons</h2>
 <p>Disconnect Claude Desktop and Claude Code in Settings → Claude, or run <code>claude mcp remove deploy-center --scope user</code>. Uninstall the Claude Code plugin, the VS Code and Raycast extensions and the widgets where you added them.</p>
 <h2 id="app">4. Remove the app and the CLI</h2>
-<pre tabindex="0" role="region" aria-label="Code example: Remove the app and the CLI"><code class="language-bash">brew uninstall --zap --cask deploy-center   # the app, its settings and its error log
+<pre tabindex="0" role="region" aria-label="Code example: Remove the app and the CLI"><code class="language-bash">brew uninstall --zap --cask deploy-center   # the app, its settings, error log and browser sign-ins
 curl -fsSL https://deploycenter.app/install.sh | sh -s -- --uninstall   # the CLI, if installed with the script</code></pre>
 <p>Installed by hand: move Deploy Center to the Trash. The CLI from Homebrew: <code>brew uninstall deploys</code>.</p>
 <h2 id="data">5. Remove the keys and the data</h2>
@@ -206,7 +206,7 @@ rm -rf ~/.config/deploys               # remembered repos, journal, state</code>
 <h2 id="faq">Questions</h2>
   <details><summary>Does uninstalling turn auto-deploy back on?</summary><p>No. Projects stay manual until you reconnect them with <code>autodeploy-on</code> or in each host's dashboard.</p></details>
   <details><summary>Is there an account to delete?</summary><p>No. Deploy Center never had one. It used your own host tokens and CLI logins, which you can revoke at each host.</p></details>
-  <details><summary>Does Homebrew's zap remove everything?</summary><p>It removes the app's settings and error log, but keeps <code>~/.config/deploys</code> and the keychain items.</p></details>
+  <details><summary>Does Homebrew's zap remove everything?</summary><p>It removes the app's settings, error log and the sign-ins of its built-in browsers, but keeps <code>~/.config/deploys</code> and the keychain items.</p></details>
 
 <div class="ctabox">
   <h2>Use Vercel or Render too?</h2>

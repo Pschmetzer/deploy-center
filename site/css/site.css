@@ -92,7 +92,7 @@ details p{color:var(--muted);margin:10px 0 0}
 .calc{display:grid;grid-template-columns:1.1fr .9fr;gap:16px;align-items:stretch;margin:24px 0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
 .field{margin-bottom:20px}
-.field:last-of-type{margin-bottom:0}
+.field:last-child,.field:has(+ .peek){margin-bottom:0}
 .field .fh{display:flex;justify-content:space-between;gap:12px;font-weight:600;font-size:15px;margin-bottom:8px}
 .field .fh input.num{width:5.5em;font:inherit;font-variant-numeric:tabular-nums;color:var(--accent);background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:2px 8px;text-align:right}
 .field .fh output{color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}
