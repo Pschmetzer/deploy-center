@@ -27,7 +27,7 @@ deploys settings diff ~/Desktop/deploy-center-settings.json   # what would chang
 deploys settings import ~/Desktop/deploy-center-settings.json --yes
 ```
 
-Without `--yes` the import only shows what it would write. A file it replaces is kept as `<name>.bak`.
+Without `--yes` the import only shows what it would write. A file it replaces is kept as `<name>.bak.<time>` (and as `<name>.bak` when there is none yet). The team repos and observer mode travel too.
 
 ## 4. Make the keys again
 

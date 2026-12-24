@@ -68,8 +68,37 @@ pw_print() {
       + (if .sinceFirst != null and .sinceFirst != .sincePrevious then ", \(.sinceFirst | delta) since the first" else "" end) end) end' <<<"$1"
 }
 
+# pw_site <platform\x1fname\x1furl>: one row for pw_from; run by probe_par, so up to six sites at a time, each with a
+# folder of its own for the page (a shared file would be written by all of them).
+pw_site() {
+  local pl nm u t code eff html js css nj nc kind a n lost problem commit
+  IFS=$'\x1f' read -r pl nm u <<<"$1"
+  [ -n "$u" ] || return 0
+  t="$(mktemp -d)" || return 0
+  read -r html code eff <<<"$(pw_size "$u/" "$t/page")"; js=0; css=0; nj=0; nc=0; lost=0; problem=""
+  # An error page is not the home page: its bytes are not counted.
+  case "$code" in 2*) ;; 000) html=0; problem="no answer" ;; *) html=0; problem="answers $code" ;; esac
+  if [ -z "$problem" ]; then
+    while IFS=$'\t' read -r kind a; do
+      [ -n "$a" ] || continue
+      read -r n code _ <<<"$(pw_size "$a")"
+      case "$code" in 2*) ;; *) lost=$((lost + 1)); continue ;; esac
+      if [ "$kind" = js ]; then js=$((js + n)); nj=$((nj + 1)); else css=$((css + n)); nc=$((nc + 1)); fi
+    done < <(pw_assets "$(head -c 500000 "$t/page")" "$eff")
+    [ "$lost" = 0 ] || problem="$lost file$([ "$lost" = 1 ] || echo s) did not load"
+  fi
+  # The live commit from the journal, so a jump can be tied to a deploy.
+  # The journal names the platform by its label ("Vercel", "Cloudflare Pages"), older lines by its id.
+  commit="$(jq -rRs --arg p "$pl" --arg l "$(meta_str "$pl" label 2>/dev/null || true)" --arg n "$nm" '[split("\n")[] | fromjson? | select(type == "object" and .name == $n
+      and (((.platform // $p) | ascii_downcase) as $x | $x == ($p | ascii_downcase) or $x == ($l | ascii_downcase))
+      and (.result == "live" or .result == "forced")) | (.commit // .sha // empty)] | last // ""' "$(journal_all_file)" 2>/dev/null)" || commit=""
+  jq -nc --arg p "$pl" --arg n "$nm" --arg u "$u" --argjson h "$html" --argjson j "$js" --argjson c "$css" --argjson nj "$nj" --argjson nc "$nc" --arg cm "$commit" --arg pr "$problem" \
+    '{platform: $p, name: $n, url: $u, html: $h, js: $j, css: $c, files: {js: $nj, css: $nc}, commit: (if $cm == "" then null else $cm[0:12] end), problem: (if $pr == "" then null else $pr end)}'
+  rm -rf "$t"
+}
+
 x_page_weight_main() {
-  local code eff lost problem save=1 names=() all list rows="[]" pl nm u t html js css nj nc kind a n commit hf hist now out usage="Usage: deploys page-weight [<project>...] [--no-save] [--json]"
+  local save=1 names=() all list rows hf hist now out usage="Usage: deploys page-weight [<project>...] [--no-save] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --no-save) save=0 ;;
@@ -89,30 +118,7 @@ x_page_weight_main() {
       | ($d // .url // "") as $u | select($u != "" and ($u | test("^https?://[A-Za-z0-9.-]+")))
       | [.platform, .name, ($u | sub("/+$"; ""))] | join("\u001f")' <<<"$all")"
   if [ "${#names[@]}" -gt 0 ] && [ -z "$list" ]; then die "No production address for ${names[*]}. The projects: deploys list"; fi
-  t="$(mktemp -d)"
-  while IFS=$'\x1f' read -r pl nm u; do
-    [ -n "$u" ] || continue
-    read -r html code eff <<<"$(pw_size "$u/" "$t/page")"; js=0; css=0; nj=0; nc=0; lost=0; problem=""
-    # An error page is not the home page: its bytes are not counted.
-    case "$code" in 2*) ;; 000) html=0; problem="no answer" ;; *) html=0; problem="answers $code" ;; esac
-    if [ -z "$problem" ]; then
-      while IFS=$'\t' read -r kind a; do
-        [ -n "$a" ] || continue
-        read -r n code _ <<<"$(pw_size "$a")"
-        case "$code" in 2*) ;; *) lost=$((lost + 1)); continue ;; esac
-        if [ "$kind" = js ]; then js=$((js + n)); nj=$((nj + 1)); else css=$((css + n)); nc=$((nc + 1)); fi
-      done < <(pw_assets "$(head -c 500000 "$t/page")" "$eff")
-      [ "$lost" = 0 ] || problem="$lost file$([ "$lost" = 1 ] || echo s) did not load"
-    fi
-    # The live commit from the journal, so a jump can be tied to a deploy.
-    # The journal names the platform by its label ("Vercel", "Cloudflare Pages"), older lines by its id.
-    commit="$(jq -rRs --arg p "$pl" --arg l "$(meta_str "$pl" label 2>/dev/null || true)" --arg n "$nm" '[split("\n")[] | fromjson? | select(type == "object" and .name == $n
-        and (((.platform // $p) | ascii_downcase) as $x | $x == ($p | ascii_downcase) or $x == ($l | ascii_downcase))
-        and (.result == "live" or .result == "forced")) | (.commit // .sha // empty)] | last // ""' "$(journal_all_file)" 2>/dev/null)" || commit=""
-    rows="$(jq -c --arg p "$pl" --arg n "$nm" --arg u "$u" --argjson h "$html" --argjson j "$js" --argjson c "$css" --argjson nj "$nj" --argjson nc "$nc" --arg cm "$commit" --arg pr "$problem" \
-      '. + [{platform: $p, name: $n, url: $u, html: $h, js: $j, css: $c, files: {js: $nj, css: $nc}, commit: (if $cm == "" then null else $cm[0:12] end), problem: (if $pr == "" then null else $pr end)}]' <<<"$rows")"
-  done <<<"$list"
-  rm -rf "$t"
+  rows="$(probe_par 6 pw_site <<<"$list" | jq -sc .)"
   hf="$CONFIG_DIR/page-weight.json"
   hist="$(jq -c 'if type == "object" then . else {} end' "$hf" 2>/dev/null)" || hist=""
   [ -n "$hist" ] || hist="{}"

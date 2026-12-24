@@ -55,7 +55,7 @@ struct ProviderInfo: Decodable, Identifiable, Equatable, Sendable {
                                    "netlify": "https://www.netlifystatus.com", "cloudflare": "https://www.cloudflarestatus.com",
                                    "digitalocean": "https://status.digitalocean.com", "amplify": "https://health.aws.amazon.com/health/status",
                                    "railway": "https://status.railway.com", "fly": "https://status.flyio.net"]
-    private static let statuspageHosted: Set<String> = ["vercel", "render", "netlify", "cloudflare", "digitalocean"]
+    private static let statuspageHosted: Set<String> = ["vercel", "render", "netlify", "cloudflare", "digitalocean", "fly"]
     /// The source hosts the status banner also watches, next to the platforms.
     static let gitHosts: [(label: String, page: String, feed: String)] = [
         ("GitHub", "https://www.githubstatus.com", "https://www.githubstatus.com/api/v2/status.json")]
