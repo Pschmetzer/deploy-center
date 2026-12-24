@@ -3,6 +3,10 @@
 import SwiftUI
 
 @MainActor func suite_sessions_hub() {
+    func spin(until done: () -> Bool) {
+        let end = Date().addingTimeInterval(3)
+        while !done() && Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+    }
     var d = HubDraft(text: " --help me \n", folder: "/tmp", place: .worktree, account: "default", model: "opus", effort: "high", mode: "plan")
     expect("hub arguments", d.arguments.joined(separator: "|"), "--bg|--permission-mode|plan|--model|opus|--effort|high|--worktree|--|--help me")
     d.model = ""; d.effort = "wild"; d.mode = "bypassPermissions"; d.place = .local
@@ -60,10 +64,6 @@ import SwiftUI
 
     // The cloud list says how old it is, and a failed read is said instead of swallowed.
     MainActor.assumeIsolated {
-        func spin(until done: () -> Bool) {
-            let end = Date().addingTimeInterval(3)
-            while !done() && Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
-        }
         let hub = SessionsHub()
         Tool.testRunner = { _ in throw ToolError(message: "offline") }
         Task { await hub.refreshCloud() }

@@ -7,7 +7,7 @@ import Foundation
     let st = Store()
     st.doctor = try? JSONDecoder().decode(Doctor.self, from: Data(#"{"jq":true,"githubCli":true,"vercelCli":true,"vercelApi":true,"vercelLoggedIn":true,"renderKey":false}"#.utf8))
     var a = item(changed: true, commits: 2); a.pendingPRs = 2
-    var b = item(changed: true, commits: 1); b.id = "b"; b.name = "b"; b.repo = "acme/b"; b.pendingPRs = 5
+    var b = item(changed: true, commits: 1, repo: "acme/b", named: "b"); b.pendingPRs = 5
     st.items[.vercel] = [a, b]
     st.loadedAt[.vercel] = Date()
     st.menuMuted = [Store.key(b)]
@@ -33,7 +33,7 @@ import Foundation
     var got: [String] = []
     st.withRow(Store.key(a)) { got.append($0.id) }
     expect("notification: a row that is there is used at once", got, [a.id])
-    var late = item(changed: false); late.id = "late"; late.name = "late"
+    let late = item(changed: false, named: "late")
     st.withRow(Store.key(late), timeout: 5) { got.append($0.id) }
     expect("notification: an unread row waits", got.count, 1)
     st.items[.vercel] = [a, b, late]

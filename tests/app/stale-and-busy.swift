@@ -34,6 +34,7 @@ import Foundation
     var finished = 0
     Task { await store.refresh(); finished += 1 }
     spin { FileManager.default.fileExists(atPath: dir.appendingPathComponent("first").path) }
+    ToolShare.shared.outdate()   // as after a command that changes something: the second read starts its own call
     Task { await store.refresh(); finished += 1 }
     spin { finished == 2 }
     expect("sessions: both reads ended", finished, 2)
