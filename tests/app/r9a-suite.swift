@@ -7,6 +7,17 @@ import Security
     r9aTimeChoices()
     r9aErrorHelp()
     r9aKeychainAge()
+    r9aWriteLevel()
+}
+
+private func r9aWriteLevel() {
+    func level(_ s: String) -> String { McpWriteLevel.read(Data(s.utf8))?.rawValue ?? "-" }
+    expect("claude writes: no rule is everything", level("{}"), "on")
+    expect("claude writes: the rule", level(#"{"writes":"preview"}"#), "preview")
+    expect("claude writes: a damaged file is off", level(#"{"damaged":true,"writes":"off"}"#), "off")
+    expect("claude writes: no answer", level("nonsense"), "-")
+    expect("claude writes: more is asked for", McpWriteLevel.on.allowsMore(than: .preview), true)
+    expect("claude writes: less is not", McpWriteLevel.off.allowsMore(than: .preview), false)
 }
 
 private func r9aKeychainAge() {
