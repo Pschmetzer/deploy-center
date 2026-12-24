@@ -26,11 +26,11 @@ func suite_pr_inbox() {
     expect("pr-inbox: your own from deploys prs join", all.map(\.number), [1, 2, 3, 9])
     expect("pr-inbox: reasons unite", all.first { $0.number == 3 }?.reasons ?? [], [PRInboxItem.Reason.comments(1), .conflicts])
 
-    let d = UserDefaults(suiteName: "pr-inbox-test")!
-    d.removePersistentDomain(forName: "pr-inbox-test")
+    let d = UserDefaults(suiteName: testSuite("pr-inbox-test"))!
+    d.removePersistentDomain(forName: testSuite("pr-inbox-test"))
     let first = PRInboxSeen.since("a", defaults: d)
     expect("pr-inbox: before a look, the first opening", PRInboxSeen.since("b", defaults: d), first)
     PRInboxSeen.mark("a", at: since, defaults: d)
     expect("pr-inbox: after a look", PRInboxSeen.since("a", defaults: d), since)
-    d.removePersistentDomain(forName: "pr-inbox-test")
+    d.removePersistentDomain(forName: testSuite("pr-inbox-test"))
 }

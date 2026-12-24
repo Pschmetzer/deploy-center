@@ -19,12 +19,12 @@ import Foundation
     expect("33-7 total", [t.sessions, Int(t.runS), Int(t.tools), Int(t.failures)], [3, 90, 5, 1])
     expect("33-7 markdown lines", SessionControlText.historyMarkdown(rows, demo: false).split(separator: "\n").count, 3)
     expect("33-6 args", SessionControlText.historyArgs(days: 7).suffix(2).joined(separator: " "), "--days 7")
-    let d = UserDefaults(suiteName: "round33")!
-    d.removePersistentDomain(forName: "round33")
+    let d = UserDefaults(suiteName: testSuite("round33"))!
+    d.removePersistentDomain(forName: testSuite("round33"))
     var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(secondsFromGMT: 0)!
     let night = Date(timeIntervalSince1970: 23 * 3600)
     expect("33-8 quiet", SessionControlText.quietNote(d, now: night, calendar: cal, env: ["DEPLOYS_CONTROL_QUIET": "22-7"])?.hasSuffix("07:00") == true, true)
     expect("33-8 not quiet", SessionControlText.quietNote(d, now: night, calendar: cal, env: [:]) ?? "nil", "nil")
-    d.removePersistentDomain(forName: "round33")
+    d.removePersistentDomain(forName: testSuite("round33"))
     expect("33-10 markdown", ShortcutCatalog.markdown([ShortcutGroup(name: "A", entries: [.init(keys: "⌘K", title: "x")])]), "## A\n\n- `⌘K` x")
 }

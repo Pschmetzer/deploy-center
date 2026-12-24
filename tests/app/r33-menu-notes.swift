@@ -29,15 +29,15 @@ import Foundation
     expect("away: nothing deployed, no note", AwayWatch.text(nil, waiting: 3) == nil, true)
     expect("away: waiting added", AwayWatch.text("x", waiting: 2)?.hasPrefix("x · ") == true, true)
 
-    let d = UserDefaults(suiteName: "r33-focus")!
-    d.removePersistentDomain(forName: "r33-focus")
+    let d = UserDefaults(suiteName: testSuite("r33-focus"))!
+    d.removePersistentDomain(forName: testSuite("r33-focus"))
     FocusRule.applyMask(true, d)
     expect("focus turns demo mode on", d.bool(forKey: "demoMode"), true)
     FocusRule.applyMask(false, d)
     expect("and off again", d.bool(forKey: "demoMode"), false)
     d.set(true, forKey: "demoMode"); FocusRule.applyMask(true, d); FocusRule.applyMask(false, d)
     expect("the person's own demo mode stays", d.bool(forKey: "demoMode"), true)
-    d.removePersistentDomain(forName: "r33-focus")
+    d.removePersistentDomain(forName: testSuite("r33-focus"))
 
     expect("tip for a failed deploy", Tips.entry(failed: 1, backlog: 0, speedOn: false).action == .search("is:failed"), true)
     expect("tip for a backlog", Tips.entry(failed: 0, backlog: 40, speedOn: false).text.contains("40"), true)

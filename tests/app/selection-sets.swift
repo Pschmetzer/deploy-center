@@ -4,7 +4,7 @@ import AppKit
 
 @MainActor func suite_selection_sets() {
     // Named selection sets across platforms: saved by name, ticked from the palette, never deployed by themselves.
-    let suite = "dc.test.selectionSets"
+    let suite = testSuite("dc.test.selectionSets")
     guard let d = UserDefaults(suiteName: suite) else { return }
     d.removePersistentDomain(forName: suite)
     defer { d.removePersistentDomain(forName: suite) }

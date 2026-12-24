@@ -19,7 +19,7 @@ func suite_focus_filter() {
     expect("focus: both, its success stays away", both.allows(key: "vercel/atlas", failed: false), false)
 
     // Stored while the Focus is on, removed when it ends (nothing chosen), and over after a day.
-    let d = UserDefaults(suiteName: "focus-test-\(UUID().uuidString)")!
+    let d = UserDefaults(suiteName: testSuite("focus-test"))!
     expect("focus: no rule at first", FocusRule.current(d, now: now) == nil, true)
     FocusRule.store(chosen, d)
     expect("focus: the stored rule holds", FocusRule.current(d, now: now.addingTimeInterval(3600)) == chosen, true)

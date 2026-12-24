@@ -120,7 +120,7 @@ func suite_test_logins() {
 /// http on a local address for test accounts, in both directions: allowed for the registered account on its own local host, refused for
 /// everything else. An isolated defaults suite, no keychain.
 private func localSignIn() {
-    let name = "dc-test-local-\(UUID().uuidString)"
+    let name = testSuite("dc-test-local")
     let d = UserDefaults(suiteName: name)!
     defer { d.removePersistentDomain(forName: name) }
     func page(_ s: String) -> URL? { URL(string: s) }

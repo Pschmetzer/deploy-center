@@ -12,7 +12,7 @@ import AppKit
     expect("quiet: 07:30 is not (the end is open)", night.isQuiet(at(7), calendar: cal), false)
     expect("quiet: equal hours are off", QuietHours(from: 0, to: 0).isQuiet(at(3), calendar: cal), false)
     expect("quiet: ends in 3.5 h at 03:30", Int(night.endsIn(at(3), calendar: cal)), 3 * 3600 + 1800)
-    let d = UserDefaults(suiteName: "dc-r15-quiet-\(UUID().uuidString)")!
+    let d = UserDefaults(suiteName: testSuite("dc-r15-quiet"))!
     d.set(21, forKey: QuietHours.fromKey); d.set(6, forKey: QuietHours.toKey)
     expect("quiet: read from the settings", QuietHours.current(d), QuietHours(from: 21, to: 6))
 }

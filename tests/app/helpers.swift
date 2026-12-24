@@ -2,6 +2,22 @@
 import AppKit
 
 var fails = 0
+/// The name of a settings store for this run alone: two sessions that test at the same time do not clear each other's.
+/// `clearTestSuites()` takes them out of ~/Library/Preferences at the end; a store emptied leaves its file there.
+private var testSuites: Set<String> = []
+func testSuite(_ name: String) -> String {
+    let n = "dc-test-\(name)-\(getpid())"
+    testSuites.insert(n); return n
+}
+func clearTestSuites() {
+    // The preferences are written to the account's own home, also when HOME is another folder (tests/isolate.sh).
+    guard let home = getpwuid(getuid())?.pointee.pw_dir else { return }
+    for n in testSuites {
+        UserDefaults.standard.removePersistentDomain(forName: n)
+        CFPreferencesAppSynchronize(n as CFString)
+        unlink(String(cString: home) + "/Library/Preferences/\(n).plist")
+    }
+}
 /// Compares the printed values: unwrap an optional first (`?? "nil"`), or `Optional("x")` never equals `"x"`.
 func unwrapOptional(_ x: Any) -> Any {
     let m = Mirror(reflecting: x)

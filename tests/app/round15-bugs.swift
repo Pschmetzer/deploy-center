@@ -28,7 +28,7 @@ import AppKit
 
     expect("causes: key has the platform", FailureCauses.key(platform: "render", name: "shop"), "render/shop")
     expect("causes: name of a key", FailureCauses.name(of: "render/shop"), "shop")
-    let d = UserDefaults(suiteName: "dc-r15-causes-\(UUID().uuidString)")!
+    let d = UserDefaults(suiteName: testSuite("dc-r15-causes"))!
     let now = Date()
     FailureCauses.record(project: "vercel/shop", cause: "lockfile", now: now, d)
     FailureCauses.record(project: "render/shop", cause: "memory", now: now, d)

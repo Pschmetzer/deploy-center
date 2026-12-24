@@ -12,7 +12,7 @@ import Foundation
     expect("search: -is:live is excluded, not a word", SearchQuery("-is:live").excluded.first?.live ?? false, true)
     expect("group: operator read", SearchQuery("group:team-a api").group ?? "nil", "team-a")
     expect("group: the rest stays a word", SearchQuery("group:team-a api").terms, ["api"])
-    let d = UserDefaults(suiteName: "groups-test-\(UUID().uuidString)")!
+    let d = UserDefaults(suiteName: testSuite("groups-test"))!
     d.set(["vercel/1": "b", "vercel/2": "a", "vercel/3": "a"], forKey: ProjectGroups.key)
     ProjectGroups.setKey("vercel/9", "New Team", d)
     expect("group: a dropped row joins the group", ProjectGroups.table(d)["vercel/9"] ?? "nil", "New-Team")
