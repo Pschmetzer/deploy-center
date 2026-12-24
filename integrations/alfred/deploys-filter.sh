@@ -32,8 +32,9 @@ fi
 src=0; out="$("$bin" status --json --no-github </dev/null 2>/dev/null)" || src=$?
 # An empty list with a failed exit is "nothing could be read" (an expired token), not "all live".
 jq -e --argjson rc "$src" 'type == "array" and (length > 0 or $rc == 0)' >/dev/null 2>&1 <<<"$out" || say "Could not read the projects" "Run deploys status in a terminal to see why"
-waiting="$("$bin" changed --json </dev/null 2>/dev/null)"
-known=true
+wrc=0; waiting="$("$bin" changed --json </dev/null 2>/dev/null)" || wrc=$?
+# A failed exit leaves projects of unknown state out of the list: missing from it then means nothing.
+known=true; [ "$wrc" = 0 ] || known=false
 jq -e 'type == "array"' >/dev/null 2>&1 <<<"$waiting" || { waiting='[]'; known=false; }
 # Per waiting project the time of its oldest waiting commit (null when unknown).
 waiting="$(jq -c 'map(select(type == "object") | {key: "\(.platform)/\(.name)", value: {since: (.oldestPendingAt // null), commits: (.pendingCommits // null)}}) | from_entries' <<<"$waiting")"

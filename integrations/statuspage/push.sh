@@ -70,8 +70,11 @@ plan="$(jq -r --slurpfile c "$config" --arg f "$failed_as" '
   $c[0].components as $m
   | .[] | select($m[.name] != null)
   | ((.lastState // "") | ascii_downcase) as $s
-  | (if ((.phase // "") == "failed") or ($s | test("fail|error|crash|unhealthy|degraded|abandon|reject")) then $f
-     elif (.phase // "") == "building" or ($s | test("build|queue|init|deploy")) then empty
+  # The shared phase decides (ACTIVE, SUCCEED, deploy:success are all "ready"); the state is guessed only without one.
+  | (.phase // "") as $p
+  | (if $p == "ready" then "operational" elif $p == "failed" then $f elif $p != "" then empty
+     elif $s | test("fail|error|crash|unhealthy|degraded|abandon|reject") then $f
+     elif $s | test("build|queue|init|deploy") then empty
      elif $s | test("ready|live|success") then "operational" else empty end) as $st
   | [.name, $m[.name], $st] | @tsv' <<<"$list")"
 if [ -z "$plan" ]; then echo "Nothing to set: no configured project has a live or failed newest build."; exit 0; fi

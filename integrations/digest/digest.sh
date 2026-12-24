@@ -191,7 +191,8 @@ markdown="$(jq -r --argjson de "$de" '
     | gsub("://"; ":\u200b//") | gsub("(?<w>[Ww][Ww][Ww])\\."; "\(.w)\u200b.");
   def kindtxt: if .kind == "agent" then "agent" + (if (.why | type) == "array" and (.why | length) > 0 then " (" + (.why | map(safe) | join(", ")) + ")" elif (.why | type) == "string" then " (\(.why | safe))" else "" end) else .kind end;
   "# \(.title)", "",
-  (if (.projects | length) == 0 then L("Nothing waiting: every project is on its newest commit."; "Nichts wartet: jedes Projekt ist auf seinem neuesten Commit.")
+  (if (.projects | length) == 0 and .partial then L("The state could not be read completely: nothing is listed, and that does not mean everything is live."; "Stand nicht vollständig lesbar: nichts ist aufgeführt, das heißt nicht, dass alles live ist.")
+   elif (.projects | length) == 0 then L("Nothing waiting: every project is on its newest commit."; "Nichts wartet: jedes Projekt ist auf seinem neuesten Commit.")
    else L("\(.projects | length) project\(if (.projects | length) == 1 then "" else "s" end) waiting: \(.agent) commit\(if .agent == 1 then "" else "s" end) by agents, \(.human) by people.";
           "\(.projects | length) Projekt\(if (.projects | length) == 1 then " wartet" else "e warten" end): \(.agent) Commit\(if .agent == 1 then "" else "s" end) von Agenten, \(.human) von Menschen.") end),
   (if .partial then "", L("Some projects could not be read and are left out (see `deploys changed`)."; "Manche Projekte konnten nicht gelesen werden und fehlen (siehe `deploys changed`).") else empty end),
@@ -227,7 +228,10 @@ $howto}" > "$out"
 # reads it from there (an unedited comment of that account), never from the issue body, which
 # anyone with write access could change between the digest and the label.
 issue_url=""
-if [ "$issue" = 1 ] && [ -z "$names_csv" ]; then
+if [ "$issue" = 1 ] && [ -z "$names_csv" ] && [ "$partial" = true ]; then
+  # Not all was read (an expired token): the list to approve stays.
+  echo "issue: the state could not be read completely; open digests in $repo are left as they are"
+elif [ "$issue" = 1 ] && [ -z "$names_csv" ]; then
   # Nothing waits now: an open digest of today (or earlier) must not approve this morning's list later.
   if [ "$dry" = 1 ]; then
     echo "issue: nothing waiting; open digests in $repo would be closed"
@@ -291,7 +295,7 @@ if [ "$post" = 1 ]; then
     "\(.title)",
     (if .partial then L("(List incomplete: some projects could not be read.)"; "(Liste unvollständig: manche Projekte waren nicht lesbar.)") else empty end),
     (if (.prsUnread // 0) > 0 then L("(\(.prsUnread) PR(s) could not be read: counted as human.)"; "(\(.prsUnread) PR(s) nicht lesbar: als menschlich gezählt.)") else empty end),
-    (if (.projects | length) == 0 then L("Nothing waiting."; "Nichts wartet.") else
+    (if (.projects | length) == 0 then (if .partial then L("The state could not be read completely."; "Stand nicht vollständig lesbar.") else L("Nothing waiting."; "Nichts wartet.") end) else
       L("\(.agent) agent and \(.human) human commit\(if .human == 1 then "" else "s" end) in \(.projects | length) project\(if (.projects | length) == 1 then "" else "s" end).";
         "\(.agent) Agenten- und \(.human) menschliche\(if .human == 1 then "r Commit" else " Commits" end) in \(.projects | length) Projekt\(if (.projects | length) == 1 then "" else "en" end)."),
       (.projects[] | "• \(.name | safe): " + (if .known then L("\(.agent) agent, \(.human) human"; "\(.agent) Agent, \(.human) Mensch") else L("changes waiting"; "Änderungen warten") end)
@@ -320,4 +324,6 @@ fi
 ## Approve
 
 $howto}"
+# An empty list that was not read completely is a failed run, not "nothing to do".
+[ "$partial" = false ] || [ -n "$names_csv" ] || exit 1
 exit "${post_rc:-0}"

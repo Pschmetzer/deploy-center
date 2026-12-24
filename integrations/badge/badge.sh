@@ -52,8 +52,12 @@ lines="$(echo "$list" | jq -r --argjson de "$de" '
   | ((.lastState // "") | ascii_downcase) as $s
   | (if .building or (.phase // "") == "building" then "building"
      elif (.phase // "") == "failed" or ($s | test("fail|error|crash|unhealthy|degraded|abandon|reject")) then "failed" else "" end) as $build
+  # The live deploy or the branch head could not be read (the CLI: UNKNOWN_RULE): neither "up to date" nor never deployed.
+  | (.fetchError != null or (.noRepo == null and (.headError != null
+      or ((.deployable // false) and ((.paused // false) | not) and .headSha == null and .headAt == null)))) as $unknown
   | (if $build == "building" then L("building"; "baut")
      elif $build == "failed" then L("build failed"; "Build fehlgeschlagen")
+     elif $unknown then L("unknown"; "unbekannt")
      elif .changed then
        (if .pendingCommits then L("\(.pendingCommits) commit\(if .pendingCommits == 1 then "" else "s" end) waiting"; "\(.pendingCommits) Commit\(if .pendingCommits == 1 then " wartet" else "s warten" end)")
         else L("changes waiting"; "Änderungen warten") end)
@@ -62,9 +66,9 @@ lines="$(echo "$list" | jq -r --argjson de "$de" '
      else L("up to date"; "aktuell") end) as $what
   # A name on two platforms gets the platform in its file name (vercel-web.svg), so one badge
   # does not overwrite the other; every other name keeps <name>.svg.
-  | [(if (.name as $n | $twice | index($n)) and .platform then "\(.platform)-\(.name)" else .name end), (if $when != "" then "\($when) · \($what)" elif $what == "" then L("not yet"; "noch nie") else "\(L("not yet"; "noch nie")) · \($what)" end),
+  | [(if (.name as $n | $twice | index($n)) and .platform then "\(.platform)-\(.name)" else .name end), (if $when != "" then "\($when) · \($what)" elif $unknown and $build == "" then $what elif $what == "" then L("not yet"; "noch nie") else "\(L("not yet"; "noch nie")) · \($what)" end),
      (if $build == "failed" then "#c0392b" elif $build == "building" then "#007ec6"
-      elif (.liveAt // .lastAt // 0) == 0 then "#6e6e6e" elif .changed then "#9a6700" else "#2e7d32" end),
+      elif $unknown or (.liveAt // .lastAt // 0) == 0 then "#6e6e6e" elif .changed then "#9a6700" else "#2e7d32" end),
      (.platform // "")]
   | @tsv')"
 
