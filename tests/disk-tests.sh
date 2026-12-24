@@ -882,7 +882,7 @@ expect "android-avds: not while an emulator runs" "$(cli disk clear android-avds
 printf '#!/bin/bash\necho /sbin/launchd\n' > "$tmp/bin/ps"; cli disk clear android-avds --yes --only Pixel.avd >/dev/null 2>&1
 expect "android-avds: one goes to the Trash with its .ini" "$([ -d "$HOME/.Trash/Pixel.avd" ] && [ -f "$HOME/.Trash/Pixel.ini" ] && [ -d "$AV/Tablet.avd" ] && echo yes)" yes
 expect "map: kinds for developer caches and virtual devices" "$(bash -c '. lib/diskmap.sh; for p in "$@"; do disk_map_kind "$p"; done' _ /u/.gradle/caches /u/go/pkg/mod /u/.android/avd | tr '\n' ' ')" "dev-caches dev-caches android-avds "
-rm -f "$tmp/bin/go"
+rm -f "$tmp/bin/go"; calm_ps
 
 # media-caches: render files, proxies and previews of libraries and catalogs unchanged for 30 days, not while the app runs.
 printf '#!/bin/bash\ncase "$*" in *Final*) [ -n "${FAKE_FCP_RUNS:-}" ] ;; *) exit 1 ;; esac\n' > "$tmp/bin/pgrep"; chmod +x "$tmp/bin/pgrep"
