@@ -708,14 +708,14 @@ struct PRsCloudSetup: View {
                 TextField(L("Routine ID", "Routinen-ID"), text: $routineId, prompt: Text(status?.routine ?? "trig_…"))
                 Button(L("Save", "Speichern")) { Task { await call(["prs", "cloud", "routine", routineId.trimmingCharacters(in: .whitespaces)]) } }
                     .disabled(!routineId.hasPrefix("trig_"))
-                if status?.routine != nil { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel(L("Set", "Gesetzt")) }
+                if status?.routine != nil { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.good).accessibilityLabel(L("Set", "Gesetzt")) }
             }
             HStack {
                 SecureField(L("API token", "API-Token"), text: $token, prompt: Text("sk-ant-…"))
                 // Kept when saving failed, so it can be tried again without pasting anew.
                 Button(L("Save", "Speichern")) { Task { if await call(["prs", "cloud", "set-token"], stdin: token.trimmingCharacters(in: .whitespacesAndNewlines)) { token = "" } } }
                     .disabled(!token.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("sk-ant-"))
-                if status?.token == true { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel(L("Saved", "Gespeichert")) }
+                if status?.token == true { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.good).accessibilityLabel(L("Saved", "Gespeichert")) }
             }
             if let n = status?.handedOver, n > 0 {
                 Text(L("\(plural(n, "pull request", "pull requests")) handed over, \(status?.lastDay ?? 0) in the last 24 h", "\(plural(n, "Pull Request", "Pull Requests")) übergeben, \(status?.lastDay ?? 0) in den letzten 24 h"))
@@ -882,7 +882,7 @@ struct ClaudeProfilesList: View {
             ForEach(profiles) { p in
                 HStack(spacing: 8) {
                     Image(systemName: p.active == true ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(p.active == true ? Color.green : Color.secondary)
+                        .foregroundStyle(p.active == true ? Color.good : Color.secondary)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(p.name == "default" ? L("Default (CLI login)", "Standard (CLI-Anmeldung)") : p.name).font(.callout)
                         if p.loggedIn == true {
@@ -903,7 +903,7 @@ struct ClaudeProfilesList: View {
                     }
                     Spacer()
                     if p.name == leastUsed {
-                        Text(L("most left", "am meisten frei")).font(.caption2.bold()).foregroundStyle(.green)
+                        Text(L("most left", "am meisten frei")).font(.caption2.bold()).foregroundStyle(Color.good)
                             .help(L("Of the signed-in accounts, this one has used the least of its week. Use switches to it.",
                                     "Von den angemeldeten Konten hat dieses am wenigsten von seiner Woche verbraucht. Verwenden wechselt dorthin."))
                     }
@@ -1074,7 +1074,7 @@ struct CopyableEmail: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
         } label: {
             Text(copied ? L("Copied", "Kopiert") : Demo.mask(email))
-                .foregroundStyle(copied ? AnyShapeStyle(Color.green) : AnyShapeStyle(HierarchicalShapeStyle.primary))
+                .foregroundStyle(copied ? AnyShapeStyle(Color.good) :AnyShapeStyle(HierarchicalShapeStyle.primary))
         }
         .buttonStyle(.plain)
         .onHover { inside in if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() } }

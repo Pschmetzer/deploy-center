@@ -157,7 +157,7 @@ struct DiskIdleSection: View {
                    "Projektordner unter den Aufräum-Ordnern, in denen sich \(model.idle?.days ?? 14) Tage nichts geändert hat, jeder mit einer Empfehlung: Grün kann sicher aufgeräumt werden, Gelb entscheidest du, Rot bleibt. Von selbst wird nichts gelöscht; der Plan legt Dateien nur auf deinen Klick in den Papierkorb."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let e = model.error { Text(Demo.text(e)).foregroundStyle(Color.dangerText).font(.callout).textSelection(.enabled) }
-            if let d = model.done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+            if let d = model.done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(Color.good) }
             if let i = model.idle {
                 if i.folders.isEmpty {
                     Text(L("No idle folders found.", "Keine ruhenden Ordner gefunden.")).font(.callout).foregroundStyle(.secondary)

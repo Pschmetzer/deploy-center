@@ -430,7 +430,7 @@ struct SessionRow: View {
     }
     private var color: Color {
         switch row.state {
-        case "merged": return .green
+        case "merged": return Color.good
         case "waiting": return .orange
         case "stuck": return .red
         case "orphaned": return .purple

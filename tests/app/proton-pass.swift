@@ -11,6 +11,9 @@ func suite_proton_pass() {
                                  login(#""https://shop.example.com""#),
                                  #"{"id":"n","content":{"content":{"Note":{}}}}"#].joined(separator: ",") + #"],"folders":[]}"#
     let hosts: Set<String> = ["shop.example.com", "site.example.com"]
+    let refused = ProtonPass.report(hosts: hosts, found: ["shop.example.com"], saved: 0, failed: [("shop.example.com", "locked")])
+    expect("proton: a login the keychain refused is named with the reason, not as missing there",
+           refused.contains("(locked)") && refused.components(separatedBy: Demo.mask("shop.example.com")).count == 2)
     expectSame("proton: only own apps, the e-mail when there is no user name, www is the same site", ProtonPass.rows(Data(json.utf8), hosts: hosts),
            [.init(host: "shop.example.com", user: "u", password: "pw"), .init(host: "site.example.com", user: "mail@example.com", password: "pw"),
             .init(host: "shop.example.com", user: SavedLogin.passwordOnly, password: "pw")])
