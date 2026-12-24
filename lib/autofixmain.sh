@@ -55,8 +55,9 @@ af_cfg_main() {  # af_cfg_main on|off|status [--json]
 
 af_heads() { DEPLOYS_NO_GITHUB="" with_heads "${all:?}"; }
 af_preview_build() { "$SELF" vercel deploy-json "$1" --preview --sha "$2"; }  # <project> <sha>
-# <deploy id>: ready, failed, canceled or building. `vercel status` takes the id alone and answers JSON.
-af_preview_status() { "$SELF" vercel status "$1" | jq -r '.state // "" | if . == "READY" then "ready" elif . == "ERROR" then "failed" elif . == "CANCELED" then "canceled" else "building" end'; }
+# <deploy id>: ready, failed, canceled, blocked (Vercel refused it; no code error, never built) or building. `vercel status` takes the id alone and answers JSON.
+af_preview_status() { "$SELF" vercel status "$1" | jq -r '.state // "" | if . == "READY" then "ready" elif . == "ERROR" then "failed" elif . == "CANCELED" then "canceled" elif . == "BLOCKED" then "blocked" else "building" end'; }
+af_blocked_text() { echo "Autofix: Vercel blocked the preview build of $1 (often the commit author is not a member of the team), so it cannot say whether main works. Not a code error: autofix leaves it alone."; }  # <project>
 
 # <project> <sha>: a build of exactly this commit failed already, preview or production: it would fail again.
 af_sha_failed() {
@@ -76,7 +77,7 @@ af_fix_gate() {  # af_fix_gate <platform> <project> <merge sha>
     ph="$(jq -r '.state // ""' <<<"$e")"
     if [ "$ph" = building ]; then
       case "$(af_preview_status "$(jq -r .id <<<"$e")" 2>/dev/null </dev/null || true)" in
-        ready) ph=green ;; failed) ph=red ;; canceled) echo deploy; return 0 ;; *) echo wait; return 0 ;;
+        ready) ph=green ;; failed) ph=red ;; canceled) echo deploy; return 0 ;; blocked) af_blocked_text "$p" >&2; echo deploy; return 0 ;; *) echo wait; return 0 ;;
       esac
     fi
     case "$ph" in
@@ -117,7 +118,8 @@ af_main_check() {
       case "$ph" in
         ready)  e="$(jq -c '. + {state:"green", green:.sha, redSince:null}' <<<"$e")" ;;
         failed) e="$(jq -c '. + {state:"red", redSince:(.redSince // .sha)}' <<<"$e")"; af_notify "Autofix: main of $p is red since $(jq -r '.redSince[0:7]' <<<"$e")." ;;
-        canceled) e="$(jq -c '.state = "none"' <<<"$e")" ;;
+        canceled) e="$(jq -c '. + {state:"none", fix:false}' <<<"$e")" ;;
+        blocked) e="$(jq -c '. + {state:"blocked", fix:false}' <<<"$e")"; af_notify "$(af_blocked_text "$p")" ;;
       esac
     # A preview of a merged fix is not replaced by one of a newer head before the fix is decided (af_fix_gate).
     elif [ "$head" != "-" ] && [ "$head" != "$(jq -r '.sha // ""' <<<"$e")" ] && [ "$(jq -r '.fix // false' <<<"$e")" != true ]; then
