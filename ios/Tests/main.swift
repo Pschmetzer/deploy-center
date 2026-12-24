@@ -1316,6 +1316,8 @@ do {
     box.save(ibox); check(NoteInbox.load(ibox) == box, "inbox: round trip")
     ibox.set(Data("not json".utf8), forKey: NoteInbox.defaultsKey)
     check(NoteInbox.load(ibox).entries.isEmpty, "inbox: damaged value is dropped")
+    check(["failed", "live", "recovered", "waiting", "queued", "x"].map { k in NoteInbox.Shown.allCases.filter { $0.holds(k) }.count } == [2, 2, 2, 2, 2, 1],
+          "inbox: each kind shows under All and its own filter, an unknown kind under All only")
     check(EveningSummary.text(live: 0, waiting: 0, failed: 0, asOf: "18:00") == nil
           && EveningSummary.text(live: 2, waiting: 1, failed: 0, asOf: "18:00")?.contains("2") == true, "evening: nothing to tell, counts")
     var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
