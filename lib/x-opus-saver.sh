@@ -120,11 +120,16 @@ opussaver_keep() {  # opussaver_keep <session row>
   printf '%s' "$why"
 }
 
+# Who switched it on: only an explicit true says "the user". Without that it is Deploy Center's default (on until set to false).
+opussaver_origin() {
+  if [ "$(jq -r '.opusSaver == true' "$DSESS_CONF" 2>/dev/null || echo false)" = true ]; then echo "turned on by the user"
+  else echo "Deploy Center's default setting, switch off with deploys opus-saver off"; fi
+}
 opussaver_text_down() {
-  printf '%s' "Deploy Center (opus-saver, turned on by the user): this week's Claude usage is ahead of schedule. At the end of your current step, switch this session to the newest Sonnet model with the Claude app's set_session_model tool (session_id \"self\"). Change only your own model: leave advisor and team:entscheidung subagents as they are. If this session is about architecture, a database migration, security or a hard bug, or you have no such tool, or the user declines: carry on as before and say so in one line."
+  printf '%s' "Deploy Center (opus-saver, $(opussaver_origin)): this week's Claude usage is ahead of schedule. At the end of your current step, switch this session to the newest Sonnet model with the Claude app's set_session_model tool (session_id \"self\"). Change only your own model: leave advisor and team:entscheidung subagents as they are. If this session is about architecture, a database migration, security or a hard bug, or you have no such tool, or the user declines: carry on as before and say so in one line."
 }
 opussaver_text_up() {  # opussaver_text_up <model> <reason>
-  printf '%s' "Deploy Center (opus-saver, turned on by the user): $2, so switch this session back to $1 with the Claude app's set_session_model tool (session_id \"self\") at the end of your current step. If you have no such tool or the user declines: carry on and say so in one line."
+  printf '%s' "Deploy Center (opus-saver, $(opussaver_origin)): $2, so switch this session back to $1 with the Claude app's set_session_model tool (session_id \"self\") at the end of your current step. If you have no such tool or the user declines: carry on and say so in one line."
 }
 
 # opussaver_run <yes 0|1>: one look. With 0 nothing is sent or written.

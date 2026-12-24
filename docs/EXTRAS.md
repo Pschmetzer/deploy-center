@@ -302,6 +302,10 @@ build it sees become ready: a [release](https://docs.sentry.io/api/releases/) na
 it. Each commit is reported once. A report that fails is printed and changes nothing about the deploy. A deploy nobody
 watches is not reported by itself: run `deploys sentry report` afterwards. Observer mode sends nothing.
 
+`deploys verify` also says how many issues Sentry first saw since the live deploy went live, in the set environment
+(`sentry` in `--json`). That needs a token with the scope event:read; if the issues cannot be read it says so, never
+"0". It only informs: the check, its exit code and a rollback are decided by the site alone.
+
 ## vitals: before and after a deploy
 
 ```bash

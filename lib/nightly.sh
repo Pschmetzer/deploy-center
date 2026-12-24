@@ -7,22 +7,24 @@
 # A launchd job (off by default) runs the security check above on each repo of the list, one after
 # the other. Each finding gets a fingerprint; only findings not seen before count. With "fix" on
 # (off by default) the new vulnerable packages and the new Semgrep ERROR findings go to a bug scan,
-# at most NIGHTLY_MAX_SCANS a night, so Claude never sees the same finding twice. A scan that is
+# at most NIGHTLY_MAX_SCANS a night (deploys nightly limit; off: no limit), so Claude never sees the same finding twice. A scan that is
 # refused (open scan PR, daily cap) leaves its findings for the next night. New leaks are only
 # reported: a key is rotated, not fixed. One notification at the end, none when nothing is new.
 # The state is saved after every repo, so a run that breaks off does not give Claude the same findings again; what
 # it had not notified yet (.unsent) goes into the next run's notification.
+# With "backlog" on (off by default) Claude also gets what was there before, NIGHTLY_BATCH findings per repo and night, each once.
 # Nothing is merged or deployed. See docs/SCAN.md.
 # shellcheck source=lib/x-joblock.sh
 declare -F job_lock >/dev/null || . "${BASH_SOURCE[0]%/*}/x-joblock.sh"
 NIGHTLY_LABEL="app.deploycenter.nightly"
-NIGHTLY_FILE="$CONFIG_DIR/nightly.json"             # settings: {at, fix, skip, review, reviewDay}
+NIGHTLY_FILE="$CONFIG_DIR/nightly.json"             # settings: {at, fix, skip, review, reviewDay, backlog, maxScans}
 NIGHTLY_MAX_SCANS="${DEPLOYS_NIGHTLY_MAX_SCANS:-2}"
+NIGHTLY_BATCH=15   # findings a scan gets with the backlog on; it may fix all of them
 NIGHTLY_TOOLS="osv-scanner gitleaks semgrep claude"
 ng_settings() {
   if [ -s "$NIGHTLY_FILE" ] && jq -e 'type == "object"' "$NIGHTLY_FILE" >/dev/null 2>&1; then
-    jq -c '{at:(.at // "03:00"), fix:(.fix == true), skip:(.skip // []), review:(.review == true), reviewDay:(.reviewDay // 7)}' "$NIGHTLY_FILE"
-  else echo '{"at":"03:00","fix":false,"skip":[],"review":false,"reviewDay":7}'; fi
+    jq -c '{at:(.at // "03:00"), fix:(.fix == true), skip:(.skip // []), review:(.review == true), reviewDay:(.reviewDay // 7), backlog:(.backlog == true), maxScans}' "$NIGHTLY_FILE"
+  else echo '{"at":"03:00","fix":false,"skip":[],"review":false,"reviewDay":7,"backlog":false,"maxScans":null}'; fi
 }
 # A damaged file is never replaced by the defaults: a repo left out would be checked (and fixed) again.
 ng_set() { local s; json_keep "$NIGHTLY_FILE"; s="$(ng_settings | jq -c "$@")" && echo "$s" | atomic_write "$NIGHTLY_FILE"; }
@@ -195,7 +197,7 @@ ng_review_all() {
 }
 
 nightly_run() {
-  local started ran=""; started="$(date +%s)"; local checked="" st cfg fix repo br cid prints seen rep newfix fresh newleaks nfix nnew nleak scans=0 reviews=0 sid reason code base total=0 tleak=0 tpr=0 failing="" now
+  local started ran=""; started="$(date +%s)"; local checked="" st cfg fix repo br cid prints seen rep newfix give backlog max fresh newleaks nfix nnew nleak scans=0 reviews=0 sid reason code base total=0 tleak=0 tpr=0 failing="" now
   ng_lock || { echo "nightly: a run is in progress already."; return 0; }
   trap_fn ng_unlock
   log_rotate DeployCenter-nightly
@@ -205,7 +207,13 @@ nightly_run() {
   ck_has osv-scanner || ck_has gitleaks || ck_has semgrep || { trap_pop; ng_unlock; die "No checker is installed: brew install osv-scanner gitleaks semgrep"; }
   # A check or scan left "running" by a reboot would make ng_check skip its repo every night (they are only swept by scan status/list).
   sc_reap 2>/dev/null || true; ck_reap 2>/dev/null || true
-  cfg="$(ng_settings)"; fix="$(echo "$cfg" | jq -r .fix)"; st="$(ng_state)"; now="$(date +%s)"
+  cfg="$(ng_settings)"; fix="$(echo "$cfg" | jq -r .fix)"; backlog="$(echo "$cfg" | jq -r .backlog)"
+  # Local: ng_scan and ng_review_all, called from here, see these values; a scan started by hand keeps its own.
+  max="$(ng_max_scans)"   # before the local one hides the default it reads
+  local NIGHTLY_MAX_SCANS="$max" SCAN_PER_DAY="$SCAN_PER_DAY" SCAN_MAX_FIXES="$SCAN_MAX_FIXES"
+  [ "$NIGHTLY_MAX_SCANS" != 0 ] || { NIGHTLY_MAX_SCANS=999999; SCAN_PER_DAY=999999; }
+  [ "$backlog" != true ] || SCAN_MAX_FIXES="$NIGHTLY_BATCH"
+  st="$(ng_state)"; now="$(date +%s)"
   # What a run that broke off found and never notified.
   total="$(echo "$st" | jq -r '.unsent.new // 0')"; tleak="$(echo "$st" | jq -r '.unsent.leaks // 0')"; tpr="$(echo "$st" | jq -r '.unsent.prs // 0')"
   while IFS=$'\t' read -r repo br; do
@@ -235,7 +243,7 @@ nightly_run() {
     # A linter that runs here for the first time: what it finds now was there before, so it is baseline, not news.
     # The same for Semgrep until it got through the whole repo once (sgOk; a state from before that field: it has findings of it).
     st="$(printf '%s\n%s\n' "$st" "$prints" | jq -sc --arg r "$repo" '.[1] as $p | .[0] | .repos[$r] |= (($p.lint - (.lint // [])) as $new
-      | def linter: startswith("sg|oxlint/") or startswith("sg|ruff/");
+      | def linter: test("^sg[|](oxlint|ruff|shellcheck|fallow)/");
         (if has("sgOk") then .sgOk else any(.seen[]?; startswith("sg|") and (linter | not)) end) as $ok
       | [$p.code[].fp | select(. as $f | any($new[]; . as $t | $f | startswith("sg|\($t)/")) or (($ok | not) and ($f | linter | not)))] as $old
       | .reported = (((.reported // .seen) + $old) | unique) | .seen = ((.seen + $old) | unique) | .lint = ((.lint // []) + $new) | .sgOk = ($ok or $p.sg))')"
@@ -248,11 +256,17 @@ nightly_run() {
     nfix="$(echo "$newfix" | jq length)"; nnew="$(echo "$fresh" | jq length)"; nleak="$(echo "$newleaks" | jq length)"
     total=$((total + nnew)); tleak=$((tleak + nleak))
     sid=""; reason=""; code=""
-    if [ "$nfix" -gt 0 ] && [ "$fix" = true ]; then
+    # What Claude gets: the new findings, and with the backlog on the old ones it never had, NIGHTLY_BATCH in all.
+    give="$newfix"
+    if [ "$backlog" = true ]; then
+      give="$(printf '%s\n%s\n%s\n' "$newfix" "$prints" "$st" | jq -sc --arg r "$repo" --argjson n "$NIGHTLY_BATCH" '.[0] as $new | (.[2].repos[$r].tried // []) as $t
+        | ($new | map(.fp)) as $nf | ($new + [(.[1].osv[], .[1].code[]) | select(.fp as $f | ($nf | index($f) | not) and ($t | index($f) | not))])[0:$n]')"
+    fi
+    if [ "$give" != "[]" ] && [ "$fix" = true ]; then
       if [ "$scans" -ge "$NIGHTLY_MAX_SCANS" ]; then code="limit"
       else
         # Claude gets the new findings only: a file of the same shape as a check, for --findings.
-        jq -n --arg r "$repo" --argjson n "$newfix" '{repo:$r, osv:{items:[$n[] | select(.fp | startswith("osv|")) | .item]}, semgrep:{items:[$n[] | select(.fp | startswith("sg|")) | .item]}}' \
+        jq -n --arg r "$repo" --argjson n "$give" '{repo:$r, osv:{items:[$n[] | select(.fp | startswith("osv|")) | .item]}, semgrep:{items:[$n[] | select(.fp | startswith("sg|")) | .item]}}' \
           > "$SCAN_DIR/checks/$cid-new.json"
         if sid="$(ng_scan "$repo" "$br" "$cid-new")"; then
           scans=$((scans + 1))
@@ -261,6 +275,9 @@ nightly_run() {
              && [ "$(echo "$st" | jq -r --arg r "$repo" '.repos[$r].fixFails // 0')" = 0 ]; then code="refused"; reason="the scan failed; tried again next night"; fi
         else reason="$sid"; sid=""; code="refused"; fi
       fi
+    fi
+    if [ -z "$code" ] && [ -n "$sid" ] && [ "$backlog" = true ]; then
+      st="$(printf '%s\n%s\n' "$st" "$give" | jq -sc --arg r "$repo" '.[1] as $g | .[0] | .repos[$r].tried = (((.repos[$r].tried // []) + [$g[].fp]) | unique)')"
     fi
     # Seen: everything a scan ran on, or everything when Claude does not fix. A refused scan, or
     # one over the limit, keeps its findings for the next night (but they are notified only once).
@@ -302,7 +319,7 @@ nightly_start() {
 }
 nightly_status() {
   local sch=false; ng_scheduled && sch=true
-  ng_state | jq --argjson cfg "$(ng_settings)" --argjson sch "$sch" --argjson max "$NIGHTLY_MAX_SCANS" --arg tools "$(ck_missing)" --arg miss "$(job_missing "$NIGHTLY_LABEL" "$NIGHTLY_TOOLS")" \
+  ng_state | jq --argjson cfg "$(ng_settings)" --argjson sch "$sch" --argjson max "$(ng_max_scans)" --arg tools "$(ck_missing)" --arg miss "$(job_missing "$NIGHTLY_LABEL" "$NIGHTLY_TOOLS")" \
     --argjson runs "$(sc_state | jq -c '[.runs[] | {id, status, prUrl:(.prUrl // null)}]')" \
     '{scheduled:$sch, at:$cfg.at, fix:$cfg.fix, skip:$cfg.skip, review:$cfg.review, reviewDay:$cfg.reviewDay, maxScans:$max, pathMissing:($miss | split(" ") | map(select(. != ""))),
       toolsMissing:($tools | split("\n") | map(select(. != ""))),
@@ -314,6 +331,8 @@ nightly_status() {
            reviewStatus:((.reviewScanId // "-") as $rid | [$runs[] | select(.id == $rid) | .status][0] // null),
            scanStatus:([$runs[] | select(.id == $sid) | .status][0] // null), prUrl:([$runs[] | select(.id == $sid) | .prUrl][0] // null)}] | sort_by(-(.at // 0))}'
 }
+ng_max_scans() { ng_settings | jq -r --arg d "$NIGHTLY_MAX_SCANS" '.maxScans // $d'; }   # 0: no limit
+ng_limit_text() { local m; m="$(ng_max_scans)"; if [ "$m" = 0 ]; then echo "no limit"; else echo "at most $m a night"; fi; }
 nightly_main() {  # nightly_main <run|status|schedule|fix|skip|unskip|list> ...
   case "${1:-}" in
     start)
@@ -339,7 +358,7 @@ nightly_main() {  # nightly_main <run|status|schedule|fix|skip|unskip|list> ...
       esac ;;
     fix)
       case "${2:-}" in
-        on) ng_set '.fix = true'; echo "New findings go to a Claude bug scan (at most $NIGHTLY_MAX_SCANS a night). It opens PRs, never merges or deploys." ;;
+        on) ng_set '.fix = true'; echo "New findings go to a Claude bug scan ($(ng_limit_text)). It opens PRs, never merges or deploys." ;;
         off) ng_set '.fix = false'; echo "The nightly check only reports; Claude fixes nothing by itself." ;;
         "") ng_settings | jq -r 'if .fix then "on" else "off" end' ;;
         *) die "Usage: deploys nightly fix [on|off]" ;;
@@ -348,10 +367,24 @@ nightly_main() {  # nightly_main <run|status|schedule|fix|skip|unskip|list> ...
       case "${2:-}" in
         on) if [ -n "${3:-}" ]; then case "$3" in [1-7]) ng_set --argjson d "$3" '.reviewDay = $d' ;; *) die "Usage: deploys nightly review on [1-7] (1 Monday … 7 Sunday)" ;; esac; fi
             ng_set '.review = true'
-            echo "Once a week (day $(ng_settings | jq -r .reviewDay), 1 Monday … 7 Sunday) Claude reviews each repo's changes of the week. It shares the nightly limit of $NIGHTLY_MAX_SCANS scans with the fixes." ;;
+            echo "Once a week (day $(ng_settings | jq -r .reviewDay), 1 Monday … 7 Sunday) Claude reviews each repo's changes of the week. It shares the nightly scans ($(ng_limit_text)) with the fixes." ;;
         off) ng_set '.review = false'; echo "No weekly review." ;;
         "") ng_settings | jq -r 'if .review then "on (day \(.reviewDay))" else "off" end' ;;
         *) die "Usage: deploys nightly review [on [1-7]|off]" ;;
+      esac ;;
+    backlog)
+      case "${2:-}" in
+        on) ng_set '.backlog = true'; echo "Claude also gets the findings that were there before, up to $NIGHTLY_BATCH per repo and night, each once. Needs: deploys nightly fix on." ;;
+        off) ng_set '.backlog = false'; echo "Only new findings go to Claude." ;;
+        "") ng_settings | jq -r 'if .backlog then "on" else "off" end' ;;
+        *) die "Usage: deploys nightly backlog [on|off]" ;;
+      esac ;;
+    limit)
+      case "${2:-}" in
+        "") ng_limit_text ;;
+        off) ng_set '.maxScans = 0'; echo "The nightly check starts as many scans as there are repos with findings; the daily scan cap does not apply to it." ;;
+        *[!0-9]*|0*|????*) die "Usage: deploys nightly limit [1-999|off]" ;;
+        *) ng_set --argjson n "$2" '.maxScans = $n'; echo "The nightly check starts $(ng_limit_text)." ;;
       esac ;;
     skip|unskip)
       [ -n "${2:-}" ] || die "Usage: deploys nightly $1 <owner/repo>"
@@ -375,6 +408,6 @@ nightly_main() {  # nightly_main <run|status|schedule|fix|skip|unskip|list> ...
       # The full test of each repo in a cloud session every night (lib/x-nightly-tests.sh).
       declare -F x_nightly_tests_main >/dev/null || die "lib/x-nightly-tests.sh is not next to deploys."
       shift; x_nightly_tests_main "$@" ;;
-    *) die "Usage: deploys nightly run|start|status|schedule [on [HH:MM]|off]|fix [on|off]|review [on [1-7]|off]|skip|unskip <owner/repo>|list|history [--limit N]|tests ..." ;;
+    *) die "Usage: deploys nightly run|start|status|schedule [on [HH:MM]|off]|fix [on|off]|review [on [1-7]|off]|backlog [on|off]|limit [N|off]|skip|unskip <owner/repo>|list|history [--limit N]|tests ..." ;;
   esac
 }
