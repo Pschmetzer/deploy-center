@@ -329,7 +329,7 @@ struct ReportBody: View {
             HStack(alignment: .top, spacing: 10) {
                 tile(L("Deploys", "Deploys"), "\(report.deploys)", delta(report.deploys, report.previousDeploys))
                 tile(L("Failures", "Fehler"), "\(report.failed)",
-                     report.failRate.map { L("\(Int(($0 * 100).rounded())) % of deploys", "\(Int(($0 * 100).rounded())) % der Deploys") })
+                     Self.failureDetail(report.failRate, before: report.previousFailed, any: report.previousDeploys > 0))
                 tile(L("Build minutes", "Build-Minuten"), Self.mins(report.buildMinutes),
                      report.previousBuildMinutes > 0 ? L("\(Self.mins(report.previousBuildMinutes)) before", "\(Self.mins(report.previousBuildMinutes)) davor") : nil)
                 tile(L("Saved", "Gespart"), savedText,
@@ -405,6 +405,13 @@ struct ReportBody: View {
         v < 10 ? uiNumber(v, digits: 0...1) : uiInt(Int(v.rounded()))
     }
 
+    /// "20 % of deploys · 3 before": the share now and the count in the span before, when there was one.
+    nonisolated static func failureDetail(_ rate: Double?, before: Int, any: Bool) -> String? {
+        let parts = [rate.map { L("\(Int(($0 * 100).rounded())) % of deploys", "\(Int(($0 * 100).rounded())) % der Deploys") },
+                     any ? L("\(before) before", "\(before) davor") : nil].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     nonisolated static func duration(_ s: Double) -> String {
         let t = Int(s.rounded())
         return t >= 60 ? "\(t / 60)m \(t % 60)s" : "\(t)s"
@@ -416,7 +423,7 @@ struct ReportCommand: Commands {
     var body: some Commands {
         CommandGroup(after: .toolbar) {
             Button(L("Report …", "Bericht …")) { openWindow(id: "report"); NSApp.activate(ignoringOtherApps: true) }
-                .keyboardShortcut("r", modifiers: [.command, .option])
+                .keyboardShortcut("b", modifiers: [.command, .control])
         }
     }
 }

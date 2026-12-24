@@ -204,7 +204,8 @@ final class RemoteScreen: NSObject, ObservableObject {
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             guard session == sid else { return }
-            guard let display = content.displays.first else { await stop("no display"); return }
+            // The main display: perform() turns the phone's taps into points on it, so the picture must be of it too.
+            guard let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) ?? content.displays.first else { await stop("no display"); return }
             let scale = min(1.0, 1280.0 / Double(display.width))
             let cfg = SCStreamConfiguration()
             cfg.width = Int(Double(display.width) * scale); cfg.height = Int(Double(display.height) * scale)
