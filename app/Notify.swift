@@ -284,7 +284,9 @@ enum Notify {
     /// A session waits for the person (SessionAsks): shown even with the app in front; a click brings the window forward.
     static func sessionAsk(_ title: String, _ body: String) {
         keep(title, body, ok: true)
-        add(title, body, id: NotifyRouter.askCategory, category: NotifyRouter.askCategory)
+        // Host and account name stay off the lock screen with "Neutral notifications".
+        let n = neutralText(title, body, failed: false, neutral: UserDefaults.standard.bool(forKey: PrefKeys.neutralNotifications))
+        add(n.title, n.body, id: NotifyRouter.askCategory, category: NotifyRouter.askCategory)
     }
     /// A team agent answered (or failed): a click opens its thread in the Agents window. The link only shows, it sends nothing.
     static func agentReply(_ title: String, _ body: String, thread: UUID, failed: Bool) {
