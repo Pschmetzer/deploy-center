@@ -830,6 +830,25 @@ ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"READY","l
 afrun >/dev/null
 expect "autofix until green: green lifts the stop and ends the streak" "$(af_stopped vercel web && echo stopped || echo free) $(jq -r '.fires[0].green' "$AUTOFIX_STATE")" "free true"
 rm -f "$DEPLOYS_CONFIG/autofix-persist.json" "$DEPLOYS_CONFIG/autofix-stopped.json"
+# groups: the same failure in several projects reads the same once paths, hashes and numbers are gone.
+sig1="$(printf '%s' "error TS2307: Cannot find module '/srv/a/web/src/x.ts' at abc1234" | af_signature)"
+sig2="$(printf '%s' "error TS2307: Cannot find module '/srv/b/blog/src/y.ts' at 9f8e7d6" | af_signature)"
+expect "autofix groups: two projects, one signature" "$([ "$sig1" = "$sig2" ] && echo same || echo "$sig1 | $sig2")" "same"
+expect "autofix groups: a different error is another group" "$(printf '%s' 'error TS2322: Type string is not assignable' | af_signature | grep -c 'ts#: cannot find')" "0"
+expect "autofix groups: bundle only with more than one project" "$(jq -nc --arg s "$sig1" '[{project:"web",platform:"vercel",repo:"o/web",error:"e",signature:$s},{project:"blog",platform:"vercel",repo:"o/blog",error:"e",signature:$s},{project:"api",platform:"render",repo:"o/api",error:"f",signature:"other"},{project:"x",platform:"render",repo:"o/x",error:"",signature:""}]' | af_groups_from | jq -c '[.[] | [(.projects | length), .bundle]]')" '[[2,true],[1,false]]'
+# never: a project that is never handed over automatically stays so when green, and --only still hands it over by hand.
+ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"ERROR","latestId":"d9","latestSha":"eee5555"}]'
+jq -n '{fires:[]}' > "$AUTOFIX_STATE"
+( af_cfg_never add vercel web ) >/dev/null
+: > "$CALLS"; afrun >/dev/null
+expect "autofix never: a listed project gets no automatic hand-over" "$(fired)" "0"
+ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"READY","latestId":"d10","latestSha":"fff6666"}]'
+afrun >/dev/null
+expect "autofix never: green does not lift it" "$(af_stopped vercel web && echo stopped || echo free) $(af_cfg_never list)" "stopped vercel/web"
+expect "autofix never: list --json" "$(af_cfg_never list --json | jq -c '[.[] | [.platform, .project]]')" '[["vercel","web"]]'
+( af_cfg_never remove vercel web ) >/dev/null
+expect "autofix never: remove frees it" "$(af_stopped vercel web && echo stopped || echo free) $(af_cfg_never list)" "free No project is excluded from autofix."
+rm -f "$DEPLOYS_CONFIG/autofix-never.json"
 ALL="$all_before"
 
 # A hanging build is cancelled and handed over at once, as a bisect.

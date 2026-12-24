@@ -254,6 +254,9 @@ struct JournalStatsView: View {
                 DayCloseCard(entries: entries)
                 if days == 7 { WeeklyCompareCard(entries: entries, costs: costs) }
                 figures(p)
+                if let line = JournalStats.cleanRunLine(JournalStats.cleanRun(entries)) {
+                    Text(line).font(.callout.bold())
+                }
                 Text(L("From this Mac's history only; lead time from commit to live needs GitHub and is not counted.",
                        "Nur aus dem Verlauf dieses Macs; die Zeit vom Commit bis live braucht GitHub und fehlt."))
                     .font(.caption).foregroundStyle(.secondary)
@@ -286,6 +289,11 @@ struct JournalStatsView: View {
             ForEach(Array(t), id: \.key) { r in
                 Text("\(Demo.mask(r.name)): \(dur(r.before)) → \(dur(r.recent))").font(.callout)
             }
+        }
+        let spread = JournalStats.buildSpread(recent)
+        if !spread.isEmpty {
+            Text(L("How long builds take (median / p95)", "Wie lange Builds dauern (Median / p95)")).font(.headline)
+            BuildSpreadChart(spread: spread)
         }
         let causes = JournalStats.failureCauses(recent).prefix(5)
         if !causes.isEmpty {

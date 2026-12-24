@@ -610,6 +610,7 @@ deploys autofix --only vercel my-project --again   # noch einmal übergeben, wen
 deploys autodeploy allow vercel my-project 4   # Auto-Deploy für 4 Stunden an (siehe GUARD.de.md)
 deploys autodeploy allowed | revoke vercel my-project   # Auto-Deploy befristet wieder an (1–168 h)
 deploys guard [--dry-run] | status | schedule on|off   # Auto-Deploy aus, wo er ohne Freigabe an ist
+deploys guard report [--days N] [--json]   # wie oft der Wächter eingegriffen hat, aus dem Verlauf der 90 Tage (nur Zähler, keine Kosten)
 deploys perf status [--json]   # wie voll der Mac ist: grün, gelb, rot, und die größten Verbraucher (PERF.de.md)
 deploys perf gate -- npm run verify   # einen schweren Befehl nur starten, wenn Platz ist (perf wait: ohne Befehl)
 deploys night-queue add -- xcodebuild -scheme MyApp test   # schwere lokale Läufe warten aufs Nachtfenster (01:00-06:00) und laufen nacheinander mit voller Last (`schedule on`, `run --yes`); Ergebnisse ins Journal, ein Fehler wird zur Fix-Aufgabe (list, remove, clear, window, autofix; PERF.de.md)
@@ -648,6 +649,7 @@ deploys ai ask my-project --question "will this run a migration?"   # deine eige
 deploys ai slow my-project   # warum seine Builds lange dauern (ai risk = ai ship)
 deploys autofix --preview --only vercel my-project --json   # was eine Übergabe senden würde; sendet nichts
 deploys team init me/my-repo > deploy-center.json   # eine gemeinsame Konfiguration aus den Einstellungen dieses Macs (schreibt selbst nichts)
+deploys team propose me/my-repo            # dieselbe Datei, geprüft; mit --yes ein Draft-Pull-Request, der sie hinzufügt (eine vorhandene deploy-center.json bleibt unberührt)
 deploys schedule daily 09:00 [--when-green] [--by-rules]   # deploy-changed --yes einmal am Tag (launchd oder Cron-Zeile)
 deploys schedule daily 03:00 --when-green --skip-failed --between 03:00-05:00   # nachts gesammelt: was am selben Commit gescheitert ist, wartet; ein Lauf, den launchd zu spät startet (Mac schlief), startet nichts
 deploys schedule daily 09:00 --weekdays   # nur Montag bis Freitag
@@ -674,6 +676,7 @@ deploys autofix schedule on 30m   # den Autofix-Job alle 30 Minuten (5m bis 24h;
 deploys autofix limits [--json] | limits perProject 3 | limits perDay 0   # die Autofix-Obergrenzen je 24 h, in autofix-limits.json geschrieben (0 = keine Obergrenze)
 deploys autofix stats [--days N] [--json]   # die Bilanz aus autofix.json: Übergaben je Projekt, wie viele in einem gemergten Fix endeten, mittlere Zeit bis zum Merge, und dasselbe je Fehlerart (env, auth, quota, outage, dependency, code)
 deploys autofix dismiss <platform> <project>         # keine automatischen Übergaben dieses Projekts mehr, bis sein Build grün ist
+deploys autofix never add|remove <platform> <project> | list [--json]   # ein Projekt, das nie automatisch übergeben wird; bleibt auch bei grünem Build, `--only` geht weiter
 deploys autofix main on | off | status [--json]   # Preview-Build von main nach Merges, ein roter geht an Autofix (an; kostet Build-Minuten, aus stoppt sie)
 deploys hooks install [<repo>] [--hook pre-commit] [--yes]   # vor jedem Push: welche Builds er starten würde (integrations/hooks); --hook pre-commit stoppt einen Commit, der einen Schlüssel hinzufügt
 deploys hooks uninstall | status [<repo>]   # vor jedem Push: welche Builds er starten würde (ein Git-Hook, nicht hooks.d)
