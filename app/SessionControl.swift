@@ -2398,6 +2398,7 @@ struct SessionControlView: View {
                 }
                 .font(.caption).foregroundStyle(.secondary)
             }
+            SessionProjectLine(session: s)
             if let b = SessionControlText.bash(s) {
                 Text(b + (SessionControlText.limitText(s) ?? "")).font(.system(.caption, design: .monospaced)).lineLimit(2)
                     .foregroundStyle((SessionControlText.limitLevel(s) ?? 0) >= 1 ? Color.orange : Color.primary)
