@@ -1,0 +1,2 @@
+- Mac app: the warning that a site which answered fine now says 401 or 403 is no longer lost when the app restarts or a 429 comes in between.
+- Mac app: the watch after a deploy asks with HEAD (GET only when that is not fine), so it no longer adds a page view every minute.
