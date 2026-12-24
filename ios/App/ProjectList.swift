@@ -809,9 +809,12 @@ struct ProjectList: View {
                 .accessibilityInputLabels([L("Roll back", "Zurückrollen")])
             // Greyed out is no answer: say why.
             if !asks.canDeploy(p, store) {
-                Text(store.offline ? L("Offline: deploying is off.", "Offline: Deployen ist aus.") : p.building ? L("A build is running.", "Ein Build läuft.") : L("Nothing to deploy right now.", "Gerade gibt es nichts zu deployen."))
+                Text(p.deployBlocked(running: store.running[p.key] != nil, offline: store.offline) ?? L("Nothing to deploy right now.", "Gerade gibt es nichts zu deployen."))
             }
-            if !asks.canRollBack(p, store) { Text(store.offline ? L("Offline: rolling back is off.", "Offline: Zurückrollen ist aus.") : L("No earlier deploy known.", "Kein früherer Deploy bekannt.")) }
+            if !asks.canRollBack(p, store) {
+                Text(HistoryRows.goBackBlock(offline: store.offline, paused: p.paused, building: p.building, working: store.running[p.key] != nil, neverDeployed: p.neverDeployed)
+                     ?? L("Rolling back is not possible right now.", "Zurückrollen geht gerade nicht."))
+            }
         }
         if let d = p.shownDomain, let url = DetailStatus.domainURL(d) {
             Button { menuUsed(); openURL(url) } label: { Label(L("Open domain", "Domain öffnen"), systemImage: "safari") }
