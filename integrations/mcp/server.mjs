@@ -4252,7 +4252,7 @@ if (["1", "on", "true", "yes"].includes(String(process.env.DEPLOYS_MCP_SESSION_C
     name: "deploys_worklog_add",
     description:
       "Note one check you ran on a pull request or branch (deploys worklog <pr> add): rebased (set up on origin/main), typecheck, tests, lint, build, precheck, or a note; " +
-      "ok true or false, a short text (the command or the suites), your model. Write only what you actually ran and saw; a failed check is written as failed. " +
+      "ok true or false (required except for rebased and note), a short text (the command or the suites), your model. Write only what you actually ran and saw; a failed check is written as failed. " +
       "In the checkout, `deploys worklog <pr> add rebased` measures the base commit itself; here it is taken as you say. " +
       "Information only: no merge waits for it. A text that looks like a secret is refused.",
     inputSchema: {

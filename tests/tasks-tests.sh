@@ -17,6 +17,8 @@ export DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_JOURNAL=
 export DEPLOYS_ROUTINE_API="http://routines.test" DEPLOYS_TASKS_TOKEN="sk-ant-oat01-SECRET" CALLS="$tmp/calls"
 export DEPLOYS_TASKS_LOGINS='{}' CLAUDE_PROFILES_DIR="$tmp/profiles"
 export DEPLOYS_TASKS_ACCOUNT="acct-one-0001" DEPLOYS_NOTIFY_CMD="cat >> '$tmp/notices'"
+# Tasks of this suite are switched on long before the made-up times of its ticks.
+export DEPLOYS_TASKS_CLOCK="2026-11-01 00:00 7"
 unset DEPLOYS_TASKS_PER_DAY DEPLOYS_TASKS_PER_TASK DEPLOYS_TASKS_LATE
 mkdir -p "$HOME" "$DEPLOYS_CONFIG" "$tmp/bin" "$tmp/agents"
 cat > "$tmp/bin/curl" <<'CURL'
@@ -98,6 +100,21 @@ L='{"tasks":[{"id":"late","on":true,"schedule":{"kind":"daily","at":"23:30","day
 expect "R37: after midnight, yesterday's evening slots are still due" "$(echo "$L" | tasks_due 2026-12-15 00:20 2 360 "$E" | tr '\t\n' '= ')" "late=2026-12-14 eve=2026-12-14T23:50 hr=2026-12-14T23 "
 expect "R37: a slot of yesterday already sent is not sent again" "$(echo "$L" | tasks_due 2026-12-15 00:20 2 360 '{"fires":[{"task":"late","slot":"2026-12-14","status":"fired"}]}' | grep -c '^late')" "0"
 expect "R37: more than <late> minutes after yesterday's slot waits" "$(echo "$L" | tasks_due 2026-12-15 06:00 2 360 "$E" | grep -c '2026-12-14')" "0"
+# A task switched on (or added) at 12:00 does not send the slot of 09:00 that passed before.
+printf '{"blocks":[{"id":"a","name":"A","text":"t"}],"tasks":[{"id":"nine","repo":"a/b","blocks":["a"],"on":false,"schedule":{"kind":"daily","at":"09:00","days":[1,2,3,4,5,6,7]}}]}' > "$tmp/on.json"
+on() { DEPLOYS_CONFIG="$tmp/onconf" bash ./deploys tasks "$@"; }
+mkdir -p "$tmp/onconf"; on save < "$tmp/on.json" >/dev/null
+DEPLOYS_TASKS_CLOCK="2026-12-15 12:00 2" on enable nine >/dev/null
+o="$tmp/onconf/tasks.json"
+expect "enable: the time is noted" "$(jq -r '.tasks[0].onAt' "$o")" "2026-12-15T12:00"
+expect "enable: the slot before it is not sent" "$(tasks_due 2026-12-15 12:05 2 360 "$E" < "$o")" ""
+expect "enable: the next day it is" "$(tasks_due 2026-12-16 09:05 3 360 "$E" < "$o" | tr '\t' ' ')" "nine 2026-12-16"
+jq 'del(.tasks[0].onAt) | .tasks[0].name = "n"' "$o" | DEPLOYS_TASKS_CLOCK="2026-12-16 10:00 3" on save >/dev/null
+expect "save: another edit keeps the time" "$(jq -r '.tasks[0].onAt' "$o")" "2026-12-15T12:00"
+jq '.tasks[0].schedule.at = "08:00"' "$o" | DEPLOYS_TASKS_CLOCK="2026-12-16 10:00 3" on save >/dev/null
+expect "save: a new time counts from the change" "$(jq -r '.tasks[0].onAt' "$o")" "2026-12-16T10:00"
+DEPLOYS_TASKS_CLOCK="2026-12-16 11:00 3" on disable nine >/dev/null
+expect "disable: no time left" "$(jq -r '.tasks[0] | has("onAt")' "$o")" "false"
 expect "due: yesterday's send does not count" "$(due 2026-11-30 01:40 1 360 '{"fires":[{"task":"web","slot":"2026-11-29","status":"fired"}]}' | grep -c 'web=')" "1"
 
 # --- the text ---

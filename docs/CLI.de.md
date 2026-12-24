@@ -220,7 +220,7 @@ deploys prs claude auto on|off|status               # zum Claude-Konto mit Platz
 deploys prs drop-check <owner/repo> <branch> <check> --yes   # einen Pflicht-Check, der nie läuft, aus dem Branch-Schutz nehmen (nur von Hand)
 deploys cloud-move [--yes] | on|off                   # Sitzungen, die nichts von diesem Mac brauchen, bitten, in der Cloud weiterzumachen; die Liste zeigt, was noch zu committen oder zu pushen ist
 deploys best-account [--json]            # das Claude-Konto mit dem meisten freien 7-Tage-Limit: neue Sitzungen dort starten
-deploys waiting-sessions [--json] [--archive|--nudge --yes]   # Sitzungen, die auf dich warten: mit gemergtem/geschlossenem PR archivieren, „weiter“ an die, die noch einen Schritt machen (wessen Zug endete, liest eine Nachricht erst, wenn du dort tippst)
+deploys waiting-sessions [--json] [--archive|--nudge --yes]   # Sitzungen, die auf dich warten: mit gemergtem/geschlossenem PR archivieren, „weiter“ an die, die noch einen Schritt machen (wessen Zug endete, liest eine Nachricht erst, wenn du dort tippst); wer dich etwas fragt, bleibt dir überlassen
 deploys done-check [--hours 72] [--json] [--nudge --yes]   # Sitzungen, die „fertig“ melden, aber Dateien uncommittet, ungepusht oder ohne Pull Request hinterließen (Exit 1)
 deploys since-incident <"YYYY-MM-DD HH:MM"|HH:MM|3h> [--project <p>] [--hours 48] [--offline] [--json]   # welche Deploys und Commits live gingen, bevor ein Fehler gemeldet wurde
 deploys questions [--json] [--answer <id> "text" --yes]   # jede offene Frage deiner Sitzungen, die längste Wartezeit zuerst. Eine Antwort wird für die Sitzung gespeichert, in die Zwischenablage gelegt und die Sitzung geöffnet: Eine ruhende Sitzung liest sie erst, wenn du dort etwas schickst
@@ -452,7 +452,7 @@ deploys providers [--json]              # jede Plattform: an oder aus, eingerich
 deploys providers enable netlify        # an; nennt den nächsten Schritt, wenn sie noch nicht eingerichtet ist
 deploys <p> list                        # seine Projekte (JSON, wo es keine Tabelle gibt)
 deploys <p> autodeploy-off <name>|--all # Pushes bauen nicht mehr
-deploys <p> autodeploy-on <name>        # wieder an
+deploys <p> autodeploy-on <name>        # wieder an (--all: nur, was Deploy Center ausgeschaltet hat)
 deploys <p> deploy <name> [--preview]   # ein Deploy starten
 deploys <p> rollback <name>
 deploys <vercel|netlify|cloudflare|firebase> previews <project>   # neueste Vorschau je Pull Request (Cloudflare: je Branch; Firebase: je Preview-Channel, mit Ablaufzeit) mit URL (JSON, nur lesend)
@@ -590,8 +590,8 @@ deploys asof 7d [--project shop]         # was vor 7 Tagen (oder 36h, oder an ei
 deploys error-kind shop                  # die Art eines Build-Fehlers nach festen Regeln (Speicher, Lockfile, fehlendes Modul, Typen, Variablen …) mit der üblichen Lösung; offline, auch `--stdin`; Exit 1, wenn nichts passt
 deploys spikes [--days 30] [--factor 3]  # Tage, an denen ein Projekt viel öfter gebaut hat als sonst; Exit 1, wenn es einen gibt
 deploys host-compare [--price netlify=0.007]  # die Build-Minuten je Projekt und Monat (Journal), bepreist für jede Plattform mit bekanntem Preis; eine Schätzung nur der Minuten
-deploys tag-live shop [--yes]            # ein Git-Tag auf GitHub für den Commit, den der neueste Deploy live brachte (deploy-shop-<UTC-Zeit>; --name wählt); ohne --yes sagt er nur, was er täte
-deploys comment-live shop [--yes]        # „Live auf … seit …" an jedem Pull Request, den der neueste Deploy live brachte, einmal je Pull Request und Commit; ohne --yes nur die Liste
+deploys tag-live shop [--yes]            # ein Git-Tag auf GitHub für den Commit, den der neueste Deploy live brachte (deploy-shop-<UTC-Zeit>; --name wählt); ohne --yes sagt er nur, was er täte. Lehnt ab, wenn der Host diesen Commit nicht ausliefert
+deploys comment-live shop [--yes]        # „Live auf … seit …" an jedem Pull Request, den der neueste Deploy live brachte, einmal je Pull Request und Commit; ohne --yes nur die Liste. Gleiche Prüfung wie tag-live
 deploys commit-status shop [--yes]       # der Commit-Status "deploy-center/live" auf dem Commit, den der neueste Deploy live brachte, für Branch-Regeln und Werkzeuge, die Status lesen (--context benennt um); ohne --yes sagt er nur, was er täte
 deploys comment-next shop [--yes]        # vor dem Deploy: „geht mit dem nächsten Deploy live" an jedem wartenden Pull Request, einmal; ohne --yes nur Liste
 deploys savings-card [--svg]             # übersprungene Builds und gespartes Geld seit Auto-Deploy aus ist (deploys ledger) als Karte zum Teilen; nur Summen, keine Namen

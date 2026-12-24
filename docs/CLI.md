@@ -221,7 +221,7 @@ deploys prs claude auto on|off|status               # switch to the Claude accou
 deploys prs drop-check <owner/repo> <branch> <check> --yes   # take a required check that never runs (GitHub Actions off) out of the branch protection; only by hand
 deploys cloud-move [--yes] | on|off                   # ask sessions that need nothing of this Mac to continue in the cloud; the list shows what is still to commit or push
 deploys best-account [--json]                         # the Claude account with the most free 7-day limit: start new sessions there
-deploys waiting-sessions [--json] [--archive|--nudge --yes]   # sessions that wait for you: archive those with a merged or closed PR, send a "continue" to those that still take a step (one whose turn ended reads a message only once you type there)
+deploys waiting-sessions [--json] [--archive|--nudge --yes]   # sessions that wait for you: archive those with a merged or closed PR, send a "continue" to those that still take a step (one whose turn ended reads a message only once you type there); one that asks you something is left for you
 deploys done-check [--hours 72] [--json] [--nudge --yes]   # sessions that claim "done" but left files uncommitted, unpushed or without a pull request (exit 1)
 deploys since-incident <"YYYY-MM-DD HH:MM"|HH:MM|3h> [--project <p>] [--hours 48] [--offline] [--json]   # which deploys and commits went live before a bug was reported
 deploys questions [--json] [--answer <id> "text" --yes]   # every open question of your sessions, longest wait first. An answer is kept for the session, copied to the clipboard and the session opened: a resting session reads it only once you send something there
@@ -269,7 +269,7 @@ deploys ports [--json]   # which dev server of which session listens on which po
 deploys rate-check [--min-percent 10] [--json]   # how many GitHub calls are left per budget and which jobs can wait when one runs low (exit 1: low, 2: GitHub not answering); pauses nothing
 deploys webhook-check <domain> [--path /p]... [--save] [--json]   # does each webhook path refuse an unsigned POST (400, 401 or 403)? A 2xx is an alarm (exit 1); the paths can be saved per domain (webhook-check.json)
 deploys route-check <domain> [--save] [--path /p]... [--json]   # status codes of the main routes before (--save) and after a deploy, only what changed (exit 1); GET only, kept in route-check.json
-deploys sibling-hold <backend> <web> [--json]   # whether the web stays out of the queue because the backend newest build failed (exit 1: hold, 2: unknown); starts and stops nothing
+deploys sibling-hold <backend> <web> [--json]   # whether the web stays out of the queue because the backend newest build failed or is still running (exit 1: hold, 2: unknown); starts and stops nothing
 deploys undo-window <project> [--seconds 60] [--json]   # whether the deploy just started can still be taken back, cancel while building or rollback within the window; prints the command, runs nothing (exit 1: closed, 2: unknown)
 deploys launch-check <domain> [--json]   # the traffic light before a new site goes live: imprint, privacy, favicon, a real 404, analytics, robots.txt, sitemap (exit 1: red)
 deploys dns-watch [<domain>...] [--save] [--json]   # DNS records (A, AAAA, CNAME, MX, TXT, NS) of every custom domain (of a name with a CNAME only the CNAME) against the saved copy, before and after; --save accepts a change (exit 1: changed)
@@ -472,7 +472,7 @@ deploys providers [--json]              # every platform: on or off, set up or n
 deploys providers enable netlify        # on; says the next step when it is not set up yet
 deploys <p> list                        # its projects (JSON where it has no table)
 deploys <p> autodeploy-off <name>|--all # pushes stop building
-deploys <p> autodeploy-on <name>        # back on
+deploys <p> autodeploy-on <name>        # back on (--all: only what Deploy Center switched off)
 deploys <p> deploy <name> [--preview]   # start one deploy
 deploys <p> rollback <name>
 deploys <vercel|netlify|cloudflare|firebase> previews <project>   # newest preview per pull request (Cloudflare: per branch; Firebase: per preview channel, with its expiry), with its URL (JSON, read only)
@@ -610,8 +610,8 @@ deploys asof 7d [--project shop]         # what was live 7 days ago (or 36h, or 
 deploys error-kind shop                  # the kind of a build failure by fixed rules (memory, lockfile, missing module, types, env …) with the usual fix; offline, also `--stdin`; exit 1 when nothing matches
 deploys spikes [--days 30] [--factor 3]  # days on which one project built far more often than its own normal; exit 1 when there is one
 deploys host-compare [--price netlify=0.007]  # each project's build minutes a month (journal) priced on every platform you have a price for; an estimate of the minutes alone
-deploys tag-live shop [--yes]            # a Git tag on GitHub for the commit the newest deploy took live (deploy-shop-<UTC time>; --name to choose); without --yes only says what it would do
-deploys comment-live shop [--yes]        # "Live on … since …" on each pull request the newest deploy took live, once per pull request and commit; without --yes only lists them
+deploys tag-live shop [--yes]            # a Git tag on GitHub for the commit the newest deploy took live (deploy-shop-<UTC time>; --name to choose); without --yes only says what it would do. Refuses when the host does not serve that commit
+deploys comment-live shop [--yes]        # "Live on … since …" on each pull request the newest deploy took live, once per pull request and commit; without --yes only lists them. Same check as tag-live
 deploys commit-status shop [--yes]       # the commit status "deploy-center/live" on the commit the newest deploy took live, for branch rules and tools that read statuses (--context to rename); without --yes only says what it would do
 deploys comment-next shop [--yes]        # before a deploy: "goes live with the next deploy" on each waiting pull request, once; without --yes only lists them
 deploys savings-card [--svg]             # builds skipped and money saved since auto-deploy is off (deploys ledger) as a card to share; totals only, no names

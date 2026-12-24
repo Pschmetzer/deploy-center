@@ -315,7 +315,7 @@ cloudflare_json() {
          ref:($c.production_branch // .production_branch // null),
          domain:$dom, url:(if $dom then "https://\($dom)" else null end),
          dashboardUrl:"https://dash.cloudflare.com/\($a)/pages/view/\(.name)",
-         lastAt:(($new // {}).created_on | cf_t), liveAt:($live.created_on | cf_t), lastState:(($new // {}).latest_stage | if . and .name then "\(.name):\(.status // "")" else null end),
+         lastAt:(($new // {}).created_on | cf_t), liveAt:(($live.latest_stage.ended_on // $live.created_on) | cf_t), lastState:(($new // {}).latest_stage | if . and .name then "\(.name):\(.status // "")" else null end),
          lastSha:($live.deployment_trigger.metadata.commit_hash // null),
          lastMsg:($live.deployment_trigger.metadata.commit_message // null | if . then split("\n")[0] else null end),
          fetchError:null,
@@ -566,22 +566,27 @@ cloudflare_rollback_target() {
 }
 
 cloudflare_rollback() {
-  local p="$1" id="${2:-}" proj
-  if [ -z "$id" ]; then
-    id="$(cloudflare_rollback_target "$p" | jq -r .id)" || exit 1
-    [ -n "$id" ] || exit 1
-  fi
+  local p="$1" id="${2:-}" proj lock
   case "$id" in *[!A-Za-z0-9-]*) die "\"$id\" is not a Cloudflare deployment id";; esac
   # In a variable: `deploys` calls this behind `||` (no set -e), where a refused name must still end it here.
   proj="$(cf_proj "$p")" || exit 1
+  # Held until it goes stale, and taken before the target is picked: a second run would count from
+  # the new live deploy and go back one step further.
+  lock="$(start_lock "cloudflare-$p")" || exit 1
+  if [ -z "$id" ]; then
+    id="$(cloudflare_rollback_target "$p" | jq -r .id)" || id=""
+    case "$id" in ''|*[!A-Za-z0-9-]*) rm -f "$lock"; exit 1 ;; esac
+  fi
   # A named one must be a good production deployment: Cloudflare would otherwise be asked to roll back to a broken or preview build.
   if [ -n "${2:-}" ]; then
     case "$(cf_call GET "$proj/deployments/$id" | jq -r "$CF_PHASE"'(if .environment == "production" then cf_phase else "preview" end)')" in
       ready) ;;
-      *) die "Cloudflare: $id is not a good production deployment of $p; no rollback" ;;
+      *) rm -f "$lock"; die "Cloudflare: $id is not a good production deployment of $p; no rollback" ;;
     esac
   fi
-  start_post cf_call POST "$proj/deployments/$id/rollback" | jq "$CF_PHASE"' cf_dep | {id, url, state:cf_raw, phase}'
+  local out
+  out="$(start_post cf_call POST "$proj/deployments/$id/rollback")" || { start_unlock "$lock"; exit 1; }
+  printf '%s' "$out" | jq "$CF_PHASE"' cf_dep | {id, url, state:cf_raw, phase}'
 }
 
 # cloudflare_logs <project> [lines] [<id>]

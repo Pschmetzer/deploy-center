@@ -130,12 +130,24 @@ tasks_problems() {
     end' 2>/dev/null || echo "the file is not JSON"
 }
 
-# Writes tasks.json (stdin) after the check; refuses it whole otherwise.
+# Writes tasks.json (stdin) after the check; refuses it whole otherwise. onAt is the minute a task was switched on, or its
+# times changed while on: tasks_due sends no slot from before it.
 tasks_write() {
-  local t p; t="$(mktemp)"; trap_fn exit_rm "$t"; cat > "$t"
+  local t p d hm prev=""; t="$(mktemp)"; trap_fn exit_rm "$t"; cat > "$t"
   p="$(tasks_problems < "$t")"
   [ -z "$p" ] || { rm -f "$t"; die "tasks.json was not changed:"$'\n'"$(printf '%s\n' "$p" | sed 's/^/  /')"; }
-  jq '{version:1} + . | .tasks |= map(.model //= "sonnet" | .on //= false | del(.last))' "$t" | atomic_write "$TASKS_FILE" || die "Could not write $TASKS_FILE"
+  [ ! -s "$TASKS_FILE" ] || prev="$(jq -c 'select(type == "object")' "$TASKS_FILE" 2>/dev/null)" || prev=""
+  [ -n "$prev" ] || prev='{}'
+  # Only what is compared: the block texts of a large file would not fit on a command line.
+  prev="$(jq -c '{tasks: [.tasks[]? | {id, on, onAt, schedule}]}' <<<"$prev" 2>/dev/null)" || prev='{}'
+  read -r d hm _ <<<"$(tasks_clock)"
+  jq --argjson prev "$prev" --arg now "${d}T$hm" '
+    def times: (.schedule // {}) as $s | [$s.kind, (if $s.kind == "once" then $s.date else null end),
+      (if $s.kind == "hourly" then $s.minute else $s.at end), (($s.days // []) | sort)];
+    {version:1} + . | .tasks |= map(.model //= "sonnet" | .on //= false | del(.last, .onAt) | . as $t
+      | ([$prev.tasks[]? | select(.id == $t.id)][0]) as $p
+      | if .on != true then . elif $p.on == true and ($p | times) == ($t | times) then (if $p.onAt then .onAt = $p.onAt else . end)
+        else .onAt = $now end)' "$t" | atomic_write "$TASKS_FILE" || die "Could not write $TASKS_FILE"
   rm -f "$t"
 }
 
@@ -144,7 +156,8 @@ tasks_clock() { if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_TASKS_CLOCK
 
 # The tasks due now, one "<id>\t<slot>" each. A slot is one time a task is meant to run: the date (daily, weekly),
 # date and hour (hourly), date and time (once). Due: on, its slot passed by at most <late> minutes (50 for hourly, so a
-# late send never meets the next hour), and that slot not sent yet (a rate-limited, needs-setup or never-connected send
+# late send never meets the next hour), not from before the task was switched on (once aside: it has no next one), and
+# that slot not sent yet (a rate-limited, needs-setup or never-connected send
 # is tried again, a daily or weekly one for up to a day when it was noted as waiting).
 # Pure: tasks_due <date> <HH:MM> <weekday> <late minutes> <state>; stdin: tasks.json.
 tasks_due() {
@@ -153,13 +166,13 @@ tasks_due() {
     def two: tostring | if length < 2 then "0" + . else . end;
     # The slot of task $t on day $day (weekday $w), with $now the minutes since that day began.
     def slot($day; $w; $now): . as $s
-      | if $s.kind == "once" then (if $s.date == $day then {slot:"\($day)T\($s.at)", m:($s.at | mins), late:$late} else empty end)
+      | if $s.kind == "once" then (if $s.date == $day then {day:$day, slot:"\($day)T\($s.at)", m:($s.at | mins), late:$late} else empty end)
         elif $s.kind == "hourly" then
           (if (($s.days // []) | index($w)) then
              ([(($now - $s.minute) / 60 | floor), 23] | min) as $h
-             | if $h < 0 then empty else {slot:"\($day)T\($h | two)", m:($h * 60 + $s.minute), late:([$late, 50] | min)} end
+             | if $h < 0 then empty else {day:$day, slot:"\($day)T\($h | two)", m:($h * 60 + $s.minute), late:([$late, 50] | min)} end
            else empty end)
-        elif $s.kind == "daily" or $s.kind == "weekly" then (if (($s.days // []) | index($w)) then {slot:$day, m:($s.at | mins), late:$late} else empty end)
+        elif $s.kind == "daily" or $s.kind == "weekly" then (if (($s.days // []) | index($w)) then {day:$day, slot:$day, m:($s.at | mins), late:$late} else empty end)
         else empty end
       | select(($now - .m) >= 0) | .age = $now - .m;
     ($hm | mins) as $now
@@ -171,6 +184,7 @@ tasks_due() {
     | . as $x
     | [$st.fires[] | select(.task == $t.id and (.slot // "") == $x.slot)] as $f
     | select($x.age <= $x.late or ($s.kind != "hourly" and ($f | length) > 0 and $x.age <= 1440))
+    | select($s.kind == "once" or ($f | length) > 0 or "\($x.day)T\($x.m / 60 | floor | two):\($x.m % 60 | two)" >= ($t.onAt // ""))
     | select([$f[] | select(((.status | IN("ratelimited", "needs-setup")) | not) and .retry != true)] | length == 0)
     | "\($t.id)\t\($x.slot)"'
 }
