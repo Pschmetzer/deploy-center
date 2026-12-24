@@ -25,7 +25,7 @@ struct BatchProgressNote: View {
     @ObservedObject var store: Store
 
     var body: some View {
-        let states = store.batch.compactMap { p, id in store.items[p]?.first { $0.id == id }?.state }
+        let states: [RunState] = store.batch.compactMap { (p, id) in store.items[p]?.first { $0.id == id }?.state }
         if let b = BatchProgress.of(states) {
             HStack(spacing: 6) {
                 ProgressView(value: Double(b.live + b.failed), total: Double(b.total)).frame(width: 60).accessibilityHidden(true)
