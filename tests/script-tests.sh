@@ -287,7 +287,7 @@ esac
 CURL
 printf '#!/bin/bash\nexit 44\n' > "$e2e/bin/security"
 # sleep returns at once and counts; CANCEL stands in for Ctrl-C during verify's countdown.
-printf '#!/bin/bash\necho "sleep $1" >> "$E2E/sleeps.log"\n[ "$1" = 1 ] && [ -n "${CANCEL:-}" ] && kill -INT "$PPID"\nexit 0\n' > "$e2e/bin/sleep"
+printf '#!/bin/bash\necho "sleep $1" >> "$E2E/sleeps.log"\n[ -z "${OPENWIN:-}" ] || { rm -f "$E2E/config/window.json"; echo "[\\"web\\"]" > "$E2E/config/ignored.json"; }\n[ "$1" = 1 ] && [ -n "${CANCEL:-}" ] && kill -INT "$PPID"\nexit 0\n' > "$e2e/bin/sleep"
 printf '#!/bin/bash\nexit 0\n' > "$e2e/bin/clear"
 chmod +x "$e2e/bin"/*
 run() {  # run <stdout file> <stderr file> deploys args... ; prints the exit code
@@ -629,6 +629,10 @@ fresh
 echo '{"deny":[{"days":["fri"],"from":"15:00"}]}' > "$e2e/config/window.json"; fresh
 expect "deploy-changed --wait-for-window: closed all along, it looks again, then refuses as before" \
   "$(DEPLOYS_NOW='fri 16:00 2026-11-13' run "$O" "$E" deploy-changed --yes --wait-for-window 3m; started; grep -c 'looking again' "$E"; grep -c 'deploy window says' "$E")" $'1\n0\n3\n1'
+fresh
+expect "deploy-changed --wait-for-window: the list is read after the wait, not before it" \
+  "$(OPENWIN=1 DEPLOYS_NOW='fri 16:00 2026-11-13' run "$O" "$E" deploy-changed --yes --wait-for-window 3m; started; grep -c 'web started' "$O")" $'0\n1\n0'
+rm -f "$e2e/config/ignored.json"; echo '{"deny":[{"days":["fri"],"from":"15:00"}]}' > "$e2e/config/window.json"
 fresh
 expect "deploy-changed --wait-for-window: an open window does not wait" \
   "$(DEPLOYS_NOW='thu 10:00 2026-11-12' run "$O" "$E" deploy-changed --yes --wait-for-window 3m; grep -c 'looking again' "$E")" $'0\n0'

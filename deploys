@@ -4468,8 +4468,19 @@ case "${1:-} ${2:-}" in
       [ "$json" = 1 ] && echo '[]' || echo "It is $(date +%H:%M), outside $betw: nothing was started."
       exit 0
     fi
-    # A closed deploy window refuses a start before any platform is asked (--wait-for-window waits for it below instead).
-    [ -z "$yes" ] || [ -n "$wfw" ] || freeze_check
+    # --wait-for-window: a closed window is waited for (a minute at a time, up to that long) instead of ending the run;
+    # still closed at the end, the refusal below is the same as without it. For cron and launchd. Waited before the list
+    # is read: hours later it would start what was deployed by hand, locked or ignored meanwhile.
+    if [ -n "$yes" ] && [ -n "$wfw" ] && [ "$forced" != 1 ]; then
+      ww=0
+      while w="$(window_json)"; [ "$(jq -r .denied <<<"$w")" = true ] && [ "$ww" -lt "$wfw" ]; do
+        step=$((wfw - ww)); [ "$step" -lt 60 ] || step=60   # the last wait is only as long as what is left
+        [ "$json" = 1 ] || echo "The deploy window is closed ($(jq -r .reason <<<"$w")): looking again in ${step}s, $(( (wfw - ww) / 60 )) min left." >&2
+        sleep "$step"; ww=$((ww + step))
+      done
+    fi
+    # A closed deploy window refuses a start before any platform is asked.
+    [ -z "$yes" ] || freeze_check
     rc=0; list="$(changed_json)" || rc=$?
     window_checked=""   # reading the platforms takes time: the check before the first start looks at the window again
     nonblank "$list" || list="[]"   # a read that printed nothing: jq on empty input prints nothing too, and every check below would misfire
@@ -4507,16 +4518,6 @@ case "${1:-} ${2:-}" in
           "Would start \(c("would-deploy")) now, wait for \(c("would-wait")), skip \(c("would-skip")). Run again with --yes to start them."'
       else echo "Would deploy $([ "$n" = 1 ] && echo this one || echo "these $n"). Run again with --yes to start them."; fi
       exit "$rc"
-    fi
-    # --wait-for-window: a closed window is waited for (a minute at a time, up to that long) instead of ending the run;
-    # still closed at the end, the refusal below is the same as without it. For cron and launchd.
-    if [ -n "$wfw" ] && [ "$forced" != 1 ]; then
-      ww=0
-      while w="$(window_json)"; [ "$(jq -r .denied <<<"$w")" = true ] && [ "$ww" -lt "$wfw" ]; do
-        step=$((wfw - ww)); [ "$step" -lt 60 ] || step=60   # the last wait is only as long as what is left
-        [ "$json" = 1 ] || echo "The deploy window is closed ($(jq -r .reason <<<"$w")): looking again in ${step}s, $(( (wfw - ww) / 60 )) min left." >&2
-        sleep "$step"; ww=$((ww + step))
-      done
     fi
     freeze_check
     # The budget brake (budget.json): over it, this run needs --force "why" as a closed window does.
