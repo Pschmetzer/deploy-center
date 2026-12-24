@@ -213,7 +213,8 @@ af_attempt() {  # <platform> <project>
 # when its process is (checked by the caller), a cloud session gets its window, a merged fix its deploy.
 af_due() {  # <deploy id> <now>
   jq -e --arg d "$1" --argjson t "$2" '[.fires[] | select(.deployId == $d)][0]
-    | if .prState == "merged" then (.mergedSeenAt // .at) + 5400 <= $t
+    | if .needsHuman == true then false
+      elif .prState == "merged" then (.mergedSeenAt // .at) + 5400 <= $t
       elif .prState == "open" then false
       elif .prState == "closed" then .at + 5400 <= $t
       elif .engine == "local" then true

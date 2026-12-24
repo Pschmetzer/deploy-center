@@ -141,8 +141,15 @@ af_local_run() {
   if [ -z "$report" ]; then
     af_local_end "$did" "Claude gave no answer (logged in? run: claude login). $(tail -c 200 "$dir/$did.err" 2>/dev/null | tr '\n' ' ')"
   elif [ -z "$(git -C "$work" status --porcelain)" ]; then
-    af_local_end "$did" "No code change: ${cause:-see the report}"
-    af_notify "Autofix: $p needs you, Claude changed nothing. ${cause}"
+    # A build hand-over goes out once more, with the bisect's facts (af_due). A bisect run that changes nothing either
+    # has nothing new to try: it is left to a person. Codex findings and root cause runs are not repeated anyway.
+    local x='{}' note="Autofix: $p needs you, Claude changed nothing. ${cause}"
+    case "$(echo "$f" | jq -r 'if (.kind // "") != "" then "" elif .bisect == true then "person" else "again" end')" in
+      person) x="$(echo "$f" | jq -c '{needsHuman:true, errorKind:(.errorKind // "no-change")}')" ;;
+      again) note="Autofix: Claude changed nothing in $p; it tries once more with the commits in question. ${cause}" ;;
+    esac
+    af_local_end "$did" "No code change: ${cause:-see the report}" "$x"
+    af_notify "$note"
   else
     af_local_update "$did" '{"step":"pr"}'
     git -C "$work" add -A

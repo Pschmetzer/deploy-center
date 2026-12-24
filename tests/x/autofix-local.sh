@@ -25,6 +25,11 @@ expect "the payload file is gone" "$(ls "$(af_local_dir)" | grep -c payload)" "0
 FIX=0; fire 2; cp "$tmp/pay" "$(af_local_dir)/d1.payload"; ( af_local_run d1 ) >/dev/null 2>&1
 expect "no change: ended with the cause, no PR" "$(jq -c '.fires[0] | [.prState, .step, .error, .fixBranch]' "$AUTOFIX_STATE")" \
   '[null,"done","No code change: a typo in a.js","claude/autofix-web-abcdef1-r2"]'
+expect "no change the first time: it goes out once more" "$(jq -r '.fires[0].needsHuman' "$AUTOFIX_STATE"):$(af_due d1 100 < "$AUTOFIX_STATE" && echo due || echo no)" "null:due"
+fire 2; jq -c '.fires[0].bisect = true' "$AUTOFIX_STATE" > "$o/s" && cp "$o/s" "$AUTOFIX_STATE"
+cp "$tmp/pay" "$(af_local_dir)/d1.payload"; ( af_local_run d1 ) >/dev/null 2>&1
+expect "no change with the bisect too: left to a person, not handed over again" \
+  "$(jq -c '.fires[0] | [.needsHuman, .errorKind]' "$AUTOFIX_STATE"):$(af_due d1 100 < "$AUTOFIX_STATE" && echo due || echo no)" '[true,"no-change"]:no'
 
 # a leftover branch: the same name again (tries back at 1) checks out, and an unpushed commit stays on a branch
 cache="$SCAN_DIR/repos/$(sc_slug me/web)"; b=claude/autofix-web-abcdef1
