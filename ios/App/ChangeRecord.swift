@@ -10,6 +10,7 @@ enum Ticket {
     static let notTickets: Set<String> = ["UTF", "ISO", "SHA", "RFC", "TLS", "SSL", "HTTP", "IPV", "MD", "ES", "WCAG"]
     /// The first ticket named in the text: OPS-123 (not UTF-8, ISO-8601, SHA-256 …), else #42. As change_ticket_in.
     static func find(in text: String) -> String? {
+        let text = withoutPRNumber(text)
         let ns = text as NSString
         if let re = try? NSRegularExpression(pattern: #"\b([A-Z][A-Z0-9]{1,9})-[0-9]+\b"#) {
             for m in re.matches(in: text, range: NSRange(location: 0, length: ns.length))
@@ -19,6 +20,11 @@ enum Ticket {
         }
         if let r = text.range(of: #"#[0-9]+\b"#, options: .regularExpression) { return String(text[r]) }
         return nil
+    }
+    /// Without the number of the pull request itself, as GitHub puts it in a squash or merge commit ("(#12)" at the end of
+    /// a line, "Merge pull request #12"): that is no ticket. The same pattern as change_ticket_in and policy_has_ticket.
+    static func withoutPRNumber(_ text: String) -> String {
+        text.replacingOccurrences(of: #"\(#[0-9]+\)[ \t\r]*(?=\n|$)|Merge pull request #[0-9]+"#, with: "", options: .regularExpression)
     }
     /// The ticket of a deploy: the one typed in, else one in the commit message or pull request title.
     static func of(typed: String, commit: String) -> String? {
