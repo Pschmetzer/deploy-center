@@ -71,7 +71,8 @@ extension Store {
             // A button has one key, so Esc needs its own way to cancel.
             esc = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
                 guard e.keyCode == 53 else { return e }
-                NSApp.abortModal(); return nil
+                MainActor.assumeIsolated { NSApp.abortModal() }
+                return nil
             }
         }
         NSApp.activate(ignoringOtherApps: true)
