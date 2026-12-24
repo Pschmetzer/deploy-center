@@ -25,12 +25,12 @@ DORA_BANDS='def dora_bands: {
 
 # dora_from <now> <days> <project> <merge times JSON {"repo#n": epoch}>: stdin is the journal; one JSON object. Pure.
 dora_from() {
-  jq -cRs --argjson now "$1" --argjson days "$2" --arg p "$3" --argjson merged "$4" "$DORA_BANDS"'
+  jq -cRs --argjson now "$1" --argjson days "$2" --arg p "$3" --argjson merged "$4" "$DORA_BANDS""$PRMERGE_JQ"'
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def median: sort as $s | ($s | length) as $n | if $n == 0 then null elif $n % 2 == 1 then $s[($n - 1) / 2] else (($s[$n / 2 - 1] + $s[$n / 2]) / 2) end;
     def islive: (.platform | IN("cli", "claude", "disk") | not) and (.result == "live" or .result == "forced");
     ($now - $days * 86400) as $since
-    | [split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t <= $now)
+    | [split("\n")[] | fromjson? | select(type == "object") | select(prmerge_failed | not) | . + {t: ts} | select(.t != null and .t <= $now)
         | select($p == "" or ((.name // "") | tostring) == $p)] | sort_by(.t) as $all
     | [$all[] | select(.t >= $since)] as $in
     | [$in[] | select(islive)] as $live

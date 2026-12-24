@@ -310,10 +310,10 @@ team_ack() {
   local id="${1:-}" note="${2:-}" line
   [ -n "$id" ] && [ -n "$note" ] || die_usage "Usage: deploys team ack <at|last> \"what was done after it\"  (at: from deploys team journal --json)"
   [ -s "$TEAM_JOURNAL" ] || die "No team journal yet ($TEAM_JOURNAL): nothing was forced."
-  if [ "$id" = last ]; then line="$(jq -c 'select(.kind == "forced")' "$TEAM_JOURNAL" 2>/dev/null | tail -n 1)"
+  if [ "$id" = last ]; then line="$(jq -cR 'fromjson? | objects | select(.kind == "forced")' "$TEAM_JOURNAL" 2>/dev/null | tail -n 1)"
   else
     case "$id" in *[!0-9]*) die_usage "<at> is the number in \"at\" of a forced line (deploys team journal --json), or last" ;; esac
-    line="$(jq -c --argjson a "$id" 'select(.kind == "forced" and .at == $a)' "$TEAM_JOURNAL" 2>/dev/null | tail -n 1)"
+    line="$(jq -cR --argjson a "$id" 'fromjson? | objects | select(.kind == "forced" and .at == $a)' "$TEAM_JOURNAL" 2>/dev/null | tail -n 1)"
   fi
   [ -n "$line" ] || die "No forced deploy $id in the team journal."
   if declare -F af_mask >/dev/null; then note="$(printf '%s' "$note" | af_mask 2>/dev/null)" || note="[note not stored: it could not be masked]"; fi

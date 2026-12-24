@@ -60,7 +60,7 @@ pf_interval() { case "$1" in budget) echo 21600 ;; claude) echo 600 ;; secrets|h
 # just after midnight stays on its day.
 pf_local_from() {
   local ccs="${3:-}"; [ -n "$ccs" ] || ccs='{}'
-  jq -cRs --argjson now "$1" --argjson rate "$2" --argjson cc "$ccs" '
+  jq -cRs --argjson now "$1" --argjson rate "$2" --argjson cc "$ccs" "$PRMERGE_JQ"'
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def r2: . * 100 | round / 100;
     def ended: .result == "live" or .result == "forced" or .result == "failed" or .result == "cancelled";
