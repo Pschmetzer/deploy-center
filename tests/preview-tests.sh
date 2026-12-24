@@ -336,6 +336,7 @@ po() {  # po <prepare_on or prepare_run> [arguments]: in a subshell with the sta
   local fn="$1"; shift
   (
     export SELF="$tmp/pv/deploys"   # the stand-in, read by preview_main and prepare_run
+    export DEPLOYS_NOTIFY=0         # no desktop notification from a test run; DEPLOYS_NOTIFY_CMD still gets the text
     job_on() { echo "job_on $*"; }
     window_json() { if [ -n "${PREP_WINBAD:-}" ]; then return 1; elif [ -n "${PREP_WIN:-}" ]; then echo "$PREP_WIN"; else echo '{"denied":false}'; fi; }
     "$fn" "$@"
