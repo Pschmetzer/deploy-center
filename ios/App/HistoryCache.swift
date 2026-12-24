@@ -3,7 +3,7 @@
 import Foundation
 
 /// The last history of each project, metadata only (no log text), so the list reads offline.
-/// Kept in UserDefaults; at most `limit` projects (more than an account usually has), oldest dropped.Read from UserDefaults once and then held in memory:
+/// Kept in UserDefaults; at most `limit` projects (more than an account usually has), oldest dropped. Read from UserDefaults once and then held in memory:
 /// the health card asks for every project at every redraw, and each of those asks must not decode the whole dictionary.
 /// Writes go to UserDefaults on a background queue, in order.
 enum HistoryCache {

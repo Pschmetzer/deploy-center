@@ -124,7 +124,7 @@ Wie die App mit ihnen spricht:
 | Stand für die Widgets | `snapshot.json` (App Group) | bis zur ersten Entsperrung, nicht im Backup | bei jedem Abruf ersetzt |
 | Zahl der Pull Requests, die auf deine Freigabe warten, und wann sie gelesen wurde (keine Namen) | `approvals.json` (App Group) | bis zur ersten Entsperrung | beim nächsten Lesen ersetzt; ohne GitHub-Token; „Alle Schlüssel entfernen“ |
 | Freigabe-Liste: der Filter „nur meine“ und die gewählten Kunden | `approvalsOnlyMine`, `approvalsMyClients` | App-Einstellungen | durch dich; „Alle Schlüssel entfernen“ |
-| Deploy-Verlauf (Metadaten wie wer den Deploy gestartet hat, kein Log-Text), bis zu 40 Projekte | `historyCache.v1` | App-Einstellungen | ältestes fällt weg; nach 30 Tagen (7/30/90 in den Einstellungen, MDM retentionDays); „Alle Schlüssel entfernen“ |
+| Deploy-Verlauf (Metadaten wie wer den Deploy gestartet hat, kein Log-Text), bis zu 300 Projekte | `historyCache.v1` | App-Einstellungen | ältestes fällt weg; nach 30 Tagen (7/30/90 in den Einstellungen, MDM retentionDays); „Alle Schlüssel entfernen“ |
 | Namen der Umgebungsvariablen je Projekt (nie ein Wert), für offline | `envNameCache.v1` | App-Einstellungen | ersetzt beim nächsten Lesen; „Alle Schlüssel entfernen“ |
 | Profilpunkte je Projekt und Monat (nur Zahlen), höchstens 24 Monate | `profileHistory` | App-Einstellungen | älteste Monate fallen weg; „Alle Schlüssel entfernen“ |
 | Mitteilungsverlauf, höchstens 100 Einträge | `noteInbox` | App-Einstellungen | nach 30 Tagen; „Alle Schlüssel entfernen“ |
