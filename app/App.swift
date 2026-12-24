@@ -121,7 +121,11 @@ struct SettingsView: View {
             .onAppear { scroll(proxy, on: t) }
             .onChange(of: anchor) { _, _ in scroll(proxy, on: t) }
         }
-        .tabItem { Label(t.title, systemImage: t.symbol) }.tag(t)
+        // A tab item cannot carry a red dot of its own: the title gets one.
+        .tabItem {
+            Label(t.title + (SettingsText.needsLook(t, platforms: store.enabledProviders.map(\.id), doctor: store.doctor, autofix: store.autofix) ? " •" : ""),
+                  systemImage: t.symbol)
+        }.tag(t)
     }
     private func scroll(_ proxy: ScrollViewProxy, on t: SettingsTab) {
         guard !anchor.isEmpty, SettingsTab.resolve(tabRaw) == t else { return }

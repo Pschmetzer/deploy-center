@@ -22,6 +22,13 @@ import AppKit
                               TabFilter.value(tabs, tab: "render", fallback: true)], [true, false, true])
     expect("filter per tab: a new choice replaces the old", TabFilter.value(TabFilter.setting(tabs, tab: "vercel", on: false), tab: "vercel", fallback: true), false)
 
+    // A dot on a settings tab where something is half set up.
+    func half(_ routine: String?, _ token: Bool) -> Bool {
+        SettingsText.needsLook(.claude, platforms: [], doctor: nil, autofix: AutofixReport(routine: routine, token: token, fires: []))
+    }
+    expect("settings dot: routine without token, token without routine", [half("r", false), half(nil, true)], [true, true])
+    expect("settings dot: none when complete or not started", [half("r", true), half(nil, false)], [false, false])
+
     // A cron job runs the newest commit by itself: nothing waits on it.
     let json = #"[{"id":"crn-1","name":"acme","type":"cron_job","paused":false,"auto":false,"deployable":false,"changed":true,"pendingCommits":107,"pendingPRs":107}]"#
     let cron = (try? Store.decode(.render, Data(json.utf8)))?.first
