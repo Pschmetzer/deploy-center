@@ -18,6 +18,8 @@ struct InsightsView: View {
     @State private var histories: [String: [DeployRecord]] = [:]
     @State private var gradeInfo = false
     @State private var reportPage = false
+    /// The year's numbers as a picture, rendered once per change.
+    @State private var picture: Image?
 
     init(store: PhoneStore) {
         self.store = store
@@ -183,7 +185,11 @@ struct InsightsView: View {
                                   preview: SharePreview(title)) {
                             Label(L("Share the review as text", "Rückblick als Text teilen"), systemImage: "square.and.arrow.up")
                         }.managedShare()
-                        if let image = reviewImage(review, title: title) {
+                        // Rendering is work on the main thread: only when the numbers or the year change.
+                        .task(id: "\(title) \(review.deploys) \(review.failures) \(review.cleanStreak) \(appLanguage)") {
+                            picture = reviewImage(review, title: title)
+                        }
+                        if let image = picture {
                             ShareLink(item: image, preview: SharePreview(title, image: image)) {
                                 Label(L("Share the review as a picture", "Rückblick als Bild teilen"), systemImage: "photo")
                             }.managedShare()
