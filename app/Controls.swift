@@ -10,10 +10,17 @@ extension View {
 
 /// The language the app shows, as a Locale: dates and times follow it, not only the Mac's region.
 /// The Mac's region stays when it speaks that language (Swiss and Austrian number formats); else Germany or the US.
-var uiLocale: Locale {
-    let region = Locale.current.region?.identifier ?? ""
-    if isGerman { return Locale(identifier: ["AT", "CH", "LI", "LU"].contains(region) ? "de_\(region)" : "de_DE") }
-    return Locale(identifier: ["GB", "AU", "CA", "IE", "NZ", "IN", "ZA"].contains(region) ? "en_\(region)" : "en_US")
+var uiLocale: Locale { appLocale(german: isGerman, system: .current) }
+/// The app's language with the Mac's own 12 or 24 hour clock.
+func appLocale(german: Bool, system: Locale) -> Locale {
+    let region = system.region?.identifier ?? ""
+    let id = german ? (["AT", "CH", "LI", "LU"].contains(region) ? "de_\(region)" : "de_DE")
+        : (["GB", "AU", "CA", "IE", "NZ", "IN", "ZA"].contains(region) ? "en_\(region)" : "en_US")
+    // Only where the two differ: an override also drops the leading zero of "02:00" in German.
+    let plain = Locale(identifier: id)
+    guard plain.hourCycle != system.hourCycle else { return plain }
+    var c = Locale.Components(identifier: id); c.hourCycle = system.hourCycle
+    return Locale(components: c)
 }
 /// "9:12 AM" / "09:12", in the app's language.
 /// Money as the app's language writes it, not the Mac's region.

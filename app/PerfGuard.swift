@@ -287,8 +287,7 @@ final class PerfMonitor: ObservableObject {
     /// The message with its time, for the menu and the panel. Pure.
     static func stamped(_ text: String, at: Date?) -> String {
         guard let at else { return text }
-        let f = DateFormatter(); f.dateFormat = "HH:mm"
-        return f.string(from: at) + "  " + text
+        return uiTime(at) + "  " + text
     }
 
     var messageLine: String? { message.map { Self.stamped($0, at: messageAt) } }

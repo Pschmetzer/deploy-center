@@ -19,5 +19,20 @@ func suite_risky_times() {
     expect("risky: several lines, one matches", RiskyTimes.isRisky("mon 08:00-09:00\nfri 15:00-24:00", at: fri, local: utc), true)
     expect("risky: a bad line is named", RiskyTimes.problem("fri 15:00-24:00\nsoon 9-10"), "soon 9-10")
     expect("risky: good lines have no problem", RiskyTimes.problem("fri 15:00-24:00\n\ndaily 22:00-23:00") == nil, true)
-    expect("risky: the hint names the moment", RiskyTimes.hint("fri 15:00-24:00", at: fri, local: utc)?.contains("16:40") ?? false, true)
+    let clock24 = Locale(identifier: "de_DE")
+    expect("risky: the hint names the moment", RiskyTimes.hint("fri 15:00-24:00", at: fri, local: utc, locale: clock24)?.contains("16:40") ?? false, true)
+
+    // The app's language with the Mac's clock, whatever the clock of the Mac that runs this.
+    var us24 = Locale.Components(identifier: "de_DE"); us24.hourCycle = .zeroToTwentyThree
+    var de12 = Locale.Components(identifier: "de_DE"); de12.hourCycle = .oneToTwelve
+    func shown(_ german: Bool, _ mac: Locale) -> String {
+        var s = Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale(german: german, system: mac)); s.timeZone = utc
+        return fri.formatted(s)
+    }
+    expect("clock: English on a 24 hour Mac", shown(false, Locale(components: us24)), "16:40")
+    expect("clock: German keeps its own form", shown(true, Locale(components: us24)), "16:40")
+    expect("clock: English on a 12 hour Mac", shown(false, Locale(identifier: "en_US")).hasSuffix("PM"), true)
+    expect("clock: German on a 12 hour Mac", shown(true, Locale(components: de12)).hasSuffix("PM"), true)
+    let week = ClaudeLimitText.when(fri.timeIntervalSince1970, locale: Locale(identifier: "en_US"))
+    expect("clock: the Claude reset follows the clock", week.hasSuffix("PM"), true)
 }
