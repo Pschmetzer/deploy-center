@@ -45,6 +45,9 @@ expect "morning: the text names the waiting project" "$(morning_text <<<"$out" |
 out="$(morning_from "$now" 24 '{}' '{"fires":[]}' null < /dev/null)"
 expect "morning: nothing at all, waiting not read" "$(morning_line <<<"$out")" "0 deployed, 0 failed, 0 PRs merged"
 expect "morning: the text says waiting was not read" "$(morning_text <<<"$out" | grep -c 'Still waiting: not read')" "1"
+# A busy day's state is over 1 MB: too long for an argument, so jq reads it as a file.
+big="$(jq -nc --argjson at "$((now - 60))" '{events: [range(5000) | {at: $at, kind: "merge", result: "merged", repo: "acme/web", pr: ., title: ("x" * 200)}]}')"
+expect "morning: a large state is read" "$(morning_from "$now" 24 "$big" '{"fires":[]}' null < /dev/null | jq '.merged | length')" "5000"
 
 # --- Claude Code sessions that need someone (deploys control) ---
 expect "morning: no session control, no sessions" "$(morning_sessions <<<'{}' | jq -c .sessions)" "null"
@@ -90,6 +93,14 @@ rc=0; PATH="$tmp/lc:$PATH" DEPLOYS_LAUNCH_DIR="$tmp/agents" env -u DEPLOYS_LIB b
 expect "schedule: a bad time is a wrong call (2)" "$rc" "2"
 rc=0; DEPLOYS_READONLY=1 PATH="$tmp/lc:$PATH" DEPLOYS_LAUNCH_DIR="$tmp/agents2" env -u DEPLOYS_LIB bash ./deploys morning schedule on >/dev/null 2>&1 || rc=$?
 expect "schedule: observers cannot turn it on" "$rc:$([ -e "$tmp/agents2/app.deploycenter.morning.plist" ] && echo file || echo none)" "1:none"
+
+# Costs far above usual: only the spikes of the last day read, in the text and the notification line.
+printf '#!/bin/bash\necho %s\n' "'{\"days\":[{\"day\":\"2026-01-07\"},{\"day\":\"2026-01-08\"}],\"spikes\":[{\"day\":\"2026-01-08\",\"service\":\"Functions\",\"project\":\"shop\",\"cost\":9,\"usual\":2},{\"day\":\"2026-01-07\",\"service\":\"Old\",\"project\":null,\"cost\":5,\"usual\":0}]}'" > "$tmp/costs-cli"; chmod +x "$tmp/costs-cli"
+night='{"hours":24,"until":"2026-01-09T08:00:00Z","deployed":[],"failed":[],"merged":[],"autofix":{"handedOver":0,"projects":[]},"waiting":[]}'
+m="$( SELF="$tmp/costs-cli"; is_enabled() { true; }; morning_costs 0 <<<"$night" )"
+expect "costs: yesterday's service and project are named" "$(morning_text <<<"$m" | grep -A1 'far above' | tail -n 1)" '    Functions (shop): $9, usually $2'
+expect "costs: and counted in the notification line" "$(morning_line <<<"$m" | grep -c '1 cost far above usual')" "1"
+expect "costs: offline nothing is asked" "$(SELF="$tmp/costs-cli" morning_costs 1 <<<"$night" | jq -c '.costSpikes')" "[]"
 
 echo
 if [ "$fails" = 0 ]; then echo "all morning tests passed"; else echo "$fails morning test(s) failed"; exit 1; fi

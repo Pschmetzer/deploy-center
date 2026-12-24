@@ -66,7 +66,7 @@ struct ScanAlertsReport: Decodable, Equatable {
 struct ScanAlertsCard: View {
     @State private var report: ScanAlertsReport?
     @State private var checking = false
-    @State private var failed = false
+    @State private var failed: String?
 
     var body: some View {
         Section(L("Scanning alerts", "Scanning-Warnungen")) {
@@ -78,9 +78,8 @@ struct ScanAlertsCard: View {
                 if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
             }
-            if failed {
-                Text(L("Could not read the alerts. In the terminal: deploys scan-alerts", "Die Warnungen ließen sich nicht lesen. Im Terminal: deploys scan-alerts"))
-                    .font(.caption).foregroundStyle(Color.warningText)
+            if let why = failed {
+                CardFailure(text: L("Could not read the alerts. In the terminal: deploys scan-alerts", "Die Warnungen ließen sich nicht lesen. Im Terminal: deploys scan-alerts"), why: why) { await check() }
             }
             if let r = report, !r.secretsOff.isEmpty { off(L("Secret scanning off or not readable: ", "Secret-Scanning aus oder nicht lesbar: "), r.secretsOff) }
             if let r = report, !r.codeOff.isEmpty { off(L("Code scanning off or not readable: ", "Code-Scanning aus oder nicht lesbar: "), r.codeOff) }
@@ -109,9 +108,10 @@ struct ScanAlertsCard: View {
     }
 
     private func check() async {
-        checking = true; failed = false
+        checking = true; failed = nil
         // --exit-zero: an open alert is an answer here, not a failure.
-        let r = ScanAlertsReport.parse(try? await Tool.run(["scan-alerts", "--json", "--exit-zero"], timeout: 240))
-        report = r; failed = r == nil; checking = false
+        let a = await Tool.answer(["scan-alerts", "--json", "--exit-zero"], timeout: 240)
+        let r = ScanAlertsReport.parse(a.data)
+        report = r; failed = r == nil ? a.why : nil; checking = false
     }
 }

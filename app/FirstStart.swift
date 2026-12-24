@@ -118,10 +118,14 @@ struct FirstStartView: View {
             ForEach(platformsOn) { p in
                 Label(L("\(p.rawValue) is not connected yet.", "\(p.rawValue) ist noch nicht verbunden."), systemImage: "link.circle").foregroundStyle(Color.warningText)
             }
-            // Closes the guide and opens the setup screen of the first platform that is not connected.
-            Button(L("Connect \(platformsOn.map(\.rawValue).joined(separator: "/"))", "\(platformsOn.map(\.rawValue).joined(separator: "/")) verbinden")) {
-                finish()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { PaletteCenter.shared.ask("connect") }
+            // Each opens that platform's setup screen. Only dismiss(), not finish(): the guide comes back once connected.
+            HStack(spacing: 10) {
+                ForEach(platformsOn) { p in
+                    Button(L("Connect \(p.rawValue)", "\(p.rawValue) verbinden")) {
+                        dismiss()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { PaletteCenter.shared.ask("connect-" + p.cli) }
+                    }
+                }
             }
         } else {
             Label(L("Connected.", "Verbunden."), systemImage: "checkmark.circle.fill").foregroundStyle(Color.good)

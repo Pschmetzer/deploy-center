@@ -34,7 +34,7 @@ enum CompanionSync {
 struct CompanionSyncCard: View {
     @State private var list: [CompanionMissing]?
     @State private var checking = false
-    @State private var failed = false
+    @State private var failed: String?
 
     var body: some View {
         Section(L("Companion pull requests", "Gegenstück-Pull-Requests")) {
@@ -47,9 +47,8 @@ struct CompanionSyncCard: View {
                 if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
             }
-            if failed {
-                Text(L("Nothing to show: not configured, or gh does not answer. In the terminal: deploys companion-sync", "Nichts zu zeigen: nicht eingerichtet, oder gh antwortet nicht. Im Terminal: deploys companion-sync"))
-                    .font(.caption).foregroundStyle(Color.warningText)
+            if let why = failed {
+                CardFailure(text: L("Nothing to show: not configured, or gh does not answer. In the terminal: deploys companion-sync", "Nichts zu zeigen: nicht eingerichtet, oder gh antwortet nicht. Im Terminal: deploys companion-sync"), why: why) { await check() }
             }
             ForEach(list ?? []) { m in
                 HStack {
@@ -63,8 +62,9 @@ struct CompanionSyncCard: View {
     }
 
     private func check() async {
-        checking = true; failed = false
-        let parsed = CompanionSync.parse(try? await Tool.run(["companion-sync", "--json"], timeout: 120))
-        list = parsed; failed = parsed == nil; checking = false
+        checking = true; failed = nil
+        let a = await Tool.answer(["companion-sync", "--json"], timeout: 120)
+        let parsed = CompanionSync.parse(a.data)
+        list = parsed; failed = parsed == nil ? a.why : nil; checking = false
     }
 }

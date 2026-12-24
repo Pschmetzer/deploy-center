@@ -179,6 +179,9 @@ and reports. When a session is about to end its turn, the message makes it go on
   after your yes) ends that call and its processes, and the session is told why. Without `--yes` it only lists them.
 - **Limits.** An idle session (waiting for you) reads a message only once you type there: no hook runs before that. Cloud sessions cannot
   be reached, because their files are not on this Mac. The inbox files are readable by you only.
+- **Old messages.** What you typed still arrives later and says how old it is. A stop is dropped after an hour if it
+  would arrive with a new prompt, and after a day in any case. What Deploy Center wrote by itself (nudges, hints) is
+  dropped after an hour. Dropped messages are listed in `deploys control log <session>`.
 
 ## Status line
 

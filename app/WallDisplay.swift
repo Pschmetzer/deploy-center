@@ -4,13 +4,13 @@
 import SwiftUI
 
 enum WallTile: Int, Comparable {
-    case failed, running, waiting, live
+    case failed, running, waiting, unknown, live
     static func < (a: WallTile, b: WallTile) -> Bool { a.rawValue < b.rawValue }
 
     static func of(_ i: Item) -> WallTile {
         if i.state.isActive || i.building { return .running }
         if i.failed { return .failed }
-        return i.hasNewCommits ? .waiting : .live
+        return i.hasNewCommits ? .waiting : i.headUnknown ? .unknown : .live
     }
 
     /// The tiles in the wall's order: by state, then name. Pure.
@@ -37,6 +37,7 @@ enum WallTile: Int, Comparable {
         case .failed: return L("Failed", "Fehlgeschlagen")
         case .running: return L("Building", "Baut")
         case .waiting: return L("Waiting", "Wartet")
+        case .unknown: return L("Unknown", "Unbekannt")
         case .live: return L("Live", "Live")
         }
     }
@@ -45,6 +46,7 @@ enum WallTile: Int, Comparable {
         case .failed: return "xmark.octagon.fill"
         case .running: return "arrow.triangle.2.circlepath"
         case .waiting: return "clock.fill"
+        case .unknown: return "questionmark.circle.fill"
         case .live: return "checkmark.circle.fill"
         }
     }
@@ -53,6 +55,7 @@ enum WallTile: Int, Comparable {
         case .failed: return .red
         case .running: return .blue
         case .waiting: return .orange
+        case .unknown: return .gray
         case .live: return .green
         }
     }
@@ -77,7 +80,7 @@ struct WallDisplayView: View {
         let list = items
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 24) {
-                ForEach([WallTile.failed, .running, .waiting, .live], id: \.self) { t in
+                ForEach([WallTile.failed, .running, .waiting, .unknown, .live], id: \.self) { t in
                     Label("\(list.filter { WallTile.of($0) == t }.count) \(t.word)", systemImage: t.symbol)
                         .font(.title.weight(.semibold)).foregroundStyle(t.color)
                 }

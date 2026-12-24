@@ -163,6 +163,12 @@ func suite_today() {
            L("and 3 more", "und 3 weitere") + L(" · +1 stopped", " · +1 stehen geblieben"))
     expect("control room: nothing hidden, no line", ControlRoomText.more(none) == nil, true)
     expect("control room: the heading does not say waiting", ControlRoomText.needLook(2), L("2 need a look", "2 brauchen einen Blick"))
+    var busy = none
+    busy.mac = .init(level: "yellow", freeGB: 44)
+    expect("control room: a busy Mac names the cause", ControlRoomText.steer(busy, cause: "Chrome").detail, "Chrome")
+    expect("control room: without one, the free memory", ControlRoomText.steer(busy).detail, L("44 GB memory free", "44 GB Speicher frei"))
+    busy.mac = .init(level: "green", freeGB: 44)
+    expect("control room: a quiet Mac names no cause", ControlRoomText.steer(busy, cause: "Chrome").detail, L("44 GB memory free", "44 GB Speicher frei"))
 }
 
 /// On its own and late in main.swift: spinning the run loop also runs what earlier suites left queued.

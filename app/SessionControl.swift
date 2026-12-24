@@ -1953,9 +1953,8 @@ struct SessionControlView: View {
                         .help(L("The last list that could be read; the actions wait for a fresh one", "Die letzte Liste, die lesbar war; die Aktionen warten auf eine frische"))
                 }
             } else if store.loaded && store.live.isEmpty {
-                Text(L("No session reports in. Turn on the option session_control in the Claude Code plugin deploy-center; then every session shows up here.",
-                       "Keine Sitzung meldet sich. Schalte im Claude-Code-Plugin deploy-center die Option session_control ein; dann erscheint hier jede Sitzung."))
-                    .foregroundStyle(.secondary)
+                Text(L("No session reports in. To see every session here:", "Keine Sitzung meldet sich. So erscheint hier jede Sitzung:")).foregroundStyle(.secondary)
+                SessionControlSetup { await store.refresh() }
             } else {
                 ScrollView {
                     VStack(spacing: 8) {

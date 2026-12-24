@@ -55,7 +55,7 @@ x_session_budget_main() {
       sid="$(jq -r --arg c "$(jq -r .session <<<"$row")" --argjson b "$beats" '[.accounts[].sessions[] | select((.cli // []) | index([$c])) | .pids[]] as $p
         | [$b[] | select(.pid as $x | ($p | index($x)) != null and .state != "ended")] | max_by(.lastAt // 0) | .session // empty' <<<"$snap")"
       [[ "$sid" =~ ^[A-Za-z0-9_-]+$ ]] || continue
-      control_send "$sid" note "Deploy Center: this session used $(jq -r .tokens <<<"$row") tokens, over the mark of $limit. A hint, not a stop: is it still worth it? If so, go on; if not, say what is open and finish."
+      control_send "$sid" note "Deploy Center: this session used $(jq -r .tokens <<<"$row") tokens, over the mark of $limit. A hint, not a stop: is it still worth it? If so, go on; if not, say what is open and finish." auto
       n=$((n + 1)); echo "  asked: $(jq -r .title <<<"$row")"
     done < <(jq -c '.sessions[]' <<<"$out")
     echo "Asked $n running session(s)."

@@ -7,7 +7,11 @@ import AppKit
 /// so Terminal shows it running). Anything not on the list is refused: a setup screen never runs free text.
 enum TerminalRun {
     static let allowed: Set<String> = ["vercel login", "brew install jq", "xcode-select --install", "npm i -g vercel", "npm i -g vercel@latest", "gh auth login", "claude login",
+                                       "brew install gh", "brew install node",
                                        CheckTools.brew, CheckTools.npm]
+    /// Without Homebrew a "brew install …" fails: the screen then points to brew.sh first.
+    static var hasBrew: Bool { ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"].contains { FileManager.default.fileExists(atPath: $0) } }
+    static let brewSite = URL(string: "https://brew.sh")!
     @discardableResult static func open(_ command: String) -> Bool {
         guard allowed.contains(command) else { return false }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("deploy-center-setup", isDirectory: true)
@@ -39,6 +43,29 @@ extension Store {
         await start()
         guard doctorError == nil, let d = doctor else { return false }
         return ok(d)
+    }
+}
+
+/// The words and commands of "Connect Vercel". The CLI comes with npm, so without npm Node.js goes first.
+struct VercelSteps {
+    let text: String
+    let commands: [String]
+    let link: (String, URL)?
+    init(cli: Bool, npm: Bool, brew: Bool) {
+        let node = !cli && !npm
+        link = node && !brew ? (L("Open brew.sh", "brew.sh öffnen"), TerminalRun.brewSite) : nil
+        commands = cli ? ["vercel login"] : (node ? ["brew install node"] : []) + ["npm i -g vercel", "vercel login"]
+        if cli {
+            text = L("Log in once in Terminal. The app uses that login.", "Einmal im Terminal anmelden. Die App nutzt diese Anmeldung.")
+        } else if !node {
+            text = L("Install the Vercel CLI, then log in once in Terminal.", "Vercel-CLI installieren und einmal im Terminal anmelden.")
+        } else if brew {
+            text = L("You need Node.js first. Then install the Vercel CLI and log in once in Terminal.",
+                     "Du brauchst zuerst Node.js. Dann die Vercel-CLI installieren und einmal im Terminal anmelden.")
+        } else {
+            text = L("You need Node.js first, and Homebrew is not installed. Get Homebrew (brew.sh), then run these in Terminal:",
+                     "Du brauchst zuerst Node.js, und Homebrew ist nicht installiert. Hole Homebrew (brew.sh), dann im Terminal nacheinander:")
+        }
     }
 }
 

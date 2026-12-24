@@ -129,7 +129,8 @@ perfdocker_idle_tick() {
     if [ "$shedonly" = 1 ]; then { [ "$tight" = true ] && [ -z "$(jq -r '.dbIds // "" | gsub(" "; "")' <<<"$s")" ] && ! jq -e '.stack | test("redis|mongo|mysql|maria|postgres|supabase|elastic|clickhouse|minio"; "i")' <<<"$s" >/dev/null; } || continue; fi
     if perfdocker_act stop "$s"; then perfdocker_record "$k" "$s"; perfdocker_log "idle stop $k (idle $(( (now - last) / 60 )) min, level $lvl$( [ "$shedonly" = 1 ] && echo ", shed"))"
       declare -F journal_add >/dev/null && journal_add local "$k" shed "Stopped an idle Docker stack (idle $(( (now - last) / 60 )) min, level $lvl). deploys perf wake $k starts it again" 2>/dev/null
-      perf_notify "Docker stack stopped" "$k was idle for $(( (now - last) / 60 )) min. deploys perf wake $k starts it again."; fi
+      if declare -F disk_de >/dev/null && disk_de; then perf_notify "Docker-Stack gestoppt" "$k war $(( (now - last) / 60 )) Min. ungenutzt. deploys perf wake $k startet ihn wieder."
+      else perf_notify "Docker stack stopped" "$k was idle for $(( (now - last) / 60 )) min. deploys perf wake $k starts it again."; fi; fi
   done <<<"$(jq -c '.[] | select(.running > 0 and (.always | not) and (.active | not))' <<<"$list")"
 }
 

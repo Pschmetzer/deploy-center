@@ -574,7 +574,8 @@ expect "deploy --timeout -n is refused in observer mode, nothing starts" "$(DEPL
 expect "deploy --timeout -n: a time cannot start with -" "$(run "$O" "$E" deploy web --wait --timeout -n; grep -c 'takes a time like 30m, not' "$E"; started)" $'2\n1\n0'
 expect "deploy --sha -n is refused in observer mode" "$(DEPLOYS_READONLY=1 run "$O" "$E" deploy web --sha -n; started)" $'1\n0'
 fresh
-expect "rollback <project>: the provider rolls it back" "$(run "$O" "$E" rollback web; rolled)" $'0\n1'
+expect "rollback <project>: the provider rolls it back" "$(LIVE=abcdef1234 run "$O" "$E" rollback web; rolled)" $'0\n1'
+expect "rollback: the commit taken off is noted for deploy-changed" "$(jq -c '.["vercel/web"] | length' "$e2e/config/rolled-back.json" 2>&1)" "1"
 expect "rollback with no project is a usage line (exit 2: a wrong call)" "$(run "$O" "$E" rollback; grep -c 'Usage: deploys rollback' "$E")" $'2\n1'
 expect "rollback is refused in observer mode" "$(DEPLOYS_READONLY=1 run "$O" "$E" rollback web; rolled)" $'1\n1'
 fresh
@@ -1891,6 +1892,11 @@ expect "LOG-038: a fire that turned green still learns its PR was merged" "$(
   st="$(af_state)"; all='[]'; now="$(date +%s)"; dry=""; rc=0; DEPLOYS_NOTIFY=0 af_sync_fires >/dev/null; echo "$st" | jq -r '.fires[0].prState')" "merged"
 mkdir -p "$tmp/gh43"; printf '#!/bin/bash\necho %s\n' "'[{\"number\":5,\"title\":\"autofix(web): missing env\",\"head\":{\"ref\":\"fix-web-build\"},\"html_url\":\"u\"},{\"number\":6,\"title\":\"other\",\"head\":{\"ref\":\"x\"}}]'" > "$tmp/gh43/gh"; chmod +x "$tmp/gh43/gh"
 expect "LOG-043: a fix PR is found by its title on another branch" \
+  "$( (unset -f af_prs; PATH="$tmp/gh43:$PATH"; DEPLOYS_LIB=1 . "$deploys_src"; set +e; af_prs me/web web open | jq -c '[.[].number]') )" "[5]"
+# Anyone can open a PR from a fork of a public repo: it is never the fix, by branch name or by title (nor a deleted fork's).
+mine='"base":{"repo":{"full_name":"me/web"}},"head":{"repo":{"full_name":"me/web"},"ref":"claude/autofix-web-aaaa111"}'
+printf '#!/bin/bash\necho %s\n' "'[{\"number\":5,$mine},{\"number\":6,\"title\":\"autofix(web): x\",\"base\":{\"repo\":{\"full_name\":\"me/web\"}},\"head\":{\"repo\":{\"full_name\":\"other/web\"},\"ref\":\"claude/autofix-web-aaaa111\"}},{\"number\":7,\"base\":{\"repo\":{\"full_name\":\"me/web\"}},\"head\":{\"repo\":null,\"ref\":\"claude/autofix-web-aaaa111\"}}]'" > "$tmp/gh43/gh"
+expect "af_prs: a fork's PR is not the fix" \
   "$( (unset -f af_prs; PATH="$tmp/gh43:$PATH"; DEPLOYS_LIB=1 . "$deploys_src"; set +e; af_prs me/web web open | jq -c '[.[].number]') )" "[5]"
 unset RENDER_API_KEY DEPLOYS_JOURNAL
 # CLI-029: a job whose PATH no longer finds a CLI this shell finds is reported, nothing is changed.

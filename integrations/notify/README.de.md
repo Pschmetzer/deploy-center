@@ -35,8 +35,11 @@ Text. Das Ereignis ist JSON, `project` und `status` sind Pflicht:
 ```
 
 `by` (optional) ist, wer den Deploy gestartet hat, ein Login oder ein Name; es erscheint in jedem Format als „Started by“.
+Ein `live`-Ereignis kann `prs` tragen (`[{"n": 12, "title": "New cart"}]`): Jedes Format listet sie unter „Jetzt live“,
+höchstens 10, dann „+N weitere“; mit `"prsPartial": true` steht dabei, dass die Liste unvollständig ist. `watch.sh`
+nimmt sie aus dem Journal.
 
-`status` ist `live`, `failed`, `building` oder `rolledback`; `duration` ist in Sekunden („2 min 05 s“); `url` (nur https) oder
+`status` ist `live`, `failed`, `building`, `rolledback` oder `forced`; `duration` ist in Sekunden („2 min 05 s“); `url` (nur https) oder
 `--link` wird zum Knopf. Eine Nachricht zu `live` oder `failed` trägt einen Hinweis zum Rollback: die Befehle, die man zuerst
 ansieht (`deploys history web`, dann `deploys rollback web --yes`), und die Zeile „This message rolls nothing back.“ Das Schicken
 rollt nichts zurück und deployt nichts. Ein fehlgeschlagenes Ereignis setzt die Priorität bei ntfy auf hoch. Ein ungültiges
@@ -62,7 +65,8 @@ integrations/notify/watch.sh --journal <file> --routes <file> --state <file>   #
 und `--state` merkt sich in einer anderen Datei, wo es aufgehört hat, für zwei Beobachter nebeneinander.
 
 Drei oder mehr Deploys in einem Lauf (eine Serie) kommen als eine Liste statt als drei Nachrichten (`DEPLOYS_NOTIFY_BURST`, 2 oder
-mehr). Ohne Routendatei geht jede Nachricht an die Ziele oben (`DEPLOYS_NOTIFY_URL`, `_URLS`, `_URL_FILE`).
+mehr). PagerDuty bekommt nie eine Liste: Jeder Deploy geht einzeln raus und öffnet oder schließt so seinen Vorfall.
+Ohne Routendatei geht jede Nachricht an die Ziele oben (`DEPLOYS_NOTIFY_URL`, `_URLS`, `_URL_FILE`).
 
 **Routen und Ruhezeiten.** `~/.config/deploys/notify-routes.json` (oder `DEPLOYS_NOTIFY_ROUTES`) sagt, welche Projekte und
 Ereignisse wohin gehen. Sie nennt Umgebungs*variablen*, die die Adressen enthalten, nie eine Adresse, also enthält die Datei kein
@@ -105,6 +109,13 @@ Standardmäßig aus. Lässt sich `deploys changed` nicht lesen, sagt es das und 
 Projekts 30 Minuten später immer noch dieser Fehlschlag ist, mit „Nicht behoben seit 31 min“ und dem Hinweis `escalated`:
 eine Route mit `"events": ["escalated"]` schickt nur diese, etwa an die Person in Bereitschaft. Einmal je Fehlschlag;
 standardmäßig aus.
+
+**Erzwungene Deploys.** Ein Deploy, der mit `--force "warum"` (in der App: der Dialog für den Grund) an einem
+geschlossenen Fenster oder einem Budget vorbeigegangen ist, wird geschickt mit dem, der ihn gestartet hat, und dem Fakt
+„Erzwungen: …“, also Regel und Grund, wie sie im Journal stehen, Schlüssel maskiert. Standardmäßig an. Ein erzwungener
+Deploy, den die App bis live oder fehlgeschlagen verfolgt hat, ist diese Nachricht (`live` oder `failed`) mit dem Hinweis
+`forced`; von einem im Terminal gestarteten ist nur der Start bekannt (Status `forced`). Eine Route mit
+`"events": ["forced"]` schickt nur diese.
 
 **Zuständige.** Ein Projekt mit einem Eintrag in `owners.json` (`deploys owners set shop team-web`) trägt in jeder Nachricht die Angabe „Zuständig“, damit die richtige Person sieht, dass es ihres ist.
 

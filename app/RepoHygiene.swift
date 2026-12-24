@@ -55,7 +55,7 @@ struct RepoHygieneReport: Decodable, Equatable {
 struct RepoHygieneCard: View {
     @State private var report: RepoHygieneReport?
     @State private var checking = false
-    @State private var failed = false
+    @State private var failed: String?
 
     var body: some View {
         Section(L("Repo hygiene", "Repo-Hygiene")) {
@@ -67,9 +67,8 @@ struct RepoHygieneCard: View {
                 if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
             }
-            if failed {
-                Text(L("Could not read the repos. In the terminal: deploys repo-hygiene", "Die Repos ließen sich nicht lesen. Im Terminal: deploys repo-hygiene"))
-                    .font(.caption).foregroundStyle(Color.warningText)
+            if let why = failed {
+                CardFailure(text: L("Could not read the repos. In the terminal: deploys repo-hygiene", "Die Repos ließen sich nicht lesen. Im Terminal: deploys repo-hygiene"), why: why) { await check() }
             }
             ForEach((report?.repos ?? []).filter { !$0.missing.isEmpty }, id: \.repo) { r in
                 HStack(alignment: .firstTextBaseline) {
@@ -90,8 +89,9 @@ struct RepoHygieneCard: View {
     }
 
     private func check() async {
-        checking = true; failed = false
-        let r = RepoHygieneReport.parse(try? await Tool.run(["repo-hygiene", "--json"], timeout: 240))
-        report = r; failed = r == nil; checking = false
+        checking = true; failed = nil
+        let a = await Tool.answer(["repo-hygiene", "--json"], timeout: 240)
+        let r = RepoHygieneReport.parse(a.data)
+        report = r; failed = r == nil ? a.why : nil; checking = false
     }
 }

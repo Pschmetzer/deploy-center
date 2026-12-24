@@ -68,7 +68,7 @@ enum Overlap {
 struct OverlapCard: View {
     @State private var report: OverlapReport?
     @State private var checking = false
-    @State private var failed = false
+    @State private var failed: String?
 
     var body: some View {
         Section(L("Double work", "Doppelarbeit")) {
@@ -81,9 +81,8 @@ struct OverlapCard: View {
                 if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
             }
-            if failed {
-                Text(L("Could not compare the work. In the terminal: deploys overlap", "Die Arbeiten ließen sich nicht vergleichen. Im Terminal: deploys overlap"))
-                    .font(.caption).foregroundStyle(Color.warningText)
+            if let why = failed {
+                CardFailure(text: L("Could not compare the work. In the terminal: deploys overlap", "Die Arbeiten ließen sich nicht vergleichen. Im Terminal: deploys overlap"), why: why) { await check() }
             }
             ForEach(report?.pairs ?? []) { p in
                 VStack(alignment: .leading, spacing: 2) {
@@ -110,9 +109,9 @@ struct OverlapCard: View {
     }
 
     private func check() async {
-        checking = true; failed = false
-        let data = try? await Tool.run(["overlap", "--json"], timeout: 240)
-        let parsed = Overlap.parse(data)
-        report = parsed; failed = parsed == nil; checking = false
+        checking = true; failed = nil
+        let a = await Tool.answer(["overlap", "--json"], timeout: 240)
+        let parsed = Overlap.parse(a.data)
+        report = parsed; failed = parsed == nil ? a.why : nil; checking = false
     }
 }

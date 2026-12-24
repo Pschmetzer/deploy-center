@@ -139,7 +139,7 @@ worklog_add() {  # worklog_add <repo> <kind> <value> <check> [ok|failed] [text..
   fi
   [ "$check" != note ] || ok=""
   [ "$check" != note ] || [ -n "$text" ] || die_usage "A note needs a text: deploys worklog $val add note \"…\""
-  [ "$check" = note ] || [ "$check" = rebased ] || [ -n "$ok" ] || ok=true
+  [ "$check" = note ] || [ "$check" = rebased ] || [ -n "$ok" ] || die_usage "Say how it went: deploys worklog $val add $check ok|failed \"…\""
   mkdir -p "$(worklog_dir)" 2>/dev/null && chmod 700 "$(worklog_dir)" 2>/dev/null || true
   f="$(worklog_file "$repo")"
   line="$(jq -nc --argjson at "$(worklog_now)" --arg r "$repo" --arg k "$kind" --arg v "$val" --arg br "$br" --arg c "$check" \

@@ -53,6 +53,9 @@ Regeln, die immer gelten:
 - Nie ein Rebase, nie ein Force-Push, nie `gh pr merge --admin`, nie ein Merge mit roten oder fehlenden Checks
   (`set mergeWithoutChecks on` erlaubt ein Repo ganz ohne Checks).
 - Ein Versuch je `repo#pr:headOid`. Ein neuer Push auf den Branch ist ein neuer Versuch.
+- Ein gestapelter Pull Request, dessen Basis-Branch gemergt wurde, während er offen war, wird nicht gemergt (sein Code
+  käme nie in den Standard-Branch): Er steht als blockiert da, bis du seine Basis umstellst. `develop`, `release/*` und
+  andere lange lebende Branches zählen nicht. Stapel in eine noch offene Basis werden wie immer gemergt.
 - Ein Pull Request, auf den ein Durchlauf gerade gepusht hat, wird im selben Durchlauf nicht gemergt; erst müssen
   seine Checks laufen. Höchstens ein Merge je Repo und Basis pro Durchlauf, weil sich die Basis bewegt hat und was
   GitHub über die anderen sagte, alt ist.

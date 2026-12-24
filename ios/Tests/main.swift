@@ -221,10 +221,16 @@ await GitHub(token: "g", session: Stub.session).fill(&once)
 check(once.pendingPRs == 1 && !once.pendingPRsAtLeast, "GitHub: a merge commit and its branch commits count their PR once")
 
 var w1 = PhoneProject(provider: .vercel, id: "a", name: "a"); w1.deployable = true; w1.repo = "o/r"; w1.liveSha = "1"; w1.headSha = "2"; w1.pendingPRs = 3
-var w2 = w1; w2.latestState = "ERROR"      // failed: not "waiting"
+var w2 = w1; w2.latestState = "ERROR"      // a failed attempt with newer commits still waits, as on the Mac
 var w3 = PhoneProject(provider: .render, id: "b", name: "b"); w3.deployable = true; w3.repo = "o/r"; w3.liveSha = "1"; w3.headSha = "2"; w3.pendingPRs = 2
-check([w1, w2, w3].waitingOnly.count == 2 && [w1, w2, w3].waitingPRCount == 3,
-      "Siri and the app count the same: failed ones do not wait, projects of one repo count their PRs once")
+check([w1, w2, w3].waitingOnly.count == 3 && [w1, w2, w3].waitingPRCount == 3 && w2.group == .attention,
+      "Siri and the app count the same: a failed one with newer commits waits too, projects of one repo count their PRs once")
+var c1 = w1; c1.pendingCommits = 4
+var c3 = w3; c3.pendingCommits = 2
+check([c1, c3].waitingCommitCount == 4 && Spoken.cardRows([w2]).count == 1,
+      "one repo counts its commits once; a broken project with changes is listed once on the card")
+check(ListHeadline.line([w2]) == L("1 failed · 1 waiting", "1 Fehler · 1 warten") && SidebarGroup.waiting.contains(w2, pinned: false, running: false),
+      "headline and sidebar count a broken project with newer commits as waiting too")
 
 // MARK: Snapshot compatibility and the schedule
 do {
@@ -415,6 +421,12 @@ let fSnap = DeploySnapshot(at: sNow, demo: false, waitingProjects: 2, waitingCom
 var fWithSplit = fSnap
 fWithSplit.byPlatform = DeploySnapshot.platformCounts(fSnap.projects)
 check(fWithSplit.byPlatform?.first { $0.platform == "Render" }?.prs == 2, "platform counts: PRs of Render")
+// A broken project with new commits is one row, counted as waiting and as failed: "+N more" goes by the rows.
+var fBoth = fSnap; fBoth.waitingProjects = 3; fBoth.total = fSnap.projects.count
+fBoth.byPlatform = DeploySnapshot.platformCounts(fSnap.projects) { _ in (projects: 2, commits: 5, prs: 1) }
+check(fBoth.rowTotal == 4 && fBoth.listsAll && fBoth.filtered(platform: "Vercel", onlyFailed: false).rowTotal == 3
+      && fBoth.filtered(platform: "Vercel", onlyFailed: false).waitingPRs == 1 && fBoth.filtered(platform: nil, onlyFailed: true).rowTotal == 1,
+      "row total: not the sum of the counts, per platform too")
 check(fWithSplit.filtered(platform: "Vercel", onlyFailed: false).projects.map(\.name) == ["a", "c", "d"], "filtered: one platform's rows")
 check(fWithSplit.filtered(platform: "Vercel", onlyFailed: false).failed == 1 && fWithSplit.filtered(platform: "Vercel", onlyFailed: false).waitingPRs == 0, "filtered: one platform's numbers")
 check(fWithSplit.filtered(platform: nil, onlyFailed: true).projects.map(\.name) == ["a"], "filtered: only failed rows")
@@ -1530,6 +1542,7 @@ do {
     check(st.text(year: 2026, recovery: 3600).contains("2026") && st.text(year: 2026, recovery: nil).contains("3") && !st.text(year: 2026, recovery: nil).contains("usually"), "review text for sharing")
     let ow = fWithSplit.onlyWaiting()
     check(ow.projects.map(\.name) == ["b", "d"] && ow.waitingProjects == 2 && ow.building == 0 && ow.failed == 0, "widget: only waiting rows, nothing else counted")
+    check(fBoth.onlyWaiting().rowTotal == 2 && fBoth.onlyWaiting().listsAll, "widget: only waiting, a broken row with commits is not one more")
 }
 
 runDetailChecks()

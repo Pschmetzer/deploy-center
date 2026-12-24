@@ -386,7 +386,7 @@ final class PhoneStore: ObservableObject, DeployStage {
         Task { await updateBadge() }
     }
 
-    var waiting: [PhoneProject] { projects.filter { $0.group == .waiting } }
+    var waiting: [PhoneProject] { projects.waitingOnly }
     var waitingPRs: Int { projects.waitingPRCount }
 
     /// The project a note is about: a tap on the note opens it.

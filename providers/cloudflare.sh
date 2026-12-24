@@ -315,7 +315,7 @@ cloudflare_json() {
          ref:($c.production_branch // .production_branch // null),
          domain:$dom, url:(if $dom then "https://\($dom)" else null end),
          dashboardUrl:"https://dash.cloudflare.com/\($a)/pages/view/\(.name)",
-         lastAt:(($new // {}).created_on | cf_t), liveAt:($live.created_on | cf_t), lastState:(($new // {}).latest_stage | if . and .name then "\(.name):\(.status // "")" else null end),
+         lastAt:(($new // {}).created_on | cf_t), liveAt:(($live.latest_stage.ended_on // $live.created_on) | cf_t), lastState:(($new // {}).latest_stage | if . and .name then "\(.name):\(.status // "")" else null end),
          lastSha:($live.deployment_trigger.metadata.commit_hash // null),
          lastMsg:($live.deployment_trigger.metadata.commit_message // null | if . then split("\n")[0] else null end),
          fetchError:null,
@@ -566,22 +566,27 @@ cloudflare_rollback_target() {
 }
 
 cloudflare_rollback() {
-  local p="$1" id="${2:-}" proj
-  if [ -z "$id" ]; then
-    id="$(cloudflare_rollback_target "$p" | jq -r .id)" || exit 1
-    [ -n "$id" ] || exit 1
-  fi
+  local p="$1" id="${2:-}" proj lock
   case "$id" in *[!A-Za-z0-9-]*) die "\"$id\" is not a Cloudflare deployment id";; esac
   # In a variable: `deploys` calls this behind `||` (no set -e), where a refused name must still end it here.
   proj="$(cf_proj "$p")" || exit 1
+  # Held until it goes stale, and taken before the target is picked: a second run would count from
+  # the new live deploy and go back one step further.
+  lock="$(start_lock "cloudflare-$p")" || exit 1
+  if [ -z "$id" ]; then
+    id="$(cloudflare_rollback_target "$p" | jq -r .id)" || id=""
+    case "$id" in ''|*[!A-Za-z0-9-]*) rm -f "$lock"; exit 1 ;; esac
+  fi
   # A named one must be a good production deployment: Cloudflare would otherwise be asked to roll back to a broken or preview build.
   if [ -n "${2:-}" ]; then
     case "$(cf_call GET "$proj/deployments/$id" | jq -r "$CF_PHASE"'(if .environment == "production" then cf_phase else "preview" end)')" in
       ready) ;;
-      *) die "Cloudflare: $id is not a good production deployment of $p; no rollback" ;;
+      *) rm -f "$lock"; die "Cloudflare: $id is not a good production deployment of $p; no rollback" ;;
     esac
   fi
-  start_post cf_call POST "$proj/deployments/$id/rollback" | jq "$CF_PHASE"' cf_dep | {id, url, state:cf_raw, phase}'
+  local out
+  out="$(start_post cf_call POST "$proj/deployments/$id/rollback")" || { start_unlock "$lock"; exit 1; }
+  printf '%s' "$out" | jq "$CF_PHASE"' cf_dep | {id, url, state:cf_raw, phase}'
 }
 
 # cloudflare_logs <project> [lines] [<id>]
@@ -622,12 +627,15 @@ cloudflare_set_key() {
 }
 
 cloudflare_doctor() {
-  local src valid=false acct="" asrc=none v="" h rl=null exp=null
+  local src valid=false acct="" asrc=none v="" h rl=null exp=null e err=""
   src="$(cf_key_source)"
   if [ "$src" != none ]; then
-    h="$(mktemp)"
-    v="$(CLOUDFLARE_HEADERS="$h" cf_call GET /user/tokens/verify 2>/dev/null)" || v=""
+    h="$(mktemp)"; e="$(mktemp)"
+    v="$(CLOUDFLARE_HEADERS="$h" cf_call GET /user/tokens/verify 2>"$e")" || { v=""; err="$(tail -n 1 "$e")"; }
+    rm -f "$e"
     [ "$(printf '%s' "$v" | jq -r '.status // empty' 2>/dev/null)" = active ] && valid=true
+    # An answer that is not "active" (disabled, expired) refuses the token just as an error does.
+    [ "$valid" = true ] || [ -n "$err" ] || [ -z "$v" ] || err="token not valid: it is not active"
     # FEA-078: expires_on (ISO, only for a token with an end date) as Unix seconds.
     exp="$(printf '%s' "$v" | jq '.expires_on // null | if . then sub("\\.[0-9]+Z$";"Z") | fromdateiso8601 else null end' 2>/dev/null)" || exp=null
     rl="$(cf_ratelimit "$h")"; rm -f "$h"
@@ -637,11 +645,11 @@ cloudflare_doctor() {
     acct="$( (cloudflare_account) 2>/dev/null)" || asrc=none
   fi
   cf_state | jq -c --arg src "$src" --argjson valid "$valid" --arg acct "$acct" --arg asrc "$asrc" --arg tg "${DEPLOYS_CLOUDFLARE_TOGGLE:-}" --argjson st "$(cf_selftests)" \
-    --argjson exp "${exp:-null}" --argjson rl "${rl:-null}" '
+    --argjson exp "${exp:-null}" --argjson rl "${rl:-null}" --arg err "$err" '
     # deployWhileOff from the per-project self-tests that still count (cf_selftests), not the last one ever run.
     ([$st | to_entries[] | select(.value.result == "verified") | .key]) as $ok
     | ([$st | to_entries[] | select(.value.result == "failed") | .key]) as $bad
-    | {provider:"cloudflare", tokenSource:$src, tokenValid:$valid,
+    | {provider:"cloudflare", tokenSource:$src, tokenValid:$valid, error:(if $err == "" then null else $err end),
      account:(if $acct == "" then null else $acct end), accountSource:$asrc,
      deployWhileOff:(if ($bad | length) > 0 then "failed" elif ($ok | length) > 0 then "verified" else "unverified" end),
      selftest:(.selftest // null), selftests:$st,

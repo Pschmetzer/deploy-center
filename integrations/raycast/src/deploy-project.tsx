@@ -1,7 +1,7 @@
 import { LaunchProps, Toast, showToast } from "@raycast/api";
 import { changed, platformLabel, status } from "./lib/deploys";
 import { waitingSentence } from "./lib/changed";
-import { confirmAndDeploy, errorMessage } from "./lib/ui";
+import { confirmAndDeploy, confirmAndDeployUnlisted, errorMessage } from "./lib/ui";
 
 // "Deploy <project>": one project by name, from the root search. A name on two platforms is
 // written platform:name. Always asks first, like every deploy in this extension.
@@ -35,7 +35,7 @@ export default async function DeployProject(props: LaunchProps<{ arguments: { pr
       });
       return;
     }
-    return confirmAndDeploy(
+    return confirmAndDeployUnlisted(
       known[0],
       `Nothing is known to be waiting on ${platformLabel(known[0].platform)}; this deploys the newest commit again.`,
     );

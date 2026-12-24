@@ -135,6 +135,7 @@ enum ListKeys {
             switch Row.keyFigure(i) {
             case .failed: state = L("failed", "fehlgeschlagen")
             case .waiting: state = L("changes waiting", "Änderungen warten")
+            case .unknown: state = L("state unknown", "Stand unbekannt")
             case .lastDeploy: state = L("up to date", "aktuell")
             case .never: state = L("never deployed", "nie deployt")
             }

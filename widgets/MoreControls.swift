@@ -79,7 +79,8 @@ struct ProjectControl: ControlWidget {
             // A project without a row is up to date only when the list was not cut and the snapshot is fresh.
             // Nothing is known from an old snapshot or while signed out: a row there is as old as the snapshot.
             let current = s.map { !$0.isStale(at: Date()) && $0.connected != false } ?? false
-            let complete = current && (s?.listsAll ?? false)
+            let unread = s?.catalog?.contains { $0.key == p.id && $0.unknown == true } ?? false
+            let complete = current && !unread && (s?.listsAll ?? false)
             return State(key: p.id, name: p.name, status: current ? row?.status : nil, known: current && (row != nil || complete))
         }
     }

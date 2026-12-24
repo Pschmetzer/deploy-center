@@ -32,7 +32,13 @@ twin_from() {
        | unique) as $routes
     | [$wf[] | {f: (.filename | gsub("[\\x00-\\x1f\\x7f]"; "?")), t: ([added] | join("\n"))}] as $ww
     | {routes: [$routes[] as $r | ($r | gsub("(\\[[^]]*\\]|:[A-Za-z0-9_]+|\\{[^}]*\\})"; "\u0000") | split("\u0000")[0]) as $head
-          | [$ww[] | select(.t | contains($head)) | .f] as $u | select($u != []) | {name: $r, files: $u}],
+          # A head of "/" alone is in every file: such a route is searched as a whole path at the start of a string, and
+          # not at all when it names no fixed part ("/:id").
+          | ($r | split("/") | any(. != "" and (test("[:{}]") | not))) as $named
+          | ($r | split("/") | map(if test("[:{}]") then "(\\$\\{[^}]*\\}|[^/\"\u0027`\\s]+)" else gsub("\\."; "\\.") end) | join("/")) as $pat
+          | [$ww[] | select(if ($head | length) >= 2 then .t | contains($head)
+                else $named and (.t | test("[\"\u0027`]" + $pat + "[\"\u0027`/?#]")) end) | .f] as $u
+          | select($u != []) | {name: $r, files: $u}],
        fields: [$fields[] as $k | [$ww[] | select(.t | test("(\\.|\\?\\.)" + $k + "\\b|[{,]\\s*" + $k + "\\s*(,|\\}\\s*=)")) | .f] as $u
           | select($u != []) | {name: $k, files: $u}],
        unread: ([($wf + $af)[] | select(.patch == null and ((.additions // 0) > 0))] | length),

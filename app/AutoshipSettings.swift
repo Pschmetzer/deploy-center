@@ -202,6 +202,7 @@ struct AutoshipStatus: Decodable {
             case "unmatched": return waits + L("a commit matches no pattern (\(detail))", "ein Commit auf kein Muster passt (\(detail))")
             case "quiet": return waits + L("of the quiet time (\(detail) min left)", "die Ruhezeit läuft (noch \(detail) Min)")
             case "already-tried": return waits + L("\(detail) was already started once", "\(detail) schon einmal gestartet wurde")
+            case "rolled-back": return waits + L("\(detail) was rolled back", "\(detail) zurückgerollt wurde")
             case "limit": return waits + L("the limit of \(detail) deploys a day is reached", "die Grenze von \(detail) Deploys am Tag erreicht ist")
             case "not-checkable": return waits + L("it cannot be checked: ", "es nicht prüfbar ist: ") + reason
             case "error": return L("the check failed: ", "die Prüfung ist fehlgeschlagen: ") + reason

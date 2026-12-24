@@ -53,7 +53,7 @@ struct ActionsAuditReport: Decodable, Equatable {
 struct ActionsAuditCard: View {
     @State private var report: ActionsAuditReport?
     @State private var checking = false
-    @State private var failed = false
+    @State private var failed: String?
 
     var body: some View {
         Section(L("GitHub Actions workflows", "GitHub-Actions-Workflows")) {
@@ -65,9 +65,8 @@ struct ActionsAuditCard: View {
                 if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
             }
-            if failed {
-                Text(L("Could not read the workflows. In the terminal: deploys actions-audit", "Die Workflows ließen sich nicht lesen. Im Terminal: deploys actions-audit"))
-                    .font(.caption).foregroundStyle(Color.warningText)
+            if let why = failed {
+                CardFailure(text: L("Could not read the workflows. In the terminal: deploys actions-audit", "Die Workflows ließen sich nicht lesen. Im Terminal: deploys actions-audit"), why: why) { await check() }
             }
             ForEach((report?.repos ?? []).filter { $0.problems + $0.warnings > 0 }, id: \.repo) { r in
                 HStack(alignment: .firstTextBaseline) {
@@ -85,8 +84,9 @@ struct ActionsAuditCard: View {
     }
 
     private func check() async {
-        checking = true; failed = false
-        let r = ActionsAuditReport.parse(try? await Tool.run(["actions-audit", "--json", "--exit-zero"], timeout: 240))
-        report = r; failed = r == nil; checking = false
+        checking = true; failed = nil
+        let a = await Tool.answer(["actions-audit", "--json", "--exit-zero"], timeout: 240)
+        let r = ActionsAuditReport.parse(a.data)
+        report = r; failed = r == nil ? a.why : nil; checking = false
     }
 }

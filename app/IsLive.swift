@@ -39,10 +39,10 @@ struct IsLiveReport: Decodable, Equatable {
 
     @MainActor static func ask(_ store: Store, _ query: String) async {
         let q = query.trimmingCharacters(in: .whitespaces)
-        let r = parse(try? await Tool.run(["is-live", q, "--json", "--exit-zero"], timeout: 90))
-        guard let r else {
-            store.show(Store.Toast(text: L("Could not tell whether \(q) is live. In the terminal: deploys is-live \(q)",
-                                           "Ob \(q) live ist, ließ sich nicht sagen. Im Terminal: deploys is-live \(q)"), ok: false))
+        let a = await Tool.answer(["is-live", q, "--json", "--exit-zero"], timeout: 90)
+        guard let r = parse(a.data) else {
+            store.show(Store.Toast(text: Tool.failure(L("Could not tell whether \(q) is live. In the terminal: deploys is-live \(q)",
+                                                        "Ob \(q) live ist, ließ sich nicht sagen. Im Terminal: deploys is-live \(q)"), a.why), ok: false))
             return
         }
         let t = r.toast(mask: Demo.mask)
@@ -58,8 +58,9 @@ struct IsLiveReport: Decodable, Equatable {
     /// Copies a pull request's way (opened → merged → live per project) as Markdown, from `deploys pr-lead`.
     @MainActor static func copyWay(_ store: Store, _ query: String) async {
         let q = query.trimmingCharacters(in: .whitespaces)
-        guard let d = try? await Tool.run(["pr-lead", q, "--markdown"], timeout: 60), let text = String(data: d, encoding: .utf8), !text.isEmpty else {
-            store.show(Store.Toast(text: L("Could not trace \(q). In the terminal: deploys pr-lead \(q)", "\(q) ließ sich nicht verfolgen. Im Terminal: deploys pr-lead \(q)"), ok: false))
+        let a = await Tool.answer(["pr-lead", q, "--markdown"], timeout: 60)
+        guard let d = a.data, let text = String(data: d, encoding: .utf8), !text.isEmpty else {
+            store.show(Store.Toast(text: Tool.failure(L("Could not trace \(q). In the terminal: deploys pr-lead \(q)", "\(q) ließ sich nicht verfolgen. Im Terminal: deploys pr-lead \(q)"), a.why), ok: false))
             return
         }
         Pasteboard.copy(text)

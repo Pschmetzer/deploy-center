@@ -32,7 +32,9 @@ memhog_tick() {
   while IFS=$'\t' read -r pid size name; do
     [ -n "$pid" ] || continue
     ! printf '%s\n' "$state" | awk -F'\t' -v k="$pid $name" '$1 == k { f = 1 } END { exit !f }' || continue
-    perf_notify "$name holds $(( size / 1024 )) GB" "Process $pid. Quit or restart it to free the memory.$(! declare -F loginitems_hint >/dev/null || loginitems_hint "$pid")"
+    if declare -F disk_de >/dev/null && disk_de; then
+      perf_notify "$name belegt $(( size / 1024 )) GB" "Prozess $pid. Beenden oder neu starten gibt den Speicher frei.$(! declare -F loginitems_hint >/dev/null || loginitems_hint "$pid")"
+    else perf_notify "$name holds $(( size / 1024 )) GB" "Process $pid. Quit or restart it to free the memory.$(! declare -F loginitems_hint >/dev/null || loginitems_hint "$pid")"; fi
     perf_log "memhog: $name ($pid) holds $size MB"
     state="$state"$'\n'"$pid $name"$'\t'"$now"
   done < <(memhog_list "$mb")

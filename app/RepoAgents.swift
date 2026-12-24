@@ -142,7 +142,7 @@ struct AgentRuns: Decodable, Equatable {
 struct RepoAgentsCard: View {
     @State private var report: RepoAgentsReport?
     @State private var checking = false
-    @State private var failed = false
+    @State private var failed: String?
     @State private var asking: (repo: String, verb: String, name: String)?
     @State private var askingSync = false
     @State private var askingLearn = false
@@ -167,9 +167,8 @@ struct RepoAgentsCard: View {
                     Button(L("Match all (\(n))", "Alle angleichen (\(n))")) { askingSync = true }.disabled(checking)
                 }
             }
-            if failed {
-                Text(L("Could not read the agents. In the terminal: deploys agents", "Die Agenten ließen sich nicht lesen. Im Terminal: deploys agents"))
-                    .font(.caption).foregroundStyle(Color.warningText)
+            if let why = failed {
+                CardFailure(text: L("Could not read the agents. In the terminal: deploys agents", "Die Agenten ließen sich nicht lesen. Im Terminal: deploys agents"), why: why) { await check() }
             }
             if let result { Text(result).font(.caption).foregroundStyle(.secondary) }
             if let runs, runs.count > 0 {
@@ -234,14 +233,15 @@ struct RepoAgentsCard: View {
     }
 
     private func check() async {
-        checking = true; failed = false
-        async let r = try? Tool.run(["agents", "--json"], timeout: 120)
+        checking = true; failed = nil
+        async let r = Tool.answer(["agents", "--json"], timeout: 120)
         async let t = try? Tool.run(["agents", "templates", "--json"], timeout: 30)
         async let sg = try? Tool.run(["agents", "suggest", "--json"], timeout: 120)
         async let ru = try? Tool.run(["agents", "runs", "--json"], timeout: 30)
         runs = AgentRuns.parse(await ru)
-        let rep = RepoAgentsReport.parse(await r, await t, await sg)
-        report = rep; failed = rep == nil; checking = false
+        let a = await r
+        let rep = RepoAgentsReport.parse(a.data, await t, await sg)
+        report = rep; failed = rep == nil ? a.why : nil; checking = false
     }
 
     private func open(_ a: (repo: String, verb: String, name: String)) async {

@@ -423,11 +423,12 @@ struct Row: View {
     static func errorLine(_ raw: String) -> String { ErrorPatterns.match(raw)?.title ?? firstLine(raw) }
 
     /// What the row's one line shows: a failed last deploy first, then what waits, then the last deploy.
-    enum KeyFigure: Equatable { case failed, waiting, lastDeploy, never }
+    enum KeyFigure: Equatable { case failed, waiting, unknown, lastDeploy, never }
     static func keyFigure(_ i: Item) -> KeyFigure {
         // The same rule as the widget (`Item.failed`): the newest attempt counts, not only production.
         if i.lastAt != nil, look(i.lastState ?? "") == .failed || i.lastFailed { return .failed }
         if i.hasNewCommits { return .waiting }
+        if i.headUnknown { return .unknown }
         return i.lastAt == nil ? .never : .lastDeploy
     }
 
@@ -469,6 +470,13 @@ struct Row: View {
                     opensDetails(Text(sharedChanges ? Self.sharedText : Self.waitingText(item))
                         .font(.caption.weight(.semibold)).lineLimit(1))
                 }
+            }
+        case .unknown:
+            HStack(spacing: 6) {
+                lastDeploy
+                Label(L("State unknown", "Stand unbekannt"), systemImage: "questionmark.circle.fill")
+                    .font(.caption.weight(.semibold)).foregroundStyle(Color.warningText).help(item.unknownText)
+                Text(Item.unknownStep(item.unknownWhy ?? "")).font(.caption).foregroundStyle(.secondary).lineLimit(1).help(item.unknownText)
             }
         case .lastDeploy, .never:
             lastDeploy
@@ -543,6 +551,7 @@ struct Row: View {
         if pinned { parts.append(L("pinned", "angeheftet")) }
         if let colorTag { parts.append(L("marked: ", "markiert: ") + Self.tagName(colorTag)) }
         if item.hasNewCommits { parts.append(Self.waitingText(item)) }
+        if item.headUnknown { parts.append(item.unknownText) }
         if item.hasNewCommits, item.risk?.isRed == true { parts.append(L("risky to ship", "riskant zum Ausliefern")) }
         if let o = item.openPRs, o > 0 { parts.append(Self.openText(item, o)) }
         if item.hasNewCommits, let r = item.risk, r.isRed { parts.append(contentsOf: r.reasons.prefix(3).map { r.text($0) }) }

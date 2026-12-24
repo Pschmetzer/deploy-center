@@ -195,7 +195,7 @@ enum QuickFilter: CaseIterable {
         // The rule of `is:waiting` (SearchFilter) and of the summary and subtitle (Item.waitsOnYou), so the chip
         // counts what a click on it shows and what the other two say.
         case .waiting: return items.filter(\.waitsOnYou).count
-        case .running: return items.filter { $0.state.isActive }.count
+        case .running: return items.filter(\.isRunning).count
         case .migrations: return items.filter { $0.hasNewCommits && SearchFilter.hasMigration($0) }.count
         case .risky: return items.filter(RiskRank.isRisky).count
         }

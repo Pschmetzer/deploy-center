@@ -222,9 +222,10 @@ control_resolve() {
 # control_rests <id>: the session ended its turn. No hook runs until someone types there, so a message waits until then.
 control_rests() { [ "$(jq -r .state "$CONTROL_DIR/sessions/$1.json" 2>/dev/null)" = waiting ]; }
 
-# control_send <id> <kind note|stop> <text>: append one message to the session's inbox (only this user can read it).
+# control_send <id> <kind note|stop> <text> [auto]: append one message to the session's inbox (only this user can read
+# it). "auto": written by Deploy Center itself, not typed by the user; the hook drops it when it is over an hour old.
 control_send() {
-  local id="$1" kind="$2" text="$3" box
+  local id="$1" kind="$2" text="$3" from="${4:-deploy-center}" box
   [ -n "$text" ] || die_usage "The message is empty."
   # Characters, not bytes: ${#text} counts bytes in the C locale the app starts bash in (an umlaut is two).
   [ "$(jq -rn --arg t "$text" '$t | length')" -le 2000 ] || die_usage "The message is longer than 2000 characters."
@@ -233,7 +234,7 @@ control_send() {
   # The same lock as unsend: a message written while the box is claimed would go with it.
   local locked="" wrote=1
   ! declare -F file_lock >/dev/null || { file_lock "$box" && locked=1; }
-  ( umask 077; jq -cn --arg k "$kind" --arg t "$text" --argjson at "$(date +%s)" '{at: $at, from: "deploy-center", kind: $k, text: $t}' >> "$box" ) || wrote=0
+  ( umask 077; jq -cn --arg k "$kind" --arg t "$text" --arg f "$from" --argjson at "$(date +%s)" '{at: $at, from: $f, kind: $k, text: $t}' >> "$box" ) || wrote=0
   [ -z "$locked" ] || file_unlock "$box"
   [ "$wrote" = 1 ] || die "Cannot write $box"
   chmod 600 "$box" 2>/dev/null || true
@@ -437,11 +438,11 @@ control_nudge() {
           | [$r.calls[] | select($want != "" and .ageS <= $r.bashS + 5 and (.command | norm | contains($want)))]' <<<"$rows")"
         if [ "$(jq length <<<"$calls")" -gt 0 ]; then
           for n in $(jq -r '.[].pid' <<<"$calls"); do control_end_tree "$n"; done
-          control_send "$id" note "Deploy Center ended a command of yours because it hung ($(jq -r 'map(.command[0:80]) | join("; ")' <<<"$calls")): $why. Do not run it again unchanged: find out why it did not finish (watch mode, a prompt waiting for input, a server that never exits, a missing timeout), fix that, then go on."
+          control_send "$id" note "Deploy Center ended a command of yours because it hung ($(jq -r 'map(.command[0:80]) | join("; ")' <<<"$calls")): $why. Do not run it again unchanged: find out why it did not finish (watch mode, a prompt waiting for input, a server that never exits, a missing timeout), fix that, then go on." auto
         else
-          control_send "$id" note "A command of yours seems to hang: $why. Deploy Center ended nothing, as it could not tell which process it is. Stop it yourself and find out why it did not finish, then go on."
+          control_send "$id" note "A command of yours seems to hang: $why. Deploy Center ended nothing, as it could not tell which process it is. Stop it yourself and find out why it did not finish, then go on." auto
         fi ;;
-      note) control_send "$id" note "$(jq -r .text <<<"$a")" ;;
+      note) control_send "$id" note "$(jq -r .text <<<"$a")" auto ;;
       standstill)
         if declare -F journal_add >/dev/null; then journal_add claude "$(jq -r .folder <<<"$a")" stalled "Claude Code session ${id:0:8} stands still: $why" 2>/dev/null || true; fi
         if declare -F af_notify >/dev/null && ! control_quiet; then af_notify "Claude Code session stands still in $(jq -r .folder <<<"$a"): $why" >/dev/null; fi ;;
@@ -620,7 +621,7 @@ x_control_main() {
       fi
       for n in $(jq -r '.[].pid' <<<"$calls"); do control_end_tree "$n"; done
       text="The command you were running was ended by the user from Deploy Center because it hung ($(jq -r 'map(.command[0:80]) | join("; ")' <<<"$calls")). Do not run it again unchanged: find out why it did not finish (watch mode, a prompt waiting for input, a server that never exits, a missing timeout), fix that, then go on.${note:+ The user adds: $note}"
-      control_send "$id" note "$text"
+      control_send "$id" note "$text" auto
       if [ "${json:-0}" = 1 ]; then jq -c --arg s "$id" '{session: $s, ended: ., told: true}' <<<"$calls"
       else echo "Ended $(jq length <<<"$calls") call(s) in ${id:0:8}; the session is told why at its next step."; fi
       ;;

@@ -657,8 +657,12 @@ render_key_source() {
 render_doctor() {
   local src k=false ok=null; src="$(render_key_source)"; [ "$src" = none ] || k=true
   # Asked once, as the other providers do: a key that is there is not yet a key that works.
-  if [ "$k" = true ]; then ok=false; ! ( render_call GET "/owners?limit=1" ) >/dev/null 2>&1 || ok=true; fi
-  printf '{"renderKey":%s,"renderKeySource":"%s","renderKeyOk":%s}\n' "$k" "$src" "$ok"
+  local e="" why=""
+  if [ "$k" = true ]; then
+    if e="$( (render_call GET "/owners?limit=1") 2>&1 >/dev/null )"; then ok=true
+    else ok=false; why=",\"renderKeyError\":\"$(printf '%s' "$e" | tail -n 1 | tr -d '"\\\001-\037' | cut -c1-200)\""; fi
+  fi
+  printf '{"renderKey":%s,"renderKeySource":"%s","renderKeyOk":%s%s}\n' "$k" "$src" "$ok" "$why"
 }
 
 render_where() {

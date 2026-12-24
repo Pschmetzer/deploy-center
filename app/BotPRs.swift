@@ -79,7 +79,7 @@ struct UnreadableRepos: View {
 struct BotPRsCard: View {
     @State private var report: BotPRsReport?
     @State private var checking = false
-    @State private var failed = false
+    @State private var failed: String?
 
     var body: some View {
         Section(L("Bot pull requests", "Bot-Pull-Requests")) {
@@ -91,9 +91,8 @@ struct BotPRsCard: View {
                 if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
             }
-            if failed {
-                Text(L("Could not read the pull requests. In the terminal: deploys bot-prs", "Die Pull Requests ließen sich nicht lesen. Im Terminal: deploys bot-prs"))
-                    .font(.caption).foregroundStyle(Color.warningText)
+            if let why = failed {
+                CardFailure(text: L("Could not read the pull requests. In the terminal: deploys bot-prs", "Die Pull Requests ließen sich nicht lesen. Im Terminal: deploys bot-prs"), why: why) { await check() }
             }
             ForEach(report?.repos ?? [], id: \.repo) { r in
                 VStack(alignment: .leading, spacing: 2) {
@@ -120,8 +119,9 @@ struct BotPRsCard: View {
     }
 
     private func check() async {
-        checking = true; failed = false
-        let r = BotPRsReport.parse(try? await Tool.run(["bot-prs", "--json"], timeout: 240))
-        report = r; failed = r == nil; checking = false
+        checking = true; failed = nil
+        let a = await Tool.answer(["bot-prs", "--json"], timeout: 240)
+        let r = BotPRsReport.parse(a.data)
+        report = r; failed = r == nil ? a.why : nil; checking = false
     }
 }

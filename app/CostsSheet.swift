@@ -37,6 +37,7 @@ struct CostsSheet: View {
     @AppStorage("costsSpan") private var span = 14
     @State private var editing: String?
     @State private var budgets = ProjectBudgets.all()
+    @State private var machines: [String: BuildMachine] = [:]
     /// The display currency, for everything on the sheet. Budgets are entered in USD.
     @AppStorage(CostMoney.key) private var currency = "USD"
     private var rate: Double { CostMoney.rate(currency, prices: PlatformSwitch.pricesData()) }
@@ -177,6 +178,12 @@ struct CostsSheet: View {
                 Text(L("Dearest project: ", "Teuerstes Projekt: ") + Demo.mask(top.name) + " · " + money(top.build))
                     .font(.caption).foregroundStyle(.secondary)
             }
+            ForEach(costs.spikes ?? []) { s in
+                let what = s.service + (s.project.map { " · " + Demo.mask($0) } ?? "")
+                Text(L("Far above usual on \(s.day): \(what) \(money(s.cost)), usually \(money(s.usual))",
+                       "Deutlich über dem Üblichen am \(s.day): \(what) \(money(s.cost)), sonst \(money(s.usual))"))
+                    .font(.caption.weight(.medium)).foregroundStyle(Color.warningText)
+            }
             if let f = CostInsights.failedBuildCost(Journal.load(limit: Journal.maxEntries), since: Date().addingTimeInterval(-7 * 86_400), perBuild: costs.perBuild) {
                 Text(L("of which \(money(f.usd)) for \(plural(f.count, "build", "builds")) that failed (estimate)",
                        "davon \(money(f.usd)) für \(plural(f.count, "Build", "Builds")), die fehlschlugen (geschätzt)"))
@@ -243,6 +250,7 @@ struct CostsSheet: View {
                             Text(money(p.build)).monospacedDigit()
                         }
                         .accessibilityElement(children: .combine)
+                        if let m = machines[p.name] { BuildMachineMark(machine: m) }
                         Button { editing = p.name } label: { Image(systemName: "target") }
                             .buttonStyle(.borderless).help(L("Set a budget …", "Budget festlegen …"))
                             .accessibilityLabel(L("Set a budget for \(Demo.mask(p.name))", "Budget für \(Demo.mask(p.name)) festlegen"))
@@ -254,6 +262,7 @@ struct CostsSheet: View {
                     }
                 }
             }
+            .task { machines = await BuildMachine.costlyByName() }
         }
     }
 

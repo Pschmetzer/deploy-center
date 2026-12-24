@@ -58,7 +58,7 @@ enum ConflictPilot {
 struct ConflictPilotCard: View {
     @State private var list: [ConflictRepo]?
     @State private var checking = false
-    @State private var failed = false
+    @State private var failed: String?
 
     var body: some View {
         Section(L("Pull requests in each other's way", "Pull Requests, die sich in die Quere kommen")) {
@@ -71,9 +71,8 @@ struct ConflictPilotCard: View {
                 if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
             }
-            if failed {
-                Text(L("Could not read the pull requests. In the terminal: deploys conflicts", "Die Pull Requests ließen sich nicht lesen. Im Terminal: deploys conflicts"))
-                    .font(.caption).foregroundStyle(Color.warningText)
+            if let why = failed {
+                CardFailure(text: L("Could not read the pull requests. In the terminal: deploys conflicts", "Die Pull Requests ließen sich nicht lesen. Im Terminal: deploys conflicts"), why: why) { await check() }
             }
             ForEach(list ?? []) { r in
                 VStack(alignment: .leading, spacing: 2) {
@@ -97,9 +96,9 @@ struct ConflictPilotCard: View {
     }
 
     private func check() async {
-        checking = true; failed = false
-        let data = try? await Tool.run(["conflicts", "--json"], timeout: 180)
-        let parsed = ConflictPilot.parse(data)
-        list = parsed; failed = parsed == nil; checking = false
+        checking = true; failed = nil
+        let a = await Tool.answer(["conflicts", "--json"], timeout: 180)
+        let parsed = ConflictPilot.parse(a.data)
+        list = parsed; failed = parsed == nil ? a.why : nil; checking = false
     }
 }

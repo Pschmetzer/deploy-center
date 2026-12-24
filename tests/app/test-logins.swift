@@ -38,6 +38,14 @@ func suite_test_logins() {
     let plan = TestAccountPlan.parse(Data(#"{"command":"npm run seed","url":"http://localhost:3000","user":"dctest-web","dir":"/x/web","hash":"abc"}"#.utf8))
     expect("test logins: the question shows command, address and user", ["npm run seed", "http://localhost:3000", "dctest-web", "/x/web"].allSatisfy { plan?.question.contains($0) == true }, true)
 
+    // A report card that failed keeps the script's own words.
+    Tool.testRunner = { _ in throw ToolError(message: "gh is not logged in") }
+    expect("card failure: the reason of a failed run", waitFor { await Tool.answer(["vulns", "--json"]) }.why, "gh is not logged in")
+    Tool.testRunner = { _ in Data(#"{"error":"jq is missing"}"#.utf8) }
+    expect("card failure: the reason the script printed", waitFor { await Tool.answer(["vulns", "--json"]) }.why, "jq is missing")
+    expect("card failure: the test account list keeps it too", waitFor { await TestAccountsFlow.list() }.why, "jq is missing")
+    Tool.testRunner = nil
+
     // The calls. A fake runner answers; every call is kept.
     let calls = Calls()
     Tool.testRunner = { args in
