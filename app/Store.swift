@@ -481,7 +481,7 @@ final class Store: ObservableObject {
             tell(L("\(name): bug scan not possible", "\(name): Bug-Scan nicht möglich"),
                  s.installed ? L("Claude Code is not logged in. In Terminal: claude login", "Claude Code ist nicht angemeldet. Im Terminal: claude login")
                              : L("Claude Code is not installed. In Terminal: npm i -g @anthropic-ai/claude-code", "Claude Code ist nicht installiert. Im Terminal: npm i -g @anthropic-ai/claude-code"),
-                 ok: false, key: key)
+                 ok: false, key: key, command: s.installed ? "claude login" : nil)
             return
         }
         guard Self.safeArg(repo), Self.safeArg(i.ref ?? "main") else {
@@ -664,11 +664,11 @@ final class Store: ObservableObject {
     }
 
     /// A toast and a line in the messages, names scrubbed in demo mode.
-    private func tell(_ title: String, _ body: String, ok: Bool, key: String) {
+    private func tell(_ title: String, _ body: String, ok: Bool, key: String, command: String? = nil) {
         let b = Demo.scrub(body, items: allItems)
         let text = LogTools.maskSecrets(title + (b.isEmpty ? "" : " – " + b))
         // Once, masked: show() would log a second copy (without the project) when not told it is logged.
-        show(Toast(text: text, ok: ok), logged: true)
+        show(Toast(text: text, ok: ok, undoLabel: command.map { _ in L("Run in Terminal", "Im Terminal ausführen") }, undo: command.map { c in { _ = TerminalRun.open(c) } }), logged: true)
         let m = Message(date: Date(), text: text, ok: ok, project: key)
         log(m); autofixResult[key] = m
     }
