@@ -383,6 +383,7 @@ run "$O" "$E" status --no-github >/dev/null
 expect "status --no-github makes no GitHub call" "$(grep -c '^gh ' "$e2e/calls.log")" "0"
 expect "status --no-github prints no change count" "$(tail -n 1 "$O")" "0 building."
 run "$O" "$E" status --no-github --json >/dev/null
+expect "status --no-github --json makes no GitHub call" "$(grep -c '^gh ' "$e2e/calls.log")" "0"
 expect "status --json carries the repo" "$(jq -r 'map(.repo) | join(",")' "$O")" "me/app,me/app"
 expect "status --json carries the phase" "$(jq -r 'map(has("phase")) | all' "$O"):$(jq length "$O")" "true:2"
 expect "status --json carries a boolean failed, true only for phase failed" "$(jq -r 'map((.failed|type) == "boolean" and (.failed == (.phase == "failed"))) | all' "$O")" "true"

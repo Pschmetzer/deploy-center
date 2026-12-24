@@ -63,16 +63,22 @@ has "unknown command: points to help" "$u" "help"
 expect "--version: one line, a version number" "$(bash ./deploys --version | grep -cE '^[0-9]+\.[0-9]+\.[0-9]+$')" 1
 expect "--version matches VERSION" "$(bash ./deploys --version)" "$(tr -d '[:space:]' < VERSION)"
 
+# The test guard knows this account's home folder, whatever HOME says: the real history is refused.
+g="$(DEPLOYS_TESTING=1 DEPLOYS_JOURNAL="$DEPLOYS_TEST_REAL_HOME/.config/deploys/journal.jsonl" bash ./deploys --version 2>&1)"
+has "test run: the real history is refused" "$g" "must not write the real history"
+
 # --- time limits, locks, journal ---
 lib() {  # lib <script>: run it with deploys sourced as a library
   env PATH="$tmp/bin:/usr/bin:/bin" DEPLOYS_LIB=1 DEPLOYS_CONFIG="$tmp/config" DEPLOYS_JOURNAL="$tmp/journal.jsonl" HOME="$tmp/home" NO_COLOR=1 bash -c ". ./deploys; $1" 2>&1
 }
 printf '#!/bin/bash\ntrap "" TERM\nsleep 30 &\necho $! > "%s"\nwait\nsleep 30\n' "$tmp/kid" > "$tmp/bin/deaf"; chmod +x "$tmp/bin/deaf"
+gone() { ! pid_alive "$1"; }
 for call in "with_timeout 1 deaf" "DEPLOYS_CLI_TIMEOUT=1 cli_limit deaf"; do
-  rm -f "$tmp/kid"; s="$(date +%s)"; r="$(lib "rc=0; $call >/dev/null 2>&1 || rc=\$?; echo \$rc")"
-  expect "$call: exit 124" "$r" 124
-  [ "$(( $(date +%s) - s ))" -lt 10 ] && ok "$call: a program that ignores TERM does not hold it" || fail "$call" "took too long"
-  sleep 0.3; kid="$(cat "$tmp/kid" 2>/dev/null)"
+  # Timed around the call alone: sourcing deploys takes many seconds on a busy Mac.
+  rm -f "$tmp/kid"; r="$(lib "rc=0; s=\$SECONDS; $call >/dev/null 2>&1 || rc=\$?; echo \$rc \$((SECONDS - s))")"
+  expect "$call: exit 124" "${r% *}" 124
+  [ "${r#* }" -lt 10 ] && ok "$call: a program that ignores TERM does not hold it" || fail "$call" "took ${r#* }s"
+  kid="$(cat "$tmp/kid" 2>/dev/null)"; [ -z "$kid" ] || wait_for 5 gone "$kid"
   [ -n "$kid" ] && ok "$call: the child was started" || fail "$call: the child was started" "no pid written"
   [ -n "$kid" ] && pid_alive "$kid" && fail "$call: its child is gone" "still running" || ok "$call: its child is gone"
 done

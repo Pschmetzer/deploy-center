@@ -1,0 +1,1 @@
+- `deploys status --no-github` no longer asks GitHub for the team's ignore list or your login; `status --watch` asks GitHub only every tenth round again.

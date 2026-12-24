@@ -289,7 +289,8 @@ CONFIG_DIR="${DEPLOYS_CONFIG:-$HOME/.config/deploys}"
 REAL_HOME=""
 if [ "${DEPLOYS_TESTING:-}" = 1 ]; then
   # No eval of the user name: the passwd entry (Linux), the directory service (macOS), else the shell's own ~ of this user.
-  REAL_HOME="$(getent passwd "$(id -un)" 2>/dev/null | cut -d: -f6)" || REAL_HOME=""
+  # macOS: one `id -P` (field 9) instead of getent (missing there) and dscl; every CLI start of every test pays for this.
+  if REAL_HOME="$(id -P 2>/dev/null)"; then REAL_HOME="${REAL_HOME%:*}"; REAL_HOME="${REAL_HOME##*:}"; else REAL_HOME="$(getent passwd "$(id -un)" 2>/dev/null | cut -d: -f6)" || REAL_HOME=""; fi
   [ -n "$REAL_HOME" ] || REAL_HOME="$(dscl . -read "/Users/$(id -un)" NFSHomeDirectory 2>/dev/null | awk '{ print $2 }')" || REAL_HOME=""
   [ -n "$REAL_HOME" ] || REAL_HOME="$(cd ~ 2>/dev/null && pwd)" || REAL_HOME="$HOME"
   [ "$CONFIG_DIR" != "$REAL_HOME/.config/deploys" ] || CONFIG_DIR="${TMPDIR:-/tmp}/deploys-test-config.$(id -u)"
@@ -3910,6 +3911,7 @@ case "${1:-} ${2:-}" in
         printf '%s\n' "$out"; round=$((round + 1)); sleep "$every"
       done
     fi
+    [ -z "$nogh" ] || export DEPLOYS_NO_GITHUB=1   # for all of it: the team's ignore list and login, too
     # What is building right now, on every platform, and what the newest attempt said.
     rc=0; all="$(DEPLOYS_NO_GITHUB="$nogh" all_json)" || rc=$?
     ignl="$(left_out_names)" || { rc=1; ignl='[]'; }; all="$(echo "$all" | mark_left_out "$ignl")"   # ignored and snoozed are not "with changes"

@@ -132,9 +132,12 @@ exec 9>&-
 expect "isolate.sh: an open stdin does not hang a stand-in that reads it" "$out" "read []"
 
 # wait_for and free_port (tests/isolate.sh)
-t0=$SECONDS; wait_for 3 false; rc=$?
+# What it asks sleep for, not the wall clock: on a busy Mac the 30 rounds themselves take longer than 3 s.
+sleep() { echo "$1" >> "$tmp/slept"; }
+wait_for 3 false; rc=$?
+unset -f sleep
 expect "wait_for gives up after the time" "$rc" 1
-[ $((SECONDS - t0)) -le 5 ] && ok "wait_for does not wait longer than asked" || fail "wait_for does not wait longer than asked" "$((SECONDS - t0))s"
+expect "wait_for does not wait longer than asked" "$(awk '{ s += $1 } END { printf "%.1f", s }' "$tmp/slept")" 3.0
 ( sleep 0.4; : > "$tmp/flag" ) &
 wait_for 5 test -e "$tmp/flag"; expect "wait_for returns as soon as the command succeeds" "$?" 0
 p="$(free_port)"; [[ "$p" =~ ^[0-9]+$ ]] && [ "$p" -gt 1023 ] && ok "free_port names an unprivileged port" || fail "free_port names an unprivileged port" "[$p]"
