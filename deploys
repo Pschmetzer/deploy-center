@@ -48,6 +48,7 @@
 #     [--and <p2>]...                         several at once, each line starting with its project
 #   deploys sentry set <p> --org <o> --project <s> | off <p> | list | report <p> [--yes]   finished deploys told to Sentry (off by default)
 #   deploys vitals <p|url> [--save] [--json]  Lighthouse before and after a deploy: what got worse (--before/--after: two URLs)
+#   deploys ticket-status <p> [--yes]         Linear/Jira tickets of what went live get a status (set up first; dry run without --yes)
 #   deploys logs <project> [lines] [--id <d>] the end of the newest build log (or of deploy <d>), keys masked
 #   deploys logs <project> --errors           the part around the first error line of that log
 #     [--grep <text>]                       only the lines with that text (case does not count); exit 1: none
@@ -2594,6 +2595,7 @@ ONCE_SAFETY_HOURS=24
 GUARD_STATE="$CONFIG_DIR/guard.json"
 GUARD_LABEL="app.deploycenter.guard"
 GUARD_HISTORY="$CONFIG_DIR/guard-history.json"   # every time the guard switched auto-deploy off (a real run), 90 days: `guard report`
+: "$GUARD_HISTORY"  # read by lib/guardreport.sh
 
 # {"vercel:web": <expiry epoch>, "render:*": …, "*": …}. A broken file counts as "no allowance".
 allow_read() {

@@ -357,6 +357,8 @@ deploys status --watch [--interval 10]  # alle 10 s neu zeichnen (oder --interva
 deploys watch my-project [--timeout 30m] [--interval 6s] [--quiet] [--json]   # dem neuesten Deploy folgen, bis es live oder fehlgeschlagen ist
 deploys watch my-project --notify --then "open https://example.com"   # eine Mitteilung am Ende; der Befehl läuft, sobald es live ist (DEPLOYS_PROJECT gesetzt)
 deploys watch a --and b --and c   # mehrere zugleich (sechs auf einmal); Strg-C stoppt alle
+deploys ticket-status set my-project --linear --status Done   # Tickets dessen, was live ging ([EXTRAS.de.md](EXTRAS.de.md#ticket-status-linear-und-jira)); ab Werk aus
+deploys ticket-status my-project [--yes]   # ohne --yes ein Probelauf: welche Tickets sich ändern würden
 deploys sentry set my-project --org my-org --project web   # fertige Deploys an Sentry melden ([EXTRAS.de.md](EXTRAS.de.md#sentry-fertige-deploys)); ab Werk aus
 deploys sentry report my-project [--yes]   # den Live-Stand melden; ohne --yes nur, was gesendet würde
 deploys vitals my-project --save   # vor einem Deploy: die Lighthouse-Werte merken ([EXTRAS.de.md](EXTRAS.de.md#vitals-vor-und-nach-einem-deploy))
@@ -1057,7 +1059,7 @@ stattdessen an. Render hat keine Abrechnungs-API, seine Kosten des laufenden Mon
 Schätzung des Plans zählt Render-Builds mit bekanntem Preis). `deploys costs --json` nennt Tage, die es nicht lesen konnte (`missingDays`), und
 summiert je Monat (`months`).
 
-`DEPLOYS_NOW` (die Zeit, die die Fensterregeln lesen) zählt nur mit `DEPLOYS_TESTING=1`: es ist für Tests. Dasselbe gilt für `DEPLOYS_TEST_TODAY` (der UTC-Tag, ab dem `costs` und das Budget zählen).
+`DEPLOYS_NOW` (die Zeit, die die Fensterregeln lesen) zählt nur mit `DEPLOYS_TESTING=1`: es ist für Tests. Dasselbe gilt für `DEPLOYS_TEST_TODAY` (der UTC-Tag, ab dem `costs` und das Budget zählen). Mit `DEPLOYS_DISK_BG=1` startet ein Test die Speicher-Läufe im Hintergrund, die Tests sonst auslassen.
 
 `deploys hooks install` legt einen kleinen `pre-push` in den Hooks-Ordner des Repos (den von git selbst oder
 `core.hooksPath`). Ein vorhandener `pre-push` bleibt als `pre-push.local` erhalten und läuft zuerst; sein

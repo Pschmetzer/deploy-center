@@ -12,6 +12,16 @@ func suite_test_logins() {
     let hub = LoginEntry.parse(Data(#"[{"id":"vercel:shop","label":"shop","kind":"app","state":"missing"},{"id":"vercel:site","label":"site","kind":"app","state":"missing"},{"id":"own","label":"own","kind":"app","state":"missing"}]"#.utf8)) ?? []
     let listed = TestAccount.parse(Data(#"[{"project":"shop","state":"no-description"},{"project":"Site","state":"no-login"},{"project":"own","state":"no-login"}]"#.utf8)) ?? []
     expect("overview: only an app whose code has no sign-in is left out", TestAccount.withoutLogin(hub, listed), ["vercel:site"])
+    let have = TestAccount.parse(Data(#"[{"project":"Shop","state":"shared"},{"project":"site","state":"ready"},{"project":"own","state":"ready"}]"#.utf8)) ?? []
+    expect("overview: apps with a test account, their own or a shared one", TestAccount.withAccount(hub, have).sorted(), ["vercel:shop", "vercel:site"])
+    expect("test logins: a shared account counts as done and cannot be removed", "\(TestAccount.counts(have)) \(have[0].exists) \(have[0].canCreate)", "(ready: 3, open: 0, none: 0) false false")
+    func row(_ id: String, _ host: String, _ state: String, tested: Bool = false) -> LoginsOverview.Row {
+        LoginsOverview.Row(ids: [id], label: id, url: URL(string: "https://" + host)!, host: host, state: state, stored: false, tested: tested)
+    }
+    expect("overview: only a signed-out app without a test account needs a sign-in",
+           [row("a", "a.de", "missing"), row("b", "b.de", "expired", tested: true), row("c", "c.de", "connected")].map(\.needsSignIn), [true, false, false])
+    let one = LoginsOverview.Row.merged([row("s1", "s.de", "missing"), row("x", "x.de", "missing"), row("S1", "s.de", "missing"), row("s2", "s.de", "missing")])
+    expect("overview: one row per site", one.map { "\($0.label)|\($0.ids.count)" }, ["s1, s2|3", "x|1"])
 
     let json = #"[{"project":"shop","user":"dctest-shop","url":"http://localhost:3000","state":"ready","created":1790000000},{"project":"api","user":null,"url":null,"state":"no-description","created":null},{"project":"web","user":"dctest-web","url":"http://localhost:3001","state":"changed","created":null}]"#
     let rows = TestAccount.parse(Data(json.utf8)) ?? []
@@ -21,7 +31,7 @@ func suite_test_logins() {
     expect("test logins: a changed command needs a yes", "\(rows[2].needsConfirm) \(rows[2].canCreate)", "true true")
     expect("test logins: no description cannot be made", rows[1].canCreate, false)
     expect("test logins: nothing yet only without descriptions", "\(TestAccount.nothingYet([rows[1]])) \(TestAccount.nothingYet(rows)) \(TestAccount.nothingYet([]))", "true false true")
-    for s in ["ready", "missing", "needs-approval", "changed", "no-description", "no-login", "address-refused", "lost"] {
+    for s in ["ready", "shared", "missing", "needs-approval", "changed", "no-description", "no-login", "address-refused", "lost"] {
         let t = TestAccount(project: "p", user: nil, url: nil, state: s, created: nil).stateText
         expect("test logins: state \(s) has words", !t.isEmpty && (t != s || s == "ready"), true)
     }

@@ -1,4 +1,5 @@
 // Wall display (WallDisplay.swift): the state a tile shows and the order of the wall.
+import Foundation
 
 func suite_wall_display() {
     var live = item(last: "a", head: "a"); live.changed = false

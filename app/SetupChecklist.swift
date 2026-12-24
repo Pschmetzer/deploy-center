@@ -123,12 +123,12 @@ struct SetupChecklistSection: View {
                     ErrorText(f)
                     if SetupReport.jqMissing(f) {
                         HStack(spacing: 6) {
-                            Text("brew install jq").font(.caption.monospaced()).textSelection(.enabled)
+                            Text(verbatim: "brew install jq").font(.caption.monospaced()).textSelection(.enabled)
                             CopyButton(title: L("Copy", "Kopieren")) { "brew install jq" }
                         }
                     }
                     HStack(spacing: 6) {
-                        Text("deploys setup").font(.caption.monospaced()).textSelection(.enabled)
+                        Text(verbatim: "deploys setup").font(.caption.monospaced()).textSelection(.enabled)
                         CopyButton(title: L("Copy", "Kopieren")) { "deploys setup" }
                     }
                 }

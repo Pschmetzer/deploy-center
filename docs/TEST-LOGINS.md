@@ -14,6 +14,8 @@ deploys logins test create shop       # user name + random password; the passwor
 
 `deploys logins test list` shows where every project stands: `ready`, `missing`, `needs-approval`, `no-description` (the repo does not
 say how yet) or `no-login` (there is no sign-in in the repo, for example a plain website: nothing to make, and it does not count as open).
+Projects deployed from one repo share its account (`shared`). In `~/.config/deploys/test-logins-config.json`, `{"shop-ui": {"sameAs": "shop"}}`
+shares an account across repos, and `{"flyer": {"login": false}}` says a project has no sign-in.
 In the app, the window Logins has the section "Test accounts" with the same, and "Suggestion …" for a project that does not say how.
 
 ## The file

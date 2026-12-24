@@ -377,6 +377,8 @@ deploys status --watch [--interval 10]  # redraw every 10 s (or --interval, or D
 deploys watch my-project [--timeout 30m] [--interval 6s] [--quiet] [--json]  # follow the newest deploy until live or failed
 deploys watch my-project --notify --then "open https://example.com"   # a notification at the end; the command runs after it is live (DEPLOYS_PROJECT set)
 deploys watch a --and b --and c            # several at once (six at a time); Ctrl-C stops them all
+deploys ticket-status set my-project --linear --status Done   # tickets of what went live ([EXTRAS.md](EXTRAS.md#ticket-status-linear-and-jira)); off by default
+deploys ticket-status my-project [--yes]     # without --yes a dry run: which tickets would change
 deploys sentry set my-project --org my-org --project web   # report its finished deploys to Sentry ([EXTRAS.md](EXTRAS.md#sentry-finished-deploys)); off by default
 deploys sentry report my-project [--yes]         # report what is live now; without --yes only what would be sent
 deploys vitals my-project --save             # before a deploy: keep the Lighthouse figures ([EXTRAS.md](EXTRAS.md#vitals-before-and-after-a-deploy))
@@ -1095,7 +1097,7 @@ stops instead. Render has no billing API, so its month-to-date charges are not i
 estimate counts Render builds with a known price). `deploys costs --json` names days it could not read (`missingDays`) and
 sums per month (`months`).
 
-`DEPLOYS_NOW` (the time the window rules read) counts only with `DEPLOYS_TESTING=1`: it is for tests. The same holds for `DEPLOYS_TEST_TODAY` (the UTC day `costs` and the budget count from).
+`DEPLOYS_NOW` (the time the window rules read) counts only with `DEPLOYS_TESTING=1`: it is for tests. The same holds for `DEPLOYS_TEST_TODAY` (the UTC day `costs` and the budget count from). `DEPLOYS_DISK_BG=1` lets a test start the disk runs in the background, which tests otherwise leave out.
 
 `deploys hooks install` puts a small `pre-push` into the repo's hooks folder (git's own, or
 `core.hooksPath`). A `pre-push` that was there is kept as `pre-push.local` and runs first; its

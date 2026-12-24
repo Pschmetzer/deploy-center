@@ -117,7 +117,7 @@ import CoreImage
     expectSame("the missed one is said", s.reports.count == 1 && s.reports[0].contains("late.mp4"), true)
     expectSame("the missed one is offered for now", s.missed.map(\.out), ["/nowhere/late.mp4"])
     s.exportNow(s.missed[0].id)
-    expectSame("exporting it now runs it once and clears it", [ran.last ?? "", s.missed.count], ["late.mp4", 0])
+    expectSame("exporting it now runs it once and clears it", "\(ran.last ?? "") \(s.missed.count)", "late.mp4 0")
     expectSame("planned counts the waiting", s.planned, 1)
     s.cancel(s.waiting[0].id); s.dismiss(0)
     let after = ScheduledExports(defaults: defaults)
