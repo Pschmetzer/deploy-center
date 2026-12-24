@@ -7,7 +7,8 @@ import AppKit
 
 /// The part of `deploys config --json` the app shows. A field the script does not send is nil.
 struct TeamConfig: Decodable {
-    struct Flag: Decodable { let value: Bool; let from: String }
+    /// `source`: "env", "file" or "team" (`from` is text for people and may change).
+    struct Flag: Decodable { let value: Bool; let from: String; var source: String? = nil }
     struct Source: Decodable, Identifiable {
         let repo: String
         let path: String?
@@ -24,8 +25,6 @@ struct TeamConfig: Decodable {
     let sources: [Source]
     let projects: [String: Project]?
     let groups: [String: Value]?
-    let observers: Observers?
-    struct Observers: Decodable { let value: [String] }
 
     /// Projects that need someone else's approval before they go live.
     var guarded: [(name: String, approvals: Int)] {
@@ -49,9 +48,10 @@ struct TeamSettings: View {
     @State private var failed = false
     @State private var readError = false
     @State private var removing: String?
+    @State private var readAt: Date?
 
     /// The switch is this Mac's file; DEPLOYS_READONLY and the observers list are shown, not switched.
-    private var fromFile: Bool { config?.readonly.from.hasSuffix("/readonly exists") ?? false }
+    private var fromFile: Bool { config?.readonly.source == "file" }
     private var forcedElsewhere: Bool { (config?.readonly.value ?? false) && !fromFile }
 
     var body: some View {
@@ -80,8 +80,10 @@ struct TeamSettings: View {
                 ForEach(found) { s in
                     LabeledContent(Demo.mask(s.repo)) {
                         HStack {
-                            Text((s.path ?? "") + ((s.stale ?? false) ? L(" (saved copy)", " (gespeicherte Kopie)") : ""))
-                                .foregroundStyle(.secondary)
+                            Text(s.path ?? "").foregroundStyle(.secondary)
+                            if s.stale ?? false {
+                                Label(L("saved copy", "gespeicherte Kopie"), systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.warningText)
+                            }
                             if added.contains(s.repo) { removeButton(s.repo) }
                         }
                     }
@@ -121,6 +123,7 @@ struct TeamSettings: View {
                 Button(L("Read again", "Neu lesen")) { Task { await run(["team", "refresh"]) } }.disabled(busy)
                 if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
+            if let readAt { Text(L("Read at \(uiTime(readAt))", "Gelesen um \(uiTime(readAt))")).font(.caption).foregroundStyle(.secondary) }
             if let message {
                 if failed { ErrorText(Demo.scrub(message, items: allItems)) }
                 else { Text(Demo.scrub(message, items: allItems)).font(.caption.monospaced()).textSelection(.enabled).foregroundStyle(.secondary) }
@@ -182,6 +185,7 @@ struct TeamSettings: View {
         // A failed read keeps the last good config; the reason goes under the buttons.
         do {
             config = try await Tool.json(["config", "--json"], as: TeamConfig.self, timeout: 60)
+            readAt = Date()
             // A read error of earlier stays on screen otherwise (IDEEN-11 180).
             if readError { message = nil; failed = false; readError = false }
         } catch {
