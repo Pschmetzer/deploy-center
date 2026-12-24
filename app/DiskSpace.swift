@@ -245,7 +245,7 @@ enum DiskText {
     static func clearWhat(_ id: String) -> String {
         switch id {
         case "docker": return L("Every unused Docker image and the whole build cache. Containers and volumes stay; images come back with the next pull or build.", "Alle ungenutzten Docker-Images und der ganze Build-Cache. Container und Volumes bleiben; Images kommen beim nächsten Pull oder Build wieder.")
-        case "caches": return L("App caches in ~/Library/Caches, except those of running apps and Apple's. Apps rebuild them; the first start may be slower.", "App-Caches in ~/Library/Caches, außer denen laufender Apps und Apples. Apps legen sie neu an; der erste Start kann langsamer sein.")
+        case "caches": return L("App caches in ~/Library/Caches, except those of running apps, Apple's, JetBrains and Google. Apps rebuild them; the first start may be slower.", "App-Caches in ~/Library/Caches, außer denen laufender Apps, Apples, JetBrains und Google. Apps legen sie neu an; der erste Start kann langsamer sein.")
         case "pip": return L("pip's download cache. Packages are downloaded again when needed.", "Der Download-Cache von pip. Pakete werden bei Bedarf neu geladen.")
         case "bun": return L("bun's download cache. Packages are downloaded again when needed.", "Der Download-Cache von bun. Pakete werden bei Bedarf neu geladen.")
         case "trash": return L("Everything in the Trash, for good. This cannot be undone.", "Alles im Papierkorb, endgültig. Das lässt sich nicht rückgängig machen.")

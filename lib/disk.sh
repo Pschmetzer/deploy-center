@@ -645,7 +645,7 @@ DISK_CLEAR_IDS="docker caches pip bun trash worktrees-merged worktrees-idle git-
 disk_clear_what() {
   case "$1" in
     docker) echo "every unused Docker image and the whole build cache; containers and volumes stay" ;;
-    caches) echo "app caches in ~/Library/Caches, except those of running apps and Apple's; apps rebuild them" ;;
+    caches) echo "app caches in ~/Library/Caches, except those of running apps, Apple's, JetBrains and Google; apps rebuild them" ;;
     pip) echo "pip cache purge" ;; bun) echo "bun pm cache rm" ;;
     trash) echo "everything in the Trash, for good" ;;
     worktrees-idle) echo "worktree folders next to your projects unused for the set days and not held by an open session; changes and .env are backed up first, branches stay" ;;
@@ -661,7 +661,9 @@ disk_caches_list() {
   for e in "$HOME/Library/Caches"/* "$HOME/Library/Caches"/.[!.]*; do
     [ -e "$e" ] && [ ! -L "$e" ] && disk_one_line "$e" || continue
     n="${e##*/}"
-    case "$n" in com.apple.*|CloudKit|FamilyCircle|GeoServices|*Spotlight*) continue ;; esac
+    # JetBrains and Google are folders of several IDEs and apps, so no name matches a running one; JetBrains IDEs and
+    # Android Studio keep their LocalHistory in them, which nothing rebuilds.
+    case "$n" in com.apple.*|CloudKit|FamilyCircle|GeoServices|*Spotlight*|JetBrains|Google) continue ;; esac
     printf '%s\n' "$running" | grep -qxF "$n" && continue
     [ -z "$names" ] || ! printf '%s\n' "$names" | grep -qixF -- "$n" || continue
     printf '%s\n' "$e"

@@ -262,12 +262,13 @@ expect "clear docker: all unused images" "$(grep -c '^docker image prune -a -f$'
 expect "clear docker: no volume prune" "$(grep -c 'volume' "$calls")" 0
 cli disk clear pip --yes >/dev/null 2>&1
 expect "clear pip" "$(grep -c '^pip3 cache purge$' "$calls")" 1
-mkdir -p "$HOME/.Trash/old" "$HOME/Library/Caches/some.app" "$HOME/Library/Caches/com.apple.x"
+mkdir -p "$HOME/.Trash/old" "$HOME/Library/Caches/some.app" "$HOME/Library/Caches/com.apple.x" "$HOME/Library/Caches/JetBrains/Idea/LocalHistory" "$HOME/Library/Caches/Google/AndroidStudio1/LocalHistory"
 cli disk clear trash --yes >/dev/null 2>&1
 expect "clear trash empties it" "$(find "$HOME/.Trash" -mindepth 1 | wc -l | tr -d ' ')" 0
 cli disk clear caches --yes >/dev/null 2>&1
 expect "clear caches: app cache gone" "$([ -e "$HOME/Library/Caches/some.app" ] && echo kept || echo gone)" gone
 expect "clear caches: Apple's stays" "$([ -e "$HOME/Library/Caches/com.apple.x" ] && echo kept)" kept
+expect "clear caches: the IDEs' local history stays" "$([ -d "$HOME/Library/Caches/JetBrains/Idea/LocalHistory" ] && [ -d "$HOME/Library/Caches/Google/AndroidStudio1/LocalHistory" ] && echo kept)" kept
 expect "clear unknown: refused" "$(cli disk clear volumes --yes >/dev/null 2>&1 && echo ran || echo refused)" refused
 
 # Finished Claude worktrees: only merged (same commit), clean ones go; branches stay.
