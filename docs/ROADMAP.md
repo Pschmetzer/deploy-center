@@ -1205,46 +1205,46 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - app/MainWindow.swift — ⇥ im Suchfeld springt in die Liste, die Kopfzeilen-Knöpfe sind per Tab von dort nicht erreichbar
 - app/DetailViews.swift — „Größere Schrift“ liegt nur auf `+`, auf US-Layout braucht das Umschalt (Verdacht)
 - app/MainWindow.swift — Ein Mausklick hakt die Zeile an, setzt aber vermutlich nicht die Tastaturmarkierung; ⌘L/⌥⌘-Kürzel wirken dann auf eine andere Zeile (Verdacht)
-- app/MainWindow.swift — Gespeicherte Suchen zählen bei jedem Neuzeichnen alle Zeilen je Suche (dank `ViewThatFits` doppelt)
-- app/CommandPalette.swift — Für die VoiceOver-Ansage wird die ganze Fuzzy-Sortierung nach `reorder()` ein zweites Mal gerechnet
-- app/Store.swift — `rulesConfig` liest die Regeldatei synchron aus dem Neuzeichnen der Zeilen (alle 30 s)
-- app/Snapshot.swift — Widget-Snapshot samt `Demo.scrub` und zwei Dateilesungen wird im Hauptthread erzeugt und geschrieben, bei jedem Deploy-Zustandswechsel
-- app/StoreSiteCheck.swift — Bis zu fünf Prüfpfade laufen nacheinander mit je bis zu 3 × 20 s; der Fehler im fünften kommt Minuten später
-- app/Store.swift — `guard loading.isEmpty`: eine langsame Plattform (bis 240 s) blockiert den Refresh der anderen und den Agent-Status
+- [x] app/MainWindow.swift — Gespeicherte Suchen zählen bei jedem Neuzeichnen alle Zeilen je Suche (dank `ViewThatFits` doppelt) (war schon gelöst: `SavedCounts` zählt einmal je Listenstand)
+- [x] app/CommandPalette.swift — Für die VoiceOver-Ansage wird die ganze Fuzzy-Sortierung nach `reorder()` ein zweites Mal gerechnet (war schon gelöst: `reorder()` gibt die Trefferzahl zurück)
+- [x] app/Store.swift — `rulesConfig` liest die Regeldatei synchron aus dem Neuzeichnen der Zeilen (alle 30 s) (war schon gelöst: nachgelesen wird im Hintergrund)
+- [x] app/Snapshot.swift — Widget-Snapshot samt `Demo.scrub` und zwei Dateilesungen wird im Hauptthread erzeugt und geschrieben, bei jedem Deploy-Zustandswechsel (war schon gelöst: geschrieben wird in eigener Queue, geschwärzt nur die gezeigten Zeilen; zwei winzige Lesungen bleiben)
+- [x] app/StoreSiteCheck.swift — Bis zu fünf Prüfpfade laufen nacheinander mit je bis zu 3 × 20 s; der Fehler im fünften kommt Minuten später (war schon gelöst: die Pfade laufen gleichzeitig)
+- [x] app/Store.swift — `guard loading.isEmpty`: eine langsame Plattform (bis 240 s) blockiert den Refresh der anderen und den Agent-Status (war schon gelöst: der nächste Refresh läuft trotzdem für die übrigen)
 - app/Tool.swift — Der Such-PATH wird einmal je Programmlauf bestimmt; nach frisch installierter CLI in neuem Node-Ordner hilft „nochmal prüfen“ erst nach Neustart …
-- app/Store.swift — Doku-Kommentare stehen am falschen Ort (Budget-Alarm über `MARK`, „waiting(for:)“ Zeile 36 über `loading`) und FirstStart.swift nennt „Settings
-- app/FirstStart.swift — Der Verbinden-Schritt beschreibt nur „schließe und drücke …“
-- app/StoreSiteCheck.swift — Die Textprüfung der Seite schlägt nach einem einzigen Abruf Alarm, während die Erreichbarkeit dreimal versucht wird (CDN-Cache)
-- app/DeployConfirmSheet.swift — Bei mehr als 12 Projekten lassen sich die übrigen nicht einzeln abwählen
-- app/StoreSiteCheck.swift — Vor ablaufenden Zertifikaten wird nur direkt nach einem Deploy gewarnt; lange nicht deployte Projekte bekommen nie eine Meldung (Verdacht)
-- app/Tool.swift — 7) GEWOLLT durch Einstellung: Der Mac steht auf Deutsch, für die App ist aber Englisch gesetzt (AppleLanguages = en); app/Localizable enthält nur …
-- app/MainWindow.swift — 9) GEWOLLT: gezählt werden nur anhakbare Projekte der Gruppe (deploybar, mit Änderungen, nicht laufend, noch nicht angehakt; Zeile 1956)
-- app/MainWindow.swift — 11) BESTÄTIGT: Kopf, Hinweise, Zusammenfassung, Schnellfilter, Filterchips und Ersparnis liegen untereinander; das Band ist einklappbar …
-- Package.swift — Nur die App ist als Target da; widgets/ hat in SourceKit keine Vervollständigung
-- widgets/SystemViews.swift — Sperrbildschirm-Widgets markieren alte Daten nicht
-- widgets/ProblemWidgets.swift — OutagesView sieht nur die ersten Einträge des Schnappschusses und kann weitere Fehler übergehen (Verdacht)
-- widgets/MacLoadWidget.swift — gelber Text und gelbe große Zahl sind auf hellem Grund kaum lesbar
-- widgets/SystemViews.swift — kleiner Text in System-Grün hat zu wenig Kontrast
-- widgets/ProblemWidgets.swift — VoiceOver liest in der Fehlerliste nur nackte Zahlen neben den Symbolen (WidgetCommon.swift)
-- widgets/FilteredWidget.swift — Widget filtert nur nach Anbieter, nicht nach Projekten
-- widgets/FilteredWidget.swift — Auswahlnamen der Konfiguration sind womöglich nur englisch (Verdacht)
+- [x] app/Store.swift — Doku-Kommentare stehen am falschen Ort (Budget-Alarm über `MARK`, „waiting(for:)“ Zeile 36 über `loading`) und FirstStart.swift nennt „Settings
+- [x] app/FirstStart.swift — Der Verbinden-Schritt beschreibt nur „schließe und drücke …“ (war schon gelöst: ein Verbinden-Knopf je Plattform)
+- [x] app/StoreSiteCheck.swift — Die Textprüfung der Seite schlägt nach einem einzigen Abruf Alarm, während die Erreichbarkeit dreimal versucht wird (CDN-Cache) (war schon gelöst: zwei weitere Abrufe vor dem Alarm)
+- [x] app/DeployConfirmSheet.swift — Bei mehr als 12 Projekten lassen sich die übrigen nicht einzeln abwählen (war schon gelöst: die ganze Liste ist scrollbar, jedes Projekt hat „Entfernen“)
+- [x] app/StoreSiteCheck.swift — Vor ablaufenden Zertifikaten wird nur direkt nach einem Deploy gewarnt; lange nicht deployte Projekte bekommen nie eine Meldung (Verdacht) (war schon gelöst: `checkCertificatesDaily`)
+- [x] app/Tool.swift — 7) GEWOLLT durch Einstellung: Der Mac steht auf Deutsch, für die App ist aber Englisch gesetzt (AppleLanguages = en); app/Localizable enthält nur … (kein Fehler: die gewählte Sprache gilt)
+- [x] app/MainWindow.swift — 9) GEWOLLT: gezählt werden nur anhakbare Projekte der Gruppe (deploybar, mit Änderungen, nicht laufend, noch nicht angehakt; Zeile 1956) (kein Fehler, der Knopf sagt „wartende“)
+- [x] app/MainWindow.swift — 11) BESTÄTIGT: Kopf, Hinweise, Zusammenfassung, Schnellfilter, Filterchips und Ersparnis liegen untereinander; das Band ist einklappbar … (war schon gelöst: Schnellfilter neben der Zusammenfassung, Band eingeklappt)
+- [x] Package.swift — Nur die App ist als Target da; widgets/ hat in SourceKit keine Vervollständigung (übersprungen: SwiftPM erlaubt nicht zwei Targets mit denselben Quellen aus shared/, steht in Package.swift)
+- [x] widgets/SystemViews.swift — Sperrbildschirm-Widgets markieren alte Daten nicht (war schon gelöst: `AccessoryView` zeigt Zeichen und „alt“)
+- [x] widgets/ProblemWidgets.swift — OutagesView sieht nur die ersten Einträge des Schnappschusses und kann weitere Fehler übergehen (Verdacht)
+- [x] widgets/MacLoadWidget.swift — gelber Text und gelbe große Zahl sind auf hellem Grund kaum lesbar (war schon gelöst: `textColor` nimmt das dunkle Gelb)
+- [x] widgets/SystemViews.swift — kleiner Text in System-Grün hat zu wenig Kontrast (war schon gelöst: `goodText()`)
+- [x] widgets/ProblemWidgets.swift — VoiceOver liest in der Fehlerliste nur nackte Zahlen neben den Symbolen (WidgetCommon.swift) (war schon gelöst: die Zahlen haben Beschriftungen)
+- [x] widgets/FilteredWidget.swift — Widget filtert nur nach Anbieter, nicht nach Projekten (war schon gelöst: „Name enthält“)
+- [x] widgets/FilteredWidget.swift — Auswahlnamen der Konfiguration sind womöglich nur englisch (Verdacht)
 - widgets/TodayWidget.swift — Widget-Logik wird nur mitgebaut, getestet ist im Wesentlichen nur das Heute-Widget
-- app/WaitReason.swift — Grund-Zeile kennt Speed-Fälle nicht (Build am selben Commit fehlgeschlagen und deshalb übersprungen; Deploy erst nach nächstem Merge)
-- app/WaitReason.swift — Grund-Zeile ohne Handlung
-- app/Row.swift — „riskant“ nennt den Anlass nicht
-- app/Shipped.swift — „heute N gemergt · M live“ ist keine Sprungmarke zur Differenz → Klick auf die Differenz filtert auf Projekte, deren PRs noch nicht live sind
-- app/Shipped.swift — Wartende PRs stehen nur je Projekt
-- app/MainWindow.swift — „Tick all 2“ sagt nicht, worauf sich die Zahl bezieht
-- app/MainWindow.swift — Gruppenkopf ohne Alter
+- [x] app/WaitReason.swift — Grund-Zeile kennt Speed-Fälle nicht (Build am selben Commit fehlgeschlagen und deshalb übersprungen; Deploy erst nach nächstem Merge) (war schon gelöst)
+- [x] app/WaitReason.swift — Grund-Zeile ohne Handlung (war schon gelöst: `WaitReason.fix` gibt den Knopf)
+- [x] app/Row.swift — „riskant“ nennt den Anlass nicht (war schon gelöst: `riskWord`)
+- [x] app/Shipped.swift — „heute N gemergt · M live“ ist keine Sprungmarke zur Differenz → Klick auf die Differenz filtert auf Projekte, deren PRs noch nicht live sind (war schon gelöst)
+- [x] app/Shipped.swift — Wartende PRs stehen nur je Projekt (war schon gelöst: „Was als Nächstes live geht“ zeigt alle)
+- [x] app/MainWindow.swift — „Tick all 2“ sagt nicht, worauf sich die Zahl bezieht (war schon gelöst: „2 wartende anhaken“)
+- [x] app/MainWindow.swift — Gruppenkopf ohne Alter (war schon gelöst: `GroupAge`)
 - app/MainWindow.swift — Gruppe lässt sich nicht in Reihenfolge deployen, ohne eine Deploy-Gruppe anzulegen
-- app/MainWindow.swift — Drei Kopfzeilen plus Band nehmen Platz
-- app/Savings.swift — Savings-Band ist standardmäßig offen
-- app/QuickFilters.swift — Schnellfilter-Leiste belegt auch ohne Nutzung eine Zeile
-- app/QuickFilters.swift — Kein Chip für Riskantes
-- app/SearchFilter.swift — Suche findet keine PR-Nummer
-- app/SearchFilter.swift — Suche findet keine Datei
-- app/Providers.swift — „46 PRs waiting“ klingt wie offene PRs
-- app/MainWindow.swift — „56 · 17 wartend“ liest sich wie zwei Projektzahlen ohne Einheit
+- [x] app/MainWindow.swift — Drei Kopfzeilen plus Band nehmen Platz (war schon gelöst: Schnellfilter neben der Zusammenfassung, Band eingeklappt)
+- [x] app/Savings.swift — Savings-Band ist standardmäßig offen (war schon gelöst: eingeklappt)
+- [x] app/QuickFilters.swift — Schnellfilter-Leiste belegt auch ohne Nutzung eine Zeile (war schon gelöst: teilt sich die Zeile, wenn Platz ist)
+- [x] app/QuickFilters.swift — Kein Chip für Riskantes (war schon gelöst: Chip „Risiko“)
+- [x] app/SearchFilter.swift — Suche findet keine PR-Nummer (war schon gelöst: `pr:`)
+- [x] app/SearchFilter.swift — Suche findet keine Datei (war schon gelöst: `file:`, über die Dateien, die die Risikoprüfung nennt)
+- [x] app/Providers.swift — „46 PRs waiting“ klingt wie offene PRs
+- [x] app/MainWindow.swift — „56 · 17 wartend“ liest sich wie zwei Projektzahlen ohne Einheit (war schon gelöst: der Tab zeigt nur die wartende Zahl)
 - app/DetailViews.swift — Commits lassen sich nicht bis zu einem Stand ausliefern
 - app/DetailViews.swift — Risikogrund Migration zeigt nur Dateinamen
 - app/DetailViews.swift — Migrationen werden nicht erklärt
