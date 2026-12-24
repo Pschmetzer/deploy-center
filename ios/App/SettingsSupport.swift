@@ -53,6 +53,8 @@ enum NameMaskSwitch {
     static func changed(_ on: Bool, store: PhoneStore) {
         store.projects = store.projects    // every row and title reads the name again
         store.writeSnapshot()               // widgets, quick actions, Spotlight
+        // A Live Activity keeps the name it started with: it goes.
+        if on { LiveDeploy.endAll() }
         AccessibilityNotification.Announcement(on ? L("Names hidden in the list, widgets and Spotlight", "Namen in Liste, Widgets und Spotlight verborgen")
                                                   : L("Names shown again", "Namen wieder sichtbar")).post()
     }

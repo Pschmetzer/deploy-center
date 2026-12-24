@@ -31,6 +31,8 @@ struct DeployActivityWidget: Widget {
                 phaseIcon(ctx.state.phase, w, rollback: ctx.attributes.rollback)
             }
             .widgetURL(activityLink(ctx.attributes))
+            // A rollback is orange all round, not the accent colour of a build.
+            .keylineTint(ctx.attributes.rollback ? .orange : nil)
         }
         // The Apple Watch Smart Stack (and CarPlay) show the small form of the same activity.
         .supplementalActivityFamilies([.small])
@@ -85,6 +87,9 @@ private func line(_ ctx: ActivityViewContext<DeployActivity>, _ w: Words) -> Str
         let usual = Duration.seconds(t).formatted(.time(pattern: .minuteSecond))
         what += w(" · usually \(usual)", " · meist \(usual)")
     }
+    if let n = ctx.attributes.commits, n > 0 {
+        what += n == 1 ? w(" · 1 commit", " · 1 Commit") : w(" · \(n) commits", " · \(n) Commits")
+    }
     guard ctx.isStale && ctx.state.phase == .running else { return what }
     // Nobody updates it any more: the build may be long over, so it does not claim to be running.
     what = w("Status unknown", "Stand unbekannt") + " · " + ctx.attributes.platform
@@ -130,6 +135,18 @@ struct DeployActivityView: View {
             if ctx.state.phase == .running, !ctx.isStale, let t = ctx.state.expected, t >= 10 {
                 ProgressView(timerInterval: ctx.attributes.started...ctx.attributes.started.addingTimeInterval(t), countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
                     .accessibilityHidden(true)
+                // What is left of the usual time, counting down on its own; gone once the build takes longer.
+                if Date() < ctx.attributes.started.addingTimeInterval(t) {
+                    HStack(spacing: 4) {
+                        Text(w("Time left, about", "Noch etwa"))
+                        Text(timerInterval: ctx.attributes.started...ctx.attributes.started.addingTimeInterval(t), countsDown: true).monospacedDigit()
+                    }
+                    .font(.caption).foregroundStyle(.secondary).accessibilityElement(children: .combine)
+                }
+            }
+            // A failed build: its log, in the app.
+            if ctx.state.phase == .failed, let key = ctx.attributes.key {
+                Button(intent: OpenLogIntent(key: key)) { Label(w("Log", "Log"), systemImage: "doc.text.magnifyingglass") }.font(.subheadline)
             }
             // Opens the app, which asks for Face ID before it cancels.
             if ctx.state.phase == .running, ctx.isStale {
@@ -144,6 +161,7 @@ struct DeployActivityView: View {
                 Link(w("Open \(d)", "\(d) öffnen"), destination: u).font(.subheadline)
             }
         }
+        .tint(ctx.attributes.rollback ? .orange : nil)
         }
     }
 }
