@@ -457,6 +457,14 @@ rollback_args() {
   done
 }
 
+# provider_rb_words <verb> <platform> <id> <name> [<words>...]: `deploys <host> rollback|cancel <name> ...` reads its
+# words like the generic form (RB_ARGS): --dry-run only looks and ends here; no other dash word reaches the host as an id.
+provider_rb_words() {
+  local verb="$1" plat="$2" pid="$3" name="$4" w want=""; shift 4
+  rollback_args "$verb" "$@"
+  for w in ${RB_ARGS[@]+"${RB_ARGS[@]}"}; do case "$w" in --dry-run) ;; *) [ -n "$want" ] || want="$w" ;; esac; done
+  case " ${RB_ARGS[*]-} " in *" --dry-run "*) rollback_dry "$plat" "$pid" "$name" "$want"; exit $? ;; esac
+}
 # cancel_pick <name> <platform> <id> <words after the project>: without a deploy id among them, RB_ARGS gets the newest
 # deploy of the project when it is queued or building (the hosts' cancel endpoints take a deploy id, not a project id);
 # a finished one is refused. A host that cannot say leaves the words as they were.
