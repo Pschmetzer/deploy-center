@@ -1533,14 +1533,17 @@ do {
     check(future?.version == 2 && future?.deploys?.total == 4 && future?.domains?.list?.first?.host == "shop.example.com" && future?.freeze?.closedNow == false
           && future?.secrets?.found == nil && future?.costs == nil, "feed: a newer feed keeps what this app knows, the rest stays unknown")
     let now = feed!.atDate!.addingTimeInterval(3600)
-    let ls = FeedWords.lines(feed!, hideNames: false, now: now)
+    let utc = TimeZone(identifier: "UTC")!
+    let ls = FeedWords.lines(feed!, hideNames: false, now: now, timeZone: utc)
     check(ls.first?.tone == .alert && ls.first?.text.contains("Friday afternoon") == true, "feed: the freeze comes first")
     check(ls.contains { $0.text.contains("3 deploys today, 1 failed") } && ls.contains { $0.text.contains("team-web") } && ls.contains { $0.text.contains("shop.example.com") && $0.text.contains("12") }, "feed: deploys, on call, expiring domain")
     // The window opened at 18:00 (changesAt): an hour later the old "closed" is not said any more.
     let opened = feed!.atDate!.addingTimeInterval(4 * 3600)
     check(!FeedWords.lines(feed!, hideNames: false, now: opened).contains { $0.symbol == "lock.fill" } && !Spoken.feedNotes(feed!, now: opened).contains("Friday afternoon"),
           "feed: past the window's change nothing is called closed")
-    check(!feed!.deploysAlarm && ls.first { $0.text.contains("deploys today") }?.tone == .warning, "feed: 1 of 3 failed stays a warning")
+    check(!PhoneFeed.deploysAlarm(total: 3, failed: 1) && ls.first { $0.text.contains("deploys today") }?.tone == .warning, "feed: 1 of 3 failed stays a warning")
+    let nextDay = FeedWords.lines(feed!, hideNames: false, now: feed!.atDate!.addingTimeInterval(10 * 3600), timeZone: utc)
+    check(!nextDay.isEmpty && !nextDay.contains { $0.text.contains("deploys today") }, "feed: after midnight yesterday's count is not called today's")
     check(ls.contains { $0.text.contains("2 possible secrets") } && ls.contains { $0.text.contains("1 Claude session waits") } && ls.contains { $0.text.contains("$36") }, "feed: secrets, Claude, savings")
     var claude = PhoneFeed(format: PhoneFeed.format, at: feed!.at)
     let said = { (done: Int?) -> [String] in claude.claude = .init(waiting: 0, done: done); return FeedWords.lines(claude, hideNames: false, now: now).map(\.text) }
