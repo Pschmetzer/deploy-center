@@ -35,7 +35,8 @@ dc_hook_log() {
   ( umask 077; printf '%s\n' "$line" >> "$f" ) 2>/dev/null || return 0
   # Keep it small: past 2 MB only the last 5000 lines stay.
   if [ "$(wc -c < "$f" 2>/dev/null || echo 0)" -gt 2097152 ]; then
-    tail -n 5000 "$f" > "$f.tmp" 2>/dev/null && mv -f "$f.tmp" "$f" 2>/dev/null
+    # its own name per process: two hooks trimming at once must not empty each other's copy
+    tail -n 5000 "$f" > "$f.$$.tmp" 2>/dev/null && mv -f "$f.$$.tmp" "$f" 2>/dev/null || rm -f "$f.$$.tmp" 2>/dev/null
   fi
   return 0
 }
