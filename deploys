@@ -260,7 +260,7 @@
 #   window           0 open, 1 closed, 2 window.json could not be read
 #   deploy-changed   with --strict also 2 when something was skipped (red or pending CI)
 #   autofix --only   2 not failed, 3 handed over already or busy, 4 a cap, 5 no routine (cloud engine only), 6 locked
-#   deploy           with --wait or a group, 3 started but its deploy id is unknown (not followed)
+#   deploy           with --wait or a group, 3 started but its deploy id is unknown (not followed), 4 --timeout passed first
 #   env-check        1 a name is missing, 3 none is but not every file could be searched
 #
 # Config lives in ${DEPLOYS_CONFIG:-~/.config/deploys}:
@@ -3554,9 +3554,7 @@ case "${1:-} ${2:-}" in
         if [ "$wrc" != 0 ]; then
           group_json_out "$count"
           rest=""; [ "$i" -ge "$count" ] || rest="; the rest of the group was not started"
-          # 3 is watch's "the platform could not be asked": the deploy itself may be fine.
-          if [ "$wrc" = 3 ]; then echo "${ERED}Error:${EPLAIN} could not follow $p to the end$rest" >&2; exit 3; fi
-          die "$p did not go live$rest"
+          follow_stopped "$wrc" "$p" "$rest"
         fi
       fi
       # FEA-072: a group with "checks": true asks each member's site (deploys verify, never a

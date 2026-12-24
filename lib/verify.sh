@@ -447,7 +447,8 @@ rollback_args() {
 cancel_pick() {
   local name="$1" plat="$2" pid="$3" lt lid lph; shift 3
   [ -z "$(printf '%s\n' "$@" | grep -v '^-' | head -n 1 || true)" ] || return 0
-  lt="$("$SELF" "$plat" latest "$pid" 2>/dev/null | head -n 1)" || lt=""; [ -n "$lt" ] || return 0
+  # watch_line: some hosts answer in tabs, others in JSON (which may be several lines).
+  lt="$(watch_line "$("$SELF" "$plat" latest "$pid" 2>/dev/null)")" || lt=""; [ -n "$lt" ] || return 0
   lid="${lt%%$'\t'*}"; lph="${lt#*$'\t'}"; lph="${lph%%$'\t'*}"
   case "$lph" in
     queued|building) RB_ARGS=("$lid" ${RB_ARGS[@]+"${RB_ARGS[@]}"}) ;;
@@ -503,4 +504,12 @@ cron_step() {
     if [ "$diff" -lt "$bestd" ]; then best="$d"; bestd="$diff"; fi
   done
   echo "$best"
+}
+
+# follow_stopped <watch's exit code> <project> <what follows>: the end of `deploy --wait` when watch did not end live.
+# 3 is "the platform could not be asked" (the deploy may be fine), 4 is --timeout (it may still go live).
+follow_stopped() {
+  if [ "$1" = 3 ]; then echo "${ERED}Error:${EPLAIN} could not follow $2 to the end$3" >&2; exit 3; fi
+  if [ "$1" = 4 ]; then echo "${ERED}Error:${EPLAIN} $2 is not live yet (--timeout)$3" >&2; exit 4; fi
+  die "$2 did not go live$3"
 }
