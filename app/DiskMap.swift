@@ -419,7 +419,7 @@ struct DiskMapSection: View {
         case .plan?:
             Button(L("Free space …", "Platz freigeben …")) { Task { if await disk.prepare(atMap: true) { confirmingPlan = true } } }
                 .controlSize(.small).frame(width: 130, alignment: .trailing)
-                .disabled(disk.freeing || disk.preparing)
+                .disabled(disk.freeBlocked)
                 .help(L("Shows what the button frees, old ones of these included, and asks first.", "Zeigt, was der Knopf freigibt, alte davon eingeschlossen, und fragt vorher."))
         case .trash?:
             Button(L("Move to the Trash …", "In den Papierkorb …")) { toTrash = n }

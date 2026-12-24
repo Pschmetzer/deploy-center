@@ -50,8 +50,12 @@ enum KeyHealth {
     /// The scopes of the token last used for a host ("repo", "read:org"); nil when the host did not say.
     static func scopes(host: String) -> [String]? { lock.lock(); defer { lock.unlock() }; return scopeLists[host] }
     /// The scopes of a classic GitHub token that can change repos: more than the phone needs, since it only reads (IDEEN-74 ui 1083).
-    static let writeScopeNames = ["repo", "public_repo", "workflow", "write:packages", "delete_repo", "admin:org"]
-    static func writeScopes(_ scopes: [String]) -> [String] { scopes.filter { writeScopeNames.contains($0) } }
+    /// Every `write:`, `admin:` and `delete…` scope, plus the ones whose name does not say that they change things.
+    static let writeScopeNames = ["repo", "public_repo", "repo:status", "repo_deployment", "repo:invite", "security_events", "workflow",
+                                  "gist", "notifications", "user", "user:follow", "project", "codespace", "copilot"]
+    static func writeScopes(_ scopes: [String]) -> [String] {
+        scopes.filter { writeScopeNames.contains($0) || $0.hasPrefix("write:") || $0.hasPrefix("admin:") || $0.hasPrefix("delete") || $0.hasPrefix("manage_") }
+    }
     static func reset() {
         lock.lock(); limits = [:]; expiries = [:]; scopeLists = [:]; loaded = true; defaults.removeObject(forKey: limitsKey); lock.unlock()
     }

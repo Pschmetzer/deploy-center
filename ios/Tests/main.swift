@@ -97,10 +97,10 @@ check(BuildTime.typical([rec(30), rec(40)]) == nil, "fewer than three builds: no
 check(BuildTime.typical([rec(30), rec(40), rec(50), rec(6, "canceled"), rec(7, "canceled")]) == 40, "canceled builds do not shorten the usual time")
 check(BuildTime.fraction(elapsed: 15, typical: 30) == 0.5, "progress follows the usual time")
 check(BuildTime.fraction(elapsed: 900, typical: 30) == 0.95, "progress stops below full")
-check(TokenShape.problem("rnd_abc\ndef", render: true) != nil, "a key with a line break inside is refused")
-check(TokenShape.problem("  rnd_abcdef\n", render: true) == nil, "spaces around a key are fine")
-check(TokenShape.problem("abcdef", render: true) != nil, "a Render key needs rnd_")
-check(TokenShape.problem("abcdef", render: false) == nil, "another key has no fixed prefix")
+check(TokenShape.problem("rnd_abc\ndef", kind: .render) != nil, "a key with a line break inside is refused")
+check(TokenShape.problem("  rnd_abcdef\n", kind: .render) == nil, "spaces around a key are fine")
+check(TokenShape.problem("abcdef", kind: .render) != nil, "a Render key needs rnd_")
+check(TokenShape.problem("abcdef", kind: .vercel) == nil, "another key has no fixed prefix")
 check(HTTP.plainBody(Data("<html><body>Bad gateway</body></html>".utf8)) == "", "an HTML error page says nothing")
 check(HTTP.plainBody(Data("  slow down ".utf8)) == "slow down", "a plain error body is kept")
 check(APIError(status: 401, message: "x").isAuth, "401 is a key problem")
@@ -290,6 +290,7 @@ let pl = DeepLink.target(project: "vercel:web", platform: nil)
 check(pl.name == "web" && pl.platform == "vercel", "deep link: platform:name is split")
 check(DeepLink.target(project: "Render:api", platform: nil).name == "api", "deep link: the platform may be any case")
 check(DeepLink.target(project: "team:web", platform: nil).name == "team:web", "deep link: a colon that is no platform stays in the name")
+check(DeepLink.sameName("Shop-Web", "shop-web") && !DeepLink.sameName("shop-web", "shop-api"), "deep link: names in any case")
 check(DeepLink.target(project: "web", platform: "Vercel").platform == "Vercel", "deep link: a platform parameter is kept")
 check(DeepLink.samePlatform("Vercel", "vercel") && DeepLink.samePlatform("Render", nil) && !DeepLink.samePlatform("Render", "vercel"), "deep link: platforms compare without case")
 check(PollEvery.seconds(elapsed: 10) == 6 && PollEvery.seconds(elapsed: 300) == 15 && PollEvery.seconds(elapsed: 900) == 30, "polling slows down for long builds")
@@ -388,9 +389,14 @@ check(!NoteChoice.wanted(id: "failed:p", key: "p", failuresOnly: false, muted: [
 let snoozeStore = UserDefaults(suiteName: "snooze-test")!
 Snooze.clear(snoozeStore)
 Snooze.hide("Vercel/a", now: sNow, snoozeStore)
-check(Snooze.active(now: sNow, snoozeStore)["Vercel/a"] != nil && Snooze.active(now: sNow.addingTimeInterval(25 * 3600), snoozeStore).isEmpty, "hide until tomorrow ends with the day")
+// It ends at 7:00 the next day: up to 31 hours away just after midnight, 32 when the clocks change.
+check(Snooze.active(now: sNow, snoozeStore)["Vercel/a"] != nil && Snooze.active(now: sNow.addingTimeInterval(33 * 3600), snoozeStore).isEmpty, "hide until tomorrow ends with the day")
 Snooze.clear(snoozeStore)
 check(PhoneProject.vercelProjectPage(inspector: "https://vercel.com/team/web/abc") == "https://vercel.com/team/web" && PhoneProject.vercelProjectPage(inspector: "http://evil.example/a/b/c") == nil, "Vercel project page from the inspector address")
+var costTeam = PhoneProject(provider: .vercel, id: "c1", name: "web"); costTeam.vercelDashboard = "https://vercel.com/acme/web"
+var costOther = costTeam; costOther.vercelDashboard = "https://vercel.com/other/web"
+check(PhoneProject.vercelCosts([costTeam])?.absoluteString == "https://vercel.com/acme/~/usage"
+      && PhoneProject.vercelCosts([costTeam, costOther])?.absoluteString == "https://vercel.com/dashboard", "Vercel costs: the one team's usage page")
 // Widgets: what a failure widget may say, and which run is "next".
 var ws = DeploySnapshot.sample
 ws.failed = 2
@@ -445,6 +451,21 @@ fNone.failed = 2
 check(fNone.failureLine(stale: true) == "fehlgeschlagen", "filtered: an old failure is still a failure")
 fNone.failed = 0; fNone.projects = []; fNone.cutShort = true
 check(fNone.failureLine(stale: false) == "Nicht in der Kurzliste: App öffnen", "filtered: only failed in a cut list does not claim nothing failed")
+do {
+    var s = DeploySnapshot.sample
+    check(s.spokenAge(stale: false) == "" && !s.spokenAge(stale: true).isEmpty, "widgets: VoiceOver hears that the data is old, and only then")
+    s.onlyFailed = true; s.failed = 0
+    check(s.spokenAge(stale: true) == "", "widgets: not said twice when the failure line says out of date")
+    s.failed = 1
+    check(!s.spokenAge(stale: true).isEmpty, "widgets: an old failure count is said to be old")
+}
+check(cancelLostText(URLError(.timedOut), "shop-web")?.contains("shop-web") == true && cancelLostText(APIError(status: 502, message: ""), "shop-web") != nil,
+      "cancel: a lost answer is not said as a failed cancel")
+check(cancelLostText(APIError(status: 409, message: "finished"), "shop-web") == nil && cancelLostText(APIError(status: 401, message: ""), "shop-web") == nil,
+      "cancel: a host's answer stays its own error")
+check(cancelLostText(URLError(.cannotConnectToHost), "shop-web") == nil && cancelLostText(URLError(.notConnectedToInternet), "shop-web") == nil,
+      "cancel: a request that never left keeps its plain reason")
+check(AppLink.parse(URL(string: "deploycenter://info")!) == .home, "links: the Codex widget's link opens the app")
 
 // An error body is masked before it reaches a toast
 check(!(LogMask.mask("vercel deploy --token abcdefSECRET123456 --prod") ?? "").contains("abcdefSECRET123456"), "error body: a token is masked")
@@ -874,6 +895,12 @@ do {
     check(Spoken.feedNotes(f, now: now).isEmpty, "spoken feed: an open window says nothing")
     f.freeze = PhoneFeed.Freeze(closedNow: true); f.at = ISO8601DateFormatter().string(from: now.addingTimeInterval(-2 * 86_400))
     check(Spoken.feedNotes(f, now: now).isEmpty, "spoken feed: a feed two days old says nothing")
+    var o = PhoneFeed(format: PhoneFeed.format, version: 1, at: ISO8601DateFormatter().string(from: now.addingTimeInterval(-600)))
+    o.readonly = PhoneFeed.ReadOnly(on: true, by: "file")
+    check(Spoken.feedNotes(o, now: now) == " " + L("The Mac is in observer mode.", "Der Mac ist im Beobachter-Modus.")
+          && FeedWords.lines(o, hideNames: false, now: now).contains { $0.symbol == "eye" && $0.tone == .warning }, "feed: observer mode on the Mac is said")
+    o.readonly?.on = false
+    check(Spoken.feedNotes(o, now: now).isEmpty && FeedWords.lines(o, hideNames: false, now: now).isEmpty, "feed: observer mode off says nothing")
     var g = PhoneFeed(format: PhoneFeed.format, version: 1, at: ISO8601DateFormatter().string(from: now.addingTimeInterval(-600)))
     g.oncall = PhoneFeed.OnCall(name: "team-web", until: "2027-01-18")
     check(FeedWords.lines(g, hideNames: false, now: now, locale: Locale(identifier: "en_US")).first?.text.hasPrefix("On call: team-web until ") == true,
@@ -891,6 +918,15 @@ var broken = up; broken.latestState = "ERROR"
 check(Spoken.isLive(broken).live == false, "is live: a failed deploy")
 var unread = up; unread.fetchError = "x"
 check(Spoken.isLive(unread).live == nil, "is live: a read error is not a yes")
+// A state that could not be read is never "everything is up to date" (a refused GitHub token, a rate limit, a host down).
+check(SummaryCounts([up]).allGood != nil && SummaryCounts([unread]).allGood == nil && SummaryCounts([up], stale: [.render]).allGood == nil, "unread: no all-good line")
+check(ListHeadline.line([unread]) == [unread].unreadNote() && ListHeadline.line([up], stale: [.render]) == [up].unreadNote([.render])
+      && ListHeadline.line([up]) == L("Your project is up to date.", "Dein Projekt ist aktuell."), "unread: the headline says what is unknown")
+check(Spoken.waiting([unread], at: nil) == [unread].unreadNote() && Spoken.waiting([behind, unread], at: nil).contains([unread].unreadNote()!), "unread: Siri does not say nothing waits")
+var lost = DeploySnapshot.sample
+lost.failed = 0; lost.unread = ["Render"]; lost.projects.removeAll { $0.platform == "Render" }   // an unread host has no rows
+check(lost.failures(stale: false) == .unknown && lost.filtered(platform: "Vercel", onlyFailed: true).failures(stale: false) == .none
+      && lost.filtered(platform: "Render", onlyFailed: true).failures(stale: false) == .unknown, "widgets: an unread host is not \"nothing failed\"")
 check(Spoken.cardRows([up, behind, broken]).map(\.group) == [.attention, .waiting], "card: failed first, live left out")
 check(Spoken.cardRows([broken], hideNames: true).isEmpty, "card: no rows with hidden names")
 
@@ -1229,7 +1265,9 @@ do {
     check(!ListSearch("platform:vercel").matches(a, pinned: false, masked: false), "query: platform differs")
     check(!ListSearch("repo:web").matches(a, pinned: false, masked: true), "query: repo hidden when names are hidden")
     check(ListSearch("is:pinned").matches(a, pinned: true, masked: false) && !ListSearch("is:pinned").matches(a, pinned: false, masked: false), "query: pinned")
-    check(ListSearch.suggestions(for: "foo is:fa") == ["is:failed"] && ListSearch.suggestions(for: "foo ").isEmpty, "query: suggestions")
+    check(ListSearch.suggestions(for: "foo is:fa") == ["is:failed"] && ListSearch.suggestions(for: "").isEmpty, "query: suggestions")
+    let after = ListSearch.suggestions(for: "is:failed ")
+    check(after.contains("repo:") && after.contains("is:waiting") && !after.contains("is:failed"), "query: after a space every unused term")
     check(ListSearch.completing("foo is:fa", with: "is:failed") == "foo is:failed " && ListSearch.completing("re", with: "repo:") == "repo:", "query: completing")
     let now = Date()
     let old = proj("old", oldest: now.addingTimeInterval(-9000)), new = proj("new", oldest: now.addingTimeInterval(-60)), none = proj("calm", live: now)
@@ -1308,6 +1346,7 @@ do {
     let tue = d(2026, 12, 15), fri = d(2026, 12, 18, 16), sat = d(2026, 12, 19)
     check(DayLight.verdict(failed: 0, building: 0, now: tue, calendar: cal).light == .green, "light: green on a quiet Tuesday")
     check(DayLight.verdict(failed: 0, building: 1, now: tue, calendar: cal).light == .yellow, "light: yellow while a build runs")
+    check(DayLight.verdict(failed: 0, building: 0, bigQueue: 2, now: tue, calendar: cal).reasons == [.bigQueue(2)], "light: a migration in a big queue")
     check(DayLight.verdict(failed: 0, building: 0, now: fri, calendar: cal).reasons == [.lateWeek] && DayLight.verdict(failed: 0, building: 0, now: d(2026, 12, 18, 10), calendar: cal).light == .green, "light: Friday afternoon")
     check(DayLight.verdict(failed: 0, building: 0, now: sat, calendar: cal).reasons == [.weekend], "light: weekend")
     check(DayLight.verdict(failed: 2, building: 1, now: tue, calendar: cal).light == .red, "light: red when something failed")
@@ -1389,6 +1428,12 @@ do {
     check(Diagnostics.report(fm).contains("Managed: yes · 2 wrong values · unknown keys: requireAppLok · policy: DC-P003") && !r.contains("Managed:"),
           "diagnostics: the managed line, only when managed")
     check(Diagnostics.bytes(of: [URL(fileURLWithPath: "/nonexistent-x")]) == 0, "diagnostics: missing file")
+    let rows = [AuditLog.Row(at: "2026-01-02T10:00:00Z", event: "teamfile.loaded", result: "", platform: "GitHub", name: "secret-project", by: "", detail: "",
+                             teamFile: "3f2a9c1d4e5b6a7f8899"),
+                AuditLog.Row(at: "2026-01-03T10:00:00Z", event: AuditLog.Event.refused.rawValue, result: "", platform: "Vercel", name: "secret-project", by: "", detail: "")]
+    check(Diagnostics.auditLines(rows) == ["Audit log: 2 entries, newest 2026-01-03", "Policy: 1 refused in the log, team file 3f2a9c1d4e5b"],
+          "diagnostics: audit and team file in one line each, no name")
+    check(Diagnostics.auditLines([]) == ["Audit log: 0 entries, newest none", "Policy: 0 refused in the log, team file not seen"], "diagnostics: an empty log")
 }
 
 runListTests()
@@ -1498,11 +1543,16 @@ do {
     Stub.routes["/v9/projects/prj_9"] = (200, [:], #"{"targets":{"production":{"id":"dpl_b"}},"newField":{"deep":[1,2]}}"#)
     Stub.routes["/v6/deployments?projectId=prj_9&target=production&limit=15"] = (200, [:], #"""
     {"deployments":[{"uid":"dpl_a","state":"SOMETHING_NEW","created":"not a number","futureField":[1]},{"uid":7,"state":"READY"},{"state":"READY"},
-                    {"uid":"dpl_b","readyState":"READY","created":1800000000000,"ready":null,"meta":{"githubCommitSha":5}}]}
+                    {"uid":"dpl_b","readyState":"READY","created":1800000000000,"ready":null,"creator":{"username":"sam"},"meta":{"githubCommitSha":5}}]}
     """#)
     let v = Vercel(token: "t", team: nil, session: Stub.session)
     let h = try? await v.history(PhoneProject(provider: .vercel, id: "prj_9", name: "odd"))
     check(h?.map(\.id) == ["dpl_a", "dpl_b"] && h?[0].state == "SOMETHING_NEW" && h?[0].at == nil && h?[1].sha == nil, "vercel history: unknown fields, wrong types and rows without id are tolerated")
+    check(h?.map(\.creator) == [nil, "sam"], "vercel history: who started it")
+    let at = Date(timeIntervalSince1970: 1_800_000_000)
+    let busy = RecentDeploys.running([("web", [DeployRecord(id: "1", state: "BUILDING", at: at, creator: "sam"), DeployRecord(id: "0", state: "READY", at: at)]),
+                                      ("api", [DeployRecord(id: "2", state: "queued", at: at)])], shown: { $0.uppercased() })
+    check(TeamDaily.byStarter(busy).map(\.0) == ["?", "SAM"] && busy.map(\.project) == ["web", "api"], "who builds what: running ones only, grouped by starter")
     Stub.routes["/v6/deployments?projectId=prj_8&target=production&limit=15"] = (200, [:], #"{"deployments":null}"#)
     Stub.routes["/v9/projects/prj_8"] = (200, [:], #"[]"#)
     let none = try? await v.history(PhoneProject(provider: .vercel, id: "prj_8", name: "empty"))

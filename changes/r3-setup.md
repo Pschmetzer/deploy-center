@@ -1,0 +1,1 @@
+- Settings: "Let Claude deploy" can be switched off after an earlier error; reset and export include weekdays-only reminders and the load indicator; a failed login "Sign in" says why; a pasted Autofix token with spaces is accepted.

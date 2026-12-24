@@ -3,7 +3,7 @@
 # `deploys budget` and the team limits of `deploys team-budget` (IDEEN-13 #8). Each project's share of the spend comes
 # from `deploys forecast` (Vercel's billing shared by the project's deploys this month, projected to the end of it).
 #
-#   deploys project-budget set <project> <usd a month>
+#   deploys project-budget set <project> <usd a month>      group:<name> is one line for a whole `deploys group` (a client)
 #   deploys project-budget off <project>
 #   deploys project-budget [status] [--warn 80] [--json]     exit 1 when a project's forecast is over its line
 #
@@ -23,12 +23,15 @@ pbudget_check() {
 }
 
 # pbudget_rows <limits json> <forecast json> <warn percent>: [{project, monthlyUsd, deploys, projectedUsd, percent,
-# warning}], a project with a line that did not deploy this month is there with 0 deploys and $0.
+# warning}], a project with a line that did not deploy this month is there with 0 deploys and $0. A line "group:<name>"
+# sums the members of that group of groups.json (the optional fourth argument).
 pbudget_rows() {
-  jq -nc --argjson c "$1" --argjson f "$2" --argjson warn "$3" '
+  local groups="${4:-}"; [ -n "$groups" ] || groups='{}'
+  jq -nc --argjson c "$1" --argjson f "$2" --argjson warn "$3" --argjson g "$groups" '
     ($f.projects // []) as $per
     | [ $c.projects | to_entries[] | select((.value.monthlyUsd | type) == "number" and .value.monthlyUsd > 0) | .key as $n | .value.monthlyUsd as $l
-        | ([ $per[] | select(.name == $n or ((.platform // "") | ascii_downcase) + ":" + .name == ($n | ascii_downcase)) ]) as $m
+        | (if ($n | startswith("group:")) then ($g[$n[6:]] // []) else [$n] end | map(ascii_downcase)) as $want
+        | ([ $per[] | select((.name | ascii_downcase) as $a | (((.platform // "") | ascii_downcase) + ":" + $a) as $b | any($want[]; . == $a or . == $b)) ]) as $m
         | ($m | map(.deploys) | add // 0) as $d
         | (if ($m | length) == 0 then (if $f.spentUsd == null then null else 0 end)
            elif ($m | any(.estimateUsd == null)) then null
@@ -67,7 +70,7 @@ pbudget_status() {
     limit=null
     j="$(journal_all_file)"; [ -f "$j" ] || j=/dev/null
     f="$(forecast_from "$(date +%s)" "$spent" "$limit" "$warn" < "$j")" || die "Could not read the journal"
-    rows="$(pbudget_rows "$(pbudget_load)" "$f" "$warn")" || die "Could not read the project budgets"
+    rows="$(pbudget_rows "$(pbudget_load)" "$f" "$warn" "$(groups_read)")" || die "Could not read the project budgets"
   fi
   if [ "${json:-0}" = 1 ]; then jq -c '{month:(now | strftime("%Y-%m")), projects:.}' <<<"$rows"; else pbudget_print <<<"$rows"; fi
   [ "$(jq '[.[] | select(.warning == "over")] | length' <<<"$rows")" = 0 ]

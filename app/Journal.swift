@@ -83,6 +83,7 @@ enum Journal {
         guard m != e.detail || note != e.note else { return e }
         var out = JournalEntry(at: e.at, platform: e.platform, name: e.name, result: e.result, seconds: e.seconds, detail: m, sha: e.sha, deployId: e.deployId)
         out.note = note; out.prs = e.prs; out.repo = e.repo; out.fromSha = e.fromSha
+        out.by = e.by; out.source = e.source
         return out
     }
     /// Waits for entries still being written (tests, and before reading right after a write).
@@ -383,8 +384,13 @@ enum Journal {
         return list
     }
 
+    /// A byte that is no UTF-8 (a text cut in the middle of a character) costs that character, not the whole history.
+    static func text(of file: URL) -> String? {
+        (try? Data(contentsOf: file)).map { String(decoding: $0, as: UTF8.self) }
+    }
+
     private static func read(limit: Int) -> [JournalEntry] {
-        guard let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+        guard let text = text(of: url) else { return [] }
         let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
         let lines = text.split(separator: "\n")
         var all: [JournalEntry]
@@ -400,7 +406,7 @@ enum Journal {
             all.reverse()
         }
         // Lines parked while the lock was busy show up at once, before the next append merges them.
-        if let p = try? String(contentsOf: pendingURL, encoding: .utf8) {
+        if let p = Self.text(of: pendingURL) {
             all += p.split(separator: "\n").compactMap { try? dec.decode(JournalEntry.self, from: Data($0.utf8)) }
             all.sort { $0.at < $1.at }
         }
@@ -412,7 +418,7 @@ enum Journal {
             // Newest month first, and no further back than asked for.
             for file in archives(beside: url).reversed() {
                 if all.count + older.count >= limit { break }
-                guard let t = try? String(contentsOf: file, encoding: .utf8) else { continue }
+                guard let t = Self.text(of: file) else { continue }
                 // From the end, and only as many as are asked for: decoding a whole month would stall the window.
                 for l in t.split(separator: "\n").reversed() {
                     if all.count + older.count >= limit { break }

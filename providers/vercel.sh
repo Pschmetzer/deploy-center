@@ -745,8 +745,15 @@ vercel_doctor() {
 
 # Lines for `deploys where`.
 vercel_where() {
-  local vu; vu="$(vercel_run whoami </dev/null 2>/dev/null | tail -n 1 || true)"
-  printf '%-13s%s\n' "vercel team" "$(cat "$CONFIG_DIR/vercel-team" 2>/dev/null || echo "not chosen yet")" "vercel user" "${vu:-not logged in}"
+  local vu ef e; ef="$(mktemp)"
+  vu="$(vercel_run whoami </dev/null 2>"$ef" | tail -n 1 || true)"
+  if [ -z "$vu" ]; then
+    # Offline is not logged out: only a login problem must send people to `vercel login`.
+    e="$(sed '/^Vercel CLI /d;/^[[:space:]]*$/d' "$ef" | tail -n 1 | cut -c1-120)"
+    case "$e" in ""|*[Ll]ogin*|*"logged in"*|*[Cc]redentials*|*[Tt]oken*|*401*|*403*) vu="not logged in" ;; *) vu="unknown, Vercel could not be asked ($e)" ;; esac
+  fi
+  rm -f "$ef"
+  printf '%-13s%s\n' "vercel team" "$(cat "$CONFIG_DIR/vercel-team" 2>/dev/null || echo "not chosen yet")" "vercel user" "$vu"
 }
 
 # The last n deploys: when, target, state, commit, source, build time.

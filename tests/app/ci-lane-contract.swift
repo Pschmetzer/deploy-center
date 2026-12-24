@@ -134,6 +134,9 @@ import AppKit
         let fc = CostInsights.failedBuildCost(fl, since: now.addingTimeInterval(-7 * 86_400), perBuild: { $0 == "a" ? 0.5 : nil })
         expect("failed build cost: old and unpriced left out", "\(fc?.count ?? 0) \(fc?.usd ?? 0)", "1 0.5")
         expect("failed build cost: none", CostInsights.failedBuildCost([], since: now, perBuild: { _ in 1 }) == nil, true)
+        expect("cost cause", CostInsights.cause("a", costs: c, journal: fl, now: now, money: { "$\($0)" }),
+               L("10 builds in 7 days · $1.0 each · 1 failed", "10 Builds in 7 Tagen · je $1.0 · 1 fehlgeschlagen"))
+        expect("cost cause: unknown project", CostInsights.cause("zz", costs: c, journal: fl, money: { "\($0)" }) == nil, true)
         expect("series", CostInsights.series(c.days), [1.0, 2.0])
         expect("report escapes a pipe in a name", CostInsights.mdCell("a|b\nc"), "a\\|b c")
         expect("plural one", plural(1, "project", "projects"), "1 project")

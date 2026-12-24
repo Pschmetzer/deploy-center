@@ -29,7 +29,9 @@ struct RemoteTerminalView: View {
             HStack {
                 TextField("$", text: $command, axis: .vertical).font(.system(.body, design: .monospaced)).textInputAutocapitalization(.never).autocorrectionDisabled().lineLimit(1...4)
                 Menu { ForEach(history, id: \.self) { h in Button(h) { command = h } } } label: { Image(systemName: "clock.arrow.circlepath") }.disabled(history.isEmpty)
+                    .accessibilityLabel(L("Earlier commands", "Frühere Befehle"))
                 Button { run() } label: { Image(systemName: "arrow.up.circle.fill").font(.title2) }.disabled(!RemoteCommand.shapeOK("command", command))
+                    .accessibilityLabel(L("Run on the Mac", "Auf dem Mac ausführen"))
             }.padding()
         }
         .navigationTitle(L("Terminal", "Terminal"))

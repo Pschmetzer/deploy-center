@@ -1,0 +1,5 @@
+- iPhone project view: the deploy button stands out and spins while something runs, only Cancel is red, and deploy and roll back no longer move.
+- iPhone: a Resume button after pausing a Render service, a warning tap before cancelling a build, the service type beside the platform, readable width in landscape, Handoff with hidden names.
+- iPhone history: says why it could not be read, offers the first deploy, folds its numbers, and heads days with Today, Yesterday and counts.
+- iPhone history: Copy SHA swipe, no full swipe to roll back, more in the long press with a log peek, iPad keyboard keys.
+- iPhone Recent deploys: without a key it says to add one.

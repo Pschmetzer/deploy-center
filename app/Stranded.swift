@@ -78,6 +78,19 @@ enum StrandedText {
         return "\(Demo.mask(i.name)) (\(Demo.mask(i.repoName))) – \(what(i)) – \(tag), \(LocalSessionsText.age(i.idleHours * 60))\(rescuedNote(i))"
     }
 
+    /// Folders of the sessions with these titles whose work is not safe yet (not rescued, or changed since).
+    static func left(_ items: [StrandedReport.Item], titles: Set<String>) -> [StrandedReport.Item] {
+        items.filter { !$0.title.isEmpty && titles.contains($0.title) && ($0.rescued == nil || $0.rescued?.newSince == true) }
+    }
+
+    /// The reminder in the question before finished sessions are archived; nil when nothing is left behind.
+    static func beforeArchive(_ left: [StrandedReport.Item]) -> String? {
+        guard !left.isEmpty else { return nil }
+        let names = left.prefix(5).map { Demo.mask($0.name) }.joined(separator: ", ")
+        return L("Still holds work nobody pushed: \(names). Save it first (menu: Left-behind work).",
+                 "Hier liegt noch Arbeit, die niemand gepusht hat: \(names). Vorher sichern (Menü: Liegengebliebene Arbeit).")
+    }
+
     /// " – rescued, open the pull request" for a folder that was rescued before; the folder itself is not changed by a rescue,
     /// so this is what tells the list it is already safe. New changes since then are said, because they are not in the branch.
     static func rescuedNote(_ i: StrandedReport.Item) -> String {

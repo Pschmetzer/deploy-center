@@ -6,6 +6,7 @@ import UserNotifications
 
 struct SetupGuideView: View {
     @ObservedObject var store: PhoneStore
+    var pushed = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -31,48 +32,51 @@ struct SetupGuideView: View {
     private var stepText: String { L("Step \(step.rawValue) of \(SetupStep.count)", "Schritt \(step.rawValue) von \(SetupStep.count)") }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                if finished {
-                    summary
-                } else {
-                    Section {
-                        // The step's name, not only its number: VoiceOver lands here at every step.
-                        Text(stepText + ": " + step.title)
-                            .font(.headline).accessibilityAddTraits(.isHeader)
-                            .accessibilityFocused($headingFocus)
-                        ProgressView(value: Double(step.rawValue), total: Double(SetupStep.count))
-                            .accessibilityLabel(L("Progress", "Fortschritt")).accessibilityValue(stepText)
-                    }
-                    switch step {
-                    case .connect, .test: test
-                    case .widgets: widgets
-                    case .notifications: notifications
-                    }
-                }
-            }
-            // The main action at the bottom, in thumb reach.
-            .safeAreaInset(edge: .bottom) { buttons }
-            .navigationTitle(L("Getting started", "Erste Schritte"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                // On the last step "Done" closes: no second way out.
-                if !finished && step.next != nil {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(L("Skip", "Überspringen")) { close() }.keyboardShortcut(.cancelAction)
-                    }
-                }
-            }
-            .sheet(isPresented: $keys) { SettingsView(store: store) }
-        }
+        // Pushed inside Settings it uses that stack: a second sheet on top of a sheet is two cards on an iPhone.
+        Group { if pushed { page } else { NavigationStack { page } } }
         .presentationSizing(.form)
         .onChange(of: stepRaw) { _, _ in headingFocus = true }
         .onDisappear {
             // Swiped away or skipped: once, say where the guide is found again.
-            guard !finished, !UserDefaults.standard.bool(forKey: "setupLaterNoted") else { return }
+            guard !pushed, !finished, !UserDefaults.standard.bool(forKey: "setupLaterNoted") else { return }
             UserDefaults.standard.set(true, forKey: "setupLaterNoted")
             store.say(L("The setup guide is under Settings → Setup guide.", "Die Einrichtungshilfe findest du unter Einstellungen → Einrichtungshilfe."))
         }
+    }
+
+    private var page: some View {
+        Form {
+            if finished {
+                summary
+            } else {
+                Section {
+                    // The step's name, not only its number: VoiceOver lands here at every step.
+                    Text(stepText + ": " + step.title)
+                        .font(.headline).accessibilityAddTraits(.isHeader)
+                        .accessibilityFocused($headingFocus)
+                    ProgressView(value: Double(step.rawValue), total: Double(SetupStep.count))
+                        .accessibilityLabel(L("Progress", "Fortschritt")).accessibilityValue(stepText)
+                }
+                switch step {
+                case .connect, .test: test
+                case .widgets: widgets
+                case .notifications: notifications
+                }
+            }
+        }
+        // The main action at the bottom, in thumb reach.
+        .safeAreaInset(edge: .bottom) { buttons }
+        .navigationTitle(L("Getting started", "Erste Schritte"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // On the last step "Done" closes: no second way out.
+            if !pushed && !finished && step.next != nil {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L("Skip", "Überspringen")) { close() }.keyboardShortcut(.cancelAction)
+                }
+            }
+        }
+        .sheet(isPresented: $keys) { SettingsView(store: store) }
     }
 
     // MARK: Buttons
@@ -170,7 +174,7 @@ struct SetupGuideView: View {
     }
 
     private var fix: some View {
-        Button { keys = true } label: { Label(L("Fix it in Settings …", "In den Einstellungen beheben …"), systemImage: "key") }
+        Button { if pushed { dismiss() } else { keys = true } } label: { Label(L("Fix it in Settings …", "In den Einstellungen beheben …"), systemImage: "key") }
     }
 
     /// "Vercel 8 · Render 4": whether both accounts answer.

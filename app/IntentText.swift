@@ -52,6 +52,17 @@ import Foundation
     }
 
     /// Why Shortcuts may not deploy this row; nil when it may ask. Nothing here starts a build.
+    /// The failed projects, named. With a list unread (`doubt`) it never says that nothing failed.
+    static func failed(_ rows: [Item], doubt: String?) -> String {
+        guard !rows.isEmpty else {
+            return doubt.map { L("No failed deploy seen, but: \($0).", "Kein fehlgeschlagener Deploy zu sehen, aber: \($0).") }
+                ?? L("No deploy failed.", "Kein Deploy ist fehlgeschlagen.")
+        }
+        return rows.prefix(maxNames).map { status($0) }.joined(separator: " ")
+            + (rows.count > maxNames ? L(" And \(rows.count - maxNames) more.", " Und \(rows.count - maxNames) weitere.") : "")
+            + (doubt.map { " " + $0 + "." } ?? "")
+    }
+
     static func deployRefusal(_ i: Item, observer: Bool) -> String? {
         if observer { return L("Observer mode is on: this Mac does not deploy.", "Der Beobachtermodus ist an: Dieser Mac deployt nicht.") }
         if !i.deployable { return L("\(Demo.mask(i.name)) cannot be deployed from Deploy Center.", "\(Demo.mask(i.name)) lässt sich nicht aus Deploy Center deployen.") }

@@ -13,14 +13,26 @@ extension Store {
         let hour = d.integer(forKey: "reminderHour")   // 0 = off
         // From the hour for three hours: a Mac started at 23:50 does not say "time for the daily deploy".
         let now = Calendar.current.component(.hour, from: Date())
-        guard hour > 0, now >= hour, now < hour + 3, Self.reminderDay(Date(), weekdaysOnly: d.bool(forKey: "reminderWeekdays")) else { return }
         let today = localDay()
+        guard Self.reminderTime(now, at: hour, waited: d.string(forKey: "reminderWaited") == today),
+              Self.reminderDay(Date(), weekdaysOnly: d.bool(forKey: "reminderWeekdays")) else { return }
         guard d.string(forKey: "lastReminder") != today else { return }
         let w = waiting
         guard w.projects > 0 else { return }
+        // Nobody at the Mac (displays asleep, or nothing touched for ten minutes): it comes on return, the same day.
+        let idle = CGEventType(rawValue: ~0).map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) } ?? 0
+        if PollPace.screensAsleep || idle >= 600 {
+            d.set(today, forKey: "reminderWaited")
+            return
+        }
         Notify.remind(L("Time for the daily deploy", "Zeit für den täglichen Deploy"), Self.reminderText(w)) { sent in
             if sent { UserDefaults.standard.set(today, forKey: "lastReminder") }
         }
+    }
+
+    /// Within three hours of the set hour; later that day only when it had to wait because nobody was there. Pure.
+    nonisolated static func reminderTime(_ now: Int, at hour: Int, waited: Bool) -> Bool {
+        hour > 0 && now >= hour && (now < hour + 3 || waited)
     }
 
     /// False on Saturday and Sunday when the reminder is for working days only. Pure.

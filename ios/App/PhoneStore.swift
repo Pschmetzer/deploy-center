@@ -18,7 +18,7 @@ final class PhoneStore: ObservableObject, DeployStage {
     @Published var stale: Set<ProviderKind> = []
     @Published var running: [String: String] = [:]      // project key → state of the deploy being followed
     /// The end of the last deploy started here, per project key: stays in the detail after the message has gone.
-    @Published var lastOwn: [String: (text: String, ok: Bool, at: Date)] = [:]
+    @Published var lastOwn: [String: (text: String, ok: Bool, at: Date, id: String)] = [:]
     @Published var message: String? {
         // A note that came while an error stood is shown once the error is closed (IDEEN-74 ui 1610).
         didSet {
@@ -339,19 +339,35 @@ final class PhoneStore: ObservableObject, DeployStage {
     func lockIfAway() {
         if graceExpired && Self.lockOnOpen && !demo { locked = true }
         awaySince = nil
+        biometryCache = nil
     }
 
     /// "Face ID", "Touch ID", "Optic ID" or the device code, for texts that name it.
     var unlockName: String {
-        let ctx = LAContext()
-        _ = ctx.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)   // sets biometryType
-        switch ctx.biometryType {
-        case .faceID: return "Face ID"
-        case .touchID: return "Touch ID"
-        case .opticID: return "Optic ID"
-        default: return L("the device code", "dem Gerätecode")
-        }
+        let b = biometry
+        return (b.enrolled ? b.name : nil) ?? L("the device code", "dem Gerätecode")
     }
+
+    /// "Face ID" when the device has it and nothing is enrolled: confirmations then ask for the code.
+    var biometryNotSetUp: String? { biometry.enrolled ? nil : biometry.name }
+
+    /// Asked once, not on every redraw; `lockIfAway` empties it, because Face ID can be set up in Settings meanwhile.
+    private var biometry: (name: String?, enrolled: Bool) {
+        if let c = biometryCache { return c }
+        let ctx = LAContext()
+        var error: NSError?
+        _ = ctx.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)   // sets biometryType
+        let name: String? = switch ctx.biometryType {
+        case .faceID: "Face ID"
+        case .touchID: "Touch ID"
+        case .opticID: "Optic ID"
+        default: nil
+        }
+        let c = (name: name, enrolled: (error as? LAError)?.code != .biometryNotEnrolled)
+        biometryCache = c
+        return c
+    }
+    private var biometryCache: (name: String?, enrolled: Bool)?
 
     // MARK: Removing everything from this phone
 
@@ -711,8 +727,8 @@ final class PhoneStore: ObservableObject, DeployStage {
         }
         // A note for one commit never leads to deploying another: then the project only opens.
         if let sha, TeamDaily.action(madeFor: sha, headNow: p.headSha) == .openOnly {
-            say(L("\(p.shownName) waits on another commit than the notification named. Nothing was started.",
-                  "\(p.shownName) wartet auf einen anderen Commit als den der Mitteilung. Es wurde nichts gestartet."))
+            say(L("\(p.shownName) waits on another commit than the one asked for. Nothing was started.",
+                  "\(p.shownName) wartet auf einen anderen Commit als den angefragten. Es wurde nichts gestartet."))
             return
         }
         // The same checks as the deploy itself, before the question opens: a refusal says why instead.
@@ -929,9 +945,15 @@ final class PhoneStore: ObservableObject, DeployStage {
             }
             AuditTrail.record(.init(at: Date(), event: .cancelled, platform: p.provider.rawValue, name: p.shownName,
                                     detail: "Build \(id) canceled from the iPhone", by: auditLogin ?? ""))
-            say(L("Build of \(p.shownName) canceled.", "Build von \(p.shownName) abgebrochen."))
+            say(L("Build of \(p.shownName) canceled.", "Build von \(p.shownName) abgebrochen."), success: true)    // spoken by the toast, felt as success
             if !followed { await reload() }    // a followed deploy ends its loop itself ("canceled" by this mark, not a failure)
-        } catch { userCanceled.remove(p.key); say(describe(error, p.provider), error: true) }
+        } catch {
+            if let lost = cancelLostText(error, p.shownName) {
+                // The mark stays: a "canceled" end of the followed build is then not reported as a failure.
+                say(lost, error: true)
+                if !followed { await reload() }
+            } else { userCanceled.remove(p.key); say(describe(error, p.provider), error: true) }
+        }
     }
 
     func rollbackTarget(_ p: PhoneProject) async -> RollbackTarget? {
@@ -1031,10 +1053,10 @@ final class PhoneStore: ObservableObject, DeployStage {
         if demo { say("\(p.shownName): \(a.done) (demo)."); return }
         guard requireOnline() else { return }
         guard await passServiceGate(p) else { return }
-        guard await authenticate(a.title.replacingOccurrences(of: " …", with: "") + ": " + p.shownName) else { return }
+        guard await authenticate(L("\(a.verb): \(p.shownName)", "\(a.verb): \(p.shownName)")) else { return }    // verb is translated
         do {
             try await Render(key: token(.render) ?? "").service(p, a)
-            say("\(p.shownName): \(a.done).")
+            say("\(p.shownName): \(a.done).", project: p.key, success: true)
             try? await Task.sleep(for: .seconds(2)); await reload()
         } catch { say(describe(error, p.provider), error: true) }
     }

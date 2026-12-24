@@ -117,9 +117,7 @@ struct FailedIntent: AppIntent {
         let s = try await IntentStore.ready()
         // The menu bar's rule and list (a failed first deploy included), so both say the same number.
         let rows = MenuBarSummary.failed(s.allItems, hidden: { s.isHidden($0) })
-        let text = rows.isEmpty ? L("No deploy failed.", "Kein Deploy ist fehlgeschlagen.")
-            : rows.prefix(IntentText.maxNames).map { IntentText.status($0) }.joined(separator: " ")
-              + (rows.count > IntentText.maxNames ? L(" And \(rows.count - IntentText.maxNames) more.", " Und \(rows.count - IntentText.maxNames) weitere.") : "")
+        let text = IntentText.failed(rows, doubt: s.failureDoubt())
         return .result(value: rows.count, dialog: IntentDialog(stringLiteral: text + IntentStore.asOf(s)))
     }
 }
@@ -238,7 +236,12 @@ struct DeployProjectIntent: AppIntent {
                                       confirmationActionName: .go)
         IntentStore.showWindow(s)
         await IntentStore.windowOpen()
-        s.pendingDeploy = i
+        // The question may have waited for minutes: the row as it is now, not as it was asked about.
+        guard let now = s.item(key: project.id) else {
+            throw IntentMessage(text: L("\(project.name) is not in Deploy Center's list any more.", "\(project.name) ist nicht mehr in der Liste von Deploy Center."))
+        }
+        if let why = IntentText.deployRefusal(now, observer: s.observer) { throw IntentMessage(text: why) }
+        s.pendingDeploy = now
         return .result(dialog: IntentDialog(stringLiteral: L("Handed to Deploy Center: \(Demo.mask(i.name)) starts after the usual checks.",
                                                              "An Deploy Center übergeben: \(Demo.mask(i.name)) startet nach den üblichen Prüfungen.")))
     }
@@ -342,7 +345,7 @@ struct HowIsItGoingIntent: AppIntent {
         await ClaudeStateWatch.shared.refresh()
         let store = try await IntentStore.ready()
         let failed = MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) }).count
-        let s = StateSummary.current(failedBuilds: failed)
+        let s = StateSummary.current(failedBuilds: failed, unread: store.failureDoubt())
         return .result(value: failed, dialog: IntentDialog(stringLiteral: s.spoken))
     }
 }

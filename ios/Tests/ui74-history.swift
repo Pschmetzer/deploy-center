@@ -13,6 +13,11 @@ func runUI74HistoryChecks() {
           "history: offline is said first")
     check(HistoryRows.goBackBlock(offline: false, paused: true, building: false, working: false, neverDeployed: false) == L("The project is paused.", "Das Projekt ist pausiert."), "history: paused is a reason")
 
+    let byId = HistoryInsight.describe(RollbackTarget(id: "d1", sha: nil), now: now)
+    let bySha = HistoryInsight.describe(RollbackTarget(id: "d1", sha: "a1b2c3d4e5", title: "Fix the header", at: now.addingTimeInterval(-3 * 86_400)), now: now)
+    check(byId.contains(L("the deploy before", "der Deploy davor")) && !byId.contains("d1") && bySha.contains("a1b2c3d ") && !bySha.contains("a1b2c3d4")
+          && bySha.contains(L("“Fix the header”", "„Fix the header“")) && bySha.contains(L(", from ", ", vom ")), "history: the rollback target in words")
+
     let long = String(repeating: "x", count: 120)
     check(HistoryRows.shortTitle(long).count == 80 && HistoryRows.shortTitle(long).hasSuffix("…") && HistoryRows.shortTitle(" fix\nlogin ") == "fix login", "history: titles shortened to 80")
     check(HistoryRows.rollbackTitle(r("a", "READY", ago: 0, sha: "a1b2c3d4e5")) == L("Make a1b2c3d live again?", "a1b2c3d wieder live schalten?")
@@ -23,6 +28,7 @@ func runUI74HistoryChecks() {
     let list = [r("new", "READY", ago: 100), r("mid", "ERROR", ago: 200), old]
     let text = HistoryRows.rollbackText(records: list, target: old, unlock: "Face ID", now: now)
     check(text.contains("45") && text.contains("Face ID") && text.contains("…") && !text.contains(long), "history: the message has the age in days and a short title (\(text))")
+    check(text.hasSuffix(L("Asks for Face ID.", "Fragt nach Face ID.")), "history: how it is confirmed comes last")
     check(text.contains(plural(2, ("newer deploy is then no longer live.", "neuerer Deploy ist dann nicht mehr live."), ("newer deploys are then no longer live.", "neuere Deploys sind dann nicht mehr live."))),
           "history: the message counts the newer deploys")
     check(!HistoryRows.rollbackText(records: nil, target: list[0], unlock: "Face ID", now: now).contains("days"), "history: a young target has no age warning")
@@ -42,6 +48,11 @@ func runUI74HistoryChecks() {
     check(HistoryRows.perWeek(2.5, locale: Locale(identifier: "de_DE")) == "2,5" && HistoryRows.perWeek(2.5, locale: Locale(identifier: "en_US")) == "2.5", "history: per week in the app's language")
     check(HistoryRows.percent(0.12, locale: Locale(identifier: "en_US")) == "12%" && HistoryRows.percent(0.12, locale: Locale(identifier: "de_DE")).hasPrefix("12"),
           "history: a percentage in the app's language")
+    check(HistoryRows.nothingShown(.failed) == L("No failed deploys", "Keine fehlgeschlagenen Deploys") && Set(HistoryFilter.allCases.map(HistoryRows.nothingShown)).count == 4, "history: an empty filter says what is missing")
+    let todays = HistoryInsight.Day(day: now, items: [r("a", "READY", ago: 1), r("b", "ERROR", ago: 2)])
+    check(HistoryRows.dayTitle(todays, now: now) == L("Today", "Heute") + " · " + plural(2, ("deploy", "Deploy"), ("deploys", "Deploys")) + ", " + L("1 failed", "1 fehlgeschlagen"), "history: today's heading with counts")
+    check(HistoryRows.dayTitle(.init(day: now.addingTimeInterval(-86_400), items: []), now: now).hasPrefix(L("Yesterday", "Gestern"))
+          && HistoryRows.dayTitle(.init(day: nil, items: []), now: now).hasPrefix(HistoryInsight.undatedTitle), "history: yesterday and undated headings")
     check(HistoryRows.highFailureRate(0.2) && !HistoryRows.highFailureRate(0.19), "history: from 20 % the failure rate is marked")
     check(HistoryRows.liveAnnouncement(project: "shop-web", record: r("a", "READY", ago: 1, sha: "a1b2c3d999")) == L("shop-web: a1b2c3d is live", "shop-web: a1b2c3d ist live"), "history: the rollback result said")
 

@@ -32,9 +32,9 @@ extension ListShortcut {
     var title: String {
         switch self {
         case .all: L("All projects", "Alle Projekte")
-        case .waiting: L("Waiting", "Wartend")
-        case .building: L("Building", "Baut")
-        case .failed: L("Failed", "Fehler")
+        case .waiting: L("Only waiting", "Nur wartende")
+        case .building: L("Only building", "Nur laufende")
+        case .failed: L("Only failed", "Nur fehlgeschlagene")
         case .vercel: "Vercel"
         case .render: "Render"
         }

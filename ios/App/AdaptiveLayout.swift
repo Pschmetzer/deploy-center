@@ -12,6 +12,9 @@ enum AdaptiveLayout {
         var isAccessibility: Bool { self >= .accessibility1 }
     }
 
+    /// Side margins that keep a list's lines readable on a wide screen; nil keeps the system's own.
+    static func readableMargin(_ width: CGFloat) -> CGFloat? { width > 740 ? (width - 700) / 2 : nil }
+
     /// The four numbers above the list.
     enum SummaryStyle: Int, Comparable {
         case row, grid, column   // four in a row, two rows of two, one column

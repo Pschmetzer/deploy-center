@@ -19,12 +19,16 @@ struct AskSheet: View {
     let extra: (String, () -> Void)?
     let onConfirm: () -> Void
     let onCancel: () -> Void
+    /// What has to be typed before the buttons work (the "type to confirm" switch or MDM); nil: nothing.
+    let mustType: (prompt: String, matches: (String) -> Bool)?
+    @State private var typed = ""
     @Environment(\.dynamicTypeSize) private var typeSize
 
     init(title: String, target: String, lines: [String], names: [String], confirm: String?, disabled: Bool = false,
-         extra: (String, () -> Void)? = nil, onConfirm: @escaping () -> Void, cancel: @escaping () -> Void) {
+         extra: (String, () -> Void)? = nil, mustType: (prompt: String, matches: (String) -> Bool)? = nil,
+         onConfirm: @escaping () -> Void, cancel: @escaping () -> Void) {
         self.title = title; self.target = target; self.lines = lines; self.names = names; self.confirm = confirm
-        self.disabled = disabled; self.extra = extra; self.onConfirm = onConfirm; self.onCancel = cancel
+        self.disabled = disabled; self.extra = extra; self.mustType = mustType; self.onConfirm = onConfirm; self.onCancel = cancel
     }
 
     var body: some View {
@@ -59,6 +63,14 @@ struct AskSheet: View {
                         }
                     }
                 }
+                // Only where there is something to start.
+                if let mustType, confirm != nil, !disabled {
+                    Section(mustType.prompt) {
+                        TextField(mustType.prompt, text: $typed)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                    }
+                }
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -75,7 +87,7 @@ struct AskSheet: View {
                                 .buttonStyle(.bordered)
                         }
                     }
-                    .controlSize(.large).disabled(disabled)
+                    .controlSize(.large).disabled(disabled || mustType.map { !$0.matches(typed) } ?? false)
                     .padding().background(.bar)
                 }
             }

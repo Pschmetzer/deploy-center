@@ -60,8 +60,9 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .general: return ["refreshMinutes", "showMenuBar", "hideDock", "notifications", "reminderHour", "checkUpdates", "paletteHotKey", "nextWaitingShortcut",
                                "spotlightProjects", "tipOfTheDay", "compactRows", "colorBlind", "loadLogos", "quietFrom", "quietTo", "quietHeld",
-                               "summaryHour", "weeklySummary", "speakResults", "remindFailures", "remindFailuresMinutes", "resultSounds", "sound.live", "sound.failed", "sound.rollback", LocalSessionsMonitor.key]
-        case .deploy: return ["maxParallel", "undoSeconds", "staleDays", "watchMinutes", Store.siteCheckKey, StatusAlerts.enabledKey]
+                               "summaryHour", "weeklySummary", "speakResults", "remindFailures", "remindFailuresMinutes", "resultSounds", "achievements", "sound.live", "sound.failed", "sound.rollback", LocalSessionsMonitor.key,
+                               "reminderWeekdays", "perfIndicator", "perfMenuNumber"]
+        case .deploy: return ["maxParallel", PlatformLimit.key(.vercel), PlatformLimit.key(.render), "undoSeconds", "staleDays", "watchMinutes", Store.siteCheckKey, StatusAlerts.enabledKey]
         case .costs: return ["monthlyBudget", "savingsDays"]
         case .platforms, .projects, .claude, .tasks, .iphone, .team, .help: return []
         }
@@ -162,6 +163,16 @@ enum SettingsText {
                      "Eine Warnung kommt, sobald das Tempo der letzten 7 Tage 80 % übersteigt, also \(at) im Monat.")
         guard let pace else { return warn }
         return warn + " " + L("Now ≈ \(uiMoney(pace)) a month.", "Jetzt ≈ \(uiMoney(pace)) im Monat.")
+    }
+
+    /// Whether a settings tab gets a dot: a platform that is on is not connected, or autofix has a routine
+    /// without its token (or the other way round).
+    static func needsLook(_ t: SettingsTab, platforms: [String], doctor: Doctor?, autofix: AutofixReport?) -> Bool {
+        switch t {
+        case .platforms: return platforms.contains { connection($0, doctor: doctor)?.ok == false }
+        case .claude: return autofix.map { $0.engine != "local" && ($0.routine != nil) != $0.token } ?? false
+        default: return false
+        }
     }
 
     /// What Settings → Platforms says next to a platform: is it connected? Nil when the app cannot tell.

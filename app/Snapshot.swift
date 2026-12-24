@@ -98,6 +98,7 @@ extension Store {
         let all = allItems
         // Each row without its message: only the ten shown get one (scrubbing it walks every item).
         var found: [(row: DeploySnapshot.Project, message: String?)] = []
+        let owners = Demo.on ? [:] : Owners.map(try? Data(contentsOf: QuitApps.configDir.appendingPathComponent("owners.json")))
         for i in all where i.deployable && !isHidden(i) {
             let status: DeploySnapshot.Project.Status
             if i.building || i.state.isActive { status = .building }
@@ -108,7 +109,10 @@ extension Store {
                                              commits: i.pendingCommits ?? 0, prs: i.pendingPRs ?? 0,
                                              since: status == .waiting ? i.oldestPendingAt : (i.startedAt ?? i.lastAt),
                                              message: nil)
-            if status == .failed { row.autofix = autofixOnIt(i) }
+            if status == .failed {
+                row.autofix = autofixOnIt(i)
+                row.owner = Owners.owner(platform: i.platform.rawValue, name: i.name, in: owners)
+            }
             found.append((row, i.headMsg))
         }
         let order: [DeploySnapshot.Project.Status: Int] = [.building: 0, .failed: 1, .waiting: 2]
@@ -127,10 +131,10 @@ extension Store {
         }
         // Neutral notifications: no commit text on the widget either (a screen share shows it).
         let neutral = UserDefaults.standard.bool(forKey: PrefKeys.neutralNotifications)
-        let shown: [DeploySnapshot.Project] = found.prefix(10).map { f in
+        let shown: [DeploySnapshot.Project] = Self.tenShown(found) { $0.row.status == .failed }.map { f in
             let r = f.row
             return DeploySnapshot.Project(name: r.name, platform: r.platform, status: r.status, commits: r.commits, prs: r.prs, since: r.since,
-                                          message: neutral ? nil : f.message.map { Demo.scrub($0, items: all) }, autofix: r.autofix)
+                                          message: neutral ? nil : f.message.map { Demo.scrub($0, items: all) }, autofix: r.autofix, owner: r.owner)
         }
         var snap = DeploySnapshot(at: Date(), demo: Demo.on, waitingProjects: w.projects, waitingCommits: w.commits,
                               waitingPRs: w.prs, building: rows.filter { $0.status == .building }.count,
@@ -141,6 +145,14 @@ extension Store {
                               autopilot: makeAutopilot(), freezeUntil: DeployWindowConfig.load().closedUntil(), total: rows.count)
         snap.unknownOn = all.filter { $0.headUnknown && !isHidden($0) }.map(\.platform.rawValue)
         return snap
+    }
+
+    /// The ten rows the widgets get, in the list's order. Failures have a place first: ten running builds
+    /// must not leave the outage widgets with a count and no names.
+    nonisolated static func tenShown<T>(_ rows: [T], failed: (T) -> Bool) -> [T] {
+        let bad = Array(rows.indices.filter { failed(rows[$0]) }.prefix(10))
+        let rest = rows.indices.filter { !failed(rows[$0]) }.prefix(10 - bad.count)
+        return (bad + rest).sorted().map { rows[$0] }
     }
 
     /// The daily deploy (`deploys schedule daily`): its file and its launchd job. Read only; this starts nothing.

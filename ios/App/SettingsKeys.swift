@@ -67,7 +67,7 @@ extension SettingsView {
     func shapeProblem(_ k: Key) -> String? {
         guard focus != k else { return nil }
         let v = fields[k] ?? ""
-        return k == .vercelTeam ? TokenShape.teamProblem(v) : TokenShape.problem(v, render: k == .render)
+        return TokenShape.problem(v, kind: kind(k))
     }
     @ViewBuilder func hint(_ k: Key) -> some View {
         if focus != k, let why = shapeProblem(k), !(fields[k] ?? "").isEmpty {

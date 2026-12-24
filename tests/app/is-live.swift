@@ -19,4 +19,11 @@ func suite_is_live() {
     expect("is live: a broken answer is nil", IsLiveReport.parse(Data("[]".utf8)) == nil, true)
     expect("pr lead: #42 is a pull request", IsLiveReport.isPullRequest("#42"), true)
     expect("pr lead: a commit is not", IsLiveReport.isPullRequest("1234567abc"), false)
+    let pr = IsLiveReport.target(" https://github.com/acme/shop/pull/42/files ")
+    expect("is live: a PR link", pr.what + " " + (pr.repo ?? ""), "#42 acme/shop")
+    let commit = IsLiveReport.target("github.com/acme/shop/commit/1234567abc")
+    expect("is live: a commit link", commit.what + " " + (commit.repo ?? ""), "1234567abc acme/shop")
+    expect("is live: a PR link is a pull request", IsLiveReport.isPullRequest("https://github.com/acme/shop/pull/42"), true)
+    expect("is live: another link is not asked", IsLiveReport.askable("https://shop.example/pull/42"), false)
+    expect("is live: a link names its repo to the script", IsLiveReport.repoArgs("https://github.com/acme/shop/pull/42"), ["--repo", "acme/shop"])
 }

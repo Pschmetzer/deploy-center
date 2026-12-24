@@ -97,6 +97,8 @@ struct GoalsSection: View {
     @AppStorage("freshGoal") private var freshGoal = false
     @State private var allIdle = false
     @AppStorage("weeklyGoal") private var goal = 0
+    /// 0 = off. "At least this many deploys a week".
+    @AppStorage("weeklyMinGoal") private var minGoal = 0
     /// 0 = off. "At most this many failed deploys a week".
     @AppStorage("weeklyFailGoal") private var failGoal = 0
     @State private var figures = GoalFigures()
@@ -114,6 +116,17 @@ struct GoalsSection: View {
                 Text(L("This week (Mon–today): \(n) of \(goal)", "Diese Woche (Mo–heute): \(n) von \(goal)")
                      + (s == .over ? L(" · over the goal", " · über dem Ziel") : (s == .last ? L(" · goal reached", " · Ziel erreicht") : "")))
                     .foregroundStyle(s == .over ? Color.warningText : (s == .last ? Color.warningText : Color.secondary))
+            }
+            HStack {
+                Text(L("At least this many deploys a week (0 = off)", "Mindestens so viele Deploys pro Woche (0 = aus)"))
+                Spacer()
+                GoalField(value: $minGoal, label: L("Weekly minimum of deploys", "Wochen-Minimum für Deploys"))
+            }
+            if minGoal > 0 {
+                let left = minGoal - figures.thisWeek
+                Text(L("This week (Mon–today): \(figures.thisWeek) of at least \(minGoal)", "Diese Woche (Mo–heute): \(figures.thisWeek) von mindestens \(minGoal)")
+                     + (left > 0 ? L(" · \(left) to go", " · noch \(left)") : L(" · goal reached", " · Ziel erreicht")))
+                    .foregroundStyle(left > 0 ? Color.secondary : Color.good)
             }
             HStack {
                 Text(L("At most this many failed deploys a week (0 = off)", "Höchstens so viele Fehler pro Woche (0 = aus)"))

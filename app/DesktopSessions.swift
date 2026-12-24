@@ -25,6 +25,11 @@ struct DesktopSessionsSnapshot: Decodable, Equatable {
         let stopKey: String?
         let stopNote: String?
         let openUrl: String
+        /// For the board (SessionBoard.swift): the CLI session ids behind it, its folder, branch and last activity.
+        var cli: [String]? = nil
+        var cwd: String? = nil
+        var branch: String? = nil
+        var lastActivity: Double? = nil
     }
     struct Account: Decodable, Equatable, Identifiable {
         let id: String
@@ -167,6 +172,8 @@ final class DesktopSessionsMonitor: ObservableObject {
     @Published private(set) var snapshot: DesktopSessionsSnapshot?
     /// Since when the list could not be read (set with the third failed read in a row, which empties `snapshot`).
     @Published private(set) var lostSince: Date?
+    /// The latest read failed (the board says so before there is anything old to drop).
+    @Published private(set) var lastFailed = false
     private var task: Task<Void, Never>?
     private let seenKey = "desktopSessionsSeen"
     /// Notifications for stopped sessions are opt-in (the switch in the menu).
@@ -227,11 +234,12 @@ final class DesktopSessionsMonitor: ObservableObject {
         do {
             let s = try await Tool.json(["desktop-sessions", "--json"], as: DesktopSessionsSnapshot.self, timeout: 60)
             if s != snapshot { snapshot = s }
-            failures = 0; lostSince = nil
+            failures = 0; lostSince = nil; lastFailed = false
             tell(s)
         } catch {
             // One failed read keeps what is shown (no flicker); after three in a row it is too old to show.
             failures += 1
+            lastFailed = true
             if failures >= 3, snapshot != nil { snapshot = nil; lostSince = Date() }
         }
     }
