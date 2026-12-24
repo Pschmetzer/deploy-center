@@ -12,7 +12,7 @@ func suite_ideen_al2() {
     expect("al2: a Cyrillic look-alike inside a Latin word is refused", Accounts.cleanLabel("\u{410}rbeit") == nil, true)
     expect("al2: an all-Cyrillic label is fine", Accounts.cleanLabel("\u{0420}\u{0430}\u{0431}\u{043E}\u{0442}\u{0430}") != nil, true)
     expect("al2: a decomposed umlaut becomes one character", Accounts.cleanLabel("Mu\u{308}ller")?.count ?? 0, 6)
-    let d = UserDefaults(suiteName: "al2-\(UUID().uuidString)")!
+    let d = UserDefaults(suiteName: testSuite("al2"))!
     let ok = FakeSecrets()
     expect("al2: add works", Accounts.add(host: "vercel", label: "Work", key: "abc123", secrets: ok, d), true)
     expect("al2: remove works", Accounts.remove(host: "vercel", label: "Work", secrets: ok, d), true)

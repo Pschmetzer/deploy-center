@@ -645,8 +645,11 @@ enum Log {
     }
 
     static var url: URL { testURL ?? AppDirs.log }
-    /// Tests only: a log of their own, so they never write into the person's log. Never set in the app.
-    nonisolated(unsafe) static var testURL: URL?
+    /// Tests only: a log of their own, so they never write into the person's log. Never set in the app. Behind a lock:
+    /// a late line on `queue` read it while a test put it back, and the test run crashed.
+    static var testURL: URL? { get { urlLock.withLock { ownURL } } set { urlLock.withLock { ownURL = newValue } } }
+    nonisolated(unsafe) private static var ownURL: URL?
+    private static let urlLock = NSLock()
     /// Written in order on its own queue, never on the main thread.
     private static let queue = DispatchQueue(label: "app.deploycenter.log", qos: .utility)
     /// A log from an older version may be readable by others; once per run it is made private.

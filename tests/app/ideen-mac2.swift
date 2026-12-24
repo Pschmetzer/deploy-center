@@ -45,7 +45,7 @@ import Foundation
 
 @MainActor func suite_ideen_mac3() {
     // A muted project is silent, except for what is urgent.
-    let d = UserDefaults(suiteName: "ideen-mute-\(UUID().uuidString)")!
+    let d = UserDefaults(suiteName: testSuite("ideen-mute"))!
     Notify.toggleMuted("vercel/atlas", d)
     expect("ideen: muted", Notify.allowed(key: "vercel/atlas", failed: true, d), false)
     expect("ideen: urgent gets through", Notify.allowed(key: "vercel/atlas", failed: true, urgent: true, d), true)

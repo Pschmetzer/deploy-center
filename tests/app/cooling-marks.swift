@@ -12,7 +12,7 @@ import Foundation
     expect("cooling room: comma", CoolingMarks.parseRoom(" 21,5 °C") ?? -1, 21.5)
     expect("cooling room: point", CoolingMarks.parseRoom("19.04") ?? -1, 19.0)
     expect("cooling room: no room", CoolingMarks.parseRoom("212") == nil && CoolingMarks.parseRoom("warm") == nil && CoolingMarks.parseRoom("") == nil, true)
-    let name = "dc-tests-cooling-marks"
+    let name = testSuite("dc-tests-cooling-marks")
     guard let d = UserDefaults(suiteName: name) else { expect("cooling marks: defaults", false, true); return }
     d.removePersistentDomain(forName: name)
     expect("cooling marks: nothing set is nil, not 0", CoolingMarks.marked(s(1_000_000, 60), d), s(1_000_000, 60))

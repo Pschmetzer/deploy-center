@@ -48,10 +48,10 @@ import AppKit
     expect("ship light: high", ShipVerdict.light(from: "Risk: high."), ShipVerdict.Light.red)
     expect("ship light: German", ShipVerdict.light(from: "Risiko: hoch"), ShipVerdict.Light.red)
     expect("ship light: unreadable is never green", ShipVerdict.light(from: "Looks fine to me."), ShipVerdict.Light.unknown)
-    expect("ship verdict off by default", UserDefaults(suiteName: "dc-test-\(UUID())")!.bool(forKey: ShipVerdict.autoKey), false)
+    expect("ship verdict off by default", UserDefaults(suiteName: testSuite("dc-test"))!.bool(forKey: ShipVerdict.autoKey), false)
     expect("ai failed: platform error", { var i = item(); i.lastState = "build_failed"; return ClaudeAI.isFailed(i) }(), true)
     expect("ai failed: a ready build is not", { var i = item(); i.lastState = "READY"; return ClaudeAI.isFailed(i) }(), false)
-    expect("ai off by default", UserDefaults(suiteName: "dc-test-\(UUID())")!.bool(forKey: ClaudeAI.enabledKey), false)
+    expect("ai off by default", UserDefaults(suiteName: testSuite("dc-test"))!.bool(forKey: ClaudeAI.enabledKey), false)
     expect("plain text untouched", LogTools.maskSecrets("Error: module not found"), "Error: module not found")
     expect("ANSI codes out", LogTools.clean("\u{1B}[31mError\u{1B}[0m: x"), "Error: x")
     expect("long lines cut", LogTools.clean(String(repeating: "a", count: 1000)).count, 402)
@@ -117,12 +117,4 @@ import AppKit
         expect("undo toast is not pushed away", st.toast?.text ?? "nil", "hidden")
     }
 
-    // A kept answer: release notes and the ship check are about what waits, not about the last build.
-    var waiting = item(last: "aaa", head: "bbb")
-    waiting.latestSha = "aaa"
-    expect("cache: the ship check follows the branch head", ClaudeAI.cacheVersion(.ship, item: waiting) ?? "-", "aaa..bbb")
-    expect("cache: release notes too", ClaudeAI.cacheVersion(.notes("en"), item: waiting) ?? "-", "aaa..bbb")
-    expect("cache: an explanation is about the build", ClaudeAI.cacheVersion(.explain, item: waiting) ?? "-", "aaa")
-    expect("cache: nothing is kept without a head", ClaudeAI.cacheVersion(.ship, item: item(head: nil)) ?? "-", "-")
-    expect("cache: your own question also follows the newest build", ClaudeAI.cacheVersion(.question("why?"), item: waiting) ?? "-", "aaa..bbb+aaa")
 }

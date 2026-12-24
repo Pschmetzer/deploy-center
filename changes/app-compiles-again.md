@@ -1,0 +1,1 @@
+- The first link in a journal note opens the right address when the link stands in brackets or quotes.

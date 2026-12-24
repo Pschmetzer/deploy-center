@@ -3,7 +3,7 @@ import Foundation
 
 func suite_ideen_mac() {
     // A Focus rule that ran out takes its demo mode with it.
-    let d = UserDefaults(suiteName: "ideen-\(UUID().uuidString)")!
+    let d = UserDefaults(suiteName: testSuite("ideen"))!
     let now = Date(timeIntervalSince1970: 1_800_000_000)
     FocusRule.store(FocusRule(maskNames: true, since: now), d)
     FocusRule.applyMask(true, d)

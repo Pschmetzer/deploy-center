@@ -140,7 +140,7 @@ import AppKit
         }
         expect("shortcuts: the sheet's own key is listed", ShortcutCatalog.groups.flatMap(\.entries).contains { $0.keys == "⌘/" }, true)
         do {
-            let d = UserDefaults(suiteName: "sel-test")!; d.removePersistentDomain(forName: "sel-test")
+            let d = UserDefaults(suiteName: testSuite("sel-test"))!; d.removePersistentDomain(forName: testSuite("sel-test"))
             var a = Item(id: "a", name: "a", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil)
             var b = a; b = Item(id: "b", name: "b", detail: "", platform: .vercel, deployable: false, auto: false, note: nil, link: nil)
             SelectionMemory.save(.vercel, rows: [], defaults: d)
@@ -153,7 +153,7 @@ import AppKit
             a.selected = false; b.selected = false
             let r = SelectionMemory.restore([a, b], remembered: ["a", "b", "gone"])
             expect("selection memory: restored, not for a project that cannot deploy", r.map(\.selected), [true, false])
-            d.removePersistentDomain(forName: "sel-test")
+            d.removePersistentDomain(forName: testSuite("sel-test"))
         }
         expect("why waiting: nothing known, no line", WaitReason.text(.init()) == nil, true)
         expect("why waiting: key first", WaitReason.text(.init(keyMissing: true, observer: true, freezeClosed: true)), WaitReason.text(.init(keyMissing: true)))

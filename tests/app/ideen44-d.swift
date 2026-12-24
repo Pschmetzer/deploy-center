@@ -59,25 +59,25 @@ private final class Answers: @unchecked Sendable {
 
     // 8: safety options stay, wrong types are refused, the preview names the values.
     let file = Data(#"{"deployCenterSettings":1,"appPreferences":{"undoSeconds":0,"watchMinutes":5,"notifications":false,"compactRows":1,"refreshMinutes":true,"maxParallel":2,"hideDock":true}}"#.utf8)
-    let d = UserDefaults(suiteName: "ideen44-d")!
-    d.removePersistentDomain(forName: "ideen44-d")
+    let d = UserDefaults(suiteName: testSuite("ideen44-d"))!
+    d.removePersistentDomain(forName: testSuite("ideen44-d"))
     expect("d44 only fitting, harmless options", SettingsTransfer.apply(file, to: d), 2)
-    let written = Set((d.persistentDomain(forName: "ideen44-d") ?? [:]).keys)
+    let written = Set((d.persistentDomain(forName: testSuite("ideen44-d")) ?? [:]).keys)
     expect("d44 safety options and wrong types stay out", written.sorted(), ["hideDock", "maxParallel"])
     let preview = SettingsTransfer.previewLines(file)
     expect("d44 preview", [preview.contains("maxParallel = 2"), preview.contains("undoSeconds = 0")], [true, true])
     expect("d44 every option has a default", SettingsTransfer.keys.filter { SettingsTransfer.defaults[$0] == nil }, [String]())
-    d.removePersistentDomain(forName: "ideen44-d")
+    d.removePersistentDomain(forName: testSuite("ideen44-d"))
 
     // 11: a read of the status drops the reasons of allowances that are gone, and only those.
-    let a = UserDefaults(suiteName: "ideen44-d-allow")!
-    a.removePersistentDomain(forName: "ideen44-d-allow")
+    let a = UserDefaults(suiteName: testSuite("ideen44-d-allow"))!
+    a.removePersistentDomain(forName: testSuite("ideen44-d-allow"))
     AllowanceReason.set("release night", for: "vercel:shop", a)
     AllowanceReason.set("old one", for: "vercel:blog", a)
     let now = Date(timeIntervalSince1970: 1_000)
     AllowanceReason.sync([AutoDeployAllowance(platform: "vercel", project: "shop", expiresAt: Date(timeIntervalSince1970: 9_000))], now: now, a)
     expect("d44 running reason kept", AllowanceReason.all(a), ["vercel:shop": "release night"])
-    a.removePersistentDomain(forName: "ideen44-d-allow")
+    a.removePersistentDomain(forName: testSuite("ideen44-d-allow"))
 
     // 100: what a tried key's answer means.
     expect("d44 key accepted", RenderKeyTest.verdict(code: 200).ok, true)

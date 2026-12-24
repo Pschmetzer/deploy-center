@@ -384,4 +384,5 @@ suite_ideen33_autopilot()
     suite_perf_replay()
 }
 
+clearTestSuites()
 if fails == 0 { print("All app tests passed.") } else { print("\(fails) failed."); exit(1) }

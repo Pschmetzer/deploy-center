@@ -26,7 +26,7 @@ import Foundation
     expect("g: gradle", ErrorPatterns.match("Execution failed for task ':app:compileJava'.")?.id ?? "", "jvm-build")
 
     // Notifications: one rule for post and wouldShow, repeats wait out the quiet hours.
-    let suite = "g-notify-\(UUID().uuidString)"
+    let suite = testSuite("g-notify")
     let d = UserDefaults(suiteName: suite)!
     defer { d.removePersistentDomain(forName: suite) }
     expect("g: allowed by default", Notify.allowed(key: nil, failed: false, d), true)
