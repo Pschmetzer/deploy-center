@@ -84,6 +84,7 @@ struct PRToSessionSheet: View {
     @State private var text = ""
     @State private var left = 0
     @State private var loading = true
+    @State private var sending = false
     @State private var problem: String?
 
     private var chosen: ControlSession? { sessions.first { $0.session == session } }
@@ -93,6 +94,12 @@ struct PRToSessionSheet: View {
             Text(L("Review comments of \(Demo.mask(item.repo)) #\(item.number) to a session",
                    "Review-Kommentare von \(Demo.mask(item.repo)) #\(item.number) an eine Sitzung")).font(.headline)
             if loading { ProgressView().controlSize(.small) }
+            if sending {
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.small)
+                    Text(L("Sending to the session …", "Wird an die Sitzung gesendet …")).font(.caption).foregroundStyle(.secondary)
+                }
+            }
             Picker(L("Session", "Sitzung"), selection: $session) {
                 Text(L("Choose …", "Auswählen …")).tag("")
                 ForEach(sessions) { s in Text("\(Demo.mask(s.folder)) · \(s.session.prefix(8))").tag(s.session) }
@@ -114,9 +121,9 @@ struct PRToSessionSheet: View {
             }
             HStack {
                 Spacer()
-                Button(L("Cancel", "Abbrechen")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(L("Cancel", "Abbrechen")) { dismiss() }.keyboardShortcut(.cancelAction).disabled(sending)
                 Button(L("Send", "Senden")) { Task { await send() } }
-                    .disabled(Demo.on || loading || chosen == nil || !SessionControlText.canSend(text))
+                    .disabled(Demo.on || loading || sending || chosen == nil || !SessionControlText.canSend(text))
             }
         }
         .padding()
@@ -146,8 +153,10 @@ struct PRToSessionSheet: View {
     }
 
     private func send() async {
-        guard let s = chosen else { return }
+        guard !sending, let s = chosen else { return }
         if SessionControlText.looksSecret(text) && !SessionControlStore.confirmSecret() { return }
+        sending = true
+        defer { sending = false }
         let store = SessionControlStore.shared
         if await store.send(s, text: text, reread: false) { dismiss() } else { problem = store.message }
     }

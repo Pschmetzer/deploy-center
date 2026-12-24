@@ -28,6 +28,19 @@ struct RulesConfig: Equatable {
     static func addsDeploy(from old: RulesConfig, to new: RulesConfig) -> Bool {
         new.rules.contains { $0.enabled && $0.then == .deploy && !old.rules.contains($0) }
     }
+    /// True when `new` lets more deploy by themselves than `old` through a hold rule: an enabled "hold" rule
+    /// is gone, switched off or changed, or an unchanged "deploy" rule no longer has a hold rule above it that it had.
+    /// The first matching rule decides, so this is as much auto-deploy as a new deploy rule (so saving asks for the owner check).
+    static func weakensHold(from old: RulesConfig, to new: RulesConfig) -> Bool {
+        func holds(_ c: RulesConfig, above i: Int) -> [Rule] { c.rules[..<i].filter { $0.enabled && $0.then == .hold } }
+        if old.rules.contains(where: { o in o.enabled && o.then == .hold && !new.rules.contains { $0.enabled && $0 == o } }) { return true }
+        for (i, r) in old.rules.enumerated() where r.enabled && r.then == .deploy {
+            guard let j = new.rules.firstIndex(of: r) else { continue }
+            let still = holds(new, above: j)
+            if holds(old, above: i).contains(where: { h in !still.contains(h) }) { return true }
+        }
+        return false
+    }
     struct Rule: Equatable, Identifiable {
         var id = UUID()
         var name = ""
@@ -287,7 +300,7 @@ struct RulesSettings: View {
                 Button(L("Revert", "Zurücksetzen")) { config = saved; error = nil }.disabled(config == saved)
                 Button(L("Save", "Speichern")) {
                     Task {
-                        if RulesConfig.addsDeploy(from: saved, to: config),
+                        if RulesConfig.addsDeploy(from: saved, to: config) || RulesConfig.weakensHold(from: saved, to: config),
                            !(await OwnerCheck.confirm(L("save a rule that deploys by itself", "eine Regel speichern, die selbst deployt"))) { return }
                         error = config.save(); if error == nil { saved = config }
                     }

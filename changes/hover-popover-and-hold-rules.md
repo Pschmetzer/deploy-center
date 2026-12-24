@@ -1,0 +1,1 @@
+- The hover popover on a row stays open when the pointer moves into it (so long lists can be scrolled and closed with the cross); it closes about 300 ms after the pointer has left both. Saving rules now asks for the owner check also when a "hold it back" rule is removed, switched off or changed, or a deploy rule is moved above one.
