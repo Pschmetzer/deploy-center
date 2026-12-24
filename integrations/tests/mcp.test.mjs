@@ -1243,6 +1243,15 @@ r = await s.call("deploys_rollback", { project: "netlify:shop" });
 check("rolls back on another platform", !r.error && JSON.parse(r.text).platform === "netlify", r.text);
 s.stop();
 
+// A rollback that surely failed is not "already rolled back": the next try is sent again.
+s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", FAKE_RB_FAIL: "1" }, { elicit: yes });
+await s.init();
+r = await s.call("deploys_rollback", { project: "app-web" });
+writeFileSync(calls, "");
+const rbAgain = await s.call("deploys_rollback", { project: "app-web" });
+check("a failed rollback can be tried again", r.error && rbAgain.error && !/rolled back .* ago/.test(rbAgain.text) && /vercel rollback app-web/.test(callLog()), r.text + " | " + rbAgain.text);
+s.stop();
+
 // The commit the human said yes to is the one deployed (--sha), where the platform can pin one.
 s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", FAKE_HEAD: "1" }, { elicit: yes });
 await s.init();

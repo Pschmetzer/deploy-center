@@ -4186,11 +4186,13 @@ async function startOne(args, platform, name) {
   // A start that did not time out and failed started nothing (the CLI says so); one that timed out may have.
   if (r.timedOut || r.code === 0) sess().started++;
   else releaseStart(stamp);
-  if (r.timedOut || r.code !== 0) throw new ToolError(describeFailure(args, r, WRITE_TIMEOUT_MS));
+  // maybeStarted: the platform may have it (a timeout, a cancelled call, exit 3 = started, an answer we cannot read).
+  const failed = (text, maybeStarted) => Object.assign(new ToolError(text), { maybeStarted });
+  if (r.timedOut || r.code !== 0) throw failed(describeFailure(args, r, WRITE_TIMEOUT_MS), r.timedOut || r.code === 3 || r.code === null);
   try {
     return JSON.parse(r.stdout);
   } catch {
-    throw new ToolError(`deploys ${args.join(" ")} did not print JSON: ${trim(maskSecrets(r.stdout), { max: 1000 })}`);
+    throw failed(`deploys ${args.join(" ")} did not print JSON: ${trim(maskSecrets(r.stdout), { max: 1000 })}`, true);
   }
 }
 
@@ -4613,7 +4615,11 @@ if (ALLOW_DEPLOY) {
               : `Roll back ${platform}:${name} now: production goes back to the deploy that was live before.${await recentDeploys(platform, name)}`,
           );
           sess().rolledBack.set(`${platform}:${name}`, Date.now());
-          const d = await startOne([platform, "rollback", name, ...(to ? [to] : [])], platform, name);
+          const d = await startOne([platform, "rollback", name, ...(to ? [to] : [])], platform, name).catch((e) => {
+            // It surely started nothing: the next try is not "a second rollback".
+            if (!e.maybeStarted) sess().rolledBack.delete(`${platform}:${name}`);
+            throw e;
+          });
           return JSON.stringify({ project: name, platform, id: d.id ?? null, url: d.url ?? null, state: d.state ?? null }, null, 2);
         });
       },

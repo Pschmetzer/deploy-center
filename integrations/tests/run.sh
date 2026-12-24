@@ -137,7 +137,7 @@ case "\$*" in
   "audit list --days 7 --project web --by dev-one --json") echo '[]' ;;
   # The cases the iPhone app shares the same text for (ios/Tests/fixtures/team/ask-texts.json, ios/App/Approvals.swift).
   "team ask case-"*" --json") jq -c --argjson i "\${3#case-}" '.[\$i].ask' "\$FAKE_ASK_CASES" ;;
-  "team ask web --json") echo '{"project":"web","platform":"vercel","repo":"acme/shop","branch":"main","sha":"bbbb222bbbb222bbbb222bbbb222bbbb222bbbb","by":"dev-one","need":1,"have":[],"prs":[{"number":13,"url":"https://github.com/acme/shop/pull/13"}],"approveUrl":"https://github.com/acme/shop/pull/13","ready":false}' ;;
+  "team ask web --json"|"team ask web --no-journal --json") echo '{"project":"web","platform":"vercel","repo":"acme/shop","branch":"main","sha":"bbbb222bbbb222bbbb222bbbb222bbbb222bbbb","by":"dev-one","need":1,"have":[],"prs":[{"number":13,"url":"https://github.com/acme/shop/pull/13"}],"approveUrl":"https://github.com/acme/shop/pull/13","ready":false}' ;;
   "team ask solo --json") echo '{"project":"solo","platform":"render","repo":"acme/shop","branch":"main","sha":"cccc333cccc333cccc333cccc333cccc333cccc","by":"dev-one","need":2,"have":[{"user":"dev-two"}],"prs":[],"approveUrl":null,"ready":false}' ;;
   "team ask held --json") echo '{"project":"held","platform":"vercel","repo":"acme/shop","branch":"main","sha":"bbbb222bbbb222bbbb222bbbb222bbbb222bbbb","by":"dev-one","need":1,"have":[{"user":"dev-two"}],"prs":[{"number":13,"url":"https://github.com/acme/shop/pull/13"}],"approveUrl":"https://github.com/acme/shop/pull/13","ready":false,"blockOnChangesRequested":true,"changesRequested":[{"user":"dev-three","via":"changes requested on PR #13"}]}' ;;
   "team ask docs --json") echo '{"project":"docs","need":1,"have":[{"user":"dev-two"}],"ready":true}' ;;
@@ -292,7 +292,7 @@ case "\$*" in
   "netlify deploy-json shop") echo '{"id":"nd-1","url":"https://shop.netlify.app","state":"new"}' ;;
   "netlify rollback shop") echo '{"id":"nd-0","state":"ready"}' ;;
   "render deploy-json api") echo '{"id":"dep-1","serviceId":"srv-1","state":"created"}' ;;
-  "vercel rollback app-web") echo '{"id":"dpl_0","state":"READY"}' ;;
+  "vercel rollback app-web") [ -z "\${FAKE_RB_FAIL:-}" ] || { echo "Vercel: no earlier deploy to go back to" >&2; exit 1; }; echo '{"id":"dpl_0","state":"READY"}' ;;
   "vercel rollback app-web dpl_old") echo '{"id":"dpl_old","state":"READY"}' ;;
   "cancel vercel:app-web dpl_1") echo '{"state":"CANCELED"}' ;;
   "cancel vercel:app-web dpl_done") echo "Vercel: dpl_done is already READY, there is nothing to cancel" >&2; exit 1 ;;
