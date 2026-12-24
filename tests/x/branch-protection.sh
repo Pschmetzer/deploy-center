@@ -42,6 +42,7 @@ expect "classic protection read by an admin" "$(repo acme/shop '[.pullRequest, .
 expect "a ruleset alone protects" "$(repo acme/web '[.protected, .pullRequest, .statusChecks, .forcePushBlocked, .deletionBlocked]')" '[true,true,false,false,true]'
 expect "ruleset notes" "$(repo acme/web .notes)" '["no status check required","force pushes allowed"]'
 expect "without admin: unknown, not a guess" "$(repo acme/docs '[.pullRequest, .statusChecks, .notes[0]]')" '[null,true,"pull request rule unknown (only an admin can read it)"]'
+expect "without admin: force push and deletion unknown, not blocked" "$(repo acme/docs '[.forcePushBlocked, .deletionBlocked, (.notes | map(select(test("^(force push|deletion) rule unknown"))) | length)]')" '[null,null,2]'
 expect "the branch name is encoded" "$(grep -c '^repos/acme/web/rules/branches/release%2Fv2$' "$GH_LOG")" "1"
 expect "the classic settings are only read when protected" "$(grep -c 'trunk/protection' "$GH_LOG")" "0"
 expect "unreadable" "$(jq -c .unreadable <<<"$j")" '["acme/gone"]'

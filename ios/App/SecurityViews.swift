@@ -44,9 +44,11 @@ enum DeviceFacts {
 
     static func state(_ f: SecurityCheck.Facts) -> PolicyCheck.State {
         let gh = PhoneStore.shared.token(.github).flatMap(PolicyCheck.fineGrained(githubKey:))
-        return PolicyCheck.State(appVersion: appVersion, appBuild: appBuild, osVersion: f.osVersion, keyAgeDays: f.keyAgeDays, hasPasscode: f.passcode,
-                                 hasBiometrics: f.biometrics, jailbreakSuspect: f.jailbreak == .suspect, appLockOn: f.appLock,
-                                 githubFineGrained: gh)
+        var s = PolicyCheck.State(appVersion: appVersion, appBuild: appBuild, osVersion: f.osVersion, keyAgeDays: f.keyAgeDays, hasPasscode: f.passcode,
+                                  hasBiometrics: f.biometrics, jailbreakSuspect: f.jailbreak == .suspect, appLockOn: f.appLock,
+                                  githubFineGrained: gh)
+        s.vercelTeams = PhoneStore.shared.reachedTeams; s.renderOwners = PhoneStore.shared.reachedOwners
+        return s
     }
 
     /// Looks again, keeps the violations for the banner and the deploy buttons, and reports to the MDM (only when managed).
@@ -55,7 +57,7 @@ enum DeviceFacts {
         let m = ManagedConfig.current, f = facts()
         let v = PolicyCheck.run(m, state(f))
         if store.policyViolations != v { store.policyViolations = v }
-        let keys = [PhoneStore.TokenKey.vercel, .render, .github].filter { store.token($0) != nil }.map(\.rawValue)
+        let keys = [PhoneStore.TokenKey.vercel, .render, .github].filter { (store.ownToken($0) ?? store.linkedToken($0)) != nil }.map(\.rawValue)
         let feedback = ManagedConfig.feedback(config: m, appVersion: appVersion, appBuild: appBuild, keysSet: keys, oldestKeyDays: f.keyAgeDays.values.max(),
                                               now: Date(), violations: PolicyCheck.codes(of: v),
                                               security: SecurityCheck.run(f))
@@ -127,8 +129,7 @@ struct SecurityCheckView: View {
             Section {
                 ShareLink(item: SecurityCheck.shareText(items, appVersion: DeviceFacts.appVersion, now: Date())) {
                     Label(L("Send to your IT", "An die IT senden"), systemImage: "square.and.arrow.up")
-                }
-                .disabled(!ManagedConfig.current.shareSheet(user: true))
+                }.managedShare()
             } footer: {
                 Text(L("The text holds the lights and titles only: no project, team or account name and no key.",
                        "Der Text enthält nur Ampeln und Titel: keinen Projekt-, Team- oder Kontonamen und keinen Schlüssel."))

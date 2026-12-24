@@ -51,7 +51,6 @@ enum CleanBackup {
     static func save(_ items: [CleanReport.Item], now: Date = Date()) async -> (dir: URL, count: Int)? {
         let wts = worktrees(items)
         guard !wts.isEmpty else { return nil }
-        let fm = FileManager.default
         let stamp = ISO8601DateFormatter().string(from: now).replacingOccurrences(of: ":", with: "-")
         let root = folder.appendingPathComponent(stamp)
         var n = 0, lost = 0

@@ -36,6 +36,14 @@ enum ListShortcut: Int, CaseIterable { case all = 1, waiting, building, failed, 
 /// `undo`: a deploy taken back in the undo window (a light tap).
 enum HapticEvent { case deploy, rollback, undo }
 
+extension ManagedConfig {
+    /// allowedProviders, vercelTeamIds and renderOwnerIds: whether the phone may list a project and act on it.
+    func lists(_ p: PhoneProject) -> Bool {
+        guard providerAllowed(p.provider.rawValue) else { return false }
+        return p.provider == .vercel ? vercelTeamReadable(p.owner) : ownerAllowed(p.owner ?? "")
+    }
+}
+
 /// The MDM's allowed hosts and teams, asked before a key or an account is saved. The texts and the rules are the
 /// setup link's (SetupLink.refusals); Render's workspace (renderOwnerIds) is added. An empty team is a personal
 /// account: nothing to check, PolicyCheck (DC-P011) hides what the key reaches beyond the list.

@@ -250,6 +250,8 @@ copy_tracked providers
 mkdir -p "$BUILD/Contents/Resources/app" && cp app/ShortcutSheet.swift "$BUILD/Contents/Resources/app/"
 # Team mode (lib/team.sh) and GitLab support (lib/githost.sh) are sourced by the script from next to it.
 copy_tracked lib
+# `deploys hooks install` copies this hook from next to the script, as in the CLI tarball.
+mkdir -p "$BUILD/Contents/Resources/integrations/hooks" && cp integrations/hooks/pre-push "$BUILD/Contents/Resources/integrations/hooks/"
 # The changelog: the app's "What's new" sheet after an update, and `deploys whatsnew` from the app's copy.
 cp CHANGELOG.md "$BUILD/Contents/Resources/CHANGELOG.md"
 [ -f app/AppIcon.icns ] && cp app/AppIcon.icns "$BUILD/Contents/Resources/AppIcon.icns"

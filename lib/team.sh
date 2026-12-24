@@ -515,15 +515,15 @@ team_journal() {  # team_journal <json object>
 # what was approved is what goes live), or nothing when no approval is needed; stops with what
 # is missing otherwise. DEPLOYS_FORCE_REASON skips a missing approval and is journaled.
 # team_expire <effective> <project> <approvals>: with approvalsValidHours, the approvals older than that move
-# from .have to .expired (with ageHours); an approval without a time counts, as before.
+# from .have to .expired (with ageHours), and those whose time is not known (ageHours null).
 team_expire() {
   local valid; valid="$(jq -r --arg p "$2" '.projects[$p].approvalsValidHours.value // empty' <<< "$1")"
   [ -n "$valid" ] || { printf '%s\n' "$3"; return 0; }
   case "$valid" in *[!0-9]*|0) die "\"approvalsValidHours\" for $2 is \"$valid\" ($(jq -r --arg p "$2" '.projects[$p].approvalsValidHours.from' <<< "$1")): it must be a whole number of hours (1 or more). Fix the file; until then $2 is not deployed." ;; esac
   jq -c --argjson now "$(team_now)" --argjson h "$valid" '
-    def age: if (.at | type) == "string" then $now - (.at | sub("\\.[0-9]+"; "") | try fromdateiso8601 catch 0) else $now end;
-    .validHours = $h | .expired = [.have[] | select(age > $h * 3600) | . + {ageHours:(age / 3600 | floor)}]
-    | .have = [.have[] | select(age <= $h * 3600)]' <<< "$3"
+    def age: (.at | strings | sub("\\.[0-9]+"; "") | try fromdateiso8601 catch null | numbers | $now - .) // null;
+    .validHours = $h | .expired = [.have[] | age as $a | select($a == null or $a > $h * 3600) | . + {ageHours:($a | if . then . / 3600 | floor else null end)}]
+    | .have = [.have[] | age as $a | select($a != null and $a <= $h * 3600)]' <<< "$3"
 }
 
 # team_ask <project> [json]: what a production deploy of <project> still needs, to send to the people who
@@ -680,7 +680,7 @@ team_gate() {
   if [ -n "$gherr" ] && [ -z "${DEPLOYS_FORCE_REASON:-}" ]; then
     die "$p needs $need approval(s) ($from), but GitHub could not be read to check them ($gherr). Nothing was started. Try again, or deliberately: --force \"reason\""
   fi
-  # approvalsValidHours: an approval older than that no longer counts (an approval without a time counts, as before).
+  # approvalsValidHours: an approval older than that no longer counts (one without a time neither).
   a="$(team_expire "$eff" "$p" "$a")" || exit 1
   # requireCodeOwner first: the groups count only the approvals that still count.
   [ "$(jq -r --arg p "$p" '.projects[$p].requireCodeOwner.value // false' <<< "$eff")" != true ] || a="$(team_codeowner_only "$repo" "$sha" "$a")"
@@ -725,7 +725,7 @@ team_gate() {
     echo "Approvals for $p at ${sha:0:7} ($from):"
     jq -r 'if ((.notOwner // []) | length) > 0 then "  Not an owner of a changed path (requireCodeOwner): " + ([.notOwner[].user] | join(", ")) else empty end' <<< "$a"
     if [ "$n" -gt 0 ]; then echo "  Found $n: $(jq -r '[.have[] | "\(.user) (\(.via))"] | join(", ")' <<< "$a")"; else echo "  Found none. Your own reviews and labels do not count."; fi
-    jq -r 'if ((.expired // []) | length) > 0 then "  Expired (approvals count for \(.validHours) h): " + ([.expired[] | "\(.user) (\(.via), \(.ageHours) h ago)"] | join(", ")) + ". Ask again." else empty end' <<< "$a"
+    jq -r 'if ((.expired // []) | length) > 0 then "  Expired (approvals count for \(.validHours) h): " + ([.expired[] | "\(.user) (\(.via), \(if .ageHours then "\(.ageHours) h ago" else "time not known" end))"] | join(", ")) + ". Ask again." else empty end' <<< "$a"
     jq -r 'if ((.unexplained // []) | length) > 0 then "  Without a reason (approvalComment): " + ([.unexplained[] | "\(.user) (\(.via))"] | join(", ")) + ". An approval counts with a written reason: the text of the review, or a comment by them next to the label." else empty end' <<< "$a"
     jq -r 'if .groupsNeed then "  Groups (approvalsFromGroups): approvals from \(.groupsNeed) different groups of approverGroups count; found \(.groupsHave | length)"
       + (if (.groupsHave | length) > 0 then " (" + (.groupsHave | join(", ")) + ")" else "" end)

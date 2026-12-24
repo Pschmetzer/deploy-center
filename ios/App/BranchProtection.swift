@@ -29,7 +29,9 @@ enum BranchProtection {
         case noStatusCheck = "no status check required"
         case statusChecksUnknown = "status checks unknown (only an admin can read them)"
         case forcePushAllowed = "force pushes allowed"
+        case forcePushUnknown = "force push rule unknown (only an admin can read it)"
         case deletable = "the branch can be deleted"
+        case deletionUnknown = "deletion rule unknown (only an admin can read it)"
 
         /// The text on the screen; rawValue is the CLI's English line.
         var text: String {
@@ -39,7 +41,9 @@ enum BranchProtection {
             case .noStatusCheck: return L("No status check required", "Keine Statusprüfung nötig")
             case .statusChecksUnknown: return L("Status checks unknown (only an admin can read them)", "Statusprüfungen unbekannt (nur ein Admin kann sie lesen)")
             case .forcePushAllowed: return L("Force pushes allowed", "Force-Push erlaubt")
+            case .forcePushUnknown: return L("Force push rule unknown (only an admin can read it)", "Force-Push-Regel unbekannt (nur ein Admin kann sie lesen)")
             case .deletable: return L("The branch can be deleted", "Der Branch kann gelöscht werden")
+            case .deletionUnknown: return L("Deletion rule unknown (only an admin can read it)", "Lösch-Regel unbekannt (nur ein Admin kann sie lesen)")
             }
         }
     }
@@ -49,8 +53,8 @@ enum BranchProtection {
         var protected: Bool
         var pullRequest: Bool?
         var statusChecks: Bool?
-        var forcePushBlocked: Bool
-        var deletionBlocked: Bool
+        var forcePushBlocked: Bool?
+        var deletionBlocked: Bool?
         var notes: [Note]
     }
 
@@ -59,15 +63,15 @@ enum BranchProtection {
         let prot = f.branchProtected || !f.rules.isEmpty
         let pr: Bool? = rulePR ? true : (f.classic.map(\.pullRequest) ?? (f.branchProtected ? nil : false))
         let checks: Bool? = (ruleChecks || f.branchChecks > 0) ? true : (f.classic.map(\.statusChecks) ?? (f.branchProtected ? nil : false))
-        let force = f.rules.contains("non_fast_forward") || (f.branchProtected && !(f.classic?.forcePush ?? false))
-        let deletion = f.rules.contains("deletion") || (f.branchProtected && !(f.classic?.deletion ?? false))
+        let force: Bool? = f.rules.contains("non_fast_forward") ? true : (f.branchProtected ? f.classic.map { !$0.forcePush } : false)
+        let deletion: Bool? = f.rules.contains("deletion") ? true : (f.branchProtected ? f.classic.map { !$0.deletion } : false)
         let state: State = !prot ? .unprotected : (pr == true && checks == true ? .ok : .partial)
         var notes: [Note] = []
         if prot {
             if pr == false { notes.append(.noPullRequest) } else if pr == nil { notes.append(.pullRequestUnknown) }
             if checks == false { notes.append(.noStatusCheck) } else if checks == nil { notes.append(.statusChecksUnknown) }
-            if !force { notes.append(.forcePushAllowed) }
-            if !deletion { notes.append(.deletable) }
+            if force == false { notes.append(.forcePushAllowed) } else if force == nil { notes.append(.forcePushUnknown) }
+            if deletion == false { notes.append(.deletable) } else if deletion == nil { notes.append(.deletionUnknown) }
         }
         return Verdict(state: state, protected: prot, pullRequest: pr, statusChecks: checks, forcePushBlocked: force, deletionBlocked: deletion, notes: notes)
     }

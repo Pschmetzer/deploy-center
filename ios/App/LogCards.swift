@@ -41,7 +41,7 @@ struct ShaRow: View {
         .contextMenu {
             Button { copy(sha) } label: { Label(L("Copy full SHA", "Ganze SHA kopieren"), systemImage: "doc.on.doc") }
             Button { copy(short) } label: { Label(L("Copy short SHA", "Kurze SHA kopieren"), systemImage: "number") }
-            ShareLink(item: sha) { Label(L("Share", "Teilen"), systemImage: "square.and.arrow.up") }
+            ShareLink(item: sha) { Label(L("Share", "Teilen"), systemImage: "square.and.arrow.up") }.managedShare()
             if let u = commitURL {
                 Button { openURL(u) } label: { Label(L("Open on GitHub", "Auf GitHub öffnen"), systemImage: "arrow.up.right.square") }
             }

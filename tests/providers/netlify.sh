@@ -163,6 +163,9 @@ expect "rule: our line in [build]" "$(rule '[build]\n  command = "x"\n  ignore =
 expect "rule: the same line under a context does not count" "$(rule '[build]\n  command = "x"\n[context.deploy-preview]\n  ignore = "[ -z \\"$INCOMING_HOOK_TITLE\\" ]"\n')" no
 expect "rule: comments after the header and the rule still count (IDEAS 45)" "$(rule '[build] # site\n  ignore = "[ -z \\"$INCOMING_HOOK_TITLE\\" ]" # deploy center\n')" yes
 expect "rule: a commented-out rule does not count" "$(rule '[build]\n  # ignore = "[ -z \\"$INCOMING_HOOK_TITLE\\" ]"\n')" no
+expect "rule: the production-only line counts" "$(rule '[build]\n  ignore = "[ \\"$CONTEXT\\" = production ] && [ -z \\"$INCOMING_HOOK_TITLE\\" ]"\n')" yes
+expect "rule: the production-only line as a literal string counts" "$(rule '[build]\n  ignore = \047[ "$CONTEXT" = production ] && [ -z "$INCOMING_HOOK_TITLE" ]\047\n')" yes
+expect "rule: a rule that only skips previews does not count" "$(rule '[build]\n  ignore = "[ \\"$CONTEXT\\" != production ] && [ -z \\"$INCOMING_HOOK_TITLE\\" ]"\n')" no
 expect "rule: a reversed test does not count" "$(rule '[build]\n  ignore = "[ -n \\"$INCOMING_HOOK_TITLE\\" ]"\n')" no
 # --all: each site, one failing does not stop the next, and the exit code says so.
 out="$( netlify_sites() { echo '[{"id":"s-a"},{"id":"s-b"}]'; }; netlify_off_one() { echo "off $1"; [ "$1" = s-b ]; }

@@ -341,6 +341,9 @@ expect "record-fixture: the same domain becomes the same example.com host" "$(pr
 expect "record-fixture: the status line follows the body" "$(tail -n 1 "$tmp/rf/GET_v1_services_limit_2.json")" 200
 expect "record-fixture: HOST is written" "$(cat "$tmp/rf/HOST")" "api.host.test"
 rm -rf "$tmp/rf"
+out="$(rf '{"meta":{"githubCommitMessage":"Fix the acme checkout","githubCommitRef":"acme-branch","githubOrg":"acme-org","githubRepo":"acme-repo","githubCommitAuthorName":"Acme Person","githubCommitAuthorLogin":"acme-login","description":"The acme shop"}}' tok123 2>&1)"
+expect "record-fixture: prefixed name, branch and repo keys and commit texts are made up" "$(printf '%s' "$out" | grep -c -i "acme")/$(printf '%s' "$out" | grep -c '"Example text."')" "0/2"
+rm -rf "$tmp/rf"
 out="$(rf '{"data":[{"note":"token ghp_abcdefghijklmnopqrstuvwxyz0123"}]}' tok123 2>&1)"
 expect "record-fixture: a key left in the answer refuses the file" "$(printf '%s' "$out" | grep -c 'looks like a key')/$(find "$tmp/rf" -mindepth 1 -maxdepth 1 -exec basename {} \; 2>/dev/null | grep -c GET_)" "1/0"
 out="$(rf '{"echo":"tok123-value"}' tok123 2>&1)"

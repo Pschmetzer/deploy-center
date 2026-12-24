@@ -105,7 +105,7 @@ struct Summary: View {
         // A quick report of what is behind a number (ui 193).
         .contextMenu {
             if !rows.isEmpty {
-                ShareLink(item: ListMarkdown.text(rows)) { Label(L("Share these projects", "Diese Projekte teilen"), systemImage: "square.and.arrow.up") }
+                ShareLink(item: ListMarkdown.text(rows)) { Label(L("Share these projects", "Diese Projekte teilen"), systemImage: "square.and.arrow.up") }.managedShare()
             }
         }
     }

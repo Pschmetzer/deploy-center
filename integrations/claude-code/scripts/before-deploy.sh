@@ -6,8 +6,8 @@
 #   Deploy Center: app-web goes to production. Risk: yellow (a lockfile changed). Deploy window: closed (Friday freeze).
 #
 # It never allows anything: the answer is "ask" (or nothing), so the user's own permission rules cannot be loosened by
-# it, and it never denies. Read-only: it calls `deploys risk <project> --json` and `deploys window --json`, nothing
-# else, and gives up after DEPLOYS_HOOK_TIMEOUT seconds (default 8). Commands that only read and the dry runs
+# it, and it never denies. Read-only: it calls `deploys risk <project> --json`, `deploys window --json` and
+# `deploys park check <project> --json` (a commit parked as "not yet"), nothing else, and gives up after DEPLOYS_HOOK_TIMEOUT seconds (default 8). Commands that only read and the dry runs
 # the CLI honours pass without a word. It always exits 0.
 #
 # Off with the plugin option deploy_gate, or DEPLOYS_DEPLOY_GATE=off. Input: the hook JSON on stdin (tool_input.command).
@@ -101,6 +101,11 @@ if [ -n "$bin" ] && [ "$DC_SUB" != rollback ]; then
             (if .denied == true then "Deploy window: closed (\(.reason // "closed" | tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:120]))." else "Deploy window: open." end)
           else empty end' "$tmp/window" 2>/dev/null)"
       [ -z "$w" ] || note="$note $w"
+    fi
+    if [ -n "$DC_PROJECT" ] && [ "${DC_PREVIEW:-0}" != 1 ] && run_limited "$limit" "$tmp/park" "$bin" park check "$DC_PROJECT" --json; then
+      k="$(jq -r '[.parked[]? | select(.state == "waiting") | "\(.sha | tostring | .[0:7]) \(.reason // "")" | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:120]]
+            | if . == [] then empty else "Parked, and this deploy takes it: \(.[0:3] | join("; "))." end' "$tmp/park" 2>/dev/null)"
+      [ -z "$k" ] || note="$note $k"
     fi
   fi
 fi

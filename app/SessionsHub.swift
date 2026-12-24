@@ -324,7 +324,7 @@ enum HubText {
     }
 
     /// To a background session that rests: stopped first, since `--resume` of a running one makes a copy. Any other gets
-    /// the message at its next step.
+    /// the message at its next step; a resting one takes none until someone types there.
     func send(_ text: String, to s: HubSession) async -> Bool {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !busy, !text.isEmpty, !s.isCloud else { return false }

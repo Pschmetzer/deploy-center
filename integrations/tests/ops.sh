@@ -338,7 +338,7 @@ contains "hook before: the question names the project" "$r" 'a deploy to product
 contains "hook before: the question carries the risk" "$r" 'Risk: yellow (a lockfile changed).'
 contains "hook before: the question carries the closed window" "$r" 'Deploy window: closed (Friday freeze).'
 contains "hook before: it points to the precheck" "$r" '/deploy-center:deploys-precheck app-web'
-expect "hook before: it only read (risk and window)" "$(sort -u "$tmp/calls.log" | tr '\n' '|')" "risk app-web --json|window --json|"
+expect "hook before: it only read (parked commits, risk and window)" "$(sort -u "$tmp/calls.log" | tr '\n' '|')" "park check app-web --json|risk app-web --json|window --json|"
 for c in 'deploys vercel promote web --yes' 'deploys vercel unpause web'; do
   [ -n "$(pre "$c")" ] && ok "hook before: asks for [$c] (IDEEN-58)" || fail "hook before: asks for [$c] (IDEEN-58)" "silent"
 done

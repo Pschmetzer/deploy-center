@@ -56,13 +56,19 @@ struct RemoteCommandsView: View {
     @State private var values: [String: String] = [:]
     @State private var confirmLive: (RemoteVerb, [String: String])?
     @State private var confirmPower: RemoteVerb?
+    @State private var answer: String?
     private var favs: Set<String> { Set(favRaw.split(separator: ",").map(String.init)) }
     private var recent: [String] { var seen = Set<String>(); return box.log.entries.map(\.verb).filter { seen.insert($0).inserted }.prefix(5).map { $0 } }
 
+    private func send(_ verb: String, _ args: [String: String] = [:], pin: RemotePin? = nil, title: String) {
+        Task { answer = await box.send(verb, args, pin: pin, title: title) }
+    }
+
     var body: some View {
         List {
+            if let e = box.problem { Section { Text(e).foregroundStyle(.red) } }
             Section {
-                Button { Task { await box.send("diagnose", title: L("Diagnostic bundle", "Diagnose-Paket")) } } label: {
+                Button { send("diagnose", title: L("Diagnostic bundle", "Diagnose-Paket")) } label: {
                     Label(L("Diagnostic bundle", "Diagnose-Paket"), systemImage: "stethoscope").font(.headline)
                 }
                 Text(L("Collects the harmless reads (doctor, load, failing, sessions, simulator, this channel) in one masked answer. Nothing is changed.",
@@ -81,18 +87,19 @@ struct RemoteCommandsView: View {
         }
         .searchable(text: $query)
         .navigationTitle(L("All commands", "Alle Befehle"))
+        .remoteAnswer($answer)
         .sheet(item: Binding(get: { form.map { Wrapper(verb: $0) } }, set: { if $0 == nil { form = nil } })) { w in argsForm(w.verb) }
         .confirmationDialog(L("Do this on the Mac now?", "Das jetzt am Mac tun?"),
                             isPresented: Binding(get: { confirmPower != nil }, set: { if !$0 { confirmPower = nil } }), titleVisibility: .visible) {
             Button(RemoteCatalog.title(confirmPower ?? RemoteVerb.all[0]) + " (Face ID)", role: .destructive) {
-                if let v = confirmPower { Task { await box.send(v.name, title: RemoteCatalog.title(v)) } }
+                if let v = confirmPower { send(v.name, title: RemoteCatalog.title(v)) }
                 confirmPower = nil
             }
         }
         .confirmationDialog(L("This changes a live site. Send it to the Mac?", "Das ändert eine Live-Seite. An den Mac senden?"),
                             isPresented: Binding(get: { confirmLive != nil }, set: { if !$0 { confirmLive = nil } }), titleVisibility: .visible) {
             Button(L("Send (Face ID)", "Senden (Face ID)"), role: .destructive) {
-                if let (v, a) = confirmLive { Task { await box.send(v.name, a, pin: RemotePin(project: a["project"] ?? "", sha: a["sha"] ?? a["id"] ?? ""), title: RemoteCatalog.title(v) + " " + (a["project"] ?? "")) } }
+                if let (v, a) = confirmLive { send(v.name, a, pin: RemotePin(project: a["project"] ?? "", sha: a["sha"] ?? a["id"] ?? ""), title: RemoteCatalog.title(v) + " " + (a["project"] ?? "")) }
                 confirmLive = nil
             }
         } message: { if let (v, a) = confirmLive { Text("\(v.name) \(a["project"] ?? "") \(a["sha"] ?? a["id"] ?? "")") } }
@@ -116,7 +123,7 @@ struct RemoteCommandsView: View {
     }
 
     private func row(_ v: RemoteVerb) -> some View {
-        Button { if v.cls == .power || v.cls == .panic { confirmPower = v } else if v.args.isEmpty { Task { await box.send(v.name, title: RemoteCatalog.title(v)) } } else { values = [:]; form = v } } label: {
+        Button { if v.cls == .power || v.cls == .panic { confirmPower = v } else if v.args.isEmpty { send(v.name, title: RemoteCatalog.title(v)) } else { values = [:]; form = v } } label: {
             VStack(alignment: .leading) { Text(RemoteCatalog.title(v)); Text(v.name + (v.args.isEmpty ? "" : " " + v.args.map { "<\($0)>" }.joined(separator: " "))).font(.caption).foregroundStyle(.secondary) }
         }
         .swipeActions { Button(favs.contains(v.name) ? L("Unstar", "Entsternen") : L("Star", "Stern")) { toggle(v.name) }.tint(.yellow) }
@@ -137,7 +144,7 @@ struct RemoteCommandsView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L("Send", "Senden")) {
                         let a = values; form = nil
-                        if v.cls == .live { confirmLive = (v, a) } else { Task { await box.send(v.name, a, title: RemoteCatalog.title(v) + (a["project"].map { " " + $0 } ?? "")) } }
+                        if v.cls == .live { confirmLive = (v, a) } else { send(v.name, a, title: RemoteCatalog.title(v) + (a["project"].map { " " + $0 } ?? "")) }
                     }.disabled(v.args.contains { !RemoteCommand.shapeOK($0, values[$0] ?? "") })
                 }
             }

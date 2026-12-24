@@ -86,7 +86,7 @@
     "name": "Mergt oder deployt Claude von allein?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Nein. Autofix öffnet einen Fix-Pull-Request und mergt ihn nie; Deployen bleibt ein Klick. Der MCP-Server ist nur lesend, solange du „Claude darf deployen“ nicht einschaltest, und dann fragt Claude vor jedem Deploy oder Rollback nach, ein Projekt nach dem anderen. Grüne Pull Requests nach Zeitplan zu mergen passiert nur, wenn du die Pull-Request-Pflege selbst einschaltest."
+     "text": "Nein, außer du schaltest es ein. Autofix öffnet einen Fix-Pull-Request und mergt ihn nie. Ist dieser PR gemergt und der Build noch rot, deployt Deploy Center genau diesen Commit selbst. Sonst bleibt Deployen ein Klick, außer bei Automatiken, die du selbst einschaltest: Speed-Modus mit speed set deploy on, geplante Deploys, deploy-at und Autoship. Der MCP-Server ist nur lesend, solange du „Claude darf deployen“ nicht einschaltest, und dann fragt Claude vor jedem Deploy oder Rollback nach, ein Projekt nach dem anderen. Grüne Pull Requests nach Zeitplan zu mergen passiert nur, wenn du die Pull-Request-Pflege selbst einschaltest."
     }
    },
    {
@@ -126,7 +126,7 @@
     "name": "Welche Hosts werden unterstützt?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Vercel und Render sind standardmäßig an. Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy und ein allgemeiner Deploy-Hook sind optional: deploys providers enable netlify oder Einstellungen → Plattformen. Bei Cloudflare Pages spart es Build-Kontingent statt Geld. Wartende Commits kommen aus GitHub oder GitLab."
+     "text": "Vercel und Render sind standardmäßig an. Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy und ein allgemeiner Deploy-Hook sind optional, nur in der Kommandozeile: deploys providers enable netlify. Die Mac-App zeigt diese Hosts noch nicht. Bei Cloudflare Pages spart es Build-Kontingent statt Geld. Wartende Commits kommen aus GitHub oder GitLab."
     }
    },
    {
@@ -209,7 +209,7 @@
 <h2 id="faq-data">Gehen meine Daten irgendwohin?</h2>
 <p>Kein Server von uns und keine Telemetrie. Die App spricht mit deinen Hosts über deine eigenen Anmeldungen, mit GitHub über <code>gh</code> oder mit GitLab und einmal am Tag mit <code>deploycenter.app/appcast.xml</code>, um nach Updates zu suchen (abschaltbar). Nur wenn du Claude in der App einschaltest, sendet sie maskierten Text an <code>api.anthropic.com</code>, mit deinem eigenen Key. Diese Website setzt keine Cookies, hat keine Analyse und keine Tracker und lädt nichts von fremden Servern; sie merkt sich nur deine Wahl zwischen hell und dunkel, in deinem Browser.</p>
 <h2 id="faq-claude">Mergt oder deployt Claude von allein?</h2>
-<p>Nein. Autofix öffnet einen Fix-Pull-Request und mergt ihn nie; Deployen bleibt ein Klick. Der MCP-Server ist nur lesend, solange du „Claude darf deployen“ nicht einschaltest, und dann fragt Claude vor jedem Deploy oder Rollback nach, ein Projekt nach dem anderen. Grüne Pull Requests nach Zeitplan zu mergen passiert nur, wenn du die <a href="/de/docs/prs/">Pull-Request-Pflege</a> selbst einschaltest.</p>
+<p>Nein, außer du schaltest es ein. Autofix öffnet einen Fix-Pull-Request und mergt ihn nie. Ist dieser PR gemergt und der Build noch rot, deployt Deploy Center genau diesen Commit selbst. Sonst bleibt Deployen ein Klick, außer bei Automatiken, die du selbst einschaltest: Speed-Modus mit speed set deploy on, geplante Deploys, deploy-at und Autoship. Der MCP-Server ist nur lesend, solange du „Claude darf deployen“ nicht einschaltest, und dann fragt Claude vor jedem Deploy oder Rollback nach, ein Projekt nach dem anderen. Grüne Pull Requests nach Zeitplan zu mergen passiert nur, wenn du die <a href="/de/docs/prs/">Pull-Request-Pflege</a> selbst einschaltest.</p>
 <h2 id="faq-api-key">Brauche ich einen Anthropic-API-Key?</h2>
 <p>Nur für Claude in der App (Fehler erklären, Release Notes, Ship-Check); das ist standardmäßig aus und hat ein monatliches Token-Limit. <a href="/de/docs/autofix/">Autofix</a> läuft als deine eigene Claude-Code-Routine. Alles andere funktioniert ohne Claude.</p>
 <h2 id="faq-lose">Was verliere ich ohne Auto-Deploy?</h2>
@@ -219,7 +219,7 @@
 <h2 id="faq-undo">Kann ich zurück?</h2>
 <p>Ja. <code>deploys vercel autodeploy-on --all</code> und <code>deploys render autodeploy-on --all</code> schalten es wieder ein, oder nutze die Dashboards. Deploy Center merkt sich jedes Vercel-Repo, bevor es die Verbindung trennt. <a href="/de/docs/auto-deploy/">Auto-Deploy aus und an</a> · <a href="/de/docs/uninstall/">Deinstallieren</a></p>
 <h2 id="faq-hosts">Welche Hosts werden unterstützt?</h2>
-<p>Vercel und Render sind standardmäßig an. Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy und ein <a href="/de/docs/deploy-hooks/">allgemeiner Deploy-Hook</a> sind optional: <code>deploys providers enable netlify</code> oder Einstellungen → Plattformen. Bei Cloudflare Pages spart es Build-Kontingent statt Geld. Wartende Commits kommen aus GitHub oder GitLab.</p>
+<p>Vercel und Render sind standardmäßig an. Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy und ein <a href="/de/docs/deploy-hooks/">allgemeiner Deploy-Hook</a> sind optional, nur in der Kommandozeile: <code>deploys providers enable netlify</code>. Die Mac-App zeigt diese Hosts noch nicht. Bei Cloudflare Pages spart es Build-Kontingent statt Geld. Wartende Commits kommen aus GitHub oder GitLab.</p>
 <h2 id="faq-iphone">Gibt es eine iPhone-App?</h2>
 <p>Sie ist gebaut und auf dem Weg in den App Store: was wartet, Deploy und Rollback mit Face ID und Widgets für den Home-Bildschirm. Die Mac-App und ihre Widgets gibt es jetzt. Um zu erfahren, wann es so weit ist, ohne Mail zu jedem Commit: Folge dem <a href="/docs/changelog/feed.xml">Release-Feed</a> oder beobachte das Repo mit <a href="https://github.com/Pschmetzer/deploy-center">Watch → Custom → Releases</a>.</p>
 <h2 id="faq-prs">Was ändert die Pull-Request-Pflege in meinen Repos?</h2>

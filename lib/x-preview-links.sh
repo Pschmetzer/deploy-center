@@ -3,7 +3,9 @@
 # to paste into a pull request or to send to whoever reviews.
 #
 #   deploys preview-links [--json]              the newest ready preview of each project, with its address
-#   deploys preview-links --pr 42               the previews of that pull request, across every project
+#   deploys preview-links --pr 42               the previews of that pull request, across every project of its repo
+#   deploys preview-links --pr owner/name#42    the same when the projects have several repos (or --repo owner/name):
+#                                               a number is only unique within one repo, so it asks which
 #   deploys preview-links --branch feature-x    the same for a branch
 #   deploys preview-links --all                 every preview each host keeps per pull request, not only the newest
 #   deploys preview-links --markdown            as a Markdown list, ready to paste into a pull request
@@ -13,20 +15,20 @@
 # `deploys <platform> previews <project>`, the read the provider contract names (docs/PROVIDERS.md). Only previews
 # that are ready are listed unless --pr or --branch asks for one. Reads only; starts nothing. Sourced by deploys;
 # uses SELF, die, die_usage, json (deploys list names only the platforms that are on).
-# x-command: preview-links | the preview address of every project in one list (--pr 42: that pull request everywhere; --markdown to paste) | deploys preview-links [--pr <n>|--branch <b>] [--all] [--project <p>]... [--markdown] [--json]
+# x-command: preview-links | the preview address of every project in one list (--pr 42: that pull request everywhere; --markdown to paste) | deploys preview-links [--pr <n>|<owner/name>#<n>|--branch <b>] [--repo <owner/name>] [--all] [--project <p>]... [--markdown] [--json]
 
 # plinks_from <rows: [{platform, name, previews:[{id, pr, branch, url, phase, at}]}]> <pr> <branch> <all 0|1>:
-# [{project, platform, pr, branch, url, phase, at}], newest first. Pure.
+# [{project, platform, repo, pr, branch, url, phase, at}], newest first. Pure.
 plinks_from() {
   jq -c --arg pr "$2" --arg br "$3" --arg all "$4" '
     def prnum: if . == null then null else tostring | ltrimstr("#") end;
     def chanpr: if .pr == null and ((.id // "") | test("^pr[0-9]+")) then ((.id | capture("^pr(?<n>[0-9]+)")).n) else (.pr | prnum) end;
-    [.[] | .platform as $p | .name as $n | (.previews // [])
+    [.[] | .platform as $p | .name as $n | .repo as $r | (.previews // [])
       | map(. + {pr: chanpr} | select(.url != null and .url != ""))
       | map(select(if $pr != "" then .pr == $pr elif $br != "" then .branch == $br else .phase == "ready" end))
       | sort_by(-(.at // 0))
       | (if $all == "1" or $pr != "" or $br != "" then . else .[0:1] end)
-      | .[] | {project:$n, platform:$p, pr, branch, url, phase, at}]
+      | .[] | {project:$n, platform:$p, repo:$r, pr, branch, url, phase, at}]
     | sort_by(-(.at // 0))' <<<"$1"
 }
 
@@ -91,11 +93,13 @@ plinks_rows() {
 }
 
 x_preview_links_main() {
-  local pr="" br="" all=0 md=0 only=() rows list what usage
-  usage="Usage: deploys preview-links [--pr <n>|--branch <b>] [--all] [--project <p>]... [--markdown] [--json]"
+  local pr="" br="" repo="" all=0 md=0 only=() ps rows list what usage
+  usage="Usage: deploys preview-links [--pr <n>|<owner/name>#<n> | --branch <b>] [--repo <owner/name>] [--all] [--project <p>]... [--markdown] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --pr) pr="${2:-}"; pr="${pr#\#}"; [[ "$pr" =~ ^[0-9]+$ ]] || die_usage "--pr takes the number of a pull request"; shift ;;
+      --pr) pr="${2:-}"; case "$pr" in */*\#*) repo="${pr%%#*}"; pr="${pr##*#}" ;; esac; pr="${pr#\#}"
+        [[ "$pr" =~ ^[0-9]+$ ]] || die_usage "--pr takes the number of a pull request"; shift ;;
+      --repo) repo="${2:-}"; [[ "$repo" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || die_usage "--repo takes owner/name"; shift ;;
       --branch) br="${2:-}"; case "$br" in ''|-*|*[!A-Za-z0-9._/-]*) die_usage "--branch takes a branch name" ;; esac; shift ;;
       --all) all=1 ;;
       --markdown|--md) md=1 ;;
@@ -106,8 +110,16 @@ x_preview_links_main() {
     shift
   done
   [ -z "$pr" ] || [ -z "$br" ] || die_usage "--pr or --branch, not both"
-  rows="$(plinks_rows "$(plinks_projects ${only[@]+"${only[@]}"})")"
+  ps="$(plinks_projects ${only[@]+"${only[@]}"})"
+  if [ -n "$repo" ]; then
+    [[ "$repo" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || die_usage "--repo takes owner/name"
+    ps="$(jq -c --arg r "$repo" 'map(select(.repo // "" | ascii_downcase == ($r | ascii_downcase)))' <<<"$ps")"
+  fi
+  rows="$(plinks_rows "$ps")"
   list="$(plinks_from "$rows" "$pr" "$br" "$all")"
+  if [ -n "$pr" ] && [ -z "$repo" ] && [ "$(jq 'map(.repo // "" | ascii_downcase) | unique | length' <<<"$list")" -gt 1 ]; then
+    die_usage "Pull request #$pr has previews from several repos ($(jq -r 'map(.repo // "a project without a repo") | unique | join(", ")' <<<"$list")): which one? Give --repo owner/name or owner/name#$pr."
+  fi
   if [ "${json:-0}" = 1 ]; then echo "$list"; return 0; fi
   if [ -n "$pr" ]; then what="of PR #$pr"; elif [ -n "$br" ]; then what="of branch $br"; else what="ready"; fi
   plinks_print "$list" "$md" "$what"

@@ -174,7 +174,7 @@ enum Donations {
 
     /// A deploy of this project was confirmed (not only asked). Not where names must not show outside the app.
     static func prepared(_ p: PhoneProject) {
-        guard !UserDefaults.standard.bool(forKey: "demo"), !UserDefaults.standard.bool(forKey: "noSpotlight"), !PhoneStore.hideNames else { return }
+        guard !UserDefaults.standard.bool(forKey: "demo"), !Spotlight.keptOut, !PhoneStore.hideNames else { return }
         var intent = PrepareDeployIntent()
         intent.project = ProjectEntity(id: p.key, name: p.name, platform: p.provider.rawValue)
         give(intent)

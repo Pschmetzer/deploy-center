@@ -63,12 +63,18 @@ bleiben, wie sie sind, auch wenn Claude sie angefasst hat.
 | OSV-Scanner | Pakete mit bekannten Schwachstellen (Lockfiles, requirements) | kostenlos, Open Source; fragt `api.osv.dev` mit den Paketnamen und Versionen |
 | gitleaks | Keys und Passwörter im Code und im Git-Verlauf | kostenlos, offline |
 | Semgrep CE | Bug- und Sicherheitsmuster im Code (`p/default`, Metriken aus) | kostenlose CLI; lädt die `p/default`-Regeln aus der Semgrep-Registry |
+| oxlint (optional) | JavaScript und TypeScript: ein vergessenes `await`, ein Schlüssel doppelt im Objekt, immer falsche Vergleiche | kostenlos, Open Source, offline |
+| ruff (optional) | Python: undefinierte Namen, eine Schleifenvariable in einer Funktion, ein Schlüssel doppelt im Dict | kostenlos, Open Source, offline |
 
 ```bash
 brew install osv-scanner gitleaks semgrep
+npm install -g oxlint oxlint-tsgolint        # optional; oxlint-tsgolint findet das vergessene await
+brew install ruff                            # optional
 ```
 
-Nur gitleaks arbeitet ganz offline. OSV-Scanner sendet die Namen und Versionen deiner Abhängigkeiten an `api.osv.dev`, und Semgrep holt seine Regeln von `semgrep.dev`; kein Quellcode und kein Secret verlässt den Mac ([SECURITY.md](../SECURITY.md#what-is-sent-where)). Ein fehlendes Werkzeug wird als fehlend angezeigt; die anderen laufen trotzdem. Der Check führt **keinen Code des Repos** aus und ist deshalb auf jedem Repo sicher.
+oxlint und ruff laufen mit einer eigenen kurzen Regelliste von Deploy Center, die nur Fehler nennt, keinen Stil, und lesen keine Konfiguration des Repos. Ihre Funde stehen bei den Code-Funden neben denen von Semgrep (`oxlint/…`, `ruff/…`); Tests, Build-Ausgaben und fremde Dateien bleiben außen vor. Die erste nächtliche Prüfung mit einem neuen Linter ist sein Ausgangsstand: Nur was später dazukommt, zählt als neu. Ein vergessenes `await` ist eine Warnung, die die nächtliche Prüfung nicht an Claude gibt.
+
+gitleaks, oxlint und ruff arbeiten ganz offline. OSV-Scanner sendet die Namen und Versionen deiner Abhängigkeiten an `api.osv.dev`, und Semgrep holt seine Regeln von `semgrep.dev`; kein Quellcode und kein Secret verlässt den Mac ([SECURITY.md](../SECURITY.md#what-is-sent-where)). Ein fehlendes Werkzeug wird als fehlend angezeigt; die anderen laufen trotzdem. Der Check führt **keinen Code des Repos** aus und ist deshalb auf jedem Repo sicher.
 
 **„Mit Claude beheben“** neben dem Ergebnis startet einen Bug-Scan (oben) mit den Funden von OSV und Semgrep: Regel, Datei, Zeile und Meldung, höchstens 30, keine Code-Ausschnitte. Bei einem verwundbaren Paket darf der Scan dieses Paket auf eine behobene Version anheben, die einzige Ausnahme von „keine neuen Abhängigkeiten“.
 

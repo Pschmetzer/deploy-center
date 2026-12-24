@@ -107,7 +107,7 @@
     "name": "Is a skipped build free?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "It is cancelled before your build command runs, so it is much cheaper than a build. Check your usage page to see how your plan counts it."
+     "text": "No. The build command does not run, but Vercel still counts the cancelled deployment against your deployment quota and your concurrent build slots. So that none is created at all, set git.deploymentEnabled to false in vercel.json or turn auto-deploy off."
     }
    }
   ]
@@ -205,7 +205,7 @@ git diff --quiet "$prev" HEAD -- "${paths[@]}"   # 0 = no change = skip</code></
   <details><summary>Does exit code 0 build or skip on Vercel?</summary><p>Skip. Exit code 0 cancels the build, any other exit code (usually 1) lets it run.</p></details>
   <details><summary>Which environment variables can the ignore command use?</summary><p>The system variables such as <code>VERCEL_ENV</code>, <code>VERCEL_GIT_COMMIT_REF</code>, <code>VERCEL_GIT_COMMIT_SHA</code>, <code>VERCEL_GIT_COMMIT_MESSAGE</code> and <code>VERCEL_GIT_PREVIOUS_SHA</code>, plus your project's environment variables.</p></details>
   <details><summary>Why does my build still run?</summary><p>Most often the script exits non-zero because of an error, or <code>HEAD^</code> only looked at the newest commit. Run the script locally and print the exit code.</p></details>
-  <details><summary>Is a skipped build free?</summary><p>It is cancelled before your build command runs, so it is much cheaper than a build. Check your usage page to see how your plan counts it.</p></details>
+  <details><summary>Is a skipped build free?</summary><p>No. The build command does not run, but Vercel still counts the cancelled deployment against your deployment quota and your concurrent build slots. So that none is created at all, set <code>git.deploymentEnabled</code> to false in <code>vercel.json</code> or turn auto-deploy off.</p></details>
 
 <div class="ctabox">
   <h2>Do it for every project in one click.</h2>
@@ -214,6 +214,7 @@ git diff --quiet "$prev" HEAD -- "${paths[@]}"   # 0 = no change = skip</code></
     <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
     <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
   </div>
+  <p class="cli">Linux, WSL or CI? <a href="/docs/install-cli/">Install the CLI</a></p>
 </div>
 
 <p class="reference"><b>Reference:</b> <a href="/docs/glossary/#ignored-build-step">Glossary: Ignored Build Step</a> · <a href="/docs/vercel/">Vercel in Deploy Center</a> · <a href="/docs/auto-deploy/">Auto-deploy off and on</a></p>

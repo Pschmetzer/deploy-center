@@ -98,12 +98,20 @@ public enum ScreenNet {
     }
 }
 
-/// What a touch on the phone may ask: positions are fractions of the screen (0...1), text is short, nothing else.
+/// The keys the phone may press; nothing else of the keyboard.
+public enum ScreenKey: String, CaseIterable, Sendable {
+    case `return`, delete, escape, tab
+    /// The Mac's virtual key code.
+    public var code: UInt16 { switch self { case .return: return 36; case .delete: return 51; case .escape: return 53; case .tab: return 48 } }
+}
+
+/// What a touch on the phone may ask: positions are fractions of the screen (0...1), text is short, keys are fixed, nothing else.
 public enum ScreenInput: Equatable, Sendable {
     case tap(x: Double, y: Double)
     case drag(x: Double, y: Double, x2: Double, y2: Double)
     case scroll(dy: Double)
     case text(String)
+    case key(ScreenKey)
 
     public static func parse(_ d: Data) -> ScreenInput? {
         guard d.count < 2000, let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let k = o["k"] as? String else { return nil }
@@ -113,6 +121,7 @@ public enum ScreenInput: Equatable, Sendable {
         case "drag": if let x = n("x"), let y = n("y"), let x2 = n("x2"), let y2 = n("y2") { return .drag(x: x, y: y, x2: x2, y2: y2) }
         case "scroll": if let dy = o["dy"] as? Double, abs(dy) <= 2000 { return .scroll(dy: dy) }
         case "text": if let t = o["t"] as? String, !t.isEmpty, t.count <= 200 { return .text(t) }
+        case "key": if let key = (o["key"] as? String).flatMap(ScreenKey.init(rawValue:)) { return .key(key) }
         default: break
         }
         return nil
@@ -124,6 +133,7 @@ public enum ScreenInput: Equatable, Sendable {
         case let .drag(x, y, x2, y2): o = ["k": "drag", "x": x, "y": y, "x2": x2, "y2": y2]
         case let .scroll(dy): o = ["k": "scroll", "dy": dy]
         case let .text(t): o = ["k": "text", "t": t]
+        case let .key(key): o = ["k": "key", "key": key.rawValue]
         }
         return (try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys])) ?? Data()
     }

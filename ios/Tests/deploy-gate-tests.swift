@@ -23,6 +23,7 @@ final class FakeGitHub: ApprovalSource, @unchecked Sendable {
         return answers[key] ?? .status(404)
     }
     func login() async -> GitHubAnswer { reply("user") }
+    func userTeams() async -> GitHubAnswer { reply("teams") }
     func contents(repo: String, name: String) async -> GitHubAnswer { reply("contents \(repo) \(name)") }
     func repository(repo: String) async -> GitHubAnswer { reply("repo \(repo)") }
     func commitPulls(repo: String, sha: String) async -> GitHubAnswer { reply("pulls \(repo) \(sha)") }
@@ -206,9 +207,9 @@ private func runApprovalFetchFailTests() {
 private func runDeployGateDecisionTests() {
     let now = ISO8601DateFormatter().date(from: "2026-12-21T10:00:00Z")!   // a Monday
     func gate(_ gh: FakeGitHub, _ kind: Policy.Kind = .deploy, managed: ManagedConfig = ManagedConfig(), mac: DeploySnapshot.Team? = nil,
-              sha s: String? = sha, count: Int = 1, feed: PhoneFeed? = nil) -> DeployGate.Outcome {
+              sha s: String? = sha, count: Int = 1, feed: PhoneFeed? = nil, lastLive: Date? = nil) -> DeployGate.Outcome {
         var i = DeployGate.Input(kind: kind, project: "shop", sha: s, managed: managed)
-        i.mac = mac; i.macKey = "Vercel/prj_shop"; i.feed = feed; i.count = count; i.now = now; i.local = TimeZone(identifier: "UTC")!
+        i.mac = mac; i.macKey = "Vercel/prj_shop"; i.feed = feed; i.count = count; i.lastLive = lastLive; i.now = now; i.local = TimeZone(identifier: "UTC")!
         let input = i
         return waitFor { await DeployGate.run(gh, teamRepo: repo, repo: repo, input: input) }
     }
@@ -336,6 +337,53 @@ private func runDeployGateDecisionTests() {
     o = gate(gh, .cancel)
     check(o.allowed && !gh.calls.contains { $0.hasPrefix("pulls") }, "gate: cancel is never held back by a freeze or approvals")
     check(gate(gh).decision.codes == ["freeze.active", "approval.missing"], "gate: a freeze and the approvals both named")
+
+    // Rules only a Mac checks refuse a production deploy on the iPhone; a quiet day is a freeze the iPhone keeps itself.
+    gh = github([], now: now, file: #"{"requireStaging": true, "projects": {"shop": {"maxDeploysPerDay": 3}}}"#)
+    o = gate(gh)
+    check(o.decision.codes == ["phone.off"] && o.lines.first?.contains("requireStaging, maxDeploysPerDay") == true,
+          "gate: rules the iPhone cannot check send the deploy to the Mac (\(o.decision.codes), \(o.lines))")
+    check(gate(gh, .rollback).allowed, "gate: and leave the rollback alone")
+    for file in [#"{"version": 2}"#, #"{"requireCodeOwner": true}"#,
+                 #"{"cooldownMinutes": 10}"#, #"{"projects": {"shop": {"approvalComment": true}}}"#] {
+        gh = github([], now: now, file: file)
+        check(gate(gh).decision.codes == ["phone.off"], "gate: \(file) sends the deploy to the Mac")
+    }
+    gh = github([], now: now, file: #"{"cooldownMinutes": 10, "projects": {"shop": {"cooldownMinutes": 0}}}"#)
+    check(gate(gh).allowed, "gate: a project may turn it off again (\(gate(gh).decision.codes))")
+    gh = github([], now: now, file: #"{"version": 1, "escalation": ["@lead"], "sbomUrl": "https://shop.example/sbom", "bakeMinutes": 30, "quietDays": ["2026-12-24"]}"#)
+    check(gate(gh).allowed, "gate: what refuses nothing stays allowed (\(gate(gh).decision.codes))")
+    gh = github([], now: now, file: #"{"quietDays": ["2026-12-21"]}"#)
+    check(gate(gh).decision.codes == ["freeze.active"], "gate: a quiet day is a freeze")
+
+    // requireRollbackPlan: a production deploy needs a successful one in the history, young enough with a number.
+    gh = github([], now: now, file: #"{"requireRollbackPlan": 30}"#)
+    check(gate(gh).decision.codes == ["rollback.plan"] && gate(gh, lastLive: now.addingTimeInterval(-40 * 86400)).decision.codes == ["rollback.plan"],
+          "gate: no deploy to roll back to (none, unreadable or too old) refuses")
+    check(gate(gh, lastLive: now.addingTimeInterval(-86400)).allowed && gate(gh, .rollback).allowed, "gate: with a way back it goes; a rollback needs none")
+
+    // phoneUsers, roles and requireSignedCommits. github() answers "user" with dev-one.
+    func codes(_ file: String, _ kind: Policy.Kind = .deploy, teams: [String]? = [], verified: Bool? = nil) -> [String] {
+        let gh = github([], now: now, file: file)
+        if let teams { gh.answers["teams"] = .ok(teams.map { ["slug": $0, "organization": ["login": "acme"]] as [String: Any] }) }
+        if let verified { gh.answers["commit \(repo) \(sha)"] = .ok(["commit": ["verification": ["verified": verified]]]) }
+        return gate(gh, kind).decision.codes
+    }
+    check(codes(#"{"phoneUsers": ["dev-one"]}"#).isEmpty && codes(#"{"phoneUsers": ["dev-two"]}"#) == ["role.team"]
+          && codes(#"{"phoneUsers": ["dev-two"]}"#, .rollback) == ["role.team"] && codes(#"{"phoneUsers": ["dev-two"]}"#, .cancel) == ["role.team"],
+          "gate: phoneUsers limits who may change anything")
+    check(codes(#"{"roles": {"@acme/release": "deployer"}}"#, teams: ["release"]).isEmpty
+          && codes(#"{"roles": {"@acme/release": "deployer"}}"#, teams: ["all"]) == ["role.team"], "gate: team roles")
+    check(codes(#"{"roles": {"dev-one": "deployer", "@acme/x": "viewer"}}"#, teams: nil).isEmpty
+          && codes(#"{"roles": {"@acme/release": "deployer"}}"#, teams: nil) == ["role.team"], "gate: teams unreadable, only the login's own role counts")
+    check(codes(#"{"roles": {"dev-one": "boss"}}"#).contains("team.file"), "gate: a role nobody knows is a broken file, not no rule")
+    check(codes(#"{"requireSignedCommits": true}"#, verified: true).isEmpty && codes(#"{"requireSignedCommits": true}"#, verified: false) == ["commit.unsigned"]
+          && codes(#"{"requireSignedCommits": true}"#) == ["commit.unsigned"], "gate: requireSignedCommits needs GitHub's yes")
+    var broken = DeployGate.Input(kind: .cancel, project: "shop", sha: nil, managed: ManagedConfig())
+    broken.team = .found(Data(#"{"phoneUsers": "dev-two"}"#.utf8))
+    check(DeployGate.decide(broken).allowed, "gate: a broken file never holds back a build cancel")
+    broken.service = true
+    check(DeployGate.decide(broken).decision.codes == ["check.failed"], "gate: a broken phoneUsers lets no service action through")
 
     // Observers: the login matters, and without a token it cannot be told.
     gh = github([], now: now, file: #"{"observers": ["dev-one"]}"#)

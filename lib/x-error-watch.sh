@@ -7,7 +7,7 @@
 # Every --every seconds it reads the end of the runtime log (deploys logs <p> 200 --runtime), keeps the lines it has
 # not seen before and counts those that look like errors (error, exception, panic, fatal, 5xx, Traceback; "0 errors" and
 # similar do not count). Exit 1 when more than --max new error lines appeared, so a script can roll back or alert; this
-# command rolls back nothing. Only for platforms with runtime logs. Keys are masked (af_mask).
+# command rolls back nothing. Exit 3 when no read after the first one worked: nothing was checked. Only for platforms with runtime logs. Keys are masked (af_mask).
 # Sourced by deploys; uses SELF, af_mask, die, die_usage, json.
 # x-command: error-watch | after a deploy, count new error lines in the runtime log for a while (exit 1 over --max; rolls back nothing) | deploys error-watch <project> [--minutes 10] [--every 60] [--max 5] [--json]
 
@@ -28,7 +28,7 @@ error_watch_new() {
 error_watch_errors() { grep -i -E -- "$ERROR_WATCH_RE" | grep -v -i -E -- "$ERROR_WATCH_NOT" || true; }
 
 x_error_watch_main() {
-  local p="" minutes=10 every=60 max=5 seen log new errs total=0 rounds n i=0 first=1 sample=""
+  local p="" minutes=10 every=60 max=5 seen log new errs total=0 rounds n i=0 first=1 sample="" lost=0 gaps=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --minutes) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--minutes takes a number, 1 or more" ;; esac; minutes="$2"; shift ;;
@@ -47,7 +47,7 @@ x_error_watch_main() {
     else
       # A log that cannot be read at the start is no all clear (a platform without runtime logs, a wrong name).
       [ "$first" = 0 ] || { rm -f "$seen"; die "Could not read the runtime log of $p (deploys logs $p --runtime)"; }
-      log=""
+      log=""; lost=$((lost + 1))
     fi
     new="$(error_watch_new "$seen" "$log")"
     # The first read is what was there before: it only fills the seen lines.
@@ -63,10 +63,13 @@ x_error_watch_main() {
     [ "$i" -gt "$rounds" ] || sleep "$every"
   done
   rm -f "$seen"
+  # Only the first read worked: no new line was ever looked at, which is no all clear.
+  [ "$lost" -lt "$rounds" ] || { echo "Could not read the runtime log of $p after the first read ($lost of $lost reads failed): nothing was checked." >&2; return 3; }
+  [ "$lost" = 0 ] || gaps=" $lost of $rounds reads failed, so lines may be missing."
   if [ "${json:-0}" = 1 ]; then
-    jq -nc --arg p "$p" --argjson m "$minutes" --argjson t "$total" --argjson max "$max" --arg s "$sample" '{project:$p, minutes:$m, errors:$t, max:$max, over:($t > $max), first:(if $s == "" then null else $s end)}'
+    jq -nc --argjson lost "$lost" --arg p "$p" --argjson m "$minutes" --argjson t "$total" --argjson max "$max" --arg s "$sample" '{project:$p, minutes:$m, errors:$t, max:$max, over:($t > $max), failedReads:$lost, first:(if $s == "" then null else $s end)}'
   else
-    echo "$p: $total new error line(s) in $minutes min$( [ "$total" -gt "$max" ] && echo ", more than $max: look at deploys logs $p --runtime, roll back with deploys rollback $p" || echo " (at most $max)")."
+    echo "$p: $total new error line(s) in $minutes min$( [ "$total" -gt "$max" ] && echo ", more than $max: look at deploys logs $p --runtime, roll back with deploys rollback $p" || echo " (at most $max)").$gaps"
   fi
   [ "$total" -le "$max" ]
 }

@@ -188,6 +188,13 @@ SH
 chmod +x "$tmp/fakeself"
 ew="$( ( DEPLOYS_LIB=1 . ./deploys; export SELF="$tmp/fakeself" CNT="$tmp/cnt"; sleep() { :; }; json=1 x_error_watch_main web --minutes 3 --every 60 --max 1 && echo rc=0 || echo "rc=$?" ) )"
 expect "error-watch: two new error lines, over --max" "$(head -n 1 <<<"$ew" | jq -c '[.errors, .over]'):$(tail -n 1 <<<"$ew")" '[2,true]:rc=1'
+# the log stops being readable after the first read: nothing was checked, which is no all clear
+printf '#!/bin/bash\nn=$(cat "$CNT" 2>/dev/null || echo 0); echo $((n+1)) > "$CNT"\n[ "$n" != 1 ] || [ -z "$GAP" ] || exit 1\n[ "$n" = 0 ] || [ -n "$GAP" ] || exit 1\necho ok\n' > "$tmp/goneself"; chmod +x "$tmp/goneself"
+gone() { ( DEPLOYS_LIB=1 . ./deploys; export SELF="$tmp/goneself" CNT="$tmp/cnt2" GAP="$1"; rm -f "$CNT"; sleep() { :; }; json=1 x_error_watch_main web --minutes 3 --every 60 2>&1 && echo rc=0 || echo "rc=$?" ); }
+ew="$(gone "")"
+expect "error-watch: no read after the first: exit 3" "$(tail -n 1 <<<"$ew"):$(grep -c 'nothing was checked' <<<"$ew")" 'rc=3:1'
+ew="$(gone 1)"
+expect "error-watch: a gap is named in the JSON" "$(head -n 1 <<<"$ew" | jq -r .failedReads):$(tail -n 1 <<<"$ew")" '1:rc=0'
 
 # checklist --after: the after: points as their own list
 d checklist add 'after:*' "Look at the error rate" >/dev/null; d checklist add after:web "Tell support" >/dev/null; d checklist add web "Migration checked" >/dev/null

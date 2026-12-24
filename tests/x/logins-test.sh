@@ -137,6 +137,11 @@ has "remove again: nothing" "$(t remove api)" "Nothing removed"
 clear_kc; echo '{"command":"true","url":"http://localhost:3000"}' > "$d"; t approve shop --yes >/dev/null
 out="$(t create --all)"; has "all: shop made" "$out" "dctest-shop made"; has "all: web skipped with the reason" "$out" "web: skipped (no-description"
 has "all: counts" "$out" "Made 2 test account(s); 1 project(s) skipped."
+# a damaged list of accounts: nothing is made and the file stays
+cp "$DEPLOYS_CONFIG/test-logins.json" "$DEPLOYS_CONFIG/tl.bak"; echo '[{"project":' > "$DEPLOYS_CONFIG/test-logins.json"; before="$(ls "$KC")"
+has "damaged list: create refuses" "$(t create shop)" "could not be read"
+expect "damaged list: the file and the keychain stay" "$(cat "$DEPLOYS_CONFIG/test-logins.json") $(ls "$KC")" "[{\"project\": $before"
+mv "$DEPLOYS_CONFIG/tl.bak" "$DEPLOYS_CONFIG/test-logins.json"
 has "unknown project" "$(t create nope)" "No project 'nope'"
 has "unknown option" "$(t list --bogus)" "Unknown option"
 # list: a project in two sources shows once, one without a name not at all

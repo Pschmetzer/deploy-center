@@ -63,7 +63,7 @@ enum SupplyChain {
 
     // MARK: What the waiting commits change
 
-    enum PathHint: String, CaseIterable, Equatable {
+    enum PathHint: String, CaseIterable, Equatable, Codable {
         case lockfiles, workflows, teamFile, codeowners, hostConfig, skipCI
 
         var text: String {

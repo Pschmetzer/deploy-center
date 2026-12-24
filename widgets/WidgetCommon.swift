@@ -93,6 +93,7 @@ extension DeploySnapshot {
     }
     /// One sentence for VoiceOver: "5 PRs waiting in 3 projects, 1 building, 1 failed."
     func spoken(_ w: Words) -> String {
+        if notListed && waitingPRs == 0 { return w.notListed }
         var s = w("\(w.n(waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) waiting in \(w.n(waitingProjects, ("project", "Projekt"), ("projects", "Projekten")))",
                   "\(w.n(waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) \(waitingPRs == 1 ? "wartet" : "warten") in \(w.n(waitingProjects, ("project", "Projekt"), ("projects", "Projekten")))")
         if building > 0 { s += w(", \(building) building", ", \(building) im Bau") }
@@ -141,7 +142,8 @@ struct BigNumber: View {
         _size = ScaledMetric(wrappedValue: size, relativeTo: .largeTitle)
     }
     var body: some View {
-        Text("\(snap.waitingPRs)").font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit()
+        // No row found in a cut list: unknown, not 0.
+        Text(snap.notListed && snap.waitingPRs == 0 ? "–" : "\(snap.waitingPRs)").font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit()
             .lineLimit(1).minimumScaleFactor(0.6)
             .contentTransition(reduceMotion ? .identity : .numericText())
             .foregroundStyle(snap.waitingPRs > 0 && !snap.isStale(at: date) ? Color.accentColor : .secondary)

@@ -147,7 +147,7 @@
 <p class="langnote"><a href="/de/blog/was-ein-preview-build-kostet/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="same">A preview costs what a production build costs</h2>
-<p>The host builds the same code with the same steps, so a preview takes about as long as a production build. The difference is only who looks at it. A production build serves visitors; a preview serves a reviewer, and if there is none, it serves nobody.</p>
+<p>The host builds the same code with the same steps, so a preview takes about as long as a production build. The difference is only who looks at it. A production build serves visitors; a preview serves a reviewer, and if there is none, it serves nobody. One exception: on Netlify's credit-based plans deploy previews cost 0 credits to build.</p>
 <h2 id="see">See what exists</h2>
 <pre tabindex="0" role="region" aria-label="Code example: See what exists"><code class="language-bash">deploys vercel previews web
 deploys env-diff web</code></pre>
@@ -169,6 +169,7 @@ deploys env-diff web</code></pre>
     <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
     <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
   </div>
+  <p class="cli">Linux, WSL or CI? <a href="/docs/install-cli/">Install the CLI</a></p>
 </div>
 
 <p class="reference"><b>Reference:</b> <a href="/docs/vercel/">Vercel in Deploy Center</a></p>

@@ -14,7 +14,7 @@ integrations/badge/badge.sh --lang de badges/        # deutsche Texte (auch DEPL
 
 Ein Badge lautet zum Beispiel `deploy | 2027-01-05 · 4 commits waiting` (das Datum des Live-Deploys in UTC: Die Datei wird
 lange nach dem Schreiben gelesen). Es ist grün, wenn das Projekt aktuell ist, gelb, wenn Commits warten, rot, wenn der
-neueste Build fehlgeschlagen ist, blau, während einer baut, und grau, wenn das Projekt nie deployt wurde.
+neueste Build fehlgeschlagen ist, blau, während einer baut, und grau, wenn das Projekt nie deployt wurde oder sein Stand nicht lesbar war („unbekannt").
 Das Alter ist das des Commits, der live ist. Bei Render setzt ein neuerer fehlgeschlagener Versuch es nicht zurück.
 
 Neben jede `<name>.svg` kommt eine `<name>.json`, ein [shields.io-Endpoint](https://shields.io/badges/endpoint-badge) (`schemaVersion` 1:

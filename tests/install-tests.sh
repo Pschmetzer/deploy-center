@@ -273,6 +273,7 @@ done
 contains "formula: test runs --version" "$f" 'deploys --version'
 # deploys hooks install looks for integrations/hooks/pre-push next to deploys: the tarball has it, so the formula installs it there.
 contains "formula: installs the pre-push hook next to deploys" "$f" '(libexec/"integrations/hooks").install "integrations/hooks/pre-push"'
+contains "app build: the pre-push hook goes in, next to deploys" "$(cat build.sh)" 'cp integrations/hooks/pre-push "$BUILD/Contents/Resources/integrations/hooks/"'
 contains "package: the pre-push hook goes in" "$(tar -tzf "$tarball")" "deploys-cli-$version/integrations/hooks/pre-push"
 if command -v ruby >/dev/null; then
   ruby -c <<<"$f" >/dev/null 2>&1 && ok "formula: valid Ruby" || fail "formula: valid Ruby" "ruby -c failed"

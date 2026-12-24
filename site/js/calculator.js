@@ -11,14 +11,14 @@
     said: function (save, now, after) { return 'Du würdest etwa ' + save + ' im Monat sparen. Mit Auto-Deploy ' + now + ', mit Deploy von Hand ' + after + '.'; },
     tweet: function (now, after) { return 'Auto-Deploy würde mich etwa ' + now + ' im Monat an Builds kosten. Von Hand deployen: ' + after + '. Berechnet mit Deploy Center'; },
     share: function (now, after) { return 'Auto-Deploy würde mich etwa ' + now + ' im Monat an Builds kosten. Von Hand deployen: ' + after + '.'; },
-    shareTitle: 'Vercel-Build-Kosten-Rechner', nothing: 'Du deployst so oft, wie du pushst: Hier ist nichts zu sparen. Gespart wird, wenn ein Deploy mehrere Pushes bündelt.', range: function (min, max) { return 'Hier geht ' + min + ' bis ' + max + '.'; }, copy: 'Link kopieren', copied: 'Kopiert', failed: 'Kopieren fehlgeschlagen', valuetext: function (c) { return c.toFixed(2).replace('.', ',') + ' ' + cur; },
+    shareTitle: 'Vercel-Build-Kosten-Rechner', peek: ['Du sparst ', ' im Monat'], nothing: 'Du deployst so oft, wie du pushst: Hier ist nichts zu sparen. Gespart wird, wenn ein Deploy mehrere Pushes bündelt.', range: function (min, max) { return 'Hier geht ' + min + ' bis ' + max + '.'; }, copy: 'Link kopieren', copied: 'Kopiert', failed: 'Kopieren fehlgeschlagen', valuetext: function (c) { return c.toFixed(2).replace('.', ',') + ' ' + cur; },
     report: 'Sch\u00e4tzung der Build-Kosten im Monat', note: 'Sch\u00e4tzung, kein Angebot. Nachrechnen: ', cents: 'Cent', now: 'Mit Auto-Deploy ($)', after: 'Deploy von Hand ($)', save: 'Ersparnis ($)', sep: ';', file: 'build-kosten.csv', md: 'Bericht kopieren (Markdown)'
   } : {
     locale: 'en-US', unit: '',
     said: function (save, now, after) { return 'You would save about ' + save + ' a month. With auto-deploy ' + now + ', deploying by hand ' + after + '.'; },
     tweet: function (now, after) { return 'Auto-deploy would cost me about ' + now + '/month in builds. Deploying by hand: ' + after + '. Calculated with Deploy Center'; },
     share: function (now, after) { return 'Auto-deploy would cost me about ' + now + '/month in builds. Deploying by hand: ' + after + '.'; },
-    shareTitle: 'Vercel build cost calculator', nothing: 'You deploy as often as you push, so there is nothing to save here. The saving comes from one deploy covering several pushes.', range: function (min, max) { return 'This takes ' + min + ' to ' + max + '.'; }, copy: 'Copy link', copied: 'Copied', failed: 'Copy failed', valuetext: function (c) { return cur + c.toFixed(2); },
+    shareTitle: 'Vercel build cost calculator', peek: ['You save ', ' a month'], nothing: 'You deploy as often as you push, so there is nothing to save here. The saving comes from one deploy covering several pushes.', range: function (min, max) { return 'This takes ' + min + ' to ' + max + '.'; }, copy: 'Copy link', copied: 'Copied', failed: 'Copy failed', valuetext: function (c) { return cur + c.toFixed(2); },
     report: 'Estimated build costs a month', note: 'An estimate, not a quote. Recalculate: ', cents: 'cents', now: 'With auto-deploy ($)', after: 'Deploying by hand ($)', save: 'Saving ($)', sep: ',', file: 'build-cost-estimate.csv', md: 'Copy report (Markdown)'
   };
   var ids = ['p', 'u', 'c', 'd', 'w'];
@@ -100,6 +100,7 @@
     $('wd').textContent = days;
     withCents = [now, after, save].some(function (v) { return v > 0 && v < 10; });
     $('now').textContent = fmt(now); $('after').textContent = fmt(after); $('save').textContent = fmt(save);
+    saved.textContent = fmt(save);
     $('tweet').href = 'https://x.com/intent/post?text=' + encodeURIComponent(T.tweet(fmt(now), fmt(after))) + '&url=' + encodeURIComponent(link());
     // the address bar carries the numbers too, so a copied URL shows the same result
     if (moved) {
@@ -111,6 +112,11 @@
     none.hidden = !(now > 0 && save === 0);
     return { now: now, after: after, save: save };
   }
+  // on a phone the result is below every input: this line stays at the foot of the screen while the inputs are on it
+  var peek = document.createElement('p'), saved = document.createElement('b');
+  peek.className = 'peek'; peek.setAttribute('aria-hidden', 'true');
+  peek.append(T.peek[0], saved, T.peek[1]);
+  $('p').closest('.card').appendChild(peek);
   var none = document.createElement('p');
   none.className = 'hint'; none.textContent = T.nothing; none.hidden = true;
   $('save').parentNode.insertBefore(none, $('save').nextSibling);

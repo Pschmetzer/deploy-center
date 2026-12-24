@@ -184,7 +184,11 @@ if [ "$(uname -s)" = Darwin ] && command -v swiftc >/dev/null; then
   echo "--- the iPhone app's rule"
   out="$(mktemp -d)"; trap 'rm -rf "$out"' EXIT
   cp tests/ios-rule-tests.swift "$out/main.swift"
-  swiftc -swift-version 5 -o "$out/rule" ios/App/Project.swift ios/App/Clients.swift ios/App/LogMask.swift ios/App/TextSafety.swift ios/App/NetGuard.swift ios/App/NetLog.swift ios/App/Diagnostics.swift shared/*.swift "$out/main.swift"
+  # Project.swift and what it uses, on top of the list of ios/Tests/team-rules.sh (above), which already holds the team rules.
+  rule_files=(Project PendingInfo SupplyChain Clients NetGuard NetLog Diagnostics KeyHealth KeyPolicy AccountIdentity DeviceFlow GitHubSSO)
+  rule_files=("${rule_files[@]/#/ios/App/}")
+  read -r -a rule_files <<< "$(printf '%s\n' "${pol_files[@]}" "${rule_files[@]/%/.swift}" shared/*.swift | sort -u | tr '\n' ' ')"
+  swiftc -swift-version 5 -o "$out/rule" "${rule_files[@]}" "$out/main.swift"
   "$out/rule" "$cases" || fails=$((fails+1))
 else
   echo "skip the iPhone app's rule (needs macOS and swiftc)"

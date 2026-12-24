@@ -207,7 +207,7 @@ struct PullListView: View {
         .contextMenu {
             if let u = pr.url, !NameMask.on {
                 Button { Clip.copy(u) } label: { Label(L("Copy link", "Link kopieren"), systemImage: "link") }
-                ShareLink(item: u) { Label(L("Share", "Teilen"), systemImage: "square.and.arrow.up") }
+                ShareLink(item: u) { Label(L("Share", "Teilen"), systemImage: "square.and.arrow.up") }.managedShare()
                 Button { safari = InAppLink(url: u) } label: { Label(L("Open in the app", "In der App öffnen"), systemImage: "safari") }
             }
             Button { Clip.copy("#\(pr.number)") } label: { Label(L("Copy number", "Nummer kopieren"), systemImage: "number") }
@@ -273,7 +273,7 @@ struct PreviewListView: View {
             // The address carries the project's name: not handed on (and not previewed) while "Hide names" is on.
             if !NameMask.on {
                 Button { Clip.copy(d.url) } label: { Label(L("Copy link", "Link kopieren"), systemImage: "link") }
-                ShareLink(item: d.url) { Label(L("Share the link", "Link teilen"), systemImage: "square.and.arrow.up") }
+                ShareLink(item: d.url) { Label(L("Share the link", "Link teilen"), systemImage: "square.and.arrow.up") }.managedShare()
                 Button { qr = d } label: { Label(L("Show QR code", "QR-Code zeigen"), systemImage: "qrcode") }
                 Button { safari = InAppLink(url: d.url) } label: { Label(L("Open in the app", "In der App öffnen"), systemImage: "safari") }
             }

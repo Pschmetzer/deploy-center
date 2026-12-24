@@ -93,7 +93,7 @@ struct NoteInboxView: View {
                 // For a review after an incident: what the list shows now, as text.
                 ShareLink(item: Self.text(days), preview: SharePreview(L("Notification history", "Mitteilungsverlauf"))) {
                     Label(L("Share as text", "Als Text teilen"), systemImage: "square.and.arrow.up")
-                }
+                }.managedShare()
                 .disabled(days.isEmpty)
                 Button(L("Clear history …", "Verlauf leeren …"), role: .destructive) { confirmClear = true }.disabled(box.entries.isEmpty)
             } label: { Image(systemName: "ellipsis.circle").frame(minWidth: 44, minHeight: 44) }

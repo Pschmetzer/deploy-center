@@ -55,9 +55,11 @@ func runHardeningTests() {
                                     osVersion: "26.1", newestMajor: 26)
     var items = SecurityCheck.run(facts)
     check(SecurityCheck.light(items) == .green && items.count == 7, "security check: all green \(items.filter { $0.light != .green }.map(\.id))")
-    facts.osVersion = "25.4"; facts.strictKeys = false
+    facts.osVersion = "18.7"
+    check(SecurityCheck.run(facts).first { $0.id == "os" }?.light == .yellow, "security check: iOS 18 is one release behind 26, not many")
+    facts.strictKeys = false
     check(SecurityCheck.light(SecurityCheck.run(facts)) == .yellow, "security check: one major behind and no strict keys are yellow")
-    facts.osVersion = "24.7"; facts.passcode = false; facts.jailbreak = .suspect; facts.keyAgeDays = ["vercel": 200]
+    facts.osVersion = "17.7"; facts.passcode = false; facts.jailbreak = .suspect; facts.keyAgeDays = ["vercel": 200]
     items = SecurityCheck.run(facts)
     check(SecurityCheck.light(items) == .red && items.filter { $0.light == .red }.map(\.id) == ["passcode", "os", "integrity"], "security check: red findings")
     check(items.first { $0.id == "keys" }?.title.contains("vercel") == true, "security check: the old key's host")
@@ -98,8 +100,9 @@ func runHardeningTests() {
 
     // E395: what a setup link sets, shown before it is used
     if case .success(let f) = SetupLink.parse("deploycenter://setup?v=1&providers=vercel,github&vercelTeam=team_abc&githubOrg=example-org&label=Example%20Co") {
-        let sum = SetupLink.summary(f)
-        check(sum.first == "Hosts: vercel, github" && sum.contains("Vercel team: team_abc") && sum.contains("GitHub organizations: example-org")
-              && sum.last == "From: Example Co", "setup link: the summary names every part (\(sum))")
+        let sum = SetupLink.summary(f, current: nil)
+        check(sum == ["Saves the Vercel team: team_abc", "From: Example Co"], "setup link: the summary names only what is saved (\(sum))")
+        check(SetupLink.summary(f, current: "team_old").first == "Replaces your Vercel team team_old with team_abc."
+              && SetupLink.summary(f, current: "team_abc").first?.hasPrefix("Nothing new") == true, "setup link: another team is replaced only when said")
     } else { check(false, "setup link: a good link parses") }
 }

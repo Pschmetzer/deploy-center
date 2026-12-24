@@ -89,6 +89,56 @@ enum RemoteWake {
         return Target(mac: parts, broadcast: b)
     }
     static func packet(_ mac: [UInt8]) -> Data { Data(Array(repeating: 0xFF, count: 6) + Array((0..<16).map { _ in mac }.joined())) }
+    /// Sends over a BSD socket with SO_BROADCAST (Network.framework has no UDP broadcast). nil: it went out to at least
+    /// one port; else what the system said.
+    static func send(_ data: Data, to host: String, ports: [UInt16] = [9, 7]) -> String? {
+        let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+        guard fd >= 0 else { return String(cString: strerror(errno)) }
+        defer { close(fd) }
+        var on: Int32 = 1
+        guard setsockopt(fd, SOL_SOCKET, SO_BROADCAST, &on, socklen_t(MemoryLayout<Int32>.size)) == 0 else { return String(cString: strerror(errno)) }
+        var address = sockaddr_in()
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        address.sin_family = sa_family_t(AF_INET)
+        guard inet_pton(AF_INET, host, &address.sin_addr) == 1 else { return L("bad address \(host)", "ungültige Adresse \(host)") }
+        var sent = false, why = ""
+        for port in ports {
+            address.sin_port = port.bigEndian
+            let n = data.withUnsafeBytes { bytes in
+                withUnsafePointer(to: &address) { p in
+                    p.withMemoryRebound(to: sockaddr.self, capacity: 1) { sendto(fd, bytes.baseAddress, bytes.count, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+                }
+            }
+            if n == data.count { sent = true } else { why = String(cString: strerror(errno)) }
+        }
+        return sent ? nil : why
+    }
+}
+
+extension Roles {
+    /// The listed projects <arg> means, as the Mac's `deploys` reads it: a name or the host's id, maybe after "vercel:".
+    static func remoteProjects(_ arg: String?, in projects: [PhoneProject]) -> [PhoneProject] {
+        let parts = arg?.split(separator: ":", maxSplits: 1).map(String.init) ?? []
+        guard let n = parts.last else { return [] }
+        return projects.filter { p in
+            (parts.count == 1 || p.provider.rawValue.lowercased() == parts[0]) && (p.id == n || p.name.caseInsensitiveCompare(n) == .orderedSame)
+        }
+    }
+
+    /// Why this iPhone may not send <v> to the Mac (the MDM, then the role), or nil. A deploy or rollback through the Mac
+    /// is held to what a direct one is; a free command can deploy as well, so it needs that right too.
+    static func remoteRefusal(_ v: RemoteVerb, project: String? = nil, _ e: Effective, managed: ManagedConfig, now: Date = Date()) -> String? {
+        if let why = managed.refusal(.macRemote) { return why }
+        switch v.cls {
+        case .shell: return refusal(.deploy, e, managed: managed)
+        case .live:
+            let back = v.name == "rollback"
+            let name = project.map { $0.split(separator: ":").last.map(String.init) ?? $0 }    // "vercel:shop" is "shop"
+            return refusal(back ? .rollback : .deploy, e, managed: managed, project: name)
+                ?? managed.refusal(back ? .rollback : .deploy, project: name, now: now)    // freezes and work hours
+        default: return nil
+        }
+    }
 }
 
 /// The rows of a JSON answer (a list of sessions, projects ...): an array, or an object holding one; each element with an id.
