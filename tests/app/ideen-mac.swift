@@ -25,6 +25,8 @@ func suite_ideen_mac() {
 
     // A refused right is not an expired login; a provider outage says so.
     expect("ideen: 403 is not a new login", ContentView.friendlyError("HTTP 403", "Vercel") == ContentView.friendlyError("HTTP 401", "Vercel"), false)
+    expect("friendlyError: node network words", ["getaddrinfo ENOTFOUND api.x", "EAI_AGAIN", "connect ECONNREFUSED", "fetch failed"].allSatisfy { ContentView.friendlyError($0, "Vercel") != nil }, true)
+    expect("friendlyError: no answer within is a timeout", ContentView.friendlyError("no answer within 60 s", "Vercel") == ContentView.friendlyError("timed out", "Vercel"), true)
     expect("ideen: 503 has words", ContentView.friendlyError("status 503", "Vercel") != nil, true)
     // The widget gets an entry at the planned deploy and just after its validity ends.
     let t = Date(timeIntervalSince1970: 1_800_000_000)
