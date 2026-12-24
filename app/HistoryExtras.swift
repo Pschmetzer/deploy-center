@@ -10,6 +10,8 @@ enum DayLine {
         let position: Double
         let failed: Bool
         let text: String
+        /// The kind's own color: a skipped, cancelled or preview entry is not a green live deploy.
+        let color: Color
     }
 
     static func marks(_ entries: [JournalEntry], calendar: Calendar = .current, mask: (String) -> String = { $0 }) -> [Mark] {
