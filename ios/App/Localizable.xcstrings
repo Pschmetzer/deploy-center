@@ -151,6 +151,16 @@
         }
       }
     },
+    "Is there a freeze?": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Ist Freeze?"}}, "en": {"stringUnit": {"state": "translated", "value": "Is there a freeze?"}}}},
+    "Whether deploys are closed right now, from what the Mac said last.": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Ob Deploys gerade gesperrt sind, nach dem letzten Stand vom Mac."}}, "en": {"stringUnit": {"state": "translated", "value": "Whether deploys are closed right now, from what the Mac said last."}}}},
+    "Who is on call?": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Wer hat Bereitschaft?"}}, "en": {"stringUnit": {"state": "translated", "value": "Who is on call?"}}}},
+    "Who is on call, from what the Mac said last.": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Wer Bereitschaft hat, nach dem letzten Stand vom Mac."}}, "en": {"stringUnit": {"state": "translated", "value": "Who is on call, from what the Mac said last."}}}},
+    "Deploys today": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Deploys heute"}}, "en": {"stringUnit": {"state": "translated", "value": "Deploys today"}}}},
+    "How many deploys ran today, from what the Mac counted.": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Wie viele Deploys heute liefen, nach der Zählung des Macs."}}, "en": {"stringUnit": {"state": "translated", "value": "How many deploys ran today, from what the Mac counted."}}}},
+    "What does it cost this month?": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Was kostet es diesen Monat?"}}, "en": {"stringUnit": {"state": "translated", "value": "What does it cost this month?"}}}},
+    "The month's build costs, from what the Mac worked out.": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Die Build-Kosten des Monats, wie der Mac sie berechnet hat."}}, "en": {"stringUnit": {"state": "translated", "value": "The month's build costs, from what the Mac worked out."}}}},
+    "Check all accounts": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Alle Konten prüfen"}}, "en": {"stringUnit": {"state": "translated", "value": "Check all accounts"}}}},
+    "Reads your projects now and says which key a host refuses. Returns the number of refused keys.": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Liest die Projekte jetzt und sagt, welchen Schlüssel ein Anbieter ablehnt. Gibt die Anzahl der abgelehnten Schlüssel zurück."}}, "en": {"stringUnit": {"state": "translated", "value": "Reads your projects now and says which key a host refuses. Returns the number of refused keys."}}}},
     "Take over on call": {
       "extractionState": "manual",
       "localizations": {
