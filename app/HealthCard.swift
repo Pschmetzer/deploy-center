@@ -1,6 +1,6 @@
 // Deploy Center — what `deploys doctor` says, per platform in one place (FEA-078), as a plain
 // checklist with what to do (FEA-107, "why do I see nothing?"). Key expiry and the platforms'
-// own rate limits are not in the doctor's answer yet; GitHub's budget is (Store.githubBudget).
+// own rate limits are not in the doctor's answer (TokenAge counts days in use); GitHub's budget is (Store.githubBudget).
 
 import SwiftUI
 
@@ -115,7 +115,8 @@ struct HealthCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: c.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                         .foregroundStyle(c.ok ? Color.good : Color.warningText)
-                        .accessibilityLabel(c.ok ? L("fine", "in Ordnung") : L("problem", "Problem"))
+                        // The group is said first, with the state; the word at the far right is for the eyes.
+                        .accessibilityLabel(c.group + ", " + (c.ok ? L("fine", "in Ordnung") : L("problem", "Problem")))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(c.text)
                         if let f = c.fix { Text(f).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled) }
@@ -137,7 +138,7 @@ struct HealthCard: View {
                         CopyButton(title: L("Copy command", "Befehl kopieren")) { f }.controlSize(.small)
                         Button(L("Run in Terminal", "Im Terminal ausführen")) { TerminalRun.open(f) }.controlSize(.small)
                     }
-                    Text(c.group).font(.caption).foregroundStyle(.secondary)
+                    Text(c.group).font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
                 }
                 // One VoiceOver element per row: the state, the text, the fix and the group together.
                 .accessibilityElement(children: .combine)
@@ -168,8 +169,8 @@ struct HealthCard: View {
                 // The keychain knows how old the Render key really is.
                 TokenAge.save(KeychainAge.seeded(seen, render: PhoneLinkModel.renderServices.compactMap(KeychainAge.saved).first))
             }
-            Text(L("Key expiry and the platforms' own request limits are not reported by the script yet.",
-                   "Ablauf der Schlüssel und die Anfragegrenzen der Plattformen meldet das Skript noch nicht."))
+            Text(L("When a key expires and the platforms' own request limits are not known here; after \(TokenAge.limitDays) days in use a login is suggested for renewal.",
+                   "Wann ein Schlüssel abläuft und die Anfragegrenzen der Plattformen sind hier nicht bekannt; nach \(TokenAge.limitDays) Tagen Gebrauch wird eine Anmeldung zum Erneuern vorgeschlagen."))
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
