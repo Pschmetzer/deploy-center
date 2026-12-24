@@ -1220,6 +1220,22 @@ printf '#!/bin/bash\n' > "$tmp/bin/lsof"; chmod +x "$tmp/bin/lsof"
 expect "repo-copies: the idle copy is listed" "$(copies)" 1
 printf '#!/bin/bash\necho p1\necho "n%s"\nseq 1 300000 | sed "s|^|n/zzzz/|"\n' "$(cd "$R/code/old/widget-live" && pwd -P)" > "$tmp/bin/lsof"
 expect "repo-copies: a process early in a long list keeps the copy" "$(copies)" 0
+# The last look right before rm -rf: a git stand-in makes the clone busy while it fetches, after the list was made.
+W="$R/code/old/widget-live"; printf '#!/bin/bash\n' > "$tmp/bin/lsof"; cp "$tmp/bin/lsof" "$tmp/lsof.calm"
+printf '#!/bin/bash\necho p1\necho "n%s"\n' "$(cd "$W" && pwd -P)" > "$tmp/lsof.busy"
+git -C "$W" -c user.email=t@t -c user.name=t commit -q --allow-empty -m "local work"
+real_git="$(command -v git)"
+during_fetch() { printf '#!/bin/bash\ncase " $* " in *"/widget-live fetch "*) %s ;; esac\nexec "%s" "$@"\n' "$1" "$real_git" > "$tmp/bin/git"; chmod +x "$tmp/bin/git"; }
+kept_again() {  # "<messages> <folder> <bundles left>" after one clear
+  find "$W" -exec touch -t 202001020304 {} +; cp "$tmp/lsof.calm" "$tmp/bin/lsof"; : > "$DEPLOYS_CONFIG/disk/free.log"
+  cli disk clear repo-copies --yes >/dev/null 2>&1
+  echo "$(grep -c '/widget-live: used again$' "$DEPLOYS_CONFIG/disk/free.log") $([ -d "$W/.git" ] && echo kept) $(find "$DEPLOYS_CONFIG/disk/backup" -name 'widget-live-*.bundle' | wc -l | tr -d ' ')"
+}
+during_fetch "touch \"$W/a.txt\""; expect "repo-copies: a change after the list keeps the clone" "$(kept_again)" "1 kept 0"
+during_fetch "cp \"$tmp/lsof.busy\" \"$tmp/bin/lsof\""; expect "repo-copies: a process after the list keeps the clone" "$(kept_again)" "1 kept 0"
+rm -f "$tmp/bin/git"
+calm_ps
+
 calm_ps
 
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
