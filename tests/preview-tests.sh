@@ -327,7 +327,7 @@ cat > "$tmp/pv/deploys" <<'EOF'
 echo "$*" >> "$PREP_LOG"
 case "$*" in
   "deploy-changed --json"*) cat "$PREP_ROWS" ;;
-  "deploy-changed --yes"*) echo "stand-in: deploy-changed --yes" ;;
+  "deploy-changed --yes"*) echo "stand-in: deploy-changed --yes"; exit "${PREP_FAIL:-0}" ;;
 esac
 EOF
 chmod +x "$tmp/pv/deploys"
@@ -370,6 +370,9 @@ expect "prepare run: a window file that cannot be read prepares nothing" "$(PREP
 jq -c '.yes = true' "$PREPARE_FILE" > "$tmp/pv/e" && mv "$tmp/pv/e" "$PREPARE_FILE"; : > "$PREP_LOG"
 out="$(po prepare_run)"
 expect "prepare run: --yes stored starts deploy-changed --yes (a stand-in here)" "$(grep -c '^deploy-changed --yes --when-green --only web --exclude api$' "$PREP_LOG"):$(grep -c 'stand-in: deploy-changed --yes' <<<"$out")" "1:1"
+expect "prepare run: prepared is notified" "$(jq -c '.yes = false' "$PREPARE_FILE" > "$tmp/pv/e" && mv "$tmp/pv/e" "$PREPARE_FILE"; DEPLOYS_NOTIFY_CMD="cat >> '$tmp/pv/told'" po prepare_run >/dev/null; grep -c '^Prepared 1 deploy(s)' "$tmp/pv/told")" 1
+expect "prepare run: a failed --yes start is notified, its status kept" "$(jq -c '.yes = true' "$PREPARE_FILE" > "$tmp/pv/e" && mv "$tmp/pv/e" "$PREPARE_FILE"; : > "$tmp/pv/told"; out="$(PREP_FAIL=3 DEPLOYS_NOTIFY_CMD="cat >> '$tmp/pv/told'" po prepare_run)"; echo "$(grep -c 'did not go through (exit 3)' "$tmp/pv/told") ${out##*$'\n'}")" "1 rc=3"
+: > "$PREP_LOG"; po prepare_run >/dev/null
 expect "prepare run: --yes stored is refused in observer mode" "$(DEPLOYS_READONLY=1 po prepare_run | grep -c 'Observer mode'):$(grep -c 'deploy-changed --yes' "$PREP_LOG")" "1:1"
 rm -f "$PREPARE_FILE" "$PREPARED_FILE"
 
