@@ -51,6 +51,8 @@ o="$(DEPLOYS="$tmp/partial/deploys" FAKE_STATUS="$live" DEPLOYS_LANG=en bash int
 has "fzf: a project left out by a failed changed is unknown" "$o" "live? (waiting not read)"
 o="$(DEPLOYS="$tmp/partial/deploys" FAKE_STATUS="$live" DEPLOYS_LANG=en bash integrations/swiftbar/deploys.5m.sh 2>&1)"
 has "swiftbar: a failed changed is no 'everything is live'" "$o" "Waiting state unknown"
+o="$(DEPLOYS="$tmp/partial/deploys" DEPLOYS_PROMPT_DIR="$tmp/prompt-partial" FAKE_STATUS="$live" bash integrations/prompt/deploys-prompt.sh --refresh --prometheus 2>&1)"
+has "prompt: a failed changed leaves the waiting count unknown" "$o" "deploycenter_prompt_waiting_known 0"
 
 # badge: a CRASHED newest build is "build failed", never a green "up to date".
 printf '%s' '[{"platform":"railway","name":"api","lastState":"CRASHED","phase":"failed","lastAt":1765700000,"liveAt":1765600000}]' > "$tmp/list.json"
