@@ -1,0 +1,1 @@
+- A forced group deploy no longer writes the lock or window that shuts one member into the history of the others.

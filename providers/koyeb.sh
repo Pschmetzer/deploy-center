@@ -183,16 +183,27 @@ koyeb_logs() {
   if [ "$d" = --runtime ]; then kind=runtime; d=""; fi
   if [ "$kind" = runtime ]; then q="service_id=$s"
   else
+    # The log query looks back 15 minutes unless told otherwise (`start`), so an older deployment's build log
+    # came back empty: it is asked from the moment the deployment was made.
+    # https://api.prod.koyeb.com/public.swagger.json, /v1/streams/logs/query
+    local since
     if [ -z "$d" ]; then
       out="$(koyeb_call GET "/deployments?service_id=$s&limit=1")" || die "Koyeb: could not read the deployments of $s"
       d="$(printf '%s' "$out" | jq -r '.deployments[0].id // empty')"
       [ -n "$d" ] || die "Koyeb: $s has no deployments yet"
+      since="$(printf '%s' "$out" | jq -r '.deployments[0].created_at // empty | @uri')"
+      koyeb_valid "$d" || die "Koyeb: \"$d\" is not a deployment id"
+    else
+      koyeb_valid "$d" || die "Koyeb: \"$d\" is not a deployment id"
+      out="$(koyeb_call GET "/deployments/$d")" || die "Koyeb: could not read deployment $d"
+      since="$(printf '%s' "$out" | jq -r '.deployment.created_at // empty | @uri')"
     fi
-    koyeb_valid "$d" || die "Koyeb: \"$d\" is not a deployment id"
-    q="deployment_id=$d"
+    q="deployment_id=$d${since:+&start=$since}"
   fi
   out="$(koyeb_call GET "/streams/logs/query?type=$kind&$q&limit=$n&order=desc")" || die "Koyeb: could not read the $kind log"
   printf '%s' "$out" | jq -e '(.data // []) | type == "array"' >/dev/null 2>&1 || die "Koyeb answered without a log"
+  [ "$(printf '%s' "$out" | jq '(.data // []) | length')" != 0 ] \
+    || echo "Koyeb returned no log lines$([ "$kind" != runtime ] || echo " (the log of the last 15 minutes is read)")" >&2
   # Newest first on the wire; shown oldest first. No control characters from the log reach the terminal.
   printf '%s' "$out" | jq -r '(.data // []) | reverse | .[] | (.msg // .result.msg // "") | gsub("[\u0000-\u0008\u000b-\u001f\u007f]"; "")'
 }
