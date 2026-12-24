@@ -867,6 +867,7 @@ final class Store: ObservableObject {
             while !Task.isCancelled {
                 // A loose timer lets macOS bundle wake-ups.
                 try? await Task.sleep(for: .seconds(60), tolerance: .seconds(15))
+                siteRoundIfDue()   // its own interval, also while the screens sleep
                 // Screens asleep: nobody looks; one round when they wake (below). Low Power Mode or a
                 // low GitHub budget: less often (effectiveRefreshMinutes).
                 // A refresh in between (the window came to the front, the Mac woke) counts as a round too.
@@ -2469,6 +2470,7 @@ final class Store: ObservableObject {
     /// Seconds the site took to answer after the last two deploys, per project (this run only).
     @Published var responseTimes: [String: [TimeInterval]] = [:]
     var watches: [String: Task<Void, Never>] = [:]
+    var siteRounds = SiteRounds()   // StoreSiteRounds.swift
 
     // MARK: Roll back by itself when the check after going live fails (opt-in per project, in the details)
 

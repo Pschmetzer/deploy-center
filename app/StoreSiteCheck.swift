@@ -56,7 +56,7 @@ extension Store {
         return t.isEmpty || fold(body).contains(t)
     }
     /// The page's first 512 KB as text, nil when nothing answered.
-    nonisolated private static func pageText(_ url: URL) async -> String? {
+    nonisolated static func pageText(_ url: URL) async -> String? {
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         req.setValue("DeployCenter (post-deploy check)", forHTTPHeaderField: "User-Agent")
         guard let (bytes, _) = try? await probeSession.bytes(for: req, delegate: PublicRedirectDelegate()) else { return nil }
@@ -137,7 +137,7 @@ extension Store {
 
     /// The HTTP status of an address (nil when nothing answered) and where the redirects ended. `light` asks with HEAD
     /// first: page view counters do not count it (the watch asks every minute).
-    nonisolated private static func probe(_ url: URL, timeout: TimeInterval, light: Bool = false) async -> (code: Int?, final: URL?) {
+    nonisolated static func probe(_ url: URL, timeout: TimeInterval, light: Bool = false) async -> (code: Int?, final: URL?) {
         if let fake = probeFake { return (fake(url), url) }
         if light {
             let head = await probe(url, timeout: timeout, method: "HEAD")
@@ -404,7 +404,7 @@ extension Store {
     /// Is this Mac online? First the system's own path monitor, then, behind a path that looks fine,
     /// Apple's captive portal page (the one macOS itself asks; the site's address is not sent): a hotel
     /// Wi-Fi before its login has a "satisfied" path and still reaches nothing.
-    nonisolated private static func networkUp() async -> Bool {
+    nonisolated static func networkUp() async -> Bool {
         guard await pathSatisfied() else { return false }
         guard let url = URL(string: "https://captive.apple.com/hotspot-detect.html") else { return true }
         let req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
