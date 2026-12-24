@@ -29,13 +29,14 @@ extension PhoneStore {
             guard !demo, !ignoreLink, let m = linked?.savingPerMonth, m > 0 else { return nil }
             return .init(before: m / 30, after: 0)
         }()
+        let byPlatform = DeploySnapshot.platformCounts(rows) { name in
+            let mine = projects.filter { $0.provider.rawValue == name }
+            return (mine.waitingOnly.count, mine.waitingCommitCount, mine.waitingPRCount)
+        }
         var snap = DeploySnapshot(at: loadedAt ?? Date(), demo: demo, waitingProjects: waiting.count,
                               waitingCommits: projects.waitingCommitCount, waitingPRs: waitingPRs,
                               building: rows.filter { $0.status == .building }.count,
-                              failed: rows.filter { $0.status == .failed }.count, byPlatform: DeploySnapshot.platformCounts(rows) { name in
-                                  let mine = projects.filter { $0.provider.rawValue == name }
-                                  return (mine.waitingOnly.count, mine.waitingCommitCount, mine.waitingPRCount)
-                              }, saving: saving, projects: sorted,
+                              failed: rows.filter { $0.status == .failed }.count, byPlatform: byPlatform, saving: saving, projects: sorted,
                               language: appLanguage, connected: demo || hasAccount,
                               catalog: Self.hideNames || !details ? nil : projects.map { .init(key: $0.key, name: $0.name, platform: $0.provider.rawValue) },
                               upToDate: projects.filter(\.upToDate).count, liveAt: projects.compactMap(\.liveAt).max(), macState: macState, total: rows.count)

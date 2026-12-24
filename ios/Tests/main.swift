@@ -1540,6 +1540,7 @@ do {
     check(st.text(year: 2026, recovery: 3600).contains("2026") && st.text(year: 2026, recovery: nil).contains("3") && !st.text(year: 2026, recovery: nil).contains("usually"), "review text for sharing")
     let ow = fWithSplit.onlyWaiting()
     check(ow.projects.map(\.name) == ["b", "d"] && ow.waitingProjects == 2 && ow.building == 0 && ow.failed == 0, "widget: only waiting rows, nothing else counted")
+    check(fBoth.onlyWaiting().rowTotal == 2 && fBoth.onlyWaiting().listsAll, "widget: only waiting, a broken row with commits is not one more")
 }
 
 runDetailChecks()

@@ -8,7 +8,8 @@ extension DeploySnapshot {
     func onlyWaiting() -> DeploySnapshot {
         var s = self
         s.projects = projects.filter { $0.status == .waiting }
-        s.building = 0; s.failed = 0; s.total = nil
+        s.total = total.map { $0 - building - failed }   // the waiting rows: a broken one with commits is not listed
+        s.building = 0; s.failed = 0
         return s
     }
 
