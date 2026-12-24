@@ -42,6 +42,8 @@ final class ReliefCenter: ObservableObject {
     @Published private(set) var paused: [PausedEntry] = []
     @Published private(set) var records: [ReliefRecord] = []
     @Published private(set) var message: String?
+    /// What a run of clicks could not do (collected by `perform`, said behind the RAM line by `measured`).
+    private var failures: [String] = []
     @Published private(set) var busy = false
 
     private var ledger: PauseLedger
@@ -122,6 +124,11 @@ final class ReliefCenter: ObservableObject {
     func perform(_ s: ReliefSuggestion, _ action: ReliefAction) async -> Bool {
         let before = load
         var ok = false
+        message = nil   // what is said below is about this click only
+        defer {
+            // Not done: say why (or that the target is gone), so a click never does nothing silently; `measured` puts it behind the RAM line.
+            if !ok && action != .hint { failures.append(message ?? L("\(Demo.mask(s.name)) is already gone; nothing done", "\(Demo.mask(s.name)) ist schon weg; nichts getan")) }
+        }
         switch action {
         case .quitApp:
             if let a = AppQuitter.shared.apps.first(where: { $0.id == s.target }), !a.front {
@@ -191,10 +198,13 @@ final class ReliefCenter: ObservableObject {
         busy = true
         defer { busy = false }
         let before = MemoryNow.availableMB()
+        failures = []
         await work()
         // Quitting apps and containers take a few seconds to give their memory back.
         try? await Task.sleep(nanoseconds: 5_000_000_000)
-        if let t = MemoryNow.freedText(before: before, after: MemoryNow.availableMB()) { message = t }
+        let parts = ([MemoryNow.freedText(before: before, after: MemoryNow.availableMB())] + failures).compactMap { $0 }
+        if !parts.isEmpty { message = parts.joined(separator: " · ") }
+        failures = []
     }
 
     func resume(_ e: PausedEntry) {
@@ -296,12 +306,14 @@ struct ReliefSection: View {
 
     var body: some View {
         let high = r.load?.high ?? false
+        let recent = r.records.last.map { Date().timeIntervalSince1970 - $0.at < 86400 } ?? false
+        let showSection = high || !r.paused.isEmpty || recent
         Button(L("End of day …", "Feierabend …")) { Task { await r.endOfDay() } }
             .buttonStyle(.link).font(.caption).disabled(r.busy)
             .help(L("Idle Docker stacks, dev servers and idle Claude sessions, after a preview.",
                     "Ungenutzte Docker-Stacks, Dev-Server und ruhende Claude-Sitzungen, nach einer Vorschau."))
-        if let m = r.message, !(high || !r.paused.isEmpty) { Text(m).font(.caption).foregroundStyle(.secondary) }
-        if high || !r.paused.isEmpty || (r.records.last.map { Date().timeIntervalSince1970 - $0.at < 86400 } ?? false) {
+        if let m = r.message, !showSection { Text(m).font(.caption).foregroundStyle(.secondary) }
+        if showSection {
             Divider()
             VStack(alignment: .leading, spacing: 6) {
                 Text(L("Relieve the Mac", "Mac entlasten")).font(.subheadline.weight(.semibold))

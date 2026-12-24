@@ -1,0 +1,1 @@
+- Fixed: Relieve the Mac shows its message once, keeps "could not pause" notes behind the RAM line and says so when a target is already gone. Ending the iPhone screen share while it starts no longer leaves the Mac recording. Repo upkeep now says it also removes finished worktrees and their merged branches.

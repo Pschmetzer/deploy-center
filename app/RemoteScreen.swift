@@ -199,8 +199,11 @@ final class RemoteScreen: NSObject, ObservableObject {
     // MARK: capture
 
     private func startCapture() async {
+        // Remembered before the awaits: stop() (revoke, the phone leaving) gives the session a new id, and then nothing below may be set.
+        let sid = session
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+            guard session == sid else { return }
             guard let display = content.displays.first else { await stop("no display"); return }
             let scale = min(1.0, 1280.0 / Double(display.width))
             let cfg = SCStreamConfiguration()
@@ -211,10 +214,12 @@ final class RemoteScreen: NSObject, ObservableObject {
             let s = SCStream(filter: SCContentFilter(display: display, excludingWindows: []), configuration: cfg, delegate: nil)
             try s.addStreamOutput(out, type: .screen, sampleHandlerQueue: DispatchQueue(label: "screen.frames"))
             try await s.startCapture()
+            // Ended while the capture was starting: the new stream is stopped at once and nothing is set (else the Mac records on with nobody watching).
+            guard session == sid else { try? await s.stopCapture(); return }
             stream = s; output = out
             send(.ready, (try? JSONSerialization.data(withJSONObject: ["w": cfg.width, "h": cfg.height, "control": control])) ?? Data())
             watching = dev; showItem(); await note("the phone watches")
-        } catch { await stop("capture failed: \(error.localizedDescription)") }
+        } catch { if session == sid { await stop("capture failed: \(error.localizedDescription)") } }
     }
 
     private final class FrameOut: NSObject, SCStreamOutput {
