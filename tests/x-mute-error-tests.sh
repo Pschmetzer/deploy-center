@@ -20,6 +20,13 @@ expect "another project is not muted" "$(rc lib x_mute_error_main check demo-api
 expect "list json" "$(lib x_mute_error_main list --json | jq -c '[.muted[] | [.project, .sha]]')" '[["demo-shop","abc1234"]]'
 lib x_mute_error_main clear demo-shop >/dev/null
 expect "cleared" "$(lib x_mute_error_main list)" "Nothing muted."
+# The reporting side: a muted text is dropped from lines that carry a timestamp; another commit or an unknown one hides nothing.
+lib x_mute_error_main add demo-shop "TypeError: x is undefined" --sha abc1234 >/dev/null
+sentry_live_sha() { echo "abc1234def5678"; }
+lines=$'2027-01-15 10:00:01 TypeError: x is undefined at a.js\n2027-01-15 10:00:02 other failure'
+expect "muted text is dropped from a timestamped line" "$( ( DEPLOYS_LIB=1 . ./deploys; sentry_live_sha() { echo abc1234def5678; }; s="$(mute_error_sigs demo-shop vercel demo-shop)"; printf '%s\n' "$lines" | mute_error_drop "$s" ) )" "2027-01-15 10:00:02 other failure"
+expect "another commit hides nothing" "$( ( DEPLOYS_LIB=1 . ./deploys; sentry_live_sha() { echo def5678aaaa; }; mute_error_sigs demo-shop vercel demo-shop ) )" "[]"
+expect "an unknown commit hides nothing" "$( ( DEPLOYS_LIB=1 . ./deploys; sentry_live_sha() { return 1; }; mute_error_sigs demo-shop vercel demo-shop ) )" "[]"
 echo broken > "$DEPLOYS_CONFIG/muted-errors.json"
 expect "a damaged file is never overwritten" "$(rc lib x_mute_error_main add demo-shop x --sha abc1234) $(cat "$DEPLOYS_CONFIG/muted-errors.json")" "1 broken"
 expect "needs a commit" "$(rc lib x_mute_error_main add demo-shop x)" "2"

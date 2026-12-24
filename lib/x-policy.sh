@@ -193,6 +193,12 @@ policy_explain() {
     facts="$(jq -c --arg p "$p" --arg o "$o" --argjson eff "$eff" '.phoneOff = ($eff.projects[$p].iphone.value.allowDeploy == false)
       | if $o == "" then .failed += ["window"] else .hoursOpen = ($o == "true") end' <<< "$facts")"
   fi
+  # This Mac's own observer mode (deploys readonly on, DEPLOYS_READONLY) refuses a real deploy, whoever the team says you are. Not for --phone: the iPhone has its own rules.
+  local ro=""
+  if [ -z "$phone" ]; then
+    ro="$(readonly_from 2>/dev/null || true)"
+    [ -z "$ro" ] || facts="$(jq -c '.observer = true' <<< "$facts")"
+  fi
   ticket="${ticket:-${DEPLOYS_TICKET:-}}"   # deploys reads --ticket itself (lib/x-change.sh) and hands it over
   [ -z "$ticket" ] || facts="$(jq -c --argjson t "$(policy_has_ticket "$ticket")" '.ticketPresent = $t' <<< "$facts")"
   # Approvals: asked of GitHub as `deploys team ask` does, unless --offline (then they count as not checked).
@@ -204,8 +210,9 @@ policy_explain() {
   fi
   local d; d="$(policy_decide_facts <<< "$facts")" || die "The decision could not be made for $p"
   # previewPolicy, rollbackPolicy and bulkPolicy are the iPhone app's rules so far: said when the answer here leans on one.
-  local out; out="$(jq -c --arg p "$p" --argjson f "$facts" --argjson codes "$(policy_codes_json)" --arg phone "$phone" \
-    '{project:$p, action:$f.kind, allowed, reasons:[.codes[] as $c | $codes[] | select(.code == $c)], facts:$f}
+  local out; out="$(jq -c --arg p "$p" --argjson f "$facts" --argjson codes "$(policy_codes_json)" --arg phone "$phone" --arg ro "$ro" \
+    '{project:$p, action:$f.kind, allowed, reasons:[.codes[] as $c | $codes[] | select(.code == $c)
+        | if $c == "role.observer" and $ro != "" then .text = "This Mac is in observer mode (\($ro))." | .todo = "Turn it off: deploys readonly off." else . end], facts:$f}
      + (if $phone == "" and ({preview:($f.previewNeed > 0 or $f.previewWindow), rollback:($f.rollbackNeed > 0 or ($f.rollbackAllowed | not)),
           bulk:($f.bulkNeed > 0 or $f.bulkMax != null)}[$f.kind] == true) then {macSkips:"\($f.kind)Policy"} else {} end)' <<< "$d")"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"; return 0; fi
