@@ -20,6 +20,9 @@ struct DeployHistoryView: View {
     @State private var query = ""
     /// The list could not be read: that is not "no deploys yet".
     @State private var loadFailed = false
+    /// Why it failed, in the app's words (offline, 401, 429).
+    @State private var why: String?
+    @State private var loading = false
     /// The newest read: a pull to refresh during the first load must not be overwritten by the slower answer.
     @State private var generation = 0
     /// How many deploys are asked for; "Load more" adds 15 up to 60.
@@ -57,9 +60,15 @@ struct DeployHistoryView: View {
         return List {
             if let records {
                 if records.isEmpty && loadFailed {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(L("The history could not be loaded.", "Der Verlauf konnte nicht geladen werden.")).foregroundStyle(.secondary)
-                        Button(L("Try again", "Erneut versuchen")) { Task { await load() } }
+                    ContentUnavailableView {
+                        Label(L("The history could not be loaded.", "Der Verlauf konnte nicht geladen werden."), systemImage: "exclamationmark.icloud")
+                    } description: {
+                        if let why { Text(why) }
+                    } actions: {
+                        Button { Task { await load() } } label: {
+                            if loading { ProgressView() } else { Text(L("Try again", "Erneut versuchen")) }
+                        }
+                        .disabled(loading)
                     }
                 } else if records.isEmpty { Text(L("No deploys yet.", "Noch keine Deploys.")).foregroundStyle(.secondary) }
                 else if loadFailed {
@@ -205,11 +214,14 @@ struct DeployHistoryView: View {
         generation += 1
         let g = generation
         // A failed read can still answer with the saved list: that one is shown, and said to be old.
-        var failed = false
-        let answer = await store.history(project, limit: limit, failed: { failed = true })
+        var failure: Error?
+        loading = true
+        let answer = await store.history(project, limit: limit, failed: { failure = $0 })
         guard g == generation else { return }
+        loading = false
+        why = failure.map { store.describe($0, project.provider) }
         withAnimation(reduceMotion ? nil : .default) {
-            if let r = answer { records = r; loadFailed = failed }
+            if let r = answer { records = r; loadFailed = failure != nil }
             else { loadFailed = true; if records == nil { records = [] } }
         }
         loadedAt = Date()

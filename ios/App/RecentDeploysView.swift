@@ -306,7 +306,7 @@ struct RecentDeploysView: View {
                 if running >= RecentDeploys.parallel, let answer = await group.next() { take(answer); running -= 1 }
                 group.addTask { @MainActor in
                     var bad = false
-                    let r = await phone.history(p, quiet: true, failed: { bad = true })
+                    let r = await phone.history(p, quiet: true, failed: { _ in bad = true })
                     return (p, r, bad)
                 }
                 running += 1
