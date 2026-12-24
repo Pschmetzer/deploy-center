@@ -63,6 +63,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         // "Cancel" on the Live Activity: the same path as the app's button, with its Face ID question.
         CancelBuildIntent.handler = { key in await PhoneStore.shared.cancelFromActivity(key) }
         DismissActivityIntent.handler = { LiveDeploy.end(activityID: $0) }
+        ReloadListIntent.handler = { await Background.run() }
         return true
     }
 

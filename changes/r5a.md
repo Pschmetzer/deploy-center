@@ -6,3 +6,4 @@
 - Small badges, counted on this Mac: first dollar saved, 100 builds saved, a month without a failed deploy. Settings turns them off.
 - `deploys where` says when Vercel cannot be reached instead of "not logged in".
 - Under the log of a failed build: when this error came before and what helped then.
+- iPhone: "Check now" on the widget and in Control Center reads your projects without opening the app.

@@ -5,17 +5,17 @@ import SwiftUI
 import WidgetKit
 import AppIntents
 
-/// Control Center and the Action button: reads the list again. A tap opens the app, which reads it (the extension holds no keys).
+/// Control Center and the Action button: the app reads the list again in the background (the extension holds no keys).
 struct RefreshControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         let w = Words(DeploySnapshot.read())
         return StaticControlConfiguration(kind: "app.deploycenter.ios.control.refresh") {
-            ControlWidgetButton(action: OpenURLIntent(URL(string: "deploycenter://reload")!)) {
+            ControlWidgetButton(action: ReloadListIntent()) {
                 Label(w("Refresh now", "Jetzt aktualisieren"), systemImage: "arrow.clockwise")
             }
         }
         .displayName(LocalizedStringResource(String.LocalizationValue(w("Refresh now", "Jetzt aktualisieren"))))
-        .description(LocalizedStringResource(String.LocalizationValue(w("Opens Deploy Center and reads your projects again.", "Öffnet Deploy Center und liest deine Projekte neu."))))
+        .description(LocalizedStringResource(String.LocalizationValue(w("Reads your projects again without opening Deploy Center.", "Liest deine Projekte neu, ohne Deploy Center zu öffnen."))))
     }
 }
 
