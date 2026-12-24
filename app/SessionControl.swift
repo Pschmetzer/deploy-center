@@ -1273,6 +1273,8 @@ final class SessionControlStore: ObservableObject {
     }
     private var messageTimer: Task<Void, Never>?
     func clearMessage() { message = nil }
+    /// The session a notification click asked for (SessionMark.swift).
+    @Published var marked: String?
     /// The last message sent to each session in this run of the app (IDEEN-19 6); only in memory.
     /// The step count of a session when the last message went to it (IDEEN-28 1).
     @Published private(set) var sentTools: [String: Double] = [:]
@@ -1957,7 +1959,7 @@ struct SessionControlView: View {
                        "Keine Sitzung meldet sich. Schalte im Claude-Code-Plugin deploy-center die Option session_control ein; dann erscheint hier jede Sitzung."))
                     .foregroundStyle(.secondary)
             } else {
-                ScrollView {
+                MarkedScroll(marked: store.marked, loaded: store.loaded) {
                     VStack(spacing: 8) {
                         let ordered = SessionControlText.waitingFirst(SessionControlText.pinnedFirst(SessionControlText.ordered(store.live, by: sortOrder, labels: store.labels, demo: Demo.on), pinned: store.pinned), waitingFirstOn)
                         let found = SessionControlText.onlyPinned(SessionControlText.byOrigin(SessionControlText.onlyWaiting(SessionControlText.shown(ordered, onlyStuck: onlyStuck), onlyWaitingOn), originFilter), onlyPinnedOn, pinned: store.pinned)
@@ -1965,9 +1967,9 @@ struct SessionControlView: View {
                                 SessionControlText.matches($0, search, label: SessionControlText.label($0, labels: store.labels, demo: Demo.on),
                                                            pinned: store.pinned.contains($0.session), muted: store.muted.contains($0.session))
                             }
-                        let quiet = SessionControlText.hidingQuiet(found, hideQuiet, pinned: store.pinned)
-                        let shown = quiet.shown
-                        ForEach(shown) { row($0) }
+                        let quiet = SessionControlText.hidingQuiet(found, hideQuiet, pinned: store.pinned.union([store.marked ?? ""]))
+                        let shown = SessionControlText.withMarked(store.marked, quiet.shown, of: ordered)
+                        ForEach(shown) { row($0).background(store.marked == $0.session ? Color.accentColor.opacity(0.15) : .clear) }
                         if quiet.hidden > 0 {
                             HStack {
                                 Text(SessionControlText.quietHidden(quiet.hidden)).font(.caption).foregroundStyle(.secondary)
