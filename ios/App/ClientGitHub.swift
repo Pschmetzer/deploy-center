@@ -146,10 +146,13 @@ struct GitHub {
 
     /// deploy-center.json (or .deploy-center.json) of a repo's default branch: its bytes, or nil when there is none.
     /// Only read: links and words for SEV1–4 (TeamLinks.swift); the file is never written from here.
-    func teamFile(repo: String, rootDirectory: String? = nil) async -> Data? {
+    /// A failed read (offline, a limit, a refused token) throws: it is not "there is no file".
+    func teamFile(repo: String, rootDirectory: String? = nil) async throws -> Data? {
         for name in TeamFileText.searchPaths(rootDirectory: rootDirectory) {
-            guard let d = try? await http.get("/repos/\(repo)/contents/\(Self.pathValue(name))") as? JSON, d.str("encoding") == "base64",
-                  let b64 = d.str("content") else { continue }
+            let answer: Any?
+            do { answer = try await http.get("/repos/\(repo)/contents/\(Self.pathValue(name))") }
+            catch let e as APIError where e.status == 404 && !e.rateLimited { continue }
+            guard let d = answer as? JSON, d.str("encoding") == "base64", let b64 = d.str("content") else { continue }
             if let data = Data(base64Encoded: b64.replacingOccurrences(of: "\n", with: ""), options: .ignoreUnknownCharacters) { return data }
         }
         return nil

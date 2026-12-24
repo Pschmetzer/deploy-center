@@ -57,7 +57,9 @@ extension PhoneStore {
         guard !demo, let repo = p.repo, ManagedConfig.current.repoAllowed(repo) else { return nil }
         let key = repo + "\n" + (p.rootDir ?? "")
         if let f = TeamLinkCache.files[key] { return f.map { ($0.links(for: p.name), $0) } }
-        let data = await GitHub(token: token(.github)).teamFile(repo: repo, rootDirectory: p.rootDir)
+        // Nothing is remembered after a failed read, so the next visit tries again.
+        let data: Data?
+        do { data = try await GitHub(token: token(.github)).teamFile(repo: repo, rootDirectory: p.rootDir) } catch { return nil }
         let f = data.map { TeamLinks.parse($0, allowedHosts: ManagedConfig.current.allowedLinkHosts) }
         TeamLinkCache.files[key] = .some(f)
         return f.map { ($0.links(for: p.name), $0) }

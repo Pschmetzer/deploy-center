@@ -1891,7 +1891,7 @@ do {
     check(l.map(\.rootDir) == ["services/api", nil], "render: the service's folder is its rootDir")
 } catch { check(false, "render services with a folder: \(error)") }
 Stub.routes["/repos/acme/shop/contents/apps/my web/deploy-center.json"] = (200, [:], #"{"encoding":"base64","content":"e30="}"#)
-let folderFile = await GitHub(token: "t", session: Stub.session).teamFile(repo: "acme/shop", rootDirectory: "apps/my web")
+let folderFile = try? await GitHub(token: "t", session: Stub.session).teamFile(repo: "acme/shop", rootDirectory: "apps/my web")
 check(folderFile == Data("{}".utf8), "github: the team file in a folder with a space")
 func rolls(_ json: String) -> String? { Vercel.rollingText(try? JSONSerialization.jsonObject(with: Data(json.utf8))) }
 let stage = rolls(#"{"rollingRelease":{"state":"ACTIVE","activeStage":{"index":1,"targetPercentage":25},"stages":[{},{},{},{}]}}"#)

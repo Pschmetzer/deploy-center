@@ -444,7 +444,8 @@ final class PhoneStore: ObservableObject, DeployStage {
         // run started the load; a background run that joins a foreground load gets its own, shorter pass afterwards.
         // "Strict protection": the keys are for the unlocked, open app only, so nothing is read in the background.
         if inBackground && Keychain.strict { return false }
-        if !inBackground { wantsForeground = true }
+        // A list loaded again reads the team files again too: a changed one is seen without a restart.
+        if !inBackground { wantsForeground = true; TeamLinkCache.files = [:] }
         if loading {
             reloadAgain = true
             while loading && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(200)) }
