@@ -21,6 +21,8 @@ extension PhoneStore {
         i.message = message ?? p.headMsg ?? ""
         i.count = count
         i.passcode = LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)
+        // A cancel only stops something and needs no record first.
+        if kind != .cancel { i.auditUnwritable = !AuditTrail.writable() }
         i.macKey = p.key
         let token = token(.github) ?? ""
         if let l = GateCache.login, l.token == token, !token.isEmpty { i.login = l.login }
