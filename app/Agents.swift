@@ -4,7 +4,7 @@
 // `claude` CLI knows. A task is a thread: agent + folder + messages; each message is one `claude -p --resume` in that
 // folder, so the agent keeps its context. Threads are kept in ~/.config/deploys/agent-chats.json.
 // Running sessions: the transcript (~/.claude/projects/…/<session>.jsonl) as a chat; a message goes out with
-// `deploys control send` and arrives at the session's next step. The label is the assignment (same as in the
+// `deploys control send` and arrives at the session's next step (shown in the chat by ChatMail.swift). The label is the assignment (same as in the
 // sessions window).
 
 import AppKit
@@ -23,6 +23,8 @@ struct AgentMessage: Codable, Hashable {
     let role: String  // "user" or "agent"
     let text: String
     let at: Date
+    /// Sent with `control send` (ChatMail): whether it still waits; nil for what the thread or transcript holds.
+    var mail: ChatMail.State? = nil
 }
 
 struct AgentThread: Codable, Identifiable, Hashable {
@@ -363,7 +365,7 @@ struct NewAgentTaskView: View {
     @ObservedObject private var store = AgentsStore.shared
     @AppStorage("agentsLastAgent") private var agent = ""
     @AppStorage("agentsLastFolder") private var folder = ""
-    @State private var task = ""
+    @ObservedObject private var drafts = HubDrafts.shared
     @State private var allowEdits = false
 
     var body: some View {
@@ -383,10 +385,13 @@ struct NewAgentTaskView: View {
                 }
             }
             Toggle(L("May change files", "Darf Dateien ändern"), isOn: $allowEdits)
-            TextField(L("Task", "Aufgabe"), text: $task, axis: .vertical).lineLimit(4...12)
-            Button(L("Assign", "Zuteilen")) { onCreate(store.create(agent: agent, folder: folder, task: task, allowEdits: allowEdits)); task = "" }
+            TextField(L("Task", "Aufgabe"), text: drafts.text("agent-new"), axis: .vertical).lineLimit(4...12)
+            Button(L("Assign", "Zuteilen")) {
+                let task = drafts.texts["agent-new"] ?? ""
+                onCreate(store.create(agent: agent, folder: folder, task: task, allowEdits: allowEdits)); drafts.sent(task, from: "agent-new")
+            }
                 .keyboardShortcut(.return, modifiers: .command)
-                .disabled(agent.isEmpty || task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                .disabled(agent.isEmpty || (drafts.texts["agent-new"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                           || !FileManager.default.fileExists(atPath: folder))
         }
         .formStyle(.grouped)
@@ -398,6 +403,8 @@ struct NewAgentTaskView: View {
 struct ChatList: View {
     let messages: [AgentMessage]
     let waiting: Bool
+    /// The button under a sent message that still waits.
+    var withdraw: (() -> Void)? = nil
     /// An answer may quote a log or a web page (prompt injection): only web links stay clickable, each with its domain.
     /// Chat texts quote files, paths and names, too many to replace one by one: demo mode hides them.
     static func shown(_ text: String, demo: Bool = Demo.on) -> AttributedString {
@@ -411,8 +418,16 @@ struct ChatList: View {
                     ForEach(Array(messages.enumerated()), id: \.offset) { i, m in
                         HStack {
                             if m.role == "user" { Spacer(minLength: 60) }
-                            Text(Self.shown(m.text)).textSelection(.enabled).padding(8)
-                                .background(RoundedRectangle(cornerRadius: 8).fill(m.role == "user" ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.1)))
+                            VStack(alignment: .trailing, spacing: 2) {
+                                Text(Self.shown(m.text)).textSelection(.enabled).padding(8)
+                                    .background(RoundedRectangle(cornerRadius: 8).fill(m.role == "user" ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.1)))
+                                if let state = m.mail {
+                                    HStack(spacing: 6) {
+                                        Text(ChatMail.line(state, at: m.at)).font(.caption2).foregroundStyle(.secondary)
+                                        if state == .waiting, let withdraw { Button(L("Withdraw …", "Zurückziehen …"), action: withdraw).buttonStyle(.link).font(.caption2) }
+                                    }
+                                }
+                            }
                             if m.role != "user" { Spacer(minLength: 60) }
                         }.id(i)
                     }
@@ -428,24 +443,26 @@ struct ChatList: View {
 }
 
 struct ChatInput: View {
+    /// Whose draft this is: it stays with that chat and comes back with it.
+    let key: String
     let disabled: Bool
     /// True when the message was taken; the text stays in the field otherwise.
     let send: @MainActor (String) async -> Bool
-    @State private var text = ""
+    @ObservedObject private var drafts = HubDrafts.shared
     @State private var sending = false
     var body: some View {
         HStack(alignment: .bottom) {
-            TextField(L("Message", "Nachricht"), text: $text, axis: .vertical).lineLimit(1...6).textFieldStyle(.roundedBorder)
+            TextField(L("Message", "Nachricht"), text: drafts.text(key), axis: .vertical).lineLimit(1...6).textFieldStyle(.roundedBorder)
             Button(L("Send", "Senden")) {
-                let sent = text
+                let sent = drafts.texts[key] ?? ""
                 sending = true
                 Task {
-                    if await send(sent), text == sent { text = "" }
+                    if await send(sent) { drafts.sent(sent, from: key) }
                     sending = false
                 }
             }
             .keyboardShortcut(.return, modifiers: .command)
-            .disabled(disabled || sending || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(disabled || sending || (drafts.texts[key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }.padding(10)
     }
 }
@@ -474,7 +491,7 @@ struct AgentThreadView: View {
                         Spacer()
                     }.padding(.horizontal, 10).padding(.top, 6)
                 }
-                ChatInput(disabled: store.busy.contains(id)) { store.send(id, $0) }
+                ChatInput(key: "agent-\(id.uuidString)", disabled: store.busy.contains(id)) { store.send(id, $0) }
             }
             .onAppear { store.viewing = id; store.unread.remove(id) }
             .onDisappear { if store.viewing == id { store.viewing = nil } }
@@ -503,10 +520,10 @@ struct SessionChatView: View {
                 Button(L("Reload", "Neu laden")) { reload(force: true) }
             }.padding(10)
             Divider()
-            ChatList(messages: messages, waiting: false)
+            ChatList(messages: messages, waiting: false, withdraw: { Task { await control.unsend(s.session, folder: s.folder); reload(force: true) } })
             if let m = control.message { Text(Demo.text(m, words: [s.folder, label])).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 10) }
             Divider()
-            ChatInput(disabled: false) { text in
+            ChatInput(key: "chat-\(s.session)", disabled: false) { text in
                 let ok = await control.send(s, text: text)
                 reload(force: true)
                 return ok
@@ -523,20 +540,21 @@ struct SessionChatView: View {
         }
     }
 
-    /// Reads off the main thread, and only when the file's size or change time moved.
+    /// Reads off the main thread, and only when a file's size or change time moved.
     private func reload(force: Bool = false) {
         let session = s.session, cwd = s.cwd
         let before = seen
         Task {
-            let result: (sig: String?, rows: [AgentMessage])? = await Task.detached(priority: .utility) { () -> (sig: String?, rows: [AgentMessage])? in
-                guard let f = Transcript.file(session: session, cwd: cwd) else { return (nil, []) }
-                let sig = Transcript.signature(f)
-                if !force, sig != nil, sig == before { return nil }
-                return (sig, Transcript.messages(f))
+            let result: (sig: String, rows: [AgentMessage], box: ChatMail.Box)? = await Task.detached(priority: .utility) { () -> (sig: String, rows: [AgentMessage], box: ChatMail.Box)? in
+                let f = Transcript.file(session: session, cwd: cwd)
+                let sig = (f.flatMap { Transcript.signature($0) } ?? "-") + " " + ChatMail.signature(session)
+                if !force, sig == before { return nil }
+                return (sig, f.map { Transcript.messages($0) } ?? [], ChatMail.read(session))
             }.value
             guard let r = result, session == s.session else { return }
             seen = r.sig
-            if r.rows != messages { messages = r.rows }
+            let rows = ChatMail.add(r.box, to: r.rows, session: session)
+            if rows != messages { messages = rows }
         }
     }
 }

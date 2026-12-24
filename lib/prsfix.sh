@@ -21,6 +21,7 @@ declare -F job_lock >/dev/null || . "${BASH_SOURCE[0]%/*}/x-joblock.sh"
 PRS_CACHE="${CONFIG_DIR:-$HOME/.config/deploys}/prs-cache"
 # Without lib/prscloud.sh (sourced after this file) nothing goes to the cloud.
 declare -F prs_cloud_handover >/dev/null || prs_cloud_handover() { return 1; }
+declare -F prs_cloud_where >/dev/null || prs_cloud_where() { echo "with the Claude routine"; }
 # Without lib/prstypecheck.sh nothing is held for a preview build.
 declare -F prs_tc_gate >/dev/null || { prs_tc_gate() { return 0; }; prs_tc_mark() { :; }; prs_tc_await() { :; }; }
 PRS_TIMEOUT="${DEPLOYS_PRS_TIMEOUT:-1800}"
@@ -197,10 +198,10 @@ prs_claude_probe() {
   if [ -n "${PRS_CLAUDE_PROBE:-}" ]; then out="$($PRS_CLAUDE_PROBE 2>&1)" || true
   else
     # A fresh folder of our own, never /tmp: `-p` asks no trust question, and anyone may put hooks into /tmp/.claude.
-    local d; d="$(mktemp -d)" || d=""
-    out="$([ -n "$d" ] && cd "$d" && perl -e 'alarm shift; exec @ARGV or die' 90 "$(sc_claude_bin)" -p "Reply with OK" --model haiku \
+    local pd; pd="$(mktemp -d)" || pd=""
+    out="$([ -n "$pd" ] && cd "$pd" && perl -e 'alarm shift; exec @ARGV or die' 90 "$(sc_claude_bin)" -p "Reply with OK" --model haiku \
       --strict-mcp-config --tools "" --no-session-persistence --output-format stream-json --verbose </dev/null 2>/dev/null)" || true
-    [ -z "$d" ] || rm -rf "$d"
+    [ -z "$pd" ] || rm -rf "$pd"
   fi
   auth="$(prs_claude_auth)"; f="$(prs_claude_file)"
   rec="$(printf '%s\n' "$out" | jq -sc --argjson a "$auth" --argjson now "$(prs_now)" --slurpfile old <(cat "$f" 2>/dev/null || echo '{}') '
@@ -224,6 +225,25 @@ prs_claude_probe() {
   if [ "$(jq -r .ok <<<"$rec")" = true ]; then PRS_CLAUDE=ok
   else why="$(jq -r '.why' <<<"$rec")"; PRS_CLAUDE="Claude is not available: ${why:-no answer (signed out?)}"; fi
 }
+# prs_claude_down_text <PRS_CLAUDE>: the notification in one language (German when disk_de says so), with the real
+# reason: at its limit, signed out, or no answer.
+prs_claude_down_text() {
+  local why="${1#Claude is not available: }" kind=none
+  case "$why" in *"no answer"*) kind=none ;; *[Ll]imit*) kind=limit ;; *[Ss]igned\ out*|*[Ll]ogin*|*[Ll]ogged\ in*|*[Ll]og\ in*|*[Aa]uth*|*[Ss]ign\ in*) kind=out ;; esac
+  if declare -F disk_de >/dev/null && disk_de; then
+    case "$kind" in
+      limit) echo "Claude im Limit: Konflikte warten. In Deploy Center unten auf das Konto klicken und mit einem anderen anmelden." ;;
+      out) echo "Claude ist abgemeldet: Konflikte warten. In Deploy Center unten auf das Konto klicken und anmelden." ;;
+      *) echo "Claude antwortet nicht: Konflikte warten. In Deploy Center unten auf das Konto klicken." ;;
+    esac
+  else
+    case "$kind" in
+      limit) echo "Claude is at its limit. Conflicts wait. Click your account in Deploy Center to sign in to another one." ;;
+      out) echo "Claude is signed out. Conflicts wait. Click your account in Deploy Center to sign in." ;;
+      *) echo "Claude gave no answer. Conflicts wait. Click your account in Deploy Center to check it." ;;
+    esac
+  fi
+}
 # prs_claude_down: true (and the reason in PRS_CLAUDE) when the CLI does not answer: signed out or at its limit.
 # Asked once per pass and in this shell (not in $(...)), so a pass without Claude skips its resolves and fixes
 # instead of counting them as failed. A notification says so, at most every 6 hours.
@@ -237,7 +257,7 @@ prs_claude_down() {
     local f now; f="$(prs_claude_file)"; now="$(prs_now)"
     if [ "$PRS_CLAUDE" != ok ] && ! jq -e --argjson now "$now" '(.notified // 0) > $now - 21600' "$f" >/dev/null 2>&1; then
       jq -c --argjson now "$now" '.notified = $now' "$f" > "$f.$$" && mv -f "$f.$$" "$f"
-      af_notify "${PRS_CLAUDE}. Conflicts wait. Click your account in Deploy Center to sign in to another one. / Claude im Limit: Konflikte warten. In Deploy Center unten auf das Konto klicken und mit einem anderen anmelden." >/dev/null
+      af_notify "$(prs_claude_down_text "$PRS_CLAUDE")" >/dev/null
     fi
   fi
   [ "$PRS_CLAUDE" != ok ]
@@ -482,14 +502,22 @@ prs_gh_merge() {  # <row json> <repo>
   local m out pr oid; m="$(prs_merge_method "$1")"; pr="$(jq -r .pr <<<"$1")"; oid="$(jq -r .headOid <<<"$1")"
   local rc=0; out="$(gh pr merge "$pr" --repo "$2" "--$m" --match-head-commit "$oid" </dev/null 2>&1)" || rc=$?
   [ "$rc" != 0 ] || { echo "$m"; return 0; }
-  # No answer in time: the merge may have gone through, so GitHub is asked before it counts as refused.
-  if [ "$rc" = 124 ] && [ "$(gh api "repos/$2/pulls/$pr" --jq .merged </dev/null 2>/dev/null)" = true ]; then echo "$m"; return 0; fi
+  # No answer in time or a dropped connection: the merge may have gone through, so GitHub is asked before it counts as
+  # refused. If it did not, the answer starts with "network: ": no attempt, the next pass tries again.
+  local net=0
+  if [ "$rc" = 124 ]; then net=1; else case "$out" in *"connection reset"*|*"read tcp"*|*"i/o timeout"*|*"timed out"*|*"context deadline exceeded"*|*"unexpected EOF"*|*"HTTP 502"*|*"HTTP 503"*|*"HTTP 504"*|*"Bad Gateway"*|*"Service Unavailable"*|*"could not resolve"*|*"connection refused"*) net=1 ;; esac; fi
+  if [ "$net" = 1 ]; then
+    if [ "$(gh api "repos/$2/pulls/$pr" --jq .merged </dev/null 2>/dev/null)" = true ]; then echo "$m"; return 0; fi
+    printf 'network: %s' "$out"; return 1
+  fi
   case "$out" in
     *[Ll]"inear history"*|*"erge commits are not allowed"*|*"must not contain merge commits"*)
       if [ "$m" = merge ] && jq -e '.methods | index("squash")' >/dev/null <<<"$1"; then
         if out="$(gh pr merge "$pr" --repo "$2" --squash --match-head-commit "$oid" </dev/null 2>&1)"; then echo squash; return 0; fi
       fi ;;
   esac
+  # Part of a native GitHub stack: only GitHub's own merge takes it. Said so, with no new tries (see prs_stack_refused).
+  case "$out" in *"part of a stack"*|*"in a stack"*|*"stacked pull request"*) printf 'stack: part of a stack, merge it in GitHub: %s' "$out"; return 1 ;; esac
   printf '%s' "$out"; return 1
 }
 
@@ -507,6 +535,7 @@ prs_train_merge() {  # <row json> <repo> <sha>: merges the row at <sha>; 0 when 
     i=$((i + 1)); [ "$i" -lt "$tries" ] || break
     sleep "$wait"
   done
+  if [ "${out#network: }" != "$out" ]; then prs_skip "$1" "GitHub did not answer the merge (network); the next pass tries again"; return 1; fi
   prs_event merge "$1" failed "gh pr merge: $(printf '%s' "$out" | head -1 | cut -c1-160) (merge train)"; return 1
 }
 # prs_train_prepare <row json> <repo>: the base merged into the branch (pushed when it changed); the head to merge is
@@ -641,6 +670,7 @@ prs_run() {  # prs_run <dry: 1 or "">
     fi
     if why="$(prs_gh_merge "$row" "$repo")"; then m="$why"
       prs_event merge "$row" merged "merged into $(jq -r .base <<<"$row") ($m)"
+    elif [ "${why#network: }" != "$why" ]; then prs_skip "$row" "GitHub did not answer the merge (network); the next pass tries again"
     else prs_event merge "$row" failed "gh pr merge: $(printf '%s' "$why" | head -1 | cut -c1-160)"; fi
   done 3< <(jq -c '.prs[] | select(.state == "ready")' <<<"$report")
 
@@ -654,7 +684,7 @@ prs_run() {  # prs_run <dry: 1 or "">
     if printf '%s\n' "$busy" | grep -qxF "$(printf '%s' "$repo" | tr '[:upper:]' '[:lower:]')$(printf '\t')$(jq -r .head <<<"$row")"; then prs_skip "$row" "a Claude Code session on this Mac is working on this branch"; continue; fi
     # cloudResolve without autoResolve: conflicts go straight to the Claude routine (lib/prscloud.sh), nothing runs here.
     if [ -z "$dry" ] && ! jq -e '.autoResolve' <<<"$conf" >/dev/null; then
-      if [ "$kind" = resolve ] && prs_cloud_handover "$row" "resolving on the Mac is off (autoResolve)"; then prs_skip "$row" "with the Claude routine"; continue; fi
+      if [ "$kind" = resolve ] && prs_cloud_handover "$row" "resolving on the Mac is off (autoResolve)"; then prs_skip "$row" "$(prs_cloud_where "$row")"; continue; fi
       prs_skip "$row" "autoResolve is off"; continue
     fi
     # An update costs nothing and fails for passing reasons: tried again after 6 hours.
@@ -665,7 +695,7 @@ prs_run() {  # prs_run <dry: 1 or "">
       # the head has not moved); the ~hundred that failed before it was on are handed over the same way.
       if [ "$kind" = resolve ] && [ "$(jq -r --arg a "resolve:$key" '(.attempts // {})[$a].result // ""' <<<"$PRS_RUN_STATE")" = failed ] \
          && prs_cloud_handover "$row" "$(jq -r --arg k "$key" '[.events[]? | select(.kind == "resolve" and .key == $k)][-1].detail // "resolving on the Mac failed"' <<<"$PRS_RUN_STATE")" "$dry"; then
-        prs_skip "$row" "with the Claude routine"; continue
+        prs_skip "$row" "$(prs_cloud_where "$row")"; continue
       fi
       prs_skip "$row" "tried once at this commit"; continue
     fi
@@ -681,7 +711,7 @@ prs_run() {  # prs_run <dry: 1 or "">
     # Overloaded: a conflict goes to the Claude routine when one is set up; without one it is resolved here anyway (the
     # round already runs with fewer workers, and tight memory stops it above), so the backlog never stalls.
     if [ -n "$offload" ] && [ "$kind" = resolve ] && prs_cloud_handover "$row" "the Mac is overloaded (load guard)"; then
-      prs_skip "$row" "with the Claude routine (the Mac is overloaded)"; n=$((n - 1)); continue
+      prs_skip "$row" "$(prs_cloud_where "$row") (the Mac is overloaded)"; n=$((n - 1)); continue
     fi
     if [ "$kind" = update ] && [ "$trainall" != 1 ]; then
       if gh api -X PUT "repos/$repo/pulls/$pr/update-branch" -f expected_head_sha="$(jq -r .headOid <<<"$row")" </dev/null >/dev/null 2>&1; then
@@ -693,7 +723,7 @@ prs_run() {  # prs_run <dry: 1 or "">
       prs_put '.running = null'
       # Claude was needed and does not answer (signed out, at its limit): the routine in the cloud, else it waits.
       if [ "$PRS_R" = claudedown ]; then
-        if prs_cloud_handover "$row" "$PRS_D"; then prs_skip "$row" "with the Claude routine"; else prs_skip "$row" "$PRS_D"; fi
+        if prs_cloud_handover "$row" "$PRS_D"; then prs_skip "$row" "$(prs_cloud_where "$row")"; else prs_skip "$row" "$PRS_D"; fi
         n=$((n - 1)); continue
       fi
       # A branch that moved is not an attempt: the next pass reads the new head.

@@ -53,15 +53,12 @@ ts_http() {
   tr="$(jq -r .tracker <<<"$c")"; token="$(ts_token "$tr")"
   [ -n "$token" ] || die "No $tr token: pbpaste | deploys ticket-status set-token $tr"
   key_shape_ok "$token" || die "The $tr token holds a space or a quote"
-  # shellcheck disable=SC2034  # read by http_call (lib/http.sh)
-  { HTTP_FIX="deploys ticket-status set-token $tr"; HTTP_MAX_TIME=15; }
+  { HTTP_FIX="deploys ticket-status set-token $tr"; HTTP_MAX_TIME=15; : "$HTTP_FIX$HTTP_MAX_TIME${HTTP_AUTH:-}"; }  # read by http_call (lib/http.sh)
   if [ "$tr" = linear ]; then
-    # shellcheck disable=SC2034  # read by http_call, like the two below
     HTTP_AUTH="Authorization: $token"
     http_call Linear "$2" "https://api.linear.app/graphql" "${4:-}"
   else
     email="$(jq -r '.email // ""' <<<"$c")"
-    # shellcheck disable=SC2034  # read by http_call
     { if [ -n "$email" ]; then HTTP_AUTH="Authorization: Basic $(printf '%s:%s' "$email" "$token" | base64 | tr -d '\n')"
       else HTTP_AUTH="Authorization: Bearer $token"; fi; }
     http_call Jira "$2" "$(jq -r '.url + "/rest/api/" + (if (.email // "") != "" then "3" else "2" end)' <<<"$c")$3" "${4:-}"

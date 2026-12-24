@@ -2,6 +2,30 @@
 
 import Foundation
 
+/// What the row says about a finished build that does not serve: Vercel's Deployment Checks may hold it back.
+extension Item {
+    var stagedTitle: String {
+        switch stagedChecks {
+        case "failed": return L("Check failed, not live", "Check fehlgeschlagen, nicht live")
+        case "pending": return L("Waiting for checks", "Wartet auf Checks")
+        default: return L("Build not promoted", "Build nicht live geschaltet")
+        }
+    }
+    var stagedHelp: String {
+        stagedChecks == nil
+            ? L("Vercel finished a production build but did not put it live (automatic domain assignment is off, for example after a rollback).",
+                "Vercel hat einen Produktions-Build fertig, aber nicht live geschaltet (die automatische Domain-Zuweisung ist aus, z. B. nach einem Rollback).")
+            : L("Vercel finished a production build but holds it back: its Deployment Checks have not passed. The Vercel dashboard shows which.",
+                "Vercel hat einen Produktions-Build fertig, hält ihn aber zurück: Seine Deployment Checks sind nicht bestanden. Welche, zeigt das Vercel-Dashboard.")
+    }
+    var promoteQuestion: String {
+        L("\(Demo.mask(name)) serves the newest finished build at once, without a rebuild.",
+          "\(Demo.mask(name)) liefert sofort den neuesten fertigen Build aus, ohne neu zu bauen.")
+            + (stagedChecks == nil ? "" : " " + L("Its Deployment Checks have not passed; putting it live by hand may skip them.",
+                                                  "Seine Deployment Checks sind nicht bestanden; wer ihn von Hand live schaltet, übergeht sie womöglich."))
+    }
+}
+
 extension Store {
     /// Puts a finished, not yet serving Vercel build live (asked on the row first), after the owner check.
     func promote(_ asked: Item) {

@@ -52,7 +52,7 @@ x_heatmap_main() {
     shift
   done
   [ "$weeks" -le 104 ] || die_usage "--weeks: 104 at most"
-  jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
+  jf="$(journal_all_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   if [ "${json:-0}" = 1 ]; then heatmap_from "$now" "$weeks" "$project" < "$jf" | jq .
   else heatmap_from "$now" "$weeks" "$project" < "$jf" | heatmap_print; fi
 }

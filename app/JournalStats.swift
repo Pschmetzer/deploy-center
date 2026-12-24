@@ -8,7 +8,7 @@ import SwiftUI
 enum JournalStats {
     /// Deploys that went somewhere: a live deploy, a forced one, a failure, a rollback.
     nonisolated static func outcomes(_ list: [JournalEntry]) -> [JournalEntry] {
-        list.filter { [.live, .forced, .failed, .rollback].contains($0.kind) }
+        list.filter { !$0.isHousekeeping && [.live, .forced, .failed, .rollback].contains($0.kind) }
     }
 
     /// Counts by weekday (1 = Sunday, Calendar's numbering) and hour: [weekday][hour] = (all, failed).

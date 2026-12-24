@@ -1,8 +1,8 @@
 # shellcheck shell=bash
 # lib/diskdupes.sh — `deploys disk dupes [--min-mb 500] [--refresh] [--json]`: big files that are there more than once.
 #
-# Files of at least --min-mb MB under the home folder (not ~/Library, ~/.Trash, .git or node_modules, no mounted
-# volumes: find -xdev), grouped by size, then by a hash of their first and last MB, then, on a tie, by a full
+# Files of at least --min-mb MB under the home folder (not ~/Library, ~/.Trash, .git or node_modules, not inside apps,
+# media libraries or virtual machines, no mounted volumes: find -xdev), grouped by size, then by a hash of their first and last MB, then, on a tie, by a full
 # `shasum -a 256`. Hard links (the same file twice) count once. Nothing is deleted here: the app moves an extra copy
 # to the Trash on a click. APFS clones share their blocks, so the space a deletion frees can be smaller.
 # Cached in <config>/disk/dupes.json for 6 hours; a file that is gone since drops out when the cache is read.
@@ -28,7 +28,9 @@ disk_dupes_full() {  # disk_dupes_full <file>
 disk_dupes_candidates() {  # disk_dupes_candidates <min bytes>
   local min="$1" t="${DEPLOYS_DISK_DUPES_TIMEOUT:-1800}" f s
   { perl -e 'alarm shift; exec @ARGV' "$t" nice -n 19 find "$HOME" -xdev \
-      \( -path "$HOME/Library" -o -path "$HOME/.Trash" -o -name .git -o -name node_modules \) -prune -o \
+      \( -path "$HOME/Library" -o -path "$HOME/.Trash" -o -name .git -o -name node_modules -o -name '*.app' \
+         -o -name '*.photoslibrary' -o -name '*.aplibrary' -o -name '*.musiclibrary' -o -name '*.tvlibrary' \
+         -o -name '*.fcpbundle' -o -name '*.imovielibrary' -o -name '*.pvm' -o -name '*.utm' -o -name '*.vmwarevm' \) -prune -o \
       -type f -size +"$(( min / 1024 - 1 ))"k -print 2>/dev/null || [ $? != 142 ] || : > "$DISK_DIR/dupes.late"; } |
     while IFS= read -r f; do
       s="$(disk_dupes_stat "$f")" || continue
@@ -62,7 +64,7 @@ disk_dupes_measure() {  # disk_dupes_measure <min MB>
   printf '%s\n' "$found" | jq -Rsc --argjson time "$(disk_now)" --argjson mb "$mb" --argjson late "$late" '
     split("\n") | map(select(length > 0) | split("\t") | {bytes:(.[0] | tonumber), hash:.[1], path:.[2]}) |
     group_by(.hash) | map(select(length > 1) | {hash:.[0].hash, kb:(.[0].bytes / 1024 | floor), paths:(map(.path) | sort)}) |
-    {time:$time, minMB:$mb, groups:.} + (if $late then {timedOut:true} else {} end)'
+    {time:$time, minMB:$mb, v:2, groups:.} + (if $late then {timedOut:true} else {} end)'
 }
 
 # The cache, with files that are gone since dropped, and the wasted space of each group (every copy but one).
@@ -70,7 +72,8 @@ disk_dupes() {  # disk_dupes <min MB> <refresh 0|1>
   local mb="$1" f="$DISK_DIR/dupes.json" age=999999 p alive cached=true
   mkdir -p "$DISK_DIR"
   [ -f "$f" ] && age=$(( $(disk_now) - $(jq -r '.time // 0' "$f" 2>/dev/null || echo 0) ))
-  if [ "$2" = 1 ] || [ "$age" -ge 21600 ] || [ "$(jq -r '.minMB // 0' "$f" 2>/dev/null)" != "$mb" ]; then
+  # "v": a cache of a search that still went into libraries and apps is not used.
+  if [ "$2" = 1 ] || [ "$age" -ge 21600 ] || [ "$(jq -r 'select(.v == 2) | .minMB // 0' "$f" 2>/dev/null)" != "$mb" ]; then
     disk_dupes_measure "$mb" > "$f.$$" && mv -f "$f.$$" "$f"; age=0; cached=false
   fi
   alive="$(jq -r '.groups[].paths[]' "$f" | while IFS= read -r p; do if [ -f "$p" ]; then printf '%s\n' "$p"; fi; done)"

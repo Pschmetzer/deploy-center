@@ -711,6 +711,7 @@ struct CloudCleanerSection: View {
                 Text(L("Cloud sessions: archive automatically", "Cloud-Sitzungen automatisch archivieren")).font(.headline)
                 Spacer()
                 Toggle("", isOn: $on).toggleStyle(.switch).labelsHidden().controlSize(.small)
+                    .accessibilityLabel(L("Cloud sessions: archive automatically", "Cloud-Sitzungen automatisch archivieren"))
             }
             Text(L("\(cleaner.archivedLastWeek) cloud sessions archived (7 days)", "\(cleaner.archivedLastWeek) Cloud-Sitzungen archiviert (7 Tage)"))
                 .font(.subheadline)

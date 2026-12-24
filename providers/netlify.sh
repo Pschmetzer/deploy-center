@@ -34,9 +34,7 @@ NETLIFY_HOOK_TITLE="deploy-center"
 # The $ in these three is for Netlify's shell, not this one.
 NETLIFY_IGNORE_LINE='ignore = "[ -z \"$INCOMING_HOOK_TITLE\" ]"'
 # Production only: pushes to production are skipped, deploy previews and branch deploys still build.
-# The second form is the same command as a literal TOML string (the website's guide writes it so).
 NETLIFY_IGNORE_PROD_LINE='ignore = "[ \"$CONTEXT\" = production ] && [ -z \"$INCOMING_HOOK_TITLE\" ]"'
-NETLIFY_IGNORE_PROD_LITERAL="ignore = '"'[ "$CONTEXT" = production ] && [ -z "$INCOMING_HOOK_TITLE" ]'"'"
 
 # ---------- small helpers ----------
 
@@ -256,7 +254,12 @@ NETLIFY_JQ='
 # One of our ignore lines, exactly (spaces aside), in the [build] section of a netlify.toml on stdin.
 # A reversed test (-n) or one under [context.deploy-preview] does not turn pushes off.
 netlify_rule_in_build() {
-  local want; want="$(printf '%s\n' "$NETLIFY_IGNORE_LINE" "$NETLIFY_IGNORE_PROD_LINE" "$NETLIFY_IGNORE_PROD_LITERAL" | tr -d ' \t')"
+  # Three commands, each as a basic ("...", quotes escaped) or a literal ('...') TOML string; the website's guide
+  # writes "test -z" as a literal one.
+  local c want; want="$(for c in '[ -z "$INCOMING_HOOK_TITLE" ]' 'test -z "$INCOMING_HOOK_TITLE"' \
+      '[ "$CONTEXT" = production ] && [ -z "$INCOMING_HOOK_TITLE" ]'; do
+    printf "ignore='%s'\nignore=\"%s\"\n" "$c" "$(printf '%s' "$c" | sed 's/"/\\"/g')"
+  done | tr -d ' \t')"
   # A TOML comment (# outside a string) after a header or after the rule does not count.
   awk 'function nocomment(x,   i, c, q, out) {
          q = 0; out = ""

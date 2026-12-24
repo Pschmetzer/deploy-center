@@ -182,6 +182,12 @@ struct Vercel: Sendable {
         return r?.str("readyState") ?? r?.str("status") ?? "UNKNOWN"
     }
 
+    /// Why Vercel blocked a deploy (BLOCKED), nil when it names no reason.
+    func blockReason(_ id: String) async throws -> String? {
+        let r = try await http.get(t("/v13/deployments/\(id)")) as? JSON
+        return r?.str("readyStateReason") ?? r?.str("errorMessage")
+    }
+
     func cancel(_ id: String) async throws {
         _ = try await http.request("PATCH", t("/v12/deployments/\(id)/cancel"))
     }

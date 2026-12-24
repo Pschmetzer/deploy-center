@@ -51,7 +51,9 @@ and outside the window (they undo a bad deploy); `rollbackPolicy` can turn them 
 ```
 
 Each of `requireTicket`, `previewPolicy`, `rollbackPolicy` and `bulkPolicy` may also stand in a project's entry; there it
-replaces the top one. `deploys team validate` and [the schema](deploy-center.schema.json) know them.
+replaces the top one. `deploys team validate` and [the schema](deploy-center.schema.json) know them. The iPhone app
+applies `previewPolicy`, `rollbackPolicy` and `bulkPolicy`; on the Mac, `deploys policy explain` shows what they say and
+notes that the real command does not apply them yet. A window exception counts on both.
 
 **Exceptions** lift the window (`window`), the iPhone hours (`hours`) or the ticket rule (`ticket`) for one project, or
 `*` for all, until the end of a day (UTC) or an ISO time. A freeze and approvals cannot be lifted: that is what

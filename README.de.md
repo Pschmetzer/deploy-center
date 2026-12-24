@@ -199,7 +199,7 @@ auf dein Render-Konto.
 
 **Schickt die App Daten irgendwohin?** Keine Telemetrie, kein Konto, kein eigener Server. Sie spricht mit
 deinen Hosts und GitHub über deine eigenen Logins, mit deinen Websites für Logos und den Check nach einem
-Deploy, mit den öffentlichen Statusseiten von Vercel, Render und GitHub, und einmal am Tag mit deploycenter.app/appcast.xml wegen Updates, die von GitHub geladen werden (abschaltbar in den Einstellungen). Claude bekommt Text oder Code nur, wenn du Claude in der App, Autofix, einen Bug-Scan oder die PR-Pflege einschaltest. Der Sicherheitscheck fragt, wenn du ihn startest, api.osv.dev nach deinen Paketen. [Datenschutz (englisch)](SECURITY.md#what-is-sent-where). Fehler landen in `~/Library/Logs/DeployCenter.log` auf deinem Mac.
+Deploy, mit den öffentlichen Statusseiten von Vercel, Render und GitHub, und einmal am Tag mit deploycenter.app/appcast.xml wegen Updates, die von GitHub geladen werden (abschaltbar in den Einstellungen). Claude bekommt Text oder Code nur, wenn du Claude in der App, Autofix, einen Bug-Scan oder die PR-Pflege einschaltest. Bei `deploys codex` liest OpenAI Codex den Code deiner Repos, wenn du es startest oder planst; zweite Meinung, Erklärungen und Fixes nutzen Claude. Der Sicherheitscheck fragt, wenn du ihn startest, api.osv.dev nach deinen Paketen. [Datenschutz (englisch)](SECURITY.md#what-is-sent-where). Fehler landen in `~/Library/Logs/DeployCenter.log` auf deinem Mac.
 
 **GitLab oder Bitbucket?** GitLab ja: gitlab.com und eigene Instanzen, über `glab` oder `GITLAB_TOKEN` ([GitLab](docs/GITLAB.de.md), Englisch). Bitbucket noch nicht.
 

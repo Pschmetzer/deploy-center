@@ -53,7 +53,7 @@ x_why_expensive_main() {
     esac
     shift
   done
-  jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
+  jf="$(journal_all_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   out="$(set -o pipefail; why_exp_from "$now" "$days" < "$jf")" || die "Could not read the journal"
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else why_exp_print <<<"$out"; fi
 }

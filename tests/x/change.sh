@@ -84,8 +84,8 @@ expect "tickets: grouped" "$(jq -c 'keys' <<<"$t")" '["INC-5","OPS-9"]'
 # The gate: requireTicket and cooldownMinutes from the team file (stubbed with a file in the working folder).
 here="$PWD"
 printf '{"requireTicket":true}' > "$tmp/deploy-center.json"
-# The gates read the shared files only (identity_policy_file), so this stands in for them.
-gate() { (cd "$tmp" && PATH="$tmp/bin:$PATH" DEPLOYS_LIB=1 TMPD="$tmp" bash -c '. "$1/deploys" 2>/dev/null; identity_policy_file() { cat "$TMPD/deploy-center.json" 2>/dev/null || echo "{}"; }; set +e; '"$1" _ "$here") 2>&1; }
+# The gates read the shared files only (identity_policy_files), so this stands in for them.
+gate() { (cd "$tmp" && PATH="$tmp/bin:$PATH" DEPLOYS_LIB=1 TMPD="$tmp" bash -c '. "$1/deploys" 2>/dev/null; identity_policy_files() { jq -cs "map({config:.})" "$TMPD/deploy-center.json" "$TMPD/second.json" 2>/dev/null || true; }; set +e; '"$1" _ "$here") 2>&1; }
 o="$(gate 'change_gate dev-one shop acme/shop aaa111; echo "passed $DEPLOYS_TICKET"' 2>&1)"
 has "gate: no ticket refused" "$o" "needs a ticket"
 o="$(gate 'change_gate dev-two shop acme/shop bbb222; echo "passed $DEPLOYS_TICKET"')"
@@ -99,7 +99,14 @@ o="$(DEPLOYS_NOW="tue 10:40 2026-12-01" gate 'change_gate dev-one shop acme/shop
 has "gate: 40 min later it passes" "$o" "passed"
 o="$(DEPLOYS_NOW="tue 10:10 2026-12-01" DEPLOYS_FORCE_REASON="hotfix" gate 'change_gate dev-one shop acme/shop aaa111; echo passed')"
 has "gate: --force goes past the cooldown" "$o" "passed"
-rm -f "$tmp/deploy-center.json"
+# A second team file cannot switch a rule off.
+printf '{"requireTicket":false,"cooldownMinutes":0,"projects":{"shop":{"requireTicket":false}}}' > "$tmp/second.json"
+o="$(DEPLOYS_NOW="tue 10:10 2026-12-01" gate 'change_gate dev-one shop acme/shop aaa111; echo passed')"
+has "gate: the other file keeps its cooldown" "$o" "cooldownMinutes"
+printf '{"requireTicket":true}' > "$tmp/deploy-center.json"
+o="$(gate 'change_gate dev-one shop acme/shop aaa111; echo passed')"
+has "gate: the other file keeps its ticket" "$o" "needs a ticket"
+rm -f "$tmp/deploy-center.json" "$tmp/second.json"
 o="$(gate 'change_gate dev-one shop acme/shop aaa111; echo passed')"
 expect "gate: no rule, no question" "$o" "passed"
 

@@ -79,7 +79,7 @@ export_main() {
   [ "${json:-0}" != 1 ] || fmt=json   # deploys takes --json off the words: it means --format json
   [ "$fmt" != ndjson ] || [ "$what" = journal ] || die_usage "--format ndjson is for the journal (--what journal); costs have json or csv"
   [ "$what" != all ] || [ "$fmt" = json ] || [ -n "$out" ] || die "csv with --what all is two files: give a folder with --out"
-  jf="$(journal_file)"; now="$(date +%s)"; rows='[]'; costs='{"rows":[],"reason":null}'
+  jf="$(journal_all_file)"; now="$(date +%s)"; rows='[]'; costs='{"rows":[],"reason":null}'
   if [ "$what" != costs ]; then
     if [ -s "$jf" ]; then rows="$(export_journal_json "$now" "$days" "$project" < "$jf" | export_mask_details)" || die "perl is missing, so secrets in the journal cannot be masked; nothing is exported."
     else rows="$(export_journal_json "$now" "$days" "$project" </dev/null)"; fi

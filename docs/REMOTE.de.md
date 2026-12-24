@@ -22,6 +22,10 @@ nächste Schritt; sonst ändert sich nichts.
    `<config>/remote/devices/` ab, nicht synchronisiert. Ohne den bestätigten Fingerabdruck wird nichts gekoppelt.
 4. `deploys remote unpair <gerät>` entfernt ihn. Das iPhone ist danach unbekannt.
 
+Bei mehreren Macs in einem iCloud-Konto lässt die App eines Macs, der das iPhone nie gekoppelt hat, dessen Befehle liegen:
+keine Antwort, damit sie dem gekoppelten Mac nicht im Weg steht. Ein Befehl nennt keinen Mac, also kopple ein iPhone nur
+mit einem Mac: zwei gekoppelte Macs würden ihn beide ausführen.
+
 ## Ein Befehl
 
 Ein JSON-Objekt, nie ein Geheimnis darin:

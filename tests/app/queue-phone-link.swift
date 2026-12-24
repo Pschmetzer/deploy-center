@@ -20,6 +20,13 @@ import AppKit
     expect("remote: not booked yet", RemoteModel.booked(8, device: Data(#"{"id":"phone","seq":7}"#.utf8)), false)
     expect("remote: booked", RemoteModel.booked(8, device: Data(#"{"id":"phone","seq":8}"#.utf8)), true)
     expect("remote: no file, not booked", RemoteModel.booked(8, device: nil), false)
+    let cfg = FileManager.default.temporaryDirectory.appendingPathComponent("remote-test-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: cfg) }
+    expect("remote: an unpaired phone's command is left to another Mac", RemoteModel.othersCommand(envelope, dir: cfg.path), true)
+    try? FileManager.default.createDirectory(at: cfg.appendingPathComponent("devices"), withIntermediateDirectories: true)
+    try? Data("{}".utf8).write(to: cfg.appendingPathComponent("devices/phone.json"))
+    expect("remote: a paired phone's command is ours", RemoteModel.othersCommand(envelope, dir: cfg.path), false)
+    expect("remote: no envelope is still answered", RemoteModel.othersCommand("nonsense", dir: cfg.path), false)
     // LOG-116: the queue and following, with the script answered by the test (no network).
     // The main run loop turns while waiting, so the store's tasks (main actor) run.
     MainActor.assumeIsolated {

@@ -18,7 +18,7 @@ enum SinceDigest {
     /// What ended between `since` and `now`. Pure.
     static func counts(_ entries: [JournalEntry], since: Date, now: Date) -> Counts {
         var c = Counts()
-        for e in entries where e.at > since && e.at <= now {
+        for e in entries where !e.isHousekeeping && e.at > since && e.at <= now {
             switch e.result {
             case "live": c.live += 1
             case "failed": c.failed += 1; if !c.failedNames.contains(e.name) { c.failedNames.append(e.name) }

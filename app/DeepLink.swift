@@ -48,6 +48,11 @@ enum DeepLink {
         }
     }
 
+    /// `deploycenter://control?session=<id>`: the row the sessions window marks.
+    static func session(_ url: URL) -> String? {
+        URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "session" }?.value
+    }
+
     /// `deploycenter://info`, `info?repo=owner/name`, `info?finding=<id>`: the Info Center, on that repo or finding; it only shows.
     struct Info: Equatable { let repo: String?; let finding: String? }
     static func info(_ url: URL) -> Info? {

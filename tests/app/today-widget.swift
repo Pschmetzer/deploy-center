@@ -30,6 +30,8 @@ func suite_today() {
     let d = TodaySummary.deploys(journal, now: noon, calendar: cal)
     expect("today: deploys live today", d.live, 3)
     expect("today: deploys failed today", d.failed, 1)
+    let cleanup = JournalEntry(at: noon, platform: "cli", name: "disk", result: "live", seconds: nil, detail: nil)
+    expect("today: a cleanup is no deploy", TodaySummary.deploys(journal + [cleanup], now: noon, calendar: cal).live, 3)
     let noisy = journal + [entry(noon, "failed"),
                            JournalEntry(at: noon, platform: "GitHub", name: "shop#4", result: "failed", seconds: 1, detail: nil),
                            JournalEntry(at: noon, platform: "Vercel", name: "web", result: "failed", seconds: 1, detail: "web is being started already")]

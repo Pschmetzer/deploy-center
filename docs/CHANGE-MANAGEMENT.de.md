@@ -58,8 +58,8 @@ Di, Do 10:00–12:00 (Europe/Berlin): …“).
 
 ## 4. Einen Weg zurück haben
 
-`requireRollbackPlan: true` lehnt einen Produktions-Deploy ab, wenn das Journal keinen erfolgreichen Produktions-Deploy
-des Projekts zeigt, zu dem man zurückrollen kann; `requireRollbackPlan: 30` verlangt zusätzlich, dass er höchstens 30 Tage
+`requireRollbackPlan: true` lehnt einen Produktions-Deploy ab, wenn weder das Journal noch der Anbieter (was gerade live
+ist) einen erfolgreichen Produktions-Deploy des Projekts zeigt, zu dem man zurückrollen kann; `requireRollbackPlan: 30` verlangt zusätzlich, dass er höchstens 30 Tage
 alt ist. Der erste Deploy eines Projekts braucht `--force "erster Deploy"`. `deploys rollback <projekt>` (mit `--yes`) ist
 der Weg zurück selbst.
 

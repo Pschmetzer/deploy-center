@@ -13,8 +13,9 @@ enum OwnerCheck {
     static var available: Bool { LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) }
 
     /// True when the switch is off, or the person confirmed. `reason` completes "Deploy Center wants to …".
-    @MainActor static func confirm(_ reason: String) async -> Bool {
-        guard on else { return true }
+    /// `always`: asks even when the switch is off (steps that let Claude ask less).
+    @MainActor static func confirm(_ reason: String, always: Bool = false) async -> Bool {
+        guard on || always else { return true }
         let ctx = LAContext()
         ctx.localizedCancelTitle = L("Cancel", "Abbrechen")
         // Fail closed: the person switched this on, so a check that cannot run does not wave the action through.
