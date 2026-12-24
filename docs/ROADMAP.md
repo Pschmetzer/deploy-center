@@ -1408,43 +1408,43 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - MainWindow.swift ist zu groß (1716 Zeilen). `CostsSheet`/`SavingShare`/`SavingCard`, `Row`/`AgentChips`, `Setup`/`RenderKeySetup` und die Hinweise in eigene Dateien; der … [Rest offen]
 - Die Einrichtung ist fest auf Vercel und Render verdrahtet.
 - `Platform` mit zwei Fällen blockiert neue Provider.
-- Pfade zu den Einstellungen stehen als freier Text. [Rest offen]
+- [x] Pfade zu den Einstellungen stehen als freier Text. [Rest offen] — tab paths now come from the tab list; other apps' and system settings stay text
 - „Fokus weg“ per `makeFirstResponder(nil)` nach 200 ms.
-- Dateipfade im Log anklickbar. `src/app/page.tsx:42` erkennen und die Datei beim Live-Commit im Repo öffnen. (DetailViews.swift)
-- Log sichern oder im Editor öffnen. „Als Datei sichern …“ bzw. „In Konsole/Editor öffnen“ für lange Logs, die man durchsuchen oder anhängen will. (DetailViews.swift)
-- Offene PRs als „merge-bereit“ markieren. CI grün, freigegeben, kein Entwurf: eine kleine Markierung, damit man vor dem Deploy noch mergen kann. (DetailViews.swift)
-- Einstellungs-Tabs in der Palette. „Einstellungen: Claude“, „Einstellungen: Plattformen“ öffnen direkt den Tab. (CommandPalette.swift)
-- Umschalter in der Palette. „Nur mit Änderungen“, „Demo-Modus“, Tab wechseln, „Anheften/Ausblenden <Projekt>“; alles, was sonst ein Rechtsklick ist. (CommandPalette.swift)
+- [x] Dateipfade im Log anklickbar. `src/app/page.tsx:42` erkennen und die Datei beim Live-Commit im Repo öffnen. (DetailViews.swift)
+- [x] Log sichern oder im Editor öffnen. „Als Datei sichern …“ bzw. „In Konsole/Editor öffnen“ für lange Logs, die man durchsuchen oder anhängen will. (DetailViews.swift) — already there: "Save the log as a file"
+- [x] Offene PRs als „merge-bereit“ markieren. CI grün, freigegeben, kein Entwurf: eine kleine Markierung, damit man vor dem Deploy noch mergen kann. (DetailViews.swift)
+- [x] Einstellungs-Tabs in der Palette. „Einstellungen: Claude“, „Einstellungen: Plattformen“ öffnen direkt den Tab. (CommandPalette.swift)
+- [x] Umschalter in der Palette. „Nur mit Änderungen“, „Demo-Modus“, Tab wechseln, „Anheften/Ausblenden <Projekt>“; alles, was sonst ein Rechtsklick ist. (CommandPalette.swift) — the other toggles existed; platform tabs added
 - Gruppen und Repos als Ziel. „deploy <Gruppe>“ nutzt `deploys deploy <group>` (in Reihenfolge, wartet auf live), „deploy repo X“ alle Projekte eines Repos. …
-- ⇧↩ in der Palette für einen Vorschau-Deploy. Eine zweite Aktion je Eintrag ohne neue Verben; der Fußtext nennt sie. (CommandPalette.swift)
-- Tastenkürzel neben den Aktionen. „Neu laden ⌘R“, „Kosten“, „Journal“ mit ihren Kürzeln, damit man sie nebenbei lernt. (CommandPalette.swift)
-- Eine PR- oder Commit-URL einfügen. Ein eingefügter GitHub-/GitLab-Link (PR oder Commit) findet das Projekt und sagt „wartet“ oder „ist seit 14:02 live“; beantwortet die …
-- Verlauf der Palette löschen. Ein Eintrag „Zuletzt-Liste leeren“, z. B. vor Bildschirmfreigaben. (CommandPalette.swift)
-- Hotkey frei wählbar. ⌥⌘K kollidiert mit anderen Apps; ein Rekorder-Feld im Tab „Erweitert“. (CommandPalette.swift)
+- [x] ⇧↩ in der Palette für einen Vorschau-Deploy. Eine zweite Aktion je Eintrag ohne neue Verben; der Fußtext nennt sie. (CommandPalette.swift)
+- [x] Tastenkürzel neben den Aktionen. „Neu laden ⌘R“, „Kosten“, „Journal“ mit ihren Kürzeln, damit man sie nebenbei lernt. (CommandPalette.swift) — only commands that have a shortcut
+- [x] Eine PR- oder Commit-URL einfügen. Ein eingefügter GitHub-/GitLab-Link (PR oder Commit) findet das Projekt und sagt „wartet“ oder „ist seit 14:02 live“; beantwortet die … — GitHub links
+- [x] Verlauf der Palette löschen. Ein Eintrag „Zuletzt-Liste leeren“, z. B. vor Bildschirmfreigaben. (CommandPalette.swift) — already there: "Clear the “Recent” list"
+- [x] Hotkey frei wählbar. ⌥⌘K kollidiert mit anderen Apps; ein Rekorder-Feld im Tab „Erweitert“. (CommandPalette.swift) — solved by a choice of keys instead of a recorder
 - „Bereit-Ansicht“ beim Öffnen. Kommt man nach Stunden zurück, oben eine Karte „Seit gestern 18 Uhr: 3 live, 1 Fehler, 5 neu wartend“ mit einem Klick zu jeder Gruppe. …
-- Leerer Zustand „Alles ist live“ mit Bilanz. Statt nur Häkchen: „Letzter Deploy vor 2 Std · heute 0 Builds außer deinen · Ersparnis diese Woche …“. (MainWindow.swift)
+- [x] Leerer Zustand „Alles ist live“ mit Bilanz. Statt nur Häkchen: „Letzter Deploy vor 2 Std · heute 0 Builds außer deinen · Ersparnis diese Woche …“. (MainWindow.swift) — without the savings figure
 - Zeile zeigt, wer wartet. Ein kleines Avatar-Paar der Autoren wartender Commits (mit Demo-Platzhaltern), damit man sieht, wessen Arbeit noch nicht live ist. …
-- „Seit dem letzten Öffnen neu“-Markierung. Ein Punkt an Zeilen, deren wartende Commits seit dem letzten Fensterbesuch dazukamen, wie ungelesen in Mail. (MainWindow.swift)
-- Schnellvorschau beim Drüberfahren über die Zahl.
-- Fortschritt der Sammelauswahl in der Fußzeile.
-- Notiz mit Ablaufdatum direkt im Notiz-Dialog. „Gilt bis …“-Datum im bestehenden Alert, danach verschwindet die Notiz von selbst. (MainWindow.swift)
-- Prüfseite testen. Im Dialog „Seite für die Prüfung nach dem Deploy“ ein Knopf „Jetzt prüfen“, der die Seite einmal abruft und Status und Zeit zeigt. (MainWindow.swift)
-- Teilen-Karte mit Zeitraum und hellem Design. Wahl zwischen dunkler und heller Karte sowie „letzte 30 Tage“, für Posts mit hellem Hintergrund. (MainWindow.swift)
+- [x] „Seit dem letzten Öffnen neu“-Markierung. Ein Punkt an Zeilen, deren wartende Commits seit dem letzten Fensterbesuch dazukamen, wie ungelesen in Mail. (MainWindow.swift) — already there: the unread dot (SeenHeads)
+- [x] Schnellvorschau beim Drüberfahren über die Zahl.
+- [x] Fortschritt der Sammelauswahl in der Fußzeile.
+- [x] Notiz mit Ablaufdatum direkt im Notiz-Dialog. „Gilt bis …“-Datum im bestehenden Alert, danach verschwindet die Notiz von selbst. (MainWindow.swift)
+- [x] Prüfseite testen. Im Dialog „Seite für die Prüfung nach dem Deploy“ ein Knopf „Jetzt prüfen“, der die Seite einmal abruft und Status und Zeit zeigt. (MainWindow.swift) — as "Save and check now"
+- [x] Teilen-Karte mit Zeitraum und hellem Design. Wahl zwischen dunkler und heller Karte sowie „letzte 30 Tage“, für Posts mit hellem Hintergrund. (MainWindow.swift) — light look added; the card is a per-day figure, so no 30-day choice
 - QR-Code enthält die Schlüssel im Klartext. Wer den Code 60 s sieht oder fotografiert, hat Render-Key und GitHub-Token.
-- Statusseiten auch für die eingeschalteten Anbieter.
-- Refresh mit `NSBackgroundActivityScheduler`. Die 15-Minuten-Schleife weckt die App punktgenau; der Scheduler bündelt mit anderen Aufgaben, pausiert bei Last und spart …
-- Log- und Journal-Schreiben auf dem Hauptthread. [Rest offen]
-- Nach einem Ladefehler den Doctor neu fragen. Läuft eine Anmeldung ab, die beim Start gültig war, kommt nur „HTTP 401“ in der Zeile; die Einrichtungsansicht erscheint … [Rest offen]
-- Laufende Deploys nach Neustart weiter verfolgen.
+- [x] Statusseiten auch für die eingeschalteten Anbieter. — already there
+- [x] Refresh mit `NSBackgroundActivityScheduler`. Die 15-Minuten-Schleife weckt die App punktgenau; der Scheduler bündelt mit anderen Aufgaben, pausiert bei Last und spart … — already solved: 60 s tick with tolerance, pauses when screens sleep
+- [x] Log- und Journal-Schreiben auf dem Hauptthread. [Rest offen] — already on serial queues
+- [x] Nach einem Ladefehler den Doctor neu fragen. Läuft eine Anmeldung ab, die beim Start gültig war, kommt nur „HTTP 401“ in der Zeile; die Einrichtungsansicht erscheint … [Rest offen] — already there: a 401/403 asks the doctor again
+- [x] Laufende Deploys nach Neustart weiter verfolgen. — already there: followed deploys resume
 - Journal mit Commit, Deploy-ID und Auslöser. Ein Eintrag sagt nicht, welcher Stand live ging; Felder `sha`, `deployId` und `trigger` (Klick, Menüleiste, Palette …
 - Andere Plattformen über `deploys list --json` laden statt über das `Platform`-Enum.
 - Settings-Bereiche wiederholen `busy/message/failed/run()`.
 - Magische Statuswörter. `"READY"`, `"live"`, `"canceled"`, `"build_failed"` stehen verstreut als Strings; ein Enum pro Plattform (oder das `phase` des Skripts) verhindert …
-- Feste Plattformliste in Guard, Savings und Diagnose. [Rest offen]
-- Eigene Grenze pro Plattform. `maxParallel` gilt für alle zusammen; Vercel-Tarif erlaubt z. B. 1 gleichzeitigen Build, Render mehrere.
-- Live-Check auch für Vorschauen. Nach `ready` einer Vorschau wird nichts geprüft; dieselbe `checkSite`-Prüfung (ohne Rollback) auf die Vorschau-URL. (app/Store.swift)
-- iPhone nach Schlüsselwechsel sofort aktualisieren.
-- Erlaubnis-Ende als Mitteilung. `AutoDeployAllowance.expiresAt` ist bekannt; 10 Minuten vorher „Auto-Deploy für X endet um 14:30 – verlängern?“. (app/Store.swift)
+- [x] Feste Plattformliste in Guard, Savings und Diagnose. [Rest offen] — already uses all platforms
+- [x] Eigene Grenze pro Plattform. `maxParallel` gilt für alle zusammen; Vercel-Tarif erlaubt z. B. 1 gleichzeitigen Build, Render mehrere.
+- [x] Live-Check auch für Vorschauen. Nach `ready` einer Vorschau wird nichts geprüft; dieselbe `checkSite`-Prüfung (ohne Rollback) auf die Vorschau-URL. (app/Store.swift)
+- [x] iPhone nach Schlüsselwechsel sofort aktualisieren.
+- [x] Erlaubnis-Ende als Mitteilung. `AutoDeployAllowance.expiresAt` ist bekannt; 10 Minuten vorher „Auto-Deploy für X endet um 14:30 – verlängern?“. (app/Store.swift) — already there, 15 minutes before
 - [x] Interaktiver Neu-laden-Knopf im Widget. `Button(intent:)` (iOS 17+) holt frische Daten, ohne die App zu öffnen. (widgets/DeployWidget.swift) [Rest offen: ohne die App zu öffnen]
 - MCP-Server mit esbuild in eine Datei bündeln. Statt `node_modules` (Hunderte Dateien) ins App-Bundle zu kopieren: weniger Signier- und Notarisierungsaufwand, kleinerer …
 - [x] Budget pro Projekt oder Kunde. Eigene Monatsgrenzen je Projekt oder Etikett („Kunde A: 15 $“) mit Warnung bei 80 %, damit ein teurer Kunde nicht im Gesamtbudget … [Rest offen]

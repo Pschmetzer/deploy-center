@@ -20,7 +20,7 @@ extension Item {
     nonisolated static func unknownStep(_ why: String) -> String {
         let t = why.lowercased(), gitlab = t.contains("gitlab") || t.contains("glab")
         if !t.isEmpty, !gitlab, !t.contains("github"), !t.contains("gh auth login") {
-            return L("Check this platform in Settings → Platforms, then reload.", "Diese Plattform unter Einstellungen → Plattformen prüfen, dann neu laden.")
+            return L("Check this platform in \(SettingsTab.platforms.path), then reload.", "Diese Plattform unter \(SettingsTab.platforms.path) prüfen, dann neu laden.")
         }
         if t.isEmpty || t.contains("auth login") || t.contains("not installed") || t.contains("401") {
             return gitlab ? L("Run glab auth login in a terminal.", "Im Terminal glab auth login ausführen.")

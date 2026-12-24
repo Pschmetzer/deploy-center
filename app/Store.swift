@@ -1010,9 +1010,9 @@ final class Store: ObservableObject {
             rowNames[key] = item.name   // so the result is journaled even when the row leaves the list
             queueBatch.insert(item.id)
             // It takes a slot like any deploy, so no more than `maxParallel` build at once.
-            running += 1
+            running += 1; runningOn[p, default: 0] += 1
             Task {
-                defer { running -= 1; pump() }
+                defer { running -= 1; runningOn[p, default: 0] -= 1; pump() }
                 try? await follow(item, deployId: f.deployId, url: item.link, preview: f.preview, rolledBack: f.rolledBack, sha: f.sha, resumed: true)
             }
         }
@@ -1483,23 +1483,6 @@ final class Store: ObservableObject {
         }
     }
 
-    func saveRenderKey(_ key: String) async -> String? {
-        // The same cleaning as for an account: no quotes, spaces or backslashes; the key never in the error text.
-        guard let clean = Accounts.cleanKey(key) else {
-            return L("This does not look like a key (no spaces or quotes allowed).", "Das sieht nicht wie ein Schlüssel aus (keine Leerzeichen oder Anführungszeichen).")
-        }
-        do {
-            _ = try await Tool.run(["render", "set-key"], stdin: clean)
-            // A failed check keeps the last answer: nil would mean "not set up" and a fresh start.
-            await refreshDoctor()
-            await load(.render, fresh: true)
-            // The new key was stored but Render turns it down: say that, not "saved".
-            if let e = loadError[.render], Self.isAuthFailure(e) { return LogTools.maskSecrets(e) }
-            TokenAge.save(TokenAge.reset(TokenAge.load(), id: "render"))
-            return nil
-        } catch { return LogTools.maskSecrets(error.localizedDescription.replacingOccurrences(of: clean, with: "…")) }
-    }
-
     /// Rows whose last deploy was cancelled by the person: not a failure in the journal or the summary.
     private var endedByCancel: Set<String> = []
     /// A deploy ended in an error; one the person cancelled is not an error (menu bar badge).
@@ -1751,7 +1734,7 @@ final class Store: ObservableObject {
     /// Pinned here, or starred with `deploys star` (Stars.swift): the two are the same favourite.
     func isPinned(_ i: Item) -> Bool { pinned.contains(Self.key(i)) || Stars.has(i) }
     func isHidden(_ i: Item) -> Bool { hidden.contains(Self.key(i)) }
-    func note(_ i: Item) -> String? { notes[Self.key(i)] }
+    func note(_ i: Item) -> String? { NoteExpiry.expired(Self.key(i)) ? nil : notes[Self.key(i)] }
     /// What the person marked on these projects, as lines for the deploy question: "shop: critical",
     /// "shop: note – after the release mail". Led by a blank line; empty when nothing is marked.
     func confirmMarks(_ items: [Item]) -> String {
@@ -1812,6 +1795,7 @@ final class Store: ObservableObject {
     }
     func setNote(_ i: Item, _ text: String) {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t != notes[Self.key(i)] { NoteExpiry.set(Self.key(i), nil) }   // a new text stays until a date is picked
         notes[Self.key(i)] = t.isEmpty ? nil : t
         UserDefaults.standard.set(notes, forKey: "notes")
     }
@@ -1849,7 +1833,7 @@ final class Store: ObservableObject {
         return lastAttempts[Self.key(i)]
     }
     private(set) var queue: [Job] = [] { didSet { queueTextCache = [:] } }
-    private(set) var running = 0
+    private(set) var running = 0, runningOn: [Platform: Int] = [:]
     private var cancelled: Set<String> = []
     /// Projects whose site is being asked by hand.
     var checkingSite: Set<String> = []
@@ -1940,7 +1924,7 @@ final class Store: ObservableObject {
 
     /// Seconds between the click and the first build; in this time "cancel" in the row still costs nothing.
     var undoSeconds: Int { UserDefaults.standard.object(forKey: "undoSeconds") as? Int ?? 8 }
-    private var batch: [(Platform, String)] = []
+    private(set) var batch: [(Platform, String)] = []
 
     /// Starts that got no answer in time, by row: they may be building anyway (see `deploy`).
     /// Kept on disk until they run out: a restart must not allow a second, paid build.
@@ -1961,7 +1945,7 @@ final class Store: ObservableObject {
     /// Observer mode: says so and is true; deploys and rollbacks then start nothing.
     func refusedAsObserver() -> Bool {
         guard observer else { return false }
-        say(L("Observer mode", "Beobachter-Modus"), L("This Mac only looks. Turn it off in Settings → Team.", "Dieser Mac schaut nur zu. Abschalten unter Einstellungen → Team."), ok: false)
+        say(L("Observer mode", "Beobachter-Modus"), L("This Mac only looks. Turn it off in \(SettingsTab.team.path).", "Dieser Mac schaut nur zu. Abschalten unter \(SettingsTab.team.path)."), ok: false)
         return true
     }
 
@@ -2063,10 +2047,10 @@ final class Store: ObservableObject {
     }
 
     private func pump() {
-        while running < maxParallel, let k = queue.firstIndex(where: { $0.readyAt <= Date() && waitsFor($0) == nil }) {
+        while running < maxParallel, let k = queue.firstIndex(where: { $0.readyAt <= Date() && waitsFor($0) == nil && runningOn[$0.item.platform, default: 0] < PlatformLimit.of($0.item.platform) }) {
             let job = queue.remove(at: k)
-            running += 1
-            Task { defer { running -= 1; pump() }; await deploy(job) }
+            running += 1; runningOn[job.item.platform, default: 0] += 1
+            Task { defer { running -= 1; runningOn[job.item.platform, default: 0] -= 1; pump() }; await deploy(job) }
         }
         // A frontend whose backend failed in this batch does not go out alone.
         for job in queue {
@@ -2424,6 +2408,7 @@ final class Store: ObservableObject {
             if preview {
                 if let k = items[p]?.firstIndex(where: { $0.id == item.id }) { items[p]![k].previewId = deployId }
                 set(p, item.id, .done(s.url ?? url), countsAsLive: false, preview: true)
+                if let l = s.url ?? url, !resumed { Task { await checkPreview(item, l) } }
             } else {
                 if rolledBack {
                     set(p, item.id, .done(item.link), countsAsLive: false); markBehind(p, item.id)

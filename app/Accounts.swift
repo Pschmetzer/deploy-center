@@ -178,6 +178,7 @@ enum Accounts {
         do {
             _ = try await Tool.run([host, "set-key"], stdin: key, timeout: 60)
             markActive(host: host, label: label, d)
+            await PhoneLinkModel.shared.pushIfOn()
             // Another account is another login: the "in use for N days" count starts again for this host.
             TokenAge.save(TokenAge.update(TokenAge.reset(TokenAge.load(), id: host), signedIn: [host: true]))
             return nil

@@ -20,7 +20,7 @@ enum Tips {
         Entry(text: L("The simulator shows what auto-deploy would cost.", "Der Simulator zeigt, was Auto-Deploy kosten würde.")),
         Entry(text: L("⌘Y opens the deploy history; Figures shows when deploys fail.", "⌘Y öffnet den Deploy-Verlauf; Zahlen zeigt, wann Deploys fehlschlagen."), action: .journal),
         Entry(text: L("A preview deploy builds without touching production.", "Ein Vorschau-Deploy baut, ohne Live anzufassen.")),
-        Entry(text: L("Settings → Deploy: wait a few seconds before a build starts, to cancel in time.", "Einstellungen → Deploy: ein paar Sekunden warten, bevor ein Build startet, um rechtzeitig abzubrechen.")),
+        Entry(text: L("\(SettingsTab.deploy.path): wait a few seconds before a build starts, to cancel in time.", "\(SettingsTab.deploy.path): ein paar Sekunden warten, bevor ein Build startet, um rechtzeitig abzubrechen.")),
         Entry(text: L("Demo mode hides project names for screenshots.", "Der Demo-Modus verbirgt Projektnamen für Screenshots.")),
         Entry(text: L("⇧⌘U reads the summary aloud.", "⇧⌘U liest die Zusammenfassung vor.")),
         Entry(text: L("A project can roll back by itself when its site fails the check (its details).", "Ein Projekt kann selbst zurückrollen, wenn seine Seite den Check nicht besteht (seine Details).")),

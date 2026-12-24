@@ -309,6 +309,10 @@ struct Details: Decodable {
     struct Checks: Decodable { let total: Int; let failed: Int; let running: Int }
     struct OpenPR: Decodable, Identifiable {
         let number: Int; let title: String; let author: String?; let bot: Bool?; let draft: Bool; let updatedAt: String; let url: String; let ci: String
+        /// GitHub's review says approved; nil from a script or host that does not tell.
+        var approved: Bool? = nil
+        /// Green, approved and no draft: worth merging before the deploy.
+        var mergeReady: Bool { !draft && ci == "passed" && approved == true }
         var id: Int { number }
     }
     let commits: [Commit]; let files: Int; let additions: Int; let deletions: Int; let risky: [String]

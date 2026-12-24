@@ -4167,9 +4167,9 @@ case "${1:-} ${2:-}" in
                   running:([$r[] | select(.status!="completed")] | length)} end' 2>/dev/null || true)"
     # A failing gh (pipefail) after jq already printed must not leave two values: one JSON value or null.
     { [ -n "$checks" ] && jq -e 'type == "object" or . == null' >/dev/null 2>&1 <<<"$checks"; } || checks=null
-    open="$(gh pr list -R "$repo" --state open --limit 50 --json number,title,author,isDraft,updatedAt,url,statusCheckRollup 2>"$dt/open.err" \
+    open="$(gh pr list -R "$repo" --state open --limit 50 --json number,title,author,isDraft,updatedAt,url,statusCheckRollup,reviewDecision 2>"$dt/open.err" \
       | jq '[.[] | {number, title, author:.author.login, bot:(.author.is_bot // (.author.login | test("\\[bot\\]|dependabot|renovate"))),
-                    draft:.isDraft, updatedAt, url,
+                    draft:.isDraft, updatedAt, url, approved:(.reviewDecision == "APPROVED"),
                     ci:(.statusCheckRollup // [] | map(.conclusion // .state // "") | map(ascii_upcase)
                         | if length == 0 then "none" elif any(. == "FAILURE" or . == "ERROR" or . == "TIMED_OUT") then "failed"
                           elif any(. == "" or . == "PENDING" or . == "IN_PROGRESS" or . == "QUEUED") then "running" else "passed" end)}]' 2>/dev/null)" || { open='[]'; openerr="$(grep -v '^[[:space:]]*$' "$dt/open.err" | tail -n 1 | cut -c1-200 || true)"; openerr="${openerr:-the open pull requests could not be read}"; }

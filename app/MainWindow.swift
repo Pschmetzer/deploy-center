@@ -103,6 +103,7 @@ struct ContentView: View {
     @State var pathText = ""
     @State var siteText = ""
     @State var noteItem: Item?
+    @State private var noteUntil: Date?
     @State var noteText = ""
     @State var logItem: Item?
     @Environment(\.openSettings) private var openSettings
@@ -402,11 +403,12 @@ struct ContentView: View {
                 .font(.body).frame(height: 110)
                 .border(Color.secondary.opacity(0.3))
                 .accessibilityLabel(L("Note, e.g. only after the release mail", "Notiz, z. B. erst nach der Release-Mail"))
+            NoteUntilPicker(until: $noteUntil).onAppear { noteUntil = NoteExpiry.lastDay(Store.key(item)) }
             HStack {
                 Spacer()
                 Button(L("Cancel", "Abbrechen")) { noteItem = nil }.keyboardShortcut(.cancelAction)
                 // ⌘↩: Return alone starts a new line.
-                Button(L("Save", "Speichern")) { store.setNote(item, noteText); noteItem = nil }
+                Button(L("Save", "Speichern")) { store.setNote(item, noteText); NoteExpiry.set(Store.key(item), noteUntil); noteItem = nil }
                     .keyboardShortcut(.return, modifiers: .command).buttonStyle(.borderedProminent)
             }
         }
@@ -733,6 +735,7 @@ struct ContentView: View {
             TextField(L("Text the page must show, or status == ok (optional)", "Text, den die Seite zeigen muss, oder status == ok (optional)"), text: $siteText)
             Button(L("Cancel", "Abbrechen"), role: .cancel) { pathItem = nil }
             Button(L("Save", "Speichern")) { if let i = pathItem { store.setHealthPath(i, pathText); store.setSiteText(i, siteText) }; pathItem = nil }
+            Button(L("Save and check now", "Speichern und jetzt prüfen")) { if let i = pathItem { store.setHealthPath(i, pathText); store.setSiteText(i, siteText); Task { await store.checkPathsNow(i) } }; pathItem = nil }
         } message: {
             Text(L("These paths (comma-separated, up to five) are asked once \(shown(pathItem?.name)) is live, instead of the front page. Empty = front page. The text is looked for on the front page; missing, it only warns.",
                    "Diese Pfade (mit Komma getrennt, bis zu fünf) werden abgefragt, sobald \(shown(pathItem?.name)) live ist, statt der Startseite. Leer = Startseite. Der Text wird auf der Startseite gesucht; fehlt er, gibt es nur eine Warnung."))
@@ -775,6 +778,7 @@ struct ContentView: View {
             case "messages": showMessages = true
             case "firstStart": showFirstStart = true
             case "sample": openWindow(id: "sample")
+            case "confirmSelected": showAllNow = true; DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { if !selectedAll.isEmpty { confirming = true } }
             default: break
             }
         }
@@ -1658,6 +1662,7 @@ struct ContentView: View {
                 if appliedSearch.isEmpty, !incomplete, let at = scopes.compactMap({ store.loadedAt[$0] }).min() {
                     Text(L("As of ", "Stand ") + uiTime(at)).font(.caption).foregroundStyle(.secondary)
                 }
+                if appliedSearch.isEmpty, !incomplete, elsewhere.isEmpty, doubt == nil { LiveBalanceNote() }
                 ForEach(elsewhere, id: \.self) { p in
                     let n = store.changedCount(p)
                     Button(L("\(plural(n, "project waits", "projects wait")) on \(p.rawValue)", "\(plural(n, "Projekt wartet", "Projekte warten")) bei \(p.rawValue)")) {
@@ -2271,6 +2276,7 @@ struct ContentView: View {
             TickSetsMenu(selected: selectedAll, all: scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) },
                          onTick: { for i in $0 { store.toggle(i.platform, i.id) } })
             QueueLeftNote(items: allItems, parallel: store.maxParallel, usual: { store.usualMinutes($0) })
+            BatchProgressNote(store: store)
             // Ticks out of sight go along with a deploy: say so, with a way back to them.
             let hiddenTicks = HiddenTicks.count(selected: selectedAll, visible: shownRows)
             if hiddenTicks > 0 {
@@ -2469,38 +2475,5 @@ struct ContentView: View {
     /// "3 rows copied", for the copy menu.
     private func copiedText(_ n: Int, _ en: (String, String), _ de: (String, String)) -> String {
         L(plural(n, en.0, en.1) + " copied", plural(n, de.0, de.1) + " kopiert")
-    }
-}
-
-/// The one look of a notice above the list. `spoken` names its urgency for VoiceOver: the ground alone cannot.
-struct BannerStyle: ViewModifier {
-    let fill: Color
-    var spoken: String = ""
-    var vertical: CGFloat = 6
-    func body(content: Content) -> some View {
-        content
-            .padding(.horizontal, 12).padding(.vertical, vertical)
-            .background(fill)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(spoken)
-    }
-}
-
-/// VoiceOver rotors: from failed row to failed row, waiting to waiting, running to running.
-private extension Item {
-    /// The name as VoiceOver's rotor says it: stand-ins in demo mode, as on the rows.
-    var rotorName: String { Demo.mask(name) }
-}
-
-private struct StateRotors: ViewModifier {
-    let rows: [Item]
-    func body(content: Content) -> some View {
-        let failed = rows.filter { Row.keyFigure($0) == .failed }
-        let waiting = rows.filter { $0.hasNewCommits }
-        let running = rows.filter { $0.state.isActive }
-        return content
-            .accessibilityRotor(L("Failed", "Fehlgeschlagen"), entries: failed, entryLabel: \.rotorName)
-            .accessibilityRotor(L("Waiting", "Wartend"), entries: waiting, entryLabel: \.rotorName)
-            .accessibilityRotor(L("Running", "Laufend"), entries: running, entryLabel: \.rotorName)
     }
 }
