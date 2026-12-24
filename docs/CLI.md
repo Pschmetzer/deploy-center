@@ -863,10 +863,26 @@ which are not live. The fields are those of [PROVIDERS.md](PROVIDERS.md) (`_json
 [{"name":"shop-web","platform":"vercel","id":"shop-web","repo":"acme/shop-web","ref":"main",
   "auto":false,"deployable":true,"lastState":"READY","lastSha":"3f9c2ab","lastAt":1767225600,
   "lastMsg":"Fix cart total","changed":true,"headSha":"a41d7e0","pendingCommits":3,
-  "pendingPRs":2,"compareStatus":"ahead","risk":"green"}]
+  "pendingPRs":2,"compareStatus":"ahead","phase":"ready","fetchError":null,
+  "risk":{"level":"green","reasons":[],"files":2,"lines":31,"partial":false}}]
 ```
 
 `jq -r '.[] | "\(.platform)/\(.name): \(.pendingCommits) waiting"'` turns it into one line per project.
+
+There is a JSON Schema for the answers scripts read most, to generate types or to check an answer. Each one is held to
+what the command really prints (`tests/json-schema-tests.sh`). New fields may be added; ignore the ones you do not know.
+
+| Command | Schema |
+|---|---|
+| `changed`, `list` | [projects.schema.json](schema/projects.schema.json) |
+| `status` | [status.schema.json](schema/status.schema.json) |
+| `deploy` (one project) | [deploy.schema.json](schema/deploy.schema.json) |
+| `deploy-changed` | [deploy-changed.schema.json](schema/deploy-changed.schema.json) |
+| `history` | [history.schema.json](schema/history.schema.json) |
+| `ci` | [ci.schema.json](schema/ci.schema.json) |
+| `window` | [window.schema.json](schema/window.schema.json) |
+
+They are also at `https://deploycenter.app/schema/<name>.schema.json`.
 
 `deploys <platform> json --one <project>` asks the git host about that one project only (the app's "Reload this project"); the answer holds only that project (the app keeps its other rows).
 

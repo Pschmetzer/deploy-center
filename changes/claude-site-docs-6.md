@@ -1,0 +1,1 @@
+- Website: four new guides (nightly security check for all repos, several accounts per host, common build errors and their fix, deploys on the iPhone lock screen and in Shortcuts) and two blog posts (why the CLI stays on Bash 3.2, updates without telemetry or a server), English and German.

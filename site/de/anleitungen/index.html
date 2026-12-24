@@ -857,6 +857,30 @@
      "position": 133,
      "url": "https://deploycenter.app/de/anleitungen/deno-deploy-als-production-im-terminal-neu-deployen/",
      "name": "Deno-Deploy-Projekt als Production neu deployen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 134,
+     "url": "https://deploycenter.app/de/anleitungen/naechtlicher-sicherheitscheck-fuer-alle-repos/",
+     "name": "Nächtlicher Sicherheitscheck für alle Repos"
+    },
+    {
+     "@type": "ListItem",
+     "position": 135,
+     "url": "https://deploycenter.app/de/anleitungen/mehrere-konten-pro-host-auf-einem-mac/",
+     "name": "Mehrere Konten pro Host"
+    },
+    {
+     "@type": "ListItem",
+     "position": 136,
+     "url": "https://deploycenter.app/de/anleitungen/haeufige-build-fehler-und-was-sie-behebt/",
+     "name": "Häufige Build-Fehler und ihr Fix"
+    },
+    {
+     "@type": "ListItem",
+     "position": 137,
+     "url": "https://deploycenter.app/de/anleitungen/iphone-live-aktivitaet-kurzbefehle-und-fokus-fuer-deploys/",
+     "name": "Live-Aktivität, Siri und Kurzbefehle für Deploys"
     }
    ]
   }
@@ -900,7 +924,17 @@
 <ul id="site-results" hidden></ul>
 </div>
 
-<nav aria-label="Themen"><p><a href="#stop">Unnötige Builds stoppen</a> · <a href="#cost">Build-Kosten</a> · <a href="#ship">Sicher deployen</a> · <a href="#history">Deploy-Verlauf und Kennzahlen</a> · <a href="#sites">Produktionsseiten prüfen</a> · <a href="#repos">Repos, Schlüssel und Abhängigkeiten</a> · <a href="#agents">Claude, Agenten und Pull Requests</a> · <a href="#app">Die App, das iPhone und dein Mac</a> · <a href="#hosts">Weitere Anbieter im Terminal</a></p></nav>
+<nav aria-label="Themen"><p><a href="#which">Welcher Weg passt?</a> · <a href="#stop">Unnötige Builds stoppen</a> · <a href="#cost">Build-Kosten</a> · <a href="#ship">Sicher deployen</a> · <a href="#history">Deploy-Verlauf und Kennzahlen</a> · <a href="#sites">Produktionsseiten prüfen</a> · <a href="#repos">Repos, Schlüssel und Abhängigkeiten</a> · <a href="#agents">Claude, Agenten und Pull Requests</a> · <a href="#app">Die App, das iPhone und dein Mac</a> · <a href="#hosts">Weitere Anbieter im Terminal</a></p></nav>
+<h2 id="which">Welcher Weg passt?</h2>
+<p>Such links deinen Fall; die Anleitung rechts braucht kein Tool.</p>
+<div class="tablewrap" tabindex="0" role="region" aria-label="Welcher Weg passt?"><table>
+<tr><th scope="col">Du willst</th><th scope="col">Der Weg</th><th scope="col">Anleitung</th></tr>
+<tr><td>Kein Push baut etwas; du deployst, wann du willst</td><td>Auto-Deploy aus</td><td><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel</a> · <a href="/de/anleitungen/render-auto-deploy-abschalten/">Render</a> · <a href="/de/anleitungen/netlify-builds-stoppen/">Netlify</a> · <a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare Pages</a> · <a href="/de/anleitungen/aws-amplify-auto-build-abschalten/">Amplify</a> · <a href="/de/anleitungen/digitalocean-app-platform-builds-stoppen/">DigitalOcean</a> · <a href="/de/anleitungen/coolify-auto-deploy-aus/">Coolify</a></td></tr>
+<tr><td>Pushes auf main deployen weiter, aber nicht jeder</td><td>Eine Ignore-Regel im Build</td><td><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a> · <a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Regel oder Schalter?</a></td></tr>
+<tr><td>Ein Monorepo baut nur die App, die sich geändert hat</td><td>Eine Pfadregel pro Projekt</td><td><a href="/de/anleitungen/monorepo-unveraenderte-builds-ueberspringen/">Ignore-Regeln fürs Monorepo</a></td></tr>
+<tr><td>Vorschauen für Menschen, keine für Bots und Agenten</td><td>Eine Regel auf den Branch-Namen</td><td><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel</a> · <a href="/de/anleitungen/preview-builds-fuer-bots-vermeiden/">Netlify, Cloudflare, Render</a></td></tr>
+<tr><td>Deine Pipeline entscheidet, wann deployt wird</td><td>Ein Deploy-Hook oder ein Workflow</td><td><a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/">Deploy-Hooks</a> · <a href="/de/anleitungen/vercel-aus-github-actions-deployen/">Aus GitHub Actions</a></td></tr>
+</table></div>
 <h2 id="stop">Unnötige Builds stoppen</h2>
 <div class="cards">
   <a href="/de/anleitungen/vercel-auto-deploy-abschalten/"><b>Vercel Auto-Deploy abschalten: drei Wege</b><span>Vercel soll nicht bei jedem Push deployen: Git trennen, git.deploymentEnabled in vercel.json setzen oder einen Ignored Build Step anlegen. Schritte, Code und Abwägungen.</span></a>
@@ -1013,6 +1047,7 @@
   <a href="/de/anleitungen/alte-branches-zum-loeschen-finden/"><b>Alte Branches zum Löschen finden, über alle Repos</b><span>Finde die Branches in deinen Repos, die gemergt oder seit 90 Tagen unberührt sind, gemergte zuerst, ohne Standard-, geschützte und Pull-Request-Branches.</span></a>
   <a href="/de/anleitungen/was-noch-nicht-veroeffentlicht-ist/"><b>Was noch nicht veröffentlicht ist, über alle Repos</b><span>Sieh, wie viele Commits auf dem Standard-Branch jedes Repos seit dem letzten Release oder Tag warten, mit den Pull Requests darunter, die meisten zuerst.</span></a>
   <a href="/de/anleitungen/gemergte-pull-requests-pro-tag/"><b>Gemergte PRs pro Tag, und wie viele davon live gingen</b><span>Zähl die täglich gemergten Pull Requests je GitHub-Besitzer und Repo, neben denen, die mit einem Deploy rausgingen: deploys merges und die Zeile im Kopf der Mac-App.</span></a>
+  <a href="/de/anleitungen/naechtlicher-sicherheitscheck-fuer-alle-repos/"><b>Nächtlicher Sicherheitscheck für alle Repos</b><span>OSV-Scanner, gitleaks und Semgrep für jedes Repo, auf deinem Mac. Gemeldet wird nur Neues.</span></a>
 </div>
 <h2 id="agents">Claude, Agenten und Pull Requests</h2>
 <div class="cards">
@@ -1049,6 +1084,9 @@
   <a href="/de/anleitungen/was-deploy-center-liest-speichert-und-sendet/"><b>Was Deploy Center liest, speichert und sendet</b><span>Kein Server, kein Konto, keine Telemetrie: Deploy Center läuft als du, mit deinen Anmeldungen. Wo Schlüssel liegen, was den Mac verlässt und was es nie von selbst tut.</span></a>
   <a href="/de/anleitungen/deploy-center-download-pruefen/"><b>Einen Deploy-Center-Download vor dem Öffnen prüfen</b><span>Drei Befehle sagen dir, dass die App das Release ist: Die SHA-256 passt zu den Release-Notes, die Signatur gehört dem Projekt, und Gatekeeper nimmt sie notarisiert an.</span></a>
   <a href="/de/anleitungen/deploy-center-vollstaendig-entfernen/"><b>Deploy Center vollständig entfernen</b><span>Die App zu entfernen schaltet Auto-Deploy nicht wieder ein. Entscheide das zuerst, stopp die Hintergrund-Jobs, entfern App und CLI, dann Schlüssel und Konfig-Ordner.</span></a>
+  <a href="/de/anleitungen/mehrere-konten-pro-host-auf-einem-mac/"><b>Mehrere Konten pro Host</b><span>Mit einem Klick zwischen zwei Konten bei Vercel, Render oder Netlify wechseln. Jeder Schlüssel bleibt im Schlüsselbund.</span></a>
+  <a href="/de/anleitungen/haeufige-build-fehler-und-was-sie-behebt/"><b>Häufige Build-Fehler und ihr Fix</b><span>Lock-Datei, Speicher, Node-Version, fehlende Variable: die Zeile im Log, was sie heißt, und der Befehl.</span></a>
+  <a href="/de/anleitungen/iphone-live-aktivitaet-kurzbefehle-und-fokus-fuer-deploys/"><b>Live-Aktivität, Siri und Kurzbefehle für Deploys</b><span>Ein Deploy auf dem Sperrbildschirm verfolgen, Siri fragen, was wartet, und nur bei Fehlern gestört werden.</span></a>
 </div>
 <h2 id="hosts">Weitere Anbieter im Terminal</h2>
 <p>Diese Hoster schaltest du in der CLI ein (<code>deploys providers enable &lt;host&gt;</code>). Jede Seite sagt, was Deploy Center dort tut, was nicht geht und wie du es zurücknimmst; die <a href="/de/docs/hosts/">Tabelle aller Hoster</a> vergleicht sie.</p>

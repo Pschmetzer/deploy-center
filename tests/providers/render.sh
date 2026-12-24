@@ -110,6 +110,17 @@ out="$(lib "render_call() { echo '$full100'; }; render_services 2>&1 >/dev/null 
 expect "services: a host that repeats a page is a reason, not a loop" "$out" 1
 expect "meta says runtimeLogs" "$(lib 'render_meta' | jq .runtimeLogs)" true
 
+# --- the build log without a deploy id: the newest deploy's time window (the log API alone covers one hour) ---
+bl='render_id_of() { echo srv-a; }; render_owner_of() { echo own-a; }
+render_call() { case "$2" in
+  "/services/srv-a/deploys?limit=1") echo "[{\"deploy\":{\"id\":\"dep-old\"}}]" ;;
+  */deploys/dep-old) echo "{\"status\":\"live\",\"createdAt\":\"2026-01-02T00:00:00Z\",\"finishedAt\":\"2026-01-02T00:03:00Z\"}" ;;
+  /logs*) echo "$2" >> "$CALLS"; echo "{\"logs\":[{\"message\":\"built\"}]}" ;;
+esac; }
+'
+out="$(lib "$bl"'render_logs api 5')"
+expect "build log without an id: the newest deploy's window" "$out:$(grep -c 'type=build.*startTime=2026-01-02T00%3A00%3A00Z&endTime=2026-01-02T00%3A03%3A00Z' "$CALLS")" "built:1"
+
 # --- a failed pre-deploy command: its output from the app log, without the running instances' lines ---
 pd='render_id_of() { echo srv-a; }; render_owner_of() { echo own-a; }
 render_call() { case "$2" in

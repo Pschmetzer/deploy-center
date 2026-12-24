@@ -118,6 +118,13 @@ runs `tests/providers/*.sh`, the provider contract, against the fixtures in `tes
 `app-tests.sh` compiles the app's sources (without `App.swift`) with the files in `tests/app/` (one per topic, `main.swift` runs them; `tests/cli/` holds the CLI e2e tests the same way).
 The same tests run in Xcode: `open Package.swift`, scheme `AppTests` (or `swift run AppTests`), sandboxed like the shell suite; the contract tests are skipped there.
 
+The rules of [safe deploys](docs/SAFE-DEPLOY.md) (`--when-green`, the window, `verify`, the risk light) run in `script-tests.sh`
+with stand-ins for `gh`, `curl` and `vercel`. `DEPLOYS_NOW="fri 16:00 2026-11-13"` sets the time the window rules read (only with
+`DEPLOYS_TESTING=1`), `DEPLOYS_JOURNAL` where journal lines go.
+
+A field added to or renamed in a `--json` answer goes into its schema in `docs/schema/` too: `bash tests/json-schema-tests.sh`
+compares them with what the commands print.
+
 ## Website
 
 `site/` is the static website (deploycenter.app), published by the Website workflow. The docs
@@ -133,8 +140,18 @@ python3 -m http.server -d site 8000
 The first writes `site/docs/` and the docs part of `site/sitemap.xml`, and puts `VERSION` into
 `site/index.html`. The checks need no network. The last serves the site at http://localhost:8000.
 
-A new guide is a folder `site/guides/<slug>/index.html`, copied from a guide close to it. By hand:
+A new guide starts as one text file, English and German: copy `examples/guide-template.md` (it says what a guide needs),
+fill it in and run
 
+```bash
+python3 scripts/new-guide.py my-guide.md
+```
+
+That writes both pages with their JSON-LD, the cards, both sitemap entries and the `llms.txt` line. Guests are welcome:
+topics are in `docs/MISSING-GUIDES.md`, and `author: Your Name` in the file puts your name under the guide. Do not commit
+your text file. What the script writes, for a change by hand:
+
+- a folder `site/guides/<slug>/index.html`, in the frame of the other guides;
 - a card in `site/guides/index.html` and a `ListItem` for it in that page's ItemList JSON-LD;
 - its German twin in `site/de/anleitungen/<slug>/index.html`, with a card in `site/de/anleitungen/index.html`, and
   `hreflang` links between the two pages;
@@ -146,7 +163,8 @@ ItemList entry, sitemap entry or `llms.txt` line. A new docs page is one line in
 
 ## Translations
 
-Deploy Center speaks English and German. Help with either needs no Swift:
+Deploy Center speaks English and German. Help with either needs no Swift. Which German word goes with which English one, and
+when to write "Deploy Center" or `deploys`: [docs/i18n/TERMS.md](docs/i18n/TERMS.md).
 
 - **A German text in the app reads wrong:** search for the English text in `app/`, `shared/`,
   `widgets/` or `ios/App/`; it sits next to the German one in `L("English", "Deutsch")`. Change the

@@ -244,17 +244,3 @@ Erst auf Staging, dort ruhen lassen, dann denselben Commit nach Produktion bring
 - Wenn etwas schiefgeht: Ein Plattform-Rollback (`deploys rollback`) stellt den vorigen Build ohne neuen Code wieder her;
   ein Revert ist ein neuer Commit, der einen anderen rückgängig macht, und geht wieder über Staging. Siehe
   [die Team-Seite](TEAM.de.md#freigaben-fünf-typische-fälle).
-
-## Tests
-
-`tests/script-tests.sh` deckt alle vier ab, mit Attrappen für `gh`, `curl` und `vercel`, sodass kein
-Netzwerk benutzt wird:
-
-- CI, die grün, rot, langsam, nie fertig ist oder keine Checks hat
-- die Fenster-Regeln, auch über Mitternacht
-- `--force` und das Journal
-- verify: gesund, wackelig, 5xx, Timeout, `--no-rollback` und Strg-C im Countdown
-- die Risiko-Regeln
-
-`DEPLOYS_NOW="fri 16:00 2026-11-13"` setzt die Zeit, die die Fenster-Regeln lesen. `DEPLOYS_JOURNAL`
-legt fest, wohin die Journalzeilen gehen.

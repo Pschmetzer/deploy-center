@@ -70,22 +70,24 @@ fly_call() {
 # Fly app names are lowercase letters, digits and dashes.
 fly_valid() { case "$1" in ''|-*|*[!a-z0-9-]*) return 1 ;; esac; }
 
-# jq helpers. A machine state is mapped to a phase; stopped and suspended machines are normal on
-# Fly (autostop), so they count as ready.
+# jq helpers. A machine state is mapped to a phase; stopped, suspended and archived machines are normal
+# on Fly (autostop), so they count as ready. A state not listed here has no phase, never "ready".
+# https://fly.io/docs/machines/machine-states/
 FLY_JQ='
   '"${JQ_T-}"'
   def phase: if . == null then null
-    elif . == "failed" then "failed"
-    elif test("^(created|starting|replacing|updating|stopping|migrating|launching)") then "building"
-    elif test("^destroy") then "canceled"
-    else "ready" end;
+    elif . == "failed" or . == "launch_failed" then "failed"
+    elif test("^(creating|created|starting|restarting|replacing|updating|stopping|migrating|launching)$") then "building"
+    elif test("^(destroying|destroyed|replaced|migrated)$") then "canceled"
+    elif test("^(started|stopped|suspending|suspended|archived)$") then "ready"
+    else null end;
   # A stopped machine is normal (autostop) unless its last exit was a crash nobody asked for.
   def crashed: (.state == "stopped") and ([(.events // [])[] | select(.type == "exit")] | max_by(.timestamp // 0)
       | (.request.exit_event // empty) | (.requested_stop != true) and ((.exit_code // 0) != 0 or .oom_killed == true)) // false;
   # A started machine whose health check is critical does not serve: failed, not ready.
   def unhealthy: (.state == "started") and ([(.checks // [])[] | select(.status == "critical")] | length > 0);
   def mphase: if crashed or unhealthy then "failed" else (.state | phase) end;
-  def live: map(select((.state // "") | test("^destroy") | not));
+  def live: map(select((.state // "") | test("^(destroying|destroyed|replaced|migrated)$") | not));
 '
 
 fly_meta() {
@@ -143,7 +145,7 @@ fly_json() {
       | ($m | sort_by(.updated_at // "") | last // {}) as $new
       | ([$m[] | mphase]) as $ph
       | ([$m[] | select(.state == "started")] | length) as $up
-      | ([$m[] | select(.state == "stopped" or .state == "suspended") | select(crashed | not)] | length) as $idle
+      | ([$m[] | select(.state == "stopped" or .state == "suspended" or .state == "archived") | select(crashed | not)] | length) as $idle
       # deploy restarts the running machines, or starts the stopped ones (autostop is normal on Fly,
       # an app that is all stopped is not "paused"): with neither there is nothing it can do.
       | {name:$a.name, id:$a.name, auto:false, deployable:($up > 0 or $idle > 0),
@@ -156,6 +158,7 @@ fly_json() {
          fetchError:(.err // null),
          phase:(if .err then null elif ($ph | length) == 0 then null
                 elif ($ph | index("failed")) then "failed" elif ($ph | index("building")) then "building"
+                elif any($ph[]; . == null) then null
                 elif ($ph | index("canceled")) and (($ph | unique | length) == 1) then "canceled" else "ready" end),
          latestId:($new.id // null)})
     | sort_by(.name | ascii_downcase)'
@@ -222,7 +225,7 @@ fly_deploy_json() {
   # Autostop leaves an idle app with every machine stopped: then start those (not the crashed ones).
   if [ -z "$ids" ]; then
     verb=start
-    ids="$(printf '%s' "$ms" | jq -r "$FLY_JQ"'.[] | select(.state == "stopped" or .state == "suspended") | select(crashed | not) | .id')"
+    ids="$(printf '%s' "$ms" | jq -r "$FLY_JQ"'.[] | select(.state == "stopped" or .state == "suspended" or .state == "archived") | select(crashed | not) | .id')"
   fi
   [ -n "$ids" ] || { rm -f "$lock"; die "Fly.io: $app has no running or stopped machine to restart"; }
   first="$(printf '%s\n' "$ids" | head -n 1)"
@@ -247,7 +250,7 @@ fly_deploy_json() {
 }
 
 # One TSV line from a machine: <id> <phase> <state>.
-fly_tsv() { jq -r "$FLY_JQ"'if . == null then "none\t\tnone" else "\(.id)\t\(mphase)\t\(.state)" end'; }
+fly_tsv() { jq -r "$FLY_JQ"'if . == null then "none\t\tnone" else "\(.id)\t\(mphase // "")\t\(.state)" end'; }
 
 fly_status() {
   local app="$1" d="${2:-}" m
@@ -267,6 +270,7 @@ fly_status() {
       case "$(printf '%s' "$line" | cut -f2)" in
         failed) worst="$d$(printf '\t%s\t%s' failed "$(printf '%s' "$line" | cut -f3)")" ;;
         building) worst="$d$(printf '\t%s\t%s' building "$(printf '%s' "$line" | cut -f3)")" ;;
+        "") worst="$d$(printf '\t\t%s' "$(printf '%s' "$line" | cut -f3)")" ;;
       esac
     done ;;
   esac
