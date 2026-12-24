@@ -440,7 +440,7 @@ audit_gaps() {
 # journal to the team journal's `approved` line. An approval with no refusal before it (approved before anyone tried) has no
 # wait and is not in the median. The app has the same rule in ios/App/ApprovalStats.swift.
 audit_approvals() {
-  local days=90 names=0 fmt=text now tj out tjf
+  local days=90 names=0 fmt=text now out tjf
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; days="$2"; shift ;;
