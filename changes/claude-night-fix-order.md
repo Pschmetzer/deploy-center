@@ -1,0 +1,1 @@
+- The fix task of a failed night run keeps the end of the log (long logs lost exactly that), and the nightly tests can be switched off while a host cannot be read.
