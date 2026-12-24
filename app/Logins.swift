@@ -121,7 +121,10 @@ struct StoreLoginButton: View {
     static var seen: Set<String> { Set(UserDefaults.standard.stringArray(forKey: seenKey) ?? []) }
     static func storedHosts() -> Set<String> { Set(BrowserLogins.store.list().map(\.host)) }
     var unneeded: Set<String> { Set(UserDefaults.standard.stringArray(forKey: Self.unneededKey) ?? []) }
-    var allConnected: Bool { rows.allSatisfy { $0.state == "connected" } }
+    /// False until a list was read, and for an empty one: `allSatisfy` is true for no rows.
+    var allConnected: Bool { !rows.isEmpty && rows.allSatisfy { $0.state == "connected" } }
+    var expiringSoon: Int { rows.filter { $0.state == "expiring" }.count }
+    @Published private(set) var loaded = false, loadFailed = false
     var needSignIn: Int { rows.filter { $0.state == "missing" || $0.state == "expired" }.count }
 
     func setUnneeded(_ ids: Set<String>) {
@@ -161,7 +164,8 @@ struct StoreLoginButton: View {
 
     /// The apps from `deploys logins list`; false when the list could not be read.
     @discardableResult private func load() async -> Bool {
-        guard let all = LoginEntry.parse(try? await Tool.run(["logins", "list", "--json"], timeout: 60)) else { return false }
+        guard let all = LoginEntry.parse(try? await Tool.run(["logins", "list", "--json"], timeout: 60)) else { loadFailed = true; return false }
+        loadFailed = false; loaded = true
         let apps = all.filter { $0.kind == "app" }
         // Unreadable: the last answer stays.
         if let accounts = TestAccount.parse(try? await Tool.run(["logins", "test", "list", "--json"], timeout: 60)) { noLogin = TestAccount.withoutLogin(apps, accounts) }
@@ -266,7 +270,7 @@ struct LoginsButton: View {
         Button { overview.show() } label: {
             HStack(spacing: 5) {
                 Image(systemName: "key")
-                Text(L("Logins", "Anmeldungen") + (n == 0 ? "" : " (\(n))")).lineLimit(1)
+                Text(n == 0 ? L("Logins", "Anmeldungen") : L("Logins: \(n) missing", "Anmeldungen: \(n) fehlen")).lineLimit(1)
             }
             .padding(.horizontal, 10).padding(.vertical, 4)
             .background(Capsule().fill((n == 0 ? Color.accentColor : .orange).opacity(0.18)))
@@ -274,7 +278,7 @@ struct LoginsButton: View {
         }
         .buttonStyle(.plain).fixedSize()
         .help(L("The sign-in state of all your apps. The number: apps that need a sign-in.", "Der Anmeldestand aller deiner Apps. Die Zahl: Apps, die eine Anmeldung brauchen."))
-        .accessibilityLabel(n == 0 ? L("Logins", "Anmeldungen") : L("Logins, apps that need a sign-in: \(n)", "Anmeldungen, Apps, die eine Anmeldung brauchen: \(n)"))
+        .accessibilityLabel(n == 0 ? L("Logins", "Anmeldungen") : L("Logins, \(n) apps need a sign-in", "Anmeldungen, \(n) Apps brauchen eine Anmeldung"))
     }
 }
 
@@ -293,11 +297,24 @@ struct LoginsOverviewView: View {
         }
     }
 
+    /// Loading, unreadable and empty are told apart from "all connected"; "expires soon" has its own number.
+    private var headline: String {
+        let rows = overview.rows, n = overview.needSignIn, soon = overview.expiringSoon
+        if rows.isEmpty {
+            if overview.loadFailed { return L("The apps could not be read.", "Die Apps ließen sich nicht lesen.") }
+            return overview.loaded ? L("No apps with a sign-in.", "Keine Apps mit Anmeldung.") : L("Reading the apps …", "Apps werden gelesen …")
+        }
+        if n > 0 {
+            let base = L("\(n) of \(rows.count) apps need a sign-in", "\(n) von \(rows.count) Apps brauchen eine Anmeldung")
+            return soon > 0 ? base + L(", \(soon) expire soon", ", \(soon) laufen bald ab") : base
+        }
+        if soon > 0 { return L("\(soon) of \(rows.count) sign-ins expire soon", "\(soon) von \(rows.count) Anmeldungen laufen bald ab") }
+        return L("All apps are connected.", "Alle Apps sind verbunden.")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(overview.allConnected ? L("All apps are connected.", "Alle Apps sind verbunden.")
-                 : L("\(overview.needSignIn) of \(overview.rows.count) apps need a sign-in",
-                     "\(overview.needSignIn) von \(overview.rows.count) Apps brauchen eine Anmeldung")).font(.headline)
+            Text(headline).font(.headline)
             Text(L("Sign-ins of the built-in browser, read from the presence and expiry of its cookies. A site may have ended one earlier. Apps without a sign-in in their code are not listed.",
                    "Anmeldungen im eingebauten Browser, abgelesen an Vorhandensein und Ablauf seiner Cookies. Eine Seite kann sie schon früher beendet haben. Apps ohne Anmeldung im Code stehen nicht in der Liste."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -323,7 +340,7 @@ struct LoginsOverviewView: View {
             HStack {
                 Toggle(L("Show at start", "Beim Start zeigen"), isOn: $atStart)
                 Button(L("Sign in everywhere from Chrome", "Überall aus Chrome anmelden")) { Task { await overview.fromChrome() } }
-                    .disabled(overview.copying || overview.allConnected)
+                    .disabled(overview.copying || overview.needSignIn == 0)
                     .help(L("Copies the sign-ins of these apps from all your Chrome profiles. The keychain asks first.",
                             "Übernimmt die Anmeldungen dieser Apps aus allen deinen Chrome-Profilen. Der Schlüsselbund fragt vorher."))
                 Button(L("From Proton Pass …", "Aus Proton Pass …")) { Task { await overview.fromProtonPass() } }

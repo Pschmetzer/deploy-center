@@ -104,7 +104,7 @@ struct CheckMenu: View {
         .fixedSize()
         .layoutPriority(2)
         .task { InfoWatch.shared.start() }
-        .help(L("Check the repos for bugs and leaked keys", "Repos auf Bugs und geleakte Keys prüfen"))
+        .help(L("Check the repos for bugs and leaked keys. The number in brackets: open findings.", "Repos auf Bugs und geleakte Keys prüfen. Die Zahl in Klammern: offene Funde."))
         .accessibilityLabel(L("Check the repos", "Repos prüfen"))
     }
 }

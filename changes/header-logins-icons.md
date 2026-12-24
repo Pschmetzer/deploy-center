@@ -1,0 +1,1 @@
+- The header button says what its number counts ("Logins: 13 missing"), the Code checks tooltip names open findings, the Logins window tells loading, unreadable, empty, "expires soon" and missing apart, and project icons in memory expire like the file, with "Reload icon" in the context menu.
