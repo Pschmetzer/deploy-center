@@ -170,7 +170,7 @@
 
 <h2>Ask Claude what is waiting</h2>
 <p>The MCP server in <a href="https://github.com/Pschmetzer/deploy-center/tree/main/integrations/mcp"><code>integrations/mcp</code></a> lets Claude Code ask Deploy Center what is waiting to go live, read release notes and build logs, and, only if you turn it on, deploy one project after you said yes. It is read-only by default, and there is no “deploy everything” tool.</p>
-<p><b>In one click:</b> in the app, <b>Settings → Claude</b> connects Claude Desktop and Claude Code to the MCP server that comes with the app (it needs Node.js 18 or newer). Deploys stay off unless you allow them there.</p>
+<p><b>In one click:</b> in the app, <b>Settings → Claude</b> connects Claude Desktop and Claude Code to the MCP server that comes with the app (it needs Node.js 22 or newer). Deploys stay off unless you allow them there.</p>
 <p><b>The Claude Code plugin</b> brings the MCP server, skills, commands and hooks: after a push it says what is waiting, before a deploy it asks you first (with the risk and the deploy window), after a failed deploy it points to the diagnosis, and it writes a session heartbeat for Deploy Center when you turn on <code>session_control</code> (off by default). In a Claude Code session:</p>
 <pre tabindex="0" role="region" aria-label="Plugin install commands"><code class="language-text">/plugin marketplace add Pschmetzer/deploy-center
 /plugin install deploy-center@deploy-center</code></pre>
@@ -187,7 +187,7 @@
   <li><code>deploys-weekly</code>, <code>deploys-notes &lt;project&gt;</code>, <code>deploys-sessions</code>: the last 7 days, the release notes of what waits, the Claude Code sessions that hang (ending one, or handing it a message, only after your yes).</li>
 </ul>
 <p><b>By hand</b>, from a clone of the repo:</p>
-<pre tabindex="0" role="region" aria-label="Manual MCP server setup"><code class="language-bash"><span class="c"># needs Node 18+; replace /path/to/deploy-center with your clone of the repo</span>
+<pre tabindex="0" role="region" aria-label="Manual MCP server setup"><code class="language-bash"><span class="c"># needs Node 22+; replace /path/to/deploy-center with your clone of the repo</span>
 cd /path/to/deploy-center/integrations/mcp &amp;&amp; npm ci
 
 <span class="c"># read-only: what is waiting, notes, logs</span>

@@ -145,7 +145,8 @@ struct ErrorText: View {
         Label(text, systemImage: "xmark.octagon.fill")
             .font(.caption).foregroundStyle(Color.dangerText).textSelection(.enabled)
             .accessibilityLabel(L("Error: \(text)", "Fehler: \(text)"))
-            .onAppear { AccessibilityNotification.Announcement(L("Error: \(text)", "Fehler: \(text)")).post() }
+            // Also when another error takes this one's place: the view stays, only its text changes.
+            .onChange(of: text, initial: true) { _, t in AccessibilityNotification.Announcement(L("Error: \(t)", "Fehler: \(t)")).post() }
     }
 }
 

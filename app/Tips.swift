@@ -1,7 +1,7 @@
 // Deploy Center — A tip a day (FEA-111): one line in the menu bar about something the app can do.
 // Off in Settings → General.
 
-import Foundation
+import AppKit
 
 enum Tips {
     static let key = "tipOfTheDay"
@@ -22,7 +22,9 @@ enum Tips {
         Entry(text: L("A preview deploy builds without touching production.", "Ein Vorschau-Deploy baut, ohne Live anzufassen.")),
         Entry(text: L("\(SettingsTab.deploy.path): wait a few seconds before a build starts, to cancel in time.", "\(SettingsTab.deploy.path): ein paar Sekunden warten, bevor ein Build startet, um rechtzeitig abzubrechen.")),
         Entry(text: L("Demo mode hides project names for screenshots.", "Der Demo-Modus verbirgt Projektnamen für Screenshots.")),
-        Entry(text: L("⇧⌘U reads the summary aloud.", "⇧⌘U liest die Zusammenfassung vor.")),
+        // With VoiceOver on it is VoiceOver that speaks (Speech.say).
+        Entry(text: NSWorkspace.shared.isVoiceOverEnabled ? L("⇧⌘U has VoiceOver say the summary.", "⇧⌘U lässt VoiceOver die Zusammenfassung sagen.")
+                                                          : L("⇧⌘U reads the summary aloud.", "⇧⌘U liest die Zusammenfassung vor.")),
         Entry(text: L("A project can roll back by itself when its site fails the check (its details).", "Ein Projekt kann selbst zurückrollen, wenn seine Seite den Check nicht besteht (seine Details).")),
         Entry(text: L("Search understands words like is:failed, is:waiting and host:render – click to try is:failed.", "Die Suche versteht Wörter wie is:failed, is:waiting und host:render – klicke, um is:failed zu probieren."), action: .search("is:failed")),
         Entry(text: L("Shift-click a tick: everything between it and the last tick is ticked.", "⇧-Klick auf einen Haken: alles zwischen ihm und dem letzten Haken wird angehakt.")),

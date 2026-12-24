@@ -31,11 +31,13 @@ enum Health {
             L("jq is missing: no list can be read.", "jq fehlt: keine Liste ist lesbar."), "brew install jq")
         if let perl = d.perl {
             add("perl", tools, perl, L("perl is installed.", "perl ist installiert."),
-                L("perl is missing: no log goes to Claude.", "perl fehlt: kein Log geht an Claude."), "brew install perl")
+                L("perl is missing: no log goes to Claude.", "perl fehlt: kein Log geht an Claude."),
+                L("macOS ships perl in /usr/bin: check that your PATH includes it.", "macOS bringt perl in /usr/bin mit: Prüfe, ob dein PATH es enthält."))
         }
         if let curl = d.curl {
             add("curl", tools, curl, L("curl is installed.", "curl ist installiert."),
-                L("curl is missing: no platform can be asked.", "curl fehlt: keine Plattform ist erreichbar."), "brew install curl")
+                L("curl is missing: no platform can be asked.", "curl fehlt: keine Plattform ist erreichbar."),
+                L("macOS ships curl in /usr/bin: check that your PATH includes it.", "macOS bringt curl in /usr/bin mit: Prüfe, ob dein PATH es enthält."))
         }
         add("gh", "GitHub", d.githubCli, L("The GitHub CLI is installed.", "Die GitHub-CLI ist installiert."),
             L("The GitHub CLI is missing: waiting commits are not counted.", "Die GitHub-CLI fehlt: wartende Commits werden nicht gezählt."), "brew install gh")
@@ -132,6 +134,7 @@ struct HealthCard: View {
                         Button(L("Renew now", "Jetzt erneuern")) { store.openSettings(.platforms) }.controlSize(.small)
                             .help(L("\(SettingsTab.platforms.path): enter a new Render API key.", "\(SettingsTab.platforms.path): neuen Render-API-Schlüssel eingeben."))
                     } else if let f = c.fix, TerminalRun.allowed.contains(f) {
+                        CopyButton(title: L("Copy command", "Befehl kopieren")) { f }.controlSize(.small)
                         Button(L("Run in Terminal", "Im Terminal ausführen")) { TerminalRun.open(f) }.controlSize(.small)
                     }
                     Text(c.group).font(.caption).foregroundStyle(.secondary)
@@ -147,12 +150,19 @@ struct HealthCard: View {
                         do { store.doctor = try await Tool.json(["doctor"], as: Doctor.self, timeout: 60); store.doctorError = nil }
                         catch { store.doctorError = error.localizedDescription }
                         checking = false
+                        // A failed check is announced by its ErrorText.
+                        if store.doctorError == nil {
+                            let bad = Health.checks(store.doctor, budget: store.githubBudget, on: Set(store.enabledProviders.map(\.id)), seen: TokenAge.load()).filter { !$0.ok }.count
+                            AccessibilityNotification.Announcement(bad == 0 ? L("All checks passed.", "Alle Prüfungen bestanden.")
+                                : L(plural(bad, "problem", "problems") + " found.", plural(bad, "Problem", "Probleme") + " gefunden.")).post()
+                        }
                     }
                 }.disabled(checking)
                 CopyButton(title: L("Copy problems", "Probleme kopieren")) { Health.summary(checks) }
             }
             if let e = store.doctorError { ErrorText(e) }
-            Color.clear.frame(height: 0).task(id: store.doctor?.vercelLoggedIn) {
+            // Either login: a Render key added later is counted too.
+            Color.clear.frame(height: 0).task(id: "\(store.doctor?.vercelLoggedIn == true)/\(store.doctor?.renderKey == true)") {
                 guard let d = store.doctor else { return }
                 TokenAge.save(TokenAge.update(TokenAge.load(), signedIn: ["vercel": d.vercelLoggedIn, "render": d.renderKey]))
             }

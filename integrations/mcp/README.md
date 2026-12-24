@@ -11,7 +11,7 @@ It is read-only by default. Nothing here turns auto-deploy back on.
 
 ## Install
 
-Needs Node 20 or newer and the `deploys` CLI (it comes with Deploy Center).
+Needs Node 22 or newer and the `deploys` CLI (it comes with Deploy Center).
 
 ```bash
 cd integrations/mcp

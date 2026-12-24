@@ -132,8 +132,9 @@ struct AutofixSettings: View {
                     }
                     ForEach(Self.newestFirst(fires, limit: showAllFires ? fires.count : 10)) { f in
                         HStack {
-                            Text(uiDate(Date(timeIntervalSince1970: f.at), date: .abbreviated, time: .shortened))
+                            Text(uiRelative(Date(timeIntervalSince1970: f.at)))
                                 .foregroundStyle(.secondary)
+                                .help(uiDate(Date(timeIntervalSince1970: f.at), date: .abbreviated, time: .shortened))
                             Text(Demo.mask(f.project))
                             Spacer()
                             if f.status == "failed" { Image(systemName: "xmark.octagon.fill").foregroundStyle(Color.dangerText).accessibilityHidden(true) }
@@ -143,7 +144,7 @@ struct AutofixSettings: View {
                             if let n = f.prNumber, let s = f.prUrl, let url = URL(string: s), !Demo.on {
                                 Button("PR #\(n)") { SafeLink.open(url) }.buttonStyle(.link)
                             }
-                            if let s = f.session, let url = URL(string: s) {
+                            if let s = f.session, let url = URL(string: s), !Demo.on {
                                 Button(L("Session", "Sitzung")) { SafeLink.open(url) }.buttonStyle(.link)
                             }
                         }
@@ -170,13 +171,21 @@ struct AutofixSettings: View {
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: {
             Text(L("Failed builds' logs go to the cloud routine, which may open a pull request. Nothing is merged or deployed by it. Use Test to see which projects would be sent.",
-                   "Die Logs fehlgeschlagener Builds gehen an die Cloud-Routine, die einen Pull Request öffnen kann. Gemergt oder deployt wird dadurch nichts. Mit Testen siehst du, welche Projekte gesendet würden."))
+                   "Die Logs fehlgeschlagener Builds gehen an die Cloud-Routine, die einen Pull Request öffnen kann. Gemergt oder deployt wird dadurch nichts. Mit Testen siehst du, welche Projekte gesendet würden.")
+                 + Self.failedLine(items.filter(\.failed).map { Demo.mask($0.name) }))
         }
     }
 
     private func check(_ ok: Bool) -> some View {
         Image(systemName: ok ? "checkmark.circle.fill" : "circle").foregroundStyle(ok ? Color.good : .secondary)
             .accessibilityLabel(Self.savedLabel(ok))
+    }
+
+    /// The projects whose build fails now, under the "Run now" question; empty without one.
+    static func failedLine(_ names: [String]) -> String {
+        guard !names.isEmpty else { return "" }
+        let more = names.count > 8 ? L(" and \(names.count - 8) more", " und \(names.count - 8) weitere") : ""
+        return "\n\n" + L("Failing now: ", "Gerade fehlgeschlagen: ") + names.prefix(8).joined(separator: ", ") + more
     }
 
     /// What VoiceOver says for the saved / not saved mark.

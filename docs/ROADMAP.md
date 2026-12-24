@@ -805,86 +805,86 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Hardcodierte Adressen verstreut: `console.anthropic.com` (ClaudeAI.swift), `claude.ai/code/routines` (Autofix.swift), `dashboard.render.com` (SetupViews.swift) …
 - „USD“ ist an vielen Stellen als Literal (CostInsights, CostsSheet, Savings, Guard).
 - Zwei Tagesformatierer für UTC-Tage (`CostsSheet.dayFormat` und `SavingsFormat.dayParser`) mit denselben Einstellungen; zusammenlegen.
-- Magische Zahlen (90 Tage TokenAge, 1800 s Cache, 20 h Ruhezeit, 300 Checks, 500 Einträge, 12 h Neuladen) verstreut.
-- Journal.swift `private600` doppelt `PrivateFile`: ein Weg für „nur-lesbar-für-Benutzer“ (siehe Fund 36).
+- [x] Magische Zahlen (90 Tage TokenAge, 1800 s Cache, 20 h Ruhezeit, 300 Checks, 500 Einträge, 12 h Neuladen) verstreut. (schon gelöst: benannt in `Timing`, `TokenAge.limitDays`, `QuietDigest.maxAge`, `Journal.maxEntries`, `SiteLog`)
+- [x] Journal.swift `private600` doppelt `PrivateFile`: ein Weg für „nur-lesbar-für-Benutzer“ (siehe Fund 36). (schon gelöst: nur noch `PrivateFile`)
 - ClaudeConnect.swift ist 669 Zeilen mit Konfig, Dateien, Umgebung, Prozess, Zustand, Ansicht und Hinweiszeile.
 - Wiederholtes Muster „busy/message/failed/run/reload“ in Guard, Autofix, Team, ClaudeAISettings (je ~25 Zeilen).
-- `TeamConfig.observers` (Team.swift) ist dekodiert, aber ungenutzt; entweder anzeigen oder entfernen.
-- `Speech.say` nutzt `AVSpeechSynthesizer` statisch; ein Test-Ersatz (`protocol Voice`) würde die Logik (VoiceOver/Stimme/Sprache) testbar machen.
-- CostsSheet.swift: „≈ … im Monat bei diesem Tempo“ rechnet immer mit 30 Tagen (`average * 30`), während `budgetLine` die echte Monatslänge nutzt (`daysInMonth`).
-- CostInsights.swift: `monthly(week:)` rechnet ebenfalls fest `/ 7 * 30`; Budgetampel und Monatsbudget-Zeile nutzen unterschiedliche Monatslängen.
-- Guard.swift: Der Bestätigungsdialog nennt die Dauer, aber nicht die Zielprojekte bei „Alle“ in der Titelzeile (nur im Text, `warning`); mit mehr als 8 Projekten …
-- ClaudeAI.swift: Beim Sprachwechsel in den Release-Notes wird erneut gefragt (kostet Tokens), ohne den Hinweis vorher.
-- Journal.swift: Die Dauer „125:03“ (Minuten:Sekunden) ab einer Stunde schwer lesbar; ab 60 Minuten „2 h 05“.
-- PhoneLinkMac.swift: „Übergeben vor …“ nennt nicht, welche Schlüssel (Vercel/Render/GitHub) gesendet wurden; eine Zeile „Vercel ✓ Render ✓ GitHub –“ gibt Klarheit.
-- Team.swift: Das Feld „Weiteres Repo“ prüft nicht, ob das Repo existiert/lesbar ist, bevor „Hinzufügen“ den Aufruf startet; ein Tippfehler zeigt erst den Skriptfehler.
-- Tips.swift: Der Tipp „⇧⌘U liest die Zusammenfassung vor“ erscheint auch, wenn der Nutzer VoiceOver nutzt (dann wird per Ansage gelesen, Speech.swift); Tipps an den …
-- Render-Schlüssel hat volle Rechte, die Mac-UI sagt es nicht.
+- [x] `TeamConfig.observers` (Team.swift) ist dekodiert, aber ungenutzt; entweder anzeigen oder entfernen.
+- [x] `Speech.say` nutzt `AVSpeechSynthesizer` statisch; ein Test-Ersatz (`protocol Voice`) würde die Logik (VoiceOver/Stimme/Sprache) testbar machen.
+- [x] CostsSheet.swift: „≈ … im Monat bei diesem Tempo“ rechnet immer mit 30 Tagen (`average * 30`), während `budgetLine` die echte Monatslänge nutzt (`daysInMonth`). (schon gelöst: Hochrechnung aus `CostForecast`, sonst `daysInMonth`)
+- [x] CostInsights.swift: `monthly(week:)` rechnet ebenfalls fest `/ 7 * 30`; Budgetampel und Monatsbudget-Zeile nutzen unterschiedliche Monatslängen. (schon gelöst: die Ampel rechnet in `budgetLight` mit `daysInMonth`)
+- [x] Guard.swift: Der Bestätigungsdialog nennt die Dauer, aber nicht die Zielprojekte bei „Alle“ in der Titelzeile (nur im Text, `warning`); mit mehr als 8 Projekten …
+- [x] ClaudeAI.swift: Beim Sprachwechsel in den Release-Notes wird erneut gefragt (kostet Tokens), ohne den Hinweis vorher.
+- [x] Journal.swift: Die Dauer „125:03“ (Minuten:Sekunden) ab einer Stunde schwer lesbar; ab 60 Minuten „2 h 05“. (schon gelöst: `Journal.duration`)
+- [x] PhoneLinkMac.swift: „Übergeben vor …“ nennt nicht, welche Schlüssel (Vercel/Render/GitHub) gesendet wurden; eine Zeile „Vercel ✓ Render ✓ GitHub –“ gibt Klarheit.
+- [x] Team.swift: Das Feld „Weiteres Repo“ prüft nicht, ob das Repo existiert/lesbar ist, bevor „Hinzufügen“ den Aufruf startet; ein Tippfehler zeigt erst den Skriptfehler.
+- [x] Tips.swift: Der Tipp „⇧⌘U liest die Zusammenfassung vor“ erscheint auch, wenn der Nutzer VoiceOver nutzt (dann wird per Ansage gelesen, Speech.swift); Tipps an den …
+- [x] Render-Schlüssel hat volle Rechte, die Mac-UI sagt es nicht.
 - Ein Vercel-Token pro Gerät statt eines geteilten.
-- Vercel-Token auf dem Mac vor dem Sichern prüfen. "Sichern" speichert ungeprüft; einmal `/v2/user` aufrufen und "Angemeldet als …" oder den Fehler zeigen, bevor es aufs …
-- Jeder neue Ersparnis-Wert startet drei Prozesse. [Rest offen]
-- "Alle Geräte trennen" erzeugt neue Tokens. Ausschalten entfernt nur das iCloud-Element; per QR übernommene Schlüssel bleiben gültig. Status: PR (Hinweis in der Fußzeile unter Einstellungen → iPhone) [dc-task:3953237095]
+- [x] Vercel-Token auf dem Mac vor dem Sichern prüfen. "Sichern" speichert ungeprüft; einmal `/v2/user` aufrufen und "Angemeldet als …" oder den Fehler zeigen, bevor es aufs …
+- [x] Jeder neue Ersparnis-Wert startet drei Prozesse. [Rest offen]
+- [x] "Alle Geräte trennen" erzeugt neue Tokens. Ausschalten entfernt nur das iCloud-Element; per QR übernommene Schlüssel bleiben gültig. Status: PR (Hinweis in der Fußzeile unter Einstellungen → iPhone) [dc-task:3953237095] (schon gelöst: die Fußzeile in PhoneLinkMac.swift sagt es)
 - Mac zeigt nicht, ob das iPhone gelesen hat. Der iCloud-Weg gibt keine Rückmeldung; Mac-Seite sieht nur "Übergeben vor 3 Min." Optional: das iPhone schreibt einen …
-- Live Activity auf der Apple Watch. Mit iOS 18/watchOS 11 erscheint sie im Smart Stack, wenn `supplementalActivityFamilies([.small])` und `@Environment(\.activityFamily)` …
-- Widgetzeilen mit Wartezeit. Die Zeile zeigt Commits und PRs, nicht "wartet seit 2 Tagen" (`since` ist im Snapshot): `Text(date, style: .relative)` ohne …
-- StandBy/Nachtmodus-Variante. In StandBy rendert `systemSmall` auf Schwarz mit rotem Tint; `widgetRenderingMode` prüfen und Akzentfarben durch Symbolformen ersetzen … [Rest offen]
-- Widget-Timeline liest Datei mehrfach. `Provider.getTimeline`, `configurationDisplayName`, `description` und `Words(DeploySnapshot.read())` lesen und dekodieren … [Rest offen]
-- Live-Activity-Status nur per Symbol/Farbe in der Insel (kompakt). [Rest offen: ohne Farbe]
-- Node-Version steht viermal verschieden da. `app/ClaudeConnect.swift` sagt „Node.js 18“, `site/claude-code/index.html` „Node 18+“, `integrations/mcp/README.md` „Node 20“ …
-- „Update now“ in den Einstellungen gibt es nicht mehr.
+- [x] Live Activity auf der Apple Watch. Mit iOS 18/watchOS 11 erscheint sie im Smart Stack, wenn `supplementalActivityFamilies([.small])` und `@Environment(\.activityFamily)` … (schon gelöst: LiveActivityWidget.swift hat beides)
+- [x] Widgetzeilen mit Wartezeit. Die Zeile zeigt Commits und PRs, nicht "wartet seit 2 Tagen" (`since` ist im Snapshot): `Text(date, style: .relative)` ohne …
+- [x] StandBy/Nachtmodus-Variante. In StandBy rendert `systemSmall` auf Schwarz mit rotem Tint; `widgetRenderingMode` prüfen und Akzentfarben durch Symbolformen ersetzen … [Rest offen] (schon gelöst: jeder Zustand hat ein eigenes Symbol, Zahlen sind `widgetAccentable`, Namen nachts verborgen)
+- [x] Widget-Timeline liest Datei mehrfach. `Provider.getTimeline`, `configurationDisplayName`, `description` und `Words(DeploySnapshot.read())` lesen und dekodieren … [Rest offen]
+- [x] Live-Activity-Status nur per Symbol/Farbe in der Insel (kompakt). [Rest offen: ohne Farbe]
+- [x] Node-Version steht viermal verschieden da. `app/ClaudeConnect.swift` sagt „Node.js 18“, `site/claude-code/index.html` „Node 18+“, `integrations/mcp/README.md` „Node 20“ …
+- [x] „Update now“ in den Einstellungen gibt es nicht mehr. (schon gelöst: „Jetzt suchen …“ unter Einstellungen → Allgemein)
 - Eine dritte und vierte Sprache gezielt vorbereiten. [Rest offen]
-- FirstStart.swift – „\(autoOn.count) projects“ ohne Einzahl; `plural()` aus Controls.swift nutzen.
-- FirstStart.swift/:43 – nur „Überspringen“/„Fertig“ setzen `done`; Esc/Schließen nicht, Erste Schritte erscheint erneut (prüfen).
-- FirstStart.swift – Schrittwechsel per `AccessibilityNotification.Announcement` ansagen, Titel `.isHeader`.
-- FirstStart.swift – „Ausschalten“ ohne Rückmeldung/Undo; Picker springt still zurück.
-- WeekGoals.swift – `Demo.mask` auf zusammengesetzten Schlüssel „platform/name“, Demo zeigt echte Namen (prüfen).
-- WeekGoals.swift – „Seit 90 Tagen kein Deploy“ nennt gelöschte/umbenannte Projekte; gegen `store.allItems` abgleichen.
-- WeekGoals.swift – `Color.red/.orange` für Text statt `Color.warningText`.
-- WeekGoals.swift – 90 Tage fest, nur 8 Zeilen ohne „+N weitere“; Schwelle einstellbar, Zeile anklickbar.
-- HealthCard.swift – `TokenAge.update` nur bei Änderung von `vercelLoggedIn`; später hinzugefügter Render-Key wird nie erfasst (prüfen).
-- HealthCard.swift – „Erneut prüfen“ schluckt Fehler (`try?`); `doctorError` zeigen.
-- HealthCard.swift – pro Zeile vier VoiceOver-Elemente; `.accessibilityElement(children: .combine)`, Ergebnis ansagen.
-- HealthCard.swift – Fix-Befehle nur selektierbar; „Kopieren“ und „Im Terminal öffnen“ (nie automatisch ausführen).
-- HealthCard.swift – Hinweis „brew install perl/curl“ für mitgelieferte Tools irreführend (prüfen).
-- CostInsights.swift – `Currency(code:"USD")` nutzt System-Locale statt App-Sprache; `.locale(uiLocale)`, gleiches in widgets/DeployWidget.swift.
-- CostInsights.swift – `onceADaySaving` nimmt feste 7 Tage an (prüfen).
-- CostInsights.swift – `|` im Projektnamen zerstört die Markdown-Tabelle; maskieren.
-- LogSearch.swift – Logs sequenziell, Fehler `try?` verschluckt; TaskGroup (max. 4) und „n Logs nicht lesbar“.
-- LogSearch.swift – Gruppierung/Suche im `body` je Tastendruck; cachen und entprellen.
-- LogSearch.swift – Suchfeld ohne Fokus, 20-Treffer-Grenze ohne Hinweis, Treffer nicht anklickbar.
-- LogSearch.swift – Fehlergruppe: „Mit Claude beheben“, „Signatur kopieren“, „Nur diese Projekte zeigen“.
-- LogSearch.swift – kein „Neu laden“, kein Lesezeitpunkt.
-- Notify.swift – 30-Min-Wiederholung umgeht die Ruhezeit; gegen `quiet(...)` prüfen.
-- Notify.swift – Hauptschalter blockt auch `failed`/`rollBack`; Option „Live kaputt immer melden“ oder dokumentieren.
-- Notify.swift – bei `.denied` kein Hinweis plus Knopf zu den Systemeinstellungen (prüfen).
-- Notify.swift – `didReceive` bei Kaltstart evtl. vor `onAction`/`onOpen`; letzte Antwort puffern (prüfen).
-- Notify.swift – `threadIdentifier` je Plattform, `summaryArgument` Projektname.
-- QuietDigest.swift – Sammelmeldung ohne Aktion/Kategorie; „Journal zeigen“, Fehlschläge zuerst.
-- QuietDigest.swift – geplante Sammelmeldung nicht neu geplant, wenn `quietTo` geändert wird.
+- [x] FirstStart.swift – „\(autoOn.count) projects“ ohne Einzahl; `plural()` aus Controls.swift nutzen. (schon gelöst: eigene Einzahl)
+- [x] FirstStart.swift/:43 – nur „Überspringen“/„Fertig“ setzen `done`; Esc/Schließen nicht, Erste Schritte erscheint erneut (prüfen). (schon gelöst: `onDisappear` setzt `done`)
+- [x] FirstStart.swift – Schrittwechsel per `AccessibilityNotification.Announcement` ansagen, Titel `.isHeader`. (schon gelöst)
+- [x] FirstStart.swift – „Ausschalten“ ohne Rückmeldung/Undo; Picker springt still zurück. (schon gelöst: Haken statt Picker, Ergebnis angezeigt und angesagt)
+- [x] WeekGoals.swift – `Demo.mask` auf zusammengesetzten Schlüssel „platform/name“, Demo zeigt echte Namen (prüfen). (schon gelöst: nur der Name wird maskiert)
+- [x] WeekGoals.swift – „Seit 90 Tagen kein Deploy“ nennt gelöschte/umbenannte Projekte; gegen `store.allItems` abgleichen. (schon gelöst: `WeekGoals.existing`)
+- [x] WeekGoals.swift – `Color.red/.orange` für Text statt `Color.warningText`. (schon gelöst)
+- [x] WeekGoals.swift – 90 Tage fest, nur 8 Zeilen ohne „+N weitere“; Schwelle einstellbar, Zeile anklickbar.
+- [x] HealthCard.swift – `TokenAge.update` nur bei Änderung von `vercelLoggedIn`; später hinzugefügter Render-Key wird nie erfasst (prüfen).
+- [x] HealthCard.swift – „Erneut prüfen“ schluckt Fehler (`try?`); `doctorError` zeigen. (schon gelöst)
+- [x] HealthCard.swift – pro Zeile vier VoiceOver-Elemente; `.accessibilityElement(children: .combine)`, Ergebnis ansagen.
+- [x] HealthCard.swift – Fix-Befehle nur selektierbar; „Kopieren“ und „Im Terminal öffnen“ (nie automatisch ausführen).
+- [x] HealthCard.swift – Hinweis „brew install perl/curl“ für mitgelieferte Tools irreführend (prüfen).
+- [x] CostInsights.swift – `Currency(code:"USD")` nutzt System-Locale statt App-Sprache; `.locale(uiLocale)`, gleiches in widgets/DeployWidget.swift. (schon gelöst: `uiLocale` bzw. `Words.locale`)
+- [x] CostInsights.swift – `onceADaySaving` nimmt feste 7 Tage an (prüfen). (richtig so: `deploys costs` zählt die Builds der letzten 7 Tage)
+- [x] CostInsights.swift – `|` im Projektnamen zerstört die Markdown-Tabelle; maskieren. (schon gelöst: `mdCell`)
+- [x] LogSearch.swift – Logs sequenziell, Fehler `try?` verschluckt; TaskGroup (max. 4) und „n Logs nicht lesbar“.
+- [x] LogSearch.swift – Gruppierung/Suche im `body` je Tastendruck; cachen und entprellen.
+- [x] LogSearch.swift – Suchfeld ohne Fokus, 20-Treffer-Grenze ohne Hinweis, Treffer nicht anklickbar. (schon gelöst)
+- [x] LogSearch.swift – Fehlergruppe: „Mit Claude beheben“, „Signatur kopieren“, „Nur diese Projekte zeigen“.
+- [x] LogSearch.swift – kein „Neu laden“, kein Lesezeitpunkt. (schon gelöst)
+- [x] Notify.swift – 30-Min-Wiederholung umgeht die Ruhezeit; gegen `quiet(...)` prüfen. (schon gelöst: `repeatWait`)
+- [x] Notify.swift – Hauptschalter blockt auch `failed`/`rollBack`; Option „Live kaputt immer melden“ oder dokumentieren.
+- [x] Notify.swift – bei `.denied` kein Hinweis plus Knopf zu den Systemeinstellungen (prüfen). (schon gelöst: Einstellungen zeigen Hinweis und Knopf)
+- [x] Notify.swift – `didReceive` bei Kaltstart evtl. vor `onAction`/`onOpen`; letzte Antwort puffern (prüfen). (schon gelöst: `NotifyRouter.waiting`)
+- [x] Notify.swift – `threadIdentifier` je Plattform, `summaryArgument` Projektname. (schon gelöst)
+- [x] QuietDigest.swift – Sammelmeldung ohne Aktion/Kategorie; „Journal zeigen“, Fehlschläge zuerst. (schon gelöst: Klick zeigt die Liste; Fehler werden nie zurückgehalten)
+- [x] QuietDigest.swift – geplante Sammelmeldung nicht neu geplant, wenn `quietTo` geändert wird. (schon gelöst: `rescheduleDigest`)
 - Team.swift – fremde deploy-center.json wird ohne Bestätigung übernommen; Diff zeigen, einmal bestätigen.
-- Team.swift – `fromFile` parst Menschentext; strukturiertes Feld `source:"file"` vom Skript verlangen.
-- Team.swift – „Neu lesen“ ohne Zeitpunkt/Ergebnis; Kopie-Hinweis mit Warnsymbol.
-- Team.swift – `⚠︎` als Zeichen; `Label` mit Symbol und `.accessibilityLabel`.
-- Autofix.swift – „Jetzt ausführen“ schickt Build-Logs an eine Cloud-Routine ohne Rückfrage; einmalige Bestätigung mit Projektliste.
-- Autofix.swift – PR-Link im Demo-Modus ausgeblendet, Sitzungs-Link nicht (prüfen).
-- Autofix.swift – Token-Feld erzwingt `sk-ant-` hart; Hinweis statt Sperre (prüfen).
-- Autofix.swift – Übergabenliste unbegrenzt; letzte 10, relative Zeit.
-- Controls.swift – `ErrorText` ohne VoiceOver-Ansage.
+- [x] Team.swift – `fromFile` parst Menschentext; strukturiertes Feld `source:"file"` vom Skript verlangen.
+- [x] Team.swift – „Neu lesen“ ohne Zeitpunkt/Ergebnis; Kopie-Hinweis mit Warnsymbol.
+- [x] Team.swift – `⚠︎` als Zeichen; `Label` mit Symbol und `.accessibilityLabel`. (schon gelöst)
+- [x] Autofix.swift – „Jetzt ausführen“ schickt Build-Logs an eine Cloud-Routine ohne Rückfrage; einmalige Bestätigung mit Projektliste.
+- [x] Autofix.swift – PR-Link im Demo-Modus ausgeblendet, Sitzungs-Link nicht (prüfen).
+- [x] Autofix.swift – Token-Feld erzwingt `sk-ant-` hart; Hinweis statt Sperre (prüfen). (richtig so: das Skript verlangt `sk-ant-`, der Hinweis steht darunter)
+- [x] Autofix.swift – Übergabenliste unbegrenzt; letzte 10, relative Zeit.
+- [x] Controls.swift – `ErrorText` ohne VoiceOver-Ansage.
 - Controls.swift – `CopyButton`-Timer setzt vorzeitig zurück; Task merken/abbrechen (auch CostsSheet.swift).
-- Controls.swift – `SafeLink.open` bei unzulässigem Link ohne Rückmeldung.
-- Controls.swift – `onChange(windowRequest)` kann zweites Hauptfenster öffnen (prüfen).
-- Confirm.swift – jede Prüfung fragt neu nach Touch ID; `touchIDAuthenticationAllowableReuseDuration` ~30 s.
+- [x] Controls.swift – `SafeLink.open` bei unzulässigem Link ohne Rückmeldung. (schon gelöst: Ton und Ansage)
+- [x] Controls.swift – `onChange(windowRequest)` kann zweites Hauptfenster öffnen (prüfen). (schon gelöst: `MainWindowFront`)
+- [x] Confirm.swift – jede Prüfung fragt neu nach Touch ID; `touchIDAuthenticationAllowableReuseDuration` ~30 s. (bewusst nicht: würde die Eigentümerprüfung lockern)
 - Confirm.swift – `runModal` blockiert Main-Thread; als Sheet, Hinweis welches Wort zu tippen ist.
-- Confirm.swift – Name-Check per Einfügen ohne Hinschauen bestätigbar (Abwägung).
+- [x] Confirm.swift – Name-Check per Einfügen ohne Hinschauen bestätigbar (Abwägung). (bewusst so: Einfügen zu sperren träfe VoiceOver und Passwortmanager)
 - CommandPalette.swift – feste `asyncAfter(0.3)` nach Mitteilungsaktion kollidiert mit offenem Alert/Sheet (prüfen).
-- CommandPalette.swift `.showAll` – setzt nur `true`; Umschalter wie die Nachbarn.
-- CommandPalette.swift `.reload` – `autoRefresh()` kann stumm nichts tun (prüfen).
-- mehrfach `NSApp.activate(ignoringOtherApps:)` veraltet (prüfen Deployment-Target).
-- CommandPalette.swift PaletteHotKey – Registrierungsfehler (Kürzel belegt) unsichtbar (prüfen).
-- DetailViews.swift – Log-Poll pollt in 1-s-Schleife bei inaktiver App; `didBecomeActive` abwarten.
-- DetailViews.swift – Fehler-Navigationsknöpfe verdecken letzte Logzeilen; in Leiste unter dem Log.
-- Snapshot.swift – Widget-Snapshot enthält `message` (Commit-Zeile), die kein Layout zeigt; Datensparsamkeit.
-- Snapshot.swift – `reloadAllTimelines()`; `reloadTimelines(ofKind:)`.
+- [x] CommandPalette.swift `.showAll` – setzt nur `true`; Umschalter wie die Nachbarn. (richtig so: der Befehl heißt „Alle Plattformen zeigen“)
+- [x] CommandPalette.swift `.reload` – `autoRefresh()` kann stumm nichts tun (prüfen). (geprüft: nur, wenn schon gelesen wird)
+- [x] mehrfach `NSApp.activate(ignoringOtherApps:)` veraltet (prüfen Deployment-Target). (bewusst so: `activate()` holt eine Menüleisten-App nicht zuverlässig nach vorn)
+- [x] CommandPalette.swift PaletteHotKey – Registrierungsfehler (Kürzel belegt) unsichtbar (prüfen). (schon gelöst: die Einstellungen sagen es)
+- [x] DetailViews.swift – Log-Poll pollt in 1-s-Schleife bei inaktiver App; `didBecomeActive` abwarten. (schon gelöst: `PollPace.waitUntilActive`)
+- [x] DetailViews.swift – Fehler-Navigationsknöpfe verdecken letzte Logzeilen; in Leiste unter dem Log. (schon gelöst)
+- [x] Snapshot.swift – Widget-Snapshot enthält `message` (Commit-Zeile), die kein Layout zeigt; Datensparsamkeit.
+- [x] Snapshot.swift – `reloadAllTimelines()`; `reloadTimelines(ofKind:)`. (richtig so: „nur heute“ lädt schon je Art, sonst betrifft die Änderung alle Widgets)
 - [x] Spotlight.swift – kein `expirationDate`; `.distantFuture` (prüfen).
 - [x] Spotlight.swift – keine `keywords`, kein Logo; versteckte Projekte nicht indizieren (prüfen). (ohne eigenes Logo)
 - [x] widgets/DeployWidget.swift – Zeilen ohne Hint/Zustand im Label; `.isLink`. (schon gelöst: Zeilen sind Links, der Zustand steht im Text)

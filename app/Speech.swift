@@ -31,44 +31,62 @@ struct SpeechQueue: Equatable {
     static func interrupts(_ p: Priority, current: Priority) -> Bool { p == .high && current < .high }
 }
 
+/// Who speaks: the Mac, or a stand-in in the tests.
+@MainActor protocol Voice: AnyObject {
+    var voiceOver: Bool { get }
+    var speaking: Bool { get }
+    func announce(_ text: AttributedString)
+    /// Calls `Speech.next()` once it has ended or was cut off.
+    func speak(_ text: String, language: String)
+    func cutOff()
+}
+
+@MainActor final class MacVoice: NSObject, Voice, AVSpeechSynthesizerDelegate {
+    private let synth = AVSpeechSynthesizer()
+    var voiceOver: Bool { NSWorkspace.shared.isVoiceOverEnabled }
+    var speaking: Bool { synth.isSpeaking }
+    func announce(_ text: AttributedString) { AccessibilityNotification.Announcement(text).post() }
+    func speak(_ text: String, language: String) {
+        synth.delegate = self
+        let u = AVSpeechUtterance(string: text)
+        u.voice = AVSpeechSynthesisVoice(language: language) ?? AVSpeechSynthesisVoice(language: AVSpeechSynthesisVoice.currentLanguageCode())
+        synth.speak(u)
+    }
+    func cutOff() { synth.stopSpeaking(at: .immediate) }
+    nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { Task { @MainActor in Speech.next() } }
+    nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) { Task { @MainActor in Speech.next() } }
+}
+
 @MainActor
 enum Speech {
     static let resultsKey = "speakResults"
-    private static let synth = AVSpeechSynthesizer()
+    static var voice: any Voice = MacVoice()
 
     private static var queue = SpeechQueue()
     private static var current: SpeechQueue.Priority?
-    private final class Finisher: NSObject, AVSpeechSynthesizerDelegate {
-        func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { Task { @MainActor in Speech.next() } }
-        func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) { Task { @MainActor in Speech.next() } }
-    }
-    private static let finisher: Finisher = { let f = Finisher(); synth.delegate = f; return f }()
 
     /// `priority`: a failure is `.high` and cuts off a lower line; the rest waits its turn (never more than a few lines).
     static func say(_ text: String, priority: SpeechQueue.Priority = .normal) {
-        if NSWorkspace.shared.isVoiceOverEnabled {
+        if voice.voiceOver {
             // High priority: a long summary is not cut off by the next announcement (IDEEN-11 200).
             var a = AttributedString(text)
             a.accessibilitySpeechAnnouncementPriority = priority == .low ? .low : .high
-            AccessibilityNotification.Announcement(a).post()
+            voice.announce(a)
             return
         }
-        _ = finisher
         queue.push(text, priority)
-        if let c = current, synth.isSpeaking {
+        if let c = current, voice.speaking {
             // Said now: only a failure over a lower line cuts in; it then speaks first (`next` skips the cancelled one).
-            if SpeechQueue.interrupts(priority, current: c) { synth.stopSpeaking(at: .immediate) }
+            if SpeechQueue.interrupts(priority, current: c) { voice.cutOff() }
             return
         }
         next()
     }
 
-    private static func next() {
-        guard !synth.isSpeaking, let item = queue.pop() else { if !synth.isSpeaking { current = nil }; return }
-        let u = AVSpeechUtterance(string: item.text)
-        u.voice = AVSpeechSynthesisVoice(language: isGerman ? "de-DE" : "en-US") ?? AVSpeechSynthesisVoice(language: AVSpeechSynthesisVoice.currentLanguageCode())
+    static func next() {
+        guard !voice.speaking, let item = queue.pop() else { if !voice.speaking { current = nil }; return }
         current = item.priority
-        synth.speak(u)
+        voice.speak(item.text, language: isGerman ? "de-DE" : "en-US")
     }
 
     /// "3 projects wait, 1 failed, 2 running" – only the parts that are not zero.

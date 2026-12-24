@@ -8,7 +8,7 @@ import AppIntents
 /// Control Center and the Action button: reads the list again. A tap opens the app, which reads it (the extension holds no keys).
 struct RefreshControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
-        let w = Words(DeploySnapshot.read())
+        let w = galleryWords
         return StaticControlConfiguration(kind: "app.deploycenter.ios.control.refresh") {
             ControlWidgetButton(action: OpenURLIntent(URL(string: "deploycenter://reload")!)) {
                 Label(w("Refresh now", "Jetzt aktualisieren"), systemImage: "arrow.clockwise")
@@ -31,7 +31,7 @@ struct WaitingControl: ControlWidget {
         }
     }
     var body: some ControlWidgetConfiguration {
-        let w = Words(DeploySnapshot.read())
+        let w = galleryWords
         return StaticControlConfiguration(kind: "app.deploycenter.ios.control.waiting", provider: Value()) { n in
             ControlWidgetButton(action: OpenURLIntent(URL(string: "deploycenter://")!)) {
                 if n < 0 { Label(w("Open Deploy Center", "Deploy Center öffnen"), systemImage: "paperplane") }
@@ -55,7 +55,7 @@ struct SpeedStateControl: ControlWidget {
         }
     }
     var body: some ControlWidgetConfiguration {
-        let w = Words(DeploySnapshot.read())
+        let w = galleryWords
         return StaticControlConfiguration(kind: DeploySnapshot.speedStateControlKind, provider: Value()) { v in
             ControlWidgetButton(action: OpenURLIntent(URL(string: "deploycenter://")!)) {
                 if v < 0 { Label(w("Speed mode unknown", "Speed-Modus unbekannt"), systemImage: "bolt.badge.clock") }

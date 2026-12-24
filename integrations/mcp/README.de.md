@@ -10,7 +10,7 @@ Standardmäßig liest er nur. Nichts hier schaltet Auto-Deploy wieder ein.
 
 ## Installieren
 
-Braucht Node 20 oder neuer und die `deploys`-CLI (sie kommt mit Deploy Center).
+Braucht Node 22 oder neuer und die `deploys`-CLI (sie kommt mit Deploy Center).
 
 ```bash
 cd integrations/mcp

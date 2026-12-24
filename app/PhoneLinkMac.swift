@@ -22,7 +22,24 @@ final class PhoneLinkModel: ObservableObject {
     func update(savingPerMonth v: Double?) {
         guard v != savingPerMonth else { return }
         savingPerMonth = v
-        Task { await pushIfOn() }
+        Task { await pushSaving() }
+    }
+    /// Only the figure changed: the keys already handed over are written again with it, without reading them anew
+    /// (that starts `security` and `gh`). The daily hand-over picks up changed keys.
+    private func pushSaving() async {
+        guard on, available else { return }
+        guard !busy, var keys = PhoneLink.read(), !keys.isEmpty else { await pushIfOn(); return }
+        let old = keys
+        keys.savingPerMonth = savingPerMonth
+        guard !Self.sameKeys(old, keys) else { return }
+        keys.updated = Date()
+        let s = PhoneLink.write(keys)
+        if s != errSecSuccess { Log.write("phone link: keychain write \(s)") }
+    }
+    /// Which keys the iPhone got at the last hand-over.
+    @Published var sent: String?
+    nonisolated static func sentLine(_ k: LinkedKeys) -> String {
+        [("Vercel", k.vercel), ("Render", k.render), ("GitHub", k.github)].map { $0.0 + ($0.1.isEmpty ? " –" : " ✓") }.joined(separator: "  ")
     }
     var available: Bool { PhoneLink.group != nil }
 
@@ -78,7 +95,7 @@ final class PhoneLinkModel: ObservableObject {
         keys.savingPerMonth = savingPerMonth
         if onlyIfChanged, !keys.isEmpty, let old = PhoneLink.read(), Self.sameKeys(old, keys) {
             if lastPush == nil { lastPush = old.updated }
-            problem = nil; return true
+            sent = Self.sentLine(old); problem = nil; return true
         }
         guard !keys.isEmpty else {
             problem = L("No Vercel token for the iPhone and no Render key on this Mac yet.",
@@ -86,7 +103,7 @@ final class PhoneLinkModel: ObservableObject {
             return false
         }
         let s = PhoneLink.write(keys)
-        if s == errSecSuccess { lastPush = Date(); problem = nil; return true }
+        if s == errSecSuccess { lastPush = Date(); sent = Self.sentLine(keys); problem = nil; return true }
         problem = L("Could not write to iCloud Keychain (error \(s)).", "Konnte nicht in den iCloud-Schlüsselbund schreiben (Fehler \(s)).")
         Log.write("phone link: keychain write \(s)")
         return false
@@ -99,7 +116,7 @@ final class PhoneLinkModel: ObservableObject {
 
     func turnOff() {
         let s = PhoneLink.remove()
-        lastPush = nil; problem = nil
+        lastPush = nil; sent = nil; problem = nil
         // What was sent is gone: a new connection sends it again.
         PhoneFeedPhone.forget(); AutopilotPhone.forget()
         // Nothing there (or no keychain group in this build) is fine; anything else leaves the keys in iCloud.
@@ -213,6 +230,9 @@ struct PhoneLinkSettings: View {
     @State private var hasVercel = false
     /// The token just removed, so the click can be taken back while this pane is open.
     @State private var removedVercel: String?
+    @State private var checkingVercel = false
+    @State private var vercelAccount: String?
+    @State private var vercelRefused: String?
     @State private var qr = false
     @AppStorage(PhoneLinkModel.githubKey) private var shareGitHub = false
     @State private var github = ""
@@ -250,12 +270,20 @@ struct PhoneLinkSettings: View {
                     .accessibilityValue(hasVercel ? L("saved", "gespeichert") : L("not saved", "nicht gespeichert"))
                 if hasVercel { Text(L("Saved", "Gespeichert")).font(.caption).foregroundStyle(.secondary) }
                 Button(L("Save", "Sichern")) {
-                    // The field is emptied only when the key is saved: a failed save keeps what was typed (IDEEN-12 C4).
-                    keychainFailed = !MacSecret.set(PhoneLinkModel.vercelPhoneKey, vercel)
-                    if !keychainFailed { vercel = "" }
-                    hasVercel = MacSecret.get(PhoneLinkModel.vercelPhoneKey) != nil
-                    Task { await link.pushIfOn() }
-                }.disabled(vercel.isEmpty)
+                    // Vercel is asked first: a wrong token never reaches the keychain or the iPhone.
+                    checkingVercel = true; vercelAccount = nil; vercelRefused = nil
+                    let typed = vercel
+                    Task {
+                        defer { checkingVercel = false }
+                        do { vercelAccount = try await VercelTokenCheck.account(typed) }
+                        catch { vercelRefused = error.localizedDescription; return }
+                        // The field is emptied only when the key is saved: a failed save keeps what was typed (IDEEN-12 C4).
+                        keychainFailed = !MacSecret.set(PhoneLinkModel.vercelPhoneKey, typed)
+                        if !keychainFailed { vercel = "" }
+                        hasVercel = MacSecret.get(PhoneLinkModel.vercelPhoneKey) != nil
+                        await link.pushIfOn()
+                    }
+                }.disabled(vercel.isEmpty || checkingVercel)
                     .accessibilityLabel(L("Save Vercel token", "Vercel-Token sichern"))
                 if hasVercel {
                     Button(L("Remove", "Entfernen")) { setVercel("", undo: MacSecret.get(PhoneLinkModel.vercelPhoneKey)) }
@@ -265,6 +293,8 @@ struct PhoneLinkSettings: View {
                         .accessibilityLabel(L("Restore the removed Vercel token", "Entferntes Vercel-Token wiederherstellen"))
                 }
             }
+            if let who = vercelAccount { Text(L("Signed in as \(Demo.person(who) ?? who).", "Angemeldet als \(Demo.person(who) ?? who).")).font(.caption).foregroundStyle(.secondary) }
+            if let why = vercelRefused { ErrorText(why) }
             Link(L("Create a Vercel token (vercel.com → Account → Tokens)", "Vercel-Token erstellen (vercel.com → Account → Tokens)"),
                  destination: URL(string: "https://vercel.com/account/tokens")!)
             HStack {
@@ -322,10 +352,11 @@ struct PhoneLinkSettings: View {
                 TimelineView(.periodic(from: .now, by: 30)) { _ in
                     Text(L("Handed over ", "Übergeben ") + uiRelative(t)).foregroundStyle(.secondary)
                 }
+                if let sent = link.sent { Text(sent).font(.caption).foregroundStyle(.secondary) }
             }
         } header: { Text("iPhone") } footer: {
-            Text(L("The iPhone app gets the keys of this Mac: the Vercel token above, the Render key and a GitHub token: the read-only one saved above or, if you turn it on, the gh CLI's (its scopes are wide). With iCloud Keychain they reach every device signed in with your Apple ID, end-to-end encrypted; there is no server of ours. Turning it off removes them there too, but not keys taken over by QR code: those stay valid until you replace the token itself (new Vercel token, new Render key).",
-                   "Die iPhone-App bekommt die Schlüssel dieses Macs: das Vercel-Token oben, den Render-Key und ein GitHub-Token: das oben gesicherte Nur-Lese-Token oder, wenn eingeschaltet, das der gh-CLI (es darf viel). Mit dem iCloud-Schlüsselbund kommen sie auf jedes Gerät mit deiner Apple-ID, Ende-zu-Ende-verschlüsselt; es gibt keinen Server von uns. Ausschalten entfernt sie dort auch, nicht aber per QR-Code übernommene Schlüssel: die bleiben gültig, bis du das Token selbst ersetzt (neues Vercel-Token, neuer Render-Key)."))
+            Text(L("The iPhone app gets the keys of this Mac: the Vercel token above, the Render key and a GitHub token: the read-only one saved above or, if you turn it on, the gh CLI's (its scopes are wide). With iCloud Keychain they reach every device signed in with your Apple ID, end-to-end encrypted; there is no server of ours. Turning it off removes them there too, but not keys taken over by QR code: those stay valid until you replace the token itself (new Vercel token, new Render key). Render has no limited keys: the Render key can do everything your Render account can.",
+                   "Die iPhone-App bekommt die Schlüssel dieses Macs: das Vercel-Token oben, den Render-Key und ein GitHub-Token: das oben gesicherte Nur-Lese-Token oder, wenn eingeschaltet, das der gh-CLI (es darf viel). Mit dem iCloud-Schlüsselbund kommen sie auf jedes Gerät mit deiner Apple-ID, Ende-zu-Ende-verschlüsselt; es gibt keinen Server von uns. Ausschalten entfernt sie dort auch, nicht aber per QR-Code übernommene Schlüssel: die bleiben gültig, bis du das Token selbst ersetzt (neues Vercel-Token, neuer Render-Key). Render kennt keine eingeschränkten Schlüssel: Der Render-Key darf alles, was dein Render-Konto darf."))
         }
         .sheet(isPresented: $qr) { PhoneQRSheet() }
         // The keychain is asked when the pane appears, not on every redraw of the settings.

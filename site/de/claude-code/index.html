@@ -173,7 +173,7 @@
 
 <h2 id="mcp">Claude fragen, was wartet</h2>
 <p>Mit dem MCP-Server in <a href="https://github.com/Pschmetzer/deploy-center/tree/main/integrations/mcp"><code>integrations/mcp</code></a> kann Claude Code Deploy Center fragen, was darauf wartet, live zu gehen, Release Notes und Build-Logs lesen und, nur wenn du es einschaltest, ein Projekt deployen, nachdem du Ja gesagt hast. Standardmäßig liest er nur, und es gibt kein Werkzeug „alles deployen“.</p>
-<p><b>Mit einem Klick:</b> In der App verbindet <b>Einstellungen → Claude</b> Claude Desktop und Claude Code mit dem MCP-Server, der mit der App kommt (er braucht Node.js 18 oder neuer). Deploys bleiben aus, bis du sie dort erlaubst.</p>
+<p><b>Mit einem Klick:</b> In der App verbindet <b>Einstellungen → Claude</b> Claude Desktop und Claude Code mit dem MCP-Server, der mit der App kommt (er braucht Node.js 22 oder neuer). Deploys bleiben aus, bis du sie dort erlaubst.</p>
 <p><b>Das Claude-Code-Plugin</b> bringt den MCP-Server, Skills, Befehle und Hooks mit: Nach einem Push sagt es, was wartet, vor einem Deploy fragt es dich zuerst (mit Risiko und Deploy-Fenster), nach einem fehlgeschlagenen Deploy verweist es auf die Diagnose, und es schreibt einen Sitzungs-Herzschlag für Deploy Center, wenn du <code>session_control</code> einschaltest (standardmäßig aus). In einer Claude-Code-Sitzung:</p>
 <pre tabindex="0" role="region" aria-label="Befehle zum Installieren des Plugins"><code class="language-text">/plugin marketplace add Pschmetzer/deploy-center
 /plugin install deploy-center@deploy-center</code></pre>
@@ -190,7 +190,7 @@
   <li><code>deploys-weekly</code>, <code>deploys-notes &lt;projekt&gt;</code>, <code>deploys-sessions</code>: die letzten 7 Tage, die Release Notes dessen, was wartet, die Claude-Code-Sitzungen, die hängen (eine beenden oder ihr eine Nachricht geben erst nach deinem Ja).</li>
 </ul>
 <p><b>Von Hand</b>, aus einem Klon des Repositorys:</p>
-<pre tabindex="0" role="region" aria-label="MCP-Server von Hand einrichten"><code class="language-bash"><span class="c"># braucht Node 18+; ersetze /path/to/deploy-center durch deinen Klon des Repos</span>
+<pre tabindex="0" role="region" aria-label="MCP-Server von Hand einrichten"><code class="language-bash"><span class="c"># braucht Node 22+; ersetze /path/to/deploy-center durch deinen Klon des Repos</span>
 cd /path/to/deploy-center/integrations/mcp &amp;&amp; npm ci
 
 <span class="c"># nur lesen: was wartet, Notes, Logs</span>

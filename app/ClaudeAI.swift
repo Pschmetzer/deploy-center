@@ -476,6 +476,11 @@ struct ClaudeAnswerSheet: View {
                     .accessibilityLabel(L("Language", "Sprache"))
                 }
             }
+            if case .notes = ask {
+                Text(L("Each language is a question of its own and costs tokens; an answer is kept for 30 minutes.",
+                       "Jede Sprache ist eine eigene Frage und kostet Tokens; eine Antwort bleibt 30 Minuten erhalten."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Group {
                 if awaitingQuestion {
                     Text(L("Ask anything about this project, for example: Why was the build slower yesterday? Claude gets the same masked facts, commits and build log as for the fixed questions.",
