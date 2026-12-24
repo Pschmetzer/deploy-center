@@ -88,6 +88,16 @@ final class Store: ObservableObject {
     /// Observer mode: the window shows no deploy buttons, and the script would refuse anyway.
     var observer: Bool { doctor?.readonly == true || teamObserver == true }
     @Published var busyMessage: String?
+    private var busyCount = 0
+    /// Sets the progress line; the returned call ends this task's share, the line stays while another runs.
+    private func busy(_ message: String) -> () -> Void {
+        busyCount += 1; busyMessage = message
+        return { [weak self] in
+            guard let self else { return }
+            self.busyCount -= 1
+            if self.busyCount == 0 { self.busyMessage = nil }
+        }
+    }
 
     @Published var doctorError: String?
     /// `deploys --version`, read once, for "Copy diagnostics".
@@ -1267,6 +1277,11 @@ final class Store: ObservableObject {
                 if Self.keepsState(old: o, fresh: n) {
                     // A deploy being followed keeps what cancelling, the timer and promoting need.
                     n.state = o.state; n.deployId = o.deployId; n.startedAt = o.startedAt; n.previewId = o.previewId; n.rolledBack = o.rolledBack
+                    // The host's list still shows what was live before this run: "N commits waiting" must not come back.
+                    if case .done = o.state, o.previewId == nil, !o.rolledBack, let start = o.startedAt, let at = n.lastAt, at < start {
+                        n.lastSha = o.lastSha; n.lastAt = o.lastAt; n.lastState = o.lastState; n.changed = o.changed
+                        n.pendingCommits = o.pendingCommits; n.pendingPRs = o.pendingPRs; n.pendingList = o.pendingList
+                    }
                 }
             }
             return n
@@ -1439,8 +1454,8 @@ final class Store: ObservableObject {
         guard !turningOff.contains(p) else { return }
         turningOff.insert(p)
         defer { turningOff.remove(p) }
-        busyMessage = L("Turning off auto-deploy …", "Schalte Auto-Deploy aus …")
-        defer { busyMessage = nil }
+        let done = busy(L("Turning off auto-deploy …", "Schalte Auto-Deploy aus …"))
+        defer { done() }
         let before = autoOn(p).count
         var failure: String?
         do { _ = try await Tool.run([p.cli, "autodeploy-off", "--all"], timeout: 300) }
@@ -1461,8 +1476,8 @@ final class Store: ObservableObject {
     /// Auto-deploy off for one project only (the first start's step 3).
     @discardableResult
     func turnOffAutoDeploy(_ item: Item) async -> String? {
-        busyMessage = L("Turning off auto-deploy …", "Schalte Auto-Deploy aus …")
-        defer { busyMessage = nil }
+        let done = busy(L("Turning off auto-deploy …", "Schalte Auto-Deploy aus …"))
+        defer { done() }
         do {
             _ = try await Tool.run([item.platform.cli, "autodeploy-off", item.id])
             await load(item.platform, fresh: true)
@@ -1481,8 +1496,8 @@ final class Store: ObservableObject {
     @discardableResult
     func turnOnAutoDeploy(_ item: Item) async -> String? {
         guard !observer else { return nil }
-        busyMessage = L("Turning on auto-deploy …", "Schalte Auto-Deploy ein …")
-        defer { busyMessage = nil }
+        let done = busy(L("Turning on auto-deploy …", "Schalte Auto-Deploy ein …"))
+        defer { done() }
         do {
             _ = try await Tool.run([item.platform.cli, "autodeploy-on", item.id])
             await load(item.platform, fresh: true)
@@ -1924,9 +1939,9 @@ final class Store: ObservableObject {
         checkingDeploy.insert(rowKey)
         Task {
             defer { checkingDeploy.remove(rowKey) }
-            busyMessage = L("Checking the deploy window …", "Prüfe das Deploy-Fenster …")
+            let done = busy(L("Checking the deploy window …", "Prüfe das Deploy-Fenster …"))
             let window = await deployWindow()
-            busyMessage = nil
+            done()
             if let w = window, w.denied {
                 // Asked right here: ticking the row instead would deploy the newest commit, not the chosen one.
                 guard let why = ReasonPrompt.force(w.reason ?? ""), namesTyped([item], preview: preview, sha: sha) else { return }
@@ -1980,12 +1995,10 @@ final class Store: ObservableObject {
         Notify.ask()
         var added = 0
         var queuedKeys: Set<String> = []
+        var unsure: [(name: String, until: Date)] = []
         for j in jobs where !(itemNow(j.item)?.state.isActive ?? false) {
             if let at = unsureStarts[Self.key(j.item)], Date().timeIntervalSince(at) < Self.unsureWait {
-                let until = uiTime(at.addingTimeInterval(Self.unsureWait))
-                say(L("\(j.item.name) may be building already", "\(j.item.name) baut vielleicht schon"),
-                    L("The last start got no answer. Check the dashboard; a new start is possible from \(until).",
-                      "Der letzte Start blieb ohne Antwort. Im Dashboard nachsehen; neu starten geht ab \(until)."), ok: false)
+                unsure.append((j.item.name, at.addingTimeInterval(Self.unsureWait)))
                 continue
             }
             dropRollback(Self.key(j.item))
@@ -1994,6 +2007,14 @@ final class Store: ObservableObject {
             queue.append(j); batch.append((j.item.platform, j.item.id)); added += 1
             lastAttempts[Self.key(j.item)] = .deploy(j)
             queuedKeys.insert(Self.key(j.item))
+        }
+        // One message for all of them, not one each.
+        if let last = unsure.map(\.until).max() {
+            let names = unsure.map(\.name).joined(separator: ", "), until = uiTime(last)
+            say(unsure.count == 1 ? L("\(names) may be building already", "\(names) baut vielleicht schon")
+                                  : L("\(unsure.count) projects may be building already", "\(unsure.count) Projekte bauen vielleicht schon"),
+                (unsure.count > 1 ? names + ". " : "") + L("The last start got no answer. Check the dashboard; a new start is possible from \(until).",
+                                                           "Der letzte Start blieb ohne Antwort. Im Dashboard nachsehen; neu starten geht ab \(until)."), ok: false)
         }
         if added > 0, undoSeconds > 0 {
             let n = undoSeconds
