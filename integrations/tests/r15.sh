@@ -369,7 +369,7 @@ checklist add|checklist add web x
 checklist remove|checklist remove web x
 ci-rerun|ci-rerun web
 claude $cmd|claude archive abc;claude cleanup
-codex|codex;codex --only o/r
+codex|codex;codex --only o/r;codex night on 02:00;codex night off
 codex fix|codex fix 1
 codex fix-all|codex fix-all;codex fix-all stop;codex fix-all auto on
 codex mark|codex mark 1 open
@@ -467,6 +467,7 @@ while IFS= read -r c; do
 done <<'LIST'
 codex open
 codex open --json
+codex night status
 codex fix-all status
 codex fix 1 --preview
 codex last

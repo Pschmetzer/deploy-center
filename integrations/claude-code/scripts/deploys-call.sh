@@ -138,7 +138,8 @@ deploys_write_cmd() {
     jobs) case "$w3" in on|off) text="jobs $w2 $w3" ;; esac ;;
     codex)
       case "$w2" in
-        last|open|explain|blame|stats|night|pr|ask|rules|code|diff|issue|settings) ;;   # they only read
+        last|open|explain|blame|stats|pr|ask|rules|code|diff|issue|settings) ;;   # they only read
+        night) case "$w3" in on|off) text="codex night $w3" ;; esac ;;   # switches the schedule and fix-all
         schedule) [ "$w3" != on ] || text="codex schedule on" ;;
         semgrep) case "$all" in *" --save "*) text="codex semgrep --save" ;; esac ;;
         fix) [ "$preview" = 1 ] || text="codex fix" ;;

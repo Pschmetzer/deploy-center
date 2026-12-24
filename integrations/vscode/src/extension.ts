@@ -290,6 +290,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     item.iconPath = p.failed ? new vscode.ThemeIcon("error", new vscode.ThemeColor("errorForeground"))
       : p.building ? new vscode.ThemeIcon("sync~spin")
       : p.waiting ? new vscode.ThemeIcon("clock", new vscode.ThemeColor("charts.yellow"))
+      : p.waitUnknown ? new vscode.ThemeIcon("question")
       : new vscode.ThemeIcon("check", new vscode.ThemeColor("charts.green"));
     item.contextValue = ["project", p.waiting && "waiting", p.failed && "failed", p.building && "building",
       canPreview(p) && "can-preview", canRollback(p) && "can-rollback", p.building && canCancel(p) && "can-cancel"].filter(Boolean).join(" ");
