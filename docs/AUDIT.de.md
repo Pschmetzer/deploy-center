@@ -62,7 +62,7 @@ Ein Export eines einzelnen Projekts enthält dessen Zeilen genau so, wie sie ges
 hält für sich allein nicht, weil die Zeilen dazwischen fehlen: Prüfe einmal das ganze Log und finde dann jede Zeile des
 Teils über ihren Hash darin.
 
-Die App prüft ihr Log beim Start; das Ergebnis steht als eine Zeile unter „Limits und Schlüssel“ (`AuditLog.startCheck`).
+Die App prüft ihr Log beim Öffnen; das Ergebnis steht als erste Zeile im Audit-Log (`AuditLog.summary`).
 
 Um mehrere Macs zusammenzuführen, führt jeder `deploys audit export --logs --out <datei>` aus: eine Datei mit seinem
 Journal und seinem Team-Journal, die Zeilen wie geschrieben. `deploys audit import` prüft beide Ketten, bevor es eine

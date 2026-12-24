@@ -58,7 +58,7 @@ An export of one project holds that project's lines exactly as written, with a m
 does not hold on its own, because the lines between them are missing: check the full log once, then find each line of
 the part in it by its hash.
 
-The app checks its log when it starts, and the result is one line under "Limits and keys" (`AuditLog.startCheck`).
+The app checks its log when you open it, and the result is the first line of the audit log screen (`AuditLog.summary`).
 
 To bring several Macs together, each one runs `deploys audit export --logs --out <file>`: one file with its journal and
 its team journal, lines as written. `deploys audit import` checks both chains before it keeps either, and the imported
