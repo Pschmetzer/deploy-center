@@ -542,6 +542,7 @@ expect "train, autoResolve off: the clean one is merged" "$(act resolve 26):$(ac
 expect "train, autoResolve off: the conflict waits, not an attempt" "$(act resolve 27):$(skip 27)" ":conflicts with main and resolving on the Mac is off (autoResolve)"
 cli prs set autoResolve on >/dev/null
 # checks count: a pushed commit waits for them, and so does the next branch of that base
+printf 'four\n' > "$seed/m4.txt"; G -C "$seed" add m4.txt; G -C "$seed" commit -qm "main moves a fourth time"; G -C "$seed" push -q origin main
 cli prs set ignoreChecks off >/dev/null
 train_pass < <(node 26 feat/t5 MERGEABLE CLEAN SUCCESS; node 28 feat/t7 MERGEABLE CLEAN SUCCESS)
 expect "train, checks on: pushed, not merged before they ran" "$(act resolve 26):$(grep -c 'pr merge' "$tmp/gh.log")" "pushed:0"
