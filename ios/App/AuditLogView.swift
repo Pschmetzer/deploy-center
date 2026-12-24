@@ -94,7 +94,7 @@ struct AuditLogView: View {
 
     private func row(_ r: AuditLog.Row) -> some View {
         // With names hidden only what happened and on which host: project, login and detail can all name someone.
-        let hidden = PhoneStore.hideNames
+        let hidden = NameMask.on
         let time = ISO8601DateFormatter().date(from: r.at)?.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale)) ?? ""
         let place = [hidden ? "" : r.name, r.platform].filter { !$0.isEmpty }.joined(separator: " · ")
         return VStack(alignment: .leading, spacing: 2) {
@@ -132,7 +132,7 @@ private struct AuditReasons: View {
             }
         } else {
             // Another wording (an older line): as written, unless names are hidden.
-            Text(PhoneStore.hideNames || row.detail.isEmpty ? L("No reason noted", "Kein Grund vermerkt") : row.detail)
+            Text(NameMask.on || row.detail.isEmpty ? L("No reason noted", "Kein Grund vermerkt") : row.detail)
                 .foregroundStyle(.secondary)
         }
     }
@@ -143,7 +143,7 @@ private struct AuditEntryView: View {
     let row: AuditLog.Row
 
     var body: some View {
-        let hidden = PhoneStore.hideNames
+        let hidden = NameMask.on
         let refused = row.event == AuditLog.Event.refused.rawValue
         let refusal = refused ? AuditLog.refusal(row.detail) : nil
         let time = ISO8601DateFormatter().date(from: row.at)?

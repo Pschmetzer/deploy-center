@@ -86,7 +86,7 @@ struct InsightsView: View {
                              + HealthGrade.scale).font(.footnote).foregroundStyle(.secondary)
                     }
                     // The average alone does not say where to start: the weakest project, with a link.
-                    if !PhoneStore.hideNames, let w = weakest, w.score < avg.score {
+                    if !NameMask.on, let w = weakest, w.score < avg.score {
                         Button { open(w.project.key) } label: {
                             Text(L("Weakest: \(w.project.shownName), \(HealthGrade.letter(w.score))", "Am schwächsten: \(w.project.shownName), \(HealthGrade.letter(w.score))"))
                         }
@@ -100,7 +100,7 @@ struct InsightsView: View {
                 }
             }
             if let f = store.demo ? DemoData.feed() : (store.ignoreLink ? nil : store.feed) {
-                let lines = FeedWords.lines(f, hideNames: PhoneStore.hideNames, showCosts: ManagedConfig.current.costs(user: true))
+                let lines = FeedWords.lines(f, hideNames: NameMask.on, showCosts: ManagedConfig.current.costs(user: true))
                 if !lines.isEmpty {
                     Section {
                         ForEach(Array(lines.enumerated()), id: \.offset) { _, l in Label(l.text, systemImage: l.symbol) }
@@ -230,7 +230,7 @@ struct InsightsView: View {
     private func projects(_ title: String, _ list: [PhoneProject]) -> some View {
         DisclosureGroup(title) {
             ForEach(list) { p in
-                Button(PhoneStore.hideNames ? L("A project", "Ein Projekt") : p.shownName) { open(p.key) }
+                Button(NameMask.on ? L("A project", "Ein Projekt") : p.shownName) { open(p.key) }
             }
         }
         .font(.footnote)

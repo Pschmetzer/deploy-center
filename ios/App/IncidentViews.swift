@@ -88,7 +88,7 @@ struct IncidentView: View {
                     if let g = i.lastGood {
                         LabeledContent(L("Last good deploy", "Letzter guter Stand"), value: (g.title ?? g.sha.map { String($0.prefix(7)) } ?? g.id))
                     }
-                    if let c = i.chainText(hideName: PhoneStore.hideNames) { LabeledContent(L("Escalation chain", "Eskalationskette"), value: c) }
+                    if let c = i.chainText(hideName: NameMask.on) { LabeledContent(L("Escalation chain", "Eskalationskette"), value: c) }
                     Picker(L("Severity", "Schweregrad"), selection: Binding(get: { i.severity }, set: { s in if let s { change { $0.setSeverity(s, team: severities) } } })) {
                         Text(L("Not set", "Nicht gesetzt")).tag(Severity?.none)
                         ForEach(Severity.allCases, id: \.self) { s in Text(s.label + " – " + s.meaning(severities)).tag(Severity?.some(s)) }
@@ -186,7 +186,7 @@ struct OpenIncidentsRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(open, id: \.id) { i in
                         Button { store.openKey = i.project } label: {
-                            Label((PhoneStore.hideNames ? L("Incident", "Vorfall") : i.name) + " · " + Incident.minutes(i.duration(now: t.date))
+                            Label((NameMask.on ? L("Incident", "Vorfall") : i.name) + " · " + Incident.minutes(i.duration(now: t.date))
                                   + (i.severity.map { " · " + $0.label } ?? ""), systemImage: "light.beacon.max")
                                 .font(.subheadline).foregroundStyle(Color.errorText)
                         }
