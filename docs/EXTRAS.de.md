@@ -308,6 +308,10 @@ Live-Commits und dazu einen Deploy. Jeder Commit wird einmal gemeldet. Schlägt 
 Deploy ändert sich nichts. Einen Deploy, dem niemand zusieht, meldet nichts von selbst: danach `deploys sentry report`.
 Im Beobachter-Modus wird nichts gesendet.
 
+`deploys verify` nennt auch, wie viele Issues Sentry seit dem Live-Gang des Deploys zum ersten Mal gesehen hat, in der
+eingestellten Umgebung (`sentry` in `--json`). Dafür braucht der Token das Recht event:read; lassen sich die Issues nicht
+lesen, sagt es das und zeigt nie "0". Es informiert nur: über Prüfung, Exit-Code und Rollback entscheidet allein die Seite.
+
 ## vitals: vor und nach einem Deploy
 
 ```bash

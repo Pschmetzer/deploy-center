@@ -41,6 +41,12 @@ shared='[{"name":"web","repo":"Acme/Shop","ref":"main","pendingCommits":3},{"nam
 out="$(ROWS="$shared" lib 'changed_json() { printf "%s\n" "$ROWS"; }; json=1; x_now_main' 2>/dev/null)"
 expect "now: one repo and branch counts its commits once" "$(jq -c '[.waiting.projects, .waiting.commits]' <<<"$out")" '[5,9]'
 
+# A read that failed is not "nothing to do": unknown failing, and the doctor next.
+out="$(ROWS='[]' lib 'changed_json() { echo "[]"; }; x_now_main' 2>/dev/null)"
+expect "now: failing unreadable is not 0" "$(grep -E '^(Failing|Next)' <<<"$out" | paste -sd '|' -)" "Failing: unknown (deploys doctor)|Next:    deploys doctor"
+out="$(lib 'changed_json() { return 1; }; failing() { :; }; x_now_main' 2>/dev/null)"
+expect "now: nothing read says so" "$(grep -c 'not everything could be read' <<<"$out") $(grep -c 'nothing to do' <<<"$out")" "1 0"
+
 # deploy --ref: the branch's newest commit, and the hook hears where it goes.
 inst="$tmp/inst"; mkdir -p "$inst" "$tmp/gh" "$DEPLOYS_CONFIG/hooks.d"; cp -R deploys lib providers VERSION "$inst/"
 cat > "$inst/providers/fake.sh" <<'P'

@@ -92,6 +92,12 @@ struct NightlySettings: View {
             .map(\.element)
     }
 
+    /// How many scans a night may start; 0 is no limit (deploys nightly limit off).
+    private var limitText: String {
+        let n = status?.maxScans ?? 2
+        return n == 0 ? L("without a limit", "ohne Grenze") : L("at most \(n) a night", "höchstens \(n) pro Nacht")
+    }
+
     var body: some View {
         Section {
             Text(L("Every night, OSV-Scanner, gitleaks, Semgrep, oxlint and ruff check each repo of your projects (free, on this Mac, no code of the repo runs). The first check of a repo is its starting point; after that only new findings count. Nothing is merged or deployed.",
@@ -137,8 +143,8 @@ struct NightlySettings: View {
                     if on, !(await OwnerCheck.confirm(L("let Claude fix new findings", "Claude neue Funde beheben lassen"))) { return }
                     await run(["nightly", "fix", on ? "on" : "off"]) } }))
                 .disabled(busy || status == nil)
-            Text(L("New vulnerable packages and serious Semgrep findings go to a bug scan with Claude Code on this Mac, at most \(status?.maxScans ?? 2) a night. It opens a pull request; you review and merge. Leaked keys are only reported: rotate them.",
-                   "Neue verwundbare Pakete und ernste Semgrep-Funde gehen an einen Bug-Scan mit Claude Code auf diesem Mac, höchstens \(status?.maxScans ?? 2) pro Nacht. Er öffnet einen Pull Request; du prüfst und mergst. Geleakte Schlüssel werden nur gemeldet: Tausche sie aus."))
+            Text(L("New vulnerable packages and serious Semgrep findings go to a bug scan with Claude Code on this Mac, \(limitText). It opens a pull request; you review and merge. Leaked keys are only reported: rotate them.",
+                   "Neue verwundbare Pakete und ernste Semgrep-Funde gehen an einen Bug-Scan mit Claude Code auf diesem Mac, \(limitText). Er öffnet einen Pull Request; du prüfst und mergst. Geleakte Schlüssel werden nur gemeldet: Tausche sie aus."))
                 .font(.caption).foregroundStyle(.secondary)
 
             // The weekly review runs inside the nightly run: only offered while that is scheduled.
@@ -157,8 +163,8 @@ struct NightlySettings: View {
                     }
                     .disabled(busy)
                 }
-                Text(L("Once a week Claude reads each repo's changes since the last review and looks for bugs they brought in, then opens a pull request. It shares the nightly limit of \(status?.maxScans ?? 2) scans with the fixes, so a week of reviews can take several nights.",
-                       "Einmal pro Woche liest Claude die Änderungen jedes Repos seit der letzten Prüfung, sucht nach Bugs, die sie mitgebracht haben, und öffnet einen Pull Request. Das teilt sich die Grenze von \(status?.maxScans ?? 2) Scans pro Nacht mit den Fixes; eine Review-Woche kann sich daher über mehrere Nächte ziehen."))
+                Text(L("Once a week Claude reads each repo's changes since the last review and looks for bugs they brought in, then opens a pull request. It shares the nightly scans (\(limitText)) with the fixes, so a week of reviews can take several nights.",
+                       "Einmal pro Woche liest Claude die Änderungen jedes Repos seit der letzten Prüfung, sucht nach Bugs, die sie mitgebracht haben, und öffnet einen Pull Request. Das teilt sich die nächtlichen Scans (\(limitText)) mit den Fixes; eine Review-Woche kann sich daher über mehrere Nächte ziehen."))
                     .font(.caption).foregroundStyle(.secondary)
             }
 

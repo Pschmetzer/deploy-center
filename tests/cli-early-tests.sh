@@ -220,6 +220,7 @@ expect "checklist: the before points stay apart" "$(d checklist web --json | jq 
 np="$(lib new_projects_from null '[{"platform":"vercel","name":"shop","id":"p1","auto":false}]')"
 expect "new-projects: first look" "$(jq -c '[.first, (.new | length), .seen]' <<<"$np")" '[true,0,["vercel:p1"]]'
 expect "new-projects: a new one with auto-deploy" "$(lib new_projects_from '["vercel:p1"]' '[{"platform":"vercel","name":"shop","id":"p1","auto":false},{"platform":"vercel","name":"blog","id":"p2","auto":true}]' | jq -c '[.new[] | [.name, .auto]]')" '[["blog",true]]'
+expect "new-projects: auto-deploy off stays false, not unknown" "$(lib new_projects_from '["vercel:p1"]' '[{"platform":"vercel","name":"blog","id":"p2","auto":false},{"platform":"vercel","name":"x","id":"p3"}]' | jq -c '[.new[] | .auto]')" '[false,null]'
 
 # rollback-prs: the pull requests of the deploys after the target
 printf '%s\n' '{"at":"2026-12-10T10:00:00Z","platform":"vercel","name":"web","result":"live","sha":"aaaaaaa1","prs":[{"n":10,"title":"Old"}]}' \
@@ -252,6 +253,13 @@ exit 0
 SH
 chmod +x "$tmp/fk"
 expect "error-kind --failing: one row per failing project" "$( ( DEPLOYS_LIB=1 . ./deploys; SELF="$tmp/fk"; json=1 x_error_kind_main --failing ) | jq -c '[.projects[] | [.project, .kind]]')" '[["api",null],["web","memory"]]'
+cat > "$tmp/fk2" <<'SH'
+#!/bin/bash
+case "$1" in failing) echo '{"failing":3,"projects":[{"platform":"github","name":"o/r#12"},{"platform":"vercel","name":"web"},{"platform":"render","name":"web"}]}' ;; logs) echo "log of $2" >&2; echo "JavaScript heap out of memory" ;; esac
+exit 0
+SH
+chmod +x "$tmp/fk2"
+expect "error-kind --failing: skips github, asks logs with platform:name" "$( ( DEPLOYS_LIB=1 . ./deploys; SELF="$tmp/fk2"; json=1 x_error_kind_main --failing ) | jq -c '[.projects[] | .project]')" '["render:web","vercel:web"]'
 mkdir -p "$tmp/clip"; printf '#!/bin/sh\ncat > "%s/clip/out"\n' "$tmp" > "$tmp/clip/pbcopy"; chmod +x "$tmp/clip/pbcopy"
 PATH="$tmp/clip:$PATH" d share --offline --copy >/dev/null 2>&1
 has "share --copy: the text in the clipboard" "$(cat "$tmp/clip/out")" "Deploy status"
