@@ -186,6 +186,29 @@ expect "end: no KILL when the pid is not surely the same process" "$(e kill fals
 s set idle-min 010 >/dev/null; expect "set: a leading zero is a plain number" "$(s config | jq .idleMin)" "10"
 s set idle-min 00 >/dev/null 2>&1; expect "set: 00 is refused" "$?" "2"
 
+# --- Codex and Gemini CLI sessions: process list and working folder only ---
+cp "$tmp/fx/ps" "$tmp/ps.keep"
+repo="$tmp/shop"; git init -q "$repo"; git -C "$repo" symbolic-ref HEAD refs/heads/feature/cart
+git -C "$repo" -c user.name=t -c user.email=t@users.noreply.github.com commit -q --allow-empty -m a
+cat >> "$tmp/fx/ps" <<'PS'
+701 1 0.0 100 01:02:00 node /opt/homebrew/bin/codex exec secret-prompt-text
+702 701 0.0 100 01:02:00 /opt/homebrew/lib/codex/vendor/codex exec secret-prompt-text
+703 1 0.0 100 2-00:00:00 /Applications/Codex.app/Contents/Resources/codex app-server
+704 1 0.0 100 05:00 node --no-warnings=DEP0040 /opt/homebrew/bin/gemini
+705 704 0.0 100 05:00 node /opt/homebrew/bin/gemini
+706 1 0.0 100 05:00 codex -c model=x mcp-server
+707 1 0.0 100 05:00 vim /work/codex
+PS
+printf '701\t%s\n702\t%s\n704\t/work/notes\n' "$repo" "$repo" > "$tmp/fx/cwd"
+j="$(s --json)"
+expect "others: one per session, no servers, no editors" "$(jq -c '[.others[] | [.tool, .pid]]' <<<"$j")" '[["codex",701],["gemini",704]]'
+expect "others: folder, branch and age" "$(jq -c '.others[0] | [.folder, .branch, .ageMin]' <<<"$j")" '["shop","feature/cart",62]'
+expect "others: no repository, no branch" "$(jq -c '.others[1] | [.folder, .branch]' <<<"$j")" '["notes",""]'
+o="$j $(s)"
+case "$o" in *secret-prompt-text*) fail "others: no command line" "the prompt is printed" ;; *) ok "others: no command line" ;; esac
+case "$o" in *"Codex CLI"*"shop @ feature/cart"*"Gemini CLI"*) ok "others: text names the tool" ;; *) fail "others: text names the tool" "$o" ;; esac
+cp "$tmp/ps.keep" "$tmp/fx/ps"
+
 # --- through deploys ---
 expect "deploys local-sessions --json" "$(./deploys local-sessions --json | jq -r .local.count)" "10"
 

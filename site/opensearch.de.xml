@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
+  <ShortName>Deploy Center</ShortName>
+  <Description>Anleitungen, Blog und Doku von Deploy Center</Description>
+  <InputEncoding>UTF-8</InputEncoding>
+  <Language>de</Language>
+  <Image width="64" height="64" type="image/png">https://deploycenter.app/img/icon-64.png</Image>
+  <Url type="text/html" template="https://deploycenter.app/de/suche/?q={searchTerms}"/>
+</OpenSearchDescription>
