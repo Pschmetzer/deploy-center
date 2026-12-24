@@ -374,7 +374,8 @@ private struct GuardAllowForm: View {
         TextField(L("Why (optional, shown with the allowance)", "Warum (optional, steht bei der Erlaubnis)"), text: $reason)
         Button(L("Allow auto-deploy …", "Auto-Deploy erlauben …"), role: .destructive) { confirming = true }
             .disabled(busy)
-            .confirmationDialog(L("Allow auto-deploy for \(hours) h?", "Auto-Deploy für \(hours) h erlauben?"), isPresented: $confirming) {
+            .confirmationDialog(target == "all" ? L("Allow auto-deploy for all projects for \(hours) h?", "Auto-Deploy für alle Projekte \(hours) h erlauben?")
+                                : L("Allow auto-deploy for \(hours) h?", "Auto-Deploy für \(hours) h erlauben?"), isPresented: $confirming) {
                 Button(L("Allow and turn on", "Erlauben und einschalten"), role: .destructive) { submit() }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             } message: {
