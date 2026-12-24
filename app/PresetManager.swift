@@ -466,6 +466,8 @@ struct PresetManagerView: View {
                 Button(L("Import presets …", "Presets importieren …")) { importPresets() }
             } label: { Image(systemName: "ellipsis.circle") }
             .menuStyle(.borderlessButton).fixedSize()
+            // Without the loaded blocks the list reads as empty: a file written or saved then would hold nothing.
+            .disabled(status == nil)
             .help(L("Export or import presets as a file", "Presets als Datei exportieren oder importieren"))
             .accessibilityLabel(L("More preset actions", "Weitere Preset-Aktionen"))
         }
@@ -683,6 +685,7 @@ struct PresetManagerView: View {
     }
 
     private func storePresets(_ list: [TaskPreset]) {
+        guard status != nil else { return }
         stored = list
         if let d = try? JSONEncoder().encode(list) { UserDefaults.standard.set(d, forKey: "taskPresets") }
     }
