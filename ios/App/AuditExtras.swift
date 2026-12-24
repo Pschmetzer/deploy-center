@@ -163,6 +163,7 @@ extension AuditLog {
         case .appUpdated: return L("App updated", "App aktualisiert")
         case .teamLoaded: return L("Team rules read", "Teamregeln gelesen")
         case .observerChanged: return L("Observer mode changed", "Beobachter-Modus geändert")
+        case .autoDeployOn: return L("Auto-deploy switched on", "Auto-Deploy eingeschaltet")
         case .note: return L("Note", "Notiz")
         case .unclear: return L("Start unclear", "Start unklar")
         case .clarified: return L("Start clarified", "Start geklärt")

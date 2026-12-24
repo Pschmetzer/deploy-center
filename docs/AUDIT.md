@@ -121,10 +121,10 @@ log, its checks and `deploys audit`, and the app builds their lines, but its scr
 | `managed.changed` | `settings` | not yet | The managed configuration (MDM) changed. |
 | `lock.changed` | `settings` | not yet | The app lock or strict protection was switched on or off. |
 | `unlock.failed` | `unlock` | not yet | Face ID or the passcode failed before an action (a count, never biometric data). |
-| `role.changed` | `settings` | not yet | The role on this phone changed. |
+| `role.changed` | `settings` | yes | The role on this phone changed. |
 | `incident.started` | `incident` | yes | An incident was started from the phone. |
 | `incident.ended` | `incident` | yes | An incident was ended. |
-| `audit.exported` | `export` | not yet | This audit log was exported (JSON Lines or CSV). |
+| `audit.exported` | `export` | yes | This audit log was exported (JSON Lines or CSV). |
 | `data.deleted` | `delete` | not yet | Data the app deleted by its retention periods or on request: what and how many. |
 | `deploy.unclear` | `deploy` | yes | The connection broke while a deploy was asked for: it may or may not have started. With an attempt id. |
 | `deploy.clarified` | `deploy` | not yet | What became of an unclear start, with the same attempt id. |
@@ -133,6 +133,7 @@ log, its checks and `deploys audit`, and the app builds their lines, but its scr
 | `app.updated` | `update` | not yet | The app was updated: the version before and now. |
 | `team.loaded` | `settings` | not yet | The team file was read: its repository and the commit of the file, so it is clear which rules applied. |
 | `observer.changed` | `settings` | not yet | Observer mode was switched on or off, and from where. |
+| `autodeploy.on` | `settings` | yes | A project's auto-deploy was switched on again outside the app. |
 | `approval.seen` | `approval` | yes | The approvals a production deploy was checked with: each approver, how (review or label) and when, and the commit. |
 | `mac.paired` | `settings` | not yet | This phone was paired with a Mac (iCloud or QR code); the Mac's hash, never its name. |
 | `diagnostics.exported` | `export` | not yet | The diagnostics were shared: how many lines, never their text. |

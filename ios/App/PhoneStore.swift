@@ -576,6 +576,7 @@ final class PhoneStore: ObservableObject, DeployStage {
             }
         }
         Background.providerTimes = times
+        noteAutoDeployBackOn(old: previous, new: all.filter(managed.lists))
         projects = Self.sorted(all.filter(managed.lists))    // also the rows kept from before a rule changed
         errors = errs; stale = failed; keyRefused = refused; refusedBy = refusedHosts
         loadedAt = times.values.min() ?? now
@@ -1081,6 +1082,7 @@ final class PhoneStore: ObservableObject, DeployStage {
         do {
             try await Render(key: token(.render) ?? "").setAutoDeploy(p, on: on)
             say(L("\(p.shownName): auto-deploy \(word).", "\(p.shownName): Auto-Deploy \(word)."))
+            if let i = projects.firstIndex(where: { $0.key == p.key }) { projects[i].autoDeploy = on }    // our own change: no notice
             await reload()
         } catch { say(describe(error, p.provider), error: true) }
     }
