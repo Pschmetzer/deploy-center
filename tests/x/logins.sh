@@ -78,14 +78,14 @@ mkdir -p "$tmp/cb/inbox" "$tmp/cb/outbox"
           *junk.example.test*) a='{"ok":false,"result":"discarded","error":"not wanted"}' ;;
           *closed.example.test*) a='{"ok":false,"result":"refused","error":"closed"}' ;;
         esac ;;
-      login-page) a='{"ok":true,"result":"ok","url":"https://crm.example.test/x","title":"CRM","text":"Hello","truncated":false,"fields":["Search"],"signInForm":false}' ;;
+      login-page) a='{"ok":true,"result":"ok","url":"https://crm.example.test/x","title":"CRM","text":"Hello","truncated":false,"fields":["Search"],"buttons":["Show key"],"signInForm":false}' ;;
       *) a='{"ok":true,"result":"ok"}' ;;
     esac
     printf '%s' "$a" > "$tmp/cb/outbox/.$id"; mv "$tmp/cb/outbox/.$id" "$tmp/cb/outbox/$id.json"
   done; sleep 0.1; done ) & app=$!
 expect "access: yes from the app" "$(cli logins list --json | jq -r '.[]|select(.id=="crm")|.access+"/"+.browser')" "yes/connected"
 out="$(cli logins request crm 2>&1)"; expect "request: a no fails" "$?" "1"; has "request: says why" "$out" "the person said no"
-out="$(cli logins page crm /x --session "My task" 2>&1)"; has "page: text" "$out" "Hello"; has "page: fields" "$out" "Fields: Search"
+out="$(cli logins page crm /x --session "My task" 2>&1)"; has "page: text" "$out" "Hello"; has "page: fields" "$out" "Fields: Search"; has "page: icon buttons" "$out" "Buttons without a text: Show key"
 expect "page: address and name sent" "$(jq -r '.url+" "+.session' "$tmp/asked-login-page.json")" "https://crm.example.test/x My task"
 cli logins type crm Search -- "-a b" >/dev/null 2>&1
 expect "type: field and text sent" "$(jq -r '.field+"|"+.text' "$tmp/asked-login-type.json")" "Search|-a b"
