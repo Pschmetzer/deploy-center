@@ -1,0 +1,1 @@
+- The per-project budget now saves what you typed even when you click "Save" without leaving the field, and the "end finished sessions" question and the "more sessions" notices say "1 session" in the singular.

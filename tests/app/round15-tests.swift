@@ -13,7 +13,7 @@ final class FakeSecrets: SecretStore {
 
 @MainActor func suite_round15_tests() {
     // Accounts
-    let d = UserDefaults(suiteName: "dc-r15-accounts-\(UUID().uuidString)")!
+    let d = UserDefaults(suiteName: testSuite("dc-r15-accounts"))!
     let fake = FakeSecrets()
     expect("label: plain", Accounts.cleanLabel("  Work ") ?? "nil", "Work")
     expect("label: a key as a name is refused", Accounts.cleanLabel("sk-ant-abc/def") == nil, true)

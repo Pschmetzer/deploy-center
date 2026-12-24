@@ -1,0 +1,2 @@
+- Die Codex-Einstellungen zeigen jetzt, was nachts läuft („Jetzt: aus / täglich um … / Nachtschicht um …“) und stellen die Uhrzeit auf den gespeicherten Wert; `deploys codex schedule status --json` nennt dafür die Uhrzeit (`at`). [dc-task:0969186311]
+- Die Log-Suche liest je Projekt 2000 statt 200 Zeilen und schreibt in die Fußzeile „letzte 2000 Zeilen je Projekt“. [dc-task:0724361745]

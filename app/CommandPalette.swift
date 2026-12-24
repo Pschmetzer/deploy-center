@@ -867,8 +867,8 @@ private struct PaletteQuestions: ViewModifier {
             .sheet(item: $deployItem, onDismiss: {
                 if let i = confirmed { confirmed = nil; store.pendingDeploy = i }
                 else if let g = lastGreen { lastGreen = nil; store.deployOne(g.item, preview: false, sha: g.sha) }
-            }) { i in DeployConfirmSheet(items: [i], platforms: false, marks: store.confirmMarks, onDeploy: { confirmed = i }, atHead: true, critical: { store.isCritical($0) }, onLater: { store.deployLater($0) },
-                                         onLastGreen: { lastGreen = Store.Job(item: $0, sha: $1) }) }
+            }) { i in DeployConfirmSheet(items: [i], platforms: false, marks: store.confirmMarks, onDeploy: { confirmed = i }, atHead: true, onLater: { store.deployLater($0) },
+                                         onLastGreen: { lastGreen = Store.Job(item: $0, sha: $1) }, critical: { store.isCritical($0) }) }
             .alert(L("Nothing new to deploy", "Nichts Neues zu deployen"), isPresented: binding($unchangedItem)) {
                 Button(L("Cancel", "Abbrechen"), role: .cancel) { unchangedItem = nil }
                 Button(L("Build anyway", "Trotzdem bauen")) { if let i = unchangedItem { store.pendingDeploy = i }; unchangedItem = nil }

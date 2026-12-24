@@ -10,8 +10,8 @@ import Foundation
     let none = AutopilotSummary.make(now: now, speed: nil, prs: nil, freeBytes: nil, fullInDays: nil)
     expect("i33 autopilot: unknown is nil", none.speedOn == nil && none.openPRs == nil && none.claudeLimited == nil, true)
     expect("i33 autopilot: another day", a.mergedToday(at: now.addingTimeInterval(2 * 86400)) == nil, true)
-    let d = UserDefaults(suiteName: "i33-autopilot")!
-    d.removePersistentDomain(forName: "i33-autopilot")
+    let d = UserDefaults(suiteName: testSuite("i33-autopilot"))!
+    d.removePersistentDomain(forName: testSuite("i33-autopilot"))
     expect("i33 trend: one value is no line", AutopilotSummary.trend(open: 5, now: now, defaults: d) == nil, true)
     _ = AutopilotSummary.trend(open: 6, now: now, defaults: d)
     expect("i33 trend: one value an hour", AutopilotSummary.trend(open: 2, now: now.addingTimeInterval(3600), defaults: d) ?? [], [6, 2])

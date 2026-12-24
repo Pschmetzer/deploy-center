@@ -42,5 +42,6 @@ import Foundation
     expect("c3 no model, no line", LocalSessionModels.line([:]) ?? "nil", "nil")
 
     expect("c3 archive preview counts the rest", (DesktopSessionsBadgeText.preview(["a", "b", "c"], limit: 2) ?? "").contains("+1"), true)
+    expect("c3 pill shows stopped when nothing is done", DesktopSessionsBadgeText.pill(done: 0, archived: 0, stopped: 2).contains("2"), true)
     expect("c3 poll stamp age", PollStamp.text(now.addingTimeInterval(-360), now: now).contains("6 "), true)
 }

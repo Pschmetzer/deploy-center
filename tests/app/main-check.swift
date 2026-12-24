@@ -10,4 +10,6 @@ func suite_main_check() {
     expect("main check: headline none", MainCheck.summary([:]), L("No main was checked yet.", "Noch kein main geprüft."))
     expect("main check: suspects", MainCheck.suspects(r["acme/web"]!), L("Suspects: ", "Verdächtige: ") + "#9, #8")
     expect("main check: a broken answer is nil", MainCheck.parse(Data("[".utf8)) == nil, true)
+    expect("main check: suspect link", MainCheck.prURL(repo: "acme/web", pr: 9)?.absoluteString, "https://github.com/acme/web/pull/9")
+    expect("main check: odd repo name has no link", MainCheck.prURL(repo: "acme/web/../x", pr: 9) == nil, true)
 }

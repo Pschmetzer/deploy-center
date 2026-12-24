@@ -197,15 +197,15 @@ import AppKit
     expect("settings link: a select link is not one", SettingsNav.tab(from: URL(string: "deploycenter://select?project=app")!) == nil, true)
     expect("settings link: another scheme is not one", SettingsNav.tab(from: URL(string: "https://settings/claude")!) == nil, true)
     do {
-        let d = UserDefaults(suiteName: "dc-tests-settings")!
-        d.removePersistentDomain(forName: "dc-tests-settings")
+        let d = UserDefaults(suiteName: testSuite("dc-tests-settings"))!
+        d.removePersistentDomain(forName: testSuite("dc-tests-settings"))
         SettingsNav.prepare(.claude, anchor: "autofix", defaults: d)
         expect("settings: tab and anchor stored", "\(d.string(forKey: "settingsTab") ?? "") \(d.string(forKey: "settingsAnchor") ?? "")", "claude autofix")
         d.set(4, forKey: "maxParallel"); d.set(10, forKey: "refreshMinutes"); d.set(99, forKey: "undoSeconds"); d.set(5, forKey: "staleDays")
         SettingsChoice.snapAll(d)
         expect("snap: unknown values become the nearest offered", "\(d.integer(forKey: "maxParallel")) \(d.integer(forKey: "refreshMinutes")) \(d.integer(forKey: "undoSeconds")) \(d.integer(forKey: "staleDays"))", "3 5 15 5")
         expect("snap: an unset value stays unset", d.object(forKey: "reminderHour") == nil, true)
-        d.removePersistentDomain(forName: "dc-tests-settings")
+        d.removePersistentDomain(forName: testSuite("dc-tests-settings"))
     }
     expect("snap: a tie takes the smaller", SettingsChoice.snap(45, to: [5, 15, 30, 60]), 30)
     expect("snap: below the list", SettingsChoice.snap(-3, to: SettingsChoice.undoSeconds), 0)

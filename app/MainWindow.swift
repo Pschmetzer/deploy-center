@@ -673,8 +673,8 @@ struct ContentView: View {
             if let i = confirmedItem { confirmedItem = nil; deployOne(i, sha: job?.sha, clearCache: job?.clearCache ?? false) }
         }) { i in DeployConfirmSheet(items: [i], platforms: false, marks: store.confirmMarks,
                                      note: MainTexts.confirmNote(sha: retryJob?.sha, clearCache: retryJob?.clearCache ?? false),
-                                     onDeploy: { confirmedItem = i }, atHead: retryJob?.sha == nil, onLater: laterAction, critical: { store.isCritical($0) },
-                                     onLastGreen: { item, sha in retryJob = Store.Job(item: item, sha: sha); confirmedItem = item }) }
+                                     onDeploy: { confirmedItem = i }, atHead: retryJob?.sha == nil, onLater: laterAction,
+                                     onLastGreen: { item, sha in retryJob = Store.Job(item: item, sha: sha); confirmedItem = item }, critical: { store.isCritical($0) }) }
         .sheet(isPresented: $confirming, onDismiss: {
             if confirmedAll { confirmedAll = false; startDeploy() }
             else if let g = lastGreen { lastGreen = nil; store.deployOne(g.item, preview: false, sha: g.sha) }
@@ -989,7 +989,7 @@ struct ContentView: View {
     /// No tabs for one provider, a segmented control for two or three, a menu from four on.
     @ViewBuilder private var tabPicker: some View {
         let keys = ProviderTab.shortcuts(tabs).values.sorted()
-        let hint = L("Projects · of them with changes waiting", "Projekte · davon mit wartenden Änderungen")
+        let hint = L("Projects with changes waiting", "Projekte mit wartenden Änderungen")
             + (keys.isEmpty ? "" : " (" + keys.map { "⌘\($0)" }.joined(separator: ", ") + ")")
             + "\n" + providers.compactMap(\.platform).map { Self.tabLabel(store, $0) }.joined(separator: "\n")
         switch tabLayout {

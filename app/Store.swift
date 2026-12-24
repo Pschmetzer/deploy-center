@@ -1901,7 +1901,16 @@ final class Store: ObservableObject {
     }
 
     /// One row. `force` (a reason) goes out inside a closed deploy window, as the footer's dialog does.
-    func deployOne(_ item: Item, preview: Bool, sha: String? = nil, clearCache: Bool = false, force: String? = nil, windowChecked: Bool = false) {
+    func deployOne(_ item: Item, preview: Bool, sha: String? = nil, clearCache: Bool = false, force: String? = nil, windowChecked: Bool = false, ownerChecked: Bool = false) {
+        // A live deploy of a critical project asks Touch ID like the footer's "Go live" does. Row menu, shortcut,
+        // "Again" and the palette all end here; the footer never does, so nobody is asked twice.
+        if !preview, !ownerChecked, !observer, OwnerCheck.on, isCritical(item) {
+            Task { [weak self] in
+                guard await OwnerCheck.confirm(L("put \(item.name) live", "\(item.name) live schalten")) else { return }
+                self?.deployOne(item, preview: false, sha: sha, clearCache: clearCache, force: force, windowChecked: windowChecked, ownerChecked: true)
+            }
+            return
+        }
         let job = Job(item: item, preview: preview, sha: sha, clearCache: clearCache, force: force)
         // A preview is never held by the deploy window. A live deploy from a row, the details or the
         // palette is: the script would refuse it anyway, so say why here instead of a failed row.
@@ -2461,8 +2470,10 @@ final class Store: ObservableObject {
     /// A text the page must contain after going live (FEA-091), per project; checked on the front
     /// page once every path answered. Missing text warns, it never rolls back: a changed wording is not an outage.
     lazy var siteTexts: [String: String] = (UserDefaults.standard.dictionary(forKey: "siteTexts") as? [String: String]) ?? [:]
-    /// The last status code of each project's first address, this run only.
-    var lastCodes: [String: Int] = [:]
+    /// The last status code of each checked address. Kept over a restart, so a page that turns 401/403 is still noticed.
+    var lastCodes: [String: Int] = (UserDefaults.standard.dictionary(forKey: "lastCodes") as? [String: Int]) ?? [:] {
+        didSet { UserDefaults.standard.set(lastCodes, forKey: "lastCodes") }
+    }
     /// Seconds the site took to answer after the last two deploys, per project (this run only).
     @Published var responseTimes: [String: [TimeInterval]] = [:]
     var watches: [String: Task<Void, Never>] = [:]

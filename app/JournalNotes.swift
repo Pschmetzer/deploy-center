@@ -14,14 +14,14 @@ enum JournalNotes {
         Template(en: "Planned release, ticket ", de: "Geplantes Release, Ticket "),
     ]
 
-    /// The first http(s) address in a comment, without trailing punctuation; nil when there is none.
+    /// The first http(s) address in a comment, without the punctuation around it; nil when there is none.
     /// Other schemes (javascript:, file:, x-apple…) are never turned into a link.
     static func firstLink(in text: String) -> URL? {
         for word in text.split(whereSeparator: { $0.isWhitespace }) {
-            let w = word.lowercased()
+            var s = String(word.drop { "([<\"'".contains($0) })
+            let w = s.lowercased()
             guard w.hasPrefix("https://") || w.hasPrefix("http://") else { continue }
-            var s = String(word)
-            while let l = s.last, ".,;:!?)]\"'".contains(l) { s.removeLast() }
+            while let l = s.last, ".,;:!?)]>\"'".contains(l) { s.removeLast() }
             if let u = URL(string: s), let host = u.host, !host.isEmpty { return u }
         }
         return nil
