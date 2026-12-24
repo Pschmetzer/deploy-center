@@ -3,7 +3,7 @@
 Words used in the app, the CLI and these docs.
 
 ## Speed mode
-`deploys speed`: runs the pull request rounds without the five-minute pause, in parallel. After a round that merged something it deploys the changed projects and lets Autofix work on failed builds, unless you switch those off. Off by default.
+`deploys speed`: runs the pull request rounds without the five-minute pause, in parallel. After a round that merged something it lets Autofix work on failed builds, unless you switch that off, and deploys the changed projects only with `deploys speed set deploy on`. Off by default.
 
 ## Performance guard
 `deploys perf`: watches memory, swap and CPU, and holds back heavy work (builds, scans, rounds) while the Mac is short of them. The app calls this the load brake.
@@ -111,7 +111,7 @@ A mode in which `deploys` only reads: commands that change something are refused
 An optional team rule: a live deploy needs an approval from someone else, kept in the repo's shared `deploy-center.json`, without a server. See [TEAM.md](TEAM.md).
 
 ## Autofix routine
-A Claude Code routine you set up once. When a build fails, `deploys autofix` sends it the masked build log and the routine opens a fix pull request. It never merges and never deploys. See [AUTOFIX.md](AUTOFIX.md).
+A Claude Code routine you set up once. When a build fails, `deploys autofix` sends it the masked build log and the routine opens a fix pull request. The routine never merges or deploys; Deploy Center deploys its merged fix while the build is still red. See [AUTOFIX.md](AUTOFIX.md).
 
 ## Guard
 `deploys guard` notices when auto-deploy has come back on by itself and turns it off again; it can also allow auto-deploy for a few hours on purpose. See [GUARD.md](GUARD.md).

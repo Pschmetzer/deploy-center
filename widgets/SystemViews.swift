@@ -16,7 +16,9 @@ struct SmallView: View {
                 .lineLimit(1).minimumScaleFactor(0.7)
             Text(w.n(snap.waitingProjects, ("project", "Projekt"), ("projects", "Projekte"))).font(.caption2).foregroundStyle(.secondary)
                 .lineLimit(1).minimumScaleFactor(0.7)
-            StatusLine(snap: snap)
+            if snap.notListed {
+                Text(w.notListed).font(.caption2).foregroundStyle(.secondary).lineLimit(2).minimumScaleFactor(0.7)
+            } else { StatusLine(snap: snap) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
@@ -54,7 +56,7 @@ struct ListView: View {
             VStack(alignment: .leading, spacing: 7) {
                 if snap.projects.isEmpty {
                     Spacer()
-                    Text(w("Nothing waits.", "Nichts wartet.")).font(.callout).foregroundStyle(.secondary)
+                    Text(snap.notListed ? w.notListed : w("Nothing waits.", "Nichts wartet.")).font(.callout).foregroundStyle(.secondary)
                     // Old data (iPhone only, see isStale): the app reads the list again.
                     if snap.isStale(at: date), let url = URL(string: "deploycenter://reload") {
                         Link(destination: url) { Label(w("Check now", "Jetzt prüfen"), systemImage: "arrow.clockwise").font(.caption.weight(.semibold)) }
@@ -79,7 +81,7 @@ struct ListView: View {
                             #endif
                         }
                     }
-                    // The snapshot lists at most ten rows: the rest is counted from the totals.
+                    // The list may hold fewer rows than there are: the rest is counted from the totals.
                     let more = snap.waitingProjects + snap.building + snap.failed - min(rows, snap.projects.count)
                     if more > 0 {
                         Text(w("+\(more) more", "+\(more) weitere")).font(.caption2).foregroundStyle(.secondary)

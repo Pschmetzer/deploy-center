@@ -2,13 +2,13 @@
 
 Die deutsche Fassung von [AUTOFIX.md](AUTOFIX.md). Verlinkte Seiten ohne eigene deutsche Fassung sind englisch.
 
-`deploys autofix` achtet auf Builds, die fehlgeschlagen sind. Es übergibt jeden an Claude: standardmäßig auf diesem Mac, oder an eine Claude-Code-Routine in der Cloud ([wo der Fix läuft](#wo-der-fix-läuft-dieser-mac-oder-die-cloud)). Claude repariert den Build, und ein Pull Request öffnet sich. Nachdem du ihn gemergt hast, schickt der nächste Lauf eine Mitteilung; den Fix deployst du selbst, in der App oder mit `deploys`. Autofix deployt nie: Das würde die automatischen Builds zurückbringen, die Deploy Center ausschaltet.
+`deploys autofix` achtet auf Builds, die fehlgeschlagen sind. Es übergibt jeden an Claude: standardmäßig auf diesem Mac, oder an eine Claude-Code-Routine in der Cloud ([wo der Fix läuft](#wo-der-fix-läuft-dieser-mac-oder-die-cloud)). Claude repariert den Build, und ein Pull Request öffnet sich. Ist der PR gemergt, deployt der nächste Lauf (oder `deploys autofix sync`) den Fix auf genau seinem Merge-Commit, sodass nichts live geht, was danach gemergt wurde, aber nur solange der neueste Build des Projekts noch fehlgeschlagen ist und der PR der eigene Autofix-Branch des Projekts ist (`claude/autofix-<Projekt>-…`). Jeder andere gemergte Fix wird nur gemeldet; du deployst ihn selbst, in der App oder mit `deploys`. Grüne Projekte deployt Autofix nie.
 
 ```
 build fails ──> deploys autofix (this Mac, every 10 min)
                   └─ POST /fire with project, repo, commit, build log (secrets masked)
                        └─ Claude Code routine: fix on claude/autofix-<project>-<sha>, build, open PR
-you merge ──> deploys autofix: notifies you; you deploy with a click
+you merge ──> deploys autofix: build still red: deploys that merge commit; else notifies you
 ```
 
 ## Was es tut und was nicht

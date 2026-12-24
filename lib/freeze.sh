@@ -103,7 +103,8 @@ freeze_view() {
     {file:$path, configured:($w.configured // false), closedNow:($w.denied // false), reason:($w.reason // null),
      now:($w.now // null), tz:($f.tz // null),
      rules:(($f.deny // []) | to_entries | map({n:(.key + 1), days:(.value.days // null), from:(.value.from // "00:00"),
-        to:(.value.to // "24:00"), reason:(.value.reason // null)} + (if .value.dates then {dates:.value.dates} else {} end)))}'
+        to:(.value.to // "24:00"), reason:(.value.reason // null)} + (if .value.dates then {dates:.value.dates} else {} end)
+        + (if .value.projects then {projects:.value.projects} else {} end)))}'
 }
 
 # freeze_ics_events <file>: "<start>\t<end>\t<summary>\t<repeats 0|1>\t<start TZID>\t<end TZID>" per event. Folded lines
@@ -197,7 +198,7 @@ freeze_print() {  # stdin: freeze_view JSON
     def days: if .days == null then "every day" else (.days | join(",")) end;
     (if (.rules | length) == 0 then "No closed times set. Deploys are allowed at any time.\nClose one: deploys freeze add fri 15:00"
      else "Closed times (\(.file)):",
-          (.rules[] | "  \(.n). \(if .dates then (.dates | if length > 3 then "\(.[0]) … \(.[-1]) (\(length) days)" else join(",") end) else days end) \(.from)-\(.to)\(if .reason then "  (\(.reason))" else "" end)"),
+          (.rules[] | "  \(.n). \(if .dates then (.dates | if length > 3 then "\(.[0]) … \(.[-1]) (\(length) days)" else join(",") end) else days end) \(.from)-\(.to)\(if .projects then "  only \(.projects | join(", "))" else "" end)\(if .reason then "  (\(.reason))" else "" end)"),
           (if .closedNow then "Closed now: \(.reason). Deploys need --force \"why\"." else "Open now." end) end)'
 }
 
@@ -314,7 +315,7 @@ freeze_ics() {
     ($w.tz // null) as $tz
     | "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Deploy Center//deploys freeze ics//EN", "CALSCALE:GREGORIAN", "X-WR-CALNAME:Deploy freezes",
       (($w.deny // []) | to_entries[] | .key as $i | .value as $r
-        | ("Deploys closed" + (if $r.reason then ": " + ($r.reason | esc) else "" end)) as $sum
+        | ("Deploys closed" + (if $r.reason then ": " + ($r.reason | esc) else "" end) + (if $r.projects then " (" + ($r.projects | join(", ") | esc) + ")" else "" end)) as $sum
         | if ($r.dates // null) != null then ($r.dates[] as $d | ev("window-\($i)-\($d)"; span($d; $r.from; $r.to; $tz) + ["SUMMARY:" + $sum]))
           else ev("window-\($i)"; span(first($r.days // []); $r.from; $r.to; $tz)
             + [if (($r.days // []) | length) == 0 then "RRULE:FREQ=DAILY" else "RRULE:FREQ=WEEKLY;BYDAY=" + ([$r.days[] | byday[.]] | join(",")) end, "SUMMARY:" + $sum]) end),
@@ -329,12 +330,12 @@ freeze_ics() {
 }
 
 # freeze_same_rule <window.json text> <days json> <from> <to>: the number of a rule that closes exactly those times
-# (whatever its reason), or nothing.
+# for every project (whatever its reason), or nothing. A rule with "projects" closes only those: it is another rule.
 freeze_same_rule() {
   jq -r --argjson w "$2" --arg from "$3" --arg to "$4" '
     ($w | if type == "object" then [[], (.dates | sort)] else [sort, []] end) as $k
     | [(.deny // []) | to_entries[] | select([((.value.days // []) | sort), ((.value.dates // []) | sort)] == $k
-      and (.value.from // "00:00") == $from and (.value.to // "24:00") == $to) | .key + 1][0] // empty' <<<"$1" 2>/dev/null
+      and (.value.from // "00:00") == $from and (.value.to // "24:00") == $to and .value.projects == null) | .key + 1][0] // empty' <<<"$1" 2>/dev/null
 }
 
 # freeze_match <window.json text> <days json> <from or "">: the numbers of the rules of those days (from that time on).

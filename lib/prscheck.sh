@@ -159,9 +159,13 @@ prscheck_exec() {  # <dir> <cfg json>
 }
 # The code under check is a pull request's: it gets the environment Claude gets (sc_secret_env_names in deploys), so no
 # token or API key of this shell, plus the variables that only say where a toolchain is.
-prscheck_secret_env() {
+build_secret_env() {  # your secrets, without the variables of a toolchain; Claude's own login stays (dispatch needs it)
   declare -F sc_secret_env_names >/dev/null || return 0
   sc_secret_env_names | grep -vE '^(CI|NVM_DIR|PNPM_HOME|BUN_INSTALL|VOLTA_HOME|JAVA_HOME|ANDROID_HOME|ANDROID_SDK_ROOT|DEVELOPER_DIR|GOPATH|CARGO_HOME|RUSTUP_HOME)$' || true
+}
+prscheck_secret_env() {
+  declare -F sc_secret_env_names >/dev/null || return 0
+  build_secret_env
   env | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' | grep -E '^(ANTHROPIC_|CLAUDE_CODE_OAUTH)' || true
 }
 # A check that hangs (a test waiting on a server, a watcher) ends after PRSCHECK_TIMEOUT seconds (1200), with every

@@ -27,8 +27,8 @@ struct AutofixSettings: View {
 
     var body: some View {
         Section {
-            Text(L("When a build fails, a Claude Code session in the cloud fixes it and opens a pull request. Nothing is merged or deployed by itself: after you merge, deploy the fix here as usual.",
-                   "Schlägt ein Build fehl, behebt eine Claude-Code-Sitzung in der Cloud den Fehler und öffnet einen Pull Request. Es wird nichts von selbst gemergt oder deployt: Nach deinem Merge deployst du den Fix hier wie gewohnt."))
+            Text(L("When a build fails, a Claude Code session in the cloud fixes it and opens a pull request. It never merges: after you merge, the fix is deployed once if the build is still failed.",
+                   "Schlägt ein Build fehl, behebt eine Claude-Code-Sitzung in der Cloud den Fehler und öffnet einen Pull Request. Gemergt wird nie von selbst: Nach deinem Merge wird der Fix einmal deployt, wenn der Build noch rot ist."))
                 .font(.caption).foregroundStyle(.secondary)
 
             // 1. The routine: created on claude.ai, with the prompt copied from here.

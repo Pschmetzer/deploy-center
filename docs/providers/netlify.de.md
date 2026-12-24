@@ -99,15 +99,18 @@ change"). Deploy Center lässt sie weg, wenn es das letzte Deploy zeigt.
 ## Was du dafür in Kauf nimmst
 
 - **Deploy-Vorschauen und Branch-Deploys hören auch auf.** Ein Pull-Request-Build hat ebenfalls kein
-  `INCOMING_HOOK_TITLE`. Meist spart gerade das die meisten Credits. Willst du Vorschauen, aber keine
-  Produktions-Builds bei Push, nimm stattdessen diese Regel. Vorschauen kosten dann weiter Credits.
+  `INCOMING_HOOK_TITLE`. In Netlifys **Credit-Tarifen** spart das beim Bauen keine Credits: Deploy-Vorschauen
+  und Branch-Deploys kosten 0, nur ein Produktions-Deploy kostet 15 (Aufrufe einer Vorschau zählen als
+  Web-Requests). Nimm dort stattdessen diese Regel: Sie überspringt Produktions-Builds durch Pushes und behält
+  deine Vorschauen. In **älteren Tarifen nach Build-Minuten** kostet jeder Vorschau-Build Minuten, und die
+  Regel oben spart sie.
 
   ```toml
   [build]
     ignore = "[ \"$CONTEXT\" = production ] && [ -z \"$INCOMING_HOOK_TITLE\" ]"
   ```
 
-  Deploy Center akzeptiert jede `ignore`-Zeile, die `INCOMING_HOOK_TITLE` prüft.
+  Deploy Center akzeptiert in `[build]` genau diese zwei Regeln, keine andere `ignore`-Zeile.
 - **Die Regel ersetzt Netlifys Standard-Ignore.** Normalerweise überspringt Netlify einen Build, wenn
   sich im Basisverzeichnis nichts geändert hat. Ein Deploy von hier baut immer.
 - **Andere Build-Hooks bauen weiter.** Ein CMS oder ein geplanter Hook setzt `INCOMING_HOOK_TITLE`

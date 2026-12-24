@@ -4,20 +4,27 @@
 import Foundation
 
 extension DeploySnapshot {
-    /// Rows whose name contains `text` (case and accents ignored). Empty or nil text keeps everything.
-    /// The numbers stay those of the whole picture: the widget shows rows, not a new total.
-    /// Only the projects that wait for a deploy; the numbers stay those of the whole picture.
+    /// Only the projects that wait for a deploy: builds and failures are not counted either.
     func onlyWaiting() -> DeploySnapshot {
         var s = self
         s.projects = projects.filter { $0.status == .waiting }
+        s.building = 0; s.failed = 0
         return s
     }
 
+    /// Rows whose name contains `text` (case and accents ignored), and the numbers of those rows.
+    /// Empty or nil text keeps everything.
     func matching(_ text: String?) -> DeploySnapshot {
         let t = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return self }
         var s = self
         s.projects = projects.filter { $0.name.range(of: t, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+        let waiting = s.projects.filter { $0.status == .waiting }
+        s.waitingProjects = waiting.count
+        s.waitingPRs = waiting.map(\.prs).reduce(0, +)
+        s.waitingCommits = waiting.map(\.commits).reduce(0, +)
+        s.building = s.projects.filter { $0.status == .building }.count
+        s.failed = s.projects.filter { $0.status == .failed }.count
         return s
     }
 }

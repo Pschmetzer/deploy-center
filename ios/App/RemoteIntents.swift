@@ -43,6 +43,7 @@ struct MacStatusIntent: AppIntent {
 struct StopAllSessionsIntent: AppIntent {
     static let title: LocalizedStringResource = "Stop all sessions"
     static let description = IntentDescription("Asks every Claude session on your Mac to stop and report. Face ID first.")
+    static let openAppWhenRun = true    // Face ID needs the app in front
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
         let e = try await RemoteIntentRun.run("session.stopall", title: L("Stop all sessions", "Alle Sessions stoppen"))
@@ -53,6 +54,7 @@ struct StopAllSessionsIntent: AppIntent {
 struct LockMacIntent: AppIntent {
     static let title: LocalizedStringResource = "Lock the Mac"
     static let description = IntentDescription("Locks your Mac (the class Lock, sleep, restart must be on at the Mac). Face ID first.")
+    static let openAppWhenRun = true    // Face ID needs the app in front
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
         let e = try await RemoteIntentRun.run("mac.lock", title: L("Lock the Mac", "Mac sperren"))

@@ -33,9 +33,9 @@ x_ci_rerun_main() {
   # No branch in the list: the repo's default branch (master on older repos), not "main".
   [ -n "$ref" ] || ref="$(default_branch "$repo")"
   run="$(gh run list --repo "$repo" --branch "$ref" --limit 50 --json databaseId,displayTitle,workflowName,conclusion)" || die "Could not read the runs of $repo"
-  # newest first: only a workflow whose newest finished run failed, not one that is green again
-  run="$(jq -c 'reduce .[] as $r ([]; if ($r.conclusion // "") == "" or $r.conclusion == "cancelled" or $r.conclusion == "skipped"
-      or any(.[]; .workflowName == $r.workflowName) then . else . + [$r] end)
+  # newest first: each workflow is judged by its newest run alone. One that still runs, was cancelled or went green
+  # hides its older failures: running those again would build an old commit over the newer one.
+  run="$(jq -c 'reduce .[] as $r ([]; if any(.[]; .workflowName == $r.workflowName) then . else . + [$r] end)
     | map(select(.conclusion == "failure" or .conclusion == "timed_out"))' <<<"$run")" || die "Could not read the runs of $repo"
   id="$(jq -r '.[0].databaseId // empty' <<<"$run")"
   [ -n "$id" ] || { echo "No failed run of $repo on $ref."; return 0; }

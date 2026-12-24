@@ -46,6 +46,9 @@ final class Stub: URLProtocol {
 
 check(DeployRule.building(live: "READY", latest: "BUILDING"), "a building attempt counts as building")
 check(!DeployRule.building(live: "READY", latest: "ERROR"), "an error is not building")
+check(["READY", "ERROR", "CANCELED", "live", "deactivated", "build_failed"].allSatisfy(DeployRule.over), "rule: an ended deploy is over (following stops)")
+check(!["BUILDING", "QUEUED", "created", "update_in_progress", "UNKNOWN"].contains(where: DeployRule.over), "rule: a running or unknown state is not over")
+
 check(DeployRule.failed(latest: "ERROR", building: false), "an error is failed")
 check(!DeployRule.failed(latest: "CANCELED", building: false), "a canceled attempt is not failed")
 check(!DeployRule.failed(latest: "ERROR", building: true), "nothing is failed while it builds")
@@ -113,6 +116,7 @@ Stub.routes["/v6/deployments?projectId=prj_1&target=production&state=READY&limit
  {"uid":"dpl_new","created":4000,"meta":{"githubCommitSha":"ccc","githubCommitMessage":"Newer"}},
  {"uid":"dpl_live","created":3000,"meta":{"githubCommitSha":"bbb","githubCommitMessage":"Live"}},
  {"uid":"dpl_again","created":2000,"meta":{"githubCommitSha":"bbb","githubCommitMessage":"Live, again"}},
+ {"uid":"dpl_staged","created":1500,"isRollbackCandidate":false,"meta":{"githubCommitSha":"staged"}},
  {"uid":"dpl_old","created":1000,"meta":{"githubCommitSha":"aaa","githubCommitMessage":"Older\nbody"}}]}
 """#)
 let vercel = Vercel(token: "t", team: nil, session: Stub.session)
@@ -128,7 +132,7 @@ do { _ = try await vercel.rollbackTarget(vp); check(false, "Vercel: an unknown l
 catch { check(true, "Vercel: an unknown live deploy is an error, not a guess") }
 
 Stub.reset()
-Stub.routes["/v1/services/srv-1/deploys?limit=50"] = (200, [:], #"""
+Stub.routes["/v1/services/srv-1/deploys?limit=100"] = (200, [:], #"""
 [{"deploy":{"id":"dep-4","status":"build_failed","commit":{"id":"ddd"}}},
  {"deploy":{"id":"dep-3","status":"live","commit":{"id":"ccc"}}},
  {"deploy":{"id":"dep-2","status":"deactivated","commit":{"id":"ccc"}}},
@@ -140,6 +144,18 @@ do {
     check(t?.id == "dep-1" && t?.sha == "bbb" && t?.title == "Before" && t?.at != nil,
           "Render: the deactivated deploy of another commit before the live one")
 } catch { check(false, "Render rollback target: \(error)") }
+
+// After a rollback the live commit is an old one again, and the broken newer one sits right under it.
+Stub.routes["/v1/services/srv-1/deploys?limit=100"] = (200, [:], #"""
+[{"deploy":{"id":"dep-9","status":"live","commit":{"id":"aaa"}}},
+ {"deploy":{"id":"dep-8","status":"deactivated","commit":{"id":"bad"}}},
+ {"deploy":{"id":"dep-7","status":"deactivated","commit":{"id":"aaa"}}},
+ {"deploy":{"id":"dep-6","status":"deactivated","commit":{"id":"older"}}}]
+"""#)
+do {
+    let t = try await render.rollbackTarget(PhoneProject(provider: .render, id: "srv-1", name: "beta"))
+    check(t?.id == "dep-6", "Render: after a rollback the broken deploy is not offered again")
+} catch { check(false, "Render rollback target after a rollback: \(error)") }
 
 // MARK: GitHub: ETags, private repos, rewritten history
 
@@ -193,6 +209,16 @@ Stub.routes["/repos/o/r/pulls?state=open&per_page=100&base=main"] = (200, [:], "
 var many = PhoneProject(provider: .vercel, id: "prj_5", name: "theta"); many.repo = "o/r"; many.branch = "main"; many.liveSha = "old"
 await GitHub(token: "g", session: Stub.session).fill(&many)
 check(many.pendingPRs == 0 && many.pendingPRsAtLeast && many.prsAtLeast, "GitHub: commits whose PRs are not looked up make the PR count a minimum")
+
+Stub.reset()
+let merged12 = [("b1", "add the button"), ("m1", "Merge pull request #12 from acme/button")].map { #"{"sha":"\#($0.0)","commit":{"message":"\#($0.1)","committer":{"date":"2026-01-02T03:04:05Z"}}}"# }.joined(separator: ",")
+Stub.routes["/repos/o/r/commits/main"] = (200, [:], #"{"sha":"new","commit":{"message":"x","committer":{"date":"2026-01-02T03:04:05Z"}}}"#)
+Stub.routes["/repos/o/r/compare/old...main"] = (200, [:], #"{"ahead_by":2,"status":"ahead","commits":["# + merged12 + "]}")
+Stub.routes["/repos/o/r/pulls?state=open&per_page=100&base=main"] = (200, [:], "[]")
+Stub.routes["/repos/o/r/commits/b1/pulls"] = (200, [:], #"[{"number":12}]"#)
+var once = PhoneProject(provider: .vercel, id: "prj_6", name: "iota"); once.repo = "o/r"; once.branch = "main"; once.liveSha = "old"
+await GitHub(token: "g", session: Stub.session).fill(&once)
+check(once.pendingPRs == 1 && !once.pendingPRsAtLeast, "GitHub: a merge commit and its branch commits count their PR once")
 
 var w1 = PhoneProject(provider: .vercel, id: "a", name: "a"); w1.deployable = true; w1.repo = "o/r"; w1.liveSha = "1"; w1.headSha = "2"; w1.pendingPRs = 3
 var w2 = w1; w2.latestState = "ERROR"      // failed: not "waiting"
@@ -394,6 +420,10 @@ check(fWithSplit.filtered(platform: "Vercel", onlyFailed: false).failed == 1 && 
 check(fWithSplit.filtered(platform: nil, onlyFailed: true).projects.map(\.name) == ["a"], "filtered: only failed rows")
 check(fWithSplit.filtered(platform: nil, onlyFailed: true).waitingProjects == 0 && fWithSplit.filtered(platform: nil, onlyFailed: true).failed == 1, "filtered: only failed numbers")
 check(fSnap.filtered(platform: nil, onlyFailed: false) == fSnap, "filtered: nothing asked, nothing changed")
+var fCut = fWithSplit; fCut.projects.removeLast()   // "d" waits but is not listed
+check(fCut.filtered(platform: nil, onlyFailed: false).matching("d").notListed
+      && !fWithSplit.filtered(platform: nil, onlyFailed: false).matching("zzz").notListed, "filtered: a cut list does not claim a project is not there")
+check(!fCut.filtered(platform: "Render", onlyFailed: false).matching("zzz").notListed, "filtered: a platform listed in full can say a name is not there")
 
 // An error body is masked before it reaches a toast
 check(!(LogMask.mask("vercel deploy --token abcdefSECRET123456 --prod") ?? "").contains("abcdefSECRET123456"), "error body: a token is masked")
@@ -454,6 +484,9 @@ check(!Keychain.mayRead(inBackground: true) && Keychain.mayRead(inBackground: fa
 UserDefaults.standard.set(false, forKey: Keychain.strictKey)
 UserDefaults.standard.set(["strictKeyProtection": true], forKey: ManagedConfig.defaultsKey)
 check(Keychain.strict && !Keychain.mayRead(inBackground: true), "keychain: the MDM's strictKeyProtection counts like the switch")
+UserDefaults.standard.removeObject(forKey: ManagedConfig.defaultsKey)
+UserDefaults.standard.set(["undoWindowMinSeconds": 20], forKey: ManagedConfig.defaultsKey)
+check(UndoWindow.seconds == 20, "undo window: the MDM's shortest wait applies (\(UndoWindow.seconds))")
 UserDefaults.standard.removeObject(forKey: ManagedConfig.defaultsKey)
 UserDefaults.standard.set(strictBefore, forKey: Keychain.strictKey)
 
@@ -1049,6 +1082,18 @@ do {
     check(SetupPolicy.refusals(provider: "render", team: "tea-b", managed: m).count == 1, "setup policy: a Render workspace outside renderOwnerIds is refused")
     check(SetupPolicy.refusals(saving: [("vercel", "x"), ("vercel", "team_b")], vercelTeam: "team_b", managed: m).count == 1, "setup policy: token and team give one reason")
     check(SetupPolicy.refusals(saving: [("github", "x")], vercelTeam: "", managed: ManagedConfig()).isEmpty, "setup policy: an unmanaged phone saves all")
+    var web = PhoneProject(provider: .vercel, id: "prj_1", name: "web")
+    web.owner = "team_a"
+    var personal = web
+    personal.owner = nil
+    var api = PhoneProject(provider: .render, id: "srv_1", name: "api")
+    api.owner = "tea-a"
+    check(m.lists(web) && m.lists(api) && !m.lists(personal) && ManagedConfig().lists(personal), "policy rows: listed teams only")
+    m.allowedProviders = ["vercel"]
+    check(m.lists(web) && !m.lists(api), "policy rows: a host outside allowedProviders is not listed")
+    check(!m.vercelTeamReadable("team_b") && !m.vercelTeamReadable(nil) && ManagedConfig().vercelTeamReadable(nil), "policy rows: no other team is read")
+    check(!ManagedConfig.read(["renderOwnerIds": ["tea-b"]]).lists(api) && ManagedConfig.read(["renderOwnerIds": ""]).lists(api),
+          "policy rows: Render workspaces; an empty list means all")
 }
 
 // Adding a further account.
@@ -1226,7 +1271,7 @@ do {
 do {
     let m = fWithSplit.matching("B"); let all = fWithSplit.matching("  ")
     check(all.projects.count == fWithSplit.projects.count && fWithSplit.matching(nil).projects.count == fWithSplit.projects.count, "matching: empty text keeps all")
-    check(m.projects.allSatisfy { $0.name.lowercased().contains("b") } && m.failed == fWithSplit.failed, "matching: rows by name, numbers stay")
+    check(m.projects.map(\.name) == ["b"] && m.waitingProjects == 1 && m.waitingPRs == 2 && m.building == 0 && m.failed == 0, "matching: rows by name and their numbers")
     let cm = UserDefaults(suiteName: "deploycenter-tests-cause")!; cm.removePersistentDomain(forName: "deploycenter-tests-cause")
     CauseMemo.set("v/a", "npm install failed", now: rulesT0, cm)
     check(CauseMemo.get("v/a", now: rulesT0.addingTimeInterval(3600), cm) == "npm install failed" && CauseMemo.get("v/a", now: rulesT0.addingTimeInterval(90000), cm) == nil
@@ -1395,6 +1440,15 @@ do {
     check(i?.commits.map(\.title) == ["new", "old"] && i?.commits.first?.author == "Bo" && i?.commits.first?.at != nil, "pending info: commits newest first with author and time")
     check(i?.files == 2 && i?.additions == 15 && i?.deletions == 2 && i?.big == false, "pending info: diff sums")
     check(PendingInfo.parse(nil, newest: []) == nil, "pending info: no compare answer")
+    let day = { (n: Double) in Date(timeIntervalSince1970: n * 86400) }
+    check(DeployRecord.lastLive([DeployRecord(id: "a", state: "ERROR", at: day(3)), DeployRecord(id: "b", state: "READY", at: day(1), finishedAt: day(2))]) == day(2)
+          && DeployRecord.lastLive([DeployRecord(id: "a", state: "build_failed", at: day(3))]) == nil && DeployRecord.lastLive(nil) == nil,
+          "history: when production last worked")
+    let risky: JSON = ["files": [["filename": "ci/old.yml", "previous_filename": ".github/workflows/build.yml"], ["filename": "package-lock.json"]]]
+    let bot: [JSON] = [["commit": ["message": "bump\n\n[skip ci]", "author": ["name": "dependabot[bot]"]]]]
+    let r = PendingInfo.parse(risky, newest: bot)
+    check(r?.hints == [.lockfiles, .workflows, .skipCI], "pending info: hints from the paths, the old name of a moved file and the whole message")
+    check(r?.worthALook(pending: 1).count == 4 && r?.worthALook(pending: 2).count == 3, "pending info: the bot-only line only when every commit was read")
     let big = PendingInfo(commits: [], files: 60, additions: 1, deletions: 1, filesCapped: false)
     check(RiskHint.hints(titles: [], pending: 1, info: big) == [.bigDiff], "risk: big diff")
 }
@@ -1474,7 +1528,8 @@ do {
           && SummaryRules.allowed(minute: 8 * 60, quietOn: true, from: 22 * 60, to: 7 * 60), "summaries: silent inside quiet hours")
     let st = Review.Stats(deploys: 5, failures: 1, busiest: nil, busiestWeekday: nil, cleanStreak: 3)
     check(st.text(year: 2026, recovery: 3600).contains("2026") && st.text(year: 2026, recovery: nil).contains("3") && !st.text(year: 2026, recovery: nil).contains("usually"), "review text for sharing")
-    check(fWithSplit.onlyWaiting().projects.allSatisfy { $0.status == .waiting } && fWithSplit.onlyWaiting().failed == fWithSplit.failed, "widget: only waiting rows, numbers stay")
+    let ow = fWithSplit.onlyWaiting()
+    check(ow.projects.map(\.name) == ["b", "d"] && ow.waitingProjects == 2 && ow.building == 0 && ow.failed == 0, "widget: only waiting rows, nothing else counted")
 }
 
 runDetailChecks()
@@ -1511,10 +1566,17 @@ do {
     check(future?.version == 2 && future?.deploys?.total == 4 && future?.domains?.list?.first?.host == "shop.example.com" && future?.freeze?.closedNow == false
           && future?.secrets?.found == nil && future?.costs == nil, "feed: a newer feed keeps what this app knows, the rest stays unknown")
     let now = feed!.atDate!.addingTimeInterval(3600)
-    let ls = FeedWords.lines(feed!, hideNames: false, now: now)
+    let utc = TimeZone(identifier: "UTC")!
+    let ls = FeedWords.lines(feed!, hideNames: false, now: now, timeZone: utc)
     check(ls.first?.tone == .alert && ls.first?.text.contains("Friday afternoon") == true, "feed: the freeze comes first")
     check(ls.contains { $0.text.contains("3 deploys today, 1 failed") } && ls.contains { $0.text.contains("team-web") } && ls.contains { $0.text.contains("shop.example.com") && $0.text.contains("12") }, "feed: deploys, on call, expiring domain")
-    check(!feed!.deploysAlarm && ls.first { $0.text.contains("deploys today") }?.tone == .warning, "feed: 1 of 3 failed stays a warning")
+    // The window opened at 18:00 (changesAt): an hour later the old "closed" is not said any more.
+    let opened = feed!.atDate!.addingTimeInterval(4 * 3600)
+    check(!FeedWords.lines(feed!, hideNames: false, now: opened).contains { $0.symbol == "lock.fill" } && !Spoken.feedNotes(feed!, now: opened).contains("Friday afternoon"),
+          "feed: past the window's change nothing is called closed")
+    check(!PhoneFeed.deploysAlarm(total: 3, failed: 1) && ls.first { $0.text.contains("deploys today") }?.tone == .warning, "feed: 1 of 3 failed stays a warning")
+    let nextDay = FeedWords.lines(feed!, hideNames: false, now: feed!.atDate!.addingTimeInterval(10 * 3600), timeZone: utc)
+    check(!nextDay.isEmpty && !nextDay.contains { $0.text.contains("deploys today") }, "feed: after midnight yesterday's count is not called today's")
     check(ls.contains { $0.text.contains("2 possible secrets") } && ls.contains { $0.text.contains("1 Claude session waits") } && ls.contains { $0.text.contains("$36") }, "feed: secrets, Claude, savings")
     var claude = PhoneFeed(format: PhoneFeed.format, at: feed!.at)
     let said = { (done: Int?) -> [String] in claude.claude = .init(waiting: 0, done: done); return FeedWords.lines(claude, hideNames: false, now: now).map(\.text) }
@@ -1560,7 +1622,7 @@ do {
     check(FeedNotes.items(f, hideNames: false, now: now.addingTimeInterval(90000), calendar: cal).isEmpty, "feed notes: a stale feed tells nothing")
     let fd = UserDefaults(suiteName: "deploycenter-tests-feednotes")!; fd.removePersistentDomain(forName: "deploycenter-tests-feednotes")
     check(FeedNotes.take("cert:x:7", fd) && !FeedNotes.take("cert:x:7", fd) && FeedNotes.take("cert:x:1", fd), "feed notes: once per id")
-    check(DemoData.feed().fresh() && !FeedWords.lines(DemoData.feed(), hideNames: false).isEmpty && DemoData.inbox().unread == 2, "demo: a feed and an inbox with content")
+    check(DemoData.feed().fresh() && FeedWords.lines(DemoData.feed(), hideNames: false).contains { $0.symbol == "chart.bar" } && DemoData.inbox().unread == 2, "demo: a feed and an inbox with content")
 }
 
 // MARK: Remote commands (docs/REMOTE.md): the bytes that are signed, the fingerprint, the verbs of the Mac
@@ -1631,6 +1693,18 @@ do {
     let wt = RemoteWake.target(Data(#"{"wol":{"mac":"aa:bb:cc:dd:ee:0f","bcast":"192.168.1.255"}}"#.utf8))
     check(wt?.mac == [0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0x0f] && wt?.broadcast == "192.168.1.255" && RemoteWake.packet(wt!.mac).count == 102
           && RemoteWake.packet(wt!.mac).prefix(6).allSatisfy { $0 == 0xFF } && RemoteWake.target(Data(#"{"wol":{"mac":"zz","bcast":"1.2.3.4"}}"#.utf8)) == nil, "remote wake: magic packet")
+    // The send itself, to a listener on this machine; an address the system refuses is told.
+    do {
+        let listener = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP); defer { close(listener) }
+        var a = sockaddr_in(); a.sin_len = UInt8(MemoryLayout<sockaddr_in>.size); a.sin_family = sa_family_t(AF_INET); inet_pton(AF_INET, "127.0.0.1", &a.sin_addr)
+        var size = socklen_t(MemoryLayout<sockaddr_in>.size)
+        _ = withUnsafeMutablePointer(to: &a) { p in p.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(listener, $0, size) == 0 && getsockname(listener, $0, &size) == 0 } }
+        var wait = timeval(tv_sec: 2, tv_usec: 0); setsockopt(listener, SOL_SOCKET, SO_RCVTIMEO, &wait, socklen_t(MemoryLayout<timeval>.size))
+        let why = RemoteWake.send(Data("wake".utf8), to: "127.0.0.1", ports: [UInt16(bigEndian: a.sin_port)])
+        var buffer = [UInt8](repeating: 0, count: 16)
+        let n = recv(listener, &buffer, buffer.count, 0)
+        check(why == nil && n == 4 && RemoteWake.send(Data("wake".utf8), to: "not an address") != nil, "remote wake: sent, and a failure is told")
+    }
     let seen = RemoteLog.macSeen(Data(#"{"v":1,"at":1797606000,"classes":{"read":true,"live":false}}"#.utf8))
     check(seen?.at == t0 && seen?.classes["live"] == false && RemoteLog.macSeen(nil) == nil, "remote log: Mac last seen and its classes")
     let rows = RemoteRows.parse(#"{"sessions":[{"id":"s1","folder":"atlas","state":"working"},{"id":"s2","title":"api-demo"},{"x":1}]}"#)
@@ -1662,7 +1736,8 @@ do {
     check(ok(), "screen: the paired phone's answer is accepted")
     check(!ok("tok2") && !ok("tok", Data(repeating: 9, count: 16)) && !ok("tok", nonce, "other") && !ok("tok", nonce, fp, "xx") && !ok(k: P256.Signing.PrivateKey().publicKey), "screen: another token, challenge, certificate, device or key is refused")
     check(ScreenAuth.newToken().count == 48 && ScreenAuth.newToken() != ScreenAuth.newToken(), "screen: a token is long and new each time")
-    for i in [ScreenInput.tap(x: 0.5, y: 0.25), .drag(x: 0, y: 0, x2: 1, y2: 1), .scroll(dy: -40), .text("ls")] { check(ScreenInput.parse(i.json) == i, "screen: input \(i) survives the wire") }
+    for i in [ScreenInput.tap(x: 0.5, y: 0.25), .drag(x: 0, y: 0, x2: 1, y2: 1), .scroll(dy: -40), .text("ls"), .key(.return), .key(.delete), .key(.escape), .key(.tab)] { check(ScreenInput.parse(i.json) == i, "screen: input \(i) survives the wire") }
+    check(ScreenInput.parse(Data(#"{"k":"key","key":"f4"}"#.utf8)) == nil && ScreenKey.allCases.map(\.code) == [36, 51, 53, 48], "screen: only the four keys, by the Mac's key codes")
     check(ScreenInput.parse(Data(#"{"k":"tap","x":1.5,"y":0}"#.utf8)) == nil && ScreenInput.parse(Data(#"{"k":"key","t":"x"}"#.utf8)) == nil && ScreenInput.parse(Data(#"{"k":"scroll","dy":99999}"#.utf8)) == nil && ScreenInput.parse(Data("x".utf8)) == nil, "screen: a position outside the screen or an unknown input is dropped")
     let info = ScreenInfo(dev: "ph", hosts: ["192.168.1.5"], port: 50000, fp: fp, token: "t", exp: 100, control: false)
     check(info.usable(now: 99) && !info.usable(now: 100) && !ScreenInfo(dev: "ph", hosts: ["8.8.8.8"], port: 50000, fp: fp, token: "t", exp: 100, control: false).usable(now: 1) && !ScreenInfo(dev: "ph", hosts: [], port: 1, fp: fp, token: "t", exp: 100, control: false).usable(now: 1), "screen: the connection data holds 60 s and only own-network addresses")
@@ -1721,6 +1796,7 @@ runUI74ListChecks(); runUI74DetailChecks(); runUI74DetailB1Checks(); runUI74Sett
 runUI74CardChecks(); runUI74HealthKeyChecks(); runUI74EnvChecks(); runUI74BuildLogChecks(); runUI74RecentChecks(); runUI74HistoryChecks()
 runUI74ListPartAChecks()
 runUI74SettingsC1Checks(); runUI74AppDataC1Checks()
+await runDeployRunChecks()
 
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)

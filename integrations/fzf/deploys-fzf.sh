@@ -49,9 +49,12 @@ list() {
     say "Could not read the projects (run deploys status in a terminal to see why)." \
         "Konnte die Projekte nicht lesen (deploys status im Terminal zeigt, warum)." >&2; echo >&2
     return 1; }
-  waiting="$("$bin" changed --json </dev/null 2>/dev/null)"
-  # A failed read is "not known", not "nothing waiting": live rows then say so (as the SwiftBar plugin does).
-  known=true; jq -e 'type == "array"' >/dev/null 2>&1 <<<"$waiting" || { waiting='[]'; known=false; }
+  local wrc=0
+  waiting="$("$bin" changed --json </dev/null 2>/dev/null)" || wrc=$?
+  # A failed read is "not known", not "nothing waiting": rows missing from the list then say so. A failed exit
+  # leaves projects of unknown state out of the list (as the SwiftBar plugin reads it).
+  known=true; [ "$wrc" = 0 ] || known=false
+  jq -e 'type == "array"' >/dev/null 2>&1 <<<"$waiting" || { waiting='[]'; known=false; }
   jq -r --argjson waiting "$waiting" --argjson known "$known" --argjson de "$de" '
     def w(en; de): if $de then de else en end;
     # The phase the CLI gives decides (CRASHED, UNHEALTHY, ABANDONED and rejected are failed too); else the raw state.

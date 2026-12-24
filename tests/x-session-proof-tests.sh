@@ -23,4 +23,17 @@ rc=0; out="$(run x_session_proof_main --json)" || rc=$?
 expect "claimed only" "$(jq -c '.sessions | map([.session, .files, .commits, (.unproven|length)])' <<<"$out")" '[["aaa",1,0,1],["bbb",1,1,0]]'
 expect "exit 1" "$rc" 1
 expect "one session" "$(run x_session_proof_main bbb --json | jq -c '[.sessions[].checks[].ok]')" '[true]'
+# a check in the background or behind a pipe proves nothing
+proof() {  # proof <command> [<background>]: the ok of that check and the number of claims left unproven
+  { user "Try"; tool e3 Edit '{"file_path":"/made/up/shop/c.js"}'; result e3 ok
+    tool t3 Bash "$(jq -nc --arg c "$1" --argjson bg "${2:-false}" '{command:$c, run_in_background:$bg}')"; result t3 ok; say "Done, tests pass."; } > "$tmp/projects/p/ccc.jsonl"
+  run x_session_proof_main ccc --json | jq -c '.sessions[0] | [.checks[0].ok, (.unproven | length)]'
+}
+expect "in the background" "$(proof "npm test" true)" '[null,1]'
+expect "behind a pipe" "$(proof "npm test 2>&1 | tail -5")" '[null,1]'
+expect "behind a pipe with pipefail" "$(proof "set -o pipefail; npm test | tail -5")" '[true,0]'
+expect "|| and quoted bars are no pipe" "$(proof "npx vitest run -t 'a|b' 2>&1 || exit 1")" '[true,0]'
+expect "a pipe before the check does not matter" "$(proof "printf y | cat; npm test")" '[true,0]'
+proof "npm test | tail -5" >/dev/null
+expect "the text says unknown" "$(run x_session_proof_main ccc | grep -c 'check unknown npm test')" "1"
 exit "$fails"

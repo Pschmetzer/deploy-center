@@ -129,7 +129,7 @@ chmod +x "$tmp/grp/deploys"
 export GRP_LOG="$tmp/grp/log"
 echo '{"trio":["api","web","docs"]}' > "$tmp/grp/groups.json"
 gr() { : > "$GRP_LOG"; ( export SELF="$tmp/grp/deploys"; export GROUPS_FILE="$tmp/grp/groups.json"
-  window_json() { echo "${GRP_WINDOW:-{\"denied\":false\}}"; }; require_write() { :; }; "$@" ); }
+  window_json() { if [ -n "${1:-}" ] && [ "${1:-}" = "${GRP_CLOSED:-}" ]; then echo '{"denied":true,"reason":"its own"}'; else echo "${GRP_WINDOW:-{\"denied\":false\}}"; fi; }; require_write() { :; }; "$@" ); }
 out="$(GRP_FAIL='' gr groups_run trio --yes 2>&1)"; rc=$?
 expect "group run --yes: each member waited for, in order" "$(paste -sd'|' "$GRP_LOG")" "deploy api --wait|deploy web --wait|deploy docs --wait"
 expect "group run --yes: says live" "$rc $(grep -c 'Group trio is live.' <<<"$out") $(grep -c '^\[2/3\] web$' <<<"$out")" "0 1 1"
@@ -140,9 +140,11 @@ GRP_FAIL='' gr groups_run --preview trio --yes >/dev/null 2>&1
 expect "group run --preview: every member as a preview" "$(paste -sd'|' "$GRP_LOG")" "deploy api --wait --preview|deploy web --wait --preview|deploy docs --wait --preview"
 expect "group run --preview: the list marks it" "$(GRP_FAIL='' gr groups_run trio --preview 2>&1 | grep -c '^  1\. api (preview)$')" "1"
 out="$(GRP_WINDOW='{"denied":true,"reason":"Friday"}' gr groups_run trio --yes 2>&1)"; rc=$?
-expect "group run: a closed window starts nothing" "$rc $(grep -c 'deploy window says "Friday". Nothing was started.' <<<"$out") $(wc -c < "$GRP_LOG" | tr -d ' ')" "1 1 0"
+expect "group run: a closed window starts nothing" "$rc $(grep -c 'deploy window says "Friday"' <<<"$out") $(wc -c < "$GRP_LOG" | tr -d ' ')" "1 1 0"
 GRP_WINDOW='{"denied":true,"reason":"Friday"}' forced=1 gr groups_run trio --yes >/dev/null 2>&1
 expect "group run: --force goes past the window" "$(grep -c . "$GRP_LOG")" "3"
+out="$(GRP_CLOSED=web gr groups_run trio --yes 2>&1)"; rc=$?
+expect "group run: a rule for a later member starts nothing" "$rc $(grep -c 'No deploys of web now' <<<"$out") $(wc -c < "$GRP_LOG" | tr -d ' ')" "1 1 0"
 expect "group run: a preview is not asked about the window" "$(GRP_WINDOW='{"denied":true,"reason":"Friday"}' gr groups_run trio --preview --yes >/dev/null 2>&1; grep -c . "$GRP_LOG")" "3"
 expect "group run: an unknown option" "$(gr groups_run trio --fast 2>&1 >/dev/null | grep -c 'Unknown option --fast'; wc -c < "$GRP_LOG" | tr -d ' ')" $'1\n0'
 expect "group run: two names is a usage error" "$(gr groups_run trio web >/dev/null 2>&1; echo $?)" "2"
@@ -325,7 +327,7 @@ cat > "$tmp/pv/deploys" <<'EOF'
 echo "$*" >> "$PREP_LOG"
 case "$*" in
   "deploy-changed --json"*) cat "$PREP_ROWS" ;;
-  "deploy-changed --yes"*) echo "stand-in: deploy-changed --yes" ;;
+  "deploy-changed --yes"*) echo "stand-in: deploy-changed --yes"; exit "${PREP_FAIL:-0}" ;;
 esac
 EOF
 chmod +x "$tmp/pv/deploys"
@@ -334,6 +336,7 @@ po() {  # po <prepare_on or prepare_run> [arguments]: in a subshell with the sta
   local fn="$1"; shift
   (
     export SELF="$tmp/pv/deploys"   # the stand-in, read by preview_main and prepare_run
+    export DEPLOYS_NOTIFY=0         # no desktop notification from a test run; DEPLOYS_NOTIFY_CMD still gets the text
     job_on() { echo "job_on $*"; }
     window_json() { if [ -n "${PREP_WINBAD:-}" ]; then return 1; elif [ -n "${PREP_WIN:-}" ]; then echo "$PREP_WIN"; else echo '{"denied":false}'; fi; }
     "$fn" "$@"
@@ -368,6 +371,9 @@ expect "prepare run: a window file that cannot be read prepares nothing" "$(PREP
 jq -c '.yes = true' "$PREPARE_FILE" > "$tmp/pv/e" && mv "$tmp/pv/e" "$PREPARE_FILE"; : > "$PREP_LOG"
 out="$(po prepare_run)"
 expect "prepare run: --yes stored starts deploy-changed --yes (a stand-in here)" "$(grep -c '^deploy-changed --yes --when-green --only web --exclude api$' "$PREP_LOG"):$(grep -c 'stand-in: deploy-changed --yes' <<<"$out")" "1:1"
+expect "prepare run: prepared is notified" "$(jq -c '.yes = false' "$PREPARE_FILE" > "$tmp/pv/e" && mv "$tmp/pv/e" "$PREPARE_FILE"; DEPLOYS_NOTIFY_CMD="cat >> '$tmp/pv/told'" po prepare_run >/dev/null; grep -c '^Prepared 1 deploy(s)' "$tmp/pv/told")" 1
+expect "prepare run: a failed --yes start is notified, its status kept" "$(jq -c '.yes = true' "$PREPARE_FILE" > "$tmp/pv/e" && mv "$tmp/pv/e" "$PREPARE_FILE"; : > "$tmp/pv/told"; out="$(PREP_FAIL=3 DEPLOYS_NOTIFY_CMD="cat >> '$tmp/pv/told'" po prepare_run)"; echo "$(grep -c 'did not go through (exit 3)' "$tmp/pv/told") ${out##*$'\n'}")" "1 rc=3"
+: > "$PREP_LOG"; po prepare_run >/dev/null
 expect "prepare run: --yes stored is refused in observer mode" "$(DEPLOYS_READONLY=1 po prepare_run | grep -c 'Observer mode'):$(grep -c 'deploy-changed --yes' "$PREP_LOG")" "1:1"
 rm -f "$PREPARE_FILE" "$PREPARED_FILE"
 

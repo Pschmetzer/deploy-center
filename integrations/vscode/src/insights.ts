@@ -195,13 +195,15 @@ export function parseHistory(stdout: string): HistoryRow[] | null {
   try { v = JSON.parse(stdout.trim()); } catch { return null; }
   if (!Array.isArray(v)) return null;
   return v.map(rec).filter((x): x is Record<string, unknown> => !!x).map((x) => ({
-    when: str(x.when), target: str(x.target), state: str(x.state), commit: str(x.commit),
+    when: str(x.when), state: str(x.state), commit: str(x.commit),
+    // Cloudflare and Coolify mark a preview in env (preview, pr-12), Netlify in trigger.
+    target: str(x.target) ?? (/^(preview|pr-\d+)$/.test(str(x.env) ?? "") || /^(deploy-preview|branch-deploy)$/.test(str(x.trigger) ?? "") ? "preview" : null),
     // Vercel says "source", Render "trigger".
     source: str(x.source) ?? str(x.trigger),
   }));
 }
 
-const GOOD = /^(ready|live|deactivated)$/i;
+const GOOD = /^(ready|live|deactivated|succeed|succeeded|success|active|finished|healthy|finalized|superseded)$/i;
 
 /**
  * What a rollback would do, worked out from the history only (newest first): the live deploy is the newest
@@ -210,7 +212,7 @@ const GOOD = /^(ready|live|deactivated)$/i;
  * Null when there is nothing to go back to.
  */
 export function rollbackPreview(rows: HistoryRow[]): RollbackPreview | null {
-  // Vercel marks previews with a target; Render has no previews in its history.
+  // parseHistory gives every host's previews a target; Render has no previews in its history.
   const prod = rows.filter((r) => (r.target === null || r.target === "production") && r.state !== null && GOOD.test(r.state));
   const current = prod[0];
   if (!current) return null;

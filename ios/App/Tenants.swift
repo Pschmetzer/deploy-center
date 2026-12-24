@@ -172,4 +172,10 @@ enum Tenants {
         let c = client.lowercased()
         return sensitive.contains(c) && !opened.contains(c)
     }
+
+    /// A typed client: term (<wanted>) is no way around that: it asks for <client>, and Face ID has not opened it.
+    static func locked(_ client: String?, wanted: [String], sensitive: Set<String>, opened: Set<String>) -> Bool {
+        guard let client else { return false }
+        return needsFaceID(client, sensitive: sensitive, opened: opened) && wanted.contains { matches(client, $0) }
+    }
 }

@@ -90,7 +90,7 @@ for lang in ("en", "de"):
 # Features the texts may name only once the iPhone app has them: (words in the texts, file, what it must hold).
 # The phone feed's parts reach the screen through FeedWords.lines, which FeedViews.swift shows.
 BUILT = [
-    (r"\bfreeze\b|deploy-sperre|gesperrt", "ios/App/FeedWords.swift", "f.freeze?.closedNow"),
+    (r"\bfreeze\b|deploy-sperre|gesperrt", "ios/App/FeedWords.swift", "f.closed(at: now)"),
     (r"\bon call\b|bereitschaft", "ios/App/FeedWords.swift", "f.oncall?.name"),
     (r"\bcertificates?\b|zertifikat", "ios/App/FeedWords.swift", 'd.kind == "tls"'),
     (r"\bbudget\b|monatsbudget", "ios/App/FeedWords.swift", "f.budget?"),

@@ -20,6 +20,7 @@ func suite_local_sessions() {
     expect("sessions: summary is about this Mac", LocalSessionsText.summary(s), L("Claude Code: 3 on this Mac", "Claude Code: 3 auf diesem Mac"))
     expect("sessions: started together first, then twins, then idle, each once", LocalSessionsText.candidates(s).map(\.pid), [13, 14, 11])
     expect("sessions: a quiet session is not offered", LocalSessionsText.candidates(s).contains { $0.pid == 12 }, false)
+    expect("sessions: busy is working, however little CPU; an idle one is not", [LocalSessionsText.isWorking(s.sessions[0]), LocalSessionsText.isWorking(s.sessions[2])], [true, false])
     expect("sessions: burst decodes", s.bursts.first?.extra ?? [], [13])
     expect("sessions: burst line", LocalSessionsText.burst(s.bursts[0]), L("w: 4 started within 4 min – 3 at most", "w: 4 innerhalb von 4 min gestartet – höchstens 3"))
     expect("sessions: burst reason", LocalSessionsText.reason(s.sessions[2]), L("started together, idle 3 h", "zusammen gestartet, untätig 3 h"))

@@ -94,7 +94,7 @@ struct InsightsView: View {
                              + HealthGrade.scale).font(.footnote).foregroundStyle(.secondary)
                     }
                     // The average alone does not say where to start: the weakest project, with a link.
-                    if !PhoneStore.hideNames, let w = weakest, w.score < avg.score {
+                    if !NameMask.on, let w = weakest, w.score < avg.score {
                         Button { open(w.project.key) } label: {
                             Text(L("Weakest: \(w.project.shownName), \(HealthGrade.letter(w.score))", "Am schwächsten: \(w.project.shownName), \(HealthGrade.letter(w.score))"))
                         }
@@ -108,7 +108,7 @@ struct InsightsView: View {
                 }
             }
             if let f = feed {
-                let lines = FeedWords.lines(f, hideNames: PhoneStore.hideNames, showCosts: ManagedConfig.current.costs(user: true))
+                let lines = FeedWords.lines(f, hideNames: NameMask.on, showCosts: ManagedConfig.current.costs(user: true))
                 if !lines.isEmpty {
                     Section {
                         ForEach(Array(lines.enumerated()), id: \.offset) { _, l in Label(l.text, systemImage: l.symbol) }
@@ -174,11 +174,11 @@ struct InsightsView: View {
                         ShareLink(item: review.text(year: year, recovery: Recovery.typical(store.projects.map { Review.inYear(history($0), year: year) })),
                                   preview: SharePreview(title)) {
                             Label(L("Share the review as text", "Rückblick als Text teilen"), systemImage: "square.and.arrow.up")
-                        }
+                        }.managedShare()
                         if let image = reviewImage(review, title: title) {
                             ShareLink(item: image, preview: SharePreview(title, image: image)) {
                                 Label(L("Share the review as a picture", "Rückblick als Bild teilen"), systemImage: "photo")
-                            }
+                            }.managedShare()
                         }
                     }
                 }
@@ -235,7 +235,7 @@ struct InsightsView: View {
     private func projects(_ title: String, _ list: [PhoneProject]) -> some View {
         DisclosureGroup(title) {
             ForEach(list) { p in
-                Button(PhoneStore.hideNames ? L("A project", "Ein Projekt") : p.shownName) { open(p.key) }
+                Button(NameMask.on ? L("A project", "Ein Projekt") : p.shownName) { open(p.key) }
             }
         }
         .font(.footnote)
@@ -294,7 +294,7 @@ struct InsightsView: View {
             }
             ShareLink(item: note, preview: SharePreview(L("Hand-over note", "Übergabe-Notiz"))) {
                 Label(L("Share a hand-over note", "Übergabe-Notiz teilen"), systemImage: "square.and.arrow.up")
-            }
+            }.managedShare()
             DisclosureGroup(L("Preview", "Vorschau")) { Text(note).font(.footnote).textSelection(.enabled) }
         } header: { Text(L("Hand-over", "Übergabe")) } footer: {
             Text(L("A short text for whoever takes over: what failed, waits and runs. ", "Ein kurzer Text für die Übernahme: was fehlschlug, wartet und läuft. ")

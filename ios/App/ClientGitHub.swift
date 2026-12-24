@@ -113,7 +113,7 @@ struct GitHub {
                     for await found in g { if let f = found { f.forEach { extra.insert($0) } } else { atLeast = true } }
                 }
             }
-            p.pendingPRs = numbers.count + extra.count
+            p.pendingPRs = numbers.union(extra).count   // a merge commit's branch commits lead back to its own PR
             p.pendingPRsAtLeast = atLeast
         } catch let e as APIError where e.status == 404 || e.message.contains("No common ancestor") {
             p.rewritten = true

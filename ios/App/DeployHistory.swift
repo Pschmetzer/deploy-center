@@ -148,7 +148,7 @@ struct DeployHistoryView: View {
                     let name = LogLines.fileName(project.shownName, "history.csv")
                     ShareLink(item: CSVFile(name: name, text: HistoryFilter.csv(shown)), preview: SharePreview(name)) {
                         Label(L("Export as CSV", "Als CSV exportieren"), systemImage: "tablecells")
-                    }
+                    }.managedShare()
                 }
             } label: {
                 Image(systemName: filter == .all && spanDays == 0 && query.isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")

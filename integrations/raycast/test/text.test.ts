@@ -21,7 +21,11 @@ import {
 import {
   compareURL,
   followStep,
+  hiddenBy,
+  hiddenText,
+  isFailed,
   localDayTime,
+  parseHidden,
   planDrift,
   certDaysText,
   classify,
@@ -237,6 +241,26 @@ test("rollbackPreview: previews are never live nor the target; an older deploy o
   assert.equal(rollbackPreview([{ state: "live" }, { state: "deactivated", commit: "x" }]).target?.commit, "x");
 });
 
+test("rollbackPreview: previews of Netlify, Coolify and Cloudflare are never live; their live states count", () => {
+  const hosts: [string, object][] = [
+    ["ready", { trigger: "deploy-preview" }],
+    ["ready", { trigger: "branch-deploy" }],
+    ["finished", { env: "pr-12" }],
+    ["ready", { env: "preview" }],
+  ];
+  for (const [state, preview] of hosts) {
+    const r = rollbackPreview([
+      { state, commit: "pr", ...preview },
+      { state, commit: "a", env: "production" },
+      { state, commit: "b" },
+    ]);
+    assert.equal(r.current?.commit, "a");
+    assert.equal(r.target?.commit, "b");
+  }
+  for (const state of ["finished", "HEALTHY", "FINALIZED", "SUPERSEDED"])
+    assert.equal(rollbackPreview([{ state }]).current?.state, state);
+});
+
 test("rollbackPreview: no earlier live deploy, or no history", () => {
   assert.equal(rollbackPreview([{ state: "READY" }]).target, null);
   assert.equal(rollbackPreview([{ state: "ERROR" }, { state: "ERROR" }]).current, null);
@@ -373,6 +397,26 @@ test("snoozeUntil: the time from the CLI's sentence, nothing when it says none",
     "until 2026-12-13 09:00",
   );
   assert.equal(snoozeUntil("snoozed"), undefined);
+});
+
+test("a failed build is decided by the phase, else by the platform's word", () => {
+  for (const state of ["CRASHED", "UNHEALTHY", "DEGRADED", "ABANDONED"]) {
+    assert.equal(isFailed({ state, phase: "failed" }), true);
+    assert.equal(isFailed({ state }), true);
+    assert.equal(followStep({ building: false, state, phase: "failed" }, true, 2), "failed");
+  }
+  assert.equal(isFailed({ state: "error-handling-ready", phase: "ready" }), false);
+  assert.equal(followStep({ building: false, state: "SUCCESS", phase: "ready" }, true, 2), "live");
+  assert.equal(followStep({ building: false, state: "SKIPPED", phase: "canceled" }, true, 2), "canceled");
+});
+
+test("snoozed and ignored projects are named, by name or platform:name", () => {
+  const hidden = parseHidden(["vercel:web"], [{ name: "api", until: 1765600000 }, { name: "bad" }]);
+  assert.deepEqual(hidden.map((h) => h.key), ["vercel:web", "api"]);
+  assert.equal(hiddenText(hiddenBy({ platform: "vercel", name: "web" }, hidden)!), "Ignored");
+  assert.equal(hiddenBy({ platform: "render", name: "web" }, hidden), undefined);
+  assert.match(hiddenText(hiddenBy({ platform: "render", name: "api" }, hidden)!), /^Snoozed until \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+  assert.deepEqual(parseHidden({ error: 1 }, null), []);
 });
 
 test("followStep, planDrift and compareURL", () => {

@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 # lib/x-pin.sh — `deploys pin`: remember a known-good commit per project, for the day a deploy goes wrong.
 #
-#   deploys pin <project> <sha> ["note"]    remember that commit (7 to 40 hex characters) as known good
+#   deploys pin <project> <sha> ["note"]    remember that commit (7 to 40 hex characters) as known good, with its
+#                                           deploy when the journal has one of that commit
 #   deploys pin <project> --live ["note"]   the commit of the newest production deploy that worked (from the journal)
 #   deploys pin --all --live ["note"]       the same for every project the journal saw live
 #   deploys pin [list] [--json]             every pin, newest first
@@ -79,15 +80,17 @@ pin_write() {
   return "$rc"
 }
 
-# pin_live <project>: {sha, deployId, platform} of the newest production deploy of it that worked, from the journal.
-# <platform>:<name> takes that platform's deploys only. Lines that are no JSON are passed over.
+# pin_live <project> [<sha>]: {sha, deployId, platform} of the newest production deploy of it that worked, from the
+# journal; with <sha> (lower case) the newest one of that commit. <platform>:<name> takes that platform's deploys only.
+# Lines that are no JSON are passed over.
 pin_live() {
   local jf bare="${1#*:}" pre="" lab=""; jf="$(journal_file)"
   [ -s "$jf" ] || return 1
   case "$1" in *:*) pre="$(printf '%s' "${1%%:*}" | tr 'A-Z' 'a-z')"; lab="$(pin_label "$pre")" ;; esac
-  jq -Rc --arg n "$1" --arg b "$bare" --arg pre "$pre" --arg lab "$lab" 'fromjson? | objects
+  jq -Rc --arg n "$1" --arg b "$bare" --arg pre "$pre" --arg lab "$lab" --arg want "${2:-}" 'fromjson? | objects
       | select((.name == $n or .name == $b) and (.result == "live" or .result == "forced" or .result == "rollback")
           and (.sha | type) == "string" and (.sha | length) >= 7)
+      | select($want == "" or (.sha | ascii_downcase) as $s | ($s | startswith($want)) or ($want | startswith($s)))
       | select($pre == "" or ((.platform // "") | ascii_downcase) as $p | $p == $pre or $p == $lab)
       | {sha, deployId:(.deployId // null), platform:(.platform // null)}' "$jf" 2>/dev/null | tail -n 1 | grep . || return 1
 }
@@ -196,7 +199,10 @@ x_pin_main() {
   if [ "$live" = 1 ]; then
     pin="$(pin_live "$p")" || die "The journal has no production deploy of $p that worked with its commit. Name the commit: deploys pin $p <sha>"
   else
-    pin="$(jq -nc --arg s "$(printf '%s' "$sha" | tr 'A-F' 'a-f')" '{sha:$s, deployId:null, platform:null}')"
+    # the journal knows the deploy of most commits: then restore rolls back to it instead of building again
+    sha="$(printf '%s' "$sha" | tr 'A-F' 'a-f')"
+    pin="$(pin_live "$p" "$sha")" || pin='{"deployId":null,"platform":null}'
+    pin="$(jq -c --arg s "$sha" '.sha = $s' <<<"$pin")"
   fi
   pin="$(jq -c --arg t "$note" --argjson at "$now" '. + {note:(if $t == "" then null else $t end), at:$at}' <<<"$pin")"
   pin_write "$p" "$pin" || die "Could not write $(pin_file)"

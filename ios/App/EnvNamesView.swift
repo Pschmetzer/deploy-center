@@ -178,7 +178,7 @@ struct EnvNamesView: View {
                 ForEach(EnvList.Grouping.allCases, id: \.rawValue) { Text(EnvList.groupingTitle($0)).tag($0.rawValue) }
             }
             if let names, !names.isEmpty {
-                ShareLink(item: EnvList.shareText(project: project.shownName, names)) { Label(L("Share names", "Namen teilen"), systemImage: "square.and.arrow.up") }
+                ShareLink(item: EnvList.shareText(project: project.shownName, names)) { Label(L("Share names", "Namen teilen"), systemImage: "square.and.arrow.up") }.managedShare()
                 let others = EnvList.compareCandidates(project, in: store.projects)
                 if !others.isEmpty {
                     Menu {

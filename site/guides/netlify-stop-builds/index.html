@@ -216,9 +216,10 @@ netlify deploy --prod</code></pre>
 <p>To keep deploy previews and only stop production builds from pushes, check the context Netlify sets in <code>CONTEXT</code>:</p>
 <pre tabindex="0" role="region" aria-label="Code example: Only some branches"><code class="language-toml">[build]
   ignore = '[ "$CONTEXT" = production ] &amp;&amp; [ -z "$INCOMING_HOOK_TITLE" ]'</code></pre>
+<p>Use this rule on Netlify's credit-based plans: deploy previews and branch deploys cost 0 credits there and only a production deploy costs 15, so skipping previews saves nothing on builds (visits to a preview count as web requests). On older plans billed by build minutes every preview build costs minutes, and skipping previews saves them.</p>
 
 <h2>Netlify in Deploy Center</h2>
-<p><a href="/">Deploy Center</a> supports Netlify as an opt-in host, built on the build hook approach above. Turn it on with <code>deploys providers enable netlify</code>, store a personal access token with <code>deploys netlify set-key</code>, then run <code>deploys netlify autodeploy-off &lt;site&gt;</code>: it creates a build hook named <code>deploy-center</code> and prints the <code>ignore</code> line for <code>netlify.toml</code>. Deploy Center accepts the rule <code>ignore = "[ -z \"$INCOMING_HOOK_TITLE\" ]"</code>, which skips every build a build hook did not start. Setup, limits and what it cannot do: <a href="/docs/netlify/">the Netlify provider docs</a>.</p>
+<p><a href="/">Deploy Center</a> supports Netlify as an opt-in host, built on the build hook approach above. Turn it on with <code>deploys providers enable netlify</code>, store a personal access token with <code>deploys netlify set-key</code>, then run <code>deploys netlify autodeploy-off &lt;site&gt;</code>: it creates a build hook named <code>deploy-center</code> and prints the <code>ignore</code> line for <code>netlify.toml</code>. Deploy Center accepts the rule <code>ignore = "[ -z \"$INCOMING_HOOK_TITLE\" ]"</code>, which skips every build a build hook did not start, and the production-only rule above. Setup, limits and what it cannot do: <a href="/docs/netlify/">the Netlify provider docs</a>.</p>
 
 <h2 id="faq">Questions</h2>
   <details><summary>What is the difference between Stop builds and the ignore command?</summary><p>Stop builds stops every build, build hooks included; you deploy by uploading a build with the CLI. The ignore command cancels the builds it rejects, so you can still let build hook builds through.</p></details>
@@ -233,6 +234,7 @@ netlify deploy --prod</code></pre>
     <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac (works with Netlify)</a>
     <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
   </div>
+  <p class="cli">Linux, WSL or CI? <a href="/docs/install-cli/">Install the CLI</a></p>
 </div>
 
 <p class="reference"><b>Reference:</b> <a href="/docs/auto-deploy/">Auto-deploy off and on</a> · <a href="/docs/cli/#platforms">CLI: platform commands</a></p>

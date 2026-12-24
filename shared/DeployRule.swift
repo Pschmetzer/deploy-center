@@ -9,6 +9,12 @@ enum DeployRule {
                                              "update_in_progress", "pre_deploy_in_progress"]
     static let failedStates: Set<String> = ["error", "build_failed", "update_failed", "pre_deploy_failed", "canceled"]
 
+    /// Whether a deploy in <state> has ended. An unknown word does not count: following goes on.
+    static func over(_ state: String) -> Bool {
+        let s = state.lowercased()
+        return failedStates.contains(s) || ["ready", "live", "deactivated"].contains(s)
+    }
+
     /// The live or the newest attempt is still on its way.
     static func building(live: String?, latest: String?) -> Bool {
         [live, latest].compactMap { $0?.lowercased() }.contains { buildingStates.contains($0) }

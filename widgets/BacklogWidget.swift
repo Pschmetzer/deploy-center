@@ -40,14 +40,15 @@ struct BacklogContent: View {
     let family: WidgetFamily
     @Environment(\.words) private var w
     var body: some View {
-        let a = snap.autopilot
+        let stale = snap.isStale(at: date)
+        let a = stale ? nil : snap.autopilot
         VStack(alignment: .leading, spacing: 4) {
             Header(snap: snap, date: date, compact: true)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(a?.openPRs.map(String.init) ?? "–").font(.largeTitle.weight(.bold).monospacedDigit()).contentTransition(reduceMotion ? .identity : .numericText())
                 Text(w("open PRs", "offene PRs")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
-            Text(line(a)).font(.caption2).foregroundStyle(.secondary).lineLimit(family == .systemSmall ? 2 : 1).minimumScaleFactor(0.7)
+            Text(stale ? w("Out of date: open the app", "Veraltet: App öffnen") : line(a)).font(.caption2).foregroundStyle(.secondary).lineLimit(family == .systemSmall ? 2 : 1).minimumScaleFactor(0.7)
             if family == .systemMedium, let t = a?.trend { TrendLine(values: t).frame(height: 28).accessibilityHidden(true) }
             Spacer(minLength: 0)
             if a?.claudeLimited == true {
@@ -89,9 +90,12 @@ struct TrendLine: View {
 @available(macOS 26.0, *)
 struct SpeedControl: ControlWidget {
     struct Value: ControlValueProvider {
-        /// nil: not known.
+        /// nil: not known, or the app has not run for a while.
         var previewValue: Bool? { true }
-        func currentValue() async throws -> Bool? { DeploySnapshot.read()?.autopilot?.speedOn }
+        func currentValue() async throws -> Bool? {
+            guard let s = DeploySnapshot.read(), !s.isStale(at: Date()) else { return nil }
+            return s.autopilot?.speedOn
+        }
     }
     var body: some ControlWidgetConfiguration {
         let w = Words(DeploySnapshot.read())

@@ -55,9 +55,12 @@ if [ "$name" != "$query" ] && [[ "$name" =~ ^[a-z0-9._:-]+$ ]]; then
     || say "No deploys to show for $ref" "Run deploys history $ref in a terminal to see why"
   jq -c --arg ref "$ref" --argjson dry "$dry" --arg err "$dryerr" '
     def line: [((.commit // "") | .[0:7]), (.state // ""), (.when // "")] | map(select(. != "")) | join(" · ");
-    def live: (.state // "") | test("^(ready|live|succe|success|active|deactivated)"; "i");
+    def live: (.state // "") | test("^(ready|live|succe|success|active|deactivated|finished|healthy|finalized|superseded)"; "i");
+    # Vercel marks a preview in target, Cloudflare and Coolify in env (preview, pr-12), Netlify in trigger.
+    def production: ((.target // "production") == "production") and ((.env // "") | test("^(preview|pr-[0-9]+)$") | not)
+      and (.trigger != "deploy-preview") and (.trigger != "branch-deploy");
     # Only production deploys that went live: a preview, a failed or a running build is neither live nor a target.
-    (map(select(((.target // "production") == "production") and live))) as $prod
+    (map(select(production and live))) as $prod
     | ($prod[0]) as $cur
     | (if $cur then ($prod[1:] | map(select(($cur.commit // "") == "" or .commit != $cur.commit)) | .[0]) else null end) as $tgt
     | "deploycenter://select?project=\($ref | @uri)" as $url

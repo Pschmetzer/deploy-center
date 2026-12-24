@@ -16,16 +16,20 @@ exit 0
 G
 cat > "$b/vercel" <<'G'
 #!/bin/bash
+echo "vercel token=${VERCEL_TOKEN:+set}" >> "$(dirname "$0")/../log"
 [ "$1 $2" = "env pull" ] && printf 'DATABASE_URL="postgres://u:secret@db.example.invalid/app"\n' > "$3"
 G
 cat > "$b/npx" <<'G'
 #!/bin/bash
-echo "npx $* url=${DATABASE_URL:+set}" >> "$LOG"
-case "$*" in *"db execute"*) cat >/dev/null; exit "${EXEC_RC:-0}" ;; esac
+log="$(dirname "$0")/../log"   # not $LOG: like every unknown variable it does not reach npx
+echo "npx $* url=${DATABASE_URL:+set}" >> "$log"
+echo "npx sees ${GH_TOKEN:+GH_TOKEN }${VERCEL_TOKEN:+VERCEL_TOKEN }${CLAUDE_CODE_OAUTH_TOKEN:+CLAUDE_CODE_OAUTH_TOKEN}." >> "$log"
+case "$*" in *"db execute"*) cat >/dev/null; [ ! -e "$(dirname "$0")/../exec-fails" ] || exit 1 ;; esac
 G
 chmod +x "$b"/*
 heal() {
-  PATH="$b:$PATH" DEPLOYS_CONFIG="$DEPLOYS_CONFIG" bash -c 'CONFIG_DIR="$DEPLOYS_CONFIG"; . ./lib/prismaheal.sh
+  GH_TOKEN=fake VERCEL_TOKEN=fake CLAUDE_CODE_OAUTH_TOKEN=fake PATH="$b:$PATH" DEPLOYS_CONFIG="$DEPLOYS_CONFIG" bash -c 'CONFIG_DIR="$DEPLOYS_CONFIG"; . ./lib/prismaheal.sh
+    . ./lib/prscheck.sh; eval "$(sed -n "/^sc_secret_env_names()/,/^}/p" deploys)"
     vercel_call() { echo "{\"id\":\"prj_1\",\"accountId\":\"team_1\"}"; }; af_notify() { echo "notify $1" >> "$LOG"; }; journal_add() { :; }; af_deploy() { echo "deploy $*" >> "$LOG"; }
     prisma_heal vercel web acme/web abc1234 "$1"; echo "rc=$? ${PRISMA_HEAL_WHY}"' _ "$tmp/build.log"
 }
@@ -34,13 +38,15 @@ printf 'ALTER TYPE "Kind" ADD VALUE IF NOT EXISTS '"'"'EMBED'"'"';\nCREATE INDEX
 : > "$LOG"
 expect "heal: resolved and deployed once" "$(heal)" "rc=0 "
 has "heal: resolve ran with the address in the environment" "$(cat "$LOG")" "migrate resolve --rolled-back 20261201_kinds --schema prisma/schema.prisma url=set"
+has "heal: prisma's config sees no token of your shell" "$(cat "$LOG")" "npx sees ."
+has "heal: vercel env pull still has its token" "$(cat "$LOG")" "vercel token=set"
 has "heal: the pinned prisma" "$(cat "$LOG")" "prisma@6.1.0"
 has "heal: the same commit deployed the usual way" "$(cat "$LOG")" "deploy vercel web abc1234"
 expect "heal: the address is on no command line" "$(grep -c secret "$LOG")" "0"
 has "heal: a second failure is not touched again" "$(heal)" "rc=1 migration 20261201_kinds was marked rolled back once already"
 rm -f "$DEPLOYS_CONFIG/prisma-heal.json"
-EXEC_RC=1 export EXEC_RC; has "heal: another error code is left to the person" "$(heal)" "rc=1 migration 20261201_kinds did not fail on an object that already exists"
-unset EXEC_RC; expect "heal: and nothing was marked" "$([ -e "$DEPLOYS_CONFIG/prisma-heal.json" ] && echo yes || echo no)" "no"
+: > "$tmp/exec-fails"; has "heal: another error code is left to the person" "$(heal)" "rc=1 migration 20261201_kinds did not fail on an object that already exists"
+rm "$tmp/exec-fails"; expect "heal: and nothing was marked" "$([ -e "$DEPLOYS_CONFIG/prisma-heal.json" ] && echo yes || echo no)" "no"
 printf 'ALTER TABLE "t" ADD COLUMN "c" TEXT;\nCREATE INDEX IF NOT EXISTS "a" ON "t"("c");\n' > "$SQL"
 has "heal: a migration that is not idempotent is left to the person" "$(heal)" "is not idempotent"
 printf 'Error: P1001 Can not reach database server\n' > "$tmp/build.log"

@@ -137,7 +137,7 @@ enum QuickActions {
 
     static func update(_ projects: [PhoneProject]) {
         // Names on the home screen are visible without the app lock: not with "Lock when opened" or "Keep out of Spotlight".
-        let hide = PhoneStore.hideNames || UserDefaults.standard.bool(forKey: "noSpotlight")
+        let hide = PhoneStore.hideNames || Spotlight.keptOut
         // Hidden until later on this iPhone: not "needs a look" here either (IDEEN-74 ui 1596).
         let snoozed = Snooze.active()
         let needLook = projects.filter { $0.group != .live && snoozed[$0.key] == nil }

@@ -951,7 +951,6 @@ struct DeployCenterApp: App {
         MenuBarExtra(isInserted: $showMenuBar) {
             MenuBarContent(store: store)
         } label: {
-            let w = store.waiting
             // Projects, as on the Dock badge and in the window's title.
             let n = store.menuWaitingProjects
             // No array of all items: this label is built on every change of the store.

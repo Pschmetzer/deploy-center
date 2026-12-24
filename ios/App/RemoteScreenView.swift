@@ -13,6 +13,8 @@ final class ScreenSession: ObservableObject {
     @Published var control = false
     @Published var live = false
     private var conn: NWConnection?
+    /// The connection stood once: an end now ends the session; before that the next address is tried.
+    private var connected = false
     private var info: ScreenInfo?
     private var buffer = Data()
 
@@ -37,13 +39,15 @@ final class ScreenSession: ObservableObject {
             done(chain.first.map { ScreenAuth.fingerprint(certDER: SecCertificateCopyData($0) as Data) == pinned } ?? false)
         }, .main)
         let c = NWConnection(host: NWEndpoint.Host(i.hosts[hostIndex]), port: NWEndpoint.Port(rawValue: UInt16(i.port))!, using: NWParameters(tls: tls, tcp: NWProtocolTCP.Options()))
-        conn = c; buffer = Data()
+        conn = c; buffer = Data(); connected = false
         c.stateUpdateHandler = { [weak self] s in
             Task { @MainActor in
                 guard let self, c === self.conn else { return }
                 switch s {
-                case .ready: self.status = L("Connected, waiting for the Mac …", "Verbunden, warte auf den Mac …")
-                case .failed, .waiting: c.cancel(); self.conn = nil; self.connect(i, hostIndex: hostIndex + 1)
+                case .ready: self.connected = true; self.status = L("Connected, waiting for the Mac …", "Verbunden, warte auf den Mac …")
+                case .failed, .waiting:
+                    if self.connected { self.close(L("The connection to the Mac was lost.", "Die Verbindung zum Mac ist abgebrochen.")) }
+                    else { c.cancel(); self.conn = nil; self.connect(i, hostIndex: hostIndex + 1) }
                 default: break
                 }
             }
@@ -56,7 +60,12 @@ final class ScreenSession: ObservableObject {
             Task { @MainActor in
                 guard let self, c === self.conn else { return }
                 if let data { self.buffer.append(data); self.handle(c) }
-                if done || err != nil { if self.live { self.close(L("The Mac ended it.", "Der Mac hat beendet.")) } } else { self.receive(c) }
+                guard c === self.conn else { return }    // the message closed it and said why
+                if done || err != nil {
+                    if self.live { self.close(L("The Mac ended it.", "Der Mac hat beendet.")) }
+                    else if self.connected { self.close(L("The Mac ended it before a picture came. Is this iPhone paired and screen sharing still on?",
+                                                        "Der Mac hat beendet, bevor ein Bild kam. Ist dieses iPhone gekoppelt und das Teilen noch an?")) }
+                } else { self.receive(c) }
             }
         }
     }
@@ -84,7 +93,8 @@ final class ScreenSession: ObservableObject {
     func close(_ why: String = "") {
         conn?.send(content: ScreenMsg.encode(.bye, Data("{}".utf8)), completion: .contentProcessed { _ in })
         conn?.cancel(); conn = nil; live = false; info = nil
-        if !why.isEmpty { status = why }
+        image = nil; control = false    // no stale picture or text field: the reason shows in its place
+        status = why
     }
 }
 
@@ -95,16 +105,9 @@ struct RemoteScreenView: View {
     var body: some View {
         VStack(spacing: 8) {
             if let img = s.image {
-                GeometryReader { geo in
-                    let fit = Self.fit(img.size, in: geo.size)
-                    Image(uiImage: img).resizable().scaledToFit().frame(width: geo.size.width, height: geo.size.height)
-                        .contentShape(Rectangle())
-                        .gesture(DragGesture(minimumDistance: 0).onEnded { v in
-                            guard s.control, fit.width > 0 else { return }
-                            func n(_ p: CGPoint) -> (Double, Double) { (min(1, max(0, (p.x - fit.minX) / fit.width)), min(1, max(0, (p.y - fit.minY) / fit.height))) }
-                            let a = n(v.startLocation), b = n(v.location)
-                            if hypot(v.translation.width, v.translation.height) < 8 { s.send(.tap(x: a.0, y: a.1)) } else { s.send(.drag(x: a.0, y: a.1, x2: b.0, y2: b.1)) }
-                        })
+                ZoomScreen(image: img) { a, b in
+                    guard s.control else { return }
+                    if a == b { s.send(.tap(x: a.x, y: a.y)) } else { s.send(.drag(x: a.x, y: a.y, x2: b.x, y2: b.y)) }
                 }
                 if s.control {
                     HStack {
@@ -112,6 +115,9 @@ struct RemoteScreenView: View {
                         Button(L("Send", "Senden")) { if !typed.isEmpty { s.send(.text(String(typed.prefix(200)))); typed = "" } }
                         Button("↑") { s.send(.scroll(dy: 200)) }; Button("↓") { s.send(.scroll(dy: -200)) }
                     }.padding(.horizontal)
+                    HStack {
+                        ForEach(ScreenKey.allCases, id: \.self) { k in Button(Self.name(k)) { s.send(.key(k)) } }
+                    }.buttonStyle(.bordered)
                 }
             } else {
                 Spacer()
@@ -126,6 +132,15 @@ struct RemoteScreenView: View {
         }
         .navigationTitle(L("Mac screen", "Mac-Bildschirm"))
         .onDisappear { if s.live { s.close() } }
+    }
+
+    static func name(_ k: ScreenKey) -> String {
+        switch k {
+        case .return: return L("Return", "Eingabe")
+        case .delete: return L("Delete", "Löschen")
+        case .escape: return "Esc"
+        case .tab: return "Tab"
+        }
     }
 
     /// Where the picture sits inside the box (the touch is a fraction of the picture, not of the box).

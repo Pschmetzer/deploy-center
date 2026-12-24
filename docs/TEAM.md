@@ -56,7 +56,7 @@ only. A central `teamFileRepo` (MDM) is read at its root only.
 | `iphone` | What the iPhone app may do: `allowDeploy`, `hours`, `allowRollback`, `biometricsOnly`, `maxBulk`, `breakGlassPerDay` (below); deploys on a Mac do not read it |
 | `releaseTrain` | Fixed days and a time the team ships together; `deploys release-train` shows the next ones (below) |
 | `requireRollbackPlan` | `true` or a number of days: a production deploy needs a successful one before it to roll back to (below) |
-| `changeNoteTemplate` | The team's format of the change note the iPhone app shares before a deploy ([Change management](CHANGE-MANAGEMENT.md#a-change-note)) |
+| `changeNoteTemplate` | The team's format of a change note in the iPhone app; no screen shows it yet ([Change management](CHANGE-MANAGEMENT.md#a-change-note)) |
 | `projects.<name>.freezeExempt` | `true`: the freeze at the top of this file does not hold for that project (below) |
 | `approvalsValidHours`, `approvalsFromGroups`, `approverGroups`, `blockOnChangesRequested`, `dismissStale` | How long an approval counts, and what a request for changes does (part 3) |
 | `projects.<name>.checks` | Paths asked after a deploy (`deploys verify`) |
@@ -126,7 +126,8 @@ asks for Face ID or Touch ID, not the device passcode. `maxBulk` caps a bulk dep
 `breakGlassPerDay` (0 to 10, not set: never) lets the phone deploy through a freeze or a closed window that many times a
 day, each time with a written reason that goes into its audit log as `deploy.breakglass` (`deploys audit list --action
 force` lists them with the Mac's `--force` deploys). Break glass never passes an observer, a broken file, `allowDeploy:
-false` or missing approvals. A project's keys replace the top's one by one. A team with an on-call phone might write
+false` or missing approvals. The iPhone app has no screen for break glass yet: the rule is read, but there is no button for an
+emergency deploy today. A project's keys replace the top's one by one. A team with an on-call phone might write
 (made-up names):
 
 ```json
@@ -258,15 +259,16 @@ shows what the change does for which project.
 | Rule | Mac (`deploys`, app) | iPhone app |
 | --- | --- | --- |
 | `approvals`, `approvalsValidHours`, `blockOnChangesRequested`, `approvalsFromGroups`, `dismissStale`, `membersOnly` | yes | yes |
-| `freeze`, `window` | yes | yes |
+| `freeze`, `window`, `quietDays` | yes | yes |
+| `version`, `blockOnCriticalAlerts`, `requireGreenMain`, `requireNoOpenIncident`, `lockWhileBuilding`, `requireStaging` (with its `bakeMinutes`), `maxDeploysPerDay`, `minMinutesBetweenDeploys`, `noDeployAfterFailureMinutes`, `sensitivePaths`, `requireRollbackPlan`, `requireSignedCommits`, `cooldownMinutes`, `approvalComment` | yes | not checked: with one of them in the file (or a newer `version`) the iPhone refuses a production deploy, deploy from a Mac |
 | `observers` | yes | yes (needs a GitHub token to know the login) |
 | `iphone.allowDeploy`, `iphone.hours` | no | yes |
-| `requireTicket`, `cooldownMinutes` | yes, for a production deploy (`--ticket OPS-123`; `deploys change`) | `requireTicket`: yes |
+| `requireTicket`, `cooldownMinutes` | yes, for a production deploy (`--ticket OPS-123`; `deploys change`) | `requireTicket`: yes; `cooldownMinutes`: not checked (above) |
 | `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | `deploys policy explain` | yes ([POLICY.md](POLICY.md)) |
 | `--force "reason"` past a missing approval or the window | yes, in the team journal | no: the iPhone never overrides |
 | `health`, `checks`, `groups` | yes | shown, where the app shows them |
 | `releaseTrain` | yes | not yet |
-| `hotfixApprovals`, `requireCodeOwner`, `production` | `hotfixApprovals`, `requireCodeOwner`: yes | not yet |
+| `hotfixApprovals`, `requireCodeOwner`, `production` | `hotfixApprovals`, `requireCodeOwner`: yes | not yet; with `requireCodeOwner` the iPhone refuses a production deploy |
 | The company's MDM settings | no | yes, and they only tighten |
 
 ### Approving from the iPhone
@@ -367,7 +369,7 @@ The commit that was approved is the commit that goes live: the deploy is pinned 
 the review's time, or when its person added the label. An older one is named in the refusal ("Expired (approvals
 count for 24 h): dev-two (review on PR #12, 30 h ago). Ask again.") and does not count. `overrides.json` on your Mac
 can shorten the hours, never lengthen them. The team journal keeps when each approval was given, how long they
-counted, and which had expired. An approval without a time (an older GitHub answer) still counts.
+counted, and which had expired. An approval whose time GitHub does not say does not count then either.
 
 ### Approvals from different groups
 
@@ -498,7 +500,10 @@ rights away, remove them from the team in your directory.
   counts. With a `roles` map, whoever matches nothing is a viewer; without one, everyone is a deployer, as before.
   When the teams cannot be read (a token without `read:org`), only the login's own role counts: fail closed. The
   iPhone app's device management (`role`) can lower the role, never raise it.
-- `phoneUsers`: only these logins deploy from the iPhone app; everyone else can look.
+- `phoneUsers`: only these logins deploy from the iPhone app; everyone else can look (no rollback, cancel or restart
+  either). The app refuses when it cannot read the team file, or cannot read the login while the file has `roles` or
+  `phoneUsers`. Only cancelling a build still goes ahead when the file cannot be read and the app has not read one
+  with such rules since it started.
 - `requireSignedCommits` (top level): a production deploy is refused when GitHub does not show the commit to be deployed
   as verified.
 - `allowedWebhookHosts`: the hosts the repos' webhooks may send to; `deploys repo-access` names the others.

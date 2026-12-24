@@ -233,7 +233,7 @@ git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- . ../../packages/ui</code
 <ul>
   <li><b>Geteilter Code.</b> Eine Änderung in <code>packages/ui</code> muss jede App bauen, die es importiert. Trage geteilte Ordner in jede Regel ein.</li>
   <li><b>Dateien im Wurzelverzeichnis.</b> Eine geänderte Lockfile, eine Konfiguration im Root oder eine CI-Datei kann jede App betreffen. Entscheide, ob sie zählen.</li>
-  <li><b>Ein übersprungener Build ist kein Deploy.</b> Der Anbieter bricht ihn ab, Production bleibt auf dem letzten Build. Prüfe, dass eine echte Änderung weiter baut.</li>
+  <li><b>Ein übersprungener Build ist kein Deploy.</b> Der Anbieter bricht ihn ab, Production bleibt auf dem letzten Build. Vercel zählt ihn trotzdem für dein Deployment-Kontingent und deine gleichzeitigen Builds. Prüfe, dass eine echte Änderung weiter baut.</li>
   <li><b>Teste die Regel.</b> Führe sie lokal aus und gib den Exit-Code aus, bevor du dich darauf verlässt.</li>
 </ul>
 <div class="note"><p><b>Wenn Regeln zu viel sind.</b> Soll Production einfach live gehen, wenn du es entscheidest, ist <a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Auto-Deploy abzuschalten</a> ein Schalter pro Projekt statt einer Regel pro Projekt.</p></div>
@@ -253,6 +253,7 @@ git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- . ../../packages/ui</code
     <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für den Mac laden</a>
     <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
   </div>
+  <p class="cli">Linux, WSL oder CI? <a href="/de/docs/install-cli/">CLI installieren</a></p>
 </div>
 
 <p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/faq/">FAQ</a> · <a href="/de/docs/glossary/">Glossar</a></p>

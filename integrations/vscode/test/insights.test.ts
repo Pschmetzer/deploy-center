@@ -223,3 +223,12 @@ test("repoCheckText: the problems as the message, one plain line per check", () 
   assert.equal(repoCheckText("## Repo checks: 0 problems\n\n- **Runtimes**: every pinned runtime supported")!.message, "Repo checks: nothing to fix.");
   for (const bad of ["", "Repo checks:", "## Site checks: 1 problem"]) assert.equal(repoCheckText(bad), null, bad);
 });
+
+test("rollbackPreview: previews of Netlify, Coolify and Cloudflare are never live", () => {
+  for (const [state, mark] of [["ready", { trigger: "deploy-preview" }], ["finished", { env: "pr-12" }], ["ready", { env: "preview" }]] as const) {
+    const rows = parseHistory(JSON.stringify([{ state, commit: "pr", ...mark }, { state, commit: "a", env: "production" }, { state, commit: "b" }]))!;
+    const p = rollbackPreview(rows)!;
+    assert.equal(p.current.commit, "a");
+    assert.equal(p.target.commit, "b");
+  }
+});
