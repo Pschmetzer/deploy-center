@@ -188,7 +188,7 @@ struct AccessoryView: View {
             // Old data is marked: a clock instead of the state, "old" in the texts.
             let stale = s.isStale(at: date)
             let age = stale ? w(" · old", " · alt") : ""
-            let spoken = s.spoken(w, at: date) + (stale ? w(" Out of date.", " Veraltet.") : "")
+            let spoken = s.spoken(w, at: date)
             switch family {
             case .accessoryCircular:
                 ZStack {

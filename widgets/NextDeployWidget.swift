@@ -57,6 +57,8 @@ struct NextDeployContent: View {
                 if let r = run {
                     Text(r.name).font(.headline).lineLimit(1).minimumScaleFactor(0.7).privacySensitive()
                     Text(r.at, style: .relative).font(.title3.weight(.bold).monospacedDigit()).minimumScaleFactor(0.6)
+                    // The plan may have changed on the Mac since: say that it is old.
+                    if stale { Text(w("Old data: open the app", "Alter Stand: App öffnen")).font(.caption2).warnText(true).lineLimit(1).minimumScaleFactor(0.7) }
                     Text((r.platform.isEmpty ? "" : r.platform + " · ") + r.at.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(w.locale))).font(.caption2).foregroundStyle(.secondary)
                 } else {
                     Spacer(minLength: 0)

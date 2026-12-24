@@ -227,7 +227,7 @@ enum ListHeadline {
             + (t.failed > 0 ? L(" (\(t.failed) failed)", " (\(t.failed) fehlgeschlagen)") : "")
     }
 
-    static func line(_ all: [PhoneProject], today: (total: Int, failed: Int)? = nil) -> String {
+    static func line(_ all: [PhoneProject], today: (total: Int, failed: Int)? = nil, stale: Set<ProviderKind> = []) -> String {
         let waiting = all.waitingOnly.count
         let failed = all.filter(\.failed).count
         let building = all.filter(\.building).count
@@ -239,6 +239,7 @@ enum ListHeadline {
         if !parts.isEmpty { return (parts + [did].compactMap { $0 }).joined(separator: " · ") }
         // No projects (yet): the first load runs under the skeleton, so "all is well" would be a false all-clear.
         if all.isEmpty { return L("No projects yet.", "Noch keine Projekte.") }
+        if let note = all.unreadNote(stale) { return did.map { note + " " + $0 + "." } ?? note }
         let calm = all.count == 1 ? L("Your project is up to date.", "Dein Projekt ist aktuell.")
                                   : L("All \(all.count) projects are up to date.", "Alle \(all.count) Projekte sind aktuell.")
         return did.map { calm + " " + $0 + "." } ?? calm

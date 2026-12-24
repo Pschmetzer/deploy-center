@@ -96,6 +96,10 @@ struct DeploySnapshot: Codable, Equatable {
     /// them. Nil from older apps. Last and optional.
     var unknownOn: [String]? = nil
     var unknownCount: Int { unknownOn?.count ?? 0 }
+    /// Hosts that could not be read and have no row left: nothing is known of them, so no widget may say "nothing
+    /// failed" or "nothing waits". Nil from the Mac.
+    var unread: [String]? = nil
+    var allRead: Bool { unread?.isEmpty != false }
     /// When the most recent project went live ("Last deployed 2 h ago"). Nil when unknown. Last and optional.
     var liveAt: Date? = nil
     /// Every planned deploy ahead (deploy windows, timers, `deploy-at`), oldest first, for the change calendar
@@ -222,6 +226,7 @@ struct DeploySnapshot: Codable, Equatable {
         var s = self
         s.projects = projects.filter { (platform == nil || $0.platform == platform) && (!onlyFailed || $0.status == .failed) }
         if let platform {
+            s.unread = unread?.filter { $0 == platform }
             let c = byPlatform?.first { $0.platform == platform }
             s.waitingProjects = c?.waiting ?? projects.filter { $0.platform == platform && $0.status == .waiting }.count
             s.waitingPRs = c?.prs ?? projects.filter { $0.platform == platform && $0.status == .waiting }.map(\.prs).reduce(0, +)
@@ -238,30 +243,23 @@ struct DeploySnapshot: Codable, Equatable {
 
     /// What a failure widget may say. An old snapshot (`stale`) cannot say that nothing failed.
     enum Failures: Equatable { case failed(Int), unknown, none }
-    func failures(stale: Bool) -> Failures { failed > 0 ? .failed(failed) : stale ? .unknown : .none }
+    func failures(stale: Bool) -> Failures { failed > 0 ? .failed(failed) : stale || !allRead ? .unknown : .none }
     /// What the "only failed" widget says in place of the waiting numbers (under the big number when there is one).
     func failureLine(stale: Bool) -> String {
         switch failures(stale: stale) {
         case .failed: text("failed", "fehlgeschlagen")
-        case .unknown: text("Out of date: open the app", "Veraltet: App öffnen")
+        case .unknown: stale ? text("Out of date: open the app", "Veraltet: App öffnen")
+            : text("Not everything was read: open the app", "Nicht alles gelesen: App öffnen")
         // A cut list with a name filter counts only the listed rows: none found is not "nothing failed".
         case .none: notListed ? text("Not in the short list: open the app", "Nicht in der Kurzliste: App öffnen")
                                : text("Nothing failed", "Nichts fehlgeschlagen")
         }
     }
 
-    /// The next scheduled deploy still ahead of `date`: a time in the past is not "next".
-    func upcomingRun(at date: Date) -> NextRun? { nextScheduled.flatMap { $0.at > date ? $0 : nil } }
-
-    /// All planned deploys still ahead of `date`, soonest first, each once, at most `limit`: the list when the
-    /// snapshot has one, else `nextScheduled` alone (older apps).
-    func upcomingRuns(at date: Date, limit: Int = 50) -> [NextRun] {
-        var seen = Set<String>(), out: [NextRun] = []
-        for r in (scheduled ?? nextScheduled.map { [$0] } ?? []).sorted(by: { $0.at < $1.at }) where r.at > date {
-            if seen.insert("\(r.name)|\(r.platform)|\(r.at.timeIntervalSince1970)").inserted { out.append(r) }
-            if out.count == limit { break }
-        }
-        return out
+    /// Added to what VoiceOver reads: the header's orange "old:" is not part of that sentence otherwise. Empty where the
+    /// failure line already says it.
+    func spokenAge(stale: Bool) -> String {
+        stale && !(onlyFailed == true && failed == 0) ? text(", out of date", ", veraltet") : ""
     }
 
     /// Equal apart from the time it was written: nothing a widget shows has changed.

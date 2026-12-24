@@ -447,6 +447,21 @@ fNone.failed = 2
 check(fNone.failureLine(stale: true) == "fehlgeschlagen", "filtered: an old failure is still a failure")
 fNone.failed = 0; fNone.projects = []; fNone.cutShort = true
 check(fNone.failureLine(stale: false) == "Nicht in der Kurzliste: App öffnen", "filtered: only failed in a cut list does not claim nothing failed")
+do {
+    var s = DeploySnapshot.sample
+    check(s.spokenAge(stale: false) == "" && !s.spokenAge(stale: true).isEmpty, "widgets: VoiceOver hears that the data is old, and only then")
+    s.onlyFailed = true; s.failed = 0
+    check(s.spokenAge(stale: true) == "", "widgets: not said twice when the failure line says out of date")
+    s.failed = 1
+    check(!s.spokenAge(stale: true).isEmpty, "widgets: an old failure count is said to be old")
+}
+check(cancelLostText(URLError(.timedOut), "shop-web")?.contains("shop-web") == true && cancelLostText(APIError(status: 502, message: ""), "shop-web") != nil,
+      "cancel: a lost answer is not said as a failed cancel")
+check(cancelLostText(APIError(status: 409, message: "finished"), "shop-web") == nil && cancelLostText(APIError(status: 401, message: ""), "shop-web") == nil,
+      "cancel: a host's answer stays its own error")
+check(cancelLostText(URLError(.cannotConnectToHost), "shop-web") == nil && cancelLostText(URLError(.notConnectedToInternet), "shop-web") == nil,
+      "cancel: a request that never left keeps its plain reason")
+check(AppLink.parse(URL(string: "deploycenter://info")!) == .home, "links: the Codex widget's link opens the app")
 
 // An error body is masked before it reaches a toast
 check(!(LogMask.mask("vercel deploy --token abcdefSECRET123456 --prod") ?? "").contains("abcdefSECRET123456"), "error body: a token is masked")
@@ -876,6 +891,12 @@ do {
     check(Spoken.feedNotes(f, now: now).isEmpty, "spoken feed: an open window says nothing")
     f.freeze = PhoneFeed.Freeze(closedNow: true); f.at = ISO8601DateFormatter().string(from: now.addingTimeInterval(-2 * 86_400))
     check(Spoken.feedNotes(f, now: now).isEmpty, "spoken feed: a feed two days old says nothing")
+    var o = PhoneFeed(format: PhoneFeed.format, version: 1, at: ISO8601DateFormatter().string(from: now.addingTimeInterval(-600)))
+    o.readonly = PhoneFeed.ReadOnly(on: true, by: "file")
+    check(Spoken.feedNotes(o, now: now) == " " + L("The Mac is in observer mode.", "Der Mac ist im Beobachter-Modus.")
+          && FeedWords.lines(o, hideNames: false, now: now).contains { $0.symbol == "eye" && $0.tone == .warning }, "feed: observer mode on the Mac is said")
+    o.readonly?.on = false
+    check(Spoken.feedNotes(o, now: now).isEmpty && FeedWords.lines(o, hideNames: false, now: now).isEmpty, "feed: observer mode off says nothing")
     var g = PhoneFeed(format: PhoneFeed.format, version: 1, at: ISO8601DateFormatter().string(from: now.addingTimeInterval(-600)))
     g.oncall = PhoneFeed.OnCall(name: "team-web", until: "2027-01-18")
     check(FeedWords.lines(g, hideNames: false, now: now, locale: Locale(identifier: "en_US")).first?.text.hasPrefix("On call: team-web until ") == true,
@@ -893,6 +914,15 @@ var broken = up; broken.latestState = "ERROR"
 check(Spoken.isLive(broken).live == false, "is live: a failed deploy")
 var unread = up; unread.fetchError = "x"
 check(Spoken.isLive(unread).live == nil, "is live: a read error is not a yes")
+// A state that could not be read is never "everything is up to date" (a refused GitHub token, a rate limit, a host down).
+check(SummaryCounts([up]).allGood != nil && SummaryCounts([unread]).allGood == nil && SummaryCounts([up], stale: [.render]).allGood == nil, "unread: no all-good line")
+check(ListHeadline.line([unread]) == [unread].unreadNote() && ListHeadline.line([up], stale: [.render]) == [up].unreadNote([.render])
+      && ListHeadline.line([up]) == L("Your project is up to date.", "Dein Projekt ist aktuell."), "unread: the headline says what is unknown")
+check(Spoken.waiting([unread], at: nil) == [unread].unreadNote() && Spoken.waiting([behind, unread], at: nil).contains([unread].unreadNote()!), "unread: Siri does not say nothing waits")
+var lost = DeploySnapshot.sample
+lost.failed = 0; lost.unread = ["Render"]
+check(lost.failures(stale: false) == .unknown && lost.filtered(platform: "Vercel", onlyFailed: true).failures(stale: false) == .none
+      && lost.filtered(platform: "Render", onlyFailed: true).failures(stale: false) == .unknown, "widgets: an unread host is not \"nothing failed\"")
 check(Spoken.cardRows([up, behind, broken]).map(\.group) == [.attention, .waiting], "card: failed first, live left out")
 check(Spoken.cardRows([broken], hideNames: true).isEmpty, "card: no rows with hidden names")
 

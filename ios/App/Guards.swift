@@ -72,3 +72,13 @@ extension NoteInbox {
         return t.isEmpty ? base : base.filter { $0.text.range(of: t, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
     }
 }
+
+/// `lostCancelText` for a cancel that may have left the phone. These errors come before any request is sent: then
+/// nothing was cancelled, and `explain` has the plain reason (no network, a proxy's certificate).
+func cancelLostText(_ error: Error, _ name: String) -> String? {
+    let neverSent: Set<URLError.Code> = [.notConnectedToInternet, .dataNotAllowed, .cannotFindHost, .dnsLookupFailed, .cannotConnectToHost,
+                                         .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate,
+                                         .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot, .clientCertificateRejected]
+    if let u = error as? URLError, neverSent.contains(u.code) { return nil }
+    return lostCancelText(error, name)
+}

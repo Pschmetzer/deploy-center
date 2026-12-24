@@ -45,7 +45,9 @@ extension PhoneStore {
                               upToDate: projects.filter(\.upToDate).count, liveAt: projects.compactMap(\.liveAt).max(), macState: macState, total: rows.count)
         snap.role = Roles.current().role.rawValue    // the widget shows a lock where this role does not deploy
         snap.readsInBackground = !demo && Keychain.mayRead(inBackground: true)
-        snap.unknownOn = projects.filter(\.unknown).map(\.provider.rawValue)
+        let unread = stale.filter { host in !projects.contains { $0.provider == host } }.map(\.rawValue).sorted()
+        snap.unread = unread.isEmpty ? nil : unread
+        snap.unknownOn = projects.filter(\.unknown).map(\.provider.rawValue) + unread
         snap.autopilot = demo || ignoreLink ? nil : autopilot?.autopilot    // the "Speed mode" control
         // Every row, so the filtered widget finds any project; only a very long list is cut.
         return snap.capped() ?? snap

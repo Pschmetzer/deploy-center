@@ -196,7 +196,7 @@ struct DetailPlaceholder: View {
             ContentUnavailableView(L("No projects in this account", "Keine Projekte in diesem Konto"), systemImage: "tray",
                                    description: Text(L("No projects in this account. Check the token's scope.",
                                                        "Keine Projekte in diesem Konto. Prüfe den Bereich des Tokens.")))
-        } else if !store.projects.isEmpty && store.projects.allSatisfy({ $0.group == .live }) {
+        } else if !store.projects.isEmpty && store.projects.allSatisfy({ $0.group == .live }) && store.projects.unreadNote(store.stale) == nil {
             ContentUnavailableView(L("Everything is live – nothing to do", "Alles live – nichts zu tun"), systemImage: "checkmark.circle",
                                    description: Text(L("No project waits or failed.", "Kein Projekt wartet oder ist fehlgeschlagen.")))
         } else {
