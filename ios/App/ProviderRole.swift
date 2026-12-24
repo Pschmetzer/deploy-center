@@ -41,7 +41,7 @@ enum ProviderRole {
     /// When the key can do more than the role on this phone needs (B121): a hint, never a block.
     static func excessHint(appRole: String, provider: String, providerRole: String?) -> String? {
         guard let level = keyLevel(provider: provider, role: providerRole) else { return nil }
-        let rank = ["viewer": 0, "emergency": 1, "deployer": 1, "releaseManager": 1, "admin": 2]
+        let rank = ["viewer": 0, "emergency": 1, "developer": 1, "deployer": 1, "releaseManager": 1, "admin": 2]
         guard let need = rank[appRole], let have = rank[level], have > need else { return nil }
         if appRole == "viewer" {
             return L("This phone only looks, but the \(provider) key can deploy (\(providerRole ?? "")). A key of a Viewer role is enough.",
