@@ -109,7 +109,7 @@ export DEPLOYS_LOADGUARD_SNAPSHOT="$red"
 j="$("$D" dispatch tick --yes --json)"
 expect "red: only cloud bundles" "$(jq -r '[.started[] | .place] | unique | join(",")' <<<"$j")" cloud
 expect "red: the reason is told" "$(jq -r '.localHeld | test("red")' <<<"$j")" true
-expect "two bundles fired at the routine of the signed-in account" "$(sort -u "$tmp/fire.log")" "trig_aaaa1111"
+expect "two bundles: the signed-in account first, the next one to the account with fewer out" "$(cat "$tmp/fire.log")" "$(printf 'trig_aaaa1111\ntrig_bbbb2222')"
 expect "the prompt names the marker" "$(grep -c "^1\. \[dc-task:" "$tmp/fire-1.txt")" 1
 [ -z "${DEBUG_DISPATCH:-}" ] || { cat "$DEPLOYS_CONFIG/dispatch-state.json"; echo; echo "$j"; }
 expect "handed out: running now" "$("$D" dispatch list --json | jq -r '[.[] | select(.place == "cloud") | .status] | unique | join(",")')" "main,pr,running"
@@ -163,6 +163,7 @@ expect "no places at all: nothing is read" "$(wc -l < "$tmp/gh.log" | tr -d ' ')
 case "$t" in *"nothing (no place is free)"*"still queued at the last full run; running:"*) ok "a short line says so" ;; *) fail "a short line says so" "$t" ;; esac
 
 # --- an account at its limit: the next account ---
+rm -f "$DEPLOYS_CONFIG/dispatch-state.json"   # nothing out: the signed-in account is asked first
 "$D" dispatch set cloudMax 25 >/dev/null; : > "$tmp/fire.log"; touch "$tmp/fire-429-trig_aaaa1111"
 j="$("$D" dispatch tick --yes --json)"
 expect "429: the other account's routine takes it" "$(tail -n 1 "$tmp/fire.log")" "trig_bbbb2222"

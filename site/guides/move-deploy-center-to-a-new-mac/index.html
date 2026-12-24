@@ -184,7 +184,7 @@ deploys journal backup --dir /Volumes/Backup/deploys             # a checked cop
 <h2 id="import">2. On the new Mac</h2>
 <pre tabindex="0" role="region" aria-label="Code example: On the new Mac"><code class="language-bash">deploys settings diff ~/Desktop/deploys-settings.json          # field by field, what would change
 deploys settings import ~/Desktop/deploys-settings.json --yes   # write it (the old files stay as .bak)
-deploys journal restore /Volumes/Backup/deploys/<file>          # what would change; --yes puts it in place</code></pre>
+deploys journal restore /Volumes/Backup/deploys/&lt;file&gt;          # what would change; --yes puts it in place</code></pre>
 <p>A file in which anything looks like a key or token is left out or refused. A journal copy has its chain checked; the journal in place is backed up before it is replaced.</p>
 <h2 id="keys">3. Sign in again</h2>
 <pre tabindex="0" role="region" aria-label="Code example: Sign in again"><code class="language-bash">deploys where              # config folder, version, who is logged in where

@@ -40,8 +40,8 @@
 # Where it runs: on this Mac only what needs it — the item names Xcode, a simulator, Swift/SwiftUI, iOS or a Mac app, a
 # local database or service; or the repo has no GitHub remote (a cloud session clones from GitHub); or the repo needs
 # the Mac (lib/x-cloud-fit.sh: Xcode project, Swift package, local database) and the item points into its app part
-# (app/, ios/, *.swift). Everything else goes to the cloud, through the Claude routine of `deploys tasks` (the account
-# signed in first, then every other account with a routine; an account at its limit (HTTP 429) waits an hour).
+# (app/, ios/, *.swift). Everything else goes to the cloud, through the Claude routine of `deploys tasks` (your
+# accounts with a routine share the work: the one with the fewest sessions out is next; one at its limit (HTTP 429) waits an hour).
 # Local sessions start headless (`claude -p`) in a new worktree on a branch dc/<bundle>, only while the load guard says
 # green and fewer than localMax of them run. Nothing is merged or deployed here; the sessions open pull requests.
 # Settings: dispatch.json; what went out: dispatch-state.json (both in the config folder, only this user can read them).
@@ -306,6 +306,10 @@ dispatch_cloud() {
   { dispatch_prompt "$repo" cloud "$items"; echo; ! declare -F tasks_rules >/dev/null || tasks_rules "$repo"; } > "$text"
   accts="$(tasks_active_account 2>/dev/null)"
   accts="$(printf '%s\n%s\n' "$accts" "$(tasks_routines | jq -r '.accounts | keys[]')" | awk 'NF && !seen[$0]++')"
+  # The account with the fewest cloud sessions out first, so each does its share; equal ones in the order above.
+  accts="$(jq -rn --arg a "$accts" --argjson st "$st" --argjson now "$now" --argjson ttl "$(dispatch_conf | jq .ttlHours)" '
+    [$st.bundles[]? | select(.place == "cloud" and (.status == "fired" or .status == "unclear" or .status == "pending") and ($now - .at) < $ttl * 3600) | .account] as $out
+    | $a | split("\n") | map(select(. != "")) | sort_by(. as $x | [$out[] | select(. == $x)] | length) | .[]')"
   for acct in $accts; do
     if [ "$(jq -r --arg a "$acct" --argjson now "$now" '(.cooldown[$a] // 0) > $now' <<<"$st")" = true ]; then why="every account with a routine is at its limit"; continue; fi
     routine="$(tasks_routine_for "$acct" "$model")"; [ -n "$routine" ] || continue

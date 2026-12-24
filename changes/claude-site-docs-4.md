@@ -1,0 +1,6 @@
+- The website has a start page (`/start/`, German `/de/start/`): Mac app, CLI, Claude Code plugin, GitHub Action or Docker, each with one command and the next step.
+- Long guides have a table of contents and a link on every heading, and the guides page has a table that picks the right way to stop builds.
+- Paste an error message on the troubleshooting page and only the sections about it stay.
+- New recipe: three setups (only Vercel, only Render, both from a monorepo) with what `deploys changed` prints for each.
+- Two guides showed commands without their placeholder (`<deploy-id>`, `<file>`); it is back.
+- Contributors write a guide as one text file (`examples/guide-template.md`); `scripts/new-guide.py` makes the English and German page from it.
