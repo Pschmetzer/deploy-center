@@ -240,6 +240,34 @@ expect "one place: the repos take turns" "$(turn) $(turn) $(turn)" "acme/notes a
 mv "$tmp/dispatch.keep" "$DEPLOYS_CONFIG/dispatch.json"
 "$D" dispatch set cloudMax 25 >/dev/null; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
 
+# --- an item is the whole of it: wrapped lines and sub-items go with it, code blocks are no items ---
+mk wrapped IDEEN.md '# Ideen
+- Export the orders as a spreadsheet for the accountant
+  with the dates in the local time zone. Status: offen
+  - a column for the tax rate
+    of each line
+  - [x] the sub-item that is built already
+  - a button in the order list
+
+```
+- not an item, a line of a code block
+```
+- Settings:
+  - remember the window size
+ - Sibling with a single space before it stays its own item
+- [x] A finished item
+  - its open-looking sub-item is not handed out alone
+- A long title of an item that is finished – done
+  and has a line of detail below'
+printf '{"repos":["%s"]}' "$tmp/code/wrapped" > "$DEPLOYS_CONFIG/dispatch.json"
+w="$("$D" dispatch list --json)"
+expect "one item with its lines and open sub-items; nothing else" "$(jq -r '.[].text' <<<"$w")" "Export the orders as a spreadsheet for the accountant with the dates in the local time zone. - a column for the tax rate of each line - a button in the order list
+Settings: - remember the window size
+Sibling with a single space before it stays its own item"
+expect "the id is of the first line: it stays when the lines under it change" "$(jq -r '.[0].id' <<<"$w")" \
+  "$(DEPLOYS_LIB=1 bash -c '. ./deploys; dispatch_plan_id acme/wrapped "Export the orders as a spreadsheet for the accountant"')"
+printf '{"repos":["%s","%s"]}' "$tmp/code/shop" "$tmp/code/mac" > "$DEPLOYS_CONFIG/dispatch.json"
+
 # --- the bundle size ---
 "$D" dispatch set perSession 4 >/dev/null 2>&1; expect "perSession above 3 is refused" "$?" 2
 expect "journal: one line per bundle" "$(jq -r 'select(.detail | startswith("Dispatched")) | .result' "$DEPLOYS_JOURNAL" | sort -u)" other

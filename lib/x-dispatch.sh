@@ -28,7 +28,8 @@
 # what is marked done on main is never handed out. An item is a list line ("- …", "* …", "1. …") that is not done:
 # "- [ ]" and "Status: offen|open|todo|new" are open; "- [x]", "1. [x]", ~~struck~~, ✅, "Status: PR|done|erledigt|umgesetzt",
 # a tag such as "[erledigt: …]" or "[rejected]", a "– done" at the end, a section under "## Erledigt" or "## Done" and a file
-# called …archiv…/…done… are done. The queue keeps the order of the list: what stands first goes out first, an item that went
+# called …archiv…/…done… are done. Lines indented under an item and its open sub-items belong to it; code blocks
+# are no items. The queue keeps the order of the list: what stands first goes out first, an item that went
 # out before without a result last. Each item gets an id from its repo and text; a session is asked to put "[dc-task:<id>]" into its commits and
 # pull request, so before anything goes out Deploy Center checks origin's default branch (git log --grep) and the open
 # pull requests (the marker, or the start of the item in a title or body) and leaves those items out.
@@ -111,6 +112,28 @@ dispatch_open_sections() {
     !skip'
 }
 
+# dispatch_join: stdin a backlog, stdout one line a list item, tab-separated: its first line, the lines wrapped under it, and
+# its open sub-items with theirs. A session gets the whole item, never a half line or a sub-item without its item. Code
+# blocks are left out.
+dispatch_join() {
+  awk '
+    function out() { if (first != "") print first "\t" more "\t" subs; first = more = subs = ""; insub = skip = 0 }
+    /^[ \t]*(```|~~~)/ { code = !code; next }
+    code || /^[[:space:]]*$/ { next }
+    { gsub(/\t/, "    "); match($0, /^ */); n = RLENGTH; line = substr($0, n + 1); list = line ~ /^([-*]|[0-9]+[.)])[ ]+[^ ]/ }
+    list && n <= 3 && (first == "" || n < ind + 2) { out(); first = $0; ind = n; next }
+    first != "" && n > ind {
+      if (skip && n > skiplv) next
+      skip = 0
+      if (list && line ~ /^([-*]|[0-9]+[.)])[ ]+(\*\*)?(\[[xX-]\]|~~|✅|✔)/) { skip = 1; skiplv = n; next }
+      if (list) insub = 1
+      if (insub) subs = subs " " line; else more = more " " line
+      next
+    }
+    { out() }
+    END { out() }'
+}
+
 # dispatch_items <dir> <ref> <slug>: JSON [{id, repo, dir, file, text}] of the open items of the repo's backlogs at <ref>, in the
 # order of the lists.
 dispatch_items() {
@@ -118,24 +141,28 @@ dispatch_items() {
   key="${slug:-$d}"
   files="$(git -C "$d" ls-tree --name-only "$ref" -- . docs/ 2>/dev/null | grep -iE '^(docs/)?(ideen|ideas|backlog|todo|roadmap)[^/]*\.md$' | grep -viE '(archiv|erledigt|done)[^/]*\.md$')" || true
   for f in $files; do
-    out="$out$(git -C "$d" show "$ref:$f" 2>/dev/null | dispatch_open_sections | jq -Rc --arg f "$f" --arg w "$DISPATCH_DONE_RE" '
-      select(test("^\\s{0,3}([-*]|[0-9]+[.)])\\s+\\S"))
-      | sub("^\\s+"; "") as $l
-      | select(($l | test("^([-*]|[0-9]+[.)])\\s+(\\*\\*)?\\[[xX-]\\]|~~|✅|✔")) | not)
-      | select(($l | test("[Ss]tatus:\\s*\\**\\s*(PR|pr|done|Done|erledigt|Erledigt|umgesetzt|Umgesetzt|merged|fertig|Fertig|gemergt)\\b")) | not)
-      | select(($l | test("rest offen|teilweise|teils"; "i")) or ($l | test("\\[\\s*" + $w + "\\b[^\\]]*\\](?!\\()"; "i")
-          or test("\\[dc-task:[0-9]{10}\\]")
+    out="$out$(git -C "$d" show "$ref:$f" 2>/dev/null | dispatch_open_sections | dispatch_join | jq -Rc --arg f "$f" --arg w "$DISPATCH_DONE_RE" '
+      def done($some): test("^([-*]|[0-9]+[.)])\\s+(\\*\\*)?\\[[xX-]\\]|~~|✅|✔")
+        or test("[Ss]tatus:\\s*\\**\\s*(PR|pr|done|Done|erledigt|Erledigt|umgesetzt|Umgesetzt|merged|fertig|Fertig|gemergt)\\b")
+        or (($some | not) and (test("\\[\\s*" + $w + "\\b[^\\]]*\\](?!\\()"; "i") or test("\\[dc-task:[0-9]{10}\\]")
           or test("status:\\s*\\**\\s*((schon|bereits|already)\\s+)?(" + $w + "|(auf|on|in)\\s+`?main)\\b"; "i")
-          or test("(\\s[–—-]|\\*\\*(S|M|L|XL)\\*\\*|\\((S|M|L|XL)\\))\\s+" + $w + "\\s*($|[\\[(–—:,.;])"; "i") | not))
+          or test("(\\s[–—-]|\\*\\*(S|M|L|XL)\\*\\*|\\((S|M|L|XL)\\))\\s+" + $w + "\\s*($|[\\[(–—:,.;])"; "i")));
+      def tidy: gsub("\\s*[Ss]tatus:\\s*\\**\\s*(offen|open|todo|new|neu)\\b\\**\\.?"; "") | gsub("\\s*\\[dc-task:[0-9]{10}\\]"; "") | gsub("\\s+"; " ");
+      split("\t") as [$first, $more, $subs]
+      | ($first | sub("^\\s+"; "")) as $l | ($l + $more) as $all
+      | ($all | test("rest offen|teilweise|teils"; "i")) as $some
+      | select((($l | done($some)) or ($all | done($some))) | not)
       | ($l | sub("^([-*]|[0-9]+[.)])\\s+(\\[ \\]\\s+)?"; "") | sub("^\\[[^]]{1,20}\\]\\s+"; "") | sub("\\s*[Ss]tatus:.*$"; "")
-          | gsub("\\s*\\[dc-task:[0-9]{10}\\]"; "") | gsub("\\s+"; " ")) as $t
+          | tidy) as $key
+      | ($key + ($more + $subs | tidy) | sub("\\s+$"; "")) as $t
       | select(($t | length) >= 12 and ($t | test("^\\[[^]]*\\]\\([^)]*\\)$") | not))
-      | {file: $f, text: $t[0:400]}')"$'\n'
+      # key: the first line alone, which names the item (its id stays when the lines under it change).
+      | {file: $f, key: $key[0:400], text: $t[0:1500]}')"$'\n'
   done
   printf '%s' "$out" | jq -sc --arg r "$key" --arg d "$d" --arg s "$slug" '
-    map(select(type == "object")) | to_entries | unique_by(.value.text) | sort_by(.key) | map(.value)
-    | map(. + {repo: $s, dir: $d, id: ("\($r)\u0000\(.text)" | @base64 | explode | reduce .[] as $c (5381; (. * 33 + $c) % 4294967296)
-          | tostring | ("0000000000" + .) | .[-10:])})'
+    map(select(type == "object")) | to_entries | unique_by(.value.key) | sort_by(.key) | map(.value)
+    | map(. + {repo: $s, dir: $d, id: ("\($r)\u0000\(.key)" | @base64 | explode | reduce .[] as $c (5381; (. * 33 + $c) % 4294967296)
+          | tostring | ("0000000000" + .) | .[-10:])} | del(.key))'
 }
 
 # dispatch_places <slug> <repo needs the Mac: reasons, one a line>: stdin the items of a repo: each with place ("local" or "cloud") and
