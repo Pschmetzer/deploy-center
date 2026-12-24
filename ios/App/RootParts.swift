@@ -196,7 +196,7 @@ struct DetailPlaceholder: View {
             ContentUnavailableView(L("No projects in this account", "Keine Projekte in diesem Konto"), systemImage: "tray",
                                    description: Text(L("No projects in this account. Check the token's scope.",
                                                        "Keine Projekte in diesem Konto. Prüfe den Bereich des Tokens.")))
-        } else if !store.projects.isEmpty && store.projects.allSatisfy({ $0.group == .live }) {
+        } else if !store.projects.isEmpty && store.projects.allSatisfy({ $0.group == .live }) && store.projects.unreadNote(store.stale) == nil {
             ContentUnavailableView(L("Everything is live – nothing to do", "Alles live – nichts zu tun"), systemImage: "checkmark.circle",
                                    description: Text(L("No project waits or failed.", "Kein Projekt wartet oder ist fehlgeschlagen.")))
         } else {
@@ -262,7 +262,7 @@ struct UndoBar: View {
         .padding(.bottom, sizeClass == .regular ? 8 : 0)
         .onAppear {
             // VoiceOver: say it, and put the focus on the one button there is time for (IDEEN-74 ui 1545).
-            AccessibilityNotification.Announcement(hideNames ? text : UndoWords.announcement(names, seconds: UndoWindow.seconds)).post()
+            AccessibilityNotification.Announcement(hideNames ? text : UndoWords.announcement(names, seconds: store.undoUntil.map { max(1, Int($0.timeIntervalSinceNow.rounded())) } ?? UndoWindow.seconds)).post()
             focused = true
         }
     }

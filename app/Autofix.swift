@@ -63,14 +63,14 @@ struct AutofixSettings: View {
             HStack {
                 SecureField(L("API token", "API-Token"), text: $token, prompt: Text("sk-ant-…"))
                 Button(L("Save", "Speichern")) { Task { await saveToken() } }
-                    .disabled(!token.hasPrefix("sk-ant-") || busy)
+                    .disabled(!Self.looksLikeToken(token) || busy)
                     .help(busy ? L("Wait for the running step.", "Auf den laufenden Schritt warten.")
                                : L("An API token starts with sk-ant-.", "Ein API-Token beginnt mit sk-ant-."))
                 check(status?.token == true)
             }
             // A typed token does not wait in memory after the panel is closed.
             .onDisappear { token = "" }
-            if !token.isEmpty, !token.hasPrefix("sk-ant-") {
+            if !token.isEmpty, !Self.looksLikeToken(token) {
                 Text(L("An API token starts with sk-ant-.", "Ein API-Token beginnt mit sk-ant-.")).font(.caption).foregroundStyle(.secondary)
             }
 
@@ -233,6 +233,9 @@ struct AutofixSettings: View {
     }
 
     private func saveRoutine() async { await run(["autofix", "routine", routineId.trimmingCharacters(in: .whitespaces)]) }
+
+    /// As `saveToken` sends it: a space or line break that came along with the paste does not count.
+    static func looksLikeToken(_ s: String) -> Bool { s.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("sk-ant-") }
 
     private func saveToken() async {
         busy = true; defer { busy = false }

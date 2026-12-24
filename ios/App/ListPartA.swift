@@ -111,17 +111,19 @@ enum EmptyHint {
 /// The four numbers above the list, without the projects hidden on this iPhone (ui 187).
 struct SummaryCounts: Equatable {
     var prs = 0, waiting = 0, building = 0, failed = 0, total = 0
-    init(_ all: [PhoneProject], hidden: Set<String> = []) {
+    private var unread = false
+    init(_ all: [PhoneProject], hidden: Set<String> = [], stale: Set<ProviderKind> = []) {
         let shown = all.filter { !hidden.contains($0.key) }
         prs = shown.waitingPRCount
         waiting = shown.waitingOnly.count
         building = shown.filter(\.building).count
         failed = shown.filter(\.failed).count
         total = all.count
+        unread = shown.unreadNote(stale) != nil
     }
     /// Nothing waits, builds or failed: one good line instead of four zeros (ui 188).
     var allGood: String? {
-        guard total > 0, prs == 0, waiting == 0, building == 0, failed == 0 else { return nil }
+        guard total > 0, !unread, prs == 0, waiting == 0, building == 0, failed == 0 else { return nil }
         return total == 1 ? L("Your project is up to date", "Dein Projekt ist aktuell") : L("All \(total) projects up to date", "Alle \(total) Projekte aktuell")
     }
 }

@@ -151,6 +151,7 @@ tests/x-done-check-tests.sh tag:cli
 tests/x-effort-tests.sh tag:cli
 tests/x-emergency-tests.sh tag:cli
 tests/x-backup-check-tests.sh tag:cli
+tests/x-render-health-tests.sh tag:cli
 tests/x-price-radar-tests.sh tag:cli
 tests/x-leak-check-tests.sh tag:cli
 tests/x-claude-md-tests.sh tag:cli

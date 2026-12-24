@@ -26,8 +26,8 @@ struct AccountTags: View {
                     .background(Capsule().fill(Color.secondary.opacity(0.15)))
             }
             .buttonStyle(.plain)
-            .help(L("The account whose projects are shown. Click to switch it (Settings → Platforms → Accounts)",
-                    "Das Konto, dessen Projekte gezeigt werden. Klicken zum Wechseln (Einstellungen → Plattformen → Konten)"))
+            .help(L("The account whose projects are shown. Click to switch it (\(SettingsTab.platforms.path) → Accounts)",
+                    "Das Konto, dessen Projekte gezeigt werden. Klicken zum Wechseln (\(SettingsTab.platforms.path) → Konten)"))
             .accessibilityHint(L("Opens the account settings", "Öffnet die Konto-Einstellungen"))
         }
     }

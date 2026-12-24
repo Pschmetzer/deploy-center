@@ -10,6 +10,11 @@ import AppKit
     let nov = (1...9).map { day(String(format: "2026-11-%02d", $0), 2) } + [day("2026-11-10", 1)]
     expect("estimate: spent + pace × rest", CostForecast.monthEstimate(nov, today: "2026-11-10") ?? -1, 59.0)
     let part = (5...9).map { day(String(format: "2026-11-%02d", $0), 3) }
+    // The billing answer ends yesterday, and a day it could not read is missing: neither is free.
+    expect("estimate: today is still to come", CostForecast.monthEstimate(Array(nov.prefix(9)), today: "2026-11-10") ?? -1, 60.0)
+    expect("estimate: an unread day counts at the pace", CostForecast.monthEstimate(nov.filter { $0.day != "2026-11-04" }, today: "2026-11-10") ?? -1, 59.0)
+    let unread = try? JSONDecoder().decode(Costs.self, from: Data(#"{"days":[],"projects":[],"missingDays":14}"#.utf8))
+    expect("costs: no day read is a failed read, not $0", unread?.unread == true, true)
     expect("estimate: without the 1st, pace × days", CostForecast.monthEstimate(part, today: "2026-11-10") ?? -1, 90.0)
     expect("estimate: nothing without a whole day", CostForecast.monthEstimate([day("2026-11-10", 5)], today: "2026-11-10") == nil, true)
     expect("estimate: february", CostForecast.daysIn("2028-02-03"), 29)

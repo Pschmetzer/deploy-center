@@ -127,7 +127,9 @@ struct Vercel: Sendable {
             // When it went live (ready), not when its build started; older answers carry only createdAt.
             x.liveAt = (prod?.int("readyAt") ?? prod?.int("ready") ?? prod?.int("createdAt")).map { Date(timeIntervalSince1970: Double($0) / 1000) }
             x.liveState = prod?.str("readyState")
-            x.domain = (prod?["alias"] as? [String])?.first { !$0.hasSuffix(".vercel.app") }
+            let domains = (prod?["alias"] as? [String] ?? []).filter { !$0.hasSuffix(".vercel.app") }
+            x.domain = domains.first
+            x.moreDomains = domains.count > 1 ? Array(domains.dropFirst()) : nil
             x.vercelDashboard = PhoneProject.vercelProjectPage(inspector: latest[name]?.str("inspectorUrl"))
             if let l = latest[name] {
                 x.latestState = l.str("state"); x.latestId = l.str("uid")
@@ -217,7 +219,8 @@ struct Vercel: Sendable {
             guard let id = d.str("uid") else { return nil }
             func ms(_ k: String) -> Date? { d.int(k).map { Date(timeIntervalSince1970: Double($0) / 1000) } }
             return DeployRecord(id: id, state: d.str("state") ?? d.str("readyState") ?? "UNKNOWN", at: ms("created"), finishedAt: ms("ready"),
-                                sha: d.str("meta.githubCommitSha"), title: firstLine(d.str("meta.githubCommitMessage")), current: id == cur)
+                                sha: d.str("meta.githubCommitSha"), title: firstLine(d.str("meta.githubCommitMessage")), current: id == cur,
+                                creator: d.str("creator.username"))
         }
     }
     /// The newest preview of every branch, newest first, with its state: a broken or building one shows as such (read only).

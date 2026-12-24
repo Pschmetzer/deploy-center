@@ -1,0 +1,16 @@
+- The command palette opens a settings tab ("Settings: Claude") or shows a platform's tab, and names the menu shortcut beside a command that has one.
+- In the command palette, ⇧↩ on "deploy <project>" starts a preview deploy instead (it asks first, as before).
+- Paste a GitHub pull request or commit link into the command palette to ask whether it is live.
+- "Deploy repo acme/shop" in the command palette ticks the waiting projects of one repo and asks, as for any tick.
+- File paths in a build log ("src/app/page.tsx:42") are links to that line at the built commit.
+- An open pull request that is green, approved and no draft is marked "ready to merge" in the project details.
+- Hovering a waiting row also lists the titles of its waiting pull requests.
+- While several deploys run, the footer shows "3 of 7 live · 1 failed" with a small bar.
+- A note can have a last day ("valid until"); after it the note is gone by itself.
+- The "check after deploy" dialog has "Save and check now": status and time of every address.
+- "Everything is live" also says when the last deploy went out and how many did today.
+- The share card of your savings also comes in a light look, for posts on a light background.
+- A finished preview is checked too: you are warned when it does not answer (nothing is rolled back).
+- A changed Render key, host account or Claude key reaches the iPhone at once, not at the next start.
+- Settings → Deploy: a limit of simultaneous builds per platform, besides the one for all (off by default).
+- "Waiting: the key for this host is missing" named a Settings tab that does not exist; it now names Platforms.

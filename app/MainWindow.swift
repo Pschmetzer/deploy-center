@@ -27,7 +27,12 @@ extension Color {
     /// "Live", "merged", a clean deploy: green, or blue in Settings → General → "Colour-blind
     /// friendly" (FEA-128), so it never hangs on telling red from green. Red stays red; the
     /// symbols (checkmark, octagon) differ as well.
-    static var good: Color { UserDefaults.standard.bool(forKey: colorBlindKey) ? Color(red: 0.0, green: 0.45, blue: 0.70) : .green }
+    static var good: Color { UserDefaults.standard.bool(forKey: colorBlindKey) ? Color(red: 0.0, green: 0.45, blue: 0.70) : Color(nsColor: goodGreen) }
+    /// Darker than the system green in light mode, which is hard to read there as text (≥ 4.5:1 on white).
+    static let goodGreen = NSColor(name: nil) { a in
+        a.bestMatch(from: [.darkAqua, .vibrantDark, .accessibilityHighContrastDarkAqua]) != nil
+            ? .systemGreen : NSColor(srgbRed: 0.10, green: 0.50, blue: 0.20, alpha: 1)
+    }
     static let colorBlindKey = "colorBlind"
 }
 
@@ -67,9 +72,11 @@ struct ContentView: View {
     /// filter and tab stay what the person chose (a click on the filter or a tab takes over again).
     @State private var onlyChangedNow: Bool?
     @State private var showAllNow: Bool?
+    @AppStorage(TabFilter.key) private var onlyChangedTabs = ""
+    private var filterTab: String { showsAll ? "all" : currentId }
     private var onlyChanged: Bool {
-        get { onlyChangedNow ?? savedOnlyChanged }
-        nonmutating set { savedOnlyChanged = newValue; onlyChangedNow = nil }
+        get { onlyChangedNow ?? TabFilter.value(onlyChangedTabs, tab: filterTab, fallback: savedOnlyChanged) }
+        nonmutating set { onlyChangedTabs = TabFilter.setting(onlyChangedTabs, tab: filterTab, on: newValue); onlyChangedNow = nil }
     }
     private var showAll: Bool {
         get { showAllNow ?? savedShowAll }
@@ -98,6 +105,7 @@ struct ContentView: View {
     @State var pathText = ""
     @State var siteText = ""
     @State var noteItem: Item?
+    @State private var noteUntil: Date?
     @State var noteText = ""
     @State var logItem: Item?
     @Environment(\.openSettings) private var openSettings
@@ -321,7 +329,10 @@ struct ContentView: View {
         let others = rest.filter { !($0.hasNewCommits && $0.deployable) }
         // Projects of one repo stay together, so they can sit under one repo header.
         let usual = store.fixPRLifted(pins + changed + others.sorted(by: byName), after: pins.count, on: sortOrder == "waiting")
-        guard sortOrder == "failed" else { return RepoGroup.cluster(usual) }
+        guard sortOrder == "failed" else {
+            return RepoGroup.cluster(sortOrder != "waiting" || !appliedSearch.isEmpty ? usual
+                                     : ParkedRows.arranged(usual, show: showParked, pinned: { store.isPinned($0) }))
+        }
         // Failed last deploys first, otherwise as usual; a repo goes where its first row is.
         let failed = usual.filter { Row.keyFigure($0) == .failed }
         return RepoGroup.cluster(failed + usual.filter { Row.keyFigure($0) != .failed })
@@ -329,6 +340,7 @@ struct ContentView: View {
 
     /// How the list is sorted, remembered. "waiting" is the usual order.
     @AppStorage("sortOrder") private var sortOrder = "waiting"
+    @AppStorage("showParked") private var showParked = false
 
     @ViewBuilder private var sortChoices: some View {
         Text(L("Waiting first", "Wartende zuerst")).tag("waiting")
@@ -393,11 +405,12 @@ struct ContentView: View {
                 .font(.body).frame(height: 110)
                 .border(Color.secondary.opacity(0.3))
                 .accessibilityLabel(L("Note, e.g. only after the release mail", "Notiz, z. B. erst nach der Release-Mail"))
+            NoteUntilPicker(until: $noteUntil).onAppear { noteUntil = NoteExpiry.lastDay(Store.key(item)) }
             HStack {
                 Spacer()
                 Button(L("Cancel", "Abbrechen")) { noteItem = nil }.keyboardShortcut(.cancelAction)
                 // ⌘↩: Return alone starts a new line.
-                Button(L("Save", "Speichern")) { store.setNote(item, noteText); noteItem = nil }
+                Button(L("Save", "Speichern")) { store.setNote(item, noteText); NoteExpiry.set(Store.key(item), noteUntil); noteItem = nil }
                     .keyboardShortcut(.return, modifiers: .command).buttonStyle(.borderedProminent)
             }
         }
@@ -724,6 +737,7 @@ struct ContentView: View {
             TextField(L("Text the page must show, or status == ok (optional)", "Text, den die Seite zeigen muss, oder status == ok (optional)"), text: $siteText)
             Button(L("Cancel", "Abbrechen"), role: .cancel) { pathItem = nil }
             Button(L("Save", "Speichern")) { if let i = pathItem { store.setHealthPath(i, pathText); store.setSiteText(i, siteText) }; pathItem = nil }
+            Button(L("Save and check now", "Speichern und jetzt prüfen")) { if let i = pathItem { store.setHealthPath(i, pathText); store.setSiteText(i, siteText); Task { await store.checkPathsNow(i) } }; pathItem = nil }
         } message: {
             Text(L("These paths (comma-separated, up to five) are asked once \(shown(pathItem?.name)) is live, instead of the front page. Empty = front page. The text is looked for on the front page; missing, it only warns.",
                    "Diese Pfade (mit Komma getrennt, bis zu fünf) werden abgefragt, sobald \(shown(pathItem?.name)) live ist, statt der Startseite. Leer = Startseite. Der Text wird auf der Startseite gesucht; fehlt er, gibt es nur eine Warnung."))
@@ -766,6 +780,7 @@ struct ContentView: View {
             case "messages": showMessages = true
             case "firstStart": showFirstStart = true
             case "sample": openWindow(id: "sample")
+            case "confirmSelected": showAllNow = true; DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { if !selectedAll.isEmpty { confirming = true } }
             default: break
             }
         }
@@ -1649,6 +1664,7 @@ struct ContentView: View {
                 if appliedSearch.isEmpty, !incomplete, let at = scopes.compactMap({ store.loadedAt[$0] }).min() {
                     Text(L("As of ", "Stand ") + uiTime(at)).font(.caption).foregroundStyle(.secondary)
                 }
+                if appliedSearch.isEmpty, !incomplete, elsewhere.isEmpty, doubt == nil { LiveBalanceNote() }
                 ForEach(elsewhere, id: \.self) { p in
                     let n = store.changedCount(p)
                     Button(L("\(plural(n, "project waits", "projects wait")) on \(p.rawValue)", "\(plural(n, "Projekt wartet", "Projekte warten")) bei \(p.rawValue)")) {
@@ -1709,6 +1725,8 @@ struct ContentView: View {
                         ForEach(g.items) { item in row(item, costRows, complete, found, failedLists) }
                     }
                 }
+                let parked = sortOrder == "waiting" && appliedSearch.isEmpty ? listable.filter { !store.isPinned($0) && ParkedRows.parks($0) }.count : 0
+                if parked > 0 { ParkedToggle(count: parked, shown: $showParked) }
             }
             .listStyle(.inset)
             .modifier(StateRotors(rows: shownRows))
@@ -2116,6 +2134,9 @@ struct ContentView: View {
             if let first = items.first, let r = first.repo, !Demo.on, let u = URL(string: GitHost.web(r)) {
                 Button(L("Open the repo on \(GitHost(first).name)", "Repo auf \(GitHost(first).name) öffnen")) { SafeLink.open(u) }
             }
+            if !Demo.on, let u = items.lazy.filter(\.hasNewCommits).compactMap(\.compareURL).first {
+                Button(L("Compare the waiting commits", "Wartende Commits vergleichen")) { SafeLink.open(u) }
+            }
             if !favorite { Button(collapsed ? L("Expand", "Aufklappen") : L("Collapse", "Zuklappen")) { toggleCollapsed(repo) } }
             Divider()
             Button(favorite ? L("Remove from favourites", "Aus Favoriten entfernen") : L("Mark as favourite (always open, on top)", "Als Favorit markieren (immer offen, oben)")) { toggleFavorite(repo) }
@@ -2177,7 +2198,8 @@ struct ContentView: View {
         let c = item.platform == .vercel ? costRows[item.name] : nil
         // Worked out once per row; the row and its background both need it.
         let fix = store.autofixState(item)
-        return Row(item: item, showPlatform: showsAll, sharedChanges: repeated, cost: c?.build,
+        return Row(item: item, showPlatform: showsAll, sharedChanges: repeated,
+            deployedBy: Row.teamDeployer(item.lastBy, among: store.items.values.flatMap { $0 }.map(\.lastBy)), cost: c?.build,
             perBuild: complete ? c.flatMap { p in p.builds.flatMap { $0 > 0 ? p.build / Double($0) : nil } } : nil,
             pinned: store.isPinned(item), note: store.note(item),
             showDetails: item.repo == nil ? nil : { detailItem = item },
@@ -2260,6 +2282,7 @@ struct ContentView: View {
             TickSetsMenu(selected: selectedAll, all: scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) },
                          onTick: { for i in $0 { store.toggle(i.platform, i.id) } })
             QueueLeftNote(items: allItems, parallel: store.maxParallel, usual: { store.usualMinutes($0) })
+            BatchProgressNote(store: store)
             // Ticks out of sight go along with a deploy: say so, with a way back to them.
             let hiddenTicks = HiddenTicks.count(selected: selectedAll, visible: shownRows)
             if hiddenTicks > 0 {
@@ -2412,6 +2435,11 @@ struct ContentView: View {
                     copyAndSay(ListMarkdown.text(rows), copiedText(rows.count, ("row", "rows"), ("Zeile", "Zeilen")))
                 }
                 .disabled(rows.isEmpty)
+                Button(L("Copy a project table (repo, check path, owner)", "Projekttabelle kopieren (Repo, Prüfpfad, Verantwortliche)")) {
+                    copyAndSay(ListMarkdown.table(rows, checkPath: { store.healthPath($0) }, owners: ListMarkdown.owners()),
+                               copiedText(rows.count, ("row", "rows"), ("Zeile", "Zeilen")))
+                }
+                .disabled(rows.isEmpty)
                 Button(L("Copy the list as CSV", "Liste als CSV kopieren")) {
                     copyAndSay(ListMarkdown.csv(rows), copiedText(rows.count, ("row", "rows"), ("Zeile", "Zeilen")))
                 }
@@ -2453,38 +2481,5 @@ struct ContentView: View {
     /// "3 rows copied", for the copy menu.
     private func copiedText(_ n: Int, _ en: (String, String), _ de: (String, String)) -> String {
         L(plural(n, en.0, en.1) + " copied", plural(n, de.0, de.1) + " kopiert")
-    }
-}
-
-/// The one look of a notice above the list. `spoken` names its urgency for VoiceOver: the ground alone cannot.
-struct BannerStyle: ViewModifier {
-    let fill: Color
-    var spoken: String = ""
-    var vertical: CGFloat = 6
-    func body(content: Content) -> some View {
-        content
-            .padding(.horizontal, 12).padding(.vertical, vertical)
-            .background(fill)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(spoken)
-    }
-}
-
-/// VoiceOver rotors: from failed row to failed row, waiting to waiting, running to running.
-private extension Item {
-    /// The name as VoiceOver's rotor says it: stand-ins in demo mode, as on the rows.
-    var rotorName: String { Demo.mask(name) }
-}
-
-private struct StateRotors: ViewModifier {
-    let rows: [Item]
-    func body(content: Content) -> some View {
-        let failed = rows.filter { Row.keyFigure($0) == .failed }
-        let waiting = rows.filter { $0.hasNewCommits }
-        let running = rows.filter { $0.state.isActive }
-        return content
-            .accessibilityRotor(L("Failed", "Fehlgeschlagen"), entries: failed, entryLabel: \.rotorName)
-            .accessibilityRotor(L("Waiting", "Wartend"), entries: waiting, entryLabel: \.rotorName)
-            .accessibilityRotor(L("Running", "Laufend"), entries: running, entryLabel: \.rotorName)
     }
 }

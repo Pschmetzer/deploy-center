@@ -1,0 +1,2 @@
+- Claude Code plugin: the ask-first gate also stops `sentry report --yes`, `ticket-status <project> --yes`, `rollback-prs --revert <n> --yes` and `dispatch start --yes`, which reached Sentry, your ticket system or GitHub, or started Claude sessions, without a question.
+- `deploys settings export` and `backup` include which Sentry project and ticket status belong to a project, and whether hung builds are cancelled. Tokens stay out as before.

@@ -299,6 +299,7 @@ struct ClaudeAISettings: View {
         do {
             _ = try await Tool.run(["ai", "set-key"], stdin: key.trimmingCharacters(in: .whitespacesAndNewlines), timeout: 20)
             key = ""; message = L("Key saved in the keychain.", "Schlüssel im Schlüsselbund gespeichert."); failed = false
+            await PhoneLinkModel.shared.pushIfOn()
         } catch { message = LogTools.maskSecrets(error.localizedDescription); failed = true }
         await reload()
     }

@@ -40,6 +40,31 @@ enum ListMarkdown {
         }).joined(separator: "\n")
     }
 
+    /// The owner of a project under owners.json's rules (lib/x-owners.sh): platform:name, the name, then the
+    /// longest prefix with "*".
+    static func owner(_ name: String, platform: String, in owners: [String: String]) -> String? {
+        let full = platform.lowercased() + ":" + name
+        if let o = owners[full] ?? owners[name] { return o }
+        return owners.filter { e in e.key.hasSuffix("*") && (name.hasPrefix(e.key.dropLast()) || full.hasPrefix(e.key.dropLast())) }
+            .min { a, b in a.key.count != b.key.count ? a.key.count > b.key.count : a.key < b.key }?.value
+    }
+
+    static func owners(file: URL = QuitApps.configDir.appendingPathComponent("owners.json")) -> [String: String] {
+        let json = (try? Data(contentsOf: file)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        return (json?["owners"] as? [String: Any])?.compactMapValues { $0 as? String } ?? [:]
+    }
+
+    /// The projects as a Markdown table for a wiki or a README: platform, repo, check path and owner.
+    static func table(_ rows: [Item], checkPath: (Item) -> String, owners: [String: String]) -> String {
+        func cell(_ s: String) -> String { s.isEmpty ? "–" : s.replacingOccurrences(of: "|", with: "\\|").replacingOccurrences(of: "\n", with: " ") }
+        let head = L("| Project | Platform | Repo | Check path | Owner |", "| Projekt | Plattform | Repo | Prüfpfad | Verantwortlich |")
+        return ([head, "| --- | --- | --- | --- | --- |"] + rows.map { i in
+            let who = owner(i.name, platform: i.platform.cli, in: owners) ?? ""
+            return "| " + [Demo.mask(i.name), i.platform.rawValue, Demo.mask(i.repo ?? ""), checkPath(i), Demo.on ? (who.isEmpty ? "" : "…") : who]
+                .map(cell).joined(separator: " | ") + " |"
+        }).joined(separator: "\n")
+    }
+
     /// "- **web** · Vercel · failed", one line per row shown, in list order.
     static func text(_ rows: [Item]) -> String {
         rows.map { "- **\(Demo.mask($0.name))** · \($0.platform.rawValue) · " + figure($0) }.joined(separator: "\n")

@@ -12,7 +12,8 @@ struct FailedControl: ControlWidget {
         var previewValue: Int { 1 }
         /// -1: not known.
         func currentValue() async throws -> Int {
-            guard let s = DeploySnapshot.read(), s.connected != false, !s.isStale(at: Date()) else { return -1 }
+            guard let s = DeploySnapshot.read(), s.connected != false, !s.isStale(at: Date()),
+                  s.failed > 0 || s.allRead else { return -1 }
             return s.failed
         }
     }
@@ -80,7 +81,8 @@ struct ProjectControl: ControlWidget {
             // Nothing is known from an old snapshot or while signed out: a row there is as old as the snapshot.
             let current = s.map { !$0.isStale(at: Date()) && $0.connected != false } ?? false
             let unread = s?.catalog?.contains { $0.key == p.id && $0.unknown == true } ?? false
-            let complete = current && !unread && (s?.listsAll ?? false)
+            let host = s?.unread?.contains(p.platform) == true
+            let complete = current && !unread && !host && (s?.listsAll ?? false)
             return State(key: p.id, name: p.name, status: current ? row?.status : nil, known: current && (row != nil || complete))
         }
     }

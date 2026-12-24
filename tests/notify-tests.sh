@@ -78,7 +78,7 @@ $N >/dev/null 2>&1; [ $? = 2 ] && ok "no text: usage, exit 2" || bad "no args"
 # A broken webhook: the own command says each finding once; only the webhook is tried again on the next run.
 rm -rf "$T/c2" "$T/cmdlog" "$T/curl-stdin"; mkdir -p "$T/c2"; rm -f "$T/c/notify-webhook"
 printf '{"accounts":[{"sessions":[]}]}' > "$T/fx/waiting.json"; echo '[]' > "$T/fx/accounts.json"
-for i in 1 2; do FAKE_CODE=500 DEPLOYS_CONFIG="$T/c2" DEPLOYS_NOTIFY_URL=$URL DEPLOYS_NOTIFY_CMD="cat >> $T/cmdlog" $N check >/dev/null 2>&1; done
+for _ in 1 2; do FAKE_CODE=500 DEPLOYS_CONFIG="$T/c2" DEPLOYS_NOTIFY_URL=$URL DEPLOYS_NOTIFY_CMD="cat >> $T/cmdlog" $N check >/dev/null 2>&1; done
 [ "$(wc -l < "$T/cmdlog" | tr -d ' ')" = 1 ] && ok "a broken webhook: the own command ran once for the finding" || bad "command ran $(wc -l < "$T/cmdlog" | tr -d ' ') times"
 [ "$(grep -c '^url' "$T/curl-stdin")" = 2 ] && ok "the webhook is tried again on the next run" || bad "webhook tries: $(grep -c '^url' "$T/curl-stdin")"
 DEPLOYS_CONFIG="$T/c2" DEPLOYS_NOTIFY_URL=$URL DEPLOYS_NOTIFY_CMD="cat >> $T/cmdlog" $N check >/dev/null 2>&1

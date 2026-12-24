@@ -72,9 +72,8 @@ enum Shipped {
         return live.hasPrefix(s) || s.hasPrefix(live)
     }
 
-    /// The pull requests that went live today (UTC, as GitHub's `merged:` counts days), each once per repo.
-    static func liveToday(_ list: [JournalEntry], items: [Item], now: Date = Date()) -> Int {
-        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+    /// The pull requests that went live today (the local day, as `deploys merges` counts it), each once per repo.
+    static func liveToday(_ list: [JournalEntry], items: [Item], now: Date = Date(), cal: Calendar = .current) -> Int {
         var seen = Set<String>()
         for e in list where cal.isDate(e.at, inSameDayAs: now) {
             guard let prs = e.prs, !prs.isEmpty else { continue }
@@ -242,8 +241,8 @@ struct MergesHeadline: View {
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
                     // The figures again: the line is cut off in a narrow window.
                     .help(Shipped.headline(merged: merged, live: live) + "\n"
-                          + L("Merged: GitHub's search over the owners of your projects (UTC day). Live: pull requests in a deploy that is live.",
-                              "Gemergt: GitHub-Suche über die Owner deiner Projekte (UTC-Tag). Live: Pull Requests in einem Deploy, der live ist."))
+                          + L("Merged: GitHub's search over the owners of your projects (your local day). Live: pull requests in a deploy that is live.",
+                              "Gemergt: GitHub-Suche über die Owner deiner Projekte (dein Ortstag). Live: Pull Requests in einem Deploy, der live ist."))
                 }
                 .buttonStyle(.plain).disabled(merged <= live)
                 .accessibilityHint(L("Shows the projects with changes that are not live", "Zeigt die Projekte mit Änderungen, die noch nicht live sind"))

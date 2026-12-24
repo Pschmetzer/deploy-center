@@ -159,7 +159,8 @@ struct ListSearch: Equatable {
     /// After "repo:" the names of `repos` follow (none while names are hidden).
     static func suggestions(for text: String, repos: [String] = [], masked: Bool = NameMask.on) -> [String] {
         let parts = text.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
-        guard let last = parts.last, !last.isEmpty else { return [] }
+        // After a space the next term starts: every term not yet in the text.
+        guard !text.isEmpty, let last = parts.last else { return [] }
         let low = last.lowercased()
         let used = Set(parts.dropLast().map { $0.lowercased() })
         var all = stateWords.map { "is:" + $0 } + platformWords.map { "platform:" + $0 } + ["repo:", "owner:", "owner:me", "center:", "client:"]
@@ -227,7 +228,7 @@ enum ListHeadline {
             + (t.failed > 0 ? L(" (\(t.failed) failed)", " (\(t.failed) fehlgeschlagen)") : "")
     }
 
-    static func line(_ all: [PhoneProject], today: (total: Int, failed: Int)? = nil) -> String {
+    static func line(_ all: [PhoneProject], today: (total: Int, failed: Int)? = nil, stale: Set<ProviderKind> = []) -> String {
         let waiting = all.waitingOnly.count
         let failed = all.filter(\.failed).count
         let building = all.filter(\.building).count
@@ -239,6 +240,7 @@ enum ListHeadline {
         if !parts.isEmpty { return (parts + [did].compactMap { $0 }).joined(separator: " · ") }
         // No projects (yet): the first load runs under the skeleton, so "all is well" would be a false all-clear.
         if all.isEmpty { return L("No projects yet.", "Noch keine Projekte.") }
+        if let note = all.unreadNote(stale) { return did.map { note + " " + $0 + "." } ?? note }
         let calm = all.count == 1 ? L("Your project is up to date.", "Dein Projekt ist aktuell.")
                                   : L("All \(all.count) projects are up to date.", "Alle \(all.count) Projekte sind aktuell.")
         return did.map { calm + " " + $0 + "." } ?? calm

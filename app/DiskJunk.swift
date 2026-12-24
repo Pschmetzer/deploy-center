@@ -64,7 +64,7 @@ struct DiskListSheet: View {
                 }
                 .frame(maxHeight: 360)
                 Divider()
-                HStack { Text(L("Together", "Zusammen")).bold(); Spacer(); Text(DiskText.gb(p.kb)).bold().monospacedDigit() }
+                HStack { Text(p.items.contains { $0.sizeUnknown == true } ? L("Together at least", "Zusammen mindestens") : L("Together", "Zusammen")).bold(); Spacer(); Text(DiskText.gb(p.kb)).bold().monospacedDigit() }
             } else if error == nil {
                 ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
             }

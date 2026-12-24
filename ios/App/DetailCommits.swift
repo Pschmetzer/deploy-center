@@ -42,6 +42,7 @@ private struct CommitLine: View {
 
     var body: some View {
         let url = DetailCommits.commitURL(repo: repo, sha: sha)
+        let title = PrivacyMode.shownTitle(self.title)
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline) {
                 if let symbol { Image(systemName: symbol).foregroundStyle(Color.successText).accessibilityHidden(true) }
@@ -115,7 +116,9 @@ struct WhyNotLiveSection: View {
                 switch step {
                 case .log:
                     NavigationLink { BuildLogView(store: store, project: p, record: nil) } label: {
-                        Label(L("Open the log", "Log öffnen"), systemImage: "doc.text.magnifyingglass")
+                        // With the likely cause in front, where one was read from a log before.
+                        let cause = StatusCardText.cause(CauseMemo.get(p.key), failed: p.failed, hideNames: NameMask.on)
+                        Label(cause.map { L("\($0) – open log", "\($0) – Log öffnen") } ?? L("Open the log", "Log öffnen"), systemImage: "doc.text.magnifyingglass")
                     }
                 case .deploy:
                     if p.deployable {
@@ -162,7 +165,7 @@ struct PendingSection: View {
             ForEach(Array(risks.enumerated()), id: \.offset) { _, r in
                 Label(r.text, systemImage: r.symbol).font(.footnote).foregroundStyle(Color.warningText)
             }
-            if let a = info?.authors, let line = DetailCommits.authorsLine(a) {
+            if let a = info?.authors, let line = DetailCommits.authorsLine(a.map { PrivacyMode.shownAuthor($0) }) {
                 Label(line, systemImage: a.count > 1 ? "person.2" : "person").font(.footnote).foregroundStyle(.secondary)
             }
             if let i = info, let spoken = i.diffSpoken { DiffLine(info: i).accessibilityLabel(spoken) }
@@ -171,13 +174,14 @@ struct PendingSection: View {
                 TimelineView(.periodic(from: .now, by: 60)) { _ in
                     ForEach(rows, id: \.0) { _, c in PendingCommitRow(commit: c, url: DetailCommits.commitURL(repo: repo, sha: c.sha)) }
                 }
-            } else {
+            } else if !NameMask.on {
                 ForEach(Array(titles.enumerated()), id: \.offset) { _, t in
                     Text(t).font(.callout).textSelection(.enabled)
                 }
             }
             // A row at the end, not a small icon in the upper-case header (B527); text or Markdown (B530).
-            Menu {
+            // Release notes are made of the titles and the name: none while names are hidden.
+            if !NameMask.on { Menu {
                 ShareLink(item: ReleaseNotes.text(name: p.shownName, titles: titles, info: info)) {
                     Label(L("As plain text", "Als Text"), systemImage: "text.alignleft")
                 }.managedShare()
@@ -186,7 +190,7 @@ struct PendingSection: View {
                 }.managedShare()
             } label: {
                 Label(L("Share the release notes …", "Release-Notes teilen …"), systemImage: "square.and.arrow.up")
-            }
+            } }
         } header: {
             Text(DetailCommits.goesLiveHeader(p.pendingCommits ?? titles.count, atLeast: p.pendingCapped))
         } footer: {
@@ -234,7 +238,7 @@ private struct PendingCommitRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 title.font(.callout).lineLimit(open ? nil : 2)
                 Text(PrivacyMode.shownAuthor(commit.author) + (commit.at.map { " · " + relative($0) } ?? "")).font(.caption).foregroundStyle(.secondary)
-                let refs = CommitTickets.refs(commit.title, url)
+                let refs = CommitTickets.refs(PrivacyMode.shownTitle(commit.title), url)
                 if !refs.isEmpty { Label(refs.map(\.id).joined(separator: " · "), systemImage: "ticket").font(.caption).foregroundStyle(.secondary) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -246,13 +250,14 @@ private struct PendingCommitRow: View {
                     .accessibilityLabel(L("Open on GitHub", "Auf GitHub öffnen"))
             }
         }
-        .contextMenu { CommitMenu(title: commit.title, sha: commit.sha, url: url) }
+        .contextMenu { CommitMenu(title: PrivacyMode.shownTitle(commit.title), sha: commit.sha, url: url) }
         .accessibilityElement(children: .combine)
-        .modifier(CommitActions(title: commit.title, sha: commit.sha, url: url))
+        .modifier(CommitActions(title: PrivacyMode.shownTitle(commit.title), sha: commit.sha, url: url))
     }
 
     private var title: Text {
-        guard let cc = DetailCommits.conventional(commit.title) else { return Text(commit.title) }
+        guard let shown = PrivacyMode.shownTitle(commit.title) else { return Text(L("Title hidden", "Titel verborgen")) }
+        guard let cc = DetailCommits.conventional(shown) else { return Text(shown) }
         let tint: Color = cc.type.hasSuffix("!") ? .errorText : cc.type == "feat" ? .successText : cc.type == "fix" ? .activeText : .secondary
         return Text(cc.type + " ").font(.caption.monospaced().bold()).foregroundStyle(tint) + Text(cc.rest)
     }
