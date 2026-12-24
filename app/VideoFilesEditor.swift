@@ -79,7 +79,7 @@ private struct VideoVersions: View {
             List(all) { e in
                 HStack(alignment: .top) {
                     VStack(alignment: .leading) {
-                        Text(e.replaced.map { L("replaced ", "ersetzt am ") + $0.formatted(date: .abbreviated, time: .standard) } ?? e.url.lastPathComponent)
+                        Text(e.replaced.map { L("replaced ", "ersetzt am ") + uiDate($0, time: .standard) } ?? e.url.lastPathComponent)
                         if let n = e.length { Text(Duration.seconds(n).formatted(.time(pattern: .minuteSecond))).font(.caption).foregroundStyle(.secondary) }
                         if e.changes.isEmpty {
                             Text(L("Nothing changed in the cut itself", "Am Schnitt selbst nichts geändert")).font(.caption).foregroundStyle(.secondary)

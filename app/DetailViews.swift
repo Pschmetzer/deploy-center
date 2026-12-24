@@ -637,7 +637,7 @@ struct ProjectDetail: View {
             } else if let d = details {
                 if let reloadFailed {
                     HStack(spacing: 6) {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.warningText).accessibilityHidden(true)
                         Text(L("As of \(uiTime(reloadFailed)) – reloading failed",
                                "Stand von \(uiTime(reloadFailed)) – Neuladen fehlgeschlagen"))
                         Button(L("Try again", "Nochmal")) { attempt += 1 }.buttonStyle(.link)
@@ -823,7 +823,7 @@ struct ProjectDetail: View {
             if let checks = d.checks, checks.total > 0 {
                 HStack(spacing: 6) {
                     Image(systemName: checks.failed > 0 ? "xmark.octagon.fill" : (checks.running > 0 ? "clock.fill" : "checkmark.seal.fill"))
-                        .foregroundStyle(checks.failed > 0 ? .red : (checks.running > 0 ? .orange : Color.good))
+                        .foregroundStyle(checks.failed > 0 ? Color.dangerText : (checks.running > 0 ? Color.warningText : Color.good))
                         .accessibilityHidden(true)
                     Text(checks.failed > 0
                          ? L("CI on the branch: \(checks.failed) of \(plural(checks.total, "check", "checks")) failed", "CI auf dem Branch: \(checks.failed) von \(plural(checks.total, "Check", "Checks")) rot")
@@ -962,7 +962,7 @@ struct ProjectDetail: View {
                 }
                 if !d.risky.isEmpty {
                     HStack(alignment: .top, spacing: 6) {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.warningText).accessibilityHidden(true)
                         if !Demo.on, let compare = d.compareUrl.flatMap(URL.init(string:)) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(L("Worth a look before it goes live:", "Vor dem Live-Gang ansehen:")).font(.caption)

@@ -1,1 +1,4 @@
 - The latest messages are grouped by day, and "Undo" after "Clear" keeps the messages that arrived in between.
+- Only the first five check paths are used; the app now says so when more are typed.
+- A Render pre-deploy step no longer reads "going live", and builds without cache do not count for the usual build time.
+- Dates follow the app's language everywhere, and warning colours stay readable in light mode.

@@ -136,7 +136,7 @@ struct AutofixSettings: View {
                                 .foregroundStyle(.secondary)
                             Text(Demo.mask(f.project))
                             Spacer()
-                            if f.status == "failed" { Image(systemName: "xmark.octagon.fill").foregroundStyle(.red).accessibilityHidden(true) }
+                            if f.status == "failed" { Image(systemName: "xmark.octagon.fill").foregroundStyle(Color.dangerText).accessibilityHidden(true) }
                             if f.tries > 1 { Text(L("\(f.tries). try", "\(f.tries). Versuch")).foregroundStyle(.secondary) }
                             Text(Self.label(f)).foregroundStyle(f.status == "failed" ? Color.dangerText : Color.secondary)
                                 .help(f.error.map { Demo.scrub(LogTools.maskSecrets($0), items: items) } ?? "")

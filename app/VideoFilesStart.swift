@@ -97,7 +97,7 @@ private struct CutRow: View {
             if let s = summary {
                 VStack(alignment: .trailing) {
                     Text(Duration.seconds(s.length).formatted(.time(pattern: .minuteSecond))).monospacedDigit()
-                    if let d = s.date { Text(d.formatted(date: .abbreviated, time: .omitted)) }
+                    if let d = s.date { Text(uiDate(d)) }
                 }.font(.caption).foregroundStyle(.secondary)
             }
         }
