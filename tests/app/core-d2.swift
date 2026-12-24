@@ -168,6 +168,9 @@ import AppKit
     expect("R37: English ordinals", [1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 111].map(JournalStats.ordinal),
            ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "111th"])
     expect("R37: one PR merged is singular", DoneTodayText.merged(1), L("1 PR merged", "1 PR gemergt"))
+    let claude = (try? JSONDecoder().decode([DesktopSessionsSnapshot.ClaudeAccount].self, from: Data(#"[{"id":"a","label":"Work","active":true},{"id":"b","label":"Home","active":false}]"#.utf8))) ?? []
+    expect("done today: another account is named, the signed-in and an unknown one open",
+           ["a", "b", "c"].map { DesktopSessionsText.accountToSwitchTo($0, in: claude) ?? "open" }, ["open", "Home", "open"])
 
     // Task triggers.
     let tasks: [(id: String, repo: String, on: Bool)] = [("a", "Me/App", true), ("b", "me/other", true), ("c", "me/app", false)]

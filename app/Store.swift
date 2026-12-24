@@ -1328,6 +1328,7 @@ final class Store: ObservableObject {
         for t in reads { await t.value }
         await loadAgentStatus()
         Task { await checkCertificatesDaily() }
+        Task { await checkDomainsDaily() }
         // Costs and strays cost many calls: hourly. The status feeds are cheap: every time.
         // In Low Power Mode costs and strays wait (many calls); the status feeds stay.
         if Date().timeIntervalSince(lastExtras) > Timing.extrasEvery, !ProcessInfo.processInfo.isLowPowerModeEnabled { await loadExtras() } else { await checkProviders() }

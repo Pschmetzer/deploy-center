@@ -17,6 +17,8 @@ struct DoneTodaySnapshot: Decodable, Equatable {
         let archived: Bool
         let prs: [PR]
         let openUrl: String
+        /// The id of the Claude account the session belongs to.
+        let account: String?
     }
     let since: Int
     let count: Int
@@ -111,6 +113,19 @@ struct DoneTodayBar: View {
         VStack(alignment: .leading, spacing: 3) { ForEach(list) { row($0) } }
     }
 
+    /// Claude drops a link to another account's session without a word: then say which account to switch to.
+    @MainActor private func openInClaude(_ x: DoneTodaySnapshot.Session, _ u: URL) async {
+        let cached = DesktopSessionsMonitor.shared.snapshot?.claudeAccounts
+        var other = DesktopSessionsText.accountToSwitchTo(x.account, in: cached ?? [])
+        // The cached list is minutes old (none with the sessions indicator off): read it again before saying no.
+        if cached == nil || other != nil,
+           let now = try? await Tool.json(["desktop-sessions", "--json"], as: DesktopSessionsSnapshot.self, timeout: 60) {
+            other = DesktopSessionsText.accountToSwitchTo(x.account, in: now.claudeAccounts ?? [])
+        }
+        if let other { DesktopSessionsText.otherAccount(Demo.mask(x.title.isEmpty ? x.folder : x.title), other) }
+        else { NSWorkspace.shared.open(u) }
+    }
+
     private func row(_ x: DoneTodaySnapshot.Session) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(DoneTodayText.time(x.time)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
@@ -124,7 +139,7 @@ struct DoneTodayBar: View {
             }
             Spacer(minLength: 4)
             if let u = URL(string: x.openUrl), u.scheme == "claude" || SafeLink.ok(u) {
-                Button { NSWorkspace.shared.open(u) } label: { Image(systemName: "arrow.up.forward.app") }
+                Button { Task { await openInClaude(x, u) } } label: { Image(systemName: "arrow.up.forward.app") }
                     .buttonStyle(.borderless).help(L("Open in Claude", "In Claude öffnen"))
                     .accessibilityLabel(L("Open in Claude", "In Claude öffnen"))
             }
