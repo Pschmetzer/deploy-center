@@ -23,5 +23,11 @@ expect "--days 1 ends after a day" "$(cli agenda --days 1 --json | jq -c '[.runs
 mkdir -p "$tmp/agents"; : > "$tmp/agents/app.deploycenter.nightly.plist"
 has "the nightly job when its launchd job is there" "$(cli agenda --days 1)" "security check of every repo"
 cli agenda --days 0 >/dev/null 2>&1; expect "--days 0: exit 2" "$?" "2"
+echo '{"projects":{"shop":{"freeze":{"from":"2026-12-11","to":"2026-12-11","reason":"Audit"}}}}' > "$DEPLOYS_CONFIG/overrides.json"
+has "a shared freeze at the run's time is marked" "$(cli agenda --days 1)" 'CLOSED: the shared deploy freeze "Audit"'
+echo '{"projects":{"shop":{"window":{"days":["fri"],"from":"17:00","to":"19:00","tz":"UTC"}}}}' > "$DEPLOYS_CONFIG/overrides.json"
+expect "inside the shared window at 18:00: open" "$(cli agenda --days 1 --json | jq -r '.runs[] | select(.kind == "deploy-at") | .windowClosed')" "null"
+echo '{"projects":{"shop":{"window":{"days":["fri"],"from":"08:00","to":"12:00","tz":"UTC"}}}}' > "$DEPLOYS_CONFIG/overrides.json"
+has "outside it, though open now: closed" "$(cli agenda --days 1)" "CLOSED: outside the shared deploy window"
 has "listed in more" "$(cli more)" "agenda"
 exit "$fails"
