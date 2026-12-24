@@ -69,7 +69,7 @@ sed -i '' 's|\*/commits/main\*)|*/acme/gone/*) exit 1 ;;\n  */commits/main*)|' "
 expect "status: a project of unknown state is said" "$(fake status 2>/dev/null | tail -n 1)" "0 building, 1 with changes, 1 unknown."
 
 # --- forecasts: the spend covers complete days up to yesterday ---
-lib() { ( DEPLOYS_LIB=1; . "$root/deploys"; set +e; "$@" ); }
+lib() { ( export DEPLOYS_LIB=1; . "$root/deploys"; set +e; "$@" ); }
 root="$PWD"
 jan1=1798804800; jan11=1799668800   # 2027-01-01 and 2027-01-11, 12:00 UTC
 expect "forecast: ten days of spend over ten days" "$(lib forecast_from $jan11 10 100 80 </dev/null | jq .projectedUsd)" 31
