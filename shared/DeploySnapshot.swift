@@ -109,6 +109,8 @@ struct DeploySnapshot: Codable, Equatable {
     var freezeUntil: Date? = nil
     /// iPhone: how busy the paired Mac is, for the "Mac" widget. Nil from the Mac and without the link. Last and optional.
     var macState: MacState? = nil
+    /// Set by `filtered` for the widget that shows only failed deploys: its waiting numbers are not zero, they are left out.
+    var onlyFailed: Bool? = nil
 
     struct Ref: Codable, Equatable {
         let key: String, name: String, platform: String
@@ -199,7 +201,7 @@ struct DeploySnapshot: Codable, Equatable {
             s.failed = c?.failed ?? projects.filter { $0.platform == platform && $0.status == .failed }.count
             s.waitingCommits = c?.commits ?? projects.filter { $0.platform == platform && $0.status == .waiting }.map(\.commits).reduce(0, +)
         }
-        if onlyFailed { s.waitingProjects = 0; s.waitingPRs = 0; s.waitingCommits = 0; s.building = 0 }
+        if onlyFailed { s.onlyFailed = true; s.waitingProjects = 0; s.waitingPRs = 0; s.waitingCommits = 0; s.building = 0 }
         // Judged by the filtered numbers: a platform listed in full is not cut because another one is.
         s.cutShort = s.listsAll ? nil : true
         return s
@@ -208,6 +210,14 @@ struct DeploySnapshot: Codable, Equatable {
     /// What a failure widget may say. An old snapshot (`stale`) cannot say that nothing failed.
     enum Failures: Equatable { case failed(Int), unknown, none }
     func failures(stale: Bool) -> Failures { failed > 0 ? .failed(failed) : stale ? .unknown : .none }
+    /// What the "only failed" widget says in place of the waiting numbers (under the big number when there is one).
+    func failureLine(stale: Bool) -> String {
+        switch failures(stale: stale) {
+        case .failed: text("failed", "fehlgeschlagen")
+        case .unknown: text("Out of date: open the app", "Veraltet: App öffnen")
+        case .none: text("Nothing failed", "Nichts fehlgeschlagen")
+        }
+    }
 
     /// The next scheduled deploy still ahead of `date`: a time in the past is not "next".
     func upcomingRun(at date: Date) -> NextRun? { nextScheduled.flatMap { $0.at > date ? $0 : nil } }

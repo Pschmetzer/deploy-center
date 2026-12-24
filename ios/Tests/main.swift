@@ -424,6 +424,13 @@ var fCut = fWithSplit; fCut.projects.removeLast()   // "d" waits but is not list
 check(fCut.filtered(platform: nil, onlyFailed: false).matching("d").notListed
       && !fWithSplit.filtered(platform: nil, onlyFailed: false).matching("zzz").notListed, "filtered: a cut list does not claim a project is not there")
 check(!fCut.filtered(platform: "Render", onlyFailed: false).matching("zzz").notListed, "filtered: a platform listed in full can say a name is not there")
+// The "only failed" widget counts failures; it never says "0 PRs waiting" or "Nothing waits".
+let fFailed = fWithSplit.filtered(platform: nil, onlyFailed: true)
+check(fFailed.onlyFailed == true && fSnap.filtered(platform: nil, onlyFailed: false).onlyFailed == nil, "filtered: only failed is marked for its own view")
+var fNone = fFailed; fNone.failed = 0; fNone.language = "de"
+check(fNone.failureLine(stale: false) == "Nichts fehlgeschlagen" && fNone.failureLine(stale: true) == "Veraltet: App öffnen", "filtered: only failed without a failure, fresh and old")
+fNone.failed = 2
+check(fNone.failureLine(stale: true) == "fehlgeschlagen", "filtered: an old failure is still a failure")
 
 // An error body is masked before it reaches a toast
 check(!(LogMask.mask("vercel deploy --token abcdefSECRET123456 --prod") ?? "").contains("abcdefSECRET123456"), "error body: a token is masked")

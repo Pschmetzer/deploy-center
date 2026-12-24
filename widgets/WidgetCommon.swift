@@ -92,12 +92,19 @@ extension DeploySnapshot {
         #endif
     }
     /// One sentence for VoiceOver: "5 PRs waiting in 3 projects, 1 building, 1 failed."
-    func spoken(_ w: Words) -> String {
-        if notListed && waitingPRs == 0 { return w.notListed }
-        var s = w("\(w.n(waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) waiting in \(w.n(waitingProjects, ("project", "Projekt"), ("projects", "Projekten")))",
+    func spoken(_ w: Words, at date: Date) -> String {
+        var s: String
+        if onlyFailed == true {
+            // VoiceOver reads only this sentence: the same as the layout says, no "0 PRs waiting".
+            s = failed > 0 ? w.n(failed, ("failed deploy", "fehlgeschlagener Deploy"), ("failed deploys", "fehlgeschlagene Deploys"))
+                           : failureLine(stale: isStale(at: date))
+        } else {
+            if notListed && waitingPRs == 0 { return w.notListed }
+            s = w("\(w.n(waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) waiting in \(w.n(waitingProjects, ("project", "Projekt"), ("projects", "Projekten")))",
                   "\(w.n(waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) \(waitingPRs == 1 ? "wartet" : "warten") in \(w.n(waitingProjects, ("project", "Projekt"), ("projects", "Projekten")))")
-        if building > 0 { s += w(", \(building) building", ", \(building) im Bau") }
-        if failed > 0 { s += w(", \(failed) failed", ", \(failed) fehlgeschlagen") }
+            if building > 0 { s += w(", \(building) building", ", \(building) im Bau") }
+            if failed > 0 { s += w(", \(failed) failed", ", \(failed) fehlgeschlagen") }
+        }
         // The saving line is drawn in the layout, so VoiceOver (which reads only this sentence) must say it too.
         if let sv = saving, sv.after < sv.before { s += w(", about \(money(sv.month, w)) a month saved", ", etwa \(money(sv.month, w)) im Monat gespart") }
         // The "Demo" mark is hidden from VoiceOver with the rest of the header: say it here.
@@ -142,11 +149,14 @@ struct BigNumber: View {
         _size = ScaledMetric(wrappedValue: size, relativeTo: .largeTitle)
     }
     var body: some View {
+        // The "only failed" widget counts failures, in red even when old: a failure stays one.
+        let failures = snap.onlyFailed == true
         // No row found in a cut list: unknown, not 0.
-        Text(snap.notListed && snap.waitingPRs == 0 ? "–" : "\(snap.waitingPRs)").font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit()
+        Text(failures ? "\(snap.failed)" : snap.notListed && snap.waitingPRs == 0 ? "–" : "\(snap.waitingPRs)")
+            .font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit()
             .lineLimit(1).minimumScaleFactor(0.6)
             .contentTransition(reduceMotion ? .identity : .numericText())
-            .foregroundStyle(snap.waitingPRs > 0 && !snap.isStale(at: date) ? Color.accentColor : .secondary)
+            .foregroundStyle(failures ? Color.red : snap.waitingPRs > 0 && !snap.isStale(at: date) ? Color.accentColor : .secondary)
             .widgetAccentable()
     }
 }
