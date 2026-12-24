@@ -31,6 +31,14 @@ extension PhoneStore {
             alertsByRepo[repo] = (a, Date())
         }
     }
+    /// The open security alerts of the project's repository for its detail, read again after 15 minutes. nil: not known.
+    func alerts(reading p: PhoneProject) async -> SupplyChain.Alerts? {
+        guard !demo, !p.foreignRepo, let repo = p.repo, ManagedConfig.current.repoAllowed(repo) else { return nil }
+        if let kept = alertsByRepo[repo], Date().timeIntervalSince(kept.at) < 15 * 60 { return kept.counts }
+        let a = await GitHub(token: token(.github)).alerts(repo: repo)
+        if !Task.isCancelled { alertsByRepo[repo] = (a, Date()) }
+        return a
+    }
     /// Whether the live build's release files are attested, for the detail. nil: nothing to say (also in the demo and
     /// for a repository the MDM does not allow).
     func attested(_ p: PhoneProject) async -> SupplyChain.Attested? {

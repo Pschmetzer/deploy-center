@@ -38,6 +38,26 @@ struct NoteInbox: Codable, Equatable {
         let g = Dictionary(grouping: searched(text, kind: kind)) { calendar.startOfDay(for: $0.at) }
         return g.keys.sorted(by: >).map { ($0, g[$0]!) }
     }
+    /// What the history shows, by the kind of note.
+    enum Shown: CaseIterable {
+        case all, failures, live, waiting
+        var title: String {
+            switch self {
+            case .all: return L("All", "Alle")
+            case .failures: return L("Failures", "Fehler")
+            case .live: return L("Live", "Live")
+            case .waiting: return L("Waiting", "Wartend")
+            }
+        }
+        func holds(_ kind: String) -> Bool {
+            switch self {
+            case .all: return true
+            case .failures: return kind == "failed"
+            case .live: return kind == "live" || kind == "recovered"
+            case .waiting: return kind == "waiting" || kind == "queued"
+            }
+        }
+    }
     mutating func markAllRead() { for i in entries.indices { entries[i].read = true } }
     mutating func markRead(_ id: String) { if let i = entries.firstIndex(where: { $0.id == id }) { entries[i].read = true } }
     mutating func remove(_ id: String) { entries.removeAll { $0.id == id } }

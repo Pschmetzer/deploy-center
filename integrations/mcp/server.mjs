@@ -3317,7 +3317,7 @@ const tools = [
     inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },
     annotations: { title: "Approval status", ...READ },
     json: true,
-    run: async (a) => JSON.stringify(await jsonOf(["team", "ask", checkProject(a.project), "--json"])),
+    run: async (a) => JSON.stringify(await jsonOf(["team", "ask", checkProject(a.project), "--no-journal", "--json"])),
   },
   {
     name: "deploys_rollback_preview",

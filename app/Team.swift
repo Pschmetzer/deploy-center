@@ -113,6 +113,9 @@ struct TeamSettings: View {
                 }
             }
 
+            PolicyWhatIfButton(projects: (config?.projects?.keys.sorted()).flatMap { $0.isEmpty ? nil : $0 }
+                                   ?? Array(Set(allItems.filter(\.deployable).map(\.name))).sorted(), items: allItems)
+
             HStack {
                 TextField(L("Another repo", "Weiteres Repo"), text: $repo, prompt: Text("owner/repo"))
                     .onSubmit { if canAdd { add() } }

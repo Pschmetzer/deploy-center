@@ -11,7 +11,7 @@ struct NoteInboxView: View {
     @ObservedObject var store: PhoneStore
     /// Read once, here: no empty list that fills a moment later.
     @State private var box: NoteInbox
-    @State private var failuresOnly = false
+    @State private var shown = NoteInbox.Shown.all
     @State private var search = ""
     @State private var confirmClear = false
     /// Long notes (a morning summary) show three lines until opened.
@@ -36,7 +36,10 @@ struct NoteInboxView: View {
     }
 
     var body: some View {
-        let days = box.byDay(kind: failuresOnly ? "failed" : nil, matching: search)
+        let days = box.byDay(matching: search).compactMap { g -> (day: Date, entries: [NoteInbox.Entry])? in
+            let e = g.entries.filter { shown.holds($0.kind) }
+            return e.isEmpty ? nil : (g.day, e)
+        }
         List {
             ForEach(days, id: \.day) { group in
                 Section(header(group.day, count: group.entries.count)) {
@@ -52,8 +55,9 @@ struct NoteInboxView: View {
         .overlay {
             if days.isEmpty {
                 if !search.isEmpty { ContentUnavailableView.search(text: search) }
-                else if failuresOnly && !box.entries.isEmpty {
-                    ContentUnavailableView(L("No failures reported.", "Keine Fehler gemeldet."), systemImage: "checkmark.circle")
+                else if shown != .all && !box.entries.isEmpty {
+                    ContentUnavailableView(shown == .failures ? L("No failures reported.", "Keine Fehler gemeldet.") : L("No notes of this kind.", "Keine Mitteilungen dieser Art."),
+                                           systemImage: "checkmark.circle")
                 } else {
                     ContentUnavailableView(L("Nothing reported yet", "Noch nichts gemeldet"), systemImage: "bell",
                                            description: Text(L("Notes this device showed stay here for 30 days.", "Mitteilungen, die dieses Gerät gezeigt hat, bleiben hier 30 Tage.")))
@@ -117,12 +121,12 @@ struct NoteInboxView: View {
         .onAppear { if !store.demo { box.save() } }
     }
 
-    /// All / Failures with their counts; a menu at accessibility sizes, where segments would be cut off.
+    /// One segment per kind of note with its count; a menu at accessibility sizes, where segments would be cut off.
     @ViewBuilder private var filter: some View {
-        let failures = box.entries.filter { $0.kind == "failed" }.count
-        let picker = Picker(L("Show", "Anzeigen"), selection: $failuresOnly) {
-            Text(L("All (\(box.entries.count))", "Alle (\(box.entries.count))")).tag(false)
-            Text(L("Failures (\(failures))", "Fehler (\(failures))")).tag(true)
+        let picker = Picker(L("Show", "Anzeigen"), selection: $shown) {
+            ForEach(NoteInbox.Shown.allCases, id: \.self) { s in
+                Text("\(s.title) (\(box.entries.filter { s.holds($0.kind) }.count))").tag(s)
+            }
         }
         if typeSize.isAccessibilitySize { picker.pickerStyle(.menu) } else { picker.pickerStyle(.segmented) }
     }

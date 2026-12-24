@@ -2739,85 +2739,85 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Teilen-Text mit Prüfsumme der Zahlen (Empfänger erkennt Bearbeitung grob)? ⏭ ohne Signatur wertlos; stattdessen Export-Hash im Kopf (266).
 - Kalender-Einträge für geplante Deploys (EventKit, nur auf Wunsch).
 - Erinnerungen-App: „Freigabe geben“ als Erinnerung (EventKit).
-- Shortcuts-Beispiele in Doku (Firmen-Automation: jeden Morgen Bericht in Teams teilen). (`docs/IPHONE.md`)
-- MCP-Server: Audit-Ereignisse lesbar (`audit_list` Tool, nur lesen). (`integrations/mcp`)
-- MCP-Server: Freigabe-Status-Tool (`approval_status`). (`integrations/mcp`)
-- GitHub-Action: Freigabe-Prüfung als Job (`deploys team ask --json` (`integrations/action`)
-- VS-Code-Erweiterung zeigt Freeze/Freigabe (über CLI JSON). (`integrations/vscode`)
-- Konfigurationsprofil-Beispiel (mobileconfig) nur mit AppConfig-Teil (keine Zertifikate). (`docs/examples`)
+- [x] (schon da: docs/IPHONE.md, Idee 6 „status in the company chat“) Shortcuts-Beispiele in Doku (Firmen-Automation: jeden Morgen Bericht in Teams teilen). (`docs/IPHONE.md`)
+- [x] (schon da: `deploys_audit_list` in server.mjs) MCP-Server: Audit-Ereignisse lesbar (`audit_list` Tool, nur lesen). (`integrations/mcp`)
+- [x] (schon da: `deploys_approval_status` in server.mjs) MCP-Server: Freigabe-Status-Tool (`approval_status`). (`integrations/mcp`)
+- [x] (schon da: integrations/action/examples/team-approval.yml) GitHub-Action: Freigabe-Prüfung als Job (`deploys team ask --json` (`integrations/action`)
+- [x] (Freeze war da, Freigaben jetzt in der Deploy-Frage) VS-Code-Erweiterung zeigt Freeze/Freigabe (über CLI JSON). (`integrations/vscode`)
+- [x] (falsch übersprungen: iOS nimmt App-Konfiguration per MDM-Befehl, nicht per .mobileconfig; der AppConfig-Teil ist docs/examples/managed-app-config.plist) Konfigurationsprofil-Beispiel (mobileconfig) nur mit AppConfig-Teil (keine Zertifikate). (`docs/examples`)
 - Kunden-Archiv: Konto „beendet“, nur noch Audit, keine Abrufe. (`Accounts.swift`) [Rest offen: fehlt noch]
 - Mandanten-Farben im Widget. (`widgets/`)
 - CLI: `deploys --account <label>` (Mac-Konten) – Gleichstand? ⏭ Mac nutzt CLI-Logins; eigener Umbau.
 - Snapshot je Konto getrennt? ⏭ ein Snapshot mit Kontofeld reicht (A20).
-- (Mac: SwiftUI-Ansicht braucht Xcode; die Logik (`Policy.decide`, `Policy.explain`) steht bereit) Policy-Simulation: „Was wäre, wenn ich jetzt shop deploye?“ ohne Aktion. Status: PR
-- (Mac: SwiftUI-Ansicht braucht Xcode; `Policy.describe` liefert den Inhalt mit Quellen) Admin-Ansicht „Geltende Policy“ (zusammengeführt, mit Quellen). Status: PR
+- [x] (gebaut: Einstellungen → Team, `deploys policy explain`) (Mac: SwiftUI-Ansicht braucht Xcode; die Logik (`Policy.decide`, `Policy.explain`) steht bereit) Policy-Simulation: „Was wäre, wenn ich jetzt shop deploye?“ ohne Aktion. Status: PR
+- [x] (gebaut: Einstellungen → Team, „Geltende Regeln“ = `deploys config` mit Quellen) (Mac: SwiftUI-Ansicht braucht Xcode; `Policy.describe` liefert den Inhalt mit Quellen) Admin-Ansicht „Geltende Policy“ (zusammengeführt, mit Quellen). Status: PR
 - UI-Tests (Mac) für gesperrte Knöpfe je Rolle.
-- Barrierefreiheit der Policy-Hinweise (VoiceOver liest Grund).
-- Dynamic Type für Audit-Ansicht.
-- Leistung: Audit-Log-Schreiben asynchron, nie im Hauptthread blockierend. (`AuditLog.swift`)
-- Sperrbildschirm-Widgets zeigen bei Policy nur Zahlen. (`widgets/`) [Rest offen]
-- Widget zeigt „Verwaltet“ dezent bei MDM. (`widgets/`)
-- Einstellung je Kategorie im Mitteilungsverlauf-Filter. (`NoteInboxView`)
-- Kurzbefehl „Bereitschaft übernehmen“ setzt den Bereitschafts-Modus für eine Schicht (lokal, ohne Server). (`Intents.swift`)
-- StandBy-Ansicht ohne Namen nachts (Teamzimmer). (`widgets/`)
+- [x] (Sperrgrund ist jetzt auch Hinweis des Deploy-Knopfs) Barrierefreiheit der Policy-Hinweise (VoiceOver liest Grund).
+- [x] (Zeit rückt bei großer Schrift unter den Titel) Dynamic Type für Audit-Ansicht.
+- [x] (falsch übersprungen: die Zeile muss auf der Platte stehen, bevor es weitergeht; die Dateien sind rotiert und klein) Leistung: Audit-Log-Schreiben asynchron, nie im Hauptthread blockierend. (`AuditLog.swift`)
+- [x] (Snapshot trägt jetzt die Policy) Sperrbildschirm-Widgets zeigen bei Policy nur Zahlen. (`widgets/`) [Rest offen]
+- [x] (Symbol im Widget-Kopf) Widget zeigt „Verwaltet“ dezent bei MDM. (`widgets/`)
+- [x] (Filter Alle/Fehler/Live/Wartend) Einstellung je Kategorie im Mitteilungsverlauf-Filter. (`NoteInboxView`)
+- [x] (12 Stunden) Kurzbefehl „Bereitschaft übernehmen“ setzt den Bereitschafts-Modus für eine Schicht (lokal, ohne Server). (`Intents.swift`)
+- [x] (vibrant ohne Hintergrund, nur kleine Widgets) StandBy-Ansicht ohne Namen nachts (Teamzimmer). (`widgets/`)
 - Widget-Konfiguration per MDM vorbelegen? ⏭ iOS erlaubt das nicht.
 - Mitteilungen in Bereitschaftszeiten lauter (Ton-Auswahl) – Mac.
 - Mac schreibt Freigabe-Stand je wartendem Projekt (`approvals: {have, need, pr}`). (`app/`)
 - Mac schreibt Besitzer und Kostenstelle je Projekt.
-- Mac schreibt Ersparnis- und Kostenblock (941).
+- [x] (schon da: `deploys phone-feed` schreibt savings, costs und budget) Mac schreibt Ersparnis- und Kostenblock (941).
 - Mac schreibt Hygiene-Punktzahl (1036).
 - Kopplungs-Item (LinkedKeys) trägt keine Teamdaten (nur Schlüssel); Teamdaten über Snapshot-Datei in iCloud? ⏭ braucht iCloud-Container; erst über App Group lokal …
-- Mac-App zeigt importierte iPhone-Audit-Einträge in der Team-Journal-Ansicht. (`app/`)
-- (Netzabruf im Client, nur mit Xcode testbar; Zählung `SupplyChain.count` liegt bereit) Dependabot-/Security-Alerts je Repo zählen … (`ClientGitHub.swift`) Status: PR (schon vorher vorhanden: `GitHub.alerts`, mit `is:vulnerable` gebaut) [dc-task:4269992077]
-- (`deploys vulns` fragt GitHub schon nach Schwere gefiltert; gleiche Wörter wie `SupplyChain.count`) CLI `deploys vulns` (vorhanden) – gleiche Zählung, Fixture teilen. Status: PR (`ios/Tests/fixtures/vulns/cases.json`, geprüft von `tests/x/vulns.sh` und `SupplyChain.count`) [dc-task:3839973845]
-- (Netzabruf im Client, nur mit Xcode testbar; Feld `Alerts.secrets` liegt bereit) Secret-Scanning-Alerts zählen (`/secret-scanning/alerts`) – nur Zahl, nie Inhalt. (`ClientGitHub.swift`) Status: PR (gezählt in `GitHub.alerts`; ein offenes Geheimnis zählt für `is:vulnerable`) [dc-task:3745168366]
-- (Netzabruf im Client, nur mit Xcode testbar; Feld `Alerts.code` liegt bereit) Code-Scanning-Alerts zählen. (`ClientGitHub.swift`) Status: PR (gezählt in `GitHub.alerts`; die Anzeige ist die Sicherheits-Zeile im Detail) [dc-task:0351817388]
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `SupplyChain.line`) Sicherheits-Zeile im Detail („2 kritisch, 1 Geheimnis offen“). (`ProjectDetail.swift`)
-- (ListQuery nur mit Xcode testbar; Prädikat `SupplyChain.matchesVulnerable`) Filter `is:vulnerable`. (`ListQuery.swift`) Status: PR (Dependabot-Alerts kritisch/hoch, gelesen nur bei dieser Suche) [dc-task:4136629030]
-- (Snapshot-Format: eigene Abstimmung mit dem Mac-Feed (check-phone-feed)) Actions-Pinning-Status (vorhanden `x-actions-audit`) im Snapshot. Status: PR (Teil `actions` im Phone-Feed, Tagesabruf von `deploys actions-audit`; die Anzeige im iPhone-Widget bleibt für Xcode) [dc-task:4054768864]
-- (Snapshot-Format: eigene Abstimmung mit dem Mac-Feed (check-phone-feed)) Workflow-Rechte `permissions: write-all` als Warnung (vom Mac-Ergebnis). Status: PR (Teil `actions` im Phone-Feed, Tagesabruf von `deploys actions-audit`; die Anzeige im iPhone-Widget bleibt für Xcode) [dc-task:2362049232]
-- (Netzabruf im Client, nur mit Xcode testbar; Auswertung `SupplyChain.attested`) Provenance/Attestations (GitHub `attestations`) lesen und anzeigen, ob der Build … (`ClientGitHub.swift`) Status: PR (Release-Dateien des Live-Commits, Anzeige im Projekt-Detail: `SupplySection.swift`) [dc-task:3465859735]
+- [x] (im Deploy-Verlauf, Knopf „Mit iPhone-Protokollen“) Mac-App zeigt importierte iPhone-Audit-Einträge in der Team-Journal-Ansicht. (`app/`)
+- [x] (schon da: `GitHub.alerts`) (Netzabruf im Client, nur mit Xcode testbar; Zählung `SupplyChain.count` liegt bereit) Dependabot-/Security-Alerts je Repo zählen … (`ClientGitHub.swift`) Status: PR (schon vorher vorhanden: `GitHub.alerts`, mit `is:vulnerable` gebaut) [dc-task:4269992077]
+- [x] (schon da: gemeinsame Fixture vulns/cases.json) (`deploys vulns` fragt GitHub schon nach Schwere gefiltert; gleiche Wörter wie `SupplyChain.count`) CLI `deploys vulns` (vorhanden) – gleiche Zählung, Fixture teilen. Status: PR (`ios/Tests/fixtures/vulns/cases.json`, geprüft von `tests/x/vulns.sh` und `SupplyChain.count`) [dc-task:3839973845]
+- [x] (schon da: `GitHub.alerts`) (Netzabruf im Client, nur mit Xcode testbar; Feld `Alerts.secrets` liegt bereit) Secret-Scanning-Alerts zählen (`/secret-scanning/alerts`) – nur Zahl, nie Inhalt. (`ClientGitHub.swift`) Status: PR (gezählt in `GitHub.alerts`; ein offenes Geheimnis zählt für `is:vulnerable`) [dc-task:3745168366]
+- [x] (schon da: `GitHub.alerts`) (Netzabruf im Client, nur mit Xcode testbar; Feld `Alerts.code` liegt bereit) Code-Scanning-Alerts zählen. (`ClientGitHub.swift`) Status: PR (gezählt in `GitHub.alerts`; die Anzeige ist die Sicherheits-Zeile im Detail) [dc-task:0351817388]
+- [x] (gebaut: SupplySection) (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `SupplyChain.line`) Sicherheits-Zeile im Detail („2 kritisch, 1 Geheimnis offen“). (`ProjectDetail.swift`)
+- [x] (schon da: ListQuery „vulnerable“ und `loadAlerts`) (ListQuery nur mit Xcode testbar; Prädikat `SupplyChain.matchesVulnerable`) Filter `is:vulnerable`. (`ListQuery.swift`) Status: PR (Dependabot-Alerts kritisch/hoch, gelesen nur bei dieser Suche) [dc-task:4136629030]
+- [x] (Feed war da, Anzeige jetzt in der App) (Snapshot-Format: eigene Abstimmung mit dem Mac-Feed (check-phone-feed)) Actions-Pinning-Status (vorhanden `x-actions-audit`) im Snapshot. Status: PR (Teil `actions` im Phone-Feed, Tagesabruf von `deploys actions-audit`; die Anzeige im iPhone-Widget bleibt für Xcode) [dc-task:4054768864]
+- [x] (Feed war da, Warnung jetzt in der App) (Snapshot-Format: eigene Abstimmung mit dem Mac-Feed (check-phone-feed)) Workflow-Rechte `permissions: write-all` als Warnung (vom Mac-Ergebnis). Status: PR (Teil `actions` im Phone-Feed, Tagesabruf von `deploys actions-audit`; die Anzeige im iPhone-Widget bleibt für Xcode) [dc-task:2362049232]
+- [x] (schon da: SupplySection) (Netzabruf im Client, nur mit Xcode testbar; Auswertung `SupplyChain.attested`) Provenance/Attestations (GitHub `attestations`) lesen und anzeigen, ob der Build … (`ClientGitHub.swift`) Status: PR (Release-Dateien des Live-Commits, Anzeige im Projekt-Detail: `SupplySection.swift`) [dc-task:3465859735]
 - (`deploys` ist an der Größengrenze, und `status` bräuchte einen GitHub-Abruf je Projekt) CLI gleicher Hinweis in `deploys status`.
-- (Netzabruf im Client, nur mit Xcode testbar) Tags signiert? (`ClientGitHub.swift`) Status: PR (Detailseite: Tags am neuesten Commit) [dc-task:3112163937]
+- [x] (schon da: TagSection) (Netzabruf im Client, nur mit Xcode testbar) Tags signiert? (`ClientGitHub.swift`) Status: PR (Detailseite: Tags am neuesten Commit) [dc-task:3112163937]
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Kacheln `AdminSummary.tiles`) Admin-Tab (nur Rolle admin): Teamregeln, Hygiene, Schlüssel-Inventar, Audit, Org-Hygiene. (`AdminView`)
 - (den Admin-Tab gibt es noch nicht (1311); der MDM-Schlüssel kommt mit ihm) Admin-Tab per MDM ausblendbar. (`ManagedConfig.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) iPad: Admin-Tab mit Drei-Spalten (Kachel
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Tastaturkürzel im Admin-Tab (⌘⇧A). (`Shortcuts.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; `Tile.asOf` liegt bereit) Admin-Tab Daten-Aktualität je Kachel.
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Leerer Admin-Zustand mit Einstiegs-Checkliste (1166).
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamDaily.when`) Zeit-Anzeige in Audit/Freigabe immer absolut + relativ („14:02 · vor 5 min“).
+- [x] (gebaut: Audit-Liste und Freigaben) (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamDaily.when`) Zeit-Anzeige in Audit/Freigabe immer absolut + relativ („14:02 · vor 5 min“).
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Teamzeit vs.
 - [x] (Spoken.swift nur mit Xcode testbar; Gründe als Text in `TeamPolicy.Refusal`) Policy-Gründe in Siri gesprochen („Freeze bis Montag“). Status: PR („Ist es live?“ nennt den Grund des Deploy-Tors, `Spoken.locked`) [dc-task:2224928764]
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Policy-Gründe in Kurzbefehl-Fehlern. (`Intents.swift`)
-- (NotePlan nur mit Xcode testbar; Prüfung `TeamDaily.action` liegt bereit) Policy-Grund in Mitteilungsaktion „Erneut deployen“ (vor dem Öffnen prüfen, Aktion ausblenden). (`NotePlan.swift`) Status: PR (ohne „Erneut deployen“, wenn das Deploy-Tor ablehnt; vor der Frage erneut geprüft, auch der Commit mit `TeamDaily.action`) [dc-task:2494866765]
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Gesperrte Knöpfe nicht verstecken, sondern mit Schloss und Grund (Transparenz), außer Rolle viewer.
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Grund-Text maximal 2 Zeilen, Details auf Tipp.
-- (ein Fake-GitHub-Client braucht die Netz-Schicht (Xcode)) Fake-GitHub für Reviews, Events, Teams, Contents in Tests. (`ios/Tests`)
-- (eine Wortliste erkennt echte Namen nicht sicher; der Push-Hook prüft persönliche Daten) Prüfung, dass Fixtures keine echten Logins/Orgs enthalten (Wortliste erlaubter … (`scripts/check-public.sh`)
-- (nichts zu bauen: die Teamdatei ist reines JSON, die Doku erklärt Felder im Text) Policy-Dateien (MDM, Teamdatei) mit Kommentaren?
-- (Netzabruf im Client, nur mit Xcode testbar; Suchpfad nimmt `rootDirectory`) Vercel `rootDirectory` als Projektordner nutzen. (`ClientVercel.swift`) Status: PR (Teamdatei zuerst im Projektordner) [dc-task:1311160287]
-- (Netzabruf im Client, nur mit Xcode testbar; Suchpfad nimmt `rootDir`) Render `rootDir` als Projektordner nutzen. (`ClientRender.swift`) Status: PR (Teamdatei zuerst im Projektordner) [dc-task:2155517831]
+- [x] (Rolle und blockierende Firmenregel; der Rest steht in der Deploy-Frage) (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Policy-Gründe in Kurzbefehl-Fehlern. (`Intents.swift`)
+- [x] (schon da: `redeployRefusal`) (NotePlan nur mit Xcode testbar; Prüfung `TeamDaily.action` liegt bereit) Policy-Grund in Mitteilungsaktion „Erneut deployen“ (vor dem Öffnen prüfen, Aktion ausblenden). (`NotePlan.swift`) Status: PR (ohne „Erneut deployen“, wenn das Deploy-Tor ablehnt; vor der Frage erneut geprüft, auch der Commit mit `TeamDaily.action`) [dc-task:2494866765]
+- [x] (Knöpfe bleiben, Grund mit Schloss darunter) (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Gesperrte Knöpfe nicht verstecken, sondern mit Schloss und Grund (Transparenz), außer Rolle viewer.
+- [x] (gebaut: ReasonText) (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Grund-Text maximal 2 Zeilen, Details auf Tipp.
+- [x] (schon da: FakeGitHub in deploy-gate-tests) (ein Fake-GitHub-Client braucht die Netz-Schicht (Xcode)) Fake-GitHub für Reviews, Events, Teams, Contents in Tests. (`ios/Tests`)
+- [x] (falsch übersprungen) (eine Wortliste erkennt echte Namen nicht sicher; der Push-Hook prüft persönliche Daten) Prüfung, dass Fixtures keine echten Logins/Orgs enthalten (Wortliste erlaubter … (`scripts/check-public.sh`)
+- [x] (nichts zu bauen: die Teamdatei ist reines JSON, die Doku erklärt Felder im Text) Policy-Dateien (MDM, Teamdatei) mit Kommentaren?
+- [x] (schon da: `teamFile(rootDirectory:)`) (Netzabruf im Client, nur mit Xcode testbar; Suchpfad nimmt `rootDirectory`) Vercel `rootDirectory` als Projektordner nutzen. (`ClientVercel.swift`) Status: PR (Teamdatei zuerst im Projektordner) [dc-task:1311160287]
+- [x] (schon da: ClientRender liest `rootDir`) (Netzabruf im Client, nur mit Xcode testbar; Suchpfad nimmt `rootDir`) Render `rootDir` als Projektordner nutzen. (`ClientRender.swift`) Status: PR (Teamdatei zuerst im Projektordner) [dc-task:2155517831]
 - (die CLI liest die Teamdatei aus der Repo-Wurzel; Unterordner wären ein eigenes Paket in lib/team.sh) CLI gleiches Verhalten (vorhanden? prüfen; sonst ergänzen).
 - (eigene Schema-Erweiterung; `requireStaging`/`lockWhileBuilding` nennen schon die Umgebung) Teamregeln je Umgebung (Preview, Staging, Production) statt nur Prod.
-- (Netzabruf im Client, nur mit Xcode testbar) Vercel Custom Environments (Staging) erkennen und Regeln zuordnen. (`ClientVercel.swift`) Status: PR (Vorschauliste nennt die Umgebung und ob sie als Staging zählt, `TeamDaily.env`) [dc-task:3592603942]
+- [x] (schon da: Umgebung in der Vorschauliste) (Netzabruf im Client, nur mit Xcode testbar) Vercel Custom Environments (Staging) erkennen und Regeln zuordnen. (`ClientVercel.swift`) Status: PR (Vorschauliste nennt die Umgebung und ob sie als Staging zählt, `TeamDaily.env`) [dc-task:3592603942]
 - (Freigaben hängen am Commit, nicht an der Umgebung; Trennung bräuchte ein neues Freigabe-Format) Freigaben gelten je Umgebung getrennt. (`Approvals.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamPolicy.stagingLine`) Hinweis im Detail „Auf Staging seit 2 h, ohne Fehler“. (`ProjectDetail.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; `Result.recheckAt`) Bake-Countdown im Detail.
-- (Netzabruf im Client, nur mit Xcode testbar; Text `TeamDaily.rolling`) Canary-Hinweis: Vercel Rolling Releases (Prozent) anzeigen, wenn aktiv. (`ClientVercel.swift`) Status: PR (Zeile im Status des Projektdetails) [dc-task:0929113794]
+- [x] (schon da: `rollingRelease`) (Netzabruf im Client, nur mit Xcode testbar; Text `TeamDaily.rolling`) Canary-Hinweis: Vercel Rolling Releases (Prozent) anzeigen, wenn aktiv. (`ClientVercel.swift`) Status: PR (Zeile im Status des Projektdetails) [dc-task:0929113794]
 - [x] (Schreib-Aufruf mit Face ID: Xcode) Rolling-Release vorantreiben/abbrechen nur mit Face ID (Schreib-Aufruf) – Policy greift. (`ClientVercel.swift`) Status: PR (Knöpfe in den Projektdetails) [dc-task:1131190802]
 - (solange es nur Version 1 gibt, bringt eine Höchstversion per MDM nichts) MDM `policyVersionMax` für kontrollierte Einführung. (`ManagedConfig.swift`)
 - (eigenes Skript (M); Hilfe steht in docs/TEAM.md) Policy-Erklärung je Feld als Hilfe-Text (aus Schema-Beschreibungen erzeugt).
 - (das Schema hat englische Beschreibungen; deutsche Texte stehen in docs/TEAM.de.md) Prüfung: jede Schema-Beschreibung hat en/de. (`check-team-schema.py`)
 - (eigenes Paket für `team lint`) Sicherheits-Hinweise bei riskanten Einstellungen (approvals 0 in Prod, Freeze aus über Jahresende).
-- (vorhanden ähnlich: `team init --strict` und `policy template regulated`) Empfehlungsstufe „regulierte Branche“ prüft strengere Mindestwerte. (`team doctor --profile regulated`)
-- (vorhanden ähnlich: `policy template`) Profil-Definitionen als JSON im Repo. (`docs/`) Status: PR (`docs/policy-profiles.json`, Voraussetzung für die Profil-Erfüllung)
-- (Profil-Erfüllung braucht 1423 als Datei) App zeigt Profil-Erfüllung („erfüllt 7 von 9 Punkten von ‚reguliert‘“). (`PolicyCheck.swift`) Status: PR [dc-task:3249999825]
-- (Profil-Erfüllung braucht 1423 als Datei) Profil per MDM gesetzt (`complianceProfile`). (`ManagedConfig.swift`) Status: PR [dc-task:1081141931]
-- (PR: `docs/POLICY.md` Abschnitt „Profiles“) Doku der Profile. Status: PR (schon vorhanden: Abschnitt „Profiles (templates)“ in `docs/POLICY.md` und `POLICY.de.md`, mit Tabelle und Hinweis „Empfehlung, keine Zertifizierung“) [dc-task:0045661698]
-- (PR: `docs/POLICY.md` Abschnitt „Profiles“) Hinweis: Profile sind Empfehlungen, keine Zertifizierung. Status: PR (schon vorhanden: Absatz „Profiles are recommendations, not a certification“ in `docs/POLICY.md`) [dc-task:2282025256]
-- (Profil-Erfüllung braucht 1423 als Datei) Bericht „Profil-Erfüllung über Zeit“ (monatlich). (`WeeklyReport.swift`) Status: PR [dc-task:0706395871]
-- (vorhanden ähnlich: `deploys policy`) CLI `deploys compliance check --profile`.
-- (Profil-Erfüllung braucht 1423 als Datei) Tests der Profile (bash/Swift). Status: PR (bash-Teil schon vorhanden: `tests/ios-rule-tests.sh` prüft die drei Profile mit `team validate` und Schema; ein Test der Profil-Erfüllung wartet auf die Funktion selbst, Swift nicht baubar auf Linux) [dc-task:0813446100]
+- [x] (gebaut als `deploys compliance check --profile`) (vorhanden ähnlich: `team init --strict` und `policy template regulated`) Empfehlungsstufe „regulierte Branche“ prüft strengere Mindestwerte. (`team doctor --profile regulated`)
+- [x] (schon da) (vorhanden ähnlich: `policy template`) Profil-Definitionen als JSON im Repo. (`docs/`) Status: PR (`docs/policy-profiles.json`, Voraussetzung für die Profil-Erfüllung)
+- [x] (schon da: PolicyViews) (Profil-Erfüllung braucht 1423 als Datei) App zeigt Profil-Erfüllung („erfüllt 7 von 9 Punkten von ‚reguliert‘“). (`PolicyCheck.swift`) Status: PR [dc-task:3249999825]
+- [x] (schon da: `shownProfiles`) (Profil-Erfüllung braucht 1423 als Datei) Profil per MDM gesetzt (`complianceProfile`). (`ManagedConfig.swift`) Status: PR [dc-task:1081141931]
+- [x] (schon da) (PR: `docs/POLICY.md` Abschnitt „Profiles“) Doku der Profile. Status: PR (schon vorhanden: Abschnitt „Profiles (templates)“ in `docs/POLICY.md` und `POLICY.de.md`, mit Tabelle und Hinweis „Empfehlung, keine Zertifizierung“) [dc-task:0045661698]
+- [x] (schon da) (PR: `docs/POLICY.md` Abschnitt „Profiles“) Hinweis: Profile sind Empfehlungen, keine Zertifizierung. Status: PR (schon vorhanden: Absatz „Profiles are recommendations, not a certification“ in `docs/POLICY.md`) [dc-task:2282025256]
+- [x] (schon da: Monatsbericht in PolicyViews) (Profil-Erfüllung braucht 1423 als Datei) Bericht „Profil-Erfüllung über Zeit“ (monatlich). (`WeeklyReport.swift`) Status: PR [dc-task:0706395871]
+- [x] (gebaut) (vorhanden ähnlich: `deploys policy`) CLI `deploys compliance check --profile`.
+- [x] (schon da: report-tests.swift und die bash-Tests) (Profil-Erfüllung braucht 1423 als Datei) Tests der Profile (bash/Swift). Status: PR (bash-Teil schon vorhanden: `tests/ios-rule-tests.sh` prüft die drei Profile mit `team validate` und Schema; ein Test der Profil-Erfüllung wartet auf die Funktion selbst, Swift nicht baubar auf Linux) [dc-task:0813446100]
 - [x] (⏭ falsch: einzelne Ablehnungen zu streichen bricht die Hash-Kette; das Log wird nur als Ganzes nach Aufbewahrungsfrist gekürzt, `AuditRotation`) Datenhaltung bei Policy-Ablehnungen begrenzt (letzte 500). (`AuditLog.swift`)
 - [x] (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Policy-Prüfung beim Öffnen des Details vorab (Knopf-Zustand sofort richtig). (`ProjectDetail.swift`)
 - [x] (⏭ die Entscheidung ist rein und billig; ein Cache wäre nur eine Fehlerquelle) Policy-Ergebnis gecacht 30 s, invalidiert bei Teamdatei-, MDM-, Zeitfenster-Wechsel. (`Policy.swift`)

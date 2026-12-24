@@ -83,7 +83,7 @@ struct OutagesView: View {
                         HStack(spacing: 6) {
                             Image(systemName: "xmark.octagon.fill").foregroundStyle(.red).font(.caption).widgetAccentable().accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 0) {
-                                Text(p.name).font(.caption.weight(.semibold)).lineLimit(1).privacySensitive()
+                                Text(p.name).font(.caption.weight(.semibold)).lineLimit(1).privacySensitive().nightPrivate()
                                 if let since = p.since {
                                     Text("\(w("since", "seit")) \(since, style: .relative)").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                                 } else {
@@ -136,7 +136,7 @@ struct ProblemsAccessoryView: View {
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 1) {
                 Label(spoken, systemImage: icon).font(.headline).widgetAccentable()
-                if let p = snap.projects.first(where: { $0.status == .failed }) { Text(p.name).font(.caption).lineLimit(1).privacySensitive() }
+                if snap.widgetPolicy?.redacted != true, let p = snap.projects.first(where: { $0.status == .failed }) { Text(p.name).font(.caption).lineLimit(1).privacySensitive() }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore).accessibilityLabel(spoken)

@@ -312,5 +312,6 @@
   "Repo checks: nothing to fix.": "Repo-Checks: nichts zu beheben.",
   "Checking the repos…": "Prüfe die Repos …",
   "The repos could not be checked. In a terminal: deploys repo-check": "Die Repos ließen sich nicht prüfen. Im Terminal: deploys repo-check",
-  "{0} started, {1} did not answer in time (may have started), {2} failed to start.": "{0} gestartet, {1} ohne Antwort in der Zeit (vielleicht gestartet), {2} nicht gestartet."
+  "{0} started, {1} did not answer in time (may have started), {2} failed to start.": "{0} gestartet, {1} ohne Antwort in der Zeit (vielleicht gestartet), {2} nicht gestartet.",
+  "Approvals: {0} of {1} given.": "Freigaben: {0} von {1} erteilt."
 }

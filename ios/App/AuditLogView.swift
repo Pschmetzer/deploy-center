@@ -95,13 +95,21 @@ struct AuditLogView: View {
     private func row(_ r: AuditLog.Row) -> some View {
         // With names hidden only what happened and on which host: project, login and detail can all name someone.
         let hidden = NameMask.on
-        let time = ISO8601DateFormatter().date(from: r.at)?.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale)) ?? ""
+        // Absolute and relative: "14:02 · 5 min ago".
+        let time = ISO8601DateFormatter().date(from: r.at).map { TeamDaily.when($0, now: Date(), team: nil, german: appLanguage == "de") } ?? ""
         let place = [hidden ? "" : r.name, r.platform].filter { !$0.isEmpty }.joined(separator: " · ")
         return VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(AuditLog.title(r.event))
-                Spacer()
-                Text(time).font(.caption).foregroundStyle(.secondary)
+            // At large text sizes the time goes under the title instead of squeezing it.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(AuditLog.title(r.event)).lineLimit(1)
+                    Spacer()
+                    Text(time).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(AuditLog.title(r.event))
+                    Text(time).font(.caption).foregroundStyle(.secondary)
+                }
             }
             if !place.isEmpty { Text(place).font(.subheadline).foregroundStyle(.secondary) }
             // A refusal's detail is codes: its reasons fold out in words instead.

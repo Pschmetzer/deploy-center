@@ -138,6 +138,40 @@
         }
       }
     },
+    "Take over on call": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bereitschaft übernehmen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take over on call"
+          }
+        }
+      }
+    },
+    "For 12 hours, production failures come through mutes, quiet hours and Focus on this iPhone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "12 Stunden lang kommen Prod-Fehler auf diesem iPhone trotz Stummschaltung, Ruhezeit und Fokus durch."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For 12 hours, production failures come through mutes, quiet hours and Focus on this iPhone."
+          }
+        }
+      }
+    },
     "Prepare a deploy": {
       "extractionState": "manual",
       "localizations": {

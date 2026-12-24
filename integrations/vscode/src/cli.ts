@@ -387,6 +387,16 @@ export async function loadDeployPreview(run: Runner, p: { ref: string }, timeout
   return r.code === 0 ? parseDeployPreview(r.stdout) : null;
 }
 
+/** `deploys team ask <project> --json`: the approvals a production deploy has and needs. Only reads; null without a team rule or an answer. */
+export async function loadApprovals(run: Runner, p: { name: string }, timeoutMs: number): Promise<{ have: number; need: number } | null> {
+  const r = await run(["team", "ask", p.name, "--no-journal", "--json"], timeoutMs);
+  if (r.code !== 0) return null;
+  try {
+    const o = JSON.parse(r.stdout) as { need?: unknown; have?: unknown };
+    return typeof o.need === "number" && o.need > 0 ? { have: Array.isArray(o.have) ? o.have.length : 0, need: o.need } : null;
+  } catch { return null; }
+}
+
 /** The arguments that start one deploy: `deploys <provider> deploy-json <name> [--preview]`. */
 export function deployArgs(p: { platform: string; name: string }, preview = false, sha?: string | null): string[] {
   // --sha: the commit the person saw in the question, not whatever was pushed since (hex only).
