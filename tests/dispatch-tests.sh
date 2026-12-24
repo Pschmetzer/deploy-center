@@ -66,6 +66,7 @@ cat > "$tmp/fire" <<SH
 echo "\$1" >> "$tmp/fire.log"; cat "\$2" > "$tmp/fire-\$(wc -l < "$tmp/fire.log" | tr -d ' ').txt"
 code=200; [ -f "$tmp/fire-429-\$1" ] && code=429
 [ -f "$tmp/fire-401-\$1" ] && code=401
+[ ! -f "$tmp/fire-code" ] || code="\$(cat "$tmp/fire-code")"
 n="\$(wc -l < "$tmp/fire.log" | tr -d ' ')"
 printf '%s\t{"claude_code_session_url":"https://claude.ai/code/session_x%s"}' "\$code" "\$n"
 SH
@@ -168,6 +169,24 @@ git -C "$tmp/other-mac" commit -q --allow-empty -m "readme [dc-task:$id]"; git -
 expect "its item is on main: the place is free" "$("$D" dispatch tick --yes --json | jq -r .running.cloud)" 1
 expect "status: the finished bundle no longer counts" "$("$D" dispatch status --json | jq -r '[.running.cloud, (.last | map(select(.status == "done")) | length)] | join(",")')" "1,1"
 "$D" dispatch set cloudMax 25 >/dev/null
+
+# --- a send without a clear answer is not sent again; one that never arrived is ---
+"$D" dispatch set localMax 0 >/dev/null
+sends() {  # sends <code>: one tick from an empty state, then a second one; prints the result, the bundle's state and both ticks' sends
+  rm -f "$DEPLOYS_CONFIG/dispatch-state.json"; : > "$tmp/fire.log"; printf '%s' "$1" > "$tmp/fire-code"
+  r="$("$D" dispatch tick --yes --json 2>/dev/null | jq -r '.started[0].result')"; n1="$(wc -l < "$tmp/fire.log" | tr -d ' ')"
+  s="$(jq -r '.bundles[0].status // "none"' "$DEPLOYS_CONFIG/dispatch-state.json" 2>/dev/null)"
+  rm "$tmp/fire-code"; "$D" dispatch tick --yes >/dev/null 2>&1
+  echo "$r $s $n1 $(($(wc -l < "$tmp/fire.log") - n1))"
+}
+# After a send that did not go through, a tick sends no more to the cloud; the next one sends what is not locked.
+left="$(rm -f "$DEPLOYS_CONFIG/dispatch-state.json"; "$D" dispatch tick --dry-run --json | jq '[.started[] | select(.place == "cloud")] | length')"
+expect "timeout: unclear, and only the other bundle goes out next" "$(sends 000)" "unclear unclear 1 $((left - 1))"
+case "$("$D" dispatch status)" in *"unclear: no clear answer (HTTP 000)"*) ok "status shows the unclear send" ;; *) fail "status shows the unclear send" "$("$D" dispatch status)" ;; esac
+expect "server error: the same" "$(sends 500)" "unclear unclear 1 $((left - 1))"
+expect "offline: nothing noted, sent again" "$(sends offline)" "not started none 1 $left"
+expect "a refusal: sent again too" "$(sends 400)" "not started none 1 $left"
+"$D" dispatch set localMax 2 >/dev/null; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
 
 # --- done, however the list writes it; and the order of the list ---
 mk notes IDEEN.md "# Ideen
