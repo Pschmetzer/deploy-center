@@ -57,6 +57,20 @@ extension AuditLog {
     }
 
     /// Item 330: the app lock or strict protection switched; switching one off is said plainly.
+    /// A key set, swapped or removed on this phone, named by fingerprint only; nil when it stayed the same.
+    static func keyChanged(platform: String, old: String?, new: String, at: Date) -> Entry? {
+        func mark(_ v: String) -> String? {
+            v.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : KeyPolicy.fingerprint(v)
+        }
+        switch (old.flatMap(mark), mark(new)) {
+        case (nil, let now?): return Entry(at: at, event: .keyAdded, platform: platform, name: "", detail: "Key \(now)")
+        case (let was?, nil): return Entry(at: at, event: .keyRemoved, platform: platform, name: "", detail: "Key \(was)")
+        case (let was?, let now?) where was != now:
+            return Entry(at: at, event: .keyReplaced, platform: platform, name: "", detail: "Key \(was) -> \(now)")
+        default: return nil
+        }
+    }
+
     static func lockChanged(_ what: String, on: Bool, at: Date) -> Entry {
         Entry(at: at, event: .lockChanged, platform: "iPhone", name: "", detail: "\(what) \(on ? "on" : "OFF")")
     }

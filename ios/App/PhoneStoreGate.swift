@@ -114,13 +114,35 @@ extension PhoneStore {
         return PolicyPreview.simulation(blockers: blockers, gate: outcome, project: p.name, shown: p.shownName)
     }
 
+    /// The GitHub login of the key in use; nil when unknown (the audit log then names the device).
+    var auditLogin: String? {
+        let current = token(.github) ?? ""
+        return GateCache.login.flatMap { !current.isEmpty && $0.token == current ? $0.login : nil }
+    }
+
+    /// The host took the deploy; `p.headSha` is the commit that was sent. Details are English: auditors and scripts read them.
+    func deploySent(_ p: PhoneProject) {
+        IncidentStore.record(.redeploy, project: p.key, text: L("Started from the iPhone", "Vom iPhone gestartet"))
+        AuditTrail.record(.init(at: Date(), event: .deployStarted, platform: p.provider.rawValue, name: p.shownName,
+                                detail: "Started from the iPhone", by: auditLogin ?? "", sha: p.foreignRepo ? nil : p.headSha))
+    }
+
+    func rollbackSent(_ p: PhoneProject, to target: RollbackTarget) {
+        AuditTrail.record(.init(at: Date(), event: .rollbackStarted, platform: p.provider.rawValue, name: p.shownName,
+                                detail: "To \(target.sha.map { String($0.prefix(7)) } ?? target.id)", by: auditLogin ?? "", sha: target.sha))
+    }
+
+    func runUnclear(_ p: PhoneProject, sha: String?, detail: String) {
+        AuditTrail.record(.init(at: Date(), event: .unclear, platform: p.provider.rawValue, name: p.shownName,
+                                detail: detail, by: auditLogin ?? "", sha: p.foreignRepo ? nil : sha, attempt: String(UUID().uuidString.prefix(8))))
+    }
+
     /// The gate before Face ID. Allowed: the outcome (its `sha` is the commit to pin). Refused: says why (unless <quiet>),
     /// writes the refusal with its codes to the audit log, and returns nil: nothing may start then.
     func passGate(_ p: PhoneProject, _ kind: Policy.Kind, sha: String?, count: Int = 1, message: String? = nil,
                   quiet: Bool = false) async -> DeployGate.Outcome? {
         let o = await gate(p, kind, sha: sha, count: count, message: message)
-        let current = token(.github) ?? ""
-        let at = Date(), by = GateCache.login.flatMap { !current.isEmpty && $0.token == current ? $0.login : nil }
+        let at = Date(), by = auditLogin
         gateLocks[p.key] = o.allowed ? nil : o
         if o.allowed {
             if let e = DeployGate.approvalEntry(o, project: p.shownName, platform: p.provider.rawValue, by: by, at: at) { AuditTrail.record(e) }

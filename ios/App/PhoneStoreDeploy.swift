@@ -39,6 +39,9 @@ extension Render: DeployClient {
     func rollbackConfirmed(_ p: PhoneProject, to target: RollbackTarget)
     /// The host took the deploy; `p.headSha` is the commit that was sent.
     func deploySent(_ p: PhoneProject)
+    func rollbackSent(_ p: PhoneProject, to target: RollbackTarget)
+    /// The request went out, its answer did not come back: it may or may not have started.
+    func runUnclear(_ p: PhoneProject, sha: String?, detail: String)
     func followRun(_ p: PhoneProject, _ id: String, rollback: Bool, sha: String?) async
     func followTarget(_ p: PhoneProject, _ target: String, sha: String?, since: Date?) async
     func simulate(_ p: PhoneProject, _ start: String, _ done: String) async
@@ -85,9 +88,11 @@ extension DeployStage {
             if let id = try? await client.recentDeploy(p, since: started) {
                 say(L("The answer got lost, but a deploy of \(p.shownName) runs. Following it.",
                       "Die Antwort ging verloren, aber ein Deploy von \(p.shownName) läuft. Er wird verfolgt."), error: false, project: nil, success: false, reload: false)
+                deploySent(target)
                 await followRun(p, id, rollback: false, sha: nil)
             } else {
                 // Not "try again": the build may run all the same, and a second tap would start a second one.
+                runUnclear(target, sha: target.headSha, detail: "Deploy: the answer got lost")
                 say(L("Unclear whether the deploy of \(p.shownName) started. Check its history first.",
                       "Unklar, ob der Deploy von \(p.shownName) gestartet ist. Prüfe zuerst den Verlauf."), error: true, project: p.key, success: false, reload: true)
             }
@@ -113,12 +118,14 @@ extension DeployStage {
         do { client = try await deployClient(p) } catch { say(describe(error, p.provider), error: true, project: nil, success: false, reload: false); return }
         do {
             let id = try await client.rollBack(p, to: target.id)
+            rollbackSent(p, to: target)
             say(L("\(p.shownName) is rolling back.", "\(p.shownName) wird zurückgerollt."), error: false, project: nil, success: false, reload: false)
             if let id { await followRun(p, id, rollback: true, sha: target.sha) } else {
                 // No id to follow: wait until the old deploy or commit is live (Render builds it anew), at most 5 minutes.
                 await followTarget(p, target.id, sha: target.sha, since: nil)
             }
         } catch let e where deployMayHaveStarted(e) {
+            runUnclear(p, sha: target.sha, detail: "Rollback: the answer got lost")
             say(L("Unclear whether the rollback of \(p.shownName) started. Check its history first.",
                   "Unklar, ob der Rollback von \(p.shownName) gestartet ist. Prüfe zuerst den Verlauf."), error: true, project: p.key, success: false, reload: true)
         } catch { say(describe(error, p.provider), error: true, project: nil, success: false, reload: false) }

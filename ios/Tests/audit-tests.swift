@@ -284,5 +284,11 @@ func runAuditExtrasTests() {
     let row = AuditLog.rows(AuditLog.appending(.init(at: noon, event: .deployStarted, platform: "Vercel", name: "shop-web", detail: "x",
                                                       ticket: "ABC-12", sha: "9b1d2e4", teamFile: "3f2a9c1d4e5b"), to: "") ?? "").first
     check(row?.sha == "9b1d2e4" && row?.ticket == "ABC-12" && row?.teamFile == "3f2a9c1d4e5b", "audit view: the row keeps what the entry's screen shows")
+    func key(_ old: String?, _ new: String) -> AuditLog.Entry? { AuditLog.keyChanged(platform: "Render", old: old, new: new, at: noon) }
+    let one = "made-up-key-one", two = "made-up-key-two"
+    check(key(nil, one)?.event == .keyAdded && key(one, "")?.event == .keyRemoved && key(one, two)?.event == .keyReplaced, "audit: key events")
+    check(key(one, one) == nil && key(nil, "") == nil, "audit: an unchanged key writes nothing")
+    let line = key(one, two).flatMap { AuditLog.line($0, prevLine: nil) } ?? ""
+    check(line.contains(KeyPolicy.fingerprint(two)) && !line.contains("made-up-key"), "audit: a key event names fingerprints, never the key")
     check(AuditLog.Event.allCases.allSatisfy { AuditLog.title($0.rawValue) != $0.rawValue } && AuditLog.title("new.thing") == "new.thing", "audit view: every known event has words")
 }

@@ -100,17 +100,17 @@ noch nicht.
 
 | Ereignis | Aktion in `deploys audit` | Schon geschrieben | Wann |
 | --- | --- | --- | --- |
-| `deploy.started` | `deploy` | noch nicht | Ein Deploy in Production oder Preview wurde vom Handy gestartet, nach dem Tippen und Face ID. |
-| `rollback.started` | `rollback` | noch nicht | Ein Rollback wurde vom Handy gestartet. |
-| `deploy.cancelled` | `cancel` | noch nicht | Ein laufender Build wurde vom Handy abgebrochen. |
+| `deploy.started` | `deploy` | ja | Ein Deploy in Production oder Preview wurde vom Handy gestartet, nach dem Tippen und Face ID. |
+| `rollback.started` | `rollback` | ja | Ein Rollback wurde vom Handy gestartet. |
+| `deploy.cancelled` | `cancel` | ja | Ein laufender Build wurde vom Handy abgebrochen. |
 | `deploy.verified` | `verify` | noch nicht | Die Prüfung nach dem Live-Gang wurde bestätigt (`requireVerify`). |
 | `policy.refused` | `refused` | ja | Ein Deploy oder Rollback wurde abgelehnt: Freigabe fehlt, Freeze, geschlossenes Fenster, Rolle. Mit Grund. |
 | `deploy.breakglass` | `force` | noch nicht | Ein Production-Deploy durch einen Freeze oder ein geschlossenes Fenster, mit schriftlichem Grund (Break Glass). |
 | `deploy.followup` | `followup` | noch nicht | Die Nachbereitung eines Break-Glass-Deploys (wie `deploys change ack`). |
-| `key.added` | `key` | noch nicht | Ein Schlüssel wurde hinzugefügt: Anbieter und Fingerabdruck, nie der Schlüssel. |
-| `key.removed` | `key` | noch nicht | Ein Schlüssel wurde entfernt. |
+| `key.added` | `key` | ja | Ein Schlüssel wurde hinzugefügt: Anbieter und Fingerabdruck, nie der Schlüssel. |
+| `key.removed` | `key` | ja | Ein Schlüssel wurde entfernt. |
 | `key.checked` | `key` | noch nicht | Ein Schlüssel wurde beim Anbieter geprüft (geht, Rechte, Ablauf). |
-| `key.replaced` | `key` | noch nicht | Eine Rotation: der alte Fingerabdruck durch den neuen ersetzt. |
+| `key.replaced` | `key` | ja | Eine Rotation: der alte Fingerabdruck durch den neuen ersetzt. |
 | `key.rewritten` | `key` | noch nicht | Der strenge Schutz wurde umgeschaltet: Alle Schlüssel wurden neu geschrieben. |
 | `key.suspected` | `key` | noch nicht | „Dieser Schlüssel ist vielleicht bekannt“: Er wurde gelöscht und die Seite zum Widerrufen geöffnet. |
 | `access.reviewed` | `review` | noch nicht | Die Liste der Schlüssel wurde angesehen und bestätigt (Zugriffsprüfung). |
@@ -126,7 +126,7 @@ noch nicht.
 | `incident.ended` | `incident` | ja | Ein Incident wurde beendet. |
 | `audit.exported` | `export` | noch nicht | Dieses Audit-Log wurde exportiert (JSON Lines oder CSV). |
 | `data.deleted` | `delete` | noch nicht | Daten, die die App nach ihren Fristen oder auf Wunsch gelöscht hat: was und wie viele. |
-| `deploy.unclear` | `deploy` | noch nicht | Die Verbindung brach ab, während ein Deploy angefragt wurde: Er kann gestartet sein oder nicht. Mit Versuchs-ID. |
+| `deploy.unclear` | `deploy` | ja | Die Verbindung brach ab, während ein Deploy angefragt wurde: Er kann gestartet sein oder nicht. Mit Versuchs-ID. |
 | `deploy.clarified` | `deploy` | noch nicht | Was aus einem unklaren Start wurde, mit derselben Versuchs-ID. |
 | `account.relabeled` | `settings` | noch nicht | Das Etikett eines Kontos wurde geändert: altes und neues Etikett. |
 | `chain.restarted` | `chain` | noch nicht | Die App hat die Kette ihres Logs gebrochen gefunden: Diese Zeile nennt die gebrochenen Zeilen, und das Log geht von dort weiter. |

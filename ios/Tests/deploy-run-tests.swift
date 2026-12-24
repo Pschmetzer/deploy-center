@@ -25,6 +25,8 @@ private final class FakeHost: DeployClient, @unchecked Sendable {
     var said: [(text: String, error: Bool, reload: Bool)] = []
     var followed: [String] = []
     var sent: [String?] = []
+    var rolled: [String?] = []
+    var unclear: [String?] = []
 
     func say(_ text: String, error: Bool, project: String?, success: Bool, reload: Bool) { said.append((text, error, reload)) }
     func describe(_ error: Error, _ provider: ProviderKind) -> String { "failed" }
@@ -42,6 +44,8 @@ private final class FakeHost: DeployClient, @unchecked Sendable {
     func deployConfirmed(_ p: PhoneProject) {}
     func rollbackConfirmed(_ p: PhoneProject, to target: RollbackTarget) {}
     func deploySent(_ p: PhoneProject) { sent.append(p.headSha) }
+    func rollbackSent(_ p: PhoneProject, to target: RollbackTarget) { rolled.append(target.sha) }
+    func runUnclear(_ p: PhoneProject, sha: String?, detail: String) { unclear.append(sha) }
     func followRun(_ p: PhoneProject, _ id: String, rollback: Bool, sha: String?) async { followed.append(id) }
     func followTarget(_ p: PhoneProject, _ target: String, sha: String?, since: Date?) async { followed.append("target " + target) }
     func simulate(_ p: PhoneProject, _ start: String, _ done: String) async {}
@@ -66,15 +70,17 @@ private final class FakeHost: DeployClient, @unchecked Sendable {
     s = FakeStage(); s.host.error = URLError(.timedOut); s.host.found = "dpl_lost"
     await s.deploy(web)
     check(s.followed == ["dpl_lost"] && !s.said.contains { $0.error }, "deploy run: a lost answer finds the build and follows it")
+    check(s.sent == ["head111"] && s.unclear.isEmpty, "deploy run: a found build counts as sent")
 
     s = FakeStage(); s.host.error = URLError(.timedOut)
     await s.deploy(web)
     check(s.followed.isEmpty && s.said.count == 1 && s.said[0].error && s.said[0].reload && s.said[0].text != "failed",
           "deploy run: a lost answer with no build found is unclear, with Reload")
+    check(s.sent.isEmpty && s.unclear == ["head111"], "deploy run: an unclear start is written down as unclear")
 
     s = FakeStage(); s.host.error = APIError(status: 403, message: "no")
     await s.deploy(web)
-    check(s.said.map(\.text) == ["failed"] && !s.said[0].reload, "deploy run: a clear no is the error itself")
+    check(s.said.map(\.text) == ["failed"] && !s.said[0].reload && s.sent.isEmpty && s.unclear.isEmpty, "deploy run: a clear no is the error itself")
 
     let back = RollbackTarget(id: "dpl_old", sha: "old")
     s = FakeStage()
@@ -82,9 +88,10 @@ private final class FakeHost: DeployClient, @unchecked Sendable {
     s.host.rollbackId = "dep_back"
     await s.rollback(web, to: back)
     check(s.host.rolledBack == ["dpl_old", "dpl_old"] && s.followed == ["target dpl_old", "dep_back"], "rollback run: follows the new deploy, else the target")
+    check(s.rolled == ["old", "old"], "rollback run: each sent rollback is written down")
     s = FakeStage(); s.host.error = URLError(.networkConnectionLost)
     await s.rollback(web, to: back)
-    check(s.said.count == 1 && s.said[0].reload, "rollback run: a lost answer is unclear")
+    check(s.said.count == 1 && s.said[0].reload && s.rolled.isEmpty && s.unclear == ["old"], "rollback run: a lost answer is unclear")
 
     // The search after a lost answer: only a deploy from this attempt on, with 5 seconds between phone and server.
     let since = Date(timeIntervalSince1970: 1_800_000_000)

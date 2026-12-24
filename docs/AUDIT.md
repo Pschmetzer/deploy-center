@@ -94,17 +94,17 @@ log, its checks and `deploys audit`, and the app builds their lines, but its scr
 
 | Event | `deploys audit` action | Written now | When |
 | --- | --- | --- | --- |
-| `deploy.started` | `deploy` | not yet | A deploy to production or preview was started from the phone, after the tap and Face ID. |
-| `rollback.started` | `rollback` | not yet | A rollback was started from the phone. |
-| `deploy.cancelled` | `cancel` | not yet | A running build was cancelled from the phone. |
+| `deploy.started` | `deploy` | yes | A deploy to production or preview was started from the phone, after the tap and Face ID. |
+| `rollback.started` | `rollback` | yes | A rollback was started from the phone. |
+| `deploy.cancelled` | `cancel` | yes | A running build was cancelled from the phone. |
 | `deploy.verified` | `verify` | not yet | The check after going live was confirmed (`requireVerify`). |
 | `policy.refused` | `refused` | yes | A deploy or rollback was refused: an approval missing, a freeze, a closed window, the role. With the reason. |
 | `deploy.breakglass` | `force` | not yet | A production deploy through a freeze or a closed window, with the written reason (break glass). |
 | `deploy.followup` | `followup` | not yet | The follow-up note of a break-glass deploy (as `deploys change ack`). |
-| `key.added` | `key` | not yet | A key was added: the host and the key's fingerprint, never the key. |
-| `key.removed` | `key` | not yet | A key was removed. |
+| `key.added` | `key` | yes | A key was added: the host and the key's fingerprint, never the key. |
+| `key.removed` | `key` | yes | A key was removed. |
 | `key.checked` | `key` | not yet | A key was checked against its host (works, rights, expiry). |
-| `key.replaced` | `key` | not yet | A rotation: the old fingerprint replaced by the new one. |
+| `key.replaced` | `key` | yes | A rotation: the old fingerprint replaced by the new one. |
 | `key.rewritten` | `key` | not yet | Strict protection was switched: every key written again. |
 | `key.suspected` | `key` | not yet | "This key might be known": the key was deleted and the host's page to revoke it opened. |
 | `access.reviewed` | `review` | not yet | The list of keys was looked at and confirmed (access review). |
@@ -120,7 +120,7 @@ log, its checks and `deploys audit`, and the app builds their lines, but its scr
 | `incident.ended` | `incident` | yes | An incident was ended. |
 | `audit.exported` | `export` | not yet | This audit log was exported (JSON Lines or CSV). |
 | `data.deleted` | `delete` | not yet | Data the app deleted by its retention periods or on request: what and how many. |
-| `deploy.unclear` | `deploy` | not yet | The connection broke while a deploy was asked for: it may or may not have started. With an attempt id. |
+| `deploy.unclear` | `deploy` | yes | The connection broke while a deploy was asked for: it may or may not have started. With an attempt id. |
 | `deploy.clarified` | `deploy` | not yet | What became of an unclear start, with the same attempt id. |
 | `account.relabeled` | `settings` | not yet | An account's label changed: old and new label. |
 | `chain.restarted` | `chain` | not yet | The app found its log's chain broken: this line names the broken lines and the log goes on from there. |

@@ -184,8 +184,11 @@ final class PhoneStore: ObservableObject, DeployStage {
     /// Every write goes through here, so the kept copy never differs from the keychain.
     @discardableResult
     func setOwnToken(_ k: TokenKey, _ value: String) -> Bool {
+        let old = ownToken(k)
         let ok = Keychain.set(k.rawValue, value)
         if ok { KeyHealth.saved(k.rawValue) }
+        let host = k == .github ? "GitHub" : k == .render ? "Render" : "Vercel"
+        if ok, k != .vercelTeam, let e = AuditLog.keyChanged(platform: host, old: old, new: value, at: Date()) { AuditTrail.record(e) }
         // A limit belongs to the token that hit it: a new GitHub token is tried at once.
         if k == .github { RateGate.clear(); alertsByRepo = [:]; approvalsSeen = [:]; inbox = .init(); ApprovalCount.write(nil) }
         ownCache[k] = nil; failedReadAt[k] = nil
@@ -812,10 +815,6 @@ final class PhoneStore: ObservableObject, DeployStage {
         Donations.prepared(p)
     }
 
-    func deploySent(_ p: PhoneProject) {
-        IncidentStore.record(.redeploy, project: p.key, text: L("Started from the iPhone", "Vom iPhone gestartet"))
-    }
-
     func rollbackConfirmed(_ p: PhoneProject, to target: RollbackTarget) {
         Haptics.play(.rollback)
         IncidentStore.record(.rollback, project: p.key, text: L("To \(target.sha.map { String($0.prefix(7)) } ?? target.id)", "Auf \(target.sha.map { String($0.prefix(7)) } ?? target.id)"))
@@ -881,6 +880,8 @@ final class PhoneStore: ObservableObject, DeployStage {
             case .vercel: try await vercel().cancel(id)
             case .render: try await Render(key: token(.render) ?? "").cancel(p, id)
             }
+            AuditTrail.record(.init(at: Date(), event: .cancelled, platform: p.provider.rawValue, name: p.shownName,
+                                    detail: "Build \(id) canceled from the iPhone", by: auditLogin ?? ""))
             say(L("Build of \(p.shownName) canceled.", "Build von \(p.shownName) abgebrochen."))
             if !followed { await reload() }    // a followed deploy ends its loop itself ("canceled" by this mark, not a failure)
         } catch { userCanceled.remove(p.key); say(describe(error, p.provider), error: true) }
@@ -961,7 +962,12 @@ final class PhoneStore: ObservableObject, DeployStage {
             }
             Haptics.play(.rollback)
             IncidentStore.record(.rollback, project: p.key, text: L("Rollout aborted", "Rollout abgebrochen"))
-            try await v.rollback(p, to: live)
+            let back = RollbackTarget(id: live, sha: c.sha)
+            do { try await v.rollback(p, to: live) } catch {
+                if deployMayHaveStarted(error) { runUnclear(p, sha: c.sha, detail: "Rollout abort: the answer got lost") }
+                throw error
+            }
+            rollbackSent(p, to: back)
             say(L("\(p.shownName): rollout aborted, all visitors go back to the deploy before.",
                   "\(p.shownName): Rollout abgebrochen, alle Besucher bekommen wieder den Deploy davor."), project: p.key, success: true)
         } catch { say(describe(error, p.provider), error: true) }
