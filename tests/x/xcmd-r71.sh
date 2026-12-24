@@ -74,6 +74,12 @@ o="$(DEPLOYS="$tmp/partial/deploys" DEPLOYS_LANG=en bash integrations/digest/dig
 has "digest: says that the state could not be read" "$o" "could not be read completely"
 expect "digest: and not that all is live" "$(grep -c 'Nothing waiting' <<<"$o")" "0"
 
+# Alfred rollback: a finished preview is not what is live, and Coolify's "finished" counts as live.
+printf '#!/bin/bash\ncase "$1" in status) echo %s ;; history) echo %s ;; *) exit 1 ;; esac\n' "'"'[{"platform":"coolify","name":"web"}]'"'" "'"'[{"state":"finished","env":"pr-12","commit":"pr00000"},{"state":"finished","env":"production","commit":"aaaaaaa"},{"state":"finished","env":"production","commit":"bbbbbbb"}]'"'" > "$tmp/hist"; chmod +x "$tmp/hist"
+o="$(DEPLOYS="$tmp/hist" bash integrations/alfred/deploys-rollback.sh "web " | jq -r '[.items[].title] | join("|")')"
+has "alfred rollback: the live one is production" "$o" "aaaaaaa"
+has "alfred rollback: and goes back to the one before" "$o" "Would go back to: bbbbbbb"
+
 # approve-deploy.yml: both platforms of a name approved is fine; one of two is refused.
 both() { jq -nr --argjson req "$1" --argjson list "$2" "$(sed -n "/both=\"\$(echo \"\$list\" | jq -r --argjson req \"\$req\" '/,/' --argjson list/p" integrations/digest/examples/approve-deploy.yml | sed "1s/.*jq -r --argjson req \"\$req\" '//; \$s/' --argjson list.*//")"; }
 l='[{"name":"web","platform":"vercel"},{"name":"web","platform":"render"}]'

@@ -178,11 +178,21 @@ export interface HistoryEntry {
   state?: string | null;
   commit?: string | null;
   at?: number | null; // Unix seconds
-  // Vercel: "production" or "preview"; other hosts leave it out (production only).
+  // Vercel: "production" or "preview"; other hosts leave it out and mark a preview below.
   target?: string | null;
+  // Cloudflare: "production" or "preview"; Coolify: "production" or "pr-12".
+  env?: string | null;
+  // Netlify: "production", "deploy-preview" or "branch-deploy". Other hosts: what started the deploy.
+  trigger?: string | null;
 }
 
-const WENT_LIVE = /^(ready|live|succe|success|active|deactivated)/i;
+const WENT_LIVE = /^(ready|live|succe|success|active|deactivated|finished|healthy|finalized|superseded)/i;
+
+const isProduction = (d: HistoryEntry) =>
+  (d.target == null || d.target === "production") &&
+  !/^(preview|pr-\d+)$/.test(d.env ?? "") &&
+  d.trigger !== "deploy-preview" &&
+  d.trigger !== "branch-deploy";
 
 export interface RollbackPreview {
   // The newest production deploy that went live: what is live now, as far as the history says.
@@ -198,7 +208,7 @@ export interface RollbackPreview {
  */
 export function rollbackPreview(list: HistoryEntry[] | null | undefined): RollbackPreview {
   const l = (Array.isArray(list) ? list : []).filter(
-    (d) => d && (d.target == null || d.target === "production") && WENT_LIVE.test(d.state ?? ""),
+    (d) => d && isProduction(d) && WENT_LIVE.test(d.state ?? ""),
   );
   const current = l[0] ?? null;
   const target = current ? (l.slice(1).find((d) => !current.commit || d.commit !== current.commit) ?? null) : null;

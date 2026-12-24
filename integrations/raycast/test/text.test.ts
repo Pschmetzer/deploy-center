@@ -238,6 +238,26 @@ test("rollbackPreview: previews are never live nor the target; an older deploy o
   assert.equal(rollbackPreview([{ state: "live" }, { state: "deactivated", commit: "x" }]).target?.commit, "x");
 });
 
+test("rollbackPreview: previews of Netlify, Coolify and Cloudflare are never live; their live states count", () => {
+  const hosts: [string, object][] = [
+    ["ready", { trigger: "deploy-preview" }],
+    ["ready", { trigger: "branch-deploy" }],
+    ["finished", { env: "pr-12" }],
+    ["ready", { env: "preview" }],
+  ];
+  for (const [state, preview] of hosts) {
+    const r = rollbackPreview([
+      { state, commit: "pr", ...preview },
+      { state, commit: "a", env: "production" },
+      { state, commit: "b" },
+    ]);
+    assert.equal(r.current?.commit, "a");
+    assert.equal(r.target?.commit, "b");
+  }
+  for (const state of ["finished", "HEALTHY", "FINALIZED", "SUPERSEDED"])
+    assert.equal(rollbackPreview([{ state }]).current?.state, state);
+});
+
 test("rollbackPreview: no earlier live deploy, or no history", () => {
   assert.equal(rollbackPreview([{ state: "READY" }]).target, null);
   assert.equal(rollbackPreview([{ state: "ERROR" }, { state: "ERROR" }]).current, null);
