@@ -64,4 +64,28 @@ out="$(PATH="$tmp/slow:$PATH" DEPLOYS_LIB=1 bash -c ". ./deploys 2>/dev/null; se
 el=$(( $(date +%s) - t0 ))
 expect "redirect-check: six domains, four addresses each, in one wave" "$([ "$el" -le 3 ] && echo fast || echo "slow ${el}s")" fast
 expect "redirect-check: six domains listed" "$(jq '.domains | length' <<<"$out" 2>/dev/null)" 6
+
+# --- 2 stale-previews: one gh call per repo; preview-links asks projects six at a time
+mkdir -p "$tmp/sp"
+cat > "$tmp/sp/self" <<'S'
+#!/bin/bash
+case "$1 ${2:-} ${3:-}" in
+  "list --json ") echo '[{"platform":"vercel","name":"shop","repo":"acme/shop"}]' ;;
+  "vercel previews shop") echo '[{"id":"a","pr":"41","branch":"x","url":"https://a.example.dev","phase":"ready","at":1789900000},{"id":"b","pr":"40","branch":"y","url":"https://b.example.dev","phase":"ready","at":1789900000},{"id":"c","pr":"7","branch":"z","url":"https://c.example.dev","phase":"ready","at":1789900000}]' ;;
+esac
+S
+cat > "$tmp/sp/gh" <<'G'
+#!/bin/bash
+echo "$*" >> "$GH_LOG"
+case "$*" in
+  *"pulls?state=all"*) echo "41 merged"; echo "40 closed" ;;
+  *pulls/7*) echo open ;;
+esac
+G
+chmod +x "$tmp/sp/self" "$tmp/sp/gh"; export GH_LOG="$tmp/gh2.log"; : > "$GH_LOG"
+out="$(PATH="$tmp/sp:$PATH" DEPLOYS_NOW=1790000000 DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; SELF="$1"; json=1; x_stale_previews_main' _ "$tmp/sp/self" 2>/dev/null)"
+expect "stale: merged and closed from the one list" "$(jq -c 'map([.pr, .why])' <<<"$out")" '[["41","merged"],["40","closed"]]'
+expect "stale: one list call, one single call for the PR the list lacks" "$(grep -c 'pulls?state=all' "$GH_LOG") $(grep -c 'pulls/7' "$GH_LOG") $(grep -c 'pulls/41\|pulls/40' "$GH_LOG")" "1 1 0"
+out="$(PATH="$tmp/sp:$PATH" DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; SELF="$1"; json=1; x_preview_links_main --all' _ "$tmp/sp/self" 2>/dev/null)"
+expect "preview-links still lists every preview" "$(jq length <<<"$out")" 3
 exit "$fails"
