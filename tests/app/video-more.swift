@@ -94,7 +94,7 @@ import CoreImage
 }
 
 @MainActor private func moreSchedule() {
-    let name = "dc-more-\(UUID().uuidString)", defaults = UserDefaults(suiteName: name)!
+    let name = testSuite("dc-more"), defaults = UserDefaults(suiteName: name)!
     defer { defaults.removePersistentDomain(forName: name) }
     var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: "UTC")!
     let noon = Date(timeIntervalSince1970: 12 * 3600)

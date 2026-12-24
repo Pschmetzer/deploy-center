@@ -23,7 +23,7 @@ func insightsAppTests(_ expect: (String, Any, Any) -> Void) {
     expect("group: a single project is no group", ErrorPatterns.group([("a", "memory")]).count, 0)
 
     // The cause store.
-    let d = UserDefaults(suiteName: "insights-test-\(UUID().uuidString)")!
+    let d = UserDefaults(suiteName: testSuite("insights-test"))!
     let now = Date()
     FailureCauses.record(project: "a", cause: "lockfile", now: now, d)
     FailureCauses.record(project: "b", cause: "lockfile", now: now.addingTimeInterval(-20 * 86400), d)

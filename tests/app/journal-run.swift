@@ -26,13 +26,13 @@ import Foundation
     expect("no line for no deploys", JournalStats.cleanRunLine(nil) == nil, true)
     expect("the line names the run", JournalStats.cleanRunLine(JournalStats.CleanRun(streak: 12, daysSinceFailure: nil))?.contains("12") == true, true)
 
-    expect("p50 of five", JournalStats.percentile([5, 1, 3, 2, 4], 0.5) ?? -1, 3)
-    expect("p95 of twenty is the 19th", JournalStats.percentile((1...20).map(Double.init), 0.95) ?? -1, 19)
+    expect("p50 of five", JournalStats.percentile([5, 1, 3, 2, 4], 0.5) ?? -1, 3.0)
+    expect("p95 of twenty is the 19th", JournalStats.percentile((1...20).map(Double.init), 0.95) ?? -1, 19.0)
     expect("percentile of nothing", JournalStats.percentile([], 0.5) == nil, true)
 
     let fast = (1...6).map { e(Double($0) * 100, "live", name: "fast", secs: Double(10 * $0)) }
     let few = (1...3).map { e(Double($0) * 100, "live", name: "few", secs: 50) }
     let spread = JournalStats.buildSpread(fast + few + [e(1, "failed", name: "fast", secs: 999)])
     expect("only projects with enough builds", spread.map(\.name), ["fast"])
-    expect("p50 and p95 of the good builds", [spread.first?.p50 ?? -1, spread.first?.p95 ?? -1, Double(spread.first?.count ?? -1)], [30, 60, 6])
+    expect("p50 and p95 of the good builds", [spread.first?.p50 ?? -1, spread.first?.p95 ?? -1, Double(spread.first?.count ?? -1)] as [Double], [30, 60, 6] as [Double])
 }

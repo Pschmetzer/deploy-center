@@ -194,13 +194,13 @@ import AppKit
 
     // Savings reports move out of the preferences into files, once.
     do {
-        let d = UserDefaults(suiteName: "dc-tests-savings")!
-        d.removePersistentDomain(forName: "dc-tests-savings")
+        let d = UserDefaults(suiteName: testSuite("dc-tests-savings"))!
+        d.removePersistentDomain(forName: testSuite("dc-tests-savings"))
         try? FileManager.default.removeItem(at: SavingsModel.ledgerURL)
         d.set(Data("{\"x\":1}".utf8), forKey: "savingsLedger")
         SavingsModel.moveOutOfDefaults(d)
         expect("savings: ledger moved to a file", "\(d.data(forKey: "savingsLedger") == nil) \(String(decoding: (try? Data(contentsOf: SavingsModel.ledgerURL)) ?? Data(), as: UTF8.self))", "true {\"x\":1}")
-        d.removePersistentDomain(forName: "dc-tests-savings")
+        d.removePersistentDomain(forName: testSuite("dc-tests-savings"))
     }
 
     // The provider list and Tool.run's cancel, with a stand-in script.
@@ -257,7 +257,7 @@ import AppKit
     // LOG-108: the iPhone's GitHub token. A link made before the switch existed keeps getting it;
     // a new one does not; a choice once made stays.
     do {
-        let suite = "dc-test-phone-gh"
+        let suite = testSuite("dc-test-phone-gh")
         let d = UserDefaults(suiteName: suite)!; d.removePersistentDomain(forName: suite)
         PhoneLinkModel.migrateGitHub(d, linkExists: { true })
         expect("existing link: GitHub token stays on", d.bool(forKey: PhoneLinkModel.githubKey), true)
