@@ -1286,7 +1286,8 @@ struct ProjectWindow: View {
 
     var body: some View {
         if let i = store.item(key: key) {
-            ProjectDetail(store: store, item: i, deployCommit: store.observer ? nil : { sha in store.deployOne(i, preview: false, sha: sha) })
+            ProjectDetail(store: store, item: i, deployCommit: store.observer ? nil : { sha in store.deployOne(i, preview: false, sha: sha) },
+                          previewCommit: store.observer ? nil : { sha in store.deployOne(i, preview: true, sha: sha) })
                 .navigationTitle(Demo.mask(i.name))
         } else {
             Text(L("This project is not in the loaded lists (yet).", "Dieses Projekt ist (noch) nicht in den geladenen Listen."))

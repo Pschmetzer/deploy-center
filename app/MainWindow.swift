@@ -580,7 +580,7 @@ struct ContentView: View {
                                            messages: store.messages.isEmpty ? nil : { showMessages = true },
                                            codex: { store.openSettings(.claude, anchor: "codex") },
                                            selectChanged: waitsForFreshList ? nil : { selectAllCommand() },
-                                           clearSelection: selectedAll.isEmpty ? nil : { scopes.forEach { store.clearSelection($0) } },
+                                           clearSelection: selectedAll.isEmpty ? nil : { store.clearTicks(scopes) },
                                            reload: { reloadNow() }, speak: { Speech.say(store.spokenSummary) },
                                            palette: { PaletteCenter.shared.open(in: NSApp.keyWindow) },
                                            shortcuts: { showShortcuts = true }))
@@ -655,6 +655,7 @@ struct ContentView: View {
     private var withSheets: some View {
         withFirstSheets
         .sheet(item: $detailItem) { item in ProjectDetail(store: store, item: item, deployCommit: store.observer ? nil : { sha in deployOne(item, sha: sha) },
+                                                         previewCommit: store.observer ? nil : { sha in deployOne(item, preview: true, sha: sha) },
                                                          // After the detail sheet is gone, so the log can take its place.
                                                          openLog: { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { logItem = item } })
                 // The open project can be continued on the iPhone (Handoff); not in demo mode, which hides names.

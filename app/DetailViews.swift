@@ -518,6 +518,8 @@ struct ProjectDetail: View {
     /// The row as it was when the sheet opened; `live` follows the store.
     let item: Item
     var deployCommit: ((String) -> Void)? = nil
+    /// A preview of one commit (not live); offered where the platform builds previews.
+    var previewCommit: ((String) -> Void)? = nil
     /// Opens the build log (the window closes this sheet first).
     var openLog: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
@@ -1010,6 +1012,9 @@ struct ProjectDetail: View {
                                 // Asks first, like the paper plane: nothing starts from the menu itself.
                                 if staleSince == nil, deployCommit != nil, item.deployable, let full = c.full, full != item.headSha {
                                     Button(L("Deploy up to this commit …", "Bis zu diesem Commit deployen …")) { commitToDeploy = c }
+                                }
+                                if staleSince == nil, let previewCommit, item.deployable, store.provider(item.platform)?.caps.preview == true, let full = c.full {
+                                    Button(L("Preview of this commit (not live)", "Vorschau dieses Commits (nicht live)")) { previewCommit(full); dismiss() }
                                 }
                             }
                         if c.byAgent {
