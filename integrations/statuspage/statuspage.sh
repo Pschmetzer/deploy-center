@@ -270,11 +270,15 @@ done < <(jq -r 'to_entries[] | [.key, .value.name, (.value.changed // false), ((
 timeline='[]'; allrows='[]'
 if [ ! -f "$journal" ]; then
   # No journal (CI, another machine): the platforms' own history, from a CLI with history --json.
-  # live and failed only; a provider without a history, or an older CLI, adds nothing.
+  # live and failed only; a provider without a history, or an older CLI, adds nothing. Production only: a preview is
+  # marked in target (Vercel), env (Cloudflare preview, Coolify pr-12) or trigger (Netlify). More than 10 are read,
+  # so previews do not crowd out the real deploys.
   : > "$tmp_hist"
   while IFS=$'\t' read -r name plat label; do
-    h="$("$DEPLOYS" history "$plat:$name" 10 --json 2>/dev/null </dev/null)" || continue
+    h="$("$DEPLOYS" history "$plat:$name" 50 --json 2>/dev/null </dev/null)" || continue
     jq -c --arg n "$name" --arg p "$plat" --arg l "$label" '.[]? | select(type == "object" and (.at | type) == "number")
+      | select((.target // "production") == "production" and ((.env // "") | test("^(preview|pr-[0-9]+)$") | not)
+          and .trigger != "deploy-preview" and .trigger != "branch-deploy")
       | ((.state // "") | ascii_downcase) as $s
       | (if ($s | test("fail|error|crash|unhealthy|degraded|abandon|reject")) then "failed" elif ($s | test("^(ready|live|success|succeeded|deployed|active)$")) then "live" else empty end) as $r
       | {at, name: $n, platform: $p, result: $r, seconds: null, label: $l}' <<<"$h" >> "$tmp_hist" 2>/dev/null || true

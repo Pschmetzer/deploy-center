@@ -89,6 +89,15 @@ expect "push: all three ready ones go to operational" "$(grep -c 'to operational
 has "push: a failed phase is an outage" "$o" "would set f (c4) to partial_outage"
 expect "push: a queued one is left alone" "$(grep -c 'would set q ' <<<"$o")" "0"
 
+# statuspage.sh without a journal: the history's previews are not on the public page.
+rows='{"at":1765600000,"state":"error","env":"pr-3"},{"at":1765600100,"state":"error","env":"preview"},{"at":1765600200,"state":"error","trigger":"deploy-preview"},{"at":1765600300,"state":"error","trigger":"branch-deploy"},{"at":1765600400,"state":"error","target":"preview"},{"at":1765600500,"state":"ready","env":"production"},{"at":1765600600,"state":"ready","trigger":"production","target":"production"}'
+printf '#!/bin/bash\ncase "$1" in history) echo "[$ROWS]" ;; status|list) echo %s ;; *) echo "[]" ;; esac\n' "'"'[{"name":"web","platform":"netlify","phase":"ready","lastState":"ready"}]'"'" > "$tmp/hcli"; chmod +x "$tmp/hcli"
+printf '%s' '{"projects":["web"]}' > "$tmp/page.json"
+page() { rm -rf "$tmp/site"; ROWS="$1" DEPLOYS="$tmp/hcli" DEPLOYS_LANG=en DEPLOYS_JOURNAL="$tmp/nojournal" bash integrations/statuspage/statuspage.sh --config "$tmp/page.json" --out "$tmp/site" >/dev/null 2>&1; cat "$tmp"/site/index.html; }
+o="$(page "$rows")"
+expect "statuspage: no failed preview on the page" "$(grep -o 'deploy failed<' <<<"$o" | wc -l | tr -d ' ')" "0"
+expect "statuspage: the two production deploys are" "$(grep -o 'went live' <<<"$o" | wc -l | tr -d ' ')" "2"
+
 # approve-deploy.yml: both platforms of a name approved is fine; one of two is refused.
 both() { jq -nr --argjson req "$1" --argjson list "$2" "$(sed -n "/both=\"\$(echo \"\$list\" | jq -r --argjson req \"\$req\" '/,/' --argjson list/p" integrations/digest/examples/approve-deploy.yml | sed "1s/.*jq -r --argjson req \"\$req\" '//; \$s/' --argjson list.*//")"; }
 l='[{"name":"web","platform":"vercel"},{"name":"web","platform":"render"}]'
