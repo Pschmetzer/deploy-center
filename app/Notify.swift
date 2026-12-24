@@ -167,7 +167,8 @@ enum Notify {
     }
     /// The person is looking at the app: active and a visible, key window (not just the app being frontmost in the menu bar).
     static var windowInFront: Bool {
-        guard NSApp.isActive, let w = NSApp.keyWindow else { return false }
+        // No NSApp without an application (the tests' binary): no window then.
+        guard let app = NSApp, app.isActive, let w = app.keyWindow else { return false }
         // Only where a toast is seen: not Settings, the report or the disk window.
         let id = (w.sheetParent ?? w).identifier?.rawValue ?? ""
         return w.isVisible && !w.isMiniaturized && (id.hasPrefix("main") || id.hasPrefix("project"))
