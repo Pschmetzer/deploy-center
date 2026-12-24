@@ -126,7 +126,7 @@
     "name": "Welche Hosts werden unterstützt?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Vercel und Render sind standardmäßig an. Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy und ein allgemeiner Deploy-Hook sind optional: deploys providers enable netlify oder Einstellungen → Plattformen. Bei Cloudflare Pages spart es Build-Kontingent statt Geld. Wartende Commits kommen aus GitHub oder GitLab."
+     "text": "Vercel und Render sind standardmäßig an. Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy und ein allgemeiner Deploy-Hook sind optional, nur in der Kommandozeile: deploys providers enable netlify. Die Mac-App zeigt diese Hosts noch nicht. Bei Cloudflare Pages spart es Build-Kontingent statt Geld. Wartende Commits kommen aus GitHub oder GitLab."
     }
    },
    {
@@ -219,7 +219,7 @@
 <h2 id="faq-undo">Kann ich zurück?</h2>
 <p>Ja. <code>deploys vercel autodeploy-on --all</code> und <code>deploys render autodeploy-on --all</code> schalten es wieder ein, oder nutze die Dashboards. Deploy Center merkt sich jedes Vercel-Repo, bevor es die Verbindung trennt. <a href="/de/docs/auto-deploy/">Auto-Deploy aus und an</a> · <a href="/de/docs/uninstall/">Deinstallieren</a></p>
 <h2 id="faq-hosts">Welche Hosts werden unterstützt?</h2>
-<p>Vercel und Render sind standardmäßig an. Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy und ein <a href="/de/docs/deploy-hooks/">allgemeiner Deploy-Hook</a> sind optional: <code>deploys providers enable netlify</code> oder Einstellungen → Plattformen. Bei Cloudflare Pages spart es Build-Kontingent statt Geld. Wartende Commits kommen aus GitHub oder GitLab.</p>
+<p>Vercel und Render sind standardmäßig an. Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy und ein <a href="/de/docs/deploy-hooks/">allgemeiner Deploy-Hook</a> sind optional, nur in der Kommandozeile: <code>deploys providers enable netlify</code>. Die Mac-App zeigt diese Hosts noch nicht. Bei Cloudflare Pages spart es Build-Kontingent statt Geld. Wartende Commits kommen aus GitHub oder GitLab.</p>
 <h2 id="faq-iphone">Gibt es eine iPhone-App?</h2>
 <p>Sie ist gebaut und auf dem Weg in den App Store: was wartet, Deploy und Rollback mit Face ID und Widgets für den Home-Bildschirm. Die Mac-App und ihre Widgets gibt es jetzt. Um zu erfahren, wann es so weit ist, ohne Mail zu jedem Commit: Folge dem <a href="/docs/changelog/feed.xml">Release-Feed</a> oder beobachte das Repo mit <a href="https://github.com/Pschmetzer/deploy-center">Watch → Custom → Releases</a>.</p>
 <h2 id="faq-prs">Was ändert die Pull-Request-Pflege in meinen Repos?</h2>
