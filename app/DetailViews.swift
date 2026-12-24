@@ -1084,6 +1084,7 @@ struct ProjectDetail: View {
                         }
                     if pr.draft { tag(L("draft", "Entwurf")) }
                     if pr.bot == true { tag(L("bot", "Bot")) }
+                    if pr.mergeReady { tag(L("ready to merge", "merge-bereit")) }
                     Spacer(minLength: 8)
                     Image(systemName: pr.ci == "failed" ? "xmark.circle.fill" : pr.ci == "running" ? "clock" : pr.ci == "passed" ? "checkmark.circle.fill" : "minus.circle")
                         .foregroundStyle(pr.ci == "failed" ? Color.dangerText : pr.ci == "passed" ? Color.good : Color.secondary)
