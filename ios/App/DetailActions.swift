@@ -1,0 +1,105 @@
+// The actions of a project's detail and the questions before them. Each one asks first, then Face ID (PhoneStore).
+
+import SwiftUI
+
+/// Deploy, follow, cancel, roll back and, on Render, the service and auto-deploy.
+struct DetailActionSection: View {
+    @ObservedObject var store: PhoneStore
+    @ObservedObject var asks: Asks
+    let project: PhoneProject
+    @Binding var confirmCancel: Bool
+    @Binding var renderAction: RenderAction?
+    @Binding var confirmAuto: Bool
+
+    var body: some View {
+        let p = project
+        let busy = store.running[p.key] != nil
+        Section {
+            Button {
+                asks.deploy = p
+            } label: {
+                Label(p.failed ? L("Deploy the newest commit again …", "Neuesten Commit erneut deployen …") : L("Deploy the newest commit …", "Neuesten Commit deployen …"),
+                      systemImage: "paperplane")
+            }
+            .disabled(!asks.canDeploy(p, store))
+            // A build that a push started: watch it here for the end note and the Live Activity.
+            if p.building, store.running[p.key] == nil, p.latestId != nil, !store.offline {
+                Button { Task { await store.followBuild(p) } } label: { Label(L("Follow the build", "Build verfolgen"), systemImage: "eye") }
+            }
+            if store.buildId(p) != nil && (p.building || store.running[p.key].map { !["rollback", "starting", "service"].contains($0) } == true) {
+                Button(role: .destructive) { confirmCancel = true } label: {
+                    Label(L("Cancel the build …", "Build abbrechen …"), systemImage: "stop.circle")
+                }
+            }
+            Button(role: .destructive) {
+                asks.askRollback(p, store)
+            } label: {
+                HStack {
+                    Label(L("Roll back …", "Zurückrollen …"), systemImage: "arrow.uturn.backward")
+                    if asks.finding == p.key { Spacer(); ProgressView() }
+                }
+            }
+            .disabled(!asks.canRollBack(p, store))
+            if p.provider == .render {
+                ForEach(p.paused ? [RenderAction.resume] : [.restart, .suspend], id: \.self) { a in
+                    Button(role: a == .suspend ? .destructive : nil) { renderAction = a } label: { Label(a.title, systemImage: a.icon) }
+                        .disabled(busy || p.building || store.offline)
+                }
+                Button { confirmAuto = true } label: {
+                    Label(p.autoDeploy ? L("Turn off auto-deploy …", "Auto-Deploy abschalten …") : L("Turn on auto-deploy …", "Auto-Deploy einschalten …"),
+                          systemImage: p.autoDeploy ? "bolt.slash" : "bolt")
+                }
+                .disabled(busy || p.paused || store.offline)
+            }
+        } footer: {
+            let how = store.unlockName
+            VStack(alignment: .leading, spacing: 4) {
+                if let why = p.deployBlocked(running: busy, offline: store.offline) {
+                    Text(L("Deploy is off: ", "Deploy ist aus: ") + why)
+                }
+                Text(L("Each deploy, cancel, rollback and service change asks for \(how). It goes straight from this device to \(p.provider.rawValue).",
+                       "Jeder Deploy, Abbruch, jedes Zurückrollen und jede Dienständerung fragt nach \(how). Es geht direkt von diesem Gerät an \(p.provider.rawValue)."))
+            }
+        }
+    }
+}
+
+/// The questions before a service change, an auto-deploy change and a cancel.
+struct DetailDialogs: ViewModifier {
+    let store: PhoneStore
+    let project: PhoneProject
+    @Binding var confirmCancel: Bool
+    @Binding var renderAction: RenderAction?
+    @Binding var confirmAuto: Bool
+
+    func body(content: Content) -> some View {
+        let p = project
+        content
+            .confirmationDialog(renderAction.map { $0.title.replacingOccurrences(of: " …", with: "?") } ?? "",
+                                isPresented: Binding(get: { renderAction != nil }, set: { if !$0 { renderAction = nil } }), titleVisibility: .visible) {
+                Button(renderAction?.title.replacingOccurrences(of: " …", with: "") ?? "", role: renderAction == .suspend ? .destructive : nil) {
+                    if let a = renderAction { Task { await store.serviceAction(p, a) } }
+                }
+                Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+            } message: {
+                Text(renderAction == .suspend ? L("The service stops answering until it is resumed. Visitors get an error page.", "Der Dienst antwortet nicht mehr, bis er fortgesetzt wird. Besucher sehen eine Fehlerseite.")
+                     : renderAction == .restart ? L("The live deploy starts again; nothing is built. It may be unreachable for a few seconds.", "Der Live-Deploy startet neu; gebaut wird nichts. Er kann ein paar Sekunden nicht erreichbar sein.")
+                     : L("The service starts again with its last deploy.", "Der Dienst startet wieder mit seinem letzten Deploy."))
+            }
+            .confirmationDialog(p.autoDeploy ? L("Turn off auto-deploy of \(p.shownName)?", "Auto-Deploy von \(p.shownName) abschalten?")
+                                             : L("Turn on auto-deploy of \(p.shownName)?", "Auto-Deploy von \(p.shownName) einschalten?"),
+                                isPresented: $confirmAuto, titleVisibility: .visible) {
+                Button(p.autoDeploy ? L("Turn off", "Abschalten") : L("Turn on", "Einschalten")) { Task { await store.setAutoDeploy(p, on: !p.autoDeploy) } }
+                Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+            } message: {
+                Text(p.autoDeploy ? L("Pushes no longer build; you deploy by hand. This is the setting that saves build minutes.", "Pushes bauen nicht mehr; du deployst von Hand. So sparst du Build-Minuten.")
+                     : L("Every push builds and goes live again (Render: On Commit).", "Jeder Push baut wieder und geht live (Render: On Commit)."))
+            }
+            .confirmationDialog(L("Cancel the build of \(p.shownName)?", "Build von \(p.shownName) abbrechen?"), isPresented: $confirmCancel, titleVisibility: .visible) {
+                Button(L("Cancel the build", "Build abbrechen"), role: .destructive) { Task { await store.cancelBuild(p) } }
+                Button(L("Keep building", "Weiterbauen"), role: .cancel) {}
+            } message: {
+                Text(L("What is live stays live. Build minutes used so far still count.", "Was live ist, bleibt live. Bisher verbrauchte Build-Minuten zählen trotzdem."))
+            }
+    }
+}
