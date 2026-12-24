@@ -357,6 +357,8 @@ deploys status --watch [--interval 10]  # alle 10 s neu zeichnen (oder --interva
 deploys watch my-project [--timeout 30m] [--interval 6s] [--quiet] [--json]   # dem neuesten Deploy folgen, bis es live oder fehlgeschlagen ist
 deploys watch my-project --notify --then "open https://example.com"   # eine Mitteilung am Ende; der Befehl läuft, sobald es live ist (DEPLOYS_PROJECT gesetzt)
 deploys watch a --and b --and c   # mehrere zugleich (sechs auf einmal); Strg-C stoppt alle
+deploys ticket-status set my-project --linear --status Done   # Tickets dessen, was live ging ([EXTRAS.de.md](EXTRAS.de.md#ticket-status-linear-und-jira)); ab Werk aus
+deploys ticket-status my-project [--yes]   # ohne --yes ein Probelauf: welche Tickets sich ändern würden
 deploys sentry set my-project --org my-org --project web   # fertige Deploys an Sentry melden ([EXTRAS.de.md](EXTRAS.de.md#sentry-fertige-deploys)); ab Werk aus
 deploys sentry report my-project [--yes]   # den Live-Stand melden; ohne --yes nur, was gesendet würde
 deploys vitals my-project --save   # vor einem Deploy: die Lighthouse-Werte merken ([EXTRAS.de.md](EXTRAS.de.md#vitals-vor-und-nach-einem-deploy))
