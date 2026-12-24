@@ -323,6 +323,7 @@ final class PhoneStore: ObservableObject, DeployStage {
         }
         let reason = L("Unlock Deploy Center", "Deploy Center entsperren")
         let ctx = LAContext()
+        if policy == .deviceOwnerAuthenticationWithBiometrics { ctx.localizedFallbackTitle = "" }
         guard ctx.canEvaluatePolicy(policy, error: nil) else { locked = false; return }
         do {
             if try await ctx.evaluatePolicy(policy, localizedReason: reason) { locked = false; askOnLock = true }
@@ -655,6 +656,10 @@ final class PhoneStore: ObservableObject, DeployStage {
             return L("The key from the Mac was refused. Connect again in the Mac app (Settings → iPhone).",
                      "Der Schlüssel vom Mac wurde abgelehnt. Verbinde in der Mac-App neu (Einstellungen → iPhone).")
         }
+        // A refused right says where to look for the missing scope.
+        if let e = error as? APIError, e.status == 403, !e.rateLimited {
+            return explain(error) + " " + ScopeHint.text(provider: provider.rawValue, message: e.message)
+        }
         return explain(error)
     }
 
@@ -694,6 +699,8 @@ final class PhoneStore: ObservableObject, DeployStage {
         // No Face ID set up (or locked out): "biometrics only" cannot be met, so the passcode stays the way in
         // instead of a message about a passcode that exists.
         if policy == .deviceOwnerAuthenticationWithBiometrics, !ctx.canEvaluatePolicy(policy, error: nil) { policy = .deviceOwnerAuthentication }
+        // "Biometrics only" offers no passcode button after a failed scan.
+        if policy == .deviceOwnerAuthenticationWithBiometrics { ctx.localizedFallbackTitle = "" }
         guard ctx.canEvaluatePolicy(policy, error: &err) else {
             fail(L("Set a passcode on this device to deploy from it.", "Lege einen Code für dieses Gerät fest, um von hier zu deployen."))
             return false
