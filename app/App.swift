@@ -1085,8 +1085,8 @@ struct MenuBarContent: View {
                 Text(line).font(.caption).foregroundStyle(.secondary)
             }
         } else {
-            Text(L(plural(changed.count, "project", "projects") + " · " + plural(w.prs, "PR", "PRs") + " waiting",
-                   plural(changed.count, "Projekt", "Projekte") + " · " + plural(w.prs, "PR", "PRs") + (changed.count == 1 ? " wartet" : " warten")))
+            Text(L(plural(changed.count, "project", "projects") + " waiting · " + plural(w.prs, "merged PR", "merged PRs") + " not live",
+                   plural(changed.count, "Projekt wartet", "Projekte warten") + " · " + plural(w.prs, "gemergter PR", "gemergte PRs") + " nicht live"))
             if let line = MenuBarSummary.text(waiting: changed.count, failed: failedRows.count, building: MenuBarSummary.building(store.allItems, hidden: { store.menuHidden($0) })) { Text(line).font(.caption).foregroundStyle(.secondary) }
             Divider()
             // ⌘1 – ⌘9 while the menu is open: the first nine show their project in the window (never a deploy).
