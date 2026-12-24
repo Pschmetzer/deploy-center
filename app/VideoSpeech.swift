@@ -41,7 +41,15 @@ extension VideoProject {
     }
     /// Those that can be heard: a muted clip says nothing.
     private var heard: [SpeechPlacement] { speechPlacements.filter { p in p.cut.map { cuts[$0].volume != 0 } ?? true } }
-    var shownSubtitles: [ShownLine] { SpeechText.shown(subtitleLines, heard) }
+    var shownSubtitles: [ShownLine] { shownBoth.all }
+    /// `SpeechText.single(shownSubtitles)`: what the picture and the files use, one line at a time.
+    var shownSingle: [ShownLine] { shownBoth.single }
+    private var shownBoth: (all: [ShownLine], single: [ShownLine]) {
+        if let m = shownMemo { return m }
+        let all = SpeechText.shown(subtitleLines, heard), made = (all: all, single: SpeechText.single(all))
+        shownMemo = made
+        return made
+    }
 
     /// What has to be listened to: each source with sound, from its first used second to its last.
     private var speechRanges: [(source: String, file: URL, from: Double, to: Double)] {
