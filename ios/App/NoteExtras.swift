@@ -24,6 +24,11 @@ struct NoteInbox: Codable, Equatable {
         entries.insert(Entry(id: (noteId ?? "note") + "@" + String(Int(at.timeIntervalSince1970)), kind: kind, text: text, project: project, at: at), at: 0)
         if entries.count > Self.limit { entries.removeLast(entries.count - Self.limit) }
     }
+    /// `add`, unless this news stands in the history of that day already (a silenced one comes with every fetch).
+    mutating func keep(noteId: String, text: String, project: String?, at: Date = Date(), calendar: Calendar = .current) {
+        guard !entries.contains(where: { $0.id.hasPrefix(noteId + "@") && calendar.isDate($0.at, inSameDayAs: at) }) else { return }
+        add(noteId: noteId, text: text, project: project, at: at)
+    }
     /// Entries older than `days` are dropped (the inbox is a short memory, not an archive).
     mutating func prune(now: Date = Date(), days: Int = 30) {
         entries.removeAll { now.timeIntervalSince($0.at) > Double(days) * 86400 }

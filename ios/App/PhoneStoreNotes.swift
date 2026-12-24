@@ -167,30 +167,39 @@ extension PhoneStore {
             events.append(("reminder:" + p.key, p.key, L("\(p.shownName) is still failing", "\(p.shownName) schlägt weiter fehl")))
         }
         // An incident open for over a day: once a day, so it gets closed (with its summary) instead of forgotten.
-        for i in IncidentStore.dueReminders() {
+        // Marked further down, only when it is really told.
+        let incidents = IncidentStore.dueReminders()
+        for i in incidents {
             let who = PhoneStore.hideNames ? "" : " (" + i.name + ")"
             events.append(("incident:" + i.id, i.project, L("An incident\(who) is open for over a day. End it?", "Ein Vorfall\(who) ist seit über einem Tag offen. Beenden?")))
-            IncidentStore.markReminded(i)
         }
         // From the Mac's phone feed: a certificate or domain that runs out, the budget gone over. Not about one project.
         if let f = feed, !demo { for i in FeedNotes.items(f, hideNames: PhoneStore.hideNames, showCosts: ManagedConfig.current.costs(user: true),
                                                                    admin: [nil, .admin].contains(ManagedConfig.current.role)) { events.append((i.id, "feed", i.text)) } }
         let d = UserDefaults.standard
-        if !events.isEmpty { d.set(Date(), forKey: RefreshPlan.changedKey) }
         let failuresOnly = d.bool(forKey: NoteChoice.failuresOnlyKey) || FocusNotes.failuresOnly()
         let muted = d.stringArray(forKey: NoteChoice.mutedKey) ?? [], hidden = Snooze.active(), quiet = QuietHours.active()
         let onCall = OnCallMode.active()
-        events.removeAll { e in
+        func wanted(_ e: (id: String, key: String, text: String), quiet: Bool) -> Bool {
             let kind = e.id.split(separator: ":").first.map(String.init) ?? ""
-            return !OnCallMode.wanted(kind: kind, production: true, onCall: onCall,
-                                      usual: NoteChoice.wanted(id: e.id, key: e.key, failuresOnly: failuresOnly, muted: muted, hidden: hidden[e.key] != nil, quiet: quiet))
+            return OnCallMode.wanted(kind: kind, production: true, onCall: onCall,
+                                     usual: NoteChoice.wanted(id: e.id, key: e.key, failuresOnly: failuresOnly, muted: muted, hidden: hidden[e.key] != nil, quiet: quiet))
         }
+        // Held back by quiet hours or "Mute for today" only: no note now, but it stands in the history.
+        for e in events where wanted(e, quiet: false) && (Notes.muted || !wanted(e, quiet: quiet)) && !(e.id.hasPrefix("failed:") && onCall) {
+            await Notes.keep(e.text, project: e.key, id: e.id)
+        }
+        events.removeAll { !wanted($0, quiet: quiet) }
         // Once per deploy, marked only when it is really told. Every note of the feed: its id names the day, month or step.
         events.removeAll { e in e.key == "feed" && (Notes.muted || !FeedNotes.take(e.id)) }
         events.removeAll { e in e.id.hasPrefix("reminder:") && (Notes.muted || !FailureReminder.take(projects.first { $0.key == e.key }?.latestId ?? e.key)) }
         events.removeAll { e in e.id.hasPrefix("stale:") && (Notes.muted || !StaleWaiting.take(e.key)) }
         events.removeAll { e in e.id.hasPrefix("queued:") && (Notes.muted || !QueueAlarm.take(projects.first { $0.key == e.key }?.latestId ?? e.key)) }
+        events.removeAll { e in e.id.hasPrefix("incident:") && Notes.muted }
+        for i in incidents where events.contains(where: { $0.id == "incident:" + i.id }) { IncidentStore.markReminded(i) }
         guard !events.isEmpty else { return }
+        // News, after what was told before or is silenced is gone: the background fetch looks again sooner.
+        d.set(Date(), forKey: RefreshPlan.changedKey)
         // A few: one note each, with a fixed id, so the same news replaces itself instead of piling up.
         // Many: one summary that says how many more there are.
         if events.count <= 3 {
@@ -208,7 +217,9 @@ extension PhoneStore {
         } else {
             let more = events.count - 3
             await Notes.post(events.prefix(3).map(\.text).joined(separator: " · ") + " · " + L("+\(more) more", "+\(more) weitere"),
-                             project: nil, id: "summary", news: true)
+                             project: nil, id: "summary", news: true, inbox: false)
+            // The history holds each one, also those behind "+N more". Muted ones are kept above.
+            if !Notes.muted { for e in events { await Notes.keep(e.text, project: e.key == "feed" ? nil : e.key, id: e.id) } }
         }
     }
 }
