@@ -590,8 +590,8 @@ prs_run() {  # prs_run <dry: 1 or "">
       printf '%s\n' "$busy" | grep -qxF "$(jq -r '"\(.repo | ascii_downcase)\t\(.head)"' <<<"$row")" && continue
       gh pr ready "$(jq -r .pr <<<"$row")" --repo "$(jq -r .repo <<<"$row")" </dev/null >/dev/null 2>&1 \
         && prs_event ready "$row" "done" "marked ready for review"
-    done 3< <(jq -c --argjson done "$(jq -c '.readied // {}' <<<"$PRS_RUN_STATE")" '.prs[] | select(.state == "draft" and (.head // "" | startswith("rescue/") | not)
-      and ($done["\(.repo)#\(.pr)"] == null))' <<<"$report")
+    done 3< <(jq -c --slurpfile st <(printf '%s' "$PRS_RUN_STATE") '.prs[] | select(.state == "draft" and (.head // "" | startswith("rescue/") | not)
+      and ($st[0].readied["\(.repo)#\(.pr)"] == null))' <<<"$report")
   fi
 
   # Ready ones first: merged before any conflict is resolved (minutes each), so they never wait a whole pass; the

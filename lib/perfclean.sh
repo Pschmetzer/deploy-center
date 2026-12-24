@@ -260,7 +260,7 @@ perf_reap_main() {
   [ "$quiet" = 1 ] || [ "${json:-0}" = 1 ] || echo "Stopped $n process tree(s), about $gb GB RSS."
   [ "$notify" != 0 ] || return 0
   if declare -F disk_de >/dev/null && disk_de; then
-    perf_notify "$n $([ "$n" = 1 ] && echo "hängenden oder verwaisten Prozessbaum" || echo "hängende oder verwaiste Prozessbäume") gestoppt" "Etwa ${gb/./,} GB. Details: ~/.config/deploys/perf/clean.log"
+    perf_notify "$n $([ "$n" = 1 ] && echo "hängender oder verwaister Prozessbaum" || echo "hängende oder verwaiste Prozessbäume") gestoppt" "Etwa ${gb/./,} GB. Details: ~/.config/deploys/perf/clean.log"
   else perf_notify "Stopped $n hung or orphaned process tree$([ "$n" = 1 ] || echo s)" "About $gb GB. Details: ~/.config/deploys/perf/clean.log"; fi
 }
 
