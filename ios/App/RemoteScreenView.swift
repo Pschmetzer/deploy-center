@@ -60,6 +60,7 @@ final class ScreenSession: ObservableObject {
             Task { @MainActor in
                 guard let self, c === self.conn else { return }
                 if let data { self.buffer.append(data); self.handle(c) }
+                guard c === self.conn else { return }    // the message closed it and said why
                 if done || err != nil {
                     if self.live { self.close(L("The Mac ended it.", "Der Mac hat beendet.")) }
                     else if self.connected { self.close(L("The Mac ended it before a picture came. Is this iPhone paired and screen sharing still on?",

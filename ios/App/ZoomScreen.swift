@@ -16,10 +16,14 @@ struct ZoomScreen: UIViewRepresentable {
     /// A drag that knows where the finger went down (the pan itself only starts after some movement).
     final class Drag: UIPanGestureRecognizer {
         private(set) var down = CGPoint.zero
+        /// A second finger came: a zoom (even when the first one already moved), so nothing is dragged on the Mac.
+        private(set) var zoomed = false
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
             if numberOfTouches == 0, let t = touches.first { down = t.location(in: view) }
+            if let view, (event.touches(for: view)?.count ?? 0) > 1 { zoomed = true }
             super.touchesBegan(touches, with: event)
         }
+        override func reset() { super.reset(); zoomed = false }
     }
 
     final class Box: UIScrollView, UIScrollViewDelegate {
@@ -55,7 +59,7 @@ struct ZoomScreen: UIViewRepresentable {
             touched(p, p)
         }
         @objc private func dragged(_ g: UIPanGestureRecognizer) {
-            guard g.state == .ended, let g = g as? Drag, let a = fraction(g.down), let b = fraction(g.location(in: picture)) else { return }
+            guard g.state == .ended, let g = g as? Drag, !g.zoomed, let a = fraction(g.down), let b = fraction(g.location(in: picture)) else { return }
             touched(a, b)
         }
         private func fraction(_ p: CGPoint) -> CGPoint? {
