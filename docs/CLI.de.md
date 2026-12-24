@@ -567,7 +567,7 @@ deploys repo-match my-project | --all [--json]   # aus welchem deiner GitHub-Rep
 deploys cancel my-project [<id>]        # einen laufenden Build stoppen, auf jeder Plattform
 deploys metrics --out /var/lib/node_exporter/deploys.prom   # wartende Commits, Alter, Fehler als Prometheus-Text
 deploys gitlab set-token                 # ein GitLab-Token in den Schlüsselbund (liest von stdin; GITLAB.de.md)
-deploys costs [days]   # Vercel-Kosten pro Tag (nur Vercel)
+deploys costs [days]   # Vercel-Kosten pro Tag (nur Vercel); nennt je Dienst und Projekt, was deutlich über dem Üblichen liegt (3-fach des Medians der 14 Tage davor und $1 mehr; braucht 8 Tage), ebenso `deploys morning`
 deploys simulate [--days 30]            # Schätzung: Auto-Deploy einen Monat vs. einmal am Tag (siehe SAVINGS.de.md)
 deploys ledger                          # Schätzung: gesparte Builds und Geld seit Auto-Deploy aus ist
 deploys ledger --project web   # nur ein Projekt (simulate und ledger; auch --platform vercel)

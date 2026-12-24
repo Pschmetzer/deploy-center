@@ -1674,7 +1674,10 @@ cost_day() {
           | map({name:(.[0].ServiceName // .[0].ChargeDescription // "?"), cost:(map(.BilledCost) | add // 0)})),
         build:(map(select(.ServiceCategory=="Build & Deploy" or ((.ServiceName // "")|test("Build")))) | map(.BilledCost) | add // 0),
         projects:(map(select((.ServiceName // "")|test("Build"))) | group_by(.Tags.ProjectName // "?")
-          | map({name:(.[0].Tags.ProjectName // "?"), build:(map(.BilledCost)|add)}))}' \
+          | map({name:(.[0].Tags.ProjectName // "?"), build:(map(.BilledCost)|add)})),
+        items:(group_by([.ServiceName // .ChargeDescription // "?", .Tags.ProjectName])
+          | map({service:(.[0].ServiceName // .[0].ChargeDescription // "?"), project:.[0].Tags.ProjectName, cost:(map(.BilledCost) | add // 0)})
+          | map(select(.cost > 0)))}' \
     > "$out/$from.json" 2>/dev/null || true
 }
 par_fn cost_day days_ago test_today

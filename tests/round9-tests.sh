@@ -111,6 +111,17 @@ nr() { ( export DEPLOYS_LIB=1 DEPLOYS_CONFIG="$tmp/nrcfg"; . ./deploys 2>/dev/nu
 expect "all_json: an unready host changes neither list nor exit" "$(nr | tr '\n' ' ')" "[] 0 "
 expect "all_json: only the host you turned on is named" "$(cat "$tmp/nr.err")" "Warning: Netlify is on but not set up, so it was not read. See: deploys providers"
 
+# Costs far above usual, per service and project: every charge counts, not only builds; 3 times the median and $1 more.
+mkdir -p "$tmp/cost"
+spikes() { ( export DEPLOYS_LIB=1; . ./deploys 2>/dev/null; rm -f "$tmp/cost"/*
+  for n in 1 2 3 4 5 6 7 8; do
+    big=2; [ "$n" != 8 ] || big=9
+    vercel_cli() { printf '{"BilledCost":%s,"ServiceName":"Functions","Tags":{"ProjectName":"web"}}\n{"BilledCost":2,"ServiceName":"Data Transfer","Tags":{"ProjectName":"web"}}\n{"BilledCost":%s,"ServiceName":"Image Optimization","Tags":{}}\n' "$big" "$([ "$n" = 8 ] && echo 0.9 || echo 0.1)"; }
+    cost_day "2026-01-0$n" "2026-01-0$n" "" "$tmp/cost"
+  done
+  cat "$tmp/cost"/*.json | jq -sc --argjson b '{}' --arg off "" --argjson complete true --argjson want 8 "$COSTS_JQ" ); }
+expect "costs: the one service far above usual is named" "$(spikes | jq -c '.spikes')" '[{"day":"2026-01-08","service":"Functions","project":"web","cost":9,"usual":2}]'
+
 # cert_days_left (idea 34) with a fake openssl
 cat > "$tmp/fakebin/openssl" <<'OSSL'
 #!/bin/bash

@@ -258,7 +258,13 @@ struct Costs: Decodable {
     /// two weeks after `offDay` the window of `costs 14` no longer holds a day before it.
     struct Baseline: Codable, Equatable { let offDay: String; let perDay: Double; let days: Int }
     var baseline: Baseline? = nil
-    private enum CodingKeys: String, CodingKey { case days, projects, offDay, buildsComplete }
+    /// One service of one project far above its usual day (`spikes` of `deploys costs`): a warning only.
+    struct Spike: Decodable, Identifiable {
+        let day: String; let service: String; let project: String?; let cost: Double; let usual: Double
+        var id: String { day + service + (project ?? "") }
+    }
+    var spikes: [Spike]? = nil
+    private enum CodingKeys: String, CodingKey { case days, projects, offDay, buildsComplete, spikes }
 
     /// What one build of a project cost on average, only when every build of the week was counted.
     func perBuild(_ name: String) -> Double? {

@@ -177,6 +177,12 @@ struct CostsSheet: View {
                 Text(L("Dearest project: ", "Teuerstes Projekt: ") + Demo.mask(top.name) + " · " + money(top.build))
                     .font(.caption).foregroundStyle(.secondary)
             }
+            ForEach(costs.spikes ?? []) { s in
+                let what = s.service + (s.project.map { " · " + Demo.mask($0) } ?? "")
+                Text(L("Far above usual on \(s.day): \(what) \(money(s.cost)), usually \(money(s.usual))",
+                       "Deutlich über dem Üblichen am \(s.day): \(what) \(money(s.cost)), sonst \(money(s.usual))"))
+                    .font(.caption.weight(.medium)).foregroundStyle(Color.warningText)
+            }
             if let f = CostInsights.failedBuildCost(Journal.load(limit: Journal.maxEntries), since: Date().addingTimeInterval(-7 * 86_400), perBuild: costs.perBuild) {
                 Text(L("of which \(money(f.usd)) for \(plural(f.count, "build", "builds")) that failed (estimate)",
                        "davon \(money(f.usd)) für \(plural(f.count, "Build", "Builds")), die fehlschlugen (geschätzt)"))
