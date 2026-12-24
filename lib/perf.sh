@@ -90,7 +90,8 @@ perf_session_pids() {
 # runner with a worker pool (vitest, jest, playwright, next build: the --maxWorkers / --workers / -w flag, else the
 # node processes seen below it, else the runner's default: cores - 1, playwright cores / 2), at least 2 for a tsc with
 # a heap of 4 GB or more (--max-old-space-size) and for a tree over 4 GB RSS. The cap compares against the sum.
-# A process is named after its program's path (a second ps with comm, which keeps spaces: "Google Chrome"), with
+# A process is named after its program's path (a second ps with comm, which keeps spaces: "Google Chrome"; a comm that
+# is no path is a title with arguments, "npm exec … --key …": only the first word of args then), with
 # " (Simulator)" for one in CoreSimulator and " (Build)" for one in .build or DerivedData; a script under node, npm …
 # in runs keeps the script's name.
 # A session is a Claude Code process (by its path: the Claude app's claude-code, the native install's versions folder,
@@ -113,7 +114,7 @@ perf_procs() {
       if (a ~ /next dev|next-server|vite( |$)|webpack-dev|nodemon|esbuild/) return "dev"
       if (a ~ /Xcode\.app|swiftc|swift-frontend|sourcekit|clang|\/ld( |$)/) return "xcode"
       return "other" }
-    function pname(p,   c, s) { c = CM[p]; if (c == "") { c = A[p]; sub(/ .*/, "", c) }
+    function pname(p,   c, s) { c = CM[p]; if (substr(c, 1, 1) != "/") { c = A[p]; sub(/ .*/, "", c) }
       s = (c ~ /\/CoreSimulator\//) ? " (Simulator)" : (c ~ /\/(\.build|DerivedData)\//) ? " (Build)" : ""
       sub(/.*\//, "", c); gsub(/[\\"]/, "", c); return c s }
     $1 == "@S" { sf[$2] = $3 + 0; next }
