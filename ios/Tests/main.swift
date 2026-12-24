@@ -445,6 +445,18 @@ fNone.failed = 2
 check(fNone.failureLine(stale: true) == "fehlgeschlagen", "filtered: an old failure is still a failure")
 fNone.failed = 0; fNone.projects = []; fNone.cutShort = true
 check(fNone.failureLine(stale: false) == "Nicht in der Kurzliste: App öffnen", "filtered: only failed in a cut list does not claim nothing failed")
+do {
+    var s = DeploySnapshot.sample
+    check(s.spokenAge(stale: false) == "" && !s.spokenAge(stale: true).isEmpty, "widgets: VoiceOver hears that the data is old, and only then")
+    s.onlyFailed = true; s.failed = 0
+    check(s.spokenAge(stale: true) == "", "widgets: not said twice when the failure line says out of date")
+    s.failed = 1
+    check(!s.spokenAge(stale: true).isEmpty, "widgets: an old failure count is said to be old")
+}
+check(lostCancelText(URLError(.timedOut), "shop-web")?.contains("shop-web") == true && lostCancelText(APIError(status: 502, message: ""), "shop-web") != nil,
+      "cancel: a lost answer is not said as a failed cancel")
+check(lostCancelText(APIError(status: 409, message: "finished"), "shop-web") == nil && lostCancelText(APIError(status: 401, message: ""), "shop-web") == nil,
+      "cancel: a host's answer stays its own error")
 
 // An error body is masked before it reaches a toast
 check(!(LogMask.mask("vercel deploy --token abcdefSECRET123456 --prod") ?? "").contains("abcdefSECRET123456"), "error body: a token is masked")

@@ -251,6 +251,12 @@ struct DeploySnapshot: Codable, Equatable {
         }
     }
 
+    /// Added to what VoiceOver reads: the header's orange "old:" is not part of that sentence otherwise. Empty where the
+    /// failure line already says it.
+    func spokenAge(stale: Bool) -> String {
+        stale && !(onlyFailed == true && failed == 0) ? text(", out of date", ", veraltet") : ""
+    }
+
     /// The next scheduled deploy still ahead of `date`: a time in the past is not "next".
     func upcomingRun(at date: Date) -> NextRun? { nextScheduled.flatMap { $0.at > date ? $0 : nil } }
 

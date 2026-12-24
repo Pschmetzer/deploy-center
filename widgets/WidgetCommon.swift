@@ -99,7 +99,7 @@ extension DeploySnapshot {
             s = failed > 0 ? w.n(failed, ("failed deploy", "fehlgeschlagener Deploy"), ("failed deploys", "fehlgeschlagene Deploys"))
                            : failureLine(stale: isStale(at: date))
         } else {
-            if notListed && waitingPRs == 0 { return w.notListed }
+            if notListed && waitingPRs == 0 { return w.notListed + spokenAge(stale: isStale(at: date)) }
             s = w("\(w.n(waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) waiting in \(w.n(waitingProjects, ("project", "Projekt"), ("projects", "Projekten")))",
                   "\(w.n(waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) \(waitingPRs == 1 ? "wartet" : "warten") in \(w.n(waitingProjects, ("project", "Projekt"), ("projects", "Projekten")))")
             if building > 0 { s += w(", \(building) building", ", \(building) im Bau") }
@@ -110,7 +110,7 @@ extension DeploySnapshot {
         if let sv = saving, sv.after < sv.before { s += w(", about \(money(sv.month, w)) a month saved", ", etwa \(money(sv.month, w)) im Monat gespart") }
         // The "Demo" mark is hidden from VoiceOver with the rest of the header: say it here.
         if demo { s += w(", demo data", ", Demodaten") }
-        return s + "."
+        return s + spokenAge(stale: isStale(at: date)) + "."
     }
 }
 

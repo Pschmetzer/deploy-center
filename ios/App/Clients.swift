@@ -43,6 +43,14 @@ func deployMayHaveStarted(_ error: Error) -> Bool {
     return false
 }
 
+/// What to say when the answer to "cancel" got lost: the host may have stopped the build all the same. Nil when the
+/// host answered (or was never asked): then the error itself is the message.
+func lostCancelText(_ error: Error, _ name: String) -> String? {
+    guard deployMayHaveStarted(error) else { return nil }
+    return L("No answer to the cancel of \(name). Check whether the build still runs.",
+             "Keine Antwort auf den Abbruch von \(name). Prüfe, ob der Build noch läuft.")
+}
+
 /// What `follow` does with a failed poll.
 enum PollFailure: Equatable {
     case stop                 // a refused key or a deploy that is gone: polling will not help

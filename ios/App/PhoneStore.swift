@@ -931,7 +931,13 @@ final class PhoneStore: ObservableObject, DeployStage {
                                     detail: "Build \(id) canceled from the iPhone", by: auditLogin ?? ""))
             say(L("Build of \(p.shownName) canceled.", "Build von \(p.shownName) abgebrochen."))
             if !followed { await reload() }    // a followed deploy ends its loop itself ("canceled" by this mark, not a failure)
-        } catch { userCanceled.remove(p.key); say(describe(error, p.provider), error: true) }
+        } catch {
+            if let lost = lostCancelText(error, p.shownName) {
+                // The mark stays: a "canceled" end of the followed build is then not reported as a failure.
+                say(lost, error: true)
+                if !followed { await reload() }
+            } else { userCanceled.remove(p.key); say(describe(error, p.provider), error: true) }
+        }
     }
 
     func rollbackTarget(_ p: PhoneProject) async -> RollbackTarget? {
