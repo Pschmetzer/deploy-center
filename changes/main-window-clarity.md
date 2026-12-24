@@ -1,0 +1,3 @@
+- Ended runs of scheduled Claude tasks that left a note no longer count as "waiting on you". `deploys desktop-sessions` names them apart, and they are neither nudged nor archived for it.
+- Control room: only the line that needs a look is orange, no longer the main figure of the tile.
+- "Done today" counts a merged pull request once when several sessions name it, and shows three rows until you ask for all, so the project list starts higher up.

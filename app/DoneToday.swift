@@ -23,7 +23,10 @@ struct DoneTodaySnapshot: Decodable, Equatable {
     let since: Int
     let count: Int
     let sessions: [Session]
-    var merged: Int { sessions.reduce(0) { $0 + $1.prs.filter { $0.state == "MERGED" }.count } }
+    /// Each merged pull request once: two sessions can name the same one.
+    var merged: Int {
+        Set(sessions.flatMap(\.prs).filter { $0.state == "MERGED" }.map { $0.url ?? "\($0.repo ?? "")#\($0.number ?? 0)" }).count
+    }
 }
 
 @MainActor final class DoneTodayMonitor: ObservableObject {
@@ -63,14 +66,14 @@ enum DoneTodayText {
     static func prs(_ p: [DoneTodaySnapshot.PR]) -> String { p.compactMap { $0.number.map { "#\($0)" } }.joined(separator: " ") }
 }
 
-/// The bar under the window's header: shown while something finished today, open by default, the newest six rows
+/// The bar under the window's header: shown while something finished today, open by default, the newest three rows
 /// with "Show all" for the rest.
 struct DoneTodayBar: View {
     @ObservedObject var mon = DoneTodayMonitor.shared
     @AppStorage(LocalSessionsMonitor.key) private var on = true
     @AppStorage("doneTodayOpen") private var open = true
     @State private var all = false
-    private let short = 6
+    private let short = 3
 
     var body: some View {
         Group { bar }.alwaysThere().task { mon.start() }

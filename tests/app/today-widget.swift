@@ -163,6 +163,16 @@ func suite_today() {
            L("and 3 more", "und 3 weitere") + L(" · +1 stopped", " · +1 stehen geblieben"))
     expect("control room: nothing hidden, no line", ControlRoomText.more(none) == nil, true)
     expect("control room: the heading does not say waiting", ControlRoomText.needLook(2), L("2 need a look", "2 brauchen einen Blick"))
+    // Only the line that needs a look is orange: a conflict or a waiting session does not color the main figure.
+    expect("control room: waiting sessions color the detail", ControlRoomText.see(both).alert == .detail, true)
+    expect("control room: no failed deploy, no color", ControlRoomText.ship(changed: 19, deploys: nil).alert == nil, true)
+    // Two sessions that name the same merged pull request count it once.
+    let sameTwice = try! JSONDecoder().decode(DoneTodaySnapshot.self, from: Data("""
+    {"since":0,"count":2,"sessions":[
+     {"id":"a","time":1,"title":"A","folder":"app","summary":"","archived":false,"openUrl":"","prs":[{"state":"MERGED","number":7,"repo":"me/app"}]},
+     {"id":"b","time":2,"title":"B","folder":"app","summary":"","archived":false,"openUrl":"","prs":[{"state":"MERGED","number":7,"repo":"me/app"},{"state":"MERGED","number":7,"repo":"me/web"},{"state":"OPEN","number":8,"repo":"me/app"}]}]}
+    """.utf8))
+    expect("done today: a pull request counts once", sameTwice.merged, 2)
     var busy = none
     busy.mac = .init(level: "yellow", freeGB: 44)
     expect("control room: a busy Mac names the cause", ControlRoomText.steer(busy, cause: "Chrome").detail, "Chrome")
