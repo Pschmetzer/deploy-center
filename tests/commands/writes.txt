@@ -36,6 +36,7 @@ render
 render-job
 render-scale
 rollback
+rollback-prs
 scan
 sentry
 speed
