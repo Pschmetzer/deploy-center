@@ -124,7 +124,8 @@ take=3000; lines='[]'
 # From where the last run ended: when the 3000 newest lines start after it (a busy journal), read further back.
 last="$(jq -r '.lastAt // 0' <<<"$old")"; case "$last" in ''|*[!0-9]*) last=0 ;; esac
 while [ -s "$journal" ] && [ "$take" -lt 96000 ] && [ "$(wc -l < "$journal" | tr -d ' ')" -gt "$take" ] && [ "$last" -gt 0 ]; do
-  first="$(tail -n "$take" "$journal" | head -n 1 | jq -r '.at // empty | try fromdateiso8601 catch 0' 2>/dev/null)"
+  # sed reads to the end: head would close the pipe early, and tail's SIGPIPE ends the whole run (pipefail).
+  first="$(tail -n "$take" "$journal" | sed -n 1p | jq -r '.at // empty | try fromdateiso8601 catch 0' 2>/dev/null)"
   case "$first" in ''|*[!0-9]*) break ;; esac
   [ "$first" -gt $((last - 600)) ] || break
   take=$((take * 2))

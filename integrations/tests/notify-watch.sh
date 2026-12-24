@@ -314,4 +314,13 @@ expect "owner: no later stand-in in the text" "$(posts | grep -c 'away: kim')" 0
 rm -f "$DEPLOYS_CONFIG/owners.json" "$DEPLOYS_CONFIG/deputies.json"
 expect "escalate: a bad value is refused" "$(DEPLOYS_NOTIFY_ESCALATE_AFTER=x w --now $((t0 + 2700)) >/dev/null 2>&1; echo $?)" 1
 
+# A journal longer than the 3000 lines read at once (only the app shortens it): the run goes through.
+export DEPLOYS_CONFIG="$tmp/cfg-long"; j="$tmp/j-long.jsonl"; : > "$tmp/posts"
+add '{"at":"2026-12-11T09:00:00Z","platform":"Vercel","name":"long-one","result":"live"}'
+w --now $t0 >/dev/null
+awk 'BEGIN { for (i = 0; i < 3500; i++) print "{\"at\":\"2026-12-11T09:30:00Z\",\"platform\":\"cli\",\"name\":\"disk\",\"result\":\"live\",\"detail\":\"line " i "\"}" }' >> "$j"
+add '{"at":"2026-12-11T09:59:00Z","platform":"Vercel","name":"long-one","result":"failed"}'
+expect "a journal over 3000 lines: the run ends well" "$(w --now $t0 >/dev/null 2>&1; echo $?)" 0
+expect "and the new failure is posted" "$(posts | grep -c 'long-one is Failed')" 1
+
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
