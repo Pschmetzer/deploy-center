@@ -88,6 +88,14 @@ final class RemoteOutbox: ObservableObject {
 
     private func persist() { if let d = try? JSONEncoder().encode(log) { UserDefaults.standard.set(d, forKey: Self.storeKey) } }
 
+    static let shellHistoryKey = "remoteShellHistory"
+    /// The commands sent, their answers (clipboard or file contents among them) and the terminal's history.
+    func clearLog() {
+        log = RemoteLog()
+        UserDefaults.standard.removeObject(forKey: Self.storeKey)
+        UserDefaults.standard.removeObject(forKey: Self.shellHistoryKey)
+    }
+
     /// Asks the Mac to pair: the public key goes out as `pair.<device>`; the person compares the fingerprint on both screens.
     func requestPairing(name: String) {
         if let why = ManagedConfig.current.refusal(.macRemote) { problem = why; return }

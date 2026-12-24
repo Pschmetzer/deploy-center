@@ -56,6 +56,7 @@ struct RemoteView: View {
             Section(L("Sent", "Gesendet")) {
                 if box.log.entries.isEmpty { Text(L("Nothing sent yet.", "Noch nichts gesendet.")).foregroundStyle(.secondary) }
                 ForEach(box.log.entries) { e in NavigationLink { RemoteResultView(entryID: e.id) } label: { RemoteRow(entry: e) } }
+                if !box.log.entries.isEmpty { Button(L("Delete history", "Verlauf löschen"), role: .destructive) { box.clearLog() } }
             }
         }
         .navigationTitle(L("Mac remote", "Mac fernsteuern"))

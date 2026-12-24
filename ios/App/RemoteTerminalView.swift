@@ -24,6 +24,8 @@ struct RemoteTerminalView: View {
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding()
             }
+            // Opens at the newest command and stays there as answers come.
+            .defaultScrollAnchor(.bottom)
             if let p = box.problem { Text(p).font(.caption).foregroundStyle(.red).padding(.horizontal) }
             Divider()
             HStack {
@@ -35,14 +37,17 @@ struct RemoteTerminalView: View {
             }.padding()
         }
         .navigationTitle(L("Terminal", "Terminal"))
+        .toolbar { if !runs.isEmpty || !history.isEmpty { Button(L("Delete history", "Verlauf löschen"), role: .destructive) { box.clearLog() } } }
         .task { box.refresh(); box.watch() }
     }
 
     private func run() {
         let c = command.trimmingCharacters(in: .whitespacesAndNewlines)
         guard RemoteCommand.shapeOK("command", c) else { return }
-        historyRaw = ([c.replacingOccurrences(of: "\n", with: " ")] + history.filter { $0 != c }).prefix(30).joined(separator: "\n")
+        // Kept and shown masked: a command can carry a password. One that cannot be masked is not kept.
+        let kept = LogMask.mask(c.replacingOccurrences(of: "\n", with: " "))
+        if let kept { historyRaw = ([kept] + history.filter { $0 != kept }).prefix(30).joined(separator: "\n") }
         command = ""
-        Task { await box.send("shell.run", ["command": c], title: String(c.prefix(120))) }
+        Task { await box.send("shell.run", ["command": c], title: String((kept ?? "…").prefix(120))) }
     }
 }

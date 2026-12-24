@@ -384,7 +384,7 @@ struct AppDataView: View {
 
     private func clear() {
         let had = bytes
-        HistoryCache.clear(); RecentSearches.clear(); LogCache.clear()
+        HistoryCache.clear(); RecentSearches.clear(); LogCache.clear(); RemoteOutbox.shared.clearLog()
         try? FileManager.default.removeItem(at: Background.lastURL)
         read()
         // What it freed, said and felt (IDEEN-74 ui 1299).
