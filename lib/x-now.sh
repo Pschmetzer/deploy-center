@@ -84,18 +84,19 @@ watch_then() {
 
 # `deploys now [--json]`: waiting, failing, speed, disk and what to do next.
 x_now_main() {
-  local list rc=0 fail speed='{}' free days=""
+  local list rc=0 fail speed='{}' free days="" fok=true
   [ $# = 0 ] || die "Usage: deploys now [--json]"
   list="$(changed_json 2>/dev/null)" || rc=$?
   nonblank "$list" || list="[]"
   fail="$("$SELF" failing --json 2>/dev/null)" || true
-  nonblank "$fail" || fail='{"failing":0,"projects":[]}'
+  # No readable answer from `failing` is not "0 failing": it is said as unknown.
+  jq -e '(.failing | type) == "number"' <<<"${fail:-}" >/dev/null 2>&1 || { fok=false; fail='{"failing":0,"projects":[]}'; }
   ! declare -F speed_conf >/dev/null || speed="$(speed_conf 2>/dev/null | jq -c '{on:(.on == true), deploy:(.deploy == true)}' 2>/dev/null)" || speed='{}'
   [ -n "$speed" ] || speed='{}'
   free="$(disk_free_kb 2>/dev/null)" || free=0
   ! declare -F disk_history_json >/dev/null || days="$(disk_history_json 2>/dev/null | jq -r '.daysUntilFull // empty' 2>/dev/null)" || days=""
   local out
-  out="$(jq -nc --argjson l "$list" --argjson f "$fail" --argjson s "$speed" --argjson free "${free:-0}" --arg days "$days" --argjson ok "$([ "$rc" = 0 ] && echo true || echo false)" '
+  out="$(jq -nc --argjson l "$list" --argjson f "$fail" --argjson s "$speed" --argjson free "${free:-0}" --arg days "$days" --argjson fok "$fok" --argjson ok "$([ "$rc" = 0 ] && echo true || echo false)" '
     # Projects of one repo and branch share their waiting commits: counted once, as the app does.
     def repokey: ascii_downcase | sub("^(https://)?(http://)?(git@github\\.com:)?(github\\.com/)?"; "") | sub("/+$"; "") | sub("\\.git$"; "");
     def commits: [to_entries[] | .key as $n | .value | {c: (.pendingCommits // 0),
@@ -103,13 +104,13 @@ x_now_main() {
       | group_by(.k) | map(map(.c) | max) | add // 0;
     {complete:$ok,
      waiting:{projects:($l | length), commits:($l | commits), names:($l | sort_by(.oldestPendingAt // 9999999999999) | map(.name))},
-     failing:{projects:($f.failing // 0), names:[($f.projects // [])[] | .name]},
+     failing:{projects:($f.failing // 0), known:$fok, names:[($f.projects // [])[] | .name]},
      speed:$s, disk:{freeKB:$free, daysUntilFull:($days | tonumber? // null)}}')"
   if [ "${json:-0}" = 1 ]; then echo "$out"; return 0; fi
   jq -r 'def names: if length == 0 then "" else " (" + (.[0:3] | join(", ")) + (if length > 3 then ", …" else "" end) + ")" end;
     "Waiting: \(.waiting.projects) project\(if .waiting.projects == 1 then "" else "s" end), \(.waiting.commits) commit\(if .waiting.commits == 1 then "" else "s" end)\(.waiting.names | names)\(if .complete then "" else " – not everything could be read" end)",
-    "Failing: \(.failing.projects)\(.failing.names | names)",
+    "Failing: \(if .failing.known then "\(.failing.projects)\(.failing.names | names)" else "unknown (deploys doctor)" end)",
     "Speed:   \(if .speed.on == true then "on" + (if .speed.deploy == true then ", ships after merges" else ", merges only" end) else "off" end)",
     "Disk:    \(.disk.freeKB / 1048576 | floor) GB free\(if .disk.daysUntilFull != null then ", full in about \(.disk.daysUntilFull) day\(if .disk.daysUntilFull == 1 then "" else "s" end)" else "" end)",
-    "Next:    \(if .failing.projects > 0 then "deploys logs \(.failing.names[0])" elif .waiting.projects > 0 then "deploys changed --why" else "nothing to do" end)"' <<<"$out"
+    "Next:    \(if .failing.known and .failing.projects > 0 then "deploys logs \(.failing.names[0])" elif (.complete | not) or (.failing.known | not) then "deploys doctor" elif .waiting.projects > 0 then "deploys changed --why" else "nothing to do" end)"' <<<"$out"
 }

@@ -1,0 +1,2 @@
+- The security check finds dead code with fallow (exports, types and packages nothing uses), broken shell scripts with shellcheck, and more bugs in React hooks, comparisons and Python.
+- `deploys nightly backlog on` gives Claude the findings that were there before too, 15 per repo and night; `deploys nightly limit off` lifts the limit of two fix scans a night.

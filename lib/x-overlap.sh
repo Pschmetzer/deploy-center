@@ -116,19 +116,21 @@ overlap_local() {
 
 # overlap_tell <report>: each pair not told before, through notify_send; prints the report with "told" (the new keys).
 overlap_tell() {
-  local st f="$CONFIG_DIR/overlap-state.json" new sent='[]' t k
+  local st f="$CONFIG_DIR/overlap-state.json" new sent='[]' loc='[]' t k done_local
   st="$(jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null || echo '{}')"
   new="$(jq -c --argjson s "$st" '[.pairs[] | select(.key as $k | ($s.told // []) | index($k) | not)]' <<<"$1")"
   while IFS= read -r t; do
     [ -n "$t" ] || continue
     k="$(jq -r .key <<<"$t")"
-    if declare -F notify_send >/dev/null; then notify_send "$(jq -r '"Possible double work in \(.repo): \(.a.label) and \(.b.label)" + (if .files > 0 then ", \(.files) shared file(s)" else ", similar title" end) + ". deploys overlap"' <<<"$t")" || continue
+    done_local=0; jq -e --arg k "$k" '(.local // []) | index($k) != null' <<<"$st" >/dev/null 2>&1 && done_local=1
+    # Desktop and own command said it once; a failed webhook is the only thing tried again.
+    if declare -F notify_send >/dev/null; then DEPLOYS_NOTIFY_LOCAL_DONE="$done_local" notify_send "$(jq -r '"Possible double work in \(.repo): \(.a.label) and \(.b.label)" + (if .files > 0 then ", \(.files) shared file(s)" else ", similar title" end) + ". deploys overlap"' <<<"$t")" || { loc="$(jq -c --arg k "$k" '. + [$k]' <<<"$loc")"; continue; }
     else af_notify "$(jq -r '"Possible double work in \(.repo): \(.a.label) and \(.b.label)"' <<<"$t")" >/dev/null; fi
     sent="$(jq -c --arg k "$k" '. + [$k]' <<<"$sent")"
   done < <(jq -c '.[]' <<<"$new")
   mkdir -p "$CONFIG_DIR" 2>/dev/null || true
   # A pair that is gone drops out, so it is told again when it comes back.
-  jq -n --argjson s "$st" --argjson sent "$sent" --argjson r "$1" '{told: ((($s.told // []) + $sent) | unique | map(select(. as $k | [$r.pairs[].key] | index($k))))}' \
+  jq -n --argjson s "$st" --argjson sent "$sent" --argjson loc "$loc" --argjson r "$1" '{told: ((($s.told // []) + $sent) | unique | map(select(. as $k | [$r.pairs[].key] | index($k)))), local: ((($s.local // []) + $loc) | unique | map(select(. as $k | ([$r.pairs[].key] | index($k)) and (($sent | index($k)) | not))))}' \
     | atomic_write "$f" 2>/dev/null || true
   jq -c --argjson sent "$sent" '. + {told: $sent}' <<<"$1"
 }

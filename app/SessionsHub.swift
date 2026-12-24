@@ -479,9 +479,9 @@ struct WindowSightProbe: NSViewRepresentable {
 }
 
 struct SessionsHubView: View {
-    enum Pick: Hashable { case new, session(String) }
+    enum Pick: Hashable { case starter, new, session(String) }
     @ObservedObject private var hub = SessionsHub.shared
-    @State private var pick: Pick? = .new
+    @State private var pick: Pick? = .starter
     @State private var search = ""
     @State private var allCloud = false
     @State private var sight = WindowSight()
@@ -490,6 +490,7 @@ struct SessionsHubView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $pick) {
+                Label(L("Hand out tasks", "Aufgaben verteilen"), systemImage: "square.stack.3d.up").tag(Pick.starter)
                 Label(L("New session", "Neue Sitzung"), systemImage: "plus").tag(Pick.new)
                 let local = HubText.sorted(hub.local, search: search)
                 section(L("Needs you", "Braucht dich"), local.filter { $0.status == .asks })
@@ -509,6 +510,8 @@ struct SessionsHubView: View {
             if case .session(let id)? = pick {
                 if let s = (hub.local + hub.cloud).first(where: { $0.id == id }) { HubConversation(s: s).id(id) }
                 else { Text(L("The session has ended.", "Die Sitzung ist beendet.")).foregroundStyle(.secondary) }
+            } else if pick == .starter {
+                SessionStarterView()
             } else {
                 HubComposer { started in if let started { pick = .session(started) } }
             }
