@@ -122,6 +122,9 @@ def main():
     for a in actions:
         if a != "deleteKey" and not re.search(r"(?:refusal|refusedByRole|managedShare)\(\.%s\b" % a, app):
             problems.append(f"ManagedConfig.Action.{a}: nobody in ios/App asks for it")
+    for helper in ("spotlight", "undoSeconds", "screenshotGuard", "widgetDetails", "liveActivities", "costs"):
+        if f".{helper}(user:" not in app:
+            problems.append(f"ManagedConfig.{helper}(user:): nobody in ios/App asks for it")
     for p in problems:
         print("FAIL", p)
     print(f"managed config: {len(swift_keys)} keys, {len(codes)} policy codes, {len(samples)} sample profiles, {len(problems)} problems")
