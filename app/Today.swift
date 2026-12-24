@@ -224,7 +224,7 @@ extension Store {
         if !Self.journalLoading {
             Self.journalLoading = true
             Task { [weak self] in
-                let entries = await Task.detached(priority: .utility) { Journal.load(limit: 300) }.value
+                let entries = await Task.detached(priority: .utility) { Journal.load(limit: SearchJournal.limit) }.value
                 // The stamp from before the read: a line written meanwhile makes the next call read again.
                 Self.journalCache = (stamp, size, entries)
                 Self.journalLoading = false

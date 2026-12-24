@@ -107,7 +107,7 @@ struct ListSearch: Equatable {
         case "approved", "needs-approval": return Approvals.matches(s, approval)
         case "failed": return p.failed
         case "building": return p.building
-        case "waiting": return p.group == .waiting
+        case "waiting": return p.waits
         case "live": return p.group == .live
         case "changed": return p.changed
         case "pinned": return pinned
@@ -228,7 +228,7 @@ enum ListHeadline {
     }
 
     static func line(_ all: [PhoneProject], today: (total: Int, failed: Int)? = nil) -> String {
-        let waiting = all.filter { $0.group == .waiting }.count
+        let waiting = all.waitingOnly.count
         let failed = all.filter(\.failed).count
         let building = all.filter(\.building).count
         var parts: [String] = []

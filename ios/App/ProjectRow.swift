@@ -50,7 +50,7 @@ struct Summary: View {
                                             marked: active == .building), said: SummaryWords.said(c.building, .building), marked: active == .building, rows: shown(\.building))
         let projects = pick(.waiting, Stat(value: c.waiting, label: c.waiting == 1 ? L("project waiting", "Projekt wartet") : L("projects waiting", "Projekte warten"), tint: .primary,
                                            inline: inline, marked: active == .waiting), said: SummaryWords.said(c.waiting, .waiting), marked: active == .waiting,
-                            rows: shown { $0.group == .waiting })
+                            rows: shown(\.waits))
         let prs = prButton(c)
         switch style {
         case .column:
@@ -77,7 +77,7 @@ struct Summary: View {
     private func prButton(_ c: SummaryCounts) -> some View {
         let words = c.prs == 1 ? L("PR waiting", "PR wartet") : L("PRs waiting", "PRs warten")
         return button(Stat(value: c.prs, label: words, tint: .primary, inline: AdaptiveLayout.summary(AdaptiveLayout.TextScale(size)) == .column, marked: prsActive),
-                      said: SummaryWords.said(c.prs, .prs), marked: prsActive, empty: c.prs == 0, rows: shown { ($0.pendingPRs ?? 0) > 0 && $0.group == .waiting },
+                      said: SummaryWords.said(c.prs, .prs), marked: prsActive, empty: c.prs == 0, rows: shown { ($0.pendingPRs ?? 0) > 0 && $0.waits },
                       action: onPRs)
     }
 

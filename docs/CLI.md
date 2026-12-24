@@ -117,7 +117,7 @@ deploys env-diff warn on|off|status     # off by default: deploys preview and de
 deploys env-check <project> [--json]   # names the waiting code reads (process.env.X, os.environ, os.Getenv, env::var, getenv …) that production does not have; names only, exit 1 as a gate, 3 when not every file could be searched (Vercel, Render)
 deploys group list | add <name> <p>... | remove <name> | run <name> [--preview] [--yes]   # your own ordered groups (groups.json in the config folder): `run` deploys one member after the other, waits until each is live and stops at the first failure. Without --yes it asks on a terminal and otherwise only shows the order. Team groups: `deploys deploy group:<name>`
 deploys prepare on [HH:MM] [--weekdays] [--when-green] [--no-freeze] [--yes] [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>] | off | status | show | run   # a conditional morning job: it checks its conditions (CI green, no closed deploy window), saves what would go live (`prepare show`) and starts NOTHING, unless --yes is stored in the entry; then it runs `deploy-changed --yes`. It never uses --force through a closed window
-deploys creds [--max-age 90] [--json]   # per platform: where its key comes from (environment, keychain, login), if it works, how old a keychain key is. Reads only; never shows a key.
+deploys creds [--max-age 90] [--json]   # per platform: where its key comes from (environment, keychain, login), whether the host accepts it (asked there; `state`: ok, missing, rejected, unreachable, incomplete), how old a keychain key is. Reads only; never shows a key.
 deploys keys [age] [--json]             # per platform that is on: where its key comes from (environment, keychain, the platform's login, missing) and how old a keychain key is; offline, never a value (whether a key is accepted: creds)
 deploys keys review [--every 90] [--max-age 90] [--json] [--exit-zero]   # the access review: that list, when it was last confirmed and by whom, what changed since; exit 1 when a review is due (never confirmed or --every days ago) or a keychain key is older than --max-age
 deploys keys confirm --yes [--note "..."]   # record that you looked at the list and it is right: who, when, which keys and how old, in access-review.json (0600, the last 50) and as a note in the journal. The iPhone app keeps the same rule
@@ -221,7 +221,7 @@ deploys prs claude auto on|off|status               # switch to the Claude accou
 deploys prs drop-check <owner/repo> <branch> <check> --yes   # take a required check that never runs (GitHub Actions off) out of the branch protection; only by hand
 deploys cloud-move [--yes] | on|off                   # ask sessions that need nothing of this Mac to continue in the cloud; the list shows what is still to commit or push
 deploys best-account [--json]                         # the Claude account with the most free 7-day limit: start new sessions there
-deploys waiting-sessions [--json] [--archive|--nudge --yes]   # sessions that wait for you: archive those with a merged or closed PR, send a "continue" to those that still take a step (one whose turn ended reads a message only once you type there)
+deploys waiting-sessions [--json] [--archive|--nudge --yes]   # sessions that wait for you: archive those with a merged or closed PR, send a "continue" to those that still take a step (one whose turn ended reads a message only once you type there); one that asks you something is left for you
 deploys done-check [--hours 72] [--json] [--nudge --yes]   # sessions that claim "done" but left files uncommitted, unpushed or without a pull request (exit 1)
 deploys since-incident <"YYYY-MM-DD HH:MM"|HH:MM|3h> [--project <p>] [--hours 48] [--offline] [--json]   # which deploys and commits went live before a bug was reported
 deploys questions [--json] [--answer <id> "text" --yes]   # every open question of your sessions, longest wait first. An answer is kept for the session, copied to the clipboard and the session opened: a resting session reads it only once you send something there
@@ -234,6 +234,9 @@ deploys price-radar [--days 30] [--json]   # has the host changed its prices? bi
 deploys mail-check <domain> [--selector <name>] [--json]   # SPF, DKIM and DMARC of a mail domain (exit 1: missing or weak)
 deploys memo [<project>] ["text"|--clear] [--json]   # a sticky note per project ("do not deploy until the client says so")
 deploys new-deps <project> [--json]                  # new npm packages in the waiting code, with licence and age (exit 1: very new or risky licence, or a lockfile changed without any package.json)
+deploys affected <package>[@version] [--json]       # which live projects hold an npm package: resolved versions, direct or indirect, from the npm or pnpm lockfile at the live commit (gh; exit 1: found, 3: none found but a project could not be checked)
+deploys build-machines [--json]                     # the build machine of each Vercel project and on-demand concurrent builds, the costly settings marked with their settings page (reads only; the app marks them in the Costs sheet)
+deploys claude-perms [--accept] [--json]            # did Claude Code's permissions get looser: a deny rule gone, Bash(*) or mcp__* allowed for good, bypass as the default mode (user and project settings files, only read; exit 1: found; --accept takes the present state as meant)
 deploys subs [add <name> <amount> month|year [--renews <date>]|remove <name>] [--json]   # the services you pay for, per month and by renewal date
 deploys cache-cost [--days 7] [--minutes 60] [--json]   # tokens spent re-reading long sessions after the prompt cache went cold
 deploys card [<project>] [set <field> <value>|todo "text"|drop <n>|remove] [--json]   # a profile per project: purpose, domain, revenue, contact, level (critical|normal|playground), goal date and what is left; critical first
@@ -266,7 +269,7 @@ deploys ports [--json]   # which dev server of which session listens on which po
 deploys rate-check [--min-percent 10] [--json]   # how many GitHub calls are left per budget and which jobs can wait when one runs low (exit 1: low, 2: GitHub not answering); pauses nothing
 deploys webhook-check <domain> [--path /p]... [--save] [--json]   # does each webhook path refuse an unsigned POST (400, 401 or 403)? A 2xx is an alarm (exit 1); the paths can be saved per domain (webhook-check.json)
 deploys route-check <domain> [--save] [--path /p]... [--json]   # status codes of the main routes before (--save) and after a deploy, only what changed (exit 1); GET only, kept in route-check.json
-deploys sibling-hold <backend> <web> [--json]   # whether the web stays out of the queue because the backend newest build failed (exit 1: hold, 2: unknown); starts and stops nothing
+deploys sibling-hold <backend> <web> [--json]   # whether the web stays out of the queue because the backend newest build failed or is still running (exit 1: hold, 2: unknown); starts and stops nothing
 deploys undo-window <project> [--seconds 60] [--json]   # whether the deploy just started can still be taken back, cancel while building or rollback within the window; prints the command, runs nothing (exit 1: closed, 2: unknown)
 deploys launch-check <domain> [--json]   # the traffic light before a new site goes live: imprint, privacy, favicon, a real 404, analytics, robots.txt, sitemap (exit 1: red)
 deploys dns-watch [<domain>...] [--save] [--json]   # DNS records (A, AAAA, CNAME, MX, TXT, NS) of every custom domain (of a name with a CNAME only the CNAME) against the saved copy, before and after; --save accepts a change (exit 1: changed)
@@ -469,7 +472,7 @@ deploys providers [--json]              # every platform: on or off, set up or n
 deploys providers enable netlify        # on; says the next step when it is not set up yet
 deploys <p> list                        # its projects (JSON where it has no table)
 deploys <p> autodeploy-off <name>|--all # pushes stop building
-deploys <p> autodeploy-on <name>        # back on
+deploys <p> autodeploy-on <name>        # back on (--all: only what Deploy Center switched off)
 deploys <p> deploy <name> [--preview]   # start one deploy
 deploys <p> rollback <name>
 deploys <vercel|netlify|cloudflare|firebase> previews <project>   # newest preview per pull request (Cloudflare: per branch; Firebase: per preview channel, with its expiry), with its URL (JSON, read only)
@@ -515,13 +518,14 @@ deploys freeze ics > freezes.ics            # the closed times of window.json an
 deploys team whoami                         # your GitHub login, teams, the role they give, phone and break-glass rights
 deploys journal verify | export [--since D] [--project p] | report [--month YYYY-MM]   # see JOURNAL.md
 deploys audit verify <file> [--json]    # the hash chain of a journal or of an iPhone audit log (the phone writes the journal's format); exit 1 on a broken link
-deploys audit import <file>             # keep an iPhone audit log in <config>/audit (0700/0600): only when its chain holds and no text looks like a key; a log seen before is not added twice, a longer copy replaces the shorter
-deploys audit list [--days 30 | --since <date>] [--until <date>] [--by <login>] [--project <p>] [--action deploy,rollback] [--source mac|iphone|team] [--json|--csv|--ecs]   # who did what, from the journal, the team journal (approvals, --force) and imported iPhone logs, oldest first; --csv defuses formulas, --ecs is one JSON line per entry with Elastic Common Schema names for a SIEM. `audit imports` lists the imported logs
+deploys audit import <file>             # keep a log (an iPhone audit log, a journal or team journal of another Mac, or the file of export --logs) in <config>/audit (0700/0600): only when its chain holds and no text looks like a key; a log seen before is not added twice, a longer copy replaces the shorter
+deploys audit list [--days 30 | --since <date>] [--until <date>] [--by <login>] [--project <p>] [--action deploy,rollback] [--source mac|iphone|team] [--json|--csv|--ecs]   # who did what, from the journal, the team journal (approvals, --force) and imported logs, oldest first; --csv defuses formulas, --ecs is one JSON line per entry with Elastic Common Schema names for a SIEM. `audit imports` lists the imported logs
 deploys audit summary [--month YYYY-MM] [--json]   # the month: entries per action and source, refusals, --force deploys, how many people
-deploys audit gaps [--days 30 | --since <date>] [--until <date>] [--project <p>] [--json] [--exit-zero]   # production deploys of projects that need approvals with no approval within 15 min before or 5 min after in the team journal (a --force is listed apart, with its reason); exit 1 on a gap
+deploys audit gaps [--days 30 | --since <date>] [--until <date>] [--project <p>] [--json] [--exit-zero]   # production deploys of projects that need approvals with no approval within 15 min before or 5 min after in the team journal, from the journals and the hosts' last 100 deploys (a --force is listed apart, with its reason); exit 1 on a gap, 3 when a host could not be read for the whole period
 deploys audit approvals [--days 90] [--names] [--json|--csv]   # approvals from the team journal: per project how many and the median and longest wait (from the first "Waiting for approval" of a commit to its approval), how many each person gave (numbered unless --names); --csv lists each approval
-deploys audit retention [--days 365] [--json] [--prune --yes]   # the imported iPhone logs by the age of their newest entry; --prune --yes deletes those older than --days
+deploys audit retention [--days 365] [--json] [--prune --yes]   # the imported logs by the age of their newest entry; --prune --yes deletes those older than --days
 deploys audit export --from <date> --to <date> [--project <p>]   # the audit list as CSV for an auditor, after three # lines that name the period, the count and how to check the chains
+deploys audit export --logs [--out <file>]   # this Mac's journal and team journal in one file, for `audit import` on another Mac; imported approvals and deploys count in gaps, approvals and compliance
 deploys change verify [--json]          # the hash chain of the team journal (each line carries prevHash, as the deploy journal); exit 1 on a broken link
 deploys change breakglass [--hours 48] [--all] [--json]   # --force deploys without a follow-up note; exit 1 when one is older than --hours (the emergency policy in COMPLIANCE.md)
 deploys change ack <id> "what was checked"   # the follow-up note of a --force deploy (the id from breakglass), in the team journal
@@ -576,6 +580,7 @@ deploys history my-project [n]          # the last n deploys
 deploys history my-project 30 --failed  # only the failed ones among the last 30
 deploys logs my-project [lines] [--follow]  # the end of the newest build log; --follow reads it again (DEPLOYS_FOLLOW_EVERY) until the build ends
 deploys rollback my-project [<id>]      # production back to the deploy before, on whichever platform it is on (starts at once: the command is the yes; run --dry-run first)
+                                        # a rollback notes the commit it took off (rolled-back.json): deploy-changed, the schedules, autoship and "Deploy all" leave exactly that commit out until there is a newer one; `deploys deploy my-project` still starts it
 deploys rollback my-project --dry-run   # which deploy that would be (id, commit, age, whether it was live) and what is live now; rolls nothing back, allowed in observer mode (--json)
 deploys pin my-project --live ["before the refactor"]   # remember the commit of the newest production deploy that worked as known good (or `pin my-project <sha>`); `rollback --dry-run` and the app's rollback question name it; `pin` lists them, `pin my-project --remove` forgets one (pins.json)
 deploys pin restore my-project [--yes]   # back to the pin: a rollback to its deploy when the journal knows the deploy id and the platform can roll back to it, else a new build of that commit (deploy --sha); without --yes it only says what it would do
@@ -586,7 +591,7 @@ deploys repo-match my-project | --all [--json]   # which of your GitHub repos (a
 deploys cancel my-project [<id>]        # stop a build that is running, on whichever platform
 deploys metrics --out /var/lib/node_exporter/deploys.prom   # waiting commits, their age, failures: Prometheus text
 deploys gitlab set-token                # a GitLab token into the keychain, read from stdin (GITLAB.md)
-deploys costs [days]                    # Vercel charges per day (Vercel only)
+deploys costs [days]                    # Vercel charges per day (Vercel only); names each service and project far above usual (3 times the median of the 14 days before and $1 more; needs 8 days), as does `deploys morning`
 deploys simulate [--days 30]            # estimate: auto-deploy a month vs. once a day, see SAVINGS.md
 deploys ledger                          # estimate: builds and money saved since auto-deploy was off
 deploys ledger --project web            # one project only (simulate and ledger; also --platform vercel)
@@ -605,8 +610,8 @@ deploys asof 7d [--project shop]         # what was live 7 days ago (or 36h, or 
 deploys error-kind shop                  # the kind of a build failure by fixed rules (memory, lockfile, missing module, types, env …) with the usual fix; offline, also `--stdin`; exit 1 when nothing matches
 deploys spikes [--days 30] [--factor 3]  # days on which one project built far more often than its own normal; exit 1 when there is one
 deploys host-compare [--price netlify=0.007]  # each project's build minutes a month (journal) priced on every platform you have a price for; an estimate of the minutes alone
-deploys tag-live shop [--yes]            # a Git tag on GitHub for the commit the newest deploy took live (deploy-shop-<UTC time>; --name to choose); without --yes only says what it would do
-deploys comment-live shop [--yes]        # "Live on … since …" on each pull request the newest deploy took live, once per pull request and commit; without --yes only lists them
+deploys tag-live shop [--yes]            # a Git tag on GitHub for the commit the newest deploy took live (deploy-shop-<UTC time>; --name to choose); without --yes only says what it would do. Refuses when the host does not serve that commit
+deploys comment-live shop [--yes]        # "Live on … since …" on each pull request the newest deploy took live, once per pull request and commit; without --yes only lists them. Same check as tag-live
 deploys commit-status shop [--yes]       # the commit status "deploy-center/live" on the commit the newest deploy took live, for branch rules and tools that read statuses (--context to rename); without --yes only says what it would do
 deploys comment-next shop [--yes]        # before a deploy: "goes live with the next deploy" on each waiting pull request, once; without --yes only lists them
 deploys savings-card [--svg]             # builds skipped and money saved since auto-deploy is off (deploys ledger) as a card to share; totals only, no names
@@ -900,7 +905,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `self-update --check` | `0` up to date, `10` a newer release exists, `1` the release list could not be read (offline, proxy); it only checks and prints, it installs nothing |
 | `env-check` | `1` a name is missing in production; `3` none is, but not every file could be searched |
 | `certs` | `1` a certificate ends soon |
-| `creds` | `1` a key is not accepted |
+| `creds` | `1` a key is there but not confirmed: refused, the host not reachable, or the setup incomplete |
 | `secrets` | `1` something that looks like a secret was found, `3` none, but GitHub sent no patch for some file (too large, binary, or past 300 files), so it was not scanned |
 | `journal verify` | `1` the hash chain is broken |
 | `doctor --text --strict` | `1` when a line says `FIX`; without `--strict` (and with the JSON) always `0` |

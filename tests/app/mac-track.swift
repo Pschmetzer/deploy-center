@@ -73,7 +73,7 @@ import AppKit
             .init(name: "a", platform: "Vercel", status: .waiting, commits: 1, prs: 2, since: nil, message: nil),
             .init(name: "b", platform: "Render", status: .failed, commits: 0, prs: 0, since: nil, message: nil),
             .init(name: "c", platform: "Vercel", status: .building, commits: 0, prs: 0, since: nil, message: nil)]
-        expect("snapshot: counts per platform", Store.counts(rows).map { "\($0.platform) \($0.waiting) \($0.prs) \($0.building) \($0.failed)" },
+        expect("snapshot: counts per platform", DeploySnapshot.platformCounts(rows).map { "\($0.platform) \($0.waiting) \($0.prs) \($0.building) \($0.failed)" },
                ["Render 0 0 0 1", "Vercel 1 2 1 0"])
         let f = FileManager.default.temporaryDirectory.appendingPathComponent("dc-snap-\(UUID().uuidString).json")
         try? Data(#"{"version":2,"at":"2026-11-10T10:00:00Z","demo":false,"waitingProjects":1,"waitingCommits":1,"waitingPRs":0,"building":0,"failed":0,"projects":[],"newField":true}"#.utf8).write(to: f)

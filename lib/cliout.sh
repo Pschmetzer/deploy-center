@@ -88,7 +88,16 @@ COSTS_JQ='sort_by(.day) | {currency:"USD", offDay:(if $off == "" then null else 
     ([$d[:$h][].services[]? | select(.cost > 0) | .name]) as $old
     | [$d[$h:][].services[]? | select(.cost > 0) | .name] | unique - $old end),
   projects:(.[-7:] | map(.projects[]) | group_by(.name)
-    | map({name:.[0].name, build:(map(.build)|add), builds:($b[.[0].name] // null)}) | sort_by(-.build))}'
+    | map({name:.[0].name, build:(map(.build)|add), builds:($b[.[0].name] // null)}) | sort_by(-.build)),
+  # One service of one project far above the median of the (up to 14) days read before it: 3 times that and $1 more.
+  # Only a warning, and only with 7 days of history before the day.
+  spikes:(. as $d | map(reduce (.items // [])[] as $x ({}; .[[$x.service, $x.project] | tojson] = $x.cost)) as $m
+    | [range(7; $d | length) as $i | ($d[$i].items // [])[] as $x | ([$x.service, $x.project] | tojson) as $k
+       | ([range([$i - 14, 0] | max; $i) as $j | $m[$j][$k] // 0] | sort) as $v
+       | (($v[(($v | length) - 1) / 2 | floor] + $v[($v | length) / 2 | floor]) / 2) as $usual
+       | select($x.cost >= 3 * $usual and $x.cost - $usual > 1)
+       | {day:$d[$i].day, service:$x.service, project:$x.project, cost:$x.cost, usual:$usual}]
+    | sort_by([.day, .cost]) | reverse)}'
 COSTS_TEXT='def usd: . * 100 | round / 100 | tostring | "$" + .;
   "DAY         TOTAL     BUILD",
   (.days[] | "\(.day)  \(.total | usd | .[0:9] + (" " * (9 - (.[0:9] | length))))  \(.build | usd)"),
@@ -97,6 +106,8 @@ COSTS_TEXT='def usd: . * 100 | round / 100 | tostring | "$" + .;
   (if .missingDays > 0 then "\(.missingDays) days could not be read and are left out." else empty end),
   (if (.services // [] | length) > 0 then "", "By kind of service:", (.services[] | "  \(.name): \(.cost | usd)") else empty end),
   (if (.newServices // [] | length) > 0 then "New in these days (not billed earlier): \(.newServices | join(", "))" else empty end),
+  (if (.spikes // [] | length) > 0 then "", "Far above usual (3 times the median of the 14 days before):",
+    (.spikes[] | "  \(.day)  \(.service)\(if .project then " (\(.project))" else "" end): \(.cost | usd), usually \(.usual | usd)") else empty end),
   "", "Builds, last 7 days:",
   (.projects[:10][] | "  \(.name): \(.build | usd)\(if .builds then " in \(.builds) builds" else "" end)"),
   "", "As JSON: deploys costs --json"'

@@ -151,7 +151,7 @@ enum QuickActions {
                                              userInfo: ["project": p.key as NSString])
         }
         // Names hidden: the counts without a name, opening the list filtered (IDEEN-74 ui 1585).
-        if hide, let line = QuickWords.counts(waiting: needLook.filter { $0.group == .waiting }.count, failed: needLook.filter(\.failed).count) {
+        if hide, let line = QuickWords.counts(waiting: needLook.waitingOnly.count, failed: needLook.filter(\.failed).count) {
             // The filter is in the type: nothing but a project key goes into an item's userInfo.
             items.append(UIApplicationShortcutItem(type: needLook.contains(where: \.failed) ? Self.failedOnes : Self.waitingOnes, localizedTitle: line,
                                                    localizedSubtitle: nil, icon: UIApplicationShortcutIcon(systemImageName: "line.3.horizontal.decrease.circle"),

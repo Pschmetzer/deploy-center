@@ -116,7 +116,7 @@ deploys env-diff warn on|off|status     # aus, bis du es einschaltest: deploys p
 deploys env-check <project> [--json]   # Namen, die der wartende Code liest (process.env.X, os.environ, os.Getenv, env::var, getenv …) und die Produktion nicht hat; nur Namen, Exit 1 als Tor, 3, wenn nicht jede Datei durchsucht werden konnte (Vercel, Render)
 deploys group list | add <name> <p>... | remove <name> | run <name> [--preview] [--yes]   # deine eigenen geordneten Gruppen (groups.json im Konfigordner): `run` deployt ein Mitglied nach dem anderen, wartet, bis jedes live ist, und stoppt beim ersten Fehler. Ohne --yes fragt es im Terminal und zeigt sonst nur die Reihenfolge. Team-Gruppen: `deploys deploy group:<name>`
 deploys prepare on [HH:MM] [--weekdays] [--when-green] [--no-freeze] [--yes] [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>] | off | status | show | run   # ein Morgenjob mit Bedingungen: Er prüft seine Bedingungen (CI grün, kein gesperrtes Deploy-Fenster), speichert, was live ginge (`prepare show`), und startet NICHTS, außer --yes steht im Eintrag; dann führt er `deploy-changed --yes` aus. Er benutzt nie --force durch ein gesperrtes Fenster
-deploys creds [--max-age 90] [--json]   # je Plattform: woher der Schlüssel kommt (Umgebung, Schlüsselbund, Login), ob er geht, wie alt ein Schlüsselbund-Schlüssel ist. Nur lesend; zeigt nie einen Schlüssel.
+deploys creds [--max-age 90] [--json]   # je Plattform: woher der Schlüssel kommt (Umgebung, Schlüsselbund, Login), ob der Host ihn annimmt (dort gefragt; `state`: ok, missing, rejected, unreachable, incomplete), wie alt ein Schlüsselbund-Schlüssel ist. Nur lesend; zeigt nie einen Schlüssel.
 deploys keys [age] [--json]             # je eingeschalteter Plattform: woher ihr Schlüssel kommt (Umgebung, Schlüsselbund, Login der Plattform, fehlt) und wie alt ein Schlüssel im Schlüsselbund ist; ohne Netz, nie ein Wert (ob er angenommen wird: creds)
 deploys keys review [--every 90] [--max-age 90] [--json] [--exit-zero]   # die Zugriffsprüfung: diese Liste, wann und von wem sie zuletzt bestätigt wurde, was sich seitdem geändert hat; Exit 1, wenn eine Prüfung fällig ist (nie bestätigt oder vor --every Tagen) oder ein Schlüssel älter als --max-age ist
 deploys keys confirm --yes [--note "..."]   # festhalten, dass die Liste angesehen wurde und stimmt: wer, wann, welche Schlüssel wie alt, in access-review.json (0600, die letzten 50) und als Notiz im Journal. Die iPhone-App hat dieselbe Regel
@@ -220,7 +220,7 @@ deploys prs claude auto on|off|status               # zum Claude-Konto mit Platz
 deploys prs drop-check <owner/repo> <branch> <check> --yes   # einen Pflicht-Check, der nie läuft, aus dem Branch-Schutz nehmen (nur von Hand)
 deploys cloud-move [--yes] | on|off                   # Sitzungen, die nichts von diesem Mac brauchen, bitten, in der Cloud weiterzumachen; die Liste zeigt, was noch zu committen oder zu pushen ist
 deploys best-account [--json]            # das Claude-Konto mit dem meisten freien 7-Tage-Limit: neue Sitzungen dort starten
-deploys waiting-sessions [--json] [--archive|--nudge --yes]   # Sitzungen, die auf dich warten: mit gemergtem/geschlossenem PR archivieren, „weiter“ an die, die noch einen Schritt machen (wessen Zug endete, liest eine Nachricht erst, wenn du dort tippst)
+deploys waiting-sessions [--json] [--archive|--nudge --yes]   # Sitzungen, die auf dich warten: mit gemergtem/geschlossenem PR archivieren, „weiter“ an die, die noch einen Schritt machen (wessen Zug endete, liest eine Nachricht erst, wenn du dort tippst); wer dich etwas fragt, bleibt dir überlassen
 deploys done-check [--hours 72] [--json] [--nudge --yes]   # Sitzungen, die „fertig“ melden, aber Dateien uncommittet, ungepusht oder ohne Pull Request hinterließen (Exit 1)
 deploys since-incident <"YYYY-MM-DD HH:MM"|HH:MM|3h> [--project <p>] [--hours 48] [--offline] [--json]   # welche Deploys und Commits live gingen, bevor ein Fehler gemeldet wurde
 deploys questions [--json] [--answer <id> "text" --yes]   # jede offene Frage deiner Sitzungen, die längste Wartezeit zuerst. Eine Antwort wird für die Sitzung gespeichert, in die Zwischenablage gelegt und die Sitzung geöffnet: Eine ruhende Sitzung liest sie erst, wenn du dort etwas schickst
@@ -233,6 +233,9 @@ deploys price-radar [--days 30] [--json]   # hat der Anbieter die Preise geände
 deploys mail-check <domain> [--selector <name>] [--json]   # SPF, DKIM und DMARC einer Mail-Domain (Exit 1: fehlt oder schwach)
 deploys memo [<project>] ["text"|--clear] [--json]   # ein Klebezettel je Projekt („nicht deployen, bis der Kunde es sagt“)
 deploys new-deps <project> [--json]                  # neue npm-Pakete im wartenden Code, mit Lizenz und Alter (Exit 1: sehr neu, riskante Lizenz oder Lockfile ohne package.json-Änderung geändert)
+deploys affected <package>[@version] [--json]       # welche Live-Projekte ein npm-Paket enthalten: aufgelöste Versionen, direkt oder indirekt, aus dem npm- oder pnpm-Lockfile am Live-Commit (gh; Exit 1: gefunden, 3: nichts gefunden, aber ein Projekt nicht prüfbar)
+deploys build-machines [--json]                     # die Build-Maschine je Vercel-Projekt und parallele Builds on demand, teure Einstellungen markiert mit ihrer Einstellungsseite (nur lesen; die App markiert sie in der Kostenansicht)
+deploys claude-perms [--accept] [--json]            # sind die Rechte von Claude Code lockerer geworden: Deny-Regel weg, Bash(*) oder mcp__* dauerhaft erlaubt, Bypass als Standardmodus (Settings-Dateien von Nutzer und Projekten, nur gelesen; Exit 1: gefunden; --accept nimmt den jetzigen Stand als gewollt)
 deploys subs [add <name> <amount> month|year [--renews <date>]|remove <name>] [--json]   # die Dienste, die du bezahlst, je Monat und nach Verlängerungsdatum
 deploys cache-cost [--days 7] [--minutes 60] [--json]   # Tokens, die beim erneuten Lesen langer Sitzungen ausgegeben wurden, nachdem der Prompt-Cache kalt war
 deploys card [<project>] [set <field> <value>|todo "text"|drop <n>|remove] [--json]   # ein Profil je Projekt: Zweck, Domain, Umsatz, Kontakt, Stufe (critical|normal|playground), Zieldatum und was noch offen ist; kritische zuerst
@@ -449,7 +452,7 @@ deploys providers [--json]              # jede Plattform: an oder aus, eingerich
 deploys providers enable netlify        # an; nennt den nächsten Schritt, wenn sie noch nicht eingerichtet ist
 deploys <p> list                        # seine Projekte (JSON, wo es keine Tabelle gibt)
 deploys <p> autodeploy-off <name>|--all # Pushes bauen nicht mehr
-deploys <p> autodeploy-on <name>        # wieder an
+deploys <p> autodeploy-on <name>        # wieder an (--all: nur, was Deploy Center ausgeschaltet hat)
 deploys <p> deploy <name> [--preview]   # ein Deploy starten
 deploys <p> rollback <name>
 deploys <vercel|netlify|cloudflare|firebase> previews <project>   # neueste Vorschau je Pull Request (Cloudflare: je Branch; Firebase: je Preview-Channel, mit Ablaufzeit) mit URL (JSON, nur lesend)
@@ -495,13 +498,14 @@ deploys freeze ics > freezes.ics            # die gesperrten Zeiten aus window.j
 deploys team whoami   # dein GitHub-Login, Teams, die Rolle, die sie geben, Handy- und Break-Glass-Rechte
 deploys journal verify | export [--since D] [--project p] | report [--month YYYY-MM]   # siehe JOURNAL.de.md
 deploys audit verify <file> [--json]   # die Hash-Kette eines Journals oder eines iPhone-Audit-Logs (das Handy schreibt das Journal-Format); Exit 1 bei einer Lücke
-deploys audit import <file>   # ein iPhone-Audit-Log in <config>/audit aufbewahren (0700/0600): nur wenn die Kette hält und kein Text wie ein Schlüssel aussieht; ein schon bekanntes Log kommt nicht doppelt, eine längere Kopie ersetzt die kürzere
-deploys audit list [--days 30 | --since <date>] [--until <date>] [--by <login>] [--project <p>] [--action deploy,rollback] [--source mac|iphone|team] [--json|--csv|--ecs]   # wer was getan hat, aus Journal, Team-Journal (Freigaben, --force) und importierten iPhone-Logs, älteste zuerst; --csv entschärft Formeln, --ecs ist eine JSON-Zeile je Eintrag mit Feldnamen des Elastic Common Schema für ein SIEM. `audit imports` listet die importierten Logs
+deploys audit import <file>   # ein Log (iPhone-Audit-Log, Journal oder Team-Journal eines anderen Macs oder die Datei von export --logs) in <config>/audit aufbewahren (0700/0600): nur wenn die Kette hält und kein Text wie ein Schlüssel aussieht; ein schon bekanntes Log kommt nicht doppelt, eine längere Kopie ersetzt die kürzere
+deploys audit list [--days 30 | --since <date>] [--until <date>] [--by <login>] [--project <p>] [--action deploy,rollback] [--source mac|iphone|team] [--json|--csv|--ecs]   # wer was getan hat, aus Journal, Team-Journal (Freigaben, --force) und importierten Logs, älteste zuerst; --csv entschärft Formeln, --ecs ist eine JSON-Zeile je Eintrag mit Feldnamen des Elastic Common Schema für ein SIEM. `audit imports` listet die importierten Logs
 deploys audit summary [--month YYYY-MM] [--json]   # der Monat: Einträge je Aktion und Quelle, Abweisungen, --force-Deploys, wie viele Personen
-deploys audit gaps [--days 30 | --since <date>] [--until <date>] [--project <p>] [--json] [--exit-zero]   # Produktions-Deploys von Projekten, die Freigaben brauchen, ohne Freigabe 15 min davor bis 5 min danach im Team-Journal (ein --force steht getrennt, mit Begründung); Exit 1 bei einer Lücke
+deploys audit gaps [--days 30 | --since <date>] [--until <date>] [--project <p>] [--json] [--exit-zero]   # Produktions-Deploys von Projekten, die Freigaben brauchen, ohne Freigabe 15 min davor bis 5 min danach im Team-Journal aus den Journalen und den letzten 100 Deploys der Hosts (ein --force steht getrennt, mit Begründung); Exit 1 bei einer Lücke, 3, wenn ein Host nicht für den ganzen Zeitraum gelesen werden konnte
 deploys audit approvals [--days 90] [--names] [--json|--csv]   # Freigaben aus dem Team-Journal: je Projekt wie viele und die Wartezeit im Median und die längste (vom ersten „Waiting for approval“ eines Commits bis zur Freigabe), wie viele jede Person gab (nummeriert, außer mit --names); --csv listet jede Freigabe
-deploys audit retention [--days 365] [--json] [--prune --yes]   # die importierten iPhone-Logs nach dem Alter ihres neuesten Eintrags; --prune --yes löscht die, die älter als --days sind
+deploys audit retention [--days 365] [--json] [--prune --yes]   # die importierten Logs nach dem Alter ihres neuesten Eintrags; --prune --yes löscht die, die älter als --days sind
 deploys audit export --from <date> --to <date> [--project <p>]   # die Audit-Liste als CSV für Prüfer, nach drei #-Zeilen mit Zeitraum, Anzahl und wie man die Ketten prüft
+deploys audit export --logs [--out <file>]   # Journal und Team-Journal dieses Macs in einer Datei, für `audit import` auf einem anderen Mac; importierte Freigaben und Deploys zählen bei gaps, approvals und compliance
 deploys change verify [--json]          # die Hash-Kette des Team-Journals (jede Zeile trägt prevHash, wie das Deploy-Journal); Exit 1 bei einem gebrochenen Glied
 deploys change breakglass [--hours 48] [--all] [--json]   # --force-Deploys ohne Folgenotiz; Exit 1, wenn einer älter als --hours ist (die Notfallregel in COMPLIANCE.md)
 deploys change ack <id> "what was checked"   # die Folgenotiz eines --force-Deploys (die Id aus breakglass), im Team-Journal
@@ -556,6 +560,7 @@ deploys history my-project [n]   # die letzten n Deploys
 deploys history my-project 30 --failed   # nur die fehlgeschlagenen unter den letzten 30
 deploys logs my-project [lines] [--follow]  # das Ende des neuesten Build-Logs; --follow liest es erneut (DEPLOYS_FOLLOW_EVERY), bis der Build endet
 deploys rollback my-project [<id>]   # Produktion auf den Deploy davor zurück, auf welcher Plattform auch immer (startet sofort: der Befehl ist das Ja; zuerst --dry-run ausführen)
+                                        # ein Rollback merkt sich den abgelösten Commit (rolled-back.json): deploy-changed, die Zeitpläne, Autoship und „Alles deployen“ lassen genau diesen Commit aus, bis ein neuer da ist; `deploys deploy my-project` startet ihn trotzdem
 deploys rollback my-project --dry-run   # auf welchen Deploy es zurückginge (ID, Commit, Alter, ob er live war) und was jetzt live ist; nichts geht zurück, auch im Beobachter-Modus (--json)
 deploys pin my-project --live ["before the refactor"]   # den Commit des neuesten Live-Deploys, der geklappt hat, als bekannt gut merken (oder `pin mein-projekt <sha>`); `rollback --dry-run` und die Rollback-Frage der App nennen ihn; `pin` listet alle, `pin mein-projekt --remove` vergisst einen (pins.json)
 deploys pin restore my-project [--yes]   # zurück zum gemerkten Stand: ein Rollback auf dessen Deploy, wenn das Journal die Deploy-ID kennt und die Plattform darauf zurückrollen kann, sonst ein neuer Build dieses Commits (deploy --sha); ohne --yes sagt es nur, was es täte
@@ -566,7 +571,7 @@ deploys repo-match my-project | --all [--json]   # aus welchem deiner GitHub-Rep
 deploys cancel my-project [<id>]        # einen laufenden Build stoppen, auf jeder Plattform
 deploys metrics --out /var/lib/node_exporter/deploys.prom   # wartende Commits, Alter, Fehler als Prometheus-Text
 deploys gitlab set-token                 # ein GitLab-Token in den Schlüsselbund (liest von stdin; GITLAB.de.md)
-deploys costs [days]   # Vercel-Kosten pro Tag (nur Vercel)
+deploys costs [days]   # Vercel-Kosten pro Tag (nur Vercel); nennt je Dienst und Projekt, was deutlich über dem Üblichen liegt (3-fach des Medians der 14 Tage davor und $1 mehr; braucht 8 Tage), ebenso `deploys morning`
 deploys simulate [--days 30]            # Schätzung: Auto-Deploy einen Monat vs. einmal am Tag (siehe SAVINGS.de.md)
 deploys ledger                          # Schätzung: gesparte Builds und Geld seit Auto-Deploy aus ist
 deploys ledger --project web   # nur ein Projekt (simulate und ledger; auch --platform vercel)
@@ -585,8 +590,8 @@ deploys asof 7d [--project shop]         # was vor 7 Tagen (oder 36h, oder an ei
 deploys error-kind shop                  # die Art eines Build-Fehlers nach festen Regeln (Speicher, Lockfile, fehlendes Modul, Typen, Variablen …) mit der üblichen Lösung; offline, auch `--stdin`; Exit 1, wenn nichts passt
 deploys spikes [--days 30] [--factor 3]  # Tage, an denen ein Projekt viel öfter gebaut hat als sonst; Exit 1, wenn es einen gibt
 deploys host-compare [--price netlify=0.007]  # die Build-Minuten je Projekt und Monat (Journal), bepreist für jede Plattform mit bekanntem Preis; eine Schätzung nur der Minuten
-deploys tag-live shop [--yes]            # ein Git-Tag auf GitHub für den Commit, den der neueste Deploy live brachte (deploy-shop-<UTC-Zeit>; --name wählt); ohne --yes sagt er nur, was er täte
-deploys comment-live shop [--yes]        # „Live auf … seit …" an jedem Pull Request, den der neueste Deploy live brachte, einmal je Pull Request und Commit; ohne --yes nur die Liste
+deploys tag-live shop [--yes]            # ein Git-Tag auf GitHub für den Commit, den der neueste Deploy live brachte (deploy-shop-<UTC-Zeit>; --name wählt); ohne --yes sagt er nur, was er täte. Lehnt ab, wenn der Host diesen Commit nicht ausliefert
+deploys comment-live shop [--yes]        # „Live auf … seit …" an jedem Pull Request, den der neueste Deploy live brachte, einmal je Pull Request und Commit; ohne --yes nur die Liste. Gleiche Prüfung wie tag-live
 deploys commit-status shop [--yes]       # der Commit-Status "deploy-center/live" auf dem Commit, den der neueste Deploy live brachte, für Branch-Regeln und Werkzeuge, die Status lesen (--context benennt um); ohne --yes sagt er nur, was er täte
 deploys comment-next shop [--yes]        # vor dem Deploy: „geht mit dem nächsten Deploy live" an jedem wartenden Pull Request, einmal; ohne --yes nur Liste
 deploys savings-card [--svg]             # übersprungene Builds und gespartes Geld seit Auto-Deploy aus ist (deploys ledger) als Karte zum Teilen; nur Summen, keine Namen
@@ -862,7 +867,7 @@ Beispiele für Skripte: [deploys in Skripten benutzen: Exit-Codes und JSON](http
 | `self-update --check` | `0` aktuell, `10` ein neueres Release existiert, `1` die Release-Liste ließ sich nicht lesen (offline, Proxy); es prüft und gibt nur aus, installiert nichts |
 | `env-check` | `1` ein Name fehlt in Produktion; `3` keiner fehlt, aber nicht jede Datei ließ sich durchsuchen |
 | `certs` | `1` ein Zertifikat läuft bald ab |
-| `creds` | `1` ein Schlüssel wird nicht akzeptiert |
+| `creds` | `1` ein Schlüssel ist da, aber nicht bestätigt: abgelehnt, Host nicht erreichbar oder Einrichtung unvollständig |
 | `secrets` | `1` etwas gefunden, das wie ein Geheimnis aussieht, `3` nichts, aber GitHub schickte für manche Datei keinen Patch (zu groß, binär oder über 300 Dateien), sie wurde also nicht durchsucht |
 | `journal verify` | `1` die Hash-Kette ist gebrochen |
 | `doctor --text --strict` | `1`, wenn eine Zeile `FIX` sagt; ohne `--strict` (und mit dem JSON) immer `0` |

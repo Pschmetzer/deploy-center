@@ -73,7 +73,7 @@ enum SpeedJournal {
     }
 
     /// One formatter for every row (a DateFormatter is costly to make). Used on the main thread only.
-    private static let timeFormat: DateFormatter = { let f = DateFormatter(); f.dateFormat = "HH:mm:ss"; return f }()
+    private static let timeFormat: DateFormatter = { let f = DateFormatter(); f.locale = uiLocale; f.setLocalizedDateFormatFromTemplate("jmmss"); return f }()
     static func time(_ at: Double) -> String { timeFormat.string(from: Date(timeIntervalSince1970: at)) }
 }
 

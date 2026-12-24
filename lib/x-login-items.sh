@@ -161,7 +161,8 @@ loginitems_hint() {  # loginitems_hint <pid>
   local label
   label="$(loginitems_src list launchctl list | awk -F'\t' -v p="$1" '$1 == p {print $3; exit}')"
   case "$label" in ""|com.apple.*|application.*) return 0 ;; esac
-  printf ' Starts with the Mac; switch that off: Settings → General → Starts with the Mac, or deploys login-items off %s --yes' "$label"
+  if declare -F disk_de >/dev/null && disk_de; then printf ' Startet mit dem Mac; abschalten: Einstellungen → Allgemein → Startet mit dem Mac, oder deploys login-items off %s --yes' "$label"
+  else printf ' Starts with the Mac; switch that off: Settings → General → Starts with the Mac, or deploys login-items off %s --yes' "$label"; fi
 }
 
 x_login_items_main() {

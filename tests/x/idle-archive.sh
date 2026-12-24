@@ -70,5 +70,6 @@ expect "the older one of a folder" "$(cli idle-archive duplicates --json | jq -r
 rm -f "$DEPLOYS_CONFIG/archive-queue.json"; cli idle-archive duplicates --yes >/dev/null 2>&1
 expect "queued as duplicate" "$(jq -r '[.queue[]|.title+":"+.why]|join(",")' "$DEPLOYS_CONFIG/archive-queue.json")" "s2:duplicate"
 expect "the one that stays is told" "$(jq -r '.text | test("s2.*halfway there")' "$DEPLOYS_CONFIG/control/inbox/keeper.jsonl")" true
+expect "the handed-over answer is no nudge: it is not dropped when old" "$(jq -r .from "$DEPLOYS_CONFIG/control/inbox/keeper.jsonl")" deploy-center
 cli idle-archive duplicates on >/dev/null; expect "switch" "$(cli idle-archive duplicates status)" "on (10 min)"
 exit "$fails"

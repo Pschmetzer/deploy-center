@@ -283,6 +283,7 @@ expect "doctor: unverified by default" "$(echo "$out" | jq -c '[.tokenSource, .t
 [[ "$(echo "$out" | jq -r .note)" == unverified* ]] && ok "doctor: says unverified" || fail "doctor: says unverified" "$out"
 out="$(CLOUDFLARE_API_TOKEN=bad cf doctor)"
 expect "doctor: a rejected token" "$(echo "$out" | jq .tokenValid)" false
+expect "doctor: a refusal says why (creds reads it)" "$(echo "$out" | jq -r '.error != null')" true
 
 # --- status, latest, rollback, logs, url, cancel ---
 routes "GET /deployments\\?per_page=1&env=production deployments-prod.json" "GET /deployments/d-q$ deployment-build.json"
@@ -304,12 +305,15 @@ res="$( (
   cloudflare_rollback_target site | jq -c '[.id, .liveId]'
 ) 2>&1 )"
 expect "rollback target: reads on to the next page for a good one" "$res" '["d-deep","d-live"]'
-: > "$CALLS"
+: > "$CALLS"; rm -rf "$DEPLOYS_CONFIG/locks"
 out="$(cf rollback site)"
 expect "rollback: to the newest good one before live" "$(grep -o 'POST [^ ]*' "$CALLS" | sed 's|.*/deployments/||')" "d-old/rollback"
 expect "rollback: answer" "$(echo "$out" | jq -c '[.id, .state]')" '["d-old2","deploy/active"]'
-: > "$CALLS"; cf rollback site d-x >/dev/null
+: > "$CALLS"; msg="$(cf rollback site 2>&1)"
+expect "rollback: a second run right away is refused, no POST" "$(grep -c 'being started already' <<< "$msg"):$(grep -c 'POST' "$CALLS")" "1:0"
+: > "$CALLS"; rm -rf "$DEPLOYS_CONFIG/locks"; cf rollback site d-x >/dev/null
 expect "rollback: to a given one" "$(grep -c 'deployments/d-x/rollback' "$CALLS")" 1
+rm -rf "$DEPLOYS_CONFIG/locks"
 for bad in d-p d-q d-none; do
   : > "$CALLS"; msg="$(cf rollback site $bad 2>&1)"
   case "$msg" in *"not a good production deployment"*) ok "rollback: $bad is refused" ;; *) fail "rollback: $bad is refused" "$msg" ;; esac

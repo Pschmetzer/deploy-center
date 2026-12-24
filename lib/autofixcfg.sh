@@ -196,11 +196,13 @@ af_cfg_groups() {
 # In autofix_run (its st, all, dry): a live project ends its red streak and lifts its stop.
 af_green_sweep() {
   local green k
-  green="$(echo "${all:?}" | jq -c '[.[] | select((.latestState // .lastState // "") | IN("READY", "live", "ready") or ((.platform | IN("vercel", "render") | not) and .phase == "ready")) | .platform + "/" + .name]' 2>/dev/null)" || return 0
+  green="$(echo "${all:?}" | jq -c '[.[] | select(((.latestState // .lastState // "") | IN("READY", "live", "ready")) or ((.platform | IN("vercel", "render") | not) and .phase == "ready")) | .platform + "/" + .name]' 2>/dev/null)" || return 0
   [ -n "$green" ] || return 0
   if [ -z "${dry:-}" ] && declare -F af_bisect_save >/dev/null; then for k in $(jq -r --argjson g "$green" 'keys[] | select(. as $k | $g | index($k))' <<<"$(af_bisect_state)"); do af_bisect_save "$k" null; done; fi
   ! declare -F af_main_red >/dev/null || green="$(jq -c --argjson r "$(af_main_red)" '. - $r' <<<"$green")"
-  st="$(echo "$st" | jq -c --argjson g "$green" '.fires |= map(if ((.platform // "") + "/" + .project) as $k | $g | index($k) then .green = true else . end)')"
+  # .ghFail (af_ask_prs): a live project is not asked any more, so its old "could not be asked" goes too.
+  st="$(echo "$st" | jq -c --argjson g "$green" '(.fires |= map(if ((.platform // "") + "/" + .project) as $k | $g | index($k) then .green = true else . end))
+    | if .ghFail then .ghFail |= with_entries(select(.key as $k | $g | index($k) | not)) else . end')"
   [ -n "${dry:-}" ] || [ ! -f "$(af_stop_file)" ] || af_stop_edit 'with_entries(select(.key as $k | $g | index($k) | not))' --argjson g "$green"
 }
 
@@ -211,12 +213,13 @@ af_attempt() {  # <platform> <project>
 
 # Is a hand-over without a working fix old enough to go out again (state on stdin)? A local run is over
 # when its process is (checked by the caller), a cloud session gets its window, a merged fix its deploy.
+# A local run that ended without a fix (noFix, lib/autofixlocal.sh) waits 10 min, 30 min, 1 h, then 4 h each time.
 af_due() {  # <deploy id> <now>
   jq -e --arg d "$1" --argjson t "$2" '[.fires[] | select(.deployId == $d)][0]
     | if .prState == "merged" then (.mergedSeenAt // .at) + 5400 <= $t
       elif .prState == "open" then false
       elif .prState == "closed" then .at + 5400 <= $t
-      elif .engine == "local" then true
+      elif .engine == "local" then (.noFix // 0) as $n | $n == 0 or (.localEnd // .at) + ([600, 1800, 3600][$n - 1] // 14400) <= $t
       else .at + (if .bisect then 21600 else 5400 end) <= $t end' >/dev/null
 }
 
@@ -275,4 +278,25 @@ af_own_prs() {
     map(select((if $b != "" then .ref == $b else ((.ref // "") | startswith($pre) and (ltrimstr($pre) | test("^[0-9a-f]{7}"))) end)
                or ($n != "" and ((.number | tostring) == $n))))
     | sort_by(.merged_at // .closed_at // "") | reverse'
+}
+
+# af_ask_prs <platform> <project> <repo> <open|closed>: af_prs, with GitHub's reason kept. The answer is in AF_PRS (not
+# printed: the caller's st is written here). .ghFail["<platform>/<project>"] counts the runs in a row that GitHub could
+# not be asked about a project; at the third it is said once, and `autofix status` lists it until an answer comes.
+af_ask_prs() {
+  local k="$1/$2" e n why
+  e="$(mktemp)"
+  if AF_PRS="$(af_prs "$3" "$2" "$4" 2>"$e")"; then
+    rm -f "$e"
+    [ "$(jq --arg k "$k" '.ghFail[$k] != null' <<<"${st:?}")" != true ] || st="$(jq --arg k "$k" 'del(.ghFail[$k])' <<<"$st")"
+    return 0
+  fi
+  why="$(grep -m 1 '^gh:' "$e" || tail -n 1 "$e")" || why=""; rm -f "$e"
+  why="$(printf '%s' "${why:-no answer}" | af_mask 2>/dev/null | cut -c1-200)" || why="no answer"
+  echo "autofix: could not ask GitHub about $2: $why" >&2
+  n="$(jq -r --arg k "$k" --argjson t "${now:?}" '.ghFail[$k] | if . == null then 1 elif .at == $t then 0 else .n + 1 end' <<<"$st")"
+  [ "$n" != 0 ] || return 1   # counted already in this run
+  st="$(jq --arg k "$k" --argjson n "$n" --arg w "$why" --argjson t "$now" '.ghFail[$k] = {n:$n, reason:$w, at:$t}' <<<"$st")"
+  [ "$n" != 3 ] || [ -n "${dry:-}" ] || af_notify "Autofix: GitHub could not be asked about $2 three runs in a row ($why). A red build of it is not handed over until that works."
+  return 1
 }

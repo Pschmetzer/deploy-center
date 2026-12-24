@@ -108,7 +108,9 @@ pgidle_run() {  # pgidle_run <yes 0|1>
     journal_add local "$(basename "$dir")" shed "Stopped a Postgres server unused for $idle min. $(pgidle_restart "$dir") runs it again" 2>/dev/null || true
     [ "${json:-0}" = 1 ] || echo "  stopped: $dir"
   done <<<"$rows"
-  [ "$stopped" = 0 ] || perf_notify "Postgres stopped" "$stopped server(s) unused for $min min stopped; the data stays."
+  [ "$stopped" != 0 ] || return 0
+  if declare -F disk_de >/dev/null && disk_de; then perf_notify "Postgres gestoppt" "$stopped Server nach $min Min. ohne Nutzung gestoppt; die Daten bleiben."
+  else perf_notify "Postgres stopped" "$stopped server$([ "$stopped" = 1 ] || echo s) unused for $min min stopped; the data stays."; fi
 }
 
 # From perf tick, every 5 minutes.

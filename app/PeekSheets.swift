@@ -13,7 +13,7 @@ struct PeekSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(Demo.mask(item.name)).font(.headline).accessibilityAddTraits(.isHeader)
-            Text(item.hasNewCommits ? Row.waitingText(item) : L("Nothing waits", "Nichts wartet")).font(.callout)
+            Text(item.hasNewCommits ? Row.waitingText(item) : item.headUnknown ? item.unknownText : L("Nothing waits", "Nichts wartet")).font(.callout)
             if item.hasNewCommits, let r = item.risk {
                 ForEach(Array(r.reasons.enumerated()), id: \.offset) { _, x in
                     Label(r.text(x), systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(x.level == "red" ? Color.dangerText : Color.secondary)

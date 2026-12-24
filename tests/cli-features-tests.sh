@@ -50,6 +50,7 @@ case "$out" in *new.json.lock*) fail "doctor --fix: a young lock is not named" "
 has "doctor --fix: the command is quoted" "$out" "rm -rf '"
 expect "doctor --fix: nothing was removed" "$(find "$DEPLOYS_CONFIG" -mindepth 1 -maxdepth 1 -exec basename {} \; 2>/dev/null | grep -c 'lock')" 3
 expect "doctor --fix --json: changed false, lock fixes in the list" "$(bash deploys doctor --fix --json | jq -r '[.changed, ([.fixes[] | select(.problem | test("lock file"))] | length)] | @csv')" "false,2"
+expect "doctor: says whether npm is there (the app's Vercel setup)" "$(bash deploys doctor </dev/null | jq -r '.npm | type')" "boolean"
 
 # deploy-at cancel is refused to an observer too: the planned deploy stays
 echo '[{"platform":"vercel","name":"some-app","at":4102444800,"sha":null,"grace":1800,"agreedAt":1}]' > "$DEPLOYS_CONFIG/deploy-at.json"

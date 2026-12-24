@@ -330,6 +330,7 @@ prscheck_merge() {  # <repo> <base> <base sha> <rows json array>
   passed="$(jq length <<<"$rows")"
   while [ "$i" -lt "$passed" ]; do
     row="$(jq -c ".[$i]" <<<"$rows")"; oid="$(jq -r .headOid <<<"$row")"
+    ! prs_base_gone "$row" || return 1
     now_sha="$(prs_git ls-remote "$(prs_remote_url "$repo")" "refs/heads/$base" </dev/null 2>/dev/null | cut -f1)"
     # No answer is no proof that the base is still where it was checked (after a merge base_sha can be empty as well).
     if [ -z "$now_sha" ]; then prs_skip "$row" "GitHub did not say where $base is; the next pass checks again"; return 1; fi

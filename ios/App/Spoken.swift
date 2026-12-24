@@ -115,11 +115,15 @@ enum Spoken {
     /// The rows of the card under Siri's answer: failed and building first, then waiting. None with hidden names.
     static func cardRows(_ projects: [PhoneProject], hideNames: Bool = false, limit: Int = 5) -> [PhoneProject] {
         if hideNames { return [] }
-        return Array((projects.filter { $0.group == .attention } + projects.waitingOnly).prefix(limit))
+        return Array(cardList(projects).prefix(limit))
+    }
+    /// Each project once: a broken one with new commits waits too, but is listed as failed.
+    private static func cardList(_ projects: [PhoneProject]) -> [PhoneProject] {
+        projects.filter { $0.group == .attention } + projects.waitingOnly.filter { $0.group != .attention }
     }
     /// How many projects the card leaves out ("and 4 more" under the rows); 0 with hidden names, as the card then shows none.
     static func cardOverflow(_ projects: [PhoneProject], hideNames: Bool = false, limit: Int = 5) -> Int {
-        hideNames ? 0 : max(0, projects.filter { $0.group == .attention }.count + projects.waitingOnly.count - limit)
+        hideNames ? 0 : max(0, cardList(projects).count - limit)
     }
     /// "and 4 more" / "und 4 weitere" for the card, nil when nothing is left out.
     static func cardOverflowText(_ projects: [PhoneProject], hideNames: Bool = false, limit: Int = 5) -> String? {

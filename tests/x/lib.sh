@@ -15,5 +15,12 @@ mkdir -p "$HOME" "$DEPLOYS_CONFIG"
 printf '{"enabled":[]}' > "$DEPLOYS_CONFIG/providers.json"
 export DEPLOYS_JOURNAL="$tmp/journal.jsonl"
 cli() { bash ./deploys "$@"; }
+# fake_launchctl: a launchctl in front of the real one that knows per job whether it is loaded (`off` keeps a job file as long
+# as launchd still has the job). Job files go to $tmp/agents.
+fake_launchctl() {
+  mkdir -p "$tmp/lc" "$tmp/agents"
+  printf '%s\n' '#!/bin/bash' 'case "$1" in bootstrap) : > "$0.$(basename "$3" .plist)" ;; bootout) rm -f "$0.${2##*/}" ;; print) [ -f "$0.${2##*/}" ] ;; esac' > "$tmp/lc/launchctl"
+  chmod +x "$tmp/lc/launchctl"; export PATH="$tmp/lc:$PATH" DEPLOYS_LAUNCH_DIR="$tmp/agents"
+}
 # away_from_midnight [seconds]: a test that takes "today" apart from the run waits until the day cannot change under it.
 away_from_midnight() { local s; s=$((86400 - 10#$(date +%H) * 3600 - 10#$(date +%M) * 60 - 10#$(date +%S))); [ "$s" -gt "${1:-60}" ] || sleep "$((s + 1))"; }

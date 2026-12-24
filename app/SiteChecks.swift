@@ -24,6 +24,11 @@ struct SiteCheckResult: Equatable, Identifiable {
         return SiteCheckResult(id: id, title: title, summary: found ? "\(summary) \(note)" : note, rows: rows + pages, failed: failed)
     }
 
+    /// A check that gave no report says why, under the command to type.
+    func because(_ why: String) -> SiteCheckResult {
+        failed ? SiteCheckResult(id: id, title: title, summary: Tool.failure(summary, why), rows: rows, failed: true) : self
+    }
+
     static func dns(_ r: DNSCheckReport?) -> SiteCheckResult {
         SiteCheckResult(id: "dns", title: L("DNS records", "DNS-Einträge"), summary: r?.summary ?? failedText("dns-check"),
                         rows: (r?.shown ?? []).map { Row(title: $0.host, detail: DNSCheckReport.line($0), warn: $0.state != "unknown") }, failed: r == nil)
@@ -174,37 +179,37 @@ struct SiteChecksCard: View {
 
     private func checkAll() async {
         checking = true
-        async let dns = Tool.run(["dns-check", "--json", "--exit-zero"], timeout: 120)
-        async let seo = Tool.run(["seo-check", "--json", "--exit-zero"], timeout: 180)
-        async let headers = Tool.run(["headers-check", "--json", "--exit-zero"], timeout: 180)
-        async let redirects = Tool.run(["redirect-check", "--json", "--exit-zero"], timeout: 240)
-        async let mixed = Tool.run(["mixed-content", "--json", "--exit-zero"], timeout: 180)
-        async let cookies = Tool.run(["cookie-check", "--json", "--exit-zero"], timeout: 180)
-        async let cache = Tool.run(["cache-check", "--json", "--exit-zero"], timeout: 240)
-        async let compression = Tool.run(["compress-check", "--json", "--exit-zero"], timeout: 240)
-        async let meta = Tool.run(["meta-check", "--json", "--exit-zero"], timeout: 180)
-        async let tls = Tool.run(["tls-check", "--json", "--exit-zero"], timeout: 180)
-        async let notFound = Tool.run(["notfound-check", "--json", "--exit-zero"], timeout: 120)
-        async let securityTxt = Tool.run(["security-txt", "--json", "--exit-zero"], timeout: 120)
-        async let images = Tool.run(["image-check", "--json", "--exit-zero"], timeout: 240)
-        async let sitemap = Tool.run(["sitemap-check", "--json", "--exit-zero"], timeout: 240)
-        async let a11y = Tool.run(["access-check", "--json", "--exit-zero"], timeout: 180)
+        async let dns = Tool.answer(["dns-check", "--json", "--exit-zero"], timeout: 120)
+        async let seo = Tool.answer(["seo-check", "--json", "--exit-zero"], timeout: 180)
+        async let headers = Tool.answer(["headers-check", "--json", "--exit-zero"], timeout: 180)
+        async let redirects = Tool.answer(["redirect-check", "--json", "--exit-zero"], timeout: 240)
+        async let mixed = Tool.answer(["mixed-content", "--json", "--exit-zero"], timeout: 180)
+        async let cookies = Tool.answer(["cookie-check", "--json", "--exit-zero"], timeout: 180)
+        async let cache = Tool.answer(["cache-check", "--json", "--exit-zero"], timeout: 240)
+        async let compression = Tool.answer(["compress-check", "--json", "--exit-zero"], timeout: 240)
+        async let meta = Tool.answer(["meta-check", "--json", "--exit-zero"], timeout: 180)
+        async let tls = Tool.answer(["tls-check", "--json", "--exit-zero"], timeout: 180)
+        async let notFound = Tool.answer(["notfound-check", "--json", "--exit-zero"], timeout: 120)
+        async let securityTxt = Tool.answer(["security-txt", "--json", "--exit-zero"], timeout: 120)
+        async let images = Tool.answer(["image-check", "--json", "--exit-zero"], timeout: 240)
+        async let sitemap = Tool.answer(["sitemap-check", "--json", "--exit-zero"], timeout: 240)
+        async let a11y = Tool.answer(["access-check", "--json", "--exit-zero"], timeout: 180)
         results = [
-            .dns(DNSCheckReport.parse(try? await dns)),
-            .seo(SEOCheckReport.parse(try? await seo)),
-            .headers(HeadersCheckReport.parse(try? await headers)),
-            .redirects(RedirectCheckReport.parse(try? await redirects)),
-            .mixed(MixedContentReport.parse(try? await mixed)),
-            .cookies(CookieCheckReport.parse(try? await cookies)),
-            .cache(CacheCheckReport.parse(try? await cache)),
-            .compression(CompressCheckReport.parse(try? await compression)),
-            .meta(MetaCheckReport.parse(try? await meta)),
-            .tls(TLSCheckReport.parse(try? await tls)),
-            .notFound(NotFoundCheckReport.parse(try? await notFound)),
-            .securityTxt(SecurityTxtReport.parse(try? await securityTxt)),
-            .images(ImageCheckReport.parse(try? await images)),
-            .sitemap(SitemapCheckReport.parse(try? await sitemap)),
-            .a11y(A11yCheckReport.parse(try? await a11y)),
+            SiteCheckResult.dns(DNSCheckReport.parse(await dns.data)).because(await dns.why),
+            SiteCheckResult.seo(SEOCheckReport.parse(await seo.data)).because(await seo.why),
+            SiteCheckResult.headers(HeadersCheckReport.parse(await headers.data)).because(await headers.why),
+            SiteCheckResult.redirects(RedirectCheckReport.parse(await redirects.data)).because(await redirects.why),
+            SiteCheckResult.mixed(MixedContentReport.parse(await mixed.data)).because(await mixed.why),
+            SiteCheckResult.cookies(CookieCheckReport.parse(await cookies.data)).because(await cookies.why),
+            SiteCheckResult.cache(CacheCheckReport.parse(await cache.data)).because(await cache.why),
+            SiteCheckResult.compression(CompressCheckReport.parse(await compression.data)).because(await compression.why),
+            SiteCheckResult.meta(MetaCheckReport.parse(await meta.data)).because(await meta.why),
+            SiteCheckResult.tls(TLSCheckReport.parse(await tls.data)).because(await tls.why),
+            SiteCheckResult.notFound(NotFoundCheckReport.parse(await notFound.data)).because(await notFound.why),
+            SiteCheckResult.securityTxt(SecurityTxtReport.parse(await securityTxt.data)).because(await securityTxt.why),
+            SiteCheckResult.images(ImageCheckReport.parse(await images.data)).because(await images.why),
+            SiteCheckResult.sitemap(SitemapCheckReport.parse(await sitemap.data)).because(await sitemap.why),
+            SiteCheckResult.a11y(A11yCheckReport.parse(await a11y.data)).because(await a11y.why),
         ]
         checking = false
     }

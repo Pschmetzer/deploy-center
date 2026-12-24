@@ -115,7 +115,11 @@ expect "run again: the same answer is listed once" "$(jq -c '[.runs[].code]' "$(
 rm -f "$(autoship_state_file)"; : > "$tmp/fail"
 autoship_run --yes >/dev/null 2>&1; rc=$?
 expect "failed start: exit 1, counted, listed" "$rc:$(jq -r '[.counts["vercel/site"], .runs[0].code] | join(" ")' "$(autoship_state_file)")" "1:1 failed"
-rm -f "$tmp/fail" "$tmp/deploys.log"
+rm -f "$tmp/fail" "$tmp/deploys.log" "$(autoship_state_file)"
+SHAFAIL_FILE="$(rolledback_file)" shafail_note vercel site "$head"
+autoship_run --yes >/dev/null 2>&1
+expect "rolled back: not started, and said so" "$(started):$(jq -r '.runs[0].code' "$(autoship_state_file)")" "0:rolled-back"
+rm -f "$(rolledback_file)"
 echo 'garbage' > "$(autoship_state_file)"
 autoship_run --yes >/dev/null 2>&1; rc=$?
 expect "unreadable state: nothing starts" "$rc:$(started)" "1:0"

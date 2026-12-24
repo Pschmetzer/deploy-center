@@ -50,7 +50,7 @@ struct ClientOverview: View {
     var body: some View {
         let labels = Tenants.labels()
         let groups = Tenants.groups(store.projects.map { p in
-            Tenants.Item(client: store.client(p, labels: labels), failed: p.failed, waiting: p.group == .waiting, building: p.building)
+            Tenants.Item(client: store.client(p, labels: labels), failed: p.failed, waiting: p.waits, building: p.building)
         })
         if Tenants.shows(groups) && ListSearch(query).clients.isEmpty && !NameMask.on {
             if let line = Tenants.failingLine(groups), let first = groups.first(where: { $0.failed > 0 && $0.name != Tenants.none }) {

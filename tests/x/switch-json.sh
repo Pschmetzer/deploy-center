@@ -28,7 +28,7 @@ repos rescue schedule status|{"on":false,"last":null}
 clean schedule status|{"on":false,"minFreeGB":null,"worktrees":false}
 disk schedule status|{"on":false,"minFreeGB":100,"agent":false,"lastRunAt":null}
 autofix engine|{"engine":"local"}
-settings list|{"files":["providers.json"]}
+settings list|{"files":["providers.json","vercel-repos.json"]}
 L
 wait; cat "$tmp"/r.*; fails=$((fails + $(cat "$tmp"/r.* | grep -c '^FAIL')))
 

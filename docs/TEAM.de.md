@@ -733,8 +733,9 @@ mit den SOC-2- und ISO-27001:2022-Kontrollen, bei denen sie hilft. Eine Hilfe f�
 | Deploys trotz fehlender Freigabe | kein `--force` im Zeitraum (jedes steht mit Grund in der Liste) |
 | Produktions-Deploys mit Freigabe-Nachweis | jeder Produktions-Deploy eines Projekts mit Freigabepflicht hat eine Freigabe oder ein `--force` im Team-Journal in seiner N채he (15 Minuten davor bis 5 danach) |
 
-Die letzte findet Deploys an der Regel vorbei: von einem Mac ohne Team-Konfiguration, aus dem Dashboard des Anbieters
-oder aus einer iPhone-App, die 채lter ist als die, die Freigaben pr체ft. Exit `1`, wenn eine Kontrolle fehlschl채gt, damit ein CI-Job
+Die letzte findet Deploys in den Journalen (dieses Macs und importierten) an der Regel vorbei: von einem Mac ohne
+Team-Konfiguration oder aus einer iPhone-App, die 채lter ist als die, die Freigaben pr체ft. Sie fragt keinen Anbieter:
+einen Deploy aus dessen Dashboard findet `deploys audit gaps`, nicht diese Pr체fung. Exit `1`, wenn eine Kontrolle fehlschl채gt, damit ein CI-Job
 darauf halten kann; `--exit-zero` meldet nur. GitHub wird nicht gefragt: die Team-Konfiguration kommt aus dem Cache.
 
 `deploys compliance evidence --dir <neuer Ordner>` schreibt, was Pr체fer fragen, in einen neuen Ordner (0700, Dateien

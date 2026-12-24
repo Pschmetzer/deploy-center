@@ -276,15 +276,18 @@ netlify_rule_in_build() {
 
 # Look for our ignore line in the repo's netlify.toml (base directory first). yes | no | unknown.
 netlify_rule_in_repo() {
-  local repo="$1" ref="$2" base="${3:-}" p raw got=0
+  local repo="$1" ref="$2" base="${3:-}" p raw got=0 flaky=0
   type -P gh >/dev/null 2>&1 || { echo unknown; return; }
   for p in ${base:+"${base%/}/netlify.toml"} netlify.toml; do
-    raw="$(gh api "repos/$repo/contents/$p?ref=$(jq -rn --arg r "$ref" '$r|@uri')" 2>/dev/null)" || continue
+    # Only "not there" (404) says the file is missing; any other failure leaves the answer open.
+    raw="$(gh api "repos/$repo/contents/$p?ref=$(jq -rn --arg r "$ref" '$r|@uri')" 2>&1)" \
+      || { case "$raw" in *"HTTP 404"*) ;; *) flaky=1 ;; esac; continue; }
     got=1
     if echo "$raw" | jq -r '.content // empty' | tr -d '\n' | b64d 2>/dev/null \
       | netlify_rule_in_build; then echo yes; return; fi
   done
   # Not found in a readable file is "no"; nothing readable at all may still be a gh problem.
+  [ "$flaky" = 0 ] || { echo unknown; return; }
   if [ "$got" = 1 ]; then echo no; else
     gh api "repos/$repo" >/dev/null 2>&1 && echo no || echo unknown
   fi
@@ -329,16 +332,19 @@ netlify_json() {
   _NETLIFY_KEY="$(netlify_key)" || die "Could not list Netlify sites"
   # A site turned off here whose rule is not confirmed yet: look again (the PR may be merged now),
   # at most every DEPLOYS_NETLIFY_RULE_TTL seconds (default 600) per site: a PR that is never
-  # merged must not cost 1-3 GitHub calls on every refresh.
+  # merged must not cost 1-3 GitHub calls on every refresh. A confirmed rule is read again once a
+  # day (the line may be removed later); only a clear "no" takes the confirmation back.
   ttl="${DEPLOYS_NETLIFY_RULE_TTL:-600}"
   if [ -z "${DEPLOYS_NO_GITHUB:-}" ]; then
     while IFS=$'\t' read -r id repo ref base; do
       [ -n "$id" ] && [ "$repo" != null ] || continue
       rule="$(netlify_rule_in_repo "$repo" "$ref" "$base")"
-      if [ "$rule" = yes ]; then netlify_hooks_edit --arg id "$id" '.[$id].rule = true | .[$id].ruleAt = (now|floor)'
-      else netlify_hooks_edit --arg id "$id" '.[$id].ruleCheckedAt = (now|floor)'; fi || true
+      netlify_hooks_edit --arg id "$id" --arg rule "$rule" '.[$id] |= (.ruleCheckedAt = (now|floor)
+        | if $rule == "yes" and .rule != true then .rule = true | .ruleAt = (now|floor)
+          elif $rule == "no" and .rule == true then .rule = false | del(.ruleAt) else . end)' || true
     done < <(echo "$sites" | jq -r --slurpfile hs "$(netlify_hooks_file)" --argjson ttl "$ttl" "$NETLIFY_JQ"'
-      ($hs[0] // {}) as $h | .[] | select($h[.id] and ($h[.id].rule != true) and ((now - ($h[.id].ruleCheckedAt // 0)) >= $ttl))
+      ($hs[0] // {}) as $h | .[] | select($h[.id] and ($h[.id] as $e | if $e.rule == true then (now - ([$e.ruleCheckedAt, $e.ruleAt] | max // 0)) >= 86400
+        else (now - ($e.ruleCheckedAt // 0)) >= $ttl end))
       | [.id, (repo_of // "null"), (.build_settings.repo_branch // "main"), (.build_settings.base // "")] | @tsv')
   fi
   # The deploys of every site, eight at a time (one after another took seconds to minutes for
@@ -416,13 +422,17 @@ netlify_off() {
   # --all (docs/PROVIDERS.md): every site, one by one. One that fails does not stop the rest;
   # they are counted and the exit code says so. The list first, on its own: a failed read stops here.
   if [ "${1:-}" = --all ]; then
-    local _names _n _bad=0
-    _names="$(netlify_sites | jq -r '.[] | .id // empty')" || die "Netlify: could not list the sites"
-    while IFS= read -r _n; do
+    local _names _n _name _bad=0 _left=""
+    _names="$(netlify_sites | jq -r '.[] | select(.id) | "\(.id)\t\(.name // .id)"')" || die "Netlify: could not list the sites"
+    while IFS=$'\t' read -r _n _name; do
       [ -n "$_n" ] || continue
-      ( netlify_off_one "$_n" ) || _bad=$((_bad + 1))
+      ( netlify_off_one "$_n" ) || { _bad=$((_bad + 1)); continue; }
+      # Exit 0 also with "one step left": without the rule in netlify.toml every push still builds.
+      [ "$(jq -r --arg id "$_n" '.[$id].rule == false' "$(netlify_hooks_file)" 2>/dev/null)" != true ] || _left="$_left${_left:+, }$_name"
     done <<< "$_names"
+    [ -z "$_left" ] || echo "Netlify: pushes still build for $_left, until the line is in netlify.toml (see above)." >&2
     [ "$_bad" = 0 ] || die "$_bad Netlify site$([ "$_bad" = 1 ] || echo s) could not be switched off (see above); the others are done"
+    [ -z "$_left" ] || return 1
     echo "Done. No Netlify site deploys on push any more."
     return 0
   fi
@@ -680,14 +690,15 @@ netlify_rollback_target() {
 }
 
 netlify_rollback() {
-  local id prev
-  if [ -n "${2:-}" ]; then
-    case "$2" in *[!A-Za-z0-9_-]*) die "Not a deploy id: $2" ;; esac
-    prev="$2"
-  else prev="$(netlify_rollback_target "$1" | jq -r .id)" || exit 1; fi
-  [ -n "$prev" ] || exit 1
+  local id prev="${2:-}" lock=""
+  case "$prev" in *[!A-Za-z0-9_-]*) die "Not a deploy id: $prev" ;; esac
   id="$(netlify_id_of "$1")" || die "Netlify site $1 not found"
-  netlify_call POST "/sites/$id/deploys/$prev/restore" >/dev/null || die "Netlify: could not restore $prev"
+  # Held until it goes stale, and taken before the target is picked: a second run would count from
+  # the new live deploy and go back one step further.
+  if declare -F start_lock >/dev/null; then lock="$(start_lock "netlify-$id")" || exit 1; fi
+  [ -n "$prev" ] || prev="$(netlify_rollback_target "$1" | jq -r .id)" || prev=""
+  [ -n "$prev" ] || { rm -f "$lock"; exit 1; }
+  start_post netlify_call POST "/sites/$id/deploys/$prev/restore" >/dev/null || { start_unlock "$lock"; die "Netlify: could not restore $prev"; }
   # A restore publishes files Netlify has: live at once, nothing builds.
   jq -nc --arg d "$prev" --arg s "$1" '{id:$d, state:"ready", phase:"ready", message:"Netlify: \($s) is back on deploy \($d)"}'
 }

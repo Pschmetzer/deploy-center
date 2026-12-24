@@ -1024,6 +1024,8 @@ struct ProjectDetail: View {
             Text(L("\(GitHost(item).name) could not compare what is live with the branch (rewritten branch, or the live commit is unknown).",
                    "\(GitHost(item).name) konnte Live-Stand und Branch nicht vergleichen (Branch umgeschrieben oder Live-Commit unbekannt)."))
                 .font(.callout).foregroundStyle(.secondary)
+        } else if item.headUnknown {
+            Label(item.unknownText, systemImage: "questionmark.circle.fill").font(.callout).foregroundStyle(Color.warningText).textSelection(.enabled)
         } else {
             Label(L("Everything merged is live", "Alles Gemergte ist live"), systemImage: "checkmark.circle.fill").foregroundStyle(Color.good)
         }

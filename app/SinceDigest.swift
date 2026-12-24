@@ -32,7 +32,7 @@ enum SinceDigest {
     /// The toast's text; nil when nothing happened. Pure.
     static func text(_ c: Counts, since: Date, now: Date = Date()) -> String? {
         guard !c.isEmpty else { return nil }
-        let f = DateFormatter(); f.locale = uiLocale; f.setLocalizedDateFormatFromTemplate("EEE HH:mm")
+        let f = DateFormatter(); f.locale = uiLocale; f.setLocalizedDateFormatFromTemplate("EEE jmm")
         var parts: [String] = []
         if c.live > 0 { parts.append(c.live == 1 ? L("1 deploy went live", "1 Deploy ging live") : L("\(c.live) deploys went live", "\(c.live) Deploys gingen live")) }
         if c.failed > 0 {

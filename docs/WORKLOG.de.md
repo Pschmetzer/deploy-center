@@ -22,8 +22,8 @@ deploys worklog 12 post                                          # der Kommentar
 
 ## Prüfungen
 
-`rebased`, `typecheck`, `tests`, `lint`, `build`, `precheck` und `note`. Eine Prüfung ist `ok`, außer sie sagt
-`failed`; eine Notiz hat kein Ergebnis. `rebased` wird gemessen, wenn der Befehl in einem Checkout des Repositorys läuft:
+`rebased`, `typecheck`, `tests`, `lint`, `build`, `precheck` und `note`. `typecheck`, `tests`, `lint`, `build` und `precheck` verlangen
+`ok` oder `failed`; eine Notiz hat kein Ergebnis. `rebased` wird gemessen, wenn der Befehl in einem Checkout des Repositorys läuft:
 der Commit von `origin/main` (oder `--base <ref>`) und ob `HEAD` ihn enthält; außerhalb wird es ohne Ergebnis
 eingetragen. Jeder Eintrag hat die Zeit, den Branch (im Checkout), das Modell (`--model`, sonst `ANTHROPIC_MODEL`) und die
 Sitzung (`--session`), wenn angegeben.

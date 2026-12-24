@@ -156,6 +156,9 @@ struct LedgerReport: Decodable {
         return SavingsFormat.minutes(minutesTotal) + " " + L("minutes", "Minuten")
     }
 
+    /// The folded Savings line: "Savings ≈ $4.20".
+    var foldedTitle: String { L("Savings", "Ersparnis") + (savedAmount.map { " " + $0 } ?? "") }
+
     /// The headline of the ledger.
     var headline: String {
         if skipped == 0 { return L("Nothing skipped yet – every push was built", "Noch nichts übersprungen – jeder Push wurde gebaut") }
@@ -449,7 +452,7 @@ struct SavingsEntry: View {
         // No green bar while nothing is saved (or its size is not known yet).
         // The ledger is read weekly: an older one says how old it is.
         let age = model.ledgerAt.flatMap { Self.age($0) }
-        return bar(icon: "leaf", text: l.bannerText + (age.map { " · " + $0 } ?? ""), button: L("Ledger …", "Bilanz …"), neutral: l.savedAmount == nil, figures: figures(l, age: age),
+        return bar(icon: "leaf", text: l.bannerText + (age.map { " · " + $0 } ?? ""), button: L("Ledger …", "Bilanz …"), neutral: l.savedAmount == nil, folded: l.foldedTitle, figures: figures(l, age: age),
                    refresh: age == nil ? nil : { Task { await model.loadLedger() } }) { sheet = .ledger }
     }
 
@@ -474,18 +477,29 @@ struct SavingsEntry: View {
         }.accessibilityElement(children: .contain))
     }
 
-    private func bar(icon: String, text: String, button: String, neutral: Bool = false, figures: AnyView? = nil, close: (() -> Void)? = nil, refresh: (() -> Void)? = nil, action: @escaping () -> Void) -> some View {
-        HStack(spacing: 8) {
-            Button { collapsed.toggle() } label: { Image(systemName: collapsed ? "chevron.right" : "chevron.down").frame(width: 10) }
-                .buttonStyle(.borderless)
-                .help(collapsed ? L("Show the savings line", "Ersparnis-Zeile zeigen") : L("Fold the savings line", "Ersparnis-Zeile einklappen"))
-                .accessibilityLabel(collapsed ? L("Show the savings line", "Ersparnis-Zeile zeigen") : L("Fold the savings line", "Ersparnis-Zeile einklappen"))
-                .accessibilityValue(collapsed ? L("folded", "eingeklappt") : L("shown", "sichtbar"))
-            Image(systemName: icon).foregroundStyle(neutral ? Color.secondary : Color.good).accessibilityHidden(true)
-            if collapsed {
-                Text(L("Savings", "Ersparnis")).font(.callout).foregroundStyle(.secondary)
-                Spacer()
-            } else {
+    private func bar(icon: String, text: String, button: String, neutral: Bool = false, folded: String? = nil, figures: AnyView? = nil, close: (() -> Void)? = nil, refresh: (() -> Void)? = nil, action: @escaping () -> Void) -> some View {
+        let title = folded ?? L("Savings", "Ersparnis")
+        let mark = Image(systemName: icon).foregroundStyle(neutral ? Color.secondary : Color.good).accessibilityHidden(true)
+        return HStack(spacing: 8) {
+            // Folded, the whole line opens it; open, the line holds buttons of its own.
+            Button { collapsed.toggle() } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: collapsed ? "chevron.right" : "chevron.down").foregroundStyle(.secondary).frame(width: 10)
+                    if collapsed {
+                        mark
+                        Text(title).font(.callout).foregroundStyle(.secondary)
+                        Spacer()
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(collapsed ? L("Show the savings line", "Ersparnis-Zeile zeigen") : L("Fold the savings line", "Ersparnis-Zeile einklappen"))
+            .accessibilityLabel(collapsed ? title : L("Fold the savings line", "Ersparnis-Zeile einklappen"))
+            .accessibilityHint(collapsed ? L("Show the savings line", "Ersparnis-Zeile zeigen") : "")
+            .accessibilityValue(collapsed ? L("folded", "eingeklappt") : L("shown", "sichtbar"))
+            if !collapsed {
+                mark
                 if let figures { figures } else { Text(text).font(.callout) }
                 Spacer()
                 // An old reading ("as of 4 days ago") can be read again at once (IDEEN-NACHTRAG 12).

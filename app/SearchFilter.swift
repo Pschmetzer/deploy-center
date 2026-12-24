@@ -28,7 +28,7 @@ enum SearchFilter {
         if let n = q.pr, !(i.pendingList ?? []).contains(where: { $0.n == n }) && !marks.shipped.contains(n) { return false }
         if q.failed && !i.failed { return false }
         if q.waiting && !i.waitsOnYou { return false }
-        if q.running && !i.state.isActive { return false }
+        if q.running && !i.isRunning { return false }
         if q.live && (i.failed || i.lastAt == nil || i.state.isActive) { return false }
         // The live address is the project's own; in demo mode it must not be searchable.
         if let dom = q.domain, Demo.on || !(i.domain ?? "").lowercased().contains(dom) { return false }

@@ -11,7 +11,7 @@
 #   deploys prs set train on|off                          merge train (default on): several pull requests of one base merged
 #                                                         in a pass, the base merged into each branch just before (no rebase,
 #                                                         no force push); with ignoreChecks also right after a resolve
-#   deploys prs set readyDrafts on|off                    drafts are marked ready, then checked and merged like the rest
+#   deploys prs set readyDrafts on|off                    drafts are marked ready (each once), then checked and merged like the rest
 #   deploys prs set cloudResolve on|off                   conflicts this Mac cannot resolve go to a Claude routine (lib/prscloud.sh)
 #   deploys prs set cloudTypecheck on|off                 resolved conflicts: a Vercel preview build first (lib/prstypecheck.sh)
 #   deploys prs cloud routine <trig_id> | set-token | prompt | status [--json]   that routine (off by default)
@@ -68,13 +68,16 @@ prs_state() { { [ -s "$PRS_STATE" ] && jq -c 'if type == "object" then . else {}
 prs_state_save() { jq . | atomic_write "$PRS_STATE"; }
 # DEPLOYS_NOW stands in only with DEPLOYS_TESTING=1, as everywhere else.
 prs_now() { if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi; }
+# The events a pass remembers: the last 300, and never less than all of today's (this Mac's day), so "merged today" is complete.
+# shellcheck disable=SC2034  # a jq definition, used here and by lib/x-speed.sh
+PRS_KEEP='def keep($now): ($now | strflocaltime("%F")) as $d | .[-([300, ([.[] | select((.at // 0 | strflocaltime("%F")) == $d)] | length)] | max):];'
 prs_scheduled() { [ -f "$(job_plist "$PRS_LABEL")" ] && launchctl print "gui/$(id -u)/$PRS_LABEL" >/dev/null 2>&1; }
 
 prs_query() {
   cat <<'GRAPHQL'
 query($q:String!,$after:String){viewer{login} search(type:ISSUE,query:$q,first:100,after:$after){issueCount pageInfo{hasNextPage endCursor} nodes{... on PullRequest{
- number title url isDraft files(first:100){totalCount nodes{path additions deletions}} mergeable mergeStateStatus reviewDecision baseRefName headRefName headRefOid isCrossRepository createdAt updatedAt
- repository{nameWithOwner mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed}
+ number title url isDraft files(first:100){totalCount nodes{path additions deletions}} mergeable mergeStateStatus reviewDecision baseRefName baseRef{associatedPullRequests(first:1,states:[OPEN,MERGED],orderBy:{field:CREATED_AT,direction:DESC}){nodes{number state mergedAt}}} headRefName headRefOid isCrossRepository createdAt updatedAt
+ repository{nameWithOwner defaultBranchRef{name} mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed}
  commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}}}
 GRAPHQL
 }
@@ -142,9 +145,17 @@ prs_rows_jq() {
    | ($repo | ascii_downcase) as $low
    | select((($c.allow | length) == 0 or any($c.allow[]; ascii_downcase == $low)) and (any($c.deny[]; ascii_downcase == $low) | not))
    | (.commits.nodes[0].commit.statusCheckRollup.state // null) as $ci
+   # A stacked pull request: its base is neither the default branch nor a long-lived one.
+   | .repository.defaultBranchRef.name as $main
+   | ($main != null and .baseRefName != $main
+      and (.baseRefName | test("^(main|master|trunk|develop|development|dev|next|staging|production)$|^releases?/") | not)) as $stack
+   # The newest pull request from that base: merged while this one was open, the base leads nowhere any more.
+   | (.baseRef.associatedPullRequests.nodes[0]) as $parent
    # A rescue (deploys repos rescue) holds work nobody has looked at: merged by hand only.
    | (if (.headRefName // "" | startswith("rescue/")) then ["draft", "a rescue: merge it yourself after a look"]
       elif .isDraft then ["draft", "a draft"]
+      elif $stack and $parent.state == "MERGED" and $parent.mergedAt >= .createdAt
+      then ["blocked", "its base \(.baseRefName) is merged already (#\($parent.number)): change the base to \($main)"]
       elif .mergeable == "CONFLICTING" then ["conflict", "merge conflict with \(.baseRefName)"]
       elif .mergeable != "MERGEABLE" then ["unknown", "GitHub is still computing whether it merges"]
       elif .reviewDecision == "CHANGES_REQUESTED" then ["changes", "changes requested"]
@@ -166,7 +177,7 @@ prs_rows_jq() {
                      reasons: ($risk0.reasons + ["only the first \(.files.nodes | length) of \(.files.totalCount) files were looked at"])}
       else $risk0 end) as $risk
    | {risk: $risk, repo: $repo, pr: .number, title, url, draft: .isDraft, mergeable, mergeState: .mergeStateStatus,
-      review: .reviewDecision, ci: $ci, base: .baseRefName, head: .headRefName, headOid: .headRefOid,
+      review: .reviewDecision, ci: $ci, base: .baseRefName, head: .headRefName, headOid: .headRefOid, stack: $stack, defaultBranch: $main,
       cross: .isCrossRepository, createdAt, updatedAt, state: $s[0], why: $s[1],
       key: "\($repo)#\(.number):\(.headRefOid)",
       methods: ([(if .repository.mergeCommitAllowed then "merge" else empty end),
@@ -206,15 +217,16 @@ prs_report() {  # the whole answer as JSON
      --slurpfile stf <(printf '%s' "$state") --argjson pending "$pending" --arg user "$user" --argjson sched "$sched" --argjson running "$running" --argjson claude "$claude" '
     . as $rows | $stf[0] as $st | def cnt($s): [$rows[] | select(.state == $s)] | length;
     ([$st.events[]? | select((.at // 0) >= $now - 86400)]) as $day
+    | ($now | strflocaltime("%F")) as $date | ([$st.events[]? | select((.at // 0 | strflocaltime("%F")) == $date)]) as $today
     | {at: ($now | todate), user: $user, settings: $conf, schedule: $sched, running: $running,
        firstRunPending: ($pending or $st.firstRunPending == true), errors: $errors,
        claude: $claude,
        summary: {open: ($rows | length), conflicts: cnt("conflict"), unknown: cnt("unknown"), behind: cnt("behind"),
                  ready: cnt("ready"), queued: cnt("queued"), red: cnt("red"), pending: cnt("pending"), draft: cnt("draft"),
                  changes: cnt("changes"), blocked: cnt("blocked"), resolving: (if $running == null then 0 else 1 end),
-                 mergedToday: ([$day[] | select(.kind == "merge" and .result == "merged")] | length),
-                 resolvedToday: ([$day[] | select((.kind == "resolve" or .kind == "update") and .result == "pushed")] | length),
-                 failedToday: ([$day[] | select(.result == "failed")] | length)},
+                 mergedToday: ([$today[] | select(.kind == "merge" and .result == "merged")] | length),
+                 resolvedToday: ([$today[] | select((.kind == "resolve" or .kind == "update") and .result == "pushed")] | length),
+                 failedToday: ([$today[] | select(.result == "failed")] | length)},
        conflicts: [$rows[] | select(.state == "conflict")],
        ready: [$rows[] | select(.state == "ready")],
        deadChecks: [($st.deadChecks // {})[]],

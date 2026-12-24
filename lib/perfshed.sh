@@ -149,7 +149,9 @@ perf_shed_main() {
   fi
   if [ "$n" -gt 0 ]; then
     r="$(awk -v m="$freed" 'BEGIN { printf "%.1f", m / 1024 }')"
-    perf_notify "Mac under memory pressure: stopped $n unused dev server(s)" "About $r GB. Details: ~/.config/deploys/perf/clean.log"
+    if declare -F disk_de >/dev/null && disk_de; then
+      perf_notify "Wenig Arbeitsspeicher: $n $([ "$n" = 1 ] && echo "ungenutzter" || echo "ungenutzte") Dev-Server gestoppt" "Etwa ${r/./,} GB. Details: ~/.config/deploys/perf/clean.log"
+    else perf_notify "Mac under memory pressure: stopped $n unused dev server$([ "$n" = 1 ] || echo s)" "About $r GB. Details: ~/.config/deploys/perf/clean.log"; fi
   elif [ "$quiet" = 0 ] && [ "$tsv" = 0 ] && [ -z "$rows" ]; then echo "perf shed: no unused dev servers."
   fi
   [ "$doit" = 1 ] || [ "$quiet" = 1 ] || [ "$tsv" = 1 ] || [ -z "$rows" ] || \

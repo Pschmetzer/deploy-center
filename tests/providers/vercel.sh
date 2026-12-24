@@ -102,6 +102,18 @@ start=$(date +%s)
 VHANG=/v13/deployments DEPLOYS_VERCEL_TIMEOUT=1 lib 'vercel_status alpha dpl_alpha2' >/dev/null; rc=$?
 took=$(( $(date +%s) - start ))
 expect "hung CLI: ends, and says it" "$([ "$took" -lt 15 ] && echo fast):$(grep -c 'no answer within 1 s' "$tmp/err")" "fast:1"
+# A deploy POST without an answer (124 is what deploys' own time limit ends with) may have started a build.
+for fail in 'return 124' 'echo "Error: HTTP 502" >&2; return 1'; do
+  fresh
+  lib 'vercel_api_write() { '"$fail"'; }; vercel_deploy_json alpha' >/dev/null; rc=$?
+  expect "deploy, $fail: says it may have started, keeps the lock" "$rc:$(grep -c 'may have started anyway' "$tmp/err"):$(find "$tmp/config/locks" -mindepth 1 -maxdepth 1 ! -name '.*' 2>/dev/null | grep -c .)" "1:1:1"
+done
+fresh
+lib 'vercel_api_write() { echo "Error: fetch failed" >&2; return 1; }; vercel_newest_id() { if [ -e "$TMPDIR/n" ]; then echo dpl_new; else : > "$TMPDIR/n"; echo dpl_old; fi; }; TMPDIR="$(mktemp -d)"; vercel_deploy_json alpha' >/dev/null
+expect "deploy: a new build in the list is said" "$(grep -c 'may have started anyway' "$tmp/err")" 1
+fresh
+lib 'vercel_api_write() { echo "Error: Not allowed (403)" >&2; return 1; }; vercel_deploy_json alpha' >/dev/null
+expect "deploy: a clear refusal frees the lock" "$(grep -c 'may have started' "$tmp/err"):$(find "$tmp/config/locks" -mindepth 1 -maxdepth 1 ! -name '.*' 2>/dev/null | grep -c .)" "0:0"
 
 # --- a finished build that does not serve (readySubstate STAGED) and promote ---
 fx="$tmp/fx/vercel"; list=GET_v6_deployments_limit_100_target_production.json
@@ -231,6 +243,14 @@ expect "FEA-110: each item says on, skip or already" "$(echo "$out" | jq -c '[.i
 expect "FEA-110: _meta says onDryRun (older copies would really switch on)" "$(lib vercel_meta | jq .onDryRun)" true
 out="$(lib 'vercel_on --all --dry-run')"
 expect "FEA-110: the text form ends with nothing changed" "$(echo "$out" | tail -n 1)" "Dry run: nothing changed."
+
+# --all connects only what was switched off here (offAt): a mapped or hand-disconnected project stays off.
+fresh
+out="$(lib 'vercel_projects() { echo "[{\"name\":\"ours\"},{\"name\":\"mine\"}]"; }; vercel_on_one() { echo "connect $1"; }
+  printf "%s" "{\"ours\":{\"org\":\"me\",\"repo\":\"a\",\"offAt\":1},\"mine\":{\"org\":\"me\",\"repo\":\"b\"}}" > "$TMPDIR/r.json"; REPOS="$TMPDIR/r.json"; vercel_on --all
+  vercel_on --all --dry-run --json')"
+expect "on --all: only what was switched off here" "$(grep -o '^connect .*' <<< "$out" | tr '\n' ' '):$(grep -c 'mine stays off' <<< "$out")" "connect ours :1"
+expect "on --all --dry-run: the same" "$(tail -n 1 <<< "$out" | jq -c '[.items[] | [.name, .action]]')" '[["ours","on"],["mine","skip"]]'
 
 # --- FEA-042: a production build of a given commit must be on the remembered branch ---
 # gh: compare <ref>...<sha> answers GHCMP (identical, behind, ahead, diverged); GHCMP=down fails.
