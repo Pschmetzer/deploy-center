@@ -566,6 +566,7 @@ struct ProjectDetail: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Demo.mask(item.name)).font(.title3.weight(.semibold))
                     Text(demoMode ? item.platform.rawValue : item.detail).font(.caption).foregroundStyle(.secondary)
+                    SameRepoLine(item: item, store: store)
                     if let b = store.budgetLight(item) {
                         HStack(spacing: 4) {
                             BudgetLightMark(light: b.light, budget: b.budget)
