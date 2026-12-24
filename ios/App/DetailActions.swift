@@ -34,7 +34,7 @@ struct DetailActionSection: View {
             } label: {
                 HStack {
                     if busy { ProgressView() } else { Image(systemName: "paperplane") }
-                    Text(DetailStatus.deployTitle(sha: p.headSha, failed: p.failed, changed: p.changed))
+                    Text(DetailStatus.deployTitle(sha: p.headSha, failed: p.failed, changed: !p.upToDate))
                 }
                 .frame(maxWidth: .infinity)
             }
