@@ -2761,20 +2761,6 @@ ad_platforms() {
 # guard_run <dry> [<platform>|all] [<name>|*]: auto-deploy off wherever it is on and not allowed.
 # Sets GUARD_ACTIONS (JSON). Returns 1 when a platform could not be read or a switch failed.
 GUARD_ACTIONS='[]'
-# Switched-on hosts without caps.off (Railway, Heroku ...): the guard cannot turn them off, so it says how many projects still build on push.
-GUARD_NOT_OFFABLE='[]'
-guard_not_offable() {
-  local p n label out='[]'
-  for p in $(enabled_providers); do
-    meta_flag "$p" off && continue
-    provider_on "$p" || continue
-    n="$(ad_list_any "$p" 2>/dev/null | jq -r '[.[] | select(.auto)] | length' 2>/dev/null)" || n=""
-    case "$n" in ''|*[!0-9]*) n=null ;; esac
-    label="$(meta_str "$p" label 2>/dev/null)"; [ -n "$label" ] || label="$p"
-    out="$(jq -c --arg p "$p" --arg l "$label" --argjson n "$n" '. + [{platform:$p, label:$l, building:$n}]' <<<"$out")"
-  done
-  GUARD_NOT_OFFABLE="$out"
-}
 # One line of GUARD_ACTIONS, at the time guard_run started (GUARD_NOW).
 guard_act() {  # guard_act <platform> <project> <action> [<error>] [<reason>]
   GUARD_ACTIONS="$(echo "$GUARD_ACTIONS" | jq -c --argjson t "${GUARD_NOW:-0}" --arg pl "$1" --arg p "$2" --arg a "$3" --arg e "${4:-}" --arg r "${5:-}" \

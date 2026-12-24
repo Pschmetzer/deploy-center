@@ -389,7 +389,8 @@ check(!NoteChoice.wanted(id: "failed:p", key: "p", failuresOnly: false, muted: [
 let snoozeStore = UserDefaults(suiteName: "snooze-test")!
 Snooze.clear(snoozeStore)
 Snooze.hide("Vercel/a", now: sNow, snoozeStore)
-check(Snooze.active(now: sNow, snoozeStore)["Vercel/a"] != nil && Snooze.active(now: sNow.addingTimeInterval(25 * 3600), snoozeStore).isEmpty, "hide until tomorrow ends with the day")
+// It ends at 7:00 the next day: up to 31 hours away just after midnight, 32 when the clocks change.
+check(Snooze.active(now: sNow, snoozeStore)["Vercel/a"] != nil && Snooze.active(now: sNow.addingTimeInterval(33 * 3600), snoozeStore).isEmpty, "hide until tomorrow ends with the day")
 Snooze.clear(snoozeStore)
 check(PhoneProject.vercelProjectPage(inspector: "https://vercel.com/team/web/abc") == "https://vercel.com/team/web" && PhoneProject.vercelProjectPage(inspector: "http://evil.example/a/b/c") == nil, "Vercel project page from the inspector address")
 // Widgets: what a failure widget may say, and which run is "next".

@@ -82,3 +82,18 @@ guard_main() {
   [ -z "$names" ] || [ "$names" = "$before" ] || af_notify "Auto-deploy guard: could not check or switch $names${why:+ ($why)}. See: deploys guard status"
   return "$rc"
 }
+
+# Switched-on hosts without caps.off (Railway, Heroku ...): the guard cannot turn them off, so it says how many projects still build on push.
+GUARD_NOT_OFFABLE='[]'
+guard_not_offable() {
+  local p n label out='[]'
+  for p in $(enabled_providers); do
+    meta_flag "$p" off && continue
+    provider_on "$p" || continue
+    n="$(ad_list_any "$p" 2>/dev/null | jq -r '[.[] | select(.auto)] | length' 2>/dev/null)" || n=""
+    case "$n" in ''|*[!0-9]*) n=null ;; esac
+    label="$(meta_str "$p" label 2>/dev/null)"; [ -n "$label" ] || label="$p"
+    out="$(jq -c --arg p "$p" --arg l "$label" --argjson n "$n" '. + [{platform:$p, label:$l, building:$n}]' <<<"$out")"
+  done
+  GUARD_NOT_OFFABLE="$out"
+}
