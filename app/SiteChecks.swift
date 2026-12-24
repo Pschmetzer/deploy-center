@@ -34,7 +34,6 @@ struct SiteCheckResult: Equatable, Identifiable {
                         rows: (r?.sites ?? []).filter { $0.state == "hidden" || $0.state == "down" }
                             .map { Row(title: "\($0.platform):\($0.name)", detail: $0.state == "down" ? SEOCheckReport.unchecked($0) : SEOCheckReport.reason($0), warn: true) },
                         failed: r == nil)
-            .unchecked((r?.sites ?? []).filter { $0.state == "down" }.map { unread("\($0.platform):\($0.name)") }, found: (r?.hidden ?? 0) > 0)
     }
 
     static func headers(_ r: HeadersCheckReport?) -> SiteCheckResult {
@@ -113,7 +112,6 @@ struct SiteCheckResult: Equatable, Identifiable {
                         rows: (r?.sites ?? []).filter { !$0.problems.isEmpty || $0.status == 0 }
                             .map { Row(title: $0.project, detail: $0.status == 0 ? L("not checked: no answer", "nicht geprüft: keine Antwort") : $0.problems.joined(separator: "; "), warn: true) },
                         failed: r == nil)
-            .unchecked((r?.sites ?? []).filter { $0.status == 0 }.map { unread($0.project) }, found: (r?.problems ?? 0) + (r?.missing ?? 0) > 0)
     }
 
     static func images(_ r: ImageCheckReport?) -> SiteCheckResult {
