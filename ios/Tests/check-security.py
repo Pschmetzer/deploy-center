@@ -27,7 +27,8 @@ A line-by-line reading, not a parser: full-line `//` comments are left out. Each
 12 strict   With strict protection no key is read in the background: the background refresh, the "Check now" shortcut,
             KeepAlive and the deploy follow ask `Keychain.mayRead(` before they read a key or ask for background time.
 13 mdm      A company's off switch is asked where the thing happens: screenshotProtection by the recording cover and
-            its "show for this recording" button.
+            its "show for this recording" button; allowMacLink, allowQRLink and allowLinkedKeys by the Mac's keys and the
+            code; allowDemoMode by the demo switch itself.
 
     python3 -I ios/Tests/check-security.py [repo root]
 """
@@ -208,6 +209,14 @@ def check(root):
             t = p.read_text(encoding="utf-8")
             if needle in t and "screenshotGuard(user: false)" not in t:
                 bad.append(f"mdm: ios/App/{name}: names during a recording must ask screenshotGuard (MDM screenshotProtection)")
+    store = root / "ios/App/PhoneStore.swift"
+    if store.exists():
+        t = store.read_text(encoding="utf-8")
+        for needle, what in (("!ignoreLink, Self.linkRefusal == nil", "the Mac's iCloud keys (allowMacLink, allowLinkedKeys)"),
+                             ("if let why = Self.codeRefusal {", "keys from a code (allowQRLink, allowLinkedKeys)"),
+                             ("if demo, let why = ManagedConfig.current.refusal(.demoMode)", "the demo (allowDemoMode)")):
+            if needle not in t:
+                bad.append(f"mdm: ios/App/PhoneStore.swift: the MDM's switch for {what} is not asked")
 
     # 9 share
     history = root / "ios/App/PhoneStoreHistory.swift"

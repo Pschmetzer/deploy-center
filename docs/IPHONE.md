@@ -194,8 +194,6 @@ keys and what they do are in [KEYS.md](KEYS.md) and `ios/Config/managed-app-conf
   with the managed app and go when the company removes it. They are never in a backup.
 - On a personal phone, a link to a personal Mac mixes private and company keys. Turn it off for managed devices:
   `allowMacLink = false` (and `allowLinkedKeys = false` so a key from an earlier link is not used).
-- `allowedEmailDomains` lets only accounts with a company address in; a private Vercel or Render account is named in
-  Settings and not used.
 - `showCosts = false` hides build costs, budgets and savings on the device, for people who should not see what the
   hosts charge.
 - `reportRecipients` (up to 20 e-mail addresses) fills in who a shared deploy report is addressed to.

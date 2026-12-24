@@ -144,7 +144,7 @@ struct CapturedCover: View {
                     }
                     .buttonStyle(.bordered)
                 }
-                Button(L("Switch to the demo", "Zur Demo wechseln")) { store.demo = true }
+                if ManagedConfig.current.refusal(.demoMode) == nil { Button(L("Switch to the demo", "Zur Demo wechseln")) { store.demo = true } }
             }
             .padding()
         }
