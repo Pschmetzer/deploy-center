@@ -207,6 +207,7 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
   out="$(DEPLOYS_FORCE_REASON="outage" gate)"; rc=$?
   expect "broken file, no good copy: --force goes past it, journaled" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '"\(.kind) \(.rule)"')" "0:forced unreadable"
 
+  # shellcheck disable=SC2034  # both are read by gate (dynamic scope)
   out="$(forced=1; force_reason="outage"; gate)"; rc=$?
   expect "broken file, no good copy: --force of vercel deploy and promote goes past it too" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r .reason)" "0:outage"
 
