@@ -235,6 +235,7 @@ release-name
 release-page
 release-train
 remote
+render-expiry
 repeat-failures
 repo-access
 repo-check

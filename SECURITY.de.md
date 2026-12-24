@@ -72,6 +72,7 @@ Alles davon ist aus, bis du es einschaltest:
 | Ablaufdaten der Domains (`deploys domains-expiry`, „Prüfen“ in der App, einmal am Tag fürs iPhone, wenn die Verbindung an ist): die registrierten Domainnamen | `rdap.org`, das an die Registry weiterleitet | `curl` über HTTPS |
 | `deploys new-deps`: die Namen der Pakete, die der wartende Code neu einbindet | `registry.npmjs.org` | `curl` über HTTPS; nur wenn du es ausführst |
 | `deploys backup-check`: die Projekt-Kennung bei Supabase oder die Datenbank-ID bei Render | `api.supabase.com` oder `api.render.com` | ein GET mit `curl` über HTTPS, `SUPABASE_ACCESS_TOKEN` oder `RENDER_API_KEY` über stdin; nur wenn du es ausführst |
+| `deploys render-expiry`: nichts außer der Anfrage selbst | `api.render.com` | GET mit `curl` über HTTPS, der Render-Schlüssel über stdin; nur wenn du es ausführst |
 | Fertige Cloud-Sitzungen archivieren (standardmäßig an, sobald du dich dort angemeldet hast): die Klicks in deiner Sitzungsliste | `claude.ai` | der eingebaute Claude-Browser der App mit deiner Anmeldung, einmal pro Stunde, und `deploys claude` |
 | Eine tägliche Zusammenfassung mit Projektnamen und Anzahlen | der Webhook, den du in `DEPLOYS_NOTIFY_URL` setzt | `integrations/notify/notify.sh`, nur wenn du es ausführst |
 | Der Agenten-Digest: Projektnamen, Commit-Titel und -Autoren, PR-Titel, Risikohinweise | der Webhook, den du setzt, und ein Issue in einem deiner GitHub-Repos | `integrations/digest/`, nur wenn du es ausführst (meist aus deinem eigenen GitHub-Workflow) |
