@@ -23,7 +23,7 @@ struct BrowserSessionsPanel: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text(L("Cloud sessions", "Cloud-Sessions")).font(.headline)
+                    Text(L("Cloud sessions", "Cloud-Sitzungen")).font(.headline)
                     Spacer()
                     if loading { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                     Button(L("Load", "Laden")) { Task { await load() } }.disabled(loading)
@@ -103,7 +103,7 @@ struct BrowserSessionsPanel: View {
             cloudNote = cleaner.state.accounts[account]?.lastError ?? L("The list could not be read.", "Die Liste ließ sich nicht lesen."); return
         }
         rows = scan.rows
-        if rows.isEmpty { cloudNote = L("No cloud sessions found.", "Keine Cloud-Sessions gefunden.") }
+        if rows.isEmpty { cloudNote = L("No cloud sessions found.", "Keine Cloud-Sitzungen gefunden.") }
     }
 
     private func archive(_ r: CloudCleanerRow) async {

@@ -948,7 +948,7 @@ struct DeployCenterApp: App {
         }
         .defaultSize(width: 1200, height: 860)
         // Claude Code cloud sessions on GitHub: done, waiting, stuck (app/Sessions.swift).
-        Window(L("Cloud Sessions", "Cloud-Sessions"), id: "sessions") { SessionsView().panelHelp(.cloudSessions) }
+        Window(L("Cloud Sessions", "Cloud-Sitzungen"), id: "sessions") { SessionsView().panelHelp(.cloudSessions) }
         // Claude Code sessions on this Mac: message, stop, end a hung test (app/SessionControl.swift).
         Window(L("Claude Code Sessions", "Claude-Code-Sitzungen"), id: "control") { SessionControlView().panelHelp(.localSessions) }
         // The pull requests that need you: review asked, changes requested, new comments, conflicts (app/PRInbox.swift).

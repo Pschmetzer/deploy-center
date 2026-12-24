@@ -13,7 +13,7 @@ enum HelpTopic: String, CaseIterable, Identifiable {
         switch self {
         case .projects: return L("Projects", "Projekte")
         case .report: return L("Report", "Bericht")
-        case .cloudSessions: return L("Cloud Sessions", "Cloud-Sessions")
+        case .cloudSessions: return L("Cloud Sessions", "Cloud-Sitzungen")
         case .localSessions: return L("Claude Code Sessions", "Claude-Code-Sitzungen")
         case .disk: return L("Free Disk Space", "Speicher freigeben")
         case .repos: return L("Repo Upkeep", "Repo-Pflege")
