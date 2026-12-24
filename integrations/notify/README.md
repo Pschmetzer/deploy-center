@@ -60,7 +60,8 @@ integrations/notify/watch.sh --journal <file> --routes <file> --state <file>   #
 and `--state` keeps where it stopped in another file, for two watchers side by side.
 
 Three or more deploys in one run (a burst) come as one list instead of three messages (`DEPLOYS_NOTIFY_BURST`, 2 or
-more). Without a routes file every message goes to the targets above (`DEPLOYS_NOTIFY_URL`, `_URLS`, `_URL_FILE`).
+more). PagerDuty never gets a list: every deploy is sent on its own, so each one opens or resolves its incident.
+Without a routes file every message goes to the targets above (`DEPLOYS_NOTIFY_URL`, `_URLS`, `_URL_FILE`).
 
 **Routes and quiet hours.** `~/.config/deploys/notify-routes.json` (or `DEPLOYS_NOTIFY_ROUTES`) says which projects
 and events go where. It names environment *variables* that hold the URLs, never a URL, so the file holds no secret:

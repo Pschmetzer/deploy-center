@@ -62,7 +62,8 @@ integrations/notify/watch.sh --journal <file> --routes <file> --state <file>   #
 und `--state` merkt sich in einer anderen Datei, wo es aufgehört hat, für zwei Beobachter nebeneinander.
 
 Drei oder mehr Deploys in einem Lauf (eine Serie) kommen als eine Liste statt als drei Nachrichten (`DEPLOYS_NOTIFY_BURST`, 2 oder
-mehr). Ohne Routendatei geht jede Nachricht an die Ziele oben (`DEPLOYS_NOTIFY_URL`, `_URLS`, `_URL_FILE`).
+mehr). PagerDuty bekommt nie eine Liste: Jeder Deploy geht einzeln raus und öffnet oder schließt so seinen Vorfall.
+Ohne Routendatei geht jede Nachricht an die Ziele oben (`DEPLOYS_NOTIFY_URL`, `_URLS`, `_URL_FILE`).
 
 **Routen und Ruhezeiten.** `~/.config/deploys/notify-routes.json` (oder `DEPLOYS_NOTIFY_ROUTES`) sagt, welche Projekte und
 Ereignisse wohin gehen. Sie nennt Umgebungs*variablen*, die die Adressen enthalten, nie eine Adresse, also enthält die Datei kein

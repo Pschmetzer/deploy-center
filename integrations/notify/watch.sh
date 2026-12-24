@@ -353,8 +353,9 @@ while IFS='|' read -r rid rto rformat; do
   while IFS= read -r url; do
     [ -n "$url" ] || continue
     if [ -n "$rformat" ]; then format="$rformat"; else format="$(webhook_format "$url")"; fi
-    if [ "$n" -ge "$burst" ]; then
-      # A burst: one list instead of n messages.
+    if [ "$n" -ge "$burst" ] && [ "$format" != pagerduty ]; then
+      # A burst: one list instead of n messages. Not for PagerDuty: a list is an info event there, so a
+      # failure in it would open no incident and a live deploy would close none.
       if [ "$lang" = de ]; then text="Deploy Center: $n Deploys"; else text="Deploy Center: $n deploys"; fi
       while IFS= read -r ev; do text="$text
 - $(title "$ev")"; done < <(jq -c '.[]' <<<"$batch")

@@ -323,4 +323,12 @@ add '{"at":"2026-12-11T09:59:00Z","platform":"Vercel","name":"long-one","result"
 expect "a journal over 3000 lines: the run ends well" "$(w --now $t0 >/dev/null 2>&1; echo $?)" 0
 expect "and the new failure is posted" "$(posts | grep -c 'long-one is Failed')" 1
 
+# PagerDuty is never sent a list: every event opens or closes its own incident.
+export DEPLOYS_CONFIG="$tmp/cfg-pd"; j="$tmp/j-pd.jsonl"; : > "$j"; : > "$tmp/posts"
+w --now $t0 >/dev/null
+add '{"at":"2026-12-11T09:59:00Z","platform":"Vercel","name":"a-one","result":"failed"}' '{"at":"2026-12-11T09:59:01Z","platform":"Vercel","name":"b-two","result":"failed"}' \
+    '{"at":"2026-12-11T09:59:02Z","platform":"Vercel","name":"c-three","result":"live"}'
+printf '%s' '{"routes":[{"to":"PD_URL","format":"pagerduty"}]}' > "$tmp/r-pd.json"
+expect "PagerDuty: a burst stays one event each, each with its incident key" "$(PD_URL=https://events.pagerduty.com/v2/enqueue w --now $t0 --dry-run --routes "$tmp/r-pd.json" 2>&1 | grep '^{' | jq -r '"\(.event_action) \(.dedup_key)"' | tr '\n' ' ')" "trigger deploy-center/a-one trigger deploy-center/b-two resolve deploy-center/c-three "
+
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
