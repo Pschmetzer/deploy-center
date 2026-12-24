@@ -159,7 +159,8 @@ struct ListSearch: Equatable {
     /// After "repo:" the names of `repos` follow (none while names are hidden).
     static func suggestions(for text: String, repos: [String] = [], masked: Bool = NameMask.on) -> [String] {
         let parts = text.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
-        guard let last = parts.last, !last.isEmpty else { return [] }
+        // After a space the next term starts: every term not yet in the text.
+        guard !text.isEmpty, let last = parts.last else { return [] }
         let low = last.lowercased()
         let used = Set(parts.dropLast().map { $0.lowercased() })
         var all = stateWords.map { "is:" + $0 } + platformWords.map { "platform:" + $0 } + ["repo:", "owner:", "owner:me", "center:", "client:"]
