@@ -13,6 +13,8 @@ enum AppLink: Equatable {
     /// The settings, at the top or at one of `SettingsPart.all`.
     case settings(String?)
     case insights, history, recent, reload
+    /// Private mode for a presentation: hides names, authors and commit titles. A link only ever turns it on.
+    case hideNames
     /// The list "Waiting for your approval" (the Approvals widget).
     case approvals
     /// The deploy question of a project; nil when the link names none.
@@ -51,6 +53,7 @@ enum AppLink: Equatable {
         case "recent": return .recent
         case "approvals": return .approvals
         case "reload": return .reload
+        case "private": return .hideNames
         case "deploy": return .deploy(value("key"))
         case "search": return .search(value("q") ?? "")
         case "setup", "sessions", "disk", "log", "info": return .home

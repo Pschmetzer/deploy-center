@@ -21,6 +21,20 @@ struct RefreshControl: ControlWidget {
 
 /// Control Center, lock screen and Action button (iOS 18): the waiting PRs, a tap opens the app.
 /// Only reads the snapshot: the extension holds no keys, so it cannot read the accounts itself.
+/// Private mode before a presentation: one tap hides project names, authors and commit titles everywhere.
+struct PrivateModeControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        let w = galleryWords
+        return StaticControlConfiguration(kind: "app.deploycenter.ios.control.private") {
+            ControlWidgetButton(action: OpenURLIntent(URL(string: "deploycenter://private")!)) {
+                Label(w("Hide names", "Namen verbergen"), systemImage: "eye.slash")
+            }
+        }
+        .displayName(LocalizedStringResource(String.LocalizationValue(w("Hide names", "Namen verbergen"))))
+        .description(LocalizedStringResource(String.LocalizationValue(w("Hides project names, authors and commit titles for a presentation.", "Verbirgt Projektnamen, Autoren und Commit-Titel für eine Präsentation."))))
+    }
+}
+
 struct WaitingControl: ControlWidget {
     struct Value: ControlValueProvider {
         var previewValue: Int { 3 }

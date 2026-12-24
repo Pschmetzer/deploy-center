@@ -107,6 +107,7 @@ struct DeployWidgets: WidgetBundle {
         FailedControl()
         ProjectControl()
         RefreshControl()
+        PrivateModeControl()
         SpeedStateControl()
         FilteredWidget()
         MacStateWidget()      // the paired Mac's load (MacStateWidget.swift)

@@ -466,6 +466,7 @@ check(cancelLostText(APIError(status: 409, message: "finished"), "shop-web") == 
 check(cancelLostText(URLError(.cannotConnectToHost), "shop-web") == nil && cancelLostText(URLError(.notConnectedToInternet), "shop-web") == nil,
       "cancel: a request that never left keeps its plain reason")
 check(AppLink.parse(URL(string: "deploycenter://info")!) == .home, "links: the Codex widget's link opens the app")
+check(AppLink.parse(URL(string: "deploycenter://private")!) == .hideNames, "links: the private mode control hides the names")
 
 // An error body is masked before it reaches a toast
 check(!(LogMask.mask("vercel deploy --token abcdefSECRET123456 --prod") ?? "").contains("abcdefSECRET123456"), "error body: a token is masked")

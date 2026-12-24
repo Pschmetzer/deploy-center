@@ -337,6 +337,10 @@ struct RootView: View {
             case .reload:
                 if phase == .active { store.say(L("Reloading …", "Wird neu geladen …")) }
                 Task { await store.reload() }
+            // Showing them again is in Settings, behind Face ID.
+            case .hideNames:
+                UserDefaults.standard.set(true, forKey: NameMaskSwitch.key)
+                NameMaskSwitch.changed(true, store: store)
             case .deploy(let key):
                 // Selected only once it is found: an unknown key would open an empty page.
                 if let key { store.confirmDeployKey = key }
