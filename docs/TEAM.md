@@ -713,8 +713,9 @@ and ISO 27001:2022 controls it helps with. It is a help for an audit, not a cert
 | Deploys past a missing approval | no `--force` in the period (each is listed with its reason) |
 | Production deploys with a recorded approval | every production deploy of a project that needs approvals has an approval or a `--force` in the team journal near it (15 minutes before to 5 after) |
 
-The last one finds deploys that went around the rule: from a Mac without the team config, from the host's dashboard,
-or from an iPhone app older than the one that checks approvals. It exits `1` when a control fails, so a CI job can hold on
+The last one finds deploys in the journals (this Mac's and imported ones) that went around the rule: from a Mac without
+the team config, or from an iPhone app older than the one that checks approvals. It asks no host, so a deploy from the
+host's dashboard is found by `deploys audit gaps`, not here. It exits `1` when a control fails, so a CI job can hold on
 it; `--exit-zero` reports only. Nothing is asked of GitHub: the team config is read from its cache.
 
 `deploys compliance evidence --dir <new folder>` writes what an auditor asks for into a new folder (0700, files 0600):

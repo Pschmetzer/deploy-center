@@ -37,6 +37,7 @@ struct CostsSheet: View {
     @AppStorage("costsSpan") private var span = 14
     @State private var editing: String?
     @State private var budgets = ProjectBudgets.all()
+    @State private var machines: [String: BuildMachine] = [:]
     /// The display currency, for everything on the sheet. Budgets are entered in USD.
     @AppStorage(CostMoney.key) private var currency = "USD"
     private var rate: Double { CostMoney.rate(currency, prices: PlatformSwitch.pricesData()) }
@@ -243,6 +244,7 @@ struct CostsSheet: View {
                             Text(money(p.build)).monospacedDigit()
                         }
                         .accessibilityElement(children: .combine)
+                        if let m = machines[p.name] { BuildMachineMark(machine: m) }
                         Button { editing = p.name } label: { Image(systemName: "target") }
                             .buttonStyle(.borderless).help(L("Set a budget …", "Budget festlegen …"))
                             .accessibilityLabel(L("Set a budget for \(Demo.mask(p.name))", "Budget für \(Demo.mask(p.name)) festlegen"))
@@ -254,6 +256,7 @@ struct CostsSheet: View {
                     }
                 }
             }
+            .task { machines = await BuildMachine.costlyByName() }
         }
     }
 

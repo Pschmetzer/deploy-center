@@ -64,6 +64,11 @@ Teils über ihren Hash darin.
 
 Die App prüft ihr Log beim Start; das Ergebnis steht als eine Zeile unter „Limits und Schlüssel“ (`AuditLog.startCheck`).
 
+Um mehrere Macs zusammenzuführen, führt jeder `deploys audit export --logs --out <datei>` aus: eine Datei mit seinem
+Journal und seinem Team-Journal, die Zeilen wie geschrieben. `deploys audit import` prüft beide Ketten, bevor es eine
+davon behält; die importierten Freigaben und Deploys zählen bei `audit gaps`, `audit approvals` und
+`deploys compliance`.
+
 `deploys audit import <datei>` legt ein geprüftes Log auf dem Mac ab, und `deploys audit list` zeigt es zusammen mit dem
 Journal und dem Team-Journal (`--csv` für eine Tabelle; eine Zelle, die mit `=`, `+`, `-` oder `@` beginnt, wird
 markiert, damit keine Formel läuft).
@@ -72,11 +77,13 @@ markiert, damit keine Formel läuft).
 
 `deploys audit gaps` listet die Produktions-Deploys von Projekten, die Freigaben brauchen (`"approvals"` in
 deploy-center.json), ohne eine Freigabe in ihrer Nähe im Team-Journal: von 15 Minuten vor dem Deploy bis 5 Minuten danach,
-dieselbe Regel wie bei `deploys compliance`. Ein solcher Deploy wurde an Deploy Center vorbei gestartet: im Dashboard des
-Hosts, auf einem anderen Mac oder von einem iPhone, dessen Log nicht importiert ist. Ein Deploy mit `--force` steht
-getrennt da, mit seiner Begründung. Importierte iPhone-Logs zählen wie das Journal. Der Befehl endet mit Exit 1, wenn es
-eine Lücke gibt (`--exit-zero` nur für einen Bericht), sodass ein geplanter Job daran anhalten kann. Die App hat dieselbe
-Regel (`ApprovalGaps`); ihr Bildschirm fehlt noch.
+dieselbe Regel wie bei `deploys compliance`. Die Deploys kommen aus den Journalen (dieses Macs und importierten) und vom
+Host jedes solchen Projekts, wie `deploys history <projekt> 100` ihn liest; so zählt auch einer, der im Dashboard des Hosts
+oder auf einem anderen Mac gestartet wurde. Ein Deploy mit `--force` steht getrennt da, mit seiner Begründung. Der Befehl
+endet mit Exit 1, wenn es eine Lücke gibt, und mit Exit 3, wenn es keine gibt, aber ein Host nicht gelesen werden konnte
+oder seine letzten 100 Deploys nicht bis zum Anfang des Zeitraums reichen: Er sagt welche, und dort sind nur die Journale
+geprüft (`--exit-zero` nur für einen Bericht). `deploys compliance` fragt keinen Host und prüft nur die Journale. Die App
+hat dieselbe Freigabe-Regel (`ApprovalGaps`); ihr Bildschirm fehlt noch.
 
 ```bash
 deploys audit gaps --days 90
