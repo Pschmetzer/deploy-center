@@ -450,9 +450,19 @@ die() {
 dbg() { [ -z "${DEPLOYS_DEBUG:-}" ] || { printf 'debug: %s\n' "$*" | af_mask >&2 2>/dev/null || true; }; }
 die_usage() { local _dm="$*"; ! declare -F err_text >/dev/null || err_text _dm "$*"; echo "${ERED:-}Error:${EPLAIN:-} $_dm" >&2; ! declare -F die_json >/dev/null || DIE_CODE=usage die_json "$_dm"; exit 2; }
 # atomic_write <file>: stdin becomes the whole file or nothing (temp file, then mv), mode 600; a .json never an empty one.
+# real_path <file>: a symlink (a dotfiles repo) followed to its target, so a replace writes the target and keeps the link.
+real_path() {
+  local f="$1" d n=0
+  while [ -L "$f" ] && [ "$n" -lt 20 ]; do
+    d="$(readlink "$f")" || break
+    case "$d" in /*) f="$d" ;; *) f="$(dirname "$f")/$d" ;; esac
+    n=$((n + 1))
+  done
+  printf '%s' "$f"
+}
 atomic_write() {
-  local t; mkdir -p "$(dirname "$1")" 2>/dev/null; t="$(mktemp "$1.XXXXXX")" || return 1
-  if cat > "$t" && { [[ "$1" != *.json ]] || [ -s "$t" ]; } && mv "$t" "$1"; then return 0; fi
+  local f t; f="$(real_path "$1")"; mkdir -p "$(dirname "$f")" 2>/dev/null; t="$(mktemp "$f.XXXXXX")" || return 1
+  if cat > "$t" && { [[ "$f" != *.json ]] || [ -s "$t" ]; } && mv "$t" "$f"; then return 0; fi
   rm -f "$t"; return 1
 }
 # json_keep <file> [jq test]: asked before a file is rewritten. One that is there but cannot be read ends the command, so it
@@ -2119,6 +2129,27 @@ af_lock() {
 AF_SYNC_SEL='.status == "fired" and (.mergedSha == null) and (.kind // "") == ""
   and ((.done != true) or (.prState == "open" and (.at // 0) > ($t - 604800)))'
 
+# Root-cause and Codex hand-overs have no build to fix, so the sync above never looks at them (kind != ""). Their PR state
+# is still kept current (prNumber, prState, prUrl), without a deploy or an announcement: for a week after the last change,
+# until the PR is merged or closed.
+AF_PRSYNC_SEL='.status == "fired" and ((.kind // "") == "rootcause" or (.kind // "") == "codex")
+  and ((.prState // "") != "merged" and (.prState // "") != "closed") and (.at // 0) > ($t - 2592000)'
+af_sync_pr_states() {  # works on the caller's st and now; asks GitHub once per fire (REST), changes nothing else
+  local f did repo fb num pr
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    IFS=$'\x1f' read -r did repo fb num < <(echo "$f" | jq -r '[.deployId, (.repo // ""), (.fixBranch // ""), (.prNumber // "")] | map(tostring) | join("\u001f")') || continue
+    [[ "$repo" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || continue
+    if [ -n "$num" ]; then pr="$(gh api "repos/$repo/pulls/$num" 2>/dev/null)" || continue
+    elif [ -n "$fb" ]; then pr="$(gh api "repos/$repo/pulls?state=all&head=${repo%%/*}:$fb&per_page=1" 2>/dev/null | jq -c '.[0] // empty')" || continue
+    else continue; fi
+    [ -n "$pr" ] || continue
+    st="$(echo "$st" | jq --arg d "$did" --argjson p "$pr" '(.fires[] | select(.deployId == $d)) |= . + {prNumber:$p.number, prUrl:($p.html_url // null),
+      prState:(if $p.merged_at != null then "merged" elif $p.state == "closed" then "closed" else "open" end)}
+      + (if $p.merged_at != null and (.mergedSeenAt == null) then {mergedSeenAt:$now} else {} end)' --argjson now "$now")" || continue
+  done < <(echo "$st" | jq -c --argjson t "$now" ".fires[] | select($AF_PRSYNC_SEL)")
+}
+
 # Step 1 of a run, and all of `autofix sync`: each handed-over failure gets the state of its fix PR.
 # Works on the caller's st, all, now, dry and rc (bash scoping), so it never fires anything.
 af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that one)
@@ -2208,6 +2239,7 @@ af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that o
       af_notify "Autofix: the fix for $p (PR #$(echo "$m" | jq .number)) is merged. Deploy it in Deploy Center when you want it live."
     fi
   done <<< "$open_fires"
+  [ -n "$dry" ] || af_sync_pr_states
 }
 
 # ---------- Bug scan: Claude Code on this Mac looks for bugs in a repo and opens one fix PR ----------
@@ -3341,6 +3373,23 @@ fi
 tmp_sweep
 if team_on && [ -z "${DEPLOYS_LIB:-}" ] && declare -F team_eff_forget >/dev/null; then trap_fn team_eff_forget; fi
 
+# What `deploys <p> list|deploy|rollback|cancel` says for a person when the provider has no _cli_ function of its own
+# (--json keeps the contract's JSON as it was): a table for the list, one sentence (and the command to follow it) for the rest.
+cli_say_list() {  # stdin: the provider's JSON list
+  local rows; rows="$(jq -r '.[] | [.name, (.latestState // .lastState // .phase // "-"), ((.lastSha // "")[0:7] | if . == "" then "-" else . end), (.repo // "-")] | @tsv' 2>/dev/null)" || rows=""
+  [ -n "$rows" ] || { echo "No projects."; return 0; }
+  printf '%s\n' "$rows" | (printf 'NAME\tSTATE\tLIVE\tREPO\n'; cat) | table
+}
+cli_say() {  # cli_say <deploy|rollback|cancel> <provider> <name> <the contract function's output>
+  local verb="$1" p="$2" name="$3" out="$4" label
+  label="$(meta_str "$p" label 2>/dev/null)" || label="$p"
+  printf '%s' "$out" | jq -e 'type == "object"' >/dev/null 2>&1 || { [ -z "$out" ] || printf '%s\n' "$out"; return 0; }
+  printf '%s' "$out" | jq -r --arg l "${label:-$p}" --arg v "$verb" --arg p "$p" --arg n "$name" '
+    (.id // "" | tostring) as $id | (.state // .phase // "") as $s
+    | (.message // "\($l): \($v | if . == "deploy" then "deploy started" elif . == "cancel" then "canceled" else "rolled back" end)\(if $id != "" then " (\($id)\(if $s != "" then ", \($s)" else "" end))" else "" end)")
+      + (if $id != "" and $v == "deploy" then "\nFollow it: deploys \($p) status \($n) \($id)" else "" end)'
+}
+
 # `deploys <p> <verb> [args]`: <p>_cli_<verb> where a provider keeps a command's old output for
 # people, else the contract function <p>_<verb> (docs/PROVIDERS.md). autodeploy-off is off,
 # autodeploy-on is on (<p>_on, where the provider has it), list is json where it has no list.
@@ -3349,7 +3398,10 @@ provider_cmd() {
   verb="${verb//-/_}"; [ "$verb" = autodeploy_off ] && verb=off
   if [ "$verb" != meta ] && ! is_enabled "$p"; then die "$(meta_str "$p" label) is off. Turn it on: deploys providers enable $p"; fi
   if [ -n "$verb" ] && declare -F "${p}_cli_$verb" >/dev/null; then fn="${p}_cli_$verb"
-  elif [ "$verb" = json ] || [ "$verb" = list ]; then provider_json "$p"; return
+  elif [ "$verb" = json ]; then provider_json "$p"; return
+  elif [ "$verb" = list ]; then
+    if [ "${json:-0}" = 1 ]; then provider_json "$p"; return; fi
+    provider_json "$p" | cli_say_list; return
   elif [ -n "$verb" ] && [[ "$CONTRACT_VERBS" == *" $verb "* ]]; then fn="${p}_$verb"
   # `deploys <p> deploy <name>` without a provider's own wording: the contract start (JSON).
   elif [ "$verb" = deploy ]; then fn="${p}_deploy_json"
@@ -3369,14 +3421,15 @@ provider_cmd() {
         set +e; ( set -e; "$fn" "$@" ); src=$?; set -e
         if [ "$src" = 0 ]; then journal_forced "$p" "$name"; else journal_forced "$p" "$name" failed; fi
         return "$src"
-      fi; if [ "$verb" = deploy ] && [[ "$fn" != *_deploy_json ]] && [[ " $* " != *" --preview "* ]]; then journal_own_start "$p" "$name" "$fn" "$@"; return; fi; if [[ "$verb" = deploy || "$verb" = deploy_json ]] && [[ " $* " != *" --preview "* ]]; then local dout drc=0; dout="$("$fn" "$@")" || drc=$?; [ -z "$dout" ] || printf '%s\n' "$dout"; if [ "$drc" = 0 ]; then journal_cli "$p" "$name" other "Started from the terminal ($(printf '%s' "$dout" | jq -r '.id // "no id"' 2>/dev/null || echo "no id"))"; else journal_start_failed "$p" "$name" "deploy: the start failed" || true; fi; return "$drc"; fi ;; # deploy-json (Raycast, VS Code) is journaled like `deploy`
+      fi; if [ "$verb" = deploy ] && [[ "$fn" != *_deploy_json ]] && [[ " $* " != *" --preview "* ]]; then journal_own_start "$p" "$name" "$fn" "$@"; return; fi; if [[ "$verb" = deploy || "$verb" = deploy_json ]] && [[ " $* " != *" --preview "* ]]; then local dout drc=0; dout="$("$fn" "$@")" || drc=$?; if [ -z "$dout" ]; then :; elif [ "$verb" = deploy ] && [ "${json:-0}" != 1 ]; then cli_say deploy "$p" "$name" "$dout"; else printf '%s\n' "$dout"; fi; if [ "$drc" = 0 ]; then journal_cli "$p" "$name" other "Started from the terminal ($(printf '%s' "$dout" | jq -r '.id // "no id"' 2>/dev/null || echo "no id"))"; else journal_start_failed "$p" "$name" "deploy: the start failed" || true; fi; return "$drc"; fi ;; # deploy-json (Raycast, VS Code) is journaled like `deploy`
   esac
   case "$verb" in
     rollback|cancel)
       local prc=0 jr=rollback jd="Rolled back"; [ "$verb" = cancel ] && { jr=cancelled; jd="Cancelled"; }
       # Noted before the call: one without an answer may have gone through, and a note about a commit still live holds nothing.
       [ "$verb" != rollback ] || ! declare -F rolledback_remember >/dev/null || rolledback_remember "$p" "$name" "${DEPLOYS_JOURNAL_NAME:-$name}"
-      "$fn" "$@" || prc=$?
+      if [[ "$fn" != *_cli_* ]] && [ "${json:-0}" != 1 ]; then local rout; rout="$("$fn" "$@")" || prc=$?; cli_say "$verb" "$p" "$name" "$rout"
+      else "$fn" "$@" || prc=$?; fi
       if [ "$prc" = 0 ]; then journal_cli "$p" "${DEPLOYS_JOURNAL_NAME:-$name}" "$jr" "$jd from the terminal${2:+ ($2)}"
       else journal_cli "$p" "${DEPLOYS_JOURNAL_NAME:-$name}" failed "$verb failed from the terminal"; fi
       return "$prc" ;;
@@ -4824,7 +4877,7 @@ case "${1:-} ${2:-}" in
     lock="$(af_lock 2>/dev/null)" || { echo "autofix: a run is in progress; it syncs too."; exit 0; }
     trap_fn job_unlock "$lock"
     st="$(af_state)"; now="$(date +%s)"; dry=""; rc=0; all="[]"
-    if [ -n "$(echo "$st" | jq -c --argjson t "$now" ".fires[] | select($AF_SYNC_SEL)")" ]; then
+    if [ -n "$(echo "$st" | jq -c --argjson t "$now" ".fires[] | select($AF_SYNC_SEL, $AF_PRSYNC_SEL)")" ]; then
       all="$(af_all)" || rc=1
       af_sync_fires
       echo "$st" | af_save

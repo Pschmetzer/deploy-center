@@ -1142,6 +1142,21 @@ expect "autofix sync: a merged fix of a still-failed build is deployed once, at 
 # A second sync does not deploy again (mergedSha ends it).
 ( st="$(af_state)"; all="$ALL"; dry=""; rc=0; DEPLOYS_NOTIFY=0 af_sync_fires >/dev/null; echo "$st" | af_save )
 expect "autofix sync: a redeployed fix is not deployed twice" "$(redeployed)" "1"
+# Root-cause and Codex hand-overs: their PR state is followed too (merged, closed), and nothing is deployed.
+af_reset
+jq -n --argjson t "$((now - 600))" '{fires:[{deployId:"rc1",project:"web",platform:"rootcause",kind:"rootcause",repo:"me/web",status:"fired",at:$t,fixBranch:"claude/rootcause-web-types-d1",prState:"open"},
+  {deployId:"cx1",project:"web",platform:"codex",kind:"codex",repo:"me/web",status:"fired",at:$t,prNumber:12},
+  {deployId:"rc2",project:"web",platform:"rootcause",kind:"rootcause",repo:"me/web",status:"fired",at:$t,prState:"merged",prNumber:3}]}' > "$AUTOFIX_STATE"
+: > "$CALLS"
+gh() { echo "gh $*" >> "$CALLS"; case "$*" in
+  *"head=me:claude/rootcause-web-types-d1"*) echo '[{"number":21,"state":"closed","merged_at":"2026-01-01T00:00:00Z","html_url":"https://github.com/me/web/pull/21"}]' ;;
+  *"pulls/12"*) echo '{"number":12,"state":"closed","merged_at":null,"html_url":"https://github.com/me/web/pull/12"}' ;;
+  *) return 1 ;; esac; }
+( st="$(af_state)"; all="[]"; dry=""; rc=0; DEPLOYS_NOTIFY=0 af_sync_fires >/dev/null; echo "$st" | af_save )
+expect "autofix sync: a root-cause PR is found by its branch and marked merged" "$(jq -c '.fires[] | select(.deployId=="rc1") | [.prNumber, .prState, .prUrl]' "$AUTOFIX_STATE")" '[21,"merged","https://github.com/me/web/pull/21"]'
+expect "autofix sync: a codex PR is found by its number and marked closed" "$(jq -c '.fires[] | select(.deployId=="cx1") | [.prNumber, .prState]' "$AUTOFIX_STATE")" '[12,"closed"]'
+expect "autofix sync: a finished PR is not asked again, nothing deployed" "$(grep -c 'pulls/3' "$CALLS"):$(grep -c '^deploy ' "$CALLS")" "0:0"
+unset -f gh
 # Green by now, or a PR not on the project's autofix branch: only announced.
 af_reset
 jq -n --argjson t "$((now - 600))" '{fires:[{deployId:"d1",project:"web",platform:"vercel",repo:"me/web",sha:"aaaa111",status:"fired",at:$t}]}' > "$AUTOFIX_STATE"
