@@ -30,8 +30,9 @@ enum Unreleased {
 
     /// Runs `deploys unreleased --markdown` and `--json`, copies the Markdown, says the count.
     @MainActor static func copy(_ store: Store) async {
-        guard let md = try? await Tool.run(["unreleased", "--markdown"], timeout: 240), let text = String(data: md, encoding: .utf8), !text.isEmpty else {
-            store.show(Store.Toast(text: L("Could not read the releases. In the terminal: deploys unreleased", "Die Releases ließen sich nicht lesen. Im Terminal: deploys unreleased"), ok: false))
+        let a = await Tool.answer(["unreleased", "--markdown"], timeout: 240)
+        guard let md = a.data, let text = String(data: md, encoding: .utf8), !text.isEmpty else {
+            store.show(Store.Toast(text: Tool.failure(L("Could not read the releases. In the terminal: deploys unreleased", "Die Releases ließen sich nicht lesen. Im Terminal: deploys unreleased"), a.why), ok: false))
             return
         }
         Pasteboard.copy(text)

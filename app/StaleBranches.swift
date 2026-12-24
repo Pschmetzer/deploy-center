@@ -30,8 +30,9 @@ enum StaleBranches {
 
     /// Runs `deploys stale-branches --markdown` and `--json`, copies the Markdown, says the count.
     @MainActor static func copy(_ store: Store) async {
-        guard let md = try? await Tool.run(["stale-branches", "--markdown"], timeout: 240), let text = String(data: md, encoding: .utf8), !text.isEmpty else {
-            store.show(Store.Toast(text: L("Could not read the branches. In the terminal: deploys stale-branches", "Die Branches ließen sich nicht lesen. Im Terminal: deploys stale-branches"), ok: false))
+        let a = await Tool.answer(["stale-branches", "--markdown"], timeout: 240)
+        guard let md = a.data, let text = String(data: md, encoding: .utf8), !text.isEmpty else {
+            store.show(Store.Toast(text: Tool.failure(L("Could not read the branches. In the terminal: deploys stale-branches", "Die Branches ließen sich nicht lesen. Im Terminal: deploys stale-branches"), a.why), ok: false))
             return
         }
         Pasteboard.copy(text)

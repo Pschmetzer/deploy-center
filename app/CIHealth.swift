@@ -37,8 +37,9 @@ enum CIHealth {
     /// Runs `deploys ci-health --markdown` and `--json --exit-zero`, copies the Markdown, says what is red.
     @MainActor static func copy(_ store: Store) async {
         // --exit-zero: a red workflow is an answer here, not a failure.
-        guard let md = try? await Tool.run(["ci-health", "--markdown", "--exit-zero"], timeout: 240), let text = String(data: md, encoding: .utf8), !text.isEmpty else {
-            store.show(Store.Toast(text: L("Could not read the CI runs. In the terminal: deploys ci-health", "Die CI-Läufe ließen sich nicht lesen. Im Terminal: deploys ci-health"), ok: false))
+        let a = await Tool.answer(["ci-health", "--markdown", "--exit-zero"], timeout: 240)
+        guard let md = a.data, let text = String(data: md, encoding: .utf8), !text.isEmpty else {
+            store.show(Store.Toast(text: Tool.failure(L("Could not read the CI runs. In the terminal: deploys ci-health", "Die CI-Läufe ließen sich nicht lesen. Im Terminal: deploys ci-health"), a.why), ok: false))
             return
         }
         Pasteboard.copy(text)

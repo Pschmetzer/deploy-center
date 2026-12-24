@@ -36,7 +36,7 @@ struct LoginEntry: Decodable, Equatable, Identifiable {
 struct LoginsCard: View {
     @State private var entries: [LoginEntry] = []
     @State private var busy = false
-    @State private var failed = false
+    @State private var failed: String?
     @State private var stored: Set<String> = []
     @State private var note: String?
 
@@ -53,9 +53,8 @@ struct LoginsCard: View {
                 Button(L("Import CSV …", "CSV importieren …")) { if let said = BrowserLogins.pickCSV() { note = said; stored = LoginsOverview.storedHosts() } }
             }
             if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
-            if failed {
-                Text(L("Could not read the logins. In the terminal: deploys logins list", "Die Anmeldungen ließen sich nicht lesen. Im Terminal: deploys logins list"))
-                    .font(.caption).foregroundStyle(Color.warningText)
+            if let why = failed {
+                CardFailure(text: L("Could not read the logins. In the terminal: deploys logins list", "Die Anmeldungen ließen sich nicht lesen. Im Terminal: deploys logins list"), why: why) { await load(["logins", "list", "--json"]) }
             }
             ForEach(entries) { e in
                 HStack {
@@ -80,8 +79,9 @@ struct LoginsCard: View {
     }
 
     private func load(_ args: [String]) async {
-        busy = true; failed = false; stored = LoginsOverview.storedHosts()
-        if let r = LoginEntry.parse(try? await Tool.run(args, timeout: 60)) { entries = r } else { failed = true }
+        busy = true; failed = nil; stored = LoginsOverview.storedHosts()
+        let a = await Tool.answer(args, timeout: 60)
+        if let r = LoginEntry.parse(a.data) { entries = r } else { failed = a.why }
         busy = false
     }
 }

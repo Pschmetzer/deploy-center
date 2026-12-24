@@ -44,7 +44,7 @@ struct ActionsSecretsReport: Decodable, Equatable {
 struct ActionsSecretsCard: View {
     @State private var report: ActionsSecretsReport?
     @State private var checking = false
-    @State private var failed = false
+    @State private var failed: String?
 
     var body: some View {
         Section(L("GitHub Actions secrets", "GitHub-Actions-Secrets")) {
@@ -56,9 +56,8 @@ struct ActionsSecretsCard: View {
                 if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
             }
-            if failed {
-                Text(L("Could not read the secrets. In the terminal: deploys actions-secrets", "Die Secrets ließen sich nicht lesen. Im Terminal: deploys actions-secrets"))
-                    .font(.caption).foregroundStyle(Color.warningText)
+            if let why = failed {
+                CardFailure(text: L("Could not read the secrets. In the terminal: deploys actions-secrets", "Die Secrets ließen sich nicht lesen. Im Terminal: deploys actions-secrets"), why: why) { await check() }
             }
             ForEach(report?.repos ?? [], id: \.repo) { r in
                 HStack(alignment: .firstTextBaseline) {
@@ -76,8 +75,9 @@ struct ActionsSecretsCard: View {
     }
 
     private func check() async {
-        checking = true; failed = false
-        let r = ActionsSecretsReport.parse(try? await Tool.run(["actions-secrets", "--json"], timeout: 180))
-        report = r; failed = r == nil; checking = false
+        checking = true; failed = nil
+        let a = await Tool.answer(["actions-secrets", "--json"], timeout: 180)
+        let r = ActionsSecretsReport.parse(a.data)
+        report = r; failed = r == nil ? a.why : nil; checking = false
     }
 }

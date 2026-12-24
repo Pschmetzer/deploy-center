@@ -53,7 +53,7 @@ struct BalancesCard: View {
     @State private var drafts: [String: String] = [:]
     @State private var watching = false
     @State private var busy = false
-    @State private var failed = false
+    @State private var failed: String?
     @State private var keyFor: String?
     @State private var key = ""
     @State private var project = ""
@@ -75,9 +75,8 @@ struct BalancesCard: View {
             }
             Toggle(L("Check every hour and warn me when credit runs out", "Jede Stunde prüfen und warnen, wenn Guthaben ausgeht"),
                    isOn: Binding(get: { watching }, set: { on in Task { await schedule(on ? "on" : "off") } })).disabled(busy)
-            if failed {
-                Text(L("That did not work. In the terminal: deploys balances", "Das hat nicht geklappt. Im Terminal: deploys balances"))
-                    .font(.caption).foregroundStyle(Color.warningText)
+            if let why = failed {
+                CardFailure(text: L("That did not work. In the terminal: deploys balances", "Das hat nicht geklappt. Im Terminal: deploys balances"), why: why) { await load(["balances", "list", "--json"]) }
             }
             if let note { Text(note.text).font(.caption).foregroundStyle(note.bad ? Color.warningText : Color.secondary).textSelection(.enabled) }
             ForEach(entries) { e in
@@ -129,7 +128,9 @@ struct BalancesCard: View {
                 Button(L("Connect", "Verbinden")) { Task { await connect.connect(e) } }.font(.caption).disabled(connect.waiting.contains(e.id))
             }
             Menu {
-                Button(L("Open billing page in Chrome", "Abrechnungsseite in Chrome öffnen")) { Task { failed = (try? await Tool.run(["balances", "open", e.id], timeout: 30)) == nil } }
+                Button(L("Open billing page in Chrome", "Abrechnungsseite in Chrome öffnen")) { Task {
+                        do { _ = try await Tool.run(["balances", "open", e.id], timeout: 30); failed = nil } catch { failed = error.localizedDescription }
+                    } }
                 if e.service != "dataforseo" {
                     Button(L("Enter a key for a project…", "Key für ein Projekt eintragen…")) { key = ""; note = nil; project = projects(e).first ?? ""; keyFor = e.id }
                 }
@@ -188,17 +189,20 @@ struct BalancesCard: View {
         // "177,53" is how a German keyboard types it; anything the tool does not take as a number shows the error line.
         let v = (drafts[e.id] ?? "").trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
         guard !v.isEmpty else { return }
-        Task { await load(["balances", "set", e.id, "--amount", v, "--json"]); if !failed { drafts[e.id] = nil } }
+        Task { await load(["balances", "set", e.id, "--amount", v, "--json"]); if failed == nil { drafts[e.id] = nil } }
     }
 
     private func load(_ args: [String], timeout: TimeInterval = 60) async {
-        busy = true; failed = false
-        if let r = BalanceEntry.parse(try? await Tool.run(args, timeout: timeout)) { entries = r } else { failed = true }
+        busy = true; failed = nil
+        let a = await Tool.answer(args, timeout: timeout)
+        if let r = BalanceEntry.parse(a.data) { entries = r } else { failed = a.why }
         busy = false
     }
 
     private func schedule(_ what: String) async {
-        if what != "status", (try? await Tool.run(["balances", "schedule", what], timeout: 30)) == nil { failed = true }
+        if what != "status" {
+            do { _ = try await Tool.run(["balances", "schedule", what], timeout: 30) } catch { failed = error.localizedDescription }
+        }
         if let d = try? await Tool.run(["balances", "schedule", "status"], timeout: 30) { watching = String(decoding: d, as: UTF8.self).contains(": scheduled") }
     }
 }

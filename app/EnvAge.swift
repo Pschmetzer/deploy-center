@@ -42,7 +42,7 @@ struct EnvAgeReport: Decodable, Equatable {
 struct EnvAgeCard: View {
     @State private var report: EnvAgeReport?
     @State private var checking = false
-    @State private var failed = false
+    @State private var failed: String?
 
     var body: some View {
         Section(L("Keys to rotate", "Schlüssel zum Erneuern")) {
@@ -54,9 +54,8 @@ struct EnvAgeCard: View {
                 if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
             }
-            if failed {
-                Text(L("Could not read the variables. In the terminal: deploys env-age", "Die Variablen ließen sich nicht lesen. Im Terminal: deploys env-age"))
-                    .font(.caption).foregroundStyle(Color.warningText)
+            if let why = failed {
+                CardFailure(text: L("Could not read the variables. In the terminal: deploys env-age", "Die Variablen ließen sich nicht lesen. Im Terminal: deploys env-age"), why: why) { await check() }
             }
             ForEach(report?.projects ?? [], id: \.project) { p in
                 VStack(alignment: .leading, spacing: 2) {
@@ -78,8 +77,9 @@ struct EnvAgeCard: View {
     }
 
     private func check() async {
-        checking = true; failed = false
-        let r = EnvAgeReport.parse(try? await Tool.run(["env-age", "--json"], timeout: 180))
-        report = r; failed = r == nil; checking = false
+        checking = true; failed = nil
+        let a = await Tool.answer(["env-age", "--json"], timeout: 180)
+        let r = EnvAgeReport.parse(a.data)
+        report = r; failed = r == nil ? a.why : nil; checking = false
     }
 }

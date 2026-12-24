@@ -55,6 +55,7 @@ struct StartupItemsCard: View {
     @State private var report: StartupItemsReport?
     @State private var busy = false
     @State private var message: String?
+    @State private var failed: String?
 
     var body: some View {
         Section(L("Starts with the Mac", "Startet mit dem Mac")) {
@@ -65,6 +66,9 @@ struct StartupItemsCard: View {
                 Spacer()
                 if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Show", "Anzeigen")) { Task { await load() } }.disabled(busy)
+            }
+            if let why = failed {
+                CardFailure(text: L("Could not read the list. In the terminal: deploys login-items", "Die Liste ließ sich nicht lesen. Im Terminal: deploys login-items"), why: why) { await load() }
             }
             if let message { Text(message).font(.caption).foregroundStyle(Color.warningText) }
             ForEach(report?.items ?? [], id: \.id) { i in
@@ -93,9 +97,10 @@ struct StartupItemsCard: View {
 
     private func load() async {
         busy = true; defer { busy = false }
-        let r = StartupItemsReport.parse(try? await Tool.run(["login-items", "--json"], timeout: 60))
-        report = r
-        message = r == nil ? L("Could not read the list. In the terminal: deploys login-items", "Die Liste ließ sich nicht lesen. Im Terminal: deploys login-items") : nil
+        let a = await Tool.answer(["login-items", "--json"], timeout: 60)
+        let r = StartupItemsReport.parse(a.data)
+        report = r; message = nil
+        failed = r == nil ? a.why : nil
     }
 
     private func set(_ label: String, _ on: Bool) async {

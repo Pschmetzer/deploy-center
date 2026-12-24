@@ -46,7 +46,7 @@ enum StalePreviews {
 struct StalePreviewsCard: View {
     @State private var list: [StalePreview]?
     @State private var checking = false
-    @State private var failed = false
+    @State private var failed: String?
 
     var body: some View {
         Section(L("Previews to tidy up", "Vorschauen zum Aufräumen")) {
@@ -59,9 +59,8 @@ struct StalePreviewsCard: View {
                 if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
             }
-            if failed {
-                Text(L("Could not read the previews. In the terminal: deploys stale-previews", "Die Vorschauen ließen sich nicht lesen. Im Terminal: deploys stale-previews"))
-                    .font(.caption).foregroundStyle(Color.warningText)
+            if let why = failed {
+                CardFailure(text: L("Could not read the previews. In the terminal: deploys stale-previews", "Die Vorschauen ließen sich nicht lesen. Im Terminal: deploys stale-previews"), why: why) { await check() }
             }
             ForEach(Array((list ?? []).enumerated()), id: \.offset) { _, s in
                 HStack {
@@ -84,9 +83,9 @@ struct StalePreviewsCard: View {
     }
 
     private func check() async {
-        checking = true; failed = false
-        let data = try? await Tool.run(["stale-previews", "--json"], timeout: 180)
-        let parsed = StalePreviews.parse(data)
-        list = parsed; failed = parsed == nil; checking = false
+        checking = true; failed = nil
+        let a = await Tool.answer(["stale-previews", "--json"], timeout: 180)
+        let parsed = StalePreviews.parse(a.data)
+        list = parsed; failed = parsed == nil ? a.why : nil; checking = false
     }
 }

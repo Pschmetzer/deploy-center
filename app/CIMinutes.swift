@@ -37,7 +37,7 @@ struct CIMinutesReport: Decodable, Equatable {
 struct CIMinutesCard: View {
     @State private var report: CIMinutesReport?
     @State private var checking = false
-    @State private var failed = false
+    @State private var failed: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -61,17 +61,17 @@ struct CIMinutesCard: View {
                 }
                 Text(L("Start to end of each run, rounded up: an estimate, not the bill.", "Start bis Ende jedes Laufs, aufgerundet: eine Schätzung, nicht die Rechnung."))
                     .font(.caption2).foregroundStyle(.secondary)
-            } else if failed {
-                Text(L("Could not read the runs. In the terminal: deploys ci-minutes", "Die Läufe ließen sich nicht lesen. Im Terminal: deploys ci-minutes"))
-                    .font(.caption).foregroundStyle(Color.warningText)
+            } else if let why = failed {
+                CardFailure(text: L("Could not read the runs. In the terminal: deploys ci-minutes", "Die Läufe ließen sich nicht lesen. Im Terminal: deploys ci-minutes"), why: why) { await check() }
             }
         }
         .accessibilityElement(children: .contain)
     }
 
     private func check() async {
-        checking = true; failed = false
-        let r = CIMinutesReport.parse(try? await Tool.run(["ci-minutes", "--json"], timeout: 240))
-        report = r; failed = r == nil; checking = false
+        checking = true; failed = nil
+        let a = await Tool.answer(["ci-minutes", "--json"], timeout: 240)
+        let r = CIMinutesReport.parse(a.data)
+        report = r; failed = r == nil ? a.why : nil; checking = false
     }
 }

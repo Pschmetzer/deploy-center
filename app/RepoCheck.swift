@@ -23,8 +23,9 @@ enum RepoCheck {
 
     @MainActor static func copy(_ store: Store) async {
         // --exit-zero: a problem is an answer here, not a failure.
-        guard let md = try? await Tool.run(["repo-check", "--markdown", "--exit-zero"], timeout: 300), let text = String(data: md, encoding: .utf8), !text.isEmpty else {
-            store.show(Store.Toast(text: L("Could not check the repos. In the terminal: deploys repo-check", "Die Repos ließen sich nicht prüfen. Im Terminal: deploys repo-check"), ok: false))
+        let a = await Tool.answer(["repo-check", "--markdown", "--exit-zero"], timeout: 300)
+        guard let md = a.data, let text = String(data: md, encoding: .utf8), !text.isEmpty else {
+            store.show(Store.Toast(text: Tool.failure(L("Could not check the repos. In the terminal: deploys repo-check", "Die Repos ließen sich nicht prüfen. Im Terminal: deploys repo-check"), a.why), ok: false))
             return
         }
         Pasteboard.copy(text)
