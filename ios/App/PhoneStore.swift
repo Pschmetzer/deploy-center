@@ -196,7 +196,7 @@ final class PhoneStore: ObservableObject {
         switch k { case .vercel: v = l.vercel; case .vercelTeam: v = l.vercelTeam; case .render: v = l.render; case .github: v = l.github }
         // A key reported as leaked stays unused, also when the Mac still delivers it.
         let leaked = UserDefaults.standard.stringArray(forKey: KeyPolicy.leakedKey) ?? []
-        return v.isEmpty || KeyPolicy.isLeaked(k.rawValue, v, marks: leaked) ? nil : v
+        return v.isEmpty || (!leaked.isEmpty && KeyPolicy.isLeaked(k.rawValue, v, marks: leaked)) ? nil : v
     }
     /// "This key might be known": off this device, and the same key from the Mac is not used either.
     /// True when the Mac still delivers that very key.
