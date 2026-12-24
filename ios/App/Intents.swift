@@ -24,7 +24,8 @@ struct WaitingIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<Int> & ShowsSnippetView {
         guard let l = Spoken.last() else { throw IntentRejected(text: L("Nothing read yet: open Deploy Center once.", "Noch nichts gelesen: öffne Deploy Center einmal.")) }
         let hide = PhoneStore.hideNames
-        return .result(value: l.projects.waitingPRCount, dialog: IntentDialog(stringLiteral: Spoken.waiting(l.projects, at: l.at, hideNames: hide)),
+        let feed = PhoneStore.shared.ignoreLink ? nil : PhoneStore.shared.feed
+        return .result(value: l.projects.waitingPRCount, dialog: IntentDialog(stringLiteral: Spoken.waiting(l.projects, at: l.at, hideNames: hide) + Spoken.feedNotes(feed, hideNames: hide)),
                        view: SiriCard(rows: Spoken.cardRows(l.projects, hideNames: hide), all: l.projects, hideNames: hide, at: l.at,
                                       more: Spoken.cardOverflowText(l.projects, hideNames: hide)))
     }

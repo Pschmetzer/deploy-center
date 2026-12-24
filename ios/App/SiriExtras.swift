@@ -112,6 +112,8 @@ struct RefreshAndAskIntent: AppIntent {
                 : slow.count == 1 ? L(" \(slow[0]) did not answer.", " \(slow[0]) hat nicht geantwortet.")
                 : L(" \(PhoneProject.nameList(slow)) did not answer.", " \(PhoneProject.nameList(slow)) haben nicht geantwortet.")
         }
+        // A freeze and who is on call, from the Mac's feed.
+        text += Spoken.feedNotes(store.ignoreLink ? nil : store.feed, hideNames: hide)
         return .result(value: state.projects.waitingPRCount, dialog: IntentDialog(stringLiteral: text),
                        view: SiriCard(rows: Spoken.cardRows(state.projects, hideNames: hide), all: state.projects, hideNames: hide, at: state.at,
                                       more: Spoken.cardOverflowText(state.projects, hideNames: hide)))
