@@ -33,6 +33,7 @@ struct SettingsView: View {
     @AppStorage(SessionGuard.idleKey) var idleLock = SessionGuard.idleStandard
     @AppStorage(UndoWindow.key) var undoSeconds = 0
     @AppStorage(Haptics.offKey) var hapticsOff = false
+    @AppStorage("swipeOff") var swipeOff = false
     @AppStorage("biometricsOnly") var biometricsOnly = false
     @AppStorage("noSpotlight") var noSpotlight = false
     @AppStorage(LogMask.ipsKey) var maskIPs = false

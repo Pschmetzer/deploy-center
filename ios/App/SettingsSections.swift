@@ -182,6 +182,8 @@ extension SettingsView {
                         "Deine Organisation wartet vor einem Deploy mindestens \(managed.undoSeconds(user: 0)) Sek."), systemImage: "building.2")
                     .font(.footnote).foregroundStyle(.secondary)
             }
+            // A swipe by accident hides or asks to deploy: it can be switched off; the long press keeps every action.
+            Toggle(L("Swipe actions in the list", "Wischaktionen in der Liste"), isOn: Binding(get: { !swipeOff }, set: { swipeOff = !$0 }))
             // An iPad has no Taptic Engine: the switch would do nothing there (IDEEN-74 ui 1119).
             if !isPad {
                 Toggle(L("Vibrate on deploy and rollback", "Vibrieren beim Deployen und Zurückrollen"), isOn: Binding(get: { !hapticsOff }, set: { on in
