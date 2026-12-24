@@ -253,8 +253,14 @@ struct AccountsCard: View {
                                             if message == nil, let p = Platform.allCases.first(where: { $0.cli == h.id }) {
                                                 await store.load(p, fresh: true)
                                                 // Said after the new account answered: what it shows, not only that the key changed.
-                                                let count = store.items[p]?.count ?? 0
-                                                switched = L("Now using \(n) on \(h.label): \(count) projects read.", "Jetzt \(n) bei \(h.label): \(count) Projekte gelesen.")
+                                                // Only a read that finished for this account counts; otherwise the list is still the old account's.
+                                                if store.lastLoadError[p] == nil, store.loadError[p] == nil, store.listAccount[p] == n {
+                                                    let count = store.items[p]?.count ?? 0
+                                                    switched = L("Now using \(n) on \(h.label): \(count) projects read.", "Jetzt \(n) bei \(h.label): \(count) Projekte gelesen.")
+                                                } else {
+                                                    let why = store.lastLoadError[p]?.message ?? store.loadError[p] ?? L("no answer yet", "noch keine Antwort")
+                                                    switched = L("Key switched to \(n) on \(h.label), projects not loaded yet: \(why)", "Schlüssel auf \(n) bei \(h.label) gewechselt, Projekte noch nicht geladen: \(why)")
+                                                }
                                             } }
                                     }
                                     .disabled(switching != nil)

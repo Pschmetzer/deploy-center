@@ -209,8 +209,22 @@ struct ChromeSignInFile: Codable, Equatable {
         var parts = [L("\(done.count) taken over", "\(done.count) übernommen")]
         if !failed.isEmpty { parts.append(L("failed: ", "fehlgeschlagen: ") + failed.joined(separator: ", ")) }
         if !skipped.isEmpty { parts.append(L("no Chrome profile chosen: ", "kein Chrome-Profil gewählt: ") + skipped.joined(separator: ", ")) }
-        say(parts.joined(separator: " · "))
+        // Success is only said when the check is green: cookies can be copied from a Chrome that is itself signed out.
         await checkAll()
+        let still = ids.filter { stillSignedOut($0) }.map(name)
+        if !still.isEmpty { parts.append(Self.chromeSignedOut(still)) }
+        say(parts.joined(separator: " · "))
+    }
+
+    private func stillSignedOut(_ id: String) -> Bool {
+        if case .signedOut? = problems.first(where: { $0.id == id })?.kind { return true }
+        return false
+    }
+
+    /// What is said when the check after a takeover still finds the account signed out. Pure.
+    nonisolated static func chromeSignedOut(_ names: [String]) -> String {
+        L("No valid sign-in in Chrome for \(names.joined(separator: ", ")). Sign in in Chrome first.",
+          "Chrome hat dort keine gültige Anmeldung: \(names.joined(separator: ", ")). Zuerst in Chrome anmelden.")
     }
 
     /// One click: copies the matching Chrome sign-in into the account's store. The keychain asks the person here.
@@ -226,8 +240,9 @@ struct ChromeSignInFile: Codable, Equatable {
         file.profiles[id] = p.id
         file.known[id] = r.earliest?.timeIntervalSince1970 ?? 0
         file.save()
-        say(L("\(name(id)): \(r.imported) cookies taken over.", "\(name(id)): \(r.imported) Cookies übernommen."))
         await checkAll()
+        if stillSignedOut(id) { say("\(name(id)): " + Self.chromeSignedOut([name(id)])); return }
+        say(L("\(name(id)): \(r.imported) cookies taken over.", "\(name(id)): \(r.imported) Cookies übernommen."))
     }
 }
 

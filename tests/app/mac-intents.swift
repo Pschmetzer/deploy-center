@@ -36,4 +36,9 @@ import Foundation
     expect("mac intents: calm Mac", MacIntentText.relief([], load: ReliefLoad(perCore: 0.2)), L("The Mac is not overloaded: nothing to relieve.", "Der Mac ist nicht überlastet: nichts zu entlasten."))
     expect("mac intents: busy but nothing idle", MacIntentText.relief([s(.hint, .system, "Spotlight")], load: ReliefLoad(perCore: 3.0))
            .contains(L("nothing idle", "nichts Untätiges")), true)
+
+    // Keep awake: no minutes (or none below 1) runs until it is ended; minutes say so.
+    expect("mac intents: keep awake without minutes", MacIntentText.keepAwake(minutes: nil), L("The Mac stays awake until you end it.", "Der Mac bleibt wach, bis du es beendest."))
+    expect("mac intents: keep awake with zero minutes", MacIntentText.keepAwake(minutes: 0), MacIntentText.keepAwake(minutes: nil))
+    expect("mac intents: keep awake says the minutes", MacIntentText.keepAwake(minutes: 45).contains("45"), true)
 }

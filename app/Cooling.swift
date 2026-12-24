@@ -22,20 +22,25 @@ struct CoolingSample: Codable, Equatable, Sendable {
 final class CoolingReader: @unchecked Sendable {
     private var samples: [CoolingSample] = []
     private var offset: UInt64 = 0
+    private var skippedLines = 0
     private let lock = NSLock()
+
+    /// How many lines of the log could not be read, counted while the samples are read (no second pass over the file).
+    var skipped: Int { lock.lock(); defer { lock.unlock() }; return skippedLines }
 
     func read(_ file: URL) -> [CoolingSample] {
         lock.lock(); defer { lock.unlock() }
-        guard let h = try? FileHandle(forReadingFrom: file) else { samples = []; offset = 0; return [] }
+        guard let h = try? FileHandle(forReadingFrom: file) else { samples = []; offset = 0; skippedLines = 0; return [] }
         defer { try? h.close() }
         let size = (try? h.seekToEnd()) ?? 0
         // Smaller than before: the file was trimmed or replaced, so it is read from the start.
-        if size < offset { samples = []; offset = 0 }
+        if size < offset { samples = []; offset = 0; skippedLines = 0 }
         guard size > offset, (try? h.seek(toOffset: offset)) != nil, let data = try? h.readToEnd(), !data.isEmpty,
               let nl = data.lastIndex(of: 0x0A) else { return samples }
         // Whole lines only: one that is still being written waits for the next look.
         let whole = data[data.startIndex...nl]
-        samples += CoolingLog.load(text: String(decoding: whole, as: UTF8.self))
+        let parsed = CoolingLog.parse(text: String(decoding: whole, as: UTF8.self))
+        samples += parsed.samples; skippedLines += parsed.skipped
         offset += UInt64(whole.count)
         return samples
     }
@@ -103,6 +108,16 @@ enum CoolingLog {
     static func skipped(text: String) -> Int {
         let dec = JSONDecoder()
         return text.split(separator: "\n").filter { !$0.allSatisfy(\.isWhitespace) && (try? dec.decode(CoolingSample.self, from: Data($0.utf8))) == nil }.count
+    }
+
+    /// Samples and the number of unreadable lines in one pass (the card reads a log of up to 24 000 lines once).
+    static func parse(text: String) -> (samples: [CoolingSample], skipped: Int) {
+        let dec = JSONDecoder()
+        var out: [CoolingSample] = [], bad = 0
+        for line in text.split(separator: "\n") where !line.allSatisfy(\.isWhitespace) {
+            if let s = try? dec.decode(CoolingSample.self, from: Data(line.utf8)) { out.append(s) } else { bad += 1 }
+        }
+        return (out, bad)
     }
 
     static func load(text: String) -> [CoolingSample] {
@@ -244,10 +259,12 @@ struct CoolingCard: View {
     @State private var hint: CoolingPadHint?
     @State private var days: [CoolingDay] = []
     @State private var scatter: [CoolingSample] = []
+    @State private var samples: [CoolingSample] = []
+    @State private var skipped = 0
     @State private var loaded = false
 
     /// What one look at the log gives, worked out off the main thread.
-    private struct Look: Sendable { let bands: [CoolingCompare.Band]; let hint: CoolingPadHint?; let days: [CoolingDay]; let scatter: [CoolingSample] }
+    private struct Look: Sendable { let bands: [CoolingCompare.Band]; let hint: CoolingPadHint?; let days: [CoolingDay]; let scatter: [CoolingSample]; let samples: [CoolingSample]; let skipped: Int }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -282,7 +299,7 @@ struct CoolingCard: View {
                 Toggle(L("Compare only minutes with the Mac standing like this", "Nur Minuten vergleichen, in denen der Mac so steht"), isOn: $onlyPlace)
                     .toggleStyle(.checkbox).font(.caption)
             }
-            CoolingChartRow()
+            CoolingChartRow(samples: samples, skipped: skipped)
             if loaded {
                 CoolingScatter(points: scatter)
                 CoolingHeatView(days: days)
@@ -316,10 +333,11 @@ struct CoolingCard: View {
                     let samples = reader.read(file)
                     return Look(bands: CoolingCompare.compare(samples, place: only),
                                 hint: CoolingPadHint.find(samples, padOn: pad, quietSince: since, now: Int(now.timeIntervalSince1970)),
-                                days: CoolingHeat.perDay(samples, now: now), scatter: CoolingExport.scatter(samples))
+                                days: CoolingHeat.perDay(samples, now: now), scatter: CoolingExport.scatter(samples),
+                                samples: samples, skipped: reader.skipped)
                 }.value
                 guard !Task.isCancelled else { return }
-                bands = look.bands; hint = look.hint; days = look.days; scatter = look.scatter
+                bands = look.bands; hint = look.hint; days = look.days; scatter = look.scatter; samples = look.samples; skipped = look.skipped
                 loaded = true
                 try? await Task.sleep(nanoseconds: 180_000_000_000)
             }

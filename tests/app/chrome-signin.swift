@@ -46,6 +46,7 @@ import SQLite3
     expect("verify: a phrase", VerificationWatch.looksLikeCheck("Enter the Code we sent", codeField: false), true)
     expect("verify: German phrase", VerificationWatch.looksLikeCheck("Bestätigungscode eingeben", codeField: false), true)
     expect("verify: an ordinary page", VerificationWatch.looksLikeCheck("Your sessions", codeField: false), false)
+    expect("chrome: still signed out says to sign in in Chrome first", ChromeSignIn.chromeSignedOut(["Work"]).contains("Work"), true)
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("chrome-forget-\(UUID().uuidString)")
     setenv("DEPLOYS_CONFIG", dir.path, 1)
     defer { unsetenv("DEPLOYS_CONFIG"); try? FileManager.default.removeItem(at: dir) }

@@ -2471,8 +2471,10 @@ final class Store: ObservableObject {
     /// A text the page must contain after going live (FEA-091), per project; checked on the front
     /// page once every path answered. Missing text warns, it never rolls back: a changed wording is not an outage.
     lazy var siteTexts: [String: String] = (UserDefaults.standard.dictionary(forKey: "siteTexts") as? [String: String]) ?? [:]
-    /// The last status code of each project's first address, this run only.
-    var lastCodes: [String: Int] = [:]
+    /// The last status code of each checked address. Kept over a restart, so a page that turns 401/403 is still noticed.
+    var lastCodes: [String: Int] = (UserDefaults.standard.dictionary(forKey: "lastCodes") as? [String: Int]) ?? [:] {
+        didSet { UserDefaults.standard.set(lastCodes, forKey: "lastCodes") }
+    }
     /// Seconds the site took to answer after the last two deploys, per project (this run only).
     @Published var responseTimes: [String: [TimeInterval]] = [:]
     var watches: [String: Task<Void, Never>] = [:]

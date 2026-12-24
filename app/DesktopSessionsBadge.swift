@@ -21,29 +21,30 @@ struct DesktopSessionsPill: View {
     }
 
     @ViewBuilder private var pill: some View {
-        if on, let s = mon.snapshot, s.totals.done > 0 || cleaner.archivedLastWeek > 0 || (!(s.claudeAccounts ?? []).isEmpty && !(s.claudeAccounts ?? []).contains(where: { cleaner.signedIn($0.id) })) {
+        if on, let s = mon.snapshot, s.totals.done > 0 || s.totals.stopped > 0 || cleaner.archivedLastWeek > 0 || (!(s.claudeAccounts ?? []).isEmpty && !(s.claudeAccounts ?? []).contains(where: { cleaner.signedIn($0.id) })) {
             Button { open.toggle() } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "checkmark.circle").foregroundStyle(.secondary)
-                    Text(DesktopSessionsBadgeText.pill(done: s.totals.done, archived: cleaner.archivedLastWeek)).lineLimit(1)
+                    Text(DesktopSessionsBadgeText.pill(done: s.totals.done, archived: cleaner.archivedLastWeek, stopped: s.totals.stopped)).lineLimit(1)
                     Image(systemName: "chevron.down").font(.caption2).foregroundStyle(.secondary)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain).font(.callout)
             .help(DesktopSessionsText.summary(s))
-            .accessibilityLabel(DesktopSessionsBadgeText.pill(done: s.totals.done, archived: cleaner.archivedLastWeek))
+            .accessibilityLabel(DesktopSessionsBadgeText.pill(done: s.totals.done, archived: cleaner.archivedLastWeek, stopped: s.totals.stopped))
             .popover(isPresented: $open, arrowEdge: .bottom) { DesktopSessionsPanel().frame(width: 460) }
             .padding(.trailing, 8)
-            // One click to the confirmation that archives them all (the list is shown there first).
-            if s.totals.done > 1 {
-                Button(L("Archive all \(s.totals.done)", "Alle \(s.totals.done) archivieren")) {
-                    let all = (s.accounts.first { $0.active }?.sessions ?? []).filter { $0.state == "done" }.map(\.id)
-                    Task { await DesktopArchive.queue(all.isEmpty ? nil : all, count: all.isEmpty ? s.totals.done : all.count) }
+            // One click to the confirmation that archives them all (the list is shown there first). The number is the
+            // signed-in account's: only those can be archived now; the other accounts' finished sessions are queued too.
+            let mine = (s.accounts.first { $0.active }?.sessions ?? []).filter { $0.state == "done" }.map(\.id)
+            if mine.count > 0 && s.totals.done > 1 {
+                Button(L("Archive all \(mine.count)", "Alle \(mine.count) archivieren")) {
+                    Task { await DesktopArchive.queue(nil, count: mine.count, later: max(0, s.totals.done - mine.count)) }
                 }
                 .controlSize(.small).font(.callout).padding(.trailing, 8)
-                .help(L("Asks first and shows the list. Only sessions of the signed-in account can be archived now.",
-                        "Fragt zuerst und zeigt die Liste. Nur Sitzungen des angemeldeten Kontos lassen sich jetzt archivieren."))
+                .help(L("Asks first and shows the list. Finished sessions of the other accounts are queued too and can be archived once that account is signed in.",
+                        "Fragt zuerst und zeigt die Liste. Fertige Sitzungen der anderen Konten werden mit vorgemerkt und lassen sich archivieren, sobald dieses Konto angemeldet ist."))
             }
         }
     }
@@ -54,8 +55,9 @@ enum DesktopSessionsBadgeText {
         L("Claude: \(n) done", "Claude: \(n) fertig")
     }
     /// What the pill shows, and what VoiceOver says for it.
-    static func pill(done: Int, archived: Int) -> String {
+    static func pill(done: Int, archived: Int, stopped: Int = 0) -> String {
         if done > 0 { return label(done) }
+        if stopped > 0 { return L("Claude: \(stopped) stopped", "Claude: \(stopped) stehen geblieben") }
         if archived > 0 {
             return L("Claude: \(plural(archived, "cloud session", "cloud sessions")) archived", "Claude: \(plural(archived, "Cloud-Sitzung", "Cloud-Sitzungen")) archiviert")
         }
@@ -75,11 +77,11 @@ enum DesktopSessionsBadgeText {
 /// Queues sessions for archiving after a yes, then opens a Claude draft with the prompt (the person sends it there).
 @MainActor enum DesktopArchive {
     /// `ids` nil = every finished session.
-    static func queue(_ ids: [String]?, count: Int) async {
+    static func queue(_ ids: [String]?, count: Int, later: Int = 0) async {
         let a = NSAlert()
         a.messageText = L("Archive \(count) finished \(count == 1 ? "session" : "sessions")?", "\(count) fertige \(count == 1 ? "Sitzung" : "Sitzungen") archivieren?")
-        a.informativeText = L("Deploy Center only writes a queue and opens a new Claude session with a prompt. You send it there; Claude shows the whole list and asks you once before it archives them all. Only sessions of the account that is signed in can be archived now; the others stay queued. Undo: Claude's Archived list → Restore.",
-                              "Deploy Center schreibt nur eine Warteschlange und öffnet eine neue Claude-Sitzung mit einem Prompt. Du sendest ihn dort ab; Claude zeigt dir die ganze Liste und fragt einmal, bevor es alle archiviert. Nur Sitzungen des angemeldeten Kontos lassen sich jetzt archivieren; die anderen bleiben in der Warteschlange. Rückgängig: Archiv-Liste in Claude → Wiederherstellen.")
+        a.informativeText = L("Deploy Center only writes a queue and opens a new Claude session with a prompt. You send it there; Claude shows the whole list and asks you once before it archives them all. \(later > 0 ? "\(count) can be archived now (signed-in account); \(later) of other accounts stay queued until that account is signed in. " : "")Undo: Claude's Archived list → Restore.",
+                              "Deploy Center schreibt nur eine Warteschlange und öffnet eine neue Claude-Sitzung mit einem Prompt. Du sendest ihn dort ab; Claude zeigt dir die ganze Liste und fragt einmal, bevor es alle archiviert. \(later > 0 ? "\(count) lassen sich jetzt archivieren (angemeldetes Konto); \(later) anderer Konten bleiben vorgemerkt, bis dieses Konto angemeldet ist. " : "")Rückgängig: Archiv-Liste in Claude → Wiederherstellen.")
         // Which ones it is about, before the yes.
         let done = (DesktopSessionsMonitor.shared.snapshot?.accounts ?? []).flatMap(\.sessions).filter { $0.state == "done" }
         let names = done.filter { ids?.contains($0.id) ?? true }.map { DesktopSessionsText.name($0) }
@@ -173,13 +175,21 @@ struct DesktopSessionsPanel: View {
                 Text(DesktopSessionsText.summary(s)).font(.headline)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
-                        ForEach(s.accounts.filter { $0.done > 0 }) { a in
+                        ForEach(s.accounts.filter { $0.done > 0 || $0.stopped > 0 }) { a in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(DesktopSessionsText.account(a)).font(.subheadline.weight(.semibold))
                                 if !a.active {
                                     Text(L("Not signed in to Claude now: switch accounts there to open or archive these.",
                                            "In Claude gerade nicht angemeldet: zum Öffnen oder Archivieren dort das Konto wechseln."))
                                         .font(.caption).foregroundStyle(.secondary)
+                                }
+                                ForEach(a.sessions.filter { $0.state == "stopped" }) { x in
+                                    HStack(spacing: 6) {
+                                        Text(DesktopSessionsText.name(x) + " – " + DesktopSessionsText.reason(x)).lineLimit(1).truncationMode(.middle)
+                                        Spacer(minLength: 8)
+                                        Button(L("Open in Claude", "In Claude öffnen")) { DesktopSessionsText.open(x, in: a) }
+                                            .buttonStyle(.link).font(.caption)
+                                    }
                                 }
                                 ForEach(DesktopSessionsText.byProject(a.sessions.filter { $0.state == "done" }), id: \.project) { group in
                                   if group.sessions.count > 1 {

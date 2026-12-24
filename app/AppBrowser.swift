@@ -147,6 +147,12 @@ extension WKWebsiteDataStore {
         if current == id { current = tabs.isEmpty ? nil : tabs[min(i, tabs.count - 1)].id }
     }
 
+    /// Closes every tab that uses the account's cookie store (before the store is removed).
+    func closeTabs(account id: String) {
+        for t in tabs where t.account == id { close(t.id) }
+        if account == id { account = nil }
+    }
+
     /// A quick link: the tab that already shows that place, else a new one.
     func show(_ url: URL) {
         let id = Self.isClaude(url) ? signedInAccount() : nil

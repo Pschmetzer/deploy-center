@@ -108,9 +108,11 @@ extension Store {
         guard let b = before, b < 400 else { return false }
         return now == 401 || now == 403
     }
+    /// What the next answer is compared with. A 429 says nothing about access, so the answer before it stays.
+    nonisolated static func accessBaseline(before: Int?, now: Int) -> Int? { now == 429 ? before : now }
     private func noteAccessChange(_ item: Item, _ code: Int, url: URL) {
         let k = Self.key(item), seen = k + "|" + url.absoluteString   // per address: a new check path is no change
-        defer { lastCodes[seen] = code }
+        defer { lastCodes[seen] = Self.accessBaseline(before: lastCodes[seen], now: code) }
         guard Self.accessLost(before: lastCodes[seen], now: code) else { return }
         say(L("\(item.name) now answers \(code)", "\(item.name) antwortet jetzt mit \(code)"),
             L("It answered fine before. Check the environment variables and any firewall or protection rule.",
@@ -125,9 +127,22 @@ extension Store {
         return URLSession(configuration: c)
     }()
 
-    /// The HTTP status of an address (nil when nothing answered) and where the redirects ended.
-    nonisolated private static func probe(_ url: URL, timeout: TimeInterval) async -> (code: Int?, final: URL?) {
+    /// A HEAD answer is taken only when all is well: some servers answer HEAD with 404 or 405 for a page that is fine,
+    /// so everything else is asked again with GET, which decides.
+    nonisolated static func headSettles(code: Int?) -> Bool { code.map { $0 < 400 } ?? false }
+
+    /// The HTTP status of an address (nil when nothing answered) and where the redirects ended. `light` asks with HEAD
+    /// first: page view counters do not count it (the watch asks every minute).
+    nonisolated private static func probe(_ url: URL, timeout: TimeInterval, light: Bool = false) async -> (code: Int?, final: URL?) {
+        if light {
+            let head = await probe(url, timeout: timeout, method: "HEAD")
+            if headSettles(code: head.code) { return head }
+        }
+        return await probe(url, timeout: timeout, method: "GET")
+    }
+    nonisolated private static func probe(_ url: URL, timeout: TimeInterval, method: String) async -> (code: Int?, final: URL?) {
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
+        req.httpMethod = method
         req.setValue("DeployCenter (post-deploy check)", forHTTPHeaderField: "User-Agent")
         // Only the status is needed: stop reading once the headers are in.
         guard let (bytes, resp) = try? await probeSession.bytes(for: req, delegate: PublicRedirectDelegate()) else { return (nil, nil) }
@@ -335,7 +350,7 @@ extension Store {
                 // A new deploy of the row is checked on its own.
                 if self.itemNow(item)?.state.isActive == true { self.endWatch(key); return }
                 let t0 = Date()
-                let code = await Self.probe(url, timeout: 20).code
+                let code = await Self.probe(url, timeout: 20, light: true).code
                 let took = Int(Date().timeIntervalSince(t0) * 1000)
                 let up = code != nil ? true : await Self.networkUp()
                 let v = Self.siteVerdict(code: code, networkUp: up)

@@ -140,10 +140,13 @@ enum ControlRoomText {
     static func see(_ t: DeploySnapshot.Today) -> Tile {
         guard let s = t.sessions else { return Tile(value: "–", detail: L("No sessions read yet", "Noch keine Sitzungen gelesen"), alert: false) }
         let waiting = (s.waiting ?? 0) + (s.cloudWaiting ?? 0)
-        let running = (s.running ?? 0) + (s.cloudOpen ?? 0)
-        return Tile(value: L("\(running) running", "\(running) laufen"),
-                    detail: waiting > 0 ? L("\(waiting) waiting on you", "\(waiting) warten auf dich") : L("none waiting on you", "keine wartet auf dich"),
-                    alert: waiting > 0)
+        // Only sessions that run count; open cloud PRs are young pull requests and pushed branches, named in the detail.
+        let running = s.running ?? 0
+        let prs = s.cloudOpen ?? 0
+        var detail = waiting > 0 ? L("\(waiting) waiting on you", "\(waiting) warten auf dich") : L("none waiting on you", "keine wartet auf dich")
+        if prs > 0 { detail += " · " + (prs == 1 ? L("1 cloud PR open", "1 Cloud-PR offen") : L("\(prs) cloud PRs open", "\(prs) Cloud-PRs offen")) }
+        return Tile(value: running == 1 ? L("1 session running", "1 Sitzung läuft") : L("\(running) sessions running", "\(running) Sitzungen laufen"),
+                    detail: detail, alert: waiting > 0)
     }
 
     static func steer(_ t: DeploySnapshot.Today) -> Tile {

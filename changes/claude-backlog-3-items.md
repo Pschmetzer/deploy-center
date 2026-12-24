@@ -1,0 +1,3 @@
+- New: two Shortcuts actions, "Keep the Mac awake" (optional minutes) and "Stop keeping the Mac awake"; they work in Shortcuts and automations, without a Siri phrase and without the lid-closed mode.
+- Fixed: Credit: an account whose amount was read from the billing page after the last refusal now shows "check the key" (not "empty") and counts in "Available"; a typed amount that may be used up stays "empty".
+- Fixed: Taking over sign-ins from Chrome checks the accounts first and says "Chrome has no valid sign-in there. Sign in in Chrome first." instead of reporting success while you stay signed out.

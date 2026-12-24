@@ -148,6 +148,12 @@ final class AgentsStore: ObservableObject {
     @Published var busy: Set<UUID> = []
     /// The process of each busy thread, to stop it.
     private var runs: [UUID: Tool.Running] = [:]
+    /// Threads with an answer nobody has looked at yet (the dot in the list).
+    @Published var unread: Set<UUID> = []
+    /// A thread a notification asked for; the window picks it up and clears it.
+    @Published var requested: UUID?
+    /// The thread on screen right now; an answer to it needs no notification while the app is in front.
+    var viewing: UUID?
     private var file: URL { QuitApps.configDir.appendingPathComponent("agent-chats.json") }
 
     init() {
@@ -187,9 +193,13 @@ final class AgentsStore: ObservableObject {
     }
 
     /// Takes the message into the thread and runs the agent on it; false when the thread is gone or still running.
-    @discardableResult func send(_ id: UUID, _ text: String) -> Bool {
+    /// `resend`: ask again with the last message of the person, which is already in the thread (after an error, or after
+    /// the app was closed during the turn); a trailing error text is dropped first.
+    @discardableResult func send(_ id: UUID, _ text: String, resend: Bool = false) -> Bool {
         guard let i = threads.firstIndex(where: { $0.id == id }), !busy.contains(id) else { return false }
-        threads[i].messages.append(AgentMessage(role: "user", text: text, at: Date())); save()
+        if resend, threads[i].messages.last?.role == "agent", threads[i].messages.last?.text.hasPrefix("⚠︎ ") == true { threads[i].messages.removeLast() }
+        if !resend { threads[i].messages.append(AgentMessage(role: "user", text: text, at: Date())) }
+        save()
         busy.insert(id)
         let t = threads[i], run = Tool.Running()
         runs[id] = run
@@ -205,6 +215,23 @@ final class AgentsStore: ObservableObject {
         threads[j].session = r.session
         let reply = run.isCancelled && r.failed ? L("Stopped.", "Gestoppt.") : r.reply
         threads[j].messages.append(AgentMessage(role: "agent", text: (r.failed ? "⚠︎ " : "") + reply, at: Date())); save()
+        // A turn can last half an hour: say when it is over, unless the person stopped it or is looking at this very thread.
+        if !run.isCancelled, !(NSApp.isActive && viewing == id) {
+            unread.insert(id)
+            Notify.agentReply(r.failed ? L("Agent failed: ", "Agent fehlgeschlagen: ") + threads[j].title : L("Agent answered: ", "Agent hat geantwortet: ") + threads[j].title,
+                              reply, thread: id, failed: r.failed)
+        }
+    }
+
+    /// The last message is the person's (no answer yet) or an error: it can be sent again.
+    func canResend(_ id: UUID) -> Bool {
+        guard !busy.contains(id), let last = threads.first(where: { $0.id == id })?.messages.last else { return false }
+        return last.role == "user" || last.text.hasPrefix("⚠︎ ")
+    }
+    func resend(_ id: UUID) {
+        guard let t = threads.first(where: { $0.id == id }),
+              let user = t.messages.last(where: { $0.role == "user" }) else { return }
+        send(id, user.text, resend: true)
     }
 }
 
@@ -231,6 +258,19 @@ enum Transcript {
         return texts.isEmpty ? nil : texts.joined(separator: "\n")
     }
 
+    private static func stamp(_ text: String) -> Date? {
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = f.date(from: text) { return d }
+        f.formatOptions = [.withInternetDateTime]
+        return f.date(from: text)
+    }
+
+    /// Size and change time of a transcript: when both are as before, the file is not read again.
+    static func signature(_ url: URL) -> String? {
+        guard let a = try? FileManager.default.attributesOfItem(atPath: url.path) else { return nil }
+        return "\((a[.size] as? NSNumber)?.intValue ?? 0)/\((a[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)"
+    }
+
     /// The last `limit` messages; only the end of a big file is read.
     static func messages(_ url: URL, limit: Int = 40) -> [AgentMessage] {
         guard let h = try? FileHandle(forReadingFrom: url) else { return [] }
@@ -239,15 +279,14 @@ enum Transcript {
         try? h.seek(toOffset: size > 1_000_000 ? size - 1_000_000 : 0)
         let data = (try? h.readToEnd()) ?? Data()
         var out: [AgentMessage] = []
-        let stamp = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
         for line in data.split(separator: UInt8(ascii: "\n")) {
             guard let o = try? JSONSerialization.jsonObject(with: Data(line)) as? [String: Any],
                   let type = o["type"] as? String, type == "user" || type == "assistant",
                   o["isMeta"] as? Bool != true,
                   let m = o["message"] as? [String: Any], let t = text(m["content"]),
                   !t.hasPrefix("<"), !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
-            // The line's own time: reading the same file again gives the same messages, and the chat stays where it is.
-            let at = (o["timestamp"] as? String).flatMap { try? stamp.parse($0) } ?? .distantPast
+            // The time comes from the line itself: a fresh Date() per read made every message new and the list redrew each time.
+            let at = (o["timestamp"] as? String).flatMap { stamp($0) } ?? Date(timeIntervalSince1970: 0)
             out.append(AgentMessage(role: type == "user" ? "user" : "agent", text: t, at: at))
         }
         return Array(out.suffix(limit))
@@ -267,7 +306,10 @@ struct AgentsView: View {
                 Section(L("Team agents", "Team-Agents")) {
                     ForEach(store.threads) { t in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(t.title).lineLimit(1)
+                            HStack(spacing: 4) {
+                                if store.unread.contains(t.id) { Circle().fill(Color.accentColor).frame(width: 8, height: 8).accessibilityLabel(L("unread answer", "ungelesene Antwort")) }
+                                Text(t.title).lineLimit(1)
+                            }
                             Text("\(t.agent) · \(URL(fileURLWithPath: t.folder).lastPathComponent)" + (store.busy.contains(t.id) ? " · …" : ""))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
@@ -300,7 +342,8 @@ struct AgentsView: View {
         }
         .frame(minWidth: 820, minHeight: 520)
         .task { control.window("agents", open: true); control.start(); await control.refresh(); await store.loadAgents() }
-        .onAppear { control.window("agents", open: true) }
+        .onChange(of: store.requested) { _, id in if let id { pick = .thread(id); store.requested = nil } }
+        .onAppear { control.window("agents", open: true); if let id = store.requested { pick = .thread(id); store.requested = nil } }
         .onDisappear { control.window("agents", open: false) }
     }
 
@@ -415,8 +458,19 @@ struct AgentThreadView: View {
                 Divider()
                 ChatList(messages: t.messages, waiting: store.busy.contains(id))
                 Divider()
+                if store.canResend(id) {
+                    HStack {
+                        Text(t.messages.last?.role == "user" ? L("No answer yet.", "Noch keine Antwort.") : L("The last turn failed.", "Der letzte Zug ist fehlgeschlagen."))
+                            .font(.caption).foregroundStyle(.secondary)
+                        Button(L("Send again", "Nochmal senden")) { store.resend(id) }
+                        Spacer()
+                    }.padding(.horizontal, 10).padding(.top, 6)
+                }
                 ChatInput(disabled: store.busy.contains(id)) { store.send(id, $0) }
             }
+            .onAppear { store.viewing = id; store.unread.remove(id) }
+            .onDisappear { if store.viewing == id { store.viewing = nil } }
+            .onChange(of: store.unread) { _, u in if u.contains(id), NSApp.isActive { store.unread.remove(id) } }
         }
     }
 }
@@ -426,6 +480,7 @@ struct SessionChatView: View {
     @ObservedObject private var control = SessionControlStore.shared
     @State private var messages: [AgentMessage] = []
     @State private var label = ""
+    @State private var seen: String?   // signature of the transcript that `messages` came from
 
     var body: some View {
         VStack(spacing: 0) {
@@ -434,7 +489,7 @@ struct SessionChatView: View {
                     .onSubmit { control.setLabel(s, label) }
                 Text("\(s.folder) · \(SessionControlText.state(s))").font(.caption).foregroundStyle(.secondary)
                 Spacer()
-                Button(L("Reload", "Neu laden")) { reload() }
+                Button(L("Reload", "Neu laden")) { reload(force: true) }
             }.padding(10)
             Divider()
             ChatList(messages: messages, waiting: false)
@@ -442,12 +497,13 @@ struct SessionChatView: View {
             Divider()
             ChatInput(disabled: false) { text in
                 let ok = await control.send(s, text: text)
-                reload()
+                reload(force: true)
                 return ok
             }
         }
-        .onAppear { label = control.labels[s.session] ?? ""; reload() }
-        .task {
+        .onAppear { label = control.labels[s.session] ?? ""; reload(force: true) }
+        .onChange(of: s.session) { _, _ in label = control.labels[s.session] ?? ""; seen = nil; reload(force: true) }
+        .task(id: s.session) {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 5_000_000_000)
                 if Task.isCancelled { break }
@@ -456,8 +512,20 @@ struct SessionChatView: View {
         }
     }
 
-    private func reload() {
-        let f = Transcript.file(session: s.session, cwd: s.cwd)
-        messages = f.map { Transcript.messages($0) } ?? []
+    /// Reads off the main thread, and only when the file's size or change time moved.
+    private func reload(force: Bool = false) {
+        let session = s.session, cwd = s.cwd
+        let before = seen
+        Task {
+            let result: (sig: String?, rows: [AgentMessage])? = await Task.detached(priority: .utility) { () -> (sig: String?, rows: [AgentMessage])? in
+                guard let f = Transcript.file(session: session, cwd: cwd) else { return (nil, []) }
+                let sig = Transcript.signature(f)
+                if !force, sig != nil, sig == before { return nil }
+                return (sig, Transcript.messages(f))
+            }.value
+            guard let r = result, session == s.session else { return }
+            seen = r.sig
+            if r.rows != messages { messages = r.rows }
+        }
     }
 }

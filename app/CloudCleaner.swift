@@ -183,8 +183,12 @@ struct CloudCleanerRow: Decodable, Equatable {
         // A run of this account stops first (it would use the store and could write signedIn again).
         stopped.insert(id); defer { stopped.remove(id) }
         while running == id { try? await Task.sleep(nanoseconds: 200_000_000) }
+        // A store that a web view still uses cannot be removed: close this account's views first.
+        ClaudeBrowser.shared.closeView(id)
+        AppBrowser.shared.closeTabs(account: id)
         guard await Self.forget(id) else {
-            update(id) { $0.lastError = L("could not sign out: the browser data was not removed", "Abmelden fehlgeschlagen: die Browserdaten wurden nicht entfernt") }
+            update(id) { $0.lastError = L("could not sign out: the browser data was not removed. Close the Claude browser and try again",
+                                          "Abmelden fehlgeschlagen: die Browserdaten wurden nicht entfernt. Claude-Browser schließen und noch einmal versuchen") }
             return
         }
         ChromeSignIn.shared.forget(id)
@@ -547,6 +551,8 @@ struct CloudCleanerRow: Decodable, Equatable {
     let web: WKWebView
     private let window: NSWindow
     private var done: CheckedContinuation<Bool, Never>?
+    /// The 40-second limit of `load`; cancelled by `close()` so the page does not outlive its use.
+    private var timeout: Task<Void, Never>?
     /// Why the last `scan` returned nil.
     private(set) var scanError: String?
 
@@ -568,13 +574,14 @@ struct CloudCleanerRow: Decodable, Equatable {
         window.orderBack(nil)
         web.navigationDelegate = self
     }
-    func close() { web.stopLoading(); window.orderOut(nil) }
+    func close() { timeout?.cancel(); timeout = nil; finish(false); web.stopLoading(); window.orderOut(nil) }
 
     func load(_ url: URL) async -> Bool {
         await withCheckedContinuation { cont in
             done = cont
             web.load(URLRequest(url: url, timeoutInterval: 30))
-            Task { try? await Task.sleep(nanoseconds: 40_000_000_000); finish(false) }
+            timeout?.cancel()
+            timeout = Task { [weak self] in try? await Task.sleep(nanoseconds: 40_000_000_000); if !Task.isCancelled { self?.finish(false) } }
         }
     }
     private func finish(_ ok: Bool) { done?.resume(returning: ok); done = nil }
