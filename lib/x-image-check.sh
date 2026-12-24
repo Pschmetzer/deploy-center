@@ -12,14 +12,17 @@
 # Sourced by deploys; uses all_json, die, die_usage, json.
 # x-command: image-check | images on the production home pages: alt text, broken, oversized, no width/height, old formats | deploys image-check [<project>...] [--exit-zero] [--json]
 
-# img_parse <origin>: an HTML page on stdin to [{src, url, alt: "missing"|"empty"|"text", sized}], the first 20 <img>
+# img_parse <page address>: an HTML page on stdin to [{src, url, alt: "missing"|"empty"|"text", sized}], the first 20 <img>
 # with a src. Pure but for grep.
 img_parse() {
-  head -c 800000 | tr '\n\r\t' '   ' | { grep -oiE '<img[[:space:]][^>]*>' || true; } | jq -Rnc --arg o "$1" '
+  local page="${1%%[?#]*}" o
+  o="$(printf '%s' "$page" | sed -E 's#^(https?://[^/]+).*#\1#')"
+  [ "$page" != "$o" ] || page="$o/"
+  head -c 800000 | tr '\n\r\t' '   ' | { grep -oiE '<img[[:space:]][^>]*>' || true; } | jq -Rnc --arg o "$o" --arg p "$page" --arg d "${page%/*}/" '
     def attrs: [scan("([A-Za-z:_-]+)\\s*=\\s*(\"[^\"]*\"|'"'"'[^'"'"']*'"'"'|[^\\s>\"'"'"']+)")
       | {key: (.[0] | ascii_downcase), value: (.[1] | sub("^[\"'"'"']"; "") | sub("[\"'"'"']$"; ""))}] | from_entries;
-    def resolve: if test("^https?://") then . elif startswith("//") then "https:" + . elif startswith("/") then $o + .
-                 elif startswith("data:") then null else $o + "/" + . end;
+    def resolve: if test("^https?://") then . elif startswith("data:") then null elif startswith("//") then "https:" + .
+                 elif startswith("/") then $o + . elif startswith("?") then $p + . else $d + . end;
     [inputs | . as $tag | attrs as $a
       | select(($a.src // "") != "")
       | {src: ($a.src | .[0:300]), url: ($a.src | gsub("&amp;"; "&") | resolve),
@@ -56,7 +59,7 @@ img_print() {
 }
 
 x_image_check_main() {
-  local zero=0 names=() all list rows="[]" pl nm u origin b code reached imgs images iu w out usage="Usage: deploys image-check [<project>...] [--exit-zero] [--json]"
+  local r eff zero=0 names=() all list rows="[]" pl nm u b code reached imgs images iu w out usage="Usage: deploys image-check [<project>...] [--exit-zero] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --exit-zero) zero=1 ;;
@@ -78,13 +81,13 @@ x_image_check_main() {
   b="$(mktemp)"
   while IFS=$'\x1f' read -r pl nm u; do
     [ -n "$u" ] || continue
-    origin="$(printf '%s' "$u" | grep -oE '^https?://[^/]+')"
     : > "$b"
-    code="$(curl -sSL --compressed --max-time 20 -A 'deploys-image-check' -o "$b" -w '%{http_code}' "$u/" 2>/dev/null)" || code=000
+    r="$(curl -sSL --compressed --max-time 20 -A 'deploys-image-check' -o "$b" -w '%{http_code} %{url_effective}' "$u/" 2>/dev/null)" || r=000
+    read -r code eff <<<"$r"
     reached=false; case "$code" in 2*) reached=true ;; esac
     images="[]"
     if [ "$reached" = true ]; then
-      imgs="$(img_parse "$origin" < "$b")"; [ -n "$imgs" ] || imgs="[]"
+      imgs="$(img_parse "${eff:-$u/}" < "$b")"; [ -n "$imgs" ] || imgs="[]"
       while IFS= read -r iu; do
         [ -n "$iu" ] || continue
         w="$(curl -sSL --max-time 15 -A 'deploys-image-check' -o /dev/null -w '%{http_code} %{size_download} %{content_type}' "$iu" 2>/dev/null)" || w="000 0 "

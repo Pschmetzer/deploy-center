@@ -10,8 +10,8 @@ cat > "$tmp/bin/curl" <<'C'
 o=/dev/null; u=""
 while [ "$#" -gt 0 ]; do case "$1" in -o) o="$2"; shift ;; -A|--max-time|-w) shift ;; -*) ;; *) u="$1" ;; esac; shift; done
 echo "$u" >> "$CURL_LOG"
-body() { printf '%s' "$1" > "$o"; printf '%s' "${#1}"; }
-size() { [ "$o" = /dev/null ] || head -c "$1" /dev/zero > "$o"; printf '%s' "$1"; }
+body() { printf '%s' "$1" > "$o"; printf '%s 200 %s' "${#1}" "$u"; }
+size() { [ "$o" = /dev/null ] || head -c "$1" /dev/zero > "$o"; printf '%s 200 %s' "$1" "$u"; }
 case "$u" in
   https://shop.example.com/) body '<html><head><link rel="stylesheet" href="/app.css"><link rel=preload href="/font.woff2"><script src="/_next/a.js"></script><script defer src="https://shop.example.com/b.js"></script><script src="https://cdn.other.com/x.js"></script><script src="//shop.example.com/a.js"></script><SCRIPT SRC="rel.js"></SCRIPT></head></html>' ;;
   https://shop.example.com/app.css) size 2048 ;;
