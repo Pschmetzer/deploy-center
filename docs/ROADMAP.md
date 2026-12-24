@@ -1462,7 +1462,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Stabile Fehlercodes im Skript, damit `CLIText.swift` nicht per Regex übersetzen muss.
 - [x] Den Hinweis „Claude gefunden“ mit „Nie wieder fragen“. (schon da: das X am Hinweis blendet ihn dauerhaft aus)
 - [x] Commits und PRs in einer Zahl, wenn beide gleich sind.
-- [x] Tooltip am roten Punkt („Domain nicht erreichbar“ / „letzter Build fehlgeschlagen“). (der rote Punkt ist der letzte Build; Domain-Hinweise stehen als Text in der Zeile)
+- [x] Tooltip am roten Punkt („Domain nicht erreichbar“ / „letzter Build fehlgeschlagen“). (der einzige rote Punkt in der Zeile ist der letzte Build; er sagt es jetzt)
 - [x] Sortierung „Zuletzt deployt“ und „Teuerste Builds zuerst“. (schon da: Sortierung "recent" und "cost")
 - [x] Abschnitte: „Mit Änderungen" oben, „Pausiert/unbekannt" eingeklappt unten.
 - [x] Tab, Filter und Fenstergröße merken. (schon da: Tab, Filter und Fensterrahmen bleiben erhalten)
@@ -1474,7 +1474,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Hell/Dunkel sauber testen. Die Farben der Abzeichen sind nur auf dunkel geprüft.
 - Weitere Sprachen (Spanisch, Französisch), wenn die Texte in einer Tabelle liegen.
 - Plattform-übergreifende Projekt-ID in der Mac-App, erst nötig wenn ein dritter Anbieter dazukommt (app/)
-- [x] Offline vs. abgemeldet unterscheiden: deploys doctor sagt es (providers/vercel.sh)
+- [x] Offline vs. abgemeldet unterscheiden: deploys doctor sagt es (providers/vercel.sh) (doctor trennt es schon über vercelError; neu: deploys where)
 - Freigabe-Handshake für Claude-Deploys braucht neues Protokoll im MCP-Server (integrations/mcp)
 - [x] Logo-Abruf mit DNS-Prüfung über eigene URLSession-Konfiguration absichern (app/) (schon da: eigene ephemere Session, DNS-Prüfung je Anfrage und Redirect)
 - [x] Leitstand-Startseite: vier Kacheln (Sehen, Steuern, Einsammeln, Ausliefern), je eine Zahl und nächste Aktion (app/) (schon da: ControlRoom.swift)

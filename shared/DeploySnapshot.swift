@@ -67,6 +67,8 @@ struct DeploySnapshot: Codable, Equatable {
     var language: String? = nil
     /// false: the iOS app has no account yet, so "nothing waits" would not be true. Nil from the Mac.
     var connected: Bool? = nil
+    /// iPhone: the keys may be read while the app is in the background, so "Check now" works without opening it.
+    var readsInBackground: Bool? = nil
     /// The next deploy that a schedule will start (a deploy window or a timer). Nil: none is planned, or an
     /// older app that does not write it. The widget only shows it; nothing here starts a deploy.
     var nextScheduled: NextRun? = nil

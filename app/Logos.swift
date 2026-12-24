@@ -317,9 +317,7 @@ struct Logo: View {
                 Button(L("Reload icon", "Icon neu laden")) {
                     Task {
                         await LogoCache.shared.reload(domain)
-                        let img = await LogoCache.shared.image(for: domain)
-                        lightOnClear = img?.isLightOnClear ?? false
-                        image = img
+                        await show()
                     }
                 }
             }
@@ -327,12 +325,17 @@ struct Logo: View {
         // In demo mode no real logo, also not the one fetched before demo mode was switched on.
         .task(id: demoMode || !loadLogos ? nil : "\(domain ?? "") \(repo ?? "")") {
             guard !demoMode, loadLogos else { image = nil; return }
-            var img: NSImage?
-            if let domain { img = await LogoCache.shared.image(for: domain) }
-            if img == nil, let key = LogoCache.ownerKey(repo) { img = await LogoCache.shared.image(for: key) }
-            lightOnClear = img?.isLightOnClear ?? false
-            image = img
+            await show()
         }
+    }
+
+    /// The site's icon, else its repo owner's picture.
+    private func show() async {
+        var img: NSImage?
+        if let domain { img = await LogoCache.shared.image(for: domain) }
+        if img == nil, let key = LogoCache.ownerKey(repo) { img = await LogoCache.shared.image(for: key) }
+        lightOnClear = img?.isLightOnClear ?? false
+        image = img
     }
 
     private var color: Color {

@@ -47,7 +47,7 @@ struct SavingsWidgetView: View {
     }
 
     private func sinceText(_ day: String?, _ w: Words) -> String {
-        guard let day, let d = try? Date(String(day.prefix(10)), strategy: .iso8601.year().month().day()) else { return w("in all", "insgesamt") }
+        guard let day, let d = try? Date(String(day.prefix(10)), strategy: Date.ISO8601FormatStyle().year().month().day()) else { return w("in all", "insgesamt") }
         let shown = d.formatted(.dateTime.day().month().locale(w.locale))
         return w("since \(shown)", "seit \(shown)")
     }

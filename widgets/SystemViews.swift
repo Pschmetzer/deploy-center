@@ -72,10 +72,16 @@ struct ListView: View {
                          : snap.failed > 0 ? w.n(snap.failed, ("failed deploy", "fehlgeschlagener Deploy"), ("failed deploys", "fehlgeschlagene Deploys"))
                          : snap.failureLine(stale: snap.isStale(at: date)))
                         .font(.callout).foregroundStyle(.secondary)
-                    // Old data (iPhone only, see isStale): the app reads the list again, without coming to the front.
+                    // Old data (iPhone only, see isStale): the app reads the list again, in the background where its keys
+                    // may be read there, else in front.
                     #if os(iOS)
                     if snap.isStale(at: date) {
-                        Button(intent: ReloadListIntent()) { Label(w("Check now", "Jetzt prüfen"), systemImage: "arrow.clockwise").font(.caption.weight(.semibold)) }
+                        let check = Label(w("Check now", "Jetzt prüfen"), systemImage: "arrow.clockwise").font(.caption.weight(.semibold))
+                        if snap.readsInBackground == true {
+                            Button(intent: ReloadListIntent()) { check }
+                        } else if let url = URL(string: "deploycenter://reload") {
+                            Link(destination: url) { check }
+                        }
                     }
                     #endif
                     Spacer()

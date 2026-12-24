@@ -6,7 +6,7 @@
 - Small badges, counted on this Mac: first dollar saved, 100 builds saved, a month without a failed deploy. Settings turns them off.
 - `deploys where` says when Vercel cannot be reached instead of "not logged in".
 - Under the log of a failed build: when this error came before and what helped then.
-- iPhone: "Check now" on the widget and in Control Center reads your projects without opening the app.
+- iPhone: "Check now" on the widget reads your projects without opening the app, where its keys may be read in the background.
 - iPhone: a savings widget for the lock screen and home screen ("≈ $41 saved since 1 Dec").
 - `deploys project-budget set group:<name> 15` puts one monthly warning line on all members of a group, for a client.
 - In the first seven days the menu's tip names a step this Mac has not taken yet (check path, budget, auto-deploy).
