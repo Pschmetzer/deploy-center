@@ -44,6 +44,7 @@ enum Spoken {
             let reason = f.freeze?.reason.flatMap { $0.isEmpty ? nil : $0 }
             out += " " + (reason.map { L("Deploys are closed: \($0).", "Deploys sind gesperrt: \($0).") } ?? L("Deploys are closed.", "Deploys sind gesperrt."))
         }
+        if f.readonly?.on == true { out += " " + L("The Mac is in observer mode.", "Der Mac ist im Beobachter-Modus.") }
         if !hideNames, let n = f.oncall?.name, !n.isEmpty { out += " " + L("On call: \(n).", "Bereitschaft: \(n).") }
         return out
     }

@@ -874,6 +874,12 @@ do {
     check(Spoken.feedNotes(f, now: now).isEmpty, "spoken feed: an open window says nothing")
     f.freeze = PhoneFeed.Freeze(closedNow: true); f.at = ISO8601DateFormatter().string(from: now.addingTimeInterval(-2 * 86_400))
     check(Spoken.feedNotes(f, now: now).isEmpty, "spoken feed: a feed two days old says nothing")
+    var o = PhoneFeed(format: PhoneFeed.format, version: 1, at: ISO8601DateFormatter().string(from: now.addingTimeInterval(-600)))
+    o.readonly = PhoneFeed.ReadOnly(on: true, by: "file")
+    check(Spoken.feedNotes(o, now: now) == " " + L("The Mac is in observer mode.", "Der Mac ist im Beobachter-Modus.")
+          && FeedWords.lines(o, hideNames: false, now: now).contains { $0.symbol == "eye" && $0.tone == .warning }, "feed: observer mode on the Mac is said")
+    o.readonly?.on = false
+    check(Spoken.feedNotes(o, now: now).isEmpty && FeedWords.lines(o, hideNames: false, now: now).isEmpty, "feed: observer mode off says nothing")
     var g = PhoneFeed(format: PhoneFeed.format, version: 1, at: ISO8601DateFormatter().string(from: now.addingTimeInterval(-600)))
     g.oncall = PhoneFeed.OnCall(name: "team-web", until: "2027-01-18")
     check(FeedWords.lines(g, hideNames: false, now: now, locale: Locale(identifier: "en_US")).first?.text.hasPrefix("On call: team-web until ") == true,
