@@ -167,6 +167,10 @@
 - [Redeploy a Koyeb service from the terminal](https://deploycenter.app/guides/koyeb-redeploy-a-service-from-the-terminal/): Redeploy a Koyeb service with deploys koyeb deploy: API token, status values and refused flags. Written from the API reference, tested with fixtures.
 - [Start a Northflank build from the terminal](https://deploycenter.app/guides/northflank-start-a-build-from-the-terminal/): Start a Northflank build of a branch or a commit with deploys northflank deploy. API token, status values, refused flags. Tested with fixtures only.
 - [Redeploy and roll back a Railway service from the terminal](https://deploycenter.app/guides/railway-redeploy-and-roll-back-from-the-terminal/): Save a Railway account token, redeploy a service with deploys railway deploy --yes, cancel, roll back and read the build log. With refused flags and error patterns.
+- [Nightly security check for all your repos](https://deploycenter.app/guides/nightly-security-check-for-all-your-repos/): OSV-Scanner, gitleaks and Semgrep on every repo, on your Mac. Only new findings are reported.
+- [Several accounts per host](https://deploycenter.app/guides/several-accounts-per-host-on-one-mac/): Switch between two Vercel, Render or Netlify accounts with one click. Every key stays in the keychain.
+- [Common build errors and their fix](https://deploycenter.app/guides/common-build-errors-and-what-fixes-them/): Lockfile, memory, Node version, missing variable: the line in the log, what it means and the command.
+- [Live Activity, Siri and Shortcuts for deploys](https://deploycenter.app/guides/iphone-live-activity-shortcuts-and-focus-for-deploys/): Follow a deploy on the lock screen, ask Siri what waits, and stay quiet unless something failed.
 
 ## Comparisons
 
@@ -208,6 +212,8 @@
 - [What a preview build costs, and how to see yours](https://deploycenter.app/blog/what-a-preview-build-costs/): A preview is a full build per push to a branch. How to see which previews exist, why the cost estimate leaves them out, and when a preview is worth its minutes.
 - [Where your Vercel build minutes go](https://deploycenter.app/blog/where-vercel-build-minutes-go/): Build minutes are spent by every push to every connected project, production or preview. Three multipliers, three commands to measure them and the order to cut.
 - German versions: [Anleitungen](https://deploycenter.app/de/anleitungen/), [Vergleiche](https://deploycenter.app/de/vergleich/), [Blog](https://deploycenter.app/de/blog/), [Doku](https://deploycenter.app/de/docs/).
+- [Why the CLI stays on Bash 3.2](https://deploycenter.app/blog/why-the-cli-stays-on-bash-3-2/): The shell every Mac ships, what it cannot do, and the check that keeps newer syntax out.
+- [No telemetry, no server: how updates work](https://deploycenter.app/blog/updates-without-telemetry-or-a-server/): A static file on GitHub Pages, a signature the app checks itself, and what GitHub still sees.
 
 ## Optional
 

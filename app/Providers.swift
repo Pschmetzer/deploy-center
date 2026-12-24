@@ -356,7 +356,7 @@ extension Store {
     func provider(_ p: Platform) -> ProviderInfo? { providers.first { $0.id == p.cli } }
     /// Failed last deploys among the shown rows: title, chip, speech and repo header count alike.
     func failedCount(_ platforms: [Platform] = Platform.allCases) -> Int {
-        platforms.flatMap { items[$0] ?? [] }.filter { !isHidden($0) && Row.keyFigure($0) == .failed }.count
+        MenuBarSummary.failed(platforms.flatMap { items[$0] ?? [] }, hidden: { isHidden($0) }).count
     }
 
     /// Asks the script which providers exist and which are on. An older script has no such
