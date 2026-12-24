@@ -163,7 +163,8 @@ struct CodexScanSettings: View {
                 try? await Task.sleep(nanoseconds: 5_000_000_000)
                 if Task.isCancelled { return }
                 await readProgress()
-                if progress == nil && !scanning { await reload(); return }
+                // In a task of its own: this one is cancelled as soon as scanBusy turns false, the reload must not be.
+                if progress == nil && !scanning { Task { await reload() }; return }
             }
         }
     }

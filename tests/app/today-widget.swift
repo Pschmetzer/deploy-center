@@ -177,7 +177,7 @@ func suite_today() {
     expect("done today: a pull request counts once", sameTwice.merged, 2)
     expect("done today: a list from another day is not shown", DoneTodayText.isToday(sameTwice, now: noon, calendar: cal), false)
     expect("control room: cloud only, running is not known", ControlRoomText.see(cloudOnly).value, "–")
-    expect("control room: a conflict opens Speed Mode, a waiting session All Sessions", [ControlRoomText.window(.conflict), ControlRoomText.window(.waiting)], ["speed", "hub"])
+    expect("control room: a conflict opens Speed Mode, a waiting session All Sessions", [ControlRoomText.window(.conflict), ControlRoomText.window(.waiting)].map { $0 ?? "-" }, ["speed", "hub"])
     expect("control room: a failed build opens no window but its log", ControlRoomText.window(.failed) == nil, true)
     let shop = item(), other = item(.render)
     let failedRow = DeploySnapshot.Today.Item(kind: .failed, title: Demo.mask("app"), detail: Platform.render.rawValue)
