@@ -3,7 +3,7 @@
 # of the Mac apps) wait in a queue and run at night, one after the other, with the whole Mac.
 #
 #   deploys night-queue add [--name "…"] [--dir <folder>] [--timeout <minutes>] -- <command> ...   queue a run (default: this folder)
-#   deploys night-queue [list] [--json]           the queue and the last results
+#   deploys night-queue [list] [--json]           the queue and the last results (a red run: its log and fix order)
 #   deploys night-queue remove <id> | clear [--done]
 #   deploys night-queue run --yes [--now]         run what is queued, inside the window (--now: also outside it)
 #   deploys night-queue schedule on | off | status   a launchd job starts `run --yes` when the window opens (01:00)
@@ -96,6 +96,14 @@ nq_list() {
   fi
   if [ "$(jq '.jobs | length' <<<"$c")" = 0 ]; then echo "The night queue is empty. Queue a run: deploys night-queue add -- xcodebuild … (in its folder)"; return 0; fi
   jq -r '.jobs[] | [.id, .status, (.rc // "-" | tostring), .name] | @tsv' <<<"$c" | (printf 'ID\tSTATUS\tEXIT\tNAME\n'; cat) | table
+  # Where a red run left its log and its fix order (the config folder; the log only exists once it ran).
+  local fid flog ffix
+  while IFS=$'\t' read -r fid flog; do
+    [ -n "$fid" ] || continue
+    [ -n "$flog" ] || flog="$NQ_DIR/logs/$fid.log"
+    ffix="$NQ_DIR/fixes/$fid.md"
+    echo "  $fid failed: log $flog$([ -f "$ffix" ] && echo "; fix order $ffix")"
+  done < <(jq -r '.jobs[] | select(.status == "failed") | [.id, (.log // "")] | @tsv' <<<"$c")
   echo "Window $(jq -r .window <<<"$c"); $(nq_scheduled && echo "starts by itself" || echo "not scheduled (deploys night-queue schedule on)")."
   jq -r '"Last ran: \(.lastRun // "never")" + (if (.missed // "") > (.lastRun // "") then "; window missed: \(.missed)" else "" end)' <<<"$c"
 }

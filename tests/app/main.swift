@@ -402,6 +402,7 @@ suite_ideen33_autopilot()
     suite_outage_note()
     suite_site_rounds()
     suite_failed_reads()
+    suite_r3_setup()
 }
 
 clearTestSuites()

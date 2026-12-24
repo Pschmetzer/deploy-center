@@ -279,7 +279,8 @@ struct RenderKeySetup: View {
             SecureField(L("Render API key", "Render-API-Key"), text: $key, prompt: Text("rnd_…"))
                 .textFieldStyle(.roundedBorder).frame(minWidth: 280, idealWidth: 320, maxWidth: 420)
                 .onSubmit { if canSave { save() } }
-                .onChange(of: key) { _, _ in tested = nil }
+                // The answer about the old key says nothing about the edited one.
+                .onChange(of: key) { _, _ in tested = nil; error = nil }
             if let tested {
                 if tested.ok { Text(tested.text).font(.caption).foregroundStyle(.secondary) }
                 else { ErrorText(tested.text).multilineTextAlignment(.center) }
