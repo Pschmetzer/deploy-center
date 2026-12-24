@@ -76,6 +76,19 @@ export DEPLOYS_NOW=1799085700
 has "a moved branch is skipped" "$(c deploy-at tick)" "not at abc1234 as agreed"
 expect "no start" "$(grep -c 'deploy s1' "$FAKE_CALLS")" "1"
 has "the journal says so" "$(tail -n 1 "$DEPLOYS_JOURNAL")" "branch moved"
+# the host cannot be read: the plan waits for the next tick instead of being dropped as "moved"
+echo "abc1234def" > "$FAKE_HEAD"
+export DEPLOYS_NOW=1799056800
+c deploy-at shop 18:00 --yes >/dev/null
+: > "$FAKE_HEAD"
+export DEPLOYS_NOW=1799085700
+has "unreadable: tried again" "$(c deploy-at tick)" "Could not read fake:shop"
+expect "unreadable: the plan stays" "$(jq length "$DEPLOYS_CONFIG/deploy-at.json")" "1"
+expect "unreadable: no start" "$(grep -c 'deploy s1' "$FAKE_CALLS")" "1"
+DEPLOYS_NOW=1799096400 c deploy-at tick >/dev/null
+has "unreadable past the grace: said so" "$(tail -n 1 "$DEPLOYS_JOURNAL")" "host could not be read"
+expect "unreadable past the grace: the plan is gone" "$(jq length "$DEPLOYS_CONFIG/deploy-at.json")" "0"
+echo "abc1234def" > "$FAKE_HEAD"
 # missed: the Mac was asleep
 export DEPLOYS_NOW=1799056800
 c deploy-at shop 18:00 --yes --any-commit >/dev/null

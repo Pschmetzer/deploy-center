@@ -94,8 +94,7 @@ struct PolicyView: View {
             Section {
                 ShareLink(item: PolicyPreview.shareText(f.value, shown: p.shownName)) {
                     Label(L("Send to your IT", "An die IT senden"), systemImage: "square.and.arrow.up")
-                }
-                .disabled(!ManagedConfig.current.shareSheet(user: true))
+                }.managedShare()
             }
         } else {
             Section { ProgressView(L("Reading the rules …", "Regeln werden gelesen …")) }
@@ -112,8 +111,7 @@ struct PolicyView: View {
                         if one.missing.isEmpty { Label(L("Nothing is missing", "Nichts fehlt"), systemImage: "checkmark.circle.fill").font(.callout) }
                         if let report = WeeklyReport.profileReport(PhoneStore.profileHistory, project: p.key, shown: p.shownName,
                                                                    profile: one.profile.rawValue, title: one.profile.title) {
-                            ShareLink(item: report) { Label(L("Monthly report", "Monatsbericht"), systemImage: "square.and.arrow.up") }
-                                .disabled(!ManagedConfig.current.shareSheet(user: true))
+                            ShareLink(item: report) { Label(L("Monthly report", "Monatsbericht"), systemImage: "square.and.arrow.up") }.managedShare()
                         }
                     } label: {
                         Text(verbatim: one.headline)

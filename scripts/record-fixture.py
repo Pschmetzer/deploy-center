@@ -8,7 +8,9 @@ One GET, https only, no body. The token comes from the environment variable you 
 written down). The answer is saved as <out>/GET_<path>.json in the form tests/lib/fake-curl.sh reads (body, a
 newline, the status), and <out>/HOST is written when it is missing; <out>/RECORDED holds the date. Before it is saved:
   - every string that looks like a name, slug, title, domain, e-mail, URL, id or sha is replaced by a stable made-up
-    one (alpha, beta, gamma ... / host1.example.com / id-000001), the same value everywhere in the answer;
+    one (alpha, beta, gamma ... / host1.example.com / id-000001), the same value everywhere in the answer; a key
+    that ends in name, org, repo, login, ref, branch, owner or slug counts as a name (githubCommitRef);
+  - a message or description (commit texts) becomes "Example text.";
   - the file is refused when something that looks like a token or key is left in it.
 Read the file before you commit it: this removes what it can recognise, not everything. Only the standard library: python3 -I.
 """
@@ -22,6 +24,10 @@ import urllib.request
 
 NAME_KEYS = {"name", "slug", "title", "label", "app", "project", "service", "repo", "repository", "owner", "login", "branch",
              "full_name", "display_name", "subdomain", "username", "team", "org", "organization"}
+# Hosts prefix these (githubCommitAuthorName, githubCommitRef, githubOrg): a key that ends in one is a name too.
+NAME_ENDS = ("name", "org", "repo", "login", "ref", "branch", "owner", "slug")
+TEXT_ENDS = ("message", "description")   # free text (a commit message): may name anyone or anything
+TEXT = "Example text."
 GREEK = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta", "iota", "kappa", "lambda", "mu"]
 UUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 HEX = re.compile(r"^[0-9a-f]{12,64}$")
@@ -64,16 +70,21 @@ class Sanitizer:
         return m.group(1) + self.host(m.group(2)) + rest
 
     def string(self, key, v):
+        k = (key or "").lower()
+        if k.endswith(TEXT_ENDS) and v:
+            return TEXT
         if EMAIL.fullmatch(v):
             return "user@example.com"
         if URL.fullmatch(v):
             return self.url(v)
         if UUID.match(v) or HEX.match(v):
             return self.ident(v)
-        if (key or "").lower() in NAME_KEYS and v:
+        if k in NAME_KEYS and v:
             return self.name(v)
         if HOSTISH.match(v) and "." in v:
             return self.host(v)
+        if k.endswith(NAME_ENDS) and v:
+            return self.name(v)
         v = EMAIL.sub("user@example.com", v)
         return URL.sub(lambda m: self.url(m.group(0)), v)
 

@@ -19,6 +19,7 @@ struct ProjectDetail: View {
         // Worked out once per drawing, not in the footer of each pass (B531).
         let titles = p.changed ? (p.pendingTitles ?? []) : []
         let risks = titles.isEmpty ? [] : RiskHint.hints(titles: titles, pending: p.pendingCommits, info: p.pendingInfo)
+        let look = p.changed ? p.pendingInfo?.worthALook(pending: p.pendingCommits) ?? [] : []
         ScrollViewReader { proxy in
         List {
             // An old state is a banner on top, with the time it was read, not a line in a footer (B496, B497).
@@ -36,6 +37,11 @@ struct ProjectDetail: View {
             CommitPairSection(project: p)
             if p.repo != nil && p.headSha != nil && !p.foreignRepo { TagSection(store: store, project: p).id(p.key + (p.headSha ?? "")) }
             SupplySection(store: store, project: p)
+            if !look.isEmpty {
+                Section(L("Worth a look", "Ansehen lohnt sich")) {
+                    ForEach(look, id: \.self) { Label($0, systemImage: "eye").font(.callout) }
+                }
+            }
             if !titles.isEmpty { PendingSection(project: p, titles: titles, risks: risks) }
             Section(L("Deploys", "Deploys")) {
                 if let o = store.lastOwn[p.key] {

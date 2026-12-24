@@ -91,7 +91,7 @@
     "name": "Kostet ein übersprungener Build etwas?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Ein übersprungener Build wird abgebrochen, bevor dein Build-Befehl läuft, und ist deshalb viel billiger als ein ganzer Build. Auf der Nutzungsseite deines Anbieters siehst du, wie dein Tarif ihn zählt."
+     "text": "Sein Build-Befehl läuft nicht. Kostenlos ist er bei Vercel trotzdem nicht: Vercel zählt das abgebrochene Deployment für dein Deployment-Kontingent und deine gleichzeitigen Builds. Damit gar keins entsteht, setze git.deploymentEnabled in vercel.json auf false oder schalte Auto-Deploy ab. Bei anderen Anbietern zeigt die Nutzungsseite, wie dein Tarif ihn zählt."
     }
    },
    {
@@ -216,7 +216,7 @@ deploys price set vercel 0.008   # dein Preis pro Build-Minute, wo keine Abrechn
 
 <h2 id="faq">Fragen</h2>
   <details><summary>Ist es günstiger, weniger Builds oder schnellere Builds zu haben?</summary><p>Weniger Builds. Ein Build, der nie startet, kostet nichts, ein schnellerer Build läuft trotzdem bei jedem Push. Mach beides, in dieser Reihenfolge.</p></details>
-  <details><summary>Kostet ein übersprungener Build etwas?</summary><p>Ein übersprungener Build wird abgebrochen, bevor dein Build-Befehl läuft, und ist deshalb viel billiger als ein ganzer Build. Auf der Nutzungsseite deines Anbieters siehst du, wie dein Tarif ihn zählt.</p></details>
+  <details><summary>Kostet ein übersprungener Build etwas?</summary><p>Sein Build-Befehl läuft nicht. Kostenlos ist er bei Vercel trotzdem nicht: Vercel zählt das abgebrochene Deployment für dein Deployment-Kontingent und deine gleichzeitigen Builds. Damit gar keins entsteht, setze <code>git.deploymentEnabled</code> in <code>vercel.json</code> auf false oder schalte Auto-Deploy ab. Bei anderen Anbietern zeigt die Nutzungsseite, wie dein Tarif ihn zählt.</p></details>
   <details><summary>Gelten die Tipps bei jedem Anbieter?</summary><p>Das Zählen und die Reihenfolge schon. Die Einstellungen unterscheiden sich je Anbieter, deshalb verweisen die Schritte auf je eine Anleitung pro Anbieter.</p></details>
   <details><summary>Wo sehe ich meine echten Zahlen?</summary><p>Auf der Nutzungs- oder Abrechnungsseite deines Anbieters. <code>deploys costs</code> zeigt die Vercel-Kosten pro Tag, <code>deploys simulate</code> schätzt den Rest aus deinem eigenen Deploy-Verlauf.</p></details>
 
@@ -227,6 +227,7 @@ deploys price set vercel 0.008   # dein Preis pro Build-Minute, wo keine Abrechn
     <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für den Mac laden</a>
     <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
   </div>
+  <p class="cli">Linux, WSL oder CI? <a href="/de/docs/install-cli/">CLI installieren</a></p>
 </div>
 
 <p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/savings/">Ersparnis: simulate und ledger</a> · <a href="/docs/cli/" lang="en">CLI reference</a></p>

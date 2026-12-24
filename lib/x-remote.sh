@@ -210,8 +210,21 @@ rm_live_checks() {
   local self o p; self="$(rm_self)"; p="$(jq -r '.project' <<<"$2")"
   o="$("$self" freeze status --json </dev/null 2>/dev/null)" || { echo "the deploy window could not be read"; return 1; }
   if [ "$(jq -r '.closedNow // false' <<<"$o" 2>/dev/null)" = true ]; then echo "the deploy window is closed now"; return 1; fi
-  if [ "$1" = deploy ]; then "$self" secrets "$p" --json </dev/null >/dev/null 2>&1 || { echo "the waiting lines of $p look like a secret"; return 1; }; fi
-  return 0
+  [ "$1" != deploy ] || rm_secrets_check "$self" "$p"
+}
+
+# rm_secrets_check <deploys> <project>: a deploy starts only when every waiting line was checked and none looks like a
+# secret; else prints which of the two it is. `secrets` exits 1 for a finding and for an error, 3 for files GitHub sent
+# no patch of, so its JSON says what happened.
+rm_secrets_check() {
+  local o
+  o="$("$1" secrets "$2" --json </dev/null 2>/dev/null)" && return 0
+  jq -rs --arg p "$2" 'last as $r
+    | if ($r.found // 0) > 0 then "the waiting lines of \($p) look like a secret"
+      elif ($r.notScanned // [] | length) > 0 then "\($r.notScanned | length) file(s) of the waiting changes of \($p) were not checked for secrets (GitHub sent no patch): deploy from the Mac"
+      else "the waiting lines of \($p) could not be checked for secrets\($r.error.message // "" | if . == "" then "" else ": \(.[0:200])" end)" end' <<<"$o" 2>/dev/null \
+    || echo "the waiting lines of $2 could not be checked for secrets"
+  return 1
 }
 
 # rm_bundle: the diagnostic bundle: a fixed list of harmless reads, each cut to 3000 characters (the whole is masked once more by rm_result).

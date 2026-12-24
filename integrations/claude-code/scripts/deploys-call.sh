@@ -75,6 +75,7 @@ deploys_prefix_word() {  # deploys_prefix_word <word> <previous word>
 # refuses in observer mode (require_write). Sets DC_SUB (weaken|write) and DC_WEAKEN; reading commands set nothing.
 deploys_write_cmd() {
   local w1="${1:-}" w2="${2:-}" w3="${3:-}" w4="${4:-}" a prev="" yes=0 dry=0 n=0 preview=0 norb=0 text="" kind=write
+  local all=" $* "
   for a in "$@"; do
     case "$prev" in --timeout|--reason|--note|--sha|--ref|--path|--expect|--question|--max|--only|--between) prev=""; continue ;; esac
     case "$a" in --help|-h) return 0 ;; --yes|-y) yes=1 ;; --dry-run) dry=1 ;; -n) n=1 ;; --preview) preview=1 ;; --no-rollback) norb=1 ;; esac
@@ -82,6 +83,8 @@ deploys_write_cmd() {
   done
   # Any platform (deploys <p> <verb>): the verbs that start, stop or switch something. No list of platforms here.
   case "$w2" in cancel|off|on|autodeploy-off|autodeploy-on|map|selftest|unpause) text="$w1 $w2" ;; esac
+  # A host's own switches (netlify lock, render restart): without --yes they only say what they would do.
+  case "$w2" in lock|unlock|restart|suspend|resume|run-cron) [ "$yes" = 0 ] || text="$w1 $w2" ;; esac
   # promote puts a finished build live (its --yes skips the CLI's own question); a dry run starts nothing.
   [ "$w2" != promote ] || [ "$dry" = 1 ] || text="$w1 $w2"
   case "$w1" in
@@ -125,7 +128,7 @@ deploys_write_cmd() {
         "focus on") [ "$yes" = 0 ] || text="speed focus on" ;;
         "tick "*) text="speed tick" ;;
       esac ;;
-    deploy-at) case "$w2" in ''|list|cancel) ;; *) [ "$yes" = 0 ] || text="deploy-at" ;; esac ;;
+    deploy-at) case "$w2" in ''|list) ;; cancel) [ -z "$w3" ] || text="deploy-at cancel" ;; *) [ "$yes" = 0 ] || text="deploy-at" ;; esac ;;
     group) [ "$w2" != run ] || text="group run" ;;   # without --yes it takes a "y" from stdin
     journal) [ "$w2" != restore ] || [ "$yes" = 0 ] || text="journal restore" ;;
     repos) [ "$w2" != rescue ] || [ "$yes" = 0 ] || text="repos rescue" ;;
@@ -135,23 +138,66 @@ deploys_write_cmd() {
     jobs) case "$w3" in on|off) text="jobs $w2 $w3" ;; esac ;;
     codex)
       case "$w2" in
-        last) ;;
+        last|open|explain|blame|stats|pr|ask|rules|code|diff|issue|settings) ;;   # they only read
+        night) case "$w3" in on|off) text="codex night $w3" ;; esac ;;   # switches the schedule and fix-all
         schedule) [ "$w3" != on ] || text="codex schedule on" ;;
+        semgrep) case "$all" in *" --save "*) text="codex semgrep --save" ;; esac ;;
+        fix) [ "$preview" = 1 ] || text="codex fix" ;;
+        fix-all) [ "$w3" = status ] || text="codex fix-all" ;;
         *) [ "$dry" = 1 ] || text="codex" ;;
       esac ;;
     morning|evening) [ "$w2 $w3" != "schedule on" ] || text="$w1 schedule on" ;;
     desktop-sessions) [ "$w2 $w3" != "wake on" ] || text="desktop-sessions wake on" ;;
     tasks)
       case "$w2" in
-        add|remove|enable|disable|save|set-token) text="tasks $w2" ;;
+        add|remove|enable|disable|save|set-token|import) text="tasks $w2" ;;
         routine) [ -z "$w3" ] || text="tasks routine" ;;
         template) [ "$w3" != add ] || text="tasks template add" ;;
         run|tick) [ "$yes" = 0 ] || [ "$dry" = 1 ] || text="tasks $w2" ;;
         schedule) [ "$w3" != on ] || text="tasks schedule on" ;;
       esac ;;
+    # These ask "y" on stdin without --yes, so --yes says nothing about whether they act.
+    ci-rerun|purge|render-scale|render-job) [ -z "$w2" ] || text="$w1" ;;
+    vercel-budget) case "$all" in *" --set "*|*" --set="*) text="vercel-budget --set" ;; esac ;;
+    maintenance|attack-mode) case "$all" in *" on "*|*" off "*) text="$w1" ;; esac ;;
+    tag-live|comment-live|comment-next|commit-status) [ "$yes" = 0 ] || text="$w1" ;;
+    agents) case "$w2" in install|update|remove|sync|learn) [ "$yes" = 0 ] || text="agents $w2" ;; esac ;;
+    balances) [ "$w2" != key ] || text="balances key" ;;
+    build-cache) case "$w2" in setup|set-token) text="build-cache $w2" ;; esac ;;   # on|off: above
+    claude)
+      case "$all" in
+        *" archive "*) text="claude archive" ;;
+        *" cleanup "*) case "$all" in *" --test "*) ;; *) text="claude cleanup" ;; esac ;;
+      esac ;;
+    dispatch)
+      case "$w2" in
+        tick) [ "$yes" = 0 ] || [ "$dry" = 1 ] || text="dispatch tick" ;;
+        schedule) [ "$w3" != on ] || text="dispatch schedule on" ;;
+      esac ;;
+    incident) case "$w2" in start|end) [ "$yes" = 0 ] || text="incident $w2" ;; esac ;;
+    keys) [ "$w2" != confirm ] || [ "$yes" = 0 ] || text="keys confirm" ;;
+    leaks) [ "$w2" != mark ] || text="leaks mark" ;;
+    logins)
+      case "$w2" in
+        request|click|type|handover) text="logins $w2" ;;
+        account) case "$w4" in ''|--*) ;; *) text="logins account" ;; esac ;;   # one id and an account sets it
+        test) case "$w3" in init|approve|create|remove) text="logins test $w3" ;; esac ;;
+      esac ;;
+    night-queue)
+      case "$w2" in
+        run) [ "$yes" = 0 ] || text="night-queue run" ;;
+        schedule) [ "$w3" != on ] || text="night-queue schedule on" ;;
+      esac ;;
+    nightly-tests)   # on|off: above
+      case "$w2" in
+        sync) text="nightly-tests sync" ;;
+        window) case "$w3" in ''|-*) ;; *) text="nightly-tests window" ;; esac ;;
+      esac ;;
+    worklog) case "$all" in *" post "*) [ "$yes" = 0 ] || text="worklog post" ;; esac ;;
     prs)
       case "$w2" in
         run) [ "$yes" = 0 ] || [ "$dry" = 1 ] || text="prs run" ;;
+        drop-check) [ "$yes" = 0 ] || text="prs drop-check" ;;
         schedule) [ "$w3" != on ] || text="prs schedule on" ;;
         check) if [ "$w3" = auto ]; then [ "$yes" = 0 ] || text="prs check auto"; elif [ "$w4" = off ]; then text="prs check off"; fi ;;
       esac ;;

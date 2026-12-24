@@ -22,8 +22,10 @@ struct ClaudeStateWidgetView: View {
     let entry: Entry
     var body: some View {
         Group {
-            if let s = entry.snap { ClaudeStateContent(snap: s, today: s.today?.current(at: entry.date), family: family) }
-            else { NoSnapshotView(problem: entry.problem) }
+            if let s = entry.snap {
+                let stale = s.isStale(at: entry.date)
+                ClaudeStateContent(snap: s, today: stale ? nil : s.today?.current(at: entry.date), stale: stale, family: family)
+            } else { NoSnapshotView(problem: entry.problem) }
         }
         .environment(\.words, Words(entry.snap))
         .containerBackground(.fill.tertiary, for: .widget)
@@ -34,6 +36,7 @@ struct ClaudeStateWidgetView: View {
 struct ClaudeStateContent: View {
     let snap: DeploySnapshot
     let today: DeploySnapshot.Today?
+    let stale: Bool
     let family: WidgetFamily
     @Environment(\.words) private var w
 
@@ -51,7 +54,7 @@ struct ClaudeStateContent: View {
     }
     private var sessionsLine: String {
         let s = today?.sessions
-        let waiting = (s?.waiting ?? 0) + (s?.cloudWaiting ?? 0)
+        let waiting = s.map { String(($0.waiting ?? 0) + ($0.cloudWaiting ?? 0)) } ?? "–"
         let running = s?.running.map(String.init) ?? "–"
         return w("\(waiting) waiting · \(running) running", "\(waiting) warten · \(running) laufen")
     }
@@ -67,7 +70,7 @@ struct ClaudeStateContent: View {
             }
             .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
             if accounts.isEmpty {
-                Text(w("No account reading yet. Open Deploy Center.", "Noch keine Kontowerte. Öffne Deploy Center."))
+                Text(stale ? w("Out of date: open the app", "Veraltet: App öffnen") : w("No account reading yet. Open Deploy Center.", "Noch keine Kontowerte. Öffne Deploy Center."))
                     .font(.caption).foregroundStyle(.secondary)
             } else {
                 ForEach(Array(accounts.prefix(family == .systemSmall ? 2 : 4).enumerated()), id: \.offset) { _, a in
@@ -80,7 +83,7 @@ struct ClaudeStateContent: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Claude. " + (accounts.map(line).joined(separator: ". ")) + ". " + sessionsLine + ".")
+        .accessibilityLabel("Claude. " + (stale ? w("Out of date: open the app", "Veraltet: App öffnen") : accounts.map(line).joined(separator: ". ")) + ". " + sessionsLine + ".")
     }
 }
 #endif

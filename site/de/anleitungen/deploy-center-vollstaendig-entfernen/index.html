@@ -99,7 +99,7 @@
     "name": "Entfernt Homebrews zap alles?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Es entfernt die Einstellungen und das Fehlerlog der App, behält aber ~/.config/deploys und die Schlüsselbund-Einträge."
+     "text": "Es entfernt die Einstellungen, das Fehlerlog und die Anmeldungen der eingebauten Browser der App, behält aber ~/.config/deploys und die Schlüsselbund-Einträge."
     }
    }
   ]
@@ -194,7 +194,7 @@ deploys guard schedule off             # zum Beispiel; jede Zeile nennt ihren Au
 <h2 id="addons">3. Claude und die Erweiterungen trennen</h2>
 <p>Trenn Claude Desktop und Claude Code unter Einstellungen → Claude, oder führ <code>claude mcp remove deploy-center --scope user</code> aus. Deinstallier das Claude-Code-Plugin, die VS-Code- und Raycast-Erweiterungen und die Widgets, wo du sie hinzugefügt hast.</p>
 <h2 id="app">4. App und CLI entfernen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel: App und CLI entfernen"><code class="language-bash">brew uninstall --zap --cask deploy-center   # die App, ihre Einstellungen und ihr Fehlerlog
+<pre tabindex="0" role="region" aria-label="Codebeispiel: App und CLI entfernen"><code class="language-bash">brew uninstall --zap --cask deploy-center   # die App, Einstellungen, Fehlerlog und Browser-Anmeldungen
 curl -fsSL https://deploycenter.app/install.sh | sh -s -- --uninstall   # die CLI, wenn mit dem Skript installiert</code></pre>
 <p>Von Hand installiert: Zieh Deploy Center in den Papierkorb. Die CLI aus Homebrew: <code>brew uninstall deploys</code>.</p>
 <h2 id="data">5. Schlüssel und Daten entfernen</h2>
@@ -206,7 +206,7 @@ rm -rf ~/.config/deploys               # gemerkte Repos, Journal, Zustand</code>
 <h2 id="faq">Fragen</h2>
   <details><summary>Schaltet das Deinstallieren Auto-Deploy wieder ein?</summary><p>Nein. Projekte bleiben manuell, bis du sie mit <code>autodeploy-on</code> oder im Dashboard jedes Hosts neu verbindest.</p></details>
   <details><summary>Gibt es ein Konto zu löschen?</summary><p>Nein. Deploy Center hatte nie eines. Es nutzte deine eigenen Host-Tokens und CLI-Anmeldungen, die du bei jedem Host widerrufen kannst.</p></details>
-  <details><summary>Entfernt Homebrews zap alles?</summary><p>Es entfernt die Einstellungen und das Fehlerlog der App, behält aber <code>~/.config/deploys</code> und die Schlüsselbund-Einträge.</p></details>
+  <details><summary>Entfernt Homebrews zap alles?</summary><p>Es entfernt die Einstellungen, das Fehlerlog und die Anmeldungen der eingebauten Browser der App, behält aber <code>~/.config/deploys</code> und die Schlüsselbund-Einträge.</p></details>
 
 <div class="ctabox">
   <h2>Du nutzt Vercel oder Render?</h2>
@@ -215,6 +215,7 @@ rm -rf ~/.config/deploys               # gemerkte Repos, Journal, Zustand</code>
     <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für Mac laden</a>
     <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
   </div>
+  <p class="cli">Linux, WSL oder CI? <a href="/de/docs/install-cli/">CLI installieren</a></p>
 </div>
 
 <p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/uninstall/">Deinstallieren</a> · <a href="/de/docs/cli/">Kommandozeile (Kurzfassung)</a></p>

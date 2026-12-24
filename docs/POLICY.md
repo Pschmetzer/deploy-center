@@ -26,7 +26,8 @@ The checks always run in this order, and all of them run: a refusal lists every 
 
 **Fail closed.** A check that cannot be made (a file that cannot be read, a time zone that does not exist, GitHub not
 answering) refuses with `check.failed` or `approval.unreadable`. Team rules the Mac passed on count for an hour; after
-that the phone reads the team file itself or refuses with `team.stale`.
+that the phone reads the team file itself or refuses with `team.stale`. They stand in only for a file the app has read
+since it started and that has no `roles`, `phoneUsers` or `requireSignedCommits`.
 
 **Cancel is always allowed.** A freeze, a window, approvals, a ticket or deploys being switched off never hold back a
 cancel: it only stops something. A viewer and an observer still cannot cancel (they look only), and a device without a
@@ -73,9 +74,12 @@ The codes are stable: the audit log, support and scripts use them. `deploys poli
 | `role.viewer` | role | mdm | This iPhone is set to look only. | Ask your IT for the deployer role. |
 | `role.observer` | role | team | You are an observer in deploy-center.json. | Ask a team admin to take you off the observers. |
 | `login.unknown` | role | team | The team lists observers, and this iPhone does not know your GitHub login. | Add a GitHub token. |
+| `role.team` | role | team | deploy-center.json does not let your GitHub login do this from the iPhone (roles, phoneUsers). | Add a GitHub token, or ask a team admin for a role. |
 | `team.file` | projects | team | deploy-center.json has errors. | Fix the file (deploys team validate). |
 | `team.stale` | projects | team | The team rules from the Mac are older than an hour. | Pull to refresh, so the phone reads them itself. |
 | `phone.off` | projects | team | deploy-center.json does not allow production deploys from the iPhone. | Deploy from a Mac. |
+| `commit.unsigned` | projects | team | GitHub does not show this commit as verified (requireSignedCommits). | Sign the commit and push it again. |
+| `rollback.plan` | projects | team | No successful production deploy in the history to roll back to (requireRollbackPlan). | Deploy from a Mac with --force and a reason. |
 | `rollback.off` | projects | team | deploy-center.json does not allow rollbacks from the iPhone (rollbackPolicy). | Roll back from a Mac. |
 | `bulk.max` | projects | team | More projects at once than the team allows (bulkPolicy). | Pick fewer projects. |
 | `freeze.active` | freeze | team | Deploys are frozen. | Wait until the freeze ends, or ask a team admin. |

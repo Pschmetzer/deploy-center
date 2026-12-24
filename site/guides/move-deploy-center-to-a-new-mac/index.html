@@ -173,19 +173,17 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Move Deploy Center to a new Mac: settings, journal and keys</h1>
-<p class="answer"><code>deploys settings export</code> writes this Mac's settings (rules, deploy window, budget, groups, prices, ignored projects, tasks, the guard and more) to one JSON file, without keys, tokens, webhook URLs or the journal. On the new Mac, <code>deploys settings import</code> writes it only with <code>--yes</code>; <code>deploys config export</code> carries the remembered Vercel repos. The journal moves with <code>journal backup</code> and <code>restore</code>; keys you set up again from the keychain or a login.</p>
+<p class="answer"><code>deploys settings export</code> writes this Mac's settings (rules, deploy window, budget, groups, prices, ignored projects, the remembered Vercel repos, tasks, the guard and more) to one JSON file, without keys, tokens, webhook URLs or the journal. On the new Mac, <code>deploys settings import</code> writes it only with <code>--yes</code>. The journal moves with <code>journal backup</code> and <code>restore</code>; keys you set up again from the keychain or a login.</p>
 <p class="meta">Last updated <time datetime="2026-12-18">18 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/deploy-center-auf-einen-neuen-mac-umziehen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="export">1. On the old Mac</h2>
 <pre tabindex="0" role="region" aria-label="Code example: On the old Mac"><code class="language-bash">deploys settings export --out ~/Desktop/deploys-settings.json   # settings, no keys, no journal
-deploys config export ~/Desktop/deploys-repos.json               # also the remembered Vercel repos
 deploys journal backup --dir /Volumes/Backup/deploys             # a checked copy of the journal</code></pre>
-<p>The export holds no keys, so the file is safe to copy. <code>deploys settings list</code> names the files that travel. The remembered Vercel repos are not among them, so <code>config export</code> takes them along.</p>
+<p>The export holds no keys, so the file is safe to copy. <code>deploys settings list</code> names the files that travel. Deploy hooks, webhook URLs, your own login pages, balance accounts, Claude accounts, team repos and the journal do not travel.</p>
 <h2 id="import">2. On the new Mac</h2>
 <pre tabindex="0" role="region" aria-label="Code example: On the new Mac"><code class="language-bash">deploys settings diff ~/Desktop/deploys-settings.json          # field by field, what would change
 deploys settings import ~/Desktop/deploys-settings.json --yes   # write it (the old files stay as .bak)
-deploys config import ~/Desktop/deploys-repos.json --yes        # the Vercel repos
 deploys journal restore /Volumes/Backup/deploys/<file>          # what would change; --yes puts it in place</code></pre>
 <p>A file in which anything looks like a key or token is left out or refused. A journal copy has its chain checked; the journal in place is backed up before it is replaced.</p>
 <h2 id="keys">3. Sign in again</h2>
@@ -212,6 +210,7 @@ pbpaste | deploys vercel set-key   # a key into the keychain, read from stdin</c
     <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
     <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
   </div>
+  <p class="cli">Linux, WSL or CI? <a href="/docs/install-cli/">Install the CLI</a></p>
 </div>
 
 <p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>

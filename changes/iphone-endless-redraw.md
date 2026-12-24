@@ -1,0 +1,1 @@
+- iPhone and iPad: the project list no longer draws itself again without end. Since the group column came in, the app could stay white, keep the processor busy and take some 500 MB more every minute until iOS ended it. It now draws once and stays at about 85 MB.

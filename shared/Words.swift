@@ -17,6 +17,8 @@ struct Words {
     /// The app's name and the mark on demo data: the same in both languages.
     var appName: String { "Deploy Center" }
     var demoMark: String { "Demo" }
+    /// A widget's filter found no row in a list that was cut short.
+    var notListed: String { self("Not in the short list: open the app", "Nicht in der Kurzliste: App öffnen") }
     /// Numbers, money and times in the language of the words; the region still sets the formats.
     var locale: Locale {
         var c = Locale.Components(locale: .current)

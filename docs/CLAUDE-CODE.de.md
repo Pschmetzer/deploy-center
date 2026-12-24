@@ -174,11 +174,11 @@ Ein fehlgeschlagener Build wird auf zwei Wegen behoben, und sie konkurrieren nic
 | Start | wenn du `/deploy-center:deploys-fix <project>` ausführst oder Claude fragst | von selbst, `deploys autofix` alle 10 Minuten auf deinem Mac |
 | Läuft | in der Claude-Code-Sitzung, in der du bist, in deinem Checkout | in einer Claude-Code-Routine in der Cloud |
 | Ergebnis | ein Fix in deinem Arbeitsverzeichnis; du committest und pushst | ein Pull Request auf `claude/autofix-<project>-<sha>` |
-| Deployt | nie; du lieferst mit `/deploy-center:deploys-ship` aus | nie; nach dem Merge bekommst du eine Mitteilung und deployst |
+| Deployt | nie; du lieferst mit `/deploy-center:deploys-ship` aus | seinen gemergten Fix, solange der Build noch rot ist; sonst bekommst du eine Mitteilung und deployst |
 
 Hat Autofix für den Fehler schon einen PR geöffnet, sagt der Skill Claude, nach dem offenen
-`autofix(<project>)`-PR zu suchen, statt dasselbe zweimal zu beheben. In beiden Fällen ist der letzte Schritt
-derselbe: Du sagst Ja, dann geht es live.
+`autofix(<project>)`-PR zu suchen, statt dasselbe zweimal zu beheben. In deiner Sitzung geht nichts live, bevor
+du Ja sagst.
 
 ## Wie die Pull Requests der Sitzungen abschneiden: `deploys claude-quality`
 

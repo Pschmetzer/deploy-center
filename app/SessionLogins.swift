@@ -103,10 +103,15 @@ enum SessionAccess {
 
     """
 
-    /// The visible text of the page and the names of its fields (never their values).
+    /// The visible text of the page, the names of its fields (never their values) and of its buttons without a text (icons, switches),
+    /// also those in web components: `innerText` has neither.
     static let read = common + """
+    const deep = root => [...root.querySelectorAll('*')].flatMap(e => [e, ...(e.shadowRoot ? deep(e.shadowRoot) : [])]);
+    const icons = deep(document).filter(e => e.matches('button,summary,[role=button],[role=switch]') && vis(e) && !norm(e.innerText))
+      .map(e => norm(e.getAttribute('aria-label') || e.title)).filter(n => n && n.length <= 80);
     return {result: 'ok', url: location.href, title: document.title, text: (document.body && document.body.innerText) || '',
-      fields: inputs.filter(e => !closed(e)).map(e => names(e)[0] || '').filter(Boolean).slice(0, 100), signIn: secret()};
+      fields: inputs.filter(e => !closed(e)).map(e => names(e)[0] || '').filter(Boolean).slice(0, 100),
+      buttons: [...new Set(icons)].slice(0, 100), signIn: secret()};
     """
 
     /// Finds the one element with that text; clicks it only when `expected` is what was found (and approved) before.
@@ -574,7 +579,8 @@ struct SessionAskForm: View {
         let text = r["text"] as? String ?? ""
         return ["ok": true, "result": "ok", "url": LogTools.maskSecrets(HostBrowser.plain(r["url"] as? String)), "title": LogTools.maskSecrets(r["title"] as? String ?? ""),
                 "text": String(LogTools.maskSecrets(text).prefix(SessionAccess.textLimit)), "truncated": text.count > SessionAccess.textLimit,
-                "fields": (r["fields"] as? [String] ?? []).map(LogTools.maskSecrets), "signInForm": r["signIn"] as? Bool ?? false]
+                "fields": (r["fields"] as? [String] ?? []).map(LogTools.maskSecrets),
+                "buttons": (r["buttons"] as? [String] ?? []).map(LogTools.maskSecrets), "signInForm": r["signIn"] as? Bool ?? false]
     }
 
     private func click(_ text: String, _ host: String, _ session: String) async -> String {

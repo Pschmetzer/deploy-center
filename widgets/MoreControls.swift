@@ -77,7 +77,7 @@ struct ProjectControl: ControlWidget {
             let s = DeploySnapshot.read()
             let row = s?.projects.first { $0.key == p.id }
             // A project without a row is up to date only when the list was not cut and the snapshot is fresh.
-            let complete = s.map { !$0.isStale(at: Date()) && $0.projects.count < 10 } ?? false
+            let complete = s.map { !$0.isStale(at: Date()) && $0.listsAll } ?? false
             return State(key: p.id, name: p.name, status: row?.status, known: row != nil || complete)
         }
     }

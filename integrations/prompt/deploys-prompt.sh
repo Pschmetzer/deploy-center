@@ -56,8 +56,9 @@ do_refresh() {
   local src=0; out="$("$bin" status --json --no-github </dev/null 2>/dev/null)" || src=$?
   # An empty list with a failed exit is "nothing could be read" (an expired token), not "all live".
   jq -e --argjson rc "$src" 'type == "array" and (length > 0 or $rc == 0)' >/dev/null 2>&1 <<<"$out" || return 1
-  waiting="$("$bin" changed --json </dev/null 2>/dev/null)"
-  known=true
+  local wrc=0; waiting="$("$bin" changed --json </dev/null 2>/dev/null)" || wrc=$?
+  # A failed exit leaves projects of unknown state out of the list: the count of the waiting ones is then not known.
+  known=true; [ "$wrc" = 0 ] || known=false
   jq -e 'type == "array"' >/dev/null 2>&1 <<<"$waiting" || { waiting='[]'; known=false; }
   mkdir -p "$dir" || return 1
   jq -c --argjson waiting "$waiting" --argjson known "$known" --argjson now "$(date +%s)" '

@@ -50,14 +50,14 @@ bpr_from() {
       | {repo, projects, default, private, protected: $prot,
          pullRequest: (if $rpr then true elif .classic != null then .classic.pullRequest elif .branchProtected then null else false end),
          statusChecks: (if $rsc or .branchChecks > 0 then true elif .classic != null then .classic.statusChecks elif .branchProtected then null else false end),
-         forcePushBlocked: ((.rules | index("non_fast_forward") != null) or (.branchProtected and (.classic.forcePush // false | not))),
-         deletionBlocked: ((.rules | index("deletion") != null) or (.branchProtected and (.classic.deletion // false | not)))}
+         forcePushBlocked: (if .rules | index("non_fast_forward") != null then true elif .branchProtected | not then false elif .classic != null then .classic.forcePush | not else null end),
+         deletionBlocked: (if .rules | index("deletion") != null then true elif .branchProtected | not then false elif .classic != null then .classic.deletion | not else null end)}
       | . + {state: (if .protected | not then "unprotected" elif .pullRequest == true and .statusChecks == true then "ok" else "partial" end),
              notes: (if .protected | not then [] else [
                if .pullRequest == false then "no pull request required" elif .pullRequest == null then "pull request rule unknown (only an admin can read it)" else empty end,
                if .statusChecks == false then "no status check required" elif .statusChecks == null then "status checks unknown (only an admin can read them)" else empty end,
-               if .forcePushBlocked | not then "force pushes allowed" else empty end,
-               if .deletionBlocked | not then "the branch can be deleted" else empty end] end)} ] as $repos
+               if .forcePushBlocked == false then "force pushes allowed" elif .forcePushBlocked == null then "force push rule unknown (only an admin can read it)" else empty end,
+               if .deletionBlocked == false then "the branch can be deleted" elif .deletionBlocked == null then "deletion rule unknown (only an admin can read it)" else empty end] end)} ] as $repos
     | {repos: ($repos | sort_by([(if .state == "unprotected" then 0 elif .state == "partial" then 1 else 2 end), .repo])),
        unprotected: ([$repos[] | select(.state == "unprotected")] | length),
        partial: ([$repos[] | select(.state == "partial")] | length),

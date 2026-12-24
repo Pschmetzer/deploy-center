@@ -123,7 +123,7 @@ Two more hooks, both read-only, both on by default and each with its own switch.
   rollback through `deploys` (also behind `cd dir &&`, `bash -c`, and a platform word as in `deploys vercel deploy web`;
   `deploys deploy --dry-run`, `deploys rollback --dry-run` and `deploys deploy-changed` without `--yes` are not deploys). It answers **ask**: Claude Code shows its
   permission question, and the text names the project, `Risk: yellow (a lockfile changed).` from `deploys risk` and
-  `Deploy window: closed (…)` from `deploys window`. It never answers *allow* and never *deny*, so your own permission
+  `Deploy window: closed (…)` from `deploys window`, plus a commit parked with `deploys park` that the deploy would take. It never answers *allow* and never *deny*, so your own permission
   rules stay as they are; it only makes sure a person sees the question. It waits at most `DEPLOYS_HOOK_TIMEOUT`
   seconds (8) for each read and asks without the extra line when the CLI does not answer. Off with the option
   `deploy_gate` or `DEPLOYS_DEPLOY_GATE=off`. The command is read word by word, so wrappers (`command`, `env`,
@@ -177,7 +177,7 @@ and reports. When a session is about to end its turn, the message makes it go on
   or approves a permission.
 - **Ending a hung call** (`deploys control abort <session> --yes`, or `/deploy-center:deploys-sessions`
   after your yes) ends that call and its processes, and the session is told why. Without `--yes` it only lists them.
-- **Limits.** An idle session (waiting for you) reads a message only at its next step. Cloud sessions cannot
+- **Limits.** An idle session (waiting for you) reads a message only once you type there: no hook runs before that. Cloud sessions cannot
   be reached, because their files are not on this Mac. The inbox files are readable by you only.
 
 ## Status line

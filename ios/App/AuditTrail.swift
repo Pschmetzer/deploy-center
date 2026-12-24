@@ -27,6 +27,21 @@ enum AuditTrail {
     /// The whole log as one text, oldest file first (what AuditLog.verify, csv and the exports read).
     static func read(_ dir: URL? = dir) -> String { AuditRotation.joined(texts(in: dir)) }
 
+    /// Whether a line could be written now: the newest file reads, and its size fits beside it once more (record
+    /// writes the whole file anew). The deploy gate asks before a change (device.audit).
+    static func writable(in dir: URL? = dir) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard let dir else { return false }
+        var size = 0
+        if let last = files(in: dir).last {
+            guard let text = try? String(contentsOf: last, encoding: .utf8) else { return false }
+            size = text.utf8.count
+        }
+        let probe = dir.appendingPathComponent("audit.probe")
+        defer { try? FileManager.default.removeItem(at: probe) }
+        return write(String(repeating: " ", count: size + 1024), to: probe)
+    }
+
     /// Adds one entry (masked by AuditLog; a detail it cannot mask is not stored). False when nothing was written.
     /// A line without a login names the device as the actor (283); the phone's offset from UTC goes along (280).
     @discardableResult
@@ -42,7 +57,12 @@ enum AuditTrail {
         var sizes: [String: Int] = [:]
         for t in all { sizes[t.name] = t.text.utf8.count }
         let name = AuditRotation.target(sizes: sizes, at: e.at, adding: line.utf8.count + 1)
-        var text = all.first { $0.name == name }?.text ?? ""
+        var text = ""
+        if sizes[name] != nil {
+            // A file that cannot be read is not written over: its lines would be lost.
+            guard let old = try? String(contentsOf: dir.appendingPathComponent(name), encoding: .utf8) else { return false }
+            text = old
+        }
         if !text.isEmpty && !text.hasSuffix("\n") { text += "\n" }
         text += line + "\n"
         if name == AuditRotation.legacyName { text = AuditLog.trimmed(text, keep: keep) }

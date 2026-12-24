@@ -32,10 +32,17 @@ mac_script() {  # mac_script <verb> <app>: AppleScript with the name as an argum
 }
 mac_app_ok() { [[ "${1:-}" =~ ^[A-Za-z0-9][A-Za-z0-9\ ._+\&-]{0,59}$ ]]; }
 mac_pid() { echo "$CONFIG_DIR/mac-awake.pid"; }
+# The caffeinate we started, if it still runs. It ends by itself (8 hours, restart) and its number can be given to
+# another program, which must never be stopped or counted.
+mac_awake_pid() {
+  local p; p="$(cat "$(mac_pid)" 2>/dev/null)" || return 1
+  case "$(ps -o comm= -p "$p" 2>/dev/null)" in caffeinate|*/caffeinate) echo "$p" ;; *) return 1 ;; esac
+}
+mac_awake_off() { local p; if p="$(mac_awake_pid)"; then kill "$p" 2>/dev/null || true; fi; rm -f "$(mac_pid)"; }
 
 mac_folders() { [ -f "$CONFIG_DIR/remote/folders" ] && cat "$CONFIG_DIR/remote/folders" || true; }
 mac_shortcuts() { [ -f "$CONFIG_DIR/remote/shortcuts" ] && cat "$CONFIG_DIR/remote/shortcuts" || true; }
-# mac_path <label/relative> [new]: the real path inside a shared folder, or fail (no .. and no way out through a link)
+# mac_path <label/relative>: the real path inside a shared folder, or fail (no .. and no way out through a link)
 mac_path() {
   local label="${1%%/*}" rel base full real
   [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9\ ._-]{0,59}(/[A-Za-z0-9][A-Za-z0-9\ ._-]{0,59}){0,8}$ ]] || return 1
@@ -43,7 +50,8 @@ mac_path() {
   base="$(mac_folders | awk -F= -v l="$label" '$1 == l { sub(/^[^=]*=/, ""); print; exit }')"
   [ -n "$base" ] && [ -d "$base" ] || return 1
   full="$base/$rel"
-  if [ "${2:-}" = new ]; then real="$(cd "$(dirname "$full")" 2>/dev/null && pwd -P)/$(basename "$full")" || return 1; else real="$(cd "$(dirname "$full")" 2>/dev/null && pwd -P)/$(basename "$full")" || return 1; [ ! -L "$full" ] || return 1; fi
+  real="$(cd "$(dirname "$full")" 2>/dev/null && pwd -P)/$(basename "$full")" || return 1
+  [ ! -L "$full" ] || return 1   # a new file too: a link to nowhere would be written through
   case "$real" in "$base"/*) echo "$real" ;; *) return 1 ;; esac
 }
 mac_stopall() {  # asks every Claude session to stop (a message at its next step); prints how many were asked
@@ -83,11 +91,12 @@ x_mac_main() {
     awake)
       case "$arg" in
         on) if mac_dry; then mac_run caffeinate -i -t 28800; else
+              mac_awake_off
               nohup caffeinate -i -t 28800 >/dev/null 2>&1 &
               ( umask 077; echo $! > "$(mac_pid)" ); echo "Awake for up to 8 hours."
             fi ;;
-        off) if [ -f "$(mac_pid)" ]; then kill "$(cat "$(mac_pid)")" 2>/dev/null || true; rm -f "$(mac_pid)"; fi; echo "Awake mode is off." ;;
-        status) if [ -f "$(mac_pid)" ] && kill -0 "$(cat "$(mac_pid)")" 2>/dev/null; then echo on; else echo off; fi ;;
+        off) mac_awake_off; echo "Awake mode is off." ;;
+        status) if mac_awake_pid >/dev/null; then echo on; else echo off; fi ;;
         *) die_usage "$usage" ;;
       esac ;;
     lock) mac_run pmset displaysleepnow ;;
@@ -120,7 +129,7 @@ x_mac_main() {
       [ "$(wc -c < "$f" | tr -d ' ')" -le 12288 ] || die "The file is over 12 KB: larger files do not fit through the channel."
       base64 < "$f" | tr -d '\n'; echo ;;
     fileput)
-      f="$(mac_path "$arg" new)" || die "That path is not in a shared folder."
+      f="$(mac_path "$arg")" || die "That path is not in a shared folder."
       [ ! -e "$f" ] || die "That file exists already; nothing is overwritten."
       data="$(head -c 8200 | tr -d '\n ')"; [[ "$data" =~ ^[A-Za-z0-9+/=]+$ ]] && [ "${#data}" -le 8000 ] || die "The data is not base64 up to 8000 characters (6 KB)."
       if mac_dry; then echo "would write $f"; else printf '%s' "$data" | base64 -D > "$f" && echo "Wrote $((${#data} * 3 / 4)) bytes."; fi ;;

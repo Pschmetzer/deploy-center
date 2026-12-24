@@ -23,7 +23,8 @@ enum LockGrace {
 enum UndoWindow {
     static let key = "undoSeconds"
     static let choices = [0, 5, 10]
-    static var seconds: Int { let m = UserDefaults.standard.integer(forKey: key); return choices.contains(m) ? m : 0 }
+    /// The person's choice, or the MDM's undoWindowMinSeconds when that is longer.
+    static var seconds: Int { let m = UserDefaults.standard.integer(forKey: key); return ManagedConfig.current.undoSeconds(user: choices.contains(m) ? m : 0) }
     /// The polling steps for a wait of `seconds`: a step every quarter second.
     static func steps(_ seconds: Int) -> Int { max(seconds, 0) * 4 }
 }

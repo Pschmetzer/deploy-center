@@ -39,5 +39,13 @@ expect "empty year json" "$(cli wrapped --year 2024 --json | jq -c '[.live, .top
 cli wrapped --year 26 >/dev/null 2>&1; expect "a bad year is refused" "$?" "2"
 cli wrapped --bogus >/dev/null 2>&1; expect "unknown option" "$?" "2"
 rm -f "$DEPLOYS_JOURNAL"; has "no journal" "$(cli wrapped)" "No deploy went live in 2026"
-has "more lists it" "$(cli more)" "wrapped"
+cat > "$DEPLOYS_JOURNAL" <<'J'
+{"at":"2026-04-01T08:00:00Z","platform":"vercel","name":"shop","result":"other","detail":"Started from the terminal"}
+{"at":"2026-04-02T08:00:00Z","platform":"render","name":"api","result":"other","detail":"Started by deploy-changed from the terminal"}
+{"at":"2026-04-02T09:00:00Z","platform":"cli","name":"disk","result":"live","detail":"Freed 2 GB"}
+{"at":"2026-04-03T08:00:00Z","platform":"render","name":"api","result":"other","detail":"One-off job from the terminal"}
+J
+expect "a terminal alone: started counts, upkeep does not" "$(cli wrapped --json | jq -c '[.live, .started, .projects, .longestRun]')" '[0,2,2,2]'
+has "text says started, not live" "$(cli wrapped)" "2 deploys started across 2 projects"
+rm -f "$DEPLOYS_JOURNAL"; has "more lists it" "$(cli more)" "wrapped"
 exit "$fails"

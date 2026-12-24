@@ -176,8 +176,8 @@ struct InsightsCalendar: View {
                     Image(systemName: i.record.failed ? "xmark.circle.fill" : "checkmark.circle.fill")
                         .foregroundStyle(i.record.failed ? Color.errorText : Color.successText).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(PhoneStore.hideNames ? L("A project", "Ein Projekt") : i.project.shownName).foregroundStyle(.primary)
-                        if let t = i.record.title, !PhoneStore.hideNames { Text(t).font(.footnote).foregroundStyle(.secondary).lineLimit(2) }
+                        Text(NameMask.on ? L("A project", "Ein Projekt") : i.project.shownName).foregroundStyle(.primary)
+                        if let t = i.record.title, !NameMask.on { Text(t).font(.footnote).foregroundStyle(.secondary).lineLimit(2) }
                     }
                     Spacer()
                     Text((i.record.finishedAt ?? i.record.at)?.formatted(.dateTime.hour().minute().locale(appLocale)) ?? "").font(.footnote).foregroundStyle(.secondary)

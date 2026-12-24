@@ -17,16 +17,17 @@ enum FeedWords {
     }
 
     /// <showCosts>: false hides every cost, budget and saving line (MDM `showCosts`, IDEEN-74 M 959).
-    static func lines(_ f: PhoneFeed, hideNames: Bool, now: Date = Date(), locale: Locale = .current, showCosts: Bool = true) -> [Line] {
+    static func lines(_ f: PhoneFeed, hideNames: Bool, now: Date = Date(), locale: Locale = .current, showCosts: Bool = true, timeZone: TimeZone = .current) -> [Line] {
         guard f.fresh(now: now) else { return [] }
         var out: [Line] = []
-        if f.freeze?.closedNow == true {
+        if f.closed(at: now) == true {
             let reason = f.freeze?.reason.flatMap { $0.isEmpty ? nil : $0 }
             out.append(.init(tone: .alert, symbol: "lock.fill",
                              text: L("Closed for deploys", "Für Deploys gesperrt") + (reason.map { ": " + $0 } ?? "")))
         }
-        if let t = f.today, t.total > 0 || t.failed > 0 {
-            out.append(.init(tone: f.deploysAlarm ? .alert : t.failed > 0 ? .warning : .info, symbol: f.deploysAlarm ? "exclamationmark.triangle.fill" : "chart.bar",
+        if let t = f.today(at: now, timeZone: timeZone), t.total > 0 || t.failed > 0 {
+            let alarm = PhoneFeed.deploysAlarm(total: t.total, failed: t.failed)
+            out.append(.init(tone: alarm ? .alert : t.failed > 0 ? .warning : .info, symbol: alarm ? "exclamationmark.triangle.fill" : "chart.bar",
                              text: (t.total == 1 ? L("1 deploy today", "1 Deploy heute") : L("\(t.total) deploys today", "\(t.total) Deploys heute"))
                                   + (t.failed > 0 ? L(", \(t.failed) failed", ", \(t.failed) fehlgeschlagen") : "")))
         }

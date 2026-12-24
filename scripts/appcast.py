@@ -9,7 +9,7 @@
     scripts/appcast.py --appcast site/appcast.xml --remove 0.9.0     take a bad release out of the feed again
     scripts/appcast.py --appcast site/appcast.xml --prune 5          keep only the five newest releases (the feed is read by every check)
 
---short-notes (with a release): when the notes have a "### Highlights" section, the feed carries only that section and a link to the
+--short-notes (with a release): when the notes have a "### Highlights" section, the feed carries only its first block of bullets (up to a blank line) and a link to the
 full notes (--release-page); one release with a long list of changes weighed 75 KB, and every installation downloads the whole feed.
 
 With --zip, the app's LSMinimumSystemVersion is read from the zip and must equal --min-os (without --min-os it is
@@ -105,11 +105,12 @@ def prune(a):
 
 
 def short_notes(notes, release_page):
-    """The "### Highlights" section of the notes and a link to the rest; the notes as they are when there is none."""
+    """The first block of bullets under "### Highlights" and a link to the rest; the notes as they are when there is none."""
     m = re.search(r"^###\s+Highlights\s*$(.*?)(?=^#{1,3}\s|\Z)", notes, re.M | re.S)
     if not m or not m.group(1).strip():
         return notes
-    out = "### Highlights\n\n" + m.group(1).strip()
+    # Up to the first blank line: a long section may go on with more bullets and no heading of their own.
+    out = "### Highlights\n\n" + re.split(r"\n[ \t]*\n", m.group(1).strip())[0]
     if release_page:
         out += f"\n\n[All changes]({release_page})"
     return out

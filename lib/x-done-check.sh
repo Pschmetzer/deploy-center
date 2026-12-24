@@ -76,9 +76,11 @@ x_done_check_main() {
       sid="$(jq -r --argjson r "$row" '[.[] | select(.pid as $p | ($r.pids | index($p)) != null and .state != "ended")] | max_by(.lastAt // 0) | .session // empty' <<<"$beats")"
       [[ "$sid" =~ ^[A-Za-z0-9_-]+$ ]] || continue
       control_send "$sid" note "Deploy Center: you reported this task as done, but: $(jq -r '.problems | join(", ")' <<<"$row"). Commit, push and open the pull request, or say what is still open."
-      n=$((n + 1)); echo "  told: $(jq -r .title <<<"$row")"
+      n=$((n + 1))
+      if control_rests "$sid"; then echo "  queued: $(jq -r .title <<<"$row") (read only once you type there)"
+      else echo "  told: $(jq -r .title <<<"$row")"; fi
     done < <(jq -c '.sessions[] | select(.claimsDone)' <<<"$out")
-    echo "Told $n session(s)."
+    echo "Sent to $n session(s)."
     return 0
   fi
   if [ "${json:-0}" = 1 ]; then jq -c 'del(.sessions[].pids)' <<<"$out"

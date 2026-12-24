@@ -178,7 +178,7 @@ logins_session() {  # <request|page|click|type> <json 0|1> <session name> <id> [
     request) if [ "$(jq -r .result <<<"$XCLAUDE_OUT")" = signed-in ]; then echo "Signed in. See the page: deploys logins page $id"
              elif [ "$(jq -r .result <<<"$XCLAUDE_OUT")" = filled-user ]; then echo "Filled in the user name; there is no password field on that page yet. The person goes on in Deploy Center."
              else echo "Filled in. The person presses the sign-in button themselves."; fi ;;
-    page) jq -r '"\(.title)\n\(.url)\n\(if .signInForm then "(a password field is on this page: only the person acts here)\n" else "" end)\n\(.text)\(if .truncated then "\n(cut)" else "" end)\(if (.fields | length) > 0 then "\n\nFields: " + (.fields | join(" | ")) else "" end)"' <<<"$XCLAUDE_OUT" ;;
+    page) jq -r '"\(.title)\n\(.url)\n\(if .signInForm then "(a password field is on this page: only the person acts here)\n" else "" end)\n\(.text)\(if .truncated then "\n(cut)" else "" end)\(if (.fields | length) > 0 then "\n\nFields: " + (.fields | join(" | ")) else "" end)\(if (.buttons // [] | length) > 0 then "\n\nButtons without a text: " + (.buttons | join(" | ")) else "" end)"' <<<"$XCLAUDE_OUT" ;;
     click) echo "Clicked. See the page: deploys logins page $id" ;;
     type) echo "Typed. Nothing was submitted." ;;
   esac

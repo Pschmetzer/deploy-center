@@ -31,8 +31,12 @@ esac
 NETLIFY_KEYCHAIN="deploy-center-netlify"
 NETLIFY_HOOK_TITLE="deploy-center"
 # The line to add to netlify.toml. Exit 0 means "skip this build" to Netlify.
-# shellcheck disable=SC2016  # the $ is for Netlify's shell, not this one
+# The $ in these three is for Netlify's shell, not this one.
 NETLIFY_IGNORE_LINE='ignore = "[ -z \"$INCOMING_HOOK_TITLE\" ]"'
+# Production only: pushes to production are skipped, deploy previews and branch deploys still build.
+# The second form is the same command as a literal TOML string (the website's guide writes it so).
+NETLIFY_IGNORE_PROD_LINE='ignore = "[ \"$CONTEXT\" = production ] && [ -z \"$INCOMING_HOOK_TITLE\" ]"'
+NETLIFY_IGNORE_PROD_LITERAL="ignore = '"'[ "$CONTEXT" = production ] && [ -z "$INCOMING_HOOK_TITLE" ]'"'"
 
 # ---------- small helpers ----------
 
@@ -249,10 +253,10 @@ NETLIFY_JQ='
     createdAt:(.created_at | t), error:(.error_message // null)};
 '
 
-# Our ignore line, exactly (spaces aside), in the [build] section of a netlify.toml on stdin.
+# One of our ignore lines, exactly (spaces aside), in the [build] section of a netlify.toml on stdin.
 # A reversed test (-n) or one under [context.deploy-preview] does not turn pushes off.
 netlify_rule_in_build() {
-  local want; want="$(printf '%s' "$NETLIFY_IGNORE_LINE" | tr -d '[:space:]')"
+  local want; want="$(printf '%s\n' "$NETLIFY_IGNORE_LINE" "$NETLIFY_IGNORE_PROD_LINE" "$NETLIFY_IGNORE_PROD_LITERAL" | tr -d ' \t')"
   # A TOML comment (# outside a string) after a header or after the rule does not count.
   awk 'function nocomment(x,   i, c, q, out) {
          q = 0; out = ""
@@ -402,7 +406,7 @@ netlify_on_one() {
   netlify_hooks_edit --arg id "$id" 'del(.[$id])' || die "Netlify: could not update the hooks file"
   echo "Netlify: the build hook of $site is removed."
   if [ "$rule" = true ]; then
-    echo "One step left: remove this line from ${base:+$base/}netlify.toml in $repo ($ref), or pushes are still skipped:"
+    echo "One step left: remove this line (or your production-only variant) from ${base:+$base/}netlify.toml in $repo ($ref), or pushes are still skipped:"
     echo "    $NETLIFY_IGNORE_LINE"
   fi
 }
@@ -474,15 +478,20 @@ blocking our own deploys, so the switch goes into the repo. Add this to ${base:+
 
 Why: Netlify runs the ignore command before every build and skips the build when it exits 0.
 INCOMING_HOOK_TITLE is only set when a build hook started the build, so pushes (and deploy
-previews) are skipped and cost no credits; "deploys netlify deploy" posts to the hook and builds.
+previews) are skipped; "deploys netlify deploy" posts to the hook and builds.
 If netlify.toml already has a [build] section, add only the ignore line to it.
+
+On Netlify's credit-based plans deploy previews and branch deploys cost no credits; only a
+production deploy does. There, use this line instead: it skips only production builds from pushes.
+    $NETLIFY_IGNORE_PROD_LINE
+On older plans billed by build minutes every build costs minutes, so the first line saves more.
 
 To keep deploy previews for one branch (or for pull requests), let the rule build there:
   [context.deploy-preview]
     ignore = "exit 1"        # every pull request preview builds again
   [context.staging]
     ignore = "exit 1"        # only the branch "staging"
-Each such build counts as a Netlify build again.
+On a minute-based plan each such build costs minutes again.
 EOF
   case "$rule" in
     no) echo "Not found in $repo yet. Once it is on $ref, run: deploys netlify autodeploy-off $site" ;;

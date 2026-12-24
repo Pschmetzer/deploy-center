@@ -78,7 +78,7 @@ eine Sitzung aus. `deploys perf uninstall` entfernt nur den Job; den Hook und se
 `deploys perf clean` listet verwaiste Dev-Prozesse (alte Checks ohne Elternprozess, Prozesse in gelöschten
 Worktrees), `--yes` beendet sie. `deploys perf install --yes` richtet einen launchd-Agenten ein, der jede Minute misst,
 bei mehr als 5 Minuten Rot eine Mitteilung mit den größten Verbrauchern schickt und alle 10 Minuten aufräumt (nur
-Bericht, mit `--clean` auch beenden). Protokoll: `~/.config/deploys/perf/clean.log`.
+Bericht, mit `--clean` auch beenden). Die wöchentliche Pflege unten löscht dagegen auch ohne `--clean`. Protokoll: `~/.config/deploys/perf/clean.log`.
 Der Agent misst mit normaler Priorität, damit die Werte auch bei vollem Mac pünktlich kommen; aufgeräumt wird im Hintergrund. Ein
 vor 0.19 eingerichteter Agent bekommt das mit einem weiteren `deploys perf install --yes` (was eingeschaltet ist, bleibt).
 
@@ -138,7 +138,7 @@ Jeder dieser Befehle zeigt ohne `--yes` nur seinen Plan (`--json` listet die Ein
 | `deploys disk clear docker-volumes` | `docker volume prune -f`: Docker-Volumes, die kein Container benutzt, **samt ihren Daten** (etwa die Datenbank eines Projekts, dessen Container entfernt wurden). Volumes bestehender Container, auch gestoppter, bleiben. |
 | `deploys disk clear hf-old` | Im Hugging-Face-Hub-Cache die Revisionen, die keine Datei in `refs/` nennt, und die Blobs, auf die nur sie zeigen. Ein Ordner mit laufendem Download (`*.incomplete`) bleibt. |
 | `deploys disk clear installers` | `.dmg`, `.pkg`, `.xip` und `.ipsw` in Downloads, Schreibtisch und Dokumente (drei Ordner tief), älter als 14 Tage und nicht eingebunden. **In den Papierkorb.** |
-| `deploys disk clear app-leftovers` | Einträge in `~/Library`, die nach einer Bundle-ID benannt sind, deren Hersteller keine App mehr auf dem Mac hat; nur was 30 Tage niemand geändert hat und kein Prozess offen hat (`lsof`). Nie `com.apple.*`, Deploy Center oder Claude, nie IDs in `"leftoverKeep"` in `disk.json`. **In den Papierkorb.** |
+| `deploys disk clear app-leftovers` | Einträge in `~/Library`, die nach einer Bundle-ID benannt sind, deren Hersteller keine App mehr auf dem Mac hat; nur was 30 Tage niemand geändert hat und kein Prozess offen hat (`lsof`). Nie `com.apple.*`, Deploy Center oder Claude, nie Kommandozeilen-Werkzeuge (`com.vercel.*`, `org.swift.*`, `org.nodejs.*` und IDs, die ein Programm im `PATH` nennen), nie IDs in `"leftoverKeep"` in `disk.json`. **In den Papierkorb.** |
 | `deploys disk clear mail-downloads` | Einträge im Ordner `Mail Downloads` von Mail, älter als 30 Tage: Kopien geöffneter Anhänge; die Mails behalten sie. |
 | `deploys disk clear ios-leftovers` | Ordner in `~/Library/Developer/Xcode/<platform> DeviceSupport` außer dem neuesten jeder Plattform und `.ipsw`-Dateien in `~/Library/iTunes`. |
 | `deploys disk clear xcode-archives` | Archive in `~/Library/Developer/Xcode/Archives`, älter als 90 Tage. **In den Papierkorb.** |
@@ -165,7 +165,8 @@ Einmal pro Woche, wenn der Mac grün ist, erledigt der perf-Agent die Pflege, f�
 nimmt, abgekoppelt und mit niedrigster Priorität (`taskpolicy -b`, sonst `nice 19`). Nur was von selbst wiederkommt:
 eigene Logs über 1 MB werden zu `<Name>.log.1`; bei Docker oder OrbStack, nur wenn die Engine schon läuft (OrbStack
 wird dafür nie gestartet, `docker context` wählt die Engine), Build-Cache älter als 7 Tage, hängende Images und
-Images, die kein Container nutzt, älter als `dockerImageDays` (30), nie Container oder Volumes; Xcode-DerivedData,
+Images aus einer Registry, die kein Container nutzt, älter als `dockerImageDays` (30); selbst gebaute Images bleiben (mit
+Dockers containerd-Image-Store, der sie nicht unterscheiden kann, geht kein ungenutztes Image), nie Container oder Volumes; Xcode-DerivedData,
 die 7 Tage unverändert sind, und `xcrun simctl delete unavailable` (nicht während Xcode, ein Build oder der Simulator
 läuft); `pnpm store prune`, `npm cache verify`, `brew cleanup --prune=30`; Claude Codes eigene Reste älter als `claudeDays` (30): `~/.claude/debug`, `shell-snapshots`, `todos` und `file-history` beendeter Sitzungen, nie die einer laufenden; Time Machine lässt aus, was von selbst
 wiederkommt (`tmutil addexclusion`, ohne Administrator; die Ordner bleiben): `node_modules`, `.next`, `.turbo` und

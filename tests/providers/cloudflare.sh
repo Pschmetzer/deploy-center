@@ -355,6 +355,14 @@ expect "set-key: empty input" "$rc" 1
 # --- the shared contract, once it exists ---
 has() { case "$2" in *"$3"*) ok "$1" ;; *) fail "$1" "[$3] not in: $2" ;; esac; }
 # --- PRV-130: with deploys' http_call, JSON calls go through it; a form keeps the own path ---
+# has: a project that is not there is 1; a refused key is 2 with the reason, not "no such project". With the shared
+# helpers of lib/http.sh, as inside deploys.
+routes
+has_rc() { ( . lib/http.sh; cloudflare_has "$1" 2>"$tmp/has.err" >/dev/null ); echo $?; }
+expect "has: an unknown project is rc 1" "$(has_rc nope)" 1
+expect "has: a refused key is rc 2" "$(CLOUDFLARE_API_TOKEN=bad has_rc site)" 2
+expect "has: and says why" "$(grep -c 'HTTP 401' "$tmp/has.err")" 1
+
 # shellcheck source=../fixtures/http/stub.sh
 . tests/fixtures/http/stub.sh
 routes "GET /user/tokens/verify$ token-active.json"

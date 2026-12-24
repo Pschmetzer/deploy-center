@@ -42,7 +42,7 @@ func runApprovalsTests() {
     check(Approvals.remaining(at: "2026-11-09T07:00:00Z", validHours: 10, now: now) == 5 * 3600, "approvals 181: 5 h left")
     check(Approvals.remaining(at: "2026-11-09T07:00:00.123Z", validHours: 10, now: now) == 5 * 3600, "approvals 181: fractions of a second are read")
     check(Approvals.remaining(at: "2026-11-08T07:00:00Z", validHours: 10, now: now) == 0, "approvals 181: run out is 0")
-    check(Approvals.remaining(at: nil, validHours: 10, now: now) == nil, "approvals 181: no time, counts without end")
+    check(Approvals.remaining(at: nil, validHours: 10, now: now) == nil, "approvals 181: no time, no end to show")
     check(Approvals.remaining(at: "2026-11-09T07:00:00Z", validHours: nil, now: now) == nil, "approvals 181: no limit, counts without end")
     check(Approvals.remainingText(at: "2026-11-09T06:30:00Z", validHours: 10, now: now) == "Counts 4 h more", "approvals 181: hours rounded down")
     check(Approvals.remainingText(at: "2026-11-09T01:20:00Z", validHours: 11, now: now) == "Counts 20 min more", "approvals 181: minutes under an hour")

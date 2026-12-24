@@ -174,8 +174,8 @@ enum LocalSessionsText {
         return r.joined(separator: ", ")
     }
 
-    /// Busy right now (more than 20 % CPU and not idle): ending it throws away running work.
-    static func isWorking(_ c: LocalClaudeSession) -> Bool { c.cpu > 20 && !c.idle }
+    /// Busy right now (its status says so, or more than 20 % CPU): ending it throws away running work.
+    static func isWorking(_ c: LocalClaudeSession) -> Bool { c.state == "busy" || c.cpu > 20 }
 
     static func workingWarning(_ c: LocalClaudeSession) -> String {
         L("This session is working right now (\(Int(c.cpu)) % CPU). Ending it loses what it is doing.",

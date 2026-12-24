@@ -139,7 +139,7 @@ deployat_take_due() {
 deployat_tell() { ! declare -F af_notify >/dev/null || af_notify "$1" || true; }
 
 deployat_tick() {
-  local now due e n pl sha grace at row head pin rc=0
+  local now due e n pl sha grace at row head pin why rc=0
   now="$(deployat_now)"
   # Off the list before anything starts: a plan runs once, also when this run is cut off.
   due="$(deployat_take_due "$now")" || die "Could not write $(deployat_file)"
@@ -149,16 +149,24 @@ deployat_tick() {
     n="$(jq -r .name <<<"$e")"; pl="$(jq -r .platform <<<"$e")"; sha="$(jq -r '.sha // empty' <<<"$e")"
     grace="$(jq -r .grace <<<"$e")"; at="$(jq -r .at <<<"$e")"
     if [ "$now" -gt $((at + grace)) ]; then
+      why="was missed"; [ -z "$(jq -r '.unread // empty' <<<"$e")" ] || why="passed and the host could not be read"
       echo "Skipped $pl:$n: planned for $(deployat_fmt "$at"), and the $((grace / 60)) minutes after it are over."
-      journal_add "$pl" "$n" skipped "deploy-at: not started, the time ($(deployat_fmt "$at")) was missed" 2>/dev/null || true
-      deployat_tell "$pl:$n was not deployed: the planned time ($(deployat_fmt "$at")) was missed."
+      journal_add "$pl" "$n" skipped "deploy-at: not started, the time ($(deployat_fmt "$at")) $why" 2>/dev/null || true
+      deployat_tell "$pl:$n was not deployed: the planned time ($(deployat_fmt "$at")) $why."
       continue
     fi
     if [ -n "$sha" ]; then
       row="$(deployat_row "$pl:$n" 2>/dev/null)" || row=""
       head="$(jq -r '.headSha // empty' <<<"${row:-null}" 2>/dev/null)"
+      if [ -z "$head" ]; then
+        # No answer is not "the branch moved" (a Mac that just woke up, no network): back on the list until the grace ends.
+        echo "Could not read $pl:$n; tried again at the next tick."
+        deployat_edit 'if any(.[]; .name == $e.name and .platform == $e.platform) then . else . + [$e + {unread: true}] end' \
+          --argjson e "$e" || { echo "Could not write $(deployat_file)" >&2; rc=1; }
+        continue
+      fi
       if [ "$head" != "$sha" ]; then
-        echo "Skipped $pl:$n: the branch is at ${head:-an unknown commit} now, not at ${sha:0:7} as agreed."
+        echo "Skipped $pl:$n: the branch is at $head now, not at ${sha:0:7} as agreed."
         journal_add "$pl" "$n" skipped "deploy-at: not started, the branch moved from ${sha:0:7} to ${head:0:7}" 2>/dev/null || true
         deployat_tell "$pl:$n was not deployed: the branch moved since it was planned."
         continue

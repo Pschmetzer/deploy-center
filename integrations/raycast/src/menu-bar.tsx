@@ -1,6 +1,6 @@
 import { Color, Icon, Keyboard, LaunchType, MenuBarExtra, launchCommand, open } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { deployCenterURL, isFailedState, overview, platformLabel } from "./lib/deploys";
+import { deployCenterURL, isFailed, overview, platformLabel } from "./lib/deploys";
 import { copyBuildError, errorMessage } from "./lib/ui";
 
 // The menu bar: how many projects wait to go live, red when a newest build failed. Every 10 minutes (package.json:
@@ -9,7 +9,7 @@ import { copyBuildError, errorMessage } from "./lib/ui";
 export default function MenuBar() {
   const { data, error, isLoading, revalidate } = useCachedPromise(overview, [], { onError: () => undefined });
   const all = data?.data.all ?? [];
-  const failed = all.filter((p) => !p.building && isFailedState(p.state));
+  const failed = all.filter((p) => !p.building && isFailed(p));
   const building = all.filter((p) => p.building);
   const waiting = data?.data.waiting ?? [];
   // Text as well as colour: a failed build is "2 ✗" for people who do not see the red, and a "!" says the

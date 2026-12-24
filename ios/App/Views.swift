@@ -98,6 +98,15 @@ struct RootView: View {
         else { store.say(blockedText(p), error: true, project: p.key) }
         return true
     }
+    /// Selects the project and asks its rollback question, which still asks for Face ID; or says why it cannot.
+    private func openRollback(_ key: String) -> Bool {
+        guard let p = store.projects.first(where: { $0.key == key }) else { return false }
+        store.rollbackKey = nil
+        select(key)
+        if let why = asks.rollbackBlocked(p, store) { store.say("\(p.shownName): \(why)", error: true, project: p.key) }
+        else { asks.askRollback(p, store) }
+        return true
+    }
     private func blockedText(_ p: PhoneProject) -> String {
         "\(p.shownName): " + (p.deployBlocked(running: store.running[p.key] != nil, offline: store.offline)
                               ?? L("It cannot be deployed from here.", "Es lässt sich hier nicht deployen."))
@@ -278,13 +287,8 @@ struct RootView: View {
         .onContinueUserActivity(CSSearchableItemActionType) { a in if let k = Spotlight.key(a) { show(key: k) } }
         .onContinueUserActivity(Spotlight.activity) { a in if let k = Spotlight.key(a) { show(key: k) } }
         .onChange(of: store.openKey, initial: true) { _, _ in takeIncoming() }
-        // "Roll back …" on a failure note: the project and its rollback question, which still asks for Face ID.
-        .onChange(of: store.rollbackKey, initial: true) { _, k in
-            guard let k, !store.locked, let p = store.projects.first(where: { $0.key == k }) else { return }
-            store.rollbackKey = nil
-            select(k)
-            if asks.canRollBack(p, store) { asks.askRollback(p, store) }
-        }
+        // "Roll back …" on a failure note: kept until the app is unlocked and the project listed (takeIncoming).
+        .onChange(of: store.rollbackKey, initial: true) { _, _ in takeIncoming() }
         // The key stays until its project is listed: a link that started the app must not get lost before the first load.
         .onChange(of: store.confirmDeployKey, initial: true) { _, _ in takeIncoming() }
         .onChange(of: keyWindow) { _, _ in takeIncoming() }
@@ -349,14 +353,16 @@ struct RootView: View {
             }
         }
         .alert(L("Set up from a link?", "Über einen Link einrichten?"), isPresented: Binding(get: { setupOffer != nil }, set: { if !$0 { setupOffer = nil } })) {
-            Button(L("Use", "Übernehmen")) {
-                if let t = setupOffer?.vercelTeam, store.ownToken(.vercelTeam) == nil { _ = store.setOwnToken(.vercelTeam, t) }
+            let current = store.ownToken(.vercelTeam)
+            let replaces = current != nil && setupOffer?.vercelTeam != nil && setupOffer?.vercelTeam != current
+            Button(replaces ? L("Replace", "Ersetzen") : L("Use", "Übernehmen")) {
+                if let t = setupOffer?.vercelTeam { _ = store.setOwnToken(.vercelTeam, t) }
                 setupOffer = nil
                 store.settingsSection = nil; settings = true    // the keys are still each person's own
             }
             Button(L("Cancel", "Abbrechen"), role: .cancel) { setupOffer = nil }
         } message: {
-            Text((setupOffer.map(SetupLink.summary) ?? []).joined(separator: "\n") + "\n\n"
+            Text((setupOffer.map { SetupLink.summary($0, current: store.ownToken(.vercelTeam)) } ?? []).joined(separator: "\n") + "\n\n"
                  + L("The link holds no key: add your own keys next.", "Der Link enthält keinen Schlüssel: Trag als Nächstes deine eigenen ein."))
         }
         // A deploycenter:// link or a domain dragged in from Safari or Notes selects its project (IDEEN-74 ui 1490).
@@ -423,7 +429,11 @@ struct RootView: View {
                                            description: Text(L("Connect one on the right.", "Verbinde eins rechts.")))
                 } else { Welcome(store: store, settings: $settings, connect: $connect) }
             }
-            else { ProjectList(store: store, asks: asks, selection: $selection, settings: $settings, group: group) }
+            else {
+                Steady($selection) { selection in
+                    Steady(group) { group in ProjectList(store: store, asks: asks, selection: selection, settings: $settings, group: group) }
+                }
+            }
         }
         .navigationTitle("Deploy Center")
         // At the largest text sizes the large title is cut ("Deploy Cent…"): the small one fits in the bar.
@@ -576,7 +586,7 @@ struct RootView: View {
     /// (IDEEN-74 ui 1536–1538). Not on an iPhone in landscape: turning it back would leave the person in the detail.
     private func pickFirst() {
         guard UIDevice.current.userInterfaceIdiom == .pad, wide, selected == nil, pendingOpen == nil,
-              store.openKey == nil, store.confirmDeployKey == nil else { return }
+              store.openKey == nil, store.confirmDeployKey == nil, store.rollbackKey == nil else { return }
         if let p = FirstShown.pick(store.projects, pins: Pins.all()) { selection = p.key }
     }
 
@@ -586,15 +596,25 @@ struct RootView: View {
         guard keyWindow else { return }
         if let k = store.openKey { store.openKey = nil; show(key: k) }
         if !store.locked, let page = store.openPage { store.openPage = nil; openPage(page) }
-        guard !store.locked, let k = store.confirmDeployKey, lookingFor != k, !openDeploy(k) else { return }
+        guard !store.locked else { return }
+        openQuestion(\.rollbackKey, open: openRollback)
+        openQuestion(\.confirmDeployKey, open: openDeploy)
+    }
+
+    /// A deploy or rollback question from a link, widget, shortcut, note or another device. The list can be hours old (a cold start), and a
+    /// deploy pins the commit it shows: a list older than half a minute is read first. The key stays until it is answered.
+    private func openQuestion(_ path: ReferenceWritableKeyPath<PhoneStore, String?>, open: @escaping @MainActor (String) -> Bool) {
+        guard let k = store[keyPath: path], lookingFor != k else { return }
+        if let t = store.loadedAt, Date().timeIntervalSince(t) < 30, open(k) { return }
         lookingFor = k
         // Not a seemingly ignored tap while the list is read (IDEEN-74 ui 1524).
-        store.say(L("Looking for the project from the link …", "Suche das Projekt aus dem Link …"))
+        store.say(L("Reading the newest state …", "Lese den neuesten Stand …"))
         Task {
             defer { lookingFor = nil }
             await store.reload()
-            guard store.confirmDeployKey == k, !openDeploy(k) else { return }
-            store.confirmDeployKey = nil
+            // Locked meanwhile: the key stays for after Face ID.
+            guard !store.locked, store[keyPath: path] == k, !open(k) else { return }
+            store[keyPath: path] = nil
             store.say(L("Project not found. Nothing was started. It may be hidden or belong to another account.", "Projekt nicht gefunden. Es wurde nichts gestartet. Es ist vielleicht ausgeblendet oder gehört zu einem anderen Konto."), error: true)
         }
     }

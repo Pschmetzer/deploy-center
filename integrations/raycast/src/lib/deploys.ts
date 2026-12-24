@@ -17,6 +17,8 @@ import {
   sinceDate,
 } from "./insights";
 import {
+  Hidden,
+  parseHidden,
   Caps,
   DeploysErrorKind,
   HistoryEntry,
@@ -44,7 +46,7 @@ import {
 } from "./text";
 
 // Pure helpers (no Raycast API) live in ./text, so they can be tested with node --test.
-export { isFailedState, platformLabel, plural } from "./text";
+export { isFailed, platformLabel, plural } from "./text";
 export type { DeploysErrorKind } from "./text";
 
 // A provider id as the CLI spells it: vercel, render, netlify, cloudflare, amplify, hook, …
@@ -78,6 +80,8 @@ export interface StatusProject {
   repo?: string | null;
   building: boolean;
   state: string | null;
+  // queued, building, ready, failed, canceled. Missing from older CLIs.
+  phase?: string | null;
   changed: boolean;
 }
 
@@ -321,6 +325,8 @@ export interface JsonResult<T> {
   // Set when deploys answered but also said some of it could not be read (exit code 1 with a list).
   warning?: string;
   warningKind?: DeploysErrorKind;
+  // The exit code was not 0: the list may leave projects out.
+  partial?: boolean;
 }
 
 // Runs a --json command. A list that comes with errors on stderr is kept, with the errors as a warning:
@@ -341,9 +347,9 @@ export async function runJson<T>(args: string[], timeout = TIMEOUT.read): Promis
   }
   if (r.code !== 0 || r.stderr.trim()) {
     const warning = lastLines(r.stderr, 4).replace(/^Error:\s*/gm, "");
-    if (warning) return { data, warning, warningKind: classify(r.stderr) };
+    if (warning) return { data, warning, warningKind: classify(r.stderr), partial: r.code !== 0 };
   }
-  return { data };
+  return { data, ...(r.code !== 0 ? { partial: true } : {}) };
 }
 
 // Runs a command for its text output. Any exit code other than 0 is an error.
@@ -393,7 +399,9 @@ export async function changed(): Promise<JsonResult<ChangedProject[]>> {
 // Deploys does) and what builds or failed (`deploys status --json --no-github`, no GitHub calls). `status --json` alone
 // would count an ignored or snoozed project with new commits as waiting. One of the two may fail: the other is kept,
 // with a warning; both failing is an error.
-export async function overview(): Promise<JsonResult<{ waiting: ChangedProject[]; all: StatusProject[] }>> {
+export async function overview(): Promise<
+  JsonResult<{ waiting: ChangedProject[]; all: StatusProject[]; waitingKnown: boolean }>
+> {
   const [c, s] = await Promise.allSettled([
     runJson<Omit<ChangedProject, "projectRef">[]>(["changed", "--json"]),
     runJson<Omit<StatusProject, "projectRef">[]>(["status", "--json", "--no-github"]),
@@ -406,7 +414,11 @@ export async function overview(): Promise<JsonResult<{ waiting: ChangedProject[]
     s.status === "rejected" ? `Builds: ${(s.reason as Error)?.message ?? s.reason}` : s.value.warning,
   ].filter(Boolean);
   return {
-    data: { waiting: withRefs<ChangedProject>(waitRaw, allRaw), all: withRefs<StatusProject>(allRaw) },
+    data: {
+      waiting: withRefs<ChangedProject>(waitRaw, allRaw),
+      all: withRefs<StatusProject>(allRaw),
+      waitingKnown: c.status === "fulfilled" && Array.isArray(c.value.data) && !c.value.partial,
+    },
     ...(warnings.length ? { warning: warnings.join("\n") } : {}),
   };
 }
@@ -561,6 +573,21 @@ export function snooze(ref: string, duration: string): Promise<string> {
 // Counts a snoozed project as waiting again (`deploys snooze <ref> --undo`).
 export function unsnooze(ref: string): Promise<string> {
   return runText(["snooze", ref, "--undo"], TIMEOUT.quick);
+}
+
+export function unignore(ref: string): Promise<string> {
+  return runText(["ignore", ref, "--undo"], TIMEOUT.quick);
+}
+
+// What `changed` leaves out on purpose. Empty when it cannot be read (an older CLI has no snooze).
+export async function hiddenProjects(): Promise<Hidden[]> {
+  const read = (cmd: string) =>
+    runJson<unknown>([cmd, "--list", "--json"], TIMEOUT.quick).then(
+      (r) => r.data,
+      () => [],
+    );
+  const [ignored, snoozed] = await Promise.all([read("ignore"), read("snooze")]);
+  return parseHidden(ignored, snoozed);
 }
 
 // Whether this CLI's help names `rollback --dry-run` (helpHasRollbackDry), read once per command run.

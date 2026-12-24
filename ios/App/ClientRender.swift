@@ -23,7 +23,7 @@ enum RenderAction: String, CaseIterable {
     }
 }
 
-struct Render {
+struct Render: Sendable {
     let http: HTTP
     init(key: String, session: URLSession = HTTP.defaultSession) {
         http = HTTP(base: "https://api.render.com/v1", token: key, session: session)
@@ -135,14 +135,17 @@ struct Render {
         _ = try await http.request("POST", "/services/\(p.id)/deploys/\(id)/cancel", body: JSON())
     }
     func rollbackTarget(_ p: PhoneProject) async throws -> RollbackTarget? {
-        let deps = ((try await http.get("/services/\(p.id)/deploys?limit=50")) as? [JSON] ?? []).compactMap { $0["deploy"] as? JSON }
+        let deps = ((try await http.get("/services/\(p.id)/deploys?limit=100")) as? [JSON] ?? []).compactMap { $0["deploy"] as? JSON }
         guard let i = deps.firstIndex(where: { $0.str("status") == "live" }) else {
             throw APIError(status: 0, message: L("No live deploy of \(p.name) among the last \(deps.count). Roll back in the Render dashboard.",
                                                  "Kein Live-Deploy von \(p.name) unter den letzten \(deps.count). Bitte im Render-Dashboard zurückrollen."))
         }
         let cur = deps[i].str("commit.id")
-        // Only deploys older than the live one.
-        guard let prev = deps[(i + 1)...].first(where: { $0.str("status") == "deactivated" && $0.str("commit.id") != cur }), let id = prev.str("id") else { return nil }
+        // Behind the oldest deploy of the live commit, as the CLI does: after a rollback the newer, broken one is no
+        // way back. A service built from an image has no commit: any earlier deactivated deploy is one.
+        let oldest = cur.flatMap { sha in deps.lastIndex { $0.str("commit.id") == sha } } ?? i
+        guard let prev = deps[oldest...].first(where: { $0.str("status") == "deactivated" && (cur == nil || $0.str("commit.id") != cur) }),
+              let id = prev.str("id") else { return nil }
         return RollbackTarget(id: id, sha: prev.str("commit.id"), title: firstLine(prev.str("commit.message")),
                               at: isoDate(prev.str("finishedAt") ?? prev.str("createdAt")))
     }

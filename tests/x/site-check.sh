@@ -34,6 +34,8 @@ expect "exit 1 with a problem" "$rc" "1"
 expect "--exit-zero" "$(run 1 --exit-zero >/dev/null; echo $?)" "0"
 : > "$SELF_LOG"; run 1 shop --exit-zero >/dev/null
 expect "the projects go to the three that take them" "$(sort "$SELF_LOG" | tr '\n' '|')" "access-check shop --json --exit-zero|cache-check shop --json --exit-zero|compress-check shop --json --exit-zero|cookie-check shop --json --exit-zero|dns-check --json --exit-zero|headers-check shop --json --exit-zero|image-check shop --json --exit-zero|meta-check shop --json --exit-zero|mixed-content shop --json --exit-zero|notfound-check shop --json --exit-zero|redirect-check shop --json --exit-zero|security-txt shop --json --exit-zero|seo-check shop --json --exit-zero|sitemap-check shop --json --exit-zero|tls-check shop --json --exit-zero|"
+printf '#!/bin/bash\nexit 1\n' > "$tmp/dead"; chmod +x "$tmp/dead"
+expect "no check ran: exit 3, not 0" "$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; SELF="$1"; json=1; x_site_check_main >/dev/null 2>&1; echo $?' _ "$tmp/dead")" "3"
 expect "a check that cannot run is null" "$(SC_FAIL=1 run 1 --exit-zero | jq -c '[.redirects, .failed]')" '[null,["redirect-check"]]'
 o="$(run 0 --exit-zero)"
 has "text: dns" "$o" "DNS             2 domains, 1 not pointing at their host: moved.example.com"

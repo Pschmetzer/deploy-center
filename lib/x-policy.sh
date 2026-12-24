@@ -28,9 +28,12 @@ mdm.bulk.max|mdm|mdm|More projects at once than your organization allows.|Pick f
 role.viewer|role|mdm|This iPhone is set to look only.|Ask your IT for the deployer role.
 role.observer|role|team|You are an observer in deploy-center.json.|Ask a team admin to take you off the observers.
 login.unknown|role|team|The team lists observers, and this iPhone does not know your GitHub login.|Add a GitHub token.
+role.team|role|team|deploy-center.json does not let your GitHub login do this from the iPhone (roles, phoneUsers).|Add a GitHub token, or ask a team admin for a role.
 team.file|projects|team|deploy-center.json has errors.|Fix the file (deploys team validate).
 team.stale|projects|team|The team rules from the Mac are older than an hour.|Pull to refresh, so the phone reads them itself.
 phone.off|projects|team|deploy-center.json does not allow production deploys from the iPhone.|Deploy from a Mac.
+commit.unsigned|projects|team|GitHub does not show this commit as verified (requireSignedCommits).|Sign the commit and push it again.
+rollback.plan|projects|team|No successful production deploy in the history to roll back to (requireRollbackPlan).|Deploy from a Mac with --force and a reason.
 rollback.off|projects|team|deploy-center.json does not allow rollbacks from the iPhone (rollbackPolicy).|Roll back from a Mac.
 bulk.max|projects|team|More projects at once than the team allows (bulkPolicy).|Pick fewer projects.
 freeze.active|freeze|team|Deploys are frozen.|Wait until the freeze ends, or ask a team admin.
@@ -49,8 +52,8 @@ policy_codes_json() {
 
 # The decision table, as Policy.combine: facts in, the reason codes in order out. Unknown keys are refused.
 POLICY_DECIDE_JQ='
-def known: ["kind","count","passcode","auditUnwritable","mdmViewer","mdmDeployOff","mdmRollbackOff","mdmBlocked","mdmBulkMax","observer","loginUnknown",
-  "fileProblems","teamStale","phoneOff","rollbackAllowed","bulkMax","freeze","windowOpen","hoursOpen","previewWindow","need","previewNeed",
+def known: ["kind","count","passcode","auditUnwritable","mdmViewer","mdmDeployOff","mdmRollbackOff","mdmBlocked","mdmBulkMax","observer","loginUnknown","teamRoleDenied","commitUnverified",
+  "fileProblems","teamStale","phoneOff","rollbackAllowed","noRollbackTarget","bulkMax","freeze","windowOpen","hoursOpen","previewWindow","need","previewNeed",
   "rollbackNeed","bulkNeed","have","groupsNeed","groupsHave","approvalsUnreadable","approvalsBlocked","ticketRequired","ticketPresent","excepted","failed"];
 def decide:
   if (type != "object") or ((keys - known) | length > 0) or ((.kind // "") | IN("deploy","preview","rollback","cancel","bulk") | not)
@@ -67,11 +70,14 @@ def decide:
           (if $k == "bulk" and $f.mdmBulkMax != null and ($f.count // 1) > $f.mdmBulkMax then "mdm.bulk.max" else empty end)
         elif $s == "role" then
           (if $f.mdmViewer then "role.viewer" else empty end),
-          (if $f.observer then "role.observer" elif $f.loginUnknown then "login.unknown" else empty end)
+          (if $f.observer then "role.observer" elif $f.loginUnknown then "login.unknown" else empty end),
+          (if $f.teamRoleDenied then "role.team" else empty end)
         elif $s == "projects" then
           (if ($ships or $k == "rollback") and $f.fileProblems then "team.file" else empty end),
           (if ($ships or $k == "rollback") and $f.teamStale then "team.stale" else empty end),
           (if $ships and $f.phoneOff then "phone.off" else empty end),
+          (if $ships and $f.commitUnverified then "commit.unsigned" else empty end),
+          (if $ships and $f.noRollbackTarget then "rollback.plan" else empty end),
           (if $k == "rollback" and $f.rollbackAllowed == false then "rollback.off" else empty end),
           (if $k == "bulk" and $f.bulkMax != null and ($f.count // 1) > $f.bulkMax then "bulk.max" else empty end)
         elif $s == "freeze" then (if $ships and $f.freeze then "freeze.active" else empty end)

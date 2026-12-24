@@ -148,6 +148,14 @@ notes_of() {
     f' CHANGELOG.md
 }
 
+# GitHub refuses a release text over 125,000 characters: stop at a line before and link the rest. Counts bytes (never fewer).
+notes_cap() {  # notes_cap <max bytes> <link>; stdin: the notes
+  LC_ALL=C awk -v max="$1" -v link="$2" '
+    { n += length($0) + 1 }
+    n <= max { print }
+    END { if (n > max) print "\n[All changes](" link ")" }'
+}
+
 publishing() { [ "$mode" != build ]; }
 
 # NOTARY_DEADLINE: the longest the whole wait for Apple may take (the loop below is 30 rounds of up to 30 minutes).
@@ -494,7 +502,7 @@ fi
 notes="$(mktemp)"; TMPS+=("$notes")
 # The brew name follows the tap repository (owner/homebrew-tap is owner/tap), as written further down.
 _tap="${TAP_REPO:-${REPO%%/*}/homebrew-tap}"; BREW_TAP="${_tap%%/*}/${_tap#*/homebrew-}"
-{ notes_of
+{ notes_of | notes_cap 120000 "https://github.com/$REPO/blob/$TAG/CHANGELOG.md"
   printf '\nNotarized by Apple: opens without a warning.\n\nSHA-256 of the zip: `%s`\n' "$SHA"
   printf '\nThe CLI on its own (macOS, Linux, CI): `curl -fsSL https://deploycenter.app/install.sh | sh` or `brew install %s/deploys`. SHA-256 of %s: `%s`\n' "$BREW_TAP" "$(basename "$CLI")" "$CLI_SHA"; } > "$notes"
 # The zip as it is about to go up, unpacked: seal, architectures and ticket are read before the upload (the check on the
@@ -503,12 +511,12 @@ pre_dir="$(mktemp -d)"; TMPS+=("$pre_dir")
 ditto -x -k "$ZIP" "$pre_dir" && [ -d "$pre_dir/$(basename "$APP")" ] || die "$ZIP cannot be unpacked"
 # (scripts/verify-app.sh: seal, Hardened Runtime, entitlements, architectures and ticket; the Gatekeeper check follows on the download.)
 scripts/verify-app.sh "$ZIP" --skip-gatekeeper --archs "arm64 x86_64" || die "the app in $ZIP fails scripts/verify-app.sh (above); nothing was uploaded"
-# The packed CLI runs from inside the app, and every file of providers/ and lib/ is in it (a file missing here is found by the user otherwise).
+# The packed CLI runs from inside the app, and every file of providers/ and lib/ and the pre-push hook are in it (a file missing here is found by the user otherwise).
 pre_app="$pre_dir/$(basename "$APP")"
 pre_ver="$(DEPLOYS_TESTING=1 HOME="$pre_dir" "$pre_app/Contents/Resources/deploys" --version 2>&1)" \
   || die "deploys --version fails inside the app in $ZIP (\"$pre_ver\"); nothing was uploaded"
 case "$pre_ver" in *"$VERSION"*) ;; *) die "deploys inside the app says \"$pre_ver\", not $VERSION; nothing was uploaded" ;; esac
-for f in $(git ls-tree -r --name-only "$COMMIT" -- providers lib | grep '\.sh$'); do
+for f in $(git ls-tree -r --name-only "$COMMIT" -- providers lib | grep '\.sh$') integrations/hooks/pre-push; do
   [ -f "$pre_app/Contents/Resources/$f" ] || die "$f is in $COMMIT but not in the app in $ZIP; nothing was uploaded"
 done
 rm -rf "$pre_dir"

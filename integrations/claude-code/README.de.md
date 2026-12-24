@@ -180,7 +180,7 @@ zweimal hintereinander.
   Werkzeugaufruf und genehmigt keine Berechtigung.
 - **Einen hängenden Aufruf beenden** (`deploys control abort <sitzung> --yes`, oder `/deploy-center:deploys-sessions`
   nach deinem Ja) beendet diesen Aufruf und seine Prozesse, und die Sitzung erfährt, warum. Ohne `--yes` listet es sie nur.
-- **Grenzen.** Eine untätige Sitzung (sie wartet auf dich) liest eine Nachricht erst bei ihrem nächsten Schritt.
+- **Grenzen.** Eine untätige Sitzung (sie wartet auf dich) liest eine Nachricht erst, wenn du dort tippst: Vorher läuft kein Hook.
   Cloud-Sitzungen sind nicht erreichbar, weil ihre Dateien nicht auf diesem Mac liegen. Die Posteingangsdateien kannst
   nur du lesen.
 

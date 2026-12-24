@@ -4,7 +4,7 @@
 mkdir -p "$tmp/lc"; printf '#!/bin/bash\nexit 0\n' > "$tmp/lc/launchctl"; chmod +x "$tmp/lc/launchctl"; export PATH="$tmp/lc:$PATH"
 echo '{"budget":25}' > "$DEPLOYS_CONFIG/budget.json"
 echo '{"token":"ghp_abcdefgh12345678"}' > "$DEPLOYS_CONFIG/prices.json"
-has "a first backup" "$(cli settings backup 2>/dev/null)" "Backed up 2 file(s)"
+has "a first backup" "$(cli settings backup 2>/dev/null)" "Backed up 3 file(s)"
 dir="$DEPLOYS_CONFIG/backups"
 expect "one file" "$(ls "$dir" | awk '/^settings-/{n++} END{print n+0}')" "1"
 expect "the folder is 0700" "$(stat -c %a "$dir" 2>/dev/null || stat -f %Lp "$dir")" "700"
@@ -25,7 +25,7 @@ expect "one second: --keep 2 keeps two" "$(ls "$tmp/same" | awk '/^settings-/{n+
 expect "one second: the newest holds the last change" "$(jq -c '.files["budget.json"]' "$tmp/same/$(ls "$tmp/same" | sort -r | head -n 1)")" '{"budget":7}'
 expect "one second: the numbers go on" "$(ls "$tmp/same" | sort | tr '\n' ' ')" "settings-2026-01-02-030405-03.json settings-2026-01-02-030405-04.json "
 has "backups lists them" "$(cli settings backups)" "file(s)"
-expect "backups --json, newest first" "$(cli settings backups --json | jq -c '[.[0].files, length]')" '[["budget.json","providers.json"],2]'
+expect "backups --json, newest first" "$(cli settings backups --json | jq -c '[.[0].files, length]')" '[["budget.json","providers.json","vercel-repos.json"],2]'
 # back from a backup: settings import
 echo '{"budget":99}' > "$DEPLOYS_CONFIG/budget.json"
 cli settings import "$dir/$(ls "$dir" | sort -r | head -n 1)" --yes >/dev/null

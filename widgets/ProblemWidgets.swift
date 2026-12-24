@@ -67,7 +67,7 @@ struct OutagesView: View {
                     .font(.callout.weight(.medium)).warnText()
                 Spacer(minLength: 0)
             } else if bad.isEmpty && snap.failed > 0 {
-                // The snapshot lists ten rows at most: the failures are counted even when none of them is listed.
+                // The snapshot may list fewer rows than there are: the failures are counted even when none of them is listed.
                 Spacer(minLength: 0)
                 Label(w.n(snap.failed, ("failed deploy", "fehlgeschlagener Deploy"), ("failed deploys", "fehlgeschlagene Deploys")), systemImage: "xmark.octagon.fill")
                     .font(.callout.weight(.medium)).badText().widgetAccentable()
