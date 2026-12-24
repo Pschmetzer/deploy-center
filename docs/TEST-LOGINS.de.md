@@ -16,6 +16,8 @@ deploys logins test create shop       # Benutzername + zufälliges Passwort; das
 
 `deploys logins test list` zeigt, wo jedes Projekt steht: `ready`, `missing`, `needs-approval`, `no-description` (das Repo sagt
 noch nicht, wie) oder `no-login` (im Repo gibt es keine Anmeldung, etwa bei einer reinen Website: nichts anzulegen, und es zählt nicht als offen).
+Projekte aus demselben Repo teilen sich sein Konto (`shared`). In `~/.config/deploys/test-logins-config.json` teilt `{"shop-ui": {"sameAs": "shop"}}`
+ein Konto über Repos hinweg, und `{"flyer": {"login": false}}` sagt, dass ein Projekt keine Anmeldung hat.
 In der App zeigt das Fenster Anmeldungen im Abschnitt „Testkonten“ dasselbe, dazu „Vorschlag …“ für ein Projekt, das noch nicht sagt, wie.
 
 ## Die Datei
