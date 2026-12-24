@@ -1273,8 +1273,7 @@ final class SessionControlStore: ObservableObject {
     }
     private var messageTimer: Task<Void, Never>?
     func clearMessage() { message = nil }
-    /// The session a notification click asked for (SessionMark.swift).
-    @Published var marked: String?
+    @Published var marked: String?   // the session a notification click asked for (SessionMark.swift)
     /// The last message sent to each session in this run of the app (IDEEN-19 6); only in memory.
     /// The step count of a session when the last message went to it (IDEEN-28 1).
     @Published private(set) var sentTools: [String: Double] = [:]

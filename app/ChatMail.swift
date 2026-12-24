@@ -18,24 +18,26 @@ enum ChatMail {
         }
     }
 
-    /// `control/delivered-<session>.log`: "time<tab>event<tab>text" per line.
+    /// `control/delivered-<session>.log`: "time<tab>event<tab>text" per line. The hook's own "go on" nudge stands
+    /// there too and is left out: nobody sent it.
     static func delivered(_ data: Data) -> [Entry] {
         String(decoding: data, as: UTF8.self).split(separator: "\n").compactMap { line in
             let f = line.split(separator: "\t", maxSplits: 2, omittingEmptySubsequences: false)
-            guard f.count == 3, let at = Double(f[0]) else { return nil }
+            guard f.count == 3, let at = Double(f[0]), !f[2].hasPrefix("go on: the turn ended") else { return nil }
             return Entry(at: at, text: String(f[2]))
         }
     }
 
-    /// The chat with the last 20 handed over messages at their time and the waiting ones at the end. `seen`: what
-    /// waited at an earlier look; one that left the inbox with nothing handed over since was withdrawn (a hand-over
-    /// takes the whole inbox).
-    static func merged(_ chat: [AgentMessage], box: Box, seen: [Entry]) -> [AgentMessage] {
+    /// The chat with the last 20 handed over messages at their time and the waiting ones at the end. `left`: what
+    /// waited at an earlier look, with the time it was first found gone from the inbox. Nothing handed over between
+    /// its sending and then: it was withdrawn (a hand-over empties the inbox). A later hand-over is another message's.
+    static func merged(_ chat: [AgentMessage], box: Box, left: [Entry: Double]) -> [AgentMessage] {
         func bubble(_ e: Entry, _ state: State) -> AgentMessage {
             AgentMessage(role: "user", text: e.text, at: Date(timeIntervalSince1970: e.at), mail: state)
         }
         var past = box.delivered.suffix(20).map { bubble($0, $0.text.hasPrefix("inbox refused") ? .refused : .delivered) }
-        past += seen.filter { e in !box.waiting.contains(e) && !box.delivered.contains { $0.at >= e.at } }.map { bubble($0, .withdrawn) }
+        past += left.filter { e, gone in !box.waiting.contains(e) && !box.delivered.contains { $0.at >= e.at && $0.at <= gone } }
+            .map { bubble($0.key, .withdrawn) }
         var out = chat
         // Older than the part of the chat that is shown: not piled up at its top.
         let from = chat.first?.at ?? .distantPast
@@ -68,12 +70,15 @@ enum ChatMail {
                    delivered: (try? Data(contentsOf: f.delivered)).map { delivered($0) } ?? [])
     }
 
-    /// What was seen waiting, per session; only while the app runs.
-    @MainActor private static var seen: [String: [Entry]] = [:]
+    /// What was seen waiting, per session, with the time it was first found gone (`.infinity` while it waits);
+    /// only while the app runs.
+    @MainActor private static var left: [String: [Entry: Double]] = [:]
     @MainActor static func add(_ box: Box, to chat: [AgentMessage], session: String) -> [AgentMessage] {
-        let known = seen[session] ?? []
-        let all = known + box.waiting.filter { !known.contains($0) }
-        if !all.isEmpty { seen[session] = all }
-        return merged(chat, box: box, seen: all)
+        var known = left[session] ?? [:]
+        let now = Date().timeIntervalSince1970
+        for (e, gone) in known where gone == .infinity && !box.waiting.contains(e) { known[e] = now }
+        for e in box.waiting { known[e] = .infinity }
+        if !known.isEmpty { left[session] = known }
+        return merged(chat, box: box, left: known)
     }
 }

@@ -41,8 +41,9 @@ enum Notify {
     /// handed to the system, so a caller marks it as sent only then.
     static func remind(_ title: String, _ body: String, id: String = NotifyRouter.reminderId, failed: Bool = false, then: (@MainActor (Bool) -> Void)? = nil) {
         let d = UserDefaults.standard
-        // Held back: not listed either, the caller tells it again afterwards.
-        guard !held(d) else { then?(false); return }
+        let quiet = held(d)
+        // Held back with `then`: not listed either, the caller tells it again afterwards.
+        guard !quiet || then == nil else { then?(false); return }
         // A note about a cloud session offers its pull request and muting the repo.
         var category: String?, info: [String: String] = [:]
         if let s = SessionNote.parse(id) {
@@ -52,7 +53,8 @@ enum Notify {
             info = ["repo": s.repo, "url": row?.url ?? s.searchURL?.absoluteString ?? ""]
         }
         keep(title, body, ok: !failed, link: NotifyTarget.url(id: id, info: info))
-        guard available else { then?(false); return }
+        // Without `then` nobody tells it again: listed above, but it does not ring.
+        guard available, !quiet else { then?(false); return }
         // "Neutral notifications" holds for reminders, sessions and the day and week summaries too: they carry
         // project names, pull request titles and branches of private repos.
         let n = neutralText(title, body, failed: false, neutral: d.bool(forKey: PrefKeys.neutralNotifications))
