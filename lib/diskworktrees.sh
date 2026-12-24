@@ -18,7 +18,9 @@ disk_wt_sessions() {
   local l rc=0; l="$(disk_find "$sd" -name 'local_*.json')" || rc=$?
   [ "$rc" != 124 ] || { echo "The Claude app sessions could not be listed in time: worktrees left alone." >&2; return 1; }
   [ -n "$l" ] || return 0
-  while IFS= read -r l; do jq -r 'select(.isArchived != true) | .cwd // empty' "$l" 2>/dev/null || true; done <<<"$l" | sort -u
+  # Both as written and with symlinks resolved, as git names a worktree.
+  while IFS= read -r l; do jq -r 'select(.isArchived != true) | .cwd // empty' "$l" 2>/dev/null || true; done <<<"$l" |
+    while IFS= read -r l; do printf '%s\n' "$l"; (cd -P "$l" 2>/dev/null && pwd -P) || true; done | sort -u
 }
 
 # Whether <worktree>, or a folder in it, is on the list (one folder per line).
@@ -195,6 +197,8 @@ disk_retire_worktree() {  # disk_retire_worktree <worktree> <repo>
   local wt="$1" repo="$2" name dest ign kb sha="" tag n branch=""
   ! git_hidden_changes "$wt" || return 1   # no backup would hold them, and git removes them without a word
   name="$(basename "$repo")-$(basename "$wt")"
+  # It becomes part of a ref name: what git refuses there (a space in a folder name) turns into "_".
+  name="$(printf '%s' "$name" | tr ' ~^:?*[\\\t\n' '_' | sed 's/\.\./_/g; s/@{/_/g; s/^\./_/; s/\.$/_/; s/\.lock$/_lock/')"
   # A worktree of the same name retired earlier keeps its backup: the ref and the folder get a number.
   # The folder is made here (mkdir without -p fails when it is there), so two retirements at once never share a name.
   local b="$name" i=1
@@ -213,12 +217,12 @@ disk_retire_worktree() {  # disk_retire_worktree <worktree> <repo>
   if [ -n "$ign" ]; then
     kb="$(cd "$wt" && printf '%s\n' "$ign" | disk_sum_kb)"
     disk_kb_fits "$kb" 51200 || { rmdir "$dest" 2>/dev/null; return 1; }
-    (cd "$wt" && printf '%s\n' "$ign" | while IFS= read -r f; do mkdir -p "$dest/$(dirname "$f")" && cp -pP "$f" "$dest/$f" || exit 1; done) || return 1
+    (cd "$wt" && printf '%s\n' "$ign" | while IFS= read -r f; do mkdir -p "$dest/$(dirname "$f")" && cp -pP "$f" "$dest/$f" || exit 1; done) || { disk_retire_discard "$wt" "$dest"; return 1; }
   fi
   if [ -n "$dirty" ]; then
     # The stash list is shared with the main checkout and every worktree: find the own entry by its tag.
     tag="deploy-center backup of $(basename "$wt") [$name $$-$RANDOM]"
-    git -C "$wt" stash push -u -q -m "$tag" || return 1
+    git -C "$wt" stash push -u -q -m "$tag" || { disk_retire_discard "$wt" "$dest"; return 1; }
     sha="$(git -C "$repo" stash list --format='%H %gs' 2>/dev/null | DISK_T="$tag" awk 'index($0, ENVIRON["DISK_T"]) { print $1; exit }')"
     [ -n "$sha" ] || return 1
     git -C "$repo" update-ref "refs/deploy-center/backup/$name" "$sha" "" || { disk_stash_back "$wt" "$sha"; return 1; }   # "": only if it is new
@@ -228,7 +232,11 @@ disk_retire_worktree() {  # disk_retire_worktree <worktree> <repo>
   # A worktree without ignored files leaves no empty folder behind.
   rmdir "$dest" 2>/dev/null || true
   # Without --force: git looks once more, and keeps a worktree with anything changed or new since the backup.
-  git -C "$repo" worktree remove "$wt" || { [ -z "$sha" ] || disk_stash_back "$wt" "$sha"; return 1; }
+  # A worktree that stays leaves no copy or ref behind (every run would add one), unless its changes did not come back.
+  if ! git -C "$repo" worktree remove "$wt"; then
+    [ -z "$sha" ] || { disk_stash_back "$wt" "$sha" && git -C "$repo" update-ref -d "refs/deploy-center/backup/$name" "$sha"; } || return 1
+    disk_retire_discard "$wt" "$dest"; return 1
+  fi
   disk_backup_note "$repo" "$name" "$branch" "$sha" "$dest"
   git -C "$repo" worktree prune 2>/dev/null || true
 }
@@ -247,7 +255,16 @@ disk_backup_note() {  # disk_backup_note <repo> <name> <branch> <stash sha> <des
 # Put the stashed changes of a worktree that stays back into it.
 disk_stash_back() {  # disk_stash_back <worktree> <stash commit>
   git -C "$1" stash apply -q --index "$2" >/dev/null 2>&1 || git -C "$1" stash apply -q "$2" >/dev/null 2>&1 ||
-    echo "Could not put the changes back. They are safe: git -C $(printf '%q' "$1") stash apply $2" >&2
+    { echo "Could not put the changes back. They are safe: git -C $(printf '%q' "$1") stash apply $2" >&2; return 1; }
+}
+
+# The copies a retirement just made go again, only when the worktree still has every one of them, byte for byte.
+disk_retire_discard() {  # disk_retire_discard <worktree> <backup folder>
+  local f
+  while IFS= read -r -d '' f; do
+    cmp -s "$f" "$1/${f#"$2"/}" || return 0
+  done < <(find "$2" ! -type d -print0 2>/dev/null)
+  rm -rf -- "$2"
 }
 
 # Your own scratch folders (disk.json "scratchDirs": ["~/.cache/myproj-*", ...]; nothing without it): matching folders
