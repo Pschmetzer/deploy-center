@@ -15,6 +15,11 @@ enum SiteShot {
     static func file(_ project: String, before: Bool) -> URL {
         dir.appendingPathComponent(fileName(project) + (before ? "-before.png" : "-after.png"))
     }
+    static func exists(_ project: String, before: Bool) -> Bool { FileManager.default.fileExists(atPath: file(project, before: before).path) }
+    /// When the picture was taken (the file's own time: a failed picture leaves the old one with its old time).
+    static func date(_ project: String, before: Bool) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: file(project, before: before).path))?[.modificationDate] as? Date
+    }
     static func has(_ project: String) -> Bool {
         [true, false].allSatisfy { FileManager.default.fileExists(atPath: file(project, before: $0).path) }
     }
@@ -91,31 +96,152 @@ struct SiteShotSettings: View {
     }
 }
 
-/// "Before / after" in the project's details, once there are two pictures.
+enum SiteShotDiff {
+    /// Share of changed pixels and a red mask over them. Both pictures are scaled to the same small size first,
+    /// so single anti-aliased pixels do not count; local only (CoreGraphics).
+    static func compare(_ a: NSImage, _ b: NSImage) -> (percent: Double, mask: NSImage)? {
+        let w = 320, h = 200
+        func pixels(_ img: NSImage) -> [UInt8]? {
+            guard let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil),
+                  let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return nil }
+            ctx.interpolationQuality = .medium
+            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+            guard let data = ctx.data else { return nil }
+            return Array(UnsafeBufferPointer(start: data.assumingMemoryBound(to: UInt8.self), count: w * h * 4))
+        }
+        guard let pa = pixels(a), let pb = pixels(b) else { return nil }
+        var out = [UInt8](repeating: 0, count: w * h * 4)
+        var changed = 0
+        for p in 0..<(w * h) {
+            let o = p * 4
+            let d = abs(Int(pa[o]) - Int(pb[o])) + abs(Int(pa[o + 1]) - Int(pb[o + 1])) + abs(Int(pa[o + 2]) - Int(pb[o + 2]))
+            if d > 60 { // small colour shifts are ignored
+                changed += 1
+                out[o] = 255; out[o + 3] = 150
+            }
+        }
+        let data = Data(out) as CFData
+        guard let provider = CGDataProvider(data: data),
+              let cg = CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4,
+                               space: CGColorSpaceCreateDeviceRGB(),
+                               bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                               provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+        else { return nil }
+        return (Double(changed) * 100 / Double(w * h), NSImage(cgImage: cg, size: NSSize(width: w, height: h)))
+    }
+}
+
+/// "Before / after" in the project's details: from the first picture on, with the time of each.
 struct SiteShotButton: View {
     let project: String
     @State private var open = false
 
+    private var count: Int { [true, false].filter { SiteShot.exists(project, before: $0) }.count }
+
     var body: some View {
-        if SiteShot.has(project) {
+        if count == 1 {
+            Text(L("Before: from the next deploy on", "Vorher gibt es ab dem nächsten Deploy")).font(.caption).foregroundStyle(.secondary)
+            Button(L("Picture of the site …", "Bild der Seite …")) { open = true }.buttonStyle(.link)
+                .sheet(isPresented: $open) { SiteShotSheet(project: project, open: $open) }
+        } else if count == 2 {
             Button(L("Before / after …", "Vorher / nachher …")) { open = true }.buttonStyle(.link)
-                .sheet(isPresented: $open) {
-                    VStack(spacing: 12) {
-                        HStack(alignment: .top, spacing: 12) {
-                            ForEach([true, false], id: \.self) { before in
-                                VStack {
-                                    Text(before ? L("Before", "Vorher") : L("After", "Nachher")).font(.headline)
-                                    if let i = NSImage(contentsOf: SiteShot.file(project, before: before)) {
-                                        Image(nsImage: i).resizable().scaledToFit()
-                                            .accessibilityLabel(before ? L("The site before", "Die Seite vorher") : L("The site after", "Die Seite nachher"))
-                                    }
-                                }
-                            }
-                        }
-                        Button(L("Close", "Schließen")) { open = false }.keyboardShortcut(.cancelAction)
-                    }
-                    .padding(16).frame(width: 900, height: 420)
-                }
+                .sheet(isPresented: $open) { SiteShotSheet(project: project, open: $open) }
         }
     }
+}
+
+struct SiteShotSheet: View {
+    let project: String
+    @Binding var open: Bool
+    @State private var mode = 0 // 0 side by side, 1 overlay, 2 changes marked
+    @State private var mix = 0.5
+    @State private var enlarged: Bool?
+
+    private func image(_ before: Bool) -> NSImage? { NSImage(contentsOf: SiteShot.file(project, before: before)) }
+    private func stamp(_ before: Bool) -> String {
+        let name = before ? L("Before", "Vorher") : L("After", "Nachher")
+        guard let d = SiteShot.date(project, before: before) else { return name }
+        return name + " · " + d.formatted(date: .abbreviated, time: .shortened)
+    }
+    private func picture(_ before: Bool) -> some View {
+        VStack {
+            Text(stamp(before)).font(.headline)
+            if let i = image(before) {
+                Image(nsImage: i).resizable().scaledToFit()
+                    .onTapGesture { enlarged = before }
+                    .accessibilityLabel(before ? L("The site before", "Die Seite vorher") : L("The site after", "Die Seite nachher"))
+                    .accessibilityAddTraits(.isButton)
+            } else {
+                Text(L("No picture yet", "Noch kein Bild")).foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+    }
+
+    var body: some View {
+        let both = image(true) != nil && image(false) != nil
+        VStack(spacing: 12) {
+            if both {
+                Picker("", selection: $mode) {
+                    Text(L("Side by side", "Nebeneinander")).tag(0)
+                    Text(L("Overlay", "Überlagert")).tag(1)
+                    Text(L("Changes", "Änderungen")).tag(2)
+                }.pickerStyle(.segmented).labelsHidden()
+            }
+            Group {
+                if mode == 1, let b = image(true), let a = image(false) {
+                    VStack {
+                        Text(stamp(true) + "  →  " + stamp(false)).font(.headline)
+                        ZStack {
+                            Image(nsImage: b).resizable().scaledToFit()
+                            Image(nsImage: a).resizable().scaledToFit().opacity(mix)
+                        }
+                        Slider(value: $mix, in: 0...1) { Text(L("Before to after", "Vorher zu nachher")) }
+                    }
+                } else if mode == 2, let b = image(true), let a = image(false) {
+                    if let diff = SiteShotDiff.compare(b, a) {
+                        VStack {
+                            Text(L("\(String(format: "%.1f", diff.percent)) % changed", "\(String(format: "%.1f", diff.percent)) % geändert")).font(.headline)
+                            ZStack {
+                                Image(nsImage: a).resizable().scaledToFit()
+                                Image(nsImage: diff.mask).resizable().scaledToFit()
+                            }
+                            Text(L("Red: areas that differ (small colour shifts are ignored). Computed on this Mac.",
+                                   "Rot: Bereiche, die sich unterscheiden (kleine Farbabweichungen zählen nicht). Auf diesem Mac gerechnet."))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    } else {
+                        Text(L("The pictures could not be compared.", "Die Bilder ließen sich nicht vergleichen."))
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 12) { picture(true); picture(false) }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            HStack {
+                Button(L("Show in Finder", "Im Finder zeigen")) {
+                    let urls = [true, false].map { SiteShot.file(project, before: $0) }.filter { FileManager.default.fileExists(atPath: $0.path) }
+                    NSWorkspace.shared.activateFileViewerSelecting(urls)
+                }
+                if let a = image(false) {
+                    ShareLink(item: SiteShot.file(project, before: false), preview: SharePreview(L("The site after", "Die Seite nachher"), image: Image(nsImage: a)))
+                }
+                Spacer()
+                Button(L("Close", "Schließen")) { open = false }.keyboardShortcut(.cancelAction)
+            }
+        }
+        .padding(16).frame(minWidth: 700, idealWidth: 1200, maxWidth: .infinity, minHeight: 420, idealHeight: 760, maxHeight: .infinity)
+        .sheet(item: Binding(get: { enlarged.map { Big(before: $0) } }, set: { enlarged = $0?.before })) { big in
+            VStack {
+                Text(stamp(big.before)).font(.headline)
+                if let i = image(big.before) {
+                    ScrollView([.horizontal, .vertical]) { Image(nsImage: i) }
+                }
+                Button(L("Close", "Schließen")) { enlarged = nil }.keyboardShortcut(.cancelAction)
+            }.padding(16).frame(minWidth: 700, minHeight: 500)
+        }
+    }
+
+    private struct Big: Identifiable { let before: Bool; var id: Bool { before } }
 }
