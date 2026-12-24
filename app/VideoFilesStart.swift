@@ -54,7 +54,7 @@ struct VideoStartView: View {
         .onAppear { recent = VideoProject.recent() }
         .task(id: folders) {
             let folders = folders
-            found = await Task.detached { folders.flatMap { VideoProject.cuts(below: $0) } }.value
+            found = await Task.detached { VideoProject.newestFirst(folders.flatMap { VideoProject.cuts(below: $0) }) }.value
         }
     }
 
