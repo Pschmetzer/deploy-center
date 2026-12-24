@@ -10,3 +10,4 @@
 - A project this Mac has not timed yet takes its usual build time from the history, and a Vercel rollback notes its target there.
 - `deploys deploy-changed --when-green` says when a commit has no checks and starts anyway.
 - A deploy whose result could not be read shows "Status unknown" in orange instead of a red "Failed", and the row menu has "Deploy later".
+- "Handover …" in the command palette shows the handover text to copy, and Shortcuts has a read-only "Share status" action.

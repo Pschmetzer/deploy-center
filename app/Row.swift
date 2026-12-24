@@ -679,7 +679,8 @@ struct Row: View {
         return parts.isEmpty ? base : base + " (" + parts.joined(separator: ", ") + ")"
     }
 
-    /// Built once: a formatter per row and render was the most expensive part of a list update.
+    /// Built once: a formatter per row and render was the most expensive part of a list update. Its language is
+    /// the one at start, like `L()`: a change in Settings applies after a restart.
     private static let relative: RelativeDateTimeFormatter = {
         let f = RelativeDateTimeFormatter()
         f.locale = Locale(identifier: isGerman ? "de_DE" : "en_US")
