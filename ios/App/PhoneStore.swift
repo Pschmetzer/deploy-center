@@ -945,7 +945,7 @@ final class PhoneStore: ObservableObject, DeployStage {
             }
             AuditTrail.record(.init(at: Date(), event: .cancelled, platform: p.provider.rawValue, name: p.shownName,
                                     detail: "Build \(id) canceled from the iPhone", by: auditLogin ?? ""))
-            say(L("Build of \(p.shownName) canceled.", "Build von \(p.shownName) abgebrochen."))
+            say(L("Build of \(p.shownName) canceled.", "Build von \(p.shownName) abgebrochen."), success: true)    // spoken by the toast, felt as success
             if !followed { await reload() }    // a followed deploy ends its loop itself ("canceled" by this mark, not a failure)
         } catch { userCanceled.remove(p.key); say(describe(error, p.provider), error: true) }
     }
