@@ -99,7 +99,7 @@
     "name": "Do skipped builds cost money?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "A skipped build is cancelled before the build command runs. Check your usage page to see how your plan counts it; it is far less than a full build."
+     "text": "The build command does not run, but Vercel still counts the cancelled deployment against your deployment quota and your concurrent build slots. So that none is created at all, set git.deploymentEnabled to false in vercel.json or turn auto-deploy off."
     }
    },
    {
@@ -188,7 +188,7 @@ deploys deploy-changed --yes</code></pre>
 <h2 id="faq">Questions</h2>
   <details><summary>Why does one push start several builds?</summary><p>Every Vercel project connected to the repository builds on a push. A monorepo with a web app, docs and an admin app builds three times, even if only the docs changed.</p></details>
   <details><summary>Does Vercel support [skip ci]?</summary><p>Do not rely on it. An Ignored Build Step that checks <code>VERCEL_GIT_COMMIT_MESSAGE</code>, as shown above, works on every plan and you control the phrase.</p></details>
-  <details><summary>Do skipped builds cost money?</summary><p>A skipped build is cancelled before the build command runs. Check your usage page to see how your plan counts it; it is far less than a full build.</p></details>
+  <details><summary>Do skipped builds cost money?</summary><p>The build command does not run, but Vercel still counts the cancelled deployment against your deployment quota and your concurrent build slots. So that none is created at all, set <code>git.deploymentEnabled</code> to false in <code>vercel.json</code> or turn auto-deploy off.</p></details>
   <details><summary>How much can I save?</summary><p>That depends on your pushes, projects and cost per build. The <a href="/vercel-build-cost-calculator/">build cost calculator</a> works it out with your numbers.</p></details>
 
 <div class="ctabox">

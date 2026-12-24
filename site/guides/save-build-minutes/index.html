@@ -91,7 +91,7 @@
     "name": "Does a skipped build cost anything?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "A skipped build is cancelled before your build command runs, so it is much cheaper than a full build. Check your host's usage page to see how your plan counts it."
+     "text": "Its build command does not run. It is not free on Vercel, though: Vercel still counts the cancelled deployment against your deployment quota and your concurrent build slots. So that none is created at all, set git.deploymentEnabled to false in vercel.json or turn auto-deploy off. On other hosts, check the usage page to see how your plan counts it."
     }
    },
    {
@@ -216,7 +216,7 @@ deploys price set vercel 0.008   # your price of one build minute, where no bill
 
 <h2 id="faq">Questions</h2>
   <details><summary>Is it cheaper to have fewer builds or faster builds?</summary><p>Fewer. A build that never starts costs nothing, while a faster build still runs once per push. Do both, in that order.</p></details>
-  <details><summary>Does a skipped build cost anything?</summary><p>A skipped build is cancelled before your build command runs, so it is much cheaper than a full build. Check your host's usage page to see how your plan counts it.</p></details>
+  <details><summary>Does a skipped build cost anything?</summary><p>Its build command does not run. It is not free on Vercel, though: Vercel still counts the cancelled deployment against your deployment quota and your concurrent build slots. So that none is created at all, set <code>git.deploymentEnabled</code> to false in <code>vercel.json</code> or turn auto-deploy off. On other hosts, check the usage page to see how your plan counts it.</p></details>
   <details><summary>Do these tips work on every host?</summary><p>The counting and the order do. The settings differ per host, so the steps link to one guide per host.</p></details>
   <details><summary>Where do I see my real numbers?</summary><p>On your host's usage or billing page. <code>deploys costs</code> shows Vercel's charges per day, and <code>deploys simulate</code> estimates the rest from your own deploy history.</p></details>
 

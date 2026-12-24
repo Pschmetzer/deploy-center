@@ -192,7 +192,7 @@ deploys simulate        <span class="c"># an estimate: auto-deploy for a month a
   <li>Skip projects a commit did not touch in a monorepo: <a href="/guides/stop-vercel-building-every-push/">stop Vercel building every push</a>.</li>
   <li>Turn off auto-deploy for production and deploy once when you are ready: <a href="/guides/disable-vercel-auto-deploy/">disable Vercel auto-deploy</a>.</li>
 </ol>
-<p>A build that is skipped never reaches the build command. Faster builds help after that, but every build you remove is a build that never queues.</p>
+<p>A build skipped by the Ignored Build Step never reaches the build command, but Vercel still counts the cancelled deployment against your deployment quota and your concurrent build slots. A deployment that is never created (<code>git.deploymentEnabled</code> set to false in <code>vercel.json</code>, or auto-deploy off) never queues. Faster builds help after that.</p>
 <div class="note"><p><b>Trade-offs.</b> Fewer builds mean fewer preview links in review and a fix that is not live until you deploy it. Keep previews where people review.</p></div>
 <h2>In Deploy Center</h2>
 <p><a href="/">Deploy Center</a> shows the charges, the simulation and, after you switched auto-deploy off, a ledger of the builds you did not start. <code>deploys deploy-changed --yes</code> deploys only what changed, and the setting for builds at the same time keeps a bulk deploy from queueing everything at once. See <a href="/docs/savings/">savings</a>.</p>

@@ -233,7 +233,7 @@ git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- . ../../packages/ui</code
 <ul>
   <li><b>Shared code.</b> A change in <code>packages/ui</code> must build every app that imports it. List shared folders in each rule.</li>
   <li><b>Root files.</b> A changed lockfile, a root config or a CI file can affect every app. Decide whether they count.</li>
-  <li><b>A skipped build is not a deploy.</b> The host cancels it, so production stays on the last build. Check that a real change still builds.</li>
+  <li><b>A skipped build is not a deploy.</b> The host cancels it, so production stays on the last build. Vercel still counts it against your deployment quota and concurrent build slots. Check that a real change still builds.</li>
   <li><b>Test the rule.</b> Run it locally and print the exit code before you rely on it.</li>
 </ul>
 <div class="note"><p><b>When rules are too much.</b> If production should simply go live when you decide, <a href="/guides/ignored-build-step-or-auto-deploy-off/">turning auto-deploy off</a> is one switch per project instead of one rule per project.</p></div>

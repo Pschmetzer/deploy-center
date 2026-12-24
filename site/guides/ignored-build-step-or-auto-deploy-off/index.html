@@ -91,7 +91,7 @@
     "name": "Does a skipped build cost anything?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "The Ignored Build Step runs after Vercel has created the deployment and cloned the repository, and it cancels the build before your build command runs. That is much cheaper than a build; your usage page shows how your plan counts it."
+     "text": "The Ignored Build Step runs after Vercel has created the deployment and cloned the repository, and it cancels the build before your build command runs. The build command does not run, but Vercel still counts the cancelled deployment against your deployment quota and your concurrent build slots. So that none is created at all, set git.deploymentEnabled to false in vercel.json or turn auto-deploy off."
     }
    },
    {
@@ -188,7 +188,7 @@
 
 <h2 id="faq">Questions</h2>
   <details><summary>Can I keep preview builds and still deploy production by hand?</summary><p>Yes, with an Ignored Build Step that skips production: exit 0 skips a build, so bash -c '[ "$VERCEL_ENV" = production ] &amp;&amp; exit 0 || exit 1' builds previews and leaves production to you. With auto-deploy off in Deploy Center there is no Git connection on Vercel, so a push builds no preview; deploys vercel deploy &lt;project&gt; --preview builds one by hand.</p></details>
-  <details><summary>Does a skipped build cost anything?</summary><p>The Ignored Build Step runs after Vercel has created the deployment and cloned the repository, and it cancels the build before your build command runs. That is much cheaper than a build; your usage page shows how your plan counts it.</p></details>
+  <details><summary>Does a skipped build cost anything?</summary><p>The Ignored Build Step runs after Vercel has created the deployment and cloned the repository, and it cancels the build before your build command runs. The build command does not run, but Vercel still counts the cancelled deployment against your deployment quota and your concurrent build slots. So that none is created at all, set <code>git.deploymentEnabled</code> to false in <code>vercel.json</code> or turn auto-deploy off.</p></details>
   <details><summary>Which is less work for many projects?</summary><p>An Ignored Build Step is set per project and a broken script builds instead of skipping. deploys vercel autodeploy-off --all turns auto-deploy off for every Vercel project at once.</p></details>
   <details><summary>Can I go back?</summary><p>Yes. Remove the Ignored Build Step setting, or run deploys vercel autodeploy-on &lt;project&gt; to connect Git again from the repo Deploy Center wrote down.</p></details>
 

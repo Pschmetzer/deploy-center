@@ -92,7 +92,7 @@
     "name": "Kostet ein übersprungener Build etwas?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Der Anbieter bricht ihn ab. Wie ein abgebrochener Build abgerechnet wird, bestimmt der Anbieter, prüfe also deinen Tarif."
+     "text": "Der Anbieter bricht ihn ab. Vercel zählt ihn trotzdem für dein Deployment-Kontingent und deine gleichzeitigen Builds; bei anderen Anbietern prüfe deinen Tarif."
     }
    },
    {
@@ -147,7 +147,7 @@
 <p class="langnote"><a href="/blog/ignored-build-step-or-deploy-by-hand/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="rule">Was eine Regel von dir verlangt</h2>
-<p>Eine Regel läuft bei jedem Push, und ihr Exit-Code entscheidet: Exit 0 überspringt den Build, alles andere baut. Sie ist präzise, weil sie sehen kann, welche Ordner sich geändert haben. Sie ist auch Code, den du pflegst: Sie bricht, wenn ein Ordner umzieht, sie kann ein geteiltes Paket übersehen, und ein Skript mit Fehler ist ein Build, den du nicht starten wolltest. Ein übersprungener Build wird vom Anbieter abgebrochen; er ist kein Deploy.</p>
+<p>Eine Regel läuft bei jedem Push, und ihr Exit-Code entscheidet: Exit 0 überspringt den Build, alles andere baut. Sie ist präzise, weil sie sehen kann, welche Ordner sich geändert haben. Sie ist auch Code, den du pflegst: Sie bricht, wenn ein Ordner umzieht, sie kann ein geteiltes Paket übersehen, und ein Skript mit Fehler ist ein Build, den du nicht starten wolltest. Ein übersprungener Build wird vom Anbieter abgebrochen, es geht also nichts live. Vercel zählt ihn trotzdem für dein Deployment-Kontingent und deine gleichzeitigen Builds.</p>
 <h2 id="switch">Was ein Schalter von dir verlangt</h2>
 <p>Bei abgeschaltetem Auto-Deploy baut nichts, bis du es startest, es gibt also keine Regel zu pflegen. Der Preis: Jemand muss deployen. Dafür sind <code>deploys changed</code> und <code>deploy-changed</code> da: Sie listen, was wartet, und starten es, wenn du mit <code>--yes</code> bestätigst.</p>
 <h2 id="pick">So wählst du</h2>
@@ -158,7 +158,7 @@
 
 <h2 id="faq">Fragen</h2>
   <details><summary>Kann ich beides nutzen?</summary><p>Ja. Auto-Deploy aus für Production und eine Regel für Previews ist eine übliche Mischung.</p></details>
-  <details><summary>Kostet ein übersprungener Build etwas?</summary><p>Der Anbieter bricht ihn ab. Wie ein abgebrochener Build abgerechnet wird, bestimmt der Anbieter, prüfe also deinen Tarif.</p></details>
+  <details><summary>Kostet ein übersprungener Build etwas?</summary><p>Der Anbieter bricht ihn ab. Vercel zählt ihn trotzdem für dein Deployment-Kontingent und deine gleichzeitigen Builds; bei anderen Anbietern prüfe deinen Tarif.</p></details>
   <details><summary>Was lässt sich leichter zurücknehmen?</summary><p>Der Schalter. Auto-Deploy wieder einzuschalten ist eine Einstellung; eine Regel ist ein Skript, das du entfernen oder reparieren musst.</p></details>
 
 <div class="ctabox">

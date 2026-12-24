@@ -91,7 +91,7 @@
     "name": "Kostet ein übersprungener Build etwas?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Der Ignored Build Step läuft, nachdem Vercel das Deployment angelegt und das Repository geklont hat, und bricht den Build ab, bevor dein Build-Befehl läuft. Das ist viel billiger als ein Build; deine Usage-Seite zeigt, wie dein Tarif ihn zählt."
+     "text": "Der Ignored Build Step läuft, nachdem Vercel das Deployment angelegt und das Repository geklont hat, und bricht den Build ab, bevor dein Build-Befehl läuft. Der Build-Befehl läuft nicht, aber Vercel zählt das abgebrochene Deployment trotzdem für dein Deployment-Kontingent und deine gleichzeitigen Builds. Damit gar keins entsteht, setze git.deploymentEnabled in vercel.json auf false oder schalte Auto-Deploy ab."
     }
    },
    {
@@ -188,7 +188,7 @@
 
 <h2 id="fragen">Fragen</h2>
   <details><summary>Kann ich Vorschau-Builds behalten und die Produktion trotzdem von Hand deployen?</summary><p>Ja, mit einem Ignored Build Step, der die Produktion überspringt: Exit 0 überspringt einen Build, also baut <code>bash -c '[ "$VERCEL_ENV" = production ] &amp;&amp; exit 0 || exit 1'</code> Vorschauen und überlässt die Produktion dir. Mit Auto-Deploy aus in Deploy Center gibt es auf Vercel keine Git-Verbindung, also baut ein Push keine Vorschau; <code>deploys vercel deploy &lt;project&gt; --preview</code> baut eine von Hand.</p></details>
-  <details><summary>Kostet ein übersprungener Build etwas?</summary><p>Der Ignored Build Step läuft, nachdem Vercel das Deployment angelegt und das Repository geklont hat, und bricht den Build ab, bevor dein Build-Befehl läuft. Das ist viel billiger als ein Build; deine Usage-Seite zeigt, wie dein Tarif ihn zählt.</p></details>
+  <details><summary>Kostet ein übersprungener Build etwas?</summary><p>Der Ignored Build Step läuft, nachdem Vercel das Deployment angelegt und das Repository geklont hat, und bricht den Build ab, bevor dein Build-Befehl läuft. Der Build-Befehl läuft nicht, aber Vercel zählt das abgebrochene Deployment trotzdem für dein Deployment-Kontingent und deine gleichzeitigen Builds. Damit gar keins entsteht, setze <code>git.deploymentEnabled</code> in <code>vercel.json</code> auf false oder schalte Auto-Deploy ab.</p></details>
   <details><summary>Was ist bei vielen Projekten weniger Arbeit?</summary><p>Ein Ignored Build Step wird je Projekt eingestellt, und ein kaputtes Skript baut, statt zu überspringen. <code>deploys vercel autodeploy-off --all</code> schaltet Auto-Deploy für alle Vercel-Projekte auf einmal ab.</p></details>
   <details><summary>Kann ich zurück?</summary><p>Ja. Entferne die Einstellung für den Ignored Build Step, oder verbinde Git mit <code>deploys vercel autodeploy-on &lt;project&gt;</code> wieder, aus dem Repository, das Deploy Center sich notiert hat.</p></details>
 

@@ -192,7 +192,7 @@ deploys simulate        <span class="c"># Schätzung: ein Monat Auto-Deploy gege
   <li>Überspringe in einem Monorepo die Projekte, die ein Commit nicht angefasst hat: <a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen lassen</a>.</li>
   <li>Schalte den Auto-Deploy für Produktion ab und deploye einmal, wenn du bereit bist: <a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel Auto-Deploy abschalten</a>.</li>
 </ol>
-<p>Ein übersprungener Build kommt nie beim Build-Befehl an. Schnellere Builds helfen danach, aber jeder gestrichene Build stellt sich nie in die Warteschlange.</p>
+<p>Ein vom Ignored Build Step übersprungener Build kommt nie beim Build-Befehl an, aber Vercel zählt das abgebrochene Deployment trotzdem für dein Deployment-Kontingent und deine gleichzeitigen Builds. Ein Deployment, das gar nicht entsteht (<code>git.deploymentEnabled</code> in <code>vercel.json</code> auf false, oder Auto-Deploy aus), stellt sich nie in die Warteschlange. Schnellere Builds helfen danach.</p>
 <div class="note"><p><b>Was du dafür in Kauf nimmst.</b> Weniger Builds heißen weniger Vorschau-Links im Review und ein Fix, der erst live ist, wenn du ihn deployst. Behalte Vorschauen dort, wo Menschen prüfen.</p></div>
 <h2 id="deploy-center">In Deploy Center</h2>
 <p><a href="/de/">Deploy Center</a> zeigt die Kosten, die Simulation und, nachdem du Auto-Deploy ausgeschaltet hast, das Ledger der Builds, die du nicht gestartet hast. <code>deploys deploy-changed --yes</code> deployt nur das Geänderte, und die Einstellung für gleichzeitige Builds verhindert, dass ein Sammel-Deploy alles auf einmal in die Warteschlange stellt. Mehr dazu unter <a href="/de/docs/savings/">Ersparnis</a>.</p>

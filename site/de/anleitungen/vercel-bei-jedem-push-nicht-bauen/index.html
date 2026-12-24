@@ -99,7 +99,7 @@
     "name": "Kosten übersprungene Builds Geld?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Ein übersprungener Build wird abgebrochen, bevor der Build-Befehl läuft. Sieh auf deiner Usage-Seite nach, wie dein Tarif das zählt; es ist weit weniger als ein voller Build."
+     "text": "Der Build-Befehl läuft nicht, aber Vercel zählt das abgebrochene Deployment trotzdem für dein Deployment-Kontingent und deine gleichzeitigen Builds. Damit gar keins entsteht, setze git.deploymentEnabled in vercel.json auf false oder schalte Auto-Deploy ab."
     }
    },
    {
@@ -232,7 +232,7 @@ deploys deploy-changed --yes</code></pre>
 <h2 id="fragen">Fragen</h2>
   <details><summary>Warum startet ein Push mehrere Builds?</summary><p>Jedes Vercel-Projekt, das mit dem Repository verbunden ist, baut bei einem Push. Ein Monorepo mit Web-App, Doku und Admin-App baut dreimal, auch wenn sich nur die Doku geändert hat.</p></details>
   <details><summary>Unterstützt Vercel [skip ci]?</summary><p>Verlass dich nicht darauf. Ein Ignored Build Step, der <code>VERCEL_GIT_COMMIT_MESSAGE</code> prüft wie oben gezeigt, geht in jedem Tarif, und du bestimmst die Formulierung.</p></details>
-  <details><summary>Kosten übersprungene Builds Geld?</summary><p>Ein übersprungener Build wird abgebrochen, bevor der Build-Befehl läuft. Sieh auf deiner Usage-Seite nach, wie dein Tarif das zählt; es ist weit weniger als ein voller Build.</p></details>
+  <details><summary>Kosten übersprungene Builds Geld?</summary><p>Der Build-Befehl läuft nicht, aber Vercel zählt das abgebrochene Deployment trotzdem für dein Deployment-Kontingent und deine gleichzeitigen Builds. Damit gar keins entsteht, setze <code>git.deploymentEnabled</code> in <code>vercel.json</code> auf false oder schalte Auto-Deploy ab.</p></details>
   <details><summary>Wie viel kann ich sparen?</summary><p>Das hängt von deinen Pushes, Projekten und den Kosten je Build ab. Der <a href="/de/vercel-build-kosten-rechner/">Build-Kosten-Rechner</a> rechnet es mit deinen Zahlen aus.</p></details>
 
 <div class="ctabox">
