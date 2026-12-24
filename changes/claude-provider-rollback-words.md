@@ -1,0 +1,1 @@
+- `deploys <host> rollback <project> --dry-run` only looks, as `deploys rollback` does; other unknown options are refused instead of being sent to the host as a deploy id.
