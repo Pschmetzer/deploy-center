@@ -1638,11 +1638,11 @@ struct ContentView: View {
                     .foregroundStyle(appliedSearch.isEmpty && elsewhere.isEmpty && caveat == nil ? Color.good : .secondary)
                 // A list that failed or still loads says nothing about what waits there.
                 let incomplete = appliedSearch.isEmpty && scopes.contains { store.lastLoadError[$0] != nil || store.loadError[$0] != nil || store.loading.contains($0) }
+                let allLive = caveat ?? (Calendar.current.component(.hour, from: Date()) >= 18
+                                         ? L("Everything is live. Enjoy your evening.", "Alles ist live. Schönen Feierabend.") : L("Everything is live", "Alles ist live"))
                 Text(!appliedSearch.isEmpty ? L("Nothing matches “\(appliedSearch)”", "Nichts passt zu „\(appliedSearch)“")
                      : incomplete ? MainTexts.incomplete
-                     : elsewhere.isEmpty ? caveat ?? (Calendar.current.component(.hour, from: Date()) >= 18
-                                            ? L("Everything is live. Enjoy your evening.", "Alles ist live. Schönen Feierabend.")
-                                            : L("Everything is live", "Alles ist live"))
+                     : elsewhere.isEmpty ? allLive
                      : L("Nothing waits on \(currentLabel)", "Bei \(currentLabel) wartet nichts"))
                     .font(.headline).multilineTextAlignment(.center).padding(.horizontal, 24)
                 // "Everything is live" as of when?
