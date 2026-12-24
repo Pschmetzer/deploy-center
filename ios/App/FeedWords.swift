@@ -141,7 +141,8 @@ enum FeedNotes {
         guard showCosts else { return out }
         let c = calendar.dateComponents([.year, .month], from: now)
         if f.budget?.over == true {
-            out.append(Item(id: "budget:\(c.year ?? 0)-\(c.month ?? 0)", text: L("Over the monthly budget", "Über dem Monatsbudget")))
+            // The 100 % step's id: "used up" and "over" are one step, told once a month.
+            out.append(Item(id: String(format: "budget:%04d-%02d:100", c.year ?? 0, c.month ?? 0), text: L("Over the monthly budget", "Über dem Monatsbudget")))
         } else if let id = CostLogic.budgetNoteId(percent: f.budget?.percent, now: now, calendar: calendar), let t = CostLogic.budgetNote(percent: f.budget?.percent) {
             out.append(Item(id: id, text: t))   // 50 and 80 %, each once a month (IDEEN-74 M 950)
         }

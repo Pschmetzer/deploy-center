@@ -230,9 +230,13 @@ private struct DeploySheet: View {
         let nothingNew = p.upToDate
         // The deploy gate's lock (team rules, approvals), shown before the tap: a deploy it refuses has no button to Face ID.
         let locked = store.gateLocks[p.key]
-        let question = nothingNew ? [L("\(p.shownName) is already on the newest commit. A new build uses build minutes and changes nothing that is live.",
-                                       "\(p.shownName) ist schon auf dem neuesten Stand. Ein neuer Build verbraucht Build-Minuten und ändert nichts am Live-Stand.")]
-                                  : DeployQuestions.noted(p.deploySummary).components(separatedBy: "\n")
+        let summary = nothingNew ? [L("\(p.shownName) is already on the newest commit. A new build uses build minutes and changes nothing that is live.",
+                                      "\(p.shownName) ist schon auf dem neuesten Stand. Ein neuer Build verbraucht Build-Minuten und ändert nichts am Live-Stand.")]
+                                 : DeployQuestions.noted(p.deploySummary).components(separatedBy: "\n")
+        // Only hints (the person's own commits, a nearly used up budget): neither stops the deploy.
+        let own = nothingNew ? nil : OwnCommits.note(authors: (p.pendingInfo?.commits ?? []).map { $0.login ?? "" }, me: GateCache.login?.login ?? "")
+        let budget = ManagedConfig.current.costs(user: true) ? store.feed.flatMap { $0.fresh() ? CostLogic.budgetHint(percent: $0.budget?.percent) : nil } : nil
+        let question = summary + [own, budget].compactMap { $0 }
         // The usual reason for building the same commit again on Render: a stale build cache.
         var cache: (String, () -> Void)?
         if nothingNew && p.provider == .render && locked == nil {

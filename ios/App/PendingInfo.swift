@@ -10,6 +10,8 @@ struct PendingInfo: Codable, Equatable {
         var sha: String? = nil
         /// Names from "Co-authored-by:" lines of the message (pair commits); nil in answers cached before.
         var coAuthors: [String]? = nil
+        /// The author's GitHub login, when GitHub knows the account: to tell a person their own commits.
+        var login: String? = nil
     }
     /// Newest first, at most 20.
     var commits: [Commit]
@@ -26,7 +28,8 @@ struct PendingInfo: Codable, Equatable {
         let list = (compare["files"] as? [JSON]) ?? []
         let commits = newest.suffix(20).reversed().map {
             Commit(author: $0.str("commit.author.name") ?? $0.str("author.login") ?? unknownAuthor, at: isoDate($0.str("commit.committer.date")),
-                   title: firstLine($0.str("commit.message")) ?? "", sha: $0.str("sha"), coAuthors: coAuthors($0.str("commit.message")))
+                   title: firstLine($0.str("commit.message")) ?? "", sha: $0.str("sha"), coAuthors: coAuthors($0.str("commit.message")),
+                   login: $0.str("author.login"))
         }
         // A renamed file counts under both names: moving a workflow away changes the pipeline too.
         let paths = list.flatMap { [$0.str("filename"), $0.str("previous_filename")].compactMap { $0 } }

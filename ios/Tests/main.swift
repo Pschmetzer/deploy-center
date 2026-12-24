@@ -1691,7 +1691,7 @@ do {
           && ListSearch.suggestions(for: "cen") == ["center:"], "search: center: filters by cost center")
     check(FeedNotes.items(f, hideNames: true, now: now, calendar: cal)[0].text.contains("shop") == false, "feed notes: no host when names are hidden")
     var g = f; g.domains?.list = [.init(host: "a.example", kind: "tls", daysLeft: 1, state: "warn"), .init(host: "b.example", kind: "registration", daysLeft: 40, state: "ok")]; g.budget?.over = true
-    check(FeedNotes.items(g, hideNames: false, now: now, calendar: cal).map(\.id) == ["cert:a.example:1:2026-12", "budget:2026-12"], "feed notes: 1-day step, a far domain stays quiet, budget once a month")
+    check(FeedNotes.items(g, hideNames: false, now: now, calendar: cal).map(\.id) == ["cert:a.example:1:2026-12", "budget:2026-12:100"], "feed notes: 1-day step, a far domain stays quiet, budget once a month and step")
     var renewed = f; renewed.at = "2027-03-18T15:00:00Z"
     check(FeedNotes.items(renewed, hideNames: false, now: renewed.atDate!, calendar: cal)[0].id == "cert:shop.example.com:14:2027-3", "feed notes: the next certificate of a host is told again")
     check(FeedNotes.items(f, hideNames: false, now: now.addingTimeInterval(90000), calendar: cal).isEmpty, "feed notes: a stale feed tells nothing")

@@ -150,6 +150,8 @@ func runPrivacyNetTests() {
           "audit: no ticket, no field")
     check(OwnCommits.share(authors: ["dev-one", "Dev-One", "dev-two", "bot"], me: "dev-one") == (2, 4), "own commits: 2 of 4")
     check(OwnCommits.hint(authors: ["dev-one", "dev-two"], me: "dev-one", approvedByOther: false)?.contains("1 of the 2") == true, "own commits: the hint")
+    check(OwnCommits.note(authors: ["dev-one", "dev-two", ""], me: "dev-one") == "You wrote 1 of the 3 commits." && OwnCommits.note(authors: ["dev-two"], me: "dev-one") == nil
+          && OwnCommits.note(authors: [""], me: "") == nil, "own commits: the deploy question's line")
     check(OwnCommits.hint(authors: ["dev-one"], me: "dev-one", approvedByOther: true) == nil && OwnCommits.hint(authors: ["dev-two"], me: "dev-one", approvedByOther: false) == nil,
           "own commits: no hint with a second approval or none of one's own")
     let fg = Followup.Forced(id: Followup.id(at: now.addingTimeInterval(-30 * 3600), project: "shop"), at: now.addingTimeInterval(-30 * 3600), project: "shop")
