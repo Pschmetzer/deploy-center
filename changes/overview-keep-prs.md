@@ -1,0 +1,1 @@
+- The Info Center and `deploys overview` keep the last known fix pull requests when GitHub does not answer, instead of showing 0 merged; a number never read shows as –.

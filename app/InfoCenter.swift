@@ -204,7 +204,7 @@ struct InfoCenterView: View {
             figure("\(all.count)", L("repos", "Repos")) { show(.repos, .all) }
             figure("\(findings)", L("Codex findings, \(high) high", "Codex-Funde, \(high) hoch"), warn: high > 0) { show(.findings, .all) }
             figure("\(secrets)", L("secret hits, \(inHead) still in the code", "Secret-Treffer, \(inHead) noch im Code"), warn: inHead > 0) { show(.repos, .leaks) }
-            figure("\(merged)", L("fix PRs merged, \(open) open", "Fix-PRs gemergt, \(open) offen")) { show(.repos, .openPRs) }
+            figure(all.contains { $0.merged != nil } ? "\(merged)" : "–", L("fix PRs merged, \(open) open", "Fix-PRs gemergt, \(open) offen")) { show(.repos, .openPRs) }
             if let n = news { Text(n).font(.caption).foregroundStyle(.secondary) }
             Spacer()
             if let at = InfoText.date(data?.at) { Text(L("As of ", "Stand ") + uiTimeOrDay(at)).font(.caption).foregroundStyle(.secondary) }
