@@ -331,6 +331,15 @@ final class PerfMonitor: ObservableObject {
         return ok
     }
 
+    /// Stop from the menu, where one click does it: a stack in use is asked about first.
+    func stopFromMenu(_ d: DockerStack) async {
+        if d.active, !SafeAlert.confirm(L("Stop \(Demo.mask(d.stack)) although it is in use?", "\(Demo.mask(d.stack)) stoppen, obwohl er in Benutzung ist?"),
+                                        L("What talks to its containers now loses them. Containers, volumes and data stay; Wake starts it again.",
+                                          "Was gerade mit seinen Containern spricht, verliert sie. Container, Volumes und Daten bleiben; „Wecken“ startet ihn wieder."),
+                                        action: L("Stop anyway", "Trotzdem stoppen")) { return }
+        await act(d.stack, wake: false)
+    }
+
     /// The menu bar icon: the SF Symbol, and with a state the level's shape at its lower right, or `number` instead of
     /// it. Without a state it stays a template image (the menu bar tints it); with one it is drawn in the label color at
     /// draw time, so it still follows a light or dark menu bar, and the shape keeps its color.
@@ -407,7 +416,7 @@ struct PerfMenuSection: View {
             Menu(L("Docker (\(running.count) running)", "Docker (\(running.count) laufen)")) {
                 ForEach(running) { d in
                     Button(L("Stop ", "Stoppen: ") + Demo.mask(d.stack) + " – \(PerfText.gb(d.memMB))" + (d.active ? L(" (in use)", " (in Benutzung)") : "")) {
-                        Task { await perf.act(d.stack, wake: false) }
+                        Task { await perf.stopFromMenu(d) }
                     }
                     .disabled(d.always || perf.busy.contains("stack:\(d.stack)"))
                 }
