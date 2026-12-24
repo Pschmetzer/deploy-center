@@ -18,6 +18,8 @@ struct PendingInfo: Codable, Equatable {
     var deletions: Int
     /// GitHub lists at most 300 files in a compare: the sums are then a minimum.
     var filesCapped: Bool
+    /// What the change touches (SupplyChain.hints); nil in answers cached before.
+    var hints: [SupplyChain.PathHint]? = nil
 
     static func parse(_ compare: JSON?, newest: [JSON]) -> PendingInfo? {
         guard let compare else { return nil }
@@ -26,8 +28,19 @@ struct PendingInfo: Codable, Equatable {
             Commit(author: $0.str("commit.author.name") ?? $0.str("author.login") ?? unknownAuthor, at: isoDate($0.str("commit.committer.date")),
                    title: firstLine($0.str("commit.message")) ?? "", sha: $0.str("sha"), coAuthors: coAuthors($0.str("commit.message")))
         }
+        // A renamed file counts under both names: moving a workflow away changes the pipeline too.
+        let paths = list.flatMap { [$0.str("filename"), $0.str("previous_filename")].compactMap { $0 } }
+        let messages = (((compare["commits"] as? [JSON]) ?? []) + newest).compactMap { $0.str("commit.message") }
         return PendingInfo(commits: commits, files: list.count, additions: list.reduce(0) { $0 + ($1.int("additions") ?? 0) },
-                           deletions: list.reduce(0) { $0 + ($1.int("deletions") ?? 0) }, filesCapped: list.count >= 300)
+                           deletions: list.reduce(0) { $0 + ($1.int("deletions") ?? 0) }, filesCapped: list.count >= 300,
+                           hints: SupplyChain.hints(paths: paths, messages: messages))
+    }
+
+    /// "Worth a look" in the project's detail; the bot-only line only when every waiting commit is in `commits`.
+    func worthALook(pending: Int?) -> [String] {
+        let h = hints ?? []
+        let bots = (pending ?? .max) <= commits.count ? SupplyChain.botsOnlyLine(SupplyChain.authors(commits.map(\.author)), hints: h) : nil
+        return h.map(\.text) + [bots].compactMap { $0 }
     }
 
     /// The name shown for a commit whose author GitHub does not know.

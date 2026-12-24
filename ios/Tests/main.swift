@@ -1391,6 +1391,11 @@ do {
     check(i?.commits.map(\.title) == ["new", "old"] && i?.commits.first?.author == "Bo" && i?.commits.first?.at != nil, "pending info: commits newest first with author and time")
     check(i?.files == 2 && i?.additions == 15 && i?.deletions == 2 && i?.big == false, "pending info: diff sums")
     check(PendingInfo.parse(nil, newest: []) == nil, "pending info: no compare answer")
+    let risky: JSON = ["files": [["filename": "ci/old.yml", "previous_filename": ".github/workflows/build.yml"], ["filename": "package-lock.json"]]]
+    let bot: [JSON] = [["commit": ["message": "bump\n\n[skip ci]", "author": ["name": "dependabot[bot]"]]]]
+    let r = PendingInfo.parse(risky, newest: bot)
+    check(r?.hints == [.lockfiles, .workflows, .skipCI], "pending info: hints from the paths, the old name of a moved file and the whole message")
+    check(r?.worthALook(pending: 1).count == 4 && r?.worthALook(pending: 2).count == 3, "pending info: the bot-only line only when every commit was read")
     let big = PendingInfo(commits: [], files: 60, additions: 1, deletions: 1, filesCapped: false)
     check(RiskHint.hints(titles: [], pending: 1, info: big) == [.bigDiff], "risk: big diff")
 }
