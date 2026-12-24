@@ -58,6 +58,7 @@ deploys vercel deploy <project> --sha <commit>
 | `deploys vercel list` | projects, whether a push builds them (`manual` when it does not), and the newest deployment |
 | `deploys status` | what is building or failed, on every host |
 | `deploys logs <project> [lines]` | the end of the newest build log |
+| `deploys logs <project> [lines] --runtime` | what production logged in the last hour (`vercel logs`, team projects only) |
 | `deploys vercel rollback <project>` | production back to the deploy before the live one |
 | `deploys vercel cancel <deploy id>` | stops a build that is running |
 

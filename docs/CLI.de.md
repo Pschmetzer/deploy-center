@@ -354,7 +354,7 @@ deploys deploy-changed --between 03:00-05:00 --yes  # außerhalb dieser Ortszeit
 deploys plan [--when-green] [--skip-failed] [--only-green-risk] [--since 1d] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>]   # dieselbe Liste mit Schätzung je Build und Summe (startet nichts); --since: nur was sich in dieser Zeit geändert hat
 deploys status                          # was gerade baut und was zuletzt fehlschlug
 deploys status --watch [--interval 10]  # alle 10 s neu zeichnen (oder --interval, oder DEPLOYS_WATCH_EVERY); Strg-C beendet es
-deploys watch my-project [--timeout 30m] [--interval 6s] [--quiet] [--json]   # dem neuesten Deploy folgen, bis es live oder fehlgeschlagen ist
+deploys watch my-project [--timeout 30m] [--interval 6s] [--quiet] [--json]   # dem neuesten Deploy folgen, bis es live oder fehlgeschlagen ist (Vercel: "gebaut, nicht live" ist Exit 1 und nennt promote)
 deploys watch my-project --notify --then "open https://example.com"   # eine Mitteilung am Ende; der Befehl läuft, sobald es live ist (DEPLOYS_PROJECT gesetzt)
 deploys watch a --and b --and c   # mehrere zugleich (sechs auf einmal); Strg-C stoppt alle
 deploys logs my-project   # das Ende des neuesten Build-Logs, Schlüssel und Tokens immer maskiert

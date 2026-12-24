@@ -205,6 +205,7 @@ case "$*" in
   "api /v9/projects/web"*) echo '{"id":"prj_web","name":"web","targets":{"production":{"id":"dpl_old","alias":["web.example.test"]}}}' ;;
   "api /v6/deployments?projectId=web"*) echo '{"deployments":[{"uid":"dpl_old","meta":{"githubCommitSha":"bbbb"}},{"uid":"dpl_prev","meta":{"githubCommitSha":"aaaa"}}]}' ;;
   "api /v1/projects/prj_web/rollback/dpl_prev"*POST*) echo '{}' ;;
+  "api /v13/deployments/dpl_old"*) echo '{"id":"dpl_old","readyState":"READY","target":"production","readySubstate":"PROMOTED"}' ;;
   "api /v6/deployments?app=web"*) [ "${WSTUB:-}" = down ] && exit 1; echo '{"deployments":[{"uid":"dpl_old","state":"READY","created":1767225600000,"target":"production"}]}' ;;
   "api /v6/deployments"*) if [ -n "${TRIG:-}" ]; then echo "$TRIG"; else echo '{"deployments":[]}'; fi ;;
   "api /v1/billing"*) [ -n "${BILL:-}" ] || exit 1; echo "$BILL" ;;
@@ -2233,7 +2234,8 @@ fresh
 expect "FEA-110: vercel autodeploy-on --dry-run is a plan, nothing posted" \
   "$(run "$O" "$E" vercel autodeploy-on web --dry-run; grep -c 'Dry run: nothing changed' "$O"; grep -c 'no dry run' "$E"; grep -c 'POST' "$e2e/calls.log")" $'0\n1\n0\n0'
 fresh
-expect "logs --runtime: refused where the provider has no runtime log" "$(run "$O" "$E" logs web --runtime; grep -c 'no runtime log' "$E")" $'1\n1'
+expect "logs --runtime: Vercel asks vercel logs; an answer that is no log is an error" \
+  "$(run "$O" "$E" logs web --runtime; grep -c 'could not read the runtime log' "$E"; grep -c 'vercel logs --project web' "$e2e/calls.log")" $'1\n1\n1'
 # ===== end CLI track =====
 # --- bump.sh: VERSION, changelog, site, and the MCP server and plugin that ship in the app ---
 bp="$tmp/bump"; mkdir -p "$bp/scripts" "$bp/site" "$bp/integrations/mcp" "$bp/integrations/claude-code/.claude-plugin"

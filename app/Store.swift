@@ -1024,7 +1024,7 @@ final class Store: ObservableObject {
         switch state {
         case "ready" where held: result = "skipped"
         case "ready", "live", "succeeded": result = f.preview ? "preview" : f.rolledBack ? "rollback" : "live"
-        case "error", "build_failed", "update_failed", "pre_deploy_failed", "deactivated": result = "failed"
+        case "error", "blocked", "staged", "build_failed", "update_failed", "pre_deploy_failed", "deactivated": result = "failed"
         case "canceled": result = "cancelled"
         default: return
         }
@@ -2413,8 +2413,12 @@ final class Store: ObservableObject {
     private func status(_ item: Item, _ deployId: String) async -> (reply: StatusReply?, error: Error?) {
         // `deploys <platform> status` (JSON for the app); never another platform's command.
         let args = item.platform == .vercel ? ["vercel", "status", deployId] : [item.platform.cli, "status", item.id, deployId]
-        do { return (try await Tool.json(args, as: StatusReply.self, timeout: 60), nil) }
-        catch { return (nil, error) }
+        do {
+            var r = try await Tool.json(args, as: StatusReply.self, timeout: 60)
+            // Vercel moves the domains a moment after READY: "STAGED" is asked again for about 30 s before it counts.
+            for _ in 0..<5 where r.state == "STAGED" { try await Task.sleep(nanoseconds: Self.pollNanos ?? 6_000_000_000); r = try await Tool.json(args, as: StatusReply.self, timeout: 60) }
+            return (r, nil)
+        } catch { return (nil, error) }
     }
 
     /// One status answer applied to the row; true when the deploy ended.
@@ -2457,6 +2461,12 @@ final class Store: ObservableObject {
             // Usually the project's "Ignored Build Step" decided nothing changed.
             set(p, item.id, .skipped(L("Skipped or canceled by Vercel (Ignored Build Step?)",
                                       "Von Vercel übersprungen oder abgebrochen (Ignored Build Step?)"))); return true
+        case (.vercel, "staged"):   // built, production still serves the old one: the row offers Promote
+            if let k = items[p]?.firstIndex(where: { $0.id == item.id }) { items[p]![k].staged = deployId }
+            set(p, item.id, .failed(L("Built, not live. Put it live with \"Promote …\".", "Gebaut, nicht live. Mit „Live schalten …“ live stellen."))); return true
+        case (.vercel, "blocked"):
+            // Vercel refuses to build it (often: the commit author is not on the team); nothing follows.
+            set(p, item.id, .failed(L("Blocked by Vercel. Does the commit email have access to the team?", "Von Vercel blockiert. Hat die Commit-E-Mail Zugang zum Team?") + (s.error.map { " " + $0 } ?? ""))); return true
         case (.vercel, "error"), (.render, "build_failed"), (.render, "update_failed"),
              (.render, "canceled"), (.render, "pre_deploy_failed"), (.render, "deactivated"):
             set(p, item.id, .failed(s.error ?? Row.stateText(state))); return true
