@@ -152,6 +152,8 @@ final class PhoneStore: ObservableObject {
     func alerts(of p: PhoneProject) -> SupplyChain.Alerts? { p.repo.flatMap { alertsByRepo[$0]?.counts } }
     /// Whether approvals are missing, by project key and commit, for the badge (PhoneStoreGate.approvalsOpen).
     var approvalsSeen: [String: (open: Bool, at: Date)] = [:]
+    /// The sensitive clients opened with Face ID in this session, in lower case (TenantViews.swift).
+    @Published var openedClients: Set<String> = []
     /// The page "Waiting for your approval" (ApprovalInboxView.swift).
     @Published var inbox = ApprovalInboxState()
 
