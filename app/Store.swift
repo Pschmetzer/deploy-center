@@ -342,6 +342,8 @@ final class Store: ObservableObject {
     /// The last status check: which feeds, and when; and when each feed was last read.
     private var providerChecked: (feeds: String, at: Date)?
     private var providerReadAt: [String: Date] = [:]
+    /// Names of the rows whose build failed during a provider's problem, by provider (StoreOutage.swift).
+    var failedInOutage: [String: Set<String>] = [:]
     func checkProviders() async {
         let feeds = enabledProviders.compactMap { p in p.statusFeed.map { (p.label, $0.absoluteString) } }
             + ProviderInfo.watchedGitHosts(repos: allItems.map(\.repo)).map { ($0.label, $0.feed) }
@@ -377,6 +379,7 @@ final class Store: ObservableObject {
         let kept = recent.compactMap { r in providerIssues.first { $0.hasPrefix(feeds[r.0].0 + ":") }.map { (r.0, $0) } }
         let issues = (found.compactMap { r in r.1.map { (r.0, $0) } } + kept).sorted { $0.0 < $1.0 }.map(\.1)
         if providerIssues != issues { providerIssues = issues }
+        announceOutageOver(found.filter { !$0.2 && $0.1 == nil }.map { feeds[$0.0].0 })
     }
 
     /// Words in a status page component's name that no build or deploy depends on. A name not listed here counts.
@@ -1488,14 +1491,15 @@ final class Store: ObservableObject {
         }
     }
     /// Names of rows a deploy was started for, so the result survives the row leaving the list.
-    private var rowNames: [String: String] = [:]
+    private(set) var rowNames: [String: String] = [:]
     /// Started inside a closed deploy window, with the reason given: journaled as "forced".
     private var forcedReasons: [String: String] = [:]
     /// Why a rollback by hand was started, for its journal line.
     private var rollbackReasons: [String: String] = [:]
     /// Rows whose status could not be read: shown as they are, but neither a failure in the journal nor in the badge.
     private var unknownRuns: Set<String> = []
-    func set(_ p: Platform, _ id: String, _ s: RunState, countsAsLive: Bool = true, preview: Bool = false, cancelled byPerson: Bool = false, deployedSha: String? = nil) {
+    func set(_ p: Platform, _ id: String, _ state: RunState, countsAsLive: Bool = true, preview: Bool = false, cancelled byPerson: Bool = false, deployedSha: String? = nil) {
+        let s = byPerson ? state : noteOutage(p, id, state, listed: !unknownRuns.contains("\(p.cli)/\(id)"))
         guard let i = items[p]?.firstIndex(where: { $0.id == id }) else {
             // The row is gone (project deleted, platform switched off, list reloaded): the result of a
             // deploy that just ended still goes into the journal and the messages.

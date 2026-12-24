@@ -390,6 +390,7 @@ suite_ideen33_autopilot()
     suite_rollback_countdown()
     suite_deploy_start_args()
     suite_paused_alert()
+    suite_outage_note()
 }
 
 clearTestSuites()
