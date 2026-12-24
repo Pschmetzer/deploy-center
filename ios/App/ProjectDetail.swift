@@ -115,17 +115,6 @@ struct ProjectDetail: View {
         var out: [(String, URL)] = []
         if let d = p.shownDomain, let u = DetailStatus.domainURL(d) { out.append((d, u)) }
         if let u = p.dashboardURL { out.append((p.provider == .vercel ? L("Vercel dashboard", "Vercel-Dashboard") : L("Render dashboard", "Render-Dashboard"), u)) }
-        if let r = p.repo, let u = URL(string: "https://github.com/" + r) {
-            // An idea on the go: GitHub's own form, nothing is sent from here.
-            if !p.foreignRepo, let n = URL(string: u.absoluteString + "/issues/new") { out.append((L("New GitHub issue", "Neues GitHub-Issue"), n)) }
-            if let s = p.headSha, let c = URL(string: u.absoluteString + "/commit/" + s) { out.append((L("Newest commit on GitHub", "Neuester Commit auf GitHub"), c)) }
-            if let l = p.liveSha, let h = p.headSha, l != h, let c = URL(string: u.absoluteString + "/compare/\(l)...\(h)") {
-                out.append((L("Compare live with newest on GitHub", "Live mit neuestem Stand vergleichen (GitHub)"), c))
-            }
-            if (p.openPRs ?? 0) > 0, let c = URL(string: u.absoluteString + "/pulls") {
-                out.append((L("Open pull requests on GitHub", "Offene Pull Requests auf GitHub"), c))
-            }
-        }
-        return out
+        return out + DetailCommits.gitHubLinks(p, name: p.shownName)
     }
 }

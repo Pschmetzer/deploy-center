@@ -152,6 +152,27 @@ extension RiskHint {
     }
 }
 
+extension DetailCommits {
+    /// The GitHub pages of a project for the "Open" section. They only open a page: nothing is sent from here.
+    static func gitHubLinks(_ p: PhoneProject, name: String) -> [(String, URL)] {
+        guard let r = p.repo, let base = URL(string: "https://github.com/" + r) else { return [] }
+        var out: [(String, URL)] = []
+        func add(_ title: String, _ path: String, _ query: [URLQueryItem] = []) {
+            guard var c = URLComponents(string: base.absoluteString + path) else { return }
+            if !query.isEmpty { c.queryItems = query }
+            if let u = c.url { out.append((title, u)) }
+        }
+        // An idea on the go: GitHub's own form, with the project's name as the start of the title.
+        if !p.foreignRepo { add(L("New GitHub issue", "Neues GitHub-Issue"), "/issues/new", [URLQueryItem(name: "title", value: name + ": ")]) }
+        if let s = p.headSha { add(L("Newest commit on GitHub", "Neuester Commit auf GitHub"), "/commit/" + s) }
+        if let l = p.liveSha, !same(l, p.headSha) { add(L("Live commit on GitHub", "Live-Commit auf GitHub"), "/commit/" + l) }
+        if let l = p.liveSha, let h = p.headSha, !same(l, h) { add(L("Compare live with newest on GitHub", "Live mit neuestem Stand vergleichen (GitHub)"), "/compare/\(l)...\(h)") }
+        if let b = p.branch, !b.isEmpty, !p.foreignRepo { add(L("Actions on GitHub", "Actions auf GitHub"), "/actions", [URLQueryItem(name: "query", value: "branch:" + b)]) }
+        if (p.openPRs ?? 0) > 0 { add(L("Open pull requests on GitHub", "Offene Pull Requests auf GitHub"), "/pulls") }
+        return out
+    }
+}
+
 /// What "Why not live?" leads to (B509, B510): the next step and the icon of its reason.
 enum WhyNotLiveStep: Equatable {
     case wait, log, resume, elsewhere, deploy

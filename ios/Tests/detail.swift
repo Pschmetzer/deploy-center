@@ -55,4 +55,11 @@ func runDetailChecks() {
           "detail: the service question names the project")
     check(DetailStatus.domainURL("shop.example")?.absoluteString == "https://shop.example" && DetailStatus.domainURL("http://shop.example")?.absoluteString == "http://shop.example"
           && DetailStatus.domainURL("javascript://x") == nil && DetailStatus.domainURL("") == nil, "detail: a domain link gets https only without a scheme")
+    var gh = PhoneProject(provider: .render, id: "srv", name: "shop-web")
+    gh.repo = "acme/shop-web"; gh.branch = "main"; gh.liveSha = "aaaaaaa1"; gh.headSha = "bbbbbbb2"
+    let links = DetailCommits.gitHubLinks(gh, name: "shop-web").map(\.1.absoluteString)
+    check(links.contains("https://github.com/acme/shop-web/issues/new?title=shop-web:%20") && links.contains("https://github.com/acme/shop-web/commit/aaaaaaa1")
+          && links.contains("https://github.com/acme/shop-web/actions?query=branch:main"), "detail: issue title, live commit and actions links")
+    gh.liveSha = "bbbbbbb"
+    check(!DetailCommits.gitHubLinks(gh, name: "x").contains { $0.1.path.contains("compare") || $0.1.path.hasSuffix("bbbbbbb") }, "detail: no live link when live is the newest")
 }
