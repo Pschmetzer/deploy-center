@@ -90,6 +90,8 @@ struct PrivacyCovers: ViewModifier {
             }
             .background(WindowProbe { w, c in
                 TouchSeen.install(on: w) { [weak s = store] in s?.lastTouch = Date() }
+                // Stage Manager: a window smaller than this cuts the list off.
+                w?.windowScene?.sizeRestrictions?.minimumSize = CGSize(width: 320, height: 480)
                 if captured != c { captured = c; if !c { store.showWhileCaptured = false } }
             }.allowsHitTesting(false))
             // The lock comes back after a time without a touch while the app is in front (IDEEN-74 F451, F452).

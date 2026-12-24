@@ -746,7 +746,7 @@ struct ProjectList: View {
                 }
             }
             .hoverEffect(.highlight)
-            .modifier(DomainDrag(domain: p.shownDomain))
+            .modifier(ProjectDrag(p: p))
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 if asks.canDeploy(p, store) {
                     Button { swipeUsed(); asks.deploy = p } label: { Label(L("Deploy", "Deployen"), systemImage: "paperplane") }
@@ -868,11 +868,12 @@ struct ProjectList: View {
 }
 
 
-/// A row can be dragged as the project's address into Notes or Mail beside the app (iPad); nothing without a domain.
-private struct DomainDrag: ViewModifier {
-    let domain: String?
+/// A row can be dragged as text into Notes or Mail beside the app (iPad): the name (the stand-in while names are hidden)
+/// and the address. Not where the organization turned sharing off.
+private struct ProjectDrag: ViewModifier {
+    let p: PhoneProject
     func body(content: Content) -> some View {
-        if let d = domain, let url = DetailStatus.domainURL(d) { content.draggable(url) } else { content }
+        if ManagedConfig.current.refusal(.share) == nil { content.draggable([p.shownName, p.shownDomain.flatMap(DetailStatus.domainURL)?.absoluteString].compactMap { $0 }.joined(separator: "\n")) } else { content }
     }
 }
 
