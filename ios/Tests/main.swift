@@ -131,7 +131,7 @@ do { _ = try await vercel.rollbackTarget(vp); check(false, "Vercel: an unknown l
 catch { check(true, "Vercel: an unknown live deploy is an error, not a guess") }
 
 Stub.reset()
-Stub.routes["/v1/services/srv-1/deploys?limit=50"] = (200, [:], #"""
+Stub.routes["/v1/services/srv-1/deploys?limit=100"] = (200, [:], #"""
 [{"deploy":{"id":"dep-4","status":"build_failed","commit":{"id":"ddd"}}},
  {"deploy":{"id":"dep-3","status":"live","commit":{"id":"ccc"}}},
  {"deploy":{"id":"dep-2","status":"deactivated","commit":{"id":"ccc"}}},
@@ -143,6 +143,18 @@ do {
     check(t?.id == "dep-1" && t?.sha == "bbb" && t?.title == "Before" && t?.at != nil,
           "Render: the deactivated deploy of another commit before the live one")
 } catch { check(false, "Render rollback target: \(error)") }
+
+// After a rollback the live commit is an old one again, and the broken newer one sits right under it.
+Stub.routes["/v1/services/srv-1/deploys?limit=100"] = (200, [:], #"""
+[{"deploy":{"id":"dep-9","status":"live","commit":{"id":"aaa"}}},
+ {"deploy":{"id":"dep-8","status":"deactivated","commit":{"id":"bad"}}},
+ {"deploy":{"id":"dep-7","status":"deactivated","commit":{"id":"aaa"}}},
+ {"deploy":{"id":"dep-6","status":"deactivated","commit":{"id":"older"}}}]
+"""#)
+do {
+    let t = try await render.rollbackTarget(PhoneProject(provider: .render, id: "srv-1", name: "beta"))
+    check(t?.id == "dep-6", "Render: after a rollback the broken deploy is not offered again")
+} catch { check(false, "Render rollback target after a rollback: \(error)") }
 
 // MARK: GitHub: ETags, private repos, rewritten history
 
