@@ -146,16 +146,17 @@ dispatch_places() {
       else {place: "cloud", placeWhy: "needs nothing of this Mac"} end))'
 }
 
-# dispatch_prs <slug>: the open pull requests of the repo as one lower-case text (titles, branches and bodies).
+# dispatch_prs <slug>: the open pull requests of the repo as one lower-case text (titles, branches and bodies); 1 when gh
+# could not read them: no answer is not "no pull requests".
 dispatch_prs() {
-  [ -n "$1" ] || return 0
+  [ -n "$1" ] && command -v gh >/dev/null 2>&1 || return 0
   gh api "repos/$1/pulls?state=open&per_page=100" --jq '.[] | "\(.title)\n\(.head.ref)\n\(.body // "")"' </dev/null 2>/dev/null | tr '[:upper:]' '[:lower:]'
 }
 
 # dispatch_queue: JSON {items: [...], repos: n}. Each item: id, repo, dir, file, text, place, placeWhy, status (queued,
-# main, pr, running) and why.
+# main, pr, running, failed, held) and why.
 dispatch_queue() {
-  local st now ttl d ref slug items prs log macwhy next key seen=" " out='[]' only="${1:-}"
+  local st now ttl d ref slug items prs ghok log macwhy next key seen=" " out='[]' only="${1:-}"
   st="$(dispatch_state)"; now="$(dispatch_now)"; ttl="$(dispatch_conf | jq -r '.ttlHours')"
   while IFS= read -r d; do
     [ -n "$d" ] || continue
@@ -167,12 +168,12 @@ dispatch_queue() {
     ref="$(dispatch_base "$d")"
     items="$(dispatch_items "$d" "$ref" "$slug")"
     [ "$(jq length <<<"$items")" -gt 0 ] || continue
-    prs="$(dispatch_prs "$slug")"
+    ghok=true; prs="$(dispatch_prs "$slug")" || { ghok=false; echo "dispatch: the open pull requests of $slug could not be read (gh api: offline, rate limit or signed out); nothing of it goes out now." >&2; }
     log="$(git -C "$d" log "$ref" --grep='dc-task:' --format=%B 2>/dev/null | grep -oE 'dc-task:[0-9]{10}' | sort -u)" || log=""
     macwhy=""; ! declare -F cloudfit_repo >/dev/null || macwhy="$(cloudfit_repo "$d" 2>/dev/null | grep -vE '^no GitHub remote$')" || true
     items="$(dispatch_places "$slug" "$macwhy" <<<"$items")"
     # On pipes, not in the arguments: together they pass the system's limit ("Argument list too long").
-    next="$(jq -c --slurpfile cur <(printf '%s' "$out") --slurpfile st <(printf '%s' "$st") --argjson now "$now" --argjson ttl "$ttl" --rawfile prs <(printf '%s' "$prs") --rawfile log <(printf '%s' "$log") '
+    next="$(jq -c --slurpfile cur <(printf '%s' "$out") --slurpfile st <(printf '%s' "$st") --argjson now "$now" --argjson ttl "$ttl" --argjson ghok "$ghok" --rawfile prs <(printf '%s' "$prs") --rawfile log <(printf '%s' "$log") '
       (reduce ($st[0].bundles // [])[].tasks[]? as $id ({}; .[$id] += 1)) as $tries
       | $cur[0] + map(. as $i
         | ($i.text | ascii_downcase | .[0:40]) as $head
@@ -182,6 +183,7 @@ dispatch_queue() {
           elif ($prs | contains("dc-task:\($i.id)")) or (($head | length) >= 24 and ($prs | contains($head))) then {status: "pr", why: "an open pull request has it"}
           elif $t.failed != null and ($now - $t.failed) < 3600 then {status: "failed", why: "its session ended without a result; it goes out again an hour later (deploys dispatch status)"}
           elif $t != null and $t.failed == null and ($now - ($t.at // 0)) < $ttl * 3600 then {status: "running", why: "handed out \(($now - $t.at) / 60 | floor) min ago (\($t.place))"}
+          elif $ghok | not then {status: "held", why: "GitHub did not answer, so an open pull request for it would not be seen"}
           else {status: "queued", why: ""} end))' <<<"$items")" || { echo "dispatch: the backlog of ${slug:-${d##*/}} could not be read; skipped." >&2; continue; }
     out="$next"
   done < <(dispatch_repos)

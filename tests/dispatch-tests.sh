@@ -48,6 +48,7 @@ printf '{"repos":["%s","%s"]}' "$tmp/code/shop" "$tmp/code/mac" > "$DEPLOYS_CONF
 cat > "$tmp/bin/gh" <<SH
 #!/bin/bash
 echo "\$*" >> "$tmp/gh.log"
+[ ! -f "$tmp/gh-down" ] || { echo "HTTP 403: rate limit" >&2; exit 1; }
 case "\$*" in
   *"repos/acme/shop/pulls"*) printf 'Orders export\nclaude/csv\nExport orders as CSV for the accountant, with dates\n' ;;
   *) exit 0 ;;
@@ -144,6 +145,12 @@ DEPLOYS_NOTIFY_CMD="cat >> '$tmp/notes'" "$D" dispatch tick --yes --json >/dev/n
 expect "401: the other account's routine takes it" "$(tail -n 1 "$tmp/fire.log")" "trig_bbbb2222"
 expect "401: told once, with the renewal command" "$(grep -c 'set-token --routine trig_aaaa1111' "$tmp/notes")" "1"
 rm -f "$tmp"/fire-401-*
+
+touch "$tmp/gh-down"; : > "$tmp/fire.log"; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
+o="$("$D" dispatch tick --yes --json 2>"$tmp/err")"
+expect "GitHub does not answer: nothing goes out" "$(jq -r '.started | length' <<<"$o"):$(wc -l < "$tmp/fire.log" | tr -d ' ')" "0:0"
+expect "GitHub does not answer: said why" "$(grep -c 'acme/shop could not be read' "$tmp/err")" 1
+rm -f "$tmp/gh-down"
 
 # --- a cloud bundle gives its place back once its items are in a pull request, on main or out of the list ---
 rm -f "$tmp"/fire-429-*; : > "$tmp/fire.log"; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
