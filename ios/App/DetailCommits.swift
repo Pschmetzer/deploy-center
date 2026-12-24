@@ -180,10 +180,10 @@ struct PendingSection: View {
             Menu {
                 ShareLink(item: ReleaseNotes.text(name: p.shownName, titles: titles, info: info)) {
                     Label(L("As plain text", "Als Text"), systemImage: "text.alignleft")
-                }
+                }.managedShare()
                 ShareLink(item: ReleaseNotes.markdown(name: p.shownName, titles: titles, info: info)) {
                     Label(L("As Markdown (with short SHAs)", "Als Markdown (mit Kurz-SHAs)"), systemImage: "number")
-                }
+                }.managedShare()
             } label: {
                 Label(L("Share the release notes …", "Release-Notes teilen …"), systemImage: "square.and.arrow.up")
             }

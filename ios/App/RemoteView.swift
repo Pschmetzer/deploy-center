@@ -95,7 +95,7 @@ struct RemoteResultView: View {
         }
         .searchable(text: $query)
         .navigationTitle(e?.title ?? "")
-        .toolbar { if let o = e?.output { ShareLink(item: o) } }
+        .toolbar { if let o = e?.output { ShareLink(item: o).managedShare() } }
     }
 }
 

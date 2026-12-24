@@ -103,7 +103,7 @@ struct KeyCareView: View {
                 ShareLink(item: CalendarFile(name: "deploy-center-keys.ics", text: KeyCalendar.ics(ends, now: Date())),
                           preview: SharePreview(L("Key end dates", "Enddaten der Schlüssel"))) {
                     Label(L("Share end dates …", "Enddaten teilen …"), systemImage: "calendar.badge.plus")
-                }
+                }.managedShare()
             }
         } header: {
             Text(L("Keys on this device", "Schlüssel auf diesem Gerät"))

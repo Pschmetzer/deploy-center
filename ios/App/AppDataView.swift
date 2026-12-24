@@ -235,11 +235,13 @@ struct AppDataView: View {
             // Symbols make the two told apart at once (IDEEN-74 ui 1271).
             Button { Task { await startExport() } } label: { Label(L("Export settings …", "Einstellungen exportieren …"), systemImage: "square.and.arrow.up") }
                 .keyboardShortcut("e")
+                .disabled(exportRefusal != nil)
             Button { importing = true } label: { Label(L("Import settings …", "Einstellungen importieren …"), systemImage: "square.and.arrow.down") }
                 .keyboardShortcut("o")
         } header: { Text(L("Back up and move", "Sichern und umziehen")) } footer: {
             Text(L("The file names your projects. It holds pins, muted projects, your notes, sorting and alert settings, never a key or token. On import a file can switch Spotlight off; it never changes the lock or protection.",
                    "Die Datei nennt deine Projekte. Sie enthält angeheftete und stumme Projekte, deine Notizen, Sortierung und Mitteilungs-Einstellungen, nie einen Schlüssel oder ein Token. Beim Import kann die Datei Spotlight ausschalten; Sperre und Schutz ändert sie nie."))
+            if let why = exportRefusal { Text(why) }
         }
     }
 
@@ -252,12 +254,13 @@ struct AppDataView: View {
             ShareLink(item: DiagnosticsText { diagnostics }, subject: Text(L("Deploy Center diagnostics", "Deploy-Center-Diagnose")),
                       preview: SharePreview(L("Deploy Center diagnostics", "Deploy-Center-Diagnose"))) {
                 Label(L("Share diagnostics", "Diagnose teilen"), systemImage: "stethoscope")
-            }
+            }.managedShare(.shareDiagnostics)
             // For pasting into a form (IDEEN-74 ui 1296).
             Button {
                 Clip.copy(diagnostics, log: true)
                 show(DataOutcome(ok: true, text: L("Diagnostics copied.", "Diagnose kopiert.")))
             } label: { Label(L("Copy diagnostics", "Diagnose kopieren"), systemImage: "doc.on.doc") }
+            .disabled(diagnosticsRefusal != nil)
             // The calls of this session, normalized: hosts and paths without ids, no header, no key (IDEEN-74 I667).
             NavigationLink {
                 DiagnosticsPreview(item: DiagnosticsText { NetLog.report(NetLog.shared.calls, last: NetLog.capacity).joined(separator: "\n") },
@@ -265,15 +268,19 @@ struct AppDataView: View {
             } label: { Label(L("Network log", "Netzwerk-Protokoll"), systemImage: "network") }
             // "What does the app know about me?" (Art. 15 GDPR, IDEEN-74 J749): every kind of data kept here, with counts.
             NavigationLink {
-                DiagnosticsPreview(item: DiagnosticsText { inventory }, title: L("What this app keeps", "Was diese App speichert"))
+                DiagnosticsPreview(item: DiagnosticsText { inventory }, title: L("What this app keeps", "Was diese App speichert"), action: .share)
             } label: { Label(L("What this app keeps", "Was diese App speichert"), systemImage: "person.text.rectangle") }
         } footer: {
             Text(L("Versions, counts and sizes only. No project names, domains, error texts or keys. You can read the text before sending it.",
                    "Nur Versionen, Anzahlen und Größen. Keine Projektnamen, Domains, Fehlertexte oder Schlüssel. Du siehst den Text vor dem Senden."))
+            if let why = diagnosticsRefusal { Text(why) }
         }
     }
 
     // MARK: Actions
+
+    private var exportRefusal: String? { ManagedConfig.current.refusal(.exportSettings) }
+    private var diagnosticsRefusal: String? { ManagedConfig.current.refusal(.shareDiagnostics) }
 
     /// Shows the outcome, says it to VoiceOver and, on success, gives a tick (IDEEN-74 ui 1280).
     private func show(_ o: DataOutcome) {
@@ -404,6 +411,7 @@ struct AppDataView: View {
 struct DiagnosticsPreview: View {
     let item: DiagnosticsText
     var title = L("Diagnostics", "Diagnose")
+    var action = ManagedConfig.Action.shareDiagnostics
     @State private var text = ""
     var body: some View {
         ScrollView {
@@ -414,7 +422,7 @@ struct DiagnosticsPreview: View {
         .onAppear { text = item.make() }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ShareLink(item: item, preview: SharePreview(title))
+            ShareLink(item: item, preview: SharePreview(title)).managedShare(action)
         }
     }
 }

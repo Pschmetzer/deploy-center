@@ -109,6 +109,12 @@ def main():
             problems.append(f"{doc}: the hosts {sorted(named)} are not check-hosts.py's {sorted(api)}")
     if tree.findtext("bundleId") != "app.deploycenter.ios":
         problems.append("managed-app-config.xml: bundleId is not app.deploycenter.ios")
+    # What leaves the app is gated: every ShareLink carries .managedShare (ios/App/ManagedShare.swift).
+    for f in sorted((root / "ios/App").glob("*.swift")):
+        code = re.sub(r"^\s*//.*$", "", f.read_text(encoding="utf-8"), flags=re.M)
+        links, gated = len(re.findall(r"\bShareLink\b", code)), code.count(".managedShare(")
+        if f.name != "ManagedShare.swift" and links != gated:
+            problems.append(f"{f.name}: {links} ShareLink, {gated} .managedShare( (every ShareLink carries one)")
     for p in problems:
         print("FAIL", p)
     print(f"managed config: {len(swift_keys)} keys, {len(codes)} policy codes, {len(samples)} sample profiles, {len(problems)} problems")

@@ -169,11 +169,11 @@ struct InsightsView: View {
                         ShareLink(item: review.text(year: year, recovery: Recovery.typical(store.projects.map { Review.inYear(history($0), year: year) })),
                                   preview: SharePreview(title)) {
                             Label(L("Share the review as text", "Rückblick als Text teilen"), systemImage: "square.and.arrow.up")
-                        }
+                        }.managedShare()
                         if let image = reviewImage(review, title: title) {
                             ShareLink(item: image, preview: SharePreview(title, image: image)) {
                                 Label(L("Share the review as a picture", "Rückblick als Bild teilen"), systemImage: "photo")
-                            }
+                            }.managedShare()
                         }
                     }
                 }
@@ -289,7 +289,7 @@ struct InsightsView: View {
             }
             ShareLink(item: note, preview: SharePreview(L("Hand-over note", "Übergabe-Notiz"))) {
                 Label(L("Share a hand-over note", "Übergabe-Notiz teilen"), systemImage: "square.and.arrow.up")
-            }
+            }.managedShare()
             DisclosureGroup(L("Preview", "Vorschau")) { Text(note).font(.footnote).textSelection(.enabled) }
         } header: { Text(L("Hand-over", "Übergabe")) } footer: {
             Text(L("A short text for whoever takes over: what failed, waits and runs. ", "Ein kurzer Text für die Übernahme: was fehlschlug, wartet und läuft. ")

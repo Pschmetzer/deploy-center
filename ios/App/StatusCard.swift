@@ -90,7 +90,7 @@ struct StatusCardShare: View {
                     ToolbarItem(placement: .cancellationAction) { Button(L("Close", "Schließen")) { showing = false } }
                     ToolbarItem(placement: .primaryAction) {
                         if let img = image {
-                            ShareLink(item: img, message: Text(project.shownName + ": " + project.stateText), preview: SharePreview(project.shownName, image: img)) { Label(L("Share", "Teilen"), systemImage: "square.and.arrow.up") }
+                            ShareLink(item: img, message: Text(project.shownName + ": " + project.stateText), preview: SharePreview(project.shownName, image: img)) { Label(L("Share", "Teilen"), systemImage: "square.and.arrow.up") }.managedShare()
                         }
                     }
                 }

@@ -213,7 +213,7 @@ struct BuildLogView: View {
             }
             ShareLink(item: project.shownName + " (" + project.provider.rawValue + "): " + problem) {
                 Label(L("Share the message", "Meldung teilen"), systemImage: "square.and.arrow.up")
-            }
+            }.managedShare()
         }
     }
 
@@ -378,7 +378,7 @@ struct BuildLogView: View {
                         ShareLink(item: FailureHint.shareText(project: project.shownName, platform: project.provider.rawValue, lines: log.lines,
                                                               errorAt: log.errorAt, german: appIsGerman, at: record?.at, sha: record?.sha)) {
                             Label(L("Share the error", "Fehler teilen"), systemImage: "square.and.arrow.up").frame(minHeight: 44)
-                        }
+                        }.managedShare()
                     }
                 }
                 .font(.footnote)
@@ -462,7 +462,7 @@ struct BuildLogView: View {
                         ShareLink(item: TextFile(name: LogLines.fileName(project.shownName, "build.log"), text: full),
                                   preview: SharePreview(LogLines.fileName(project.shownName, "build.log"))) {
                             Label(L("Share the masked log", "Maskiertes Log teilen"), systemImage: "square.and.arrow.up")
-                        }
+                        }.managedShare()
                     }
                     Menu { viewItems } label: { Label(L("View", "Ansicht"), systemImage: "textformat.size") }
                 }
@@ -473,7 +473,7 @@ struct BuildLogView: View {
                         ShareLink(item: TextFile(name: LogLines.fileName(project.shownName, "build.log"), text: full),
                                   preview: SharePreview(LogLines.fileName(project.shownName, "build.log"))) {
                             Label(L("Share the masked log", "Maskiertes Log teilen"), systemImage: "square.and.arrow.up")
-                        }
+                        }.managedShare()
                     }
                     Section { viewItems }
                 } label: { Label(L("More", "Mehr"), systemImage: copied ? "checkmark.circle" : "ellipsis.circle") }
