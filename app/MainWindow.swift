@@ -461,7 +461,7 @@ struct ContentView: View {
             operatorSuggestions
             Divider()
             DoneTodayBar()   // Claude sessions finished today (DoneToday.swift)
-            ControlRoom(store: store, changedProjects: store.waiting.projects)   // ControlRoom.swift
+            ControlRoom(store: store, changedProjects: store.waiting.projects, openLog: { if store.provider($0.platform)?.caps.logs != false { logItem = $0 } })   // ControlRoom.swift
             noticeArea; UpdateNoticeLine()   // a found update stays as a line (UpdateNoticeLine.swift)
             if let err = store.doctorError, !scopes.allSatisfy({ (store.items[$0] ?? []).isEmpty }) {
                 HStack(spacing: 8) {
