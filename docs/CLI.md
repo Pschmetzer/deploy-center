@@ -322,6 +322,7 @@ deploys disk clear ai-models [--json]   # local AI models (Ollama, LM Studio, to
 deploys disk clear media-caches [--yes] [--json]   # Render Files and Proxy Media in Final Cut Pro libraries, Previews and Smart Previews next to Lightroom catalogs, of those unchanged for 30 days (DEPLOYS_MEDIA_DAYS); never while the app runs; the app makes them again
 deploys worktree-deps <worktree> | --hook [--json]   # a linked worktree gets the main checkout's node_modules as an APFS clone (cp -c -R) when its lockfiles are byte-identical (macOS; docs/CLAUDE-CODE.md has the hook)
 deploys disk clear docker-volumes [--yes] [--json]   # docker volume prune -f: volumes no container uses, with their data (a plan without --yes; never automatic)
+deploys disk clear tm-snapshots [--yes] [--json]   # local Time Machine snapshots (com.apple.TimeMachine.*) one by one with tmutil deletelocalsnapshots <date>; update snapshots stay; may need an administrator (the command is then shown, never run with sudo); never automatic
 deploys disk clear repo-copies [--yes] [--json]   # extra clones of a repository under the clean roots (same origin as another checkout; the newest-touched copy stays), untouched for 14 days, without changes, stash or worktrees; commits on no remote branch go into a verified git bundle in <config>/disk/backup/ first (notes and reflog-only commits too), .env into the backup folder; `deploys disk restore <name>` clones it back with the bundle (also in the daily run with auto-all)
 deploys disk clear app-copies [--yes] [--json]   # folders under the clean roots that hold only .app bundles (old app versions kept as a backup), untouched for 14 days, none running, never /Applications or ~/Applications; moved to the Trash (also in the daily run with auto-all)
 deploys disk schedule on|off|status [--min-free 100] [--yes]   # the perf agent runs `disk free --yes` when less than <GB> are free (docs/PERF.md)
@@ -414,6 +415,7 @@ What can be switched on and off answers `{"on": true|false}` with `--json`: `sch
 | Package and build caches: `npm`, `pnpm`, `yarn`, `brew`, `pip`, `bun`, `caches`, `xcode`, `node-cache`, `hf-old`, `media-caches` | deleted | downloaded or built again |
 | Docker: `docker` (images and build cache), `clean` (Docker leftovers; with `clean` roots set also build folders of old worktrees and merged, unchanged worktrees) | deleted | pulled or built again |
 | Docker volumes (`docker-volumes`, only by itself) | deleted with their data | not possible |
+| Local Time Machine snapshots (`tm-snapshots`, only by itself) | deleted one by one | made again by Time Machine |
 | `simulators`, `sim-runtimes` | deleted | made or downloaded again in Xcode |
 | `tmp`, `own-temp`, `scan-mirrors`, `scratch-dirs` | deleted | not possible (scratch folders: only unused ones, never with unpushed git work) |
 | `node_modules` and build output of idle projects (`deps`) | deleted | `npm install`, next build |
