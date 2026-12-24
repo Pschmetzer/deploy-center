@@ -67,7 +67,8 @@ echo '[{"id":"crm","url":"https://crm.example.test/start"}]' > "$DEPLOYS_CONFIG/
 export DEPLOYS_TESTING=1 DEPLOYS_CLAUDE_BROWSER_DIR="$tmp/cb" DEPLOYS_CLAUDE_BROWSER_NOAPP=1
 expect "access: unknown without the app" "$(cli logins list --json | jq -r '.[]|select(.id=="crm")|.access')" "unknown"
 mkdir -p "$tmp/cb/inbox" "$tmp/cb/outbox"
-( for _ in $(seq 1 300); do for f in "$tmp"/cb/inbox/*.json; do [ -f "$f" ] || continue
+# It answers as long as the suite runs: a fixed number of rounds was over too soon on a busy Mac, and each question then waited 12 minutes.
+( while [ -d "$tmp" ]; do for f in "$tmp"/cb/inbox/*.json; do [ -f "$f" ] || continue
     id="$(basename "$f" .json)"; c="$(jq -r .cmd "$f")"; mv "$f" "$tmp/asked-$c.json"
     case "$c" in
       login-stored) a='{"ok":true,"stored":{"crm":true},"browser":{"crm":"connected"}}' ;;
@@ -99,7 +100,7 @@ echo '[{"id":"crm","url":"https://crm.example.test/start"}]' > "$DEPLOYS_CONFIG/
 export DEPLOYS_CLAUDE_BROWSER_DIR="$tmp/cb2"; mkdir -p "$tmp/cb2/inbox" "$tmp/cb2/outbox"
 restart() {  # <command> [args]: takes the request, "restarts", answers a second one
   local n=0 g i; echo 1 > "$tmp/cb2/pid"; : > "$tmp/cb2/n"
-  ( for i in $(seq 1 80); do for g in "$tmp"/cb2/inbox/*.json; do [ -f "$g" ] || continue
+  ( while [ -d "$tmp" ]; do for g in "$tmp"/cb2/inbox/*.json; do [ -f "$g" ] || continue
       n=$((n + 1)); echo "$n" > "$tmp/cb2/n"; mv "$g" "$tmp/again.json"
       if [ "$n" = 1 ]; then echo 2 > "$tmp/cb2/pid"; else printf '{"ok":true,"result":"signed-in"}' > "$tmp/cb2/outbox/$(basename "$g")"; exit; fi
     done; sleep 0.1; done ) & g=$!
