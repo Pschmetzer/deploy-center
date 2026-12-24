@@ -124,7 +124,7 @@ spikes() { ( export DEPLOYS_LIB=1; . ./deploys 2>/dev/null; rm -f "$tmp/cost"/*
     vercel_cli() { printf '{"BilledCost":%s,"ServiceName":"Functions","Tags":{"ProjectName":"web"}}\n{"BilledCost":2,"ServiceName":"Data Transfer","Tags":{"ProjectName":"web"}}\n{"BilledCost":%s,"ServiceName":"Image Optimization","Tags":{}}\n' "$big" "$([ "$n" = 8 ] && echo 0.9 || echo 0.1)"; }
     cost_day "2026-01-0$n" "2026-01-0$n" "" "$tmp/cost"
   done
-  cat "$tmp/cost"/*.json | jq -sc --argjson b '{}' --arg off "" --argjson complete true --argjson want 8 "$COSTS_JQ" ); }
+  cat "$tmp/cost"/*.json | jq -sc --argjson bc '{"complete":true,"builds":[]}' --arg from 2026-01-01 --arg off "" --argjson want 8 "$COSTS_JQ" ); }
 expect "costs: the one service far above usual is named" "$(spikes | jq -c '.spikes')" '[{"day":"2026-01-08","service":"Functions","project":"web","cost":9,"usual":2}]'
 
 # cert_days_left (idea 34) with a fake openssl
