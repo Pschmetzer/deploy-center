@@ -109,8 +109,15 @@ python3 -m http.server -d site 8000
 
 Der erste Befehl schreibt `site/docs/` und den Doku-Teil von `site/sitemap.xml` und setzt `VERSION` in `site/index.html` ein. Die Prüfungen brauchen kein Netz. Der letzte liefert die Seite unter http://localhost:8000 aus.
 
-Ein neuer Ratgeber ist ein Ordner `site/guides/<slug>/index.html`, kopiert von einem ähnlichen Ratgeber. Von Hand:
+Ein neuer Ratgeber beginnt als eine Textdatei, englisch und deutsch: Kopiere `examples/guide-template.md` (darin steht, was ein Ratgeber braucht), fülle sie aus und starte
 
+```bash
+python3 scripts/new-guide.py my-guide.md
+```
+
+Das schreibt beide Seiten mit ihrem JSON-LD, die Karten, beide Sitemap-Einträge und die Zeile in `llms.txt`. Gastbeiträge sind willkommen: Themen stehen in `docs/MISSING-GUIDES.md`, und `author: Dein Name` in der Datei setzt deinen Namen unter den Ratgeber. Die Textdatei gehört nicht in den Commit. Was das Skript schreibt, für eine Änderung von Hand:
+
+- ein Ordner `site/guides/<slug>/index.html`, im Rahmen der anderen Ratgeber;
 - eine Karte in `site/guides/index.html` und ein `ListItem` dafür im ItemList-JSON-LD der Seite;
 - der deutsche Zwilling in `site/de/anleitungen/<slug>/index.html`, mit Karte in `site/de/anleitungen/index.html` und `hreflang`-Links zwischen den beiden Seiten;
 - beide Adressen in `site/sitemap.xml` und eine Zeile in `site/llms.txt`;

@@ -93,8 +93,9 @@
   });
 })();
 
-// Search on the guides, blog and 404 pages: the index the docs search reads (/docs/search-index.json),
-// which also lists the guides and the blog. Loaded on first use; nothing is sent anywhere.
+// Search on the guides, blog and 404 pages: the index the docs search reads (/docs/search-index.en.json or .de.json),
+// which also lists the guides and the blog. Loaded on first use, the other language only when a search finds nothing in
+// the page's own; nothing is sent anywhere.
 (function () {
   var q = document.querySelector('input[data-site-search]'), list = document.getElementById('site-results');
   if (!q || !list) return;
@@ -103,18 +104,18 @@
   list.parentNode.insertBefore(st, list);
   q.closest('.site-search').hidden = false;   // shown only when this script runs
   var index = null, loading = null, offline = false, broken = false;
-  // English and German pages share the index: the page's own language comes first, and the messages follow it
-  var DE = document.documentElement.lang === 'de';
+  var DE = document.documentElement.lang === 'de', both = false;
   function T(en, de) { return DE ? de : en; }
-  function own(u) { return (u.indexOf('/de/') === 0) === DE; }
   // "auto-deploy" and "autodeploy" are one word here (as in the docs search)
   function norm(s) { return s.toLowerCase().replace(/[-_`<>]/g, ''); }
+  function get(lang) {
+    return fetch('/docs/search-index.' + lang + '.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+      return d.map(function (e) { return { e: e, k: norm(e.p + ' ' + e.h + ' ' + e.t), p: norm(e.p) }; });
+    });
+  }
   function load() {
     if (!loading) {
-      loading = fetch('/docs/search-index.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
-        offline = false; broken = false;
-        index = d.map(function (e) { return { e: e, k: norm(e.p + ' ' + e.h + ' ' + e.t), p: norm(e.p) }; });
-      }).catch(function (e) {
+      loading = get(DE ? 'de' : 'en').then(function (d) { offline = false; broken = false; index = d; }).catch(function (e) {
         // a failure is not kept: the next focus asks again (offline, a changed network). Only a network error
         // (TypeError from fetch) is "offline"; a missing or bad index is something else.
         index = null; loading = null; offline = e instanceof TypeError; broken = !offline;
@@ -140,8 +141,12 @@
         if (x.k.indexOf(terms[i]) < 0) return;
         score += x.p.indexOf(terms[i]) >= 0 ? 5 : 1;
       }
-      found.push({ e: x.e, s: score + (x.e.h ? 0 : 2) + (own(x.e.u) ? 4 : 0) });
+      found.push({ e: x.e, s: score + (x.e.h ? 0 : 2) });
     });
+    if (!found.length && !both) {   // nothing in the page's own language: ask the other one, once
+      both = true;
+      get(DE ? 'en' : 'de').then(function (d) { index = index.concat(d); render(); }, function () { both = false; });
+    }
     found.sort(function (a, b) { return b.s - a.s; });
     found = found.slice(0, +q.getAttribute('data-results') || 8);
     list.innerHTML = found.length ? found.map(function (r) {
@@ -206,12 +211,41 @@
   art.appendChild(p);
 })();
 
+// Long guides, posts and comparisons: a link on every heading and, from five headings on, a folded table of contents above
+// the first one. Made here from the headings' own ids, so it cannot differ from the page.
+(function () {
+  var art = document.querySelector('main article');
+  if (!art || !/^\/(de\/)?(guides|anleitungen|blog|compare|vergleich)\/[a-z0-9-]+\/$/.test(location.pathname)) return;
+  var de = document.documentElement.lang === 'de';
+  var heads = Array.prototype.filter.call(art.querySelectorAll('h2[id]'), function (h) { return !h.closest('.ctabox, .related'); });
+  if (!heads.length) return;
+  var items = heads.map(function (h) { return { id: h.id, text: h.textContent.trim() }; });
+  heads.forEach(function (h, i) {
+    var a = document.createElement('a');
+    a.className = 'anchor'; a.href = '#' + h.id; a.textContent = '#';
+    a.setAttribute('aria-label', (de ? 'Link zum Abschnitt: ' : 'Link to section: ') + items[i].text);
+    h.appendChild(a);
+  });
+  if (items.length < 5) return;
+  var box = document.createElement('details'), sum = document.createElement('summary'), nav = document.createElement('nav'), ul = document.createElement('ul');
+  box.className = 'toc';
+  sum.textContent = de ? 'Auf dieser Seite' : 'On this page';
+  nav.setAttribute('aria-label', sum.textContent);
+  items.forEach(function (it) {
+    var li = document.createElement('li'), a = document.createElement('a');
+    a.href = '#' + it.id; a.textContent = it.text;
+    li.appendChild(a); ul.appendChild(li);
+  });
+  nav.appendChild(ul); box.appendChild(sum); box.appendChild(nav);
+  heads[0].parentNode.insertBefore(box, heads[0]);
+})();
+
 // 404 page: short addresses to say aloud or type (deploycenter.app/calc) lead to their page at once.
 (function () {
   if (!document.getElementById('did-you-mean')) return;
   var SHORT = {
     '/calc': '/vercel-build-cost-calculator/', '/calculator': '/vercel-build-cost-calculator/',
-    '/claude': '/claude-code/', '/install': '/docs/getting-started/', '/start': '/docs/getting-started/',
+    '/claude': '/claude-code/', '/install': '/docs/getting-started/',
     '/cli': '/docs/cli/', '/faq': '/docs/faq/', '/changelog': '/docs/changelog/', '/mcp': '/claude-code/'
   };
   var to = SHORT[location.pathname.replace(/\/+$/, '').toLowerCase()];
