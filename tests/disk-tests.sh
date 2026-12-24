@@ -1177,5 +1177,50 @@ expect "disk tick: a dead scan does not block it" "$(due)" 1
 rm -f "$DEPLOYS_CONFIG/disk/report.pid"
 rm -rf "$DEPLOYS_CONFIG/disk/auto-run"
 
+# Every "is it in use" check with its hit in the first line of a long list: a piped grep -q stops reading there, the
+# writer dies of SIGPIPE and, with pipefail, the hit reads as "not found".
+printf '{"roots":["%s"]}' "$R/code" > "$DEPLOYS_CONFIG/clean.json"
+long_ps() { printf '#!/bin/bash\necho "%s"\nseq 1 300000\n' "$1" > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"; }
+mkdir -p "$R/code/BusyApps/Live.app/Contents"; find "$R/code/BusyApps" -exec touch -t 202001020304 {} +
+live="$(cd "$R/code/BusyApps" && pwd -P)/Live.app/Contents/MacOS/Live"
+listed() { json=1 cli disk clear app-copies --json | jq '[.items[] | select(.path | endswith("/BusyApps"))] | length'; }
+calm_ps; expect "app-copies: the idle folder is listed" "$(listed)" 1
+long_ps "$live"; expect "app-copies: a running app early in a long list is not listed" "$(listed)" 0
+# Started between the list and the move: the two lists (count, then work) see a calm ps, the check before the move not.
+: > "$tmp/ps.seen"
+printf '#!/bin/bash\necho x >> "%s"\n[ "$(wc -l < "%s")" -gt 2 ] || exit 0\necho "%s"\nseq 1 300000\n' "$tmp/ps.seen" "$tmp/ps.seen" "$live" > "$tmp/bin/ps"
+cli disk clear app-copies --yes >/dev/null 2>&1
+expect "app-copies: checked again before the move" "$(grep -c '/BusyApps: an app in it runs' "$DEPLOYS_CONFIG/disk/free.log") $([ -d "$R/code/BusyApps/Live.app" ] && echo kept)" "1 kept"
+long_ps "/System/Library/PrivateFrameworks/MobileDevice.framework/AppleMobileBackup"
+expect "ios-backups: not while a backup early in a long list runs" "$(cli disk clear ios-backups --yes --only 0000-BBBB >/dev/null 2>&1 && echo ran || echo refused) $([ -d "$BK/0000-BBBB" ] && echo kept)" "refused kept"
+# Old dependencies of a project that a process only names in its arguments.
+calm_ps
+P="$tmp/depsold"; mkdir -p "$P/shop/node_modules/pkg"; git -C "$P/shop" init -q; echo '{}' > "$P/shop/package.json"; echo node_modules/ > "$P/shop/.gitignore"
+echo x > "$P/shop/node_modules/pkg/i.js"; find "$P/shop" -exec touch -t 202001020304 {} +
+printf '{"roots":["%s"]}' "$P" > "$DEPLOYS_CONFIG/clean.json"
+deps() { (CONFIG_DIR="$DEPLOYS_CONFIG"; . lib/disk.sh; . lib/clean.sh; disk_deps_old) | grep -c '/shop/node_modules$'; }
+expect "deps: old node_modules are listed" "$(deps)" 1
+long_ps "node $P/shop/server.js"; expect "deps: kept for a process early in a long list" "$(deps)" 0
+# scratchDirs: the same for the process list and the open files (variables, so set without export).
+calm_ps; mkdir -p "$HOME/.cache/acme-run" "$HOME/.cache/acme-open"; touch -t 202001010000 "$HOME/.cache/acme-run" "$HOME/.cache/acme-open"
+echo '{"scratchDirs":["~/.cache/acme-*"]}' > "$DEPLOYS_CONFIG/disk.json"
+many="$(seq 1 300000)"
+scratch() { (CONFIG_DIR="$DEPLOYS_CONFIG"; DEPLOYS_DISK_PS="$1"; DEPLOYS_DISK_LSOF="$2"; . lib/disk.sh; . lib/diskworktrees.sh; disk_transcript_days() { echo 3; }; disk_scratch_list 2>/dev/null) | grep -c '/acme-'; }
+expect "scratch: both idle folders are listed" "$(scratch "" "")" 2
+expect "scratch: in use or open, early in a long list" "$(scratch "node $HOME/.cache/acme-run/x.js
+$many" "n$HOME/.cache/acme-open/log
+$many")" 0
+rm -rf "$HOME/.cache/acme-run" "$HOME/.cache/acme-open"; rm -f "$DEPLOYS_CONFIG/disk.json"
+# repo-copies: a process whose folder is the first of many open ones.
+git -C "$R/code/old" clone -q "$R/remotes/widget.git" widget-live 2>/dev/null; find "$R/code/old/widget-live" -exec touch -t 202001020304 {} +
+printf '{"roots":["%s"]}' "$R/code" > "$DEPLOYS_CONFIG/clean.json"
+copies() { json=1 cli disk clear repo-copies --json | jq '[.items[] | select(.path | endswith("/widget-live"))] | length'; }
+cp "$tmp/bin/lsof" "$tmp/lsof.keep" 2>/dev/null || true
+printf '#!/bin/bash\n' > "$tmp/bin/lsof"; chmod +x "$tmp/bin/lsof"
+expect "repo-copies: the idle copy is listed" "$(copies)" 1
+printf '#!/bin/bash\necho p1\necho "n%s"\nseq 1 300000 | sed "s|^|n/zzzz/|"\n' "$(cd "$R/code/old/widget-live" && pwd -P)" > "$tmp/bin/lsof"
+expect "repo-copies: a process early in a long list keeps the copy" "$(copies)" 0
+calm_ps
+
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"

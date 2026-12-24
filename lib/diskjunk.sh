@@ -121,7 +121,7 @@ disk_installers_list() {
     while IFS= read -r -d '' f; do
       disk_junk_ok "$f" || continue
       ! disk_junk_in_repo "$f" "$d" && disk_junk_added_old "$f" 14 || continue
-      if [ -n "$mounted" ] && printf '%s\n' "$mounted" | grep -qxF "$f"; then continue; fi
+      if [ -n "$mounted" ] && grep -qxF "$f" <<<"$mounted"; then continue; fi
       disk_junk_line "$f"
     done < <(disk_find "$d" -mindepth 1 -maxdepth 3 -type f \( -iname '*.dmg' -o -iname '*.pkg' -o -iname '*.xip' -o -iname '*.ipsw' \) -mtime +14 -print0)
   done
@@ -219,7 +219,7 @@ disk_leftovers_list() {
   fi
   while IFS=$'\t' read -r e id v; do
     [ -n "$e" ] || continue
-    [ -z "$vendors" ] || ! printf '%s' "$vendors" | grep -qxF "$v" || continue
+    [ -z "$vendors" ] || ! grep -qxF "$v" <<<"$vendors" || continue
     # A command line tool has no app: an id that names a program on the PATH (com.acme.cli, org.example.acme) stays.
     if type -P "${v#*.}" >/dev/null || type -P "${id##*.}" >/dev/null; then continue; fi
     disk_junk_idle "$e" 30 || continue
@@ -353,7 +353,7 @@ disk_backups_list() {
     printf '%s\t%s\t%s\t%s\t%s\n' "${d##*/}" "$(disk_kb "$d")" "$n" "$t" "$m"
   done
 }
-disk_backups_busy() { ps -axwwo args= 2>/dev/null | grep -Eq '(^|/)AppleMobileBackup( |$)'; }
+disk_backups_busy() { local p; p="$(ps -axwwo args= 2>/dev/null)" || true; grep -Eq '(^|/)AppleMobileBackup( |$)' <<<"$p"; }
 
 disk_ios_backups_main() {
   local yes=0 only="" a l kb n p
@@ -380,7 +380,7 @@ disk_ios_backups_main() {
   fi
   [ -n "$only" ] || die "Backups go only one at a time: deploys disk clear ios-backups --yes --only <folder> (deploys disk clear ios-backups lists them)."
   case "$only" in */*|.*|*[[:cntrl:]]*) die "No such backup: $only" ;; esac
-  printf '%s\n' "$l" | cut -f1 | grep -qxF "$only" || die "No such backup: $only"
+  grep -qxF "$only" <<<"$(cut -f1 <<<"$l")" || die "No such backup: $only"
   if disk_backups_busy; then die "A backup runs right now: try again when it is done."; fi
   p="$(disk_backup_dir)/$only"; kb="$(disk_kb "$p")"
   mkdir -p "$DISK_DIR"

@@ -63,13 +63,13 @@ disk_hf_old_paths() {
   done
   for s in "$repo/snapshots"/*; do
     [ -d "$s" ] || continue
-    printf '%s\n' "$keep" | grep -qxF "${s##*/}" && continue
+    grep -qxF "${s##*/}" <<<"$keep" && continue
     printf '%s\n' "$s"
   done
   [ -d "$repo/blobs" ] || return 0
   for b in "$repo/blobs"/*; do
     [ -f "$b" ] && [ ! -L "$b" ] || continue
-    printf '%s' "$used" | grep -qxF "${b##*/}" && continue
+    grep -qxF "${b##*/}" <<<"$used" && continue
     printf '%s\n' "$b"
   done
 }
@@ -168,7 +168,7 @@ disk_wtdeps_list() {
         wt="${wt%/}"; [ -d "$wt/node_modules" ] && [ ! -L "$wt/node_modules" ] && [ ! -L "$wt" ] || continue
         main="$(wtdeps_main_of "$wt")"; [ -n "$main" ] && [ -d "$main/node_modules" ] || continue
         wtdeps_locks_match "$wt" "$main" >/dev/null || continue
-        if printf '%s\n' "$cwds" | grep -q "^$wt\(/\|$\)"; then continue; fi
+        if grep -q "^$wt\(/\|$\)" <<<"$cwds"; then continue; fi
         # A real copy: its big files take their own blocks (APFS private size; unknown counts as own).
         sz="$({ disk_find "$wt/node_modules" -type f -size +64k || true; } | head -n 50 | disk_dedupe_stat 2>/dev/null |
           awk -F'\t' '{ s += $1 / 1024; p += ($4 < 0 ? $1 / 1024 : $4) } END { if (s > 0 && p >= s / 2) print "copy" }')"

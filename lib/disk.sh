@@ -121,7 +121,7 @@ disk_tmp_old() {
   used="$(printf '%s\n' "$used" | DISK_P="n$t/" awk 'BEGIN { p = ENVIRON["DISK_P"] } index($0, p) == 1 { r = substr($0, length(p) + 1); sub(/\/.*/, "", r); if (r != "") print r }' | sort -u)"
   { disk_find "$t" -mindepth 1 -maxdepth 1 -mtime +3 -user "$(id -u)" ! -name 'com.apple.*' ! -type s ! -type l ! -name $'*\n*' || true; } | while IFS= read -r e; do
     disk_recent 3 "$e" && continue
-    printf '%s\n' "$used" | grep -qxF "$(basename "$e")" && continue
+    grep -qxF "$(basename "$e")" <<<"$used" && continue
     printf '%s\n' "$e"
   done
 }
@@ -305,7 +305,7 @@ disk_deps_old() {
       clean_recent "$repo" "$days" && continue
       local rp; rp="$(cd "$repo" && pwd -P)"
       ! declare -F disk_wt_used >/dev/null || ! disk_wt_used "$cwds" "$rp" || continue
-      ! printf '%s\n' "$procs" | grep -qF -e "$repo/" -e "$rp/" || continue
+      ! grep -qF -e "$repo/" -e "$rp/" <<<"$procs" || continue
       # Up to four levels down (monorepos: apps/web/node_modules), never into .git or .claude (worktrees).
       { disk_find "$repo" -maxdepth 4 \( -name .git -o -name .claude \) -prune -o -type d \( -name node_modules -o -name .next -o -name .turbo -o -name __pycache__ \) -prune ! -path $'*\n*' -print || true; } |
         while IFS= read -r d; do
@@ -665,8 +665,8 @@ disk_caches_list() {
     [ -e "$e" ] && [ ! -L "$e" ] && disk_one_line "$e" || continue
     n="${e##*/}"
     case "$n" in com.apple.*|CloudKit|FamilyCircle|GeoServices|*Spotlight*) continue ;; esac
-    printf '%s\n' "$running" | grep -qxF "$n" && continue
-    [ -z "$names" ] || ! printf '%s\n' "$names" | grep -qixF -- "$n" || continue
+    grep -qxF "$n" <<<"$running" && continue
+    [ -z "$names" ] || ! grep -qixF -- "$n" <<<"$names" || continue
     printf '%s\n' "$e"
   done
   return 0
