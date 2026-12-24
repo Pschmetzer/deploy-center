@@ -1,0 +1,20 @@
+// Round r9e: roadmap leftovers. All names and keys are made up; nothing real is called.
+
+import Foundation
+
+@MainActor func suite_r9e() {
+    r9eCSV()
+}
+
+@MainActor private func r9eCSV() {
+    var e = JournalEntry(at: Date(timeIntervalSince1970: 0), platform: "vercel", name: "shop", result: "live", seconds: 7,
+                         detail: nil, sha: "abc1234", deployId: "dpl_1")
+    e.source = "mcp"
+    let comma = Journal.csv([e], perBuild: { _ in 0.126 }).components(separatedBy: "\n")
+    expect("r9e csv: the header names sha, deploy id and source", comma[0],
+           "time,platform,project,result,seconds,detail,note,sha,deploy_id,source,usd_estimate")
+    expect("r9e csv: they are in the row", comma[1].hasSuffix(",\"abc1234\",\"dpl_1\",\"mcp\",0.13"), true)
+    let semi = Journal.csv([e], perBuild: { _ in 0.126 }, semicolon: true).components(separatedBy: "\n")
+    expect("r9e csv: semicolons", semi[0].hasPrefix("time;platform;project;"), true)
+    expect("r9e csv: a decimal comma with them", semi[1].hasSuffix(";\"mcp\";0,13"), true)
+}

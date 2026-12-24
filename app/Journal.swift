@@ -441,8 +441,10 @@ enum Journal {
     /// failed, forced, preview, rollback) gets it in the last column as an estimate (FEA-014).
     /// `mask` stands in for project names (demo mode), `scrub` for names inside texts; a token in a
     /// detail or a comment never leaves (IDEEN-11 203, 224).
+    /// `semicolon`: for a spreadsheet whose decimal separator is a comma (German Excel).
     static func csv(_ list: [JournalEntry], perBuild: ((String) -> Double?)? = nil,
-                    mask: (String) -> String = { $0 }, scrub: (String) -> String = { $0 }) -> String {
+                    mask: (String) -> String = { $0 }, scrub: (String) -> String = { $0 }, semicolon: Bool = false) -> String {
+        let sep = semicolon ? ";" : ","
         // Quoted, and a cell that a spreadsheet would read as a formula starts with ' instead.
         func q(_ s: String) -> String {
             let safe = s.first.map { "=+-@\t\r".contains($0) } == true ? "'" + s : s
@@ -451,11 +453,15 @@ enum Journal {
         func usd(_ e: JournalEntry) -> String {
             guard e.isVercel, ["live", "failed", "forced", "preview", "rollback"].contains(e.result),
                   let p = perBuild?(e.name) else { return "" }
-            return String(format: "%.2f", p)
+            let n = String(format: "%.2f", p)
+            return semicolon ? n.replacingOccurrences(of: ".", with: ",") : n
         }
-        return (["time,platform,project,result,seconds,detail,note,usd_estimate"] + list.map {
-            [$0.at.formatted(.iso8601), $0.platform, q(mask($0.name)), $0.result, $0.seconds.map { String(safeInt($0)) } ?? "",
-             q(scrub(LogTools.maskSecrets($0.detail ?? ""))), q(scrub(LogTools.maskSecrets($0.note ?? ""))), usd($0)].joined(separator: ",")
+        let head = ["time", "platform", "project", "result", "seconds", "detail", "note", "sha", "deploy_id", "source", "usd_estimate"]
+        return ([head.joined(separator: sep)] + list.map { e -> String in
+            let cells: [String] = [e.at.formatted(.iso8601), e.platform, q(mask(e.name)), e.result, e.seconds.map { String(safeInt($0)) } ?? "",
+                                   q(scrub(LogTools.maskSecrets(e.detail ?? ""))), q(scrub(LogTools.maskSecrets(e.note ?? ""))),
+                                   e.sha.map(q) ?? "", e.deployId.map(q) ?? "", e.source.map(q) ?? "", usd(e)]
+            return cells.joined(separator: sep)
         }).joined(separator: "\n")
     }
 
@@ -709,7 +715,7 @@ struct JournalView: View {
                 Text(L("Deploy history", "Deploy-Verlauf")).font(.headline)
                 Spacer()
                 Button(L("Copy as CSV", "Als CSV kopieren")) {
-                    Pasteboard.copy(Journal.csv(shown, perBuild: costs?.perBuild, mask: Demo.mask, scrub: scrub))
+                    Pasteboard.copy(Journal.csv(shown, perBuild: costs?.perBuild, mask: Demo.mask, scrub: scrub, semicolon: Locale.current.decimalSeparator == ","))
                 }.disabled(list.isEmpty)
                 Button(L("Save as CSV …", "Als CSV sichern …")) { save() }.disabled(list.isEmpty)
                 // Not in demo mode: the CLI would show this Mac's real log.
@@ -945,7 +951,7 @@ struct JournalView: View {
         panel.nameFieldStringValue = "deploy-history.csv"
         panel.allowedContentTypes = [.commaSeparatedText]
         guard panel.runModal() == .OK, let u = panel.url else { return }
-        do { try PrivateFile.write(Data(Journal.csv(shown, perBuild: costs?.perBuild, mask: Demo.mask, scrub: scrub).utf8), to: u) }
+        do { try PrivateFile.write(Data(Journal.csv(shown, perBuild: costs?.perBuild, mask: Demo.mask, scrub: scrub, semicolon: Locale.current.decimalSeparator == ",").utf8), to: u) }
         catch {
             Log.write("journal: CSV not saved (\(error.localizedDescription))")
             saveError = error.localizedDescription

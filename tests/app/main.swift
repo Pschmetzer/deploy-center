@@ -420,6 +420,7 @@ suite_ideen33_autopilot()
     suite_r3_setup()
     suite_r8d()
     suite_r9a()
+    suite_r9e()
 }
 
 clearTestSuites()
