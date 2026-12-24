@@ -4,7 +4,7 @@
 . "$(dirname "$0")/lib.sh"
 cases=ios/Tests/fixtures/setup-link/cases.json
 expect "fixture: 4 links to write" "$(jq '.build | length' "$cases")" "4"
-expect "fixture: 27 links to read" "$(jq '.parse | length' "$cases")" "27"
+expect "fixture: 29 links to read" "$(jq '.parse | length' "$cases")" "29"
 while IFS= read -r c; do
   name="$(jq -r .case <<<"$c")"
   args=(); while IFS= read -r a; do args+=("$a"); done < <(jq -r '.args[]' <<<"$c")
