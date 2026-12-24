@@ -381,10 +381,23 @@ audit_gaps() {
   out="$(audit_entries | jq -c --argjson from "$from" --argjson to "$to" --arg p "$project" --argjson need "$need" --slurpfile host <(printf '%s' "$host") "$AUDIT_NEAR_JQ"'
     def ran: .action == "deploy" and ((.outcome | IN("preview", "failed", "cancelled", "skipped")) | not);
     [ .[] | select(.source == "team" and (.action == "approval" or .action == "force")) ] as $marks
-    # A deploy a journal holds is the host deploy nearest to it (journals write when it started or when it was done).
+    # One deploy can leave several lines in the journals (Started, then --force or live): lines of one project and commit
+    # within two hours, each with another result, are one deploy and take one host deploy between them. One that failed
+    # or was cancelled takes none: the host deploy of it is left out already.
+    # A rollback takes a host deploy only when it names the commit: one without it must not hide the deploy it rolled back.
+    | (reduce (.[] | select(.source != "team" and $need[.project] != null and .t >= $from - 9000 and .t <= $to + 7200
+            and (((.action == "deploy" or .action == "cancel") and .outcome != "preview" and .outcome != "skipped")
+                 or (.action == "rollback" and (.sha // "") != "")))) as $j ([];
+          . as $g
+          | ([ range(0; length) | . as $i | $g[$i] as $x
+               | select($x.project == $j.project and ($j.t - $x.t) <= 7200 and near($x.t; $x.sha; $x.t; $j.sha)
+                        and ($x.results | index($j.outcome) | not)) | $i ] | last) as $i
+          | if $i == null then . + [{project:$j.project, t:$j.t, sha:$j.sha, results:[$j.outcome]}]
+            else .[$i].results += [$j.outcome] | .[$i].sha //= $j.sha end)
+       | map(select(.results | any(. == "failed" or . == "cancelled") | not))) as $journaled
+    # Such a deploy is the host deploy nearest to it (journals write when it started or when it was done).
     # near() with the host time on both sides asks only for the same commit.
-    # A rollback takes a host deploy only when both name the commit: one without it must not hide the deploy it rolled back.
-    | (reduce (.[] | select(.source != "team" and (ran or (.action == "rollback" and (.sha // "") != "")))) as $j (($host | add) // []; . as $h
+    | (reduce $journaled[] as $j (($host | add) // []; . as $h
          | ([ range(0; length) | . as $i | $h[$i] as $x
               | select($x.project == $j.project and $j.t >= ($x.t - 900) and $j.t <= ($x.t + 7200)
                        and near($x.t; $j.sha; $x.t; $x.sha)) | $i ] | min_by(($h[.].t - $j.t) | fabs)) as $i

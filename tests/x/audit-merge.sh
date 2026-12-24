@@ -68,4 +68,12 @@ expect "an empty answer is not an empty history" "$(mac admin 'audit_host_histor
 expect "compliance says it checked the journals only" \
   "$(mac admin 'compliance_report 2' | jq -r '.controls[] | select(.id == "change.unapproved") | .detail | contains("audit gaps")')" true
 
+# one deploy, two lines (Started, then live): it takes one host deploy, the redeploy in the dashboard stays
+mac two 'team_journal "{\"kind\":\"approved\",\"project\":\"shop\",\"sha\":\"abc1234\",\"by\":\"dana\",\"need\":1}"
+  journal_add cli shop other "Started from the terminal" "{\"sha\":\"abc1234\"}"
+  journal_add vercel shop live "Deployed" "{\"sha\":\"abc1234\"}"'
+{ hrow 20 abc1234 production READY; hrow 1800 abc1234 production READY; } | jq -s . > "$tmp/host.json"
+expect "Started and live take one host deploy, not the redeploy too" \
+  "$(mac two 'x_audit_main gaps --days 2' | jq -c '[.gaps, [.rows[].source]]')" '[1,["host"]]'
+
 exit "$fails"
