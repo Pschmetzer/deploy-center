@@ -15,7 +15,7 @@
 # app read on the billing page you are signed in to (--read, app/BalanceConnect.swift), with its date. That
 # a service refuses for lack of credit is seen in the logs: this needs no key and names the project it happened in.
 # Files: ${CONFIG_DIR}/balances.json (the accounts), ${CONFIG_DIR}/balances-state.json (hits, last check, last warning).
-# No secret in either. States: empty, expired, low, expiring, unknown (no amount entered), old (entered over 14 days ago), ok.
+# No secret in either. States: empty, key (refused although the billing page showed credit after the refusal: check the key), expired, low, expiring, unknown (no amount entered), old (entered over 14 days ago), ok.
 # Tests: DEPLOYS_BALANCES_FIXTURE (<project>.env variable names, <project>.log log lines, key.answer, <project>.key what was stored). Sourced by deploys; uses CONFIG_DIR,
 # die, die_usage, atomic_write, json_keep, table, job_on, job_off, af_notify, vercel_env_names, vercel_run, vercel_team, ai_http, require_write.
 # x-command: balances | prepaid credit per service account, the projects that spend it, a warning when it runs out | deploys balances [list|scan|watch] [--json] | set <id> [--service <s>] [--account <a>] [--amount <n>] [--currency <c>] [--low <n>] [--expires <date>] [--url <u>] [--projects <a,b>] | open|remove <id> | key <id> <project> | schedule on|off|status
@@ -38,12 +38,14 @@ balances_rows() {  # the accounts with .state, .hits (projects refused since the
   local rows st; rows="$(balances_read)" || return 1; st="$(balances_state_read)" || return 1
   jq -c --argjson st "$st" --argjson svc "$BALANCES_SERVICES" --argjson now "${DEPLOYS_NOW:-$(date +%s)}" '
     ($now | strftime("%Y-%m-%d")) as $today | (($now + 7 * 86400) | strftime("%Y-%m-%d")) as $soon
-    | ["empty", "expired", "low", "expiring", "unknown", "old", "ok"] as $order
+    | ["empty", "key", "expired", "low", "expiring", "unknown", "old", "ok"] as $order
     | map(. as $r | (.seen // 0) as $seen | (.entered // $seen) as $since
       | .label = (([$svc[] | select(.id == $r.service) | .label][0]) // .service)
       | .projects = (.projects // []) | .currency = (.currency // "USD") | .low = (.low // 10) | .checked = ($st.checked // null)
       | .hits = [.projects[] | . as $p | ($st.hits["\($p):\($r.service)"] // 0) as $h | select($h > ([$since, $st.keyed["\($p):\($r.service)"] // 0] | max)) | $p]
-      | .state = (if (.hits | length) > 0 or .amount == 0 then "empty"
+      | ([.projects[] | $st.hits["\(.):\($r.service)"] // 0] | max // 0) as $lastHit
+      | .state = (if (.hits | length) > 0 then (if .fromBilling == true and (.amount // 0) > 0 and $seen > $lastHit then "key" else "empty" end)
+          elif .amount == 0 then "empty"
           elif .amount == null then "unknown"
           elif .expires != null and .expires < $today then "expired"
           elif .amount <= .low then "low"
@@ -121,9 +123,9 @@ balances_set() {  # <id> <option> <value> ...
     k="${1#--}"; [ $# -ge 2 ] || die_usage "--$k needs a value"; v="$2"; shift 2
     case "$k" in
       amount|low) [[ "$v" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die_usage "--$k needs a number such as 12.50"
-        patch="$(jq -c --arg k "$k" --arg v "$v" --argjson n "${DEPLOYS_NOW:-$(date +%s)}" '.[$k] = ($v | tonumber) | if $k == "amount" then .seen = $n | .entered = $n else . end' <<<"$patch")" ;;
+        patch="$(jq -c --arg k "$k" --arg v "$v" --argjson n "${DEPLOYS_NOW:-$(date +%s)}" '.[$k] = ($v | tonumber) | if $k == "amount" then .seen = $n | .entered = $n | .fromBilling = false else . end' <<<"$patch")" ;;
       read) [[ "$v" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die_usage "--read needs a number such as 12.50"
-        patch="$(jq -c --arg v "$v" --argjson n "${DEPLOYS_NOW:-$(date +%s)}" '.amount = ($v | tonumber) | .seen = $n | .read = true' <<<"$patch")" ;;
+        patch="$(jq -c --arg v "$v" --argjson n "${DEPLOYS_NOW:-$(date +%s)}" '.amount = ($v | tonumber) | .seen = $n | .read = true | .fromBilling = true' <<<"$patch")" ;;
       expires) case "$v" in none) v="" ;; [0-9][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]) ;; *) die_usage "--expires needs a date such as 2027-01-31, or none" ;; esac
         patch="$(jq -c --arg v "$v" '.expires = (if $v == "" then null else $v end)' <<<"$patch")" ;;
       currency) [[ "$v" =~ ^[A-Z]{3}$ ]] || die_usage "--currency needs a code such as USD or EUR"; patch="$(jq -c --arg v "$v" '.currency = $v' <<<"$patch")" ;;
@@ -254,7 +256,7 @@ x_balances_main() {
     watch)
       balances_check 2h || true
       rows="$(balances_rows)" || return 1
-      msg="$(jq -r '[.[] | select(.state == "empty" or .state == "expired" or .state == "low" or .state == "expiring")
+      msg="$(jq -r '[.[] | select(.state == "empty" or .state == "key" or .state == "expired" or .state == "low" or .state == "expiring")
         | "\(.label)\(if .account then " (\(.account))" else "" end): \(.state)\(if (.hits | length) > 0 then ", refused in \(.hits | join(", "))" else "" end)"] | join("; ")' <<<"$rows")"
       st="$(balances_state_read)" || return 1
       # The same warning once, not every hour; when it is over, the next one counts as new.

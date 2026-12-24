@@ -41,7 +41,14 @@ has "unknown id refused" "$(cli balances remove nope 2>&1)" "No account 'nope'"
 # read by the app every hour: the same number is no top-up, a higher one is
 echo '{"type":"log","data":{"timestamp":"2027-01-15T10:00:00Z","message":"400 Your credit balance is too low to access"}}' > "$DEPLOYS_BALANCES_FIXTURE/shop.log"; : > "$DEPLOYS_BALANCES_FIXTURE/blog.log"
 export DEPLOYS_NOW=1800010000; cli balances watch >/dev/null 2>&1
-cli balances set anthropic-main --read 99.5 >/dev/null; expect "a read amount keeps the refusal" "$(st anthropic-main)" "empty"
+cli balances set anthropic-main --amount 99.5 >/dev/null; cli balances set anthropic-main --amount 100 >/dev/null; cli balances watch >/dev/null 2>&1
+echo '{"type":"log","data":{"timestamp":"2027-01-15T11:00:00Z","message":"400 Your credit balance is too low to access"}}' > "$DEPLOYS_BALANCES_FIXTURE/shop.log"
+export DEPLOYS_NOW=1800011000; cli balances watch >/dev/null 2>&1
+expect "a typed amount can be used up: stays empty" "$(st anthropic-main)" "empty"
+cli balances set anthropic-main --read 99.5 >/dev/null; expect "an amount read after the refusal: check the key" "$(st anthropic-main)" "key"
+expect "and it counts as credit in the total" "$(cli balances --json | jq -r '[.[]|select(.state!="empty" and .state!="expired")|.amount]|add')" "99.5"
+export DEPLOYS_NOW=1800020000; echo '{"type":"log","data":{"timestamp":"2027-01-15T13:00:00Z","message":"400 Your credit balance is too low to access"}}' > "$DEPLOYS_BALANCES_FIXTURE/shop.log"; cli balances watch >/dev/null 2>&1
+expect "a refusal after the reading is empty again" "$(st anthropic-main)" "empty"
 cli balances set anthropic-main --read 150 >/dev/null; expect "a higher one ends it" "$(st anthropic-main)" "ok"
 # the key of a project
 key() { printf '%s\r\n' "$1" | cli balances key "$2" "$3" 2>&1; }
