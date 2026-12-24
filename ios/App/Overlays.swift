@@ -107,6 +107,10 @@ struct Toast: View {
             Button(L("Log", "Log")) { store.logKey = key; store.clearMessage() }.buttonStyle(.bordered).controlSize(.small)
         } else if store.messageIsError, store.messageProject == nil, !store.errors.isEmpty {
             Button(L("Try again", "Erneut versuchen")) { store.clearMessage(); Task { await store.reload() } }.buttonStyle(.bordered).controlSize(.small)
+        } else if store.messageIsSuccess, let p = project, p.provider == .render, p.paused {
+            // The way back from "Pause": the same action as in the detail, with its own Face ID question.
+            Button(L("Resume", "Fortsetzen")) { store.clearMessage(); Task { await store.serviceAction(p, .resume) } }
+                .buttonStyle(.bordered).controlSize(.small).disabled(store.running[p.key] != nil)
         }
     }
 
