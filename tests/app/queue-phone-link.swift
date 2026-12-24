@@ -37,6 +37,7 @@ import AppKit
         let oldUndo = UserDefaults.standard.object(forKey: "undoSeconds")
         UserDefaults.standard.set(0, forKey: "undoSeconds")
         Store.pollNanos = 20_000_000
+        UserDefaults.standard.removeObject(forKey: "followedDeploys")   // what an earlier suite left
         Tool.testRunner = { args in
             switch (args.first ?? "", args.dropFirst().first ?? "") {
             case ("window", _): return Data(#"{"denied":false}"#.utf8)
