@@ -15,6 +15,8 @@ enum DeepLink {
         return (project, platform)
     }
     /// No platform asked, or the same one, whatever its case.
+    /// Names in links are typed by people: "Shop-Web" from a note is "shop-web".
+    static func sameName(_ a: String, _ b: String) -> Bool { a.lowercased() == b.lowercased() }
     static func samePlatform(_ raw: String, _ asked: String?) -> Bool { asked.map { raw.lowercased() == $0.lowercased() } ?? true }
     /// A link that arrived before the list was read waits this long for it; later it is dropped.
     static let patience: TimeInterval = 60

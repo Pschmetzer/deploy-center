@@ -73,7 +73,7 @@ enum AppLink: Equatable {
             return d == host || URL(string: d)?.host == host || d.hasSuffix("//" + host)
         }
         if byDomain.count == 1 { return byDomain[0] }
-        let byName = projects.filter { $0.name.lowercased() == t.lowercased() }
+        let byName = projects.filter { DeepLink.sameName($0.name, t) }
         return byName.count == 1 ? byName[0] : nil
     }
 }
