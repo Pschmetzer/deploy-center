@@ -17,6 +17,7 @@ struct DeployHistoryView: View {
     @State private var selected: String?
     @State private var opened: String?
     @State private var records: [DeployRecord]?
+    @State private var approvals: [AuditLog.Row] = []
     /// When the list was read: coming back from a log within a minute reads nothing again (IDEEN-74 689).
     @State private var loadedAt: Date?
     @State private var again: DeployRecord?
@@ -95,6 +96,19 @@ struct DeployHistoryView: View {
                         ForEach(day.items) { r in rowLink(r, blocked: blocked, typical: typical) }
                     }
                 }
+                if !approvals.isEmpty && query.isEmpty && !NameMask.on {
+                    Section(L("Approvals seen on this iPhone", "Auf diesem iPhone gesehene Freigaben")) {
+                        ForEach(Array(approvals.enumerated()), id: \.offset) { _, a in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(a.detail).font(.callout)
+                                Text([ISO8601DateFormatter().date(from: a.at).map { $0.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(appLocale)) } ?? a.at,
+                                      String(a.sha.prefix(7)), a.by].filter { !$0.isEmpty }.joined(separator: " · "))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                }
                 if !records.isEmpty && visible(records).isEmpty {
                     if !query.isEmpty { ContentUnavailableView.search(text: query) }
                     else { ContentUnavailableView(HistoryRows.nothingShown(filter), systemImage: "line.3.horizontal.decrease.circle") }
@@ -131,6 +145,13 @@ struct DeployHistoryView: View {
         }
         .toolbar { toolbarContent }
         .task { if records == nil || (loadedAt.map { Date().timeIntervalSince($0) > 60 } ?? true) { await load() } }
+        // The approvals this iPhone saw when a deploy went out, from its audit log.
+        .task {
+            let name = project.shownName
+            approvals = await Task.detached {
+                Array(AuditLog.rows(AuditTrail.read()).filter { $0.event == AuditLog.Event.approvalSeen.rawValue && $0.name == name }.suffix(10).reversed())
+            }.value
+        }
         .refreshable {
             await load()
             if !loadFailed { Haptics.success() }
