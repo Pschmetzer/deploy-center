@@ -21,6 +21,7 @@ private func line(_ at: Double, _ name: String = "shop", _ result: String = "liv
     r9aJournalFigures()
     r9aSmallRules()
     r9aClipboard()
+    r9aTrim()
 }
 
 private func r9aFilesAndKeys() {
@@ -121,7 +122,7 @@ private func r9aConfigs() {
     expect("axis: not a date", CostsSheet.axisLabel("nope", first: true), "pe")
 
     expect("owner/repo: forms", ["git@github.com:acme/shop.git", "https://github.com/acme/shop/tree/main", "acme/Büro",
-                                 "https://gitlab.com/acme/shop", "https://bitbucket.org/acme/shop", "-x/shop"].map { Team.ownerRepo($0) ?? "-" },
+                                 "https://gitlab.com/acme/shop", "https://bitbucket.org/acme/shop", "-x/shop"].map { TeamSettings.ownerRepo($0) ?? "-" },
            ["acme/shop", "acme/shop", "acme/Büro", "-", "-", "-"])
 
     let checks = [SiteLog.Check(t: 0, ok: true), SiteLog.Check(t: 3600, ok: false)]
@@ -155,10 +156,32 @@ private func r9aConfigs() {
 
     let key = "ghp_" + String(repeating: "a", count: 36)
     let cut = LogTools.filesBlock([String(repeating: "f", count: 390) + " " + key])
-    expect("mask: a key on the cut is not half shown", cut.contains("ghp_a"), false)
+    expect("mask: a key on the cut is not half shown", cut.contains("aaaa"), false)
     expect("mask: an author is not a key", LogTools.maskSecrets("author: Anna"), "author: Anna")
 
     expect("slug: umlauts stay", ErrorHelp.slug("Schlüssel prüfen: „ja“"), "schlüssel-prüfen-ja")
+
+    let doctor = try? JSONDecoder().decode(Doctor.self, from: Data(
+        #"{"jq":true,"githubCli":true,"githubLoggedIn":true,"renderKey":true,"curl":true,"jobsMissing":["jq"]}"#.utf8))
+    let health = Health.checks(doctor, budget: Store.Budget(remaining: 500, limit: 5000, reset: 600), on: [], now: Date(timeIntervalSince1970: 0))
+    expect("health: exactly a tenth of the budget is enough", health.first { $0.id == "ghbudget" }?.ok == true, true)
+    expect("health: no word on perl when the script says nothing", health.contains { $0.id == "perl" }, false)
+    expect("health: a tool the jobs miss", health.first { $0.id == "jobs" }?.ok == false, true)
+
+    let guardJSON = Data(#"{"enabled":true,"allowances":[{"platform":"vercel"},{"platform":"vercel","project":"shop","expiresAt":2000000000}]}"#.utf8)
+    expect("guard: a broken allowance is left out, the others stay",
+           (try? JSONDecoder().decode(GuardStatus.self, from: guardJSON))?.allowances.count ?? 0, 1)
+
+    let month = Data(#"{"days":0,"projects":[{"name":"shop","pushes":4,"activeDays":2,"usdPerBuild":1}]}"#.utf8)
+    expect("what if: no span is counted as a month", (try? JSONDecoder().decode(SimulateReport.self, from: month))?.whatIf(perDay: 1).builds ?? 0, 2.0)
+}
+
+private func r9aTrim() {
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("dc-r9a-\(UUID().uuidString)/journal.jsonl")
+    defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+    let lines = (1...600).map { "{\"n\":\($0)}" }.joined(separator: "\n") + "\n"
+    try? PrivateFile.write(Data(lines.utf8), to: file)
+    expect("journal: trimming keeps the newest lines", Journal.trim(file, keep: 500) ?? 0, 500)
 }
 
 @MainActor private func r9aClipboard() {
