@@ -563,6 +563,9 @@ x_control_main() {
       ;;
     send)
       id="$(control_resolve "${1:-}")"; shift || true
+      # An ended or gone session reads no inbox any more: a message queued now would never arrive and nobody would know.
+      control_rows | jq -e --arg s "$id" '.[] | select(.session == $s and .state != "ended" and .state != "gone")' >/dev/null 2>&1 \
+        || die "Session ${id:0:8} has ended: nothing would read this message. Not queued."
       # `--` ends the options (the main parser sets endopts): a message that is just "--stop" is then text. --stdin or a
       # lone "-" reads the text from stdin, so it is not in the process list (ps shows every argument).
       local flags=1 fromin=0

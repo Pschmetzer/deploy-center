@@ -15,7 +15,7 @@ import Foundation
     expect("unknown: a missing branch asks for its name", Item.unknownStep("the repo or branch is not on GitHub, or this login cannot see it").contains("SSO"), true)
 
     let st = Store()
-    st.doctor = try? JSONDecoder().decode(Doctor.self, from: Data(#"{"jq":true,"vercelCli":true,"vercelApi":true,"vercelLoggedIn":true,"githubCli":true,"renderKey":false}"#.utf8))
+    st.doctor = try? JSONDecoder().decode(Doctor.self, from: Data(#"{"jq":true,"githubCli":true,"vercelCli":true,"vercelApi":true,"vercelLoggedIn":true,"renderKey":false}"#.utf8))
     st.items[.vercel] = rows
     st.loadedAt[.vercel] = Date()
     let doubt = st.liveDoubt() ?? ""

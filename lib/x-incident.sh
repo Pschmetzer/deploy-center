@@ -22,10 +22,10 @@ incident_timeline() {
 }
 # incident_end_note: appends the end and the duration to the newest postmortem that has none yet.
 incident_end_note() {
-  local f="" g start now_s st_s dur
-  for g in $(ls -1t "$CONFIG_DIR"/incidents/*.md 2>/dev/null); do
+  local f="" g start now_s dur
+  while IFS= read -r g; do   # by line: the folder may have a space in its path
     grep -q '^- Started: ' "$g" && ! grep -q '^- Ended: ' "$g" && { f="$g"; break; }
-  done
+  done < <(ls -1t "$CONFIG_DIR"/incidents/*.md 2>/dev/null)
   [ -n "$f" ] || return 0
   start="$(sed -n 's/^- Started: //p' "$f" | head -n 1)"
   now_s="$(date -u +%Y-%m-%dT%H:%M:%SZ)"

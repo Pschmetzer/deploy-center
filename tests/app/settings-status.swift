@@ -174,7 +174,8 @@ import AppKit
         let two = st.makeSnapshot(), part = two.byPlatform?.first { $0.platform == "Vercel" }
         expect("snapshot: a platform counts like the total, a broken row with commits once",
                "\(two.waitingProjects) \(two.waitingPRs) \(part?.waiting ?? 0) \(part?.prs ?? 0) \(two.rowTotal)", "2 1 2 1 2")
-        var later = snap; later.at = snap.at.addingTimeInterval(60)
+        var later = snap   // a copy, so a new field is in it
+        later.at = snap.at.addingTimeInterval(60)
         expect("snapshot: only the time differs, same content", later.sameContent(as: snap), true)
         var other = later; other.language = snap.language == "de" ? "en" : "de"
         expect("snapshot: a new language is new content", other.sameContent(as: snap), false)

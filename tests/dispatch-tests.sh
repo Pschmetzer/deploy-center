@@ -309,7 +309,9 @@ expect "a tick mark in a wrapped line does not drop the item; both groups stay" 
 printf '{"repos":["%s","%s"]}' "$tmp/code/shop" "$tmp/code/mac" > "$DEPLOYS_CONFIG/dispatch.json"
 
 # --- the bundle size ---
-"$D" dispatch set perSession 4 >/dev/null 2>&1; expect "perSession above 3 is refused" "$?" 2
+"$D" dispatch set perSession 11 >/dev/null 2>&1; expect "perSession above 10 is refused" "$?" 2
+"$D" dispatch set perSession 10 >/dev/null 2>&1; expect "perSession 10 is taken" "$("$D" dispatch status --json | jq .settings.perSession)" 10
+"$D" dispatch set perSession 3 >/dev/null 2>&1
 expect "journal: one line per bundle" "$(jq -r 'select(.detail | startswith("Dispatched")) | .result' "$DEPLOYS_JOURNAL" | sort -u)" other
 
 # --- every page of pull requests ---
@@ -399,6 +401,23 @@ rm -f "$DEPLOYS_CONFIG/dispatch-state.json"; "$D" dispatch set localMax 1 >/dev/
 "$D" dispatch set localMax 0 >/dev/null; "$D" dispatch tick --yes --json >/dev/null
 expect "a session that committed is not failed" "$(jq -r '.bundles[0] | "\(.status) \(.judged)"' "$DEPLOYS_CONFIG/dispatch-state.json")" "started true"
 
+# a hung local session: its items stay "running" while the process lives, also past ttlHours; with a time limit it is stopped and said
+rm -f "$DEPLOYS_CONFIG/dispatch-state.json" "$tmp/notes"; export DEPLOYS_LOADGUARD_SNAPSHOT="$green"
+printf '#!/bin/bash\nsleep 25\n' > "$tmp/bin/claude"
+"$D" dispatch set cloudMax 0 >/dev/null; "$D" dispatch set localMax 1 >/dev/null
+"$D" dispatch tick --yes --json >/dev/null; sleep 1
+id="$(jq -r '.bundles[0].tasks[0]' "$DEPLOYS_CONFIG/dispatch-state.json")"; hp="$(jq -r '.bundles[0].pid' "$DEPLOYS_CONFIG/dispatch-state.json")"
+late=$(( $(date +%s) + 7 * 3600 ))
+expect "a living session past ttlHours: its item stays running" "$(DEPLOYS_NOW=$late "$D" dispatch list --json | jq -r --arg i "$id" '.[] | select(.id == $i) | .status')" running
+kill -- "-$hp" 2>/dev/null; kill "$hp" 2>/dev/null; sleep 1
+rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
+printf '#!/bin/bash\nsleep 60\n' > "$tmp/bin/claude"
+DEPLOYS_DISPATCH_LIMIT_SECS=2 "$D" dispatch tick --yes --json >/dev/null; sleep 4
+"$D" dispatch set localMax 0 >/dev/null
+DEPLOYS_NOTIFY_CMD="cat >> '$tmp/notes'" "$D" dispatch tick --yes --json >/dev/null
+expect "a hung session: stopped at its time limit, judged failed" "$(jq -r '.bundles[0].status' "$DEPLOYS_CONFIG/dispatch-state.json")" failed
+expect "a hung session: told it hit the time limit" "$(grep -c 'time limit' "$tmp/notes")" 1
+
 # refused calls: status gives the line for localTools; never the command itself, nothing that deploys or deletes
 deny() { printf '{"tool_name":"Bash","tool_input":{"command":"%s"}}' "$1"; }
 d="$(deny 'cargo test'),$(deny 'bash scripts/precheck.sh'),$(deny 'cd /tmp && git status'),$(deny 'vercel --prod')"
@@ -435,6 +454,7 @@ expect "cli_say deploy: a sentence and the command to follow it" "$(cli_say depl
 expect "cli_say rollback: the provider's own message wins" "$(cli_say rollback netlify site-a '{"id":"d0","state":"ready","message":"Netlify: site-a is back on deploy d0"}')" "Netlify: site-a is back on deploy d0"
 expect "cli_say cancel: a sentence" "$(cli_say cancel netlify site-a '{"id":"d1","state":"canceled"}')" "Netlify: canceled (d1, canceled)"
 expect "cli_say: text that is no JSON is passed on" "$(cli_say deploy netlify site-a 'queued')" "queued"
+
 unset -f meta_str table
 
 [ "$fails" = 0 ] && echo "dispatch: all passed" || { echo "dispatch: $fails failed"; exit 1; }
