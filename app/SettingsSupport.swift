@@ -60,17 +60,9 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .general: return ["refreshMinutes", "showMenuBar", "hideDock", "notifications", "reminderHour", "checkUpdates", "paletteHotKey",
                                "spotlightProjects", "tipOfTheDay", "compactRows", "colorBlind", "loadLogos", "quietFrom", "quietTo", "quietHeld",
-<<<<<<< HEAD
-                               "summaryHour", "weeklySummary", "speakResults", "remindFailures", "remindFailuresMinutes", "resultSounds", "achievements", "sound.live", "sound.failed", "sound.rollback", LocalSessionsMonitor.key]
-        case .deploy: return ["maxParallel", PlatformLimit.key(.vercel), PlatformLimit.key(.render), "undoSeconds", "staleDays", "watchMinutes", Store.siteCheckKey, StatusAlerts.enabledKey]
-||||||| 68488c166
-                               "summaryHour", "weeklySummary", "speakResults", "remindFailures", "remindFailuresMinutes", "resultSounds", "sound.live", "sound.failed", "sound.rollback", LocalSessionsMonitor.key]
-        case .deploy: return ["maxParallel", "undoSeconds", "staleDays", "watchMinutes", Store.siteCheckKey, StatusAlerts.enabledKey]
-=======
-                               "summaryHour", "weeklySummary", "speakResults", "remindFailures", "remindFailuresMinutes", "resultSounds", "sound.live", "sound.failed", "sound.rollback", LocalSessionsMonitor.key,
+                               "summaryHour", "weeklySummary", "speakResults", "remindFailures", "remindFailuresMinutes", "resultSounds", "achievements", "sound.live", "sound.failed", "sound.rollback", LocalSessionsMonitor.key,
                                "reminderWeekdays", "perfIndicator", "perfMenuNumber"]
-        case .deploy: return ["maxParallel", "undoSeconds", "staleDays", "watchMinutes", Store.siteCheckKey, StatusAlerts.enabledKey]
->>>>>>> claude/app-honest-reads
+        case .deploy: return ["maxParallel", PlatformLimit.key(.vercel), PlatformLimit.key(.render), "undoSeconds", "staleDays", "watchMinutes", Store.siteCheckKey, StatusAlerts.enabledKey]
         case .costs: return ["monthlyBudget", "savingsDays"]
         case .platforms, .projects, .claude, .tasks, .iphone, .team, .help: return []
         }

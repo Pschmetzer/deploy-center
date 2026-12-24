@@ -406,7 +406,7 @@ enum Journal {
             all.reverse()
         }
         // Lines parked while the lock was busy show up at once, before the next append merges them.
-        if let p = text(of: pendingURL) {
+        if let p = Self.text(of: pendingURL) {
             all += p.split(separator: "\n").compactMap { try? dec.decode(JournalEntry.self, from: Data($0.utf8)) }
             all.sort { $0.at < $1.at }
         }
@@ -418,7 +418,7 @@ enum Journal {
             // Newest month first, and no further back than asked for.
             for file in archives(beside: url).reversed() {
                 if all.count + older.count >= limit { break }
-                guard let t = text(of: file) else { continue }
+                guard let t = Self.text(of: file) else { continue }
                 // From the end, and only as many as are asked for: decoding a whole month would stall the window.
                 for l in t.split(separator: "\n").reversed() {
                     if all.count + older.count >= limit { break }
