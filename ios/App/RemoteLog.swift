@@ -100,7 +100,7 @@ enum RemoteWake {
         var address = sockaddr_in()
         address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
         address.sin_family = sa_family_t(AF_INET)
-        guard inet_pton(AF_INET, host, &address.sin_addr) == 1 else { return "bad address \(host)" }
+        guard inet_pton(AF_INET, host, &address.sin_addr) == 1 else { return L("bad address \(host)", "ungültige Adresse \(host)") }
         var sent = false, why = ""
         for port in ports {
             address.sin_port = port.bigEndian
@@ -116,6 +116,15 @@ enum RemoteWake {
 }
 
 extension Roles {
+    /// The listed projects <arg> means, as the Mac's `deploys` reads it: a name or the host's id, maybe after "vercel:".
+    static func remoteProjects(_ arg: String?, in projects: [PhoneProject]) -> [PhoneProject] {
+        let parts = arg?.split(separator: ":", maxSplits: 1).map(String.init) ?? []
+        guard let n = parts.last else { return [] }
+        return projects.filter { p in
+            (parts.count == 1 || p.provider.rawValue.lowercased() == parts[0]) && (p.id == n || p.name.caseInsensitiveCompare(n) == .orderedSame)
+        }
+    }
+
     /// Why this iPhone may not send <v> to the Mac (the MDM, then the role), or nil. A deploy or rollback through the Mac
     /// is held to what a direct one is; a free command can deploy as well, so it needs that right too.
     static func remoteRefusal(_ v: RemoteVerb, project: String? = nil, _ e: Effective, managed: ManagedConfig, now: Date = Date()) -> String? {

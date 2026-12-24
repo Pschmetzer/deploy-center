@@ -98,18 +98,25 @@ final class RemoteOutbox: ObservableObject {
     /// the MDM's block and the team rules (deploy-center.json). A refusal goes into the audit log.
     private func remoteRefusal(_ v: RemoteVerb, _ args: [String: String]) async -> String? {
         let store = PhoneStore.shared
-        let named = args["project"].map { $0.split(separator: ":").last.map(String.init) ?? $0 }
+        // An id is checked under the listed project's name: the MDM and the team file name projects, not ids.
+        let listed = Roles.remoteProjects(args["project"], in: store.projects)
+        let named = listed.first?.name ?? args["project"].map { $0.split(separator: ":").last.map(String.init) ?? $0 }
         if let why = Roles.remoteRefusal(v, project: named, Roles.current(), managed: .current) {
             if v.cls == .live || v.cls == .shell { audit(.refused, v, named, "refused by the role or the device management") }
             return why
         }
-        guard v.cls == .live, !store.demo else { return nil }
+        guard v.cls == .live else { return nil }
+        // The demo's projects are made up, the Mac is real: no rule of a real project can be read here.
+        if store.demo {
+            audit(.refused, v, named, "refused in the demo mode")
+            return L("Leave the demo mode to deploy or roll back through the Mac.", "Beende den Demo-Modus, um über den Mac zu deployen oder zurückzurollen.")
+        }
         if let b = PolicyCheck.banner(store.policyViolations.filter { $0.severity == .block }) {
             audit(.refused, v, named, "refused by the device management's rules")
             return b.text
         }
         let kind: Policy.Kind = v.name == "rollback" ? .rollback : .deploy
-        for p in store.projects where p.name.caseInsensitiveCompare(named ?? "") == .orderedSame {
+        for p in listed {
             let sha = args["sha"].map { s in p.headSha.flatMap { $0.hasPrefix(s) ? $0 : nil } ?? s }
             // Another commit than the newest: its ticket is read from its own pull request, not from the newest message.
             if await store.passGate(p, kind, sha: sha, message: sha == p.headSha ? nil : "", quiet: true) == nil {

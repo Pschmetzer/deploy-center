@@ -42,6 +42,10 @@ func runManagedConfigTests() {
     check(Roles.remoteRefusal(verb("deploy"), project: "vercel:billing", all, managed: ManagedConfig.read(["blockedProjects": ["billing"]])) != nil
           && Roles.remoteRefusal(verb("deploy"), project: "shop", all, managed: ManagedConfig.read(["freezeCalendar": ["2000-01-01/2999-01-01"]])) != nil,
           "remote: a blocked project and a freeze of the MDM")
+    let two = [PhoneProject(provider: .vercel, id: "prj_1", name: "billing"), PhoneProject(provider: .render, id: "srv-2", name: "billing")]
+    check(Roles.remoteProjects("prj_1", in: two).map(\.id) == ["prj_1"] && Roles.remoteProjects("render:Billing", in: two).map(\.id) == ["srv-2"]
+          && Roles.remoteProjects("billing", in: two).count == 2 && Roles.remoteProjects("shop", in: two).isEmpty && Roles.remoteProjects(nil, in: two).isEmpty,
+          "remote: an id or a host before the name is the listed project")
 
     // What may be done
     check(strict.refusal(.deploy, project: "api") == nil, "managed: a deploy of an allowed project")
