@@ -173,6 +173,39 @@ enum DeployAdvice {
     }
 }
 
+extension DeployAdvice {
+    /// One sentence about the weekday that fails most, from `JournalStats.grid` (the data of the heat map):
+    /// at least 20 deploys in all, at least 5 and 2 failures on that day, and a failure share of at least twice
+    /// that of the other days together. Nil otherwise: no verdict from thin data. `locale` names the weekday.
+    nonisolated static func weekdayLine(_ list: [JournalEntry], calendar: Calendar = .current, locale: Locale = .current) -> String? {
+        let g = JournalStats.grid(list, calendar: calendar)
+        var days: [Int: (all: Int, failed: Int)] = [:]
+        for (w, byHour) in g { for (_, v) in byHour { let o = days[w] ?? (0, 0); days[w] = (o.all + v.all, o.failed + v.failed) } }
+        let total = days.values.reduce(0) { $0 + $1.all }, failed = days.values.reduce(0) { $0 + $1.failed }
+        guard total >= 20 else { return nil }
+        var worst: (w: Int, n: Int, f: Int)?
+        for (w, v) in days where v.all >= 5 && v.failed >= 2 {
+            let rest = (all: total - v.all, failed: failed - v.failed)
+            guard rest.all >= 5 else { continue }
+            let own = Double(v.failed) / Double(v.all), other = Double(rest.failed) / Double(rest.all)
+            guard own >= 2 * other else { continue }
+            if let b = worst, Double(b.f) / Double(b.n) >= own { continue }
+            worst = (w, v.all, v.failed)
+        }
+        guard let b = worst else { return nil }
+        var named = calendar; named.locale = locale
+        let day = named.weekdaySymbols[b.w - 1]
+        let restAll = total - b.n, restFailed = failed - b.f
+        let own = Double(b.f) / Double(b.n), other = Double(restFailed) / Double(restAll)
+        if restFailed == 0 {
+            return L("\(day): \(b.f) of \(b.n) deploys failed, the other days none.", "\(day): \(b.f) von \(b.n) Deploys fehlgeschlagen, an den anderen Tagen keiner.")
+        }
+        let times = max(2, Int((own / other).rounded()))
+        return L("On \(day) \(times)× as many deploys fail as on the other days (\(b.f) of \(b.n) against \(restFailed) of \(restAll)).",
+                 "Am \(day) scheitern \(times)× so viele Deploys wie an den anderen Tagen (\(b.f) von \(b.n) gegen \(restFailed) von \(restAll)).")
+    }
+}
+
 // MARK: - The same cause again
 
 extension JournalStats {
