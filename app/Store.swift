@@ -1496,6 +1496,7 @@ final class Store: ObservableObject {
             // The new key was stored but Render turns it down: say that, not "saved".
             if let e = loadError[.render], Self.isAuthFailure(e) { return LogTools.maskSecrets(e) }
             TokenAge.save(TokenAge.reset(TokenAge.load(), id: "render"))
+            await PhoneLinkModel.shared.pushIfOn()   // the phone would keep the old key until the next start
             return nil
         } catch { return LogTools.maskSecrets(error.localizedDescription.replacingOccurrences(of: clean, with: "…")) }
     }
