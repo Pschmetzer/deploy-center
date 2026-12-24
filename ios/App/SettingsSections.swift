@@ -409,8 +409,8 @@ extension SettingsView {
                 Text(L("A Focus is on that reports failures only (set in iOS Focus settings).", "Ein Fokus ist an, der nur Fehler meldet (in den iOS-Fokus-Einstellungen)."))
             }
         } header: { Text(L("Quiet hours and summaries", "Ruhezeiten und Berichte")) } footer: {
-            Text(L("In quiet hours the background check reports only failed builds. Both summaries count what waited and failed at the last check.",
-                   "In den Ruhezeiten meldet die Prüfung im Hintergrund nur fehlgeschlagene Builds. Morgen- und Abendbericht zählen, was bei der letzten Prüfung wartete und fehlschlug."))
+            Text(L("In quiet hours the background check reports only failed builds. Both summaries count what waited and failed at the last check. With the evening summary, Friday 16:00 also says the weekly report is ready.",
+                   "In den Ruhezeiten meldet die Prüfung im Hintergrund nur fehlgeschlagene Builds. Morgen- und Abendbericht zählen, was bei der letzten Prüfung wartete und fehlschlug. Mit dem Abendbericht meldet sich freitags um 16:00 auch der Wochenbericht."))
         }
     }
 

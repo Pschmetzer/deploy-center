@@ -37,12 +37,23 @@ enum MorningSummaryNote {
 
 /// The evening note: what went live today and what is still open. Same rules as the morning one.
 enum EveningSummaryNote {
-    static func cancel() { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [EveningSummary.id]) }
+    private static let weeklyID = "weekly-report"
+
+    static func cancel() { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [EveningSummary.id, weeklyID]) }
 
     @MainActor static func schedule(_ projects: [PhoneProject], demo: Bool) async {
         cancel()
         let d = UserDefaults.standard
         guard d.bool(forKey: "notify"), d.bool(forKey: EveningSummary.onKey), !demo else { return }
+        // With the evening summary: Friday 16:00, the week's report is ready (IDEEN-74 N).
+        if let at = ReportExtras.nextReady(after: Date(), zone: .current) {
+            let c = UNMutableNotificationContent()
+            c.title = "Deploy Center"; c.sound = .default; c.body = ReportExtras.readyNote
+            c.categoryIdentifier = Notes.generalCategory
+            let when = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at)
+            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: weeklyID, content: c,
+                                                              trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
+        }
         let muted = Set(d.stringArray(forKey: NoteChoice.mutedKey) ?? []), snoozed = Snooze.active()
         let mine = projects.filter { !muted.contains($0.key) }
         let asOf = (PhoneStore.shared.loadedAt ?? Date()).formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))
