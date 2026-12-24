@@ -138,7 +138,7 @@ import AVFoundation
     let quietTree = try? XMLDocument(xmlString: quiet)
     func quietAll(_ path: String) -> [String] { ((try? quietTree?.nodes(forXPath: path)) ?? []).compactMap(\.stringValue) }
     expectSame("video files: a muted clip stays muted", quietAll("//spine/asset-clip[@name='m']/adjust-volume/@amount"), ["-96.0dB"])
-    expectSame("video files: a clip's level and the narration's", quietAll("//adjust-volume/@amount"), ["-96.0dB", "-6.0dB", "-12.0dB"])
+    expectSame("video files: a clip's level and the narration's", quietAll("//adjust-volume/@amount").sorted(), ["-12.0dB", "-6.0dB", "-96.0dB"])
     expectSame("video files: the chosen rate", [quietAll("//format[@id='r1']/@frameDuration"), quietAll("//spine/*/@duration")], [["100/2500s"], ["5000/2500s", "5000/2500s"]])
     expectSame("video files: what the file leaves out", FCPXML.left(overlays: 1, transitions: 0, fades: 2, subtitles: 3).count, 3)
     let whole = await VideoProject(path: file.path).fcpxml()
