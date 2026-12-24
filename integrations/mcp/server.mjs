@@ -2183,8 +2183,8 @@ const tools = [
     name: "deploys_costs",
     description:
       "What Vercel charged per day over the last days, the build share, per calendar month, and per project over the last 7 days (deploys costs N). " +
-      "Vercel only; the CLI refuses when Vercel is off. Read-only. Returns {currency, offDay, buildsComplete, days: [{day, total, build}], missingDays, months, projects: [{name, build, builds}]}. " +
-      "These are Vercel's billed amounts, unlike deploys_cost's estimate. A day that could not be read is left out and counted in `missingDays`, not shown as $0; " +
+      "Vercel only; the CLI refuses when Vercel is off. Read-only. Returns {currency, offDay, buildsComplete, days: [{day, total, build}], missingDays, months, projects: [{name, build, builds}], spikes: [{day, service, project, cost, usual}]}. " +
+      "`spikes` (8 days or more) are services far above their usual day. These are Vercel's billed amounts, unlike deploys_cost's estimate. A day that could not be read is left out and counted in `missingDays`, not shown as $0; " +
       "`offDay` is the first day auto-deploy was turned off here, the line between before and since.",
     inputSchema: {
       type: "object",
