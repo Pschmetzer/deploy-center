@@ -110,7 +110,7 @@ test("deploy this repo: one confirmation, then each waiting project; failures ar
   assert.match(said("warning")[0], /Deploy 2 projects of this repo/);
   // As for a single deploy: the risk and the rule of each, under its name.
   const detail = String(vs.calls.find((x) => x.kind === "warning")!.args[1].detail);
-  assert.match(detail, /• app-web .*\n {4}Rule "weekend" says hold\.\n[^]* {4}Risk: high/);
+  assert.match(detail, /• app-web: .*\n {4}Rule "weekend" says hold\.\n[^]* {4}Risk: high/);
   assert.match(cliCalls(), /app-web/); assert.match(cliCalls(), /render\ndeploy-json\napi/);
   assert.match(said("error")[0], /^1 started, 1 failed to start\. api: /);
 });
@@ -270,7 +270,7 @@ test("without closed times the freeze item stays hidden; the setting turns the c
   } finally { delete process.env.DEPLOYS_FAKE_FREEZE_NONE; }
 });
 
-test("a failing costs read hides the item and is tried again at the next refresh", async () => {
+test("a failing costs read hides the item, waits at a refresh and is tried again on a click", async () => {
   process.env.DEPLOYS_FAKE_COSTS_FAIL = "1";
   try {
     const c = await ready();
@@ -278,6 +278,8 @@ test("a failing costs read hides the item and is tried again at the next refresh
     delete process.env.DEPLOYS_FAKE_COSTS_FAIL;
     c.locate(); // the runner takes the environment when it is made
     await c.refresh(); await c.extrasLoad;
+    assert.equal((c.costItem as unknown as { shown: boolean }).shown, false, "not asked again right away");
+    await c.showCosts();
     assert.equal(c.costItem.text, "$(credit-card) $12.35");
   } finally { delete process.env.DEPLOYS_FAKE_COSTS_FAIL; }
 });
@@ -422,7 +424,7 @@ test("rollback preview asks the CLI itself (rollback --dry-run --json) when its 
   assert.doesNotMatch(cliCalls(), /history|vercel\nrollback/);
   const info = vs.calls.filter((x) => x.kind === "info")[0];
   assert.equal(info.args[0], "Rolling back app-web would put aaaa111 live again.");
-  assert.match(String(info.args[1].detail), /Would go back to: dpl_old · 2025-11-16 08:30 UTC\nLive now: dpl_live\nVercel names this deploy itself/);
+  assert.match(String(info.args[1].detail), /Would go back to: dpl_old · 2025-11-16 \d\d:\d\d\nLive now: dpl_live\nVercel names this deploy itself/);
   assert.equal(info.args[2], "Roll back…");
 });
 

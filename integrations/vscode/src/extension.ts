@@ -8,7 +8,7 @@ import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailu
 import { costStatusText, costTooltip, deployPreviewLines, Freeze, freezeStatusText, freezeTooltip, isLiveRef, isLiveText, MonthCost, OpenOutage, outageStatusText, outageTooltip, pendingDetails, plain, pendingLabel, pendingRows, PendingRow, pendingSummary, rollbackDryText, rollbackPreview, rollbackPreviewText, siteCheckText, whyText, repoCheckText, projectOf, localTime, timelineFor, timelineIcon, timelineWhen } from "./insights";
 import { count, setTranslator, t } from "./i18n";
 import { coalesce } from "./coalesce";
-import { aiPrompt, maskSecrets } from "./log";
+import { aiPrompt, firstErrorBlock, maskSecrets } from "./log";
 import { taskProvider } from "./tasks";
 import { costLine, describe, platformLabel, Project, statusText, summarize, followStep, safeExternalUrl } from "./model";
 import { parseRemotes, Scope, scopeProjects } from "./repo";
@@ -654,9 +654,10 @@ export class Controller implements vscode.TreeDataProvider<Project> {
   async showOutages(): Promise<void> {
     if (!this.run) { await this.missingMenu(); return; }
     if (!this.outages?.length) return this.menu();
-    const items = this.outages.map((o) => ({ label: `$(error) ${o.name}`, description: o.since ? localTime(Date.parse(o.since)) || o.since : "", name: o.name }));
+    const items = this.outages.map((o) => ({ label: `$(error) ${o.name}`, description: [o.platform && platformLabel(o.platform.toLowerCase()), o.since && (localTime(Date.parse(o.since)) || o.since)].filter(Boolean).join(" · "), outage: o }));
     const pick = await vscode.window.showQuickPick(items, { title: t("Open outages"), placeHolder: t("A failed deploy with no deploy after it:") });
-    const p = pick && this.all.find((x) => x.name === pick.name);
+    // By name and host: two hosts may hold the name, and the actions include deploy and rollback.
+    const p = pick && projectOf(pick.outage, this.all, platformLabel);
     if (p) return this.projectMenu(p);
   }
 
@@ -830,7 +831,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     ];
     const pick = await vscode.window.showQuickPick(choices, { title: t("Snooze {0}: leave it out of waiting for…", p.name) });
     if (!pick) return;
-    const r = await run(snoozeArgs(p, pick.d), 30_000);
+    const r = await this.quietly(t("Snoozing {0}…", p.name), () => run(snoozeArgs(p, pick.d), 30_000));
     if (r.code !== 0) { void vscode.window.showErrorMessage(`${p.name}: ${errorLine(r, "deploys snooze")}`); return; }
     const until = snoozeUntil(r.stdout);
     const text = until ? t("{0} is snoozed until {1}.", p.name, until) : t("{0} is snoozed.", p.name);
@@ -862,7 +863,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
 
   private async deployMany(run: Runner, waiting: Project[]): Promise<void> {
     const previews = await this.previewsOf(run, waiting);
-    const lines = waiting.flatMap((p, i) => [`• ${p.name} (${p.platform}): ${describe(p)}`,
+    const lines = waiting.flatMap((p, i) => [`• ${p.name}: ${describe(p)}`,
       ...[...(p.building ? [alreadyBuilding()] : []), ...deployPreviewLines(previews[i])].map((l) => `    ${l}`)]);
     const go = t("Deploy");
     const ok = await vscode.window.showWarningMessage(count(waiting.length, "Deploy {0} project of this repo to production?", "Deploy {0} projects of this repo to production?"),
@@ -887,27 +888,28 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     this.refreshLater();
   }
 
-  private async readLog(run: Runner, p: Project, lines = cfg().logLines): Promise<string | null> {
+  private async readLog(run: Runner, p: Project, lines = cfg().logLines, id?: string): Promise<string | null> {
     const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: t("Reading the log of {0}", p.name) },
-      () => run(projectArgs("logs", p, String(lines)), 60_000));
+      () => run(projectArgs("logs", p, String(lines), ...(id ? ["--id", id] : [])), 60_000));
     if (r.code !== 0) { void vscode.window.showErrorMessage(`${p.name}: ${errorLine(r, "deploys logs")}`); return null; }
     return r.stdout;
   }
 
-  async showLog(p: Project): Promise<void> {
+  /** The newest build's log, or that of one deploy (`id`, a preview). */
+  async showLog(p: Project, id?: string): Promise<void> {
     const run = this.need(); if (!run) return;
-    const raw = await this.readLog(run, p); if (raw === null) return;
+    const raw = await this.readLog(run, p, cfg().logLines, id); if (raw === null) return;
     // What the editor shows is masked like what is copied: a log may print keys.
     const log = maskSecrets(raw);
     // A read-only document per project: the output channel keeps its warnings and deploy results.
-    const head = `── ${p.name} (${platformLabel(p.platform)}) · ${t("newest build log")}${p.state ? ` · ${p.state}` : ""} · ${new Date().toLocaleTimeString()} ──\n`;
+    const head = `── ${p.name} (${platformLabel(p.platform)}) · ${id ? plain(id, 80) : `${t("newest build log")}${p.state ? ` · ${p.state}` : ""}`} ·${new Date().toLocaleTimeString()} ──\n`;
     const uri = vscode.Uri.from({ scheme: LOG_SCHEME, path: `/${p.platform}/${p.name}.log` });
     this.logs.set(uri.path, head + (log.endsWith("\n") ? log : log + "\n"));
     this.logChanged.fire(uri);
     const doc = await vscode.workspace.openTextDocument(uri);
     await vscode.window.showTextDocument(doc, { preview: true, preserveFocus: true });
     this.output.info(`${t("Opened the build log of {0}.", p.name)}`);
-    if (p.failed) {
+    if (p.failed && !id) {
       const b = await vscode.window.showWarningMessage(t("The newest build of {0} failed.", p.name), t("Copy for AI"));
       if (b) await this.copyForAi(p);
     }
@@ -948,12 +950,19 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     // Read far back, whatever the shown length: the first error is often far above the end.
     const text = await this.readLog(run, p, Math.max(2000, cfg().logLines)); if (text === null) return;
     await vscode.env.clipboard.writeText(aiPrompt(p, text));
-    void vscode.window.showInformationMessage(t("Copied the first error of {0}, ready to paste into Claude Code, Cursor or a chat.", p.name));
+    void vscode.window.showInformationMessage(firstErrorBlock(text).found
+      ? t("Copied the first error of {0}, ready to paste into Claude Code, Cursor or a chat.", p.name)
+      : t("No error line found in the log of {0}; copied its last lines.", p.name));
+  }
+
+  /** A read that takes a while shows in the status bar, or a second click seems called for. */
+  private quietly<T>(title: string, task: () => Promise<T>): Thenable<T> {
+    return vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title }, task);
   }
 
   async copyNotes(p: Project): Promise<void> {
     const run = this.need(); if (!run) return;
-    const r = await run(projectArgs("notes", p), cfg().timeoutMs);
+    const r = await this.quietly(t("Reading the release notes of {0}…", p.name), () => run(projectArgs("notes", p), cfg().timeoutMs));
     if (r.code !== 0 || !r.stdout.trim()) { void vscode.window.showErrorMessage(`${p.name}: ${errorLine(r, "deploys notes")}`); return; }
     // Commit texts can hold a pasted token: masked like the build log and the MCP server's notes.
     await vscode.env.clipboard.writeText(maskSecrets(r.stdout.trim()) + "\n");
@@ -962,7 +971,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
 
   async open(p: Project, dashboard: boolean): Promise<void> {
     const run = this.need(); if (!run) return;
-    const r = await run(projectArgs("open", p, ...(dashboard ? ["--dashboard"] : [])), 30_000);
+    const r = await this.quietly(t("Opening {0}…", p.name), () => run(projectArgs("open", p, ...(dashboard ? ["--dashboard"] : [])), 30_000));
     if (r.code !== 0) { void vscode.window.showErrorMessage(`${p.name}: ${errorLine(r, "deploys open")}`); return; }
     // On a Mac the CLI has opened the browser already; elsewhere it prints the address.
     const url = urlIn(r.stdout);

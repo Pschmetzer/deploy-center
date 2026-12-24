@@ -389,7 +389,7 @@ export function parseDeployPreview(stdout: string): DeployPreview | null {
     rule: rule && str(rule.name) && str(rule.action) ? { name: str(rule.name) as string, action: str(rule.action) as string } : null,
     budget: budget ? { monthlyUsd: num(budget.monthlyUsd), spentUsd: num(budget.spentUsd), over: budget.over === true } : null,
     checklist: strs(o.checklist).slice(0, 8),
-    blockers: strs(o.blockers).slice(0, 5),
+    ...(strs(o.blockers).length ? { blockers: strs(o.blockers).slice(0, 5) } : {}),
   };
 }
 
