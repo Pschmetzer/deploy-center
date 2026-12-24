@@ -2,7 +2,7 @@
 
 import Foundation
 
-struct ProjectMarks: Equatable {
+struct CarriedMarks: Equatable {
     static let field = "projectMarks"
     var notes: [String: String] = [:]
     var pinned: [String] = []
@@ -10,8 +10,8 @@ struct ProjectMarks: Equatable {
 
     var isEmpty: Bool { notes.isEmpty && pinned.isEmpty && colors.isEmpty }
 
-    static func saved(_ d: UserDefaults = .standard) -> ProjectMarks {
-        ProjectMarks(notes: d.dictionary(forKey: "notes") as? [String: String] ?? [:],
+    static func saved(_ d: UserDefaults = .standard) -> CarriedMarks {
+        CarriedMarks(notes: d.dictionary(forKey: "notes") as? [String: String] ?? [:],
                      pinned: d.stringArray(forKey: "pinned") ?? [],
                      colors: d.dictionary(forKey: "projectColors") as? [String: String] ?? [:])
     }
@@ -31,8 +31,8 @@ struct ProjectMarks: Equatable {
     }
 
     /// Nothing here is removed: the file adds, and its note or color wins for the same project.
-    func adding(_ file: ProjectMarks) -> ProjectMarks {
-        ProjectMarks(notes: notes.merging(file.notes) { _, new in new },
+    func adding(_ file: CarriedMarks) -> CarriedMarks {
+        CarriedMarks(notes: notes.merging(file.notes) { _, new in new },
                      pinned: Set(pinned).union(file.pinned).sorted(),
                      colors: colors.merging(file.colors) { _, new in new })
     }
