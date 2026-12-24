@@ -52,6 +52,8 @@ abschalten oder Freigaben verlangen.
 
 `requireTicket`, `previewPolicy`, `rollbackPolicy` und `bulkPolicy` dürfen auch im Eintrag eines Projekts stehen und
 ersetzen dort den oberen Wert. `deploys team validate` und [das Schema](deploy-center.schema.json) kennen sie.
+`previewPolicy`, `rollbackPolicy` und `bulkPolicy` wendet die iPhone-App an; am Mac zeigt `deploys policy explain`, was
+sie sagen, und vermerkt, dass der echte Befehl sie noch nicht anwendet. Eine Fenster-Ausnahme gilt auf beiden.
 
 **Ausnahmen** heben das Fenster (`window`), die iPhone-Zeiten (`hours`) oder die Ticket-Regel (`ticket`) für ein Projekt
 oder `*` (alle) auf, bis zum Ende eines Tages (UTC) oder einer ISO-Zeit. Freeze und Freigaben lassen sich nicht aufheben:

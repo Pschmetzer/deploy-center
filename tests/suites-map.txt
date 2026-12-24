@@ -18,6 +18,7 @@ tests/team-tests.sh tests/providers/*
 tests/policy-rules-tests.sh deploys
 tests/policy-rules-tests.sh lib/team.sh
 tests/policy-rules-tests.sh lib/teampolicy.sh
+tests/policy-rules-tests.sh lib/teamwindow.sh
 tests/policy-rules-tests.sh docs/deploy-center.schema.json
 tests/install-tests.sh deploys
 tests/install-tests.sh lib/*

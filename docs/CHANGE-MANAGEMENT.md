@@ -54,8 +54,8 @@ written. A deploy window also gives the text for a status page ("Maintenance Tue
 
 ## 4. Have a way back
 
-`requireRollbackPlan: true` refuses a production deploy when the journal has no successful production deploy of the
-project to roll back to; `requireRollbackPlan: 30` also asks it to be at most 30 days old. The first deploy of a project
+`requireRollbackPlan: true` refuses a production deploy when neither the journal nor the host (what is live now) has a
+successful production deploy of the project to roll back to; `requireRollbackPlan: 30` also asks it to be at most 30 days old. The first deploy of a project
 needs `--force "first deploy"`. `deploys rollback <project>` (with `--yes`) is the way back itself.
 
 ## 5. Check it after it went live
