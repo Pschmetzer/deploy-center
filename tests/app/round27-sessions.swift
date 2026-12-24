@@ -24,6 +24,24 @@ import AppKit
     expect("27-1 idle reminder still announced", SessionControlText.newlyLongWaiting([reminded("input")], seen: [], muted: []).announce.count, 1)
     expect("27-1 one key per wait", SessionControlText.newlyLongWaiting([reminded("input")], seen: [], muted: []).keep, ["r:1000"])
     expect("27-1 a permission question is not a wait", SessionControlText.newlyLongWaiting([reminded("permission")], seen: [], muted: []).announce.count, 0)
+    // The session-automation window lists what an action touches before it runs.
+    let flowJSON = Data(#"{"waiting":3,"sessions":[{"id":"a","title":"Fix shop","folder":"/w/shop","account":"x","idleMin":5,"prs":["#1 merged"],"suggest":"archive"},{"id":"b","title":"Docs","folder":"/w/docs","prs":[],"suggest":"nudge"},{"id":"c","title":"Open","folder":"/w/o","suggest":"open"}]}"#.utf8)
+    let flowRows = SessionFlowRules.rows(flowJSON)
+    expect("session flow: archive lists only the done ones", SessionFlowRules.affected(flowRows, action: ["waiting-sessions", "--archive"]).map(\.id), ["a"])
+    expect("session flow: nudge lists only the nudges", SessionFlowRules.affected(flowRows, action: ["waiting-sessions", "--nudge"]).map(\.id), ["b"])
+    expect("session flow: a line names title, folder and PRs", SessionFlowRules.line(flowRows[0]), "Fix shop — shop (#1 merged)")
+    expect("session flow: text that is no JSON gives no rows", SessionFlowRules.rows(Data("oops".utf8)).count, 0)
+    // The wait is a choice: right away, 1, 5 or 15 minutes; the default stays 15.
+    expect("27-1 choice: 5 min announces a 1000 s wait, not a 200 s one", SessionControlText.newlyLongWaiting([long, controlSession("brief", state: "waiting", idleS: 200)], seen: [], muted: [], minutes: 5).announce.map(\.session), ["long"])
+    expect("27-1 choice: right away announces both", SessionControlText.newlyLongWaiting([long, short], seen: [], muted: [], minutes: 0).announce.count, 2)
+    expect("27-1 choice: 1 minute", SessionControlText.newlyLongWaiting([controlSession("m", state: "waiting", idleS: 70)], seen: [], muted: [], minutes: 1).announce.count, 1)
+    expect("27-1 choice: default is 15", SessionControlText.longWaitDelayDefault, 15)
+    expect("27-1 choice: a foreign saved value falls back", { () -> Int in
+        let d = UserDefaults(suiteName: "wait-choice-test")!; d.removePersistentDomain(forName: "wait-choice-test")
+        d.set(7, forKey: "k"); return SessionControlText.delay(d, key: "k", fallback: 15) }(), 15)
+    expect("27-1 choice: a saved right-away is kept", { () -> Int in
+        let d = UserDefaults(suiteName: "wait-choice-test")!; d.removePersistentDomain(forName: "wait-choice-test")
+        d.set(0, forKey: "k"); return SessionControlText.delay(d, key: "k", fallback: 15) }(), 0)
 }
 
 @MainActor func suite_round27_name() {
