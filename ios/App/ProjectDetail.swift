@@ -57,7 +57,7 @@ struct ProjectDetail: View {
                         Label(L("Why it failed (log)", "Warum es fehlschlug (Log)"), systemImage: "exclamationmark.bubble")
                     }
                 }
-                NavigationLink { DeployHistoryView(store: store, project: p) } label: {
+                NavigationLink { DeployHistoryView(store: store, project: p, deploy: deployAsk(p)) } label: {
                     Label(L("History", "Verlauf"), systemImage: "clock.arrow.circlepath")
                 }
                 NavigationLink { EnvNamesView(store: store, project: p) } label: {
@@ -174,6 +174,11 @@ struct ProjectDetail: View {
             Text(L("What is live stays live. Build minutes used so far still count.", "Was live ist, bleibt live. Bisher verbrauchte Build-Minuten zählen trotzdem."))
         }
         }
+    }
+
+    private func deployAsk(_ p: PhoneProject) -> (() -> Void)? {
+        guard asks.canDeploy(p, store) else { return nil }
+        return { asks.deploy = p }
     }
 
     /// What another device gets. With the app lock or masked names, the project's name does not leave: the key,

@@ -8,6 +8,8 @@ import SwiftUI
 struct DeployHistoryView: View {
     @ObservedObject var store: PhoneStore
     let project: PhoneProject
+    /// Opens the deploy question; nil where this view cannot ask (the recent deploys' sheet) or a deploy is off.
+    var deploy: (() -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var records: [DeployRecord]?
@@ -32,9 +34,10 @@ struct DeployHistoryView: View {
     @State private var infoOpen: String?
     @FocusState private var searchFocus: Bool
 
-    init(store: PhoneStore, project: PhoneProject) {
+    init(store: PhoneStore, project: PhoneProject, deploy: (() -> Void)? = nil) {
         _store = ObservedObject(wrappedValue: store)
         self.project = project
+        self.deploy = deploy
         _filterRaw = SceneStorage(wrappedValue: HistoryFilter.all.rawValue, "historyFilter." + project.key)
         _spanDays = SceneStorage(wrappedValue: 0, "historySpan." + project.key)
     }
@@ -70,7 +73,13 @@ struct DeployHistoryView: View {
                         }
                         .disabled(loading)
                     }
-                } else if records.isEmpty { Text(L("No deploys yet.", "Noch keine Deploys.")).foregroundStyle(.secondary) }
+                } else if records.isEmpty {
+                    ContentUnavailableView {
+                        Label(L("No deploys yet.", "Noch keine Deploys."), systemImage: "clock.arrow.circlepath")
+                    } actions: {
+                        if let deploy { Button(L("Deploy …", "Deployen …"), action: deploy).buttonStyle(.borderedProminent) }
+                    }
+                }
                 else if loadFailed {
                     // The refresh failed: what is shown is the last read, and the list says so.
                     Label(L("Could not refresh. This is the last state read.", "Konnte nicht aktualisieren. Das ist der zuletzt gelesene Stand."),
