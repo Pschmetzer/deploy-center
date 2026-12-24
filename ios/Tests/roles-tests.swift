@@ -208,6 +208,10 @@ func runRolesTests(fixtures: String) {
     check(AccountIdentity.text(a) == "Signed in as dev-one (privat.example, team acme)", "accounts: signed in as")
     check(AccountIdentity.domainProblem(a, allowed: ["firma.example"])?.contains("not a company account") == true
           && AccountIdentity.domainProblem(a, allowed: nil) == nil, "accounts: the warning for a private account")
+    check(AccountIdentity.refusal(host: "Render", email: "dev@eu.firma.example", allowed: ["firma.example"]) == nil
+          && AccountIdentity.refusal(host: "Render", email: "dev@privat.example", allowed: ["firma.example"])?.contains("Render") == true
+          && AccountIdentity.refusal(host: "Render", email: nil, allowed: ["firma.example"]) != nil
+          && AccountIdentity.refusal(host: "Render", email: "dev@privat.example", allowed: nil) == nil, "accounts: the host's address decides")
     let m = ManagedConfig.read(["allowedEmailDomains": ["Firma.example"]])
     check(m.allowedEmailDomains == ["firma.example"] && m.problems.isEmpty, "managed: allowedEmailDomains")
     check(ManagedConfig.read(["allowedEmailDomains": ["not a domain"]]).problems.count == 1, "managed: a wrong domain is named")
