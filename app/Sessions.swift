@@ -31,6 +31,13 @@ enum SessionsNews {
     static func fresh(_ rows: [SessionsReport.Row], seen: Set<String>) -> [SessionsReport.Row] {
         rows.filter { told.contains($0.state) && !seen.contains(key($0)) }
     }
+    /// Repos read for the first time (or again after a removal): their rows only fill the memory, nothing is told. A repo that
+    /// failed this time was not read, so it stays unread. `read`: the repos read before; the result is the new list, which drops
+    /// repos no longer watched, so "Undo" after a removal counts as a first read too.
+    static func firstReads(repos: [String], read: Set<String>, failed: Set<String>) -> (unread: Set<String>, read: Set<String>) {
+        let unread = Set(repos).subtracting(read).subtracting(failed)
+        return (unread, read.intersection(repos).union(unread))
+    }
     /// The keys to remember. Pruned to the rows still in the window only when every repo was read: a repo that
     /// failed this time has no rows in `live`, and forgetting its keys would tell them as news next time.
     static func kept(seen: Set<String>, live: Set<String>, complete: Bool) -> Set<String> {
@@ -95,6 +102,8 @@ enum SessionsNews {
     @Published private(set) var worklogs: [WorklogSummary] = []
     private var timer: Timer?
     private let seenKey = "sessionsSeen"
+    /// The repos whose rows were read before: a repo not in this list is read silently the first time.
+    private let readKey = "sessionsReadRepos"
 
     /// The menu bar line: "Cloud sessions: 2 done, 1 waiting" when something is there.
     var menuTitle: String {
@@ -148,14 +157,20 @@ enum SessionsNews {
         let d = UserDefaults.standard
         let first = d.object(forKey: seenKey) == nil
         var seen = Set(d.stringArray(forKey: seenKey) ?? [])
-        let news = SessionsNews.fresh(r.sessions, seen: seen)
-        guard !news.isEmpty || first else { return }
+        // Repos not read before only fill the memory. Without a list yet (an older version) every watched repo counts as read.
+        let stored = d.object(forKey: readKey) == nil ? (first ? Set<String>() : Set(r.repos)) : Set(d.stringArray(forKey: readKey) ?? [])
+        let reads = SessionsNews.firstReads(repos: r.repos, read: stored, failed: Set(r.errors.map(\.repo)))
+        d.set(Array(reads.read), forKey: readKey)
+        let quiet = r.sessions.filter { reads.unread.contains($0.repo) }
+        let news = SessionsNews.fresh(r.sessions.filter { !reads.unread.contains($0.repo) }, seen: seen)
+        guard !news.isEmpty || first || !quiet.isEmpty else { return }
         let tells = !first && d.object(forKey: PrefKeys.sessionNotifications) as? Bool ?? true
         let held = tells && Notify.held(d)
         if tells && !held {
             for n in SessionsNews.notes(news, hold: r.settings.idle) { Notify.remind(n.title, n.body, id: n.id) }
         }
         seen.formUnion(SessionsNews.remembered(news, held: held, muted: SessionMute.all(d)))
+        seen.formUnion(quiet.filter { SessionsNews.told.contains($0.state) }.map(SessionsNews.key))
         // Only keys of rows still in the window are kept, so the memory does not grow without end.
         let live = Set(r.sessions.map(SessionsNews.key))
         d.set(Array(SessionsNews.kept(seen: seen, live: live, complete: r.errors.isEmpty)), forKey: seenKey)
