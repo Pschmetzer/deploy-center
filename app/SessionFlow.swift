@@ -147,7 +147,7 @@ enum SessionFlow {
                          backing: .buffered, defer: false)
         w.title = model.title
         w.isReleasedWhenClosed = false
-        let close = { [weak w] in w?.close() }
+        let close: () -> Void = { [weak w] in w?.close() }
         w.setFixedHosting(NSHostingView(rootView: SessionFlowView(model: model, close: close, read: read)), min: NSSize(width: 420, height: 260))
         w.center()
         windows.append(w)
