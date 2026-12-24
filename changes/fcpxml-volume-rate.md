@@ -1,0 +1,1 @@
+- The FCPXML export keeps muted clips muted and writes the volume of clips and narration, uses the frame rate you chose (24 to 60) instead of always 30, and says in the note which parts the file cannot carry (overlays, transitions, fades, subtitles).

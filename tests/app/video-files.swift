@@ -131,6 +131,16 @@ import AVFoundation
     expectSame("video files: narration where it starts", all("//gap/asset-clip[@lane='-1']/@offset"), ["1500/3000s"])
     expectSame("video files: music volume", all("//adjust-volume/@amount"), ["-6.0dB"])
     expectSame("video files: the frame", all("//format[@id='r1']/@height"), ["1920"])
+    let quiet = FCPXML.document(name: "cut", size: CGSize(width: 1080, height: 1920), clips: [
+        FCPClip(url: a, name: "m", inS: 0, outS: 2, speed: 1, still: false, seconds: 10, sound: true, volume: 0),
+        FCPClip(url: a, name: "h", inS: 0, outS: 2, speed: 1, still: false, seconds: 10, sound: true, volume: 0.5),
+    ], sounds: [FCPSound(url: song, at: 0, length: 1, seconds: 20, volume: 0.25, music: false)], fps: 25)
+    let quietTree = try? XMLDocument(xmlString: quiet)
+    func quietAll(_ path: String) -> [String] { ((try? quietTree?.nodes(forXPath: path)) ?? []).compactMap(\.stringValue) }
+    expectSame("video files: a muted clip stays muted", quietAll("//spine/asset-clip[@name='m']/adjust-volume/@amount"), ["-96.0dB"])
+    expectSame("video files: a clip's level and the narration's", quietAll("//adjust-volume/@amount"), ["-96.0dB", "-6.0dB", "-12.0dB"])
+    expectSame("video files: the chosen rate", [quietAll("//format[@id='r1']/@frameDuration"), quietAll("//spine/*/@duration")], [["100/2500s"], ["5000/2500s", "5000/2500s"]])
+    expectSame("video files: what the file leaves out", FCPXML.left(overlays: 1, transitions: 0, fades: 2, subtitles: 3).count, 3)
     let whole = await VideoProject(path: file.path).fcpxml()
     expectSame("video files: a cut of pictures exports", (try? XMLDocument(xmlString: whole))?.rootElement()?.name, "fcpxml")
 

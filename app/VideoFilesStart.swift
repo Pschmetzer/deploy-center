@@ -103,11 +103,32 @@ private struct CutRow: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
         .task(id: path) {
-            let path = path
+            let path = path, key = CutCache.key(path)
+            // Scrolling brings a row back: the summary and picture are read once per file and day it was saved.
+            if let hit = CutCache.entry(key) { summary = hit.summary; picture = hit.picture; return }
             summary = await Task.detached { VideoProject.summary(path) }.value
             if let s = summary, let u = s.first { picture = await VideoProject.thumbnail(u, at: s.at) }
+            // A picture that did not come (file not there yet) is tried again next time.
+            if summary?.first == nil || picture != nil { CutCache.keep(key, summary, picture) }
         }
     }
+}
+
+/// What a start-page row read: the summary of the cut and the picture of its first clip.
+/// Key is the path plus the day the file was saved, so a saved cut is read again (the same idea as the timeline's clip pictures).
+enum CutCache {
+    final class Entry: @unchecked Sendable {
+        let summary: VideoProject.CutSummary?, picture: CGImage?
+        init(_ summary: VideoProject.CutSummary?, _ picture: CGImage?) { self.summary = summary; self.picture = picture }
+    }
+    private static let store: NSCache<NSString, Entry> = { let c = NSCache<NSString, Entry>(); c.countLimit = 400; return c }()
+
+    static func key(_ path: String) -> NSString {
+        let saved = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+        return "\(path)\u{1F}\(saved?.timeIntervalSince1970 ?? 0)" as NSString
+    }
+    static func entry(_ key: NSString) -> Entry? { store.object(forKey: key) }
+    static func keep(_ key: NSString, _ summary: VideoProject.CutSummary?, _ picture: CGImage?) { store.setObject(Entry(summary, picture), forKey: key) }
 }
 
 extension VideoProject {

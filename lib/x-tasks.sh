@@ -514,7 +514,9 @@ tasks_status_json() {
            else [$st.fires[] | select(.status == "needs-setup" and (.at // 0) > ($now - 86400)) | .account // "none"] | unique end),
          tasks:[.tasks[] | .id as $id | . + {runsOn: runs, last:([$st.fires[] | select(.task == $id)] | sort_by(.at) | last // null
            # Still "pending" after curl gave up: the run broke off, and nobody knows whether it was sent.
-           | if . != null and .status == "pending" and (.at // 0) < ($now - 300) then . + {unclear:true} else . end)}]}'
+           | if . != null and .status == "pending" and (.at // 0) < ($now - 300) then . + {unclear:true} else . end),
+           # The last 10 sends, newest first, so the app needs no history of its own.
+           recent:([$st.fires[] | select(.task == $id)] | sort_by(.at) | reverse | .[0:10])}]}'
 }
 
 tasks_list() {

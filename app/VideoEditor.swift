@@ -29,7 +29,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
 
 @MainActor final class VideoProject: ObservableObject {
     let url: URL
-    @Published var cuts: [VideoCut] = []
+    @Published var cuts: [VideoCut] = [] { didSet { shownMemo = nil } }
     @Published var musicVolume: Double = 1
     @Published var dirty = false
     @Published var note = "" { didSet { exported = [] } }
@@ -72,13 +72,15 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     let clock: PlayClock
     /// The file behind each source and how many seconds it has, noted while the preview is built.
     @Published private(set) var files: [String: URL] = [:]
-    private(set) var seconds: [String: Double] = [:]
+    private(set) var seconds: [String: Double] = [:] { didSet { shownMemo = nil } }
+    /// The subtitle lines as shown, worked out once (VideoSpeech.swift); a change to the cuts, the JSON or the lengths of the files drops them.
+    var shownMemo: (all: [ShownLine], single: [ShownLine])?
     var sound = SoundPlan()
     /// The clip whose sound is being set (VideoSound.swift).
     /// Files being added (VideoNextAdding.swift).
     let adding = AddJob()
     @Published var soundClip: UUID?
-    var doc: [String: Any] = [:]
+    var doc: [String: Any] = [:] { didSet { shownMemo = nil } }
     /// The content of `onDisk`.
     var saved: [String: Any] = [:]
     private var assets: [String: String] = [:]
@@ -573,14 +575,16 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     }
 
     /// Writes the cut back into the same file. The file as it was first is kept once as .bak.
-    func save() {
-        guard readable, confirmClaudeWorking() else { return }
+    /// True when the cut is on disk; false when the person cancelled or the write failed (the draft stays).
+    @discardableResult
+    func save() -> Bool {
+        guard readable, confirmClaudeWorking() else { return false }
         if let now = try? Data(contentsOf: url), now != onDisk {
             let a = NSAlert()
             a.messageText = L("\(url.lastPathComponent) was changed outside the editor", "\(url.lastPathComponent) wurde außerhalb des Editors geändert")
             a.informativeText = L("Saving replaces that version. Reload shows it; ⌘Z then brings your cut back.", "Sichern ersetzt diesen Stand. „Neu laden“ zeigt ihn; ⌘Z holt danach deinen Schnitt zurück.")
             a.addButton(withTitle: L("Cancel", "Abbrechen")); a.addButton(withTitle: L("Replace", "Ersetzen"))
-            guard a.runModal() == .alertSecondButtonReturn else { return }
+            guard a.runModal() == .alertSecondButtonReturn else { return false }
         }
         stampSubtitles()
         let out = whole   // `doc` keeps the layout the editor reads
@@ -592,7 +596,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             onDisk = try? Data(contentsOf: url); saved = out
             dirty = false; dropDraft()
             note = L("Saved. Ask Claude to render it again with OpenMontage.", "Gespeichert. Claude kann es jetzt mit OpenMontage neu rendern.")
-        } catch { note = error.localizedDescription }
+            return true
+        } catch { note = error.localizedDescription; return false }
     }
 }
 
@@ -603,6 +608,7 @@ struct VideoEditorView: View {
     @State private var beforeSlide: VideoProject.Snapshot?
     @State private var filesSheet: VideoFilesSheet?
     @Environment(\.undoManager) private var undoManager
+    @Environment(\.openWindow) private var openWindow
 
     init(path: String) { self.path = path; _p = StateObject(wrappedValue: VideoProject(path: path)) }
 
@@ -659,7 +665,16 @@ struct VideoEditorView: View {
         .onChange(of: undoManager) { p.undo = undoManager }
         .onDisappear { p.player.pause() }
         .dismissalConfirmationDialog(L("Save the changes to this cut?", "Änderungen an diesem Schnitt sichern?"), shouldPresent: p.dirty) {
-            Button(L("Save", "Sichern")) { p.save() }
+            Button(L("Save", "Sichern")) {
+                // The window closes after this button whatever happens: when nothing was written, say so and open the cut again (its draft is kept).
+                if !p.save() {
+                    let a = NSAlert()
+                    a.messageText = L("\(p.url.lastPathComponent) was not saved", "\(p.url.lastPathComponent) wurde nicht gesichert")
+                    a.informativeText = !p.note.isEmpty ? p.note : L("Your changes are kept as a draft and the cut opens again.", "Deine Änderungen bleiben als Entwurf erhalten, der Schnitt öffnet sich wieder.")
+                    a.runModal()
+                    openWindow(id: "video", value: path)
+                }
+            }
             Button(L("Discard", "Verwerfen"), role: .destructive) { p.reload(); p.dropDraft() }   // a recording may still come: without what was discarded
         }
     }

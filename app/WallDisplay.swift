@@ -25,6 +25,13 @@ enum WallTile: Int, Comparable {
         return L("Not current: \(names) – the tiles show the last copy", "Nicht aktuell: \(names) – die Kacheln zeigen den letzten Stand")
     }
 
+    /// Said over the tiles while updating is paused: nothing loads then, so every tile may be old. Pure.
+    static func pauseNote(until: Date?) -> String? {
+        guard let until else { return nil }
+        let t = uiTimeOrDay(until)
+        return L("Paused until \(t) – the tiles show the last copy", "Pausiert bis \(t) – die Kacheln zeigen den letzten Stand")
+    }
+
     var word: String {
         switch self {
         case .failed: return L("Failed", "Fehlgeschlagen")
@@ -63,6 +70,12 @@ struct WallDisplayView: View {
         WallTile.staleNote(Platform.allCases.filter { store.lastLoadError[$0] != nil || store.fromCache.contains($0) }.map(\.rawValue))
     }
 
+    /// Read so the wall redraws when the pause key changes ("1 h longer", resume); the minute tick below ends an expired pause.
+    @AppStorage(RefreshPause.key) private var pausedUntil: Double = 0
+
+    /// The newest successful load, so a wall without network still says how old it is.
+    private var lastLoad: Date? { store.loadedAt.values.max() }
+
     var body: some View {
         let list = items
         VStack(alignment: .leading, spacing: 16) {
@@ -74,6 +87,14 @@ struct WallDisplayView: View {
                 Spacer()
                 TimelineView(.everyMinute) { c in Text(c.date, style: .time).font(.title).monospacedDigit() }
                 Button(L("Full screen", "Vollbild")) { NSApp.keyWindow?.toggleFullScreen(nil) }
+            }
+            TimelineView(.everyMinute) { _ in
+                if pausedUntil >= 0, let note = WallTile.pauseNote(until: RefreshPause.until) {
+                    Label(note, systemImage: "pause.circle.fill").font(.title3).foregroundStyle(Color.warningText)
+                }
+            }
+            if let lastLoad {
+                Text(L("As of: ", "Stand: ") + lastLoad.formatted(date: .omitted, time: .shortened)).font(.title3).foregroundStyle(.secondary)
             }
             if let stale {
                 Label(stale, systemImage: "exclamationmark.triangle.fill").font(.title3).foregroundStyle(Color.warningText)
