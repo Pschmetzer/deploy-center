@@ -35,8 +35,9 @@ import Security
     defer { try? FileManager.default.removeItem(at: f) }
     expect("agents: transcript chat", Transcript.messages(f).map { "\($0.role):\($0.text)" }, ["user:Bau X", "agent:Fertig."])
 
-    let links = ChatList.shown("[harmless](file:///tmp/x) [app](myapp://run) [docs](https://example.com/x)")
+    let links = ChatList.shown("[harmless](file:///tmp/x) [app](myapp://run) [docs](https://example.com/x)", demo: false)
     expect("agents: only web links in a chat", links.runs.compactMap { $0.link?.scheme }, ["https"])
+    expect("agents: demo mode hides chat texts", String(ChatList.shown("acme-shop in ~/acme", demo: true).characters).contains("acme"), false)
 }
 
 /// The screen sharing identity (app/RemoteScreen.swift) lives for one session: nothing of it may reach the keychain.
