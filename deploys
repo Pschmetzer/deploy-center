@@ -2922,25 +2922,6 @@ allow_main() {
   [ "$bad" = 0 ] || die "$bad could not be turned on (see above)"
 }
 
-# revoke_main <vercel|render|all> <project>|--all: the allowance goes, and what it alone kept on goes off.
-revoke_main() {
-  local scope key plat name rc=0
-  scope="$(ad_scope "$1" "${2:-}")" || exit 1
-  IFS=$'\t' read -r key plat name <<< "$scope"
-  ad_lock || die "Could not take the auto-deploy lock; nothing changed"
-  # "disallow all" starts the file anew, a damaged one too.
-  if [ "$key" = "*" ]; then echo '{}' | atomic_write "$ALLOW_FILE"
-  elif [ "$name" = "*" ]; then allow_read | jq --arg p "$plat:" 'with_entries(select(.key | startswith($p) | not))' | allow_write || { ad_unlock; exit 1; }
-  else allow_read | jq --arg k "$key" 'del(.[$k])' | allow_write || { ad_unlock; exit 1; }; fi
-  if [ "$key" = "*" ] && [ "$plat" = all ]; then echo '{}' | atomic_write "$ONCE_FILE"
-  else once_read | jq --arg k "$key" --arg p "$plat:" 'with_entries(select((.key == $k or (($k | endswith(":*")) and (.key | startswith($p)))) | not))' | atomic_write "$ONCE_FILE" || true; fi
-  ad_unlock
-  echo "Allowance withdrawn: $( [ "$key" = "*" ] && echo everything || echo "$key")."
-  # Only what nothing else allows any more (guard_run checks every allowance).
-  guard_run "" "$plat" "$name" || rc=1
-  return "$rc"
-}
-
 # --- Claude in the app (deploys ai …): the user's own Anthropic API key, no server of ours in between.
 # Opt-in: nothing is sent unless one of these commands runs (the app offers them only when switched on).
 # Only masked text leaves the Mac (af_mask, the same as autofix), and a monthly token cap is
