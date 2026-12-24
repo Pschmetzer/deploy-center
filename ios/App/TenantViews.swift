@@ -9,6 +9,34 @@ extension PhoneStore {
     func client(_ p: PhoneProject, labels: [String: String]) -> String? {
         Tenants.client(key: p.key, labels: labels, center: CostLogic.center(p.name, in: feed?.costs?.centers))
     }
+
+    /// Whether <search> asks for <client> while it still needs Face ID: its projects stay out of the hits.
+    func clientLocked(_ client: String?, _ search: ListSearch) -> Bool {
+        !search.clients.isEmpty && Tenants.locked(client, wanted: search.clients, sensitive: Tenants.sensitive(), opened: openedClients)
+    }
+
+    /// Face ID for a sensitive client; once opened it stays open for this session.
+    func openClient(_ client: String) async -> Bool {
+        let ok = await authenticate(L("Show the projects of \(client)", "Die Projekte von \(client) zeigen"))
+        if ok { openedClients.insert(client.lowercased()) }
+        return ok
+    }
+}
+
+/// Where a typed client: term asks for a sensitive client: Face ID opens it, as a tap in the overview does.
+struct ClientLockRow: View {
+    @ObservedObject var store: PhoneStore
+    let search: ListSearch
+
+    var body: some View {
+        let labels = Tenants.labels()
+        let locked = Set(store.projects.compactMap { store.client($0, labels: labels) }.filter { store.clientLocked($0, search) })
+        ForEach(locked.sorted(), id: \.self) { client in
+            Button { Task { _ = await store.openClient(client) } } label: {
+                Label(L("Show \(client) with Face ID", "\(client) mit Face ID zeigen"), systemImage: "lock.fill")
+            }
+        }
+    }
 }
 
 /// Above the list: "Clients with failures: …" and the clients with their counts. Hidden while one client is shown
@@ -17,7 +45,6 @@ struct ClientOverview: View {
     @ObservedObject var store: PhoneStore
     @Binding var query: String
     @State private var expanded = false
-    @State private var opened: Set<String> = []
     @State private var sensitive = Tenants.sensitive()
 
     var body: some View {
@@ -25,7 +52,7 @@ struct ClientOverview: View {
         let groups = Tenants.groups(store.projects.map { p in
             Tenants.Item(client: store.client(p, labels: labels), failed: p.failed, waiting: p.group == .waiting, building: p.building)
         })
-        if Tenants.shows(groups) && ListSearch(query).clients.isEmpty && !PhoneStore.hideNames {
+        if Tenants.shows(groups) && ListSearch(query).clients.isEmpty && !NameMask.on {
             if let line = Tenants.failingLine(groups), let first = groups.first(where: { $0.failed > 0 && $0.name != Tenants.none }) {
                 Button { show(first.name) } label: {
                     Label(line, systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(Color.errorText)
@@ -44,7 +71,11 @@ struct ClientOverview: View {
                     .contextMenu {
                         Button {
                             let on = !sensitive.contains(g.name.lowercased())
-                            Tenants.setSensitive(g.name, on); sensitive = Tenants.sensitive()
+                            Task {
+                                // Taking the protection off asks as opening does.
+                                if !on, !(await store.authenticate(L("Show \(g.name) without Face ID", "\(g.name) ohne Face ID zeigen"))) { return }
+                                Tenants.setSensitive(g.name, on); sensitive = Tenants.sensitive()
+                            }
                         } label: {
                             sensitive.contains(g.name.lowercased())
                                 ? Label(L("Show without Face ID", "Ohne Face ID zeigen"), systemImage: "lock.open")
@@ -62,13 +93,8 @@ struct ClientOverview: View {
     }
 
     private func show(_ client: String) {
-        guard Tenants.needsFaceID(client, sensitive: sensitive, opened: opened) else { query = Tenants.query(client); return }
-        Task {
-            if await store.authenticate(L("Show the projects of \(client)", "Die Projekte von \(client) zeigen")) {
-                opened.insert(client.lowercased())
-                query = Tenants.query(client)
-            }
-        }
+        guard Tenants.needsFaceID(client, sensitive: sensitive, opened: store.openedClients) else { query = Tenants.query(client); return }
+        Task { if await store.openClient(client) { query = Tenants.query(client) } }
     }
 }
 

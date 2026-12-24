@@ -73,13 +73,16 @@ struct PhoneFeed: Codable, Equatable {
         return date < change ? now : nil
     }
 
-    /// "3 deploys today, 1 failed" as numbers; nil when the Mac did not say.
-    var today: (total: Int, failed: Int)? {
-        guard let t = deploys?.total else { return nil }
+    /// "3 deploys today, 1 failed" as numbers; nil when the Mac did not say, or its count is not of <now>'s day here
+    /// (the feed holds for 24 hours, so after midnight it is yesterday's).
+    func today(at now: Date = Date(), timeZone: TimeZone = .current) -> (total: Int, failed: Int)? {
+        var c = Calendar(identifier: .gregorian); c.timeZone = timeZone
+        let p = c.dateComponents([.year, .month, .day], from: now)
+        guard let t = deploys?.total, deploys?.day == String(format: "%04d-%02d-%02d", p.year ?? 0, p.month ?? 0, p.day ?? 0) else { return nil }
         return (t, deploys?.failed ?? 0)
     }
     /// Half or more of today's deploys failed, from 4 on: an alarm, not a grey side note (the Mac's `HeaderRules.failureAlarm`).
-    var deploysAlarm: Bool { today.map { $0.total >= 4 && $0.failed * 2 >= $0.total } ?? false }
+    static func deploysAlarm(total: Int, failed: Int) -> Bool { total >= 4 && failed * 2 >= total }
     /// Domains whose certificate or registration runs out within `days`, soonest first.
     func expiring(within days: Int = 14) -> [Domain] {
         (domains?.list ?? []).filter { ($0.daysLeft ?? Int.max) <= days }.sorted { ($0.daysLeft ?? 0) < ($1.daysLeft ?? 0) }

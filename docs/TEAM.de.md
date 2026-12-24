@@ -54,7 +54,7 @@ prüft dein Editor die Datei beim Tippen.
 | `iphone` | Was die iPhone-App darf: `allowDeploy`, `hours`, `allowRollback`, `biometricsOnly`, `maxBulk`, `breakGlassPerDay` (unten); Deploys am Mac lesen es nicht |
 | `releaseTrain` | Feste Tage und eine Uhrzeit, zu denen das Team gemeinsam ausliefert; `deploys release-train` zeigt die nächsten (unten) |
 | `requireRollbackPlan` | `true` oder eine Zahl von Tagen: ein Produktions-Deploy braucht einen erfolgreichen davor, zu dem er zurückrollen kann (unten) |
-| `changeNoteTemplate` | Das Format des Teams für die Change-Notiz, die die iPhone-App vor einem Deploy teilt ([Change-Management](CHANGE-MANAGEMENT.de.md)) |
+| `changeNoteTemplate` | Das Format des Teams für eine Change-Notiz in der iPhone-App; noch zeigt sie keine Ansicht ([Change-Management](CHANGE-MANAGEMENT.de.md)) |
 | `projects.<name>.freezeExempt` | `true`: der Freeze auf oberster Ebene dieser Datei gilt für dieses Projekt nicht (unten) |
 | `approvalsValidHours`, `approvalsFromGroups`, `approverGroups`, `blockOnChangesRequested`, `dismissStale` | Wie lange eine Freigabe gilt und was eine Bitte um Änderungen bewirkt (Teil 3) |
 | `projects.<name>.checks` | Pfade, die nach einem Deploy abgefragt werden (`deploys verify`) |
@@ -126,6 +126,8 @@ iPhone (1 bis 100 Projekte), und `breakGlassPerDay` (0 bis 10, nicht gesetzt: ni
 Deploy durch einen Freeze oder ein geschlossenes Fenster, jedes Mal mit einem geschriebenen Grund, der als
 `deploy.breakglass` in sein Audit-Log geht (`deploys audit list --action force` zeigt sie neben den `--force`-Deploys des
 Macs). Break Glass übergeht nie einen Beobachter, eine fehlerhafte Datei, `allowDeploy: false` oder fehlende Freigaben. Die
+iPhone-App hat für Break Glass noch keine Oberfläche: Die Regel wird gelesen, aber einen Knopf für einen Notfall-Deploy
+gibt es heute nicht. Die
 Schlüssel eines Projekts ersetzen die der obersten Ebene einzeln. Ein Team mit Bereitschafts-iPhone könnte schreiben
 (erfundene Namen):
 
@@ -262,15 +264,16 @@ zeigt, was die Änderung für welches Projekt bedeutet.
 | Regel | Mac (`deploys`, App) | iPhone-App |
 | --- | --- | --- |
 | `approvals`, `approvalsValidHours`, `blockOnChangesRequested`, `approvalsFromGroups`, `dismissStale`, `membersOnly` | ja | ja |
-| `freeze`, `window` | ja | ja |
+| `freeze`, `window`, `quietDays` | ja | ja |
+| `version`, `blockOnCriticalAlerts`, `requireGreenMain`, `requireNoOpenIncident`, `lockWhileBuilding`, `requireStaging` (samt `bakeMinutes`), `maxDeploysPerDay`, `minMinutesBetweenDeploys`, `noDeployAfterFailureMinutes`, `sensitivePaths`, `requireRollbackPlan`, `requireSignedCommits`, `cooldownMinutes`, `approvalComment` | ja | nicht geprüft: steht eine davon in der Datei (oder eine neuere `version`), verweigert das iPhone einen Produktions-Deploy, vom Mac deployen |
 | `observers` | ja | ja (braucht einen GitHub-Token für den Login) |
 | `iphone.allowDeploy`, `iphone.hours` | nein | ja |
-| `requireTicket`, `cooldownMinutes` | ja, bei einem Produktions-Deploy (`--ticket OPS-123`; `deploys change`) | `requireTicket`: ja |
+| `requireTicket`, `cooldownMinutes` | ja, bei einem Produktions-Deploy (`--ticket OPS-123`; `deploys change`) | `requireTicket`: ja; `cooldownMinutes`: nicht geprüft (oben) |
 | `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | `deploys policy explain` | ja ([POLICY.de.md](POLICY.de.md)) |
 | `--force "Grund"` an fehlender Freigabe oder Fenster vorbei | ja, im Team-Journal | nein: das iPhone übergeht nie |
 | `health`, `checks`, `groups` | ja | angezeigt, wo die App sie zeigt |
 | `releaseTrain` | ja | noch nicht |
-| `hotfixApprovals`, `requireCodeOwner`, `production` | `hotfixApprovals`, `requireCodeOwner`: ja | noch nicht |
+| `hotfixApprovals`, `requireCodeOwner`, `production` | `hotfixApprovals`, `requireCodeOwner`: ja | noch nicht; mit `requireCodeOwner` verweigert das iPhone einen Produktions-Deploy |
 | MDM-Einstellungen der Firma | nein | ja, und sie verschärfen nur |
 
 ### Vom iPhone freigeben
@@ -371,7 +374,7 @@ Der freigegebene Commit ist der Commit, der live geht: das Deploy ist auf ihn fe
 des Reviews oder wann die Person das Label gesetzt hat. Eine ältere wird in der Ablehnung genannt („Expired (approvals
 count for 24 h): dev-two (review on PR #12, 30 h ago). Ask again.“) und zählt nicht. `overrides.json` auf deinem Mac
 kann die Stunden verkürzen, nie verlängern. Das Team-Journal hält fest, wann jede Freigabe gegeben wurde, wie lange
-sie zählten und welche abgelaufen waren. Eine Freigabe ohne Zeit (eine ältere Antwort von GitHub) zählt weiter.
+sie zählten und welche abgelaufen waren. Eine Freigabe, deren Zeit GitHub nicht nennt, zählt dann auch nicht.
 
 ### Freigaben aus verschiedenen Gruppen
 
@@ -509,7 +512,10 @@ zu nehmen, die Person im Verzeichnis aus dem Team entfernen.
   gilt. Mit einer `roles`-Liste ist, wer zu nichts passt, Beobachter; ohne sie ist jede Person Deployer, wie bisher.
   Sind die Teams nicht lesbar (ein Token ohne `read:org`), gilt nur die Rolle des Logins selbst: im Zweifel zu. Die
   Geräteverwaltung der iPhone-App (`role`) kann die Rolle senken, nie anheben.
-- `phoneUsers`: nur diese Logins deployen aus der iPhone-App; alle anderen können schauen.
+- `phoneUsers`: nur diese Logins deployen aus der iPhone-App; alle anderen können schauen (auch kein Zurückrollen,
+  Abbrechen oder Neustarten). Die App lehnt ab, wenn sie die Teamdatei nicht lesen kann, oder den Login nicht lesen
+  kann, obwohl die Datei `roles` oder `phoneUsers` hat. Nur das Abbrechen eines Builds geht weiter, wenn die Datei
+  nicht lesbar ist und die App seit ihrem Start keine mit solchen Regeln gelesen hat.
 - `requireSignedCommits` (oberste Ebene): ein Produktions-Deploy wird verweigert, wenn GitHub den Commit, der deployt
   werden soll, nicht als verifiziert zeigt.
 - `allowedWebhookHosts`: die Hosts, an die die Webhooks der Repos senden dürfen; `deploys repo-access` nennt die anderen.

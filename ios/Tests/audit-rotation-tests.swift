@@ -64,6 +64,19 @@ func runAuditRotationTests() {
     check(!AuditTrail.clear(in: dir, managed: longer) && !AuditTrail.files(in: dir).isEmpty, "trail: a locked log is not cleared")
     check(AuditTrail.clear(in: dir, managed: none) && AuditTrail.files(in: dir).isEmpty, "trail: otherwise it is")
 
+    // device.audit: the gate asks whether the next line would go in.
+    check(AuditTrail.writable(in: dir) && !AuditTrail.writable(in: nil) && !AuditTrail.writable(in: dir.appendingPathComponent("gone")),
+          "writable: a folder that takes files, not a missing one")
+    check((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) == [], "writable: the probe leaves nothing")
+    let broken = dir.appendingPathComponent("audit-2027-12.jsonl"), bytes = Data([0xc3, 0x28])
+    try? bytes.write(to: broken)
+    let wrote = AuditTrail.record(.init(at: at("2027-12-16T10:00:00Z"), event: .note, platform: "iPhone", name: "", detail: "after"), in: dir)
+    check(!AuditTrail.writable(in: dir) && !wrote && (try? Data(contentsOf: broken)) == bytes, "writable: an unreadable log stops, and is not written over")
+    try? FileManager.default.removeItem(at: broken)
+    try? FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: dir.path)
+    check(!AuditTrail.writable(in: dir), "writable: not in a folder that takes no file")
+    try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
+
     // 280: offsets as text.
     check(AuditLog.offsetText(3600) == "+01:00" && AuditLog.offsetText(-19800) == "-05:30" && AuditLog.offsetText(0) == "+00:00", "offset: as +hh:mm")
     check(AuditLog.actor(login: " dev-one ") == "dev-one" && AuditLog.actor(login: "") == "device", "actor: the login, else device")

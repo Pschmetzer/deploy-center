@@ -24,8 +24,11 @@ struct SelectProjectsView: View {
         let hidden = Snooze.active()
         let search = ListSearch(query)
         let labels = Tenants.labels()
-        let shown = store.projects.filter { search.matches($0, pinned: pins.contains($0.key), center: CostLogic.center($0.name, in: store.feed?.costs?.centers),
-                                                          client: store.client($0, labels: labels), alerts: store.alerts(of: $0)) }
+        let shown = store.projects.filter {
+            let client = store.client($0, labels: labels)
+            return !store.clientLocked(client, search) && search.matches($0, pinned: pins.contains($0.key),
+                center: CostLogic.center($0.name, in: store.feed?.costs?.centers), client: client, alerts: store.alerts(of: $0))
+        }
         // Each repeat with the name of the project it repeats, in the order the sheet shows (IDEEN-74 ui 227).
         let names = Dictionary(store.projects.map { ($0.key, $0.shownName) }, uniquingKeysWith: { a, _ in a })
         let same = SameChanges.firstOf(sections: PhoneProject.Group.allCases.map { g in shown.filter { $0.group == g } }).compactMapValues { names[$0] }
@@ -62,10 +65,13 @@ struct SelectProjectsView: View {
                     .environment(\.editMode, .constant(.active))
                     .searchable(text: $query, prompt: L("Search projects", "Projekte suchen"))
                     .safeAreaInset(edge: .bottom) {
-                        if let note = plan.note {
-                            Label(note, systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal).padding(.vertical, 6)
-                                .background(.bar)
+                        VStack(spacing: 4) {
+                            ClientLockRow(store: store, search: search)
+                            if let note = plan.note {
+                                Label(note, systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary)
+                                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal).padding(.vertical, 6)
+                                    .background(.bar)
+                            }
                         }
                     }
                 }

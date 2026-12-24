@@ -58,11 +58,15 @@ if [ -f "${LIB_DIR:-}/logintests-suggest.sh" ]; then . "$LIB_DIR/logintests-sugg
 tl_slug() { printf '%s' "$1" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9\n' '-' | sed 's/--*/-/g; s/^-//; s/-$//'; }
 
 # Every project name the config knows, one per line, once each, none without a name. Two spellings of one name: the one an account was
-# made under wins, then the first in byte order, never the order of names.json (it changes, and the app keeps the names it was given).
+# made under wins, then the one you confirmed a command for, then the first in byte order, never the order of names.json (it changes, and
+# the app keeps the names it was given).
 tl_projects() {
+  local names="" ok="$CONFIG_DIR/test-logins-approved.json"
+  if [ -s "$CONFIG_DIR/names.json" ]; then names="$(jq -r 'if type == "array" then .[] | (if type == "object" then .name else empty end) | strings else empty end' "$CONFIG_DIR/names.json" 2>/dev/null | LC_ALL=C sort)" || true; fi
   {
     if [ -s "$(tl_file)" ]; then jq -r '.[]? | .project | strings' "$(tl_file)" 2>/dev/null || true; fi
-    if [ -s "$CONFIG_DIR/names.json" ]; then jq -r 'if type == "array" then .[] | (if type == "object" then .name else empty end) | strings else empty end' "$CONFIG_DIR/names.json" 2>/dev/null | LC_ALL=C sort || true; fi
+    if [ -s "$ok" ]; then grep -xF -f <(jq -r 'keys[]?' "$ok" 2>/dev/null) <<<"$names" || true; fi
+    printf '%s\n' "$names"
   } | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -E '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$' | awk '!seen[tolower($0)]++' | sort || true
 }
 
@@ -220,6 +224,7 @@ tl_approve() {  # <project> <yes 0|1> [<hash of the text the person saw>]
 tl_create() {
   local p="$1" pw out rc line n
   tl_project_ok "$p" || { echo "No project '$p'. See: deploys list" >&2; return 1; }
+  json_keep "$(tl_file)" 'type == "array"'   # before anything is made: a damaged list would be written over
   tl_state "$p"
   case "$TL_STATE" in
     ready) echo "$p: the test account $TL_USER exists already. Nothing changed."; return 0 ;;

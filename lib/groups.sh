@@ -8,7 +8,7 @@
 #   deploys group add <name> <project> <project>...    (replaces a group of that name)
 #   deploys group remove <name>
 #   deploys group run <name> [--preview] [--yes]
-# Sourced by deploys; uses CONFIG_DIR, atomic_write, safe_name, require_write, window_json, die.
+# Sourced by deploys; uses CONFIG_DIR, atomic_write, safe_name, require_write, freeze_check, die.
 
 GROUPS_FILE="$CONFIG_DIR/groups.json"
 
@@ -51,7 +51,7 @@ groups_main() {
 }
 
 groups_run() {
-  local name="" pv="" yes="" members m n i=0 ans mem=()
+  local name="" pv="" yes="" members m n i=0 ans mem=() s
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --preview) pv=1 ;; --yes) yes=1 ;;
@@ -68,20 +68,13 @@ groups_run() {
   n="${#mem[@]}"
   echo "Group $name, in this order:"
   for m in "${mem[@]}"; do i=$((i + 1)); echo "  $i. $m${pv:+ (preview)}"; done
-  # The deploy window is asked for the whole group before the first member starts: a window must not stop a group halfway.
-  if [ -z "$pv" ]; then
-    if [ "$(window_json | jq -r .denied)" = true ]; then
-      [ "${forced:-0}" = 1 ] || die "No deploys now: the deploy window says \"$(window_json | jq -r .reason)\". Nothing was started. To deploy anyway: --force \"why\""
-    fi
-    # Locks too: a locked member must not stop the group halfway.
-    if [ "${forced:-0}" != 1 ] && declare -F lock_denied >/dev/null; then
-      local locked
-      for m in "${mem[@]}"; do
-        locked="$(lock_denied "$m")"
-        [ -z "$locked" ] || die "$locked. Nothing was started. To deploy anyway: --force \"why\""
-      done
-    fi
+  # What is parked (lib/x-park.sh) is said before the question.
+  if [ -z "$pv" ] && [ -s "$CONFIG_DIR/parked.json" ]; then
+    for m in "${mem[@]}"; do s="$(lookup "$m" 2>/dev/null)" && park_note "${s%%$'\t'*}" "${m#*:}" "" ""; done
   fi
+  # Window, project rules, team window and locks are asked for the whole group before the first member starts: none of
+  # them must stop a group halfway.
+  [ -n "$pv" ] || freeze_check "${mem[@]}"
   if [ -z "$yes" ]; then
     if [ -t 0 ] && [ -t 1 ]; then
       if [ "$n" = 1 ]; then printf 'Start this deploy? [y/N] '; else printf 'Start these %s deploys one after the other, stopping at the first failure? [y/N] ' "$n"; fi

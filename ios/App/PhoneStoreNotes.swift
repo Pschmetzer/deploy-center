@@ -32,12 +32,13 @@ extension PhoneStore {
         var snap = DeploySnapshot(at: loadedAt ?? Date(), demo: demo, waitingProjects: waiting.count,
                               waitingCommits: waiting.reduce(0) { $0 + ($1.pendingCommits ?? 0) }, waitingPRs: waitingPRs,
                               building: rows.filter { $0.status == .building }.count,
-                              failed: rows.filter { $0.status == .failed }.count, byPlatform: DeploySnapshot.platformCounts(rows), saving: saving, projects: Array(sorted.prefix(10)),
+                              failed: rows.filter { $0.status == .failed }.count, byPlatform: DeploySnapshot.platformCounts(rows), saving: saving, projects: sorted,
                               language: appLanguage, connected: demo || hasAccount,
                               catalog: Self.hideNames || !details ? nil : projects.map { .init(key: $0.key, name: $0.name, platform: $0.provider.rawValue) },
                               upToDate: projects.filter(\.upToDate).count, liveAt: projects.compactMap(\.liveAt).max(), macState: macState)
         snap.role = Roles.current().role.rawValue    // the widget shows a lock where this role does not deploy
-        return snap
+        // Every row, so the filtered widget finds any project; only a very long list is cut.
+        return snap.capped() ?? snap
     }
 
     /// How busy the paired Mac is, from the state it sent over the iPhone link; nil without the link or from an older Mac app.
@@ -157,8 +158,8 @@ extension PhoneStore {
             return !OnCallMode.wanted(kind: kind, production: true, onCall: onCall,
                                       usual: NoteChoice.wanted(id: e.id, key: e.key, failuresOnly: failuresOnly, muted: muted, hidden: hidden[e.key] != nil, quiet: quiet))
         }
-        // Once per deploy, marked only when it is really told.
-        events.removeAll { e in (e.id.hasPrefix("cert:") || e.id.hasPrefix("budget:")) && (Notes.muted || !FeedNotes.take(e.id)) }
+        // Once per deploy, marked only when it is really told. Every note of the feed: its id names the day, month or step.
+        events.removeAll { e in e.key == "feed" && (Notes.muted || !FeedNotes.take(e.id)) }
         events.removeAll { e in e.id.hasPrefix("reminder:") && (Notes.muted || !FailureReminder.take(projects.first { $0.key == e.key }?.latestId ?? e.key)) }
         events.removeAll { e in e.id.hasPrefix("stale:") && (Notes.muted || !StaleWaiting.take(e.key)) }
         events.removeAll { e in e.id.hasPrefix("queued:") && (Notes.muted || !QueueAlarm.take(projects.first { $0.key == e.key }?.latestId ?? e.key)) }

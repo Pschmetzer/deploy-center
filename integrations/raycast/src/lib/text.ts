@@ -36,7 +36,13 @@ export function classify(stderr: string): DeploysErrorKind {
 }
 
 export function isFailedState(state: string | null | undefined): boolean {
-  return /error|fail/i.test(state ?? "");
+  return /fail|error|crash|unhealthy|degraded|abandon|reject/i.test(state ?? "");
+}
+
+// The shared phase the CLI gives decides (queued, building, ready, failed, canceled); the platform's own word only
+// where a CLI gives none.
+export function isFailed(p: { state: string | null; phase?: string | null }): boolean {
+  return typeof p.phase === "string" ? p.phase === "failed" : isFailedState(p.state);
 }
 
 const LABELS: Record<string, string> = {
@@ -172,11 +178,21 @@ export interface HistoryEntry {
   state?: string | null;
   commit?: string | null;
   at?: number | null; // Unix seconds
-  // Vercel: "production" or "preview"; other hosts leave it out (production only).
+  // Vercel: "production" or "preview"; other hosts leave it out and mark a preview below.
   target?: string | null;
+  // Cloudflare: "production" or "preview"; Coolify: "production" or "pr-12".
+  env?: string | null;
+  // Netlify: "production", "deploy-preview" or "branch-deploy". Other hosts: what started the deploy.
+  trigger?: string | null;
 }
 
-const WENT_LIVE = /^(ready|live|succe|success|active|deactivated)/i;
+const WENT_LIVE = /^(ready|live|succe|success|active|deactivated|finished|healthy|finalized|superseded)/i;
+
+const isProduction = (d: HistoryEntry) =>
+  (d.target == null || d.target === "production") &&
+  !/^(preview|pr-\d+)$/.test(d.env ?? "") &&
+  d.trigger !== "deploy-preview" &&
+  d.trigger !== "branch-deploy";
 
 export interface RollbackPreview {
   // The newest production deploy that went live: what is live now, as far as the history says.
@@ -192,7 +208,7 @@ export interface RollbackPreview {
  */
 export function rollbackPreview(list: HistoryEntry[] | null | undefined): RollbackPreview {
   const l = (Array.isArray(list) ? list : []).filter(
-    (d) => d && (d.target == null || d.target === "production") && WENT_LIVE.test(d.state ?? ""),
+    (d) => d && isProduction(d) && WENT_LIVE.test(d.state ?? ""),
   );
   const current = l[0] ?? null;
   const target = current ? (l.slice(1).find((d) => !current.commit || d.commit !== current.commit) ?? null) : null;
@@ -405,6 +421,34 @@ export function certDaysText(d: DomainCert): string {
   return `${plural(d.daysLeft, "day")} left`;
 }
 
+// A project `changed` leaves out on purpose. `key` is what was snoozed or ignored (a name, or platform:name) and
+// takes it back; `until` (Unix seconds) is set for a snooze only.
+export interface Hidden {
+  key: string;
+  until?: number;
+}
+
+// The answers of `deploys ignore --list --json` and `snooze --list --json`, ignored first: it is for good.
+export function parseHidden(ignored: unknown, snoozed: unknown): Hidden[] {
+  const list = <T>(v: unknown) => (Array.isArray(v) ? (v as T[]) : []);
+  return [
+    ...list<unknown>(ignored).flatMap((key) => (typeof key === "string" ? [{ key }] : [])),
+    ...list<{ name?: unknown; until?: unknown }>(snoozed).flatMap((s) =>
+      typeof s?.name === "string" && typeof s.until === "number" ? [{ key: s.name, until: s.until }] : [],
+    ),
+  ];
+}
+
+export function hiddenBy(p: { platform: string; name: string }, hidden: Hidden[]): Hidden | undefined {
+  return hidden.find((h) => h.key === p.name || h.key === `${p.platform}:${p.name}`);
+}
+
+export function hiddenText(h: Hidden): string {
+  return h.until === undefined
+    ? "Ignored"
+    : `Snoozed until ${localDayTime(new Date(h.until * 1000).toISOString()).join(" ")}`;
+}
+
 // "app-web is left out of changed and deploy-changed until 2026-12-13 09:00; back sooner: …" → "until 2026-12-13 09:00".
 export function snoozeUntil(said: string): string | undefined {
   const m = /until (\d{4}-\d{2}-\d{2} \d{2}:\d{2})/.exec(said);
@@ -426,14 +470,14 @@ export function localDayTime(at: string): [string, string] {
 // One look at a started build: keep waiting, or how it ended. Eight looks (two minutes) for the build to show up,
 // so the deploy before is not reported as this one.
 export function followStep(
-  p: { building: boolean; state: string | null } | undefined,
+  p: { building: boolean; state: string | null; phase?: string | null } | undefined,
   seenBuilding: boolean,
   looks: number,
 ): "wait" | "live" | "failed" | "canceled" | "gone" {
   if (!p) return "gone";
   if (p.building || (!seenBuilding && looks < 8)) return "wait";
-  if (/cancel/i.test(p.state ?? "")) return "canceled";
-  return /error|fail/i.test(p.state ?? "") ? "failed" : "live";
+  if (typeof p.phase === "string" ? p.phase === "canceled" : /cancel/i.test(p.state ?? "")) return "canceled";
+  return isFailed(p) ? "failed" : "live";
 }
 
 // What a run of deploy-changed did beyond the shown list: started without being shown, and shown but not started.

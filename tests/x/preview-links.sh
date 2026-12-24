@@ -34,6 +34,16 @@ m="$(run 0 --pr 42 --markdown 2>/dev/null)"
 has "markdown: a list to paste" "$m" "- **shop** (vercel): https://shop-feat-cart.example.dev — PR #42"
 has "markdown: not ready says so" "$m" "(building)"
 has "nothing found" "$(run 0 --pr 7 2>/dev/null)" "No preview of PR #7."
+# a number is per repo: two repos with a #42 are not mixed
+sed 's/{"platform":"Vercel","name":"shop"}/{"platform":"Vercel","name":"shop","repo":"acme\/shop"}/; s/{"platform":"vercel","name":"blog"}/{"platform":"vercel","name":"blog","repo":"acme\/blog"}/' "$tmp/self" > "$tmp/two"; chmod +x "$tmp/two"
+two() { DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; SELF="$1"; shift; json=1; x_preview_links_main "$@"' _ "$tmp/two" "$@"; }
+o="$(two --pr 42 2>&1)"; rc=$?
+expect "two repos: nothing listed, exit 2" "$rc" "2"
+has "two repos: they are named" "$o" "several repos (acme/blog, acme/shop)"
+expect "--repo takes one" "$(two --pr 42 --repo Acme/Shop 2>/dev/null | jq -c 'map([.project, .repo])')" '[["shop","acme/shop"]]'
+expect "owner/name#42 does too" "$(two --pr 'acme/blog#42' 2>/dev/null | jq -c 'map(.project)')" '["blog"]'
+expect "without --pr every repo is listed" "$(two 2>/dev/null | jq -c 'map(.project)')" '["shop"]'
+two --repo nope >/dev/null 2>&1; expect "--repo takes owner/name" "$?" "2"
 run 0 --pr abc >/dev/null 2>&1; expect "--pr takes a number" "$?" "2"
 run 0 --pr 1 --branch x >/dev/null 2>&1; expect "--pr and --branch together are refused" "$?" "2"
 run 0 --bogus >/dev/null 2>&1; expect "unknown option" "$?" "2"

@@ -265,6 +265,8 @@ enum Roles {
         var requireSignedCommits = false
         var allowedWebhookHosts: [String]?
         var problems: [String] = []
+        /// Whether the file says who may change something from a phone.
+        var limitsWho: Bool { phoneUsers != nil || !roles.isEmpty }
         var isEmpty: Bool { identities.isEmpty && roles.isEmpty && phoneUsers == nil && breakGlassTeams.isEmpty }
     }
 

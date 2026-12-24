@@ -20,7 +20,7 @@ struct StatusCard: View {
             Label { Text(stateLine(p)) } icon: { Image(systemName: p.icon).symbolRenderingMode(.monochrome) }
                 .font(.headline).foregroundStyle(Self.tint(p))
             if let line = StatusCardText.pendingLine(p.pendingCommits, building: p.building, failed: p.failed) { Text(line).font(.subheadline) }
-            if let c = StatusCardText.cause(CauseMemo.get(p.key), failed: p.failed, hideNames: PhoneStore.hideNames) {
+            if let c = StatusCardText.cause(CauseMemo.get(p.key), failed: p.failed, hideNames: NameMask.on) {
                 Text(c).font(.subheadline).fixedSize(horizontal: false, vertical: true)
             }
             if let t = p.liveAt { Text(StatusCardText.liveSince(t, now: now)).font(.subheadline).foregroundStyle(.secondary) }
@@ -90,7 +90,7 @@ struct StatusCardShare: View {
                     ToolbarItem(placement: .cancellationAction) { Button(L("Close", "Schließen")) { showing = false } }
                     ToolbarItem(placement: .primaryAction) {
                         if let img = image {
-                            ShareLink(item: img, message: Text(project.shownName + ": " + project.stateText), preview: SharePreview(project.shownName, image: img)) { Label(L("Share", "Teilen"), systemImage: "square.and.arrow.up") }
+                            ShareLink(item: img, message: Text(project.shownName + ": " + project.stateText), preview: SharePreview(project.shownName, image: img)) { Label(L("Share", "Teilen"), systemImage: "square.and.arrow.up") }.managedShare()
                         }
                     }
                 }

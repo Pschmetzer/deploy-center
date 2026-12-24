@@ -231,6 +231,12 @@ enum TeamRules {
                 }
             } else { problems.append("\(at)freeze: must be an object or a list of objects") }
         }
+        // A quiet day is a freeze of that whole day, as the CLI reads it (lib/team.sh).
+        if let q = o["quietDays"] {
+            let days = q as? [String]
+            if days?.allSatisfy({ $0.count == 10 && isStamp($0) }) != true { problems.append(at + "quietDays: a list of dates as YYYY-MM-DD") }
+            for d in days ?? [] where d.count == 10 && isStamp(d) { e.freeze.append(Freeze(from: d, to: d, reason: L("quiet day", "Ruhetag"), tz: nil)) }
+        }
         if let b = o["blockOnChangesRequested"] {
             if let n = b as? NSNumber, String(cString: n.objCType) == "c" { e.blockOnChangesRequested = n.boolValue }
             else if let v = b as? Bool { e.blockOnChangesRequested = v }
@@ -571,18 +577,20 @@ enum TeamRules {
         return groups.filter { $0.value.contains { who.contains($0.lowercased()) } }.keys.sorted()
     }
 
-    /// With approvalsValidHours, approvals older than that no longer count. An approval without a time counts.
-    static func expire(_ have: [Approval], validHours: Int?, now: Date) -> (have: [Approval], expired: [(Approval, Int)]) {
+    /// With approvalsValidHours, approvals older than that no longer count, and one whose time is not known (nil hours) neither.
+    static func expire(_ have: [Approval], validHours: Int?, now: Date) -> (have: [Approval], expired: [(Approval, Int?)]) {
         guard let h = validHours else { return (have, []) }
         let f = ISO8601DateFormatter()
-        var keep: [Approval] = [], gone: [(Approval, Int)] = []
+        var keep: [Approval] = [], gone: [(Approval, Int?)] = []
         for a in have {
             let at = a.at.flatMap { f.date(from: $0.replacingOccurrences(of: #"\.[0-9]+"#, with: "", options: .regularExpression)) }
-            let age = at.map { now.timeIntervalSince($0) } ?? 0
+            guard let age = at.map({ now.timeIntervalSince($0) }) else { gone.append((a, nil)); continue }
             if age > Double(h) * 3600 { gone.append((a, Int(age / 3600))) } else { keep.append(a) }
         }
         return (keep, gone)
     }
+
+    static func ageText(_ hours: Int?) -> String { hours.map { "\($0) h" } ?? L("time not known", "Zeit unbekannt") }
 
     // MARK: The decision
 
@@ -678,7 +686,7 @@ enum TeamRules {
                                               "Für \(project) wurden Änderungen angefordert von \(who); es geht nicht live, bis das geklärt ist."))
                 return d
             }
-            d.expired = e.expired.map { "\($0.0.user) (\($0.0.via), \($0.1) h)" }
+            d.expired = e.expired.map { "\($0.0.user) (\($0.0.via), \(ageText($0.1)))" }
             if rules.approvalsFromGroups > 0 { d.groups = groupsCovered(e.have, groups: rules.approverGroups) }
             if e.have.count < need {
                 var why = L("\(project) needs \(need) approval(s) from someone other than you; found \(e.have.count).",

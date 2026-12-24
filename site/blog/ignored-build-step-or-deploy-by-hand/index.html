@@ -92,7 +92,7 @@
     "name": "Does a skipped build cost anything?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "The host cancels it. How a canceled build is billed is the host's rule, so check your plan."
+     "text": "The host cancels it. Vercel still counts it against your deployment quota and concurrent build slots; on other hosts, check your plan."
     }
    },
    {
@@ -147,7 +147,7 @@
 <p class="langnote"><a href="/de/blog/ignored-build-step-oder-von-hand-deployen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="rule">What a rule asks of you</h2>
-<p>A rule runs on every push and its exit code decides: exit 0 skips the build, anything else builds. It is precise, because it can look at which folders changed. It is also code you own: it breaks when a folder moves, it can miss a shared package, and a script that errors is a build you did not mean to start. A skipped build is canceled by the host; it is not a deploy.</p>
+<p>A rule runs on every push and its exit code decides: exit 0 skips the build, anything else builds. It is precise, because it can look at which folders changed. It is also code you own: it breaks when a folder moves, it can miss a shared package, and a script that errors is a build you did not mean to start. A skipped build is canceled by the host, so nothing goes live. Vercel still counts it against your deployment quota and concurrent build slots.</p>
 <h2 id="switch">What a switch asks of you</h2>
 <p>With auto-deploy off nothing builds until you start it, so there is no rule to maintain. The price is that someone has to deploy. That is what <code>deploys changed</code> and <code>deploy-changed</code> are for: they list what waits and start it when you confirm with <code>--yes</code>.</p>
 <h2 id="pick">How to choose</h2>
@@ -158,7 +158,7 @@
 
 <h2 id="faq">Questions</h2>
   <details><summary>Can I use both?</summary><p>Yes. Auto-deploy off for production and a rule for previews is a common mix.</p></details>
-  <details><summary>Does a skipped build cost anything?</summary><p>The host cancels it. How a canceled build is billed is the host's rule, so check your plan.</p></details>
+  <details><summary>Does a skipped build cost anything?</summary><p>The host cancels it. Vercel still counts it against your deployment quota and concurrent build slots; on other hosts, check your plan.</p></details>
   <details><summary>Which one is easier to undo?</summary><p>The switch. Turning auto-deploy on again is one setting; a rule is a script you have to remove or fix.</p></details>
 
 <div class="ctabox">
@@ -168,6 +168,7 @@
     <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
     <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
   </div>
+  <p class="cli">Linux, WSL or CI? <a href="/docs/install-cli/">Install the CLI</a></p>
 </div>
 
 <p class="reference"><b>Reference:</b> <a href="/docs/auto-deploy/">Auto-deploy</a></p>

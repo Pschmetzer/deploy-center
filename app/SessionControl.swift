@@ -718,8 +718,9 @@ enum SessionControlText {
     /// "message waiting 3 min" (IDEEN-20 2), from the age of the oldest unread message; nil when none waits.
     static func pendingText(_ s: ControlSession) -> String? {
         guard s.pending else { return nil }
-        guard let p = s.pendingS, p >= 5 else { return L("message waiting", "Nachricht wartet") }
-        return L("message waiting \(span(Int(p)))", "Nachricht wartet seit \(span(Int(p)))")
+        let later = s.state == "waiting" ? L(", read once you type there", ", wird gelesen, wenn du dort tippst") : ""
+        guard let p = s.pendingS, p >= 5 else { return L("message waiting", "Nachricht wartet") + later }
+        return L("message waiting \(span(Int(p)))", "Nachricht wartet seit \(span(Int(p)))") + later
     }
 
     /// A message unread for 10 minutes (IDEEN-31 2): the session takes no step, so it may be stuck or idle.

@@ -4,7 +4,7 @@
 #   deploys since [--peek] [--json]     since the last look (the first time: the last 24 hours); then the mark moves to now
 #   deploys since --hours 8 [--json]    the last 8 hours instead (the mark stays)
 #
-# Counts the deploys that went live, failed, were rolled back, forced, cancelled, and the notes and acks, names the
+# Counts the deploys that went live, were started from a terminal without an outcome in the journal, failed, were rolled back, forced, cancelled, and the notes and acks, names the
 # projects, and lists what fails right now (failing_from). `--peek` looks without moving the mark. The mark is the file
 # since-mark in the config folder (epoch seconds). Nothing else is written, nothing is asked online. Sourced by deploys;
 # uses CONFIG_DIR, journal_file, INSIGHTS_JQ (lib/insights.sh), failing_from (lib/x-failing.sh), atomic_write, die_usage,
@@ -17,11 +17,12 @@ since_now() { if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; th
 # since_from <from> <now>: stdin is the journal; the summary as JSON.
 since_from() {
   jq -cRs --argjson from "$1" --argjson now "$2" "$INSIGHTS_JQ"'
-    [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t > $from and .t <= $now) ] as $l
+    [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t > $from and .t <= $now)
+      | select(.platform != "cli" or .result != "live") ] as $l
     | def n($r): [$l[] | select(.result == $r)] | length;
       def names($r): [$l[] | select(.result == $r) | (.name // "" | clean)] | unique;
     {from:$from, now:$now, hours:((($now - $from) / 360 | floor) / 10), lines:($l | length),
-     live:n("live"), failed:n("failed"), rollbacks:n("rollback"), forced:n("forced"), cancelled:n("cancelled"),
+     live:n("live"), started:($l | open_starts | length), startedProjects:($l | open_starts | map(.name // "" | clean) | unique), failed:n("failed"), rollbacks:n("rollback"), forced:n("forced"), cancelled:n("cancelled"),
      notes:(n("note") + n("ack")), deployed:names("live"), failedProjects:names("failed"), rolledBack:names("rollback")}'
 }
 
@@ -32,6 +33,7 @@ since_print() {
     "Since \(.from | when) (\(.hours) h ago):",
     (if .lines == 0 then "  nothing happened (no deploy, failure or note in the journal)." else
       (if .live > 0 then "  \(.live) deploy(s) went live: \(.deployed | list)" else empty end),
+      (if .started > 0 then "  \(.started) deploy(s) started, no outcome in the journal: \(.startedProjects | list)" else empty end),
       (if .failed > 0 then "  \(.failed) failed: \(.failedProjects | list)" else empty end),
       (if .rollbacks > 0 then "  \(.rollbacks) rollback(s): \(.rolledBack | list)" else empty end),
       (if .forced > 0 then "  \(.forced) forced into a closed window" else empty end),

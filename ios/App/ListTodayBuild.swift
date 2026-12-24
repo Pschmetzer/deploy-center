@@ -22,14 +22,14 @@ struct TodayCardView: View {
                     if let image {
                         ShareLink(item: image, preview: SharePreview(L("Deploy Center today", "Deploy Center heute"), image: image)) {
                             Label(L("Share as picture", "Als Bild teilen"), systemImage: "photo")
-                        }
+                        }.managedShare()
                         // iPad: the picture can be dragged into another app.
                         .draggable(image)
                     } else {
                         // The same place while the picture is drawn, so the buttons do not jump.
                         Button {} label: { Label { Text(L("Share as picture", "Als Bild teilen")) } icon: { ProgressView() } }.disabled(true)
                     }
-                    ShareLink(item: text) { Label(L("Share as text", "Als Text teilen"), systemImage: "text.alignleft") }
+                    ShareLink(item: text) { Label(L("Share as text", "Als Text teilen"), systemImage: "text.alignleft") }.managedShare()
                     Button {
                         Clip.copy(text, log: true)
                         copied += 1
@@ -176,7 +176,7 @@ struct BuildTimeView: View {
                 ToolbarItem(placement: .confirmationAction) { Button(L("Done", "Fertig")) { dismiss() }.keyboardShortcut(.cancelAction) }
                 if let u = usage {
                     ToolbarItem(placement: .primaryAction) {
-                        ShareLink(item: shareText(u)) { Image(systemName: "square.and.arrow.up") }
+                        ShareLink(item: shareText(u)) { Image(systemName: "square.and.arrow.up") }.managedShare()
                             .accessibilityLabel(L("Share", "Teilen"))
                     }
                 }

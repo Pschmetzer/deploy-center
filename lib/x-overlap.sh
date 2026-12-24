@@ -8,8 +8,8 @@
 # What is compared, per repo:
 #   pull requests   your open ones (the GitHub query of `deploys prs`, the first 100 files of each)
 #   branches        branches under the prefix of `deploys sessions` (claude/) in its watched repos that have no open pull
-#                   request and a commit within --hours: their files against the default branch (GitHub's compare, 30
-#                   branches a repo at most), their title is the subject of their first commit
+#                   request and a commit within --hours: their files against the default branch (GitHub's compare, the
+#                   newest 30 a repo), their title is the subject of their first commit
 #   local sessions  the Claude Code sessions running on this Mac (`deploys local-sessions`): the files changed in their
 #                   folder (uncommitted, or committed since the default branch), their title, the repo of origin
 # Two of them overlap when they share a file, or when their titles are alike: the words of three letters or more,
@@ -17,7 +17,7 @@
 # A local session on the branch of a pull request is the same work and is not compared with it.
 # --notify tells each new overlap once (desktop, DEPLOYS_NOTIFY_CMD and the push webhook of `deploys notify`, which
 # reaches a phone); overlap-state.json in the config folder keeps what was told. Only a display and a notice: nothing is
-# held back, closed, merged or stopped. Sourced by deploys; uses prs_fetch (lib/prs.sh), sessions_conf (lib/sessions.sh),
+# held back, closed, merged or stopped. Sourced by deploys; uses prs_fetch (lib/prs.sh), sessions_conf, sessions_fetch (lib/sessions.sh),
 # lsess_snapshot, lsess_changed (lib/localsessions.sh), notify_send (lib/x-notify.sh), atomic_write, die, die_usage, json.
 # Tests (DEPLOYS_TESTING=1 only): DEPLOYS_OVERLAP_LOCAL = a JSON file with the local sessions [{pid, title, repo, branch, files}].
 # x-command: overlap | double work: open pull requests, session branches and local sessions with the same files or a similar title; --notify tells new ones once | deploys overlap [--repo <owner/name>]... [--similar 0.5] [--hours 72] [--notify] [--json]
@@ -67,27 +67,33 @@ overlap_print() {
   echo "Only a display: nothing is held back, closed or stopped."
 }
 
-# overlap_branches <owner/name> <prefix> <hours> <now> <open heads JSON array>: [{kind: "branch", ...}] for the branches
-# without an open pull request and with a commit within <hours>. Prints [] when the repo cannot be read.
+# overlap_branches <owner/name> <prefix> <hours> <now> <open heads JSON array>: {items: [{kind: "branch", ...}], errors}
+# for the branches without an open pull request and with a commit within <hours>, the newest 30. GitHub does not order
+# branches by date, so all are read first (sessions_fetch); what is cut or cannot be read is named in errors.
 overlap_branches() {
-  local r="$1" main refs b cmp out='[]' n=0
-  main="$(gh api "repos/$r" --jq '.default_branch' 2>/dev/null)" || { echo '[]'; return 0; }
-  [ -n "$main" ] || main=main
-  refs="$(gh api "repos/$r/git/matching-refs/heads/$2" --jq '.[].ref' 2>/dev/null)" || { echo '[]'; return 0; }
+  local r="$1" data list b cmp main out='[]' errors
+  data="$(sessions_fetch "$r" "$2" "$4")"
+  if jq -e '.error' >/dev/null 2>&1 <<<"$data"; then
+    jq -c --arg r "$r" '{items: [], errors: ["branches of \($r): \(.error | .[0:200])"]}' <<<"$data"; return 0
+  fi
+  list="$(jq -c --arg p "$2" --arg r "$r" --argjson from "$(($4 - $3 * 3600))" --argjson heads "$5" '
+    (.defaultBranchRef.name // "main") as $main
+    | [.refsPrefix as $rp | .refs.nodes[]?
+        | {b: ($rp + .name), at: (.target.committedDate // "" | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch 0)}
+        | select((.b | startswith($p)) and .b != $main and .at >= $from) | select(.b as $b | $heads | index($b) == null)]
+    | {main: $main, branches: (sort_by(-.at) | .[0:30] | map(.b)),
+       errors: ([if length > 30 then "\(length - 30) older branches of \($r) (30 a repo are compared)" else empty end])}' <<<"$data")"
+  main="$(jq -r .main <<<"$list")"; errors="$(jq -c .errors <<<"$list")"
+  [ "$(jq '.refs.nodes | length' <<<"$data")" -lt 1000 ] || errors="$(jq -c --arg r "$r" '. + ["branches of \($r) past the first 1000"]' <<<"$errors")"
   while IFS= read -r b; do
-    b="${b#refs/heads/}"
-    [ -n "$b" ] && [ "$b" != "$main" ] || continue
-    jq -e --arg b "$b" 'index($b) == null' <<<"$5" >/dev/null || continue
-    n=$((n + 1)); [ "$n" -le 30 ] || break
-    cmp="$(gh api "repos/$r/compare/$main...$b" --jq '{files: [.files[]?.filename], subject: ((.commits[0].commit.message // "") | split("\n")[0]),
-        last: (.commits[-1].commit.committer.date // ""), url: .html_url}' 2>/dev/null)" || continue
-    out="$(jq -c --argjson c "$cmp" --arg r "$r" --arg b "$b" --argjson h "$3" --argjson now "$4" '
-      ($c.last | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch 0) as $t
-      | if ($c.files | length) > 0 and $t >= $now - $h * 3600
-        then . + [{kind: "branch", repo: $r, ref: $b, branch: $b, title: (if $c.subject == "" then $b else $c.subject end), url: $c.url, files: $c.files}]
-        else . end' <<<"$out")"
-  done <<<"$refs"
-  echo "$out"
+    [ -n "$b" ] || continue
+    cmp="$(gh api "repos/$r/compare/$main...$b" --jq '{files: [.files[]?.filename], subject: ((.commits[0].commit.message // "") | split("\n")[0]), url: .html_url}' 2>/dev/null)" \
+      || { errors="$(jq -c --arg e "branch $b of $r" '. + [$e]' <<<"$errors")"; continue; }
+    out="$(jq -c --argjson c "$cmp" --arg r "$r" --arg b "$b" 'if ($c.files | length) > 0
+      then . + [{kind: "branch", repo: $r, ref: $b, branch: $b, title: (if $c.subject == "" then $b else $c.subject end), url: $c.url, files: $c.files}]
+      else . end' <<<"$out")"
+  done <<<"$(jq -r '.branches[]' <<<"$list")"
+  jq -cn --argjson i "$out" --argjson e "$errors" '{items: $i, errors: $e}'
 }
 
 # overlap_local: [{kind: "local", ...}] for the Claude Code sessions on this Mac whose folder is a GitHub checkout.
@@ -154,7 +160,8 @@ x_overlap_main() {
   for r in $(jq -r '.repos[]?' <<<"$conf"); do
     heads="$(jq -c --arg r "$r" '[.[] | select((.repo | ascii_downcase) == ($r | ascii_downcase)) | .branch]' <<<"$items")"
     br="$(overlap_branches "$r" "$prefix" "$hours" "$now" "$heads")"
-    items="$(jq -c --argjson b "${br:-[]}" '. + $b' <<<"$items")"
+    items="$(jq -c --argjson b "$br" '. + $b.items' <<<"$items")"
+    errors="$(jq -c --argjson b "$br" '. + $b.errors' <<<"$errors")"
   done
   items="$(jq -c --argjson l "$(overlap_local)" '. + $l' <<<"$items")"
   if [ "${#repos[@]}" -gt 0 ]; then

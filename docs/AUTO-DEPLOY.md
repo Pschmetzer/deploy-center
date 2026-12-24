@@ -1,6 +1,6 @@
 # Turning auto-deploy off, and back on
 
-Auto-deploy off stays off after a deploy. Three switches can deploy again by themselves, and all are off until you turn them on: scheduled deploys (`deploys schedule`, `deploys deploy-at`), autoship (`deploys autoship`) and the speed mode (`deploys speed on`). The full list of background jobs is in [SECURITY.md](../SECURITY.md#what-starts-a-build-and-what-runs-on-its-own).
+Auto-deploy off stays off after a deploy. Four switches can deploy again by themselves, and all are off until you turn them on: scheduled deploys (`deploys schedule`, `deploys deploy-at`), autoship (`deploys autoship`), the speed mode with `deploys speed set deploy on` and Autofix (`deploys autofix`), which deploys its merged fix while the build is still red. The full list of background jobs is in [SECURITY.md](../SECURITY.md#what-starts-a-build-and-what-runs-on-its-own).
 
 ## What changes
 

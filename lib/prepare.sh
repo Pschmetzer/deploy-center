@@ -8,7 +8,7 @@
 # --when-green only commits whose CI passed count. What would start is saved in prepared.json (config folder) and shown
 # by `deploys prepare show`, with the one command that starts it. Without --yes stored in the entry NOTHING is started,
 # also not "silently". With --yes the run goes on to `deploy-changed --yes` with the same filters. Sourced by deploys;
-# uses job_on/job_off (launchd, or the cron line), atomic_write, window_json, require_write, SELF, CONFIG_DIR.
+# uses job_on/job_off (launchd, or the cron line), atomic_write, window_json, af_notify, require_write, SELF, CONFIG_DIR.
 
 PREPARE_FILE="$CONFIG_DIR/prepare.json"     # the entry: {at, weekdays, whenGreen, noFreeze, yes, args}
 PREPARED_FILE="$CONFIG_DIR/prepared.json"   # the last run: {at, state, rows, command}
@@ -86,7 +86,7 @@ prepare_run() {
     local old; old="$(jq -c '{rows:(.rows // []), command:(.command // null)}' "$PREPARED_FILE" 2>/dev/null)" || old='{"rows":[],"command":null}'
     jq -nc --argjson o "${old:-null}" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg e "${why:-deploy-changed gave no list}" \
       '($o // {rows:[]}) + {state:"error", at:$at, error:$e}' | atomic_write "$PREPARED_FILE" || true
-    echo "Could not look at what waits: ${why:-deploy-changed gave no list}. Nothing was started." >&2
+    af_notify "Could not look at what waits: ${why:-deploy-changed gave no list}. Nothing was started." >&2
     return 1
   fi
   dec="$(prepare_decide "$entry" "$frozen" "$rows")"; state="$(jq -r .state <<<"$dec")"
@@ -96,9 +96,10 @@ prepare_run() {
   case "$state" in
     frozen) echo "The deploy window is closed: nothing was prepared or started." ;;
     nothing) echo "Nothing waits that matches: nothing was prepared." ;;
-    prepared) echo "Prepared $(jq '.rows | length' <<<"$dec") deploy(s), nothing was started. See: deploys prepare show. Start: $cmd" ;;
+    prepared) af_notify "Prepared $(jq '.rows | length' <<<"$dec") deploy(s), nothing was started. See: deploys prepare show. Start: $cmd" ;;
     start)
       require_write "prepare run (--yes stored)"
-      "$SELF" deploy-changed --yes ${args[@]+"${args[@]}"} ;;
+      # What it started it reports itself (run_notify); an end with an error, also one before the first start, is told here.
+      "$SELF" deploy-changed --yes ${args[@]+"${args[@]}"} || { rc=$?; af_notify "The prepared deploy did not go through (exit $rc). See: deploys history"; return "$rc"; } ;;
   esac
 }

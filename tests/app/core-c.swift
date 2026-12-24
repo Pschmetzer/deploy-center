@@ -35,6 +35,16 @@ private func unwrapped(_ x: Any) -> Any {
                               conflicts: nil, events: nil, errors: nil)
     expect("prs line: only ready ones still give a line", PRsNews.line(onlyReady), "PRs: " + L("5 ready to merge", "5 bereit zum Mergen"))
 
+    // The last automatic pass: an error and a brake are told with their reason, a normal pass says nothing.
+    var withRun = onlyReady
+    withRun.lastRun = PRsReport.LastRun(at: nil, error: "GitHub said no\nmore", brake: nil)
+    expect("prs last run: an error is told", PRsLastRun.line(withRun)?.failed, true)
+    expect("prs last run: only its first line", PRsLastRun.line(withRun)?.text.contains("more") ?? true, false)
+    withRun.lastRun = PRsReport.LastRun(at: nil, error: nil, brake: "swap 90 %")
+    expect("prs last run: a brake is not a failure", PRsLastRun.line(withRun)?.failed, false)
+    withRun.lastRun = PRsReport.LastRun(at: nil, error: nil, brake: nil)
+    expect("prs last run: a normal pass says nothing", PRsLastRun.line(withRun) == nil, true)
+
     // Commits: a short sha equals its long form in both directions
     expect("same commit: short vs long", Item.sameCommit("abc1234", "abc1234def56"), true)
     expect("same commit: long vs short", Item.sameCommit("abc1234def56", "abc1234"), true)

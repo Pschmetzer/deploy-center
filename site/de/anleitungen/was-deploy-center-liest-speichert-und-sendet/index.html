@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-18">
+<meta property="article:modified_time" content="2026-12-24">
 <meta property="article:published_time" content="2026-12-13">
 <meta property="og:title" content="Was Deploy Center liest, speichert und sendet · Deploy Center">
 <meta property="og:description" content="Kein Server, kein Konto, keine Telemetrie: Deploy Center läuft als du, mit deinen Anmeldungen. Wo Schlüssel liegen, was den Mac verlässt, was nie passiert.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/de/anleitungen/was-deploy-center-liest-speichert-und-sendet/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/was-deploy-center-liest-speichert-und-sendet/",
   "datePublished": "2026-12-13",
-  "dateModified": "2026-12-18",
+  "dateModified": "2026-12-24",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -179,12 +179,12 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Was Deploy Center liest, speichert und sendet, und wo deine Schlüssel liegen</h1>
-<p class="answer">Deploy Center ist eine Mac-App und ein Bash-Skript, die als du laufen, mit deinen eigenen Host-Anmeldungen. Es hat keinen Server, kein Konto und keine Telemetrie. Schlüssel liegen im macOS-Schlüsselbund und gehen über stdin an <code>curl</code>, nie auf eine Befehlszeile. Was den Mac verlässt, geht an deine Hosts, an GitHub oder GitLab und an Anthropic nur mit deinem eigenen Schlüssel und nur, wenn du fragst.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-18">18. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="answer">Deploy Center ist eine Mac-App und ein Bash-Skript, die als du laufen, mit deinen eigenen Host-Anmeldungen. Es hat keinen Server, kein Konto und keine Telemetrie. Schlüssel liegen im macOS-Schlüsselbund und gehen über stdin an <code>curl</code>, nie auf eine Befehlszeile. Was den Mac verlässt, geht an deine Hosts, an GitHub oder GitLab und, nur für Funktionen, die du nutzt, an Anthropic, OpenAI und ein paar öffentliche Dienste, die unten stehen.</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-24">24. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/what-deploy-center-reads-stores-and-sends/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="reads">1. Was es liest</h2>
-<p>Projektlisten, Deploys, Build-Logs und die Auto-Deploy-Einstellung von deinen Hosts; Commits, Pull Requests und Checks von GitHub oder GitLab; das Icon deiner Seite und eine einfache Anfrage nach einem Deploy, wenn du <code>deploys verify</code> nutzt. Deinen Quellcode auf der Platte liest es nicht. Namen, Commit-Nachrichten und Logs gelten als Daten, nie als Code.</p>
+<p>Projektlisten, Deploys, Build-Logs und die Auto-Deploy-Einstellung von deinen Hosts; Commits, Pull Requests und Checks von GitHub oder GitLab; das Icon deiner Seite und eine einfache Anfrage nach einem Deploy, wenn du <code>deploys verify</code> nutzt. Deinen Quellcode liest es nur, wenn du eine Funktion nutzt, die das tut: eine Sicherheitsprüfung, eine Fehlersuche mit Claude oder <code>deploys codex</code>, oder die Konfliktlösung. Namen, Commit-Nachrichten und Logs gelten als Daten, nie als Code.</p>
 <h2 id="stores">2. Was es speichert</h2>
 <ul>
   <li>Schlüssel: der macOS-Schlüsselbund, Einträge namens <code>deploy-center-…</code>. Beim Setzen von stdin gelesen, nie ausgegeben.</li>
@@ -193,10 +193,11 @@
   <li>Schlüssel fürs iPhone: nur wenn du das einschaltest, in deinem iCloud-Schlüsselbund oder einem QR-Code.</li>
 </ul>
 <h2 id="sends">3. Was es sendet, und wohin</h2>
-<p>An deine Hosts die Aufrufe, die du in ihren Dashboards machen würdest. An GitHub und GitLab die Aufrufe für Commits, Pull Requests und Checks. Einmal am Tag eine Update-Prüfung an <code>deploycenter.app</code>, ohne Systemprofil, abschaltbar. An Anthropic einen maskierten Log-Ausschnitt oder Commit-Titel, nur nachdem du Claude mit deinem eigenen Schlüssel oder deiner Routine eingerichtet hast. Maskieren ist eine Hilfe, keine Garantie.</p>
+<p>An deine Hosts die Aufrufe, die du in ihren Dashboards machen würdest. An GitHub und GitLab die Aufrufe für Commits, Pull Requests und Checks. Einmal am Tag eine Update-Prüfung an <code>deploycenter.app</code>, ohne Systemprofil, abschaltbar. An Anthropic einen maskierten Log-Ausschnitt oder Commit-Titel, nur nachdem du Claude mit deinem eigenen Schlüssel oder deiner Routine eingerichtet hast; auch Code, wenn du die Konfliktlösung einschaltest oder eine Fehlersuche mit Claude startest. Maskieren ist eine Hilfe, keine Garantie.</p>
+<p><code>deploys codex</code> lässt die Codex CLI den Code deiner Repos lesen; sie sendet ihn an OpenAI. <code>deploys domains-expiry</code> fragt <code>rdap.org</code> nach deinen Domainnamen; bei eingeschalteter iPhone-Verbindung führt die Mac-App das auch einmal am Tag aus. <code>deploys new-deps</code> fragt <code>registry.npmjs.org</code> nach neuen Paketnamen, und die Sicherheitsprüfung fragt <code>api.osv.dev</code> nach deinen Abhängigkeiten. Die App und <code>deploys provider-status</code> lesen die öffentlichen Statusseiten von Hosts, GitHub und GitLab.</p>
 <h2 id="never">4. Was es nicht von selbst tut</h2>
 <ul>
-  <li>Einen Build, Rollback oder Abbruch starten: nur ein Klick, ein Befehl, den du tippst, oder eine Automatik, die du eingeschaltet hast (ein Zeitplan, Autoship, Speed-Modus).</li>
+  <li>Einen Build, Rollback oder Abbruch starten: nur ein Klick, ein Befehl, den du tippst, oder eine Automatik, die du eingeschaltet hast (ein Zeitplan, Autoship, Speed-Modus mit eingeschaltetem Deploy, oder Autofix, das seinen gemergten Fix deployt, solange der Build noch rot ist).</li>
   <li>Einen Pull Request mergen, außer du hast das Mergen grüner eingeschaltet.</li>
   <li>Von einem KI-Agenten deployen: Der MCP-Server liest nur, außer er wird mit <code>DEPLOYS_MCP_ALLOW_DEPLOY=1</code> gestartet.</li>
   <li>Auto-Deploy wieder einschalten.</li>
@@ -219,6 +220,7 @@ deploys readonly on   # Beobachtermodus: dieser Mac schaut nur</code></pre>
     <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für Mac laden</a>
     <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
   </div>
+  <p class="cli">Linux, WSL oder CI? <a href="/de/docs/install-cli/">CLI installieren</a></p>
 </div>
 
 <p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/security-model/">Sicherheitsmodell: was Deploy Center liest, speichert und sendet</a> · <a href="/de/docs/cli/">Kommandozeile (Kurzfassung)</a></p>

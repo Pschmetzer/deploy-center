@@ -11,9 +11,9 @@ widerrufen, sobald der neue geht**.
 Auf dem iPhone stehen die Bildschirme unter *Einstellungen → Limits und Schlüssel → Schlüsselpflege*: die Schlüssel mit
 Herkunft und Fingerabdruck, *Inventar kopieren*, *Enddaten teilen*, die Zugriffsprüfung, ein Name für einen neuen
 Schlüssel, der geführte Wechsel, *Schlüssel könnte bekannt sein* und die Checkliste zum Abgeben eines Geräts. Die
-Anmeldung mit einem Code, die Warnungen je Ablaufstufe, der SSO-Link, die Audit-Log-Einträge für Schlüssel und die
-MDM-Schlüssel unten stehen in der Logik der App und ihren Tests (`KeyPolicy.swift`, `DeviceFlow.swift`,
-`GitHubSSO.swift`, `AuditLog.swift`, `ManagedConfig.swift`) und kommen in einer späteren Version auf die Bildschirme.
+Anmeldung mit einem Code, die Warnungen je Ablaufstufe, der SSO-Link und die MDM-Schlüssel unten (außer
+`allowLinkedKeys` und `allowKeyEdit`) stehen in der Logik der App und ihren Tests (`KeyPolicy.swift`,
+`DeviceFlow.swift`, `GitHubSSO.swift`, `ManagedConfig.swift`) und kommen in einer späteren Version auf die Bildschirme.
 
 ## Wo Schlüssel liegen
 
@@ -157,8 +157,9 @@ eigenen Server und fügt deshalb keine neue Identität hinzu: Benutzer, Rollen u
 
 ## Für die IT (MDM-Schlüssel)
 
-Die App liest und prüft diese Schlüssel; die Bildschirme setzen sie noch nicht durch (siehe oben auf dieser Seite).
-Bis dahin Schlüssel über die Einstellungen der Hosts steuern (Ablauf, Team-Rollen, SSO).
+Die Bildschirme setzen `allowLinkedKeys` und `allowKeyEdit` durch. Die anderen Schlüssel werden gelesen und geprüft,
+aber noch nicht von jedem Bildschirm durchgesetzt (siehe oben auf dieser Seite): nutze auch die Einstellungen der Hosts
+(Ablauf, Team-Rollen, SSO).
 
 | Schlüssel | Wirkung |
 | --- | --- |
@@ -167,7 +168,7 @@ Bis dahin Schlüssel über die Einstellungen der Hosts steuern (Ablauf, Team-Rol
 | `githubFineGrainedOnly` | Klassische GitHub-Tokens ablehnen |
 | `allowLinkedKeys` | `false`: keine aus der Mac-Kopplung geliehenen Schlüssel |
 | `githubOAuthClientId` | Client-ID eurer GitHub-App für die Anmeldung mit Code |
-| `allowKeyEdit` | `false`: Schlüssel lassen sich nach der Einrichtung nicht ersetzen; Löschen bleibt möglich |
+| `allowKeyEdit` | `false`: ein eingetragener Schlüssel lässt sich nicht ersetzen; Löschen und das Eintragen eines fehlenden bleiben möglich |
 
 Die App meldet zurück (Managed App Feedback), welche Hosts einen Schlüssel haben, das Alter des ältesten und das
 nächste Ende in Tagen, nie einen Schlüssel, ein Login oder einen Namen. Ein Schlüssel selbst wird nie per MDM gesetzt:

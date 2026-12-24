@@ -112,14 +112,22 @@ extension DeploySnapshot {
     /// The largest snapshot written to the App Group (widgets read it often; iOS keeps an extension's memory small).
     static let writeMaxBytes = 64 * 1024
 
-    /// The snapshot cut to <maxBytes> (writeMaxBytes; DeploySnapshot.maxBytes is the larger limit a widget still reads): project rows go from the end (the least urgent), then the catalog; the team block
-    /// and the counts stay. Nil when even that does not fit.
+    /// The snapshot cut to <maxBytes> (writeMaxBytes; DeploySnapshot.maxBytes is the larger limit a widget still reads): project rows go from the end (the least urgent) down to ten, then the
+    /// catalog (the "Project state" picker), then more rows; the team block and the counts stay. Nil when even that does not fit.
     func capped(maxBytes: Int = DeploySnapshot.writeMaxBytes) -> DeploySnapshot? {
         func size(_ s: DeploySnapshot) -> Int { (try? Self.encoder.encode(s).count) ?? Int.max }
         var s = self
-        if size(s) <= maxBytes { return s }
-        s.catalog = nil
-        while size(s) > maxBytes, !s.projects.isEmpty { s.projects.removeLast() }
+        func cutRows(downTo rows: Int) {
+            var n = size(s)
+            while n > maxBytes, s.projects.count > rows {
+                // Several at once (a row is under 1 KB): a list of thousands is not encoded once per row, on the main thread.
+                s.projects.removeLast(max(1, min((n - maxBytes) / 1024, s.projects.count - rows)))
+                n = size(s)
+            }
+        }
+        cutRows(downTo: 10)
+        // Without the catalog there is room again: cut from the whole list, not from the ten.
+        if size(s) > maxBytes { s.catalog = nil; s.projects = projects; cutRows(downTo: 0) }
         return size(s) <= maxBytes ? s : nil
     }
 }

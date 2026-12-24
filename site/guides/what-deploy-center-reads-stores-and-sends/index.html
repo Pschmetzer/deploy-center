@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-18">
+<meta property="article:modified_time" content="2026-12-24">
 <meta property="article:published_time" content="2026-12-13">
 <meta property="og:title" content="What Deploy Center reads, stores and sends · Deploy Center">
 <meta property="og:description" content="No server, no account, no telemetry: Deploy Center runs as you with your own logins. Where your keys live, what leaves your Mac, what it never does on its own.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/guides/what-deploy-center-reads-stores-and-sends/",
   "mainEntityOfPage": "https://deploycenter.app/guides/what-deploy-center-reads-stores-and-sends/",
   "datePublished": "2026-12-13",
-  "dateModified": "2026-12-18",
+  "dateModified": "2026-12-24",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -179,12 +179,12 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>What Deploy Center reads, stores and sends, and where your keys live</h1>
-<p class="answer">Deploy Center is a Mac app and a bash script that run as you, with your own host logins. It has no server, no account and no telemetry. Keys live in the macOS keychain and go to <code>curl</code> on stdin, never onto a command line. What leaves the Mac goes to your hosts, GitHub or GitLab, and to Anthropic only with your own key and only when you ask.</p>
-<p class="meta">Last updated <time datetime="2026-12-18">18 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="answer">Deploy Center is a Mac app and a bash script that run as you, with your own host logins. It has no server, no account and no telemetry. Keys live in the macOS keychain and go to <code>curl</code> on stdin, never onto a command line. What leaves the Mac goes to your hosts, GitHub or GitLab and, only for features you use, to Anthropic, OpenAI and a few public services named below.</p>
+<p class="meta">Last updated <time datetime="2026-12-24">24 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/was-deploy-center-liest-speichert-und-sendet/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="reads">1. What it reads</h2>
-<p>Project lists, deploys, build logs and the auto-deploy setting from your hosts; commits, pull requests and checks from GitHub or GitLab; your site's icon, and a plain request after a deploy when you use <code>deploys verify</code>. It does not read your source code on disk. Names, commit messages and logs are treated as data, never as code.</p>
+<p>Project lists, deploys, build logs and the auto-deploy setting from your hosts; commits, pull requests and checks from GitHub or GitLab; your site's icon, and a plain request after a deploy when you use <code>deploys verify</code>. It does not read your source code unless you use a feature that does: a security check, a bug scan with Claude or <code>deploys codex</code>, or conflict resolution. Names, commit messages and logs are treated as data, never as code.</p>
 <h2 id="stores">2. What it stores</h2>
 <ul>
   <li>Keys: the macOS keychain, items named <code>deploy-center-…</code>. Read from stdin when you set them, never printed.</li>
@@ -193,10 +193,11 @@
   <li>Keys for the iPhone: only when you turn that on, in your iCloud Keychain or a QR code.</li>
 </ul>
 <h2 id="sends">3. What it sends, and where</h2>
-<p>To your hosts, the calls you would make in their dashboards. To GitHub and GitLab, the calls for commits, pull requests and checks. Once a day an update check to <code>deploycenter.app</code>, with no system profile, which you can turn off. To Anthropic, a masked log excerpt or commit titles, only after you set up Claude with your own key or routine. Masking is a help, not a guarantee.</p>
+<p>To your hosts, the calls you would make in their dashboards. To GitHub and GitLab, the calls for commits, pull requests and checks. Once a day an update check to <code>deploycenter.app</code>, with no system profile, which you can turn off. To Anthropic, a masked log excerpt or commit titles, only after you set up Claude with your own key or routine; code too, if you turn on conflict resolution or start a bug scan with Claude. Masking is a help, not a guarantee.</p>
+<p><code>deploys codex</code> has the Codex CLI read your repo code, which sends it to OpenAI. <code>deploys domains-expiry</code> asks <code>rdap.org</code> about your domain names; with the iPhone link on, the Mac app also runs it once a day. <code>deploys new-deps</code> asks <code>registry.npmjs.org</code> about new package names, and the security check asks <code>api.osv.dev</code> about your dependencies. The app and <code>deploys provider-status</code> read the public status pages of hosts, GitHub and GitLab.</p>
 <h2 id="never">4. What it does not do on its own</h2>
 <ul>
-  <li>Start a build, rollback or cancel: only a click, a command you type, or an automation you switched on (a schedule, autoship, speed mode).</li>
+  <li>Start a build, rollback or cancel: only a click, a command you type, or an automation you switched on (a schedule, autoship, speed mode with deploy on, or Autofix, which deploys its merged fix while the build is still red).</li>
   <li>Merge a pull request, unless you turned on the merge of green ones.</li>
   <li>Deploy from an AI agent: the MCP server is read-only unless started with <code>DEPLOYS_MCP_ALLOW_DEPLOY=1</code>.</li>
   <li>Switch auto-deploy back on.</li>
@@ -219,6 +220,7 @@ deploys readonly on   # observer mode: this Mac only looks</code></pre>
     <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
     <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
   </div>
+  <p class="cli">Linux, WSL or CI? <a href="/docs/install-cli/">Install the CLI</a></p>
 </div>
 
 <p class="reference"><b>Reference:</b> <a href="/docs/security-model/">Security model: what Deploy Center reads, stores and sends</a> · <a href="/docs/cli/">CLI reference</a></p>

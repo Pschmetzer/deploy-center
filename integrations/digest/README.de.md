@@ -140,7 +140,7 @@ Zeitraum, und der Bericht sagt das.
   Anführungszeichen oder ein Zeilenumbruch in einer Adresse wird abgelehnt, damit niemand darüber einen Header einschleusen kann.
 - **Wöchentlich ausführen**: ein Job per launchd oder cron, ein Workflow wie der tägliche Digest, oder der Job `report` der
   [Cron-Variante des Docker-Images](../docker/README.de.md#cron-variante). Er liest nur.
-- Namen werden in Markdown und HTML escaped. Exit 1 und keine Datei, wenn die CLI keinen Digest liefert.
+- Namen werden in Markdown und HTML escaped. Exit 1 und keine Datei, wenn die CLI keinen Digest liefert. Waren Projekte nicht lesbar und ist nichts aufgeführt, sagt der Digest das, `--issue` schließt nichts, und der Exit-Code ist 1.
 
 Tests: `integrations/tests/ops.sh` führt ihn gegen ein Stellvertreter-`deploys` und Testdaten aus (`tests/fixtures/ops/`), samt der
 Mail-Datei und der abgelehnten Adressen.

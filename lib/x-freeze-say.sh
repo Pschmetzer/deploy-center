@@ -1,39 +1,65 @@
 # shellcheck shell=bash
 # lib/x-freeze-say.sh — `deploys freeze-say "<sentence>" [--yes]`: a closed time in everyday words, English or German
 # (IDEEN-NEU #172): "no deploys friday after 15:00", "Freitag nach 15 Uhr nichts", "am 24.12.2026 nichts",
-# "weekend", "Wochenende". It reads days (or one date), "after/from/nach/ab" a time and "before/until/vor/bis" a time,
+# "weekend", "Wochenende". It reads days, a range of days ("friday until monday") or a date, "after/from/nach/ab" a time
+# and "before/until/vor/bis" a time,
 # and turns them into the `deploys freeze add …` line you would have typed. It is a small fixed reader, not a model: a
 # sentence it cannot read fully is refused with what it did not understand. Without --yes it only shows the line and the
 # window.json rule; with --yes it runs `freeze add`. A closed time only ever stops deploys; it starts nothing.
 # Sourced by deploys; uses SELF, die, die_usage.
 # x-command: freeze-say | a closed time in everyday words ("Freitag nach 15 Uhr nichts") turned into a freeze rule; shows it first, writes only with --yes | deploys freeze-say "<sentence>" [--yes]
 
+# fsay_range <day> <day>: the days from the first to the second, over Sunday when it must.
+fsay_range() {
+  printf 'mon tue wed thu fri sat sun\n' | awk -v a="$1" -v b="$2" '{ for (i = 1; i <= 7; i++) { if ($i == a) s = i; if ($i == b) e = i }
+    if (!s || !e) exit 1; for (i = s; ; i = i % 7 + 1) { printf "%s ", $i; if (i == e) break } }'
+}
+
 # fsay_parse "<sentence>": prints "<days|date> <from> <to>" (to may be empty), or returns 1 and says why on stderr.
+# A sentence that would close less than it says ("until monday", days on both sides of a time) is refused.
 fsay_parse() {
-  local s w days="" date="" from="" to="" mode="" t h m rest
+  local s w d days="" date="" from="" to="" mode="" t h m rest last="" open="" range="" timed="" wkend="" other=""
   s="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed 's/[,;!?]/ /g')"
   for w in $s; do
+    d=""
     case "$w" in
-      montag|monday|mon) days="$days mon" ;; dienstag|tuesday|tue|tues) days="$days tue" ;;
-      mittwoch|wednesday|wed) days="$days wed" ;; donnerstag|thursday|thu|thur|thurs) days="$days thu" ;;
-      freitag|friday|fri) days="$days fri" ;; samstag|saturday|sat) days="$days sat" ;;
-      sonntag|sunday|sun) days="$days sun" ;;
-      wochenende|weekend|weekends) days="$days sat sun" ;;
-      werktags|werktag|wochentags|weekdays|weekday) days="$days mon tue wed thu fri" ;;
-      täglich|taeglich|daily|everyday) days="$days daily" ;;
-      nach|ab|after|from|since) mode=from ;;
+      montag|monday|mon) d="mon" ;; dienstag|tuesday|tue|tues) d="tue" ;;
+      mittwoch|wednesday|wed) d="wed" ;; donnerstag|thursday|thu|thur|thurs) d="thu" ;;
+      freitag|friday|fri) d="fri" ;; samstag|saturday|sat) d="sat" ;;
+      sonntag|sunday|sun) d="sun" ;;
+      wochenende|weekend|weekends) d="sat sun" ;;
+      werktags|werktag|wochentags|weekdays|weekday) d="mon tue wed thu fri" ;;
+      täglich|taeglich|daily|everyday) d="daily" ;;
+      nach|ab|after|from|since|von) mode=from ;;
       vor|bis|before|until|till) mode=to ;;
       uhr|h|o\'clock|am|on|no|nothing|nichts|kein|keine|deploys|deploy|bitte|please|friday\'s|der|die|das|den|jeden|every|day|tag|at|um|and|und) ;;
-      [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) date="${date:+$date,}$w" ;;
-      [0-9][0-9].[0-9][0-9].[0-9][0-9][0-9][0-9]) date="${date:+$date,}${w:6:4}-${w:3:2}-${w:0:2}" ;;
+      [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]|[0-9][0-9].[0-9][0-9].[0-9][0-9][0-9][0-9])
+        [ -z "$mode" ] || { echo "from or until a date is not one rule: name every date to close" >&2; return 1; }
+        case "$w" in *.*) w="${w:6:4}-${w:3:2}-${w:0:2}" ;; esac
+        date="${date:+$date,}$w" ;;
       [0-9]|[0-9][0-9]|[0-9]:[0-9][0-9]|[0-9][0-9]:[0-9][0-9]|[0-9].[0-9][0-9]|[0-9][0-9].[0-9][0-9])
         t="${w/./:}"; h="${t%%:*}"; m="00"; case "$t" in *:*) m="${t#*:}" ;; esac
         [ "$((10#$h))" -le 24 ] && [ "$((10#$m))" -le 59 ] || { echo "not a time: $w" >&2; return 1; }
         t="$(printf '%02d:%02d' "$((10#$h))" "$((10#$m))")"
-        if [ "$mode" = to ]; then to="$t"; else from="$t"; fi; mode="" ;;
+        [ -z "$range" ] || [ -n "$mode" ] || { echo "a time after a range of days needs after or before" >&2; return 1; }
+        if [ "$mode" = to ]; then to="$t"; else from="$t"; fi; mode=""; last="time"; [ -z "$days" ] || timed=1 ;;
       *) echo "did not understand: $w" >&2; return 1 ;;
     esac
+    [ -n "$d" ] || continue
+    if [ "$d" = "sat sun" ]; then wkend=1; else other=1; fi
+    [ -z "$timed" ] || { echo "days before and after a time: say one rule at a time" >&2; return 1; }
+    case "$mode" in
+      to) # "friday until monday": every day between them, not the two
+        [ "$last" = day ] && rest="$(fsay_range "${days##* }" "${d##* }")" || { echo "until a day needs the first day right before it (friday until monday)" >&2; return 1; }
+        days="$days $rest"; open=""; range=1 ;;
+      from) days="$days $d"; open=1 ;;
+      *) days="$days $d" ;;
+    esac
+    mode=""; last=day
   done
+  # "weekend and friday after 15" would close the weekend only from 15:00.
+  [ -z "$wkend" ] || [ -z "$other" ] || [ -z "$from$to" ] || { echo "the weekend and other days with a time: say one rule at a time" >&2; return 1; }
+  [ -z "$open" ] || [ -n "$to" ] || { echo "from one day on has no end: name the last day too (friday until monday)" >&2; return 1; }
   if [ -n "$date" ] && [ -n "$days" ]; then echo "days and dates in one sentence: say them one at a time" >&2; return 1; fi
   [ -n "$date" ] || [ -n "$days" ] || { echo "no day or date found" >&2; return 1; }
   if [ -n "$date" ]; then rest="$date"

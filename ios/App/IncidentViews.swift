@@ -88,7 +88,7 @@ struct IncidentView: View {
                     if let g = i.lastGood {
                         LabeledContent(L("Last good deploy", "Letzter guter Stand"), value: (g.title ?? g.sha.map { String($0.prefix(7)) } ?? g.id))
                     }
-                    if let c = i.chainText(hideName: PhoneStore.hideNames) { LabeledContent(L("Escalation chain", "Eskalationskette"), value: c) }
+                    if let c = i.chainText(hideName: NameMask.on) { LabeledContent(L("Escalation chain", "Eskalationskette"), value: c) }
                     Picker(L("Severity", "Schweregrad"), selection: Binding(get: { i.severity }, set: { s in if let s { change { $0.setSeverity(s, team: severities) } } })) {
                         Text(L("Not set", "Nicht gesetzt")).tag(Severity?.none)
                         ForEach(Severity.allCases, id: \.self) { s in Text(s.label + " – " + s.meaning(severities)).tag(Severity?.some(s)) }
@@ -134,22 +134,22 @@ struct IncidentView: View {
                     let hide = PhoneStore.hideNames
                     ShareLink(item: i.escalation(rollbackRunning: store.running[project.key] == "rollback", hideName: hide)) {
                         Label(L("Share the escalation text", "Eskalations-Text teilen"), systemImage: "megaphone")
-                    }
+                    }.managedShare()
                     Picker(L("Status page text", "Statusseiten-Text"), selection: $phase) {
                         Text(L("Investigating", "Untersuchung")).tag(Incident.Phase.investigating)
                         Text(L("Identified", "Ursache gefunden")).tag(Incident.Phase.identified)
                         Text(L("Monitoring", "Beobachtung")).tag(Incident.Phase.monitoring)
                         Text(L("Resolved", "Behoben")).tag(Incident.Phase.resolved)
                     }
-                    ShareLink(item: Incident.statusText(phase)) { Label(L("Share the status page draft", "Statusseiten-Entwurf teilen"), systemImage: "text.bubble") }
-                    ShareLink(item: i.summary(hideName: hide)) { Label(L("Share the summary", "Zusammenfassung teilen"), systemImage: "doc.plaintext") }
+                    ShareLink(item: Incident.statusText(phase)) { Label(L("Share the status page draft", "Statusseiten-Entwurf teilen"), systemImage: "text.bubble") }.managedShare()
+                    ShareLink(item: i.summary(hideName: hide)) { Label(L("Share the summary", "Zusammenfassung teilen"), systemImage: "doc.plaintext") }.managedShare()
                     // The same summary for a chat: Slack mrkdwn or Teams Markdown (IDEEN-74 P 1081-1082). The share sheet sends it.
                     Menu {
                         ForEach([ChatFormat.slack, .teams]) { f in
-                            ShareLink(item: f.render(ChatFormat.markup(fromPlain: i.summary(hideName: hide)))) { Text(f.title) }
+                            ShareLink(item: f.render(ChatFormat.markup(fromPlain: i.summary(hideName: hide)))) { Text(f.title) }.managedShare()
                         }
                     } label: { Label(L("Share the summary in a chat", "Zusammenfassung in einen Chat teilen"), systemImage: "bubble.left.and.bubble.right") }
-                    ShareLink(item: i.postmortem(hideName: hide)) { Label(L("Share a postmortem template", "Postmortem-Vorlage teilen"), systemImage: "doc.richtext") }
+                    ShareLink(item: i.postmortem(hideName: hide)) { Label(L("Share a postmortem template", "Postmortem-Vorlage teilen"), systemImage: "doc.richtext") }.managedShare()
                 } header: { Text(L("Tell others", "Andere informieren")) }
                 if i.open {
                     Section {
@@ -188,7 +188,7 @@ struct OpenIncidentsRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(open, id: \.id) { i in
                         Button { store.openKey = i.project } label: {
-                            Label((PhoneStore.hideNames ? L("Incident", "Vorfall") : i.name) + " · " + Incident.minutes(i.duration(now: t.date))
+                            Label((NameMask.on ? L("Incident", "Vorfall") : i.name) + " · " + Incident.minutes(i.duration(now: t.date))
                                   + (i.severity.map { " · " + $0.label } ?? ""), systemImage: "light.beacon.max")
                                 .font(.subheadline).foregroundStyle(Color.errorText)
                         }

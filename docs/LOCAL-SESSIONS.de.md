@@ -19,7 +19,7 @@ deploys local-sessions stop 4242 --yes # diese Sitzung beenden; die Transkript-D
 
 Markiert wird: mehr als drei Sitzungen auf einem Repo, jede höchstens 10 Minuten nach der vorigen gestartet (die
 überzähligen zum Schließen), derselbe Titel zweimal, zwei Sitzungen im selben Ordner und Sitzungen ohne Aktivität seit
-mehr als 60 Minuten. Gelb wird die Zahl erst ab 30 Sitzungen.
+mehr als 60 Minuten, die weder busy sind noch mehr als 20 % CPU brauchen. Gelb wird die Zahl erst ab 30 Sitzungen.
 
 ```bash
 deploys local-sessions set max-local 30   # gelb ab so vielen Sitzungen auf diesem Mac

@@ -239,7 +239,8 @@ struct ProjectList: View {
             if let t = toast {
                 UndoToast(text: t.text) { t.undo(); toast = nil }
                     .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .task(id: t.text) { try? await Task.sleep(for: .seconds(6)); toast = nil }
+                    // Cancelled by the next toast: that one stays (`try?` swallows the cancellation).
+                    .task(id: t.text) { try? await Task.sleep(for: .seconds(6)); if !Task.isCancelled { toast = nil } }
             }
         }
         .task(id: firstRead) {
@@ -251,9 +252,9 @@ struct ProjectList: View {
             // One share button for the three ways to share (ui 86).
             ToolbarItem(placement: .topBarLeading) {
                 Menu {
-                    ShareLink(item: store.shareText) { Label(L("Status summary", "Statusübersicht"), systemImage: "text.alignleft") }
-                    ShareLink(item: ListMarkdown.text(store.projects)) { Label(L("List as Markdown", "Liste als Markdown"), systemImage: "text.badge.checkmark") }
-                    ShareLink(item: ListMarkdown.text(shown)) { Label(L("Visible as Markdown", "Sichtbare als Markdown"), systemImage: "text.badge.checkmark") }
+                    ShareLink(item: store.shareText) { Label(L("Status summary", "Statusübersicht"), systemImage: "text.alignleft") }.managedShare()
+                    ShareLink(item: ListMarkdown.text(store.projects)) { Label(L("List as Markdown", "Liste als Markdown"), systemImage: "text.badge.checkmark") }.managedShare()
+                    ShareLink(item: ListMarkdown.text(shown)) { Label(L("Visible as Markdown", "Sichtbare als Markdown"), systemImage: "text.badge.checkmark") }.managedShare()
                 } label: { Image(systemName: "square.and.arrow.up") }
                 .accessibilityLabel(L("Share", "Teilen"))
             }
@@ -362,6 +363,7 @@ struct ProjectList: View {
             FeedCard(store: store)
             OpenIncidentsRow(store: store)
             ClientOverview(store: store, query: $query)
+            ClientLockRow(store: store, search: search)
             WallModeOffer()
             AutopilotCard(store: store) { query = "is:pr" }
         }
@@ -840,9 +842,10 @@ struct ProjectList: View {
         case .render: if p.provider != .render { return false }
         }
         if onlyChanged && p.group == .live && !pins.contains(p.key) { return false }
+        let client = search.clients.isEmpty && search.notClients.isEmpty ? nil : store.client(p, labels: Tenants.labels())
+        if store.clientLocked(client, search) { return false }
         return search.isEmpty || search.matches(p, pinned: pins.contains(p.key), center: CostLogic.center(p.name, in: store.feed?.costs?.centers),
-                                                client: search.clients.isEmpty && search.notClients.isEmpty ? nil : store.client(p, labels: Tenants.labels()),
-                                                alerts: store.alerts(of: p))
+                                                client: client, alerts: store.alerts(of: p))
     }
 }
 

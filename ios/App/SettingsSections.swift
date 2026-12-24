@@ -152,6 +152,13 @@ extension SettingsView {
                 ForEach(UndoWindow.choices, id: \.self) { Text($0 == 0 ? L("Off", "Aus") : L("\($0) s", "\($0) Sek."))
                     .accessibilityLabel($0 == 0 ? L("Off", "Aus") : $0 == 1 ? L("1 second", "1 Sekunde") : L("\($0) seconds", "\($0) Sekunden")).tag($0) }
             }
+            // The MDM's shortest wait (undoWindowMinSeconds): greyed once no choice here could be longer.
+            .disabled(managed.undoSeconds(user: 0) >= (UndoWindow.choices.last ?? 0))
+            if managed.undoSeconds(user: 0) > 0 {
+                Label(L("Your organization waits at least \(managed.undoSeconds(user: 0)) s before a deploy.",
+                        "Deine Organisation wartet vor einem Deploy mindestens \(managed.undoSeconds(user: 0)) Sek."), systemImage: "building.2")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
             // An iPad has no Taptic Engine: the switch would do nothing there (IDEEN-74 ui 1119).
             if !isPad {
                 Toggle(L("Vibrate on deploy and rollback", "Vibrieren beim Deployen und Zurückrollen"), isOn: Binding(get: { !hapticsOff }, set: { on in
@@ -159,11 +166,13 @@ extension SettingsView {
                     if on { Haptics.success() }    // one sample, so it is felt what is meant (IDEEN-74 ui 1120)
                 }))
             }
-            Toggle(L("Keep projects out of Spotlight", "Projekte nicht in Spotlight zeigen"), isOn: $noSpotlight)
+            Toggle(L("Keep projects out of Spotlight", "Projekte nicht in Spotlight zeigen"), isOn: managed.spotlight(user: true) ? $noSpotlight : .constant(true))
+                .disabled(!managed.spotlight(user: true))
                 .onChange(of: noSpotlight) { _, off in
                     Spotlight.index(store.projects, demo: store.demo)
                     AccessibilityNotification.Announcement(off ? L("Spotlight entries removed", "Spotlight-Einträge entfernt") : L("Spotlight entries created again", "Spotlight-Einträge wieder angelegt")).post()
                 }
+            if !managed.spotlight(user: true) { heldNote(managed) }
             // Commit and pull request authors as initials, for showing the phone to others (IDEEN-74 J744).
             Toggle(L("Show authors as initials", "Autoren nur als Initialen zeigen"), isOn: $hideAuthors)
             // The app switcher shows a plain cover, also without the lock (IDEEN-74 J777).
@@ -547,7 +556,7 @@ extension SettingsView {
             // A managed phone asks its own IT first, not the project's issues (IDEEN-74 E405).
             if let it = ManagedConfig.current.supportLink {
                 external(L("Contact your IT …", "IT kontaktieren …"), it)
-            } else if ManagedConfig.current.feedbackDisabled != true, let u = store.reportURL {
+            } else if ManagedConfig.current.refusal(.feedback) == nil, let u = store.reportURL {
                 external(L("Report a problem …", "Fehler melden …"), u)
                 Text(L("Opens a prefilled form without project names or keys.", "Öffnet ein vorausgefülltes Formular ohne Projektnamen und Schlüssel."))    // IDEEN-74 ui 1186
                     .font(.footnote).foregroundStyle(.secondary)

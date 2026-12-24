@@ -44,8 +44,9 @@ src=0; out="$("$bin" status --json --no-github </dev/null 2>/dev/null)" || src=$
 # An empty list with a failed exit is "nothing could be read" (an expired token), not "all live".
 jq -e --argjson rc "$src" 'type == "array" and (length > 0 or $rc == 0)' >/dev/null 2>&1 <<<"$out" \
   || problem "$(t "Could not read the projects" "Projekte konnten nicht gelesen werden")" "$(t "Run deploys status in a terminal to see why" "Starte deploys status im Terminal, um den Grund zu sehen")"
-waiting="$("$bin" changed --json </dev/null 2>/dev/null)"
-known=true
+wrc=0; waiting="$("$bin" changed --json </dev/null 2>/dev/null)" || wrc=$?
+# A failed exit leaves projects of unknown state out of the list: it is no proof that everything is live.
+known=true; [ "$wrc" = 0 ] || known=false
 jq -e 'type == "array"' >/dev/null 2>&1 <<<"$waiting" || { waiting='[]'; known=false; }
 
 # The binary for the "Open the site" items: SwiftBar and xbar run it with param1..n, never through a shell.

@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Icon, LaunchProps, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { changed, planCost, plural } from "./lib/deploys";
+import { changed, hiddenProjects, planCost, plural } from "./lib/deploys";
 import { commitsSum, costText } from "./lib/text";
 import { changedItemProps, sortByAge, waitingSentence } from "./lib/changed";
 import { ChangesView } from "./lib/changes-view";
@@ -16,6 +16,8 @@ export default function WaitingDeploys(props: LaunchProps<{ launchContext?: { se
   });
   // The estimate is read apart from the list, so a slow or failing plan never holds the list back.
   const { data: plan } = useCachedPromise(planCost, [], { keepPreviousData: true, onError: () => undefined });
+  const { data: hidden } = useCachedPromise(hiddenProjects, [], { keepPreviousData: true });
+  const left = new Set((hidden ?? []).map((h) => h.key)).size;
   const cost = costText(plan);
   const list = sortByAge(data?.data ?? []);
   const commits = list.reduce((n, p) => n + (p.pendingCommits ?? 0), 0);
@@ -36,7 +38,13 @@ export default function WaitingDeploys(props: LaunchProps<{ launchContext?: { se
           <List.EmptyView
             icon={{ source: Icon.CheckCircle }}
             title={isLoading ? "Reading your projects …" : "Nothing waiting"}
-            description={isLoading ? "Asking your hosts and GitHub." : "Every project is on its newest commit."}
+            description={
+              isLoading
+                ? "Asking your hosts and GitHub."
+                : left
+                  ? `${plural(left, "project")} snoozed or ignored and not checked: see Search Projects.`
+                  : "Every project is on its newest commit."
+            }
             actions={
               <ActionPanel>
                 <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />

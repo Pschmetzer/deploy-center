@@ -144,7 +144,7 @@ period, and the report says so.
   break in an address is refused, so no one can add a header through it.
 - **To run it weekly**: a launchd or cron job, a workflow like the daily digest, or the `report` job of the
   [Docker cron variant](../docker/README.md#cron-variant). It only reads.
-- Names are escaped in Markdown and HTML. Exit 1 and no file when the CLI gives no digest.
+- Names are escaped in Markdown and HTML. Exit 1 and no file when the CLI gives no digest. When projects could not be read and nothing is listed, the digest says so, `--issue` closes nothing and the exit code is 1.
 
 Tests: `integrations/tests/ops.sh` runs it against a stand-in `deploys` and a fixture (`tests/fixtures/ops/`), including the
 mail file and the refused addresses.

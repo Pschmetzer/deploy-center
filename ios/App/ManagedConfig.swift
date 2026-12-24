@@ -29,6 +29,7 @@ struct ManagedConfig: Equatable {
     var hideProjectNames: Bool?
     var allowSpotlight: Bool?
     var allowMacLink: Bool?
+    var allowMacRemote: Bool?
     var allowDemoMode: Bool?
     var allowedProviders: [String]?
     var vercelTeamIds: [String]?
@@ -101,7 +102,7 @@ struct ManagedConfig: Equatable {
         ("requireAppLock", "boolean"), ("maxLockGraceMinutes", "integer"), ("biometricsOnly", "boolean"),
         ("strictKeyProtection", "boolean"), ("allowDeployFromPhone", "boolean"), ("allowRollbackFromPhone", "boolean"),
         ("allowSettingsExport", "boolean"), ("allowDiagnosticsShare", "boolean"), ("hideProjectNames", "boolean"),
-        ("allowSpotlight", "boolean"), ("allowMacLink", "boolean"), ("allowDemoMode", "boolean"),
+        ("allowSpotlight", "boolean"), ("allowMacLink", "boolean"), ("allowMacRemote", "boolean"), ("allowDemoMode", "boolean"),
         ("allowedProviders", "string[]"), ("vercelTeamIds", "string[]"), ("githubOrgs", "string[]"), ("blockedProjects", "string[]"),
         ("keyMaxAgeDays", "integer"), ("maxBulkDeploy", "integer"), ("undoWindowMinSeconds", "integer"),
         ("minimumAppVersion", "string"), ("notificationPreview", "string"),
@@ -190,6 +191,7 @@ struct ManagedConfig: Equatable {
         c.hideProjectNames = bool("hideProjectNames")
         c.allowSpotlight = bool("allowSpotlight")
         c.allowMacLink = bool("allowMacLink")
+        c.allowMacRemote = bool("allowMacRemote")
         c.allowDemoMode = bool("allowDemoMode")
         c.allowedProviders = list("allowedProviders", allowed: providers)
         c.vercelTeamIds = list("vercelTeamIds")
@@ -418,7 +420,10 @@ struct ManagedConfig: Equatable {
 
     func providerAllowed(_ provider: String) -> Bool { allowedProviders.map { $0.contains(provider.lowercased()) } ?? true }
     func teamAllowed(_ vercelTeam: String) -> Bool { vercelTeamIds.map { $0.contains(vercelTeam) } ?? true }
-    func ownerAllowed(_ renderOwner: String) -> Bool { renderOwnerIds.map { $0.contains(renderOwner) } ?? true }
+    /// renderOwnerIds left empty: all workspaces (docs/MDM.md).
+    func ownerAllowed(_ renderOwner: String) -> Bool { renderOwnerIds.map { $0.isEmpty || $0.contains(renderOwner) } ?? true }
+    /// The team a Vercel token reads; nil is the personal account, which vercelTeamIds leaves out.
+    func vercelTeamReadable(_ team: String?) -> Bool { vercelTeamIds == nil || team.map(teamAllowed) == true }
     /// A project in readOnlyProjects: looked at, never deployed or rolled back from the phone.
     func readOnly(_ project: String) -> Bool { Self.matches(project, readOnlyProjects ?? []) }
     func targetAllowed(_ target: String) -> Bool { allowedDeployTargets.map { $0.contains(target.lowercased()) } ?? true }
@@ -429,7 +434,7 @@ struct ManagedConfig: Equatable {
     }
 
     enum Action: Equatable {
-        case deploy, rollback, bulkDeploy(Int), exportSettings, shareDiagnostics, demoMode, linkMac, linkQR, share, feedback
+        case deploy, rollback, bulkDeploy(Int), exportSettings, shareDiagnostics, demoMode, linkMac, macRemote, linkQR, share, feedback
         /// Saving or replacing a key, using keys that came with the Mac link. Deleting a key is never refused (an emergency).
         case saveKey, linkedKeys, deleteKey
         /// Starts, stops or switches something on a host.
@@ -478,6 +483,8 @@ struct ManagedConfig: Equatable {
             if allowDemoMode == false { return L("\(org) turned the demo mode off.", "\(org) hat den Demo-Modus ausgeschaltet.") }
         case .linkMac:
             if allowMacLink == false { return L("\(org) does not allow the link to a Mac over iCloud.", "\(org) erlaubt die Verbindung zum Mac über iCloud nicht.") }
+        case .macRemote:
+            if allowMacRemote == false { return L("\(org) turned the Mac remote off.", "\(org) hat die Mac-Fernsteuerung ausgeschaltet.") }
         case .saveKey:
             if allowKeyEdit == false { return L("\(org) set up the keys of this iPhone; they cannot be changed here.", "\(org) hat die Schlüssel dieses iPhones eingerichtet; sie lassen sich hier nicht ändern.") }
         case .linkedKeys:
@@ -492,6 +499,19 @@ struct ManagedConfig: Equatable {
             if feedbackDisabled == true { return L("\(org) turned the feedback link off.", "\(org) hat den Feedback-Link ausgeschaltet.") }
         }
         return nil
+    }
+
+    /// Why the keys of the Mac link are not used on this phone (allowMacLink or allowLinkedKeys is off), or nil.
+    var macKeysRefusal: String? { refusal(.linkMac) ?? refusal(.linkedKeys) }
+
+    /// allowKeyEdit = false: a key that is set here is not replaced. A missing one can still be entered (set-up), and
+    /// removing stays possible.
+    func keyEditRefusal(_ changes: [(old: String?, new: String)]) -> String? {
+        let replaces = changes.contains { change in
+            let new = change.new.trimmingCharacters(in: .whitespacesAndNewlines)
+            return !(change.old ?? "").isEmpty && !new.isEmpty && new != change.old
+        }
+        return replaces ? refusal(.saveKey) : nil
     }
 
     // MARK: Feedback to the MDM

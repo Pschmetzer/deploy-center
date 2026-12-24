@@ -24,7 +24,7 @@ What is flagged:
 | started together | More than `bundle-to` (default 3) sessions on one repository, each created within `burst-min` (default 10) minutes of the one before (its worktrees count as the repository). The ones beyond the first three are marked "close": those tasks belong in the first sessions. |
 | twice | Two sessions with the same title (case, spaces and punctuation ignored): most likely the same task started twice. |
 | same folder | Two sessions working in one folder (the same worktree): they may overwrite each other. Different worktrees of one repository are fine. |
-| idle | No activity for longer than `idle-min` (default 60 minutes). |
+| idle | No activity for longer than `idle-min` (default 60 minutes), and neither busy nor above 20 % CPU. |
 
 The count turns yellow only near a limit: at `max-local` (default 30). The app's own session limit cannot be read on the
 Mac, so this is a setting. With tasks started together, a twin or a yellow count, the hint is "bundle tasks". When a

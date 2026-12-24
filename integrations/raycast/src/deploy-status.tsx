@@ -2,7 +2,7 @@ import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { useCachedPromise, usePromise } from "@raycast/utils";
 import { LogView } from "./lib/log-view";
 import { Preview } from "./lib/rollback-view";
-import { StatusProject, isFailedState, overview, platformLabel, providerCaps } from "./lib/deploys";
+import { StatusProject, isFailed, overview, platformLabel, providerCaps } from "./lib/deploys";
 import { plural } from "./lib/text";
 import { ErrorView, ProjectActions, WarningItem, confirmAndCancel, copyBuildError, platformTag } from "./lib/ui";
 
@@ -81,7 +81,7 @@ export default function DeployStatus() {
   const all = data?.data.all ?? [];
   const waiting = new Set((data?.data.waiting ?? []).map((w) => `${w.platform}/${w.name}`));
   const building = all.filter((p) => p.building);
-  const failed = all.filter((p) => !p.building && isFailedState(p.state));
+  const failed = all.filter((p) => !p.building && isFailed(p));
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Filter building and failed projects">
