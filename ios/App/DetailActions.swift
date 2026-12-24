@@ -98,9 +98,9 @@ struct DetailDialogs: ViewModifier {
     func body(content: Content) -> some View {
         let p = project
         content
-            .confirmationDialog(renderAction.map { $0.title.replacingOccurrences(of: " …", with: "?") } ?? "",
+            .confirmationDialog(renderAction?.confirmTitle(p.shownName) ?? "",
                                 isPresented: Binding(get: { renderAction != nil }, set: { if !$0 { renderAction = nil } }), titleVisibility: .visible) {
-                Button(renderAction?.title.replacingOccurrences(of: " …", with: "") ?? "", role: renderAction == .suspend ? .destructive : nil) {
+                Button(renderAction?.verb ?? "", role: renderAction == .suspend ? .destructive : nil) {
                     if let a = renderAction { Task { await store.serviceAction(p, a) } }
                 }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
@@ -112,7 +112,7 @@ struct DetailDialogs: ViewModifier {
             .confirmationDialog(p.autoDeploy ? L("Turn off auto-deploy of \(p.shownName)?", "Auto-Deploy von \(p.shownName) abschalten?")
                                              : L("Turn on auto-deploy of \(p.shownName)?", "Auto-Deploy von \(p.shownName) einschalten?"),
                                 isPresented: $confirmAuto, titleVisibility: .visible) {
-                Button(p.autoDeploy ? L("Turn off", "Abschalten") : L("Turn on", "Einschalten")) { Task { await store.setAutoDeploy(p, on: !p.autoDeploy) } }
+                Button(p.autoDeploy ? L("Turn off", "Abschalten") : L("Turn on (every push builds)", "Einschalten (jeder Push baut)")) { Task { await store.setAutoDeploy(p, on: !p.autoDeploy) } }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             } message: {
                 Text(p.autoDeploy ? L("Pushes no longer build; you deploy by hand. This is the setting that saves build minutes.", "Pushes bauen nicht mehr; du deployst von Hand. So sparst du Build-Minuten.")

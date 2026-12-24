@@ -51,4 +51,6 @@ func runDetailChecks() {
     check(DetailStatus.repoURL("acme/shop-web")?.absoluteString == "https://github.com/acme/shop-web" && DetailStatus.repoURL("nope") == nil && DetailStatus.repoURL("a/b/c") == nil && DetailStatus.repoURL("a/ b") == nil, "detail: repo link")
     check(DetailStatus.repoAndBranch("a/b", "").branch == nil && DetailStatus.repoAndBranch("a/b", "main").branch == "main", "detail: branch apart")
     check(DetailStatus.prCountSpoken(100, capped: true).contains("100") && DetailStatus.prCountSpoken(3, capped: false) == "3", "detail: capped PR count read aloud")
+    check(RenderAction.allCases.allSatisfy { $0.confirmTitle("shop-web").contains("shop-web") && $0.confirmTitle("shop-web").hasSuffix("?") && !$0.verb.contains("…") },
+          "detail: the service question names the project")
 }
