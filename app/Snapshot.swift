@@ -120,6 +120,10 @@ extension Store {
             return a.name < b.name
         }
         let rows = found.map { $0.row }
+        let byPlatform = DeploySnapshot.platformCounts(rows) { name in
+            let p = waiting(for: Platform.allCases.filter { $0.rawValue == name })
+            return (p.projects, p.commits, p.prs)
+        }
         // Neutral notifications: no commit text on the widget either (a screen share shows it).
         let neutral = UserDefaults.standard.bool(forKey: PrefKeys.neutralNotifications)
         let shown: [DeploySnapshot.Project] = found.prefix(10).map { f in
@@ -129,11 +133,11 @@ extension Store {
         }
         return DeploySnapshot(at: Date(), demo: Demo.on, waitingProjects: w.projects, waitingCommits: w.commits,
                               waitingPRs: w.prs, building: rows.filter { $0.status == .building }.count,
-                              failed: rows.filter { $0.status == .failed }.count, byPlatform: Self.counts(rows), saving: snapshotSaving,
+                              failed: rows.filter { $0.status == .failed }.count, byPlatform: byPlatform, saving: snapshotSaving,
                               projects: shown, language: isGerman ? "de" : "en",
                               nextScheduled: Self.nextScheduled(german: isGerman),
                               today: makeToday(failed: rows.filter { $0.status == .failed }),
-                              autopilot: makeAutopilot(), freezeUntil: DeployWindowConfig.load().closedUntil())
+                              autopilot: makeAutopilot(), freezeUntil: DeployWindowConfig.load().closedUntil(), total: rows.count)
     }
 
     /// The daily deploy (`deploys schedule daily`): its file and its launchd job. Read only; this starts nothing.
@@ -147,11 +151,6 @@ extension Store {
               let daily = obj["daily"] as? [String: Any], let at = daily["at"] as? String,
               let when = DeploySnapshot.nextDaily(at: at, weekdaysOnly: (daily["weekdays"] as? Bool) ?? false, after: now) else { return nil }
         return .init(name: german ? "Täglicher Deploy" : "Daily deploy", platform: "", at: when)
-    }
-
-    /// Per platform, sorted by name; platforms with nothing to say are left out.
-    nonisolated static func counts(_ rows: [DeploySnapshot.Project]) -> [DeploySnapshot.PlatformCount] {
-        DeploySnapshot.platformCounts(rows)
     }
 
     /// The app's own sum (Costs.saving, with the kept baseline and the same day), so the widget

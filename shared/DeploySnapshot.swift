@@ -34,12 +34,14 @@ struct DeploySnapshot: Codable, Equatable {
 
     struct PlatformCount: Codable, Equatable {
         let platform: String      // "Vercel", "Render", …
-        let waiting: Int          // projects
-        let prs: Int
+        var waiting: Int          // projects
+        var prs: Int
         let building: Int
         let failed: Int
         /// Commits of the waiting projects. Nil from older apps; last and optional so those still decode.
         var commits: Int? = nil
+        /// Rows of this platform. Nil from older apps.
+        var rows: Int? = nil
     }
 
     /// 2: the optional `team` and `widgetPolicy` blocks (shared/DeploySnapshotTeam.swift). A reader of 1 decodes 2 (it skips them).
@@ -101,7 +103,7 @@ struct DeploySnapshot: Codable, Equatable {
     var widgetPolicy: WidgetPolicy? = nil
     /// Set by filtered() when the list lacks projects, so a filter cannot say that one is not there. Never written to the file.
     var cutShort: Bool? = nil
-    var listsAll: Bool { projects.count >= waitingProjects + building + failed }
+    var listsAll: Bool { projects.count >= rowTotal }
     /// A filter found no row in a cut list: the project may only be missing from it.
     var notListed: Bool { cutShort == true && projects.isEmpty }
     /// Mac: until when `deploys freeze` (window.json) closes production deploys, so the iPhone keeps the same freeze.
@@ -109,6 +111,10 @@ struct DeploySnapshot: Codable, Equatable {
     var freezeUntil: Date? = nil
     /// iPhone: how busy the paired Mac is, for the "Mac" widget. Nil from the Mac and without the link. Last and optional.
     var macState: MacState? = nil
+    /// Every row, also those `projects` does not list. A broken project with new commits is one row but counts as
+    /// waiting and as failed, so the counts cannot be added up. Nil from older apps. Last and optional.
+    var total: Int? = nil
+    var rowTotal: Int { total ?? waitingProjects + building + failed }
 
     struct Ref: Codable, Equatable {
         let key: String, name: String, platform: String
@@ -182,7 +188,18 @@ struct DeploySnapshot: Codable, Equatable {
             return PlatformCount(platform: p, waiting: mine.filter { $0.status == .waiting }.count,
                                  prs: mine.filter { $0.status == .waiting }.map(\.prs).reduce(0, +),
                                  building: mine.filter { $0.status == .building }.count, failed: mine.filter { $0.status == .failed }.count,
-                                 commits: mine.filter { $0.status == .waiting }.map(\.commits).reduce(0, +))
+                                 commits: mine.filter { $0.status == .waiting }.map(\.commits).reduce(0, +), rows: mine.count)
+        }
+    }
+
+    /// The same with the waiting numbers counted as the total counts them (one repo's commits and PRs once, a broken
+    /// project with new commits too): the rows alone cannot say that.
+    static func platformCounts(_ rows: [Project], waiting: (String) -> (projects: Int, commits: Int, prs: Int)) -> [PlatformCount] {
+        platformCounts(rows).map { c in
+            var c = c
+            let w = waiting(c.platform)
+            c.waiting = w.projects; c.commits = w.commits; c.prs = w.prs
+            return c
         }
     }
 
@@ -198,8 +215,9 @@ struct DeploySnapshot: Codable, Equatable {
             s.building = c?.building ?? projects.filter { $0.platform == platform && $0.status == .building }.count
             s.failed = c?.failed ?? projects.filter { $0.platform == platform && $0.status == .failed }.count
             s.waitingCommits = c?.commits ?? projects.filter { $0.platform == platform && $0.status == .waiting }.map(\.commits).reduce(0, +)
+            s.total = c?.rows
         }
-        if onlyFailed { s.waitingProjects = 0; s.waitingPRs = 0; s.waitingCommits = 0; s.building = 0 }
+        if onlyFailed { s.waitingProjects = 0; s.waitingPRs = 0; s.waitingCommits = 0; s.building = 0; s.total = s.failed }
         // Judged by the filtered numbers: a platform listed in full is not cut because another one is.
         s.cutShort = s.listsAll ? nil : true
         return s

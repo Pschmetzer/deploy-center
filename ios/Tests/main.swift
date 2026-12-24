@@ -419,6 +419,12 @@ let fSnap = DeploySnapshot(at: sNow, demo: false, waitingProjects: 2, waitingCom
 var fWithSplit = fSnap
 fWithSplit.byPlatform = DeploySnapshot.platformCounts(fSnap.projects)
 check(fWithSplit.byPlatform?.first { $0.platform == "Render" }?.prs == 2, "platform counts: PRs of Render")
+// A broken project with new commits is one row, counted as waiting and as failed: "+N more" goes by the rows.
+var fBoth = fSnap; fBoth.waitingProjects = 3; fBoth.total = fSnap.projects.count
+fBoth.byPlatform = DeploySnapshot.platformCounts(fSnap.projects) { _ in (projects: 2, commits: 5, prs: 1) }
+check(fBoth.rowTotal == 4 && fBoth.listsAll && fBoth.filtered(platform: "Vercel", onlyFailed: false).rowTotal == 3
+      && fBoth.filtered(platform: "Vercel", onlyFailed: false).waitingPRs == 1 && fBoth.filtered(platform: nil, onlyFailed: true).rowTotal == 1,
+      "row total: not the sum of the counts, per platform too")
 check(fWithSplit.filtered(platform: "Vercel", onlyFailed: false).projects.map(\.name) == ["a", "c", "d"], "filtered: one platform's rows")
 check(fWithSplit.filtered(platform: "Vercel", onlyFailed: false).failed == 1 && fWithSplit.filtered(platform: "Vercel", onlyFailed: false).waitingPRs == 0, "filtered: one platform's numbers")
 check(fWithSplit.filtered(platform: nil, onlyFailed: true).projects.map(\.name) == ["a"], "filtered: only failed rows")

@@ -8,7 +8,7 @@ extension DeploySnapshot {
     func onlyWaiting() -> DeploySnapshot {
         var s = self
         s.projects = projects.filter { $0.status == .waiting }
-        s.building = 0; s.failed = 0
+        s.building = 0; s.failed = 0; s.total = nil
         return s
     }
 
@@ -25,6 +25,7 @@ extension DeploySnapshot {
         s.waitingCommits = waiting.map(\.commits).reduce(0, +)
         s.building = s.projects.filter { $0.status == .building }.count
         s.failed = s.projects.filter { $0.status == .failed }.count
+        s.total = nil   // counted from these rows: none twice
         return s
     }
 }
