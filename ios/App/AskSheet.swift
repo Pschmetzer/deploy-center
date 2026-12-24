@@ -22,6 +22,8 @@ struct AskSheet: View {
     /// What has to be typed before the buttons work (the "type to confirm" switch or MDM); nil: nothing.
     let mustType: (prompt: String, matches: (String) -> Bool)?
     @State private var typed = ""
+    /// Settings: a press of one second starts, not a tap.
+    @AppStorage("holdToConfirm") private var holdToConfirm = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     init(title: String, target: String, lines: [String], names: [String], confirm: String?, disabled: Bool = false,
@@ -80,11 +82,17 @@ struct AskSheet: View {
             .safeAreaInset(edge: .bottom) {
                 if let confirm {
                     VStack(spacing: 8) {
-                        Button(action: onConfirm) { Text(confirm).frame(maxWidth: .infinity) }
-                            .buttonStyle(.borderedProminent)
-                        if let extra {
-                            Button(action: extra.1) { Text(extra.0).frame(maxWidth: .infinity) }
-                                .buttonStyle(.bordered)
+                        if holdToConfirm {
+                            HoldButton(title: confirm, action: onConfirm)
+                            if let extra { HoldButton(title: extra.0, action: extra.1) }
+                            Text(L("Press and hold", "Gedrückt halten")).font(.caption).foregroundStyle(.secondary)
+                        } else {
+                            Button(action: onConfirm) { Text(confirm).frame(maxWidth: .infinity) }
+                                .buttonStyle(.borderedProminent)
+                            if let extra {
+                                Button(action: extra.1) { Text(extra.0).frame(maxWidth: .infinity) }
+                                    .buttonStyle(.bordered)
+                            }
                         }
                     }
                     .controlSize(.large).disabled(disabled || mustType.map { !$0.matches(typed) } ?? false)
@@ -93,5 +101,30 @@ struct AskSheet: View {
             }
         }
         .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+    }
+}
+
+/// A button that starts after a press of one second. VoiceOver and Switch Control activate it as any button: they
+/// cannot hold, and Face ID still follows.
+private struct HoldButton: View {
+    let title: String
+    let action: () -> Void
+    @Environment(\.isEnabled) private var enabled
+    @GestureState private var pressing = false
+
+    var body: some View {
+        Text(title)
+            .font(.headline)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .foregroundStyle(.white)
+            .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 12))
+            .opacity(!enabled ? 0.4 : pressing ? 0.7 : 1)
+            .contentShape(Rectangle())
+            .gesture(LongPressGesture(minimumDuration: 1).updating($pressing) { now, state, _ in state = now }.onEnded { _ in action() })
+            .accessibilityElement()
+            .accessibilityLabel(title)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { if enabled { action() } }
     }
 }

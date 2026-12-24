@@ -44,6 +44,7 @@ struct SettingsView: View {
     @AppStorage(HistoryCache.noTitlesKey) var noCommitCache = false
     @AppStorage(Keychain.strictKey) var strictKeys = false
     @AppStorage("typeToConfirm") var typeToConfirm = false
+    @AppStorage("holdToConfirm") var holdToConfirm = false
     @AppStorage("showTips") var showTips = true
     @AppStorage("costLine") var costLine = false
     @AppStorage(QuietHours.onKey) var quietOn = false

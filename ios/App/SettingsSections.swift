@@ -137,6 +137,7 @@ extension SettingsView {
                    isOn: managed.typeToConfirm == true ? .constant(true) : guarded($typeToConfirm, L("Deploy without typing the name", "Ohne Eintippen deployen")))
                 .disabled(managed.typeToConfirm == true)
             if managed.typeToConfirm == true { heldNote(managed) }
+            Toggle(L("Press and hold to deploy", "Zum Deployen gedrückt halten"), isOn: guarded($holdToConfirm, L("Deploy with a single tap", "Mit einem Tipp deployen")))
             // The side effect shows before it surprises (IDEEN-74 ui 1111).
             if Keychain.strict && notify {
                 Label(L("Notifications from the background no longer come.", "Mitteilungen im Hintergrund kommen dann nicht mehr."), systemImage: "bell.slash")

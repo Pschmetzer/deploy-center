@@ -52,6 +52,13 @@ struct DeployWidgetView: View {
             system
             #endif
         }
+        // An expired or revoked key: the numbers are old, and why.
+        .overlay(alignment: .topTrailing) {
+            if entry.snap?.keyRefused == true {
+                Image(systemName: "lock.trianglebadge.exclamationmark").font(.caption).foregroundStyle(.orange)
+                    .accessibilityLabel(Words(entry.snap)("A key was refused", "Ein Schlüssel wurde abgelehnt"))
+            }
+        }
         .environment(\.words, Words(entry.snap))
         .containerBackground(.fill.tertiary, for: .widget)
         .widgetURL(URL(string: "deploycenter://"))

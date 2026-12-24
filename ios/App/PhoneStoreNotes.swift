@@ -44,6 +44,7 @@ extension PhoneStore {
                               catalog: Self.hideNames || !details ? nil : projects.map { .init(key: $0.key, name: $0.name, platform: $0.provider.rawValue, unknown: $0.unknown ? true : nil) },
                               upToDate: projects.filter(\.upToDate).count, liveAt: projects.compactMap(\.liveAt).max(), macState: macState, total: rows.count)
         snap.role = Roles.current().role.rawValue    // the widget shows a lock where this role does not deploy
+        snap.keyRefused = keyRefused && !demo ? true : nil
         // With details off the lock screen widgets show numbers only; a managed phone is marked on the home screen.
         let managed = ManagedConfig.current.isManaged
         snap.widgetPolicy = managed || !details ? .init(hideNames: details ? nil : true, managed: managed ? true : nil) : nil
