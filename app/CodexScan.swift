@@ -69,6 +69,14 @@ enum CodexScanText {
         (r.repos ?? []).filter { $0.status == "error" }.map { "\(Demo.mask($0.repo ?? "?")): \($0.error ?? "")" }
     }
 
+    /// The line next to the spinner: which repo of how many, once the scan has said so.
+    static func progress(_ s: CodexFixAllStatus.Scan?, hideNames: Bool) -> String {
+        guard let s, let total = s.total, total > 0 else { return L("Codex is reading … a few minutes per repo.", "Codex liest … ein paar Minuten je Repo.") }
+        let n = min((s.done ?? 0) + 1, total)
+        let name = hideNames ? "" : (s.repo.map { " \($0)" } ?? "")
+        return L("Codex is reading\(name) – repo \(n) of \(total)", "Codex liest\(name) – Repo \(n) von \(total)")
+    }
+
     static func when(_ r: CodexScanResult) -> String? {
         guard let a = r.at, let d = ISO8601DateFormatter().date(from: a) else { return nil }
         return uiDate(d, date: .abbreviated, time: .shortened)
@@ -121,7 +129,10 @@ struct CodexScanSettings: View {
     @State private var open: CodexOpenCount?
     @State private var busy = false
     @State private var scanning = false
+    /// The repo being read by any scan, also one this view did not start (the view was rebuilt, the schedule, the terminal).
+    @State private var progress: CodexFixAllStatus.Scan?
     @State private var message: String?
+    private var scanBusy: Bool { scanning || progress != nil }
 
     var body: some View {
         Section {
@@ -130,7 +141,7 @@ struct CodexScanSettings: View {
                 // The path, not the name: two owners can have a repo of the same name.
                 ForEach(repos, id: \.self) { Text(Demo.mask($0.name ?? "?")).tag($0.path ?? $0.name ?? "") }
             }
-            .disabled(scanning)
+            .disabled(scanBusy)
             scanRow
             Toggle(L("Every morning at 06:00: scan the new commits", "Jeden Morgen um 06:00: die neuen Commits prüfen"),
                    isOn: Binding(get: { on }, set: { v in Task { await schedule(v) } }))
@@ -145,6 +156,21 @@ struct CodexScanSettings: View {
             Text(L("Codex bug scan", "Codex-Bugsuche"))
         }
         .task { await reload() }
+        // While a scan runs: how far it is; once it has ended, the result.
+        .task(id: scanBusy) {
+            guard scanBusy else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                if Task.isCancelled { return }
+                await readProgress()
+                if progress == nil && !scanning { await reload(); return }
+            }
+        }
+    }
+
+    /// The `scan` field of the fix-all status: there only while a scan holds the lock. A failed read keeps the last one.
+    private func readProgress() async {
+        if let s = try? await Tool.json(["codex", "fix-all", "status", "--json"], as: CodexFixAllStatus.self, timeout: 30) { progress = s.scan }
     }
 
     private var hint: String {
@@ -158,11 +184,11 @@ struct CodexScanSettings: View {
     private var scanRow: some View {
         HStack {
             Button(L("Check with Codex now", "Jetzt mit Codex prüfen")) { Task { await scanNow() } }
-                .disabled(busy || scanning || !installed)
-            if scanning {
+                .disabled(busy || scanBusy || !installed)
+            if scanBusy {
                 ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
-                Text(L("Codex is reading … a few minutes per repo.", "Codex liest … ein paar Minuten je Repo."))
-                    .font(.caption).foregroundStyle(.secondary)
+                let line = CodexScanText.progress(progress, hideNames: Demo.on)
+                Text(line).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).help(line)
             }
         }
     }
@@ -186,6 +212,7 @@ struct CodexScanSettings: View {
     }
 
     private func reload() async {
+        await readProgress()
         if let d = try? await Tool.run(["codex", "schedule", "status", "--json"], timeout: 30),
            let s = try? JSONDecoder().decode(Status.self, from: d) {
             on = s.scheduled ?? false
