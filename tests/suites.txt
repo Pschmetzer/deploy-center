@@ -27,6 +27,7 @@ tests/ideas-cli2-tests.sh tag:cli
 tests/cli-coverage-tests.sh tag:cli
 tests/cli-journal-prmerge-tests.sh tag:cli
 tests/cli-damaged-journal-tests.sh tag:cli
+tests/cli-honest-reports-tests.sh tag:cli
 tests/cli-right-figures-tests.sh tag:cli
 tests/cli-deploy-safety-tests.sh tag:cli
 tests/cli-smoke-tests.sh slow tag:cli
