@@ -24,4 +24,29 @@ out="$(run x_preflight_main "$p" --yes 2>&1)"; rc=$?
 expect "preflight 127 exit kept" "$rc" 127
 has "preflight 127 says npm install" "$out" "npm install"
 case "$out" in *"fix this before you pay"*) echo "FAIL 127 is not a build error"; fails=$((fails+1)) ;; *) echo "ok   127 is not called a build error" ;; esac
+
+# --- 3/4/5 provider-status: lists, not-checked rows, own pages, full "known" list
+out="$(run x_provider_status_main nope 2>&1)"
+has "known list holds more than github" "$out" "vercel"
+has "known list holds fly" "$out" "fly"
+has "known list holds heroku (link only)" "$out" "heroku"
+echo '{"enabled":["fly","railway","heroku","koyeb"]}' > "$DEPLOYS_CONFIG/providers.json"
+export PATH="$tmp/bin:$PATH"; mkdir -p "$tmp/bin"
+printf '#!/bin/sh\nexit 22\n' > "$tmp/bin/curl"; chmod +x "$tmp/bin/curl"
+out="$(run x_provider_status_main --json 2>&1)"
+expect "railway not checked" "$(jq -r '.providers[] | select(.provider=="railway") | .indicator' <<<"$out")" notchecked
+expect "koyeb not checked, not left out" "$(jq -r '.providers[] | select(.provider=="koyeb") | .indicator' <<<"$out")" notchecked
+expect "fly asked (unknown without answer)" "$(jq -r '.providers[] | select(.provider=="fly") | .indicator' <<<"$out")" unknown
+expect "heroku not in the feeds" "$(run pstatus_url heroku; echo $?)" 1
+out="$(run x_provider_status_main add my-db https://status.example.com/ 2>&1)"; has "add says added" "$out" "Added my-db"
+expect "add stored without slash" "$(cat "$DEPLOYS_CONFIG/status-pages.txt")" "my-db=https://status.example.com"
+out="$(run x_provider_status_main add bad http://x.example 2>&1)"; has "add refuses http" "$out" "https"
+out="$(run x_provider_status_main add vercel https://x.example.com 2>&1)"; has "add refuses built-in name" "$out" "built-in"
+out="$(run x_provider_status_main --json 2>&1)"
+expect "own page is asked by default" "$(jq -r '.providers[] | select(.provider=="my-db") | .indicator' <<<"$out")" unknown
+out="$(run x_provider_status_main pages 2>&1)"; has "pages lists yours" "$out" "yours     my-db"
+echo '[{"id":"openai-unassigned","service":"openai","projects":["a"]}]' > "$DEPLOYS_CONFIG/balances.json"
+out="$(run x_provider_status_main suggest 2>&1)"; has "suggest from balances scan" "$out" "add openai https://status.openai.com"
+out="$(run x_provider_status_main remove my-db 2>&1)"; has "remove" "$out" "Removed"
+expect "removed" "$(grep -c my-db "$DEPLOYS_CONFIG/status-pages.txt")" 0
 exit "$fails"
