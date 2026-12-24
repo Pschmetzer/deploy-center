@@ -68,9 +68,17 @@ watch_main() {
           wi=$((wi + 1))
           # At most six at once: a long list must not ask a platform for twenty answers every few seconds.
           while [ "$(jobs -r | wc -l | tr -d ' ')" -ge 6 ]; do sleep 0.2; done
-          ( "$SELF" watch "$wn" ${wshared[@]+"${wshared[@]}"} 2>&1; echo $? > "$wd/$wi" ) | WNAME="$wn" perl -pe 'BEGIN { $| = 1 } s/^/[$ENV{WNAME}] /' &
+          if [ "$json" = 1 ]; then
+            # --json: each watch writes its one JSON line to its own file (no prefix); the lines leave as one array.
+            ( "$SELF" watch "$wn" ${wshared[@]+"${wshared[@]}"} --json > "$wd/$wi.json" 2>/dev/null; echo $? > "$wd/$wi" ) &
+          else
+            ( "$SELF" watch "$wn" ${wshared[@]+"${wshared[@]}"} 2>&1; echo $? > "$wd/$wi" ) | WNAME="$wn" perl -pe 'BEGIN { $| = 1 } s/^/[$ENV{WNAME}] /' &
+          fi
         done
         wait
+        if [ "$json" = 1 ]; then
+          for ((wi = 1; wi <= ${#wnames[@]}; wi++)); do cat "$wd/$wi.json" 2>/dev/null; done | jq -sc '.'
+        fi
         wrc=0
         for ((wi = 1; wi <= ${#wnames[@]}; wi++)); do
           c="$(cat "$wd/$wi" 2>/dev/null || echo 3)"
@@ -383,6 +391,14 @@ verify_main() {
     if [[ "$(cat "$vd"/*.codes 2>/dev/null)" != *[1-9]* ]]; then
       nrc=0; curl -sS -o /dev/null --connect-timeout 5 --max-time 8 "${DEPLOYS_NET_PROBE:-http://captive.apple.com}" >/dev/null 2>&1 </dev/null || nrc=$?
       case "$nrc" in 6|7|28) nothing_checked network "This Mac cannot reach the network, so $p was not checked and nothing is rolled back" ;; esac
+    fi
+    # A host that cannot roll back from here (Fly, Koyeb, Northflank, a deploy hook) gets no countdown: say so at once.
+    if ! meta_flag "$plat" rollback; then
+      rlabel="$(meta_str "$plat" label 2>/dev/null)"; rlabel="${rlabel:-$plat}"
+      rlink="$( ("${plat}_url" "$vid" --dashboard) 2>/dev/null | head -n 1 || true)"; case "$rlink" in https://*) ;; *) rlink="" ;; esac
+      [ "$json" = 1 ] || echo "$rlabel cannot roll back from here, so you have to do it yourself${rlink:+: $rlink}" >&2
+      journal_add "$plat" "$p" failed "Check failed ($codes); $rlabel cannot roll back from here"
+      report false false false 2
     fi
     stop=""; trap 'stop=1' INT TERM
     for ((s = after; s > 0; s--)); do
