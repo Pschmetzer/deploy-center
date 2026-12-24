@@ -143,8 +143,9 @@ dispatch_items() {
   files="$(git -C "$d" ls-tree --name-only "$ref" -- . docs/ 2>/dev/null | grep -iE '^(docs/)?(ideen|ideas|backlog|todo|roadmap)[^/]*\.md$' | grep -viE '(archiv|erledigt|done)[^/]*\.md$')" || true
   for f in $files; do
     out="$out$(git -C "$d" show "$ref:$f" 2>/dev/null | dispatch_open_sections | dispatch_join | jq -Rc --arg f "$f" --arg w "$DISPATCH_DONE_RE" '
-      def done($some): test("^([-*]|[0-9]+[.)])\\s+(\\*\\*)?\\[[xX-]\\]|~~|✅|✔")
-        or test("[Ss]tatus:\\s*\\**\\s*(PR|pr|done|Done|erledigt|Erledigt|umgesetzt|Umgesetzt|merged|fertig|Fertig|gemergt)\\b")
+      # A box, a tick or a strike says it on the first line only: a wrapped line may just mention one.
+      def marked: test("^([-*]|[0-9]+[.)])\\s+(\\*\\*)?\\[[xX-]\\]|~~|✅|✔");
+      def done($some): test("[Ss]tatus:\\s*\\**\\s*(PR|pr|done|Done|erledigt|Erledigt|umgesetzt|Umgesetzt|merged|fertig|Fertig|gemergt)\\b")
         or (($some | not) and (test("\\[\\s*" + $w + "\\b[^\\]]*\\](?!\\()"; "i") or test("\\[dc-task:[0-9]{10}\\]")
           or test("status:\\s*\\**\\s*((schon|bereits|already)\\s+)?(" + $w + "|(auf|on|in)\\s+`?main)\\b"; "i")
           or test("(\\s[–—-]|\\*\\*(S|M|L|XL)\\*\\*|\\((S|M|L|XL)\\))\\s+" + $w + "\\s*($|[\\[(–—:,.;])"; "i")));
@@ -152,13 +153,14 @@ dispatch_items() {
       split("\t") as [$first, $more, $subs]
       | ($first | sub("^\\s+"; "")) as $l | ($l + $more) as $all
       | ($all | test("rest offen|teilweise|teils"; "i")) as $some
-      | select((($l | done($some)) or ($all | done($some))) | not)
+      | select((($l | marked) or ($l | done($some)) or ($all | done($some))) | not)
       | ($l | sub("^([-*]|[0-9]+[.)])\\s+(\\[ \\]\\s+)?"; "") | sub("^\\[[^]]{1,20}\\]\\s+"; "") | sub("\\s*[Ss]tatus:.*$"; "")
           | tidy) as $key
       | ($key + ($more + $subs | tidy) | sub("\\s+$"; "")) as $t
       | select(($t | length) >= 12 and ($t | test("^\\[[^]]*\\]\\([^)]*\\)$") | not))
-      # title: the first line alone, which names the item (its id stays when the lines under it change).
-      | {file: $f, title: $key[0:400], text: $t[0:1500]}')"$'\n'
+      # title: the first line alone, which names the item (its id stays when the lines under it change). A line that only
+      # heads a group ("Settings:") names nothing: two of them would be one item, so the whole of it is the name.
+      | {file: $f, title: (if $key | endswith(":") then $t else $key end)[0:400], text: $t[0:1500]}')"$'\n'
   done
   printf '%s' "$out" | jq -sc --arg r "$key" --arg d "$d" --arg s "$slug" '
     map(select(type == "object")) | to_entries | unique_by(.value.title) | sort_by(.key) | map(.value)
@@ -427,7 +429,7 @@ dispatch_clean() {
 }
 
 # dispatch_look <only>: for dispatch_tick, on its variables: reads the queue (of these repos, "none" for no repo, "" for all),
-# lets finished cloud sessions give their place back, tells of the ended ones and counts the places again.
+# lets finished cloud sessions give their place back and counts the places again.
 dispatch_look() {
   q='[]'
   # Nothing read is nothing known: no bundle is marked done then.

@@ -289,11 +289,23 @@ Settings: - remember the window size
 Sibling with a single space before it stays its own item
 Dark mode for the order pages - and for the print view"
 cp "$tmp/bin/gh" "$tmp/gh.small"
-printf '#!/bin/bash\ncase "$*" in *acme/wrapped/pulls*) printf "Dark mode for the order pages\\n" ;; esac\n' > "$tmp/bin/gh"
+printf '#!/bin/bash\ncase "$*" in *acme/wrapped/pulls*) echo %s ;; esac\n' "'[{\"title\":\"Dark mode for the order pages\",\"head\":{\"ref\":\"x\",\"repo\":{\"full_name\":\"acme/wrapped\"}},\"base\":{\"repo\":{\"full_name\":\"acme/wrapped\"}}}]'" > "$tmp/bin/gh"
 expect "a pull request with the first line has the whole item" "$("$D" dispatch list --json | jq -r '.[-1].status')" pr
 cp "$tmp/gh.small" "$tmp/bin/gh"
 expect "the id is of the first line: it stays when the lines under it change" "$(jq -r '.[0].id' <<<"$w")" \
   "$(DEPLOYS_LIB=1 bash -c '. ./deploys; dispatch_plan_id acme/wrapped "Export the orders as a spreadsheet for the accountant"')"
+
+# a mark in a wrapped line is only mentioned there; two lines that only head a group are two items
+mk groups IDEEN.md '# Ideen
+- Show in the order list which rows are finished
+  with a ✅ next to the number
+- Settings:
+  - remember the window size
+- Settings:
+  - follow the system language'
+printf '{"repos":["%s"]}' "$tmp/code/groups" > "$DEPLOYS_CONFIG/dispatch.json"
+w="$("$D" dispatch list --json)"
+expect "a tick mark in a wrapped line does not drop the item; both groups stay" "$(jq -r '"\(length) \([.[].id] | unique | length)"' <<<"$w")" "3 3"
 printf '{"repos":["%s","%s"]}' "$tmp/code/shop" "$tmp/code/mac" > "$DEPLOYS_CONFIG/dispatch.json"
 
 # --- the bundle size ---
