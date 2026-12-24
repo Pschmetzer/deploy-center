@@ -39,7 +39,7 @@ struct DetailStatusSection: View {
             }
             if let rolling { rollingRows(rolling, p) }
             LabeledContent(L("Platform", "Plattform")) {
-                iconText(p.provider.rawValue, DetailStatus.platformSymbol(p.provider))
+                iconText(DetailStatus.platformText(p.provider, kind: p.kind), DetailStatus.platformSymbol(p.provider))
             }
             LabeledContent(L("Auto-deploy", "Auto-Deploy")) {
                 let text = p.provider == .vercel
