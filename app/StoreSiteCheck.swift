@@ -235,6 +235,21 @@ extension Store {
         show(Toast(text: Demo.mask(item.name) + " — " + parts.joined(separator: " · "), ok: allFine && !parts.isEmpty))
     }
 
+    /// A finished preview answers like a live deploy should: the same verdict, a warning only (a preview
+    /// is not live, so nothing is rolled back). Previews are often protected: 401/403 count as fine.
+    func checkPreview(_ item: Item, _ link: String) async {
+        guard let url = URL(string: link), ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return }
+        var code: Int?
+        for attempt in 0..<3 {
+            code = await Self.probe(url, timeout: 20).code
+            if Self.siteVerdict(code: code, networkUp: true) != .broken { break }
+            if attempt < 2 { try? await Task.sleep(nanoseconds: Self.siteNanos ?? 6_000_000_000) }
+        }
+        guard Self.siteVerdict(code: code, networkUp: true) == .broken else { return }
+        say(L("\(item.name): the preview does not answer", "\(item.name): die Vorschau antwortet nicht"),
+            (code.map { "HTTP \($0) — " } ?? "") + link, ok: false, project: item.name, key: Self.key(item))
+    }
+
     /// The picture is of the site itself: a health path only answers "ok" or JSON. Pure.
     nonisolated static func shotURL(_ link: String?, checked: URL) -> URL { link.flatMap(URL.init(string:)) ?? checked }
 

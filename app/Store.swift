@@ -2425,6 +2425,7 @@ final class Store: ObservableObject {
             if preview {
                 if let k = items[p]?.firstIndex(where: { $0.id == item.id }) { items[p]![k].previewId = deployId }
                 set(p, item.id, .done(s.url ?? url), countsAsLive: false, preview: true)
+                if let l = s.url ?? url, !resumed { Task { await checkPreview(item, l) } }
             } else {
                 if rolledBack {
                     set(p, item.id, .done(item.link), countsAsLive: false); markBehind(p, item.id)
