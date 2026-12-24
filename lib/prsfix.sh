@@ -397,6 +397,10 @@ prs_resolve() {  # prs_resolve <row json>
       # The clone goes under its lock: another shard of this repo may be fetching or adding a worktree.
       prs_cache_lock "$repo"; git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; rm -rf "$cache"; prs_cache_unlock "$repo"; rm -rf "$tmp"; return
     elif [ -z "$files" ]; then PRS_D="git merge failed without conflicts: $({ grep -m1 -E '^(error|fatal):' <<<"$out" || tail -1 <<<"$out"; } | cut -c1-120)"
+    # Only a merge train gets here with autoResolve off: the conflict waits for the next pass (or the Claude routine).
+    elif ! prs_conf | jq -e '.autoResolve' >/dev/null; then
+      PRS_R=moved; PRS_D="conflicts with $base and resolving on the Mac is off (autoResolve)"
+      prs_cache_lock "$repo"; git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; prs_cache_unlock "$repo"; rm -rf "$tmp"; return
     elif bin="$(prs_binary_conflicts "$wt" "$files")" && [ -n "$bin" ]; then PRS_D="binary conflict in $bin: a person has to pick the version"
     elif [ -z "$(sc_claude_bin)" ]; then PRS_D="conflicts in $(prs_nfiles "$files") and the Claude Code CLI is not installed"
     # Asked only now, when Claude is needed: a conflict git merged by itself (CHANGELOG union) goes on without it.
@@ -569,9 +573,10 @@ prs_run() {  # prs_run <dry: 1 or "">
   perRun="$(jq -r .perRun <<<"$conf")"; perDay="$(jq -r .perDay <<<"$conf")"; perMerge="$(jq -r .mergesPerRun <<<"$conf")"
   [ -z "$speed" ] || { perRun=0; perDay=0; perMerge=0; }
   # The merge train: several merges per base in one pass, the base merged into each branch first. Merged right after
-  # its resolve, too, when checks are ignored (ignoreChecks): nothing to wait for.
-  local train=0 trainall=0
-  if [ -z "$speed" ] && jq -e '.train' <<<"$conf" >/dev/null; then train=1; jq -e '.autoMerge and .ignoreChecks' <<<"$conf" >/dev/null && trainall=1; fi
+  # its resolve, too, when checks are ignored (ignoreChecks): nothing to wait for. It pushes: not while claude agents
+  # gives no answer ("?"). With autoResolve off it resolves no conflict (prs_resolve).
+  local train=0 trainall=0 waiting=""
+  if [ -z "$speed" ] && jq -e '.train' <<<"$conf" >/dev/null && ! grep -qxF '?' <<<"$busy"; then train=1; jq -e '.autoMerge and .ignoreChecks' <<<"$conf" >/dev/null && trainall=1; fi
   echo "deploys prs$([ -n "$dry" ] && echo " (dry run$([ -n "$first" ] && echo ", the first pass after turning it on"))"): $(jq -r '"\(.summary.open) open, \(.summary.conflicts) with conflicts, \(.summary.behind) behind, \(.summary.ready) ready"' <<<"$report")"
 
   # Drafts, when readyDrafts is on: marked ready (not one a session on this Mac works on); the next pass takes them.
@@ -595,6 +600,7 @@ prs_run() {  # prs_run <dry: 1 or "">
     if [ "$perMerge" -gt 0 ] && [ "$merges" -ge "$perMerge" ]; then prs_skip "$row" "cap of $perMerge merges per pass reached"; continue; fi
     local m; m="$(prs_merge_method "$row")"
     if [ -z "$m" ]; then prs_skip "$row" "the repo allows neither merge commits nor squash"; continue; fi
+    [ "$train" = 0 ] || case " $waiting " in *" $repo:$(jq -r .base <<<"$row") "*) prs_skip "$row" "another branch into $(jq -r .base <<<"$row") waits for its checks"; continue ;; esac
     if ! prs_tc_gate "$row" "$dry"; then prs_skip "$row" "$PRS_TC_WHY"; continue; fi
     merges=$((merges + 1)); bases="$bases $repo:$(jq -r .base <<<"$row")"
     if [ -n "$dry" ]; then prs_put --argjson r "$row" '.run.actions += [{kind: "merge", repo: $r.repo, pr: $r.pr, key: $r.key, result: "would", detail: ""}]'
@@ -603,8 +609,12 @@ prs_run() {  # prs_run <dry: 1 or "">
       # the base into the branch first; a branch that moved or a conflict that could not be resolved waits
       prs_put --argjson r "$row" --argjson now "$(prs_now)" '.running = {key: $r.key, repo: $r.repo, pr: $r.pr, at: $now}'
       if prs_train_prepare "$row" "$repo"; then prs_put '.running = null'
+        # A pushed commit CI has not seen waits for its checks (not with ignoreChecks, not in a repo without CI).
+        if [ "$PRS_R" = pushed ] && jq -e --argjson r "$row" '(.ignoreChecks | not) and $r.ci != null' <<<"$conf" >/dev/null; then
+          prs_skip "$row" "$(jq -r .base <<<"$row") merged into the branch and pushed; its checks run first"
+          waiting="$waiting $repo:$(jq -r .base <<<"$row")"; merges=$((merges - 1))
         # The base may have conflicted only now: built first, then merged by a later pass.
-        if prs_tc_gate "$(jq -c --arg s "$PRS_SHA" '.headOid = $s' <<<"$row")"; then prs_train_merge "$row" "$repo" "$PRS_SHA" || true
+        elif prs_tc_gate "$(jq -c --arg s "$PRS_SHA" '.headOid = $s' <<<"$row")"; then prs_train_merge "$row" "$repo" "$PRS_SHA" || true
         else prs_skip "$row" "$PRS_TC_WHY"; merges=$((merges - 1)); fi
       else prs_put '.running = null'
         if [ "$PRS_R" = moved ] || [ "$PRS_R" = claudedown ]; then prs_skip "$row" "$PRS_D"; merges=$((merges - 1))

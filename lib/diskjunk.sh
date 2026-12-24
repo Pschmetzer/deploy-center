@@ -177,17 +177,18 @@ disk_leftover_candidates() {
   done
 }
 
-# The ids never offered: Apple's (also Shortcuts' is.workflow and systemgroup.*), Deploy Center's and Claude's, and
-# disk.json's "leftoverKeep" (an id or a prefix).
+# The ids never offered: Apple's (also Shortcuts' is.workflow and systemgroup.*), Deploy Center's and Claude's, those
+# of command line tools without an app (the Vercel CLI keeps its login there), and disk.json's "leftoverKeep" (an id or
+# a prefix).
 disk_leftover_keep() {
-  printf '%s\n' com.apple apple systemgroup is.workflow app.deploycenter com.anthropic
+  printf '%s\n' com.apple apple systemgroup is.workflow app.deploycenter com.anthropic com.vercel org.swift org.nodejs
   disk_cfg '.leftoverKeep[]?' 2>/dev/null
 }
 
 # "<path>\t<kb>\t<where>/<name>" for data of apps that are not installed: no installed app shares the id's first two
 # parts (the vendor), Spotlight knows no app of that vendor, nothing changed for 30 days, no process has a file open.
 disk_leftovers_list() {
-  local inst cand keep open v vendors e e2
+  local inst cand keep open v vendors e e2 id
   inst="$(disk_installed_ids)"
   # Without any app found something is wrong (no access, another layout): then nothing is offered.
   [ -n "$inst" ] || return 0
@@ -216,9 +217,11 @@ disk_leftovers_list() {
 "
     done
   fi
-  while IFS=$'\t' read -r e _ v; do
+  while IFS=$'\t' read -r e id v; do
     [ -n "$e" ] || continue
     [ -z "$vendors" ] || ! printf '%s' "$vendors" | grep -qxF "$v" || continue
+    # A command line tool has no app: an id that names a program on the PATH (com.acme.cli, org.example.acme) stays.
+    if type -P "${v#*.}" >/dev/null || type -P "${id##*.}" >/dev/null; then continue; fi
     disk_junk_idle "$e" 30 || continue
     ! printf '%s\n' "$open" | disk_junk_in_use "$e" || continue
     e2="${e#"$HOME/Library/"}"

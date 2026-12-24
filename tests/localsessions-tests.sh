@@ -113,6 +113,13 @@ expect "burst-min 1: only starts a minute apart count" "$(s --json | jq -c '.bur
 s set burst-min 2 >/dev/null
 expect "burst-min 2, bundle-to 2" "$(s --json | jq -c '[.bursts[] | .extra]')" "[[113,114]]"
 expect "idle threshold from the config" "$(s --json | jq -c '[.idle, .cloud.max]')" "[[],3]"
+# a long command: the transcript is old, but the session says busy (103) or burns CPU (102): working, not idle
+s set idle-min 60 >/dev/null
+sess 103 aaaaaaaa-0000-4000-8000-000000000003 /work/blog "Write the newsletter" 7200 busy
+sed 's/^  102     1   1.0/  102     1  80.0/' "$tmp/fx/ps" > "$tmp/fx/ps.new"; mv "$tmp/fx/ps.new" "$tmp/fx/ps"
+expect "busy or using CPU is not idle" "$(s --json | jq -c '.idle')" "[]"
+case "$(s stop 103)" in *"working right now"*) ok "stop without --yes says it works" ;; *) fail "stop without --yes says it works" "no warning" ;; esac
+case "$(s stop 104)" in *"working right now"*) fail "stop of a resting one has no warning" "warned" ;; *) ok "stop of a resting one has no warning" ;; esac
 s set max-local 0 >/dev/null 2>&1; expect "0 is refused" "$?" "2"
 s set max-local abc >/dev/null 2>&1; expect "a word is refused" "$?" "2"
 s set nonsense 3 >/dev/null 2>&1; expect "an unknown key is refused" "$?" "2"

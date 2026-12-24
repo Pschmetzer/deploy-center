@@ -519,6 +519,38 @@ DEPLOYS_PRS_FORCE=1 cli prs run --yes >/dev/null
 state="$(cat "$DEPLOYS_CONFIG/prs-state.json")"
 expect "train: a merge GitHub refused for a moment is asked again" "$(act merge 25):$(cat "$tmp/merge-n")" "merged:2"
 expect "train: nothing to push when main is in the branch already" "$(act resolve 25)" ""
+
+train_pass() {  # <node...> on stdin: one pass with fresh state and logs
+  jq -sc '{data: {viewer: {login: "octo"}, search: {issueCount: length, nodes: .}}}' > "$tmp/answer.json"
+  rm -rf "$DEPLOYS_CONFIG/locks"; rm -f "$DEPLOYS_CONFIG/prs-state.json"; : > "$tmp/gh.log"; : > "$tmp/git.log"; : > "$tmp/claude.log"
+  DEPLOYS_PRS_FORCE=1 cli prs run --yes >/dev/null
+  state="$(cat "$DEPLOYS_CONFIG/prs-state.json")"
+}
+pushes() { grep -c ' push ' "$tmp/git.log"; }
+br feat/t5 t5.txt five; br feat/t6 a.txt "one from t6"; br feat/t7 t7.txt seven; br feat/t8 t8.txt eight
+printf 'main once more\n' > "$seed/a.txt"; G -C "$seed" commit -qam "main moves a third time"; G -C "$seed" push -q origin main
+# claude agents gives no answer: no push to a branch a session may be on
+echo oops > "$tmp/agents.json"
+train_pass < <(node 26 feat/t5 MERGEABLE CLEAN SUCCESS)
+expect "train, agents unknown: no push" "$(pushes):$(act merge 26)" "0:merged"
+echo '[]' > "$tmp/agents.json"
+# autoResolve off (the default): the train still brings branches up to date, but no conflict is resolved here
+cli prs set autoResolve off >/dev/null
+train_pass < <(node 26 feat/t5 MERGEABLE CLEAN SUCCESS; node 27 feat/t6 MERGEABLE CLEAN SUCCESS)
+expect "train, autoResolve off: no Claude, only the clean one pushed" "$(grep -c '^-p' "$tmp/claude.log"):$(pushes)" "0:1"
+expect "train, autoResolve off: the clean one is merged" "$(act resolve 26):$(act merge 26)" "pushed:merged"
+expect "train, autoResolve off: the conflict waits, not an attempt" "$(act resolve 27):$(skip 27)" ":conflicts with main and resolving on the Mac is off (autoResolve)"
+cli prs set autoResolve on >/dev/null
+# checks count: a pushed commit waits for them, and so does the next branch of that base
+printf 'four\n' > "$seed/m4.txt"; G -C "$seed" add m4.txt; G -C "$seed" commit -qm "main moves a fourth time"; G -C "$seed" push -q origin main
+cli prs set ignoreChecks off >/dev/null
+train_pass < <(node 26 feat/t5 MERGEABLE CLEAN SUCCESS; node 28 feat/t7 MERGEABLE CLEAN SUCCESS)
+expect "train, checks on: pushed, not merged before they ran" "$(act resolve 26):$(grep -c 'pr merge' "$tmp/gh.log")" "pushed:0"
+expect "train, checks on: the next one of the base is left alone" "$(skip 28):$(pushes)" "another branch into main waits for its checks:1"
+cli prs set mergeWithoutChecks on >/dev/null
+train_pass < <(node 29 feat/t8 MERGEABLE CLEAN null)
+expect "train, a repo without CI: pushed and merged" "$(act resolve 29):$(act merge 29)" "pushed:merged"
+cli prs set mergeWithoutChecks off >/dev/null
 cli prs set train off >/dev/null; cli prs set ignoreChecks off >/dev/null; cli prs set autoMerge off >/dev/null
 cli prs set perRun 2 >/dev/null; cli prs set perDay 8 >/dev/null; cli prs set mergesPerRun 10 >/dev/null
 

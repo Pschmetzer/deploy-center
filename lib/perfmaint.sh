@@ -69,6 +69,24 @@ perf_maint_claude_old() {
   } | { if [ -n "$live" ]; then grep -Ev "$live"; else cat; fi; } | head -n 20000
 }
 
+# Unused images older than <days> that came from a registry and so can be pulled again, one a line (tags, else the id).
+# One built on this Mac has no RepoDigest and stays. Docker's containerd image store gives built images a digest too:
+# there none is named.
+perf_maint_pulled() {  # perf_maint_pulled <docker> <days>
+  local d="$1" used ids cut
+  ! perl -e 'alarm 20; exec @ARGV' "$d" info --format '{{json .DriverStatus}}' 2>/dev/null | grep -q 'containerd\.snapshotter' || return 0
+  used="$(perl -e 'alarm 60; exec @ARGV' "$d" ps -aq 2>/dev/null)" || return 1
+  # shellcheck disable=SC2086  # one argument per id
+  [ -z "$used" ] || used="$(perl -e 'alarm 60; exec @ARGV' "$d" inspect --format '{{.Image}}' $used 2>/dev/null)" || return 1
+  ids="$(perl -e 'alarm 60; exec @ARGV' "$d" image ls -q --no-trunc --filter dangling=false 2>/dev/null | sort -u)" || return 1
+  [ -n "$ids" ] || return 0
+  cut="$(date -u -v-"$2"d '+%Y-%m-%dT%H:%M:%S' 2>/dev/null || date -u -d "$2 days ago" '+%Y-%m-%dT%H:%M:%S')"
+  # shellcheck disable=SC2086
+  perl -e 'alarm 120; exec @ARGV' "$d" image inspect --format '{{.Id}}|{{.Created}}|{{len .RepoDigests}}|{{join .RepoTags " "}}' $ids 2>/dev/null |
+    USED="$used" awk -F'|' -v cut="$cut" 'BEGIN { n = split(ENVIRON["USED"], u, "\n"); for (i = 1; i <= n; i++) x[u[i]] = 1 }
+      $3 > 0 && substr($2, 1, 19) < cut && !($1 in x) { print ($4 == "" ? $1 : $4) }'
+}
+
 # The plan: lines "id<TAB>what" of the steps that apply on this Mac now.
 perf_maint_plan() {
   local c n eng d; c="$(perf_maint_conf)"
@@ -76,7 +94,7 @@ perf_maint_plan() {
   [ "$n" = 0 ] || printf 'logs\t%s log(s) over 1 MB rotated\n' "$n"
   d="${DEPLOYS_DOCKER_BIN:-docker}"; eng="$(perf_maint_engine)"
   if [ -n "$eng" ] && perf_maint_has "$d"; then
-    printf 'docker\t%s: build cache older than 7 days, dangling images, unused images older than %s days\n' \
+    printf 'docker\t%s: build cache older than 7 days, dangling images, unused images from a registry older than %s days\n' \
       "$([ "$eng" = orbstack ] && echo OrbStack || echo Docker)" "$(jq -r .dockerImageDays <<<"$c")"
   fi
   if perf_maint_has xcrun || [ -d "$HOME/Library/Developer/Xcode/DerivedData" ]; then
@@ -93,7 +111,7 @@ perf_maint_plan() {
 }
 
 perf_maint_step() {  # perf_maint_step <id>
-  local c d f l e rc=0
+  local c d f l e rc=0 refs=()
   case "$1" in
     logs) while IFS= read -r f; do mv -f "$f" "$f.1" || rc=1; done < <(perf_maint_logs) ;;
     docker)
@@ -102,7 +120,10 @@ perf_maint_step() {  # perf_maint_step <id>
       echo "context: $(perl -e 'alarm 10; exec @ARGV' "$d" context show 2>/dev/null || echo default)"
       perl -e 'alarm 600; exec @ARGV' "$d" builder prune -f --filter until=168h 2>&1 | tail -n 1 || rc=1
       perl -e 'alarm 600; exec @ARGV' "$d" image prune -f 2>&1 | tail -n 1 || rc=1
-      perl -e 'alarm 600; exec @ARGV' "$d" image prune -a -f --filter "until=$(( $(jq -r .dockerImageDays <<<"$c") * 24 ))h" 2>&1 | tail -n 1 || rc=1 ;;
+      l="$(perf_maint_pulled "$d" "$(jq -r .dockerImageDays <<<"$c")")" || rc=1
+      while read -r -a refs; do
+        [ "${#refs[@]}" = 0 ] || perl -e 'alarm 600; exec @ARGV' "$d" rmi "${refs[@]}" >/dev/null 2>&1 || echo "kept: ${refs[*]}"
+      done <<<"$l" ;;
     xcode)
       if { declare -F disk_xcode_busy >/dev/null && disk_xcode_busy; } || { declare -F perf_xcode_up >/dev/null && perf_xcode_up; }; then
         echo "Xcode, a build or the Simulator runs: left alone"; return 0; fi

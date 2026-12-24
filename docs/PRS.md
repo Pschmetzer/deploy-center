@@ -23,7 +23,7 @@ deploys prs allow acme/web           # only these repos (empty: all of them)
 deploys prs deny acme/legacy         # never these
 deploys prs drop-check acme/web main ci/test --yes   # a required check that never runs (GitHub Actions off): out of the branch protection and the repo's rulesets; only by hand, the report names it ("deadChecks")
 deploys prs set perRun 2             # caps: resolves per pass, per day (perDay), merges per pass (mergesPerRun); 0 = no cap
-deploys prs set train off            # the merge train (on by default): several pull requests per base in one pass, main merged into each branch right before its merge (a merge commit, never a rebase or a force push); with ignoreChecks also merged right after a resolve
+deploys prs set train off            # the merge train (on by default): several pull requests per base in one pass, main merged into each branch right before its merge (a merge commit, never a rebase or a force push); with ignoreChecks also merged right after a resolve. With autoResolve off it resolves no conflict. Without ignoreChecks a pushed branch in a repo with checks waits for them
 deploys prs set cloudResolve on      # what fails here goes to a Claude routine (off by default; see below)
 deploys prs-usage [--days 7] [--json] # Claude runs and tokens of the conflict fixes per repo (JSON: also the cost the CLI names)
 ```
@@ -246,7 +246,7 @@ every one it left alone.
 | cap of … per pass, per day, merges per pass reached | the caps | the next pass, or `set perRun`, `perDay`, `mergesPerRun` |
 | the Mac is busy | memory or swap is tight | nothing: the next pass tries again |
 | Claude is not available | signed out or at the usage limit | `deploys prs claude use <name>` with another saved account, or `claude auth login` |
-| another pull request was merged into … in this pass | one merge per base and pass (only with `set train off`) | the next pass, or `set train on` |
+| another pull request was merged into … in this pass | one merge per base and pass (with `set train off` or no answer from `claude agents`) | the next pass, or `set train on` |
 | a review is required | a rule on GitHub | approve it |
 | the repo allows neither merge commits nor squash | repository settings | allow one of the two |
 | red: checks failed | CI failed, also a `deploy-center/verify` failure left from before `check off` | push a new commit |
