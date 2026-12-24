@@ -40,7 +40,19 @@ struct DetailActionSection: View {
                 }
             }
             .disabled(!asks.canRollBack(p, store))
-            if p.provider == .render {
+        } footer: {
+            let how = store.unlockName
+            VStack(alignment: .leading, spacing: 4) {
+                if let why = p.deployBlocked(running: busy, offline: store.offline) {
+                    Text(L("Deploy is off: ", "Deploy ist aus: ") + why)
+                }
+                Text(L("Each deploy, cancel, rollback and service change asks for \(how). It goes straight from this device to \(p.provider.rawValue).",
+                       "Jeder Deploy, Abbruch, jedes Zurückrollen und jede Dienständerung fragt nach \(how). Es geht direkt von diesem Gerät an \(p.provider.rawValue)."))
+            }
+        }
+        // Pausing and restarting touch what is live: apart from Deploy, so a slip does not hit them.
+        if p.provider == .render {
+            Section(L("Service", "Dienst")) {
                 ForEach(p.paused ? [RenderAction.resume] : [.restart, .suspend], id: \.self) { a in
                     Button(role: a == .suspend ? .destructive : nil) { renderAction = a } label: { Label(a.title, systemImage: a.icon) }
                         .disabled(busy || p.building || store.offline)
@@ -50,15 +62,6 @@ struct DetailActionSection: View {
                           systemImage: p.autoDeploy ? "bolt.slash" : "bolt")
                 }
                 .disabled(busy || p.paused || store.offline)
-            }
-        } footer: {
-            let how = store.unlockName
-            VStack(alignment: .leading, spacing: 4) {
-                if let why = p.deployBlocked(running: busy, offline: store.offline) {
-                    Text(L("Deploy is off: ", "Deploy ist aus: ") + why)
-                }
-                Text(L("Each deploy, cancel, rollback and service change asks for \(how). It goes straight from this device to \(p.provider.rawValue).",
-                       "Jeder Deploy, Abbruch, jedes Zurückrollen und jede Dienständerung fragt nach \(how). Es geht direkt von diesem Gerät an \(p.provider.rawValue)."))
             }
         }
     }
