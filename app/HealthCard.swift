@@ -131,6 +131,8 @@ struct HealthCard: View {
                     } else if c.id == "age-render" {
                         Button(L("Renew now", "Jetzt erneuern")) { store.openSettings(.platforms) }.controlSize(.small)
                             .help(L("\(SettingsTab.platforms.path): enter a new Render API key.", "\(SettingsTab.platforms.path): neuen Render-API-Schlüssel eingeben."))
+                    } else if let f = c.fix, TerminalRun.allowed.contains(f) {
+                        Button(L("Run in Terminal", "Im Terminal ausführen")) { TerminalRun.open(f) }.controlSize(.small)
                     }
                     Text(c.group).font(.caption).foregroundStyle(.secondary)
                 }

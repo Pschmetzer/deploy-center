@@ -1223,9 +1223,10 @@ struct MenuBarContent: View {
         Button(store.loading.isEmpty ? L("Reload", "Neu laden") : L("Loading …", "Lädt …")) { Task { await store.autoRefresh() } }
             .disabled(!store.loading.isEmpty)
             .keyboardShortcut("r")
-        if let at = store.loadedAt.values.min() {
+        // Only the platforms in use: a switched-off one keeps its old list and must not age this line.
+        if let at = connected.compactMap({ store.loadedAt[$0] }).min() {
             Text(L("As of ", "Stand ") + uiTime(at)
-                 + (store.fromCache.isEmpty ? "" : L(" (saved copy)", " (gespeicherte Kopie)")))
+                 + (connected.contains(where: store.fromCache.contains) ? L(" (saved copy)", " (gespeicherte Kopie)") : ""))
         }
         if let n = store.saverNote { Text(n) }
         Button(L("Settings …", "Einstellungen …")) {

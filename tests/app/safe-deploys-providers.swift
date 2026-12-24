@@ -13,8 +13,12 @@ import AppKit
         expect("risk: migrations name their tables", r.text(named), L("Database migrations: m.sql (tables: orders, users)", "Datenbank-Migrationen: m.sql (Tabellen: orders, users)"))
         expect("risk: size with numbers", r.text(r.reasons[1]), L("A very large diff: 120 files, 4,000 lines", "Ein sehr großer Diff: 120 Dateien, 4.000 Zeilen"))
         expect("risk: an unknown kind keeps the script's text", r.text(r.reasons[2]), "from a newer script")
+        let more = #"{"level":"red","reasons":[{"kind":"destructive","level":"red","files":["db/drop.sql"],"text":"x"},{"kind":"revert","level":"yellow","files":[],"text":"reverts the live commit: abc1234"}]}"#
+        let o = try JSONDecoder().decode(Risk.self, from: Data(more.utf8))
+        expect("risk: destructive in the app's words", o.text(o.reasons[0]), L("Destructive database change (drops or empties data), back up first: ", "Zerstörende Datenbank-Änderung (löscht oder leert Daten), vorher sichern: ") + "db/drop.sql")
+        expect("risk: revert names the commit", o.text(o.reasons[1]), L("Reverts the live commit: ", "Macht den Live-Commit rückgängig: ") + "abc1234")
         var m = item(changed: true); m.risk = r
-        expect("migrations: new commits ask", MigrationCheck.needed(m, sha: nil), true)
+        expect("migrations: new commits ask",MigrationCheck.needed(m, sha: nil), true)
         expect("migrations: a given commit (rollback) does not", MigrationCheck.needed(m, sha: "abc"), false)
         let web = item(changed: true)
         expect("migrations: first in the queue", MigrationOrder.first([web, m]).map { $0.risk != nil }, [true, false])
