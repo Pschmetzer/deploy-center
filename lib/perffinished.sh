@@ -104,7 +104,9 @@ perf_finished_main() {
   fi
   if [ "$n" -gt 0 ]; then
     r="$(awk -v m="$freed" 'BEGIN { printf "%.1f", m / 1024 }')"
-    perf_notify "Stopped $n dev server(s) of finished work" "Archived or done sessions, merged pull requests. About $r GB. Details: ~/.config/deploys/perf/clean.log"
+    if declare -F disk_de >/dev/null && disk_de; then
+      perf_notify "$n Dev-Server fertiger Arbeit gestoppt" "Archivierte oder fertige Sitzungen, gemergte Pull Requests. Etwa ${r/./,} GB. Details: ~/.config/deploys/perf/clean.log"
+    else perf_notify "Stopped $n dev server$([ "$n" = 1 ] || echo s) of finished work" "Archived or done sessions, merged pull requests. About $r GB. Details: ~/.config/deploys/perf/clean.log"; fi
   elif [ "$quiet" = 0 ] && [ "$tsv" = 0 ] && [ -z "$rows" ]; then echo "perf finished: no dev servers of finished work."
   fi
   [ "$doit" = 1 ] || [ "$quiet" = 1 ] || [ "$tsv" = 1 ] || [ -z "$rows" ] || echo "(dry run. deploys perf finished --yes stops the ones past the $grace min grace; the agent does it after deploys perf install --stop-finished --yes.)"

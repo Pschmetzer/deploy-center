@@ -287,6 +287,9 @@ expect "tick writes status.json" "$(jq -r .level "$DEPLOYS_CONFIG/perf/status.js
 expect "red: a notification naming the biggest group" "$(grep -c 'Checks and builds' "$tmp/notes")" "1"
 DEPLOYS_PERF_NOTIFY_CMD="$tmp/notify" perf tick
 expect "no second notification within notifyEveryMin" "$(wc -l < "$tmp/notes" | tr -d ' ')" "1"
+rm -f "$DEPLOYS_CONFIG/perf/last-notify"
+env -u LC_ALL LANG=de_DE.UTF-8 DEPLOYS_PERF_NOTIFY_CMD="$tmp/notify" ./deploys perf tick >/dev/null 2>&1
+expect "German: title and reason" "$(grep -c 'Min. überlastet|.*Arbeitsspeicher kritisch knapp' "$tmp/notes")" "1"
 setsys 1 61 3.10 1024.00M
 perf tick
 expect "green again: red-since is cleared" "$([ -f "$DEPLOYS_CONFIG/perf/red-since" ] && echo there || echo gone)" "gone"

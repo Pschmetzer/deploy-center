@@ -197,6 +197,11 @@ expect "update-branch with the expected head" "$(grep -c "update-branch -f expec
 expect "the other ready one merged now" "$(act merge 9)" merged
 expect "Claude not asked again" "$(grep -c -- '--permission-mode' "$tmp/claude.log" 2>/dev/null || true)" 0
 expect "report: merged today" "$(cli prs --json | jq '.summary.mergedToday')" 2
+# A merge of a minute before midnight is yesterday's, though less than 24 hours old; today's events are never cut to 300.
+midnight=$(( $(date +%s) - 10#$(date +%H) * 3600 - 10#$(date +%M) * 60 - 10#$(date +%S) ))
+jq --argjson at $((midnight - 60)) '.events = [{at: $at, kind: "merge", result: "merged", key: "old"}] + .events' <<<"$state" > "$tmp/day.json"
+expect "report: not yesterday's" "$(DEPLOYS_PRS_STATE_FILE="$tmp/day.json" cli prs --json | jq '.summary.mergedToday')" 2
+expect "ring: all of today's stay, older ones go" "$(bash -c '. lib/prs.sh; jq -n --argjson now "$(prs_now)" "$PRS_KEEP"'\''[{at: 0}] + [range(400) | {at: $now}] | keep($now) | length'\')" 400
 
 # --- Claude fails: nothing is pushed; the day cap ---
 rm -f "$DEPLOYS_CONFIG/prs-state.json"; echo fail > "$tmp/claude-mode"
@@ -560,6 +565,37 @@ expect "train, a repo without CI: pushed and merged" "$(act resolve 29):$(act me
 cli prs set mergeWithoutChecks off >/dev/null
 cli prs set train off >/dev/null; cli prs set ignoreChecks off >/dev/null; cli prs set autoMerge off >/dev/null
 cli prs set perRun 2 >/dev/null; cli prs set perDay 8 >/dev/null; cli prs set mergesPerRun 10 >/dev/null
+
+# --- stacked pull requests: never merged into a base that was merged already ---
+stacked() {  # <n> <branch> <base> <state of the base's own pull request> <its number>
+  node "$1" "$2" MERGEABLE CLEAN SUCCESS | jq -c --arg b "$3" --arg s "$4" --argjson p "$5" '.baseRefName = $b | .createdAt = "2026-01-01T00:00:00Z"
+    | .baseRef = {associatedPullRequests: {nodes: [{number: $p, state: $s, mergedAt: (if $s == "MERGED" then "2026-01-02T00:00:00Z" else null end)}]}}'
+}
+{ node 30 feat/parent MERGEABLE CLEAN SUCCESS
+  stacked 31 feat/child feat/parent OPEN 30
+  stacked 32 feat/orphan feat/old MERGED 29
+  stacked 33 feat/dev-fix develop MERGED 28
+  stacked 34 feat/top feat/open OPEN 27
+} | jq -sc '.[].repository.defaultBranchRef = {name: "main"} | {data: {viewer: {login: "octo"}, search: {issueCount: length, nodes: .}}}' > "$tmp/answer.json"
+rm -rf "$DEPLOYS_CONFIG/locks"; rm -f "$DEPLOYS_CONFIG/prs-state.json"; echo 1 > "$tmp/merge-n"
+cli prs set autoMerge on >/dev/null
+DEPLOYS_PRS_FORCE=1 cli prs run --yes >/dev/null
+state="$(cat "$DEPLOYS_CONFIG/prs-state.json")"
+expect "stack: parent merged, its child waits in the same pass" "$(act merge 30):$(act merge 31):$(skip 31)" \
+  "merged::its base feat/parent was merged in this pass: change the base to main"
+expect "stack: a base merged earlier is reported, not merged" "$(cli prs --json | jq -r '.prs[] | select(.pr == 32) | "\(.state): \(.why)"')" \
+  "blocked: its base feat/old is merged already (#29): change the base to main"
+expect "stack: a long-lived base and an open one merge as before" "$(act merge 33),$(act merge 34),$(act merge 32)" "merged,merged,"
+cli prs set autoMerge off >/dev/null
+
+# --- readyDrafts: a draft is marked ready once; set back to draft, it stays one ---
+printf '#!/bin/bash\necho "$*" >> "%s/gh.log"\ncase "$*" in *"api graphql"*) cat "%s/answer.json" ;; esac\n' "$tmp" "$tmp" > "$tmp/bin/gh"
+node 40 feat/wip MERGEABLE DRAFT SUCCESS true | jq -sc '{data: {viewer: {login: "octo"}, search: {issueCount: length, nodes: .}}}' > "$tmp/answer.json"
+rm -rf "$DEPLOYS_CONFIG/locks"; rm -f "$DEPLOYS_CONFIG/prs-state.json"; : > "$tmp/gh.log"
+cli prs set autoMerge on >/dev/null; cli prs set readyDrafts on >/dev/null
+DEPLOYS_PRS_FORCE=1 cli prs run --yes >/dev/null; DEPLOYS_PRS_FORCE=1 cli prs run --yes >/dev/null
+expect "drafts: marked ready once, not again when it is a draft again" "$(grep -c '^pr ready 40' "$tmp/gh.log")" 1
+cli prs set autoMerge off >/dev/null; cli prs set readyDrafts off >/dev/null
 
 [ "$fails" = 0 ] && echo "prs-tests: all ok" || echo "prs-tests: $fails failed"
 [ "$fails" = 0 ]

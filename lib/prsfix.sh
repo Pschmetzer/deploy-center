@@ -110,10 +110,12 @@ prs_nfiles() {  # prs_nfiles <lines>: "1 file", "3 files"
 
 prs_event() {
   local now; now="$(prs_now)"
-  prs_put --arg k "$1" --argjson r "$2" --arg res "$3" --arg d "$4" --argjson now "$now" '
+  prs_put --arg k "$1" --argjson r "$2" --arg res "$3" --arg d "$4" --argjson now "$now" "$PRS_KEEP"'
     .attempts = ((.attempts // {}) + {("\($k):\($r.key)"): {at: $now, result: $res}})
-    | .events = (((.events // []) + [{at: $now, kind: $k, repo: $r.repo, pr: $r.pr, key: $r.key, title: $r.title, url: $r.url, result: $res, detail: $d}]) | .[-300:])
-    | .run.actions += [{kind: $k, repo: $r.repo, pr: $r.pr, key: $r.key, result: $res, detail: $d}]'
+    | .events = (((.events // []) + [{at: $now, kind: $k, repo: $r.repo, pr: $r.pr, key: $r.key, title: $r.title, url: $r.url, result: $res, detail: $d}]) | keep($now))
+    | .run.actions += [{kind: $k, repo: $r.repo, pr: $r.pr, key: $r.key, result: $res, detail: $d}]
+    | if $k == "merge" and $res == "merged" then .run.merged += ["\($r.repo):\($r.head)"] else . end
+    | if $k == "ready" then .readied["\($r.repo)#\($r.pr)"] = $now else . end'
   local res="$3"; [ "$3" != merged ] && [ "$3" != pushed ] || { res="${1}d"; [ "$1" != fix ] || res=fixed; }   # resolved, updated, merged, fixed
   journal_add github "$(jq -r '"\(.repo)#\(.pr)"' <<<"$2")" "$res" "$4" 2>/dev/null || true
   [ "$1" != merge ] || prs_dead_note "$2" "$3" "$4"
@@ -465,6 +467,13 @@ The check that has to pass before the merge: $run (run its parts one at a time, 
   prs_cache_lock "$repo"; git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; prs_cache_unlock "$repo" || true; rm -rf "$tmp"
 }
 
+# A stacked pull request whose base was merged earlier in this pass is skipped (0): merged now, its code would never reach
+# the default branch. Stacks merged into a base that is still open are wanted.
+prs_base_gone() {  # <row json>
+  jq -e --argjson r "$1" '$r.stack == true and any(.run.merged[]?; . == "\($r.repo):\($r.base)")' >/dev/null <<<"$PRS_RUN_STATE" || return 1
+  prs_skip "$1" "$(jq -r '"its base \(.base) was merged in this pass: change the base to \(.defaultBranch)"' <<<"$1")"
+}
+
 prs_merge_method() { jq -r 'if (.methods | index("merge")) then "merge" elif (.methods | index("squash")) then "squash" else "" end' <<<"$1"; }
 
 # Merges the checked head of a pull request: prints the method used, or what gh said (1). A base that wants a linear
@@ -585,12 +594,14 @@ prs_run() {  # prs_run <dry: 1 or "">
   echo "deploys prs$([ -n "$dry" ] && echo " (dry run$([ -n "$first" ] && echo ", the first pass after turning it on"))"): $(jq -r '"\(.summary.open) open, \(.summary.conflicts) with conflicts, \(.summary.behind) behind, \(.summary.ready) ready"' <<<"$report")"
 
   # Drafts, when readyDrafts is on: marked ready (not one a session on this Mac works on); the next pass takes them.
+  # Each one only once (.readied, never pruned): set back to draft by you or its session, it stays a draft.
   if [ -z "$dry" ] && jq -e '.readyDrafts' <<<"$conf" >/dev/null; then
     while IFS= read -r row <&3; do
       printf '%s\n' "$busy" | grep -qxF "$(jq -r '"\(.repo | ascii_downcase)\t\(.head)"' <<<"$row")" && continue
       gh pr ready "$(jq -r .pr <<<"$row")" --repo "$(jq -r .repo <<<"$row")" </dev/null >/dev/null 2>&1 \
         && prs_event ready "$row" "done" "marked ready for review"
-    done 3< <(jq -c '.prs[] | select(.state == "draft" and (.head // "" | startswith("rescue/") | not))' <<<"$report")
+    done 3< <(jq -c --slurpfile st <(printf '%s' "$PRS_RUN_STATE") '.prs[] | select(.state == "draft" and (.head // "" | startswith("rescue/") | not)
+      and ($st[0].readied["\(.repo)#\(.pr)"] == null))' <<<"$report")
   fi
 
   # Ready ones first: merged before any conflict is resolved (minutes each), so they never wait a whole pass; the
@@ -601,6 +612,7 @@ prs_run() {  # prs_run <dry: 1 or "">
     case " $pushed " in *" $key "*) continue ;; esac
     [ -n "$speed" ] || [ "$train" = 1 ] || case " $bases " in *" $repo:$(jq -r .base <<<"$row") "*) prs_skip "$row" "another pull request was merged into $(jq -r .base <<<"$row") in this pass"; continue ;; esac
     if printf '%s\n' "$busy" | grep -qxF "$(printf '%s' "$repo" | tr '[:upper:]' '[:lower:]')$(printf '\t')$(jq -r .head <<<"$row")"; then prs_skip "$row" "a Claude Code session on this Mac is working on this branch"; continue; fi
+    if prs_base_gone "$row"; then continue; fi
     if prs_tried merge "$key" "$([ -n "$speed" ] && echo 120 || echo 21600)"; then prs_skip "$row" "tried once at this commit"; continue; fi
     if [ "$perMerge" -gt 0 ] && [ "$merges" -ge "$perMerge" ]; then prs_skip "$row" "cap of $perMerge merges per pass reached"; continue; fi
     local m; m="$(prs_merge_method "$row")"
@@ -690,7 +702,7 @@ prs_run() {  # prs_run <dry: 1 or "">
       prs_event resolve "$row" "$PRS_R" "$PRS_D"
       [ "$PRS_R" != failed ] || prs_cloud_handover "$row" "$PRS_D" || true
       # In the train with checks ignored: merged at the commit just pushed, in this pass.
-      if [ "$trainall" = 1 ] && [ "$PRS_R" = pushed ] && [ -n "$PRS_SHA" ] && [ "$(jq -r .cross <<<"$row")" != true ] \
+      if [ "$trainall" = 1 ] && [ "$PRS_R" = pushed ] && [ -n "$PRS_SHA" ] && [ "$(jq -r .cross <<<"$row")" != true ] && ! prs_base_gone "$row" \
          && { [ "$perMerge" = 0 ] || [ "$merges" -lt "$perMerge" ]; } && [ -n "$(prs_merge_method "$row")" ] \
          && prs_tc_gate "$(jq -c --arg s "$PRS_SHA" '.headOid = $s' <<<"$row")"; then
         merges=$((merges + 1)); prs_train_merge "$row" "$repo" "$PRS_SHA" || true
