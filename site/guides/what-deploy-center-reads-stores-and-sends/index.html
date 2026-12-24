@@ -197,7 +197,7 @@
 <p><code>deploys codex</code> has the Codex CLI read your repo code, which sends it to OpenAI. <code>deploys domains-expiry</code> asks <code>rdap.org</code> about your domain names. <code>deploys new-deps</code> asks <code>registry.npmjs.org</code> about new package names, and the security check asks <code>api.osv.dev</code> about your dependencies. The app and <code>deploys provider-status</code> read the public status pages of hosts, GitHub and GitLab.</p>
 <h2 id="never">4. What it does not do on its own</h2>
 <ul>
-  <li>Start a build, rollback or cancel: only a click, a command you type, or an automation you switched on (a schedule, autoship, speed mode).</li>
+  <li>Start a build, rollback or cancel: only a click, a command you type, or an automation you switched on (a schedule, autoship, speed mode with deploy on, or Autofix, which deploys its merged fix while the build is still red).</li>
   <li>Merge a pull request, unless you turned on the merge of green ones.</li>
   <li>Deploy from an AI agent: the MCP server is read-only unless started with <code>DEPLOYS_MCP_ALLOW_DEPLOY=1</code>.</li>
   <li>Switch auto-deploy back on.</li>

@@ -197,7 +197,7 @@
 <p><code>deploys codex</code> lässt die Codex CLI den Code deiner Repos lesen; sie sendet ihn an OpenAI. <code>deploys domains-expiry</code> fragt <code>rdap.org</code> nach deinen Domainnamen. <code>deploys new-deps</code> fragt <code>registry.npmjs.org</code> nach neuen Paketnamen, und die Sicherheitsprüfung fragt <code>api.osv.dev</code> nach deinen Abhängigkeiten. Die App und <code>deploys provider-status</code> lesen die öffentlichen Statusseiten von Hosts, GitHub und GitLab.</p>
 <h2 id="never">4. Was es nicht von selbst tut</h2>
 <ul>
-  <li>Einen Build, Rollback oder Abbruch starten: nur ein Klick, ein Befehl, den du tippst, oder eine Automatik, die du eingeschaltet hast (ein Zeitplan, Autoship, Speed-Modus).</li>
+  <li>Einen Build, Rollback oder Abbruch starten: nur ein Klick, ein Befehl, den du tippst, oder eine Automatik, die du eingeschaltet hast (ein Zeitplan, Autoship, Speed-Modus mit eingeschaltetem Deploy, oder Autofix, das seinen gemergten Fix deployt, solange der Build noch rot ist).</li>
   <li>Einen Pull Request mergen, außer du hast das Mergen grüner eingeschaltet.</li>
   <li>Von einem KI-Agenten deployen: Der MCP-Server liest nur, außer er wird mit <code>DEPLOYS_MCP_ALLOW_DEPLOY=1</code> gestartet.</li>
   <li>Auto-Deploy wieder einschalten.</li>

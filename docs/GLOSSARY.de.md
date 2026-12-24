@@ -135,7 +135,7 @@ GitHubs Stundenlimit an API-Aufrufen für deinen Login. Bei weniger als 300 übr
 `deploys verify <project>` fragt nach einem Deploy die Live-Seite ab und macht bei einer 5xx-Antwort einen Rollback, außer du gibst `--no-rollback` an.
 
 ## Autofix-Routine
-Eine Claude-Code-Routine, die du einmal einrichtest. Schlägt ein Build fehl, schickt `deploys autofix` ihr das maskierte Build-Log, und die Routine öffnet einen Fix-Pull-Request. Sie mergt nie und deployt nie. Siehe [AUTOFIX.de.md](AUTOFIX.de.md).
+Eine Claude-Code-Routine, die du einmal einrichtest. Schlägt ein Build fehl, schickt `deploys autofix` ihr das maskierte Build-Log, und die Routine öffnet einen Fix-Pull-Request. Die Routine mergt und deployt nie; Deploy Center deployt ihren gemergten Fix, solange der Build noch rot ist. Siehe [AUTOFIX.de.md](AUTOFIX.de.md).
 
 ## Guard
 `deploys guard` bemerkt, wenn Auto-Deploy von selbst wieder an ist, und schaltet es erneut aus; es kann Auto-Deploy auch absichtlich für ein paar Stunden erlauben. Siehe [GUARD.de.md](GUARD.de.md).

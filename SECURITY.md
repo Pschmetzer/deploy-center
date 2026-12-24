@@ -209,8 +209,9 @@ does not make a copied key useless.
 - Some automations deploy or merge without a click, but each one is off until you switch it on:
   scheduled deploys (`deploys schedule`, `deploys deploy-at`), autoship (`deploys autoship`), prepare (`deploys prepare`,
   which starts a deploy only when set up with `--yes`), the speed mode (`deploys speed on`;
-  after each round it deploys what changed and lets Autofix work on failed builds, unless
-  `deploys speed set deploy off` or `autofix off`), and PR upkeep with `autoMerge` (`deploys prs`).
+  after each round it lets Autofix work on failed builds unless `deploys speed set autofix off`, and deploys what changed
+  only with `deploys speed set deploy on`), Autofix (it deploys its merged fix while the build is still red), and PR upkeep
+  with `autoMerge` (`deploys prs`).
   The table below lists every launchd job Deploy Center can write, what it does and how to switch it off.
 - `deploycenter://select?project=<name>` (or `platform:name`) only shows that project in the main
   window, and `deploycenter://settings/<tab>` only opens a settings tab. Neither ticks, starts or
