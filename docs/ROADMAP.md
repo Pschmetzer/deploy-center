@@ -1285,46 +1285,46 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - app/LogTools.swift — Fehler-Prompt ohne Änderungen
 - app/ErrorPatterns.swift — Unbekannte Fehler bleiben unbekannt
 - app/AutofixProgress.swift — Fix-PR-Verlauf nur als Chip
-- app/AutofixProgress.swift — Wenn Auto-Merge an ist: „wird beim nächsten Lauf gemergt“
-- app/SessionControl.swift — Sitzung und Projekt sind nicht verknüpft
-- app/SessionControl.swift — Fertige Sitzung sagt nicht, ob ihr Ergebnis live ist
-- app/Sessions.swift — Cloud-Sitzungen ohne Antwortweg
-- app/ClaudeConnect.swift — Verbindung zu Claude ohne Probe
-- app/DeployConfirmSheet.swift — Bestätigung ohne PR-Titel
-- app/DeployConfirmSheet.swift — Keine Aktion für später
-- app/DeployConfirmSheet.swift — Migrationen und Deploy getrennt im Kopf
-- app/EnvDiffNote.swift — Fehlende Variable muss man im Dashboard anlegen
-- app/StoreSiteCheck.swift — Nach Live nur Erreichbarkeit
-- app/StoreSiteCheck.swift — Antwortzeit nicht verglichen
-- app/SiteLog.swift — Keine Ausfall-Historie im Fenster
-- app/QueueBlock.swift — Reihenfolge Backend/Frontend fest verdrahtet
-- app/LogSearch.swift — Gleiche Fehlerursache mehrfach
-- app/DetailViews.swift — Log nicht mit letztem grünen vergleichbar
-- app/DeployInsights.swift — Bauzeit-Sprung fällt nicht auf
-- app/Journal.swift — Verlauf ist eine Liste
-- app/Journal.swift — Eintrag ohne PRs → Aufklappen zeigt die PRs, die dieser Deploy mitnahm
-- app/WeekDigest.swift — Woche nur als Zahlen
-- app/Report.swift — Bericht ohne Kunden-/Besitzerschnitt
-- app/Report.swift — Bericht nur auf Abruf
-- app/CostInsights.swift — Teures Projekt ohne Ursache
-- app/CostForecast.swift — Kein Effekt von Speed auf Kosten sichtbar
-- app/CostForecast.swift — Deploys bündeln nicht sichtbar
-- app/SavingsDetail.swift — Ersparnis ohne Rechenweg zum Kopieren
-- app/PerfCharts.swift — Keine Zuordnung von Last zu Ereignis
-- app/Relief.swift — Entlastung nur bei Überlast
-- app/ReliefView.swift — Wirkung einer Entlastung unbekannt
-- app/Cooling.swift — Drosselung nur im Panel
-- app/DiskJunk.swift — Freigeräumtes verpufft
-- app/DiskIdle.swift — Ruhende Repos ohne Projektbezug
-- app/Stranded.swift — Liegengebliebenes nur als Liste
-- app/RepoCare.swift — Lokale Checkouts und Projekte getrennt
-- app/LocalSessions.swift — Sitzungszähler ohne Speicherbezug
-- app/SettingsSupport.swift — Viele Einstellungen ohne Suche
-- app/BackgroundJobs.swift — Automatiken ohne „was tat sie zuletzt“
-- app/FirstStart.swift — Automatiken nach dem Einstieg unentdeckt
+- [x] app/AutofixProgress.swift — Wenn Auto-Merge an ist: „wird beim nächsten Lauf gemergt“
+- [x] app/SessionControl.swift — Sitzung und Projekt sind nicht verknüpft
+- [x] app/SessionControl.swift — Fertige Sitzung sagt nicht, ob ihr Ergebnis live ist
+- [x] app/Sessions.swift — Cloud-Sitzungen ohne Antwortweg (übersprungen: kein Weg, ihnen zu schreiben; Nachfrage kopieren und Session öffnen gibt es)
+- [x] app/ClaudeConnect.swift — Verbindung zu Claude ohne Probe (schon gelöst: Probe-Knopf)
+- [x] app/DeployConfirmSheet.swift — Bestätigung ohne PR-Titel (schon gelöst: Liste „Pull Requests“)
+- [x] app/DeployConfirmSheet.swift — Keine Aktion für später (schon gelöst: „Heute Abend“)
+- [x] app/DeployConfirmSheet.swift — Migrationen und Deploy getrennt im Kopf (schon gelöst: Häkchen vor Migrationen, Reihenfolge, Erinnerungen)
+- [x] app/EnvDiffNote.swift — Fehlende Variable muss man im Dashboard anlegen (übersprungen: Werte sollen nicht durch die App gehen; Link und Namen kopieren gibt es)
+- [x] app/StoreSiteCheck.swift — Nach Live nur Erreichbarkeit (schon gelöst: Seitentext, Zertifikat, Zugriff, Antwortzeit)
+- [x] app/StoreSiteCheck.swift — Antwortzeit nicht verglichen (schon gelöst)
+- [x] app/SiteLog.swift — Keine Ausfall-Historie im Fenster (schon gelöst: Stundenbalken in den Details)
+- [x] app/QueueBlock.swift — Reihenfolge Backend/Frontend fest verdrahtet (schon gelöst: „Dieses zuerst deployen“)
+- [x] app/LogSearch.swift — Gleiche Fehlerursache mehrfach (schon gelöst: Gruppen, alle beheben)
+- [x] app/DetailViews.swift — Log nicht mit letztem grünen vergleichbar (schon gelöst: „Neu seit letztem Erfolg“)
+- [x] app/DeployInsights.swift — Bauzeit-Sprung fällt nicht auf (schon gelöst: Hinweis in der Zeile)
+- [x] app/Journal.swift — Verlauf ist eine Liste (schon gelöst: Tages-Zeitleiste)
+- [x] app/Journal.swift — Eintrag ohne PRs → Aufklappen zeigt die PRs, die dieser Deploy mitnahm (schon gelöst: PRs stehen am Eintrag)
+- [x] app/WeekDigest.swift — Woche nur als Zahlen
+- [x] app/Report.swift — Bericht ohne Kunden-/Besitzerschnitt (schon gelöst: Besitzer-Auswahl)
+- [x] app/Report.swift — Bericht nur auf Abruf (schon gelöst: Abend-/Morgenbericht nach Zeitplan, Kurzbefehl für das PDF)
+- [x] app/CostInsights.swift — Teures Projekt ohne Ursache
+- [x] app/CostForecast.swift — Kein Effekt von Speed auf Kosten sichtbar (schon gelöst)
+- [x] app/CostForecast.swift — Deploys bündeln nicht sichtbar (schon gelöst)
+- [x] app/SavingsDetail.swift — Ersparnis ohne Rechenweg zum Kopieren (schon gelöst: „Rechnung kopieren“)
+- [x] app/PerfCharts.swift — Keine Zuordnung von Last zu Ereignis (schon gelöst: Marken im Diagramm)
+- [x] app/Relief.swift — Entlastung nur bei Überlast (schon gelöst: „Feierabend“ jederzeit)
+- [x] app/ReliefView.swift — Wirkung einer Entlastung unbekannt (schon gelöst: Verlauf mit Last davor und danach)
+- [x] app/Cooling.swift — Drosselung nur im Panel (schon gelöst: Mitteilung)
+- [x] app/DiskJunk.swift — Freigeräumtes verpufft (schon gelöst: Monatssumme)
+- [x] app/DiskIdle.swift — Ruhende Repos ohne Projektbezug (schon gelöst)
+- [x] app/Stranded.swift — Liegengebliebenes nur als Liste (schon gelöst: retten, fertigstellen lassen, öffnen)
+- [x] app/RepoCare.swift — Lokale Checkouts und Projekte getrennt
+- [x] app/LocalSessions.swift — Sitzungszähler ohne Speicherbezug
+- [x] app/SettingsSupport.swift — Viele Einstellungen ohne Suche (schon gelöst: Suchfeld)
+- [x] app/BackgroundJobs.swift — Automatiken ohne „was tat sie zuletzt“
+- [x] app/FirstStart.swift — Automatiken nach dem Einstieg unentdeckt
 - app/WhatsNew.swift — Neuigkeiten nur als Changelog-Text
-- widgets/TodayWidget.swift — Kein Widget für den Autopiloten
-- widgets/MacLoadWidget.swift — Disk-Prognose fehlt im Widget
+- [x] widgets/TodayWidget.swift — Kein Widget für den Autopiloten (schon gelöst: Backlog-Widget)
+- [x] widgets/MacLoadWidget.swift — Disk-Prognose fehlt im Widget (schon gelöst)
 - widgets/WidgetControls.swift — Steuerzentrale ohne Speed
 - widgets/DeployWidget.swift — Widget zeigt nur an
 - widgets/ProblemWidgets.swift — Problem ohne Verantwortliche-Info
