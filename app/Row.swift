@@ -111,7 +111,8 @@ struct Row: View {
             .disabled(!item.deployable || item.state.isActive || readOnly)
             .opacity(readOnly ? 0 : 1)
             .accessibilityHidden(readOnly)
-            .help(!item.deployable ? L("Deploy Center cannot deploy this project (no Git source it can build from)",
+            .help(item.kind == "cron_job" ? L("Render has no deploy for cron jobs.", "Render hat für Cron-Jobs keinen Deploy.")
+                  : !item.deployable ? L("Deploy Center cannot deploy this project (no Git source it can build from)",
                                        "Deploy Center kann dieses Projekt nicht deployen (keine Git-Quelle, aus der es bauen kann)")
                   : item.state.isActive ? L("A deploy is running", "Ein Deploy läuft gerade") : "")
             .accessibilityLabel(Demo.mask(item.name))
@@ -336,11 +337,13 @@ struct Row: View {
             }
             if !item.deployable {
                 HStack(spacing: 6) {
-                    Text(L("Cannot be deployed here (no Git source to build from)", "Hier nicht deploybar (keine Git-Quelle zum Bauen)"))
+                    Text(item.kind == "cron_job" ? L("Cron job: each run takes the newest commit by itself", "Cron-Job: jeder Lauf nimmt selbst den neuesten Commit")
+                         : L("Cannot be deployed here (no Git source to build from)", "Hier nicht deploybar (keine Git-Quelle zum Bauen)"))
                         .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                         // On a small window the line wraps instead of being cut off; the tooltip says why.
-                        .help(L("Deploy Center builds from a Git source (GitHub or GitLab). This project has none it can use.",
-                                "Deploy Center baut aus einer Git-Quelle (GitHub oder GitLab). Dieses Projekt hat keine, die es nutzen kann."))
+                        .help(item.kind == "cron_job" ? L("Render has no deploy for cron jobs.", "Render hat für Cron-Jobs keinen Deploy.")
+                              : L("Deploy Center builds from a Git source (GitHub or GitLab). This project has none it can use.",
+                                  "Deploy Center baut aus einer Git-Quelle (GitHub oder GitLab). Dieses Projekt hat keine, die es nutzen kann."))
                     if let onLinkRepo, item.repo == nil {
                         Button(L("Link repo …", "Repo verknüpfen …"), action: onLinkRepo).buttonStyle(.link).font(.caption)
                             .help(L("Tell Deploy Center which repo this project is, to see its commits. Stays on this Mac; it does not make the project deployable.",

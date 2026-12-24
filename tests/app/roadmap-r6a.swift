@@ -15,4 +15,9 @@ import AppKit
 
     expect("row: a teammate's deploy is named", Row.teamDeployer("alice", among: ["alice", "bob", nil]) ?? "-", "alice")
     expect("row: one person alone is not", Row.teamDeployer("alice", among: ["alice", "alice", nil, ""]) ?? "-", "-")
+
+    // A cron job runs the newest commit by itself: nothing waits on it.
+    let json = #"[{"id":"crn-1","name":"acme","type":"cron_job","paused":false,"auto":false,"deployable":false,"changed":true,"pendingCommits":107,"pendingPRs":107}]"#
+    let cron = (try? Store.decode(.render, Data(json.utf8)))?.first
+    expect("cron job: nothing waits", [cron?.hasNewCommits == false, (cron?.pendingPRs ?? 0) == 0], [true, true])
 }

@@ -1282,7 +1282,7 @@ final class Store: ObservableObject {
         Task { await turnOffAutoDeploy(i) }
     }
 
-    nonisolated private static func decode(_ p: Platform, _ data: Data) throws -> [Item] {
+    nonisolated static func decode(_ p: Platform, _ data: Data) throws -> [Item] {
         switch p {
         case .vercel:
             return try decodeLossy(VercelProject.self, from: data, label: "vercel json", maxBadShare: 0.3).map { v in
@@ -1303,6 +1303,7 @@ final class Store: ObservableObject {
                                note: r.auto ? L("deploys on every push", "deployt bei jedem Push") : nil,
                                link: r.url, latestState: r.lastState)
                 i.kind = r.type
+                if r.type == "cron_job" { i.changed = false; i.pendingCommits = nil; i.pendingPRs = nil; i.pendingList = nil }   // runs the newest commit by itself
                 i.paused = r.paused
                 i.failReason = DeployState.startFailure(r.failReason)
                 return i
