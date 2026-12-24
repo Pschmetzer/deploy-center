@@ -31,6 +31,8 @@ final class PhoneStore: ObservableObject {
     /// The note that waits behind a standing error.
     var queued: (text: String, project: String?, success: Bool, at: Date)?
     @Published var messageIsError = false
+    /// The note offers "Reload": an answer got lost, so the list may be behind.
+    @Published var messageOffersReload = false
     /// The project whose deploy waits out the undo window (IDEEN-72 C61); clearing it takes the deploy back.
     /// The deploys waiting out the undo window, oldest first; each starts unless its key is taken out.
     @Published var undoKeys: [String] = []
@@ -355,10 +357,11 @@ final class PhoneStore: ObservableObject {
 
     /// The project a note is about: a tap on the note opens it.
     private(set) var messageProject: String?
-    func say(_ text: String, error: Bool = false, project: String? = nil, success: Bool = false) {
+    func say(_ text: String, error: Bool = false, project: String? = nil, success: Bool = false, reload: Bool = false) {
         // An error stays until it is closed: a later, harmless note waits behind it instead of replacing it.
         if !error, messageIsError, message != nil { queued = (text, project, success, Date()); return }
         messageProject = project
+        messageOffersReload = reload
         messageIsSuccess = success && !error
         message = text; messageIsError = error; messageSerial += 1    // the toast shows it and VoiceOver hears it there
     }
@@ -841,7 +844,11 @@ final class PhoneStore: ObservableObject {
                 say(L("The answer got lost, but a deploy of \(p.shownName) runs. Following it.",
                       "Die Antwort ging verloren, aber ein Deploy von \(p.shownName) läuft. Er wird verfolgt."))
                 await follow(p, id)
-            } else { say(describe(e, p.provider), error: true) }
+            } else {
+                // Not "try again": the build may run all the same, and a second tap would start a second one.
+                say(L("Unclear whether the deploy of \(p.shownName) started. Check its history first.",
+                      "Unklar, ob der Deploy von \(p.shownName) gestartet ist. Prüfe zuerst den Verlauf."), error: true, project: p.key, reload: true)
+            }
         } catch { say(describe(error, p.provider), error: true) }
     }
 
@@ -957,6 +964,9 @@ final class PhoneStore: ObservableObject {
                     await followTarget(p, target.id, sha: target.sha)
                 }
             }
+        } catch let e where deployMayHaveStarted(e) {
+            say(L("Unclear whether the rollback of \(p.shownName) started. Check its history first.",
+                  "Unklar, ob der Rollback von \(p.shownName) gestartet ist. Prüfe zuerst den Verlauf."), error: true, project: p.key, reload: true)
         } catch { say(describe(error, p.provider), error: true) }
     }
 
