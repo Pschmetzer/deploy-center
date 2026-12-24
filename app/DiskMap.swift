@@ -285,8 +285,8 @@ struct DiskMapSection: View {
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let e = model.error { Text(Demo.fileError(e)).foregroundStyle(Color.dangerText).font(.callout) }
             if disk.messageAtMap, let e = disk.error { Text(Demo.fileError(e)).foregroundStyle(Color.dangerText).font(.callout) }
-            if disk.messageAtMap, let d = disk.done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
-            if let d = model.done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+            if disk.messageAtMap, let d = disk.done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(Color.good) }
+            if let d = model.done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(Color.good) }
             if let u = model.undo {
                 TrashUndoBar(items: [TrashedItem(original: u.original, trashed: u.trashed)], undo: { model.undoRecycle() }, close: { model.undo = nil })
             }

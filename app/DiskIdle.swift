@@ -51,7 +51,7 @@ enum DiskIdleText {
 
     static func badge(_ rating: String) -> (title: String, color: Color, icon: String) {
         switch rating {
-        case "green": return (L("Safe", "Sicher"), .green, "checkmark.circle.fill")
+        case "green": return (L("Safe", "Sicher"), Color.good, "checkmark.circle.fill")
         case "red": return (L("Keep", "Behalten"), .red, "hand.raised.fill")
         default: return (L("Your call", "Deine Entscheidung"), .orange, "questionmark.circle.fill")
         }
