@@ -81,6 +81,11 @@ struct DeployWindowConfig: Equatable {
             for t in [r.from, r.to].compactMap({ $0 }) where !Self.validTime(t) {
                 return L("\"\(t)\" is not a time like 15:00", "\"\(t)\" ist keine Uhrzeit wie 15:00")
             }
+            // As `deploys freeze add` says: such a rule would never close anything.
+            if let from = r.from, Self.padded(from) == "24:00" || r.to.map(Self.padded) == Self.padded(from) {
+                return L("From \(from) to \(r.to ?? "24:00") closes nothing. Leave \"to\" empty to close until midnight.",
+                         "Von \(from) bis \(r.to ?? "24:00") sperrt nichts. Lass „bis“ leer, um bis Mitternacht zu sperren.")
+            }
             if let d = r.days.first(where: { !Self.weekdays.contains($0) }) { return L("Unknown day \"\(d)\"", "Unbekannter Tag \"\(d)\"") }
             if let d = r.dates.first(where: { !Self.validDate($0) }) {
                 return L("\"\(d)\" is not a date like 2026-12-24", "\"\(d)\" ist kein Datum wie 2026-12-24")
