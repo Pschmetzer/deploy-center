@@ -26,16 +26,32 @@ cat > "$tmp/bin/ruff" <<'SH'
 #!/bin/bash
 echo '[{"code":"F821","filename":"'"$(pwd -P)"'/app/x.py","location":{"row":4},"message":"Undefined name"},{"code":"F811","filename":"'"$(pwd -P)"'/app/tests/x.py","location":{"row":1},"message":"Redefinition"}]'
 SH
+cat > "$tmp/bin/fallow" <<'SH'
+#!/bin/bash
+[ -z "${FW_BROKEN:-}" ] || { echo '{"error":"x"}'; exit 2; }
+[ -z "${FW_FOUND:-}" ] || { cat <<'J'
+{"kind":"dead-code","unused_files":[{"path":"public/sw.js"}],"unused_exports":[{"path":"src/a.ts","export_name":"old","line":5},{"path":"src/a.test.ts","export_name":"t","line":1}],
+ "unused_dependencies":[{"path":"package.json","package_name":"left-pad","line":9}],"unused_dev_dependencies":[{"path":"package.json","package_name":"eslint-config-next","line":20}]}
+J
+exit 1; }
+echo '{"kind":"dead-code"}'
+SH
 chmod +x "$tmp/bin/"*; export PATH="$tmp/bin:$PATH" OX_ARGS="$tmp/ox-args"
 clean='{"status":"clean","count":0,"items":[],"secrets":[]}'
 o="$(ck_lint "$W" <<<"$clean")"
-expect "both linters: findings without tests and tsconfig noise" "$(jq -c '[.status, .count, .lint]' <<<"$o")" '["found",4,["oxlint","ruff"]]'
+expect "both linters: findings without tests and tsconfig noise" "$(jq -c '[.status, .count, .lint]' <<<"$o")" '["found",4,["oxlint","ruff","shellcheck","fallow"]]'
 expect "rule, place and severity" "$(jq -c '[.items[] | "\(.severity) \(.rule) \(.file):\(.line)"]' <<<"$o")" \
   '["ERROR oxlint/no-dupe-keys src/a.ts:3","WARNING oxlint/no-floating-promises src/b.ts:7","WARNING oxlint/syntax src/c.ts:1","ERROR ruff/F821 app/x.py:4"]'
 has "no config of the repo is read" "$(cat "$OX_ARGS")" "--disable-nested-config"
 expect "tsconfig: nothing only an install could resolve" "$(jq -c . "$W/tsconfig.json")" '{"compilerOptions":{"types":[],"strict":true}}'
-expect "without tsgolint: the rules that need no types" "$(OX_NO_TYPES=1 ck_lint "$W" <<<"$clean" | jq -c .lint)" '["oxlint","ruff"]'
-expect "a linter that fails is not listed" "$(OX_BROKEN=1 ck_lint "$W" <<<"$clean" | jq -c '[.count, .lint]')" '[1,["ruff"]]'
+expect "without tsgolint: the rules that need no types" "$(OX_NO_TYPES=1 ck_lint "$W" <<<"$clean" | jq -c .lint)" '["oxlint","ruff","shellcheck","fallow"]'
+expect "a linter that fails is not listed" "$(OX_BROKEN=1 ck_lint "$W" <<<"$clean" | jq -c '[.count, .lint]')" '[1,["ruff","shellcheck","fallow"]]'
+G="$tmp/g"; mkdir -p "$G"; git -C "$G" init -q; echo 'disable=all' > "$G/.shellcheckrc"; printf '#!/bin/bash\nif [ 1 = 1 ]; then\n  echo hi\n' > "$G/a b.sh"; git -C "$G" add .
+! command -v shellcheck >/dev/null || expect "shellcheck: a script that cannot run is an error" "$(ck_shellcheck "$G" | jq -c '[.[] | "\(.severity) \(.file)"] | unique')" '["ERROR a b.sh"]'
+expect "fallow: dead code Claude may remove is an error, a file or dev package is only shown" \
+  "$(FW_FOUND=1 ck_fallow "$W" | jq -c '[.[] | "\(.severity) \(.rule) \(.file):\(.line)"]')" \
+  '["WARNING fallow/unused-file public/sw.js:1","ERROR fallow/unused-export src/a.ts:5","ERROR fallow/unused-dependency package.json:9","WARNING fallow/unused-dev-dependency package.json:20"]'
+expect "fallow: a failed run is not clean" "$(FW_BROKEN=1 ck_lint "$W" <<<"$clean" | jq -c .lint)" '["oxlint","ruff","shellcheck"]'
 expect "Semgrep's error stays an error" "$(ck_lint "$W" <<<'{"status":"error","count":0,"items":[],"error":"semgrep exited 142"}' | jq -c '[.status, .count]')" '["error",4]'
 expect "no linter: Semgrep's result as it was" "$( (ck_has() { return 1; }; ck_lint "$W" <<<"$clean") | jq -c '[.status, .count, .lint]')" '["clean",0,[]]'
 

@@ -65,11 +65,13 @@ bleiben, wie sie sind, auch wenn Claude sie angefasst hat.
 | Semgrep CE | Bug- und Sicherheitsmuster im Code (`p/default`, Metriken aus) | kostenlose CLI; lädt die `p/default`-Regeln aus der Semgrep-Registry |
 | oxlint (optional) | JavaScript und TypeScript: ein vergessenes `await`, ein Schlüssel doppelt im Objekt, immer falsche Vergleiche | kostenlos, Open Source, offline |
 | ruff (optional) | Python: undefinierte Namen, eine Schleifenvariable in einer Funktion, ein Schlüssel doppelt im Dict | kostenlos, Open Source, offline |
+| fallow (optional) | JavaScript und TypeScript: Exporte und Pakete, die nichts nutzt, Importe ins Leere; unbenutzte Dateien, Typen und Dev-Pakete werden nur angezeigt | kostenlos, Open Source, offline |
+| shellcheck (optional) | Shell-Skripte: nur Fehler, kein Stil | kostenlos, Open Source, offline |
 
 ```bash
 brew install osv-scanner gitleaks semgrep
 npm install -g oxlint oxlint-tsgolint        # optional; oxlint-tsgolint findet das vergessene await
-brew install ruff                            # optional
+brew install ruff fallow shellcheck          # optional
 ```
 
 oxlint und ruff laufen mit einer eigenen kurzen Regelliste von Deploy Center, die nur Fehler nennt, keinen Stil, und lesen keine Konfiguration des Repos. Ihre Funde stehen bei den Code-Funden neben denen von Semgrep (`oxlint/…`, `ruff/…`); Tests, Build-Ausgaben und fremde Dateien bleiben außen vor. Die erste nächtliche Prüfung mit einem neuen Linter ist sein Ausgangsstand: Nur was später dazukommt, zählt als neu. Ein vergessenes `await` ist eine Warnung, die die nächtliche Prüfung nicht an Claude gibt.
@@ -99,6 +101,8 @@ Einstellungen > Claude > „Nächtliche Prüfung“ oder `deploys nightly schedu
 - **Die erste Prüfung eines Repos ist sein Ausgangspunkt.** Was schon da ist, wird vermerkt, nicht gemeldet und nicht an Claude geschickt; nutze dafür „Mit Claude beheben“ bei einem Check.
 - **Nur neue Funde zählen.** Jeder Fund bekommt einen Fingerabdruck (OSV: Datei, Paket, Version und Hinweise; Semgrep: Regel, Datei und Meldung, ohne die Zeile, da Zeilen wandern). Ein Fund wird einmal gemeldet, nicht jede Nacht.
 - **„Claude behebt neue Funde“** (`deploys nightly fix on`): Neue verwundbare Pakete und neue Semgrep-Funde mit Schweregrad `ERROR` (oder `CRITICAL`, `HIGH`) gehen an einen Bug-Scan (oben) mit **nur diesen Funden**, höchstens 2 pro Nacht (`DEPLOYS_NIGHTLY_MAX_SCANS`) und innerhalb der täglichen Scan-Obergrenze. Ein Scan, der abgelehnt wird (ein offener Scan-PR des Repos, die Obergrenze), lässt seine Funde für die nächste Nacht neu bleiben. Er öffnet einen PR; er mergt und deployt nie.
+- **Ohne Grenze:** Mit `deploys nightly limit off` startet eine Nacht für jedes Repo mit Funden einen Scan (`limit 5`: höchstens 5); die tägliche Scan-Obergrenze gilt für die nächtliche Prüfung dann nicht.
+- **Was vorher schon da war** (`deploys nightly backlog on`, zusammen mit `fix on`): Jeder Scan wird bis 15 Funde mit alten aufgefüllt, die Claude noch nie hatte, verwundbare Pakete zuerst, toter Code zuletzt. Jeder geht einmal an Claude; was Claude stehen lässt, kommt nicht noch einmal.
 - **Geleakte Keys werden nur gemeldet**, wie beim manuellen Check: erneuere sie.
 - **Eine Mitteilung** am Ende, und keine, wenn nichts neu ist. Ein Fund steht einmal in einer Mitteilung, auch während er auf einen Scan wartet; ein Check, der immer wieder fehlschlägt, wird gemeldet, wenn er anfängt zu scheitern.
 - Pausierte und ignorierte Projekte bleiben außen vor, ebenso ein Repo, das du auslässt (`deploys nightly skip <owner/repo>` oder „Auslassen“ in der App). Nur GitHub-Repos.
@@ -127,6 +131,8 @@ Die nächtliche Prüfung oben baut und testet nicht. `deploys nightly-tests` (au
 ```
 deploys nightly schedule on [HH:MM] | off     the launchd job (log: ~/Library/Logs/DeployCenter-nightly.log)
 deploys nightly fix on | off                  new findings to a Claude bug scan
+deploys nightly backlog on | off              also what was there before, 15 per repo and night
+deploys nightly limit <N> | off               scans one night may start
 deploys nightly history [--limit N]           what the last runs did (90 are kept)
 deploys nightly review on [1-7] | off         the weekly review of the week's changes
 deploys nightly skip | unskip <owner/repo>

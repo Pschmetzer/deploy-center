@@ -71,4 +71,9 @@ expect "on by default" "$(run status --json | jq -r .on)" true
 run off >/dev/null
 expect "switch" "$(run status --json | jq -r .on)" false
 has "off asks nobody" "$(run --yes)" "is off"
+# The text to a session is honest about who switched it on: the default is not "the user".
+dd="$(lib_text() { DEPLOYS_LIB=1 bash -c 'SELF="$PWD/deploys"; . ./deploys; '"$1"; }; lib_text 'opussaver_text_down')"
+expect "default: not 'turned on by the user'" "$(grep -c "turned on by the user" <<<"$dd") $(grep -c "default setting, switch off with deploys opus-saver off" <<<"$dd")" "0 1"
+echo '{"opusSaver":true}' > "$tmp/ds.json"
+expect "explicit true: says the user" "$(DSESS_CONF="$tmp/ds.json" DEPLOYS_LIB=1 bash -c 'SELF="$PWD/deploys"; . ./deploys; DSESS_CONF="'"$tmp"'/ds.json"; opussaver_text_down' | grep -c "turned on by the user")" 1
 exit "$fails"

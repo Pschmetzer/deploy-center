@@ -374,16 +374,21 @@ verify_main() {
     done
     report() {  # report <healthy> <rolledBack> <cancelled> <exit code>
       if [ "$json" = 1 ]; then
-        jq -n --arg p "$p" --arg u "$target" --arg c "$codes" --argjson h "$1" --argjson r "$2" --argjson x "$3" --argjson cs "$cjson" \
-          '{project:$p, url:$u, codes:($c | split(" ") | map(tonumber)), healthy:$h, rolledBack:$r, cancelled:$x, checks:$cs}'
+        jq -n --arg p "$p" --arg u "$target" --arg c "$codes" --argjson h "$1" --argjson r "$2" --argjson x "$3" --argjson cs "$cjson" --argjson s "${SENTRY_NEW:-null}" \
+          '{project:$p, url:$u, codes:($c | split(" ") | map(tonumber)), healthy:$h, rolledBack:$r, cancelled:$x, checks:$cs} + (if $s == null then {} else {sentry:$s} end)'
       fi
       exit "$4"
     }
+    # New Sentry issues since the live deploy (lib/x-sentry.sh): asked before any rollback, decides nothing.
+    local SENTRY_NEW=""
+    sentry_note() { [ -z "${plat:-}" ] || ! declare -F sentry_new >/dev/null || sentry_new "$plat" "$p" || true; }
     if [ "$failed" = 0 ]; then
       [ "$json" = 1 ] || echo "${GREEN}ok${PLAIN}: $p answers ($codes)."
+      sentry_note
       report true false false 0
     fi
     [ "$json" = 1 ] || echo "${RED}$p fails its check${PLAIN} ($codes from $target)."
+    sentry_note
     if [ -n "$norb" ]; then [ "$json" = 1 ] || echo "Not rolled back (--no-rollback)."; report false false false 2; fi
     # Not one check got any answer (a name not found, a timeout, refused: with the DNS still cached a dropped
     # network only times out) and this Mac cannot reach the network either: nothing was checked, so nothing is

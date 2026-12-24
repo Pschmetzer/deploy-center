@@ -9,7 +9,7 @@ func suite_r6b_items() {
     let marks = CarriedMarks(notes: ["vercel/a": "old", "vercel/b": "keep"], pinned: ["vercel/a"], colors: [:])
     let file = CarriedMarks(json: ["notes": ["vercel/a": "new", "vercel/c": 1], "pinned": ["render/x", 2], "projectColors": ["vercel/a": "red"]])
     let both = marks.adding(file)
-    expect("marks: the file's note wins, nothing is removed", both.notes, ["vercel/a": "new", "vercel/b": "keep"])
+    expect("marks: the file's note wins, nothing is removed", both.notes == ["vercel/a": "new", "vercel/b": "keep"], true)
     expect("marks: pins of both, wrong shapes left out", both.pinned, ["render/x", "vercel/a"])
     expect("marks: colors", both.colors, ["vercel/a": "red"])
     expect("marks: none in an older file", CarriedMarks(json: nil).isEmpty, true)
