@@ -358,6 +358,8 @@ jobs:
         run: /bin/bash tests/cli-backlog-tests.sh
       - name: Deploy windows, cancel and --timeout
         run: /bin/bash tests/cli-deploy-safety-tests.sh
+      - name: CLI safe words tests
+        run: /bin/bash tests/cli-safe-words-tests.sh
       - name: Forecast, status, costs and triggers count right
         run: /bin/bash tests/cli-right-figures-tests.sh
       - name: Second batch of left-over CLI fixes
@@ -759,6 +761,8 @@ jobs:
         run: bash tests/cli-backlog-tests.sh
       - name: Deploy windows, cancel and --timeout
         run: bash tests/cli-deploy-safety-tests.sh
+      - name: CLI safe words tests
+        run: bash tests/cli-safe-words-tests.sh
       - name: Forecast, status, costs and triggers count right
         run: bash tests/cli-right-figures-tests.sh
       - name: Second batch of left-over CLI fixes

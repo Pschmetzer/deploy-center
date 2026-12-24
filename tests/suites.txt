@@ -30,6 +30,7 @@ tests/cli-damaged-journal-tests.sh tag:cli
 tests/cli-honest-reports-tests.sh tag:cli
 tests/cli-right-figures-tests.sh tag:cli
 tests/cli-deploy-safety-tests.sh tag:cli
+tests/cli-safe-words-tests.sh tag:cli
 tests/sentry-verify-tests.sh tag:cli
 tests/deploy-group-tests.sh tag:cli
 tests/cli-smoke-tests.sh slow tag:cli

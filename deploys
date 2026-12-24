@@ -3233,6 +3233,7 @@ if args_has "--help -h" "${@:2}"; then
   [ -n "$h" ] || die_usage "No help for \"$1\". All commands: deploys --help"
   echo "$h"; exit 0
 fi
+[ ! -f "$LIB_DIR/words.sh" ] || { . "$LIB_DIR/words.sh"; words_guard "$@"; }   # a typo or a leftover word changes nothing
 
 # A missing name is a usage line, not bash's "line 425: 2: project".
 # An option where the project belongs (`watch --timeout 30m`) counts as missing too.
