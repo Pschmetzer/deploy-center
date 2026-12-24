@@ -104,16 +104,9 @@ struct RemoteScreenView: View {
     var body: some View {
         VStack(spacing: 8) {
             if let img = s.image {
-                GeometryReader { geo in
-                    let fit = Self.fit(img.size, in: geo.size)
-                    Image(uiImage: img).resizable().scaledToFit().frame(width: geo.size.width, height: geo.size.height)
-                        .contentShape(Rectangle())
-                        .gesture(DragGesture(minimumDistance: 0).onEnded { v in
-                            guard s.control, fit.width > 0 else { return }
-                            func n(_ p: CGPoint) -> (Double, Double) { (min(1, max(0, (p.x - fit.minX) / fit.width)), min(1, max(0, (p.y - fit.minY) / fit.height))) }
-                            let a = n(v.startLocation), b = n(v.location)
-                            if hypot(v.translation.width, v.translation.height) < 8 { s.send(.tap(x: a.0, y: a.1)) } else { s.send(.drag(x: a.0, y: a.1, x2: b.0, y2: b.1)) }
-                        })
+                ZoomScreen(image: img) { a, b in
+                    guard s.control else { return }
+                    if a == b { s.send(.tap(x: a.x, y: a.y)) } else { s.send(.drag(x: a.x, y: a.y, x2: b.x, y2: b.y)) }
                 }
                 if s.control {
                     HStack {
@@ -121,6 +114,9 @@ struct RemoteScreenView: View {
                         Button(L("Send", "Senden")) { if !typed.isEmpty { s.send(.text(String(typed.prefix(200)))); typed = "" } }
                         Button("↑") { s.send(.scroll(dy: 200)) }; Button("↓") { s.send(.scroll(dy: -200)) }
                     }.padding(.horizontal)
+                    HStack {
+                        ForEach(ScreenKey.allCases, id: \.self) { k in Button(Self.name(k)) { s.send(.key(k)) } }
+                    }.buttonStyle(.bordered)
                 }
             } else {
                 Spacer()
@@ -135,6 +131,15 @@ struct RemoteScreenView: View {
         }
         .navigationTitle(L("Mac screen", "Mac-Bildschirm"))
         .onDisappear { if s.live { s.close() } }
+    }
+
+    static func name(_ k: ScreenKey) -> String {
+        switch k {
+        case .return: return L("Return", "Eingabe")
+        case .delete: return L("Delete", "Löschen")
+        case .escape: return "Esc"
+        case .tab: return "Tab"
+        }
     }
 
     /// Where the picture sits inside the box (the touch is a fraction of the picture, not of the box).

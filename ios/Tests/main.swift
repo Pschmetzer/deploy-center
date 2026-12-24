@@ -1668,7 +1668,8 @@ do {
     check(ok(), "screen: the paired phone's answer is accepted")
     check(!ok("tok2") && !ok("tok", Data(repeating: 9, count: 16)) && !ok("tok", nonce, "other") && !ok("tok", nonce, fp, "xx") && !ok(k: P256.Signing.PrivateKey().publicKey), "screen: another token, challenge, certificate, device or key is refused")
     check(ScreenAuth.newToken().count == 48 && ScreenAuth.newToken() != ScreenAuth.newToken(), "screen: a token is long and new each time")
-    for i in [ScreenInput.tap(x: 0.5, y: 0.25), .drag(x: 0, y: 0, x2: 1, y2: 1), .scroll(dy: -40), .text("ls")] { check(ScreenInput.parse(i.json) == i, "screen: input \(i) survives the wire") }
+    for i in [ScreenInput.tap(x: 0.5, y: 0.25), .drag(x: 0, y: 0, x2: 1, y2: 1), .scroll(dy: -40), .text("ls"), .key(.return), .key(.delete), .key(.escape), .key(.tab)] { check(ScreenInput.parse(i.json) == i, "screen: input \(i) survives the wire") }
+    check(ScreenInput.parse(Data(#"{"k":"key","key":"f4"}"#.utf8)) == nil && ScreenKey.allCases.map(\.code) == [36, 51, 53, 48], "screen: only the four keys, by the Mac's key codes")
     check(ScreenInput.parse(Data(#"{"k":"tap","x":1.5,"y":0}"#.utf8)) == nil && ScreenInput.parse(Data(#"{"k":"key","t":"x"}"#.utf8)) == nil && ScreenInput.parse(Data(#"{"k":"scroll","dy":99999}"#.utf8)) == nil && ScreenInput.parse(Data("x".utf8)) == nil, "screen: a position outside the screen or an unknown input is dropped")
     let info = ScreenInfo(dev: "ph", hosts: ["192.168.1.5"], port: 50000, fp: fp, token: "t", exp: 100, control: false)
     check(info.usable(now: 99) && !info.usable(now: 100) && !ScreenInfo(dev: "ph", hosts: ["8.8.8.8"], port: 50000, fp: fp, token: "t", exp: 100, control: false).usable(now: 1) && !ScreenInfo(dev: "ph", hosts: [], port: 1, fp: fp, token: "t", exp: 100, control: false).usable(now: 1), "screen: the connection data holds 60 s and only own-network addresses")

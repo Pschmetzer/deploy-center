@@ -165,7 +165,7 @@ Each new verb goes into `rm_verb_info`, `rm_argv`, `RemoteVerb.all` and the verb
    one sign-in message and nothing else, and a wrong message, a bad answer or silence closes that connection only, never the session.
    Someone else on the same network can neither end the session nor take the phone's place. If no phone signs in within 75 seconds,
    the session ends.
-4. Then JPEG frames. A tap, drag, scroll or typed text comes back only when `control` is on and Accessibility is granted; positions are
+4. Then JPEG frames. On the phone two fingers zoom and move the picture and one finger taps and drags. A tap, drag, scroll, typed text or one of the keys Return, Delete, Esc and Tab comes back only when `control` is on and Accessibility is granted; positions are
    fractions of the screen, text is cut at 200 characters.
 5. The menu bar shows "iPhone is watching" with Disconnect now. A session ends after 30 minutes, when the phone goes or is removed, or on
    `deploys remote screen revoke`. Every start and end is a journal line (`screen: ...`).
