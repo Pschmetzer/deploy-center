@@ -142,7 +142,7 @@ struct ProjectList: View {
         }
         // The window's name in the app switcher and Stage Manager says what waits (ui 135).
         .onChange(of: ListHeadline.line(store.projects), initial: true) { _, _ in
-            let title = ListPick.windowTitle(waiting: store.projects.filter { $0.group == .waiting }.count, failed: store.projects.filter(\.failed).count)
+            let title = ListPick.windowTitle(waiting: store.waiting.count, failed: store.projects.filter(\.failed).count)
             for case let scene as UIWindowScene in UIApplication.shared.connectedScenes { scene.title = title }
         }
         // VoiceOver hears when the first read is done (ui 146).
@@ -835,7 +835,7 @@ struct ProjectList: View {
         if !inGroup(p) { return false }
         switch scope {
         case .all: break
-        case .waiting: if p.group != .waiting { return false }
+        case .waiting: if !p.waits { return false }
         case .building: if !p.building && store.running[p.key] == nil { return false }
         case .failed: if !p.failed { return false }
         case .vercel: if p.provider != .vercel { return false }

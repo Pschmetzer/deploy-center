@@ -221,10 +221,14 @@ await GitHub(token: "g", session: Stub.session).fill(&once)
 check(once.pendingPRs == 1 && !once.pendingPRsAtLeast, "GitHub: a merge commit and its branch commits count their PR once")
 
 var w1 = PhoneProject(provider: .vercel, id: "a", name: "a"); w1.deployable = true; w1.repo = "o/r"; w1.liveSha = "1"; w1.headSha = "2"; w1.pendingPRs = 3
-var w2 = w1; w2.latestState = "ERROR"      // failed: not "waiting"
+var w2 = w1; w2.latestState = "ERROR"      // a failed attempt with newer commits still waits, as on the Mac
 var w3 = PhoneProject(provider: .render, id: "b", name: "b"); w3.deployable = true; w3.repo = "o/r"; w3.liveSha = "1"; w3.headSha = "2"; w3.pendingPRs = 2
-check([w1, w2, w3].waitingOnly.count == 2 && [w1, w2, w3].waitingPRCount == 3,
-      "Siri and the app count the same: failed ones do not wait, projects of one repo count their PRs once")
+check([w1, w2, w3].waitingOnly.count == 3 && [w1, w2, w3].waitingPRCount == 3 && w2.group == .attention,
+      "Siri and the app count the same: a failed one with newer commits waits too, projects of one repo count their PRs once")
+var c1 = w1; c1.pendingCommits = 4
+var c3 = w3; c3.pendingCommits = 2
+check([c1, c3].waitingCommitCount == 4 && Spoken.cardRows([w2]).count == 1,
+      "one repo counts its commits once; a broken project with changes is listed once on the card")
 
 // MARK: Snapshot compatibility and the schedule
 do {

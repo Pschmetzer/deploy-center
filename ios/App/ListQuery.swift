@@ -107,7 +107,7 @@ struct ListSearch: Equatable {
         case "approved", "needs-approval": return Approvals.matches(s, approval)
         case "failed": return p.failed
         case "building": return p.building
-        case "waiting": return p.group == .waiting
+        case "waiting": return p.waits
         case "live": return p.group == .live
         case "changed": return p.changed
         case "pinned": return pinned
