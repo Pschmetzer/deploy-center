@@ -14,7 +14,9 @@ fenced code (also inside list items), tables, block quotes, rules, `code`, **bol
 and [links](url). Raw HTML is shown as text.
 """
 import base64
+import concurrent.futures
 import datetime
+import functools
 import hashlib
 import html
 import json
@@ -246,6 +248,7 @@ class BuildError(Exception):
 
 # ---------------------------------------------------------------- git
 
+@functools.lru_cache(maxsize=None)
 def git(*args):
     try:
         return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
@@ -266,6 +269,16 @@ def _history_warning(path):
     shallow = git("rev-parse", "--is-shallow-repository") == "true"
     why = "this is a shallow checkout (use fetch-depth: 0)" if shallow else "git gave no history for it"
     print(f"build-docs: warning: no git history for {path}: {why}; the date falls back to today ({TODAY})", file=sys.stderr)
+
+
+def warm_dates(paths, created=True):
+    """Ask git for the dates of all pages at once instead of one after the other: a few hundred `git log` calls
+    were most of a build. The answers land in the cache of git(), so the functions below stay as they are."""
+    asks = [("log", "-1", "--format=%cs", "--", x) for x in paths]
+    if created:
+        asks += [("log", "--diff-filter=A", "--follow", "--format=%cs", "--", x) for x in paths]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as pool:
+        list(pool.map(lambda a: git(*a), asks))
 
 
 def last_updated(path):
@@ -793,6 +806,7 @@ def build_pages(pages):
     # Getting started has only some README sections; links to the others go to GitHub.
     gs_ids = {src: set() for src in README_SOURCES}
     anchors = lambda src: gs_ids.get(src)
+    warm_dates({p.source for p in pages})
     for p in pages:
         src_for_links = p.source
         text = open(os.path.join(ROOT, p.source), encoding="utf-8").read()
@@ -1126,6 +1140,10 @@ def sync_hand_dates():
     if not os.path.exists(path):
         return
     text = open(path, encoding="utf-8").read()
+
+    warm_dates({os.path.join("site", u.strip("/"), "index.html")
+                for u in re.findall(r"<loc>" + re.escape(BASE) + r"(/[^<]*)</loc>", text)
+                if not u.startswith(("/docs/", "/de/docs/"))}, created=False)
 
     def date_of(url_path):
         rel = os.path.join("site", url_path.strip("/"), "index.html")
