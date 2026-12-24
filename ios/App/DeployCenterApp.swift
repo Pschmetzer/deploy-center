@@ -98,7 +98,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let id = response.notification.request.identifier
         // Seen: the history's unread count agrees with what was read (IDEEN-74 ui 1581).
         await MainActor.run { var box = NoteInbox.load(); box.markRead(noteIdentifier: id, project: key); box.save() }
-        if response.actionIdentifier == Notes.settingsAction { await MainActor.run { store.openPage = AppPage.keys }; return }
+        if response.actionIdentifier == Notes.seenAction { return }   // marked as read above
+        if response.actionIdentifier == Notes.settingsAction {await MainActor.run { store.openPage = AppPage.keys }; return }
         if response.actionIdentifier == Notes.muteAction { Notes.muteToday(); return }
         if response.actionIdentifier == Notes.muteHourAction { Notes.muteHour(); return }
         if response.actionIdentifier == Notes.muteProjectAction { if let key { Notes.muteProject(key) }; return }
