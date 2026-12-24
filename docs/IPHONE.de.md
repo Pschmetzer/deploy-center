@@ -261,8 +261,10 @@ GitHub-Token, das eine Organisation nicht sieht, lässt deren Pull Requests leer
 ## Richtlinien und Sicherheit
 
 Die Regeln, die ein Deploy durchläuft, an einer Stelle: das Gerät (Code), die Geräteverwaltung deiner Organisation,
-deine Rolle, die Teamdatei (`deploy-center.json`: Freeze, Fenster, Freigaben und die weiteren Regeln
-[der Team-Seite](TEAM.de.md#weitere-regeln)), dann das Ticket. Ein gesperrter Knopf bleibt sichtbar, mit Schloss und
+deine Rolle, der am Mac gesetzte Freeze (`deploys freeze`, Stand des letzten Feeds vom Mac; Rollbacks bleiben
+frei), die Teamdatei (`deploy-center.json`: Freeze, Fenster, Freigaben und die weiteren Regeln
+[der Team-Seite](TEAM.de.md#weitere-regeln)), dann das Ticket. Ein Projekt aus einem privaten Repo braucht ein GitHub-Token, das es lesen darf: ohne kann das
+iPhone nicht erkennen, ob es eine Teamdatei gibt, und ein Deploy ist gesperrt. Ein gesperrter Knopf bleibt sichtbar, mit Schloss und
 Grund in Worten statt Codes; Codes stehen in der Diagnose und im Audit-Log. Für Firmen:
 [ENTERPRISE.de.md](ENTERPRISE.de.md) und [SECURITY-MODEL.de.md](SECURITY-MODEL.de.md).
 

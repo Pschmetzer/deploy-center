@@ -915,24 +915,30 @@ final class PhoneStore: ObservableObject {
         guard await authenticate(L("Roll back \(p.shownName)", "\(p.shownName) zurückrollen")) else { return }
         guard await waitOutUndo(p) else { return }
         Haptics.play(.rollback)
-        IncidentStore.record(.rollback, project: p.key, text: L("To \(target.sha.map { String($0.prefix(7)) } ?? target.id)", "Auf \(target.sha.map { String($0.prefix(7)) } ?? target.id)"))
+        // Noted only once the host took the call: the incident's texts read it as "rolled back".
+        let noteTaken = { IncidentStore.record(.rollback, project: p.key, text: L("To \(target.sha.map { String($0.prefix(7)) } ?? target.id)", "Auf \(target.sha.map { String($0.prefix(7)) } ?? target.id)")) }
         do {
             switch p.provider {
             case .vercel:
                 let v = try await vercel()
                 try await v.rollback(p, to: target.id)
+                noteTaken()
                 say(L("\(p.shownName) is rolling back.", "\(p.shownName) wird zurückgerollt."))
                 await followTarget(p, target.id, sha: target.sha)
             case .render:
                 let r = Render(key: token(.render) ?? "")
                 let id = try await r.rollback(p, to: target.id)
+                noteTaken()
                 say(L("\(p.shownName) is rolling back.", "\(p.shownName) wird zurückgerollt."))
                 if let id { await follow(p, id, rollback: true, sha: target.sha) } else {
                     // No id to follow: wait for the old commit to be live again (Render builds it anew), at most 5 minutes.
                     await followTarget(p, target.id, sha: target.sha)
                 }
             }
-        } catch { say(describe(error, p.provider), error: true) }
+        } catch {
+            IncidentStore.record(.note, project: p.key, text: L("Rollback failed", "Rollback fehlgeschlagen"))
+            say(describe(error, p.provider), error: true)
+        }
     }
 
     /// A rollback without a deploy of its own to watch: done when the target is what is live, at most 5 minutes.
@@ -997,8 +1003,11 @@ final class PhoneStore: ObservableObject {
                 return
             }
             Haptics.play(.rollback)
+            do { try await v.rollback(p, to: live) } catch {
+                IncidentStore.record(.note, project: p.key, text: L("Rollback failed", "Rollback fehlgeschlagen"))
+                throw error
+            }
             IncidentStore.record(.rollback, project: p.key, text: L("Rollout aborted", "Rollout abgebrochen"))
-            try await v.rollback(p, to: live)
             say(L("\(p.shownName): rollout aborted, all visitors go back to the deploy before.",
                   "\(p.shownName): Rollout abgebrochen, alle Besucher bekommen wieder den Deploy davor."), project: p.key, success: true)
         } catch { say(describe(error, p.provider), error: true) }
