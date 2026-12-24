@@ -204,8 +204,14 @@ struct DeployHistoryView: View {
         let canGo = r.reusable && blocked == nil
         return NavigationLink { BuildLogView(store: store, project: project, record: r) } label: { row(r, typical: typical) }
             .listRowBackground(highlight == r.id ? Color.green.opacity(0.15) : nil)
-            .swipeActions {
-                if canGo { Button(L("Live again …", "Wieder live …")) { again = r }.tint(.orange) }
+            // No full swipe: a flick must not open the rollback question. White on indigo stays readable.
+            .swipeActions(allowsFullSwipe: false) {
+                if canGo {
+                    Button { again = r } label: { Label(L("Live again …", "Wieder live …"), systemImage: "arrow.uturn.backward") }.tint(.indigo)
+                }
+            }
+            .swipeActions(edge: .leading) {
+                if let s = r.sha { Button { Clip.copy(s) } label: { Label(L("Copy SHA", "SHA kopieren"), systemImage: "doc.on.doc") } }
             }
             .contextMenu {
                 if r.reusable {
