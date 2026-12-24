@@ -92,7 +92,14 @@ x_overview_main() {
   fi
   if [ "$prs" = 1 ] && command -v gh >/dev/null 2>&1; then
     jq -r '.[] | .repo // empty' "$tmp/repos" > "$tmp/names"; overview_ask "$tmp/names" "$tmp/asked"
-    [ -s "$tmp/asked" ] || [ ! -s "$tmp/names" ] || echo "GitHub did not answer: pull requests are as of the last look." >&2
+    if [ -s "$tmp/names" ]; then
+      # Said per repo: a repo GitHub did not answer for keeps its last known row.
+      local nn miss
+      nn="$(wc -l < "$tmp/names" | tr -d ' ')"
+      miss="$(jq -Rn --slurpfile a "$tmp/asked" '[inputs] | map(ascii_downcase) as $n | ([$a[] | keys[]] | map(ascii_downcase)) as $got | [$n[] | select(. as $x | $got | index($x) | not)] | length' < "$tmp/names" 2>/dev/null)" || miss="$nn"
+      [ -s "$tmp/asked" ] || miss="$nn"
+      [ "${miss:-0}" = 0 ] || echo "GitHub not read for $miss of $nn repo(s): their pull requests are as of the last look." >&2
+    fi
     cat "$tmp/asked" >> "$tmp/prs"
   fi
   # What the check found as secrets, by verdict: the numbers only, the hits are in `deploys leaks`.
