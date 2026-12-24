@@ -13,6 +13,13 @@ func suite_preview_links() {
     expect("preview links: toast for two", PreviewLinks.toast(2), L("2 preview links copied", "2 Vorschau-Links kopiert"))
     expect("preview links: a failure names its reason", PreviewLinks.failureToast("No answer after 120 seconds"),
            L("Could not read the previews: No answer after 120 seconds", "Die Vorschauen ließen sich nicht lesen: No answer after 120 seconds"))
+    expect("preview links: a changed clipboard is said", PreviewLinks.changedToast(2).contains("2"), true)
+    expect("previews list: a search needs every word", PreviewsList.filter(l, query: "shop cart").map(\.project), ["shop"])
+    expect("previews list: a pull request number is found", PreviewsList.filter(l, query: "#42").map(\.project), ["shop"])
+    expect("previews list: no search keeps all", PreviewsList.filter(l, query: " ").count, 2)
+    expect("previews list: newest first", PreviewsList.sorted(l).map(\.project), ["shop", "docs"])
+    expect("previews list: empty for none", PreviewsList.emptyText(total: 0, query: ""), L("No previews found.", "Keine Vorschauen gefunden."))
+    expect("previews list: empty for a search", PreviewsList.emptyText(total: 2, query: "zz").contains("zz"), true)
     MainActor.assumeIsolated {
         expect("preview links: in the palette", PaletteCommands.all(Store()).map(\.id).contains("action.previewLinks"), true)
     }

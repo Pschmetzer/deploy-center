@@ -89,7 +89,7 @@ func paletteOrder(query: String, entries: [(id: String, texts: [String])], recen
 enum PaletteAction: String, CaseIterable {
     case deployChanged, reload, stopAll, journal, settings, costs, logSearch
     case selectChanged, clearSelection, toggleFilter, showAll, demoMode, failedOnly
-    case connectPlatform, shortcuts, firstStart, sampleProjects, previewLinks, reviewQueue, dora, depsDrift, staleBranches, ciHealth, unreleased, pageWeight, linkCheck, repoCheck, clearRecent, askState
+    case connectPlatform, shortcuts, firstStart, sampleProjects, previewLinks, previewsList, reviewQueue, dora, depsDrift, staleBranches, ciHealth, unreleased, pageWeight, linkCheck, repoCheck, clearRecent, askState
     case repeatRun, pauseHour, pauseTomorrow, resumeUpdates, saveSelectionSet
 }
 enum PaletteVerb: String, CaseIterable {
@@ -192,6 +192,7 @@ enum PaletteCommands {
         }
         out += VideoProject.paletteCommands()
         add(.previewLinks, "Copy preview links (Markdown)", "Vorschau-Links kopieren (Markdown)", "link")
+        add(.previewsList, "Show all previews …", "Alle Vorschauen anzeigen …", "list.bullet.rectangle")
         add(.reviewQueue, "Copy the review queue (Markdown)", "Review-Liste kopieren (Markdown)", "checklist")
         add(.dora, "Copy the DORA metrics (Markdown)", "DORA-Kennzahlen kopieren (Markdown)", "gauge")
         add(.depsDrift, "Copy the dependency drift (Markdown)", "Abhängigkeits-Drift kopieren (Markdown)", "shippingbox")
@@ -766,6 +767,7 @@ struct CommandPaletteHost: ViewModifier {
             case .askState: ClaudeOpen.open(prompt: ClaudeQuestions.state(store.allItems.filter { !store.isHidden($0) }))
             case .clearRecent: UserDefaults.standard.removeObject(forKey: PaletteCommands.recentKey)
             case .previewLinks: Task { await PreviewLinks.copy(store) }
+            case .previewsList: PaletteCenter.shared.ask("previews")
             case .reviewQueue: Task { await ReviewQueue.copy(store) }
             case .dora: Task { await DoraReport.copy(store) }
             case .depsDrift: Task { await DepsDrift.copy(store) }
