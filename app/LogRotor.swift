@@ -3,7 +3,7 @@
 import AppKit
 
 @MainActor
-final class LogErrorRotor: NSObject, NSAccessibilityCustomRotorItemSearchDelegate {
+final class LogErrorRotor: NSObject, @preconcurrency NSAccessibilityCustomRotorItemSearchDelegate {
     private let ranges: () -> [NSRange]
     private weak var view: NSTextView?
 
