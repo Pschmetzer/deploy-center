@@ -1,0 +1,7 @@
+- iPhone: Settings show your organisation's hygiene (two-factor, base permission, owners, outside people, apps) and Vercel team events; a project shows its repository protection, deploy keys and webhooks. Read only.
+- iPhone: the audit log can be filtered and searched, a line copied (masked), and it is exported only after Face ID.
+- iPhone: a replaced key its host refuses is put back; key tests show the response time, Vercel token scope and expiry, and SAML SSO hints.
+- iPhone: the deploy question says when the rules were checked and who approved; an optional press and hold starts the deploy.
+- iPhone: the role is asked again right before anything is sent, and a role change is said.
+- iPhone: a note when auto-deploy was switched on again elsewhere; sign in with GitHub with a code when your company sets it up.
+- `deploys identity` says what your role may do.

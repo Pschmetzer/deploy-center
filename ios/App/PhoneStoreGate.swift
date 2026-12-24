@@ -188,6 +188,7 @@ extension PhoneStore {
         let o = await gate(p, kind, sha: sha, count: count, message: message, checkLog: true)
         let at = Date(), by = auditLogin
         gateLocks[p.key] = o.allowed ? nil : o
+        if kind == .deploy { gateChecks[p.key] = (at, o.have.map(\.user)) }
         if o.allowed {
             if let e = DeployGate.approvalEntry(o, project: p.shownName, platform: p.provider.rawValue, by: by, at: at) { AuditTrail.record(e) }
             return o
@@ -267,5 +268,6 @@ extension PhoneStore {
         // The detail was left meanwhile: a read cut off by that must not leave a lock behind.
         guard !Task.isCancelled else { return }
         gateLocks[p.key] = o.allowed ? nil : o
+        gateChecks[p.key] = (Date(), o.have.map(\.user))
     }
 }

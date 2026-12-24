@@ -59,6 +59,11 @@ struct GitHub {
             p.fetchError = L("Repository not found. If it is private, add a GitHub token in Settings.",
                              "Repository nicht gefunden. Ist es privat, ein GitHub-Token in den Einstellungen eintragen.")
             return
+        } catch let e as APIError where e.status == 404 && !e.rateLimited {
+            // The project names this repository, so it exists: a fine-grained token without access answers 404.
+            p.fetchError = L("GitHub does not show this repository to your token. Give the token access to \(repo).",
+                             "GitHub zeigt deinem Token dieses Repository nicht. Gib dem Token Zugriff auf \(repo).")
+            return
         } catch { RateGate.note(error); p.fetchError = explain(error); return }
         if let known { p.openPRs = known.0; p.openPRsCapped = known.1 }
         // Only the ones against this branch: pull requests into other branches do not wait for this deploy.

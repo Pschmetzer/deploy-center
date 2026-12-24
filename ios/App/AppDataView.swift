@@ -50,6 +50,8 @@ struct AppDataView: View {
     @State private var confirm = false
     @State private var confirmReset = false
     @State private var confirmHandBack = false
+    @State private var auditExport: [URL] = []
+    @State private var auditBytes = 0
     @State private var export: SettingsDocument?
     @State private var exporting = false
     @State private var importing = false
@@ -87,6 +89,9 @@ struct AppDataView: View {
                        "Leeren behält Angeheftete, Notizen und Schlüssel. Zurücksetzen stellt Sortierung, Ruhezeiten, Berichte und Tipps auf Standard; Schlüssel und Schutz bleiben."))
             }
             Section {
+                if !auditExport.isEmpty {
+                    ShareLink(items: auditExport) { Label(L("Share the audit log", "Audit-Log teilen"), systemImage: "paperplane") }.managedShare()
+                }
                 Button(L("Hand the device back …", "Gerät zurückgeben …"), role: .destructive) { confirmHandBack = true }
             } footer: {
                 Text(L("Deletes everything this app keeps here, keys and audit log included. Export the audit log first if it is needed.",
@@ -159,6 +164,15 @@ struct AppDataView: View {
                     show(DataOutcome(ok: true, text: report))
                 }
             }
+            // The evidence first: the export lands in the section, then the device is handed back.
+            if !PhoneStore.shared.demo, ManagedConfig.current.refusal(.share) == nil {
+                Button(L("Export the audit log first", "Vorher das Audit-Log exportieren")) {
+                    Task {
+                        guard await PhoneStore.shared.authenticate(L("Export the audit log", "Audit-Log exportieren")) else { return }
+                        auditExport = AuditLogView.export()
+                    }
+                }
+            }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: {
             Text(L("Keys, settings, the saved list, histories, logs, notes and the audit log. This cannot be undone. Keys on the providers stay valid.",
@@ -205,6 +219,7 @@ struct AppDataView: View {
                 }
             }
             LabeledContent(L("Saved deploy histories", "Gespeicherte Deploy-Verläufe"), value: plural(histories, ("history", "Verlauf"), ("histories", "Verläufe")))
+            LabeledContent(L("Size of the audit log", "Größe des Audit-Logs"), value: Diagnostics.size(auditBytes))
             // What reads offline (IDEEN-74 ui 1262).
             LabeledContent(L("Saved failure logs", "Gespeicherte Fehler-Logs"), value: plural(logs, ("log", "Log"), ("logs", "Logs")))
             LabeledContent(L("Size of the list, histories and logs", "Größe von Liste, Verläufen und Logs")) {
@@ -443,6 +458,7 @@ struct AppDataView: View {
         Task {
             auditLines = await Task.detached(priority: .userInitiated) { Diagnostics.auditLines(AuditLog.rows(AuditTrail.read())) }.value
         }
+        Task { auditBytes = await Task.detached(priority: .userInitiated) { Diagnostics.bytes(of: AuditTrail.files(in: AuditTrail.dir)) }.value }
     }
 }
 

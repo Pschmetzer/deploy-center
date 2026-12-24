@@ -180,6 +180,11 @@ await GitHub(token: nil, session: Stub.session).fill(&priv)
 check(priv.fetchError?.contains("GitHub") == true, "GitHub: 404 without a token asks for a token")
 
 Stub.reset()
+var hidden = PhoneProject(provider: .vercel, id: "prj_4", name: "epsilon"); hidden.repo = "o/private"; hidden.branch = "main"
+await GitHub(token: "made-up", session: Stub.session).fill(&hidden)
+check(hidden.fetchError?.contains("o/private") == true, "GitHub: 404 with a token says the token has no access to the repository")
+
+Stub.reset()
 Stub.routes["/repos/o/r/commits/main"] = (200, [:], #"{"sha":"new","commit":{"message":"x","committer":{"date":"2026-01-02T03:04:05Z"}}}"#)
 Stub.routes["/repos/o/r/compare/old...main"] = (404, [:], #"{"message":"No common ancestor"}"#)
 var rw = PhoneProject(provider: .vercel, id: "prj_4", name: "epsilon"); rw.repo = "o/r"; rw.branch = "main"; rw.liveSha = "old"
@@ -1525,6 +1530,13 @@ do {
     check(i?.commits.map(\.title) == ["new", "old"] && i?.commits.first?.author == "Bo" && i?.commits.first?.at != nil, "pending info: commits newest first with author and time")
     check(i?.files == 2 && i?.additions == 15 && i?.deletions == 2 && i?.big == false, "pending info: diff sums")
     check(PendingInfo.parse(nil, newest: []) == nil, "pending info: no compare answer")
+    let signed = PendingInfo.parse(cmp, newest: [["commit": ["message": "s", "verification": ["verified": true]]], ["commit": ["message": "u"]]])
+    check(signed?.commits.map(\.verified) == [nil, true], "pending info: GitHub's word about the signature, nil when not said")
+    var off = PhoneProject(provider: .render, id: "srv-1", name: "api"), on = off
+    on.autoDeploy = true
+    check(AutoDeployWatch.backOn(old: [off], new: [on]).map(\.key) == [on.key], "auto-deploy: off and then on is noticed")
+    off.autoDeploy = true
+    check(AutoDeployWatch.backOn(old: [off], new: [on]).isEmpty && AutoDeployWatch.backOn(old: [], new: [on]).isEmpty, "auto-deploy: on all along, or new in the list, is not")
     let day = { (n: Double) in Date(timeIntervalSince1970: n * 86400) }
     check(DeployRecord.lastLive([DeployRecord(id: "a", state: "ERROR", at: day(3)), DeployRecord(id: "b", state: "READY", at: day(1), finishedAt: day(2))]) == day(2)
           && DeployRecord.lastLive([DeployRecord(id: "a", state: "build_failed", at: day(3))]) == nil && DeployRecord.lastLive(nil) == nil,

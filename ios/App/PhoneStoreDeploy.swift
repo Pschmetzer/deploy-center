@@ -79,6 +79,8 @@ extension DeployStage {
         if let sha = pass.sha { target.headSha = sha }
         if !authenticated { guard await authenticate(L("Deploy \(p.shownName)", "\(p.shownName) deployen")) else { return } }
         guard await waitOutUndo(p) else { return }
+        // Asked again right before the POST: the role may have changed while the question, Face ID or the undo wait ran.
+        guard !refusedByRole(.deploy, p, bulk: nil) else { return }
         deployConfirmed(p)
         let client: any DeployClient
         do { client = try await deployClient(p) } catch { say(describe(error, p.provider), error: true, project: nil, success: false, reload: false); return }
@@ -119,6 +121,7 @@ extension DeployStage {
         guard await passGate(p, .rollback, sha: target.sha, count: 1, message: target.title, quiet: false) != nil else { return }
         guard await authenticate(L("Roll back \(p.shownName)", "\(p.shownName) zurückrollen")) else { return }
         guard await waitOutUndo(p) else { return }
+        guard !refusedByRole(.rollback, p, bulk: nil) else { return }
         rollbackConfirmed(p, to: target)
         let client: any DeployClient
         do { client = try await deployClient(p) } catch { rollbackFailed(p); say(describe(error, p.provider), error: true, project: nil, success: false, reload: false); return }

@@ -18,6 +18,11 @@ struct SupplySection: View {
                 Label(SupplyChain.says(a), systemImage: a == .yes ? "checkmark.seal" : a == .no ? "seal" : "questionmark.circle")
                     .font(.callout)
             }
+            if project.repo != nil, !project.foreignRepo {
+                NavigationLink { RepoProtectionView(store: store, p: project) } label: {
+                    Label(L("Repository protection", "Repository-Schutz"), systemImage: "lock.shield").font(.callout)
+                }
+            }
         } header: {
             if attested != nil || security != nil { Text(L("Supply chain", "Lieferkette")) }
         } footer: {

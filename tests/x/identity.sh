@@ -19,6 +19,7 @@ t="$(cli identity --file "$f" --login dev-one --teams "@acme/release")"
 has "text: role and source" "$t" "Role:         deployer (from @acme/release)"
 has "text: display name" "$t" "GitHub login: dev-one (Dev One)"
 has "text: read only" "$t" "Deploy Center only reads"
+has "text: what the role may, from docs/roles.json" "$t" "May:          See projects, builds and logs, Deploy a preview, Deploy to production"
 # no roles map: a deployer, as before; a file without anything
 echo '{}' > "$tmp/empty.json"
 expect "no roles: deployer" "$(cli identity --file "$tmp/empty.json" --login x --teams "" --json | jq -c '[.role, .phone, .breakGlass]')" '["deployer",true,true]'

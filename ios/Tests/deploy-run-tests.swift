@@ -31,7 +31,8 @@ private final class FakeHost: DeployClient, @unchecked Sendable {
 
     func say(_ text: String, error: Bool, project: String?, success: Bool, reload: Bool) { said.append((text, error, reload)) }
     func describe(_ error: Error, _ provider: ProviderKind) -> String { "failed" }
-    func refusedByRole(_ a: Roles.Action, _ p: PhoneProject?, bulk: Int?) -> Bool { false }
+    var roleTaken = false
+    func refusedByRole(_ a: Roles.Action, _ p: PhoneProject?, bulk: Int?) -> Bool { roleTaken }
     func requireOnline(missed: [String]) -> Bool { true }
     func movedOn(_ p: PhoneProject, askAgain: Bool) -> Bool { false }
     func passGate(_ p: PhoneProject, _ kind: Policy.Kind, sha: String?, count: Int, message: String?, quiet: Bool) async -> DeployGate.Outcome? {
@@ -69,6 +70,16 @@ private final class FakeHost: DeployClient, @unchecked Sendable {
     await s.deploy(web)
     await s.rollback(web, to: RollbackTarget(id: "dpl_old", sha: "old"))
     check(s.host.sent.isEmpty && s.host.rolledBack.isEmpty && s.running.isEmpty, "deploy run: without Face ID nothing is sent")
+
+    s = FakeStage()
+    s.whileAsking = { [s] in s.roleTaken = true }
+    await s.deploy(web)
+    check(s.host.sent.isEmpty && s.running.isEmpty, "deploy run: a role taken away during Face ID sends nothing")
+
+    s = FakeStage()
+    s.whileAsking = { [s] in s.roleTaken = true }
+    await s.rollback(web, to: RollbackTarget(id: "dpl_old", sha: "old"))
+    check(s.host.rolledBack.isEmpty && s.running.isEmpty, "rollback run: a role taken away during Face ID sends nothing")
 
     s = FakeStage(); s.host.error = URLError(.timedOut); s.host.found = "dpl_lost"
     await s.deploy(web)

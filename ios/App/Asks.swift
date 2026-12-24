@@ -152,6 +152,12 @@ struct DeployQuestions: ViewModifier {
                 if key != nil, let p = asks.deploy { Task { await store.precheckDeploy(p) } }
             }
             // A sheet, not a system dialog: only there the target can show large and in colour (AskSheet).
+            // Deploy all: each is checked as the sheet opens, so the locked ones are named before the tap.
+            .onChange(of: asks.deployAll?.map(\.key)) { _, keys in
+                guard keys != nil else { return }
+                let waiting = (asks.deployAll ?? []).filter { !$0.upToDate }
+                Task { for p in waiting where asks.deployAll != nil { await store.precheckDeploy(p, checkLog: false) } }
+            }
             .sheet(isPresented: Binding(get: { asks.deploy != nil }, set: { if !$0 { asks.deploy = nil } })) {
                 if let p = asks.deploy { DeploySheet(store: store, p: p) { asks.deploy = nil } }
             }
@@ -185,6 +191,9 @@ struct DeployQuestions: ViewModifier {
     static func allLines(_ fresh: [PhoneProject], skipped: Int, store: PhoneStore) -> [String] {
         let commits = fresh.compactMap(\.pendingCommits).reduce(0, +), prs = fresh.compactMap(\.pendingPRs).reduce(0, +)
         var out: [String] = []
+        // The locked ones first: they will not go out.
+        let locked = fresh.filter { store.gateLocks[$0.key] != nil }.map(\.shownName).joined(separator: ", ")
+        if !locked.isEmpty { out.append(L("Note: Locked, will not be deployed: \(locked)", "Hinweis: Gesperrt, wird nicht deployt: \(locked)")) }
         if commits > 0 {
             out.append(prs > 0 ? L("\(plural(commits, ("commit", "Commit"), ("commits", "Commits"))) from \(plural(prs, ("PR", "PR"), ("PRs", "PRs"))) in all.",
                                    "Insgesamt \(plural(commits, ("commit", "Commit"), ("commits", "Commits"))) aus \(plural(prs, ("PR", "PR"), ("PRs", "PRs"))).")
@@ -236,7 +245,17 @@ private struct DeploySheet: View {
         // Only hints (the person's own commits, a nearly used up budget): neither stops the deploy.
         let own = nothingNew ? nil : OwnCommits.note(authors: (p.pendingInfo?.commits ?? []).map { $0.login ?? "" }, me: GateCache.login?.login ?? "")
         let budget = ManagedConfig.current.costs(user: true) ? store.feed.flatMap { $0.fresh() ? CostLogic.budgetHint(percent: $0.budget?.percent) : nil } : nil
-        let question = summary + [own, budget].compactMap { $0 }
+        // When the rules were checked and who has approved: the question does not rest on an old answer unseen.
+        var checked: [String] = []
+        if let c = store.gateChecks[p.key] {
+            if !c.approvers.isEmpty && !NameMask.on {
+                let names = c.approvers.joined(separator: ", ")
+                checked.append(L("Approved by \(names)", "Freigegeben von \(names)"))
+            }
+            let time = c.at.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))
+            checked.append(L("Rules checked at \(time)", "Regeln geprüft um \(time)"))
+        }
+        let question = summary + [own, budget].compactMap { $0 } + checked
         // The usual reason for building the same commit again on Render: a stale build cache.
         var cache: (String, () -> Void)?
         if nothingNew && p.provider == .render && locked == nil {

@@ -206,6 +206,20 @@
         }
       }
     },
+    "Approval status": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Freigabe-Status" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Approval status" } }
+      }
+    },
+    "Whether a project's next deploy has the approvals it needs, as text.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Ob der nächste Deploy eines Projekts die nötigen Freigaben hat, als Text." } },
+        "en": { "stringUnit": { "state": "translated", "value": "Whether a project's next deploy has the approvals it needs, as text." } }
+      }
+    },
     "My approvals": {
       "extractionState": "manual",
       "localizations": {

@@ -2562,100 +2562,100 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Live Activity „wartet auf Freigabe“ nach Anfrage. (`ios/Common/DeployActivity.swift`)
 - Freigabe vom Mac gespiegelt: Snapshot trägt `approvals: have/need`. (`shared/DeploySnapshot.swift`)
 - Hinweis „Freigeber im Urlaub“
-- Zeitstempel der Prüfung im Deploy-Dialog. (`Asks.swift`)
-- Freigabe für „Alle wartenden live stellen“: Liste der gesperrten am Anfang. (`Asks.swift`)
+- [x] Zeitstempel der Prüfung im Deploy-Dialog. (`Asks.swift`)
+- [x] Freigabe für „Alle wartenden live stellen“: Liste der gesperrten am Anfang. (`Asks.swift`)
 - Freigabe per Mac-Brücke: Mac prüft, iPhone zeigt Ergebnis (wenn Mac online). (`PhoneLink`)
-- Verweis „Warum gesperrt?“ öffnet Erklärseite mit Regel und Datei. (`ProjectDetail.swift`)
-- Freigabe-Verlauf je Projekt (letzte 10 Deploys mit Freigebern). (`DeployHistory.swift`)
+- [x] Verweis „Warum gesperrt?“ öffnet Erklärseite mit Regel und Datei. (`ProjectDetail.swift`)
+- [x] Freigabe-Verlauf je Projekt (letzte 10 Deploys mit Freigebern). (`DeployHistory.swift`)
 - Vercel „Promote to Production“ als eigene Aktion mit Freigabeprüfung. (`ClientVercel.swift`)
-- Deploy-Dialog zeigt „freigegeben von A, B“. (`Asks.swift`)
+- [x] Deploy-Dialog zeigt „freigegeben von A, B“. (`Asks.swift`)
 - Siri „Ist shop freigegeben?“ (`Intents.swift`)
-- Kurzbefehl-Aktion „Freigabe-Status“ für Automationen. (`Intents.swift`)
-- Freigabe-Badge in Spotlight-Eintrag.
+- [x] Kurzbefehl-Aktion „Freigabe-Status“ für Automationen. (`Intents.swift`)
+- [x] Freigabe-Badge in Spotlight-Eintrag. (nicht gebaut: die App kennt Freigaben erst nach einer Prüfung je Projekt, ein Badge im Index wäre veraltet)
 - iPad: Freigabe-Ansicht in zweiter Spalte neben Diff.
 - Freigabe-Ablehnung schreiben (REQUEST_CHANGES) mit Pflichttext. (`ClientGitHub.swift`)
 - Freigabe-Text-Vorlagen („LGTM, Migration geprüft“).
-- Datei-Schutz `completeUnlessOpen`/`complete`. (`AuditLog.swift`)
-- Audit-Log-Ansicht mit Filter (Aktion, Projekt, Zeitraum). (`AuditLogView`)
-- „Gerät abgeben“ fragt, ob Audit-Log vorher exportiert werden soll. (`Wipe.swift`)
-- Anbieter-Audit-Logs lesen: Vercel `/v1/events` (Team-Ereignisse) zeigen. (`ClientVercel.swift`)
+- [x] Datei-Schutz `completeUnlessOpen`/`complete`. (`AuditLog.swift`) (nicht gebaut: das Log wird zum Anhängen gelesen und neu geschrieben, auch im Hintergrund bei gesperrtem Gerät; Einträge gingen verloren)
+- [x] Audit-Log-Ansicht mit Filter (Aktion, Projekt, Zeitraum). (`AuditLogView`)
+- [x] „Gerät abgeben“ fragt, ob Audit-Log vorher exportiert werden soll. (`Wipe.swift`)
+- [x] Anbieter-Audit-Logs lesen: Vercel `/v1/events` (Team-Ereignisse) zeigen. (`ClientVercel.swift`)
 - Render-Audit-Logs (Enterprise-Endpunkt, wenn vorhanden) lesen. (`ClientRender.swift`)
 - GitHub-Org-Audit-Log (`/orgs/<o>/audit-log`, Enterprise) für Deploy-relevante Ereignisse. (`ClientGitHub.swift`)
-- Auto-Deploy wieder eingeschaltet (vom Guard bekannt)
-- Audit-Ansicht „Wer hat zuletzt deployt“ je Projekt aus Anbieter-Daten (`creator`). (`DeployHistory.swift`)
+- [x] Auto-Deploy wieder eingeschaltet (vom Guard bekannt)
+- [x] Audit-Ansicht „Wer hat zuletzt deployt“ je Projekt aus Anbieter-Daten (`creator`). (`DeployHistory.swift`)
 - Audit-Eintrag bei Rate-Limit-Sperre? ⏭ kein Sicherheitsbezug.
-- Export nur mit Face ID. (`AuditLogView`)
+- [x] Export nur mit Face ID. (`AuditLogView`)
 - Kurzbefehl „Audit-Log exportieren“ ⏭ (Export ohne Face ID wäre ein Abflussweg).
-- Größe des Audit-Logs in „Daten dieser App“. (`AppDataView.swift`)
-- Audit-Log-Ansicht Barrierefreiheit (Zeile als Satz).
-- Suchfeld im Audit-Log (Projekt, SHA).
-- Kopieren einer Zeile (maskiert).
+- [x] Größe des Audit-Logs in „Daten dieser App“. (`AppDataView.swift`)
+- [x] Audit-Log-Ansicht Barrierefreiheit (Zeile als Satz). (schon da: `AuditLogView.row` fasst die Zeile für VoiceOver zusammen)
+- [x] Suchfeld im Audit-Log (Projekt, SHA).
+- [x] Kopieren einer Zeile (maskiert).
 - Schlüssel `githubHost` (GHES), nur hier. (`ManagedConfig.swift`)
 - Verwaltete Schlüssel-Übergabe: MDM kann Token als „managed“ Wert setzen? [Rest offen]
 - MDM-Schlüssel für Sprache erzwingen? ⏭ iOS-Sprache je App reicht.
 - AppConfig für iPad-Mehrbenutzer (Shared iPad)? ⏭ Shared iPad nur für Bildung/Unternehmen mit verwalteten IDs; erst prüfen.
-- Logs und Env-Namen in sicherem Feld (Inhalt bei Aufnahme schwarz). (`BuildLogView`)
+- [x] Logs und Env-Namen in sicherem Feld (Inhalt bei Aufnahme schwarz). (`BuildLogView`)
 - Schlüssel mit `SecAccessControl` `.biometryCurrentSet` (Option „streng+“). (`Keychain.swift`)
 - Zertifikats-Pinning? ⏭ Anbieter wechseln Zertifikate ohne Ankündigung; Risiko des Ausfalls größer als Nutzen; Doku begründet.
 - Hintergrund-Schutzbild auch beim Teilen-Blatt und in Multitasking-Vorschau (vorhanden LockCover) – Prüfung für iPad Stage Manager.
-- Deploy-Bestätigung mit „Halten zum Bestätigen“ statt Tipp (Option). (`Asks.swift`)
+- [x] Deploy-Bestätigung mit „Halten zum Bestätigen“ statt Tipp (Option). (`Asks.swift`)
 - App-Integrität: App Attest? ⏭ braucht Server.
 - Debugger-Erkennung? ⏭ kaum Nutzen gegen gezielte Angriffe, stört Entwicklung.
-- Fein granulares Token: Repos ohne Zugriff erkennen (404 bei bekanntem Repo vom Mac-Snapshot). (`ClientGitHub.swift`)
-- Vercel-Token-Bereich (Team vs. persönlich) aus `/v5/user/tokens/current` lesen, wenn erlaubt. (`ClientVercel.swift`)
-- Vercel-Token-Ablauf (`expiresAt`) anzeigen und warnen. (`KeyHealth.swift`)
-- Test vor dem Speichern: neuer Schlüssel muss `whoami` bestehen, sonst nicht ersetzen. (`SettingsView.swift`) [Rest offen: kein Aussperren — S — Cloud — KeyPolicy]
-- Schlüssel nur im Arbeitsspeicher, solange nötig (`defer` Nullen von Data-Puffern, soweit Swift erlaubt). (`Keychain.swift`)
-- Einfüge-Erkennung: Zwischenablage nach Einfügen eines Schlüssels leeren (Angebot). (`SettingsView.swift`)
+- [x] Fein granulares Token: Repos ohne Zugriff erkennen (404 bei bekanntem Repo vom Mac-Snapshot). (`ClientGitHub.swift`)
+- [x] Vercel-Token-Bereich (Team vs. persönlich) aus `/v5/user/tokens/current` lesen, wenn erlaubt. (`ClientVercel.swift`)
+- [x] Vercel-Token-Ablauf (`expiresAt`) anzeigen und warnen. (`KeyHealth.swift`)
+- [x] Test vor dem Speichern: neuer Schlüssel muss `whoami` bestehen, sonst nicht ersetzen. (`SettingsView.swift`) [Rest offen: kein Aussperren — S — Cloud — KeyPolicy]
+- [x] Schlüssel nur im Arbeitsspeicher, solange nötig (`defer` Nullen von Data-Puffern, soweit Swift erlaubt). (`Keychain.swift`) (nicht gebaut: Swift kopiert den Puffer beim Schreiben, der Schlüssel lebt ohnehin als String weiter; wirkungslos)
+- [x] Einfüge-Erkennung: Zwischenablage nach Einfügen eines Schlüssels leeren (Angebot). (`SettingsView.swift`)
 - Schlüssel-Anzeige nur maskiert mit „Zeigen“ hinter Face ID, 10 s. (`SettingsView.swift`)
 - Hinweis bei gleichem Schlüssel auf vielen Geräten? ⏭ nicht feststellbar ohne Server.
 - GitHub-App-Installation statt Token (kurzlebige Tokens)? ⏭ braucht Server für JWT; Doku begründet. [Rest offen]
-- OAuth-Device-Flow für GitHub (kein Kopieren von Tokens). (`GitHubDeviceFlow.swift`)
-- Token-Widerruf beim Abmelden über API (GitHub OAuth `DELETE /applications/<id>/token` braucht Secret [Rest offen]
+- [x] OAuth-Device-Flow für GitHub (kein Kopieren von Tokens). (`GitHubDeviceFlow.swift`)
+- [x] Token-Widerruf beim Abmelden über API (GitHub OAuth `DELETE /applications/<id>/token` braucht Secret [Rest offen] (nicht gebaut: das Client-Secret darf nicht in die App; Löschen mit Widerrufsseite ist da)
 - Vercel-OAuth („Sign in with Vercel“) für Integrationen? ⏭ braucht Integration mit Server-Redirect.
-- Schlüssel-Sperre: falsches Token dreimal (`SettingsView.swift`)
+- [x] Schlüssel-Sperre: falsches Token dreimal (`SettingsView.swift`)
 - Hinweis, wenn Schlüssel kurz nach Mitarbeiter-Wechsel des Owners noch gilt? ⏭ App kennt keine HR-Daten.
-- Token mit SSO-Pflicht ohne Autorisierung erkennen (`X-GitHub-SSO: required; url=…`) und Link zum Autorisieren zeigen. (`ClientGitHub.swift`)
-- Partielle Ergebnisse wegen SSO („2 Orgs ausgeblendet“) in der Fußzeile. (`ListExtras.swift`)
-- Vercel-SSO-Pflicht für Team (`saml.enforced`) erkennen und Hinweis „Token muss nach SSO neu erstellt werden“. (`ClientVercel.swift`)
+- [x] Token mit SSO-Pflicht ohne Autorisierung erkennen (`X-GitHub-SSO: required; url=…`) und Link zum Autorisieren zeigen. (`ClientGitHub.swift`)
+- [x] Partielle Ergebnisse wegen SSO („2 Orgs ausgeblendet“) in der Fußzeile. (`ListExtras.swift`)
+- [x] Vercel-SSO-Pflicht für Team (`saml.enforced`) erkennen und Hinweis „Token muss nach SSO neu erstellt werden“. (`ClientVercel.swift`)
 - Schlüssel per AirDrop vom Kollegen? ⏭ nie: Schlüssel sind persönlich; Doku sagt es. [Rest offen]
 - Schlüssel-Import aus Datei? ⏭ zu leicht abfließend; nur Tippen, QR vom eigenen Mac, Device-Flow. [Rest offen]
 - Schlüssel in Erinnerungen/Notizen erkannt? ⏭ außerhalb der App.
-- Schlüssel-Test zeigt Antwortzeit je Anbieter (Netzwerkprobleme vs. (`KeyHealth.swift`)
-- Schlüssel-Zustand im Widget (Schloss-Symbol bei abgelaufenem Schlüssel). (`widgets/`)
-- Mitteilung „Schlüssel abgelaufen“ einmal, nicht bei jedem Abruf. (`NotePlan.swift`) [Rest offen: noch nicht verdrahtet]
-- Schlüssel-Felder per MDM sperren (`allowKeyEdit=false`) für vorkonfigurierte Geräte nach Einrichtung. (`ManagedConfig.swift`) [Rest offen: kein Austausch durch Nutzer — S — Cloud — ManagedConfig allowKeyEdit (nur L]
-- Hinweis, wenn Schlüssel ohne Face-ID-Bindung gespeichert (älter als strenger Schutz). (`KeyHealth.swift`) [Rest offen: ohne Face-ID-Bindung gespeichert (älter als strenger Schutz]
-- Schlüssel-Neuschreiben beim Umschalten des strengen Schutzes protokollieren. (`AuditLog.swift`) [Rest offen: noch nicht verdrahtet]
-- „Angemeldet als“ je Anbieter mit Login, E-Mail-Domain (nicht volle Adresse) und Team. (`AccountsView`)
-- GitHub-Teams des Logins lesen (`/user/teams`) für Rollen aus Teamzugehörigkeit. (`ClientGitHub.swift`)
+- [x] Schlüssel-Test zeigt Antwortzeit je Anbieter (Netzwerkprobleme vs. (`KeyHealth.swift`)
+- [x] Schlüssel-Zustand im Widget (Schloss-Symbol bei abgelaufenem Schlüssel). (`widgets/`)
+- [x] Mitteilung „Schlüssel abgelaufen“ einmal, nicht bei jedem Abruf. (`NotePlan.swift`) [Rest offen: noch nicht verdrahtet]
+- [x] Schlüssel-Felder per MDM sperren (`allowKeyEdit=false`) für vorkonfigurierte Geräte nach Einrichtung. (`ManagedConfig.swift`) [Rest offen: kein Austausch durch Nutzer — S — Cloud — ManagedConfig allowKeyEdit (nur L] (schon da: `keyEditRefusal`; Löschen und neu Eintragen bleibt absichtlich möglich, docs/MDM.md)
+- [x] Hinweis, wenn Schlüssel ohne Face-ID-Bindung gespeichert (älter als strenger Schutz). (`KeyHealth.swift`) [Rest offen: ohne Face-ID-Bindung gespeichert (älter als strenger Schutz]
+- [x] Schlüssel-Neuschreiben beim Umschalten des strengen Schutzes protokollieren. (`AuditLog.swift`) [Rest offen: noch nicht verdrahtet]
+- [x] „Angemeldet als“ je Anbieter mit Login, E-Mail-Domain (nicht volle Adresse) und Team. (`AccountsView`) (schon da: Login und Team im Schlüssel-Test; die E-Mail wird bewusst nie gelesen)
+- [x] GitHub-Teams des Logins lesen (`/user/teams`) für Rollen aus Teamzugehörigkeit. (`ClientGitHub.swift`) (schon da: `ApprovalFetch.teams` in `DeployGate.run`)
 - Vercel Access Groups lesen (`/v1/access-groups`) und je Projekt anzeigen. (`ClientVercel.swift`)
 - Render-Projekt-Umgebungen mit Schutz („protected environment“) lesen, wenn API es bietet. (`ClientRender.swift`)
-- Mitglieder eines Vercel-Teams mit Rolle (nur Admins sehen, App zeigt nur Zahl je Rolle). (`ClientVercel.swift`)
-- Hinweis „Mitglieder ohne 2FA“ (GitHub Org `filter=2fa_disabled`, nur Admins). (`ClientGitHub.swift`)
-- Org-Einstellung „2FA erforderlich“ lesen und anzeigen. (`ClientGitHub.swift`)
-- Org-Einstellung „Basisrechte der Mitglieder“ (read/write/admin) anzeigen, Warnung bei write/admin. (`ClientGitHub.swift`)
-- Externe Mitarbeiter (outside collaborators) mit Zugriff auf Deploy-Repos zählen. (`ClientGitHub.swift`)
-- Sicherheits-Übersicht „Org-Hygiene“ (2FA, Basisrechte, Owner-Zahl, externe). (`OrgHygieneView`)
-- Deploy-Schlüssel (Deploy Keys) der Repos zählen und Alter zeigen. (`ClientGitHub.swift`)
-- Repo-Webhooks zählen, unbekannte Ziele hervorheben (nur Hostnamen). (`ClientGitHub.swift`)
-- Installierte GitHub-Apps mit Repo-Zugriff zählen. (`ClientGitHub.swift`)
-- Branch-Schutz des Produktionszweigs je Repo anzeigen (Reviews, Status-Checks, Force-Push verboten). (`ClientGitHub.swift`)
-- Rulesets (neue GitHub-Regeln) zusätzlich zu Branch-Schutz lesen. (`ClientGitHub.swift`)
-- Signierte Commits Pflicht? Anzeige, ob wartende Commits verifiziert sind (`verification.verified`). (`PendingInfo.swift`)
-- Hinweis bei Commits von unbekannten Autoren (nicht Org-Mitglied). (`PendingInfo.swift`)
+- [x] Mitglieder eines Vercel-Teams mit Rolle (nur Admins sehen, App zeigt nur Zahl je Rolle). (`ClientVercel.swift`)
+- [x] Hinweis „Mitglieder ohne 2FA“ (GitHub Org `filter=2fa_disabled`, nur Admins). (`ClientGitHub.swift`)
+- [x] Org-Einstellung „2FA erforderlich“ lesen und anzeigen. (`ClientGitHub.swift`)
+- [x] Org-Einstellung „Basisrechte der Mitglieder“ (read/write/admin) anzeigen, Warnung bei write/admin. (`ClientGitHub.swift`)
+- [x] Externe Mitarbeiter (outside collaborators) mit Zugriff auf Deploy-Repos zählen. (`ClientGitHub.swift`)
+- [x] Sicherheits-Übersicht „Org-Hygiene“ (2FA, Basisrechte, Owner-Zahl, externe). (`OrgHygieneView`)
+- [x] Deploy-Schlüssel (Deploy Keys) der Repos zählen und Alter zeigen. (`ClientGitHub.swift`)
+- [x] Repo-Webhooks zählen, unbekannte Ziele hervorheben (nur Hostnamen). (`ClientGitHub.swift`)
+- [x] Installierte GitHub-Apps mit Repo-Zugriff zählen. (`ClientGitHub.swift`)
+- [x] Branch-Schutz des Produktionszweigs je Repo anzeigen (Reviews, Status-Checks, Force-Push verboten). (`ClientGitHub.swift`)
+- [x] Rulesets (neue GitHub-Regeln) zusätzlich zu Branch-Schutz lesen. (`ClientGitHub.swift`)
+- [x] Signierte Commits Pflicht? Anzeige, ob wartende Commits verifiziert sind (`verification.verified`). (`PendingInfo.swift`)
+- [x] Hinweis bei Commits von unbekannten Autoren (nicht Org-Mitglied). (`PendingInfo.swift`)
 - Commit-Autor vs. Committer unterschiedlich (Web-Merge ok, sonst Hinweis)? ⏭ zu viele Fehlalarme.
 - Passkeys für App-Sperre? ⏭ Face ID/Gerätecode reichen; Passkeys gehören zu Websites.
-- Erkennen, dass iCloud Keychain nicht verfügbar ist, und QR anbieten. (`ConnectMac.swift`)
+- [x] Erkennen, dass iCloud Keychain nicht verfügbar ist, und QR anbieten. (`ConnectMac.swift`) (schon da, soweit möglich: iOS sagt den Zustand nicht; QR wird immer angeboten, nach zwei Minuten mit den Ursachen)
 - Org-Avatar? ⏭ Bildabruf von fremden Hosts (avatars.githubusercontent.com) verboten.
-- Rollen-Matrix als JSON (`docs/roles.json`) als gemeinsame Quelle für CLI, App und Doku.
-- Swift-Test liest `docs/roles.json` und vergleicht mit `Roles.swift`. (`ios/Tests`)
-- Bash liest `docs/roles.json` mit jq für `deploys team whoami`. (`lib/team.sh`)
+- [x] Rollen-Matrix als JSON (`docs/roles.json`) als gemeinsame Quelle für CLI, App und Doku.
+- [x] Swift-Test liest `docs/roles.json` und vergleicht mit `Roles.swift`. (`ios/Tests`)
+- [x] Bash liest `docs/roles.json` mit jq für `deploys team whoami`. (`lib/team.sh`)
 - Hinweis an Nutzer, wenn Rolle sich ändert („Du bist jetzt Beobachter für shop“). (`NotePlan.swift`)
-- Rollenwechsel bei laufender Bestätigung (Deploy-Dialog offen) (`Asks.swift`) [Rest offen]
-- Reine Logik Rechteprüfung unmittelbar vor dem POST (nicht nur beim Anzeigen). (`Roles.swift`)
-- Test: Rechte entzogen zwischen Anzeige und Bestätigung
-- Doku `SECURITY-MODEL.md`: Rolle ist UI-Schranke, echte Grenze ist der Anbieter.
+- [x] Rollenwechsel bei laufender Bestätigung (Deploy-Dialog offen) (`Asks.swift`) [Rest offen]
+- [x] Reine Logik Rechteprüfung unmittelbar vor dem POST (nicht nur beim Anzeigen). (`Roles.swift`)
+- [x] Test: Rechte entzogen zwischen Anzeige und Bestätigung
+- [x] Doku `SECURITY-MODEL.md`: Rolle ist UI-Schranke, echte Grenze ist der Anbieter. (schon da: Abschnitt zu Rollen, „keine Zugriffskontrolle“)
 - Firmen-Kennzeichnung im App-Icon? ⏭ alternatives Icon für verwaltete Geräte (rotes Band)
 - [x] Verwaltete Geräte: Demo-Modus aus und Hinweis. (`ManagedConfig.swift`) (gab es schon: `allowDemoMode`)
 - [x] Reine Logik Repo-Filter nach Org (Groß/Klein egal). (`AccountScope.swift`) (gab es schon: `ManagedConfig.repoAllowed`)

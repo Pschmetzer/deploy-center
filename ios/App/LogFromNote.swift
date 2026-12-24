@@ -32,6 +32,8 @@ struct LogFromNote: ViewModifier {
                         .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Close", "Schließen")) { close() } } }
                 }
             }
+            // As every sheet: covered while the screen is recorded or mirrored, and in the app switcher.
+            .sheetExtras(store)
             .presentationSizing(.page)
             .presentationDetents([.large])
         }

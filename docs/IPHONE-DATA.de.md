@@ -78,6 +78,21 @@ nur nach einem Tipp und Face ID (oder dem Gerätecode); `ios/Tests/check-securit
 | `GET` | api.github.com | `/repos/{}/issues/{}/events` | wer ein deploy-approved-by:-Label gesetzt hat | - |
 | `GET` | api.github.com | `/repos/{}/collaborators/{}/permission` | ob jemand, der freigibt, pushen darf (nur dann zählt es) | - |
 | `GET` | api.github.com | `/orgs/{}/members/{}` | ob die Person eines Labels Mitglied ist (nur mit membersOnly) | - |
+| `GET` | api.github.com | `/orgs/{}` | 2FA-Pflicht und Basisrechte, unter „Org-Hygiene“ | - |
+| `GET` | api.github.com | `/orgs/{}/members` | Zahl der Mitglieder, Inhaber und Mitglieder ohne 2FA; wer der wartenden Autoren Mitglied ist | - |
+| `GET` | api.github.com | `/orgs/{}/outside_collaborators` | Zahl der externen Mitarbeiter | - |
+| `GET` | api.github.com | `/orgs/{}/installations` | Zahl der installierten GitHub-Apps und derer mit allen Repositories | - |
+| `GET` | api.github.com | `/repos/{}/branches/{}` | ob der Produktionszweig geschützt ist, unter „Repository-Schutz“ | - |
+| `GET` | api.github.com | `/repos/{}/branches/{}/protection` | die klassischen Schutzregeln | - |
+| `GET` | api.github.com | `/repos/{}/rules/branches/{}` | die geltenden Rulesets | - |
+| `GET` | api.github.com | `/repos/{}/keys` | Zahl der Deploy-Schlüssel, Alter und Schreibrecht | - |
+| `GET` | api.github.com | `/repos/{}/hooks` | die Hostnamen der Webhooks (Adressen werden nicht behalten) | - |
+| `GET` | api.vercel.com | `/v5/user/tokens/current` | ob der Schlüssel einem Team oder dem Konto gehört und wann er endet (Schlüssel-Test) | - |
+| `GET` | api.vercel.com | `/v3/events` | die neuesten Konto- oder Team-Ereignisse, mit maskierten Geheimnissen | - |
+| `GET` | api.vercel.com | `/v3/teams/{}/members` | Mitglieder des Teams, je Rolle gezählt (keine Namen) | - |
+
+Die Org- und Repository-Abfragen brauchen mehr, als der empfohlene Nur-Lese-Schlüssel haben mag; dann steht dort
+„mit diesem Schlüssel nicht lesbar“. Nach einem weiteren Schlüssel wird nie gefragt.
 
 Die vollständige Antwort auf „was kann die App bei den Hostern ändern“: einen Deploy starten, abbrechen und zurückrollen, einen
 Render-Dienst pausieren, fortsetzen und neu starten, und Renders Auto-Deploy schalten. Sie kann keine Projekte anlegen
@@ -124,7 +139,7 @@ Wie die App mit ihnen spricht:
 | Mac-Fernsteuerung: Ausgang, ausgeführte Befehle, Favoriten | `remoteLog`, `remoteShellHistory`, `remoteFavs` | App-Einstellungen | App löschen |
 | Verfolgte Builds | `followedRuns` | App-Einstellungen | wenn der Build endet |
 | Letzte Suchen | `recentSearches` | App-Einstellungen | durch dich |
-| Sperre und Datenschutz | `lockGraceMinutes`, `lockOnOpen`, `biometricsOnly`, `strictKeys`, `typeToConfirm`, `maskNames`, `noSpotlight`, `maskIPs`, `historyRetentionDays`, `hideAuthors`, `noCommitCache` (Commit-Texte werden nicht auf dem Gerät gespeichert), `alwaysCover`, `roleLocal`, `undoSeconds`, `idleLockMinutes`, `biometryStateHash`, `auditLogCommitTitles`, `auditRetentionDays`, `auditInstallID` (eine Zufalls-Kennung; ihr Hash benennt dieses Gerät in einem Audit-Export), `screenshotHintAt`, `securityCheckLast` (Ampeln des Sicherheits-Checks beim letzten App-Update) | App-Einstellungen | App löschen |
+| Sperre und Datenschutz | `lockGraceMinutes`, `lockOnOpen`, `biometricsOnly`, `strictKeys`, `typeToConfirm`, `holdToConfirm`, `lastSeenRole` (um einen Rollenwechsel zu melden), `keyStrict.*` (ob ein Schlüssel mit strengem Schutz geschrieben wurde), `keyTestAttempts.*` (abgelehnte Schlüssel-Tests), `keyHealth.expiry.*` und `keyExpiryNoted.*` (wann ein Token endet und was gemeldet wurde), `maskNames`, `noSpotlight`, `maskIPs`, `historyRetentionDays`, `hideAuthors`, `noCommitCache` (Commit-Texte werden nicht auf dem Gerät gespeichert), `alwaysCover`, `roleLocal`, `undoSeconds`, `idleLockMinutes`, `biometryStateHash`, `auditLogCommitTitles`, `auditRetentionDays`, `auditInstallID` (eine Zufalls-Kennung; ihr Hash benennt dieses Gerät in einem Audit-Export), `screenshotHintAt`, `securityCheckLast` (Ampeln des Sicherheits-Checks beim letzten App-Update) | App-Einstellungen | App löschen |
 | Mitteilungen | `notify`, `backgroundWifiOnly`, `notifyFailuresOnly`, `notifyMutedProjects`, `notesMutedUntil`, `quietOn`, `quietFrom`, `quietTo`, `quietWeekend`, `summaryOn`, `summaryTime`, `eveningOn`, `eveningTime`, `focusFailuresOnlySince`, `liveForForeignBuilds`, `badgeFailed`, `badgeApprovals`, `notesAskDeclined`, `enterpriseNotesOff` | App-Einstellungen | App löschen |
 | Was schon gemeldet wurde (damit nichts doppelt kommt) | `failureReminded`, `staleNoted`, `queueNoted`, `feedNoted`, `causeMemo`, `lastChangeAt`, `lastSeenAt`, `healthSeenOutages`, `healthTrend` | App-Einstellungen | überschrieben; „Alle Schlüssel entfernen“ |
 | Listen-Einstellungen | `costLine`, `listSort`, `recentDays`, `linksInApp`, `envSort`, `envGrouping`, `logWrap`, `logLineNumbers`, `logFontStep`, `logJumpToError`, `hintFeedback`, `badgeOff`, `resetTipsOnLaunch`, `groupByRepo`, `onlyChanged`, `collapsedRepos`, `rowDensity`, `pinnedProjects`, `snoozedProjects`, `todayCardDark`, `hapticsOff`, `showTips`, `showHealthCard`, `liveSectionCollapsed`, `autopilotCollapsed`, `insightsTipHidden`, `pullsHideBots`, `pullsOrder`, `autoHintDismissedCount` | App-Einstellungen | App löschen |
