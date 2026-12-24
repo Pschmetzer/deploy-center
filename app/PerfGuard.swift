@@ -575,6 +575,7 @@ struct PerfPanel: View {
                     Text(Demo.mask(d.stack) + " – \(PerfText.gb(d.memMB))" + (d.active ? L(" (in use)", " (in Benutzung)") : L(" (idle)", " (ungenutzt)")))
                         .font(.callout).lineLimit(1)
                     Spacer()
+                    if perf.busy.contains("stack:\(d.stack)") { ProgressView().controlSize(.small) }
                     // A stack in use says so on the button itself; "Wake" below brings a stopped one back.
                     Button(d.active ? L("Stop anyway", "Trotzdem stoppen") : L("Stop", "Stoppen")) { Task { await perf.act(d.stack, wake: false) } }
                         .controlSize(.small).disabled(d.always || perf.busy.contains("stack:\(d.stack)")).tint(d.active ? .orange : nil)
@@ -584,6 +585,7 @@ struct PerfPanel: View {
                 HStack {
                     Text(Demo.mask(k) + L(" (stopped)", " (gestoppt)")).font(.callout)
                     Spacer()
+                    if perf.busy.contains("stack:\(k)") { ProgressView().controlSize(.small) }
                     Button(L("Wake", "Wecken")) { Task { await perf.act(k, wake: true) } }.controlSize(.small)
                         .disabled(perf.busy.contains("stack:\(k)"))
                 }

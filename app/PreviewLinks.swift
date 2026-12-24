@@ -47,7 +47,7 @@ enum PreviewLinks {
     /// Asks every host, copies the list and says how many. Off the main thread while the hosts answer.
     /// Says at once that it is looking (the hosts can take up to two minutes) and names a failure or a timeout as one.
     @MainActor static func copy(_ store: Store) async {
-        store.show(Store.Toast(text: L("Looking for previews …", "Suche Vorschauen …"), ok: true))
+        store.show(Store.Toast(text: L("Looking for previews …", "Suche Vorschauen …"), ok: true, urgent: true))
         let data: Data
         do { data = try await Tool.run(["preview-links", "--json"], timeout: 120) } catch {
             let reason = (error as? ToolError)?.message ?? error.localizedDescription

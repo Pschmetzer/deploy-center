@@ -79,8 +79,8 @@ import AppKit
     let mine = TaskPreset(id: "m", name: "Mine", blocks: ["bugs", "custom"], model: "sonnet", at: "01:00")
     let ex = PresetRules.exportFile([mine], blocks: local + [TaskBlock(id: "custom", name: "Custom", text: "do x")])
     expect("export: used blocks with text", ex.blocks.map(\.id), ["bugs", "custom"])
-    let back = PresetRules.readFile(try! JSONEncoder().encode(ex))
-    expect("file: new form round-trips", back == ex, true)
+    let readBack = PresetRules.readFile(try! JSONEncoder().encode(ex))
+    expect("file: new form round-trips", readBack == ex, true)
     expect("file: old list still read", PresetRules.readFile(try! JSONEncoder().encode([mine]))?.blocks.isEmpty ?? false, true)
     expect("file: junk is none", PresetRules.readFile(Data("{}".utf8)) == nil, true)
     let pl = PresetRules.plan(ex, into: [], blocks: local, newId: { "n" })
@@ -90,4 +90,6 @@ import AppKit
     expect("plan: same name and text under another id is reused", PresetRules.plan(ex, into: [], blocks: other).presets.first?.blocks.first ?? "", "z")
     let old = PresetRules.PresetFile(presets: [mine])
     expect("plan: old file drops blocks that are not here", PresetRules.plan(old, into: [], blocks: local).presets.first?.blocks ?? [], ["bugs"])
+    let secretBlock = TaskBlock(id: "k", name: "Key", text: "token ghp_" + String(repeating: "a", count: 36))
+    expect("export: a block that looks like a secret stays out", PresetRules.exportFile([TaskPreset(id: "s", name: "S", blocks: ["k"], model: "sonnet", at: "01:00")], blocks: [secretBlock]).blocks.isEmpty, true)
 }

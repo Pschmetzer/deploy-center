@@ -183,11 +183,16 @@ enum PresetRules {
         var blocks: [TaskBlock] = []
     }
 
-    /// The file for these presets: each with the blocks it uses, once, in the order first met. Pure.
+    /// True when a block's text looks like it holds a secret (a key, token or password): as `deploys tasks export`, such a
+    /// block is neither written to a file nor taken from one. Pure.
+    static func looksSecret(_ b: TaskBlock) -> Bool { LogTools.maskSecrets(b.text) != b.text }
+
+    /// The file for these presets: each with the blocks it uses, once, in the order first met; a block that looks like it
+    /// holds a secret is left out. Pure.
     static func exportFile(_ presets: [TaskPreset], blocks: [TaskBlock]) -> PresetFile {
         var used: [String] = []
         for p in presets { for id in p.blocks where !used.contains(id) { used.append(id) } }
-        return PresetFile(presets: presets, blocks: used.compactMap { id in blocks.first { $0.id == id } })
+        return PresetFile(presets: presets, blocks: used.compactMap { id in blocks.first { $0.id == id && !looksSecret($0) } })
     }
 
     /// The file's content: the new form, or the old list of presets. Nil for anything else. Pure.
@@ -211,8 +216,9 @@ enum PresetRules {
     /// is dropped, and a preset left with none is not taken. A taken preset id gets a new one. Pure.
     static func plan(_ file: PresetFile, into list: [TaskPreset], blocks: [TaskBlock], newId: () -> String = { UUID().uuidString }) -> ImportPlan {
         var all = blocks, added: [TaskBlock] = [], map: [String: String] = [:]
-        for b in file.blocks {
+        for b in file.blocks where !looksSecret(b) {
             if let same = all.first(where: { $0.name == b.name && $0.text == b.text }) { map[b.id] = same.id; continue }
+            var b = b; if b.id.count > 36 { b.id = String(b.id.prefix(36)) }
             if let next = TaskTemplates.adding(b, to: all), let n = next.last { all = next; added.append(n); map[b.id] = n.id }
         }
         var out = list
@@ -657,12 +663,19 @@ struct PresetManagerView: View {
         NSApp.activate(ignoringOtherApps: true)
         guard a.runModal() == .alertFirstButtonReturn else { return }
         if !plan.newBlocks.isEmpty {
-            let out = TasksFileOut(perDay: s.perDay, perTask: s.perTask, blocks: plan.blocks, tasks: s.tasks.map(\.saved))
+            // Read again after the confirmation: a task changed meanwhile (switched off, edited) must not be overwritten.
+            guard await reload(), let fresh = status else { return }
+            let again = PresetRules.plan(file, into: presets, blocks: fresh.blocks)
+            guard again.newBlocks.map(\.name) == plan.newBlocks.map(\.name) else {
+                message = L("The tasks changed while you were confirming. Import again.", "Die Aufgaben haben sich währenddessen geändert. Bitte noch einmal importieren."); failed = true; return
+            }
+            let out = TasksFileOut(perDay: fresh.perDay, perTask: fresh.perTask, blocks: again.blocks, tasks: fresh.tasks.map(\.saved))
             guard let d = try? JSONEncoder().encode(out), let text = String(data: d, encoding: .utf8) else { return }
             await run(["tasks", "save"], stdin: text)   // reloads the status
-            guard status?.blocks == plan.blocks else { return }   // not saved: the message of run says why
+            guard status?.blocks == again.blocks else { return }   // not saved: the message of run says why
         }
-        storePresets(plan.presets)
+        // The presets as they are now (one may have been saved while the blocks were written), with the imported ones added.
+        storePresets(PresetRules.plan(file, into: presets, blocks: status?.blocks ?? s.blocks).presets)
         message = plan.newBlocks.isEmpty
             ? L("Imported \(added) presets.", "\(added) Presets importiert.")
             : L("Imported \(added) presets and \(plan.newBlocks.count) new blocks.", "\(added) Presets und \(plan.newBlocks.count) neue Bausteine importiert.")
