@@ -19,13 +19,14 @@ morning_from() {
   jq -cRs --argjson now "$1" --argjson h "$2" --slurpfile prs <(printf '%s' "$3") --argjson af "$4" --argjson w "$5" '
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
+    def prmerge: .platform == "github" and ((.name // "") | tostring | contains("#"));
     def started: (.result == "live" and (.platform | IN("cli", "claude", "disk") | not)) or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
     ($now - $h * 3600) as $since
     | [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t >= $since and .t <= $now) ] as $l
     | {hours:$h, since:($since | todate), until:($now | todate),
        deployed:($l | map(select(started)) | map({name:(.name // "" | clean), platform:(.platform // "" | clean)}) | unique),
        # Open failures only: a later start or live of the same project has repaired it.
-       failed:($l | map(select(started or .result == "failed")) | group_by([.platform, .name]) | map(sort_by(.t) | last | select(.result == "failed"))
+       failed:($l | map(select(started or (.result == "failed" and (prmerge | not)))) | group_by([.platform, .name]) | map(sort_by(.t) | last | select(.result == "failed"))
          | map({name:(.name // "" | clean), platform:(.platform // "" | clean), detail:((.detail // "") | clean)}) | unique_by(.name + .platform)),
        merged:([($prs[0].events // [])[] | select(.kind == "merge" and .result == "merged" and (.at // 0) >= $since)
          | {repo:(.repo // "" | clean), pr:(.pr // null), title:((.title // "") | clean)}] | unique_by(.repo + "#" + (.pr | tostring))),

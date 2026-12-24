@@ -57,7 +57,7 @@ disk_done_worktrees() {  # disk_done_worktrees [named]: named = merged worktrees
         case "$wt" in "$repo"/.claude/worktrees/?*|"$rr"/.claude/worktrees/?*) [ "$scope" = claude ] || continue ;; *) [ "$scope" = named ] || continue ;; esac
         [ -d "$wt" ] && [ ! -L "$wt" ] && [ "$locked" = 0 ] && [ -n "$br" ] || continue
         head="$(git -C "$wt" rev-parse -q --verify HEAD 2>/dev/null)" || continue
-        if ! printf '%s\n' "$merged" | grep -qxF "$br"$'\t'"$head"; then
+        if ! grep -qxF "$br"$'\t'"$head" <<<"$merged"; then
           [ -n "$main" ] && git -C "$repo" merge-base --is-ancestor "$head" "$main" 2>/dev/null || continue
         fi
         [ -z "$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)" ] || continue
@@ -280,8 +280,8 @@ disk_scratch_list() {
       case "$real" in "$hreal"/?*) ;; *) echo "scratch: outside the home folder, kept: $d" >&2; continue ;; esac
       case "$real" in "$hreal"/Library|"$hreal"/Library/*|"$hreal"/.cache|"$hreal"/.cache/huggingface*) continue ;; esac
       ! disk_recent "$days" "$real" || continue
-      if printf '%s\n' "$ps_out" | grep -qF -e "$d" -e "$real"; then echo "scratch: in use, kept: $d" >&2; continue; fi
-      if printf '%s\n' "$open_out" | grep -qF -e "$real/" -e "$d/"; then echo "scratch: open file, kept: $d" >&2; continue; fi
+      if grep -qF -e "$d" -e "$real" <<<"$ps_out"; then echo "scratch: in use, kept: $d" >&2; continue; fi
+      if grep -qF -e "$real/" -e "$d/" <<<"$open_out"; then echo "scratch: open file, kept: $d" >&2; continue; fi
       local pf live=0
       for pf in "$real/postmaster.pid" "$real"/*/postmaster.pid; do
         [ -f "$pf" ] || continue; pid="$(head -1 "$pf" 2>/dev/null)"

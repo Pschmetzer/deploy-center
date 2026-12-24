@@ -3777,7 +3777,7 @@ case "${1:-} ${2:-}" in
       local_o="$o"
       [ "$(has jq)" = false ] || local_o="$(printf '%s' "$o" | jq -c 'def first_of: map(select(. != null)) | .[0];
         . + {keySource: ([.keySource, .tokenSource, .renderKeySource, (.key | strings)] | first_of),
-             keyOk: ([.keyOk, .tokenOk, .tokenValid, .credentialsValid, .renderKeyOk] | first_of), error: (.error // null)}' 2>/dev/null)" || local_o="$o"
+             keyOk: ([.keyOk, .tokenOk, .tokenValid, .credentialsValid, .renderKeyOk, (if .vercelCli then .vercelLoggedIn else null end)] | first_of), error: (.error // .renderKeyError // .vercelError)}' 2>/dev/null)" || local_o="$o"
       pn="$pn,\"$p\":${local_o:-$o}"
       # Objects with plain keys (provider, key, tokenOk, error: Netlify, Coolify and others) also go
       # under the provider's name at the top: side by side, the last one would win. Vercel, Render
@@ -3817,7 +3817,7 @@ case "${1:-} ${2:-}" in
       printf '%s\n' "$dout"
       [ -z "$dstrict" ] || exit 1
     elif [ -n "$dtext" ]; then
-      dout="$(printf '%s' "$dj" | jq -r --arg hjq "$(install_hint jq)" --arg hgh "$(install_hint gh)" --arg hperl "$(install_hint perl)" --arg hcurl "$(install_hint curl)" '
+      dout="$(printf '%s' "$dj" | jq -r --arg hjq "$(install_hint jq)" --arg hgh "$(install_hint gh)" --arg hperl "$(install_hint perl)" --arg hcurl "$(install_hint curl)" "$FIXES_HOST_JQ"'
         def m($b; $t; $fix): (if $b then "ok   " else "FIX  " end) + $t + (if $b then "" else "   -> " + $fix end);
         m(.jq; "jq"; $hjq), m(.githubCli; "gh (GitHub CLI)"; $hgh),
         m(.githubLoggedIn; "gh is logged in"; "gh auth login"), m(.perl; "perl"; $hperl + "   (masking and time limits need it)"),
@@ -3827,7 +3827,7 @@ case "${1:-} ${2:-}" in
         (if .readonly then "NOTE observer mode is on: deploys readonly off" else empty end),
         (if .githubRateLimit then "     GitHub budget: \(.githubRateLimit.remaining) of \(.githubRateLimit.limit) calls left" else empty end),
         (if (.jobsMissing | length) > 0 then "FIX  a scheduled job lost a tool on its PATH: \(.jobsMissing | join(", ")); run its schedule on again" else empty end),
-        (.providers // {} | to_entries[] | "     \(.key): \(.value | del(.provider) | tojson | .[0:150])")')"
+        (.providers // {} | to_entries[] | hostfix(.key; .value) as $f | if $f then "FIX  \($f.problem)   -> \($f.command)" elif .value.keyOk == true then "ok   \(.key): the key works" else "     \(.key): \(.value | del(.provider) | tojson | .[0:150])" end)')"
       # Helpers the commands call (each missing one stops only that command, with a message of its own):
       # "ok" when found, "off" with what stops working when not. Only perl, curl, jq and gh can be a FIX.
       dtool() {  # dtool <program> <what needs it>

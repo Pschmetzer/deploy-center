@@ -4,9 +4,17 @@
 # It only shows. It runs nothing and changes nothing: every suggestion is a command for you to read and
 # type yourself. Sourced by deploys; uses CONFIG_DIR, WINDOW, WINDOW_LINT and json from there.
 
+# A host whose key is rejected or whose check failed, as {problem, command}, else null: doctor --fix and doctor --text.
+# Only an answer about the key leads to set-key; a network error must not suggest a new one.
+FIXES_HOST_JQ='def hostfix($p; $v): ($v.error // "" | tostring) as $e
+  | if $v.tokenOk == false or $e != "" then
+      {problem:"\($p): \(if $e != "" then $e[0:100] else "the key does not work" end)",
+       command:(if $e == "" or (($e | test("no answer|HTTP (000|429|5[0-9][0-9])") | not) and ($e | test("\\b40[13]\\b|[Uu]nauthori[sz]ed|forbidden|token|key|credential|log ?in"; "i"))) then "deploys \($p) set-key" else "deploys doctor   (no key problem: check the network, then run it again)" end)}
+    else null end;'
+
 # fixes_from <doctor json>: [{problem, command}] from what doctor knows (the same facts as doctor --text).
 fixes_from() {
-  jq -c '
+  jq -c "$FIXES_HOST_JQ"'
     [ (if .jq != true then {problem:"jq is missing", command:"brew install jq"} else empty end),
       (if .githubCli != true then {problem:"gh (GitHub CLI) is missing", command:"brew install gh"} else empty end),
       (if .githubCli == true and .githubLoggedIn != true then {problem:"gh is not logged in", command:"gh auth login"} else empty end),
@@ -14,11 +22,7 @@ fixes_from() {
       (if .curl != true then {problem:"curl is missing", command:"install curl"} else empty end),
       (if .configWritable != true then {problem:"the settings folder is not writable", command:"chmod u+w the folder in DEPLOYS_CONFIG (default ~/.config/deploys)"} else empty end),
       ((.jobsMissing // [])[] | {problem:"the scheduled job \"\(.)\" lost a tool on its PATH", command:"deploys \(split(":")[0]) schedule on"}),
-      ((.providers // {}) | to_entries[]
-        | select((.value.tokenOk == false) or (.value.error != null and (.value.error | type) == "string" and .value.error != ""))
-        | (.value.error // "" | tostring) as $e
-        | {problem:"\(.key): \(if $e != "" then $e[0:100] else "the key does not work" end)",
-           command:(if $e == "" or ($e | test("HTTP 40[13]|401|403|[Uu]nauthori[sz]ed|forbidden|token|key"; "i")) then "deploys \(.key) set-key" else "deploys doctor   (no key problem: check the network and try again)" end)}),
+      ((.providers // {}) | to_entries[] | hostfix(.key; .value) // empty),
       (if .readonly == true then {problem:"observer mode is on: commands that change something are refused", command:"deploys readonly off"} else empty end)
     ]' 2>/dev/null <<<"$1" || echo '[]'
 }

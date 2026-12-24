@@ -396,6 +396,20 @@ changed_filter() {
       elif $s == "name" then sort_by(.name | ascii_downcase) else . end'
 }
 
+# journal_archives_copy <folder> <to>: the journal-archive-*.jsonl files (older lines the app moved out of the journal;
+# they only ever grow). A file there is replaced only by one that starts with it, so a cut-off one never takes the good
+# copy along. --keep does not touch them.
+journal_archives_copy() {
+  local a t
+  for a in "$1"/journal-archive-*.jsonl; do
+    [ -s "$a" ] || continue; t="$2/${a##*/}"
+    ! cmp -s "$a" "$t" || continue
+    if [ -s "$t" ] && ! head -c "$(wc -c < "$t" | tr -d ' ')" "$a" | cmp -s - "$t"; then echo "Kept $t as it is: $a is not a longer version of it." >&2; continue; fi
+    ( umask 077; cp "$a" "$t.tmp" ) && chmod 600 "$t.tmp" && mv "$t.tmp" "$t" || { rm -f "$t.tmp"; echo "Could not write $t" >&2; return 1; }
+    echo "Copied ${a##*/} to $2"
+  done
+}
+
 # journal_backup_main [--dir <folder>] [--keep 30]: `deploys journal backup` — a copy of the journal in a folder
 # (config/backups by default; folder 0700, file 0600), checked first like `journal verify`. A broken chain is backed up
 # all the same (it is evidence), with "-broken" in the name, said, and the exit is 1. Nothing is written when the journal
@@ -415,6 +429,7 @@ journal_backup_main() {
   v="$(json=1 "$SELF" journal verify --json 2>/dev/null)" || true   # exit 1 when broken: the JSON says how
   broken="$(jq -r 'if (.broken | type) == "array" then (.broken | length) else "?" end' <<<"${v:-null}" 2>/dev/null)"; [ -n "$broken" ] || broken="?"
   ( umask 077; mkdir -p "$dir" ) || die "Could not make $dir"
+  journal_archives_copy "$(dirname "$jf")" "$dir" || die "Could not back up the journal's archives"
   last="$(journal_backup_files "$dir" | head -n 1)"
   if [ -n "$last" ] && cmp -s "$jf" "$dir/$last"; then echo "The journal is the same as $last: no new copy."
   else
@@ -468,6 +483,7 @@ journal_restore_main() {
   echo "  the copy: $src_n line(s), chain $(if [ "$broken" = 0 ]; then echo "holds"; else echo "BROKEN at $broken place(s)"; fi)"
   echo "  the journal now: $now_n line(s); $lost of them are not in the copy and would be gone (a copy of them is made first)"
   if [ "$broken" != 0 ] && [ -z "$broken_ok" ]; then die "The copy's chain does not hold (deploys journal verify): add --allow-broken to restore it all the same"; fi
+  echo "  archives beside the copy come back where they are missing or cut off"
   [ -n "$yes" ] || { echo "Nothing was changed. To restore it: deploys journal restore $src --yes"; return 0; }
   require_write "journal restore"
   # The copy is checked, not the exit code: a backup of a broken journal is written (as …-broken.jsonl) and then
@@ -478,8 +494,10 @@ journal_restore_main() {
   fi
   mkdir -p "$(dirname "$jf")" 2>/dev/null || die "No folder for $jf"
   file_lock "$jf" 0 || die "The journal is in use (its lock is held); try again in a moment"
-  if ( umask 077; cp "$src" "$jf.restore.$$" ) && mv -f "$jf.restore.$$" "$jf"; then rm -f "$jf.head" 2>/dev/null; file_unlock "$jf"
+  if ( umask 077; cp "$src" "$jf.restore.$$" ) && mv -f "$jf.restore.$$" "$jf"; then rm -f "$jf.head" 2>/dev/null
   else rm -f "$jf.restore.$$"; file_unlock "$jf"; die "Could not write $jf"; fi
+  journal_archives_copy "$(dirname "$src")" "$(dirname "$jf")" || { file_unlock "$jf"; die "The journal is restored, but not every archive beside the copy came back."; }
+  file_unlock "$jf"
   echo "Restored the journal from $src ($src_n lines). The journal before is in $dir."
 }
 

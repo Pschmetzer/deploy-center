@@ -22,6 +22,8 @@ now="$(date +%s)"; iso() { date -u -r "$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || da
   echo "{\"at\":\"$(iso $((now - 3600)))\",\"platform\":\"vercel\",\"name\":\"shop\",\"result\":\"other\",\"detail\":\"Started by deploy-changed from the terminal\"}"
   echo "{\"at\":\"$(iso $((now - 1800)))\",\"platform\":\"vercel\",\"name\":\"shop\",\"result\":\"live\",\"detail\":\"ok\"}"
   echo "{\"at\":\"$(iso $((now - 1200)))\",\"platform\":\"render\",\"name\":\"api\",\"result\":\"failed\",\"detail\":\"build failed\"}"
+  # A pull request that could not be merged is no failed build (isPRMerge in the app).
+  echo "{\"at\":\"$(iso $((now - 900)))\",\"platform\":\"github\",\"name\":\"acme/web#12\",\"result\":\"failed\",\"detail\":\"merge conflict\"}"
   echo "{\"at\":\"$(iso $((now - 200000)))\",\"platform\":\"render\",\"name\":\"old\",\"result\":\"failed\",\"detail\":\"long ago\"}"
   echo "not json"
 } > "$DEPLOYS_JOURNAL"

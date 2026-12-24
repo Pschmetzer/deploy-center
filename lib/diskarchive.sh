@@ -100,8 +100,8 @@ disk_archive_list() {
       case "$repo" in */.claude/worktrees/*) continue ;; esac
       clean_recent "$repo" "$days" && continue
       [ -z "$(disk_archive_block "$repo")" ] || continue
-      printf '%s\n' "$cwds" | grep -qxF "$(cd "$repo" && pwd -P)" && continue
-      printf '%s\n' "$cwds" | grep -qF "$(cd "$repo" && pwd -P)/" && continue
+      grep -qxF "$(cd "$repo" && pwd -P)" <<<"$cwds" && continue
+      grep -qF "$(cd "$repo" && pwd -P)/" <<<"$cwds" && continue
       url="$(git -C "$repo" remote get-url origin 2>/dev/null || git -C "$repo" remote get-url "$(git -C "$repo" remote | head -n 1)" 2>/dev/null)"
       printf '%s\t%s\t%s\n' "$(disk_kb "$repo")" "$repo" "$url"
     done

@@ -20,9 +20,10 @@ digest_from() {
   jq -cRs --argjson now "$1" --argjson days "$2" '
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
+    def prmerge: .platform == "github" and ((.name // "") | tostring | contains("#"));
     def started: (.result == "live" and (.platform | IN("cli", "claude", "disk") | not)) or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
     ($now - $days * 86400) as $since
-    | [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t >= $since and .t <= $now) ] as $l
+    | [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t >= $since and .t <= $now and ((.result == "failed" and prmerge) | not)) ] as $l
     | ($l | map(select(started))) as $d
     | ($l | map(select(.result == "failed"))) as $f
     | def n($r): $l | map(select(.result == $r)) | length;
