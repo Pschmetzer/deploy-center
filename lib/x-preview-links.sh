@@ -14,7 +14,7 @@
 # It asks each project whose host has previews (Vercel, Netlify, Cloudflare Pages, Firebase preview channels) with
 # `deploys <platform> previews <project>`, the read the provider contract names (docs/PROVIDERS.md). Only previews
 # that are ready are listed unless --pr or --branch asks for one. Reads only; starts nothing. Sourced by deploys;
-# uses SELF, die, die_usage, json (deploys list names only the platforms that are on).
+# uses SELF, probe_par, die, die_usage, json (deploys list names only the platforms that are on). The projects are asked six at a time.
 # x-command: preview-links | the preview address of every project in one list (--pr 42: that pull request everywhere; --markdown to paste) | deploys preview-links [--pr <n>|<owner/name>#<n>|--branch <b>] [--repo <owner/name>] [--all] [--project <p>]... [--markdown] [--json]
 
 # plinks_from <rows: [{platform, name, previews:[{id, pr, branch, url, phase, at}]}]> <pr> <branch> <all 0|1>:
@@ -77,19 +77,23 @@ plinks_projects() {
   echo "$ps"
 }
 
-# plinks_rows <projects JSON>: asks each project on a host with previews; [{platform, name, repo, previews:[…]}].
+# plinks_rows <projects JSON>: asks each project on a host with previews, six at a time; [{platform, name, repo, previews:[…]}].
 # A project whose answer cannot be read is named on stderr and left out.
 plinks_rows() {
-  local rows="[]" row pl nm prev
-  while IFS=$'\t' read -r pl nm; do
-    [ -n "$pl" ] && [ -n "$nm" ] || continue
-    declare -F "${pl}_cli_previews" >/dev/null || continue
-    prev="$("$SELF" "$pl" previews "$nm" 2>/dev/null)" || prev=""
-    jq -e 'type == "array"' <<<"$prev" >/dev/null 2>&1 || { echo "Could not read the previews of $pl:$nm." >&2; continue; }
-    row="$(jq -c --arg p "$pl" --arg n "$nm" --argjson all "$1" '{platform:$p, name:$n, repo:(first($all[] | select(.platform == $p and .name == $n) | .repo) // null), previews:.}' <<<"$prev")"
-    rows="$(jq -c --argjson r "$row" '. + [$r]' <<<"$rows")"
-  done < <(jq -r '.[] | [.platform, .name] | @tsv' <<<"$1")
-  echo "$rows"
+  PLINKS_ALL="$1"
+  jq -r '.[] | [.platform, .name] | @tsv' <<<"$1" | probe_par 6 plinks_one | jq -sc .
+}
+
+# plinks_one <platform\tname>: the row of one project, or nothing; run by probe_par, so six projects at a time (PLINKS_ALL
+# from plinks_rows). Asked one after the other, many projects ran into the app's 120 s and showed no result at all.
+plinks_one() {
+  local pl nm prev
+  IFS=$'\t' read -r pl nm <<<"$1"
+  [ -n "$pl" ] && [ -n "$nm" ] || return 0
+  declare -F "${pl}_cli_previews" >/dev/null || return 0
+  prev="$("$SELF" "$pl" previews "$nm" 2>/dev/null)" || prev=""
+  jq -e 'type == "array"' <<<"$prev" >/dev/null 2>&1 || { echo "Could not read the previews of $pl:$nm." >&2; return 0; }
+  jq -c --arg p "$pl" --arg n "$nm" --argjson all "$PLINKS_ALL" '{platform:$p, name:$n, repo:(first($all[] | select(.platform == $p and .name == $n) | .repo) // null), previews:.}' <<<"$prev"
 }
 
 x_preview_links_main() {

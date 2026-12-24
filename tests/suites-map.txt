@@ -600,3 +600,4 @@ tests/json-schema-tests.sh providers/vercel.sh
 tests/json-schema-tests.sh docs/schema/*
 tests/json-schema-tests.sh docs/CLI.md
 tests/json-schema-tests.sh scripts/check-schema.py
+tests/cli-backlog-b-tests.sh lib/x-preflight.sh lib/x-provider-status.sh lib/x-session-actions.sh lib/x-settings.sh lib/x-redirect-check.sh lib/x-preview-links.sh

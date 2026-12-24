@@ -35,7 +35,7 @@ newerr_judge() {
 }
 
 x_new_errors_main() {
-  local p="" log shapes file st now live res
+  local p="" log shapes file st now live res sigs
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --json) json=1 ;;
@@ -55,12 +55,14 @@ x_new_errors_main() {
   [ -n "$st" ] || st='{}'
   res="$(newerr_judge "$shapes" "$st" "$now" "${live:-0}")" || die "Could not compare the errors of $p"
   mkdir -p "$CONFIG_DIR/errors-seen" && jq -c .store <<<"$res" | atomic_write "$file" || die "Cannot write $file"
-  res="$(jq -c --arg p "$p" '{project: $p, firstRun: .first, new: .new}' <<<"$res")"
+  # A muted error (deploys mute-error, same commit) is not reported; its count is said.
+  sigs="$(mute_error_sigs "$p" "$PLAT" "$PNAME")"
+  res="$(jq -c --arg p "$p" --argjson sg "$sigs" '(.new | length) as $n | (.new |= map(select(. as $x | all($sg[]; . as $m | ($x.sample | index($m)) == null)))) | {project: $p, firstRun: .first, new: .new, muted: ($n - (.new | length))}' <<<"$res")"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$res"
   else
     jq -r 'if .firstRun then "\(.project): first look, the errors of now are remembered. Run it again after the next deploy."
-      elif (.new | length) == 0 then "\(.project): no error that was not there before the live deploy."
-      else "\(.project): \(.new | length) new kind(s) of error since the live deploy:", (.new[] | "  \(.n)×  \(.sample)") end' <<<"$res"
+      elif (.new | length) == 0 then "\(.project): no error that was not there before the live deploy.\(if .muted > 0 then " (\(.muted) muted, skipped)" else "" end)"
+      else "\(.project): \(.new | length) new kind(s) of error since the live deploy:", (.new[] | "  \(.n)×  \(.sample)"), (if .muted > 0 then "  (\(.muted) muted, skipped)" else empty end) end' <<<"$res"
   fi
   [ "$(jq '.new | length' <<<"$res")" = 0 ]
 }

@@ -98,9 +98,12 @@ x_owners_main() {
     remove)
       [ "$#" = 1 ] || die_usage "Usage: deploys owners remove <project>"
       owners_check
-      owners_load | jq -e --arg p "$1" 'has($p)' >/dev/null || die "No owner set for \"$1\" (deploys owners)"
-      jq -n --argjson o "$(owners_load)" --arg p "$1" '{owners:($o | del(.[$p]))}' | atomic_write "$f" || die "Could not write $f"
-      echo "$1 has no owner any more." ;;
+      # The key as typed first (entries written by hand), then the way `set` writes it (platform in lower case).
+      local rk="$1"
+      owners_load | jq -e --arg p "$rk" 'has($p)' >/dev/null || { case "$rk" in *:*) rk="$(printf '%s' "${rk%%:*}" | tr '[:upper:]' '[:lower:]'):${rk#*:}" ;; esac; }
+      owners_load | jq -e --arg p "$rk" 'has($p)' >/dev/null || die "No owner set for \"$1\" (deploys owners)"
+      jq -n --argjson o "$(owners_load)" --arg p "$rk" '{owners:($o | del(.[$p]))}' | atomic_write "$f" || die "Could not write $f"
+      echo "$rk has no owner any more." ;;
     *) die_usage "Usage: deploys owners [list] [--json] | set <project> <owner> | remove <project>" ;;
   esac
 }

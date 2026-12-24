@@ -39,9 +39,12 @@ x_preflight_main() {
   fi
   echo "Preflight in $dir: $c"
   start="$(date +%s)"
-  rc=0; ( cd "$dir" && with_timeout "$to" bash -c "$c" ) || rc=$?
+  # Vercel finds programs of the project's node_modules/.bin (next, tsc ...); a bare bash -c does not.
+  local abs; abs="$(cd "$dir" && pwd)"
+  rc=0; ( cd "$dir" && PATH="$abs/node_modules/.bin:$PATH" with_timeout "$to" bash -c "$c" ) || rc=$?
   if [ "$rc" = 0 ]; then echo "Preflight passed in $(( $(date +%s) - start )) s: the paid build has a better chance now."
   elif [ "$rc" = 124 ]; then echo "Preflight stopped after $to s."
+  elif [ "$rc" = 127 ]; then echo "Preflight: command not found (exit 127). Run npm install in $dir first; this is not a build error."
   else echo "Preflight failed (exit $rc) after $(( $(date +%s) - start )) s: fix this before you pay for a build."; fi
   return "$rc"
 }

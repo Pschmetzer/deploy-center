@@ -12,6 +12,22 @@
 # Sourced by deploys; uses safe_name, json_keep, atomic_write, CONFIG_DIR, die, die_usage.
 # x-command: mute-error | mute one known error for a project until its next commit (add, check, list, clear) | deploys mute-error add|check|list|clear <project> "<error>" [--sha <commit>] [--json]
 
+# mute_error_sigs <project> <platform> <name>: JSON list of the texts muted for this project at the commit it is live at now.
+# Log lines carry timestamps, so the reporting side matches a muted text as a part of a line, not as a whole line. When the
+# live commit is not known (or the file is unreadable) nothing is muted: an unknown commit hides nothing.
+mute_error_sigs() {
+  local f="$CONFIG_DIR/muted-errors.json" sha=""
+  [ -s "$f" ] || { echo '[]'; return 0; }
+  sha="$(sentry_live_sha "$2" "$3" 2>/dev/null)" || sha=""
+  [ -n "$sha" ] || { echo '[]'; return 0; }
+  jq -c --arg p "$1" --arg c "$sha" '[(.[$p] // [])[] | select(.sha as $h | ($h | length) >= 7 and (($c | startswith($h)) or ($h | startswith($c)))) | .sig | select(length > 0)]' "$f" 2>/dev/null || echo '[]'
+}
+
+# mute_error_drop <sigs json>: stdin lines, stdout those that contain none of the muted texts.
+mute_error_drop() {
+  jq -Rr --argjson s "$1" 'select(. as $l | all($s[]; . as $m | ($l | index($m)) == null))'
+}
+
 x_mute_error_main() {
   local usage='Usage: deploys mute-error add|check <project> "<error>" --sha <commit> | list | clear <project> ["<error>"]  [--json]' sub="${1:-}" p="" sig="" sha="" f all new rc=0
   [ "$#" -eq 0 ] || shift
