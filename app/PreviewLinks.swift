@@ -39,9 +39,21 @@ enum PreviewLinks {
         }
     }
 
+    /// The toast when the read failed: the reason, not "no preview". Pure.
+    static func failureToast(_ reason: String) -> String {
+        L("Could not read the previews: \(reason)", "Die Vorschauen ließen sich nicht lesen: \(reason)")
+    }
+
     /// Asks every host, copies the list and says how many. Off the main thread while the hosts answer.
+    /// Says at once that it is looking (the hosts can take up to two minutes) and names a failure or a timeout as one.
     @MainActor static func copy(_ store: Store) async {
-        let data = try? await Tool.run(["preview-links", "--json"], timeout: 120)
+        store.show(Store.Toast(text: L("Looking for previews …", "Suche Vorschauen …"), ok: true))
+        let data: Data
+        do { data = try await Tool.run(["preview-links", "--json"], timeout: 120) } catch {
+            let reason = (error as? ToolError)?.message ?? error.localizedDescription
+            store.show(Store.Toast(text: failureToast(reason), ok: false))
+            return
+        }
         let links = parse(data)
         if !links.isEmpty {
             NSPasteboard.general.clearContents()

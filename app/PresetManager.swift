@@ -176,6 +176,58 @@ enum PresetRules {
         return out
     }
 
+    /// What an export file holds: the presets and the blocks they use (name and text), so a preset keeps its blocks on
+    /// another Mac. Files from before hold only the list of presets (`blocks` stays empty).
+    struct PresetFile: Codable, Equatable {
+        var presets: [TaskPreset]
+        var blocks: [TaskBlock] = []
+    }
+
+    /// The file for these presets: each with the blocks it uses, once, in the order first met. Pure.
+    static func exportFile(_ presets: [TaskPreset], blocks: [TaskBlock]) -> PresetFile {
+        var used: [String] = []
+        for p in presets { for id in p.blocks where !used.contains(id) { used.append(id) } }
+        return PresetFile(presets: presets, blocks: used.compactMap { id in blocks.first { $0.id == id } })
+    }
+
+    /// The file's content: the new form, or the old list of presets. Nil for anything else. Pure.
+    static func readFile(_ data: Data) -> PresetFile? {
+        let dec = JSONDecoder()
+        if let f = try? dec.decode(PresetFile.self, from: data) { return f }
+        if let list = try? dec.decode([TaskPreset].self, from: data) { return PresetFile(presets: list) }
+        return nil
+    }
+
+    /// What an import would do: the presets to join the list, and the blocks to add to the task blocks.
+    struct ImportPlan: Equatable {
+        var presets: [TaskPreset]
+        var newBlocks: [TaskBlock]
+        /// All task blocks after the import (the ones here and the new ones).
+        var blocks: [TaskBlock]
+    }
+
+    /// Plans an import. A block that is here already (same name and text, under any id) is used as it is; one that is
+    /// not is added from the file (under a new id if its id is taken); one the file does not carry and that is not here
+    /// is dropped, and a preset left with none is not taken. A taken preset id gets a new one. Pure.
+    static func plan(_ file: PresetFile, into list: [TaskPreset], blocks: [TaskBlock], newId: () -> String = { UUID().uuidString }) -> ImportPlan {
+        var all = blocks, added: [TaskBlock] = [], map: [String: String] = [:]
+        for b in file.blocks {
+            if let same = all.first(where: { $0.name == b.name && $0.text == b.text }) { map[b.id] = same.id; continue }
+            if let next = TaskTemplates.adding(b, to: all), let n = next.last { all = next; added.append(n); map[b.id] = n.id }
+        }
+        var out = list
+        for var p in file.presets {
+            p.blocks = p.blocks.compactMap { id in map[id] ?? (all.contains { $0.id == id } && !file.blocks.contains { $0.id == id } ? id : nil) }
+            guard !p.blocks.isEmpty else { continue }
+            if out.contains(where: { $0.id == p.id }) { p.id = newId() }
+            out.append(p)
+        }
+        // Blocks added for a preset that was not taken are not needed.
+        let needed = Set(out.dropFirst(list.count).flatMap(\.blocks))
+        let keep = added.filter { needed.contains($0.id) }
+        return ImportPlan(presets: out, newBlocks: keep, blocks: blocks + keep)
+    }
+
     /// The presets shown when the user has made none: one per block, and one with all of them.
     static func defaults(_ blocks: [TaskBlock]) -> [TaskPreset] {
         var out = blocks.map { TaskPreset(id: "block-" + $0.id, name: $0.name, blocks: [$0.id], model: "sonnet", at: "01:00") }
@@ -570,7 +622,8 @@ struct PresetManagerView: View {
         panel.allowedContentTypes = [.json]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let enc = JSONEncoder(); enc.outputFormatting = [.prettyPrinted, .sortedKeys]
-        do { try enc.encode(presets).write(to: url, options: .atomic); message = L("Exported \(presets.count) presets.", "\(presets.count) Presets exportiert."); failed = false }
+        let file = PresetRules.exportFile(presets, blocks: blocks)
+        do { try enc.encode(file).write(to: url, options: .atomic); message = L("Exported \(presets.count) presets with \(file.blocks.count) blocks.", "\(presets.count) Presets mit \(file.blocks.count) Bausteinen exportiert."); failed = false }
         catch { message = error.localizedDescription; failed = true }
     }
 
@@ -578,12 +631,42 @@ struct PresetManagerView: View {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]; panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        guard let data = try? Data(contentsOf: url), let list = PresetRules.importing(data, into: presets, blocks: blocks) else {
+        guard let data = try? Data(contentsOf: url), let file = PresetRules.readFile(data) else {
             message = L("That file holds no presets.", "Die Datei enthält keine Presets."); failed = true; return
         }
-        let added = list.count - presets.count
-        storePresets(list)
-        message = L("Imported \(added) presets. Blocks that do not exist here were left out.", "\(added) Presets importiert. Bausteine, die es hier nicht gibt, wurden weggelassen."); failed = false
+        Task { await importPresets(file) }
+    }
+
+    /// Shows what comes new (presets and blocks), asks, saves the new blocks through `deploys tasks save`, then adds the presets.
+    private func importPresets(_ file: PresetRules.PresetFile) async {
+        guard await reload(), let s = status else { return }
+        let plan = PresetRules.plan(file, into: presets, blocks: s.blocks)
+        let added = plan.presets.count - presets.count
+        guard added > 0 else {
+            message = L("Nothing to import: no preset of the file has blocks that exist here or come with it.", "Nichts zu importieren: Kein Preset der Datei hat Bausteine, die es hier gibt oder die mitkommen."); failed = true; return
+        }
+        let a = NSAlert()
+        a.messageText = L("Import \(added) presets?", "\(added) Presets importieren?")
+        var info = plan.presets.dropFirst(presets.count).map { "• " + $0.name }.joined(separator: "\n")
+        if !plan.newBlocks.isEmpty {
+            info += "\n\n" + L("New blocks that will be added:", "Neue Bausteine, die dazukommen:") + "\n" + plan.newBlocks.map { "• " + $0.name }.joined(separator: "\n")
+        }
+        a.informativeText = info
+        a.addButton(withTitle: L("Import", "Importieren"))
+        a.addButton(withTitle: L("Cancel", "Abbrechen"))
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        if !plan.newBlocks.isEmpty {
+            let out = TasksFileOut(perDay: s.perDay, perTask: s.perTask, blocks: plan.blocks, tasks: s.tasks.map(\.saved))
+            guard let d = try? JSONEncoder().encode(out), let text = String(data: d, encoding: .utf8) else { return }
+            await run(["tasks", "save"], stdin: text)   // reloads the status
+            guard status?.blocks == plan.blocks else { return }   // not saved: the message of run says why
+        }
+        storePresets(plan.presets)
+        message = plan.newBlocks.isEmpty
+            ? L("Imported \(added) presets.", "\(added) Presets importiert.")
+            : L("Imported \(added) presets and \(plan.newBlocks.count) new blocks.", "\(added) Presets und \(plan.newBlocks.count) neue Bausteine importiert.")
+        failed = false
     }
 
     private func storePresets(_ list: [TaskPreset]) {
