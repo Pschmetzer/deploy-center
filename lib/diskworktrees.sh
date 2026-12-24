@@ -61,6 +61,7 @@ disk_done_worktrees() {  # disk_done_worktrees [named]: named = merged worktrees
           [ -n "$main" ] && git -C "$repo" merge-base --is-ancestor "$head" "$main" 2>/dev/null || continue
         fi
         [ -z "$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)" ] || continue
+        ! git_hidden_changes "$wt" || continue
         disk_wt_used "$cwds" "$wt" && continue
         disk_wt_used "$active" "$wt" && continue
         esc="$HOME/.claude/projects/$(printf '%s' "$wt" | sed 's/[^A-Za-z0-9]/-/g')"
@@ -152,6 +153,7 @@ disk_old_worktrees() {  # disk_old_worktrees [named]: named = worktrees next to 
         gd="$(git -C "$wt" rev-parse --absolute-git-dir 2>/dev/null)" || { k broken; continue; }
         if clean_recent "$wt" "$days"; then k recent; continue; fi
         if [ -n "$(git -C "$wt" ls-files -u 2>/dev/null | head -n 1)" ]; then k unfinished-merge; continue; fi
+        if git_hidden_changes "$wt"; then k hidden-changes; continue; fi
         if [ -z "$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)" ]; then
           ign="$(cd "$wt" && git -c core.quotePath=false ls-files --others --ignored --exclude-standard --directory 2>/dev/null | sed 's#/$##' | disk_ignored_keep | head -n 1 || true)"
           [ -n "$ign" ] && { printf 'go-dirty\tignored-files\t%s\t%s\n' "$wt" "$repo"; continue; }
@@ -168,11 +170,30 @@ disk_old_worktrees() {  # disk_old_worktrees [named]: named = worktrees next to 
   return 0
 }
 
+# Changes `git status` does not show: a file marked skip-worktree or assume-unchanged (often a local config with
+# credentials) that is on disk and differs from the index; deleting its folder loses them. A marked file that is not
+# there (sparse checkout) or unchanged does not count. An index that cannot be listed counts: the folder stays.
+git_hidden_changes() {  # git_hidden_changes <work tree>
+  local d="$1" e mode oid now f
+  git -C "$d" ls-files -v -s >/dev/null 2>&1 || return 0
+  while IFS= read -r -d '' e; do   # "<tag> <mode> <object> <stage><tab><path>"
+    f="${e#*$'\t'}"
+    read -r _ mode oid _ <<<"${e%%$'\t'*}"
+    [ "$mode" != 160000 ] || continue
+    if [ -L "$d/$f" ]; then now="$(printf '%s' "$(readlink "$d/$f")" | git -C "$d" hash-object --stdin)"
+    elif [ -e "$d/$f" ]; then now="$(git -C "$d" hash-object -- "$f" 2>/dev/null)"
+    else continue; fi
+    [ "$now" = "$oid" ] || return 0
+  done < <(git -C "$d" ls-files -v -s -z 2>/dev/null | perl -0 -ne 'print if /^[Sa-z] /')
+  return 1
+}
+
 # Back up what only this worktree has, then remove it. Fails (and keeps the worktree as it was) when a backup or
 # the removal fails: the ignored files are checked and copied first, the changes are stashed last and come back
 # when git refuses to remove the folder.
 disk_retire_worktree() {  # disk_retire_worktree <worktree> <repo>
   local wt="$1" repo="$2" name dest ign kb sha="" tag n
+  ! git_hidden_changes "$wt" || return 1   # no backup would hold them, and git removes them without a word
   name="$(basename "$repo")-$(basename "$wt")"
   # A worktree of the same name retired earlier keeps its backup: the ref and the folder get a number.
   # The folder is made here (mkdir without -p fails when it is there), so two retirements at once never share a name.
@@ -230,7 +251,7 @@ disk_scratch_hold() {  # disk_scratch_hold <folder>: why it must stay, or nothin
     [ -n "$g" ] || continue
     r="${g%/.git}"
     e="$(git -C "$r" status --porcelain 2>/dev/null)" || { echo "a git folder that cannot be read"; return; }
-    [ -z "$e" ] || { echo "git changes not pushed"; return; }
+    [ -z "$e" ] && ! git_hidden_changes "$r" || { echo "git changes not pushed"; return; }
     [ -z "$(git -C "$r" rev-list -n 1 --all --not --remotes 2>/dev/null)" ] || { echo "git changes not pushed"; return; }
   done <<<"$found"
   rc=0

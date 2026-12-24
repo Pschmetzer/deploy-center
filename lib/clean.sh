@@ -156,6 +156,7 @@ clean_main() {
         if clean_recent "$wt" "$days"; then n_kept=$((n_kept+1)); continue; fi
         if declare -F disk_wt_used >/dev/null && disk_wt_used "$cwds" "$wt"; then n_kept=$((n_kept+1)); continue; fi
         if [ "$wts" = 1 ] && [ -n "$main" ] && [ "$lk" != 1 ] && [ -z "$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)" ] \
+           && ! { declare -F git_hidden_changes >/dev/null && git_hidden_changes "$wt"; } \
            && ! { declare -F disk_wt_used >/dev/null && disk_wt_used "$sessions" "$wt"; }; then
           head="$(git -C "$wt" rev-parse HEAD 2>/dev/null)"
           # Ignored files that do not come back with a build (a test database, vendor/) over 50 MB: retiring would

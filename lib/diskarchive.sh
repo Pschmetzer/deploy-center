@@ -30,6 +30,7 @@ disk_archive_block() {  # disk_archive_block <repo>
   # Submodules keep their own commits in .git/modules, which no check here looks at: such a project stays.
   [ ! -f "$r/.gitmodules" ] && [ ! -d "$r/.git/modules" ] || { echo "submodules"; return; }
   [ -z "$(git -C "$r" status --porcelain --untracked-files=all 2>/dev/null | head -n 1)" ] || { echo "uncommitted changes"; return; }
+  ! git_hidden_changes "$r" || { echo "changes git status does not show (skip-worktree, assume-unchanged)"; return; }
   ! git -C "$r" rev-parse -q --verify refs/stash >/dev/null 2>&1 || { echo "a stash"; return; }
   [ "$(git -C "$r" worktree list 2>/dev/null | wc -l | tr -d ' ')" = 1 ] || { echo "worktrees"; return; }
   # Pushed to the remote that is recorded and cloned back, not to some other one.
