@@ -28,10 +28,12 @@ host_compare_from() {
 
 host_compare_prices() {  # [<platform>=<usd>…]: the prices JSON, the given ones over prices.json and the variables
   local p='{}' v x
-  v="$(jq -c '{vercel: (.vercelUsdPerMinute // empty), render: (.renderUsdPerMinute // empty)} | with_entries(select((.value | type) == "number" and .value > 0))' "$CONFIG_DIR/prices.json" 2>/dev/null)" || v=""
+  v="$(jq -c 'with_entries(select(.key | endswith("UsdPerMinute")) | .key |= sub("UsdPerMinute$"; "")) | with_entries(select((.value | type) == "number" and .value > 0))' "$CONFIG_DIR/prices.json" 2>/dev/null)" || v=""
   [ -z "$v" ] || p="$v"
-  [ -z "${DEPLOYS_VERCEL_USD_PER_MIN:-}" ] || p="$(jq -c --arg v "$DEPLOYS_VERCEL_USD_PER_MIN" '. + ({vercel: ($v | tonumber)}? // {})' <<<"$p")"
-  [ -z "${DEPLOYS_RENDER_USD_PER_MIN:-}" ] || p="$(jq -c --arg v "$DEPLOYS_RENDER_USD_PER_MIN" '. + ({render: ($v | tonumber)}? // {})' <<<"$p")"
+  while IFS='=' read -r x v; do   # DEPLOYS_<P>_USD_PER_MIN for every platform, the variables win over the file
+    x="$(printf '%s' "${x#DEPLOYS_}" | sed 's/_USD_PER_MIN$//' | tr 'A-Z_' 'a-z-')"
+    p="$(jq -c --arg k "$x" --arg v "$v" '. + ({($k): ($v | tonumber)}? // {})' <<<"$p")"
+  done < <(printenv | grep -E '^DEPLOYS_[A-Z0-9_]+_USD_PER_MIN=.' || true)
   for x in "$@"; do p="$(jq -c --arg k "${x%%=*}" --argjson v "${x#*=}" '. + {($k): $v}' <<<"$p")"; done
   echo "$p"
 }
