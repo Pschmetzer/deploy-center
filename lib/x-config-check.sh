@@ -4,7 +4,7 @@
 # file and the line and says what to change; nothing is rewritten. Exit 1 when there is a finding. Reads only.
 #
 # Rules (plain text matches, no YAML or TOML parser, so a rare layout can be missed but a finding is always a real line):
-#   - a build or install command that deletes the cache (rm -rf node_modules, .next/cache, .turbo; --no-cache; npm cache clean)
+#   - a build or install command that deletes the cache (rm -rf node_modules, .next/cache, .turbo; --no-cache; npm cache clean; --force only where it skips the cache: turbo ... --force, vercel build --force)
 #   - vercel.json without "ignoreCommand", netlify.toml without "ignore": every push builds, also a docs-only one
 #     (examples/config/vercel-ignored-build-step.sh shows a start)
 #   - render.yaml with autoDeploy: true: every push to the branch builds
@@ -17,7 +17,7 @@ cc_scan() {
   local d="$1" f
   f="$d/vercel.json"
   if [ -f "$f" ]; then
-    grep -nE '"(build|install)Command"[[:space:]]*:.*(rm -rf[[:space:]]+[^"]*(node_modules|\.next|\.turbo|cache)|--no-cache|cache clean|--force)' "$f" 2>/dev/null \
+    grep -nE '"(build|install)Command"[[:space:]]*:.*(rm -rf[[:space:]]+[^"]*(node_modules|\.next|\.turbo|cache)|--no-cache|cache clean|turbo[^"]*--force|vercel[[:space:]]+build[^"]*--force)' "$f" 2>/dev/null \
       | while IFS=: read -r n _; do printf 'vercel.json\t%s\tthe build or install command throws the cache away: every build starts cold, so it takes longer and costs more\n' "$n"; done
     grep -q '"ignoreCommand"' "$f" 2>/dev/null || printf 'vercel.json\t0\tno "ignoreCommand": every push builds, also one that only touches docs (a start: examples/config/vercel-ignored-build-step.sh)\n'
     grep -nE '"regions"[[:space:]]*:[[:space:]]*\[[^]"]*"[^"]+"[[:space:]]*,[[:space:]]*"' "$f" 2>/dev/null \

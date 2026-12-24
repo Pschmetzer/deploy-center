@@ -5,7 +5,7 @@ die() { echo "Error: $*" >&2; exit 1; }
 die_usage() { echo "Error: $*" >&2; exit 2; }
 require_write() { [ -z "${RO:-}" ] || die "Observer mode"; }
 . lib/x-comment-next.sh
-eval "$(sed -n '/^atomic_write() {/,/^}/p' deploys)"
+eval "$(sed -n '/^real_path() {/,/^}/p;/^atomic_write() {/,/^}/p' deploys)"
 CONFIG_DIR="$DEPLOYS_CONFIG"
 gh() { echo "gh $*" >> "$tmp/gh.log"; }
 : > "$tmp/gh.log"
@@ -26,5 +26,12 @@ has "two platforms: asked to name one" "$(run two)" "<platform>:two"
 has "platform:name picks one" "$(run render:two)" "no waiting pull request"
 has "not GitHub" "$(run lab)" "GitHub repositories only"
 has "unknown project" "$(run nope)" "no such project"
+# A damaged memory file: refused, left as it is, no comment.
+n0="$(grep -c '^gh api -X POST' "$tmp/gh.log")"
+echo '{broken' > "$CONFIG_DIR/comment-next.json"
+has "a damaged file is refused" "$(run shop --yes)" "could not be read"
+expect "damaged file left as it is" "$(cat "$CONFIG_DIR/comment-next.json")" "{broken"
+expect "damaged file: no comment" "$(grep -c '^gh api -X POST' "$tmp/gh.log")" "$n0"
+rm -f "$CONFIG_DIR/comment-next.json"
 run >/dev/null; expect "a project is needed" "$?" "2"
 exit "$fails"
