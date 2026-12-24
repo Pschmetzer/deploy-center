@@ -825,10 +825,26 @@ die nicht live sind. Die Felder sind die aus [PROVIDERS.de.md](PROVIDERS.de.md) 
 [{"name":"shop-web","platform":"vercel","id":"shop-web","repo":"acme/shop-web","ref":"main",
   "auto":false,"deployable":true,"lastState":"READY","lastSha":"3f9c2ab","lastAt":1767225600,
   "lastMsg":"Fix cart total","changed":true,"headSha":"a41d7e0","pendingCommits":3,
-  "pendingPRs":2,"compareStatus":"ahead","risk":"green"}]
+  "pendingPRs":2,"compareStatus":"ahead","phase":"ready","fetchError":null,
+  "risk":{"level":"green","reasons":[],"files":2,"lines":31,"partial":false}}]
 ```
 
 `jq -r '.[] | "\(.platform)/\(.name): \(.pendingCommits) waiting"'` macht daraus eine Zeile je Projekt.
+
+Für die Antworten, die Skripte am häufigsten lesen, gibt es ein JSON Schema: um Typen zu erzeugen oder eine Antwort zu
+prüfen. Ein Test vergleicht jedes mit dem, was der Befehl wirklich ausgibt (`tests/json-schema-tests.sh`). Neue Felder können dazukommen; übergehe die, die du nicht kennst.
+
+| Befehl | Schema |
+|---|---|
+| `changed`, `list` | [projects.schema.json](schema/projects.schema.json) |
+| `status` | [status.schema.json](schema/status.schema.json) |
+| `deploy` (ein Projekt) | [deploy.schema.json](schema/deploy.schema.json) |
+| `deploy-changed` | [deploy-changed.schema.json](schema/deploy-changed.schema.json) |
+| `history` | [history.schema.json](schema/history.schema.json) |
+| `ci` | [ci.schema.json](schema/ci.schema.json) |
+| `window` | [window.schema.json](schema/window.schema.json) |
+
+Sie liegen auch unter `https://deploycenter.app/schema/<name>.schema.json`.
 
 `deploys <platform> json --one <project>` fragt den Git-Host nur zu diesem einen Projekt (das „Dieses Projekt neu laden“ der App); die Antwort enthält nur dieses Projekt (die App behält ihre anderen Zeilen).
 
