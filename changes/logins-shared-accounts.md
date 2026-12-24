@@ -1,0 +1,3 @@
+- Test accounts: projects deployed from one repo share its account, and `sameAs` or `"login": false` in `test-logins-config.json` settle the rest, so the number of open projects is the real one.
+- Logins: an app with a test account no longer counts as "needs a sign-in" (the button stays), and several entries on one site are one row.
+- Test accounts: the worktree an account was made in is locked, so the cleanup no longer removes its local settings after the branch is merged.

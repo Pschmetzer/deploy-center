@@ -70,7 +70,7 @@ Jede iPhone-App des Teams lädt mit denselben drei Werten von App Store Connect 
 | API-Schlüssel `AuthKey_<id>.p8` | App Store Connect → Users and Access → Integrations → App Store Connect API (einmal herunterladen, Rolle Admin oder App Manager) | `deploys apple import-key ~/Downloads/AuthKey_<id>.p8` |
 | Issuer-ID (eine UUID) | dieselbe Seite, über der Schlüsselliste | `deploys apple set issuer <id>` |
 
-Das Menü der Mac-App hat dasselbe unter „iPhone-Apps: Apple-Daten“ (Schlüssel wählen, IDs eingeben, sehen, was fehlt). `deploys apple status` sagt, was noch fehlt. Die Werte liegen in `~/.config/deploys/apple.json`; der Schlüssel wird nach `~/.appstoreconnect/private_keys/` mit Modus 600 kopiert und nie ausgegeben. Nichts davon gehört in ein Repo.
+Die Mac-App hat dasselbe unter Einstellungen → iPhone → „iPhone-Apps hochladen (Apple-Daten)“ (Schlüssel wählen, IDs eingeben, sehen, was fehlt). Ist etwas gespeichert, zeigt es auch das Menü in der Menüleiste. `deploys apple status` sagt, was noch fehlt. Die Werte liegen in `~/.config/deploys/apple.json`; der Schlüssel wird nach `~/.appstoreconnect/private_keys/` mit Modus 600 kopiert und nie ausgegeben. Nichts davon gehört in ein Repo.
 
 Dann: `ios/build.sh --archive && ios/build.sh --upload`. Das Build-Skript einer anderen App bekommt die drei Optionen mit `xcodebuild -exportArchive … -allowProvisioningUpdates $(deploys apple flags)`.
 
