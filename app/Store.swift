@@ -1768,10 +1768,7 @@ final class Store: ObservableObject {
     @Published private(set) var projectColors: [String: String] = (UserDefaults.standard.dictionary(forKey: "projectColors") as? [String: String]) ?? [:]
     func projectColor(_ i: Item) -> String? { projectColors[Self.key(i)].flatMap { Self.projectColorNames.contains($0) ? $0 : nil } }
     /// Notes, pins and colors again from disk, after a settings import brought some.
-    func loadMarks() {
-        let m = ProjectMarks.saved()
-        notes = m.notes; pinned = Set(m.pinned); projectColors = m.colors
-    }
+    func loadMarks() { let m = ProjectMarks.saved(); notes = m.notes; pinned = Set(m.pinned); projectColors = m.colors }
     func setProjectColor(_ i: Item, _ name: String?) {
         projectColors[Self.key(i)] = name.flatMap { Self.projectColorNames.contains($0) ? $0 : nil }
         UserDefaults.standard.set(projectColors, forKey: "projectColors")
