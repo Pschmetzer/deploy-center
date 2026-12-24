@@ -272,6 +272,10 @@ printf '{"repos":["%s","%s"]}' "$tmp/code/shop" "$tmp/code/mac" > "$DEPLOYS_CONF
 "$D" dispatch set perSession 4 >/dev/null 2>&1; expect "perSession above 3 is refused" "$?" 2
 expect "journal: one line per bundle" "$(jq -r 'select(.detail | startswith("Dispatched")) | .result' "$DEPLOYS_JOURNAL" | sort -u)" other
 
+# --- every page of pull requests ---
+: > "$tmp/gh.log"; "$D" dispatch list --json >/dev/null 2>&1
+expect "all pages are read" "$(grep -c -- '--paginate repos/acme/shop/pulls' "$tmp/gh.log")" 1
+
 # --- pull requests longer than the system allows as arguments (the first night: "Argument list too long") ---
 cp "$tmp/bin/gh" "$tmp/gh.small"
 cat > "$tmp/bin/gh" <<'SH'
