@@ -1,0 +1,3 @@
+- The Mac panel shows a spinner and locks the button while a process or Docker stack is being stopped or woken; its message carries the time and disappears after five minutes.
+- Exported presets now carry the blocks they use (name and text). Importing shows what is new and adds missing blocks through the tasks file; old export files still import.
+- "Copy preview links" says "Looking for previews …" at once and reports a failure or timeout as an error instead of "no preview".
