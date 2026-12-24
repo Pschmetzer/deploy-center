@@ -299,7 +299,8 @@ struct Costs: Decodable {
 }
 struct Trigger: Decodable, Identifiable {
     let kind: String; let `where`: String; let detail: String
-    var id: String { kind + `where` + detail }
+    /// Ignored ids are kept one per line, so a line break in the detail must not split one.
+    var id: String { (kind + `where` + detail).components(separatedBy: .newlines).joined(separator: " ") }
 }
 /// One repo in detail, read when the details are opened (`deploys details`).
 struct Details: Decodable {

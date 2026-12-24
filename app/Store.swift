@@ -1134,7 +1134,7 @@ final class Store: ObservableObject {
             merge(p, fresh)
             // A login that ran out since the doctor last looked shows only in the rows: ask it again for the hint.
             if fresh.contains(where: { Self.isAuthFailure($0.unknownWhy ?? "") }) { Task { await recheckDoctor() } }
-            pruneDurations(p, keeping: fresh)
+            pruneDurations(p, keeping: fresh); seedDurations(fresh)
             writeCache(p, data)
             let dropped = DecodeStats.take("\(p.cli) json")
             if dropped > 0, dropped != droppedRows[p] {
@@ -2175,7 +2175,7 @@ final class Store: ObservableObject {
 
     /// Read once; every row asks for it on each redraw.
     private lazy var durationsCache: [String: [Double]] = (UserDefaults.standard.dictionary(forKey: "durations") as? [String: [Double]]) ?? [:]
-    private var durations: [String: [Double]] {
+    var durations: [String: [Double]] {   // seeded from the history in StoreHistory.swift
         get { durationsCache }
         set { durationsCache = newValue; queueTextCache = [:]; UserDefaults.standard.set(newValue, forKey: "durations") }
     }
@@ -2255,6 +2255,7 @@ final class Store: ObservableObject {
                 let r = try await Tool.json([p.cli, "rollback", item.id], as: Started.self, timeout: 300)
                 unsureStarts[Self.key(item)] = nil
                 if p == .vercel {
+                    rollbackReasons[Self.key(item)] = Self.rollbackNote(rollbackReasons[Self.key(item)], to: r.id)   // the journal names the target
                     set(p, item.id, .done(item.link), countsAsLive: false); markBehind(p, item.id)
                     // The rolled-back production is checked like a Render rollback is (never rolled back again).
                     if let l = item.link { Task { await checkSite(item, Self.checkLinks(l, healthPaths(item)), mayRollBack: false) } }

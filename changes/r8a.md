@@ -7,3 +7,5 @@
 - From the third "is live" note in a row on, the note no longer makes a sound.
 - A history entry can show its project in the main window or open its build log.
 - The confirm sheet says when the deploy window is closed, and the one-project sheet shows the build cost too.
+- A project this Mac has not timed yet takes its usual build time from the history, and a Vercel rollback notes its target there.
+- `deploys deploy-changed --when-green` says when a commit has no checks and starts anyway.

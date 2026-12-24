@@ -4674,6 +4674,7 @@ case "${1:-} ${2:-}" in
           v="$(ci_of "$repo" "$sha" </dev/null)"; s="$(echo "$v" | jq -r .state)"; why="$(echo "$v" | jq -r .reason)"
           case "$s" in
             green|none)
+              [ "$s" != none ] || echo "$name: no checks found on ${sha:0:7}, starting" >&2
               # A host that cannot deploy a given commit builds the newest one of the branch: read the head
               # again, and if a push came in after the checks, wait for the next run instead of shipping it unchecked.
               if [ -n "$ref" ] && ! meta_flag "$plat" sha; then

@@ -122,7 +122,16 @@ import AppKit
     }
     expect("spoken summary", Speech.summary(waiting: 3, failed: 0, running: 1), L("3 projects wait, 1 running.", "3 Projekte warten, 1 läuft."))
     expect("spoken summary, nothing", Speech.summary(waiting: 0, failed: 0, running: 0), L("Nothing waits, nothing failed.", "Nichts wartet, nichts ist fehlgeschlagen."))
-    expect("state unknown word", Row.stateText("some_new_state"), "some new state")
+    expect("rollback note: reason and target", Store.rollbackNote("Hotfix", to: "dpl_1"), "Hotfix · " + L("back to dpl_1", "zurück auf dpl_1"))
+    expect("rollback note: target alone", Store.rollbackNote(nil, to: "dpl_1"), L("back to dpl_1", "zurück auf dpl_1"))
+    do {
+        let a = Item(id: "prj_a", name: "a", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil)
+        let b = Item(id: "prj_b", name: "b", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil)
+        let seeded = Store.seeds([a, b], have: [Store.key(b)], medians: ["vercel/a": 90, "vercel/b": 30])
+        expect("durations from the history: only rows without their own", seeded, [Store.key(a): [90]])
+    }
+    expect("trigger id: one line", Trigger(kind: "hook", where: "a", detail: "x\ny").id, "hookax y")
+    expect("state unknown word",Row.stateText("some_new_state"), "some new state")
 
     // Demo mode: names in free text become their stand-ins, in one pass.
     UserDefaults.standard.set(true, forKey: "demoMode")
