@@ -4,7 +4,8 @@
 #   deploys park [<project> <commit> ["reason"] | remove <project> <commit> | check [<project>]] [--json]
 #
 # Kept in $CONFIG_DIR/parked.json on this Mac. It blocks nothing. `check` compares on GitHub what is live with the
-# branch (reads only) and exits 1 when a parked commit is in the waiting code.
+# branch (reads only) and exits 1 when a parked commit is in the waiting code. `deploy`, `plan`, `changed --why` and
+# the question of the Claude Code plugin name such a commit too; without an entry nothing is asked online for that.
 # Sourced by deploys; uses twin_side (lib/x-twin-check.sh), safe_name, json_keep, atomic_write, CONFIG_DIR, die, die_usage, json.
 # x-command: park | mark a waiting commit "not yet" and check whether the next deploy takes it | deploys park [<project> <commit> ["reason"]|remove <project> <commit>|check [<project>]] [--json]
 
@@ -18,6 +19,34 @@ park_state() {
     ahead|identical) echo live ;;
     *) if jq -e '(.total_commits // 0) > (.commits | length)' <<<"$c" >/dev/null; then echo unknown; else echo absent; fi ;;
   esac
+}
+
+# park_notes <rows: [{platform, name, repo, lastSha, headSha}]>: "Parked: <project> <sha> <reason>" for each parked
+# commit the next deploy of a row takes along. Only a hint: nothing is held back.
+park_notes() {
+  local f="$CONFIG_DIR/parked.json" p repo live head sha reason st
+  [ -s "$f" ] || return 0
+  while IFS=$'\x1f' read -r p repo live head sha reason; do
+    [ -n "$sha" ] || continue
+    st=unknown; [ -z "$repo" ] || [ -z "$live" ] || [ -z "$head" ] || st="$(park_state "$repo" "$live" "$head" "$sha" </dev/null)"
+    case "$st" in
+      waiting) echo "Parked: $p ${sha:0:7} $reason" ;;
+      unknown) echo "Parked: $p ${sha:0:7} $reason (could not be checked whether this deploy takes it)" ;;
+    esac
+  done < <(jq -r --slurpfile pk "$f" '.[] | . as $r | $pk[0][]?
+      | select(.project == $r.name or .project == "\($r.platform // "" | ascii_downcase):\($r.name)")
+      | [$r.name, $r.repo // "", $r.lastSha // "", $r.headSha // "", .sha, (.reason // "" | gsub("[\\x00-\\x1f\\x7f]"; " "))] | join("\u001f")' <<<"$1" 2>/dev/null)
+  return 0
+}
+
+# park_note <platform> <name> <commit or ""> <preview: 1 or "">: park_notes for one project that is about to start (the
+# commit it deploys, else its branch). The platform is only asked when something is parked for this project.
+park_note() {
+  local f="$CONFIG_DIR/parked.json" s repo="" live="" head=""
+  [ -z "${4:-}" ] && [ -s "$f" ] && jq -e --arg n "$2" --arg q "$1:$2" 'any(.[]?; .project == $n or .project == $q)' "$f" >/dev/null 2>&1 || return 0
+  s="$(twin_side "$1:$2" </dev/null 2>/dev/null)" || s=""
+  IFS=$'\t' read -r _ repo live head <<<"$s"
+  park_notes "$(jq -nc --arg p "$1" --arg n "$2" --arg r "$repo" --arg l "$live" --arg h "${3:-$head}" '[{platform: $p, name: $n, repo: $r, lastSha: $l, headSha: $h}]')"
 }
 
 x_park_main() {
@@ -49,7 +78,8 @@ x_park_main() {
   esac
   if [ -n "$new" ]; then printf '%s\n' "$new" | atomic_write "$f" || die "$f could not be written"; all="$new"; fi
   if [ "$check" = 1 ]; then
-    all="$(jq -c --arg p "$only" 'map(select($p == "" or .project == $p))' <<<"$all")"
+    all="$(jq -c --arg p "$only" 'def bare: sub("^[a-z0-9-]+:"; ""); map(select($p == "" or .project == $p
+      or ((.project == ($p | bare) or $p == (.project | bare)))))' <<<"$all")"
     rows="$(jq -r '.[].project' <<<"$all" | sort -u)"
     while IFS= read -r p; do
       [ -n "$p" ] || continue

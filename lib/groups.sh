@@ -51,7 +51,7 @@ groups_main() {
 }
 
 groups_run() {
-  local name="" pv="" yes="" members m n i=0 ans mem=()
+  local name="" pv="" yes="" members m n i=0 ans mem=() s
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --preview) pv=1 ;; --yes) yes=1 ;;
@@ -68,6 +68,10 @@ groups_run() {
   n="${#mem[@]}"
   echo "Group $name, in this order:"
   for m in "${mem[@]}"; do i=$((i + 1)); echo "  $i. $m${pv:+ (preview)}"; done
+  # What is parked (lib/x-park.sh) is said before the question.
+  if [ -z "$pv" ] && [ -s "$CONFIG_DIR/parked.json" ]; then
+    for m in "${mem[@]}"; do s="$(lookup "$m" 2>/dev/null)" && park_note "${s%%$'\t'*}" "${m#*:}" "" ""; done
+  fi
   # The deploy window is asked for the whole group before the first member starts: a window must not stop a group halfway.
   if [ -z "$pv" ]; then
     if [ "$(window_json | jq -r .denied)" = true ]; then

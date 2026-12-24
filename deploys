@@ -3408,7 +3408,7 @@ case "${1:-} ${2:-}" in
         export DEPLOYS_REF="$ref"
       fi
       # shellcheck disable=SC2034  # read by hook_run (lib/risk.sh)
-      DEPLOY_TARGET="$([ -n "$pv" ] && echo preview || echo production)"
+      DEPLOY_TARGET="$([ -n "$pv" ] && echo preview || echo production)"; park_note "$plat" "${p#*:}" "$sha" "$pv" >&2   # a parked commit (lib/x-park.sh)
       # --dry-run: what would start, nothing is started (an observer is not stopped by it either).
       if [ -n "$dry" ]; then
         dj="$(jq -nc --arg p "$plat" --arg n "${p#*:}" --arg s "$sha" --argjson pv "$([ -n "$pv" ] && echo true || echo false)" --argjson cl "$({ [ -z "$pv" ] && declare -F checklist_points >/dev/null && checklist_points "${p#*:}"; } || echo '[]')" \
@@ -4205,7 +4205,7 @@ case "${1:-} ${2:-}" in
       [ "$rc" = 0 ] || die "Could not tell what has changes (see above). Nothing is known to be up to date."
       echo "Nothing to deploy: every project is on its newest commit."; exit 0
     fi
-    if [ -n "$why" ]; then changed_why_print <<<"$list"; exit "$rc"; fi
+    if [ -n "$why" ]; then changed_why_print <<<"$list"; park_notes "$list"; exit "$rc"; fi
     echo "$list" | jq -r '.[] | [.platform, .name, "\(.pendingCommits // "?") commit\(if .pendingCommits == 1 then "" else "s" end)", "\(.pendingPRs // "?") PR\(if .pendingPRs == 1 then "" else "s" end)", (.headMsg // "" | .[0:60])] | @tsv' \
       | (printf 'PLATFORM\tPROJECT\tWAITING\tPRS\tNEWEST COMMIT\n'; cat) | table
     echo "$list" | jq -r '(map(.pendingCommits // 0) | add) as $c | (map(.pendingPRs // 0) | add) as $r | "\(length) project\(if length == 1 then "" else "s" end), \($c) commit\(if $c == 1 then "" else "s" end), \($r) pull request\(if $r == 1 then "" else "s" end) waiting."'
@@ -4427,7 +4427,7 @@ case "${1:-} ${2:-}" in
       '. + {window:{denied:($w.denied // false), reason:($w.reason // null)}, budget:$b}')"
     if [ "$json" = 1 ]; then echo "$out" | jq .
     elif [ "$(echo "$out" | jq '.projects | length')" = 0 ]; then echo "Nothing to deploy."
-    else echo "$out" | plan_print; fi
+    else echo "$out" | plan_print; park_notes "$list"; fi
     exit "$rc" ;;
 
   "deploy-changed "*)
