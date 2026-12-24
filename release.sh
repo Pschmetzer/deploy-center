@@ -503,12 +503,12 @@ pre_dir="$(mktemp -d)"; TMPS+=("$pre_dir")
 ditto -x -k "$ZIP" "$pre_dir" && [ -d "$pre_dir/$(basename "$APP")" ] || die "$ZIP cannot be unpacked"
 # (scripts/verify-app.sh: seal, Hardened Runtime, entitlements, architectures and ticket; the Gatekeeper check follows on the download.)
 scripts/verify-app.sh "$ZIP" --skip-gatekeeper --archs "arm64 x86_64" || die "the app in $ZIP fails scripts/verify-app.sh (above); nothing was uploaded"
-# The packed CLI runs from inside the app, and every file of providers/ and lib/ is in it (a file missing here is found by the user otherwise).
+# The packed CLI runs from inside the app, and every file of providers/ and lib/ and the pre-push hook are in it (a file missing here is found by the user otherwise).
 pre_app="$pre_dir/$(basename "$APP")"
 pre_ver="$(DEPLOYS_TESTING=1 HOME="$pre_dir" "$pre_app/Contents/Resources/deploys" --version 2>&1)" \
   || die "deploys --version fails inside the app in $ZIP (\"$pre_ver\"); nothing was uploaded"
 case "$pre_ver" in *"$VERSION"*) ;; *) die "deploys inside the app says \"$pre_ver\", not $VERSION; nothing was uploaded" ;; esac
-for f in $(git ls-tree -r --name-only "$COMMIT" -- providers lib | grep '\.sh$'); do
+for f in $(git ls-tree -r --name-only "$COMMIT" -- providers lib | grep '\.sh$') integrations/hooks/pre-push; do
   [ -f "$pre_app/Contents/Resources/$f" ] || die "$f is in $COMMIT but not in the app in $ZIP; nothing was uploaded"
 done
 rm -rf "$pre_dir"
