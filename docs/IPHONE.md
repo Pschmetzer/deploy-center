@@ -111,7 +111,8 @@ rollback question. **I am on call** in Settings lets production failures through
   saved state; "Check now and say what waits" reads your projects first (10 seconds at most). Five to try:
   1. *Read the failures when I get home:* Personal Automation "Arrive" at home, then "Failed deploys"; add "If the
      number is greater than 0" before it so the phone stays quiet when nothing failed.
-  2. *Morning list:* Personal Automation "Time of day" 8:00, then "Check now and say what waits".
+  2. *Morning list:* Personal Automation "Time of day" 8:00, then "Check now and say what waits". For the office, use
+     "Arrive" there instead of the time: you hear what waits as you walk in.
   3. *Deploy one project from the Action button:* "Prepare a deploy" with a project chosen. It only opens the question;
      nothing starts until you confirm with Face ID.
   4. *Only failures while I work:* Settings → Focus → a Focus (Work, Sleep …) → Focus filters → "Deploy Center
@@ -266,6 +267,9 @@ diagnostics and the audit log. For companies: [ENTERPRISE.md](ENTERPRISE.md) and
 | Push notifications | there is no server of ours to send them: the app checks in the background when iOS allows it, so a note can come late |
 | A deploy by voice | Siri answers from the last saved state; a deploy always needs a tap and Face ID |
 | An Apple Watch app | none exists |
+| CarPlay | on purpose: nothing here is for the road |
+| Apple Pencil features | on purpose: there is nothing to draw or write by hand |
+| Running on a Mac with Apple silicon or on Apple Vision Pro | switched off in the app: the Mac has its own app, and Vision Pro is not tested |
 | Keys inside widgets | widgets hold no keys; a deploy button in a widget only opens the app's question |
 
 ## When something does not work
