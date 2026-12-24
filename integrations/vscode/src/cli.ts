@@ -227,12 +227,21 @@ export async function loadStates(run: Runner, timeoutMs: number): Promise<{ list
   return status ? { list: mergeProjects([], status), complete: r.code === 0 } : null;
 }
 
-/** `deploys plan --json`: what the next deploy would cost (an estimate). Null when it cannot be read. */
-export async function loadPlanTotal(run: Runner, timeoutMs: number): Promise<PlanTotal | null> {
+/**
+ * `deploys plan --json`: what the next deploy would cost (an estimate). Null when it cannot be read. With `only`,
+ * the sum of those projects' builds (a window that shows one repo must not name what every project would cost).
+ */
+export async function loadPlanTotal(run: Runner, timeoutMs: number, only?: (platform: string, name: string) => boolean): Promise<PlanTotal | null> {
   const r = await run(["plan", "--json"], timeoutMs);
   try {
-    const total = (JSON.parse(r.stdout) as { total?: PlanTotal } | null)?.total;
-    return total && typeof total.builds === "number" ? total : null;
+    const plan = JSON.parse(r.stdout) as { total?: PlanTotal; projects?: { platform?: unknown; name?: unknown; action?: unknown; usd?: unknown }[] } | null;
+    const total = plan?.total;
+    if (!total || typeof total.builds !== "number") return null;
+    if (!only) return total;
+    if (!Array.isArray(plan.projects)) return null;
+    const go = plan.projects.filter((p) => p.action !== "would-skip" && p.action !== "held-by-rule" && only(String(p.platform), String(p.name)));
+    const priced = go.flatMap((p) => (typeof p.usd === "number" ? [p.usd] : []));
+    return { builds: go.length, usd: priced.reduce((a, b) => a + b, 0), unpriced: go.length - priced.length };
   } catch {
     return null;
   }
@@ -356,6 +365,8 @@ export interface DeployPreview {
   rule: { name: string; action: string } | null;
   budget: { monthlyUsd: number | null; spentUsd: number | null; over: boolean } | null;
   checklist: string[];
+  /** Why the verdict is not "ok", in the CLI's words. */
+  blockers?: string[];
 }
 
 /** Null unless it is that answer and says it started nothing. */
@@ -378,6 +389,7 @@ export function parseDeployPreview(stdout: string): DeployPreview | null {
     rule: rule && str(rule.name) && str(rule.action) ? { name: str(rule.name) as string, action: str(rule.action) as string } : null,
     budget: budget ? { monthlyUsd: num(budget.monthlyUsd), spentUsd: num(budget.spentUsd), over: budget.over === true } : null,
     checklist: strs(o.checklist).slice(0, 8),
+    blockers: strs(o.blockers).slice(0, 5),
   };
 }
 
