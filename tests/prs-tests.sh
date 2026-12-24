@@ -529,16 +529,18 @@ train_pass() {  # <node...> on stdin: one pass with fresh state and logs
 pushes() { grep -c ' push ' "$tmp/git.log"; }
 br feat/t5 t5.txt five; br feat/t6 a.txt "one from t6"; br feat/t7 t7.txt seven; br feat/t8 t8.txt eight
 printf 'main once more\n' > "$seed/a.txt"; G -C "$seed" commit -qam "main moves a third time"; G -C "$seed" push -q origin main
-# autoResolve off: nothing is resolved or pushed here; the checked head is merged, one per base
-cli prs set autoResolve off >/dev/null
-train_pass < <(node 26 feat/t5 MERGEABLE CLEAN SUCCESS; node 27 feat/t6 MERGEABLE CLEAN SUCCESS)
-expect "train, autoResolve off: no Claude, no push" "$(grep -c '^-p' "$tmp/claude.log"):$(pushes)" "0:0"
-expect "train, autoResolve off: the checked head is merged" "$(act merge 26):$(grep -c "pr merge 26 .*--match-head-commit $(oid feat/t5)" "$tmp/gh.log")" "merged:1"
 # claude agents gives no answer: no push to a branch a session may be on
-cli prs set autoResolve on >/dev/null; echo oops > "$tmp/agents.json"
+echo oops > "$tmp/agents.json"
 train_pass < <(node 26 feat/t5 MERGEABLE CLEAN SUCCESS)
 expect "train, agents unknown: no push" "$(pushes):$(act merge 26)" "0:merged"
 echo '[]' > "$tmp/agents.json"
+# autoResolve off (the default): the train still brings branches up to date, but no conflict is resolved here
+cli prs set autoResolve off >/dev/null
+train_pass < <(node 26 feat/t5 MERGEABLE CLEAN SUCCESS; node 27 feat/t6 MERGEABLE CLEAN SUCCESS)
+expect "train, autoResolve off: no Claude, only the clean one pushed" "$(grep -c '^-p' "$tmp/claude.log"):$(pushes)" "0:1"
+expect "train, autoResolve off: the clean one is merged" "$(act resolve 26):$(act merge 26)" "pushed:merged"
+expect "train, autoResolve off: the conflict waits, not an attempt" "$(act resolve 27):$(skip 27)" ":conflicts with main and resolving on the Mac is off (autoResolve)"
+cli prs set autoResolve on >/dev/null
 # checks count: a pushed commit waits for them, and so does the next branch of that base
 cli prs set ignoreChecks off >/dev/null
 train_pass < <(node 26 feat/t5 MERGEABLE CLEAN SUCCESS; node 28 feat/t7 MERGEABLE CLEAN SUCCESS)
