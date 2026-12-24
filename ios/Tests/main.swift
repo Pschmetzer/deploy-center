@@ -46,6 +46,9 @@ final class Stub: URLProtocol {
 
 check(DeployRule.building(live: "READY", latest: "BUILDING"), "a building attempt counts as building")
 check(!DeployRule.building(live: "READY", latest: "ERROR"), "an error is not building")
+check(["READY", "ERROR", "CANCELED", "live", "deactivated", "build_failed"].allSatisfy(DeployRule.over), "rule: an ended deploy is over (following stops)")
+check(!["BUILDING", "QUEUED", "created", "update_in_progress", "UNKNOWN"].contains(where: DeployRule.over), "rule: a running or unknown state is not over")
+
 check(DeployRule.failed(latest: "ERROR", building: false), "an error is failed")
 check(!DeployRule.failed(latest: "CANCELED", building: false), "a canceled attempt is not failed")
 check(!DeployRule.failed(latest: "ERROR", building: true), "nothing is failed while it builds")

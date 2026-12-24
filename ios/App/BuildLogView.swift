@@ -30,6 +30,8 @@ struct BuildLogView: View {
     /// Scrolled up while following: new lines come in, the place stays.
     @State private var followPaused = false
     @State private var finished: String?
+    /// The followed deploy once its host said it is over: nothing reloads the list by itself in the foreground.
+    @State private var ended: (id: String, state: String)?
     /// What is typed, and what is searched (200 ms later, so typing in a long log stays smooth).
     @State private var search = LogSearch()
     @State private var applied = LogSearch()
@@ -56,8 +58,12 @@ struct BuildLogView: View {
     private struct Aim: Equatable { let line: Int; let serial: Int; var end = false }
 
     private var current: PhoneProject { store.projects.first { $0.key == project.key } ?? project }
-    private var running: Bool { current.building }
-    private var failedDeploy: Bool { record?.failed ?? current.failed }
+    /// The deploy whose log is shown: the one from the history, else the newest the list knows.
+    private var deployId: String? { record?.id ?? current.latestId }
+    private var endState: String? { ended.flatMap { $0.id == deployId ? $0.state : nil } }
+    /// Only of the shown deploy: an old one in the history has no "Follow" while another build runs.
+    private var running: Bool { endState == nil && (record.map { DeployRule.buildingStates.contains($0.state.lowercased()) } ?? current.building) }
+    private var failedDeploy: Bool { endState.map { DeployRule.failedStates.contains($0) && $0 != "canceled" } ?? record?.failed ?? current.failed }
     private var logFont: Font { [Font.caption2, .caption, .footnote, .callout, .body][min(max(fontStep, 0), 4)].monospaced() }
     /// Slower while the host's limit runs low (IDEEN-74 804).
     private var followEvery: Int {
@@ -67,7 +73,7 @@ struct BuildLogView: View {
 
     private func load(clear: Bool = true) async {
         if clear { log = nil }
-        show(await store.buildLog(project, record))
+        show(await store.buildLog(current, record))
     }
 
     private func show(_ l: BuildLog) {
@@ -120,8 +126,13 @@ struct BuildLogView: View {
                 while following && running && scenePhase == .active && !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(followEvery))
                     if following && running && !Task.isCancelled {
+                        // The state first, so the log read after it holds the last lines of an ended build.
+                        let id = deployId
+                        var state: String?
+                        if let id, !store.demo { state = try? await store.status(current, id) }
                         await load(clear: false)
                         if !followPaused, let last = lines?.lines.indices.last { go(to: last, end: true) }
+                        if let id, let state, DeployRule.over(state) { ended = (id, state.lowercased()) }
                     }
                 }
             }
@@ -129,7 +140,8 @@ struct BuildLogView: View {
             .onChange(of: running) { was, now in
                 guard was, !now, following else { return }
                 // The build ended while followed: said and shown, then the last log read once more.
-                let text = current.failed ? L("Build finished: failed", "Build fertig: fehlgeschlagen") : L("Build finished: ready", "Build fertig: bereit")
+                let text = endState == "canceled" ? L("Build finished: canceled", "Build fertig: abgebrochen")
+                    : failedDeploy ? L("Build finished: failed", "Build fertig: fehlgeschlagen") : L("Build finished: ready", "Build fertig: bereit")
                 finished = text
                 following = false
                 AccessibilityNotification.Announcement(text).post()
