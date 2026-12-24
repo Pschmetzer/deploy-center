@@ -86,7 +86,7 @@ run() {  # run <args...>: `deploys affected` with the stand-ins
       local repo="${p%%/contents*}" path="${p#*/contents}"
       path="$FIX/$repo$path"
       if [ -d "$path" ]; then
-        ( cd "$path" && for f in *; do [ -d "$f" ] && t=dir || t=file; jq -nc --arg n "$f" --arg t "$t" '{name:$n, type:$t}'; done ) | jq -s .
+        ( cd "$path" && for f in *; do [ -d "$f" ] && t='dir' || t='file'; jq -nc --arg n "$f" --arg t "$t" '{name:$n, type:$t}'; done ) | jq -s .
       else cat "$path" 2>/dev/null; fi
     }
     x_affected_main ${a[@]+"${a[@]}"} )

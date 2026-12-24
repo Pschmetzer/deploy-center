@@ -1,24 +1,13 @@
 #!/bin/bash
 # `deploys audit` across two Macs: one hands over its journal and team journal (export --logs), the other imports them and
-# gaps, approvals and compliance count them.
-. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
-set -uo pipefail
-cd "$(dirname "$0")/.." || exit 1
-exec </dev/null
-fails=0
-ok()   { echo "ok   $1"; }
-fail() { echo "FAIL $1: $2"; fails=$((fails+1)); }
-expect() { [ "$2" = "$3" ] && ok "$1" || fail "$1" "expected [$3], got [$2]"; }
-has() { case "$2" in *"$3"*) ok "$1" ;; *) fail "$1" "no [$3] in [$2]" ;; esac; }
-
-tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
-export HOME="$tmp/home" NO_COLOR=1 DEPLOYS_TESTING=1 TZ=UTC DEPLOYS_NOTIFY=0 DEPLOYS_NO_GITHUB=1
-mkdir -p "$HOME"
+# gaps, approvals and compliance count them. And gaps with the host's own list of deploys (a stand-in).
+. "$(dirname "$0")/lib.sh"
+export TZ=UTC DEPLOYS_NOTIFY=0 DEPLOYS_NO_GITHUB=1
 
 # mac <name> <code>: run code inside deploys, with that Mac's config and journal
 mac() {
   ( export DEPLOYS_LIB=1 DEPLOYS_CONFIG="$tmp/$1" DEPLOYS_JOURNAL="$tmp/$1/journal.jsonl"; mkdir -p "$tmp/$1"
-    . ./deploys; set +e; json=1
+    . ./deploys; set +e; export json=1
     team_effective() { echo '{"projects":{"shop":{"approvals":{"value":1}}}}'; }
     audit_host_history() { cat "$tmp/host.json" 2>/dev/null || echo '[]'; }
     eval "$2" )
@@ -79,4 +68,4 @@ expect "an empty answer is not an empty history" "$(mac admin 'audit_host_histor
 expect "compliance says it checked the journals only" \
   "$(mac admin 'compliance_report 2' | jq -r '.controls[] | select(.id == "change.unapproved") | .detail | contains("audit gaps")')" true
 
-echo; [ "$fails" = 0 ] && echo "audit tests: all ok" || { echo "audit tests: $fails failed"; exit 1; }
+exit "$fails"
