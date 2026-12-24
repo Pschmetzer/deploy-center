@@ -112,6 +112,9 @@ struct DeployHistoryView: View {
                 if !records.isEmpty && visible(records).isEmpty {
                     if !query.isEmpty { ContentUnavailableView.search(text: query) }
                     else { ContentUnavailableView(HistoryRows.nothingShown(filter), systemImage: "line.3.horizontal.decrease.circle") }
+                    if filter != .all || spanDays > 0 {
+                        Button(L("Reset filter", "Filter zurücksetzen")) { filterRaw = HistoryFilter.all.rawValue; spanDays = 0 }
+                    }
                 }
                 if records.count >= limit && limit < 60 && !store.offline {
                     Button { limit += 15; Task { await load() } } label: { Label(L("Load more", "Mehr laden"), systemImage: "arrow.down.circle") }
@@ -157,7 +160,12 @@ struct DeployHistoryView: View {
             if !loadFailed { Haptics.success() }
         }
         // A rollback or deploy that ended moved "live now": read the list again and show what went live.
-        .onChange(of: store.running[project.key] == nil) { _, done in if done { Task { await load(); markLive() } } }
+        // A canceled Face ID or a refusal ends `running` too: only a new live deploy is marked and said.
+        .onChange(of: store.running[project.key] == nil) { _, done in
+            guard done else { return }
+            let before = records?.first(where: \.current)?.id
+            Task { await load(); if records?.first(where: \.current)?.id != before { markLive() } }
+        }
         .confirmationDialog(again.map(HistoryRows.rollbackTitle) ?? "",
                             isPresented: Binding(get: { again != nil }, set: { if !$0 { again = nil } }), titleVisibility: .visible,
                             presenting: again) { r in
