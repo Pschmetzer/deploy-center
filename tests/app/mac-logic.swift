@@ -41,6 +41,9 @@ import AppKit
     expect("site: 429 is bot protection, fine", Store.siteVerdict(code: 429, networkUp: true), Store.SiteVerdict.fine)
     expect("site: a 429 keeps the answer before it", Store.accessBaseline(before: 200, now: 429), 200)
     expect("site: any other answer is the new one", Store.accessBaseline(before: 200, now: 403), 403)
+    expect("watch: a fine HEAD answer is enough", Store.headSettles(code: 200), true)
+    for c in [404, 405, 503] { expect("watch: HEAD \(c) is asked again with GET", Store.headSettles(code: c), false) }
+    expect("watch: no HEAD answer is asked again with GET", Store.headSettles(code: nil), false)
     expect("site: 503 broken", Store.siteVerdict(code: 503, networkUp: true), Store.SiteVerdict.broken)
     expect("site: 404 odd, no rollback", Store.siteVerdict(code: 404, networkUp: true), Store.SiteVerdict.odd)
     expect("site: no answer, network up: broken", Store.siteVerdict(code: nil, networkUp: true), Store.SiteVerdict.broken)
