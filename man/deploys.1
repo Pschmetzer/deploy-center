@@ -216,7 +216,7 @@ No key is ever printed.
                                             plain release notes (\-\-lang en|de|fr|...), is it safe to ship
   deploys ai ask <p> \-\-question "…"         your own question about a project (its commits and log go along)
   deploys ai slow <p> | risk <p>            why its builds take long; risk = ship
-  deploys ai set\-key | verify | model [<id>] | cap [<n>] | status | forget\-key   (see docs/CLAUDE\-IN\-APP.md)
+  deploys ai set\-key | verify | model [<id> | <question> <id|auto>] | cap [<n>] | status | forget\-key   (see docs/CLAUDE\-IN\-APP.md)
 
   deploys costs [days]                      Vercel charges per day and kind of service (Vercel only)
   deploys netlify lock|unlock <s> [\-\-yes]   lock or unlock the published deploy
@@ -305,17 +305,20 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
 Who did what, from this Mac's journal, the team journal and imported iPhone audit logs (docs/AUDIT.md):
 .nf
    deploys audit verify <file> [\-\-json]       the hash chain of a journal or an iPhone audit log (as `journal verify`)
-   deploys audit import <file>                 keep an iPhone audit log here (its chain must hold; a file seen before is
-                                               not added twice, a longer copy of it replaces the shorter one)
+   deploys audit import <file>                 keep a log here: an iPhone audit log, a Mac's journal or team journal, or
+                                               the file of export \-\-logs (chains must hold; a log seen before is not added
+                                               twice, a longer copy of it replaces the shorter one)
    deploys audit imports [\-\-json]              the imported logs
    deploys audit list [\-\-days 30 | \-\-since <date>] [\-\-until <date>] [\-\-by <login>] [\-\-project <p>] [\-\-action a,b]
                       [\-\-source mac|iphone|team|ci|...] [\-\-json|\-\-csv|\-\-ecs]
    deploys audit summary [\-\-month YYYY\-MM] [\-\-json]   counts per action and source, refusals and \-\-force deploys
    deploys audit gaps [\-\-days 30 | \-\-since <date>] [\-\-until <date>] [\-\-project <p>] [\-\-json] [\-\-exit\-zero]
                                                production deploys of projects that need approvals (deploy\-center.json
-                                               "approvals") with no approval near them in the team journal: started in
-                                               the host dashboard, on another Mac or from an iPhone. A \-\-force is listed
-                                               apart (deliberate, with its reason). Exit 1 when there is a gap.
+                                               "approvals") with no approval near them in the team journal. The deploys
+                                               come from the journals and from each host (its last 100), so those
+                                               started in a dashboard or on another Mac count too. A \-\-force is listed
+                                               apart (deliberate, with its reason). Exit 1 when there is a gap, 3 when
+                                               there is none but a host could not be read for the whole period.
    deploys audit approvals [\-\-days 90] [\-\-names] [\-\-json|\-\-csv]
                                                approvals from the team journal: per project how many and how long the
                                                wait was (from the first "Waiting for approval" of a commit in the journal
@@ -325,6 +328,7 @@ Who did what, from this Mac's journal, the team journal and imported iPhone audi
                                                the imported logs by the age of their newest entry; \-\-prune \-\-yes deletes
                                                the ones older than \-\-days (the same period as the team's journal policy)
    deploys audit export \-\-from <date> \-\-to <date> [\-\-project <p>]   CSV for an auditor, after # lines naming the period
+   deploys audit export \-\-logs [\-\-out <file>]  this Mac's journal and team journal in one file, for `import` elsewhere
 .fi
 .SH ENVIRONMENT
 .TP
@@ -374,7 +378,7 @@ seconds a session that was ended waits for its place in the archive queue (defau
 seconds deploys clean waits for one git fetch (default 120)
 .TP
 .B DEPLOYS_PERF_CACHE_SECS
-seconds perf status \-\-json reuses its last answer (default 5, 0 in test runs; 0 turns the cache off)
+seconds perf status \-\-json reuses its last answer (default 10, 0 in test runs; 0 turns the cache off)
 .TP
 .B DEPLOYS_CHROME_DIR
 the Chrome folder deploys logins reads cookie names and expiry dates from (default ~/Library/Application Support/Google/Chrome)
