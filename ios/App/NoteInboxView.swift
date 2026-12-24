@@ -181,6 +181,8 @@ struct NoteInboxView: View {
                 Button(L("More", "Mehr")) { expanded.insert(e.id) }.font(.footnote).buttonStyle(.borderless)
             }
         }
+        // iPad with a keyboard: ⌫ deletes the row that has the keyboard focus, and never steals from the search field.
+        .onKeyPress(.delete) { delete(e); return .handled }
         .swipeActions { Button(role: .destructive) { delete(e) } label: { Label(L("Delete", "Löschen"), systemImage: "trash") } }
         .swipeActions(edge: .leading) {
             Button { toggleRead(e) } label: {

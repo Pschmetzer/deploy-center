@@ -124,9 +124,10 @@ enum LocalSessionModels {
 }
 
 enum LocalSessionsText {
-    /// "Claude Code: 9 on this Mac" (the cloud sessions have their own line, app/Sessions.swift)
+    /// "Claude Code: 9 on this Mac · 4.2 GB" (the cloud sessions have their own line, app/Sessions.swift)
     static func summary(_ s: LocalSessionsSnapshot) -> String {
-        L("Claude Code: \(s.local.count) on this Mac", "Claude Code: \(s.local.count) auf diesem Mac")
+        let mb = s.sessions.reduce(0) { $0 + $1.mb }
+        return L("Claude Code: \(s.local.count) on this Mac", "Claude Code: \(s.local.count) auf diesem Mac") + (mb > 0 ? " · " + PerfText.gb(mb) : "")
     }
 
     static func threshold(_ s: LocalSessionsSnapshot) -> String {

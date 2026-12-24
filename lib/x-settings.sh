@@ -11,12 +11,14 @@
 #   deploys settings backup schedule on [HH:MM] | off   once a day (launchd, or the cron line)
 #   deploys settings diff <file> [--json]        field by field: what an import of <file> would change here
 #
-# Only the files named in SETTINGS_FILES travel, never keys, tokens, webhook URLs, the journal or caches. A file whose text
+# The team repos (a text file, one owner/name per line) and the observer switch travel too: an import adds the repos it
+# does not know (and says which) and may switch observer mode on, never off. Only the files named in SETTINGS_FILES travel, never keys, tokens, webhook URLs, the journal or caches. A file whose text
 # holds something the secret mask would change is left out and said so. Import accepts only those names, only valid JSON, and
-# keeps the file it replaces as <name>.bak. Nothing is deployed. Sourced by deploys; uses CONFIG_DIR, af_mask, atomic_write, die.
+# keeps each file it replaces as <name>.bak.<time> (and as <name>.bak when there is none yet, so the first original stays). Every file is
+# written aside and backed up first, then all are renamed: a full disk or a stop in between leaves the settings as they were. Nothing is deployed. Sourced by deploys; uses CONFIG_DIR, af_mask, atomic_write, die.
 # x-command: settings | export, import and back up this Mac's settings (rules, window, budget, groups ...) without keys | deploys settings export [--out <file>] | import <file> [--yes] | list | backup [--keep 14] | backups | diff <file>
 
-SETTINGS_FILES="providers.json rules.json window.json budget.json prices.json groups.json ignored.json autoship.json overrides.json names.json tasks.json prepare.json guard.json nightly.json autofix-limits.json schedule.json project-locks.json team-budgets.json project-budgets.json owners.json limits.json checklists.json slo.json oncall.json zones.json merges.json prs.json speed.json disk.json deputies.json mcp-policy.json stars.json cards.json subscriptions.json retire.json health-paths.json sys-watch.json stuck-checks.json tasks-routines vercel-repos.json pins.json cost-centers.json sessions.json memos.json parked.json promises.json env-diff.json model-rule.json long-sessions.json autofix-never.json claude-prices.json muted-errors.json"
+SETTINGS_FILES="providers.json rules.json window.json budget.json prices.json groups.json ignored.json autoship.json overrides.json names.json tasks.json prepare.json guard.json nightly.json autofix-limits.json schedule.json project-locks.json team-budgets.json project-budgets.json owners.json limits.json checklists.json slo.json oncall.json zones.json merges.json prs.json speed.json disk.json deputies.json mcp-policy.json stars.json cards.json subscriptions.json retire.json health-paths.json sys-watch.json stuck-checks.json tasks-routines vercel-repos.json pins.json cost-centers.json sessions.json memos.json parked.json promises.json env-diff.json model-rule.json long-sessions.json autofix-never.json claude-prices.json muted-errors.json autofix-hang.json sentry.json ticket-status.json"
 
 # 0 when nothing in the pretty-printed JSON on stdin would be masked. af_mask cuts a line over 4000 characters, which is
 # no secret: a long line is checked in overlapping windows (a key is far shorter than the 1000 characters they overlap).
@@ -30,28 +32,59 @@ settings_clean() {
   [ "$(printf '%s\n' "$txt" | AF_MASK_SCAN=1 af_mask 2>/dev/null)" = "$txt" ]
 }
 
-settings_export_doc() {  # the document on stdout; skipped files on stderr; no content ever on a command line
-  local f d; d="$(mktemp -d)" || return 1
+settings_team_repos() {  # the valid owner/name lines of the team-repos file, one per line
+  [ -s "$CONFIG_DIR/team-repos" ] || return 0
+  grep -E '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' "$CONFIG_DIR/team-repos" 2>/dev/null | grep -v -E '(^|/)\.\.?(/|$)' || true
+}
+
+# settings_export_doc: the document on stdout; skipped files on stderr (and their names in $SETTINGS_LEFTOUT, a file, when
+# the caller sets it); no content ever on a command line.
+settings_export_doc() {
+  local f d tr; d="$(mktemp -d)" || return 1
+  [ -z "${SETTINGS_LEFTOUT:-}" ] || : > "$SETTINGS_LEFTOUT"
   for f in $SETTINGS_FILES; do
     [ -s "$CONFIG_DIR/$f" ] || continue
     # decoded once: the check and the export see the same text (an escaped \u0067hp_... is decoded before it is looked at)
-    jq -S . "$CONFIG_DIR/$f" > "$d/$f" 2>/dev/null || { echo "Left out $f: it is not valid JSON" >&2; rm -f "$d/$f"; continue; }
-    if ! settings_clean < "$d/$f"; then echo "Left out $f: it holds something that looks like a key" >&2; rm -f "$d/$f"; fi
+    jq -S . "$CONFIG_DIR/$f" > "$d/$f" 2>/dev/null || { echo "Left out $f: it is not valid JSON" >&2; rm -f "$d/$f"; [ -z "${SETTINGS_LEFTOUT:-}" ] || echo "$f" >> "$SETTINGS_LEFTOUT"; continue; }
+    if ! settings_clean < "$d/$f"; then echo "Left out $f: it holds something that looks like a key" >&2; rm -f "$d/$f"; [ -z "${SETTINGS_LEFTOUT:-}" ] || echo "$f" >> "$SETTINGS_LEFTOUT"; fi
   done
-  local rc=0
+  tr="$(settings_team_repos)"
+  local rc=0 extra='{}'
+  [ -z "$tr" ] || extra="$(jq -nc --arg t "$tr" '{text: {"team-repos": ($t + "\n")}}')"
+  [ ! -e "$CONFIG_DIR/readonly" ] || extra="$(jq -c '. + {observer: true}' <<<"$extra")"
   if [ -n "$(ls "$d")" ]; then
-    jq -n '{deployCenterSettings:1, files:(reduce inputs as $x ({}; . + {(input_filename | sub(".*/"; "")): $x}))}' "$d"/* || rc=$?
-  else jq -n '{deployCenterSettings:1, files:{}}' || rc=$?; fi
+    jq -n --argjson x "$extra" '{deployCenterSettings:1, files:(reduce inputs as $x ({}; . + {(input_filename | sub(".*/"; "")): $x}))} + $x' "$d"/* || rc=$?
+  else jq -n --argjson x "$extra" '{deployCenterSettings:1, files:{}} + $x' || rc=$?; fi
   rm -rf "$d"
   return "$rc"
 }
 
+# settings_new_repos <file>: the team repos in <file> this Mac does not have yet, one per line.
+settings_new_repos() {
+  jq -r '.text["team-repos"] // "" | split("\n")[] | select(length > 0)' "$1" 2>/dev/null | while IFS= read -r r; do
+    grep -qxF "$r" "$CONFIG_DIR/team-repos" 2>/dev/null || echo "$r"
+  done
+}
+
+# settings_check_extra <file>: dies for a text name that does not travel, a bad team repo line or a non-boolean observer.
+settings_check_extra() {
+  local src="$1" bad
+  jq -e '(.text // {} | type) == "object" and ((.observer // false) | type) == "boolean"' "$src" >/dev/null 2>&1 || die "$src has a malformed text or observer part. Nothing was changed."
+  bad="$(jq -r '.text // {} | keys[] | select(. != "team-repos") | @json' "$src")"
+  [ -z "$bad" ] || die "$src holds a text name that is not a setting that travels: $(printf '%s' "$bad" | head -n 1). Nothing was changed."
+  jq -e '(.text["team-repos"] // "") | type == "string"' "$src" >/dev/null 2>&1 || die "The team repos in $src are not text. Nothing was changed."
+  bad="$(jq -r '.text["team-repos"] // "" | split("\n")[] | select(length > 0) | select(test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$") | not) | @json' "$src" | head -n 1)"
+  [ -z "$bad" ] || die "The team repos in $src hold a line that is not owner/name: $bad. Nothing was changed."
+}
+
 settings_import() {  # settings_import <file> <yes>
-  local src="$1" yes="$2" f bad n=0 new=0 chg=0 same=0 cur
+  local src="$1" yes="$2" f bad n=0 new=0 chg=0 same=0 cur added todo="" stamp bak target t r
   [ -f "$src" ] || die "No such file: $src"
   jq -e '.deployCenterSettings == 1 and (.files | type == "object")' "$src" >/dev/null 2>&1 || die "$src is not a Deploy Center settings file (deploys settings export)"
   bad="$(jq -r --arg ok "$SETTINGS_FILES" '($ok | split(" ")) as $a | .files | keys[] | select(. as $k | ($a | map(. == $k) | any) | not) | @json' "$src")"
   [ -z "$bad" ] || die "$src holds a name that is not a setting that travels: $(printf '%s' "$bad" | head -n 1). Nothing was changed."
+  settings_check_extra "$src"
+  stamp="$(date '+%Y%m%d-%H%M%S')"
   while IFS= read -r f; do
     n=$((n+1)); cur=""
     [ -s "$CONFIG_DIR/$f" ] && cur="$(jq -S . "$CONFIG_DIR/$f" 2>/dev/null || true)"
@@ -59,25 +92,70 @@ settings_import() {  # settings_import <file> <yes>
     elif [ -z "$cur" ]; then new=$((new+1)); echo "  new      $f"
     elif [ "$cur" = "$(jq -S --arg f "$f" '.files[$f]' "$src")" ]; then same=$((same+1)); echo "  same     $f"
     else chg=$((chg+1)); echo "  changed  $f"; fi
-    if [ "$yes" = 1 ] && [ "$cur" != "$(jq -S --arg f "$f" '.files[$f]' "$src")" ]; then
-      [ -s "$CONFIG_DIR/$f" ] && cp "$CONFIG_DIR/$f" "$CONFIG_DIR/$f.bak"
-      jq --arg f "$f" '.files[$f]' "$src" | atomic_write "$CONFIG_DIR/$f" || die "Could not write $f"
-    fi
+    [ "$cur" = "$(jq -S --arg f "$f" '.files[$f]' "$src")" ] || todo="$todo $f"
   done < <(jq -r '.files | keys[]' "$src")
+  # Team repos known only from `team add` and the observer switch: not JSON, so they travel beside the files.
+  added="$(settings_new_repos "$src")"
+  if [ -n "$added" ]; then
+    n=$((n+1)); if [ -s "$CONFIG_DIR/team-repos" ]; then chg=$((chg+1)); echo "  changed  team-repos (adds: $(printf '%s' "$added" | tr '\n' ' ' | sed 's/ $//; s/ /, /g'))"
+    else new=$((new+1)); echo "  new      team-repos ($(printf '%s' "$added" | tr '\n' ' ' | sed 's/ $//; s/ /, /g'))"; fi
+    todo="$todo team-repos"
+  elif jq -e '(.text["team-repos"] // "") != ""' "$src" >/dev/null 2>&1; then n=$((n+1)); same=$((same+1)); echo "  same     team-repos"; fi
+  if jq -e '.observer == true' "$src" >/dev/null 2>&1; then
+    n=$((n+1))
+    if [ -e "$CONFIG_DIR/readonly" ]; then same=$((same+1)); echo "  same     readonly (observer mode is on here too)"
+    else new=$((new+1)); echo "  new      readonly (observer mode would be switched on; an import never switches it off)"; todo="$todo readonly"; fi
+  fi
+  if [ "$yes" = 1 ] && [ -n "$todo" ]; then
+    # Everything is written aside and backed up first, then renamed: a stop in between leaves the settings as they were.
+    mkdir -p "$CONFIG_DIR" || die "Cannot write $CONFIG_DIR"
+    for f in $todo; do
+      target="$(real_path "$CONFIG_DIR/$f")"; t="$target.tmp.$$"; bak="$target.bak.$stamp"; [ ! -e "$bak" ] || bak="$bak.$$"
+      if ! { { [ ! -s "$target" ] || cp "$target" "$bak"; } && ( umask 077
+          case "$f" in
+            team-repos) { [ ! -s "$target" ] || cat "$target"; printf '%s\n' "$added"; } | awk 'NF' > "$t" ;;
+            readonly) : > "$t" ;;
+            *) jq --arg f "$f" '.files[$f]' "$src" > "$t" && [ -s "$t" ] ;;
+          esac ); }; then
+        for r in $todo; do rm -f "$(real_path "$CONFIG_DIR/$r")".tmp.$$; done
+        die "Cannot write the settings in $CONFIG_DIR; nothing was changed"
+      fi
+    done
+    for f in $todo; do
+      target="$(real_path "$CONFIG_DIR/$f")"
+      [ ! -s "$target" ] || [ -e "$target.bak" ] || cp "$target" "$target.bak" 2>/dev/null || true
+      mv -f "$target.tmp.$$" "$target" || die "Cannot write $target"
+    done
+  fi
   echo "$n file(s): $new new, $chg changed, $same the same."
-  if [ "$yes" = 1 ]; then echo "Imported. A replaced file is kept as <name>.bak."; elif [ $((new+chg)) -gt 0 ]; then echo "Nothing written. To import: deploys settings import $src --yes"; fi
+  if [ "$yes" = 1 ]; then echo "Imported. A replaced file is kept as <name>.bak.<time> (and as <name>.bak when there was none)."; elif [ $((new+chg)) -gt 0 ]; then echo "Nothing written. To import: deploys settings import $src --yes"; fi
 }
 
 SETTINGS_BACKUP_LABEL="app.deploycenter.settings-backup"
 
+# settings_backup_problem_file: where an incomplete backup is remembered until a complete one is made (doctor reads it).
+settings_backup_problem_file() { echo "$CONFIG_DIR/settings-backup-problem.json"; }
+
 # settings_backup <dir> <keep>: one dated export in <dir> (0700, files 0600) unless it equals the newest; then the oldest over keep go.
+# A file the export leaves out (damaged JSON, something that looks like a key) is taken over from the newest backup that has
+# it, so the good copy does not run out after <keep> more backups; the gap is said (stderr, notification, doctor) and the
+# command ends with 1. A complete backup clears the note.
 settings_backup() {
-  local dir="$1" keep="$2" f new last n
+  local dir="$1" keep="$2" f new last n lo left carried="" lost="" m
   ( umask 077; mkdir -p "$dir" ) || die "Could not make $dir"
   new="$(mktemp "$dir/.new.XXXXXX")" || die "Could not write in $dir"
-  ( umask 077; settings_export_doc > "$new" ) || { rm -f "$new"; die "Could not export the settings"; }
+  lo="$(mktemp)" || { rm -f "$new"; die "Could not write a temporary file"; }
+  ( umask 077; SETTINGS_LEFTOUT="$lo" settings_export_doc > "$new" ) || { rm -f "$new" "$lo"; die "Could not export the settings"; }
   last="$(settings_backup_files "$dir" | head -n 1)"
-  if [ -n "$last" ] && [ "$(jq -S .files "$dir/$last" 2>/dev/null)" = "$(jq -S .files "$new")" ]; then
+  left="$(sort -u "$lo")"; rm -f "$lo"
+  for f in $left; do
+    if [ -n "$last" ] && jq -e --arg f "$f" '.files | has($f)' "$dir/$last" >/dev/null 2>&1 \
+       && m="$(mktemp "$dir/.merge.XXXXXX")" \
+       && jq --arg f "$f" --slurpfile o "$dir/$last" '.files[$f] = $o[0].files[$f]' "$new" > "$m" 2>/dev/null && [ -s "$m" ]; then
+      mv "$m" "$new"; carried="$carried $f"
+    else rm -f "${m:-}"; lost="$lost $f"; fi
+  done
+  if [ -n "$last" ] && [ "$(jq -S '{files, text, observer}' "$dir/$last" 2>/dev/null)" = "$(jq -S '{files, text, observer}' "$new")" ]; then
     rm -f "$new"; echo "Nothing changed since $last: no new backup."
   else
     # A number after the time keeps two backups of one second apart, and the names in the order they were made:
@@ -94,7 +172,24 @@ settings_backup() {
     echo "Backed up $(jq '.files | length' "$dir/$f") file(s) to $dir/$f"
   fi
   settings_backup_files "$dir" | tail -n +"$((keep + 1))" | while IFS= read -r f; do rm -f "$dir/$f"; echo "Removed the old backup $f"; done
+  if [ -z "$carried$lost" ]; then rm -f "$(settings_backup_problem_file)"; return 0; fi
+  m="The settings backup is incomplete:"
+  [ -z "$carried" ] || m="$m$carried left out (damaged or secret-like), taken over from the last backup;"
+  [ -z "$lost" ] || m="$m$lost left out and in no earlier backup (not saved at all);"
+  m="$m fix the file, then: deploys settings backup"
+  jq -nc --arg at "$(date +%s)" --arg c "${carried# }" --arg l "${lost# }" '{at: ($at | tonumber), carried: ($c | split(" ") | map(select(. != ""))), lost: ($l | split(" ") | map(select(. != "")))}' | atomic_write "$(settings_backup_problem_file)" || true
+  echo "$m" >&2
+  if declare -F notify_send >/dev/null; then notify_send "Deploy Center: $m" >/dev/null 2>&1 || true; fi
+  return 1
 }
+
+# settings_backup_doctor: a line for `deploys doctor --text` while the last backup was incomplete.
+settings_backup_doctor() {
+  local pf; pf="$(settings_backup_problem_file)"; [ -s "$pf" ] || return 0
+  printf 'FIX  the last settings backup was incomplete: %s   -> deploys settings backup\n' \
+    "$(jq -r '[(.carried | map(. + " (kept from the earlier backup)")), (.lost | map(. + " (not saved)"))] | add | join(", ")' "$pf" 2>/dev/null || echo "see $pf")"
+}
+
 # settings_backup_files <dir>: the backup file names, newest first (the names sort by time).
 settings_backup_files() {
   local f
@@ -126,14 +221,24 @@ settings_diff() {
         elif ($mb | has($k)) then {file:$f, path:($mb[$k].p | path_text), here:null, there:$mb[$k].v, kind:"added"}
         else {file:$f, path:($ma[$k].p | path_text), here:$ma[$k].v, there:null, kind:"removed"} end'
   done
+  # The team repos this Mac lacks, and observer mode when the file has it on and this Mac does not (never a removal).
+  settings_check_extra "$src"
+  settings_new_repos "$src" | while IFS= read -r f; do
+    jq -nc --arg r "$f" '{file:"team-repos", path:".", here:null, there:$r, kind:"added"}'
+  done
+  if jq -e '.observer == true' "$src" >/dev/null 2>&1 && [ ! -e "$CONFIG_DIR/readonly" ]; then
+    jq -nc '{file:"readonly", path:".", here:false, there:true, kind:"added"}'
+  fi
 }
 
 x_settings_main() {
   local sub="${1:-}" out="" src="" yes=0
   [ "$#" -gt 0 ] && shift
   case "$sub" in
-    list) if [ "${json:-0}" = 1 ]; then for f in $SETTINGS_FILES; do [ ! -s "$CONFIG_DIR/$f" ] || echo "$f"; done | jq -Rnc '{files:[inputs]}'; return 0; fi
-      for f in $SETTINGS_FILES; do if [ -s "$CONFIG_DIR/$f" ]; then echo "$f"; fi; done ;;
+    list) if [ "${json:-0}" = 1 ]; then { for f in $SETTINGS_FILES; do [ ! -s "$CONFIG_DIR/$f" ] || echo "$f"; done; [ -z "$(settings_team_repos)" ] || echo team-repos; [ ! -e "$CONFIG_DIR/readonly" ] || echo readonly; } | jq -Rnc '{files:[inputs]}'; return 0; fi
+      for f in $SETTINGS_FILES; do if [ -s "$CONFIG_DIR/$f" ]; then echo "$f"; fi; done
+      [ -z "$(settings_team_repos)" ] || echo team-repos
+      [ ! -e "$CONFIG_DIR/readonly" ] || echo readonly ;;
     export)
       while [ "$#" -gt 0 ]; do
         case "$1" in --out) [ -n "${2:-}" ] || die_usage "--out takes a file"; out="$2"; shift ;; *) die_usage "Usage: deploys settings export [--out <file>]" ;; esac

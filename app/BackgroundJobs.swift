@@ -16,6 +16,8 @@ struct BackgroundJob: Decodable, Identifiable, Equatable {
     /// When the job's log was written last (seconds since 1970) and its last error line.
     var lastOutput: Double? = nil
     var lastError: String? = nil
+    /// The log's last line: what the job did last (masked by the script).
+    var lastLine: String? = nil
     var id: String { name }
 
     /// Jobs with a command that does one run at once. None of them deploys or merges.
@@ -371,6 +373,9 @@ struct BackgroundJobsSettings: View {
                     if j.deploys == true { Text(L("Can deploy", "Kann deployen")).font(.caption).foregroundStyle(.orange) }
                     else if j.merges == true { Text(L("Can merge", "Kann mergen")).font(.caption).foregroundStyle(.orange) }
                     if let t = j.lastRunText { Text(t).font(.caption).foregroundStyle(.secondary) }
+                    if let l = j.lastLine, l != j.lastError {
+                        Text(LogTools.maskSecrets(Demo.mask(l))).font(.caption).foregroundStyle(.secondary).lineLimit(2).textSelection(.enabled)
+                    }
                     if let n = j.silentDays() {
                         Text(L("On, but no output for \(n) days: check that it still runs.", "An, aber seit \(n) Tagen keine Ausgabe: prüfen, ob es noch läuft."))
                             .font(.caption).foregroundStyle(Color.warningText)

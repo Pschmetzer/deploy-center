@@ -116,6 +116,29 @@ morning_costs() {
   jq -c --argjson c "${c:-[]}" '. + {costSpikes: $c}'
 }
 
+# morning_render <offline>: stdin is morning JSON; adds render [lines]: free Postgres databases that expire within 7 days
+# and maintenance Render has planned (lib/x-render-*.sh); [] offline or without Render. Two lists a call, none per
+# service. A list that cannot be read is a line of its own, never silence.
+morning_render() {
+  local l='[]' db m r=0
+  if [ "${1:-0}" = 0 ] && declare -F provider_on >/dev/null && provider_on render; then
+    db="$("$SELF" render-expiry --json 2>/dev/null </dev/null)" || r=$?
+    [ "$r" -le 1 ] || db=""
+    r=0; m="$("$SELF" render-maintenance --json 2>/dev/null </dev/null)" || r=$?
+    [ "$r" -le 1 ] || m=""
+    l="$(jq -nc --arg db "$db" --arg m "$m" '
+      def list: try (fromjson | if type == "array" then . else null end) catch null;
+      ($db | list) as $d | ($m | list) as $m
+      | (if $d == null then ["Render databases: could not be read"]
+         else [$d[] | select(.state != "expires" or .hoursLeft < 168) | "Render database \(.name): " +
+           if .state == "unknown" then "free, expiry unknown" elif .state == "expired" then "EXPIRED \(.expiresAt[0:10])"
+           else "free, expires \(.expiresAt[0:10])" end + "  ->  deploys render-expiry"] end)
+        + (if $m == null then ["Render maintenance: could not be read"]
+           elif ($m | length) > 0 then ["Render maintenance: \($m | length) planned or running  ->  deploys render-maintenance"] else [] end)')" || l='["Render warnings: could not be read"]'
+  fi
+  jq -c --argjson l "$l" '. + {render: $l}'
+}
+
 # morning_todo: stdin is morning JSON; adds todo (at most 3): what no automatic part settles by itself, each with the
 # command that does it. Also onlyHere: checkouts with commits or changes on no remote, idle for 3 days or more
 # (the last `deploys repos stranded`; nothing is scanned here).
@@ -154,6 +177,7 @@ morning_text() {
      else "  Still waiting: \(.waiting | length)", (.waiting[] | "    \(.name) (\(.platform))\(if .commits then ", \(.commits) commit\(if .commits == 1 then "" else "s" end)" else "" end)") end),
     (if ((.costSpikes // []) | length) > 0 then "  Cost far above usual on \(.costSpikes[0].day):",
        (.costSpikes[] | "    \(.service)\(if .project then " (\(.project))" else "" end): $\(.cost * 100 | round / 100), usually $\(.usual * 100 | round / 100)") else empty end),
+    ((.render // [])[] | "  \(.)"),
     (if .codex then "  Codex bugs: \(.codex.findings)"
        + (if .codex.high > 0 then " (\(.codex.high) high)" else "" end)
        + (if (.codex.repos | length) > 0 then " in " + (.codex.repos | map("\(.repo) \(.findings)") | join(", ")) else "" end)
@@ -233,6 +257,7 @@ morning_main() {
   out="$(morning_autofix_stale "$offline" <<<"$out")"
   out="$(morning_claude "$offline" <<<"$out")"
   out="$(morning_costs "$offline" <<<"$out")"
+  out="$(morning_render "$offline" <<<"$out")"
   out="$(morning_todo <<<"$out")"
   txt="$(morning_text <<<"$out")"
   if [ "$file" = 1 ]; then

@@ -113,12 +113,28 @@ enum Keychain {
             if ownGroup != nil, let shared = sharedGroup {
                 let b = backend.delete(key, group: shared)
                 ok = ok && (b == errSecSuccess || b == errSecItemNotFound || b == errSecMissingEntitlement)
+                if a == errSecSuccess || a == errSecItemNotFound, !ok { lastFailure = b }
             }
+            if a != errSecSuccess && a != errSecItemNotFound { lastFailure = a }
             return ok
         }
         var s = write(key, v, group: ownGroup)
         if s == errSecMissingEntitlement, ownGroup != nil { s = write(key, v, group: nil) }
+        if s != errSecSuccess { lastFailure = s }
         return s == errSecSuccess
+    }
+
+    /// What the keychain answered when a `set` last failed, for the alert; the save clears it before it starts.
+    nonisolated(unsafe) static var lastFailure: OSStatus?
+
+    /// The cause in words; the number stays for the cases without one.
+    static func reason(_ status: OSStatus) -> String {
+        switch status {
+        case errSecInteractionNotAllowed: return L("The device was locked.", "Das Gerät war gesperrt.")
+        case errSecMissingEntitlement: return L("This build of the app may not use the keychain.", "Diese Version der App darf den Schlüsselbund nicht nutzen.")
+        case errSecNotAvailable: return L("No keychain is available right now.", "Gerade ist kein Schlüsselbund verfügbar.")
+        default: return L("Keychain error \(status).", "Schlüsselbund-Fehler \(status).")
+        }
     }
 
     /// Update in place, so a failed write never leaves the old key deleted.

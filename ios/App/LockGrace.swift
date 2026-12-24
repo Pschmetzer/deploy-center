@@ -25,8 +25,9 @@ enum UndoWindow {
     static let choices = [0, 5, 10]
     /// The person's choice, or the MDM's undoWindowMinSeconds when that is longer.
     static var seconds: Int { let m = UserDefaults.standard.integer(forKey: key); return ManagedConfig.current.undoSeconds(user: choices.contains(m) ? m : 0) }
-    /// The polling steps for a wait of `seconds`: a step every quarter second.
-    static func steps(_ seconds: Int) -> Int { max(seconds, 0) * 4 }
+    /// The polling steps for a wait of `seconds`: a step every quarter second. With VoiceOver or Switch Control the
+    /// "Undo" takes longer to reach, so an open window lasts at least 15 s.
+    static func steps(_ seconds: Int, assistive: Bool = false) -> Int { seconds > 0 ? (assistive ? max(seconds, 15) : seconds) * 4 : 0 }
 }
 
 /// The lock rule of each account (ideas 74 A32): a company account can ask for Face ID every time while a personal one

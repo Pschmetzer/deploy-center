@@ -25,6 +25,11 @@ enum FeedWords {
             out.append(.init(tone: .alert, symbol: "lock.fill",
                              text: L("Closed for deploys", "Für Deploys gesperrt") + (reason.map { ": " + $0 } ?? "")))
         }
+        // The Mac is in observer mode (`deploys readonly`, DEPLOYS_READONLY or the team's observer list): say so here too.
+        if f.readonly?.on == true {
+            out.append(.init(tone: .warning, symbol: "eye", text: L("Observer mode on the Mac: do not deploy from this iPhone either",
+                                                                    "Beobachter-Modus am Mac: auch vom iPhone aus nicht deployen")))
+        }
         if let t = f.today(at: now, timeZone: timeZone), t.total > 0 || t.failed > 0 {
             let alarm = PhoneFeed.deploysAlarm(total: t.total, failed: t.failed)
             out.append(.init(tone: alarm ? .alert : t.failed > 0 ? .warning : .info, symbol: alarm ? "exclamationmark.triangle.fill" : "chart.bar",

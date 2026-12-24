@@ -33,7 +33,7 @@ struct LanguageNoticeAlert: ViewModifier {
                     relaunchApp(running: store.allItems.filter { $0.state.isActive }.count, rollbacks: store.rollbackCountdowns.count)
                 }
             } message: {
-                Text(L("Change it any time in Settings → General → Language.", "Änderbar in Einstellungen → Allgemein → Sprache."))
+                Text(L("Change it any time in \(SettingsTab.general.path) → Language.", "Änderbar in \(SettingsTab.general.path) → Sprache."))
             }
     }
 }

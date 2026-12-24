@@ -31,6 +31,26 @@
         }
       }
     },
+    "Only waiting projects" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur wartende Projekte"
+          }
+        }
+      }
+    },
+    "Name contains" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name enthält"
+          }
+        }
+      }
+    },
     "Platform" : {
       "localizations" : {
         "de" : {

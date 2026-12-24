@@ -43,4 +43,28 @@ struct WaitingControl: ControlWidget {
     }
 }
 
+/// Whether the speed mode is on, as the paired Mac last said. Shows only: the iPhone switches it in the app's
+/// remote control, which asks first. A tap opens the app.
+struct SpeedStateControl: ControlWidget {
+    struct Value: ControlValueProvider {
+        var previewValue: Int { 1 }
+        /// 1 on, 0 off, -1 not known (no iPhone link, an older Mac app, or numbers of another day).
+        func currentValue() async throws -> Int {
+            guard let a = DeploySnapshot.read()?.autopilot, Calendar.current.isDateInToday(a.day), let on = a.speedOn else { return -1 }
+            return on ? 1 : 0
+        }
+    }
+    var body: some ControlWidgetConfiguration {
+        let w = Words(DeploySnapshot.read())
+        return StaticControlConfiguration(kind: DeploySnapshot.speedStateControlKind, provider: Value()) { v in
+            ControlWidgetButton(action: OpenURLIntent(URL(string: "deploycenter://")!)) {
+                if v < 0 { Label(w("Speed mode unknown", "Speed-Modus unbekannt"), systemImage: "bolt.badge.clock") }
+                else { Label(v == 1 ? w("Speed mode on", "Speed-Modus an") : w("Speed mode off", "Speed-Modus aus"), systemImage: v == 1 ? "bolt.fill" : "bolt") }
+            }
+        }
+        .displayName(LocalizedStringResource(String.LocalizationValue(w("Speed mode state", "Speed-Modus-Stand"))))
+        .description(LocalizedStringResource(String.LocalizationValue(w("What your Mac last said. Opens Deploy Center.", "Was dein Mac zuletzt gemeldet hat. Öffnet Deploy Center."))))
+    }
+}
+
 #endif

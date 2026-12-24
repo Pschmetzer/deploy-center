@@ -64,7 +64,11 @@ struct LoginsCard: View {
                     }
                     Spacer()
                     Text(e.stateText).font(.caption).foregroundStyle(e.state == "signed-in" ? Color.secondary : Color.warningText)
-                    Button(L("Sign in", "Anmelden")) { Task { _ = try? await Tool.run(["logins", "open", e.id], timeout: 30) } }.font(.caption)
+                    Button(L("Sign in", "Anmelden")) { Task {
+                        // A refused address or a missing browser was silent: the click did nothing.
+                        let a = await Tool.answer(["logins", "open", e.id], timeout: 30)
+                        note = a.data == nil ? a.why : nil
+                    } }.font(.caption)
                     if e.kind == "app" {
                         if let (_, host) = SessionAccess.target(e.url), !stored.contains(host) {
                             StoreLoginButton(host: host) { note = $0; stored = LoginsOverview.storedHosts() }.font(.caption)
@@ -72,7 +76,8 @@ struct LoginsCard: View {
                         Button(L("Signed in", "Angemeldet")) { Task { await load(["logins", "mark", e.id, "--json"]) } }.font(.caption)
                     }
                 }
-                .accessibilityElement(children: .combine)
+                // .contain, not .combine: each of the row's buttons stays reachable with VoiceOver.
+                .accessibilityElement(children: .contain)
             }
         }
         .task { await load(["logins", "list", "--json"]) }

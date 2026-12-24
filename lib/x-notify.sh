@@ -63,15 +63,16 @@ notify_post() {
   notify_post_lib || { NOTIFY_POST_RESULT="post.sh is missing"; echo "notify: integrations/lib/post.sh is missing next to deploys; the webhook was not called." >&2; return 1; }
   # The format is the host's (Slack, Discord, ntfy, Teams ...), the text is cut to its limit and escaped by the shared code
   # (no @everyone or <!channel> ping). `plain` in the file keeps the bare text.
+  export WEBHOOK_CUT_HINT="the full text is on this Mac"
   if [ "$fmt" = plain ]; then webhook_body ntfy "$1"; fmt=plain
   else fmt="$(webhook_format "$u")"; webhook_body "$fmt" "$1"; fi
-  WEBHOOK_CUT_HINT="the full text is on this Mac"
   # What webhook_send says goes through a filter: the URL is never shown (curl may name it); the HTTP code and a short answer are.
   err="$(webhook_send "$u" "$fmt" 2>&1 >/dev/null)" || rc=$?
   if [ "$rc" = 0 ]; then NOTIFY_POST_RESULT=ok; return 0; fi
   code="$(printf '%s\n' "$err" | sed -n 's/.*returned error: \([0-9][0-9][0-9]\).*/\1/p' | head -n 1)"
   if [ -n "$code" ]; then NOTIFY_POST_RESULT="HTTP $code"; echo "notify: the webhook answered HTTP $code." >&2
-  else NOTIFY_POST_RESULT="curl exit $rc"; echo "notify: the webhook did not answer (curl exit $rc)." >&2; fi
+  else NOTIFY_POST_RESULT="curl exit $rc"; echo "notify: the webhook did not answer ($NOTIFY_POST_RESULT)." >&2; fi
+  : "$NOTIFY_POST_RESULT" "${WEBHOOK_CUT_HINT:-}"   # read by lib/x-notify-test.sh and integrations/lib/post.sh
   printf '%s\n' "$err" | grep -vF -e "$u" | grep -E '^(response:|DEPLOYS_[A-Z_]+ |Signal |PagerDuty )' | head -n 3 >&2 || true
   return 1
 }

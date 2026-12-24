@@ -55,7 +55,7 @@ struct ProviderInfo: Decodable, Identifiable, Equatable, Sendable {
                                    "netlify": "https://www.netlifystatus.com", "cloudflare": "https://www.cloudflarestatus.com",
                                    "digitalocean": "https://status.digitalocean.com", "amplify": "https://health.aws.amazon.com/health/status",
                                    "railway": "https://status.railway.com", "fly": "https://status.flyio.net"]
-    private static let statuspageHosted: Set<String> = ["vercel", "render", "netlify", "cloudflare", "digitalocean"]
+    private static let statuspageHosted: Set<String> = ["vercel", "render", "netlify", "cloudflare", "digitalocean", "fly"]
     /// The source hosts the status banner also watches, next to the platforms.
     static let gitHosts: [(label: String, page: String, feed: String)] = [
         ("GitHub", "https://www.githubstatus.com", "https://www.githubstatus.com/api/v2/status.json")]
@@ -351,7 +351,7 @@ func usd0(_ v: Double) -> String { uiMoney(v, digits: 0) }
 
 extension Store {
     /// The providers the window shows, in the script's order.
-    var enabledProviders: [ProviderInfo] { ProviderInfo.enabled(providers) }
+    var enabledProviders: [ProviderInfo] { TabOrder.apply(ProviderInfo.enabled(providers)) }
     func isEnabled(_ p: Platform) -> Bool { enabledProviders.contains { $0.id == p.cli } }
     func provider(_ p: Platform) -> ProviderInfo? { providers.first { $0.id == p.cli } }
     /// Failed last deploys among the shown rows: title, chip, speech and repo header count alike.

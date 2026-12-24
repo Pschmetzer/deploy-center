@@ -75,13 +75,14 @@ merges-cache.json models.json muted-errors.json night-queue.json nightly-tests.j
 opus-saver.json overlap-state.json page-weight.json pr-size-cache.json prepared.json prisma-heal.json
 prs-state.json rdap-cache.json render-names.json render-off-mode.json render-off.json render-owners.json
 repos-clean-last.json repos-last.json rescue-last.json rescue-state.json rescue.json route-check.json
-runtimes-cache.json scan.json schedule-every.json schedule-skip.json seen-projects.json session-sleep.json
+runtimes-cache.json scan.json schedule-every.json schedule-skip.json seen-projects.json session-sleep.json settings-backup-problem.json
 snoozed.json speed-state.json stale-branches-cache.json stranded-last.json stranded-rescued.json
 tasks-state.json test-logins-approved.json test-logins-config.json test-logins.json triggers-unchecked.json
 waiting-nudged.json webhook-check.json
 apple.json archive-queue.json claude-accounts.json cloud-sessions-hidden.json cloud-sessions.json
 desktop-sessions.json env-diff-cache.json local-sessions.json nudge.json perf.json wake-state.json
-autodeploy-once.json guard-history.json logins-notified.json claude-perms.json rolled-back.json"
+autodeploy-once.json guard-history.json logins-notified.json claude-perms.json rolled-back.json
+sentry-sent.json ticket-status-done.json vitals.json dispatch-own.json"
 travels="$(sed -n 's/^SETTINGS_FILES="\(.*\)"$/\1/p' lib/x-settings.sh)"
 # also the nested form ${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/x.json, which ends in two braces
 unsorted="$(grep -rhoE '(\$\{?(CONFIG_DIR|DEPLOYS_CONFIG)\}?(:-[^}]*\})?|\.config/deploys\}+)/[A-Za-z0-9._-]+' deploys lib providers |sed -E 's#.*/##; s/\.$//' | grep -E '\.json$' | sort -u |

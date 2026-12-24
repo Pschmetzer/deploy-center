@@ -104,6 +104,6 @@ x_shipped_main() {
   shipped_from "$now" "$days" "$project" < "$jf" | jq -r '
     "Pull requests taken live, the last \(.days) days: \(.prs)",
     (if (.deploys | length) == 0 then "  no deploy with a pull request list in the journal for this time" else
-      (.deploys[] | "  \(.at | sub("T"; " ") | sub(":[0-9]{2}Z$"; ""))  \(.platform)/\(.name)  \(.result)\(if .sha then " at \(.sha[0:7])" else "" end): \(.prs | length)\(if .prsPartial then "+" else "" end) PRs",
+      (.deploys[] | "  \(.at | fromdateiso8601 | strflocaltime("%Y-%m-%d %H:%M"))  \(.platform)/\(.name)  \(.result)\(if .sha then " at \(.sha[0:7])" else "" end): \(.prs | length)\(if .prsPartial then "+" else "" end) PRs",
         (.prs[0:20][] | "      #\(.n) \(.title)"), (if (.prs | length) > 20 then "      … and \((.prs | length) - 20) more" else empty end)) end)'
 }

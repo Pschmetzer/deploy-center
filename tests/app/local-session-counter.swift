@@ -17,7 +17,7 @@ func suite_local_sessions() {
     guard let s = try? JSONDecoder().decode(LocalSessionsSnapshot.self, from: Data(json.utf8)) else { expect("sessions: decodes", false, true); return }
     expect("sessions: decodes", s.sessions.count, 4)
     expect("sessions: no cloud number", s.cloud.count == nil, true)
-    expect("sessions: summary is about this Mac", LocalSessionsText.summary(s), L("Claude Code: 3 on this Mac", "Claude Code: 3 auf diesem Mac"))
+    expect("sessions: summary is about this Mac", LocalSessionsText.summary(s), L("Claude Code: 3 on this Mac", "Claude Code: 3 auf diesem Mac") + " · 700 MB")
     expect("sessions: started together first, then twins, then idle, each once", LocalSessionsText.candidates(s).map(\.pid), [13, 14, 11])
     expect("sessions: a quiet session is not offered", LocalSessionsText.candidates(s).contains { $0.pid == 12 }, false)
     expect("sessions: busy is working, however little CPU; an idle one is not", [LocalSessionsText.isWorking(s.sessions[0]), LocalSessionsText.isWorking(s.sessions[2])], [true, false])

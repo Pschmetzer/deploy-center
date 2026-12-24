@@ -15,6 +15,12 @@ import AppKit
     expect("white on clear", image(.white, clear: true).isLightOnClear, true)
     expect("white on blue", image(.white, clear: false).isLightOnClear, false)
     expect("black on clear", image(.black, clear: true).isLightOnClear, false)
+    // Without a site icon the repo owner's picture stands in, only for GitHub.
+    expect("logo owner", LogoCache.ownerKey("Acme/web"), "owner:acme")
+    expect("logo owner of a github url", LogoCache.ownerKey("github.com/acme/web"), "owner:acme")
+    expect("logo owner not for gitlab", LogoCache.ownerKey("gitlab.com/acme/web"), nil as String?)
+    expect("logo owner not from odd text", LogoCache.ownerKey("a?b/web"), nil as String?)
+    expect("logo owner without repo", LogoCache.ownerKey(nil), nil as String?)
 
     // A reload while a deploy is followed keeps what cancelling, the timer and promoting need.
     MainActor.assumeIsolated {

@@ -14,6 +14,22 @@ enum RenderAction: String, CaseIterable {
         }
     }
     var icon: String { switch self { case .suspend: "pause.circle"; case .resume: "play.circle"; case .restart: "arrow.clockwise.circle" } }
+    /// The button of the question, without the "…" of `title`.
+    var verb: String {
+        switch self {
+        case .suspend: L("Pause the service", "Dienst pausieren")
+        case .resume: L("Resume the service", "Dienst fortsetzen")
+        case .restart: L("Restart the service", "Dienst neu starten")
+        }
+    }
+    /// The question before it, naming the project.
+    func confirmTitle(_ name: String) -> String {
+        switch self {
+        case .suspend: L("Pause \(name)?", "\(name) pausieren?")
+        case .resume: L("Resume \(name)?", "\(name) fortsetzen?")
+        case .restart: L("Restart \(name)?", "\(name) neu starten?")
+        }
+    }
     var done: String {
         switch self {
         case .suspend: L("paused", "pausiert")

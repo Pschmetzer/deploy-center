@@ -38,6 +38,8 @@ struct CostsSheet: View {
     @State private var editing: String?
     @State private var budgets = ProjectBudgets.all()
     @State private var machines: [String: BuildMachine] = [:]
+    /// What the week's failed builds cost; the history is read off the main thread, not in the body.
+    @State private var failedCost: (count: Int, usd: Double)?
     /// The display currency, for everything on the sheet. Budgets are entered in USD.
     @AppStorage(CostMoney.key) private var currency = "USD"
     private var rate: Double { CostMoney.rate(currency, prices: PlatformSwitch.pricesData()) }
@@ -136,6 +138,10 @@ struct CostsSheet: View {
             }
         }
         .padding(20)
+        .task {
+            let list = await Task.detached { Journal.load(limit: Journal.maxEntries) }.value
+            failedCost = CostInsights.failedBuildCost(list, since: Date().addingTimeInterval(-7 * 86_400), perBuild: costs.perBuild)
+        }
         // Scrolls on a small screen; "Done" stays at the bottom.
         .frame(width: 520, height: max(420, min(820, (NSScreen.main?.visibleFrame.height ?? 900) - 120)))
     }
@@ -171,6 +177,11 @@ struct CostsSheet: View {
                 Text(L("Auto-deploy off since \(off); the saving shows after a full day", "Auto-Deploy aus seit \(off); die Ersparnis zeigt sich nach einem ganzen Tag"))
                     .font(.caption).foregroundStyle(.secondary)
             }
+            if let n = costs.missingDays, n > 0 {
+                Text(L("\(plural(n, "day", "days")) could not be read and \(n == 1 ? "is" : "are") missing from these figures",
+                       "\(plural(n, "Tag", "Tage")) ließen sich nicht lesen und fehlen in diesen Zahlen"))
+                    .font(.caption).foregroundStyle(Color.warningText)
+            }
             if let line = Self.budgetLine(budget: budget, days: costs.days, today: Self.today(), money: money) {
                 Text(line.text).font(.caption.weight(.medium)).foregroundStyle(line.over ? Color.warningText : .secondary)
             }
@@ -183,8 +194,11 @@ struct CostsSheet: View {
                 Text(L("Far above usual on \(s.day): \(what) \(money(s.cost)), usually \(money(s.usual))",
                        "Deutlich über dem Üblichen am \(s.day): \(what) \(money(s.cost)), sonst \(money(s.usual))"))
                     .font(.caption.weight(.medium)).foregroundStyle(Color.warningText)
+                if !Demo.on, let why = CostInsights.spikeWhy(Journal.load(limit: Journal.maxEntries), project: s.project, day: s.day) {
+                    Text(why).font(.caption).foregroundStyle(.secondary)
+                }
             }
-            if let f = CostInsights.failedBuildCost(Journal.load(limit: Journal.maxEntries), since: Date().addingTimeInterval(-7 * 86_400), perBuild: costs.perBuild) {
+            if let f = failedCost {
                 Text(L("of which \(money(f.usd)) for \(plural(f.count, "build", "builds")) that failed (estimate)",
                        "davon \(money(f.usd)) für \(plural(f.count, "Build", "Builds")), die fehlschlugen (geschätzt)"))
                     .font(.caption).foregroundStyle(.secondary)
@@ -413,14 +427,16 @@ struct SavingShare: View {
 struct SavingCard: View {
     let before: Double, after: Double
     var theme = 0
-    /// The card's looks (FEA-105): the text stays white on each.
+    /// The card's looks (FEA-105): white text on the dark ones, dark text on "Daylight".
     static let themes: [(name: String, colors: [Color])] = [
         (L("Night", "Nacht"), [Color(red: 0.07, green: 0.09, blue: 0.16), Color(red: 0.18, green: 0.11, blue: 0.32)]),
         (L("Ocean", "Ozean"), [Color(red: 0.02, green: 0.16, blue: 0.27), Color(red: 0.0, green: 0.33, blue: 0.42)]),
         (L("Forest", "Wald"), [Color(red: 0.05, green: 0.16, blue: 0.10), Color(red: 0.12, green: 0.30, blue: 0.20)]),
         (L("Graphite", "Graphit"), [Color(red: 0.12, green: 0.12, blue: 0.13), Color(red: 0.26, green: 0.26, blue: 0.28)]),
+        (L("Daylight", "Hell"), [Color(red: 0.99, green: 0.99, blue: 1.0), Color(red: 0.90, green: 0.93, blue: 0.98)]),
     ]
     private var colors: [Color] { Self.themes[Self.themes.indices.contains(theme) ? theme : 0].colors }
+    private var ink: Color { theme == Self.themes.count - 1 ? .black : .white }
     private var month: Double { max(0, before - after) * 30 }
 
     var body: some View {
@@ -428,26 +444,26 @@ struct SavingCard: View {
             HStack(spacing: 8) {
                 Image(systemName: "paperplane.fill").foregroundStyle(.white)
                     .padding(7).background(RoundedRectangle(cornerRadius: 8).fill(Color.accentColor))
-                Text("Deploy Center").font(.headline).foregroundStyle(.white)
+                Text("Deploy Center").font(.headline).foregroundStyle(ink)
             }
             Text(L("My build bill since I turned off auto-deploy", "Meine Build-Kosten, seit Auto-Deploy aus ist"))
-                .font(.title3.weight(.semibold)).foregroundStyle(.white)
+                .font(.title3.weight(.semibold)).foregroundStyle(ink)
             HStack(alignment: .firstTextBaseline, spacing: 24) {
                 VStack(alignment: .leading) {
-                    Text(L("before", "vorher")).font(.caption).foregroundStyle(.white.opacity(0.6))
+                    Text(L("before", "vorher")).font(.caption).foregroundStyle(ink.opacity(0.6))
                     Text(before, format: .currency(code: "USD").locale(uiLocale)).font(.title.weight(.bold).monospacedDigit()).foregroundStyle(.red.opacity(0.9))
-                    Text(L("a day", "pro Tag")).font(.caption).foregroundStyle(.white.opacity(0.6))
+                    Text(L("a day", "pro Tag")).font(.caption).foregroundStyle(ink.opacity(0.6))
                 }
-                Image(systemName: "arrow.right").foregroundStyle(.white.opacity(0.5))
+                Image(systemName: "arrow.right").foregroundStyle(ink.opacity(0.5))
                 VStack(alignment: .leading) {
-                    Text(L("now", "jetzt")).font(.caption).foregroundStyle(.white.opacity(0.6))
+                    Text(L("now", "jetzt")).font(.caption).foregroundStyle(ink.opacity(0.6))
                     Text(after, format: .currency(code: "USD").locale(uiLocale)).font(.title.weight(.bold).monospacedDigit()).foregroundStyle(Color.good)
-                    Text(L("a day", "pro Tag")).font(.caption).foregroundStyle(.white.opacity(0.6))
+                    Text(L("a day", "pro Tag")).font(.caption).foregroundStyle(ink.opacity(0.6))
                 }
             }
             Text(L("≈ ", "≈ ") + uiMoney(month, digits: 0) + L(" a month saved", " im Monat gespart"))
-                .font(.title2.weight(.bold)).foregroundStyle(.white)
-            Text("github.com/\(Updater.repo)").font(.caption).foregroundStyle(.white.opacity(0.6))
+                .font(.title2.weight(.bold)).foregroundStyle(ink)
+            Text("github.com/\(Updater.repo)").font(.caption).foregroundStyle(ink.opacity(0.6))
         }
         .padding(28).frame(width: 520, alignment: .leading)
         .background(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))

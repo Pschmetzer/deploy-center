@@ -24,6 +24,22 @@ struct CancelBuildIntent: LiveActivityIntent {
     }
 }
 
+/// "Check now" on the widget and in Control Center: the app reads the lists again in the background and writes
+/// the widget's snapshot. A LiveActivityIntent only because that runs in the app's process without opening it; the
+/// widget extension holds no keys.
+struct ReloadListIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Check now"
+    static let description = IntentDescription("Reads your projects again without opening the app. Starts nothing.")
+    static let isDiscoverable = false
+
+    @MainActor static var handler: (() async -> Void)?
+
+    @MainActor func perform() async throws -> some IntentResult {
+        await Self.handler?()
+        return .result()
+    }
+}
+
 /// "Close" on a Live Activity whose state is not known any more (the app was not running to update it). Runs in the
 /// app's process without opening it; ends that one activity.
 struct DismissActivityIntent: LiveActivityIntent {

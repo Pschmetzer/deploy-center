@@ -15,25 +15,6 @@ struct ControlCall: Decodable, Equatable {
     let command: String
 }
 
-/// Which ids (labels, pins) were missing from the live list, since when and in how many answers in a row.
-struct MissingTracker {
-    static let minAnswers = 2
-    static let minAge: TimeInterval = 24 * 3600
-    private var seen: [String: (since: Date, answers: Int)] = [:]
-
-    /// Feed one answer; returns the ids that were missing long enough to be dropped (and forgets them).
-    mutating func update(known: Set<String>, live: Set<String>, now: Date = Date()) -> Set<String> {
-        var drop: Set<String> = []
-        for id in known where !live.contains(id) {
-            let e = seen[id] ?? (now, 0)
-            seen[id] = (e.since, e.answers + 1)
-            if e.answers + 1 >= Self.minAnswers, now.timeIntervalSince(e.since) >= Self.minAge { drop.insert(id) }
-        }
-        for id in Array(seen.keys) where live.contains(id) || !known.contains(id) || drop.contains(id) { seen[id] = nil }
-        return drop
-    }
-}
-
 struct ControlSession: Decodable, Equatable, Identifiable {
     struct Bash: Decodable, Equatable { let command: String; let since: Double? }
     let session: String
@@ -93,23 +74,6 @@ struct ControlSession: Decodable, Equatable, Identifiable {
         return last.isEmpty ? cwd : last
     }
     var live: Bool { state != "ended" && state != "gone" }
-}
-
-/// One folder of `deploys control history --summary --json`: the ended sessions, the most time first.
-struct ControlHistoryRow: Decodable, Equatable, Identifiable {
-    let folder: String
-    let sessions: Int
-    let runS: Double
-    let tools: Double
-    let failures: Double
-    var id: String { folder }
-}
-
-/// What Deploy Center handed one session (`deploys control log <id> --json`), oldest first (IDEEN-20 3).
-struct ControlLog: Decodable, Equatable {
-    struct Entry: Decodable, Equatable { let at: Double?; let event: String; let text: String }
-    let session: String
-    let delivered: [Entry]
 }
 
 enum SessionControlText {
@@ -944,7 +908,7 @@ enum SessionControlText {
     /// The one-click question (IDEEN-22 6): the first template. Not while a message still waits unread, so a
     /// second click does not pile up the same question.
     static var statusQuestion: String { templates[0] }
-    static func canAskStatus(_ s: ControlSession) -> Bool { s.live && !s.pending }
+    static func canAskStatus(_ s: ControlSession, sending: Set<String> = []) -> Bool { s.live && !s.pending && !sending.contains(s.session) }
 
     /// "Only waiting (n)" (IDEEN-22 5): the live sessions in the state waiting, the ones a message to all reaches.
     static func onlyWaiting(_ list: [ControlSession], _ on: Bool) -> [ControlSession] { on ? list.filter { $0.state == "waiting" && !$0.stuck } : list }
@@ -1271,6 +1235,8 @@ final class SessionControlStore: ObservableObject {
     /// The step count of a session when the last message went to it (IDEEN-28 1).
     @Published private(set) var sentTools: [String: Double] = [:]
     @Published private(set) var lastSent: [String: (text: String, at: Date)] = [:]
+    /// Sessions a message is on its way to: its one-click buttons wait, so a second click does not send it twice.
+    @Published private(set) var sending: Set<String> = []
     private var task: Task<Void, Never>?
     /// Branch and worktree per session (SessionGit), read in the background while the window is open.
     @Published private(set) var facts: [String: SessionFacts] = [:]
@@ -1447,6 +1413,8 @@ final class SessionControlStore: ObservableObject {
                 tellAsking(s)
             }
         } catch {
+            // An older read that fails late must not grey out the newer list.
+            guard mine == generation else { return }
             // The last list stays, grey, with its age (IDEEN-18 6); it is no longer counted or announced.
             failed = LogTools.maskSecrets(error.localizedDescription); loaded = true
         }
@@ -1571,6 +1539,7 @@ final class SessionControlStore: ObservableObject {
     /// True when `control send` took it; the message sheet keeps the text as a draft otherwise.
     @discardableResult
     func send(_ s: ControlSession, text: String, reread: Bool = true) async -> Bool {
+        sending.insert(s.session); defer { sending.remove(s.session) }
         let ok = await act(["control", "send", s.session, text], done: SessionControlText.sentDone(live.first { $0.session == s.session } ?? s), reread: reread)
         if ok { lastSent[s.session] = (text, Date()); sentTools[s.session] = s.tools ?? 0 }
         return ok
@@ -1757,7 +1726,7 @@ struct SessionControlView: View {
         return { await store.send(s, text: $0) }
     }
 
-    var body: some View {
+    private var listView: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(L("Claude Code sessions", "Claude-Code-Sitzungen")).font(.title2.bold())
@@ -2057,6 +2026,16 @@ struct SessionControlView: View {
             Text(L("Messages are plain text the session reads at its next step; a waiting one once you type in its terminal. Nothing here approves a permission prompt.",
                    "Nachrichten sind Text, den die Sitzung beim nächsten Schritt liest; eine wartende, wenn du in ihrem Terminal etwas eingibst. Hier wird keine Berechtigungsabfrage bestätigt."))
                 .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    /// "list" or "board" (app/SessionBoard.swift); remembered.
+    @AppStorage("sessionControlView") private var viewMode = "list"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SessionViewSwitch(mode: $viewMode)
+            if viewMode == "board" { SessionBoardView(store: store) { viewMode = "list" } } else { listView }
         }
         .padding(16).frame(minWidth: 520, minHeight: 320)
         .navigationTitle(SessionControlText.windowTitle(store.live, paused: SessionControlText.isPaused(until: pausedUntil, now: Date())))
@@ -2398,6 +2377,7 @@ struct SessionControlView: View {
                 }
                 .font(.caption).foregroundStyle(.secondary)
             }
+            SessionProjectLine(session: s)
             if let b = SessionControlText.bash(s) {
                 Text(b + (SessionControlText.limitText(s) ?? "")).font(.system(.caption, design: .monospaced)).lineLimit(2)
                     .foregroundStyle((SessionControlText.limitLevel(s) ?? 0) >= 1 ? Color.orange : Color.primary)
@@ -2450,7 +2430,7 @@ struct SessionControlView: View {
             HStack {
                 Button(L("Message …", "Nachricht …")) { text = drafts[s.session] ?? ""; composing = s }
                 Button(L("Status?", "Stand?")) { Task { await store.send(s, text: SessionControlText.statusQuestion) } }
-                    .disabled(!SessionControlText.canAskStatus(s))
+                    .disabled(!SessionControlText.canAskStatus(s, sending: store.sending))
                     .help(L("Sends “\(SessionControlText.statusQuestion)” with one click", "Schickt mit einem Klick „\(SessionControlText.statusQuestion)“"))
                 Button(L("Ask to stop …", "Stoppen lassen …")) { Task { await store.stop(s) } }
                 if !Demo.on {

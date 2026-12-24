@@ -79,7 +79,7 @@ enum Health {
         add("jobs", L("Scheduled jobs", "Geplante Aufgaben"), d.jobsMissing.isEmpty,
             L("Scheduled jobs find their tools.", "Geplante Aufgaben finden ihre Werkzeuge."),
             L("Scheduled jobs miss tools: \(d.jobsMissing.joined(separator: ", ")).", "Geplanten Aufgaben fehlen Werkzeuge: \(d.jobsMissing.joined(separator: ", "))."),
-            L("Set them up again in Settings → Deploy.", "Unter Einstellungen → Deploy neu einrichten."))
+            L("Set them up again in \(SettingsTab.deploy.path).", "Unter \(SettingsTab.deploy.path) neu einrichten."))
         if d.readonly {
             out.append(HealthCheck(id: "readonly", group: "deploys", ok: false,
                                    text: L("Observer mode: the script refuses every deploy.", "Beobachtermodus: Das Skript lehnt jeden Deploy ab."),
@@ -130,7 +130,7 @@ struct HealthCard: View {
                         }
                     } else if c.id == "age-render" {
                         Button(L("Renew now", "Jetzt erneuern")) { store.openSettings(.platforms) }.controlSize(.small)
-                            .help(L("Settings → Platforms: enter a new Render API key.", "Einstellungen → Plattformen: neuen Render-API-Schlüssel eingeben."))
+                            .help(L("\(SettingsTab.platforms.path): enter a new Render API key.", "\(SettingsTab.platforms.path): neuen Render-API-Schlüssel eingeben."))
                     }
                     Text(c.group).font(.caption).foregroundStyle(.secondary)
                 }
@@ -141,6 +141,7 @@ struct HealthCard: View {
                 Button(checking ? L("Checking …", "Prüfe …") : L("Check again", "Erneut prüfen")) {
                     checking = true
                     Task {
+                        Tool.forgetSearchPath()   // a CLI installed just now may sit in a new folder
                         do { store.doctor = try await Tool.json(["doctor"], as: Doctor.self, timeout: 60); store.doctorError = nil }
                         catch { store.doctorError = error.localizedDescription }
                         checking = false

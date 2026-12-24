@@ -48,7 +48,28 @@ enum DetailStatus {
     }
 
     /// SF Symbol that stands for the platform.
+    /// A provider's domain as a link: https is added only when it names no scheme of its own. Nil for anything but a web address.
+    static func domainURL(_ domain: String) -> URL? {
+        guard let c = URLComponents(string: domain.contains("://") ? domain : "https://" + domain),
+              ["https", "http"].contains(c.scheme?.lowercased() ?? ""), c.host?.isEmpty == false else { return nil }
+        return c.url
+    }
+
+    /// What is left of a running build: the clock time when that is more than five minutes away.
+    static func leftText(started: Date, records: [DeployRecord], typical: TimeInterval?, now: Date, calendar: Calendar = .current) -> String? {
+        let elapsed = now.timeIntervalSince(started)
+        if let typical, typical - elapsed > 300, let eta = DeployPlan.eta(records: records, started: started, now: now, calendar: calendar) { return eta }
+        return HistoryInsight.remaining(elapsed: elapsed, typical: typical)
+    }
+
     static func platformSymbol(_ p: ProviderKind) -> String { p == .vercel ? "triangle.fill" : "r.square.fill" }
+
+    /// The platform with Render's service type, in Render's own words: "Render · Static Site".
+    static func platformText(_ p: ProviderKind, kind: String?) -> String {
+        let names = ["web_service": "Web Service", "static_site": "Static Site", "cron_job": "Cron Job",
+                     "private_service": "Private Service", "background_worker": "Background Worker"]
+        return names[kind ?? ""].map { p.rawValue + " · " + $0 } ?? p.rawValue
+    }
 
     /// "acme/shop-web" and "main" apart, so a long name wraps in one place only.
     static func repoAndBranch(_ repo: String, _ branch: String?) -> (repo: String, branch: String?) {
@@ -60,6 +81,29 @@ enum DetailStatus {
         let parts = repo.split(separator: "/", omittingEmptySubsequences: false)
         guard parts.count == 2, parts.allSatisfy({ !$0.isEmpty && !$0.contains(" ") }) else { return nil }
         return URL(string: "https://github.com/" + repo)
+    }
+
+    /// The deploy button: it names the commit and says when there is nothing new.
+    static func deployTitle(sha: String?, failed: Bool, changed: Bool) -> String {
+        let s = sha.map { String($0.prefix(7)) }
+        if failed { return s.map { L("Deploy \($0) again …", "\($0) erneut deployen …") } ?? L("Deploy the newest commit again …", "Neuesten Commit erneut deployen …") }
+        if !changed { return L("Deploy again (nothing new) …", "Erneut deployen (nichts Neues) …") }
+        return s.map { L("Deploy \($0) …", "\($0) deployen …") } ?? L("Deploy the newest commit …", "Neuesten Commit deployen …")
+    }
+
+    /// A build runs that "Cancel the build" can stop: a rollback, a service change and a deploy not yet started cannot.
+    static func canCancel(buildId: String?, building: Bool, running: String?) -> Bool {
+        buildId != nil && (building || isDeployRun(running))
+    }
+    /// `running` (the state of what is followed here) belongs to a build.
+    static func isDeployRun(_ running: String?) -> Bool {
+        running.map { !["rollback", "starting", "service"].contains($0) } == true
+    }
+
+    /// "a1b2c3d (2 days ago)" on the Roll back button; nil without a commit or a time.
+    static func rollbackLabel(_ t: RollbackTarget) -> String? {
+        let parts = [t.sha.map { String($0.prefix(7)) }, t.at.map { "(" + relative($0) + ")" }].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 
     /// "100+" read aloud as "more than 100".

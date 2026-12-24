@@ -22,6 +22,13 @@ import Foundation
     expect("a failed pull request merge is no failed build", JournalStats.cleanRun(log + [pr], now: now, calendar: cal)?.streak ?? -1, 3)
     let lock = e(5, "failed", detail: "being started already")
     expect("a refused double start is no failed build", JournalStats.cleanRun(log + [lock], now: now, calendar: cal)?.streak ?? -1, 3)
+    // Every figure from the history leaves both out, not only the run.
+    expect("outcomes: no pull request merges, no refused starts", JournalStats.outcomes([pr, lock, e(9, "live")]).count, 1)
+    expect("week goals: a failed merge is no failed deploy", WeekGoals.failedThisWeek([pr, lock], now: now, calendar: cal), 0)
+    expect("idle: a pull request is no project", WeekGoals.idle([pr], days: 0, now: now).isEmpty, true)
+    expect("day close: a failed merge is no failed project", DayClose.day([pr, lock], now: now, calendar: cal).failed, [])
+    expect("no figures before the first entry", JournalStats.covers(oldest: now, end: now.addingTimeInterval(-day)), false)
+    expect("figures once the history reaches back", JournalStats.covers(oldest: now.addingTimeInterval(-2 * day), end: now.addingTimeInterval(-day)), true)
     expect("a failure today says today", JournalStats.cleanRun([e(60, "failed")], now: now, calendar: cal)?.daysSinceFailure ?? -1, 0)
     expect("no line for no deploys", JournalStats.cleanRunLine(nil) == nil, true)
     expect("the line names the run", JournalStats.cleanRunLine(JournalStats.CleanRun(streak: 12, daysSinceFailure: nil))?.contains("12") == true, true)

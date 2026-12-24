@@ -224,6 +224,8 @@ import AppKit
            waitingSummary(Store.Waiting(), elsewhere: 7, here: "Render"),
            L("Nothing waits on Render · 7 projects on other platforms", "Auf Render wartet nichts · 7 Projekte auf anderen Plattformen"))
     let now0 = Date()
+    expect("widget rows: a failure keeps its place among the ten, order kept",
+           Store.tenShown(Array(1...14)) { $0 == 13 } == Array(1...9) + [13], true)
     expect("ledger: due without a last run", SavingsModel.ledgerDue(at: nil, budget: nil, now: now0), true)
     expect("ledger: not again within a week", SavingsModel.ledgerDue(at: now0.addingTimeInterval(-3 * 86400), budget: nil, now: now0), false)
     expect("ledger: not on a nearly spent GitHub budget",

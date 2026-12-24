@@ -1,4 +1,4 @@
-// Deploy Center for iPhone — who looks after a project and who acts for them today, from the Mac's owners.json
+// Deploy Center — who looks after a project and who acts for them today, from the Mac's owners.json
 // ({"owners": {"shop": "team-web", "vercel:api": "team-api", "shop-*": "team-shop"}}) and deputies.json ({"deputies":
 // {"team-web": {"deputy": "alex", "from": "2026-12-15", "until": "2026-12-31"}}}). The most exact entry wins:
 // platform:name, then the name, then the longest prefix with * (of two as long, the first in A–Z order). A stand-in
@@ -16,6 +16,12 @@ enum Owners {
         var deputy: String?
         var until: String?
         var ask: String? { deputy ?? owner }
+    }
+
+    /// The project → owner list of an owners.json; empty without one (values that are no text are left out).
+    static func map(_ data: Data?) -> [String: String] {
+        let root = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+        return (root?["owners"] as? [String: Any])?.compactMapValues { $0 as? String } ?? [:]
     }
 
     /// The owner of <platform>:<name> (platform may be empty), or nil.
@@ -54,15 +60,5 @@ enum Owners {
             return Deputy(deputy: who, from: e["from"] as? String, until: e["until"] as? String)
         }
         return (o, d)
-    }
-
-    /// One line for the screen.
-    static func summary(_ w: Who, project: String) -> String {
-        guard let o = w.owner else { return L("\(project) has no owner.", "\(project) hat keinen Besitzer.") }
-        if let d = w.deputy {
-            return L("\(project): \(o), today \(d) stands in\(w.until.map { " until \($0)" } ?? "")",
-                     "\(project): \(o), heute vertritt \(d)\(w.until.map { " bis \($0)" } ?? "")")
-        }
-        return L("\(project): \(o)", "\(project): \(o)")
     }
 }
