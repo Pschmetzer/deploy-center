@@ -46,6 +46,7 @@
 #   deploys status [--watch] [--interval 10] [--no-github]    what is building or failed (--no-github: no GitHub calls)
 #   deploys watch <p> [<id>] [--preview] [--timeout 30m] [--notify] [--then <cmd>]   follow a deploy until it is live or failed
 #     [--and <p2>]...                         several at once, each line starting with its project
+#   deploys sentry set <p> --org <o> --project <s> | off <p> | list | report <p> [--yes]   finished deploys told to Sentry (off by default)
 #   deploys logs <project> [lines] [--id <d>] the end of the newest build log (or of deploy <d>), keys masked
 #   deploys logs <project> --errors           the part around the first error line of that log
 #     [--grep <text>]                       only the lines with that text (case does not count); exit 1: none
