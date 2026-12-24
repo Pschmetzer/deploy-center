@@ -214,10 +214,16 @@ extension PhoneStore {
     /// nil: no reason, or no answer by <until> (the tap asks the same again). Says and records nothing.
     func redeployRefusal(_ p: PhoneProject, until: Date) async -> String? {
         guard !demo else { return nil }
-        if let why = Roles.refusal(.deploy, Roles.current(), managed: .current, project: p.name, bulk: nil) { return why }
-        if let b = PolicyCheck.banner(policyViolations.filter { $0.severity == .block }) { return b.text }
+        if let why = localRefusal(p) { return why }
         let o = await gateAnswer(p, until: until)
         return o.flatMap { $0.allowed ? nil : $0.lines.first }
+    }
+
+    /// What refuses a deploy of <p> without asking anyone: the role and a blocking company policy. No break-glass
+    /// lifts these, so a shortcut can say so instead of opening the question.
+    func localRefusal(_ p: PhoneProject) -> String? {
+        if let why = Roles.refusal(.deploy, Roles.current(), managed: .current, project: p.name, bulk: nil) { return why }
+        return PolicyCheck.banner(policyViolations.filter { $0.severity == .block })?.text
     }
 
     /// The deploy gate's answer for <p> in the background, or nil when none came by <until>. Says and records nothing.

@@ -129,6 +129,10 @@ struct PrepareDeployIntent: AppIntent {
         if let p = Spoken.last()?.projects.first(where: { $0.key == project.id }), !p.deployable {
             throw IntentRejected(text: L("\(p.shownName) cannot be deployed from this app.", "\(p.shownName) kann von dieser App nicht deployt werden."))
         }
+        // Why the rules refuse it, as the shortcut's error (only what no break-glass lifts; the rest the question says).
+        if let p = PhoneStore.shared.projects.first(where: { $0.key == project.id }), let why = PhoneStore.shared.localRefusal(p) {
+            throw IntentRejected(text: why)
+        }
         PhoneStore.shared.confirmDeployKey = project.id
         return .result()
     }
@@ -158,6 +162,22 @@ struct DeployCenterShortcuts: AppShortcutsProvider {
         // Only opens the confirmation: the deploy itself still needs a tap and Face ID.
         AppShortcut(intent: PrepareDeployIntent(), phrases: ["Prepare a deploy of \(\.$project) in \(.applicationName)", "Deploy \(\.$project) with \(.applicationName)"],
                     shortTitle: "Prepare a deploy", systemImageName: "paperplane")
+    }
+}
+
+/// "I am on call" for one shift (12 hours), as the switch in Settings: production failures then come through mutes,
+/// quiet hours and Focus. Only this iPhone's notifications change; no server, nothing is deployed.
+struct TakeOnCallIntent: AppIntent {
+    static let title: LocalizedStringResource = "Take over on call"
+    static let description = IntentDescription("For 12 hours, production failures come through mutes, quiet hours and Focus on this iPhone.")
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+    static let shiftHours = 12.0
+
+    @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
+        let end = Date().addingTimeInterval(Self.shiftHours * 3600)
+        OnCallMode.set(until: end)
+        let t = end.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))
+        return .result(dialog: "\(L("You are on call until \(t).", "Du hast Bereitschaft bis \(t)."))")
     }
 }
 
