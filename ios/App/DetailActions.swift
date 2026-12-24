@@ -74,8 +74,16 @@ struct DetailActionSection: View {
                     // The button stays: its question asks the gate again and names the same reasons.
                     ReasonText(text: ([L("Deploy is locked:", "Deploy ist gesperrt:")] + lock.lines).joined(separator: "\n"))
                     // The rules in force and the file they come from.
-                    NavigationLink(L("Why locked?", "Warum gesperrt?")) { PolicyView(store: store) }
+                    // Approvals are given on GitHub: this only opens the pull request of the commit, it writes nothing.
+                    if lock.lock != nil, let repo = p.repo, let sha = lock.sha ?? p.headSha, let url = URL(string: "https://github.com/\(repo)/pulls?q=is%3Apr+\(sha)") {
+                        Link(L("Request approval (open the pull request)", "Freigabe anfragen (Pull Request öffnen)"), destination: url)
+                    }
+                    NavigationLink(L("Why locked?", "Warum gesperrt?")) { PolicyView(store: store, start: p.key) }
+                } else if p.deployable {
+                    NavigationLink(L("Rules in force", "Geltende Regeln")) { PolicyView(store: store, start: p.key) }
                 }
+                // Who has approved the commit and how long that still counts, from the last check.
+                if let note = store.gateChecks[p.key]?.note { Text(note) }
                 // Offline is said once, above; an open question is no reason to name.
                 if !store.offline && !asks.busy, !asks.canRollBack(p, store), let why = asks.rollbackBlocked(p, store) {
                     ReasonText(text: L("Roll back is off: ", "Zurückrollen ist aus: ") + why)

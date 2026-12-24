@@ -188,7 +188,7 @@ extension PhoneStore {
         let o = await gate(p, kind, sha: sha, count: count, message: message, checkLog: true)
         let at = Date(), by = auditLogin
         gateLocks[p.key] = o.allowed ? nil : o
-        if kind == .deploy { gateChecks[p.key] = (at, o.have.map(\.user)) }
+        if kind == .deploy { gateChecks[p.key] = GateCheck(o, at: at) }
         if o.allowed {
             if let e = DeployGate.approvalEntry(o, project: p.shownName, platform: p.provider.rawValue, by: by, at: at) { AuditTrail.record(e) }
             return o
@@ -273,6 +273,27 @@ extension PhoneStore {
         // The detail was left meanwhile: a read cut off by that must not leave a lock behind.
         guard !Task.isCancelled else { return }
         gateLocks[p.key] = o.allowed ? nil : o
-        gateChecks[p.key] = (Date(), o.have.map(\.user))
+        gateChecks[p.key] = GateCheck(o, at: Date())
+    }
+}
+
+/// What the last check of the deploy gate found, for the question and the detail.
+struct GateCheck {
+    let at: Date
+    let approvers: [String]
+    /// "1 of 2 approvals (team rules). Counts 5 h more"; nil when the rules ask for none.
+    let note: String?
+
+    init(_ o: DeployGate.Outcome, at: Date) {
+        self.at = at
+        approvers = o.have.map(\.user)
+        guard o.need > 0 else { note = nil; return }
+        var text = L("\(o.have.count) of \(o.need) approvals (team rules).", "\(o.have.count) von \(o.need) Freigaben (Teamregeln).")
+        // The approval that runs out first among those needed: the newest <need> ones count the longest.
+        let given = o.have.compactMap(\.at).sorted(by: >)
+        if given.count >= o.need, let left = Approvals.remainingText(at: given[o.need - 1], validHours: o.rules?.approvalsValidHours, now: at) {
+            text += " " + left
+        }
+        note = text
     }
 }

@@ -6,6 +6,8 @@ import SwiftUI
 
 struct PolicyView: View {
     @ObservedObject var store: PhoneStore
+    /// The project to start with (opened from its detail); empty: the first one.
+    var start = ""
     @State private var key = ""
     /// Each result with the project it was read for, so a switch never shows the other one's.
     @State private var inForce: (key: String, value: PolicyPreview.InForce)?
@@ -14,7 +16,7 @@ struct PolicyView: View {
     @State private var profiles: (key: String, value: [PolicyCheck.Fulfilment], note: String?)?
 
     private var projects: [PhoneProject] { store.projects.filter(\.deployable) }
-    private var project: PhoneProject? { projects.first { $0.key == key } ?? projects.first }
+    private var project: PhoneProject? { projects.first { $0.key == (key.isEmpty ? start : key) } ?? projects.first }
 
     var body: some View {
         List {

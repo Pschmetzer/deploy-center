@@ -257,6 +257,7 @@ private struct DeploySheet: View {
                 let names = c.approvers.joined(separator: ", ")
                 checked.append(L("Approved by \(names)", "Freigegeben von \(names)"))
             }
+            if let note = c.note { checked.append(note) }
             let time = c.at.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))
             checked.append(L("Rules checked at \(time)", "Regeln geprüft um \(time)"))
         }
