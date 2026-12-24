@@ -340,26 +340,26 @@ mkdir -p "$out"
 # Uptime: every run adds its site checks (one line per project with a url) to checks.jsonl beside the page and keeps
 # uptimeDays of them; each card then says how often its site was up over 30 and 90 days, and when it was last down.
 # A check during planned maintenance does not count against it. --no-check reads the file but adds nothing.
-udays="$(jq .uptimeDays <<<"$cfg")"; uhist='[]'; uptime='{}'
+udays="$(jq .uptimeDays <<<"$cfg")"; uhist='[]'
 if [ "$udays" -gt 0 ]; then
   unew='[]'
   [ "$check" != 1 ] || unew="$(jq -n -c --argjson p "$picked" --argjson x "$extra" --argjson now "$now" \
-    '[$p | to_entries[] | ($x[.key | tostring].check) as $c | select($c != null) | {at: $now, p: .value.label, up: $c.up, ms: $c.ms}]')"
+    '[$p | to_entries[] | ($x[.key | tostring].check) as $c | select($c != null) | {at: $now, p: .value.label, pl: (.value.platform // ""), up: $c.up, ms: $c.ms}]')"
   uhist="$( { [ ! -f "$out/checks.jsonl" ] || jq -R -c 'fromjson? // empty' "$out/checks.jsonl"; jq -c '.[]' <<<"$unew"; } \
     | jq -s -c --argjson now "$now" --argjson d "$udays" 'map(select(type == "object" and (.at | type) == "number" and (.p | type) == "string"
         and (.up | type) == "boolean" and .at > $now - $d * 86400 and .at <= $now))')"
-  uptime="$(jq -c --argjson now "$now" 'def pct($n): if length == 0 then null else ((map(select(.up)) | length) * 1000 / length | round / 10) end;
-    group_by(.p) | map({key: .[0].p, value: {
-      d30: (map(select(.at > $now - 30 * 86400)) | pct(30)), d90: (map(select(.at > $now - 90 * 86400)) | pct(90)),
-      checks: length, lastDown: (map(select(.up | not) | .at) | max)}}) | from_entries' <<<"$uhist")"
 fi
 # The files are made in a folder of their own inside --out and moved over at the end, each with one mv: a web
 # server never serves a half-written page, and a step that fails leaves the old page as it was.
 stage="$(mktemp -d "$out/.statuspage.XXXXXX")"; trap 'rm -f "$tmp_hist"; rm -rf "$stage" "$checks"' EXIT
 [ "$udays" = 0 ] || jq -c '.[]' <<<"$uhist" > "$stage/checks.jsonl"
 # status.json is the source for the page and the feed.
-jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson t "$timeline" --argjson all "$allrows" --argjson shipped "$shipped" --argjson L "$L" --argjson now "$now" --argjson up "$uptime" --argjson certdays "$certdays" '
+jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson t "$timeline" --argjson all "$allrows" --argjson shipped "$shipped" --argjson L "$L" --argjson now "$now" --slurpfile uh "$([ "$udays" = 0 ] && echo /dev/null || echo "$stage/checks.jsonl")" --argjson certdays "$certdays" '
   def updated: $L.updated;
+  # A card is a platform and a label: two projects of one name on two platforms never share days or uptime.
+  # A row without a platform (checks.jsonl of an older version) is matched by the label alone.
+  def of($v): . == null or . == "" or ($v.platform // "") == "" or ascii_downcase == ($v.platform | ascii_downcase);
+  def pct: if length == 0 then null else ((map(select(.up)) | length) * 1000 / length | round / 10) end;
   def slug: ascii_downcase | gsub("[^a-z0-9]+"; "-") | sub("^-+"; "") | sub("-+$"; "");
   # A window is scheduled, active or completed; a completed one stays for a week.
   def mstate: if $now < .start then "scheduled" elif $now < .end then "active" else "completed" end;
@@ -384,14 +384,16 @@ jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson 
         check: during($v; $e.check),
         certDays: $certdays[.key | tostring],
         # Share of site checks that were up (per cent, one decimal) over 30 and 90 days, from checks.jsonl.
-        uptime: ($up[$v.label] // null),
+        uptime: ([$uh[] | select(.p == $v.label and (.pl | of($v)))] | if length == 0 then null else
+          {d30: (map(select(.at > $now - 30 * 86400)) | pct), d90: (map(select(.at > $now - 90 * 86400)) | pct),
+           checks: length, lastDown: (map(select(.up | not) | .at) | max)} end),
         # Parts of the project that are checked on their own.
         components: [($e.components // [])[] | {name, check: during($v; .check)}],
         maintenance: any($maint[]; .state == "active" and concerns($v)),
         # The last historyDays days (UTC), oldest first: deploys that went live and failures of each day.
         history: (if $cfg.historyDays == 0 then null
           else ((($now / 86400 | floor) - $cfg.historyDays + 1) * 86400) as $from
-          | [$all[] | select(.label == $v.label and .at >= $from and .at <= $now)] as $mine
+          | [$all[] | select(.label == $v.label and (.platform | of($v)) and .at >= $from and .at <= $now)] as $mine
           | [range(0; $cfg.historyDays) | ($from + . * 86400) as $d | ($d | strftime("%Y-%m-%d")) as $day
               | {day: $day, live: ([$mine[] | select(.result == "live" and (.at | strftime("%Y-%m-%d")) == $day)] | length),
                  failed: ([$mine[] | select(.result == "failed" and (.at | strftime("%Y-%m-%d")) == $day)] | length)}] as $bars

@@ -700,7 +700,7 @@ expect "bot-only: an unknown option is refused" "$(../examples/bot-only.sh --all
 
 # --- raycast/audit-gate.sh: an allowed advisory needs its reason (npm is a stand-in) ---
 mkdir -p "$tmp/ag/bin"; cp raycast/audit-gate.sh "$tmp/ag/"
-printf '#!/bin/sh\necho "{}"\n' > "$tmp/ag/bin/npm"; chmod +x "$tmp/ag/bin/npm"
+printf '#!/bin/sh\necho "{\\"metadata\\":{}}"\n' > "$tmp/ag/bin/npm"; chmod +x "$tmp/ag/bin/npm"
 ag() { PATH="$tmp/ag/bin:$PATH" bash "$tmp/ag/audit-gate.sh" >/dev/null 2>&1; echo $?; }
 cp raycast/audit-allow.txt "$tmp/ag/"; expect "audit gate: the repo's allow list has its reasons" "$(AUDIT_GATE_TODAY=2026-12-17 ag)" 0
 printf 'GHSA-aaaa-bbbb-cccc\n' > "$tmp/ag/audit-allow.txt"; expect "audit gate: an id without a reason fails" "$(ag)" 1
@@ -708,6 +708,8 @@ printf '# GHSA-aaaa-bbbb-cccc  no patch yet\nGHSA-aaaa-bbbb-cccc\n' > "$tmp/ag/a
 printf '# GHSA-aaaa-bbbb-cccc  no patch yet\nGHSA-aaaa-bbbb-cccc until 2027-03-01\n' > "$tmp/ag/audit-allow.txt"
 expect "audit gate: an id before its expiry passes" "$(AUDIT_GATE_TODAY=2027-02-28 ag)" 0
 expect "audit gate: an id on its expiry day fails" "$(AUDIT_GATE_TODAY=2027-03-01 ag)" 1
+printf '#!/bin/sh\necho "{\\"error\\":{\\"code\\":\\"ENOTFOUND\\"}}"\nexit 1\n' > "$tmp/ag/bin/npm"
+expect "audit gate: an audit that did not run is not green" "$(AUDIT_GATE_TODAY=2027-02-28 ag)" 1
 
 # --- examples/telegram-waiting-bot.sh: only listed chats, read-only answers ---
 case "$(TELEGRAM_BOT_TOKEN=1:SECRETTOKEN bash -x ../examples/telegram-waiting-bot.sh 2>&1)" in *SECRETTOKEN*) fail "telegram: bash -x does not print the token" printed ;; *) ok "telegram: bash -x does not print the token" ;; esac  # secrets-ok (test with a fake token)
@@ -790,6 +792,12 @@ case "$(printf '%s\n' "$prom" | sed -n 's/^deploycenter_prompt_read_timestamp_se
   *) ok "prompt: --prometheus has the read time" ;;
 esac
 expect "prompt: --prometheus before the first read prints nothing" "$(DEPLOYS=/usr/bin/false DEPLOYS_PROMPT_DIR="$tmp/prompt-none" prompt/deploys-prompt.sh --prometheus)" ""
+mkdir -p "$tmp/prompt-old"; echo '{"failed":0,"building":0,"waiting":2,"known":true,"at":100}' > "$tmp/prompt-old/prompt.json"
+expect "prompt: counts older than three TTLs get a question mark" "$(DEPLOYS=/usr/bin/false DEPLOYS_PROMPT_DIR="$tmp/prompt-old" prompt/deploys-prompt.sh)" "⏳2?"
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ -f "$tmp/prompt-old/prompt.failed" ] && [ ! -d "$tmp/prompt-old/prompt.lock" ] && break; sleep 0.3; done
+printf '#!/bin/sh\necho x >> "%s/prompt-old/reads"\nexit 1\n' "$tmp" > "$tmp/prompt-old/cli"; chmod +x "$tmp/prompt-old/cli"
+DEPLOYS="$tmp/prompt-old/cli" DEPLOYS_PROMPT_DIR="$tmp/prompt-old" prompt/deploys-prompt.sh >/dev/null; sleep 0.5
+expect "prompt: after a failed read the next waits for the TTL" "$([ -f "$tmp/prompt-old/reads" ] && echo read || echo none)" none
 FAKE_NOTHING=1 DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh >/dev/null   # back to "everything live" for the tests below
 expect "prompt: an unknown option" "$(prompt/deploys-prompt.sh --x 2>&1; echo "rc=$?")" "deploys-prompt: unknown option --x
 rc=2"
@@ -886,8 +894,7 @@ expect "rofi: deploy asks again, No first" "$(ROFI_RETV=1 ROFI_INFO="action	verc
 Yes, deploy shop-web (vercel) to production now"
 ROFI_RETV=1 ROFI_INFO="confirm	vercel:shop-web	no" rr rofi/deploys-rofi.sh x >/dev/null
 expect "rofi: no starts nothing" "$([ -f "$fz/calls" ] && cat "$fz/calls")" ""
-ROFI_RETV=1 ROFI_INFO="confirm	vercel:shop-web	yes" rr rofi/deploys-rofi.sh x >/dev/null
-for _ in 1 2 3 4 5 6 7 8 9 10; do [ -s "$fz/calls" ] && break; sleep 0.2; done
+contains "rofi: without notifications the answer is shown in rofi" "$(ROFI_RETV=1 ROFI_INFO="confirm	vercel:shop-web	yes" rr rofi/deploys-rofi.sh x)" "|message^shop-web: the deploy was started."
 expect "rofi: yes runs the host's deploy" "$(cat "$fz/calls" 2>/dev/null)" "vercel deploy shop-web"
 w="$(ROFI_RETV=1 ROFI_INFO="action	vercel:shop-web	why" rr rofi/deploys-rofi.sh x)"
 contains "rofi: why is one message line (R40)" "$w" "|message^Not live: 4 commits wait. · Auto-deploy is off."
@@ -2026,6 +2033,8 @@ cat > "$tmp/push.json" <<'JSON'
 JSON
 out="$(RENDER_API_KEY=x statuspage/push.sh --config "$tmp/push.json" 2>&1)"
 contains "push: a failed build is a partial outage (dry run)" "$out" 'would set api (cmpB) to partial_outage'
+echo '{"page":"pg1","components":{"render/api":"cmpR","netlify/api":"cmpN"}}' > "$tmp/push-pl.json"
+expect "push: a component can be named platform/name" "$(RENDER_API_KEY=x statuspage/push.sh --config "$tmp/push-pl.json" 2>&1)" 'would set render/api (cmpR) to partial_outage'
 contains "push: a live project is operational (dry run)" "$out" 'would set app-web (cmpA) to operational'
 rm -f "$tmp/curl.body" "$tmp/curl.args"
 RENDER_API_KEY=x statuspage/push.sh --config "$tmp/push.json" >/dev/null 2>&1
