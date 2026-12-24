@@ -41,6 +41,9 @@ await page.fill('#un', '7');
 expect('calculator: pushes by hand clear the sessions', await page.inputValue('#as'), '');
 await page.goto(`${base}/vercel-build-cost-calculator/?p=1&u=2&c=10&d=1&w=20`);
 expect('calculator: cents under $10', await page.textContent('#save'), '$2.00');
+expect('calculator: a next step sits under the saving', String(await page.isVisible('.result .next a.btn')), 'true');
+await page.goto(`${base}/vercel-build-cost-calculator/?embed=1`);
+expect('calculator: embedded, only the small link is left', `${await page.isVisible('.result .next a.btn')} ${await page.isVisible('.result .next .byhand')}`, 'true false');
 
 await page.goto(`${base}/de/vercel-build-kosten-rechner/?p=10&u=5&c=10&d=1&w=20`);
 expect('Rechner: Ersparnis auf Deutsch', (await page.textContent('#save')).replace(/ /g, ' '), '80 $');
