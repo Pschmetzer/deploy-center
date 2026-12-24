@@ -504,7 +504,7 @@ deploys audit export --from <date> --to <date> [--project <p>]   # die Audit-Lis
 deploys change verify [--json]          # die Hash-Kette des Team-Journals (jede Zeile trägt prevHash, wie das Deploy-Journal); Exit 1 bei einem gebrochenen Glied
 deploys change breakglass [--hours 48] [--all] [--json]   # --force-Deploys ohne Folgenotiz; Exit 1, wenn einer älter als --hours ist (die Notfallregel in COMPLIANCE.md)
 deploys change ack <id> "what was checked"   # die Folgenotiz eines --force-Deploys (die Id aus breakglass), im Team-Journal
-deploys change sod [--days 90] [--json]  # Deploys eines eigenen Commits ohne Freigabe einer zweiten Person (Funktionstrennung; fragt GitHub nach den Autoren)
+deploys change sod [--days 90] [--json]  # Deploys eines eigenen Commits ohne Freigabe einer zweiten Person (Funktionstrennung; fragt GitHub nach den Autoren von allem seit dem Deploy davor)
 deploys change tickets [--days 90] [--json]   # die freigegebenen und erzwungenen Deploys des Team-Journals nach Ticket gruppiert
 deploys deploy <p> --ticket OPS-123     # das Änderungsticket eines Deploys nennen (oder DEPLOYS_TICKET): wird ins Team-Journal geschrieben; nötig, wenn deploy-center.json requireTicket sagt
 deploys journal-tail [--project shop] [--result failed] [--lines 20] [--no-follow]   # das Journal live mitlesen wie tail -f: eine farbige Zeile je Eintrag (Zeit, Ergebnis, Plattform/Projekt, Detail), gefiltert; für einen zweiten Bildschirm. Liest nur
