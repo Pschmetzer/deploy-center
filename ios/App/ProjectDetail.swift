@@ -13,6 +13,7 @@ struct ProjectDetail: View {
     @State private var renderAction: RenderAction?
     @State private var confirmAuto = false
     @State private var showHow = false
+    @State private var width: CGFloat = 0
 
     var body: some View {
         let p = project
@@ -134,6 +135,8 @@ struct ProjectDetail: View {
                 }
             }
         }
+        .contentMargins(.horizontal, AdaptiveLayout.readableMargin(width), for: .scrollContent)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .navigationTitle(p.shownName)
         // Sharing lives where iOS keeps it (B505), in the demo too: its data is made up (B506), with the state as text beside the picture (B507).
         .toolbar {
