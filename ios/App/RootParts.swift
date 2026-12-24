@@ -124,6 +124,10 @@ struct PrivacyShield: View {
 }
 
 extension View {
+    /// The filled button in a list row. A list tints a label's symbol in the accent color, which is the button's own color: the
+    /// symbol was there but could not be seen. With the label style named, it is drawn like the text.
+    func prominentRow() -> some View { labelStyle(.titleAndIcon).buttonStyle(.borderedProminent) }
+
     func privacyCovers(_ store: PhoneStore) -> some View { modifier(PrivacyCovers(store: store)) }
     /// A sheet of the window: the covers, and the notes that would otherwise lie unseen under it (IDEEN-74 ui 1561).
     /// The window's own toast keeps quiet while a sheet is open, so VoiceOver hears the note once, from here.

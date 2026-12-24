@@ -400,11 +400,11 @@ struct ProjectList: View {
             Button { asks.deployAll = ready } label: {
                 Label(DeployAllLabel.text(store.offline ? waitingShown.count : ready.count, host: scope == .vercel ? "Vercel" : scope == .render ? "Render" : nil), systemImage: "paperplane.fill")
             }
-            .buttonStyle(.borderedProminent).disabled(ready.count < 2)
+            .prominentRow().disabled(ready.count < 2)
             if store.offline { Text(L("Off while offline", "Aus, solange offline")).font(.footnote).foregroundStyle(.secondary) }
         } else if ready.count == 1, let one = ready.first {
             Button { asks.deploy = one } label: { Label(DeployAllLabel.one(one.shownName), systemImage: "paperplane.fill") }
-                .buttonStyle(.borderedProminent)
+                .prominentRow()
         }
     }
 
