@@ -64,6 +64,17 @@ prs_cloud_due() {
       else empty end' <<<"$PRS_RUN_STATE"
 }
 
+# prs_cloud_where <row json>: what a skip says about a pull request prs_cloud_handover left alone. Nobody works on it
+# when the start failed (status failed, until the next try 90 minutes after), and then the skip says so.
+prs_cloud_where() {
+  local c at err code
+  c="$(jq -c --arg k "$(jq -r .key <<<"$1")" '(.cloud // {})[$k] // {} | select(.status == "failed")' <<<"$PRS_RUN_STATE" 2>/dev/null)"
+  if [ -z "$c" ]; then echo "with the Claude routine"; return; fi
+  at=$(( $(jq -r '.at // 0' <<<"$c") + 5400 )); err="$(jq -r '.error // ""' <<<"$c")"; code="${err%%:*}"
+  case "$code" in HTTP*) ;; *) code="" ;; esac
+  echo "the Claude routine did not start${code:+ ($code)}, next try at $(date -r "$at" +%H:%M 2>/dev/null || date -d "@$at" +%H:%M)"
+}
+
 # prs_cloud_handover <row json> <why> [dry]: 0 when the pull request is (or already was) with the routine, so the pass
 # leaves it; 1 when the routine is off or not set up, so the pass goes on as before.
 prs_cloud_handover() {

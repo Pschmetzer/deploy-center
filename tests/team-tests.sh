@@ -266,6 +266,8 @@ fresh
     "$(team_codeowner_only acme/shop $S '{"have":[{"user":"dev-two"},{"user":"dev-three"}]}' | jq -c '[[.have[].user], [.notOwner[].user]]')" '[["dev-two"],["dev-three"]]'
   expect "185: changed files that cannot be read: no approval counts" \
     "$(team_codeowner_only acme/shop eeee555 '{"have":[{"user":"dev-two"}]}' | jq -c '[(.have | length), (.notOwner | length)]')" '[0,1]'
+  expect "186: a tab between pattern and owner separates them, as on GitHub" \
+    "$(printf '*.js\t@org/web\n' | jq -Rsc --argjson files '["a.js"]' "$TEAM_GLOB_JQ$TEAM_CODEOWNERS_JQ")" '["@org/web"]'
   expect "186: the last matching CODEOWNERS line wins" \
     "$(printf '*.md @acme/writers\ndocs/ @dev-x\n' | jq -Rsc --argjson files '["docs/a.md","b.md"]' "$TEAM_GLOB_JQ$TEAM_CODEOWNERS_JQ")" '["@acme/writers","@dev-x"]'
   expect "186: docs/* owns the files in docs, not below it (as GitHub); docs/ owns everything below" \
