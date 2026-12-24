@@ -207,6 +207,7 @@ enum Spotlight {
         let off = demo || projects.isEmpty || keptOut || PhoneStore.hideNames
         let keys = off ? [] : projects.map { $0.key + "|" + $0.name + "|" + ($0.domain ?? "") }
         guard keys != indexed else { return }
+        let firstOfLaunch = indexed == nil
         indexed = keys
         let idx = CSSearchableIndex.default()
         let now = off ? Set<String>() : Set(projects.map(\.key))
@@ -228,6 +229,9 @@ enum Spotlight {
             item.expirationDate = .distantFuture   // the default is a month: a project stays findable
             return item
         }
+        // After a start nothing knows what an earlier run left (deleted or renamed projects): the domain is cleared
+        // first. The index runs its operations in the order they are asked for.
+        if firstOfLaunch { idx.deleteSearchableItems(withDomainIdentifiers: ["projects"]) { _ in } }
         idx.indexSearchableItems(items) { _ in
             if !gone.isEmpty { idx.deleteSearchableItems(withIdentifiers: gone) { _ in } }
         }
