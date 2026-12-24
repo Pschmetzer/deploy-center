@@ -12,6 +12,11 @@ import Foundation
 }
 
 @MainActor func suite_r8d() {
+    var keys = LinkedKeys(); keys.vercel = "x"
+    expect("iPhone: which keys were sent", PhoneLinkModel.sentLine(keys), "Vercel ✓  Render –  GitHub –")
+    expect("token check: the account", (try? VercelTokenCheck.name(status: 200, body: Data(#"{"user":{"username":"acme"}}"#.utf8))) ?? "-", "acme")
+    expect("token check: refused", (try? VercelTokenCheck.name(status: 403, body: Data("{}".utf8))) ?? "-", "-")
+
     let fake = FakeVoice(), real = Speech.voice
     Speech.voice = fake
     defer { Speech.voice = real }
