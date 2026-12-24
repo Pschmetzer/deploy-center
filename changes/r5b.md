@@ -9,3 +9,4 @@
 - A note can have a last day ("valid until"); after it the note is gone by itself.
 - The "check after deploy" dialog has "Save and check now": status and time of every address.
 - "Everything is live" also says when the last deploy went out and how many did today.
+- The share card of your savings also comes in a light look, for posts on a light background.
