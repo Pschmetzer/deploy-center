@@ -252,6 +252,8 @@ mkdir -p "$BUILD/Contents/Resources/app" && cp app/ShortcutSheet.swift "$BUILD/C
 copy_tracked lib
 # `deploys hooks install` copies this hook from next to the script, as in the CLI tarball.
 mkdir -p "$BUILD/Contents/Resources/integrations/hooks" && cp integrations/hooks/pre-push "$BUILD/Contents/Resources/integrations/hooks/"
+# `deploys notify` posts through the shared webhook code (format by host, cut and escaped text), found next to the script.
+mkdir -p "$BUILD/Contents/Resources/integrations/lib" && cp integrations/lib/post.sh "$BUILD/Contents/Resources/integrations/lib/"
 # The changelog: the app's "What's new" sheet after an update, and `deploys whatsnew` from the app's copy.
 cp CHANGELOG.md "$BUILD/Contents/Resources/CHANGELOG.md"
 [ -f app/AppIcon.icns ] && cp app/AppIcon.icns "$BUILD/Contents/Resources/AppIcon.icns"
