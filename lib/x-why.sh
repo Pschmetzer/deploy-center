@@ -41,7 +41,7 @@ why_checks() {
       why_row lock true "$t" "$f"
     else why_row lock false "not locked, under its limit"; fi
   fi
-  w="$(window_json 2>/dev/null)" || w='{"denied":false}'
+  w="$(window_json "$bare" 2>/dev/null)" || w='{"denied":false}'
   if [ "$(jq -r '.denied // false' <<<"$w")" = true ]; then
     why_row window true "the deploy window is closed: $(jq -r '.reason // "no reason"' <<<"$w")" "deploys window next (or --force \"why\" once)"
   else why_row window false "the deploy window is open$(jq -r 'if .configured == false then " (none is set)" else "" end' <<<"$w")"; fi

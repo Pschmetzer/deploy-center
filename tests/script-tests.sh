@@ -528,6 +528,16 @@ export DEPLOYS_NOW="fri 16:00 2026-11-13"; fresh
 expect "window: a rule naming a project closes only that project" \
   "$(run "$O" "$E" deploy web; started; run "$O" "$E" deploy api; started)" $'1\n0\n0\n1'
 expect "window: such a rule is not the global window" "$(win 'fri 16:00 2026-11-13')" '[false,null]'
+fresh
+expect "window: the rule holds for platform:project too" "$(run "$O" "$E" deploy vercel:web; started)" $'1\n0'
+fresh
+expect "window: deploy-changed skips the project its rule names and starts the rest" \
+  "$(run "$O" "$E" deploy-changed --yes; started; grep -c 'web skipped: the deploy window says "web is quiet on Fridays" for it' "$O")" $'0\n1\n1'
+fresh; : > "$DEPLOYS_JOURNAL"
+expect "window: deploy-changed --force starts it too, forced only for it" \
+  "$(run "$O" "$E" deploy-changed --yes --force "hotfix"; started; jq -sc 'map(select(.result == "forced") | .name)' "$DEPLOYS_JOURNAL")" $'0\n2\n["web"]'
+fresh
+expect "window: preview says the rule blocks it" "$(run "$O" "$E" preview web --json; jq -c '[.verdict, .freeze.reason]' "$O")" $'0\n["blocked","web is quiet on Fridays"]'
 rm -f "$e2e/config/window.json"; unset DEPLOYS_NOW
 fresh
 expect "window: none set, deploys go" "$(run "$O" "$E" deploy web; started)" $'0\n1'
