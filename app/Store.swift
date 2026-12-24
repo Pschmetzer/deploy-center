@@ -342,8 +342,8 @@ final class Store: ObservableObject {
     /// The last status check: which feeds, and when; and when each feed was last read.
     private var providerChecked: (feeds: String, at: Date)?
     private var providerReadAt: [String: Date] = [:]
-    /// Names of the rows whose build failed during a provider's problem, by provider (StoreOutage.swift).
-    var failedInOutage: [String: Set<String>] = [:]
+    /// Rows whose build failed during a provider's problem: provider → row key → name (StoreOutage.swift).
+    var failedInOutage: [String: [String: String]] = [:]
     func checkProviders() async {
         let feeds = enabledProviders.compactMap { p in p.statusFeed.map { (p.label, $0.absoluteString) } }
             + ProviderInfo.watchedGitHosts(repos: allItems.map(\.repo)).map { ($0.label, $0.feed) }
@@ -1290,7 +1290,7 @@ final class Store: ObservableObject {
                 // Render's lastState is its newest attempt already.
                 var i = r.item(id: r.id, platform: .render,
                                detail: Self.typeName(r.type) + (r.repo.map { " · \($0) · \(r.ref ?? "main")" } ?? ""),
-                               note: r.paused ? L("suspended", "pausiert") : (r.auto ? L("deploys on every push", "deployt bei jedem Push") : nil),
+                               note: r.auto ? L("deploys on every push", "deployt bei jedem Push") : nil,
                                link: r.url, latestState: r.lastState)
                 i.kind = r.type
                 i.paused = r.paused

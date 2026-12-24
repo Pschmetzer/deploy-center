@@ -89,10 +89,11 @@ private final class RollbackCalls: @unchecked Sendable {
     (st, row) = store()
     d.set([Store.key(row): ["until": Date().addingTimeInterval(60).timeIntervalSince1970]], forKey: "watchState")
     d.set([Store.key(row): link], forKey: "watchStateURL")
+    let before = st.messages.first?.id   // the list on disk already holds earlier failures
     st.resumeWatches()
     expect("resumed watch: running", st.watches.count, 1)
     spin { st.watches.isEmpty }
-    expect("resumed watch: saw the site fail and warned", st.messages.first?.ok == false, true)
+    expect("resumed watch: saw the site fail and warned", st.messages.first?.ok == false && st.messages.first?.id != before, true)
     expect("resumed watch: no countdown", st.rollbackCountdowns.count, 0)
     spin(0.3)
     expect("resumed watch: nothing rolled back", calls.rollbacks, 0)

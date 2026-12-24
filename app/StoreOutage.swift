@@ -13,16 +13,18 @@ extension Store {
     /// The failed state as the row, the journal and the notification get it. `listed`: false when nobody knows
     /// whether it failed.
     func noteOutage(_ p: Platform, _ id: String, _ state: RunState, listed: Bool) -> RunState {
-        let row = items[p]?.first { $0.id == id }
+        let row = items[p]?.first { $0.id == id }, key = "\(p.cli)/\(id)"
+        // Gone out since: nothing to start again.
+        if case .done = state { for who in failedInOutage.keys { failedInOutage[who]?[key] = nil } }
         guard case .failed(let why) = state, let who = Self.outage(in: providerIssues, platform: p, repo: row?.repo) else { return state }
-        if listed, let name = row?.name ?? rowNames["\(p.cli)/\(id)"] { failedInOutage[who, default: []].insert(name) }
+        if listed, let name = row?.name ?? rowNames[key] { failedInOutage[who, default: [:]][key] = name }
         return .failed(why + " – " + L("\(who) is reporting a problem right now", "\(who) meldet gerade eine Störung"))
     }
 
     /// `fine`: status pages that were just read and report nothing. A page that cannot be read ends no outage.
     func announceOutageOver(_ fine: [String]) {
         for who in fine {
-            guard let failed = failedInOutage.removeValue(forKey: who)?.sorted(), let first = failed.first else { continue }
+            guard let failed = failedInOutage.removeValue(forKey: who)?.values.sorted(), let first = failed.first else { continue }
             let names = failed.joined(separator: ", ")
             say(L("\(who) reports no problem any more", "\(who) meldet keine Störung mehr"),
                 L("Failed meanwhile: \(names). Start them again from their rows.", "Währenddessen gescheitert: \(names). Neu starten in ihrer Zeile."),

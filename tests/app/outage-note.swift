@@ -12,8 +12,10 @@ import Foundation
     defer { Tool.testRunner = nil }
     let st = Store()
     func row(_ id: String) -> Item { Item(id: id, name: id, detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil) }
-    st.items[.vercel] = [row("shop-out"), row("shop-fine")]
+    st.items[.vercel] = [row("shop-out"), row("shop-fine"), row("shop-again")]
     st.providerIssues = ["Vercel: Elevated errors"]
+    st.set(.vercel, "shop-again", .failed("boom"))
+    st.set(.vercel, "shop-again", .done(nil))
     st.set(.vercel, "shop-out", .failed("boom"))
     var text = ""
     if case .failed(let m) = st.items[.vercel]![0].state { text = m }
@@ -28,6 +30,7 @@ import Foundation
     let over = st.messages.first
     expect("outage over: names what failed meanwhile",
            (over?.ok ?? false) && (over?.text.contains("shop-out") ?? false) && !(over?.text.contains("shop-fine") ?? true), true)
+    expect("outage over: not what went out since", over?.text.contains("shop-again") ?? true, false)
     st.announceOutageOver(["Vercel"])
     expect("outage over: said once", st.messages.first?.id == over?.id, true)
 }
