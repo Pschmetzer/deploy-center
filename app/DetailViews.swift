@@ -80,6 +80,7 @@ struct BuildLog: View {
     @State private var attempt = 0
     /// The last lines first; "Load more" asks for ten times as many.
     @State private var lineCount = 200
+    @State private var loadingMore = false
     /// The lines as the screen shows them (scrubbed in demo mode), made once per load.
     @State private var shownLines: [String] = []
     /// ⌘+ and ⌘− in the log; remembered.
@@ -117,8 +118,12 @@ struct BuildLog: View {
                 }
                 Spacer()
                 if let text {
+                    // Loading more lines: say so, the click would look dead otherwise.
+                    if loadingMore { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
+                    Button(L("View in the dashboard", "Im Dashboard ansehen")) { openDashboard(live, store) }
+                        .help(L("The platform's own page shows the whole build log", "Die Seite der Plattform zeigt das ganze Build-Log"))
                     if lines.count >= lineCount - 1, let more = Self.nextLineCount(after: lineCount) {
-                        Button(L("Load more (\(more))", "Mehr laden (\(more))")) { lineCount = more }
+                        Button(L("Load more (\(more))", "Mehr laden (\(more))")) { lineCount = more; loadingMore = true }
                             .help(L("Up to \(more) lines instead of the last \(lineCount)", "Bis zu \(more) Zeilen statt der letzten \(lineCount)"))
                     }
                     Toggle(L("Errors only", "Nur Fehler"), isOn: $onlyErrors).toggleStyle(.button)
@@ -281,8 +286,9 @@ struct BuildLog: View {
             // Split, searched and scrubbed once per load, not on every redraw.
             let l = t.components(separatedBy: "\n")
             if l != lines { lines = l; firstError = LogTools.firstErrorLine(l); shownLines = scrubbed(l) }
-            text = t; self.error = nil; loadedAt = Date(); reloadFailed = nil
+            text = t; self.error = nil; loadedAt = Date(); reloadFailed = nil; loadingMore = false
         } catch {
+            loadingMore = false
             if text == nil { self.error = error.localizedDescription } else { reloadFailed = loadedAt ?? Date() }
         }
     }
