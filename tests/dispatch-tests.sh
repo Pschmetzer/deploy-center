@@ -44,18 +44,21 @@ git -C "$tmp/code/mac" push -q origin main
 git -C "$tmp/code/mac" fetch -q origin
 printf '{"repos":["%s","%s"]}' "$tmp/code/shop" "$tmp/code/mac" > "$DEPLOYS_CONFIG/dispatch.json"
 
-# GitHub: one open pull request in acme/shop works on the CSV export
+# GitHub: one open pull request in acme/shop (renamed to acme/store) works on the CSV export; one from a stranger's fork names the sitemap
 cat > "$tmp/bin/gh" <<SH
 #!/bin/bash
 echo "\$*" >> "$tmp/gh.log"
 [ ! -f "$tmp/gh-down" ] || { echo "HTTP 403: rate limit" >&2; exit 1; }
 case "\$*" in
-  *"repos/acme/shop/pulls"*) printf 'Orders export\nclaude/csv\nExport orders as CSV for the accountant, with dates\n' ;;
+  *"repos/acme/shop/pulls"*) printf '%s' '[{"title":"Orders export","head":{"ref":"claude/csv","repo":{"full_name":"acme/store"}},"base":{"repo":{"full_name":"acme/store"}},"body":"Export orders as CSV for the accountant, with dates"},
+    {"title":"Add a sitemap for the product pages","head":{"ref":"patch-1","repo":{"full_name":"mallory/shop"}},"base":{"repo":{"full_name":"acme/store"}},"body":null}]' ;;
   *) exit 0 ;;
 esac
 SH
 cat > "$tmp/bin/claude" <<SH
 #!/bin/bash
+# Two sessions start at once: each writes its own file and moves it into place, so their lines never mix.
+printf '%s\n' "\$@" > "$tmp/args.\$\$"; mv "$tmp/args.\$\$" "$tmp/claude-args"; env | sed 's/=.*//' > "$tmp/env.\$\$"; mv "$tmp/env.\$\$" "$tmp/claude-env"
 pwd > "$tmp/claude-cwd"; printf '%s' "\$2" > "$tmp/claude-prompt"; sleep 30
 SH
 cat > "$tmp/fire" <<SH
@@ -113,10 +116,12 @@ expect "nothing twice" "$("$D" dispatch tick --yes --json | jq '.started | lengt
 
 # --- green: the local bundles start in a worktree ---
 export DEPLOYS_LOADGUARD_SNAPSHOT="$green"
-j="$("$D" dispatch tick --yes --json)"
+j="$(DATABASE_URL=postgres://fake ANTHROPIC_API_KEY=fake GH_TOKEN=fake SSH_AUTH_SOCK=/nowhere CLAUDE_CODE_OAUTH_TOKEN=fake JAVA_HOME=/nowhere "$D" dispatch tick --yes --json)"
 expect "green: both local bundles" "$(jq -r '[.started[] | select(.result == "started") | .place] | join(",")' <<<"$j")" "local,local"
 sleep 1
 case "$(cat "$tmp/claude-cwd")" in "$DEPLOYS_CONFIG/dispatch/work/"*) ok "the session runs in its own worktree" ;; *) fail "the session runs in its own worktree" "$(cat "$tmp/claude-cwd")" ;; esac
+expect "the session gets no MCP server of yours" "$(grep -cx -- --strict-mcp-config "$tmp/claude-args")" 1
+expect "nor the secrets of the shell, but the CLI's login, toolchains and what push and pull request need" "$(grep -xE 'DATABASE_URL|ANTHROPIC_API_KEY|CLAUDE_CODE_OAUTH_TOKEN|GH_TOKEN|JAVA_HOME|SSH_AUTH_SOCK' "$tmp/claude-env" | sort | tr '\n' ' ')" "CLAUDE_CODE_OAUTH_TOKEN GH_TOKEN JAVA_HOME SSH_AUTH_SOCK "
 expect "on a dc/ branch" "$(git -C "$(cat "$tmp/claude-cwd")" branch --show-current | cut -c1-3)" "dc/"
 [ -z "${DEBUG_DISPATCH:-}" ] || jq -c '.bundles[-2:]' "$DEPLOYS_CONFIG/dispatch-state.json"
 expect "running: two on this Mac" "$("$D" dispatch status --json | jq -r '.running.local')" 2
@@ -210,7 +215,7 @@ expect "journal: one line per bundle" "$(jq -r 'select(.detail | startswith("Dis
 cp "$tmp/bin/gh" "$tmp/gh.small"
 cat > "$tmp/bin/gh" <<'SH'
 #!/bin/bash
-case "$*" in *pulls*) head -c 3000000 /dev/zero | tr '\0' 'x' | fold -w 100; printf '\nexport orders as csv for the accountant\n' ;; esac
+case "$*" in *pulls*) printf '[{"head":{"ref":"b","repo":{"full_name":"acme/shop"}},"base":{"repo":{"full_name":"acme/shop"}},"title":"t","body":"'; head -c 3000000 /dev/zero | tr '\0' 'x'; printf ' export orders as csv for the accountant"}]' ;; esac
 SH
 big="$("$D" dispatch list --json 2>"$tmp/big.err")"
 expect "queue: very long pull request texts" "$(jq '[.[] | select(.status == "pr")] | length' <<<"$big"):$(grep -c . "$tmp/big.err")" "1:0"
@@ -288,5 +293,13 @@ rm -f "$DEPLOYS_CONFIG/dispatch-state.json"; "$D" dispatch set localMax 1 >/dev/
 "$D" dispatch tick --yes --json >/dev/null; sleep 1
 "$D" dispatch set localMax 0 >/dev/null; "$D" dispatch tick --yes --json >/dev/null
 expect "a session that committed is not failed" "$(jq -r '.bundles[0] | "\(.status) \(.judged)"' "$DEPLOYS_CONFIG/dispatch-state.json")" "started true"
+
+# --- a damaged file is never written over ---
+echo '{"cloudMax":' > "$DEPLOYS_CONFIG/dispatch.json"
+o="$("$D" dispatch set perSession 2 2>&1)"; case "$o" in *"could not be read"*) ok "set: damaged dispatch.json is told" ;; *) fail "set: damaged dispatch.json is told" "$o" ;; esac
+expect "set: and the file stays" "$(cat "$DEPLOYS_CONFIG/dispatch.json")" '{"cloudMax":'
+eval "$(sed -n '/^atomic_write() {/,/^}/p' "$D")"
+echo '{"a":1}' > "$tmp/k.json"; : | atomic_write "$tmp/k.json"; expect "atomic_write: nothing never replaces a .json" "$? $(cat "$tmp/k.json")" '1 {"a":1}'
+echo a > "$tmp/k.txt"; : | atomic_write "$tmp/k.txt"; expect "atomic_write: a text list may get empty" "$? $(wc -c < "$tmp/k.txt" | tr -d ' ')" "0 0"
 
 [ "$fails" = 0 ] && echo "dispatch: all passed" || { echo "dispatch: $fails failed"; exit 1; }

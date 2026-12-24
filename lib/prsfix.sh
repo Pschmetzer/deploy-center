@@ -193,8 +193,13 @@ prs_claude_probe() {
   local out auth why rec f
   # The CLI ends with 1 when it is at its limit: not a failure here (set -e).
   if [ -n "${PRS_CLAUDE_PROBE:-}" ]; then out="$($PRS_CLAUDE_PROBE 2>&1)" || true
-  else out="$(cd /tmp && perl -e 'alarm shift; exec @ARGV or die' 90 "$(sc_claude_bin)" -p "Reply with OK" --model haiku \
-    --strict-mcp-config --tools "" --no-session-persistence --output-format stream-json --verbose </dev/null 2>/dev/null)" || true; fi
+  else
+    # A fresh folder of our own, never /tmp: `-p` asks no trust question, and anyone may put hooks into /tmp/.claude.
+    local d; d="$(mktemp -d)" || d=""
+    out="$([ -n "$d" ] && cd "$d" && perl -e 'alarm shift; exec @ARGV or die' 90 "$(sc_claude_bin)" -p "Reply with OK" --model haiku \
+      --strict-mcp-config --tools "" --no-session-persistence --output-format stream-json --verbose </dev/null 2>/dev/null)" || true
+    [ -z "$d" ] || rm -rf "$d"
+  fi
   auth="$(prs_claude_auth)"; f="$(prs_claude_file)"
   rec="$(printf '%s\n' "$out" | jq -sc --argjson a "$auth" --argjson now "$(prs_now)" --slurpfile old <(cat "$f" 2>/dev/null || echo '{}') '
     (map(select(type == "object" and has("result"))) | last) as $r

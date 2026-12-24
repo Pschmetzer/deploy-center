@@ -220,6 +220,7 @@ tl_approve() {  # <project> <yes 0|1> [<hash of the text the person saw>]
 tl_create() {
   local p="$1" pw out rc line n
   tl_project_ok "$p" || { echo "No project '$p'. See: deploys list" >&2; return 1; }
+  json_keep "$(tl_file)" 'type == "array"'   # before anything is made: a damaged list would be written over
   tl_state "$p"
   case "$TL_STATE" in
     ready) echo "$p: the test account $TL_USER exists already. Nothing changed."; return 0 ;;

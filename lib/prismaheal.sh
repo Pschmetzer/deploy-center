@@ -80,6 +80,8 @@ prisma_heal() {
     printf '%s' "$prj" > .vercel/project.json || exit 4
     vercel env pull "$tmp/env" --environment=production --yes >/dev/null 2>&1 || exit 4
     [ -s "$tmp/env" ] || exit 4
+    # npx runs prisma.config.ts, the repo's own code: the tokens and keys of this shell stop here (gh and vercel are done).
+    while IFS= read -r v; do [ -z "$v" ] || unset "$v"; done < <(prscheck_secret_env)
     while IFS= read -r l; do case "$l" in [A-Za-z_]*=*) v="${l#*=}"; v="${v#\"}"; export "${l%%=*}=${v%\"}" ;; esac; done < "$tmp/env" || exit 4
     [ -n "${DATABASE_URL:-}" ] || exit 4
     ver="$(jq -r '(.devDependencies.prisma // .dependencies.prisma // "latest") | ltrimstr("^") | ltrimstr("~")' package.json)" && [ -n "$ver" ] || exit 4

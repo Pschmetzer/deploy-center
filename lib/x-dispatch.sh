@@ -147,10 +147,14 @@ dispatch_places() {
 }
 
 # dispatch_prs <slug>: the open pull requests of the repo as one lower-case text (titles, branches and bodies); 1 when gh
-# could not read them: no answer is not "no pull requests".
+# could not read them: no answer is not "no pull requests". Only those whose branch is in the repo itself: a stranger's
+# fork must not claim a task and so keep it from being started. Compared with the base repo GitHub names, not with
+# <slug>: a renamed repo still answers under its old one.
 dispatch_prs() {
   [ -n "$1" ] && command -v gh >/dev/null 2>&1 || return 0
-  gh api "repos/$1/pulls?state=open&per_page=100" --jq '.[] | "\(.title)\n\(.head.ref)\n\(.body // "")"' </dev/null 2>/dev/null | tr '[:upper:]' '[:lower:]'
+  gh api "repos/$1/pulls?state=open&per_page=100" </dev/null 2>/dev/null \
+    | jq -r '.[] | select(.head.repo.full_name != null and .head.repo.full_name == .base.repo.full_name) | "\(.title)\n\(.head.ref)\n\(.body // "")"' 2>/dev/null \
+    | tr '[:upper:]' '[:lower:]'
 }
 
 # dispatch_queue: JSON {items: [...], repos: n}. Each item: id, repo, dir, file, text, place, placeWhy, status (queued,
@@ -304,10 +308,12 @@ dispatch_local() {
   [ -n "$cmd" ] || cmd="$(command -v claude 2>/dev/null)"
   if [ -z "$cmd" ]; then DISPATCH_WHY="the Claude Code CLI is not installed"; git -C "$d" worktree remove --force "$wt" >/dev/null 2>&1; jq -c --arg w "$DISPATCH_WHY" '.lastWhy = $w' <<<"$st"; return 0; fi
   # Its own session (setsid): launchd ends the process group of the agent with the run, and ended every session seconds after its start.
-  # The CLI's own login (never an API key from this shell).
-  local tools=() t
+  # The CLI's own login (never an API key from this shell). Nobody watches it: your MCP servers and the secrets of this shell
+  # stay out, as for a scan; what a push and a pull request need stays.
+  local tools=() t cleanenv=(-u ANTHROPIC_API_KEY)
+  while IFS= read -r t; do [ -z "$t" ] || cleanenv+=(-u "$t"); done < <(build_secret_env | grep -vxE 'SSH_AUTH_SOCK|GH_TOKEN|GITHUB_TOKEN')
   while IFS= read -r t; do [ -z "$t" ] || tools+=("$t"); done < <(dispatch_conf | jq -r '.localTools[]')
-  ( cd "$wt" && umask 077 && exec perl -MPOSIX -e 'POSIX::setsid(); exec { $ARGV[0] } @ARGV; exit 127' env -u ANTHROPIC_API_KEY nohup "$cmd" -p "$prompt" --model "$(dispatch_conf | jq -r .model)" \
+  ( cd "$wt" && umask 077 && exec perl -MPOSIX -e 'POSIX::setsid(); exec { $ARGV[0] } @ARGV; exit 127' env "${cleanenv[@]}" nohup "$cmd" -p "$prompt" --model "$(dispatch_conf | jq -r .model)" --strict-mcp-config \
       --permission-mode acceptEdits --allowedTools ${tools[@]+"${tools[@]}"} --output-format json </dev/null >"$log" 2>&1 ) </dev/null >/dev/null 2>&1 &
   pid=$!
   DISPATCH_OK=1
@@ -414,7 +420,8 @@ dispatch_set() {
     model) case "$v" in haiku|sonnet|opus) ;; *) die_usage "deploys dispatch set model haiku|sonnet|opus" ;; esac ;;
     *) die_usage "deploys dispatch set perSession|cloudMax|localMax|ttlHours <n> | model <haiku|sonnet|opus>" ;;
   esac
-  ( umask 077; { cat "$DISPATCH_FILE" 2>/dev/null || echo '{}'; } | jq -c --arg k "$k" --arg v "$v" \
+  json_keep "$DISPATCH_FILE"
+  ( umask 077; { if [ -s "$DISPATCH_FILE" ]; then cat "$DISPATCH_FILE"; else echo '{}'; fi; } | jq -c --arg k "$k" --arg v "$v" \
       '(if type == "object" then . else {} end) | .[$k] = (if $k == "model" then $v else ($v | tonumber) end)' | atomic_write "$DISPATCH_FILE" ) \
     || die "Cannot write $DISPATCH_FILE"
   dispatch_conf | jq -r '"Bundles of up to \(.perSession), at most \(.cloudMax) cloud and \(.localMax) local sessions at once, \(.model); an item counts as running for \(.ttlHours) h."'

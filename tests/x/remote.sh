@@ -163,6 +163,17 @@ expect "volume.set" "$(mk id-000907 $((now+26)) volume.set '{"level":"40"}' | ru
 expect "mac.restart goes with --yes" "$(mk id-000908 $((now+27)) mac.restart '{}' | run --dry-run | jq -c .argv)" '["mac","restart","--yes"]'
 o="$(DEPLOYS_MAC_DRY=1 cli mac restart --yes)"; has "mac restart (dry) runs one fixed command" "$o" "would run: osascript"
 has "mac restart needs --yes" "$(DEPLOYS_MAC_DRY=1 cli mac restart 2>&1)" "needs --yes"
+# awake: only ever our own caffeinate. The stand-in carries its name, as ps shows it.
+mkdir -p "$tmp/awake"; printf '#!/bin/bash\nexec -a caffeinate sleep 30\n' > "$tmp/awake/caffeinate"; chmod +x "$tmp/awake/caffeinate"
+awake() { PATH="$tmp/awake:$PATH" cli mac awake "$@"; }
+sleep 30 & other=$!; mkdir -p "$DEPLOYS_CONFIG"; echo "$other" > "$DEPLOYS_CONFIG/mac-awake.pid"
+expect "awake status: another program with that number is not us" "$(awake status)" "off"
+awake off >/dev/null; expect "awake off leaves it running" "$(kill -0 "$other" 2>/dev/null && echo runs)" "runs"
+kill "$other"; wait "$other" 2>/dev/null
+awake on >/dev/null; sleep 1; first="$(cat "$DEPLOYS_CONFIG/mac-awake.pid")"; expect "awake on" "$(awake status)" "on"
+awake on >/dev/null; sleep 1; expect "a second on ends the first caffeinate" "$(kill -0 "$first" 2>/dev/null && echo runs)" ""
+second="$(cat "$DEPLOYS_CONFIG/mac-awake.pid")"; awake off >/dev/null; sleep 1
+expect "awake off ends it" "$(kill -0 "$second" 2>/dev/null && echo runs)" ""
 has "mac refuses an app name with a shell character" "$(DEPLOYS_MAC_DRY=1 cli mac open 'a;b' 2>&1)" "letters, digits"
 # --- clipboard, files, screenshot, system, shortcuts, panic ---
 cli remote classes set files on >/dev/null; cli remote classes set screen on >/dev/null
@@ -175,6 +186,9 @@ has "fileget refuses a path outside" "$(cli mac fileget docs/../x 2>&1)" "not in
 has "fileget refuses an unknown folder" "$(cli mac fileget other/a.txt 2>&1)" "not in a shared folder"
 printf 'aGk=' | cli mac fileput docs/new.txt >/dev/null; expect "fileput writes a new file" "$(cat "$sh/new.txt")" "hi"
 has "fileput never overwrites" "$(printf 'aGk=' | cli mac fileput docs/a.txt 2>&1)" "exists already"
+ln -s "$tmp/outside.txt" "$sh/dead.txt"
+has "fileput refuses a link that points nowhere" "$(printf 'aGk=' | cli mac fileput docs/dead.txt 2>&1)" "not in a shared folder"
+expect "and writes nothing outside the folder" "$([ -e "$tmp/outside.txt" ] && echo written)" ""
 expect "file.get through the channel" "$(mk id-000921 $((now+40)) file.get '{"path":"docs/a.txt"}' | run --dry-run | jq -c .argv)" '["mac","fileget","docs/a.txt"]'
 expect "file.put refuses a path with .." "$(mk id-000922 $((now+41)) file.put '{"path":"docs/../x","data":"aGk="}' | run | st)" "rejected:argument path has no valid value"
 expect "video.export through the channel" "$(mk id-000931 $((now+42)) video.export '{"cut":"0123456789abcdef"}' | run --dry-run | jq -c .argv)" '["remote","video","0123456789abcdef"]'
