@@ -429,7 +429,11 @@ struct RootView: View {
                                            description: Text(L("Connect one on the right.", "Verbinde eins rechts.")))
                 } else { Welcome(store: store, settings: $settings, connect: $connect) }
             }
-            else { ProjectList(store: store, asks: asks, selection: $selection, settings: $settings, group: group) }
+            else {
+                Steady($selection) { selection in
+                    Steady(group) { group in ProjectList(store: store, asks: asks, selection: selection, settings: $settings, group: group) }
+                }
+            }
         }
         .navigationTitle("Deploy Center")
         // At the largest text sizes the large title is cut ("Deploy Cent…"): the small one fits in the bar.
