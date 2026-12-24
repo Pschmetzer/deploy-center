@@ -309,7 +309,9 @@ expect "a tick mark in a wrapped line does not drop the item; both groups stay" 
 printf '{"repos":["%s","%s"]}' "$tmp/code/shop" "$tmp/code/mac" > "$DEPLOYS_CONFIG/dispatch.json"
 
 # --- the bundle size ---
-"$D" dispatch set perSession 4 >/dev/null 2>&1; expect "perSession above 3 is refused" "$?" 2
+"$D" dispatch set perSession 11 >/dev/null 2>&1; expect "perSession above 10 is refused" "$?" 2
+"$D" dispatch set perSession 10 >/dev/null 2>&1; expect "perSession 10 is taken" "$("$D" dispatch status --json | jq .settings.perSession)" 10
+"$D" dispatch set perSession 3 >/dev/null 2>&1
 expect "journal: one line per bundle" "$(jq -r 'select(.detail | startswith("Dispatched")) | .result' "$DEPLOYS_JOURNAL" | sort -u)" other
 
 # --- every page of pull requests ---

@@ -1,0 +1,1 @@
+- `deploys dispatch set perSession` takes up to 10 items per session (was 3), so an account that allows few sessions at once gets more done per place.

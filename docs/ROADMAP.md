@@ -267,9 +267,9 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] [CLI|S] comment-next kommentiert alle PRs doppelt, wenn die Merkdatei kaputt ist. Ist comment-next.json beschädigt, gilt sie als leer. Mit --yes bekommt jeder wartende PR denselben öffentlichen Kommentar noch einmal, und die Datei wird überschrieben. comment-live bricht in diesem Fall richtig ab. comment-live speichert dafür erst nach der ganzen Schleife, ein Abbruch führt auch dort zu Doppelten. Lösung: Bei unlesbarer Datei abbrechen wie in comment-live. In comment-live nach jedem Kommentar speichern wie in comment-next. (`lib/x-comment-next.sh:41`) (Status: PR, [dc-task:2137841778])
 - [x] [CLI|S] compress-check und cookie-check prüfen Seiten einzeln nacheinander. Je Projekt laufen bis zu 8 Abrufe mit bis zu 20 s Wartezeit, alle nacheinander (auch lib/x-cookie-check.sh:80). Bei vielen Projekten oder einer toten Domain wartest du Minuten. cache-check nutzt dafür schon probe_par 6. Lösung: Mach je Seite eine Funktion wie cc_site und lass sie mit probe_par 6 laufen. (`lib/x-compress-check.sh:61`) (Status: PR, [dc-task:3710926002])
 - [x] [CLI|S] config-check nennt npm install --force einen Cache-Killer. Jedes --force im build- oder installCommand gilt als: der Cache wird weggeworfen. npm install --force (Peer-Konflikte) oder prisma --force-reset löschen keinen Build-Cache. Du bekommst einen falschen Fund und Exit 1. Lösung: Melde --force nur dort, wo es den Cache umgeht (turbo ... --force, vercel build --force). (`lib/x-config-check.sh:20`) (Status: PR, [dc-task:2540726730])
-- [CLI|S] Kreis-Erkennung meldet normales Testen als Schleife. Gleiche Aufrufe werden in 10 Minuten gezählt, egal was dazwischen passiert. Test, Änderung, Test, Änderung, Test ergibt 3x denselben Aufruf. Du bekommst dann die Mitteilung, die Session drehe sich im Kreis, obwohl sie normal arbeitet. Lösung: Setze den Zähler für gleiche Aufrufe zurück, sobald dazwischen ein Edit oder Write kam. Oder zähle nur Aufrufe mit demselben Ergebnis. (`lib/x-control-loops.sh:32`)
-- [CLI|S] Nachricht an beendete Sitzung wird angenommen und verfällt still. control_resolve nimmt per ID auch beendete Sitzungen, 'send' meldet 'Queued'. Endet eine Sitzung mit ungelesener Nachricht (zum Beispiel während dein Nachrichten-Blatt offen ist), sagt niemand, dass sie nie ankam. Lösung: 'send' an ended/gone mit klarem Fehler ablehnen, die App behält dann den Entwurf. Bei SessionEnd mit voller Inbox einen Eintrag ins Log und in die App schreiben: 'nicht zugestellt'. (`lib/x-control.sh:224`)
-- [CLI|S] cost-centers set löscht alle Zuordnungen, wenn die Datei kaputt ist. Hat cost-centers.json einen Tippfehler, liefert costc_map einfach {}. Der nächste set-Befehl schreibt die Datei nur mit dem neuen Eintrag neu. Alle anderen Kostenstellen sind weg. Lösung: Bricht jq bei einer vorhandenen Datei ab, stoppe set und remove mit einer Meldung und lass die Datei unverändert. Nutze json_keep wie bei card. (`lib/x-cost-centers.sh:19`)
+- [x] [CLI|S] Kreis-Erkennung meldet normales Testen als Schleife. Gleiche Aufrufe werden in 10 Minuten gezählt, egal was dazwischen passiert. Test, Änderung, Test, Änderung, Test ergibt 3x denselben Aufruf. Du bekommst dann die Mitteilung, die Session drehe sich im Kreis, obwohl sie normal arbeitet. Lösung: Setze den Zähler für gleiche Aufrufe zurück, sobald dazwischen ein Edit oder Write kam. Oder zähle nur Aufrufe mit demselben Ergebnis. (`lib/x-control-loops.sh:32`) (Status: PR, [dc-task:2824409621])
+- [x] [CLI|S] Nachricht an beendete Sitzung wird angenommen und verfällt still. control_resolve nimmt per ID auch beendete Sitzungen, 'send' meldet 'Queued'. Endet eine Sitzung mit ungelesener Nachricht (zum Beispiel während dein Nachrichten-Blatt offen ist), sagt niemand, dass sie nie ankam. Lösung: 'send' an ended/gone mit klarem Fehler ablehnen, die App behält dann den Entwurf. Bei SessionEnd mit voller Inbox einen Eintrag ins Log und in die App schreiben: 'nicht zugestellt'. (`lib/x-control.sh:224`) (Status: PR, [dc-task:1854772615])
+- [x] [CLI|S] cost-centers set löscht alle Zuordnungen, wenn die Datei kaputt ist. Hat cost-centers.json einen Tippfehler, liefert costc_map einfach {}. Der nächste set-Befehl schreibt die Datei nur mit dem neuen Eintrag neu. Alle anderen Kostenstellen sind weg. Lösung: Bricht jq bei einer vorhandenen Datei ab, stoppe set und remove mit einer Meldung und lass die Datei unverändert. Nutze json_keep wie bei card. (`lib/x-cost-centers.sh:19`) (Status: PR, [dc-task:2459414835])
 - [x] Kaputte deploy-at.json streicht geplante Deploys ohne Meldung. `deployat_load` gibt bei einer unlesbaren Datei `[]` zurück. Der nächste Tick findet nichts Fälliges und schaltet den Zeitplan-Job mit `job_off` ab. `deploy-at list` sagt „No deploy is planned.“. Der Deploy um 18:00 passiert einfach nicht. Planst du danach neu, wird die alte Datei überschrieben, weil `deployat_edit` sie nicht prüft. Lösung: Vor Lesen, Ändern und Tick `json_keep` mit dem Test `type == "array"` nutzen. Beim Tick bei kaputter Datei abbrechen, den Job anlassen und dich einmal benachrichtigen. (`lib/x-deploy-at.sh:173`) (Status: PR, [dc-task:4232367924])
 - [x] deps-drift speichert Lesefehler einen Tag lang und meldet: kein Drift. Scheitert gh (Netz, Rate-Limit, Anmeldung), wird deps: null für 24 h in deps-cache.json gespeichert. Die Repos fehlen im Bericht. Sind alle betroffen, steht da trotzdem, alle Pakete seien auf derselben Hauptversion. Lösung: Speichere nur echte Antworten (auch 404 ohne package.json), keine Fehler. Liste nicht lesbare Repos im Bericht und gib keine Entwarnung, wenn etwas fehlt. (`lib/x-deps-drift.sh:85`) (Status: PR, [dc-task:1588125634])
 - [x] Dispatch: hängende lokale Sitzung hat kein Zeitlimit und wird doppelt vergeben. Die Sitzung startet ohne limit_run. Ein hängendes claude -p belegt für immer einen von 2 Plätzen. Nach ttlHours gelten seine Aufgaben als offen, obwohl der Prozess noch lebt, und gehen ein zweites Mal raus. Lösung: Sitzung mit langem Zeitlimit starten (limit_run, z. B. ttlHours) und bei Abbruch melden. Aufgaben eines lebenden Prozesses bleiben 'running'. (`lib/x-dispatch.sh:264`) (Status: PR, [dc-task:1648319313])
@@ -3033,21 +3033,21 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Der Footer bringt 17 Guide-Links auf jede Seite.
 - CTA-Kasten „Use Vercel or Render too?“ steht in 10 Guides.
 - Hosts-Matrix gibt es nur in `docs/providers/README.md`. [Rest offen: ohne zu sagen welche (laut Matrix: Previews nur Vercel, Cloudflare, Amplify]
-- Markdown-Zwilling jeder Seite für KI-Crawler. `/guides/<slug>/index.md` (Antwortsatz, Schritte, FAQ ohne Chrome) plus `<link rel="alternate" type="text/markdown">` und …
-- `robots.txt` mit Content-Signal. Eine Zeile `Content-Signal: search=yes, ai-input=yes, ai-train=no` (oder bewusst `yes`) macht die Haltung zu KI-Training …
-- OpenSearch-Beschreibung für die Site-Suche. `/opensearch.xml` und `<link rel="search">`, dazu eine Ergebnisseite `/search/?q=`.
+- [x] Markdown-Zwilling jeder Seite für KI-Crawler. `/guides/<slug>/index.md` (Antwortsatz, Schritte, FAQ ohne Chrome) plus `<link rel="alternate" type="text/markdown">` und …
+- [x] `robots.txt` mit Content-Signal. Eine Zeile `Content-Signal: search=yes, ai-input=yes, ai-train=no` (oder bewusst `yes`) macht die Haltung zu KI-Training …
+- [x] OpenSearch-Beschreibung für die Site-Suche. `/opensearch.xml` und `<link rel="search">`, dazu eine Ergebnisseite `/search/?q=`.
 - SVG-Favicon. Nur PNG (`icon-32/64`), unscharf auf Retina-Tabs und ohne Dunkelmodus; `icon.svg` mit `prefers-color-scheme` plus `mask-icon` für Safari-Pins.
 - `site.webmanifest` kann mehr. `categories`, `screenshots`, `shortcuts` (Rechner, Guides, Download) und `display: standalone`, dann lässt sich der Rechner als …
-- JSON-LD `SoftwareApplication` ist händisch gepflegt. [Rest offen: ohne `check-release]
+- [x] JSON-LD `SoftwareApplication` ist händisch gepflegt. [Rest offen: ohne `check-release]
 - Guide-Titel tragen „· Deploy Center“ (11 Zeichen) fest.
 - Neue Suchintentionen, die kein Guide beantwortet: „Render pull request previews ausschalten“, „Vercel preview deployments pro Branch ausschalten“, „Netlify deploy …
 - Guide „Dependabot und Renovate ohne Build-Rechnung“ fehlt trotz Guide zu Bot-Branches.
 - Interne Verlinkung der Glossar-Begriffe. Beim ersten Vorkommen von „Ignored Build Step“, „Blueprint“, „deploy hook“, „preview deployment“ in jedem Guide ein Link auf … [Rest offen]
-- Bild-Sitemap und `ImageObject` für die Screenshots.
+- [x] Bild-Sitemap und `ImageObject` für die Screenshots.
 - Google-Business-ähnlicher Entitätsabgleich: Wikidata-Eintrag, `sameAs` auf Homebrew-Cask-Seite, GitHub, Raycast-Store, VS-Marketplace, Product Hunt.
 - Vergleichstabelle als echtes `<table>` mit Datum und Quellen für Wettbewerber-Aussagen.
 - Suchindex lädt 211 KB für 423 Einträge. `site/docs/search-index.json` enthält den ganzen Text (`t`, 168 000 Zeichen), die Oberfläche zeigt nur 120. Index in …
-- Service Worker für Rechner und Guides. Beide sind reine Lesekost und ohne Server; ein winziger Offline-Cache macht den Rechner im Zug nutzbar und bringt Lighthouse …
+- Service Worker für Rechner und Guides. Beide sind reine Lesekost und ohne Server; ein winziger Offline-Cache macht den Rechner im Zug nutzbar und bringt Lighthouse … [Offen: ein Offline-Cache kann alte Preise und Anleitungen zeigen; Entscheidung des Maintainers]
 - `og.png` 144 KB, `icon-512.png` 87 KB. Social-Karten dürfen JPEG sein (rund 40 KB bei Qualität 82); Manifest-Icon mit `oxipng` (771) und zusätzlich als `purpose:` …
 - Lighthouse-CI gegen die gebaute Seite. `check-site.py` prüft Titel und Links, nicht Gewicht und Layout-Sprünge.
 - Jeder Codeblock ist ein gleichnamiges Landmark. [Rest offen]
@@ -3063,11 +3063,11 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `/tools/`: ein Werkzeug-Hub. Rechner, `ignoreCommand`-Generator, Abschalt-Skript-Generator, Badge-Generator an einer Stelle; Werkzeuge sind der linkstärkste Inhaltstyp …
 - `ignoreCommand`-Generator. Formular: Monorepo-Ordner, Bot-Branches ausschließen, nur Produktion, „nur wenn Pfad geändert“
 - Interaktive Demo im Browser. Kein Video, sondern ein HTML-Fenster mit erfundenen Projekten: „Turn off auto-deploy“ klicken, einen Push simulieren, Zähler und Kosten …
-- CSV-Import im Rechner. Vercel-Nutzungsexport per Drag-and-drop, wird nur im Browser gelesen, setzt Kosten pro Build, Builds pro Tag und Projekte. (Die App-Variante steht …
-- Host-Voreinstellungen mit Quelle im Rechner. Auswahl Vercel/Render/Netlify/Cloudflare/Amplify mit Satz pro Build-Minute aus der offiziellen Preisseite, jeweils mit Link … [Rest offen: ohne Datum, weil sie sich ändern (Erweiterung von 777]
-- Rechner-Ergebnis als PNG zum Teilen. Ein `<canvas>` zeichnet Karte (Zahlen, Annahmen, URL ohne Projektnamen) und bietet Download an; heute teilt der Rechner nur Link und …
-- „Für den Chef“-Text. Der Rechner erzeugt drei Absätze (Problem, Zahl, Vorschlag mit Risiken und Rückweg) zum Einfügen in Mail oder Ticket; Teil des Weges, wie solche … [Rest offen]
-- oEmbed-Endpunkt. `/oembed.json?url=…` für Rechner und Guides, damit Notion, Ghost, Substack und Slack die Karte nativ entfalten; der iframe-Code steht schon auf der …
+- CSV-Import im Rechner. Vercel-Nutzungsexport per Drag-and-drop, wird nur im Browser gelesen, setzt Kosten pro Build, Builds pro Tag und Projekte. (Die App-Variante steht … [Offen: das Format des Vercel-Exports ist hier nicht prüfbar; echte Zahlen kommen über deploys simulate --json]
+- Host-Voreinstellungen mit Quelle im Rechner. Auswahl Vercel/Render/Netlify/Cloudflare/Amplify mit Satz pro Build-Minute aus der offiziellen Preisseite, jeweils mit Link … [Rest offen: ohne Datum, weil sie sich ändern (Erweiterung von 777] [Offen: der Rechner nennt bewusst keine Preise, weil sie sich ändern; Entscheidung des Maintainers]
+- [x] Rechner-Ergebnis als PNG zum Teilen. Ein `<canvas>` zeichnet Karte (Zahlen, Annahmen, URL ohne Projektnamen) und bietet Download an; heute teilt der Rechner nur Link und …
+- [x] „Für den Chef“-Text. Der Rechner erzeugt drei Absätze (Problem, Zahl, Vorschlag mit Risiken und Rückweg) zum Einfügen in Mail oder Ticket; Teil des Weges, wie solche … [Rest offen]
+- [x] oEmbed-Endpunkt. `/oembed.json?url=…` für Rechner und Guides, damit Notion, Ghost, Substack und Slack die Karte nativ entfalten; der iframe-Code steht schon auf der …
 - Entscheidungshilfe „Welcher Weg passt?“ auf `/guides/`.
 - `/start/`: Wegweiser nach Umgebung. Mac-App, nur CLI (Linux/WSL/CI), Claude-Code-Plugin, GitHub Action, Docker – je mit einem Satz, dem Befehl und dem nächsten Schritt … [Rest offen: ohne die Action und Docker]
 - Vorlagenrepo „deploy-center-starter“. GitHub-Template mit `deploy-center.json`, Workflows (`daily-deploy`, „What this ships“), Renovate-/Dependabot-Gruppierung …
@@ -3077,29 +3077,29 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Videos mit Kapiteln und Transkript. Fünf Clips von 30 bis 90 Sekunden (Abschalten, Deployen, Autofix, Widgets, CLI) als selbst gehostetes WebM/MP4 mit `<track` …
 - Bezahlter Einrichtungs- und Prüfservice als Dienstleistung statt Produkt.
 - Plugin-/Provider-Wettbewerb („Provider-Wochenende“).
-- Teilen-Schaltflächen ohne X-Pflicht. `vercel-build-cost-calculator/index.html` hat „Share on X“, „Copy link“, „Share …“; Bluesky, Mastodon, LinkedIn und …
+- [x] Teilen-Schaltflächen ohne X-Pflicht. `vercel-build-cost-calculator/index.html` hat „Share on X“, „Copy link“, „Share …“; Bluesky, Mastodon, LinkedIn und …
 - „Share your saving“-Galerie als reiner PR-Katalog.
 - Einmal im Monat „Build bill report“ als Blog-Serie.
 - Gastbeiträge von Host-Communities. Eigene Seite „Write for us“ mit Themenliste (Netlify-Ignore, Amplify, Coolify-Selbsthosting), Vorlage in `site/guides/_template/` …
 - Homebrew-Core für das CLI. `deploys` liegt im eigenen Tap `pschmetzer/tap`; die Aufnahme in `homebrew-core` (ab einer gewissen Bekanntheit) macht `brew install deploys` …
 - Paketquellen für das CLI. AUR (Arch), Nix-Paket, `.deb` und Docker-Image auf GHCR (657) als Installationsweg neben `curl | sh`; `install.sh` hat `--sha256` und … [Rest offen]
-- Lokale Communities. Zwei-Zeilen-Talkvorlage „How I stopped paying for builds“ (10 Folien, Rechner live) in `marketing/`; Einreichungen bei Vercel-/Next.js-Meetups und …
+- [rejected: marketing/ liegt nicht mehr in diesem Repo] Lokale Communities. Zwei-Zeilen-Talkvorlage „How I stopped paying for builds“ (10 Folien, Rechner live) in `marketing/`; Einreichungen bei Vercel-/Next.js-Meetups und …
 - Hinweis „Not affiliated“ einmal in Standardform.
 - Vertrauensleiste unter dem Download-Knopf. „Signed and notarized · MIT · 0 telemetry“ steht schon; dazu „Quellcode ansehen“, „SBOM“, „Prüfsumme“ und (wenn vorhanden) … [Rest offen]
 - Open-Source-Fördermittel und Programme. Bewerbung für GitHub Secure Open Source Fund, Sovereign Tech Fund-ähnliche Programme, NLnet (für deutsche Einzelentwickler) …
 - `GOVERNANCE.md` und Nachfolgeplan („bus factor“).
 - Beispielausgaben in der Doku aus Fixtures erzeugen.
-- Kostenvorschau im Guide. Jeder Host-Guide bekommt eine Ein-Satz-Rechnung („30 Pushes am Tag × 3 Projekte × Ihr Preis pro Build“) mit Link auf den Rechner mit vorbelegten …
+- [x] Kostenvorschau im Guide. Jeder Host-Guide bekommt eine Ein-Satz-Rechnung („30 Pushes am Tag × 3 Projekte × Ihr Preis pro Build“) mit Link auf den Rechner mit vorbelegten …
 - Lesbarkeit der Guides messen. Ein Flesch-/Wiener-Sachtext-Wert pro Seite, nur als Zahl im CI-Log; Ziel: kurze Sätze, Antwort im ersten Absatz (der `answer`-Block ist …
 - Bildprüfung: Größe und Alt-Text-Länge. `check-site.py` prüft laut Workflow „image size“; ergänzen: Alt-Texte über 125 Zeichen (README.md und `site/index.html` liegen … [Rest offen]
 - Test für `install.sh` aus der Sicht der Seite. [Rest offen]
-- Veröffentlichungs-Gate für Text ohne Beleg. Sätze mit Zahlen („$99“, „230“, „17 Guides“) im Marketingtext brauchen eine Quelle in `FACTS.md` (Bezeichner `fact:`); ein …
+- [rejected: marketing/ liegt nicht mehr in diesem Repo] Veröffentlichungs-Gate für Text ohne Beleg. Sätze mit Zahlen („$99“, „230“, „17 Guides“) im Marketingtext brauchen eine Quelle in `FACTS.md` (Bezeichner `fact:`); ein …
 - Die Startseiten-Navigation hat elf Einträge. Features, Claude & Autofix, Safe deploys, Widgets & iPhone, Integrations, FAQ, Docs, Guides, Calculator, GitHub , Download …
 - Alle Tabellenhüllen heißen „Table“. `site/index.html` und jede generierte Docs-Seite (z. B. `docs/autofix` dreimal, `docs/gitlab` zweimal, `docs/vercel`, `docs/savings` … [Rest offen]
 - Kein Inhaltsverzeichnis in langen Guides. Guides mit 1.200 bis 1.500 Wörtern und bis zu 7 Codeblöcken (`vercel-ignored-build-step`) haben nur eine Übersichtstabelle am …
 - „Last updated … by <author>, author of Deploy Center“ steht auf jedem Guide direkt unter dem Titel.
-- Suchfeld nur auf Guides, Blog und 404. `site/js/site.jsff.` blendet es dort ein (`data-site-search` in `guides/index.html`, `blog/index.html`, `404.html`); auf …
-- Rechner-Presets ohne Rücksetzen. Nach „Coding agents pushing all day“ gibt es keinen Weg zurück zum Standard außer Neuladen; „Zurücksetzen“-Knopf neben „Link kopieren“ …
+- [x] Suchfeld nur auf Guides, Blog und 404. `site/js/site.jsff.` blendet es dort ein (`data-site-search` in `guides/index.html`, `blog/index.html`, `404.html`); auf …
+- [x] Rechner-Presets ohne Rücksetzen. Nach „Coding agents pushing all day“ gibt es keinen Weg zurück zum Standard außer Neuladen; „Zurücksetzen“-Knopf neben „Link kopieren“ …
 - `docs/SAFE-DEPLOY.md` ist ein Maintainer-Abschnitt auf der Nutzerseite.
 - Öffentliche TestFlight-Beta statt „soon“. `docs/WIDGETS-IOS.md` sagt „In TestFlight“, die Startseite „soon“ (`site/index.html`).
 - Angeheftetes Tracking-Issue „iPhone app“. Als Statusanzeige (Review, TestFlight, Store) und Abo-Weg („Subscribe“), im `soon`-Etikett und in `docs/FAQ.md` verlinkt; heute …
@@ -3110,7 +3110,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - FAQ-Fragen aus der Praxis fehlen. „Was passiert mit Vercel-Deploy-Hooks nach dem Trennen?“ (nur im Guide), „Kann ich Production abschalten und Previews lassen?“ (nur im … [Rest offen]
 - README „Alternatives“ ohne Entscheidungshilfe.
 - Stilleitfaden für „Deploy Center“ gegen „deploys“.
-- Teilen-Aufforderung im Rechner nach dem Ergebnis.
+- [x] Teilen-Aufforderung im Rechner nach dem Ergebnis.
 - Zitierkarte „Cite this“. `CITATION.cff` existiert, ist aber in README, Site und Docs nirgends verlinkt (kein Treffer in `README.md`, `CONTRIBUTING.md`, `site/*.html`) …
 - `docs/images/` hält PNG-Originale neben WebP. `app.png` 316 KB, `log-dark.png` 358 KB, `details-dark.png` 285 KB, `main-dark.png` 271 KB, daneben `.webp`; die README … [Rest offen]
 - Alt-Texte der README-Bilder sind 100 bis 190 Zeichen lang. [Rest offen]
@@ -3150,171 +3150,171 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Blog "Performance-Guard: warum der Mac bei fünf Claude-Code-Sitzungen hängt und wie die Lastbremse es verhindert" (0.14, Alleinstellungsmerkmal, 0 Treffer in Ideen).
 - Blog "Cloud-Sessions im Blick: Claude Code in der Cloud ohne Browser-Tabs verwalten" (Unreleased-Feature als Ankündigung).
 - Blog "Netlify Build-Credits statt Minuten: was ein Preview-Build kostet" (Rechner und Guide sprechen nur Minuten).
-- `site/blog/feed.xml:1-20`: Einträge haben nur `<summary>`, kein `<content type="html">`; Reader zeigen einen Satz und nichts vom Beitrag.
+- [x] `site/blog/feed.xml:1-20`: Einträge haben nur `<summary>`, kein `<content type="html">`; Reader zeigen einen Satz und nichts vom Beitrag.
 - 17 Seiten haben Titel über 65 Zeichen (Spitze 70, u. a.
 - Google zeigt seit 2023 FAQ-Rich-Results nur noch für Behörden und Gesundheitsseiten und hat HowTo-Rich-Results entfernt, die Site liefert aber 76 FAQPage- und 39 …
 - Guides haben kein Inhaltsverzeichnis und keine anklickbaren Überschriften-Anker, obwohl jede `h2` eine `id` trägt (z. B. `disable-vercel-auto-deploy`, 11 `h2`, 931 …
 - Die Guides enthalten außer dem 24-px-Logo kein Bild, keinen SVG-Ablauf und keinen Screenshot der Host-Oberfläche; Konkurrenzseiten haben Screenshots, die Bildersuche und …
-- `inLanguage`, `isPartOf` (Guide gehört zur Guides-Sammlung) und `about` fehlen in den TechArticle-Blöcken; DE-Seiten tragen kein `inLanguage: de`.
-- Kein `speakable`/Kurzantwort-Markup: Die Seiten haben ein `.answer`-Element (z. B. `de/index.html`), das als `speakable` ausgezeichnet Sprachassistenten ein Zitat gibt.
-- Keine sichtbaren Autor-Seiten: Guides nennen "Patrick Schmetzer, author of Deploy Center" als Text; eine `/about/`-Seite mit `Person`-Schema und `sameAs` stärkt E-E-A-T.
+- [x] `inLanguage`, `isPartOf` (Guide gehört zur Guides-Sammlung) und `about` fehlen in den TechArticle-Blöcken; DE-Seiten tragen kein `inLanguage: de`.
+- [x] Kein `speakable`/Kurzantwort-Markup: Die Seiten haben ein `.answer`-Element (z. B. `de/index.html`), das als `speakable` ausgezeichnet Sprachassistenten ein Zitat gibt.
+- Keine sichtbaren Autor-Seiten: Guides nennen "Patrick Schmetzer, author of Deploy Center" als Text; eine `/about/`-Seite mit `Person`-Schema und `sameAs` stärkt E-E-A-T. [Offen: eine Seite mit Klarnamen hängt an der offenen Entscheidung zum Klarnamen auf der Website]
 - Alle 87 Seiten nutzen dasselbe `og.png`; seitenspezifische OG-Bilder (Titel plus Hostlogo-freie Grafik, per Skript erzeugt) erhöhen die Klickrate in Social und Slack.
 - Einzelne Fehlermeldungsseiten statt 72 Abschnitten auf `docs/troubleshooting/`: Seiten mit der exakten Meldung als Titel ("Vercel 403 on deploy hook") bedienen Suchen …
-- Programmatische Seiten "Vercel-Kosten bei N Projekten": je Szenario eine statische Seite (3/10/30 Projekte) mit vorberechneten Zahlen aus der Rechnerformel, verlinkt vom …
-- `/de/` hat kein JSON-LD (`de/index.html` liefert `ld+json`: keines) und keine `og:image`-Tags; selbst bei `noindex` fehlen so Vorschaubilder beim Teilen.
-- `site.webmanifest` hat `"lang": "en"` und keine lokalisierten `name`-Varianten; für DE-Besucher ein `/de/site.webmanifest` oder `lang`-Auswahl.
-- Im Sitemap gibt es keine `xhtml:link rel="alternate" hreflang`-Einträge, nur HTML-Header; für 21 Seitenpaare wäre die Sitemap-Variante das robustere Signal, falls ein …
-- Die EN-Startseite hat keinen `hreflang`-Gegenpart (`index.html` ohne `hreflang`, 24 Seiten insgesamt ohne), und 17 EN-Guides haben keinen DE-Zwilling; gerade die …
-- Keine DE-Fassung von `claude-code/index.html` und keine DE-Version des Blogposts `ai-coding-agents-build-bill` (die anderen drei Blogposts sind übersetzt).
-- 404-Seite führt EN-Links (Zeilen 60-70) aber keine Suche für DE und keinen Link auf `/de/`; DE-Besucher mit toter URL landen in der englischen Hilfe.
-- `marketing/` ist komplett deutsch/englisch gemischt ohne Kennzeichnung (Launch-Plan deutsch, Reddit-Texte englisch); eine Spalte "Sprache der Zielcommunity" im …
-- Keine deutschsprachigen Marketingtexte für deutsche Tech-Medien und Foren; `marketing/newsletters.md` nennt keinen deutschen …
+- Programmatische Seiten "Vercel-Kosten bei N Projekten": je Szenario eine statische Seite (3/10/30 Projekte) mit vorberechneten Zahlen aus der Rechnerformel, verlinkt vom … [Offen: die drei Szenarien stehen als Knöpfe und als Tabelle auf der Rechnerseite; eigene Seiten wären dünn]
+- [x] `/de/` hat kein JSON-LD (`de/index.html` liefert `ld+json`: keines) und keine `og:image`-Tags; selbst bei `noindex` fehlen so Vorschaubilder beim Teilen.
+- [x] `site.webmanifest` hat `"lang": "en"` und keine lokalisierten `name`-Varianten; für DE-Besucher ein `/de/site.webmanifest` oder `lang`-Auswahl.
+- [x] Im Sitemap gibt es keine `xhtml:link rel="alternate" hreflang`-Einträge, nur HTML-Header; für 21 Seitenpaare wäre die Sitemap-Variante das robustere Signal, falls ein …
+- [x] Die EN-Startseite hat keinen `hreflang`-Gegenpart (`index.html` ohne `hreflang`, 24 Seiten insgesamt ohne), und 17 EN-Guides haben keinen DE-Zwilling; gerade die …
+- [x] Keine DE-Fassung von `claude-code/index.html` und keine DE-Version des Blogposts `ai-coding-agents-build-bill` (die anderen drei Blogposts sind übersetzt).
+- [x] 404-Seite führt EN-Links (Zeilen 60-70) aber keine Suche für DE und keinen Link auf `/de/`; DE-Besucher mit toter URL landen in der englischen Hilfe.
+- [rejected: marketing/ liegt nicht mehr in diesem Repo] `marketing/` ist komplett deutsch/englisch gemischt ohne Kennzeichnung (Launch-Plan deutsch, Reddit-Texte englisch); eine Spalte "Sprache der Zielcommunity" im …
+- [rejected: marketing/ liegt nicht mehr in diesem Repo] Keine deutschsprachigen Marketingtexte für deutsche Tech-Medien und Foren; `marketing/newsletters.md` nennt keinen deutschen …
 - Theme-, Copy-Button- und Suchlogik existieren doppelt in `home.js` und `site.js` (rund 40 Zeilen identisch); ein gemeinsames `core.js` spart Wartung und ein …
 - `docs/search-index.json` (≈316 KB, 640 Einträge) wird beim ersten Fokus komplett geladen (`site.js`); die Guides-Suche braucht keine Docs-Volltexte.
-- Speculation Rules (`<script type="speculationrules">`) für Guides-Verlinkung fehlen; mit CSP `script-src 'self'` bräuchte es einen externen Regelsatz (`.json` mit …
-- CSS wird nicht minimiert (`home.css` 16 KB, `site.css` 14 KB, `home.js` 7,7 KB); ein Build-Schritt in `build-docs.py` ohne Abhängigkeit (Regex-Minifier) spart 20 bis 30 …
+- Speculation Rules (`<script type="speculationrules">`) für Guides-Verlinkung fehlen; mit CSP `script-src 'self'` bräuchte es einen externen Regelsatz (`.json` mit … [Offen: auf GitHub Pages nur mit eigenem Inline-Block und CSP-Ausnahme möglich, bringt bei diesen kleinen statischen Seiten wenig]
+- [rejected: site/ wird direkt ausgeliefert und ist per gzip übertragen klein; ein Minifier ohne Abhängigkeit wäre fehleranfällig] CSS wird nicht minimiert (`home.css` 16 KB, `site.css` 14 KB, `home.js` 7,7 KB); ein Build-Schritt in `build-docs.py` ohne Abhängigkeit (Regex-Minifier) spart 20 bis 30 …
 - Nur Zip, kein `.dmg` mit Programme-Verknüpfung (`release.sh`); Zip entpackt in Downloads, wo Sparkle-Updates scheitern können, wenn die App nicht verschoben wird.
 - Kein dSYM-Archiv pro Release (`release.sh`, 0 Treffer "dSYM"): Absturzberichte von Nutzern lassen sich nach Löschen von `build/` nicht symbolisieren.
 - Release läuft nur lokal; ein `workflow_dispatch`-Release-Workflow auf `macos-26` mit App-Store-Connect-API-Key (statt Schlüsselbund-Profil) und `environment: release` …
 - Kein HTML-Validator (`html-validate`/`vnu.jar`) auf `site/`; doppelte IDs, falsch verschachtelte Elemente oder kaputte `<details>` fängt weder `check-site.py` noch … [Rest offen: bleibt offen]
 - `check-links.py` prüft `#anchor` in Seiten; nicht, ob `id`-Anker nach einer Überschriften-Umbenennung für ausgehende Fremdlinks (README, Marketing-Texte …
-- `marketing/reddit.md` hat r/vercel, r/nextjs, r/macapps, r/SwiftUI, r/SideProject, r/selfhosted; es fehlen r/ClaudeAI und r/ClaudeCode (Autofix und Cloud Sessions passen …
-- `marketing/answer-templates.md` hat 8 Vorlagen, nur zu Vercel und Render.
-- Antwortvorlagen für die offiziellen Foren (Vercel Community, Render Community, Netlify Forums) mit Hinweis auf deren Regeln; 0 Treffer in Ideen.
-- Ein Beitrag im Format "Ask HN/Tell HN" statt nur Show HN (`marketing/show-hn.md`): "Ask HN: Wie begrenzt ihr Build-Kosten bei KI-Agenten?" mit Link nur in Kommentaren.
-- Cross-Post-Vorlagen für dev.to und Hashnode mit `canonical_url` auf den Guide (Backlinks ohne Duplicate-Content-Risiko); kein Eintrag in `backlinks.md`.
-- Listings in Software-Verzeichnissen; 0 Treffer in Ideen dazu, die `awesome-lists.md` führt nur GitHub-Listen.
-- Kurzvideo-Formate: `video-scripts.md` hat drei Skripte (15-25 s) ohne Hochformat-Spezifikation für Reels, TikTok und YouTube Shorts (0 Treffer in Ideen) …
-- Ein Skript "Cloud Sessions im Blick" und eines "Performance-Guard in 20 Sekunden" für die neuen 0.14-Funktionen; `video-scripts.md` bezieht sich noch auf 0.7.0.
-- `marketing/newsletters.md` "Checked on 2026-11-10": Alle Pitch-Adressen sind über zwei Wochen alt; ein Datumsfeld je Zeile und ein Skript, das Einträge über 30 Tage …
-- Launch-Checkliste je Release ("Release-Tag setzen, Appcast-PR mergen, Brew-Tap-PR, Blogpost, Reddit-Termin") als `marketing/release-checklist.md`; `launch-plan.md` ist …
-- Kooperationen: Gastbeitrag-Anfrage an Anbieter-nahe Blogs (z. B. Turborepo-, Next.js-Newsletter) mit Gegenleistung "Rechner einbetten" (iframe-Snippet existiert auf der …
+- [rejected: marketing/ liegt nicht mehr in diesem Repo] `marketing/reddit.md` hat r/vercel, r/nextjs, r/macapps, r/SwiftUI, r/SideProject, r/selfhosted; es fehlen r/ClaudeAI und r/ClaudeCode (Autofix und Cloud Sessions passen …
+- [rejected: marketing/ liegt nicht mehr in diesem Repo] `marketing/answer-templates.md` hat 8 Vorlagen, nur zu Vercel und Render.
+- [rejected: marketing/ liegt nicht mehr in diesem Repo] Antwortvorlagen für die offiziellen Foren (Vercel Community, Render Community, Netlify Forums) mit Hinweis auf deren Regeln; 0 Treffer in Ideen.
+- [rejected: marketing/ liegt nicht mehr in diesem Repo] Ein Beitrag im Format "Ask HN/Tell HN" statt nur Show HN (`marketing/show-hn.md`): "Ask HN: Wie begrenzt ihr Build-Kosten bei KI-Agenten?" mit Link nur in Kommentaren.
+- [rejected: marketing/ liegt nicht mehr in diesem Repo] Cross-Post-Vorlagen für dev.to und Hashnode mit `canonical_url` auf den Guide (Backlinks ohne Duplicate-Content-Risiko); kein Eintrag in `backlinks.md`.
+- [rejected: marketing/ liegt nicht mehr in diesem Repo] Listings in Software-Verzeichnissen; 0 Treffer in Ideen dazu, die `awesome-lists.md` führt nur GitHub-Listen.
+- [rejected: marketing/ liegt nicht mehr in diesem Repo] Kurzvideo-Formate: `video-scripts.md` hat drei Skripte (15-25 s) ohne Hochformat-Spezifikation für Reels, TikTok und YouTube Shorts (0 Treffer in Ideen) …
+- [rejected: marketing/ liegt nicht mehr in diesem Repo] Ein Skript "Cloud Sessions im Blick" und eines "Performance-Guard in 20 Sekunden" für die neuen 0.14-Funktionen; `video-scripts.md` bezieht sich noch auf 0.7.0.
+- [rejected: marketing/ liegt nicht mehr in diesem Repo] `marketing/newsletters.md` "Checked on 2026-11-10": Alle Pitch-Adressen sind über zwei Wochen alt; ein Datumsfeld je Zeile und ein Skript, das Einträge über 30 Tage …
+- [rejected: marketing/ liegt nicht mehr in diesem Repo] Launch-Checkliste je Release ("Release-Tag setzen, Appcast-PR mergen, Brew-Tap-PR, Blogpost, Reddit-Termin") als `marketing/release-checklist.md`; `launch-plan.md` ist …
+- [rejected: marketing/ liegt nicht mehr in diesem Repo] Kooperationen: Gastbeitrag-Anfrage an Anbieter-nahe Blogs (z. B. Turborepo-, Next.js-Newsletter) mit Gegenleistung "Rechner einbetten" (iframe-Snippet existiert auf der …
 - `CONTRIBUTORS`-Wand oder `all-contributors`-Bot, der auch Nicht-Code (Übersetzung, Guide, Foto) würdigt; `docs/GOOD-FIRST-ISSUES.md` führt nur Code-Aufgaben.
-- CONTRIBUTING.md — Umzug des Sparkle-Schlüssels per Datei ohne Hinweis zum Löschen
-- CONTRIBUTING.md — "CI … runs these, and they must pass" und AGENTS.md widersprechen AGENTS.md ("CI does not run")
-- CONTRIBUTING.md — Release-Anleitung sagt nicht, was nach Abbruch zwischen Veröffentlichung und Appcast zu tun ist
-- SECURITY.md — Der Vercel-Token aus `vercel set-key` (Schlüsselbund `deploy-center-vercel`) fehlt bei "Keys and secrets" und in der Sende-Tabelle
-- SECURITY.md — `<NAME>_CMD`-Schlüsselbefehle (per `bash -c` ausgeführt) sind nirgends erwähnt und "nicht geprüft" ist veraltet (key_of prüft)
-- SECURITY.md — `do-specs/*.json` kann Klartext-Env-Werte enthalten, der Text sagt, dort liege kein Schlüssel
-- SECURITY.md — Die Status-Abfrage eines Hooks an `statusUrl` fehlt in "What is sent where"
-- docs/SECURITY-MODEL.md — "Merge anything ... a person merges" stimmt nicht mehr, weil `deploys prs` (autoMerge) und Speed-Modus selbst mergen
-- docs/SECURITY-MODEL.md — "Start a build: only a click or --yes" verschweigt Speed-Modus, Zeitplan, deploy-at und Autoship, die ohne weiteren Klick deployen
-- SECURITY.md — Überschrift "Nothing starts a build by itself" ist mit Speed-Modus (deployt standardmäßig nach jeder Merge-Runde) falsch
-- SECURITY.md — Als LaunchAgents werden nur Autofix und Guard genannt, der Code kennt rund 15 Jobs
-- SECURITY.md — Das Bedrohungsmodell erwähnt automatisches Mergen und Claude-Konfliktlösung in PR-Branches nicht
-- SECURITY.md — "Keys and secrets" nennt die gespeicherten Claude-Konten (`claude-profiles/` im Einstellungsordner) nicht
-- docs/SECURITY-MODEL.md — Die Tabelle "What it sends" hat keine Zeile für die Konfliktlösung von `deploys prs`, bei der Repo-Code an Claude geht
-- docs/SECURITY-MODEL.md — "Nothing else leaves the Mac" steht unter einer unvollständigen Liste (prs, repos rescue mit Draft-PR, tasks fehlen)
-- README.md — "Does it deploy anything by itself?
-- README.de.md — Dieselbe überholte Antwort auf Deutsch
-- docs/FAQ.md — Dieselbe Frage nennt nur Klick, Befehl und Erinnerung, kein Speed-Modus, deploy-at oder Autoship
-- docs/FAQ.de.md — Deutsche FAQ hat dieselbe Lücke
-- README.md — "Does the app send data anywhere?" nennt weder Statusseiten noch Claude bei PR-Konflikten
-- README.md — Die Feature-Liste enthält weder PR-Pflege noch Speed-Modus, Repo-Rettung oder Sitzungs-Übersicht, die die Startseite groß bewirbt
-- README.de.md — Auch die deutsche Feature-Liste endet vor PR-Pflege und Speed-Modus
-- docs/FAQ.md — Keine einzige Frage zu `deploys prs`, Speed-Modus, Claude-Konten oder Sitzungen
-- docs/TROUBLESHOOTING.md — Keine Abschnitte zu Speed-Modus und PR-Pflege, obwohl es dort hängende Läufe und Sperren gibt
-- docs/UNINSTALL.md — "Stop what runs on its own" nennt `deploys prs schedule` und `speed` nicht, die nach dem Löschen der App weiter mergen und deployen könnten
-- docs/UNINSTALL.md — Nur die Jobs autofix, guard und daily stehen da; every, deploy-at, evening, morning, nightly und prepare fehlen (lib/schedule.sh, lib/x-deploy-at.sh …
-- docs/UNINSTALL.md — tasks, autoship, settings-backup und wake (lib/x-tasks.sh, lib/autoship.sh) fehlen ebenfalls
-- docs/UNINSTALL.md — Die Claude-Konten unter `claude-profiles/` samt Anmeldung werden nicht erwähnt
-- docs/UNINSTALL.de.md — Die deutsche Fassung nennt weder `prs schedule` noch speed, deploy-at oder `claude-profiles`
-- README-CLI.md — Die Tabelle "Where each command is described" hat keine Zeile für prs und speed
-- README-CLI.md — Auch perf, disk, repos, local-sessions, desktop-sessions und tasks fehlen in der Tabelle
-- README-CLI.md — Die Provider-Zeile nennt nur netlify, cloudflare, amplify, coolify, hook
-- docs/LOCAL-SESSIONS.md — "Thresholds" fehlt in der deutschen Fassung
-- docs/LOCAL-SESSIONS.md — "Where the figures come from" fehlt auf Deutsch
-- docs/LOCAL-SESSIONS.md — Beenden und Archivieren fertiger Sitzungen (mit Ja) fehlt auf Deutsch, das ist der riskanteste Teil
-- docs/LOCAL-SESSIONS.md — "Stopped sessions" fehlt auf Deutsch
-- docs/PERF.de.md — Claude-Code-Hook, `perf wait`, --max-wait, --fail-open und `perf uninstall` fehlen in der deutschen Lastbremse
-- docs/PERF.md — Der Abschnitt "Settings" fehlt in PERF.de.md
-- docs/REPOS.md — "Automatically" (automatisches Retten) und die DEPLOYS_STRANDED_*-Grenzwerte fehlen auf Deutsch
-- docs/providers/README.de.md — 35 gegen 65 Zeilen, die Seitenvorlage (docs/providers/README.md ff.) fehlt
-- docs/PRS.md — "Merging is all it does" widerspricht dem Speed-Modus weiter unten in derselben Datei, der deployt
-- docs/GLOSSARY.md — Kein Eintrag zu Speed-Modus, Lastbremse, PR-Pflege oder Sitzung
-- docs/AUTO-DEPLOY.md — "Auto-Deploy aus" erklärt nicht, dass Speed-Modus oder Zeitplan wieder automatisch deployen können
-- docs/LOCAL-SESSIONS.md — "For Claude Code" fehlt in der deutschen Fassung
-- docs/PERF.md — Docker-, Simulator- und Cache-Aufräumen ist auf Deutsch nur stark gekürzt (`perf docker`-Unterbefehle fehlen)
-- docs/CLI.de.md — `deploys speed` kommt in der deutschen Referenz gar nicht vor (die allgemeine Lücke zu CLI.md ist bekannt, dies ist die riskante neue Funktion)
-- marketing/FACTS.md — "the app never deploys without a click or `--yes`" ist mit dem Speed-Modus falsch und ist die Quelle aller Werbetexte
-- docs/UNINSTALL.md — Der Perf-Hook (`~/.claude/hooks/perf-gate.sh` plus Eintrag in settings.json, docs/PERF.md) fehlt komplett und zeigt nach der Deinstallation ins Leere
-- docs/CLI.md — `deploys freeze import` (auf der Startseite als neu beworben) steht weder in SAFE-DEPLOY.md noch in den deutschen Seiten
-- docs/LOCAL-SESSIONS.md — `desktop-sessions warn` und `warn-archive` fehlen auf Deutsch
-- docs/PERF.md — Dass `perf` Testbrowser mit `--headed`/`--ui` verschont, steht nicht in PERF.de.md
-- site/datenschutz.html — Unter "Weitere Hosting-Anbieter" fehlen Fly.io, Railway, Heroku, Firebase, GitHub Pages, Koyeb, Northflank und Deno Deploy samt API-Hosts
-- site/datenschutz.html — PR-Pflege, Speed-Modus und Konfliktlösung mit Claude (Quellcode geht an Anthropic) kommen in der Erklärung nicht vor
-- site/datenschutz.html — Gespeicherte Claude-Konten (Name, E-Mail, Anmeldung) fehlen
-- site/datenschutz.html — "Stand: 20. November 2026" liegt vor den Funktionen aus 0.12 bis 0.17
-- site/index.html — FAQ sagt "deploying stays a click", der Speed-Modus auf derselben Seite deployt aber selbst
-- site/index.html — Das FAQPage-JSON-LD wiederholt "deploying stays a click" und geht so an Suchmaschinen
-- site/index.html — "Does my data go anywhere?" nennt die Statusseiten-Abfragen nicht (FAQ.md und Datenschutz tun es) und Claude bei Konfliktlösung auch nicht
-- site/llms.txt — "Claude features ... use your own Anthropic key" stimmt für Autofix, Scan, Tasks und PR-Konflikte nicht (Claude-Konto)
-- site/llms.txt — Markenhinweis nennt nur 10 Marken, die Seiten nennen 17
-- site/llms.txt — PR-Pflege, Speed-Modus und Sitzungs-Übersicht fehlen in llms.txt, die Lastbremse steht nur als Guide-Link da
-- site/llms.txt — Acht Host-Guides (Koyeb, Fly.io, Northflank, Heroku, GitHub Pages, Deno, Railway, Firebase) fehlen in der Guide-Liste
-- site/llms.txt — Drei Vergleiche (GitHub-Actions-Gating, Spend Management, Ignored Build Step) fehlen
-- site/llms.txt — Von 16 Blogposts sind nur 4 gelistet
-- site/llms.txt — "Optional" nennt weder PR-Pflege noch Perf, Local Sessions, Repos oder Tasks
-- site/claude-code/index.html — Die Seite nennt nur "a push hook"; das Plugin hängt inzwischen auch vor Deploys, vor Config-Änderungen, nach Fehlschlägen und als …
-- site/claude-code/index.html — Sitzungssteuerung (`session_control`, `deploys control`) fehlt auf der Claude-Code-Seite
-- site/claude-code/index.html — Drei Codeblöcke heißen alle "Code example" (auch und 194)
-- site/guides/disable-vercel-auto-deploy/index.html — Tabellenköpfe in handgeschriebenen Guides ohne scope
-- site/guides/netlify-stop-builds/index.html — Gleiches Problem, auch in der deutschen Fassung
-- site/guides/ignored-build-step-or-auto-deploy-off/index.html — Vergleichstabelle ohne scope
-- site/de/vergleich/deploy-center-oder-ignored-build-step/index.html — Meta-Description 208 Zeichen, wird abgeschnitten
-- site/de/blog/deploye-nur-was-gruen-ist/index.html — Description 224 Zeichen
-- site/de/blog/deploy-fenster-ueber-den-freitag-hinaus/index.html — Titel 88 Zeichen
-- site/de/vergleich/deploy-center-oder-vercel-spend-management/index.html — Titel 83, Description 195 Zeichen
-- site/de/blog/agenten-pushen-oft-deploye-einmal/index.html — Description 194 Zeichen
-- site/de/blog/claude-code-und-mcp-deploy-ablauf/index.html — Description 195 Zeichen
-- site/de/vergleich/deploy-center-oder-github-actions-gating/index.html — Description 194 Zeichen
-- site/de/index.html — Die deutsche Übersichtsseite verlinkt weder /de/anleitungen/, /de/vergleich/, /de/blog/ noch /de/presse/, die es inzwischen gibt
-- site/de/index.html — "Docs (English)" zeigt auf die englische Doku, obwohl die Navigation derselben Seite schon /de/docs/ hat
-- site/de/index.html — Description verspricht nur "Rechner, README und Anleitung"
-- site/index.html — "Autofix runs as your own routine.
-- site/press/index.html — Pressetext sagt, Claude-Funktionen nutzen den eigenen Anthropic-Key; Autofix, Scan und Konfliktlösung nutzen das Claude-Konto
-- site/de/presse/index.html — Deutsche Pressefassung hat dieselbe verkürzte Angabe (Verdacht, nur Zeile mit "Anthropic" geprüft)
-- site/guides/stop-vercel-building-every-push/index.html — Keine deutschen Fassungen für stop-vercel-building, reduce-vercel-costs, auto-fix-builds, mac-hangs …
-- site/index.html — Meta-Description erwähnt die PR-Pflege nicht, die jetzt Aufgabe 2 der Startseite ist
-- site/index.html — og:description nennt ebenfalls keine PR-Pflege
-- Eingebaute Hilfe mit Beispielen: Kleiner Abschnitt „Warum deployen von Hand?“ mit Rechnung, damit neue Nutzer die App verstehen, ohne das README zu lesen.
+- [x] CONTRIBUTING.md — Umzug des Sparkle-Schlüssels per Datei ohne Hinweis zum Löschen
+- [x] CONTRIBUTING.md — "CI … runs these, and they must pass" und AGENTS.md widersprechen AGENTS.md ("CI does not run")
+- [x] CONTRIBUTING.md — Release-Anleitung sagt nicht, was nach Abbruch zwischen Veröffentlichung und Appcast zu tun ist
+- [x] SECURITY.md — Der Vercel-Token aus `vercel set-key` (Schlüsselbund `deploy-center-vercel`) fehlt bei "Keys and secrets" und in der Sende-Tabelle
+- [x] SECURITY.md — `<NAME>_CMD`-Schlüsselbefehle (per `bash -c` ausgeführt) sind nirgends erwähnt und "nicht geprüft" ist veraltet (key_of prüft)
+- [x] SECURITY.md — `do-specs/*.json` kann Klartext-Env-Werte enthalten, der Text sagt, dort liege kein Schlüssel
+- [x] SECURITY.md — Die Status-Abfrage eines Hooks an `statusUrl` fehlt in "What is sent where"
+- [x] docs/SECURITY-MODEL.md — "Merge anything ... a person merges" stimmt nicht mehr, weil `deploys prs` (autoMerge) und Speed-Modus selbst mergen
+- [x] docs/SECURITY-MODEL.md — "Start a build: only a click or --yes" verschweigt Speed-Modus, Zeitplan, deploy-at und Autoship, die ohne weiteren Klick deployen
+- [x] SECURITY.md — Überschrift "Nothing starts a build by itself" ist mit Speed-Modus (deployt standardmäßig nach jeder Merge-Runde) falsch
+- [x] SECURITY.md — Als LaunchAgents werden nur Autofix und Guard genannt, der Code kennt rund 15 Jobs
+- [x] SECURITY.md — Das Bedrohungsmodell erwähnt automatisches Mergen und Claude-Konfliktlösung in PR-Branches nicht
+- [x] SECURITY.md — "Keys and secrets" nennt die gespeicherten Claude-Konten (`claude-profiles/` im Einstellungsordner) nicht
+- [x] docs/SECURITY-MODEL.md — Die Tabelle "What it sends" hat keine Zeile für die Konfliktlösung von `deploys prs`, bei der Repo-Code an Claude geht
+- [x] docs/SECURITY-MODEL.md — "Nothing else leaves the Mac" steht unter einer unvollständigen Liste (prs, repos rescue mit Draft-PR, tasks fehlen)
+- [x] README.md — "Does it deploy anything by itself?
+- [x] README.de.md — Dieselbe überholte Antwort auf Deutsch
+- [x] docs/FAQ.md — Dieselbe Frage nennt nur Klick, Befehl und Erinnerung, kein Speed-Modus, deploy-at oder Autoship
+- [x] docs/FAQ.de.md — Deutsche FAQ hat dieselbe Lücke
+- [x] README.md — "Does the app send data anywhere?" nennt weder Statusseiten noch Claude bei PR-Konflikten
+- [x] README.md — Die Feature-Liste enthält weder PR-Pflege noch Speed-Modus, Repo-Rettung oder Sitzungs-Übersicht, die die Startseite groß bewirbt
+- [x] README.de.md — Auch die deutsche Feature-Liste endet vor PR-Pflege und Speed-Modus
+- [x] docs/FAQ.md — Keine einzige Frage zu `deploys prs`, Speed-Modus, Claude-Konten oder Sitzungen
+- [x] docs/TROUBLESHOOTING.md — Keine Abschnitte zu Speed-Modus und PR-Pflege, obwohl es dort hängende Läufe und Sperren gibt
+- [x] docs/UNINSTALL.md — "Stop what runs on its own" nennt `deploys prs schedule` und `speed` nicht, die nach dem Löschen der App weiter mergen und deployen könnten
+- [x] docs/UNINSTALL.md — Nur die Jobs autofix, guard und daily stehen da; every, deploy-at, evening, morning, nightly und prepare fehlen (lib/schedule.sh, lib/x-deploy-at.sh …
+- [x] docs/UNINSTALL.md — tasks, autoship, settings-backup und wake (lib/x-tasks.sh, lib/autoship.sh) fehlen ebenfalls
+- [x] docs/UNINSTALL.md — Die Claude-Konten unter `claude-profiles/` samt Anmeldung werden nicht erwähnt
+- [x] docs/UNINSTALL.de.md — Die deutsche Fassung nennt weder `prs schedule` noch speed, deploy-at oder `claude-profiles`
+- [x] README-CLI.md — Die Tabelle "Where each command is described" hat keine Zeile für prs und speed
+- [x] README-CLI.md — Auch perf, disk, repos, local-sessions, desktop-sessions und tasks fehlen in der Tabelle
+- [x] README-CLI.md — Die Provider-Zeile nennt nur netlify, cloudflare, amplify, coolify, hook
+- [x] docs/LOCAL-SESSIONS.md — "Thresholds" fehlt in der deutschen Fassung
+- [x] docs/LOCAL-SESSIONS.md — "Where the figures come from" fehlt auf Deutsch
+- [x] docs/LOCAL-SESSIONS.md — Beenden und Archivieren fertiger Sitzungen (mit Ja) fehlt auf Deutsch, das ist der riskanteste Teil
+- [x] docs/LOCAL-SESSIONS.md — "Stopped sessions" fehlt auf Deutsch
+- [x] docs/PERF.de.md — Claude-Code-Hook, `perf wait`, --max-wait, --fail-open und `perf uninstall` fehlen in der deutschen Lastbremse
+- [x] docs/PERF.md — Der Abschnitt "Settings" fehlt in PERF.de.md
+- [x] docs/REPOS.md — "Automatically" (automatisches Retten) und die DEPLOYS_STRANDED_*-Grenzwerte fehlen auf Deutsch
+- [x] docs/providers/README.de.md — 35 gegen 65 Zeilen, die Seitenvorlage (docs/providers/README.md ff.) fehlt
+- [x] docs/PRS.md — "Merging is all it does" widerspricht dem Speed-Modus weiter unten in derselben Datei, der deployt
+- [x] docs/GLOSSARY.md — Kein Eintrag zu Speed-Modus, Lastbremse, PR-Pflege oder Sitzung
+- [x] docs/AUTO-DEPLOY.md — "Auto-Deploy aus" erklärt nicht, dass Speed-Modus oder Zeitplan wieder automatisch deployen können
+- [x] docs/LOCAL-SESSIONS.md — "For Claude Code" fehlt in der deutschen Fassung
+- [x] docs/PERF.md — Docker-, Simulator- und Cache-Aufräumen ist auf Deutsch nur stark gekürzt (`perf docker`-Unterbefehle fehlen)
+- [x] docs/CLI.de.md — `deploys speed` kommt in der deutschen Referenz gar nicht vor (die allgemeine Lücke zu CLI.md ist bekannt, dies ist die riskante neue Funktion)
+- [rejected: marketing/ liegt nicht mehr in diesem Repo] marketing/FACTS.md — "the app never deploys without a click or `--yes`" ist mit dem Speed-Modus falsch und ist die Quelle aller Werbetexte
+- [x] docs/UNINSTALL.md — Der Perf-Hook (`~/.claude/hooks/perf-gate.sh` plus Eintrag in settings.json, docs/PERF.md) fehlt komplett und zeigt nach der Deinstallation ins Leere
+- [x] docs/CLI.md — `deploys freeze import` (auf der Startseite als neu beworben) steht weder in SAFE-DEPLOY.md noch in den deutschen Seiten
+- [x] docs/LOCAL-SESSIONS.md — `desktop-sessions warn` und `warn-archive` fehlen auf Deutsch
+- [x] docs/PERF.md — Dass `perf` Testbrowser mit `--headed`/`--ui` verschont, steht nicht in PERF.de.md
+- [x] site/datenschutz.html — Unter "Weitere Hosting-Anbieter" fehlen Fly.io, Railway, Heroku, Firebase, GitHub Pages, Koyeb, Northflank und Deno Deploy samt API-Hosts
+- [x] site/datenschutz.html — PR-Pflege, Speed-Modus und Konfliktlösung mit Claude (Quellcode geht an Anthropic) kommen in der Erklärung nicht vor
+- [x] site/datenschutz.html — Gespeicherte Claude-Konten (Name, E-Mail, Anmeldung) fehlen
+- [x] site/datenschutz.html — "Stand: 20. November 2026" liegt vor den Funktionen aus 0.12 bis 0.17
+- [x] site/index.html — FAQ sagt "deploying stays a click", der Speed-Modus auf derselben Seite deployt aber selbst
+- [x] site/index.html — Das FAQPage-JSON-LD wiederholt "deploying stays a click" und geht so an Suchmaschinen
+- [x] site/index.html — "Does my data go anywhere?" nennt die Statusseiten-Abfragen nicht (FAQ.md und Datenschutz tun es) und Claude bei Konfliktlösung auch nicht
+- [x] site/llms.txt — "Claude features ... use your own Anthropic key" stimmt für Autofix, Scan, Tasks und PR-Konflikte nicht (Claude-Konto)
+- [x] site/llms.txt — Markenhinweis nennt nur 10 Marken, die Seiten nennen 17
+- [x] site/llms.txt — PR-Pflege, Speed-Modus und Sitzungs-Übersicht fehlen in llms.txt, die Lastbremse steht nur als Guide-Link da
+- [x] site/llms.txt — Acht Host-Guides (Koyeb, Fly.io, Northflank, Heroku, GitHub Pages, Deno, Railway, Firebase) fehlen in der Guide-Liste
+- [x] site/llms.txt — Drei Vergleiche (GitHub-Actions-Gating, Spend Management, Ignored Build Step) fehlen
+- [x] site/llms.txt — Von 16 Blogposts sind nur 4 gelistet
+- [x] site/llms.txt — "Optional" nennt weder PR-Pflege noch Perf, Local Sessions, Repos oder Tasks
+- [x] site/claude-code/index.html — Die Seite nennt nur "a push hook"; das Plugin hängt inzwischen auch vor Deploys, vor Config-Änderungen, nach Fehlschlägen und als …
+- [x] site/claude-code/index.html — Sitzungssteuerung (`session_control`, `deploys control`) fehlt auf der Claude-Code-Seite
+- [x] site/claude-code/index.html — Drei Codeblöcke heißen alle "Code example" (auch und 194)
+- [x] site/guides/disable-vercel-auto-deploy/index.html — Tabellenköpfe in handgeschriebenen Guides ohne scope
+- [x] site/guides/netlify-stop-builds/index.html — Gleiches Problem, auch in der deutschen Fassung
+- [x] site/guides/ignored-build-step-or-auto-deploy-off/index.html — Vergleichstabelle ohne scope
+- [x] site/de/vergleich/deploy-center-oder-ignored-build-step/index.html — Meta-Description 208 Zeichen, wird abgeschnitten
+- [x] site/de/blog/deploye-nur-was-gruen-ist/index.html — Description 224 Zeichen
+- [x] site/de/blog/deploy-fenster-ueber-den-freitag-hinaus/index.html — Titel 88 Zeichen
+- [x] site/de/vergleich/deploy-center-oder-vercel-spend-management/index.html — Titel 83, Description 195 Zeichen
+- [x] site/de/blog/agenten-pushen-oft-deploye-einmal/index.html — Description 194 Zeichen
+- [x] site/de/blog/claude-code-und-mcp-deploy-ablauf/index.html — Description 195 Zeichen
+- [x] site/de/vergleich/deploy-center-oder-github-actions-gating/index.html — Description 194 Zeichen
+- [x] site/de/index.html — Die deutsche Übersichtsseite verlinkt weder /de/anleitungen/, /de/vergleich/, /de/blog/ noch /de/presse/, die es inzwischen gibt
+- [x] site/de/index.html — "Docs (English)" zeigt auf die englische Doku, obwohl die Navigation derselben Seite schon /de/docs/ hat
+- [x] site/de/index.html — Description verspricht nur "Rechner, README und Anleitung"
+- [x] site/index.html — "Autofix runs as your own routine.
+- [x] site/press/index.html — Pressetext sagt, Claude-Funktionen nutzen den eigenen Anthropic-Key; Autofix, Scan und Konfliktlösung nutzen das Claude-Konto
+- [x] site/de/presse/index.html — Deutsche Pressefassung hat dieselbe verkürzte Angabe (Verdacht, nur Zeile mit "Anthropic" geprüft)
+- [x] site/guides/stop-vercel-building-every-push/index.html — Keine deutschen Fassungen für stop-vercel-building, reduce-vercel-costs, auto-fix-builds, mac-hangs …
+- [x] site/index.html — Meta-Description erwähnt die PR-Pflege nicht, die jetzt Aufgabe 2 der Startseite ist
+- [x] site/index.html — og:description nennt ebenfalls keine PR-Pflege
+- Eingebaute Hilfe mit Beispielen: Kleiner Abschnitt „Warum deployen von Hand?“ mit Rechnung, damit neue Nutzer die App verstehen, ohne das README zu lesen. [Offen: Text in der App, braucht einen Mac zum Bauen und Ansehen]
 - Beispielkonfigurationen für drei Setups (nur Vercel, nur Render, beides + Monorepo) in `docs/`, jeweils mit erwarteter Ausgabe von `changed`.
-- docs/TROUBLESHOOTING.md — die Überschrift zitiert „(not found: renamed or deleted?)“, der Code sagt „(not found: no <kind> "<id>"; renamed or deleted?)“; die Überschrift …
-- Die Datenschutzerklärung und SECURITY.md sind veraltet. [Rest offen]
-- README und FAQ nennen fertige Funktionen „fehlt noch“ (MCP, Netlify, GitLab, „no undo“), und die Website zeigt Version 0.9.0. (README.md, site/index.html) [Rest offen: fehlt noch“ (MCP, Netlify, GitLab, „no undo“]
-- /trap; Herkunftsprüfung offen, es gibt noch keinen Signaturschlüssel) install.sh prüft nur die Prüfsumme, nicht die Herkunft. [Rest offen: fehlt ein `main(]
+- [x] docs/TROUBLESHOOTING.md — die Überschrift zitiert „(not found: renamed or deleted?)“, der Code sagt „(not found: no <kind> "<id>"; renamed or deleted?)“; die Überschrift …
+- [x] Die Datenschutzerklärung und SECURITY.md sind veraltet. [Rest offen]
+- [x] README und FAQ nennen fertige Funktionen „fehlt noch“ (MCP, Netlify, GitLab, „no undo“), und die Website zeigt Version 0.9.0. (README.md, site/index.html) [Rest offen: fehlt noch“ (MCP, Netlify, GitLab, „no undo“]
+- /trap; Herkunftsprüfung offen, es gibt noch keinen Signaturschlüssel) install.sh prüft nur die Prüfsumme, nicht die Herkunft. [Rest offen: fehlt ein `main(] [Offen: braucht einen Signaturschlüssel oder Attestierung im Release, Entscheidung des Maintainers]
 - JSON-Schemas für `changed`, `status`, `list` und `deploy`. docs/deploy-center.schema.json gibt es nur für die Team-Datei; ein `schemaVersion` im JSON und Schemas in …
-- VoiceOver-Durchgang vor der Einreichung. APP-STORE.md sagt „VoiceOver not yet checked“; Accessibility-Inspector-Audit im Simulator und Ergebnis dokumentieren. …
-- Verfügbarkeit auf Apple-Silicon-Macs abschalten. [Rest offen]
-- Deutsche Screenshots. Die deutsche Seite nutzt englische Bilder; mit `-AppleLanguages (de)` und `-demo` erzeugen. (docs/APP-STORE.md) [Rest offen]
-- Accessibility-Angaben in App Store Connect. Die neuen Barrierefreiheits-Labels (VoiceOver, größerer Text, Dunkelmodus …) erst nach geprüftem VoiceOver-Durchgang …
-- Doku nennt nicht geprüfte Pfade. Echte Deploys, Rollback und iCloud-Verknüpfung sind laut Doku nie gelaufen; vor der nächsten Version eine kurze Testliste mit einem … [Rest offen]
-- Die README-Alternativen nennen Status-Apps ohne Namen.
-- APP-STORE.md enthält einen internen Betriebsstand. [Rest offen: bleibt, Verschieben ist Owner-Entscheidung]
-- Die Datenschutzerklärung erwähnt Anthropic nicht. [Rest offen]
-- Die Datenschutzerklärung nennt nur Vercel, Render und GitHub. [Rest offen]
-- Der Klarname steht maschinenlesbar auf etwa 12 Seiten.
-- Die Telefonnummer im Impressum und in der Datenschutzerklärung.
-- Der Markenhinweis im Impressum ist veraltet. Nur „Vercel und Render“, es fehlen GitHub, GitLab, Netlify, Cloudflare, AWS, DigitalOcean, Coolify und Anthropic/Claude. … [Rest offen]
-- Die Datenschutzerklärung erwähnt den Rechner-Link nicht. [Rest offen]
-- im Skript und Abschnitt in SECURITY.md da; echte Prüfung braucht signierte oder attestierte Releases im Release-Workflow) [Security] Die Prüfsumme belegt nur … [Rest offen]
+- VoiceOver-Durchgang vor der Einreichung. APP-STORE.md sagt „VoiceOver not yet checked“; Accessibility-Inspector-Audit im Simulator und Ergebnis dokumentieren. … [Offen: braucht ein iPhone und eine Person]
+- Verfügbarkeit auf Apple-Silicon-Macs abschalten. [Rest offen] [Offen: Schalter in App Store Connect, steht als Schritt in docs/APP-STORE.md]
+- Deutsche Screenshots. Die deutsche Seite nutzt englische Bilder; mit `-AppleLanguages (de)` und `-demo` erzeugen. (docs/APP-STORE.md) [Rest offen] [Offen: braucht einen Mac und den Simulator]
+- Accessibility-Angaben in App Store Connect. Die neuen Barrierefreiheits-Labels (VoiceOver, größerer Text, Dunkelmodus …) erst nach geprüftem VoiceOver-Durchgang … [Offen: braucht ein iPhone und eine Person]
+- [x] Doku nennt nicht geprüfte Pfade. Echte Deploys, Rollback und iCloud-Verknüpfung sind laut Doku nie gelaufen; vor der nächsten Version eine kurze Testliste mit einem … [Rest offen] [Testliste steht in docs/WIDGETS-IOS.md; der Durchlauf braucht ein Gerät]
+- Die README-Alternativen nennen Status-Apps ohne Namen. [Offen: Aussagen über fremde Apps brauchen Belege, Entscheidung des Maintainers]
+- APP-STORE.md enthält einen internen Betriebsstand. [Rest offen: bleibt, Verschieben ist Owner-Entscheidung] [Offen: Entscheidung des Maintainers]
+- [x] Die Datenschutzerklärung erwähnt Anthropic nicht. [Rest offen]
+- [x] Die Datenschutzerklärung nennt nur Vercel, Render und GitHub. [Rest offen]
+- Der Klarname steht maschinenlesbar auf etwa 12 Seiten. [Offen: Entscheidung des Maintainers]
+- Die Telefonnummer im Impressum und in der Datenschutzerklärung. [Offen: Entscheidung des Maintainers]
+- [x] Der Markenhinweis im Impressum ist veraltet. Nur „Vercel und Render“, es fehlen GitHub, GitLab, Netlify, Cloudflare, AWS, DigitalOcean, Coolify und Anthropic/Claude. … [Rest offen]
+- [x] Die Datenschutzerklärung erwähnt den Rechner-Link nicht. [Rest offen]
+- im Skript und Abschnitt in SECURITY.md da; echte Prüfung braucht signierte oder attestierte Releases im Release-Workflow) [Security] Die Prüfsumme belegt nur … [Rest offen] [Offen: wie oben: braucht signierte oder attestierte Releases]
 - Der Pflegeaufwand neuer Guides ist hoch. Die Footer-Liste der Guides steht von Hand auf 12 Seiten, der Related-Block je Guide auch. [Rest offen]
 - Gleiches OG-Bild auf allen Guides. Jede Guide-Seite teilt `og.png` mit dem Startseiten-Alt-Text.
-- Der Rechner-Titel spricht nur Vercel an. Die Seite rechnet auch für Render. [Rest offen]
-- Kanonische URLs der Rechtsseiten. `impressum.html` und `datenschutz.html` sind `noindex`, haben aber `canonical`.
-- Keine `hreflang`-Paare für die deutschen Rechtsseiten. [Rest offen: ohne englische Fassung]
-- Das Manifest-Icon ist 142 KB groß. `icon-512.png` lässt sich verlustfrei (oxipng) oder als WebP stark verkleinern, und ein `maskable`-Icon fehlt. … [Rest offen: fehlt]
-- Den Rechner mit der App verbinden. Ein Knopf „Use my real numbers“ erklärt `deploys simulate --json` und füllt die Regler per Einfügen, ohne Server, nur im Browser. …
+- [x] Der Rechner-Titel spricht nur Vercel an. Die Seite rechnet auch für Render. [Rest offen]
+- [rejected: noindex mit canonical auf sich selbst schadet nicht, und check-site prüft damit die hreflang-Paare] Kanonische URLs der Rechtsseiten. `impressum.html` und `datenschutz.html` sind `noindex`, haben aber `canonical`.
+- [x] Keine `hreflang`-Paare für die deutschen Rechtsseiten. [Rest offen: ohne englische Fassung]
+- [x] Das Manifest-Icon ist 142 KB groß. `icon-512.png` lässt sich verlustfrei (oxipng) oder als WebP stark verkleinern, und ein `maskable`-Icon fehlt. … [Rest offen: fehlt]
+- [x] Den Rechner mit der App verbinden. Ein Knopf „Use my real numbers“ erklärt `deploys simulate --json` und füllt die Regler per Einfügen, ohne Server, nur im Browser. …
 - Seiten pro KI-Agent. Der Blog nennt Cursor, Codex, Lovable und v0. Je eine kurze Seite „Lovable/v0 auf Vercel: Builds pro Änderung stoppen“ greift die Suchen dieser …
-- Seite „Security and privacy“. Aus SECURITY.md eine verständliche Fassung: was wohin geht, Schlüssel, Signaturen. [Rest offen]
+- [x] Seite „Security and privacy“. Aus SECURITY.md eine verständliche Fassung: was wohin geht, Schlüssel, Signaturen. [Rest offen]
 - Ein Glossar mit eigenen URLs pro Begriff. „What is Vercel Ignored Build Step“ oder „Render Blueprint auto-sync“ sind Fragen, die KI-Assistenten zitieren. [Rest offen]
-- Der Download-Knopf zeigt keine Eckdaten. „Download for Mac“ führt zur GitHub-Release-Seite. [Rest offen]
-- Die Download-Zahl als Beleg nutzen. Den Zähler einmal am Tag beim Pages-Build aus der GitHub-API holen und statisch einsetzen, ohne Tracking. (Ergänzt die bekannte Idee …
-- „Last updated“ auf der Startseite. Die Guides zeigen ein Datum, die Startseite nicht. [Rest offen]
-- Good first issues als echte, gelabelte Issues anlegen.
-- Neue Good first issues aus diesem Audit. Kleine, klare Aufgaben aus dieser Liste: Footer-Markenhinweis vereinheitlichen, Netlify-Guide aktualisieren, Tabellen mit `th` … [Rest offen]
+- [x] Der Download-Knopf zeigt keine Eckdaten. „Download for Mac“ führt zur GitHub-Release-Seite. [Rest offen]
+- Die Download-Zahl als Beleg nutzen. Den Zähler einmal am Tag beim Pages-Build aus der GitHub-API holen und statisch einsetzen, ohne Tracking. (Ergänzt die bekannte Idee … [Offen: braucht einen Abruf der GitHub-API beim Veröffentlichen, Entscheidung des Maintainers]
+- [x] „Last updated“ auf der Startseite. Die Guides zeigen ein Datum, die Startseite nicht. [Rest offen]
+- Good first issues als echte, gelabelte Issues anlegen. [Offen: Issues legt der Maintainer an, die Aufgaben stehen in docs/GOOD-FIRST-ISSUES.md]
+- [x] Neue Good first issues aus diesem Audit. Kleine, klare Aufgaben aus dieser Liste: Footer-Markenhinweis vereinheitlichen, Netlify-Guide aktualisieren, Tabellen mit `th` … [Rest offen]
 - Eine Beitragsvorlage für Gast-Guides. Eine Vorlage `site/guides/_template/` und eine Anleitung in CONTRIBUTING, z. B. „Turn off auto-deploy on <Host>“ von Nutzern … [Rest offen]
-- Den Claude-Code-Plugin-Marktplatz nennen. Wenn es ein offizielles Plugin-Verzeichnis gibt, dort einreichen und auf der Claude-Code-Seite verlinken. (Vermutung zur …
+- Den Claude-Code-Plugin-Marktplatz nennen. Wenn es ein offizielles Plugin-Verzeichnis gibt, dort einreichen und auf der Claude-Code-Seite verlinken. (Vermutung zur … [Offen: die Installation steht auf der Claude-Code-Seite; die Einreichung macht der Maintainer]
 - SEO-Wächter nach dem Deploy. Prüft nach dem Deploy `robots.txt`, `noindex`-Meta, Sitemap, Titel und OG-Bild der wichtigsten Seiten und schlägt Alarm, wenn etwa ein … [Rest offen]
 
 ## Sonstiges (Tests, CI, Skripte, Produkt)

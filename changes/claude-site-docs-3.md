@@ -1,0 +1,2 @@
+- The website has a search page (`/search/?q=…`, German `/de/suche/`) that browsers can add to their address bar. Paste an error message to find the page about it.
+- Every guide, blog post and comparison is also there as Markdown (`index.md` at its address), and the blog feeds carry the whole post.
