@@ -158,7 +158,9 @@ import AppKit
     let snaps = [DiskWeekly.Snapshot(t: Int(noon.addingTimeInterval(-7 * 86400).timeIntervalSince1970), kb: ["caches": 1000, "docker": 5_000_000])]
     let grew = DiskWeekly.changes(now: ["caches": 1010, "docker": 7_000_000, "new": 200_000], snapshots: snaps, at: noon) ?? []
     expect("disk weekly: growth, noise left out, biggest first", grew.map { "\($0.id) \($0.delta)" }, ["docker 2000000", "new 200000"])
-    expect("disk weekly: no week-old snapshot, no comparison", DiskWeekly.changes(now: ["a": 1], snapshots: [], at: noon) == nil, true)
+    let late = DiskWeekly.adding(["caches": 0, "docker": 1], skipped: ["caches"], to: [], now: noon.addingTimeInterval(-7 * 86400))
+    expect("disk weekly: a timed-out category is no growth", (DiskWeekly.changes(now: ["caches": 900_000], snapshots: late, at: noon) ?? []).isEmpty, true)
+    expect("disk weekly: no week-old snapshot, no comparison",DiskWeekly.changes(now: ["a": 1], snapshots: [], at: noon) == nil, true)
 
     // Best time to deploy.
     var hist: [JournalEntry] = []
