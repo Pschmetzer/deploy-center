@@ -270,6 +270,24 @@ cli disk clear caches --yes >/dev/null 2>&1
 expect "clear caches: app cache gone" "$([ -e "$HOME/Library/Caches/some.app" ] && echo kept || echo gone)" gone
 expect "clear caches: Apple's stays" "$([ -e "$HOME/Library/Caches/com.apple.x" ] && echo kept)" kept
 expect "clear caches: the IDEs' local history stays" "$([ -d "$HOME/Library/Caches/JetBrains/Idea/LocalHistory" ] && [ -d "$HOME/Library/Caches/Google/AndroidStudio1/LocalHistory" ] && echo kept)" kept
+# Unticked folders ("cacheKeep") are listed as kept and stay.
+mkdir -p "$HOME/Library/Caches/offline.music" "$HOME/Library/Caches/some.app"
+cli disk cache-keep add offline.music other.app >/dev/null 2>&1
+cli disk cache-keep remove other.app >/dev/null 2>&1
+expect "cache-keep: the list" "$(cli disk cache-keep)" offline.music
+expect "cache-keep: a path is refused" "$(cli disk cache-keep add ../x >/dev/null 2>&1 && echo ran || echo refused)" refused
+plan="$(cli disk clear caches --json)"   # as the app calls it
+expect "clear caches plan: a kept folder is marked" "$(jq -r '.items[] | select(.name == "offline.music") | .keep' <<<"$plan")" true
+expect "clear caches plan: the others go, with a size" "$(jq -r '.items[] | select(.name == "some.app") | (.keep == false and .kb != null)' <<<"$plan")" true
+expect "clear caches plan: the total is what goes" "$(jq -r '.kb == ([.items[] | select(.keep | not) | .kb // 0] | add)' <<<"$plan")" true
+cli disk clear caches --yes >/dev/null 2>&1
+expect "clear caches: the kept folder stays" "$([ -e "$HOME/Library/Caches/offline.music" ] && echo kept || echo gone)" kept
+expect "clear caches: the ticked one is gone" "$([ -e "$HOME/Library/Caches/some.app" ] && echo kept || echo gone)" gone
+cfg="$DEPLOYS_CONFIG/disk.json"; cp "$cfg" "$cfg.bak"; echo '{broken' > "$cfg"
+cli disk clear caches --yes >/dev/null 2>&1
+expect "clear caches: an unreadable disk.json deletes nothing" "$([ -e "$HOME/Library/Caches/offline.music" ] && echo kept || echo gone)" kept
+mv "$cfg.bak" "$cfg"
+cli disk cache-keep remove offline.music >/dev/null 2>&1; rm -rf "$HOME/Library/Caches/offline.music"
 expect "clear unknown: refused" "$(cli disk clear volumes --yes >/dev/null 2>&1 && echo ran || echo refused)" refused
 
 # Finished Claude worktrees: only merged (same commit), clean ones go; branches stay.

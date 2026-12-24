@@ -262,6 +262,7 @@ struct DiskMapSection: View {
     @ObservedObject var model = DiskMapModel.shared
     @ObservedObject var disk = DiskModel.shared
     @State private var toClear: String?
+    @State private var pickingCaches = false
     @State private var toTrash: DiskMap.Node?
     @State private var confirmingPlan = false
     @State private var expanded: Set<String> = []
@@ -294,6 +295,7 @@ struct DiskMapSection: View {
         }
         .onAppear { if model.map == nil { Task { await model.load(refresh: false) } } }
         .sheet(isPresented: $confirmingPlan) { DiskFreeConfirm(shown: $confirmingPlan) }
+        .sheet(isPresented: $pickingCaches) { DiskCachesSheet(shown: $pickingCaches, atMap: true) }
         .alert(toClear.map(DiskText.clearTitle) ?? "",
                isPresented: Binding(get: { toClear != nil }, set: { if !$0 { toClear = nil } }), presenting: toClear) { id in
             Button(DiskText.keepsFiles.contains(id) ? L("Compact", "Verdichten") : L("Delete", "Löschen"),
@@ -408,7 +410,7 @@ struct DiskMapSection: View {
             if disk.clearing == id {
                 ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")).frame(width: 130, alignment: .trailing)
             } else {
-                Button(L("Clean up …", "Aufräumen …")) { toClear = id }
+                Button(L("Clean up …", "Aufräumen …")) { if id == "caches" { pickingCaches = true } else { toClear = id } }
                     .controlSize(.small).frame(width: 130, alignment: .trailing)
                     .disabled(disk.clearing != nil || disk.freeing)
                     .accessibilityLabel(L("Clean up \(DiskMapText.short(n.path))", "\(DiskMapText.short(n.path)) aufräumen"))

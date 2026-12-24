@@ -657,8 +657,14 @@ disk_clear_what() {
     worktrees-merged) echo "worktree folders next to your projects whose PR is merged on GitHub, without changes and not in use; branches stay" ;;
   esac
 }
-disk_caches_list() {
-  local running names e n
+# Names of the ~/Library/Caches folders you unticked ("cacheKeep" in disk.json): `disk clear caches` leaves them.
+disk_caches_list() {  # disk_caches_list [all]: with "all" also the folders you keep
+  local running names e n keep=""
+  # A disk.json that cannot be read hides what you keep: then nothing goes.
+  if [ -f "$CONFIG_DIR/disk.json" ] && ! jq -e . "$CONFIG_DIR/disk.json" >/dev/null 2>&1; then
+    echo "disk.json cannot be read: the app caches are left alone." >&2; return 0
+  fi
+  [ "${1:-}" = all ] || keep="$(disk_cfg '.cacheKeep[]?')"
   running="$(lsappinfo list 2>/dev/null | sed -n 's/.*bundleID="\([^"]*\)".*/\1/p' | sort -u)"
   # Some caches are named after the app, not its bundle id: the names of the running programs count too.
   names="$(ps -axco comm= 2>/dev/null | sort -u)"
@@ -670,9 +676,27 @@ disk_caches_list() {
     case "$n" in com.apple.*|CloudKit|FamilyCircle|GeoServices|*Spotlight*|JetBrains|Google) continue ;; esac
     grep -qxF "$n" <<<"$running" && continue
     [ -z "$names" ] || ! grep -qixF -- "$n" <<<"$names" || continue
+    [ -z "$keep" ] || ! grep -qxF -- "$n" <<<"$keep" || continue
     printf '%s\n' "$e"
   done
   return 0
+}
+# The plan of `disk clear caches`: every folder with its size (null: not measured in time), the kept ones marked;
+# the total is what would go.
+disk_caches_plan() {
+  local p paths=() sizes="" keep items='[]' kb
+  while IFS= read -r p; do [ -z "$p" ] || paths+=("$p"); done <<<"$(disk_caches_list all)"
+  if [ "${#paths[@]}" -gt 0 ]; then
+    sizes="$(disk_limit "$(disk_secs "${DEPLOYS_DISK_DU_SECS:-}" 60)" nice -n 19 du -sk -- "${paths[@]}" 2>/dev/null)" || true
+    keep="$(disk_cfg '.cacheKeep[]?' | jq -Rnc '[inputs]')"
+    items="$(printf '%s\n' "${paths[@]}" | jq -Rnc --arg s "$sizes" --argjson keep "$keep" '
+      ($s | split("\n") | map(split("\t") | select(length == 2) | {key: .[1], value: (.[0] | tonumber)}) | from_entries) as $kb
+      | [inputs | (split("/") | last) as $n | {name: $n, kb: $kb[.], keep: ($keep | index([$n]) != null)}]
+      | sort_by(-(.kb // 0))')"
+  fi
+  kb="$(jq '[.[] | select(.keep | not) | .kb // 0] | add // 0' <<<"$items")"
+  if [ "${json:-0}" = 1 ]; then jq -nc --argjson k "$kb" --argjson it "$items" --arg w "$(disk_clear_what caches)" '{deleted:false, id:"caches", kb:$k, count:null, what:$w, items:$it}'
+  else echo "Would delete about $(disk_gb "$kb") GB: $(disk_clear_what caches). Nothing was deleted; add --yes."; fi
 }
 disk_clear_run() {
   case "$1" in
@@ -718,6 +742,7 @@ disk_clear_main() {
   for a in "$@"; do case "$a" in --yes) yes=1 ;; --json) ;; -*) die "Usage: deploys disk clear <$(echo "$DISK_CLEAR_IDS" | tr ' ' '|')> [--yes] [--json]" ;; *) id="$a" ;; esac; done
   case " $DISK_CLEAR_IDS " in *" $id "*) [ -n "$id" ] ;; *) false ;; esac || die "Usage: deploys disk clear <$(echo "$DISK_CLEAR_IDS" | tr ' ' '|')> [--yes] [--json]"
   local n=""
+  if [ "$id" = caches ] && [ "$yes" != 1 ]; then disk_caches_plan; return; fi
   case "$id" in
     docker|caches|pip|bun|trash)   # only the chosen one is measured, unless a fresh report has it
       if [ -f "$DISK_DIR/report.json" ] && [ $(( $(disk_now) - $(disk_json_time "$DISK_DIR/report.json") )) -lt 21600 ] 2>/dev/null; then rep="$(cat "$DISK_DIR/report.json")"
@@ -798,6 +823,15 @@ disk_main() {
       [[ "$2" =~ ^[0-9]+$ ]] && [ "$2" -ge 1 ] && [ "$2" -le 365 ] || die "Usage: deploys disk transcript-days <1-365>"
       disk_cfg_set --argjson d "$2" '.transcriptDays = $d' || return 1
       echo "Claude Code transcripts older than $2 days now go with disk free."; return 0 ;;
+    cache-keep)
+      local op="${2:-}" n names
+      if [ -z "$op" ]; then disk_cfg '.cacheKeep[]?'; return 0; fi
+      { [ "$op" = add ] || [ "$op" = remove ]; } && [ $# -ge 3 ] || die "Usage: deploys disk cache-keep [add|remove <folder name>...]"
+      shift 2
+      for n in "$@"; do case "$n" in ''|.|..|*/*|*$'\n'*) die "Not a folder name in ~/Library/Caches: $n" ;; esac; done
+      names="$(printf '%s\n' "$@" | jq -Rnc '[inputs]')"
+      disk_cfg_set --arg op "$op" --argjson n "$names" '.cacheKeep = (if $op == "add" then ((.cacheKeep // []) + $n | unique) else (.cacheKeep // []) - $n end)' || return 1
+      echo "disk clear caches keeps: $(disk_cfg '.cacheKeep | join(", ")')"; return 0 ;;
     schedule) shift; disk_schedule "$@"; return ;;
     tick) disk_tick; return ;;
     history) shift; declare -F disk_history_main >/dev/null || die "lib/diskhistory.sh is missing next to deploys."; disk_history_main "$@"; return ;;
