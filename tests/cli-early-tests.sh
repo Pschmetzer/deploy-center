@@ -253,6 +253,13 @@ exit 0
 SH
 chmod +x "$tmp/fk"
 expect "error-kind --failing: one row per failing project" "$( ( DEPLOYS_LIB=1 . ./deploys; SELF="$tmp/fk"; json=1 x_error_kind_main --failing ) | jq -c '[.projects[] | [.project, .kind]]')" '[["api",null],["web","memory"]]'
+cat > "$tmp/fk2" <<'SH'
+#!/bin/bash
+case "$1" in failing) echo '{"failing":3,"projects":[{"platform":"github","name":"o/r#12"},{"platform":"vercel","name":"web"},{"platform":"render","name":"web"}]}' ;; logs) echo "log of $2" >&2; echo "JavaScript heap out of memory" ;; esac
+exit 0
+SH
+chmod +x "$tmp/fk2"
+expect "error-kind --failing: skips github, asks logs with platform:name" "$( ( DEPLOYS_LIB=1 . ./deploys; SELF="$tmp/fk2"; json=1 x_error_kind_main --failing ) | jq -c '[.projects[] | .project]')" '["render:web","vercel:web"]'
 mkdir -p "$tmp/clip"; printf '#!/bin/sh\ncat > "%s/clip/out"\n' "$tmp" > "$tmp/clip/pbcopy"; chmod +x "$tmp/clip/pbcopy"
 PATH="$tmp/clip:$PATH" d share --offline --copy >/dev/null 2>&1
 has "share --copy: the text in the clipboard" "$(cat "$tmp/clip/out")" "Deploy status"
