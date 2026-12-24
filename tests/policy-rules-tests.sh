@@ -207,8 +207,7 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
   out="$(DEPLOYS_FORCE_REASON="outage" gate)"; rc=$?
   expect "broken file, no good copy: --force goes past it, journaled" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '"\(.kind) \(.rule)"')" "0:forced unreadable"
 
-  # shellcheck disable=SC2034  # both are read by gate (dynamic scope)
-  out="$(forced=1; force_reason="outage"; gate)"; rc=$?
+  out="$(export forced=1 force_reason="outage"; gate)"; rc=$?
   expect "broken file, no good copy: --force of vercel deploy and promote goes past it too" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r .reason)" "0:outage"
 
   # "roles": a viewer is refused like an observer, by require_write and by the gate; --force does not help.
@@ -235,8 +234,7 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
   expect "roles: a deployer in another file is no observer everywhere" "$rc" "0"
   out="$(gate)"; rc=$?
   expect "roles: but a viewer for the projects of this file" "$rc:$(echo "$out" | grep -c 'Deploying web is refused')" "1:1"
-  # shellcheck disable=SC2034  # args is read by require_write (dynamic scope)
-  back() { rm -f "$DEPLOYS_CONFIG/team-cache/eff."*; (args=("$@"); require_write "$1 $2") 2>&1; }
+  back() { rm -f "$DEPLOYS_CONFIG/team-cache/eff."*; (args=("$@"); : "${args[*]}"; require_write "$1 $2") 2>&1; }
   out="$(back rollback vercel:web)"; rc=$?
   expect "roles: and may not roll them back" "$rc:$(echo "$out" | grep -c 'viewer by "roles" in the deploy-center.json of web')" "1:1"
   out="$(back vercel rollback web)"; rc=$?
