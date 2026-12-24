@@ -9,6 +9,8 @@ import Foundation
     expect("sq: mixed case leaves no word behind", SearchQuery("Is:Failed shop").terms, ["shop"])
     expect("sq: a doubled operator is read once", SearchQuery("is:failed is:failed").failed, true)
     expect("sq: a doubled operator leaves no word", SearchQuery("is:failed is:failed").terms, [String]())
+    expect("sq: age:>3d is a stale filter with its own days", [SearchQuery("age:>3d").staleDays, SearchQuery("age:>3d").stale ? 1 : 0], [3, 1])
+    expect("sq: age:> without a number stays a word", SearchQuery("age:>x").terms, ["age:>x"])
     expect("sq: two excluded copies are two exclusions", SearchQuery("-is:failed -is:failed").excluded.count, 2)
     expect("sq: a quoted operator is a word", SearchQuery("\"is:failed\"").failed, false)
     expect("sq: a quoted operator is found as text", SearchQuery("\"is:failed\"").terms, ["is:failed"])
