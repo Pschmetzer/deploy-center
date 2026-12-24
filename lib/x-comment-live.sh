@@ -61,13 +61,14 @@ x_comment_live_main() {
   command -v gh >/dev/null 2>&1 || die "comment-live needs the GitHub CLI (gh) and its login"
   local failed=0
   while IFS=$'\t' read -r n k; do
-    if gh api -X POST "repos/$repo/issues/$n/comments" -f "body=$body" >/dev/null 2>&1; then
+    if gh api -X POST "repos/$repo/issues/$n/comments" -f "body=$body" >/dev/null 2>&1 </dev/null; then
       seen="$(jq -c --arg k "$k" --arg t "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '. + {($k): $t}' <<<"$seen")"
+      # Written after each comment: a run that stops here does not comment twice next time.
+      printf '%s\n' "$seen" | atomic_write "$f" || die "Could not write $f"
       echo "Commented on #$n."
     else
       echo "Could not comment on #$n (may this login write to $repo?)." >&2; failed=$((failed + 1))
     fi
   done < <(jq -r '.[] | "\(.n)\t\(.key)"' <<<"$todo")
-  printf '%s\n' "$seen" | atomic_write "$f" || die "Could not write $f"
   [ "$failed" = 0 ]
 }

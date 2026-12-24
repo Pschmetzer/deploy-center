@@ -38,8 +38,12 @@ x_comment_next_main() {
   repo="$(jq -r '.repo // ""' <<<"$row")"
   [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "comment-next works with GitHub repositories only"
   f="$(cn_file)"
-  seen="$(jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null)" || seen='{}'
-  [ -n "$seen" ] || seen='{}'
+  # A damaged file would comment twice on what has its comment already: refused, left as it is.
+  seen='{}'
+  if [ -s "$f" ]; then
+    seen="$(jq -c 'if type == "object" then . else error end' "$f" 2>/dev/null)" || seen=""
+    [ -n "$seen" ] || die "$f could not be read; it was left as it is (fix or remove it)."
+  fi
   todo="$(comment_next_todo "$row" "$seen")"
   body="$(jq -r '"Merged, goes live with the next deploy of \(.platform)/\(.name).\n\n---\n_Written by `deploys comment-next`._"' <<<"$row")"
   if [ "$(jq length <<<"$todo")" = 0 ]; then
