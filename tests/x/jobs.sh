@@ -84,6 +84,11 @@ c schedule daily 03:00 --name late2 --weekdays --skip-failed >/dev/null
 expect "jobs: a named daily deploy is listed and on" "$(c jobs --json | jq -c '.[] | select(.name == "deploy-daily-late2") | [.enabled, .deploys, .on, .off]')" \
   '[true,true,"deploys schedule daily 03:00 --name late2 --weekdays --skip-failed","deploys schedule off --name late2"]'
 
+c schedule daily 04:00 --name spaced --only "My App" >/dev/null
+c jobs deploy-daily-spaced on >/dev/null
+expect "jobs: on keeps a project name with a space whole" "$(jq -c '.named.spaced.args' "$DEPLOYS_CONFIG/schedule.json")" '["--only","My App"]'
+c schedule off --name spaced >/dev/null
+
 c jobs deploy-daily-late2 off >/dev/null
 expect "jobs: a named daily deploy can be switched off" "$(c jobs --json | jq '[.[] | select(.name == "deploy-daily-late2")] | length')" "0"
 

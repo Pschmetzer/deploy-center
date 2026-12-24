@@ -171,6 +171,7 @@ nq_run_one() {
     rm -f "$rcf"
     { ( cd "$dir" || exit 66
       export DEPLOYS_PERF_GATE=0
+      unset NQ_BY_JOB   # the queued command is not the scheduled job (a queued test run of this repo)
       if [ -n "$repo" ] && [ -n "$(bc_vars "$repo")" ] && [ -n "$(bc_token)" ]; then
         while IFS= read -r l; do [ -z "$l" ] || export "${l?}"; done < <(bc_vars "$repo")
         TURBO_TOKEN="$(bc_token)"; export TURBO_TOKEN

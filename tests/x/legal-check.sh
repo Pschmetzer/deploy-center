@@ -20,7 +20,9 @@ case "$u" in
   # A single-page app: every address is the same shell.
   https://spa.example.com/*) b='<div id="app"></div>' ;;
   # Its own "not found" page with status 200, and a privacy page only the home page links.
-  https://soft.example.com/) b='<a href="/info/privacy">p</a>' ;;
+  # The reCAPTCHA notice comes first: Google's policy is not this site's page.
+  https://soft.example.com/) b='<a href="https://policies.google.com/privacy">g</a> <a href="/info/privacy">p</a>' ;;
+  https://policies.google.com/privacy) b=google ;;
   https://soft.example.com/info/privacy) b=privacy ;;
   https://soft.example.com/*) b='not found' ;;
   https://docs.example.com/*|https://shop.example.com/*) c=404 ;;

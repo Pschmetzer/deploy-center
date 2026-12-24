@@ -53,7 +53,7 @@ balances-watch|app.deploycenter.balances||balances schedule on|balances schedule
 ROWS
   # The named daily deploys (schedule daily --name): one launchd job each, listed while they exist.
   jq -r '(.named // {}) | to_entries[] | (if .value.weekdays then " --weekdays" else "" end) as $w
-    | "deploy-daily-\(.key)|app.deploycenter.daily.\(.key)|d|schedule daily \(.value.at) --name \(.key)\($w)\([.value.args[]? | " " + .] | add // "")|schedule off --name \(.key)|deploy-changed --yes every \(if $w == "" then "day" else "weekday" end) at \(.value.at)"' \
+    | "deploy-daily-\(.key)|app.deploycenter.daily.\(.key)|d|schedule daily \(.value.at) --name \(.key)\($w)\([.value.args[]? | " " + gsub("[|]"; "/")] | add // "")|schedule off --name \(.key)|deploy-changed --yes every \(if $w == "" then "day" else "weekday" end) at \(.value.at)"' \
     "$CONFIG_DIR/schedule.json" 2>/dev/null || true
 }
 
@@ -113,8 +113,13 @@ x_jobs_main() {
         off) words="$(cut -d'|' -f5 <<<"$row")" ;;
         *) die_usage "Usage: deploys jobs <name> on|off" ;;
       esac
-      # The words are fixed above, or a named daily deploy's own (checked when it was saved): split on spaces.
-      local w=(); read -r -a w <<<"$words"
+      # The words are fixed above (no user text), so splitting them on spaces is safe. A named daily deploy's `on` takes
+      # its saved options one by one instead: a project name may have a space.
+      local w=() a
+      if [[ "$1" == deploy-daily-?* && "$2" == on ]]; then
+        while IFS= read -r a; do w+=("$a"); done < <(jq -r --arg n "${1#deploy-daily-}" \
+          '.named[$n] | "schedule", "daily", .at, "--name", $n, (if .weekdays then "--weekdays" else empty end), .args[]?' "$CONFIG_DIR/schedule.json")
+      else read -r -a w <<<"$words"; fi
       bash "$SELF" "${w[@]}" ;;
   esac
 }
