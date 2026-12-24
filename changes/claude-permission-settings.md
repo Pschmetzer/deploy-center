@@ -1,0 +1,1 @@
+- Settings → Claude has a section "What Claude may do without asking": the question before a deploy, the mode new Claude Code sessions start with, and tools that are always allowed. Every step that makes Claude ask less wants Touch ID or your password.

@@ -46,7 +46,7 @@ x_subs_main() {
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"
   else
     jq -r 'if .subscriptions == [] then "No subscriptions yet: deploys subs add <name> <amount> month|year"
-      else (.subscriptions[] | "\(.name | gsub("[\\x00-\\x1f\\x7f]"; " "))  \(.amount)/\(.per)" + (if .inDays != null then "  renews \(.renews) (in \(.inDays) days)" else "" end)),
+      else (.subscriptions[] | "\(.name | gsub("[\\x00-\\x1f\\x7f]"; " "))  \(.amount)/\(.per)" + (if .inDays != null then "  renews \(.renews) (in \(.inDays) \(if .inDays == 1 then "day" else "days" end))" else "" end)),
         "Per month: \(.perMonth)" end' <<<"$out"
   fi
 }
