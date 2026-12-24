@@ -550,7 +550,8 @@ struct ContentView: View {
             guard let t else { return }
             // Said out loud once, instead of a region that "updates frequently".
             AccessibilityNotification.Announcement(Demo.scrub(t.text, items: allItems)).post()
-            if !t.ok { stickyError = t }   // only a newer failure replaces it
+            // Only a newer failure replaces it. A countdown never stays: its "Cancel" would do nothing afterwards.
+            if !t.ok, t.until == nil { stickyError = t }
             // A failure that stays until it is closed is a stale one after a while: it lets go after two minutes
             // (the messages list still has it).
             if !t.ok {

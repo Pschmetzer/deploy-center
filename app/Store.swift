@@ -100,6 +100,7 @@ final class Store: ObservableObject {
 
     /// Costs and stray build triggers load after the lists; neither blocks deploying.
     private var lastExtras = Date.distantPast
+    private var vercelOutRounds = 0
     /// When a part last failed to load; the values from before stay and count as out of date.
     @Published var extrasFailedAt: [String: Date] = [:]
     private var extrasTask: Task<Void, Never>?
@@ -132,8 +133,10 @@ final class Store: ObservableObject {
         Task { await readTeamObserver() }
         // All three at once; each can take a minute (many API calls). A failure keeps the old values.
         let vercel = doctor?.vercelLoggedIn == true, github = doctor?.githubLoggedIn == true
-        // Logged out of Vercel: the old costs would keep feeding the budget alarm.
-        if !vercel, costs != nil { costs = nil; writeSnapshot() }
+        // Logged out of Vercel: the old costs would keep feeding the budget alarm. Only when the next round
+        // says so too: offline, the doctor reports "not logged in" as well.
+        vercelOutRounds = vercel ? 0 : vercelOutRounds + 1
+        if vercelOutRounds > 1, costs != nil { costs = nil; writeSnapshot() }
         async let c = vercel ? Self.extra(["costs", "14"], Costs.self) : nil
         async let t = Self.extra(["triggers"], [Trigger].self)
         async let b = github ? Self.extra(["github-budget"], Budget.self) : nil
@@ -148,6 +151,8 @@ final class Store: ObservableObject {
         }
         if let r = await t { if case .success(let v) = r { triggers = v }; note("triggers", r) }
         if let r = await b { if case .success(let v) = r { githubBudget = v; SavingsModel.shared.lastBudget = v; reloadWhenBudgetResets(v) }; note("github-budget", r) }
+        // A part that failed is asked again after ten minutes, not only with the next full round.
+        if !extrasFailedAt.isEmpty { lastExtras = Date().addingTimeInterval(min(0, 600 - Timing.extrasEvery)) }
     }
 
     /// The GitHub budget is (nearly) spent: one reload shortly after it resets, so the counts come
@@ -1134,9 +1139,10 @@ final class Store: ObservableObject {
             merge(p, fresh)
             // A login that ran out since the doctor last looked shows only in the rows: ask it again for the hint.
             if fresh.contains(where: { Self.isAuthFailure($0.unknownWhy ?? "") }) { Task { await recheckDoctor() } }
-            pruneDurations(p, keeping: fresh)
             writeCache(p, data)
             let dropped = DecodeStats.take("\(p.cli) json")
+            // A row that could not be read is not a removed project: its build times stay.
+            if dropped == 0 { pruneDurations(p, keeping: fresh) }
             if dropped > 0, dropped != droppedRows[p] {
                 show(Toast(text: L("\(p.rawValue): \(dropped) rows could not be read and are hidden – details in the log.", "\(p.rawValue): \(dropped) Zeilen waren nicht lesbar und fehlen – Details im Log."), ok: false))
             }
@@ -1996,12 +2002,14 @@ final class Store: ObservableObject {
                        undoLabel: added > 1 ? L("Cancel all", "Alle abbrechen") : L("Cancel", "Abbrechen"),
                        undo: { [weak self] in
                            guard let self else { return }
-                           // Only the attempts this toast announced: a newer one of the same project stays.
+                           // Only the attempts this toast announced: a newer one of the same project stays. And only
+                           // what still waits: the toast stays longer than the delay, a running build is not its to stop.
+                           var stopped: Set<String> = []
                            for k in keys {
                                guard case .deploy(let j)? = self.lastAttempts[k], j.readyAt == stamps[k] else { continue }
-                               if let i = self.item(key: k) { self.cancel(i) }
+                               if let i = self.item(key: k), i.state == .queued { self.cancel(i); stopped.insert(k) }
                            }
-                           self.retick(ticked)
+                           self.retick(ticked.filter { stopped.contains($0) })
                        }, until: Date().addingTimeInterval(Double(n)), urgent: true))
             Task { try? await Task.sleep(nanoseconds: UInt64(n) * 1_000_000_000 + 300_000_000); pump() }
         }
