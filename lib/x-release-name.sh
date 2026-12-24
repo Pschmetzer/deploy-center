@@ -34,7 +34,7 @@ x_release_name_main() {
     else release_name_of "$seed"; echo; fi
     return 0
   fi
-  jf="$(journal_file)"; [ -s "$jf" ] || jf=/dev/null
+  jf="$(journal_all_file)"; [ -s "$jf" ] || jf=/dev/null
   now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
   local rows line at plat name key out="[]" text=""
   rows="$(shipped_from "$now" "$days" "" < "$jf" | jq -r '.deploys[] | [.at, .platform, .name, (.sha // .deployId // .at)] | @tsv')"

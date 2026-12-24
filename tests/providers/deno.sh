@@ -123,5 +123,9 @@ expect "doctor: a refused key is reported" "$(CURLSTUB=401 deno_doctor | jq -c '
 expect "no organization is said, not guessed" "$(DENO_DEPLOY_ORG='' deno_org 2>&1 | grep -c 'no organization')" "1"
 expect "a bad organization id is refused" "$(DENO_DEPLOY_ORG='a/b' deno_org 2>&1)" 'Deno Deploy: "a/b" is not an organization id'
 
+# Turning it on says that Deno is ending this API, also when a token is already there.
+out="$(DEPLOYS_CONFIG="$tmp/enable" ./deploys providers enable deno 2>&1)"
+has "enable: says the API is ending" "$out" "shuts down on 20 July 2026"
+
 echo
 [ "$fails" = 0 ] && echo "All Deno Deploy tests passed." || { echo "$fails failed."; exit 1; }

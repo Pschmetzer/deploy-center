@@ -484,10 +484,10 @@ expect "expiry: 0 hours is refused as a broken file" "$rc:$(echo "$out" | grep -
 cp "$tmp/overrides.keep" "$DEPLOYS_CONFIG/overrides.json"
 # The merge itself: a shared limit can be shortened on this Mac, not lengthened.
 merge_hours() {  # merge_hours <shared hours> <local hours>
-  ( export CONFIG_DIR="$tmp/merge"; . lib/team.sh
+  ( export CONFIG_DIR="$tmp/merge"; . lib/team.sh 2>/dev/null; . lib/x-identity.sh
     jq -n --argjson files "[{\"repo\":\"acme/shop\",\"path\":\"deploy-center.json\",\"config\":{\"approvalsValidHours\":$1,\"projects\":{\"web\":{}}}}]" \
       --argjson repos '{}' --argjson ign '[]' --argjson win null --argjson ov "{\"approvalsValidHours\":$2}" --argjson extra '{}' \
-      --arg ro "" --arg me "dev-one" --arg dir "$tmp" "$TEAM_MERGE" | jq -r '.projects.web.approvalsValidHours | "\(.value) \(.from)"' )
+      --arg ro "" --arg me "dev-one" --argjson teams null --arg dir "$tmp" "$IDENTITY_ROLE_JQ$TEAM_MERGE" | jq -r '.projects.web.approvalsValidHours | "\(.value) \(.from)"' )
 }
 expect "expiry: this Mac can shorten the shared hours" "$(merge_hours 48 12)" "12 overrides.json"
 expect "expiry: this Mac cannot lengthen them" "$(merge_hours 48 500)" "48 acme/shop:deploy-center.json"
@@ -764,7 +764,7 @@ GH2
   # The gate itself, sourced: no deploy is started.
   gate() { DEPLOYS_LIB=1 bash -c '. ./deploys; team_rollback_gate vercel "$1" "$(team_effective)"' _ "$1" 2>&1; }
   out="$(gate app)"; rc=$?
-  expect "requireRollbackPlan: no target in the history refuses" "$rc:$(echo "$out" | grep -c 'No rollback plan for app: no successful production deploy of app in the history to roll back to from the last 30 days')" "1:1"
+  expect "requireRollbackPlan: no target in the history refuses" "$rc:$(echo "$out" | grep -c 'No rollback plan for app: no successful production deploy of app in the history or live at the host to roll back to from the last 30 days')" "1:1"
   printf '%s\n' '{"at":"2026-09-01T10:00:00Z","platform":"Vercel","name":"app","result":"live","detail":""}' > "$DEPLOYS_JOURNAL"
   out="$(gate app)"; rc=$?
   expect "requireRollbackPlan: a target older than the days refuses" "$rc" "1"
@@ -776,6 +776,18 @@ GH2
   out="$(DEPLOYS_FORCE_REASON="first deploy" gate site)"; rc=$?
   expect "requireRollbackPlan: --force goes past it, journaled" "$rc:$(tail -n 1 "$DEPLOYS_JOURNAL" | jq -r '"\(.result) \(.name)"')" "0:forced site"
   expect "requireRollbackPlan: off for a project" "$(gate help; echo "rc=$?")" "rc=0"
+  # Nothing in this Mac's history: the deploy the host serves counts, at its age.
+  hosted() { DEPLOYS_LIB=1 bash -c '. ./deploys; vercel_call() { echo "$HOST"; }; team_rollback_gate vercel site "$(team_effective)"' 2>&1; }
+  live() { jq -nc --arg s "$1" --arg at "$2" '{targets:{production:{id:"d1", readyState:$s, createdAt:(($at | fromdateiso8601) * 1000)}}}'; }
+  : > "$DEPLOYS_JOURNAL"
+  out="$(HOST="$(live READY 2026-11-02T10:00:00Z)" hosted)"; rc=$?
+  expect "requireRollbackPlan: what is live at the host counts" "$rc:$out" "0:"
+  out="$(HOST="$(live READY 2026-09-01T10:00:00Z)" hosted)"; rc=$?
+  expect "requireRollbackPlan: live but older than the days refuses" "$rc" "1"
+  out="$(HOST="$(live ERROR 2026-11-02T10:00:00Z)" hosted)"; rc=$?
+  expect "requireRollbackPlan: a failed production deploy is nothing to go back to" "$rc" "1"
+  out="$(HOST='{"error":{"message":"not found"}}' hosted)"; rc=$?
+  expect "requireRollbackPlan: a host that cannot be read refuses as before" "$rc" "1"
   printf '%s\n' '{"version":1,"requireRollbackPlan":"yes","changeNoteTemplate":"","projects":{"a":{"freezeExempt":1}}}' > "$tmp/cm-bad.json"
   out="$("${D[@]}" team validate "$tmp/cm-bad.json" 2>&1)"; rc=$?
   expect "validate: requireRollbackPlan, freezeExempt and changeNoteTemplate are checked" "$rc:$(echo "$out" | grep -c 'requireRollbackPlan: must be a whole number\|projects.a.freezeExempt: true or false\|changeNoteTemplate: a text')" "1:3"

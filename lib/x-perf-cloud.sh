@@ -42,7 +42,7 @@ perfcloud_json() {  # perfcloud_json <now> <days>
   asked="$(jq -c 'if type == "object" then . else {} end' "$CONFIG_DIR/cloud-move.json" 2>/dev/null)" || asked=""
   usage="$(for f in "$PERF_DIR/usage"/*.json; do [ ! -f "$f" ] || jq -c --arg d "$(basename "$f" .json)" 'select(type == "object") | {day: $d, cpu: (.cpu // {}), sessions: (.sessions // {})}' "$f" 2>/dev/null; done | jq -sc .)"
   runs="$(perfuse_lines runs.jsonl s "$a")" || runs=""
-  jf="$(journal_file 2>/dev/null)" || jf=""
+  jf="$(journal_all_file 2>/dev/null)" || jf=""
   [ ! -s "$jf" ] || builds="$(tail -n 5000 "$jf" | jq -cRn --argjson a "$a" '[inputs | fromjson? | select(type == "object" and .result == "live" and (.seconds | type) == "number" and .seconds > 0)
       | select(.platform | IN("cli", "claude", "github", "local") | not) | select((.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch 0) > $a) | {name: (.name | tostring), s: .seconds}]')" || builds=null
   if declare -F cloudfit_snapshot >/dev/null && fit="$(cloudfit_snapshot 2>/dev/null)" && [ -n "$fit" ]; then

@@ -92,8 +92,8 @@ your Mac `freezeExempt` is ignored, so it cannot lift a freeze.
 
 ### A way back before every production deploy
 
-`"requireRollbackPlan": true` (at the top, or under `projects.<name>`) refuses a production deploy when the history
-(journal) has no successful production deploy of that project to roll back to; a number (`30`) also asks it to be at
+`"requireRollbackPlan": true` (at the top, or under `projects.<name>`) refuses a production deploy when neither the
+history (journal) nor the host (what is live now) has a successful production deploy of that project to roll back to; a number (`30`) also asks it to be at
 most that many days old. The first deploy of a project goes through with `--force "first deploy"`, journaled. A project
 may set `false` to lower the default of its file; `overrides.json` on your Mac can only turn it on or ask for fewer days.
 See [Change management](CHANGE-MANAGEMENT.md) for the whole process.
@@ -186,9 +186,12 @@ host is not shown.
 
 Each file is read with `gh api repos/<repo>/contents/deploy-center.json` and kept for ten minutes
 in `~/.config/deploys/team-cache/`. If GitHub cannot be reached, the saved copy is used and
-marked as stale. Read again now with `deploys team refresh` or `deploys config --refresh` (or `DEPLOYS_TEAM_REFRESH=1` in any command); the cache age is `DEPLOYS_TEAM_TTL` seconds (default 600). Asking again about an unchanged file costs no GitHub budget (ETag). The folder is yours only (mode 700), because what is in it sets approvals and observers. `deploys team refresh` also names a remembered repo that is not a GitHub `owner/name` (a GitLab path), with the reason.
+marked as stale. A file that turns out broken (not a JSON object) never replaces a good copy: the copy keeps counting,
+and `config`, `team doctor` and the app name the error. Without any good copy (broken, rate limit, no access) a production
+deploy is refused when the file is in the project's repo or in a repo named on this Mac (`team add`, `overrides.json`);
+`--force "reason"` goes past it, written to the team journal. A `gh` that was never signed in does not count. Read again now with `deploys team refresh` or `deploys config --refresh` (or `DEPLOYS_TEAM_REFRESH=1` in any command); the cache age is `DEPLOYS_TEAM_TTL` seconds (default 600). Asking again about an unchanged file costs no GitHub budget (ETag). The folder is yours only (mode 700), because what is in it sets approvals and observers. `deploys team refresh` also names a remembered repo that is not a GitHub `owner/name` (a GitLab path), with the reason.
 
-The deploy gates (`breakGlassTeams`, `requireSignedCommits`, `requireTicket`, `cooldownMinutes`) read only these shared files, never a `deploy-center.json` in the folder you run `deploys` from: a checkout of the code to deploy could otherwise switch its own rules off. `deploys team whoami` and the other identity commands still accept a file in the current folder.
+The deploy gates (`breakGlassTeams`, `requireSignedCommits`, `requireTicket`, `cooldownMinutes`) read only these shared files, never a `deploy-center.json` in the folder you run `deploys` from: a checkout of the code to deploy could otherwise switch its own rules off. `deploys team whoami` and the other identity commands still accept a file in the current folder. With several shared files one cannot switch off what another asks for: any file can require signed commits or a ticket, the longest cooldown counts, and `--force` uses `breakGlassTeams` of the deployed repo's own file, or else you must pass every file that has the list.
 
 `deploys team validate deploy-center.json` checks a file before you commit it (unknown keys, wrong types; no network). `deploys team doctor` reads every shared repo anew and says who you are, which files cannot be read and what is wrong in them. Both exit 1 when something is wrong.
 
@@ -212,6 +215,9 @@ The exceptions: these can only be **tightened** on this Mac, never loosened.
 - `dismissStale`, `membersOnly`, `approvalComment`, `blockOnChangesRequested` and the `true`/`false` rules under
   [More rules](#more-rules): only on.
 - `iphone`: only turn phone deploys or rollbacks off, ask for biometrics, or set `approvals`.
+- `sensitivePaths`: only more paths. `maxDeploysPerDay`: only fewer. `bakeMinutes`, `minMinutesBetweenDeploys`,
+  `noDeployAfterFailureMinutes`: only longer. `revertsNeedApproval`: only stricter (`true`, then `"incident"`, then `false`).
+  An environment the team names (`requireStaging`, `lockWhileBuilding`) stays.
 - `observers`, `freeze`, `quietDays`: they add up. A Mac can add to them but not remove.
 - Closed times in `window.json` (`deny`, what `deploys freeze` writes) apply on top of the shared `window`; they never
   replace it.
@@ -264,7 +270,8 @@ shows what the change does for which project.
 | `observers` | yes | yes (needs a GitHub token to know the login) |
 | `iphone.allowDeploy`, `iphone.hours` | no | yes |
 | `requireTicket`, `cooldownMinutes` | yes, for a production deploy (`--ticket OPS-123`; `deploys change`) | `requireTicket`: yes; `cooldownMinutes`: not checked (above) |
-| `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | `deploys policy explain` | yes ([POLICY.md](POLICY.md)) |
+| `previewPolicy`, `rollbackPolicy`, `bulkPolicy` | only `deploys policy explain`, not the command itself yet | yes ([POLICY.md](POLICY.md)) |
+| `exceptions` | window exceptions yes, on deploy and in `deploys policy explain` | yes |
 | `--force "reason"` past a missing approval or the window | yes, in the team journal | no: the iPhone never overrides |
 | `health`, `checks`, `groups` | yes | shown, where the app shows them |
 | `releaseTrain` | yes | not yet |
@@ -361,7 +368,8 @@ first step that says no stops it; nothing has been started by then.
 ```
 
 The commit that was approved is the commit that goes live: the deploy is pinned to it. A preview deploy follows
-`previewPolicy`, a rollback `rollbackPolicy`.
+`previewPolicy`, a rollback `rollbackPolicy`. Both, like `bulkPolicy`, are applied by the iPhone app; on the Mac only
+`deploys policy explain` knows them so far.
 
 ### Approvals that expire
 
@@ -526,8 +534,10 @@ deploy from a phone or force past a rule. Teams are kept an hour.
 A member of a `breakGlassTeams` team may break glass too. Observers are viewers whatever their role.
 `scripts/check-roles.py` checks that this table and the iPhone app's (`ios/App/Roles.swift`) agree.
 
-The iPhone app applies these roles. The Mac (`deploys`) does not refuse a viewer's deploy: it knows observers, and
-`breakGlassTeams` for `--force`. Without `breakGlassTeams`, whoever may deploy may also `--force`.
+The iPhone app and the Mac (`deploys`) both apply these roles. On the Mac a viewer is in observer mode: everything that
+changes something is refused, also with `--force`, and written to the journal. With more than one team file that has
+`roles`, a viewer in every one of them is an observer; a viewer in the file of one project cannot deploy, cancel or roll back that project.
+Without `breakGlassTeams`, whoever may deploy may also `--force`.
 
 ### Why each point of `deploys org-hygiene`
 
@@ -571,7 +581,9 @@ These keys change the approvals instead:
   style: `/x` from the repo root, `dir/` everything below, `**` across folders) needs one approval more. The paths are
   those of the pull requests the commit belongs to, else of the commit itself.
 - `revertsNeedApproval: false`: a revert commit (`Revert "…"`, `This reverts commit …`) needs no approval, the fast way
-  back. `"incident"`: only while an incident labelled `sev1` is open. A rollback on the platform never needs one.
+  back. `"incident"`: only while an incident labelled `sev1` is open. A rollback on the platform never needs one. The
+  message alone does not count: the commit must take back exactly the commit before it (the same files as before that
+  one), and the host must serve one of those two. Otherwise the approvals count.
 - `hotfixApprovals: 1`: a commit whose pull request carries the label `hotfix` or `emergency` needs that many
   approvals instead (only ever fewer; `approvalsByDay` still holds). Journaled as kind `hotfix`. Whoever may set labels
   may use it, so keep it to people you trust with an emergency.

@@ -168,7 +168,7 @@ x_claude_quality_main() {
   now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
   since=$((now - days * 86400))
   fires="$( { af_state 2>/dev/null || echo '{}'; } | jq -c '[.fires[]? | select((.kind // "") != "codex") | {repo, sha}]' 2>/dev/null)" || fires='[]'
-  jf="$(journal_file)"
+  jf="$(journal_all_file)"
   facts="$( { [ ! -s "$jf" ] || cat "$jf"; } | cq_journal "${fires:-[]}")" || facts=""
   [ -n "$facts" ] || facts='{"red":[],"autofix":[]}'
   cf="$CONFIG_DIR/claude-quality-cache.json"

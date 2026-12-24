@@ -3,6 +3,11 @@
 import AppKit
 
 @MainActor func suite_palette_settings() {
+    // What VoiceOver is told on ↑/↓.
+    let deploy = PaletteCommand(id: "d", title: "shop: deploy", detail: "Vercel", symbol: "x", texts: [], kind: .project(.deploy, item()))
+    expect("palette announces title, detail and that it asks", CommandPalette.announcement(deploy),
+           "shop: deploy, Vercel, " + L("Asks before anything starts", "Fragt, bevor etwas startet"))
+    expect("palette announces a plain command", CommandPalette.announcement(PaletteCommand(id: "s", title: "Search", detail: nil, symbol: "x", texts: [], kind: .search("x"))), "Search")
     // The command palette's fuzzy search.
     expect("fuzzy: letters in order", fuzzyScore("dpl", "deploy app") != nil, true)
     expect("fuzzy: letters missing", fuzzyScore("xyz", "deploy app") == nil, true)

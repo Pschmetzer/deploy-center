@@ -96,7 +96,7 @@ struct ScheduledExport: Codable, Identifiable, Equatable {
                          "Geplanter Export von \(name) verpasst (\(Self.when(job.at))): Deploy Center war nicht offen oder der Mac schlief.")
             report(text)
             missed.append(job); keep()
-            if Bundle.main.bundleIdentifier != nil { Notify.remind(L("Video export missed", "Video-Export verpasst"), name, id: "video-export") }
+            if Bundle.main.bundleIdentifier != nil { Notify.remind(L("Video export missed", "Video-Export verpasst"), name, id: "video-export", failed: true) }
         }
     }
 

@@ -263,8 +263,8 @@ struct DiskDupesView: View {
                         .buttonStyle(.borderless).font(.caption).help(L("Include this folder again", "Diesen Ordner wieder einbeziehen"))
                 }
             }
-            Text(L("Files above the chosen size in your home folder with exactly the same content (without Library, .git and node_modules). APFS clones share their space, so moving a copy to the Trash can free less than shown.",
-                   "Dateien ab der gewählten Größe im Benutzerordner mit genau gleichem Inhalt (ohne Library, .git und node_modules). APFS-Klone teilen sich den Platz, eine Kopie in den Papierkorb zu legen kann also weniger freigeben als angezeigt."))
+            Text(L("Files above the chosen size in your home folder with exactly the same content (without Library, .git, node_modules, apps, media libraries and virtual machines). APFS clones share their space, so moving a copy to the Trash can free less than shown.",
+                   "Dateien ab der gewählten Größe im Benutzerordner mit genau gleichem Inhalt (ohne Library, .git, node_modules, Apps, Mediatheken und virtuelle Maschinen). APFS-Klone teilen sich den Platz, eine Kopie in den Papierkorb zu legen kann also weniger freigeben als angezeigt."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let e = model.error { Text(Demo.fileError(e)).foregroundStyle(Color.dangerText).font(.callout) }
             if let u = model.undo { TrashUndoBar(items: u.items, undo: { model.undoTrash() }, close: { model.undo = nil }) }

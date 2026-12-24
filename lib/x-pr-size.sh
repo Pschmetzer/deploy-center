@@ -82,7 +82,7 @@ x_pr_size_main() {
     shift
   done
   now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
-  jf="$(journal_file)"
+  jf="$(journal_all_file)"
   parts="$( { [ ! -s "$jf" ] || cat "$jf"; } | prsz_parts "$now" "$days" "$p")" || parts=""
   [ -n "$parts" ] || die "Could not read the journal $jf."
   cf="$CONFIG_DIR/pr-size-cache.json"

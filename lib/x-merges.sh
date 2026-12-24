@@ -113,7 +113,7 @@ merges_day() {
 
 # merges_report <now> <days> <repos> <owners>: the JSON answer from the cache and the journal.
 merges_report() {
-  local jf; jf="$(journal_file)"; [ -s "$jf" ] || jf=/dev/null
+  local jf; jf="$(journal_all_file)"; [ -s "$jf" ] || jf=/dev/null
   jq -cRs --argjson off "${MERGES_OFF:-0}" --argjson now "$1" --argjson days "$2" --arg repos "$3" --arg owners "$4" --slurpfile c "$MERGES_CACHE" '
     ($c[0] // {}) as $c | ($repos | split("\n") | map(select(length > 0))) as $R | ($owners | split("\n") | map(select(length > 0))) as $O
     # The PRs a deploy took out, per local day and repo, each PR once (a start that was tried twice counts once).

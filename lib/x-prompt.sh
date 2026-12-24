@@ -48,7 +48,7 @@ x_prompt_main() {
   w="$(window_json 2>/dev/null)" || w='{}'; jq -e 'type == "object"' <<<"${w:-x}" >/dev/null 2>&1 || w='{}'
   [ -z "$(readonly_from 2>/dev/null)" ] || obs=true
   ! declare -F speed_conf >/dev/null || ! speed_conf 2>/dev/null | jq -e '.on == true and .deploy == true' >/dev/null 2>&1 || sp=true
-  jf="$(journal_file)"
+  jf="$(journal_all_file)"
   if [ -s "$jf" ]; then out="$(tail -n 5000 "$jf" | prompt_from "$(date +%s)" "$hours" "$w" "$obs" "$sp")"
   else out="$(prompt_from "$(date +%s)" "$hours" "$w" "$obs" "$sp" < /dev/null)"; fi
   if [ "${json:-0}" = 1 ]; then echo "$out"; return 0; fi

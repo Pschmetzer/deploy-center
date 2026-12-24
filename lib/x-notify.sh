@@ -68,7 +68,7 @@ notify_findings() {  # notify_findings <hours>
   local j f accounts waiting red login wait now
   now="$(date +%s)"
   # a red build: the newest build entry of a project is a failed one, within the window
-  j="$(journal_file)"; red='[]'
+  j="$(journal_all_file)"; red='[]'
   if [ -f "$j" ]; then
     red="$(tail -n 3000 "$j" 2>/dev/null | jq -Rsc --argjson h "$1" --argjson now "$now" '
       [split("\n")[] | select(. != "") | (try fromjson catch empty) | select(type == "object" and (.result == "live" or .result == "failed"))]

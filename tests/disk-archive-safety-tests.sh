@@ -36,6 +36,11 @@ expect "bundle: no temporary refs stay" "$(git -C "$r" for-each-ref refs/deploy-
 git clone -q "$tmp/remote.git" "$tmp/c2" 2>/dev/null
 expect "bundle: nothing of its own, no bundle" "$(disk_bundle_own "$tmp/c2" "$tmp/out/none.bundle")$([ -e "$tmp/out/none.bundle" ] && echo file)" ""
 
+# Archiving keeps a project with a change git status does not show.
+git -C "$r" update-index --skip-worktree a; echo local-key > "$r/a"
+expect "archive: a skip-worktree change keeps the project" "$(disk_archive_block "$r")" "changes git status does not show (skip-worktree, assume-unchanged)"
+git -C "$r" update-index --no-skip-worktree a; git -C "$r" checkout -q -- a
+
 # build/ is only rebuildable next to a manifest.
 mkdir -p "$tmp/p/web/dist" "$tmp/p/data/out"; : > "$tmp/p/web/package.json"
 expect "rebuild: by manifest" "$(cd "$tmp/p" && printf 'web/dist\ndata/out/x.csv\nnode_modules/y\nbuild\nweb/.env\n' | disk_ignored_keep | tr '\n' ' ')" "data/out/x.csv build web/.env "

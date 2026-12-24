@@ -167,7 +167,7 @@ x_handover_main() {
     shift
   done
   [ "${#hours}" -le 4 ] && [ "$hours" -le 2160 ] || die_usage "--hours: 2160 at most"
-  jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
+  jf="$(journal_all_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   win="$(window_json 2>/dev/null)"; jq -e 'type == "object"' >/dev/null 2>&1 <<<"$win" || win='{}'
   if [ "$(jq -r '.configured // false' <<<"$win")" = true ]; then
     tz="$(jq -r '.tz // empty' "$WINDOW" 2>/dev/null)" || tz=""

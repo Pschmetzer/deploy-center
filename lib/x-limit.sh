@@ -34,7 +34,7 @@ limit_load() { jq -c 'if type == "object" then with_entries(select((.value.max |
 
 # limit_count <project> <seconds>: the starts of that project in the journal within the last <seconds>.
 limit_count() {
-  local jf; jf="$(journal_file)"
+  local jf; jf="$(journal_all_file)"
   [ -s "$jf" ] || { echo 0; return 0; }
   jq -Rn --arg n "$1" --argjson since "$(( $(date +%s) - $2 ))" '
     [inputs | fromjson? | select(type == "object" and ($n == "*" or .name == $n))

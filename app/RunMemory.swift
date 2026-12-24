@@ -56,14 +56,29 @@ extension Store {
         let a = NSAlert()
         a.messageText = L("Repeat the last deploy run?", "Letzten Deploy-Lauf wiederholen?")
         let lines = jobs.prefix(12).map { DeployConfirm.line($0.item, platform: true) + ($0.preview ? " – " + L("preview", "Vorschau") : "") }
+        let live = jobs.filter { !$0.preview }.map(\.item)
+        let marks = confirmMarks(live)
         a.informativeText = lines.joined(separator: "\n")
             + (jobs.count > 12 ? "\n" + L("and \(jobs.count - 12) more", "und \(jobs.count - 12) weitere") : "")
-            + "\n\n" + DeployConfirm.newest
-        a.addButton(withTitle: L("Deploy", "Deployen"))
-        a.addButton(withTitle: L("Cancel", "Abbrechen"))
+            + "\n\n" + DeployConfirm.newest + marks
+        let deploy = a.addButton(withTitle: L("Deploy", "Deployen"))
+        let cancel = a.addButton(withTitle: L("Cancel", "Abbrechen"))
+        // The same rule as the deploy question: then Return cancels and going live takes ⌘D.
+        var esc: Any?
+        if DeployConfirm.careful(live, marks: marks) {
+            deploy.keyEquivalent = "d"; deploy.keyEquivalentModifierMask = .command
+            cancel.keyEquivalent = "\r"
+            // A button has one key, so Esc needs its own way to cancel: the same click.
+            esc = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
+                guard e.keyCode == 53 else { return e }
+                MainActor.assumeIsolated { cancel.performClick(nil) }
+                return nil
+            }
+        }
         NSApp.activate(ignoringOtherApps: true)
-        guard a.runModal() == .alertFirstButtonReturn else { return }
-        let live = jobs.filter { !$0.preview }.map(\.item)
+        let answer = a.runModal()
+        if let esc { NSEvent.removeMonitor(esc) }
+        guard answer == .alertFirstButtonReturn else { return }
         Task {
             guard await OwnerCheck.confirmLive(live.count, critical: live.contains(where: isCritical)) else { return }
             var why: String?

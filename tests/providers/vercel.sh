@@ -27,9 +27,13 @@ fi
 if [ -n "${VFAIL:-}" ] && [ "${1:-}" = api ] && case "${2:-}" in *"$VFAIL"*) true;; *) false;; esac; then
   if [ -z "${VFAIL_ONCE:-}" ] || [ ! -f "$VSTATE" ]; then
     : > "$VSTATE"; echo "vercel $* (failed)" >> "${CALLS:-/dev/null}"
+    # VNEW: the file that is the newest-deploy list once a call has failed (the POST started a build after all).
+    [ -z "${VNEW:-}" ] || cp "$VNEW" "$FIXTURES/vercel/GET_v6_deployments_app_alpha_limit_1.json"
     echo "${VFAIL_MSG:-Error: fetch failed}" >&2; exit 1
   fi
 fi
+# `vercel logs`: the file VLOG holds (the stand-in behind knows `vercel api` only).
+if [ "${1:-}" = logs ]; then echo "vercel $*" >> "${CALLS:-/dev/null}"; cat "${VLOG:?}"; exit 0; fi
 exec "$(dirname "$0")/vercel-fake" "$@"
 SH
 printf '#!/bin/bash\nexit 44\n' > "$tmp/bin/security"
@@ -115,6 +119,79 @@ fresh
 lib 'vercel_api_write() { echo "Error: Not allowed (403)" >&2; return 1; }; vercel_deploy_json alpha' >/dev/null
 expect "deploy: a clear refusal frees the lock" "$(grep -c 'may have started' "$tmp/err"):$(find "$tmp/config/locks" -mindepth 1 -maxdepth 1 ! -name '.*' 2>/dev/null | grep -c .)" "0:0"
 
+# --- BLOCKED (Vercel refuses to build, e.g. the commit author has no team access): failed, with the reason ---
+blocked="$tmp/fx/vercel/GET_v13_deployments_dpl_alpha2.json"; cp "$blocked" "$tmp/status.bak"
+printf '{"id":"dpl_alpha2","url":"alpha-2.vercel.app","readyState":"BLOCKED","readyStateReason":"the commit author has no access"}\n200\n' > "$blocked"
+fresh
+expect "BLOCKED: status says failed" "$(lib 'vercel_status alpha dpl_alpha2')" "$(printf 'dpl_alpha2\tfailed\tBLOCKED')"
+expect "BLOCKED: status says why" "$(grep -c 'blocked this deploy: the commit author has no access. Check that the commit email' "$tmp/err")" "1"
+expect "BLOCKED: the app gets the reason as its error" "$(lib 'vercel_cli_status dpl_alpha2' | jq -r '.state + ":" + .error')" "BLOCKED:the commit author has no access"
+fresh; PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" NO_COLOR=1 /bin/bash ./deploys watch alpha dpl_alpha2 </dev/null >/dev/null 2>"$tmp/err"; rc=$?
+expect "BLOCKED: watch ends as failed and shows the reason" "$rc:$(grep -c 'the commit author has no access' "$tmp/err")" "1:1"
+cp "$tmp/status.bak" "$blocked"
+
+# --- a deploy's POST without a good answer: asked again only while the newest deploy is still the one from before ---
+newest_any="$tmp/fx/vercel/GET_v6_deployments_app_alpha_limit_1.json"
+one_deploy() { printf '{"deployments":[{"uid":"%s"}]}\n200\n' "$1"; }
+posts() { calls '/v13/deployments.*--method POST'; }
+locks() { find "$tmp/config/locks" -name "*vercel-alpha*" 2>/dev/null | wc -l | tr -d " "; }
+start() { VFAIL=/v13/deployments lib 'vercel_start alpha "" ""' >/dev/null; }
+fresh; one_deploy dpl_alpha1 > "$newest_any"; one_deploy dpl_new > "$tmp/after.json"
+VNEW="$tmp/after.json" start; rc=$?
+expect "POST failed, a new deploy is in the list: never sent twice" "$rc:$(posts)" "1:1"
+fresh; one_deploy dpl_alpha1 > "$newest_any"
+start; rc=$?
+expect "POST failed, the list is unchanged: at most three tries, the lock goes" "$rc:$(posts):$(locks)" "1:3:0"
+fresh; rm -f "$newest_any"
+start; rc=$?
+expect "POST failed, the list cannot be read: one try" "$rc:$(posts)" "1:1"
+fresh; one_deploy dpl_alpha1 > "$newest_any"
+VFAIL_MSG='Error: Bad request (400)' start; rc=$?
+expect "POST refused (4xx): one try, the lock goes" "$rc:$(posts):$(locks)" "1:1:0"
+fresh; rm -f "$newest_any"
+VHANG=/v13/deployments DEPLOYS_VERCEL_TIMEOUT=1 lib 'vercel_start alpha "" ""' >/dev/null; rc=$?
+expect "POST without an answer (a hung CLI): one try, the lock stays" \
+  "$rc:$(calls '(hung)'):$(locks):$(grep -c 'may have started anyway' "$tmp/err")" "1:1:1:1"
+
+# --- runtime logs: `vercel logs`, newest first as JSON lines, printed oldest first and masked ---
+export VLOG="$tmp/runtime.jsonl"
+cat > "$VLOG" <<'J'
+{"type":"log","data":{"timestamp":1767312060000,"level":"error","requestMethod":"GET","requestPath":"/api/pay","message":"Unhandled: token=abcd1234efgh5678\n    at pay (api/pay.js:3)"}}
+{"type":"log","data":{"timestamp":"2026-01-02T00:00:00Z","level":"info","requestMethod":"GET","requestPath":"/","message":"ok"}}
+{"type":"summary","recordsReturned":2}
+J
+fresh
+expect "runtime log: oldest first, one line per message line" "$(lib 'vercel_logs alpha 10 --runtime' | sed 's/ Unhandled.*//')" \
+  "$(printf '2026-01-02T00:00:00Z info GET / ok\n2026-01-02T00:01:00Z error GET /api/pay\n    at pay (api/pay.js:3)')"
+expect "runtime log: production of the team, the last hour, limited" \
+  "$(calls 'logs --project alpha --environment production --since 1h --limit 10 --json --scope team_fixture')" "1"
+expect "runtime log: the last n lines" "$(lib 'vercel_logs alpha 1 --runtime')" "    at pay (api/pay.js:3)"
+fresh; out="$(PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" NO_COLOR=1 /bin/bash ./deploys logs alpha --runtime </dev/null 2>"$tmp/err")"; rc=$?
+expect "deploys logs --runtime: read, secrets masked" "$rc:$(echo "$out" | grep -c 'error GET /api/pay'):$(echo "$out" | grep -c abcd1234efgh5678)" "0:1:0"
+printf 'Error: not a log\n' > "$VLOG"
+lib 'vercel_logs alpha 10 --runtime' >/dev/null; rc=$?
+expect "runtime log: an answer without a summary is an error" "$rc:$(grep -c 'could not read the runtime log of alpha' "$tmp/err")" "1:1"
+
+# --- following a finished production build that does not serve yet: "built, not live", never "live" ---
+ready() { printf '{"id":"dpl_alpha2","url":"alpha-2.vercel.app","readyState":"READY","target":"%s","readySubstate":"%s"}\n200\n' "$1" "$2" > "$blocked"; }
+watch() { fresh; PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" NO_COLOR=1 /bin/bash ./deploys watch alpha "$@" </dev/null >"$tmp/out" 2>"$tmp/err"; echo $?; }
+ready production STAGED; fresh
+expect "STAGED: phase stays ready, the raw state says it" "$(lib 'vercel_status alpha dpl_alpha2')" "$(printf 'dpl_alpha2\tready\tSTAGED')"
+expect "STAGED: the app gets it too" "$(lib 'vercel_cli_status dpl_alpha2' | jq -r .state)" "STAGED"
+rc="$(watch dpl_alpha2 --json)"
+expect "STAGED: --json says failed, so follow never counts it as live" "$(jq -r '.phase + ":" + .state' "$tmp/out")" "failed:STAGED"
+expect "STAGED: watch asks for a while, then built, not live, with promote" \
+  "$rc:$(calls 'v13/deployments/dpl_alpha2'):$(grep -c 'built, not live.*deploys vercel promote alpha dpl_alpha2' "$tmp/err"):$(grep -c 'Live:' "$tmp/out")" "1:6:1:0"
+ready preview STAGED; fresh
+expect "STAGED is only said of production" "$(lib 'vercel_status alpha dpl_alpha2')" "$(printf 'dpl_alpha2\tready\tREADY')"
+newest=GET_v6_deployments_app_alpha_limit_1_target_production.json
+cp "$tmp/fx/vercel/$newest" "$tmp/newest.bak"
+printf '{"deployments":[{"uid":"dpl_alpha2","state":"READY"}]}\n200\n' > "$tmp/fx/vercel/$newest"
+ready production STAGED
+rc="$(watch)"
+expect "STAGED without a deploy id (verify watches so): not live" "$rc:$(grep -c 'built, not live' "$tmp/err")" "1:1"
+cp "$tmp/newest.bak" "$tmp/fx/vercel/$newest"; cp "$tmp/status.bak" "$blocked"
+
 # --- a finished build that does not serve (readySubstate STAGED) and promote ---
 fx="$tmp/fx/vercel"; list=GET_v6_deployments_limit_100_target_production.json
 v7=GET_v7_deployments_projectId_alpha_target_production_state_READY_limit_1.json
@@ -122,8 +199,28 @@ alpha_new() {  # alpha_new <readySubstate or ""> : alpha's newest ready build is
   jq -n --arg s "$1" '{deployments:[{uid:"dpl_alpha2",name:"alpha",state:"READY",created:1767312000000,meta:{}} + (if $s == "" then {} else {readySubstate:$s} end)]}' | { cat; echo 200; } > "$fx/$list"
 }
 staged() { lib 'vercel_json' | jq -r '.[] | select(.name == "alpha") | .staged // "-"'; }
+checks() { lib 'vercel_json' | jq -r '.[] | select(.name == "alpha") | "\(.staged // "-"):\(.stagedChecks // "-")"'; }
 fresh; alpha_new STAGED
-expect "staged: the list says so, without another call" "$(staged):$(calls 'v7/deployments')" "dpl_alpha2:0"
+expect "staged: the list says so; checks unreadable: none claimed" "$(staged):$(calls 'v7/deployments')" "dpl_alpha2:1"
+printf '{"deployments":[{"uid":"dpl_alpha2","readySubstate":"STAGED","checks":{"deployment-alias":{"state":"failed"}}}]}\n200\n' > "$fx/$v7"
+fresh; expect "staged: a failed deployment check is named" "$(checks)" "dpl_alpha2:failed"
+printf '{"deployments":[{"uid":"dpl_alpha2","readySubstate":"STAGED","checksState":"running"}]}\n200\n' > "$fx/$v7"
+fresh; expect "staged: checks still running" "$(checks)" "dpl_alpha2:pending"
+# A deployment id of its own, so no other case reads these answers.
+held() {  # held <more JSON fields>: the phase and state of a ready production build
+  printf '{"id":"dpl_held","url":"alpha.example.app","readyState":"READY","target":"production",%s}\n200\n' "$1" > "$fx/GET_v13_deployments_dpl_held.json"
+  fresh; lib 'vercel_status alpha dpl_held' | cut -f2,3 | tr '\t' '|'
+}
+expect "status: checks running, not over yet" "$(held '"readySubstate":"STAGED","checksState":"running"')" "building|READY, waiting for deployment checks"
+expect "status: a failed check, built but not live" "$(held '"readySubstate":"STAGED","checksConclusion":"failed"')" "ready|READY, not live: a deployment check failed"
+expect "status: promoted, the checks do not matter" "$(held '"readySubstate":"PROMOTED","checksConclusion":"failed"')" "ready|READY"
+held '"readySubstate":"STAGED","checksConclusion":"failed"' >/dev/null
+expect "status JSON for the app: the checks" "$(lib 'vercel_cli_status dpl_held' | jq -r .checks)" "failed"
+out="$(PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" /bin/bash ./deploys watch vercel:alpha dpl_held --timeout 20s 2>&1 </dev/null)"; rc=$?
+expect "watch: a held build warns and is not called Live" "$rc:$(echo "$out" | grep -c 'Live:'):$(echo "$out" | grep -c 'Warning: .*not live')" "0:0:1"
+printf '{"deployments":[{"uid":"dpl_held","checksConclusion":"failed"}]}\n200\n' > "$fx/GET_v7_deployments_projectId_alpha_ids_dpl_held_limit_1.json"
+fresh; lib 'vercel_cli_promote alpha dpl_held --dry-run' >/dev/null
+expect "promote: warns about a failed check" "$(grep -c 'deployment check of dpl_held failed' "$tmp/err")" "1"
 fresh; alpha_new PROMOTED
 expect "rolled back (newest was promoted once): not staged" "$(staged):$(calls 'v7/deployments')" "-:0"
 fresh; alpha_new ""; printf '{"deployments":[{"uid":"dpl_alpha2","readySubstate":"STAGED"}]}\n200\n' > "$fx/$v7"
@@ -257,9 +354,10 @@ expect "on --all --dry-run: the same" "$(tail -n 1 <<< "$out" | jq -c '[.items[]
 cat > "$tmp/bin/gh" <<'SH'
 #!/bin/bash
 echo "gh $*" >> "${CALLS:-/dev/null}"
+case "$*" in *"/compare/"*) ;; *) exit 0 ;; esac   # the shared team file has its own gate (tests/team-tests.sh)
 [ "${GHCMP:-}" != down ] || exit 1
 [ "${GHCMP:-}" != 404 ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
-case "$*" in *"/compare/"*) echo "${GHCMP:-behind}" ;; esac
+echo "${GHCMP:-behind}"
 SH
 chmod +x "$tmp/bin/gh"
 fresh

@@ -218,6 +218,24 @@ offen. Deploy Center erkennt also, sagt Bescheid und verlinkt, und du (oder eine
 Das benutzte Konto kommt aus `oauthAccount.accountUuid` in `~/.claude.json` (nur dieses Feld wird gelesen); es benennt den
 Kontoordner. Fehlt es, dient die `orgId` aus `claude auth status` als Ersatz.
 
+## Der Claude-Browser: Cloud-Sitzungen archivieren
+
+Die Mac-App hat ein eigenes Fenster **Claude-Browser**. Hast du dich dort bei claude.ai angemeldet (einmal je
+Claude-Konto; das Passwort bleibt bei dir, die Anmeldung im Cookie-Speicher dieses Fensters), **archiviert die App einmal
+pro Stunde fertige Cloud-Sitzungen. Das ist standardmäßig an** und tut nichts, solange kein Konto angemeldet ist.
+
+Archiviert wird nur, wenn alles gilt: ihre Pull Requests sind gemergt oder geschlossen, sie läuft nicht, wartet nicht und
+ist nicht angeheftet, nichts darin ist ungelesen, und Deploy Center sieht sie seit 24 Stunden so (der erste Lauf merkt
+sich also nur, was da ist). Eine Sitzung mit offenem Pull Request bleibt. Die App klickt nur auf „Archivieren“; gelöscht
+wird nie etwas. „… jetzt archivieren“ im Fenster der Claude-Konten überspringt die 24 Stunden und die Ungelesen-Regel und
+fragt vorher.
+
+- **Abschalten:** Fenster der Claude-Konten, „Cloud-Sitzungen automatisch archivieren“.
+- **Was passiert ist:** `cloud-cleaner-journal.jsonl` in `~/.config/deploys`. Der „Testlauf“ zeigt, was archiviert würde.
+- **Rückgängig:** Claudes Liste „Archiviert“, „Wiederherstellen“.
+- **Im Terminal** (die App muss laufen): `deploys claude status | list | archive <session_id> | open [<session_id>] | cleanup [--test]`.
+  `archive` archiviert genau diese Sitzung sofort.
+
 ## Tests
 
 `tests/localsessions-tests.sh` läuft auf erfundenen Dateien: `DEPLOYS_LOCAL_SESSIONS_FIXTURE` (ein Ordner mit einer
