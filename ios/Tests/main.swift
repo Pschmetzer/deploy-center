@@ -1596,7 +1596,7 @@ do {
     Stub.routes["/v1/services/srv-9/deploys?limit=15"] = (200, [:], #"[{"deploy":{"id":"d1","status":"brand_new_state","commit":{"id":3}},"cursor":"x"},{"other":1},{"deploy":null}]"#)
     let r = try? await Render(key: "k", session: Stub.session).history(PhoneProject(provider: .render, id: "srv-9", name: "odd"))
     check(r?.map(\.id) == ["d1"] && r?[0].state == "brand_new_state" && r?[0].sha == nil, "render history: odd rows are skipped, unknown state kept")
-    check(PhoneProject(provider: .render, id: "x", name: "n", latestState: "brand_new_state").group != .attention || true, "unknown states do not crash the rule")
+    check(PhoneProject(provider: .render, id: "x", name: "n", latestState: "brand_new_state").group == .live, "an unknown state is neither building nor failed")
 }
 
 // MARK: Nachträge: inbox views, reminder, recovery

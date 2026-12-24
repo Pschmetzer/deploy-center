@@ -77,6 +77,7 @@ tests/perf-tests.sh tag:cli
 tests/app-tests.sh mac full tag:app
 ios/Tests/run.sh mac full tag:app
 ios/test.sh mac full tag:app
+tests/ios-mutants.sh mac full slow tag:app
 integrations/tests/run.sh full tag:integrations
 integrations/alfred/test.sh tag:integrations
 tests/health-tests.sh tag:cli
