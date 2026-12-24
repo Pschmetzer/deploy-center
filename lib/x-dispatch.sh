@@ -295,10 +295,12 @@ dispatch_local() {
   [ -n "$cmd" ] || cmd="$(command -v claude 2>/dev/null)"
   if [ -z "$cmd" ]; then DISPATCH_WHY="the Claude Code CLI is not installed"; git -C "$d" worktree remove --force "$wt" >/dev/null 2>&1; jq -c --arg w "$DISPATCH_WHY" '.lastWhy = $w' <<<"$st"; return 0; fi
   # Its own session (setsid): launchd ends the process group of the agent with the run, and ended every session seconds after its start.
-  # The CLI's own login (never an API key from this shell).
-  local tools=() t
+  # The CLI's own login (never an API key from this shell). Nobody watches it: your MCP servers and the secrets of this shell
+  # stay out, as for a scan; what a push and a pull request need stays.
+  local tools=() t cleanenv=(-u ANTHROPIC_API_KEY)
+  while IFS= read -r t; do [ -z "$t" ] || cleanenv+=(-u "$t"); done < <(prscheck_secret_env | grep -vxE 'SSH_AUTH_SOCK|GH_TOKEN|GITHUB_TOKEN')
   while IFS= read -r t; do [ -z "$t" ] || tools+=("$t"); done < <(dispatch_conf | jq -r '.localTools[]')
-  ( cd "$wt" && umask 077 && exec perl -MPOSIX -e 'POSIX::setsid(); exec { $ARGV[0] } @ARGV; exit 127' env -u ANTHROPIC_API_KEY nohup "$cmd" -p "$prompt" --model "$(dispatch_conf | jq -r .model)" \
+  ( cd "$wt" && umask 077 && exec perl -MPOSIX -e 'POSIX::setsid(); exec { $ARGV[0] } @ARGV; exit 127' env "${cleanenv[@]}" nohup "$cmd" -p "$prompt" --model "$(dispatch_conf | jq -r .model)" --strict-mcp-config \
       --permission-mode acceptEdits --allowedTools ${tools[@]+"${tools[@]}"} --output-format json </dev/null >"$log" 2>&1 ) </dev/null >/dev/null 2>&1 &
   pid=$!
   DISPATCH_OK=1
