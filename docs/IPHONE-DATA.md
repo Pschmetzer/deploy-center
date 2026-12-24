@@ -80,6 +80,10 @@ after a tap and Face ID (or the device code); `ios/Tests/check-security.py` chec
 | `GET` | api.github.com | `/repos/{}` | whether the repo can be read, when it shows no team file | - |
 | `GET` | api.github.com | `/repos/{}/contents/{}` | the repo's deploy-center.json (in the project's folder, else at the root): team rules checked before a deploy, runbook, monitoring and incident links, severities | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/check-runs` | CI checks | - |
+| `GET` | api.github.com | `/repos/{}/environments` | environments and their protection rules, on "Policy in force" | - |
+| `GET` | api.github.com | `/repos/{}/deployments` | the newest deployments, to find those waiting for a review | - |
+| `GET` | api.github.com | `/repos/{}/deployments/{}/statuses` | whether such a deployment waits for a review | - |
+| `GET` | api.github.com | `/repos/{}/commits` | the newest commit of deploy-center.json, to say a change of the last 24 hours | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/status` | commit statuses | - |
 | `GET` | api.github.com | `/repos/{}/pulls/{}/reviews` | the reviews of the commit's pull requests, before a production deploy (approvals, changes requested) | - |
 | `GET` | api.github.com | `/repos/{}/issues` | open issues that name the commit, for their deploy-approved-by: labels | - |

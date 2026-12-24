@@ -73,6 +73,10 @@ nur nach einem Tipp und Face ID (oder dem Gerätecode); `ios/Tests/check-securit
 | `GET` | api.github.com | `/repos/{}` | ob das Repo lesbar ist, wenn es keine Teamdatei zeigt | - |
 | `GET` | api.github.com | `/repos/{}/contents/{}` | die deploy-center.json des Repos (im Ordner des Projekts, sonst in der Wurzel): Teamregeln, vor einem Deploy geprüft, Runbook-, Monitoring- und Vorfall-Links, Schweregrade | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/check-runs` | CI-Checks | - |
+| `GET` | api.github.com | `/repos/{}/environments` | Environments und ihre Schutzregeln, unter „Geltende Regeln“ | - |
+| `GET` | api.github.com | `/repos/{}/deployments` | die neuesten Deployments, um wartende Reviews zu finden | - |
+| `GET` | api.github.com | `/repos/{}/deployments/{}/statuses` | ob so ein Deployment auf ein Review wartet | - |
+| `GET` | api.github.com | `/repos/{}/commits` | der neueste Commit von deploy-center.json, um eine Änderung der letzten 24 Stunden zu nennen | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/status` | Commit-Status | - |
 | `GET` | api.github.com | `/repos/{}/pulls/{}/reviews` | die Reviews der Pull Requests des Commits, vor einem Produktions-Deploy (Freigaben, verlangte Änderungen) | - |
 | `GET` | api.github.com | `/repos/{}/issues` | offene Issues, die den Commit nennen, wegen ihrer deploy-approved-by:-Labels | - |

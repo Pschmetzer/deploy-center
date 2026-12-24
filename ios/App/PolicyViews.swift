@@ -31,6 +31,7 @@ struct PolicyView: View {
                 }
                 simulation(p)
                 rules(p)
+                HostProtectionSection(store: store, project: p)
                 fulfilment(p)
             }
         }
