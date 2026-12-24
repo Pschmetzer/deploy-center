@@ -52,6 +52,14 @@ struct DetailStatusSection: View {
                 rolling = nil
                 rolling = await store.rollingRelease(p)
             }
+            // A new deploy or a new state: the cache rarely holds it yet, so the host's history is read again.
+            .onChange(of: "\(p.liveId ?? "") \(p.latestState ?? "")") {
+                Task {
+                    guard let r = await store.history(p, quiet: true) else { return }
+                    records = r
+                    typical = BuildTime.typical(r)
+                }
+            }
             if let rolling { rollingRows(rolling, p) }
             LabeledContent(L("Platform", "Plattform")) {
                 iconText(DetailStatus.platformText(p.provider, kind: p.kind), DetailStatus.platformSymbol(p.provider))
@@ -127,7 +135,9 @@ struct DetailStatusSection: View {
                 } else { row }
             }
             // One clock for the times, so they move together.
-            let finished = p.building || p.failed ? nil : DetailCommits.lastFinished(records)
+            // Not from a history older than the newest attempt: it would name the build before.
+            let stale = p.latestAt.map { at in !records.contains { ($0.at ?? .distantPast) >= at.addingTimeInterval(-1) } } ?? false
+            let finished = p.building || p.failed || stale ? nil : DetailCommits.lastFinished(records)
             if (p.oldestPendingAt != nil && p.changed) || p.liveAt != nil || ((p.building || p.failed) && p.latestAt != nil) || finished != nil {
                 TimelineView(.periodic(from: .now, by: 30)) { ctx in
                     if let d = p.oldestPendingAt, p.changed {
@@ -168,7 +178,12 @@ struct DetailStatusSection: View {
                 }
             } label: {
                 LabeledContent(L("Hide and mute", "Ausblenden und stumm")) {
-                    Text(hiddenUntil.map { L("until \($0.formatted(date: .omitted, time: .shortened))", "bis \($0.formatted(date: .omitted, time: .shortened))") } ?? L("off", "aus"))
+                    // Not today: with weekday and date, or a week's hiding reads like a few hours.
+                    Text(hiddenUntil.map { end in
+                        let time = Date.FormatStyle(date: .omitted, time: .shortened)
+                        let when = end.formatted((Calendar.current.isDateInToday(end) ? time : time.weekday(.abbreviated).day().month()).locale(appLocale))
+                        return L("until \(when)", "bis \(when)")
+                    } ?? L("off", "aus"))
                 }
             }
             .sensoryFeedback(.selection, trigger: hiddenUntil)
