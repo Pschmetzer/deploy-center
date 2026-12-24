@@ -112,7 +112,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     func committed(from before: Snapshot) {
         undo?.registerUndo(withTarget: self) { p in MainActor.assumeIsolated { p.restore(before) } }
         // Undone back to what is in the file, there is nothing to save.
-        dirty = !NSDictionary(dictionary: whole).isEqual(to: saved)
+        dirty = !LookStore.same(whole, saved)
         // Markers and subtitle lines are no part of the composition: the preview stays, only the views redraw.
         if Self.onlyTextChanged(before, snapshot) { objectWillChange.send() } else { version += 1 }
         keepDraft()
@@ -583,13 +583,13 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             guard a.runModal() == .alertSecondButtonReturn else { return }
         }
         stampSubtitles()
-        doc = whole
+        let out = whole   // `doc` keeps the layout the editor reads
         Self.keepVersion(of: url)
         let bak = url.appendingPathExtension("bak")
         if !FileManager.default.fileExists(atPath: bak.path) { try? FileManager.default.copyItem(at: url, to: bak) }
         do {
-            try Self.write(doc, to: url)
-            onDisk = try? Data(contentsOf: url); saved = doc
+            try Self.write(out, to: url)
+            onDisk = try? Data(contentsOf: url); saved = out
             dirty = false; dropDraft()
             note = L("Saved. Ask Claude to render it again with OpenMontage.", "Gespeichert. Claude kann es jetzt mit OpenMontage neu rendern.")
         } catch { note = error.localizedDescription }

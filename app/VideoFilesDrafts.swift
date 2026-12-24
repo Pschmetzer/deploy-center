@@ -35,7 +35,7 @@ extension VideoProject {
 
     /// What a crash left unsaved, when it is not what the file already says.
     var draft: [String: Any]? {
-        guard readable, let o = Self.read(draftFile), !NSDictionary(dictionary: o).isEqual(to: whole) else { return nil }
+        guard readable, let o = Self.read(draftFile), !LookStore.same(o, whole) else { return nil }
         return o
     }
     func offerDraft() {
