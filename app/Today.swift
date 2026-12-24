@@ -129,6 +129,7 @@ enum TodaySummary {
 extension Store {
     private static var todayWatch: AnyCancellable?
     private static var journalCache: (stamp: Date?, size: Int, entries: [JournalEntry])?
+    private static var journalLoading = false
 
     /// The sources the "Today" widget shows change on their own clocks: write the snapshot after each (it is
     /// written only when its content changed).
@@ -168,7 +169,7 @@ extension Store {
         let extra = TodaySummary.macExtra(perf: freshPerf, thermal: ProcessInfo.processInfo.thermalState, brakeFile: brake, now: now,
                                           celsius: PerfMonitor.shared.cpuCelsius, history: Self.macHistory(now))
         var today = TodaySummary.make(now: now, desktop: DesktopSessionsMonitor.shared.snapshot, cloud: SessionsWatch.shared.report,
-                                 prs: PRsWatch.shared.report, level: level, memory: freshMemory, journal: Self.todayJournal(),
+                                 prs: PRsWatch.shared.report, level: level, memory: freshMemory, journal: todayJournal(),
                                  failed: failed, demo: Demo.on, extra: extra)
         let control = SessionControlStore.shared
         if control.loaded && control.failed == nil {
@@ -191,13 +192,26 @@ extension Store {
         return steps
     }
 
-    /// The journal's newest entries, read again only when the file changed.
-    private static func todayJournal() -> [JournalEntry] {
+    /// The journal's newest entries as last read. A changed file is read off the main thread; until that is
+    /// done the last entries count, then the views and the widget snapshot are brought up to date.
+    func todayJournal() -> [JournalEntry] {
         let attrs = try? FileManager.default.attributesOfItem(atPath: Journal.url.path)
         let stamp = attrs?[.modificationDate] as? Date, size = (attrs?[.size] as? NSNumber)?.intValue ?? 0
-        if let c = journalCache, c.stamp == stamp, c.size == size { return c.entries }
-        let entries = Journal.load(limit: 300)
-        journalCache = (stamp, size, entries)
-        return entries
+        if let c = Self.journalCache, c.stamp == stamp, c.size == size { return c.entries }
+        if !Self.journalLoading {
+            Self.journalLoading = true
+            Task { [weak self] in
+                let entries = await Task.detached(priority: .utility) { Journal.load(limit: 300) }.value
+                // The stamp from before the read: a line written meanwhile makes the next call read again.
+                Self.journalCache = (stamp, size, entries)
+                Self.journalLoading = false
+                self?.objectWillChange.send()
+                self?.writeSnapshot()
+            }
+        }
+        return Self.journalCache?.entries ?? []
     }
+
+    /// False until the first read is done: a snapshot from before it would say nothing was deployed today.
+    static var journalRead: Bool { journalCache != nil }
 }

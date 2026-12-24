@@ -127,3 +127,18 @@ func suite_today() {
     let macData = (try? DeploySnapshot.encoder.encode(withExtra.mac)) ?? Data()
     expect("mac load: round trip", (try? DeploySnapshot.decoder.decode(DeploySnapshot.Today.Mac.self, from: macData)) == withExtra.mac, true)
 }
+
+/// On its own and late in main.swift: spinning the run loop also runs what earlier suites left queued.
+func suite_today_journal() {
+    // The journal is read off the main thread: a call never waits for it, a later one has the entry.
+    MainActor.assumeIsolated {
+        let store = Store()
+        Journal.append(JournalEntry(platform: "Vercel", name: "app", result: "live", seconds: 30, detail: nil))
+        Journal.flush()
+        let before = store.todayJournal().count
+        let end = Date().addingTimeInterval(5)
+        while store.todayJournal().count == before && Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+        expect("today: a new journal line arrives after the background read", store.todayJournal().count > before, true)
+        expect("today: the journal counts as read", Store.journalRead, true)
+    }
+}

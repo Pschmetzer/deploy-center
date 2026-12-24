@@ -1,0 +1,1 @@
+- Mac app: a long history is now read in the background for the control room and the "Today" widget, so the window no longer stutters after a deploy.

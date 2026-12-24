@@ -32,6 +32,8 @@ extension Store {
         // Free space for the autopilot part: the disk model's own timer only runs once a disk view was open.
         DiskModel.shared.poll()
         var snap = makeSnapshot()
+        // The first read of the journal is under way; it writes the snapshot when it is done.
+        guard Self.journalRead else { return }
         // Load and temperature only when they moved: else every reading would reload the widgets.
         let mac = MacLoadHistory.calmed(snap.today?.mac, last: Self.lastSnapshot?.today?.mac)
         snap.today?.mac = mac

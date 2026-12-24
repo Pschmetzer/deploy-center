@@ -4,15 +4,15 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 
 ## Mac-App und Widgets
 
-- `app/Today.swift` — `todayJournal()` reads the journal on the main thread again whenever it changed (called from `makeSnapshot`).
-- Spar-Banner: Zeitstempel "as of 4 days ago" mit Knopf "Neu berechnen" (`Savings.swift`).
+- [x] `app/Today.swift` — `todayJournal()` reads the journal on the main thread again whenever it changed (called from `makeSnapshot`). (Status: PR, [dc-task:2908697363])
+- [x] Spar-Banner: Zeitstempel "as of 4 days ago" mit Knopf "Neu berechnen" (`Savings.swift`). (erledigt: die Zeile zeigt das Alter und „Neu berechnen“, `SavingsEntry.ledgerLine`) [dc-task:0822285461]
 - "Same changes as above" (`Row.swift`): beide Zeilen gemeinsam anhaken und in fester Reihenfolge deployen.
 - [x] Zeilen mit offenem Fix-PR bekommen eine eigene Markierung in der Sortierung „Wartende zuerst“. (Status: PR, [dc-task:2581646193])
 - [rejected: die Palette führt schon die Liste „Zuletzt“ (`paletteRecent`, die acht zuletzt ausgeführten Befehle, auch Projekt-Befehle wie Log und Notiz, neueste zuerst, mit Bonus bei der Suche); eine zweite Liste wäre doppelt] „Zuletzt angesehen“-Liste in der Befehlspalette. [dc-task:1690401377]
 - [x] Hinweis, wenn die Suche nur durch einen versteckten Anbieter-Tab leer bleibt. (Status: PR, [dc-task:1155467166])
 - [x] Zeile: Tooltip am „fehlgeschlagen“-Text mit dem Fehler in einem Satz. (Status: PR, [dc-task:1132021066])
 - [x] „Alle Gruppen“-Zustand pro Anbieter-Tab getrennt merken. (Status: PR, [dc-task:2194978044])
-- Store.swift – Der Projektbudget-Alarm hat einen Schlüssel pro Tag für "nahe" und "über": wer morgens "nahe" bekam, hört "über Budget" erst morgen (das Monatsbudget hat …
+- [x] Store.swift – Der Projektbudget-Alarm hat einen Schlüssel pro Tag für "nahe" und "über": wer morgens "nahe" bekam, hört "über Budget" erst morgen (das Monatsbudget hat … (erledigt: „nahe“ und „über“ haben eigene Tages-Schlüssel, `checkProjectBudgets`) [dc-task:1870010573]
 - Store.swift – `checkProviders` meldet jeden `indicator != "none"`, also auch geplante Wartung oder eine kleine Störung einer fremden Komponente (E-Mail, Dashboard) als …
 - Store.swift – Einfache Toasts, die hinter einem Undo-Toast wegfallen (mehr als zwei), sind weg; nur `say()` schreibt in die Meldungen.
 - Store.swift – `noteResponseTime` vergleicht nur mit dem einen Vorgängerwert: ein Kaltstart direkt nach dem Deploy löst "antwortet langsamer" aus.
