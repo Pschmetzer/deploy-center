@@ -234,6 +234,7 @@ deploys price-radar [--days 30] [--json]   # has the host changed its prices? bi
 deploys mail-check <domain> [--selector <name>] [--json]   # SPF, DKIM and DMARC of a mail domain (exit 1: missing or weak)
 deploys memo [<project>] ["text"|--clear] [--json]   # a sticky note per project ("do not deploy until the client says so")
 deploys new-deps <project> [--json]                  # new npm packages in the waiting code, with licence and age (exit 1: very new or risky licence, or a lockfile changed without any package.json)
+deploys affected <package>[@version] [--json]       # which live projects hold an npm package: resolved versions, direct or indirect, from the npm or pnpm lockfile at the live commit (gh; exit 1: found, 3: none found but a project could not be checked)
 deploys subs [add <name> <amount> month|year [--renews <date>]|remove <name>] [--json]   # the services you pay for, per month and by renewal date
 deploys cache-cost [--days 7] [--minutes 60] [--json]   # tokens spent re-reading long sessions after the prompt cache went cold
 deploys card [<project>] [set <field> <value>|todo "text"|drop <n>|remove] [--json]   # a profile per project: purpose, domain, revenue, contact, level (critical|normal|playground), goal date and what is left; critical first
