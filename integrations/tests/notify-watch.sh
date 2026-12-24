@@ -50,6 +50,12 @@ w --now $t0 >/dev/null
 contains "a second line in the same second is new" "$(posts)" 'api-two is Rolled back'
 : > "$tmp/posts"
 
+# Railway and Northflank: a name with one "/" (project/service) is a project like any other.
+add '{"at":"2026-12-11T10:01:30Z","platform":"Railway","name":"shop/web","result":"failed"}'
+w --now $t0 >/dev/null
+contains "a failed project/service is posted" "$(posts)" 'shop/web'
+: > "$tmp/posts"
+
 # The CLI's own chores are not deploys.
 add '{"at":"2026-12-11T10:02:00Z","platform":"cli","name":"disk","result":"live"}' '{"at":"2026-12-11T10:02:00Z","platform":"Vercel","name":"site-one","result":"preview"}'
 expect "disk lines and previews are not posted" "$(w --now $t0 >/dev/null; posts | wc -l | tr -d ' ')" 0

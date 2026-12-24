@@ -17,7 +17,7 @@ control_loop_now() { if [ -n "${DEPLOYS_CONTROL_LOOP_NOW:-}" ]; then echo "$DEPL
 
 # control_loop_facts <transcript> [<n>] [<minutes>]: {session, folder, kind, count, what, since} when, within the last
 # <minutes> of the transcript, one error text (kind "error": numbers and spaces do not count) or one tool call with the
-# same input (kind "call") came <n> times or more; else null. The most repeated wins, an error before a call. Only the
+# same input (kind "call", counted again after each Edit or Write: test, change, test is no loop) came <n> times or more; else null. The most repeated wins, an error before a call. Only the
 # last 600 lines are read; `what` is cut to 100 characters with keys masked.
 control_loop_facts() {
   local p="$1" n="${2:-$(control_loop_n)}" m="${3:-$(control_loop_min)}" out
@@ -29,16 +29,18 @@ control_loop_facts() {
     def short: gsub("\\s+"; " ") | ltrimstr(" ") | .[0:100];
     [split("\n")[] | fromjson? | objects] as $all
     | [$all[] | . + {t: ((.timestamp // "") | sub("\\.[0-9]+"; "") | (try fromdateiso8601 catch null))} | select(.t != null and .t >= $since)] as $l
-    | ([$l[] | select(.type == "assistant") | .t as $t | .message.content[]? | objects | select(.type == "tool_use")
-        | select(.name as $x | $skip | index($x) | not)
-        | {id, t: $t, k: ({name, input} | tojson),
-           what: (.name + " " + ((.input.command // .input.file_path // .input.url // .input.pattern // (.input | tojson)) | tostring | short))}]
-       | unique_by(.id)) as $calls
+    | ([$l | to_entries[] | select(.value.type == "assistant") | .key as $i | .value.t as $t | .value.message.content[]? | objects
+        | select(.type == "tool_use") | {id, name, input, t: $t, i: $i}] | unique_by(.id)) as $uses
+    | ([$uses[] | select(.name | IN("Edit", "Write", "MultiEdit", "NotebookEdit")) | .i]) as $edits
+    | ([$uses[] | select(.name as $x | $skip | index($x) | not)
+        | .i as $i
+        | {id, t, seg: ([$edits[] | select(. < $i)] | length), k: ({name, input} | tojson),
+           what: (.name + " " + ((.input.command // .input.file_path // .input.url // .input.pattern // (.input | tojson)) | tostring | short))}]) as $calls
     | [$l[] | select(.type == "user") | .t as $t | .message.content[]? | objects | select(.type == "tool_result" and .is_error == true)
         | (.content | txt) as $x | select($x != "")
         | {t: $t, k: ($x | gsub("[0-9]+"; "#") | gsub("\\s+"; " ") | .[0:200]), what: ($x | short)}] as $errs
     | ([$errs | group_by(.k)[] | select(length >= $n) | {kind: "error", count: length, what: .[-1].what, since: (map(.t) | min)}]
-       + [$calls | group_by(.k)[] | select(length >= $n) | {kind: "call", count: length, what: .[-1].what, since: (map(.t) | min)}])
+       + [$calls | group_by([.k, .seg])[] | select(length >= $n) | {kind: "call", count: length, what: .[-1].what, since: (map(.t) | min)}])
     | sort_by(-.count, (if .kind == "error" then 0 else 1 end)) | .[0] // null
     | if . == null then null else
         {session: ([$all[] | .sessionId // empty][0] // ($f | split("/") | last | sub("\\.jsonl$"; ""))),
