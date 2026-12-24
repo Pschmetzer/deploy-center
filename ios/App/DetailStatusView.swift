@@ -95,7 +95,7 @@ struct DetailStatusSection: View {
                     if let b = rb.branch { LabeledContent("Branch", value: b) }
                 }
             }
-            if let h = p.otherHost { LabeledContent(L("Host", "Host"), value: L("on \(h): commits are not read (GitHub only)", "auf \(h): Commits werden nicht gelesen (nur GitHub)")) }
+            if let h = p.otherHost { LabeledContent(L("Git host", "Git-Host"), value: L("on \(h): commits are not read (GitHub only)", "auf \(h): Commits werden nicht gelesen (nur GitHub)")) }
             if let d = p.shownDomain {
                 let u = DetailStatus.domainURL(d), more = p.shownMoreDomains
                 LabeledContent(L("Domain", "Domain")) {

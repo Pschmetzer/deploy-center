@@ -300,7 +300,7 @@ private struct AuditEntryView: View {
             Section {
                 field(L("Time", "Zeit"), time)
                 field(L("Project", "Projekt"), hidden ? "" : row.name)
-                field(L("Host", "Anbieter"), row.platform)
+                field(L("Platform", "Plattform"), row.platform)
                 field(L("By", "Wer"), hidden ? "" : row.by)
                 field(L("Account", "Konto"), hidden ? "" : row.account)
             }

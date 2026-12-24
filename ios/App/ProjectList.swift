@@ -644,8 +644,8 @@ struct ProjectList: View {
             }
             // The hosts are here, not in the scope bar (ui 69).
             if Set(store.projects.map(\.provider)).count > 1 {
-                Picker(L("Host", "Anbieter"), selection: Binding(get: { scope == .vercel || scope == .render ? scope : .all }, set: { scope = $0 })) {
-                    Text(L("All hosts", "Alle Anbieter")).tag(Scope.all)
+                Picker(L("Platform", "Plattform"), selection: Binding(get: { scope == .vercel || scope == .render ? scope : .all }, set: { scope = $0 })) {
+                    Text(L("All platforms", "Alle Plattformen")).tag(Scope.all)
                     Text("Vercel").tag(Scope.vercel)
                     Text("Render").tag(Scope.render)
                 }
