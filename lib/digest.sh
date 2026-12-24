@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 # lib/digest.sh — `deploys digest`: the last days (a week by default) from the journal, as a few lines or JSON.
 #
-#   deploys digest [--days 7] [--json | --format markdown] [--no-savings]
+#   deploys digest [--days 7] [--json | --format markdown | --format sentences] [--no-savings]
+#                  sentences: the week in three plain sentences (deploys and failures with their days, busiest day, cost)
 #   deploys digest --by-owner [--days 7] [--json]     the same journal per owner of owners.json (lib/x-owners.sh)
 #                  [--min-group 5]                    fewer owners than that: only the totals (no view per person;
 #                                                     DEPLOYS_MIN_GROUP sets it for every run)
@@ -88,6 +89,23 @@ digest_print() {
      else "  Savings (estimate, since auto-deploy went off\(if .savings.since then " on " + .savings.since else "" end)): \(.savings.skippedBuilds) builds skipped\(if .savings.usd != null then ", about $\(.savings.usd)" else ", price unknown (deploys price set)" end)" end)'
 }
 
+# digest_sentences: stdin is digest JSON; the week in three plain sentences for a customer or the team (no tables, no
+# names of people). Figures only from the journal; the cost is the estimate of Claude Code and the savings estimate.
+digest_sentences() {
+  jq -r '
+    def plural($n; $w): "\($n) \($w)\(if $n == 1 then "" else "s" end)";
+    def per: if .days == 7 then "This week" elif .days == 1 then "Today" else "In the last \(.days) days" end;
+    if .entries == 0 then "\(per): nothing was deployed.", "Nothing in the journal for this time.", "No costs to report."
+    else
+      ([.lastFailures[]? | select((.t | type) == "number") | .t | strflocaltime("%A")] | unique) as $fd
+      | "\(per) there were \(plural(.deploys; "deploy")) and \(if .failures == 0 then "no failures" else plural(.failures; "failure") + (if (.lastFailures | length) == .failures and ($fd | length) > 0 then (if ($fd | length) == 1 then ", on " + $fd[0] else ", on " + ($fd[0:-1] | join(", ")) + " and " + $fd[-1] end) else "" end) end)\(if .rollbacks > 0 then ", \(.rollbacks) rolled back" else "" end).",
+      (if .busiestDay then "The busiest day was \(.busiestDay.day | strptime("%Y-%m-%d") | mktime | strftime("%A")) with \(plural(.busiestDay.deploys; "deploy"))\(if ((.projects // []) | length) > 0 then "; the busiest project was \(.projects[0].name)" else "" end)." else "No single day stood out." end),
+      ([ (if .claude and .claude.usd != null then "Claude Code cost about $\(.claude.usd) (estimate)" else empty end),
+         (if .savings and .savings.usd != null then "skipped builds saved about $\(.savings.usd) (estimate)" else empty end) ]
+       | if length == 0 then "No costs are recorded for this time." else "\(join(" and ") | .[0:1] | ascii_upcase)\(join(" and ") | .[1:])." end)
+    end'
+}
+
 # digest_markdown: stdin is digest JSON; the same facts as Markdown (a heading, a list, tables) for a wiki or a chat.
 # Texts from the journal are written into table cells with | and line breaks made harmless.
 digest_markdown() {
@@ -131,8 +149,8 @@ digest_main() {
       --no-savings) savings=0 ;;
       --by-owner) byowner=1 ;;
       --min-group) case "${2:-}" in ''|*[!0-9]*) die_usage "--min-group takes a number of owners, like 5" ;; esac; kmin="$2"; shift ;;
-      --format) fmt="${2:-}"; shift; case "$fmt" in markdown|text|json) ;; *) die_usage "--format is markdown, text or json" ;; esac ;;
-      *) die "Unknown option $1. Usage: deploys digest [--days 7] [--json | --format markdown] [--no-savings] [--by-owner [--min-group 5]]" ;;
+      --format) fmt="${2:-}"; shift; case "$fmt" in markdown|text|json|sentences) ;; *) die_usage "--format is markdown, text, sentences or json" ;; esac ;;
+      *) die "Unknown option $1. Usage: deploys digest [--days 7] [--json | --format markdown|sentences] [--no-savings] [--by-owner [--min-group 5]]" ;;
     esac
     shift
   done
@@ -172,6 +190,8 @@ digest_main() {
   out="$(jq -c --argjson h "$hl" '. + {highlights:$h}' <<<"$out")"
   [ "$fmt" != json ] || json=1
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"
+  elif [ "$fmt" = sentences ]; then
+    digest_sentences <<<"$out"
   elif [ "$fmt" = markdown ]; then
     digest_markdown <<<"$out"
     jq -r 'if (.highlights | length) > 0 then "", "What changed:", "", (.highlights[] | "- \(.name): \(.titles | join("; "))\(if .more > 0 then " (+\(.more))" else "" end)") else empty end' <<<"$out"
