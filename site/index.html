@@ -56,13 +56,11 @@
     <a class="opt" href="#features">Features</a>
     <a class="opt" href="#prs">Pull requests</a>
     <a href="#ai">Claude &amp; Autofix</a>
-    <a class="opt opt2" href="#safe">Safe deploys</a>
     <a class="opt opt2" href="#mac">Mac health</a>
     <a class="opt" href="#everywhere">Widgets &amp; iPhone</a>
     <a class="opt opt2" href="#faq">FAQ</a>
     <a href="/docs/getting-started/">Docs</a>
     <a href="/guides/">Guides</a>
-    <a class="opt opt2" href="/vercel-build-cost-calculator/">Calculator</a>
     <a class="opt opt2" href="/de/" hreflang="de" lang="de">Deutsch</a>
     <a class="gh" href="https://github.com/Pschmetzer/deploy-center">GitHub<span aria-hidden="true"> ★</span></a>
     <button class="theme" type="button" aria-label="Switch to light mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
@@ -104,7 +102,7 @@
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>
       Star on GitHub</a>
   </div>
-  <ul class="trust"><li>Free and open source (MIT)</li><li>macOS 15+, Apple silicon and Intel</li><li>Signed and notarized</li><li>No account, no telemetry</li></ul>
+  <ul class="trust"><li>Free and open source (MIT)</li><li>macOS 15+, Apple silicon and Intel</li><li><a href="/docs/verify/">Signed and notarized</a></li><li>No account, no telemetry</li></ul>
 
   <div class="install">
     <div class="tabs" role="tablist" aria-label="Install">
@@ -127,7 +125,7 @@ curl -fsSL https://deploycenter.app/install.sh | sh</pre><button type="button" d
 shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button" data-copy="shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip" aria-label="Copy the checksum command">Copy</button></div>
   </div>
   <p class="onphone"><a href="mailto:?subject=Deploy%20Center&amp;body=https%3A%2F%2Fgithub.com%2FPschmetzer%2Fdeploy-center%2Freleases%2Flatest">On a phone? Email yourself the download link for your Mac</a></p>
-  <p class="small" id="version">Version 0.18.0 · <a href="/docs/changelog/">What’s new</a> · <a href="https://github.com/Pschmetzer/deploy-center/releases">All releases</a> · <a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download the zip</a> · <a href="/docs/verify/">Verify a release</a></p>
+  <p class="small" id="version">Version 0.18.0 · <time datetime="2026-12-20">20 December 2026</time> · <a href="/docs/changelog/">What’s new</a> · <a href="https://github.com/Pschmetzer/deploy-center/releases">All releases</a> · <a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download the zip</a> · <a href="/docs/verify/">Verify a release</a></p>
   <span class="sr" aria-live="polite" id="copied"></span>
 
   <div class="stage">
@@ -488,7 +486,7 @@ shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button
   <h2>Everything around a deploy.</h2>
   <p class="sub">For people with many projects and little patience.</p>
   <ul class="list">
-    <li><b>What is waiting</b>Commits and merged PRs not live yet, per project and in total. <a href="/docs/numbers/">How it counts</a></li>
+    <li><b>What is waiting</b>Commits and pull requests that are merged into your production branch but not live yet, per project and in total. <a href="/docs/numbers/">How waiting pull requests are counted</a></li>
     <li><b>Preview and rollback</b>On the hosts that support them, from the row menu or <span class="kbd">⌘K</span>.</li>
     <li><b>Groups in order</b>Backend first, then frontend; each waits until the one before is live.</li>
     <li><b>Readable build logs</b>Errors in red, errors only, jump to the first error, and what is new since the last good build. <a href="/guides/read-a-failed-build-log-quickly/">The guide</a></li>
@@ -656,6 +654,8 @@ shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button
       <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/roadmap/">Roadmap</a></li>
       <li><a href="/faq/">Questions</a></li>
+      <li><a href="/start/">Start here</a></li>
+      <li><a href="/search/">Search</a></li>
       <li><a href="/docs/integrations/">Integrations</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/SECURITY.md">Security</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CONTRIBUTING.md">Contributing</a></li>

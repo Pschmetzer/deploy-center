@@ -1,0 +1,2 @@
+- JSON Schemas for the answers of `deploys changed`, `list`, `status`, `deploy`, `deploy-changed`, `history`, `ci` and `window` (`docs/schema/`, also at deploycenter.app/schema/), checked against what the commands print.
+- Docs: a page "Upgrading" says what behaves differently since which release and how to turn it back; the FAQ answers what happens to Vercel deploy hooks and whether previews can stay on.

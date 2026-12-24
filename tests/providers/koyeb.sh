@@ -103,6 +103,8 @@ expect "cancel: odd ids never reach the API" "$( : > "$CALLS"; (koyeb_cancel svc
 # logs: the newest deployment's build log, oldest line first, control characters gone; --runtime for the service's own
 expect "logs: build log, oldest first, no escape characters" "$(koyeb_logs svc-alpha 200 | tr '\n' '|')" "Step 1: clone[2J|Step 2: build|"
 expect "logs: --runtime reads the service's log" "$(koyeb_logs svc-alpha 200 --runtime)" "listening on 8000"
+: > "$CALLS"; koyeb_logs svc-alpha 200 dep-alpha-3 >/dev/null 2>&1
+expect "logs: a named deployment is read from when it was made, not the API's last 15 minutes" "$(grep -c 'logs/query?type=build&deployment_id=dep-alpha-3&start=2026-03-02T10%3A00%3A00Z&' "$CALLS")" "1"
 expect "logs: an odd deployment id is refused before a call" "$( : > "$CALLS"; (koyeb_logs svc-alpha 10 'a/b') >/dev/null 2>&1; echo "$?:$(grep -c '^curl' "$CALLS")")" "1:0"
 
 doc="$(koyeb_doctor)"

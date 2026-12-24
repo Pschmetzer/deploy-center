@@ -216,6 +216,24 @@ contains "check-site: names the canonical" "$out" "canonical https://deploycente
 page docs/a/index.html /docs/a/ '<p id="x">a</p><p id="x">b</p>'
 out="$(python3 "$repo/scripts/check-site.py" "$site" 2>&1)"; expect "check-site: an id used twice fails" "$?" 1
 contains "check-site: names the id" "$out" 'id="x" is used twice'
+page docs/a/index.html /docs/a/ '<details><summary>q</summary><p>run <code>deploys rollback <id></code></p></div>'
+out="$(python3 "$repo/scripts/check-site.py" "$site" 2>&1)"; expect "check-site: wrong nesting fails" "$?" 1
+contains "check-site: names the placeholder read as a tag" "$out" '<id> is still open at </code>'
+contains "check-site: names the stray end" "$out" '</div> without a start'
+
+# --- new-guide.py: the template makes two pages that fit in, and a second run adds nothing twice ------------
+ng="$tmp/ng"; mkdir -p "$ng/scripts" "$ng/site/de"; cp "$repo/scripts/new-guide.py" "$ng/scripts/"
+cp -R "$repo/site/guides" "$ng/site/"; cp -R "$repo/site/de/anleitungen" "$ng/site/de/"; cp "$repo/site/sitemap.xml" "$repo/site/llms.txt" "$ng/site/"
+expect "new-guide: the template is complete" "$(python3 "$ng/scripts/new-guide.py" "$repo/examples/guide-template.md" --check)" "new-guide: the file is complete"
+python3 "$ng/scripts/new-guide.py" "$repo/examples/guide-template.md" >/dev/null; python3 "$ng/scripts/new-guide.py" "$repo/examples/guide-template.md" >/dev/null
+new=turn-off-auto-deploy-on-example-host
+expect "new-guide: one card and one list entry, also after a second run" "$(grep -c "$new" "$ng/site/guides/index.html")" 2
+expect "new-guide: one line in llms.txt, two addresses in the sitemap" "$(grep -c "$new" "$ng/site/llms.txt") $(grep -c "$new\|auto-deploy-bei-example-host" "$ng/site/sitemap.xml")" "1 2"
+expect "new-guide: the FAQ is in the JSON-LD of both languages" \
+  "$(for f in "$ng/site/guides/$new" "$ng/site/de/anleitungen/auto-deploy-bei-example-host-abschalten"; do sed -n '/ld+json/,/<\/script>/p' "$f/index.html" | sed '1d;$d' | jq '[.[] | select(.["@type"] == "FAQPage") | .mainEntity[]] | length'; done | tr '\n' ' ')" "2 2 "
+sed '/^=== de/,$d' "$repo/examples/guide-template.md" > "$tmp/half.md"
+out="$(python3 "$ng/scripts/new-guide.py" "$tmp/half.md" --check 2>&1)"; expect "new-guide: a file without German is not complete" "$?" 1
+contains "new-guide: says what is missing" "$out" "no part '=== de'"
 
 page docs/a/index.html /docs/a/ ''
 sed -i.bak 's/"@type": "WebPage"/"@type": "WebPage",/' "$site/index.html"

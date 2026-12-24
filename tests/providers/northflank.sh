@@ -41,7 +41,7 @@ expect "json: every row has a latestId key (IDEAS 34)" "$(northflank_json | jq -
 expect "json: the key is read once, not for every page and build" "$(: > "$tmp/keys"; key_of() { echo x >> "$tmp/keys"; printf '%s' tok; }; northflank_json >/dev/null; wc -l < "$tmp/keys" | tr -d ' ')" "1"
 : > "$CALLS"; northflank_json >/dev/null
 expect "json: the second page was asked for with its cursor" "$(grep -c 'projects?per_page=100&cursor=c2' "$CALLS")" "1"
-expect "json: no build is read for an image service" "$(grep -c 'extra/services/epsilon/builds' "$CALLS")" "0"
+expect "json: no build is read for an image service" "$(grep -c 'extra/services/epsilon/build' "$CALLS")" "0"
 pg="$tmp/fx"; mkdir -p "$pg"; cp -R "$PWD/tests/fixtures/northflank" "$pg/northflank"
 printf '%s\n503\n' '{"error":{"message":"unavailable"}}' > "$pg/northflank/GET_v1_projects_extra_services_per_page_100.json"
 out="$(FIXTURES="$pg" northflank_json 2>"$tmp/nf.err")"

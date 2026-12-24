@@ -305,6 +305,7 @@ deploys disk clear media-caches [--yes] [--json]   # Render Files und Proxy Medi
 deploys disk clear dev-caches [--yes] [--json]   # Gradle-Caches, Cargo-Registry, Go-Modul-Cache (go clean -modcache), Xcodes Dokumentations-Cache und SwiftUI-Vorschau-Simulatoren; ein Werkzeug wird übersprungen, solange es baut (ohne --yes ein Plan)
 deploys disk clear android-avds [--json] | --yes --only <folder>   # virtuelle Android-Geräte mit ihren App-Daten; einzeln in den Papierkorb, nicht solange ein Emulator läuft
 deploys disk clear derived-data [--json] | --yes [--only <folder>]   # Xcode DerivedData je Projekt aufgelistet; --yes löscht die Ordner gelöschter Projekte, --only einen Ordner; nicht solange Xcode oder ein Build läuft
+deploys dev start <projekt> [<ordner>] | list | stop      # startet "run" aus deiner eigenen ~/.config/deploys/test-logins-config.json ({"<projekt>": {"run": "npm run dev", "path": "~/Code/x"}}) in einem Worktree mit freiem Port (PORT, {port}); stop beendet nur, was es gestartet hat
 deploys worktree-deps <worktree> | --hook [--json]   # ein verknüpfter Worktree bekommt die node_modules des Haupt-Checkouts als APFS-Klon (cp -c -R), wenn seine Lockfiles byte-identisch sind (macOS; docs/CLAUDE-CODE.md hat den Hook)
 deploys disk clear docker-volumes [--yes] [--json]   # docker volume prune -f: Volumes, die kein Container nutzt, mit ihren Daten (ohne --yes ein Plan; nie automatisch)
 deploys disk clear tm-snapshots [--yes] [--json]   # lokale Time-Machine-Snapshots (com.apple.TimeMachine.*) einzeln mit tmutil deletelocalsnapshots <Datum>; Update-Snapshots bleiben; kann Administratorrechte brauchen (dann wird der Befehl gezeigt, nie mit sudo ausgeführt); nie automatisch
@@ -470,6 +471,7 @@ deploys <p> deploy <name> [--preview]   # ein Deploy starten
 deploys <p> rollback <name>
 deploys <vercel|netlify|cloudflare|firebase> previews <project>   # neueste Vorschau je Pull Request (Cloudflare: je Branch; Firebase: je Preview-Channel, mit Ablaufzeit) mit URL (JSON, nur lesend)
 deploys preview-links [--pr <n>|<owner/name>#<n>|--branch <b>] [--repo <owner/name>] [--all] [--project <p>]... [--markdown] [--json]   # die Vorschau-Adresse jedes Projekts in einer Liste: die neueste fertige Vorschau je Projekt, oder mit --pr 42 dieser Pull Request über alle Projekte (--branch dasselbe für einen Branch; nicht fertige dann mit ihrem Zustand; eine Nummer gilt je Repo, bei mehreren Repos fragt es nach --repo oder owner/name#42); --all jede fertige Vorschau, nicht nur die neueste; --markdown eine Liste zum Einfügen in einen Pull Request. Die Mac-App kopiert dieselbe Liste aus der Befehlspalette (⌘K, „Vorschau-Links kopieren“). Nur lesend
+deploys shot-diff <project|url> [<other url>|--preview] [--no-save] [--json]   # Bilder der Live-Seite und einer Vorschau (oder des letzten Bilds) und wie viel abweicht; oberste 1280x1600 Pixel, unsichtbarer, schon installierter Browser, nie dein Profil
 deploys conflicts [--repo <owner/name>]... [--json]   # deine offenen Pull Requests, die dieselben Dateien ändern (verglichen werden die ersten 100 Dateien, gleiches Repo und gleicher Basis-Branch), mit einer vorgeschlagenen Merge-Reihenfolge: die kleinste zuerst (Zeilen hinzugefügt und gelöscht), dann die älteste. Nur Anzeige und Vorschlag: nichts wird zurückgehalten, gemergt oder rebased. Die Mac-App zeigt es in Einstellungen → Deploy, „Pull Requests, die sich in die Quere kommen“. Nur lesend
 deploys overlap [--repo <owner/name>]... [--similar 0.5] [--hours 72] [--notify] [--json]   # Doppelarbeit: deine offenen Pull Requests, Sitzungs-Branches ohne einen (claude/ in den Repos von `deploys sessions`) und die Claude-Code-Sitzungen auf diesem Mac, die eine Datei teilen oder einen ähnlichen Titel haben (Jaccard der Wörter, --similar); --notify meldet jedes neue Paar einmal (Mac, DEPLOYS_NOTIFY_CMD, der Push-Webhook). Die Mac-App zeigt es unter Einstellungen → Claude, „Doppelarbeit“ ([PRS.de.md](PRS.de.md)). Nur lesend
 deploys main-check [run|status|prompt <owner/name>] [--repo <owner/name>]... [--force] [--json]   # nach Merges: besteht der neueste origin/main jedes eingerichteten Repos noch die Typprüfung (`./build.sh --typecheck`, sofern die Konfiguration nichts anderes sagt)? Eingerichtet in main-check-config.json im Konfigurationsordner: {"repos": {"owner/name": {"dir": "/pfad/zum/klon", "cmd": "…"}}}. Läuft in einem temporären Worktree, einmal je main-Commit, und wartet, solange `deploys perf status` nicht grün ist (--force übergeht das). Rot: die seit dem letzten grünen main gemergten Pull Requests werden als Verdächtige genannt, eine Benachrichtigung geht raus, und `main-check prompt <owner/name>` liefert den Auftrag für eine Fix-Session. Der Worktree ist frisch, ohne installierte Pakete: `cmd` muss sie selbst installieren (`npm ci && npm run typecheck`). Ein Befehl, der nicht gefunden wird oder nicht startet (Exit 127, 126) oder länger als 20 Minuten läuft (`DEPLOYS_MAIN_CHECK_SECS`), gilt als „konnte nicht geprüft werden“ (Exit 1), nicht als rot. Nur eine Warnung, nie ein Gate: nichts wird zurückgehalten oder zurückgedreht. Ergebnis in main-check.json; auch eine Karte in Einstellungen → Deploy
@@ -823,10 +825,26 @@ die nicht live sind. Die Felder sind die aus [PROVIDERS.de.md](PROVIDERS.de.md) 
 [{"name":"shop-web","platform":"vercel","id":"shop-web","repo":"acme/shop-web","ref":"main",
   "auto":false,"deployable":true,"lastState":"READY","lastSha":"3f9c2ab","lastAt":1767225600,
   "lastMsg":"Fix cart total","changed":true,"headSha":"a41d7e0","pendingCommits":3,
-  "pendingPRs":2,"compareStatus":"ahead","risk":"green"}]
+  "pendingPRs":2,"compareStatus":"ahead","phase":"ready","fetchError":null,
+  "risk":{"level":"green","reasons":[],"files":2,"lines":31,"partial":false}}]
 ```
 
 `jq -r '.[] | "\(.platform)/\(.name): \(.pendingCommits) waiting"'` macht daraus eine Zeile je Projekt.
+
+Für die Antworten, die Skripte am häufigsten lesen, gibt es ein JSON Schema: um Typen zu erzeugen oder eine Antwort zu
+prüfen. Ein Test vergleicht jedes mit dem, was der Befehl wirklich ausgibt (`tests/json-schema-tests.sh`). Neue Felder können dazukommen; übergehe die, die du nicht kennst.
+
+| Befehl | Schema |
+|---|---|
+| `changed`, `list` | [projects.schema.json](schema/projects.schema.json) |
+| `status` | [status.schema.json](schema/status.schema.json) |
+| `deploy` (ein Projekt) | [deploy.schema.json](schema/deploy.schema.json) |
+| `deploy-changed` | [deploy-changed.schema.json](schema/deploy-changed.schema.json) |
+| `history` | [history.schema.json](schema/history.schema.json) |
+| `ci` | [ci.schema.json](schema/ci.schema.json) |
+| `window` | [window.schema.json](schema/window.schema.json) |
+
+Sie liegen auch unter `https://deploycenter.app/schema/<name>.schema.json`.
 
 `deploys <platform> json --one <project>` fragt den Git-Host nur zu diesem einen Projekt (das „Dieses Projekt neu laden“ der App); die Antwort enthält nur dieses Projekt (die App behält ihre anderen Zeilen).
 

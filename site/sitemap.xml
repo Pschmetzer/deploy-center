@@ -346,6 +346,20 @@
   <url><loc>https://deploycenter.app/de/anleitungen/aws-amplify-auto-build-abschalten/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/vercel-build-rechnung-im-monat-vorhersagen/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://deploycenter.app/start/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://deploycenter.app/de/start/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/nightly-security-check-for-all-your-repos/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/naechtlicher-sicherheitscheck-fuer-alle-repos/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/several-accounts-per-host-on-one-mac/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/mehrere-konten-pro-host-auf-einem-mac/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/common-build-errors-and-what-fixes-them/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/haeufige-build-fehler-und-was-sie-behebt/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/iphone-live-activity-shortcuts-and-focus-for-deploys/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/iphone-live-aktivitaet-kurzbefehle-und-fokus-fuer-deploys/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://deploycenter.app/blog/why-the-cli-stays-on-bash-3-2/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://deploycenter.app/de/blog/warum-die-cli-bei-bash-3-2-bleibt/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://deploycenter.app/blog/updates-without-telemetry-or-a-server/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://deploycenter.app/de/blog/updates-ohne-telemetrie-und-ohne-server/</loc><lastmod>2026-12-24</lastmod></url>
   <!-- docs: written by scripts/build-docs.py -->
   <url><loc>https://deploycenter.app/docs/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/</loc><lastmod>2026-12-19</lastmod></url>

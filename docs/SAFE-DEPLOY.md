@@ -241,17 +241,3 @@ Ship to staging first, let it rest, then promote the same commit to production. 
   stays a click in Vercel.
 - If something goes wrong: a platform rollback (`deploys rollback`) puts the previous build back without new code; a
   revert is a new commit that undoes one and goes through staging again. See [the team page](TEAM.md#approvals-five-typical-cases).
-
-## Tests
-
-`tests/script-tests.sh` covers all four with stand-ins for `gh`, `curl` and `vercel`, so no
-network is used:
-
-- CI that is green, red, slow, never done, or has no checks
-- the window rules, including over midnight
-- `--force` and the journal
-- verify: healthy, flaky, 5xx, timeout, `--no-rollback`, and Ctrl-C in the countdown
-- the risk rules
-
-`DEPLOYS_NOW="fri 16:00 2026-11-13"` sets the time the window rules read. `DEPLOYS_JOURNAL`
-sets where journal lines go.

@@ -24,11 +24,21 @@ body:
         After: about 30 builds a month, $4
     validations:
       required: true
+  - type: input
+    id: scope
+    attributes:
+      label: How many projects, how many pushes a day, over which time?
+      placeholder: 12 projects, about 40 pushes a day, October to December
   - type: textarea
     id: how
     attributes:
       label: How do you deploy now?
       placeholder: Once a day at 17:30 with --when-green; hotfixes by hand
+  - type: textarea
+    id: bad
+    attributes:
+      label: What did not work, or what do you miss?
+      placeholder: Previews for one client still need the dashboard
   - type: checkboxes
     id: ok
     attributes:

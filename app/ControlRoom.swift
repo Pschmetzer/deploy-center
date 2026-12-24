@@ -15,7 +15,7 @@ struct ControlRoom: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        let today = store.makeToday(failed: store.allItems.filter { $0.deployable && $0.failed && !$0.building && !store.isHidden($0) }.map(ControlRoomText.project))
+        let today = store.makeToday(failed: MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) }).map(ControlRoomText.project))
         VStack(alignment: .leading, spacing: 8) {
             Button { withCalmAnimation(.easeOut(duration: 0.15)) { open.toggle() } } label: {
                 HStack(spacing: 6) {
