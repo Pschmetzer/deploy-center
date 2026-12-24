@@ -7,6 +7,8 @@ import UniformTypeIdentifiers
 
 enum SettingsTransfer {
     static let prefsKey = "appPreferences"
+    /// The patterns the person saved on the error cards. A pattern can carry a command, so the preview says so.
+    static let patternsKey = "customErrorPatterns"
 
     /// The options that travel: what the tabs can reset. Never the safety and privacy switches, never held notes.
     static var keys: [String] {
@@ -21,9 +23,10 @@ enum SettingsTransfer {
         return out
     }
     /// The script's export with the app's options added; nil when it is not a settings document.
-    static func merged(_ export: Data, preferences: [String: Any]) -> Data? {
+    static func merged(_ export: Data, preferences: [String: Any], patterns: [ErrorPatterns.Saved] = []) -> Data? {
         guard var doc = document(export) else { return nil }
         doc[prefsKey] = preferences
+        if !patterns.isEmpty { doc[patternsKey] = patterns.map { ["needle": $0.needle, "title": $0.title, "command": $0.command] } }
         return try? JSONSerialization.data(withJSONObject: doc, options: [.prettyPrinted, .sortedKeys])
     }
     static func document(_ data: Data) -> [String: Any]? {
@@ -66,6 +69,22 @@ enum SettingsTransfer {
         }
         return (fitting.filter { !notImported.contains($0.key) }, fitting.filter { notImported.contains($0.key) })
     }
+    /// The saved error patterns of a file, only those with the right shape (text needle of 4+ characters, a title, a text command).
+    static func patterns(_ data: Data) -> [ErrorPatterns.Saved] {
+        guard let list = document(data)?[patternsKey] as? [[String: Any]] else { return [] }
+        return list.prefix(100).compactMap { o in
+            guard let n = o["needle"] as? String, let t = o["title"] as? String, let c = o["command"] as? String else { return nil }
+            let needle = n.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let title = t.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard needle.count >= 4, !title.isEmpty else { return nil }
+            return ErrorPatterns.Saved(needle: needle, title: title, command: c.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+    }
+    /// Imported patterns first; a saved one with the same text is replaced; at most 100 stay.
+    static func mergedPatterns(saved: [ErrorPatterns.Saved], imported: [ErrorPatterns.Saved]) -> [ErrorPatterns.Saved] {
+        let needles = Set(imported.map(\.needle))
+        return Array((imported + saved.filter { !needles.contains($0.needle) }).prefix(100))
+    }
     /// The app's part of the question before an import: every option with its value.
     static func previewLines(_ data: Data) -> String {
         let (set, kept) = options(data)
@@ -77,6 +96,12 @@ enum SettingsTransfer {
         var out: [String] = []
         if !set.isEmpty { out.append(L("App options that are set:", "App-Optionen, die gesetzt werden:")); out += set.map(line) }
         if !kept.isEmpty { out.append(L("Not imported (safety), set them by hand:", "Nicht importiert (Sicherheit), von Hand einstellen:")); out += kept.map(line) }
+        let pats = patterns(data)
+        if !pats.isEmpty {
+            out.append(L("Saved error patterns (\(pats.count)); a pattern may carry a command you can run from an error card, check them:",
+                         "Gemerkte Fehlermuster (\(pats.count)); ein Muster kann einen Befehl tragen, den du an einer Fehlerkarte starten kannst, prüfe sie:"))
+            out += pats.map { $0.command.isEmpty ? "\($0.needle) → \($0.title)" : "\($0.needle) → \($0.title) [\($0.command)]" }
+        }
         return out.joined(separator: "\n")
     }
     /// Takes over the known options of a file, only with a fitting type; the number of options set.
@@ -84,6 +109,10 @@ enum SettingsTransfer {
         let set = options(data).set
         for o in set { d.set(o.value, forKey: o.key) }
         SettingsChoice.snapAll(d)
+        let pats = patterns(data)
+        if !pats.isEmpty, let enc = try? JSONEncoder().encode(mergedPatterns(saved: ErrorPatterns.saved(d), imported: pats)) {
+            d.set(enc, forKey: patternsKey)
+        }
         return set.count
     }
 }
@@ -134,7 +163,7 @@ struct SettingsTransferSection: View {
             defer { busy = false }
             do {
                 let out = try await Tool.run(["settings", "export"], timeout: 60)
-                guard let data = SettingsTransfer.merged(out, preferences: SettingsTransfer.preferences()) else {
+                guard let data = SettingsTransfer.merged(out, preferences: SettingsTransfer.preferences(), patterns: ErrorPatterns.saved()) else {
                     fail(L("The script's export could not be read.", "Der Export des Skripts ist nicht lesbar.")); return
                 }
                 try PrivateFile.write(data, to: url)
