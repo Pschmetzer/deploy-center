@@ -145,6 +145,34 @@ expect "detect: nothing to run: merged when clean" "$(bash -c '. lib/prscheck.sh
 : > "$d/Package.swift"
 expect "detect: Swift" "$(bash -c '. lib/prscheck.sh; prscheck_detect "$1"' _ "$d" | jq -r .run)" "export npm_config_engine_strict=false; swift build && swift test"
 
+# Python tests: each pattern on its own, one that matches nothing does not hide the others.
+for f in tests/test_x.py test_y.py pkg/tests/test_z.py; do
+  py="$(mktemp -d)"; : > "$py/pyproject.toml"; mkdir -p "$py/$(dirname "$f")"; : > "$py/$f"
+  expect "detect: Python, only $f" "$(bash -c '. lib/prscheck.sh; prscheck_detect "$1"' _ "$py" | jq -r .run)" "export npm_config_engine_strict=false; python3 -m pytest -q -x"
+  rm -rf "$py"
+done
+
+# The install marker (<dir>.lock) does not outlive a failed install or a removed clone.
+lk="$tmp/lk"; mkdir -p "$lk"; printf '{}' > "$lk/package.json"
+bash -c '. lib/prscheck.sh; prscheck_lockhash "$1" > "$1.lock"; prscheck_exec "$1" "{\"run\":\"true\",\"install\":\"mkdir node_modules; false\"}"' _ "$lk"
+expect "lock: gone after a failed install" "$([ -f "$lk.lock" ] && echo kept || echo gone)" gone
+mkdir -p "$tmp/clones"; echo stale > "$tmp/clones/acme-app.lock"
+bash -c '. lib/prscheck.sh; PRSCHECK_DIR="$1"; sc_slug() { echo acme-app; }; prs_git() { return 1; }; prs_remote_url() { echo "$1"; }; prscheck_clone acme/app main' _ "$tmp/clones"
+expect "lock: gone with the clone" "$([ -f "$tmp/clones/acme-app.lock" ] && echo kept || echo gone)" gone
+
+# A red preview: a routine that cannot start leaves it to the local fix; without an answer of claude agents none pushes.
+tcred() {  # <handover status> <busy lines>: what prs_tc_red does
+  bash -c '. lib/prstypecheck.sh
+    prs_cloud_ready() { return 0; }; prs_cloud_handover() { PRS_RUN_STATE="{\"cloud\":{\"acme/app#1:abc\":{\"status\":\"$st\"}}}"; echo routine; }
+    prs_conf() { echo "{\"autoResolve\":true}"; }; sc_claude_bin() { echo claude; }; prs_claude_down() { return 1; }
+    prs_now() { echo 100000; }; prs_tc_put() { :; }; prs_tc_fix() { echo local; }
+    st="$1"; busy="$2"; PRS_RUN_STATE="{}"
+    prs_tc_red f "{\"repo\":\"acme/app\",\"pr\":1}" "{\"sha\":\"abc\",\"p\":\"web\",\"err\":\"e\"}"' _ "$1" "$2" | tr '\n' ' '
+}
+expect "preview red, routine started: nothing local" "$(tcred fired "")" "routine "
+expect "preview red, routine did not start: fixed here" "$(tcred failed "")" "routine local "
+expect "preview red, claude agents without an answer: nothing pushed" "$(tcred failed "?")" ""
+
 # A red pull request: Claude fixes it on its branch with a new commit; nothing is closed, the branch keeps its history.
 br feat/red2 broken.txt
 cat > "$tmp/bin/claude" <<'SH'
@@ -166,6 +194,37 @@ answer 11:feat/red2
 out="$(cli prs run --yes)"
 expect "red: after the fix, checked again and merged" "$(merged 11)" 1
 
+# A fix that cannot be committed: said as failed, nothing pushed, and the work is kept.
+br feat/red3 broken.txt
+cp "$tmp/bin/claude" "$tmp/claude.ok"
+cat > "$tmp/bin/claude" <<'SH'
+#!/bin/bash
+case "$1" in agents) echo "[]" ;; -p) rm -f broken.txt; : > "$(git rev-parse --git-dir)/index.lock"; echo '{"result":"RESULT: PASS"}' ;; *) exit 1 ;; esac
+SH
+before="$(oid feat/red3)"; answer 14:feat/red3
+out="$(cli prs run --yes)"
+expect "commit fails: not said as pushed" "$(grep -c 'Claude fixed it, pushed' <<<"$out")" 0
+expect "commit fails: nothing pushed" "$(oid feat/red3)" "$before"
+kept="$(sed -n 's/.*the fix is kept in \(.*\)$/\1/p' <<<"$out" | head -1)"
+expect "commit fails: the work is kept, its path named" "$([ -n "$kept" ] && [ -d "$kept" ] && [ ! -e "$kept/broken.txt" ] && echo yes)" yes
+cp "$tmp/claude.ok" "$tmp/bin/claude"
+
+# A base that fails once (registry down, timeout) is run again before it is called red.
+flaky() {  # <how many runs of a healthy tree fail>
+  : > "$tmp/runs"
+  cli prs check acme/app "test ! -e broken.txt && { echo . >> '$tmp/runs'; [ \$(wc -l < '$tmp/runs') -gt $1 ]; }" --batch 3 >/dev/null
+}
+br feat/flaky1 broken.txt; flaky 1; answer 15:feat/flaky1
+out="$(cli prs run --yes)"
+expect "base fails once: not called red" "$(grep -c 'main itself fails the check' <<<"$out")" 0
+expect "base fails once: no fix of the base" "$(grep -c 'Claude fixes main itself' <<<"$out")" 0
+br feat/flaky2 broken.txt; G -C "$seed" commit -q --allow-empty -m "main moves"; G -C "$seed" push -q origin main
+flaky 2; answer 16:feat/flaky2
+out="$(cli prs run --yes)"
+expect "base passes later: no fix of the base" "$(grep -c 'Claude fixes main itself' <<<"$out")" 0
+expect "base passes later: no longer stored as red" "$(jq -r '.redBase["acme/app@main"] // "none"' "$DEPLOYS_CONFIG/prs-state.json")" none
+cli prs check acme/app 'test ! -e broken.txt' --batch 3 >/dev/null
+
 # A red base that no waiting pull request fixes: Claude fixes the base on its own branch and a pull request is opened.
 printf 'x\n' > "$seed/broken.txt"; G -C "$seed" add -A; G -C "$seed" commit -qm "main breaks for good"; G -C "$seed" push -q origin main
 br feat/twelve twelve.txt
@@ -177,6 +236,18 @@ expect "base fix: a pull request opened" "$(grep -c 'pr create --repo acme/app -
 expect "base fix: #12 not blamed" "$(grep -c "^$(oid feat/twelve) failure" "$tmp/status.log")" 0
 out="$(cli prs run --yes)"
 expect "base fix: once per base commit" "$(grep -c 'pr create' "$tmp/gh.log")" 1
+
+G -C "$seed" commit -q --allow-empty -m "main moves on"; G -C "$seed" push -q origin main
+cp "$tmp/bin/claude" "$tmp/claude.ok"
+cat > "$tmp/bin/claude" <<'SH'
+#!/bin/bash
+case "$1" in agents) echo "[]" ;; -p) rm -f broken.txt; : > "$(git rev-parse --git-dir)/index.lock"; echo '{"result":"RESULT: PASS"}' ;; *) exit 1 ;; esac
+SH
+out="$(cli prs run --yes)"
+expect "base fix, commit fails: no pull request" "$(grep -c 'pr create' "$tmp/gh.log")" 1
+kept="$(sed -n 's/.*the fix is kept in \(.*\)$/\1/p' <<<"$out" | head -1)"
+expect "base fix, commit fails: the work is kept" "$([ -n "$kept" ] && [ -d "$kept" ] && [ ! -e "$kept/broken.txt" ] && echo yes)" yes
+cp "$tmp/claude.ok" "$tmp/bin/claude"
 
 # Drafts, with readyDrafts on: marked ready.
 br feat/draft draft.txt

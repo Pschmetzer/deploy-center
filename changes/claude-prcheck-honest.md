@@ -1,0 +1,3 @@
+- `deploys prs`: repos whose Python tests match only one naming pattern are now tested before merging (they were merged without a run).
+- `deploys prs`: a base is called red only after failing twice, a failed install is installed again, and a fix that cannot be committed is kept instead of reported as pushed.
+- `deploys prs`: a red preview build is fixed locally when the Claude routine cannot start, and nothing is pushed while `claude agents` gives no answer.

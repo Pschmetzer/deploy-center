@@ -115,7 +115,8 @@ Mac or by the routine) is not merged at once: first a Vercel preview build of it
 from the repo. It is started by plain commands (no Claude session, no local type check, no GitHub Actions) and costs
 build minutes. Green: merged as usual. Red: the build error goes to the Claude routine (`cloudResolve`; asked again every
 90 minutes while the head has not moved), else Claude on this Mac fixes it on the branch (`autoResolve`), and the new head
-is built again. Merged as before when there is no Vercel project, the build cannot be started or is canceled, there is no
+is built again. A routine that cannot start counts as no routine: the local fix runs, and without one the pull request
+waits. Nothing is pushed while `claude agents` gives no answer. Merged as before when there is no Vercel project, the build cannot be started or is canceled, there is no
 result after 2 hours, the project's main is red already, or neither way to fix it is on. Clean merges and repos with a
 local check are not built. A routine you set up earlier keeps its old prompt: paste `deploys prs cloud prompt` again.
 
@@ -261,7 +262,8 @@ every one it left alone.
 | failed the check | the check is red with this pull request | read `~/.config/deploys/prscheck/<repo>.log`; Claude tries a fix |
 | fixed … times today without success | the fix limit | fix it yourself, or wait until tomorrow |
 | already tried at this commit on this base | a fix was tried for exactly this state | push, or wait for the base to move |
-| … itself fails the check | the base is red, no pull request is blamed | merge a fix; Claude makes one for the default branch |
+| … itself fails the check | the base failed twice in a row, no pull request is blamed | merge a fix; Claude makes one for the default branch |
+| … the fix is kept in … | Claude's fix could not be committed | commit it yourself in that folder, then remove the folder |
 | GitHub rejects a direct push to the base | the ruleset "Deploy Center check" has no bypass | open a pull request, or `deploys prs check <owner/name> off` |
 
 ## How long things wait
