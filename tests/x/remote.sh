@@ -156,6 +156,17 @@ expect "volume.set" "$(mk id-000907 $((now+26)) volume.set '{"level":"40"}' | ru
 expect "mac.restart goes with --yes" "$(mk id-000908 $((now+27)) mac.restart '{}' | run --dry-run | jq -c .argv)" '["mac","restart","--yes"]'
 o="$(DEPLOYS_MAC_DRY=1 cli mac restart --yes)"; has "mac restart (dry) runs one fixed command" "$o" "would run: osascript"
 has "mac restart needs --yes" "$(DEPLOYS_MAC_DRY=1 cli mac restart 2>&1)" "needs --yes"
+# awake: only ever our own caffeinate. The stand-in carries its name, as ps shows it.
+mkdir -p "$tmp/awake"; printf '#!/bin/bash\nexec -a caffeinate sleep 30\n' > "$tmp/awake/caffeinate"; chmod +x "$tmp/awake/caffeinate"
+awake() { PATH="$tmp/awake:$PATH" cli mac awake "$@"; }
+sleep 30 & other=$!; mkdir -p "$DEPLOYS_CONFIG"; echo "$other" > "$DEPLOYS_CONFIG/mac-awake.pid"
+expect "awake status: another program with that number is not us" "$(awake status)" "off"
+awake off >/dev/null; expect "awake off leaves it running" "$(kill -0 "$other" 2>/dev/null && echo runs)" "runs"
+kill "$other"; wait "$other" 2>/dev/null
+awake on >/dev/null; sleep 1; first="$(cat "$DEPLOYS_CONFIG/mac-awake.pid")"; expect "awake on" "$(awake status)" "on"
+awake on >/dev/null; sleep 1; expect "a second on ends the first caffeinate" "$(kill -0 "$first" 2>/dev/null && echo runs)" ""
+second="$(cat "$DEPLOYS_CONFIG/mac-awake.pid")"; awake off >/dev/null; sleep 1
+expect "awake off ends it" "$(kill -0 "$second" 2>/dev/null && echo runs)" ""
 has "mac refuses an app name with a shell character" "$(DEPLOYS_MAC_DRY=1 cli mac open 'a;b' 2>&1)" "letters, digits"
 # --- clipboard, files, screenshot, system, shortcuts, panic ---
 cli remote classes set files on >/dev/null; cli remote classes set screen on >/dev/null
