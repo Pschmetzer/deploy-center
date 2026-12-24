@@ -26,6 +26,7 @@ echo "ok   autofix stats: merged and deployed fixes"
 . lib/autofixrun.sh
 af_save() { cat >/dev/null; }
 af_notify() { echo "$1" >>"$tmp/told"; }
+# shellcheck disable=SC2034  # read by af_cap_tell, sourced above
 AUTOFIX_PER_DAY=5 now=1000000 st='{"fires":[]}'
 af_cap_tell; af_cap_tell
 now=1100000; af_cap_tell
