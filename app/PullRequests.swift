@@ -463,6 +463,14 @@ enum ClaudeLimitText {
         saver = try? await Tool.json(["opus-saver", "status", "--json"], as: OpusSaver.self, timeout: 30)
     }
 
+    func stopSaver() async {
+        do { _ = try await Tool.run(["opus-saver", "off"], timeout: 30) }
+        catch {
+            Store.current?.show(Store.Toast(text: L("Opus saving stays on: ", "Der Opus-Sparmodus bleibt an: ") + LogTools.maskSecrets((error as? ToolError)?.message ?? error.localizedDescription), ok: false))
+        }
+        await loadSaver()
+    }
+
     private func suggest(_ down: Bool) async {
         guard down else { suggestion = nil; return }
         let all = try? await Tool.json(["prs", "claude", "accounts", "--json"], as: [ClaudeProfile].self, timeout: 60)
@@ -523,7 +531,7 @@ struct ClaudeAccountChip: View {
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     .help(L("Opus saving mode active since \(ClaudeLimitText.when(since)), \(s.asked ?? 0) sessions asked",
                             "Opus-Sparmodus aktiv seit \(ClaudeLimitText.when(since)), \(s.asked ?? 0) Sitzungen gefragt"))
-                Button(L("Turn off", "Ausschalten")) { Task { _ = try? await Tool.run(["opus-saver", "off"], timeout: 30); await account.loadSaver() } }
+                Button(L("Turn off", "Ausschalten")) { Task { await account.stopSaver() } }
                     .buttonStyle(.link).font(.caption)
                     .help(L("Stops asking Opus sessions to use Sonnet. Turn it on again with `deploys opus-saver on`.",
                             "Hört auf, Opus-Sitzungen um Sonnet zu bitten. Wieder an mit `deploys opus-saver on`."))
@@ -796,6 +804,7 @@ struct ClaudePlan: Decodable, Equatable {
 struct ClaudePlanView: View {
     @State private var plan: ClaudePlan?
     @State private var busy = false
+    @State private var failure: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -807,6 +816,7 @@ struct ClaudePlanView: View {
                             "Fragt jedes Konto einmal nach seinem Stand (je ein winziger Claude-Aufruf)."))
                 if busy { ProgressView().controlSize(.mini).accessibilityLabel(L("Loading", "Lädt")) }
             }
+            if let failure { ErrorText(failure) }
             ForEach(plan?.accounts ?? []) { a in
                 Text(line(a)).font(.caption).foregroundStyle(a.name == plan?.next ? Color.primary : Color.secondary)
             }
@@ -835,12 +845,20 @@ struct ClaudePlanView: View {
     private func load(probe: Bool) async {
         busy = true; defer { busy = false }
         let args: [String] = ["prs", "claude", "plan", "--json"] + (probe ? ["--probe"] : [])
-        if let p = try? await Tool.json(args, as: ClaudePlan.self, timeout: probe ? 600 : 60) { plan = p }
+        do { plan = try await Tool.json(args, as: ClaudePlan.self, timeout: probe ? 600 : 60); failure = nil }
+        catch { failure = L("The quota plan could not be read: ", "Der Kontingent-Plan ließ sich nicht lesen: ") + Self.why(error) }
     }
 
     private func setAuto(_ on: Bool) async {
-        _ = try? await Tool.run(["prs", "claude", "auto", on ? "on" : "off"], timeout: 20)
+        busy = true; failure = nil
+        var refused: String?
+        do { _ = try await Tool.run(["prs", "claude", "auto", on ? "on" : "off"], timeout: 20) }
+        catch { refused = L("Not switched: ", "Nicht umgeschaltet: ") + Self.why(error) }
         await load(probe: false)
+        if let refused { failure = refused }
+    }
+    private static func why(_ error: Error) -> String {
+        LogTools.maskSecrets((error as? ToolError)?.message ?? error.localizedDescription)
     }
 }
 
@@ -849,6 +867,7 @@ struct ClaudeProfilesList: View {
     @State private var busy = false
     @State private var newName = ""
     @State private var failure: String?
+    @State private var readFailure: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -901,6 +920,7 @@ struct ClaudeProfilesList: View {
                     .disabled(busy || Self.slug(newName).isEmpty || Self.slug(newName) == "default")
             }
             if let failure { ErrorText(failure) }
+            if let readFailure { ErrorText(readFailure) }
             Text(L("Sign in once per account; it stays saved. In the browser, switch to that account on claude.ai first (otherwise the one already signed in is used). One click on Use switches the account Deploy Center uses for conflicts and fixes (the Claude app keeps its own).",
                    "Jedes Konto einmal anmelden, es bleibt gespeichert. Im Browser vorher auf claude.ai zum gewünschten Konto wechseln (sonst wird das schon angemeldete genommen). Ein Klick auf Verwenden wechselt das Konto, mit dem Deploy Center Konflikte löst und repariert (die Claude-App behält ihr eigenes)."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -910,7 +930,8 @@ struct ClaudeProfilesList: View {
     }
 
     private func load() async {
-        if let p = try? await Tool.json(["prs", "claude", "accounts", "--json"], as: [ClaudeProfile].self, timeout: 60) { profiles = p }
+        do { profiles = try await Tool.json(["prs", "claude", "accounts", "--json"], as: [ClaudeProfile].self, timeout: 60); readFailure = nil }
+        catch { readFailure = L("The saved accounts could not be read: ", "Die gespeicherten Konten ließen sich nicht lesen: ") + Self.why(error) }
     }
     private static func why(_ error: Error) -> String {
         LogTools.maskSecrets((error as? ToolError)?.message ?? error.localizedDescription)

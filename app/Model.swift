@@ -313,6 +313,11 @@ struct Details: Decodable {
     }
     let commits: [Commit]; let files: Int; let additions: Int; let deletions: Int; let risky: [String]
     let onlyBots: Bool; let compareUrl: String?; let checks: Checks?; let open: [OpenPR]
+    /// Why the commits or the open pull requests could not be read: their empty list is then "not read", never "none".
+    var compareError: String? = nil
+    var openError: String? = nil
+    var complete: Bool { compareError == nil && openError == nil }
+    static func unread(_ what: String, _ why: String) -> String { what + " " + LogTools.maskSecrets(why) }
 }
 
 /// What waits to go live, scored by the script (`deploys risk`): green, yellow or red, and why.
