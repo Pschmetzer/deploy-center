@@ -102,4 +102,17 @@ enum ApprovalInbox {
     static func filtered(_ list: [Entry], onlyMine: Bool, clients: [String]) -> [Entry] {
         onlyMine ? list.filter { isMine($0, clients: clients) } : list
     }
+
+    // MARK: Order
+
+    /// Age times risk (TeamDaily.sorted): an old or risky request comes first.
+    static func sorted(_ list: [Entry], now: Date) -> [Entry] {
+        let iso = ISO8601DateFormatter()
+        let order = TeamDaily.sorted(list.map {
+            TeamDaily.Asking(id: $0.id, waitingSince: $0.waiting.pull.createdAt.flatMap { iso.date(from: $0) },
+                             risk: $0.changeClass == .emergency ? 2 : $0.changeClass == .normal ? 1 : 0)
+        }, now: now).map(\.id)
+        let byId = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return order.compactMap { byId[$0] }
+    }
 }

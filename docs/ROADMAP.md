@@ -2825,7 +2825,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Policy-Debug-Ansicht (Eingaben, Zwischenschritte) hinter Entwickler-Schalter.
 - (hängt an der Debug-Ansicht (1436); `Policy.describe` liegt bereit) Debug-Text teilbar (ohne Namen). (`Policy.swift`)
 - (hängt an der Debug-Ansicht (1436)) Entwickler-Schalter per MDM gesperrt. (`ManagedConfig.swift`)
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Sortierung `TeamDaily.sorted`) Freigabe-Liste sortiert nach Alter und Risiko. (`ApprovalsView`)
+- [x] (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Sortierung `TeamDaily.sorted`) Freigabe-Liste sortiert nach Alter und Risiko. (`ApprovalsView`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Liste zeigt Change-Klasse. Status: PR (aus den Dateien des Pull Requests nach den Regeln von `lib/risk.sh`) [dc-task:0621538886]
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Liste filtert „nur meine Kunden/Teams“. Status: PR (Anfragen über eigene GitHub-Teams und selbst gewählte Kunden) [dc-task:1373665836]
 - (PhoneStoreNotes nur mit Xcode testbar) Freigabe-Zähler als Badge (Option statt Fehler-Zähler). (`PhoneStoreNotes.swift`) Status: PR (vierte Wahl „Offene Freigaben“ beim Kennzeichen; das iPhone zählt selbst über das Deploy-Tor) [dc-task:3132767736]
