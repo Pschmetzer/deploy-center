@@ -2763,31 +2763,12 @@ ad_platforms() {
 # guard_run <dry> [<platform>|all] [<name>|*]: auto-deploy off wherever it is on and not allowed.
 # Sets GUARD_ACTIONS (JSON). Returns 1 when a platform could not be read or a switch failed.
 GUARD_ACTIONS='[]'
-# Switched-on hosts without caps.off (Railway, Heroku ...): the guard cannot turn them off, so it says how many projects still build on push.
-GUARD_NOT_OFFABLE='[]'
-guard_not_offable() {
-  local p n label out='[]'
-  for p in $(enabled_providers); do
-    meta_flag "$p" off && continue
-    provider_on "$p" || continue
-    n="$(ad_list_any "$p" 2>/dev/null | jq -r '[.[] | select(.auto)] | length' 2>/dev/null)" || n=""
-    case "$n" in ''|*[!0-9]*) n=null ;; esac
-    label="$(meta_str "$p" label 2>/dev/null)"; [ -n "$label" ] || label="$p"
-    out="$(jq -c --arg p "$p" --arg l "$label" --argjson n "$n" '. + [{platform:$p, label:$l, building:$n}]' <<<"$out")"
-  done
-  GUARD_NOT_OFFABLE="$out"
-}
-# One line of GUARD_ACTIONS, at the time guard_run started (GUARD_NOW).
-guard_act() {  # guard_act <platform> <project> <action> [<error>] [<reason>]
-  GUARD_ACTIONS="$(echo "$GUARD_ACTIONS" | jq -c --argjson t "${GUARD_NOW:-0}" --arg pl "$1" --arg p "$2" --arg a "$3" --arg e "${4:-}" --arg r "${5:-}" \
-    '. + [{at:$t, platform:$pl, project:(if $p == "" then null else $p end), action:$a, error:(if $e == "" then null else $e end), reason:(if $r == "" then null else $r end)}]')"
-}
 # guard_why <platform> <name>: why it is switched off: an allowance that ended since the last run (GUARD_EXPIRED: its keys), or auto-deploy turned on again.
 GUARD_EXPIRED=""
 guard_why() { case " $GUARD_EXPIRED " in *" $1:$2 "*|*" $1:* "*|*" * "*) echo "its allowance ended" ;; *) echo "auto-deploy was on and no allowance covers it" ;; esac; }
 guard_run() {
   local dry="$1" sp="${2:-all}" sn="${3:-*}" now rc=0 plat list name id err out
-  now="$(date +%s)"; GUARD_ACTIONS='[]'; GUARD_NOW="$now"
+  now="$(date +%s)"; GUARD_ACTIONS='[]'; GUARD_NOW="$now"; : "$GUARD_NOW"   # read by guard_act (lib/guardreport.sh)
   guard_not_offable
   GUARD_EXPIRED="$(allow_read | jq -r --argjson t "$now" '[to_entries[] | select(.value <= $t and .value > ($t - 86400)) | .key] | join(" ")')"
   # A one-time allowance whose build has started is over (not in a dry run, which changes nothing).

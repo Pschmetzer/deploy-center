@@ -72,6 +72,7 @@ notify_post() {
   code="$(printf '%s\n' "$err" | sed -n 's/.*returned error: \([0-9][0-9][0-9]\).*/\1/p' | head -n 1)"
   if [ -n "$code" ]; then NOTIFY_POST_RESULT="HTTP $code"; echo "notify: the webhook answered HTTP $code." >&2
   else NOTIFY_POST_RESULT="curl exit $rc"; echo "notify: the webhook did not answer (curl exit $rc)." >&2; fi
+  : "$NOTIFY_POST_RESULT" "${WEBHOOK_CUT_HINT:-}"   # read by lib/x-notify-test.sh and integrations/lib/post.sh
   printf '%s\n' "$err" | grep -vF -e "$u" | grep -E '^(response:|DEPLOYS_[A-Z_]+ |Signal |PagerDuty )' | head -n 3 >&2 || true
   return 1
 }
