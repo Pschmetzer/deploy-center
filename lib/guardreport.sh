@@ -58,7 +58,6 @@ revoke_main() {
   guard_run "" "$plat" "$name" || rc=1
   return "$rc"
 }
-
 # The guard command: one run, its result kept for `guard status`, a notification when it acted.
 guard_main() {
   local dry="$1" first=false rc=0 names

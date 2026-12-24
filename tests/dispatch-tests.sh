@@ -465,6 +465,7 @@ cat > "$tmp/cli" <<SH
 #!/bin/bash
 echo "\$1 \$2 \$4" >> "$tmp/cli.log"; cat "\$3" > "$tmp/cli-text"
 code=200; [ ! -f "$tmp/cli-code-\$1" ] || code="\$(cat "$tmp/cli-code-\$1")"
+[ "\$2" != "\$(cat "$tmp/cli-badrepo" 2>/dev/null)" ] || code=repo
 printf '%s\t{"claude_code_session_url":"https://claude.ai/code/session_\$1"}' "\$code"
 SH
 chmod +x "$tmp/cli"; export DEPLOYS_DISPATCH_CLI="$tmp/cli"
@@ -488,6 +489,15 @@ expect "waiting lists them" "$("$D" dispatch waiting --json | jq -r 'map(.text) 
 rm -f "$tmp/cli-code-"*; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"; "$D" dispatch tick --yes >/dev/null
 expect "the next tick sends what waited, although cloudMax is 0" "$("$D" dispatch waiting --json | jq length) $(tail -1 "$tmp/cli.log")" "0 fresh acme/shop sonnet"
 expect "accounts: sessions out per account" "$("$D" dispatch accounts --json | jq -r 'map("\(.name)=\(.out)") | join(" ")')" "fresh=1 half=0 full=0 new=0"
+echo acme/gone > "$tmp/cli-badrepo"; : > "$tmp/cli.log"
+"$D" dispatch start --repo acme/gone --yes "Lost task" >/dev/null
+expect "a repo GitHub does not hand out: its task waits, with the reason" "$("$D" dispatch waiting --json | jq -r '.[0].why')" "GitHub did not hand out acme/gone"
+j="$("$D" dispatch start --repo acme/shop --yes "Seventh thing" --json)"
+expect "it holds up no task of another repo" "$(jq -r '"\(.started | length) \(.waiting)"' <<<"$j")" "1 0"
+rm -f "$DEPLOYS_CONFIG/dispatch-own.json" "$DEPLOYS_CONFIG/dispatch-state.json"; echo acme/shop > "$tmp/cli-badrepo"
+printf '{"repos":["%s","%s"],"localMax":0,"cloudMax":9}' "$tmp/code/shop" "$tmp/code/mac" > "$DEPLOYS_CONFIG/dispatch.json"; j="$("$D" dispatch tick --yes --json)"
+expect "the backlog of the other repo goes out all the same" "$(jq -r '[.started[] | "\(.repo)=\(.result)"] | sort | join(" ")' <<<"$j")" "acme/mac=started acme/shop=not started"
+rm -f "$tmp/cli-badrepo"
 ans() { printf '%b' "$2" > "$tmp/ans"; DEPLOYS_LIB=1 bash -c '. ./deploys; . lib/dispatchaccounts.sh; dispatch_cli_answer "$1" "$2"' _ "$1" "$tmp/ans" | cut -f1; }
 expect "answer: a session" "$(ans 0 'Created cloud session: x\nView: https://claude.ai/code/session_01Ab?from=cli')" 200
 expect "answer: the trust question, words without blanks" "$(ans 124 'Trust\033[1Cthis\033[1Cfolder?')" 401
