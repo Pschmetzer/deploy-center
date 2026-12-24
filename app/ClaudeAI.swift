@@ -449,6 +449,8 @@ struct ClaudeAnswerSheet: View {
     @State private var answer: ClaudeAnswer?
     @State private var error: String?
     @State private var attempt = 0
+    /// Set by "Ask again" / "Try again" for the one request that click starts.
+    @State private var fresh = false
     /// The text field for your own question; sent with Return or "Ask".
     @State private var draft = ""
     /// Hands this failed build to Autofix (`Store.fixWithClaude`); nil when Autofix cannot take it.
@@ -503,7 +505,7 @@ struct ClaudeAnswerSheet: View {
                 } else if let error {
                     VStack(alignment: .leading, spacing: 8) {
                         ErrorText(Demo.scrub(error, items: [item]))
-                        Button(L("Try again", "Nochmal versuchen")) { attempt += 1 }
+                        Button(L("Try again", "Nochmal versuchen")) { fresh = true; attempt += 1 }
                     }
                 } else {
                     VStack(spacing: 8) {
@@ -536,7 +538,7 @@ struct ClaudeAnswerSheet: View {
             HStack {
                 if let answer {
                     CopyButton(title: L("Copy", "Kopieren")) { answer.text }
-                    Button(L("Ask again", "Neu fragen")) { attempt += 1 }
+                    Button(L("Ask again", "Neu fragen")) { fresh = true; attempt += 1 }
                         .help(L("Asks Claude anew and costs tokens; without it the kept answer is shown", "Fragt Claude neu und kostet Tokens; sonst bleibt die gemerkte Antwort"))
                     if case .notes = ask {
                         ShareLink(item: answer.text) { Label(L("Share", "Teilen"), systemImage: "square.and.arrow.up") }
@@ -557,10 +559,12 @@ struct ClaudeAnswerSheet: View {
             answer = nil; error = nil
             if awaitingQuestion { return }
             // The same question about the same build is answered from the cache (no tokens);
-            // "Ask again" / "Try again" asks anew and keeps the new answer.
+            // "Ask again" / "Try again" asks anew and keeps the new answer; a later language change reads the kept ones.
+            let anew = fresh
+            fresh = false
             do {
                 if let version = ClaudeAI.cacheVersion(ask, item: item) {
-                    answer = try await ClaudeAI.ask(ask, project: item.id, version: version, fresh: attempt > 0)
+                    answer = try await ClaudeAI.ask(ask, project: item.id, version: version, fresh: anew)
                 } else {
                     answer = try await ClaudeAI.ask(ask, project: item.id)
                 }
