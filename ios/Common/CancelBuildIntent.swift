@@ -28,7 +28,7 @@ struct CancelBuildIntent: LiveActivityIntent {
 struct OpenLogIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Open the build log"
     static let description = IntentDescription("Opens the log of a failed build. Changes nothing.")
-    static let openAppWhenRun: Bool = true
+    static let openAppWhenRun = true
     static let isDiscoverable = false
     @Parameter(title: "Project") var key: String
 
