@@ -1033,6 +1033,15 @@ expect "idle apply: red refused" "$(DEPLOYS_IDLE_MIN_MB=0 cli disk idle apply ke
 expect "idle apply: yellow needs --include-yellow" "$(DEPLOYS_IDLE_MIN_MB=0 cli disk idle apply clip-render --yes 2>&1 | grep -c include-yellow)" 1
 DEPLOYS_IDLE_MIN_MB=0 cli disk idle apply lora-alpha >/dev/null 2>&1
 expect "idle apply: without --yes nothing moves" "$(ls "$IC/lora-alpha" | wc -l | tr -d ' ')" 5
+# A process that works in the folder (its own directory, or a file of it in its arguments) keeps all of it.
+cp "$tmp/bin/lsof" "$tmp/lsof.idle"; ic="$(cd "$IC" && pwd -P)"
+in_use() { echo "$(DEPLOYS_IDLE_MIN_MB=0 cli disk idle apply lora-alpha --yes 2>&1 | grep -c 'A process works in') $(ls "$IC/lora-alpha" | wc -l | tr -d ' ')"; }
+printf '#!/bin/bash\necho p1\necho "n%s/lora-alpha"\n' "$ic" > "$tmp/bin/lsof"
+expect "idle apply: a folder a process runs in is refused" "$(in_use)" "1 5"
+cp "$tmp/lsof.idle" "$tmp/bin/lsof"
+printf '#!/bin/bash\necho "python3 %s/lora-alpha/serve.py"\n' "$ic" > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"
+expect "idle apply: a folder a process names is refused" "$(in_use)" "1 5"
+calm_ps
 res="$(DEPLOYS_IDLE_MIN_MB=0 json=1 cli disk idle apply "$IC/lora-alpha" --yes --json)"
 expect "idle apply: result" "$(echo "$res" | jq -c '{moved, count, failed}')" '{"moved":true,"count":3,"failed":0}'
 expect "idle apply: only the planned paths left" "$(ls "$IC/lora-alpha" | tr '\n' ' ')" "config.yaml demo.safetensors "
