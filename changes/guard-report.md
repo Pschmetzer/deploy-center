@@ -1,0 +1,1 @@
+- `deploys guard report [--days N] [--json]` sagt, wie oft der Wächter eingegriffen hat (Standard 7 Tage), je Projekt und Grund („Erlaubnis abgelaufen“ oder „Auto-Deploy war wieder an“), aus einem Verlauf, den er jetzt 90 Tage führt (`guard-history.json`; Probeläufe zählen nicht). Nur Zähler: die Kosten der Builds davor kennt der Wächter nicht. [dc-task:4260566762]
