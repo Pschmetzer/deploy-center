@@ -308,6 +308,10 @@ expect "rollback target: reads only" "$(calls 'curl POST')" "$posts"
 out="$(netlify_rollback shop)"; rc=$?
 expect "rollback: exit 0" "$rc" 0
 expect "rollback: restores the ready deploy before the live one" "$(calls 'curl POST .*/sites/site-shop/deploys/d-shop-1/restore')" 1
+# The lock is deploys' own (start_lock): a second run within its minute must not restore anything.
+out="$( start_lock() { [ ! -e "$tmp/lk-$1" ] || die "$1 is being started already"; : > "$tmp/lk-$1"; echo "$tmp/lk-$1"; }
+        netlify_rollback shop >/dev/null; netlify_rollback shop 2>&1 )"
+expect "rollback: a second run right away is refused, no second restore" "$(grep -c 'being started already' <<< "$out"):$(calls 'curl POST .*/restore')" "1:2"
 out="$(netlify_logs shop 2>&1)"; rc=$?
 expect "logs: refused (the API has no build log)" "$rc:$(echo "$out" | grep -c 'Netlify cannot')" "1:1"
 has "logs: points to the dashboard" "$out" "https://app.netlify.com/sites/shop/deploys/d-shop-3"

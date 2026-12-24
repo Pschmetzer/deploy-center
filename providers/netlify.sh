@@ -681,14 +681,15 @@ netlify_rollback_target() {
 }
 
 netlify_rollback() {
-  local id prev
-  if [ -n "${2:-}" ]; then
-    case "$2" in *[!A-Za-z0-9_-]*) die "Not a deploy id: $2" ;; esac
-    prev="$2"
-  else prev="$(netlify_rollback_target "$1" | jq -r .id)" || exit 1; fi
-  [ -n "$prev" ] || exit 1
+  local id prev="${2:-}" lock=""
+  case "$prev" in *[!A-Za-z0-9_-]*) die "Not a deploy id: $prev" ;; esac
   id="$(netlify_id_of "$1")" || die "Netlify site $1 not found"
-  netlify_call POST "/sites/$id/deploys/$prev/restore" >/dev/null || die "Netlify: could not restore $prev"
+  # Held until it goes stale, and taken before the target is picked: a second run would count from
+  # the new live deploy and go back one step further.
+  if declare -F start_lock >/dev/null; then lock="$(start_lock "netlify-$id")" || exit 1; fi
+  [ -n "$prev" ] || prev="$(netlify_rollback_target "$1" | jq -r .id)" || prev=""
+  [ -n "$prev" ] || { rm -f "$lock"; exit 1; }
+  start_post netlify_call POST "/sites/$id/deploys/$prev/restore" >/dev/null || { start_unlock "$lock"; die "Netlify: could not restore $prev"; }
   # A restore publishes files Netlify has: live at once, nothing builds.
   jq -nc --arg d "$prev" --arg s "$1" '{id:$d, state:"ready", phase:"ready", message:"Netlify: \($s) is back on deploy \($d)"}'
 }
