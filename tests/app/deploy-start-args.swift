@@ -106,4 +106,5 @@ private final class StartCalls: @unchecked Sendable {
         spin(0.1)
         expect("cancel: the arguments for \(p.cli)", calls.with("cancel"), [want])
     }
+    spin(0.3)   // the reloads after a run end while the fake is still in place
 }
