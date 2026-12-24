@@ -12,9 +12,8 @@ enum MenuBarSummary {
         return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 
-    /// The row's rule (Row.keyFigure), and also a first deploy that failed: no production deploy yet, but the
-    /// platform reports a failed attempt (Vercel latestState ERROR with no lastAt). A cancel here is not a failure.
-    static func isFailed(_ i: Item) -> Bool { Row.keyFigure(i) == .failed || (i.lastAt == nil && i.anyFailure) }
+    /// The row's rule (Row.keyFigure), a first deploy that failed included. A cancel here is not a failure.
+    static func isFailed(_ i: Item) -> Bool { Row.keyFigure(i) == .failed }
 
     /// Rows whose newest deploy failed, not hidden, a running one not counted, newest first.
     static func failed(_ items: [Item], hidden: (Item) -> Bool) -> [Item] {
