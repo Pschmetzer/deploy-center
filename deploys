@@ -3494,6 +3494,7 @@ case "${1:-} ${2:-}" in
     # Production starts wait for the deploy window, as `<p> deploy` and deploy-changed do. Asked once
     # for the whole group, before anything starts: a window must not stop a group halfway.
     # No globbing: a member named "*" must not expand to the files of the current folder.
+    ! declare -F memo_hint >/dev/null || { set -f; memo_hint $members; set +f; }   # the sticky note of deploys memo, as a hint only (lib/x-memo.sh)
     if [ -z "$pv" ] && [ -z "$dry" ]; then set -f; freeze_check $members; set +f; fi
     # --json: one project is one object (as always); a group is one array of the starts, also when
     # it stops halfway (what started is in it). A watch in between talks on stderr then.
@@ -4298,6 +4299,7 @@ case "${1:-} ${2:-}" in
     nonblank "$list" || list="[]"   # a read that printed nothing: jq on empty input prints nothing too, and every check below would misfire
     [ -z "$only" ] || list="$(echo "$list" | jq --arg p "$only" 'map(select(.platform == $p))')"; list="$(changed_filter "$minage" "$csort" <<<"$list")"   # lib/insights.sh
     [ -z "$why" ] || list="$(changed_why <<<"$list")"   # lib/x-now.sh
+    ! declare -F memo_hint_list >/dev/null || memo_hint_list "$list"   # sticky notes of deploys memo, on stderr (lib/x-memo.sh)
     if [ "$json" = 1 ]; then echo "$list"; exit "$rc"; fi
     if [ "$(echo "$list" | jq length)" = "0" ]; then
       [ "$rc" = 0 ] || die "Could not tell what has changes (see above). Nothing is known to be up to date."
@@ -4514,6 +4516,7 @@ case "${1:-} ${2:-}" in
     if [ "${#only[@]}" -gt 0 ] || [ "${#excl[@]}" -gt 0 ] || [ -n "$platf" ] || [ "$maxn" != 0 ]; then
       narrow_check "$list"; list="$(narrow_list "$list")"
     fi
+    ! declare -F memo_hint_list >/dev/null || memo_hint_list "$list"   # sticky notes of deploys memo, on stderr (lib/x-memo.sh)
     [ -z "$green" ] || [ "$(echo "$list" | jq length)" = 0 ] || list="$(with_ci_preview "$list")"
     rows="$(echo "$list" | jq -c "$PREVIEW_ROWS"' as $r | [., $r] | transpose | map(.[1] + {id:(.[0].id // null)})' 2>/dev/null \
       || echo "$list" | jq -c "$PREVIEW_ROWS")"
