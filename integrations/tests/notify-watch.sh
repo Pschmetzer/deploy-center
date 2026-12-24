@@ -386,4 +386,13 @@ add '{"at":"2026-12-11T09:59:40Z","platform":"Vercel","name":"f-a","result":"for
 expect "forced: in a list too" "$(w --now $t0 >/dev/null; posts | cut -d' ' -f2- | jq -r .text | sed -n 2p)" '- f-a was forced – forced: Deployed in the window "Friday": x'
 expect "forced: the app still writes the two texts watch.sh knows" "$(grep -c -e 'L("Deployed inside the deploy window: ", "Im Deploy-Fenster deployt: ")' -e 'L("Forced inside the deploy window (\\($0)): ", "Im Deploy-Fenster erzwungen (\\($0)): ")' ../app/Store.swift)" 2
 
+# A forced deploy that went live is timed as itself, not as the build before it.
+export DEPLOYS_CONFIG="$tmp/cfg-fslow" j="$tmp/j-fslow.jsonl"; : > "$j"; : > "$tmp/posts"
+for d in 01 02 03 04 05; do add "{\"at\":\"2026-12-${d}T10:00:00Z\",\"platform\":\"Vercel\",\"name\":\"fs-web\",\"result\":\"live\",\"seconds\":100}"; done
+add '{"at":"2026-12-06T10:00:00Z","platform":"Vercel","name":"fs-web","result":"live","seconds":300}'
+w --now $t0 >/dev/null
+add '{"at":"2026-12-11T09:59:00Z","platform":"Vercel","name":"fs-web","result":"forced","seconds":100,"detail":"Deployed inside the deploy window: x"}'
+w --now $t0 >/dev/null
+case "$(posts)" in *Usually*) fail "forced: a build of usual time is not called slower for the one before it" "marked" ;; *fs-web*) ok "forced: a build of usual time is not called slower for the one before it" ;; *) fail "forced: a build of usual time is not called slower for the one before it" "nothing posted" ;; esac
+
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

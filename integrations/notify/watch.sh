@@ -216,9 +216,10 @@ if [ -f "$slowlib" ] && [ "$slow_pct" != 0 ]; then
   i=0
   while IFS='|' read -r name t plat; do
     [ "$name" != - ] || { i=$((i + 1)); continue; }
-    # Only this platform's builds: a project of the same name elsewhere has its own usual time.
+    # Only this platform's builds: a project of the same name elsewhere has its own usual time. The lines as read
+    # above, not their raw text: a forced deploy that went live counts as a build.
     r="$(jq -r --arg n "$name" --argjson t "$t" --arg p "$plat" '.[] | select(.name == $n and .t <= $t
-        and ((.platform // "") | tostring | ascii_downcase | gsub("[^a-z0-9]"; "") | .[0:30]) == $p) | .raw' <<<"$lines" \
+        and ((.platform // "") | tostring | ascii_downcase | gsub("[^a-z0-9]"; "") | .[0:30]) == $p) | del(.raw) | tojson' <<<"$lines" \
       | slowbuilds_from "$t" 30 1 "$slow_pct" "$name" 2>/dev/null \
       | jq -c '[.projects[] | select(.slower)][0] // empty' 2>/dev/null)" || r=""
     if [ -n "$r" ]; then
