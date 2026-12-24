@@ -1125,46 +1125,46 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - app/AppQuit.swift — Ausgewählte, nicht laufende Apps stehen als rohe Bundle-IDs da und lassen sich nicht abwählen
 - app/Guard.swift — „Letzter Lauf: … · 3“ erklärt die Zahl nicht
 - app/HealthScore.swift — Gesundheitswert lädt nur neu, wenn sich die Zahl roter PRs ändert; neue Deploys bleiben unberücksichtigt
-- app/HealthScore.swift — Nur die 5 schwächsten Projekte, ohne Aufschlüsselung der Punkte
-- app/Journal.swift — load(limit: .max) liest nur journal.jsonl (nach 500 Einträgen gekürzt, 194); die Archive liest niemand: Quartalsbericht, Wochenserie, 90-Tage-Ruhe …
-- app/Journal.swift — „Zahlen/Woche“ ignorieren Suche und Filter, die darüber weiter bedienbar sind
-- app/Journal.swift — Kommentare, Postmortem und „Erneut deployen“ nur per Rechtsklick auffindbar
-- app/JournalStats.swift — „1 Deploys“ (ebenso „1 Builds“ CostsSheet.swift, „1 helper(s)“ AppQuit.swift)
-- app/JournalStats.swift — Wochentage folgen der Systemsprache, nicht der App-Sprache (auch 152 Monatsname)
-- app/LogSearch.swift — Treffer führen nirgendwohin
-- app/LogTools.swift — Release Notes haben auch in deutscher Oberfläche englische Überschriften („Dependency updates“, „Other“) (Verdacht: Absicht)
-- app/Accounts.swift — Return speichert im Konto-Formular nicht
-- app/PhoneLinkMac.swift — Das iPhone-Vercel-Token lässt sich nur überschreiben, nicht entfernen (beim GitHub-Token geht es)
-- app/PhoneLinkMac.swift — Text „Schlüssel passen nicht in den QR-Code“ verweist im Englischen auf „Copy code“ in den Einstellungen, das es dort nicht gibt; Deutsch sagt …
-- app/MacIntents.swift — Kurzbefehl „Mac entlasten“ meldet „Erledigt: N“ für jeden Versuch, auch wenn das Beenden/Pausieren scheiterte
-- app/Nightly.swift — „3 Prüfungen fehlgeschlagen“, ohne zu sagen welche, obwohl die Namen vorliegen
-- app/Nightly.swift — Nach „Jetzt ausführen“ aktualisiert sich der Stand nicht, solange die Einstellungen offen bleiben
-- app/StatusAlerts.swift — Warnungen über neue Secret-Leaks aus dem Nachtlauf werden in Ruhezeiten oder im Fokus „nur Fehler“ verworfen, aber als gesehen gespeichert
-- app/Stranded.swift — Alle Ordner werden als gesehen gemerkt; wird ein bekannter „untätiger“ Ordner später „archiviert“, kommt nie eine Meldung
-- app/Stranded.swift — Nur 3 neue Funde werden gemeldet, alle gelten danach als gesehen
-- app/Stranded.swift — Scheitert die Suche nach liegengebliebener Arbeit, sieht man nichts; „Jetzt prüfen“ endet stumm
-- app/RulesSettings.swift — Die erste passende Regel entscheidet, Regeln lassen sich aber nicht umsortieren
-- app/AutoshipSettings.swift — Der Auto-Deploy-Schalter ist bei ungesicherten Änderungen grau, ohne Grund zu nennen
-- app/DeployInsights.swift — Ein Auslöser „bei Fehlschlag“ setzt die 6-h-Pause vor dem Start; scheitert der Start, passiert 6 h nichts
-- app/RepoCare.swift — Scheitert das Ein-/Ausschalten des 30-Minuten-Jobs, bleibt der Schalter in der gewünschten Stellung
-- app/RepoCare.swift — Der Zustand eines Checkouts steckt nur in Symbol und Farbe
-- app/DeployWindowSettings.swift — Feiertage (`dates`) werden angezeigt, lassen sich aber nur von Hand in window.json pflegen
-- app/DeployWindowConfig.swift — „9:00“ wird als ungültige Uhrzeit abgelehnt
-- app/RepoCare.swift — „Letzter Lauf“ zeigt den rohen UTC-Zeitstempel (2026-…T…Z)
-- app/AppIntents.swift — Die Siri-/Kurzbefehl-Sätze gibt es nur auf Englisch (keine deutsche AppShortcuts.strings)
-- app/Speed.swift — 3) BESTÄTIGT: „0/h · 21“ = in der letzten Stunde 0 gemergt, 21 PRs im Rückstand; Erklärung nur im Tooltip
-- app/PullRequests.swift — 4) BESTÄTIGT: „Week 0 %“ ist der verbrauchte Anteil des Wochenlimits von Claude (vollstes Fenster), 0 % also gut; Richtung und Bezug fehlen
-- app/PullRequests.swift — 5) BESTÄTIGT: volle E-Mail-Adresse in der Fußzeile; maskiert wird nur im Demo-Modus (app/LogTools.swift)
-- app/Providers.swift — 10) GEWOLLT, aber missverständlich: 17 = wartende Projekte (wie „17 waiting“ im Tab), 56 = alle angezeigten Projekte, 46 = gemergte, noch nicht …
-- app/Store.swift — `readCache` setzt Zeilen ohne Haken, `didSet` speichert nach 0,4 s eine leere Auswahl, und `merge` stellt nur bei leerer Liste wieder her: gemerkte …
-- app/App.swift — Ohne offenes Hauptfenster wird `pendingDeployAll`/`pendingShow`/`pendingLog` gesetzt, bevor das neue Fenster beobachtet (`onChange` ohne `initial:`) …
-- app/App.swift — Menüleisten-Einträge rufen immer `openWindow(id: "main")` auf; bei einer `WindowGroup` entsteht jedes Mal ein weiteres Hauptfenster (Dock und Mitteilung …
-- app/FirstStart.swift — Nach `turnOffAutoDeploy` steht immer „Auto-Deploy ist aus“, auch wenn der Befehl scheiterte (Store.swift fängt den Fehler)
-- app/Store.swift — Eine hier als fehlgeschlagen beendete Zeile bleibt rot (samt Menüleisten-Warnung), solange kein neuer Commit kommt, auch wenn derselbe Stand im …
-- app/Store.swift — Der Toast „Alle abbrechen“ kann hinter einem anderen Rückgängig-Toast warten und erst erscheinen, wenn die Builds schon laufen; gleiches gilt für …
-- app/QuickFilters.swift — `FreezeReply.Rule` liest `dates` nicht (lib/freeze.sh liefert es): ein einmaliger Sperrtag steht im Tooltip als „täglich“, und `opensAt` wendet …
-- app/QuickFilters.swift — `opensAt` rechnet in der Zeitzone des Macs und prüft bei Fenstern über Mitternacht den heutigen statt den Starttag (Verdacht); `tz` aus der …
-- app/QuickFilters.swift — Scheitert ein Abruf von `freeze --json`, wird `reply` auf nil gesetzt: Schloss-Hinweis und „gesperrt“-Grund der Zeilen verschwinden bis zum …
+- [x] app/HealthScore.swift — Nur die 5 schwächsten Projekte, ohne Aufschlüsselung der Punkte (schon gelöst: „Alle zeigen“ und Punkte-Popover)
+- [x] app/Journal.swift — load(limit: .max) liest nur journal.jsonl (nach 500 Einträgen gekürzt, 194); die Archive liest niemand: Quartalsbericht, Wochenserie, 90-Tage-Ruhe … (schon gelöst: `read` liest die Monatsarchive)
+- [x] app/Journal.swift — „Zahlen/Woche“ ignorieren Suche und Filter, die darüber weiter bedienbar sind (schon gelöst: Filter dort gesperrt)
+- [x] app/Journal.swift — Kommentare, Postmortem und „Erneut deployen“ nur per Rechtsklick auffindbar (schon gelöst: „…“-Knopf je Zeile)
+- [x] app/JournalStats.swift — „1 Deploys“ (ebenso „1 Builds“ CostsSheet.swift, „1 helper(s)“ AppQuit.swift) (schon gelöst: `plural`)
+- [x] app/JournalStats.swift — Wochentage folgen der Systemsprache, nicht der App-Sprache (auch 152 Monatsname) (schon gelöst: `uiLocale`)
+- [x] app/LogSearch.swift — Treffer führen nirgendwohin (schon gelöst: Treffer öffnet das Log an der Zeile)
+- [x] app/LogTools.swift — Release Notes haben auch in deutscher Oberfläche englische Überschriften („Dependency updates“, „Other“) (Verdacht: Absicht) (schon gelöst: Überschriften laufen über `L`)
+- [x] app/Accounts.swift — Return speichert im Konto-Formular nicht (schon gelöst: `onSubmit`)
+- [x] app/PhoneLinkMac.swift — Das iPhone-Vercel-Token lässt sich nur überschreiben, nicht entfernen (beim GitHub-Token geht es) (schon gelöst: „Entfernen“ mit Wiederherstellen)
+- [x] app/PhoneLinkMac.swift — Text „Schlüssel passen nicht in den QR-Code“ verweist im Englischen auf „Copy code“ in den Einstellungen, das es dort nicht gibt; Deutsch sagt … (schon gelöst: beide Sprachen nennen den iCloud-Schlüsselbund)
+- [x] app/MacIntents.swift — Kurzbefehl „Mac entlasten“ meldet „Erledigt: N“ für jeden Versuch, auch wenn das Beenden/Pausieren scheiterte (schon gelöst: nur Gelungenes zählt)
+- [x] app/Nightly.swift — „3 Prüfungen fehlgeschlagen“, ohne zu sagen welche, obwohl die Namen vorliegen (schon gelöst: Namen stehen dabei)
+- [x] app/Nightly.swift — Nach „Jetzt ausführen“ aktualisiert sich der Stand nicht, solange die Einstellungen offen bleiben (schon gelöst: wird alle 10 s neu gelesen)
+- [x] app/StatusAlerts.swift — Warnungen über neue Secret-Leaks aus dem Nachtlauf werden in Ruhezeiten oder im Fokus „nur Fehler“ verworfen, aber als gesehen gespeichert (schon gelöst: erst nach Zustellung gemerkt)
+- [x] app/Stranded.swift — Alle Ordner werden als gesehen gemerkt; wird ein bekannter „untätiger“ Ordner später „archiviert“, kommt nie eine Meldung (schon gelöst: nur archivierte werden gemerkt)
+- [x] app/Stranded.swift — Nur 3 neue Funde werden gemeldet, alle gelten danach als gesehen (schon gelöst: Sammelmeldung nennt „und N weitere“)
+- [x] app/Stranded.swift — Scheitert die Suche nach liegengebliebener Arbeit, sieht man nichts; „Jetzt prüfen“ endet stumm (schon gelöst: `scanError` im Menü)
+- [x] app/RulesSettings.swift — Die erste passende Regel entscheidet, Regeln lassen sich aber nicht umsortieren (schon gelöst: Pfeil-Knöpfe)
+- [x] app/AutoshipSettings.swift — Der Auto-Deploy-Schalter ist bei ungesicherten Änderungen grau, ohne Grund zu nennen (schon gelöst: Hinweis „Erst sichern“)
+- [x] app/DeployInsights.swift — Ein Auslöser „bei Fehlschlag“ setzt die 6-h-Pause vor dem Start; scheitert der Start, passiert 6 h nichts (schon gelöst: Pause erst nach gelungenem Start)
+- [x] app/RepoCare.swift — Scheitert das Ein-/Ausschalten des 30-Minuten-Jobs, bleibt der Schalter in der gewünschten Stellung (schon gelöst: springt zurück)
+- [x] app/RepoCare.swift — Der Zustand eines Checkouts steckt nur in Symbol und Farbe (schon gelöst: Tooltip und VoiceOver-Text)
+- [x] app/DeployWindowSettings.swift — Feiertage (`dates`) werden angezeigt, lassen sich aber nur von Hand in window.json pflegen (schon gelöst: Datumswähler)
+- [x] app/DeployWindowConfig.swift — „9:00“ wird als ungültige Uhrzeit abgelehnt (schon gelöst: `padded`)
+- [x] app/RepoCare.swift — „Letzter Lauf“ zeigt den rohen UTC-Zeitstempel (2026-…T…Z) (schon gelöst: `ranText`)
+- [x] app/AppIntents.swift — Die Siri-/Kurzbefehl-Sätze gibt es nur auf Englisch (keine deutsche AppShortcuts.strings) (schon gelöst: Datei da und im Build)
+- [x] app/Speed.swift — 3) BESTÄTIGT: „0/h · 21“ = in der letzten Stunde 0 gemergt, 21 PRs im Rückstand; Erklärung nur im Tooltip (schon gelöst: „offen · gemergt/Std.“)
+- [x] app/PullRequests.swift — 4) BESTÄTIGT: „Week 0 %“ ist der verbrauchte Anteil des Wochenlimits von Claude (vollstes Fenster), 0 % also gut; Richtung und Bezug fehlen (schon gelöst: „Claude · Woche: N % verbraucht“)
+- [x] app/PullRequests.swift — 5) BESTÄTIGT: volle E-Mail-Adresse in der Fußzeile; maskiert wird nur im Demo-Modus (app/LogTools.swift) (schon gelöst: E-Mail nur noch im Popover)
+- [x] app/Providers.swift — 10) GEWOLLT, aber missverständlich: 17 = wartende Projekte (wie „17 waiting“ im Tab), 56 = alle angezeigten Projekte, 46 = gemergte, noch nicht … (schon gelöst: „17 von 56 Projekten warten · 46 gemergte PRs nicht live“)
+- [x] app/Store.swift — `readCache` setzt Zeilen ohne Haken, `didSet` speichert nach 0,4 s eine leere Auswahl, und `merge` stellt nur bei leerer Liste wieder her: gemerkte … (schon gelöst: `readCache` stellt die Auswahl her)
+- [x] app/App.swift — Ohne offenes Hauptfenster wird `pendingDeployAll`/`pendingShow`/`pendingLog` gesetzt, bevor das neue Fenster beobachtet (`onChange` ohne `initial:`) … (schon gelöst: `initial: true`)
+- [x] app/App.swift — Menüleisten-Einträge rufen immer `openWindow(id: "main")` auf; bei einer `WindowGroup` entsteht jedes Mal ein weiteres Hauptfenster (Dock und Mitteilung … (schon gelöst: `MainWindowFront`)
+- [x] app/FirstStart.swift — Nach `turnOffAutoDeploy` steht immer „Auto-Deploy ist aus“, auch wenn der Befehl scheiterte (Store.swift fängt den Fehler) (schon gelöst: Fehler kommt zurück und wird gezeigt)
+- [x] app/Store.swift — Eine hier als fehlgeschlagen beendete Zeile bleibt rot (samt Menüleisten-Warnung), solange kein neuer Commit kommt, auch wenn derselbe Stand im … (schon gelöst: `keepsState`)
+- [x] app/Store.swift — Der Toast „Alle abbrechen“ kann hinter einem anderen Rückgängig-Toast warten und erst erscheinen, wenn die Builds schon laufen; gleiches gilt für …
+- [x] app/QuickFilters.swift — `FreezeReply.Rule` liest `dates` nicht (lib/freeze.sh liefert es): ein einmaliger Sperrtag steht im Tooltip als „täglich“, und `opensAt` wendet … (schon gelöst: `dates` wird gelesen)
+- [x] app/QuickFilters.swift — `opensAt` rechnet in der Zeitzone des Macs und prüft bei Fenstern über Mitternacht den heutigen statt den Starttag (Verdacht); `tz` aus der … (schon gelöst: `tz` und Starttag)
+- [x] app/QuickFilters.swift — Scheitert ein Abruf von `freeze --json`, wird `reply` auf nil gesetzt: Schloss-Hinweis und „gesperrt“-Grund der Zeilen verschwinden bis zum … (schon gelöst: alte Antwort bleibt)
 - app/QuickFilters.swift — Der Chip „Fehler“ zählt nach `Row.keyFigure`, `is:failed` filtert nach `Item.failed` (SearchFilter.swift): Zeilen, die in diesem Lauf …
 - app/QuickFilters.swift — Der Chip „Wartend“ zählt nur ruhende deploybare Zeilen, `is:waiting` zeigt auch nicht deploybare und laufende (SearchFilter.swift)
 - app/DeployConfirmSheet.swift — `costNote` und `marks` werden für alle Projekte berechnet und bleiben nach „Entfernen“ unverändert stehen, auch `careful` rechnet mit …
