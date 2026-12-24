@@ -32,6 +32,8 @@ case "$args" in
   *"commits/c3/pulls"*) echo 13 ;;
   # GitHub lists 250 commits of a comparison at most: here 1 of 300.
   *"compare/many...main"*) echo '{"ahead_by":300,"status":"ahead","commits":[{"sha":"c1","commit":{"message":"feat: one (#1)","committer":{"date":"2026-01-02T00:00:00Z"}},"author":{"type":"User"}}]}' ;;
+  # A branch commit of the 2nd, merged on the 8th; a1 reached main on the 5th. Waiting since the 5th.
+  *"compare/live...main"*) echo '{"ahead_by":3,"status":"ahead","base_commit":{"commit":{"committer":{"date":"2026-01-01T00:00:00Z"}}},"commits":[{"sha":"b1","parents":[{"sha":"live"}],"commit":{"message":"on a branch","committer":{"date":"2026-01-02T00:00:00Z"}}},{"sha":"a1","parents":[{"sha":"live"}],"commit":{"message":"on main","committer":{"date":"2026-01-05T00:00:00Z"}}},{"sha":"m1","parents":[{"sha":"a1"},{"sha":"b1"}],"commit":{"message":"Merge pull request #7 from me/b","committer":{"date":"2026-01-08T00:00:00Z"}}}]}' ;;
   *"compare/dead...main"*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
   *"compare/rate...main"*) echo "gh: API rate limit exceeded (HTTP 403)" >&2; exit 1 ;;
   *"pulls?state=open"*) echo '[{"draft":true,"user":{"type":"User"}},{"draft":false,"user":{"type":"Bot"}},{"draft":false,"user":{"type":"Bot"}},{"draft":false,"user":{"type":"User"}}]' ;;
@@ -153,6 +155,9 @@ pending_of me/app rate main "$pd"
 expect "compare rate limit is not" "$(find "$pd" -name '*rate*' | wc -l | tr -d ' ')" "0"
 pending_of me/app aaaa main "$pd"
 expect "compare status is kept" "$(jq -r .value.status "$pd"/me_app_aaaa_main.json)" "ahead"
+pending_of me/app live main "$pd"
+expect "waiting since: when the oldest change reached the branch, not a branch commit's own date" \
+  "$(jq -r '.value.oldestAt | todate' "$pd"/me_app_live_main.json)" "2026-01-05T00:00:00Z"
 pending_of me/app many main "$pd"
 expect "compare past 250 commits: the count is the whole one, the PRs a floor" \
   "$(jq -c '.value | [.commits, .prs, .partial]' "$pd"/me_app_many_main.json)" '[300,1,true]'

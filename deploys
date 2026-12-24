@@ -1022,14 +1022,14 @@ pending_of() {
   fi
   rm -f "$f.err"
   # The risk of the diff comes from the same answer: no extra call.
-  echo "$cmp" | jq -c --arg k "$key" "$RISK_DEF$ROOT_DEF${SHIP_PR_DEF:-def shippr: [];}"' risk as $risk |
+  echo "$cmp" | jq -c --arg k "$key" "$RISK_DEF$ROOT_DEF${SHIP_PR_DEF:-def shippr: [];}${GITLAB_JQ:-def landed(\$c; \$h; i; u): null;}"' risk as $risk |
       [.commits[] | {sha, n:(first(.commit.message | (capture("\\(#(?<n>[0-9]+)\\)") // capture("Merge pull request #(?<n>[0-9]+)")) | .n) // null)}] as $c
       | {key:$k, value:({commits:.ahead_by, status:(.status // null), behindBy:(.behind_by // null),
           prs:([$c[] | .n // empty] | unique | length), nums:([$c[] | .n // empty] | unique), list:(shippr | .[0:100]),
           # GitHub lists 250 commits at most; past that the PR count is a floor.
           partial:(.ahead_by > (.commits | length)),
           # Waiting since: never before the live commit (an old branch merged later has old dates of its own).
-          oldestAt:(.base_commit.commit.committer.date as $b | .commits[0].commit.committer.date // null
+          oldestAt:(.base_commit.commit.committer.date as $b | (if .ahead_by > (.commits | length) then null else landed(.commits; .commits[-1]; .sha; .parents[0].sha?) end // .commits[0]).commit.committer.date // null
             | if . then [(. | fromdateiso8601), (($b // .) | fromdateiso8601)] | max else null end),
           bare:([$c[] | select(.n == null) | .sha]), risk:$risk} + rootpaths)}
       # Kept only when a few commits need asking about (below); else dropped here, not by a second jq per repo.
