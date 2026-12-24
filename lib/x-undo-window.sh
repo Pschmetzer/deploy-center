@@ -42,6 +42,7 @@ x_undo_window_main() {
   st="$(jq -r '.latestState // .lastState // empty' <<<"$j")"; ph="$(jq -r '.phase // empty' <<<"$j")"
   at="$(jq -r '.liveAt // .lastAt // empty' <<<"$j")"  # lastAt is when the build started
   way="$(undo_from "${ph:-$st}" "$at" "$(date +%s)" "$win")"
+  [ "$PLAT" != hook ] || way=closed  # a deploy hook can neither cancel nor roll back
   out="$(jq -nc --arg p "$PNAME" --arg s "$st" --arg w "$way" --argjson win "$win" '{project: $p, state: (if $s == "" then null else $s end), windowSeconds: $win, way: $w,
     command: (if $w == "cancel" then "deploys cancel \($p)" elif $w == "rollback" then "deploys rollback \($p) --dry-run" else null end)}')"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"
