@@ -20,6 +20,8 @@ struct DeployHistoryView: View {
     @State private var approvals: [AuditLog.Row] = []
     /// When the list was read: coming back from a log within a minute reads nothing again (IDEEN-74 689).
     @State private var loadedAt: Date?
+    @State private var rollbacks: [Date] = []
+    @State private var freezes: [Freeze.Span] = []
     @State private var again: DeployRecord?
     /// Filter and period per project, kept for the window (IDEEN-74 681).
     @SceneStorage private var filterRaw: String
@@ -87,6 +89,7 @@ struct DeployHistoryView: View {
                     }
                 }
                 if records.count >= 2 { statsSection(records) }
+                if query.isEmpty, let steps = HistoryOutage.steps(records, rollbacks: rollbacks) { outageSection(steps) }
                 // What is live now stays on top as the point of reference, also when it is older than the rows shown.
                 if let live = records.first(where: \.current), query.isEmpty {
                     Section(L("Live now", "Jetzt live")) { rowLink(live, blocked: blocked, typical: typical) }
@@ -310,6 +313,10 @@ struct DeployHistoryView: View {
             else { loadFailed = true; if records == nil { records = [] } }
         }
         loadedAt = Date()
+        // For the timeline and the marks: rollbacks this iPhone recorded, and the freezes it knows about.
+        rollbacks = IncidentStore.all().filter { $0.project == project.key }.flatMap(\.events).filter { $0.kind == .rollback }.map(\.at)
+        let team = store.demo || store.offline ? nil : await store.gate(project, .deploy, sha: nil).rules?.freeze
+        freezes = Freeze.timeline(mdm: ManagedConfig.current.freezeCalendar ?? [], team: team ?? [], macUntil: nil, now: Date()).spans
     }
 
     /// A number with its label, beside it while it fits and below it at accessibility sizes, with an info button
@@ -440,6 +447,7 @@ struct DeployHistoryView: View {
                 if let s = r.sha { Text(s.prefix(7)).monospaced().font(.caption) }
                 if let t = r.title { Text(t).font(.caption).lineLimit(AdaptiveLayout.titleLines(scale)) }
             }.foregroundStyle(.secondary)
+            marks(r)
             // Who started it, as the host says it (Vercel; Render does not).
             if let c = r.creator, !NameMask.on { Text(L("By \(c)", "Von \(c)")).font(.caption).foregroundStyle(.secondary) }
         }
@@ -447,11 +455,49 @@ struct DeployHistoryView: View {
         .accessibilityLabel(spoken(r, compare: compare))
     }
 
+    /// What this iPhone knows about a deploy beyond its state.
+    private func markWords(_ r: DeployRecord) -> [String] {
+        var out: [String] = []
+        if HistoryOutage.rolledBack(r, in: records ?? [], rollbacks: rollbacks) { out.append(L("already rolled back", "schon zurückgerollt")) }
+        if let a = r.at, freezes.contains(where: { $0.start <= a && a < $0.end }) { out.append(L("deployed in a freeze", "im Freeze-Fenster deployt")) }
+        return out
+    }
+
+    @ViewBuilder private func marks(_ r: DeployRecord) -> some View {
+        let words = markWords(r)
+        if !words.isEmpty {
+            Label(words.joined(separator: " · "), systemImage: "info.circle").font(.caption).foregroundStyle(Color.warningText)
+        }
+    }
+
+    /// Failed, rolled back, green again: the last outage at a glance.
+    private func outageSection(_ steps: [HistoryOutage.Step]) -> some View {
+        Section(L("Last outage", "Letzter Ausfall")) {
+            ForEach(Array(steps.enumerated()), id: \.offset) { _, s in
+                LabeledContent {
+                    Text(s.at.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(appLocale)))
+                } label: {
+                    Label(Self.stepWord(s.kind) + (s.sha.map { " " + String($0.prefix(7)) } ?? ""),
+                          systemImage: s.kind == .failed ? "xmark.octagon.fill" : s.kind == .rollback ? "arrow.uturn.backward" : "checkmark.circle.fill")
+                }
+            }
+        }
+    }
+
+    private static func stepWord(_ k: HistoryOutage.Kind) -> String {
+        switch k {
+        case .failed: return L("Failed", "Fehlgeschlagen")
+        case .rollback: return L("Rolled back", "Zurückgerollt")
+        case .green: return L("Green again", "Wieder grün")
+        }
+    }
+
     /// The row as a sentence: "Live now, built in 2 minutes, 3 hours ago, commit a 1 b 2 c 3 d: fix login".
     private func spoken(_ r: DeployRecord, compare: BuildCompare?) -> String {
         var parts = [r.current ? L("Live now", "Jetzt live") : PhoneProject.stateWord(r.state)]
         if let a = r.at, let b = r.finishedAt, b > a { parts.append(L("built in ", "gebaut in ") + DeployStats.duration(b.timeIntervalSince(a))) }
         if let c = compare, c != .usual { parts.append(c.text) }
+        parts += markWords(r)
         if let a = r.at { parts.append(relative(a)) }
         if let c = r.creator, !NameMask.on { parts.append(L("by \(c)", "von \(c)")) }
         if let s = r.sha { parts.append(L("commit ", "Commit ") + LogLines.spelled(String(s.prefix(7)))) }

@@ -898,6 +898,13 @@ let rLog = ["==> Cloning from https://github.com/example/app", "==> Running buil
 check(LogSections.sections(rLog) == [.init(kind: .clone, start: 0, end: 1), .init(kind: .build, start: 1, end: 4)], "log parts: Render, a part named once")
 check(LogSections.sections(["npm ERR! missing script: build", "  error: cloning failed"]).isEmpty && LogSections.sections([]).isEmpty, "log parts: none without their lines")
 check(LogSections.sections(DemoData.log(DemoData.projects()[0])).map(\.kind) == [.clone, .install, .build], "log parts: the demo log")
+// The last outage of a history: failed, rolled back, green again.
+func oRec(_ state: String, _ sec: Double) -> DeployRecord { DeployRecord(id: "o\(Int(sec))", state: state, at: t0.addingTimeInterval(sec)) }
+let oRecs = [oRec("READY", 300), oRec("ERROR", 200), oRec("ERROR", 100), oRec("READY", 0)]
+let oBack = [t0.addingTimeInterval(250)]
+check(HistoryOutage.steps(oRecs, rollbacks: oBack)?.map(\.kind) == [.failed, .rollback, .green] && HistoryOutage.steps(oRecs, rollbacks: [])?.first?.at == t0.addingTimeInterval(100), "outage: a run of failures, the rollback and the green")
+check(HistoryOutage.rolledBack(oRecs[2], in: oRecs, rollbacks: oBack) && !HistoryOutage.rolledBack(oRecs[2], in: oRecs, rollbacks: [t0.addingTimeInterval(400)]), "outage: rolled back only before the next good deploy")
+check(HistoryOutage.steps([oRec("READY", 0)], rollbacks: oBack) == nil, "outage: none without a failure")
 check(ActivityWords.batch(live: 3, failed: 0, total: 5).hasPrefix("3 ") && ActivityWords.batch(live: 3, failed: 0, total: 5).hasSuffix("5 live")
       && !ActivityWords.batch(live: 3, failed: 0, total: 5).contains(","), "deploy all: 3 of 5 live, no failures named")
 check(ActivityWords.batch(live: 3, failed: 2, total: 5).contains("5 live, 2 "), "deploy all: the failures follow the count")

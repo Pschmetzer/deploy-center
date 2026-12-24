@@ -3,6 +3,36 @@
 
 import Foundation
 
+/// The newest outage a history shows: the deploy that failed, the rollbacks sent from this iPhone and the good deploy that
+/// ended it. Pure; records in any order.
+enum HistoryOutage {
+    enum Kind: Equatable { case failed, rollback, green }
+    struct Step: Equatable { let kind: Kind; let at: Date; let sha: String? }
+
+    private static func good(_ r: DeployRecord) -> Bool { ["ready", "live", "deactivated"].contains(r.state.lowercased()) }
+
+    /// nil without a failed deploy. A run of failures counts from its first one.
+    static func steps(_ records: [DeployRecord], rollbacks: [Date]) -> [Step]? {
+        let sorted = records.filter { $0.at != nil && ($0.failed || good($0)) }.sorted { $0.at! < $1.at! }
+        guard var i = sorted.lastIndex(where: \.failed) else { return nil }
+        let end = sorted[(i + 1)...].first
+        while i > 0 && sorted[i - 1].failed { i -= 1 }
+        let start = sorted[i].at!
+        var out = [Step(kind: .failed, at: start, sha: sorted[i].sha)]
+        let until = end?.at ?? .distantFuture
+        out += rollbacks.filter { $0 > start && $0 < until }.sorted().map { Step(kind: .rollback, at: $0, sha: nil) }
+        if let end { out.append(Step(kind: .green, at: end.finishedAt ?? end.at!, sha: end.sha)) }
+        return out
+    }
+
+    /// A failed deploy that was answered with a rollback before the next good one.
+    static func rolledBack(_ r: DeployRecord, in records: [DeployRecord], rollbacks: [Date]) -> Bool {
+        guard r.failed, let at = r.at else { return false }
+        let next = records.filter { good($0) && ($0.at ?? .distantPast) > at }.compactMap(\.at).min() ?? .distantFuture
+        return rollbacks.contains { $0 > at && $0 < next }
+    }
+}
+
 enum HistoryInsight {
     /// "a1b2c3d “Fix the header”, from Dec 3, 2:05 PM (3 days ago)"; without a commit "the deploy from Dec 3, 2:05 PM".
     static func describe(_ t: RollbackTarget, now: Date = Date()) -> String {
