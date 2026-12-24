@@ -287,7 +287,7 @@ struct SettingsView: View {
         guard dirty else { return true }
         let changed = Key.allCases.filter { (fields[$0] ?? "") != (saved[$0] ?? "") }
         // Every problem at once, not one alert per field (IDEEN-74 ui 1196).
-        let problems = SettingsLogic.problems(changed.map { SettingsLogic.Field(name: name($0), value: fields[$0] ?? "", team: $0 == .vercelTeam, render: $0 == .render) })
+        let problems = SettingsLogic.problems(changed.map { SettingsLogic.Field(name: name($0), value: fields[$0] ?? "", kind: kind($0)) })
         if !problems.isEmpty {
             badFocus = changed.first { k in problems.contains { $0.name == name(k) } }
             badKeys = problems
@@ -315,6 +315,15 @@ struct SettingsView: View {
     }
 
     /// The name of a field, as the alerts and labels say it.
+    /// The shape a field expects.
+    func kind(_ k: Key) -> TokenShape.Kind {
+        switch k {
+        case .vercel: .vercel
+        case .vercelTeam: .team
+        case .render: .render
+        case .github: .github
+        }
+    }
     func name(_ k: Key) -> String {
         switch k {
         case .vercel: L("Vercel token", "Vercel-Token")

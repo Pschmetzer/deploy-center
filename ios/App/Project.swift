@@ -280,7 +280,11 @@ enum TokenShape {
         return L("A Vercel team id starts with team_ (Team Settings → General), not the team's name.",
                  "Eine Vercel-Team-ID beginnt mit team_ (Team-Einstellungen → Allgemein), nicht mit dem Namen des Teams.")
     }
-    static func problem(_ value: String, render: Bool) -> String? {
+    /// Which field a value was typed into: each has its own shape.
+    enum Kind { case vercel, team, render, github }
+
+    static func problem(_ value: String, kind: Kind) -> String? {
+        if kind == .team { return teamProblem(value) }
         let v = value.trimmingCharacters(in: .whitespacesAndNewlines)
         if v.isEmpty { return nil }
         // The Mac's connection code (the QR code's text) pasted here: it holds keys, but goes to "Connect to the Mac".
@@ -300,13 +304,18 @@ enum TokenShape {
                      "Der Schlüssel enthält ein Leerzeichen oder einen Zeilenumbruch. Füge ihn noch einmal als ein Stück ein.")
         }
         // The most common copy mistake: a key in the wrong field.
-        if render, v.hasPrefix("ghp_") || v.hasPrefix("github_pat_") {
+        if kind == .render, v.hasPrefix("ghp_") || v.hasPrefix("github_pat_") {
             return L("That looks like a GitHub token. It belongs in the GitHub field.", "Das sieht nach einem GitHub-Token aus. Es gehört ins GitHub-Feld.")
         }
-        if !render, v.hasPrefix("rnd_") {
+        if kind != .render, v.hasPrefix("rnd_") {
             return L("That looks like a Render key. It belongs in the Render field.", "Das sieht nach einem Render-Schlüssel aus. Er gehört ins Render-Feld.")
         }
-        if render, !v.hasPrefix("rnd_") {
+        // Classic, fine-grained and app tokens have a prefix; tokens from before 2021 are 40 hex characters.
+        if kind == .github, !["ghp_", "github_pat_", "gho_", "ghu_", "ghs_"].contains(where: v.hasPrefix), !(v.count == 40 && v.allSatisfy(\.isHexDigit)) {
+            return L("A GitHub token starts with ghp_, github_pat_ or gho_, or is 40 characters of 0-9 and a-f.",
+                     "Ein GitHub-Token beginnt mit ghp_, github_pat_ oder gho_, oder es sind 40 Zeichen aus 0-9 und a-f.")
+        }
+        if kind == .render, !v.hasPrefix("rnd_") {
             return L("A Render key starts with rnd_. Check that it is the whole key.",
                      "Ein Render-Schlüssel beginnt mit rnd_. Prüfe, ob es der ganze Schlüssel ist.")
         }

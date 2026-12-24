@@ -101,16 +101,19 @@ func runUI74SettingsChecks() {
     check(!QuietHours.active(now: qat(19, 12), qd, calendar: qcal), "ui74 settings: weekend only with quiet hours on")
 
     // MARK: Rest of the cloud points (1197, 1198, 1199): keys in the wrong shape
-    check(TokenShape.problem("rnd_abcdef", render: false) == L("That looks like a Render key. It belongs in the Render field.", "Das sieht nach einem Render-Schlüssel aus. Er gehört ins Render-Feld.")
-          && TokenShape.problem("ghp_abcdef", render: true)?.contains("GitHub") == true && TokenShape.problem("github_pat_abc", render: true) != nil
-          && TokenShape.problem("ghp_abcdef", render: false) == nil && TokenShape.problem("rnd_abcdef", render: true) == nil, "ui74 settings: a key in the wrong field")
-    check(TokenShape.problem("Bearer rnd_abcdef", render: true) == L("Remove “Bearer ” before the key.", "Entferne „Bearer “ vor dem Schlüssel.")
-          && TokenShape.problem("bearer abc", render: false) != nil, "ui74 settings: Bearer copied along")
+    check(TokenShape.problem("rnd_abcdef", kind: .vercel) == L("That looks like a Render key. It belongs in the Render field.", "Das sieht nach einem Render-Schlüssel aus. Er gehört ins Render-Feld.")
+          && TokenShape.problem("ghp_abcdef", kind: .render)?.contains("GitHub") == true && TokenShape.problem("github_pat_abc", kind: .render) != nil
+          && TokenShape.problem("ghp_abcdef", kind: .vercel) == nil && TokenShape.problem("rnd_abcdef", kind: .render) == nil, "ui74 settings: a key in the wrong field")
+    check(["ghp_a", "github_pat_a", "gho_a", String(repeating: "a1", count: 20)].allSatisfy { TokenShape.problem($0, kind: .github) == nil }
+          && TokenShape.problem("abcdef", kind: .github) != nil && TokenShape.problem("rnd_abc", kind: .github)?.contains("Render") == true,
+          "ui74 settings: the shape of a GitHub token")
+    check(TokenShape.problem("Bearer rnd_abcdef", kind: .render) == L("Remove “Bearer ” before the key.", "Entferne „Bearer “ vor dem Schlüssel.")
+          && TokenShape.problem("bearer abc", kind: .vercel) != nil, "ui74 settings: Bearer copied along")
     let quoted = L("Remove the quotation marks around the key.", "Entferne die Anführungszeichen um den Schlüssel.")
-    check(TokenShape.problem("\"rnd_abcdef\"", render: true) == quoted && TokenShape.problem("“abcdef”", render: false) == quoted
-          && TokenShape.problem("'abcdef", render: false) == quoted && TokenShape.problem("ab'cd", render: false) == nil, "ui74 settings: quotation marks around the key")
-    let link = TokenShape.problem("deploycenter-link:eyJhIjoxfQ", render: false)
-    check(link != nil && link?.contains("deploycenter-link") == false && TokenShape.problem(" deploycenter-link:x ", render: true) == link, "ui74 settings: the Mac's code in a key field, not repeated")
+    check(TokenShape.problem("\"rnd_abcdef\"", kind: .render) == quoted && TokenShape.problem("“abcdef”", kind: .vercel) == quoted
+          && TokenShape.problem("'abcdef", kind: .vercel) == quoted && TokenShape.problem("ab'cd", kind: .vercel) == nil, "ui74 settings: quotation marks around the key")
+    let link = TokenShape.problem("deploycenter-link:eyJhIjoxfQ", kind: .vercel)
+    check(link != nil && link?.contains("deploycenter-link") == false && TokenShape.problem(" deploycenter-link:x ", kind: .render) == link, "ui74 settings: the Mac's code in a key field, not repeated")
 
     // MARK: Rest of the cloud points (1213): dark mode contrast
     for (name, c) in [("warning", Contrast.darkWarning), ("error", Contrast.darkError), ("success", Contrast.darkSuccess), ("active", Contrast.darkActive)] {

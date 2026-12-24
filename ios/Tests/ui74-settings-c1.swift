@@ -26,8 +26,8 @@ func runUI74SettingsC1Checks() {
     check(["Vercel", "Render", "GitHub"].allSatisfy { SettingsLogic.tokenPage($0)?.scheme == "https" } && SettingsLogic.tokenPage("x") == nil, "ui74 c1: token pages")
 
     // 1194, 1196: every problem at once, the title names a single field.
-    let p = SettingsLogic.problems([.init(name: "Vercel token", value: "Bearer abc"), .init(name: "Team", value: "my-team", team: true),
-                                    .init(name: "Render", value: "rnd_ok", render: true), .init(name: "Render", value: "ghp_x", render: true)])
+    let p = SettingsLogic.problems([.init(name: "Vercel token", value: "Bearer abc"), .init(name: "Team", value: "my-team", kind: .team),
+                                    .init(name: "Render", value: "rnd_ok", kind: .render), .init(name: "Render", value: "ghp_x", kind: .render)])
     check(p.map(\.name) == ["Vercel token", "Team", "Render"], "ui74 c1: all problems collected")
     check(SettingsLogic.problemTitle(["Vercel token"]).contains("Vercel token") && SettingsLogic.problemTitle(["a", "b"]) == L("These keys look wrong", "Diese Schlüssel sehen falsch aus"),
           "ui74 c1: the title names the field")
