@@ -1,0 +1,1 @@
+- Left-behind work: "Rescue as a draft pull request" is locked while it runs and says "Rescuing …"; a failed plan or push shows an alert at once instead of a grey line in the menu.

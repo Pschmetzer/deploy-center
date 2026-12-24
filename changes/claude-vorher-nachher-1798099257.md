@@ -1,0 +1,1 @@
+- The before/after view of a site shows when each picture was taken, appears already with one picture, opens in a resizable window with overlay, enlarged view, "Show in Finder" and sharing, and marks the changed areas with a share in percent.

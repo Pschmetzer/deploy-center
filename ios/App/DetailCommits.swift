@@ -120,7 +120,7 @@ struct WhyNotLiveSection: View {
                 case .deploy:
                     if p.deployable {
                         Button { asks.deploy = p } label: { Label(L("Deploy …", "Deployen …"), systemImage: "paperplane") }
-                            .disabled(!asks.canDeploy(p, store))
+                            .prominentRow().disabled(!asks.canDeploy(p, store))
                     }
                 case .resume:
                     if p.provider == .render {

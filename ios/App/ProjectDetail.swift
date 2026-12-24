@@ -29,11 +29,11 @@ struct ProjectDetail: View {
                         .font(.callout).foregroundStyle(Color.warningText)
                 }
             }
+            // The answer to the most important question comes first (B508), with its button: below the facts it was out of sight.
+            WhyNotLiveSection(store: store, asks: asks, project: p) { renderAction = .resume }
             DetailStatusSection(store: store, project: p, showPending: {
                 withAnimation { proxy.scrollTo(PendingSection.anchor, anchor: .top) }
             })
-            // The answer to the most important question comes first (B508).
-            WhyNotLiveSection(store: store, asks: asks, project: p) { renderAction = .resume }
             CommitPairSection(project: p)
             if p.repo != nil && p.headSha != nil && !p.foreignRepo { TagSection(store: store, project: p).id(p.key + (p.headSha ?? "")) }
             SupplySection(store: store, project: p)
