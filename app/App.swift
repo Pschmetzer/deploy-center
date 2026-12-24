@@ -1003,7 +1003,7 @@ struct DeployCenterApp: App {
             let overBudget = budget > 0 && (store.monthPace ?? 0) > budget
             // What the icon shows beyond deploys, for VoiceOver: the dollar sign and the dot for this Mac's load.
             let spokenBudget: String = overBudget ? ", " + L("over budget", "über Budget") : ""
-            let spokenLoad: String = perfIndicator && (perf.shown != nil || perf.tried) && perf.health != .green ? ", " + perf.health.text : ""
+            let spokenLoad: String = perfIndicator && (perf.shown != nil || perf.tried) && perf.health != .level(.green) ? ", " + perf.health.text : ""
             // One image: the menu bar shows only the first image of the label, so the performance guard's dot is
             // drawn into the icon (PerfMonitor.icon) instead of standing next to it.
             Image(nsImage: PerfMonitor.icon(active ? "paperplane.fill" : (failed ? "exclamationmark.triangle.fill" : (overBudget ? "dollarsign.circle.fill" : "paperplane")),

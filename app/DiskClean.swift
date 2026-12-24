@@ -206,7 +206,7 @@ struct DiskCleanView: View {
     private func load() async {
         busy = true; error = nil; defer { busy = false }
         step = L("Checking again …", "Prüfe neu …")
-        do { report =try JSONDecoder().decode(CleanReport.self, from: try await Tool.run(args([]), timeout: 1800)); checkedAt = Date() }
+        do { report = try JSONDecoder().decode(CleanReport.self, from: try await Tool.run(args([]), timeout: 1800)); checkedAt = Date() }
         catch { report = nil; self.error = "\(error.localizedDescription)" }
     }
 
