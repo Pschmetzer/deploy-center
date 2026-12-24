@@ -65,7 +65,7 @@ enum TodaySummary {
     /// Deploys that ended on the day of `now`: live (also rollbacks and forced), and failed builds counted as the
     /// window's subtitle counts them (JournalStats.todaySummary: no PR merges, no double starts, once per commit).
     static func deploys(_ journal: [JournalEntry], now: Date, calendar: Calendar = .current) -> DeploySnapshot.Today.Deploys {
-        let today = journal.filter { calendar.isDate($0.at, inSameDayAs: now) }
+        let today = journal.filter { !$0.isHousekeeping && calendar.isDate($0.at, inSameDayAs: now) }
         return .init(live: today.filter { [.live, .rollback, .forced].contains($0.kind) }.count,
                      failed: JournalStats.todaySummary(journal, now: now, calendar: calendar).failedBuilds)
     }
