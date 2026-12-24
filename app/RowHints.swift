@@ -7,7 +7,7 @@ enum RowHints {
         if i.hasNewCommits, i.risk?.isRed == true { return true }
         if case .failed = i.state { return true }
         // Also a failure from before this run of the app, which the row's line names.
-        return Row.keyFigure(i) == .failed
+        return i.anyFailure
     }
 
     /// "Live since 22:31"; plain "Live" without a time or when it is older than a day (the row may show an older deploy).
