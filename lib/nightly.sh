@@ -68,7 +68,7 @@ ng_repos() {
 ng_prints() {
   jq -c '{osv:[.osv.items[]? | {fp:"osv|\(.file)|\(.package)|\(.version)|\(.ids | join(","))", item:.}],
           code:[.semgrep.items[]? | select((.severity // "") | IN("ERROR", "CRITICAL", "HIGH")) | {fp:"sg|\(.rule)|\(.file)|\(.message)", item:.}],
-          leaks:([(.gitleaks.items[]?, .semgrep.secrets[]?) | "lk|\(.rule)|\(.file)|\(.commit // "")"] | unique), lint:(.semgrep.lint // [])}' "$1"
+          leaks:([(.gitleaks.items[]?, .semgrep.secrets[]?) | "lk|\(.rule)|\(.file)|\(.commit // "")"] | unique), lint:(.semgrep.lint // []), sg:(.semgrep.status | IN("error", "missing") | not)}' "$1"
 }
 # ck_save <id> <owner/repo> <branch> <sha> <osv> <gitleaks> <semgrep>: the results of a check into checks/<id>.json. The
 # lists can be long (every hit, not the first 100), so they go through files, never as an argument. A secret both tools
@@ -216,7 +216,7 @@ nightly_run() {
     if [ "$base" = yes ]; then
       st="$(echo "$st" | jq --arg r "$repo" --arg b "$br" --argjson t "$now" --arg c "$cid" --argjson p "$prints" \
         '.repos[$r] = (.repos[$r] // {}) + {at:$t, branch:$b, checkId:$c, seen:([$p.osv[].fp, $p.code[].fp] | unique), reported:([$p.osv[].fp, $p.code[].fp] | unique), leaks:$p.leaks,
-          allItems:true, lint:$p.lint, newFindings:0, newLeaks:0, scanId:null, code:"baseline", note:null, known:(($p.osv | length) + ($p.code | length)), knownLeaks:($p.leaks | length)}')"
+          allItems:true, lint:$p.lint, sgOk:$p.sg, newFindings:0, newLeaks:0, scanId:null, code:"baseline", note:null, known:(($p.osv | length) + ($p.code | length)), knownLeaks:($p.leaks | length)}')"
       echo "nightly: $repo: baseline ($(echo "$prints" | jq '(.osv | length) + (.code | length)') finding(s) known)"
       ng_checkpoint; continue
     fi
@@ -225,9 +225,12 @@ nightly_run() {
         | .reported = (((.reported // .seen) + $b.seen) | unique) | .seen = ((.seen + $b.seen) | unique) | .leaks = (((.leaks // []) + $b.leaks) | unique))')"
     fi
     # A linter that runs here for the first time: what it finds now was there before, so it is baseline, not news.
+    # The same for Semgrep until it got through the whole repo once (sgOk; a state from before that field: it has findings of it).
     st="$(printf '%s\n%s\n' "$st" "$prints" | jq -sc --arg r "$repo" '.[1] as $p | .[0] | .repos[$r] |= (($p.lint - (.lint // [])) as $new
-      | [$p.code[].fp | select(. as $f | any($new[]; . as $t | $f | startswith("sg|\($t)/")))] as $old
-      | .reported = (((.reported // .seen) + $old) | unique) | .seen = ((.seen + $old) | unique) | .lint = ((.lint // []) + $new))')"
+      | def linter: startswith("sg|oxlint/") or startswith("sg|ruff/");
+        (if has("sgOk") then .sgOk else any(.seen[]?; startswith("sg|") and (linter | not)) end) as $ok
+      | [$p.code[].fp | select(. as $f | any($new[]; . as $t | $f | startswith("sg|\($t)/")) or (($ok | not) and ($f | linter | not)))] as $old
+      | .reported = (((.reported // .seen) + $old) | unique) | .seen = ((.seen + $old) | unique) | .lint = ((.lint // []) + $new) | .sgOk = ($ok or $p.sg))')"
     seen="$(echo "$st" | jq -c --arg r "$repo" '.repos[$r].seen // []')"
     rep="$(echo "$st" | jq -c --arg r "$repo" '.repos[$r].reported // .repos[$r].seen // []')"
     # newfix: not yet given to Claude (or reported, with fix off). fresh: not yet in a notification.
@@ -291,9 +294,10 @@ nightly_start() {
 }
 nightly_status() {
   local sch=false; ng_scheduled && sch=true
-  ng_state | jq --argjson cfg "$(ng_settings)" --argjson sch "$sch" --argjson max "$NIGHTLY_MAX_SCANS" --arg miss "$(job_missing "$NIGHTLY_LABEL" "$NIGHTLY_TOOLS")" \
+  ng_state | jq --argjson cfg "$(ng_settings)" --argjson sch "$sch" --argjson max "$NIGHTLY_MAX_SCANS" --arg tools "$(ck_missing)" --arg miss "$(job_missing "$NIGHTLY_LABEL" "$NIGHTLY_TOOLS")" \
     --argjson runs "$(sc_state | jq -c '[.runs[] | {id, status, prUrl:(.prUrl // null)}]')" \
     '{scheduled:$sch, at:$cfg.at, fix:$cfg.fix, skip:$cfg.skip, review:$cfg.review, reviewDay:$cfg.reviewDay, maxScans:$max, pathMissing:($miss | split(" ") | map(select(. != ""))),
+      toolsMissing:($tools | split("\n") | map(select(. != ""))),
       lastRun:(.lastRun // null), summary:(.summary // null), failing:((.failing // "") | split(" ") | map(select(. != ""))),
       repos:[(.repos // {}) | to_entries[] | .key as $r | .value | (.scanId // "") as $sid
         | {repo:$r, at:(.at // null), checkId:(.checkId // null), newFindings:(.newFindings // 0), newLeaks:(.newLeaks // 0),
