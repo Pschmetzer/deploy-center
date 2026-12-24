@@ -107,6 +107,9 @@ deploys ci-rerun <project> [--yes]   # start the failed jobs of the newest faile
 deploys render-scale <service> <instances> [--yes]   # set how many instances a Render service runs (billed per instance; ignored while autoscaling is on); asks first
 deploys render-job <service> "<command>" [--yes]   # start a one-off job on a Render service (billed by Render); asks first
 deploys crons [<project>...] [--json]   # Vercel cron jobs (path, schedule, switched off or not; switch them off at Vercel) and Render cron jobs with their last run of the past 30 days (exit 1 when it failed); reads only
+deploys render-expiry [--days <n>] [--json]   # your free Render Postgres databases with the time left until they expire (deleted 14 days later); no date is "unknown"; exit 1 within 7 days
+deploys render-failures [<service>...] [--days <n>] [--json]   # what crashed at Render in the last 7 days (time and reason), suspended services and used-up build minutes; a cause Render does not give is "not known"
+deploys render-maintenance [--json]   # maintenance Render has planned or running for your services and databases
 deploys comments <project> [--branch <name>]   # the unresolved Vercel preview comments of a project (vercel comments), to read before shipping; reads only
 deploys retention [<project>...] [--json]   # how long Vercel keeps each project's deployments, by kind (retention settings); reads only, change them at Vercel
 deploys purge <project> [--type cdn|data] [--yes]   # empty a Vercel project's CDN and Data cache without a deploy (vercel cache purge); asks first
