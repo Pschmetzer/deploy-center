@@ -25,4 +25,14 @@ import AppKit
     expect("rules: a disabled deploy rule does not", R.addsDeploy(from: R(), to: R(rules: [off])), false)
     expect("rules: an unchanged deploy rule does not", R.addsDeploy(from: R(rules: [ship]), to: R(rules: [ship])), false)
     expect("rules: a notify rule does not", R.addsDeploy(from: R(), to: R(rules: [notify])), false)
+    let hold = R.Rule(name: "h", then: .hold)
+    var holdOff = hold; holdOff.enabled = false
+    var holdNarrow = hold; holdNarrow.projects = ["vercel/x"]
+    expect("rules: removing a hold rule asks", R.weakensHold(from: R(rules: [hold, ship]), to: R(rules: [ship])), true)
+    expect("rules: switching a hold rule off asks", R.weakensHold(from: R(rules: [hold, ship]), to: R(rules: [holdOff, ship])), true)
+    expect("rules: changing a hold rule asks", R.weakensHold(from: R(rules: [hold, ship]), to: R(rules: [holdNarrow, ship])), true)
+    expect("rules: moving a deploy rule above a hold rule asks", R.weakensHold(from: R(rules: [hold, ship]), to: R(rules: [ship, hold])), true)
+    expect("rules: an unchanged hold rule does not ask", R.weakensHold(from: R(rules: [hold, ship]), to: R(rules: [hold, ship])), false)
+    expect("rules: adding a hold rule does not ask", R.weakensHold(from: R(rules: [ship]), to: R(rules: [hold, ship])), false)
+    expect("rules: a switched-off hold rule going away does not ask", R.weakensHold(from: R(rules: [holdOff, ship]), to: R(rules: [ship])), false)
 }
