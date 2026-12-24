@@ -45,7 +45,7 @@ gingen (aus dem Dashboard eines Anbieters oder von einem Mac, der die Datei nich
 
 ## Eine Change-Notiz
 
-Vor einem Deploy kann die iPhone-App eine Change-Notiz teilen: Projekt und Commit, die Commits, die live gehen, Klasse und
+Für die Change-Notiz hat die iPhone-App noch keine Oberfläche; vom Telefon lässt sie sich heute nicht teilen. Die Notiz enthält: Projekt und Commit, die Commits, die live gehen, Klasse und
 Risiko, wer freigegeben hat und das Ticket. `changeNoteTemplate` in `deploy-center.json` legt das eigene Format des Teams
 fest (höchstens 4096 Bytes), mit Platzhaltern in geschweiften Klammern: `{project}`, `{sha}`, `{commits}`, `{count}`,
 `{class}`, `{risk}`, `{approvers}`, `{ticket}`, `{when}`, `{by}`. Sie werden einmal ersetzt; nichts wird ausgeführt, und

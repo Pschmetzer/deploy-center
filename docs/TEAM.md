@@ -56,7 +56,7 @@ only. A central `teamFileRepo` (MDM) is read at its root only.
 | `iphone` | What the iPhone app may do: `allowDeploy`, `hours`, `allowRollback`, `biometricsOnly`, `maxBulk`, `breakGlassPerDay` (below); deploys on a Mac do not read it |
 | `releaseTrain` | Fixed days and a time the team ships together; `deploys release-train` shows the next ones (below) |
 | `requireRollbackPlan` | `true` or a number of days: a production deploy needs a successful one before it to roll back to (below) |
-| `changeNoteTemplate` | The team's format of the change note the iPhone app shares before a deploy ([Change management](CHANGE-MANAGEMENT.md#a-change-note)) |
+| `changeNoteTemplate` | The team's format of a change note in the iPhone app; no screen shows it yet ([Change management](CHANGE-MANAGEMENT.md#a-change-note)) |
 | `projects.<name>.freezeExempt` | `true`: the freeze at the top of this file does not hold for that project (below) |
 | `approvalsValidHours`, `approvalsFromGroups`, `approverGroups`, `blockOnChangesRequested`, `dismissStale` | How long an approval counts, and what a request for changes does (part 3) |
 | `projects.<name>.checks` | Paths asked after a deploy (`deploys verify`) |
@@ -126,7 +126,8 @@ asks for Face ID or Touch ID, not the device passcode. `maxBulk` caps a bulk dep
 `breakGlassPerDay` (0 to 10, not set: never) lets the phone deploy through a freeze or a closed window that many times a
 day, each time with a written reason that goes into its audit log as `deploy.breakglass` (`deploys audit list --action
 force` lists them with the Mac's `--force` deploys). Break glass never passes an observer, a broken file, `allowDeploy:
-false` or missing approvals. A project's keys replace the top's one by one. A team with an on-call phone might write
+false` or missing approvals. The iPhone app has no screen for break glass yet: the rule is read, but there is no button for an
+emergency deploy today. A project's keys replace the top's one by one. A team with an on-call phone might write
 (made-up names):
 
 ```json
