@@ -292,12 +292,12 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Aufbewahrung einstellbar (heute fest 500 Einträge, Journal.swift) mit Archivdatei für ältere Monate; monatliche Berichte bleiben dann vollständig.
 - Journal-Export als JSON/NDJSON und Import auf einem zweiten Mac (oder iCloud-Dokument); die Auswertung geräteübergreifend, nicht nur „dieses Macs“ (JournalStats.swift).
 - Notizvorlagen („Hotfix für Ticket …“, „Kundenfreigabe von …“) und Verknüpfung mit PR/Ticket-URL im Journal-Eintrag; heute ein Freitext bis 500 Zeichen.
-- Erfolgsserie („12 saubere Deploys in Folge“) und „Tage seit letztem Fehlschlag“ im Fenstertitel oder Verlauf; leicht aus `outcomes`.
-- Build-Zeit-Verteilung pro Projekt (p50/p95) als kleines Diagramm; `JournalStats.trends` nennt nur „langsamer“.
+- [x] Erfolgsserie („12 saubere Deploys in Folge“) und „Tage seit letztem Fehlschlag“ im Fenstertitel oder Verlauf; leicht aus `outcomes`. (Status: PR, [dc-task:0330962250])
+- [x] Build-Zeit-Verteilung pro Projekt (p50/p95) als kleines Diagramm; `JournalStats.trends` nennt nur „langsamer“. (Status: PR, [dc-task:2014932557])
 - SiteLog erweitern: Antwortzeit und Statuscode je Check speichern (heute nur `t`, `ok`, SiteLog.swift), p95 und Verlauf im Projekt anzeigen; Voraussetzung für eine …
 - Zertifikatsansicht: Aussteller, Ablaufdatum aller Domains eines Projekts als Liste im Detail; heute nur eine Mitteilung ≤ 14 Tage vorher (Store.swift).
 - Release-Notes (LogTools.swift): Abschnitt „Breaking Changes“ für `feat!:`/`BREAKING CHANGE`, Gruppen für `perf`, `docs`, `chore`, Link auf den PR und „Danke an“-Liste …
-- Einrichtungs-Assistent für `deploy-center.json`: aus lokalen Regeln, Fenstern und Gruppen eine Datei erzeugen, validieren (Zeilenfehler) und als PR vorschlagen; die …
+- [x] Einrichtungs-Assistent für `deploy-center.json`: aus lokalen Regeln, Fenstern und Gruppen eine Datei erzeugen, validieren (Zeilenfehler) und als PR vorschlagen; die … (Status: PR, [dc-task:2875439306])
 - Freigabe-Warteschlange: Projekte mit Vier-Augen-Regel zeigen „wartet auf Freigabe von …“ mit Link zu PR/Review, ohne die Einstellungen zu öffnen (Team.swift zeigt nur …
 - Team-Hinweis in der Zeile: „Deploy von X vor 12 Minuten“, wenn die Plattform es hergibt; die lokale Historie (Journal) kennt nur eigene Deploys.
 - Prüfbericht für die gemeinsame Konfiguration: welche Repos wurden gelesen, wann zuletzt, Abweichungen zwischen Mac und Team („dein Mac überschreibt: window.json“).
