@@ -10,6 +10,8 @@ import Security
     r9aKeychainAge()
     r9aWriteLevel()
     r9aBackup()
+    expect("allow one hour: the call", Store.allowHourArgs(item(named: "shop")) ?? [], ["autodeploy", "allow", "vercel", "shop", "1"])
+    expect("allow one hour: never a name read as an option", Store.allowHourArgs(item(named: "--all")) == nil, true)
     expect("digest: the same title is counted",
            QuietDigest.note(["1|api is live: a", "2|web failed", "3|api is live: b"], neutral: false).body, "2× api is live\nweb failed")
     expect("speech: no stored rate is the system's", SpeechPrefs.rate(0) == AVSpeechUtteranceDefaultSpeechRate, true)

@@ -108,6 +108,7 @@ extension ContentView {
         }
         if !item.auto, caps.off, !store.observer {
             Button(L("Turn auto-deploy on again", "Auto-Deploy wieder einschalten")) { Task { await store.turnOnAutoDeploy(item) } }
+            Button(L("Allow auto-deploy for 1 hour", "Auto-Deploy 1 Stunde erlauben")) { Task { await store.allowAutoDeployForAnHour(item) } }
         }
         if let linked = store.linkedRepo(item), !store.observer {
             Button(L("Change or remove the repo link …", "Repo-Verknüpfung ändern oder entfernen …")) { linkRepoText = linked; linkRepoError = nil; linkRepoItem = item }
