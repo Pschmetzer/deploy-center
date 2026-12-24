@@ -2,7 +2,30 @@
 
 import Foundation
 
+@MainActor private final class FakeVoice: Voice {
+    var voiceOver = false
+    var speaking = false
+    var said: [String] = []
+    func announce(_ text: AttributedString) { said.append("announce " + String(text.characters)) }
+    func speak(_ text: String, language: String) { said.append("\(language) \(text)"); speaking = true }
+    func cutOff() { said.append("cut"); speaking = false }
+}
+
 @MainActor func suite_r8d() {
+    let fake = FakeVoice(), real = Speech.voice
+    Speech.voice = fake
+    defer { Speech.voice = real }
+    fake.voiceOver = true
+    Speech.say("summary")
+    fake.voiceOver = false
+    Speech.say("done", priority: .low)
+    Speech.say("failed", priority: .high)
+    Speech.next()
+    fake.speaking = false
+    Speech.next()
+    let lang = isGerman ? "de-DE" : "en-US"
+    expect("speech: VoiceOver announces; a failure cuts in", fake.said, ["announce summary", "\(lang) done", "cut", "\(lang) failed"])
+
     Tool.testRunner = { args in
         if args.last == "bad" { throw CocoaError(.fileReadUnknown) }
         return Data("log of \(args.last ?? "")".utf8)
