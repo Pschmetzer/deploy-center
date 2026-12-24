@@ -1287,7 +1287,7 @@ final class Store: ObservableObject {
         case .vercel:
             return try decodeLossy(VercelProject.self, from: data, label: "vercel json", maxBadShare: 0.3).map { v in
                 var i = v.item(id: v.name, platform: .vercel,
-                       detail: v.repo.map { "\($0) · \(v.ref ?? "main")" } ?? L("no Git repository", "kein Git-Repo"),
+                       detail: v.repo.map { "\($0) · \(v.ref ?? "main")" + (v.rootDir.map { " · \($0)/" } ?? "") } ?? L("no Git repository", "kein Git-Repo"),
                        note: v.auto ? L("deploys on every push", "deployt bei jedem Push")
                            : nil,
                        link: v.domain.map { "https://\($0)" }, latestState: v.latestState)
@@ -1299,7 +1299,7 @@ final class Store: ObservableObject {
             return try decodeLossy(RenderService.self, from: data, label: "render json", maxBadShare: 0.3).map { r in
                 // Render's lastState is its newest attempt already.
                 var i = r.item(id: r.id, platform: .render,
-                               detail: Self.typeName(r.type) + (r.repo.map { " · \($0) · \(r.ref ?? "main")" } ?? ""),
+                               detail: Self.typeName(r.type) + (r.repo.map { " · \($0) · \(r.ref ?? "main")" + (r.rootDir.map { " · \($0)/" } ?? "") } ?? ""),
                                note: r.auto ? L("deploys on every push", "deployt bei jedem Push") : nil,
                                link: r.url, latestState: r.lastState)
                 i.kind = r.type
