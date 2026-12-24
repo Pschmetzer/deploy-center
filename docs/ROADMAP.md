@@ -1169,7 +1169,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] app/QuickFilters.swift — Der Chip „Wartend“ zählt nur ruhende deploybare Zeilen, `is:waiting` zeigt auch nicht deploybare und laufende (SearchFilter.swift) (schon gelöst: beide nutzen `waitsOnYou`)
 - [x] app/DeployConfirmSheet.swift — `costNote` und `marks` werden für alle Projekte berechnet und bleiben nach „Entfernen“ unverändert stehen, auch `careful` rechnet mit … (schon gelöst: beide rechnen mit `kept`; `careful` nutzt absichtlich die ganze Liste, damit Return nicht wandert)
 - [x] app/DetailViews.swift — Das Log ist auf N Zeilen gekappt, die Zeilenzahl bleibt dann gleich: die Nachlade-Logik hält ein wachsendes Log für „ruhig“ und bremst auf 20 s (schon gelöst: vergleicht den Inhalt)
-- [x] app/Model.swift — `Risk.text` kennt die Art `runtime` (lib/risk.sh) nicht, deutsche Oberfläche zeigt englischen Skripttext
+- [x] app/Model.swift — `Risk.text` kennt die Art `runtime` (lib/risk.sh) nicht, deutsche Oberfläche zeigt englischen Skripttext (schon gelöst: `runtime`; destructive, selfdeploy, lockonly, api und revert nachgezogen)
 - [x] app/MainWindow.swift — Eine nicht lesbare Budgeteingabe („50 $“) liefert nil und löscht das vorhandene Projektbudget still (schon gelöst: Budget bleibt, Hinweis erscheint)
 - [x] app/Store.swift — Beim Vercel-Rollback verspricht „Abbrechen“ „wird abgebrochen, sobald gestartet“, aber `cancelIfAsked` läuft nur im Render-Zweig (schon gelöst: `vercelRollbacks` sagt, dass es nicht abbrechbar ist)
 - [x] app/Store.swift — Beim Neustart wird ein verfolgter Deploy endgültig vergessen, wenn seine Liste (noch) nicht gelesen werden konnte (schon gelöst: `resumeFollowed` wartet auf die gelesene Liste)
