@@ -721,6 +721,7 @@ struct SettingsView: View {
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let m = NSMenu()
         m.addItem(withTitle: L("Reload", "Neu laden"), action: #selector(dockReload), keyEquivalent: "").target = self
+        if let s = store { DockProjects.add(to: m, store: s, target: self, action: #selector(dockShow(_:))) }
         if let s = store, s.waiting.projects > 0, !s.observer {
             m.addItem(withTitle: L("Deploy everything with changes …", "Alles mit Änderungen deployen …"), action: #selector(dockDeployAll), keyEquivalent: "").target = self
         }
@@ -728,6 +729,13 @@ struct SettingsView: View {
     }
     /// Like ⌘R in the window: the lists, then the costs and triggers when they are due.
     @objc private func dockReload() { Task { await store?.autoRefresh(); await store?.loadExtrasIfDue() } }
+    @objc private func dockShow(_ sender: NSMenuItem) {
+        guard let s = store, let key = sender.representedObject as? String, let i = s.allItems.first(where: { Store.key($0) == key }) else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        s.show(i)
+        if let w = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true && $0.canBecomeMain }) { w.makeKeyAndOrderFront(nil) }
+        else { s.windowRequest += 1 }
+    }
     @objc private func dockDeployAll() {
         guard let s = store else { return }
         NSApp.activate(ignoringOtherApps: true)

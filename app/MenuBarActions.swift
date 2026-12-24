@@ -3,6 +3,19 @@
 
 import SwiftUI
 
+/// The Dock menu's list of the projects with changes; a click shows one in the window (it never deploys).
+@MainActor enum DockProjects {
+    static func add(to menu: NSMenu, store: Store, target: AnyObject, action: Selector) {
+        let rows = store.allItems.filter { store.isWaiting($0) && !store.isMenuMuted($0) }
+        for i in rows.prefix(10) {
+            let m = menu.addItem(withTitle: Demo.mask(i.name) + " – " + Row.waitingText(i), action: action, keyEquivalent: "")
+            m.target = target
+            m.representedObject = Store.key(i)
+        }
+        if !rows.isEmpty { menu.addItem(.separator()) }
+    }
+}
+
 struct MenuBarProjectActions: View {
     @ObservedObject var store: Store
     let rows: [Item]
