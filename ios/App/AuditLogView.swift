@@ -98,10 +98,17 @@ struct AuditLogView: View {
         let time = ISO8601DateFormatter().date(from: r.at)?.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale)) ?? ""
         let place = [hidden ? "" : r.name, r.platform].filter { !$0.isEmpty }.joined(separator: " · ")
         return VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(AuditLog.title(r.event))
-                Spacer()
-                Text(time).font(.caption).foregroundStyle(.secondary)
+            // At large text sizes the time goes under the title instead of squeezing it.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(AuditLog.title(r.event)).lineLimit(1)
+                    Spacer()
+                    Text(time).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(AuditLog.title(r.event))
+                    Text(time).font(.caption).foregroundStyle(.secondary)
+                }
             }
             if !place.isEmpty { Text(place).font(.subheadline).foregroundStyle(.secondary) }
             // A refusal's detail is codes: its reasons fold out in words instead.
