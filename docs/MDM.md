@@ -34,6 +34,7 @@ Menu names change between versions of the consoles; the key is always the manage
 | `maxLockGraceMinutes` | number | 0 to 60. The person can choose shorter, not longer. |
 | `biometricsOnly` | true/false | The device passcode does not confirm a deploy. |
 | `strictKeyProtection` | true/false | Keys readable only while the device is unlocked (no background checks). |
+| `typeToConfirm` | true/false | Before a deploy the project name (for several: their number) has to be typed. |
 | `allowDeployFromPhone` | true/false | false: the app only shows; rollbacks follow allowRollbackFromPhone. |
 | `allowRollbackFromPhone` | true/false | false: no rollback from this device. |
 | `allowSettingsExport` | true/false | false: the settings file cannot be shared (it never holds keys). |

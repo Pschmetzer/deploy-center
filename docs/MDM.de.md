@@ -34,6 +34,7 @@ Menünamen ändern sich zwischen Versionen der Konsolen; gemeint ist immer die v
 | `maxLockGraceMinutes` | Zahl | 0 bis 60. Die Person kann kürzer wählen, nicht länger. |
 | `biometricsOnly` | true/false | Der Gerätecode bestätigt keinen Deploy. |
 | `strictKeyProtection` | true/false | Schlüssel nur lesbar, solange das Gerät entsperrt ist (keine Prüfung im Hintergrund). |
+| `typeToConfirm` | true/false | Vor einem Deploy muss der Projektname (bei mehreren: ihre Anzahl) eingetippt werden. |
 | `allowDeployFromPhone` | true/false | false: die App zeigt nur; Rollbacks folgen allowRollbackFromPhone. |
 | `allowRollbackFromPhone` | true/false | false: kein Rollback von diesem Gerät. |
 | `allowSettingsExport` | true/false | false: die Einstellungsdatei kann nicht geteilt werden (sie enthält nie Schlüssel). |

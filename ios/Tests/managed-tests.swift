@@ -30,6 +30,8 @@ func runManagedConfigTests() {
     check(strict.preview(user: "full") == "counts" && strict.preview(user: "none") == "none" && none.preview(user: "full") == "full",
           "managed: the stricter notification preview")
     check(ManagedConfig.read(["requireAppLock": false]).appLock(user: true), "managed: false does not turn the person's lock off")
+    check(ManagedConfig.read(["typeToConfirm": true]).typesToConfirm(user: false) && ManagedConfig.read(["typeToConfirm": false]).typesToConfirm(user: true)
+          && !none.typesToConfirm(user: false), "managed: typing before a deploy is only ever added")
 
     // What may be done
     check(strict.refusal(.deploy, project: "api") == nil, "managed: a deploy of an allowed project")

@@ -132,6 +132,10 @@ extension SettingsView {
                     if !saveFailed { AccessibilityNotification.Announcement(L("Keys protected again", "Schlüssel neu geschützt")).post() }
                 }
             if managed.strictKeyProtection == true { heldNote(managed) }
+            Toggle(L("Type the name before a deploy", "Vor einem Deploy den Namen eintippen"),
+                   isOn: managed.typeToConfirm == true ? .constant(true) : guarded($typeToConfirm, L("Deploy without typing the name", "Ohne Eintippen deployen")))
+                .disabled(managed.typeToConfirm == true)
+            if managed.typeToConfirm == true { heldNote(managed) }
             // The side effect shows before it surprises (IDEEN-74 ui 1111).
             if Keychain.strict && notify {
                 Label(L("Notifications from the background no longer come.", "Mitteilungen im Hintergrund kommen dann nicht mehr."), systemImage: "bell.slash")

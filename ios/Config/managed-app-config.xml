@@ -14,6 +14,7 @@
     <integer keyName="maxLockGraceMinutes"/>
     <boolean keyName="biometricsOnly"/>
     <boolean keyName="strictKeyProtection"/>
+    <boolean keyName="typeToConfirm"/>
     <boolean keyName="allowDeployFromPhone"/>
     <boolean keyName="allowRollbackFromPhone"/>
     <boolean keyName="allowSettingsExport"/>
@@ -142,6 +143,16 @@
         <description>
           <language value="en-US">Keys readable only while the device is unlocked (no background checks).</language>
           <language value="de-DE">Schlüssel nur lesbar, solange das Gerät entsperrt ist (keine Prüfung im Hintergrund).</language>
+        </description>
+      </field>
+      <field keyName="typeToConfirm" type="checkbox">
+        <label>
+          <language value="en-US">Type to confirm a deploy</language>
+          <language value="de-DE">Deploy durch Eintippen bestätigen</language>
+        </label>
+        <description>
+          <language value="en-US">Before a deploy the project name (for several: their number) has to be typed.</language>
+          <language value="de-DE">Vor einem Deploy muss der Projektname (bei mehreren: ihre Anzahl) eingetippt werden.</language>
         </description>
       </field>
       <field keyName="allowDeployFromPhone" type="checkbox">
