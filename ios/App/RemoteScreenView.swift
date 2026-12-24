@@ -13,6 +13,8 @@ final class ScreenSession: ObservableObject {
     @Published var control = false
     @Published var live = false
     private var conn: NWConnection?
+    /// The connection stood once: an end now ends the session; before that the next address is tried.
+    private var connected = false
     private var info: ScreenInfo?
     private var buffer = Data()
 
@@ -37,13 +39,15 @@ final class ScreenSession: ObservableObject {
             done(chain.first.map { ScreenAuth.fingerprint(certDER: SecCertificateCopyData($0) as Data) == pinned } ?? false)
         }, .main)
         let c = NWConnection(host: NWEndpoint.Host(i.hosts[hostIndex]), port: NWEndpoint.Port(rawValue: UInt16(i.port))!, using: NWParameters(tls: tls, tcp: NWProtocolTCP.Options()))
-        conn = c; buffer = Data()
+        conn = c; buffer = Data(); connected = false
         c.stateUpdateHandler = { [weak self] s in
             Task { @MainActor in
                 guard let self, c === self.conn else { return }
                 switch s {
-                case .ready: self.status = L("Connected, waiting for the Mac …", "Verbunden, warte auf den Mac …")
-                case .failed, .waiting: c.cancel(); self.conn = nil; self.connect(i, hostIndex: hostIndex + 1)
+                case .ready: self.connected = true; self.status = L("Connected, waiting for the Mac …", "Verbunden, warte auf den Mac …")
+                case .failed, .waiting:
+                    if self.connected { self.close(L("The connection to the Mac was lost.", "Die Verbindung zum Mac ist abgebrochen.")) }
+                    else { c.cancel(); self.conn = nil; self.connect(i, hostIndex: hostIndex + 1) }
                 default: break
                 }
             }
@@ -56,7 +60,11 @@ final class ScreenSession: ObservableObject {
             Task { @MainActor in
                 guard let self, c === self.conn else { return }
                 if let data { self.buffer.append(data); self.handle(c) }
-                if done || err != nil { if self.live { self.close(L("The Mac ended it.", "Der Mac hat beendet.")) } } else { self.receive(c) }
+                if done || err != nil {
+                    if self.live { self.close(L("The Mac ended it.", "Der Mac hat beendet.")) }
+                    else if self.connected { self.close(L("The Mac ended it before a picture came. Is this iPhone paired and screen sharing still on?",
+                                                        "Der Mac hat beendet, bevor ein Bild kam. Ist dieses iPhone gekoppelt und das Teilen noch an?")) }
+                } else { self.receive(c) }
             }
         }
     }
@@ -84,7 +92,8 @@ final class ScreenSession: ObservableObject {
     func close(_ why: String = "") {
         conn?.send(content: ScreenMsg.encode(.bye, Data("{}".utf8)), completion: .contentProcessed { _ in })
         conn?.cancel(); conn = nil; live = false; info = nil
-        if !why.isEmpty { status = why }
+        image = nil; control = false    // no stale picture or text field: the reason shows in its place
+        status = why
     }
 }
 
