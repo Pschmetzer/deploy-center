@@ -10,6 +10,7 @@ func runUI74SettingsChecks() {
     check(!LockGrace.expired(since: since, now: since.addingTimeInterval(14 * 60), minutes: 15)
           && LockGrace.expired(since: since, now: since.addingTimeInterval(15 * 60), minutes: 15), "ui74 settings: lock grace of 15 minutes")
     check(UndoWindow.choices == [0, 5, 10] && UndoWindow.steps(10) == 40, "ui74 settings: undo window offers 10 s")
+    check(UndoWindow.steps(5, assistive: true) == 60 && UndoWindow.steps(20, assistive: true) == 80 && UndoWindow.steps(0, assistive: true) == 0, "ui74 settings: longer undo window with VoiceOver")
 
     // Setup steps: names and back.
     check(SetupStep.connect.previous == nil && SetupStep.test.previous == .connect && SetupStep.notifications.previous == .widgets,

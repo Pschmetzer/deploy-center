@@ -262,7 +262,7 @@ struct UndoBar: View {
         .padding(.bottom, sizeClass == .regular ? 8 : 0)
         .onAppear {
             // VoiceOver: say it, and put the focus on the one button there is time for (IDEEN-74 ui 1545).
-            AccessibilityNotification.Announcement(hideNames ? text : UndoWords.announcement(names, seconds: UndoWindow.seconds)).post()
+            AccessibilityNotification.Announcement(hideNames ? text : UndoWords.announcement(names, seconds: store.undoUntil.map { max(1, Int($0.timeIntervalSinceNow.rounded())) } ?? UndoWindow.seconds)).post()
             focused = true
         }
     }

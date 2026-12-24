@@ -1,6 +1,7 @@
 // Deploy Center for iPhone — The undo window before a deploy starts (IDEEN-72 C61). Starts nothing itself.
 
 import SwiftUI
+import UIKit
 
 extension PhoneStore {
     /// False when the person took the deploy back during the wait; true at once when the window is off.
@@ -9,9 +10,10 @@ extension PhoneStore {
         guard UndoWindow.seconds > 0 else { return true }
         // A list, not one key: "Deploy all" and two quick deploys wait side by side, and none pushes another out.
         undoKeys.append(p.key)
-        undoUntil = Date().addingTimeInterval(Double(UndoWindow.seconds))
+        let steps = UndoWindow.steps(UndoWindow.seconds, assistive: UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning)
+        undoUntil = Date().addingTimeInterval(Double(steps) / 4)
         Haptics.prepare(.undo)
-        for _ in 0..<UndoWindow.steps(UndoWindow.seconds) where undoKeys.contains(p.key) && !locked {
+        for _ in 0..<steps where undoKeys.contains(p.key) && !locked {
             try? await Task.sleep(for: .milliseconds(250))
         }
         if locked { undoKeys.removeAll { $0 == p.key } }
