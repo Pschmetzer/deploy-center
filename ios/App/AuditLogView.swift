@@ -10,6 +10,8 @@ struct AuditLogView: View {
     @State private var rows: [AuditLog.Row]?
     /// There are log files, but nothing could be read from them: that is not "no entries".
     @State private var unreadable = false
+    /// How the chain of the whole log stands.
+    @State private var check: AuditLog.Check?
     /// Opens on today; "All" shows the older days.
     @State private var period = AuditLog.Period.today
     /// Narrowed to one kind of action, one project and the words of the search field; "" means all.
@@ -33,7 +35,13 @@ struct AuditLogView: View {
                     ContentUnavailableView(L("No entries yet", "Noch keine Einträge"), systemImage: "list.bullet.rectangle",
                                            description: Text(L("What you do on this iPhone, such as a deploy or a new key, is listed here.",
                                                                "Was du auf diesem iPhone tust, etwa ein Deploy oder ein neuer Schlüssel, steht hier.")))
-                } else if shown.isEmpty {
+                }
+                if !unreadable, !rows.isEmpty, let check {
+                    Label(AuditLog.summary(check), systemImage: check.ok ? "link" : "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(check.ok ? Color.secondary : Color.warningText)
+                }
+                if !unreadable, !rows.isEmpty, shown.isEmpty {
                     ContentUnavailableView {
                         Label(period == .today && event.isEmpty && project.isEmpty && search.isEmpty ? L("Nothing today", "Heute nichts")
                               : L("No matching entries", "Keine passenden Einträge"), systemImage: "calendar")
@@ -113,13 +121,20 @@ struct AuditLogView: View {
 
     private func load() async {
         // The demo shows invented entries, never this phone's own log.
-        if store.demo { rows = AuditLog.rows(AuditLog.demo(now: Date())); return }
-        // Up to several monthly files: read off the main thread.
-        let read = await Task.detached { () -> (text: String, files: Int) in
-            (AuditTrail.read(), AuditTrail.files(in: AuditTrail.dir).count)
+        if store.demo {
+            let demo = AuditLog.demo(now: Date())
+            check = AuditLog.verify(demo); rows = AuditLog.rows(demo); return
+        }
+        // Up to several monthly files: read and checked off the main thread. A break not yet noted is noted now,
+        // so the log goes on and the break stays visible.
+        let read = await Task.detached { () -> (text: String, files: Int, check: AuditLog.Check) in
+            var text = AuditTrail.read()
+            if let restart = AuditLog.restartEntry(for: text, at: Date()), AuditTrail.record(restart) { text = AuditTrail.read() }
+            return (text, AuditTrail.files(in: AuditTrail.dir).count, AuditLog.verify(text))
         }.value
         let found = AuditLog.rows(read.text)
         unreadable = read.files > 0 && found.isEmpty
+        check = read.check
         rows = found
     }
 
@@ -285,7 +300,7 @@ private struct AuditEntryView: View {
             Section {
                 field(L("Time", "Zeit"), time)
                 field(L("Project", "Projekt"), hidden ? "" : row.name)
-                field(L("Host", "Anbieter"), row.platform)
+                field(L("Platform", "Plattform"), row.platform)
                 field(L("By", "Wer"), hidden ? "" : row.by)
                 field(L("Account", "Konto"), hidden ? "" : row.account)
             }

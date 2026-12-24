@@ -51,9 +51,10 @@ enum PhoneHealth {
         return L("for \(d) days", "seit \(d) Tagen")
     }
 
-    /// How many projects the average leaves out: no cached history, or one that gives no score.
-    static func unread(_ projects: [PhoneProject], history: (String) -> [DeployRecord]?, now: Date = Date()) -> Int {
-        projects.filter { p in history(p.key).flatMap { score($0, now: now).score } == nil }.count
+    /// How many projects have no cached history yet: what "Read all histories" can fill. One read but without a
+    /// score (no finished deploy) does not count, or the button would never be done.
+    static func unread(_ projects: [PhoneProject], history: (String) -> [DeployRecord]?) -> Int {
+        projects.filter { history($0.key) == nil }.count
     }
 
     /// The average over the projects whose history is cached and gives a score; nil when none does.

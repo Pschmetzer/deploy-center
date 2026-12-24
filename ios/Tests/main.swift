@@ -1596,7 +1596,7 @@ do {
     Stub.routes["/v1/services/srv-9/deploys?limit=15"] = (200, [:], #"[{"deploy":{"id":"d1","status":"brand_new_state","commit":{"id":3}},"cursor":"x"},{"other":1},{"deploy":null}]"#)
     let r = try? await Render(key: "k", session: Stub.session).history(PhoneProject(provider: .render, id: "srv-9", name: "odd"))
     check(r?.map(\.id) == ["d1"] && r?[0].state == "brand_new_state" && r?[0].sha == nil, "render history: odd rows are skipped, unknown state kept")
-    check(PhoneProject(provider: .render, id: "x", name: "n", latestState: "brand_new_state").group != .attention || true, "unknown states do not crash the rule")
+    check(PhoneProject(provider: .render, id: "x", name: "n", latestState: "brand_new_state").group == .live, "an unknown state is neither building nor failed")
 }
 
 // MARK: Nachträge: inbox views, reminder, recovery
@@ -1891,7 +1891,7 @@ do {
     check(l.map(\.rootDir) == ["services/api", nil], "render: the service's folder is its rootDir")
 } catch { check(false, "render services with a folder: \(error)") }
 Stub.routes["/repos/acme/shop/contents/apps/my web/deploy-center.json"] = (200, [:], #"{"encoding":"base64","content":"e30="}"#)
-let folderFile = await GitHub(token: "t", session: Stub.session).teamFile(repo: "acme/shop", rootDirectory: "apps/my web")
+let folderFile = try? await GitHub(token: "t", session: Stub.session).teamFile(repo: "acme/shop", rootDirectory: "apps/my web")
 check(folderFile == Data("{}".utf8), "github: the team file in a folder with a space")
 func rolls(_ json: String) -> String? { Vercel.rollingText(try? JSONSerialization.jsonObject(with: Data(json.utf8))) }
 let stage = rolls(#"{"rollingRelease":{"state":"ACTIVE","activeStage":{"index":1,"targetPercentage":25},"stages":[{},{},{},{}]}}"#)

@@ -74,7 +74,7 @@ enum Notes {
 
     static func post(_ body: String, project: String?, projectName: String? = nil, id: String? = nil, news: Bool = false,
                      detail: String? = nil, category: String? = nil,
-                     sha: String? = nil, refusal: String? = nil) async {
+                     sha: String? = nil, refusal: String? = nil, inbox: Bool = true) async {
         let onCallFailure = (id ?? "").hasPrefix("failed:") && OnCallMode.active()
         if news && muted && !onCallFailure { return }
         // With "Unlock on open" or the MDM's requireAppLock the lock screen must not name projects either (IDEEN-12 C23).
@@ -100,8 +100,19 @@ enum Notes {
         let r = UNNotificationRequest(identifier: NotePlan.identifier(id: id, project: project), content: c, trigger: nil)
         try? await UNUserNotificationCenter.current().add(r)
         // The history of this iPhone: the text without the cause line, and never the masked body.
+        guard inbox else { return }
         var box = NoteInbox.load(); box.add(noteId: id, text: hide ? c.body : body, project: project); box.save()
         // On the main thread: the open history and the settings' number read it again.
+        await MainActor.run { NotificationCenter.default.post(name: .noteInboxChanged, object: nil) }
+    }
+
+    /// News that shows no note of its own (one of a summary, quiet hours, "Mute for today"): into the history only,
+    /// once a day, so it can still be read.
+    static func keep(_ body: String, project: String?, id: String) async {
+        let hide = await PhoneStore.hideNames
+        var box = NoteInbox.load()
+        box.keep(noteId: id, text: hide ? L("A project has news. Open the app.", "Ein Projekt hat Neuigkeiten. App öffnen.") : body, project: project)
+        box.save()
         await MainActor.run { NotificationCenter.default.post(name: .noteInboxChanged, object: nil) }
     }
 }

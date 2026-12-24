@@ -17,6 +17,8 @@ struct ConnectMacView: View {
     @State private var cameraDenied = false
     @State private var checking = false
     @State private var nothingYet = false
+    @State private var nothingNew = false
+    private var nothingNewText: String { L("Nothing new. Sync again on the Mac.", "Nichts Neues. Gleiche am Mac neu ab.") }
     @State private var lastCheck: Date?
     @State private var pollStart = Date()
     @State private var pollStopped = false
@@ -234,6 +236,7 @@ struct ConnectMacView: View {
                     }
                 }
                 .disabled(checking)
+                if nothingNew { Text(nothingNewText).font(.footnote).foregroundStyle(.secondary) }
                 if (nothingYet || pollStopped) && store.linked == nil {
                     Text(waitingText).font(.footnote).foregroundStyle(.secondary)
                 }
@@ -414,12 +417,21 @@ struct ConnectMacView: View {
 
     private func check() async {
         checking = true; defer { checking = false }
+        // Already connected and the same keys again are no arrival: the sheet stays and says so.
+        let wasOff = store.linked == nil || store.ignoreLink, before = store.linked?.updated
+        nothingNew = false
         store.useLinkAgain()    // the person wants the Mac link back, also after "Remove all keys"
         await store.refreshLink()
         lastCheck = Date()
         nothingYet = store.linked == nil
-        if store.linked != nil { await store.reload(); arrived() }
-        else if pollStopped { pollStart = Date() }    // a new round of looking
+        if store.linked != nil {
+            await store.reload()
+            if wasOff || store.linked?.updated != before { arrived() }
+            else {
+                nothingNew = true
+                AccessibilityNotification.Announcement(nothingNewText).post()
+            }
+        } else if pollStopped { pollStart = Date() }    // a new round of looking
     }
 
     private func arrived() {

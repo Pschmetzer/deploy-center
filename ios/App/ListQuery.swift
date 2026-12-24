@@ -155,6 +155,19 @@ struct ListSearch: Equatable {
         return words.allSatisfy { p.matches($0, masked: masked) }
     }
 
+    /// Terms this iPhone has no data for, so it does not suggest them: the owners are in the Mac's owners.json,
+    /// and only missing approvals are seen here, never "approved".
+    static let unanswerable = ["owner:", "owner:me", "is:approved"]
+    var missingData: String? {
+        if mine || !owners.isEmpty {
+            return L("This iPhone has no owners: they are in owners.json on the Mac.", "Dieses iPhone kennt keine Besitzer: Sie stehen in der owners.json am Mac.")
+        }
+        if states.contains("approved") {
+            return L("This iPhone only sees missing approvals, not given ones.", "Dieses iPhone sieht nur fehlende Freigaben, keine erteilten.")
+        }
+        return nil
+    }
+
     /// Suggestions while typing: the last word, completed to a term; terms already in the text are left out.
     /// After "repo:" the names of `repos` follow (none while names are hidden).
     static func suggestions(for text: String, repos: [String] = [], masked: Bool = NameMask.on) -> [String] {

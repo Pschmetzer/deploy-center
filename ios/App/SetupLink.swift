@@ -60,7 +60,7 @@ enum SetupLink {
             pairs.append((n, v))
         }
         // The first problem wins, in the CLI's order: key-like names, key-like values, unknown names, then each field.
-        if pairs.contains(where: { keyName($0.0) }) || pairs.contains(where: { keyValue($0.1) }) { return .failure(.key) }
+        if pairs.contains(where: { keyName($0.0) }) || pairs.contains(where: { looksLikeKey($0.0, $0.1) }) { return .failure(.key) }
         if let u = pairs.first(where: { !names.contains($0.0) }) { return .failure(.unknown(u.0)) }
         func all(_ n: String) -> [String] { pairs.filter { $0.0 == n }.map(\.1) }
         let prov = uniq(all("providers").flatMap { $0.split(separator: ",", omittingEmptySubsequences: false).map(String.init) })
@@ -106,8 +106,11 @@ enum SetupLink {
     }
 
     static func keyName(_ n: String) -> Bool { matches(n.lowercased(), "token|key|secret|password|passwd|auth") }
-    static func keyValue(_ v: String) -> Bool {
-        matches(v, "^(vercel_|rnd_|ghp_|gho_|ghu_|ghs_|ghr_|github_pat_|sk-|xox[abpr]-)") || matches(v, "[A-Za-z0-9_-]{32,}")
+    static func keyValue(_ v: String) -> Bool { keyPrefix(v) || matches(v, "[A-Za-z0-9_-]{32,}") }
+    static func keyPrefix(_ v: String) -> Bool { matches(v, "^(vercel_|rnd_|ghp_|gho_|ghu_|ghs_|ghr_|github_pat_|sk-|xox[abpr]-)") }
+    /// Organization and repository names may be long: there only a known key prefix counts (their form is checked on).
+    static func looksLikeKey(_ name: String, _ v: String) -> Bool {
+        name == "githubOrg" || name == "teamRepo" ? v.split(separator: "/").contains { keyPrefix(String($0)) } : keyValue(v)
     }
 
     // jq's @uri: everything but A-Z a-z 0-9 - _ . ~ as %XX of its UTF-8 bytes.

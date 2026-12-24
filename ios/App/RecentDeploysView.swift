@@ -53,7 +53,8 @@ struct RecentDeploysView: View {
                 }
             }
         }
-        .task { await load() }
+        // Read again when the period starts or stops needing longer histories.
+        .task(id: period > 7) { await load() }
         // Room for a log opened from here: a half sheet that grows, and a page-sized one on iPad.
         .presentationDetents([.medium, .large])
         .presentationSizing(.page)
@@ -93,7 +94,15 @@ struct RecentDeploysView: View {
                         Text(L("Add a key in Settings.", "Schlüssel in den Einstellungen hinzufügen."))
                     }
                 } else if !search.isEmpty { ContentUnavailableView.search(text: search) }
-                else {
+                else if filter != .all || provider != nil {
+                    ContentUnavailableView {
+                        Label(filter == .failed ? L("No failed deploys in the last \(period) days", "Keine fehlgeschlagenen Deploys in den letzten \(period) Tagen")
+                              : L("No matching deploys in the last \(period) days", "Keine passenden Deploys in den letzten \(period) Tagen"),
+                              systemImage: "line.3.horizontal.decrease.circle")
+                    } actions: {
+                        Button(L("Reset filter", "Filter zurücksetzen")) { filter = .all; provider = nil }
+                    }
+                } else {
                     ContentUnavailableView {
                         Label(L("No deploys in the last \(period) days", "Keine Deploys in den letzten \(period) Tagen"), systemImage: "clock")
                     } description: {
@@ -103,12 +112,12 @@ struct RecentDeploysView: View {
             }
             workingNow
             // The overview heads today's section; without a deploy today it stands alone (when there is something to say).
-            if !days.contains(where: { $0.label == .today }), !loading || !days.isEmpty, glanceWorth(days) {
-                Section { glance(days) } header: { Text(L("Today", "Heute")) }
+            if !days.contains(where: { $0.label == .today }), !loading || !days.isEmpty, glanceWorth() {
+                Section { glance() } header: { Text(L("Today", "Heute")) }
             }
             ForEach(days) { day in
                 Section {
-                    if day.label == .today, glanceWorth(days) { glance(days) }
+                    if day.label == .today, glanceWorth() { glance() }
                     ForEach(day.items) { item in itemRow(item, byKey: byKey) }
                 } header: {
                     HStack(spacing: 4) {
@@ -116,6 +125,9 @@ struct RecentDeploysView: View {
                         Text(RecentDeploys.dayTitle(day))
                     }
                 }
+            }
+            if !days.isEmpty, cut(days) {
+                Text(DeployTimeline.truncatedNote).font(.caption).foregroundStyle(.secondary)
             }
             if !loading, !store.offline, store.projects.count > RecentDeploys.freshCount {
                 Text(L("Read afresh: the \(RecentDeploys.freshCount) most recently active projects; the others from their saved lists.",
@@ -224,14 +236,20 @@ struct RecentDeploysView: View {
         }
     }
 
-    private func glanceWorth(_ days: [DeployTimeline.Day]) -> Bool {
-        let t = DeployTimeline.today(days)
+    /// Today's numbers, whatever the filter and the search show below.
+    private var todayCounts: (live: Int, failed: Int, canceled: Int) {
+        let all = store.projects.compactMap { p in read[p.key].map { DeployTimeline.Source(key: p.key, name: p.shownName, records: $0, provider: p.provider) } }
+        return DeployTimeline.today(DeployTimeline.build(all, now: Date(), days: 1, limit: .max))
+    }
+
+    private func glanceWorth() -> Bool {
+        let t = todayCounts
         return RecentDeploys.glanceWorthShowing(live: t.live, failed: t.failed, waiting: store.projects.waitingOnly.count)
     }
 
     /// The day at a glance: what went live, what failed, what waits. A tap on a number filters the list.
-    @ViewBuilder private func glance(_ days: [DeployTimeline.Day]) -> some View {
-        let t = DeployTimeline.today(days), waiting = store.projects.waitingOnly
+    @ViewBuilder private func glance() -> some View {
+        let t = todayCounts, waiting = store.projects.waitingOnly
         Button { filter = filter == .live ? .all : .live } label: {
             LabeledContent(L("Went live", "Live gegangen"), value: "\(t.live)")
         }
@@ -296,9 +314,24 @@ struct RecentDeploysView: View {
 
     // MARK: Reading
 
-    private func timeline(_ byKey: [String: PhoneProject]) -> [DeployTimeline.Day] {
+    /// The longer periods read and show more.
+    private var readPerProject: Int { period > 7 ? 50 : 15 }
+    private var shownAtMost: Int { period > 7 ? 400 : 60 }
+
+    private var narrowed: [DeployTimeline.Source] {
         let sources = store.projects.compactMap { p in read[p.key].map { DeployTimeline.Source(key: p.key, name: p.shownName, records: $0, provider: p.provider) } }
-        return DeployTimeline.build(RecentDeploys.narrow(sources, filter: filter, search: search), now: Date(), days: period, provider: provider)
+        return RecentDeploys.narrow(sources, filter: filter, search: search)
+    }
+
+    private func timeline(_ byKey: [String: PhoneProject]) -> [DeployTimeline.Day] {
+        DeployTimeline.build(narrowed, now: Date(), days: period, limit: shownAtMost, provider: provider)
+    }
+
+    /// Deploys are missing: more than the list shows, or a project's history ends inside the period.
+    private func cut(_ days: [DeployTimeline.Day]) -> Bool {
+        let first = Date().addingTimeInterval(-Double(period - 1) * 86400)
+        return DeployTimeline.page(narrowed, now: Date(), days: period, limit: shownAtMost, provider: provider).truncated
+            || read.values.contains { r in r.count >= readPerProject && r.allSatisfy { ($0.at ?? .distantPast) >= first } }
     }
 
     /// The saved lists first (read off the main thread), then the most recently active projects once more, four at a time;
@@ -315,7 +348,7 @@ struct RecentDeploysView: View {
         read = cached
         if store.offline { loading = false; return }
         let recent = store.projects.sorted(by: { ($0.latestAt ?? .distantPast) > ($1.latestAt ?? .distantPast) }).prefix(RecentDeploys.freshCount)
-        let phone = store
+        let phone = store, limit = readPerProject
         var failed: [String] = []
         // At most four at a time: each answer lands as soon as it comes.
         await withTaskGroup(of: (PhoneProject, [DeployRecord]?, Bool).self) { group in
@@ -330,7 +363,7 @@ struct RecentDeploysView: View {
                 if running >= RecentDeploys.parallel, let answer = await group.next() { take(answer); running -= 1 }
                 group.addTask { @MainActor in
                     var bad = false
-                    let r = await phone.history(p, quiet: true, failed: { _ in bad = true })
+                    let r = await phone.history(p, quiet: true, limit: limit, failed: { _ in bad = true })
                     return (p, r, bad)
                 }
                 running += 1

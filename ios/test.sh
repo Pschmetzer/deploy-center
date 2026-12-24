@@ -30,7 +30,8 @@ python3 -I scripts/check-privacy-page.py
 # Hardening (IDEEN-74 F): pasteboard, logging, keychain sync, keys in headers, Face ID reasons, file protection, links.
 python3 -I ios/Tests/check-hardening.py
 out="$(mktemp -d)"
-trap 'rm -rf "$out"' EXIT
+# Also the settings files the tests' throwaway UserDefaults suites leave behind (removePersistentDomain keeps them).
+trap 'rm -rf "$out"; rm -f "$HOME/Library/Preferences"/ios-tests*.plist "$HOME/Library/Preferences"/ui74-*.plist' EXIT
 # The screenshot comparison of ios/smoke.sh, on tiny made-up pictures.
 swiftc -o "$out/compare-shots" ios/compare-shots.swift
 python3 -I - "$out" <<'PY'

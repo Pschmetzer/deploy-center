@@ -198,7 +198,15 @@ final class PhoneStore: ObservableObject, DeployStage {
         let ok = Keychain.set(k.rawValue, value)
         if ok { KeyHealth.saved(k.rawValue); KeyWritten.note(k.rawValue, strict: Keychain.strict) }
         // What the old key's host said about it does not hold for the new one.
-        if ok, value != old { if k == .github { KeyHealth.forgetSSO() } else if k == .vercel { KeyHealth.noteExpiry(host: "api.vercel.com", nil) } }
+        if ok, value != old {
+            if k == .github {
+                KeyHealth.forgetSSO()
+                KeyHealth.forgetToken(host: "api.github.com")
+                // The old token's reminder would warn about an end that no longer exists.
+                UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [KeyReminder.id])
+                UserDefaults.standard.removeObject(forKey: KeyReminder.key)
+            } else if k == .vercel { KeyHealth.noteExpiry(host: "api.vercel.com", nil) }
+        }
         let host = k == .github ? "GitHub" : k == .render ? "Render" : "Vercel"
         if ok, k != .vercelTeam, let e = AuditLog.keyChanged(platform: host, old: old, new: value, at: Date()) { AuditTrail.record(e) }
         // A limit belongs to the token that hit it: a new GitHub token is tried at once.
@@ -387,7 +395,7 @@ final class PhoneStore: ObservableObject, DeployStage {
     func wipeTraces() {
         teamCache = nil
         ETags.shared.removeAll()
-        HistoryCache.clear(); LogCache.clear(); RenderDeps.shared.removeAll(); RateGate.clear(); NetLog.shared.removeAll()
+        HistoryCache.clear(); LogCache.clear(); RenderDeps.shared.removeAll(); RateGate.clear(); NetLog.shared.removeAll(); RemoteOutbox.shared.clearLog()
         projects = []; errors = []; stale = []; loadedAt = nil; keyRefused = false; alertsByRepo = [:]; approvalsSeen = [:]; inbox = .init(); ApprovalCount.write(nil)
         wipeSerial += 1
         try? FileManager.default.removeItem(at: Background.lastURL)
@@ -436,7 +444,8 @@ final class PhoneStore: ObservableObject, DeployStage {
         // run started the load; a background run that joins a foreground load gets its own, shorter pass afterwards.
         // "Strict protection": the keys are for the unlocked, open app only, so nothing is read in the background.
         if inBackground && Keychain.strict { return false }
-        if !inBackground { wantsForeground = true }
+        // A list loaded again reads the team files again too: a changed one is seen without a restart.
+        if !inBackground { wantsForeground = true; TeamLinkCache.files = [:] }
         if loading {
             reloadAgain = true
             while loading && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(200)) }

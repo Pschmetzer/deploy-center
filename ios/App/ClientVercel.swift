@@ -74,9 +74,16 @@ struct Vercel: Sendable {
         let u = try await http.get("/v2/user") as? JSON
         let n = ((try? await http.get(t("/v10/projects?limit=100")) as? JSON)?["projects"] as? [JSON])?.count
         let who = u?.str("user.username") ?? u?.str("user.name") ?? "?"   // never the e-mail (1489)
-        return n.map { L("Signed in as \(who) · \(plural($0, ("project", "Projekt"), ("projects", "Projekte"), atLeast: $0 == 100))",
-                         "Angemeldet als \(who) · \(plural($0, ("project", "Projekt"), ("projects", "Projekte"), atLeast: $0 == 100))") }
+        var text = n.map { L("Signed in as \(who) · \(plural($0, ("project", "Projekt"), ("projects", "Projekte"), atLeast: $0 == 100))",
+                             "Angemeldet als \(who) · \(plural($0, ("project", "Projekt"), ("projects", "Projekte"), atLeast: $0 == 100))") }
             ?? L("Signed in as \(who)", "Angemeldet als \(who)")
+        // The role in the chosen team, and what a Hobby account lacks.
+        if let id = team, !id.isEmpty,
+           let info = Self.teamInfos(try? await http.get("/v2/teams?limit=100") as? JSON).first(where: { $0.id == id }) {
+            if let role = info.role { text += "\n" + L("Role in the team \(info.name): \(role)", "Rolle im Team \(info.name): \(role)") }
+            if let note = Self.hobbyNote(info.plan) { text += "\n" + note }
+        }
+        return text
     }
 
     /// The projects, and notes on what could not be read completely.

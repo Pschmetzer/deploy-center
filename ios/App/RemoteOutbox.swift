@@ -78,6 +78,7 @@ final class RemoteOutbox: ObservableObject {
     @Published private(set) var pairingFingerprint: String?
     private static let storeKey = "remoteLog"
     private var watching: Task<Void, Never>?
+    private var rounds = 0
 
     init() {
         log = (UserDefaults.standard.data(forKey: Self.storeKey).flatMap { try? JSONDecoder().decode(RemoteLog.self, from: $0) }) ?? RemoteLog()
@@ -86,6 +87,14 @@ final class RemoteOutbox: ObservableObject {
     var deviceID: String { RemoteIdentity.deviceID }
 
     private func persist() { if let d = try? JSONEncoder().encode(log) { UserDefaults.standard.set(d, forKey: Self.storeKey) } }
+
+    static let shellHistoryKey = "remoteShellHistory"
+    /// The commands sent, their answers (clipboard or file contents among them) and the terminal's history.
+    func clearLog() {
+        log = RemoteLog()
+        UserDefaults.standard.removeObject(forKey: Self.storeKey)
+        UserDefaults.standard.removeObject(forKey: Self.shellHistoryKey)
+    }
 
     /// Asks the Mac to pair: the public key goes out as `pair.<device>`; the person compares the fingerprint on both screens.
     func requestPairing(name: String) {
@@ -166,6 +175,7 @@ final class RemoteOutbox: ObservableObject {
         for id in log.open {
             if let d = PhoneLink.readItem("ack." + id), let a = try? JSONDecoder().decode(RemoteAck.self, from: d) { log.apply(a) }
         }
+        log.expire()
         persist()
         if let seen = RemoteLog.macSeen(PhoneLink.readItem("remote.state")) { macSeen = seen.at; macClasses = seen.classes }
         videos = RemoteVideo.list(PhoneLink.readItem("remote.state"))
@@ -185,11 +195,11 @@ final class RemoteOutbox: ObservableObject {
         return true
     }
     func watch() {
+        rounds = 0    // each new command gets the whole five minutes, also while an older one is watched
         guard watching == nil else { return }
         watching = Task { [weak self] in
-            var rounds = 0
-            while let s = self, !Task.isCancelled, !s.log.open.isEmpty, rounds < 100 {
-                s.refresh(); rounds += 1
+            while let s = self, !Task.isCancelled, !s.log.open.isEmpty, s.rounds < 100 {
+                s.refresh(); s.rounds += 1
                 try? await Task.sleep(for: .seconds(3))
             }
             self?.watching = nil

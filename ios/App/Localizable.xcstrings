@@ -2,6 +2,19 @@
   "sourceLanguage": "en",
   "version": "1.0",
   "strings": {
+    "How is the Mac": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Wie geht es dem Mac"}}}},
+    "Asks your Mac how full it is (load, memory, swap).": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Fragt deinen Mac, wie voll er ist (Last, Speicher, Swap)."}}}},
+    "Stop all sessions": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Alle Sitzungen anhalten"}}}},
+    "Asks every Claude session on your Mac to stop and report. Face ID first.": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Bittet jede Claude-Sitzung auf deinem Mac, anzuhalten und zu berichten. Zuerst Face ID."}}}},
+    "Lock the Mac": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Mac sperren"}}}},
+    "Locks your Mac (the class Lock, sleep, restart must be on at the Mac). Face ID first.": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Sperrt deinen Mac (die Klasse Sperren, Ruhe, Neustart muss am Mac an sein). Zuerst Face ID."}}}},
+    "Cancel the build": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Build abbrechen"}}}},
+    "Cancels a running build after Face ID. Starts nothing.": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Bricht nach Face ID einen laufenden Build ab. Startet nichts."}}}},
+    "Check now": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Jetzt prüfen"}}}},
+    "Reads your projects again without opening the app. Starts nothing.": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Liest deine Projekte neu, ohne die App zu öffnen. Startet nichts."}}}},
+    "Close the activity": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Aktivität schließen"}}}},
+    "Removes a deploy from the lock screen. Changes nothing at the host.": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Entfernt einen Deploy vom Sperrbildschirm. Ändert beim Anbieter nichts."}}}},
+    "Activity": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Aktivität"}}}},
     "What waits to deploy": {
       "extractionState": "manual",
       "localizations": {

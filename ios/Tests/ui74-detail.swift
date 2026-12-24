@@ -167,7 +167,8 @@ func runUI74DetailChecks() {
     check(PhoneHealth.sinceText(d0, now: d0.addingTimeInterval(3 * 3600 + 60)) == L("for 3 h", "seit 3 Std.") && PhoneHealth.sinceText(d0, now: d0.addingTimeInterval(2 * 86_400 + 5)) == L("for 2 days", "seit 2 Tagen")
           && PhoneHealth.sinceText(d0, now: d0.addingTimeInterval(20)) == L("for 1 min", "seit 1 Min."), "health: since text")
     let pa = PhoneProject(provider: .vercel, id: "a", name: "shop-web"), pb = PhoneProject(provider: .vercel, id: "b", name: "api-core")
-    check(PhoneHealth.unread([pa, pb], history: { $0 == pa.key ? [r("1", "READY", 0)] : nil }, now: d0.addingTimeInterval(600)) == 1, "health: projects left out of the average")
+    check(PhoneHealth.unread([pa, pb], history: { $0 == pa.key ? [r("1", "READY", 0)] : nil }) == 1, "health: projects without a history")
+    check(PhoneHealth.unread([pa], history: { _ in [] }) == 0, "health: a read history without a finished deploy is not unread")
 
     // LogMask excerpt positions
     let log = (0..<200).map { $0 == 10 ? "Error: first" : $0 == 150 ? "Error: last" : "step \($0)" }

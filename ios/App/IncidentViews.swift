@@ -119,7 +119,9 @@ struct IncidentView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(e.kind.word).font(.callout.weight(.semibold))
                             if !e.text.isEmpty { Text(e.text).font(.callout) }
-                            Text(e.at.formatted(date: .omitted, time: .shortened)).font(.caption).foregroundStyle(.secondary)
+                            // With the date once the timeline runs over more than one day.
+                            Text(e.at.formatted(date: Set(i.events.map { Calendar.current.startOfDay(for: $0.at) }).count > 1 ? .abbreviated : .omitted, time: .shortened))
+                                .font(.caption).foregroundStyle(.secondary)
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -135,12 +137,12 @@ struct IncidentView: View {
                     ShareLink(item: i.escalation(rollbackRunning: store.running[project.key] == "rollback", hideName: hide)) {
                         Label(L("Share the escalation text", "Eskalations-Text teilen"), systemImage: "megaphone")
                     }.managedShare()
-                    Picker(L("Status page text", "Statusseiten-Text"), selection: $phase) {
-                        Text(L("Investigating", "Untersuchung")).tag(Incident.Phase.investigating)
+                    Picker(L("Status page text", "Statusseiten-Text"), selection: $phase) {                        Text(L("Investigating", "Untersuchung")).tag(Incident.Phase.investigating)
                         Text(L("Identified", "Ursache gefunden")).tag(Incident.Phase.identified)
                         Text(L("Monitoring", "Beobachtung")).tag(Incident.Phase.monitoring)
                         Text(L("Resolved", "Behoben")).tag(Incident.Phase.resolved)
                     }
+                    .onChange(of: i.open, initial: true) { _, open in if !open { phase = .resolved } }
                     ShareLink(item: Incident.statusText(phase)) { Label(L("Share the status page draft", "Statusseiten-Entwurf teilen"), systemImage: "text.bubble") }.managedShare()
                     ShareLink(item: i.summary(hideName: hide)) { Label(L("Share the summary", "Zusammenfassung teilen"), systemImage: "doc.plaintext") }.managedShare()
                     // The same summary for a chat: Slack mrkdwn or Teams Markdown (IDEEN-74 P 1081-1082). The share sheet sends it.

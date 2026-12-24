@@ -160,7 +160,7 @@ enum Accounts {
     static func lastUsedText(_ a: Account, now: Date) -> String {
         guard let d = a.lastUsed else { return L("never used", "nie benutzt") }
         let days = max(0, Int(now.timeIntervalSince(d) / 86_400))
-        return days == 0 ? L("used today", "heute benutzt") : L("used \(days) days ago", "vor \(days) Tagen benutzt")
+        return days == 0 ? L("used today", "heute benutzt") : days == 1 ? L("used yesterday", "gestern benutzt") :L("used \(days) days ago", "vor \(days) Tagen benutzt")
     }
 
     static let staleDays = 60

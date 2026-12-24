@@ -14,18 +14,17 @@ enum MorningSummaryNote {
         let muted = Set(d.stringArray(forKey: NoteChoice.mutedKey) ?? []), snoozed = Snooze.active()
         let mine = projects.filter { !muted.contains($0.key) }
         let asOf = (PhoneStore.shared.loadedAt ?? Date()).formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))
-        guard let text = MorningSummary.text(waiting: mine.filter { $0.waits && snoozed[$0.key] == nil }.count,
-                                             failed: mine.filter(\.failed).count, asOf: asOf),
-              let at = MorningSummary.next(after: Date(), minute: d.object(forKey: MorningSummary.timeKey) as? Int ?? MorningSummary.defaultTime)
+        guard let at = MorningSummary.next(after: Date(), minute: d.object(forKey: MorningSummary.timeKey) as? Int ?? MorningSummary.defaultTime),
+              let text = MorningSummary.text(waiting: mine.filter { $0.waits && snoozed[$0.key] == nil }.count,
+                                             failed: mine.filter(\.failed).count, asOf: asOf, closed: PhoneStore.shared.feed?.closed(at: at))
         else { return }
-        let m = Calendar.current.dateComponents([.hour, .minute], from: at)
-        guard SummaryRules.allowed(minute: (m.hour ?? 0) * 60 + (m.minute ?? 0), quietOn: d.bool(forKey: QuietHours.onKey),
-                                   from: d.object(forKey: QuietHours.fromKey) as? Int ?? QuietHours.defaultFrom, to: d.object(forKey: QuietHours.toKey) as? Int ?? QuietHours.defaultTo) else { return }
+        // Quiet at the note's own time, the quiet weekend included.
+        guard !QuietHours.active(now: at, d) else { return }
         // "Mute for today" also holds for a summary due today.
         if let until = d.object(forKey: Notes.mutedKey) as? Date, at < until { return }
         let c = UNMutableNotificationContent()
         // Yesterday's build cost from the Mac's feed (IDEEN-74 M 961), unless costs are hidden; known only when priced.
-        let cost = ManagedConfig.current.costs(user: true) ? PhoneStore.shared.feed.flatMap { $0.fresh() ? CostLogic.yesterday($0) : nil } : nil
+        let cost = ManagedConfig.current.costs(user: true) ? PhoneStore.shared.feed.flatMap { $0.fresh() ? CostLogic.yesterday($0, shownAt: at) : nil } : nil
         c.title = "Deploy Center"; c.sound = .default
         c.body = NoteEnterprise.summary(text + (cost.map { "\n" + $0 } ?? ""), mode: ManagedConfig.current.preview(user: "full"))
         c.categoryIdentifier = Notes.generalCategory
@@ -62,9 +61,7 @@ enum EveningSummaryNote {
                                              failed: mine.filter(\.failed).count, asOf: asOf),
               let at = MorningSummary.next(after: Date(), minute: d.object(forKey: EveningSummary.timeKey) as? Int ?? EveningSummary.defaultTime)
         else { return }
-        let m = Calendar.current.dateComponents([.hour, .minute], from: at)
-        guard SummaryRules.allowed(minute: (m.hour ?? 0) * 60 + (m.minute ?? 0), quietOn: d.bool(forKey: QuietHours.onKey),
-                                   from: d.object(forKey: QuietHours.fromKey) as? Int ?? QuietHours.defaultFrom, to: d.object(forKey: QuietHours.toKey) as? Int ?? QuietHours.defaultTo) else { return }
+        guard !QuietHours.active(now: at, d) else { return }
         if let until = d.object(forKey: Notes.mutedKey) as? Date, at < until { return }
         let c = UNMutableNotificationContent()
         c.title = "Deploy Center"; c.sound = .default

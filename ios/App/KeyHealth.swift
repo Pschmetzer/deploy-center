@@ -83,6 +83,12 @@ enum KeyHealth {
     static func writeScopes(_ scopes: [String]) -> [String] {
         scopes.filter { writeScopeNames.contains($0) || $0.hasPrefix("write:") || $0.hasPrefix("admin:") || $0.hasPrefix("delete") || $0.hasPrefix("manage_") }
     }
+    /// A replaced token: what the host said about the old one's end and rights does not hold.
+    static func forgetToken(host: String) {
+        noteExpiry(host: host, nil)
+        lock.lock(); defer { lock.unlock() }
+        scopeLists[host] = nil
+    }
     static func reset() {
         lock.lock(); limits = [:]; own = [:]; expiries = [:]; scopeLists = [:]; ssoState = nil; loaded = true; defaults.removeObject(forKey: limitsKey); lock.unlock()
     }

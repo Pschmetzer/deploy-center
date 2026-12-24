@@ -24,7 +24,8 @@ struct WaitingIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<Int> & ShowsSnippetView {
         guard let l = Spoken.last() else { throw IntentRejected(text: L("Nothing read yet: open Deploy Center once.", "Noch nichts gelesen: öffne Deploy Center einmal.")) }
         let hide = PhoneStore.hideNames
-        return .result(value: l.projects.waitingPRCount, dialog: IntentDialog(stringLiteral: Spoken.waiting(l.projects, at: l.at, hideNames: hide)),
+        let feed = PhoneStore.shared.ignoreLink ? nil : PhoneStore.shared.feed
+        return .result(value: l.projects.waitingPRCount, dialog: IntentDialog(stringLiteral: Spoken.waiting(l.projects, at: l.at, hideNames: hide) + Spoken.feedNotes(feed, hideNames: hide)),
                        view: SiriCard(rows: Spoken.cardRows(l.projects, hideNames: hide), all: l.projects, hideNames: hide, at: l.at,
                                       more: Spoken.cardOverflowText(l.projects, hideNames: hide)))
     }
@@ -207,6 +208,7 @@ enum Spotlight {
         let off = demo || projects.isEmpty || keptOut || PhoneStore.hideNames
         let keys = off ? [] : projects.map { $0.key + "|" + $0.name + "|" + ($0.domain ?? "") }
         guard keys != indexed else { return }
+        let firstOfLaunch = indexed == nil
         indexed = keys
         let idx = CSSearchableIndex.default()
         let now = off ? Set<String>() : Set(projects.map(\.key))
@@ -228,6 +230,9 @@ enum Spotlight {
             item.expirationDate = .distantFuture   // the default is a month: a project stays findable
             return item
         }
+        // After a start nothing knows what an earlier run left (deleted or renamed projects): the domain is cleared
+        // first. The index runs its operations in the order they are asked for.
+        if firstOfLaunch { idx.deleteSearchableItems(withDomainIdentifiers: ["projects"]) { _ in } }
         idx.indexSearchableItems(items) { _ in
             if !gone.isEmpty { idx.deleteSearchableItems(withIdentifiers: gone) { _ in } }
         }

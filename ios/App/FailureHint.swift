@@ -46,6 +46,9 @@ enum FailureHint {
         (["single sign-on is required", "sso is required", "sso required"],
          "The workspace requires single sign-on. Sign in with SSO on the host, then create a new API key for this device.",
          "Der Workspace verlangt Single Sign-on. Beim Host mit SSO anmelden, dann einen neuen API-Schlüssel für dieses Gerät erstellen."),
+        (["password authentication failed", "access denied for user"],
+         "The database refused the login during the build. Check the database address and password among the project's variables.",
+         "Die Datenbank hat die Anmeldung beim Build abgelehnt. Datenbank-Adresse und Passwort in den Variablen des Projekts prüfen."),
         (["could not read from remote repository", "authentication failed"],
          "The platform could not read the repository. Check its Git connection.",
          "Die Plattform konnte das Repository nicht lesen. Git-Verbindung prüfen."),
@@ -105,7 +108,7 @@ enum FailureHint {
 
     /// The step a cause points to, by the cause's first phrase.
     static let actions: [String: Action] = [
-        "environment variable": .envNames, "heap out of memory": .dashboard, "enospc": .dashboard,
+        "environment variable": .envNames, "password authentication failed": .envNames,"heap out of memory": .dashboard, "enospc": .dashboard,
         "could not read from remote repository": .dashboard, "unsupported engine": .dashboard,
         "no open ports detected": .dashboard, "health check fail": .dashboard,
     ]

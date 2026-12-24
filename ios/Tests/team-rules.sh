@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 command -v swiftc >/dev/null 2>&1 || { echo "skip team rules: no swiftc here"; echo "ok   team rules skipped (no swiftc)"; exit 0; }
-out="$(mktemp -d)"; trap 'rm -rf "$out"' EXIT
+out="$(mktemp -d)"; trap 'rm -rf "$out"; rm -f "$HOME/Library/Preferences"/ios-tests*.plist "$HOME/Library/Preferences"/ui74-*.plist' EXIT
 cat > "$out/main.swift" <<'SWIFT'
 import Foundation
 var failures = 0

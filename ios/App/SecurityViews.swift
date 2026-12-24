@@ -36,10 +36,12 @@ enum DeviceFacts {
         let changed = BiometryState.compare(stored: d.string(forKey: BiometryState.key),
                                             current: BiometryState.fingerprint(ctx.evaluatedPolicyDomainState)) == .changed
         let m = ManagedConfig.current
-        return SecurityCheck.Facts(passcode: passcode, biometrics: bio, appLock: m.appLock(user: PhoneStore.lockOnOpen),
+        var facts = SecurityCheck.Facts(passcode: passcode,biometrics: bio, appLock: m.appLock(user: PhoneStore.lockOnOpen),
                                    strictKeys: Keychain.strict, keyAgeDays: keyAges(),
                                    keyMaxAgeDays: m.keyMaxAgeDays ?? KeyHealth.rotateAfterDays, osVersion: UIDevice.current.systemVersion,
                                    newestMajor: newestMajor, jailbreak: DeviceIntegrity.level(findings()), biometryChanged: changed)
+        facts.keysFromMac = [PhoneStore.TokenKey.vercel, .render, .github].contains { PhoneStore.shared.ownToken($0) == nil && PhoneStore.shared.token($0) != nil }
+        return facts
     }
 
     static func state(_ f: SecurityCheck.Facts) -> PolicyCheck.State {

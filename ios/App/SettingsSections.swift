@@ -76,6 +76,8 @@ extension SettingsView {
             NavigationLink { PolicyView(store: store) } label: { Label(L("Policy in force", "Geltende Regeln"), systemImage: "checklist") }
             NavigationLink { AuditLogView(store: store) } label: { Label(L("Audit log", "Audit-Log"), systemImage: "list.bullet.rectangle") }
             NavigationLink { OrgHygieneView(store: store) } label: { Label(L("Organisation hygiene", "Org-Hygiene"), systemImage: "building.2") }
+            // Here and not under notifications: it must be switched off again with notifications off too.
+            WallModeToggle()
             Toggle(L("Lock the app", "App sperren"), isOn: held.contains(.lock) ? .constant(true) : lockBinding)
                 .disabled(held.contains(.lock))
                 .id(SettingsSection.protection)
@@ -362,7 +364,7 @@ extension SettingsView {
     func showExample(evening: Bool) {
         let c = counts(), asOf = (store.loadedAt ?? Date()).formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))
         let text = evening ? EveningSummary.text(live: c.live, waiting: c.waiting, failed: c.failed, asOf: asOf)
-                           : MorningSummary.text(waiting: c.waiting, failed: c.failed, asOf: asOf)
+                           : MorningSummary.text(waiting: c.waiting, failed: c.failed, asOf: asOf, closed: store.feed?.closed(at: Date()))
         example = text ?? L("Nothing waits and nothing failed: no summary would come now.", "Nichts wartet und nichts ist fehlgeschlagen: Jetzt käme kein Bericht.")
     }
     @ViewBuilder func quietWarning(_ minute: Int) -> some View {
@@ -381,7 +383,6 @@ extension SettingsView {
     @ViewBuilder var quietSection: some View {
         Section {
             OnCallToggle(store: store)
-            WallModeToggle()
             Toggle(L("Quiet hours", "Ruhezeiten"), isOn: $quietOn).id(SettingsSection.quiet)
             if quietOn {
                 clockPicker(L("Quiet from", "Ruhe ab"), $quietFrom)
