@@ -98,6 +98,7 @@ struct ContentView: View {
     @State var pathText = ""
     @State var siteText = ""
     @State var noteItem: Item?
+    @State private var noteUntil: Date?
     @State var noteText = ""
     @State var logItem: Item?
     @Environment(\.openSettings) private var openSettings
@@ -393,11 +394,12 @@ struct ContentView: View {
                 .font(.body).frame(height: 110)
                 .border(Color.secondary.opacity(0.3))
                 .accessibilityLabel(L("Note, e.g. only after the release mail", "Notiz, z. B. erst nach der Release-Mail"))
+            NoteUntilPicker(until: $noteUntil).onAppear { noteUntil = NoteExpiry.until(Store.key(item)) }
             HStack {
                 Spacer()
                 Button(L("Cancel", "Abbrechen")) { noteItem = nil }.keyboardShortcut(.cancelAction)
                 // ⌘↩: Return alone starts a new line.
-                Button(L("Save", "Speichern")) { store.setNote(item, noteText); noteItem = nil }
+                Button(L("Save", "Speichern")) { store.setNote(item, noteText); NoteExpiry.set(Store.key(item), noteUntil); noteItem = nil }
                     .keyboardShortcut(.return, modifiers: .command).buttonStyle(.borderedProminent)
             }
         }
@@ -724,6 +726,7 @@ struct ContentView: View {
             TextField(L("Text the page must show, or status == ok (optional)", "Text, den die Seite zeigen muss, oder status == ok (optional)"), text: $siteText)
             Button(L("Cancel", "Abbrechen"), role: .cancel) { pathItem = nil }
             Button(L("Save", "Speichern")) { if let i = pathItem { store.setHealthPath(i, pathText); store.setSiteText(i, siteText) }; pathItem = nil }
+            Button(L("Save and check now", "Speichern und jetzt prüfen")) { if let i = pathItem { store.setHealthPath(i, pathText); store.setSiteText(i, siteText); Task { await store.checkPathsNow(i) } }; pathItem = nil }
         } message: {
             Text(L("These paths (comma-separated, up to five) are asked once \(shown(pathItem?.name)) is live, instead of the front page. Empty = front page. The text is looked for on the front page; missing, it only warns.",
                    "Diese Pfade (mit Komma getrennt, bis zu fünf) werden abgefragt, sobald \(shown(pathItem?.name)) live ist, statt der Startseite. Leer = Startseite. Der Text wird auf der Startseite gesucht; fehlt er, gibt es nur eine Warnung."))

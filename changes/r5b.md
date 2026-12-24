@@ -6,3 +6,5 @@
 - An open pull request that is green, approved and no draft is marked "ready to merge" in the project details.
 - Hovering a waiting row also lists the titles of its waiting pull requests.
 - While several deploys run, the footer shows "3 of 7 live · 1 failed" with a small bar.
+- A note can have a last day ("valid until"); after it the note is gone by itself.
+- The "check after deploy" dialog has "Save and check now": status and time of every address.

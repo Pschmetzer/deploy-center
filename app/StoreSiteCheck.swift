@@ -219,6 +219,22 @@ extension Store {
         show(Toast(text: text, ok: fine && away == nil))
     }
 
+    /// "Save and check now" in the after-deploy check: every address once, status and time in one note.
+    func checkPathsNow(_ item: Item) async {
+        guard let link = item.link else { show(Toast(text: L("No address to check", "Keine Adresse zum Prüfen"), ok: false)); return }
+        var parts: [String] = [], allFine = true
+        for address in Self.checkLinks(link, healthPaths(item)) {
+            guard let url = URL(string: address), ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { continue }
+            let t0 = Date()
+            let (code, _) = await Self.probe(url, timeout: 20)
+            let ms = Int(Date().timeIntervalSince(t0) * 1000)
+            allFine = allFine && code != nil && Self.siteVerdict(code: code, networkUp: true) == .fine
+            let path = url.path.isEmpty ? "/" : url.path
+            parts.append(path + ": " + (code.map { "\($0), \(ms) ms" } ?? L("no answer", "keine Antwort")))
+        }
+        show(Toast(text: Demo.mask(item.name) + " — " + parts.joined(separator: " · "), ok: allFine && !parts.isEmpty))
+    }
+
     /// The picture is of the site itself: a health path only answers "ok" or JSON. Pure.
     nonisolated static func shotURL(_ link: String?, checked: URL) -> URL { link.flatMap(URL.init(string:)) ?? checked }
 

@@ -1751,7 +1751,7 @@ final class Store: ObservableObject {
     /// Pinned here, or starred with `deploys star` (Stars.swift): the two are the same favourite.
     func isPinned(_ i: Item) -> Bool { pinned.contains(Self.key(i)) || Stars.has(i) }
     func isHidden(_ i: Item) -> Bool { hidden.contains(Self.key(i)) }
-    func note(_ i: Item) -> String? { notes[Self.key(i)] }
+    func note(_ i: Item) -> String? { NoteExpiry.expired(Self.key(i)) ? nil : notes[Self.key(i)] }
     /// What the person marked on these projects, as lines for the deploy question: "shop: critical",
     /// "shop: note – after the release mail". Led by a blank line; empty when nothing is marked.
     func confirmMarks(_ items: [Item]) -> String {
@@ -1812,6 +1812,7 @@ final class Store: ObservableObject {
     }
     func setNote(_ i: Item, _ text: String) {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t != notes[Self.key(i)] { NoteExpiry.set(Self.key(i), nil) }   // a new text stays until a date is picked
         notes[Self.key(i)] = t.isEmpty ? nil : t
         UserDefaults.standard.set(notes, forKey: "notes")
     }
