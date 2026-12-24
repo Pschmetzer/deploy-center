@@ -134,7 +134,7 @@ enum PaletteVerb: String, CaseIterable {
 }
 
 struct PaletteCommand: Identifiable {
-    enum Kind { case action(PaletteAction), project(PaletteVerb, Item), search(String), video(String), selectionSet(String), settingsTab(SettingsTab), platformTab(String) }
+    enum Kind { case action(PaletteAction), project(PaletteVerb, Item), search(String), video(String), selectionSet(String), settingsTab(SettingsTab), platformTab(String), deployRepo(String) }
     let id: String
     let title: String
     let detail: String?
@@ -206,6 +206,7 @@ enum PaletteCommands {
         }
         out += VideoProject.paletteCommands()
         out += navigation(store)
+        if !looksOnly { out += repoTargets(store) }
         add(.previewLinks, "Copy preview links (Markdown)", "Vorschau-Links kopieren (Markdown)", "link")
         add(.previewsList, "Show all previews …", "Alle Vorschauen anzeigen …", "list.bullet.rectangle")
         add(.reviewQueue, "Copy the review queue (Markdown)", "Review-Liste kopieren (Markdown)", "checklist")
@@ -308,6 +309,18 @@ enum PaletteCommands {
             }
         }
         return out
+    }
+
+    /// "Deploy repo acme/shop …": a repo with two projects or more that have something waiting.
+    static func repoTargets(_ store: Store) -> [PaletteCommand] {
+        let byRepo = Dictionary(grouping: store.enabledProviders.compactMap(\.platform).flatMap { store.items[$0] ?? [] }
+            .filter { $0.hasNewCommits && $0.deployable && !$0.state.isActive && !store.isHidden($0) }, by: { $0.repo ?? "" })
+        return byRepo.filter { !$0.key.isEmpty && $0.value.count > 1 }.sorted { $0.key < $1.key }.map { repo, items in
+            let name = Demo.mask(repo)
+            return PaletteCommand(id: "repo." + repo, title: L("Deploy repo \(name) …", "Repo \(name) deployen …"),
+                                  detail: L("\(items.count) projects wait", "\(items.count) Projekte warten"), symbol: "paperplane",
+                                  texts: ["deploy repo " + name, "Repo \(name) deployen"], kind: .deployRepo(repo))
+        }
     }
 
     /// ⇧↩ on a "deploy" line runs its "preview deploy" line instead: nil where no preview is offered. Pure.
@@ -531,6 +544,7 @@ struct CommandPalette: View {
     private static func isAsking(_ cmd: PaletteCommand) -> Bool {
         if case .project(let v, _) = cmd.kind { return v.asks }
         if case .action(.deployChanged) = cmd.kind { return true }
+        if case .deployRepo = cmd.kind { return true }
         return false
     }
 
@@ -838,6 +852,12 @@ struct CommandPaletteHost: ViewModifier {
         case .settingsTab(let tab):
             SettingsNav.prepare(tab)
             NSApp.activate(ignoringOtherApps: true); openSettings()
+        case .deployRepo(let repo):
+            guard !store.observer else { refuse(nil); return }
+            // Only these get ticked, then the footer's own question, as for any tick.
+            Platform.allCases.forEach { store.clearSelection($0) }
+            let keys = store.allItems.filter { $0.repo == repo && $0.hasNewCommits }.map(Store.key)
+            if store.applySelectionSet(SelectionSets.Set(name: repo, keys: keys)).ticked > 0 { PaletteCenter.shared.ask("confirmSelected") }
         case .platformTab(let id):
             UserDefaults.standard.set(false, forKey: "showAll")
             UserDefaults.standard.set(id, forKey: "lastPlatform")

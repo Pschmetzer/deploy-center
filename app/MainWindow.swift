@@ -766,6 +766,7 @@ struct ContentView: View {
             case "messages": showMessages = true
             case "firstStart": showFirstStart = true
             case "sample": openWindow(id: "sample")
+            case "confirmSelected": if !selectedAll.isEmpty { confirming = true }
             default: break
             }
         }
