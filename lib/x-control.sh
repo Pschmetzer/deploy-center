@@ -41,16 +41,15 @@
 #                                                   permission question open over N min (default 10), never answered;
 #                                                   --waiting-min (or DEPLOYS_CONTROL_WAITING_MIN): once per finished turn;
 #                                                   --budget-min: once per working session started over N min ago (only told)
-#   deploys control nudge [--yes] [--idle-min N] [--loop N] [--dead-min N]
-#                                                   act on sessions that hang on their own: a session whose turn ended
-#                                                   N min ago (default 10, DEPLOYS_CONTROL_NUDGE_IDLE_MIN) without a
-#                                                   question to you gets "go on"; one that makes the same call N times in
+#   deploys control nudge [--yes] [--loop N] [--dead-min N]
+#                                                   act on sessions that hang on their own: one that makes the same call N times in
 #                                                   a row (default 4, or two calls taking turns) gets "stop repeating";
 #                                                   a Bash call over its limit is ended and the session told why; one
 #                                                   still without a step N min after its nudge (default 30) goes to the
 #                                                   journal (claude/<folder>, "stalled") and as a notification. Never a
 #                                                   session that waits for a permission answer or whose last message asks
-#                                                   you something. Each cause once. Without --yes it only shows;
+#                                                   you something, and never one whose turn ended: it reads a message only
+#                                                   once you type there. Each cause once. Without --yes it only shows;
 #                                                   watch --nudge does it each round. --on-stop on: the plugin hook lets a
 #                                                   turn that ends right after announcing its next step (and asks
 #                                                   nothing) go on once, the moment it ends
@@ -220,6 +219,9 @@ control_resolve() {
   esac
 }
 
+# control_rests <id>: the session ended its turn. No hook runs until someone types there, so a message waits until then.
+control_rests() { [ "$(jq -r .state "$CONTROL_DIR/sessions/$1.json" 2>/dev/null)" = waiting ]; }
+
 # control_send <id> <kind note|stop> <text>: append one message to the session's inbox (only this user can read it).
 control_send() {
   local id="$1" kind="$2" text="$3" box
@@ -381,21 +383,22 @@ control_transcript_facts() {
        lastText: ($t[-300:] // "")}' 2>/dev/null || echo '{}'
 }
 
-# control_nudge_plan <rows> <idle min> <loop n> <dead min> <nudged state>: JSON [{session, folder, action, key, why}].
+# control_nudge_plan <rows> <loop n> <dead min> <nudged state>: JSON [{session, folder, action, key, why}].
 # action: "abort" (a Bash call over its limit: end it and tell the session), "note" (a message: go on, or break the
-# circle), "standstill" (nudged before and still no step: journal and notify). Left out, always: a session waiting
-# for an answer to a permission question, or whose last message asks the user something; ended and gone ones.
+# circle), "standstill" (nudged before and still no step: journal and notify). Left out, always: a session whose turn
+# ended (a message reaches it only when someone types there, so no nudge and no standstill), one waiting for an answer
+# to a permission question or whose last message asks the user something; ended and gone ones.
 control_nudge_plan() {
-  local rows="$1" idle="$2" loopn="$3" dead="$4" st="$5" now out='[]' r facts tr id
+  local rows="$1" loopn="$2" dead="$3" st="$4" now out='[]' r facts tr id
   now="$(date +%s)"
   while IFS= read -r r; do
     [ -n "$r" ] || continue
     id="$(jq -r .session <<<"$r")"; tr="$(jq -r '.transcript // ""' <<<"$r")"
     facts="$(control_transcript_facts "$tr" "$loopn")"
     out="$(jq -c --argjson r "$r" --argjson f "$facts" --argjson st "$st" --argjson now "$now" \
-      --argjson idle "$idle" --argjson dead "$dead" '
+      --argjson dead "$dead" '
       ($r.folder // "?") as $dir | ($st[$r.session] // {}) as $o
-      | (if ($r.askingS != null and $r.asking.kind == "permission") or ($f.asksUser // false) then null
+      | (if $r.waitingS != null or ($r.askingS != null and $r.asking.kind == "permission") or ($f.asksUser // false) then null
          # nudged before, and not one step since: stuck for good; told once per standstill
          elif ($o.at // 0) > 0 and ($o.lastAt // -1) == ($r.lastAt // 0) and ($now - $o.at) >= $dead * 60 and ($o.standstill // false | not)
            then {action: "standstill", key: $o.key, why: "no step for \(($now - ($r.lastAt // $now)) / 60 | floor) min although nudged \(($now - $o.at) / 60 | floor) min ago"}
@@ -407,22 +410,19 @@ control_nudge_plan() {
          elif $r.state == "working" and $r.stuck
            then {action: "note", key: "idle:\($r.lastAt)", why: $r.reason,
                  text: "Deploy Center: no step from you for \($r.idleS / 60 | floor) min. If something hangs, end it; then go on with the task, or end your turn with a short status of what is left."}
-         elif $r.waitingS != null and $r.waitingS >= $idle * 60
-           then {action: "note", key: "wait:\($r.waitingSince // $r.lastAt)", why: "ended its turn \($r.waitingS / 60 | floor) min ago without a question to you",
-                 text: "Deploy Center: your turn ended without a question to the user. If the task is not done, go on with the next step now; if it is done, end with one line saying so."}
          else null end) as $a
       | if $a == null or ($a.action != "standstill" and $o.key == $a.key) then . else . + [$a + {session: $r.session, folder: $dir}] end' <<<"$out")"
   done < <(jq -c '.[] | select(.state != "ended" and .state != "gone" and .alive)' <<<"$rows")
   printf '%s\n' "$out"
 }
 
-# control_nudge <yes 0|1> <idle min> <loop n> <dead min> [<stuck min>]: the plan, done with yes = 1. Each nudge once
+# control_nudge <yes 0|1> <loop n> <dead min> [<stuck min>]: the plan, done with yes = 1. Each nudge once
 # per cause (<config>/control/nudged.json); a standstill goes to the journal (platform "claude") and as a notification.
 control_nudge() {
-  local yes="$1" idle="$2" loopn="$3" dead="$4" rows st='{}' plan f="$CONTROL_DIR/nudged.json" a id act key why text calls
-  rows="$(control_rows "${5:-}")"
+  local yes="$1" loopn="$2" dead="$3" rows st='{}' plan f="$CONTROL_DIR/nudged.json" a id act key why text calls
+  rows="$(control_rows "${4:-}")"
   [ -s "$f" ] && jq -e 'type == "object"' "$f" >/dev/null 2>&1 && st="$(cat "$f")"
-  plan="$(control_nudge_plan "$rows" "$idle" "$loopn" "$dead" "$st")"
+  plan="$(control_nudge_plan "$rows" "$loopn" "$dead" "$st")"
   if [ "$yes" != 1 ]; then printf '%s\n' "$plan"; return 0; fi
   while IFS= read -r a; do
     [ -n "$a" ] || continue
@@ -508,7 +508,7 @@ x_control_main() {
                 elif .askingS != null and .asking.kind == "permission" then "  · waits for your answer to a permission question \(.askingS / 60 | floor) min (answer it in the session)"
                 elif .waitingS != null then "  · waits for you \(.waitingS / 60 | floor) min"
                 else "  · last step \(.idleS / 60 | floor) min ago" end)
-             + (if .pending then "  · message waiting\(if .pendingS != null then " \(.pendingS / 60 | floor) min" else "" end)" else "" end)
+             + (if .pending then "  · message waiting\(if .pendingS != null then " \(.pendingS / 60 | floor) min" else "" end)\(if .waitingS != null then ", read only once you type there" else "" end)" else "" end)
              + (if .stuck then "\n       \(.reason)" else "" end)
              + (if .loop != null then "\n       in circles: \(if .loop.kind == "error" then "the same error" else "the same call" end) \(.loop.count)x: \(.loop.what)" else "" end))' <<<"$row"
       return "$n"
@@ -557,7 +557,7 @@ x_control_main() {
         (if .askingS != null and .asking.kind == "permission" then "  asking     a permission question for \(.askingS | m) (answer it in the session)" else empty end),
         (if .waitingS != null then "  waiting    for you \(.waitingS | m)" else empty end),
         (if .stuck then "  reason     \(.reason)" else empty end),
-        (if .unread > 0 then "  unread     \(.unread) message(s)\(if .pendingS != null then ", the first for \(.pendingS | m)" else "" end)" else empty end),
+        (if .unread > 0 then "  unread     \(.unread) message(s)\(if .pendingS != null then ", the first for \(.pendingS | m)" else "" end)\(if .waitingS != null then ", read only once you type there" else "" end)" else empty end),
         (if .lastHandover then "  handed     \(if .lastHandover.at then (.lastHandover.at | strflocaltime("%Y-%m-%d %H:%M")) else "?" end)  \(.lastHandover.event)  \(.lastHandover.text[0:90])" else "  handed     nothing yet" end)' <<<"$row"
       ;;
     send)
@@ -583,8 +583,10 @@ x_control_main() {
       fi
       [ "$stop" = 1 ] && [ -z "$text" ] && text="Please stop here."
       control_send "$id" "$([ "$stop" = 1 ] && echo stop || echo note)" "$text"
-      if [ "${json:-0}" = 1 ]; then jq -cn --arg s "$id" --argjson stop "$([ "$stop" = 1 ] && echo true || echo false)" '{session: $s, queued: true, stop: $stop}'
-      else echo "Queued for ${id:0:8}: the session reads it at its next step (after a tool call, before the next one when it is a stop, or when it ends its turn). A session that waits for you reads it only once you type something in its terminal."; fi
+      local rests=false; ! control_rests "$id" || rests=true
+      if [ "${json:-0}" = 1 ]; then jq -cn --arg s "$id" --argjson stop "$([ "$stop" = 1 ] && echo true || echo false)" --argjson w "$rests" '{session: $s, queued: true, stop: $stop, waiting: $w}'
+      elif [ "$rests" = true ]; then echo "Queued for ${id:0:8}: it ended its turn and waits for you, so it reads this only once you type there."
+      else echo "Queued for ${id:0:8}: the session reads it at its next step (after a tool call, before the next one when it is a stop, or when it ends its turn)."; fi
       ;;
     abort)
       all="$(control_rows)"
@@ -713,7 +715,7 @@ x_control_main() {
         fi
         x_control_main list ${pass[@]+"${pass[@]}"} || true   # --stuck/--waiting exit 1 when they find one: no reason to stop
         if [ "$yes" = 1 ]; then n="$(control_alert "$min" | { grep -c . || true; })"; [ "$n" = 0 ] || [ "${json:-0}" = 1 ] || echo "Notified about $n session(s)."; fi
-        if [ "$only" = nudge ]; then n="$(control_nudge 1 "${DEPLOYS_CONTROL_NUDGE_IDLE_MIN:-10}" 4 30 "$min" | jq length)"; [ "$n" = 0 ] || [ "${json:-0}" = 1 ] || echo "Nudged $n session(s)."; fi
+        if [ "$only" = nudge ]; then n="$(control_nudge 1 4 30 "$min" | jq length)"; [ "$n" = 0 ] || [ "${json:-0}" = 1 ] || echo "Nudged $n session(s)."; fi
         [ "$count" -gt 0 ] && [ "$round" -ge "$count" ] && break
         [ "${json:-0}" = 1 ] || echo
         sleep "$every"
@@ -792,11 +794,11 @@ x_control_main() {
       else echo "\"$text\": a Bash call with it counts as stuck after $n min."; fi
       ;;
     nudge)
-      local idle="${DEPLOYS_CONTROL_NUDGE_IDLE_MIN:-10}" loopn=4 dead=30
+      local loopn=4 dead=30
       while [ "$#" -gt 0 ]; do
         case "$1" in
           --yes|-y) yes=1 ;;
-          --idle-min) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; idle="$2"; shift ;;
+          --idle-min) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; shift ;;   # old scripts: a resting session is no longer nudged
           --loop) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; loopn="$2"; shift ;;
           --dead-min) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; dead="$2"; shift ;;
           --stuck-min) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; min="$2"; shift ;;
@@ -808,15 +810,15 @@ x_control_main() {
             elif [ "$2" = on ]; then echo "On: a turn that ends right after announcing its next step, without a question to you, goes on once (plugin hook)."
             else echo "Off: turns end as Claude ends them."; fi
             return 0 ;;
-          *) die_usage "Usage: deploys control nudge [--yes] [--idle-min N] [--loop N] [--dead-min N] [--stuck-min N] | --on-stop on|off" ;;
+          *) die_usage "Usage: deploys control nudge [--yes] [--loop N] [--dead-min N] [--stuck-min N] | --on-stop on|off" ;;
         esac; shift
       done
-      for n in "$idle" "$loopn" "$dead"; do case "$n" in ''|*[!0-9]*) die_usage "--idle-min, --loop and --dead-min take whole numbers." ;; esac; done
+      for n in "$loopn" "$dead"; do case "$n" in ''|*[!0-9]*) die_usage "--loop and --dead-min take whole numbers." ;; esac; done
       [ "$loopn" -ge 2 ] || die_usage "--loop takes 2 or more (the same call that many times in a row)."
       case "$min" in ''|*[!0-9]*) min="" ;; esac
-      row="$(control_nudge "$yes" "$idle" "$loopn" "$dead" "$min")"
+      row="$(control_nudge "$yes" "$loopn" "$dead" "$min")"
       if [ "${json:-0}" = 1 ]; then jq -c --argjson y "$yes" '{done: ($y == 1), nudges: .}' <<<"$row"; return 0; fi
-      if [ "$(jq length <<<"$row")" = 0 ]; then echo "No session to nudge: none waits without a reason, turns in circles or hangs."; return 0; fi
+      if [ "$(jq length <<<"$row")" = 0 ]; then echo "No session to nudge: none turns in circles or hangs. One whose turn ended reads a message only once you type there."; return 0; fi
       if [ "$yes" = 1 ]; then echo "Nudged:"; else echo "Would nudge (run again with --yes):"; fi
       jq -r '.[] | "  \(.session[0:8])  \(.folder)  \(if .action == "abort" then "end the hung call, tell why" elif .action == "standstill" then "journal + notification" else "message" end): \(.why)"' <<<"$row"
       ;;

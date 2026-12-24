@@ -420,6 +420,10 @@ check(fWithSplit.filtered(platform: "Vercel", onlyFailed: false).failed == 1 && 
 check(fWithSplit.filtered(platform: nil, onlyFailed: true).projects.map(\.name) == ["a"], "filtered: only failed rows")
 check(fWithSplit.filtered(platform: nil, onlyFailed: true).waitingProjects == 0 && fWithSplit.filtered(platform: nil, onlyFailed: true).failed == 1, "filtered: only failed numbers")
 check(fSnap.filtered(platform: nil, onlyFailed: false) == fSnap, "filtered: nothing asked, nothing changed")
+var fCut = fWithSplit; fCut.projects.removeLast()   // "d" waits but is not listed
+check(fCut.filtered(platform: nil, onlyFailed: false).matching("d").notListed
+      && !fWithSplit.filtered(platform: nil, onlyFailed: false).matching("zzz").notListed, "filtered: a cut list does not claim a project is not there")
+check(!fCut.filtered(platform: "Render", onlyFailed: false).matching("zzz").notListed, "filtered: a platform listed in full can say a name is not there")
 
 // An error body is masked before it reaches a toast
 check(!(LogMask.mask("vercel deploy --token abcdefSECRET123456 --prod") ?? "").contains("abcdefSECRET123456"), "error body: a token is masked")
@@ -1267,7 +1271,7 @@ do {
 do {
     let m = fWithSplit.matching("B"); let all = fWithSplit.matching("  ")
     check(all.projects.count == fWithSplit.projects.count && fWithSplit.matching(nil).projects.count == fWithSplit.projects.count, "matching: empty text keeps all")
-    check(m.projects.allSatisfy { $0.name.lowercased().contains("b") } && m.failed == fWithSplit.failed, "matching: rows by name, numbers stay")
+    check(m.projects.map(\.name) == ["b"] && m.waitingProjects == 1 && m.waitingPRs == 2 && m.building == 0 && m.failed == 0, "matching: rows by name and their numbers")
     let cm = UserDefaults(suiteName: "deploycenter-tests-cause")!; cm.removePersistentDomain(forName: "deploycenter-tests-cause")
     CauseMemo.set("v/a", "npm install failed", now: rulesT0, cm)
     check(CauseMemo.get("v/a", now: rulesT0.addingTimeInterval(3600), cm) == "npm install failed" && CauseMemo.get("v/a", now: rulesT0.addingTimeInterval(90000), cm) == nil
@@ -1524,7 +1528,8 @@ do {
           && SummaryRules.allowed(minute: 8 * 60, quietOn: true, from: 22 * 60, to: 7 * 60), "summaries: silent inside quiet hours")
     let st = Review.Stats(deploys: 5, failures: 1, busiest: nil, busiestWeekday: nil, cleanStreak: 3)
     check(st.text(year: 2026, recovery: 3600).contains("2026") && st.text(year: 2026, recovery: nil).contains("3") && !st.text(year: 2026, recovery: nil).contains("usually"), "review text for sharing")
-    check(fWithSplit.onlyWaiting().projects.allSatisfy { $0.status == .waiting } && fWithSplit.onlyWaiting().failed == fWithSplit.failed, "widget: only waiting rows, numbers stay")
+    let ow = fWithSplit.onlyWaiting()
+    check(ow.projects.map(\.name) == ["b", "d"] && ow.waitingProjects == 2 && ow.building == 0 && ow.failed == 0, "widget: only waiting rows, nothing else counted")
 }
 
 runDetailChecks()

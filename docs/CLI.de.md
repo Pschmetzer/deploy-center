@@ -105,7 +105,7 @@ deploys attack-mode <project> on [--hours <n>]|off [--yes] | status [--json]   #
 deploys ci-rerun <project> [--yes]   # die fehlgeschlagenen Jobs des neuesten gescheiterten GitHub-Actions-Laufs auf dem Branch des Projekts neu starten (gh run rerun --failed); fragt vorher
 deploys render-scale <service> <instances> [--yes]   # wie viele Instanzen ein Render-Dienst laufen lässt (je Instanz berechnet; ohne Wirkung, solange Autoscaling an ist); fragt vorher
 deploys render-job <service> "<command>" [--yes]   # einen einmaligen Job auf einem Render-Dienst starten (Render berechnet ihn); fragt vorher
-deploys crons [<project>...] [--json]   # die Vercel-Cron-Jobs deiner Projekte (Pfad, Zeitplan, abgeschaltet oder nicht); nur lesend, abgeschaltet werden sie bei Vercel
+deploys crons [<project>...] [--json]   # Vercel-Cron-Jobs (Pfad, Zeitplan, abgeschaltet oder nicht; abgeschaltet werden sie bei Vercel) und Render-Cron-Jobs mit ihrem letzten Lauf der letzten 30 Tage (Exit 1, wenn er fehlschlug); nur lesend
 deploys comments <project> [--branch <name>]   # die offenen Vercel-Vorschaukommentare eines Projekts (vercel comments), zum Lesen vor dem Ausliefern; nur lesend
 deploys retention [<project>...] [--json]   # wie lange Vercel die Deployments jedes Projekts aufhebt, je Art (Retention-Einstellungen); nur lesend, geändert wird bei Vercel
 deploys purge <project> [--type cdn|data] [--yes]   # CDN- und Data-Cache eines Vercel-Projekts ohne Deploy leeren (vercel cache purge); fragt vorher
@@ -220,7 +220,7 @@ deploys prs claude auto on|off|status               # zum Claude-Konto mit Platz
 deploys prs drop-check <owner/repo> <branch> <check> --yes   # einen Pflicht-Check, der nie läuft, aus dem Branch-Schutz nehmen (nur von Hand)
 deploys cloud-move [--yes] | on|off                   # Sitzungen, die nichts von diesem Mac brauchen, bitten, in der Cloud weiterzumachen; die Liste zeigt, was noch zu committen oder zu pushen ist
 deploys best-account [--json]            # das Claude-Konto mit dem meisten freien 7-Tage-Limit: neue Sitzungen dort starten
-deploys waiting-sessions [--json] [--archive|--nudge --yes]   # Sitzungen, die auf dich warten: mit gemergtem/geschlossenem PR archivieren, den Rest mit „weiter“ anstoßen
+deploys waiting-sessions [--json] [--archive|--nudge --yes]   # Sitzungen, die auf dich warten: mit gemergtem/geschlossenem PR archivieren, „weiter“ an die, die noch einen Schritt machen (wessen Zug endete, liest eine Nachricht erst, wenn du dort tippst)
 deploys done-check [--hours 72] [--json] [--nudge --yes]   # Sitzungen, die „fertig“ melden, aber Dateien uncommittet, ungepusht oder ohne Pull Request hinterließen (Exit 1)
 deploys since-incident <"YYYY-MM-DD HH:MM"|HH:MM|3h> [--project <p>] [--hours 48] [--offline] [--json]   # welche Deploys und Commits live gingen, bevor ein Fehler gemeldet wurde
 deploys questions [--json] [--answer <id> "text" --yes]   # jede offene Frage deiner Sitzungen, die längste Wartezeit zuerst. Eine Antwort wird für die Sitzung gespeichert, in die Zwischenablage gelegt und die Sitzung geöffnet: Eine ruhende Sitzung liest sie erst, wenn du dort etwas schickst
@@ -540,7 +540,7 @@ deploys control alert --asking-min 10   # auch einmal je Berechtigungsfrage, die
 deploys control history --days 7 [--summary] [--csv]   # nur, was in den letzten 7 Tagen endete; --csv: eine Tabelle für eine Tabellenkalkulation; --summary endet mit einer Summe
 deploys control history [--last N] [--folder shop]   # die Sitzungen, die endeten und aufgeräumt wurden: Ordner, Start, Dauer, Werkzeugaufrufe und Eingaben (nur lesend)
 deploys control history --summary --last 200   # je Ordner: Sitzungen, Zeit, Werkzeugaufrufe und fehlgeschlagene, die meiste Zeit zuerst
-deploys control nudge [--yes]            # Sitzungen anstoßen, die von selbst hängen: „weiter“ an eine, deren Zug vor 10 Min ohne Frage an dich endete, „nicht wiederholen“ an eine, die denselben Aufruf 4-mal macht, ein Bash-Aufruf über seinem Limit wird beendet; 30 Min später immer noch kein Schritt: Journal (stalled) und eine Mitteilung. Nie eine, die auf deine Antwort wartet. Ohne --yes nur Anzeige
+deploys control nudge [--yes]            # Sitzungen anstoßen, die von selbst hängen: „nicht wiederholen“ an eine, die denselben Aufruf 4-mal macht, ein Bash-Aufruf über seinem Limit wird beendet; 30 Min später immer noch kein Schritt: Journal (stalled) und eine Mitteilung. Nie eine, die auf deine Antwort wartet oder deren Zug endete: Die liest eine Nachricht erst, wenn du dort tippst. Ohne --yes nur Anzeige
 deploys control watch --nudge   # dasselbe in jeder Runde; nudge --on-stop on: der Plugin-Hook lässt einen Zug, der gleich nach der Ankündigung seines nächsten Schritts endet, einmal weitermachen
 deploys control show <session>         # alles zu einer Sitzung: Ordner, Zustand, Schritte, Bash-Aufrufe mit PID und Alter, ihr Limit, ungelesene Nachrichten, die letzte Übergabe (nur lesend)
 deploys control log <session> [--last N]   # was Deploy Center dieser Sitzung übergeben hat, wann und bei welchem Schritt (nur lesend)
@@ -919,7 +919,6 @@ Beispiele für Skripte: [deploys in Skripten benutzen: Exit-Codes und JSON](http
 | `DEPLOYS_COMPRESS_DAYS` | Tage, die ein Projekt unberührt sein muss, bevor `deploys disk clear compress` seine Dateien komprimiert (Standard 30) |
 | `DEPLOYS_CONTROL_QUIET` | Stunden, in denen `deploys control alert` (und `watch --notify`) nichts meldet, z. B. `22-7` (22:00 bis 6:59) oder `12-13`; ein Hängen, das anhält, wird gemeldet, sobald sie vorbei sind. Die Mac-App hat eigene Stunden für Sitzungsmitteilungen (Einstellungen) und startet mit diesem Wert, wenn er gesetzt ist |
 | `DEPLOYS_CONTROL_LOOP_N`, `DEPLOYS_CONTROL_LOOP_MIN` | wann `deploys control loops`, `list` und `alert` eine Sitzung als „dreht sich im Kreis“ zählen: derselbe Fehler oder Werkzeugaufruf so oft (3) innerhalb von so vielen Minuten (10); `DEPLOYS_CONTROL_LOOP_NOW` legt ihre Uhr für Tests fest |
-| `DEPLOYS_CONTROL_NUDGE_IDLE_MIN` | Minuten, nach denen `deploys control nudge` (und `watch --nudge`) einer Sitzung, deren Zug ohne Frage an dich endete, sagt, sie solle weitermachen (Standard 10) |
 | `DEPLOYS_CONTROL_WAITING_MIN` | Minuten, nach denen `deploys control alert` (und `watch --notify`) einmal meldet, dass eine Sitzung ihren Zug beendet hat und auf dich wartet; aus, wenn nicht gesetzt (`alert --waiting-min N` setzt es für einen Lauf) |
 | `DEPLOYS_CONTROL_STUCK_MIN` | Minuten, nach denen `deploys control list` eine Sitzung hängend nennt (Standard 20; ein Befehl mit eigener Regel in `deploys control limit` bekommt diese) |
 | `DEPLOYS_PRSCHECK_MERGE_RETRY` | `deploys prs check`: Sekunden, die ein Pull Request, den GitHub nicht mergen wollte (ein nötiges Review, eine Regel, eine Merge-Warteschlange), wartet, bevor er neu gebaut wird, außer es kommt ein neuer Push (Standard 21600) |

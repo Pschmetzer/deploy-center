@@ -531,7 +531,20 @@ feed="$(cat "$tmp/ac.xml")"
 contains "appcast: --short-notes keeps the Highlights" "$feed" "one big thing"
 contains "appcast: --short-notes links the full notes" "$feed" "[All changes](https://example.com/page)"
 case "$feed" in *"a small thing"*) fail "appcast: --short-notes leaves the long list out" "still there" ;; *) ok "appcast: --short-notes leaves the long list out" ;; esac
+# A section whose bullets go on after a blank line with no heading: only the first block is Highlights.
+printf '### Highlights\n\n- one big thing\n- another\n\n- a small thing\n' > "$tmp/long-notes.md"
 rm -f "$tmp/ac.xml"
+python3 -I scripts/appcast.py --appcast "$tmp/ac.xml" --version 1.2.3 --url https://example.com/rel.zip --length "$(wc -c < "$tmp/rel.zip" | tr -d ' ')" --signature "$sig" --notes "$tmp/long-notes.md" --short-notes >/dev/null 2>&1
+feed="$(cat "$tmp/ac.xml")"
+contains "appcast: --short-notes keeps the whole first block" "$feed" "another"
+case "$feed" in *"a small thing"*) fail "appcast: --short-notes stops at the first blank line" "still there" ;; *) ok "appcast: --short-notes stops at the first blank line" ;; esac
+rm -f "$tmp/ac.xml"
+
+# release.sh notes_cap: a GitHub release text stays under the limit, cut between lines, with a link to the rest.
+eval "$(sed -n '/^notes_cap()/,/^}/p' release.sh)"
+expect "release: short notes stay as they are" "$(printf -- '- a\n- b\n' | notes_cap 100 https://example.com/log)" "$(printf -- '- a\n- b')"
+expect "release: long notes are cut between lines and linked" "$(printf -- '- aaaa\n- bbbb\n- c\n' | notes_cap 10 https://example.com/log)" "$(printf -- '- aaaa\n\n[All changes](https://example.com/log)')"
+contains "release: the GitHub notes are capped" "$(cat release.sh)" 'notes_of | notes_cap 120000'
 
 # scripts/verify-app.sh: the checks of VERIFY.md in one command (the checks themselves need a Mac; the calls are checked here).
 out="$(bash scripts/verify-app.sh 2>&1)"; expect "verify-app: no argument is a usage error" "$?" 2

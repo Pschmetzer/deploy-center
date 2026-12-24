@@ -32,12 +32,14 @@ snap='{"accounts":[{"label":"Acc 1","id":"acct-1","sessions":[
   {"id":"local_bbb","state":"waiting","title":"Live one","folder":"w","idleMin":10,"pinned":false,"pids":[42],"prs":[{"number":6,"state":"OPEN"}]},
   {"id":"local_ccc","state":"waiting","title":"Asks","folder":"w","idleMin":10,"pinned":false,"pids":[43],"prs":[]},
   {"id":"local_ddd","state":"done","title":"Not waiting","folder":"w","idleMin":10,"pinned":false,"pids":[],"prs":[]},
-  {"id":"local_eee","state":"waiting","title":"Pinned","folder":"w","idleMin":10,"pinned":true,"pids":[],"prs":[{"number":7,"state":"CLOSED"}]}]}]}'
-beats='[{"session":"s-b","pid":42,"entrypoint":"claude-desktop","state":"waiting","lastAt":1},
+  {"id":"local_eee","state":"waiting","title":"Pinned","folder":"w","idleMin":10,"pinned":true,"pids":[],"prs":[{"number":7,"state":"CLOSED"}]},
+  {"id":"local_fff","state":"waiting","title":"Turn ended","folder":"w","idleMin":10,"pinned":false,"pids":[44],"prs":[]}]}]}'
+beats='[{"session":"s-b","pid":42,"entrypoint":"claude-desktop","state":"working","lastAt":1},
+        {"session":"s-f","pid":44,"entrypoint":"claude-desktop","state":"waiting","lastAt":1},
         {"session":"s-c","pid":43,"entrypoint":"claude-desktop","state":"waiting","lastAt":1,"asking":{"kind":"permission"}}]'
 r="$(fn x-waiting-sessions.sh wsess_list "$snap" "$beats")"
-expect "waiting: five rows minus the done one" "$(jq length <<<"$r")" 4
-expect "waiting: suggestions" "$(jq -c '[.[] | {(.id): .suggest}] | add' <<<"$r")" '{"local_aaa":"archive","local_bbb":"nudge","local_ccc":"open","local_eee":"open"}'
+expect "waiting: six rows minus the done one" "$(jq length <<<"$r")" 5
+expect "waiting: suggestions" "$(jq -c '[.[] | {(.id): .suggest}] | add' <<<"$r")" '{"local_aaa":"archive","local_bbb":"nudge","local_ccc":"open","local_eee":"open","local_fff":"open"}'
 expect "waiting: accountId kept for the archive queue" "$(jq -r '.[] | select(.id == "local_aaa") | .accountId' <<<"$r")" acct-1
 expect "waiting: control id of the nudge" "$(jq -r '.[] | select(.id == "local_bbb") | .control' <<<"$r")" s-b
 

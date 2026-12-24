@@ -258,6 +258,14 @@ enum SessionControlText {
                  "\(name) wartet auf eine Eingabe: Der Stopp ist vorgemerkt, wird aber erst gelesen, wenn die Sitzung weitermacht (in ihrem Terminal antworten).")
     }
 
+    /// The line after a message was queued; a waiting session reads it only once someone types there.
+    static func sentDone(_ s: ControlSession) -> String {
+        let name = Demo.mask(s.folder)
+        guard s.state == "waiting" else { return L("Message sent to \(name); it arrives at the next step.", "Nachricht an \(name) gesendet; sie kommt beim nächsten Schritt an.") }
+        return L("Message queued for \(name): it waits for you and reads it only once you type there.",
+                 "Nachricht für \(name) vorgemerkt: Die Sitzung wartet auf dich und liest sie erst, wenn du dort tippst.")
+    }
+
     /// What to do when the list cannot be read; `deploys doctor` names what is missing.
     static func failedHint(_ error: String) -> String {
         let e = error.lowercased()
@@ -718,8 +726,9 @@ enum SessionControlText {
     /// "message waiting 3 min" (IDEEN-20 2), from the age of the oldest unread message; nil when none waits.
     static func pendingText(_ s: ControlSession) -> String? {
         guard s.pending else { return nil }
-        guard let p = s.pendingS, p >= 5 else { return L("message waiting", "Nachricht wartet") }
-        return L("message waiting \(span(Int(p)))", "Nachricht wartet seit \(span(Int(p)))")
+        let later = s.state == "waiting" ? L(", read once you type there", ", wird gelesen, wenn du dort tippst") : ""
+        guard let p = s.pendingS, p >= 5 else { return L("message waiting", "Nachricht wartet") + later }
+        return L("message waiting \(span(Int(p)))", "Nachricht wartet seit \(span(Int(p)))") + later
     }
 
     /// A message unread for 10 minutes (IDEEN-31 2): the session takes no step, so it may be stuck or idle.
