@@ -30,8 +30,8 @@ func expect(_ name: String, _ got: Any, _ want: Any) {
 }
 func item(_ p: Platform = .vercel, changed: Bool? = nil, last: String? = "a", head: String? = "b",
           commits: Int? = nil, prs: Int? = nil, partial: Bool = false, rewritten: Bool = false,
-          repo: String? = "me/app", kind: String? = nil) -> Item {
-    var i = Item(id: p == .render ? "srv-1" : "app", name: "app", detail: "", platform: p, deployable: true, auto: false, note: nil, link: nil)
+          repo: String? = "me/app", kind: String? = nil, named: String? = nil) -> Item {
+    var i = Item(id: named ?? (p == .render ? "srv-1" : "app"), name: named ?? "app", detail: "", platform: p, deployable: true, auto: false, note: nil, link: nil)
     i.changed = changed; i.lastSha = last; i.headSha = head; i.pendingCommits = commits; i.pendingPRs = prs
     i.pendingPartial = partial; i.rewritten = rewritten; i.repo = repo; i.ref = "main"; i.kind = kind
     return i
