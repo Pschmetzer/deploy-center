@@ -242,6 +242,9 @@ case "$*" in
     esac
     [ "$co" = null ] || co="\"$co\""
     echo '{"total_count":1,"check_runs":[{"name":"test","status":"'"$st"'","conclusion":'"$co"'}]}' ;;
+  # No shared deploy-center.json: a 404 for the file, and a listing that proves the repo can be read.
+  *"repos/me/"*"/contents/"*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+  *"repos/me/"*"/contents"*) echo '[]' ;;
   *) exit 1 ;;
 esac
 GH

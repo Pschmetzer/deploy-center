@@ -11,9 +11,9 @@ func suite_keep_awake_lid() {
 }
 
 func suite_keep_awake_watcher() {
-    let on = KeepAwake.lidScript(off: true, flag: "/Users/a b/o'x/lid-awake", pid: 42)
+    let on = KeepAwake.lidScript(off: true, flag: "/tmp/a b/o'x/lid-awake", pid: 42)
     expect("lid: off starts the watcher in the same call", on.contains("disablesleep 1 && { /bin/sh -c ") && on.contains("2>&1 & }"), true)
-    expect("lid: the flag's path is quoted for the shell and for AppleScript", on.contains(#"lid-watch '/Users/a b/o'\\''x/lid-awake' 42 "#), true)
+    expect("lid: the flag's path is quoted for the shell and for AppleScript", on.contains(#"lid-watch '/tmp/a b/o'\\''x/lid-awake' 42 "#), true)
     expect("lid: the watcher's quotes are escaped", on.contains(#"while [ -e \"$1\" ]"#), true)
     expect("lid: back on starts nothing", KeepAwake.lidScript(off: false, flag: "/f", pid: 42),
            #"do shell script "/usr/bin/pmset -a disablesleep 0" with administrator privileges"#)

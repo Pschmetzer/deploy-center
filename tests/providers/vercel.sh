@@ -134,7 +134,7 @@ cp "$tmp/status.bak" "$blocked"
 newest_any="$tmp/fx/vercel/GET_v6_deployments_app_alpha_limit_1.json"
 one_deploy() { printf '{"deployments":[{"uid":"%s"}]}\n200\n' "$1"; }
 posts() { calls '/v13/deployments.*--method POST'; }
-locks() { ls "$tmp/config/locks" 2>/dev/null | grep -c vercel-alpha; }
+locks() { find "$tmp/config/locks" -name "*vercel-alpha*" 2>/dev/null | wc -l | tr -d " "; }
 start() { VFAIL=/v13/deployments lib 'vercel_start alpha "" ""' >/dev/null; }
 fresh; one_deploy dpl_alpha1 > "$newest_any"; one_deploy dpl_new > "$tmp/after.json"
 VNEW="$tmp/after.json" start; rc=$?
