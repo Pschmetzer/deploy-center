@@ -436,6 +436,8 @@ b64d() { base64 -D 2>/dev/null || base64 -d; }
 # True when the text holds something besides whitespace. A glob match, so it is linear: "${x//[[:space:]]/}" is
 # quadratic in bash 3.2 (20 s for an 80 KB list; `deploys changed` hung for minutes with 200 projects).
 nonblank() { case "$1" in *[![:space:]]*) return 0 ;; esac; return 1; }
+# plural <n> <one> <many>: "1 file", "2 files" (the CLI is English only; callers pass both forms).
+plural() { if [ "$1" = 1 ]; then echo "$1 $2"; else echo "$1 $3"; fi; }
 
 die() {
   local _dm="$*"; ! declare -F err_text >/dev/null || err_text _dm "$*"   # masked (lib/cliout.sh)
@@ -2617,8 +2619,7 @@ ONCE_FILE="$CONFIG_DIR/autodeploy-once.json"
 ONCE_SAFETY_HOURS=24
 GUARD_STATE="$CONFIG_DIR/guard.json"
 GUARD_LABEL="app.deploycenter.guard"
-GUARD_HISTORY="$CONFIG_DIR/guard-history.json"   # every time the guard switched auto-deploy off (a real run), 90 days: `guard report`
-: "$GUARD_HISTORY"  # read by lib/guardreport.sh
+GUARD_HISTORY="$CONFIG_DIR/guard-history.json"; : "$GUARD_HISTORY"   # lib/guardreport.sh: every time the guard switched auto-deploy off (a real run), 90 days
 
 # {"vercel:web": <expiry epoch>, "render:*": …, "*": …}. A broken file counts as "no allowance".
 allow_read() {

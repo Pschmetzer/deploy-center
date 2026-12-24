@@ -203,6 +203,8 @@ nightly_run() {
   # files under <config>/control of sessions that ended; a live session is never touched.
   if declare -F x_control_main >/dev/null; then json=0 x_control_main clean --days 1 2>&1 | sed 's/^/nightly: control: /' || true; fi
   ck_has osv-scanner || ck_has gitleaks || ck_has semgrep || { trap_pop; ng_unlock; die "No checker is installed: brew install osv-scanner gitleaks semgrep"; }
+  # A check or scan left "running" by a reboot would make ng_check skip its repo every night (they are only swept by scan status/list).
+  sc_reap 2>/dev/null || true; ck_reap 2>/dev/null || true
   cfg="$(ng_settings)"; fix="$(echo "$cfg" | jq -r .fix)"; st="$(ng_state)"; now="$(date +%s)"
   # What a run that broke off found and never notified.
   total="$(echo "$st" | jq -r '.unsent.new // 0')"; tleak="$(echo "$st" | jq -r '.unsent.leaks // 0')"; tpr="$(echo "$st" | jq -r '.unsent.prs // 0')"

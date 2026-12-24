@@ -252,6 +252,11 @@ expect "control clean: an old ended session goes" "$([ -e "$cd_/sessions/old1.js
 expect "control clean: one that ended today stays" "$([ -e "$cd_/sessions/new1.json" ] && echo kept)" "kept"
 expect "control clean: the run says so" "$(grep -c '^nightly: control: Removed 1 ended session' <<<"$out")" "1"
 
+# A run broken off by a reboot: the next nightly run sweeps it first instead of skipping the repo for good.
+reaped=""; sc_reap() { reaped="$reaped sc"; }; ck_reap() { reaped="$reaped ck"; }
+nightly_run >/dev/null 2>&1
+expect "nightly_run sweeps stale scans and checks first" "$reaped" " sc ck"
+
 # --- nightly fix and nightly review through the CLI: settings only, nothing runs (a config of its own) ---
 ncli() { env -u DEPLOYS_LIB DEPLOYS_CONFIG="$tmp/cfg-cli" bash ./deploys nightly "$@" 2>&1; }
 expect "cli fix: off by default" "$(ncli fix)" "off"
