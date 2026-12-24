@@ -18,7 +18,8 @@ enum CostForecast {
 
     /// The month's build costs, one rule for every place that shows it: what the month already cost
     /// (when the data reaches back to the 1st) plus the pace of the last 7 whole days times the days
-    /// still to come. Without the 1st in the data: the pace times the real days of the month.
+    /// the data does not hold (the billing answer ends yesterday, and a day it could not read is
+    /// missing, not free). Without the 1st in the data: the pace times the real days of the month.
     /// Days are UTC like the billing data. Nil without a whole day to take a pace from.
     nonisolated static func monthEstimate(_ days: [Costs.Day], today: String) -> Double? {
         // The last 7 whole days by date, whatever order the data came in.
@@ -27,9 +28,9 @@ enum CostForecast {
         let pace = whole.map(\.build).reduce(0, +) / Double(whole.count)
         let dim = daysIn(today)
         let month = String(today.prefix(7))
-        guard days.contains(where: { $0.day == month + "-01" }), let dom = Int(today.suffix(2)) else { return pace * Double(dim) }
-        let spent = days.filter { $0.day.hasPrefix(month) && $0.day <= today }.map(\.build).reduce(0, +)
-        return spent + pace * Double(max(0, dim - dom))
+        guard days.contains(where: { $0.day == month + "-01" }) else { return pace * Double(dim) }
+        let known = days.filter { $0.day.hasPrefix(month) && $0.day <= today }
+        return known.map(\.build).reduce(0, +) + pace * Double(max(0, dim - known.count))
     }
 
     /// Days in the month of a "yyyy-MM-dd" day (UTC); 30 when unreadable.

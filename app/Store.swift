@@ -139,11 +139,13 @@ final class Store: ObservableObject {
         async let t = Self.extra(["triggers"], [Trigger].self)
         async let b = github ? Self.extra(["github-budget"], Budget.self) : nil
         if let r = await c {
-            if case .success(let v) = r {
+            if case .success(let v) = r, !v.unread {
                 costs = withBaseline(v); checkBudget(); writeSnapshot()
                 PhoneLinkModel.shared.update(savingPerMonth: savingPerMonth)
             }
-            note("costs", r)
+            if case .success(let v) = r, v.unread {
+                note("costs", Result<Costs, Error>.failure(NSError(domain: "costs", code: 1, userInfo: [NSLocalizedDescriptionKey: "no day of the billing data could be read"])))
+            } else { note("costs", r) }
         }
         if let r = await t { if case .success(let v) = r { triggers = v }; note("triggers", r) }
         if let r = await b { if case .success(let v) = r { githubBudget = v; SavingsModel.shared.lastBudget = v; reloadWhenBudgetResets(v) }; note("github-budget", r) }
