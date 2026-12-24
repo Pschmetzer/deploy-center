@@ -100,8 +100,13 @@ enum Health {
 struct HealthCard: View {
     @ObservedObject var store: Store
     @State private var checking = false
+    /// "Renew now" was clicked for Vercel: "Done" is offered to start the age count again.
+    @State private var vercelAsked = false
+    /// Bumped after a reset so the rows read the stored dates again.
+    @State private var ageTick = 0
 
     var body: some View {
+        _ = ageTick
         let checks = Health.checks(store.doctor, budget: store.githubBudget, on: Set(store.enabledProviders.map(\.id)), seen: TokenAge.load())
         Section(L("Health", "Zustand")) {
             ForEach(checks) { c in
@@ -115,7 +120,14 @@ struct HealthCard: View {
                     }
                     Spacer()
                     if c.id == "age-vercel" {
-                        Button(L("Renew now", "Jetzt erneuern")) { TerminalRun.open("vercel login") }.controlSize(.small)
+                        Button(L("Renew now", "Jetzt erneuern")) { TerminalRun.open("vercel login"); vercelAsked = true }.controlSize(.small)
+                        if vercelAsked {
+                            Button(L("Done", "Erledigt")) {
+                                TokenAge.save(TokenAge.reset(TokenAge.load(), id: "vercel"))
+                                vercelAsked = false; ageTick += 1
+                            }.controlSize(.small)
+                                .help(L("Start the count of days in use again after the new login.", "Die Zählung der Tage in Gebrauch nach der neuen Anmeldung neu beginnen."))
+                        }
                     } else if c.id == "age-render" {
                         Button(L("Renew now", "Jetzt erneuern")) { store.openSettings(.platforms) }.controlSize(.small)
                             .help(L("Settings → Platforms: enter a new Render API key.", "Einstellungen → Plattformen: neuen Render-API-Schlüssel eingeben."))

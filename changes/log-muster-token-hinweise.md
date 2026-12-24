@@ -1,0 +1,1 @@
+- Build log: always a "View in the dashboard" button and a spinner while more lines load. "Remember as pattern" suggests text that is really in the log (no cut, max 200 characters, warns if not found). Vercel "Renew now" offers "Done" to restart the age count.

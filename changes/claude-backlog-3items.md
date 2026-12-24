@@ -1,1 +1,1 @@
-- New: Project details list the last ten deploys from the journal (result, duration, commit). Also ready as text builders, not yet wired to buttons: a Markdown summary of a batch run and a pre-deploy HTTP check.
+- Vercel offline or timed out now says "Is the Mac online?" / "did not answer in time" for the Node error words too; the new cloud session shows a spinner while loading and "Try again" when accounts or projects fail to load, instead of "no account"; the quiet-hours digest no longer comes a second time after the Mac wakes.

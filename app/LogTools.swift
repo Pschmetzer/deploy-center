@@ -92,6 +92,21 @@ enum LogTools {
         return l.count > max ? String(l.prefix(max)) + " …" : l
     }
 
+    /// The text offered for "Remember as pattern": at most 200 characters, no " …", and cut before
+    /// a masked key ("[HIDDEN]", "[GITHUB TOKEN]" ...) which no log contains.
+    static func suggestion(_ line: String) -> String {
+        var l = maskSecrets(line.trimmingCharacters(in: .whitespaces))
+        if let r = l.range(of: #"\[[A-Z][A-Z ]*\]"#, options: .regularExpression) { l = String(l[..<r.lowerBound]) }
+        return String(l.prefix(200)).trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Whether the text stands in the log (colour codes ignored, case ignored, as the patterns match).
+    static func occurs(_ needle: String, in log: String) -> Bool {
+        let n = needle.trimmingCharacters(in: .whitespaces)
+        if n.isEmpty { return true }
+        return log.components(separatedBy: "\n").contains { clean($0, max: .max).range(of: n, options: .caseInsensitive) != nil }
+    }
+
     /// A Markdown fence longer than any run of backticks in the text, so the log cannot close it.
     static func fence(for text: String) -> String {
         var longest = 0, run = 0

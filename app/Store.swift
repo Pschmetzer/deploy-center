@@ -826,6 +826,10 @@ final class Store: ObservableObject {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.woke(always: true) }
         }
+        // The sleep time tells the quiet digest whether its note fell into sleep (QuietDigest.stale).
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { _ in
+            UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: QuietDigest.sleptKey)
+        }
         // Screens off: nobody looks, so no refresh; on wake one, if it is due.
         let ws = NSWorkspace.shared.notificationCenter
         ws.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in
