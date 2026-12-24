@@ -200,8 +200,10 @@ expect "fixes_from: problems and commands" "$(jq -c '[.[] | .command]' <<<"$fx")
   '["gh auth login","install curl","deploys autofix schedule on","deploys netlify set-key","deploys render set-key","deploys readonly off"]'
 # A rejected Render key arrives as keyOk, a logged-out Vercel as keyOk too; no network must not ask for a new key.
 hosts() { fixes_from "{\"jq\":true,\"githubCli\":true,\"githubLoggedIn\":true,\"perl\":true,\"curl\":true,\"configWritable\":true,\"providers\":$1}" | jq -r 'map(.command | split("   ")[0]) | join(",")'; }
-expect "fixes_from: a key that is not accepted" "$(hosts '{"render":{"keyOk":false},"vercel":{"keyOk":false,"error":"Error: No existing credentials found"},"netlify":{"keyOk":true},"hook":{"keyOk":null}}')" "deploys render set-key,deploys vercel set-key"
+expect "fixes_from: a key that is not accepted" "$(hosts '{"render":{"keyOk":false,"error":"HTTP 401 (the Render key is wrong or expired)"},"vercel":{"keyOk":false,"error":"Error: No existing credentials found"},"netlify":{"keyOk":true},"hook":{"keyOk":null}}')" "deploys render set-key,deploys vercel set-key"
 expect "fixes_from: no network is no key problem" "$(hosts '{"render":{"keyOk":false,"error":"Render GET /owners?limit=1 -> HTTP 000 (no answer: network or timeout)"}}')" "deploys doctor"
+expect "fixes_from: milliseconds are no status code" "$(hosts '{"render":{"keyOk":false,"error":"HTTP 000 (no answer: network or timeout): curl: (28) Connection timed out after 10403 milliseconds"}}')" "deploys doctor"
+expect "fixes_from: not accepted without a word why (no key, or offline) asks for nothing" "$(hosts '{"cloudflare":{"keyOk":false},"amplify":{"keyOk":false}}')" ""
 # The same through doctor itself, with a Vercel CLI and a curl that answer for the hosts.
 printf '{"enabled":["vercel","render"]}' > "$DEPLOYS_CONFIG/providers.json"
 printf '#!/bin/bash\necho "Error: The specified token is not valid." >&2\nexit 1\n' > "$tmp/bin/vercel"

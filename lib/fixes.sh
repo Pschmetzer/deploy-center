@@ -7,9 +7,9 @@
 # A host whose key is rejected or whose check failed, as {problem, command}, else null: doctor --fix and doctor --text.
 # Only an answer about the key leads to set-key; a network error must not suggest a new one.
 FIXES_HOST_JQ='def hostfix($p; $v): ($v.error // "" | tostring) as $e
-  | if $v.keyOk == false or $v.tokenOk == false or $e != "" then
+  | if $v.tokenOk == false or $e != "" then
       {problem:"\($p): \(if $e != "" then $e[0:100] else "the key does not work" end)",
-       command:(if $e == "" or ($e | test("HTTP 40[13]|401|403|[Uu]nauthori[sz]ed|forbidden|token|key|credential|log ?in"; "i")) then "deploys \($p) set-key" else "deploys doctor   (no key problem: check the network, then run it again)" end)}
+       command:(if $e == "" or ($e | test("\\b40[13]\\b|[Uu]nauthori[sz]ed|forbidden|token|key|credential|log ?in"; "i")) then "deploys \($p) set-key" else "deploys doctor   (no key problem: check the network, then run it again)" end)}
     else null end;'
 
 # fixes_from <doctor json>: [{problem, command}] from what doctor knows (the same facts as doctor --text).
