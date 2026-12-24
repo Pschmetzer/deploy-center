@@ -188,6 +188,26 @@
    "refused": "key"
   },
   {
+   "case": "a key with a known prefix as a repo name",
+   "link": "deploycenter://setup?v=1&providers=github&teamRepo=acme%2Fghp_abc",
+   "refused": "key"
+  },
+  {
+   "case": "a long repo name is no key",
+   "link": "deploycenter://setup?v=1&providers=github&teamRepo=acme%2Fcustomer-portal-frontend-service-v2",
+   "fields": {
+    "providers": [
+     "github"
+    ],
+    "vercelTeam": null,
+    "githubOrgs": [],
+    "teamRepos": [
+     "acme/customer-portal-frontend-service-v2"
+    ],
+    "label": null
+   }
+  },
+  {
    "case": "a key wins over an unknown name",
    "link": "deploycenter://setup?v=1&colour=red&providers=render&secret=1",
    "refused": "key"
