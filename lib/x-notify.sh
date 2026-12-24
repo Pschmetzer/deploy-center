@@ -78,9 +78,10 @@ notify_post() {
 
 # notify_send <text>: every channel that is set up. The text is masked first. Prints nothing.
 notify_send() {
+  # DEPLOYS_NOTIFY_LOCAL_DONE=1: the desktop message and the own command said it already (a retry after a failed webhook); only the webhook is tried.
   local m rc=0; notify_text m "$1"
-  if [ "${DEPLOYS_NOTIFY:-1}" = 1 ]; then desktop_notify "$m"; fi
-  if [ -n "${DEPLOYS_NOTIFY_CMD:-}" ]; then printf '%s\n' "$m" | DEPLOYS_MESSAGE="$m" with_timeout 20 bash -c "$DEPLOYS_NOTIFY_CMD" >/dev/null 2>&1 || true; fi
+  if [ "${DEPLOYS_NOTIFY:-1}" = 1 ] && [ "${DEPLOYS_NOTIFY_LOCAL_DONE:-0}" != 1 ]; then desktop_notify "$m"; fi
+  if [ -n "${DEPLOYS_NOTIFY_CMD:-}" ] && [ "${DEPLOYS_NOTIFY_LOCAL_DONE:-0}" != 1 ]; then printf '%s\n' "$m" | DEPLOYS_MESSAGE="$m" with_timeout 20 bash -c "$DEPLOYS_NOTIFY_CMD" >/dev/null 2>&1 || true; fi
   notify_post "$m" || rc=$?
   [ "$rc" = 3 ] && rc=0
   return "$rc"
@@ -171,13 +172,16 @@ x_notify_main() {
         out="$(jq -nc --argjson a "$all" --argjson s "$st" '$a | map(.key)')"
         mkdir -p "$CONFIG_DIR" 2>/dev/null || true
         # What is no longer true drops out of the state (the next time it happens it is told again); what is told stays until then.
-        local sent="[]" t k
+        # Per channel: desktop and own command count as said after one try; a failed webhook is the only thing tried again.
+        local sent="[]" loc="[]" t k done_local
         while IFS= read -r t; do
           [ -n "$t" ] || continue
           k="$(jq -r .key <<<"$t")"
-          if notify_send "$(jq -r .text <<<"$t")"; then sent="$(jq -c --arg k "$k" '. + [$k]' <<<"$sent")"; else fails=$((fails + 1)); fi
+          done_local=0; jq -e --arg k "$k" '(.local // []) | index($k) != null' <<<"$st" >/dev/null 2>&1 && done_local=1
+          if DEPLOYS_NOTIFY_LOCAL_DONE="$done_local" notify_send "$(jq -r .text <<<"$t")"; then sent="$(jq -c --arg k "$k" '. + [$k]' <<<"$sent")"
+          else fails=$((fails + 1)); loc="$(jq -c --arg k "$k" '. + [$k]' <<<"$loc")"; fi
         done < <(jq -c '.[]' <<<"$new")
-        jq -nc --argjson now "$out" --argjson s "$st" --argjson sent "$sent" '{told: ((($s.told // []) + $sent) | map(select(. as $k | $now | index($k)))), checkedAt: (now | floor | todate)}' > "$(notify_state).new" \
+        jq -nc --argjson now "$out" --argjson s "$st" --argjson sent "$sent" --argjson loc "$loc" '{told: ((($s.told // []) + $sent) | map(select(. as $k | $now | index($k)))), local: ((($s.local // []) + $loc) | unique | map(select(. as $k | ($now | index($k)) and (($sent | index($k)) | not)))), checkedAt: (now | floor | todate)}' > "$(notify_state).new" \
           && mv -f "$(notify_state).new" "$(notify_state)"
       fi
       if [ "${json:-0}" = 1 ]; then jq -nc --argjson all "$all" --argjson new "$new" --argjson dry "$dry" '{found: ($all | length), toTell: $new, dryRun: ($dry == 1)}'

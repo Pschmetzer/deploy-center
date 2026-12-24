@@ -206,3 +206,4 @@ tests/x-sleep-session-tests.sh tag:cli
 tests/x-rebuilds-tests.sh tag:cli
 tests/cli-backlog-tests.sh tag:cli
 tests/journal-archive-tests.sh tag:cli
+tests/cli-backlog-b-tests.sh tag:cli

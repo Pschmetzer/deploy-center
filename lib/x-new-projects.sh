@@ -15,7 +15,7 @@
 new_projects_from() {
   jq -nc --argjson seen "$1" --argjson l "$2" '
     def key: "\(.platform // "?"):\(.id // .name // "?")";
-    ($l | map({platform: (.platform // "?"), name: (.name // "?"), id: (.id // null), auto: (.auto // null)} + {key: key})) as $all
+    ($l | map({platform: (.platform // "?"), name: (.name // "?"), id: (.id // null), auto: .auto} + {key: key})) as $all
     | {first: ($seen == null),
        new: (if $seen == null then [] else [ $all[] | select(.key as $k | $seen | index($k) | not) | del(.key) ] end),
        seen: ((($seen // []) + ($all | map(.key))) | unique)}'

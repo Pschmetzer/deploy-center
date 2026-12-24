@@ -9,7 +9,7 @@
 # ends on https:// ("no https redirect" otherwise), and every address that answers ends on the same address ("split"
 # when the twin lands somewhere else, which halves the search ranking and the cookies). A twin that does not resolve
 # is fine. Problems first; exit 1 on one (--exit-zero: 0 all the same, what the Mac app reads). Reads only.
-# Sourced by deploys; uses all_json, die, die_usage, json.
+# Domains are asked six at a time (probe_par). Sourced by deploys; uses probe_par, all_json, die, die_usage, json.
 # x-command: redirect-check | does http:// and the www/apex twin of each custom domain lead to one https address? | deploys redirect-check [<project>...] [--exit-zero] [--json]
 
 # rdc_follow <url>: "<code> <final url>"; "000 -" when nothing answers.
@@ -21,6 +21,17 @@ rdc_follow() {
 
 # rdc_twin <host>: www.<host> for an apex, <host> without www. for a www name.
 rdc_twin() { case "$1" in www.*) echo "${1#www.}" ;; *) echo "www.$1" ;; esac; }
+
+# rdc_site <platform\tname\thost>: one row for rdc_from; run by probe_par, so up to six domains at a time, and the four
+# addresses of a domain at once (a dead domain costs 15 s, not 60).
+rdc_site() {
+  local pl nm h tw res
+  IFS=$'\t' read -r pl nm h <<<"$1"
+  [ -n "$h" ] || return 0
+  tw="$(rdc_twin "$h")"
+  res="$(printf '%s\n' "https://$h" "http://$h" "https://$tw" "http://$tw" | probe_par 4 rdc_follow | jq -Rnc '[inputs | split(" ") | {code: .[0], final: .[1]}] | {https: .[0], http: .[1], twinHttps: .[2], twinHttp: .[3]}')"
+  jq -nc --arg p "$pl" --arg n "$nm" --arg h "$h" --arg t "$tw" --argjson x "$res" '{platform: $p, name: $n, host: $h, twin: $t, results: $x}'
+}
 
 # rdc_from <rows: [{platform, name, host, twin, results:{http, https, twinHttp, twinHttps: {code, final}}}]>: report. Pure.
 rdc_from() {
@@ -48,7 +59,7 @@ rdc_print() {
 }
 
 x_redirect_check_main() {
-  local zero=0 names=() all hosts rows="[]" pl nm h tw res out usage="Usage: deploys redirect-check [<project>...] [--exit-zero] [--json]"
+  local zero=0 names=() all hosts rows out usage="Usage: deploys redirect-check [<project>...] [--exit-zero] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --exit-zero) zero=1 ;;
@@ -67,12 +78,7 @@ x_redirect_check_main() {
       | .[] | select(test("(\\.vercel\\.app|\\.onrender\\.com|\\.netlify\\.app|\\.pages\\.dev|\\.workers\\.dev|\\.fly\\.dev|\\.herokuapp\\.com|\\.railway\\.app|\\.amplifyapp\\.com|\\.web\\.app|\\.firebaseapp\\.com|\\.deno\\.dev|\\.koyeb\\.app|\\.ondigitalocean\\.app|\\.github\\.io|\\.code\\.run)$") | not)
       | select(test("^[a-z0-9.-]+\\.[a-z]{2,}$")) | "\($pl)\t\($nm)\t\(.)"' <<<"$all" | awk -F'\t' '!seen[$3]++')"
   if [ "${#names[@]}" -gt 0 ] && [ -z "$hosts" ]; then die "No custom domain for ${names[*]}. The projects: deploys list"; fi
-  while IFS=$'\t' read -r pl nm h; do
-    [ -n "$h" ] || continue
-    tw="$(rdc_twin "$h")"
-    res="$(for u in "https://$h" "http://$h" "https://$tw" "http://$tw"; do rdc_follow "$u"; done | jq -Rnc '[inputs | split(" ") | {code: .[0], final: .[1]}] | {https: .[0], http: .[1], twinHttps: .[2], twinHttp: .[3]}')"
-    rows="$(jq -c --arg p "$pl" --arg n "$nm" --arg h "$h" --arg t "$tw" --argjson x "$res" '. + [{platform: $p, name: $n, host: $h, twin: $t, results: $x}]' <<<"$rows")"
-  done <<<"$hosts"
+  rows="$(probe_par 6 rdc_site <<<"$hosts" | jq -sc .)"
   out="$(rdc_from "$rows")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; else rdc_print "$out"; fi
   [ "$zero" = 1 ] || [ "$(jq .problems <<<"$out")" = 0 ] || return 1

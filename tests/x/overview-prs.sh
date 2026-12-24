@@ -16,6 +16,7 @@ says() { jq -nc --argjson m "$1" '{data: {r0: {viewerPermission: "ADMIN", isPriv
 expect "never read: unknown, not zero" "$(look)" "[null,0]"
 says '{"issueCount":7}'; expect "GitHub answers" "$(look)" "[7,1]"
 : > "$tmp/gh-says"; expect "GitHub does not answer: the last look stays" "$(look)" "[7,1]"
+expect "the output says GitHub was not read" "$(cli overview --json 2>&1 >/dev/null | grep -c 'GitHub not read for 1 of 1 repo(s)')" 1
 expect "and it stays in the saved look" "$(look --cached)" "[7,1]"
 expect "and without GitHub" "$(look --local)" "[7,1]"
 says null; expect "half an answer does not count" "$(look)" "[7,1]"

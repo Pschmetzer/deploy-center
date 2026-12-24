@@ -139,7 +139,7 @@ mv "$tmp/state.keep" "$DEPLOYS_CONFIG/dispatch-state.json"
 "$D" dispatch set localMax 0 >/dev/null; "$D" dispatch set cloudMax 0 >/dev/null
 rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
 expect "no room: nothing starts" "$("$D" dispatch tick --yes --json | jq '.started | length')" 0
-"$D" dispatch set cloudMax 31 >/dev/null 2>&1; expect "cloudMax above 30 is refused" "$?" 2
+"$D" dispatch set cloudMax 100 >/dev/null 2>&1; expect "cloudMax above 99 is refused" "$?" 2
 
 # --- no place free: the queue is not read; a repo with a session still out is, since it may be done ---
 "$D" dispatch set cloudMax 1 >/dev/null; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
@@ -457,5 +457,43 @@ expect "cli_say cancel: a sentence" "$(cli_say cancel netlify site-a '{"id":"d1"
 expect "cli_say: text that is no JSON is passed on" "$(cli_say deploy netlify site-a 'queued')" "queued"
 
 unset -f meta_str table
+
+# --- your own tasks, shared out over the saved accounts (lib/dispatchaccounts.sh) ---
+echo '{"perSession":3,"localMax":0,"cloudMax":0}' > "$DEPLOYS_CONFIG/dispatch.json"; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
+export DEPLOYS_LOADGUARD_SNAPSHOT="$green"
+cat > "$tmp/cli" <<SH
+#!/bin/bash
+echo "\$1 \$2 \$4" >> "$tmp/cli.log"; cat "\$3" > "$tmp/cli-text"
+code=200; [ ! -f "$tmp/cli-code-\$1" ] || code="\$(cat "$tmp/cli-code-\$1")"
+printf '%s\t{"claude_code_session_url":"https://claude.ai/code/session_\$1"}' "\$code"
+SH
+chmod +x "$tmp/cli"; export DEPLOYS_DISPATCH_CLI="$tmp/cli"
+export DEPLOYS_DISPATCH_ACCOUNTS='[{"name":"fresh","account":"u-fresh","week":0.0,"ready":true,"allowed":true},{"name":"half","account":"u-half","week":0.5,"ready":true,"allowed":true},
+  {"name":"full","account":"acct-one-0001","week":1,"ready":false,"allowed":true},{"name":"new","account":"acct-two-0002","week":0,"ready":true,"allowed":false}]'
+"$D" dispatch start --repo acme/shop "one task" >/dev/null 2>&1; expect "start without --yes: exit 2" "$?" 2
+"$D" dispatch start --repo "../x" --yes "one task" >/dev/null 2>&1; expect "start: a repo that is none is refused" "$?" 2
+expect "start: nothing went out so far" "$([ -e "$tmp/cli.log" ] && echo sent || echo none)" none
+j="$(printf '1. First thing\n\n- Second thing\nThird thing\nFourth thing\n' | "$D" --json dispatch start --repo acme/shop --yes - 2>/dev/null || printf 'First thing\nSecond thing\nThird thing\nFourth thing\n' | "$D" dispatch start --repo acme/shop --yes - --json)"
+expect "start: four tasks in three sessions, none waits" "$(jq -r '"\(.tasks) \(.started | length) \(.waiting)"' <<<"$j")" "4 3 0"
+expect "the account with more quota left takes more" "$(cut -d' ' -f1 "$tmp/cli.log" | sort | uniq -c | awk '{print $2 $1}' | paste -sd' ' -)" "fresh2 half1"
+expect "a full account gets nothing, its routine neither" "$(grep -c '^full' "$tmp/cli.log")" 0
+expect "the brief: type check before a push, never merge" "$(grep -cE 'full type check|never merge' "$tmp/cli-text")" 2
+expect "your own sessions do not use up cloudMax" "$("$D" dispatch status --json | jq .running.cloud)" 0
+: > "$tmp/cli.log"; echo 429 > "$tmp/cli-code-fresh"; echo 401 > "$tmp/cli-code-half"; : > "$tmp/fire.log"; touch "$tmp/fire-429-trig_bbbb2222"
+j="$("$D" dispatch start --repo acme/shop --sessions 1 --yes "Fifth thing" "Sixth thing" --json)"
+expect "no account has room: the tasks wait" "$(jq -r '"\(.started | length) \(.waiting)"' <<<"$j")" "0 2"
+expect "each account was asked once" "$(cut -d' ' -f1 "$tmp/cli.log" | sort | paste -sd' ' -)" "fresh half"
+expect "waiting lists them" "$("$D" dispatch waiting --json | jq -r 'map(.text) | join(",")')" "Fifth thing,Sixth thing"
+"$D" dispatch drop "$("$D" dispatch waiting --json | jq -r '.[0].id')" >/dev/null; expect "drop takes one back" "$("$D" dispatch waiting --json | jq length)" 1
+rm -f "$tmp/cli-code-"*; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"; "$D" dispatch tick --yes >/dev/null
+expect "the next tick sends what waited, although cloudMax is 0" "$("$D" dispatch waiting --json | jq length) $(tail -1 "$tmp/cli.log")" "0 fresh acme/shop sonnet"
+expect "accounts: sessions out per account" "$("$D" dispatch accounts --json | jq -r 'map("\(.name)=\(.out)") | join(" ")')" "fresh=1 half=0 full=0 new=0"
+ans() { printf '%b' "$2" > "$tmp/ans"; DEPLOYS_LIB=1 bash -c '. ./deploys; . lib/dispatchaccounts.sh; dispatch_cli_answer "$1" "$2"' _ "$1" "$tmp/ans" | cut -f1; }
+expect "answer: a session" "$(ans 0 'Created cloud session: x\nView: https://claude.ai/code/session_01Ab?from=cli')" 200
+expect "answer: the trust question, words without blanks" "$(ans 124 'Trust\033[1Cthis\033[1Cfolder?')" 401
+expect "answer: too many sessions" "$(ans 1 'Too many concurrent sessions')" 429
+expect "answer: silence until the time limit may be a session" "$(ans 124 '')" 000
+expect "answer: another error starts nothing" "$(ans 1 'boom')" 403
+unset DEPLOYS_DISPATCH_ACCOUNTS DEPLOYS_DISPATCH_CLI
 
 [ "$fails" = 0 ] && echo "dispatch: all passed" || { echo "dispatch: $fails failed"; exit 1; }
