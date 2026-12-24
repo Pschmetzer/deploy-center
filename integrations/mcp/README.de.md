@@ -170,7 +170,7 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_env_age(project?, days?, all?)` | `deploys env-age --json` | Variablennamen, die seit 180 Tagen nicht geändert wurden, als Erinnerung, Schlüssel zu tauschen. Nie ein Wert. |
 | `deploys_traffic(project)` | `deploys traffic` | Seitenaufrufe seit dem Live-Deploy und davor (Vercel Web Analytics). |
 | `deploys_comments(project, branch?)` | `deploys comments` | Offene Vercel-Vorschaukommentare, als nicht vertrauenswürdige Daten gerahmt. |
-| `deploys_crons(projects?)` | `deploys crons --json` | Vercel-Cron-Jobs mit Zeitplan und an/aus. |
+| `deploys_crons(projects?)` | `deploys crons --json` | Vercel-Cron-Jobs mit Zeitplan und an/aus; Render-Cron-Jobs mit ihrem letzten Lauf. |
 | `deploys_retention(projects?)` | `deploys retention --json` | Wie lange Vercel Deployments aufhebt. |
 | `deploys_maintenance_status(project)` | `deploys maintenance <dienst>` | Renders Wartungsmodus, nur lesend. |
 | `deploys_vercel_budget(project?)` | `deploys vercel-budget` | Budget und Ausgaben aus Vercels Spend Management, nur lesend. |

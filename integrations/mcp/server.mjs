@@ -1286,7 +1286,7 @@ const tools = [
   {
     name: "deploys_crons",
     description:
-      "The Vercel cron jobs of the projects (deploys crons --json): [{project, enabled, crons: [{path, schedule}]}], only projects that have any. Read-only: they are switched off at Vercel.",
+      "The Vercel cron jobs and Render cron job services (deploys crons --json): [{project, provider, enabled, crons: [{path, schedule}]}], only projects that have any. On Render a cron has no path but last ({at, status} of the newest run in 30 days, null or \"unknown\") and lastSuccess. Read-only.",
     inputSchema: { type: "object", properties: { projects: { type: "array", items: projectProp, maxItems: 50, description: "Only these projects (default: all)." } }, additionalProperties: false },
     annotations: { title: "Cron jobs", ...READ },
     json: true,

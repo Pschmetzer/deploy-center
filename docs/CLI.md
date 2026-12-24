@@ -106,7 +106,7 @@ deploys attack-mode <project> on [--hours <n>]|off [--yes] | status [--json]   #
 deploys ci-rerun <project> [--yes]   # start the failed jobs of the newest failed GitHub Actions run of the project's branch again (gh run rerun --failed); asks first
 deploys render-scale <service> <instances> [--yes]   # set how many instances a Render service runs (billed per instance; ignored while autoscaling is on); asks first
 deploys render-job <service> "<command>" [--yes]   # start a one-off job on a Render service (billed by Render); asks first
-deploys crons [<project>...] [--json]   # the Vercel cron jobs of your projects (path, schedule, switched off or not); reads only, switch them off at Vercel
+deploys crons [<project>...] [--json]   # Vercel cron jobs (path, schedule, switched off or not; switch them off at Vercel) and Render cron jobs with their last run of the past 30 days (exit 1 when it failed); reads only
 deploys comments <project> [--branch <name>]   # the unresolved Vercel preview comments of a project (vercel comments), to read before shipping; reads only
 deploys retention [<project>...] [--json]   # how long Vercel keeps each project's deployments, by kind (retention settings); reads only, change them at Vercel
 deploys purge <project> [--type cdn|data] [--yes]   # empty a Vercel project's CDN and Data cache without a deploy (vercel cache purge); asks first

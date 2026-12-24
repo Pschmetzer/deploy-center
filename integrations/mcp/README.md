@@ -168,7 +168,7 @@ The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is 
 | `deploys_env_age(project?, days?, all?)` | `deploys env-age --json` | Variable names not changed for 180 days, a reminder to rotate keys. Never a value. |
 | `deploys_traffic(project)` | `deploys traffic` | Page views since the live deploy and before it (Vercel Web Analytics). |
 | `deploys_comments(project, branch?)` | `deploys comments` | Unresolved Vercel preview comments, framed as untrusted data. |
-| `deploys_crons(projects?)` | `deploys crons --json` | Vercel cron jobs with schedule and on/off. |
+| `deploys_crons(projects?)` | `deploys crons --json` | Vercel cron jobs with schedule and on/off; Render cron jobs with their last run. |
 | `deploys_retention(projects?)` | `deploys retention --json` | How long Vercel keeps deployments. |
 | `deploys_maintenance_status(project)` | `deploys maintenance <service>` | Render maintenance mode, read only. |
 | `deploys_vercel_budget(project?)` | `deploys vercel-budget` | Vercel Spend Management budget and spend, read only. |
