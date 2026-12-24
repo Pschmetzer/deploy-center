@@ -17,6 +17,11 @@ import AppKit
         expect("spoken states", said, [L("new commits", "neue Commits"), L("build 40 % longer", "Build 40 % länger"),
                L("main is red since 0123456", "main ist rot seit 0123456"), L("Paused", "Pausiert"),
                L("Build not promoted", "Build nicht live geschaltet"), "window closed"].joined(separator: "|"))
+        i.stagedChecks = "failed"
+        expect("staged: a failed check is named", i.stagedTitle, L("Check failed, not live", "Check fehlgeschlagen, nicht live"))
+        expect("staged: the question warns", i.promoteQuestion.contains("Deployment Checks"), true)
+        i.stagedChecks = nil
+        expect("staged: no warning without checks", i.promoteQuestion.contains("Deployment Checks"), false)
         expect("spoken states: nothing", Row.stateTexts(item(changed: false), unread: false, slower: nil, mainRedSince: nil, waitWhy: "x").count, 0)
     }
     do {

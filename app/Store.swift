@@ -1276,7 +1276,7 @@ final class Store: ObservableObject {
                        note: v.auto ? L("deploys on every push", "deployt bei jedem Push")
                            : nil,
                        link: v.domain.map { "https://\($0)" }, latestState: v.latestState)
-                i.staged = v.staged
+                i.staged = v.staged; i.stagedChecks = v.stagedChecks
                 i.paused = v.paused ?? false
                 return i
             }
@@ -2406,6 +2406,12 @@ final class Store: ObservableObject {
             set(p, item.id, .failed(L("Cancelled", "Abgebrochen")), cancelled: true); return true
         }
         switch (p, state) {
+        case (.vercel, "ready") where s.checks != nil && !preview:
+            // Deployment Checks hold the domain: the site still serves the build before.
+            if s.checks == "pending" { set(p, item.id, .running(L("waiting for checks", "wartet auf Checks"))); return false }
+            set(p, item.id, .skipped(L("Built, but not live: a deployment check failed", "Gebaut, aber nicht live: ein Deployment Check ist fehlgeschlagen")))
+            Task { await load(p, fresh: true) }
+            return true
         case (.vercel, "ready"), (.render, "live"):
             if preview {
                 if let k = items[p]?.firstIndex(where: { $0.id == item.id }) { items[p]![k].previewId = deployId }

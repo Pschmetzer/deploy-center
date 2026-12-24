@@ -3973,7 +3973,7 @@ case "${1:-} ${2:-}" in
       elif .headSha == null and .headAt == null then "unknown: the branch head is not known (gh missing or not logged in?)"
       elif .compareStatus == "behind" then "no: the branch is \(.behindBy // "?") commits behind what is live (live came from newer commits); deploying it would go back"
       elif .rewritten then "yes: the live commit is gone from the repo (branch rewritten)"
-      elif .staged then "a finished build is not live yet: deploys vercel promote \(.name)"
+      elif .staged then "a finished build is not live yet\(if .stagedChecks == "failed" then " (a deployment check failed)" elif .stagedChecks == "pending" then " (waiting for deployment checks)" else "" end): deploys vercel promote \(.name)"
       elif .compareStatus == "diverged" then "yes: live \(.lastSha | s) and branch \(.headSha | s) have diverged (live has \(.behindBy // "?") commits the branch lacks, the branch \(.pendingCommits // "?") new ones)"
       elif .rootUntouched then "no: the waiting commits change nothing under its folder \(.rootDir) nor shared code of the repo"
       elif .changed then "yes: live \(.lastSha | s), branch \(.headSha | s), \(.pendingCommits // "?") commits, \(.pendingPRs // "?") PRs waiting"

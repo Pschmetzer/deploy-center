@@ -111,12 +111,15 @@ struct VercelProject: Decodable {
     let triggeredSha: String?; let phase: String?
     /// The id of a finished production build that does not serve yet.
     let staged: String?
+    /// "failed" or "pending" when Vercel's Deployment Checks hold that build back.
+    let stagedChecks: String?
     let paused: Bool?
     /// Tolerant: only the name (and id) is a must; a field an older or newer script leaves out or sends as text is unknown, not a lost row.
     init(from d: Decoder) throws {
         let l = Lax(d)
         guard let name = l.str("name"), !name.isEmpty else { throw DecodingError.dataCorrupted(.init(codingPath: d.codingPath, debugDescription: "VercelProject without name")) }
         staged = l.str("staged")
+        stagedChecks = l.str("stagedChecks")
         paused = l.bool("paused")
         self.name = name
         auto = l.bool("auto") ?? false
@@ -323,7 +326,7 @@ struct CIReply: Decodable { let state: String; let reason: String }
 struct WindowReply: Decodable { let denied: Bool; let reason: String? }
 
 struct Started: Decodable { let id: String; let url: String?; let state: String? }
-struct StatusReply: Decodable { let id: String; let url: String?; let state: String?; let error: String? }
+struct StatusReply: Decodable { let id: String; let url: String?; let state: String?; let error: String?; let checks: String? }
 
 enum RunState: Equatable {
     case idle, queued, starting, running(String), done(String?), failed(String), skipped(String)
@@ -404,6 +407,7 @@ struct Item: Identifiable {
     var fetchWarn: String? = nil
     /// Vercel: a finished production build that does not serve yet (its deployment id).
     var staged: String? = nil
+    var stagedChecks: String? = nil
     /// Vercel: the project is paused and serves nothing.
     var paused = false
     /// A deploy hook: `lastSha`/`lastMsg` are what was asked for when it fired, not what is live.

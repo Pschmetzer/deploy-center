@@ -195,10 +195,9 @@ struct Row: View {
                         }
                     }
                     if item.staged != nil {
-                        Label(L("Build not promoted", "Build nicht live geschaltet"), systemImage: "pause.circle")
+                        Label(item.stagedTitle, systemImage: "pause.circle")
                             .font(.caption.weight(.semibold)).foregroundStyle(Color.warningText).lineLimit(1)
-                            .help(L("Vercel finished a production build but did not put it live (automatic domain assignment is off, for example after a rollback).",
-                                    "Vercel hat einen Produktions-Build fertig, aber nicht live geschaltet (die automatische Domain-Zuweisung ist aus, z. B. nach einem Rollback)."))
+                            .help(item.stagedHelp)
                         if onPromote != nil {
                             Button(L("Promote …", "Live schalten …")) { confirmingPromote = true }
                                 .buttonStyle(.link).font(.caption)
@@ -206,8 +205,7 @@ struct Row: View {
                                     Button(L("Cancel", "Abbrechen"), role: .cancel) {}
                                     Button(L("Promote", "Live schalten")) { onPromote?() }
                                 } message: {
-                                    Text(L("\(Demo.mask(item.name)) serves the newest finished build at once, without a rebuild.",
-                                           "\(Demo.mask(item.name)) liefert sofort den neuesten fertigen Build aus, ohne neu zu bauen."))
+                                    Text(item.promoteQuestion)
                                 }
                         }
                     }
@@ -548,7 +546,7 @@ struct Row: View {
         if let slower { parts.append(L("build \(slower) % longer", "Build \(slower) % länger")) }
         if let s = mainRedSince { parts.append(L("main is red since \(String(s.prefix(7)))", "main ist rot seit \(String(s.prefix(7)))")) }
         if i.paused { parts.append(L("Paused", "Pausiert")) }
-        if i.staged != nil { parts.append(L("Build not promoted", "Build nicht live geschaltet")) }
+        if i.staged != nil { parts.append(i.stagedTitle) }
         if let w = waitWhy, i.hasNewCommits, i.notShipping { parts.append(w) }
         return parts
     }

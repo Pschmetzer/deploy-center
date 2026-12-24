@@ -136,7 +136,9 @@ watch_main() {
       # The time since watch began, once there is some.
       [ -n "$wquiet" ] || printf '%s  %s%s\n' "$(date +%H:%M:%S)" "$st" "$([ "$waited" = 0 ] || echo "  ($(watch_took "$waited"))")"
       case "$ph" in
-        ready) u="$( ("${plat}_url" "$PID") 2>/dev/null || true)"; case "$u" in http*) [ -n "$wquiet" ] && [ "$json" != 1 ] && echo "$u" || { [ -n "$wquiet" ] || echo "Live: $u"; } ;; *) u="" ;; esac
+        # Built but held back (Vercel's deployment checks): a warning, and no "Live:".
+        ready) case "$st" in *"not live"*) echo "Warning: $p: $st" >&2; watch_json ready "$p" "$id" "$st"; exit 0 ;; esac
+               u="$( ("${plat}_url" "$PID") 2>/dev/null || true)"; case "$u" in http*) [ -n "$wquiet" ] && [ "$json" != 1 ] && echo "$u" || { [ -n "$wquiet" ] || echo "Live: $u"; } ;; *) u="" ;; esac
                watch_json ready "$p" "$id" "$st" "$u"; exit 0 ;;
         failed|canceled) watch_json "$ph" "$p" "$id" "$st"; exit 1 ;;
       esac
