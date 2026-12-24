@@ -91,7 +91,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
     proj_count="$(echo "$st" | jq --arg p "$p" --argjson t "$now" '[.fires[] | select(.project == $p and (.platform // $pl) == $pl and (.status == "fired" or .status == "failed") and (.kind // "") != "codex" and .at > ($t - 86400))] | length' --arg pl "$plat")"
     if [ "$AUTOFIX_PER_PROJECT" -gt 0 ] && [ "$proj_count" -ge "$AUTOFIX_PER_PROJECT" ]; then echo "autofix: $p already had $proj_count fix$([ "$proj_count" = 1 ] || echo es) today; skipped."; [ -z "$oname" ] || out="$AF_CAP"; continue; fi
     if [ "$AUTOFIX_PER_DAY" -gt 0 ] && [ "$day_count" -ge "$AUTOFIX_PER_DAY" ]; then echo "autofix: the daily cap ($AUTOFIX_PER_DAY) is reached."; [ -z "$oname" ] || out="$AF_CAP"; break; fi
-    local open; open="$(af_prs "$repo" "$p" open 2>/dev/null)" || { echo "autofix: could not ask GitHub about $p; not firing" >&2; rc=1; continue; }
+    local open; af_ask_prs "$plat" "$p" "$repo" open || { rc=1; continue; }; open="$AF_PRS"
     if [ "$(echo "$open" | jq length)" != 0 ]; then echo "autofix: $p has an open autofix PR (#$(echo "$open" | jq '.[0].number')); waiting for it."; [ -z "$oname" ] || out="$AF_BUSY"; continue; fi
     if [ -n "$dry" ]; then echo "autofix (dry run): would hand $plat $p (deploy $did, ${sha:0:7}) to the routine"; break; fi
     # Local: Claude runs on this Mac, so it waits while memory or swap is tight (the next run tries again).

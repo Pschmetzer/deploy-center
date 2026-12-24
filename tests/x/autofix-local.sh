@@ -45,6 +45,19 @@ sc_claude() { echo 'x=3' > "$1/a.js"; echo 'k' > "$1/server.pem"; printf 'Cause:
 has "a secret file in the fix is not pushed" "$(jq -r '.fires[0].error' "$AUTOFIX_STATE")" "Not pushed: secret-like file: server.pem"
 expect "and no PR" "$(grep -c '^pr ' "$CALLS")" "0"
 
+# GitHub cannot be asked: counted per run, said once at the third, listed in status, gone with the next answer.
+af_prs() { echo "gh: Not Found (HTTP 404)" >&2; return 1; }
+st='{"fires":[]}'; said="$o/said"; : > "$said"
+for now in 1 2 2 3 4; do af_ask_prs vercel web me/web open >> "$said" 2>/dev/null; done
+expect "github: said once, at the third run in a row" "$(grep -c 'three runs in a row (gh: Not Found (HTTP 404))' "$said"):$(jq -c '.ghFail["vercel/web"].n' <<<"$st")" "1:4"
+echo "$st" > "$AUTOFIX_STATE"
+expect "github: listed in autofix status" "$(af_status_json | jq -c '.githubFailed')" '[{"platform":"vercel","project":"web","reason":"gh: Not Found (HTTP 404)","runs":4}]'
+af_prs() { echo '[]'; }; af_ask_prs vercel web me/web open
+expect "github: an answer clears it" "$AF_PRS $(jq -c '.ghFail' <<<"$st")" "[] {}"
+st='{"fires":[],"ghFail":{"vercel/web":{"n":4},"vercel/api":{"n":3}}}'; all='[{"platform":"vercel","name":"web","lastState":"READY"},{"platform":"vercel","name":"api","lastState":"ERROR"}]'
+dry=1 af_green_sweep
+expect "github: a live project is no longer listed" "$(jq -c '.ghFail | keys' <<<"$st")" '["vercel/api"]'
+
 # alive: only a running pid without an end counts
 sleep 30 & sp=$!
 printf '{"fires":[{"deployId":"a","engine":"local","pid":%s},{"deployId":"b","engine":"local","pid":%s,"localEnd":5},{"deployId":"c","engine":"local","pid":999999}]}' "$sp" "$sp" > "$AUTOFIX_STATE"
