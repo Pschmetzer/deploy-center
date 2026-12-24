@@ -64,7 +64,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `intents-metadata.sh` | Writes Metadata.appintents into a bundle's Resources. |
 | `lint.sh` | The lint steps of CI in one command: shellcheck, actionlint, the checks for personal data and file sizes, and plutil on the example LaunchAgents. |
 | `make-icon.swift` | Draws the app icon: a paper plane on a blue gradient, and writes app/AppIcon.icns. |
-| `new-guide.py` | (no header comment yet) |
+| `new-guide.py` | One text file in, a guide (or blog post) on the website out: the English page, its German twin, the card and the ItemList entry on both index pages, both sitemap entries and the line in llms.txt. |
 | `new-provider.sh` | Scaffolds a new host: providers/<host>.sh with every function of the contract (docs/PROVIDERS.md) as a stub that says "not implemented", its own test tests/providers/<host>.sh and the fixture folder the contract test reads... |
 | `package-cli.sh` | Builds the CLI release tarball and its checksums, for GitHub Releases, install.sh and the Homebrew formula. |
 | `precheck.sh` | The checks of CI that need no Mac, no network and no test suite, in a minute or two (the steps run side by side): run it before opening a pull request. |

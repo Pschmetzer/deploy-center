@@ -350,7 +350,7 @@ def roles_of: (.config.roles | objects | with_entries(select((.value | type) == 
 def viewer_by: (roles_of | length) > 0 and role_of({roles:roles_of}; $me; $teams).role == "viewer";
 def userfile: . as $f | ["vercel-repos.json","ignored.json","window.json","overrides.json"] | index($f);
 def resolve($n):
-  reduce (layers($n)[] | select($shared == "" or (.from | userfile | not))) as $l ({approvals:{value:0, from:"default"}, ignored:{value:false, from:"default"}};
+  reduce (layers($n)[] | select(($ARGS.named.shared // "") == "" or (.from | userfile | not))) as $l ({approvals:{value:0, from:"default"}, ignored:{value:false, from:"default"}};
     reduce ($l.v | to_entries[]) as $e (.;
       # A freeze (a closed span of days) adds up from every layer: no file and no Mac can lift another one.
       if $e.key == "freeze" then
@@ -500,6 +500,13 @@ team_config_diff() {
   jq -n --argjson a "$all" --argjson s "$shared" '[$a.projects | to_entries[] | .key as $p | .value | to_entries[]
     | ($s.projects[$p][.key].value) as $was | select(.value.value != $was)
     | {project:$p, key, shared:$was, here:.value.value, from:.value.from}]'
+}
+team_config_diff_show() {   # $1 = 1: JSON
+  local diff; diff="$(team_config_diff)" || die "Could not work out the team config (see above)"
+  if [ "$1" = 1 ]; then echo "$diff"; return 0; fi
+  if [ "$diff" = "[]" ]; then echo "This Mac changes nothing in the shared files."; return 0; fi
+  jq -r 'def v: if . == null then "-" elif type == "string" then . else tojson end; .[] | [.project, .key, (.shared | v), (.here | v), .from] | @tsv' <<< "$diff" \
+    | (printf 'PROJECT\tKEY\tSHARED\tHERE\tFROM\n'; cat) | table
 }
 team_merge() {
   local extra='{}' e n rest repos=()

@@ -80,7 +80,7 @@ def problems(data):
         if len(part.get("description", "")) > 160:
             out.append(f"{lang}: the description has {len(part['description'])} characters, 160 at most")
         if part.get("title") and not 20 <= len(part["title"]) <= 65:
-            out.append(f"{lang}: the title has {len(part['title'])} characters, 20 to 65 read well (a long title goes without "· Deploy Center")")
+            out.append(f"{lang}: the title has {len(part['title'])} characters, 20 to 65 read well (a long title goes without '· Deploy Center')")
     if "en" in data and "de" in data:
         n = [len(re.findall(r"^### ", data[x]["body"], re.M)) for x in ("en", "de")]
         if n[0] != n[1]:
