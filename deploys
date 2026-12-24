@@ -3755,8 +3755,8 @@ case "${1:-} ${2:-}" in
         echo "$r removed" ;;
       list) if [ "$json" = 1 ]; then team_repo_list | jq -R -s -c 'split("\n") | map(select(. != ""))'; else team_repo_list; fi ;;
       refresh) DEPLOYS_TEAM_REFRESH=1 team_sources | jq -r '.[] | "\(.repo): \(.error // if .config then .path else .note // "no file" end)"' ;;
-      journal) if [ "$json" = 1 ]; then jq -s . "$TEAM_JOURNAL" 2>/dev/null || echo '[]'
-               else jq -r '[(.at | strftime("%Y-%m-%d %H:%M")), .kind, .project, ((.sha // "")[0:7]), .by, ([.approvals[]?.user] | join(",") | if . == "" then "-" else . end), (.reason // .note // .rule // "-")] | @tsv' "$TEAM_JOURNAL" 2>/dev/null \
+      journal) if [ "$json" = 1 ]; then jq -Rs '[split("\n")[] | fromjson? | objects]' "$TEAM_JOURNAL" 2>/dev/null || echo '[]'
+               else jq -rR 'fromjson? | objects | [(.at | try strftime("%Y-%m-%d %H:%M") catch "?"), .kind, .project, ((.sha // "")[0:7]), .by, ([.approvals[]?.user] | join(",") | if . == "" then "-" else . end), (.reason // .note // .rule // "-")] | @tsv' "$TEAM_JOURNAL" 2>/dev/null \
                  | (printf 'WHEN (UTC)\tKIND\tPROJECT\tCOMMIT\tBY\tAPPROVED BY\tREASON\n'; cat) | table; fi ;;
       init)
         # FEA-112: a deploy-center.json for one repo from this Mac's settings (repos, branches,
