@@ -24,6 +24,7 @@ expect "--pr takes #42 too" "$(run 1 --pr '#42' 2>/dev/null | jq length)" "2"
 expect "--branch" "$(run 1 --branch fix-tax 2>/dev/null | jq -c 'map(.project + " " + .phase)')" '["shop failed"]'
 expect "--all: every ready one" "$(run 1 --all 2>/dev/null | jq -c 'map(.url)')" '["https://shop-feat-cart.example.dev","https://shop-old.example.dev"]'
 expect "--project" "$(run 1 --project vercel:blog --pr 42 2>/dev/null | jq -c 'map(.project)')" '["blog"]'
+has "--count-unreadable counts it for the app" "$(run 1 --count-unreadable 2>/dev/null)" '"unreadable":1'
 has "an unreadable answer is said" "$(run 1 2>&1 >/dev/null)" "Could not read the previews of vercel:broken"
 case "$(run 1 2>&1)" in *"must not be asked"*) fail "render was asked" ;; *) ok "render was not asked" ;; esac
 o="$(run 0 --pr 42 2>/dev/null)"
