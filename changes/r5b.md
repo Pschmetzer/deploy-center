@@ -1,0 +1,3 @@
+- The command palette opens a settings tab ("Settings: Claude") or shows a platform's tab, and names the menu shortcut beside a command that has one.
+- In the command palette, ⇧↩ on "deploy <project>" starts a preview deploy instead (it asks first, as before).
+- Paste a GitHub pull request or commit link into the command palette to ask whether it is live.
