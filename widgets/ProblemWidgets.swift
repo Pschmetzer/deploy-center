@@ -63,7 +63,7 @@ struct OutagesView: View {
             Header(snap: snap, date: date, compact: true)
             if bad.isEmpty && snap.failures(stale: snap.isStale(at: date)) == .unknown {
                 Spacer(minLength: 0)
-                Label(w("Out of date: open the app", "Veraltet: App öffnen"), systemImage: "clock.badge.exclamationmark")
+                Label(snap.failureLine(stale: snap.isStale(at: date)), systemImage: "clock.badge.exclamationmark")
                     .font(.callout.weight(.medium)).warnText()
                 Spacer(minLength: 0)
             } else if bad.isEmpty && snap.failed > 0 {
@@ -189,7 +189,7 @@ struct ProblemsView: View {
             if bad.isEmpty && snap.failures(stale: snap.isStale(at: date)) == .unknown {
                 // An old snapshot cannot say that nothing failed.
                 Spacer(minLength: 0)
-                Label(w("Out of date: open the app", "Veraltet: App öffnen"), systemImage: "clock.badge.exclamationmark")
+                Label(snap.failureLine(stale: snap.isStale(at: date)), systemImage: "clock.badge.exclamationmark")
                     .font(.callout.weight(.medium)).warnText()
                 Spacer(minLength: 0)
             } else if bad.isEmpty {

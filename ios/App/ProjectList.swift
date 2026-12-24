@@ -336,7 +336,7 @@ struct ProjectList: View {
         if !(vSize == .compact && AdaptiveLayout.summary(AdaptiveLayout.TextScale(typeSize)) == .row) {
             // The first heading of the screen looks like one (ui 134).
             let feed = store.demo ? DemoData.feed() : (store.ignoreLink ? nil : store.feed)
-            Text(ListHeadline.line(store.projects, today: ListHeadline.today(feed))).font(.headline).accessibilityAddTraits(.isHeader)
+            Text(ListHeadline.line(store.projects, today: ListHeadline.today(feed), stale: store.stale)).font(.headline).accessibilityAddTraits(.isHeader)
         }
         // Hidden projects are not counted; the PR number has a filter of its own (IDEEN-74 ui 170, 171, 187).
         Summary(store: store, active: scope, hidden: Set(store.projects.filter(away).map(\.key)), prsActive: query == "is:pr",
@@ -577,7 +577,7 @@ struct ProjectList: View {
                 Label(onlyChanged && scope == .all ? L("Nothing has changed", "Nichts hat sich geändert") : L("No match", "Kein Treffer"),
                       systemImage: onlyChanged && scope == .all ? "checkmark.circle" : "line.3.horizontal.decrease.circle")
             } description: {
-                Text(onlyChanged && scope == .all ? L("Everything is up to date.", "Alles ist aktuell.")
+                Text(onlyChanged && scope == .all ? store.projects.unreadNote(store.stale) ?? L("Everything is up to date.", "Alles ist aktuell.")
                                                   : L("No project matches this filter right now.", "Zu diesem Filter passt gerade kein Projekt."))
             } actions: {
                 Button { scope = .all; onlyChanged = false } label: { Label(L("Reset filter", "Filter zurücksetzen"), systemImage: "line.3.horizontal.decrease.circle") }

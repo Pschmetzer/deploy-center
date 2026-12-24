@@ -153,7 +153,7 @@ struct BigNumber: View {
         // The "only failed" widget counts failures, in red even when old: a failure stays one.
         let failures = snap.onlyFailed == true
         // No row found in a cut list: unknown, not 0.
-        Text(failures ? "\(snap.failed)" : snap.notListed && snap.waitingPRs == 0 ? "–" : "\(snap.waitingPRs)")
+        Text(failures ? "\(snap.failed)" : (snap.notListed || !snap.allRead) && snap.waitingPRs == 0 ? "–" : "\(snap.waitingPRs)")
             .font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit()
             .lineLimit(1).minimumScaleFactor(0.6)
             .contentTransition(reduceMotion ? .identity : .numericText())

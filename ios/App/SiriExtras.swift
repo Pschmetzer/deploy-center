@@ -21,7 +21,9 @@ struct SiriCard: View {
         VStack(alignment: .leading, spacing: 8) {
             if rows.isEmpty && !all.isEmpty || rows.isEmpty && hideNames {
                 let failed = all.filter(\.failed).count, waiting = all.waitingOnly.count
-                if failed + waiting == 0 {
+                if failed + waiting == 0, let note = all.unreadNote() {
+                    Label(note, systemImage: "questionmark.circle").font(.subheadline.weight(.semibold))
+                } else if failed + waiting == 0 {
                     Label(L("Everything is live", "Alles live"), systemImage: "checkmark.circle.fill")
                         .font(.subheadline.weight(.semibold)).foregroundStyle(.green)
                 } else {

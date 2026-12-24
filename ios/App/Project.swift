@@ -251,6 +251,18 @@ extension PhoneProject {
 }
 
 extension Array where Element == PhoneProject {
+    /// Why "nothing waits" cannot be said: a host that could not be read (`unread`: PhoneStore.stale), or projects whose
+    /// branch could not be read (GitHub's rate limit, a refused token, a private repository). Nil when all of it is known.
+    func unreadNote(_ unread: Set<ProviderKind> = []) -> String? {
+        if !unread.isEmpty {
+            let names = unread.map(\.rawValue).sorted().joined(separator: ", ")
+            return L("\(names) could not be read.", "\(names) konnte nicht gelesen werden.")
+        }
+        let n = filter(\.unknown).count
+        return n == 0 ? nil : n == 1 ? L("The state of 1 project is unknown.", "Der Stand von 1 Projekt ist unbekannt.")
+            : L("The state of \(n) projects is unknown.", "Der Stand von \(n) Projekten ist unbekannt.")
+    }
+
     /// The projects the app counts as "waiting": one rule for the app, the widgets and Siri.
     var waitingOnly: [PhoneProject] { filter(\.waits) }
     /// PRs that wait. Projects of one repo share commits and PRs: each repo counts once.

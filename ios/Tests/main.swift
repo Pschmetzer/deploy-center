@@ -891,6 +891,15 @@ var broken = up; broken.latestState = "ERROR"
 check(Spoken.isLive(broken).live == false, "is live: a failed deploy")
 var unread = up; unread.fetchError = "x"
 check(Spoken.isLive(unread).live == nil, "is live: a read error is not a yes")
+// A state that could not be read is never "everything is up to date" (a refused GitHub token, a rate limit, a host down).
+check(SummaryCounts([up]).allGood != nil && SummaryCounts([unread]).allGood == nil && SummaryCounts([up], stale: [.render]).allGood == nil, "unread: no all-good line")
+check(ListHeadline.line([unread]) == [unread].unreadNote() && ListHeadline.line([up], stale: [.render]) == [up].unreadNote([.render])
+      && ListHeadline.line([up]) == L("Your project is up to date.", "Dein Projekt ist aktuell."), "unread: the headline says what is unknown")
+check(Spoken.waiting([unread], at: nil) == [unread].unreadNote() && Spoken.waiting([behind, unread], at: nil).contains([unread].unreadNote()!), "unread: Siri does not say nothing waits")
+var lost = DeploySnapshot.sample
+lost.failed = 0; lost.unread = ["Render"]
+check(lost.failures(stale: false) == .unknown && lost.filtered(platform: "Vercel", onlyFailed: true).failures(stale: false) == .none
+      && lost.filtered(platform: "Render", onlyFailed: true).failures(stale: false) == .unknown, "widgets: an unread host is not \"nothing failed\"")
 check(Spoken.cardRows([up, behind, broken]).map(\.group) == [.attention, .waiting], "card: failed first, live left out")
 check(Spoken.cardRows([broken], hideNames: true).isEmpty, "card: no rows with hidden names")
 
