@@ -105,6 +105,12 @@ mkdir -p "$tmp/v401"; printf '#!/bin/bash\necho "Error: The specified token is n
 vd() { ( export DEPLOYS_LIB=1 VERCEL_TOKEN=made-up PATH="$tmp/v401:$PATH"; . ./deploys 2>/dev/null; creds_state login true <<<"$(vercel_doctor)" | jq -r .state ); }
 expect "creds: the Vercel CLI refuses the login" "$(vd)" "rejected"
 
+# A host you turned on that is not set up is named, not left out in silence; a default one is not.
+mkdir -p "$tmp/nrcfg"; echo '{"enabled":["vercel","netlify"]}' > "$tmp/nrcfg/providers.json"
+nr() { ( export DEPLOYS_LIB=1 DEPLOYS_CONFIG="$tmp/nrcfg"; . ./deploys 2>/dev/null; vercel_ready() { return 1; }; netlify_ready() { return 1; }; keychain_broken() { return 1; }; all_json 2>"$tmp/nr.err"; echo "$?" ); }
+expect "all_json: an unready host changes neither list nor exit" "$(nr | tr '\n' ' ')" "[] 0 "
+expect "all_json: only the host you turned on is named" "$(cat "$tmp/nr.err")" "Warning: Netlify is on but not set up, so it was not read. See: deploys providers"
+
 # cert_days_left (idea 34) with a fake openssl
 cat > "$tmp/fakebin/openssl" <<'OSSL'
 #!/bin/bash

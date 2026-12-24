@@ -824,6 +824,11 @@ writeFileSync(calls, "");
   q = await s4.call("deploys_changed");
   check("changed: a partial failure keeps the typed data and adds warnings", !q.error && Array.isArray(q.structured?.result) && Array.isArray(q.structured?.warnings) && /\[exit 1/.test(q.structured.warnings[0]), q.text);
   s4.stop();
+  const s5 = start({ FAKE_UNREAD: "1" });
+  await s5.init();
+  q = await s5.call("deploys_changed");
+  check("changed: a host left out is said at exit 0 too", !q.error && Array.isArray(q.structured?.result) && /not set up/.test(q.structured?.warnings?.[0] ?? ""), q.text);
+  s5.stop();
   writeFileSync(calls, "");
 }
 r = await s.call("deploys_idle");

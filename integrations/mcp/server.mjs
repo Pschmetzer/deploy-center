@@ -573,7 +573,9 @@ async function jsonListOf(args, filter, { timeoutMs = TIMEOUT_MS, cache = false 
   } else {
     out = fitJson(list, args);
   }
-  if (r.code !== 0) out += exitNote(r);
+  // A host that was left out (on, but not set up) is said also when the exit code is 0: the list alone looks complete.
+  const skipped = r.stderr.split("\n").filter((l) => / is on but not set up, so it was not read/.test(l)).join("\n");
+  if (r.code !== 0 || skipped) out += exitNote(r.code !== 0 ? r : { ...r, stderr: skipped });
   return out;
 }
 

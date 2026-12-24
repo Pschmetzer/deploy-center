@@ -1182,16 +1182,23 @@ provider_json() {
 
 # Every project on every active provider, each marked with its platform. All read at once.
 # A provider that is set up here but cannot be read is named on stderr and makes this return 1:
-# an empty list must never stand for "all up to date".
+# an empty list must never stand for "all up to date". One you turned on that is not set up is
+# named too (a warning, same exit code); Vercel and Render, on by default, are not.
 all_json() {
   local t rc=0 p why; t="$(mktemp -d)"
   trap_fn exit_rmrf "$t"
-  for p in $(active_providers); do
-    # Its key sits in a keychain that cannot be read (locked under launchd or SSH): say that, not
-    # the provider's own "no token" (Render says it itself).
-    if [ "$p" != render ] && ! ( "${p}_ready" ) >/dev/null 2>&1 && keychain_broken "$p"; then
-      echo "Error: $(meta_str "$p" label): the keychain could not be read (locked? run it in a logged-in session, or set $(key_env_names "$p"))" > "$t/$p.err"
-      : > "$t/$p.failed"; continue
+  for p in $(enabled_providers); do
+    if ! ( "${p}_ready" ) >/dev/null 2>&1; then
+      if ! keychain_broken "$p"; then
+        meta_flag "$p" defaultOn || echo "Warning: $(meta_str "$p" label) is on but not set up, so it was not read. See: deploys providers" >&2
+        continue
+      fi
+      # Its key sits in a keychain that cannot be read (locked under launchd or SSH): say that, not
+      # the provider's own "no token" (Render says it itself).
+      if [ "$p" != render ]; then
+        echo "Error: $(meta_str "$p" label): the keychain could not be read (locked? run it in a logged-in session, or set $(key_env_names "$p"))" > "$t/$p.err"
+        : > "$t/$p.failed"; continue
+      fi
     fi
     # with_timeout: a provider that hangs must not hang `changed`, the app and `plan` with it.
     ( with_timeout "${DEPLOYS_PROVIDER_TIMEOUT:-600}" "$SELF" "$p" json 2>"$t/$p.err" | jq --arg p "$p" 'map(. + {platform:$p})' > "$t/$p.json" || : > "$t/$p.failed" ) &
