@@ -1456,7 +1456,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Erfolge. Kleine Abzeichen wie „erster gesparter Dollar“, „100 Builds gespart“, „ein Monat ohne Fehlschlag“, abschaltbar und nur lokal. [Rest offen: ohne Fehlschlag“, abschaltbar und nur lokal]
 - Übungsprojekt. Ein Knopf legt ein kleines Beispiel-Repo mit Vercel-Projekt an, an dem man Deploy, Rollback und Autofix gefahrlos ausprobiert. [Rest offen]
 - Erste-Woche-Begleiter. In den ersten sieben Tagen täglich ein kurzer Tipp passend zum Stand (heute: Prüfpfad setzen, morgen: Budget). [Rest offen]
-- Projektliste als Markdown. Eine Tabelle aller Projekte mit Plattform, Repo, Prüfpfad und Verantwortlichen zum Einfügen ins Wiki oder README. [Rest offen]
+- [x] Projektliste als Markdown. Eine Tabelle aller Projekte mit Plattform, Repo, Prüfpfad und Verantwortlichen zum Einfügen ins Wiki oder README. [Rest offen]
 - Hörbarer Status. Ein kurzer Klang beim Öffnen der Menüleiste sagt den Gesamtstand an (alles live, wartet, rot), für blinde Nutzer und als Spielerei. [Rest offen]
 - `Store.swift` und `MainWindow.swift` weiter aufteilen (Zustände „wartend“, „läuft“, „fertig“ als eigene Typen).
 - Stabile Fehlercodes im Skript, damit `CLIText.swift` nicht per Regex übersetzen muss.

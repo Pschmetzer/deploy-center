@@ -2412,6 +2412,11 @@ struct ContentView: View {
                     copyAndSay(ListMarkdown.text(rows), copiedText(rows.count, ("row", "rows"), ("Zeile", "Zeilen")))
                 }
                 .disabled(rows.isEmpty)
+                Button(L("Copy a project table (repo, check path, owner)", "Projekttabelle kopieren (Repo, Prüfpfad, Verantwortliche)")) {
+                    copyAndSay(ListMarkdown.table(rows, checkPath: { store.healthPath($0) }, owners: ListMarkdown.owners()),
+                               copiedText(rows.count, ("row", "rows"), ("Zeile", "Zeilen")))
+                }
+                .disabled(rows.isEmpty)
                 Button(L("Copy the list as CSV", "Liste als CSV kopieren")) {
                     copyAndSay(ListMarkdown.csv(rows), copiedText(rows.count, ("row", "rows"), ("Zeile", "Zeilen")))
                 }

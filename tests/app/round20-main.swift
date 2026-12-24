@@ -11,6 +11,14 @@ import AppKit
     expect("20-9 failed row", lines[0], "- **app** · Vercel · " + L("failed", "fehlgeschlagen"))
     expect("20-9 waiting row", lines[1], "- **app** · Render · " + L("changes waiting", "Änderungen warten"))
     expect("20-9 empty list", ListMarkdown.text([]), "")
+    let owners = ["vercel:web": "a", "web": "b", "w*": "c", "we*": "d"]
+    expect("owner by platform and name", ListMarkdown.owner("web", platform: "vercel", in: owners), "a")
+    expect("owner by name", ListMarkdown.owner("web", platform: "render", in: owners), "b")
+    expect("owner by longest prefix", ListMarkdown.owner("webshop", platform: "render", in: owners), "d")
+    expect("no owner", ListMarkdown.owner("api", platform: "render", in: owners), nil)
+    let table = ListMarkdown.table([f], checkPath: { _ in "/a|b" }, owners: [:]).components(separatedBy: "\n")
+    expect("table has a head, a rule and a row", table.count, 3)
+    expect("a pipe in a cell is escaped", table[2].contains("/a\\|b"), true)
 }
 
 @MainActor func suite_round20_escape() {

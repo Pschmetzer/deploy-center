@@ -2,3 +2,4 @@
 - A row with as many pull requests as commits now shows one number.
 - The tooltip of a failed last deploy says that the last build failed.
 - The compact list shows one line per project.
+- Copy > project table: a Markdown table with platform, repo, check path and owner of each row shown.
