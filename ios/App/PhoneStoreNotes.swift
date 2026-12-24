@@ -128,6 +128,19 @@ extension PhoneStore {
         try? await UNUserNotificationCenter.current().setBadgeCount(n)
     }
 
+    /// "Your approval is needed": pull requests that ask this login or its team for a review, read at most every 30
+    /// minutes. Keyed "feed", so each is told once; the name is left out while names are hidden.
+    private func approvalEvents() async -> [(id: String, key: String, text: String)] {
+        let d = UserDefaults.standard
+        guard !demo, !offline, token(.github) != nil, RateGate.until == nil,
+              Date().timeIntervalSince(d.object(forKey: "approvalNoteAt") as? Date ?? .distantPast) >= 30 * 60 else { return [] }
+        d.set(Date(), forKey: "approvalNoteAt")
+        return await readInbox(files: false).entries.map { e in
+            let what = PhoneStore.hideNames ? "" : " (\(e.waiting.pull.repo) #\(e.waiting.pull.number))"
+            return ("approval:" + e.id, "feed", L("Your approval is needed\(what).", "Deine Freigabe wird gebraucht\(what)."))
+        }
+    }
+
     /// After a background refresh: a note for what newly failed or newly waits. Only local notifications.
     func notifyChanges(from before: [PhoneProject]) async {
         guard UserDefaults.standard.bool(forKey: "notify") else { return }
@@ -176,6 +189,7 @@ extension PhoneStore {
         // From the Mac's phone feed: a certificate or domain that runs out, the budget gone over. Not about one project.
         if let f = feed, !demo { for i in FeedNotes.items(f, hideNames: PhoneStore.hideNames, showCosts: ManagedConfig.current.costs(user: true),
                                                                    admin: [nil, .admin].contains(ManagedConfig.current.role)) { events.append((i.id, "feed", i.text)) } }
+        events += await approvalEvents()
         let d = UserDefaults.standard
         let failuresOnly = d.bool(forKey: NoteChoice.failuresOnlyKey) || FocusNotes.failuresOnly()
         let muted = d.stringArray(forKey: NoteChoice.mutedKey) ?? [], hidden = Snooze.active(), quiet = QuietHours.active()

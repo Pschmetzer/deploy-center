@@ -83,7 +83,9 @@ struct ProjectControl: ControlWidget {
             let unread = s?.catalog?.contains { $0.key == p.id && $0.unknown == true } ?? false
             let host = s?.unread?.contains(p.platform) == true
             let complete = current && !unread && !host && (s?.listsAll ?? false)
-            return State(key: p.id, name: p.name, status: current ? row?.status : nil, known: current && (row != nil || complete))
+            // The app leaves the catalog out while names are hidden: the name chosen earlier is not shown either.
+            let hidden = s != nil && s?.catalog == nil
+            return State(key: p.id, name: hidden ? nil : p.name, status: current ? row?.status : nil, known: current && (row != nil || complete))
         }
     }
     var body: some ControlWidgetConfiguration {
@@ -91,7 +93,7 @@ struct ProjectControl: ControlWidget {
         return AppIntentControlConfiguration(kind: "app.deploycenter.ios.control.project", provider: Value()) { s in
             ControlWidgetButton(action: OpenURLIntent(url(s.key))) {
                 Label {
-                    Text(s.name ?? w("Choose a project", "Projekt wählen"))
+                    Text(s.name ?? (s.key == nil ? w("Choose a project", "Projekt wählen") : w("Project", "Projekt")))
                     if s.key != nil { Text(text(s, w)) }
                 } icon: {
                     Image(systemName: s.status == .failed ? "xmark.octagon.fill" : s.status == .building ? "hammer.fill"

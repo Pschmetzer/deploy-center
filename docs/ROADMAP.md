@@ -2417,68 +2417,68 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Tönung (tinted Home Screen, iOS 18) für alle Widgets prüfen: `widgetAccentable`.
 - Steuerelement-Symbol je Zustand (grün/rot). Ort: `widgets/WidgetControls.swift`.
 - Widget-Links öffnen die richtige Spalte auf dem iPad.
-- Intent „Ist heute Freeze?“ (liest den Feed). Ort: `SiriExtras.swift`.
-- Intent „Wer hat Bereitschaft?“. Ort: `SiriExtras.swift`.
-- Intent „Wie viele Deploys heute?“. Ort: `Intents.swift`.
-- Intent „Was kostet es diesen Monat?“. Ort: `Intents.swift`.
+- [x] Intent „Ist heute Freeze?“ (liest den Feed). Ort: `SiriExtras.swift`.
+- [x] Intent „Wer hat Bereitschaft?“. Ort: `SiriExtras.swift`.
+- [x] Intent „Wie viele Deploys heute?“. Ort: `Intents.swift`.
+- [x] Intent „Was kostet es diesen Monat?“. Ort: `Intents.swift`.
 - Interaktives Snippet (iOS 26 `SnippetIntent`) für „Was ist fehlgeschlagen?“ mit Knopf „Log öffnen“.
-- App-Entity `ProjectEntity` mit `IndexedEntity` für Spotlight und Apple Intelligence.
-- Kurzbefehl-Ausgabe als strukturierte Werte (Anzahl, Namen) für Automationen.
-- Kurzbefehl-Automation „wenn ich ins Büro komme: Was wartet?“ als Vorlage in der Doku. Ort: `docs/IPHONE.md` (Text Cloud).
-- ✅ (`docs/IPHONE.md` „Shortcut ideas“ 1–5) Doku: Kurzbefehl-Rezepte (Morgenroutine, Fokus, NFC-Tag).
-- Siri-Antworten mit maskierten Namen bei „Namen verbergen“.
-- ✅ (`Spoken.feedNotes`, Tests in `ios/Tests/main.swift`; Siri sagt es, sobald `WaitingIntent` es anhängt (Mac)) Gesprochene Sätze für Freeze/Bereitschaft/Zähler (rein …
+- [x] App-Entity `ProjectEntity` mit `IndexedEntity` für Spotlight und Apple Intelligence.
+- [x] (schon da: Zahlen als Rückgabewert, Namen über „Deploy-Stand als JSON“) Kurzbefehl-Ausgabe als strukturierte Werte (Anzahl, Namen) für Automationen.
+- [x] Kurzbefehl-Automation „wenn ich ins Büro komme: Was wartet?“ als Vorlage in der Doku. Ort: `docs/IPHONE.md` (Text Cloud).
+- [x] ✅ (`docs/IPHONE.md` „Shortcut ideas“ 1–5) Doku: Kurzbefehl-Rezepte (Morgenroutine, Fokus, NFC-Tag).
+- [x] (schon da: `PhoneStore.hideNames` in allen Siri-Antworten) Siri-Antworten mit maskierten Namen bei „Namen verbergen“.
+- [x] ✅ (`Spoken.feedNotes`, Tests in `ios/Tests/main.swift`; Siri sagt es, sobald `WaitingIntent` es anhängt (Mac)) Gesprochene Sätze für Freeze/Bereitschaft/Zähler (rein …
 - Neue App-Shortcut-Phrasen in `AppShortcuts.xcstrings` + `check-shortcuts.py`.
 - Visual Intelligence: Screenshot eines Build-Logs
-- Spotlight: Projekte mit Status im Untertitel. Ort: `Spotlight.index`.
-- Fokus-Filter „nur Produktion“. Ort: `FocusFilter.swift`.
+- [x] Spotlight: Projekte mit Status im Untertitel. Ort: `Spotlight.index`.
+- [x] (nichts zu bauen: jede Mitteilung betrifft ohnehin nur die Produktion) Fokus-Filter „nur Produktion“. Ort: `FocusFilter.swift`.
 - Smart-Stack-Widget auf der Watch über das iPhone-Widget (watchOS 11 relevante Widgets).
-- Mitteilungs-Aktionen funktionieren auf der Watch (Kategorien ohne Foreground für „Gesehen“).
-- iOS-App auf Apple-Silicon-Macs freigeben oder bewusst sperren.
-- visionOS-Kompatibilität (iPad-App im Fenster) prüfen.
-- ✅ (`docs/FAQ*.md` „Gibt es eine Apple-Watch-App?“) Doku: welche Geräte unterstützt werden und warum keine Watch-App.
-- CarPlay: bewusst keine Funktion (Doku). Ort: `docs/IPHONE.md`.
+- [x] Mitteilungs-Aktionen funktionieren auf der Watch (Kategorien ohne Foreground für „Gesehen“).
+- [x] (schon gesperrt: `SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO`) iOS-App auf Apple-Silicon-Macs freigeben oder bewusst sperren.
+- [x] (abgeschaltet: `SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO`, in der Doku genannt) visionOS-Kompatibilität (iPad-App im Fenster) prüfen.
+- [x] ✅ (`docs/FAQ*.md` „Gibt es eine Apple-Watch-App?“) Doku: welche Geräte unterstützt werden und warum keine Watch-App.
+- [x] CarPlay: bewusst keine Funktion (Doku). Ort: `docs/IPHONE.md`.
 - Handoff vom iPhone zum iPad mit Scroll-Position.
-- Seitenleiste bleibt (Lehre aus Datadog: entfernte Seitenleiste ist eine Hauptbeschwerde).
+- [x] (schon da: `GroupSidebar`) Seitenleiste bleibt (Lehre aus Datadog: entfernte Seitenleiste ist eine Hauptbeschwerde).
 - Drei Spalten: Liste / Detail / Log. Ort: `Views.swift`.
-- Tastaturkürzel ⌘L Log, ⌘⇧D Deploy-Frage (Face ID bleibt).
-- Zeiger-Hover zeigt die Commit-Nachricht. Ort: `ProjectRow.swift`.
-- Drag & Drop eines Projekts in Notizen (Text, maskiert).
+- [x] (⌘L neu; die Deploy-Frage liegt schon auf ⌘D) Tastaturkürzel ⌘L Log, ⌘⇧D Deploy-Frage (Face ID bleibt).
+- [x] Zeiger-Hover zeigt die Commit-Nachricht. Ort: `ProjectRow.swift`.
+- [x] Drag & Drop eines Projekts in Notizen (Text, maskiert).
 - Wandanzeige (Vollbild) wie Mac (IDEEN-34 #17) für ein iPad an der Wand.
-- Stage Manager: Mindestgröße der Fenster. Ort: `AdaptiveLayout.swift`.
+- [x] Stage Manager: Mindestgröße der Fenster. Ort: `AdaptiveLayout.swift`.
 - Logik der Spaltenwahl nach Breite (rein, mit Test).
-- Externe Tastatur: Pfeile wählen die Zeile. Ort: `ProjectList.swift`.
-- Apple Pencil: nichts (bewusst), Doku. Ort: `docs/IPHONE.md`.
-- Steuerelement-Titel „Projekt wählen“ zeigt einen Namen auf dem Sperrbildschirm; Option „Namen verbergen“ auch dort beachten.
-- Kopierte Live-SHA und Commit-SHA ebenfalls `.localOnly` (heute Universal Clipboard).
-- Regel dafür ergänzen, sobald 183 gebaut ist (Mutant vorbereiten).
-- `ShareLink` der Projektliste als Markdown bei „Namen verbergen“ ausblenden (wie der Domain-Link).
-- App-Umschalter-Abdeckung auch ohne „Beim Öffnen entsperren“ optional.
-- Bildschirmaufnahme erkennen (`UIScreen.isCaptured`) und Log-Ansicht verdecken.
-- QR-Scan: `once`-Kennung merken und doppelte Codes ablehnen (Feld gibt es).
-- ✅ (`ios/Tests/check-qr-rules.py`, in `tests/ios-rule-tests.sh`) Test der QR-Regeln (Alter, Zukunft, Version) als Python-Spiegel der Swift-Regeln.
-- Datenschutz-Manifest: Begründung für `UserDefaults` mit App-Group (1C8F.1) prüfen.
-- ✅ (`tests/x/phone-feed.sh`) `tests/phone-feed.sh`: Fixture-Tests für `deploys phone-feed` (Felder, null statt 0, Größe, Maske).
-- ✅ (`scripts/check-phone-feed.py`) `scripts/check-phone-feed.py`: Swift-Modell ↔ JSON-Schema ↔ CLI-Ausgabe.
-- ✅ (`ios/Tests/fixtures/phone-feed-v1.json`) Fixture `ios/Tests/fixtures/phone-feed-v1.json` für die Swift-Tests auf dem Mac.
-- Swift-Test: ein Feed mit unbekannten Feldern und `version: 9` decodiert.
-- ✅ (über `tests/ios-rule-tests.sh` (in `ci-local.sh` als geänderte Suite)) `check-security.py` in `scripts/ci-local.sh` aufnehmen (über ios-rule-tests).
+- [x] (schon da: die Liste ist eine `List(selection:)`, die das System mit den Pfeilen bewegt) Externe Tastatur: Pfeile wählen die Zeile. Ort: `ProjectList.swift`.
+- [x] Apple Pencil: nichts (bewusst), Doku. Ort: `docs/IPHONE.md`.
+- [x] Steuerelement-Titel „Projekt wählen“ zeigt einen Namen auf dem Sperrbildschirm; Option „Namen verbergen“ auch dort beachten.
+- [x] (schon da: jede Kopie läuft über `Clip`) Kopierte Live-SHA und Commit-SHA ebenfalls `.localOnly` (heute Universal Clipboard).
+- [x] Regel dafür ergänzen, sobald 183 gebaut ist (Mutant vorbereiten).
+- [x] (schon da: `ListMarkdown` zeigt dann Ersatznamen ohne Domain-Links) `ShareLink` der Projektliste als Markdown bei „Namen verbergen“ ausblenden (wie der Domain-Link).
+- [x] (schon da: „Im App-Umschalter immer verdecken“) App-Umschalter-Abdeckung auch ohne „Beim Öffnen entsperren“ optional.
+- [x] (schon da: `CapturedCover` verdeckt die ganze App) Bildschirmaufnahme erkennen (`UIScreen.isCaptured`) und Log-Ansicht verdecken.
+- [x] (schon da: `UsedCodes`) QR-Scan: `once`-Kennung merken und doppelte Codes ablehnen (Feld gibt es).
+- [x] ✅ (`ios/Tests/check-qr-rules.py`, in `tests/ios-rule-tests.sh`) Test der QR-Regeln (Alter, Zukunft, Version) als Python-Spiegel der Swift-Regeln.
+- [x] (passt: keine `UserDefaults`-Suite in der App-Group, `CA92.1` ist richtig) Datenschutz-Manifest: Begründung für `UserDefaults` mit App-Group (1C8F.1) prüfen.
+- [x] ✅ (`tests/x/phone-feed.sh`) `tests/phone-feed.sh`: Fixture-Tests für `deploys phone-feed` (Felder, null statt 0, Größe, Maske).
+- [x] ✅ (`scripts/check-phone-feed.py`) `scripts/check-phone-feed.py`: Swift-Modell ↔ JSON-Schema ↔ CLI-Ausgabe.
+- [x] ✅ (`ios/Tests/fixtures/phone-feed-v1.json`) Fixture `ios/Tests/fixtures/phone-feed-v1.json` für die Swift-Tests auf dem Mac.
+- [x] (schon da: `ios/Tests/main.swift`) Swift-Test: ein Feed mit unbekannten Feldern und `version: 9` decodiert.
+- [x] ✅ (über `tests/ios-rule-tests.sh` (in `ci-local.sh` als geänderte Suite)) `check-security.py` in `scripts/ci-local.sh` aufnehmen (über ios-rule-tests).
 - Leistung: Liste mit 500 Projekten unter 16 ms je Bild (Instruments).
-- Snapshot-Tests der neuen Feed-Ansichten (smoke.sh).
-- ✅ (`scripts/check-appstore.py` BUILT) `check-appstore.py`: Feed-Funktionen in den Store-Texten nur nennen, wenn gebaut (Liste der Begriffe).
-- Absturz-Schutz: Feed-Decodierung im Widget mit Zeitlimit.
-- ✅ (`ios/README*.md` (#2142)) Doku-Abschnitt „Sicherheitsregeln des iPhone-Codes“ für Beitragende.
-- ✅ (`ios/README*.md` (#2142)) `ios/README.md`/`.de.md`: neue Prüfungen und wie man sie lokal laufen lässt.
-- ✅ (`docs/WIDGETS-IOS*.md`) `docs/WIDGETS-IOS.md`/`.de.md`: Abschnitt „Der Phone-Feed“ (Format, Version, null-Regel, Größe).
-- ✅ (`docs/IPHONE*.md` „Was der Mac beisteuert“) `docs/IPHONE.md`/`.de.md`: Abschnitt „Was der Mac mitgibt“.
-- ✅ (`docs/CLI*.md`) `docs/CLI.md`/`.de.md`: `deploys phone-feed`.
-- ✅ (Leitfaden EN/DE, Abschnitt 6) Website-Leitfaden „Deploy from iPhone“: Abschnitt Sicherheit (Face ID, Sperrbildschirm, keine Server).
-- ✅ (`ios/AppStore/en.md`, `de.md`) App-Store-Text: Satz zu Freeze, TLS, Bereitschaft vom Mac (erst wenn die iOS-Seite gebaut ist).
-- ✅ (`ios/AppStore/*.md`; dabei korrigiert: die Live-Aktivität nennt mit „Beim Öffnen entsperren“ kein Projekt) App-Store-Text: „Keys stay on this device, Face ID before …
+- [x] (schon da: `smoke.sh` öffnet Insights mit dem Demo-Feed) Snapshot-Tests der neuen Feed-Ansichten (smoke.sh).
+- [x] ✅ (`scripts/check-appstore.py` BUILT) `check-appstore.py`: Feed-Funktionen in den Store-Texten nur nennen, wenn gebaut (Liste der Begriffe).
+- [x] (trifft nicht zu: kein Widget decodiert den Feed) Absturz-Schutz: Feed-Decodierung im Widget mit Zeitlimit.
+- [x] ✅ (`ios/README*.md` (#2142)) Doku-Abschnitt „Sicherheitsregeln des iPhone-Codes“ für Beitragende.
+- [x] ✅ (`ios/README*.md` (#2142)) `ios/README.md`/`.de.md`: neue Prüfungen und wie man sie lokal laufen lässt.
+- [x] ✅ (`docs/WIDGETS-IOS*.md`) `docs/WIDGETS-IOS.md`/`.de.md`: Abschnitt „Der Phone-Feed“ (Format, Version, null-Regel, Größe).
+- [x] ✅ (`docs/IPHONE*.md` „Was der Mac beisteuert“) `docs/IPHONE.md`/`.de.md`: Abschnitt „Was der Mac mitgibt“.
+- [x] ✅ (`docs/CLI*.md`) `docs/CLI.md`/`.de.md`: `deploys phone-feed`.
+- [x] ✅ (Leitfaden EN/DE, Abschnitt 6) Website-Leitfaden „Deploy from iPhone“: Abschnitt Sicherheit (Face ID, Sperrbildschirm, keine Server).
+- [x] ✅ (`ios/AppStore/en.md`, `de.md`) App-Store-Text: Satz zu Freeze, TLS, Bereitschaft vom Mac (erst wenn die iOS-Seite gebaut ist).
+- [x] ✅ (`ios/AppStore/*.md`; dabei korrigiert: die Live-Aktivität nennt mit „Beim Öffnen entsperren“ kein Projekt) App-Store-Text: „Keys stay on this device, Face ID before …
 - Vergleichsseite iPhone-Apps (Rev, Vercelios, Netli.fyi, RenDeploy) sachlich, ohne fremde Marken als eigene.
-- ✅ (`docs/FAQ*.md`) FAQ: „Warum keine Push-Live-Activity?“ (kein Server).
-- ✅ (`docs/FAQ*.md`) FAQ: „Was sieht man auf dem Sperrbildschirm?“.
-- ✅ (`SECURITY.md` „On the iPhone itself“) `SECURITY.md`: Abschnitt iPhone-App (Schlüssel, Face ID, Mitteilungen).
+- [x] ✅ (`docs/FAQ*.md`) FAQ: „Warum keine Push-Live-Activity?“ (kein Server).
+- [x] ✅ (`docs/FAQ*.md`) FAQ: „Was sieht man auf dem Sperrbildschirm?“.
+- [x] ✅ (`SECURITY.md` „On the iPhone itself“) `SECURITY.md`: Abschnitt iPhone-App (Schlüssel, Face ID, Mitteilungen).
 - ✅ (`site/privacy.html`, `site/datenschutz.html` (Sperrbildschirm genauer; Feed folgt mit der Mac-Seite)) Datenschutzseite: Phone-Feed bleibt in iCloud Keychain, kein …
 - ✅ (schon da: `site/llms.txt` verlinkt /docs/iphone/ und den iPhone-Guide) `llms.txt`: iPhone-Seite verlinken.
 - ✅ (`docs/GLOSSARY*.md`: „Beim Öffnen entsperren“, „Nur Face ID oder Touch ID“) Glossar: Freeze-Fenster, Phone-Feed, Bereitschaft.
@@ -2521,44 +2521,44 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Bildschirmzeit/Arbeitszeit: Firmenkonto außerhalb der Arbeitszeit ausblenden (Einstellung). (`FocusFilter.swift`)
 - [x] (schon gelöst: „Gerät zurückgeben“, `HandBack.swift` mit Face ID) Abmelden aller Konten auf einmal („Gerät abgeben“) mit Face ID. (`SettingsView.swift`)
 - GitHub Enterprise Server: eigener API-Host je Konto (nur per MDM freigegeben). (`ClientGitHub.swift`)
-- Gleichzeitige Builds je Konto zählen (Vercel Concurrency) und anzeigen. (`ClientVercel.swift`)
+- [x] Gleichzeitige Builds je Konto zählen (Vercel Concurrency) und anzeigen. (`ClientVercel.swift`)
 - Konto-Plan-Limits (Build-Minuten, Concurrency) anzeigen, soweit die API sie nennt. (`KeyHealth.swift`)
-- Zustand „Konto ohne Projekte“ mit Hinweis auf Rechte. (`ProjectList.swift`)
-- Kontoname im App-Umschalter-Schutzbild nicht zeigen. (`LockCover`)
-- Kurzbefehl „Alle Konten prüfen“ (Schlüssel testen). (`Intents.swift`)
-- Abfrage nur der Projekte mit Zugriff (Vercel `projects?teamId`), nicht aller Teams, wenn MDM eingrenzt. (`ClientVercel.swift`)
-- Beobachter-Modus auf dem iPhone: keine Deploy-, Rollback-, Abbruch-Knöpfe. (`SettingsView.swift`)
-- Beobachter-Schalter mit Face ID ausschalten, Einschalten ohne. (`SettingsView.swift`)
-- Fußzeile „Beobachter“ wie auf dem Mac. (`ListExtras.swift`)
-- Teamdatei über `api.github.com/repos/<r>/contents/deploy-center.json` laden (ETag, 10 min Cache). (`ClientGitHub.swift`)
-- Anzeige der geltenden Teamregeln je Projekt im Detail („2 Freigaben nötig, Freeze Fr 14–Mo 8“). (`ProjectDetail.swift`)
+- [x] (schon da: leerer Zustand „Keine Projekte in diesem Konto“) Zustand „Konto ohne Projekte“ mit Hinweis auf Rechte. (`ProjectList.swift`)
+- [x] (schon da: `LockCover` nennt kein Konto) Kontoname im App-Umschalter-Schutzbild nicht zeigen. (`LockCover`)
+- [x] Kurzbefehl „Alle Konten prüfen“ (Schlüssel testen). (`Intents.swift`)
+- [x] (schon da: nur erlaubte Teams werden gelesen) Abfrage nur der Projekte mit Zugriff (Vercel `projects?teamId`), nicht aller Teams, wenn MDM eingrenzt. (`ClientVercel.swift`)
+- [x] Beobachter-Modus auf dem iPhone: keine Deploy-, Rollback-, Abbruch-Knöpfe. (`SettingsView.swift`)
+- [x] Beobachter-Schalter mit Face ID ausschalten, Einschalten ohne. (`SettingsView.swift`)
+- [x] Fußzeile „Beobachter“ wie auf dem Mac. (`ListExtras.swift`)
+- [x] (schon da: Contents-API mit ETag; vor Deploys wird immer neu gelesen) Teamdatei über `api.github.com/repos/<r>/contents/deploy-center.json` laden (ETag, 10 min Cache). (`ClientGitHub.swift`)
+- [x] Anzeige der geltenden Teamregeln je Projekt im Detail („2 Freigaben nötig, Freeze Fr 14–Mo 8“). (`ProjectDetail.swift`)
 - Besitzer (`owners.json` vom Mac) auf dem iPhone anzeigen.
 - Admin-PIN für Policy-Änderungen am Gerät (zusätzlich zu Face ID), optional per MDM. (`SettingsView.swift`)
 - Geteiltes Gerät (Bereitschafts-iPhone): Modus „Schicht“, Nutzer meldet sich mit eigenem Token an, Abmelden am Schichtende. (`Accounts.swift`)
-- Hinweis „Rolle hier ist keine Zugriffskontrolle; der Schlüssel kann mehr“ wie beim Mac. (`SettingsView.swift`)
-- Erkennen, dass der Schlüssel mehr darf als die Rolle braucht (Deployer-Token bei Beobachter). (`KeyHealth.swift`)
-- Hinweis im Deploy-Dialog, welche Teamregel greift. (`Asks.swift`)
+- [x] Hinweis „Rolle hier ist keine Zugriffskontrolle; der Schlüssel kann mehr“ wie beim Mac. (`SettingsView.swift`)
+- [x] Erkennen, dass der Schlüssel mehr darf als die Rolle braucht (Deployer-Token bei Beobachter). (`KeyHealth.swift`)
+- [x] Hinweis im Deploy-Dialog, welche Teamregel greift. (`Asks.swift`)
 - Break-Glass: Notfall-Deploy trotz Sperre mit Pflicht-Grund, ins Team-Journal und Audit-Log. (`Asks.swift`)
-- Rolle sichtbar im Kopf der Einstellungen („Rolle: Beobachter · aus MDM“). (`SettingsView.swift`)
-- VoiceOver-Text für Rolle und Sperrgrund.
-- Leerer Zustand „Keine Projekte mit Deploy-Recht“ im Mehrfachauswahl-Modus. (`ListTools.swift`)
-- GitHub-Environments lesen (`/repos/<r>/environments`): Required Reviewers anzeigen. (`ClientGitHub.swift`)
-- Wartende GitHub-Deployments mit „Review pending“ als Zustand. (`ClientGitHub.swift`)
-- Vercel Deployment Protection (Passwort/SSO für Previews) anzeigen. (`ClientVercel.swift`)
+- [x] Rolle sichtbar im Kopf der Einstellungen („Rolle: Beobachter · aus MDM“). (`SettingsView.swift`)
+- [x] VoiceOver-Text für Rolle und Sperrgrund.
+- [x] Leerer Zustand „Keine Projekte mit Deploy-Recht“ im Mehrfachauswahl-Modus. (`ListTools.swift`)
+- [x] GitHub-Environments lesen (`/repos/<r>/environments`): Required Reviewers anzeigen. (`ClientGitHub.swift`)
+- [x] Wartende GitHub-Deployments mit „Review pending“ als Zustand. (`ClientGitHub.swift`)
+- [x] Vercel Deployment Protection (Passwort/SSO für Previews) anzeigen. (`ClientVercel.swift`)
 - Teamdatei-Signatur: optional nur Dateien vom Default-Branch mit geschütztem Branch akzeptieren (Branch-Protection lesen). (`TeamFile.swift`)
-- Warnung, wenn Teamdatei kürzlich geändert (letzte 24 h) und von wem. (`ClientGitHub.swift`)
-- Vor jedem Produktions-Deploy vom iPhone dieselbe Freigabeprüfung wie `deploys deploy` (approvals). (`Approvals.swift`)
-- Commit festnageln: geprüfter SHA ist der deployte (Vercel `gitSource.sha`, Render `commitId`). (`LiveDeploy.swift`)
-- Knopf „Freigabe anfragen“ öffnet den PR in GitHub (kein Schreiben aus der App). (`ProjectDetail.swift`)
-- Freigabe-Status je Projekt in der Zeile (Schloss mit 1/2). (`ProjectRow.swift`)
-- Mitteilung „Deine Freigabe wird gebraucht“ (Login ist angefragter Reviewer). (`ClientGitHub.swift`)
-- Liste „Wartet auf meine Freigabe“ als eigene Ansicht. (`ApprovalsView`) Status: PR (`ApprovalInboxView`, Grundlage der Punkte zur Freigabe-Liste)
+- [x] Warnung, wenn Teamdatei kürzlich geändert (letzte 24 h) und von wem. (`ClientGitHub.swift`)
+- [x] (schon da: `passGate` prüft die Freigaben) Vor jedem Produktions-Deploy vom iPhone dieselbe Freigabeprüfung wie `deploys deploy` (approvals). (`Approvals.swift`)
+- [x] (schon da: der geprüfte SHA geht an Vercel und Render) Commit festnageln: geprüfter SHA ist der deployte (Vercel `gitSource.sha`, Render `commitId`). (`LiveDeploy.swift`)
+- [x] Knopf „Freigabe anfragen“ öffnet den PR in GitHub (kein Schreiben aus der App). (`ProjectDetail.swift`)
+- [x] Freigabe-Status je Projekt in der Zeile (Schloss mit 1/2). (`ProjectRow.swift`)
+- [x] Mitteilung „Deine Freigabe wird gebraucht“ (Login ist angefragter Reviewer). (`ClientGitHub.swift`)
+- [x] (schon da: `ApprovalInboxView`) Liste „Wartet auf meine Freigabe“ als eigene Ansicht. (`ApprovalsView`) Status: PR (`ApprovalInboxView`, Grundlage der Punkte zur Freigabe-Liste)
 - Freigeben aus der App: PR-Review „APPROVE“ schreiben (nur mit ausdrücklichem Tipp + Face ID, Token braucht Schreibrecht). (`ClientGitHub.swift`)
 - Freigabe nur mit gesehenem Diff-Überblick (Dateizahl, Risiko) vor dem Knopf. (`Asks.swift`)
-- Ablauf der Freigabe im Detail („gilt noch 5 h“). (`ProjectDetail.swift`)
+- [x] Ablauf der Freigabe im Detail („gilt noch 5 h“). (`ProjectDetail.swift`)
 - Freigabe durch Team (`@org/team`) zählt über Team-Mitgliedschaft (API `teams/<t>/memberships/<u>`). (`Approvals.swift`) [Rest offen]
-- Freigabe-Fenster: Deploy innerhalb X Minuten nach Freigabe, sonst neu fragen.
-- Freigabe-Status im Widget (Zahl „2 bereit“). (`widgets/`)
+- [x] (schon da: `approvalsValidHours`, in Stunden statt Minuten) Freigabe-Fenster: Deploy innerhalb X Minuten nach Freigabe, sonst neu fragen.
+- [x] (schon da: `ApprovalsWidget`) Freigabe-Status im Widget (Zahl „2 bereit“). (`widgets/`)
 - Live Activity „wartet auf Freigabe“ nach Anfrage. (`ios/Common/DeployActivity.swift`)
 - Freigabe vom Mac gespiegelt: Snapshot trägt `approvals: have/need`. (`shared/DeploySnapshot.swift`)
 - Hinweis „Freigeber im Urlaub“

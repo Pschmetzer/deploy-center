@@ -364,6 +364,7 @@ struct ProjectList: View {
             ClientOverview(store: store, query: $query)
             ClientLockRow(store: store, search: search)
             WallModeOffer()
+            ObserverLine()
             AutopilotCard(store: store) { query = "is:pr" }
         }
         deployAll(shown)
@@ -734,7 +735,8 @@ struct ProjectList: View {
     /// One row with its menu, swipes and VoiceOver actions: the same in "Pinned" and in its group.
     private func row(_ p: PhoneProject, same: [String: String]) -> some View {
         Row(p: p, running: store.running[p.key], sameAs: same[p.key], stale: store.stale.contains(p.provider),
-            hiddenUntil: hidden[p.key], density: density, showHost: Set(store.projects.map(\.provider)).count > 1, pinned: pins.contains(p.key))
+            hiddenUntil: hidden[p.key], density: density, showHost: Set(store.projects.map(\.provider)).count > 1, pinned: pins.contains(p.key),
+            approvals: store.gateLocks[p.key].flatMap { $0.lock != nil && $0.need > 0 ? "\($0.have.count)/\($0.need)" : nil })
             .offset(x: nudged == p.key ? -44 : 0).tag(p.key)
             .contextMenu { menu(p) } preview: { ProjectPeek(p: p) }
             .swipeActions(edge: .leading) {
@@ -746,7 +748,7 @@ struct ProjectList: View {
                 }
             }
             .hoverEffect(.highlight)
-            .modifier(DomainDrag(domain: p.shownDomain))
+            .modifier(ProjectDrag(p: p))
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 if asks.canDeploy(p, store) {
                     Button { swipeUsed(); asks.deploy = p } label: { Label(L("Deploy", "Deployen"), systemImage: "paperplane") }
@@ -868,11 +870,12 @@ struct ProjectList: View {
 }
 
 
-/// A row can be dragged as the project's address into Notes or Mail beside the app (iPad); nothing without a domain.
-private struct DomainDrag: ViewModifier {
-    let domain: String?
+/// A row can be dragged as text into Notes or Mail beside the app (iPad): the name (the stand-in while names are hidden)
+/// and the address. Not where the organization turned sharing off.
+private struct ProjectDrag: ViewModifier {
+    let p: PhoneProject
     func body(content: Content) -> some View {
-        if let d = domain, let url = DetailStatus.domainURL(d) { content.draggable(url) } else { content }
+        if ManagedConfig.current.refusal(.share) == nil { content.draggable([p.shownName, p.shownDomain.flatMap(DetailStatus.domainURL)?.absoluteString].compactMap { $0 }.joined(separator: "\n")) } else { content }
     }
 }
 

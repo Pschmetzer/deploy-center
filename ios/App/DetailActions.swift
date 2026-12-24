@@ -18,7 +18,7 @@ struct DetailActionSection: View {
 
     /// A build of this project runs and can be stopped from here.
     static func canCancel(_ p: PhoneProject, _ store: PhoneStore) -> Bool {
-        DetailStatus.canCancel(buildId: store.buildId(p), building: p.building, running: store.running[p.key])
+        Roles.current().may(.cancel) && DetailStatus.canCancel(buildId: store.buildId(p), building: p.building, running: store.running[p.key])
     }
 
     var body: some View {
@@ -27,6 +27,15 @@ struct DetailActionSection: View {
         // Known once it was looked up; not shown any more after something else went live.
         let target = asks.found[p.key].flatMap { $0.live == p.liveId ? DetailStatus.rollbackLabel($0.target) : nil }
         let deployOff = p.deployBlocked(running: busy, offline: store.offline)
+        // An observer gets no buttons at all, only why.
+        let observer = Roles.current().role == .viewer
+        if observer {
+            Section {
+                Label(Roles.header(Roles.current()), systemImage: "eye")
+            } footer: {
+                Text(L("Look only: no deploy, rollback or cancel from this iPhone.", "Nur ansehen: Von diesem iPhone kein Deploy, Zurückrollen oder Abbrechen."))
+            }
+        } else {
         Section {
             // Deploy and roll back keep their place, whatever else the project offers.
             Button {
@@ -65,8 +74,16 @@ struct DetailActionSection: View {
                     // The button stays: its question asks the gate again and names the same reasons.
                     ReasonText(text: ([L("Deploy is locked:", "Deploy ist gesperrt:")] + lock.lines).joined(separator: "\n"))
                     // The rules in force and the file they come from.
-                    NavigationLink(L("Why locked?", "Warum gesperrt?")) { PolicyView(store: store) }
+                    // Approvals are given on GitHub: this only opens the pull request of the commit, it writes nothing.
+                    if lock.lock != nil, let repo = p.repo, let sha = lock.sha ?? p.headSha, let url = URL(string: "https://github.com/\(repo)/pulls?q=is%3Apr+\(sha)") {
+                        Link(L("Request approval (open the pull request)", "Freigabe anfragen (Pull Request öffnen)"), destination: url)
+                    }
+                    NavigationLink(L("Why locked?", "Warum gesperrt?")) { PolicyView(store: store, start: p.key) }
+                } else if p.deployable {
+                    NavigationLink(L("Rules in force", "Geltende Regeln")) { PolicyView(store: store, start: p.key) }
                 }
+                // Who has approved the commit and how long that still counts, from the last check.
+                if let note = store.gateChecks[p.key]?.note { Text(note) }
                 // Offline is said once, above; an open question is no reason to name.
                 if !store.offline && !asks.busy, !asks.canRollBack(p, store), let why = asks.rollbackBlocked(p, store) {
                     ReasonText(text: L("Roll back is off: ", "Zurückrollen ist aus: ") + why)
@@ -83,8 +100,9 @@ struct DetailActionSection: View {
                 }
             }
         }
+        }
         // Pausing and restarting touch what is live: apart from Deploy, so a slip does not hit them.
-        if p.provider == .render {
+        if p.provider == .render && !observer {
             Section {
                 ForEach(p.paused ? [RenderAction.resume] : [.restart, .suspend], id: \.self) { a in
                     Button(role: a == .suspend ? .destructive : nil) { renderAction = a } label: { Label(a.title, systemImage: a.icon) }

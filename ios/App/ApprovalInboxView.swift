@@ -22,7 +22,7 @@ extension PhoneStore {
 
     /// The waiting pull requests with the login's teams, over the repositories of the listed projects. <files>: also the
     /// change class of each (one more request per pull request); the widget's count needs none.
-    private func readInbox(files: Bool) async -> ApprovalInboxState {
+    func readInbox(files: Bool) async -> ApprovalInboxState {
         var out = ApprovalInboxState()
         let token = token(.github) ?? ""
         guard !token.isEmpty else { out.noToken = true; return out }

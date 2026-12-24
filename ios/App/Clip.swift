@@ -1,6 +1,6 @@
 // Deploy Center for iPhone — Every copy to the pasteboard goes through here: it stays on this device (no Universal
 // Clipboard to a Mac or iPad nearby) and expires: logs, diagnostics and lists after 2 minutes, a name, a domain or a SHA
-// after 10. With the MDM's managedPasteboard every copy expires after 2 minutes. ios/Tests/check-pasteboard.py keeps
+// after 10. With the MDM's managedPasteboard every copy expires after 2 minutes. ios/Tests/check-security.py keeps
 // other code from writing to UIPasteboard directly.
 
 import UIKit

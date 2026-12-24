@@ -10,7 +10,7 @@ enum Notes {
     static let waitingCategory = "deploy-center.waiting"
     static let failedCategory = "deploy-center.failed", failedLockedCategory = "deploy-center.failed-locked", generalCategory = "deploy-center.general"
     static let openAction = "open", muteAction = "mute-today", deployAction = "deploy-now"
-    static let logAction = "view-log", muteProjectAction = "mute-project", muteHourAction = "mute-hour"
+    static let logAction = "view-log", muteProjectAction = "mute-project", muteHourAction = "mute-hour", seenAction = "seen"
     /// Opens the rollback question in the app; the rollback itself still needs its button and Face ID there.
     static let rollbackAction = "roll-back"
     static let mutedKey = "notesMutedUntil"
@@ -31,18 +31,20 @@ enum Notes {
         let rollback = UNNotificationAction(identifier: rollbackAction, title: L("Roll back …", "Zurückrollen …"), options: [.foreground, .authenticationRequired])
         let muteHour = UNNotificationAction(identifier: muteHourAction, title: L("Mute for an hour", "Eine Stunde stumm"), options: [])
         let muteProject = UNNotificationAction(identifier: muteProjectAction, title: L("Mute this project", "Dieses Projekt stumm"), options: [])
+        // "Seen" needs no screen, so it works from the watch too: the note is read and nothing else happens.
+        let seen = UNNotificationAction(identifier: seenAction, title: L("Seen", "Gesehen"), options: [])
         func category(_ id: String, _ actions: [UNNotificationAction], _ placeholder: String) -> UNNotificationCategory {
             UNNotificationCategory(identifier: id, actions: actions, intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: placeholder, options: [])
         }
         let news = L("Deploy Center news", "Neuigkeit von Deploy Center")
         UNUserNotificationCenter.current().setNotificationCategories([
-            category(self.category, [open, muteProject, mute], news),
-            category(generalCategory, [open, mute], news),
-            category(failedCategory, [log, rollback, redeploy, open, muteHour, muteProject, mute], news),
+            category(self.category, [open, seen, muteProject, mute], news),
+            category(generalCategory, [open, seen, mute], news),
+            category(failedCategory, [log, rollback, redeploy, open, seen, muteHour, muteProject, mute], news),
             // A rule would refuse the deploy: the same actions without "Deploy again" (the note says why).
-            category(failedLockedCategory, [log, rollback, open, muteHour, muteProject, mute], news),
-            category(waitingCategory, [deploy, open, muteProject, mute], L("A project is waiting", "Ein Projekt wartet")),
-            category(keyCategory, [settings, mute], news)
+            category(failedLockedCategory, [log, rollback, open, seen, muteHour, muteProject, mute], news),
+            category(waitingCategory, [deploy, open, seen, muteProject, mute], L("A project is waiting", "Ein Projekt wartet")),
+            category(keyCategory, [settings, seen, mute], news)
         ])
     }
     /// The same switch as "Notify for this project" in the project's detail, where it is undone.
