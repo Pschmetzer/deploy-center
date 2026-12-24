@@ -20,7 +20,7 @@ extension ClaudeConfig {
     static func restore(_ backup: String, to path: String) throws {
         let data = try Data(contentsOf: URL(fileURLWithPath: backup))
         guard (try? JSONSerialization.jsonObject(with: data)) is [String: Any] else { throw CocoaError(.fileReadCorruptFile) }
-        try write(data, to: path)
+        try ClaudeFiles.write(data, to: path)
     }
 }
 
