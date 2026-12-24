@@ -9,7 +9,7 @@ Deploy Center ist eine Mac-App und ein Bash-Skript, die als du laufen, mit deine
 ## Was es liest
 
 - **Deine Hosts**: Projekt- und Service-Listen, Deploys, Build-Logs und die Auto-Deploy-Einstellung von Vercel, Render und den Hosts zum Zuschalten ([providers/README.de.md](providers/README.de.md)), über den Login der `vercel`-CLI oder einen API-Key, den du angegeben hast.
-- **Deine Git-Hosts**: Commits, Vergleiche, Pull Requests, Check-Runs und Workflow-Dateinamen von GitHub (Login der `gh`-CLI) und für Repos dort von GitLab ([GITLAB.de.md](GITLAB.de.md)). Quellcode auf deiner Platte liest es nicht; für einen Bug-Scan oder Sicherheitscheck startet es Werkzeuge auf einem Klon, den du gewählt hast ([SCAN.de.md](SCAN.de.md)).
+- **Deine Git-Hosts**: Commits, Vergleiche, Pull Requests, Check-Runs und Workflow-Dateinamen von GitHub (Login der `gh`-CLI) und für Repos dort von GitLab ([GITLAB.de.md](GITLAB.de.md)). Quellcode auf deiner Platte liest es nicht von selbst; für einen Bug-Scan oder Sicherheitscheck startet es Werkzeuge auf einem Klon, den du gewählt hast ([SCAN.de.md](SCAN.de.md)). Bei `deploys codex` liest die Codex CLI eine temporäre Kopie des Standard-Branches.
 - **Deine eigenen Seiten**: ihre Icons und ein einfaches GET nach einem Deploy, wenn du `deploys verify` nutzt.
 - **Die Konfiguration auf deinem Mac**: `~/.config/deploys` (siehe unten) und die CLI-Logins, die schon da sind.
 
@@ -36,12 +36,15 @@ Alles, was von außen kommt (Projektnamen, Commit-Nachrichten, Build-Logs, eine 
 | Vercel, Render und die Hosts, die du zugeschaltet hast | die Aufrufe, die du auch im Dashboard machen würdest: Listen, Deploys, Logs, Starts und Rollbacks | immer, mit deinem Login; Starts nur per Klick oder einem Start-Befehl, den du ausführst |
 | GitHub, GitLab | die Aufrufe für Commits, Pull Requests und Checks | mit deinem `gh`- oder `glab`-Login oder Token |
 | deine eigenen Domains | ein GET für das Icon und die Seitenprüfung | nach einem Deploy mit `verify` und für Icons |
-| die Statusseiten von Vercel, Render und GitHub | ein einfaches GET, nichts von dir | die App, um zu sagen, ob ein Host gestört ist |
+| die Statusseiten von Vercel, Render, GitHub und den Hosts, die du zugeschaltet hast (Netlify, Cloudflare, DigitalOcean), von GitLab bei Repos dort | ein einfaches GET, nichts von dir | die App, um zu sagen, ob ein Host gestört ist; `deploys provider-status` fragt sie und die von Heroku, wenn du es ausführst |
 | `deploycenter.app/appcast.xml` | eine Update-Prüfung, ohne Systemprofil | einmal am Tag, abschaltbar; das Update selbst kommt von GitHub |
 | Anthropic | ein maskierter Log-Ausschnitt oder Commit-Titel, nur mit deinem eigenen Key oder deiner Routine | erst nachdem du Claude in der App, Autofix oder einen Scan eingerichtet hast, und nur wenn du fragst ([CLAUDE-IN-APP.md](CLAUDE-IN-APP.md#privacy), [AUTOFIX.de.md](AUTOFIX.de.md)) |
 | Anthropic, für Konflikte in Pull Requests | der Code eines PR-Branches mit Konflikt, über die `claude`-CLI mit deinem Login | erst nachdem du die Konfliktlösung von `deploys prs` eingeschaltet hast, die standardmäßig aus ist ([PRS.de.md](PRS.de.md)) |
 | deine Claude-Routine, für Konflikte in Pull Requests | Repo, PR-Nummer und -Link, Base- und Head-Branch, Head-Commit und der Grund des Fehlschlags; die Routine holt den Code selbst | nur mit `cloudResolve` an (standardmäßig aus); ist dann `autoResolve` aus, geht ein Konflikt direkt an die Routine, ohne die `claude`-CLI auf dem Mac ([PRS.de.md](PRS.de.md)) |
 | deine Claude-Routine, für einen roten Preview-Build nach einem Konflikt | dieselben Angaben und das Ende des Build-Logs, maskiert | nur mit `cloudResolve` an; `deploys prs set cloudTypecheck off` stoppt die Preview-Builds ([PRS.de.md](PRS.de.md)) |
+| OpenAI, über deine Codex CLI | der Code deiner Repos, den Codex liest | nur `deploys codex`: gestartet, geplant oder aus der App |
+| `rdap.org` (leitet an die Registry der Domain weiter) | die Namen deiner eigenen Domains | nur `deploys domains-expiry` |
+| `registry.npmjs.org` | die Namen neu hinzugefügter npm-Pakete | nur `deploys new-deps` |
 | OSV und Semgrep | Paketnamen und -versionen; das Regelwerk wird heruntergeladen | nur für den Sicherheitscheck ([SCAN.de.md](SCAN.de.md)) |
 | ein Webhook deiner Wahl | Projektnamen und Zahlen | nur wenn du die tägliche Zusammenfassung startest |
 

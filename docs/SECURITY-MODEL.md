@@ -7,7 +7,7 @@ A shorter walk-through with examples: [What Deploy Center reads, stores and send
 ## What it reads
 
 - **Your hosts**: project and service lists, deploys, build logs and the auto-deploy setting from Vercel, Render and the opt-in hosts ([providers/README.md](providers/README.md)), through the `vercel` CLI login or an API key you gave it.
-- **Your git hosts**: commits, compares, pull requests, check runs and workflow file names from GitHub (the `gh` CLI login) and, for repos there, GitLab ([GITLAB.md](GITLAB.md)). It never reads your source code on your disk; for a bug scan or a security check it starts tools on a clone you chose ([SCAN.md](SCAN.md)).
+- **Your git hosts**: commits, compares, pull requests, check runs and workflow file names from GitHub (the `gh` CLI login) and, for repos there, GitLab ([GITLAB.md](GITLAB.md)). It does not read your source code on your disk by itself; for a bug scan or a security check it starts tools on a clone you chose ([SCAN.md](SCAN.md)). With `deploys codex`, the Codex CLI reads a temporary copy of the default branch.
 - **Your own sites**: their icons, and a plain GET after a deploy when you use `deploys verify`.
 - **Your Mac's config**: `~/.config/deploys` (see below) and the CLI logins it already has.
 
@@ -34,12 +34,15 @@ Everything that comes from outside (project names, commit messages, build logs, 
 | Vercel, Render and the other hosts you turned on | the calls you would make in their dashboards: lists, deploys, logs, starts and rollbacks | always, with your login; starts only on a click or a start command you run |
 | GitHub, GitLab | the calls for commits, pull requests and checks | with your `gh` or `glab` login or token |
 | your own domains | a GET for the icon and the site check | after a deploy with `verify`, and for icons |
-| the status pages of Vercel, Render and GitHub | a plain GET, nothing of yours | the app, to say whether a host is down |
+| the status pages of Vercel, Render, GitHub and the hosts you turned on (Netlify, Cloudflare, DigitalOcean), GitLab's for repos there | a plain GET, nothing of yours | the app, to say whether a host is down; `deploys provider-status` asks them and Heroku's when you run it |
 | `deploycenter.app/appcast.xml` | an update check, no system profile | once a day, can be turned off; the update itself comes from GitHub |
 | Anthropic | a masked log excerpt or commit titles, only with your own key or routine | only after you set up Claude in the app, Autofix or a scan, and only when you ask ([CLAUDE-IN-APP.md](CLAUDE-IN-APP.md#privacy), [AUTOFIX.md](AUTOFIX.md)) |
 | Anthropic, for pull request conflicts | the code of a conflicting PR branch, through the `claude` CLI with your login | only after you turn on `deploys prs` conflict resolution, which is off by default ([PRS.md](PRS.md)) |
 | your Claude routine, for pull request conflicts | repo, PR number and link, base and head branch, head commit and why it failed; the routine fetches the code itself | only with `cloudResolve` on (off by default); with `autoResolve` off a conflict then goes straight to the routine, without the `claude` CLI on the Mac ([PRS.md](PRS.md)) |
 | your Claude routine, for a red preview build after a conflict | the same facts and the end of the build log, masked | only with `cloudResolve` on; `deploys prs set cloudTypecheck off` stops the preview builds ([PRS.md](PRS.md)) |
+| OpenAI, through your Codex CLI | the code of your repos that Codex reads | only `deploys codex`: run, scheduled or started in the app |
+| `rdap.org` (forwards to the domain's registry) | the names of your own domains | only `deploys domains-expiry` |
+| `registry.npmjs.org` | the names of newly added npm packages | only `deploys new-deps` |
 | OSV and Semgrep | package names and versions; the rule set is downloaded | only for the security check ([SCAN.md](SCAN.md)) |
 | a webhook you chose | project names and counts | only when you run the daily summary |
 
