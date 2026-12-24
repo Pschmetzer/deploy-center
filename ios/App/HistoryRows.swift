@@ -66,6 +66,16 @@ enum HistoryRows {
     }
 
     /// An SF Symbol per state, so the state reads without colour.
+    /// The filter or the period leaves no row.
+    static func nothingShown(_ f: HistoryFilter) -> String {
+        switch f {
+        case .all: return L("No deploys in this period", "Keine Deploys in diesem Zeitraum")
+        case .failed: return L("No failed deploys", "Keine fehlgeschlagenen Deploys")
+        case .live: return L("No deploy went live", "Kein Deploy ging live")
+        case .canceled: return L("No canceled deploys", "Keine abgebrochenen Deploys")
+        }
+    }
+
     static func stateIcon(_ r: DeployRecord) -> String {
         let s = r.state.lowercased()
         if r.failed { return "xmark.circle" }

@@ -91,6 +91,10 @@ struct DeployHistoryView: View {
                         ForEach(day.items) { r in rowLink(r, blocked: blocked, typical: typical) }
                     }
                 }
+                if !records.isEmpty && visible(records).isEmpty {
+                    if !query.isEmpty { ContentUnavailableView.search(text: query) }
+                    else { ContentUnavailableView(HistoryRows.nothingShown(filter), systemImage: "line.3.horizontal.decrease.circle") }
+                }
                 if records.count >= limit && limit < 60 && !store.offline {
                     Button { limit += 15; Task { await load() } } label: { Label(L("Load more", "Mehr laden"), systemImage: "arrow.down.circle") }
                 }
