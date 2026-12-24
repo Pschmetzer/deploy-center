@@ -21,7 +21,7 @@ Zuerst kommt, was baut, dann Fehlgeschlagenes, dann Wartendes, dann der Rest. Ti
 
 Ein zweiter Script Filter, `deploys-plan.sh` (Schlüsselwort `dcp`), liest `deploys plan --json`: Der erste Eintrag ist die
 Summe („3 builds, about $1.20“), danach ein Eintrag je Projekt mit seinem Preis. Die Zahlen sind eine Schätzung (Minuten mal
-der Satz, den du mit `deploys price set <vercel|render> <usd>` setzt); ein Projekt ohne Preis wird getrennt gezählt. ↵ zeigt
+der Satz, den du mit `deploys price set <provider> <usd>` setzt); ein Projekt ohne Preis wird getrennt gezählt. ↵ zeigt
 das Projekt in Deploy Center. Er startet nichts. Richte ihn wie den ersten Filter ein, mit eigenem Schlüsselwort.
 
 ## Was ein Rollback täte

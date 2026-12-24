@@ -64,6 +64,11 @@ ng_repos() {
       | select((.name as $n | $ign | index($n)) or ("\(.platform):\(.name)" as $q | $ign | index($q)) | not)
       | {repo, ref:(.ref // "main")}] | unique | .[] | select(.repo as $r | $skip | index($r) | not) | "\(.repo)\t\(.ref)"'
 }
+# ng_longest_first <field>: repo lines (stdin) with those whose .repos[repo].<field> (state in $st) is oldest first; a
+# repo that never had it comes before all. With more repos than scans a night, every one gets its turn.
+ng_longest_first() {
+  { echo "$st"; jq -R .; } | jq -rs --arg f "$1" '.[0] as $s | .[1:] | map(select(. != "")) | sort_by(split("\t")[0] as $r | $s.repos[$r][$f] // 0) | .[]'
+}
 # ng_prints <check file>: the findings with their fingerprints. No line numbers in them: lines move.
 ng_prints() {
   jq -c '{osv:[.osv.items[]? | {fp:"osv|\(.file)|\(.package)|\(.version)|\(.ids | join(","))", item:.}],
@@ -170,8 +175,9 @@ ng_review_all() {
         nf="$SCAN_DIR/checks/review-$(sc_slug "$repo")-$now.json"; mkdir -p "$SCAN_DIR/checks"
         printf '%s\n' "$files" | jq -R . | jq -sc --arg r "$repo" --arg b "$base" --arg h "$sha" --argjson ok "$rf" --argjson max "$NIGHTLY_REVIEW_FILES" \
           'map(select(. != "")) | {repo:$r, review:{base:$b, head:$h, reachable:$ok, files:.[0:$max], more:([length - $max, 0] | max)}}' > "$nf"
-        scans=$((scans + 1))
+        # Only a scan that started counts: a refused one (an open scan PR) leaves the budget to the next repo.
         if sid="$(ng_scan "$repo" "$br" "$(basename "$nf" .json)")"; then
+          scans=$((scans + 1))
           st2="$(sc_state | jq -r --arg i "$sid" '[.runs[] | select(.id == $i) | .status][0] // ""')"
           case "$st2" in
             pr|clean) done_=1; reviews=$((reviews + 1)); [ "$st2" != pr ] || tpr=$((tpr + 1)) ;;
@@ -185,7 +191,7 @@ ng_review_all() {
         + {reviewCode:(if $c == "" then null else $c end), reviewNote:(if $w == "" then null else $w end), reviewScanId:(if $sid == "" then (.repos[$r].reviewScanId // null) else $sid end)}')"
     ng_checkpoint
     echo "nightly: $repo: review ${code:-done}${sid:+, scan $sid}${why:+ ($why)}"
-  done <<< "$checked"
+  done < <(printf '%s' "$checked" | ng_longest_first reviewAt)
 }
 
 nightly_run() {
@@ -197,6 +203,8 @@ nightly_run() {
   # files under <config>/control of sessions that ended; a live session is never touched.
   if declare -F x_control_main >/dev/null; then json=0 x_control_main clean --days 1 2>&1 | sed 's/^/nightly: control: /' || true; fi
   ck_has osv-scanner || ck_has gitleaks || ck_has semgrep || { trap_pop; ng_unlock; die "No checker is installed: brew install osv-scanner gitleaks semgrep"; }
+  # A check or scan left "running" by a reboot would make ng_check skip its repo every night (they are only swept by scan status/list).
+  sc_reap 2>/dev/null || true; ck_reap 2>/dev/null || true
   cfg="$(ng_settings)"; fix="$(echo "$cfg" | jq -r .fix)"; st="$(ng_state)"; now="$(date +%s)"
   # What a run that broke off found and never notified.
   total="$(echo "$st" | jq -r '.unsent.new // 0')"; tleak="$(echo "$st" | jq -r '.unsent.leaks // 0')"; tpr="$(echo "$st" | jq -r '.unsent.prs // 0')"
@@ -246,8 +254,8 @@ nightly_run() {
         # Claude gets the new findings only: a file of the same shape as a check, for --findings.
         jq -n --arg r "$repo" --argjson n "$newfix" '{repo:$r, osv:{items:[$n[] | select(.fp | startswith("osv|")) | .item]}, semgrep:{items:[$n[] | select(.fp | startswith("sg|")) | .item]}}' \
           > "$SCAN_DIR/checks/$cid-new.json"
-        scans=$((scans + 1))
         if sid="$(ng_scan "$repo" "$br" "$cid-new")"; then
+          scans=$((scans + 1))
           # A scan that started and failed has looked at nothing: the findings are tried once more.
           if [ "$(sc_state | jq -r --arg i "$sid" '[.runs[] | select(.id == $i) | .status][0] // ""')" = failed ] \
              && [ "$(echo "$st" | jq -r --arg r "$repo" '.repos[$r].fixFails // 0')" = 0 ]; then code="refused"; reason="the scan failed; tried again next night"; fi
@@ -261,13 +269,13 @@ nightly_run() {
     st="$(echo "$st" | jq --arg r "$repo" --arg b "$br" --argjson t "$now" --arg c "$cid" --argjson s "$seen" --argjson rp "$rep" --argjson nl "$newleaks" \
       --argjson nf "$nfix" --arg sid "$sid" --arg why "$reason" --arg code "$code" \
       '.repos[$r] = (.repos[$r] // {}) + {fixFails:(if $why == "the scan failed; tried again next night" then 1 elif $sid == "" then (.repos[$r].fixFails // 0) else 0 end)}
-      | .repos[$r] += {at:$t, branch:$b, checkId:$c, seen:$s, reported:$rp, leaks:(((.repos[$r].leaks // []) + $nl) | unique),
+      | .repos[$r] += (if $sid == "" then {} else {fixAt:$t} end) + {at:$t, branch:$b, checkId:$c, seen:$s, reported:$rp, leaks:(((.repos[$r].leaks // []) + $nl) | unique),
         newFindings:$nf, newLeaks:($nl | length), scanId:(if $sid == "" then null else $sid end),
         code:(if $code == "" then null else $code end), note:(if $why == "" then null else $why end)}')"
     if [ -n "$sid" ] && [ "$(sc_state | jq -r --arg i "$sid" '[.runs[] | select(.id == $i) | .status][0] // ""')" = pr ]; then tpr=$((tpr + 1)); fi
     echo "nightly: $repo: $nfix new finding(s), $nleak new leak(s)${sid:+, scan $sid}${code:+ ($code${reason:+: $reason})}"
     ng_checkpoint
-  done < <(ng_repos)
+  done < <(ng_repos | ng_longest_first fixAt)
   # The weekly review: what is left of the Claude budget after the fixes.
   if [ "$(echo "$cfg" | jq -r .review)" = true ]; then ng_review_all; fi
   # Failing checks are notified when the set of failing repos changes, not every night.

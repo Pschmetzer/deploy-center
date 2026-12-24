@@ -221,7 +221,7 @@ extension VideoProject {
             else if Bundle.main.bundleIdentifier != nil { Notify.remind(L("Export is ready", "Export ist fertig"), out.lastPathComponent, id: "video-export") }
         case .failed(let why):
             note = L("Export failed: ", "Export fehlgeschlagen: ") + why
-            if Bundle.main.bundleIdentifier != nil, window == nil || !NSApp.isActive { Notify.remind(L("Video export failed", "Video-Export fehlgeschlagen"), out.lastPathComponent, id: "video-export") }
+            if Bundle.main.bundleIdentifier != nil, window == nil || !NSApp.isActive { Notify.remind(L("Video export failed", "Video-Export fehlgeschlagen"), out.lastPathComponent, id: "video-export", failed: true) }
         }
     }
 

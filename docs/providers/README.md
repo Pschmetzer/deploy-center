@@ -13,7 +13,7 @@ Vercel and Render are on by default; the others are opt-in (`deploys providers e
 | [DigitalOcean App Platform](digitalocean.md) | yes | no | yes | yes | yes | no |
 | [Coolify](coolify.md) | yes | yes | yes | yes | yes | no |
 | [Fly.io](fly.md) | no | no | no | no | no | no |
-| [Railway](railway.md) | no | no | yes | yes | yes | no |
+| [Railway](railway.md) | no | yes | yes | yes | yes | no |
 | [Heroku](heroku.md) | no | no | no | yes | yes | no |
 | [Firebase Hosting](firebase.md) | no | no | no | yes | no | no |
 | [GitHub Pages](ghpages.md) | no | no | yes | yes | yes | no |

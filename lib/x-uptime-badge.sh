@@ -44,7 +44,7 @@ x_uptime_badge_main() {
   done
   [ -n "$p" ] || die_usage "$usage"
   safe_name "$p"
-  jf="$(journal_file)"; now="$(date +%s)"
+  jf="$(journal_all_file)"; now="$(date +%s)"
   if [ -s "$jf" ]; then o="$(badge_outages "$now" "$days" "$p" < "$jf")"; else o="$(badge_outages "$now" "$days" "$p" < /dev/null)"; fi
   out="$(badge_from "$o" "$days")" || die "The journal could not be read."
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"

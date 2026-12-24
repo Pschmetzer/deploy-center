@@ -52,6 +52,8 @@ struct Row: View {
     var onPromote: (() -> Void)? = nil
     @State private var confirmingPromote = false
     var onUnpause: (() -> Void)? = nil
+    /// Variables changed since the live deploy (EnvChanged): "Redeploy …" opens the deploy question.
+    var onRedeploy: (() -> Void)? = nil
     @State private var confirmingUnpause = false
     var onDismissAutofix: (() -> Void)? = nil
     /// The first commit at which main stopped building (preview builds after merges).
@@ -179,10 +181,11 @@ struct Row: View {
                             .font(.caption.weight(.semibold)).foregroundStyle(Color.warningText).lineLimit(1)
                             .help(L("The preview build of main fails. Production is not affected.", "Der Preview-Build von main schlägt fehl. Die Live-Seite ist nicht betroffen."))
                     }
+                    EnvChangedNote(item: item, onRedeploy: onRedeploy)
                     if item.paused {
                         Label(L("Paused", "Pausiert"), systemImage: "pause.circle.fill")
                             .font(.caption.weight(.semibold)).foregroundStyle(Color.warningText).lineLimit(1)
-                            .help(L("Vercel paused this project: its production serves nothing.", "Vercel hat dieses Projekt pausiert: Die Live-Seite liefert nichts aus."))
+                            .help(L("\(item.platform.rawValue) paused this project: its production serves nothing.", "\(item.platform.rawValue) hat dieses Projekt pausiert: Die Live-Seite liefert nichts aus."))
                         if onUnpause != nil {
                             Button(L("Resume …", "Fortsetzen …")) { confirmingUnpause = true }
                                 .buttonStyle(.link).font(.caption)
@@ -195,10 +198,9 @@ struct Row: View {
                         }
                     }
                     if item.staged != nil {
-                        Label(L("Build not promoted", "Build nicht live geschaltet"), systemImage: "pause.circle")
+                        Label(item.stagedTitle, systemImage: "pause.circle")
                             .font(.caption.weight(.semibold)).foregroundStyle(Color.warningText).lineLimit(1)
-                            .help(L("Vercel finished a production build but did not put it live (automatic domain assignment is off, for example after a rollback).",
-                                    "Vercel hat einen Produktions-Build fertig, aber nicht live geschaltet (die automatische Domain-Zuweisung ist aus, z. B. nach einem Rollback)."))
+                            .help(item.stagedHelp)
                         if onPromote != nil {
                             Button(L("Promote …", "Live schalten …")) { confirmingPromote = true }
                                 .buttonStyle(.link).font(.caption)
@@ -206,8 +208,7 @@ struct Row: View {
                                     Button(L("Cancel", "Abbrechen"), role: .cancel) {}
                                     Button(L("Promote", "Live schalten")) { onPromote?() }
                                 } message: {
-                                    Text(L("\(Demo.mask(item.name)) serves the newest finished build at once, without a rebuild.",
-                                           "\(Demo.mask(item.name)) liefert sofort den neuesten fertigen Build aus, ohne neu zu bauen."))
+                                    Text(item.promoteQuestion)
                                 }
                         }
                     }
@@ -401,6 +402,10 @@ struct Row: View {
                 }
             }
             if let onLinkRepo, !item.deployable, item.repo == nil { Button(L("Link repo", "Repo verknüpfen"), action: onLinkRepo) }
+            // The row's own buttons; Resume and Promote open the same question.
+            if item.paused, onUnpause != nil { Button(L("Resume", "Fortsetzen")) { confirmingUnpause = true } }
+            if item.staged != nil, onPromote != nil { Button(L("Promote", "Live schalten")) { confirmingPromote = true } }
+            if let f = waitFix, waitWhy != nil, item.hasNewCommits, item.notShipping { Button(f.title, action: f.run) }
             if let showLog { Button(L("Build log", "Build-Log"), action: showLog) }
             if let blocker, let onShowBlocker, item.state == .queued { Button(QueueBlock.showTitle(blocker), action: onShowBlocker) }
             if case .failed = item.state, let onRetry { Button(L("Try again", "Nochmal versuchen"), action: onRetry) }
@@ -545,11 +550,24 @@ struct Row: View {
             + (perBuild.map { L(", about ", ", etwa ") + uiMoney($0) + L(" per build", " pro Build") } ?? "")
     }
 
+    /// The row's warnings and reasons in words, in the order they appear, for `spoken`.
+    static func stateTexts(_ i: Item, unread: Bool, slower: Int?, mainRedSince: String?, waitWhy: String?) -> [String] {
+        var parts: [String] = []
+        if unread { parts.append(L("new commits", "neue Commits")) }
+        if let slower { parts.append(L("build \(slower) % longer", "Build \(slower) % länger")) }
+        if let s = mainRedSince { parts.append(L("main is red since \(String(s.prefix(7)))", "main ist rot seit \(String(s.prefix(7)))")) }
+        if i.paused { parts.append(L("Paused", "Pausiert")) }
+        if i.staged != nil { parts.append(i.stagedTitle) }
+        if let w = waitWhy, i.hasNewCommits, i.notShipping { parts.append(w) }
+        return parts
+    }
+
     /// What VoiceOver says for the row: name, what waits, the last deploy and what runs now.
     private var spoken: String {
         var parts = [Demo.mask(item.name), Demo.on ? item.platform.rawValue : item.detail]
         if pinned { parts.append(L("pinned", "angeheftet")) }
         if let colorTag { parts.append(L("marked: ", "markiert: ") + Self.tagName(colorTag)) }
+        parts += Self.stateTexts(item, unread: unread, slower: slower, mainRedSince: mainRedSince, waitWhy: waitWhy)
         if item.hasNewCommits { parts.append(Self.waitingText(item)) }
         if item.headUnknown { parts.append(item.unknownText) }
         if item.hasNewCommits, item.risk?.isRed == true { parts.append(L("risky to ship", "riskant zum Ausliefern")) }

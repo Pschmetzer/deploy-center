@@ -117,6 +117,7 @@ Deploy …**.
 - `days`: `mon` … `sun`. Weglassen heißt jeder Tag.
 - `dates`: `YYYY-MM-DD`.
 - `from` / `to`: Ortszeit, `HH:MM`. Standard sind `00:00` und `24:00`. Ist `from` später als `to`, läuft die Regel über Mitternacht.
+- `projects`: Namen von Projekten; die Regel sperrt dann nur diese (weglassen heißt alle): `deploy-changed` überspringt sie und startet den Rest. Die allgemeine Prüfung (`deploys window`) lässt solche Regeln außen vor.
 - `reason`: der angezeigte Text. Ohne ihn wird die Regel beschrieben, z. B. `fri 15:00–24:00`.
 
 In einem gesperrten Fenster weigern sich diese Befehle, Produktions-Deploys zu starten:

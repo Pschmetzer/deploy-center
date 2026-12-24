@@ -1,0 +1,1 @@
+- `deploys prs`: with ignoreChecks on, a branch behind its base is brought up to date whatever its checks say; a failed start of the Claude routine is named in the skip (HTTP code, next try) instead of "with the Claude routine"; `prs drop-check` has a test that only the named check leaves the protection and the rulesets.

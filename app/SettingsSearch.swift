@@ -33,6 +33,7 @@ enum SettingsSearch {
         Entry(en: "Background jobs", de: "Hintergrund-Jobs", tab: .deploy, anchor: "jobs", words: "launchd morning morgenbericht disk speicher backup sicherung"),
         Entry(en: "Costs and budget", de: "Kosten und Budget", tab: .costs, words: "money geld budget prices preise savings ersparnis"),
         Entry(en: "Claude accounts", de: "Claude-Konten", tab: .claude, anchor: "claudeAI", words: "claude.ai account"),
+        Entry(en: "What Claude may do without asking", de: "Was Claude ohne Nachfrage darf", tab: .claude, anchor: "approvals", words: "permission approve bypass auto mode freigabe bestätigen fenster modus"),
         Entry(en: "Autofix", de: "Autofix", tab: .claude, anchor: "autofix", words: "failed build fehlgeschlagen fix"),
         Entry(en: "Nightly check", de: "Nächtliche Prüfung", tab: .claude, anchor: "nightly", words: "repo leak secrets"),
         Entry(en: "Codex bug scan", de: "Codex-Bugsuche", tab: .claude, anchor: "codex", words: "codex openai bugs scan prüfen"),

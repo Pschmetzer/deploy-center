@@ -131,6 +131,16 @@ expect "key is repo#pr:headOid" "$(jq -r '.prs[] | select(.pr == 1) | .key' <<<"
 expect "summary" "$(jq -c '.summary | {open, conflicts, unknown, ready, red, draft}' <<<"$j")" '{"open":13,"conflicts":5,"unknown":1,"ready":2,"red":1,"draft":1}'
 expect "one search for every repo" "$(grep -c 'author:@me' "$tmp/gh.log")" 1
 expect "automatic parts are off by default" "$(jq -c '.settings | [.autoResolve, .autoMerge]' <<<"$j")" '[false,false]'
+# ignoreChecks: a branch behind its base is brought up to date whatever its checks say (red, or never run)
+{ node 31 feat/b-red MERGEABLE BEHIND FAILURE; node 32 feat/b-pend MERGEABLE BEHIND PENDING; node 33 feat/b-none MERGEABLE BEHIND null; } \
+  | jq -sc '{data: {viewer: {login: "octo"}, search: {issueCount: length, nodes: .}}}' > "$tmp/answer.json"
+jb() { jq -r --argjson n "$1" '.prs[] | select(.pr == $n) | .state' <<<"$jb_out"; }
+jb_out="$(cli prs --json)"
+expect "BEHIND with red or pending checks stay red/pending without ignoreChecks" "$(jb 31),$(jb 32)" "red,pending"
+cli prs set ignoreChecks on >/dev/null
+jb_out="$(cli prs --json)"
+expect "ignoreChecks: behind whatever the checks say" "$(jb 31),$(jb 32),$(jb 33)" "behind,behind,behind"
+cli prs set ignoreChecks off >/dev/null; answer
 txt="$(cli prs)"
 expect "text: a row" "$(grep -c 'conflict  acme/web#1  ' <<<"$txt")" 1
 cli prs deny acme/web >/dev/null
@@ -289,6 +299,12 @@ expect "cloud: the payload names the PR, its head and why it failed here" \
   "$(grep -c "^pull request: 11$" "$tmp/curl.log"):$(grep -c "^head commit: $(oid feat/fail)$" "$tmp/curl.log"):$(grep -c '^why it failed on the Mac: conflict markers left in a.txt$' "$tmp/curl.log")" "1:1:1"
 expect "cloud: in the journal" "$(jq -r 'select(.name == "acme/web#11") | .result' "$DEPLOYS_JOURNAL" | tail -1)" handed
 cli prs run --yes >/dev/null
+# A start that failed: nobody works on it, and the skip says so (not "with the Claude routine").
+jq '.cloud[$k] |= (.status = "failed" | .error = "HTTP 500: boom")' --arg k "$ckey" "$DEPLOYS_CONFIG/prs-state.json" > "$tmp/s.json" && mv "$tmp/s.json" "$DEPLOYS_CONFIG/prs-state.json"
+cli prs run --yes >/dev/null
+state="$(cat "$DEPLOYS_CONFIG/prs-state.json")"
+expect "cloud: a failed start is named in the skip" "$(skip 11 | sed 's/ at [0-9:]*$/ at HH:MM/')" "the Claude routine did not start (HTTP 500), next try at HH:MM"
+jq '.cloud[$k] |= (.status = "fired" | del(.error))' --arg k "$ckey" "$DEPLOYS_CONFIG/prs-state.json" > "$tmp/s.json" && mv "$tmp/s.json" "$DEPLOYS_CONFIG/prs-state.json"
 expect "cloud: not again while the session works (under 90 minutes)" "$(cfired)" 1
 DEPLOYS_NOW=$(( $(date +%s) + 5500 )) cli prs run --yes >/dev/null
 expect "cloud: the head did not move in 90 minutes: handed over again" "$(cfired):$(jq -r --arg k "$ckey" '.cloud[$k].tries' "$DEPLOYS_CONFIG/prs-state.json")" "2:2"
@@ -596,6 +612,35 @@ cli prs set autoMerge on >/dev/null; cli prs set readyDrafts on >/dev/null
 DEPLOYS_PRS_FORCE=1 cli prs run --yes >/dev/null; DEPLOYS_PRS_FORCE=1 cli prs run --yes >/dev/null
 expect "drafts: marked ready once, not again when it is a draft again" "$(grep -c '^pr ready 40' "$tmp/gh.log")" 1
 cli prs set autoMerge off >/dev/null; cli prs set readyDrafts off >/dev/null
+
+# --- the Claude notification text and merge errors (direct calls of the functions) ---
+cat > "$tmp/fn-test.sh" <<'SH'
+for f in prs_claude_down_text prs_merge_method prs_gh_merge; do eval "$(sed -n "/^$f()/,/^}/p" "$1")"; done
+disk_de() { [ "$DE" = 1 ]; }
+row='{"pr":7,"headOid":"abc","methods":["merge"]}'
+DE=1; prs_claude_down_text "Claude is not available: You have hit your weekly limit"
+DE=1; prs_claude_down_text "Claude is not available: not logged in"
+DE=0; prs_claude_down_text "Claude is not available: you are signed out"
+DE=0; prs_claude_down_text "Claude is not available: timed out"
+gh() { case "$*" in "pr merge"*) echo "read tcp 1.2.3.4: connection reset by peer" >&2; return 1 ;; *) echo "$MERGED" ;; esac; }
+MERGED=true; prs_gh_merge "$row" a/b; echo " rc=$?"
+MERGED=false; prs_gh_merge "$row" a/b; echo " rc=$?"
+gh() { case "$*" in "pr merge"*) echo "Pull request is part of a stack" >&2; return 1 ;; esac; }
+prs_gh_merge "$row" a/b; echo " rc=$?"
+DE=0; prs_claude_down_text "Claude is not available: no answer (signed out?)"
+gh() { case "$*" in "pr merge"*) echo "policy refused for acme/timeouts and acme/fullstack" >&2; return 1 ;; *) echo false ;; esac; }
+prs_gh_merge "$row" a/b; echo " rc=$?"
+SH
+res="$(bash "$tmp/fn-test.sh" lib/prsfix.sh 2>&1)"
+expect "notify: German limit" "$(sed -n 1p <<<"$res" | cut -c1-15)" "Claude im Limit"
+expect "notify: German signed out names it" "$(sed -n 2p <<<"$res" | cut -c1-21)" "Claude ist abgemeldet"
+expect "notify: English, one language" "$(sed -n 3p <<<"$res")" "Claude is signed out. Conflicts wait. Click your account in Deploy Center to sign in."
+expect "notify: no answer" "$(sed -n 4p <<<"$res" | cut -c1-31)" "Claude gave no answer. Conflict"
+expect "merge: network error but merged = success" "$(sed -n 5p <<<"$res")" "merge"
+expect "merge: network error, not merged: no attempt" "$(grep -c '^network: read tcp 1.2.3.4: connection reset by peer rc=1' <<<"$res")" 1
+expect "notify: a probe with no answer is not called signed out" "$(grep -c '^Claude gave no answer' <<<"$res")" 2
+expect "merge: repo names do not look like network or stack errors" "$(grep -c '^policy refused for acme/timeouts and acme/fullstack rc=1' <<<"$res")" 1
+expect "merge: stack refusal is named" "$(grep -c 'stack: part of a stack, merge it in GitHub' <<<"$res")" 1
 
 [ "$fails" = 0 ] && echo "prs-tests: all ok" || echo "prs-tests: $fails failed"
 [ "$fails" = 0 ]

@@ -11,6 +11,7 @@ check(DeployRule.building(live: "READY", latest: "BUILDING"), "newest attempt bu
 check(DeployRule.building(live: "queued", latest: nil), "live attempt builds")
 check(!DeployRule.building(live: "READY", latest: "ERROR"), "an error is not building")
 check(DeployRule.failed(latest: "ERROR", building: false), "an error failed")
+check(DeployRule.failed(latest: "BLOCKED", building: false), "a deploy Vercel blocked failed")
 check(!DeployRule.failed(latest: "ERROR", building: true), "nothing failed while it builds")
 check(!DeployRule.failed(latest: "canceled", building: false), "canceled is neutral")
 check(!DeployRule.failed(latest: "READY", building: false), "ready is not failed")

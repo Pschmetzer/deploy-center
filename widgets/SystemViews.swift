@@ -11,18 +11,22 @@ struct SmallView: View {
         VStack(alignment: .leading, spacing: 4) {
             Header(snap: snap, date: date, compact: true)
             Spacer(minLength: 0)
-            BigNumber(snap: snap, date: date, size: 44)
-            Text(snap.waitingPRs == 1 ? w("PR waiting", "PR wartet") : w("PRs waiting", "PRs warten")).font(.caption.weight(.medium))
-                .lineLimit(1).minimumScaleFactor(0.7)
-            Text(w.n(snap.waitingProjects, ("project", "Projekt"), ("projects", "Projekte"))).font(.caption2).foregroundStyle(.secondary)
-                .lineLimit(1).minimumScaleFactor(0.7)
-            if snap.notListed {
-                Text(w.notListed).font(.caption2).foregroundStyle(.secondary).lineLimit(2).minimumScaleFactor(0.7)
-            } else { StatusLine(snap: snap) }
+            if snap.onlyFailed == true {
+                FailedSummary(snap: snap, date: date, size: 44)
+            } else {
+                BigNumber(snap: snap, date: date, size: 44)
+                Text(snap.waitingPRs == 1 ? w("PR waiting", "PR wartet") : w("PRs waiting", "PRs warten")).font(.caption.weight(.medium))
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                Text(w.n(snap.waitingProjects, ("project", "Projekt"), ("projects", "Projekte"))).font(.caption2).foregroundStyle(.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                if snap.notListed {
+                    Text(w.notListed).font(.caption2).foregroundStyle(.secondary).lineLimit(2).minimumScaleFactor(0.7)
+                } else { StatusLine(snap: snap) }
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(snap.spoken(w))
+        .accessibilityLabel(snap.spoken(w, at: date))
     }
 }
 
@@ -38,11 +42,15 @@ struct ListView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Header(snap: snap, date: date, compact: true)
                 Spacer(minLength: 0)
-                BigNumber(snap: snap, date: date, size: 36)
-                Text(snap.waitingPRs == 1 ? w("PR waiting", "PR wartet") : w("PRs waiting", "PRs warten")).font(.caption.weight(.medium))
-                    .lineLimit(1).minimumScaleFactor(0.7)
-                Text(w.n(snap.waitingProjects, ("project", "Projekt"), ("projects", "Projekte"))).font(.caption2).foregroundStyle(.secondary)
-                    .lineLimit(1).minimumScaleFactor(0.7)
+                if snap.onlyFailed == true {
+                    FailedSummary(snap: snap, date: date, size: 36)
+                } else {
+                    BigNumber(snap: snap, date: date, size: 36)
+                    Text(snap.waitingPRs == 1 ? w("PR waiting", "PR wartet") : w("PRs waiting", "PRs warten")).font(.caption.weight(.medium))
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                    Text(w.n(snap.waitingProjects, ("project", "Projekt"), ("projects", "Projekte"))).font(.caption2).foregroundStyle(.secondary)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                }
                 if let s = snap.saving, s.after < s.before {
                     Text(w("≈ \(money(s.month, w))/mo saved", "≈ \(money(s.month, w))/Monat gespart"))
                         .font(.caption2.weight(.semibold)).goodText()
@@ -52,11 +60,15 @@ struct ListView: View {
             // Grows with the text size.
             .frame(minWidth: 0, idealWidth: columnWidth, maxWidth: columnWidth, alignment: .leading)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(snap.spoken(w))
+            .accessibilityLabel(snap.spoken(w, at: date))
             VStack(alignment: .leading, spacing: 7) {
                 if snap.projects.isEmpty {
                     Spacer()
-                    Text(snap.notListed ? w.notListed : snap.unknownCount > 0 ? w.unknownState(snap.unknownCount) : w("Nothing waits.", "Nichts wartet.")).font(.callout).foregroundStyle(.secondary)
+                    // Only failed: a cut list can lack every failed row while the failures are still counted.
+                    Text(snap.onlyFailed != true ? (snap.notListed ? w.notListed : snap.unknownCount > 0 ? w.unknownState(snap.unknownCount) : w("Nothing waits.", "Nichts wartet."))
+                         : snap.failed > 0 ? w.n(snap.failed, ("failed deploy", "fehlgeschlagener Deploy"), ("failed deploys", "fehlgeschlagene Deploys"))
+                         : snap.failureLine(stale: snap.isStale(at: date)))
+                        .font(.callout).foregroundStyle(.secondary)
                     // Old data (iPhone only, see isStale): the app reads the list again.
                     if snap.isStale(at: date), let url = URL(string: "deploycenter://reload") {
                         Link(destination: url) { Label(w("Check now", "Jetzt prüfen"), systemImage: "arrow.clockwise").font(.caption.weight(.semibold)) }
@@ -92,6 +104,21 @@ struct ListView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// In place of the waiting numbers when the widget shows only failed deploys: the failures, or why there is no number.
+struct FailedSummary: View {
+    let snap: DeploySnapshot
+    let date: Date
+    let size: CGFloat
+    var body: some View {
+        let stale = snap.isStale(at: date)
+        if snap.failed > 0 {
+            BigNumber(snap: snap, date: date, size: size)
+        }
+        Text(snap.failureLine(stale: stale)).font(.caption.weight(.medium))
+            .lineLimit(2).minimumScaleFactor(0.7)
     }
 }
 
@@ -150,7 +177,7 @@ struct AccessoryView: View {
             // Old data is marked: a clock instead of the state, "old" in the texts.
             let stale = s.isStale(at: date)
             let age = stale ? w(" · old", " · alt") : ""
-            let spoken = s.spoken(w) + (stale ? w(" Out of date.", " Veraltet.") : "")
+            let spoken = s.spoken(w, at: date) + (stale ? w(" Out of date.", " Veraltet.") : "")
             switch family {
             case .accessoryCircular:
                 ZStack {

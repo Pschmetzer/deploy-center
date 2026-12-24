@@ -61,7 +61,7 @@ x_slowbuilds_main() {
     esac
     shift
   done
-  jf="$(journal_file)"
+  jf="$(journal_all_file)"
   if [ -s "$jf" ]; then out="$(slowbuilds_from "$(date +%s)" "$days" "$recent" "$thr" "$project" < "$jf")"; else out="$(slowbuilds_from "$(date +%s)" "$days" "$recent" "$thr" "$project" < /dev/null)"; fi
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else slowbuilds_print <<<"$out"; fi
   [ "$(jq .slower <<<"$out")" = 0 ]

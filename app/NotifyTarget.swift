@@ -8,7 +8,13 @@ enum NotifyTarget {
     /// as for every other note. Pure.
     static func url(id: String, info: [AnyHashable: Any]) -> URL? {
         if id.hasPrefix("sessions-") { return (info["url"] as? String).flatMap(URL.init(string:)) ?? URL(string: "deploycenter://sessions") }
-        if id.hasPrefix("control-") { return URL(string: "deploycenter://control") }
+        if id.hasPrefix("control-") {
+            // "control-asking-<session>", "control-stuck-<session>:<reason>": the row to mark. "control-memory" names none.
+            let parts = id.split(separator: "-", maxSplits: 2)
+            var link = URLComponents(string: "deploycenter://control")
+            if parts.count == 3 { link?.queryItems = [URLQueryItem(name: "session", value: String(parts[2].prefix { $0 != ":" }))] }
+            return link?.url
+        }
         if id.hasPrefix("desktop-session") { return URL(string: "deploycenter://hub") }
         guard id.hasPrefix("prs-") else { return nil }
         // "prs-conflict:owner/name#12:<head>"; a bundle of several has no such part.

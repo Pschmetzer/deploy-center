@@ -7,7 +7,7 @@ import SwiftUI
 import WidgetKit
 
 struct ClaudeStateWidget: Widget {
-    static let kind = "DeployCenterClaude"
+    static let kind = DeploySnapshot.claudeKind
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: Self.kind, provider: Provider()) { ClaudeStateWidgetView(entry: $0) }
             .configurationDisplayName(galleryWords("Claude state", "Claude-Zustand"))

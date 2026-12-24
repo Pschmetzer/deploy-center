@@ -441,6 +441,8 @@ EOF3
 # paused check also holds the Claude Code session that waits for it. perf/checks-paused.tsv holds
 # "root<TAB>pid<TAB>start time<TAB>paused at"; only the same process (start time) gets its SIGCONT. A process that was
 # already stopped (a debugger, the app's "Relieve") is left as it is. `deploys perf resume --yes` continues all.
+# `deploys` defines plural; lib/perf.sh run alone (the tests, the agent) needs it too.
+declare -F plural >/dev/null || plural() { if [ "$1" = 1 ]; then echo "$1 $2"; else echo "$1 $3"; fi; }
 perf_paused_file() { echo "$PERF_DIR/checks-paused.tsv"; }
 perf_pause_journal() { declare -F journal_add >/dev/null || return 0; journal_add local "$1" "$2" "$3" 2>/dev/null || true; }
 perf_pause_cont() {  # perf_pause_cont <root> <reason>: SIGCONT for that run's paused processes, drop them from the file
@@ -585,7 +587,7 @@ perf_resume_main() {
     jq -r --argjson n "$(perf_now)" '.[] | "paused  \(.name)  (\(.procs | length) processes, resumes by itself in \(((.deadline // 0) - $n) / 60 | if . < 0 then 0 else floor end) min)"' "$f"
     echo "deploys perf resume --yes resumes them now."; return 0
   fi
-  n="$(perf_relief_resume all)"; echo "perf resume: $n processes resumed."
+  n="$(perf_relief_resume all)"; echo "perf resume: $(plural "$n" process processes) resumed."
 }
 
 perf_hook_json() {  # the PreToolUse entry for ~/.claude/settings.json
@@ -593,7 +595,7 @@ perf_hook_json() {  # the PreToolUse entry for ~/.claude/settings.json
 }
 
 perfclean_main() {
-  local sub="$1"; shift
+  local sub="$1" c r; shift
   case "$sub" in
     clean) perf_clean_main "$@" ;;
     reap) perf_reap_main "$@" ;;
@@ -618,6 +620,8 @@ perfclean_main() {
     uninstall)
       declare -F job_off >/dev/null || { echo "perf uninstall runs through deploys." >&2; return 1; }
       ! declare -F perfstore_archive >/dev/null || perfstore_archive
-      job_off "$PERF_LABEL"; echo "Removed $PERF_LABEL." ;;
+      # The agent's tick is what continues check runs the load brake stopped; without it they stay frozen for good.
+      c=0; if [ -f "$(perf_paused_file)" ]; then for r in $(cut -f1 "$(perf_paused_file)" | sort -u); do c=$((c + $(perf_pause_cont "$r" "perf uninstall"))); done; fi
+      job_off "$PERF_LABEL"; echo "Removed $PERF_LABEL."; [ "$c" = 0 ] || echo "Continued $(plural "$c" "paused check process" "paused check processes")." ;;
   esac
 }

@@ -73,6 +73,12 @@ import SwiftUI
         Task { await hub.refreshCloud() }
         spin { hub.cloudError == nil }
         expect("hub cloud read again", "\(hub.cloud.count) \(hub.cloudAt?.timeIntervalSince1970 ?? 0) \(hub.cloudError ?? "nil")", "1 500.0 nil")
+
+        // What happened to one session is said under that session only.
+        Tool.testRunner = { _ in throw ToolError(message: "offline") }
+        Task { _ = await hub.send("hi", to: HubSession(id: "s2", name: "shop", folder: "/tmp", status: .working, account: "default")) }
+        spin { hub.notes["s2"] != nil }
+        expect("hub note stays with its session", "\(hub.notes["s2"] ?? "nil")|\(hub.notes["s3"] ?? "nil")|\(hub.notes[""] ?? "nil")", "offline|nil|nil")
         Tool.testRunner = nil
     }
 }

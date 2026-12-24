@@ -88,14 +88,19 @@ prisma_heal() {
     ver="$(jq -r '(.devDependencies.prisma // .dependencies.prisma // "latest") | ltrimstr("^") | ltrimstr("~")' package.json)" && [ -n "$ver" ] || exit 4
     schema="$(find "${dir#"$pk"/}" -maxdepth 1 -name '*.prisma' | head -n 1)"
     [ -n "$schema" ] || exit 4
+    # First the connection itself: a database that cannot be reached, an npx error or a changed CLI flag is not a verdict
+    # on the migration (exit 5). Only the check's own exception below means "not an already-exists failure" (exit 3).
+    printf 'SELECT 1;' | npx --yes "prisma@$ver" db execute --stdin --schema "$schema" >/dev/null 2>&1 || exit 5
     # Only a failure on an object that already exists is retried: the migration's own log in the database says so.
     printf "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM _prisma_migrations WHERE migration_name = '%s' AND finished_at IS NULL AND rolled_back_at IS NULL AND logs ~ '42701|42710|42P07') THEN RAISE EXCEPTION 'not an already-exists failure'; END IF; END \$\$;" "$mig" \
-      | npx --yes "prisma@$ver" db execute --stdin --schema "$schema" >/dev/null 2>&1 || exit 3
+      | npx --yes "prisma@$ver" db execute --stdin --schema "$schema" >"$tmp/chk" 2>&1 \
+      || { grep -q 'not an already-exists failure' "$tmp/chk" && exit 3; exit 5; }
     npx --yes "prisma@$ver" migrate resolve --rolled-back "$mig" --schema "$schema" </dev/null >/dev/null 2>&1 ) </dev/null >/dev/null 2>&1
   rc=$?; rm -rf "$tmp"
   case "$rc" in
     0) ;;
     3) PRISMA_HEAL_WHY="migration $mig did not fail on an object that already exists (42701, 42710, 42P07); resolve it by hand"; return 1 ;;
+    5) PRISMA_HEAL_WHY="migration $mig could not be checked: the database was not reachable from here (or prisma failed to run the check); nothing was changed: prisma migrate resolve --rolled-back $mig"; return 1 ;;
     *) PRISMA_HEAL_WHY="migration $mig could not be marked rolled back from here (vercel env pull or prisma failed): prisma migrate resolve --rolled-back $mig"; return 1 ;;
   esac
   # Written before the deploy: a crash after this resolves and deploys nothing again.

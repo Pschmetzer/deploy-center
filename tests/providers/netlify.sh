@@ -167,6 +167,11 @@ expect "rule: the production-only line counts" "$(rule '[build]\n  ignore = "[ \
 expect "rule: the production-only line as a literal string counts" "$(rule '[build]\n  ignore = \047[ "$CONTEXT" = production ] && [ -z "$INCOMING_HOOK_TITLE" ]\047\n')" yes
 expect "rule: a rule that only skips previews does not count" "$(rule '[build]\n  ignore = "[ \\"$CONTEXT\\" != production ] && [ -z \\"$INCOMING_HOOK_TITLE\\" ]"\n')" no
 expect "rule: a reversed test does not count" "$(rule '[build]\n  ignore = "[ -n \\"$INCOMING_HOOK_TITLE\\" ]"\n')" no
+expect "rule: the guide's test -z line counts" "$(rule '[build]\n  ignore = \047test -z "$INCOMING_HOOK_TITLE"\047\n')" yes
+expect "rule: test -z as a basic string counts" "$(rule '[build]\n  ignore = "test -z \\"$INCOMING_HOOK_TITLE\\""\n')" yes
+expect "rule: [ -z ] as a literal string counts" "$(rule '[build]\n  ignore = \047[ -z "$INCOMING_HOOK_TITLE" ]\047\n')" yes
+expect "rule: test -n does not count" "$(rule '[build]\n  ignore = \047test -n "$INCOMING_HOOK_TITLE"\047\n')" no
+expect "rule: an empty line in [build] is no rule" "$(rule '[build]\n\n  command = "x"\n')" no
 # --all: each site, one failing does not stop the next, and the exit code says so.
 out="$( netlify_sites() { echo '[{"id":"s-a"},{"id":"s-b"}]'; }; netlify_off_one() { echo "off $1"; [ "$1" = s-b ]; }
         netlify_off --all 2>&1 )"; rc=$?

@@ -142,6 +142,9 @@ printf '{"at":"%s","platform":"vercel","name":"web","result":"live","seconds":12
 hc="$(lib host_compare_from "$(date +%s)" 30 '{"render":0.01,"netlify":0.007}' < "$tmp/hc.jsonl")"
 expect "host-compare: minutes, costs, cheapest" "$(jq -c '.projects[0] | [.minutesPerMonth, .costs.render, .cheapest]' <<<"$hc")" '[5,0.05,"netlify"]'
 expect "host-compare: a bad --price" "$(d host-compare --price x >/dev/null 2>&1; echo $?)" "2"
+mkdir -p "$tmp/hcp"; printf '{"netlifyUsdPerMinute":0.007,"renderUsdPerMinute":0.01}' > "$tmp/hcp/prices.json"
+expect "host-compare: every <p>UsdPerMinute of prices.json is read" "$(DEPLOYS_CONFIG="$tmp/hcp" lib host_compare_prices)" '{"netlify":0.007,"render":0.01}'
+expect "host-compare: DEPLOYS_<P>_USD_PER_MIN for any platform" "$(DEPLOYS_FLY_USD_PER_MIN=0.2 DEPLOYS_CONFIG="$tmp/hcp" lib host_compare_prices | jq -c .fly)" "0.2"
 has "host-compare: no price known" "$(DEPLOYS_JOURNAL="$tmp/hc.jsonl" d host-compare)" "No price of a build minute"
 
 # tag-live and comment-live: nothing without --yes, a fake gh with it, a comment once

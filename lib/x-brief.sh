@@ -31,7 +31,7 @@ x_brief_main() {
   prom="$(brief_read promises.json '[.[] | select(.project == $p) | {due, text}]' "$p")"
   parked="$(brief_read parked.json '[.[] | select(.project == $p) | {sha, reason}]' "$p")"
   state="$("$SELF" state "$p" show </dev/null 2>/dev/null)" || state=""
-  j="$(journal_file)"
+  j="$(journal_all_file)"
   [ ! -s "$j" ] || deploys="$(jq -Rnc --arg p "$p" '[inputs | fromjson? | objects | select(.name == $p) | {at, result, detail: (.detail // "" | tostring | .[0:120])}] | .[-5:] | reverse' "$j")" || deploys='[]'
   if [ "$offline" = 0 ]; then
     if ! repo="$(all_json | jq -r --arg p "$p" '[.[] | select(.name == $p) | .repo // empty][0] // empty')"; then

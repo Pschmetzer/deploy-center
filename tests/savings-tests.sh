@@ -112,14 +112,20 @@ sv_projects() { echo '[{"platform":"vercel","name":"web","id":"web","repo":"me/w
 sv_costs() { echo '{"buildsComplete":true,"projects":[{"name":"web","build":0.6,"builds":3}]}'; }
 facts="$(sv_facts ledger 30)"
 expect "facts: one document with every project, rates from the environment" \
-  "$(echo "$facts" | jq -c '{n:(.projects | length), bare:.projects[0].pushes, r:.rates}')" '{"n":2,"bare":null,"r":{"vercelUsdPerMinute":null,"renderUsdPerMinute":null}}'
+  "$(echo "$facts" | jq -cS '{n:(.projects | length), bare:.projects[0].pushes, r:.rates}')" '{"bare":null,"n":2,"r":{"renderUsdPerMinute":null,"vercelUsdPerMinute":null}}'
 expect "facts to ledger: pushes since off, the built one not skipped" "$(echo "$facts" | sv_ledger_from | jq -c '.projects[0] | {pushes, skipped, usdPerBuild}')" \
   '{"pushes":3,"skipped":3,"usdPerBuild":0.2}'
 expect "facts for simulate: a project without a repo is named" \
   "$(DEPLOYS_RENDER_USD_PER_MIN=0.02 sv_facts simulate 30 | jq -c '{bare:(.projects[] | select(.name == "bare") | .pushes.error), r:.rates.renderUsdPerMinute}')" \
   '{"bare":"no GitHub repo and branch known","r":0.02}'
 expect "print: a line a person can read" "$(echo "$led" | sv_print | head -n 1)" \
-  'Since 2026-01-20: ≈ $0.8 saved, 6 builds skipped (12 Vercel build minutes, 10 Render pipeline minutes).'
+  'Since 2026-01-20: ≈ at least $0.8 (some projects have no price: deploys price set) saved, 6 builds skipped (12 Vercel build minutes, 10 Render pipeline minutes).'
+# [dc-task:1682190267] an incomplete total is a lower bound, no price at all is "?", a missing duration is "?", never null
+none="$(echo "$sim" | jq -c '.projects |= map(.autoMonth.usd = null | .dailyMonth.usd = null) | .total.autoMonth.usd = 0 | .total.dailyMonth.usd = 0')"
+expect "print: simulate with no price at all says ?, not \$0" "$(echo "$none" | sv_print | grep -c 'would cost ≈ ? a month; deploying once a day ≈ ?\.')" "1"
+expect "print: simulate with some prices says at least" "$(echo "$sim" | sv_print | grep -c 'would cost ≈ at least \$3.2 (some projects have no price')" "1"
+expect "markdown: simulate with some prices says at least" "$(echo "$sim" | sv_markdown | grep -c 'about at least \$3.2')" "1"
+expect "print: ledger with no known minutes prints ?, not null" "$(echo "$led" | jq -c '.total.vercelMinutes = null' | sv_print | grep -c 'null')" "0"
 
 # --- the commands ---
 cli() { env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" NO_COLOR=1 /bin/bash ./deploys "$@" 2>&1; }
@@ -197,6 +203,37 @@ expect "CLI-041: without gh, each GitHub project says so (no stop for all)" \
   expect "--platform: narrows the text report" "$(savings_main simulate --platform render | grep -c '(vercel)')" "0"
   exit "$fails"
 ); fails=$?
+
+# --- nothing read is never "nothing saved" ---
+(
+  unset -f sv_projects; . ./lib/savings.sh
+  all_json() { echo '[]'; return 1; }
+  out="$(set +e; savings_main ledger --format json 2>/dev/null)"; rc=$?
+  expect "ledger: unreadable projects fail the command" "$([ "$rc" != 0 ] && echo failed):$out" "failed:"
+  exit "$fails"
+); fails=$?
+
+# A host whose build history cannot be read: no push counts as skipped, and the reason is named.
+for b in '{"error":"Vercel deployments could not be read"}' null; do
+  nb="$(jq --argjson b "$b" '(.projects[] | select(.name == "web") | .builds) = $b' "$fx/ledger-facts.json" | sv_ledger_from)"
+  expect "ledger: builds unreadable ($b): none skipped, reason named" \
+    "$(echo "$nb" | jq -c '{s:(.projects[] | select(.name == "web") | [.skipped, (.problem | test("could not be read"))]), t:.total.skipped}')" \
+    '{"s":[0,true],"t":2}'
+done
+expect "print: the reason is said" "$(echo "$nb" | sv_print | grep -c 'web.*could not be read')" 1
+expect "Vercel builds: an answer without deployments is an error" \
+  "$( vercel_call() { echo '{"error":{"code":"rate_limited"}}'; }; sv_builds vercel web web | jq 'has("error")')" true
+expect "Vercel builds: no answer is an error" "$( vercel_call() { :; }; sv_builds vercel web web | jq 'has("error")')" true
+expect "Render builds: no answer is an error" "$( render_call() { :; }; sv_builds render svc srv-x | jq 'has("error")')" true
+
+# GitHub's activity list goes back a year at most: older than that is partial.
+expect "pushes: older than a year: marked partial" "$(sv_pushes me/web main $(( $(date +%s) - 400 * 86400 )) | jq -c '[.partial, (.why | test("year"))]')" '[true,true]'
+expect "pushes: within a year: not partial" "$(sv_pushes me/web main $(( $(date +%s) - 300 * 86400 )) | jq '.partial')" null
+expect "pushes: commits are not limited to a year" "$(GH_NO_ACTIVITY=1 sv_pushes me/web main $(( $(date +%s) - 400 * 86400 )) | jq '.partial')" null
+
+# Unknown length of the builds is said, never "null minutes".
+unknown="$(echo "$nob" | sv_print | head -n 1)"
+expect "print: unknown minutes are said, not null" "$(grep -c null <<<"$unknown"):$(grep -c '? Render pipeline minutes' <<<"$unknown")" "0:1"
 
 echo
 [ "$fails" = 0 ] && echo "All savings tests passed." || { echo "$fails savings tests failed."; exit 1; }

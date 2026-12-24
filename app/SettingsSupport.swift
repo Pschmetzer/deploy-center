@@ -61,7 +61,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .general: return ["refreshMinutes", "showMenuBar", "hideDock", "notifications", "reminderHour", "checkUpdates", "paletteHotKey",
                                "spotlightProjects", "tipOfTheDay", "compactRows", "colorBlind", "loadLogos", "quietFrom", "quietTo", "quietHeld",
                                "summaryHour", "weeklySummary", "speakResults", "remindFailures", "remindFailuresMinutes", "resultSounds", "sound.live", "sound.failed", "sound.rollback", LocalSessionsMonitor.key]
-        case .deploy: return ["maxParallel", "undoSeconds", "staleDays", "watchMinutes", StatusAlerts.enabledKey]
+        case .deploy: return ["maxParallel", "undoSeconds", "staleDays", "watchMinutes", Store.siteCheckKey, StatusAlerts.enabledKey]
         case .costs: return ["monthlyBudget", "savingsDays"]
         case .platforms, .projects, .claude, .tasks, .iphone, .team, .help: return []
         }

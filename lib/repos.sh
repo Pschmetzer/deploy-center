@@ -91,7 +91,7 @@ repos_busy() {  # repos_busy <work tree>
 # Uncommitted changes or untracked files (ignored files do not count); a failing status counts as dirty.
 repos_dirty() {  # repos_dirty <work tree>
   local s; s="$(git -C "$1" status --porcelain 2>/dev/null)" || return 0
-  [ -n "$s" ]
+  [ -n "$s" ] || { declare -F git_hidden_changes >/dev/null && git_hidden_changes "$1"; }   # lib/diskworktrees.sh
 }
 
 # Everything on <commit> is in <base>: an ancestor, or merging it changes nothing (a squash merge).

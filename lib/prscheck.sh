@@ -96,7 +96,7 @@ prscheck_clone() {  # <repo> <base>
   # A clone whose borrowed objects are gone (the scan's clone was deleted) cannot be repaired: clone it again.
   if [ -d "$dir/.git" ] && ! prscheck_alt_ok "$dir"; then rm -rf "$dir"; fi
   if [ ! -d "$dir/.git" ]; then
-    rm -rf "$dir"
+    rm -rf "$dir" "$dir.lock"
     # The scan keeps a full clone of the same repo: borrow its objects (git alternates), so history is stored once.
     src="$(prscheck_share_src "$1")" && ref=(--reference-if-able "$src")
     prs_git clone -q --no-tags ${ref[@]+"${ref[@]}"} "$(prs_remote_url "$1")" "$dir" </dev/null >/dev/null 2>&1 || { rm -rf "$dir"; return 1; }
@@ -104,7 +104,7 @@ prscheck_clone() {  # <repo> <base>
   if ! prs_git -C "$dir" fetch -q --no-tags origin "+refs/heads/$2:refs/remotes/origin/$2" </dev/null >/dev/null 2>&1; then
     # A clone that lost objects (the borrowed ones were collected) is made again, with objects of its own.
     git -C "$dir" fsck --connectivity-only >/dev/null 2>&1 && return 1
-    rm -rf "$dir"
+    rm -rf "$dir" "$dir.lock"
     prs_git clone -q --no-tags "$(prs_remote_url "$1")" "$dir" </dev/null >/dev/null 2>&1 || { rm -rf "$dir"; return 1; }
     prs_git -C "$dir" fetch -q --no-tags origin "+refs/heads/$2:refs/remotes/origin/$2" </dev/null >/dev/null 2>&1 || return 1
   fi
@@ -151,6 +151,7 @@ prscheck_exec() {  # <dir> <cfg json>
   {
     echo "== $(date '+%F %T') $(git -C "$dir" log -1 --format=%h)"
     if [ -n "$install" ] && { [ "$lock_now" != "$lock_was" ] || { [ -f "$dir/package.json" ] && [ ! -d "$dir/node_modules" ]; }; }; then
+      rm -f "$dir.lock"   # a failed install leaves a half-written node_modules: installed again next time
       prscheck_timed "$dir" "$install" || { echo "== install failed"; return 1; }
       echo "$lock_now" > "$dir.lock"
     fi
@@ -263,7 +264,8 @@ prscheck_group() {  # <dry> <repo> <base> <its waiting pull requests, oldest fir
   if [ "$c" -eq 0 ] && ! jq -e --arg k "$repo@$base" --arg v "$green" '(.greenBase // {})[$k] == $v' <<<"$PRS_RUN_STATE" >/dev/null; then
     cp "$dir.log" "$dir.faillog" 2>/dev/null
     prscheck_tree "$dir" "$base" "[]" 0 >/dev/null
-    if ! prscheck_exec "$dir" "$cfg"; then
+    # Run twice before the base is called red: a registry that is down or a timeout would hold every pull request.
+    if ! prscheck_exec "$dir" "$cfg" && ! prscheck_exec "$dir" "$cfg"; then
       echo "  check $repo: $base itself fails the check: $(prscheck_why "$dir")"
       prs_put --arg k "$repo@$base" --arg b "$base_sha" --arg p "$(jq -r '.[0].key' <<<"$rows")" --arg c "$(prscheck_cfgid "$cfg")" \
         '.redBase = ((.redBase // {}) + {($k): {sha: $b, cfg: $c, tried: [$p], red: true}}) | .redBase |= (to_entries | .[-200:] | from_entries)'
@@ -421,7 +423,11 @@ prscheck_redbase() {  # <dry> <repo> <base> <base sha> <its waiting pull request
     [ -z "$7" ] || echo "  check $repo: $base is not the default branch; its pull requests wait until it passes again"
     return 0
   fi
-  prscheck_tree "$dir" "$base" "[]" 0 >/dev/null; prscheck_exec "$dir" "$cfg" || true   # the base's own log
+  prscheck_tree "$dir" "$base" "[]" 0 >/dev/null
+  if prscheck_exec "$dir" "$cfg"; then   # the base's own log; when it passes now, it was not the code
+    echo "  check $repo: $base passes the check now; no fix is started"
+    prs_put --arg k "$key" 'del(.redBase[$k])'; return 0
+  fi
   prscheck_basefix "$repo" "$base" "$sha" "$dir" "$cfg"
 }
 prscheck_redbase_dir() {  # <repo> <base> <sha>: the clone on the base at <sha>, or nothing (held, failed, or moved)
@@ -477,7 +483,7 @@ prscheck_detect() {  # <dir>
   [ -f "$d/Package.swift" ] && runs+=("swift build && swift test")
   grep -qE '^test:' "$d/Makefile" 2>/dev/null && [ ! -f "$d/package.json" ] && runs+=("make test")
   if { [ -f "$d/pytest.ini" ] || [ -f "$d/pyproject.toml" ] || [ -f "$d/requirements.txt" ]; } \
-     && { ls "$d"/tests/test_*.py "$d"/test_*.py "$d"/*/tests/test_*.py >/dev/null 2>&1; }; then runs+=("python3 -m pytest -q -x"); fi
+     && { compgen -G "$d/tests/test_*.py" || compgen -G "$d/test_*.py" || compgen -G "$d/*/tests/test_*.py"; } >/dev/null 2>&1; then runs+=("python3 -m pytest -q -x"); fi
   if [ "${#runs[@]}" -eq 0 ]; then jq -nc '{run: "true", install: "", none: true}'; return 0; fi
   local run="" install="" x
   for x in "${runs[@]}"; do run="$run${run:+ && }$x"; done
@@ -554,6 +560,13 @@ prscheck_verified() {  # <worktree> <cfg json> <changed paths, one per line>
   prscheck_exec "$wt" "$2" || { echo "the check still fails: $(prscheck_why "$wt")"; return 1; }
 }
 
+# A fix that could not be committed is not thrown away: its worktree is moved out of the way of the next one.
+prscheck_keep() {  # <clone> <worktree> : prints where it is now
+  local to; to="$2.kept-$(date +%s)"
+  git -C "$1" worktree move "$2" "$to" >/dev/null 2>&1 || to="$2"
+  echo "$to"
+}
+
 # A pull request the check failed: Claude on this Mac fixes it on its own branch with a new commit, so the next pass
 # checks it again. Nothing is ever closed, deleted or force-pushed: the code stays. A fix that did not work is tried
 # again when the base has moved (main changed, so the same error may now be fixable) and at most PRSCHECK_FIXES times
@@ -588,8 +601,10 @@ prscheck_red() {  # <repo> <row json> <dir with the failed run's log> <cfg> [<it
   local before why; before="$(git -C "$wt" rev-parse HEAD)"
   report="$(prscheck_claude "$wt" "$(prscheck_prompt "$head" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log" | prscheck_mask)")" "$(jq -r .run <<<"$cfg")" </dev/null 2>/dev/null)" || report=""
   if printf '%s\n' "$report" | grep -qE '^RESULT: PASS[[:space:]]*$' && [ -n "$(git -C "$wt" status --porcelain)" ]; then
-    prs_git -C "$wt" add -A && prs_git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" \
-      commit -qm "fix: what the local check of Deploy Center found ($(prscheck_why "$dir" | cut -c1-60))" </dev/null >/dev/null 2>&1
+    if ! { prs_git -C "$wt" add -A && prs_git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" \
+      commit -qm "fix: what the local check of Deploy Center found ($(prscheck_why "$dir" | cut -c1-60))"; } </dev/null >/dev/null 2>&1; then
+      prs_event fix "$row" failed "the fix could not be committed; the fix is kept in $(prscheck_keep "$dir" "$wt")"; return 0
+    fi
     sha="$(git -C "$wt" rev-parse HEAD)"
     # A normal push: if someone pushed in the meantime it is refused, and nothing of theirs is lost.
     if ! why="$(prscheck_verified "$wt" "$cfg" "$(git -C "$wt" diff --name-only --diff-filter=ACMR "$before" HEAD)")"; then prs_event fix "$row" failed "not pushed: $why"
@@ -617,8 +632,10 @@ prscheck_basefix() {  # <repo> <base> <base sha> <dir with the base's failed log
   local why
   report="$(prscheck_claude "$wt" "$(prscheck_prompt "$branch" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log" | prscheck_mask)")" "$(jq -r .run <<<"$cfg")" </dev/null 2>/dev/null)" || report=""
   if printf '%s\n' "$report" | grep -qE '^RESULT: PASS[[:space:]]*$' && [ -n "$(git -C "$wt" status --porcelain)" ]; then
-    prs_git -C "$wt" add -A && prs_git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" \
-      commit -qm "fix: $base fails the local check of Deploy Center ($(prscheck_why "$dir" | cut -c1-60))" </dev/null >/dev/null 2>&1
+    if ! { prs_git -C "$wt" add -A && prs_git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" \
+      commit -qm "fix: $base fails the local check of Deploy Center ($(prscheck_why "$dir" | cut -c1-60))"; } </dev/null >/dev/null 2>&1; then
+      echo "  check $repo: the fix for $base could not be committed; the fix is kept in $(prscheck_keep "$dir" "$wt")"; return 0
+    fi
     if ! why="$(prscheck_verified "$wt" "$cfg" "$(git -C "$wt" diff --name-only --diff-filter=ACMR "$sha" HEAD)")"; then echo "  check $repo: the fix for $base is not pushed: $why"
     elif prs_git -C "$wt" push -q origin "HEAD:refs/heads/$branch" </dev/null >/dev/null 2>&1 \
        && url="$(gh pr create --repo "$repo" --base "$base" --head "$branch" --title "fix: $base passes the local check again" \

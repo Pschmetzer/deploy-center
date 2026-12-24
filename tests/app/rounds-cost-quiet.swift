@@ -127,6 +127,8 @@ import AppKit
         expect("digest: latest failure", w.latestFailures.map(\.name), ["a"])
         expect("digest: delta", "\(WeekDigest.delta(5, 2)) \(WeekDigest.delta(2, 5)) \(WeekDigest.delta(3, 3))", "+3 −3 ±0")
         expect("digest: empty", WeekDigest.make([], now: t0).isEmpty, true)
+        let tidy = JournalEntry(at: t0.addingTimeInterval(-3600), platform: "cli", name: "disk", result: "live", seconds: nil, detail: "Freed 3 GB")
+        expect("digest: a cleanup is no deploy", WeekDigest.make([tidy], now: t0).isEmpty, true)
         expect("digest: markdown masks names and scrubs", WeekDigest.make(list, now: t0).markdown(mask: { "X-" + $0 }, scrub: { $0.replacingOccurrences(of: "error", with: "###") }).contains("X-a: Build ###"), true)
 
         var waiting = Item(id: "1", name: "shop", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil)

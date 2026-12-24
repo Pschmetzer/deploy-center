@@ -128,7 +128,8 @@ enum BillingPage {
     func connect(_ e: BalanceEntry) async {
         guard let url = e.billing, !waiting.contains(e.id) else { return }
         guard let tab = open(url, e.id) else { return }
-        waiting.insert(e.id); defer { waiting.remove(e.id) }
+        waiting.insert(e.id); tab.keep = true
+        defer { waiting.remove(e.id); tab.keep = false }
         let browser = AppBrowser.shared
         var last: BillingPage.Money?, same = 0, elsewhere = 0
         for _ in 0..<600 {   // 20 minutes; closing the tab ends it
@@ -170,7 +171,8 @@ enum BillingPage {
     /// Opens the page for keys, waits until you created one there, asks, and saves it for the project at Vercel. What to tell; nil: called off.
     func takeKey(_ e: BalanceEntry, project: String) async -> (text: String, bad: Bool)? {
         guard e.service == "anthropic", !waiting.contains(e.id), let tab = open(BillingPage.keys, e.id) else { return nil }
-        waiting.insert(e.id); defer { waiting.remove(e.id) }
+        waiting.insert(e.id); tab.keep = true
+        defer { waiting.remove(e.id); tab.keep = false }
         let js = "return [document.body ? document.body.innerText : '', ...Array.from(document.querySelectorAll('input, textarea'), x => x.value)].join('\\n').slice(0, 60000)"
         var elsewhere = 0
         for _ in 0..<600 {   // 20 minutes; closing the tab ends it
@@ -205,7 +207,7 @@ enum BillingPage {
 
     /// Forgets the sign-in: the account's cookies are deleted, the last amount stays.
     func disconnect(_ id: String) async {
-        for t in AppBrowser.shared.tabs where t.storeKey == AppBrowser.balanceKey + id { AppBrowser.shared.close(t.id) }
+        AppBrowser.shared.closeTabs(storeKey: AppBrowser.balanceKey + id)
         await store(id)?.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
         stores[id] = nil; pending[id] = nil; problems[id] = nil
         UserDefaults.standard.set(stores, forKey: Self.key)
@@ -232,7 +234,7 @@ enum BillingPage {
             let problem: BillingPage.Problem = at?.host != url.host || BillingPage.isSignIn(at?.path ?? "") ? .signedOut : .unreadable
             if problems[e.id] == nil {
                 Notify.remind(L("Credit is no longer read", "Guthaben wird nicht mehr gelesen"),
-                              L("\(e.label): connect it again in Settings → Costs.", "\(e.label): in Einstellungen → Kosten neu verbinden."), id: "balance-\(e.id)")
+                              L("\(e.label): connect it again in Settings → Costs.", "\(e.label): in Einstellungen → Kosten neu verbinden."), id: "balance-\(e.id)", failed: true)
             }
             problems[e.id] = problem
         }

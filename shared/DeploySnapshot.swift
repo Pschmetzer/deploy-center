@@ -119,6 +119,8 @@ struct DeploySnapshot: Codable, Equatable {
     /// waiting and as failed, so the counts cannot be added up. Nil from older apps. Last and optional.
     var total: Int? = nil
     var rowTotal: Int { total ?? waitingProjects + building + failed }
+    /// Set by `filtered` for the widget that shows only failed deploys: its waiting numbers are not zero, they are left out.
+    var onlyFailed: Bool? = nil
 
     struct Ref: Codable, Equatable {
         let key: String, name: String, platform: String
@@ -223,8 +225,7 @@ struct DeploySnapshot: Codable, Equatable {
             s.waitingCommits = c?.commits ?? projects.filter { $0.platform == platform && $0.status == .waiting }.map(\.commits).reduce(0, +)
             s.total = c?.rows
         }
-        if let platform { s.unknownOn = unknownOn?.filter { $0 == platform } }
-        if onlyFailed { s.waitingProjects = 0; s.waitingPRs = 0; s.waitingCommits = 0; s.building = 0; s.unknownOn = nil; s.total = s.failed }
+        if onlyFailed { s.onlyFailed = true; s.waitingProjects = 0; s.waitingPRs = 0; s.waitingCommits = 0; s.building = 0; s.unknownOn = nil; s.total = s.failed }
         // Judged by the filtered numbers: a platform listed in full is not cut because another one is.
         s.cutShort = s.listsAll ? nil : true
         return s
@@ -233,6 +234,16 @@ struct DeploySnapshot: Codable, Equatable {
     /// What a failure widget may say. An old snapshot (`stale`) cannot say that nothing failed.
     enum Failures: Equatable { case failed(Int), unknown, none }
     func failures(stale: Bool) -> Failures { failed > 0 ? .failed(failed) : stale ? .unknown : .none }
+    /// What the "only failed" widget says in place of the waiting numbers (under the big number when there is one).
+    func failureLine(stale: Bool) -> String {
+        switch failures(stale: stale) {
+        case .failed: text("failed", "fehlgeschlagen")
+        case .unknown: text("Out of date: open the app", "Veraltet: App öffnen")
+        // A cut list with a name filter counts only the listed rows: none found is not "nothing failed".
+        case .none: notListed ? text("Not in the short list: open the app", "Nicht in der Kurzliste: App öffnen")
+                               : text("Nothing failed", "Nichts fehlgeschlagen")
+        }
+    }
 
     /// The next scheduled deploy still ahead of `date`: a time in the past is not "next".
     func upcomingRun(at date: Date) -> NextRun? { nextScheduled.flatMap { $0.at > date ? $0 : nil } }
@@ -270,6 +281,9 @@ struct DeploySnapshot: Codable, Equatable {
     /// The "Backlog" widget's kind and the "Speed mode" control's (Mac).
     static let backlogKind = "DeployCenterBacklog"
     static let speedControlKind = "app.deploycenter.control.speed"
+    /// The "Claude" and "Codex" widgets read the day's numbers too: reloaded with "Today".
+    static let claudeKind = "DeployCenterClaude"
+    static let codexKind = "DeployCenterCodex"
     /// The App Group shared by the Mac app and its widget. It is set at build time
     /// (`DCAppGroup` in Info.plist) so no team id lives in the source.
     static var appGroup: String? {

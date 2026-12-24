@@ -140,7 +140,7 @@ disk_compress_main() {
     if [ "${json:-0}" = 1 ]; then
       jq -nc --argjson k "$est" --argjson t "$kb" --argjson n "${n:-0}" --argjson r "$ratio" --arg w "$(disk_compress_what)" \
         '{deleted:false, id:"compress", kb:$k, filesKB:$t, count:$n, savedPercent:($r / 10), gb:($k / 1048576 * 10 | round / 10), supported:true, estimated:true, what:$w}'
-    else echo "Would compress $n files ($(disk_gb "$kb") GB) and save about $(disk_gb "$est") GB (estimated from a sample): $(disk_compress_what). Nothing was changed; add --yes."; fi
+    else echo "Would compress $(plural "$n" file files) ($(disk_gb "$kb") GB) and save about $(disk_gb "$est") GB (estimated from a sample): $(disk_compress_what). Nothing was changed; add --yes."; fi
     return 0
   fi
   mkdir -p "$DISK_DIR"

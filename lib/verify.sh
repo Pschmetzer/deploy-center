@@ -92,7 +92,7 @@ watch_main() {
     done
     [ "$json" != 1 ] || wquiet=1
     resolve "$p"; plat="$PLAT"
-    first=1; misses=0; waited=0; t0=$SECONDS; poll="$wpoll"; werr="$(mktemp)"; trap_fn exit_rm "$werr"; wlast=""
+    first=1; misses=0; wstaged=0; waited=0; t0=$SECONDS; poll="$wpoll"; werr="$(mktemp)"; trap_fn exit_rm "$werr"; wlast=""
     while :; do
       if [ -n "$maxw" ] && [ "$waited" -ge "$maxw" ]; then
         echo "${ERED}Error:${EPLAIN} $p has not finished after $(watch_took "$waited") (--timeout); it may still go live: deploys watch $p${did:+ $did}" >&2
@@ -126,6 +126,16 @@ watch_main() {
       misses=0; poll="$wpoll"; IFS=$'\t' read -r id ph st <<<"$s"; wlast="$id"
       dbg "watch $p ($plat): id=$id phase=$ph state=$st, next ask in ${poll}s"
       [ "$id" != "none" ] || die "No deploy of $p found"
+      # What the platform said beside a failed state (Vercel: why it blocked the deploy).
+      [ "$ph" != failed ] || cat "$werr" >&2
+      # Vercel moves the domains a moment after READY: a STAGED one is asked again for about 30 s. Still so, it is
+      # built but not live (after a rollback, or the domains are not assigned by themselves).
+      if [ "$st" = STAGED ]; then
+        wstaged=$((wstaged + 1))
+        if [ "$wstaged" -le 5 ]; then sleep 6; waited=$((waited + 6)); continue; fi
+        echo "${ERED}Error:${EPLAIN} $p is built, not live: production still serves an older deploy. Put it live: deploys vercel promote $PID $id" >&2
+        watch_json failed "$p" "$id" "$st"; exit 1   # "ready" would count as live in `follow` and for any reader of --json
+      fi
       if [ "$first" = 1 ] && [ -z "$did" ] && watch_final "$ph"; then
         [ -n "$wquiet" ] || echo "Nothing is building for $p. The newest deploy ($id) is $st."
         u=""; [ "$ph" != ready ] || [ "${json:-0}" != 1 ] || { u="$( ("${plat}_url" "$PID") 2>/dev/null || true)"; case "$u" in http*) ;; *) u="" ;; esac; }
@@ -136,7 +146,9 @@ watch_main() {
       # The time since watch began, once there is some.
       [ -n "$wquiet" ] || printf '%s  %s%s\n' "$(date +%H:%M:%S)" "$st" "$([ "$waited" = 0 ] || echo "  ($(watch_took "$waited"))")"
       case "$ph" in
-        ready) ! declare -F sentry_live >/dev/null || sentry_live "$plat" "$PNAME" "${pv:-}" || true
+        # Built but held back (Vercel's deployment checks): a warning, and no "Live:".
+        ready) case "$st" in *"not live"*) echo "Warning: $p: $st" >&2; watch_json ready "$p" "$id" "$st"; exit 0 ;; esac
+               ! declare -F sentry_live >/dev/null || sentry_live "$plat" "$PNAME" "${pv:-}" || true
                ! declare -F ticket_status_live >/dev/null || ticket_status_live "$plat" "$PNAME" "${pv:-}" || true
                u="$( ("${plat}_url" "$PID") 2>/dev/null || true)"; case "$u" in http*) [ -n "$wquiet" ] && [ "$json" != 1 ] && echo "$u" || { [ -n "$wquiet" ] || echo "Live: $u"; } ;; *) u="" ;; esac
                watch_json ready "$p" "$id" "$st" "$u"; exit 0 ;;
@@ -435,7 +447,8 @@ rollback_args() {
 cancel_pick() {
   local name="$1" plat="$2" pid="$3" lt lid lph; shift 3
   [ -z "$(printf '%s\n' "$@" | grep -v '^-' | head -n 1 || true)" ] || return 0
-  lt="$("$SELF" "$plat" latest "$pid" 2>/dev/null | head -n 1)" || lt=""; [ -n "$lt" ] || return 0
+  # watch_line: some hosts answer in tabs, others in JSON (which may be several lines).
+  lt="$(watch_line "$("$SELF" "$plat" latest "$pid" 2>/dev/null)")" || lt=""; [ -n "$lt" ] || return 0
   lid="${lt%%$'\t'*}"; lph="${lt#*$'\t'}"; lph="${lph%%$'\t'*}"
   case "$lph" in
     queued|building) RB_ARGS=("$lid" ${RB_ARGS[@]+"${RB_ARGS[@]}"}) ;;
@@ -491,4 +504,12 @@ cron_step() {
     if [ "$diff" -lt "$bestd" ]; then best="$d"; bestd="$diff"; fi
   done
   echo "$best"
+}
+
+# follow_stopped <watch's exit code> <project> <what follows>: the end of `deploy --wait` when watch did not end live.
+# 3 is "the platform could not be asked" (the deploy may be fine), 4 is --timeout (it may still go live).
+follow_stopped() {
+  if [ "$1" = 3 ]; then echo "${ERED}Error:${EPLAIN} could not follow $2 to the end$3" >&2; exit 3; fi
+  if [ "$1" = 4 ]; then echo "${ERED}Error:${EPLAIN} $2 is not live yet (--timeout)$3" >&2; exit 4; fi
+  die "$2 did not go live$3"
 }

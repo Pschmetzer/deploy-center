@@ -31,7 +31,7 @@ x_double_builds_main() {
     esac
     shift
   done
-  j="$(journal_file)"; [ -f "$j" ] || j=/dev/null
+  j="$(journal_all_file)"; [ -f "$j" ] || j=/dev/null
   out="$(double_builds_from "$(date +%s)" "$days" < "$j")" || die "Could not read the journal"
   if [ "${json:-0}" = 1 ]; then echo "$out"
   else jq -r '

@@ -56,7 +56,7 @@ extension Store {
         return t.isEmpty || fold(body).contains(t)
     }
     /// The page's first 512 KB as text, nil when nothing answered.
-    nonisolated private static func pageText(_ url: URL) async -> String? {
+    nonisolated static func pageText(_ url: URL) async -> String? {
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         req.setValue("DeployCenter (post-deploy check)", forHTTPHeaderField: "User-Agent")
         guard let (bytes, _) = try? await probeSession.bytes(for: req, delegate: PublicRedirectDelegate()) else { return nil }
@@ -131,9 +131,14 @@ extension Store {
     /// so everything else is asked again with GET, which decides.
     nonisolated static func headSettles(code: Int?) -> Bool { code.map { $0 < 400 } ?? false }
 
+    /// Tests: what an address answers instead of the network, and the wait between two questions.
+    nonisolated(unsafe) static var probeFake: (@Sendable (URL) -> Int)?
+    nonisolated(unsafe) static var siteNanos: UInt64?
+
     /// The HTTP status of an address (nil when nothing answered) and where the redirects ended. `light` asks with HEAD
     /// first: page view counters do not count it (the watch asks every minute).
-    nonisolated private static func probe(_ url: URL, timeout: TimeInterval, light: Bool = false) async -> (code: Int?, final: URL?) {
+    nonisolated static func probe(_ url: URL, timeout: TimeInterval, light: Bool = false) async -> (code: Int?, final: URL?) {
+        if let fake = probeFake { return (fake(url), url) }
         if light {
             let head = await probe(url, timeout: timeout, method: "HEAD")
             if headSettles(code: head.code) { return head }
@@ -214,6 +219,9 @@ extension Store {
         show(Toast(text: text, ok: fine && away == nil))
     }
 
+    /// The picture is of the site itself: a health path only answers "ok" or JSON. Pure.
+    nonisolated static func shotURL(_ link: String?, checked: URL) -> URL { link.flatMap(URL.init(string:)) ?? checked }
+
     /// After going live: every address in turn; the first is timed and watched.
     func checkSite(_ item: Item, _ links: [String], mayRollBack: Bool) async {
         // Every address is asked, also after one failed (its warning is its own), all at once: each
@@ -232,7 +240,8 @@ extension Store {
         await checkCertificate(item, url)
         // Beside the checks, not before them: a picture takes a while.
         let shotKey = Self.key(item)
-        Task { await SiteShot.take(url, project: shotKey) }
+        let shot = Self.shotURL(item.link, checked: url)
+        Task { await SiteShot.take(shot, project: shotKey) }
         // The text is a person's words on the front page, not in /health's JSON.
         let want = siteText(item)
         if let rule = SiteHistory.jsonRule(want) {
@@ -287,7 +296,7 @@ extension Store {
             }
             // A 4xx is an answer (a wrong path, say): asking again will not change it.
             if Self.siteVerdict(code: code, networkUp: true) == .odd { break }
-            if attempt < 2 { try? await Task.sleep(nanoseconds: 6_000_000_000) }
+            if attempt < 2 { try? await Task.sleep(nanoseconds: Self.siteNanos ?? 6_000_000_000) }
         }
         // No answer at all: is it the site, or this Mac (offline, DNS, a VPN switching)? A second,
         // well-known address decides; production is never rolled back for the Mac's own network.
@@ -345,7 +354,7 @@ extension Store {
             var seen: [SiteVerdict] = []
             // Wall-clock deadline: a Mac that slept or a slow probe does not stretch the watch.
             while Date() < deadline {
-                try? await Task.sleep(nanoseconds: 60_000_000_000)
+                try? await Task.sleep(nanoseconds: Self.siteNanos ?? 60_000_000_000)
                 guard !Task.isCancelled, let self else { return }
                 // A new deploy of the row is checked on its own.
                 if self.itemNow(item)?.state.isActive == true { self.endWatch(key); return }
@@ -395,7 +404,7 @@ extension Store {
     /// Is this Mac online? First the system's own path monitor, then, behind a path that looks fine,
     /// Apple's captive portal page (the one macOS itself asks; the site's address is not sent): a hotel
     /// Wi-Fi before its login has a "satisfied" path and still reaches nothing.
-    nonisolated private static func networkUp() async -> Bool {
+    nonisolated static func networkUp() async -> Bool {
         guard await pathSatisfied() else { return false }
         guard let url = URL(string: "https://captive.apple.com/hotspot-detect.html") else { return true }
         let req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)

@@ -14,7 +14,7 @@
 # prlead_live <repo> <n>: [{project, platform, startedAt, liveAt}] from the journal: the first start naming the PR per
 # project and the next result of it when that went live. Pure on the journal.
 prlead_live() {
-  local jf; jf="$(journal_file)"; [ -s "$jf" ] || { echo '[]'; return 0; }
+  local jf; jf="$(journal_all_file)"; [ -s "$jf" ] || { echo '[]'; return 0; }
   jq -cRs --arg r "$1" --argjson n "$2" '
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     [split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null)] | sort_by(.t) as $all

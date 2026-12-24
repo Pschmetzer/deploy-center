@@ -28,7 +28,7 @@ dora_from() {
   jq -cRs --argjson now "$1" --argjson days "$2" --arg p "$3" --argjson merged "$4" "$DORA_BANDS"'
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def median: sort as $s | ($s | length) as $n | if $n == 0 then null elif $n % 2 == 1 then $s[($n - 1) / 2] else (($s[$n / 2 - 1] + $s[$n / 2]) / 2) end;
-    def islive: .result == "live" or .result == "forced";
+    def islive: (.platform | IN("cli", "claude", "disk") | not) and (.result == "live" or .result == "forced");
     ($now - $days * 86400) as $since
     | [split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t <= $now)
         | select($p == "" or ((.name // "") | tostring) == $p)] | sort_by(.t) as $all
@@ -114,7 +114,7 @@ x_dora_main() {
     shift
   done
   now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
-  jf="$(journal_file)"
+  jf="$(journal_all_file)"
   if [ -s "$jf" ]; then merged="$(dora_merged "$jf" "$now" "$days" "$p" "$offline")"; else merged="{}"; fi
   w="$( { [ ! -s "$jf" ] || cat "$jf"; } | dora_from "$now" "$days" "$p" "$merged")" || w=""
   [ -n "$w" ] || die "Could not read the journal $jf."

@@ -156,6 +156,7 @@ clean_main() {
         if clean_recent "$wt" "$days"; then n_kept=$((n_kept+1)); continue; fi
         if declare -F disk_wt_used >/dev/null && disk_wt_used "$cwds" "$wt"; then n_kept=$((n_kept+1)); continue; fi
         if [ "$wts" = 1 ] && [ -n "$main" ] && [ "$lk" != 1 ] && [ -z "$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)" ] \
+           && ! { declare -F git_hidden_changes >/dev/null && git_hidden_changes "$wt"; } \
            && ! { declare -F disk_wt_used >/dev/null && disk_wt_used "$sessions" "$wt"; }; then
           head="$(git -C "$wt" rev-parse HEAD 2>/dev/null)"
           # Ignored files that do not come back with a build (a test database, vendor/) over 50 MB: retiring would
@@ -256,7 +257,8 @@ clean_tick() {  # clean_tick <level green|yellow|red>
 }
 
 clean_schedule() {
-  local plist="$HOME/Library/LaunchAgents/$CLEAN_LABEL.plist" minfree me
+  local plist minfree log="$HOME/Library/Logs/DeployCenter-clean.log"
+  plist="$(job_plist "$CLEAN_LABEL")"
   minfree="$(clean_cfg .minFreeGB)"; [ -n "$minfree" ] || minfree=60
   case "${1:-status}" in
     worktrees)
@@ -284,34 +286,22 @@ clean_schedule() {
         esac
       done
       [ -n "$(clean_cfg '.roots[]?')" ] || die "Set the folders first: $CONFIG_DIR/clean.json {\"roots\":[\"~/Code\"]}"
-      me="$(cd "$(dirname "${SELF:?}")" && pwd)/$(basename "$SELF")"
-      mkdir -p "$HOME/Library/LaunchAgents" "$CONFIG_DIR"
-      cat > "$plist" <<P
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>Label</key><string>$CLEAN_LABEL</string>
-  <key>ProgramArguments</key><array><string>/bin/bash</string><string>$me</string><string>clean</string><string>--yes</string><string>--docker</string><string>--auto-worktrees</string><string>--min-free</string><string>$minfree</string></array>
-  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>4</integer><key>Minute</key><integer>30</integer></dict>
-  <key>StandardOutPath</key><string>$CONFIG_DIR/clean.log</string>
-  <key>StandardErrorPath</key><string>$CONFIG_DIR/clean.log</string>
-</dict></plist>
-P
-      launchctl bootout "gui/$(id -u)/$CLEAN_LABEL" 2>/dev/null || true
-      launchctl bootstrap "gui/$(id -u)" "$plist" 2>/dev/null || launchctl load "$plist"
+      # job_on writes the PATH and DEPLOYS_* settings along: with launchd's bare PATH docker (and jq) are not found.
+      job_on "$CLEAN_LABEL" @04:30 DeployCenter-clean clean --yes --docker --auto-worktrees --min-free "$minfree"
+      # Without launchd job_on only printed a cron line: nothing runs yet.
+      command -v launchctl >/dev/null 2>&1 || { [ -z "$wtflag" ] || clean_set_worktrees "$wtflag"; return 0; }
       [ -z "$wtflag" ] || clean_set_worktrees "$wtflag"
-      echo "Daily at 04:30: build folders in old worktrees are deleted when less than $minfree GB are free. Log: $CONFIG_DIR/clean.log"
+      echo "Daily at 04:30: build folders in old worktrees are deleted when less than $minfree GB are free. Log: $log"
       [ "$(clean_cfg .worktrees)" != true ] || echo "Merged worktrees go too, also every $(clean_every_hours) h by the perf agent." ;;
     off)
-      launchctl bootout "gui/$(id -u)/$CLEAN_LABEL" 2>/dev/null || launchctl unload "$plist" 2>/dev/null || true
-      rm -f "$plist"; echo "The daily cleanup is off." ;;
+      job_off "$CLEAN_LABEL"; echo "The daily cleanup is off." ;;
     status)
       if [ "${json:-0}" = 1 ]; then
         local gb=""; [ ! -f "$plist" ] || gb="$(sed -n 's#.*<string>--min-free</string><string>\([0-9]*\)</string>.*#\1#p' "$plist" | head -n 1)"
         jq -nc --argjson on "$([ -f "$plist" ] && echo true || echo false)" --arg gb "$gb" --argjson w "$([ "$(clean_cfg .worktrees)" = true ] && echo true || echo false)" \
           '{on:$on, minFreeGB:($gb | tonumber? // null), worktrees:$w}'; return
       fi
-      if [ -f "$plist" ]; then echo "on: $(sed -n 's#.*<string>--min-free</string><string>\([0-9]*\)</string>.*#\1#p' "$plist" | head -n 1) GB minimum, log $CONFIG_DIR/clean.log"; else echo "off"; fi
+      if [ -f "$plist" ]; then echo "on: $(sed -n 's#.*<string>--min-free</string><string>\([0-9]*\)</string>.*#\1#p' "$plist" | head -n 1) GB minimum, log $log"; else echo "off"; fi
       if [ "$(clean_cfg .worktrees)" = true ]; then echo "merged worktrees: removed automatically (every $(clean_every_hours) h)"; fi ;;
     *) die "Usage: deploys clean schedule on|off|status|worktrees on|off [--min-free 60]" ;;
   esac

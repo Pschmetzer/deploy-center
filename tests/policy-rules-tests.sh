@@ -29,7 +29,8 @@ answer() { if [ -n "$jqx" ]; then jq -r "$jqx"; else cat; fi; }
 case "$path" in
   user) echo "{\"login\":\"$GH_USER\"}" | answer; exit 0 ;;
   repos/acme/shop) echo '{"full_name":"acme/shop"}' | answer; exit 0 ;;
-  repos/*/contents/*) f="$FIX/files/acme/shop/${path#*/contents/}"
+  repos/*/contents/*) r="${path#repos/}"; r="${r%%/contents/*}"; [ -d "$FIX/files/$r" ] || r=acme/shop
+    f="$FIX/files/$r/${path#*/contents/}"
     [ -f "$f" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
     jq -n --rawfile c "$f" '{sha:"f1x", content:($c | @base64)}' | answer; exit 0 ;;
   repos/*/collaborators/*/permission) echo '{"role_name":"write"}' | answer; exit 0 ;;
@@ -170,8 +171,19 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
 
   # revertsNeedApproval: false lets a revert through without the approval the file asks for.
   rules '{"approvals":1,"revertsNeedApproval":false}'
-  api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"Revert \"feat: a change\"\n\nThis reverts commit 0123abcd."}}'
-  out="$(gate)"; rc=$?
+  # H takes back X, the commit before it: its files are those of W, the one before X. The host serves X.
+  X=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb W=cccc333cccc333cccc333cccc333cccc333cccc
+  commit() { api "repos/acme/shop/commits/$1" "{\"commit\":{\"message\":\"$4\",\"tree\":{\"sha\":\"$2\"}},\"parents\":[{\"sha\":\"$3\"}]}"; }
+  revert() { commit "$H" "$1" "$X" 'Revert \"feat: a change\"\n\nThis reverts commit bbbb222.'; }
+  commit "$X" t1 "$W" "feat: a change"; commit "$W" t0 dddd444 "chore: before"
+  LIVE="$X"; vercel_call() { echo "{\"targets\":{\"production\":{\"id\":\"d1\",\"meta\":{\"githubCommitSha\":\"$LIVE\"}}}}"; }
+  revert t2; out="$(gate)"; rc=$?
+  expect "revertsNeedApproval false: a message alone is no revert" "$rc:$(echo "$out" | grep -c 'is named a revert, but'):$(echo "$out" | grep -c 'needs 1 approval')" "1:1:1"
+  revert t0; LIVE=eeee555; out="$(gate)"; rc=$?
+  expect "revertsNeedApproval false: another commit since what is live: the approval counts" "$rc:$(echo "$out" | grep -c 'needs 1 approval')" "1:1"
+  LIVE="$W"; out="$(gate)"; rc=$?
+  expect "revertsNeedApproval false: a revert to what is live needs none" "$rc" "0"
+  LIVE="$X"; out="$(gate)"; rc=$?
   expect "revertsNeedApproval false: a revert needs none, journaled" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r .kind)" "0:revert"
   rules '{"approvals":1,"revertsNeedApproval":"incident"}'
   api "repos/acme/shop/issues?state=open&labels=incident&per_page=20" '[]'
@@ -180,6 +192,87 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
   api "repos/acme/shop/issues?state=open&labels=incident&per_page=20" '[{"number":7,"title":"down","labels":[{"name":"incident"},{"name":"sev-1"}]}]'
   out="$(gate)"; rc=$?
   expect "revertsNeedApproval incident: a SEV1 is open: the revert goes" "$rc" "0"
+
+  # A broken deploy-center.json: the last good copy keeps counting; without one the deploy stays shut.
+  api "repos/acme/shop/issues?state=open&per_page=100" '[]'
+  rules '{"approvals":1}'; out="$(gate)"
+  echo '{"version":1,' > "$FIX/files/acme/shop/deploy-center.json"
+  touch -t 202001010000 "$DEPLOYS_CONFIG/team-cache/acme_shop.json"
+  out="$(gate)"; rc=$?
+  expect "broken file: the rules of the last good copy still count" "$rc:$(echo "$out" | grep -c 'needs 1 approval')" "1:1"
+  expect "broken file: the error is named beside the copy" "$(team_doctor 2>&1 | grep -c 'not a JSON object (the last good copy still counts)')" "1"
+  rm -rf "$DEPLOYS_CONFIG/team-cache"
+  out="$(gate)"; rc=$?
+  expect "broken file, no good copy: refused, with repo and error" "$rc:$(echo "$out" | grep -c 'no good copy (acme/shop: deploy-center.json is not a JSON object)')" "1:1"
+  out="$(DEPLOYS_FORCE_REASON="outage" gate)"; rc=$?
+  expect "broken file, no good copy: --force goes past it, journaled" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '"\(.kind) \(.rule)"')" "0:forced unreadable"
+
+  # shellcheck disable=SC2034  # both are read by gate (dynamic scope)
+  out="$(forced=1; force_reason="outage"; gate)"; rc=$?
+  expect "broken file, no good copy: --force of vercel deploy and promote goes past it too" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r .reason)" "0:outage"
+
+  # "roles": a viewer is refused like an observer, by require_write and by the gate; --force does not help.
+  teams() { api "user/teams?per_page=100" "$1"; rm -f "$DEPLOYS_CONFIG/team-cache/teams-"* "$DEPLOYS_CONFIG/team-cache/eff."*; }
+  write() { rm -f "$DEPLOYS_CONFIG/team-cache/eff."*; (require_write "deploy web") 2>&1; }
+  jq -n '{version:1, roles:{"@acme/all":"viewer", "@acme/release":"deployer"}, projects:{web:{platform:"vercel"}}}' > "$FIX/files/acme/shop/deploy-center.json"
+  rm -rf "$DEPLOYS_CONFIG/team-cache"; team_effective >/dev/null
+  teams '[{"slug":"all","organization":{"login":"acme"}}]'
+  out="$(DEPLOYS_FORCE_REASON=x gate)"; rc=$?
+  expect "roles: the gate refuses a viewer, also with --force" "$rc:$(echo "$out" | grep -c 'Observer mode (viewer by "roles" in acme/shop')" "1:1"
+  : > "$DEPLOYS_JOURNAL"; out="$(write)"; rc=$?
+  expect "roles: require_write refuses a viewer, journaled" "$rc:$(echo "$out" | grep -c 'ask a team admin for a role'):$(tail -n 1 "$DEPLOYS_JOURNAL" | jq -r .result)" "1:1:skipped"
+  teams '[{"slug":"release","organization":{"login":"acme"}}]'
+  out="$(write)$(gate)"; rc=$?
+  expect "roles: a deployer by team goes on" "$rc:$out" "0:"
+  teams '{"message":"needs read:org"}'
+  out="$(write)"; rc=$?
+  expect "roles: teams that cannot be read: viewer, and how to fix it" "$rc:$(echo "$out" | grep -c 'read:org')" "1:1"
+  # A second team file gives more: then only the projects of the viewer file are closed.
+  teams '[{"slug":"all","organization":{"login":"acme"}}]'
+  mkdir -p "$FIX/files/acme/tools"; jq -n '{version:1, roles:{"dev-one":"deployer"}}' > "$FIX/files/acme/tools/deploy-center.json"
+  printf 'acme/shop\nacme/tools\n' > "$DEPLOYS_CONFIG/team-repos"; rm -rf "$DEPLOYS_CONFIG/team-cache/acme_tools.json" "$DEPLOYS_CONFIG/team-cache/eff."*
+  team_effective >/dev/null; out="$(write)"; rc=$?
+  expect "roles: a deployer in another file is no observer everywhere" "$rc" "0"
+  out="$(gate)"; rc=$?
+  expect "roles: but a viewer for the projects of this file" "$rc:$(echo "$out" | grep -c 'Deploying web is refused')" "1:1"
+  # shellcheck disable=SC2034  # args is read by require_write (dynamic scope)
+  back() { rm -f "$DEPLOYS_CONFIG/team-cache/eff."*; (args=("$@"); require_write "$1 $2") 2>&1; }
+  out="$(back rollback vercel:web)"; rc=$?
+  expect "roles: and may not roll them back" "$rc:$(echo "$out" | grep -c 'viewer by "roles" in the deploy-center.json of web')" "1:1"
+  out="$(back vercel rollback web)"; rc=$?
+  expect "roles: nor with vercel rollback" "$rc" "1"
+  out="$(back rollback api)"; rc=$?
+  expect "roles: another project's rollback is not held" "$rc" "0"
+  echo acme/shop > "$DEPLOYS_CONFIG/team-repos"; rm -rf "$FIX/files/acme/tools" "$DEPLOYS_CONFIG/team-cache"
+
+  # A window exception of the team file opens the deploy gate, as on the iPhone; it never lifts a freeze.
+  excepted() {  # excepted <rule> <until> [<more keys>]
+    jq -n --arg r "$1" --arg u "$2" --argjson m "${3:-null}" '{version:1, window:{days:["mon"]}, exceptions:[{project:"web", rule:$r, until:$u, reason:"launch week"}],
+      projects:{web:{platform:"vercel"}}} + ($m // {})' > "$FIX/files/acme/shop/deploy-center.json"; rm -rf "$DEPLOYS_CONFIG/team-cache"; }
+  excepted window 2026-11-12; out="$(gate)"; rc=$?
+  expect "exception: the deploy goes outside the window" "$rc" "0"
+  excepted window 2026-11-09; out="$(gate)"; rc=$?
+  expect "exception: an ended one does not count" "$rc:$(echo "$out" | grep -c 'outside the shared deploy window')" "1:1"
+  excepted hours 2026-11-12; out="$(gate)"; rc=$?
+  expect "exception: for the hours of the phone it opens no window" "$rc" "1"
+  excepted window 2026-11-12 '{"freeze":{"from":"2026-11-10","to":"2026-11-10"}}'; out="$(gate)"; rc=$?
+  expect "exception: a freeze still holds" "$rc:$(echo "$out" | grep -c 'shared deploy freeze')" "1:1"
+  # The policies only the iPhone app applies: explain says so on this Mac.
+  excepted window 2026-11-12 '{"rollbackPolicy":{"approvals":1}}'
+  explain() { DEPLOYS_LIB='' bash ./deploys policy explain web --action "$1" --offline --json ${2:-} 2>/dev/null | jq -r '.macSkips // "-"'; }
+  expect "explain: says the Mac does not apply rollbackPolicy" "$(explain rollback) $(explain rollback --phone) $(explain deploy)" "rollbackPolicy - -"
+
+  # overrides.json can only tighten these rules, never loosen them.
+  merged() { rm -f "$DEPLOYS_CONFIG/team-cache/eff."*; team_effective | jq -c '.projects.web | [.sensitivePaths, .revertsNeedApproval, .maxDeploysPerDay, .bakeMinutes, .minMinutesBetweenDeploys, .noDeployAfterFailureMinutes, .requireStaging] | map(.value)'; }
+  rules '{"sensitivePaths":["migrations/**"],"revertsNeedApproval":true,"maxDeploysPerDay":3,"bakeMinutes":30,"minMinutesBetweenDeploys":10,"noDeployAfterFailureMinutes":15,"requireStaging":"Staging"}'
+  echo '{"projects":{"web":{"sensitivePaths":[],"revertsNeedApproval":false,"maxDeploysPerDay":1000,"bakeMinutes":1,"minMinutesBetweenDeploys":1,"noDeployAfterFailureMinutes":1,"requireStaging":"Preview"}}}' > "$DEPLOYS_CONFIG/overrides.json"
+  expect "overrides: looser values do not count" "$(merged)" '[["migrations/**"],true,3,30,10,15,"Staging"]'
+  echo '{"projects":{"web":{"sensitivePaths":["infra/**"],"maxDeploysPerDay":2,"bakeMinutes":60,"minMinutesBetweenDeploys":20,"noDeployAfterFailureMinutes":30}}}' > "$DEPLOYS_CONFIG/overrides.json"
+  expect "overrides: stricter values count, paths add up" "$(merged)" '[["migrations/**","infra/**"],true,2,60,20,30,"Staging"]'
+  rules '{"revertsNeedApproval":false}'
+  echo '{"revertsNeedApproval":"incident"}' > "$DEPLOYS_CONFIG/overrides.json"
+  expect "overrides: incident is stricter than false" "$(merged | jq -r '.[1]')" "incident"
+  rm -f "$DEPLOYS_CONFIG/overrides.json"
 
   # quietDays: a freeze of that day, from the merge.
   rules '{"quietDays":["2026-11-10"]}'

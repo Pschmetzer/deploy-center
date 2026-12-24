@@ -68,7 +68,7 @@ notify_findings() {  # notify_findings <hours>
   local j f accounts waiting red login wait now
   now="$(date +%s)"
   # a red build: the newest build entry of a project is a failed one, within the window
-  j="$(journal_file)"; red='[]'
+  j="$(journal_all_file)"; red='[]'
   if [ -f "$j" ]; then
     red="$(tail -n 3000 "$j" 2>/dev/null | jq -Rsc --argjson h "$1" --argjson now "$now" '
       [split("\n")[] | select(. != "") | (try fromjson catch empty) | select(type == "object" and (.result == "live" or .result == "failed"))]
@@ -141,7 +141,10 @@ x_notify_main() {
       # New: not told yet. The state keeps what is still true now (so a recovered thing may be told again) and what was told.
       new="$(jq -nc --argjson a "$all" --argjson s "$st" '$a | map(select(.key as $k | ($s.told // []) | index($k) | not))')"
       n="$(jq 'length' <<<"$new")"
-      if [ "$dry" != 1 ]; then
+      if [ "$dry" != 1 ] && declare -F control_quiet >/dev/null && control_quiet; then
+        # Quiet hours: send nothing and remember nothing as told, so it is told after them.
+        [ "${json:-0}" = 1 ] || echo "Quiet hours ($DEPLOYS_CONTROL_QUIET): nothing sent now."
+      elif [ "$dry" != 1 ]; then
         out="$(jq -nc --argjson a "$all" --argjson s "$st" '$a | map(.key)')"
         mkdir -p "$CONFIG_DIR" 2>/dev/null || true
         # What is no longer true drops out of the state (the next time it happens it is told again); what is told stays until then.

@@ -162,7 +162,7 @@ expect "and the file is gone" "$([ -f "$rf" ] && echo kept || echo gone)" "gone"
 stop_sp
 printf '[{"target":"%s","kind":"background","name":"example dev","at":%s,"deadline":%s,"procs":[{"pid":%s,"start":1,"lstart":"%s"}]}]' "$sp" "$now" $((now + 1800)) "$sp" "$ls_now" > "$rf"
 expect "perf resume without --yes changes nothing" "$(bash lib/perf.sh resume >/dev/null; jq -r length "$rf")" "1"
-expect "perf resume --yes resumes all now" "$(bash lib/perf.sh resume --yes)" "perf resume: 1 processes resumed."
+expect "perf resume --yes resumes all now" "$(bash lib/perf.sh resume --yes)" "perf resume: 1 process resumed."
 case "$(ps -o stat= -p "$sp")" in *T*) fail "resumed by hand" "still stopped" ;; *) ok "resumed by hand" ;; esac
 expect "nothing paused" "$(bash lib/perf.sh resume)" "perf resume: nothing is paused."
 # The lock shared with the app: while it is held, nothing is resumed or rewritten.

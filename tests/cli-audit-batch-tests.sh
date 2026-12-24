@@ -37,8 +37,8 @@ expect "breakglass: acked forced deploy is not open" "$out" '[["p1",false],["p2"
 
 # 7. the deploy gates read the shared files only, not ./deploy-center.json of the current folder
 mkdir -p "$tmp/wd"; echo '{"requireTicket":true,"breakGlassTeams":["@x/y"],"requireSignedCommits":true}' > "$tmp/wd/deploy-center.json"
-out="$( ( export DEPLOYS_LIB=1; . ./deploys; cd "$tmp/wd" || exit 1; identity_policy_file ) )"
-expect "policy file: ./deploy-center.json is ignored" "$out" '{}'
+out="$( ( export DEPLOYS_LIB=1; . ./deploys; cd "$tmp/wd" || exit 1; identity_policy_files ) )"
+expect "policy file: ./deploy-center.json is ignored" "$out" '[]'
 out="$( ( export DEPLOYS_LIB=1; . ./deploys; cd "$tmp/wd" || exit 1; identity_file "" | jq -r .requireTicket ) )"
 expect "identity_file keeps reading ./deploy-center.json for the identity commands" "$out" true
 

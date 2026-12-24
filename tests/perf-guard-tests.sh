@@ -57,6 +57,15 @@ expect "weight: eslint is 1" "$(w 560)" "1 0"
 expect "weight: six runs, weight 11 over the cap holds" "$(jq -c '[.checks.running, .checks.weight, .admit]' <<<"$jw")" '[6,11,false]'
 expect "weight: the hold names it" "$(jq -r '.hold[]' <<<"$jw" | grep -c 'weight 11, cap 3')" "1"
 mv "$fx/ps.keep" "$fx/ps"
+# Names come from the program's path: spaces stay, a simulator or a dev build is told apart.
+cp "$fx/ps" "$fx/ps.keep"
+printf '601 1 900000 /Applications/Deploy Center.app/Contents/MacOS/Deploy Center --x\n602 1 800000 /u/Library/Developer/CoreSimulator/Devices/A/My App.app/My App\n603 1 700000 /w/My Apps/DerivedData/x/Demo\n' > "$fx/ps"
+printf '  601 /Applications/Deploy Center.app/Contents/MacOS/Deploy Center\n  602 /u/Library/Developer/CoreSimulator/Devices/A/My App.app/My App\n  603 /w/My Apps/DerivedData/x/Demo\n' > "$fx/ps-comm"
+expect "names: the whole program name, simulator and build marked" "$(DEPLOYS_PERF_NORECORD=1 perf status --json | jq -r '[.top[].name] | join("|")')" "Deploy Center|My App (Simulator)|Demo (Build)"
+# A title a program gave itself holds its arguments: never shown as the name.
+printf '601 1 900000 npm exec acme-mcp --api-key=made-up\n' > "$fx/ps"; printf '  601 npm exec acme-mcp --api-key=made-up\n' > "$fx/ps-comm"
+expect "names: no arguments from a process title" "$(DEPLOYS_PERF_NORECORD=1 perf status --json | jq -r '[.top[].name] | join("|")')" "npm"
+rm "$fx/ps-comm"; mv "$fx/ps.keep" "$fx/ps"
 expect "groups by memory" "$(jq -r '.groups[0].key' <<<"$j")" "checks"
 expect "the MCP server is grouped" "$(jq -r '[.groups[] | select(.key == "mcp") | .count][0]' <<<"$j")" "1"
 expect "swap free in MB" "$(jq -r .swap.freeMB <<<"$j")" "7168"
@@ -379,6 +388,11 @@ expect "pause: a run continued after maxMin is not paused again" "$(st "$r2")$(s
 rm -f "$DEPLOYS_CONFIG/perf/checks-nopause.tsv"
 DEPLOYS_PERF_NOW=$((t0 + 960)) tk
 expect "pause: resume --yes continues them" "$(./deploys perf resume --yes | head -n 1) $(st "$r2")$(st "$r3")" "perf resume: 3 check processes continued. SS"
+# perf uninstall must not leave paused runs frozen: it continues them before the agent goes.
+DEPLOYS_PERF_NOW=$((t0 + 1000)) setsys 1 61 60.00 1024.00M
+DEPLOYS_PERF_NOW=$((t0 + 1000)) tk
+expect "pause: paused again before uninstall" "$(st "$r2")$(st "$r3")" "TT"
+expect "uninstall: continues paused runs and says how many" "$(./deploys perf uninstall 2>&1 | grep -c 'Continued [0-9]* paused check process')$(st "$r2")$(st "$r3")" "1SS"
 kill -CONT "$r2" "$w2" "$r3" 2>/dev/null; kill "$r1" "$r2" "$w2" "$r3" 2>/dev/null
 rm -f "$fx/psl" "$DEPLOYS_CONFIG/perf/checks-paused.tsv"; unset DEPLOYS_JOURNAL
 echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"; setsys 1 61 3.10 1024.00M
