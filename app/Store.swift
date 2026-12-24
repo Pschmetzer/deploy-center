@@ -1861,7 +1861,7 @@ final class Store: ObservableObject {
         return lastAttempts[Self.key(i)]
     }
     private(set) var queue: [Job] = [] { didSet { queueTextCache = [:] } }
-    private var running = 0
+    private(set) var running = 0
     private var cancelled: Set<String> = []
     /// Projects whose site is being asked by hand.
     var checkingSite: Set<String> = []
@@ -2507,8 +2507,6 @@ final class Store: ObservableObject {
     }
     // The rollback countdown (opt-in per project) is in StoreReminders.swift.
 
-    // MARK: Updates come from Sparkle (SoftwareUpdate.swift); it asks this before it restarts the app.
-
     /// While deploys are queued or building: no App Nap (it stretches the status naps, "live" would come
     /// minutes late) and no idle sleep (the queue would stop in the middle). Ends with the last deploy.
     private var awake: NSObjectProtocol?
@@ -2522,9 +2520,6 @@ final class Store: ObservableObject {
             ProcessInfo.processInfo.endActivity(a); awake = nil
         }
     }
-
-    /// Deploys queued or building; an update waits for them instead of quitting in the middle.
-    var deploysBusy: Bool { !queue.isEmpty || running > 0 || !rollbackCountdowns.isEmpty || allItems.contains { $0.state.isActive } }
 
     /// States the app knows; any other is shown as the platform sent it, and logged once.
     static var knownStates: Set<String> { DeployState.known }

@@ -1,4 +1,4 @@
-// Deploy Center — The "why is this waiting?" line of a row and its button, gathered from the store (WaitReason).
+// Deploy Center — What waits: the "why is this waiting?" line of a row and its button (WaitReason), and whether deploys still run.
 
 import Foundation
 
@@ -22,4 +22,8 @@ extension Store {
                      speedDeploys: speed?.on == true && speed?.deploy == true,
                      commitFailed: i.anyFailure && (i.latestSha == nil || i.latestSha == i.headSha))
     }
+
+    /// Deploys queued or building; Sparkle asks this (SoftwareUpdate.swift), so an update waits for them instead of
+    /// quitting in the middle.
+    var deploysBusy: Bool { !queue.isEmpty || running > 0 || !rollbackCountdowns.isEmpty || allItems.contains { $0.state.isActive } }
 }
