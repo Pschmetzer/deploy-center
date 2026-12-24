@@ -1405,7 +1405,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Repo-Überschrift mit Aktionen. Ein Klick auf die Überschrift hakt alle Projekte des Repos an, ein Rechtsklick öffnet das Repo oder den Vergleich. (MainWindow.swift)
 - Paletten-Zeilen ohne Hinweis auf die Tastatur.
 - `autofixState` zweimal pro Zeile. Für Zeile und Hintergrund getrennt abgefragt; einmal lesen und weiterreichen. (MainWindow.swift) — (Welle 4: schon erledigt: `row()` …
-- [x] MainWindow.swift ist zu groß (1716 Zeilen). `CostsSheet`/`SavingShare`/`SavingCard`, `Row`/`AgentChips`, `Setup`/`RenderKeySetup` und die Hinweise in eigene Dateien; der … [Rest offen] — already split; MainWindow.swift holds only the window
+- MainWindow.swift ist zu groß (1716 Zeilen). `CostsSheet`/`SavingShare`/`SavingCard`, `Row`/`AgentChips`, `Setup`/`RenderKeySetup` und die Hinweise in eigene Dateien; der … [Rest offen]
 - Die Einrichtung ist fest auf Vercel und Render verdrahtet.
 - `Platform` mit zwei Fällen blockiert neue Provider.
 - [x] Pfade zu den Einstellungen stehen als freier Text. [Rest offen] — tab paths now come from the tab list; other apps' and system settings stay text

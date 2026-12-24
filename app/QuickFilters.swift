@@ -121,8 +121,8 @@ struct FreezeReply: Decodable, Equatable {
 
     var help: String {
         let list = (rules ?? []).map { Self.ruleText($0) }.joined(separator: "; ") + (tz.map { " (\($0))" } ?? "")
-        return L("Deploy window: \(list). Change it in Settings → Deploy → Deploy window, or with `deploys freeze`.",
-                 "Deploy-Fenster: \(list). Ändern unter Einstellungen → Deploy → Deploy-Fenster oder mit `deploys freeze`.")
+        return L("Deploy window: \(list). Change it in \(SettingsTab.deploy.path) → Deploy window, or with `deploys freeze`.",
+                 "Deploy-Fenster: \(list). Ändern unter \(SettingsTab.deploy.path) → Deploy-Fenster oder mit `deploys freeze`.")
     }
 }
 
