@@ -19,6 +19,9 @@ tests/sentry-verify-tests.sh lib/*
 tests/cli-deploy-safety-tests.sh deploys
 tests/cli-deploy-safety-tests.sh lib/*
 tests/cli-deploy-safety-tests.sh providers/*
+tests/cli-safe-words-tests.sh deploys
+tests/cli-safe-words-tests.sh lib/*
+tests/cli-safe-words-tests.sh providers/*
 tests/cli-right-figures-tests.sh deploys
 tests/cli-right-figures-tests.sh lib/*
 tests/cli-right-figures-tests.sh providers/*
