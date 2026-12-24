@@ -84,8 +84,9 @@ enum TodaySummary {
                 let account = demo ? L("Account", "Konto") : a.label
                 for s in a.sessions where s.state == "waiting" || s.state == "stopped" {
                     let name = mask(s.title.isEmpty ? s.folder : s.title)
-                    items.append(s.state == "waiting" ? Item(kind: .waiting, title: name, detail: L("waits on you · ", "wartet auf dich · ") + account)
-                                                      : Item(kind: .stopped, title: name, detail: L("stopped · ", "stehen geblieben · ") + account))
+                    let ref = demo ? nil : s.id
+                    items.append(s.state == "waiting" ? Item(kind: .waiting, title: name, detail: L("waits on you · ", "wartet auf dich · ") + account, ref: ref)
+                                                      : Item(kind: .stopped, title: name, detail: L("stopped · ", "stehen geblieben · ") + account, ref: ref))
                 }
             }
         }
@@ -96,7 +97,7 @@ enum TodaySummary {
             sessions?.cloudStuck = c.summary.stuck
             for r in c.sessions where r.state == "stuck" {
                 items.append(Item(kind: .stuck, title: mask(r.title ?? r.branch),
-                                  detail: L("cloud, idle \(r.idleMinutes ?? 0) min", "Cloud, seit \(r.idleMinutes ?? 0) Min. still")))
+                                  detail: L("cloud, idle \(r.idleMinutes ?? 0) min", "Cloud, seit \(r.idleMinutes ?? 0) Min. still"), ref: demo ? nil : r.id))
             }
         }
 

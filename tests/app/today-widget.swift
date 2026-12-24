@@ -126,4 +126,9 @@ func suite_today() {
     expect("mac load: an old Mac part decodes", oldMac?.diskFreeGB == nil && oldMac?.freeGB == 12, true)
     let macData = (try? DeploySnapshot.encoder.encode(withExtra.mac)) ?? Data()
     expect("mac load: round trip", (try? DeploySnapshot.decoder.decode(DeploySnapshot.Today.Mac.self, from: macData)) == withExtra.mac, true)
+
+    // A session's row knows which session to open; a demo does not say.
+    expect("today: a row knows its session", t.attention.filter { $0.kind == .waiting || $0.kind == .stopped || $0.kind == .stuck }.map { $0.ref ?? "-" },
+           ["s1", "s2", "me/app#claude/x"])
+    expect("today: no session ids in demo mode", demo.attention.contains { $0.ref != nil }, false)
 }

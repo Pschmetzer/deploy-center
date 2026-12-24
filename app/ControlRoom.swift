@@ -74,27 +74,50 @@ struct ControlRoom: View {
     private func inbox(_ t: DeploySnapshot.Today) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(L("Waiting on you", "Wartet auf dich")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            ForEach(t.attention) { i in
-                HStack(spacing: 6) {
-                    Image(systemName: ControlRoomText.symbol(i.kind)).foregroundStyle(ControlRoomText.urgent(i.kind) ? .red : .orange)
-                        .frame(width: 16).accessibilityHidden(true)
-                    Text(i.title).font(.callout).lineLimit(1)
-                    Text(i.detail).font(.callout).foregroundStyle(.secondary).lineLimit(1)
-                    Spacer()
+            let shown = t.attention.prefix(ControlRoomText.rows)
+            ForEach(shown) { i in
+                if let run = opener(i.ref) {
+                    Button { run() } label: { row(i) }.buttonStyle(.plain).help(L("Open the session", "Sitzung öffnen"))
+                } else {
+                    row(i)
                 }
-                .accessibilityElement(children: .combine)
             }
-            if t.attentionTotal > t.attention.count {
-                Text(L("and \(t.attentionTotal - t.attention.count) more", "und \(t.attentionTotal - t.attention.count) weitere"))
-                    .font(.caption).foregroundStyle(.secondary)
+            if t.attentionTotal > shown.count {
+                Button(L("and \(t.attentionTotal - shown.count) more", "und \(t.attentionTotal - shown.count) weitere")) { openWindow(id: "control") }
+                    .buttonStyle(.link).font(.caption)
             }
         }
+    }
+
+    private func row(_ i: DeploySnapshot.Today.Item) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: ControlRoomText.symbol(i.kind)).foregroundStyle(ControlRoomText.urgent(i.kind) ? .red : .orange)
+                .frame(width: 16).accessibilityHidden(true)
+            Text(i.title).font(.callout).lineLimit(1)
+            Text(i.detail).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            Spacer()
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    /// How to open the session behind a row; nil for a row that is no session.
+    private func opener(_ ref: String?) -> (@MainActor () -> Void)? {
+        guard let ref else { return nil }
+        for a in desktop.snapshot?.accounts ?? [] {
+            if let s = a.sessions.first(where: { $0.id == ref }) { return { DesktopSessionsText.open(s, in: a) } }
+        }
+        guard let r = cloud.report?.sessions.first(where: { $0.id == ref }),
+              let u = (r.session ?? r.url).flatMap(URL.init(string:)) else { return nil }
+        return { SafeLink.open(u) }
     }
 }
 
 /// The tiles' figures, apart from the view so tests can check them.
 enum ControlRoomText {
     struct Tile: Equatable { let value: String; let detail: String; let alert: Bool }
+    /// Rows of the list in the main window; the rest is in the control window.
+    static let rows = 3
 
     static func project(_ i: Item) -> DeploySnapshot.Project {
         DeploySnapshot.Project(name: Demo.mask(i.name), platform: i.platform.rawValue, status: .failed,
