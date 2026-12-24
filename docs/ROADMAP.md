@@ -1461,8 +1461,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `Store.swift` und `MainWindow.swift` weiter aufteilen (Zustände „wartend“, „läuft“, „fertig“ als eigene Typen).
 - Stabile Fehlercodes im Skript, damit `CLIText.swift` nicht per Regex übersetzen muss.
 - Den Hinweis „Claude gefunden“ mit „Nie wieder fragen“.
-- Commits und PRs in einer Zahl, wenn beide gleich sind.
-- Tooltip am roten Punkt („Domain nicht erreichbar“ / „letzter Build fehlgeschlagen“).
+- [x] Commits und PRs in einer Zahl, wenn beide gleich sind.
+- [x] Tooltip am roten Punkt („Domain nicht erreichbar“ / „letzter Build fehlgeschlagen“). (der rote Punkt ist der letzte Build; Domain-Hinweise stehen als Text in der Zeile)
 - Sortierung „Zuletzt deployt“ und „Teuerste Builds zuerst“.
 - Abschnitte: „Mit Änderungen" oben, „Pausiert/unbekannt" eingeklappt unten.
 - Tab, Filter und Fenstergröße merken.

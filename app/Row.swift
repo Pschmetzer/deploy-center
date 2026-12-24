@@ -607,6 +607,8 @@ struct Row: View {
             return L("\(c) \(c == 1 ? "commit" : "commits"), at least \(prs) \(prs == 1 ? "PR" : "PRs") waiting",
                      "\(c) \(c == 1 ? "Commit" : "Commits"), mindestens \(prs) \(prs == 1 ? "PR wartet" : "PRs warten")")
         }
+        // As many pull requests as commits (squash merges): one number says both.
+        if prs == c { return L("\(prs) \(prs == 1 ? "PR" : "PRs") waiting", "\(prs) \(prs == 1 ? "PR wartet" : "PRs warten")") }
         let commits = L("\(c) \(c == 1 ? "commit" : "commits")", "\(c) \(c == 1 ? "Commit" : "Commits")")
         return prs > 0 ? commits + " · " + L("\(prs) \(prs == 1 ? "PR" : "PRs") waiting", "\(prs) \(prs == 1 ? "PR wartet" : "PRs warten")")
                        : commits + L(" waiting", c == 1 ? " wartet" : " warten")
@@ -711,7 +713,7 @@ struct Row: View {
                         .accessibilityLabel(L("Build log", "Build-Log"))
                 }
             }
-            .help(lastDeployHelp(at))
+            .help((failed ? L("The last build failed", "Der letzte Build ist fehlgeschlagen") + "\n" : "") + lastDeployHelp(at))
         } else {
             Text(L("Never deployed", "Noch nie deployt")).font(.caption).foregroundStyle(.secondary)
         }
