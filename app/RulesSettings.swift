@@ -33,7 +33,7 @@ struct RulesConfig: Equatable {
     /// The first matching rule decides, so this is as much auto-deploy as a new deploy rule (so saving asks for the owner check).
     static func weakensHold(from old: RulesConfig, to new: RulesConfig) -> Bool {
         func holds(_ c: RulesConfig, above i: Int) -> [Rule] { c.rules[..<i].filter { $0.enabled && $0.then == .hold } }
-        if old.rules.contains(where: { $0.enabled && $0.then == .hold && !new.rules.contains { n in n.enabled && n == $0 } }) { return true }
+        if old.rules.contains(where: { o in o.enabled && o.then == .hold && !new.rules.contains { $0.enabled && $0 == o } }) { return true }
         for (i, r) in old.rules.enumerated() where r.enabled && r.then == .deploy {
             guard let j = new.rules.firstIndex(of: r) else { continue }
             let still = holds(new, above: j)
