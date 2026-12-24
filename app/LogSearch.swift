@@ -140,10 +140,18 @@ struct LogSearchView: View {
     }
     /// The logs of the chosen time span, for the groups.
     private var windowLogs: [(project: String, text: String)] {
-        guard hours > 0, sources.count == logs.count else { return logs }
-        let cut = Date().addingTimeInterval(-Double(hours) * 3600)
-        return logs.indices.filter { (sources[$0].lastAt ?? .distantPast) >= cut }.map { logs[$0] }
+        var out = logs
+        if hours > 0, sources.count == logs.count {
+            let cut = Date().addingTimeInterval(-Double(hours) * 3600)
+            out = logs.indices.filter { (sources[$0].lastAt ?? .distantPast) >= cut }.map { logs[$0] }
+        }
+        return only.isEmpty ? out : out.filter { only.contains($0.project) }
     }
+    /// "Only these projects" of an error group; empty is all.
+    @State private var only: Set<String> = []
+    /// Grouped off the main thread, once per read and filter; nil until the first time.
+    @State private var groups: [LogGroups.Group]?
+    private var groupKey: String { "\(hours)|\(only.sorted())|\(readAt?.timeIntervalSince1970 ?? 0)" }
     @State private var unreadable = 0
     @State private var readAt: Date?
     @FocusState private var searchFocused: Bool
@@ -192,7 +200,21 @@ struct LogSearchView: View {
             if regex && !query.isEmpty && (try? NSRegularExpression(pattern: query)) == nil {
                 Text(L("This is not a regular expression.", "Das ist kein regulärer Ausdruck.")).font(.caption).foregroundStyle(Color.warningText).padding(.horizontal, 16)
             }
+            if !only.isEmpty {
+                HStack(spacing: 8) {
+                    Text(L("Only " + plural(only.count, "project", "projects"), "Nur " + plural(only.count, "Projekt", "Projekte"))).font(.caption)
+                    Button(L("Show all", "Alle zeigen")) { only = [] }.buttonStyle(.link).font(.caption)
+                }.padding(.horizontal, 16).padding(.bottom, 8)
+            }
+            Color.clear.frame(height: 0).task(id: groupKey) {
+                let all = windowLogs
+                let g = await Task.detached(priority: .userInitiated) { LogGroups.group(all) }.value
+                if !Task.isCancelled, readAt != nil { groups = g }
+            }
             Color.clear.frame(height: 0).task(id: searchKey) {
+                // A pause between keystrokes: not one search per letter.
+                if !query.isEmpty { try? await Task.sleep(nanoseconds: 200_000_000) }
+                if Task.isCancelled { return }
                 let key = searchKey, text = query, all = logs, pattern = regex
                 let hits = await Task.detached(priority: .userInitiated) { LogGroups.search(text, in: all, regex: pattern) }.value
                 if !Task.isCancelled { found = hits; foundFor = key }
@@ -207,11 +229,10 @@ struct LogSearchView: View {
             } else {
                 List {
                     if query.trimmingCharacters(in: .whitespaces).isEmpty {
-                        let groups = LogGroups.group(windowLogs)
-                        if groups.isEmpty {
+                        if groups?.isEmpty == true {
                             Text(L("No error line found in these logs.", "In diesen Logs steht keine Fehlerzeile.")).foregroundStyle(.secondary)
                         }
-                        ForEach(groups, id: \.signature) { g in
+                        ForEach(groups ?? [], id: \.signature) { g in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(shown(g.sample)).font(.system(.caption, design: .monospaced)).lineLimit(3).textSelection(.enabled)
                                 Text(L("\(g.projects.count) projects: ", "\(g.projects.count) Projekte: ") + g.projects.map(shown).joined(separator: ", "))
@@ -222,18 +243,23 @@ struct LogSearchView: View {
                                 HStack(spacing: 12) {
                                     CopyButton(title: L("Copy error line", "Fehlerzeile kopieren")) { shown(g.sample) }.buttonStyle(.link).font(.caption)
                                     let same = failed.filter { $0.failed && g.projects.contains($0.name) && store.canFixWithClaude($0) }
-                                    if same.count > 1 && !store.observer {
-                                        Button(L("Fix all \(same.count) with Claude", "Alle \(same.count) mit Claude beheben")) {
+                                    if !same.isEmpty && !store.observer {
+                                        Button(same.count == 1 ? L("Fix with Claude", "Mit Claude beheben")
+                                                               : L("Fix all \(same.count) with Claude", "Alle \(same.count) mit Claude beheben")) {
                                             Task { for i in same { await store.fixWithClaude(i) } }
                                         }
                                         .buttonStyle(.link).font(.caption).disabled(same.contains { store.autofixBusy($0) })
+                                    }
+                                    if (groups?.count ?? 0) > 1 {
+                                        Button(L("Only these projects", "Nur diese Projekte")) { only = Set(g.projects) }
+                                            .buttonStyle(.link).font(.caption)
                                     }
                                 }
                             }
                             .accessibilityElement(children: .contain)
                         }
                     } else {
-                        let hits = (foundFor == searchKey ? found : []).filter(inWindow)
+                        let hits = (foundFor == searchKey ? found : []).filter { inWindow($0) && (only.isEmpty || only.contains($0.project)) }
                         if foundFor != searchKey { ProgressView(L("Searching …", "Suche läuft …")).controlSize(.small) }
                         else if hits.isEmpty { Text(L("Nothing found.", "Nichts gefunden.")).foregroundStyle(.secondary) }
                         if Dictionary(grouping: hits, by: \.project).values.contains(where: { $0.count >= 20 }) {
@@ -280,19 +306,24 @@ struct LogSearchView: View {
         var got: [(project: String, text: String)] = [], from: [Item] = []
         var bad = 0
         // `failed` is what was read (the name is used to scrub what is shown): failed rows, or the newest builds.
-        failed = everyProject
+        let rows: [Item] = everyProject
             ? Array(store.allItems.filter { $0.lastAt != nil || $0.latestId != nil }
                 .sorted { ($0.lastAt ?? .distantPast) > ($1.lastAt ?? .distantPast) }.prefix(Self.newestLimit))
             : store.allItems.filter { $0.failed }
-        for i in failed {
-            let key = "\(i.platform.cli)|\(i.id)", stamp = LogCache.stamp(latestId: i.latestId, lastAt: i.lastAt)
-            if let t = LogCache.text(key, stamp: stamp) {
-                got.append((i.name, t)); from.append(i)
-            } else if let d = try? await Tool.run([i.platform.cli, "logs", i.id, "\(Self.linesPerProject)"]), let t = String(data: d, encoding: .utf8) {
-                LogCache.put(key, stamp: stamp, text: t)
-                got.append((i.name, t)); from.append(i)
-            } else { bad += 1 }
+        failed = rows
+        let keys = rows.map { "\($0.platform.cli)|\($0.id)" }
+        let stamps = rows.map { LogCache.stamp(latestId: $0.latestId, lastAt: $0.lastAt) }
+        var texts = keys.indices.map { LogCache.text(keys[$0], stamp: stamps[$0]) }
+        let ask = texts.indices.filter { texts[$0] == nil }
+        let read = await LogRead.all(ask.map { [rows[$0].platform.cli, "logs", rows[$0].id, "\(Self.linesPerProject)"] })
+        for (n, t) in zip(ask, read) {
+            texts[n] = t
+            if let t { LogCache.put(keys[n], stamp: stamps[n], text: t) }
         }
+        for (i, t) in zip(rows, texts) {
+            if let t { got.append((i.name, t)); from.append(i) } else { bad += 1 }
+        }
+        only = []; groups = nil
         sources = from; logs = got; firstSeen = everyProject ? [:] : LogFirstSeen.record(LogGroups.group(got).map(\.signature)); unreadable = bad; readAt = Date(); loading = false
     }
 }
