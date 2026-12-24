@@ -3353,6 +3353,23 @@ fi
 tmp_sweep
 if team_on && [ -z "${DEPLOYS_LIB:-}" ] && declare -F team_eff_forget >/dev/null; then trap_fn team_eff_forget; fi
 
+# What `deploys <p> list|deploy|rollback|cancel` says for a person when the provider has no _cli_ function of its own
+# (--json keeps the contract's JSON as it was): a table for the list, one sentence (and the command to follow it) for the rest.
+cli_say_list() {  # stdin: the provider's JSON list
+  local rows; rows="$(jq -r '.[] | [.name, (.latestState // .lastState // .phase // "-"), ((.lastSha // "")[0:7] | if . == "" then "-" else . end), (.repo // "-")] | @tsv' 2>/dev/null)" || rows=""
+  [ -n "$rows" ] || { echo "No projects."; return 0; }
+  printf '%s\n' "$rows" | (printf 'NAME\tSTATE\tLIVE\tREPO\n'; cat) | table
+}
+cli_say() {  # cli_say <deploy|rollback|cancel> <provider> <name> <the contract function's output>
+  local verb="$1" p="$2" name="$3" out="$4" label
+  label="$(meta_str "$p" label 2>/dev/null)" || label="$p"
+  printf '%s' "$out" | jq -e 'type == "object"' >/dev/null 2>&1 || { [ -z "$out" ] || printf '%s\n' "$out"; return 0; }
+  printf '%s' "$out" | jq -r --arg l "${label:-$p}" --arg v "$verb" --arg p "$p" --arg n "$name" '
+    (.id // "" | tostring) as $id | (.state // .phase // "") as $s
+    | (.message // "\($l): \($v | if . == "deploy" then "deploy started" elif . == "cancel" then "canceled" else "rolled back" end)\(if $id != "" then " (\($id)\(if $s != "" then ", \($s)" else "" end))" else "" end)")
+      + (if $id != "" and $v == "deploy" then "\nFollow it: deploys \($p) status \($n) \($id)" else "" end)'
+}
+
 # `deploys <p> <verb> [args]`: <p>_cli_<verb> where a provider keeps a command's old output for
 # people, else the contract function <p>_<verb> (docs/PROVIDERS.md). autodeploy-off is off,
 # autodeploy-on is on (<p>_on, where the provider has it), list is json where it has no list.
@@ -3361,7 +3378,10 @@ provider_cmd() {
   verb="${verb//-/_}"; [ "$verb" = autodeploy_off ] && verb=off
   if [ "$verb" != meta ] && ! is_enabled "$p"; then die "$(meta_str "$p" label) is off. Turn it on: deploys providers enable $p"; fi
   if [ -n "$verb" ] && declare -F "${p}_cli_$verb" >/dev/null; then fn="${p}_cli_$verb"
-  elif [ "$verb" = json ] || [ "$verb" = list ]; then provider_json "$p"; return
+  elif [ "$verb" = json ]; then provider_json "$p"; return
+  elif [ "$verb" = list ]; then
+    if [ "${json:-0}" = 1 ]; then provider_json "$p"; return; fi
+    provider_json "$p" | cli_say_list; return
   elif [ -n "$verb" ] && [[ "$CONTRACT_VERBS" == *" $verb "* ]]; then fn="${p}_$verb"
   # `deploys <p> deploy <name>` without a provider's own wording: the contract start (JSON).
   elif [ "$verb" = deploy ]; then fn="${p}_deploy_json"
@@ -3381,14 +3401,15 @@ provider_cmd() {
         set +e; ( set -e; "$fn" "$@" ); src=$?; set -e
         if [ "$src" = 0 ]; then journal_forced "$p" "$name"; else journal_forced "$p" "$name" failed; fi
         return "$src"
-      fi; if [ "$verb" = deploy ] && [[ "$fn" != *_deploy_json ]] && [[ " $* " != *" --preview "* ]]; then journal_own_start "$p" "$name" "$fn" "$@"; return; fi; if [[ "$verb" = deploy || "$verb" = deploy_json ]] && [[ " $* " != *" --preview "* ]]; then local dout drc=0; dout="$("$fn" "$@")" || drc=$?; [ -z "$dout" ] || printf '%s\n' "$dout"; if [ "$drc" = 0 ]; then journal_cli "$p" "$name" other "Started from the terminal ($(printf '%s' "$dout" | jq -r '.id // "no id"' 2>/dev/null || echo "no id"))"; else journal_start_failed "$p" "$name" "deploy: the start failed" || true; fi; return "$drc"; fi ;; # deploy-json (Raycast, VS Code) is journaled like `deploy`
+      fi; if [ "$verb" = deploy ] && [[ "$fn" != *_deploy_json ]] && [[ " $* " != *" --preview "* ]]; then journal_own_start "$p" "$name" "$fn" "$@"; return; fi; if [[ "$verb" = deploy || "$verb" = deploy_json ]] && [[ " $* " != *" --preview "* ]]; then local dout drc=0; dout="$("$fn" "$@")" || drc=$?; if [ -z "$dout" ]; then :; elif [ "$verb" = deploy ] && [ "${json:-0}" != 1 ]; then cli_say deploy "$p" "$name" "$dout"; else printf '%s\n' "$dout"; fi; if [ "$drc" = 0 ]; then journal_cli "$p" "$name" other "Started from the terminal ($(printf '%s' "$dout" | jq -r '.id // "no id"' 2>/dev/null || echo "no id"))"; else journal_start_failed "$p" "$name" "deploy: the start failed" || true; fi; return "$drc"; fi ;; # deploy-json (Raycast, VS Code) is journaled like `deploy`
   esac
   case "$verb" in
     rollback|cancel)
       local prc=0 jr=rollback jd="Rolled back"; [ "$verb" = cancel ] && { jr=cancelled; jd="Cancelled"; }
       # Noted before the call: one without an answer may have gone through, and a note about a commit still live holds nothing.
       [ "$verb" != rollback ] || ! declare -F rolledback_remember >/dev/null || rolledback_remember "$p" "$name" "${DEPLOYS_JOURNAL_NAME:-$name}"
-      "$fn" "$@" || prc=$?
+      if [[ "$fn" != *_cli_* ]] && [ "${json:-0}" != 1 ]; then local rout; rout="$("$fn" "$@")" || prc=$?; cli_say "$verb" "$p" "$name" "$rout"
+      else "$fn" "$@" || prc=$?; fi
       if [ "$prc" = 0 ]; then journal_cli "$p" "${DEPLOYS_JOURNAL_NAME:-$name}" "$jr" "$jd from the terminal${2:+ ($2)}"
       else journal_cli "$p" "${DEPLOYS_JOURNAL_NAME:-$name}" failed "$verb failed from the terminal"; fi
       return "$prc" ;;

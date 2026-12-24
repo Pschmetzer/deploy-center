@@ -307,5 +307,16 @@ ln -s ../dot/r2.json "$tmp/cfg/r2.json"; echo '{"x":1}' | atomic_write "$tmp/cfg
 expect "atomic_write: a relative, dangling link is followed" "$([ -L "$tmp/cfg/r2.json" ] && echo link) $(cat "$tmp/dot/r2.json")" 'link {"x":1}'
 echo '{"a":1}' > "$tmp/k.json"; : | atomic_write "$tmp/k.json"; expect "atomic_write: nothing never replaces a .json" "$? $(cat "$tmp/k.json")" '1 {"a":1}'
 echo a > "$tmp/k.txt"; : | atomic_write "$tmp/k.txt"; expect "atomic_write: a text list may get empty" "$? $(wc -c < "$tmp/k.txt" | tr -d ' ')" "0 0"
+# cli_say / cli_say_list: a provider without its own _cli_ functions still answers a person in words (not raw JSON).
+eval "$(sed -n '/^cli_say_list() {/,/^}/p;/^cli_say() {/,/^}/p' "$D")"
+meta_str() { echo "Netlify"; }
+table() { cat; }
+expect "cli_say_list: a table, not JSON" "$(echo '[{"name":"site-a","lastState":"ready","lastSha":"abcdef1234","repo":"me/a"}]' | cli_say_list | tail -n 1)" "$(printf 'site-a\tready\tabcdef1\tme/a')"
+expect "cli_say_list: an empty list says so" "$(echo '[]' | cli_say_list)" "No projects."
+expect "cli_say deploy: a sentence and the command to follow it" "$(cli_say deploy netlify site-a '{"id":"d1","state":"building"}')" "$(printf 'Netlify: deploy started (d1, building)\nFollow it: deploys netlify status site-a d1')"
+expect "cli_say rollback: the provider's own message wins" "$(cli_say rollback netlify site-a '{"id":"d0","state":"ready","message":"Netlify: site-a is back on deploy d0"}')" "Netlify: site-a is back on deploy d0"
+expect "cli_say cancel: a sentence" "$(cli_say cancel netlify site-a '{"id":"d1","state":"canceled"}')" "Netlify: canceled (d1, canceled)"
+expect "cli_say: text that is no JSON is passed on" "$(cli_say deploy netlify site-a 'queued')" "queued"
+unset -f meta_str table
 
 [ "$fails" = 0 ] && echo "dispatch: all passed" || { echo "dispatch: $fails failed"; exit 1; }
