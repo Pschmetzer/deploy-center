@@ -95,9 +95,10 @@ enum TodaySummary {
             sessions?.cloudOpen = c.summary.open
             sessions?.cloudWaiting = c.summary.waiting
             sessions?.cloudStuck = c.summary.stuck
-            for r in c.sessions where r.state == "stuck" {
-                items.append(Item(kind: .stuck, title: mask(r.title ?? r.branch),
-                                  detail: L("cloud, idle \(r.idleMinutes ?? 0) min", "Cloud, seit \(r.idleMinutes ?? 0) Min. still"), ref: demo ? nil : r.id))
+            for r in c.sessions where r.state == "waiting" || r.state == "stuck" {
+                let title = mask(r.title ?? r.branch), ref = demo ? nil : r.id
+                items.append(r.state == "waiting" ? Item(kind: .waiting, title: title, detail: L("cloud, waits on you", "Cloud, wartet auf dich"), ref: ref)
+                                                  : Item(kind: .stuck, title: title, detail: L("cloud, idle \(r.idleMinutes ?? 0) min", "Cloud, seit \(r.idleMinutes ?? 0) Min. still"), ref: ref))
             }
         }
 

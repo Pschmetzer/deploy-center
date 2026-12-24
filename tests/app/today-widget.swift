@@ -131,4 +131,18 @@ func suite_today() {
     expect("today: a row knows its session", t.attention.filter { $0.kind == .waiting || $0.kind == .stopped || $0.kind == .stuck }.map { $0.ref ?? "-" },
            ["s1", "s2", "me/app#claude/x"])
     expect("today: no session ids in demo mode", demo.attention.contains { $0.ref != nil }, false)
+
+    // A cloud session that waits is in the list, as the tile counts it; what the three rows hide is named.
+    let waitingCloud = try! dec.decode(SessionsReport.self, from: Data("""
+    {"settings":{"prefix":"claude/","wait":30,"idle":45,"hours":24},"repos":["me/app"],"errors":[],
+     "summary":{"merged":0,"mergedLastHour":0,"open":1,"waiting":1,"stuck":0,"closed":0},
+     "sessions":[{"repo":"me/app","branch":"claude/y","state":"waiting","title":"Review me","pr":7}]}
+    """.utf8))
+    let both = TodaySummary.make(now: noon, calendar: cal, desktop: desktop, cloud: waitingCloud, prs: prs, level: "red", memory: nil,
+                                 journal: [], failed: failed, demo: false, mask: { $0 })
+    expect("today: a waiting cloud session is listed", both.attention.filter { $0.kind == .waiting }.map(\.title), ["Fix login", "Review me"])
+    expect("control room: the rest and the stopped ones in it", ControlRoomText.more(both) ?? "",
+           L("and 3 more", "und 3 weitere") + L(" · +1 stopped", " · +1 stehen geblieben"))
+    expect("control room: nothing hidden, no line", ControlRoomText.more(none) == nil, true)
+    expect("control room: the heading does not say waiting", ControlRoomText.needLook(2), L("2 need a look", "2 brauchen einen Blick"))
 }

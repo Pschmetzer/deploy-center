@@ -22,7 +22,7 @@ struct ControlRoom: View {
                     Image(systemName: "square.grid.2x2.fill").foregroundStyle(.tint).accessibilityHidden(true)
                     Text(L("Control room", "Leitstand")).font(.callout.weight(.semibold))
                     if today.attentionTotal > 0 {
-                        Text("· " + ControlRoomText.waiting(today.attentionTotal)).font(.callout).foregroundStyle(.orange)
+                        Text("· " + ControlRoomText.needLook(today.attentionTotal)).font(.callout).foregroundStyle(.orange)
                     }
                     Spacer()
                     Image(systemName: open ? "chevron.up" : "chevron.down").font(.caption).foregroundStyle(.secondary)
@@ -73,7 +73,7 @@ struct ControlRoom: View {
 
     private func inbox(_ t: DeploySnapshot.Today) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(L("Waiting on you", "Wartet auf dich")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            Text(L("Needs a look", "Braucht einen Blick")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             let shown = t.attention.prefix(ControlRoomText.rows)
             ForEach(shown) { i in
                 if let run = opener(i.ref) {
@@ -82,9 +82,8 @@ struct ControlRoom: View {
                     row(i)
                 }
             }
-            if t.attentionTotal > shown.count {
-                Button(L("and \(t.attentionTotal - shown.count) more", "und \(t.attentionTotal - shown.count) weitere")) { openWindow(id: "control") }
-                    .buttonStyle(.link).font(.caption)
+            if let more = ControlRoomText.more(t) {
+                Button(more) { openWindow(id: "control") }.buttonStyle(.link).font(.caption)
             }
         }
     }
@@ -124,7 +123,19 @@ enum ControlRoomText {
                                commits: i.pendingCommits ?? 0, prs: i.pendingPRs ?? 0, since: i.lastAt, message: nil)
     }
 
-    static func waiting(_ n: Int) -> String { L("\(n) waiting on you", "\(n) warten auf dich") }
+    /// The heading counts every kind of row (failed builds and conflicts too), so it does not say "waiting on you" as the tile does.
+    static func needLook(_ n: Int) -> String {
+        n == 1 ? L("1 needs a look", "1 braucht einen Blick") : L("\(n) need a look", "\(n) brauchen einen Blick")
+    }
+
+    /// Under the list: what is not shown, and how many of the stopped sessions are among it. nil when all is shown.
+    static func more(_ t: DeploySnapshot.Today) -> String? {
+        let shown = t.attention.prefix(rows)
+        let rest = t.attentionTotal - shown.count
+        guard rest > 0 else { return nil }
+        let stopped = (t.sessions?.stopped ?? 0) - shown.filter { $0.kind == .stopped }.count
+        return L("and \(rest) more", "und \(rest) weitere") + (stopped > 0 ? L(" · +\(stopped) stopped", " · +\(stopped) stehen geblieben") : "")
+    }
 
     static func see(_ t: DeploySnapshot.Today) -> Tile {
         guard let s = t.sessions else { return Tile(value: "–", detail: L("No sessions read yet", "Noch keine Sitzungen gelesen"), alert: false) }
