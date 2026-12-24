@@ -54,8 +54,8 @@ Menu names change between versions of the consoles; the key is always the manage
 | `githubFineGrainedOnly` | true/false | true: a classic GitHub token (ghp_) is refused; fine-grained tokens end and can be limited to read. |
 | `allowLinkedKeys` | true/false | false: keys that came with the Mac link are not used; each device needs a key of its own. |
 | `githubOAuthClientId` | text | The client ID of your organization's GitHub App or OAuth app (public, not a secret). Turns on the sign-in with a code. |
-| `allowKeyEdit` | true/false | false: after set-up the keys cannot be replaced on the device; deleting them stays possible. |
-| `allowedEmailDomains` | list | Not in effect: the app reads no e-mail addresses from the hosts. Use `vercelTeamIds`, `renderOwnerIds` and `githubOrgs` to keep private accounts out. |
+| `allowKeyEdit` | true/false | false: a key that is set on the device cannot be replaced there; deleting it stays possible, and a missing key can be entered. |
+| `allowedEmailDomains` | list | Vercel and Render accounts must use an address in one of these domains (example.com also allows eu.example.com); nothing of another account is loaded. GitHub is not checked by address: use `githubOrgs`. |
 | `allowedLinkHosts` | list | The links of deploy-center.json (runbook, monitoring, incident tool, contact) may only point to these hosts (`example.com` or `*.example.com`); others are not shown. |
 | `ticketBaseUrl` | text | A ticket key in a commit message (`OPS-123`) links to this https address with the key appended (Jira: `https://example.atlassian.net/browse/`; Linear works the same way). Without it the key is shown as text. |
 | `changeBaseUrl` | text | A ServiceNow change number in a commit message (`CHG0012345`) links to this https address with the number appended. |

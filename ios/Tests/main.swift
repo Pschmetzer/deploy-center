@@ -1078,6 +1078,18 @@ do {
     check(SetupPolicy.refusals(provider: "render", team: "tea-b", managed: m).count == 1, "setup policy: a Render workspace outside renderOwnerIds is refused")
     check(SetupPolicy.refusals(saving: [("vercel", "x"), ("vercel", "team_b")], vercelTeam: "team_b", managed: m).count == 1, "setup policy: token and team give one reason")
     check(SetupPolicy.refusals(saving: [("github", "x")], vercelTeam: "", managed: ManagedConfig()).isEmpty, "setup policy: an unmanaged phone saves all")
+    var web = PhoneProject(provider: .vercel, id: "prj_1", name: "web")
+    web.owner = "team_a"
+    var personal = web
+    personal.owner = nil
+    var api = PhoneProject(provider: .render, id: "srv_1", name: "api")
+    api.owner = "tea-a"
+    check(m.lists(web) && m.lists(api) && !m.lists(personal) && ManagedConfig().lists(personal), "policy rows: listed teams only")
+    m.allowedProviders = ["vercel"]
+    check(m.lists(web) && !m.lists(api), "policy rows: a host outside allowedProviders is not listed")
+    check(!m.vercelTeamReadable("team_b") && !m.vercelTeamReadable(nil) && ManagedConfig().vercelTeamReadable(nil), "policy rows: no other team is read")
+    check(!ManagedConfig.read(["renderOwnerIds": ["tea-b"]]).lists(api) && ManagedConfig.read(["renderOwnerIds": ""]).lists(api),
+          "policy rows: Render workspaces; an empty list means all")
 }
 
 // Adding a further account.
@@ -1757,6 +1769,7 @@ runUI74ListChecks(); runUI74DetailChecks(); runUI74DetailB1Checks(); runUI74Sett
 runUI74CardChecks(); runUI74HealthKeyChecks(); runUI74EnvChecks(); runUI74BuildLogChecks(); runUI74RecentChecks(); runUI74HistoryChecks()
 runUI74ListPartAChecks()
 runUI74SettingsC1Checks(); runUI74AppDataC1Checks()
+await runDeployRunChecks()
 
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)

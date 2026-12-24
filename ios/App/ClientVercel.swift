@@ -4,7 +4,7 @@ import Foundation
 
 // MARK: - Vercel
 
-struct Vercel {
+struct Vercel: Sendable {
     let http: HTTP
     let team: String?
     init(token: String, team: String?, session: URLSession = HTTP.defaultSession) {
@@ -110,6 +110,7 @@ struct Vercel {
             let prod = p[path: "targets.production"] as? JSON
             let meta = prod?["meta"] as? JSON
             var x = PhoneProject(provider: .vercel, id: id, name: name)
+            x.owner = team
             // GitLab and Bitbucket projects: this app reads only GitHub, and deploys with a GitHub source.
             if let type = p.str("link.type"), type != "github" {
                 x.otherHost = type == "gitlab" ? "GitLab" : type == "bitbucket" ? "Bitbucket" : type

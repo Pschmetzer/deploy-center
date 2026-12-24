@@ -418,7 +418,10 @@ struct ManagedConfig: Equatable {
 
     func providerAllowed(_ provider: String) -> Bool { allowedProviders.map { $0.contains(provider.lowercased()) } ?? true }
     func teamAllowed(_ vercelTeam: String) -> Bool { vercelTeamIds.map { $0.contains(vercelTeam) } ?? true }
-    func ownerAllowed(_ renderOwner: String) -> Bool { renderOwnerIds.map { $0.contains(renderOwner) } ?? true }
+    /// renderOwnerIds left empty: all workspaces (docs/MDM.md).
+    func ownerAllowed(_ renderOwner: String) -> Bool { renderOwnerIds.map { $0.isEmpty || $0.contains(renderOwner) } ?? true }
+    /// The team a Vercel token reads; nil is the personal account, which vercelTeamIds leaves out.
+    func vercelTeamReadable(_ team: String?) -> Bool { vercelTeamIds == nil || team.map(teamAllowed) == true }
     /// A project in readOnlyProjects: looked at, never deployed or rolled back from the phone.
     func readOnly(_ project: String) -> Bool { Self.matches(project, readOnlyProjects ?? []) }
     func targetAllowed(_ target: String) -> Bool { allowedDeployTargets.map { $0.contains(target.lowercased()) } ?? true }
@@ -492,6 +495,19 @@ struct ManagedConfig: Equatable {
             if feedbackDisabled == true { return L("\(org) turned the feedback link off.", "\(org) hat den Feedback-Link ausgeschaltet.") }
         }
         return nil
+    }
+
+    /// Why the keys of the Mac link are not used on this phone (allowMacLink or allowLinkedKeys is off), or nil.
+    var macKeysRefusal: String? { refusal(.linkMac) ?? refusal(.linkedKeys) }
+
+    /// allowKeyEdit = false: a key that is set here is not replaced. A missing one can still be entered (set-up), and
+    /// removing stays possible.
+    func keyEditRefusal(_ changes: [(old: String?, new: String)]) -> String? {
+        let replaces = changes.contains { change in
+            let new = change.new.trimmingCharacters(in: .whitespacesAndNewlines)
+            return !(change.old ?? "").isEmpty && !new.isEmpty && new != change.old
+        }
+        return replaces ? refusal(.saveKey) : nil
     }
 
     // MARK: Feedback to the MDM

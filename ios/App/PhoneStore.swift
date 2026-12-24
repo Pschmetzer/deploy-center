@@ -9,7 +9,7 @@ import UserNotifications
 import WidgetKit
 
 @MainActor
-final class PhoneStore: ObservableObject {
+final class PhoneStore: ObservableObject, DeployStage {
     @Published var projects: [PhoneProject] = []
     @Published var loading = false
     @Published var loadedAt: Date?
@@ -31,6 +31,8 @@ final class PhoneStore: ObservableObject {
     /// The note that waits behind a standing error.
     var queued: (text: String, project: String?, success: Bool, at: Date)?
     @Published var messageIsError = false
+    /// The note offers "Reload": an answer got lost, so the list may be behind.
+    @Published var messageOffersReload = false
     /// The project whose deploy waits out the undo window (IDEEN-72 C61); clearing it takes the deploy back.
     /// The deploys waiting out the undo window, oldest first; each starts unless its key is taken out.
     @Published var undoKeys: [String] = []
@@ -93,6 +95,8 @@ final class PhoneStore: ObservableObject {
 
     enum TokenKey: String, CaseIterable {
         case vercel, vercelTeam, render, github
+        /// The host it belongs to, as allowedProviders names it.
+        var provider: String { self == .vercelTeam ? "vercel" : rawValue }
         /// The same key in what the Mac hands over.
         var linked: WritableKeyPath<LinkedKeys, String> {
             switch self {
@@ -131,7 +135,7 @@ final class PhoneStore: ObservableObject {
         ignoreLink = d.bool(forKey: "ignoreLink") || d.bool(forKey: "ignoreMacLink")
         locked = Self.lockOnOpen && !demo
         // The last state at once, then the network: the list is never empty only because it is loading.
-        if !demo, let last = Background.loadLast() { projects = Self.sorted(last.projects); loadedAt = last.at }
+        if !demo, let last = Background.loadLast() { projects = Self.sorted(last.projects.filter(ManagedConfig.current.lists)); loadedAt = last.at }
         path.pathUpdateHandler = { p in
             let off = p.status != .satisfied
             Task { @MainActor in
@@ -165,8 +169,9 @@ final class PhoneStore: ObservableObject {
     @Published var inbox = ApprovalInboxState()
 
     var hasAccount: Bool { token(.vercel) != nil || token(.render) != nil }
-    /// A key typed (or scanned) on this phone wins; otherwise the one from the Mac.
-    func token(_ k: TokenKey) -> String? { ownToken(k) ?? linkedToken(k) }
+    /// A key typed (or scanned) on this phone wins; otherwise the one from the Mac. A host the MDM's allowedProviders
+    /// leaves out gets none: its key is not used (DC-P007).
+    func token(_ k: TokenKey) -> String? { ManagedConfig.current.providerAllowed(k.provider) ? ownToken(k) ?? linkedToken(k) : nil }
     /// The Vercel team goes with the token it belongs to: a token typed here never goes out with the Mac's team.
     func vercelTeamToken() -> String? { ownToken(.vercel) != nil ? ownToken(.vercelTeam) : linkedToken(.vercelTeam) }
 
@@ -189,8 +194,11 @@ final class PhoneStore: ObservableObject {
     @discardableResult
     func setOwnToken(_ k: TokenKey, _ value: String) -> Bool {
         if let why = keyLock(k, value) { say(why, error: true); return false }
+        let old = ownToken(k)
         let ok = Keychain.set(k.rawValue, value)
         if ok { KeyHealth.saved(k.rawValue) }
+        let host = k == .github ? "GitHub" : k == .render ? "Render" : "Vercel"
+        if ok, k != .vercelTeam, let e = AuditLog.keyChanged(platform: host, old: old, new: value, at: Date()) { AuditTrail.record(e) }
         // A limit belongs to the token that hit it: a new GitHub token is tried at once.
         if k == .github { RateGate.clear(); alertsByRepo = [:]; approvalsSeen = [:]; inbox = .init(); ApprovalCount.write(nil) }
         ownCache[k] = nil; failedReadAt[k] = nil
@@ -198,8 +206,7 @@ final class PhoneStore: ObservableObject {
     }
     /// MDM allowKeyEdit: why a key that is set up may not be replaced, or nil. A first key and deleting stay possible.
     func keyLock(_ k: TokenKey, _ value: String) -> String? {
-        guard k != .vercelTeam, !value.isEmpty, let old = ownToken(k), old != value else { return nil }
-        return ManagedConfig.current.refusal(.saveKey)
+        k == .vercelTeam ? nil : ManagedConfig.current.keyEditRefusal([(ownToken(k), value)])
     }
     /// The keychain may have changed while the app was away (or was locked): read it again.
     func forgetKeptTokens() { ownCache = [:]; failedReadAt = [:] }
@@ -222,15 +229,17 @@ final class PhoneStore: ObservableObject {
         return fromMac
     }
     /// Why the MDM keeps the Mac's iCloud keys off this iPhone (allowMacLink, allowLinkedKeys), or nil.
-    static var linkRefusal: String? { let m = ManagedConfig.current; return m.refusal(.linkMac) ?? m.refusal(.linkedKeys) }
+    static var linkRefusal: String? { ManagedConfig.current.macKeysRefusal }
     /// The same for the keys in the code the Mac shows (allowQRLink, allowLinkedKeys).
     static var codeRefusal: String? { let m = ManagedConfig.current; return m.refusal(.linkQR) ?? m.refusal(.linkedKeys) }
     /// iCloud Keychain can take a minute after the Mac wrote: read again when the app comes back.
     /// Synced items can be slow to read, so never on the main thread.
     func refreshLink() async {
-        // allowMacLink = false: the Mac's item is not even read.
-        let l = ManagedConfig.current.refusal(.linkMac) != nil ? nil : await Task.detached { PhoneLink.read() }.value
-        if l != linked { linked = l }
+        // The MDM's allowMacLink = false reads nothing from the Mac; allowLinkedKeys = false takes no keys from it.
+        let managed = ManagedConfig.current
+        let l = managed.refusal(.linkMac) == nil ? await Task.detached { PhoneLink.read() }.value : nil
+        let keys = managed.refusal(.linkedKeys) == nil ? l : nil
+        if keys != linked { linked = keys }
         let a = l == nil ? nil : await Task.detached { PhoneLink.readAutopilot() }.value
         if a != autopilot { autopilot = a; writeMacState() }
         let f = l == nil ? nil : await Task.detached { PhoneLink.readFeed() }.value
@@ -247,12 +256,14 @@ final class PhoneStore: ObservableObject {
     @discardableResult
     func adopt(_ k: LinkedKeys) -> Bool {
         func given(_ v: String) -> Bool { !v.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        // The MDM's QR rule, key lock, hosts and teams, before anything is written: a code with one refused key is not taken at all.
-        if let why = Self.codeRefusal ?? keyLock(.vercel, k.vercel) ?? keyLock(.render, k.render) ?? keyLock(.github, k.github) {
-            say(why, error: true); return false
-        }
-        let refused = SetupPolicy.refusals(saving: [("vercel", k.vercel), ("render", k.render), ("github", k.github)],
-                                           vercelTeam: k.vercelTeam, managed: ManagedConfig.current)
+        // The MDM's rules (QR codes, key changes, hosts and teams), before anything is written: a code with one refused
+        // key is not taken at all.
+        let managed = ManagedConfig.current
+        var refused = [Self.codeRefusal].compactMap { $0 }
+        if let why = managed.keyEditRefusal([(ownToken(.vercel), k.vercel), (ownToken(.vercelTeam), given(k.vercel) ? k.vercelTeam : ""),
+                                              (ownToken(.render), k.render), (ownToken(.github), k.github)]) { refused.append(why) }
+        refused += SetupPolicy.refusals(saving: [("vercel", k.vercel), ("render", k.render), ("github", k.github)],
+                                        vercelTeam: k.vercelTeam, managed: managed)
         if !refused.isEmpty { say(refused.joined(separator: "\n"), error: true); return false }
         var ok = true
         if given(k.vercel) {
@@ -379,10 +390,11 @@ final class PhoneStore: ObservableObject {
 
     /// The project a note is about: a tap on the note opens it.
     private(set) var messageProject: String?
-    func say(_ text: String, error: Bool = false, project: String? = nil, success: Bool = false) {
+    func say(_ text: String, error: Bool = false, project: String? = nil, success: Bool = false, reload: Bool = false) {
         // An error stays until it is closed: a later, harmless note waits behind it instead of replacing it.
         if !error, messageIsError, message != nil { queued = (text, project, success, Date()); return }
         messageProject = project
+        messageOffersReload = reload
         messageIsSuccess = success && !error
         message = text; messageIsError = error; messageSerial += 1    // the toast shows it and VoiceOver hears it there
     }
@@ -473,6 +485,12 @@ final class PhoneStore: ObservableObject {
             }
             teamCache = nil   // a new load may follow a new team; the polls in between reuse it
             let team = try await vercelTeam(v)
+            // vercelTeamIds: another team, or the personal account, is not read at all.
+            if !ManagedConfig.current.vercelTeamReadable(team.id) {
+                out.teamNote = L("Vercel: your company allows only certain teams. Enter one of their ids in Settings.",
+                                 "Vercel: Deine Firma erlaubt nur bestimmte Teams. Trag eine ihrer Team-IDs in den Einstellungen ein.")
+                return out
+            }
             if team.id == nil && team.teams > 1 {
                 out.teamNote = L("Vercel: \(team.teams) teams, so only the personal account is shown. Enter a team id in Settings.",
                                  "Vercel: \(team.teams) Teams, darum nur das persönliche Konto. Team-ID in den Einstellungen eintragen.")
@@ -528,7 +546,8 @@ final class PhoneStore: ObservableObject {
         }
         // iOS ended the background time: keep what was there, write nothing half-done.
         if Task.isCancelled { return false }
-        await fillFromGitHub(&all)
+        let managed = ManagedConfig.current
+        if managed.providerAllowed("github") { await fillFromGitHub(&all) }
         if Task.isCancelled { return false }
         // A provider that failed keeps its last rows: an outage or a spent limit is not "nothing waits".
         // But not for ever: rows older than a day are dropped, and the time shown is the oldest provider's, not now.
@@ -548,7 +567,7 @@ final class PhoneStore: ObservableObject {
             }
         }
         Background.providerTimes = times
-        projects = Self.sorted(all)
+        projects = Self.sorted(all.filter(managed.lists))    // also the rows kept from before a rule changed
         errors = errs; stale = failed; keyRefused = refused; refusedBy = refusedHosts
         loadedAt = times.values.min() ?? now
         writeSnapshot()
@@ -716,8 +735,15 @@ final class PhoneStore: ObservableObject {
     func refusedByRole(_ a: Roles.Action, _ p: PhoneProject? = nil, bulk: Int? = nil) -> Bool {
         if let why = Roles.refusal(a, Roles.current(), managed: .current, project: p?.name, bulk: bulk) { say(why, error: true); return true }
         // A violation of the MDM's rules with severity "block" (PolicyCheck, IDEEN-74 E407) rests what changes a host.
-        if !demo, [.deploy, .rollback, .bulkDeploy, .redeploy, .promote].contains(a),
-           let b = PolicyCheck.banner(policyViolations.filter { $0.severity == .block }) { say(b.text, error: true); return true }
+        if !demo, [.deploy, .rollback, .bulkDeploy, .redeploy, .promote].contains(a) {
+            // allowedProviders, vercelTeamIds, renderOwnerIds: what is not listed is not touched either.
+            if let p, !ManagedConfig.current.lists(p) {
+                say(L("Your company does not allow this host or team on this iPhone. Nothing was started.",
+                      "Deine Firma erlaubt diesen Anbieter oder dieses Team auf diesem iPhone nicht. Es wurde nichts gestartet."), error: true)
+                return true
+            }
+            if let b = PolicyCheck.banner(policyViolations.filter { $0.severity == .block }) { say(b.text, error: true); return true }
+        }
         return false
     }
 
@@ -821,64 +847,28 @@ final class PhoneStore: ObservableObject {
         }
     }
 
-    /// `clearCache` (Render only): the build skips the build cache. `gated`: the gate's outcome when a bulk deploy already
-    /// asked it for this project (else it is asked here, before Face ID).
-    func deploy(_ p: PhoneProject, authenticated: Bool = false, clearCache: Bool = false, gated: DeployGate.Outcome? = nil) async {
-        // Taken before Face ID: a second tap meanwhile must not start a second build.
-        guard running[p.key] == nil else { return }
-        guard !refusedByRole(.deploy, p) else { return }
-        running[p.key] = "starting"; defer { running[p.key] = nil; deployIds[p.key] = nil }
-        // The demo deploys nothing: no device code needed (App Review devices may have none).
-        // It waits out the undo window too, so "Undo" can be tried without risk.
-        if demo {
-            guard await waitOutUndo(p) else { return }
-            await simulate(p, L("Deploy started (demo).", "Deploy gestartet (Demo)."), L("\(p.shownName) is live (demo).", "\(p.shownName) ist live (Demo).")); return
+    func deployClient(_ p: PhoneProject) async throws -> any DeployClient {
+        switch p.provider {
+        case .vercel: return try await vercel()
+        case .render: return Render(key: token(.render) ?? "")
         }
-        guard requireOnline(missed: [p.shownName]) else { return }
-        // The team rules and approvals of deploy-center.json, before Face ID: a deploy that will be refused asks for nothing.
-        let pass: DeployGate.Outcome
-        if let gated { pass = gated } else {
-            guard let o = await passGate(p, .deploy, sha: p.foreignRepo ? nil : p.headSha) else { return }
-            pass = o
-        }
-        // Pinned: exactly the commit the gate checked (and that was approved) goes live, not a newer head.
-        var target = p
-        if let sha = pass.sha { target.headSha = sha }
-        if !authenticated { guard await authenticate(L("Deploy \(p.shownName)", "\(p.shownName) deployen")) else { return } }
-        guard await waitOutUndo(p) else { return }
+    }
+
+    func deployConfirmed(_ p: PhoneProject) {
         // "Deploy all" vibrates once for the batch, not once per project.
         if batchHaptic != true { Haptics.play(.deploy); if batchHaptic == false { batchHaptic = true } }
         // Only a confirmed deploy teaches Siri a habit; a question that was cancelled does not.
         Donations.prepared(p)
-        let started = Date()
-        do {
-            let id: String
-            switch p.provider {
-            case .vercel: id = try await vercel().deploy(target)
-            case .render: id = try await Render(key: token(.render) ?? "").deploy(target, clearCache: clearCache)
-            }
-            say(L("Deploy of \(p.shownName) started.", "Deploy von \(p.shownName) gestartet."))
-            IncidentStore.record(.redeploy, project: p.key, text: L("Started from the iPhone", "Vom iPhone gestartet"))
-            await follow(p, id)
-        } catch let e where deployMayHaveStarted(e) {
-            // The request may have arrived although its answer did not (a lost connection, a 502 or 504 from a gateway):
-            // look before calling it failed, so a second tap does not start a second build.
-            if let id = try? await recentDeploy(p, since: started) {
-                say(L("The answer got lost, but a deploy of \(p.shownName) runs. Following it.",
-                      "Die Antwort ging verloren, aber ein Deploy von \(p.shownName) läuft. Er wird verfolgt."))
-                await follow(p, id)
-            } else { say(describe(e, p.provider), error: true) }
-        } catch { say(describe(error, p.provider), error: true) }
     }
 
-    func recentDeploy(_ p: PhoneProject, since: Date) async throws -> String? {
-        switch p.provider {
-        case .vercel: try await vercel().recentDeploy(p, since: since)
-        case .render: try await Render(key: token(.render) ?? "").recentDeploy(p, since: since)
-        }
+    func rollbackConfirmed(_ p: PhoneProject, to target: RollbackTarget) {
+        Haptics.play(.rollback)
     }
 
-    /// The build this app follows, else the newest attempt the list shows.
+    func followRun(_ p: PhoneProject, _ id: String, rollback: Bool, sha: String?) async {
+        await follow(p, id, rollback: rollback, sha: sha)
+    }
+
     /// A build that a push started (nobody pressed "Deploy" here): follow it like one started here, so the end is
     /// reported and the Live Activity runs (IDEEN-12 C20). Starts nothing; it only watches.
     func followBuild(_ p: PhoneProject) async {
@@ -903,6 +893,7 @@ final class PhoneStore: ObservableObject {
         }
     }
 
+    /// The build this app follows, else the newest attempt the list shows.
     func buildId(_ p: PhoneProject) -> String? { deployIds[p.key] ?? (p.building ? p.latestId : nil) }
 
     /// Keys of followed deploys the person canceled in the app: their "canceled" end is not a failure.
@@ -934,6 +925,8 @@ final class PhoneStore: ObservableObject {
             case .vercel: try await vercel().cancel(id)
             case .render: try await Render(key: token(.render) ?? "").cancel(p, id)
             }
+            AuditTrail.record(.init(at: Date(), event: .cancelled, platform: p.provider.rawValue, name: p.shownName,
+                                    detail: "Build \(id) canceled from the iPhone", by: auditLogin ?? ""))
             say(L("Build of \(p.shownName) canceled.", "Build von \(p.shownName) abgebrochen."))
             if !followed { await reload() }    // a followed deploy ends its loop itself ("canceled" by this mark, not a failure)
         } catch { userCanceled.remove(p.key); say(describe(error, p.provider), error: true) }
@@ -949,47 +942,6 @@ final class PhoneStore: ObservableObject {
             case .render: return try await Render(key: token(.render) ?? "").rollbackTarget(p)
             }
         } catch { say(describe(error, p.provider), error: true); return nil }
-    }
-
-    func rollback(_ p: PhoneProject, to target: RollbackTarget) async {
-        guard running[p.key] == nil else { return }
-        guard !refusedByRole(.rollback, p) else { return }
-        running[p.key] = "rollback"; defer { running[p.key] = nil; deployIds[p.key] = nil }
-        // A rollback weighs at least as much as a deploy: it waits out the undo window too.
-        if demo {
-            guard await waitOutUndo(p) else { return }
-            await simulate(p, L("Rolling back (demo).", "Wird zurückgerollt (Demo)."), L("Rolled back (demo).", "Zurückgerollt (Demo).")); return
-        }
-        guard requireOnline() else { return }
-        // rollbackPolicy of deploy-center.json (off, or approvals of the commit it goes back to), before Face ID.
-        guard await passGate(p, .rollback, sha: target.sha, message: target.title) != nil else { return }
-        guard await authenticate(L("Roll back \(p.shownName)", "\(p.shownName) zurückrollen")) else { return }
-        guard await waitOutUndo(p) else { return }
-        Haptics.play(.rollback)
-        // Noted only once the host took the call: the incident's texts read it as "rolled back".
-        let noteTaken = { IncidentStore.record(.rollback, project: p.key, text: L("To \(target.sha.map { String($0.prefix(7)) } ?? target.id)", "Auf \(target.sha.map { String($0.prefix(7)) } ?? target.id)")) }
-        do {
-            switch p.provider {
-            case .vercel:
-                let v = try await vercel()
-                try await v.rollback(p, to: target.id)
-                noteTaken()
-                say(L("\(p.shownName) is rolling back.", "\(p.shownName) wird zurückgerollt."))
-                await followTarget(p, target.id, sha: target.sha)
-            case .render:
-                let r = Render(key: token(.render) ?? "")
-                let id = try await r.rollback(p, to: target.id)
-                noteTaken()
-                say(L("\(p.shownName) is rolling back.", "\(p.shownName) wird zurückgerollt."))
-                if let id { await follow(p, id, rollback: true, sha: target.sha) } else {
-                    // No id to follow: wait for the old commit to be live again (Render builds it anew), at most 5 minutes.
-                    await followTarget(p, target.id, sha: target.sha)
-                }
-            }
-        } catch {
-            IncidentStore.record(.note, project: p.key, text: L("Rollback failed", "Rollback fehlgeschlagen"))
-            say(describe(error, p.provider), error: true)
-        }
     }
 
     /// A rollback without a deploy of its own to watch: done when the target is what is live, at most 5 minutes.
@@ -1054,11 +1006,16 @@ final class PhoneStore: ObservableObject {
                 return
             }
             Haptics.play(.rollback)
-            do { try await v.rollback(p, to: live) } catch {
-                IncidentStore.record(.note, project: p.key, text: L("Rollback failed", "Rollback fehlgeschlagen"))
+            do { try await v.rollback(p, to: live) } catch let e where deployMayHaveStarted(e) {
+                runUnclear(p, sha: c.sha, detail: "Rollout abort: the answer got lost")
+                say(L("Unclear whether the rollback of \(p.shownName) started. Check its history first.",
+                      "Unklar, ob der Rollback von \(p.shownName) gestartet ist. Prüfe zuerst den Verlauf."), error: true, project: p.key, reload: true)
+                return
+            } catch {
+                rollbackFailed(p)
                 throw error
             }
-            IncidentStore.record(.rollback, project: p.key, text: L("Rollout aborted", "Rollout abgebrochen"))
+            rollbackSent(p, to: RollbackTarget(id: live, sha: c.sha), noted: L("Rollout aborted", "Rollout abgebrochen"))
             say(L("\(p.shownName): rollout aborted, all visitors go back to the deploy before.",
                   "\(p.shownName): Rollout abgebrochen, alle Besucher bekommen wieder den Deploy davor."), project: p.key, success: true)
         } catch { say(describe(error, p.provider), error: true) }

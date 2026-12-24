@@ -8,7 +8,8 @@ extension Spoken {
     /// The state the app saved last (the background refresh saves it too). Nil: nothing read yet.
     static func last() -> (projects: [PhoneProject], at: Date)? {
         if UserDefaults.standard.bool(forKey: "demo") { return (DemoData.projects(), Date()) }
-        return Background.loadLast()
+        // Saved before a company rule changed: what it leaves out is not named either.
+        return Background.loadLast().map { (projects: $0.projects.filter(ManagedConfig.current.lists), at: $0.at) }
     }
 }
 
