@@ -747,8 +747,8 @@ struct DiskFreeConfirm: View {
             HStack {
                 Spacer()
                 Button(L("Cancel", "Abbrechen"), role: .cancel) { shown = false }.keyboardShortcut(.cancelAction)
+                // No default button: Return must not delete.
                 Button(L("Free up space", "Platz freigeben"), role: .destructive) { shown = false; Task { if await disk.free() { shown = true } } }
-                    .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
             }
         }
         .padding(20).frame(width: 480)
