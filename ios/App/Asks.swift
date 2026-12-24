@@ -88,6 +88,8 @@ struct DeployActions {
     /// Opens the rollback question; Face ID stays (IDEEN-74 ui 1506).
     var rollback: (() -> Void)? = nil
     var openDomain: (() -> Void)? = nil
+    /// Opens the selected project's newest build log; nil without one.
+    var log: (() -> Void)? = nil
     var recent: (() -> Void)? = nil
     /// "Lock now", with the app lock on (IDEEN-74 ui 1566).
     var lock: (() -> Void)? = nil
@@ -118,6 +120,8 @@ struct DeployCommands: Commands {
                 .disabled(actions?.rollback == nil)
             Button(L("Open the domain", "Domain öffnen")) { actions?.openDomain?() }
                 .keyboardShortcut("o").disabled(actions?.openDomain == nil)
+            Button(L("Build log", "Build-Log")) { actions?.log?() }
+                .keyboardShortcut("l").disabled(actions?.log == nil)
         }
         CommandGroup(replacing: .appSettings) {
             Button(L("Settings …", "Einstellungen …")) { actions?.settings() }
