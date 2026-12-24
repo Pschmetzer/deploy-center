@@ -234,6 +234,7 @@ deploys mail-check <domain> [--selector <name>] [--json]   # SPF, DKIM und DMARC
 deploys memo [<project>] ["text"|--clear] [--json]   # ein Klebezettel je Projekt („nicht deployen, bis der Kunde es sagt“)
 deploys new-deps <project> [--json]                  # neue npm-Pakete im wartenden Code, mit Lizenz und Alter (Exit 1: sehr neu, riskante Lizenz oder Lockfile ohne package.json-Änderung geändert)
 deploys affected <package>[@version] [--json]       # welche Live-Projekte ein npm-Paket enthalten: aufgelöste Versionen, direkt oder indirekt, aus dem npm- oder pnpm-Lockfile am Live-Commit (gh; Exit 1: gefunden, 3: nichts gefunden, aber ein Projekt nicht prüfbar)
+deploys build-machines [--json]                     # die Build-Maschine je Vercel-Projekt und parallele Builds on demand, teure Einstellungen markiert mit ihrer Einstellungsseite (nur lesen; die App markiert sie in der Kostenansicht)
 deploys subs [add <name> <amount> month|year [--renews <date>]|remove <name>] [--json]   # die Dienste, die du bezahlst, je Monat und nach Verlängerungsdatum
 deploys cache-cost [--days 7] [--minutes 60] [--json]   # Tokens, die beim erneuten Lesen langer Sitzungen ausgegeben wurden, nachdem der Prompt-Cache kalt war
 deploys card [<project>] [set <field> <value>|todo "text"|drop <n>|remove] [--json]   # ein Profil je Projekt: Zweck, Domain, Umsatz, Kontakt, Stufe (critical|normal|playground), Zieldatum und was noch offen ist; kritische zuerst
