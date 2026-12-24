@@ -46,4 +46,5 @@ func suite_chrome_signin() {
     expect("verify: a phrase", VerificationWatch.looksLikeCheck("Enter the Code we sent", codeField: false), true)
     expect("verify: German phrase", VerificationWatch.looksLikeCheck("Bestätigungscode eingeben", codeField: false), true)
     expect("verify: an ordinary page", VerificationWatch.looksLikeCheck("Your sessions", codeField: false), false)
+    expect("chrome: still signed out says to sign in in Chrome first", ChromeSignIn.chromeSignedOut(["Work"]).contains("Work"), true)
 }

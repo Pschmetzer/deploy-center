@@ -22,7 +22,9 @@ Einstellungen → Claude → **Claude in der App** → *Claude mit meinem eigene
 (es fragt mit dem Key das Modell ab; das kostet nichts). Das Menü *Claude fragen* erscheint nur,
 wenn der Schalter an ist und ein Key gespeichert ist.
 
-- **Modell:** Standard ist Claude Haiku 5.5; Claude Sonnet 5.5 und Claude Opus 5.5 lassen sich wählen und kosten mehr.
+- **Modell:** Ohne Auswahl nimmt jede Frage das passende Modell: das kleine (Haiku 5.5) erklärt Fehler, schreibt Notes und beantwortet eigene Fragen, das große (Opus 5.5) urteilt bei „Kann das live gehen?“ und kostet mehr je Token. Wählst du in den Einstellungen ein Modell, gilt es für alle Fragen; `deploys ai model <Frage> <Modell>` legt eins für eine Frage fest (`auto` hebt es auf).
+- **Eigene Frage:** im Antwort-Sheet unter der Antwort ins Feld tippen (bis 2000 Zeichen); der Kontext ist derselbe maskierte wie bei den festen Fragen (`deploys ai ask`).
+- **Prüfung vor dem Live-Schalten:** Mit *Kritische Projekte vor dem Live-Schalten prüfen* (Einstellungen, standardmäßig aus) fragt der Dialog „Jetzt live schalten?“ bei einem als kritisch markierten Projekt gleich „Kann das live gehen?“ und zeigt eine Ampel (niedrig, mittel, hoch; ein nicht lesbares Urteil ist grau, nie grün). Sie hält nie einen Deploy auf, Deploy und Abbrechen gehen auch während Claude noch antwortet, und jedes Öffnen kostet Tokens.
 - **Monatslimit:** Standard sind 300.000 Tokens. Es wird vor jeder Anfrage geprüft; ist es erreicht,
   wird nichts mehr gesendet, bis der nächste Monat beginnt oder du es erhöhst. Die Zählung liegt auf diesem Mac
   (`~/.config/deploys/ai-usage.json`); für die Abrechnung bleibt die Anthropic Console maßgeblich.
@@ -52,7 +54,8 @@ deploys ai verify                     # the key works and the model is available
 deploys ai explain my-project         # why the newest build failed, and the likely fix
 deploys ai notes my-project --lang de # plain release notes, English (default) or German
 deploys ai ship my-project            # Risk: low, medium or high, and what to check
-deploys ai model claude-sonnet-5-5    # claude-haiku-5-5 (default), claude-sonnet-5-5, claude-opus-5-5
+deploys ai model claude-sonnet-5-5    # ein Modell für alle Fragen: claude-haiku-5-5, claude-sonnet-5-5, claude-opus-5-5
+deploys ai model ship claude-opus-5-5 # eigenes Modell für eine Frage (explain, notes, ship, ask, slow); `auto` hebt es auf
 deploys ai cap 500000                 # tokens per month
 deploys ai status                     # key set (never the key) and from where, model, cap, used this month
 deploys ai forget-key

@@ -504,13 +504,13 @@ perf_gate_main() {  # perf gate [options] -- <command…>: wait, then run it wit
   "$@"
 }
 
-# `perf status --json` is asked by many hooks at once (a gate before every command): within DEPLOYS_PERF_CACHE_SECS (5, 0 in test runs; 0 =
+# `perf status --json` is asked by many hooks at once (a gate before every command): within DEPLOYS_PERF_CACHE_SECS (10, 0 in test runs; 0 =
 # off) they share the answer of the one that measured, instead of each reading sysctl, ps and the sessions.
 perf_status_main() {
-  local raw procs snap cf_file="$PERF_DIR/status-json.cache" ttl="${DEPLOYS_PERF_CACHE_SECS:-$([ -n "${DEPLOYS_TESTING:-}" ] && echo 0 || echo 5)}" mt
+  local raw procs snap cf_file="$PERF_DIR/status-json.cache" ttl="${DEPLOYS_PERF_CACHE_SECS:-$([ -n "${DEPLOYS_TESTING:-}" ] && echo 0 || echo 10)}" mt
   if [ "${json:-0}" = 1 ] && [[ "$ttl" =~ ^[1-9][0-9]*$ ]] && [ -s "$cf_file" ]; then
     mt="$(stat -c %Y "$cf_file" 2>/dev/null || stat -f %m "$cf_file" 2>/dev/null || echo 0)"
-    if [ $(( $(date +%s) - mt )) -lt "$ttl" ]; then cat "$cf_file"; return 0; fi
+    if [ $(( $(date +%s) - mt )) -lt "$ttl" ]; then cat "$cf_file"; rmdir "$PERF_DIR/status-json.lock" 2>/dev/null || true; return 0; fi   # the lock: lib/perffast.sh
   fi
   raw="$(perf_raw)" || { echo "perf: could not read the system figures (sysctl)" >&2; return 1; }
   procs="$(perf_procs "$(echo "$raw" | awk '{print $5}')")" || return 1
@@ -525,7 +525,7 @@ perf_status_main() {
     snap="$(jq -c --argjson h "$(cpuhog_json)" --argjson a "$(cpuhog_agents)" '. + {runaways: $h, agents: $a}' <<<"$snap" 2>/dev/null || echo "$snap")"; fi
   if [ "${json:-0}" = 1 ]; then
     echo "$snap"
-    if [[ "$ttl" =~ ^[1-9][0-9]*$ ]] && mkdir -p "$PERF_DIR" 2>/dev/null; then echo "$snap" > "$cf_file.$$" && mv -f "$cf_file.$$" "$cf_file" || rm -f "$cf_file.$$"; fi
+    if [[ "$ttl" =~ ^[1-9][0-9]*$ ]] && mkdir -p "$PERF_DIR" 2>/dev/null; then echo "$snap" > "$cf_file.$$" && mv -f "$cf_file.$$" "$cf_file" || rm -f "$cf_file.$$"; rmdir "$PERF_DIR/status-json.lock" 2>/dev/null || true; fi
   else perf_print <<<"$snap"; ! declare -F perfwarn_note >/dev/null || perfwarn_note; fi   # lib/x-perf-warn.sh: the agent stopped
 }
 

@@ -786,6 +786,17 @@ struct JournalView: View {
             TextField(L("Why it went out, what to watch", "Warum es raus ging, worauf achten"), text: $noteText)
                 .textFieldStyle(.roundedBorder)
             HStack {
+                Menu(L("Template", "Vorlage")) {
+                    ForEach(JournalNotes.templates, id: \.en) { t in
+                        Button(L(t.en, t.de).trimmingCharacters(in: .whitespaces)) {
+                            noteText = JournalNotes.apply(t, to: noteText, german: L("en", "de") == "de")
+                        }
+                    }
+                }.fixedSize()
+                Text(L("A web address in the comment (ticket, pull request) becomes a link.", "Eine Webadresse im Kommentar (Ticket, Pull Request) wird zum Link."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            HStack {
                 Text(L("Kept in this Mac's history.", "Bleibt im Verlauf dieses Macs.")).font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Text("\(noteText.count)/500").font(.caption.monospacedDigit())
@@ -846,6 +857,9 @@ struct JournalView: View {
             }
             if let n = e.note {
                 Label(n, systemImage: "text.bubble").font(.caption).lineLimit(2).padding(.leading, 26)
+                if let u = JournalNotes.firstLink(in: n) {
+                    Link(destination: u) { Label(u.host ?? u.absoluteString, systemImage: "link") }.font(.caption).padding(.leading, 26)
+                }
             }
         }
         .help(detail ?? "")
