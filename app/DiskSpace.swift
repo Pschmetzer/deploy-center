@@ -839,6 +839,7 @@ struct DiskSpaceSection: View {
     @ObservedObject var disk = DiskModel.shared
     @State private var confirming = false
     @State private var toClear: DiskReport.Category?
+    @State private var pickingCaches = false
     /// The id whose list is open (DiskText.listed: backups, AI models).
     @State private var listing: String?
     @State private var detail: DiskDetailSheet.Kind?
@@ -954,6 +955,7 @@ struct DiskSpaceSection: View {
             Task { await disk.loadAutoAll(); await disk.loadTranscriptDays() }
         }
         .sheet(isPresented: $confirming) { DiskFreeConfirm(shown: $confirming) }
+        .sheet(isPresented: $pickingCaches) { DiskCachesSheet(shown: $pickingCaches) }
         .sheet(isPresented: Binding(get: { listing != nil }, set: { if !$0 { listing = nil } })) {
             if let id = listing { DiskListSheet(id: id, shown: Binding(get: { listing != nil }, set: { if !$0 { listing = nil } })) }
         }
@@ -998,7 +1000,7 @@ struct DiskSpaceSection: View {
                                 HStack(spacing: 4) { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")); DiskElapsed(op: "clear-" + c.id, short: true) }
                                     .frame(width: 110, alignment: .trailing)
                             } else {
-                                Button(DiskText.clearButton(c.id), role: DiskText.keepsFiles.contains(c.id) ? nil : .destructive) { toClear = c }
+                                Button(DiskText.clearButton(c.id), role: DiskText.keepsFiles.contains(c.id) ? nil : .destructive) { if c.id == "caches" { pickingCaches = true } else { toClear = c } }
                                     .controlSize(.small).frame(width: 110, alignment: .trailing)
                                     .disabled(disk.clearing != nil || disk.freeing)
                                     .accessibilityLabel(DiskText.clearButton(c.id) + " " + DiskText.name(c.id))
