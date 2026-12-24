@@ -1,5 +1,6 @@
 // Round r9a: roadmap leftovers. All names are made up; nothing real is called.
 
+import AVFoundation
 import Foundation
 import Security
 
@@ -9,6 +10,8 @@ import Security
     r9aKeychainAge()
     r9aWriteLevel()
     r9aBackup()
+    expect("speech: no stored rate is the system's", SpeechPrefs.rate(0) == AVSpeechUtteranceDefaultSpeechRate, true)
+    expect("speech: a rate stays in range", SpeechPrefs.rate(9) == AVSpeechUtteranceMaximumSpeechRate, true)
 }
 
 private func r9aBackup() {
