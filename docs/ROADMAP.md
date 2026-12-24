@@ -13,9 +13,9 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - [x] Zeile: Tooltip am „fehlgeschlagen“-Text mit dem Fehler in einem Satz. (Status: PR, [dc-task:1132021066])
 - [x] „Alle Gruppen“-Zustand pro Anbieter-Tab getrennt merken. (Status: PR, [dc-task:2194978044])
 - Store.swift – Der Projektbudget-Alarm hat einen Schlüssel pro Tag für "nahe" und "über": wer morgens "nahe" bekam, hört "über Budget" erst morgen (das Monatsbudget hat …
-- Store.swift – `checkProviders` meldet jeden `indicator != "none"`, also auch geplante Wartung oder eine kleine Störung einer fremden Komponente (E-Mail, Dashboard) als …
-- Store.swift – Einfache Toasts, die hinter einem Undo-Toast wegfallen (mehr als zwei), sind weg; nur `say()` schreibt in die Meldungen.
-- Store.swift – `noteResponseTime` vergleicht nur mit dem einen Vorgängerwert: ein Kaltstart direkt nach dem Deploy löst "antwortet langsamer" aus.
+- [x] Store.swift – `checkProviders` meldet jeden `indicator != "none"`, also auch geplante Wartung oder eine kleine Störung einer fremden Komponente (E-Mail, Dashboard) als … (Wartung wird schon übergangen; kleine Störungen nur an fremden Komponenten jetzt auch. Status: PR, [dc-task:1206305107])
+- [x] Store.swift – Einfache Toasts, die hinter einem Undo-Toast wegfallen (mehr als zwei), sind weg; nur `say()` schreibt in die Meldungen. (Schon erledigt: `show()` schreibt jeden Toast vor dem Einreihen in die Meldungen. [dc-task:4073941563])
+- [x] Store.swift – `noteResponseTime` vergleicht nur mit dem einen Vorgängerwert: ein Kaltstart direkt nach dem Deploy löst "antwortet langsamer" aus. (Median gab es schon; eine langsame erste Antwort wird jetzt nachgemessen. Status: PR, [dc-task:4147651008])
 - Store.swift – 401/403/429 zählen immer als "fine".
 - Store.swift / 2098 – `probe` nutzt GET: der Watch-Modus (jede Minute, bis 30 Min) und die Prüfung zählen als Seitenaufrufe in Analytics und Zählern.
 - MainWindow.swift vs. 1015-1036 – `DeployConfirmSheet` zeigt die Live-Auswahl (`selectedAll`), `startDeploy` friert sie aber erst nach dem Schließen des Sheets ein.
@@ -267,10 +267,10 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - [x] Einmal-Erlaubnis: „Auto-Deploy für genau einen Build“ (läuft ab, sobald ein Build startete). (CLI: `deploys autodeploy allow <vercel|render> <projekt> once`; Knopf in der App folgt) [dc-task:1157428135]
 - Guard für Vorschau-Deployments: Vercel baut Preview-Builds jedes Branches/jeder PR.
 - Menüleiste: „Auto-Deploy für <Projekt> 1 Stunde erlauben“ als Schnellbefehl im Kontextmenü der Zeile, ohne Einstellungen zu öffnen; die Erlaubnis-Liste dort mit Restzeit.
-- Guard-Bericht pro Woche: „Der Wächter hat 3-mal eingegriffen, das hat ≈ 12 $ gekostet, weil jemand Auto-Deploy wieder eingeschaltet hatte“ (Verknüpfung mit …
+- [x] Guard-Bericht pro Woche: „Der Wächter hat 3-mal eingegriffen, das hat ≈ 12 $ gekostet, weil jemand Auto-Deploy wieder eingeschaltet hatte“ (Verknüpfung mit … (Status: PR, `deploys guard report`: Zähler und Gründe; die Kostenverknüpfung bleibt offen) [dc-task:4260566762]
 - Autofix-Statistik: Quote „Fix-PR gemergt“, „wieder grün“, Median bis grün, Kosten je Fix (aus `fires` mit `prState`, `mergedSha`, `redeployedSha`; Autofix.swift).
-- Autofix-Ausnahmen je Projekt (Schalter „nie automatisch übergeben“): Produktionsprojekte mit Kundendaten vs.
-- Autofix bündeln: Schlägt derselbe Fehler (`LogGroups.signature`) in mehreren Projekten fehl, eine einzige Übergabe mit allen Repos statt N Routine-Läufe (spart Limit …
+- [x] Autofix-Ausnahmen je Projekt (Schalter „nie automatisch übergeben“): Produktionsprojekte mit Kundendaten vs. (Status: PR, `deploys autofix never`) [dc-task:0862035272]
+- [ ] Autofix bündeln: Schlägt derselbe Fehler (`LogGroups.signature`) in mehreren Projekten fehl, eine einzige Übergabe mit allen Repos statt N Routine-Läufe (spart Limit … (Status: PR teilweise, `deploys autofix groups` erkennt gleiche Fehler; die eine gemeinsame Übergabe steht aus) [dc-task:2968849015]
 - „Vorschau, was Claude sieht“: Vor der ersten Übergabe den maskierten Log-Auszug und die Repo-Liste anzeigen (heute nur der Prompt-Text, Autofix.swift).
 - Autofix-Limit pro Tag/Woche (z. B. höchstens 5 Übergaben/Tag) und eine Mitteilung, wenn es erreicht ist; `ratelimited` taucht nur als Status auf (Autofix.swift).
 - Autofix für Laufzeit-Fehler: Schlägt der Check nach dem Livegang fehl (`SiteLog` „broken“), kann derselbe Weg einen Fix-PR anstoßen, nicht nur ein fehlgeschlagener Build.
@@ -287,17 +287,17 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - [x] Claude-Aktionen im Journal kenntlich machen: Deploys und Rollbacks per MCP bekommen ein Symbol und einen Filter „von Claude gestartet“ (Quelle, IDEEN-6 576, aber … (Status: PR, [dc-task:0936231063])
 - Rechte-Übersicht „Was darf Claude?“ mit Schalter je Werkzeug (nur lesen / Vorschau / Produktion) statt eines einzigen „deployen“-Schalters (ClaudeConnect.swift).
 - Einheitliche Zeitleiste: Deploys, Guard-Eingriffe, Allowances, Autofix-Übergaben, Regel-Treffer, Einstellungsänderungen in einem Strom.
-- „Wackelige Builds“: derselbe Commit scheitert und läuft beim Wiederholen durch (Fehler
-- Wochentag-Hinweis aus der Heatmap: „Freitags scheitern 3× mehr Deploys“ als Satz (die Daten liegen in `JournalStats.grid`, nur die Kacheln werden gezeigt).
+- [x] „Wackelige Builds“: derselbe Commit scheitert und läuft beim Wiederholen durch (Fehler (Status: schon da – `deploys flaky`, lib/x-flaky.sh, tests/x/flaky.sh; [dc-task:1893792247])
+- [x] Wochentag-Hinweis aus der Heatmap: „Freitags scheitern 3× mehr Deploys“ als Satz (die Daten liegen in `JournalStats.grid`, nur die Kacheln werden gezeigt). (Status: PR, [dc-task:4272577016])
 - Aufbewahrung einstellbar (heute fest 500 Einträge, Journal.swift) mit Archivdatei für ältere Monate; monatliche Berichte bleiben dann vollständig.
 - Journal-Export als JSON/NDJSON und Import auf einem zweiten Mac (oder iCloud-Dokument); die Auswertung geräteübergreifend, nicht nur „dieses Macs“ (JournalStats.swift).
-- Notizvorlagen („Hotfix für Ticket …“, „Kundenfreigabe von …“) und Verknüpfung mit PR/Ticket-URL im Journal-Eintrag; heute ein Freitext bis 500 Zeichen.
-- Erfolgsserie („12 saubere Deploys in Folge“) und „Tage seit letztem Fehlschlag“ im Fenstertitel oder Verlauf; leicht aus `outcomes`.
-- Build-Zeit-Verteilung pro Projekt (p50/p95) als kleines Diagramm; `JournalStats.trends` nennt nur „langsamer“.
+- [x] Notizvorlagen („Hotfix für Ticket …“, „Kundenfreigabe von …“) und Verknüpfung mit PR/Ticket-URL im Journal-Eintrag; heute ein Freitext bis 500 Zeichen. (Status: PR, [dc-task:0210867192]; Link aus der Webadresse im Kommentar, kein eigenes Feld)
+- [x] Erfolgsserie („12 saubere Deploys in Folge“) und „Tage seit letztem Fehlschlag“ im Fenstertitel oder Verlauf; leicht aus `outcomes`. (Status: PR, [dc-task:0330962250])
+- [x] Build-Zeit-Verteilung pro Projekt (p50/p95) als kleines Diagramm; `JournalStats.trends` nennt nur „langsamer“. (Status: PR, [dc-task:2014932557])
 - SiteLog erweitern: Antwortzeit und Statuscode je Check speichern (heute nur `t`, `ok`, SiteLog.swift), p95 und Verlauf im Projekt anzeigen; Voraussetzung für eine …
 - Zertifikatsansicht: Aussteller, Ablaufdatum aller Domains eines Projekts als Liste im Detail; heute nur eine Mitteilung ≤ 14 Tage vorher (Store.swift).
 - Release-Notes (LogTools.swift): Abschnitt „Breaking Changes“ für `feat!:`/`BREAKING CHANGE`, Gruppen für `perf`, `docs`, `chore`, Link auf den PR und „Danke an“-Liste …
-- Einrichtungs-Assistent für `deploy-center.json`: aus lokalen Regeln, Fenstern und Gruppen eine Datei erzeugen, validieren (Zeilenfehler) und als PR vorschlagen; die …
+- [x] Einrichtungs-Assistent für `deploy-center.json`: aus lokalen Regeln, Fenstern und Gruppen eine Datei erzeugen, validieren (Zeilenfehler) und als PR vorschlagen; die … (Status: PR, [dc-task:2875439306])
 - Freigabe-Warteschlange: Projekte mit Vier-Augen-Regel zeigen „wartet auf Freigabe von …“ mit Link zu PR/Review, ohne die Einstellungen zu öffnen (Team.swift zeigt nur …
 - Team-Hinweis in der Zeile: „Deploy von X vor 12 Minuten“, wenn die Plattform es hergibt; die lokale Historie (Journal) kennt nur eigene Deploys.
 - Prüfbericht für die gemeinsame Konfiguration: welche Repos wurden gelesen, wann zuletzt, Abweichungen zwischen Mac und Team („dein Mac überschreibt: window.json“).

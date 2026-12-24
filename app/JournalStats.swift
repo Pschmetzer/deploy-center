@@ -254,6 +254,9 @@ struct JournalStatsView: View {
                 DayCloseCard(entries: entries)
                 if days == 7 { WeeklyCompareCard(entries: entries, costs: costs) }
                 figures(p)
+                if let line = JournalStats.cleanRunLine(JournalStats.cleanRun(entries)) {
+                    Text(line).font(.callout.bold())
+                }
                 Text(L("From this Mac's history only; lead time from commit to live needs GitHub and is not counted.",
                        "Nur aus dem Verlauf dieses Macs; die Zeit vom Commit bis live braucht GitHub und fehlt."))
                     .font(.caption).foregroundStyle(.secondary)
@@ -286,6 +289,11 @@ struct JournalStatsView: View {
             ForEach(Array(t), id: \.key) { r in
                 Text("\(Demo.mask(r.name)): \(dur(r.before)) → \(dur(r.recent))").font(.callout)
             }
+        }
+        let spread = JournalStats.buildSpread(recent)
+        if !spread.isEmpty {
+            Text(L("How long builds take (median / p95)", "Wie lange Builds dauern (Median / p95)")).font(.headline)
+            BuildSpreadChart(spread: spread)
         }
         let causes = JournalStats.failureCauses(recent).prefix(5)
         if !causes.isEmpty {
@@ -322,6 +330,9 @@ struct JournalStatsView: View {
         let cells = order.map { w in (0..<4).map { b in (b * 6..<b * 6 + 6).reduce((0, 0)) { a, h in let v = g[w]?[h] ?? (0, 0); return (a.0 + v.all, a.1 + v.failed) } } }
         let top = max(1, cells.flatMap { $0.map(\.0) }.max() ?? 1)
         Text(L("When deploys happen", "Wann deployt wird")).font(.headline)
+        if let hint = DeployAdvice.weekdayLine(list, locale: uiLocale) {
+            Text(hint).font(.caption).foregroundStyle(.secondary)
+        }
         Grid(horizontalSpacing: 4, verticalSpacing: 4) {
             GridRow {
                 Text("")

@@ -121,7 +121,7 @@ af_again_hint() {
 # one on the session is told to bisect. `autofix dismiss` stops a project by hand until it is green again;
 # that lives in its own file, so a running autofix (which holds the state) cannot write over it.
 af_stop_file() { echo "$CONFIG_DIR/autofix-stopped.json"; }
-af_stopped() { [ -f "$(af_stop_file)" ] && jq -e --arg k "$1/$2" 'has($k)' "$(af_stop_file)" >/dev/null 2>&1; }  # <platform> <project>
+af_stopped() { af_never "$1" "$2" && return 0; [ -f "$(af_stop_file)" ] && jq -e --arg k "$1/$2" 'has($k)' "$(af_stop_file)" >/dev/null 2>&1; }  # <platform> <project>
 af_stop_edit() {  # <jq filter> <jq args…>
   local f cur="{}"; f="$(af_stop_file)"; mkdir -p "$CONFIG_DIR"
   # A file that cannot be read is not "no stops": writing only the new entry over it would free every stopped project.
@@ -133,6 +133,64 @@ af_cfg_dismiss() {  # af_cfg_dismiss <platform> <project>
   [ -n "${1:-}" ] && [ -n "${2:-}" ] || die "Usage: deploys autofix dismiss <platform> <project>"
   af_stop_edit '.[$k] = $t' --arg k "$1/$2" --argjson t "$(date +%s)" || die "Could not write $(af_stop_file)"
   echo "autofix: $2 is left to you until its build is green again (by hand: deploys autofix --only $1 $2)."
+}
+
+# `autofix never`: a project that is never handed over automatically (a production project with customer data, say).
+# Unlike dismiss it stays when the build is green again; only `never remove` lifts it. `--only` still hands it over by hand.
+af_never_file() { echo "$CONFIG_DIR/autofix-never.json"; }
+af_never() { [ -s "$(af_never_file)" ] && jq -e --arg k "$1/$2" 'type == "object" and has($k)' "$(af_never_file)" >/dev/null 2>&1; }  # <platform> <project>
+af_cfg_never() {  # af_cfg_never add <platform> <project> | remove <platform> <project> | list [--json]
+  local f cur="{}"; f="$(af_never_file)"
+  [ ! -s "$f" ] || cur="$(jq -c 'if type == "object" then . else error("not an object") end' "$f" 2>/dev/null)" \
+    || die "$f cannot be read (not valid JSON); fix or remove it, nothing was changed."
+  case "${1:-list}" in
+    add|remove)
+      [ -n "${2:-}" ] && [ -n "${3:-}" ] || die "Usage: deploys autofix never add|remove <platform> <project> | list [--json]"
+      mkdir -p "$CONFIG_DIR"
+      if [ "$1" = add ]; then jq -c --arg k "$2/$3" --argjson t "$(date +%s)" '.[$k] = $t' <<<"$cur" | atomic_write "$f" || die "Could not write $f"
+        echo "autofix: $3 is never handed over automatically (by hand: deploys autofix --only $2 $3). Lift it: deploys autofix never remove $2 $3"
+      else jq -c --arg k "$2/$3" 'del(.[$k])' <<<"$cur" | atomic_write "$f" || die "Could not write $f"
+        echo "autofix: $3 is handed over automatically again when its build fails."; fi ;;
+    list|--json)
+      if [ "${1:-}" = --json ] || [ "${2:-}" = --json ] || [ "${json:-0}" = 1 ]; then jq -c '[to_entries[] | {platform:(.key | split("/")[0]), project:(.key | split("/")[1:] | join("/")), since:.value}] | sort_by(.platform, .project)' <<<"$cur"
+      else jq -r 'to_entries | if length == 0 then "No project is excluded from autofix." else (.[] | .key) end' <<<"$cur"; fi ;;
+    *) die "Usage: deploys autofix never add|remove <platform> <project> | list [--json]" ;;
+  esac
+}
+
+# ---- The same failure in several projects ----
+# af_signature (stdin: an error line): the line without what differs between projects (urls, paths, hashes, times, numbers),
+# so the same failure reads the same. The same steps as LogGroups.signature in the app (app/LogSearch.swift).
+af_signature() {
+  tr '[:upper:]' '[:lower:]' | sed -E 's#https?://[^[:space:]]+#<url>#g; s#(^|[^[:alnum:]_@.+-])(~|\.{1,2})?/[[:alnum:]_@.+/-]+#\1<path>#g; s#\b[[:alnum:]_@.-]+(/[[:alnum:]_@.-]+)*/[[:alnum:]_@-]+\.[a-z]{1,5}\b#<path>#g;' | perl -pe 's/\b(?:(?=[0-9a-f]*\d)[0-9a-f]{7,11}|[0-9a-f]{12,40})\b/<hash>/g' | sed -E 's#[0-9]{4}-[0-9]{2}-[0-9]{2}[t ][0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?z?#<time>#g; s#[0-9]+#\##g; s#[[:space:]]+# #g; s#^ +| +$##g'
+}
+
+# af_groups_from <rows>: [{project, platform, repo, error}] on stdin (one JSON array) -> the groups, the biggest first:
+# [{signature, sample, projects:[{platform, project, repo}], bundle: <more than one project>}]. A row without an error line is left out.
+af_groups_from() {
+  jq -c '[.[] | select((.error // "") != "")] | group_by(.signature) | map({signature:.[0].signature, sample:.[0].error,
+      projects:map({platform, project, repo}), bundle:(length > 1)}) | sort_by(-(.projects | length), .signature)'
+}
+
+# deploys autofix groups [--json]: which failed builds fail the same way, from the masked error lines. Reads only; nothing is
+# handed over. Several projects with one signature are what a single hand-over with all their repos would be for; today each
+# project still gets its own (one fix PR per repo), so this says where the same fix is being paid for more than once.
+af_cfg_groups() {
+  af_rule
+  local all rows="[]" c p plat log err sig
+  all="$(af_all)" || die "the platforms could not be read"
+  while IFS= read -r c; do
+    [ -n "$c" ] || continue
+    p="$(echo "$c" | jq -r .name)"; plat="$(echo "$c" | jq -r .platform)"
+    log="$(AF_LOG_PLATFORM="$plat" af_logs "$p" "$(echo "$c" | jq -r .latestId)" 2>/dev/null </dev/null | af_mask | grep -Eiv 'npm warn ' | awk '!seen[$0]++' | tail -c 30000)" || continue
+    err="$(printf '%s\n' "$log" | af_errline)"; sig="$(printf '%s' "$err" | af_signature)"
+    rows="$(jq -c --arg p "$p" --arg pl "$plat" --arg r "$(echo "$c" | jq -r '.repo // ""')" --arg e "$err" --arg s "$sig" '. + [{project:$p, platform:$pl, repo:$r, error:$e, signature:$s}]' <<<"$rows")"
+  done < <(echo "$all" | jq -c ".[] | select($AUTOFIX_FAILED and .latestId != null and .repo != null)")
+  rows="$(af_groups_from <<<"$rows")"
+  if [ "${1:-}" = --json ] || [ "${json:-0}" = 1 ]; then echo "$rows"
+  elif [ "$(jq length <<<"$rows")" = 0 ]; then echo "No failed build with an error line."
+  else jq -r '.[] | "\(.projects | length) project\(if (.projects | length) == 1 then "" else "s" end)\(if .bundle then " (the same failure)" else "" end): \(.sample)",
+      (.projects[] | "  \(.platform)  \(.project)  \(.repo)")' <<<"$rows"; fi
 }
 
 # In autofix_run (its st, all, dry): a live project ends its red streak and lifts its stop.

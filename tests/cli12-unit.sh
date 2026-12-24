@@ -515,6 +515,17 @@ expect "guard reason: the notification carries them" "$(grep -c 'vercel web (its
 VLIST='[{"name":"web","id":"web","auto":true}]'; RLIST='[]'; GFAIL=web; : > "$GN"; rm -f "$ALLOW_FILE"
 guard_main "" >/dev/null 2>&1
 expect "guard reason: a failure names the error, without a secret" "$(grep -c 'could not check or switch vercel web (Vercel: could not disconnect web' "$GN"):$(grep -c 'sk_live' "$GN")" "1:0"
+# guard report: the history counts real "off" actions only, per project and reason.
+GUARD_HISTORY="$tmp/guard-history.json"; rm -f "$GUARD_HISTORY"
+GUARD_ACTIONS="$(jq -nc --argjson t "$gnow" '[{at:$t,platform:"vercel",project:"web",action:"off",reason:"its allowance ended"},{at:$t,platform:"vercel",project:"blog",action:"wouldOff",reason:"x"},{at:$t,platform:"vercel",project:"web",action:"failed",error:"x"}]')"
+guard_history_add
+GUARD_ACTIONS="$(jq -nc --argjson t "$gnow" '[{at:$t,platform:"vercel",project:"web",action:"off",reason:"auto-deploy was on and no allowance covers it"}]')"
+guard_history_add
+jq -nc --argjson t "$((gnow - 40 * 86400))" '{at:$t,platform:"render",project:"old",action:"off",reason:null}' | jq -sc --slurpfile h "$GUARD_HISTORY" '$h[0] + .' > "$tmp/gh2" && mv "$tmp/gh2" "$GUARD_HISTORY"
+expect "guard report: only real switch-offs, per project" "$(guard_report_json 7 "$gnow" | jq -c '[.interventions, (.projects | map([.project, .count]))]')" '[2,[["web",2]]]'
+expect "guard report: a longer window sees the older one too" "$(guard_report_json 60 "$gnow" | jq -c .interventions)" "3"
+expect "guard report: the text names the project and says no cost is counted" "$(guard_report_json 7 "$gnow" | guard_report_print | grep -c "stepped in 2 times\|  web  2x\|cost is not counted")" "3"
+expect "guard report: nothing to report says so" "$(rm -f "$GUARD_HISTORY"; guard_report_json 7 "$gnow" | guard_report_print)" "The guard did not have to step in during the last 7 days."
 rm -f "$GUARD_STATE" "$ALLOW_FILE"; unset -f ad_platforms ad_list_vercel ad_list_render ad_off af_notify; unset GFAIL
 . ./deploys 2>/dev/null || true
 

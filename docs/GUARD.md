@@ -28,6 +28,7 @@ deploys guard --dry-run                       # what it would turn off; changes 
 deploys guard                                 # one run
 deploys guard schedule on|off                 # every 30 minutes through launchd
 deploys guard status [--json]                 # on/off, last run, what it did, allowances
+deploys guard report [--days N] [--json]       # how often the guard stepped in (7 days by default), per project and reason
 ```
 
 In the app: **Settings → Deploy → Auto-deploy guard** has the same: the switch, the last run, running

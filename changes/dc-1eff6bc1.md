@@ -1,0 +1,2 @@
+- The Mac app no longer shows the provider banner for a minor incident that only hits parts no deploy needs (email, dashboard, docs, Copilot …).
+- After a deploy, a slow first answer is measured a second time before "answers slower" is said, so a cold start alone no longer triggers it.

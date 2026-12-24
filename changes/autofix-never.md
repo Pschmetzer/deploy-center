@@ -1,0 +1,1 @@
+- `deploys autofix never add|remove <platform> <project> | list [--json]` nimmt ein Projekt (z. B. Produktion mit Kundendaten) von den automatischen Autofix-Übergaben aus. Anders als „Verwerfen“ bleibt es auch bei grünem Build; `deploys autofix --only <platform> <projekt>` übergibt es weiter von Hand. [dc-task:0862035272]

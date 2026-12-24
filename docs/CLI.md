@@ -630,6 +630,7 @@ deploys autofix --only vercel my-project --again   # hand it over again when a s
 deploys autodeploy allow vercel my-project 4   # auto-deploy on for 4 hours (see GUARD.md)
 deploys autodeploy allowed | revoke vercel my-project
 deploys guard [--dry-run] | status | schedule on|off   # auto-deploy off wherever it is on without an allowance
+deploys guard report [--days N] [--json]   # how often the guard stepped in, from the history it keeps for 90 days (counts only, no cost)
 deploys perf status [--json]            # how full the Mac is: green, yellow, red, and the biggest consumers (PERF.md)
 deploys perf history [--since 6h] [--json|--csv|--summary]   # minutes green, yellow and red, peaks and what filled the Mac (PERF.md)
 deploys perf export [--day YYYY-MM-DD] [--out <file>|-] [--lang en|de]   # one day as a static HTML page, without names or paths
@@ -686,6 +687,7 @@ deploys ai ask my-project --question "will this run a migration?"   # your own q
 deploys ai slow my-project              # why its builds take long (ai risk = ai ship)
 deploys autofix --preview --only vercel my-project --json   # what a hand-over would send; sends nothing
 deploys team init me/my-repo > deploy-center.json   # a shared config from this Mac's settings (writes nothing itself)
+deploys team propose me/my-repo            # the same file, checked; add --yes to open a draft pull request that adds it (an existing deploy-center.json is never touched)
 deploys schedule daily 09:00 [--when-green] [--by-rules]   # deploy-changed --yes once a day (launchd, or the cron line)
 deploys schedule daily 03:00 --when-green --skip-failed --between 03:00-05:00   # a nightly batch: what failed at the same commit waits, and a run launchd starts late (the Mac slept) starts nothing
 deploys schedule daily 09:00 --weekdays   # Monday to Friday only
@@ -712,6 +714,7 @@ deploys autofix schedule on 30m          # the autofix job every 30 minutes (5m 
 deploys autofix limits [--json] | limits perProject 3 | limits perDay 0   # the autofix caps per 24 h, written to autofix-limits.json (0 = no cap)
 deploys autofix stats [--days N] [--json]   # the balance from autofix.json: hand-overs per project, how many ended in a merged fix, median time to the merge, and the same per kind of error (env, auth, quota, outage, dependency, code)
 deploys autofix dismiss <platform> <project>         # no more automatic hand-overs of this project until its build is green
+deploys autofix never add|remove <platform> <project> | list [--json]   # a project that is never handed over automatically; it stays when the build is green, `--only` still works
 deploys autofix main on | off | status [--json]      # preview build of main after merges, a red one goes to autofix (on; costs build minutes, off stops them)
 deploys hooks install [<repo>] [--hook pre-commit] [--yes]   # before each push: which builds it would start (integrations/hooks); --hook pre-commit stops a commit that adds a key
 deploys hooks uninstall | status [<repo>]
