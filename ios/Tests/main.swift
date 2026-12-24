@@ -341,6 +341,17 @@ check(mkSnap([mkProj(.waiting, 3600)]).relevanceScore(at: rnow) == nil, "relevan
 
 // Spoken: the age is said only for a state older than 15 minutes
 let sNow = Date()
+check(Spoken.freeze(nil).hasPrefix(L("Not known", "Nicht bekannt")), "spoken freeze: no feed is not known")
+let askAt = ISO8601DateFormatter().date(from: "2026-01-02T12:00:00Z")!
+let askFeed = PhoneFeed.read(Data(#"{"format":"deploy-center-phone-feed","at":"2026-01-02T11:00:00Z","freeze":{"closedNow":true,"reason":"Holidays"},"oncall":{"name":"Sam"},"deploys":{"day":"2026-01-02","total":3,"failed":1},"budget":{"spentUsd":12.5}}"#.utf8))
+check(Spoken.freeze(askFeed, now: askAt) == L("Yes, deploys are closed: Holidays.", "Ja, Deploys sind gesperrt: Holidays."), "spoken freeze: closed with its reason")
+check(Spoken.onCall(askFeed, now: askAt) == L("On call: Sam.", "Bereitschaft: Sam."), "spoken on call: the name")
+check(!Spoken.onCall(askFeed, now: askAt, hideNames: true).contains("Sam"), "spoken on call: hidden names stay unsaid")
+check(Spoken.deploysToday(askFeed, now: askAt, timeZone: TimeZone(identifier: "UTC")!).total == 3, "spoken today: the Mac's count")
+check(Spoken.deploysToday(askFeed, now: askAt.addingTimeInterval(86400), timeZone: TimeZone(identifier: "UTC")!).total == nil, "spoken today: yesterday's count is not today's")
+check(Spoken.monthCost(askFeed, now: askAt).usd == 12.5 && Spoken.monthCost(nil, now: askAt).usd == nil, "spoken cost: the budget's month, else not known")
+check(Spoken.accounts(refused: [], silent: []) == L("Every key answers.", "Alle Schlüssel antworten."), "spoken accounts: all fine")
+check(Spoken.accounts(refused: ["Vercel"], silent: ["Render"]) == L("Key refused: Vercel. No answer: Render.", "Schlüssel abgelehnt: Vercel. Keine Antwort: Render."), "spoken accounts: refused and silent")
 check(Spoken.age(sNow.addingTimeInterval(-60), now: sNow) == "", "spoken: a fresh state says no age")
 check(Spoken.age(sNow.addingTimeInterval(-20 * 60), now: sNow) != "", "spoken: an old state says its age")
 check(Spoken.age(nil, now: sNow) == "", "spoken: no time, no age")
