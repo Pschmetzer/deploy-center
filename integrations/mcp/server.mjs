@@ -3069,7 +3069,7 @@ const tools = [
   {
     name: "deploys_creds",
     description:
-      "For each host that is on: where its key comes from (environment, keychain, the host's own login), whether the host accepts it, and how old a keychain key is " +
+      "For each host that is on: where its key comes from (environment, keychain, the host's own login), whether the host accepts it (`accepted`; `state`: ok, missing, rejected, unreachable, incomplete), and how old a keychain key is " +
       "(deploys creds --json). Read-only. The key itself is never shown. `rotate` is true for a key older than `max_age` days.",
     inputSchema: {
       type: "object",

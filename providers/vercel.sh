@@ -736,7 +736,7 @@ vercel_set_key() {
 
 # Written with printf, not jq: doctor has to work when jq is missing.
 vercel_doctor() {
-  local cli=false vapi=false vlogin=false
+  local cli=false vapi=false vlogin=false e="" why=""
   # Each vercel run is a Node start of a second or so: without the CLI, none.
   if type -P vercel >/dev/null 2>&1; then
     cli=true
@@ -744,12 +744,12 @@ vercel_doctor() {
     # Both at once: two Node starts side by side take the time of one.
     local af; af="$(mktemp)"
     ( vercel_run api --help </dev/null >/dev/null 2>&1 && echo ok > "$af" ) &
-    vercel_run whoami </dev/null >/dev/null 2>&1 && vlogin=true
+    if e="$(vercel_run whoami </dev/null 2>&1 >/dev/null)"; then vlogin=true; else why=",\"vercelError\":\"$(printf '%s' "$e" | grep -v '^Vercel CLI ' | tail -n 1 | tr -d '"\\\001-\037' | cut -c1-200)\""; fi
     wait
     [ ! -s "$af" ] || vapi=true
     rm -f "$af"
   fi
-  printf '{"vercelCli":%s,"vercelApi":%s,"vercelLoggedIn":%s}\n' "$cli" "$vapi" "$vlogin"
+  printf '{"vercelCli":%s,"vercelApi":%s,"vercelLoggedIn":%s%s}\n' "$cli" "$vapi" "$vlogin" "$why"
 }
 
 # Lines for `deploys where`.

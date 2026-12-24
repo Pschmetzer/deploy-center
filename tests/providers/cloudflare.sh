@@ -283,6 +283,7 @@ expect "doctor: unverified by default" "$(echo "$out" | jq -c '[.tokenSource, .t
 [[ "$(echo "$out" | jq -r .note)" == unverified* ]] && ok "doctor: says unverified" || fail "doctor: says unverified" "$out"
 out="$(CLOUDFLARE_API_TOKEN=bad cf doctor)"
 expect "doctor: a rejected token" "$(echo "$out" | jq .tokenValid)" false
+expect "doctor: a refusal says why (creds reads it)" "$(echo "$out" | jq -r '.error != null')" true
 
 # --- status, latest, rollback, logs, url, cancel ---
 routes "GET /deployments\\?per_page=1&env=production deployments-prod.json" "GET /deployments/d-q$ deployment-build.json"

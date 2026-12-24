@@ -116,7 +116,7 @@ deploys env-diff warn on|off|status     # aus, bis du es einschaltest: deploys p
 deploys env-check <project> [--json]   # Namen, die der wartende Code liest (process.env.X, os.environ, os.Getenv, env::var, getenv …) und die Produktion nicht hat; nur Namen, Exit 1 als Tor, 3, wenn nicht jede Datei durchsucht werden konnte (Vercel, Render)
 deploys group list | add <name> <p>... | remove <name> | run <name> [--preview] [--yes]   # deine eigenen geordneten Gruppen (groups.json im Konfigordner): `run` deployt ein Mitglied nach dem anderen, wartet, bis jedes live ist, und stoppt beim ersten Fehler. Ohne --yes fragt es im Terminal und zeigt sonst nur die Reihenfolge. Team-Gruppen: `deploys deploy group:<name>`
 deploys prepare on [HH:MM] [--weekdays] [--when-green] [--no-freeze] [--yes] [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>] | off | status | show | run   # ein Morgenjob mit Bedingungen: Er prüft seine Bedingungen (CI grün, kein gesperrtes Deploy-Fenster), speichert, was live ginge (`prepare show`), und startet NICHTS, außer --yes steht im Eintrag; dann führt er `deploy-changed --yes` aus. Er benutzt nie --force durch ein gesperrtes Fenster
-deploys creds [--max-age 90] [--json]   # je Plattform: woher der Schlüssel kommt (Umgebung, Schlüsselbund, Login), ob er geht, wie alt ein Schlüsselbund-Schlüssel ist. Nur lesend; zeigt nie einen Schlüssel.
+deploys creds [--max-age 90] [--json]   # je Plattform: woher der Schlüssel kommt (Umgebung, Schlüsselbund, Login), ob der Host ihn annimmt (dort gefragt; `state`: ok, missing, rejected, unreachable, incomplete), wie alt ein Schlüsselbund-Schlüssel ist. Nur lesend; zeigt nie einen Schlüssel.
 deploys keys [age] [--json]             # je eingeschalteter Plattform: woher ihr Schlüssel kommt (Umgebung, Schlüsselbund, Login der Plattform, fehlt) und wie alt ein Schlüssel im Schlüsselbund ist; ohne Netz, nie ein Wert (ob er angenommen wird: creds)
 deploys keys review [--every 90] [--max-age 90] [--json] [--exit-zero]   # die Zugriffsprüfung: diese Liste, wann und von wem sie zuletzt bestätigt wurde, was sich seitdem geändert hat; Exit 1, wenn eine Prüfung fällig ist (nie bestätigt oder vor --every Tagen) oder ein Schlüssel älter als --max-age ist
 deploys keys confirm --yes [--note "..."]   # festhalten, dass die Liste angesehen wurde und stimmt: wer, wann, welche Schlüssel wie alt, in access-review.json (0600, die letzten 50) und als Notiz im Journal. Die iPhone-App hat dieselbe Regel
@@ -861,7 +861,7 @@ Beispiele für Skripte: [deploys in Skripten benutzen: Exit-Codes und JSON](http
 | `self-update --check` | `0` aktuell, `10` ein neueres Release existiert, `1` die Release-Liste ließ sich nicht lesen (offline, Proxy); es prüft und gibt nur aus, installiert nichts |
 | `env-check` | `1` ein Name fehlt in Produktion; `3` keiner fehlt, aber nicht jede Datei ließ sich durchsuchen |
 | `certs` | `1` ein Zertifikat läuft bald ab |
-| `creds` | `1` ein Schlüssel wird nicht akzeptiert |
+| `creds` | `1` ein Schlüssel ist da, aber nicht bestätigt: abgelehnt, Host nicht erreichbar oder Einrichtung unvollständig |
 | `secrets` | `1` etwas gefunden, das wie ein Geheimnis aussieht, `3` nichts, aber GitHub schickte für manche Datei keinen Patch (zu groß, binär oder über 300 Dateien), sie wurde also nicht durchsucht |
 | `journal verify` | `1` die Hash-Kette ist gebrochen |
 | `doctor --text --strict` | `1`, wenn eine Zeile `FIX` sagt; ohne `--strict` (und mit dem JSON) immer `0` |
