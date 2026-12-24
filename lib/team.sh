@@ -320,7 +320,7 @@ def keep: with_entries(select(.key as $k | (["repo","branch","health","checks","
 def layers($n): fileof($n) as $f | [
   ($extra[$n] // null | if . then {from:"platform", v:(keep | with_entries(select(.value != null)))} else empty end),
   # freezeExempt: true in the entry of a project lifts the top freeze of the same file for it (others still hold).
-  (if $f then {from:($f | src), v:($f.config | ({window, approvals, approvalsByDay, approvalsValidHours, approvalsFromGroups, approverGroups, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, membersOnly, requireRollbackPlan, runbookUrl, monitoringUrl, dashboardUrl, incidentUrl, contactUrl} + with_entries(select(.key as $k | '"$TEAM_POLICY_KEYS"' | index($k)))) | with_entries(select(.value != null))
+  (if $f then {from:($f | src), v:($f.config | ({window, approvals, approvalsByDay, approvalsValidHours, approvalsFromGroups, approverGroups, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, membersOnly, requireRollbackPlan, runbookUrl, monitoringUrl, dashboardUrl, incidentUrl, contactUrl, exceptions} + with_entries(select(.key as $k | '"$TEAM_POLICY_KEYS"' | index($k)))) | with_entries(select(.value != null))
       | if (($f.config.projects // {})[$n].freezeExempt // false) == true then del(.freeze) else . end
       | with_entries(select(.value != null)))} else empty end),
   (if $f then {from:($f | src), v:(

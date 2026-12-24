@@ -113,5 +113,8 @@ team_window_denied() {
   why="$(echo "$fz" | jq -r --argjson nows "$nows" "$TEAM_FREEZE_RULE" 2>/dev/null)" || why="the shared deploy freeze of $n could not be read"
   if [ -n "$why" ]; then echo "$why"; return 0; fi
   [ "$w" != null ] || return 0
+  # An exception of the team file (a reason and an end day) opens the window, never a freeze, as on the iPhone (lib/x-policy.sh).
+  [ "$(team_eff_once | jq -r --arg n "$n" --argjson now "${2:-$(team_now)}" "${POLICY_EXTRAS_JQ-}"'
+      {exceptions:(.projects[$n].exceptions.value // [] | arrays)} | ext($n; $now) | .excepted | index("window") != null' 2>/dev/null)" != true ] || return 0
   echo "$w" | jq -r --argjson nows "$nows" "$TEAM_WINDOW_RULE"' | if .denied then .reason else empty end' 2>/dev/null || echo "the shared deploy window of $n could not be read"
 }

@@ -203,11 +203,15 @@ policy_explain() {
     else facts="$(jq -c '.approvalsUnreadable = true' <<< "$facts")"; fi
   fi
   local d; d="$(policy_decide_facts <<< "$facts")" || die "The decision could not be made for $p"
-  local out; out="$(jq -c --arg p "$p" --argjson f "$facts" --argjson codes "$(policy_codes_json)" \
-    '{project:$p, action:$f.kind, allowed, reasons:[.codes[] as $c | $codes[] | select(.code == $c)], facts:$f}' <<< "$d")"
+  # previewPolicy, rollbackPolicy and bulkPolicy are the iPhone app's rules so far: said when the answer here leans on one.
+  local out; out="$(jq -c --arg p "$p" --argjson f "$facts" --argjson codes "$(policy_codes_json)" --arg phone "$phone" \
+    '{project:$p, action:$f.kind, allowed, reasons:[.codes[] as $c | $codes[] | select(.code == $c)], facts:$f}
+     + (if $phone == "" and ({preview:($f.previewNeed > 0 or $f.previewWindow), rollback:($f.rollbackNeed > 0 or ($f.rollbackAllowed | not)),
+          bulk:($f.bulkNeed > 0 or $f.bulkMax != null)}[$f.kind] == true) then {macSkips:"\($f.kind)Policy"} else {} end)' <<< "$d")"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"; return 0; fi
   jq -r '"\(.project), \(.action): " + (if .allowed then "would go ahead." else "refused." end),
     (.reasons[] | "  \(.code)  \(.text) \(.todo)"),
+    (if .macSkips then "  (on this Mac the real command does not apply \(.macSkips) yet; the iPhone app does)" else empty end),
     (if (.facts.approvalsUnreadable // false) then "  (approvals were not checked; without --offline they are asked of GitHub)" else empty end)' <<< "$out"
 }
 

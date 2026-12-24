@@ -270,7 +270,8 @@ shows what the change does for which project.
 | `observers` | yes | yes (needs a GitHub token to know the login) |
 | `iphone.allowDeploy`, `iphone.hours` | no | yes |
 | `requireTicket`, `cooldownMinutes` | yes, for a production deploy (`--ticket OPS-123`; `deploys change`) | `requireTicket`: yes; `cooldownMinutes`: not checked (above) |
-| `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | `deploys policy explain` | yes ([POLICY.md](POLICY.md)) |
+| `previewPolicy`, `rollbackPolicy`, `bulkPolicy` | only `deploys policy explain`, not the command itself yet | yes ([POLICY.md](POLICY.md)) |
+| `exceptions` | window exceptions yes, on deploy and in `deploys policy explain` | yes |
 | `--force "reason"` past a missing approval or the window | yes, in the team journal | no: the iPhone never overrides |
 | `health`, `checks`, `groups` | yes | shown, where the app shows them |
 | `releaseTrain` | yes | not yet |
@@ -367,7 +368,8 @@ first step that says no stops it; nothing has been started by then.
 ```
 
 The commit that was approved is the commit that goes live: the deploy is pinned to it. A preview deploy follows
-`previewPolicy`, a rollback `rollbackPolicy`.
+`previewPolicy`, a rollback `rollbackPolicy`. Both, like `bulkPolicy`, are applied by the iPhone app; on the Mac only
+`deploys policy explain` knows them so far.
 
 ### Approvals that expire
 

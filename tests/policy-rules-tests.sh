@@ -233,6 +233,23 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
   expect "roles: but a viewer for the projects of this file" "$rc:$(echo "$out" | grep -c 'Deploying web is refused')" "1:1"
   echo acme/shop > "$DEPLOYS_CONFIG/team-repos"; rm -rf "$FIX/files/acme/tools" "$DEPLOYS_CONFIG/team-cache"
 
+  # A window exception of the team file opens the deploy gate, as on the iPhone; it never lifts a freeze.
+  excepted() {  # excepted <rule> <until> [<more keys>]
+    jq -n --arg r "$1" --arg u "$2" --argjson m "${3:-null}" '{version:1, window:{days:["mon"]}, exceptions:[{project:"web", rule:$r, until:$u, reason:"launch week"}],
+      projects:{web:{platform:"vercel"}}} + ($m // {})' > "$FIX/files/acme/shop/deploy-center.json"; rm -rf "$DEPLOYS_CONFIG/team-cache"; }
+  excepted window 2026-11-12; out="$(gate)"; rc=$?
+  expect "exception: the deploy goes outside the window" "$rc" "0"
+  excepted window 2026-11-09; out="$(gate)"; rc=$?
+  expect "exception: an ended one does not count" "$rc:$(echo "$out" | grep -c 'outside the shared deploy window')" "1:1"
+  excepted hours 2026-11-12; out="$(gate)"; rc=$?
+  expect "exception: for the hours of the phone it opens no window" "$rc" "1"
+  excepted window 2026-11-12 '{"freeze":{"from":"2026-11-10","to":"2026-11-10"}}'; out="$(gate)"; rc=$?
+  expect "exception: a freeze still holds" "$rc:$(echo "$out" | grep -c 'shared deploy freeze')" "1:1"
+  # The policies only the iPhone app applies: explain says so on this Mac.
+  excepted window 2026-11-12 '{"rollbackPolicy":{"approvals":1}}'
+  explain() { DEPLOYS_LIB= bash ./deploys policy explain web --action "$1" --offline --json ${2:-} 2>/dev/null | jq -r '.macSkips // "-"'; }
+  expect "explain: says the Mac does not apply rollbackPolicy" "$(explain rollback) $(explain rollback --phone) $(explain deploy)" "rollbackPolicy - -"
+
   # overrides.json can only tighten these rules, never loosen them.
   merged() { rm -f "$DEPLOYS_CONFIG/team-cache/eff."*; team_effective | jq -c '.projects.web | [.sensitivePaths, .revertsNeedApproval, .maxDeploysPerDay, .bakeMinutes, .minMinutesBetweenDeploys, .noDeployAfterFailureMinutes, .requireStaging] | map(.value)'; }
   rules '{"sensitivePaths":["migrations/**"],"revertsNeedApproval":true,"maxDeploysPerDay":3,"bakeMinutes":30,"minMinutesBetweenDeploys":10,"noDeployAfterFailureMinutes":15,"requireStaging":"Staging"}'

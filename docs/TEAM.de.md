@@ -276,7 +276,8 @@ zeigt, was die Änderung für welches Projekt bedeutet.
 | `observers` | ja | ja (braucht einen GitHub-Token für den Login) |
 | `iphone.allowDeploy`, `iphone.hours` | nein | ja |
 | `requireTicket`, `cooldownMinutes` | ja, bei einem Produktions-Deploy (`--ticket OPS-123`; `deploys change`) | `requireTicket`: ja; `cooldownMinutes`: nicht geprüft (oben) |
-| `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | `deploys policy explain` | ja ([POLICY.de.md](POLICY.de.md)) |
+| `previewPolicy`, `rollbackPolicy`, `bulkPolicy` | nur `deploys policy explain`, noch nicht der Befehl selbst | ja ([POLICY.de.md](POLICY.de.md)) |
+| `exceptions` | Ausnahmen für das Fenster ja, beim Deploy und in `deploys policy explain` | ja |
 | `--force "Grund"` an fehlender Freigabe oder Fenster vorbei | ja, im Team-Journal | nein: das iPhone übergeht nie |
 | `health`, `checks`, `groups` | ja | angezeigt, wo die App sie zeigt |
 | `releaseTrain` | ja | noch nicht |
@@ -373,7 +374,8 @@ Was `deploys deploy <projekt>` vor einem Produktions-Deploy prüft, in dieser Re
 ```
 
 Der freigegebene Commit ist der Commit, der live geht: das Deploy ist auf ihn festgelegt. Ein Preview-Deploy folgt
-`previewPolicy`, ein Rollback `rollbackPolicy`.
+`previewPolicy`, ein Rollback `rollbackPolicy`. Beide wendet wie `bulkPolicy` die iPhone-App an; am Mac kennt sie bisher
+nur `deploys policy explain`.
 
 ### Freigaben, die ablaufen
 
