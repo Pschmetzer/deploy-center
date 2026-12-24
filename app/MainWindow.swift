@@ -1730,6 +1730,12 @@ struct ContentView: View {
                 if parked > 0 { ParkedToggle(count: parked, shown: $showParked) }
             }
             .listStyle(.inset)
+            // Right click shows the row's menu, a double click opens its details.
+            .contextMenu(forSelectionType: String.self) { keys in
+                if let i = ListKeys.item(keys.first, in: visible) { rowMenu(i) }
+            } primaryAction: { keys in
+                if let i = ListKeys.item(keys.first, in: visible), ListKeys.canOpen(i) { detailItem = i }
+            }
             .modifier(StateRotors(rows: shownRows))
             .focused($listFocused)
             .onKeyPress(.space) { keyTick() }
@@ -2227,7 +2233,6 @@ struct ContentView: View {
             slower: store.buildSlowdown(item), slowerTimes: store.buildSlowdownTimes(item)) { tick(item) }
             // A merged fix waits for a click: the row stands out until it is live.
             .listRowBackground(isMerged(fix) ? ground(Color.good, 0.12) : nil)
-            .contextMenu { rowMenu(item) }
             // From a list that could not be loaded again: grey (no colour, the text keeps its contrast).
             .saturation(StaleList.greyed(item.platform, failed: failedLists, loadedAt: store.loadedAt) ? 0 : 1)
             .tag(Store.key(item))
