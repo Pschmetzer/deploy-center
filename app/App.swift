@@ -327,6 +327,7 @@ struct SettingsView: View {
                 .help(L("Glass when it is live, Basso when it failed, Pop when you cancelled.",
                         "Glass bei live, Basso bei Fehler, Pop beim Abbrechen."))
             NotifySoundToggles()
+            NotifyPreview(neutral: neutralNotifications)
             SessionMuteList()
             Toggle(L("Say when a deploy ends", "Ansagen, wenn ein Deploy fertig ist"), isOn: $speakResults)
                 .help(L("Spoken by VoiceOver when it is on, else by the Mac's voice.", "Mit VoiceOver von VoiceOver, sonst von der Stimme des Macs."))
