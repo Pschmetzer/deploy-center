@@ -175,7 +175,7 @@ struct AuditLogView: View {
         // With names hidden only what happened and on which host: project, login and detail can all name someone.
         let hidden = NameMask.on
         // Absolute and relative: "14:02 · 5 min ago".
-        let time = ISO8601DateFormatter().date(from: r.at).map { TeamDaily.when($0, now: Date(), team: nil, german: appLanguage == "de") } ?? ""
+        let time = ISO8601DateFormatter().date(from: r.at).map { TeamDaily.when($0, now: Date(), team: nil, german: appLanguage == "de", locale: appLocale) } ?? ""
         let place = [hidden ? "" : r.name, r.platform].filter { !$0.isEmpty }.joined(separator: " · ")
         return VStack(alignment: .leading, spacing: 2) {
             // At large text sizes the time goes under the title instead of squeezing it.
