@@ -14,7 +14,8 @@ case "$u" in
   repos/acme/docs/contents/package.json) echo '{"dependencies":{"react":"^18.3.1","next":"^14.2.0","zod":"3.22.4","ui":"workspace:*","left-pad":"^0.13.0"},"devDependencies":{"typescript":"^4.9.5"}}' ;;
   repos/acme/blog/contents/package.json) echo '{"dependencies":{"react":"18.2.0","odd":"github:acme/odd","any":"*","@acme/kit":"^2.1.0"}}' ;;
   repos/acme/admin/contents/package.json) echo '{"dependencies":{"@acme/kit":"^3.0.0","react":">=19"}}' ;;
-  *) echo '{"message":"Not Found"}'; exit 1 ;;
+  repos/acme/neterr/contents/package.json) echo 'gh: error connecting to api.github.com' >&2; exit 1 ;;
+  *) echo 'gh: Not Found (HTTP 404)' >&2; exit 1 ;;
 esac
 G
 chmod +x "$tmp/bin/gh"
@@ -58,4 +59,22 @@ cat > "$tmp/bin/gh" <<'G'
 echo '{"dependencies":{"react":"^19.0.0"}}'
 G
 has "no drift" "$(run 0 --refresh)" "No drift"
+# A read that fails (network, rate limit, login) is not kept for a day and is no all-clear; a 404 is a real answer and is kept.
+cat > "$tmp/bin/gh" <<'G'
+#!/bin/bash
+for a; do u="$a"; done
+echo "$u" >> "$GH_LOG"
+echo 'gh: error connecting to api.github.com' >&2; exit 1
+G
+cf="$(PATH="$tmp/bin:$PATH" DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; echo "$CONFIG_DIR/deps-cache.json"')"; rm -f "$cf"
+o="$(run 0)"; has "all reads failed: no all-clear" "$o" "no all-clear"; has "all reads failed: repos listed" "$o" "Could not read package.json of: acme/"
+expect "failed reads are not cached" "$(jq -c 'keys' "$cf" 2>/dev/null || echo none)" "[]"
+expect "failed reads: --json lists them" "$(run 1 | jq '.unreadable | length')" "5"
+cat > "$tmp/bin/gh" <<'G'
+#!/bin/bash
+echo 'gh: Not Found (HTTP 404)' >&2; exit 1
+G
+rm -f "$cf"; run 1 >/dev/null
+expect "a 404 is a real answer and cached" "$(jq 'length' "$cf")" "5"
+expect "a 404 is not unreadable" "$(run 1 | jq '.unreadable | length')" "0"
 exit "$fails"
