@@ -331,6 +331,9 @@ def layers($n): fileof($n) as $f | [
   (if $win != null then {from:"window.json", v:{window:$win}} else empty end),
   ($ov | ({window, approvals, approvalsByDay, approvalsValidHours, approvalsFromGroups, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, membersOnly, requireRollbackPlan} + with_entries(select(.key as $k | '"$TEAM_POLICY_KEYS"' | index($k)))) | with_entries(select(.value != null)) | if length > 0 then {from:"overrides.json", v:.} else empty end),
   (($ov.projects // {})[$n] // null | if . then {from:"overrides.json", v:keep} else empty end)];
+# "roles" of one file, as the iPhone app reads them (lib/x-identity.sh role_of); a name it does not know gives nothing.
+def roles_of: (.config.roles | objects | with_entries(select((.value | type) == "string" and (.value | ascii_downcase | IN("viewer","deployer","admin"))))) // {};
+def viewer_by: (roles_of | length) > 0 and role_of({roles:roles_of}; $me; $teams).role == "viewer";
 def userfile: . as $f | ["vercel-repos.json","ignored.json","window.json","overrides.json"] | index($f);
 def resolve($n):
   reduce (layers($n)[]) as $l ({approvals:{value:0, from:"default"}, ignored:{value:false, from:"default"}};
@@ -423,6 +426,8 @@ def resolve($n):
            (($ov.observers // [])[] | obs | {login:., from:"overrides.json"})) as $o
      ({}; if .[$o.login] then . else .[$o.login] = $o.from end)) as $obs
 | ($obs | to_entries | map(select((.key | ascii_downcase) == ($me | ascii_downcase))) | .[0].value // null) as $meObs
+# Observer mode by role: every file with "roles" says viewer (one that gives more counts for its own projects, below).
+| [cf[] | select((roles_of | length) > 0)] as $rf
 | {me:(if $me == "" then null else $me end),
    # The highest format version of the files read (lib/teampolicy.sh refuses one it does not know).
    version:{value:([cf[] | .config.version | numbers] | max // 1), from:"deploy-center.json"},
@@ -431,7 +436,11 @@ def resolve($n):
               elif $meObs then {value:true, from:"observers in \($meObs)", source:"team"}
               # Fail closed: with an observers list and no login, nobody can tell whether you are on it.
               elif $me == "" and ($obs | length) > 0 then {value:true, from:"observers listed, and gh cannot tell who you are (gh auth login)", source:"team"}
+              elif ($rf | length) > 0 and all($rf[]; viewer_by) then {value:true, source:"team", from:(($rf | map(src) | join(", ")) as $in
+                | if $me == "" then "roles in \($in), and gh cannot tell who you are (gh auth login)"
+                  else "viewer by \"roles\" in \($in)\(if $teams == null then "; your GitHub teams cannot be read: gh auth refresh -s read:org" else "" end)" end)}
               else {value:false, from:"default", source:null} end),
+   viewerIn:[$names[] as $n | fileof($n) | select(. != null and viewer_by) | $n],
    observers:{value:($obs | keys), from:$obs},
    groups:(reduce ((cf[] as $f | ($f.config.groups // {}) | to_entries[] | {k:.key, v:.value, from:($f | src)}),
                    (($ov.groups // {}) | to_entries[] | {k:.key, v:.value, from:"overrides.json"})) as $g
@@ -482,9 +491,13 @@ team_merge() {
   [ -s "$CONFIG_DIR/ignored.json" ] && ign="$(jq -c 'if type == "array" then . else [] end' "$CONFIG_DIR/ignored.json" 2>/dev/null || echo '[]')"
   [ -s "$CONFIG_DIR/window.json" ] && win="$(jq -c . "$CONFIG_DIR/window.json" 2>/dev/null || echo null)"
   [ -s "$TEAM_OVERRIDES" ] && ov="$(jq -c 'if type == "object" then . else {} end' "$TEAM_OVERRIDES" 2>/dev/null || echo '{}')"
-  jq -n --argjson files "$files" --slurpfile repos "$REPOS" --argjson ign "$ign" --argjson win "$win" \
-    --argjson ov "$ov" --argjson extra "$extra" --arg ro "$(readonly_from)" --arg me "$(team_me)" \
-    --arg dir "$CONFIG_DIR" '$repos[0] as $repos | '"$TEAM_MERGE"
+  # Who you are by "roles": your GitHub teams, asked only when a file has that key.
+  local me teams=null
+  me="$(team_me)"
+  if [ -n "$me" ] && jq -e 'any(.[]; (.config.roles | type) == "object")' <<< "$files" >/dev/null; then teams="$(identity_teams "$me")"; fi
+  jq -n --argjson teams "$teams" --argjson files "$files" --slurpfile repos "$REPOS" --argjson ign "$ign" --argjson win "$win" \
+    --argjson ov "$ov" --argjson extra "$extra" --arg ro "$(readonly_from)" --arg me "$me" \
+    --arg dir "$CONFIG_DIR" "$IDENTITY_ROLE_JQ"'$repos[0] as $repos | '"$TEAM_MERGE"
 }
 
 # vercel-repos.json as the commands read it: the remembered repos, and below them the projects a
@@ -500,13 +513,14 @@ team_repos_json() {
 # Names the effective config leaves out of `changed` and `deploy-changed`.
 team_ignored() { team_effective | jq -c '[.projects | to_entries[] | select(.value.ignored.value == true) | .key]'; }
 
-# Observer by the shared lists (cache only, no network): prints where it comes from, or nothing.
-# With an observers list and no login known yet, gh is asked once who you are (team_me keeps it).
+# Observer by the shared lists or "roles" (cache only, no network): prints where it comes from, or nothing. With no login
+# known yet, or a viewer by the saved teams, gh is asked once (team_me and identity_teams keep the answer).
 team_observer_from() {
-  local r f='select(.readonly.value and (.readonly.from | startswith("observers"))) | .readonly.from'
+  local r f='select(.readonly.value and .readonly.source == "team") | .readonly.from'
   r="$(DEPLOYS_NO_GITHUB=1 team_effective 2>/dev/null | jq -r "$f" 2>/dev/null || true)"
-  case "$r" in *"cannot tell who you are"*)
-    team_me >/dev/null 2>&1 || true
+  case "$r" in *"cannot tell who you are"*|viewer*)
+    identity_teams "$(team_me 2>/dev/null)" >/dev/null 2>&1 || true
+    team_eff_forget
     r="$(DEPLOYS_NO_GITHUB=1 team_effective 2>/dev/null | jq -r "$f" 2>/dev/null || true)" ;;
   esac
   printf '%s' "$r"
@@ -652,6 +666,10 @@ team_gate() {
   me="$(jq -r '.me // ""' <<< "$eff")"
   if [ "$(jq -r '.readonly.value' <<< "$eff")" = true ]; then
     die "Observer mode ($(jq -r '.readonly.from' <<< "$eff")): $me may look, not deploy. Deploying $p is refused."
+  fi
+  if jq -e --arg p "$p" '.viewerIn // [] | index($p)' <<< "$eff" >/dev/null; then
+    ! declare -F journal_add >/dev/null || journal_add "$plat" "$p" skipped "Refused: viewer by \"roles\" in deploy-center.json" 2>/dev/null || true
+    die "Observer mode (viewer by \"roles\" in the deploy-center.json of $p): $me may look, not deploy. Deploying $p is refused."
   fi
   team_unread_gate "$plat" "$p" "$repo" "$eff"
   ! declare -F identity_gate >/dev/null || identity_gate "$me" "$p" "$repo" "${sha:-${ref:-main}}"; ! declare -F change_gate >/dev/null || change_gate "$me" "$p" "$repo" "${sha:-${ref:-main}}"   # lib/x-identity.sh: breakGlassTeams, requireSignedCommits; lib/x-change.sh: requireTicket, cooldownMinutes

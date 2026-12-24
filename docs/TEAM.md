@@ -532,8 +532,10 @@ deploy from a phone or force past a rule. Teams are kept an hour.
 A member of a `breakGlassTeams` team may break glass too. Observers are viewers whatever their role.
 `scripts/check-roles.py` checks that this table and the iPhone app's (`ios/App/Roles.swift`) agree.
 
-The iPhone app applies these roles. The Mac (`deploys`) does not refuse a viewer's deploy: it knows observers, and
-`breakGlassTeams` for `--force`. Without `breakGlassTeams`, whoever may deploy may also `--force`.
+The iPhone app and the Mac (`deploys`) both apply these roles. On the Mac a viewer is in observer mode: everything that
+changes something is refused, also with `--force`, and written to the journal. With more than one team file that has
+`roles`, a viewer in every one of them is an observer; a viewer in the file of one project cannot deploy that project.
+Without `breakGlassTeams`, whoever may deploy may also `--force`.
 
 ### Why each point of `deploys org-hygiene`
 

@@ -170,8 +170,8 @@ policy_explain() {
   facts="$(jq -c --arg p "$p" --arg k "$kind" --argjson n "$count" --argjson failed "$failed" --argjson now "$now" --argjson cfg "$cfg" "$POLICY_EXTRAS_JQ"'
     ($cfg | ext($p; $now)) as $x
     | {kind:$k, count:$n, failed:$failed,
-       observer:((.readonly.source // "") == "team" and ((.readonly.from // "") | startswith("observers in"))),
-       loginUnknown:((.readonly.source // "") == "team" and ((.readonly.from // "") | startswith("observers listed"))),
+       observer:(((.readonly.source // "") == "team" and ((.readonly.from // "") | test("^(observers in|viewer)"))) or ((.viewerIn // []) | index($p) != null)),
+       loginUnknown:((.readonly.source // "") == "team" and ((.readonly.from // "") | contains("cannot tell who you are"))),
        need:(.projects[$p].approvals.value // 0 | if type == "number" then . else 0 end),
        groupsNeed:(.projects[$p].approvalsFromGroups.value // 0 | if type == "number" then . else 0 end),
        fileProblems:((.projects[$p].approvals.value // 0 | type) != "number"),

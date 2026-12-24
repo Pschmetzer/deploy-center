@@ -649,7 +649,7 @@ require_write() {
   if [ -z "$why" ] && team_on; then why="$(team_observer_from)"; fi
   # The refusal is written to the journal (as "skipped"), so a team can see who tried what in observer mode.
   [ -z "$why" ] || journal_add cli "${1%% *}" skipped "Refused in observer mode ($why): deploys $1" 2>/dev/null || true
-  [ -z "$why" ] || die "Observer mode ($why): \"deploys $1\" changes something and is refused. Observers can look, not deploy. To deploy from here: $(if [ -n "${DEPLOYS_READONLY:-}" ]; then echo "unset DEPLOYS_READONLY"; elif [ -e "$CONFIG_DIR/readonly" ]; then echo "deploys readonly off"; elif [[ "$why" == *"cannot tell who you are"* ]]; then echo "gh auth login"; else echo "ask to be taken off the observers list"; fi)."
+  [ -z "$why" ] || die "Observer mode ($why): \"deploys $1\" changes something and is refused. Observers can look, not deploy. To deploy from here: $(if [ -n "${DEPLOYS_READONLY:-}" ]; then echo "unset DEPLOYS_READONLY"; elif [ -e "$CONFIG_DIR/readonly" ]; then echo "deploys readonly off"; elif [[ "$why" == *"cannot tell who you are"* ]]; then echo "gh auth login"; elif [[ "$why" == viewer* ]]; then echo "ask a team admin for a role"; else echo "ask to be taken off the observers list"; fi)."
   # Without lib/team.sh the two-person rule and the observers list are not read at all. When this
   # Mac has seen a team file (repos added with `deploys team add`, overrides.json, a cached shared
   # file), going on would skip them without a word: refused instead (an install without lib/).

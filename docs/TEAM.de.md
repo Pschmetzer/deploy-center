@@ -546,8 +546,10 @@ Ein Mitglied eines `breakGlassTeams`-Teams darf den
 Notfall-Zugang ebenfalls nutzen. Beobachter sind unabhängig von ihrer Rolle Beobachter.
 `scripts/check-roles.py` prüft, dass diese Tabelle (Zeile für Zeile) und die der iPhone-App (`ios/App/Roles.swift`) übereinstimmen.
 
-Diese Rollen wendet die iPhone-App an. Der Mac (`deploys`) verweigert einem Betrachter keinen Deploy: er kennt
-Beobachter und `breakGlassTeams` für `--force`. Ohne `breakGlassTeams` darf auch `--force` nutzen, wer deployen darf.
+Diese Rollen wenden die iPhone-App und der Mac (`deploys`) an. Am Mac ist ein Betrachter im Beobachter-Modus: Alles,
+was etwas ändert, wird abgelehnt, auch mit `--force`, und steht im Journal. Gibt es mehrere Team-Dateien mit `roles`,
+ist Beobachter, wer in jeder davon Betrachter ist; wer in der Datei eines Projekts Betrachter ist, kann dieses Projekt
+nicht deployen. Ohne `breakGlassTeams` darf auch `--force` nutzen, wer deployen darf.
 
 ### Warum jeder Punkt von `deploys org-hygiene`
 

@@ -29,7 +29,8 @@ answer() { if [ -n "$jqx" ]; then jq -r "$jqx"; else cat; fi; }
 case "$path" in
   user) echo "{\"login\":\"$GH_USER\"}" | answer; exit 0 ;;
   repos/acme/shop) echo '{"full_name":"acme/shop"}' | answer; exit 0 ;;
-  repos/*/contents/*) f="$FIX/files/acme/shop/${path#*/contents/}"
+  repos/*/contents/*) r="${path#repos/}"; r="${r%%/contents/*}"; [ -d "$FIX/files/$r" ] || r=acme/shop
+    f="$FIX/files/$r/${path#*/contents/}"
     [ -f "$f" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
     jq -n --rawfile c "$f" '{sha:"f1x", content:($c | @base64)}' | answer; exit 0 ;;
   repos/*/collaborators/*/permission) echo '{"role_name":"write"}' | answer; exit 0 ;;
@@ -194,6 +195,32 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
   expect "broken file, no good copy: refused, with repo and error" "$rc:$(echo "$out" | grep -c 'no good copy (acme/shop: deploy-center.json is not a JSON object)')" "1:1"
   out="$(DEPLOYS_FORCE_REASON="outage" gate)"; rc=$?
   expect "broken file, no good copy: --force goes past it, journaled" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '"\(.kind) \(.rule)"')" "0:forced unreadable"
+
+  # "roles": a viewer is refused like an observer, by require_write and by the gate; --force does not help.
+  teams() { api "user/teams?per_page=100" "$1"; rm -f "$DEPLOYS_CONFIG/team-cache/teams-"* "$DEPLOYS_CONFIG/team-cache/eff."*; }
+  write() { rm -f "$DEPLOYS_CONFIG/team-cache/eff."*; (require_write "deploy web") 2>&1; }
+  jq -n '{version:1, roles:{"@acme/all":"viewer", "@acme/release":"deployer"}, projects:{web:{platform:"vercel"}}}' > "$FIX/files/acme/shop/deploy-center.json"
+  rm -rf "$DEPLOYS_CONFIG/team-cache"; team_effective >/dev/null
+  teams '[{"slug":"all","organization":{"login":"acme"}}]'
+  out="$(DEPLOYS_FORCE_REASON=x gate)"; rc=$?
+  expect "roles: the gate refuses a viewer, also with --force" "$rc:$(echo "$out" | grep -c 'Observer mode (viewer by "roles" in acme/shop')" "1:1"
+  : > "$DEPLOYS_JOURNAL"; out="$(write)"; rc=$?
+  expect "roles: require_write refuses a viewer, journaled" "$rc:$(echo "$out" | grep -c 'ask a team admin for a role'):$(tail -n 1 "$DEPLOYS_JOURNAL" | jq -r .result)" "1:1:skipped"
+  teams '[{"slug":"release","organization":{"login":"acme"}}]'
+  out="$(write)$(gate)"; rc=$?
+  expect "roles: a deployer by team goes on" "$rc:$out" "0:"
+  teams '{"message":"needs read:org"}'
+  out="$(write)"; rc=$?
+  expect "roles: teams that cannot be read: viewer, and how to fix it" "$rc:$(echo "$out" | grep -c 'read:org')" "1:1"
+  # A second team file gives more: then only the projects of the viewer file are closed.
+  teams '[{"slug":"all","organization":{"login":"acme"}}]'
+  mkdir -p "$FIX/files/acme/tools"; jq -n '{version:1, roles:{"dev-one":"deployer"}}' > "$FIX/files/acme/tools/deploy-center.json"
+  printf 'acme/shop\nacme/tools\n' > "$DEPLOYS_CONFIG/team-repos"; rm -rf "$DEPLOYS_CONFIG/team-cache/acme_tools.json" "$DEPLOYS_CONFIG/team-cache/eff."*
+  team_effective >/dev/null; out="$(write)"; rc=$?
+  expect "roles: a deployer in another file is no observer everywhere" "$rc" "0"
+  out="$(gate)"; rc=$?
+  expect "roles: but a viewer for the projects of this file" "$rc:$(echo "$out" | grep -c 'Deploying web is refused')" "1:1"
+  echo acme/shop > "$DEPLOYS_CONFIG/team-repos"; rm -rf "$FIX/files/acme/tools" "$DEPLOYS_CONFIG/team-cache"
 
   # overrides.json can only tighten these rules, never loosen them.
   merged() { rm -f "$DEPLOYS_CONFIG/team-cache/eff."*; team_effective | jq -c '.projects.web | [.sensitivePaths, .revertsNeedApproval, .maxDeploysPerDay, .bakeMinutes, .minMinutesBetweenDeploys, .noDeployAfterFailureMinutes, .requireStaging] | map(.value)'; }
