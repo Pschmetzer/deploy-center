@@ -1098,7 +1098,7 @@ struct ContentView: View {
         case .setup(let p): setupBanner(p)
         case .auto(let p): autoBanner(p)
         case .allowance: AllowanceBanner(store: store, allItems: allItems)
-        case .github: githubBanner
+        case .github: GitHubBanner(store: store)
         case .tools: toolsBanner
         case .provider: providerBanner
         case .claude: ClaudeNudgeLine()
@@ -1282,43 +1282,6 @@ struct ContentView: View {
             .modifier(BannerStyle(fill: ground(.orange, 0.08), spoken: L("Warning", "Warnung")))
         }
     }
-    /// Without a GitHub login, or with its hourly budget spent, the counts are missing. Say why.
-    @ViewBuilder private var githubBanner: some View {
-        if !githubHintClosed, let d = store.doctor, d.githubCli, d.githubLoggedIn == false {
-            HStack(spacing: 10) {
-                Image(systemName: "person.crop.circle.badge.exclamationmark").foregroundStyle(.orange).accessibilityHidden(true)
-                Text(L("GitHub CLI is not logged in, so the waiting commits and PRs cannot be counted. In Terminal: gh auth login",
-                       "Die GitHub-CLI ist nicht angemeldet, darum fehlen die Zahlen wartender Commits und PRs. Im Terminal: gh auth login"))
-                    .font(.caption).textSelection(.enabled)
-                Spacer()
-                CopyButton(title: L("Copy gh auth login", "gh auth login kopieren")) { "gh auth login" }.controlSize(.small)
-                Button(L("Run in Terminal", "Im Terminal ausführen")) { TerminalRun.open("gh auth login") }.controlSize(.small)
-                Button(L("Open Terminal", "Terminal öffnen")) {
-                    NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"))
-                }.controlSize(.small)
-                Button { githubHintHiddenAt = Date().timeIntervalSince1970 } label: { Image(systemName: "xmark") }
-                    .buttonStyle(.borderless).help(L("Hide this hint for 7 days", "Hinweis für 7 Tage ausblenden")).accessibilityLabel(L("Hide this hint for 7 days", "Hinweis für 7 Tage ausblenden"))
-            }
-            .modifier(BannerStyle(fill: ground(.orange, 0.08), spoken: L("Warning", "Warnung")))
-        } else if let b = store.githubBudget, b.remaining < 300 {
-            HStack(spacing: 10) {
-                Image(systemName: "gauge.with.dots.needle.0percent").foregroundStyle(.orange).accessibilityHidden(true)
-                // The time left, counted down once a minute, next to the clock time.
-                TimelineView(.everyMinute) { ctx in
-                    let reset = Date(timeIntervalSince1970: b.reset)
-                    let mins = max(0, Int(ceil(reset.timeIntervalSince(ctx.date) / 60)))
-                    Text(L("GitHub's hourly budget is nearly spent (\(b.remaining) of \(b.limit) left). Counts pause until ",
-                           "GitHubs Stunden-Kontingent ist fast aufgebraucht (\(b.remaining) von \(b.limit) übrig). Die Zahlen pausieren bis ")
-                         + uiTime(reset)
-                         + (mins > 0 ? L(" (in \(mins) min).", " (in \(mins) Min).") : L(", back at the next reload.", ", zurück beim nächsten Neuladen.")))
-                        .font(.caption)
-                }
-                Spacer()
-            }
-            .modifier(BannerStyle(fill: ground(.orange, 0.08), spoken: L("Warning", "Warnung")))
-        }
-    }
-
     /// The platforms the platform chip cycles through; only under "All": on one tab it would empty the list.
     private var chipPlatforms: [String] { showsAll ? providers.compactMap(\.platform).map(\.cli) : [] }
 
@@ -2496,7 +2459,7 @@ struct ContentView: View {
 }
 
 /// The one look of a notice above the list. `spoken` names its urgency for VoiceOver: the ground alone cannot.
-private struct BannerStyle: ViewModifier {
+struct BannerStyle: ViewModifier {
     let fill: Color
     var spoken: String = ""
     var vertical: CGFloat = 6
