@@ -54,7 +54,7 @@ prüft dein Editor die Datei beim Tippen.
 | `iphone` | Was die iPhone-App darf: `allowDeploy`, `hours`, `allowRollback`, `biometricsOnly`, `maxBulk`, `breakGlassPerDay` (unten); Deploys am Mac lesen es nicht |
 | `releaseTrain` | Feste Tage und eine Uhrzeit, zu denen das Team gemeinsam ausliefert; `deploys release-train` zeigt die nächsten (unten) |
 | `requireRollbackPlan` | `true` oder eine Zahl von Tagen: ein Produktions-Deploy braucht einen erfolgreichen davor, zu dem er zurückrollen kann (unten) |
-| `changeNoteTemplate` | Das Format des Teams für die Change-Notiz, die die iPhone-App vor einem Deploy teilt ([Change-Management](CHANGE-MANAGEMENT.de.md)) |
+| `changeNoteTemplate` | Das Format des Teams für eine Change-Notiz in der iPhone-App; noch zeigt sie keine Ansicht ([Change-Management](CHANGE-MANAGEMENT.de.md)) |
 | `projects.<name>.freezeExempt` | `true`: der Freeze auf oberster Ebene dieser Datei gilt für dieses Projekt nicht (unten) |
 | `approvalsValidHours`, `approvalsFromGroups`, `approverGroups`, `blockOnChangesRequested`, `dismissStale` | Wie lange eine Freigabe gilt und was eine Bitte um Änderungen bewirkt (Teil 3) |
 | `projects.<name>.checks` | Pfade, die nach einem Deploy abgefragt werden (`deploys verify`) |
@@ -126,6 +126,8 @@ iPhone (1 bis 100 Projekte), und `breakGlassPerDay` (0 bis 10, nicht gesetzt: ni
 Deploy durch einen Freeze oder ein geschlossenes Fenster, jedes Mal mit einem geschriebenen Grund, der als
 `deploy.breakglass` in sein Audit-Log geht (`deploys audit list --action force` zeigt sie neben den `--force`-Deploys des
 Macs). Break Glass übergeht nie einen Beobachter, eine fehlerhafte Datei, `allowDeploy: false` oder fehlende Freigaben. Die
+iPhone-App hat für Break Glass noch keine Oberfläche: Die Regel wird gelesen, aber einen Knopf für einen Notfall-Deploy
+gibt es heute nicht. Die
 Schlüssel eines Projekts ersetzen die der obersten Ebene einzeln. Ein Team mit Bereitschafts-iPhone könnte schreiben
 (erfundene Namen):
 

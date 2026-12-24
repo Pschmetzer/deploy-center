@@ -186,7 +186,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 4096,
-      "description": "The team's format of the change note the iPhone app shares before a deploy. Placeholders in braces: {project}, {sha}, {commits}, {count}, {class}, {risk}, {approvers}, {ticket}, {when}, {by}; an unknown one stays as written. See docs/CHANGE-MANAGEMENT.md."
+      "description": "The team's format of a change note in the iPhone app (no screen shows it yet). Placeholders in braces: {project}, {sha}, {commits}, {count}, {class}, {risk}, {approvers}, {ticket}, {when}, {by}; an unknown one stays as written. See docs/CHANGE-MANAGEMENT.md."
     },
     "releaseTrain": {
       "type": "object",
@@ -836,7 +836,7 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 10,
-          "description": "How often a day the iPhone app may deploy through a freeze or a closed window with a written reason (break glass); 0: never. Not set: never."
+          "description": "How often a day the iPhone app may deploy through a freeze or a closed window with a written reason (break glass); 0: never. Not set: never. The app has no screen for it yet."
         },
         "approvals": {
           "type": "integer",

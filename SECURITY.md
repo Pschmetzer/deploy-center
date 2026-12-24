@@ -217,7 +217,7 @@ does not make a copied key useless.
   window, and `deploycenter://settings/<tab>` only opens a settings tab. Neither ticks, starts or
   rolls back anything, whatever the link says.
 - The launchd jobs (`app.deploycenter.<name>` or `com.deploycenter.<name>` in `~/Library/LaunchAgents`) are
-  written only when you switch their job on; `deploys jobs` lists all of them with their switches. The guard only turns auto-deploy off; Autofix opens fix PRs and never merges.
+  written only when you switch their job on; `deploys jobs` lists all of them with their switches. The guard only turns auto-deploy off; Autofix opens fix PRs and never merges; it deploys a merged fix once if the build is still failed.
 
 | Job (`app.deploycenter.`) | What it does | Switch it off |
 |---|---|---|
@@ -227,7 +227,7 @@ does not make a copied key useless.
 | `autoship` | deploys the projects and commit patterns set in `autoship.json` | `deploys autoship off` |
 | `speed` | parallel PR rounds, then autofix (a deploy only after set deploy on) | `deploys speed off` |
 | `prs` | resolves conflicts and merges your pull requests every 5 minutes | `deploys prs schedule off` |
-| `autofix` | hands failed builds to your Claude routine (fix PRs) | `deploys autofix schedule off` |
+| `autofix` | hands failed builds to Claude (fix PRs); deploys a merged fix once if the build is still failed | `deploys autofix schedule off` |
 | `tasks` | sends your scheduled prompts to a Claude routine | `deploys tasks schedule off` |
 | `guard` | every 30 min checks that auto-deploy stays off on the hosts | `deploys guard schedule off` |
 | `nightly` | security check and bug scan on every repo, every night | `deploys nightly schedule off` |

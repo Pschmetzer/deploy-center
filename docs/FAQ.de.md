@@ -169,7 +169,7 @@ Jedes Konto, das du für diese Funktionen hinzufügst, ist ein eigener Ordner un
 `deploys local-sessions` zählt die Claude-Code-Sitzungen auf diesem Mac, markiert Aufgaben, die auf einem Repo hätten gebündelt werden sollen, Zwillinge und untätige Sitzungen, und listet die überzähligen, die du schließen kannst. [Sitzungen](LOCAL-SESSIONS.de.md)
 
 ## Wie ziehe ich Deploy Center auf einen neuen Mac um?
-`deploys settings export --out <datei>` schreibt die Einstellungen dieses Macs ohne Schlüssel in eine Datei; `deploys settings import <datei> --yes` schreibt sie auf dem neuen Mac und behält jede ersetzte Datei als `.bak`. Das Journal zieht mit `deploys journal backup` und `restore` um, Schlüssel richtest du per Anmeldung oder Schlüsselbund neu ein. [Anleitung](https://deploycenter.app/de/anleitungen/deploy-center-auf-einen-neuen-mac-umziehen/)
+`deploys settings export --out <datei>` schreibt die Einstellungen dieses Macs (auch die gemerkten Vercel-Repos) ohne Schlüssel in eine Datei; `deploys settings import <datei> --yes` schreibt sie auf dem neuen Mac und behält jede ersetzte Datei als `.bak`. Das Journal zieht mit `deploys journal backup` und `restore` um, Schlüssel richtest du per Anmeldung oder Schlüsselbund neu ein. [Anleitung](https://deploycenter.app/de/anleitungen/deploy-center-auf-einen-neuen-mac-umziehen/)
 
 ## Warum verschwinden die wartenden Zahlen eine Weile?
 GitHubs stündliches API-Budget für dein Login war fast aufgebraucht: Unter 300 übrigen Aufrufen werden nur Branch-Köpfe gelesen, was Änderungen hat, stimmt also weiter, aber die Zahlen warten auf den Reset. `deploys github-budget` zeigt, was übrig ist. [Anleitung](https://deploycenter.app/de/anleitungen/github-api-limit-bei-vielen-repos/)

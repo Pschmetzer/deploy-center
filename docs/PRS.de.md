@@ -16,6 +16,7 @@ deploys prs --json                   # dasselbe für Skripte und die App: ein Ar
 deploys prs run --dry-run            # was ein Durchlauf täte, ohne etwas anzufassen
 deploys prs set autoResolve on       # Konflikte lösen (Standard: aus)
 deploys prs set autoMerge on         # grüne Pull Requests mergen (Standard: aus)
+deploys prs set readyDrafts on       # deine Entwürfe als bereit markieren (Standard: aus; siehe „draft“ unten)
 deploys prs run --yes                # jetzt einen Durchlauf
 deploys prs schedule on              # alle 5 Minuten ein Durchlauf (launchd); der erste zeigt nur, was er täte
 deploys prs schedule off
@@ -44,7 +45,8 @@ taten, in `prs-state.json` daneben und im Journal.
 | ready | kein Entwurf, `MERGEABLE`, `CLEAN`, Checks grün, keine Änderungen verlangt | `gh pr merge --merge --match-head-commit <sha>` (Squash, wenn das Repo nur das erlaubt). |
 | queued | das Repo hat einen lokalen Check (kein CI) | Auf diesem Mac geprüft, dann gemergt. Siehe „Repos ohne CI“ unten. |
 | unknown | GitHub hat die Mergebarkeit noch nicht berechnet | Nichts. Beim ersten Lesen normal; der nächste Durchlauf liest neu. Nie eine Mitteilung. |
-| red, pending, changes, draft, blocked | | Nichts. |
+| draft | ein Entwurf, oder jeder `rescue/`-Branch | Nichts. Mit `set readyDrafts on` (Standard: aus) markiert `prs run` einen Entwurf als bereit zur Prüfung (`gh pr ready`); spätere Durchläufe prüfen und mergen ihn wie die anderen. Entwürfe bleiben: `rescue/`-Branches und Branches, an denen gerade eine Claude-Code-Sitzung auf diesem Mac arbeitet. |
+| red, pending, changes, blocked | | Nichts. |
 
 Regeln, die immer gelten:
 

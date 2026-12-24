@@ -90,7 +90,7 @@ Installed with Homebrew:
 brew uninstall --cask deploy-center
 ```
 
-`brew uninstall --zap --cask deploy-center` also removes the settings and the error log (see below). It keeps `~/.config/deploys`.
+`brew uninstall --zap --cask deploy-center` also removes the settings, the error log and the built-in browsers' sign-ins (see below). It keeps `~/.config/deploys`.
 
 Installed by hand: move **Deploy Center** from Applications (or `~/Applications`) to the Trash.
 
@@ -120,6 +120,7 @@ Only the CLI, installed with Homebrew: `brew uninstall deploys`.
 | Widget data (a small snapshot of what waits) | `~/Library/Group Containers/<team id>.app.deploycenter/` | delete that folder (only builds with widgets have it) |
 | App settings | `~/Library/Preferences/app.deploycenter.mac.plist` | `defaults delete app.deploycenter.mac` |
 | Cached lists, deploy history, site logos | `~/Library/Caches/app.deploycenter.mac/` | `rm -rf ~/Library/Caches/app.deploycenter.mac` |
+| Sign-ins of the app's built-in browsers (claude.ai, GitHub, hosts, balance pages): cookies and site data | `~/Library/WebKit/app.deploycenter.mac/`, `~/Library/HTTPStorages/app.deploycenter.mac/` | quit the app, then `rm -rf ~/Library/WebKit/app.deploycenter.mac ~/Library/HTTPStorages/app.deploycenter.mac` |
 | Error log | `~/Library/Logs/DeployCenter.log` | `rm ~/Library/Logs/DeployCenter.log` |
 | CLI settings: remembered repos, team, ignored projects, Claude model, cap and usage (`ai-*`), Autofix and guard state, allowances, Netlify hook URLs | `~/.config/deploys/`, or the folder `$DEPLOYS_CONFIG` names | `rm -rf ~/.config/deploys`; if you set `DEPLOYS_CONFIG`, check `echo "$DEPLOYS_CONFIG"` first and remove that folder instead |
 

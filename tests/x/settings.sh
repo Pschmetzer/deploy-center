@@ -43,6 +43,13 @@ echo 'not json' > "$DEPLOYS_CONFIG/rules.json"; echo '{"deployCenterSettings":1,
 has "an unreadable local file is changed, not new" "$(cli settings import "$tmp/r.json")" "changed  rules.json"
 echo '{"deputies":{"team-web":{"deputy":"sam"}}}' > "$DEPLOYS_CONFIG/deputies.json"; echo '{"writes":"preview"}' > "$DEPLOYS_CONFIG/mcp-policy.json"
 expect "stand-ins and the MCP policy travel" "$(cli settings export 2>/dev/null | jq -c '[.files | has("deputies.json", "mcp-policy.json")]')" "[true,true]"
+own="vercel-repos health-paths autofix-never model-rule claude-prices cards subscriptions cost-centers memos pins stars muted-errors"
+for f in $own; do echo '{"web":"acme/web"}' > "$DEPLOYS_CONFIG/$f.json"; done
+out="$(cli settings export 2>/dev/null)"
+for f in $own; do expect "$f.json travels" "$(jq --arg f "$f.json" '.files | has($f)' <<<"$out")" "true"; done
+# the shape `vercel autodeploy-off` writes: ids and all, nothing the secret mask takes for a key
+echo '{"shop-web":{"org":"acme","repo":"shop-web","repoId":123456789,"ref":"main","offAt":1790000000},"shop-api":{"type":"gitlab","repo":"acme/shop-api","projectId":4567,"ref":"main"}}' > "$DEPLOYS_CONFIG/vercel-repos.json"
+expect "a real vercel-repos.json travels whole" "$(cli settings export 2>/dev/null | jq -c '.files["vercel-repos.json"] | [."shop-web".repoId, ."shop-api".repo]')" '[123456789,"acme/shop-api"]'
 cli settings >/dev/null 2>&1; expect "no subcommand exits 2" "$?" "2"
 has "listed in more" "$(cli more)" "settings"
 # Lists kept by hand travel too, one of them without .json.

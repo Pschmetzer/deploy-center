@@ -216,9 +216,10 @@ netlify deploy --prod</code></pre>
 <p>Um Deploy-Previews zu behalten und nur Produktions-Builds durch Pushes zu stoppen, prüfe den Kontext, den Netlify in <code>CONTEXT</code> setzt:</p>
 <pre tabindex="0" role="region" aria-label="Codebeispiel: Nur einige Branches"><code class="language-toml">[build]
   ignore = '[ "$CONTEXT" = production ] &amp;&amp; [ -z "$INCOMING_HOOK_TITLE" ]'</code></pre>
+<p>Nimm diese Regel in Netlifys Credit-Tarifen: Deploy-Previews und Branch-Deploys kosten dort 0 Credits, nur ein Produktions-Deploy kostet 15. Previews zu überspringen spart beim Bauen also nichts (Aufrufe einer Preview zählen als Web-Requests). In älteren Tarifen nach Build-Minuten kostet jeder Preview-Build Minuten, und Überspringen spart sie.</p>
 
 <h2 id="deploy-center">Netlify in Deploy Center</h2>
-<p><a href="/de/">Deploy Center</a> unterstützt Netlify als zuschaltbaren Host, aufgebaut auf dem Build-Hook-Weg oben. Schalte ihn mit <code>deploys providers enable netlify</code> ein, speichere ein Personal Access Token mit <code>deploys netlify set-key</code> und führe dann <code>deploys netlify autodeploy-off &lt;site&gt;</code> aus: Es legt einen Build-Hook namens <code>deploy-center</code> an und gibt die <code>ignore</code>-Zeile für <code>netlify.toml</code> aus. Deploy Center akzeptiert die Regel <code>ignore = "[ -z \"$INCOMING_HOOK_TITLE\" ]"</code>, die jeden Build überspringt, den kein Build-Hook gestartet hat. Einrichtung, Grenzen und was es nicht kann: <a href="/de/docs/netlify/">die Doku zum Netlify-Provider</a>.</p>
+<p><a href="/de/">Deploy Center</a> unterstützt Netlify als zuschaltbaren Host, aufgebaut auf dem Build-Hook-Weg oben. Schalte ihn mit <code>deploys providers enable netlify</code> ein, speichere ein Personal Access Token mit <code>deploys netlify set-key</code> und führe dann <code>deploys netlify autodeploy-off &lt;site&gt;</code> aus: Es legt einen Build-Hook namens <code>deploy-center</code> an und gibt die <code>ignore</code>-Zeile für <code>netlify.toml</code> aus. Deploy Center akzeptiert die Regel <code>ignore = "[ -z \"$INCOMING_HOOK_TITLE\" ]"</code>, die jeden Build überspringt, den kein Build-Hook gestartet hat, und die Nur-Produktions-Regel oben. Einrichtung, Grenzen und was es nicht kann: <a href="/de/docs/netlify/">die Doku zum Netlify-Provider</a>.</p>
 
 <h2 id="fragen">Fragen</h2>
   <details><summary>Was ist der Unterschied zwischen Stop builds und dem ignore-Befehl?</summary><p>Stop builds stoppt jeden Build, Build-Hooks eingeschlossen; du deployst, indem du einen Build mit der CLI hochlädst. Der ignore-Befehl bricht die Builds ab, die er ablehnt, so kannst du Builds aus Build-Hooks weiter durchlassen.</p></details>
@@ -233,6 +234,7 @@ netlify deploy --prod</code></pre>
     <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für Mac laden (funktioniert mit Netlify)</a>
     <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
   </div>
+  <p class="cli">Linux, WSL oder CI? <a href="/de/docs/install-cli/">CLI installieren</a></p>
 </div>
 
 <p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/netlify/">Netlify in Deploy Center</a> · <a href="/de/docs/auto-deploy/">Auto-Deploy aus und wieder an</a> · <a href="/de/docs/cli/">Kommandozeile</a></p>

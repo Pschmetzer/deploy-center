@@ -314,6 +314,8 @@ contains "cask: updates itself (Sparkle)" "$cask" "auto_updates true"
 contains "cask: zap removes the log and the preferences" "$cask" '"~/Library/Preferences/app.deploycenter.mac.plist"'
 contains "cask: zap removes the app's history and caches" "$cask" '"~/Library/Application Support/app.deploycenter.mac",
     "~/Library/Caches/app.deploycenter.mac",'
+contains "cask: zap removes the built-in browsers' sign-ins" "$cask" '"~/Library/HTTPStorages/app.deploycenter.mac",'
+contains "cask: zap removes the built-in browsers' site data" "$cask" '"~/Library/WebKit/app.deploycenter.mac",'
 contains "cask: livecheck reads the appcast the app reads" "$cask" 'strategy :sparkle, &:short_version'
 contains "cask: macOS 15" "$cask" "depends_on macos: :sequoia"
 if command -v ruby >/dev/null; then

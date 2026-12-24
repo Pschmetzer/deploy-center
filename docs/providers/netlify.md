@@ -97,15 +97,17 @@ Center leaves them out when it shows the last deploy.
 ## Trade-offs
 
 - **Deploy previews and branch deploys stop too.** A pull request build has no
-  `INCOMING_HOOK_TITLE` either. That is usually what saves the most credits. If you want previews
-  but no production builds on push, use this rule instead. Previews keep costing credits.
+  `INCOMING_HOOK_TITLE` either. On Netlify's **credit-based plans** that saves no credits for building: deploy
+  previews and branch deploys cost 0, only a production deploy costs 15 (visits to a preview count as web
+  requests). There, use this rule instead: it skips production builds from pushes and keeps your previews. On
+  **older plans billed by build minutes** every preview build costs minutes, and the rule above saves them.
 
   ```toml
   [build]
     ignore = "[ \"$CONTEXT\" = production ] && [ -z \"$INCOMING_HOOK_TITLE\" ]"
   ```
 
-  Deploy Center accepts any `ignore` line that checks `INCOMING_HOOK_TITLE`.
+  Deploy Center accepts exactly these two rules in `[build]`, no other `ignore` line.
 - **The rule replaces Netlify's default ignore.** Normally Netlify skips a build when nothing
   changed in the base directory. A deploy from here always builds.
 - **Other build hooks still build.** A CMS or a scheduled hook sets `INCOMING_HOOK_TITLE` too.

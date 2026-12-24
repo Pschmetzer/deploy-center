@@ -16,6 +16,7 @@ deploys prs --json                   # the same for scripts and the app: a confl
 deploys prs run --dry-run            # what one pass would do, without touching anything
 deploys prs set autoResolve on       # resolve conflicts (off by default)
 deploys prs set autoMerge on         # merge green pull requests (off by default)
+deploys prs set readyDrafts on       # mark your drafts ready for review (off by default; see "draft" below)
 deploys prs run --yes                # one pass now
 deploys prs schedule on              # one pass every 5 minutes (launchd); the first only reports what it would do
 deploys prs schedule off
@@ -44,7 +45,8 @@ settings are in `~/.config/deploys/prs.json`, what the passes did in `prs-state.
 | ready | not a draft, `MERGEABLE`, `CLEAN`, checks green, no changes requested | `gh pr merge --merge --match-head-commit <sha>` (squash when the repo allows only that). |
 | queued | the repo has a local check (no CI) | Checked on this Mac, then merged. See "Repos without CI" below. |
 | unknown | GitHub has not computed mergeability yet | Nothing. This is normal on a first read; the next pass reads it again. Never notified. |
-| red, pending, changes, draft, blocked | | Nothing. |
+| draft | a draft, or any `rescue/` branch | Nothing. With `set readyDrafts on` (off by default) `prs run` marks a draft as ready for review (`gh pr ready`); later passes check and merge it like the rest. Left as drafts: `rescue/` branches and branches a busy Claude Code session on this Mac is on. |
+| red, pending, changes, blocked | | Nothing. |
 
 Rules that always hold:
 
