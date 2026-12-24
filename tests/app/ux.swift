@@ -15,6 +15,9 @@ import AppKit
     var runI = Item(id: "r", name: "r", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil); runI.state = .running("x")
     var queI = runI; queI = Item(id: "q", name: "q", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil); queI.state = .queued
     expect("menu bar: a queued deploy is not building", MenuBarSummary.building([runI, queI], hidden: { _ in false }), 1)
+    var outside = Item(id: "o", name: "o", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil); outside.building = true
+    expect("menu bar: a build started elsewhere is building", MenuBarSummary.building([outside], hidden: { _ in false }), 1)
+    expect("running chip and is:running: a build started elsewhere", [QuickFilter.running.count(in: [outside, queI]), [outside, queI].filter(\.isRunning).count], [2, 2])
     expect("menu bar: only builds", MenuBarSummary.text(waiting: 0, failed: 0, building: 3) ?? "", L("3 building", "3 bauen"))
     var bad = Item(id: "f", name: "f", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil)
     bad.lastAt = Date(); bad.lastState = "ERROR"
