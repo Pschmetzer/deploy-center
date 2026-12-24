@@ -29,11 +29,12 @@ enum HeaderRules {
         return L("\(plural(t.stuckPRs, "PR", "PRs")) stuck", "\(plural(t.stuckPRs, "PR hängt", "PRs hängen"))")
     }
 
-    /// The window subtitle's part about today: "12 builds today · 3 failed builds in 2 projects · 2 PRs stuck".
+    /// The window subtitle's part about today: "12 builds today · 3 failed builds in 2 projects today · 2 PRs stuck".
     static func todayText(_ t: JournalStats.Today) -> String {
         var parts: [String] = []
         if t.builds > 0 { parts.append(L("\(plural(t.builds, "build", "builds")) today", "heute \(plural(t.builds, "Build", "Builds"))")) }
-        parts.append(failedBuildsText(t))
+        // "today" again: a build that failed and was repaired since is not in the "Failed" filter below.
+        if t.failedBuilds > 0 { parts.append(failedBuildsText(t) + L(" today", " heute")) }
         parts.append(stuckPRsText(t))
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }

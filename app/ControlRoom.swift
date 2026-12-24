@@ -179,14 +179,17 @@ enum ControlRoomText {
     static func collect(_ t: DeploySnapshot.Today) -> Tile {
         guard let p = t.prs else { return Tile(value: "–", detail: L("PR upkeep is off", "PR-Pflege ist aus"), alert: nil) }
         return Tile(value: L("\(p.mergedToday) merged today", "\(p.mergedToday) heute gemergt"),
-                    detail: p.conflicts > 0 ? L("\(p.conflicts) with a conflict", "\(p.conflicts) mit Konflikt") : L("no conflicts", "keine Konflikte"),
+                    // Every repo the PR upkeep merges, cloud sessions too: more than the pull requests "Done today" names.
+                    detail: L("in all repos", "in allen Repos") + " · "
+                        + (p.conflicts > 0 ? L("\(p.conflicts) with a conflict", "\(p.conflicts) mit Konflikt") : L("no conflicts", "keine Konflikte")),
                     alert: p.conflicts > 0 ? .detail : nil)
     }
 
     static func ship(changed: Int, deploys: DeploySnapshot.Today.Deploys?) -> Tile {
         let live = deploys?.live ?? 0, failed = deploys?.failed ?? 0
-        let detail = failed > 0 ? L("\(failed) failed today", "\(failed) heute fehlgeschlagen") : L("\(live) live today", "\(live) heute live")
-        return Tile(value: L("\(changed) waiting", "\(changed) warten"), detail: detail, alert: failed > 0 ? .detail : nil)
+        // The tab below may show one host only; this counts them all.
+        let today = failed > 0 ? L("\(failed) failed today", "\(failed) heute fehlgeschlagen") : L("\(live) live today", "\(live) heute live")
+        return Tile(value: L("\(changed) waiting", "\(changed) warten"), detail: L("on all hosts", "auf allen Hostern") + " · " + today, alert: failed > 0 ? .detail : nil)
     }
 
     static func symbol(_ k: DeploySnapshot.Today.Item.Kind) -> String {

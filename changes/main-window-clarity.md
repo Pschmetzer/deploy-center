@@ -4,3 +4,4 @@
 - Control room: "Mac busy" names the reason (such as the load), a line that needs a look has a warning sign besides the color, conflicts and a full Mac open their window, hidden projects stay out of the list, and a narrow window shows the tiles two by two.
 - "Done today" disappears at midnight instead of showing yesterday's list until the next read.
 - VoiceOver reads why a row of the savings simulator is incomplete, not only its figures.
+- Main window: the figures say what they count. The title counts failed builds of the tab you see and marks the others as today's, the control room says "on all hosts" and "in all repos", and "Done today" counts the pull requests of its own sessions.

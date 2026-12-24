@@ -66,6 +66,8 @@ enum DoneTodayText {
         calendar.isDate(Date(timeIntervalSince1970: TimeInterval(s.since)), inSameDayAs: now)
     }
     static func merged(_ n: Int) -> String { L("\(n) \(n == 1 ? "PR" : "PRs") merged", "\(n) \(n == 1 ? "PR" : "PRs") gemergt") }
+    /// The pull requests of the listed sessions, not all that were merged today.
+    static func fromThese(_ n: Int) -> String { L("\(merged(n)) from them", "\(merged(n)) daraus") }
     static func time(_ t: Int) -> String { uiTime(Date(timeIntervalSince1970: TimeInterval(t))) }
     static func prs(_ p: [DoneTodaySnapshot.PR]) -> String { p.compactMap { $0.number.map { "#\($0)" } }.joined(separator: " ") }
 }
@@ -90,7 +92,7 @@ struct DoneTodayBar: View {
                     HStack(spacing: 6) {
                         Image(systemName: "checkmark.seal.fill").foregroundStyle(Color.good).accessibilityHidden(true)
                         Text(DoneTodayText.header(s.count)).font(.callout.weight(.semibold))
-                        if s.merged > 0 { Text("· " + DoneTodayText.merged(s.merged)).font(.callout).foregroundStyle(.secondary) }
+                        if s.merged > 0 { Text("· " + DoneTodayText.fromThese(s.merged)).font(.callout).foregroundStyle(.secondary) }
                         Spacer()
                         Image(systemName: open ? "chevron.up" : "chevron.down").font(.caption).foregroundStyle(.secondary)
                     }
