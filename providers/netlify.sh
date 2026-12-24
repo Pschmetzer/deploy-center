@@ -31,13 +31,11 @@ esac
 NETLIFY_KEYCHAIN="deploy-center-netlify"
 NETLIFY_HOOK_TITLE="deploy-center"
 # The line to add to netlify.toml. Exit 0 means "skip this build" to Netlify.
-# shellcheck disable=SC2016  # the $ is for Netlify's shell, not this one
+# The $ in these three is for Netlify's shell, not this one.
 NETLIFY_IGNORE_LINE='ignore = "[ -z \"$INCOMING_HOOK_TITLE\" ]"'
 # Production only: pushes to production are skipped, deploy previews and branch deploys still build.
 # The second form is the same command as a literal TOML string (the website's guide writes it so).
-# shellcheck disable=SC2016
 NETLIFY_IGNORE_PROD_LINE='ignore = "[ \"$CONTEXT\" = production ] && [ -z \"$INCOMING_HOOK_TITLE\" ]"'
-# shellcheck disable=SC2016
 NETLIFY_IGNORE_PROD_LITERAL="ignore = '"'[ "$CONTEXT" = production ] && [ -z "$INCOMING_HOOK_TITLE" ]'"'"
 
 # ---------- small helpers ----------

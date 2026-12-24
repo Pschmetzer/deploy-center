@@ -369,7 +369,7 @@ The commit that was approved is the commit that goes live: the deploy is pinned 
 the review's time, or when its person added the label. An older one is named in the refusal ("Expired (approvals
 count for 24 h): dev-two (review on PR #12, 30 h ago). Ask again.") and does not count. `overrides.json` on your Mac
 can shorten the hours, never lengthen them. The team journal keeps when each approval was given, how long they
-counted, and which had expired. An approval without a time (an older GitHub answer) still counts.
+counted, and which had expired. An approval whose time GitHub does not say does not count then either.
 
 ### Approvals from different groups
 

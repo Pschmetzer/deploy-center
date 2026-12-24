@@ -154,7 +154,7 @@ enum DeployGate {
         let need = self.need(i)
         let r = c.rules
         var have: [TeamRules.Approval] = []
-        var expired: [(TeamRules.Approval, Int)] = []
+        var expired: [(TeamRules.Approval, Int?)] = []
         if case .found(let all)? = c.approvals {
             let e = TeamRules.expire(all, validHours: r?.approvalsValidHours, now: i.now)
             have = e.have; expired = e.expired
@@ -167,7 +167,7 @@ enum DeployGate {
                 lines.append(lock.map { Approvals.lockText($0, now: i.now) } ?? "\(reason.text) \(reason.todo)")
                 if reason.code == "approval.missing" {
                     if !expired.isEmpty, let h = r?.approvalsValidHours {
-                        let who = expired.map { "\($0.0.user) (\(Approvals.via($0.0.via)), \($0.1) h)" }.joined(separator: ", ")
+                        let who = expired.map { "\($0.0.user) (\(Approvals.via($0.0.via)), \(TeamRules.ageText($0.1)))" }.joined(separator: ", ")
                         lines.append(L("Expired (approvals count for \(h) h): \(who). Ask again.",
                                        "Abgelaufen (Freigaben gelten \(h) h): \(who). Neu anfragen."))
                     }

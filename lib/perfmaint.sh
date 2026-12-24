@@ -76,13 +76,11 @@ perf_maint_pulled() {  # perf_maint_pulled <docker> <days>
   local d="$1" used ids cut
   ! perl -e 'alarm 20; exec @ARGV' "$d" info --format '{{json .DriverStatus}}' 2>/dev/null | grep -q 'containerd\.snapshotter' || return 0
   used="$(perl -e 'alarm 60; exec @ARGV' "$d" ps -aq 2>/dev/null)" || return 1
-  # shellcheck disable=SC2086  # one argument per id
-  [ -z "$used" ] || used="$(perl -e 'alarm 60; exec @ARGV' "$d" inspect --format '{{.Image}}' $used 2>/dev/null)" || return 1
+  [ -z "$used" ] || used="$(xargs perl -e 'alarm 60; exec @ARGV' "$d" inspect --format '{{.Image}}' <<<"$used" 2>/dev/null)" || return 1
   ids="$(perl -e 'alarm 60; exec @ARGV' "$d" image ls -q --no-trunc --filter dangling=false 2>/dev/null | sort -u)" || return 1
   [ -n "$ids" ] || return 0
   cut="$(date -u -v-"$2"d '+%Y-%m-%dT%H:%M:%S' 2>/dev/null || date -u -d "$2 days ago" '+%Y-%m-%dT%H:%M:%S')"
-  # shellcheck disable=SC2086
-  perl -e 'alarm 120; exec @ARGV' "$d" image inspect --format '{{.Id}}|{{.Created}}|{{len .RepoDigests}}|{{join .RepoTags " "}}' $ids 2>/dev/null |
+  xargs perl -e 'alarm 120; exec @ARGV' "$d" image inspect --format '{{.Id}}|{{.Created}}|{{len .RepoDigests}}|{{join .RepoTags " "}}' <<<"$ids" 2>/dev/null |
     USED="$used" awk -F'|' -v cut="$cut" 'BEGIN { n = split(ENVIRON["USED"], u, "\n"); for (i = 1; i <= n; i++) x[u[i]] = 1 }
       $3 > 0 && substr($2, 1, 19) < cut && !($1 in x) { print ($4 == "" ? $1 : $4) }'
 }

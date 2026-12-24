@@ -374,7 +374,7 @@ Der freigegebene Commit ist der Commit, der live geht: das Deploy ist auf ihn fe
 des Reviews oder wann die Person das Label gesetzt hat. Eine ältere wird in der Ablehnung genannt („Expired (approvals
 count for 24 h): dev-two (review on PR #12, 30 h ago). Ask again.“) und zählt nicht. `overrides.json` auf deinem Mac
 kann die Stunden verkürzen, nie verlängern. Das Team-Journal hält fest, wann jede Freigabe gegeben wurde, wie lange
-sie zählten und welche abgelaufen waren. Eine Freigabe ohne Zeit (eine ältere Antwort von GitHub) zählt weiter.
+sie zählten und welche abgelaufen waren. Eine Freigabe, deren Zeit GitHub nicht nennt, zählt dann auch nicht.
 
 ### Freigaben aus verschiedenen Gruppen
 

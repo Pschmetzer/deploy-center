@@ -102,8 +102,8 @@ func runTeamRuleTests(fixtures: String) {
 
     // Expiry
     let e = TeamRules.expire(kept, validHours: 24, now: at("2027-01-05T09:00:00Z"))
-    check(e.have.map(\.user) == ["dev-nine"] && e.expired.first?.0.user == "dev-two" && e.expired.first?.1 == 25,
-          "approvals: older than approvalsValidHours expire; one without a time counts")
+    check(e.have.isEmpty && e.expired.map(\.0.user) == ["dev-nine", "dev-two"] && e.expired.map(\.1) == [nil, 25],
+          "approvals: older than approvalsValidHours expire, and one without a time does not count")
     check(TeamRules.expire(kept, validHours: nil, now: at("2030-01-01T00:00:00Z")).have.count == 2, "approvals: no expiry without approvalsValidHours")
 
     // The decision
