@@ -9,6 +9,7 @@ struct Row: View {
     var showPlatform = false
     /// An earlier row of the repo header shows the same commits and PRs: say so, do not repeat the numbers.
     var sharedChanges = false
+    var deployedBy: String? = nil   // only where more than one person deploys: `teamDeployer`
     var cost: Double? = nil
     var perBuild: Double? = nil
     var pinned = false
@@ -115,7 +116,8 @@ struct Row: View {
             .disabled(!item.deployable || item.state.isActive || readOnly)
             .opacity(readOnly ? 0 : 1)
             .accessibilityHidden(readOnly)
-            .help(!item.deployable ? L("Deploy Center cannot deploy this project (no Git source it can build from)",
+            .help(item.kind == "cron_job" ? L("Render has no deploy for cron jobs.", "Render hat für Cron-Jobs keinen Deploy.")
+                  : !item.deployable ? L("Deploy Center cannot deploy this project (no Git source it can build from)",
                                        "Deploy Center kann dieses Projekt nicht deployen (keine Git-Quelle, aus der es bauen kann)")
                   : item.state.isActive ? L("A deploy is running", "Ein Deploy läuft gerade") : "")
             .accessibilityLabel(Demo.mask(item.name))
@@ -341,11 +343,13 @@ struct Row: View {
             }
             if !item.deployable {
                 HStack(spacing: 6) {
-                    Text(L("Cannot be deployed here (no Git source to build from)", "Hier nicht deploybar (keine Git-Quelle zum Bauen)"))
+                    Text(item.kind == "cron_job" ? L("Cron job: each run takes the newest commit by itself", "Cron-Job: jeder Lauf nimmt selbst den neuesten Commit")
+                         : L("Cannot be deployed here (no Git source to build from)", "Hier nicht deploybar (keine Git-Quelle zum Bauen)"))
                         .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                         // On a small window the line wraps instead of being cut off; the tooltip says why.
-                        .help(L("Deploy Center builds from a Git source (GitHub or GitLab). This project has none it can use.",
-                                "Deploy Center baut aus einer Git-Quelle (GitHub oder GitLab). Dieses Projekt hat keine, die es nutzen kann."))
+                        .help(item.kind == "cron_job" ? L("Render has no deploy for cron jobs.", "Render hat für Cron-Jobs keinen Deploy.")
+                              : L("Deploy Center builds from a Git source (GitHub or GitLab). This project has none it can use.",
+                                  "Deploy Center baut aus einer Git-Quelle (GitHub oder GitLab). Dieses Projekt hat keine, die es nutzen kann."))
                     if let onLinkRepo, item.repo == nil {
                         Button(L("Link repo …", "Repo verknüpfen …"), action: onLinkRepo).buttonStyle(.link).font(.caption)
                             .help(L("Tell Deploy Center which repo this project is, to see its commits. Stays on this Mac; it does not make the project deployable.",
@@ -354,6 +358,13 @@ struct Row: View {
                 }
             }
         }
+    }
+
+    /// Who made the last deploy, when the platform's list shows deploys by more than one person;
+    /// alone at it, a name on every row says nothing.
+    static func teamDeployer(_ by: String?, among all: [String?]) -> String? {
+        guard let by, !by.isEmpty, Set(all.compactMap { $0 }.filter { !$0.isEmpty }).count > 1 else { return nil }
+        return by
     }
 
     /// The error to show under a row whose newest deploy failed before this run (after a restart,
@@ -462,8 +473,9 @@ struct Row: View {
                 .help(Self.waitingText(item))
         case .waiting:
             HStack(spacing: 4) {
+                // One loud value: the age once it is a week, else the count.
                 opensDetails(Label(Self.waitingText(item), systemImage: "arrow.up.circle.fill")
-                    .font(.caption.weight(.semibold)))
+                    .font(.caption.weight(Self.waitingDays(item) == nil ? .semibold : .regular)))
                 // A backlog of a week or more should not look like this morning's merge.
                 if let days = Self.waitingDays(item) {
                     Text(L("for \(days) days", "seit \(days) Tagen")).font(.caption).foregroundStyle(Color.warningText)
@@ -712,7 +724,7 @@ struct Row: View {
                 } else {
                     Circle().fill(ok ? Color.good : failed ? Color.red : look == .cancelled ? Color.secondary : Color.orange).frame(width: 7, height: 7)
                 }
-                Text(L("Last deploy ", "Zuletzt deployt ") + Self.ago(at) + (ok || (saidRight && failed) ? "" : " · " + (item.failReason ?? Self.stateText(s))))
+                Text(L("Last deploy ", "Zuletzt deployt ") + Self.ago(at) + (Demo.person(deployedBy).map { L(" by ", " von ") + $0 } ?? "") + (ok || (saidRight && failed) ? "" : " · " + (item.failReason ?? Self.stateText(s))))
                     .font(.caption).foregroundStyle(.secondary)
                 if failed, !saidRight, let showLog {
                     Button(action: showLog) { Image(systemName: "text.alignleft").font(.caption2) }

@@ -164,6 +164,16 @@ enum SettingsText {
         return warn + " " + L("Now ≈ \(uiMoney(pace)) a month.", "Jetzt ≈ \(uiMoney(pace)) im Monat.")
     }
 
+    /// Whether a settings tab gets a dot: a platform that is on is not connected, or autofix has a routine
+    /// without its token (or the other way round).
+    static func needsLook(_ t: SettingsTab, platforms: [String], doctor: Doctor?, autofix: AutofixReport?) -> Bool {
+        switch t {
+        case .platforms: return platforms.contains { connection($0, doctor: doctor)?.ok == false }
+        case .claude: return autofix.map { $0.engine != "local" && ($0.routine != nil) != $0.token } ?? false
+        default: return false
+        }
+    }
+
     /// What Settings → Platforms says next to a platform: is it connected? Nil when the app cannot tell.
     static func connection(_ id: String, doctor: Doctor?) -> (text: String, ok: Bool)? {
         guard let d = doctor else { return nil }

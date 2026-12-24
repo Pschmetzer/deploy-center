@@ -121,7 +121,11 @@ struct SettingsView: View {
             .onAppear { scroll(proxy, on: t) }
             .onChange(of: anchor) { _, _ in scroll(proxy, on: t) }
         }
-        .tabItem { Label(t.title, systemImage: t.symbol) }.tag(t)
+        // A tab item cannot carry a red dot of its own: the title gets one.
+        .tabItem {
+            Label(t.title + (SettingsText.needsLook(t, platforms: store.enabledProviders.map(\.id), doctor: store.doctor, autofix: store.autofix) ? " •" : ""),
+                  systemImage: t.symbol)
+        }.tag(t)
     }
     private func scroll(_ proxy: ScrollViewProxy, on t: SettingsTab) {
         guard !anchor.isEmpty, SettingsTab.resolve(tabRaw) == t else { return }
@@ -423,7 +427,7 @@ struct SettingsView: View {
     /// Which platforms the main window shows. Vercel and Render are on; others are switched on here,
     /// once the `deploys` script knows them. The ones still to come are listed apart, without a switch.
     @ViewBuilder private var platformsSection: some View {
-        let rows = ProviderInfo.settingsRows(store.providers)
+        let rows = ProviderInfo.settingsRows(TabOrder.apply(store.providers))
         Section(L("Platforms", "Plattformen")) {
             let on = store.enabledProviders.count
             ForEach(rows.filter(\.available)) { row in
@@ -450,7 +454,14 @@ struct SettingsView: View {
                 }
                 // Switches need `deploys providers`; the last platform that is on stays on.
                 .disabled(!store.providersFromScript || switching != nil || last || (cliOnly && !isOn))
-                .help(last ? L("At least one platform stays on.", "Mindestens eine Plattform bleibt an.") : "")
+                .help(last ? L("At least one platform stays on.", "Mindestens eine Plattform bleibt an.")
+                           : L("Drag onto another platform to change the order of the tabs.", "Auf eine andere Plattform ziehen, um die Reihenfolge der Tabs zu ändern."))
+                .draggable(info.id)
+                .dropDestination(for: String.self) { ids, _ in
+                    guard let id = ids.first else { return false }
+                    store.moveTab(id, onto: info.id)
+                    return true
+                }
             }
             if !store.providersFromScript {
                 Text(L("This version of the deploys script always shows Vercel and Render.",
@@ -826,7 +837,7 @@ struct DeployCenterApp: App {
                         switch panel {
                         case .disk: openWindow(id: "clean")
                         // Only the window with its filter and the live view: nothing is ticked or switched.
-                        case .waiting: UserDefaults.standard.set(true, forKey: "showAll"); UserDefaults.standard.set(true, forKey: "onlyChanged"); store.windowRequest += 1
+                        case .waiting: UserDefaults.standard.set(true, forKey: "showAll"); UserDefaults.standard.set(true, forKey: "onlyChanged"); TabFilter.reset(); store.windowRequest += 1
                         case .speed: openWindow(id: "speed")
                         case .sessions: openWindow(id: "sessions")
                         case .report(let days):
@@ -1089,7 +1100,7 @@ struct MenuBarContent: View {
             if changed.count > 12 {
                 // Opens the window with everything that waits, not only the first twelve.
                 Button(L("and \(changed.count - 12) more …", "und \(changed.count - 12) weitere …")) {
-                    showAll = true; onlyChanged = true; openMain()
+                    TabFilter.reset(); showAll = true; onlyChanged = true; openMain()
                 }
             }
         }
@@ -1116,7 +1127,7 @@ struct MenuBarContent: View {
             }
             if failedRows.count > 8 {
                 Button(L("and \(failedRows.count - 8) more …", "und \(failedRows.count - 8) weitere …")) {
-                    showAll = true; onlyChanged = false; openMain()
+                    TabFilter.reset(); showAll = true; onlyChanged = false; openMain()
                 }
             }
             Divider()

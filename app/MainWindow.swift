@@ -72,9 +72,11 @@ struct ContentView: View {
     /// filter and tab stay what the person chose (a click on the filter or a tab takes over again).
     @State private var onlyChangedNow: Bool?
     @State private var showAllNow: Bool?
+    @AppStorage(TabFilter.key) private var onlyChangedTabs = ""
+    private var filterTab: String { showsAll ? "all" : currentId }
     private var onlyChanged: Bool {
-        get { onlyChangedNow ?? savedOnlyChanged }
-        nonmutating set { savedOnlyChanged = newValue; onlyChangedNow = nil }
+        get { onlyChangedNow ?? TabFilter.value(onlyChangedTabs, tab: filterTab, fallback: savedOnlyChanged) }
+        nonmutating set { onlyChangedTabs = TabFilter.setting(onlyChangedTabs, tab: filterTab, on: newValue); onlyChangedNow = nil }
     }
     private var showAll: Bool {
         get { showAllNow ?? savedShowAll }
@@ -2132,6 +2134,9 @@ struct ContentView: View {
             if let first = items.first, let r = first.repo, !Demo.on, let u = URL(string: GitHost.web(r)) {
                 Button(L("Open the repo on \(GitHost(first).name)", "Repo auf \(GitHost(first).name) öffnen")) { SafeLink.open(u) }
             }
+            if !Demo.on, let u = items.lazy.filter(\.hasNewCommits).compactMap(\.compareURL).first {
+                Button(L("Compare the waiting commits", "Wartende Commits vergleichen")) { SafeLink.open(u) }
+            }
             if !favorite { Button(collapsed ? L("Expand", "Aufklappen") : L("Collapse", "Zuklappen")) { toggleCollapsed(repo) } }
             Divider()
             Button(favorite ? L("Remove from favourites", "Aus Favoriten entfernen") : L("Mark as favourite (always open, on top)", "Als Favorit markieren (immer offen, oben)")) { toggleFavorite(repo) }
@@ -2193,7 +2198,8 @@ struct ContentView: View {
         let c = item.platform == .vercel ? costRows[item.name] : nil
         // Worked out once per row; the row and its background both need it.
         let fix = store.autofixState(item)
-        return Row(item: item, showPlatform: showsAll, sharedChanges: repeated, cost: c?.build,
+        return Row(item: item, showPlatform: showsAll, sharedChanges: repeated,
+            deployedBy: Row.teamDeployer(item.lastBy, among: store.items.values.flatMap { $0 }.map(\.lastBy)), cost: c?.build,
             perBuild: complete ? c.flatMap { p in p.builds.flatMap { $0 > 0 ? p.build / Double($0) : nil } } : nil,
             pinned: store.isPinned(item), note: store.note(item),
             showDetails: item.repo == nil ? nil : { detailItem = item },
